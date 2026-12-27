@@ -175,8 +175,6 @@ export type OrganizationChartJson = {
   heldByNoOne: ChartHoldingJson[];
 };
 
-export type JudgedProblem = { where: string; code: string; detail: string };
-
 /** One ruling as `organization_rule` answers it: what identifies each claim it ruled out, and the date. */
 export type Ruling = { claims: string[]; on: string };
 
@@ -184,9 +182,6 @@ export type OrganizationBridgeWindow = {
   __organization: {
     overview: OrganizationOverviewJson;
     logged: Array<{ sources: string[]; writer: string }>;
-    judged: string[];
-    /** What `organization_judge_write` answers for every write. */
-    judgement: { refused: JudgedProblem[]; setAside: JudgedProblem[] };
     /** While true, every `organization_overview` read fails, however often the page reads. */
     readsFail: boolean;
     /** The folder of every `organization_overview` read, in order. */
@@ -226,10 +221,6 @@ export type OrganizationBridgeWindow = {
 };
 
 export interface OrganizationBridgeOptions {
-  /** Problems no later correction can undo: the write is refused. */
-  refused?: JudgedProblem[];
-  /** Problems the overview sets aside after the turn: the write is not stopped. */
-  setAside?: JudgedProblem[];
   readsFail?: boolean;
   meeting?: MeetingTable;
   /** Defaults to the crate's golden chart of the fixture folder. */
@@ -268,12 +259,12 @@ export interface OrganizationBridgeOptions {
  * places taken out of each seat's "could settle", as the command takes them out.
  */
 export async function stubOrganizationBridge(page: Page, overview: OrganizationOverviewJson, options: OrganizationBridgeOptions = {}): Promise<void> {
-  await page.addInitScript(({ initial, judgement, readsFail, meeting, chart, report, deliverables, unreadFromFolder, mapGraph, measures, measuresFail, flow, todayAnswer, certainty }) => {
+  await page.addInitScript(({ initial, readsFail, meeting, chart, report, deliverables, unreadFromFolder, mapGraph, measures, measuresFail, flow, todayAnswer, certainty }) => {
     const target = window as unknown as OrganizationBridgeWindow & {
       __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
       __desktopFake?: { list(root: string): string[] | null };
     };
-    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, report, deliverables, commands: [], mapGraph, measures, measuresFail, handWrites: [], undoRefused: false, flow, today: todayAnswer, todayReads: [], certainty };
+    target.__organization = { overview: initial, logged: [], readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, report, deliverables, commands: [], mapGraph, measures, measuresFail, handWrites: [], undoRefused: false, flow, today: todayAnswer, todayReads: [], certainty };
     /*
      * The shape's linking relations (`shape.rs` `RELATIONS`, the rows whose answer is a document):
      * what `organization_relation_choices` answers, in the table's order.
@@ -636,10 +627,6 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         }
         return later(answer);
       }
-      if (command === "organization_judge_write") {
-        state.judged.push(String(args.path));
-        return later(structuredClone(state.judgement));
-      }
       if (command === "organization_log_read") {
         state.logged.push({ sources: args.sources as string[], writer: String(args.writer) });
         return later(null);
@@ -728,7 +715,6 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
     };
   }, {
     initial: overview,
-    judgement: { refused: options.refused ?? [], setAside: options.setAside ?? [] },
     readsFail: options.readsFail ?? false,
     meeting: options.meeting ?? { seats: [], people: {}, between: [] },
     chart: options.chart ?? FIXTURE_CHART,

@@ -94,7 +94,7 @@ test('a new answer to a saved question is one sentence in the chat until the per
   await page.getByTestId('library-questions-open').click();
   await harness.mutateSource(page, shop.decision.path, shop.decision.text);
   await page.getByTestId('answer-refresh-start').click();
-  await expect.poll(async () => (await harness.snapshot(page)).calls.map((call) => call.method)).toContain('session/prompt');
+  await expect.poll(async () => (await harness.snapshot(page)).calls.map((call) => call.method)).toContain('asked');
   await harness.answer(page, shop.rewritten);
   await expect(page.getByTestId('answer-use-new')).toBeVisible();
   await page.getByTestId('library-open-conversation').click();

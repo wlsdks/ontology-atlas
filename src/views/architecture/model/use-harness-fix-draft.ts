@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
-import { isGuardedRuntime } from '@/features/acp-session';
+import { hasTalk } from '@/features/acp-session';
 import { detectAcpRuntimes, type AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 
 /**
@@ -16,7 +16,7 @@ function canTakeDraft(runtimes: readonly AcpRuntimeStatus[] | null | undefined):
     (runtime) =>
       (runtime.state === 'ready' || runtime.state === 'login-unknown') &&
       runtime.verified &&
-      isGuardedRuntime(runtime.id, runtime.isolated),
+      hasTalk(runtime.id),
   );
 }
 

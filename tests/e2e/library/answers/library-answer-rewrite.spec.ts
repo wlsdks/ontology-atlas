@@ -24,7 +24,7 @@ async function openAsking(page: Page) {
 
 async function press(page: Page, harness: Awaited<ReturnType<typeof openAsking>>['harness']) {
   await page.getByTestId('answer-refresh-start').click();
-  await expect.poll(async () => (await harness.snapshot(page)).calls.map((call) => call.method)).toContain('session/prompt');
+  await expect.poll(async () => (await harness.snapshot(page)).calls.map((call) => call.method)).toContain('asked');
 }
 
 test('asking for a new answer moves nothing on the page', async ({ page }) => {

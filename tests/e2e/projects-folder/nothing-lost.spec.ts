@@ -10,7 +10,7 @@ import { askedOfApp, DEV, fakeProjectsFolder, found, MIXED, several, type FakeFo
 import { MAP_CHAT_DOOR } from '../map-chat-door';
 
 /** What would end, start or change something the person has running. */
-const TOUCHES = /^(terminal_(end|write|detach)|acp_(start|stop|send|cancel|kill)|started_work_(?!list|seen)|write_|create_|remove_)/;
+const TOUCHES = /^(terminal_(end|write|detach)|talk_(open|send|stop|hold)|task_ask_answer|started_work_(?!list|seen)|write_|create_|remove_)/;
 
 async function pickOther(page: Page) {
   await page.getByTestId('vault-switch-chip').click();

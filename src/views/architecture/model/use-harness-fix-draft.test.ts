@@ -47,7 +47,7 @@ describe('useHarnessFixDraft', () => {
   it.each([
     ['unverified', { verified: false }],
     ['signed out', { state: 'login-needed' }],
-    ['without a write checkpoint', { isolated: false }],
+    ['one that has no conversation in Atlas', { id: 'opencode' }],
   ])('offers nothing when the only agent is %s', async (_, over) => {
     mocks.detect.mockResolvedValue([{ ...ready, ...over }]);
     const { result } = renderHook(() => useHarnessFixDraft('/work/app/atlas'));

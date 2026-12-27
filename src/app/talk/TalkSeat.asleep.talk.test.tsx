@@ -30,7 +30,7 @@ function OpenTalk({ counts }: { counts: FolderCounts }) {
   const [acpChatOpen, setAcpChatOpen] = useState(false);
   const [runtime, setRuntime] = useState(CLAUDE);
   const runtimes = {
-    chatMounted: true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: () => setAcpChatOpen(true), setChatMounted: noop,
+    chatMounted: true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startTalk: () => setAcpChatOpen(true), setChatMounted: noop,
     agentOpeningRequest: null, setAgentOpeningRequest: noop, acpRuntime: runtime, acpRuntimes: [CLAUDE, CODEX], chooseAcpRuntime: (id: string) => setRuntime(id === CODEX.id ? CODEX : CLAUDE), setAcpPresentationVisible: noop,
   };
   const offer = talkOffer('/vault', { hasEntered, enter: () => setEntered(true), counts, returnedOnItsOwn: true });

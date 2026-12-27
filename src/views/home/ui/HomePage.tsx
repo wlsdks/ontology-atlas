@@ -384,7 +384,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const { indexSlotSwap, renderedIndexState } = topologyIndexPresentation;
   // Names only verified runtimes right after a folder opens; unmeasured ones would read as a
   // guarantee.
-  // `isGuardedRuntime` is the one decision, shared with the Agents destination.
+  // `hasTalk` is the one decision, shared with the Agents destination.
   /** What the conversation was last asked, or given to ask, from a panel of the map. */
   const [questionBasis, setQuestionBasis] = useState<QuestionBasis | null>(null);
   const { chatWidth, acpRuntime } = acpRuntimeController;

@@ -2,10 +2,9 @@ import type { ComponentProps } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { bootSession, bridge, emit, permissionRequest, replyTo, resetPanelHarness, sendTurn, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
+import { box, resetPanel, talkNow, waitFor } from '@/tests/helpers/panel-over-talk';
+import type { ClaudeInTalk } from '@/tests/helpers/claude-in-talk';
 import { standinTalk, type StandinTalk } from '@/tests/helpers/standin-talk';
-import { did, saidOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
-import { invokeOf } from '@/tests/helpers/fake-operations';
 import { talkBoxes } from '@/features/talk-box';
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { SECOND_TAP_MS } from '@/shared/lib/keyboard/stray-key';
@@ -18,53 +17,27 @@ import ja from '../../../../messages/ja/acpChat.json';
 import ko from '../../../../messages/ko/acpChat.json';
 import zh from '../../../../messages/zh/acpChat.json';
 
-/** The panel over the person's own Claude Code in a terminal, as it stands once the switch is on. */
+/** The panel over the person's own Claude Code in a terminal, with a stand-in that does only what a test tells it. */
 
 const CHOICE = { kind: 'choice', questions: [{ text: 'Which one?', takesSeveral: false, options: [{ label: 'Left', description: '' }, { label: 'Right', description: '' }] }] } as never;
 
-const at = vi.hoisted(() => ({ isInTerminal: true, talk: null as StandinTalk | null }));
-
-vi.mock('../model/panel-engine', async (original) => {
-  const { panelEngineOf, panelNameOf } = await original<typeof import('../model/panel-engine')>();
-  const engineOf = (runtimeId: string) => panelEngineOf(runtimeId, { 'claude-code': at.isInTerminal, codex: false });
-  return { panelEngineOf: engineOf, panelNameOf: (runtimeId: string, label: string) => panelNameOf(runtimeId, label, engineOf(runtimeId)) };
-});
-vi.mock('@/features/acp-session/model/talk/page-talk-wire', async () => {
-  const { wireTo } = await import('@/tests/helpers/talk-through-standin');
-  return { pageTalkWire: wireTo(() => at.talk!.wire) };
-});
-vi.mock('@tauri-apps/api/core', async (original) => {
-  const core = await original<typeof import('@tauri-apps/api/core')>();
-  const { talkActs } = await import('@/tests/helpers/talk-through-standin');
-  const acts = talkActs(() => at.talk!.wire);
-  class Channel {
-    onmessage: unknown;
-    constructor(onmessage: unknown) {
-      this.onmessage = onmessage;
-    }
-  }
-  return { ...core, Channel, invoke: (name: string, input?: unknown) => invokeOf(acts, (other, given) => core.invoke(other, given as never))(name, input) };
-});
-
-vi.mock('@/features/terminal', () => ({
-  openTerminal: () => ({ focus: () => {}, close: () => {} }),
-  TerminalPane: ({ name }: { name: string }) => <div data-testid="standin-terminal">{name}</div>,
-}));
+/** What the panel drawn next talks to: this file's stand-in alone, which takes up nothing by itself. */
+const talksTo = (talk: StandinTalk) => {
+  talkNow.claude = { talk, wire: talk.wire } as ClaudeInTalk;
+};
 
 afterEach(async () => {
-  await resetPanelHarness();
+  await resetPanel();
   writeAskBeforeEveryWrite(false);
-  at.isInTerminal = true;
 });
 
-const box = () => screen.getByRole('textbox', { name: 'composerLabel' }) as HTMLTextAreaElement;
 const say = (text: string) => {
   fireEvent.change(box(), { target: { value: text } });
   fireEvent.click(screen.getByTestId('acp-chat-send'));
 };
 
 async function openTalkPanel(props: Partial<ComponentProps<typeof AcpChatPanel>> = {}, talk = standinTalk()) {
-  at.talk = talk;
+  talksTo(talk);
   render(<AcpChatPanel runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} {...props} />);
   await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
   return talk;
@@ -78,62 +51,7 @@ async function working(text = 'Tidy the notes.') {
   return talk;
 }
 
-/** What is drawn, without the marks that name one row or one minute. */
-function drawn(): string {
-  const panel = screen.getByTestId('acp-chat-panel').cloneNode(true) as HTMLElement;
-  panel.querySelectorAll('[data-testid="acp-turn-elapsed"], [data-testid="acp-turn-took"], [data-testid="acp-chat-model"], [data-testid="acp-chat-mode"]').forEach((time) => time.remove());
-  return panel.outerHTML.replace(/ (?:id|for|name|aria-[a-z]+|data-[a-z-]*id|style)="[^"]*"/g, '').replace(/connection\.note[^<]*/, 'connection.note').replace('Claude Code · default', 'Claude Code').replaceAll('><', '>\n<');
-}
-
 describe('a panel over Claude Code in a terminal', () => {
-  it('draws the same conversation as the panel over the adapter does', async () => {
-    const seen: string[][] = [];
-    for (const isInTerminal of [false, true]) {
-      at.isInTerminal = isInTerminal;
-      const steps: string[] = [];
-      let talk: StandinTalk | null = null;
-      if (isInTerminal) talk = await working();
-      else {
-        await bootSession({}, { currentModeId: 'default', availableModes: [{ id: 'default', name: 'default' }, { id: 'plan', name: 'plan' }] }, { currentModelId: 'default', availableModels: [{ modelId: 'default', name: 'default' }, { modelId: 'opus', name: 'Opus' }] });
-        await sendTurn('Tidy the notes.');
-      }
-      steps.push(drawn());
-      const file = { toolCallId: 'r1', title: 'Read /vault/docs/a.md', kind: 'read', rawInput: { file_path: '/vault/docs/a.md' } };
-      await act(async () => {
-        if (talk) talk.add('r1', did({ tool: 'Read', does: 'read', files: ['/vault/docs/a.md'] }));
-        else emit({ method: 'session/update', params: { update: { sessionUpdate: 'tool_call', ...file, status: 'completed' } } });
-      });
-      steps.push(drawn());
-      await act(async () => {
-        if (talk) talk.ask('77', { kind: 'write', file: '/elsewhere/b.md', text: '', others: [] }, { step: 'tc1' });
-        else emit(permissionRequest('/elsewhere/b.md'));
-      });
-      await screen.findByTestId('acp-permission-card');
-      fireEvent.click(screen.getByTestId('acp-permission-reject'));
-      await waitFor(() => expect(screen.queryByTestId('acp-permission-card')).toBeNull());
-      if (talk) await act(async () => talk!.tell({ kind: 'ask-over', id: '77' }, { kind: 'stands', stands: 'works' }));
-      await act(async () => {
-        if (talk) {
-          talk.add('w1', saidOf('Both notes are tidy.'));
-          talk.finish();
-        } else {
-          emit({ method: 'session/update', params: { update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Both notes are tidy.' } } } });
-          replyTo('session/prompt', { stopReason: 'end_turn' });
-        }
-      });
-      await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
-      await waitFor(() => expect(screen.getByText('Both notes are tidy.')).toBeInTheDocument());
-      if (!talk) {
-        await waitFor(() => expect(bridge.sent.some(({ method }) => method === 'session/list')).toBe(true));
-        await act(async () => replyTo('session/list', { sessions: [{ sessionId: 's-1', cwd: '/vault', title: 'Tidy the notes.', updatedAt: null }] }));
-      }
-      steps.push(drawn());
-      seen.push(steps);
-      await resetPanelHarness();
-    }
-    seen[0]!.forEach((step, index) => expect(seen[1]![index]).toBe(step));
-  });
-
   const CHANGES_NOTHING = [[en, /changes nothing/], [ko, /아무것도 바꾸지 않아요/], [ja, /何も変更しません/], [zh, /不做任何修改/]] as const;
   type Suggestion = keyof typeof en.suggest;
   const offered = (Object.keys(en.suggest) as Suggestion[]).filter((kind) => typeof en.suggest[kind] === 'object' && 'because' in (en.suggest[kind] as object));
@@ -260,8 +178,8 @@ describe('a panel over Claude Code in a terminal', () => {
 
   it('offers what Claude Code offers beside yes and no, and says a write outside the place of its screen', async () => {
     const talk = standinTalk();
-    at.talk = talk;
-    render(<AcpChatPanel runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} isOutsidePlace={() => true} judgeWrite={() => ({ state: 'checking' })} />);
+    talksTo(talk);
+    render(<AcpChatPanel runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} isOutsidePlace={() => true} />);
     await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
     say('Run it');
     await waitFor(() => expect(talk.did.opened).toHaveLength(1));
@@ -270,7 +188,7 @@ describe('a panel over Claude Code in a terminal', () => {
     const offer = await screen.findByTestId('acp-permission-offer');
     expect(offer).toHaveTextContent('rules');
     expect(screen.getByTestId('acp-permission-outside-place')).toBeInTheDocument();
-    expect(screen.getByTestId('acp-permission-allow'), 'no check of the page holds the answer').toBeEnabled();
+    expect(screen.getByTestId('acp-permission-allow')).toBeEnabled();
     fireEvent.click(offer);
     await waitFor(() => expect(talk.did.answers).toEqual([{ ask: 'a1', answer: { kind: 'allow-as-offered', offer: 0 } }]));
   });
@@ -369,7 +287,7 @@ describe('a panel over Claude Code in a terminal', () => {
 
   it('is named by the program the person installed, never by the adapter', async () => {
     const talk = standinTalk();
-    at.talk = talk;
+    talksTo(talk);
     render(<AcpChatPanel runtimeId="claude-acp" runtimeLabel="Claude Agent" vaultRoot="/vault" mcpServers={[]} runtimes={[{ id: 'claude-acp', label: 'Claude Agent' }, { id: 'codex-acp', label: 'Codex' }] as never} resumeLatest={false} />);
     await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
     expect(screen.getByTestId('acp-chat-panel')).toHaveTextContent('Claude Code');

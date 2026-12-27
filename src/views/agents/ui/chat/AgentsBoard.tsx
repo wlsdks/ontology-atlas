@@ -3,8 +3,6 @@ import { Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { useAccountWords, useAgentAccounts } from '@/features/agent-accounts';
-import { SETS_UP_IN_APP, useSheetRequestEndsOnLeave } from '@/features/agent-setup';
-import { IS_CLAUDE_IN_TERMINAL } from '@/shared/config/agent/claude-in-terminal';
 import { forgetAgentsPageSelection, selectedOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
 import { noteSignIn, useIsSignInRefused } from '@/shared/lib/agent-chat/refused-sign-ins';
 import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
@@ -19,9 +17,9 @@ import { ClaudeAccounts, shownAccounts } from './ClaudeAccounts';
 import type { FolderEntry } from './ConnectSheet';
 import { GuidePlate } from './GuidePlate';
 import { OtherAgents } from './OtherAgents';
-import { OwnSignInPlate } from './OwnSignInPlate';
 import { Asking, ColumnHeads } from './plate';
 
+const CLAUDE = 'claude-acp';
 const CODEX = 'codex-acp';
 
 /** As wide as every page's column, so that the words in a block start under the page's title. */
@@ -42,7 +40,6 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
   onRuntimesChanged: () => void;
 }) {
   const t = useTranslations('agents');
-  useSheetRequestEndsOnLeave();
   const chats = list?.chats ?? [];
   const accounts = useAgentAccounts({ codex: chats.some((entry) => entry.id === CODEX && entry.runtime.cliPath !== null) });
   const codexNow = accounts?.codex?.signIn.is;
@@ -85,9 +82,8 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
   const canAdd = accounts?.list.is === 'read' || (lost?.is === 'listLost' && lost.why === 'damaged');
   /** The account a terminal has without Atlas setting one, which the chat uses too. */
   const terminals = accounts?.list.is === 'read' ? accounts.list.accounts.find((account) => account.isComputer) : null;
-  const afresh = () => accounts?.lookAfresh();
   const plateOf = (entry: ChatAgentEntry) => {
-    if (!SETS_UP_IN_APP.has(entry.id)) {
+    if (entry.id !== CLAUDE) {
       const codex = entry.id === CODEX ? accounts?.codex : null;
       return (
         <GuidePlate
@@ -96,28 +92,28 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
           account={codex?.signIn.is === 'signedOut' ? 'out' : codex?.signIn.is === 'signedIn' || codex?.signIn.is === 'key' ? 'in' : null}
           isRefused={isCodexRefused && codex?.signIn.is === 'signedIn'}
           onAskAgain={codex ? () => accounts?.askAgain('codex') : null}
-          onChecked={afresh}
           onOpenChat={onOpenChat}
         />
       );
     }
     // An account added by hand stays to be seen when the program went.
     const hasRows = accounts !== null && shown !== null && (entry.runtime.cliPath !== null || shown.rows.length > 1);
-    const plate = {
-      entry,
-      under: canAdd ? (
-        <TextPress data-testid="agents-add-account" className="gap-1.5" onClick={() => setAdding(true)}>
-          <Plus size={14} aria-hidden />
-          {t('accounts.add.action')}
-        </TextPress>
-      ) : null,
-      height: shown?.height ?? 'short',
-      below: hasRows && keyOfAll !== null,
-      rows: hasRows ? <ClaudeAccounts accounts={accounts} headsId={headsId} /> : null,
-      onOpenChat,
-    } as const;
-    if (IS_CLAUDE_IN_TERMINAL) return <ClaudeInTerminalPlate {...plate} signIn={terminals?.signIn ?? null} />;
-    return <OwnSignInPlate {...plate} onChecked={afresh} onRuntimesChanged={onRuntimesChanged} />;
+    return (
+      <ClaudeInTerminalPlate
+        entry={entry}
+        signIn={terminals?.signIn ?? null}
+        under={canAdd ? (
+          <TextPress data-testid="agents-add-account" className="gap-1.5" onClick={() => setAdding(true)}>
+            <Plus size={14} aria-hidden />
+            {t('accounts.add.action')}
+          </TextPress>
+        ) : null}
+        height={shown?.height ?? 'short'}
+        below={hasRows && keyOfAll !== null}
+        rows={hasRows ? <ClaudeAccounts accounts={accounts} headsId={headsId} /> : null}
+        onOpenChat={onOpenChat}
+      />
+    );
   };
   return (
     <div ref={board} className={cn(BOARD, 'gap-3 @wide/page:gap-4')}>
@@ -131,7 +127,7 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
         <ColumnHeads id={headsId} choosing={shown.rows.length > 1} figures={shown.figures} />
       ) : null}
       {chats.map((entry) => (
-        // Out of view, not gone: a plate holds a sign-in that waits.
+        // Out of view, not gone: a plate keeps what it was asked.
         <div key={entry.id} hidden={!matches(entry)}>{plateOf(entry)}</div>
       ))}
       {noMatch ? <p role="status" className="px-6 py-2 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('board.shelf.none', { query: query.trim() })}</p> : null}

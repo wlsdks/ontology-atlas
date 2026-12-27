@@ -66,7 +66,7 @@ export interface TalkRuntimes {
   setAgentOpeningRequest: Dispatch<SetStateAction<TalkRequest | null>>;
   chatMounted: boolean;
   setChatMounted: Dispatch<SetStateAction<boolean>>;
-  startAcpSession: () => void;
+  startTalk: () => void;
   chatWidth: ReturnType<typeof useChatWidth>;
 }
 

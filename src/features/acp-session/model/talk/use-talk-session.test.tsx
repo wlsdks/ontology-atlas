@@ -103,6 +103,19 @@ describe('a conversation over the talk', () => {
     expect(now().events.map((event) => [event.kind, 'text' in event ? event.text : ''])).toEqual([['user', 'Hello'], ['agent', 'Hi there']]);
   });
 
+  it('sends a request though the screen is drawn again while what it starts from is read', async () => {
+    const talk = standinTalk();
+    let isRead!: () => void;
+    const captureTaskBaseline = () => new Promise<null>((resolve) => { isRead = () => resolve(null); });
+    const { result, rerender } = renderHook((turnReadOnly: () => boolean) =>
+      useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, captureTaskBaseline, turnReadOnly } as unknown as UseAcpSessionOptions, talk.wire), { initialProps: () => false });
+    await act(async () => result.current.start());
+    await act(async () => { void result.current.send('Map the code'); });
+    rerender(() => false);
+    await act(async () => isRead());
+    await waitFor(() => expect(talk.did.opened.map(({ message }) => message)).toEqual(['Map the code']));
+  });
+
   it('is ready where the panel was taken away and put back before the end of the last one was over', async () => {
     const talk = standinTalk();
     const { result } = renderHook(() => {
@@ -398,8 +411,6 @@ describe('a write', () => {
 
   it.each<[string, Partial<UseAcpSessionOptions>, Wanted?]>([
     ['the setting applies such writes', {}],
-    ['the screen would let it through', { autoDecide: () => 'notes/a.md' }],
-    ['the screen would refuse it', { autoDecide: () => ({ reject: 'notes/a.md' }) }],
     ['the turn only answers', { turnReadOnly: () => true }],
     ['it only reads', {}, { kind: 'tool', name: 'Read', fields: [] }],
   ])('is let through by nobody but the person, also where %s', async (_, options, what = write()) => {
@@ -731,7 +742,7 @@ describe('a step that Atlas judged', () => {
 });
 
 it('answers a choice by its picks alone', async () => {
-  const { talk, now } = await working({ autoDecide: () => 'anything' });
+  const { talk, now } = await working();
   await asks(talk, 'a1', { kind: 'choice', questions: [{ text: 'Which?', takesSeveral: false, options: [{ label: 'A', description: '' }] }] });
   await waitFor(() => expect(now().pending?.choose).toBeDefined());
   await act(async () => now().pending!.choose!([[]]));

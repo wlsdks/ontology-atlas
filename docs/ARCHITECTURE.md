@@ -13,7 +13,7 @@ area: architecture
 > the product is, who owns it, what it depends on, and what proves it. People
 > and AI coding agents read and write that same folder. Round 10 permanently
 > removed every login and cloud-data screen. In today's route model, reading and
-> contextual writing happen together on Topology, ACP writes pause in the same
+> contextual writing happen together on Topology, an agent's writes pause in the same
 > conversation for human review. The old `/ontology/studio`, `/ontology/edit`
 > and `/ontology/insights` URLs only translate old links.
 > Earlier cloud and retired-workbench design notes are in `docs/archive/`.
@@ -172,7 +172,7 @@ The public entrypoints remain stable while internal modules own narrower work:
 
 | Entrypoint | Internal responsibilities |
 |---|---|
-| `src/views/home/ui/HomePage.tsx` | Composes typed domain controllers and surface components. `home/model/use-topology-*` owns graph projection, route/index navigation, authoring, source actions, selection, keyboard/tour state, and review actions; ACP hooks own startup and session orchestration. `TopologyCommandChrome`, `TopologyCanvasSurface`, `TopologyIndexSlot`, `TopologyInspectorSurfaces`, and overlay components own their respective JSX. `home/model/agent/use-map-talk.tsx` gives the app's talk what is the map's. |
+| `src/views/home/ui/HomePage.tsx` | Composes typed domain controllers and surface components. `home/model/use-topology-*` owns graph projection, route/index navigation, authoring, source actions, selection, keyboard/tour state, and review actions; the talk's hooks own its opening and what goes to it. `TopologyCommandChrome`, `TopologyCanvasSurface`, `TopologyIndexSlot`, `TopologyInspectorSurfaces`, and overlay components own their respective JSX. `home/model/agent/use-map-talk.tsx` gives the app's talk what is the map's. |
 | `src/app/talk/` | The app's one talk beside the pane. `TalkProvider` holds whether it is open, who can answer and what waits, above every screen, until the folder closes; `TalkPiece` draws the rest, its panel (`TalkSeat`) and Moru (`moru/`), and comes with its own words after the first screen, once a screen has a place for it (`talk-piece.ts`). A screen offers it a place through `useTalkScreen` (`src/widgets/acp-chat-panel/model/app-talk/`), with a conversation of its own if it has one, how the panel opens there and what moves with its edge; `page-talk/` offers it for the pages that `screen-places.ts` lists, and until that code has come only keeps its room beside the page; behind a screen that offers none the talk stays mounted, unseen and inert |
 | `src/widgets/ontology-map/ui/loop/use-topology-loop.ts` | Wires camera, world, realm, interaction, and presentation state to their lifecycle hooks. Ordered frame stages own dome projection (Neural's view), world motion, physics/camera, clusters, realms, reveal, visual state, and rendering; the light stage (`light/`) prepares before the presentation stage and renders after it on its own WebGL2 canvas, which draws light only, in Flat, for an event; Neural's stage (`neural-gl/`) hands the frame's `NeuralFrame` to a three.js painter loaded on first entry to Neural, or leaves it to the canvas painter. The frame scheduler owns request/cancel, idle/yield decisions, and context recovery. Stage factories capture stable dependencies once per effect and reuse frame result objects. Viewport lifecycle and opt-in instrumentation remain separate. |
 | `src/widgets/ontology-map/dial/` | The Flat dial hosts the Flat overview, whose full map `flat-graph/` paints through `DialScene.graph`: the dial model and its per-direction domain counts, order and spatial memory, links and stubs, labels, ledger, placement, fit, picking and the light source; `frame/` turns the world-space scene into pooled marks per frame and paints them. It owns Flat's paint only with no realm, lens, edge (`frame/frame.ts`); otherwise the Flat pass draws on the dial's positions. |
@@ -199,7 +199,7 @@ Atlas has several instruction channels, each with a different runtime boundary:
 |---|---|---|
 | Vault conversation | `src/features/vault-agent/model/system-prompt.ts` (`buildSystemPrompt`) | `use-vault-agent.ts` passes the assembled text to the provider as `system`; `AgentPromptText` displays that same value. This agent reads the vault and proposes changes for review. |
 | Local wiki Compile | `src-tauri/crates/vault-agent/src/llm/agent_turn/compile/model_text.rs` (`system_prompt`) | The app's Compile turn supplies the turn-specific system text for source reading and wiki proposals. This is a separate task from ontology construction. |
-| ACP coding agent | `src/features/acp-session/model/runtime-wiring/vault-handoff-prompt.ts` (`vaultHandoffPrompt`) | `acp-client.ts` supplies `_meta.systemPrompt.append` on the Claude adapter path. This augments that agent's own instructions; it does not replace them or establish universal ACP support. |
+| Claude Code or Codex in a chat | `src/features/acp-session/model/runtime-wiring/vault-handoff-prompt.ts` (`vaultHandoffPrompt`) | `talk_open` carries it as `instructions` when the terminal opens. It is added to that program's own instructions and replaces none of them. |
 | External MCP client | `src-tauri/crates/mcp-server/surface/instructions.txt` | The program sends it in the MCP initialization response, as written. The receiving host controls their inclusion and placement in model context. |
 
 The shared meta-model block, the `meta_model` topic of the server's `surface/guides.json`, and the vault
@@ -478,7 +478,7 @@ or a damaged file, counts the weeks again.
 `src-tauri/crates/agent-undo` keeps, per vault, copies of the user's own files
 so an agent's writes can be put back. It lives under the app's data folder
 (`agent-undo/<hash of the canonical vault path>/`), uses no Git and is never
-read as the ontology. As an ACP turn or an API-key agent's apply starts,
+read as the ontology. As a turn of a chat or an API-key agent's apply starts,
 `agent_undo_begin_turn` scans the vault's Markdown and the two binding files
 (`.ontology-atlas/project-sources.json`, `project-meaning.json`), re-reading
 only files whose stamp moved, and keeps each new version once by SHA-256 in
@@ -795,7 +795,8 @@ desktop-only ability. The canonical roster is the bridge table in
 | Harness Improve | `src/shared/lib/harness-improve/tauri-harness-improve.ts`, `src-tauri/crates/agent-harness/src/harness_improve/` | Checks the connected repository's Claude Code sessions and memory in the background, keeps numbers only, and writes a note only on Keep |
 | Keychain | `src/shared/lib/llm-connection/tauri-secrets.ts`, `src-tauri/crates/model-calls/src/secrets.rs` | Keeps API keys in the OS credential store |
 | LLM calls | `src/shared/lib/llm-connection/tauri-agent-turn.ts`, `src-tauri/crates/vault-agent/src/llm/agent_turn/` | Rust composes the request, writes the audit line, then sends; the agent's turn and Compile's run in Rust, and the WebView answers its gates and applies held writes by id |
-| In-app agent runtime (ACP) | `src/shared/lib/agent-chat/tauri-acp-session.ts` | Spawns the agent process |
+| Chat with Claude Code or Codex | `src/features/acp-session/model/talk/talk-open.ts`, `page-talk-wire.ts` | Opens the person's own program in a terminal of Atlas, sends to it and stops it |
+| Agent programs | `src/shared/lib/agent-chat/tauri-acp.ts` | Finds the listed programs and installs the ones Atlas may |
 | Connector discovery | `src/shared/lib/connectors/tauri-connectors.ts` | Reads the person's own agent config files; adding one by hand also works |
 | Connector secrets | `src/shared/lib/connectors/tauri-connector-secrets.ts` | Keeps a connector token in the keychain |
 
@@ -856,7 +857,7 @@ conversation, and names no feature. **Send** in the panel sends the exact text o
 once to the guarded agent, after the evidence was checked again. Home keeps that question
 by folder, outside the map (`views/home/model/map-features/panel-questions.ts`), and seats its
 conversation under a key of its own, so it runs while the chat is closed or the person is
-on another screen. No new ACP execution mode is enforced: the text asks for an answer
+on another screen. No new execution mode is enforced: the text asks for an answer
 without edits, and the ordinary permissions hold. A draft for the chat is offered only
 while a coding agent, a key or a local model could answer there.
 
@@ -928,9 +929,15 @@ only door from a browser into the app is the `ontology-atlas://` grammar above.
 Treat a copied app address as a reference for a person who has the app, not as a
 link that works everywhere.
 
-### In-app coding agents over ACP (2026-08-16)
+### In-app coding agents over a terminal (2026-12-27)
 
-ACP turn observers capture start/completion identity before a later selection
+The app talks with an agent only by the person's own Claude Code or Codex, in a terminal
+of Atlas (`docs/specs/2026-12-25-the-task-as-a-conversation.md`). The page opens it with
+the first message, reads what Rust hears of it as one stream (`task_talk`), and sends,
+stops and answers through acts; it speaks no protocol with the program itself. Every
+other listed agent keeps its connection over MCP and has no chat here.
+
+Turn observers capture start/completion identity before a later selection
 can change the context. The framework-free `src/entities/analysis-record/model/analysis-record.mts`
 writes a record's Markdown, and the crate `src-tauri/crates/analysis-archive-format` is its one
 reader, for the app (`vault_analyses`) and the MCP server;
@@ -946,38 +953,17 @@ The app reads the newest 30 records: `NewestFiles` keeps only that many names of
 folder of any size, and the files are read one at a time. The server reads one
 record by its id.
 
-Queued permission requests preserve the JSON-RPC request ID without coercing
-numeric and string IDs together. `askPermission`
-(`src/features/acp-session/model/permissions/ask-permission.ts`) snapshots the
-request, guards and options before waiting, with the originating turn, vault and
-generation;
+A question the program asks is one of the talk's open asks, by the id Rust gave it.
+`askPermission` (`src/features/acp-session/model/permissions/ask-permission.ts`)
+snapshots the request, guards and options before waiting, with the originating turn,
+vault and generation;
 missing or mismatched ontology-write origins are refused. Unstructured user text
 is retained as the requested outcome; unrecorded non-goals remain unknown.
-A card still waiting is taken down by `refuseOpenAsk`
-(`permissions/refuse-open-ask.ts`) and answered with a rejection, never an
-option, when its turn ends, the conversation is closed or unmounted, or the
-agent process exits; when the person cancels or stops the turn it is answered
-`cancelled`, as the protocol requires of `session/cancel`, and so is every
-request that arrives afterwards. A queued request whose turn has ended is
-refused and never applied without a card.
+A card still waiting goes with its ask: when the person answers in the terminal, when the
+turn ends, or when the program leaves. The first answer counts, and a later one says so.
 
-A reload leaves no card to answer, and no page reattaches to a session, so
-Rust ends what would wait or idle forever. `acp_start` records the label of
-the window that started each session. The agent's stdout pump records every
-request the agent sends before the page sees it, and `acp_send` clears one
-once the line answering it is written; `acp_send` also records each
-`session/prompt` the page sends before writing it, and the pump clears it when
-the agent answers that id. When a window's page starts loading,
-`acp::session::page_gone` (`src-tauri/crates/agent-hosting/src/acp/session/ending.rs`) marks that
-window's sessions, a fix's included, orphaned on the loading thread, then ends
-by process key, off that thread, each one with an unanswered request or no
-prompt in flight. An orphaned agent still mid-prompt runs on until it next
-asks or answers its last prompt, and either ends it. Each window counts its
-page loads: `acp_start` reads the count when it begins, and a session whose
-page went while it started is registered orphaned and ended at once. A closed
-window has no page to return, so every session it started ends, waiting or
-working.
-Request ids compare as written: a number never matches a string.
+A reload ends no agent: the terminal is Rust's, and the page reads the talk again from its
+snapshot, open asks included.
 
 The internal `task-meaning-review` model binds the exact proposal and keeps
 historical comparison evidence separate from current decision reuse. Complete
@@ -993,10 +979,7 @@ old request and prepares an editable draft; conversation-local deferral keeps
 the permission unresolved until resumed or cancelled.
 [Contract and current limits](contracts/task-meaning-review.md).
 
-The app can launch a coding agent the user already installed (Claude Code,
-Codex, …) and speak the Agent Client Protocol v1 to it over stdio. It is a
-desktop-only ability, so it attaches through the bridge convention above. Both
-decision records behind it are in `docs/DECISIONS.md`, dated 2026-08-16.
+It is a desktop-only ability, so it attaches through the bridge convention above.
 
 | Module | Owns |
 |---|---|
@@ -1008,17 +991,14 @@ decision records behind it are in `docs/DECISIONS.md`, dated 2026-08-16.
 | `src-tauri/crates/agent-hosting/src/acp/session/fix_scope.rs` | A session `acp_start` opened with a `fixId`, which edits only the one of the fix's folders it started in. `agent_start` says how the agent starts so its commands run in its own sandbox, writing only that folder: Claude's sandbox settings, with no settings file read, sent with `session/new` and `session/load` and the `default` mode; `acp_fix_agent_start` hands the screen its part. Codex's `workspace-write` start with `CODEX_CONFIG` in its launch is off (`CODEX_RUNS_WITHOUT_ASKING`) until a run proves its approvals, so Codex, like any other agent, asks for each command. `AcpSessions::end_fix` ends a fix's conversations, process groups included, before its check is prepared or judged and before Discard or Remove. A session started for no fix has no fix scope. Decisions ba95a928 and 4b41d75f |
 | `src-tauri/crates/agent-setup/src/listed-agents.json` | The agent programs of the Agents page, plain data changed by hand; their icons are in `public/acp-icons/`. Claude and Codex are listed by name alone: their command is in `agent-programs`, the version Atlas installs of any agent in `install/cli.rs` (`INSTALLABLE_CLI`) |
 | `src-tauri/crates/agent-setup/src/launch/adapter_packages.rs` | The adapter of each of the two and the cutoff npx takes its dependencies under. It goes with the running ACP path |
-| `src/shared/lib/agent-chat/tauri-acp.ts`, `tauri-acp-session.ts` | The capability bridge. It never re-implements the permission policy |
-| `src/features/acp-session/` | `acp-client.ts` (JSON-RPC framing over the bridge; `permissions/permission-answer.ts` decides which requests the app answers without a card and what is written back) and `use-acp-session.ts` (one session's lifetime; a permission request blocks until the screen answers, and an unanswered one is refused; `connection/open-session.ts` resumes or creates the conversation and raises the permission gate) |
+| `src/shared/lib/agent-chat/tauri-acp.ts` | Asks Rust which listed programs are here, and installs one. No chat goes through it |
+| `src/features/acp-session/` | `model/talk/use-talk-session.ts` (one conversation's lifetime: it opens the terminal with the first message, draws the talk's lines as rows and answers its asks), `talk/page-talk-wire.ts` (the acts and the stream under it), `turns/send-turn.ts` (a turn's baseline, its gates and its end) and `permissions/` (which asks the app answers without a card) |
 | `src/widgets/acp-chat-panel/` | The existing Home workbench conversation, task-bound meaning review and separate execution permission card; `AcpChatPanelKeeper` in the locale layout renders every panel through a portal, so an answer in flight, and an agent whose command still runs (`work_status_left_running`), outlives the screen that asked for it |
-| `src/views/agents/` | The one ACP surface a user can reach today: each agent's page and MCP lanes drawn from pure state tables (`model/agent-paths.ts`; `model/chat-state.ts` for an agent whose chats sign in for themselves) |
+| `src/views/agents/` | Each agent's page and MCP lanes, drawn from pure state tables (`model/agent-paths.ts`; `model/chat-in-terminal.ts` for Claude, whose chat goes by the terminal's account) |
 
-Three properties are structural rather than incidental. The list of agents is
-committed data, so no ACP code path touches the network at runtime. A
-launched session runs against an app-owned config directory rather than the
-user's global one, which is what makes the permission gate exist at all;
-credentials are symlinked, never copied. And the child runs in its own process
-group, so quitting the app ends the adapter and everything it spawned.
+Two properties are structural rather than incidental. The list of agents is
+committed data, so finding them touches no network. And a chat runs the person's own
+program with their own settings and sign-in: Atlas copies and keeps neither.
 
 ### The library — three kinds of file in one folder (2026-09-05), one destination (2026-09-06)
 
@@ -1052,7 +1032,7 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   `use-local-compile.ts` rechecks consented before text and timestamp before handing the
   selected writes to the existing applier. `LibraryPage` owns the current local work
   view independently of first-run guidance and preserves the previous reader selection
-  while the narrow index stands aside. This is separate from ACP agent permissions
+  while the narrow index stands aside. This is separate from an agent's permissions
   and from the MCP-mirrored ontology tool catalogue.
 - `src-tauri/crates/source-library/src/library/` owns the native half, one file per job: hashing
   (`file_hashing.rs`), the native picker (`source_picker.rs`), the record of offered files and
@@ -1093,17 +1073,16 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   them: `map-check-schedule.json`, apart so an older build never meets its kind, and
   `map-check-result.json`, the last finished check. Rust reads the ledger and that check
   (`src-tauri/crates/vault-records/`); the page writes them. `src/features/library-rounds/`
-  holds the pure judges: the standing scope (`round-scope.ts`, the decision's table as
-  code), the service pass brief, the local consistency pass, and the tick planner.
+  holds the pure judges: the service pass brief, the local consistency pass, and the tick planner.
   `src/views/library/lib/rounds/use-rounds-runner.ts` is the clock and the hands: one
   60-second tick, one pass at a time, local rounds first, a catch-up once after sleep,
-  and a headless `useAcpSession` whose `autoDecide` answers every permission request
-  from the scope and can now refuse (`{ reject }`). `LibraryRoundsProvider` mounts it
+  and an unseen talk (`run-round-talk.ts`) that Rust holds to the round's scope and that starts
+  only on Run now (`startsByTheClock`). `LibraryRoundsProvider` mounts it
   once in `AppShell`, above every route; Automations only reads the ledger. No Rust
-  change: hashing, the watcher and the ACP commands already existed.
+  change: hashing, the watcher and the agent's chat already existed.
 - **Automations (2026-09-20).** `src/views/automations/` is the schedule manager and
   `src/app/automations-workspace/` composes it with the one `LibraryRoundsProvider` clock.
-  Its Ontology lane registers `kind: "ontology"` read-only ACP review rounds: the runner may
+  Its Ontology lane registers `kind: "ontology"` read-only review rounds over a talk: the runner may
   read `atlas-vault` and source evidence, records a bounded review summary, and refuses every
   ontology/file write and `finalize_project_meaning`. The same lane registers
   `kind: "mapCheck"`, which runs Rust's `run_map_check` with no agent; Changes › To recheck
@@ -1140,7 +1119,7 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   success and Undo feedback.
 - Retained answer refresh lives in `src/features/library/lib/questions/answer-revision.ts`
   and `answer-revision-store.ts`; `views/library/lib/questions/answer-rewrites.ts` holds
-  each folder's running rewrite and waiting drafts for the session. ACP returns a draft, and an explicit save exclusively creates its
+  each folder's running rewrite and waiting drafts for the session. The agent returns a draft, and an explicit save exclusively creates its
   Markdown revision after checking previous text and observed source bytes.
   These observations are separate from source-read provenance. The record and
   concurrency limits are defined in [Retained answers](contracts/retained-answers.md).
@@ -1171,7 +1150,7 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   decision leads and source units for the Wiki tab's unselected question desk.
   `LibraryQuestionDesk` retains its in-memory source-unit cache only for the
   current vault and inventoried file version, reports unread and omitted work,
-  and opens exact source anchors. `question-desk-brief.ts` passes leads to ACP
+  and opens exact source anchors. `question-desk-brief.ts` passes leads to the agent
   as untrusted context and requests a cited, no-write answer; `LibraryPage`
   disables automatic Wiki approval for Ask turns, while the existing human
   permission path still governs unexpected writes. In the installed app, a
@@ -1179,7 +1158,7 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   only through a blocking exact-payload consent dialog. Its Keychain key and
   audit-before-send contract remain in `src-tauri/crates/vault-agent/src/jev.rs`; the answer is
   advisory and grants no Wiki or ontology authority.
-  A separate explicit report request reuses the ACP answer turn and shows its
+  A separate explicit report request reuses the answer turn and shows its
   actual response as a sectioned unreviewed draft before expandable leads.
   Compact coverage opens full omissions without changing the read contract.
   Report state is tied
@@ -1190,7 +1169,7 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   needed for that native dialog; neither route adds a backend or accepts Jev advice.
 
 The Library's live-work projection is separate from the persisted graph:
-`src/features/library/model/library-work-activity.ts` normalizes structured ACP
+`src/features/library/model/library-work-activity.ts` normalizes a turn's structured
 and local tool observations into bounded active/completed events. The Library
 view owns their lifecycle, the progress band's work line names the current target,
 and `src/widgets/library-work-activity/` exposes recent receipts for inspection. No additional store, background service or write
@@ -1741,7 +1720,7 @@ completed membership or record values are not cached.
 Archive integrity proves only that the supplied bytes were retained: it does not
 authenticate a human decision, verify a writer or check, or grant Git, merge,
 deployment, ontology-write, or source-repository authority. Existing analysis
-records and ACP execution receipts retain their original authority, and current
+records and execution receipts retain their original authority, and current
 ontology Markdown remains the editable canonical meaning.
 
 The archive accepts both the original `atlas-meaning-transition/v1` record and

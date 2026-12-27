@@ -2,60 +2,22 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import en from '../../../messages/en.json';
-import ko from '../../../messages/ko.json';
-import { readAcpRust } from '../../helpers/read-acp-rust';
+import { repositoryFiles } from '../../helpers/repository-files';
 
 /**
- * While the app symlinks the user's credential file the screen must say so. Checks the disclosure
- * copy exists in both locales and is rendered, not its wording; releases itself when the link code
- * is gone.
+ * Starting an agent through the old protocol links the person's sign-in file into a folder of Atlas. No screen says so
+ * any more, so no screen may start one: chats run the person's own program, which reads its own sign-in.
  */
+const STARTS = /['"`]acp_(?:start|send|fix_agent_start)['"`]/;
 
-const PANEL = 'src/views/agents/ui/chat/AgentDialogs.tsx';
-
-function read(path: string): string {
-  return readFileSync(path, 'utf8');
-}
-
-/** Is the code that actually creates the credential link alive? */
-function linksCredentials(source: string): boolean {
-  // Look at the **call site**, not the declaration — a declaration nobody calls does
-  // nothing to disk.
-  return /link_credentials\(&source, &/.test(source);
-}
-
-describe('a screen that links to credentials says so', () => {
-  const acp = readAcpRust(process.cwd());
-
-  it('the check is not idle, since the files to look at and the markers to look for exist', () => {
-    expect(acp.length).toBeGreaterThan(1000);
-    expect(acp).toContain('fn link_credentials');
+describe('a sign-in file is linked nowhere without a word', () => {
+  it('no page source asks the app to start an agent that way', () => {
+    const sources = repositoryFiles('src').filter((path) => /\.tsx?$/.test(path) && !/\.test\.|\/contract\//.test(path));
+    expect(sources.length).toBeGreaterThan(1000);
+    expect(sources.filter((path) => STARTS.test(readFileSync(path, 'utf8')))).toEqual([]);
   });
 
-  it('when a link is attached, both locales have the notice wording', () => {
-    if (!linksCredentials(acp)) return; // No link means nothing to disclose
-    for (const [locale, messages] of [
-      ['ko', ko],
-      ['en', en],
-    ] as const) {
-      const runtimes = (messages as { nav: { settingsMenu: { runtimes: Record<string, unknown> } } })
-        .nav.settingsMenu.runtimes;
-      const note = runtimes.diskNote;
-      expect(typeof note, `${locale}: diskNote is missing`).toBe('string');
-      expect(String(note).trim()).not.toBe('');
-    }
-  });
-
-  it('the screen really renders that wording, since having it without drawing it is not telling anyone', () => {
-    if (!linksCredentials(acp)) return;
-    const panel = read(PANEL);
-    expect(panel).toMatch(/\bt\w*\('diskNote'\)/);
-    expect(panel).toContain('app-settings-runtimes-disk-note');
-  });
-
-  it('when the link code disappears this check is released with it, leaving no dead requirement', () => {
-    expect(linksCredentials('fn nothing() {}')).toBe(false);
-    expect(linksCredentials(acp)).toBe(true);
+  it('would find one', () => {
+    expect(STARTS.test("await invoke('acp_start', {})")).toBe(true);
   });
 });

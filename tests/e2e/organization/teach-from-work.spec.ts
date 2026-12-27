@@ -20,7 +20,7 @@ async function openBands(page: Page, names: readonly string[] = []) {
   await seedFirstRunSeen(page);
   const paths = names.map((name) => `organization/rules/${name}.md`);
   const files = Object.fromEntries(names.map((name, at) => [paths[at], `---\ntype: rules\ntitle: "${name.normalize("NFC")}"\n---\n\n# ${name}\n`]));
-  const harness = await installLibraryWorkHarness(page, { files: { ...ORGANIZATION_FOLDER, ...files }, runtimeIds: ["claude-acp"], listsConversations: true });
+  const harness = await installLibraryWorkHarness(page, { files: { ...ORGANIZATION_FOLDER, ...files }, runtimeIds: ["claude-acp"] });
   await stubOrganizationBridge(page, FIXTURE_OVERVIEW, {});
   const { jobs } = await standInForJobs(page, harness, FIXTURE_OVERVIEW.documents);
   names.forEach((name, at) => { jobs[SHOP]![paths[at]!] = { name: name.normalize("NFC"), rules: [rule] }; });

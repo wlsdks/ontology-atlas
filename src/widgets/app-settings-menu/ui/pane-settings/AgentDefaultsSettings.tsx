@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { isGuardedRuntime, offeredModels } from '@/features/acp-session';
+import { hasTalk, modelsOfRuntime } from '@/features/acp-session';
 import { detectAcpRuntimes, type AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 import {
   AUTOMATIC,
   resetAgentDefaults,
   useAgentDefaults,
-  writeAutomationsRuntimeDefault,
   writeConversationModelDefault,
   writeConversationRuntimeDefault,
 } from '@/shared/lib/preferences/agent-default-preferences';
@@ -20,7 +19,7 @@ type Readiness = 'ready' | 'signIn' | 'unchecked' | 'missing';
 
 /** Only a guarded runtime ever opens an in-app conversation, so only those can be a default. */
 function guardedRuntimes(detected: readonly AcpRuntimeStatus[] | null): AcpRuntimeStatus[] {
-  return (detected ?? []).filter((runtime) => isGuardedRuntime(runtime.id, runtime.isolated));
+  return (detected ?? []).filter((runtime) => hasTalk(runtime.id));
 }
 
 function readinessOf(runtime: AcpRuntimeStatus): Readiness {
@@ -108,14 +107,13 @@ function RuntimeSelect({
 function useRuntimeCaption(
   value: string,
   detected: { runtimes: readonly AcpRuntimeStatus[]; checked: boolean },
-  copy: { automatic: string; chosen: 'conversationChosenCaption' | 'automationsChosenCaption' },
 ): { caption: string; tone: 'neutral' | 'warning' } {
   const t = useTranslations('agentDefaults');
-  if (value === AUTOMATIC) return { caption: copy.automatic, tone: 'neutral' };
+  if (value === AUTOMATIC) return { caption: t('conversationAutomaticCaption'), tone: 'neutral' };
   const chosen = detected.runtimes.find((runtime) => runtime.id === value);
   const name = chosen?.label ?? value;
   if (!detected.checked || (chosen && readinessOf(chosen) === 'ready')) {
-    return { caption: t(copy.chosen, { agent: name }), tone: 'neutral' };
+    return { caption: t('conversationChosenCaption', { agent: name }), tone: 'neutral' };
   }
   const fallback = detected.runtimes.find((runtime) => runtime.id !== value && readinessOf(runtime) === 'ready');
   return fallback
@@ -125,7 +123,7 @@ function useRuntimeCaption(
 
 function ModelRow({ runtimeId, runtimeName, model }: { runtimeId: string; runtimeName: string; model: string }) {
   const t = useTranslations('agentDefaults');
-  const models = useMemo(() => (runtimeId === AUTOMATIC ? [] : offeredModels(runtimeId)), [runtimeId]);
+  const models = runtimeId === AUTOMATIC ? [] : modelsOfRuntime(runtimeId);
   const options: SelectOption[] = [
     { value: AUTOMATIC, label: t('automatic'), description: t('modelAutomaticOption') },
     ...models.map((offered) => ({ value: offered.id, label: offered.name })),
@@ -136,7 +134,7 @@ function ModelRow({ runtimeId, runtimeName, model }: { runtimeId: string; runtim
     runtimeId === AUTOMATIC
       ? t('modelNeedsAgentCaption')
       : models.length === 0 && model === AUTOMATIC
-        ? t('modelUnknownCaption', { agent: runtimeName })
+        ? t('modelOfItsSettingsCaption', { agent: runtimeName })
         : model === AUTOMATIC
           ? t('modelAutomaticCaption')
           : t('modelChosenCaption', { agent: runtimeName, model: chosenName });
@@ -166,21 +164,13 @@ export function AgentDefaultsSettings() {
   const t = useTranslations('agentDefaults');
   const defaults = useAgentDefaults();
   const detected = useDetectedRuntimes();
-  const conversation = useRuntimeCaption(defaults.conversation.runtime, detected, {
-    automatic: t('conversationAutomaticCaption'),
-    chosen: 'conversationChosenCaption',
-  });
-  const automations = useRuntimeCaption(defaults.automations.runtime, detected, {
-    automatic: t('automationsAutomaticCaption'),
-    chosen: 'automationsChosenCaption',
-  });
+  const conversation = useRuntimeCaption(defaults.conversation.runtime, detected);
   const runtimeName =
     detected.runtimes.find((runtime) => runtime.id === defaults.conversation.runtime)?.label
     ?? defaults.conversation.runtime;
   const changed =
     defaults.conversation.runtime !== AUTOMATIC
-    || defaults.conversation.model !== AUTOMATIC
-    || defaults.automations.runtime !== AUTOMATIC;
+    || defaults.conversation.model !== AUTOMATIC;
   return (
     <SettingsGroup
       label={t('heading')}
@@ -215,22 +205,6 @@ export function AgentDefaultsSettings() {
         }
       />
       <ModelRow runtimeId={defaults.conversation.runtime} runtimeName={runtimeName} model={defaults.conversation.model} />
-      <SettingsRow
-        settingId="agent-default-automations"
-        testId="app-settings-agent-default-automations"
-        label={t('automationsRuntimeLabel')}
-        caption={automations.caption}
-        captionTone={automations.tone}
-        control={
-          <RuntimeSelect
-            value={defaults.automations.runtime}
-            runtimes={detected.runtimes}
-            label={t('automationsRuntimeLabel')}
-            onChange={writeAutomationsRuntimeDefault}
-            testId="app-settings-agent-default-automations-select"
-          />
-        }
-      />
     </SettingsGroup>
   );
 }

@@ -1,12 +1,8 @@
-import { act, fireEvent, renderHook, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ko from '../../../../messages/ko.json';
-import { forgetSheetRequest, requestSetupSheet } from '@/features/agent-setup';
-import { useSheetRequested } from '@/features/agent-setup/model/sheet-request';
-import { selectOnAgentsPage, signInOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
-import { onAgentReady } from '@/shared/lib/agent-chat/runtimes-changed';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 import { agentsSearch } from '@/shared/lib/navigation/screen-searches';
 import { renderScreenInRouter } from '@/tests/helpers/app-router';
@@ -14,8 +10,6 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import type { McpFacts } from '../model/agent-paths';
 import { AgentsPage } from './AgentsPage';
 
-// What Atlas sets up for a chat of Claude goes with the adapter; ClaudeInTerminal.test.tsx has the plate without it.
-vi.mock('@/shared/config/agent/claude-in-terminal', () => ({ IS_CLAUDE_IN_TERMINAL: false }));
 vi.mock('@tanstack/react-router', async (importOriginal) => {
   const { navigateRecorder } = await import('@/tests/helpers/navigate-recorder');
   return { ...(await importOriginal<typeof import('@tanstack/react-router')>()), useNavigate: () => navigateRecorder({ push: vi.fn() }) };
@@ -33,16 +27,7 @@ vi.mock('@/features/mcp-connectors', () => ({
 }));
 
 const installing = vi.hoisted(() => ({ last: {} as Record<string, unknown>, node: vi.fn(), program: vi.fn() }));
-const doctor = vi.hoisted(() => ({ scan: vi.fn(), forget: vi.fn() }));
 vi.mock('@/features/acp-doctor', () => ({
-  useAgentDoctor: (runtimeId: string) => ({
-    result: null,
-    scan: doctor.scan,
-    scanning: false,
-    forget: doctor.forget,
-    resetNote: null,
-    scanButton: <button type="button" data-testid={`doctor-scan-${runtimeId}`} />,
-  }),
   listenInstallProgress: async () => () => undefined,
   isTerminalInstallStage: (stage: string) => stage === 'done' || stage === 'failed',
   lastInstallProgress: async (id: string) => installing.last[id] ?? null,
@@ -62,17 +47,11 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   },
 }));
 
-/** The app's command channel: absent, as in a browser, unless a test stands one in. */
-const native = vi.hoisted(() => ({ invoke: null as null | ((command: string) => Promise<unknown>) }));
+// A system whose terminals Atlas does not open, so that it knows no accounts there.
 vi.mock('@/shared/lib/desktop-shell/native-invoke', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/desktop-shell/native-invoke')>()),
-  // Unless a test says otherwise, a system whose terminals Atlas does not open, so that it knows no accounts there.
-  nativeInvoke: () => {
-    const { invoke } = native;
-    return invoke && ((command: string) => (command === 'agent_accounts_list' ? Promise.resolve(terminals.list) : invoke(command)));
-  },
+  nativeInvoke: () => null,
 }));
-const terminals = vi.hoisted(() => ({ list: { is: 'refused', why: { is: 'notSupportedHere' } } as unknown }));
 
 /** Where a plain `/agents/` lands: the hook reads the open folder's config files, which this page test has none of. */
 const landing = vi.hoisted(() => ({ tab: 'agents' as 'agents' | 'mcp' }));
@@ -141,18 +120,10 @@ beforeEach(() => {
   folder.readAgain.mockClear();
   landing.tab = 'agents';
   detection.calls = 0;
-  native.invoke = null;
-  terminals.list = { is: 'refused', why: { is: 'notSupportedHere' } };
-  doctor.scan.mockClear();
   Element.prototype.scrollIntoView = vi.fn();
 });
 
 const plateOf = (id: string) => screen.findByTestId(`agents-plate-${id}`);
-/** Opens a menu's row of one agent's chat. */
-async function fromChatMenu(id: string, row: string) {
-  fireEvent.click(within(await plateOf(id)).getByTestId('agents-chat-menu'));
-  fireEvent.click(screen.getByTestId(row));
-}
 
 async function openMcpTab() {
   fireEvent.click(await screen.findByRole('tab', { name: ko.agents.workspace.mcp }));
@@ -182,51 +153,20 @@ describe('chat agents tab', () => {
     await renderPage();
     await plateOf('claude-acp');
     const plates = () => screen.getAllByTestId(/^agents-plate-/).map((plate) => plate.getAttribute('data-testid'));
-    expect(plates()).toEqual(['agents-plate-claude-acp', 'agents-plate-codex-acp', 'agents-plate-cursor', 'agents-plate-gemini']);
-    expect(screen.getByRole('heading', { name: '다른 에이전트 1개' })).toBeInTheDocument();
-    expect(within(screen.getByTestId('agents-not-here')).getAllByRole('button').map((row) => row.getAttribute('data-testid'))).toEqual(['agents-chat-row-goose', 'agents-chat-row-unlisted']);
+    expect(plates()).toEqual(['agents-plate-claude-acp', 'agents-plate-codex-acp']);
+    expect(screen.getByRole('heading', { name: '다른 에이전트 3개' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('agents-not-here')).getAllByRole('button').map((row) => row.getAttribute('data-testid'))).toEqual(['agents-chat-row-cursor', 'agents-chat-row-gemini', 'agents-chat-row-goose', 'agents-chat-row-unlisted']);
     // The chat is Claude's, not the terminal program's, so its plate does not wear that program's name.
     expect(within(await plateOf('claude-acp')).getByRole('heading', { level: 2 })).toHaveTextContent(/^Claude$/);
   });
 
-  it('with none of them on this computer, says so, offers one press to begin, and shows the other agents at once', async () => {
+  it('with none of them on this computer, says so, leads to the guide of the maker, and shows the other agents at once', async () => {
     detection.list = [runtime('claude-acp', 'Claude Agent', 'cli-missing'), runtime('codex-acp', 'Codex', 'cli-missing'), runtime('goose', 'goose', 'ready', { isolated: false })];
-    native.invoke = async (command) => (command === 'acp_setup_plan' ? toInstall : null);
     await renderPage();
     expect(await screen.findByTestId('agents-chat-empty')).toHaveTextContent(ko.agents.chat.empty.title);
-    expect(document.querySelectorAll('[data-primary-action]')).toHaveLength(1);
+    expect(screen.getByTestId('agents-install-claude')).toBeInTheDocument();
     expect(screen.queryByTestId('agents-chat-state'), 'a chat comes with the program').toBeNull();
     expect(within(screen.getByTestId('agents-here')).getByText(ko.agents.chat.here)).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('agent-setup-action'));
-    expect(await screen.findByTestId('agent-setup-sheet')).toBeTruthy();
-  });
-
-  it('tells a waiting chat which agents answered signed in, and no other', async () => {
-    detection.list = [runtime('claude-acp', 'Claude', 'ready'), runtime('codex-acp', 'Codex', 'login-needed')];
-    const heard = vi.fn();
-    const stop = onAgentReady(heard);
-    await renderPage();
-    await waitFor(() => expect(heard).toHaveBeenCalled());
-    fireEvent.click(await screen.findByTestId('agents-find-again'));
-    await waitFor(() => expect(heard.mock.calls.length).toBeGreaterThan(1));
-    stop();
-    expect(new Set(heard.mock.calls.flat())).toEqual(new Set(['claude-acp']));
-  });
-
-  it('reads the setup again at Find agents again, so a Node.js installed meanwhile counts', async () => {
-    detection.list = [runtime('claude-acp', 'Claude', 'login-needed')];
-    let nodeHere = false;
-    native.invoke = async (command) =>
-      command === 'acp_setup_plan' ? { ...claudePlan('signIn'), steps: nodeHere ? claudePlan('signIn').steps : [{ kind: 'node', version: '24.16.0', size: null, commands: [] }] } : null;
-    try {
-      await renderPage();
-      await waitFor(async () => expect((await plateOf('claude-acp')).dataset.chatState).toBe('toInstall'));
-      nodeHere = true;
-      fireEvent.click(screen.getByTestId('agents-find-again'));
-      await waitFor(async () => expect((await plateOf('claude-acp')).dataset.chatState).toBe('signedOut'));
-    } finally {
-      native.invoke = null;
-    }
   });
 
   it('narrows every agent to a name typed, and says when none has it', async () => {
@@ -250,26 +190,18 @@ describe('chat agents tab', () => {
     expect(within(claude).getByRole('button', { name: ko.agents.board.chatAction.chatName.replace('{agent}', 'Claude') })).toBeInTheDocument();
   });
 
-  /** The registry writes its line in English for every language, so it stands only beside a name nobody knows. */
-  it('says in the details that a program was not found, and there keeps the English line and the whole disk note where they belong', async () => {
-    detection.list = [
-      runtime('gemini', 'Gemini', 'node-missing', { cliPath: null, description: 'Google Gemini CLI' }),
-      runtime('goose', 'goose', 'cli-missing', { isolated: false, description: 'An extensible agent' }),
-    ];
+  it('keeps the English line of the registry for the details of an agent nobody knows by name', async () => {
+    detection.list = [runtime('codex-acp', 'Codex', 'ready', { description: 'OpenAI Codex CLI' }), runtime('goose', 'goose', 'cli-missing', { description: 'An extensible agent' })];
     await renderPage();
-    await fromChatMenu('gemini', 'agents-chat-details');
-    const gemini = await screen.findByTestId('agents-details');
-    expect(within(gemini).getByTestId('agents-chat-facts')).toHaveTextContent(ko.agents.chat.facts.notFound);
-    expect(within(gemini).getByTestId('app-settings-runtimes-disk-note')).toHaveTextContent(ko.nav.settingsMenu.runtimes.diskNote);
-    expect(gemini).not.toHaveTextContent('Google Gemini CLI');
-    fireEvent.click(within(gemini).getByTestId('agents-details-close'));
+    expect(await plateOf('codex-acp')).not.toHaveTextContent('OpenAI Codex CLI');
     fireEvent.click(screen.getByTestId('agents-chat-row-goose'));
     fireEvent.click(await screen.findByTestId('agents-connect-details'));
-    await waitFor(() => expect(screen.getByTestId('agents-details')).toHaveTextContent('An extensible agent'));
-    expect(screen.queryByTestId('app-settings-runtimes-disk-note')).toBeNull();
+    const details = await screen.findByTestId('agents-details');
+    expect(details).toHaveTextContent('An extensible agent');
+    expect(within(details).getByTestId('agents-chat-facts')).toHaveTextContent(ko.agents.chat.facts.notFound);
   });
 
-  it('gives Codex the terminal command its sign-in needs, and no Sign out, since Atlas cannot do it', async () => {
+  it('gives Codex the terminal command its sign-in needs, and no chat before it', async () => {
     detection.list = [runtime('codex-acp', 'Codex', 'login-needed')];
     await renderPage();
     const codex = await plateOf('codex-acp');
@@ -277,41 +209,15 @@ describe('chat agents tab', () => {
     expect(codex).toHaveTextContent('codex login');
     expect(within(codex).getByRole('button', { name: ko.agents.chat.copyCommandName.replace('{command}', 'codex login') })).toBeInTheDocument();
     expect(within(codex).queryByTestId('app-settings-runtime-chat-codex-acp')).toBeNull();
-    fireEvent.click(within(codex).getByTestId('agents-chat-menu'));
-    expect(within(codex).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([ko.agents.chat.check, ko.agents.chat.details]);
-  });
-
-  it('sends a missing Node.js to the connection check, which runs at the press', async () => {
-    detection.list = [runtime('claude-acp', 'Claude Agent', 'ready'), runtime('codex-acp', 'Codex', 'node-missing')];
-    await renderPage();
-    const codex = await plateOf('codex-acp');
-    expect(codex).toHaveTextContent(ko.agents.board.chat.needsNode);
-    expect(codex.querySelector('a[href*="nodejs.org"]')).toBeNull();
-    fireEvent.click(within(codex).getByRole('button', { name: ko.agents.board.chatAction.check }));
-    expect(doctor.scan).toHaveBeenCalledTimes(1);
-    expect(within(await screen.findByTestId('agents-check')).getByTestId('doctor-scan-codex-acp')).toBeInTheDocument();
-  });
-
-  it('gives the keyboard back to the row whose menu opened the connection check', async () => {
-    detection.list = [runtime('codex-acp', 'Codex', 'ready')];
-    await renderPage();
-    const codex = await plateOf('codex-acp');
-    const menu = within(codex).getByTestId('agents-chat-menu');
-    fireEvent.click(menu);
-    const item = within(codex).getByTestId('agents-chat-check');
-    expect(document.activeElement).toBe(within(codex).getAllByRole('menuitem')[0]);
-    fireEvent.click(item);
-    fireEvent.click(await screen.findByTestId('agents-check-close'));
-    await waitFor(() => expect(document.activeElement).toBe(menu));
   });
 
   it('gives an agent on this computer without a chat its reason, no chat press, and the entry for its own settings', async () => {
-    detection.list = [runtime('claude-acp', 'Claude Agent', 'ready', { isolated: false })];
+    detection.list = [runtime('gemini', 'Gemini CLI', 'ready')];
     await renderPage();
-    fireEvent.click(await screen.findByTestId('agents-chat-row-claude-acp'));
+    fireEvent.click(await screen.findByTestId('agents-chat-row-gemini'));
     const sheet = await screen.findByTestId('agents-connect');
     expect(sheet).toHaveTextContent(ko.agents.chat.noChat);
-    expect(screen.queryByTestId('app-settings-runtime-chat-claude-acp')).toBeNull();
+    expect(screen.queryByTestId('app-settings-runtime-chat-gemini')).toBeNull();
     expect(within(sheet).getByTestId('agents-connect-install')).toHaveAttribute('data-install', 'here');
     expect(within(sheet).getByTestId('agents-connect-entry')).toHaveTextContent('{}');
     expect(sheet.querySelectorAll('[data-primary-action]')).toHaveLength(1);
@@ -388,179 +294,6 @@ describe('chat agents tab', () => {
     });
   });
 
-  const claudePlan = (steps: 'signIn' | 'none') => ({
-    runtimeId: 'claude-acp',
-    facts: {
-      program: true, runtime: 'found', signIn: steps === 'none' ? 'app' : 'signed-out', atlasInstalled: true,
-      removes: { program: true, node: true, signIn: 'app' }, pastChats: false,
-    },
-    steps: steps === 'none' ? [] : [{ kind: 'sign-in', version: null, size: null, commands: ['claude auth login'] }],
-    downloadBytes: 0, diskBytes: 0, running: false, signingIn: false, lastFailure: null,
-  });
-  const toInstall = {
-    ...claudePlan('signIn'),
-    facts: { ...claudePlan('signIn').facts, program: false, atlasInstalled: false, removes: { program: false, node: false, signIn: 'none' } },
-    steps: [{ kind: 'cli', version: '2.1.237', size: null, commands: ['npm install'] }],
-  };
-
-  it('with no answer about the sign-in, keeps Remove and puts Sign in beside Open chat', async () => {
-    detection.list = [runtime('claude-acp', 'Claude Agent', 'login-unknown')];
-    let endSignIn: () => void = () => undefined;
-    native.invoke = async (command) => {
-      if (command === 'acp_setup_plan') return claudePlan('signIn');
-      if (command === 'acp_setup_signed_in') return 'ended';
-      if (command === 'acp_repair') return new Promise((_, reject) => { endSignIn = () => reject(new Error('repair-failed:sign-in')); });
-      return null;
-    };
-    await renderPage();
-    const chat = await plateOf('claude-acp');
-    await waitFor(() => expect(chat).toHaveAttribute('data-setup-phase', 'signIn'));
-    expect(within(chat).getByTestId('app-settings-runtime-chat-claude-acp')).toBeTruthy();
-    await fromChatMenu('claude-acp', 'agents-chat-details');
-    expect(screen.getByTestId('agent-setup-remove')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('agents-details-close'));
-
-    fireEvent.click(within(chat).getByTestId('agents-chat-sign-in'));
-    fireEvent.click(await screen.findByTestId('sign-in-way-plan'));
-    await waitFor(() => expect(chat).toHaveAttribute('data-chat-state', 'waiting'));
-    endSignIn();
-    expect(await screen.findByText(ko.agentSetup.signIn.notFinished)).toBeTruthy();
-    fireEvent.click(screen.getByTestId('agents-chat-cancel'));
-    expect(chat).toHaveAttribute('data-chat-state', 'unconfirmed');
-    expect(screen.getByTestId('app-settings-runtime-chat-claude-acp')).toBeTruthy();
-  });
-
-  it('opens the ways to sign in only at the press, or when a chat sent the person for it, and once', async () => {
-    detection.list = [runtime('claude-acp', 'Claude Agent', 'login-needed')];
-    native.invoke = async (command) => (command === 'acp_setup_plan' ? claudePlan('signIn') : null);
-    const first = await renderPage();
-    fireEvent.click(await screen.findByTestId('agents-chat-sign-in'));
-    expect(screen.getByTestId('sign-in-ways')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('agents-chat-cancel'));
-    expect(screen.queryByTestId('sign-in-ways')).toBeNull();
-    first.unmount();
-    signInOnAgentsPage('claude-acp');
-    const second = await renderPage();
-    expect(await screen.findByTestId('sign-in-ways')).toBeInTheDocument();
-    second.unmount();
-    await renderPage();
-    await screen.findByTestId('agents-chat-sign-in');
-    expect(screen.queryByTestId('sign-in-ways')).toBeNull();
-  });
-
-  it('signs out from the menu after one question, and answers in the chat\'s own row', async () => {
-    detection.list = [runtime('claude-acp', 'Claude Agent', 'ready')];
-    let held = true;
-    native.invoke = async (command) => {
-      if (command === 'acp_setup_plan') return claudePlan(held ? 'none' : 'signIn');
-      if (command === 'acp_reset_connection') { held = false; return [{ id: 'login', state: 'problem' }]; }
-      return null;
-    };
-    await renderPage();
-    fireEvent.click(await screen.findByTestId('agents-chat-menu'));
-    fireEvent.click(screen.getByTestId('agent-setup-sign-out'));
-    fireEvent.click(screen.getByTestId('agent-setup-sign-out-confirmed'));
-    const chat = await plateOf('claude-acp');
-    await waitFor(() => expect(within(chat).getByTestId('agent-setup-removed')).toHaveTextContent(ko.agentSetup.signOut.done));
-    await waitFor(() => expect(chat).toHaveAttribute('data-chat-state', 'signedOut'));
-    fireEvent.click(screen.getByTestId('agents-chat-sign-in'));
-    expect(within(chat).queryByTestId('agent-setup-removed'), 'said beside the sign-in that follows').toBeNull();
-  });
-
-  it('says why Remove was refused where it was pressed, and no longer why an install once failed', async () => {
-    detection.list = [runtime('claude-acp', 'Claude Agent', 'cli-missing')];
-    native.invoke = async (command) => {
-      if (command === 'acp_setup_plan') return { ...claudePlan('signIn'), steps: [{ kind: 'cli', version: '2.1.237', size: null, commands: [] }], lastFailure: { code: 'refused', server: 'npm', status: 403, detail: 'E403' } };
-      if (command === 'acp_setup_remove') throw { code: 'busy', folder: 'shop', chatsEnded: false };
-      return null;
-    };
-    await renderPage();
-    expect(await screen.findByRole('alert')).toHaveTextContent('403');
-    await fromChatMenu('claude-acp', 'agents-chat-details');
-    fireEvent.click(screen.getByTestId('agent-setup-remove'));
-    fireEvent.click(screen.getByTestId('agent-setup-remove-confirmed'));
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('shop'));
-    expect(screen.getByTestId('agents-chat-state')).toContainElement(screen.getByRole('alert'));
-  });
-
-  it.each([
-    ['with only the computer\'s own sign-in, says that chats use it and offers no Sign out', 'none', ko.agents.accounts.chatSentence.plain, ko.agentSetup.signOut.computerOnly],
-    ['with one made in Atlas beside it, which chats use, reads as any signed-in chat with its menu', 'app', ko.agents.accounts.chatSentence.plain, null],
-    ['where the keychain does not say, names the computer\'s and offers Sign out', 'unknown', ko.agents.accounts.chatSentence.plain, ko.agentSetup.signOut.computer],
-  ] as const)('%s', async (_, signIn, says, sentence) => {
-    const plan = claudePlan('none');
-    native.invoke = async (command) => (command === 'acp_setup_plan' ? { ...plan, facts: { ...plan.facts, signIn: 'computer', removes: { ...plan.facts.removes, signIn } } } : null);
-    await renderPage();
-    const chat = await plateOf('claude-acp');
-    await waitFor(() => expect(chat).toHaveAttribute('data-setup-phase', 'ready'));
-    expect(chat).toHaveTextContent(says.replace('{agent}', 'Claude'));
-    expect(screen.queryAllByTestId('agent-setup-signed-in-by-computer').map((line) => line.textContent)).toEqual(sentence ? [sentence] : []);
-    fireEvent.click(within(chat).getByTestId('agents-chat-menu'));
-    expect(screen.queryAllByTestId('agent-setup-sign-out')).toHaveLength(signIn === 'none' ? 0 : 1);
-  });
-
-  it('looks again when the setup finds Claude ready, and then offers Open chat', async () => {
-    detection.list = [runtime('claude-acp', 'Claude Agent', 'login-needed')];
-    native.invoke = async (command) => {
-      if (command !== 'acp_setup_plan') return null;
-      detection.list = [runtime('claude-acp', 'Claude Agent', 'ready')];
-      return claudePlan('none');
-    };
-    await renderPage();
-    expect(await screen.findByTestId('app-settings-runtime-chat-claude-acp')).toBeTruthy();
-    expect(screen.queryByTestId('agent-setup-card')).toBeNull();
-  });
-
-  describe('a setup the map asked for', () => {
-    const plans = (answer: () => unknown) => { native.invoke = async (command) => (command === 'acp_setup_plan' ? answer() : null); };
-    beforeEach(() => {
-      detection.list = [runtime('claude-acp', 'Claude Agent', 'cli-missing'), runtime('codex-acp', 'Codex', 'ready')];
-      selectOnAgentsPage('claude-acp');
-      requestSetupSheet('claude-acp');
-      plans(() => toInstall);
-    });
-    afterEach(() => {
-      forgetSheetRequest();
-      native.invoke = null;
-    });
-
-    it('opens the sheet on Claude, once', async () => {
-      const first = await renderPage();
-      expect(await screen.findByTestId('agent-setup-sheet')).toBeTruthy();
-      expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts, 'its plate comes into view').toEqual([await plateOf('claude-acp')]);
-      first.unmount();
-      await renderPage();
-      await waitFor(() => expect(screen.getByTestId('agents-plate-claude-acp')).toHaveAttribute('data-setup-phase', 'offer'));
-      expect(screen.queryByTestId('agent-setup-sheet')).toBeNull();
-    });
-
-    it('forgets it when the person left the page before the sheet opened', async () => {
-      plans(() => new Promise(() => undefined));
-      const first = await renderPage();
-      await plateOf('claude-acp');
-      first.unmount();
-      await act(async () => undefined);
-      plans(() => toInstall);
-      await renderPage();
-      await waitFor(() => expect(screen.getByTestId('agents-plate-claude-acp')).toHaveAttribute('data-setup-phase', 'offer'));
-      expect(screen.queryByTestId('agent-setup-sheet')).toBeNull();
-    });
-
-    it('forgets it when Claude needs no setup after all', async () => {
-      detection.list = [runtime('claude-acp', 'Claude Agent', 'ready')];
-      plans(() => claudePlan('none'));
-      await renderPage();
-      await screen.findByTestId('app-settings-runtime-chat-claude-acp');
-      expect(renderHook(() => useSheetRequested('claude-acp')).result.current).toBe(false);
-    });
-  });
-
-  it('names whom the chats are signed in as, and nobody where the tool named none', async () => {
-    native.invoke = async (command) => (command === 'acp_setup_plan' ? { ...claudePlan('none'), chatAddress: 'jimin@haneul.example' } : null);
-    await renderPage();
-    const own = ko.agents.accounts.chatSentence.named.replace('{agent}', 'Claude').replace('{address}', 'jimin@haneul.example');
-    await waitFor(async () => expect(await plateOf('claude-acp')).toHaveTextContent(own));
-  });
 });
 
 describe('MCP tab', () => {

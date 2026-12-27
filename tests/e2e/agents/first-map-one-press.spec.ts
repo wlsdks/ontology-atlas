@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { agentsOf } from '../agent-talks';
 import { seedFirstRunSeen } from '../first-run-seed';
 import { installLibraryWorkHarness } from '../library-work-harness';
 import { openFolderFromFirstRun } from '../open-folder';
@@ -9,13 +10,7 @@ import { openFolderFromFirstRun } from '../open-folder';
  * connect (`docs/records/decisions/2026-12-02-first-map-one-run-prompt-no-docs-bootstrap-fb019286-b1ca-4f9a-a19b-f8e9bc5be881.md`).
  */
 
-type HarnessWindow = {
-  __atlasLibraryWorkHarness?: { snapshot(): { calls: Array<{ method: string }> } };
-};
-
-const prompts = (page: Page) =>
-  page.evaluate(() => ((window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.snapshot().calls ?? [])
-    .filter((call) => call.method === 'session/prompt').length);
+const prompts = async (page: Page) => agentsOf(page).count('asked');
 
 test('one press on the start screen sends the first-map request without a second press', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 982 });

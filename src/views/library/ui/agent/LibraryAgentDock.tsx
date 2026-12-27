@@ -45,8 +45,6 @@ export function LibraryAgentDock({
   knownSlugs,
   onClose,
   requestHost,
-  judgeWrite,
-  autoDecide,
   onTurnStarted,
   onTurnActivityChange,
   onTurnToolActivityChange,
@@ -81,10 +79,6 @@ export function LibraryAgentDock({
   onClose: () => void;
   /** What becomes of a request the agent has not taken; see `useLeaveLibraryRequest`. */
   requestHost?: LibraryRequestHost;
-  /** Checks a wiki page write while the permission card asks; see `usePageWriteCheck`. */
-  judgeWrite?: AcpChatPanelProps["judgeWrite"];
-  /** Allows a wiki page write that fits without a card; see `LibraryPage`. */
-  autoDecide?: AcpChatPanelProps["autoDecide"];
   /** Sees each turn start and hands back what to do when it ends; the wiki log hangs here. */
   onTurnStarted?: AcpChatPanelProps["onTurnStarted"];
   /** Files the last answer as a wiki page; null while there is no answer to file. */
@@ -307,8 +301,6 @@ export function LibraryAgentDock({
     putAway: !open,
     openingRequest,
     answerFold: answerFold ?? null,
-    judgeWrite,
-    autoDecide,
     onTurnStarted,
     onTurnActivityChange,
     onTurnToolActivityChange,

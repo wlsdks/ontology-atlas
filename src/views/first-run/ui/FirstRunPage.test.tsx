@@ -66,7 +66,7 @@ vi.mock('@/shared/lib/agent-chat/agent-chat-intent', () => ({
   queueAgentChatIntent: agentMocks.queueAgentChatIntent,
 }));
 
-vi.mock('@/features/acp-session', () => ({ isGuardedRuntime: () => true }));
+vi.mock('@/features/acp-session', () => ({ hasTalk: () => true }));
 
 const toastMocks = vi.hoisted(() => ({
   show: vi.fn(),

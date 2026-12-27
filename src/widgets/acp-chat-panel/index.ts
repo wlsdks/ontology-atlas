@@ -1,7 +1,7 @@
 export { AcpChatPanel } from './ui/AcpChatPanel';
 export type { AcpMapIntent } from '@/features/acp-session';
 export { CHAT_OPENED_WIKI } from './ui/chat-markdown/ChatLink';
-export type { AcpChatPanelProps, FolderTalk, AcpOntologyRelationPreview, AcpSessionTold, AnswerFold, WriteCheck } from './ui/chat-panel/chat-panel-props';
+export type { AcpChatPanelProps, FolderTalk, AcpOntologyRelationPreview, AcpSessionTold, AnswerFold } from './ui/chat-panel/chat-panel-props';
 export { AcpChatPanelKeeper } from './ui/AcpChatPanelKeeper';
 export { mapConversationKey } from './model/map-conversation';
 export { useIsHeldBack } from './ui/KeptPanelSeat';
@@ -37,9 +37,8 @@ export {
 export { OrganizationAgentDock } from './ui/OrganizationAgentDock';
 export { OrganizationConversationDoor } from './ui/OrganizationConversationDoor';
 export { organizationKeepKey } from './model/organization-turn/organization-conversation';
-export { organizationDocumentSlug, organizationDocumentWritten } from './model/organization-turn/documents-written';
-export { isRoundInTerminal, panelEngineOf } from './model/panel-engine';
-export { organizationTurnScope, type OrganizationTurnWrite } from './model/organization-turn/organization-turn-scope';
+export { organizationDocumentWritten } from './model/organization-turn/documents-written';
+export { isOutsideOrganization, type OrganizationTurnWrite } from './model/organization-turn/organization-turn-scope';
 export { toolPathInFolder } from './model/organization-turn/tool-path';
 export { turnToolEvents } from './model/organization-turn/turn-tool-events';
 export {

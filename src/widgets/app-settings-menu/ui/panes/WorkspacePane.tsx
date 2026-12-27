@@ -1,6 +1,5 @@
 import { useEffect, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { HardDrive, Plug } from 'lucide-react';
-import { IS_CLAUDE_IN_TERMINAL } from '@/shared/config/agent/claude-in-terminal';
 import { DESTINATION_ICON } from '@/shared/config/destinations';
 import { useTranslations } from 'use-intl';
 import { Link } from '@/shared/ui/routing/link';
@@ -359,7 +358,7 @@ export function WorkspacePane({
                 </RowButton>
                 <ArmedChip
                   label={t('recentForget')}
-                  armedLabel={t(IS_CLAUDE_IN_TERMINAL ? 'recentForgetArmedWithChats' : 'recentForgetArmed')}
+                  armedLabel={t('recentForgetArmed')}
                   ask={{ label: t('recentForgetChecking'), note: () => removalNote(record) }}
                   onConfirm={async () => void (await forgetFolders(record))}
                   testId="app-settings-recent-vault-forget"

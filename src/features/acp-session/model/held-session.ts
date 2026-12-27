@@ -3,10 +3,9 @@ import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-re
 import type { AcpEvent, AcpSessionStatus } from './conversation/acp-events';
 import type { InvestigationSendGuard } from './investigation/guard';
 import type { ReportedPlan } from './investigation/reported-plan';
-import type { AcpAutoDecision, PendingPermission } from './permissions/ask-permission';
+import type { PendingPermission } from './permissions/ask-permission';
 import type { AcpPermissionRequest } from './permissions/permission-request';
 import type { AcpSessionChoices } from './session-choices/acp-session-choices';
-import type { AcpSlashCommand } from './session-choices/slash-commands';
 import type { AcpSessionSummary } from './session-summaries';
 import type { SessionTalk } from './talk/session-talk';
 import type { TaskBaselineCaptureResult } from './tauri-task-baseline';
@@ -15,8 +14,6 @@ import type { RequestAuthor } from './turns/send-turn';
 
 export interface UseAcpSessionOptions {
   runtimeId: string;
-  /** The agent's name as the conversation shows it; usage figures carry it to the rail. */
-  runtimeLabel?: string;
   vaultRoot: string | null;
   mcpServers?: unknown[];
   /** Read as a session opens and added after `mcpServers`: for a caller that outlives the screens where the servers change. */
@@ -27,11 +24,9 @@ export interface UseAcpSessionOptions {
   captureTaskBaseline?: (turn: AcpTurnStart) => Promise<TaskBaselineCaptureResult>;
   /** Each turn starts with a snapshot, so the panel can list what the conversation changed and undo it. */
   undoableTurns?: boolean;
-  /** A note allows without a card, `{ reject }` refuses, null asks. Ontology writes never come here. */
-  autoDecide?: (request: AcpPermissionRequest) => AcpAutoDecision | Promise<AcpAutoDecision>;
   /** Asked once as a turn starts; a read-only turn stays so for its whole life and none of its writes is answered without a person. */
   turnReadOnly?: (turn: AcpTurnStart) => boolean;
-  /** The screen's own setting that each write asks, for the whole conversation. Held where a conversation runs in a terminal. */
+  /** The screen's own setting that each write asks, for the whole conversation. */
   asksEachWrite?: boolean;
   /** Whether each write of this turn asks, where it is not read-only. Held as `asksEachWrite` is. */
   turnAsksEachWrite?: (turn: AcpTurnStart) => boolean;
@@ -47,8 +42,6 @@ export interface UseAcpSessionOptions {
    * Without it: this conversation or a blank one that says so, never another.
    */
   resumeFirst?: string | null;
-  /** Its conversations are never the folder's latest for another panel. */
-  standsApart?: boolean;
   /** The job whose conversation this is, by which it is found again. */
   job?: string | null;
   /** No screen shows it, or its dock is closed: its agent ends after ten minutes at rest, never while a command it started runs. */
@@ -59,12 +52,11 @@ export interface UseAcpSessionOptions {
   isFolderWanted?: boolean;
   /** The agent ended without the person being asked: a command it had started ended with it or, where that is not `known`, may have. */
   onWorkEnded?: (known: boolean) => void;
-  /** An unattended caller leaves it off: none of its writes applies without a card, and it keeps the adapter's own model. */
+  /** An unattended caller leaves it off: none of its writes applies without a card, and it keeps the program's own model. */
   rememberChoices?: boolean;
   /**
    * Starts the conversation for one workarounds fix (decision ba95a928): `vaultRoot` is then that fix's
-   * worktree, edits inside its folders apply without a card, and its commands run in the agent's own
-   * sandbox when Atlas can start it that way (`acpFixAgentStart`); otherwise each asks.
+   * worktree, and Atlas holds the program to it.
    */
   fixId?: string | null;
   /** Another conversation holds the folder, which has one agent: until it lets go, nothing here starts one. */
@@ -95,14 +87,10 @@ export interface StaysFor {
 /** One conversation of an agent, as a screen draws and steers it. */
 export interface HeldSession {
   status: AcpSessionStatus;
-  /** No agent runs and none starts until `reopen`; to the person the conversation is as ready as before. */
-  resting: boolean;
   sessionId: string | null;
   /** An agent runs for this conversation now. */
   isUp: boolean;
-  /** `null` where it does not run in a terminal. */
-  talk: SessionTalk | null;
-  agentPid: number | null;
+  talk: SessionTalk;
   staysFor: StaysFor | null;
   lastTurnUpdateAt: number | null;
   events: AcpEvent[];
@@ -112,10 +100,6 @@ export interface HeldSession {
   error: string | null;
   /** The last Try again ended in the trouble it was meant to end. */
   failedAgain: boolean;
-  slashCommands: AcpSlashCommand[];
-  diagnostics: readonly string[];
-  /** `mb` is null until the first notice, as the total is unknown. */
-  download: { mb: number | null } | null;
   pending: PendingPermission | null;
   approvedOntologyWrite: AcpPermissionRequest | null;
   sessions: AcpSessionSummary[];

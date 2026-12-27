@@ -37,6 +37,7 @@ import type { StaysFor, UseAcpSessionOptions, UseSession } from '../held-session
 import { endedReceipt, workReceipt } from '../work-receipts/work-receipt';
 import { requestOf } from './ask-of-talk';
 import { askThePerson, type Pressed } from './ask-the-person';
+import { MODELS_OF_TALK } from './models-of-talk';
 import { offerShownOf } from './offer-shown';
 import { forPanelOf, latestOf, openTalks, summariesOf, unseenOf } from './past-talks';
 import { canOpenWith, instructionsFor, NEEDS_CLAUDE_CODE, talkProgramOf } from './program-of-talk';
@@ -77,13 +78,9 @@ const stricter = (one: TurnLimit, other: TurnLimit): TurnLimit => (STRICTNESS.in
 const panelOf = (job: string | null): TalkPanel => (job === null ? { kind: 'of-the-folder' } : { kind: 'of-a-job', job });
 const REFUSED = { kind: 'refuse', reason: '' } as const satisfies GivenAnswer;
 
-/** The names Claude Code itself documents for `--model`; each takes its newest of that kind. */
-const CLAUDE_MODELS: AcpSessionChoices['models'] = ['opus', 'sonnet', 'haiku', 'fable'].map((id) => ({ id, name: `${id[0]!.toUpperCase()}${id.slice(1)}`, description: null }));
-/** Codex documents no name that takes its newest, so it runs with the model of the person's own settings. */
-const MODELS: Readonly<Record<TalkProgramId, AcpSessionChoices['models']>> = { 'claude-code': CLAUDE_MODELS, codex: [] };
 /** No model is named, so the picker names the agent alone. */
 const NO_MODEL_NAMED = 'the-persons';
-const knownModel = (program: TalkProgramId, id: string | null): string | null => (MODELS[program].some((model) => model.id === id) ? id : null);
+const knownModel = (program: TalkProgramId, id: string | null): string | null => (MODELS_OF_TALK[program].some((model) => model.id === id) ? id : null);
 
 interface ModelOfTalk {
   chosen: string | null;
@@ -93,7 +90,7 @@ interface ModelOfTalk {
 const NO_MODEL: ModelOfTalk = { chosen: null, isFixed: false };
 
 const choicesOf = (program: TalkProgramId, currentModeId: string, { chosen, isFixed }: ModelOfTalk): AcpSessionChoices => ({
-  models: [...(chosen === null || !isFixed ? [{ id: NO_MODEL_NAMED, name: '', description: null }] : []), ...MODELS[program]],
+  models: [...(chosen === null || !isFixed ? [{ id: NO_MODEL_NAMED, name: '', description: null }] : []), ...MODELS_OF_TALK[program]],
   currentModelId: chosen ?? NO_MODEL_NAMED, modes: MODES, currentModeId, unverifiedModeIds: [], droppedModeCount: 0,
 });
 
@@ -208,7 +205,8 @@ export function useTalkSession({
   const stoppingRef = useRef<Promise<void> | null>(null);
   const reopenRef = useRef<(() => Promise<void>) | null>(null);
   const askRef = useRef<(view: TalkView, ask: OpenAsk, lostAnswers: number) => void>(NOTHING);
-  const clientRef = useRef<TurnClient | null>(null);
+  const promptRef = useRef<TurnClient['prompt'] | null>(null);
+  const clientRef = useRef<TurnClient>({ prompt: (session, blocks) => promptRef.current!(session, blocks) });
   const takeRef = useRef<(view: TalkView, change: TalkChange | null) => void>(NOTHING);
   const link = useCallback((): TalkLink => (linkRef.current ??= createTalkLink(wire, { onHeard: (view, change) => takeRef.current(view, change) })), [wire]);
 
@@ -1118,7 +1116,7 @@ export function useTalkSession({
     turnReadOnlyRef.current = turnReadOnly;
     turnOutlivesScreenRef.current = turnOutlivesScreen;
     onToolSettledRef.current = onToolSettled;
-    clientRef.current = { prompt };
+    promptRef.current = prompt;
   }, [answerAsk, onToolSettled, prompt, reopen, take, turnOutlivesScreen, turnReadOnly]);
   useEffect(() => {
     void holdLimit();
@@ -1165,9 +1163,9 @@ export function useTalkSession({
   const shownChoices = useMemo(() => withCurrent(choices), [choices]);
 
   return {
-    status, resting: false, sessionId, isUp: terminal !== null, agentPid: null, staysFor, lastTurnUpdateAt, events, activeTurnReadOnly, activeTurnOutlivesScreen, turnStopping, error,
+    status, sessionId, isUp: terminal !== null, staysFor, lastTurnUpdateAt, events, activeTurnReadOnly, activeTurnOutlivesScreen, turnStopping, error,
     failedAgain: error !== null && retriedError !== null && isSameTrouble(retriedError, error),
-    slashCommands: [], diagnostics: [], download: null, pending, approvedOntologyWrite, sessions, sessionsUnreadable: !past.isWhole, choices: shownChoices, reportedPlan,
+    pending, approvedOntologyWrite, sessions, sessionsUnreadable: !past.isWhole, choices: shownChoices, reportedPlan,
     writesWithoutCard: askBeforeEveryWrite ? false : null,
     chooseModel, chooseMode, start, hasKeptTalk, send, sendInvestigation, cancel: stopTurn, stopTurn, stop, leftRunning,
     commandRuns, commands, switchSession, reopen, retry, restOn, talk,

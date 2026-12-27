@@ -22,7 +22,7 @@ const SCREENS = [
   },
 ] as const;
 
-const prompts = async (page: Page, harness: LibraryWorkHarness) => (await harness.snapshot(page)).calls.filter((call) => call.method === 'session/prompt').length;
+const prompts = async (page: Page, harness: LibraryWorkHarness) => (await harness.snapshot(page)).calls.filter((call) => call.method === 'asked').length;
 
 for (const screen of SCREENS) {
   test(`the conversation of ${screen.name} opens again from its button and sends nothing`, async ({ page }) => {

@@ -122,9 +122,6 @@
     "agentNotificationKindsLabel": "残すもの",
     "notifyGroupMap": "マップ上",
     "notifyGroupInbox": "マップの受信箱（ベルのアイコン）",
-    "runtimes": {
-      "diskNote": "会話を始めると、Atlasがアプリ内にそのエージェント専用の設定フォルダを作るため、お使いの設定には手を加えません。Claudeはそこでターミナルとは別に一度サインインし、そのサインインはClaude自身が保管します。Codexはターミナルのサインインを使います。サインインのファイルは、コピーせずにリンクします。"
-    },
     "scope": {
       "computer": "このコンピュータ",
       "folder": "このフォルダ",

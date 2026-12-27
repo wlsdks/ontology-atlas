@@ -2,16 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import { WIKI_PAGE_TEMPLATE } from '@/shared/lib/library/wiki-page-schema';
 
-import { readOrMissing, scanPassFolders } from './pass-folder-scan';
+import { readOrMissing, readPassPages } from './pass-folder-scan';
 
 const DRAFT = WIKI_PAGE_TEMPLATE.replace(/sources\/<file>/g, 'sources/plan.pdf');
 const NODE = '---\nkind: capability\ntitle: Checkout\n---\nA cart becomes an order.\n';
 const notFound = () => Object.assign(new Error('not found'), { name: 'NotFoundError' });
 
-describe('the folders a pass scans', () => {
-  it('scans the files on disk under wiki/ and the folders under sources/, and reports every link without following it', async () => {
+describe('the pages a pass reads', () => {
+  it('reads the files on disk under wiki/, and none through a linked wiki folder', async () => {
     const files: Record<string, string> = { 'wiki/plan.md': DRAFT, 'wiki/team/checkout.md': NODE, 'wiki/.trash/old.md': 'x', 'wiki/logo.png': 'png', 'sources/team/notes.md': 'n', 'notes.md': 'y' };
-    const linksIn: Record<string, string[]> = { '': [], wiki: ['escape.md'], 'wiki/team': ['elsewhere'], sources: [], 'sources/team': [] };
     const dir = (prefix: string): unknown => ({
       kind: 'directory',
       getDirectoryHandle: async (name: string) => {
@@ -26,16 +25,10 @@ describe('the folders a pass scans', () => {
         }
       },
     });
-    const lister = async (directory: string) => linksIn[directory] ?? [];
-    expect(await scanPassFolders(dir('') as FileSystemDirectoryHandle, lister)).toEqual({
-      pages: [{ path: 'wiki/plan.md', text: DRAFT }, { path: 'wiki/team/checkout.md', text: NODE }],
-      dirs: ['wiki', 'wiki/team', 'sources', 'sources/team'],
-      links: ['wiki/escape.md', 'wiki/team/elsewhere'],
-    });
-    const linkedWiki = await scanPassFolders(dir('') as FileSystemDirectoryHandle, async (directory) => (directory === '' ? ['Wiki'] : []));
-    expect(linkedWiki).toEqual({ pages: [], dirs: ['sources', 'sources/team'], links: ['wiki'] });
-    const empty = { getDirectoryHandle: async () => { throw notFound(); } } as unknown as FileSystemDirectoryHandle;
-    await expect(scanPassFolders(empty, async () => [])).resolves.toEqual({ pages: [], dirs: [], links: [] });
+    const read = (links: string[], vault = dir('')) => readPassPages(vault as FileSystemDirectoryHandle, async () => links);
+    expect(await read([])).toEqual([{ path: 'wiki/plan.md', text: DRAFT }, { path: 'wiki/team/checkout.md', text: NODE }]);
+    expect(await read(['Wiki'])).toEqual([]);
+    expect(await read([], { getDirectoryHandle: async () => { throw notFound(); } })).toEqual([]);
   });
 
   it('reads a file that is not there as missing, and any other read failure as a failure', async () => {

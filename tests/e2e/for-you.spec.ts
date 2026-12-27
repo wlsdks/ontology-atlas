@@ -425,10 +425,8 @@ async function openStoppedAgent(page: Page, locale: 'ko' | 'en', whole = true, p
 
 test.describe("an Atlas agent's command answered on its card", () => {
   test.use({ colorScheme: 'dark', viewport: { width: 1440, height: 900 } });
-  const answersOf = async (harness: Awaited<ReturnType<typeof installLibraryWorkHarness>>, page: Page) =>
-    (await harness.snapshot(page)).calls
-      .filter((call) => call.method === 'response')
-      .map((call) => (call.params as { result?: { outcome?: { optionId?: string } } }).result?.outcome?.optionId);
+  const answersOf = (harness: Awaited<ReturnType<typeof installLibraryWorkHarness>>) =>
+    harness.agents.calls.flatMap((call) => (call.method === 'answered' ? [call.params.answer.kind] : []));
 
   test('Enter only focuses Deny, held or not; one press sends its one answer and focus stands on the next row', async ({ page }) => {
     const harness = await openStoppedAgent(page, 'en');
@@ -438,10 +436,10 @@ test.describe("an Atlas agent's command answered on its card", () => {
     await page.keyboard.down('Enter');
     await expect(page.getByTestId('for-you-deny')).toBeFocused();
     await page.keyboard.up('Enter');
-    expect(await answersOf(harness, page)).toEqual([]);
+    expect(answersOf(harness)).toEqual([]);
 
     await page.keyboard.press('Enter');
-    await expect.poll(() => answersOf(harness, page)).toEqual(['reject']);
+    await expect.poll(() => answersOf(harness)).toEqual(['refuse']);
     const next = page.locator(ROW('question'));
     await expect(next).toBeFocused();
     await expect(next).toHaveAttribute('aria-current', 'true');

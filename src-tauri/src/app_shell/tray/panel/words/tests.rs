@@ -36,6 +36,8 @@ fn a_length_a_time_and_a_count_stand_in_every_language() {
             Said::AndProjects("shop", 12),
             Said::AndSessions("shop", 12),
             Said::Age(Waited::For(length)),
+            Said::Freed(12),
+            Said::Ago(Some(length)),
         ] {
             assert!(said.in_(language).contains("12"), "{said:?} {language:?}");
         }

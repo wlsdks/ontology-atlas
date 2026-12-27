@@ -1,25 +1,25 @@
 import { describe, expect, it } from 'vitest';
 
-import { CLAUDE_HISTORY, CODEX_HISTORY } from '../../../../tests/fixtures/acp-session-load';
 import surface from '../../../../src-tauri/crates/mcp-server/surface/tools.json';
 import { beginTurnRun, finishTurnRun, turnToolFact, type TurnToolEvent } from './turn-run';
 
 const ROOT = '/vault';
-type Update = (typeof CLAUDE_HISTORY)[number];
-
-/** The read of Atlas's own server as each adapter reports it, with the same call made to another tool. */
-const claudeRead = CLAUDE_HISTORY.find((update) => update.name === 'mcp__atlas-vault__get_concepts')!;
-const codexRead = CODEX_HISTORY.find((update) => update.title === 'mcp.atlas-vault.get_concepts')!;
+/** The read of Atlas's own server as each program reports it, with the same call made to another tool. */
+const claudeRead = { toolCallId: 'toolu_1', kind: 'other', rawInput: { slugs: ['capabilities/charge'] } };
+const codexRead = {
+  toolCallId: 'item-3', kind: 'execute', title: 'mcp.atlas-vault.get_concepts',
+  rawInput: { server: 'atlas-vault', tool: 'get_concepts', arguments: { slugs: ['capabilities/charge'] } },
+};
+type Update = Pick<typeof codexRead, 'toolCallId' | 'kind'>;
 
 /** A conversation row keeps Claude's structured name as its title (`rowTitle`). */
 const eventOf = (update: Update, title: string, rawInput: unknown): TurnToolEvent =>
-  ({ id: String(update.toolCallId), toolKind: String(update.kind), status: 'completed', title, rawInput });
+  ({ id: update.toolCallId, toolKind: update.kind, status: 'completed', title, rawInput });
 const claude = (tool: string, input: unknown, server = 'atlas-vault') => eventOf(claudeRead, `mcp__${server}__${tool}`, input);
 const codex = (tool: string, input: unknown, server = 'atlas-vault') => eventOf(codexRead, `mcp.${server}.${tool}`, { server, tool, arguments: input });
 
 describe("what an agent's completed tool call changed", () => {
   it('names one concept write the same from Claude and from Codex', () => {
-    expect([claudeRead.kind, codexRead.kind]).toEqual(['other', 'execute']);
     const input = { slug: 'capabilities/charge', path: 'src/charge.ts', body: 'Charges a card.' };
     const written = { kind: 'write', name: 'capabilities/charge' };
     expect(turnToolFact(claude('patch_concept', input), ROOT)).toEqual(written);
@@ -33,7 +33,7 @@ describe("what an agent's completed tool call changed", () => {
 
   it('counts the recorded Atlas reads as nothing', () => {
     expect(turnToolFact(claude('get_concepts', claudeRead.rawInput), ROOT)).toBeNull();
-    expect(turnToolFact(eventOf(codexRead, String(codexRead.title), codexRead.rawInput), ROOT)).toBeNull();
+    expect(turnToolFact(eventOf(codexRead, codexRead.title, codexRead.rawInput), ROOT)).toBeNull();
   });
 
   it("never takes another server's tool of the same name for a concept write", () => {

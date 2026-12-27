@@ -2,7 +2,6 @@
   "heading": "既定",
   "conversationRuntimeLabel": "会話のエージェント",
   "conversationModelLabel": "会話のモデル",
-  "automationsRuntimeLabel": "自動化のエージェント",
   "automatic": "自動",
   "automaticOption": "最初に準備できたエージェント",
   "modelAutomaticOption": "エージェントが選ぶモデル",
@@ -17,12 +16,9 @@
   "notReadyNoFallbackCaption": "このコンピュータではまだ準備できておらず、ほかに準備できたエージェントもありません",
   "modelAutomaticCaption": "エージェントがモデルを選び、フォルダで最後に選んだものが優先されます",
   "modelChosenCaption": "{agent}の新しい会話は{model}を使い、フォルダで最後に選んだものが優先されます",
-  "modelUnknownCaption": "{agent}の最初の会話のあと、ここにモデルの一覧が出ます",
   "modelNeedsAgentCaption": "先に会話のエージェントを選ぶと、そのモデルを選べます",
-  "automationsAutomaticCaption": "自動化は最初に準備できたエージェントで動きます",
-  "automationsChosenCaption": "自動化は{agent}の準備ができていればそれで動きます",
   "reset": "自動に戻す",
   "conversationKeywords": "既定 デフォルト エージェント モデル 会話 チャット　Claude Code Codex default agent model",
   "modelKeywords": "既定 デフォルト モデル エージェント 会話　Claude Code Codex default model",
-  "automationsKeywords": "既定 デフォルト エージェント 自動化 スケジュール　Claude Code Codex default agent automations"
+  "modelOfItsSettingsCaption": "{agent}の新しい会話は、自分の{agent}設定にあるモデルで動きます"
 }

@@ -4,7 +4,6 @@ import { updateAutoCheckPreference } from '@/features/app-update';
 import {
   writeConversationModelDefault,
   writeConversationRuntimeDefault,
-  writeAutomationsRuntimeDefault,
 } from '@/shared/lib/preferences/agent-default-preferences';
 import { chooseCompileBrain } from '@/shared/lib/preferences/compile-brain-preference';
 import { writeHexRelief, writeMapView } from '@/shared/lib/preferences/map-view-preferences';
@@ -43,7 +42,6 @@ const MOVED: ReadonlyArray<{ id: string; move: () => void }> = [
       writeConversationModelDefault('gpt-probe');
     },
   },
-  { id: 'agent-default-automations', move: () => writeAutomationsRuntimeDefault('claude') },
 ];
 
 function handleOf(id: string) {

@@ -355,8 +355,8 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
   });
   const {
     pendingAskRef, lastAnswer, deskReport, setDeskWorkRequest, deskWorkActivity, reportEpochRef,
-    invalidateDeskReport, filingAnswer, fileAnswerNote, judgeWrite, handleFileAnswer,
-    handleFileReport, autoDecide, handleTurnStarted, compileBlocked,
+    invalidateDeskReport, filingAnswer, fileAnswerNote, handleFileAnswer,
+    handleFileReport, handleTurnStarted, compileBlocked,
   } = turns;
   const pagesWithFaults = usePagesToLookAt(nativeVaultRootPath, turns.writtenPages, model.verdicts, model.pagesBySlug);
   const { offer, noticeUndo } = useTakeBackImport({
@@ -463,8 +463,6 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
         <LibraryAgentDock
           key="agent-dock"
           chatWidth={chatWidth}
-          judgeWrite={judgeWrite}
-          autoDecide={autoDecide}
           onTurnStarted={handleTurnStarted}
           onTurnActivityChange={setAgentActivity}
           onTurnToolActivityChange={handleAcpToolActivityChange}

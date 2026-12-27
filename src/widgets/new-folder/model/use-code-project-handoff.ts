@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useLocale } from 'use-intl';
 
-import { isGuardedRuntime } from '@/features/acp-session';
+import { hasTalk } from '@/features/acp-session';
 import { buildFromCodePrompt, type ProjectVaultLocation } from '@/features/first-run-starter';
 import { queueAgentChatIntent, requestAgentChat } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { detectAcpRuntimes } from '@/shared/lib/agent-chat/tauri-acp';
@@ -32,7 +32,7 @@ export function useCodeProjectHandoff() {
       (runtimes) => {
         if (own !== check.current) return;
         const ready = (runtimes ?? []).filter(
-          (runtime) => runtime.state === 'ready' && runtime.verified && isGuardedRuntime(runtime.id, runtime.isolated),
+          (runtime) => runtime.state === 'ready' && runtime.verified && hasTalk(runtime.id),
         );
         // A folder not made yet remembers no agent: the app's default for conversations, else the first ready.
         const id = usableDefault(defaultRuntime, ready);

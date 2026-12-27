@@ -1,4 +1,3 @@
-import { IS_CLAUDE_IN_TERMINAL } from '@/shared/config/agent/claude-in-terminal';
 import { ownValue } from '@/shared/lib/own-value';
 
 /**
@@ -11,7 +10,7 @@ const KNOWN_AGENT_NAMES: Readonly<Record<string, string>> = {
   'codex-acp': 'Codex',
   'claude-code': 'Claude Code',
   'claude-mcp-client': 'Claude Code',
-  'claude-acp': IS_CLAUDE_IN_TERMINAL ? 'Claude Code' : 'Claude Agent',
+  'claude-acp': 'Claude Code',
   cursor: 'Cursor',
   antigravity: 'Antigravity',
   'ontology-atlas-cli': 'Atlas CLI',
@@ -23,6 +22,6 @@ export function agentDisplayName(raw: string | null | undefined): string | null 
   return ownValue(KNOWN_AGENT_NAMES, trimmed.toLowerCase()) ?? trimmed;
 }
 
-/** A list of adapters names each one itself; in a terminal the person's own program runs in its place. */
+/** The registry names the agent it lists; the person's own program runs in its place. */
 export const labelAsItRuns = ({ id, label }: { id: string; label: string }): string =>
-  (IS_CLAUDE_IN_TERMINAL && id === 'claude-acp' ? 'Claude Code' : label);
+  id === 'claude-acp' ? 'Claude Code' : label;

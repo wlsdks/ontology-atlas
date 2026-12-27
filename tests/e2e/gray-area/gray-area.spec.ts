@@ -23,13 +23,13 @@ test.use({ bypassCSP: true });
 const DOCUMENT = 'elements/retry-dispatch.md';
 const press = (page: Page, name: string) => grayAreaPanel(page).getByRole('button', { name, exact: true }).click();
 const prompts = async (page: Page, work: LibraryWorkHarness) =>
-  (await work.snapshot(page)).calls.filter((call) => call.method === 'session/prompt').length;
+  (await work.snapshot(page)).calls.filter((call) => call.method === 'asked').length;
 const title = (page: Page) => grayAreaPanel(page).getByRole('heading', { level: 2 });
 
 /** Asks the agent about the finding on screen, and waits until the agent has the question. */
 async function ask(page: Page, work: LibraryWorkHarness) {
   const before = await prompts(page, work);
-  await press(page, 'Ask Claude Agent');
+  await press(page, 'Ask Claude Code');
   await press(page, 'Send');
   await expect(page.getByTestId('gray-area-run')).toHaveAttribute('data-state', 'running');
   await expect.poll(() => prompts(page, work)).toBe(before + 1);
@@ -73,7 +73,7 @@ test('a question runs with the conversation closed, and its answer stands under 
   const work = await installGrayAreaHarness(page, { runtimeIds: ['claude-acp'] });
   await checkGrayArea(page);
   await openChangedPage(page);
-  await press(page, 'Ask Claude Agent');
+  await press(page, 'Ask Claude Code');
   await press(page, 'See the prompt');
   await expect(page.getByTestId('gray-area-exact-request')).toContainText('Retry requests through one policy check');
   expect(await prompts(page, work)).toBe(0);
@@ -83,7 +83,7 @@ test('a question runs with the conversation closed, and its answer stands under 
   await expect(page.getByTestId('analysis-workbench')).toHaveCount(0);
   await work.tool(page, { toolCallId: 'read-1', title: 'Read index.ts', kind: 'read', status: 'in_progress', rawInput: { file_path: `${CONNECTED_CODE}/src/retry/index.ts` } });
   const run = page.getByTestId('gray-area-run');
-  await expect(run).toContainText('Claude Agent is checking');
+  await expect(run).toContainText('Claude Code is checking');
   await expect(run).toContainText('index.ts');
 
   // The other two answers stay open while it works, and another screen does not end it.
@@ -129,7 +129,7 @@ test('while one question runs, another finding says the agent is busy instead of
   await ask(page, work);
   await press(page, 'Back to the list');
   await page.getByTestId('gray-area-missing-link').click();
-  await press(page, 'Ask Claude Agent');
+  await press(page, 'Ask Claude Code');
   await expect(page.getByTestId('gray-area-ask')).toContainText('The current conversation is working');
   await expect(grayAreaPanel(page).getByRole('button', { name: 'Send', exact: true })).toHaveCount(0);
   await work.answer(page, 'It still holds.');
@@ -274,14 +274,14 @@ test('the map keeps its corner controls until the panel reaches them', async ({ 
   await waitForAnimationsDone(grayAreaPanel(page));
   expect(await apart(), 'the page of one finding ends above the corner in this window').toBe(true);
   await expect(fit).toBeVisible();
-  await press(page, 'Ask Claude Agent');
+  await press(page, 'Ask Claude Code');
   await press(page, 'See the prompt');
   await expect.poll(apart).toBe(false);
   await expect(fit, 'nothing of the corner shows through or takes focus behind the panel').toBeHidden();
   await press(page, 'Back to the list');
   await expect(fit).toBeVisible();
   await openChangedPage(page);
-  await press(page, 'Ask Claude Agent');
+  await press(page, 'Ask Claude Code');
   await press(page, 'See the prompt');
   await expect(fit).toBeHidden();
   await press(page, 'Close check');
@@ -292,7 +292,7 @@ test('a prepared draft waits in the conversation unsent', async ({ page }) => {
   const work = await installGrayAreaHarness(page);
   await checkGrayArea(page);
   await page.getByTestId('gray-area-missing-link').click();
-  await press(page, 'Ask Claude Agent');
+  await press(page, 'Ask Claude Code');
   await press(page, 'See the prompt');
   await press(page, 'Add draft to chat');
   await expect(page.getByRole('textbox', { name: 'Message' })).toContainText('Retry dispatch');
@@ -326,7 +326,7 @@ test('every step reads with nothing for axe to report', async ({ page }) => {
   await expect(grayAreaPanel(page).getByRole('button', { name: 'Copy evidence' })).toBeVisible();
   await audit('list with its evidence open');
   await openChangedPage(page);
-  await press(page, 'Ask Claude Agent');
+  await press(page, 'Ask Claude Code');
   await press(page, 'See the prompt');
   await audit('page with the question open');
 });
@@ -363,7 +363,7 @@ test('a prepared draft in Korean leads with both names, keeps its evidence folde
   const work = await installGrayAreaHarness(page, { runtimeIds: ['claude-acp', 'codex-acp'], locale: 'ko' });
   await checkGrayArea(page);
   await page.getByTestId('gray-area-missing-link').click();
-  await press(page, 'Claude Agent에게 묻기');
+  await press(page, 'Claude Code에게 묻기');
   await press(page, '보낼 프롬프트 보기');
   await press(page, '대화에 초안 넣기');
   const dock = page.getByTestId('analysis-workbench');
@@ -389,7 +389,7 @@ test('a prepared draft in Korean leads with both names, keeps its evidence folde
   await composer.fill('');
   await expect(heading).not.toContainText('쓰기 권한 규칙');
   await page.getByTestId('acp-chat-runtime').click();
-  await page.getByRole('option', { name: 'Claude Agent', exact: true }).click();
+  await page.getByRole('option', { name: 'Claude Code', exact: true }).click();
   await expect(composer).toHaveText('');
   await expect(heading).not.toContainText('쓰기 권한 규칙');
   await composer.fill('다른 질문을 준비해요');

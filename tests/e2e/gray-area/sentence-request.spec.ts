@@ -23,19 +23,17 @@ const PROPOSAL = '- 쿠폰 사용\n\n쿠폰 사용의 “결제가 실패하면 
 
 const press = (page: Page, name: string) => grayAreaPanel(page).getByRole('button', { name, exact: true }).click();
 
-const sent = async (page: Page, work: Awaited<ReturnType<typeof installGrayAreaHarness>>) =>
-  (await work.snapshot(page)).calls.filter((call) => call.method === 'session/prompt')
-    .map((call) => (call.params as { params: { prompt: Array<{ text: string }> } }).params.prompt[0]!.text);
+const sent = async (_page: Page, work: Awaited<ReturnType<typeof installGrayAreaHarness>>) => work.agents.asked;
 
 test('asks for the sentence at one press, and the conversation shows both requests as one line, live and told again', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 949 });
-  const work = await installGrayAreaHarness(page, { ...STORE, listsConversations: true });
+  const work = await installGrayAreaHarness(page, { ...STORE });
   await checkGrayArea(page);
   await openChangedPage(page);
   const first = page.getByTestId('gray-area-changed-code').locator('span.whitespace-pre-wrap');
   await expect(first.first()).not.toHaveText(/^\s*$/);
 
-  await press(page, 'Claude Agent에게 묻기');
+  await press(page, 'Claude Code에게 묻기');
   await press(page, '보내기');
   await expect.poll(async () => (await sent(page, work)).length).toBe(1);
   await work.answer(page, ANSWER);
@@ -83,7 +81,7 @@ test('the conversation suggests about the chosen concept by its own name, whatev
   const work = await installGrayAreaHarness(page, STORE);
   await checkGrayArea(page);
   await openChangedPage(page);
-  await press(page, 'Claude Agent에게 묻기');
+  await press(page, 'Claude Code에게 묻기');
   await press(page, '보내기');
   await expect.poll(async () => (await sent(page, work)).length).toBe(1);
   await work.answer(page, ANSWER);

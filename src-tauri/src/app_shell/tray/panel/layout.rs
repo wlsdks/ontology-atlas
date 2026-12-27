@@ -9,17 +9,19 @@ use atlas_contract::Moment;
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use unicode_segmentation::UnicodeSegmentation;
 
+use super::super::by_itself::Cleared;
 use super::super::rows::{Named, Session, Shown, State, Statement, named};
 use super::super::words::Language;
 use super::asked::Cards;
 use super::keys::Stop;
+use super::moru::{self, Pose};
 use super::words::asked::Status;
 use super::words::{Length, Said, Waited, listed};
 use crate::app_shell::asks_of_tasks::Answer;
 
 pub(super) use self::card::RING_AROUND;
 
-pub(super) const WIDTH: f64 = 392.0;
+pub(super) const WIDTH: f64 = 420.0;
 const PADDING: f64 = 8.0;
 const ROW_WIDTH: f64 = WIDTH - 2.0 * PADDING;
 const TWO_LINES: f64 = 56.0;
@@ -37,13 +39,14 @@ const FOOT: f64 = 33.0;
 const FOOT_BELOW_LEAVES: f64 = 30.0;
 /// Where the foot's words begin and end, and the hairline over them with one.
 const FOOT_LEFT: f64 = 18.0;
-const RIGHT: f64 = 374.0;
+const RIGHT: f64 = 402.0;
 /// How much wider than its word a press at the foot is, on each side.
 const AROUND_WORD: f64 = 8.0;
-/// Of a row: its compass, and the text beside it.
-const COMPASS_LEFT: f64 = 10.0;
+/// Of a row: its compass, below the middle of Moru in the first, and the text beside it.
+const MORU_LEFT: f64 = 5.0;
+const COMPASS_LEFT: f64 = 26.0;
 const COMPASS: f64 = 30.0;
-const TEXT_LEFT: f64 = 51.0;
+const TEXT_LEFT: f64 = 78.0;
 const TEXT_RIGHT: f64 = RIGHT - PADDING;
 const BESIDE_BUTTON: f64 = 11.0;
 const BUTTON_HEIGHT: f64 = 28.0;
@@ -70,6 +73,8 @@ pub(super) enum Name {
     Statement,
     Group(Group),
     Unfolded(Group, String),
+    /// What Atlas did with nobody pressing.
+    ByItself,
     Hairline,
     Leaves,
     Cancel,
@@ -130,6 +135,7 @@ pub(super) enum Press {
         answer: Answer,
     },
     ReadAgain,
+    Resources,
     Window,
     SessionStatus,
     Stay,
@@ -198,6 +204,8 @@ pub(super) struct Part {
     pub(super) frame: NSRect,
     pub(super) shape: Shape,
     pub(super) compass: Option<(Compass, NSRect)>,
+    /// In place of the compass, in the first row alone.
+    pub(super) moru: Option<(Pose, NSRect)>,
     pub(super) texts: Vec<Text>,
     pub(super) button: Option<Text>,
     /// Whether what it holds is unfolded, where it holds something.
@@ -230,6 +238,7 @@ impl Part {
     pub(super) fn without_words(&self) -> Self {
         Self {
             compass: None,
+            moru: None,
             texts: vec![],
             marks: vec![],
             press: None,
@@ -247,6 +256,7 @@ impl Part {
             frame,
             shape,
             compass: None,
+            moru: None,
             texts: vec![],
             button: None,
             unfolds: None,
@@ -342,13 +352,17 @@ pub(super) struct Setting<'a> {
     pub(super) width: &'a dyn Fn(&str, Style) -> f64,
     pub(super) unfolded: &'a [Group],
     pub(super) cards: &'a Cards,
+    pub(super) cleared: Option<Cleared>,
     /// How high the panel may be.
     pub(super) room: f64,
 }
 
 pub(super) fn layout(shown: &Shown, setting: &Setting<'_>) -> Layout {
     let writer = Writer { shown, setting };
-    let two_lined: Vec<Part> = writer.two_lined();
+    let mut two_lined: Vec<Part> = writer.two_lined();
+    if let Some(first) = two_lined.first_mut() {
+        writer.moru_stands_in(first);
+    }
     let mut parts: Vec<Part> = vec![];
     let mut below = PADDING;
     for mut part in two_lined {
@@ -377,6 +391,13 @@ pub(super) fn layout(shown: &Shown, setting: &Setting<'_>) -> Layout {
             below += area.frame.size.height + BELOW_UNFOLDED;
             unfolded.push((group, area));
         }
+    }
+    if let Some(cleared) = setting.cleared {
+        let mut line = writer.by_itself(cleared);
+        below += BETWEEN_KINDS;
+        line.frame.origin.y = below;
+        below += ONE_LINE;
+        parts.push(line);
     }
     let foot = writer.foot();
     let below_rows = BETWEEN_KINDS + foot.content + PADDING;
@@ -423,6 +444,31 @@ impl<'a> Writer<'a> {
         let statement = statement.map(|one| self.statement(one));
         let others = self.shown.others.iter().map(|one| self.session(one));
         waits.chain(statement).chain(others).collect()
+    }
+
+    /// He says at a glance what the first row says in words.
+    fn moru_stands_in(&self, first: &mut Part) {
+        let is_all_calm = first.name == Name::Statement;
+        let of_card = first.parts.iter_mut().find(|part| part.compass.is_some());
+        let (part, left) = match of_card {
+            Some(part) => {
+                part.frame = rect(MORU_LEFT, 0.0, moru::WIDE, moru::HIGH);
+                (part, 0.0)
+            }
+            None => (first, MORU_LEFT),
+        };
+        let Some((compass, _)) = part.compass.take() else {
+            return;
+        };
+        let pose = match compass {
+            Compass::NeedsYou => Pose::Calls,
+            Compass::Trouble => Pose::Failed,
+            Compass::Quiet if is_all_calm && !self.shown.works.is_empty() => Pose::Works,
+            Compass::Quiet if is_all_calm && self.setting.cleared.is_some() => Pose::Tells,
+            Compass::Quiet if is_all_calm => Pose::Dozes,
+            Compass::Quiet | Compass::NothingKnown => Pose::Stands,
+        };
+        part.moru = Some((pose, rect(left, 0.0, moru::WIDE, moru::HIGH)));
     }
 
     fn session(&self, one: &Session) -> Part {
@@ -736,6 +782,31 @@ impl<'a> Writer<'a> {
         }
     }
 
+    fn by_itself(&self, cleared: Cleared) -> Part {
+        let top = (ONE_LINE - LINE) / 2.0;
+        let ago = self.say(Said::Ago(self.since(cleared.ended_at)));
+        let ago = self.at_right_end(ago, top);
+        let what = self.say(Said::ClearedBuildCache);
+        let size = self.say(Said::Freed(cleared.gigabytes));
+        let mut texts = self.names(
+            (&what, Style::Line, Ink::Second),
+            (Some(&size), Style::Figures),
+            (TEXT_LEFT, ago.frame.origin.x - BESIDE_LABEL),
+            (top, LINE),
+            false,
+        );
+        let spoken = read_aloud(&[&what, &size, &ago.words]);
+        texts.push(ago);
+        let frame = rect(PADDING, 0.0, ROW_WIDTH, ONE_LINE);
+        Part {
+            spoken,
+            texts,
+            press: Some(Press::Resources),
+            help: Some(self.say(Said::OpensResources)),
+            ..Part::at(Name::ByItself, frame, Shape::Flat)
+        }
+    }
+
     /// Its frame is set once the height of all is known.
     fn foot(&self) -> Area {
         let mut parts = vec![Part {
@@ -897,7 +968,10 @@ impl<'a> Writer<'a> {
 
     /// At the right end of a line, how long the session is as it is.
     fn age(&self, one: &Session, top: f64) -> Text {
-        let words = self.say(Said::Age(self.waited(one.since_at)));
+        self.at_right_end(self.say(Said::Age(self.waited(one.since_at))), top)
+    }
+
+    fn at_right_end(&self, words: String, top: f64) -> Text {
         let width = self.width(&words, Style::Figures);
         let frame = rect(TEXT_RIGHT - width, top, width, LINE);
         text(words, frame, Style::Figures, Ink::Third)

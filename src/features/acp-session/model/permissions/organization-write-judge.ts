@@ -1,26 +1,9 @@
-import { proposedPageText } from '@/shared/lib/agent-writes/proposed-page-text';
-import type { OrganizationJudgement, OrganizationProblem } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import type { OrganizationProblem } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import type { AcpRefusal } from '../conversation/acp-events';
-import { PATH_ARGUMENT_KEYS, type AcpPermissionRequest } from './permission-request';
 import { foldedSegment, PATH_SEPARATOR, segmentsBelow } from './path-below';
 
 /** The folder whose documents the crate judges; a vault of any kind may hold it. */
 const ORGANIZATION_FOLDER = 'organization';
-
-/** The folder of the documents drafted from it; the crate judges a file directly inside it. */
-export const DELIVERABLES_FOLDER = 'deliverables';
-
-/** What the judge reads at the request, injected so the decision stays testable. */
-export interface OrganizationWriteJudge {
-  /** The file's text, or null when it does not exist. */
-  text: (vaultRoot: string, relativePath: string) => Promise<string | null>;
-  /** The crate's judgement of leaving `text` at `relativePath`; null when the judge is not here. */
-  judge: (vaultRoot: string, relativePath: string, text: string) => Promise<OrganizationJudgement | null>;
-}
-
-/** Tool kinds that change no file. */
-const READING_KINDS = new Set(['read', 'search', 'fetch', 'think']);
 
 function isAbsolute(path: string): boolean {
   return /^[\\/~]/.test(path) || /^[A-Za-z]:/.test(path);
@@ -52,31 +35,6 @@ export function organizationPathOf(path: string, vaultRoot: string | null): stri
   const segments = vaultSegments(path, vaultRoot);
   if (!segments || segments.length === 0 || foldedSegment(segments[0]) !== ORGANIZATION_FOLDER) return null;
   return segments.join('/');
-}
-
-/**
- * The vault-relative path of a deliverable, a Markdown file directly in `deliverables/` whose name
- * starts with neither `_` nor `.`, as the crate reads one; null for any other path, so a folder
- * that only happens to hold `deliverables/` keeps its other files out of the judge.
- */
-export function deliverablePathOf(path: string, vaultRoot: string | null): string | null {
-  const segments = vaultSegments(path, vaultRoot);
-  if (!segments || segments.length !== 2 || foldedSegment(segments[0]) !== DELIVERABLES_FOLDER) return null;
-  const name = segments[1];
-  if (!name.endsWith('.md') || name.length <= 3 || name.startsWith('_') || name.startsWith('.')) return null;
-  return `${DELIVERABLES_FOLDER}/${name}`;
-}
-
-/** Every distinct organization or deliverable path the request names, in its file path and its path arguments. */
-function organizationPathsNamed(request: AcpPermissionRequest, vaultRoot: string | null): string[] {
-  const named = [request.filePath, ...PATH_ARGUMENT_KEYS.map((key) => request.rawInput[key])];
-  const found = new Set<string>();
-  for (const value of named) {
-    if (typeof value !== 'string') continue;
-    const relative = organizationPathOf(value, vaultRoot) ?? deliverablePathOf(value, vaultRoot);
-    if (relative !== null) found.add(relative);
-  }
-  return [...found];
 }
 
 /** What is wrong with one problem's place and what to do, without naming the place. */
@@ -118,56 +76,4 @@ export function problemAdvice({ code, detail }: Pick<OrganizationProblem, 'code'
     case 'bad-sample': return `sample "${detail}" must be a whole number of cases, 1 or more, such as 40.`;
     default: return `${code}${detail ? ` (${detail})` : ''}.`;
   }
-}
-
-/**
- * `{ fits }` says nothing in the text is beyond correction, and only that: the write then goes the
- * way of any other vault Markdown write, with or without a card by the person's setting. `{ reject }`
- * refuses the path before any card with the problems found, `{ ask }` shows the card, and null means the request names no
- * organization document.
- */
-export type OrganizationWriteDecision = { fits: string } | AcpRefusal | { ask: true } | null;
-
-/**
- * Atlas's judgement of any write that names a path in the vault's `organization/` folder or a
- * deliverable in `deliverables/`, for every session, before the caller's own rule. A write the crate
- * refuses is refused, with its problems: a changed ruling or reading, a path outside the
- * folder, a file on disk it cannot read, and a measure claim's broken shape the file on disk did not
- * already have, so every reading the write brings can be drawn. Every other problem of the text (its
- * shape, a link to a document not written yet, a quote not in its source) is set aside by the
- * overview after the turn and never stops the write, so the first document into an empty folder can
- * link the next. A delete or a
- * move, a request naming two such files, text that cannot be known and a judge that is absent or
- * fails all ask: nothing here allows a write it has not seen. Null means the request names no
- * organization path.
- */
-export async function organizationWriteDecision(
-  request: AcpPermissionRequest,
-  vaultRoot: string | null,
-  judge: OrganizationWriteJudge | null,
-): Promise<OrganizationWriteDecision> {
-  const paths = organizationPathsNamed(request, vaultRoot);
-  if (paths.length === 0) return null;
-  if (request.toolKind !== null && request.toolKind !== undefined && READING_KINDS.has(request.toolKind)) return null;
-  if (!judge || !vaultRoot || paths.length > 1) return { ask: true };
-  if (request.toolKind === 'delete' || request.toolKind === 'move') return { ask: true };
-  const [relative] = paths;
-  let current: string | null = null;
-  if (typeof request.rawInput.content !== 'string') {
-    try {
-      current = await judge.text(vaultRoot, relative);
-    } catch {
-      return { ask: true };
-    }
-  }
-  const text = proposedPageText(request.rawInput, current);
-  if (text === null) return { ask: true };
-  let judgement: OrganizationJudgement | null;
-  try {
-    judgement = await judge.judge(vaultRoot, relative, text);
-  } catch {
-    return { ask: true };
-  }
-  if (judgement === null || !Array.isArray(judgement.refused)) return { ask: true };
-  return judgement.refused.length === 0 ? { fits: relative } : { reject: relative, because: { problems: judgement.refused } };
 }

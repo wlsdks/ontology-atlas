@@ -72,7 +72,6 @@
   "failed": "撤销已停止：{reason}。文件仍是你按下之前的样子。",
   "stoppedPartway": "撤销中途停止：{reason}。下方仍可撤销的写入尚未完全恢复，请再按一次。",
   "unfinished": "上一次撤销没有完成，只有部分文件已恢复。按“完成撤销”即可恢复其余文件。",
-  "turnUnavailable": "这一轮无法撤销：{reason}。每次改动都会先询问你。",
   "applyUnavailable": "刚才的改动无法撤销：{reason}。",
   "reason": {
     "otherConversation": "另一个对话正在改动这个文件夹",

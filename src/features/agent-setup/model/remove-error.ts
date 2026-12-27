@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import { isRefusal, type ClearingError } from '@/shared/lib/agent-chat/clearing-error';
+import { isRefusal, type ClearingError } from './clearing-error';
 
 /** `signInWent`: Atlas kept a sign-in when Remove was pressed, so what is left behind is left without it. */
 export type RemoveError = ClearingError & { signInWent: boolean };

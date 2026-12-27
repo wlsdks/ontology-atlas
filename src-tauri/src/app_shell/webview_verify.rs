@@ -318,7 +318,7 @@ fn build_webview_verify_ai_settings_script(base_url: &str) -> String {
     AI_SETTINGS_VERIFY_SCRIPT.replace("__ATLAS_AI_BASE_URL__", &js_string_literal(base_url))
 }
 
-/// Measures whether progress reaches the screen, not install success.
+/// Measures whether an install started on Agents reaches the screen, not its success.
 const ACP_INSTALL_VERIFY_SCRIPT: &str = include_str!("webview_verify/acp_install_verify.js");
 
 /// Clicks for real: the plugin import, network round trip and `getVersion()` exist

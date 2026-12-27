@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { isGuardedRuntime } from "@/features/acp-session";
+import { hasTalk } from "@/features/acp-session";
 import { useRememberedTool } from "./use-remembered-tool";
 import { useVaultServers } from "./use-vault-servers";
 import { onAcpRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
@@ -26,7 +26,7 @@ export function selectVaultAgentRuntimes(
   return signedInFirst(runtimes ?? [])
     .filter(
       (runtime) =>
-        opensAsChat(runtime) && runtime.verified && isGuardedRuntime(runtime.id, runtime.isolated),
+        opensAsChat(runtime) && runtime.verified && hasTalk(runtime.id),
     )
     .map(({ id, label }) => ({ id, label }));
 }

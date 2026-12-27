@@ -70,7 +70,7 @@ export function AgentActivityChip({
    */
   onOpenChange?: (open: boolean) => void;
   onOpenNode?: (slug: string) => void;
-  /** The todo tab's door for a waiting request: the allow/reject callback lives in `useAcpSession` and an ontology write is reviewed against a directional diff in the permission card, so a 352px popover is the wrong place to decide it. */
+  /** The todo tab's door for a waiting request: the panel of the talk holds the answer, and an ontology write is reviewed against a directional diff in the permission card, so a 352px popover is the wrong place to decide it. */
   onOpenConversation?: () => void;
   /** Opens the conversation the status speaks of; not given for an agent at work outside this app. */
   onOpenWork?: () => void;
