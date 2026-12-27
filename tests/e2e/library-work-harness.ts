@@ -305,6 +305,7 @@ export async function installLibraryWorkHarness(
     permissionNamesFolder?: boolean;
     /** Conversations of before Atlas was opened, the newest first. */
     past?: readonly Omit<PastTalk, "folder">[];
+    readsPast?: AgentTalksOptions["reads"];
     /** Search by meaning's answers; without it the folder is not set up and the model is not here. */
     vectors?: LibraryVectorsScript;
   } = {},
@@ -509,6 +510,7 @@ export async function installLibraryWorkHarness(
       return runs === false ? { kind: "nothing" } : { kind: "commands", names: [runs === true ? "pnpm dev" : runs] };
     },
     past: options.past?.map((talk) => ({ ...talk, folder: VAULT_ROOT })),
+    reads: options.readsPast,
   });
   await page.exposeFunction("__agentAnswers", (text: string) => agents.now.answers(text));
   if (options.localTurn) await installCompileTurnPlayer(page, options.localTurn);

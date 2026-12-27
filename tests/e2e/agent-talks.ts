@@ -57,6 +57,8 @@ export interface AgentTalksOptions {
   leftRunning?: () => LeftRunning;
   /** Conversations of before, the newest first. */
   past?: readonly PastTalk[];
+  /** Holds what was said in a conversation of before, as while its file is read. */
+  reads?: () => Promise<unknown>;
   /** Whether each turn's writes can be undone. */
   undo?: "ready" | WhyNoUndo;
 }
@@ -413,7 +415,8 @@ export class AgentTalks {
         },
       },
       panel_talks: (of) => ({ talks: this.list(of), unreadable: 0 }),
-      panel_talk: ({ id }) => {
+      panel_talk: async ({ id }) => {
+        await this.options.reads?.();
         const talk = this.talks.findLast((each) => each.id === id);
         return talk ? { terminal: talk.terminal, limit: talk.opening.limit } : { refused: refused("panel-talk-not-kept") as never };
       },
