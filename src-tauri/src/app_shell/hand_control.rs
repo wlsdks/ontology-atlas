@@ -1,18 +1,21 @@
 //! The small window at the edge of the screen that says whether agents may use this Mac's apps and what
 //! they do in one, and turns that off. The desk of the hand says what it shows; `words` says it, `layout`
-//! where everything in it is, `timing` what changes by the clock. It takes neither the keyboard nor the
+//! where everything in it is, `timing` what changes by the clock, `sight` what the keys do; `face` is its
+//! views. It takes neither the keyboard nor the
 //! front, and nothing in it runs while nothing changes. All of it is on the main thread.
 
 mod drawing;
+mod face;
 mod keys;
 mod layout;
 mod place;
 #[cfg(test)]
 mod rendered_tests;
+mod sight;
 mod timing;
 mod words;
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::pin::pin;
 use std::rc::Rc;
 use std::time::{Duration, Instant, SystemTime};
@@ -20,16 +23,18 @@ use std::time::{Duration, Instant, SystemTime};
 use act_door::Door;
 use futures_util::future::{Either, select};
 use objc2::rc::Retained;
-use objc2_app_kit::{NSAccessibility as _, NSAutoresizingMaskOptions, NSScreen};
-use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize, NSString};
+use objc2_app_kit::{NSAccessibility as _, NSScreen, NSWindowOcclusionState};
+use objc2_foundation::{MainThreadMarker, NSRect, NSString};
 use tauri::{AppHandle, Manager as _, Runtime};
 
-use self::layout::{Acts, HIGH, Layout, Press, Setting, layout};
+use self::face::{Face, share};
+use self::layout::{Layout, Press, Setting, layout};
+use self::sight::{ByKeys, Sight};
 use self::timing::{Now, now};
 use self::words::Phrase;
-use super::dark_panel::{Fade, Palette, draw_ground, floating_window, in_each_space, part_view};
+use super::dark_panel::{Fade, Palette, floating_window, in_each_space};
 use super::paint::wants_no_motion;
-use super::system_calls::macos::panel::{Arrangement, KeyPanel, PartView, ReadAs, Timer, announce};
+use super::system_calls::macos::panel::{Arrangement, KeyPanel, Timer, announce};
 use super::system_calls::macos::window_list::Bounds;
 use super::tray::{Language, language};
 use crate::HandDesk;
@@ -38,10 +43,7 @@ use crate::hand_control::Shows;
 const FRAME_S: f64 = 1.0 / 60.0;
 const COMES: Duration = Duration::from_millis(180);
 const GOES: Duration = Duration::from_millis(120);
-const CHANGES: Duration = Duration::from_millis(120);
 const TRAVELS: Duration = Duration::from_millis(240);
-const RING_COMES: Duration = Duration::from_millis(360);
-const DOT_COMES: Duration = Duration::from_millis(180);
 /// The switch comes where the button that turns it off stood: the second press of a double one is not meant
 /// for it.
 const STAYS_OFF: Duration = Duration::from_millis(600);
@@ -166,6 +168,17 @@ fn the_screen_changed() {
     with_control(Control::stands_where_it_belongs);
 }
 
+/// It may be told while the control moves its window, which then looks for itself.
+fn it_is_seen_or_not() {
+    STANDS.with(|stands| {
+        if let Ok(mut stands) = stands.try_borrow_mut()
+            && let Some(control) = stands.as_mut()
+        {
+            control.looks_whether_it_is_seen();
+        }
+    });
+}
+
 fn the_look_was_set() {
     with_control(Control::looks_as_the_person_set_it);
 }
@@ -208,14 +221,11 @@ fn is_pressed(press: Press) {
 }
 
 fn turns_by_keys() {
-    let is_off = STANDS.with_borrow(|stands| {
-        let shows = stands.as_ref().map(|control| &control.shows);
-        shows.map(Shows::is_off)
-    });
-    match is_off {
-        Some(true) => is_pressed(Press::TurnOn),
-        Some(false) => is_pressed(Press::TurnOff),
-        None => {}
+    let does = STANDS.with_borrow_mut(|stands| stands.as_mut().map(Control::hears_the_keys));
+    match does {
+        Some(ByKeys::TurnsOff) => is_pressed(Press::TurnOff),
+        Some(ByKeys::TurnsOn) => is_pressed(Press::TurnOn),
+        Some(ByKeys::Shows | ByKeys::Nothing) | None => {}
     }
 }
 
@@ -228,7 +238,7 @@ struct Travel {
 struct Control {
     mtm: MainThreadMarker,
     window: Retained<KeyPanel>,
-    ground: Retained<PartView>,
+    face: Face,
     host: Host,
     language: Language,
     palette: Palette,
@@ -237,19 +247,14 @@ struct Control {
     told_at: Instant,
     /// When it turned off in front of the person.
     off_since: Option<Instant>,
-    layout: Layout,
-    drawn: Drawn,
-    /// What it said before, on its way out.
-    before: Option<Drawn>,
+    sight: Sight,
     /// Where it stands once nothing travels.
     stands_at: NSRect,
+    /// All of the screen it stands on.
+    screen: NSRect,
     is_in_full_screen: bool,
     is_leaving: bool,
     window_fades: Option<Fade>,
-    words_fade: Option<Fade>,
-    ring_fades: Option<Fade>,
-    dot_fades: Option<Fade>,
-    knob_turns: Option<Fade>,
     travels: Option<Travel>,
     frames: Option<Timer>,
     /// Until what it says by the clock is another thing.
@@ -262,27 +267,22 @@ impl Control {
         let palette = Palette::of_the_person();
         let language = language();
         let window = floating_window(mtm);
-        let ground = PartView::new(
-            mtm,
-            NSRect::ZERO,
-            move |bounds| draw_ground(bounds, palette),
-            |_| {},
-        );
-        window.setContentView(Some(&ground));
+        let layout = laid_out(&shows, Now::default(), language);
+        let face = Face::new(mtm, layout, palette, language, is_pressed);
+        window.setContentView(Some(&face.ground));
         window.setAllowsToolTipsWhenApplicationIsInactive(true);
         let name = NSString::from_str(Phrase::Control.in_(language));
         window.setTitle(&name);
         window.setAccessibilityLabel(Some(&name));
-        let layout = laid_out(&shows, Now::default(), language);
-        let drawn = drawn(mtm, &layout, palette, language, is_pressed);
-        ground.addSubview(&drawn.holds);
         (host.hears_keys)(true);
         let is_in_full_screen = is_busy(&shows);
         window.setCollectionBehavior(in_each_space(is_in_full_screen));
         let mut control = Self {
             mtm,
+            _arrangement: Arrangement::watch(mtm, the_screen_changed, the_look_was_set)
+                .and_whether_it_is_seen(&window, it_is_seen_or_not),
             window,
-            ground,
+            face,
             host,
             language,
             palette,
@@ -290,21 +290,15 @@ impl Control {
             is_guide_open: false,
             told_at: Instant::now(),
             off_since: None,
-            layout,
-            drawn,
-            before: None,
+            sight: Sight::default(),
             stands_at: NSRect::ZERO,
+            screen: NSRect::ZERO,
             is_in_full_screen,
             is_leaving: false,
             window_fades: None,
-            words_fade: None,
-            ring_fades: None,
-            dot_fades: None,
-            knob_turns: None,
             travels: None,
             frames: None,
             next: None,
-            _arrangement: Arrangement::watch(mtm, the_screen_changed, the_look_was_set),
         };
         control.stands_where_it_belongs();
         control.window.orderFrontRegardless();
@@ -324,67 +318,42 @@ impl Control {
         } else {
             let says_more = is_told_aloud(&self.shows, &shows);
             let was_off = std::mem::replace(&mut self.shows, shows).is_off();
-            if !was_off && self.shows.is_off() {
-                self.off_since = Some(Instant::now());
+            let now = Instant::now();
+            if was_off != self.shows.is_off() {
+                self.sight.turned(!was_off, now);
+                self.off_since = (!was_off).then_some(now);
             }
-            self.told_at = Instant::now();
-            self.joins_full_screen(is_busy(&self.shows));
+            self.told_at = now;
             self.says_what_is_now();
             if says_more {
-                announce(self.mtm, &self.layout.spoken);
+                announce(self.mtm, &self.face.layout().spoken);
             }
         }
     }
 
     fn says_what_is_now(&mut self) {
+        let shown_for_yet = self.sight.is_shown_for(Instant::now());
+        self.joins_full_screen(is_busy(&self.shows) || shown_for_yet.is_some());
+        self.looks_whether_it_is_seen();
         let shown_for = self.told_at.elapsed();
         let (now, holds) = now(&self.shows, shown_for, now_ms(), self.is_guide_open);
-        self.next = holds.map(|holds| {
+        let next = [holds, shown_for_yet].into_iter().flatten().min();
+        self.next = next.map(|holds| {
             let after = (holds + NOT_EARLY).as_secs_f64();
             Timer::every(self.mtm, after, the_clock_went_on)
         });
         let layout = laid_out(&self.shows, now, self.language);
-        if layout != self.layout {
+        if layout != *self.face.layout() {
             self.becomes(layout);
         }
     }
 
-    /// Words of a new step change at once; what is another thing moves.
     fn becomes(&mut self, layout: Layout) {
-        let was = std::mem::replace(&mut self.layout, layout);
-        let new = drawn(
-            self.mtm,
-            &self.layout,
-            self.palette,
-            self.language,
-            is_pressed,
-        );
-        self.ground.addSubview(&new.holds);
-        let before = std::mem::replace(&mut self.drawn, new);
-        if let Some(older) = self.before.take() {
-            older.holds.removeFromSuperview();
-        }
-        let is_the_same_thing = was.lead == self.layout.lead
-            && was.ring == self.layout.ring
-            && was.dot == self.layout.dot
-            && was.acts == self.layout.acts;
-        if is_the_same_thing {
-            before.holds.removeFromSuperview();
-        } else {
-            self.before = Some(before);
-            self.words_fade = Some(Fade::begins(CHANGES));
-        }
+        self.face.becomes(layout);
+        let width = self.face.layout().width;
         let is_still = wants_no_motion();
-        let turns = matches!(self.layout.acts, Acts::Switch { .. }) && was.acts != self.layout.acts;
-        self.knob_turns = (turns && !is_still).then(|| Fade::begins(CHANGES));
-        let gets = |is_new: bool, lasts| {
-            let lasts = if is_still { CHANGES } else { lasts };
-            is_new.then(|| Fade::begins(lasts))
-        };
-        self.ring_fades = gets(was.ring.is_none() && self.layout.ring.is_some(), RING_COMES);
-        self.dot_fades = gets(was.dot.is_none() && self.layout.dot.is_some(), DOT_COMES);
         let from = self.window.frame().size.width;
-        let is_as_wide = from.to_bits() == self.layout.width.to_bits();
+        let is_as_wide = from.to_bits() == width.to_bits();
         self.travels = (!is_as_wide && !is_still).then(|| Travel {
             fade: Fade::begins(TRAVELS),
             from,
@@ -400,69 +369,69 @@ impl Control {
         let Some(screen) = screen.or_else(|| NSScreen::screens(self.mtm).iter().next()) else {
             return;
         };
-        self.stands_at = place::frame(screen.visibleFrame(), self.layout.width);
+        if self.screen != screen.frame() {
+            self.screen = screen.frame();
+            self.sight.went_elsewhere();
+        }
+        self.stands_at = place::frame(screen.visibleFrame(), self.face.layout().width);
         self.is_as_wide_as_now();
+        self.looks_whether_it_is_seen();
+    }
+
+    /// On the screen the person uses, and nothing over it.
+    fn is_in_sight(&self) -> bool {
+        let main = NSScreen::mainScreen(self.mtm);
+        !self.is_leaving
+            && self.window.isVisible()
+            && self.window.isOnActiveSpace()
+            && self
+                .window
+                .occlusionState()
+                .contains(NSWindowOcclusionState::Visible)
+            && main.is_some_and(|screen| screen.frame() == self.screen)
+    }
+
+    fn looks_whether_it_is_seen(&mut self) {
+        let is_in_sight = self.is_in_sight();
+        self.sight.sees(is_in_sight, Instant::now());
+    }
+
+    fn hears_the_keys(&mut self) -> ByKeys {
+        self.looks_whether_it_is_seen();
+        let does = self.sight.by_keys(self.shows.is_off(), Instant::now());
+        if does == ByKeys::Shows {
+            self.stands_where_it_belongs();
+            self.says_what_is_now();
+        }
+        does
     }
 
     fn is_as_wide_as_now(&self) {
-        let width = self.travels.as_ref().map_or(self.layout.width, |travel| {
+        let whole = self.face.layout().width;
+        let width = self.travels.as_ref().map_or(whole, |travel| {
             let share = settles(travel.fade.share());
-            (self.layout.width - travel.from).mul_add(share, travel.from)
+            (whole - travel.from).mul_add(share, travel.from)
         });
         let mut frame = self.stands_at;
         frame.origin.x += frame.size.width - width;
         frame.size.width = width;
         if self.window.frame() != frame {
             self.window.setFrame_display(frame, false);
-            self.ground.setNeedsDisplay(true);
+            self.face.ground.setNeedsDisplay(true);
             self.window.invalidateShadow();
         }
-        let shown = [Some(&self.drawn), self.before.as_ref()];
-        for drawn in shown.into_iter().flatten() {
-            let its = drawn.holds.frame().size.width;
-            drawn.holds.setFrameOrigin(NSPoint::new(width - its, 0.0));
-        }
+        self.face.stands_in(width);
     }
 
     /// `true` once it is gone for good.
     fn moves(&mut self) -> bool {
-        let share = |fade: &mut Option<Fade>| {
-            let share = fade.as_ref().map_or(1.0, Fade::share);
-            fade.take_if(|_| share >= 1.0);
-            share
-        };
-        let comes = share(&mut self.words_fade);
-        self.drawn.holds.setAlphaValue(comes);
-        if comes >= 1.0 {
-            if let Some(before) = self.before.take() {
-                before.holds.removeFromSuperview();
-            }
-        } else if let Some(before) = &self.before {
-            before.holds.setAlphaValue(1.0 - comes);
-        }
-        let (ring, dot) = (share(&mut self.ring_fades), share(&mut self.dot_fades));
-        for (part, seen) in [(&self.drawn.ring, ring), (&self.drawn.dot, dot)] {
-            if let Some(part) = part {
-                part.setAlphaValue(seen);
-            }
-        }
-        let turned = share(&mut self.knob_turns);
-        if self.drawn.turned.replace(turned).to_bits() != turned.to_bits() {
-            self.drawn.acts.setNeedsDisplay(true);
-        }
+        let is_changing = self.face.moves();
         self.is_as_wide_as_now();
         self.travels.take_if(|travel| travel.fade.share() >= 1.0);
         let seen = share(&mut self.window_fades);
         self.window
             .setAlphaValue(if self.is_leaving { 1.0 - seen } else { seen });
-        let fades = [
-            &self.words_fade,
-            &self.ring_fades,
-            &self.dot_fades,
-            &self.knob_turns,
-            &self.window_fades,
-        ];
-        if self.travels.is_some() || fades.iter().any(|fade| fade.is_some()) {
+        if is_changing || self.travels.is_some() || self.window_fades.is_some() {
             return false;
         }
         self.frames = None;
@@ -486,7 +455,8 @@ impl Control {
         }
     }
 
-    /// Over an app in full screen it is only there while an agent works or waits.
+    /// Over an app in full screen it is only there while an agent works or waits, and where it has just been
+    /// turned off.
     fn joins_full_screen(&mut self, joins: bool) {
         if std::mem::replace(&mut self.is_in_full_screen, joins) == joins {
             return;
@@ -503,17 +473,9 @@ impl Control {
             return;
         }
         self.palette = palette;
-        let ground = PartView::new(
-            self.mtm,
-            NSRect::ZERO,
-            move |bounds| draw_ground(bounds, palette),
-            |_| {},
-        );
-        self.window.setContentView(Some(&ground));
-        self.ground = ground;
-        self.before = None;
-        self.drawn = drawn(self.mtm, &self.layout, palette, self.language, is_pressed);
-        self.ground.addSubview(&self.drawn.holds);
+        let layout = self.face.layout().clone();
+        self.face = Face::new(self.mtm, layout, palette, self.language, is_pressed);
+        self.window.setContentView(Some(&self.face.ground));
         self.moves();
     }
 
@@ -577,93 +539,6 @@ fn now_ms() -> i64 {
     since.map_or(0, |since| {
         i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
     })
-}
-
-/// What moves by itself in what stands there.
-struct Drawn {
-    holds: Retained<PartView>,
-    ring: Option<Retained<PartView>>,
-    dot: Option<Retained<PartView>>,
-    acts: Retained<PartView>,
-    /// How far the knob of the switch is on its way.
-    turned: Rc<Cell<f64>>,
-}
-
-/// A view for each part, read in the order in which they stand.
-fn drawn(
-    mtm: MainThreadMarker,
-    layout: &Layout,
-    palette: Palette,
-    language: Language,
-    presses: fn(Press),
-) -> Drawn {
-    let whole = NSRect::new(NSPoint::ZERO, NSSize::new(layout.width, HIGH));
-    let holds = PartView::new(mtm, whole, |_| {}, |_| {});
-    holds.setAutoresizingMask(NSAutoresizingMaskOptions::empty());
-    // The light of the ring goes out beyond the icon, so each part has the whole to draw in.
-    let ring = layout.ring.map(|frame| {
-        let ring = PartView::new(mtm, whole, move |_| drawing::draw_ring(frame), |_| {});
-        holds.addSubview(&ring);
-        ring
-    });
-    let (row_frame, row_presses) = match layout.row {
-        Some((frame, press)) => (
-            frame,
-            Some(Box::new(move || presses(press)) as Box<dyn Fn()>),
-        ),
-        None => (whole, None),
-    };
-    let read_as = if row_presses.is_some() {
-        ReadAs::Button
-    } else {
-        ReadAs::Text
-    };
-    let (lead, words, is_row) = (layout.lead.clone(), layout.words.clone(), layout.row);
-    let draws = move |touched| {
-        if let Some((frame, _)) = is_row {
-            drawing::draw_row(frame, touched);
-        }
-        drawing::draw_lead(&lead, palette);
-        for words in &words {
-            drawing::draw_words_of(words, palette);
-        }
-    };
-    let row = part_view(mtm, row_frame, draws, row_presses);
-    let help = layout.row.map(|_| Phrase::OpensTalk.in_(language));
-    row.is_read(read_as, &layout.spoken, help);
-    holds.addSubview(&row);
-    let dot = layout.dot.map(|frame| {
-        let dot = PartView::new(mtm, whole, move |_| drawing::draw_dot(frame), |_| {});
-        holds.addSubview(&dot);
-        dot
-    });
-    let turned = Rc::new(Cell::new(1.0));
-    let (shares, kind, frame) = (Rc::clone(&turned), layout.acts.clone(), layout.acts_frame);
-    let press = layout.presses;
-    let acts = part_view(
-        mtm,
-        frame,
-        move |touched| drawing::draw_acts(&kind, frame, shares.get(), touched, palette),
-        Some(Box::new(move || presses(press))),
-    );
-    let hint = (press == Press::TurnOff).then(|| Phrase::StopsAll.in_(language));
-    match &layout.acts {
-        Acts::Switch { is_on } => {
-            let name = Phrase::Control.in_(language);
-            acts.is_read(ReadAs::Switch { is_on: *is_on }, name, hint);
-        }
-        Acts::Button { words, .. } => acts.is_read(ReadAs::Button, words, hint),
-    }
-    acts.says_beside_the_pointer(hint);
-    holds.addSubview(&acts);
-    holds.is_read_as(&[row, acts.clone()]);
-    Drawn {
-        holds,
-        ring,
-        dot,
-        acts,
-        turned,
-    }
 }
 
 #[cfg(test)]

@@ -23,8 +23,8 @@ use objc2_app_kit::{
     NSButton, NSColor, NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSFont,
     NSFontAttributeName, NSFontWeightRegular, NSFontWeightSemibold, NSForegroundColorAttributeName,
     NSPanel, NSScrollView, NSStringDrawing as _, NSTrackingArea, NSTrackingAreaOptions, NSView,
-    NSViewBoundsDidChangeNotification, NSWindow, NSWindowStyleMask, NSWorkspace,
-    NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
+    NSViewBoundsDidChangeNotification, NSWindow, NSWindowDidChangeOcclusionStateNotification,
+    NSWindowStyleMask, NSWorkspace, NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
     NSWorkspaceActiveSpaceDidChangeNotification, NSWorkspaceDidActivateApplicationNotification,
     NSWorkspaceWillSleepNotification,
 };
@@ -579,6 +579,25 @@ struct Told {
     teller: Retained<ProtocolObject<dyn NSObjectProtocol>>,
 }
 
+impl Told {
+    fn of(
+        center: &Retained<NSNotificationCenter>,
+        name: &NSNotificationName,
+        of: Option<&AnyObject>,
+        tells: fn(),
+    ) -> Self {
+        let block = RcBlock::new(move |_: NonNull<NSNotification>| tells());
+        // SAFETY: the block holds nothing but a function, and AppKit tells of each on the main thread.
+        let teller = unsafe {
+            center.addObserverForName_object_queue_usingBlock(Some(name), of, None, &block)
+        };
+        Self {
+            center: center.clone(),
+            teller,
+        }
+    }
+}
+
 impl Arrangement {
     pub(crate) fn watch(_: MainThreadMarker, moves: fn(), looks: fn()) -> Self {
         let own = NSNotificationCenter::defaultCenter();
@@ -598,18 +617,19 @@ impl Arrangement {
             (&of_the_mac, front, moves),
             (&of_the_mac, look, looks),
         ];
-        let told = all.map(|(center, name, tells)| {
-            let block = RcBlock::new(move |_: NonNull<NSNotification>| tells());
-            // SAFETY: the block holds nothing but a function, and AppKit tells of each on the main thread.
-            let teller = unsafe {
-                center.addObserverForName_object_queue_usingBlock(Some(name), None, None, &block)
-            };
-            Told {
-                center: center.clone(),
-                teller,
-            }
-        });
-        Self(told.into())
+        Self(
+            all.map(|(center, name, tells)| Told::of(center, name, None, tells))
+                .into(),
+        )
+    }
+
+    /// Tells too when a window comes into sight, or anything hides it.
+    pub(crate) fn and_whether_it_is_seen(mut self, window: &NSWindow, tells: fn()) -> Self {
+        let own = NSNotificationCenter::defaultCenter();
+        // SAFETY: AppKit's own constant, there for as long as the app runs.
+        let name = unsafe { NSWindowDidChangeOcclusionStateNotification };
+        self.0.push(Told::of(&own, name, Some(window), tells));
+        self
     }
 }
 

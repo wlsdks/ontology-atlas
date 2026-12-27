@@ -134,13 +134,13 @@ export const HARNESS_EDITS = [
   edit(
     "src-tauri/src/app_shell/hand_control.rs",
     "        control.window.orderFrontRegardless();\n",
-    "        crate::hidden_walk::note(&format!(\"control: {}\", control.layout.spoken));\n        if crate::hidden_walk::shows_the_control() {\n            control.window.orderFrontRegardless();\n        }\n",
+    "        crate::hidden_walk::note(&format!(\"control: {}\", control.face.layout().spoken));\n        if crate::hidden_walk::shows_the_control() {\n            control.window.orderFrontRegardless();\n        }\n",
   ),
   edit("src-tauri/src/app_shell/hand_control.rs", "        self.window.orderFrontRegardless();\n", "        if crate::hidden_walk::shows_the_control() {\n            self.window.orderFrontRegardless();\n        }\n"),
   edit(
     "src-tauri/src/app_shell/hand_control.rs",
-    "        let was = std::mem::replace(&mut self.layout, layout);\n",
-    "        let was = std::mem::replace(&mut self.layout, layout);\n        crate::hidden_walk::note(&format!(\"control: {}\", self.layout.spoken));\n",
+    "        self.face.becomes(layout);\n",
+    "        self.face.becomes(layout);\n        crate::hidden_walk::note(&format!(\"control: {}\", self.face.layout().spoken));\n",
   ),
   edit("src-tauri/src/app_shell/hand_control.rs", "            self.window.orderOut(None);\n        }\n        self.is_leaving", "            self.window.orderOut(None);\n            crate::hidden_walk::note(\"control: gone\");\n        }\n        self.is_leaving"),
   // What opens at login is the person's own list, so a walk keeps one of its own in a file.

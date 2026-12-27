@@ -1,9 +1,11 @@
 use std::path::PathBuf;
 
-use super::layout::{Setting, layout};
+use super::face::Face;
+use objc2_foundation::NSSize;
+
+use super::layout::{HIGH, Setting, layout};
 use super::timing::Now;
 use super::*;
-use crate::app_shell::dark_panel::draw_ground;
 use crate::app_shell::system_calls::macos::panel::as_if_on_the_main_thread;
 use crate::hand_control::{Act, App, Did, Shows, Step, Waits};
 
@@ -158,14 +160,11 @@ fn rendered(
 ) -> Vec<u8> {
     let size = NSSize::new(layout.width, HIGH);
     let twice = NSSize::new(size.width * TWICE, size.height * TWICE);
-    let ground = PartView::new(
-        mtm,
-        NSRect::new(NSPoint::ZERO, twice),
-        move |bounds| draw_ground(bounds, palette),
-        |_| {},
-    );
+    let face = Face::new(mtm, layout.clone(), palette, language, |_| {});
+    let ground = &face.ground;
+    ground.setFrameSize(twice);
     ground.setBoundsSize(size);
-    ground.addSubview(&drawn(mtm, layout, palette, language, |_| {}).holds);
+    face.stands_in(size.width);
     let bounds = ground.bounds();
     let kept = ground.bitmapImageRepForCachingDisplayInRect(bounds);
     let kept = kept.expect("room for a picture");
