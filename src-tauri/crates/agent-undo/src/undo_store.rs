@@ -441,10 +441,10 @@ impl UndoStore {
             }
             Rescanned {
                 began_ms,
-                changed,
-                unseen,
                 next,
+                changed,
                 kept_changing,
+                unseen,
                 cost,
                 noted_before,
             }

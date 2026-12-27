@@ -492,7 +492,8 @@ A turn of the terminal's agent is told of call by call (`ToldTurn`) and goes by 
 time: a file is the turn's where its texts are what a tool replaced and left.
 As its file tool is about to write another file of the vault, `copy_before_a_write`
 copies that one file, and each later scan of the turn looks at it as well. One over
-8 MiB, past the 64 MiB of a turn, hidden, or with a secret by its name is watched by its
+8 MiB, past the 64 MiB of a turn, hidden, with a secret by its name or under a second
+name, only in the cloud, or not readable any more is watched by its
 stamp: no byte or hash of it is kept, and its change is a row that no undo reaches.
 A command's change to a file that no tool wrote in the turn is not seen.
 Before the app allows any tool that may write, with no other at work, it closes
