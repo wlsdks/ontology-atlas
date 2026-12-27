@@ -173,6 +173,14 @@ impl PlantedHand {
         waits.send(Heard::Told(told)).expect("somebody hears it");
     }
 
+    /// The numbers of the first and the last act that wait.
+    pub(crate) fn two_waiting(&self) -> (u64, u64) {
+        let state = locked(&self.state);
+        let all = state.waiting.keys().copied();
+        let (first, last) = (all.clone().min(), all.max());
+        first.zip(last).expect("two wait")
+    }
+
     pub(crate) fn waits(&self) -> Option<u64> {
         locked(&self.state).waiting.keys().max().copied()
     }

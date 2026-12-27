@@ -21,7 +21,7 @@ async function shows(step: Pick<HandStep, 'act' | 'part' | 'became'>, more: Part
     id: 'r1', conversation: 'c1', app: { id: 'com.apple.mail', name: 'Mail' }, startedAt: '2026-12-27T00:00:00.000Z', tookMs: 1, readAt: null, seen: null,
     steps: [{ n: 1, text: null, what: null, ...step }], ending: { kind: 'stopped', sent: step.part }, ...more,
   };
-  const waiting: HandAtWork | null = waits && { conversation: 'c1', app: record.app, beganAt: record.startedAt, lastActAt: record.startedAt, waits, isTurnOpen: false, steps: record.steps };
+  const waiting: HandAtWork | null = waits && { conversation: 'c1', app: record.app, beganAt: record.startedAt, lastActAt: record.startedAt, waits, isStopped: false, isTurnOpen: false, steps: record.steps };
   render(
     <IntlProvider locale="en" timeZone="UTC" messages={{ macHandRecord, macHandTalk, failures }}>
       <MacHandRecord record={record} waiting={waiting} isListAddedTo onGoOn={() => undefined} />

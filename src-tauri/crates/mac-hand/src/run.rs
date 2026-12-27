@@ -131,6 +131,11 @@ impl Run {
         self.stopped_at = None;
     }
 
+    /// Its last act went out, and nobody has told what became of it.
+    pub(crate) fn is_out(&self) -> bool {
+        self.is_under_way().is_some()
+    }
+
     fn is_under_way(&self) -> Option<&HandStep> {
         self.steps.last().filter(|step| step.became == Became::Sent)
     }

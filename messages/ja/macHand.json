@@ -74,5 +74,19 @@
     "picks-of-a-newer-atlas": "この一覧は、より新しいAtlasが保存しました。Atlasをアップデートすると、また表示されます。",
     "picks-not-readable": "選んだアプリの一覧を読み込めませんでした。Atlasを再起動してください。",
     "atlas-not-signed": "このAtlasは署名されていないビルドのため、Macアプリを使えません。"
+  },
+  "switch": {
+    "on": "Macの操作",
+    "off": "Macの操作はオフ",
+    "onDetail": "オフにすると、すべてのエージェントがすぐに止まり、もう一度オンにするまで止まったままです。",
+    "offDetail": "もう一度オンにするまで、どのエージェントもMacアプリを見たり押したりできません。",
+    "offDetailAfter": "もう一度オンにするまで、どのエージェントもMacアプリを見たり押したりできません。{last}",
+    "notKept": "オフの状態を保存できませんでした",
+    "notKeptDetail": "Atlasを開き直すと、オンになっているかもしれません。",
+    "last": "{app}で最後にしたこと：{step}。",
+    "lastUnknown": "最後の操作は確認できませんでした。",
+    "turnedOn": "オン",
+    "turnedOff": "オフ",
+    "turnOffAgain": "もう一度保存"
   }
 }

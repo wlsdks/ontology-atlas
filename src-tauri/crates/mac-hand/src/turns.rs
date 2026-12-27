@@ -15,6 +15,7 @@ use crate::record_file::Ended;
 use crate::records::record;
 use crate::run::{Run, RunEnded};
 use crate::state::HandWaits;
+use crate::switch::Asker;
 
 const LOOKS_AGAIN: Duration = Duration::from_millis(200);
 
@@ -47,7 +48,7 @@ impl Desk {
         for work in board.works.all_mut() {
             if work.of == turn.of && work.turn == turn.id {
                 work.is_turn_open = false;
-                work.was_stopped = is_stopped;
+                work.is_stopped = is_stopped;
                 apps.push(work.app.copy.id.clone());
                 out.extend(work.sent);
             }
@@ -97,7 +98,7 @@ impl Desk {
         let run =
             run.or_else(|| (how == HowItEnded::PermissionOff).then(|| Run::begin(work.began_ms)));
         let mut ends_with = None;
-        let still_waits = may_wait && work.waits != HandWaits::Nothing && !work.was_stopped;
+        let still_waits = may_wait && work.waits != HandWaits::Nothing && !work.is_stopped;
         if let Some(run) = run.filter(|run| {
             !run.steps.is_empty() || run.read_at_ms.is_some() || how == HowItEnded::PermissionOff
         }) {
@@ -143,7 +144,7 @@ impl Desk {
             if !work.is_busy || Instant::now() >= until {
                 work.is_busy = true;
                 return Some(match work.waits {
-                    _ if work.was_stopped => HowItEnded::Stopped,
+                    _ if work.is_stopped => HowItEnded::Stopped,
                     HandWaits::Front => HowItEnded::WaitsForFront,
                     HandWaits::Permission | HandWaits::AppPermission => HowItEnded::PermissionOff,
                     HandWaits::Nothing | HandWaits::Person => HowItEnded::TurnOver,
@@ -171,7 +172,10 @@ impl Desk {
         if !is_granted && !self.board().may_use(turn.of, &app, &requirement) {
             return None;
         }
-        match self.asks_again(&AskOf::Look { app, requirement }).ok()? {
+        match self
+            .asks_again(Asker::Agent, &AskOf::Look { app, requirement })
+            .ok()?
+        {
             (life, ToldOf::Look { look, .. }) => Some((life, look)),
             _ => None,
         }

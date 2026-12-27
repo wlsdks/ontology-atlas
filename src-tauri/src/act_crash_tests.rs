@@ -62,6 +62,8 @@ const SCENES: &[(&str, SceneBehind)] = &[
     }),
     ("hand_pick", |door| hand_scene("hand_pick", door)),
     ("hand_stop", |door| hand_scene("hand_stop", door)),
+    ("hand_turn_off", |door| hand_scene("hand_turn_off", door)),
+    ("hand_turn_on", |door| hand_scene("hand_turn_on", door)),
     ("hand_unpick", |door| hand_scene("hand_unpick", door)),
     ("new_task_setting_keep", keep_scene),
     ("new_task_settings_start_over", start_over_scene),

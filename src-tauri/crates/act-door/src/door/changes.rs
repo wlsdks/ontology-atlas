@@ -11,8 +11,9 @@ use crate::act_log::{BegunBy, Change, LineStands, UNKNOWN};
 use crate::{Became, EffectOf, Failure, Performs, Record, ToldFailure, Turn};
 
 /// The proof an effect asks for: this target has its line on the disk, and was read again after that
-/// and found as it was offered. Only the door makes one. With `LineFollows` for its `Line` the disk had
-/// no room for that line: `Performs::perform` does not take it, only what `REMOVES_REMADE` or `ONLY_TAKES_AWAY` names does.
+/// and found as it was offered. Only the door makes one. With `LineFollows` for its `Line` that
+/// line could not be written: `Performs::perform` does not take it, only what `REMOVES_REMADE`,
+/// `ONLY_TAKES_AWAY` or `NEEDS_NO_LOG` names does.
 pub struct Cleared<'now, Target, Seen, Line = LineStands> {
     target: &'now Target,
     seen: &'now Seen,
@@ -60,7 +61,7 @@ impl<'now, Target, Seen, Line> Cleared<'now, Target, Seen, Line> {
 pub(crate) struct Ended {
     #[serde(flatten)]
     how: How,
-    /// The disk had no room for its line before the change, and it could not be written afterwards.
+    /// Its line could not be written before the change, nor afterwards.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     is_unrecorded: bool,
 }

@@ -335,6 +335,17 @@ owner = "mac_hand::record_file"
 written_by = ["RecordFile::open"]
 kind = "scratch"
 
+# There while the person keeps agents out of every Mac app. Nothing in it is read: its being there says it.
+[[file]]
+place = "app-data"
+path = "hand/turned-off"
+owner = "mac_hand::switch"
+written_by = ["keeps_off"]
+kind = "record"
+consent = true
+cap = "4 bytes"
+newer_case = "a_newer_turned_off_file_is_kept_as_it_is"
+
 [[file]]
 place = "app-data"
 base = "app_local_data_dir"

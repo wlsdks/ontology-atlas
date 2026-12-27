@@ -65,6 +65,7 @@ impl Desk {
                 && let Some(run) = work.run.as_mut()
             {
                 run.sent(step.clone());
+                work.acted_before_ms = work.last_act_ms;
                 work.last_act_ms = now_ms();
                 board.tell_work(call.turn.of, &call.app.copy.id);
             }

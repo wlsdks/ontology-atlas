@@ -18,6 +18,7 @@ use crate::atlas_hand::NoAnswer;
 use crate::board::Board;
 use crate::calls::is_over;
 use crate::state::{HandPermission, HandWaits};
+use crate::switch::Asker;
 
 /// What the guide says now, for the press that asked for it. A later press has a higher number.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -426,7 +427,7 @@ impl Desk {
             let is_first = prompts == Prompts::OnceForEachApp
                 && self.board().guide.prompted.insert(app.id.clone());
             let is = if is_first {
-                self.asks_macos(Some(&app))
+                self.asks_macos(Asker::Person, Some(&app))
             } else {
                 self.sees_in_macos(Some(&app))
             };
@@ -434,7 +435,7 @@ impl Desk {
                 Ok(is) => is != HandPermission::Allowed,
                 // Nothing the person allows would change it.
                 Err(NoAnswer::Never) => false,
-                Err(NoAnswer::Gone | NoAnswer::Late) => return None,
+                Err(NoAnswer::Gone | NoAnswer::Late | NoAnswer::TurnedOff) => return None,
             };
         }
         Some(if has_missing {

@@ -27,7 +27,7 @@ mod tests;
 pub use offer_id::OfferId;
 
 struct Shared {
-    /// `None` where nobody gave a place for the log: every press is then refused.
+    /// `None` where nobody gave a place for the log: only an act that `NEEDS_NO_LOG` is then made.
     log_folder: Option<PathBuf>,
     /// Taken at the first need and held until Atlas quits.
     log: Mutex<Option<ActLog>>,
@@ -79,7 +79,7 @@ impl Door {
         Self::of(Some(folder), turns)
     }
 
-    /// Every press is refused.
+    /// Every press is refused but that of an act which `NEEDS_NO_LOG`.
     pub fn without_a_log(turns: Turns) -> Self {
         Self::of(None, turns)
     }
@@ -94,7 +94,8 @@ impl Door {
     }
 
     /// The changes an earlier Atlas left without an ending: it has no record of how they ended. An act
-    /// that `REMOVES_REMADE` output or `ONLY_TAKES_AWAY` may also have made one that has no line at all.
+    /// that `REMOVES_REMADE` output, `ONLY_TAKES_AWAY` or `NEEDS_NO_LOG` may also have made one that has no
+    /// line at all.
     ///
     /// It takes the log, so Atlas asks at its start: a press on a disk that filled up since finds it open.
     pub fn unended(&self) -> Result<Vec<Unended>, Failure> {
@@ -292,8 +293,12 @@ struct NoRecord {
 }
 
 impl NoRecord {
-    /// What may still make a change of this act: only what it declared, and only for want of space.
+    /// What may still make a change of this act: only what it declared, and but for one that `NEEDS_NO_LOG`
+    /// only for want of space.
     fn allows<A: Act, P: Performs<A>>(&self) -> Option<(EffectOf<A, P, LineFollows>, LineFollows)> {
+        if let Some(effect) = P::NEEDS_NO_LOG {
+            return Some((effect, LineFollows::for_any_reason()));
+        }
         P::REMOVES_REMADE
             .or(P::ONLY_TAKES_AWAY)
             .zip(self.for_want_of_space())

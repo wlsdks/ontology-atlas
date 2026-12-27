@@ -28,6 +28,8 @@
   "atWork": {
     "title": "正在 {app} 中工作",
     "asks": "正在等待你关于 {app} 的回答",
+    "stopped": "已在 {app} 中停止",
+    "stoppedDetail": "点按“继续”或发送消息后，它会接着做。",
     "time": "已进行 {elapsed}，上次操作在 {last} 前",
     "open": "{title}。打开对话"
   },
@@ -76,5 +78,9 @@
     "goOn": "请继续。请先重新查看屏幕，不要重复最后一次点按。"
   },
   "pressFailed": "未能完成。请再点按一次。",
-  "pressUnknown": "Atlas 无法判断是否成功。请确认当前状态。"
+  "pressUnknown": "Atlas 无法判断是否成功。请确认当前状态。",
+  "off": {
+    "title": "Mac 控制已关闭",
+    "turnOn": "打开"
+  }
 }

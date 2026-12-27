@@ -29,7 +29,7 @@ const STEPS = [
   step(3, "write", "제목", { text: "우유", what: "우유" }),
 ];
 const works = (more: Partial<HandAtWork> = {}): HandAtWork => ({
-  conversation, app: REMINDERS, beganAt: nowPlus(-19_000), lastActAt: nowPlus(-3_000), waits: "nothing", isTurnOpen: true, steps: STEPS, ...more,
+  conversation, app: REMINDERS, beganAt: nowPlus(-19_000), lastActAt: nowPlus(-3_000), waits: "nothing", isStopped: false, isTurnOpen: true, steps: STEPS, ...more,
 });
 const records = (id: string, more: Partial<HandRecord> = {}): HandRecord => ({
   id, conversation, app: REMINDERS, startedAt: nowPlus(0), tookMs: 21_000, steps: STEPS,
@@ -41,14 +41,16 @@ interface Desk {
   heard: string[];
   /** Whether an answer finds the turn over, so the page has to say the line itself. */
   sends: boolean;
+  /** Whether the disk takes that it is off. */
+  keeps: boolean;
   tell: (item: HandStateItem) => Promise<void>;
 }
 
 /** The desk in place of Rust: its list, its questions and its answers, all kept here. */
 async function installDesk(page: Page, start: Partial<HandStateSnapshot> = {}): Promise<Desk> {
-  const present: HandStateSnapshot = { isOffered: true, isListAddedTo: true, trouble: null, picks: [], asks: [], atWork: [], records: [], ...start };
+  const present: HandStateSnapshot = { isOffered: true, switch: { isOn: true, isKept: true, stopped: null }, isListAddedTo: true, trouble: null, picks: [], asks: [], atWork: [], records: [], ...start };
   const tell = await fakeStream(page, "hand_state", () => present);
-  const desk: Desk = { heard: [], sends: false, tell };
+  const desk: Desk = { heard: [], sends: false, keeps: true, tell };
   let picking = "";
   let answered = "";
   await fakeOperations(page, {
@@ -100,6 +102,23 @@ async function installDesk(page: Page, start: Partial<HandStateSnapshot> = {}): 
       },
     },
     hand_go_on: { offer: ({ whileInFront }) => { desk.heard.push(`go on ${whileInFront}`); return { shown: null }; }, press: () => [{ kind: "done", did: { send: desk.sends } }] },
+    hand_turn_off: {
+      offer: () => ({ shown: null }),
+      press: async () => {
+        desk.heard.push("off");
+        const working = present.atWork[0];
+        await tell({ kind: "switched", switch: { isOn: false, isKept: desk.keeps, stopped: working ? { conversation: working.conversation, app: working.app } : null } });
+        return [{ kind: "done", did: null }];
+      },
+    },
+    hand_turn_on: {
+      offer: () => ({ shown: null }),
+      press: async () => {
+        desk.heard.push("on");
+        await tell({ kind: "switched", switch: { isOn: true, isKept: true, stopped: null } });
+        return [{ kind: "done", did: null }];
+      },
+    },
     hand_stop: { offer: () => ({ shown: null }), press: () => { desk.heard.push("stop"); return [{ kind: "done", did: { sent: null } }]; } },
   });
   return desk;
@@ -164,6 +183,43 @@ test.describe("the apps agents may use", () => {
     await expect(page.getByTestId("mac-hand-open")).toContainText("메모");
     expect(desk.heard).toEqual(["pick com.apple.Notes", "permission", "unpick com.apple.Notes"]);
   });
+});
+
+test("the switch on the apps tab turns the hand off, says what was done last, and turns it on again", async ({ page }) => {
+  await openFolder(page);
+  const desk = await installDesk(page, { picks: [picked(REMINDERS)], atWork: [works({ conversation: "another" })] });
+  await openApps(page);
+  const row = page.getByTestId("mac-hand-switch-row");
+  await expect(row).toContainText("끄면 모든 에이전트가 바로 멈추고, 다시 켤 때까지 꺼져 있어요.");
+  desk.keeps = false;
+  await row.getByRole("radio", { name: "끔" }).click();
+  await expect(row).toContainText("Mac 제어 꺼짐");
+  await expect(row).toContainText("미리 알림에서 마지막으로 ‘우유’를 적었어요.");
+  await expect(page.getByTestId("mac-hand-switch-not-kept")).toContainText("꺼진 상태를 저장하지 못했어요");
+
+  desk.keeps = true;
+  await page.getByTestId("mac-hand-keep-off").click();
+  await expect(page.getByTestId("mac-hand-switch-not-kept")).toHaveCount(0);
+  await row.getByRole("radio", { name: "켬" }).click();
+  await expect(row).toContainText("끄면 모든 에이전트가");
+  expect(desk.heard).toEqual(["off", "off", "on"]);
+});
+
+test("a chat whose agent wanted an app says that the hand is off, and one press turns it on", async ({ page }) => {
+  const harness = await openFolder(page);
+  const desk = await installDesk(page, { switch: { isOn: false, isKept: true, stopped: null } });
+  await openChat(page);
+  await request(page, "우유를 장보기 목록에 넣어 줘");
+  const off = page.getByTestId("mac-hand-off");
+  await expect(off).toHaveCount(0);
+  await harness.tool(page, { toolCallId: "hand-1", title: "mcp__atlas-hand__look", kind: "other", status: "failed", rawInput: {} });
+  await expect(off).toContainText("Mac 제어가 꺼져 있어요");
+  await expect(chatOf(page).getByRole("button", { name: "중지" })).toHaveCount(1);
+  await harness.answer(page, "Mac 제어가 꺼져 있어요.");
+  await off.getByRole("button", { name: "켜기" }).click();
+  await expect(off).toHaveCount(0);
+  await expect(chatOf(page).getByRole("textbox")).toBeFocused();
+  expect(desk.heard).toEqual(["on"]);
 });
 
 test.describe("the question before an app is used", () => {
@@ -283,6 +339,29 @@ test("work that waits for the person's yes says so, without the ring of a hand a
   await expect(atWork.locator(".hand-ring")).toHaveCount(0);
   await desk.tell({ kind: "works", atWork: works() });
   await expect(atWork.locator(".hand-ring")).toHaveCount(1);
+});
+
+test("an app the hand was stopped in says so with no running time, and one press lets it go on", async ({ page }) => {
+  const harness = await openFolder(page);
+  const desk = await installDesk(page);
+  desk.sends = true;
+  await openChat(page);
+  await request(page, "우유를 장보기 목록에 넣어 줘");
+  await desk.tell({ kind: "works", atWork: works({ isStopped: true }) });
+  const strip = page.getByTestId("mac-hand-strip");
+  await expect(strip).toContainText("미리 알림에서 멈췄어요");
+  await expect(strip).toContainText("‘이어서 하기’를 누르거나 메시지를 보내면 다시 이어서 해요.");
+  await expect(strip).not.toContainText("초째");
+  await expect(strip.locator(".hand-ring")).toHaveCount(0);
+  await expect(page.getByTestId("mac-hand-at-work")).toHaveAccessibleName("미리 알림에서 멈췄어요, 대화 열기");
+  await strip.getByTestId("mac-hand-go-on").click();
+  await expect.poll(() => desk.heard).toEqual(["go on false"]);
+  await desk.tell({ kind: "works", atWork: works() });
+  await expect(strip.getByTestId("mac-hand-go-on")).toHaveCount(0);
+  await expect(strip).toContainText(/\d+초째/);
+  // The agent was told to wait for a message, and hears one once its turn is over.
+  await harness.answer(page, "멈췄어요.");
+  await expect(page.getByTestId("talk-transcript")).toContainText("이어서 해 주세요.");
 });
 
 test("the strip shows the app at work, and its Stop ends both the hand and the turn", async ({ page }) => {

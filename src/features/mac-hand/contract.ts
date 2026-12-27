@@ -19,6 +19,10 @@ declare module '@/shared/lib/atlas-client/call' {
     hand_pick: { kind: 'act'; input: HandPickInput; shown: null; did: PickRow; code: 'hand-app-not-found' | 'hand-app-shut' | 'hand-app-unsigned' | 'hand-picks-not-kept' | 'hand-several-copies' };
     /** Lets no further act of a conversation start in any app. */
     hand_stop: { kind: 'act'; input: HandStopInput; shown: null; did: HandStopped; code: 'hand-not-at-work' };
+    /** Stops every agent in the apps of this Mac and lets none in until the person turns it on. */
+    hand_turn_off: { kind: 'act'; input: HandTurnOffInput; shown: null; did: null; code: 'hand-not-offered' };
+    /** Lets agents use the picked apps of this Mac again. */
+    hand_turn_on: { kind: 'act'; input: HandTurnOnInput; shown: null; did: null; code: 'hand-on-not-kept' | 'hand-turned-off-again' };
     /** Takes one app off the list, so no agent looks at it or presses it. */
     hand_unpick: { kind: 'act'; input: HandUnpickInput; shown: null; did: null; code: 'hand-app-not-picked' | 'hand-picks-not-kept' };
   }
@@ -81,7 +85,8 @@ export type EndingWord = "shown" | "changed" | "nothing-changed" | "cannot-tell"
  */
 export type GoesOn = {
 /**
- * No turn is open, so the page sends the agent its fixed line to go on.
+ * No turn is open, or the agent was told to wait for a message: the page sends it a fixed line to go on
+ * once it can hear one.
  */
 send: boolean, };
 
@@ -126,6 +131,10 @@ ask: string, answer: HandAnswer, };
 export type HandAskId = string;
 
 export type HandAtWork = { conversation: HandConversation, app: AppName, beganAt: Moment, lastActAt: Moment, waits: HandWaits,
+/**
+ * The person stopped it. It does nothing more there until they let it go on or write.
+ */
+isStopped: boolean,
 /**
  * `false` once the agent has answered, while something still waits for the person.
  */
@@ -187,7 +196,7 @@ export type HandStateInput = Record<symbol, never>;
 /**
  * Each takes the place of what was told of the same thing before, or takes it away.
  */
-export type HandStateItem = { "kind": "troubled",
+export type HandStateItem = { "kind": "switched", switch: HandSwitch, } | { "kind": "troubled",
 /**
  * `null` once there is none.
  */
@@ -197,7 +206,7 @@ export type HandStateSnapshot = {
 /**
  * `false` where there is no hand at all: not a Mac, or a build without it.
  */
-isOffered: boolean,
+isOffered: boolean, switch: HandSwitch,
 /**
  * The person adds Atlas Hand to the list in System Settings, as macOS 27.3 wants it. Before that it is in
  * the list, and they switch it on.
@@ -235,9 +244,28 @@ export type HandStopped = {
 sent: string | null, };
 
 /**
+ * Whether agents may use the apps of this Mac at all.
+ */
+export type HandSwitch = { isOn: boolean,
+/**
+ * `false` where it is off and the disk did not take that: the next Atlas may begin with it on. `null`
+ * until the disk has answered.
+ */
+isKept: boolean | null,
+/**
+ * What acted last as it was turned off, until it is on again. Its steps are in `atWork`, and in the
+ * newest record of that conversation and app once the turn is over.
+ */
+stopped: StoppedWork | null, };
+
+/**
  * Why the hand cannot work, or knows no pick, whatever the person picks.
  */
 export type HandTrouble = "picks-of-a-newer-atlas" | "picks-not-readable" | "atlas-not-signed";
+
+export type HandTurnOffInput = Record<symbol, never>;
+
+export type HandTurnOnInput = Record<symbol, never>;
 
 export type HandUnpickInput = {
 /**
@@ -279,3 +307,5 @@ export type SeenRows = { within: string | null, rows: Array<SeenRow>, };
 export type ShutFor = "terminal" | "editor" | "passwords" | "system-settings" | "ai-app" | "finder" | "browser" | "atlas";
 
 export type StepBecame = "sent" | "changed" | "nothing" | "unknown";
+
+export type StoppedWork = { conversation: HandConversation, app: AppName, };

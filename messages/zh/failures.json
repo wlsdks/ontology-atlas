@@ -291,6 +291,8 @@
   "hand-app-unsigned": "此应用没有有效签名，Atlas 无法将它与其他应用区分开，因此未添加。",
   "hand-several-copies": "这台 Mac 上有多个此应用的副本，因此未添加。请只保留一个，然后重试。",
   "hand-picks-not-kept": "Mac 的钥匙串未能保存应用列表，因此未做任何更改。请解锁登录钥匙串，然后重试。",
+  "hand-on-not-kept": "未能保存开启状态，因此 Mac 控制仍为关闭。请检查磁盘空间后重试。",
+  "hand-turned-off-again": "在此期间 Mac 控制又被关闭，因此未打开。",
   "round-over-time": "运行 20 分钟后仍未完成，已停止。已更改的页面会保持更改后的样子。请重新运行。",
   "round-asks-in-the-terminal": "智能体提出了一个只在其终端中显示的问题，无人能够回答，因此运行已结束。请重新运行。"
 }

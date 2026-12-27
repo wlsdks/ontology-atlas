@@ -3,6 +3,7 @@ use atlas_contract::{Act, Budget, FailureClass, FailureCode, Halt, Operation, li
 
 use crate::Desk;
 use crate::state::HandPermission;
+use crate::switch::Asker;
 
 pub(crate) struct HandPermissionAsk;
 
@@ -83,7 +84,7 @@ impl Performs<HandPermissionAsk> for Desk {
         _: Cleared<'_, HelperToAllow, PermissionSeen>,
     ) -> Became<(), HandPermissionAskFailure> {
         // It asks first: macOS 27.3 then offers it under the plus as a recent request, and shows nothing.
-        let Ok(is) = self.asks_macos(None) else {
+        let Ok(is) = self.asks_macos(Asker::Person, None) else {
             return Became::NotDone(HandPermissionAskFailure::HelperNotThere);
         };
         if !self.parts().computer.open_permission_page() {

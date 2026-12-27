@@ -6,6 +6,7 @@ export { useHandState, useIsHandOffered } from './model/use-hand-state';
 export { useAppInSentence } from './model/use-hand-words';
 export { MacHandAsk } from './ui/MacHandAsk';
 export { MacHandAtWork } from './ui/MacHandAtWork';
+export { MacHandOff } from './ui/MacHandOff';
 export { MacHandRecord } from './ui/MacHandRecord';
 export { MacHandSteps } from './ui/MacHandSteps';
 export { MacHandStrip } from './ui/MacHandStrip';

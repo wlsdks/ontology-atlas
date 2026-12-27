@@ -164,6 +164,10 @@ const fn sentence(code: Code) -> &'static str {
         Code::StoppedByPerson => {
             "The person stopped you. Do nothing more in any app until they write to you."
         }
+        Code::TurnedOff => {
+            "Nothing was done: the person has turned Mac control off, for every agent. Only they can turn it \
+             on again, in Atlas. Do not try again and do not reach an app another way. Tell them that it is off."
+        }
         Code::NotRunning => "The app does not run and could not be opened.",
         Code::SeveralCopies => {
             "More than one app of this Mac goes by that. Name it by its bundle identifier; when that \

@@ -74,5 +74,19 @@
     "picks-of-a-newer-atlas": "此列表由更新版本的 Atlas 保存。更新 Atlas 后即可重新显示。",
     "picks-not-readable": "无法读取已选应用列表。请重新启动 Atlas。",
     "atlas-not-signed": "这个 Atlas 是未签名的构建，无法使用 Mac 应用。"
+  },
+  "switch": {
+    "on": "Mac 控制",
+    "off": "Mac 控制已关闭",
+    "onDetail": "关闭后，所有智能体会立即停止，直到你重新打开。",
+    "offDetail": "在你重新打开之前，任何智能体都无法查看或点按 Mac 应用。",
+    "offDetailAfter": "在你重新打开之前，任何智能体都无法查看或点按 Mac 应用。{last}",
+    "notKept": "未能保存关闭状态",
+    "notKeptDetail": "重新打开 Atlas 后它可能是开启的。",
+    "last": "在 {app} 中的最后一步：{step}。",
+    "lastUnknown": "无法确认最后一步操作。",
+    "turnedOn": "开",
+    "turnedOff": "关",
+    "turnOffAgain": "重新保存"
   }
 }

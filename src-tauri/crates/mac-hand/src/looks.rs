@@ -14,6 +14,7 @@ use crate::calls::{Call, is_over};
 use crate::desk::now_ms;
 use crate::presses::unanswered;
 use crate::state::HandWaits;
+use crate::switch::Asker;
 use crate::written::may_act;
 
 /// An app that was opened shows its window by then.
@@ -30,11 +31,14 @@ impl Desk {
             return Ok(answer);
         }
         self.opens(call)?;
-        let is_open = self.parts().computer.open_behind(&call.app.copy.path);
-        let answer = if is_open {
-            self.reads_once_shown(call)
-        } else {
-            Err(Code::NotRunning.into())
+        let is_over = is_over(&mut self.board(), call.turn, call.cancelled);
+        // Off never waits for macOS, so an app may still open a moment after it, and its step says unknown.
+        let answer = match is_over {
+            Some(code) => Err(code.into()),
+            None if self.parts().computer.open_behind(&call.app.copy.path) => {
+                self.reads_once_shown(call)
+            }
+            None => Err(Code::NotRunning.into()),
         };
         self.was_opened(call, answer.is_ok());
         answer
@@ -46,7 +50,7 @@ impl Desk {
             app: call.app.copy.clone(),
             requirement: call.signature.requirement.clone(),
         };
-        match self.asks_again(&what) {
+        match self.asks_again(Asker::Agent, &what) {
             Ok((by, ToldOf::Look { text, look })) => {
                 self.has_read(call, by, look)?;
                 Ok(Some(
@@ -81,7 +85,7 @@ impl Desk {
         }
     }
 
-    /// The line before it, and the last check.
+    /// The line before it.
     fn opens(&self, call: &Call<'_>) -> Result<(), Answer> {
         if call.turn.may != Reach::Act {
             return Err(Answer::saying(Code::NotRunning, NOT_OPENED));

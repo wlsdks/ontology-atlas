@@ -17,5 +17,7 @@ act_door::operations! {
     act hand_pick::HandPick;
     stream hand_state::HandState;
     act hand_stop::HandStop;
+    act hand_turn_off::HandTurnOff;
+    act hand_turn_on::HandTurnOn;
     act hand_unpick::HandUnpick;
 }

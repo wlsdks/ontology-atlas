@@ -214,6 +214,9 @@ pub(crate) struct PlantedHand {
     script: Arc<Script>,
     state: Arc<Mutex<Planted>>,
     pub(crate) within: Duration,
+    /// What happens while one starts.
+    #[cfg(test)]
+    pub(crate) starting: Arc<std::sync::OnceLock<Box<dyn Fn() + Send + Sync>>>,
 }
 
 #[derive(Default)]
@@ -232,6 +235,8 @@ impl PlantedHand {
             script: Arc::new(script),
             state: Arc::default(),
             within: Duration::from_secs(20),
+            #[cfg(test)]
+            starting: Arc::default(),
         }
     }
 
@@ -250,6 +255,12 @@ impl PlantedHand {
 
 impl Hand for PlantedHand {
     fn wake(&self) -> Option<Life> {
+        #[cfg(test)]
+        if self.living().is_none()
+            && let Some(starting) = self.starting.get()
+        {
+            starting();
+        }
         let mut state = locked(&self.state);
         if !state.is_alive {
             state.lives += 1;

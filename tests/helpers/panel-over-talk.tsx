@@ -11,12 +11,15 @@ import { keptPanels } from '@/widgets/agent-talk-panel/model/kept-panels';
 import { loadPanelBody } from '@/widgets/agent-talk-panel/ui/panel-body';
 
 import { agentsEnded } from './agents-ended';
+import type { ActFakes } from './fake-operations';
 import { claudeInTalk, type ClaudeInTalk } from './claude-in-talk';
 
 const now = vi.hoisted(() => ({
   claude: null as ClaudeInTalk | null,
   /** The snapshot a message waits for before it goes out; none is taken while null. */
   snapshot: null as Promise<{ ready: false; reason: 'store-unavailable' }> | null,
+  /** What Rust answers beside the talk. */
+  acts: {} as ActFakes,
 }));
 
 vi.mock('@/features/agent-talk/model/talk/page-talk-wire', async () => {
@@ -34,7 +37,7 @@ vi.mock('@tauri-apps/api/core', async (original) => {
       this.onmessage = onmessage;
     }
   }
-  return { ...core, Channel, invoke: (name: string, input?: unknown) => invokeOf(acts, (other, given) => core.invoke(other, given as never))(name, input) };
+  return { ...core, Channel, invoke: (name: string, input?: unknown) => invokeOf({ ...acts, ...now.acts }, (other, given) => core.invoke(other, given as never))(name, input) };
 });
 vi.mock('@/features/terminal', () => ({
   openTerminal: () => ({ focus: () => {}, close: () => {} }),
@@ -118,4 +121,5 @@ export async function resetPanel() {
   window.localStorage.clear();
   now.claude = null;
   now.snapshot = null;
+  now.acts = {};
 }

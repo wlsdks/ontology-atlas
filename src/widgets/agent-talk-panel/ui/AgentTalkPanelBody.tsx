@@ -7,7 +7,7 @@ import { spelledOutInProse } from '@/shared/lib/agent-chat/spelled-out';
 import { ChangedThisConversation } from '@/features/agent-undo';
 import { undoneFiles } from '@/shared/lib/agent-undo';
 import { failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, isPlainStartFailure, readTalkTrouble, runningAnswerOf, runningResponder, slashQuery, talkProgramOf, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor } from '@/features/agent-talk';
-import { MacHandRecord, MacHandSteps, MacHandStrip, usePublishHandTalk } from '@/features/mac-hand';
+import { MacHandOff, MacHandRecord, MacHandSteps, MacHandStrip, usePublishHandTalk } from '@/features/mac-hand';
 import { useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { ANSWER_FIRST, isAnswerFirst, isTurnOpen, MessagesUnderWay } from '@/features/talk-box';
 import { folderMappingRun, isMappingActive, useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
@@ -1188,14 +1188,15 @@ export function AgentTalkPanelBody({
             work={macHand.work}
             isListAddedTo={macHand.isListAddedTo}
             isStopping={macHand.isStopping}
+            isTurnStopped={macHand.isTurnStopped}
             onStop={() => {
               stopTurn();
               requestComposerFocus();
             }}
             onGoOn={macHand.onGoOn}
           />
-        ) : null}
-        {composerFocused && draft.length === 0 && macHand.work === null ? (
+        ) : macHand.isOffInTheWay ? <MacHandOff onTurnedOn={requestComposerFocus} /> : null}
+        {composerFocused && draft.length === 0 && macHand.work === null && !macHand.isOffInTheWay ? (
           <ComposerHint testId="talk-hint">{t(busy && !queues ? 'composerWaits' : 'composerHint')}</ComposerHint>
         ) : null}
         {composerFocused && busy && (!queues || doReturnedWordsWait) && draft.trim().length > 0 ? (

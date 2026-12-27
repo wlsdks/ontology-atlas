@@ -131,8 +131,8 @@ pub trait Performs<A: Act>: Send + Sync + 'static {
   and it cannot be kept past the call (`atlas-contract/src/wrong_acts.rs`).
 - **What `Cleared` proves of the line is in its type.** `Cleared<Target, Seen>` means `LineStands`, which
   only a line on the disk hands out, and it is all that `perform` takes. `Cleared<Target, Seen,
-  LineFollows>` is made only after the disk answered that it is full, and only the function an act names in
-  `REMOVES_REMADE` takes it. An act that names none has no function the door could hand it to.
+  LineFollows>` is made only after the disk answered that it is full (for `NEEDS_NO_LOG`, after any failure), and only the function an act names in
+  `REMOVES_REMADE` or, for what only takes away, `ONLY_TAKES_AWAY` or `NEEDS_NO_LOG` takes it. An act that names none has no function the door could hand it to.
 - **`Became`** is `Done`, `NotDone` or `Unknown`. Until the first act needs a settle step, each act
   answers it itself.
 
@@ -631,9 +631,11 @@ The plan, for what is not said above:
   Queries and fetches still work. If the log writer's inbox is full (Q10), the door answers `act-busy`;
   it never queues an act behind the log.
 - **An unrecorded stop** (record D7, decided by the owner on 2026-12-21). Built for
-  the refusal of a task's question (`task_ask_answer`, whose leaves are refused then, R-TURN-18), the stop of a
-  turn (`talk_stop`, record `40f6fe71`) and the stop of the hand in Mac apps (`hand_stop`, record `ba7997e3`), by `ONLY_TAKES_AWAY`: where the disk has no room for its line, the line follows the change as it does for
-  output that is made again, and an answer without any line says so. The rest of this item is the plan for the other acts of its list. A full
+  the refusal of a task's question (`task_ask_answer`, whose leaves are refused then, R-TURN-18) and the stop of a
+  turn (`talk_stop`, record `40f6fe71`) by `ONLY_TAKES_AWAY`: where the disk has no room for its line, the line follows the change as it does for
+  output that is made again, and an answer without any line says so. The stop of the hand in Mac apps (`hand_stop`)
+  and its switch (`hand_turn_off`) do so by `NEEDS_NO_LOG` after any failure to write the log, one that another Atlas
+  holds included (record `be40f8a7`). The rest of this item is the plan for the other acts of its list. A full
   disk is when a person most needs to end the agent that is filling it. So when the log cannot be
   written, an act that only takes something away may still run: end an agent, cancel a turn, pause a
   run, refuse a request, and a revocation that only narrows ([turn-engine.md](turn-engine.md)

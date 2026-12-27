@@ -28,6 +28,8 @@
   "atWork": {
     "title": "Working in {app}",
     "asks": "Waiting for your answer about {app}",
+    "stopped": "Stopped in {app}",
+    "stoppedDetail": "It goes on when you press “Go on” or send a message.",
     "time": "{elapsed} so far, last action {last} ago",
     "open": "{title}. Open the conversation"
   },
@@ -76,5 +78,9 @@
     "goOn": "Please go on. Look at the screen again first, and do not repeat the last press."
   },
   "pressFailed": "That did not go through. Press again.",
-  "pressUnknown": "Atlas cannot tell whether that went through. Check how things are now."
+  "pressUnknown": "Atlas cannot tell whether that went through. Check how things are now.",
+  "off": {
+    "title": "Mac control is off",
+    "turnOn": "Turn on"
+  }
 }

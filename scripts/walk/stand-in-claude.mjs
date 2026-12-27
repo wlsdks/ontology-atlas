@@ -40,8 +40,10 @@ function programOfItsOwn(folder) {
 export function installStandIn(home) {
   const folder = path.join(home, ".local/bin");
   mkdirSync(folder, { recursive: true });
-  const itself = [programOfItsOwn(path.join(home, ".local/share/claude")), fileURLToPath(import.meta.url)].map((word) => `'${word}'`).join(" ");
-  writeFileSync(path.join(folder, "claude"), `#!/bin/sh\nexec ${itself} "$@"\n`, { mode: 0o755 });
+  const program = programOfItsOwn(path.join(home, ".local/share/claude"));
+  // Atlas takes a script for a wrapper of the person's own, save one whose first line names Node.js.
+  const itself = `#!${program} --disable-warning=node\nprocess.argv[1] = ${JSON.stringify(fileURLToPath(import.meta.url))};\nrequire("node:module").runMain();\n`;
+  writeFileSync(path.join(folder, "claude"), itself, { mode: 0o755 });
   for (const profile of [".zprofile", ".bash_profile"]) writeFileSync(path.join(home, profile), 'export PATH="$HOME/.local/bin:$PATH"\n');
   return folder;
 }

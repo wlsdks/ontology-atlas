@@ -242,6 +242,9 @@ impl Desk {
 
 /// Why the call goes no further, whatever it asks for.
 pub(crate) fn is_over(board: &mut Board, turn: &Turn, cancelled: &Cancelled) -> Option<Code> {
+    if !board.switch.is_on() {
+        return Some(Code::TurnedOff);
+    }
     let talk = board.talk(turn.of);
     if talk.stopped_in().is_some() {
         return Some(Code::StoppedByPerson);
