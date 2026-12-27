@@ -73,11 +73,8 @@ export interface TopologyMapRendererProps {
     | "hexBoard"
     | "reducedMotion"
     | "audiencePlain"
-    | "glyphSet"
     | "canvasBackground"
     | "neural"
-    | "footprint"
-    | "expand"
     | "navigationSpeed"
   >;
   topologyVaultReadModel: Pick<
@@ -140,7 +137,7 @@ export function TopologyMapRenderer({
   lensMarks = null, lensOpen = false, census, keysBlocked,
   lensSelectedId = null,
 }: TopologyMapRendererProps) {
-  const { t, tTopologyKeyboardWalk, hexBoard, reducedMotion, audiencePlain, glyphSet, canvasBackground, neural, footprint, expand, navigationSpeed } = topologyPreferences;
+  const { t, tTopologyKeyboardWalk, hexBoard, reducedMotion, audiencePlain, canvasBackground, neural, navigationSpeed } = topologyPreferences;
   const { ontologyMapGraph, mapModel, canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
   const { deeplinkSourceReady, vaultIdentity, spotlightFitToken, selectedOntologyNode, ontologyInsight, vault, placeRoot, gitVaultPath } = topologyVaultReadModel;
   const agentTagWords = useAgentTagWords();
@@ -220,7 +217,7 @@ export function TopologyMapRenderer({
     targetFor: (to) => (host, signal) =>
       predictMapLayoutTarget(
         to,
-        { dataSourceKey, nodes, edges, hexPlacement: readHexPlacement(vaultIdentity), hexRelief: readHexRelief(), expandStructure: expand.structure, overviewFit, expandedParents, dialLabels },
+        { dataSourceKey, nodes, edges, hexPlacement: readHexPlacement(vaultIdentity), hexRelief: readHexRelief(), overviewFit, expandedParents, dialLabels },
         host,
         signal,
       ),
@@ -366,7 +363,6 @@ export function TopologyMapRenderer({
             panelHoverNodeIdRef={panelHoverNodeIdRef}
             tierReveal={audiencePlain ? PLAIN_TIER_REVEAL : undefined}
             overlayOpen={ontologySearchOpen}
-            glyphSet={glyphSet}
             canvasBackground={canvasBackground}
             view3d={neural}
             domeEvidence={evidenceStates}
@@ -383,8 +379,6 @@ export function TopologyMapRenderer({
               flatKeySlot,
             ) : null}
             detailPanelVisible={nodePanelMounted || relationEndRead !== null}
-            footprint={footprint}
-            expand={expand}
             navigationSpeed={navigationSpeed}
           />
           )}

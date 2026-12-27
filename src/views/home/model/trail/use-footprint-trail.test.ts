@@ -1,6 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { walkedPathPreference } from "@/shared/lib/preferences/walked-path-preference";
+
 import { useFootprintTrail, type UseFootprintTrailArgs } from "./use-footprint-trail";
 
 vi.mock("use-intl", () => ({
@@ -64,6 +66,15 @@ describe("useFootprintTrail", () => {
       "element:login-form",
       "capability:auth",
     ]);
+  });
+
+  it("shows nothing of the walk while the path is off, and the whole of it once it is on again", () => {
+    walkedPathPreference.write(false);
+    const { result } = walk("folder-off", ["domain:identity", "capability:auth"]);
+    expect(result.current.footprintVisitedIds).toEqual([]);
+    expect(result.current.footprintTrailEntries).toEqual([]);
+    act(() => walkedPathPreference.reset());
+    expect(result.current.footprintVisitedIds).toEqual(["domain:identity", "capability:auth"]);
   });
 
   it("keeps the walk after the map unmounts for another destination", () => {

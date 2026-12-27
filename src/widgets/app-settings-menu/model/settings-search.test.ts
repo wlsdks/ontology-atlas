@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import en from '../../../../messages/en.json';
 import { FEATURES } from '@/features/listed';
 import { SETTINGS_CATALOG } from './catalog';
 import {
@@ -97,6 +98,21 @@ describe('searchSettings', () => {
   it('returns at most thirty results', () => {
     const many = Array.from({ length: 40 }, (_, index) => item({ id: `row-${index}`, label: `Row ${index}` }));
     expect(searchSettings(many, 'row')).toHaveLength(SETTINGS_SEARCH_LIMIT);
+  });
+});
+
+describe('the catalog in the app\'s own words', () => {
+  const worded = (key: string) => key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], en) as string;
+  const items = SETTINGS_CATALOG.map(({ id, section, labelKey, keywordsKey }) =>
+    item({ id, section, label: worded(labelKey), keywords: keywordsKey ? worded(keywordsKey) : '', sectionLabel: worded(`nav.settingsMenu.section.${section}`) }),
+  );
+
+  it.each(['expand', 'icon style', 'Folder start guide'])('finds nothing for the retired "%s"', (query) => {
+    expect(searchSettings(items, query)).toEqual([]);
+  });
+
+  it('finds the walked path', () => {
+    expect(ids(searchSettings(items, 'path you walked'))).toEqual(['walked-path']);
   });
 });
 
@@ -200,18 +216,17 @@ describe('setting preference handles', () => {
   it('every handle in the catalog starts at its default and returns to it after a stored change', () => {
     const withHandles = SETTINGS_CATALOG.filter((entry) => entry.preference);
     expect(withHandles.map((entry) => entry.id)).toEqual(
-      expect.arrayContaining(['type-size', 'view-mode', 'pan-speed', 'expand-counts', 'frame-meter', 'screen-guides']),
+      expect.arrayContaining(['type-size', 'view-mode', 'pan-speed', 'walked-path', 'frame-meter']),
     );
     expect(changedSettingIds(SETTINGS_CATALOG)).toEqual([]);
     window.localStorage.setItem('atlas.appearance.text-size', 'larger');
     const switches = FEATURES.flatMap(({ settings }) => settings?.rows.flatMap((row) => ('onOff' in row ? [row] : [])) ?? []);
     for (const { onOff } of switches) onOff.write(!onOff.fallback);
-    window.localStorage.setItem('ontology-atlas:footprint:v1', JSON.stringify({ size: 13, gap: 20, opacity: 0.7, tone: 'star' }));
+    window.localStorage.setItem('ontology-atlas:walked-path:v1', 'off');
     const changed = changedSettingIds(SETTINGS_CATALOG);
-    expect(changed).toEqual(expect.arrayContaining(['type-size', 'footprint-detail', ...switches.map(({ id }) => id)]));
+    expect(changed).toEqual(expect.arrayContaining(['type-size', 'walked-path', ...switches.map(({ id }) => id)]));
     expect(changed).toHaveLength(switches.length + 2);
     resetChangedSettings(SETTINGS_CATALOG);
     expect(changedSettingIds(SETTINGS_CATALOG)).toEqual([]);
-    expect(JSON.parse(window.localStorage.getItem('ontology-atlas:footprint:v1') ?? '{}')).toMatchObject({ gap: 8 });
   });
 });

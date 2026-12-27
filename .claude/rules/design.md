@@ -81,8 +81,7 @@ a composition.
 - Signal tones are warning amber, error red and success emerald; success marks
   a real success state only.
 - Hub amber `#d4b478` belongs to hub nodes and Layer 0 containers. The walked
-  trail uses one of three named tones (star ink by default, yellow, indigo) and
-  shows only while its popover is open. Gate:
+  trail wears the starfield's ink and shows only while its popover is open. Gate:
   `tests/contract/map/footprint-trail-ink.contract.test.ts`.
 - Kind colour is data: a small marker plus a label on a neutral surface. Colour
   alone may carry kind only in the map's kind light, whose legend names each
@@ -121,8 +120,8 @@ One accurate word per thing. Canonical spellings live in
   map research through a `code-reviewer` with the `map-marks` lens. Full Flat is
   outside that ladder: its marks are `--map-graph-*` ("Map marks and ink").
 - Canvas paint composites `source-over`. `globalCompositeOperation = "lighter"`
-  is for a mark that is light itself (today the walked-path
-  star and its settings preview, the dome's light). Restore the previous
+  is for a mark that is light itself (today the walked-path star and the
+  dome's light). Restore the previous
   operation in the same function; a node carries at most one diffraction cross
   per frame.
 - The WebGL2 light layer (`light/`) is light by construction: it draws no mark

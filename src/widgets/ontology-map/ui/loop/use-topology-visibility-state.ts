@@ -1,4 +1,3 @@
-import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
 import {
   useCallback,
   useRef
@@ -9,7 +8,6 @@ import { settleGrowthReplay, type GrowthReplay } from "../../model/ambient/growt
 const EMPTY_EXPANDED_SET: ReadonlySet<string> = new Set();
 
 interface Dependencies {
-  expand: ExpandPreference;
   expandedParents: ReadonlySet<string>;
   growthReplayToken: number;
   onGrowthReplayingChange: ((running: boolean) => void) | undefined;
@@ -17,17 +15,10 @@ interface Dependencies {
 
 /** Own clustering, reveal ramps, growth replay, and node appearance state. */
 export function useTopologyVisibilityState({
-  expand,
   expandedParents,
   growthReplayToken,
   onGrowthReplayingChange,
 }: Dependencies) {
-
-  /**
-   * Expansion preference, mirrored for the same reason. A settings change is
-   * picked up by an effect below and takes effect **from the next frame**.
-   */
-  const expandPrefRef = useRef<ExpandPreference>(expand);
 
   /** Density gate — expanded-parents Set mirror, shared by the rAF and pointer closures. */
   const expandedParentsRef = useRef<ReadonlySet<string>>(expandedParents);
@@ -164,7 +155,7 @@ export function useTopologyVisibilityState({
 
   const rippleStartRef = useRef<Map<string, number>>(new Map());
   return {
-    expandPrefRef, expandedParentsRef, previousExpandedParentsRef, clusterChipsRef, clusteredIdsRef,
+    expandedParentsRef, previousExpandedParentsRef, clusterChipsRef, clusteredIdsRef,
     hoveredClusterIdRef, egoRevealBatchesRef, clusterRevealBatchesRef, batchAppearRef, batchAppearStartRef,
     previousBatchVisibleRef, emphasisRef, egoRevealRef, focusRampRef, chipRevealRef, expandRevealRef, appearRef,
     growthReplayRef, growthReplayAppearRef, growthReplayTokenSeenRef, onGrowthReplayingChangeRef,

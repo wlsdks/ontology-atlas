@@ -1,19 +1,18 @@
 import { FONT_WEIGHT } from "@/shared/ui/tokens/font-weight";
 
 /**
- * Footprint glyph: the notation for the path you walked. It lives in `shared` because the map canvas
- * and the settings preview must draw the same picture. The shape is fixed; the user chooses only how
- * loudly it is stated. Prints sit beside relation lines, only for pairs that have a relation.
+ * Footprint glyph: the notation for the path you walked. Prints sit beside relation lines, only for
+ * pairs that have a relation.
  */
 
-import { type FootprintPreference } from "../preferences/footprint-preferences";
-
-export type FootprintInk = readonly [number, number, number];
+/** How far the step number sits from the node, in px, before `GAP` is added; the node's size is the map's. */
+const SIZE = 13;
+const GAP = 8;
+/** How strongly a walked concept is lit. */
+export const FOOTPRINT_OPACITY = 0.7;
 
 export interface FootprintPaintContext {
   ctx: CanvasRenderingContext2D;
-  pref: FootprintPreference;
-  ink: FootprintInk;
   /**
    * Size factor from camera zoom, so prints retreat first when zoomed out and nodes and lines crowd
    * the screen. Defaults to 1.
@@ -80,7 +79,6 @@ export function footprintAnchor(
   return { x: x + off, y: y - off };
 }
 
-
 /**
  * Past three visits collapses to first · … · last plus the total: the total carries "I keep coming
  * back here", and the first and last visits outrank the middle ones. The total is a sign, not a
@@ -103,10 +101,10 @@ export function drawFootprintSteps(
 ): void {
   const label = formatStepNumbers(steps);
   if (label === "") return;
-  const { ctx, pref } = paint;
+  const { ctx } = paint;
   const k = paint.scale ?? 1;
-  const size = footprintSizeFor(pref.size * k, nodeRadius);
-  const at = footprintAnchor(x, y, nodeRadius, pref.gap * k, size);
+  const size = footprintSizeFor(SIZE * k, nodeRadius);
+  const at = footprintAnchor(x, y, nodeRadius, GAP * k, size);
   ctx.save();
   ctx.globalAlpha = alpha * (paint.appear ?? 1);
   ctx.fillStyle = color;
@@ -117,9 +115,3 @@ export function drawFootprintSteps(
   ctx.fillText(label, at.x + footprintPairRadius(size) * 0.75, at.y - footprintPairRadius(size) * 0.75);
   ctx.restore();
 }
-
-
-
-
-
-

@@ -8,8 +8,6 @@ import {
   subscribeAudiencePlain,
 } from '@/shared/lib/preferences/audience-preference';
 import { DEFAULT_TEXT_SIZE, readTextSize, resetTextSize, subscribeTextSize } from '@/shared/lib/preferences/text-size';
-import { DEFAULT_GLYPH_SET, readGlyphSet, resetGlyphSet } from '@/shared/lib/preferences/canvas-appearance-preferences';
-import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
 import { definedSettingPreference, settingPreference } from '@/shared/lib/settings/setting-preference';
 import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry';
 import { choiceName, switchName } from '@/shared/lib/settings/value-names';
@@ -62,18 +60,6 @@ export const SCREEN_CATALOG: readonly SettingsCatalogEntry[] = [
       subscribe: subscribeTextSize,
     }),
     valueName: choiceName('settingsScreen.textSize'),
-  },
-  {
-    id: 'concept-icons',
-    section: 'screen',
-    labelKey: 'settingsScreen.conceptIconsLabel',
-    preference: settingPreference({
-      read: readGlyphSet,
-      fallback: DEFAULT_GLYPH_SET,
-      reset: resetGlyphSet,
-      subscribe: subscribeToPreferenceChange,
-    }),
-    valueName: choiceName('nav.settingsMenu.glyphSet'),
   },
   { id: 'motion', section: 'screen', labelKey: 'settingsScreen.motionLabel' },
 ];

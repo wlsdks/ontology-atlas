@@ -2,7 +2,6 @@ import { flushSync } from 'react-dom';
 import { RotateCcw } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { cn } from '@/shared/lib/cn';
 import { useSettingChanged, type SettingPreference } from '@/shared/lib/settings/setting-preference';
 import { IconButton } from '@/shared/ui/controls/controls';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -72,15 +71,4 @@ interface SettingResetProps {
 export function SettingResetButton({ preference, settingId, label }: SettingResetProps) {
   const changed = useSettingChanged(preference);
   return changed && preference ? <ResetButton settingId={settingId} label={label} onReset={preference.reset} /> : null;
-}
-
-/** The mark and the reset together, for a row whose label and control share one line. */
-export function SettingChangeControls({ className, ...row }: SettingResetProps & { className?: string }) {
-  if (!useSettingChanged(row.preference)) return null;
-  return (
-    <span className={cn('flex shrink-0 items-center gap-2', className)}>
-      <ChangedMark />
-      <SettingResetButton {...row} />
-    </span>
-  );
 }

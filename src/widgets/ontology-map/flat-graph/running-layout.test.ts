@@ -31,7 +31,7 @@ function folder(extra: boolean) {
   return { nodes, edges };
 }
 
-const PICTURE: LayoutPicture = { folder: "f", area: { width: 1600, height: 900 }, labels: null, structure: "disc", attempt: 0 };
+const PICTURE: LayoutPicture = { folder: "f", area: { width: 1600, height: 900 }, labels: null, attempt: 0 };
 
 /** A map whose layouts are answered when the test says so, by the app's own Rust code. */
 function map(folderName: string) {
@@ -57,7 +57,7 @@ function map(folderName: string) {
     // Made before the build starts and with no slice limit, so the first slice reaches the layout on a busy machine too.
     const model = mapModelOf(graph.nodes, graph.edges);
     const { promise, resolve, reject } = Promise.withResolvers<TopologyWorld>();
-    const cancel = runStepsSliced(buildTopologyWorldSteps(graph.nodes, graph.edges, flatMapTokens, "disc", input, null, source, () => model), resolve, reject, { budgetMs: Infinity });
+    const cancel = runStepsSliced(buildTopologyWorldSteps(graph.nodes, graph.edges, flatMapTokens, input, null, source, () => model), resolve, reject, { budgetMs: Infinity });
     return { world: promise, cancel };
   };
   return { asked, build, layouts };

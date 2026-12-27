@@ -146,7 +146,7 @@ export interface TraceTokens {
   indigoBright: string;
   /** Edge-selection stroke (`--map-edge-selected`); falls back to indigoBright. */
   edgeSelected?: string;
-  /** Stroke for a stepped-along relation, the same ink as the footprints (`--color-footprint-trail`); used only where `trailWalked > 0`. */
+  /** Stroke for a stepped-along relation, the same ink as the footprints (`--color-footprint-trail-star`); used only where `trailWalked > 0`. */
   edgeTrail?: string;
 }
 

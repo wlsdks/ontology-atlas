@@ -1,9 +1,6 @@
 import type { DialWorld } from '../../dial/dial-shapes';
 import type { PanelInsets } from "../../interaction/free-area";
 import type { CanvasBackground } from "@/shared/lib/preferences/canvas-appearance-preferences";
-import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
-import type { FootprintPreference } from "@/shared/lib/preferences/footprint-preferences";
-import type { FootprintInk } from "@/shared/lib/map-canvas/footprint-glyph";
 import {
   type RefObject
 } from "react";
@@ -92,19 +89,15 @@ interface Dependencies {
   agentFocusNodeIdRef: RefObject<string | null>;
   hoveredClusterIdRef: RefObject<string | null>;
     realmStarPointsRef: RefObject<DustPoint[]>;
-  footprintPrefRef: RefObject<FootprintPreference | null>;
   footprintStepColorRef: RefObject<string>;
-  footprintInkRef: RefObject<FootprintInk>;
   visitedTrailSetRef: RefObject<Set<string>>;
   mapLensKindRef: RefObject<TopologyMapLensKind>;
   pathEdgeIdsRef: RefObject<ReadonlySet<string> | null>;
   tierRevealRef: RefObject<TierRevealConfig>;
-  glyphStyleRef: RefObject<"fill" | "line">;
   canvasBackgroundRef: RefObject<CanvasBackground>;
   domeEdgeControlForFrame: (edge: WorldEdge) => { x: number; y: number; } | null;
   nodeLayerRef: RefObject<((ctx: CanvasRenderingContext2D) => CanvasRenderingContext2D) | null>;
   depthDotPatternsRef: RefObject<(CanvasPattern | null)[]>;
-  expandPrefRef: RefObject<ExpandPreference>;
   getClusterBarLabels: () => ClusterBarLabels | null;
   drawnTrailLensRef: RefObject<boolean>;
   drawnNodeCountRef: RefObject<number>;
@@ -158,19 +151,15 @@ export function createPresentationFrameStage({ domeRuntimeRef,
   selectionPulseRef,
   agentFocusNodeIdRef,
   hoveredClusterIdRef, realmStarPointsRef,
-  footprintPrefRef,
   footprintStepColorRef,
-  footprintInkRef,
   visitedTrailSetRef,
   mapLensKindRef,
   pathEdgeIdsRef,
   tierRevealRef,
-  glyphStyleRef,
   canvasBackgroundRef,
   domeEdgeControlForFrame,
   nodeLayerRef,
   depthDotPatternsRef,
-  expandPrefRef,
   getClusterBarLabels,
   drawnTrailLensRef,
   drawnNodeCountRef,
@@ -386,13 +375,11 @@ export function createPresentationFrameStage({ domeRuntimeRef,
             // clipped by the warding ring.
             realmStarPoints: realmWarding ? realmStarPointsRef.current : null,
             footprintStepsById,
-            footprintPref: footprintPrefRef.current,
             trailStarInk: footprintStepColorRef.current,
             footprintNewestStep: visitedTrailRef.current.length,
             walkedEdgeKeys: buildWalkedEdgeKeys(visitedTrailRef.current),
             walkedEdgeDirections: buildWalkedEdgeDirections(visitedTrailRef.current),
             walkedEdgeArrivalStep: buildWalkedEdgeArrivalSteps(visitedTrailRef.current),
-            footprintInk: footprintInkRef.current,
             footprintStepColor: footprintStepColorRef.current,
             footprintNewestId,
             footprintAppear,
@@ -409,7 +396,6 @@ export function createPresentationFrameStage({ domeRuntimeRef,
             spotlightRamp: spotlightRampRef.current,
             spotlightDashOffset: spotlightDashOffsetRef.current,
             tierReveal: tierRevealRef.current,
-            glyphStyle: glyphStyleRef.current,
             backgroundVariant: canvasBackgroundRef.current,
             domeFrame: domeRuntimeRef.current !== null && domeRuntimeRef.current.rampClock > 0
                 ? domeRuntimeRef.current.frame
@@ -427,7 +413,6 @@ export function createPresentationFrameStage({ domeRuntimeRef,
                 : null,
             nodeLayer: nodeLayerRef.current,
             depthDotPatterns: canvasBackgroundRef.current === "depth" ? depthDotPatternsRef.current : undefined,
-            expand: expandPrefRef.current,
             clusterBarLabels: getClusterBarLabels(),
             dial: flatDialRef.current,
         });

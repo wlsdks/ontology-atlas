@@ -14,11 +14,6 @@ import { Button, StaggeredFadeIn, controlClass } from "@/shared/ui";
 
 import { useFirstRunStarter } from "../model/use-first-run-starter";
 import { GlossaryDialog } from "./GlossaryDialog";
-import {
-  readVaultGuideAutoOpened,
-  writeVaultGuideAutoOpened,
-} from "../model/vault-guide-auto-open";
-import { holdFor } from "@/shared/lib/scheduling/delays";
 
 export interface FirstRunStarterModuleProps {
   onEnablePlainMode?: () => void;
@@ -84,15 +79,6 @@ export function FirstRunStarterModule({
     selectionCollapsedRef.current = true;
     setCollapsed(true);
   }, [nodeSelected]);
-
-  useEffect(() => {
-    if (!visible || readVaultGuideAutoOpened()) return undefined;
-    const id = holdFor(() => {
-      writeVaultGuideAutoOpened();
-      setGuideOpen(true);
-    }, 400);
-    return () => id();
-  }, [visible]);
 
   const reopenRow = (
     <div className="-mx-3 flex shrink-0 items-center gap-2 border-b border-[color:var(--map-panel-divider)] px-3 py-2">

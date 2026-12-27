@@ -16,16 +16,10 @@ import type { TopologyMapLensKind } from "../model/visibility/path-lens";
 import type { MapLensMark } from "./frame-draw/lens/lens-view";
 import type { ClusterBarLabels } from "../render/cluster-chips/control-placement";
 import type { SelectionSource } from "../model/camera/flat-selection-camera";
-import { DEFAULT_EXPAND } from "@/shared/lib/preferences/expand-preferences";
 import {
   DEFAULT_MAP_NAVIGATION_SPEED,
 } from "@/shared/lib/preferences/map-navigation-speed-preferences";
-import type {
-  CanvasBackground,
-  GlyphSet,
-} from "@/shared/lib/preferences/canvas-appearance-preferences";
-import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
-import type { FootprintPreference } from "@/shared/lib/preferences/footprint-preferences";
+import type { CanvasBackground } from "@/shared/lib/preferences/canvas-appearance-preferences";
 import type { MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation-speed-preferences";
 import { controlClass } from '@/shared/ui/control-class';
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
@@ -348,13 +342,6 @@ export interface OntologyMapProps {
    */
   overlayOpen?: boolean;
   /**
-   * The icon set — the node body's render style. HomePage reads it
-   * with `useGlyphSet()` and passes it down. The DOM glyph
-   * (`OntologyMapKindGlyph`) reads the same store itself, so canvas and DOM swap in
-   * lockstep. Omitted defaults to `"geometric"`.
-   */
-  glyphSet?: GlyphSet;
-  /**
    * The canvas background set — dots (default), relation web, or depth grid.
    * HomePage reads it with `useCanvasBackground()` and passes it down. Omitted
    * defaults to `"dot"`.
@@ -396,13 +383,6 @@ export interface OntologyMapProps {
    * resize, so each flip reframes the selected node. Ignored in 2D.
    */
   detailPanelVisible?: boolean;
-  /** The footprint appearance setting — read with `useFootprint()` and passed down. Omitted means no footprints. */
-  footprint?: FootprintPreference | null;
-  /**
-   * The expand settings (affordance, child layout, how many open at once, how many to name, how many parents stay expanded), read by HomePage with
-   * `useExpand()`. Omitted defaults to `DEFAULT_EXPAND`.
-   */
-  expand?: ExpandPreference;
   navigationSpeed?: MapNavigationSpeed;
   /**
    * Idle time before ambient motion sleeps. Omitted uses `AMBIENT_SLEEP_DELAY_MS` (30s, for a
@@ -413,7 +393,7 @@ export interface OntologyMapProps {
 }
 
 export function OntologyMap(props: OntologyMapProps) {
-  const { nodes, edges, focus, minimal, emphasizedNeighborSlug, dataSourceKey = null, assembleOnOpen = true, arrivingDocuments = 0, overviewFit = "spine", fitViewToken, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0, constellationFocusId = null, selectionReframeToken = 0, relayoutToken, revealToken, onSelectEdge, onSelect, onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange, onZoomTierChange, onContextMenuNode, onContextMenuPane, agentFocusNodeId, spotlightIds = null, mapLensKind = "recent", pathEdgeIds = null, onHoverEdge, selectedEdge = null, previewEdge = null, expandedParents, onToggleCluster, onHoverCluster, clusterHint, realmRootId = null, onEnterRealm, realmEnterLabel, realmEnterTooltip, realmCaption = null, clusterBarLabels = null, canvasLabel, walkNoticeLabel, visitedTrail, trailLensActiveRef, trailHoverNodeIdRef, panelHoverNodeIdRef, tierReveal, overlayOpen = false, glyphSet = "geometric", canvasBackground = "dot", view3d = false, detailPanelVisible = false, footprint = null, expand = DEFAULT_EXPAND, navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs, onWalkDeadEnd = null } = props;
+  const { nodes, edges, focus, minimal, emphasizedNeighborSlug, dataSourceKey = null, assembleOnOpen = true, arrivingDocuments = 0, overviewFit = "spine", fitViewToken, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0, constellationFocusId = null, selectionReframeToken = 0, relayoutToken, revealToken, onSelectEdge, onSelect, onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange, onZoomTierChange, onContextMenuNode, onContextMenuPane, agentFocusNodeId, spotlightIds = null, mapLensKind = "recent", pathEdgeIds = null, onHoverEdge, selectedEdge = null, previewEdge = null, expandedParents, onToggleCluster, onHoverCluster, clusterHint, realmRootId = null, onEnterRealm, realmEnterLabel, realmEnterTooltip, realmCaption = null, clusterBarLabels = null, canvasLabel, walkNoticeLabel, visitedTrail, trailLensActiveRef, trailHoverNodeIdRef, panelHoverNodeIdRef, tierReveal, overlayOpen = false, canvasBackground = "dot", view3d = false, detailPanelVisible = false, navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs, onWalkDeadEnd = null } = props;
 
   const realmEnterButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -557,7 +537,6 @@ export function OntologyMap(props: OntologyMapProps) {
       panelHoverNodeIdRef,
       tierReveal,
       overviewFit,
-      glyphSet,
       canvasBackground,
       view3d,
       domeEvidence: props.domeEvidence ?? null,
@@ -577,8 +556,6 @@ export function OntologyMap(props: OntologyMapProps) {
       onArrangeFailureChange: setArrangeFailure,
       onCloudFailureChange: setCloudFailure,
       detailPanelVisible,
-      footprint,
-      expand,
     });
 
   const labels = useMemo(() => new Map(nodes.map((node) => [node.id, node.label])), [nodes]);

@@ -219,7 +219,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const renderProjects = projects;
   const topologyRouteControls = useTopologyRouteControls({
     expandedParentSlugs, expandAllActive, setExpandAllActive, setRouteState, setFitViewToken, indexState,
-    selectedSlug, renderProjects, topologyPreferences
+    selectedSlug, renderProjects
   });
   const { selectedProject, indexPanelCollapsedStored, handleChangeIndexDefaultCollapsed } = topologyRouteControls;
   const topologyVaultReadModel = useTopologyVaultReadModel({
