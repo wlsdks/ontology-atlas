@@ -802,6 +802,7 @@ pub fn run() {
                     vault::launch::finish_removals(launched);
                     #[cfg(target_os = "macos")]
                     isolation::end_copy_at_start(&app_data);
+                    ::agent_setup::left_behind::remove_what_an_earlier_atlas_left(&app_data);
                     terminal_host::Terminals::clear_what_a_crash_left();
                     install::setup::commands::delete_replaced_node(&app_data);
                 });
