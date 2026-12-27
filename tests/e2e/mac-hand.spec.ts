@@ -246,7 +246,7 @@ test("one switch allows every app and folds the list of apps, and off again the 
   const used = page.getByTestId("mac-hand-used");
   await expect(used).toContainText("미리 알림");
   await expect(used.getByRole("button")).toHaveCount(0);
-  await expect(page.getByTestId("mac-hand-kept-picks")).toContainText("직접 고른 앱 1개는 그대로 남아 있어요.");
+  await expect(page.getByTestId("mac-hand-kept-picks")).toContainText("고른 앱 중 여기 보이지 않는 1개도 그대로 남아 있어요.");
   await row.getByRole("radio", { name: "끔" }).click();
   await expect(page.getByTestId("mac-hand-picked")).toContainText("메모");
   await expect(used).toHaveCount(0);

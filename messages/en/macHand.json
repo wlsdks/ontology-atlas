@@ -6,7 +6,7 @@
   "find": "Find an app on this Mac",
   "picked": "Picked apps",
   "used": "Apps your agents used",
-  "keptPicks": "{count, plural, one {The # app you picked yourself is still kept} other {The # apps you picked yourself are still kept}}. Turn off “Allow every app” to see your picks again.",
+  "keptPicks": "{count, plural, one {# picked app not shown here is still kept} other {# picked apps not shown here are still kept}}. Turn off “Allow every app” to see your whole list again.",
   "open": "Open now",
   "others": "Other apps",
   "more": "{count, plural, one {# more app} other {# more apps}}. Search by name to find it.",
