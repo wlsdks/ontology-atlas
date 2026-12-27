@@ -14,6 +14,7 @@ import { NEW_TASK_CATALOG } from './new-task';
 import { NOTIFY_CATALOG } from './notify';
 import { PRIVACY_CATALOG } from './privacy';
 import { SCREEN_CATALOG } from './screen';
+import { TERMINAL_CATALOG } from './terminal';
 import { WORKSHOP_CATALOG } from './workshop';
 import { WORKSPACE_CATALOG } from './workspace';
 
@@ -22,6 +23,7 @@ const BUILT_IN: Readonly<Record<SettingsSectionId, readonly SettingsCatalogEntry
   map: MAP_CATALOG,
   workshop: WORKSHOP_CATALOG,
   newTask: NEW_TASK_CATALOG,
+  terminal: TERMINAL_CATALOG,
   library: LIBRARY_CATALOG,
   notify: NOTIFY_CATALOG,
   agents: AGENTS_CATALOG,

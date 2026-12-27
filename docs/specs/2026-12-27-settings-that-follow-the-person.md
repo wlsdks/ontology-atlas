@@ -136,7 +136,7 @@ Run on 2026-12-27 with the owner's yes: one small task in two new worktrees of t
 
 5. When the person presses ⌘+ or ⌘−, that terminal changes, and `sizeHere` with **Use in every terminal** stands at its edge. It takes no focus and no key, and leaves at the next key typed. Pressed, every open terminal changes and `sizeDone` offers **Undo**.
 6. When they change anything in Settings › Terminal, the preview beside it and every open terminal change at once. *Put back* on the row undoes it.
-7. This takes the place of the chooser in slice 3b of [Start work](2026-12-24-start-work.md): the same three choices, one place fewer. Right-click opens this pane.
+7. This takes the place of the chooser in slice 3b of [Start work](2026-12-24-start-work.md): the same three choices, one place fewer. Settings and the gear beside the size offer open this pane.
 
 ## The files
 
@@ -240,3 +240,8 @@ None is written yet. A record is written with the slice that needs it.
 - 2026-12-27: the owner left the open choices to the lead. The trial before the commands runs, with the owner's yes. Four of the five themes keep their lighter grounds (Graphite stays as today), and the words follow the pictures.
 - 2026-12-27: the trial did not pass (43.2 s against 52.9 s, no question asked), so set-up commands moved to Later with their words: 24 new values, 70 in all. The forecast falls to 40%, since one thing worth keeping is gone.
 - 2026-12-27: a security review showed that putting one value back in a damaged file dropped every other project's settings. A damaged value now counts alone, and a file damaged as a whole is begun anew only by a press of its own.
+- 2026-12-27: slice 2, its first half. The four values are preferences of the page (`P` in the table), not lines of
+  `settings.json`, as "Files" says: only the page draws a terminal, so Rust would read none of them. Line spacing, the cursor, scrollback and
+  the shell wait for the second half with their **More** press. Undo gives the others their size back and leaves the terminal
+  the size was made in as it was. The offer stands in Work alone, since the chat panel has no title bar. A
+  right-click in a terminal does not open the pane: Settings and the gear beside the offer do.

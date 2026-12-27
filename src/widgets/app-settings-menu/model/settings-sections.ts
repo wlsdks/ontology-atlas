@@ -10,6 +10,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionId[] = [
   'map',
   'workshop',
   'newTask',
+  'terminal',
   'library',
   'notify',
   'agents',
@@ -27,8 +28,8 @@ export const SETTINGS_NAV_GROUPS: readonly { scope: SettingsScope; sections: rea
     sections: SETTINGS_SECTIONS.filter((section) => SETTINGS_SECTION_SCOPE[section] === scope),
   }));
 
-/** Whether the list shows the section: New task has nothing to set where no task can start. */
-export const isSectionShown = (section: SettingsSectionId): boolean => section !== 'newTask' || startsTasks();
+/** Whether the list shows the section: New task and Terminal have nothing to set where no task can start. */
+export const isSectionShown = (section: SettingsSectionId): boolean => (section !== 'newTask' && section !== 'terminal') || startsTasks();
 
 const RETIRED_SECTION: Readonly<Record<string, SettingsSectionId>> = {
   background: 'map',

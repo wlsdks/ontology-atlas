@@ -27,6 +27,7 @@ import { useOpenFile } from './file/use-open-file';
 import { keepLastTask, lastTaskOf, readLastTask } from './last-task';
 import { LostLines } from './LostLines';
 import { useResultMarks } from './head/ResultMarks';
+import { SizeOffer } from './head/SizeOffer';
 import { NAME_CLASS, TaskHead } from './head/TaskHead';
 import { WaitingMark } from './head/WaitingMark';
 import { PanelButton } from './panels/PanelButton';
@@ -289,6 +290,9 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
         {longest && waitsForPerson(longest.session) ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : root)} · ${nameOf(longest)}` : nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}
         <span className="flex-1" />
         {stands.list ? null : diskShort('bar')}
+        <SizeOffer agent={agentId && !isInTalk ? desk.terminal(agentId) : null} plain={plainInSight ? desk.terminal(plainInSight) : null} />
+        {/* Over the open result, so that what is said of a terminal stands over the terminal; it gives way before anything is cut. */}
+        {task && stands.result ? <span className="-ml-4 min-w-0 shrink-999 basis-[calc(clamp(23.75rem,28vw,40rem)-34px)]" /> : null}
         {task ? (
           <PanelButton
             ref={resultButtonRef}

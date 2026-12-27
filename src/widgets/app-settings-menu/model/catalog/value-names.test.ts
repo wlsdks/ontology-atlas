@@ -6,6 +6,7 @@ import { FEATURES } from '@/features/listed';
 import { CANVAS_BACKGROUNDS } from '@/shared/lib/preferences/canvas-appearance-preferences';
 import { MAP_SPEEDS } from '@/shared/lib/preferences/map-navigation-speed-preferences';
 import { TEXT_SIZES } from '@/shared/lib/preferences/text-size';
+import { TERMINAL_FONTS, TERMINAL_THEMES } from '@/shared/lib/preferences/terminal-preferences';
 import { choiceName, switchName, tableName } from '@/shared/lib/settings/value-names';
 
 import { SETTINGS_CATALOG, settingsEntryOf } from './index';
@@ -38,6 +39,10 @@ const VALUES: Record<string, readonly unknown[]> = {
   'new-task-prefix': ['fix/'],
   'new-task-place': ['/Users/me/trees'],
   'new-task-report': [true, false],
+  'terminal-theme': TERMINAL_THEMES,
+  'terminal-font': TERMINAL_FONTS,
+  'terminal-text-size': [9, 28],
+  'terminal-copy-on-select': [true, false],
   'compile-brain': ['agent', 'local'],
   'frame-meter': [true, false],
   'update-auto': ['on', 'off'],

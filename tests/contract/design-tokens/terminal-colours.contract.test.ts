@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { contrastRatio, parseColor } from '../../../scripts/lib/design/contrast.mjs';
 import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
 import { LIGHT } from '@/features/terminal/screen/light-theme.fixture';
-import { THEME_COLOURS, type TerminalTheme } from '@/features/terminal/screen/themes';
+import { THEME_COLOURS, themeNamed, type TerminalTheme } from '@/features/terminal/screen/themes';
+import { TERMINAL_THEMES } from '@/shared/lib/preferences/terminal-preferences';
 
 const css = readGlobalCss();
 
@@ -16,6 +17,9 @@ function valueOf(token: string): string {
 
 const tokenOf = (name: string) => `--terminal-${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
 const GRAPHITE = { name: 'graphite', colours: Object.fromEntries(THEME_COLOURS.map((name) => [name, valueOf(tokenOf(name))])) } as TerminalTheme;
+
+/** Every theme Settings offers; the default's colours are the page's own tokens. */
+const OFFERED = TERMINAL_THEMES.map((name) => (name === 'graphite' ? GRAPHITE : themeNamed(name)));
 
 const ratio = (ink: string, ground: string) => contrastRatio(parseColor(ink), parseColor(ground));
 
@@ -40,7 +44,7 @@ function faults({ colours }: TerminalTheme): string[] {
 }
 
 describe('terminal colours', () => {
-  it.each([GRAPHITE, LIGHT])('can be read for hours in the $name theme', (theme) => {
+  it.each([...OFFERED, LIGHT])('can be read for hours in the $name theme', (theme) => {
     expect(faults(theme)).toEqual([]);
   });
 
@@ -48,8 +52,8 @@ describe('terminal colours', () => {
     expect(faults({ ...GRAPHITE, colours: { ...GRAPHITE.colours, blue: '#2a4a6a' } })).toEqual(['blue on the ground: 2.14']);
   });
 
-  it('is softer than white', () => {
-    expect(ratio(GRAPHITE.colours.foreground, GRAPHITE.colours.ground)).toBeLessThanOrEqual(15);
+  it.each(OFFERED)('is softer than white in the $name theme', ({ colours }) => {
+    expect(ratio(colours.foreground, colours.ground)).toBeLessThanOrEqual(15);
   });
 
   it("stands on the app's darkest surface, so the panels beside it are one step up", () => {

@@ -46,6 +46,7 @@ import {
   writeHexRelief,
   writeMapView,
 } from "./map-view-preferences";
+import { terminalCopyOnSelect, terminalFont, terminalTextSize, terminalTheme } from "./terminal-preferences";
 import { walkedPathPreference } from "./walked-path-preference";
 
 interface StoredPreference {
@@ -234,6 +235,46 @@ const storedPreferences: StoredPreference[] = [
     read: readHook(walkedPathPreference.use),
     write: () => walkedPathPreference.write(false),
     writtenRaw: "off",
+  },
+  {
+    name: "terminal theme",
+    key: "ontology-atlas:terminal-theme:v1",
+    defaultValue: "graphite",
+    savedRaw: "pine",
+    savedValue: "pine",
+    read: readHook(terminalTheme.use),
+    write: () => terminalTheme.write("fog"),
+    writtenRaw: "fog",
+  },
+  {
+    name: "terminal font",
+    key: "ontology-atlas:terminal-font:v1",
+    defaultValue: "d2coding",
+    savedRaw: "menlo",
+    savedValue: "menlo",
+    read: readHook(terminalFont.use),
+    write: () => terminalFont.write("jetbrains-mono"),
+    writtenRaw: "jetbrains-mono",
+  },
+  {
+    name: "terminal text size",
+    key: "ontology-atlas:terminal-text-size:v1",
+    defaultValue: 14,
+    savedRaw: "28",
+    savedValue: 28,
+    read: readHook(terminalTextSize.use),
+    write: () => terminalTextSize.write(9),
+    writtenRaw: "9",
+  },
+  {
+    name: "copy on select",
+    key: "ontology-atlas:terminal-copy-on-select:v1",
+    defaultValue: false,
+    savedRaw: "on",
+    savedValue: true,
+    read: readHook(terminalCopyOnSelect.use),
+    write: () => terminalCopyOnSelect.write(true),
+    writtenRaw: "on",
   },
   {
     name: "library index segment",

@@ -9,15 +9,12 @@ import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
 
 import { watchDroppedFiles } from '../input/dropped-files';
 import type { OpenTerminal } from '../model/open-terminal';
-import { defaultLook, type TerminalLook } from '../screen/look';
 import { FindBar } from './FindBar';
 
 interface TerminalPaneProps {
   terminal: OpenTerminal;
   /** What a screen reader calls it: the task and the program. */
   name: string;
-  /** How it looks; Atlas's own look without one. Pass the same value until something in it changes. */
-  look?: TerminalLook;
   /** Reads the output aloud and lets a screen reader move through the lines. */
   readerMode?: boolean;
   /** The screen around it says that the program ended, so the pane does not say it too. */
@@ -27,19 +24,15 @@ interface TerminalPaneProps {
 }
 
 /** Shows one open terminal and fills its place. Taking the pane away keeps the terminal as it is. */
-export function TerminalPane({ terminal, name, look: givenLook, readerMode = false, isEndSaid = false, onLeave }: TerminalPaneProps) {
+export function TerminalPane({ terminal, name, readerMode = false, isEndSaid = false, onLeave }: TerminalPaneProps) {
   const t = useTranslations('terminal');
-  const [atlasLook] = useState(defaultLook);
-  const look = givenLook ?? atlasLook;
+  const look = useSyncExternalStore(terminal.onLook, terminal.look);
   const hintId = useId();
   const hostRef = useRef<HTMLDivElement | null>(null);
   const { hasEnded, problem } = useSyncExternalStore(terminal.onStatus, terminal.status);
   const [isFinding, setIsFinding] = useState(false);
   const [isDraggedOver, setIsDraggedOver] = useState(false);
   const leave = useEffectEvent(onLeave);
-
-  // Before the terminal is shown, so that its first frame has the look.
-  useEffect(() => terminal.setLook(look), [terminal, look]);
 
   useEffect(() => {
     const host = hostRef.current!;

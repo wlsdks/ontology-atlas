@@ -9,6 +9,7 @@ export type SettingsSectionId =
   | 'map'
   | 'workshop'
   | 'newTask'
+  | 'terminal'
   | 'library'
   | 'notify'
   | 'agents'
@@ -22,6 +23,7 @@ export const SETTINGS_SECTION_SCOPE: Readonly<Record<SettingsSectionId, Settings
   map: 'computer',
   workshop: 'computer',
   newTask: 'computer',
+  terminal: 'computer',
   library: 'computer',
   notify: 'computer',
   agents: 'computer',
