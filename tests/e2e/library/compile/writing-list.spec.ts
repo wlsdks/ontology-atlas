@@ -5,7 +5,7 @@ import { beginTool, shopSources, startWriting } from "./writing-list-fixture";
 
 const rows = (page: Page) => page.getByTestId("library-writing-row");
 const states = (page: Page) => rows(page).evaluateAll((all) => all.map((row) => row.getAttribute("data-state")));
-const hideConversation = (page: Page) => page.getByTestId("library-agent-dock").getByTestId("acp-dock-close").click();
+const hideConversation = (page: Page) => page.getByTestId("library-agent-dock").getByTestId("talk-dock-close").click();
 const tops = (page: Page) => rows(page).evaluateAll((all) => all.map((row) => Math.round(row.getBoundingClientRect().top)));
 
 test.describe("the wiki while it is written", () => {
