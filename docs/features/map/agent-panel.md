@@ -151,7 +151,8 @@ it: an edit, or a later write, which is undone first. The X folds the box to one
 line and confirms nothing: the files were already saved. The box is that line
 too while a request runs and after one that changed nothing. A request the app
 did not see start, as in a conversation opened again after a restart, counts as an
-earlier one. A file the turn
+earlier one. The folded line then calls the files the conversation's: a request that
+wrote nothing leaves no record, so nobody can tell whether the last one did. A file the turn
 made stays the same way while the editor holds unsaved words for it, and the panel
 says so. A rename of
 letter case alone is refused for that reason where the disk ignores case. An
@@ -179,8 +180,6 @@ another, a press on the older entry gives nothing back, says so, and the list sh
 the present ones. When the copy could not be taken, the conversation says why. For the
 API-key agent this replaces the Git checkpoint checkbox, which never took a
 checkpoint.
-Once Atlas was closed since, the folded line calls them the conversation's: a request that wrote nothing
-leaves no record, so nobody can tell whether the last one did.
 
 The agent is told what the person undid: their next message in that conversation ends with one line that names the
 files, five at most and how many more. The line stands in the message on screen, goes once, and never as a message
