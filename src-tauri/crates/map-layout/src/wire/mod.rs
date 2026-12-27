@@ -48,7 +48,8 @@ use crate::{DialModel, layout_flat_graph_unless_stopped, seeded_flat_layout};
 /// What byte 0 of a message names. A view whose format changes takes a byte no other ever had: 1
 /// and 2 named the Flat map and the board whose requests carried their own model, 3 the retired 3D
 /// tree, 4, 6 and 8 the Flat map, the model and the branch that knew one project, 9 the Flat map
-/// whose reply named no crowded domain; none of them is given again.
+/// whose reply named no crowded domain, 11 the branch that said how a crowd is set out; none of
+/// them is given again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
     Flat,
@@ -76,7 +77,7 @@ impl View {
             Self::Hex => 5,
             Self::Model => 10,
             Self::Neural => 7,
-            Self::Branch => 11,
+            Self::Branch => 13,
         }
     }
 

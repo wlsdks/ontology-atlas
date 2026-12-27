@@ -17,65 +17,10 @@
       "web": "연결선 배경",
       "depth": "깊이 도트"
     },
-    "glyphSetLabel": "개념 아이콘",
-    "glyphSetCaption": "개념 아이콘 그림체를 골라요. 모양(종류)은 그대로예요",
-    "glyphSet": {
-      "geometric": "기하(기본)",
-      "line": "라인"
-    },
     "mcpProofTitle": "연결 확인",
     "mcpProofBody": "Codex나 Claude에서 이 서버가 보이면 아래 프롬프트를 복사해 붙여 넣고, 에이전트가 이 폴더의 개념으로 답하는지 확인하세요.",
     "mcpProofCopy": "연결 확인 프롬프트 복사",
     "mcpProofCopied": "복사됨",
-    "footprint": {
-      "presetLabel": "세기",
-      "preset": {
-        "subtle": "은은하게",
-        "default": "기본",
-        "bold": "또렷하게"
-      },
-      "detailShow": "세부 모양 직접 정하기",
-      "detailHide": "세부 모양 접기",
-      "size": "번호 크기",
-      "opacity": "진하기",
-      "toneLabel": "색",
-      "toneStar": "밝게",
-      "toneAmber": "노랑",
-      "toneIndigo": "인디고",
-      "gap": "번호 거리",
-      "reset": "기본값으로 되돌리기"
-    },
-    "expand": {
-      "affordanceLabel": "펼치기 버튼",
-      "affordancePill": "버튼형",
-      "affordanceBar": "막대형",
-      "affordanceBadge": "배지형",
-      "affordanceHint": {
-        "pill": "개념에서 떨어진 빈 자리에 표시되고 점선으로 이어져요. 셋 중 유일하게 빈 자리가 필요해서, 빈 곳이 줄면 멀어져요.",
-        "bar": "고른 개념 바로 위에 글자 버튼이 표시돼요. 고르지 않으면 아무것도 없고, 몇 개가 열릴지 숫자로 알려 줘요.",
-        "badge": "개념 왼쪽 위에 붙은 작은 원이에요. 개념을 따라 움직여 빈 자리가 필요 없고, 마우스를 올리면 무엇을 할지 보여요."
-      },
-      "structureLabel": "펼침 배치",
-      "structureDisc": "원형",
-      "structureFan": "부채꼴",
-      "structureRing": "고리형",
-      "structureColumn": "세로줄",
-      "structureHint": {
-        "disc": "예전 배치예요. 황금각 나선이라 자식이 늘어도 차지하는 면적이 √로만 자라요.",
-        "fan": "지금 쓰는 배치예요. 바깥쪽으로 부채꼴이라 이름이 나란히 놓이고, 층이 쌓이며 넓어져요.",
-        "ring": "부모를 감싸는 고리예요. 사방을 쓰니 같은 개수를 더 좁은 면적에 담아요.",
-        "column": "바깥으로 줄을 세워요. 이름이 옆으로 나란해 읽기가 가장 쉽지만, 대신 길어져요."
-      },
-      "batchLabel": "한 번에 여는 개수",
-      "batchHint": "나머지는 「N개 펼치기」를 다시 누르면 열려요. 작을수록 이름을 표시할 자리가 생겨요.",
-      "labelAttemptsLabel": "이름을 시도할 개수",
-      "labelAttemptsHint": "부모 하나마다 세요. 중요한 것부터 시도하고, 자리가 없으면 그 이름은 버려요. 그래서 이 값은 「몇 개가 붙나」가 아니라 「몇 개까지 시도하나」예요.",
-      "maxOpenLabel": "동시에 펼쳐 둘 부모",
-      "maxOpenHint": "이보다 많이 펼치면 가장 오래 펼쳐 둔 부모가 닫혀요.",
-      "detailShow": "펼치는 개수 직접 정하기",
-      "detailHide": "펼치는 개수 접기",
-      "reset": "기본값으로 되돌리기"
-    },
     "section": {
       "screen": "일반",
       "map": "지도",
@@ -89,8 +34,8 @@
       "advanced": "고급"
     },
     "sectionPurpose": {
-      "screen": "언어, 시작할 때 열 폴더, 보기 방식, 글자 크기와 아이콘.",
-      "map": "지도의 보기 방식, 바탕, 움직임 속도, 펼치기와 방문 기록.",
+      "screen": "언어, 시작할 때 열 폴더, 보기 방식과 글자 크기.",
+      "map": "지도의 보기 방식, 바탕, 움직임 속도와 방문 기록.",
       "workshop": "작업 화면이 이 컴퓨터에서 읽는 것.",
       "library": "위키 문서를 만들 모델.",
       "notify": "에이전트가 일할 때 보여 주고 알려 줄 것.",
@@ -128,14 +73,13 @@
       "app": "앱"
     },
     "mapGroups": {
-      "canvas": "캔버스",
-      "expand": "펼치기",
-      "footprint": "방문 기록",
-      "footprintCaption": "연 개념에 순서대로 번호가 붙고, 지나온 선을 따라 빛이 흘러요."
+      "canvas": "캔버스"
     },
     "advancedGroups": {
       "display": "표시"
-    }
+    },
+    "walkedPathLabel": "방문 기록",
+    "walkedPathCaption": "연 개념에 순서대로 번호가 붙고, 지나온 선을 따라 빛이 흘러요."
   },
   "notificationsAriaLabel": "작업 알림",
   "notificationCloseAriaLabel": "알림 닫기"

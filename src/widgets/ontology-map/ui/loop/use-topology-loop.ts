@@ -40,7 +40,6 @@ import {
   type RefObject
 } from "react";
 
-import { DEFAULT_EXPAND } from "@/shared/lib/preferences/expand-preferences";
 import {
   DEFAULT_MAP_NAVIGATION_SPEED,
 } from "@/shared/lib/preferences/map-navigation-speed-preferences";
@@ -87,8 +86,8 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     onHoverCluster, realmRootId = null, onEnterRealm, realmEnterButtonRef, realmCaption = null,
     visitedTrail = EMPTY_TRAIL, trailLensActiveRef, clusterBarLabels = null,
     trailHoverNodeIdRef, panelHoverNodeIdRef, tierReveal = DEFAULT_TIER_REVEAL,
-    glyphSet = "geometric", canvasBackground = "dot", view3d = false, detailPanelVisible = false, footprint = null,
-    expand = DEFAULT_EXPAND, navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs,
+    canvasBackground = "dot", view3d = false, detailPanelVisible = false,
+    navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs,
     onWalkDeadEnd = null, domeEvidence, neuralLabels = null, dialLabels, evidenceStates, impactLens, selectionImpact, onFlatDialChange, agentMarksFolder = null,
     relationCaptions, flatPlacedStore = null, loadProgress = null, placingTierRead = false,
     flatLayoutSource, mapModelSource, radialLayoutSource, onArrangeFailureChange, onCloudFailureChange,
@@ -110,8 +109,8 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
   });
   const {
     annotationRef, previewEdgePropRef, previewEdgeHeldRef, previewSignatureRef,
-    previewAlphaRef, previewCommitRef, previewTransitionRef, glyphStyleRef, canvasBackgroundRef,
-    footprintPrefRef, footprintInkRef, footprintStepColorRef, footprintTrailLengthRef, footprintAppearAtRef,
+    previewAlphaRef, previewCommitRef, previewTransitionRef, canvasBackgroundRef,
+    footprintStepColorRef, footprintTrailLengthRef, footprintAppearAtRef,
     ambientSleepDelayRef, visitedTrailRef, visitedTrailSetRef, drawnTrailLensRef, trailLensPropRef,
     trailBrushPropRef, panelHoverPropRef, agentFocusNodeIdRef, spotlightIdsRef,
     mapLensKindRef, pathEdgeIdsRef, spotlightRampRef, spotlightDashOffsetRef, trailLensRampRef,
@@ -120,9 +119,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
   } = useTopologyPresentationState({
     relationCaptions,
     previewEdge,
-    glyphSet,
     canvasBackground,
-    footprint,
     ambientSleepDelayMs,
     visitedTrail,
     trailLensActiveRef,
@@ -163,13 +160,12 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
   /** A selection waiting for the map's next frame; the frame loop asks it each frame until it lands. */
   const pendingFocusRef = useRef<(() => boolean) | null>(null);
   const {
-    expandPrefRef, expandedParentsRef, previousExpandedParentsRef, clusterChipsRef, clusteredIdsRef,
+    expandedParentsRef, previousExpandedParentsRef, clusterChipsRef, clusteredIdsRef,
     hoveredClusterIdRef, egoRevealBatchesRef, clusterRevealBatchesRef, batchAppearRef, batchAppearStartRef,
     previousBatchVisibleRef, emphasisRef, egoRevealRef, focusRampRef, chipRevealRef, expandRevealRef, appearRef,
     growthReplayRef, growthReplayAppearRef, growthReplayTokenSeenRef, onGrowthReplayingChangeRef,
     endGrowthReplay, previousNodeIdsRef, bornNodeIdsRef, labelPresentRef, colorFocusRef, rippleStartRef,
   } = useTopologyVisibilityState({
-    expand,
     expandedParents,
     growthReplayToken,
     onGrowthReplayingChange,
@@ -238,8 +234,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     mapLensKind,
     pathEdgeIdsRef,
     pathEdgeIds,
-    glyphStyleRef,
-    glyphSet,
   });
   useTopologyDomeTransitions({
     lastActiveMsRef,
@@ -255,14 +249,9 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     focusedSlugRef,
   });
   useTopologyAppearanceEffects({
-    expandPrefRef,
-    expand,
     canvasBackgroundRef,
     canvasBackground,
     animatedBgRef,
-    footprintPrefRef,
-    footprint,
-    footprintInkRef,
     footprintStepColorRef,
     canvasRef,
     bgPointerRef,
@@ -314,7 +303,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     viewportRef,
     hasInitializedRef,
     overviewScaleRef,
-    expandPrefRef,
     cameraTokens,
     dampingRef,
     cameraTargetRef,
@@ -354,7 +342,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     containerRef,
     nodes,
     edges,
-    expand,
     previousNodeIdsRef,
     appearRef,
     bornNodeIdsRef,
@@ -763,7 +750,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       realmExpandChainRef,
       realmDataRef,
       focusedSlugRef,
-      expandPrefRef,
       egoRevealBatchesRef,
       clusterRevealBatchesRef,
       previousBatchVisibleRef,
@@ -894,17 +880,13 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       agentFocusNodeIdRef,
       hoveredClusterIdRef,
             realmStarPointsRef,
-      footprintPrefRef,
       footprintStepColorRef,
-      footprintInkRef,
       visitedTrailSetRef,
       mapLensKindRef,
       pathEdgeIdsRef,
       tierRevealRef,
-      glyphStyleRef,
       canvasBackgroundRef,
       depthDotPatternsRef,
-      expandPrefRef,
       getClusterBarLabels,
       drawnTrailLensRef,
       drawnNodeCountRef,
@@ -955,7 +937,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     selectedEdgeRef,
     clusterChipsRef,
     lastTapRef,
-    expandPrefRef,
     clusterBarLabelsRef,
     clusteredIdsRef,
     hoveredClusterIdRef,

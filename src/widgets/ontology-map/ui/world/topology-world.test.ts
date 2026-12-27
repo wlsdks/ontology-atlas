@@ -166,7 +166,7 @@ describe("buildTopologyWorld with the Flat dial", () => {
     edges.push(edge("d1c0", "d0c0", "depends_on"), edge("d2c3", "d0c1", "depends_on"), edge("d3c2", "d1c4", "depends_on"));
     const input = flatDialInput;
     it("places every node at the scene's position and folds nothing", () => {
-        const world = buildTopologyWorld(nodes, edges, fullTokens, "disc", input());
+        const world = buildTopologyWorld(nodes, edges, fullTokens, input());
         const dial = world.dial!;
         expect(dial.scene.clusters).toHaveLength(4);
         for (const n of world.nodes) {
@@ -186,7 +186,7 @@ describe("buildTopologyWorld with the Flat dial", () => {
         expect(dialOverviewFit(world)).toEqual({ padPx: dial.overviewPadPx, scaleFloor: 0.01 });
     });
     it("frames hidden contained, direct and unassigned elements by their actual scene position", () => {
-        const world = buildTopologyWorld([...nodes, mapNode("direct", "element"), mapNode("free", "element")], [...edges, edge("d0", "direct", "contains")], fullTokens, "disc", input());
+        const world = buildTopologyWorld([...nodes, mapNode("direct", "element"), mapNode("free", "element")], [...edges, edge("d0", "direct", "contains")], fullTokens, input());
         for (const id of ["d0c13e", "direct", "free"]) {
             expect(world.nodeById.get(id)?.kind).toBe("element");
             const frame = dialFocusFrame(world, id, dialTokens);
@@ -203,13 +203,13 @@ describe("buildTopologyWorld with the Flat dial", () => {
     });
     it("asks for no rings when the scene places every node", () => {
         const rings = vi.fn(radialLayoutOf);
-        buildTopologyWorld(nodes, edges, fullTokens, "disc", input(), null, rings);
+        buildTopologyWorld(nodes, edges, fullTokens, input(), null, rings);
         expect(rings).not.toHaveBeenCalled();
-        buildTopologyWorld(nodes, edges, fullTokens, "disc", null, null, rings);
+        buildTopologyWorld(nodes, edges, fullTokens, null, null, rings);
         expect(rings).toHaveBeenCalledOnce();
     });
     it("stands a second project where the scene places it, off the first", () => {
-        const world = buildTopologyWorld([...nodes, mapNode("q", "project")], edges, fullTokens, "disc", input());
+        const world = buildTopologyWorld([...nodes, mapNode("q", "project")], edges, fullTokens, input());
         const at = (id: string) => { const n = world.nodeById.get(id)!; return { x: n.x, y: n.y }; };
         expect(at("q")).toEqual({ ...world.dial!.scene.positions.get("q")! });
         expect(Math.hypot(at("q").x, at("q").y)).toBeGreaterThan(0);
@@ -222,12 +222,12 @@ describe("buildTopologyWorld with the Flat dial", () => {
         expect(buildTopologyWorld(nodes, edges, fullTokens, undefined, null).nodes.map((n) => [n.x, n.y])).toEqual(plain.nodes.map((n) => [n.x, n.y]));
     });
     it("draws a folder of only its project as the Flat graph does: one disc at the middle", () => {
-        const world = buildTopologyWorld([mapNode("p", "project")], [], fullTokens, "disc", input());
+        const world = buildTopologyWorld([mapNode("p", "project")], [], fullTokens, input());
         expect(world.dial?.model.projectId).toBe("p");
         expect(world.dial?.scene.positions.get("p")).toEqual({ x: 0, y: 0 });
     });
     it("builds no dial for a graph without a domain", () => {
-        const world = buildTopologyWorld([mapNode("p", "project"), mapNode("c", "capability")], [edge("p", "c", "contains")], fullTokens, "disc", input());
+        const world = buildTopologyWorld([mapNode("p", "project"), mapNode("c", "capability")], [edge("p", "c", "contains")], fullTokens, input());
         expect(world.dial).toBeNull();
     });
 });
@@ -259,11 +259,11 @@ describe("the world with the Flat graph laid out by Rust", () => {
         const { layOutTopologyWorld: layOut } = await import("./drained-world.fixture");
         const { claimFlatGraphFolder, settleFlatGraph } = await import("../../flat-graph/scene");
         const { labelFontFamily } = await import("../../render/labels");
-        if (shownBefore) await layOut(shownBefore.nodes, shownBefore.edges, mapTokens, "disc", input(), null, programSource);
+        if (shownBefore) await layOut(shownBefore.nodes, shownBefore.edges, mapTokens, input(), null, programSource);
         claimFlatGraphFolder("folder");
         let world: TopologyWorld | null = null;
         for (const [at, read] of reads.entries()) {
-            world = await layOut(read.nodes, read.edges, mapTokens, "disc", input(), null, programSource);
+            world = await layOut(read.nodes, read.edges, mapTokens, input(), null, programSource);
             const settled = at === reads.length - 1;
             settleFlatGraph("folder", world.dial!.model, world.dial!.scene.graph!, settled ? "settled" : "provisional", labelFontFamily());
         }
@@ -306,7 +306,7 @@ describe("the world with the Flat graph laid out by Rust", () => {
             throw error;
         };
         const sliced = (onDone: (built: TopologyWorld) => void, graph = folder, onError = fail) =>
-            runStepsSliced(world.buildTopologyWorldSteps(graph.nodes, graph.edges, mapTokens, "disc", input(), null, asked, mapModelOf, radialLayoutOf), onDone, onError, options);
+            runStepsSliced(world.buildTopologyWorldSteps(graph.nodes, graph.edges, mapTokens, input(), null, asked, mapModelOf, radialLayoutOf), onDone, onError, options);
         /** Hands the browser turns until the layout was asked `count` times, the replies still unanswered. */
         const untilAsked = async (count: number) => {
             while (requests < count) {
@@ -321,7 +321,7 @@ describe("the world with the Flat graph laid out by Rust", () => {
     const placesOf = (world: TopologyWorld) => world.nodes.map((n) => [n.id, n.x, n.y]);
 
     it("builds the world in more than one slice, waits for the layout's reply, and lands it where the unsliced build does", async () => {
-        const once = await (await freshBuilder()).layOutTopologyWorld(folder.nodes, folder.edges, mapTokens, "disc", input(), null, programSource);
+        const once = await (await freshBuilder()).layOutTopologyWorld(folder.nodes, folder.edges, mapTokens, input(), null, programSource);
         const { sliced, turn } = await freshBuilder();
         let built: TopologyWorld | null = null;
         sliced((world) => (built = world));
@@ -332,7 +332,7 @@ describe("the world with the Flat graph laid out by Rust", () => {
     });
 
     it("never swaps in a build cancelled while its layout was asked, even once its reply comes", async () => {
-        const once = await (await freshBuilder()).layOutTopologyWorld(folder.nodes, folder.edges, mapTokens, "disc", input(), null, programSource);
+        const once = await (await freshBuilder()).layOutTopologyWorld(folder.nodes, folder.edges, mapTokens, input(), null, programSource);
         const { sliced, turn, untilAsked } = await freshBuilder();
         const swapped: string[] = [];
         const cancel = sliced(() => swapped.push("superseded"), partOf(2));

@@ -1,8 +1,6 @@
 import { removeStoredText, writeStoredText } from "./preference-storage/browser-storage";
 
 export const FIRST_RUN_SEEN_ENTRIES: readonly (readonly [string, string])[] = [
-  // The folder-first guidance sheet; this key alone reads '1'.
-  ["vault-open-guide:auto:v1", "1"],
   ["atlas.library.guide-seen", "on"],
 ];
 

@@ -1,7 +1,6 @@
 /**
- * The four-point diffraction spike, the cross a bright point of light wears. Shared with the walked-path
- * star (`star-emission.ts`) so the settings preview draws it too. Solid tapering slivers, no gradient,
- * blur or glow: the shape is the signature.
+ * The four-point diffraction spike, the cross a bright point of light wears. Solid tapering slivers, no
+ * gradient, blur or glow: the shape is the signature.
  */
 
 export interface DiffractionSpikeDrawState {

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import { requestOntologyMapFrame } from "@/widgets/ontology-map";
 import { copyText } from "@/shared/lib/clipboard/copy-text";
+import { walkedPathPreference } from "@/shared/lib/preferences/walked-path-preference";
 import { COPY_FEEDBACK_RESET_MS } from "@/shared/lib/clipboard/use-copy-feedback";
 
 import {
@@ -22,6 +23,8 @@ import {
   visitSessionTrail,
 } from "./session-trail-store";
 import { holdFor } from "@/shared/lib/scheduling/delays";
+
+const NO_STEPS: readonly string[] = [];
 
 type InsightNode = { id: string } & NonNullable<Parameters<typeof resolveNodeAgentTarget>[0]>;
 
@@ -63,7 +66,9 @@ export function useFootprintTrail({
   relationLabelOf,
 }: UseFootprintTrailArgs): UseFootprintTrailResult {
   const t = useTranslations("topology");
-  const footprintTrail = useSessionTrailSteps(trailScope);
+  const walked = useSessionTrailSteps(trailScope);
+  // The walk is recorded while the path is off, so turning it on shows the whole of it.
+  const footprintTrail = walkedPathPreference.use() ? walked : NO_STEPS;
   // The selection that arrives with a folder switch still names the old folder's concept.
   useEffect(() => {
     if (!trailScope) return;

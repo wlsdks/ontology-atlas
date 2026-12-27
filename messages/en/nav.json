@@ -17,65 +17,10 @@
       "web": "Linked background",
       "depth": "Depth dots"
     },
-    "glyphSetLabel": "Concept icons",
-    "glyphSetCaption": "Pick the concept icon style: the shapes (kinds) never change",
-    "glyphSet": {
-      "geometric": "Geometric (default)",
-      "line": "Line"
-    },
     "mcpProofTitle": "Test the connection",
     "mcpProofBody": "When Codex or Claude lists this server, paste the prompt below and check that the agent answers with a concept from this folder.",
     "mcpProofCopy": "Copy test prompt",
     "mcpProofCopied": "Copied",
-    "footprint": {
-      "presetLabel": "Strength",
-      "preset": {
-        "subtle": "Subtle",
-        "default": "Default",
-        "bold": "Bold"
-      },
-      "detailShow": "Adjust each value yourself",
-      "detailHide": "Hide the detailed values",
-      "size": "Number size",
-      "opacity": "Strength",
-      "toneLabel": "Colour",
-      "toneStar": "Bright",
-      "toneAmber": "Yellow",
-      "toneIndigo": "Indigo",
-      "gap": "Number distance",
-      "reset": "Reset to defaults"
-    },
-    "expand": {
-      "affordanceLabel": "Expand control",
-      "affordancePill": "Button",
-      "affordanceBar": "Bar",
-      "affordanceBadge": "Badge",
-      "affordanceHint": {
-        "pill": "Sits in open space away from the concept, joined by a dotted line. The only one of the three that needs a free spot, so it moves further away as space runs out.",
-        "bar": "A row of text buttons directly above the selected concept. Nothing shows until you select, and it says in numbers how many will open.",
-        "badge": "A small circle on the concept's upper-left corner. It moves with the concept, so it never needs a free spot; hover shows what it does."
-      },
-      "structureLabel": "Child layout",
-      "structureDisc": "Disc",
-      "structureFan": "Fan",
-      "structureRing": "Ring",
-      "structureColumn": "Columns",
-      "structureHint": {
-        "disc": "What the map drew before. A golden-angle spiral, so the area it takes grows only with the square root of the child count.",
-        "fan": "What the map draws today. An arc sweeping outward, so names line up side by side. It widens as rows stack up.",
-        "ring": "A ring wrapped around the parent. It uses every direction, so the same count fits in less area.",
-        "column": "Children lined up outward. Names sit side by side and read most easily, but the layout gets long."
-      },
-      "batchLabel": "Opened at once",
-      "batchHint": "The rest wait behind another “open N more”. The smaller this is, the more room names have to land.",
-      "labelAttemptsLabel": "Names attempted",
-      "labelAttemptsHint": "Per parent. The most important ones are tried first, and a name with no room is dropped. So this is not “how many get a name” but “how many are attempted”.",
-      "maxOpenLabel": "Parents open at once",
-      "maxOpenHint": "Open one more than this and the parent open longest closes.",
-      "detailShow": "Set the counts yourself",
-      "detailHide": "Hide the counts",
-      "reset": "Reset to defaults"
-    },
     "section": {
       "screen": "General",
       "map": "Map",
@@ -89,8 +34,8 @@
       "advanced": "Advanced"
     },
     "sectionPurpose": {
-      "screen": "Language, the folder to start with, view mode, text size and icons.",
-      "map": "The map’s view, background, movement speed, expanding and the path you walked.",
+      "screen": "Language, the folder to start with, view mode and text size.",
+      "map": "The map’s view, background, movement speed and the path you walked.",
       "workshop": "What Work reads on this computer.",
       "library": "Which model writes the Wiki’s pages.",
       "notify": "What agents show and tell you while they work.",
@@ -128,14 +73,13 @@
       "app": "App"
     },
     "mapGroups": {
-      "canvas": "Canvas",
-      "expand": "Expanding",
-      "footprint": "The path you walked",
-      "footprintCaption": "Concepts you open are numbered in order, and light flows along the lines you travelled."
+      "canvas": "Canvas"
     },
     "advancedGroups": {
       "display": "Display"
-    }
+    },
+    "walkedPathLabel": "The path you walked",
+    "walkedPathCaption": "Concepts you open are numbered in order, and light flows along the lines you travelled."
   },
   "notificationsAriaLabel": "Notifications",
   "notificationCloseAriaLabel": "Close notification"

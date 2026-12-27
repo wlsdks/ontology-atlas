@@ -12,8 +12,6 @@ import { lastFocusLines, type DrawnFocusLine } from "../../flat-graph/frame";
 import { focusLineCandidates, pressesFocusLine } from "./focus-line-hit";
 import { EDGE_PRESS_REACH_PX, type EdgeHitCandidate } from "./topology-edge-hit";
 import {
-  clusterBadgeLabel,
-  clusterBadgeRect,
   clusterBarLabel,
   clusterBarRect,
   clusterChipLabel,
@@ -21,7 +19,6 @@ import {
   clusterChipScale,
   clusterControlForm,
 } from "../../render/cluster-chips/control-placement";
-import { DEFAULT_EXPAND } from "@/shared/lib/preferences/expand-preferences";
 import { depthParallaxOffsetFor, ZERO_PARALLAX } from "../../model/realm/realm-depth-parallax";
 import type { DomeNodeFrame } from "../../model/dome-view/runtime";
 import { HIT_TOUCH_SLACK_PX, hitTestWorld, worldToScreen } from "../camera/topology-camera-math";
@@ -88,7 +85,7 @@ export type PointerHitTests = ReturnType<typeof createPointerHitTests>;
 export function createPointerHitTests(ctx: PointerContext) {
   const {
     worldRef, cameraRef, viewportRef, focusedSlugRef, hoveredNodeIdRef, reducedMotionRef,
-    overviewScaleRef, selectedEdgeRef, clusterChipsRef, clusteredIdsRef, expandPrefRef,
+    overviewScaleRef, selectedEdgeRef, clusterChipsRef, clusteredIdsRef,
     clusterBarLabelsRef, realmParallaxRef, realmTierKindsRef, domeRuntimeRef, neuralRampRef,
     tierRevealRef, pathEdgeIdsRef, visitedTrailRef, domeFrameNow,
   } = ctx;
@@ -115,11 +112,8 @@ export function createPointerHitTests(ctx: PointerContext) {
     const tokens = readOntologyMapTokensOrNull();
     // Use **the same** zoom scale as the draw (`frame-draw/labels/paint-chips.ts`) so the rectangle cannot drift.
     const scale = clusterChipScale(camera.scale.value);
-    // The hit test reads **the same decision function** as the draw — when the
-    // affordance changes, the drawn shape and the pressable rectangle have to change
-    // together (diverging, they create a "visible but unpressable button").
-    const affordance = expandPrefRef?.current.affordance ?? "pill";
-    const batchSize = expandPrefRef?.current.batchSize ?? DEFAULT_EXPAND.batchSize;
+    // The hit test reads **the same decision function** as the draw; diverging, they
+    // create a "visible but unpressable button".
     const barLabels = clusterBarLabelsRef?.current ?? undefined;
     const focusedSlug = focusedSlugRef.current;
     // 3D view — the same frame offset the draw added to the chip anchor and parent.
@@ -132,8 +126,6 @@ export function createPointerHitTests(ctx: PointerContext) {
       const parentNode = world?.nodeById.get(chip.parentId);
       const dockable = parentNode !== undefined && tokens !== null;
       const form = clusterControlForm({
-        affordance,
-        expanded: chip.expanded,
         // For a synthetic ego chip (`Neighbor +N`) the parent node *is* the chosen node —
         // subjecting that chip to "absent unless chosen" would close batch reveal entirely.
         focused: chip.ego === true || focusedSlug === chip.parentId,
@@ -141,35 +133,18 @@ export function createPointerHitTests(ctx: PointerContext) {
       });
       if (form === "none") continue;
       let rect: ReturnType<typeof clusterChipRect>;
-      if (form === "badge" || form === "bar") {
+      if (form === "bar") {
         // The node-docked shape. Derived with **the same** rectangle function as the draw.
         if (!parentNode || !tokens) continue;
         const chipOff = chipDomeFrame?.get(parentNode.id);
         const parentScreen = worldToScreen(camera, width, height, parentNode.x + (chipOff?.dx ?? 0), parentNode.y + (chipOff?.dy ?? 0));
         const nodeScreenRadius = radiusForKind(parentNode.kind, tokens) * parentNode.magnitudeScale * camera.scale.value;
-        rect =
-          form === "bar"
-            ? clusterBarRect(
-              parentScreen.x,
-              parentScreen.y,
-              nodeScreenRadius,
-              clusterBarLabel({
-                expanded: chip.expanded,
-                count: chip.count,
-                batchSize,
-                labels: barLabels,
-              }),
-              scale)
-            : clusterBadgeRect(
-              parentScreen.x,
-              parentScreen.y,
-              nodeScreenRadius,
-              clusterBadgeLabel(chip.count, chip.expanded),
-              scale);
+        const label = clusterBarLabel({ expanded: chip.expanded, count: chip.count, labels: barLabels });
+        rect = clusterBarRect(parentScreen.x, parentScreen.y, nodeScreenRadius, label, scale);
       } else {
         const chipOff = chipDomeFrame?.get(chip.parentId);
         const screen = worldToScreen(camera, width, height, chip.anchor.x + (chipOff?.dx ?? 0), chip.anchor.y + (chipOff?.dy ?? 0));
-        rect = clusterChipRect(screen.x, screen.y, clusterChipLabel(chip.count, chip.expanded), scale);
+        rect = clusterChipRect(screen.x, screen.y, clusterChipLabel(chip.count), scale);
       }
       if (px >= rect.x && px <= rect.x + rect.w && py >= rect.y && py <= rect.y + rect.h) {
         return chip.parentId;

@@ -38,7 +38,7 @@ function graphOf({ manifest, ontology }: FolderMirror, nowMs: number): MapGraph 
   return { nodes, edges };
 }
 
-const build = ({ nodes, edges }: MapGraph) => layOutTopologyWorld(nodes, edges, flatMapTokens, "disc", flatDialInput(), null, layoutProgramSource);
+const build = ({ nodes, edges }: MapGraph) => layOutTopologyWorld(nodes, edges, flatMapTokens, flatDialInput(), null, layoutProgramSource);
 
 /** Everything a world holds, its dial model and places included, without the closures its labels carry. */
 function contentOf(world: TopologyWorld) {

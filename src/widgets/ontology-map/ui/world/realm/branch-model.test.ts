@@ -19,7 +19,7 @@ const edge = (source: string, target: string, relationType = "contains"): Ontolo
 
 const NODES = [node("p", "project"), node("a", "domain"), node("b", "domain"), node("a1", "capability"), node("a2", "capability"), node("b1", "capability"), node("e", "element")];
 const EDGES = [edge("p", "a"), edge("p", "b"), edge("a", "a1"), edge("a", "a2"), edge("b", "b1"), edge("a1", "e"), edge("a1", "a2", "depends_on"), edge("a1", "b1", "depends_on")];
-const worldOf = () => buildTopologyWorld(NODES, EDGES, flatMapTokens, "disc", flatDialInput());
+const worldOf = () => buildTopologyWorld(NODES, EDGES, flatMapTokens, flatDialInput());
 const later: RadialLayoutSource = (...asked) => Promise.resolve(radialLayoutOf(...asked));
 const FLAT: BranchLook = {
   flat: true,

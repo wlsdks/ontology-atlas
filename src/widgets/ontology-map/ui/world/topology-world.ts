@@ -4,8 +4,6 @@
  * `relayoutToken`, or a new `nodes`/`edges` reference), never per animation frame
  * (`model/layout/layout.ts`'s own contract).
  */
-import { DEFAULT_EXPAND } from "@/shared/lib/preferences/expand-preferences";
-import type { ExpandStructure } from "@/shared/lib/preferences/expand-preferences";
 import type { DialModel, DialWorld, DialWorldInput } from "../../dial/dial-shapes";
 import { askRustForFlatLayout } from "@/shared/lib/open-vault/flat-layout-client";
 import { askRustForMapModel, type MapModelSource } from "../../model/map-model";
@@ -164,11 +162,6 @@ export function* buildTopologyWorldSteps(
   nodes: readonly OntologyMapNode[],
   edges: readonly OntologyMapEdge[],
   tokens: OntologyMapTokens,
-  /**
-   * How the children of an over-threshold parent are laid out (settings "Expand → Expand structure").
-   * Changing it rebuilds the world, since the coordinates differ (it is in the world-build effect's deps in `use-topology-loop`).
-   */
-  expandStructure: ExpandStructure = DEFAULT_EXPAND.structure,
   dialInput: DialWorldInput | null = null,
   placeDial: ((model: DialModel) => DialModel) | null = null,
   flatLayoutSource: WorldFlatSource = askRustForFlatLayout,
@@ -192,7 +185,7 @@ export function* buildTopologyWorldSteps(
     // A map without a domain folds crowds behind chips, and a chip's children stand clear from the
     // start, so opening one rebuilds nothing. A dial folds nothing: there only what it does not place
     // (a second project, a concept of a folder still being read) stands on the rings.
-    const asked = askMapRings(radialLayoutSource, { nodes, edges }, layoutInput, computeRelaxScope(layoutInput), dial === null, ringSettings(tokens, expandStructure));
+    const asked = askMapRings(radialLayoutSource, { nodes, edges }, layoutInput, computeRelaxScope(layoutInput), dial === null, ringSettings(tokens));
     const ringed = asked instanceof Promise ? yield* awaitStep(asked) : asked;
     nodes.forEach((n, at) => pointById.set(n.id, dial?.scene.positions.get(n.id) ?? ringed[at]!));
   }
