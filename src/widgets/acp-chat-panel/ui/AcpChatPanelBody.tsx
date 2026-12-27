@@ -5,7 +5,7 @@ import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { ChangedThisConversation } from '@/features/agent-undo';
 import { undoneFiles } from '@/shared/lib/agent-undo';
 import { failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, isPlainStartFailure, readAcpTrouble, runningAnswerOf, runningResponder, slashQuery, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor } from '@/features/acp-session';
-import { ANSWER_FIRST, isAnswerFirst, MessagesUnderWay } from '@/features/talk-box';
+import { ANSWER_FIRST, isAnswerFirst, isTurnOpen, MessagesUnderWay } from '@/features/talk-box';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { useGrantedVaultFiles } from '@/entities/vault-session';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
@@ -539,8 +539,9 @@ export function AcpChatPanelBody({
 
   /** The program takes a message up after the turn that runs. */
   const queues = talk.terminal !== null && folderBusy === null && !turnStopping;
-  /** A second press would hold the words that came back in the place of the request the first one held. */
-  const holdsBeforeReturned = heldRequest !== null && box.isReturned;
+  const isBeforeTurn = status === 'thinking' && !(talk.view && isTurnOpen(talk.view));
+  /** A second press would hold the words that came back in the place of the request the first one held, or send them after it, unfinished. */
+  const doReturnedWordsWait = box.isReturned && (heldRequest !== null || isBeforeTurn);
   const [isEnterRefused, setIsEnterRefused] = useState(false);
   if (isEnterRefused && pending === null) setIsEnterRefused(false);
   const awayNeeds = shownTerminal === null ? talk.needs : null;
@@ -549,7 +550,7 @@ export function AcpChatPanelBody({
   const talkNotice = awayNeeds !== null && isAnswerFirst(lastNotice) ? null : lastNotice;
   const submit = useCallback(() => {
     if (pending !== null && draft.trim() !== '') return setIsEnterRefused(true);
-    if (holdsBeforeReturned || goingRequest || (status === 'thinking' && (!queues || pending !== null))) return;
+    if (doReturnedWordsWait || goingRequest || (status === 'thinking' && (!queues || pending !== null))) return;
     const files = sessionId === null ? [] : undoneFiles.in(sessionId);
     const plan = planSubmit({ draft, status: status === 'thinking' ? 'ready' : status, connecting, mustWait, request: seatedRequest, selected: selectedConcept, undone: files.length > 0 ? t('filesUndone', filesInLine(files)) : null });
     if (!plan) return;
@@ -568,7 +569,7 @@ export function AcpChatPanelBody({
       return;
     }
     sendRequest({ text: plan.text, lead: plan.lead, request: seatedRequest, undone });
-  }, [connecting, draft, goingRequest, holdRequest, holdsBeforeReturned, mustWait, pending, queues, seatedRequest, selectedConcept, sendRequest, sessionId, status, setBox, setDraft, t, talk]);
+  }, [connecting, draft, goingRequest, holdRequest, doReturnedWordsWait, mustWait, pending, queues, seatedRequest, selectedConcept, sendRequest, sessionId, status, setBox, setDraft, t, talk]);
 
   const busy = status === 'thinking';
   const writesUnseen = talk.program === 'codex' && busy && pending === null && talk.terminal !== null && shownTerminal === null;
@@ -1110,7 +1111,7 @@ export function AcpChatPanelBody({
         {composerFocused && draft.length === 0 ? (
           <ComposerHint testId="acp-chat-hint">{t(busy && !queues ? 'composerWaits' : 'composerHint')}</ComposerHint>
         ) : null}
-        {composerFocused && busy && !queues && draft.trim().length > 0 ? (
+        {composerFocused && busy && (!queues || doReturnedWordsWait) && draft.trim().length > 0 ? (
           <p role="status" data-testid="acp-chat-send-waits" className="text-caption text-[color:var(--color-text-tertiary)]">{t('composerWaits')}</p>
         ) : null}
 
@@ -1189,7 +1190,7 @@ export function AcpChatPanelBody({
             void stop();
             requestComposerFocus();
           }}
-          sendDisabled={(!canSend && !connecting && !(busy && queues && pending === null)) || (busy && !queues) || holdsBeforeReturned || goingRequest !== null || draft.trim().length === 0}
+          sendDisabled={(!canSend && !connecting && !(busy && queues && pending === null)) || (busy && !queues) || doReturnedWordsWait || goingRequest !== null || draft.trim().length === 0}
           onSend={submit}
         />
 

@@ -629,7 +629,7 @@ export function TopologyCommandChrome({
               {/* Off, he leaves his door where he stood. */}
               {moru.isOff ? (
                 <div className="pointer-events-auto absolute top-11 right-0">
-                  <ChromeGroup aria-label={t('controls.activityGroupAriaLabel')} className="empty:hidden">
+                  <ChromeGroup aria-label={t('controls.activityGroupAriaLabel')} data-chrome-group="talk-door" className="empty:hidden">
                     <SilentSuspense><MoruTile facts={moru.facts} isTalkOpen={agentDockOpen} takesFocus={moru.wasSentOff} onPress={moru.press} /></SilentSuspense>
                   </ChromeGroup>
                 </div>

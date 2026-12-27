@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { installAgentTalks, type AgentTalksOptions } from '../agent-talks';
 import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, installDesktopRailRuntime, storefrontSampleFiles } from '../desktop-rail-arrival-harness';
+import { fakeOperations } from '../fake-operations';
 import { openMapOnApp, READY_AGENT } from '../map/open-map-on-app';
 import { MAP_CHAT_DOOR } from '../map-chat-door';
 
@@ -15,14 +17,16 @@ const chat = (page: Page) => page.locator('[data-testid="acp-chat-panel"]:not([d
 const composer = (page: Page) => chat(page).getByRole('textbox');
 const waiting = (page: Page) => chat(page).getByTestId('chat-words-aside');
 
-async function openMap(page: Page) {
+async function openMap(page: Page, does: AgentTalksOptions = {}) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await installDesktopRailRuntime(page, {}, READY_AGENT, {
     replaceFixture: true, vaultPick: DESKTOP_VAULT_ROOT,
     folders: { [DESKTOP_VAULT_ROOT]: storefrontSampleFiles(), [PAPER]: storefrontSampleFiles() },
   });
+  const agents = await installAgentTalks(page, does);
   await openMapOnApp(page, '/en/topology/?e2e=1&guides=off');
+  return agents;
 }
 
 /** Chooses the concept as a person does and presses Ask the agent on its panel. */
@@ -74,18 +78,37 @@ test('half a sentence waits beside the request Ask writes, and comes back once t
 });
 
 test('a second Enter while the agent starts leaves the request held and the half sentence in the box', async ({ page }) => {
-  await openMap(page);
+  let lookedThrough = () => {};
+  let started = () => {};
+  const starts = new Promise<void>((resolve) => { started = resolve; });
+  const agents = await openMap(page, { starts: () => starts });
   await openChat(page);
   await composer(page).fill(HALF_A_SENTENCE);
   await closeChat(page);
   await askAboutCart(page);
   await expect(composer(page)).toHaveValue(REQUEST);
+  const leavesTheHalfSentence = async () => {
+    await expect(composer(page)).toHaveValue(HALF_A_SENTENCE);
+    await expect(chat(page).getByTestId('acp-chat-send')).toBeDisabled();
+  };
 
+  const looks = new Promise<void>((resolve) => { lookedThrough = resolve; });
+  await fakeOperations(page, { panel_talks: () => looks.then(() => ({ talks: [], unreadable: 0 })) });
   await composer(page).press('Enter');
   await composer(page).press('Enter');
   await expect(chat(page).getByTestId('acp-starting-held')).toContainText(REQUEST);
+  await leavesTheHalfSentence();
+
+  lookedThrough();
+  await expect(chat(page).getByTestId('acp-chat-whole-words'), 'the terminal is open').toBeVisible();
+  await composer(page).press('Enter');
+  await expect(chat(page).locator('[data-acp-entry="user"]')).toHaveText([new RegExp(REQUEST)]);
+  await leavesTheHalfSentence();
+
+  started();
+  await expect(chat(page).getByTestId('acp-chat-send'), 'the agent has begun').toBeEnabled();
   await expect(composer(page)).toHaveValue(HALF_A_SENTENCE);
-  await expect(chat(page).getByTestId('acp-chat-send')).toBeDisabled();
+  expect(agents.asked).toEqual([expect.stringContaining(REQUEST)]);
 });
 
 test('words added to a request outlive the screen and the folder, and the request does not', async ({ page }) => {
