@@ -49,13 +49,13 @@ export async function loadWorkbenchMessages(locale: AppLocale, namespaces: reado
   const missing = [...namespaces, ...stays].filter((namespace) => !Object.hasOwn(catalogs.get(locale) ?? NO_MESSAGES, namespace));
   if (missing.length === 0) return catalogs.get(locale) ?? NO_MESSAGES;
   const files = await Promise.all(missing.map((namespace) => namespaceFile(locale, namespace)));
-  const catalog = { ...catalogs.get(locale) };
-  missing.forEach((namespace, index) => {
-    catalog[namespace] = files[index];
-  });
-  catalogs.set(locale, catalog);
+  const arrived = Object.fromEntries(missing.map((namespace, index) => [namespace, files[index]]));
+  const catalog = catalogs.get(locale);
+  // The same object, grown: every translator is remade for a new one, and no part draws before its own words are here.
+  if (catalog) return Object.assign(catalog, arrived);
+  catalogs.set(locale, arrived);
   for (const listener of listeners) listener();
-  return catalog;
+  return arrived;
 }
 
 /** For a part that comes after the first screen and then stays: its words come with it, and with every language after. */
@@ -78,7 +78,7 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-/** The locale's catalog as loaded so far; a screen's namespaces arriving render the tree again. */
+/** The locale's catalog, one object while it grows; another language's renders the tree again. */
 export function useWorkbenchMessages(locale: AppLocale): MessageCatalog {
   const read = () => catalogs.get(locale) ?? NO_MESSAGES;
   return useSyncExternalStore(subscribe, read, read);
