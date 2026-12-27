@@ -287,9 +287,11 @@ Every action that takes authority back today, read from the code at `4584c9ce63`
 | Turn the update check off | read at each check and each 30-minute tick (`use-app-update.ts:210`, `:371-381`); a check in flight is not cancelled | nothing more: the request in flight sends nothing further, and a download the person started is the person's and goes on | none |
 | Turn an outbound path off | no such switch: the list of outbound paths is shown, not switched (`outbound-paths.ts:27-114`) | none today; a switch added later is a row here, reaching every holder of that path | the slice that adds one |
 
-**An allow given for good is held by the hook.** A person may give their program a lasting allow; it then asks
-nothing more of that kind. While Ask before every write is on, the hook on `PreToolUse` puts the question before
-the program reaches its own rules, so what its files allow lets nothing through (`docs/specs/2026-12-25-the-task-as-a-conversation.md`).
+**An allow given for good is held by the hook in Claude Code, not for a command in Codex.** A person may give their
+program a lasting allow; it then asks nothing more of that kind. While Ask before every write is on, the hook on
+`PreToolUse` puts Claude Code's question before the program reaches its own rules. In Codex a command is left to
+Codex, so one that the person's own `prefix_rule` allows goes without a question; a file tool still asks
+(`docs/specs/2026-12-25-the-task-as-a-conversation.md`, "What does not hold").
 
 ### 2.4 A request that needs the person
 
@@ -383,7 +385,7 @@ every command would ask about each that only reads. The setting's caption and th
 | Loses a cancel written behind half a line, as Claude does | as for Claude | not kept |
 | Goes on with a command it left running after the turn's answer, and tells its end | no turn is opened for it | `work-after-the-turn` |
 | Asks for a tool of a tool server when the tool calls itself destructive, and not when it calls itself read-only or not destructive; the request has no title | the title comes from the call told before it | `tool-server-calls` |
-| Asks before a destructive write of Atlas's tool server, and then forwards the server's own question **without the call it is about**: a call answers for one question only | Codex is told not to ask where the server is Atlas's own program, and the server is made to ask, in one setting (`acp/launch/codex_config.rs`). One question is left, with its call | not kept |
+| Asks before a destructive write of Atlas's tool server, and then forwards the server's own question **without the call it is about**: a call answers for one question only | Codex is told not to ask where the server is Atlas's own program, and the server is made to ask, in one setting (measured over ACP, whose code is gone). One question is left, with its call | not kept |
 | Says of itself `active`, `waitingOnApproval` or `idle` (`session_info_update`) | the state shown may come from it instead of from silence | every one |
 | Ends within 250 ms when only the adapter is killed | the group is ended all the same | `killed-while-text-streams` |
 
