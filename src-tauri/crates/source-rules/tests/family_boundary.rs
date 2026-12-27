@@ -51,11 +51,13 @@ use serde_json::{Value, json};
 /// own folder in the app's data, and the `site-data` program, which reads only its standard input
 /// and the font file its caller names, which only the site build and the tests run, and the one
 /// place that lists and signals processes, and the one that runs the person's shells, whose folder
-/// and program come from Rust, and the door, which keeps the local socket an agent calls the app by.
-const OWNERS: [&str; 8] = [
+/// and program come from Rust, and the door, which keeps the local socket an agent calls the app by, and
+/// the relay of an agent's hook, which opens the socket of its run's folder and notes there what was missed.
+const OWNERS: [&str; 9] = [
     "agent-undo",
     "confined-files",
     "hardened-git",
+    "hook-relay",
     "machine-calls",
     "site-data",
     "terminal-host",

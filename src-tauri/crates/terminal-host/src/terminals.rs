@@ -1,6 +1,8 @@
 mod begins_ruled;
-#[cfg_attr(windows, path = "terminals/ends_on_windows.rs")]
+#[cfg(unix)]
 mod ends;
+#[cfg(windows)]
+mod ends_on_windows;
 mod on_hold;
 
 use std::ffi::OsString;
@@ -16,7 +18,10 @@ use machine_calls::process_key::ProcessKey;
 use machine_calls::processes::KernelProcesses;
 use uuid::Uuid;
 
+#[cfg(unix)]
 use ends::Ends;
+#[cfg(windows)]
+use ends_on_windows::Ends;
 pub use on_hold::{AgentInTerminal, StartsOnHold};
 
 use crate::account::Account;
@@ -248,7 +253,7 @@ impl Terminals {
         let ours = self.reports_by.clone();
         #[cfg(not(any(test, feature = "test-hooks")))]
         let ours = None;
-        Reporter::of_this_computer(ours).ok()
+        Reporter::of_this_system(ours).ok()
     }
 
     pub(crate) fn open_as(&self, account: &Account, opening: Opening) -> Result<String, Refusal> {
@@ -712,7 +717,7 @@ fn end_these(terminals: &[Arc<Terminal>]) -> Option<usize> {
         return Some(0);
     }
     let until = Instant::now() + END_LIMIT;
-    let mut ends = Ends::of(&running);
+    let mut ends = Ends::of(&KernelProcesses, &running);
     for terminal in &running {
         terminal.carried.change(crate::flow::Flow::close);
     }
@@ -721,7 +726,7 @@ fn end_these(terminals: &[Arc<Terminal>]) -> Option<usize> {
         terminal.carried.wait_until_closed(left);
     }
     loop {
-        let still_run = ends.still_run(until);
+        let still_run = ends.still_run(&KernelProcesses, until);
         let have_ended = running.iter().all(|terminal| terminal.has_ended());
         if (have_ended && (still_run == Some(0) || !ends.is_listed())) || Instant::now() >= until {
             return still_run;

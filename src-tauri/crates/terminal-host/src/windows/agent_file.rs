@@ -159,7 +159,7 @@ mod tests {
             of_a_program(r"%TEMP%\claude.exe"),
             of_a_program(SCRIPT),
             of_a_program("not-there.exe"),
-            format!("@\"C:\\claude.exe\" %*\n"),
+            "@\"C:\\claude.exe\" %*\n".to_owned(),
             String::new(),
         ] {
             let found = Npm::with(&shim).found();

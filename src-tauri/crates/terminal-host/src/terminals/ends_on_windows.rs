@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use machine_calls::job::TerminalJob;
+use machine_calls::processes::Processes;
 
 use super::Terminal;
 
@@ -19,7 +20,7 @@ pub(super) struct Ends {
 }
 
 impl Ends {
-    pub(super) fn of(terminals: &[&Arc<Terminal>]) -> Self {
+    pub(super) fn of(_: &impl Processes, terminals: &[&Arc<Terminal>]) -> Self {
         let sides = terminals.iter().filter_map(|one| one.side.upgrade());
         Self {
             jobs: sides.map(|side| Arc::clone(&side.job)).collect(),
@@ -33,7 +34,7 @@ impl Ends {
     }
 
     /// `None` when nobody can say.
-    pub(super) fn still_run(&mut self, until: Instant) -> Option<usize> {
+    pub(super) fn still_run(&mut self, _: &impl Processes, until: Instant) -> Option<usize> {
         if !self.are_ended && Instant::now() + ENDED_WITHIN >= until {
             self.are_ended = true;
             for job in &self.jobs {

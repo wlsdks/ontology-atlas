@@ -3,7 +3,7 @@
 //! file names a writer spells without writing that file.
 
 /// Each writes the path it is given, so a call of it is a write call.
-pub const PASSES_ON: [&str; 88] = [
+pub const PASSES_ON: [&str; 91] = [
     "agent_undo::durable_write::create_empty",
     "agent_undo::durable_write::open_to_append",
     "agent_undo::durable_write::write_durably",
@@ -86,6 +86,9 @@ pub const PASSES_ON: [&str; 88] = [
     "granted_vault::write::write_moved_vault_text_file",
     "granted_vault::write::write_text_for_person",
     "granted_vault::write::write_vault_text_file_checked",
+    "terminal_host::own_folder::OwnFolder::new",
+    "terminal_host::own_folder::file_that_may_be_there",
+    "terminal_host::own_folder::new_file",
     "vault_index::lifecycle::create_private_file",
     "vault_index::lifecycle::discard_file",
     "vault_index::lifecycle::empty_rows_in_place",
@@ -96,7 +99,11 @@ pub const PASSES_ON: [&str; 88] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 52] = [
+pub const NO_APP_FILE: [(&str, &str); 53] = [
+    (
+        "hook_relay::windows::connect",
+        "the pipe of a run, which it only opens; no file lies there",
+    ),
     (
         "machine_calls::macos::inherited::replace_if_socket",
         "/dev/null, which it points a socket Atlas was handed at; it writes no file",

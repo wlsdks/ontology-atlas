@@ -7,6 +7,7 @@ use agent_programs::Codex;
 use serde_json::json;
 
 use super::*;
+use crate::talk::desk::held_to::LIMIT;
 
 /// What a person reads in Codex before they trust it. Each word that changes here asks all of them anew.
 const AS_CODEX_SHOWS_IT: &str = include_str!("hook_as_codex_shows_it.txt");
@@ -35,6 +36,11 @@ fn shown(folder: &str) -> String {
 fn a_person_trusts_a_text_that_no_run_changes_and_no_change_of_it_goes_unseen() {
     assert_eq!(shown("/one"), AS_CODEX_SHOWS_IT);
     assert_eq!(shown("/another"), AS_CODEX_SHOWS_IT);
+}
+
+#[test]
+fn the_script_and_the_relay_look_for_one_mark_of_a_limit() {
+    assert_eq!(LIMIT, hook_relay::LIMIT);
 }
 
 /// What the hook of a call says where Atlas does not answer.

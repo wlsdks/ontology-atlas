@@ -1,9 +1,3 @@
-#![expect(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "another account is one of the system's, which only its own tools make"
-)]
-
 use std::fs;
 use std::io::{Read as _, Write as _};
 use std::process::Command;

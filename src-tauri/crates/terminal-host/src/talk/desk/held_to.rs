@@ -8,9 +8,10 @@ use std::path::Path;
 use agent_talk::TurnLimit;
 
 use super::{Door, HookDoor, locked};
-use crate::own_folder::options_of_an_own_file;
+use crate::own_folder::file_that_may_be_there;
 use crate::sending::HeldFrom;
-use crate::talk::hook::LIMIT;
+
+pub(in crate::talk) const LIMIT: &str = "limit";
 
 impl HookDoor {
     /// Holds the conversation to `limit` from here on, in the place of the one before. `None` where nothing does.
@@ -43,7 +44,5 @@ fn mark(folder: &Path, holds: bool) -> io::Result<()> {
             _ => Ok(()),
         };
     }
-    let mut options = options_of_an_own_file();
-    options.write(true).create(true).truncate(false);
-    options.open(file).map(|_| ())
+    file_that_may_be_there(&file).map(|_| ())
 }

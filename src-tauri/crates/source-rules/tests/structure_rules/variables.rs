@@ -2,7 +2,7 @@
 //! the product does for a person who set nothing. A module stands here when the variable it reads
 //! is known only as it runs, or when it reads all of them.
 
-pub const LISTED: [(&str, &str); 59] = [
+pub const LISTED: [(&str, &str); 60] = [
     // Where the system and other programs keep things.
     (
         "APPDATA",
@@ -86,6 +86,11 @@ pub const LISTED: [(&str, &str); 59] = [
     (
         "OATLAS_WRITE_RECEIPTS",
         "where the tool server leaves the hashes of what it wrote, for the app's undo",
+    ),
+    // How an agent's hook finds the app.
+    (
+        "ATLAS_RUN_FOLDER",
+        "the folder of the run a hook reports to",
     ),
     // Measurements and comparisons, in no build that ships.
     ("ATLAS_DIFF_CLOCK_MS", "the clock of a differential run"),

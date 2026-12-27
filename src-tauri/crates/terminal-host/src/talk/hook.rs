@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use agent_talk::program::{HookLine, HookWay, IsJudged, ReportsBy, TalkProgram};
 #[cfg(unix)]
 pub(super) use hook_relay::SOCKET;
-pub(super) use hook_relay::{LIMIT, NOT_HEARD, NOTHING_TO_SAY};
+pub(super) use hook_relay::{NOT_HEARD, NOTHING_TO_SAY};
 use serde_json::{Map, Value};
 
 /// It speaks to a socket itself, so a report starts one program.
@@ -68,13 +68,13 @@ pub(crate) struct Reporter(ReportsBy);
 impl Reporter {
     #[cfg(all(test, unix))]
     pub(crate) fn here() -> Self {
-        Self::of_this_computer(None).expect("a way to report")
+        Self::of_this_system(None).expect("a way to report")
     }
 
     /// An error where the computer has no zsh, as many of Linux: a hook that cannot start would be told to the
     /// person as one that failed.
     #[cfg(unix)]
-    pub(crate) fn of_this_computer(_ours: Option<PathBuf>) -> io::Result<Self> {
+    pub(crate) fn of_this_system(_ours: Option<PathBuf>) -> io::Result<Self> {
         std::fs::metadata(SHELL)?;
         Ok(Self(ReportsBy::AShell {
             shell: SHELL,
@@ -85,7 +85,7 @@ impl Reporter {
     /// `ours` in the place of the program that lies beside the app. An error where nobody built one: a hook
     /// that cannot start would be told to the person as one that failed.
     #[cfg(windows)]
-    pub(crate) fn of_this_computer(ours: Option<PathBuf>) -> io::Result<Self> {
+    pub(crate) fn of_this_system(ours: Option<PathBuf>) -> io::Result<Self> {
         Self::of_atlas(ours)
     }
 

@@ -53,21 +53,25 @@ impl Drop for OwnFolder {
 
 /// For this account alone, from the moment it is there. On Windows a file takes that from its folder.
 pub(crate) fn new_file(file: &Path) -> io::Result<File> {
-    options_of_an_own_file()
-        .write(true)
-        .create_new(true)
-        .open(file)
+    let mut options = OpenOptions::new();
+    for_this_account(&mut options);
+    options.write(true).create_new(true).open(file)
 }
 
-pub(crate) fn options_of_an_own_file() -> OpenOptions {
+/// As [`new_file`], and one that is there stays as it is.
+pub(crate) fn file_that_may_be_there(file: &Path) -> io::Result<File> {
     let mut options = OpenOptions::new();
+    for_this_account(&mut options);
+    options.write(true).create(true).truncate(false).open(file)
+}
+
+fn for_this_account(options: &mut OpenOptions) {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt as _;
         options.mode(0o600);
     }
-    never_follow(&mut options);
-    options
+    never_follow(options);
 }
 
 /// Reads what a program in the terminal may have put there: it may be a link, or a pipe that never ends.

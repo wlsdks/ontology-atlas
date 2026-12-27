@@ -2,11 +2,14 @@
 //! a pipe with that folder's name. Neither can be opened by another account.
 
 #[cfg(unix)]
-#[path = "channel/unix.rs"]
-mod of_this_system;
+mod unix;
 #[cfg(windows)]
-#[path = "channel/windows.rs"]
-mod of_this_system;
+mod windows;
+
+#[cfg(unix)]
+use unix as of_this_system;
+#[cfg(windows)]
+use windows as of_this_system;
 
 pub(super) use of_this_system::{
     Connection, Listener, Sources, Wakes, accept, listen_in, rest, write_by,

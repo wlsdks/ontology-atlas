@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use machine_calls::processes::{KernelProcesses, Unlisted};
+use machine_calls::processes::{Processes, Unlisted};
 
 use super::Terminal;
 use crate::end_rule::{Ending, Root, terminate};
@@ -15,9 +15,9 @@ pub(super) struct Ends {
 }
 
 impl Ends {
-    pub(super) fn of(terminals: &[&Arc<Terminal>]) -> Self {
+    pub(super) fn of(listing: &impl Processes, terminals: &[&Arc<Terminal>]) -> Self {
         let mut ending = Ending::default();
-        let is_listed = find_what_runs_in(terminals, &mut ending).is_ok();
+        let is_listed = find_what_runs_in(listing, terminals, &mut ending).is_ok();
         Self { ending, is_listed }
     }
 
@@ -26,13 +26,14 @@ impl Ends {
     }
 
     /// `None` when nobody can say.
-    pub(super) fn still_run(&mut self, _until: Instant) -> Option<usize> {
-        let signals = || self.ending.signal(&KernelProcesses, terminate).ok();
+    pub(super) fn still_run(&mut self, listing: &impl Processes, _until: Instant) -> Option<usize> {
+        let signals = || self.ending.signal(listing, terminate).ok();
         self.is_listed.then(signals).flatten()
     }
 }
 
 pub(super) fn find_what_runs_in(
+    listing: &impl Processes,
     terminals: &[&Arc<Terminal>],
     ending: &mut Ending,
 ) -> Result<(), Unlisted> {
@@ -49,5 +50,5 @@ pub(super) fn find_what_runs_in(
             device: side.as_ref().map(|side| side.device),
         })
         .collect();
-    ending.find(&KernelProcesses, &roots)
+    ending.find(listing, &roots)
 }

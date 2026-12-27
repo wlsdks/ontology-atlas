@@ -4037,6 +4037,7 @@ dependencies = [
  "confined-files",
  "document-absorption",
  "hardened-git",
+ "hook-relay",
  "indexmap 2.15.0",
  "machine-calls",
  "map-analysis-record",

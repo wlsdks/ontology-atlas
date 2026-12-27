@@ -667,7 +667,7 @@ fn a_closed_terminal_s_number_names_no_program_of_the_one_that_has_it_next() {
     let taken = theirs.terminals.held().terminals.iter().any(has_it);
     let mut signalled = Vec::new();
     let mut ending = Ending::default();
-    find_what_runs_in(&[&ours], &mut ending).unwrap();
+    find_what_runs_in(&KernelProcesses, &[&ours], &mut ending).unwrap();
     ending
         .signal(&KernelProcesses, |key| signalled.push(key.pid()))
         .unwrap();
