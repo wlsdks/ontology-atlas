@@ -35,10 +35,12 @@ fn on_disk(folder: &tempfile::TempDir) -> Value {
 fn a_setting_holds_for_its_repository_alone_and_after_a_restart() {
     let folder = tempfile::tempdir().unwrap();
     let shop = Path::new(SHOP);
+    // Whole on every system: Windows takes `/trees` for a part of a path.
+    let trees = folder.path().join("trees");
     let settings = [
         prefixed("fix/"),
         Setting::StartingPoint(Some("refs/heads/develop".into())),
-        Setting::Place(Some("/trees".into())),
+        Setting::Place(Some(trees.clone())),
     ];
     for setting in &settings {
         let before = store(&folder).keep(shop, setting).unwrap();
@@ -47,7 +49,7 @@ fn a_setting_holds_for_its_repository_alone_and_after_a_restart() {
     let kept = Kept {
         starting_point: Some("refs/heads/develop".into()),
         prefix: Some("fix/".into()),
-        place: Some("/trees".into()),
+        place: Some(trees),
     };
     assert_eq!(kept_in(&folder, SHOP), kept);
     assert_eq!(kept_in(&folder, OTHER), Kept::default());
