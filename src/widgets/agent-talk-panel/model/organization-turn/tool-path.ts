@@ -1,4 +1,4 @@
-import { segmentsBelow } from '@/features/acp-session';
+import { segmentsBelow } from '@/features/agent-talk';
 
 /** The keys a tool names its file under, its own or inside an MCP call's arguments. */
 const PATH_KEYS = ['file_path', 'filePath', 'path'] as const;

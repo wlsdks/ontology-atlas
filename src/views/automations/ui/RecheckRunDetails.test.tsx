@@ -94,7 +94,7 @@ describe('a recheck run', () => {
     expect(answer).toHaveTextContent('The undo is not confirmed');
     expect(answer).toHaveTextContent('capabilities/ship.md');
     expect(dialog).not.toHaveTextContent('index.lock');
-    fireEvent.click(within(dialog).getByRole('button', { name: enMessages.acpChat.trouble.details }));
+    fireEvent.click(within(dialog).getByRole('button', { name: enMessages.agentTalk.trouble.details }));
     expect(await within(dialog).findByText(raw)).toBeVisible();
   });
 

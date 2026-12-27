@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { createVaultAcpWorkReceiptStore } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import { createVaultAgentWorkReceiptStore } from '@/shared/lib/meaning-transition/agent-work-receipt';
 
 import { recordAnswer } from '../../../../../scripts/design/look/source-text-program.mjs';
-import type { AcpPermissionRequest } from '../permissions/permission-request';
+import type { TalkPermissionRequest } from '../permissions/permission-request';
 import { workReceipt } from './work-receipt';
 
 /** A folder that keeps `text` as its receipt file. */
@@ -25,7 +25,7 @@ function folderHolding(text: string) {
 const told = (text: string) => recordAnswer('vault_agent_work', text);
 
 function writeIn(vaultRoot: string, userRequest: string, tool = 'patch_concept', rawInput?: Record<string, unknown>) {
-  const request: AcpPermissionRequest = {
+  const request: TalkPermissionRequest = {
     requestId: 0,
     sessionId: 's-1',
     title: 'Update a concept',
@@ -62,7 +62,7 @@ describe('the receipt line in the folder', () => {
     // The meaning-transition check compares the folder, so the receipt in memory still names it.
     expect(receipt.origin?.vaultId).toBe(vaultRoot);
 
-    await createVaultAcpWorkReceiptStore(root).append(receipt);
+    await createVaultAgentWorkReceiptStore(root).append(receipt);
 
     const line = JSON.parse(held.text) as Record<string, unknown>;
     expect(held.text).not.toContain('probe-account');
@@ -103,7 +103,7 @@ describe('the receipt line in the folder', () => {
     expect(receipt.items[0]?.target).toContain('/Users/probe-account');
     const before = structuredClone(receipt);
 
-    await createVaultAcpWorkReceiptStore(root).append(receipt);
+    await createVaultAgentWorkReceiptStore(root).append(receipt);
 
     expect(receipt).toEqual(before);
     expect(held.text).not.toContain('probe-account');
@@ -116,7 +116,7 @@ describe('the receipt line in the folder', () => {
     const pending = JSON.stringify({ ...receipt, id: 's-1:older', request: 'Written before' });
     const { held, root } = folderHolding(`${pending}\n`);
 
-    await createVaultAcpWorkReceiptStore(root).append({
+    await createVaultAgentWorkReceiptStore(root).append({
       ...receipt, updatedAt: '2026-12-24T04:00:01.000Z',
     });
 
@@ -129,7 +129,7 @@ describe('the receipt line in the folder', () => {
     const receipt = writeIn('/Users/probe-account/dev/shop', 'Update checkout');
     const { held, root } = folderHolding(`${JSON.stringify(receipt)}\n`);
 
-    await createVaultAcpWorkReceiptStore(root).append({
+    await createVaultAgentWorkReceiptStore(root).append({
       ...receipt,
       updatedAt: '2026-12-24T04:00:01.000Z',
       result: 'completed',

@@ -75,20 +75,20 @@ function writeCleanWorkbenchFixtures(root) {
   );
   writeFixture(
     root,
-    "src/widgets/acp-chat-panel/ui/AcpPermissionCard.tsx",
+    "src/widgets/agent-talk-panel/ui/TalkPermissionCard.tsx",
     [
-      "acp-ontology-change-review",
+      "talk-ontology-change-review",
       "request.reviewKind === 'ontology-write'",
     ].join("\n"),
   );
   writeFixture(
     root,
-    "src/widgets/acp-chat-panel/ui/chat-panel/permission/PermissionDecisions.tsx",
+    "src/widgets/agent-talk-panel/ui/chat-panel/permission/PermissionDecisions.tsx",
     "<div />",
   );
   writeFixture(
     root,
-    "src/features/acp-session/model/talk/ask-of-talk.ts",
+    "src/features/agent-talk/model/talk/ask-of-talk.ts",
     "reviewKind: atlasToolMode(toolName) === 'write' ? 'ontology-write' : 'permission',",
   );
   writeFixture(

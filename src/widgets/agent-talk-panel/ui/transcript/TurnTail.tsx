@@ -10,11 +10,11 @@ import { RunningRing } from '@/shared/ui/agent-dock/chat-tool-row';
  */
 export function TurnTail({ live, state, children }: { live: string | null; state: string; children?: ReactNode }) {
   return (
-    <div data-testid="acp-turn-tail" data-tail={state} className="flex min-h-6 shrink-0 items-center gap-1.5">
+    <div data-testid="talk-turn-tail" data-tail={state} className="flex min-h-6 shrink-0 items-center gap-1.5">
       {live === null ? null : (
         <>
           <RunningRing />
-          <WorkingText data-testid="acp-turn-tail-now" className="min-w-0 truncate text-body leading-body" working words={live} />
+          <WorkingText data-testid="talk-turn-tail-now" className="min-w-0 truncate text-body leading-body" working words={live} />
         </>
       )}
       {children}

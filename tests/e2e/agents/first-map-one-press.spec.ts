@@ -22,5 +22,5 @@ test('one press on the start screen sends the first-map request without a second
   await page.getByTestId('map-start-build').click();
 
   await expect.poll(() => prompts(page), { message: 'the request reaches the agent with no send press' }).toBe(1);
-  await expect(page.getByTestId('acp-chat-panel').getByRole('textbox')).toHaveValue('');
+  await expect(page.getByTestId('agent-talk-panel').getByRole('textbox')).toHaveValue('');
 });

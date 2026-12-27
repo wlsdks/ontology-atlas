@@ -64,8 +64,8 @@ export const VAULT_TOOL_LABEL_KEYS: readonly string[] = [
 
 export interface ToolLabel {
   /**
-   * Words a person reads. An i18n key under `acpChat.tool` (`known`), under
-   * `acpChat.toolKind` (`kind`), or the raw name.
+   * Words a person reads. An i18n key under `agentTalk.tool` (`known`), under
+   * `agentTalk.toolKind` (`kind`), or the raw name.
    */
   text: string;
   /**
@@ -88,7 +88,7 @@ export function isToolLookup(label: ToolLabel): boolean {
   return label.kind === TOOL_LOOKUP_LABEL.kind && label.text === TOOL_LOOKUP_LABEL.text;
 }
 
-const ACP_TOOL_KIND_WORDS = ['read', 'edit', 'delete', 'move', 'search', 'execute', 'fetch'] as const;
+const TALK_TOOL_KIND_WORDS = ['read', 'edit', 'delete', 'move', 'search', 'execute', 'fetch'] as const;
 
 /**
  * A call on our own server that the table does not know reads as its protocol `kind`, not its
@@ -101,7 +101,7 @@ export function withKindFallback(
   toolKind: string | null | undefined,
 ): ToolLabel {
   if (label.kind !== 'raw' || !isVaultTool(title, vaultServerName)) return label;
-  const kind = (ACP_TOOL_KIND_WORDS as readonly string[]).includes(toolKind ?? '') ? toolKind! : null;
+  const kind = (TALK_TOOL_KIND_WORDS as readonly string[]).includes(toolKind ?? '') ? toolKind! : null;
   return kind ? { kind: 'kind', text: kind } : label;
 }
 
@@ -111,7 +111,7 @@ const BARE_FILE_ACT = /^(?:read|write|edit|delete|move)(?: files?)?$/i;
 /** A title that says only what the protocol's `kind` already says reads as that kind, in the app's language. */
 export function withActInWords(label: ToolLabel, toolKind: string | null | undefined): ToolLabel {
   if (label.kind !== 'raw' || !BARE_FILE_ACT.test(label.text.trim())) return label;
-  const kind = ACP_TOOL_KIND_WORDS.find((word) => word === toolKind);
+  const kind = TALK_TOOL_KIND_WORDS.find((word) => word === toolKind);
   return kind ? { kind: 'kind', text: kind } : label;
 }
 

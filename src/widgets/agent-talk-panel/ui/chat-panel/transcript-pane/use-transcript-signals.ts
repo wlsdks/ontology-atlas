@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 
-import type { ChatSuggestion } from '@/features/acp-session';
+import type { ChatSuggestion } from '@/features/agent-talk';
 import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
 
 import { lastUserEventIndexOf } from '../turn/turn-state';

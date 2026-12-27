@@ -1,4 +1,4 @@
-import type { AcpEvent } from '@/features/acp-session';
+import type { TalkEvent } from '@/features/agent-talk';
 
 import { thoughtHeading } from '../transcript-pane/transcript-thoughts';
 
@@ -22,7 +22,7 @@ export function turnTailOf({ busy, stillWanted, awaitingAnswer, silent, callOpen
   callOpen: boolean;
   /** Answer text is arriving. */
   answering: boolean;
-  last: AcpEvent | undefined;
+  last: TalkEvent | undefined;
   stopped: 'beforeAnswer' | 'midway' | null;
   /** This panel saw the last turn run. */
   isWatched: boolean;

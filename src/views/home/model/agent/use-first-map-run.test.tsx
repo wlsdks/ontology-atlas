@@ -1,12 +1,12 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 
-import type { AcpChatPanelProps } from '@/widgets/acp-chat-panel';
+import type { AgentTalkPanelProps } from '@/widgets/agent-talk-panel';
 
 import { firstMapRuns } from './first-map-run';
 import { useFirstMapRun } from './use-first-map-run';
 
-type Work = Parameters<NonNullable<AcpChatPanelProps['onTurnWorkChange']>>[0];
+type Work = Parameters<NonNullable<AgentTalkPanelProps['onTurnWorkChange']>>[0];
 
 const MAP = '/work/shop/atlas';
 afterEach(() => firstMapRuns.forget(MAP));

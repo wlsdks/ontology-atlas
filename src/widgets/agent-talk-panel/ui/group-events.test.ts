@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { groupEvents } from './group-events';
-import type { AcpEvent } from '@/features/acp-session/model/conversation/acp-events';
+import type { TalkEvent } from '@/features/agent-talk/model/conversation/talk-events';
 
-const tool = (id: string, overrides: Partial<Extract<AcpEvent, { kind: 'tool' }>> = {}): AcpEvent => ({
+const tool = (id: string, overrides: Partial<Extract<TalkEvent, { kind: 'tool' }>> = {}): TalkEvent => ({
   kind: 'tool',
   id,
   title: `t-${id}`,
@@ -12,15 +12,15 @@ const tool = (id: string, overrides: Partial<Extract<AcpEvent, { kind: 'tool' }>
   ...overrides,
 });
 /** Same name, same input, same answer — only the call id differs, as it does on the wire. */
-const sameCall = (id: string): AcpEvent =>
+const sameCall = (id: string): TalkEvent =>
   tool(id, { title: 'read', rawInput: { slug: 'domains/order' }, rawOutput: { found: 1 } });
-const thought = (id: string): AcpEvent => ({ kind: 'thought', id, text: `thought-${id}` });
-const agent = (id: string): AcpEvent => ({ kind: 'agent', id, text: `answer-${id}` });
-const user = (id: string): AcpEvent => ({ kind: 'user', id, text: `question-${id}` });
+const thought = (id: string): TalkEvent => ({ kind: 'thought', id, text: `thought-${id}` });
+const agent = (id: string): TalkEvent => ({ kind: 'agent', id, text: `answer-${id}` });
+const user = (id: string): TalkEvent => ({ kind: 'user', id, text: `question-${id}` });
 
-const kinds = (events: readonly AcpEvent[]) => groupEvents(events).map((item) => item.kind);
+const kinds = (events: readonly TalkEvent[]) => groupEvents(events).map((item) => item.kind);
 /** Every event id in drawn order, including those inside a thinking disclosure. */
-const drawnIds = (events: readonly AcpEvent[]) =>
+const drawnIds = (events: readonly TalkEvent[]) =>
   groupEvents(events).flatMap((item) =>
     item.kind === 'event'
       ? [item.event.id]
@@ -250,9 +250,9 @@ describe('groupEvents — a render does not re-read what it already read', () =>
 
 describe('groupEvents — one wiki page is one row', () => {
   const FOLDER = '/work/refunds';
-  const onPage = (id: string, title: string, page: string, status = 'completed'): AcpEvent =>
+  const onPage = (id: string, title: string, page: string, status = 'completed'): TalkEvent =>
     tool(id, { title, toolKind: 'edit', status, rawInput: { file_path: `${FOLDER}/wiki/${page}.md` } });
-  const rowsOf = (events: readonly AcpEvent[]) =>
+  const rowsOf = (events: readonly TalkEvent[]) =>
     groupEvents(events, FOLDER).flatMap((item) => (item.kind === 'toolRun' ? item.rows : []));
 
   it('carries a page changed right after it was written on the first row, standing as the last write does', () => {

@@ -1,8 +1,8 @@
-import type { AcpEvent } from '@/features/acp-session';
+import type { TalkEvent } from '@/features/agent-talk';
 
 import type { TranscriptItem } from '../../group-events';
 
-type ThoughtEvent = Extract<AcpEvent, { kind: 'thought' }>;
+type ThoughtEvent = Extract<TalkEvent, { kind: 'thought' }>;
 
 export interface TranscriptThoughts {
   /** An earlier turn's thoughts, keyed by the index of its last item, behind one button there. */

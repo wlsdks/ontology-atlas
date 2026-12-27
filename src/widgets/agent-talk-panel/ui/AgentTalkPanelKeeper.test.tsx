@@ -6,13 +6,13 @@ import { folderHolder } from '@/shared/lib/agent-chat/folder-holds';
 
 import { keptPanels } from '../model/kept-panels';
 import { leaveRequests } from '../model/left-request';
-import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
+import { AgentTalkPanelKeeper } from './AgentTalkPanelKeeper';
 
 /** A body that starts its request's turn unless told not to, then throws when asked. */
 const body = vi.hoisted(() => ({ crash: () => {}, sends: true }));
 vi.mock('use-intl', () => ({ useTranslations: () => (key: string) => key }));
-vi.mock('./AcpChatPanelBody', () => ({
-  AcpChatPanelBody: (props: { onOpeningRequestSent?: (nonce: number) => void }) => {
+vi.mock('./AgentTalkPanelBody', () => ({
+  AgentTalkPanelBody: (props: { onOpeningRequestSent?: (nonce: number) => void }) => {
     const [broken, setBroken] = useState(false);
     const { onOpeningRequestSent } = props;
     useEffect(() => {
@@ -34,7 +34,7 @@ afterEach(() => {
 it('gives nothing back when a panel throws after its request was sent and the host still passes it', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const unsent = vi.fn();
-  render(<AcpChatPanelKeeper />);
+  render(<AgentTalkPanelKeeper />);
   let node!: HTMLDivElement;
   await act(async () => {
     node = keptPanels.seat('map:a', {
@@ -53,7 +53,7 @@ it('gives nothing back when a panel throws after its request was sent and the ho
 it('gives back a request it had yet to send when a panel throws, begins no run for it and lets go of the folder', async () => {
   body.sends = false;
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  render(<AcpChatPanelKeeper />);
+  render(<AgentTalkPanelKeeper />);
   const props = { runtimeId: 'claude', runtimeLabel: 'Claude', vaultRoot: '/a', resumeLatest: false, parksTurns: 'chosen' as const, openingRequest: { text: 'find', nonce: 8 } };
   await act(async () => document.body.appendChild(keptPanels.seat('library:/a:claude', props)));
   await vi.waitFor(() => expect(document.body).toHaveTextContent('body drawn'));

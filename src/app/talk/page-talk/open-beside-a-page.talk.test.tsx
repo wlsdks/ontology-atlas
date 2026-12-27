@@ -18,13 +18,13 @@ vi.mock('../use-talk-runtimes', async () => {
   const noop = () => {};
   const claude = { id: 'claude-acp', label: 'Claude Code', icon: null, brandInk: null };
   return {
-    useTalkRuntimes: ({ setAcpChatOpen }: { setAcpChatOpen: (open: boolean) => void }) => {
+    useTalkRuntimes: ({ setTalkPanelOpen }: { setTalkPanelOpen: (open: boolean) => void }) => {
       const [chatMounted, setChatMounted] = useState(false);
       const [agentOpeningRequest, setAgentOpeningRequest] = useState(null);
       return {
-        chatMounted, setChatMounted, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startTalk: () => setAcpChatOpen(true),
-        agentOpeningRequest, setAgentOpeningRequest, acpRuntime: claude, acpRuntimes: [claude], acpRuntimeId: claude.id, acpRuntimesPending: false,
-        chooseAcpRuntime: noop, setAcpPresentationVisible: noop,
+        chatMounted, setChatMounted, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startTalk: () => setTalkPanelOpen(true),
+        agentOpeningRequest, setAgentOpeningRequest, agentRuntime: claude, agentRuntimes: [claude], agentRuntimeId: claude.id, agentRuntimesPending: false,
+        chooseAgentRuntime: noop, setTalkPresentationVisible: noop,
       };
     },
   };
@@ -32,7 +32,7 @@ vi.mock('../use-talk-runtimes', async () => {
 
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
 import { usePageTalk } from '@/views/home';
-import { AcpChatPanelKeeper, useAppTalk, useTalkScreen, type AskedBeside } from '@/widgets/acp-chat-panel';
+import { AgentTalkPanelKeeper, useAppTalk, useTalkScreen, type AskedBeside } from '@/widgets/agent-talk-panel';
 
 import { TalkProvider } from '../TalkProvider';
 import { TalkSeat } from '../TalkSeat';
@@ -64,21 +64,21 @@ const vaultOf = (rootPath: string) => ({
 }) as const;
 const App = ({ folder, map = false, asked = null }: { folder: string; map?: boolean; asked?: AskedBeside | null }) => (
   <ToastProvider><TooltipProvider><FixedLocalVault vault={vaultOf(folder)}>
-    <AcpChatPanelKeeper />
+    <AgentTalkPanelKeeper />
     <TalkProvider>{map ? <MapThatAsks asked={asked} /> : <Page />}<Seat /></TalkProvider>
   </FixedLocalVault></TooltipProvider></ToastProvider>
 );
 async function openPage(folder: string) {
   const view = render(<App folder={folder} />);
-  await screen.findByTestId('acp-chat-panel');
+  await screen.findByTestId('agent-talk-panel');
   await act(async () => {});
   return view;
 }
-const box = () => screen.getByTestId('acp-chat-panel').querySelector('textarea')!;
+const box = () => screen.getByTestId('agent-talk-panel').querySelector('textarea')!;
 
 let claude: ReturnType<typeof newClaude>;
 /** `starting` while nobody went in: no conversation is begun. */
-const stands = () => [screen.getByTestId('acp-chat-panel').getAttribute('data-acp-status'), claude.asksToOpen];
+const stands = () => [screen.getByTestId('agent-talk-panel').getAttribute('data-talk-status'), claude.asksToOpen];
 beforeEach(() => {
   localStorage.clear();
   claude = newClaude();
@@ -102,7 +102,7 @@ it('forgets that the person went in as another folder opens, so coming back star
   for (const folder of ['/other', '/vault']) {
     act(() => (document.activeElement as HTMLElement).blur());
     view.rerender(<App folder={folder} />);
-    await screen.findByTestId('acp-chat-panel');
+    await screen.findByTestId('agent-talk-panel');
     await act(async () => {});
   }
   expect(stands()).toEqual(['starting', 0]);
@@ -125,7 +125,7 @@ it.each([
   await act(async () => claude.isReady());
   if (!map) {
     act(() => box().focus());
-    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+    await waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready'));
   }
   await act(async () => {});
   expect(claude.asksToOpen).toBe(0);

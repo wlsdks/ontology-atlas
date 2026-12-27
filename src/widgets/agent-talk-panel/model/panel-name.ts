@@ -1,4 +1,4 @@
-import { talkProgramOf } from '@/features/acp-session';
+import { talkProgramOf } from '@/features/agent-talk';
 import { nameOfProgram } from '@/shared/lib/agent-chat/talk/talk-program';
 
 /** The name a panel shows for the agent `runtimeId`, which the list of agents calls `label`: the person's own program runs. */

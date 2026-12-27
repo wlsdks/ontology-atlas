@@ -16,7 +16,7 @@ import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { FolderUnreadFilesNote, StartStage } from '@/widgets/organization-claim';
-import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, OrganizationConversationDoor, useChatWidth } from '@/widgets/acp-chat-panel';
+import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, OrganizationConversationDoor, useChatWidth } from '@/widgets/agent-talk-panel';
 import { DiffersMark, TypeGlyphSvg } from '@/widgets/organization-map';
 import { amountText, useMeasureFormat, VerdictMark, type MeasuresTranslate } from '@/widgets/organization-measure';
 

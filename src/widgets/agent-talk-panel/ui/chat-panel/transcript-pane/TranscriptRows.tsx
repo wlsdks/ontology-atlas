@@ -97,7 +97,7 @@ export function TranscriptRows({
       // Thoughts are drawn elsewhere, so one after the calls is not yet the next step.
       const movedOn = !busy || items.slice(index + 1).some((later) => later.kind !== 'workGroup');
       return (
-        <ChatToolRun data-acp-entry="tool-run" data-tool-run-count={item.count} data-tool-run-rows={item.rows.length}>
+        <ChatToolRun data-talk-entry="tool-run" data-tool-run-count={item.count} data-tool-run-rows={item.rows.length}>
           {readStretches(item.rows, movedOn, declinedToolIds).map((part) =>
             part.kind === 'reads'
               ? <ReadsFold key={part.id} stretch={part} renderRow={toolRow} keepPlace={keepPlace} />

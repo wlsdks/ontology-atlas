@@ -1,4 +1,4 @@
-import type { AcpEvent } from '../conversation/acp-events';
+import type { TalkEvent } from '../conversation/talk-events';
 import { withoutErrorEcho } from './error-echo';
 
 export interface FailedRequest {
@@ -11,7 +11,7 @@ export interface FailedRequest {
 }
 
 /** The last request on screen, as the failure `error` left it. The agent's own words of that failure are no answer. */
-export function failedRequest(events: readonly AcpEvent[], error: string): FailedRequest | null {
+export function failedRequest(events: readonly TalkEvent[], error: string): FailedRequest | null {
   const told = withoutErrorEcho(events, error);
   const at = told.findLastIndex((event) => event.kind === 'user');
   const asked = told[at];

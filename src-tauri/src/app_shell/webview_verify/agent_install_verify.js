@@ -10,7 +10,7 @@
     installStates: [],
     attempts: 0
   };
-  window.__ontologyAtlasAcpInstallVerify = result;
+  window.__ontologyAtlasAgentInstallVerify = result;
 
   const MAX_ATTEMPTS = 220;
   const visible = (el) => {

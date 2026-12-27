@@ -4,15 +4,15 @@ import ReactMarkdown from 'react-markdown';
 import { useTranslations } from 'use-intl';
 
 import type {
-  AcpPresentationScene,
-  AcpPresentationTrace,
-} from '@/features/acp-session';
+  TalkPresentationScene,
+  TalkPresentationTrace,
+} from '@/features/agent-talk';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { Button, Chip } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-export function AcpPresentationPanel({
+export function TalkPresentationPanel({
   trace,
   activeIndex,
   onChangeScene,
@@ -21,15 +21,15 @@ export function AcpPresentationPanel({
   onAsk,
   onClose,
 }: {
-  trace: AcpPresentationTrace;
+  trace: TalkPresentationTrace;
   activeIndex: number;
   onChangeScene: (index: number) => void;
   onFocusCitation?: (slug: string, toolCallId: string) => void;
-  onOpenMap?: (scene: AcpPresentationScene) => void;
-  onAsk: (scene: AcpPresentationScene) => void;
+  onOpenMap?: (scene: TalkPresentationScene) => void;
+  onAsk: (scene: TalkPresentationScene) => void;
   onClose: () => void;
 }) {
-  const t = useTranslations('acpChat.presentation');
+  const t = useTranslations('agentTalk.presentation');
   const rootRef = useRef<HTMLElement | null>(null);
   const scene = trace.scenes[activeIndex];
   const last = activeIndex === trace.scenes.length - 1;
@@ -65,7 +65,7 @@ export function AcpPresentationPanel({
     <section
       ref={rootRef}
       tabIndex={-1}
-      data-testid="acp-presentation"
+      data-testid="talk-presentation"
       aria-label={t('ariaLabel')}
       className="flex h-full min-h-0 flex-col gap-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-accent)]"
     >
@@ -161,7 +161,7 @@ export function AcpPresentationPanel({
                   hoverInk="strong"
                   hoverBorder="strong"
                   onClick={() => onFocusCitation(slug, toolCallId)}
-                  data-testid="acp-presentation-citation"
+                  data-testid="talk-presentation-citation"
                   data-citation-slug={slug}
                 >
                   {slug}
@@ -169,7 +169,7 @@ export function AcpPresentationPanel({
               ) : (
                 <span
                   key={slug}
-                  data-testid="acp-presentation-citation"
+                  data-testid="talk-presentation-citation"
                   data-citation-slug={slug}
                   className={badgeClass({
                     shape: 'tag',
@@ -189,7 +189,7 @@ export function AcpPresentationPanel({
           <Button
             variant="outline"
             size="sm"
-            data-testid="acp-presentation-open-map"
+            data-testid="talk-presentation-open-map"
             className="w-full"
             onClick={() => onOpenMap(scene)}
           >
@@ -200,7 +200,7 @@ export function AcpPresentationPanel({
         <Button
           variant="ghost"
           size="sm"
-          data-testid="acp-presentation-ask"
+          data-testid="talk-presentation-ask"
           className="w-full"
           onClick={() => onAsk(scene)}
         >
@@ -211,7 +211,7 @@ export function AcpPresentationPanel({
           <Button
             variant="outline"
             size="sm"
-            data-testid="acp-presentation-previous"
+            data-testid="talk-presentation-previous"
             disabled={activeIndex === 0}
             onClick={() => onChangeScene(activeIndex - 1)}
           >
@@ -221,7 +221,7 @@ export function AcpPresentationPanel({
           <Button
             variant="primary"
             size="sm"
-            data-testid="acp-presentation-next"
+            data-testid="talk-presentation-next"
             onClick={() => (last ? onClose() : onChangeScene(activeIndex + 1))}
           >
             {last ? t('finish') : t('next')}

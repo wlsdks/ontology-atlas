@@ -3,7 +3,7 @@ import { useLocale } from 'use-intl';
 
 import type { AppLocale } from '@/i18n/locales';
 import { ErrorBoundary } from '@/shared/ui/fallbacks/error-boundary';
-import { TalkContext, type AppTalk } from '@/widgets/acp-chat-panel';
+import { TalkContext, type AppTalk } from '@/widgets/agent-talk-panel';
 
 import { useTalkPiece } from './talk-piece';
 import { TalkNotDrawn } from './TalkNotDrawn';

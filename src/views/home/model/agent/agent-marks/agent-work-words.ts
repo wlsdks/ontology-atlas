@@ -6,7 +6,7 @@ import { useAgentMarks, type AgentTagWords } from '@/widgets/ontology-map';
 /** What the tags beside the agents' rings say. */
 export function useAgentTagWords(): AgentTagWords {
   const t = useTranslations('topology.agentWork');
-  const tStatus = useTranslations('acpChat.status');
+  const tStatus = useTranslations('agentTalk.status');
   return useMemo(() => ({
     verb: (verb, count) => (verb === 'reading' && count > 1 ? t('readingCount', { count }) : t(verb)),
     waiting: tStatus('awaiting'),

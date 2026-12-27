@@ -7,7 +7,7 @@ import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, Surface } from "@/shared/ui";
 import { TalkUnderHead } from "@/shared/ui/agent-dock/talk-head";
 
-import { AcpChatResizeHandle } from "./AcpChatResizeHandle";
+import { AgentTalkPanelResizeHandle } from "./AgentTalkPanelResizeHandle";
 import { usePageDock } from "../model/app-talk/page-dock";
 import { useDockSettled } from "../model/use-dock-settled";
 
@@ -15,7 +15,7 @@ import { useDockSettled } from "../model/use-dock-settled";
  * The frame a page docks its conversation in, beside the page from `xl` and over it below. The
  * page is laid out for it at once and the dock slides over it, with Moru, as the app's talk does
  * (`use-panel-move.ts`); the conversation starts once it has come in, or startup stalls the movement. Closing
- * only hides the frame (inert, taking no width); a running turn outlives the page (`AcpChatPanelKeeper`).
+ * only hides the frame (inert, taking no width); a running turn outlives the page (`AgentTalkPanelKeeper`).
  */
 export function AgentDockFrame({
   open,
@@ -47,7 +47,7 @@ export function AgentDockFrame({
   /** The conversation, told whether its session may start. */
   children: (sessionEnabled: boolean) => ReactNode;
 }) {
-  const tChat = useTranslations("acpChat");
+  const tChat = useTranslations("agentTalk");
   const presence = usePanelPresence(open);
   const [standing, setStanding] = useState(open);
   if (open && !standing) setStanding(true);
@@ -95,7 +95,7 @@ export function AgentDockFrame({
       if (frame.contains(document.activeElement) || document.activeElement !== startedOn) return;
       const target = [
         frame.querySelector<HTMLElement>("[data-message-box] textarea:not(:disabled)"),
-        frame.querySelector<HTMLElement>('[data-testid="acp-dock-close"]'),
+        frame.querySelector<HTMLElement>('[data-testid="talk-dock-close"]'),
       ].find((htmlElement) => htmlElement && (htmlElement.checkVisibility?.({ visibilityProperty: true }) ?? true));
       target?.focus({ preventScroll: true });
     };
@@ -138,13 +138,13 @@ export function AgentDockFrame({
           className={`${AGENT_DOCK_INSET_SURFACE_CLASS} left-3 flex min-h-0 w-auto shrink-0 flex-col gap-3 p-[var(--card-pad)] xl:left-auto xl:w-[calc(var(--agent-dock-chat-width)-var(--chrome-inset))]`}
         >
           <div className="hidden xl:contents">
-            <AcpChatResizeHandle
+            <AgentTalkPanelResizeHandle
               width={chatWidth.width}
               onWidth={chatWidth.setWidth}
               onCommit={chatWidth.commitWidth}
             />
           </div>
-          <TalkUnderHead title={tChat("dockTitle")} name={about} agent={agent} isMoruHere={host !== null} closeLabel={host?.foldLabel ?? tChat("close")} onClose={host?.onFold ?? onClose} closeTestId="acp-dock-close">
+          <TalkUnderHead title={tChat("dockTitle")} name={about} agent={agent} isMoruHere={host !== null} closeLabel={host?.foldLabel ?? tChat("close")} onClose={host?.onFold ?? onClose} closeTestId="talk-dock-close">
             {children(open && settled)}
           </TalkUnderHead>
         </Surface>

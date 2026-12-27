@@ -130,7 +130,7 @@ use compositions::opens_with_mac::reads::LoginOpening;
 use compositions::task_asks::removal::AgentsOnHold;
 use install::clearing::{BusyChat, Chats, HeldChats};
 use install::setup::remove::InstalledByAtlas;
-use runtime::AcpInstallProgressState;
+use runtime::AgentInstallProgressState;
 use vault::{VaultWatcherState, WatchListeners};
 
 // A release whose keys go to the store in memory would lose each of them as it quits.
@@ -701,7 +701,7 @@ pub fn run() {
             agent_accounts::Accounts::of_the_app(),
             sign_ins,
         ))
-        .manage(AcpInstallProgressState::default())
+        .manage(AgentInstallProgressState::default())
         .manage(install::setup::jobs::SetupJobs::default())
         .manage(install::clearing::ChatsOfTheApp(|app| {
             Box::new(AgentsOfTerminals(app))

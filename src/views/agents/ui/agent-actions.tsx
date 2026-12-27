@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { AGENT_CLIENTS } from '@/entities/vault-session';
-import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
+import type { AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
@@ -32,7 +32,7 @@ export function PathMark({ state }: { state: PathState }) {
 }
 
 /** The registry's mark, else the bundled one for the same product, so one product wears one mark. */
-export function markOf(runtime: AcpRuntimeStatus | null, client: AgentClient | null): { icon: string | null; ink: string | null } {
+export function markOf(runtime: AgentRuntimeStatus | null, client: AgentClient | null): { icon: string | null; ink: string | null } {
   if (runtime?.icon) return { icon: runtime.icon, ink: runtime.brandInk };
   const bundled = client ?? AGENT_CLIENTS.find((entry) => entry.icon === `/acp-icons/${runtime?.id}.svg`);
   return bundled ? { icon: bundled.icon, ink: runtime?.brandInk ?? bundled.brandInk } : { icon: null, ink: null };

@@ -3,12 +3,12 @@ import type { ComponentProps, Dispatch, SetStateAction } from 'react';
 import { Button } from '@/shared/ui/controls/button';
 import { Surface } from '@/shared/ui';
 
-import { AcpPermissionCard } from '../../AcpPermissionCard';
+import { TalkPermissionCard } from '../../TalkPermissionCard';
 import type { ChatT, SessionState } from '../chat-panel-props';
 import { ChoiceCard } from '../talk/ChoiceCard';
 import type { usePermissionReview } from './use-permission-review';
 
-type CardProps = ComponentProps<typeof AcpPermissionCard>;
+type CardProps = ComponentProps<typeof TalkPermissionCard>;
 type PermissionReview = ReturnType<typeof usePermissionReview>;
 
 interface PermissionSlotProps {
@@ -47,7 +47,7 @@ export function PermissionSlot({
       className="flex max-h-[70%] min-h-0 shrink flex-col [@media(max-height:800px)]:max-h-[50%]"
     >
       {permissionDeferred ? (
-        <div className="ai-row-swap flex items-center gap-3 rounded-panel border border-[color:var(--color-divider)] p-[var(--card-pad)]" data-testid="acp-permission-deferred">
+        <div className="ai-row-swap flex items-center gap-3 rounded-panel border border-[color:var(--color-divider)] p-[var(--card-pad)]" data-testid="talk-permission-deferred">
           <p className="min-w-0 flex-1 text-label leading-label text-[color:var(--color-text-secondary)]">{t('permission.deferredNotice')}</p>
           <Button variant="outline" size="sm" onClick={() => setDeferredPermission(null)}>
             {t('permission.resumeReview')}
@@ -56,7 +56,7 @@ export function PermissionSlot({
       ) : pendingHeld?.request.onlyPerson === 'choice' ? (
         <ChoiceCard key={String(pendingHeld.request.requestId)} t={t} pending={pendingForCard ?? pendingHeld} />
       ) : pendingHeld ? (
-        <AcpPermissionCard
+        <TalkPermissionCard
           key={`${pendingHeld.request.toolCallId ?? ''}:${String(pendingHeld.request.requestId)}:${pendingHeld.lostAnswers ?? 0}`}
           vaultPath={vaultRoot}
           pending={pendingForCard ?? pendingHeld}

@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { AcpTurnStart } from '../turns/acp-turn';
+import type { TalkTurnStart } from '../turns/talk-turn';
 import { ANALYSIS_FINDINGS_INSTRUCTION, type AnalysisCaptureContext } from './analysis-capture';
 import { useAnalysisCapture } from './use-analysis-capture';
 
@@ -10,7 +10,7 @@ const context: AnalysisCaptureContext = {
   scope: { projectSlug: null, projectUid: null, targetSlugs: [], profileSlug: null },
   graph: { nodes: [], edges: [] }, sourceFingerprint: null, profileHash: null,
 };
-const turn = (text: string): AcpTurnStart => ({
+const turn = (text: string): TalkTurnStart => ({
   runtimeId: 'test', sessionId: 's-1', vaultRoot: '/vault', userEventId: 'u-1', text, startedAt: '2026-11-16T10:00:00.000Z',
 });
 

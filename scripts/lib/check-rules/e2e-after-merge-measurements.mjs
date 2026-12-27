@@ -54,8 +54,8 @@ export const rules = [
     under(`${MAP}/ui/world/lifecycle`),
     /^src\/views\/home\/model\/use-topology-navigation-actions\.tsx$/,
     /^src\/app\/talk\/use-talk-runtimes\.ts$/,
-    /^src\/features\/acp-session\/model\/map-presentation\/map-intent\.ts$/,
-    /^src\/widgets\/acp-chat-panel\/ui\/chat-panel\/turn\/use-turn-reports\.ts$/,
+    /^src\/features\/agent-talk\/model\/map-presentation\/map-intent\.ts$/,
+    /^src\/widgets\/agent-talk-panel\/ui\/chat-panel\/turn\/use-turn-reports\.ts$/,
   ]),
   spec(5312, 'map/camera/map-pan-zoom-speed.spec.ts', 'drag and zoom speed on the map changed', [...CAMERA, under(`${MAP}/ui/input`)]),
   // The frame loop

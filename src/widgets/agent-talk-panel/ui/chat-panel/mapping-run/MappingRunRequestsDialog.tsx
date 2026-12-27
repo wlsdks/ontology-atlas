@@ -20,7 +20,7 @@ export function MappingRunRequestsDialog({ items, canOpen, onOpen, onClose }: {
   onOpen: (sessionId: string) => void;
   onClose: () => void;
 }) {
-  const t = useTranslations('acpChat.mapRun');
+  const t = useTranslations('agentTalk.mapRun');
   const titleId = useId();
   return (
     <Dialog open={items !== null} onClose={onClose} labelledBy={titleId} size="md" testId="mapping-run-requests-dialog">

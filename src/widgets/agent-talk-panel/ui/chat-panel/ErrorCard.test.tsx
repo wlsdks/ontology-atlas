@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { readAcpTrouble } from '@/features/acp-session';
+import { readTalkTrouble } from '@/features/agent-talk';
 
 import type { ChatT } from './chat-panel-props';
 import { ErrorCard } from './ErrorCard';
@@ -19,10 +19,10 @@ const did = { onNewChat: vi.fn(), onHereToo: vi.fn(), onOpenTerminal: vi.fn(), o
 function renderCard(error: string, program: 'claude-code' | 'codex' = 'claude-code') {
   render(
     <ProgramOfPanel.Provider value={program}>
-      <ErrorCard t={t} error={error} trouble={readAcpTrouble(error)} canChooseAnotherTool={false} failedAgain={false} begun={false} areWordsBack={false} retryDisabled={false} {...did} />
+      <ErrorCard t={t} error={error} trouble={readTalkTrouble(error)} canChooseAnotherTool={false} failedAgain={false} begun={false} areWordsBack={false} retryDisabled={false} {...did} />
     </ProgramOfPanel.Provider>,
   );
-  return screen.getByTestId('acp-chat-error');
+  return screen.getByTestId('talk-error');
 }
 
 it.each([['claude-code', 'trouble.auth.hint'], ['codex', 'trouble.auth.hintCodex']] as const)('says how to sign in to %s, with its terminal one press away', (program, hint) => {
@@ -34,8 +34,8 @@ it.each([['claude-code', 'trouble.auth.hint'], ['codex', 'trouble.auth.hintCodex
 
 it('offers a new chat in place of a retry where the program cannot go on', () => {
   renderCard('talk-open:talk-open-cannot-go-on');
-  expect(screen.getByTestId('acp-chat-error-new')).toBeInTheDocument();
-  expect(screen.queryByTestId('acp-chat-error-retry')).toBeNull();
+  expect(screen.getByTestId('talk-error-new')).toBeInTheDocument();
+  expect(screen.queryByTestId('talk-error-retry')).toBeNull();
   expect(screen.queryByTestId('talk-box-open-terminal')).toBeNull();
 });
 
@@ -45,10 +45,10 @@ it.each([
   ['talk-open-connector-secret-missing', '/$locale/agents/connectors'],
 ])('links to where Agents mends %s', (why, href) => {
   renderCard(`talk-open:${why}`);
-  expect(screen.getByTestId('acp-chat-error-agents')).toHaveAttribute('href', href);
+  expect(screen.getByTestId('talk-error-agents')).toHaveAttribute('href', href);
 });
 
 it('has no link for a failure that Agents cannot mend', () => {
   renderCard('talk-open:talk-open-too-long');
-  expect(screen.queryByTestId('acp-chat-error-agents')).toBeNull();
+  expect(screen.queryByTestId('talk-error-agents')).toBeNull();
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pickGuardedRuntime } from "./use-guarded-acp-runtime";
+import { pickGuardedRuntime } from "./use-guarded-agent-runtime";
 
 const runtime = (id: string, state = "ready") => ({ id, label: id.toUpperCase(), state });
 

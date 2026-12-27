@@ -112,7 +112,7 @@ const field = (page: Page) => stageOf(page).getByTestId('answer-field');
 const turnLine = (page: Page) => stageOf(page).getByTestId('for-you-turn');
 const runCard = (page: Page) => page.locator('[data-testid="work-run-card"][data-state="open"]');
 /** The folder's conversation, in the panel beside the page. */
-const panelTalk = (page: Page) => page.locator('[data-app-talk]').getByTestId('acp-chat-panel').filter({ visible: true });
+const panelTalk = (page: Page) => page.locator('[data-app-talk]').getByTestId('agent-talk-panel').filter({ visible: true });
 const badge = (page: Page) => page.getByTestId('app-nav-rail-badge-forYou');
 
 interface Opened {
@@ -149,12 +149,12 @@ async function send(page: Page, { harness }: Opened, trial: AnswerTrial) {
 async function askOnMap(page: Page, { harness }: Opened, text: string) {
   const before = await prompts(harness, page);
   await page.getByTestId(MAP_CHAT_DOOR).click();
-  const chat = page.getByTestId('acp-chat-panel').filter({ visible: true });
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
-  await chat.getByTestId('acp-chat-new').click();
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  const chat = page.getByTestId('agent-talk-panel').filter({ visible: true });
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
+  await chat.getByTestId('talk-new').click();
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   await chat.getByRole('textbox').fill(text);
-  await page.getByTestId('acp-chat-send').click();
+  await page.getByTestId('talk-send').click();
   await expect.poll(() => prompts(harness, page)).toBe(before + 1);
 }
 
@@ -218,7 +218,7 @@ test.describe('a question answered where it is read', () => {
     await askOnMap(page, opened, 'Start the dev server.');
     runs = true;
     await opened.harness.answer(page, 'It is running.');
-    await expect(page.getByTestId('acp-chat-panel').filter({ visible: true })).toHaveAttribute('data-acp-status', 'ready');
+    await expect(page.getByTestId('agent-talk-panel').filter({ visible: true })).toHaveAttribute('data-talk-status', 'ready');
     await page.getByTestId('app-nav-rail-item-forYou').click();
     await rowOf(page, LONG).click();
     await field(page).fill(LONG.typed);
@@ -246,11 +246,11 @@ test.describe('a question answered where it is read', () => {
     runs = true;
     await opened.harness.tool(page, { toolCallId: 'toolu_1', title: command, kind: 'execute', status: 'completed', rawInput: { command, description: 'Start the shop server', run_in_background: true } });
     await opened.harness.answer(page, 'It is running.');
-    await expect(page.getByTestId('acp-chat-panel').filter({ visible: true })).toHaveAttribute('data-acp-status', 'ready');
+    await expect(page.getByTestId('agent-talk-panel').filter({ visible: true })).toHaveAttribute('data-talk-status', 'ready');
     await page.getByTestId('app-nav-rail-item-forYou').click();
     await rowOf(page, LONG).click();
     await field(page).fill(LONG.typed);
-    const named = stageOf(page).getByTestId('acp-left-command');
+    const named = stageOf(page).getByTestId('talk-left-command');
     await expect(named).toHaveText(line);
     await expect(named, 'whole, with its folder').toHaveAttribute('title', command);
     const right = async (at: Locator) => { const box = (await at.boundingBox())!; return Math.round(box.x + box.width); };
@@ -268,7 +268,7 @@ test.describe('a question answered where it is read', () => {
     await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
 
     await panelTalk(page).getByRole('textbox').fill('And now?');
-    await panelTalk(page).getByTestId('acp-chat-send').click();
+    await panelTalk(page).getByTestId('talk-send').click();
     await expect.poll(() => prompts(opened.harness, page)).toBe(3);
     const asked = (await opened.harness.snapshot(page)).calls.filter(({ method }) => method === 'asked').map(({ params }) => (params as { conversation: string }).conversation);
     expect(asked).toEqual([expect.any(String), expect.any(String), expect.any(String)]);
@@ -536,13 +536,13 @@ test.describe('a question answered where it is read', () => {
     const opened = await openNeedsYou(page, [LONG], { runtimeId: 'codex-acp', permissionCommand: 'pnpm test' });
     await page.goto('/en/topology/?guides=off');
     await page.getByTestId(MAP_CHAT_DOOR).click();
-    const chat = page.getByTestId('acp-chat-panel');
-    await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+    const chat = page.getByTestId('agent-talk-panel');
+    await expect(chat).toHaveAttribute('data-talk-status', 'ready');
     await chat.getByRole('textbox').fill('Run the tests.');
-    await page.getByTestId('acp-chat-send').click();
+    await page.getByTestId('talk-send').click();
     await opened.harness.read(page);
     await opened.harness.wait(page);
-    await expect(page.getByTestId('acp-permission-card')).toBeVisible();
+    await expect(page.getByTestId('talk-permission-card')).toBeVisible();
     await page.getByTestId('app-nav-rail-item-forYou').click();
 
     const sent = await prompts(opened.harness, page);
@@ -560,10 +560,10 @@ test.describe('a question answered where it is read', () => {
     const opened = await openNeedsYou(page, [LONG], { runtimeId: 'codex-acp', permissionCommand: 'pnpm test' });
     await page.goto('/en/topology/?guides=off');
     await page.getByTestId(MAP_CHAT_DOOR).click();
-    const chat = page.getByTestId('acp-chat-panel');
-    await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+    const chat = page.getByTestId('agent-talk-panel');
+    await expect(chat).toHaveAttribute('data-talk-status', 'ready');
     await chat.getByRole('textbox').fill('Run the tests.');
-    await page.getByTestId('acp-chat-send').click();
+    await page.getByTestId('talk-send').click();
     await expect.poll(() => prompts(opened.harness, page)).toBe(1);
     await page.getByTestId('app-nav-rail-item-forYou').click();
 
@@ -640,12 +640,12 @@ test.describe('a question answered where it is read', () => {
     await expect(runCard(page).getByTestId('work-run-title')).toHaveText('1 file written');
     await expect(runCard(page).getByTestId('work-run-detail')).toContainText('organization-folder');
     await runCard(page).getByTestId('work-run-open-conversation').click();
-    await expect(page.getByTestId('acp-chat-panel')).toContainText(`Edit a concept · ${LONG.slug}`);
+    await expect(page.getByTestId('agent-talk-panel')).toContainText(`Edit a concept · ${LONG.slug}`);
   });
 
   test('See the conversation opens it while it is written, once it is, and after an undo', async ({ page }) => {
     const opened = await openNeedsYou(page, [LONG]);
-    const chat = page.getByTestId('unknowns-agent-dock').getByTestId('acp-chat-panel');
+    const chat = page.getByTestId('unknowns-agent-dock').getByTestId('agent-talk-panel');
     const seeIt = async (says: string) => {
       await stageOf(page).getByTestId('for-you-see-conversation').click();
       await expect(chat).toContainText(says);
@@ -671,11 +671,11 @@ test.describe('a question answered where it is read', () => {
     await leave(page);
     await askOnMap(page, opened, 'What is a launch?');
     await opened.harness.answer(page, 'A day.');
-    await expect(page.getByTestId('acp-chat-panel').filter({ visible: true })).toContainText('A day.');
+    await expect(page.getByTestId('agent-talk-panel').filter({ visible: true })).toContainText('A day.');
 
     await page.getByTestId('app-nav-rail-item-forYou').click();
     await stageOf(page).getByTestId('for-you-see-conversation').click();
-    const dock = page.getByTestId('unknowns-agent-dock').getByTestId('acp-chat-panel');
+    const dock = page.getByTestId('unknowns-agent-dock').getByTestId('agent-talk-panel');
     await expect(dock).toContainText(`Edit a concept · ${LONG.slug}`);
     await expect(dock).not.toContainText('What is a launch?');
   });
@@ -696,7 +696,7 @@ test.describe('a question answered where it is read', () => {
     await expect(link).toBeVisible();
     expect((await opened.harness.snapshot(page)).calls.filter((call) => call.method === 'stopped')).toEqual([]);
     await link.click();
-    await expect(page.getByTestId('unknowns-agent-dock').getByTestId('acp-chat-panel')).toContainText(`Edit a concept · ${LONG.slug}`);
+    await expect(page.getByTestId('unknowns-agent-dock').getByTestId('agent-talk-panel')).toContainText(`Edit a concept · ${LONG.slug}`);
   });
 
   test("See the conversation opens the answers' own, and none of the talk in the panel", async ({ page }) => {
@@ -707,7 +707,7 @@ test.describe('a question answered where it is read', () => {
     await leave(page);
     await askOnMap(page, opened, 'What is a launch?');
     await opened.harness.answer(page, 'A day.');
-    await expect(page.getByTestId('acp-chat-panel').filter({ visible: true })).toContainText('A day.');
+    await expect(page.getByTestId('agent-talk-panel').filter({ visible: true })).toContainText('A day.');
     await page.getByTestId('app-nav-rail-item-forYou').click();
     // The panel goes on showing the map's conversation, so the second answer goes on where the first one was given.
     await send(page, opened, SHORT);
@@ -718,7 +718,7 @@ test.describe('a question answered where it is read', () => {
 
     await rowOf(page, LONG).click();
     await stageOf(page).getByTestId('for-you-see-conversation').click();
-    const dock = page.getByTestId('unknowns-agent-dock').getByTestId('acp-chat-panel');
+    const dock = page.getByTestId('unknowns-agent-dock').getByTestId('agent-talk-panel');
     await expect(dock).toContainText(`Edit a concept · ${LONG.slug}`);
     await expect(dock).not.toContainText('What is a launch?');
   });

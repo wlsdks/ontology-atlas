@@ -1,6 +1,6 @@
 import { workRuns, type TurnRunDoor } from "@/features/work-run";
 import type { LintFinding } from "@/features/library";
-import type { LeftRequestEnd } from "@/widgets/acp-chat-panel";
+import type { LeftRequestEnd } from "@/widgets/agent-talk-panel";
 
 import type { LibraryAgentOpeningRequest } from "../../ui/agent/LibraryAgentDock";
 import { writingDoor } from "../turns/writing-door";

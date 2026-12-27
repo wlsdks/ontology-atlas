@@ -9,15 +9,15 @@ import {
   appendLibraryWorkReceipt,
   clearLibraryWork,
   completeLibraryWork,
-  completedAcpReadEvent,
-  acpStepResult,
+  completedAgentReadEvent,
+  agentStepResult,
   libraryWorkErrorEvent,
-  libraryWorkEventFromAcpSnapshot,
+  libraryWorkEventFromAgentSnapshot,
   libraryWorkEventFromLocalSnapshot,
   localCompileWaitingEvent,
   successfulLocalWriteEvents,
 } from "@/features/library";
-import type { AcpEvent, AcpTurnActivity, AcpTurnToolActivity } from "@/features/acp-session";
+import type { TalkEvent, TalkTurnActivity, TalkTurnToolActivity } from "@/features/agent-talk";
 import { observeWritingResult, observeWritingWork } from "../../lib/compile/writing-run";
 import { useObservedWikiWork } from "../../lib/wiki/use-observed-wiki-work";
 import { useLibraryAgent } from "../../lib/agent/use-library-agent";
@@ -32,17 +32,17 @@ export function useLibraryWorkActivity({
   ownSaves: ReadonlyMap<string, number>;
   agent: ReturnType<typeof useLibraryAgent>;
 }) {
-  const [agentActivity, setAgentActivity] = useState<AcpTurnActivity | null>(null);
+  const [agentActivity, setAgentActivity] = useState<TalkTurnActivity | null>(null);
   const [libraryWorkActivity, setLibraryWorkActivity] = useState<LibraryWorkActivity>(
     EMPTY_LIBRARY_WORK_ACTIVITY,
   );
   /* Work the agent and the folder report arrives through effects that follow their state; each update
      folds into the activity in the order it was reported. */
   const scheduleLibraryWork = setLibraryWorkActivity;
-  const handleAcpToolActivityChange = useCallback(
-    (snapshot: AcpTurnToolActivity | null) => {
+  const handleTalkToolActivityChange = useCallback(
+    (snapshot: TalkTurnToolActivity | null) => {
       const event = snapshot
-        ? libraryWorkEventFromAcpSnapshot(snapshot, nativeVaultRootPath, Date.now())
+        ? libraryWorkEventFromAgentSnapshot(snapshot, nativeVaultRootPath, Date.now())
         : null;
       observeWritingWork(workVaultScope, event);
       setLibraryWorkActivity((current) =>
@@ -55,10 +55,10 @@ export function useLibraryWorkActivity({
   const localWorkInScope = agent.localCompile.originVaultScope === workVaultScope;
   const localReviewVisible = agent.route === "local" && localWorkInScope && agent.localCompile.status !== "idle";
   const localReviewBusy = agent.localCompile.status === "running" || agent.localCompile.status === "applying";
-  const handleTerminalToolObservation = useCallback((event: Extract<AcpEvent, { kind: "tool" }>) => {
-    const receipt = completedAcpReadEvent(event, nativeVaultRootPath, Date.now());
+  const handleTerminalToolObservation = useCallback((event: Extract<TalkEvent, { kind: "tool" }>) => {
+    const receipt = completedAgentReadEvent(event, nativeVaultRootPath, Date.now());
     if (receipt) setLibraryWorkActivity((current) => completeLibraryWork(current, receipt));
-    const step = acpStepResult(event, nativeVaultRootPath);
+    const step = agentStepResult(event, nativeVaultRootPath);
     if (step) observeWritingResult(workVaultScope, step);
   }, [nativeVaultRootPath, workVaultScope]);
   /*
@@ -93,7 +93,7 @@ export function useLibraryWorkActivity({
 
   return {
     agentActivity, setAgentActivity, libraryWorkActivity, setLibraryWorkActivity,
-    scheduleLibraryWork, handleAcpToolActivityChange, localToolActivity, localWorkInScope,
+    scheduleLibraryWork, handleTalkToolActivityChange, localToolActivity, localWorkInScope,
     localReviewVisible, localReviewBusy, handleTerminalToolObservation, resetObservedWork,
     receiveObservedWork, changedWikiPages,
   };

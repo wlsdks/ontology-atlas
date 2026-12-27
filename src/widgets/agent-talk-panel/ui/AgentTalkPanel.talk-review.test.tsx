@@ -3,13 +3,13 @@ import { act, fireEvent, screen, waitFor as whenDrawn } from '@testing-library/r
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { box, inTalk, newClaude, openPanel, panel, press, resetPanel, say, stands, waitFor, working, write, type PanelProps } from '@/tests/helpers/panel-over-talk';
-import type { TaskBaselineCaptureResult } from '@/features/acp-session';
+import type { TaskBaselineCaptureResult } from '@/features/agent-talk';
 import type { TalkView } from '@/shared/contract/task-asks';
 import { askedOf, did, lineOf, saidOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
-import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import type { AgentWorkReceipt } from '@/shared/lib/meaning-transition/agent-work-receipt';
 import type { StandinTalk } from '@/tests/helpers/standin-talk';
 
-import type { AcpOntologyRelationPreview } from './chat-panel/chat-panel-props';
+import type { TalkOntologyRelationPreview } from './chat-panel/chat-panel-props';
 
 afterEach(async () => {
   vi.useRealTimers();
@@ -24,14 +24,14 @@ const asksFor = (talk: StandinTalk, id: string, tool: string, given: Record<stri
   talk.ask(id, { kind: 'tool', name, fields }, { isAtlas: true });
 });
 const ends = (talk: StandinTalk, id: string) => inTalk(() => talk.tell({ kind: 'step-became', id: `step-${id}`, state: 'done', startedAt: null, endedAt: null, returned: 'nothing' }));
-const allow = async () => fireEvent.click(await screen.findByTestId('acp-permission-allow'));
-const reject = async () => fireEvent.click(await screen.findByTestId('acp-permission-reject'));
+const allow = async () => fireEvent.click(await screen.findByTestId('talk-permission-allow'));
+const reject = async () => fireEvent.click(await screen.findByTestId('talk-permission-reject'));
 const REFUND = { slug: 'capabilities/refund', expected_mtime: 100, body: 'Incorrect unconditional refund' };
 const RELATION = { from: 'capabilities/contextual-editing', to: 'domains/graph-modeling', type: 'depends_on', why: 'It follows the graph.' };
 
 describe('a relation the agent proposes', () => {
   async function proposing() {
-    const drawn: (AcpOntologyRelationPreview | null)[] = [];
+    const drawn: (TalkOntologyRelationPreview | null)[] = [];
     const { talk } = await working('Add the relation.', { onOntologyRelationPreviewChange: (preview) => drawn.push(preview) });
     return { talk, drawn, last: () => drawn.at(-1) };
   }
@@ -42,7 +42,7 @@ describe('a relation the agent proposes', () => {
     await asksFor(talk, 'a', 'add_relation', RELATION);
     await waitFor(() => expect(last()).toEqual({ ...line, phase: 'draft' }));
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    await inTalk(() => fireEvent.click(screen.getByTestId('acp-permission-allow')));
+    await inTalk(() => fireEvent.click(screen.getByTestId('talk-permission-allow')));
     expect(last()).toEqual({ ...line, phase: 'committing' });
     expect(talk.did.answers, 'a quick write would end before the line turned solid').toEqual([]);
     await inTalk(() => vi.runOnlyPendingTimers());
@@ -68,9 +68,9 @@ describe('a relation the agent proposes', () => {
     const { talk, last } = await proposing();
     await asksFor(talk, 'a', 'add_relations', { relations: [{ from: 'capabilities/a', to: 'domains/one', type: 'depends_on', why: 'First.' }, { from: 'capabilities/b', to: 'domains/two', type: 'contains', why: 'Second.' }] });
     fireEvent.click(await screen.findByTestId('task-review-depth-details'));
-    expect(screen.getAllByTestId('acp-ontology-change-item').map((row) => /domains\/(?:one|two)/.exec(row.textContent ?? '')?.[0])).toEqual(['domains/one', 'domains/two']);
+    expect(screen.getAllByTestId('talk-ontology-change-item').map((row) => /domains\/(?:one|two)/.exec(row.textContent ?? '')?.[0])).toEqual(['domains/one', 'domains/two']);
     await waitFor(() => expect(last()?.targetSlug).toBe('domains/one'));
-    fireEvent.click(screen.getByTestId('acp-ontology-change-item-1'));
+    fireEvent.click(screen.getByTestId('talk-ontology-change-item-1'));
     await waitFor(() => expect(last()?.targetSlug).toBe('domains/two'));
     fireEvent.click(screen.getByTestId('task-review-depth-summary'));
     expect(screen.getByTestId('task-review-summary')).toHaveTextContent('Second.');
@@ -83,7 +83,7 @@ describe('a proposed write', () => {
     const { talk } = await working();
     await asksFor(talk, 'a', 'add_concepts', { concepts: [{ slug: 'domains/orders', kind: 'domain', title: 'Orders' }, { slug: 'capabilities/create-order', kind: 'capability', title: 'Create Order', domain: 'domains/orders' }] });
     fireEvent.click(await screen.findByTestId('task-review-depth-details'));
-    const rows = screen.getAllByTestId('acp-ontology-change-item');
+    const rows = screen.getAllByTestId('talk-ontology-change-item');
     expect(rows).toHaveLength(2);
     expect(rows[1]).toHaveTextContent('capabilities/create-order');
     expect(talk.did.answers).toEqual([]);
@@ -106,7 +106,7 @@ describe('a proposed write', () => {
     await say(claude, 'Correct it: refund only after capture.');
     await asksFor(talk, 'b', 'patch_concept', { ...REFUND, body: 'Refund only after capture.' });
     fireEvent.click(await screen.findByTestId('task-review-depth-details'));
-    await whenDrawn(() => expect(screen.getByTestId('acp-ontology-change-review')).toHaveTextContent('Refund only after capture.'));
+    await whenDrawn(() => expect(screen.getByTestId('talk-ontology-change-review')).toHaveTextContent('Refund only after capture.'));
     expect(talk.did.answers).toHaveLength(1);
   });
 
@@ -114,8 +114,8 @@ describe('a proposed write', () => {
     const { talk } = await working();
     await asksFor(talk, 'a', 'patch_concept', REFUND);
     fireEvent.click(await screen.findByTestId('task-review-defer'));
-    expect(screen.getByTestId('acp-permission-deferred')).toBeInTheDocument();
-    expect(screen.queryByTestId('acp-permission-allow')).toBeNull();
+    expect(screen.getByTestId('talk-permission-deferred')).toBeInTheDocument();
+    expect(screen.queryByTestId('talk-permission-allow')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'permission.resumeReview' }));
     expect(talk.did.answers).toEqual([]);
     await reject();
@@ -126,13 +126,13 @@ describe('a proposed write', () => {
     const { claude, talk } = await working();
     await asksFor(talk, 'a', 'patch_concept', REFUND);
     fireEvent.click(await screen.findByTestId('task-review-defer'));
-    fireEvent.click(screen.getByTestId('acp-chat-stop'));
+    fireEvent.click(screen.getByTestId('talk-stop'));
     await waitFor(() => expect(talk.answersTo('a')).toEqual(['refuse']));
     await stands('ready');
     await say(claude, 'Another one.');
     await inTalk(() => talk.ask('b', { kind: 'tool', name: 'mcp__atlas-vault__patch_concept', fields: [{ name: 'slug', value: 'capabilities/refund' }] }, { isAtlas: true, step: 'step-a' }));
-    expect(await screen.findByTestId('acp-permission-allow')).toBeInTheDocument();
-    expect(screen.queryByTestId('acp-permission-deferred')).toBeNull();
+    expect(await screen.findByTestId('talk-permission-allow')).toBeInTheDocument();
+    expect(screen.queryByTestId('talk-permission-deferred')).toBeNull();
   });
 
   it('that waited behind another opens as a card of its own, with the focus on its title', async () => {
@@ -140,27 +140,27 @@ describe('a proposed write', () => {
     await asksFor(talk, 'a', 'patch_concept', { slug: 'capabilities/first', frontmatter: { title: 'First' } });
     await asksFor(talk, 'b', 'patch_concept', { slug: 'capabilities/second', frontmatter: { title: 'Second' } });
     await waitFor(() => expect(screen.getByTestId('task-review-scope')).toHaveTextContent('capabilities/first'));
-    const first = screen.getByTestId('acp-permission-card');
+    const first = screen.getByTestId('talk-permission-card');
     await allow();
     await waitFor(() => expect(screen.getByTestId('task-review-scope')).toHaveTextContent('capabilities/second'));
-    const second = screen.getByTestId('acp-permission-card');
+    const second = screen.getByTestId('talk-permission-card');
     expect(second).not.toBe(first);
     expect(second).not.toHaveAttribute('inert');
-    await waitFor(() => expect(second.querySelector('#acp-permission-title')).toHaveFocus());
+    await waitFor(() => expect(second.querySelector('#talk-permission-title')).toHaveFocus());
     expect(talk.did.answers.map(({ ask }) => ask)).toEqual(['a']);
   });
 
   it('is said in words to wait for the person', async () => {
     const { talk } = await working();
-    const badge = () => document.querySelector('[data-acp-status-badge]')?.getAttribute('data-acp-status-badge');
+    const badge = () => document.querySelector('[data-talk-status-badge]')?.getAttribute('data-talk-status-badge');
     expect(badge()).toBe('thinking');
     await asksFor(talk, 'a', 'add_relation', RELATION);
     await waitFor(() => expect(badge()).toBe('awaiting'));
-    expect(panel()).toHaveAttribute('data-acp-status', 'thinking');
+    expect(panel()).toHaveAttribute('data-talk-status', 'thinking');
   });
 
   it('is told of with the answer and what became of it', async () => {
-    const receipts: AcpWorkReceipt[] = [];
+    const receipts: AgentWorkReceipt[] = [];
     const { talk } = await working('Tidy the relations.', { onWorkReceipt: (receipt) => receipts.push(receipt) });
     await asksFor(talk, 'a', 'add_relation', RELATION);
     await allow();
@@ -178,15 +178,15 @@ describe('a proposed write', () => {
 it('says of an answer that was stopped in the middle that it was, right under it and as quietly once the next one began', async () => {
   const { claude, talk } = await working('Read the wiki');
   await inTalk(() => talk.add('w', saidOf('Reading…')));
-  fireEvent.click(screen.getByTestId('acp-chat-stop'));
+  fireEvent.click(screen.getByTestId('talk-stop'));
   await stands('ready');
-  const live = screen.getByTestId('acp-turn-stopped');
+  const live = screen.getByTestId('talk-turn-stopped');
   expect(live).toHaveTextContent('stoppedMidway');
   await say(claude, 'Go on');
-  expect(screen.queryByTestId('acp-turn-stopped')).toBeNull();
+  expect(screen.queryByTestId('talk-turn-stopped')).toBeNull();
   const kept = document.querySelector('[data-notice="turn-stopped"]')!;
   expect([...kept.classList].filter((name) => !live.classList.contains(name))).toEqual([]);
-  const told = [...document.querySelectorAll('[data-acp-entry]')].map((entry) => entry.textContent ?? '');
+  const told = [...document.querySelectorAll('[data-talk-entry]')].map((entry) => entry.textContent ?? '');
   expect(told.findIndex((text) => text.includes('stoppedMidway'))).toBe(told.findIndex((text) => text.includes('Go on')) - 1);
 });
 
@@ -237,8 +237,8 @@ describe('a conversation of before', () => {
 
   it('says of a last request that it has no answer, until the next one is sent', async () => {
     const { claude } = await goesOn({ turns: [...told.turns!, turnOf('two', { ended: { kind: 'whole' } })], lines: [...told.lines!, lineOf('q', askedOf('Write it down.'), 'two')] });
-    expect(await screen.findByTestId('acp-turn-unanswered')).toBeInTheDocument();
+    expect(await screen.findByTestId('talk-turn-unanswered')).toBeInTheDocument();
     await say(claude, 'Again, please.');
-    expect(screen.queryByTestId('acp-turn-unanswered')).toBeNull();
+    expect(screen.queryByTestId('talk-turn-unanswered')).toBeNull();
   });
 });

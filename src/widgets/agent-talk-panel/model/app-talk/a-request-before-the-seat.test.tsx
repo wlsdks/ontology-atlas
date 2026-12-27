@@ -23,7 +23,7 @@ function Screen({ folder, asked }: { folder: string; asked: AskedBeside | null }
 function Shell({ screens, folder, isOnMap, asked = null }: { screens: TalkScreens; folder: string; isOnMap: boolean; asked?: AskedBeside | null }) {
   const [request, setRequest] = useState<TalkRequest | null>(null);
   Object.assign(held, { request, ask: setRequest });
-  const talk = { folder, doors: {}, runtimes: { agentOpeningRequest: request, setAgentOpeningRequest: setRequest, acpRuntime: { id: 'claude' } }, screens } as unknown as AppTalk;
+  const talk = { folder, doors: {}, runtimes: { agentOpeningRequest: request, setAgentOpeningRequest: setRequest, agentRuntime: { id: 'claude' } }, screens } as unknown as AppTalk;
   return <TalkContext.Provider value={talk}>{isOnMap ? <Screen folder={folder} asked={asked} /> : null}</TalkContext.Provider>;
 }
 

@@ -15,7 +15,7 @@ export function TaskReviewSummary({
   coverageLine: string;
   itemCount: number;
 }) {
-  const t = useTranslations('acpChat.permission');
+  const t = useTranslations('agentTalk.permission');
   const tChange = useTranslations('ontologyChangeReview');
   const { visibleValueFields, omittedValueFields, visibleMeaningUnits } = summary;
   return (

@@ -1,5 +1,4 @@
-//! Codex. In a terminal it is Codex itself, as its source reads at `rust-v0.180.0`; over the protocol it is
-//! `codex-acp`, recorded with 2.18.0.
+//! Codex. In a terminal it is Codex itself, as its source reads at `rust-v0.180.0`.
 
 mod answer;
 mod called;

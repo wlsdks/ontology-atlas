@@ -13,7 +13,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   const { navigateRecorder } = await import('@/tests/helpers/navigate-recorder');
   return { ...(await importOriginal<typeof import('@tanstack/react-router')>()), useNavigate: () => navigateRecorder({ push: mocks.push }) };
 });
-vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({ detectAcpRuntimes: () => mocks.detect() }));
+vi.mock('@/shared/lib/agent-chat/agent-runtimes', () => ({ detectAgentRuntimes: () => mocks.detect() }));
 
 const ready = { id: 'claude-acp', label: 'Claude Code', state: 'ready', verified: true };
 

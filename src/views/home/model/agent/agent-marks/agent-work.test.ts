@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AcpEvent, PendingPermission } from '@/features/acp-session';
+import type { TalkEvent, PendingPermission } from '@/features/agent-talk';
 import type { FileAnswer, FileReason } from '@/shared/lib/open-vault/evidence-protocol';
 import type { UndoChangedGroup, UndoConversationChanges } from '@/shared/lib/agent-undo';
 import { agentMarksOf, type AgentMarks } from '@/widgets/ontology-map';
@@ -13,8 +13,8 @@ const AT = { openId: 1, revision: 1 } as never;
 const ids = (...slugs: string[]) => new Map(slugs.map((slug) => [slug, `id:${slug}`]));
 
 const touching = (concept: string, kind: FileReason['kind'] = 'path'): FileAnswer => ({ kind: 'touches', marks: [{ concept, note: concept, reason: kind === 'near' ? { kind, folder: 'r' } : { kind } }] });
-const user = (id: string): AcpEvent => ({ kind: 'user', id, text: 'go' });
-type Tool = Extract<AcpEvent, { kind: 'tool' }>;
+const user = (id: string): TalkEvent => ({ kind: 'user', id, text: 'go' });
+type Tool = Extract<TalkEvent, { kind: 'tool' }>;
 const atlas = (id: string, tool: string, rawInput: unknown, status = 'in_progress'): Tool => ({ kind: 'tool', id, title: `mcp__atlas-vault__${tool}`, toolKind: 'other', status, rawInput });
 const file = (id: string, path: string, toolKind = 'read', status = 'in_progress'): Tool => ({ kind: 'tool', id, title: `${toolKind} ${path}`, toolKind, status, rawInput: { file_path: path }, locations: [{ path, line: null }] });
 const done = (tool: Tool): Tool => ({ ...tool, status: 'completed' });
@@ -32,7 +32,7 @@ function setUp() {
     recordClosed: () => Promise.resolve(undo.closed),
     publish: (folder, marks) => published.set(folder, marks),
   });
-  const report = (events: AcpEvent[], more: Partial<TurnReport> = {}) => work.report({
+  const report = (events: TalkEvent[], more: Partial<TurnReport> = {}) => work.report({
     agentId: 'map', agentName: 'Agent', runtimeId: 'agent', folder: FOLDER, sessionId: 's', running: true, events, pending: null, ...more,
   });
   const marks = (folder = FOLDER) => published.get(folder) ?? NO_AGENT_MARKS;

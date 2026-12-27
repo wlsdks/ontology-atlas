@@ -6,7 +6,7 @@
  * a tool input matches a vault slug; otherwise it stays null.
  */
 
-import type { AcpTurnActivity } from "@/features/acp-session";
+import type { TalkTurnActivity } from "@/features/agent-talk";
 import { removeAppRecord, writeAppRecord } from "@/shared/lib/vault-folder/checked-save";
 import { isNotFoundError } from "@/shared/lib/vault-folder/not-found";
 import { openVaultSidecar } from "@/shared/lib/vault-folder/vault-sidecar";
@@ -17,7 +17,7 @@ interface WrittenHeartbeat {
   /** The turn is this app's own, so none of it goes on once the app has closed. */
   byAtlas: true;
   agent: string;
-  state: AcpTurnActivity["state"];
+  state: TalkTurnActivity["state"];
   focus: { summary: string | null; ontologySlug: string | null; files: string[] };
   plan: string[];
   evidence: { mcp: string[]; source: string[]; codegraph: string[]; verification: string[] };
@@ -38,7 +38,7 @@ export const PRESS_ANALYSIS_HOLD_MS = 15 * 60_000;
  * `mapAnalysisId` names the press a request belongs to; the MCP server reads it from this file
  * and records the request's writes as that one analysis.
  */
-export function buildAcpTurnHeartbeat({
+export function buildAgentTurnHeartbeat({
   agent,
   at,
   activity,
@@ -46,7 +46,7 @@ export function buildAcpTurnHeartbeat({
 }: {
   agent: string;
   at: Date;
-  activity: AcpTurnActivity;
+  activity: TalkTurnActivity;
   mapAnalysisId?: string | null;
 }): WrittenHeartbeat {
   return {
@@ -74,21 +74,21 @@ export function buildAcpTurnHeartbeat({
  * The runtime id verbatim, so the recorded name matches the tool picked on screen; a malformed id
  * registers nothing.
  */
-export function acpHeartbeatAgentName(runtimeId: unknown): string | null {
+export function agentHeartbeatAgentName(runtimeId: unknown): string | null {
   if (typeof runtimeId !== "string") return null;
   const trimmed = runtimeId.trim();
   if (trimmed.length === 0 || trimmed.length > 100) return null;
   return /^[a-z0-9][a-z0-9._-]*$/i.test(trimmed) ? trimmed : null;
 }
 
-export interface AcpHeartbeatStore {
+export interface AgentHeartbeatStore {
   write(heartbeat: WrittenHeartbeat): Promise<void>;
   clear(): Promise<void>;
 }
 
-export function createVaultAcpHeartbeatStore(
+export function createVaultAgentHeartbeatStore(
   handle: FileSystemDirectoryHandle,
-): AcpHeartbeatStore {
+): AgentHeartbeatStore {
   const dir = (create: boolean) => openVaultSidecar(handle, { create });
   // Serializes writes so a stage update and the end-of-turn clear cannot overtake each other.
   let tail: Promise<void> = Promise.resolve();

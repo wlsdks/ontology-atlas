@@ -19,7 +19,7 @@ import { parseAtlasToolCall } from '@/shared/lib/agent-chat/atlas-tool-call';
 import { presentationRelationKey, presentationRelationKeysForGraphEdge } from '../map-presentation/presentation-trace';
 import { TOOL_LOOKUPS } from '../tool-calls/tool-label';
 import { architectureResultRows, fullBodyResultRows } from '../tool-calls/tool-output-evidence';
-import type { AcpTurnCompletion, AcpTurnStart } from '../turns/acp-turn';
+import type { TalkTurnCompletion, TalkTurnStart } from '../turns/talk-turn';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 export interface AnalysisGraphSnapshot {
@@ -160,7 +160,7 @@ function bounded(value: string | undefined, max: number): string {
 }
 
 export async function buildAnalysisRun(
-  completion: AcpTurnCompletion,
+  completion: TalkTurnCompletion,
   context: AnalysisCaptureContext,
   { id, graphHash }: { id: string; graphHash: string },
 ): Promise<AnalysisRun> {
@@ -244,7 +244,7 @@ export function createAnalysisTurnObserver(
   context: AnalysisCaptureContext,
   currentContext: () => AnalysisCaptureContext | null,
   onState: (state: AnalysisSaveState) => void,
-): (start: AcpTurnStart) => ((completion: AcpTurnCompletion) => Promise<void>) {
+): (start: TalkTurnStart) => ((completion: TalkTurnCompletion) => Promise<void>) {
   return (start) => {
     const id = crypto.randomUUID();
     const startingBasis = currentAnalysisBasis(context, []);

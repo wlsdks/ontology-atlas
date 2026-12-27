@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AcpTurnCompletion } from '@/features/acp-session';
+import type { TalkTurnCompletion } from '@/features/agent-talk';
 import { folderMappingRun, workRuns, type MappingFigures, type TurnWorkReport } from '@/features/work-run';
 
 import {
@@ -52,7 +52,7 @@ function harness(readQueue: Array<MappingFigures | null | Promise<MappingFigures
     /** Held while the agent begins anew before it takes a request. */
     beginsAnew: null as Promise<void> | null,
   };
-  let completion: ((result: AcpTurnCompletion) => Promise<void>) | null = null;
+  let completion: ((result: TalkTurnCompletion) => Promise<void>) | null = null;
   let driver: MappingRunDriver | null = null;
   const reads = [...readQueue];
   const readFigures = vi.fn(async () => (reads.length > 1 ? reads.shift() ?? null : reads[0] ?? null));
@@ -106,7 +106,7 @@ function harness(readQueue: Array<MappingFigures | null | Promise<MappingFigures
   /** Long enough for a folder that stays still to let the next request out. */
   const settle = () => advance(MAPPING_FOLDER_STILL_MS);
   /** Ends the running request as the session would; resolves once the driver has decided. */
-  const finishTurn = (outcome: AcpTurnCompletion['outcome'] = 'completed') => {
+  const finishTurn = (outcome: TalkTurnCompletion['outcome'] = 'completed') => {
     const observer = completion;
     completion = null;
     if (!observer) throw new Error('no request of the run is running');
@@ -131,7 +131,7 @@ function harness(readQueue: Array<MappingFigures | null | Promise<MappingFigures
       await advance(0);
     },
     /** Ends the running request, then lets the driver read the disk, wait for a still folder and decide. */
-    end: async (outcome: AcpTurnCompletion['outcome'] = 'completed') => {
+    end: async (outcome: TalkTurnCompletion['outcome'] = 'completed') => {
       const ended = finishTurn(outcome);
       await settle();
       await settle();

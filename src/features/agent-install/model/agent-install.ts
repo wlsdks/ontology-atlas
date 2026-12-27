@@ -21,8 +21,8 @@ export async function installManagedNode(runtimeId: string): Promise<void> {
   await nativeInvoke()?.('acp_install_node', { runtimeId });
 }
 
-/** 1:1 with Rust's `AcpInstallProgress`. */
-export interface AcpInstallProgress {
+/** 1:1 with Rust's `AgentInstallProgress`. */
+export interface AgentInstallProgress {
   runtimeId: string;
   job: 'node' | 'cli';
   stage:
@@ -47,7 +47,7 @@ export interface AcpInstallProgress {
 export const INSTALL_PROGRESS_FRESH_MS = 5 * 60 * 1000;
 
 export function isInstallProgressFresh(
-  progress: Pick<AcpInstallProgress, 'at'>,
+  progress: Pick<AgentInstallProgress, 'at'>,
   now: number = Date.now(),
 ): boolean {
   // A clock that went backwards (timezone change, manual adjustment) is not stale.
@@ -60,12 +60,12 @@ export function isInstallProgressFresh(
  */
 export async function listenInstallProgress(
   runtimeId: string | null,
-  onProgress: (progress: AcpInstallProgress) => void,
+  onProgress: (progress: AgentInstallProgress) => void,
 ): Promise<() => void> {
   if (nativeInvoke() === null) return () => undefined;
   try {
     const { listen } = await import('@tauri-apps/api/event');
-    const unlisten = await listen<AcpInstallProgress>('acp-install://progress', (event) => {
+    const unlisten = await listen<AgentInstallProgress>('agent-install://progress', (event) => {
       if (!event.payload) return;
       if (runtimeId === null || event.payload.runtimeId === runtimeId) onProgress(event.payload);
     });
@@ -82,12 +82,12 @@ export async function listenInstallProgress(
  */
 export async function lastInstallProgress(
   runtimeId: string,
-): Promise<AcpInstallProgress | null> {
+): Promise<AgentInstallProgress | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
   try {
     const last =
-      (await invoke<AcpInstallProgress | null>('acp_install_progress', { runtimeId })) ?? null;
+      (await invoke<AgentInstallProgress | null>('acp_install_progress', { runtimeId })) ?? null;
     // Stale values are not returned, so screens cannot judge freshness differently.
     return last && isInstallProgressFresh(last) ? last : null;
   } catch {
@@ -98,6 +98,6 @@ export async function lastInstallProgress(
 
 const TERMINAL_INSTALL_STAGES = ['done', 'failed'] as const;
 
-export function isTerminalInstallStage(stage: AcpInstallProgress['stage']): boolean {
+export function isTerminalInstallStage(stage: AgentInstallProgress['stage']): boolean {
   return (TERMINAL_INSTALL_STAGES as readonly string[]).includes(stage);
 }

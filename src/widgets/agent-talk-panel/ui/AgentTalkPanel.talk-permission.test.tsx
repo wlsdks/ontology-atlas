@@ -3,7 +3,7 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { inTalk, openPanel, panel, resetPanel, say, waitFor, working } from '@/tests/helpers/panel-over-talk';
-import { TURN_SILENCE_LIMIT_MS } from '@/features/acp-session/model/turn-liveness';
+import { TURN_SILENCE_LIMIT_MS } from '@/features/agent-talk/model/turn-liveness';
 import type { Wanted } from '@/shared/contract/task-asks';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { did } from '@/shared/lib/agent-chat/talk/talk.fixture';
@@ -13,7 +13,7 @@ const write = (file: string): Wanted => ({ kind: 'write', file, text: 'x', other
 const read = (file: string): Wanted => ({ kind: 'tool', name: 'Read', fields: [{ name: 'file_path', value: file }] });
 const push: Wanted = { kind: 'command', command: 'git push origin', description: null, inBackground: false, limitMs: null, others: [] };
 
-const card = () => screen.findByTestId('acp-permission-card');
+const card = () => screen.findByTestId('talk-permission-card');
 const waitOf = (ask: string) => [...chatWaits.read()].find(([key]) => key.endsWith(`:${ask}`));
 const respond = (ask: string, choice: 'allow_once' | 'reject_once') => chatWaits.respond(waitOf(ask)?.[0] ?? ask, choice);
 const isPublished = (ask: string, answer: object) => waitFor(() => expect(waitOf(ask)?.[1].answer).toEqual(answer));
@@ -25,22 +25,22 @@ describe('the permission card stops the agent', () => {
     const { talk } = await working();
     await inTalk(() => talk.ask('a', write(OUTSIDE)));
     const shown = await card();
-    expect(screen.getByTestId('acp-permission-path')).toHaveTextContent(OUTSIDE);
-    expect([...shown.querySelectorAll('button')].map((button) => button.dataset.testid)).toEqual(['acp-permission-reject', 'acp-permission-allow']);
+    expect(screen.getByTestId('talk-permission-path')).toHaveTextContent(OUTSIDE);
+    expect([...shown.querySelectorAll('button')].map((button) => button.dataset.testid)).toEqual(['talk-permission-reject', 'talk-permission-allow']);
     expect(talk.did.answers).toEqual([]);
 
-    fireEvent.click(screen.getByTestId('acp-permission-reject'));
+    fireEvent.click(screen.getByTestId('talk-permission-reject'));
     await waitFor(() => expect(talk.answersTo('a')).toEqual(['refuse']));
     // It leaves with a motion, and is pressed no more meanwhile.
-    const leaving = screen.queryByTestId('acp-permission-card');
+    const leaving = screen.queryByTestId('talk-permission-card');
     if (leaving) expect(leaving.closest('[inert]')).not.toBeNull();
-    await waitFor(() => expect(screen.queryByTestId('acp-permission-card')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('talk-permission-card')).toBeNull());
   });
 
   it('gives an offer that lasts less weight than allowing once', async () => {
     const { talk } = await working();
     await inTalk(() => talk.ask('a', push, { offers: [{ kind: 'rules', rules: ['Bash(git push *)'], lasts: 'for-the-person-here' }] }));
-    const [offer, allow] = [await screen.findByTestId('acp-permission-offer'), screen.getByTestId('acp-permission-allow')];
+    const [offer, allow] = [await screen.findByTestId('talk-permission-offer'), screen.getByTestId('talk-permission-allow')];
     expect(offer.className).not.toEqual(allow.className);
     expect(offer.parentElement).not.toBe(allow.parentElement);
   });
@@ -50,9 +50,9 @@ describe('the permission card stops the agent', () => {
     const fields = Object.entries({ slug: 'capabilities/contextual-editing', kind: 'capability', title: 'Contextual Meaning Editing', domain: 'domains/graph-modeling' }).map(([name, value]) => ({ name, value }));
     await inTalk(() => talk.ask('a', { kind: 'tool', name: 'mcp__atlas-vault__add_concept', fields }, { isAtlas: true }));
     fireEvent.click(await screen.findByTestId('task-review-depth-details'));
-    expect(await screen.findByTestId('acp-ontology-change-review')).toHaveTextContent('Contextual Meaning Editing');
+    expect(await screen.findByTestId('talk-ontology-change-review')).toHaveTextContent('Contextual Meaning Editing');
     expect(talk.did.answers).toEqual([]);
-    expect(screen.queryByTestId('acp-permission-allow-always')).toBeNull();
+    expect(screen.queryByTestId('talk-permission-allow-always')).toBeNull();
   });
 
   it('does not say that the agent went quiet while it waits for the person', async () => {
@@ -62,8 +62,8 @@ describe('the permission card stops the agent', () => {
       await inTalk(() => talk.ask('a', write(OUTSIDE)));
       await card();
       await act(async () => vi.advanceTimersByTimeAsync(TURN_SILENCE_LIMIT_MS + 6_000));
-      expect(screen.queryByTestId('acp-chat-turn-silent')).toBeNull();
-      expect(panel()).toHaveAttribute('data-acp-status', 'thinking');
+      expect(screen.queryByTestId('talk-turn-silent')).toBeNull();
+      expect(panel()).toHaveAttribute('data-talk-status', 'thinking');
     } finally {
       vi.useRealTimers();
     }
@@ -75,9 +75,9 @@ it('gives a page the agent writes a row of its own, whose path opens the page on
   const { talk } = await working('Write the handover.', { noticeActions: { openPage } });
   await inTalk(() => talk.add('w', did({ tool: 'Write', does: 'change', files: ['/vault/wiki/handover.md'] }, 'runs')));
   await waitFor(() => expect(document.querySelector('[data-file-step="write-page"]')).toHaveTextContent('wiki/handover.md'));
-  expect(screen.queryByTestId('acp-chat-open-page')).toBeNull();
+  expect(screen.queryByTestId('talk-open-page')).toBeNull();
   await inTalk(() => talk.tell({ kind: 'step-became', id: 'w', state: 'done', startedAt: null, endedAt: null, returned: 'nothing' }));
-  fireEvent.click(await screen.findByTestId('acp-chat-open-page'));
+  fireEvent.click(await screen.findByTestId('talk-open-page'));
   expect(openPage).toHaveBeenCalledWith('wiki/handover.md');
 });
 
@@ -90,7 +90,7 @@ describe('Running answers an open request by the answer of its card', () => {
     await waitFor(() => expect(talk.answersTo('a')).toEqual(['allow-once']));
     await waitFor(() => expect(waitOf('a')).toBeUndefined());
     expect(respond('a', 'allow_once')).toBe('answeredThere');
-    await waitFor(() => expect(screen.queryByTestId('acp-permission-card')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('talk-permission-card')).toBeNull());
   });
 
   it.each(['card', 'running'] as const)('refuses a command it shows whole, and its row says so alike by the %s', async (where) => {
@@ -100,7 +100,7 @@ describe('Running answers an open request by the answer of its card', () => {
       talk.ask('a', push, { step: 'p', elsewhere: '/code' });
     });
     await isPublished('a', { kind: 'command', command: 'git push origin', cwd: '/code' });
-    if (where === 'card') fireEvent.click(await screen.findByTestId('acp-permission-reject'));
+    if (where === 'card') fireEvent.click(await screen.findByTestId('talk-permission-reject'));
     else act(() => expect(respond('a', 'reject_once')).toBe('sent'));
     await waitFor(() => expect(talk.answersTo('a')).toEqual(['refuse']));
     await inTalk(() => talk.tell({ kind: 'step-became', id: 'p', state: 'refused', startedAt: null, endedAt: null, returned: 'nothing' }));
@@ -113,7 +113,7 @@ describe('Running answers an open request by the answer of its card', () => {
     await isPublished('a', { kind: 'outsideAccess', path: OUTSIDE });
     let fromRunning: string | undefined;
     act(() => {
-      fireEvent.click(screen.getByTestId('acp-permission-allow'));
+      fireEvent.click(screen.getByTestId('talk-permission-allow'));
       fromRunning = respond('a', 'reject_once');
     });
     expect(fromRunning).toBe('answeredThere');
@@ -123,11 +123,11 @@ describe('Running answers an open request by the answer of its card', () => {
   it('leaves a turn that would end away from its screen to its own card', async () => {
     const { talk } = await working('Refresh this page.', { parksTurns: 'chosen' });
     await inTalk(() => talk.ask('a', read(OUTSIDE)));
-    await waitFor(() => expect(screen.getByTestId('acp-permission-allow')).toBeEnabled());
+    await waitFor(() => expect(screen.getByTestId('talk-permission-allow')).toBeEnabled());
     await isPublished('a', { kind: 'openThere' });
     expect(respond('a', 'allow_once')).toBe('answeredThere');
     expect(talk.did.answers).toEqual([]);
-    fireEvent.click(screen.getByTestId('acp-permission-allow'));
+    fireEvent.click(screen.getByTestId('talk-permission-allow'));
     await waitFor(() => expect(talk.answersTo('a')).toEqual(['allow-once']));
   });
 

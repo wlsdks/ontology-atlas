@@ -3,13 +3,13 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { modeKeepsGate } from '@/features/acp-session/model/session-choices/mode-safety';
+import { modeKeepsGate } from '@/features/agent-talk/model/session-choices/mode-safety';
 
 /**
  * A mode that lets writes go unasked is the person's own to choose, in the program: Atlas offers none, and says so in
  * the chat where one is turned on there.
  */
-const TALK = readFileSync(join(import.meta.dirname, '..', '..', '..', 'src/features/acp-session/model/talk/use-talk-session.ts'), 'utf8');
+const TALK = readFileSync(join(import.meta.dirname, '..', '..', '..', 'src/features/agent-talk/model/talk/use-talk-session.ts'), 'utf8');
 
 describe('modes that let writes go unasked', () => {
   it('are told from those that ask, by the names the programs give them', () => {

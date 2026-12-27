@@ -46,7 +46,7 @@ export function useWorkRunCopy(
   place: WorkRunPlace = 'stage',
 ): WorkRunCopy {
   const t = useTranslations('library.check');
-  const tChat = useTranslations('acpChat');
+  const tChat = useTranslations('agentTalk');
   const agent = run.agent;
   const read = run.readCount;
   const onCard = place === 'card';

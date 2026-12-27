@@ -1,5 +1,5 @@
 import { useDocumentDraftScope } from "@/entities/vault-session";
-import type { TalkDoors } from "@/widgets/acp-chat-panel";
+import type { TalkDoors } from "@/widgets/agent-talk-panel";
 import type { useTopologyAuthoring } from "../authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../use-topology-canvas-focus";
 import type { useTopologyIndexPresentation } from "../index-panel/use-topology-index-presentation";
@@ -27,7 +27,7 @@ interface Options {
   analysisMode: import("@/views/home/model/route-state/url-state").TopologyAnalysisMode;
   selectedSlug: string | null;
   topologyIndexPresentation: Pick<ReturnType<typeof useTopologyIndexPresentation>, "agentDockRequestedOpen" | "renderedIndexState">;
-  homeWorkbenchController: Pick<TalkDoors, "acpDockFrameOpen">;
+  homeWorkbenchController: Pick<TalkDoors, "talkDockFrameOpen">;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
     | "nodeBody"
@@ -65,7 +65,7 @@ export function useTopologyInspectorState({
   } = topologyCanvasFocus;
   const { ontologyInsight, handoffSource, selectedOntologyNode, changedSlugs, vault, documentLost, documentGone } = topologyVaultReadModel;
   const { nodeBody, nodeEditTarget, saveNodeExplanation, meaningEditorState, meaningEditorSource, createNodeOpen, edgePanelOpen } = topologyAuthoring;
-  const { acpDockFrameOpen } = homeWorkbenchController;
+  const { talkDockFrameOpen } = homeWorkbenchController;
   const { agentDockRequestedOpen, renderedIndexState } = topologyIndexPresentation;
 
   const handleSetPathSource = useCallback(
@@ -186,7 +186,7 @@ export function useTopologyInspectorState({
   );
   const nodePopoverVisible =
     selectedNodeFocusActive &&
-    !acpDockFrameOpen &&
+    !talkDockFrameOpen &&
     !selectedRelationActive &&
     !createNodeOpen &&
     !nodePopoverDismissed;
@@ -212,7 +212,7 @@ export function useTopologyInspectorState({
   }, [detailCloseButtonRef, detailKeyboardTargetRef, panelDatasheetModel?.nodeId, panelOpen]);
   // A dismissed panel leaves the selection but frees the rail, so the tiles come back.
   const selectedNodeOwnsRightRail =
-    selectedNodeFocusActive && !nodePopoverDismissed && !acpDockFrameOpen;
+    selectedNodeFocusActive && !nodePopoverDismissed && !talkDockFrameOpen;
   // The connection card stands where the node inspector does, beside an open dock too, so the
   // right-rail tiles and activity chip step aside.
   const selectedEdgeOwnsRightRail = edgePanelOpen;

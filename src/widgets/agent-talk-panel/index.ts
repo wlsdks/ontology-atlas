@@ -1,8 +1,8 @@
-export { AcpChatPanel } from './ui/AcpChatPanel';
-export type { AcpMapIntent } from '@/features/acp-session';
+export { AgentTalkPanel } from './ui/AgentTalkPanel';
+export type { TalkMapIntent } from '@/features/agent-talk';
 export { CHAT_OPENED_WIKI } from './ui/chat-markdown/ChatLink';
-export type { AcpChatPanelProps, FolderTalk, AcpOntologyRelationPreview, AcpSessionTold, AnswerFold } from './ui/chat-panel/chat-panel-props';
-export { AcpChatPanelKeeper } from './ui/AcpChatPanelKeeper';
+export type { AgentTalkPanelProps, FolderTalk, TalkOntologyRelationPreview, TalkSessionTold, AnswerFold } from './ui/chat-panel/chat-panel-props';
+export { AgentTalkPanelKeeper } from './ui/AgentTalkPanelKeeper';
 export { mapConversationKey } from './model/map-conversation';
 export { useIsHeldBack } from './ui/KeptPanelSeat';
 export { LeftCommands } from './ui/LeftCommands';
@@ -22,7 +22,7 @@ export {
 } from './model/answer-turn/answer-turns';
 export { folderAgents, useFolderAgents, useLeftCommand, type FolderAgents, type LeftCommand } from './model/answer-turn/folder-agents';
 export { unverifiedKeepKey, useUnverifiedConversation, useUnverifiedDockProps } from './model/answer-turn/use-unverified-conversation';
-export { AcpChatResizeHandle } from './ui/AcpChatResizeHandle';
+export { AgentTalkPanelResizeHandle } from './ui/AgentTalkPanelResizeHandle';
 export { isDockLent, useIsDockLent, useLendsItsDock } from './model/app-talk/unattended-dock';
 export { AgentDockFrame } from './ui/AgentDockFrame';
 export { pageDocks, useDockedConversation, usePageDock, type PageDock } from './model/app-talk/page-dock';

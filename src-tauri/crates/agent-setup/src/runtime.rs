@@ -16,7 +16,7 @@ use tauri::{Emitter, Manager};
 pub fn acp_detect_runtimes(
     app: tauri::AppHandle,
     probe_login: Option<bool>,
-) -> Result<Vec<crate::detection::AcpRuntimeStatus>, String> {
+) -> Result<Vec<crate::detection::AgentRuntimeStatus>, String> {
     actor_kit::blocking::in_place(|| {
         with_programs_here(&app_data_dir(&app)?, |search| {
             Ok(crate::detection::detect_for_app(
@@ -31,7 +31,7 @@ pub fn acp_detect_runtimes(
 /// actual line as `note`, never an invented percentage.
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct AcpInstallProgress {
+pub struct AgentInstallProgress {
     runtime_id: String,
     /// The screen owns the wording.
     job: &'static str,
@@ -45,17 +45,17 @@ pub struct AcpInstallProgress {
 
 /// Contract with the TS side: a wrong payload key discards every event silently,
 /// so the test pins the serialized keys.
-const ACP_INSTALL_PROGRESS_EVENT: &str = "acp-install://progress";
+const AGENT_INSTALL_PROGRESS_EVENT: &str = "agent-install://progress";
 
 /// The settings sheet unmounts when closed and one-shot `done` would be missed, so the
 /// process that owns the install keeps the last state per tool.
 #[derive(Default)]
-pub struct AcpInstallProgressState {
+pub struct AgentInstallProgressState {
     /// Per tool, or one install overwrites another's completion.
-    last: Mutex<HashMap<String, AcpInstallProgress>>,
+    last: Mutex<HashMap<String, AgentInstallProgress>>,
 }
 
-impl AcpInstallProgress {
+impl AgentInstallProgress {
     fn at_stage(runtime_id: &str, job: &'static str, stage: &'static str) -> Self {
         Self {
             runtime_id: runtime_id.to_string(),
@@ -75,14 +75,14 @@ fn now_ms() -> u64 {
         .cast_unsigned()
 }
 
-fn send_install_progress(app: &tauri::AppHandle, payload: AcpInstallProgress) {
+fn send_install_progress(app: &tauri::AppHandle, payload: AgentInstallProgress) {
     // Record first, or a screen asking right after the event reads a stale value.
-    if let Some(state) = app.try_state::<AcpInstallProgressState>()
+    if let Some(state) = app.try_state::<AgentInstallProgressState>()
         && let Ok(mut last) = state.last.lock()
     {
         last.insert(payload.runtime_id.clone(), payload.clone());
     }
-    let _ = app.emit(ACP_INSTALL_PROGRESS_EVENT, payload);
+    let _ = app.emit(AGENT_INSTALL_PROGRESS_EVENT, payload);
 }
 
 /// The screen asks once on remount so a completion is not missed.
@@ -90,8 +90,8 @@ fn send_install_progress(app: &tauri::AppHandle, payload: AcpInstallProgress) {
 pub fn acp_install_progress(
     app: tauri::AppHandle,
     runtime_id: String,
-) -> Option<AcpInstallProgress> {
-    let state = app.try_state::<AcpInstallProgressState>()?;
+) -> Option<AgentInstallProgress> {
+    let state = app.try_state::<AgentInstallProgressState>()?;
     let last = state.last.lock().ok()?;
     last.get(&runtime_id).cloned()
 }
@@ -108,9 +108,9 @@ pub fn acp_node_plan() -> Option<String> {
 pub fn acp_install_node(app: tauri::AppHandle, runtime_id: String) -> Result<(), String> {
     actor_kit::blocking::in_place_to_the_end(|| {
         let app_data = app_data_dir(&app)?;
-        let at_stage = |stage| AcpInstallProgress::at_stage(&runtime_id, "node", stage);
+        let at_stage = |stage| AgentInstallProgress::at_stage(&runtime_id, "node", stage);
         let report = |stage: &'static str, received: Option<u64>, total: Option<u64>| {
-            let progress = AcpInstallProgress {
+            let progress = AgentInstallProgress {
                 received,
                 total,
                 ..at_stage(stage)
@@ -168,11 +168,11 @@ pub fn acp_install_cli(app: tauri::AppHandle, runtime_id: String) -> Result<(), 
             .env("PATH", &child_path)
             .stdin(Stdio::null());
 
-        let at_stage = |stage| AcpInstallProgress::at_stage(&runtime_id, "cli", stage);
+        let at_stage = |stage| AgentInstallProgress::at_stage(&runtime_id, "cli", stage);
         send_install_progress(&app, at_stage("installing"));
         // The tool's own lines are pushed as they come, never invented percentages.
         let line = |text: &str| {
-            let progress = AcpInstallProgress {
+            let progress = AgentInstallProgress {
                 note: Some(text.to_string()),
                 ..at_stage("installing")
             };
@@ -185,18 +185,18 @@ pub fn acp_install_cli(app: tauri::AppHandle, runtime_id: String) -> Result<(), 
 }
 
 #[cfg(test)]
-mod acp_install_progress_tests {
+mod agent_install_progress_tests {
     use super::*;
 
     // `rename_all = "camelCase"` is the contract: the screen
-    // (`src/features/acp-doctor/model/acp-doctor.ts`) filters by `payload.runtimeId`, and a
+    // (`src/features/agent-install/model/agent-install.ts`) filters by `payload.runtimeId`, and a
     // wrong key discards every event silently.
     #[test]
     fn progress_payload_uses_the_keys_the_screen_reads() {
-        let json = serde_json::to_value(AcpInstallProgress {
+        let json = serde_json::to_value(AgentInstallProgress {
             received: Some(26_043_779),
             total: Some(52_087_559),
-            ..AcpInstallProgress::at_stage("claude-acp", "node", "downloading")
+            ..AgentInstallProgress::at_stage("claude-acp", "node", "downloading")
         })
         .expect("progress payload should serialize");
 
@@ -226,11 +226,11 @@ mod acp_install_progress_tests {
     /// listening to nothing, with no error on either side.
     #[test]
     fn progress_event_name_matches_the_listener() {
-        let listen = format!("listen<AcpInstallProgress>('{ACP_INSTALL_PROGRESS_EVENT}'");
+        let listen = format!("listen<AgentInstallProgress>('{AGENT_INSTALL_PROGRESS_EVENT}'");
         assert!(
-            include_str!("../../../../src/features/acp-doctor/model/acp-doctor.ts")
+            include_str!("../../../../src/features/agent-install/model/agent-install.ts")
                 .contains(&listen),
-            "the page listens for {ACP_INSTALL_PROGRESS_EVENT}"
+            "the page listens for {AGENT_INSTALL_PROGRESS_EVENT}"
         );
     }
 }

@@ -6,7 +6,7 @@ import type { splitTask } from './meaning-units';
 
 /** The task the person gave the agent: its first paragraph, and the rest behind a disclosure. */
 export function TaskReviewTask({ task }: { task: ReturnType<typeof splitTask> }) {
-  const t = useTranslations('acpChat.permission');
+  const t = useTranslations('agentTalk.permission');
   const restLines = task.rest ? task.rest.split('\n').filter((line) => line.trim().length > 0).length : 0;
   return (
     <div data-testid="task-review-task" className="grid gap-1">

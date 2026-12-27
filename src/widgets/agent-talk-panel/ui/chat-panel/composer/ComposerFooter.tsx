@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { History, SquarePen } from 'lucide-react';
 
-import { modeCopyKey } from '@/features/acp-session';
+import { modeCopyKey } from '@/features/agent-talk';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { cn } from '@/shared/lib/cn';
 import { firstPress } from '@/shared/lib/first-press';
@@ -60,7 +60,7 @@ export function ChoicesRow({ t, choices, busy, toolIsPicker, onChooseMode }: {
   };
   return (
     <div
-      data-testid="acp-chat-choices"
+      data-testid="talk-choices"
       className="flex min-w-0 items-center gap-0.5"
     >
       <Select
@@ -70,7 +70,7 @@ export function ChoicesRow({ t, choices, busy, toolIsPicker, onChooseMode }: {
         placeholder={t('mode')}
         onChange={choose}
         options={modeOptions}
-        data-testid="acp-chat-mode"
+        data-testid="talk-mode"
         quiet
         className={cn(PICKER_MIN_WIDTH_CLASS, PICKER_MAX_WIDTH_CLASS, 'shrink', yieldsWhileBusy)}
       />
@@ -151,7 +151,7 @@ export function ComposerFooter({
       onChange={onPickTool}
       options={toolPicker}
       groups={toolPickerGroups}
-      data-testid="acp-chat-runtime"
+      data-testid="talk-runtime"
       quiet
       className={cn(
         PICKER_MIN_WIDTH_CLASS,
@@ -163,21 +163,21 @@ export function ComposerFooter({
   );
   return (
     <div
-      data-testid="acp-chat-footer"
+      data-testid="talk-footer"
       className="mt-2 flex min-w-0 items-center gap-1"
     >
       <span
-        data-testid="acp-chat-pickers"
+        data-testid="talk-pickers"
         className="-m-0.5 flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden p-0.5"
       >
         {isAtRest && says !== null && toolIsPicker && !isPickerElsewhere ? picker : null}
         {says !== null ? (
-          <span data-testid="acp-chat-says" aria-live="polite" className="min-w-0 truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{says}</span>
+          <span data-testid="talk-says" aria-live="polite" className="min-w-0 truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{says}</span>
         ) : isPickerElsewhere ? null : toolIsPicker ? (
           picker
         ) : (
           <span
-            data-testid="acp-chat-runtime-label"
+            data-testid="talk-runtime-label"
             className={cn(
               'hidden min-w-0 truncate text-label leading-label text-[color:var(--color-text-tertiary)] @min-[286px]/composer:inline',
               TOOL_GIVES_WAY_FIRST_CLASS,
@@ -188,7 +188,7 @@ export function ComposerFooter({
         )}
         {says === null && contextLabel ? (
           <span
-            data-testid="acp-chat-context"
+            data-testid="talk-context"
             className={badgeClass({
               shape: 'micro',
               className: 'min-w-0 shrink truncate bg-[color:var(--color-overlay-2)] text-[color:var(--color-text-tertiary)]',
@@ -200,24 +200,24 @@ export function ComposerFooter({
         {says === null ? choicesRow : null}
       </span>
       <span
-        data-testid="acp-chat-session-actions"
+        data-testid="talk-session-actions"
         className="flex min-w-0 items-center gap-1"
       >
         {says === null && footerStatus ? (
           <span
-            data-acp-status-badge={footerStatus}
+            data-talk-status-badge={footerStatus}
             className={cn(
               'min-w-0 items-center gap-1 text-label leading-label',
               footerStatus === 'ready' ? 'hidden @min-[286px]/composer:flex' : 'flex',
               busy ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]',
             )}
           >
-            <span data-testid="acp-status-words" className="min-w-0 truncate">
+            <span data-testid="talk-status-words" className="min-w-0 truncate">
               {/* Only the state is announced; the time beside it ticks every second. */}
               <span aria-live="polite">
                 {t(`status.${footerStatus}`)}
               </span>
-              {turnElapsedLabel ? <> <span data-testid="acp-turn-elapsed" className="tabular-nums">· {turnElapsedLabel}</span></> : null}
+              {turnElapsedLabel ? <> <span data-testid="talk-turn-elapsed" className="tabular-nums">· {turnElapsedLabel}</span></> : null}
             </span>
           </span>
         ) : null}
@@ -228,7 +228,7 @@ export function ComposerFooter({
                 className={sessionButtonStandDown}
                 size="lg"
                 label={t('history')}
-                data-testid="acp-chat-history"
+                data-testid="talk-history"
                 aria-expanded={historyOpen}
                 onClick={firstPress(onToggleHistory)}
               >
@@ -245,7 +245,7 @@ export function ComposerFooter({
               className={sessionButtonStandDown}
               size="lg"
               label={t('newChat')}
-              data-testid="acp-chat-new"
+              data-testid="talk-new"
               disabled={displayStatus === 'starting'}
               onClick={firstPress(onNewChat)}
             >
@@ -253,17 +253,17 @@ export function ComposerFooter({
             </IconButton>
           </Tooltip>
         </TooltipProvider>}
-        <span data-testid="acp-chat-send-group" className="flex shrink-0 items-center gap-1">
+        <span data-testid="talk-send-group" className="flex shrink-0 items-center gap-1">
         {busy ? (
-          <ComposerStop label={t('stop')} testId="acp-chat-stop" onStop={onStop} />
+          <ComposerStop label={t('stop')} testId="talk-stop" onStop={onStop} />
         ) : connecting ? (
-          <ComposerStop label={t('stop')} testId="acp-chat-stop-connecting" onStop={onStopConnecting} />
+          <ComposerStop label={t('stop')} testId="talk-stop-connecting" onStop={onStopConnecting} />
         ) : null}
 
         <ComposerSend
           label={t('send')}
           hint={folderHeld ? t('sendWhenFree') : displayStatus === 'starting' ? t('sendWhenReady') : displayStatus === 'stopped' ? t('sendWhenStopped') : t('send')}
-          testId="acp-chat-send"
+          testId="talk-send"
           isDisabled={sendDisabled}
           onSend={onSend}
         />

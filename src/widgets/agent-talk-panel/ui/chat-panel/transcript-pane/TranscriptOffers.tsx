@@ -1,6 +1,6 @@
 import { Presentation } from 'lucide-react';
 
-import type { ChatSuggestion } from '@/features/acp-session';
+import type { ChatSuggestion } from '@/features/agent-talk';
 import { RowButton, Surface } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -42,7 +42,7 @@ export function TranscriptOffers({
         open={presentationTrace !== null && !presentationVisible}
         origin="bottom center"
         aria-label={t('presentation.open')}
-        data-testid="acp-presentation-offer"
+        data-testid="talk-presentation-offer"
         className="mt-4"
       >
         <RowButton
@@ -51,7 +51,7 @@ export function TranscriptOffers({
           hoverInk="strong"
           hoverSurface="lift"
           hoverBorder="strong"
-          data-testid="acp-presentation-open"
+          data-testid="talk-presentation-open"
           className="w-full gap-3 text-left"
           onClick={openPresentation}
         >
@@ -73,7 +73,7 @@ export function TranscriptOffers({
         open={presentationBlocked !== null && !presentationVisible}
         origin="bottom center"
         role="status"
-        data-testid="acp-presentation-blocked"
+        data-testid="talk-presentation-blocked"
         className="mt-1"
       >
         <p className="text-label leading-prose text-[color:var(--color-text-tertiary)]">
@@ -86,13 +86,13 @@ export function TranscriptOffers({
         as="section"
         open={showPostTurnSuggestions}
         origin="top center"
-        data-testid="acp-chat-post-turn-suggestions"
+        data-testid="talk-post-turn-suggestions"
         className="mt-4"
       >
         <SuggestionRows
           t={t}
           heading={t('suggest.followUpHeading')}
-          testId="acp-chat-post-turn-suggestion-rows"
+          testId="talk-post-turn-suggestion-rows"
           centered={false}
           items={postTurnSuggestionsHeld}
           canSend={canSend}

@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { TURN_SILENCE_LIMIT_MS } from '@/features/acp-session/model/turn-liveness';
+import { TURN_SILENCE_LIMIT_MS } from '@/features/agent-talk/model/turn-liveness';
 
 import { useTurnSilence } from './use-turn-timing';
 

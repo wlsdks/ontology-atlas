@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { ALLOW_ONCE, REFUSE, requestOf } from '@/features/acp-session/model/talk/ask-of-talk';
-import { runningOptionOf } from '@/features/acp-session/model/permissions/running-answer';
+import { ALLOW_ONCE, REFUSE, requestOf } from '@/features/agent-talk/model/talk/ask-of-talk';
+import { runningOptionOf } from '@/features/agent-talk/model/permissions/running-answer';
 import type { OpenAsk, Wanted } from '@/shared/contract/task-asks';
 
 /**

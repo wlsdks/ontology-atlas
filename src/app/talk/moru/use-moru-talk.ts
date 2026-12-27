@@ -8,7 +8,7 @@ import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import type { TurnErrorCode } from '@/shared/lib/llm-connection/agent-turn-protocol';
 import { useWholeCommands } from '@/shared/lib/work-status/use-whole-commands';
 import { useAgentMarks } from '@/widgets/ontology-map';
-import type { AcpSessionTold } from '@/widgets/acp-chat-panel';
+import type { TalkSessionTold } from '@/widgets/agent-talk-panel';
 import { useBuiltInEnd } from '@/widgets/vault-agent-panel';
 
 import { moruTold, moruToldOf } from './moru-told';
@@ -81,7 +81,7 @@ export function useMoruOfPageDock({ folder, conversation, told: session, isDrawn
   folder: string;
   conversation: string | null;
   /** Null once its panel is gone, and undefined before it told anything. */
-  told: AcpSessionTold | null | undefined;
+  told: TalkSessionTold | null | undefined;
   isDrawn: boolean;
 }): MoruTalk {
   const store = moruToldOf(conversation);

@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { PANEL_MOVE_MS } from '@/shared/config/agent/agent-panel';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { keepSlide, slideX, slidBy, slideOf } from '@/shared/motion/slide';
-import type { PanelMove, PanelPress, TalkScreens } from '@/widgets/acp-chat-panel';
+import type { PanelMove, PanelPress, TalkScreens } from '@/widgets/agent-talk-panel';
 
 const REDUCED_FADE_MS = 120;
 

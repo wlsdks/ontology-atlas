@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PendingPermission } from '@/features/acp-session';
+import type { PendingPermission } from '@/features/agent-talk';
 
 import { askSummaryOf } from './ask-summary';
 

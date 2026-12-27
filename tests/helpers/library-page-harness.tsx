@@ -23,10 +23,10 @@ import { applyFirstRunSeen } from '@/shared/lib/preferences/first-run-seen';
 import { librarySearch, type LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
 import { LibraryFolderMirror, LibraryRoundsProvider } from '@/views/library';
-import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel';
-import { keptPanels } from '@/widgets/acp-chat-panel/model/kept-panels';
+import { AgentTalkPanelKeeper } from '@/widgets/agent-talk-panel';
+import { keptPanels } from '@/widgets/agent-talk-panel/model/kept-panels';
 import { useMatch } from '@tanstack/react-router';
-import { detectAcpRuntimes } from '@/shared/lib/agent-chat/tauri-acp';
+import { detectAgentRuntimes } from '@/shared/lib/agent-chat/agent-runtimes';
 import { WorkRunSeat } from '@/features/work-run/ui/WorkRunSeat';
 import enMessages from '../../messages/en.json';
 import koMessages from '../../messages/ko.json';
@@ -51,13 +51,13 @@ vi.mock('@/shared/lib/scheduling/delays', async (original) => {
   return { ...delays, holdFor: (onEnd: () => void) => delays.holdFor(onEnd, 0) } satisfies typeof delays;
 });
 /* jsdom runs no transition, so the dock is never told its width has settled and would wait out the stand-in each time. */
-vi.mock('@/widgets/acp-chat-panel/model/dock-settle', async (original) => ({
-  ...(await original<typeof import('@/widgets/acp-chat-panel/model/dock-settle')>()),
+vi.mock('@/widgets/agent-talk-panel/model/dock-settle', async (original) => ({
+  ...(await original<typeof import('@/widgets/agent-talk-panel/model/dock-settle')>()),
   DOCK_SETTLE_FALLBACK_MS: 0,
 }));
 
 /* The person's own Claude Code runs in a terminal; here it is the stand-in of the bridge that is open. */
-vi.mock('@/features/acp-session/model/talk/page-talk-wire', async () => {
+vi.mock('@/features/agent-talk/model/talk/page-talk-wire', async () => {
   const { wireTo } = await import('./talk-through-standin');
   return { pageTalkWire: wireTo(() => current!.claude.wire) };
 });
@@ -238,7 +238,7 @@ export async function openLibrary({ address = '/en/library/', storage = {}, firs
   const bridge = createLibraryBridge({ root: `${LIBRARY_VAULT_ROOT} ${opened}`, ...options });
   current = bridge;
   // A fresh launch asks this computer's agents again; the app reuses a login check for a minute.
-  await detectAcpRuntimes({ probeLogin: true, force: true });
+  await detectAgentRuntimes({ probeLogin: true, force: true });
   if (vectorChoice) localStorage.setItem(VECTOR_CHOICE_KEY, JSON.stringify({ [bridge.root]: vectorChoice }));
   const read = await openHeldFolder(bridge);
   const ownSaves = new Map<string, number>();
@@ -251,7 +251,7 @@ export async function openLibrary({ address = '/en/library/', storage = {}, firs
           <ToastProvider notificationsLabel="Notifications">
             <TooltipProvider delayDuration={0}>
               <Folder initial={initial} bridge={bridge} read={read} ownSaves={ownSaves}>
-                <AcpChatPanelKeeper />
+                <AgentTalkPanelKeeper />
                 <LibraryRoundsProvider>
                   <LibraryFolderMirror />
                   <Screen search={search} />
@@ -330,19 +330,19 @@ export async function sentTimes(bridge: LibraryBridge, command: string, count: n
 /** The Library's agent conversation, opened from its door, ready for a question. */
 export async function openConversation() {
   press(await screen.findByTestId('library-open-conversation'));
-  const chat = await screen.findByTestId('acp-chat-panel');
-  await waitFor(() => expect(chat).toHaveAttribute('data-acp-status', 'ready'));
+  const chat = await screen.findByTestId('agent-talk-panel');
+  await waitFor(() => expect(chat).toHaveAttribute('data-talk-status', 'ready'));
   return chat;
 }
 
 /** Sends `question` in the open conversation and waits for the agent to take it. */
 export async function ask(bridge: LibraryBridge, question: string) {
-  const chat = screen.getByTestId('acp-chat-panel');
+  const chat = screen.getByTestId('agent-talk-panel');
   const prompts = bridge.requests.length;
   fireEvent.change(within(chat).getByRole('textbox'), { target: { value: question } });
-  press(screen.getByTestId('acp-chat-send'));
+  press(screen.getByTestId('talk-send'));
   await waitFor(() => expect(bridge.requests).toHaveLength(prompts + 1));
-  await waitFor(() => expect(chat).toHaveAttribute('data-acp-status', 'thinking'));
+  await waitFor(() => expect(chat).toHaveAttribute('data-talk-status', 'thinking'));
 }
 
 /** The files under `folder/` the folder holds now. */

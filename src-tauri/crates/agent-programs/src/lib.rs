@@ -24,7 +24,8 @@ pub use tool::Tool;
 /// An agent program Atlas knows.
 #[derive(Debug, Clone, Copy)]
 pub struct Program {
-    /// Its name in the registry of the protocol.
+    /// `claude-acp` or `codex-acp`: the names of the protocol that Atlas left. Folders, kept talks and
+    /// `acp-work.jsonl` on people's disks hold them, so they stay.
     pub id: &'static str,
     /// As a person knows it.
     pub name: &'static str,

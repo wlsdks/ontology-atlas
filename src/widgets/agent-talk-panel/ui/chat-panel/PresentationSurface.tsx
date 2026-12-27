@@ -2,10 +2,10 @@ import type { ComponentProps } from 'react';
 
 import { Surface } from '@/shared/ui';
 
-import { AcpPresentationPanel } from '../AcpPresentationPanel';
+import { TalkPresentationPanel } from '../TalkPresentationPanel';
 import type { ChatT } from './chat-panel-props';
 
-type PanelProps = ComponentProps<typeof AcpPresentationPanel>;
+type PanelProps = ComponentProps<typeof TalkPresentationPanel>;
 
 interface PresentationSurfaceProps {
   t: ChatT;
@@ -37,10 +37,10 @@ export function PresentationSurface({
       motion="overlay"
       role="region"
       aria-label={t('presentation.ariaLabel')}
-      data-testid="acp-presentation-surface"
+      data-testid="talk-presentation-surface"
       className="absolute inset-0 flex min-h-0 flex-col bg-[color:var(--color-canvas)]"
     >
-      <AcpPresentationPanel
+      <TalkPresentationPanel
         // Visible implies a ready trace; during exit useHeldValue keeps it until Surface unmounts this.
         trace={trace!}
         activeIndex={Math.min(activeIndex, (trace?.scenes.length ?? 1) - 1)}

@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 
-import { hasTalk } from "@/features/acp-session";
+import { hasTalk } from "@/features/agent-talk";
 import { useRememberedTool } from "./use-remembered-tool";
 import { useVaultServers } from "./use-vault-servers";
-import { onAcpRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
-import { beforeAsked, detectAcpRuntimes, opensAsChat, signedInFirst, type AcpRuntimeStatus } from "@/shared/lib/agent-chat/tauri-acp";
+import { onAgentRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
+import { beforeAsked, detectAgentRuntimes, opensAsChat, signedInFirst, type AgentRuntimeStatus } from "@/shared/lib/agent-chat/agent-runtimes";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { readAgentDefaults, usableDefault } from "@/shared/lib/preferences/agent-default-preferences";
 
@@ -21,7 +21,7 @@ export interface VaultAgentRuntime {
 export type VaultAgentRoute = "checking" | "agent" | "unavailable";
 
 export function selectVaultAgentRuntimes(
-  runtimes: readonly AcpRuntimeStatus[] | null | undefined,
+  runtimes: readonly AgentRuntimeStatus[] | null | undefined,
 ): VaultAgentRuntime[] {
   return signedInFirst(runtimes ?? [])
     .filter(
@@ -63,7 +63,7 @@ export function resolveVaultAgentRoute({
 }
 
 /**
- * The guarded ACP runtime a screen can dock a conversation to, read one way for every screen. It
+ * The guarded agent runtime a screen can dock a conversation to, read one way for every screen. It
  * lives in this widget because a feature-level hook would need a new edge in `same-layer-cross-import-ratchet`.
  */
 export function useVaultAgentRuntime(
@@ -89,7 +89,7 @@ export function useVaultAgentRuntime(
 
   useEffect(() => {
     let cancelled = false;
-    const apply = (list: Awaited<ReturnType<typeof detectAcpRuntimes>>) => {
+    const apply = (list: Awaited<ReturnType<typeof detectAgentRuntimes>>) => {
       if (cancelled) return;
       const usable = selectVaultAgentRuntimes(list);
       setRuntimes(usable);
@@ -97,18 +97,18 @@ export function useVaultAgentRuntime(
         scannedRuntimeId(usable, current, readAgentDefaults().conversation.runtime),
       );
     };
-    void detectAcpRuntimes()
+    void detectAgentRuntimes()
       .then((fast) => {
         apply(fast && beforeAsked(fast));
-        return detectAcpRuntimes({ probeLogin: true });
+        return detectAgentRuntimes({ probeLogin: true });
       })
       .then(apply)
       .catch(() => apply(null))
       .finally(() => {
         if (!cancelled) setRuntimeCheckComplete(true);
       });
-    const stopListening = onAcpRuntimesChanged(() => {
-      void detectAcpRuntimes({ probeLogin: true, force: true }).then(apply, (error: unknown) => {
+    const stopListening = onAgentRuntimesChanged(() => {
+      void detectAgentRuntimes({ probeLogin: true, force: true }).then(apply, (error: unknown) => {
         // The agents already found stand.
         reportWebviewError("unhandledrejection", error);
       });

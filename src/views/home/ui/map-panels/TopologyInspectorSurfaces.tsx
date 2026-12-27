@@ -1,4 +1,4 @@
-import type { TalkRuntimes } from "@/widgets/acp-chat-panel";
+import type { TalkRuntimes } from "@/widgets/agent-talk-panel";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../../model/use-topology-canvas-focus";
@@ -58,7 +58,7 @@ interface TopologyInspectorSurfacesProps {
   tEditProvenance: ReturnType<typeof useTranslations<"editProvenance">>;
   tSummaryFreshness: ReturnType<typeof useTranslations<"summaryFreshness">>;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "handleEnterRealm">;
-  acpRuntimeController: Pick<TalkRuntimes, "acpPresentationVisible">;
+  agentRuntimeController: Pick<TalkRuntimes, "talkPresentationVisible">;
   topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "askAgentAboutSelectedNode">;
   topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "canvasSelectedGraphNode" | "resolvedRealmSlug">;
   topologySourceActions: Pick<
@@ -160,7 +160,7 @@ export function TopologyInspectorSurfaces({
   topologyPreferences, topologyAuthoring, topologyKeyboard, topologyNavigationActions,
   topologyInspectorState, topologyCanvasFocus, topologyVaultReadModel, topologySourceReadiness,
   topologySourceActions, topologyGraphProjection, topologyAgentOrchestration,
-  acpRuntimeController, topologyRouteControls, topologyExplorationLenses, topologyCreateIntent,
+  agentRuntimeController, topologyRouteControls, topologyExplorationLenses, topologyCreateIntent,
   codeReaderRoom
 }: TopologyInspectorSurfacesProps) {
   const { drawerProject } = topologyExplorationLenses;
@@ -209,7 +209,7 @@ export function TopologyInspectorSurfaces({
   } = topologySourceActions;
   const { canvasSelectedGraphNode, resolvedRealmSlug } = topologyGraphProjection;
   const { askAgentAboutSelectedNode } = topologyAgentOrchestration;
-  const { acpPresentationVisible } = acpRuntimeController;
+  const { talkPresentationVisible } = agentRuntimeController;
   const { handleEnterRealm } = topologyRouteControls;
   const editorHolder = panelDatasheetModel && panelDatasheetModel.nodeId === meaningEditorSource?.id ? holderOf(panelDatasheetModel.groups) : null;
   const panelShown = Boolean(!featurePanelOpen && nodePanelMounted && panelDatasheetModel);
@@ -542,7 +542,7 @@ export function TopologyInspectorSurfaces({
               unreadableDocument={unreadableDocument ? docsVaultAddress({ slug: unreadableDocument, via: buildTopologyReturnMarker(panelDatasheetModel.nodeId) }) : null}
               deleteConcept={conceptWritable ? { referrers: deleteReferrers, left: deleteLeft, onDelete: deleteConcept } : undefined}
               onAskAgent={() => askAgentAboutSelectedNode(changedEvidence)}
-              suppressPrimaryAction={acpPresentationVisible}
+              suppressPrimaryAction={talkPresentationVisible}
               onClose={handleDatasheetClose}
               projectSource={projectSource.view}
               projectSourceLoading={projectSource.loading}

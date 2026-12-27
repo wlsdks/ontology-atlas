@@ -1,6 +1,6 @@
 import { useTranslations } from 'use-intl';
 
-import type { PendingPermission } from '@/features/acp-session';
+import type { PendingPermission } from '@/features/agent-talk';
 import { cn } from '@/shared/lib/cn';
 import { firstPress } from '@/shared/lib/first-press';
 import { FeedbackGlyph } from '@/shared/motion/status-glyphs/FeedbackGlyph';
@@ -48,12 +48,12 @@ export function PermissionDecisions({
   words?: { allow: string; reject: string };
   resolve: PendingPermission['resolve'];
 }) {
-  const t = useTranslations('acpChat.permission');
+  const t = useTranslations('agentTalk.permission');
   const { answered, outcome, failed, settled, receiptReady, answerWith, showReceipt } = answer;
   const receipt = (
     <p
       key="answered"
-      data-testid="acp-permission-answered"
+      data-testid="talk-permission-answered"
       data-answer={answered ?? undefined}
       data-feedback={outcome ?? 'idle'}
       className="ai-row-swap flex min-h-10 items-center gap-2 text-body leading-body text-[color:var(--color-text-secondary)]"
@@ -64,7 +64,7 @@ export function PermissionDecisions({
   );
   return (
     <div
-      data-testid="acp-permission-decisions"
+      data-testid="talk-permission-decisions"
       className={cn('grid shrink-0 gap-2', (taskBound || offer) && 'border-t border-[color:var(--color-divider)] pt-3')}
     >
       {taskBound && meaningAuthority !== 'unknown' ? (
@@ -115,7 +115,7 @@ export function PermissionDecisions({
           <Button
             variant="outline"
             className="w-full"
-            data-testid="acp-permission-reject"
+            data-testid="talk-permission-reject"
             onClick={firstPress(() => answerWith('reject', () => resolve(rejectOnce?.optionId ?? null)))}
           >
             {words?.reject ?? t('reject')}
@@ -123,7 +123,7 @@ export function PermissionDecisions({
           <Button
             variant="primary"
             className="w-full"
-            data-testid="acp-permission-allow"
+            data-testid="talk-permission-allow"
             aria-describedby={taskBound ? `${legendId}-allow` : undefined}
             disabled={allowDisabled}
             onClick={firstPress(() => answerWith('allow', () => resolve(allowOnce?.optionId ?? null)))}

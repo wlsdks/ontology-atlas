@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AcpEvent } from '@/features/acp-session';
+import type { TalkEvent } from '@/features/agent-talk';
 
 import { sourcesReadInTurn } from './sources-read';
 
 const ROOT = '/Users/me/acme';
 const SENT = ['sources/a.md', 'sources/b.md', 'sources/c.md'];
 
-const read = (rawInput: unknown, status = 'completed', toolKind = 'read'): AcpEvent => ({ kind: 'tool', id: String(Math.random()), title: 'Read', toolKind, status, rawInput });
+const read = (rawInput: unknown, status = 'completed', toolKind = 'read'): TalkEvent => ({ kind: 'tool', id: String(Math.random()), title: 'Read', toolKind, status, rawInput });
 
-const EVENTS: AcpEvent[] = [
+const EVENTS: TalkEvent[] = [
   read({ file_path: `${ROOT}/sources/a.md` }),
   read({ server: 'files', tool: 'read_file', arguments: { path: 'sources/c.md' } }),
   read({ file_path: `${ROOT}/sources/b.md` }, 'failed'),

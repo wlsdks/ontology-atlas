@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { hasTalk, rememberedTool } from '@/features/acp-session';
+import { hasTalk, rememberedTool } from '@/features/agent-talk';
 import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
-import { detectAcpRuntimes, type AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
+import { detectAgentRuntimes, type AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
 import { preferredConversationRuntime, useAgentDefaults } from '@/shared/lib/preferences/agent-default-preferences';
 
 export interface NamedAgent {
@@ -15,7 +15,7 @@ export interface NamedAgent {
  * without a sign-in check knows no tool as `ready`, so there an unknown sign-in is let through; after
  * the check only `ready` is, as in the map's conversation.
  */
-function sendable(runtimes: readonly AcpRuntimeStatus[] | null, checked: boolean): NamedAgent[] {
+function sendable(runtimes: readonly AgentRuntimeStatus[] | null, checked: boolean): NamedAgent[] {
   return (runtimes ?? [])
     .filter(
       ({ id, state, verified }) =>
@@ -24,7 +24,7 @@ function sendable(runtimes: readonly AcpRuntimeStatus[] | null, checked: boolean
     .map(({ id, label }) => ({ id, label }));
 }
 
-const signedIn = () => detectAcpRuntimes({ probeLogin: true }).then((list) => sendable(list, true), () => []);
+const signedIn = () => detectAgentRuntimes({ probeLogin: true }).then((list) => sendable(list, true), () => []);
 
 /**
  * The one agent a button names and its press sends to: the folder's kept tool, then the default,
@@ -47,7 +47,7 @@ export function useNamedAgent(vaultRoot: string): {
     const apply = (list: NamedAgent[]) => {
       if (!cancelled) setAgents(list);
     };
-    void detectAcpRuntimes()
+    void detectAgentRuntimes()
       .then((list) => {
         // An empty quick scan says nothing yet: the sign-in check may still find one.
         const found = sendable(list, false);

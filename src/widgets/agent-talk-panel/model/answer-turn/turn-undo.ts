@@ -1,4 +1,4 @@
-import type { AcpEvent } from '@/features/acp-session';
+import type { TalkEvent } from '@/features/agent-talk';
 import { allUndone, NOT_LISTED, undoGroups } from '@/features/agent-undo';
 import {
   announceUndoChanges,
@@ -17,14 +17,14 @@ export const UNDO_CLOSE_LIMIT_MS = 10_000;
 
 const NO_UNDO: ReadonlySet<string> = new Set(['undo-unavailable', 'talk-no-undo']);
 /** Whether the turn said it has no undo behind it. */
-const saysNoUndo = (events: readonly AcpEvent[]) => events.some((event) => event.kind === 'notice' && NO_UNDO.has(event.text));
+const saysNoUndo = (events: readonly TalkEvent[]) => events.some((event) => event.kind === 'notice' && NO_UNDO.has(event.text));
 
 /**
  * Resolves once the store has recorded what the turn wrote: true, or false for a turn without an
  * undo. The turn's end is told before that record closes, so this must be called while the end is
  * being told: a later call could miss the announcement.
  */
-export function undoRecordClosed(conversationId: string, events: readonly AcpEvent[]): Promise<boolean> {
+export function undoRecordClosed(conversationId: string, events: readonly TalkEvent[]): Promise<boolean> {
   if (!isAgentUndoAvailable() || saysNoUndo(events)) return Promise.resolve(false);
   return new Promise((resolve) => {
     const settle = () => {

@@ -32,9 +32,9 @@ vi.mock('use-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key:
 
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 
-import type { UseAcpSessionOptions } from '../held-session';
+import type { UseTalkSessionOptions } from '../held-session';
 import { forgetRememberedChoices } from '../session-choices/remembered-choices';
-import { AGENT_EXITED } from '../trouble/acp-trouble';
+import { AGENT_EXITED } from '../trouble/talk-trouble';
 import { ALLOW_ONCE } from './ask-of-talk';
 import { openTalks } from './past-talks';
 import { CANNOT_GO_ON, RUNS_ELSEWHERE, type TalkOpened } from './talk-contract';
@@ -44,15 +44,15 @@ const ROOT = '/work/lamps';
 const write = (file = 'notes/a.md'): Wanted => ({ kind: 'write', file, text: 'one', others: [] });
 type Rows = ReturnType<typeof useTalkSession>['events'];
 
-async function panel(options: Partial<UseAcpSessionOptions> = {}, talk = standinTalk()) {
-  const props = { runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, undoableTurns: true, rememberChoices: true, ...options } as UseAcpSessionOptions;
+async function panel(options: Partial<UseTalkSessionOptions> = {}, talk = standinTalk()) {
+  const props = { runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, undoableTurns: true, rememberChoices: true, ...options } as UseTalkSessionOptions;
   const hook = renderHook(() => useTalkSession(props, talk.wire));
   await act(async () => hook.result.current.start());
   return { talk, hook, now: () => hook.result.current };
 }
 
 /** The first message: it opens the terminal, and its turn begins. */
-async function working(options: Partial<UseAcpSessionOptions> = {}, text = 'Write it down') {
+async function working(options: Partial<UseTalkSessionOptions> = {}, text = 'Write it down') {
   const shown = await panel(options);
   let sent!: Promise<boolean>;
   await act(async () => { sent = shown.now().send(text); });
@@ -108,7 +108,7 @@ describe('a conversation over the talk', () => {
     let isRead!: () => void;
     const captureTaskBaseline = () => new Promise<null>((resolve) => { isRead = () => resolve(null); });
     const { result, rerender } = renderHook((turnReadOnly: () => boolean) =>
-      useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, captureTaskBaseline, turnReadOnly } as unknown as UseAcpSessionOptions, talk.wire), { initialProps: () => false });
+      useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, captureTaskBaseline, turnReadOnly } as unknown as UseTalkSessionOptions, talk.wire), { initialProps: () => false });
     await act(async () => result.current.start());
     await act(async () => { void result.current.send('Map the code'); });
     rerender(() => false);
@@ -119,7 +119,7 @@ describe('a conversation over the talk', () => {
   it('is ready where the panel was taken away and put back before the end of the last one was over', async () => {
     const talk = standinTalk();
     const { result } = renderHook(() => {
-      const session = useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT } as UseAcpSessionOptions, talk.wire);
+      const session = useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT } as UseTalkSessionOptions, talk.wire);
       const { start } = session;
       useEffect(() => void start(), [start]);
       return session;
@@ -409,7 +409,7 @@ describe('a write', () => {
     expect(undo.copies, 'Atlas takes the copy, and the page none').toBe(0);
   });
 
-  it.each<[string, Partial<UseAcpSessionOptions>, Wanted?]>([
+  it.each<[string, Partial<UseTalkSessionOptions>, Wanted?]>([
     ['the setting applies such writes', {}],
     ['the turn only answers', { turnReadOnly: () => true }],
     ['it only reads', {}, { kind: 'tool', name: 'Read', fields: [] }],
@@ -529,7 +529,7 @@ describe('a write', () => {
 
 describe('what a message lets the agent do', () => {
   type Limits = { limit: string; limitOfTalk: string };
-  it.each<[string, Partial<UseAcpSessionOptions>, Limits]>([
+  it.each<[string, Partial<UseTalkSessionOptions>, Limits]>([
     ['goes by the person’s own settings', {}, { limit: 'follows', limitOfTalk: 'follows' }],
     ['asks before each write where the screen is set so', { asksEachWrite: true }, { limit: 'follows', limitOfTalk: 'asks-each-write' }],
     ['asks before each write of a turn that only answers', { turnAsksEachWrite: () => true }, { limit: 'asks-each-write', limitOfTalk: 'follows' }],
@@ -900,7 +900,7 @@ describe('a conversation of before', () => {
     talk.keep('c-3', {});
     let read = () => {};
     talk.next.show = new Promise((resolve) => { read = resolve; });
-    const { result } = renderHook(() => useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, resumeLatest: true } as UseAcpSessionOptions, talk.wire));
+    const { result } = renderHook(() => useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, resumeLatest: true } as UseTalkSessionOptions, talk.wire));
     let starts!: Promise<void>;
     await act(async () => { starts = result.current.start(); });
     await waitFor(() => expect(talk.did.shown).toEqual(['c-3']));
@@ -930,7 +930,7 @@ describe('a conversation of before', () => {
     const waits = new Promise<void>((resolve) => { goOn = resolve; });
     const { show } = talk.wire;
     talk.wire.show = async (...of) => { await waits; return show(...of); };
-    const hook = renderHook(() => useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, resumeLatest: true } as UseAcpSessionOptions, talk.wire));
+    const hook = renderHook(() => useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, resumeLatest: true } as UseTalkSessionOptions, talk.wire));
     await act(async () => { void hook.result.current.start(); });
     expect(hook.result.current.talk!.isRejoining).toBe(true);
     await act(async () => { void hook.result.current.switchSession(null); });
@@ -968,7 +968,7 @@ describe('a conversation of before', () => {
       const waits = new Promise<void>((resolve) => { goOn = resolve; });
       const { list } = talk.wire;
       talk.wire.list = async (of) => { await waits; return list(of); };
-      const props = { runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, resumeLatest: true } as UseAcpSessionOptions;
+      const props = { runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, resumeLatest: true } as UseTalkSessionOptions;
       const { result } = renderHook(() => useTalkSession(props, talk.wire));
       await act(async () => { void result.current.start(); });
       await act(async () => { void result.current.switchSession(null); });
@@ -1037,7 +1037,7 @@ describe('a conversation of before', () => {
     const talk = standinTalk();
     talk.keep('c-5', { lines: [one.line], turns: [one.turn] });
     const { result } = renderHook(() => {
-      const session = useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, resumeLatest: true } as UseAcpSessionOptions, talk.wire);
+      const session = useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, resumeLatest: true } as UseTalkSessionOptions, talk.wire);
       const { start } = session;
       useEffect(() => void start(), [start]);
       return session;

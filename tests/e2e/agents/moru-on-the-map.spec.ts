@@ -5,12 +5,12 @@ import { fakeOperations } from '../fake-operations';
 import { waitForAnimationsDone, waitForBoxStill, waitFrames } from '../settle';
 import { agentTurnFolder, mcp, openAgentTurnMap, type AgentTurnMap } from './agent-turn-on-map';
 
-const words = koMessages.acpChat.permission;
+const words = koMessages.agentTalk.permission;
 const SPOT = { x: 760, y: 420 };
 
 const openMap = (page: Page): Promise<AgentTurnMap> => openAgentTurnMap(page, { files: agentTurnFolder(), locale: 'ko', width: 1040, height: 720 });
 const him = (page: Page) => page.getByTestId('moru');
-const panel = (page: Page) => page.getByTestId('acp-chat-panel');
+const panel = (page: Page) => page.getByTestId('agent-talk-panel');
 const hide = (page: Page) => page.getByTestId('analysis-workbench-close').click();
 const box = async (page: Page) => (await him(page).boundingBox())!;
 interface Box { x: number; y: number; width: number; height: number }
@@ -263,7 +263,7 @@ test('hiding ends nothing that runs', async ({ page }) => {
   const after = (await map.harness.snapshot(page)).calls.slice(before).map(({ method }) => method);
   expect(after.filter((method) => /cancel|close|stop/.test(method))).toEqual([]);
   await him(page).click();
-  await expect(panel(page)).toHaveAttribute('data-acp-status', 'thinking');
+  await expect(panel(page)).toHaveAttribute('data-talk-status', 'thinking');
 });
 
 test('while the command is read the card offers nothing, and its answers take no press as they come', async ({ page }) => {

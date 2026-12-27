@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { installAgentCli, installManagedNode, isTerminalInstallStage, lastInstallProgress, listenInstallProgress, type AcpInstallProgress } from '@/features/acp-doctor';
-import { onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import { installAgentCli, installManagedNode, isTerminalInstallStage, lastInstallProgress, listenInstallProgress, type AgentInstallProgress } from '@/features/agent-install';
+import { onAgentRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { holdPage } from '@/shared/lib/desktop-shell/closed-window';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
@@ -23,7 +23,7 @@ export function useAgentInstalls(watched: readonly string[], onInstalled: () => 
   const onInstalledRef = useLatestRef(onInstalled);
 
   const follow = useCallback(
-    (progress: AcpInstallProgress) => {
+    (progress: AgentInstallProgress) => {
       const id = progress.runtimeId;
       if (own.current.has(id) || (progress.job !== 'cli' && progress.job !== 'node')) return;
       if (!isTerminalInstallStage(progress.stage)) set(id, { is: 'installing' });
@@ -59,7 +59,7 @@ export function useAgentInstalls(watched: readonly string[], onInstalled: () => 
   }, [follow, ids]);
 
   // Looking again is a new answer about every agent, so an old failure ends with it.
-  useEffect(() => onAcpRuntimesChanged(() => setInstalls((last) => new Map([...last].filter(([, install]) => install.is !== 'failed')))), []);
+  useEffect(() => onAgentRuntimesChanged(() => setInstalls((last) => new Map([...last].filter(([, install]) => install.is !== 'failed')))), []);
 
   /** `withNode` gets Node.js into the app's folder first, for a computer that has no npm. */
   const install = useCallback(

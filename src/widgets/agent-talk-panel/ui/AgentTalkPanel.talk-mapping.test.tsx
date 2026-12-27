@@ -7,8 +7,8 @@ import { workRuns } from '@/features/work-run';
 import { folderHolder } from '@/shared/lib/agent-chat/folder-holds';
 
 import { keptPanels } from '../model/kept-panels';
-import { AcpChatPanel } from './AcpChatPanel';
-import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
+import { AgentTalkPanel } from './AgentTalkPanel';
+import { AgentTalkPanelKeeper } from './AgentTalkPanelKeeper';
 
 /** The project note's line as the agent leaves it on disk, read at each request's end. */
 const vault = vi.hoisted(() => ({ uncovered: 96 }));
@@ -39,7 +39,7 @@ vi.mock('@/entities/vault-session', async (original) => {
 const MAP = 'map:/vault:claude-acp';
 async function mapConversation() {
   const claude = newClaude();
-  render(<><AcpChatPanelKeeper /><AcpChatPanel resumeLatest={false} keepKey={MAP} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" /></>);
+  render(<><AgentTalkPanelKeeper /><AgentTalkPanel resumeLatest={false} keepKey={MAP} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" /></>);
   await stands('ready');
   return claude;
 }
@@ -89,7 +89,7 @@ it('gives its place to a permission card where no run goes on, and stands again 
   await say(claude, 'Tidy up.');
   expect(row()).not.toBeNull();
   await inTalk(() => claude.talk.ask('a', { kind: 'command', command: 'rm -rf build', description: null, inBackground: false, limitMs: null, others: [] }));
-  const reject = await screen.findByTestId('acp-permission-reject');
+  const reject = await screen.findByTestId('talk-permission-reject');
   expect(row()).toBeNull();
   fireEvent.click(reject);
   expect(await screen.findByTestId('mapping-run-row')).toBeInTheDocument();

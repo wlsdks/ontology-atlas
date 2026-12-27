@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 
 import {
-  deriveAcpMapIntent,
-  deriveAcpTurnActivity,
-  deriveAcpTurnToolActivity,
-  type AcpEvent,
-  type AcpMapIntent,
-  type AcpTurnActivity,
-  type AcpTurnToolActivity,
-} from '@/features/acp-session';
+  deriveTalkMapIntent,
+  deriveTalkTurnActivity,
+  deriveTalkTurnToolActivity,
+  type TalkEvent,
+  type TalkMapIntent,
+  type TalkTurnActivity,
+  type TalkTurnToolActivity,
+} from '@/features/agent-talk';
 
 import { EMPTY_KNOWN_SLUGS } from '../empty-known-names';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
-import type { AcpSessionTold, SessionState } from '../chat-panel-props';
+import type { TalkSessionTold, SessionState } from '../chat-panel-props';
 
 interface TurnReportsOptions {
   status: SessionState['status'];
@@ -23,11 +23,11 @@ interface TurnReportsOptions {
   error: SessionState['error'];
   knownSlugs?: ReadonlySet<string>;
   observedTerminalToolIdsRef: RefObject<Set<string>>;
-  emitTerminalTool: (event: AcpEvent) => void;
-  onTurnActivityChange?: (activity: AcpTurnActivity | null) => void;
-  onTurnToolActivityChange?: (activity: AcpTurnToolActivity | null) => void;
-  onSessionTold?: (told: AcpSessionTold | null) => void;
-  onMapIntent?: (intent: AcpMapIntent) => void;
+  emitTerminalTool: (event: TalkEvent) => void;
+  onTurnActivityChange?: (activity: TalkTurnActivity | null) => void;
+  onTurnToolActivityChange?: (activity: TalkTurnToolActivity | null) => void;
+  onSessionTold?: (told: TalkSessionTold | null) => void;
+  onMapIntent?: (intent: TalkMapIntent) => void;
 }
 
 export function useTurnReports({
@@ -50,7 +50,7 @@ export function useTurnReports({
   }, [tell, status, events, pending, sessionId, error]);
   useEffect(() => () => tell.current?.(null), [tell]);
   const turnActivity = useMemo(
-    () => deriveAcpTurnActivity(status, events, pending, knownSlugs ?? EMPTY_KNOWN_SLUGS),
+    () => deriveTalkTurnActivity(status, events, pending, knownSlugs ?? EMPTY_KNOWN_SLUGS),
     [status, events, pending, knownSlugs],
   );
   const turnState = turnActivity?.state ?? null;
@@ -76,7 +76,7 @@ export function useTurnReports({
     [onTurnActivityChange],
   );
   const turnToolActivity = useMemo(
-    () => deriveAcpTurnToolActivity(status, events, pending),
+    () => deriveTalkTurnToolActivity(status, events, pending),
     [status, events, pending],
   );
   const turnToolId = turnToolActivity?.id ?? null;
@@ -120,7 +120,7 @@ export function useTurnReports({
       return;
     }
     const terminalTools = events.filter(
-      (event): event is Extract<AcpEvent, { kind: 'tool' }> =>
+      (event): event is Extract<TalkEvent, { kind: 'tool' }> =>
         event.kind === 'tool' && ['completed', 'failed', 'cancelled'].includes(event.status),
     );
     if (status !== 'thinking') {
@@ -130,7 +130,7 @@ export function useTurnReports({
     terminalTools.forEach(emitTerminalTool);
   }, [events, emitTerminalTool, status, observedTerminalToolIdsRef]);
   const mapIntent = useMemo(
-    () => deriveAcpMapIntent(events, knownSlugs ?? EMPTY_KNOWN_SLUGS),
+    () => deriveTalkMapIntent(events, knownSlugs ?? EMPTY_KNOWN_SLUGS),
     [events, knownSlugs],
   );
   const emittedMapIntentRef = useRef<string | null>(null);

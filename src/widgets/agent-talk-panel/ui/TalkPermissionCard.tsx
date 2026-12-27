@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { commandShownOf, permissionShapeOf, proposedEditOf, spelledOut, titleIsCommand, undrawnArgumentsOf } from '@/features/acp-session';
+import { commandShownOf, permissionShapeOf, proposedEditOf, spelledOut, titleIsCommand, undrawnArgumentsOf } from '@/features/agent-talk';
 import {
   fieldNameKey,
   ontologyChangeHeadline,
@@ -11,7 +11,7 @@ import { buildOntologyChangeSet, useRelationVocabulary, type OntologyChangeSet }
 
 import { cn } from '@/shared/lib/cn';
 import { PlanText } from '@/shared/ui/chat-markdown/plan-text';
-import type { PendingPermission } from '@/features/acp-session';
+import type { PendingPermission } from '@/features/agent-talk';
 import type { TaskMeaningReviewController } from '../model/use-task-meaning-review';
 import { PermissionChange } from './chat-panel/permission/PermissionChange';
 import { PermissionArguments, PermissionCommand } from './chat-panel/permission/PermissionCommand';
@@ -30,7 +30,7 @@ import { useTaskReviewState } from './chat-panel/permission/task-review/use-task
 import { usePermissionAnswer } from './chat-panel/permission/use-permission-answer';
 import { useScrollEdgeFade } from './chat-panel/permission/use-scroll-edge-fade';
 
-export function AcpPermissionCard({
+export function TalkPermissionCard({
   pending,
   changeSet: providedChangeSet,
   activeItemIndex,
@@ -49,10 +49,10 @@ export function AcpPermissionCard({
   activeItemIndex?: number;
   onActiveItemChange?: (index: number) => void;
 }) {
-  const t = useTranslations('acpChat.permission');
+  const t = useTranslations('agentTalk.permission');
   const tChange = useTranslations('ontologyChangeReview');
   const relationName = useRelationVocabulary();
-  const tTalk = useTranslations('acpChat.talk');
+  const tTalk = useTranslations('agentTalk.talk');
   const { request, resolve } = pending;
   const plan = request.onlyPerson === 'plan' && typeof request.rawInput.plan === 'string' ? request.rawInput.plan : null;
   const { lostAnswers = 0 } = pending;
@@ -150,9 +150,9 @@ export function AcpPermissionCard({
     <>
       <section
         role="alertdialog"
-        aria-labelledby="acp-permission-title"
-        aria-describedby="acp-permission-body"
-        data-testid="acp-permission-card"
+        aria-labelledby="talk-permission-title"
+        aria-describedby="talk-permission-body"
+        data-testid="talk-permission-card"
         data-answered={settled ? answered : undefined}
         inert={settled ? true : undefined}
         className={cn(
@@ -167,7 +167,7 @@ export function AcpPermissionCard({
         {/* Scrolls only where the header leaves the question no room; the answers stay under it either way. */}
         <div
           ref={questionRef}
-          data-testid="acp-permission-question"
+          data-testid="talk-permission-question"
           onScroll={measureQuestion}
           style={questionMask ? { maskImage: questionMask, WebkitMaskImage: questionMask } : undefined}
           className="atlas-scroll-quiet -m-1 flex min-h-0 shrink flex-col gap-3 overflow-y-auto p-1"
@@ -191,7 +191,7 @@ export function AcpPermissionCard({
 
           <div
             ref={scrollRef}
-            data-testid="acp-permission-body-scroll"
+            data-testid="talk-permission-body-scroll"
             data-edge={edge.top || edge.bottom ? `${edge.top ? 'top' : ''}${edge.top && edge.bottom ? '-' : ''}${edge.bottom ? 'bottom' : ''}` : undefined}
             onScroll={measure}
             style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
@@ -224,7 +224,7 @@ export function AcpPermissionCard({
               <OntologyChangeReview changeSet={changeSet} activeItemIndex={activeItemIndex} onActiveItemChange={onActiveItemChange} />
             ) : askedSentence ? (
               <p
-                data-testid="acp-permission-ask"
+                data-testid="talk-permission-ask"
                 className="wrap-anywhere text-body leading-prose text-[color:var(--color-text-primary)]"
               >
                 {askedSentence}
@@ -232,14 +232,14 @@ export function AcpPermissionCard({
             ) : (
               <div className="grid gap-1 rounded-chip bg-[color:var(--color-overlay-1)] px-3 py-2.5">
                 <p
-                  data-testid="acp-permission-intent"
+                  data-testid="talk-permission-intent"
                   data-intent={intent}
                   className="text-label leading-label text-[color:var(--color-text-primary)]"
                 >
                   {t(`intent.${intent}`)}
                 </p>
                 {!ontologyWrite && statedOnly && request.title ? (
-                  <p data-testid="acp-permission-stated-title" className={cn('wrap-anywhere text-body leading-body text-[color:var(--color-text-secondary)]', commandShown && 'line-clamp-2')}>
+                  <p data-testid="talk-permission-stated-title" className={cn('wrap-anywhere text-body leading-body text-[color:var(--color-text-secondary)]', commandShown && 'line-clamp-2')}>
                     {shownTitle}
                   </p>
                 ) : null}
@@ -247,7 +247,7 @@ export function AcpPermissionCard({
                   targetPaths.map((path) => (
                     <p
                       key={path}
-                      data-testid="acp-permission-path"
+                      data-testid="talk-permission-path"
                       className="break-all font-mono text-label leading-label text-[color:var(--color-text-primary)]"
                     >
                       {path}
@@ -255,7 +255,7 @@ export function AcpPermissionCard({
                   ))
                 ) : titleSaysMore || !commandShown ? (
                   <p
-                    data-testid="acp-permission-request-title"
+                    data-testid="talk-permission-request-title"
                     className={cn('wrap-anywhere text-body leading-body text-[color:var(--color-text-secondary)]', commandShown && 'line-clamp-2')}
                   >
                     {shownTitle ?? t('unknownTarget')}
@@ -273,7 +273,7 @@ export function AcpPermissionCard({
 
             {(changeSet || askedSentence) && !ontologyWrite && request.filePath ? (
               <p
-                data-testid="acp-permission-path"
+                data-testid="talk-permission-path"
                 className="break-all rounded-chip bg-[color:var(--color-overlay-1)] px-3 py-2.5 font-mono text-label leading-label text-[color:var(--color-text-primary)]"
               >
                 {request.filePath}
@@ -281,7 +281,7 @@ export function AcpPermissionCard({
             ) : null}
 
             {pending.isOutsidePlace ? (
-              <p data-testid="acp-permission-outside-place" className="text-label leading-label text-[color:var(--color-text-secondary)]">{tTalk('outsidePlace')}</p>
+              <p data-testid="talk-permission-outside-place" className="text-label leading-label text-[color:var(--color-text-secondary)]">{tTalk('outsidePlace')}</p>
             ) : null}
             </div>
           </div>
@@ -290,7 +290,7 @@ export function AcpPermissionCard({
         {/* Keeps its line once everything is read, so scrolling to the end moves no answer. */}
         {(commandShown || sent.length > 0 || (edit && edit.changes.length > 0)) && (edge.top || edge.bottom || questionEdge.top || questionEdge.bottom) ? (
           <p
-            data-testid="acp-permission-command-goes-on"
+            data-testid="talk-permission-command-goes-on"
             className={cn('shrink-0 text-label leading-label text-[color:var(--color-status-warning)]', !edge.bottom && !questionEdge.bottom && 'invisible')}
           >
             {t(commandShown ? 'commandGoesOn' : isEditDrawn ? 'changeGoesOn' : sent.length > 0 ? 'requestGoesOn' : 'changeGoesOn')}

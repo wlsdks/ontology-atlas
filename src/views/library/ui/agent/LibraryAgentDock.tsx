@@ -12,7 +12,7 @@ import { focusWhenDrawn } from "@/shared/lib/focus-intent/focus-when-drawn";
 import { yieldToFrame } from "@/shared/lib/scheduling/yield-to-frame";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, Chip, Surface, Tooltip } from "@/shared/ui";
 import { TalkUnderHead } from "@/shared/ui/agent-dock/talk-head";
-import { AcpChatPanel, AcpChatResizeHandle, CHAT_OPENED_WIKI, useDockedConversation, useDockSettled, useLeaving, usePageDock, useReplacedRequest } from "@/widgets/acp-chat-panel";
+import { AgentTalkPanel, AgentTalkPanelResizeHandle, CHAT_OPENED_WIKI, useDockedConversation, useDockSettled, useLeaving, usePageDock, useReplacedRequest } from "@/widgets/agent-talk-panel";
 
 import { isDockColumn } from "../../lib/agent/dock-column";
 import { LIBRARY_HANDOFF_APPENDIX } from "../../lib/agent/library-handoff";
@@ -23,7 +23,7 @@ import type { LibraryAgentOpeningRequest } from "../../model/turns/library-turn-
 
 export type { LibraryAgentOpeningRequest };
 
-type AcpChatPanelProps = ComponentProps<typeof AcpChatPanel>;
+type AgentTalkPanelProps = ComponentProps<typeof AgentTalkPanel>;
 
 /** Where focus goes back to when the opener itself is gone: the Library's own conversation door. */
 const LIBRARY_CONVERSATION_DOOR = '[data-testid="library-open-conversation"]';
@@ -74,14 +74,14 @@ export function LibraryAgentDock({
   vaultRoot: string;
   mcpServers: unknown[];
   openingRequest: LibraryAgentOpeningRequest | null;
-  /** The turn whose answer is read outside the conversation; see `AcpChatPanel`'s `answerFold`. */
-  answerFold?: AcpChatPanelProps["answerFold"];
+  /** The turn whose answer is read outside the conversation; see `AgentTalkPanel`'s `answerFold`. */
+  answerFold?: AgentTalkPanelProps["answerFold"];
   knownSlugs: ReadonlySet<string>;
   onClose: () => void;
   /** What becomes of a request the agent has not taken; see `useLeaveLibraryRequest`. */
   requestHost?: LibraryRequestHost;
   /** Sees each turn start and hands back what to do when it ends; the wiki log hangs here. */
-  onTurnStarted?: AcpChatPanelProps["onTurnStarted"];
+  onTurnStarted?: AgentTalkPanelProps["onTurnStarted"];
   /** Files the last answer as a wiki page; null while there is no answer to file. */
   onFileAnswer?: (() => void) | null;
   /** Keeps the offer visible while its create-only write is pending. */
@@ -90,24 +90,24 @@ export function LibraryAgentDock({
   fileAnswerNote?: string | null;
   /** What the last request wrote that needs a look; see `WrittenPagesCheck`. */
   writtenPages?: ReactNode;
-  /** The doors an `auto-allowed` notice carries; see `AcpChatPanelProps.noticeActions`. */
-  noticeActions?: AcpChatPanelProps["noticeActions"];
+  /** The doors an `auto-allowed` notice carries; see `AgentTalkPanelProps.noticeActions`. */
+  noticeActions?: AgentTalkPanelProps["noticeActions"];
   /**
    * One turn's observable step and target, or `null` between turns; the page draws the resting state
    * from it while the dock is shut.
    */
-  onTurnActivityChange?: AcpChatPanelProps["onTurnActivityChange"];
-  /** Active structured ACP tool input for the graph activity bridge. */
-  onTurnToolActivityChange?: AcpChatPanelProps["onTurnToolActivityChange"];
-  /** Terminal ACP tool rows forwarded as they arrive, before a later turn cancellation can hide them. */
-  onTerminalToolObservation?: AcpChatPanelProps["onTerminalToolObservation"];
-  onTurnStopChange?: AcpChatPanelProps["onTurnStopChange"];
-  onTurnWorkChange?: AcpChatPanelProps["onTurnWorkChange"];
-  turnReadOnly?: AcpChatPanelProps["turnReadOnly"];
-  asksEachWrite?: AcpChatPanelProps["asksEachWrite"];
-  turnAsksEachWrite?: AcpChatPanelProps["turnAsksEachWrite"];
-  isOutsidePlace?: AcpChatPanelProps["isOutsidePlace"];
-  turnOutlivesScreen?: AcpChatPanelProps["turnOutlivesScreen"];
+  onTurnActivityChange?: AgentTalkPanelProps["onTurnActivityChange"];
+  /** Active structured tool input for the graph activity bridge. */
+  onTurnToolActivityChange?: AgentTalkPanelProps["onTurnToolActivityChange"];
+  /** Finished tool rows forwarded as they arrive, before a later turn cancellation can hide them. */
+  onTerminalToolObservation?: AgentTalkPanelProps["onTerminalToolObservation"];
+  onTurnStopChange?: AgentTalkPanelProps["onTurnStopChange"];
+  onTurnWorkChange?: AgentTalkPanelProps["onTurnWorkChange"];
+  turnReadOnly?: AgentTalkPanelProps["turnReadOnly"];
+  asksEachWrite?: AgentTalkPanelProps["asksEachWrite"];
+  turnAsksEachWrite?: AgentTalkPanelProps["turnAsksEachWrite"];
+  isOutsidePlace?: AgentTalkPanelProps["isOutsidePlace"];
+  turnOutlivesScreen?: AgentTalkPanelProps["turnOutlivesScreen"];
   /**
    * The page owns the width: `useChatWidth` keeps the in-flight drag locally, so a second copy lags.
    * The page publishes it as `--app-right-dock-width`.
@@ -123,7 +123,7 @@ export function LibraryAgentDock({
    */
   indexBeside?: boolean;
 }) {
-  const tChat = useTranslations("acpChat");
+  const tChat = useTranslations("agentTalk");
   const tLibrary = useTranslations("library");
   /*
    * Only the right-hand wall reads this gate: `--app-right-dock-width` is dropped the moment the dock
@@ -132,7 +132,7 @@ export function LibraryAgentDock({
   const presence = usePanelPresence(open);
   /*
    * Has this conversation stood up, apart from whether it is visible. Once true it stays true, and keeps
-   * `Surface` mounted through a close: deriving it from `open` would unmount the panel, stop its ACP
+   * `Surface` mounted through a close: deriving it from `open` would unmount the panel, stop its talk's
    * session and kill the turn a person left running.
    */
   const wanted = open || worksShut;
@@ -270,7 +270,7 @@ export function LibraryAgentDock({
 
   const keepKey = libraryConversationKey(vaultRoot, runtime.id);
   const onSessionTold = useDockedConversation(keepKey, vaultRoot);
-  const conversation: AcpChatPanelProps = {
+  const conversation: AgentTalkPanelProps = {
     parksTurns: "chosen",
     runtimeId: runtime.id,
     runtimeLabel: runtime.label,
@@ -336,7 +336,7 @@ export function LibraryAgentDock({
       {standing ? (
         <Surface
           /*
-           * Open for as long as the conversation stands, so the panel — and the ACP session
+           * Open for as long as the conversation stands, so the panel — and the talk's session
            * inside it — survives the close. The frame above owns the movement and the reach.
            */
           open={standing}
@@ -351,14 +351,14 @@ export function LibraryAgentDock({
           className={`${AGENT_DOCK_INSET_SURFACE_CLASS} left-3 flex min-h-0 w-auto shrink-0 flex-col gap-3 p-[var(--card-pad)] focus-visible:outline-none xl:left-auto xl:w-[calc(var(--library-agent-chat-width)-var(--chrome-inset))]`}
         >
           <div className="hidden xl:contents">
-            <AcpChatResizeHandle
+            <AgentTalkPanelResizeHandle
               width={chatWidth.width}
               onWidth={chatWidth.setWidth}
               onCommit={chatWidth.commitWidth}
             />
           </div>
-          <TalkUnderHead title={tChat("dockTitle")} name={tLibrary("title")} agent={runtime.label} isMoruHere={host !== null} closeLabel={host?.foldLabel ?? tChat("close")} onClose={host?.onFold ?? onClose} closeTestId="acp-dock-close">
-          {panelMounted ? <AcpChatPanel
+          <TalkUnderHead title={tChat("dockTitle")} name={tLibrary("title")} agent={runtime.label} isMoruHere={host !== null} closeLabel={host?.foldLabel ?? tChat("close")} onClose={host?.onFold ?? onClose} closeTestId="talk-dock-close">
+          {panelMounted ? <AgentTalkPanel
             key={runtime.id}
             keepKey={keepKey}
             {...conversation}

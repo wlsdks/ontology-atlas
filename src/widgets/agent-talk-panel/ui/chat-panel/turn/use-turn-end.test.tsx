@@ -1,11 +1,11 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { AcpEvent } from '@/features/acp-session';
+import type { TalkEvent } from '@/features/agent-talk';
 
 import { agentTextOfLastTurn, useTurnEnd } from './use-turn-end';
 
-const events: AcpEvent[] = [
+const events: TalkEvent[] = [
   { kind: 'user', id: 'u1', text: 'Fix it.' },
   { kind: 'agent', id: 'a1', text: 'Old.' },
   { kind: 'user', id: 'u2', text: 'Check it.' },

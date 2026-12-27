@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { ChatSuggestion } from '@/features/acp-session';
+import type { ChatSuggestion } from '@/features/agent-talk';
 
 import { useTranscriptSignals } from './use-transcript-signals';
 

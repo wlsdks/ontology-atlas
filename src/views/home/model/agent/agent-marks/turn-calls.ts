@@ -2,12 +2,12 @@ import {
   atlasCallIntent,
   parseAtlasToolCall,
   readToolPathArgument,
-  type AcpEvent,
+  type TalkEvent,
   type PendingPermission,
-} from '@/features/acp-session';
+} from '@/features/agent-talk';
 import type { AgentCall, AgentVerb } from '@/widgets/ontology-map';
 
-type ToolEvent = Extract<AcpEvent, { kind: 'tool' }>;
+type ToolEvent = Extract<TalkEvent, { kind: 'tool' }>;
 
 /** A tool call as the agent told it, before the folder says which concepts it is about. */
 export interface TurnCall {
@@ -101,7 +101,7 @@ function callOf(event: Pick<ToolEvent, 'id' | 'title' | 'toolKind' | 'status' | 
 }
 
 /** The tool rows of the last request, in the order they started; a row told again by a loaded conversation is history. */
-export function turnTools(events: readonly AcpEvent[]): ToolEvent[] {
+export function turnTools(events: readonly TalkEvent[]): ToolEvent[] {
   const from = events.findLastIndex((event) => event.kind === 'user');
   return events.slice(from + 1).filter((event): event is ToolEvent => event.kind === 'tool' && event.replayed !== true);
 }

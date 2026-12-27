@@ -1,6 +1,6 @@
 import { useTranslations } from 'use-intl';
 
-import type { PendingPermission } from '@/features/acp-session';
+import type { PendingPermission } from '@/features/agent-talk';
 import type { OntologyChangeSet } from '@/entities/knowledge-graph';
 
 import type { TaskMeaningReviewController } from '../../../../model/use-task-meaning-review';
@@ -48,7 +48,7 @@ export function TaskReview({
   canDefer: boolean;
   allowEffect: string;
 }) {
-  const t = useTranslations('acpChat.permission');
+  const t = useTranslations('agentTalk.permission');
   const task = splitTask(taskOrigin.outcome);
   return (
     <section data-testid="task-review" className="grid gap-4">

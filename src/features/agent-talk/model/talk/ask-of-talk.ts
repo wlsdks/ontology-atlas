@@ -1,18 +1,18 @@
 import type { AskedQuestion, Field, OpenAsk, Wanted } from '@/shared/contract/task-asks';
 
 import { atlasToolMode } from '../permissions/atlas-tool-policy';
-import { PATH_ARGUMENT_KEYS, type AcpPermissionRequest } from '../permissions/permission-request';
+import { PATH_ARGUMENT_KEYS, type TalkPermissionRequest } from '../permissions/permission-request';
 import { VAULT_MCP_SERVER_NAME } from '../runtime-wiring/vault-mcp-server';
 import { argumentOf, kindOfTool, pageToolName, wholePath } from './talk-tools';
 
 export const ALLOW_ONCE = 'allow-once';
 export const REFUSE = 'refuse';
 
-const YES_OR_NO: AcpPermissionRequest['options'] = [
+const YES_OR_NO: TalkPermissionRequest['options'] = [
   { optionId: ALLOW_ONCE, kind: 'allow_once', name: null },
   { optionId: REFUSE, kind: 'reject_once', name: null },
 ];
-const PICKS: AcpPermissionRequest['options'] = [
+const PICKS: TalkPermissionRequest['options'] = [
   { optionId: REFUSE, kind: 'reject_once', name: null },
 ];
 
@@ -41,7 +41,7 @@ function pathIn(input: Record<string, unknown>, folder: string): string | null {
 const TITLE_BY_KIND: Readonly<Record<string, string>> = { read: 'Read', edit: 'Edit' };
 
 /** What the card shows of a question of Claude Code's. */
-export function requestOf(ask: OpenAsk, { folder, sessionId }: { folder: string; sessionId: string }): AcpPermissionRequest {
+export function requestOf(ask: OpenAsk, { folder, sessionId }: { folder: string; sessionId: string }): TalkPermissionRequest {
   const { what } = ask;
   const common = { requestId: ask.id, sessionId, toolCallId: ask.step ?? ask.id, statedPaths: [] };
   if (what.kind === 'choice') {

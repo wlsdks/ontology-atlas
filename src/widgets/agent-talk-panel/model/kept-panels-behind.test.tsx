@@ -3,16 +3,16 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { leftCommandIn } from './answer-turn/folder-agents';
 import { drawnProps, folderBusyFor, isAwaitedOnShow, keptPanels, leftAtRest } from './kept-panels';
-import type { AcpChatPanelProps } from '../ui/chat-panel/chat-panel-props';
+import type { AgentTalkPanelProps } from '../ui/chat-panel/chat-panel-props';
 
 const TALK = 'map:/a:claude';
 const LIBRARY = 'library:/a';
-const props = (extra: Partial<AcpChatPanelProps> = {}): AcpChatPanelProps => ({ runtimeId: 'claude', runtimeLabel: 'Claude', vaultRoot: '/a', resumeLatest: true, ...extra });
+const props = (extra: Partial<AgentTalkPanelProps> = {}): AgentTalkPanelProps => ({ runtimeId: 'claude', runtimeLabel: 'Claude', vaultRoot: '/a', resumeLatest: true, ...extra });
 const talk = () => keptPanels.read().find((panel) => panel.key === TALK)!;
 
 afterEach(() => keptPanels.reset());
 
-function leaveTalk(extra: Partial<AcpChatPanelProps> = {}) {
+function leaveTalk(extra: Partial<AgentTalkPanelProps> = {}) {
   const node = keptPanels.seat(TALK, props({ onHoverSlug: vi.fn(), ...extra }));
   keptPanels.agentReporter(TALK)(true);
   return node;

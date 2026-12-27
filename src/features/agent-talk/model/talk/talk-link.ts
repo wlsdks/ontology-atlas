@@ -1,7 +1,7 @@
 import type { TalkChange, TalkView } from '@/shared/contract/task-asks';
 import { taken, withEarlier } from '@/shared/lib/agent-chat/talk/talk-view';
 
-import { TALK_LOST } from '../trouble/acp-trouble';
+import { TALK_LOST } from '../trouble/talk-trouble';
 import { openTalks } from './past-talks';
 import type { TurnBecame } from './standing-of-talk';
 import type { TalkOpened, TalkOpening, TalkWire } from './talk-contract';

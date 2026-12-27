@@ -1,4 +1,4 @@
-import { isWorkRow, nextEventId, type AcpEvent } from '../conversation/acp-events';
+import { isWorkRow, nextEventId, type TalkEvent } from '../conversation/talk-events';
 
 /**
  * Why an answer is not whole: the person or the app stopped its turn, the turn failed, the agent
@@ -19,11 +19,11 @@ const endedIn = new Map<string, EndedRequest[]>();
 
 const MARKS: ReadonlySet<string> = new Set(['turn-stopped', 'turn-stopped-before-answer', 'turn-failed', 'turn-ended-on-refusal', 'turn-cut-off']);
 
-const isMark = (event: AcpEvent | undefined) => event?.kind === 'notice' && MARKS.has(event.text);
+const isMark = (event: TalkEvent | undefined) => event?.kind === 'notice' && MARKS.has(event.text);
 
 export const earlyEnds = {
   /** Remembers that the turn of `requestId` ended before its answer did, for as long as the app runs. */
-  note(sessionId: string, events: readonly AcpEvent[], requestId: string, how: EndedEarly): void {
+  note(sessionId: string, events: readonly TalkEvent[], requestId: string, how: EndedEarly): void {
     const at = events.findIndex((event) => event.id === requestId);
     const asked = events[at];
     if (asked?.kind !== 'user') return;
@@ -38,25 +38,25 @@ export const earlyEnds = {
 };
 
 /** How the turn of the last request in `events` ended before its answer did; null when it did not. */
-export function howLastTurnEnded(sessionId: string | null, events: readonly AcpEvent[]): EndedEarly | null {
+export function howLastTurnEnded(sessionId: string | null, events: readonly TalkEvent[]): EndedEarly | null {
   const asked = events.findLast((event) => event.kind === 'user');
   if (sessionId === null || !asked) return null;
   const repeat = events.filter((event) => event.kind === 'user' && event.text === asked.text).length - 1;
   return (endedIn.get(sessionId) ?? []).find((request) => request.text === asked.text && request.repeat === repeat)?.how ?? null;
 }
 
-export const lastTurnEndedEarly = (sessionId: string | null, events: readonly AcpEvent[]): boolean => howLastTurnEnded(sessionId, events) !== null;
+export const lastTurnEndedEarly = (sessionId: string | null, events: readonly TalkEvent[]): boolean => howLastTurnEnded(sessionId, events) !== null;
 
-function markOf(how: EndedEarly, answered: boolean): AcpEvent {
+function markOf(how: EndedEarly, answered: boolean): TalkEvent {
   const text = how === 'failed' ? 'turn-failed' : how === 'refused' ? 'turn-ended-on-refusal' : how === 'cut-off' ? 'turn-cut-off' : answered ? 'turn-stopped' : 'turn-stopped-before-answer';
   return { kind: 'notice', id: nextEventId(), text };
 }
 
 /** `events` with a line under each answer that ended early; one already marked is left as it is. */
-export function withEndedEarlyMarks(sessionId: string, events: readonly AcpEvent[]): AcpEvent[] {
+export function withEndedEarlyMarks(sessionId: string, events: readonly TalkEvent[]): TalkEvent[] {
   const ended = endedIn.get(sessionId);
   if (!ended) return [...events];
-  const marked: AcpEvent[] = [];
+  const marked: TalkEvent[] = [];
   const repeats = new Map<string, number>();
   let how: EndedEarly | null = null;
   let answered = false;
@@ -81,6 +81,6 @@ export function withEndedEarlyMarks(sessionId: string, events: readonly AcpEvent
 }
 
 /** Which request the events are on: the last thing the person sent. Null when nothing was sent. */
-export function turnIdOf(events: readonly AcpEvent[]): string | null {
+export function turnIdOf(events: readonly TalkEvent[]): string | null {
   return events.findLast((event) => event.kind === 'user')?.id ?? null;
 }

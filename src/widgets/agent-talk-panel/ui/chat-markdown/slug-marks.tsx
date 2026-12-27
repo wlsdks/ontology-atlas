@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from 'react';
 
-import { linkSlugs } from '@/features/acp-session';
+import { linkSlugs } from '@/features/agent-talk';
 
 function markChildren(
   children: ReactNode,
@@ -15,7 +15,7 @@ function markChildren(
       'slug' in seg ? (
         <span
           key={`${key}-${i}`}
-          data-testid="acp-chat-slug"
+          data-testid="talk-slug"
           data-slug={seg.slug}
           className="cursor-default underline decoration-dotted decoration-[color:var(--color-border-strong)] underline-offset-2 hover:decoration-[color:var(--color-indigo-a46)]"
           onPointerEnter={() => onHoverSlug?.(seg.slug)}

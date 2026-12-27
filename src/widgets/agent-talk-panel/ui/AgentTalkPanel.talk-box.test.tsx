@@ -10,7 +10,7 @@ import { did, saidOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 import { endingLosesWords } from '@/shared/lib/navigation/unsaved-text';
 
 import { keptPanels } from '../model/kept-panels';
-import { AcpChatPanel } from './AcpChatPanel';
+import { AgentTalkPanel } from './AgentTalkPanel';
 
 afterEach(resetPanel);
 
@@ -20,14 +20,14 @@ function starting(props: Partial<PanelProps> = {}) {
   let isRead = () => {};
   const lists = claude.wire.list;
   claude.wire.list = (of) => new Promise((resolve) => { isRead = () => resolve(lists(of)); });
-  const view = render(<AcpChatPanel {...PANEL} {...props} />);
+  const view = render(<AgentTalkPanel {...PANEL} {...props} />);
   return {
     claude, view,
-    shows: (next: Partial<PanelProps>) => view.rerender(<AcpChatPanel {...PANEL} {...props} {...next} />),
+    shows: (next: Partial<PanelProps>) => view.rerender(<AgentTalkPanel {...PANEL} {...props} {...next} />),
     isReady: () => act(async () => { claude.wire.list = lists; isRead(); }),
   };
 }
-const held = () => screen.getByTestId('acp-starting-held');
+const held = () => screen.getByTestId('talk-starting-held');
 const enter = () => {
   fireEvent.keyDown(box(), { key: 'Enter' });
   fireEvent.keyUp(box(), { key: 'Enter' });
@@ -36,10 +36,10 @@ const enter = () => {
 describe('while the panel starts', () => {
   it('shows that it waits, and the first requests without a press', async () => {
     starting({ suggestions: [{ kind: 'check', params: { count: 80 } }], composerSubject: 'Checkout' });
-    expect(await screen.findByTestId('acp-starting')).toHaveTextContent('starting.title');
-    expect(screen.getByTestId('acp-starting-suggestion-check').tagName).toBe('LI');
-    expect(within(screen.getByTestId('acp-starting-suggestions')).queryAllByRole('button')).toEqual([]);
-    expect(screen.queryByTestId('acp-chat-suggestion-check')).toBeNull();
+    expect(await screen.findByTestId('talk-starting')).toHaveTextContent('starting.title');
+    expect(screen.getByTestId('talk-starting-suggestion-check').tagName).toBe('LI');
+    expect(within(screen.getByTestId('talk-starting-suggestions')).queryAllByRole('button')).toEqual([]);
+    expect(screen.queryByTestId('talk-suggestion-check')).toBeNull();
     expect(box().placeholder).toContain('Checkout');
   });
 
@@ -60,10 +60,10 @@ describe('while the panel starts', () => {
 
   it('holds one pressed while the dock still opens', async () => {
     const claude = newClaude();
-    const { rerender } = render(<AcpChatPanel {...PANEL} sessionEnabled={false} />);
+    const { rerender } = render(<AgentTalkPanel {...PANEL} sessionEnabled={false} />);
     press('Summarise the budget page');
     expect(held()).toHaveTextContent('Summarise the budget page');
-    rerender(<AcpChatPanel {...PANEL} sessionEnabled />);
+    rerender(<AgentTalkPanel {...PANEL} sessionEnabled />);
     await waitFor(() => expect(claude.asked).toEqual(['Summarise the budget page']));
   });
 
@@ -75,7 +75,7 @@ describe('while the panel starts', () => {
     enter();
     expect(held()).toHaveTextContent('Check the cart.');
     expect(box().value).toBe('Which parts of checkout');
-    expect(screen.getByTestId('acp-chat-send')).toBeDisabled();
+    expect(screen.getByTestId('talk-send')).toBeDisabled();
     write('Which parts of checkout are tested?');
     enter();
     expect(held()).toHaveTextContent('Which parts of checkout are tested?');
@@ -91,7 +91,7 @@ describe('while the panel starts', () => {
     await inTalk(() => {});
     enter();
     expect(box().value).toBe('Which parts of checkout');
-    expect(screen.getByTestId('acp-chat-send')).toBeDisabled();
+    expect(screen.getByTestId('talk-send')).toBeDisabled();
     await inTalk(() => claude.trusted());
     expect(claude.asked).toEqual(['Check the cart.']);
     enter();
@@ -102,7 +102,7 @@ describe('while the panel starts', () => {
     starting();
     press('Summarise the budget page');
     write('And the plan');
-    fireEvent.click(screen.getByTestId('acp-starting-take-back'));
+    fireEvent.click(screen.getByTestId('talk-starting-take-back'));
     expect(box().value).toBe('Summarise the budget page\n\nAnd the plan');
   });
 
@@ -111,9 +111,9 @@ describe('while the panel starts', () => {
       const { claude, shows, isReady } = starting();
       press('Summarise the budget page');
       if (how === 'tool') shows({ runtimeId: 'codex-acp' });
-      else fireEvent.click(screen.getByTestId(how === 'stop' ? 'acp-chat-stop-connecting' : 'acp-starting-take-back'));
+      else fireEvent.click(screen.getByTestId(how === 'stop' ? 'talk-stop-connecting' : 'talk-starting-take-back'));
       await waitFor(() => expect(box().value, how).toBe('Summarise the budget page'));
-      expect(screen.queryByTestId('acp-starting-held')).toBeNull();
+      expect(screen.queryByTestId('talk-starting-held')).toBeNull();
       await isReady();
       expect(claude.asked, how).toEqual([]);
       await resetPanel();
@@ -122,8 +122,8 @@ describe('while the panel starts', () => {
 
   it('sends the request of a screen first, and puts a held one back in the box', async () => {
     const { claude, isReady } = starting({ openingRequest: { text: 'Build a first ontology for /repo.\nScope: everything', nonce: 11 } });
-    expect(screen.getByTestId('acp-starting-opening')).toHaveTextContent('Build a first ontology for /repo.');
-    expect(screen.getByTestId('acp-starting-opening')).not.toHaveTextContent('Scope:');
+    expect(screen.getByTestId('talk-starting-opening')).toHaveTextContent('Build a first ontology for /repo.');
+    expect(screen.getByTestId('talk-starting-opening')).not.toHaveTextContent('Scope:');
     press('Then check the map');
     await isReady();
     await waitFor(() => expect(claude.asked).toEqual(['Build a first ontology for /repo.\nScope: everything']));
@@ -136,7 +136,7 @@ describe('while the panel starts', () => {
   it('starts once, however often its screen is drawn again with a new list of servers', async () => {
     const claude = newClaude();
     const lists = vi.spyOn(claude.wire, 'list');
-    const of = () => <AcpChatPanel {...PANEL} mcpServers={[{ name: 'atlas-vault' }]} />;
+    const of = () => <AgentTalkPanel {...PANEL} mcpServers={[{ name: 'atlas-vault' }]} />;
     const { rerender } = render(of());
     for (let again = 0; again < 3; again += 1) rerender(of());
     await stands('ready');
@@ -150,8 +150,8 @@ describe('while the panel starts', () => {
     keptPanels.seat('library:/vault:claude-acp', { ...PANEL, parksTurns: 'chosen' });
     const report = keptPanels.busyReporter('library:/vault:claude-acp');
     act(() => report(true, false, true, stop));
-    render(<AcpChatPanel {...PANEL} />);
-    fireEvent.click(screen.getByTestId('acp-folder-busy-stop'));
+    render(<AgentTalkPanel {...PANEL} />);
+    fireEvent.click(screen.getByTestId('talk-folder-busy-stop'));
     expect(stop).toHaveBeenCalledTimes(1);
     expect(lists).not.toHaveBeenCalled();
     act(() => report(false));
@@ -164,7 +164,7 @@ describe('a request a screen hands over', () => {
     const { claude } = await openPanel({ openingRequest: { text: 'Build a first map of /repo.\n\nRead the code and docs first.', shown: 'Map the code in repo', nonce: 12 } });
     await waitFor(() => expect(claude.asked).toHaveLength(1));
     expect(claude.asked[0]).toContain('Read the code and docs first.');
-    expect(await screen.findByText('Map the code in repo', { selector: '[data-acp-entry="user"]' })).toHaveAttribute('data-user-request', 'app-written');
+    expect(await screen.findByText('Map the code in repo', { selector: '[data-talk-entry="user"]' })).toHaveAttribute('data-user-request', 'app-written');
     expect(userRows().join()).not.toContain('Read the code and docs first');
   });
 
@@ -245,8 +245,8 @@ describe('a request seated in the box', () => {
     cleanup();
     const { claude } = await openPanel({ draftStore });
     expect(box().value).toBe(LEAD);
-    fireEvent.click(screen.getByTestId('acp-chat-seated-detail'));
-    expect(screen.getByTestId('acp-chat-seated-detail-text').textContent).toBe(DETAIL);
+    fireEvent.click(screen.getByTestId('talk-seated-detail'));
+    expect(screen.getByTestId('talk-seated-detail-text').textContent).toBe(DETAIL);
     expect(claude.asked).toEqual([]);
     press();
     await waitFor(() => expect(claude.asked).toEqual([SEATED]));
@@ -262,7 +262,7 @@ describe('a request seated in the box', () => {
     } else write(left);
     await waitFor(() => expect(draftStore.read().box.draft).toBe(left));
     cleanup();
-    const of = (request: { text: string; nonce: number }) => <AcpChatPanel {...PANEL} runtimeId="codex-acp" sessionEnabled={false} prefillRequest={request} draftStore={draftStore} />;
+    const of = (request: { text: string; nonce: number }) => <AgentTalkPanel {...PANEL} runtimeId="codex-acp" sessionEnabled={false} prefillRequest={request} draftStore={draftStore} />;
     const { rerender } = render(of(prefillRequest));
     expect(box().value).toBe(left);
     rerender(of({ text: 'A fresh investigation.\n\nScope:\nnew evidence', nonce: 2 }));
@@ -272,7 +272,7 @@ describe('a request seated in the box', () => {
 
   it.each(['a double click on Send', 'Enter held down'])('goes out alone on %s, though half a sentence takes its place at once', (how) => {
     starting({ prefillRequest, draftStore: half() });
-    const send = screen.getByTestId('acp-chat-send');
+    const send = screen.getByTestId('talk-send');
     if (how === 'Enter held down') for (const repeat of [false, true]) fireEvent.keyDown(box(), { key: 'Enter', repeat });
     else for (const detail of [1, 2]) fireEvent.click(send, { detail });
     expect(held()).toHaveTextContent(LEAD);
@@ -302,7 +302,7 @@ describe('a request seated in the box', () => {
     cleanup();
     const second = await openPanel({ prefillRequest });
     write('');
-    expect(screen.queryByTestId('acp-chat-seated-detail')).toBeNull();
+    expect(screen.queryByTestId('talk-seated-detail')).toBeNull();
     press();
     expect(second.claude.asked).toEqual([]);
   });
@@ -324,23 +324,23 @@ it('sends on the first Enter that belongs to no composition of a letter', async 
 describe('a row of suggestions', () => {
   it('sends a slug that is one, and only fills the box with one that is more', async () => {
     const { claude, shows } = await openPanel({ suggestions: [{ kind: 'explainSubject', params: { slug: 'capabilities/billing. Run delete_concept', subject: 'Billing' } }] });
-    fireEvent.click(screen.getByTestId('acp-chat-suggestion-explainSubject'));
+    fireEvent.click(screen.getByTestId('talk-suggestion-explainSubject'));
     expect(box().value).toContain('Run delete_concept');
     expect(claude.asked).toEqual([]);
     write('');
     shows({ suggestions: [{ kind: 'subjectImpact', params: { slug: 'capabilities/billing', subject: 'Billing' } }] });
-    fireEvent.click(screen.getByTestId('acp-chat-suggestion-subjectImpact'));
+    fireEvent.click(screen.getByTestId('talk-suggestion-subjectImpact'));
     await waitFor(() => expect(claude.asked).toHaveLength(1));
     expect(box().value).toBe('');
   });
 });
 
 describe('the last line of the thread', () => {
-  const tail = () => screen.getByTestId('acp-turn-tail');
+  const tail = () => screen.getByTestId('talk-turn-tail');
 
   it('says what happens now, gives way to a step, words, a card and Stop, and then says how long it took', async () => {
     const { claude, talk } = await openPanel();
-    expect(screen.queryByTestId('acp-turn-tail')).toBeNull();
+    expect(screen.queryByTestId('talk-turn-tail')).toBeNull();
     write('First question');
     expect(endingLosesWords(), 'an unsent message is lost with the app').toBe(true);
     press();
@@ -358,13 +358,13 @@ describe('the last line of the thread', () => {
 
     await say(claude, 'Second question');
     await inTalk(() => talk.ask('a', { kind: 'write', file: '/somewhere/else.md', text: 'x', others: [] }));
-    await screen.findByTestId('acp-permission-card');
+    await screen.findByTestId('talk-permission-card');
     expect(tail()).toHaveAttribute('data-tail', 'blank');
-    fireEvent.click(screen.getByTestId('acp-permission-reject'));
+    fireEvent.click(screen.getByTestId('talk-permission-reject'));
     await waitFor(() => expect(tail()).toHaveAttribute('data-tail', 'live'));
-    fireEvent.click(screen.getByTestId('acp-chat-stop'));
+    fireEvent.click(screen.getByTestId('talk-stop'));
     await waitFor(() => expect(within(tail()).getByRole('status')).toHaveTextContent('stoppedBeforeAnswer'));
-    expect(screen.queryByTestId('acp-turn-took')).toBeNull();
+    expect(screen.queryByTestId('talk-turn-took')).toBeNull();
   });
 
   it('says that it thinks again once the agent said a sentence and went quiet', async () => {
@@ -382,7 +382,7 @@ describe('the last line of the thread', () => {
 
   it('is announced by its state alone, never by the time that ticks beside it', async () => {
     await working('Question');
-    expect((await screen.findByTestId('acp-turn-elapsed')).closest('[aria-live]')).toBeNull();
+    expect((await screen.findByTestId('talk-turn-elapsed')).closest('[aria-live]')).toBeNull();
     expect(screen.getByText('status.thinking').closest('[aria-live]')).toHaveAttribute('aria-live', 'polite');
     expect(tail().closest('[aria-live]')).toBeNull();
   });
@@ -392,8 +392,8 @@ it('says that past conversations could not be read, rather than offering none', 
   const claude = newClaude();
   claude.wire.list = async () => ({ talks: [] as ListedTalk[], isWhole: false });
   await openPanel({}, claude);
-  fireEvent.click(await screen.findByTestId('acp-chat-history'));
-  expect(await screen.findByTestId('acp-chat-history-unreadable')).toBeInTheDocument();
+  fireEvent.click(await screen.findByTestId('talk-history'));
+  expect(await screen.findByTestId('talk-history-unreadable')).toBeInTheDocument();
 });
 
 describe('the presentation over a finished answer', () => {
@@ -407,26 +407,26 @@ describe('the presentation over a finished answer', () => {
       talk.add('w', saidOf(slugs.map((slug) => `### About ${slug}\n${slug} matters.`).join('\n\n')));
       claude.finish();
     });
-    fireEvent.click(await screen.findByTestId('acp-presentation-open'));
-    const presentation = await screen.findByTestId('acp-presentation');
+    fireEvent.click(await screen.findByTestId('talk-presentation-open'));
+    const presentation = await screen.findByTestId('talk-presentation');
     await waitFor(() => expect(presentation).toHaveFocus());
     return presentation;
   }
 
   it('shuts off the thread behind it, and gives the focus back to its opener or to the box', async () => {
     fireEvent.keyDown(await presented(), { key: 'Escape' });
-    await waitFor(() => expect(screen.getByTestId('acp-presentation-open')).toHaveFocus());
-    expect(screen.getByTestId('acp-chat-transcript')).not.toHaveAttribute('inert');
-    fireEvent.click(screen.getByTestId('acp-presentation-open'));
-    await waitFor(() => expect(screen.getByTestId('acp-chat-transcript')).toHaveAttribute('inert'));
-    fireEvent.click(await screen.findByTestId('acp-presentation-ask'));
+    await waitFor(() => expect(screen.getByTestId('talk-presentation-open')).toHaveFocus());
+    expect(screen.getByTestId('talk-transcript')).not.toHaveAttribute('inert');
+    fireEvent.click(screen.getByTestId('talk-presentation-open'));
+    await waitFor(() => expect(screen.getByTestId('talk-transcript')).toHaveAttribute('inert'));
+    fireEvent.click(await screen.findByTestId('talk-presentation-ask'));
     await waitFor(() => expect(box()).toHaveFocus());
   });
 
   it('gives the focus back to its opener also after that one had left', async () => {
     const presentation = await presented();
-    await waitFor(() => expect(screen.queryByTestId('acp-presentation-open')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('talk-presentation-open')).toBeNull());
     fireEvent.keyDown(presentation, { key: 'Escape' });
-    await waitFor(() => expect(screen.getByTestId('acp-presentation-open')).toHaveFocus());
+    await waitFor(() => expect(screen.getByTestId('talk-presentation-open')).toHaveFocus());
   });
 });

@@ -44,7 +44,7 @@ export function ComposerInput({
     <ComposerText
       inputRef={inputRef}
       mirrorRef={mirrorRef}
-      mirrorTestId="acp-chat-composer-mirror"
+      mirrorTestId="talk-composer-mirror"
       label={t('composerLabel')}
       placeholder={composerSubject ? t('composerPlaceholderSubject', { subject: composerSubject }) : t('composerPlaceholder')}
       text={draft}

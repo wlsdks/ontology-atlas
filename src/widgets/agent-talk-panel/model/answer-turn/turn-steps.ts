@@ -1,6 +1,6 @@
-import { isToolLookup, TOOL_LOOKUPS, VAULT_MCP_SERVER_NAME, type AcpEvent, type ToolLabel } from '@/features/acp-session';
+import { isToolLookup, TOOL_LOOKUPS, VAULT_MCP_SERVER_NAME, type TalkEvent, type ToolLabel } from '@/features/agent-talk';
 
-import type { AcpTurnWork } from '../../ui/chat-panel/chat-panel-props';
+import type { TalkTurnWork } from '../../ui/chat-panel/chat-panel-props';
 import { turnActivity } from '../../ui/turn-activity';
 
 /** One thing the agent did, in the words its transcript row uses. */
@@ -16,7 +16,7 @@ export interface AnswerStep {
 /** A turn that reads a large map reports hundreds of steps; a screen shows the last few. */
 export const KEPT_STEPS = 20;
 
-type ToolEvent = Extract<AcpEvent, { kind: 'tool' }>;
+type ToolEvent = Extract<TalkEvent, { kind: 'tool' }>;
 
 /**
  * Keeps a turn's steps from its two reports. The running activity names a step while it runs but
@@ -41,7 +41,7 @@ export function createStepLog() {
 
   return {
     read: () => steps,
-    working(work: Pick<AcpTurnWork, 'label' | 'target'>, at: number) {
+    working(work: Pick<TalkTurnWork, 'label' | 'target'>, at: number) {
       const label = work.label && !isToolLookup(work.label) ? work.label : null;
       const open = steps.findLast((step) => step.endedAt === null);
       if (open && label && open.label.text === label.text && open.file === work.target) return;

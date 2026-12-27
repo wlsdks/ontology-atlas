@@ -60,7 +60,7 @@ export const rules = [
       /^scripts\/lib\/benchmark\/construction-prompts(?:\.test)?\.mjs$/,
       /^src\/shared\/lib\/agent-request\/(?:visible-text|data-block)\.ts$/,
       /^src\/i18n\/(?:locales|answer-language)\.ts$/,
-      /^src\/features\/acp-session\/model\/runtime-wiring\/vault-handoff-prompt\.ts$/,
+      /^src\/features\/agent-talk\/model\/runtime-wiring\/vault-handoff-prompt\.ts$/,
       /^src\/features\/first-run-starter\/model\/build-from-code-prompt\.ts$/,
     ],
   },

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import { parseAtlasToolCall, type AcpEvent, type AcpTurnStart, type PendingPermission, type TaskBaselineCaptureResult } from '@/features/acp-session';
+import { parseAtlasToolCall, type TalkEvent, type TalkTurnStart, type PendingPermission, type TaskBaselineCaptureResult } from '@/features/agent-talk';
 import { buildMeaningDiff, buildProposalBinding, type MeaningDiffItem } from '@/entities/knowledge-graph';
 import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 import { previewPatch, type FrontmatterUpdateValue } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
@@ -48,8 +48,8 @@ interface Input {
   pending: PendingPermission | null;
   runtimeId: string;
   vaultRoot: string | null;
-  captureTaskBaseline?: (turn: AcpTurnStart) => Promise<TaskBaselineCaptureResult>;
-  events: readonly AcpEvent[];
+  captureTaskBaseline?: (turn: TalkTurnStart) => Promise<TaskBaselineCaptureResult>;
+  events: readonly TalkEvent[];
   onMeaningDecision?: (decision: TaskMeaningDecision) => Promise<boolean>;
 }
 
@@ -85,7 +85,7 @@ function opaqueRequestKey(serialized: string | null): string | null {
   return `task-review:${(hash >>> 0).toString(16).padStart(8, '0')}`;
 }
 
-function turnOf(input: Input): AcpTurnStart | null {
+function turnOf(input: Input): TalkTurnStart | null {
   const turn = input.pending?.origin?.turn;
   if (!turn) return null;
   return { ...turn, runtimeId: input.runtimeId, startedAt: new Date().toISOString() };
@@ -144,7 +144,7 @@ function connectionObservation(rawOutput: unknown): { roots: string[]; invalid: 
   return { roots, invalid };
 }
 
-function currentConnection(input: Input, turn: AcpTurnStart): { status: 'verified' | 'missing' | 'mismatch'; actualRoot: string | null } {
+function currentConnection(input: Input, turn: TalkTurnStart): { status: 'verified' | 'missing' | 'mismatch'; actualRoot: string | null } {
   const pendingTitle = input.pending?.request.toolName ?? input.pending?.request.title;
   const namespace = serverNamespace(pendingTitle);
   if (!namespace || !input.vaultRoot || turn.vaultRoot !== input.vaultRoot) return { status: 'missing', actualRoot: null };

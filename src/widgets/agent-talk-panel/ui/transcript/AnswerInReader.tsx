@@ -15,12 +15,12 @@ export function AnswerInReader({ text, fold, streaming, components }: {
   streaming: boolean;
   components: Components;
 }) {
-  const t = useTranslations('acpChat.inReader');
+  const t = useTranslations('agentTalk.inReader');
   return (
     <div
-      data-acp-entry="agent"
-      data-acp-folded="in-reader"
-      data-acp-streaming={streaming ? 'true' : undefined}
+      data-talk-entry="agent"
+      data-talk-folded="in-reader"
+      data-talk-streaming={streaming ? 'true' : undefined}
       className="flex flex-col items-start gap-1.5"
     >
       <div className={CHAT_MARKDOWN}>
@@ -28,11 +28,11 @@ export function AnswerInReader({ text, fold, streaming, components }: {
       </div>
       {/* The sentence may still be on its way; where it will stand is said once it has. */}
       {streaming ? null : fold.onOpen ? (
-        <Chip data-testid="acp-chat-answer-door" onClick={fold.onOpen} tone="secondary" hoverInk="strong">
+        <Chip data-testid="talk-answer-door" onClick={fold.onOpen} tone="secondary" hoverInk="strong">
           {t(fold.inReader === 'report' ? 'seeReport' : 'seeAnswer')}
         </Chip>
       ) : (
-        <p data-testid="acp-chat-answer-place" className="break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">
+        <p data-testid="talk-answer-place" className="break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">
           {t(fold.inReader === 'report' ? 'report' : 'answer')}
         </p>
       )}

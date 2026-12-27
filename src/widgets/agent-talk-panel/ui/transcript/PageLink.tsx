@@ -5,7 +5,7 @@ import { Link } from '@/shared/ui/routing/link';
 export function PageLink({ path, onOpen }: { path: string; onOpen?: (path: string) => void }) {
   if (onOpen) {
     return (
-      <button type="button" data-testid="acp-chat-open-page" title={path} onClick={() => onOpen(path)} className={CHAT_TOOL_FILE_LINK_CLASS}>
+      <button type="button" data-testid="talk-open-page" title={path} onClick={() => onOpen(path)} className={CHAT_TOOL_FILE_LINK_CLASS}>
         {path}
       </button>
     );
@@ -14,7 +14,7 @@ export function PageLink({ path, onOpen }: { path: string; onOpen?: (path: strin
     <Link
       to="/$locale/library/"
       search={{ tab: 'wiki', page: path.replace(/\.md$/i, '') }}
-      data-testid="acp-chat-open-page"
+      data-testid="talk-open-page"
       title={path}
       className={CHAT_TOOL_FILE_LINK_CLASS}
     >

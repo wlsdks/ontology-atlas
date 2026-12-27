@@ -92,7 +92,7 @@ pub const LISTED: [(&str, &str); 56] = [
         "records it at the system's own pace",
     ),
     (
-        "ONTOLOGY_ATLAS_VERIFY_ACP_INSTALL",
+        "ONTOLOGY_ATLAS_VERIFY_AGENT_INSTALL",
         "walks an agent's installation",
     ),
     ("ONTOLOGY_ATLAS_VERIFY_AGENT_TURN", "walks one agent turn"),

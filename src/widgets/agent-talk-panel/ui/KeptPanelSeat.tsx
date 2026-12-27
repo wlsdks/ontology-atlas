@@ -4,7 +4,7 @@ import { folderHolder, folderHolds } from '@/shared/lib/agent-chat/folder-holds'
 import { useIsScreenOnShow } from '@/shared/lib/navigation/use-is-screen-on-show';
 
 import { folderBusyFor, heldProps, keptHolder, keptPanels, subscribeToFolderBusy } from '../model/kept-panels';
-import type { AcpChatPanelProps } from './chat-panel/chat-panel-props';
+import type { AgentTalkPanelProps } from './chat-panel/chat-panel-props';
 
 function useFolderHolders(key: string, vaultRoot: string | null) {
   useSyncExternalStore(keptPanels.subscribe, () => keptHolder(key, vaultRoot), () => null);
@@ -12,7 +12,7 @@ function useFolderHolders(key: string, vaultRoot: string | null) {
 }
 
 /** What holds this folder against a panel the keeper does not hold: its Stop is that conversation's. */
-export function useUnkeptFolderBusy(vaultRoot: string | null): AcpChatPanelProps['folderBusy'] {
+export function useUnkeptFolderBusy(vaultRoot: string | null): AgentTalkPanelProps['folderBusy'] {
   useFolderHolders('', vaultRoot);
   return folderBusyFor('', vaultRoot);
 }
@@ -28,7 +28,7 @@ export function useIsHeldBack(prefix: string | null): boolean {
 
 export function KeptPanelSeat({ keepKey, props, isBehind = false, isScreenOnShow: givenOnShow }: {
   keepKey: string;
-  props: AcpChatPanelProps;
+  props: AgentTalkPanelProps;
   /** Its seat stays drawn behind another screen, from which no one sees or reaches the panel. */
   isBehind?: boolean;
   /** From the screen, for a seat drawn outside it. */

@@ -3,7 +3,7 @@ import { untrustedTextNotice } from '@/shared/lib/agent-request/untrusted-text';
 
 /**
  * The brief for an unattended ontology pass: it measures and proposes but never accepts meaning,
- * which only the ACP writer card and the MCP lifecycle do. Each proposal names the write-door
+ * which only the talk's writer card and the MCP lifecycle do. Each proposal names the write-door
  * finding it answers, or says it answers none.
  */
 

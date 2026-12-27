@@ -5,10 +5,10 @@ import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { organizationKeepKey } from '../model/organization-turn/organization-conversation';
 import { useDockedConversation } from '../model/app-talk/page-dock';
 import type { OrganizationOpeningRequest } from '../model/organization-turn/use-organization-agent';
-import { AcpChatPanel } from './AcpChatPanel';
+import { AgentTalkPanel } from './AgentTalkPanel';
 import { AgentDockFrame } from './AgentDockFrame';
 
-type AcpChatPanelProps = ComponentProps<typeof AcpChatPanel>;
+type AgentTalkPanelProps = ComponentProps<typeof AgentTalkPanel>;
 
 /** The conversation docked beside an organization folder's screens, where their turns run and are undone. */
 export function OrganizationAgentDock({
@@ -37,7 +37,7 @@ export function OrganizationAgentDock({
   askDoor: AppAddress;
   open: boolean;
   runtime: { id: string; label: string };
-  runtimes: AcpChatPanelProps['runtimes'];
+  runtimes: AgentTalkPanelProps['runtimes'];
   onRuntimeChange: (runtimeId: string) => void;
   vaultRoot: string;
   mcpServers: unknown[];
@@ -45,11 +45,11 @@ export function OrganizationAgentDock({
   /** The source files the last request names, so what was sent can be read off the dock. */
   sentSources: readonly string[];
   onClose: () => void;
-  isOutsidePlace: AcpChatPanelProps['isOutsidePlace'];
-  onTurnStarted: AcpChatPanelProps['onTurnStarted'];
-  onOpeningRequestUnsent: AcpChatPanelProps['onOpeningRequestUnsent'];
-  onTurnWorkChange: AcpChatPanelProps['onTurnWorkChange'];
-  onTerminalToolObservation: AcpChatPanelProps['onTerminalToolObservation'];
+  isOutsidePlace: AgentTalkPanelProps['isOutsidePlace'];
+  onTurnStarted: AgentTalkPanelProps['onTurnStarted'];
+  onOpeningRequestUnsent: AgentTalkPanelProps['onOpeningRequestUnsent'];
+  onTurnWorkChange: AgentTalkPanelProps['onTurnWorkChange'];
+  onTerminalToolObservation: AgentTalkPanelProps['onTerminalToolObservation'];
   /** Set while a turn this screen sent runs; the conversation's own rule otherwise. */
   turnSilenceLimitMs: number | undefined;
   chatWidth: ComponentProps<typeof AgentDockFrame>['chatWidth'];
@@ -71,7 +71,7 @@ export function OrganizationAgentDock({
     >
       {(sessionEnabled) => (
         <div data-organization-sent={sentSources.join('\n')} className="contents">
-          <AcpChatPanel
+          <AgentTalkPanel
             key={runtime.id}
             keepKey={keepKey}
             onSessionTold={onSessionTold}

@@ -8,7 +8,7 @@ import { VAULT_MCP_SERVER_NAME } from './vault-mcp-server';
 type ConnectorAllowedHere = (connector: ConnectorRecord) => boolean;
 
 /** In stored order. A record with a problem is left out: a bare command or empty URL makes a session whose tools are silently missing, which reads like Atlas failing. */
-export function connectorAcpServers(
+export function connectorServers(
   connectors: readonly ConnectorRecord[],
   /** Omitted or unmeasured attaches nothing rather than attaching blind (`runtimeCarriesConnectors`). */
   runtimeId: string | null | undefined,

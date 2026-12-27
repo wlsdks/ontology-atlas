@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AcpEvent } from '@/features/acp-session';
+import type { TalkEvent } from '@/features/agent-talk';
 
 import { turnActivity } from './turn-activity';
 
-const user: AcpEvent = { kind: 'user', id: 'u1', text: 'Fill the code locations' };
-const tool = (id: string, title: string, toolKind: string, status: string, rawInput?: unknown, rawOutput?: unknown): AcpEvent => ({
+const user: TalkEvent = { kind: 'user', id: 'u1', text: 'Fill the code locations' };
+const tool = (id: string, title: string, toolKind: string, status: string, rawInput?: unknown, rawOutput?: unknown): TalkEvent => ({
   kind: 'tool',
   id,
   title,
@@ -78,7 +78,7 @@ describe('turnActivity', () => {
   });
 
   it('is answering while answer text arrives after the last settled call, and ignores earlier turns', () => {
-    const events: AcpEvent[] = [
+    const events: TalkEvent[] = [
       { kind: 'user', id: 'u0', text: 'Earlier' },
       tool('t0', 'Edit', 'edit', 'in_progress'),
       user,
@@ -89,12 +89,12 @@ describe('turnActivity', () => {
   });
 
   it('goes back to thinking when the agent said something and then went quiet', () => {
-    const events: AcpEvent[] = [user, { kind: 'agent', id: 'a1', text: 'I will read the map first.' }];
+    const events: TalkEvent[] = [user, { kind: 'agent', id: 'a1', text: 'I will read the map first.' }];
     expect(turnActivity(events, 0, 'atlas-vault', false).kind).toBe('thinking');
   });
 
   it('counts the concepts and relations finished writes report as written, and only those rows', () => {
-    const events: AcpEvent[] = [
+    const events: TalkEvent[] = [
       user,
       tool('t1', 'mcp__atlas-vault__add_concepts', 'other', 'completed', undefined, mcpText({
         concepts: [
@@ -117,7 +117,7 @@ describe('turnActivity', () => {
 
   it('reads remove_relation with replaceWith as a replacement and rename_concept with newKind as a kind change, by the call\'s own arguments', () => {
     const replace = { from: 'capabilities/a', to: 'elements/x', type: 'depends_on', replaceWith: { to: 'elements/y', type: 'depends_on' }, confirm: true };
-    const events: AcpEvent[] = [
+    const events: TalkEvent[] = [
       user,
       tool('t1', 'mcp__atlas-vault__remove_relation', 'other', 'completed', replace, { ok: true, changed: true, from: 'capabilities/a', to: 'elements/y', type: 'depends_on' }),
       tool('t2', 'mcp__atlas-vault__remove_relation', 'other', 'completed', { from: 'capabilities/a', to: 'elements/z', type: 'depends_on', confirm: true }, { ok: true, changed: true, from: 'capabilities/a', to: 'elements/z', type: 'depends_on' }),
@@ -133,7 +133,7 @@ describe('turnActivity', () => {
   });
 
   it('counts writes and names the call when Codex titles it server-colon-tool', () => {
-    const events: AcpEvent[] = [
+    const events: TalkEvent[] = [
       user,
       tool('t1', 'atlas-vault: add_concepts', 'execute', 'completed',
         { server: 'atlas-vault', tool: 'add_concepts', arguments: { concepts: [] } },
@@ -147,7 +147,7 @@ describe('turnActivity', () => {
   });
 
   it('counts a concept once when the turn writes it again', () => {
-    const events: AcpEvent[] = [
+    const events: TalkEvent[] = [
       user,
       tool('t1', 'mcp__atlas-vault__add_concepts', 'other', 'completed', undefined, mcpText({
         concepts: [{ slug: 'capabilities/a', ok: true, changed: true }, { slug: 'capabilities/b', ok: true, changed: true }],
@@ -159,7 +159,7 @@ describe('turnActivity', () => {
   });
 
   it('counts nothing for a write still open or one whose answer was too large to keep', () => {
-    const events: AcpEvent[] = [
+    const events: TalkEvent[] = [
       user,
       tool('t1', 'mcp__atlas-vault__add_concept', 'other', 'in_progress', undefined, { ok: true, changed: true }),
       tool('t2', 'mcp__atlas-vault__add_concepts', 'other', 'completed', undefined, { preview: 'tool-output', chars: 70_000, hash: 'h' }),
@@ -168,7 +168,7 @@ describe('turnActivity', () => {
   });
 
   describe('a first-map turn read as four steps', () => {
-    const firstMap: AcpEvent = { kind: 'user', id: 'u2', text: 'Build a first map of /repo (the vault sits inside it, at /repo/atlas).\n\nRead the code.' };
+    const firstMap: TalkEvent = { kind: 'user', id: 'u2', text: 'Build a first map of /repo (the vault sits inside it, at /repo/atlas).\n\nRead the code.' };
     const written = (id: string, name: string, rows: unknown) =>
       tool(id, `mcp__atlas-vault__${name}`, 'other', 'completed', undefined, mcpText(rows));
 

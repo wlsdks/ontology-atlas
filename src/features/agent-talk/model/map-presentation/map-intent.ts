@@ -1,11 +1,11 @@
 import { parseAtlasToolCall } from '@/shared/lib/agent-chat/atlas-tool-call';
 
 /** Translates the Atlas read tool actually called into map state. Not the agent's sentences (one meaning has many wordings, and slugs get mentioned before a tool finishes): `tool_call.rawInput` is the exact argument, and only names that exist in the vault are passed. */
-export type AcpMapIntent =
+export type TalkMapIntent =
   | { kind: 'focus'; slug: string; toolCallId: string }
   | { kind: 'path'; from: string; to: string; toolCallId: string };
 
-export interface AcpMapIntentEvent {
+export interface TalkMapIntentEvent {
   kind: string;
   id: string;
   title?: string;
@@ -27,10 +27,10 @@ function isPathRead(name: string, input: Record<string, unknown>): boolean {
 }
 
 /** Only tools after the last user utterance. If a path read succeeds once in the turn, path intent beats a single-concept read, or the completed path would revert to a single last-read node. */
-export function deriveAcpMapIntent(
-  events: readonly AcpMapIntentEvent[],
+export function deriveTalkMapIntent(
+  events: readonly TalkMapIntentEvent[],
   knownSlugs: ReadonlySet<string>,
-): AcpMapIntent | null {
+): TalkMapIntent | null {
   if (knownSlugs.size === 0) return null;
   let turnStart = 0;
   for (let index = events.length - 1; index >= 0; index -= 1) {
@@ -39,8 +39,8 @@ export function deriveAcpMapIntent(
     break;
   }
 
-  let focus: Extract<AcpMapIntent, { kind: 'focus' }> | null = null;
-  let path: Extract<AcpMapIntent, { kind: 'path' }> | null = null;
+  let focus: Extract<TalkMapIntent, { kind: 'focus' }> | null = null;
+  let path: Extract<TalkMapIntent, { kind: 'path' }> | null = null;
   for (let index = turnStart; index < events.length; index += 1) {
     const event = events[index];
     // A reopened conversation's calls moved the map when they ran, not now.

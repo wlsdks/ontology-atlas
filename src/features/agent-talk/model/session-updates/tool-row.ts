@@ -1,10 +1,10 @@
 import { asRecord } from '../adapter-json';
-import { nextEventId, type AcpEvent } from '../conversation/acp-events';
+import { nextEventId, type TalkEvent } from '../conversation/talk-events';
 import { rowTitle } from '../tool-calls/structured-tool-name';
 import { readToolLocations } from '../tool-calls/tool-locations';
 import { keepToolOutput } from '../tool-calls/tool-output';
 
-export type ToolRow = Extract<AcpEvent, { kind: 'tool' }>;
+export type ToolRow = Extract<TalkEvent, { kind: 'tool' }>;
 
 /**
  * Whether `update` says that a failed command never ran, which Codex does of a refused one: its exit has no code. A command

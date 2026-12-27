@@ -105,8 +105,8 @@ test.describe("the wiki while it is written", () => {
     await expect(page.getByTestId("library-writing-title")).toHaveText("허락을 기다리고 있어요");
     await expect(page.getByTestId("library-writing").locator("[data-tool-running]")).toHaveCount(0);
     await page.getByTestId("library-writing-request").click();
-    await expect(page.getByTestId("acp-permission-reject")).toBeFocused();
-    await page.getByTestId("acp-permission-allow").click();
+    await expect(page.getByTestId("talk-permission-reject")).toBeFocused();
+    await page.getByTestId("talk-permission-allow").click();
     await harness.tool(page, { ...command, status: "completed" });
     await expect(page.getByTestId("library-writing-title")).toHaveText("자료 6개를 읽고 있어요");
 

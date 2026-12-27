@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AcpEvent } from '@/features/acp-session';
+import type { TalkEvent } from '@/features/agent-talk';
 
 import { groupEvents } from './group-events';
 import { readStretches } from './read-stretches';
 
 const FOLDER = '/work/refunds';
-const file = (id: string, title: string, toolKind: string, path: string, status = 'completed'): AcpEvent => ({
+const file = (id: string, title: string, toolKind: string, path: string, status = 'completed'): TalkEvent => ({
   kind: 'tool', id, title, toolKind, status, rawInput: { file_path: `${FOLDER}/${path}` },
 });
 const read = (id: string, status?: string, path = `sources/${id}.md`) => file(id, 'Read', 'read', path, status);
-const partsOf = (events: readonly AcpEvent[], movedOn: boolean, declined: readonly string[] = []) => {
+const partsOf = (events: readonly TalkEvent[], movedOn: boolean, declined: readonly string[] = []) => {
   const run = groupEvents(events, FOLDER).find((item) => item.kind === 'toolRun');
   return readStretches(run?.kind === 'toolRun' ? run.rows : [], movedOn, new Set(declined));
 };

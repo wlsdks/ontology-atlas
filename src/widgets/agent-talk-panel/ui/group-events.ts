@@ -1,26 +1,26 @@
-import type { AcpEvent } from '@/features/acp-session';
+import type { TalkEvent } from '@/features/agent-talk';
 import { stringHash } from '@/shared/lib/string-hash';
 
 import { fileStepOf, type FileStep } from './file-step';
 
-type AcpWorkEvent = Extract<AcpEvent, { kind: 'thought' }>;
+type WorkEvent = Extract<TalkEvent, { kind: 'thought' }>;
 
-type AcpToolEvent = Extract<AcpEvent, { kind: 'tool' }>;
+type TalkToolEvent = Extract<TalkEvent, { kind: 'tool' }>;
 
 /** One drawn line of a tool run; `repeat` is how many identical calls were folded onto it (`REPEAT_THRESHOLD`). */
 export interface TranscriptToolRow {
   /** The first call drawn here; the row keeps its place under it. */
   id: string;
   /** The call the row stands as: the latest write of a page written more than once. */
-  event: AcpToolEvent;
+  event: TalkToolEvent;
   repeat: number;
   /** The call as a step on one file, for its words and the page it opens; null for any other call. */
   step: FileStep | null;
 }
 
 export type TranscriptItem =
-  | { kind: 'event'; event: Exclude<AcpEvent, AcpWorkEvent | AcpToolEvent> }
-  | { kind: 'workGroup'; id: string; events: AcpWorkEvent[] }
+  | { kind: 'event'; event: Exclude<TalkEvent, WorkEvent | TalkToolEvent> }
+  | { kind: 'workGroup'; id: string; events: WorkEvent[] }
   /**
    * Consecutive tool calls, drawn as one block. Nothing is hidden: `count` is the calls that happened,
    * `rows` the lines that draw them; they differ only where identical calls folded onto a `×N` row.
@@ -47,14 +47,14 @@ function fingerprint(value: unknown): string {
 }
 
 /** An event is replaced whenever its call changes, so a key cached per event never goes stale. */
-const repeatKeys = new WeakMap<AcpToolEvent, string>();
+const repeatKeys = new WeakMap<TalkToolEvent, string>();
 
 /**
  * Two calls are the same only when nothing a reader could act on differs: name (label), input
  * (target) and answer (outcome), so `nothing found` is never absorbed by neighbours that found
  * something. `id` is absent on purpose: it is unique per call and would make the fold unreachable.
  */
-function repeatKey(event: AcpToolEvent): string {
+function repeatKey(event: TalkToolEvent): string {
   const cached = repeatKeys.get(event);
   if (cached !== undefined) return cached;
   const key = JSON.stringify([
@@ -69,7 +69,7 @@ function repeatKey(event: AcpToolEvent): string {
 }
 
 /** A write of a wiki page that has not failed; the ones after it on the same page continue it. */
-function pageWritten(event: AcpToolEvent, step: FileStep | null): string | null {
+function pageWritten(event: TalkToolEvent, step: FileStep | null): string | null {
   if (step?.object !== 'page' || step.act === 'read' || event.status === 'failed' || event.status === 'cancelled') return null;
   return step.path;
 }
@@ -80,7 +80,7 @@ function pageWritten(event: AcpToolEvent, step: FileStep | null): string | null 
  * One page is one row: adjacent writes of the same page share the first one's words and place, and
  * the row stands as its latest write does. A write that failed keeps its own row.
  */
-function foldRepeats(events: readonly AcpToolEvent[], stepOf: (event: AcpToolEvent) => FileStep | null): TranscriptToolRow[] {
+function foldRepeats(events: readonly TalkToolEvent[], stepOf: (event: TalkToolEvent) => FileStep | null): TranscriptToolRow[] {
   const rows: TranscriptToolRow[] = [];
   let index = 0;
   while (index < events.length) {
@@ -113,11 +113,11 @@ function foldRepeats(events: readonly AcpToolEvent[], stepOf: (event: AcpToolEve
  * byte-identical repeats collapse onto one row with `×N`. A thought draws nothing here, so it parts no run.
  * A later user message starts a new group. `folder` is the open folder's root, for the paths.
  */
-export function groupEvents(events: readonly AcpEvent[], folder: string | null = null): TranscriptItem[] {
+export function groupEvents(events: readonly TalkEvent[], folder: string | null = null): TranscriptItem[] {
   const out: TranscriptItem[] = [];
-  const stepOf = (event: AcpToolEvent) => fileStepOf(event, folder);
+  const stepOf = (event: TalkToolEvent) => fileStepOf(event, folder);
   let workGroup: Extract<TranscriptItem, { kind: 'workGroup' }> | null = null;
-  let toolRun: { item: Extract<TranscriptItem, { kind: 'toolRun' }>; events: AcpToolEvent[] } | null =
+  let toolRun: { item: Extract<TranscriptItem, { kind: 'toolRun' }>; events: TalkToolEvent[] } | null =
     null;
   const closeRun = () => {
     if (!toolRun) return;

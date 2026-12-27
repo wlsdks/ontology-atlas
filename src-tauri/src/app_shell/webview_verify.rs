@@ -27,7 +27,7 @@ const CLOSES_AFTER: Duration = Duration::from_secs(45);
 const WEBVIEW_VERIFY_APP_UPDATE_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_APP_UPDATE";
 /// Unit tests mock `listenInstallProgress`, so only the app shows whether `app.emit`
 /// reaches React. Meaningful only when launched with no tools (`env -i HOME=<empty>`).
-const WEBVIEW_VERIFY_ACP_INSTALL_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_ACP_INSTALL";
+const WEBVIEW_VERIFY_AGENT_INSTALL_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_AGENT_INSTALL";
 /// One API-key agent turn against the verifier's loopback model, then a Stop. Runs after the AI
 /// settings flow, which connects that model the way a person does.
 const WEBVIEW_VERIFY_AGENT_TURN_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_AGENT_TURN";
@@ -318,7 +318,7 @@ fn build_webview_verify_ai_settings_script(base_url: &str) -> String {
 }
 
 /// Measures whether an install started on Agents reaches the screen, not its success.
-const ACP_INSTALL_VERIFY_SCRIPT: &str = include_str!("webview_verify/acp_install_verify.js");
+const AGENT_INSTALL_VERIFY_SCRIPT: &str = include_str!("webview_verify/agent_install_verify.js");
 
 /// Clicks for real: the plugin import, network round trip and `getVersion()` exist
 /// only in the installed app.
@@ -497,7 +497,7 @@ pub(crate) fn spawn_webview_verify(window: &tauri::WebviewWindow, grant: GrantLa
         .ok()
         .filter(|url| is_safe_verify_base_url(url));
     let verify_app_update = std::env::var_os(WEBVIEW_VERIFY_APP_UPDATE_ENV).is_some();
-    let verify_acp_install = std::env::var_os(WEBVIEW_VERIFY_ACP_INSTALL_ENV).is_some();
+    let verify_agent_install = std::env::var_os(WEBVIEW_VERIFY_AGENT_INSTALL_ENV).is_some();
     let verify_agent_turn = std::env::var(WEBVIEW_VERIFY_AGENT_TURN_ENV)
         .ok()
         .filter(|slug| is_safe_verify_slug(slug));
@@ -535,8 +535,8 @@ pub(crate) fn spawn_webview_verify(window: &tauri::WebviewWindow, grant: GrantLa
         } else {
             std::thread::sleep(Duration::from_millis(2000));
         }
-        if verify_acp_install {
-            let _ = verify_window.eval(ACP_INSTALL_VERIFY_SCRIPT);
+        if verify_agent_install {
+            let _ = verify_window.eval(AGENT_INSTALL_VERIFY_SCRIPT);
             // Ample time for a 52MB download; the accumulated steps are the answer even if cut off.
             std::thread::sleep(Duration::from_secs(90));
         }

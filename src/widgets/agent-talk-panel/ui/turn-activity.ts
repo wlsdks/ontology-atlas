@@ -1,7 +1,7 @@
-import { atlasCallIntent, parseAtlasToolCall, readToolCommandArgument, readToolFallbackTarget, readToolPathArgument, type AcpEvent } from '@/features/acp-session';
+import { atlasCallIntent, parseAtlasToolCall, readToolCommandArgument, readToolFallbackTarget, readToolPathArgument, type TalkEvent } from '@/features/agent-talk';
 import { isBuildFromCodePrompt } from '@/features/first-run-starter';
 
-import { canonicalToolTitle, commandRowWords, isToolLookup, labelWithoutRepeatedPath, toolLabel, withActInWords, withKindFallback, type ToolLabel } from '@/features/acp-session';
+import { canonicalToolTitle, commandRowWords, isToolLookup, labelWithoutRepeatedPath, toolLabel, withActInWords, withKindFallback, type ToolLabel } from '@/features/agent-talk';
 import { ownValue } from '@/shared/lib/own-value';
 
 /**
@@ -55,7 +55,7 @@ const PROTOCOL_KIND: Readonly<Record<string, TurnActivityKind>> = {
   execute: 'running',
 };
 
-type ToolEvent = Extract<AcpEvent, { kind: 'tool' }>;
+type ToolEvent = Extract<TalkEvent, { kind: 'tool' }>;
 
 const CONCEPT_WRITE_TOOLS = new Set(['add_concept', 'add_concepts', 'patch_concept', 'rename_concept', 'reclassify_concept', 'merge_concepts', 'absorb_document']);
 const RELATION_WRITE_TOOLS = new Set(['add_relation', 'add_relations', 'replace_relation']);
@@ -142,7 +142,7 @@ function kindOf(event: ToolEvent, label: ToolLabel): TurnActivityKind {
 }
 
 export function turnActivity(
-  events: readonly AcpEvent[],
+  events: readonly TalkEvent[],
   lastUserEventIndex: number,
   vaultServerName: string,
   /**
@@ -153,7 +153,7 @@ export function turnActivity(
 ): TurnActivity {
   const writtenSets = { concepts: new Set<string>(), relations: new Set<string>() };
   let open: ToolEvent | null = null;
-  let last: AcpEvent | null = null;
+  let last: TalkEvent | null = null;
   let finishing = false;
   for (let index = lastUserEventIndex + 1; index < events.length; index += 1) {
     const event = events[index];

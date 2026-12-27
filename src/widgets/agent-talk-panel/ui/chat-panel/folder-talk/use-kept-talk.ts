@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import type { KeptTalk } from '@/features/acp-session';
+import type { KeptTalk } from '@/features/agent-talk';
 
 import type { FolderTalk } from '../chat-panel-props';
 

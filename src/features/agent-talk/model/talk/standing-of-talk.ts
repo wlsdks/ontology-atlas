@@ -1,9 +1,9 @@
 import type { FailedBy, FirstQuestion, TalkTurn, TalkView, WhyNotBegun } from '@/shared/contract/task-asks';
 
-import { AGENT_EXITED, NOT_BEGUN, OPEN_FAILED } from '../trouble/acp-trouble';
+import { AGENT_EXITED, NOT_BEGUN, OPEN_FAILED } from '../trouble/talk-trouble';
 import { CANNOT_GO_ON } from './talk-contract';
 
-/** In words the panel's own reading of a trouble knows (`readAcpTrouble`), which also stand under Details. */
+/** In words the panel's own reading of a trouble knows (`readTalkTrouble`), which also stand under Details. */
 const WORDS_OF_FAILURE: Readonly<Record<FailedBy, string>> = {
   'rate-limit': 'Claude Code reported a usage limit.',
   'sign-in': 'Claude Code reported: authentication_failed',

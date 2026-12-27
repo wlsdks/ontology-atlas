@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AcpPermissionRequest } from '../permissions/permission-request';
+import type { TalkPermissionRequest } from '../permissions/permission-request';
 import { endedReceipt, workReceipt } from './work-receipt';
 
 describe('workReceipt', () => {
   it('names the fields a write changes and carries none of their text, nor the task baseline', () => {
-    const request: AcpPermissionRequest = {
+    const request: TalkPermissionRequest = {
       requestId: 0,
       sessionId: 's-1',
       title: 'Update a concept',

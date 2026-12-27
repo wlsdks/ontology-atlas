@@ -69,7 +69,7 @@ describe('Library agent routes', () => {
     await screen.findByTestId('retained-answer-footer');
     page.bridge.write(SOURCE, REVISED);
     press(await screen.findByTestId('answer-refresh-start'));
-    expect(await screen.findByTestId('acp-chat-error')).toHaveTextContent(en.acpChat.talk.notBegun['needs-claude-code']);
+    expect(await screen.findByTestId('talk-error')).toHaveTextContent(en.agentTalk.talk.notBegun['needs-claude-code']);
     expect(page.bridge.claude.asksToOpen).toBe(0);
     expect(page.bridge.writes.map((write) => write.path)).toEqual([SOURCE]);
     expect(page.bridge.text(ANSWER)).toBe(OLD_PAGE);

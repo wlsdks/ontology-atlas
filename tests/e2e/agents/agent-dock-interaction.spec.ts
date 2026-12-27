@@ -13,7 +13,7 @@ async function openMapDock(page: Page, size = { width: 1512, height: 949 }) {
   await openFolderFromFirstRun(page, 'ko');
   await page.goto('/ko/?guides=off&e2e=1');
   await page.getByTestId(MAP_CHAT_DOOR).click();
-  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+  await expect(page.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready');
   return harness;
 }
 
@@ -25,11 +25,11 @@ async function openLibraryDock(page: Page) {
   await page.goto('/ko/library/?guides=off&e2e=1');
   await openWikiPlace(page);
   await page.getByTestId('moru').click();
-  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+  await expect(page.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready');
   return harness;
 }
 
-const composer = (page: Page) => page.getByTestId('acp-chat-panel').getByRole('textbox');
+const composer = (page: Page) => page.getByTestId('agent-talk-panel').getByRole('textbox');
 
 /** What holds focus, named the way a failure message can be read. */
 const focused = (page: Page) =>
@@ -41,11 +41,11 @@ const focused = (page: Page) =>
 
 async function sendAndWaitForCard(page: Page, harness: Awaited<ReturnType<typeof installLibraryWorkHarness>>, text: string) {
   await composer(page).fill(text);
-  await page.getByTestId('acp-chat-send').click();
+  await page.getByTestId('talk-send').click();
   await harness.read(page);
-  await expect(page.locator('[data-acp-entry="tool"]').first()).toBeVisible();
+  await expect(page.locator('[data-talk-entry="tool"]').first()).toBeVisible();
   await harness.wait(page);
-  await expect(page.getByTestId('acp-permission-card')).toBeVisible();
+  await expect(page.getByTestId('talk-permission-card')).toBeVisible();
 }
 
 test('the Library dock follows the same Escape rule and returns focus to its door', async ({ page }) => {
@@ -83,36 +83,36 @@ test('after Stop and after declining a write, focus is in the composer and the r
   const harness = await openLibraryDock(page);
   await sendAndWaitForCard(page, harness, '정리해 줘');
 
-  const row = page.locator('[data-acp-entry="tool"]').nth(1);
+  const row = page.locator('[data-talk-entry="tool"]').nth(1);
   // A write on the vault server's prefix the label table does not know reads as its kind.
   await expect(row).not.toContainText('write_wiki_file');
   // A running Korean row does not say the work is already done.
-  await expect(page.locator('[data-acp-entry="tool"]').first()).not.toContainText('읽었어요');
+  await expect(page.locator('[data-talk-entry="tool"]').first()).not.toContainText('읽었어요');
 
-  await page.getByTestId('acp-permission-reject').click();
+  await page.getByTestId('talk-permission-reject').click();
   await expect.poll(() => focused(page), { message: 'answering the card dropped focus' }).toBe('메시지');
-  await expect(row.getByTestId('acp-chat-tool-outcome')).toHaveText('거절함');
+  await expect(row.getByTestId('talk-tool-outcome')).toHaveText('거절함');
   await harness.finish(page);
-  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
-  await expect(row.getByTestId('acp-chat-tool-outcome'), 'the declined write was reported as a failure').toHaveText('거절함');
+  await expect(page.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready');
+  await expect(row.getByTestId('talk-tool-outcome'), 'the declined write was reported as a failure').toHaveText('거절함');
 
   await composer(page).fill('다시 해 줘');
-  await page.getByTestId('acp-chat-send').click();
-  await expect(page.getByTestId('acp-chat-stop')).toBeVisible();
-  await page.getByTestId('acp-chat-stop').click();
+  await page.getByTestId('talk-send').click();
+  await expect(page.getByTestId('talk-stop')).toBeVisible();
+  await page.getByTestId('talk-stop').click();
   await expect.poll(() => focused(page), { message: 'Stop dropped focus' }).toBe('메시지');
 });
 
 test('the resize handle and its focus mark lie inside the dock it resizes', async ({ page }) => {
   await openLibraryDock(page);
-  const handle = page.getByTestId('acp-chat-resize');
+  const handle = page.getByTestId('talk-resize');
   // Arrive by keyboard, so the focus mark being measured is the one a keyboard user sees.
   await handle.focus();
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
-  await expect.poll(() => focused(page)).toBe('acp-chat-resize');
+  await expect.poll(() => focused(page)).toBe('talk-resize');
   const geometry = await page.evaluate(() => {
-    const handleEl = document.querySelector('[data-testid="acp-chat-resize"]')!;
+    const handleEl = document.querySelector('[data-testid="talk-resize"]')!;
     const dock = document.querySelector('[data-testid="library-agent-dock"]')!.getBoundingClientRect();
     const box = handleEl.getBoundingClientRect();
     const style = getComputedStyle(handleEl);
@@ -132,13 +132,13 @@ test('the resize handle and its focus mark lie inside the dock it resizes', asyn
 test('at 1040×720 the permission card leaves the call it asks about in view', async ({ page }) => {
   const harness = await openMapDock(page, { width: 1040, height: 720 });
   await sendAndWaitForCard(page, harness, '첫째 줄\n둘째 줄\n셋째 줄\n넷째 줄\n다섯째 줄\n여섯째 줄\n일곱째 줄');
-  const waiting = page.locator('[data-acp-entry="tool"][data-tool-phase="awaiting"]');
+  const waiting = page.locator('[data-talk-entry="tool"][data-tool-phase="awaiting"]');
   await expect(waiting).toHaveCount(1);
   await expect
     .poll(
       () =>
         page.evaluate(() => {
-          const row = document.querySelector('[data-acp-entry="tool"][data-tool-phase="awaiting"]');
+          const row = document.querySelector('[data-talk-entry="tool"][data-tool-phase="awaiting"]');
           if (!row) return 'no row';
           const box = row.getBoundingClientRect();
           const top = document.elementFromPoint(box.left + 24, box.top + box.height / 2);
@@ -162,12 +162,12 @@ test('returns to the map agent door when a pointer press does not focus buttons'
   // macOS WebKit leaves focus on the route container on a pointer press. Dispatch the
   // activation without Chromium's automatic button focus to exercise that path too.
   await chip.dispatchEvent('click');
-  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+  await expect(page.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready');
   await page.getByTestId('analysis-workbench-close').click();
   await expect(chip).toBeFocused();
   await chip.press('Enter');
   await expect(chip).toHaveCount(0);
-  await expect(page.getByTestId('acp-chat-composer').getByRole('textbox')).toBeFocused();
+  await expect(page.getByTestId('talk-composer').getByRole('textbox')).toBeFocused();
 });
 
 test.describe("agent destination chat", () => {
@@ -194,7 +194,7 @@ test.describe("agent destination chat", () => {
     await page.getByTestId('agents-tab-agents').click();
     await expect(page.getByTestId('agents-plate-codex-acp')).toHaveAttribute('data-runtime-row-state', 'ready');
     await page.getByTestId('app-settings-runtime-chat-codex-acp').click();
-    const panel = page.getByTestId('acp-chat-panel');
+    const panel = page.getByTestId('agent-talk-panel');
     await expect(panel).toBeVisible();
     await expect(panel).toHaveAttribute('aria-label', /Codex/);
     const calls = await page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls);
@@ -218,8 +218,8 @@ test.describe("agent destination chat", () => {
     });
     await page.goto('/ko/?guides=off&e2e=1');
     await page.getByTestId('first-run-open').click();
-    await expect(page.getByTestId('acp-chat-panel')).toBeVisible();
-    await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('aria-label', /Claude Code/);
+    await expect(page.getByTestId('agent-talk-panel')).toBeVisible();
+    await expect(page.getByTestId('agent-talk-panel')).toHaveAttribute('aria-label', /Claude Code/);
     const calls = () => page.evaluate(() => (window as unknown as { __nativeCalls: { command: string; args?: { probeLogin?: boolean } }[] }).__nativeCalls);
     await expect.poll(async () => (await calls()).map(call => call.command), 'the task a person handed over is begun').toContain('talk_open');
     const made = await calls();

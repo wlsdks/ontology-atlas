@@ -3,12 +3,12 @@ import {
   readToolCommandArgument,
   segmentsBelow,
   VAULT_MCP_SERVER_NAME,
-  type AcpEvent,
-} from '@/features/acp-session';
+  type TalkEvent,
+} from '@/features/agent-talk';
 
 import { toolPathInFolder } from '../model/organization-turn/tool-path';
 
-type AcpToolEvent = Extract<AcpEvent, { kind: 'tool' }>;
+type TalkToolEvent = Extract<TalkEvent, { kind: 'tool' }>;
 
 /** What a file tool did to which kind of file, in the product's words instead of the tool's own name. */
 export interface FileStep {
@@ -34,14 +34,14 @@ function objectOf(path: string | null): FileStep['object'] {
 }
 
 /** Codex names a file only in the call's `locations`, Claude in its arguments; several name no single file. */
-function pathOf(event: AcpToolEvent, folder: string): string | null {
+function pathOf(event: TalkToolEvent, folder: string): string | null {
   const named = toolPathInFolder(event.rawInput, folder);
   if (named || event.locations?.length !== 1) return named;
   const segments = segmentsBelow(folder, event.locations[0]!.path);
   return segments && segments.length > 0 && !segments.includes('..') ? segments.join('/').normalize('NFC') : null;
 }
 
-function readStep(event: AcpToolEvent, folder: string | null): FileStep | null {
+function readStep(event: TalkToolEvent, folder: string | null): FileStep | null {
   const title = canonicalToolTitle(event.title, event.rawInput).trim();
   const kind = event.toolKind.trim().toLowerCase();
   const fromAtlas = title === ATLAS_READ_SOURCE;
@@ -53,10 +53,10 @@ function readStep(event: AcpToolEvent, folder: string | null): FileStep | null {
 }
 
 /** An event is replaced whenever its call changes, so a step cached per event never goes stale. */
-const steps = new WeakMap<AcpToolEvent, { folder: string | null; step: FileStep | null }>();
+const steps = new WeakMap<TalkToolEvent, { folder: string | null; step: FileStep | null }>();
 
 /** The call as a step on one file, or null for a call that is not one: a command, a search, an Atlas map tool. */
-export function fileStepOf(event: AcpToolEvent, folder: string | null): FileStep | null {
+export function fileStepOf(event: TalkToolEvent, folder: string | null): FileStep | null {
   const cached = steps.get(event);
   if (cached && cached.folder === folder) return cached.step;
   const step = readStep(event, folder);

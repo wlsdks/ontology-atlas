@@ -10,7 +10,7 @@ import { FIXTURE_NOW_MS, monitorOf } from '../../model/monitor.fixture';
 import { LOAD_PENDING } from '../../model/use-worktree-load';
 
 const detect = vi.hoisted(() => vi.fn());
-vi.mock('@/shared/lib/agent-chat/tauri-acp', async original => ({ ...(await original<object>()), detectAcpRuntimes: detect }));
+vi.mock('@/shared/lib/agent-chat/agent-runtimes', async original => ({ ...(await original<object>()), detectAgentRuntimes: detect }));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 
 const { SessionsTab } = await import('./SessionsTab');

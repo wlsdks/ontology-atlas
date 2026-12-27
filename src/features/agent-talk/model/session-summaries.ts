@@ -1,4 +1,4 @@
-export interface AcpSessionSummary {
+export interface TalkSessionSummary {
   sessionId: string;
   cwd: string;
   title: string | null;

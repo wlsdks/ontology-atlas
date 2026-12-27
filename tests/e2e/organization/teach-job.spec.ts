@@ -103,7 +103,7 @@ test("a job is taught, waits while another folder is open, and goes on after a r
   const tab = (name: string) => page.getByRole("tab", { name });
   const menu = page.getByTestId("teach-job-menu");
   const talk = page.getByTestId("teach-talk");
-  const box = page.getByTestId("acp-chat-panel").getByRole("textbox");
+  const box = page.getByTestId("agent-talk-panel").getByRole("textbox");
   await test.step("the job goes into a conversation, typed and not sent, and its row says what the agent does", async () => {
     await talk.click();
     await expect(box).toHaveValue(/^Do the job “Quotes” by its rules\..+\n$/);
@@ -122,11 +122,11 @@ test("a job is taught, waits while another folder is open, and goes on after a r
     await expect(box).toBeHidden();
     await expect(page.locator('[data-testid="teach-list"] [aria-current]')).toHaveCount(1);
     await talk.click();
-    await expect(page.getByTestId("acp-chat-panel")).toContainText("A quote for the file.");
+    await expect(page.getByTestId("agent-talk-panel")).toContainText("A quote for the file.");
     await page.getByRole("link", { name: "Git", exact: false }).first().click();
     await expect(teach).toHaveCount(0);
     await page.goBack();
-    await expect(page.getByTestId("acp-chat-panel")).toContainText("A quote for the file.");
+    await expect(page.getByTestId("agent-talk-panel")).toContainText("A quote for the file.");
     await expect(talk).toContainText("Answered");
     await expect(box).toHaveValue("");
   });
@@ -247,7 +247,7 @@ test("a job at rest is corrected, looked into and handed its first text on one p
     await page.getByRole("tab", { name: "Reports" }).click();
     await expect(page.getByTestId("teach-sentence")).toHaveText(/Write reports\./);
     await page.getByTestId("teach-talk").click();
-    await expect(page.getByTestId("acp-chat-panel").getByRole("textbox")).toHaveValue(/^Do the job “Reports” by its rules\./);
+    await expect(page.getByTestId("agent-talk-panel").getByRole("textbox")).toHaveValue(/^Do the job “Reports” by its rules\./);
     await expect(page.getByTestId("teach-list")).toBeVisible();
     await expect(page.getByTestId("teach-rest")).toHaveCount(0);
   });

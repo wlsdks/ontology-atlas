@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ANALYSIS_FINDINGS_INSTRUCTION } from '@/features/acp-session';
+import { ANALYSIS_FINDINGS_INSTRUCTION } from '@/features/agent-talk';
 import { buildLintBrief } from '@/features/library';
 
 import { splitAppRequest } from './request-parts';

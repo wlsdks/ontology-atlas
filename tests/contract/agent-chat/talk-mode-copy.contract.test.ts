@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import en from "../../../messages/en.json";
 import ko from "../../../messages/ko.json";
-import { MEASURED_MODE_IDS, modeCopyKey } from "@/features/acp-session/model/session-choices/mode-copy";
+import { MEASURED_MODE_IDS, modeCopyKey } from "@/features/agent-talk/model/session-choices/mode-copy";
 
 /**
  * Every translated mode id exists in both languages; an unknown id gets no translation key, since an
  * invented line is an unverified promise.
  */
-type Bundle = { acpChat?: { modeName?: Record<string, string>; modeHint?: Record<string, string> } };
+type Bundle = { agentTalk?: { modeName?: Record<string, string>; modeHint?: Record<string, string> } };
 
 const bundles: Array<[string, Bundle]> = [
   ["ko", ko as unknown as Bundle],
@@ -23,16 +23,16 @@ describe("work-mode copy", () => {
   describe.each(bundles)("%s", (_locale, bundle) => {
     it("the description is one line — it is text read inside a list", () => {
       for (const id of MEASURED_MODE_IDS) {
-        const hint = bundle.acpChat?.modeHint?.[id] ?? "";
+        const hint = bundle.agentTalk?.modeHint?.[id] ?? "";
         expect(hint.length, `${id}`).toBeLessThan(60);
         expect(hint).not.toContain("\n");
       }
     });
 
     it("names and describes every measured mode, and no other", () => {
-      expect(Object.keys(bundle.acpChat?.modeName ?? {}).sort()).toEqual([...MEASURED_MODE_IDS].sort());
-      expect(Object.keys(bundle.acpChat?.modeHint ?? {}).sort()).toEqual([...MEASURED_MODE_IDS].sort());
-      const copy = [bundle.acpChat?.modeName, bundle.acpChat?.modeHint].flatMap((lines) => Object.entries(lines ?? {}));
+      expect(Object.keys(bundle.agentTalk?.modeName ?? {}).sort()).toEqual([...MEASURED_MODE_IDS].sort());
+      expect(Object.keys(bundle.agentTalk?.modeHint ?? {}).sort()).toEqual([...MEASURED_MODE_IDS].sort());
+      const copy = [bundle.agentTalk?.modeName, bundle.agentTalk?.modeHint].flatMap((lines) => Object.entries(lines ?? {}));
       expect(copy.filter(([, line]) => line.trim() === "").map(([id]) => id)).toEqual([]);
     });
   });

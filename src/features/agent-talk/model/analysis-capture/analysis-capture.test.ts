@@ -5,8 +5,8 @@ import { architectureResultRows, fullBodyResultRows } from '../tool-calls/tool-o
 import { TOOL_OUTPUT_KEEP_CHARS, keepToolOutput } from '../tool-calls/tool-output';
 import type { KnowledgeProjectInsight } from '@/entities/knowledge-graph';
 import { VAULT_MCP_SERVER_NAME } from '../runtime-wiring/vault-mcp-server';
-import type { AcpEvent } from '../conversation/acp-events';
-import type { AcpTurnCompletion } from '../turns/acp-turn';
+import type { TalkEvent } from '../conversation/talk-events';
+import type { TalkTurnCompletion } from '../turns/talk-turn';
 import { underDefaultLocale } from '../../../../../tests/helpers/under-collation';
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) =>
@@ -24,11 +24,11 @@ const context: AnalysisCaptureContext = {
 };
 const finding = { category: 'boundary', title: 'Check eligibility', detail: 'The proposed rule omits the time limit.', targetSlugs: [slug], evidenceSlugs: [slug], suggestedAction: 'Read the policy.' };
 const answer = `A question, not an approved change.\n\n\`\`\`atlas-analysis\n${JSON.stringify({ findings: [finding] })}\n\`\`\``;
-const read = (output: unknown = row, status = 'completed'): AcpEvent => ({ kind: 'tool', id: 'read-1', title: `mcp__${VAULT_MCP_SERVER_NAME}__get_concept`, toolKind: 'read', status, rawInput: { slug, body: 'full' }, rawOutput: output });
-function completion(events: AcpEvent[], text = answer): AcpTurnCompletion {
+const read = (output: unknown = row, status = 'completed'): TalkEvent => ({ kind: 'tool', id: 'read-1', title: `mcp__${VAULT_MCP_SERVER_NAME}__get_concept`, toolKind: 'read', status, rawInput: { slug, body: 'full' }, rawOutput: output });
+function completion(events: TalkEvent[], text = answer): TalkTurnCompletion {
   return { runtimeId: 'test', sessionId: 'session-1', vaultRoot: '/captured-vault', userEventId: 'user-1', text: 'Review meaning', startedAt: '2026-09-05T07:59:00.000Z', endedAt: '2026-09-05T08:00:00.000Z', outcome: 'completed', stopReason: 'end_turn', events: [{ kind: 'user', id: 'user-1', text: 'Review meaning' }, ...events, { kind: 'agent', id: 'answer-1', text }] };
 }
-async function build(value: AcpTurnCompletion, ctx = context) {
+async function build(value: TalkTurnCompletion, ctx = context) {
   return buildAnalysisRun(value, ctx, { id: '95f4ba81-41f7-483b-a617-2a4be815be32', graphHash: await analysisGraphDigest(ctx.graph) });
 }
 
@@ -60,7 +60,7 @@ describe('analysis evidence capture', () => {
   });
   it('bounds a long or blank tool title so a write turn still saves its record', async () => {
     const longTitle = `Update the reason on ${'capabilities/refund '.repeat(20)}`;
-    const events: AcpEvent[] = [
+    const events: TalkEvent[] = [
       read(),
       { kind: 'tool', id: 'write-1', title: longTitle, toolKind: 'edit', status: 'completed' },
       { kind: 'tool', id: 'write-2', title: '   ', toolKind: 'edit', status: '' },
@@ -83,7 +83,7 @@ describe('analysis evidence capture', () => {
     const output = { content: [{ type: 'text', text: JSON.stringify({ items: [row], note: 'x'.repeat(TOOL_OUTPUT_KEEP_CHARS) }) }] };
     const kept = keepToolOutput(output, { evidence: true });
     expect(kept.rawOutput).toMatchObject({ preview: 'tool-output' });
-    const event: AcpEvent = { ...(read() as Extract<AcpEvent, { kind: 'tool' }>), rawOutput: kept.rawOutput, ...(kept.evidence ? { outputEvidence: kept.evidence } : {}) };
+    const event: TalkEvent = { ...(read() as Extract<TalkEvent, { kind: 'tool' }>), rawOutput: kept.rawOutput, ...(kept.evidence ? { outputEvidence: kept.evidence } : {}) };
     const result = await build(completion([event]));
     expect(result.evidence.map((item) => item.body)).toEqual([body]);
     expect(result.qualification).toEqual({ status: 'grounded', reasons: [] });
@@ -116,7 +116,7 @@ describe('analysis evidence capture', () => {
     const stripped = architectureResultRows(output)[0];
     expect(JSON.stringify(stripped)).not.toContain('/private/source');
     expect(stripped.conformance).toMatchObject({ violationCount: 2, unknown: { unmappedEdges: 3 } });
-    const event: AcpEvent = { kind: 'tool', id: 'inspect-1', title: `mcp__${VAULT_MCP_SERVER_NAME}__inspect_architecture`, toolKind: 'read', status: 'completed', rawInput: { profileSlug: 'refund-core', rootPath: '/private/source' }, rawOutput: output };
+    const event: TalkEvent = { kind: 'tool', id: 'inspect-1', title: `mcp__${VAULT_MCP_SERVER_NAME}__inspect_architecture`, toolKind: 'read', status: 'completed', rawInput: { profileSlug: 'refund-core', rootPath: '/private/source' }, rawOutput: output };
     const result = await build(completion([read(), event]));
     expect(result.observations[0].result).toEqual(stripped);
     expect(result.sourceAccess).toBe('source-included');

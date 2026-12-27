@@ -5,7 +5,7 @@ import type { LeftRunning } from '@/shared/contract/task-asks';
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { standinTalk } from '@/tests/helpers/standin-talk';
 
-import type { UseAcpSessionOptions } from '../held-session';
+import type { UseTalkSessionOptions } from '../held-session';
 import type { TalkWire } from './talk-contract';
 import { openInputOf } from './talk-open';
 import { useTalkSession } from './use-talk-session';
@@ -17,8 +17,8 @@ afterEach(() => {
   writeAskBeforeEveryWrite(false);
 });
 
-async function codex(options: Partial<UseAcpSessionOptions> = {}, talk = standinTalk()) {
-  const props = { runtimeId: 'codex-acp', runtimeLabel: 'Codex', vaultRoot: '/vault', ...options } as UseAcpSessionOptions;
+async function codex(options: Partial<UseTalkSessionOptions> = {}, talk = standinTalk()) {
+  const props = { runtimeId: 'codex-acp', runtimeLabel: 'Codex', vaultRoot: '/vault', ...options } as UseTalkSessionOptions;
   const hook = renderHook(() => useTalkSession(props, talk.wire));
   await act(async () => hook.result.current.start());
   return { talk, now: () => hook.result.current };

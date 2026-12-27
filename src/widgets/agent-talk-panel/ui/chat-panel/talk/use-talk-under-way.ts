@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
-import type { SessionTalk } from '@/features/acp-session';
+import type { SessionTalk } from '@/features/agent-talk';
 import { talkBoxes } from '@/features/talk-box';
 
 import { panelBoxOf } from '../../../model/use-panel-talk';

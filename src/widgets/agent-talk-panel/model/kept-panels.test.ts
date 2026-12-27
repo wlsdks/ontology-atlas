@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { AcpTurnStart } from '@/features/acp-session';
+import type { TalkTurnStart } from '@/features/agent-talk';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 
 import { awayProps, drawnProps, heldProps, keptAwayRuntimeId, keptHolder, keptPanels, leftAtRest } from './kept-panels';
 import { openingLedger } from './opening-ledger';
-import type { AcpChatPanelProps } from '../ui/chat-panel/chat-panel-props';
+import type { AgentTalkPanelProps } from '../ui/chat-panel/chat-panel-props';
 
-const props = (vaultRoot: string, extra: Partial<AcpChatPanelProps> = {}): AcpChatPanelProps => ({
+const props = (vaultRoot: string, extra: Partial<AgentTalkPanelProps> = {}): AgentTalkPanelProps => ({
   runtimeId: 'claude',
   runtimeLabel: 'Claude',
   vaultRoot,
@@ -166,7 +166,7 @@ describe('kept agent panels', () => {
     expect(keptHolder('map:a', '/a')).toBeNull();
   });
 
-  const parkWaiting = (key: string, extra: Partial<AcpChatPanelProps> = {}, readOnly = false) => {
+  const parkWaiting = (key: string, extra: Partial<AgentTalkPanelProps> = {}, readOnly = false) => {
     keptPanels.seat(key, props('/a', extra));
     keptPanels.busyReporter(key)(true, readOnly, false, null, true);
     keptPanels.leave(key);
@@ -396,12 +396,12 @@ describe('a request the person stopped', () => {
   });
 });
 
-const starts = (key: string, text: string) => void keptPanels.turnReporter(key)({ text } as AcpTurnStart);
+const starts = (key: string, text: string) => void keptPanels.turnReporter(key)({ text } as TalkTurnStart);
 
 describe('a request whose turn the switch to another tool ends', () => {
   const [claude, codex] = ['library:/a:claude', 'library:/a:codex'];
   let nonce = 180;
-  const asked = (extra: Partial<AcpChatPanelProps> = {}, saysEnded = false) => {
+  const asked = (extra: Partial<AgentTalkPanelProps> = {}, saysEnded = false) => {
     nonce += 1;
     const screen = props('/a', { parksTurns: 'chosen', openingRequest: { text: 'why', nonce, saysEnded }, ...extra });
     keptPanels.seat(claude, screen);
@@ -411,13 +411,13 @@ describe('a request whose turn the switch to another tool ends', () => {
     keptPanels.update(claude, screen);
     return screen;
   };
-  const showCodex = (screen: AcpChatPanelProps) => {
+  const showCodex = (screen: AgentTalkPanelProps) => {
     keptPanels.leave(claude);
     keptPanels.seat(codex, { ...screen, runtimeId: 'codex' });
     keptPanels.update(codex, { ...screen, runtimeId: 'codex' });
     keptPanels.dropLeft();
   };
-  const pickCodex = (screen: AcpChatPanelProps) => {
+  const pickCodex = (screen: AgentTalkPanelProps) => {
     keptPanels.toolPicker(claude)('codex');
     showCodex(screen);
   };
@@ -524,7 +524,7 @@ describe('a request whose turn the switch to another tool ends', () => {
 describe('a turn the app ends before its answer', () => {
   const [mine, tool, elsewhere] = ['project:/a:claude', 'project:/a:codex', 'map:/a:claude'];
   const say = vi.fn<(named: string, reason: string) => void>();
-  const runs = (extra: Partial<AcpChatPanelProps> = {}) => {
+  const runs = (extra: Partial<AgentTalkPanelProps> = {}) => {
     say.mockReset();
     keptPanels.sayThrough(say);
     keptPanels.park(document.createElement('div'));

@@ -12,7 +12,7 @@ export interface ToolLocation {
 
 const UTF8 = new TextEncoder();
 
-/** ACP's `locations` in the order sent; an entry that names no plain path, or a longer one than Rust reads, is left out. */
+/** A call's `locations` in the order sent; an entry that names no plain path, or a longer one than Rust reads, is left out. */
 export function readToolLocations(value: unknown): readonly ToolLocation[] {
   if (!Array.isArray(value)) return [];
   const locations: ToolLocation[] = [];

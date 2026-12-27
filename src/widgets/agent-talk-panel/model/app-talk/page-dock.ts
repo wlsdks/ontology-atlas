@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useSyncExternalStore } from 'react';
 
 import type { AgentDockHost } from '@/shared/ui/agent-dock/talk-head';
 
-import type { AcpSessionTold } from '../../ui/chat-panel/chat-panel-props';
+import type { TalkSessionTold } from '../../ui/chat-panel/chat-panel-props';
 import type { PanelPress } from './talk-types';
 
 interface PageDoor {
@@ -22,7 +22,7 @@ export interface PageDock {
 
 interface ToldTalk {
   folder: string;
-  told: AcpSessionTold | null;
+  told: TalkSessionTold | null;
 }
 
 /** One page is on show at a time, so there is one dock. Its conversations outlive it, and what they told with them. */
@@ -74,7 +74,7 @@ function createPageDocks() {
         tell();
       };
     },
-    hear(conversation: string, folder: string, session: AcpSessionTold | null) {
+    hear(conversation: string, folder: string, session: TalkSessionTold | null) {
       told = new Map(told).set(conversation, { folder, told: session });
       listeners.forEach((listener) => listener());
     },
@@ -107,7 +107,7 @@ export function useShownPageDoor({ isOpen, toggle }: PageDoor): void {
 }
 
 /** For the conversation a page docks: returns what its panel tells of its session. */
-export function useDockedConversation(conversation: string, folder: string): (told: AcpSessionTold | null) => void {
+export function useDockedConversation(conversation: string, folder: string): (told: TalkSessionTold | null) => void {
   useLayoutEffect(() => pageDocks.dock(conversation), [conversation]);
   return useCallback((told) => pageDocks.hear(conversation, folder, told), [conversation, folder]);
 }

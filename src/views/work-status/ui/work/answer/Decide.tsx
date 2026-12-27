@@ -31,7 +31,7 @@ export interface DecideProps {
 /** The answers to one request. Each is one press, and none has a key of its own. */
 export function Decide({ ask, draft, sending, trouble, guard: { ref, press }, saysWordsWait, onWordsWait, onDraft, onAnswer }: DecideProps) {
   const t = useTranslations('workStatus.answerHere');
-  const p = useTranslations('acpChat.permission');
+  const p = useTranslations('agentTalk.permission');
   const box = ref as RefObject<HTMLDivElement>;
   // Under the buttons, so that they stay where the next press goes.
   const said = trouble ? <p role="alert" data-testid="work-ask-failed" className={SAID}>{t(trouble)}</p> : null;

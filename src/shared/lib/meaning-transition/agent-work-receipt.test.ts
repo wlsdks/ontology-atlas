@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  createVaultAcpWorkReceiptStore,
-  type AcpWorkReceipt,
-} from './acp-work-receipt';
+  createVaultAgentWorkReceiptStore,
+  type AgentWorkReceipt,
+} from './agent-work-receipt';
 
-function receipt(overrides: Partial<AcpWorkReceipt> = {}): AcpWorkReceipt {
+function receipt(overrides: Partial<AgentWorkReceipt> = {}): AgentWorkReceipt {
   return {
     v: 1,
     id: 'session-1:tool-1',
@@ -28,7 +28,7 @@ function receipt(overrides: Partial<AcpWorkReceipt> = {}): AcpWorkReceipt {
   };
 }
 
-describe('ACP work receipts', () => {
+describe('agent work receipts', () => {
   it('keeps identity bounded and does not serialize task baselines or raw bodies', () => {
     const value = receipt({
       origin: { vaultId: '/vault', sessionGeneration: 2, sessionId: 's-1', userEventId: 'u-1', requestId: 0, toolCallId: 't-1' },
@@ -46,7 +46,7 @@ describe('ACP work receipts', () => {
     const file = { name: 'acp-work.jsonl', getFile: async () => ({ lastModified: 1, arrayBuffer: async () => Uint8Array.from([0x7b, 0xb0, 0x0a]).buffer }), createWritable };
     const sidecar = { getFileHandle: async () => file };
     const root = { getDirectoryHandle: async () => sidecar } as unknown as FileSystemDirectoryHandle;
-    await expect(createVaultAcpWorkReceiptStore(root).append(receipt())).rejects.toMatchObject({ code: 'not-utf8' });
+    await expect(createVaultAgentWorkReceiptStore(root).append(receipt())).rejects.toMatchObject({ code: 'not-utf8' });
     expect(createWritable).not.toHaveBeenCalled();
   });
 
@@ -62,7 +62,7 @@ describe('ACP work receipts', () => {
     const root = { getDirectoryHandle: async () => ({ getFileHandle: async () => file }) } as unknown as FileSystemDirectoryHandle;
     // The format stands first in a line whatever the order of the receipt's own fields.
     const { v, ...rest } = receipt({ id: 'last' });
-    await createVaultAcpWorkReceiptStore(root).append({ ...rest, v });
+    await createVaultAgentWorkReceiptStore(root).append({ ...rest, v });
 
     const lines = text.trimEnd().split('\n');
     expect(lines.filter((line) => line === newer)).toHaveLength(2);
@@ -94,7 +94,7 @@ describe('ACP work receipts', () => {
         getFileHandle: vi.fn(async () => fileHandle),
       })),
     } as unknown as FileSystemDirectoryHandle;
-    const store = createVaultAcpWorkReceiptStore(root);
+    const store = createVaultAgentWorkReceiptStore(root);
     const pending = store.append(receipt());
     await vi.waitFor(() => expect(writes).toBe(1));
     const completed = store.append(receipt({
@@ -104,6 +104,6 @@ describe('ACP work receipts', () => {
     releaseFirst();
     await Promise.all([pending, completed]);
 
-    expect(text.trimEnd().split('\n').map((line) => (JSON.parse(line) as AcpWorkReceipt).result)).toEqual(['pending', 'completed']);
+    expect(text.trimEnd().split('\n').map((line) => (JSON.parse(line) as AgentWorkReceipt).result)).toEqual(['pending', 'completed']);
   });
 });

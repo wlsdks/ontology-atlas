@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import { isLibraryTurn, workRuns, type useActiveTurn } from "@/features/work-run";
-import { keptWaitingRuntimeId } from "@/widgets/acp-chat-panel";
+import { keptWaitingRuntimeId } from "@/widgets/agent-talk-panel";
 
 import { libraryConversationKey } from "../../lib/turns/conversation-key";
 import type { LibrarySelection } from "../library-selection";

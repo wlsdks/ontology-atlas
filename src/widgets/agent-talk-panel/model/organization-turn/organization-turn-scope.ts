@@ -1,4 +1,4 @@
-import { organizationPathOf, segmentsBelow } from '@/features/acp-session';
+import { organizationPathOf, segmentsBelow } from '@/features/agent-talk';
 
 /** Tool kinds that change no file. */
 const READING_KINDS = new Set(['read', 'search', 'fetch', 'think']);

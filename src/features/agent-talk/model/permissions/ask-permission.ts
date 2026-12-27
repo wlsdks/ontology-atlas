@@ -1,14 +1,14 @@
 import type { Offer } from '@/shared/contract/task-asks';
 
 import type { TaskBaselineCaptureResult } from '../tauri-task-baseline';
-import type { AcpTurnStart } from '../turns/acp-turn';
-import type { AcpPermissionRequest } from './permission-request';
+import type { TalkTurnStart } from '../turns/talk-turn';
+import type { TalkPermissionRequest } from './permission-request';
 
 export interface PendingPermission {
-  request: AcpPermissionRequest;
+  request: TalkPermissionRequest;
   origin?: {
     sessionGeneration: number;
-    turn: Pick<AcpTurnStart, 'sessionId' | 'vaultRoot' | 'userEventId' | 'text'> | null;
+    turn: Pick<TalkTurnStart, 'sessionId' | 'vaultRoot' | 'userEventId' | 'text'> | null;
     task: { outcome: string; nonGoals: null; structure: 'unstructured' } | null;
     taskBaseline: TaskBaselineCaptureResult | null;
   };

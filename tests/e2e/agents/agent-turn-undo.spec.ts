@@ -64,9 +64,9 @@ async function sendTypedPatchTurn(page: Page) {
   await page.goto('/en/library/?guides=off&e2e=1');
   await openWikiPlace(page);
   await page.getByTestId('moru').click();
-  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
-  await page.getByTestId('acp-chat-panel').getByRole('textbox').fill('Tighten the task review concept.');
-  await page.getByTestId('acp-chat-send').click();
+  await expect(page.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready');
+  await page.getByTestId('agent-talk-panel').getByRole('textbox').fill('Tighten the task review concept.');
+  await page.getByTestId('talk-send').click();
   return harness;
 }
 
@@ -77,7 +77,7 @@ test('with undo ready, the write applies without a card and is listed for Undo',
   await page.evaluate(() => (window as unknown as { __agentUndoKept: () => void }).__agentUndoKept());
   await harness.finish(page);
 
-  await expect(page.getByTestId('acp-permission-card')).toHaveCount(0);
+  await expect(page.getByTestId('talk-permission-card')).toHaveCount(0);
   const box = page.getByTestId('agent-undo-changes');
   await expect(box).toContainText('Changed by this request');
   await box.getByTestId('agent-undo-request-button').click();

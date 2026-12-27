@@ -23,7 +23,7 @@ export function HandRefusalText({
   onShowTaken?: (slug: string) => void;
 }) {
   const t = useTranslations('organization');
-  const tFailure = useTranslations('acpChat.trouble');
+  const tFailure = useTranslations('agentTalk.trouble');
   const reason = useKnownFailure()(refusal.code);
   const sentence =
     refusal.sentence === 'titleTaken'

@@ -1,5 +1,5 @@
-import { lastTurnEndedEarly } from '@/features/acp-session';
-import type { AcpSessionTold } from '@/widgets/acp-chat-panel';
+import { lastTurnEndedEarly } from '@/features/agent-talk';
+import type { TalkSessionTold } from '@/widgets/agent-talk-panel';
 
 /** The job's conversation, where a case would stand by its number. */
 export const TALK = 'talk';
@@ -44,7 +44,7 @@ export const jobTalkAppendix = (addRule: string, jobPath: string | null) => [
 /** Its kept panel (`keptPanels`): each job has its own, so one customer's material does not meet another job unless a person opens it there. */
 export const talkKey = (rootPath: string, workId: string, runtimeId: string) => `teach:${rootPath}:${workId}:${runtimeId}`;
 
-function stateOf({ status, events, pending, sessionId }: AcpSessionTold): TalkState {
+function stateOf({ status, events, pending, sessionId }: TalkSessionTold): TalkState {
   if (pending) return 'asks';
   if (status === 'thinking') return 'writing';
   if (status === 'error' || status === 'exited') return 'failed';
@@ -56,7 +56,7 @@ function stateOf({ status, events, pending, sessionId }: AcpSessionTold): TalkSt
 export const settled = (talk: Talk): Talk => (isTalking(talk) ? { ...talk, state: 'ended' } : talk);
 
 /** The conversation after what its panel told; `null` once that is gone. The same one when nothing moved. */
-export function withTold(talk: Talk, told: AcpSessionTold | null): Talk {
+export function withTold(talk: Talk, told: TalkSessionTold | null): Talk {
   if (told === null) return settled(talk);
   if (!told.events.some(({ kind }) => kind === 'user')) {
     // A blank one in place of the one that was read: the person began anew. One that is still loading has no name yet.

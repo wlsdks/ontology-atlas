@@ -1,4 +1,4 @@
-import { ANALYSIS_FINDINGS_INSTRUCTION } from '@/features/acp-session';
+import { ANALYSIS_FINDINGS_INSTRUCTION } from '@/features/agent-talk';
 import { SELECTED_CONCEPT } from '@/shared/lib/agent-request/selected-concept';
 
 /**

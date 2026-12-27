@@ -1,6 +1,6 @@
 import type { AskedQuestion } from '@/shared/contract/task-asks';
 
-export interface AcpPermissionRequest {
+export interface TalkPermissionRequest {
   /** Exact JSON-RPC request id. Numeric zero is valid and is never replaced. */
   requestId?: string | number | null;
   sessionId?: string | null;
@@ -26,7 +26,7 @@ export interface AcpPermissionRequest {
 export const PATH_ARGUMENT_KEYS = ['file_path', 'filePath', 'rootPath', 'root_path', 'path', 'targetPath'] as const;
 
 /** Every path a request names, in its path arguments and in its stated list, without repeats. */
-export function pathsNamedBy({ filePath, rawInput, statedPaths }: Pick<AcpPermissionRequest, 'filePath' | 'rawInput' | 'statedPaths'>): string[] {
+export function pathsNamedBy({ filePath, rawInput, statedPaths }: Pick<TalkPermissionRequest, 'filePath' | 'rawInput' | 'statedPaths'>): string[] {
   const named = [filePath, ...PATH_ARGUMENT_KEYS.map((key) => rawInput[key]), ...(statedPaths ?? [])];
   return [...new Set(named.filter((path): path is string => typeof path === 'string' && path.trim() !== ''))];
 }

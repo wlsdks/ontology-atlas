@@ -33,7 +33,7 @@ export function FirstScreen({ folder, first, agent, notRead, isAdding, unlinked,
   onFill: () => void;
 }) {
   const t = useTranslations('teachAi');
-  const tTrouble = useTranslations('acpChat.trouble');
+  const tTrouble = useTranslations('agentTalk.trouble');
   const declinedWords = useDeclinedWords();
   const sent = useSentLine(agent, 'teaching');
   const { text, run, trouble, work, offered } = first;

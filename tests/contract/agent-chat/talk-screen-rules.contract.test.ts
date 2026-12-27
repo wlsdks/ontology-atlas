@@ -8,22 +8,22 @@ import { waitFor } from '@/tests/helpers/wait-for';
 
 vi.mock('use-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key: string) => key }));
 
-import { useTalkSession } from '@/features/acp-session';
-import type { UseAcpSessionOptions } from '@/features/acp-session/model/held-session';
+import { useTalkSession } from '@/features/agent-talk';
+import type { UseTalkSessionOptions } from '@/features/agent-talk/model/held-session';
 import { writesOutsideTheWiki } from '@/views/library/lib/turns/wiki-write';
 import { isOutsideDeliverables } from '@/views/organization/lib/deliverables/deliverable-write-scope';
-import { isOutsideOrganization } from '@/widgets/acp-chat-panel';
+import { isOutsideOrganization } from '@/widgets/agent-talk-panel';
 
 /** Each screen's place, with its real function, over the talk: a card says that a write lies outside it, and only the person answers. */
 
 const ROOT = '/work/lamps';
 const PAGE = 'wiki/lamps.md';
 const write = (file: string): Wanted => ({ kind: 'write', file, text: 'one', others: [] });
-type Rule = Partial<UseAcpSessionOptions>;
+type Rule = Partial<UseTalkSessionOptions>;
 
 async function working(options: Rule) {
   const talk = standinTalk();
-  const props = { runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, undoableTurns: true, rememberChoices: true, ...options } as UseAcpSessionOptions;
+  const props = { runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, undoableTurns: true, rememberChoices: true, ...options } as UseTalkSessionOptions;
   const hook = renderHook(() => useTalkSession(props, talk.wire));
   await act(async () => hook.result.current.start());
   await act(async () => void hook.result.current.send('Write it down'));
@@ -63,7 +63,7 @@ describe('a screen’s own place over the talk', () => {
 
   it('sends no investigation whose concept is another one by now', async () => {
     const talk = standinTalk();
-    const hook = renderHook(() => useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT } as UseAcpSessionOptions, talk.wire));
+    const hook = renderHook(() => useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT } as UseTalkSessionOptions, talk.wire));
     await act(async () => hook.result.current.start());
     const isSent = await act(async () => hook.result.current.sendInvestigation('Why?', { runtimeId: 'claude-acp', revalidate: async () => false }));
     expect(isSent).toBe(false);

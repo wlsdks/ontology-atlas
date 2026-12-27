@@ -3,7 +3,7 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 
-import type { AcpChatPanelProps } from '../../ui/chat-panel/chat-panel-props';
+import type { AgentTalkPanelProps } from '../../ui/chat-panel/chat-panel-props';
 import { keptPanels } from '../kept-panels';
 import { useVaultAgentRuntime, type VaultAgentRuntime } from '../use-vault-agent-runtime';
 import { answerTurns } from './answer-turn-store';
@@ -20,7 +20,7 @@ export function unverifiedKeepKey(rootPath: string, runtimeId: string): string {
   return `unknowns:${rootPath}:${runtimeId}`;
 }
 
-export type UnverifiedDockProps = Omit<AcpChatPanelProps, keyof ConversationReports> & ConversationReports & { keepKey: string };
+export type UnverifiedDockProps = Omit<AgentTalkPanelProps, keyof ConversationReports> & ConversationReports & { keepKey: string };
 
 /**
  * What a dock of the folder's Unverified conversation gives its panel, for the tool its screen

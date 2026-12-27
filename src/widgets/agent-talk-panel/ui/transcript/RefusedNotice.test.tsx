@@ -3,14 +3,14 @@ import { render } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { expect, it } from 'vitest';
 
-import type { AcpRefusalReason } from '@/features/acp-session';
+import type { TalkRefusalReason } from '@/features/agent-talk';
 
 import en from '../../../../../messages/en.json';
 import ko from '../../../../../messages/ko.json';
 import { FailureNotice, GuardNotice, RefusedNotice } from './RefusedNotice';
 
 const LOCALES = { en, ko };
-const said = (locale: keyof typeof LOCALES, what: string, because?: AcpRefusalReason) =>
+const said = (locale: keyof typeof LOCALES, what: string, because?: TalkRefusalReason) =>
   render(<IntlProvider locale={locale} messages={LOCALES[locale]}><RefusedNotice what={what} because={because} /></IntlProvider>).container.textContent;
 
 const problem = (code: string, claim = 1) => ({ where: `organization/roles/lead claim ${claim}`, code, detail: 'only a person adds or removes ruled_out' });

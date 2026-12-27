@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 
-import { talkProgramOf } from "@/features/acp-session";
-import { onAcpRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
-import { detectAcpRuntimes } from "@/shared/lib/agent-chat/tauri-acp";
+import { talkProgramOf } from "@/features/agent-talk";
+import { onAgentRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
+import { detectAgentRuntimes } from "@/shared/lib/agent-chat/agent-runtimes";
 
-type DetectedRuntimes = Awaited<ReturnType<typeof detectAcpRuntimes>>;
+type DetectedRuntimes = Awaited<ReturnType<typeof detectAgentRuntimes>>;
 
-export interface GuardedAcpRuntime {
+export interface GuardedAgentRuntime {
   id: string;
   label: string;
 }
@@ -15,13 +15,13 @@ export interface GuardedAcpRuntime {
 const runsRounds = ({ id }: { id: string }): boolean => talkProgramOf(id) === "claude-code";
 
 /** Claude Code where it is signed in, or null: a round never runs on any other. */
-export function pickGuardedRuntime(detected: DetectedRuntimes): GuardedAcpRuntime | null {
+export function pickGuardedRuntime(detected: DetectedRuntimes): GuardedAgentRuntime | null {
   const picked = (detected ?? []).find((candidate) => candidate.state === "ready" && runsRounds(candidate));
   return picked ? { id: picked.id, label: picked.label } : null;
 }
 
 /** What the scan found out; `unknown` when it failed, or could not tell whether Claude Code is signed in. */
-export type GuardedRuntimeScan = { status: "checking" | "unknown" | "none" } | { status: "ready"; runtime: GuardedAcpRuntime };
+export type GuardedRuntimeScan = { status: "checking" | "unknown" | "none" } | { status: "ready"; runtime: GuardedAgentRuntime };
 
 const CHECKING: GuardedRuntimeScan = { status: "checking" };
 
@@ -33,7 +33,7 @@ function scanOf(detected: DetectedRuntimes): GuardedRuntimeScan {
 }
 
 /** The same two-step scan the Library runs: the fast pass names tools on disk, only the login probe settles it. */
-export function useGuardedAcpRuntime(rootPath: string | null): GuardedRuntimeScan {
+export function useGuardedAgentRuntime(rootPath: string | null): GuardedRuntimeScan {
   const [scan, setScan] = useState<GuardedRuntimeScan>(CHECKING);
   useEffect(() => {
     let cancelled = false;
@@ -42,18 +42,18 @@ export function useGuardedAcpRuntime(rootPath: string | null): GuardedRuntimeSca
       const next = scanOf(detected);
       setScan(settled || next.status === "ready" ? next : CHECKING);
     };
-    void detectAcpRuntimes()
+    void detectAgentRuntimes()
       .then((fast) => {
         apply(fast, false);
-        return detectAcpRuntimes({ probeLogin: true });
+        return detectAgentRuntimes({ probeLogin: true });
       })
       .then((probed) => apply(probed, true))
       .catch(() => {
         if (!cancelled) setScan({ status: "unknown" });
       });
     // A run that ended for want of a sign-in works after one, with no restart.
-    const stopListening = onAcpRuntimesChanged(() => {
-      void detectAcpRuntimes({ probeLogin: true, force: true }).then(
+    const stopListening = onAgentRuntimesChanged(() => {
+      void detectAgentRuntimes({ probeLogin: true, force: true }).then(
         (probed) => apply(probed, true),
         () => { if (!cancelled) setScan({ status: "unknown" }); },
       );

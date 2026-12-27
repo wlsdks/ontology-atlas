@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { createMeaningTransitionCoordinator, appendMeaningTransitionV2 } from '@/entities/meaning-transition';
-import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import type { AgentWorkReceipt } from '@/shared/lib/meaning-transition/agent-work-receipt';
 import type { MeaningTransitionV2 } from '@/shared/lib/meaning-transition/meaning-transition-protocol';
 import { meaningTransitionTextDigest } from '@/shared/lib/meaning-transition/tauri-meaning-transition';
 import { canArchiveMeaningTransitions } from '@/shared/lib/meaning-transition/tauri-meaning-transition-archive';
@@ -156,7 +156,7 @@ export function useMeaningTransitionCapture(input: {
     if (result.status === 'archived') state.decisions.set(identityKey(identity), result.record.decisionId);
     return result.status === 'archived';
   }, [state]);
-  const recordReceipt = useCallback((receipt: AcpWorkReceipt) => {
+  const recordReceipt = useCallback((receipt: AgentWorkReceipt) => {
     if (!receipt.origin || receipt.result === 'pending' || !state.isCurrent()) return;
     const decisionId = state.decisions.get(identityKey(receipt.origin));
     if (!decisionId) return;

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, type Dispatch, type SetStateAction } from "react";
 import { writeLibraryGuideSeen } from "@/shared/lib/preferences/library-preferences";
 import { RIGHT_DOCK_WIDTH_VAR } from "@/shared/lib/overlays/right-dock-reserve";
-import { useChatWidth } from "@/widgets/acp-chat-panel";
+import { useChatWidth } from "@/widgets/agent-talk-panel";
 import type { LibrarySelection, LibraryHomeSurface } from "../library-selection";
 import type { useLibraryWorkActivity } from "../turns/use-library-work-activity";
 

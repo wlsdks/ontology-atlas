@@ -7,7 +7,7 @@ type SurfaceTool = { name: string; mode: 'read' | 'write' };
 
 const tools = ((surface as { mcp?: { tools?: SurfaceTool[] } }).mcp?.tools ?? []);
 
-describe('ACP Atlas tool policy: the generated MCP surface is canonical', () => {
+describe('Atlas tool policy: the generated MCP surface is canonical', () => {
   it('classifies every registered tool exactly as the tools/list read/write annotation does', () => {
     expect(tools.length).toBeGreaterThan(20);
     for (const tool of tools) {

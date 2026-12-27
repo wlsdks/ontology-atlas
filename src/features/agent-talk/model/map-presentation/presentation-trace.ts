@@ -1,25 +1,25 @@
 import { parseAtlasToolCall } from '@/shared/lib/agent-chat/atlas-tool-call';
 import { TOOL_LOOKUPS } from '../tool-calls/tool-label';
 import { linkSlugs } from './link-slugs';
-import type { AcpEvent, AcpSessionStatus } from '../conversation/acp-events';
+import type { TalkEvent, TalkSessionStatus } from '../conversation/talk-events';
 
-export type AcpPresentationIntent = 'business-flow';
-type AcpPresentationQualification = 'cited' | 'limited';
+export type TalkPresentationIntent = 'business-flow';
+type TalkPresentationQualification = 'cited' | 'limited';
 
-export interface AcpPresentationScene {
+export interface TalkPresentationScene {
   id: string;
   title: string | null;
   body: string;
   citations: string[];
   citationReads: Array<{ slug: string; toolCallId: string }>;
-  qualification: AcpPresentationQualification;
+  qualification: TalkPresentationQualification;
   focus: { slug: string; toolCallId: string };
 }
 
-export interface AcpPresentationTrace {
+export interface TalkPresentationTrace {
   status: 'ready';
-  intent: AcpPresentationIntent;
-  scenes: AcpPresentationScene[];
+  intent: TalkPresentationIntent;
+  scenes: TalkPresentationScene[];
   sourceHidden: {
     proven: true;
     atlasReadCalls: number;
@@ -29,7 +29,7 @@ export interface AcpPresentationTrace {
   };
 }
 
-type AcpPresentationBlockReason =
+type TalkPresentationBlockReason =
   | 'intent_inactive'
   | 'turn_incomplete'
   | 'no_answer'
@@ -41,21 +41,21 @@ type AcpPresentationBlockReason =
   | 'citation_not_read'
   | 'relation_not_in_graph';
 
-interface AcpPresentationBlocked {
+interface TalkPresentationBlocked {
   status: 'blocked';
-  reason: AcpPresentationBlockReason;
+  reason: TalkPresentationBlockReason;
   target?: string;
 }
 
-export type AcpPresentationResult = AcpPresentationTrace | AcpPresentationBlocked;
+export type TalkPresentationResult = TalkPresentationTrace | TalkPresentationBlocked;
 
 export type KnownRelations = Pick<ReadonlySet<string>, "has">;
 
-interface BuildAcpPresentationTraceInput {
-  intent: AcpPresentationIntent | null;
+interface BuildTalkPresentationTraceInput {
+  intent: TalkPresentationIntent | null;
   expectedUserText: string | null;
-  sessionStatus: AcpSessionStatus;
-  events: readonly AcpEvent[];
+  sessionStatus: TalkSessionStatus;
+  events: readonly TalkEvent[];
   knownSlugs: ReadonlySet<string>;
   knownRelations: KnownRelations;
 }
@@ -146,7 +146,7 @@ function narrativeSections(text: string): NarrativeSection[] {
   for (const line of normalized.split('\n')) {
     const heading = HEADING_PATTERN.exec(line.trim());
     if (heading) {
-      // ACP may precede the deck with a conversational sentence; promoting it would create an unrequested, usually uncited extra scene.
+      // The agent may precede the deck with a conversational sentence; promoting it would create an unrequested, usually uncited extra scene.
       if (sawHeading) flush();
       else body = [];
       sawHeading = true;
@@ -187,14 +187,14 @@ function firstUnknownRelation(
 }
 
 /** Proves every scene is anchored to a full body read from this turn and that any typed relation it spells out exists in the graph; it does not judge prose as true. */
-export function buildAcpPresentationTrace({
+export function buildTalkPresentationTrace({
   intent,
   expectedUserText,
   sessionStatus,
   events,
   knownSlugs,
   knownRelations,
-}: BuildAcpPresentationTraceInput): AcpPresentationResult {
+}: BuildTalkPresentationTraceInput): TalkPresentationResult {
   if (intent === null) return { status: 'blocked', reason: 'intent_inactive' };
   if (sessionStatus !== 'ready') return { status: 'blocked', reason: 'turn_incomplete' };
 
@@ -219,7 +219,7 @@ export function buildAcpPresentationTrace({
     return { status: 'blocked', reason: 'no_answer' };
   }
 
-  const tools = turn.filter((event): event is Extract<AcpEvent, { kind: 'tool' }> => (
+  const tools = turn.filter((event): event is Extract<TalkEvent, { kind: 'tool' }> => (
     event.kind === 'tool'
   ));
   const readBySlug = new Map<string, string>();
@@ -274,7 +274,7 @@ export function buildAcpPresentationTrace({
     return { status: 'blocked', reason: 'scene_count_out_of_range' };
   }
 
-  const scenes: AcpPresentationScene[] = [];
+  const scenes: TalkPresentationScene[] = [];
   for (const [index, section] of sections.entries()) {
     const mentionedSlugs = citedSlugs(section.body, knownSlugs);
     if (mentionedSlugs.length === 0) {

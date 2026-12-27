@@ -5,12 +5,12 @@ import { IntlProvider } from 'use-intl';
 import en from '../../../../messages/en.json';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { AcpTurnStart } from '@/features/acp-session';
+import type { TalkTurnStart } from '@/features/agent-talk';
 import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
 
 import { heldProps, keptPanels } from '../model/kept-panels';
-import type { AcpChatPanelProps } from './chat-panel/chat-panel-props';
-import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
+import type { AgentTalkPanelProps } from './chat-panel/chat-panel-props';
+import { AgentTalkPanelKeeper } from './AgentTalkPanelKeeper';
 import { KeptPanelSeat } from './KeptPanelSeat';
 
 let onShow = true;
@@ -24,14 +24,14 @@ function App({ children }: { children?: ReactNode }) {
   return (
     <StrictMode>
       <IntlProvider locale="en" messages={en}>
-        <AcpChatPanelKeeper />
+        <AgentTalkPanelKeeper />
         {children}
       </IntlProvider>
     </StrictMode>
   );
 }
 
-const props: AcpChatPanelProps = { runtimeId: 'claude', runtimeLabel: 'Claude', vaultRoot: '/a', resumeLatest: false };
+const props: AgentTalkPanelProps = { runtimeId: 'claude', runtimeLabel: 'Claude', vaultRoot: '/a', resumeLatest: false };
 const keys = () => keptPanels.read().map((panel) => panel.key);
 
 afterEach(() => {
@@ -103,10 +103,10 @@ describe('KeptPanelSeat', () => {
     ['closes', false, 190],
     ['is stopped', true, null],
   ] as const)('sends the request of a turn left on its card with the next tool only if the card %s', (_how, stopping, sent) => {
-    const screen: AcpChatPanelProps = { ...props, parksTurns: 'chosen', openingRequest: { text: 'why', nonce: sent ?? 191 } };
+    const screen: AgentTalkPanelProps = { ...props, parksTurns: 'chosen', openingRequest: { text: 'why', nonce: sent ?? 191 } };
     const view = render(<App><KeptPanelSeat key="claude" keepKey="library:/a:claude" props={screen} /></App>);
     act(() => {
-      keptPanels.turnReporter('library:/a:claude')({ text: 'why' } as AcpTurnStart);
+      keptPanels.turnReporter('library:/a:claude')({ text: 'why' } as TalkTurnStart);
       keptPanels.sentReporter('library:/a:claude')(screen.openingRequest!.nonce);
       keptPanels.busyReporter('library:/a:claude')(true, false, false, () => {}, true);
       keptPanels.toolPicker('library:/a:claude')('codex');

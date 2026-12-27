@@ -29,7 +29,7 @@ pub(crate) struct ConfigFs<'a> {
 pub struct DiscoveredConnector {
     /// Matches a `DiscoverySource::id`.
     pub source: String,
-    /// Codex silently drops an ACP server whose name a config layer holds, so the
+    /// Codex silently drops a handed server whose name a config layer holds, so the
     /// screen warns on collisions.
     pub name: String,
     /// Reported verbatim; the TypeScript side decides what can attach.

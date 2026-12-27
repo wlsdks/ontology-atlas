@@ -6,18 +6,18 @@ import type { CodeReaderRoom } from "../inspector/use-code-reader-room";
 
 /** Which of the dock's doors were open when the conversation was put away. */
 export interface ConversationDoors {
-  acpDockFrameOpen: boolean;
+  talkDockFrameOpen: boolean;
   vaultAgentOpen: boolean;
-  acpChatOpen: boolean;
+  talkPanelOpen: boolean;
 }
 
 interface Options {
   room: Pick<CodeReaderRoom, "state" | "withdraw">;
   agentDockOpen: boolean;
   doors: ConversationDoors;
-  setAcpDockFrameOpen: (open: boolean) => void;
+  setTalkDockFrameOpen: (open: boolean) => void;
   setVaultAgentOpen: (open: boolean) => void;
-  setAcpChatOpen: (open: boolean) => void;
+  setTalkPanelOpen: (open: boolean) => void;
   setChatMounted: (mounted: boolean) => void;
 }
 
@@ -33,9 +33,9 @@ export function useConversationStow({
   room,
   agentDockOpen,
   doors,
-  setAcpDockFrameOpen,
+  setTalkDockFrameOpen,
   setVaultAgentOpen,
-  setAcpChatOpen,
+  setTalkPanelOpen,
   setChatMounted,
 }: Options): { putAway: boolean; returnedOnItsOwn: boolean; comesBack: () => void } {
   const stowedRef = useRef<ConversationDoors | null>(null);
@@ -48,21 +48,21 @@ export function useConversationStow({
     if (state === "held") {
       if (stowedRef.current !== null) return;
       stowedRef.current = { ...doorsRef.current };
-      setAcpDockFrameOpen(false);
+      setTalkDockFrameOpen(false);
       setVaultAgentOpen(false);
-      setAcpChatOpen(false);
+      setTalkPanelOpen(false);
       return;
     }
     const stowed = stowedRef.current;
     stowedRef.current = null;
     if (state !== "none" || stowed === null) return;
-    if (!stowed.acpDockFrameOpen && !stowed.vaultAgentOpen && !stowed.acpChatOpen) return;
+    if (!stowed.talkDockFrameOpen && !stowed.vaultAgentOpen && !stowed.talkPanelOpen) return;
     setReturnedOnItsOwn(true);
     setChatMounted(true);
-    setAcpDockFrameOpen(stowed.acpDockFrameOpen);
+    setTalkDockFrameOpen(stowed.talkDockFrameOpen);
     setVaultAgentOpen(stowed.vaultAgentOpen);
-    setAcpChatOpen(stowed.acpChatOpen);
-  }, [state, doorsRef, setAcpDockFrameOpen, setVaultAgentOpen, setAcpChatOpen, setChatMounted]);
+    setTalkPanelOpen(stowed.talkPanelOpen);
+  }, [state, doorsRef, setTalkDockFrameOpen, setVaultAgentOpen, setTalkPanelOpen, setChatMounted]);
 
   useEffect(() => {
     const dockWasOpen = dockWasOpenRef.current;

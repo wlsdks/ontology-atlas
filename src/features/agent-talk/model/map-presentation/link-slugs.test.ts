@@ -6,7 +6,7 @@ import { linkSlugs } from './link-slugs';
  * Picks **only names of nodes that really exist** out of chat text.
  *
  * The common approach of linking anything shaped like `a/b` cannot be used here — an agent's answers
- * are full of file paths (`src/features/acp-session/model/x.ts`), URLs, and dates, and turning all of
+ * are full of file paths (`src/features/agent-talk/model/x.ts`), URLs, and dates, and turning all of
  * them into nodes creates a link on every other word that goes nowhere when pressed. **Because we
  * have the graph**, only known names are picked.
  */
@@ -28,8 +28,8 @@ describe('picks up only names it knows', () => {
   });
 
   it('leaves an unknown name as plain text, so no link goes nowhere when pressed', () => {
-    const out = linkSlugs('src/features/acp-session/model/x.ts 를 고쳤어요.', known);
-    expect(out).toEqual([{ text: 'src/features/acp-session/model/x.ts 를 고쳤어요.' }]);
+    const out = linkSlugs('src/features/agent-talk/model/x.ts 를 고쳤어요.', known);
+    expect(out).toEqual([{ text: 'src/features/agent-talk/model/x.ts 를 고쳤어요.' }]);
   });
 
   it('does not pick up a known name inside a file path; that is not the node', () => {

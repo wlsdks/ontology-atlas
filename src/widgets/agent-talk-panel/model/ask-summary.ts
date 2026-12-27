@@ -1,4 +1,4 @@
-import { readToolFallbackTarget, type PendingPermission } from '@/features/acp-session';
+import { readToolFallbackTarget, type PendingPermission } from '@/features/agent-talk';
 
 import { splitAppRequest } from '../ui/request-parts';
 import { turnRequestOf } from './turn-request';

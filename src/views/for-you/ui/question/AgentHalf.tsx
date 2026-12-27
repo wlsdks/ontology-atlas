@@ -7,7 +7,7 @@ import { cn } from '@/shared/lib/cn';
 import { DrawnCheck } from '@/shared/motion/status-glyphs/DrawnCheck';
 import { WorkGlyph } from '@/shared/motion/status-glyphs/WorkGlyph';
 import { Button } from '@/shared/ui';
-import type { AnswerTurn, FolderAgents } from '@/widgets/acp-chat-panel';
+import type { AnswerTurn, FolderAgents } from '@/widgets/agent-talk-panel';
 
 import { addedWords, answerSectionOf, isUnderWay, type AnswerSection, type AnswerStage } from '../../model/answer-turn';
 import type { ForYouQuestionRow } from '../../model/for-you-row';

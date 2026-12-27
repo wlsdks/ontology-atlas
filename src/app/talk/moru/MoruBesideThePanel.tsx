@@ -33,7 +33,7 @@ interface MoruBesideThePanelProps {
 /** Moru over the screen: standing while the panel is hidden, in its head while it is open, and on his way between the two. */
 export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, corner, arrival, listsRequests, panelTop = 0, onPress, onShowConcept, onTakenOff }: MoruBesideThePanelProps) {
   const t = useTranslations('moru');
-  const tChat = useTranslations('acpChat');
+  const tChat = useTranslations('agentTalk');
   const toast = useToast();
   const reducedMotion = usePrefersReducedMotion();
   const chosen = moruSizeOf(moruSizePreference.use());

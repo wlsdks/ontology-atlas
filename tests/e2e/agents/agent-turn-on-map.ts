@@ -86,10 +86,10 @@ export async function openAgentTurnMap(page: Page, { files, locale, width, heigh
   });
   await openFolderFromFirstRun(page, locale);
   await page.goto(`/${locale}/?guides=off&e2e=1`);
-  const panel = page.getByTestId('acp-chat-panel');
+  const panel = page.getByTestId('agent-talk-panel');
   if (isChatOpened) {
     await page.getByTestId('moru').click();
-    await expect(panel).toHaveAttribute('data-acp-status', 'ready');
+    await expect(panel).toHaveAttribute('data-talk-status', 'ready');
   }
   await expect.poll(() => page.evaluate(() => {
     const dial = window.__atlasMap?.dial?.();
@@ -99,8 +99,8 @@ export async function openAgentTurnMap(page: Page, { files, locale, width, heigh
     harness,
     send: async (text) => {
       await panel.getByRole('textbox').fill(text);
-      await page.getByTestId('acp-chat-send').click();
-      await expect(panel).toHaveAttribute('data-acp-status', 'thinking');
+      await page.getByTestId('talk-send').click();
+      await expect(panel).toHaveAttribute('data-talk-status', 'thinking');
     },
     call: (id, title, input, status = 'in_progress', kind = 'other') => harness.tool(page, { toolCallId: id, title, kind, status, rawInput: input }),
     write: async (written) => {

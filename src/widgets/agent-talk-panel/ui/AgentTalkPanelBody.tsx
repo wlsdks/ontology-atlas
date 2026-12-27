@@ -5,7 +5,7 @@ import { useTranslations } from 'use-intl';
 import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { ChangedThisConversation } from '@/features/agent-undo';
 import { undoneFiles } from '@/shared/lib/agent-undo';
-import { failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, isPlainStartFailure, readAcpTrouble, runningAnswerOf, runningResponder, slashQuery, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor } from '@/features/acp-session';
+import { failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, isPlainStartFailure, readTalkTrouble, runningAnswerOf, runningResponder, slashQuery, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor } from '@/features/agent-talk';
 import { ANSWER_FIRST, isAnswerFirst, isTurnOpen, MessagesUnderWay } from '@/features/talk-box';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { useGrantedVaultFiles } from '@/entities/vault-session';
@@ -62,7 +62,7 @@ import { MappingRunRequests, numberedRequests, useRequestLine } from './chat-pan
 import { MappingRunRequestsDialog, type RunRequestItem } from './chat-panel/mapping-run/MappingRunRequestsDialog';
 import { groupRunConversations, isRunRequestText, requestWithoutCount, useRequestOpenings, type HistoryRow } from '../model/mapping-run-history';
 import { formatDate } from '@/shared/lib/locale-text/format-date';
-import type { AcpChatPanelProps, AcpTurnRequest, HeldRequest } from './chat-panel/chat-panel-props';
+import type { AgentTalkPanelProps, TalkTurnRequest, HeldRequest } from './chat-panel/chat-panel-props';
 import { useHistoryMenu } from './chat-panel/composer/use-composer-menus';
 import { useComposerSizing } from '@/shared/lib/agent-chat/use-composer-sizing';
 import { filesInLine, planSubmit } from './chat-panel/composer/outgoing-request';
@@ -110,7 +110,7 @@ import { useTurnEnd } from './chat-panel/turn/use-turn-end';
  * The body's own props: `mapsTheRest` rides in the kept props, so the keeper's parked copy still
  * drives a run its seat started.
  */
-export interface AcpChatPanelBodyProps extends AcpChatPanelProps {
+export interface AgentTalkPanelBodyProps extends AgentTalkPanelProps {
   mapsTheRest?: boolean;
   /** Its screen was left with nothing to wait for, so its agent ends unless a command it started runs. */
   leftAtRest?: boolean;
@@ -145,7 +145,7 @@ const NO_FIGURES: MappingFiguresReader = { widest: async () => null, project: as
 
 const folderNameOf = (folder: string) => folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder;
 
-export function AcpChatPanelBody({
+export function AgentTalkPanelBody({
   runtimeId,
   runtimeLabel: adapterLabel,
   vaultRoot,
@@ -222,9 +222,9 @@ export function AcpChatPanelBody({
   askDoor,
   fixId = null,
   onTurnEnded,
-}: AcpChatPanelBodyProps) {
+}: AgentTalkPanelBodyProps) {
   const runtimeLabel = panelNameOf(runtimeId, adapterLabel);
-  const t = useTranslations('acpChat');
+  const t = useTranslations('agentTalk');
   const reducedMotion = usePrefersReducedMotion();
   const runTurnStartRef = useRef<MappingRunDriver['observeTurnStart'] | null>(null);
   const {
@@ -359,7 +359,7 @@ export function AcpChatPanelBody({
     onMapIntent,
   });
 
-  const trouble = error ? readAcpTrouble(error) : null;
+  const trouble = error ? readTalkTrouble(error) : null;
   const canChooseAnotherTool = runtimes.length > 1 && Boolean(onRuntimeChange);
   const failed = useMemo(() => (error ? failedRequest(events, error) : null), [error, events]);
 
@@ -712,7 +712,7 @@ export function AcpChatPanelBody({
       hasDraft: () => liveSession.current.draft.trim().length > 0,
       usageLimited: () => {
         const { error: lastError } = liveSession.current;
-        return lastError !== null && readAcpTrouble(lastError).kind === 'limit';
+        return lastError !== null && readTalkTrouble(lastError).kind === 'limit';
       },
     },
     figures: figuresReader,
@@ -897,8 +897,8 @@ export function AcpChatPanelBody({
   return (
     <section
       ref={panelRef}
-      data-testid="acp-chat-panel"
-      data-acp-status={displayStatus}
+      data-testid="agent-talk-panel"
+      data-talk-status={displayStatus}
       className="relative flex h-full min-h-0 flex-1 flex-col gap-3"
       aria-label={t('ariaLabel', { runtime: runtimeLabel })}
     >
@@ -913,7 +913,7 @@ export function AcpChatPanelBody({
           options={toolPicker.options}
           groups={toolPicker.groups}
           note={t('folderTalk.sentence', { agent: runtimeLabel })}
-          data-testid="acp-chat-runtime"
+          data-testid="talk-runtime"
           className="min-w-0 max-w-full"
         />, answererSlot) : null}
       <Surface open={openingScopeMismatch} role="status" className="text-caption text-[color:var(--color-text-secondary)]">
@@ -929,8 +929,8 @@ export function AcpChatPanelBody({
 
       <div className="relative flex min-h-0 flex-1 flex-col">
       <ChatTranscriptPane
-        listTestId="acp-chat-transcript"
-        jumpTestId="acp-chat-jump-latest"
+        listTestId="talk-transcript"
+        jumpTestId="talk-jump-latest"
         jumpLabel={t('jumpToLatest')}
         listRef={listRef}
         contentRef={transcriptContentRef}
@@ -967,7 +967,7 @@ export function AcpChatPanelBody({
           />
         ) : null}
         {isBeforeKeptTalk ? null : isUnsaid && emptyNote ? (
-          <div data-testid="acp-chat-empty" className="agent-panel-stage-swap mt-auto">{emptyNote}</div>
+          <div data-testid="talk-empty" className="agent-panel-stage-swap mt-auto">{emptyNote}</div>
         ) : saysFirstWords ? (
           <>
             <FirstWords
@@ -978,7 +978,7 @@ export function AcpChatPanelBody({
                 folderTalk.enter();
               }}
             />
-            {mappingOnStage && mappingRow ? <div data-testid="acp-chat-stage-next-step" className="mt-auto pt-2">{mappingRow}</div> : null}
+            {mappingOnStage && mappingRow ? <div data-testid="talk-stage-next-step" className="mt-auto pt-2">{mappingRow}</div> : null}
           </>
         ) : emptyStage ? (
           <EmptyState
@@ -1014,15 +1014,15 @@ export function AcpChatPanelBody({
         {tailMounted ? (
           <TurnTail state={tail.kind} live={tail.kind === 'live' ? tail.heading ?? t('work.thinking') : null}>
             {tail.kind === 'stopped' ? (
-              <p data-testid="acp-turn-stopped" role="status" className={cn(TRANSCRIPT_STOP_CLASS, 'mr-1.5 min-w-0')}>
+              <p data-testid="talk-turn-stopped" role="status" className={cn(TRANSCRIPT_STOP_CLASS, 'mr-1.5 min-w-0')}>
                 {t(tail.how === 'midway' ? 'stoppedMidway' : 'stoppedBeforeAnswer')}
               </p>
             ) : null}
             {tail.kind === 'unanswered' ? (
-              <p data-testid="acp-turn-unanswered" className="mr-1.5 min-w-0 break-keep text-label leading-label text-[color:var(--color-text-tertiary)]">{t('unanswered')}</p>
+              <p data-testid="talk-turn-unanswered" className="mr-1.5 min-w-0 break-keep text-label leading-label text-[color:var(--color-text-tertiary)]">{t('unanswered')}</p>
             ) : null}
             {tail.kind === 'took' ? (
-              <span data-testid="acp-turn-took" className="mr-1.5 shrink-0 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">
+              <span data-testid="talk-turn-took" className="mr-1.5 shrink-0 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">
                 {t('work.took', { elapsed: tail.elapsed })}
               </span>
             ) : null}
@@ -1117,22 +1117,22 @@ export function AcpChatPanelBody({
 
       {mappingOnStage ? null : mappingRow}
       {beforeComposer ? (
-        <div data-testid="acp-chat-before-composer" className="flex shrink-0 flex-wrap items-center gap-1 pb-1.5">
+        <div data-testid="talk-before-composer" className="flex shrink-0 flex-wrap items-center gap-1 pb-1.5">
           {beforeComposer}
         </div>
       ) : null}
       {isUnderHead && events.length === 0 ? <TalkSentence sentence={t('folderTalk.sentence', { agent: runtimeLabel })} /> : null}
       <div
-        data-testid="acp-chat-composer"
+        data-testid="talk-composer"
         inert={presentationVisible ? true : undefined}
         onMouseDown={focusMessageField}
         className={CHAT_COMPOSER_CARD_CLASS}
       >
         {composerFocused && draft.length === 0 ? (
-          <ComposerHint testId="acp-chat-hint">{t(busy && !queues ? 'composerWaits' : 'composerHint')}</ComposerHint>
+          <ComposerHint testId="talk-hint">{t(busy && !queues ? 'composerWaits' : 'composerHint')}</ComposerHint>
         ) : null}
         {composerFocused && busy && (!queues || doReturnedWordsWait) && draft.trim().length > 0 ? (
-          <p role="status" data-testid="acp-chat-send-waits" className="text-caption text-[color:var(--color-text-tertiary)]">{t('composerWaits')}</p>
+          <p role="status" data-testid="talk-send-waits" className="text-caption text-[color:var(--color-text-tertiary)]">{t('composerWaits')}</p>
         ) : null}
 
         <WordsAside
@@ -1231,7 +1231,7 @@ export function AcpChatPanelBody({
         <button
           type="button"
           aria-label={t('closeHistory')}
-          data-testid="acp-chat-history-scrim"
+          data-testid="talk-history-scrim"
           onClick={() => setHistoryOpen(false)}
           className="absolute inset-0 cursor-default bg-[color:var(--color-overlay-1)]"
         />
@@ -1259,7 +1259,7 @@ export function AcpChatPanelBody({
 function useMappingWork(
   activity: Pick<TurnActivity, 'kind' | 'label' | 'target'> | null,
   asking: boolean,
-  request: AcpTurnRequest | null,
+  request: TalkTurnRequest | null,
   vaultRoot: string | null,
 ): TurnWorkReport | null {
   const kind = activity?.kind ?? null;

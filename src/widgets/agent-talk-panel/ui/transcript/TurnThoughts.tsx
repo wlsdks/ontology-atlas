@@ -2,14 +2,14 @@ import { useId, useState } from 'react';
 import type { Components } from 'react-markdown';
 import { useTranslations } from 'use-intl';
 
-import type { AcpEvent } from '@/features/acp-session';
+import type { TalkEvent } from '@/features/agent-talk';
 import { controlClass } from '@/shared/ui/control-class';
 import { CloseButton, Dialog, DialogBody } from '@/shared/ui';
 
 import { TranscriptEntry } from './TranscriptEntry';
 
 interface TurnThoughtsProps {
-  events: readonly Extract<AcpEvent, { kind: 'thought' }>[];
+  events: readonly Extract<TalkEvent, { kind: 'thought' }>[];
   knownSlugs?: ReadonlySet<string>;
   onHoverSlug?: (slug: string | null) => void;
   markdownComponents: Components;
@@ -17,20 +17,20 @@ interface TurnThoughtsProps {
 
 /** A finished turn's thinking in one place: a quiet count at its end, read in full in a centred dialog. */
 export function TurnThoughts({ events, knownSlugs, onHoverSlug, markdownComponents }: TurnThoughtsProps) {
-  const t = useTranslations('acpChat.thoughts');
+  const t = useTranslations('agentTalk.thoughts');
   const [open, setOpen] = useState(false);
   const titleId = useId();
   return (
     <>
       <button
         type="button"
-        data-testid="acp-chat-turn-thoughts"
+        data-testid="talk-turn-thoughts"
         onClick={() => setOpen(true)}
         className={controlClass({ shape: 'link', size: 'md', tone: 'muted', hoverInk: 'secondary', className: 'shrink-0' })}
       >
         {t('open', { count: events.length })}
       </button>
-      <Dialog open={open} onClose={() => setOpen(false)} labelledBy={titleId} size="md" testId="acp-chat-thoughts-dialog">
+      <Dialog open={open} onClose={() => setOpen(false)} labelledBy={titleId} size="md" testId="talk-thoughts-dialog">
         <div className="flex items-start gap-3">
           <h2 id={titleId} className="min-w-0 flex-1 text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
             {t('title')}

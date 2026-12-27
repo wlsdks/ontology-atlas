@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AcpEvent } from '@/features/acp-session';
+import type { TalkEvent } from '@/features/agent-talk';
 
 import { organizationDocumentSlug, organizationDocumentWritten } from './documents-written';
 
 const ROOT = '/Users/me/acme';
-const tool = (rawInput: unknown, status = 'completed', toolKind = 'edit'): Extract<AcpEvent, { kind: 'tool' }> => ({ kind: 'tool', id: 'w', title: 'Write', toolKind, status, rawInput });
+const tool = (rawInput: unknown, status = 'completed', toolKind = 'edit'): Extract<TalkEvent, { kind: 'tool' }> => ({ kind: 'tool', id: 'w', title: 'Write', toolKind, status, rawInput });
 
 describe('organizationDocumentWritten', () => {
   it('names the document a completed write put under organization/', () => {

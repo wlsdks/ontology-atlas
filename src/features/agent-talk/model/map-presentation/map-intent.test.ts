@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { deriveAcpMapIntent } from './map-intent';
+import { deriveTalkMapIntent } from './map-intent';
 
 const known = new Set([
   'domains/checkout',
@@ -8,10 +8,10 @@ const known = new Set([
   'capabilities/order',
 ]);
 
-describe('ACP tool call -> map intent', () => {
+describe('tool call -> map intent', () => {
   it('focuses the exact concept named by get_concept in the current turn', () => {
     expect(
-      deriveAcpMapIntent(
+      deriveTalkMapIntent(
         [
           { kind: 'user', id: 'u1', text: '주문 찾아줘' },
           {
@@ -30,7 +30,7 @@ describe('ACP tool call -> map intent', () => {
 
   it('keeps the exact find_path intent even if the agent reads another concept afterwards', () => {
     expect(
-      deriveAcpMapIntent(
+      deriveTalkMapIntent(
         [
           { kind: 'user', id: 'u1', text: '장바구니와 주문 연결 보여줘' },
           {
@@ -62,7 +62,7 @@ describe('ACP tool call -> map intent', () => {
 
   it('accepts the existing self-read ontology-atlas server name', () => {
     expect(
-      deriveAcpMapIntent(
+      deriveTalkMapIntent(
         [
           { kind: 'user', id: 'u1', text: '찾아줘' },
           {
@@ -79,9 +79,9 @@ describe('ACP tool call -> map intent', () => {
     ).toEqual({ kind: 'focus', slug: 'domains/checkout', toolCallId: 't1' });
   });
 
-  it('reads Codex ACP dotted MCP titles only through their matching envelope', () => {
+  it('reads Codex dotted MCP titles only through their matching envelope', () => {
     expect(
-      deriveAcpMapIntent(
+      deriveTalkMapIntent(
         [
           { kind: 'user', id: 'u1', text: '찾아줘' },
           {
@@ -104,7 +104,7 @@ describe('ACP tool call -> map intent', () => {
 
   it('fails closed for unknown slugs and foreign same-named tools', () => {
     expect(
-      deriveAcpMapIntent(
+      deriveTalkMapIntent(
         [
           { kind: 'user', id: 'u1', text: '찾아줘' },
           {
@@ -131,7 +131,7 @@ describe('ACP tool call -> map intent', () => {
 
   it('does not reuse a previous turn or infer intent from prose', () => {
     expect(
-      deriveAcpMapIntent(
+      deriveTalkMapIntent(
         [
           { kind: 'user', id: 'u1', text: '주문 찾아줘' },
           {
@@ -152,7 +152,7 @@ describe('ACP tool call -> map intent', () => {
 
   it('focuses the one slug a single-slug get_concepts read names', () => {
     expect(
-      deriveAcpMapIntent(
+      deriveTalkMapIntent(
         [
           { kind: 'user', id: 'u1', text: 'find the order' },
           {
@@ -171,7 +171,7 @@ describe('ACP tool call -> map intent', () => {
 
   it('leaves the map alone for a get_concepts read of several slugs', () => {
     expect(
-      deriveAcpMapIntent(
+      deriveTalkMapIntent(
         [
           { kind: 'user', id: 'u1', text: 'read both' },
           {
@@ -189,7 +189,7 @@ describe('ACP tool call -> map intent', () => {
   });
 
   it('draws the path a query_ontology path read names, and ignores its other operations', () => {
-    const pathRead = (operation: string) => deriveAcpMapIntent(
+    const pathRead = (operation: string) => deriveTalkMapIntent(
       [
         { kind: 'user', id: 'u1', text: 'how do cart and order connect' },
         {

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, type Dispatch, type RefObject, type SetStateAction } from 'react';
 
 import {
-  buildAcpPresentationTrace,
-  type AcpMapIntent,
-  type AcpPresentationIntent,
-  type AcpPresentationScene,
+  buildTalkPresentationTrace,
+  type TalkMapIntent,
+  type TalkPresentationIntent,
+  type TalkPresentationScene,
   type KnownRelations,
-} from '@/features/acp-session';
+} from '@/features/agent-talk';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
 import { oneLine } from '@/shared/lib/agent-request/data-block';
@@ -18,7 +18,7 @@ import type { ChatT, SessionState } from './chat-panel-props';
 const OFFER = 'offer';
 
 interface PresentationOptions {
-  presentationIntent: AcpPresentationIntent | null;
+  presentationIntent: TalkPresentationIntent | null;
   presentationRequest: string | null;
   status: SessionState['status'];
   events: SessionState['events'];
@@ -33,7 +33,7 @@ interface PresentationOptions {
   setHistoryOpen: Dispatch<SetStateAction<boolean>>;
   /** Puts a sentence of the app's in the message box. */
   seat: (request: string) => void;
-  onMapIntent?: (intent: AcpMapIntent) => void;
+  onMapIntent?: (intent: TalkMapIntent) => void;
   onPresentationVisibilityChange?: (visible: boolean) => void;
   t: ChatT;
 }
@@ -59,7 +59,7 @@ export function usePresentation({
 }: PresentationOptions) {
   const focusIntent = useFocusIntent();
   const presentationResult = useMemo(
-    () => buildAcpPresentationTrace({
+    () => buildTalkPresentationTrace({
       intent: presentationIntent,
       expectedUserText: presentationRequest,
       sessionStatus: status,
@@ -113,7 +113,7 @@ export function usePresentation({
     onPresentationVisibilityChange?.(false);
     focusIntent.focus(OFFER);
   };
-  const askAboutPresentationScene = (scene: AcpPresentationScene) => {
+  const askAboutPresentationScene = (scene: TalkPresentationScene) => {
     setPresentationOpen(false);
     onPresentationVisibilityChange?.(false);
     seat(t('presentation.askPrompt', {

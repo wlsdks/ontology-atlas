@@ -11,6 +11,6 @@ it.each([
   ['echo cd /tmp && sleep 20', 'echo cd /tmp && sleep 20'],
 ])('shows what runs in %s and keeps the whole in its tooltip', (command, shown) => {
   render(<LeftCommands commands={[command]} />);
-  expect(screen.getByTestId('acp-left-command').textContent).toBe(shown);
-  expect(screen.getByTestId('acp-left-command')).toHaveAttribute('title', command);
+  expect(screen.getByTestId('talk-left-command').textContent).toBe(shown);
+  expect(screen.getByTestId('talk-left-command')).toHaveAttribute('title', command);
 });

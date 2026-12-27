@@ -13,22 +13,22 @@ describe('runtime login checks are shared between screens', () => {
   async function freshBridge() {
     vi.resetModules();
     mocks.isTauri.mockReturnValue(true);
-    return import('./tauri-acp');
+    return import('./agent-runtimes');
   }
   it('names the program that runs, whatever the registry calls it', async () => {
-    const { detectAcpRuntimes } = await freshBridge();
+    const { detectAgentRuntimes } = await freshBridge();
     mocks.invoke.mockResolvedValue([{ id: 'claude-acp', label: 'Claude Agent', state: 'ready' }, { id: 'codex-acp', label: 'Codex', state: 'ready' }]);
-    for (const probeLogin of [false, true]) expect((await detectAcpRuntimes({ probeLogin }))?.map(({ label }) => label)).toEqual(['Claude Code', 'Codex']);
+    for (const probeLogin of [false, true]) expect((await detectAgentRuntimes({ probeLogin }))?.map(({ label }) => label)).toEqual(['Claude Code', 'Codex']);
   });
 
   it('takes the sign-in of the person\'s own Claude Code in a terminal, whatever the list says', async () => {
-    const { detectAcpRuntimes } = await freshBridge();
+    const { detectAgentRuntimes } = await freshBridge();
     mocks.invoke.mockImplementation(async (command: string) => (command === 'agent_sign_in'
       ? { is: 'program', path: '/home/sam/.local/bin/claude', version: '2.1.358', signIn: { is: 'signedIn', address: null }, before: null, sameAs: null }
       : [{ id: 'claude-acp', label: 'Claude Agent', state: 'login-needed', cliPath: '/home/sam/.local/bin/claude' }]));
 
-    expect((await detectAcpRuntimes())?.map(({ state }) => state)).toEqual(['login-unknown']);
-    expect((await detectAcpRuntimes({ probeLogin: true }))?.map(({ state }) => state)).toEqual(['ready']);
+    expect((await detectAgentRuntimes())?.map(({ state }) => state)).toEqual(['login-unknown']);
+    expect((await detectAgentRuntimes({ probeLogin: true }))?.map(({ state }) => state)).toEqual(['ready']);
   });
 
   const signedOut = { is: 'program', path: null, version: null, signIn: { is: 'signedOut' }, before: null, sameAs: null };
@@ -38,9 +38,9 @@ describe('runtime login checks are shared between screens', () => {
     ['is signed in there, where the list found no Node.js', 'node-missing', () => signedIn, 'ready'],
     ['answered nothing', 'ready', () => null, 'login-unknown'],
   ])('takes the sign-in of Codex in a terminal: it %s', async (_, found, told, state) => {
-    const { detectAcpRuntimes } = await freshBridge();
+    const { detectAgentRuntimes } = await freshBridge();
     mocks.invoke.mockImplementation(async (command: string) => (command === 'agent_sign_in' ? told() : [{ id: 'codex-acp', label: 'Codex', state: found, cliPath: '/bin/codex' }]));
-    expect((await detectAcpRuntimes({ probeLogin: true }))?.map((runtime) => runtime.state)).toEqual([state]);
+    expect((await detectAgentRuntimes({ probeLogin: true }))?.map((runtime) => runtime.state)).toEqual([state]);
   });
 
   const loginChecks = () =>
@@ -52,9 +52,9 @@ describe('runtime login checks are shared between screens', () => {
 
   it('sends one login check for any number of screens asking at once', async () => {
     mocks.invoke.mockResolvedValue([]);
-    const { detectAcpRuntimes } = await freshBridge();
+    const { detectAgentRuntimes } = await freshBridge();
 
-    await Promise.all(Array.from({ length: 5 }, () => detectAcpRuntimes({ probeLogin: true })));
+    await Promise.all(Array.from({ length: 5 }, () => detectAgentRuntimes({ probeLogin: true })));
 
     expect(loginChecks()).toBe(1);
   });
@@ -62,54 +62,54 @@ describe('runtime login checks are shared between screens', () => {
   it('reuses the answer for a minute and then asks again', async () => {
     vi.useFakeTimers();
     mocks.invoke.mockResolvedValue([]);
-    const { detectAcpRuntimes } = await freshBridge();
+    const { detectAgentRuntimes } = await freshBridge();
 
-    await detectAcpRuntimes({ probeLogin: true });
+    await detectAgentRuntimes({ probeLogin: true });
     vi.advanceTimersByTime(59_000);
-    await detectAcpRuntimes({ probeLogin: true });
+    await detectAgentRuntimes({ probeLogin: true });
     expect(loginChecks()).toBe(1);
 
     vi.advanceTimersByTime(2_000);
-    await detectAcpRuntimes({ probeLogin: true });
+    await detectAgentRuntimes({ probeLogin: true });
     expect(loginChecks()).toBe(2);
   });
 
   it('asks again at once when a person presses re-check', async () => {
     mocks.invoke.mockResolvedValue([]);
-    const { detectAcpRuntimes } = await freshBridge();
+    const { detectAgentRuntimes } = await freshBridge();
 
-    await detectAcpRuntimes({ probeLogin: true });
-    await detectAcpRuntimes({ probeLogin: true, force: true });
+    await detectAgentRuntimes({ probeLogin: true });
+    await detectAgentRuntimes({ probeLogin: true, force: true });
 
     expect(loginChecks()).toBe(2);
   });
 
   it('asks again after an answer that wants a sign-in, while still sharing the one in flight', async () => {
     mocks.invoke.mockResolvedValue([{ id: 'claude-acp', state: 'login-needed' }]);
-    const { detectAcpRuntimes } = await freshBridge();
+    const { detectAgentRuntimes } = await freshBridge();
 
-    await Promise.all([detectAcpRuntimes({ probeLogin: true }), detectAcpRuntimes({ probeLogin: true })]);
+    await Promise.all([detectAgentRuntimes({ probeLogin: true }), detectAgentRuntimes({ probeLogin: true })]);
     expect(loginChecks()).toBe(1);
 
-    await detectAcpRuntimes({ probeLogin: true });
+    await detectAgentRuntimes({ probeLogin: true });
     expect(loginChecks()).toBe(2);
   });
 
   it('does not keep a failed check for the next screen', async () => {
     mocks.invoke.mockRejectedValueOnce(new Error('bridge busy')).mockResolvedValue([]);
-    const { detectAcpRuntimes } = await freshBridge();
+    const { detectAgentRuntimes } = await freshBridge();
 
-    await expect(detectAcpRuntimes({ probeLogin: true })).rejects.toThrow('bridge busy');
-    await detectAcpRuntimes({ probeLogin: true });
+    await expect(detectAgentRuntimes({ probeLogin: true })).rejects.toThrow('bridge busy');
+    await detectAgentRuntimes({ probeLogin: true });
 
     expect(loginChecks()).toBe(2);
   });
 
   it('leaves the disk-only pass unshared, since it launches nothing', async () => {
     mocks.invoke.mockResolvedValue([]);
-    const { detectAcpRuntimes } = await freshBridge();
+    const { detectAgentRuntimes } = await freshBridge();
 
-    await Promise.all([detectAcpRuntimes(), detectAcpRuntimes()]);
+    await Promise.all([detectAgentRuntimes(), detectAgentRuntimes()]);
 
     expect(mocks.invoke).toHaveBeenCalledTimes(2);
     expect(loginChecks()).toBe(0);

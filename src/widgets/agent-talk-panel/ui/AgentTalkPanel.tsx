@@ -7,13 +7,13 @@ import { keptPanels } from '../model/kept-panels';
 import { useLeaving } from '../model/left-request';
 import { isMapConversation } from '../model/map-conversation';
 import { useSayNotSent, useSayWorkEnded } from '../model/say-not-sent';
-import type { AcpChatPanelBodyProps } from './AcpChatPanelBody';
-import type { AcpChatPanelProps, HeldRequest } from './chat-panel/chat-panel-props';
+import type { AgentTalkPanelBodyProps } from './AgentTalkPanelBody';
+import type { AgentTalkPanelProps, HeldRequest } from './chat-panel/chat-panel-props';
 import { KeptPanelSeat, useUnkeptFolderBusy } from './KeptPanelSeat';
 import { PanelBody, usePanelBody } from './panel-body';
 
 /** A panel that ends with its screen. What it was told to send follows the same rules as a kept one's. */
-function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: string }) {
+function UnkeptPanel({ dockKey, ...props }: AgentTalkPanelProps & { dockKey: string }) {
   const typed = useRef<HeldRequest | null>(null);
   const stopped = useRef<number | null>(null);
   /** What its running turn answers; null once the person stops it. */
@@ -38,11 +38,11 @@ function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: strin
   useEffect(() => () => folderHolds.tell(ownKey, []), [ownKey]);
   const [atWork, setAtWork] = useState(false);
   const { onTurnStarted, onRuntimeChange, openingRequest } = props;
-  const turnStarted = useCallback<NonNullable<AcpChatPanelProps['onTurnStarted']>>((start) => {
+  const turnStarted = useCallback<NonNullable<AgentTalkPanelProps['onTurnStarted']>>((start) => {
     answering.current = openingRequest?.text === start.text ? openingRequest.shown ?? start.text : start.text;
     return onTurnStarted?.(start) ?? null;
   }, [onTurnStarted, openingRequest]);
-  const busyChanged = useCallback<NonNullable<AcpChatPanelProps['onBusyChange']>>((busy, readOnly, _outlives, stop, waiting, stopping) => {
+  const busyChanged = useCallback<NonNullable<AgentTalkPanelProps['onBusyChange']>>((busy, readOnly, _outlives, stop, waiting, stopping) => {
     setAtWork(busy);
     folderHolds.tell(ownKey, busy && !readOnly && vaultRoot ? [{ key: ownKey, folder: vaultRoot, waiting, stop, yields: true }] : []);
     if (!busy || stopping) answering.current = null;
@@ -81,12 +81,12 @@ function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: strin
 }
 
 /** `kept` is false for a conversation that ends with its screen, though its dock keeps the others under `keepKey`. */
-export function AcpChatPanel({ keepKey = '', kept = true, isBehind, isScreenOnShow, ...given }: Omit<AcpChatPanelProps, 'answererSlot'> & {
+export function AgentTalkPanel({ keepKey = '', kept = true, isBehind, isScreenOnShow, ...given }: Omit<AgentTalkPanelProps, 'answererSlot'> & {
   keepKey?: string;
   kept?: boolean;
 } & Pick<ComponentProps<typeof KeptPanelSeat>, 'isBehind' | 'isScreenOnShow'>) {
-  const props: AcpChatPanelProps = { ...given, answererSlot: useAnswererSlot() };
+  const props: AgentTalkPanelProps = { ...given, answererSlot: useAnswererSlot() };
   if (!keepKey || !kept) return <UnkeptPanel dockKey={keepKey} {...props} />;
-  const seated: AcpChatPanelBodyProps = isMapConversation(keepKey) ? { ...props, mapsTheRest: true } : props;
+  const seated: AgentTalkPanelBodyProps = isMapConversation(keepKey) ? { ...props, mapsTheRest: true } : props;
   return <KeptPanelSeat keepKey={keepKey} props={seated} isBehind={isBehind} isScreenOnShow={isScreenOnShow} />;
 }

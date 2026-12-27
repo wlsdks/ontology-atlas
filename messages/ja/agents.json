@@ -13,7 +13,7 @@
       "ready": "準備完了",
       "loginUnconfirmed": "サインイン未確認",
       "noInAppChat": "アプリ内チャットなし・MCPで接続",
-      "noAcp": "アプリ内チャットなし",
+      "noChatInApp": "アプリ内チャットなし",
       "signIn": "未サインイン",
       "checking": "確認中",
       "cantDetect": "検出できません",

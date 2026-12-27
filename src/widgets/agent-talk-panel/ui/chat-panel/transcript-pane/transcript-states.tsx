@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { RotateCcw } from 'lucide-react';
 
-import { isPressableSuggestion, type ChatSuggestion } from '@/features/acp-session';
+import { isPressableSuggestion, type ChatSuggestion } from '@/features/agent-talk';
 import { cn } from '@/shared/lib/cn';
 import { Chip } from '@/shared/ui';
 import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
@@ -34,13 +34,13 @@ function RequestsWaiting({ t, openingLead, heldLead, waitsFor, onTakeBack }: Req
   if (openingLead === null && heldLead === null) return null;
   return (
     <div className="flex flex-col gap-3">
-      {openingLead !== null ? <ChatUserBubble data-testid="acp-starting-opening" className={WAITING_INK_CLASS}>{openingLead}</ChatUserBubble> : null}
-      {heldLead !== null ? <ChatUserBubble data-testid="acp-starting-held" className={WAITING_INK_CLASS}>{heldLead}</ChatUserBubble> : null}
+      {openingLead !== null ? <ChatUserBubble data-testid="talk-starting-opening" className={WAITING_INK_CLASS}>{openingLead}</ChatUserBubble> : null}
+      {heldLead !== null ? <ChatUserBubble data-testid="talk-starting-held" className={WAITING_INK_CLASS}>{heldLead}</ChatUserBubble> : null}
       <TurnTail live={t(waitsFor === 'folder' ? 'sendWhenFree' : 'starting.step.sendWaiting')} state="waiting">
         {heldLead !== null && onTakeBack ? (
           <button
             type="button"
-            data-testid="acp-starting-take-back"
+            data-testid="talk-starting-take-back"
             aria-label={t('starting.takeBackLabel')}
             onClick={onTakeBack}
             className={controlClass({ shape: 'link', size: 'md', tone: 'muted', hoverInk: 'secondary', className: 'ml-auto shrink-0' })}
@@ -67,13 +67,13 @@ export function StartingState({ t, suggestions, seatedRequestWaiting, openingLea
 }) {
   if (openingLead !== null || heldLead !== null)
     return (
-      <div data-testid="acp-starting" data-starting-stage="connect">
+      <div data-testid="talk-starting" data-starting-stage="connect">
         <RequestsWaiting t={t} openingLead={openingLead} heldLead={heldLead} waitsFor="agent" onTakeBack={onTakeBack} />
       </div>
     );
   return (
     <div
-      data-testid="acp-starting"
+      data-testid="talk-starting"
       data-starting-stage="connect"
       className="agent-panel-stage-swap m-auto grid w-full max-w-[22rem] justify-items-center text-center"
     >
@@ -104,7 +104,7 @@ export function StartingState({ t, suggestions, seatedRequestWaiting, openingLea
 export function ConnectStoppedState({ t, onConnectAgain }: { t: ChatT; onConnectAgain: () => void }) {
   return (
     <div
-      data-testid="acp-connect-stopped"
+      data-testid="talk-connect-stopped"
       role="status"
       aria-live="polite"
       className="agent-panel-stage-swap m-auto grid w-full max-w-[40ch] justify-items-center gap-2 text-center"
@@ -118,7 +118,7 @@ export function ConnectStoppedState({ t, onConnectAgain }: { t: ChatT; onConnect
       <Chip
         size="lg"
         tone="accent"
-        data-testid="acp-connect-again"
+        data-testid="talk-connect-again"
         onClick={onConnectAgain}
         className={cn(RETRY_CHIP_CLASS, 'mt-3')}
       >
@@ -160,19 +160,19 @@ export function EmptyState({ t, seatedRequestWaiting, suggestions, canSend, next
   return (
     <div className={cn('agent-panel-stage-swap m-auto grid gap-3', nextStep ? 'w-full max-w-[52ch]' : showSteps ? 'w-full max-w-[44ch]' : 'max-w-[34ch]')}>
       <p
-        data-testid="acp-chat-empty"
-        data-acp-empty={seatedRequestWaiting ? 'seated' : 'open'}
+        data-testid="talk-empty"
+        data-talk-empty={seatedRequestWaiting ? 'seated' : 'open'}
         className="break-keep text-center text-body leading-prose text-[color:var(--color-text-secondary)]"
       >
         {t(seatedRequestWaiting ? 'emptySeatedHint' : 'emptyHint')}
       </p>
-      {nextStep ? <div data-testid="acp-chat-stage-next-step" className="pt-2">{nextStep}</div> : null}
+      {nextStep ? <div data-testid="talk-stage-next-step" className="pt-2">{nextStep}</div> : null}
 
       {showSteps ? (
         <SuggestionRows
           t={t}
           heading={t('suggest.heading')}
-          testId="acp-chat-suggestions"
+          testId="talk-suggestions"
           centered
           items={suggestions}
           canSend={canSend}

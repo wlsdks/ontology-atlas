@@ -2,7 +2,7 @@ import type { TalkView } from '@/shared/contract/task-asks';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { afterRest } from '@/shared/lib/scheduling/delays';
 
-import { NOT_BEGUN } from '../trouble/acp-trouble';
+import { NOT_BEGUN } from '../trouble/talk-trouble';
 import { openFailure, turnBecame, type TurnBecame } from './standing-of-talk';
 import type { TalkOpened, TalkOpening, TalkWire } from './talk-contract';
 import { createTalkLink } from './talk-link';

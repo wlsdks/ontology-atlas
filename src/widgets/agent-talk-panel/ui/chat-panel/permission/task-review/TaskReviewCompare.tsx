@@ -19,7 +19,7 @@ export function TaskReviewCompare({
   summary: ReturnType<typeof summarizeProposal>;
   coverageLine: string;
 }) {
-  const t = useTranslations('acpChat.permission');
+  const t = useTranslations('agentTalk.permission');
   const { visibleValueFields, visibleMeaningUnits } = summary;
   return taskReview?.status === 'ready' ? (
     <div data-testid="task-review-compare" className="grid gap-2">

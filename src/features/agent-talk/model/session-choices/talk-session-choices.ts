@@ -1,4 +1,4 @@
-export interface AcpChoice {
+export interface TalkChoice {
   id: string;
   name: string;
   description: string | null;
@@ -8,10 +8,10 @@ export interface AcpChoice {
   meta?: Record<string, unknown> | null;
 }
 
-export interface AcpSessionChoices {
-  models: AcpChoice[];
+export interface TalkSessionChoices {
+  models: TalkChoice[];
   currentModelId: string | null;
-  modes: AcpChoice[];
+  modes: TalkChoice[];
   currentModeId: string | null;
   /** Modes that remain in the list but whose outside-the-folder gate has not been measured. */
   unverifiedModeIds: string[];

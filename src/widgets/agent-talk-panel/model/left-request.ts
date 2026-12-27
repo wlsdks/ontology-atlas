@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
-import type { AcpChatPanelProps, OpeningRequest } from '../ui/chat-panel/chat-panel-props';
+import type { AgentTalkPanelProps, OpeningRequest } from '../ui/chat-panel/chat-panel-props';
 import { keptPanels, type LeftRequest, type NotSentReason, type WaitingRequest } from './kept-panels';
 import { useSayNotSent } from './say-not-sent';
 
@@ -9,7 +9,7 @@ export type LeftRequestEnd = 'started' | 'taken' | 'stopped' | 'unsent';
 
 export interface StayingRequest {
   /** The conversation's props, for a dock that has not seated its panel yet. */
-  props: AcpChatPanelProps;
+  props: AgentTalkPanelProps;
   /**
    * Shows the request as the app session's work, and hears its end once. Its Stop calls `stop`, which
    * takes the request back; what else ends it before it began calls `unsent`.

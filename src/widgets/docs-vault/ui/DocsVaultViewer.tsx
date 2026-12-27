@@ -91,7 +91,7 @@ export function DocsVaultViewer({
 }: Props) {
   const t = useTranslations('vaultWidgets.viewer');
   const libraryT = useTranslations('library');
-  const tFailure = useTranslations('acpChat.trouble');
+  const tFailure = useTranslations('agentTalk.trouble');
   const reducedMotion = usePrefersReducedMotion();
   /*
    * A body already read once arrives painted: the memory key carries mtime

@@ -6,20 +6,20 @@ import { CloseButton, Dialog, DialogBody } from '@/shared/ui';
 
 /** What the app sent for a request the conversation shows as one line: a quiet link, read in a centred dialog. */
 export function SentRequest({ text }: { text: string }) {
-  const t = useTranslations('acpChat');
+  const t = useTranslations('agentTalk');
   const [open, setOpen] = useState(false);
   const titleId = useId();
   return (
     <>
       <button
         type="button"
-        data-testid="acp-chat-request-full"
+        data-testid="talk-request-full"
         onClick={() => setOpen(true)}
         className={controlClass({ shape: 'link', size: 'md', tone: 'muted', hoverInk: 'secondary', className: 'mt-1 self-end' })}
       >
         {t('sentRequest')}
       </button>
-      <Dialog open={open} onClose={() => setOpen(false)} labelledBy={titleId} size="md" testId="acp-chat-request-dialog">
+      <Dialog open={open} onClose={() => setOpen(false)} labelledBy={titleId} size="md" testId="talk-request-dialog">
         <div className="flex max-h-[min(70vh,36rem)] flex-col">
           <div className="flex items-start gap-3">
             <h2 id={titleId} className="min-w-0 flex-1 text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">

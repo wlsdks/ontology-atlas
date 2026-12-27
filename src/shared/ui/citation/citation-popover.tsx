@@ -24,7 +24,7 @@ const INSET = 16;
 const WIDTH = 440;
 /** The popover keeps inside the pane its citation stands in; a chat's pane has padding of its own. */
 const READER_SELECTOR = '[data-testid="library-reader"]';
-const CHAT_SELECTOR = '[data-testid="acp-chat-panel"]';
+const CHAT_SELECTOR = '[data-testid="agent-talk-panel"]';
 
 /** A pressed citation as the viewer resolved it; `path` is null when the folder lacks the file. */
 export interface ReaderCitation {

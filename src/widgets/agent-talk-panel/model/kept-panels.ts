@@ -1,9 +1,9 @@
-import type { StaysFor } from '@/features/acp-session';
+import type { StaysFor } from '@/features/agent-talk';
 import { createChatDraftStore } from '@/shared/lib/agent-chat/chat-drafts';
 import type { DraftStore } from '@/shared/lib/agent-chat/use-message-box';
 import { folderHolder, folderHolds, type FolderHold } from '@/shared/lib/agent-chat/folder-holds';
 
-import type { AcpChatPanelProps, HeldRequest, OpeningRequest } from '../ui/chat-panel/chat-panel-props';
+import type { AgentTalkPanelProps, HeldRequest, OpeningRequest } from '../ui/chat-panel/chat-panel-props';
 import { chatScreenOf, type FolderBusy } from './folder-busy';
 import { openingLedger } from './opening-ledger';
 import { dockOf, sameDock, strayWords, type UnsentWords } from './stray-words';
@@ -42,7 +42,7 @@ export interface LeftRequest {
 
 export interface KeptPanel {
   key: string;
-  props: AcpChatPanelProps;
+  props: AgentTalkPanelProps;
   node: HTMLDivElement;
   /** Its dock's unsent words, which outlive this panel. A screen may hand its own. */
   drafts: DraftStore;
@@ -111,7 +111,7 @@ const SCREEN_BOUND = [
   'beforeComposer',
   'emptyNote',
   'answererSlot',
-] as const satisfies ReadonlyArray<keyof AcpChatPanelProps>;
+] as const satisfies ReadonlyArray<keyof AgentTalkPanelProps>;
 
 let panels: readonly KeptPanel[] = NONE;
 let parking: HTMLElement | null = null;
@@ -126,7 +126,7 @@ const stopReporters = new Map<string, (nonce: number, over?: boolean) => void>()
 const stuckReporters = new Map<string, (nonce: number | null) => void>();
 const unsentReporters = new Map<string, (nonce: number) => void>();
 const toolPickers = new Map<string, (runtimeId: string) => void>();
-const turnReporters = new Map<string, NonNullable<AcpChatPanelProps['onTurnStarted']>>();
+const turnReporters = new Map<string, NonNullable<AgentTalkPanelProps['onTurnStarted']>>();
 /** What the person typed in each panel for an agent that is still starting. */
 const typedRequests = new Map<string, TypedRequest>();
 /** Says on whatever screen is open that a request was not sent. */
@@ -212,7 +212,7 @@ function handWords(panel: KeptPanel, held: HeldRequest) {
 
 /** Whether a turn may keep running once its screen is gone, and so also be answered from another one. */
 export function turnRunsAway(
-  parksTurns: AcpChatPanelProps['parksTurns'],
+  parksTurns: AgentTalkPanelProps['parksTurns'],
   turn: Pick<KeptPanel, 'readOnly' | 'outlives'>,
 ): boolean {
   return parksTurns !== 'chosen' || turn.readOnly || turn.outlives;
@@ -291,7 +291,7 @@ function readsOnly(panel: KeptPanel): boolean {
 }
 
 /** Whether the panel ends as the conversation `key` starts its session. */
-function isRival(panel: KeptPanel, key: string, props: AcpChatPanelProps): boolean {
+function isRival(panel: KeptPanel, key: string, props: AgentTalkPanelProps): boolean {
   return props.sessionEnabled !== false && panel.key !== key && !panel.seated && !panel.stands && !readsOnly(panel) && !holdsFolder(panel) && !goesOnAway(panel, key)
     && (panel.props.vaultRoot === props.vaultRoot || !panel.busy);
 }
@@ -303,14 +303,14 @@ function letGo(panel: KeptPanel, key: string): KeptPanel {
 }
 
 /** `opened`: the person opened the conversation, though it may have to wait for the folder. */
-function withoutRivals(key: string, props: AcpChatPanelProps, opened = props.sessionEnabled !== false): readonly KeptPanel[] {
+function withoutRivals(key: string, props: AgentTalkPanelProps, opened = props.sessionEnabled !== false): readonly KeptPanel[] {
   const gone = panels.filter((panel) => isRival(panel, key, props));
   for (const panel of gone) panel.node.remove();
   const rest = panels.filter((panel) => !gone.includes(panel));
   return opened ? rest.map((panel) => letGo(panel, key)) : rest;
 }
 
-const asksOf = (props: AcpChatPanelProps) => props.openingRequest?.nonce ?? null;
+const asksOf = (props: AgentTalkPanelProps) => props.openingRequest?.nonce ?? null;
 
 /**
  * The switch to another tool ended the turn of `cut`: the tool the person picked there sends its
@@ -325,7 +325,7 @@ function handOver({ answering, picked }: KeptPanel, runtimeId: string | null, as
 }
 
 /** The turns that end as this conversation starts are handed over within its dock, and said to have closed elsewhere. */
-function settleEndedTurns(key: string, props: AcpChatPanelProps) {
+function settleEndedTurns(key: string, props: AgentTalkPanelProps) {
   const ended = panels.filter((panel) => panel.key !== key && !panel.seated && panel.busy && panel.answering !== null
     && (isRival(panel, key, props) || (!keptAway(panel) && sameDock(panel.key, panel.props.runtimeId, key))));
   if (ended.length === 0) return;
@@ -337,21 +337,21 @@ function settleEndedTurns(key: string, props: AcpChatPanelProps) {
 }
 
 /** A screen's new request rebuilds a panel that threw: nothing else would send it. A held one keeps the failure. */
-function rebuiltFor(panel: KeptPanel, props: AcpChatPanelProps): Partial<KeptPanel> {
+function rebuiltFor(panel: KeptPanel, props: AgentTalkPanelProps): Partial<KeptPanel> {
   const nonce = props.openingRequest?.nonce;
   if (!panel.broke || panel.withdraw !== null || nonce === undefined || nonce === panel.broke.nonce) return {};
   return { broke: null, round: panel.round + 1 };
 }
 
 /** A request held for a connecting agent goes on under a dock whose own session is not on yet. */
-function propsFor(panel: KeptPanel, screenProps: AcpChatPanelProps): AcpChatPanelProps {
+function propsFor(panel: KeptPanel, screenProps: AgentTalkPanelProps): AgentTalkPanelProps {
   const carried = waitingCarried(panel);
   const props = carried && !screenProps.openingRequest ? { ...screenProps, openingRequest: carried } : screenProps;
   return panel.withdraw === null ? props : { ...props, sessionEnabled: true };
 }
 
 /** A request the person presses takes the place of one the panel carried for a screen that came back. */
-function replaceCarried(key: string, props: AcpChatPanelProps) {
+function replaceCarried(key: string, props: AgentTalkPanelProps) {
   const carried = panels.find((panel) => panel.key === key)?.carried;
   if (!carried || !props.openingRequest || props.openingRequest.nonce === carried.nonce) return;
   const named = openingLedger.nameOf(carried);
@@ -359,7 +359,7 @@ function replaceCarried(key: string, props: AcpChatPanelProps) {
 }
 
 /** A request carried in this dock goes with the person to the tool they pick, unless they stopped it or that one has its own. */
-function carriedOver(key: string, props: AcpChatPanelProps): OpeningRequest | null {
+function carriedOver(key: string, props: AgentTalkPanelProps): OpeningRequest | null {
   const from = panels.find((panel) => panel.key !== key && !panel.seated && panel.left === null && panel.withdraw === null
     && waitingCarried(panel) !== null && sameDock(panel.key, panel.props.runtimeId, key));
   const carried = from ? waitingCarried(from) : null;
@@ -376,19 +376,19 @@ function carriedOver(key: string, props: AcpChatPanelProps): OpeningRequest | nu
 }
 
 /** One panel owns a door's request: the one its screen shows now, unless the person stopped it in another. */
-function ownRequest(key: string, props: AcpChatPanelProps) {
+function ownRequest(key: string, props: AgentTalkPanelProps) {
   const nonce = props.openingRequest?.nonce;
   if (nonce === undefined) return;
   if (!openingLedger.stoppedElsewhere(key, nonce)) dropCopies(nonce, key);
   else if (takeBack(nonce)) props.onOpeningRequestUnsent?.(nonce);
 }
 
-function withoutSpent(props: AcpChatPanelProps): AcpChatPanelProps {
+function withoutSpent(props: AgentTalkPanelProps): AgentTalkPanelProps {
   return props.openingRequest && openingLedger.isSpent(props.openingRequest.nonce) ? { ...props, openingRequest: null } : props;
 }
 
 /** The props of the screen that went, telling the request's host what becomes of it. */
-function leftProps(props: AcpChatPanelProps, left: LeftRequest): AcpChatPanelProps {
+function leftProps(props: AgentTalkPanelProps, left: LeftRequest): AgentTalkPanelProps {
   return {
     ...props,
     sessionEnabled: true,
@@ -403,7 +403,7 @@ function leftProps(props: AcpChatPanelProps, left: LeftRequest): AcpChatPanelPro
   };
 }
 
-function newPanel(key: string, props: AcpChatPanelProps, seated: boolean): KeptPanel {
+function newPanel(key: string, props: AgentTalkPanelProps, seated: boolean): KeptPanel {
   const node = document.createElement('div');
   node.className = 'contents';
   node.dataset.keptAgentPanel = key;
@@ -436,7 +436,7 @@ const onlyRejoins = (panel: KeptPanel) =>
   panel.isRejoining && !panel.seated && !panel.stands && !panel.busy && !panel.held && panel.withdraw === null && panel.left === null;
 
 /** What the panel draws from: its screen's props as the folder now stands, or those left of them once the screen is away. */
-export function drawnProps(panel: KeptPanel): AcpChatPanelProps {
+export function drawnProps(panel: KeptPanel): AgentTalkPanelProps {
   if (panel.seated) return heldProps(panel.key, panel.props);
   const away = awayProps(panel.props);
   if (onlyRejoins(panel)) return { ...away, openingRequest: null };
@@ -444,8 +444,8 @@ export function drawnProps(panel: KeptPanel): AcpChatPanelProps {
   return panel.stands && requestWaits(panel) ? heldProps(panel.key, away) : away;
 }
 
-export function awayProps(props: AcpChatPanelProps): AcpChatPanelProps {
-  const away: AcpChatPanelProps = { ...props, putAway: true };
+export function awayProps(props: AgentTalkPanelProps): AgentTalkPanelProps {
+  const away: AgentTalkPanelProps = { ...props, putAway: true };
   for (const name of SCREEN_BOUND) delete away[name];
   return away;
 }
@@ -499,7 +499,7 @@ export function subscribeToFolderBusy(listener: () => void): () => void {
  * nothing and its Stop is that one's. Asked for at each draw and never kept, so no panel waits on.
  * A turn that only reads goes on beside the hold, and its panel gives way once it ends.
  */
-export function heldProps(key: string, props: AcpChatPanelProps): AcpChatPanelProps {
+export function heldProps(key: string, props: AgentTalkPanelProps): AgentTalkPanelProps {
   const folderBusy = keptPanels.isBusy(key) ? null : folderBusyFor(key, props.vaultRoot);
   return folderBusy ? { ...props, sessionEnabled: false, folderBusy } : props;
 }
@@ -540,7 +540,7 @@ export const keptPanels = {
     parking = element;
     if (element) for (const panel of panels) if (!panel.seated) element.appendChild(panel.node);
   },
-  seat(key: string, screenProps: AcpChatPanelProps, isScreenOnShow: () => boolean = () => true): HTMLDivElement {
+  seat(key: string, screenProps: AgentTalkPanelProps, isScreenOnShow: () => boolean = () => true): HTMLDivElement {
     const heldNow = heldProps(key, screenProps);
     settleEndedTurns(key, heldNow);
     ownRequest(key, screenProps);
@@ -566,7 +566,7 @@ export const keptPanels = {
    * it holds the folder, and its Stop is `withdraw`; a dock that seats the same key takes it over as
    * it stands. A conversation a screen shows keeps that screen's props, which carry the request.
    */
-  hold(key: string, props: AcpChatPanelProps, withdraw: () => void) {
+  hold(key: string, props: AgentTalkPanelProps, withdraw: () => void) {
     settleEndedTurns(key, props);
     const rest = withoutRivals(key, props);
     const found = rest.find((panel) => panel.key === key);
@@ -634,7 +634,7 @@ export const keptPanels = {
    * False, and nothing kept, for a panel that threw, is on a turn that ends with its screen or holds another host's request,
    * while another conversation holds the folder, or once the app itself goes. Called before `leave`.
    */
-  keepLeft(key: string, screenProps: AcpChatPanelProps, left: LeftRequest): boolean {
+  keepLeft(key: string, screenProps: AgentTalkPanelProps, left: LeftRequest): boolean {
     if (parking === null || keptHolder(key, screenProps.vaultRoot) || folderHolder(key, screenProps.vaultRoot)) return false;
     const before = panels.find((panel) => panel.key === key);
     if (before?.broke || before?.busy || (before?.withdraw && !before.left)) return false;
@@ -660,7 +660,7 @@ export const keptPanels = {
     panel.node.remove();
     publish(panels.filter((candidate) => candidate !== panel));
   },
-  update(key: string, screenProps: AcpChatPanelProps) {
+  update(key: string, screenProps: AgentTalkPanelProps) {
     const heldNow = heldProps(key, screenProps);
     settleEndedTurns(key, heldNow);
     replaceCarried(key, screenProps);

@@ -1,7 +1,7 @@
 import type { TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { ListedTalk } from '@/shared/contract/task-asks';
 
-import type { AcpSessionSummary } from '../session-summaries';
+import type { TalkSessionSummary } from '../session-summaries';
 import type { TalksHere } from './talk-contract';
 
 /**
@@ -41,5 +41,5 @@ export function latestOf({ talks }: TalksHere, job: string | null, isOpen: (id: 
   return (mine.find(({ runs }) => runs) ?? mine[0])?.id ?? null;
 }
 
-export const summariesOf = ({ talks }: TalksHere, folder: string): AcpSessionSummary[] =>
+export const summariesOf = ({ talks }: TalksHere, folder: string): TalkSessionSummary[] =>
   talks.map(({ id, words, lastAt, goesOn }) => ({ sessionId: id, cwd: folder, title: words || null, updatedAt: lastAt, ...(goesOn === 'may-go-on' ? {} : { cannotGoOn: goesOn }) }));

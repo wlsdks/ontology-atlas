@@ -1,8 +1,8 @@
 import type { RefObject } from 'react';
 
-import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import type { AgentWorkReceipt } from '@/shared/lib/meaning-transition/agent-work-receipt';
 
-import type { AcpPermissionRequest } from '../permissions/permission-request';
+import type { TalkPermissionRequest } from '../permissions/permission-request';
 import { endedReceipt } from '../work-receipts/work-receipt';
 import type { AllowedCalls } from './allowed-calls';
 
@@ -10,11 +10,11 @@ export const TERMINAL_TOOL_STATES: ReadonlySet<string> = new Set(['completed', '
 
 export interface SettledCallTargets {
   onToolSettledRef: RefObject<((toolCallId: string, status: string) => void) | undefined>;
-  approvedOntologyWriteRef: RefObject<AcpPermissionRequest | null>;
-  approvedReceiptsRef: RefObject<Map<string, { toolCallId: string | null; receipt: AcpWorkReceipt }>>;
+  approvedOntologyWriteRef: RefObject<TalkPermissionRequest | null>;
+  approvedReceiptsRef: RefObject<Map<string, { toolCallId: string | null; receipt: AgentWorkReceipt }>>;
   allowedCallsRef: RefObject<AllowedCalls>;
-  emitWorkReceipt: (receipt: AcpWorkReceipt) => void;
-  setApprovedOntologyWriteTracked: (request: AcpPermissionRequest | null) => void;
+  emitWorkReceipt: (receipt: AgentWorkReceipt) => void;
+  setApprovedOntologyWriteTracked: (request: TalkPermissionRequest | null) => void;
 }
 
 /** A call of the agent ended: whoever waits for that hears it, and an allowed ontology write's receipt closes. */
@@ -23,7 +23,7 @@ export function settleCall({ id, status, isCutOff, sessionId, isOfWriter }: {
   status: string;
   isCutOff: boolean;
   sessionId: string;
-  isOfWriter: (receipt: AcpWorkReceipt) => boolean;
+  isOfWriter: (receipt: AgentWorkReceipt) => boolean;
 }, { onToolSettledRef, approvedOntologyWriteRef, approvedReceiptsRef, allowedCallsRef, emitWorkReceipt, setApprovedOntologyWriteTracked }: SettledCallTargets): void {
   onToolSettledRef.current?.(id, status);
   allowedCallsRef.current.delete(id);

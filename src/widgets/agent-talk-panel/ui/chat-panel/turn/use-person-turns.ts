@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 
-import type { ChatSuggestion } from '@/features/acp-session';
+import type { ChatSuggestion } from '@/features/agent-talk';
 
 import type { SessionState } from '../chat-panel-props';
 import { offersNextSteps, startedPersonTurnId } from './person-turns';

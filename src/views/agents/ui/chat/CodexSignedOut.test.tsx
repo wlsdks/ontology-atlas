@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { SignInSeen } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { scriptedAgentAccounts, signedInAtWork } from '@/shared/lib/agent-accounts/agent-accounts.fixture';
-import { onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
-import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
+import { onAgentRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import type { AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
 import { renderInAppRouter } from '@/tests/helpers/app-router';
 
 import en from '../../../../../messages/en.json';
@@ -21,13 +21,13 @@ vi.mock('@/shared/lib/agent-accounts/tauri-agent-accounts-link', () => ({
 const told = vi.fn();
 afterEach(() => told.mockReset());
 
-async function show(signIn: { is: 'signedOut' } | { is: 'signedIn'; address: null }, found: AcpRuntimeStatus['state']) {
+async function show(signIn: { is: 'signedOut' } | { is: 'signedIn'; address: null }, found: AgentRuntimeStatus['state']) {
   link.now = scriptedAgentAccounts({ whoIsSignedIn: async () => ({ ...signedInAtWork, signIn }) as SignInSeen });
   const codex = {
     id: 'codex-acp', label: 'Codex', description: '', website: 'https://example.com/codex', license: null, verified: true, icon: null, brandInk: null,
     state: found, cliPath: '/usr/local/bin/codex', installable: true,
-  } as unknown as AcpRuntimeStatus;
-  const stop = onAcpRuntimesChanged(told);
+  } as unknown as AgentRuntimeStatus;
+  const stop = onAgentRuntimesChanged(told);
   await renderInAppRouter(
     <IntlProvider locale="en" messages={en}>
       <AgentsBoard list={chatAgentListOf([codex], [], true)} finding={false} query="" folder={{ text: null, folderOpen: false }} above={null} onOpenChat={vi.fn()} onRuntimesChanged={vi.fn()} />

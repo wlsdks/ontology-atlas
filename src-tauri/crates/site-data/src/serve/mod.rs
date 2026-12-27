@@ -305,7 +305,7 @@ enum Request {
     #[serde(rename = "meaning_transition_parse")]
     MeaningTransitionParse(meaning_transition::ParseAsked),
     #[serde(rename = "acp_task_baseline_capture")]
-    AcpTaskBaselineCapture(task_baseline::CaptureAsked),
+    AgentTaskBaselineCapture(task_baseline::CaptureAsked),
     #[serde(rename = "open_vault_layout")]
     OpenVaultLayout {
         at: HeldAt,
@@ -554,7 +554,7 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFol
         }
         Ok(Request::MeaningTransitionVerify(asked)) => answered(meaning_transition::verify(&asked)),
         Ok(Request::MeaningTransitionParse(asked)) => answered(meaning_transition::parse(&asked)),
-        Ok(Request::AcpTaskBaselineCapture(asked)) => answered(task_baseline::capture(asked)),
+        Ok(Request::AgentTaskBaselineCapture(asked)) => answered(task_baseline::capture(asked)),
         Ok(Request::OpenVaultLayout { at, asked }) => Reply::after(
             Pool::Layout,
             folders.ask(at, |folder| layout::taken(folder, &asked)),

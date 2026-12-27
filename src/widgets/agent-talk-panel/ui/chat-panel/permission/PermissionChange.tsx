@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { spelledOut, type ProposedChange, type ProposedEdit } from '@/features/acp-session';
+import { spelledOut, type ProposedChange, type ProposedEdit } from '@/features/agent-talk';
 import { ChangedLines } from '@/shared/ui/changed-lines/changed-lines';
 import { linesBetween } from '@/shared/ui/changed-lines/lines-between';
 
@@ -13,11 +13,11 @@ const WARNING = 'wrap-anywhere text-label leading-label text-[color:var(--color-
 
 /** What an edit would change, line by line, or what the agent did not say of it. `namedAbove`: the one file the card already names. */
 export function PermissionChange({ edit: { changes, saysMore }, namedAbove }: { edit: ProposedEdit; namedAbove: string | null }) {
-  const t = useTranslations('acpChat.permission');
+  const t = useTranslations('agentTalk.permission');
   const labels = useMemo(() => ({ removed: t('changeRemovedLine'), added: t('changeAddedLine') }), [t]);
   return <>
     {changes.map((change, index) => (
-      <div key={index} data-testid="acp-permission-change" className="mt-1 grid gap-1">
+      <div key={index} data-testid="talk-permission-change" className="mt-1 grid gap-1">
         {change.path !== null && change.path !== namedAbove ? <p className="break-all font-mono text-label leading-label text-[color:var(--color-text-primary)]">{spelledOut(change.path)}</p> : null}
         {change.isWholeFile && change.after === '' ? <p className={WARNING}>{t('changeEmptiesFile')}</p>
           : change.isWholeFile ? <p className={NOTE}>{t(change.before === null ? 'changeWholeFile' : 'changeWholeFileAgainst')}</p> : null}
@@ -26,7 +26,7 @@ export function PermissionChange({ edit: { changes, saysMore }, namedAbove }: { 
       </div>
     ))}
     {changes.length === 0 || saysMore ? (
-      <p data-testid="acp-permission-change-untold" className={WARNING}>{t(changes.length === 0 ? 'changeUntold' : 'changeSaysMore')}</p>
+      <p data-testid="talk-permission-change-untold" className={WARNING}>{t(changes.length === 0 ? 'changeUntold' : 'changeSaysMore')}</p>
     ) : null}
   </>;
 }

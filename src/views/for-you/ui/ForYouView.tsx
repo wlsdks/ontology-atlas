@@ -20,7 +20,7 @@ import { controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '
 import { PageListButton } from '@/shared/ui/layout/page-list-button';
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
-import type { AnswerTurn } from '@/widgets/acp-chat-panel';
+import type { AnswerTurn } from '@/widgets/agent-talk-panel';
 
 import { answerStageOf, canLetGo, isPaired, isQuestionClosed, isResultHeld, isUnderWay, questionStandingOf, rowMarkOf } from '../model/answer-turn';
 import { questionsToMoveTo } from '../model/answered-rows';
@@ -225,7 +225,7 @@ function useDecidedHere(proposals: readonly HarnessImproveProposal[], actions: F
  */
 function useAnsweredHere(asks: readonly ForYouAskRow[], respond: ForYouViewProps['respond'], guard: PressGuard) {
   const t = useTranslations('forYou');
-  const card = useTranslations('acpChat.permission.answered');
+  const card = useTranslations('agentTalk.permission.answered');
   const toast = useToast();
   const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());

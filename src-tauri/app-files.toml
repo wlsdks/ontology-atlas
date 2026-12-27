@@ -678,13 +678,13 @@ newer_case = "a_newer_map_check_result_is_kept_as_it_is"
 [[file]]
 place = "vault"
 path = "agent-activity.json"
-owner = "src/views/home/lib/agent/acp-agent-heartbeat.ts"
+owner = "src/views/home/lib/agent/agent-heartbeat.ts"
 kind = "scratch"
 
 [[file]]
 place = "vault"
 path = "acp-work.jsonl"
-owner = "src/shared/lib/meaning-transition/acp-work-receipt.ts"
+owner = "src/shared/lib/meaning-transition/agent-work-receipt.ts"
 kind = "log"
 format = 1
 format_field = "v"

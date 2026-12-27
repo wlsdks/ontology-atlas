@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
-import type { PendingPermission } from '@/features/acp-session';
+import type { PendingPermission } from '@/features/agent-talk';
 import { NO_DRAFT, ownIn, picking, picksOf, writingOwn, type Draft } from '@/shared/lib/agent-chat/choice-draft';
 import { spelledOut } from '@/shared/lib/agent-chat/spelled-out';
 import { firstPress } from '@/shared/lib/first-press';
@@ -29,7 +29,7 @@ export function ChoiceCard({ t, pending }: { t: ChatT; pending: PendingPermissio
     <section
       role="alertdialog"
       aria-labelledby={`${id}-title`}
-      data-testid="acp-choice-card"
+      data-testid="talk-choice-card"
       className="ai-row-swap flex max-h-full min-h-0 flex-col gap-3 rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] p-[var(--card-pad)] shadow-[var(--shadow-elevation-2)]"
     >
       <p id={`${id}-title`} ref={titleRef} tabIndex={-1} data-waits-for-person="" className="shrink-0 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] outline-hidden">
@@ -51,7 +51,7 @@ export function ChoiceCard({ t, pending }: { t: ChatT; pending: PendingPermissio
                   const isPicked = draft.picks[at]?.includes(option) ?? false;
                   const pick = () => change(picking(draft, at, option, takesSeveral));
                   return (
-                    <label key={option} data-testid="acp-choice-option" data-on={isPicked || undefined} className={`${ROW} min-h-8 items-start cursor-pointer transition-colors hover:bg-[color:var(--color-overlay-1)] has-focus-visible:ring-2 has-focus-visible:ring-inset has-focus-visible:ring-[color:var(--color-indigo-focus-ring)]`}>
+                    <label key={option} data-testid="talk-choice-option" data-on={isPicked || undefined} className={`${ROW} min-h-8 items-start cursor-pointer transition-colors hover:bg-[color:var(--color-overlay-1)] has-focus-visible:ring-2 has-focus-visible:ring-inset has-focus-visible:ring-[color:var(--color-indigo-focus-ring)]`}>
                       <span className="grid h-5 w-4 flex-none place-items-center">
                         {takesSeveral ? <Checkbox className="min-h-0" aria-label={spelledOut(label)} checked={isPicked} onChange={pick} /> : <span className="relative"><input type="radio" name={`${id}-${at}`} className="absolute inset-0 size-4 cursor-pointer opacity-0" checked={isPicked} onChange={pick} /><RadioDot checked={isPicked} /></span>}
                       </span>
@@ -64,7 +64,7 @@ export function ChoiceCard({ t, pending }: { t: ChatT; pending: PendingPermissio
                 })}
                 <div data-on={isOwn || undefined} className={`${ROW} min-h-8 items-center`}>
                   <span aria-hidden className="grid h-5 w-4 flex-none place-items-center">{takesSeveral ? <Checkbox className="min-h-0" tabIndex={-1} aria-label={t('talk.choice.own')} checked={isOwn} readOnly /> : <RadioDot checked={isOwn} />}</span>
-                  <Textarea size="md" rows={1} autoGrow maxRows={3} maxLength={MOST_LETTERS} data-testid="acp-choice-own" aria-label={t('talk.choice.ownField')} placeholder={t('talk.choice.own')} value={own} onChange={(event) => change(writingOwn(draft, at, event.target.value, takesSeveral))} className="min-w-0 flex-1" />
+                  <Textarea size="md" rows={1} autoGrow maxRows={3} maxLength={MOST_LETTERS} data-testid="talk-choice-own" aria-label={t('talk.choice.ownField')} placeholder={t('talk.choice.own')} value={own} onChange={(event) => change(writingOwn(draft, at, event.target.value, takesSeveral))} className="min-w-0 flex-1" />
                 </div>
               </div>
             </fieldset>
@@ -72,8 +72,8 @@ export function ChoiceCard({ t, pending }: { t: ChatT; pending: PendingPermissio
         })}
       </div>
       <div className="grid shrink-0 grid-cols-2 gap-2">
-        <Button variant="outline" className="w-full" data-testid="acp-choice-skip" onClick={firstPress(() => pending.resolve(null))}>{t('talk.choice.skip')}</Button>
-        <Button variant="primary" className="w-full" data-testid="acp-choice-send" disabled={picked === null} onClick={firstPress(() => picked && pending.choose?.(picked))}>{t('talk.choice.send')}</Button>
+        <Button variant="outline" className="w-full" data-testid="talk-choice-skip" onClick={firstPress(() => pending.resolve(null))}>{t('talk.choice.skip')}</Button>
+        <Button variant="primary" className="w-full" data-testid="talk-choice-send" disabled={picked === null} onClick={firstPress(() => picked && pending.choose?.(picked))}>{t('talk.choice.send')}</Button>
       </div>
     </section>
   );

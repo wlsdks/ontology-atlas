@@ -15,7 +15,7 @@ export function TaskReviewAnswerLegend({
   canDefer: boolean;
   allowEffect: string;
 }) {
-  const t = useTranslations('acpChat.permission');
+  const t = useTranslations('agentTalk.permission');
   return (
     <dl data-testid="task-review-answer-legend" className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-t border-[color:var(--color-divider)] pt-3 text-label leading-label">
       {canCorrect ? (

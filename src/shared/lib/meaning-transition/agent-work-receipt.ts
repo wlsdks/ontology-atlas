@@ -3,17 +3,17 @@ import { openVaultSidecar } from '../vault-folder/vault-sidecar';
 import { textWithoutPaths } from './text-without-paths';
 
 /**
- * A bounded, local receipt for one write decision in the in-app ACP workbench, a person's or the
+ * A bounded, local receipt for one write decision in the in-app talk, a person's or the
  * write rules': request, reviewed shape, allow/reject, result. The line excludes chat transcripts,
  * thoughts, tool output and absolute paths; execution facts stay in activity.jsonl. Rust reads it
  * back (`src-tauri/crates/vault-records/src/agent_work.rs`).
  */
-export const ACP_WORK_RECEIPT_FILE = 'acp-work.jsonl';
+export const AGENT_WORK_RECEIPT_FILE = 'acp-work.jsonl';
 const MAX_SNAPSHOTS = 200;
 
-export type AcpWorkDecision = 'allowed' | 'rejected';
-export type AcpWorkResult = 'pending' | 'completed' | 'failed' | 'cancelled' | 'not-run';
-interface AcpWorkReceiptOrigin {
+export type AgentWorkDecision = 'allowed' | 'rejected';
+export type AgentWorkResult = 'pending' | 'completed' | 'failed' | 'cancelled' | 'not-run';
+interface AgentWorkReceiptOrigin {
   /** The open folder's absolute path. Held in memory only: the line lies in the folder it would name. */
   vaultId: string;
   sessionGeneration: number;
@@ -22,7 +22,7 @@ interface AcpWorkReceiptOrigin {
   requestId: string | number;
   toolCallId: string;
 }
-interface AcpWriterCorrelation {
+interface TalkWriterCorrelation {
   status: 'verified';
   server: string;
   tool: string;
@@ -31,7 +31,7 @@ interface AcpWriterCorrelation {
   terminal: 'not-observed' | 'pending' | 'completed' | 'failed' | 'cancelled';
 }
 
-interface AcpWorkReceiptItem {
+interface AgentWorkReceiptItem {
   target: string | null;
   operation: string;
   relation: { from: string; type: string; to: string } | null;
@@ -39,7 +39,7 @@ interface AcpWorkReceiptItem {
   fields: string[];
 }
 
-export interface AcpWorkReceipt {
+export interface AgentWorkReceipt {
   v: 1;
   id: string;
   at: string;
@@ -48,11 +48,11 @@ export interface AcpWorkReceipt {
   /** The user's bounded request summary, never the agent's thought or full transcript. */
   request: string;
   tool: string;
-  decision: AcpWorkDecision;
-  result: AcpWorkResult;
-  items: AcpWorkReceiptItem[];
-  origin?: AcpWorkReceiptOrigin;
-  writerCorrelation?: AcpWriterCorrelation;
+  decision: AgentWorkDecision;
+  result: AgentWorkResult;
+  items: AgentWorkReceiptItem[];
+  origin?: AgentWorkReceiptOrigin;
+  writerCorrelation?: TalkWriterCorrelation;
   /**
    * Present when the write applied without a card; absent means a person pressed. It names no
    * approver, because nobody acted.
@@ -61,7 +61,7 @@ export interface AcpWorkReceipt {
 }
 
 /** A receipt as its line holds it: of the folder the file lies in, so without that folder's path. */
-type StoredAcpWorkReceipt = Omit<AcpWorkReceipt, 'origin'> & { origin?: Omit<AcpWorkReceiptOrigin, 'vaultId'> };
+type StoredAgentWorkReceipt = Omit<AgentWorkReceipt, 'origin'> & { origin?: Omit<AgentWorkReceiptOrigin, 'vaultId'> };
 
 const FORMAT = { v: 1 } as const;
 /** How a line of this build begins. */
@@ -75,7 +75,7 @@ function keptLines(raw: string): string[] {
 }
 
 /** The agent chose the names in `items`, so one may be a path; in memory they stay what the check compares. */
-function toStored({ origin, ...receipt }: AcpWorkReceipt): StoredAcpWorkReceipt {
+function toStored({ origin, ...receipt }: AgentWorkReceipt): StoredAgentWorkReceipt {
   const { vaultId = null, ...kept } = origin ?? {};
   const named = (value: string) => textWithoutPaths(value, vaultId);
   return {
@@ -86,17 +86,17 @@ function toStored({ origin, ...receipt }: AcpWorkReceipt): StoredAcpWorkReceipt 
       relation: item.relation && { ...item.relation, from: named(item.relation.from), to: named(item.relation.to) },
       fields: item.fields.map(named),
     })),
-    ...(origin ? { origin: kept as StoredAcpWorkReceipt['origin'] } : {}),
+    ...(origin ? { origin: kept as StoredAgentWorkReceipt['origin'] } : {}),
   };
 }
 
-export interface AcpWorkReceiptStore {
-  append(receipt: AcpWorkReceipt): Promise<void>;
+export interface AgentWorkReceiptStore {
+  append(receipt: AgentWorkReceipt): Promise<void>;
 }
 
-export function createVaultAcpWorkReceiptStore(
+export function createVaultAgentWorkReceiptStore(
   handle: FileSystemDirectoryHandle,
-): AcpWorkReceiptStore {
+): AgentWorkReceiptStore {
   let tail: Promise<void> = Promise.resolve();
   const enqueue = (operation: () => Promise<void>) => {
     const next = tail.then(operation, operation);
@@ -107,7 +107,7 @@ export function createVaultAcpWorkReceiptStore(
     append(receipt) {
       return enqueue(async () => {
         const directory = await openVaultSidecar(handle, { create: true });
-        const file = await openToChange(directory, ACP_WORK_RECEIPT_FILE);
+        const file = await openToChange(directory, AGENT_WORK_RECEIPT_FILE);
         const next = [...keptLines(file.text ?? ''), JSON.stringify({ ...FORMAT, ...toStored(receipt) })].join('\n') + '\n';
         await file.write(next);
       });

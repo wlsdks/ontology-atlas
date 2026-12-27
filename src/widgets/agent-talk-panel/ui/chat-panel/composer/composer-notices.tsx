@@ -11,11 +11,11 @@ export function SeatedDetailDisclosure({ t, detail }: { t: ChatT; detail: string
   return (
     <Disclosure
       className="mb-2"
-      summaryTestId="acp-chat-seated-detail"
+      summaryTestId="talk-seated-detail"
       summary={t('seatedDetail', { lines: detail.split('\n').filter((line) => line.trim()).length })}
     >
       <p
-        data-testid="acp-chat-seated-detail-text"
+        data-testid="talk-seated-detail-text"
         className="mt-1.5 whitespace-pre-wrap break-words font-mono text-caption leading-caption text-[color:var(--color-text-quaternary)]"
       >
         {detail}
@@ -27,7 +27,7 @@ export function SeatedDetailDisclosure({ t, detail }: { t: ChatT; detail: string
 export function TurnSilentNotice({ t, minutes }: { t: ChatT; minutes: number }) {
   return (
     <p
-      data-testid="acp-chat-turn-silent"
+      data-testid="talk-turn-silent"
       role="status"
       className="mt-2 text-label leading-prose text-[color:var(--color-text-tertiary)]"
     >
@@ -42,12 +42,12 @@ export function TurnSilentNotice({ t, minutes }: { t: ChatT; minutes: number }) 
 /** A command goes on though the conversation rests. It ends only with its agent, which the Stop starts again. */
 export function CommandLeftLine({ t, commands, onStop }: { t: ChatT; commands: readonly string[]; onStop: () => void }) {
   return (
-    <div data-testid="acp-command-left" className="mt-2 flex min-w-0 items-center gap-2">
+    <div data-testid="talk-command-left" className="mt-2 flex min-w-0 items-center gap-2">
       <span role="status" className="flex min-w-0 flex-1 items-center gap-2">
         <span className="shrink-0 text-label leading-label text-[color:var(--color-text-secondary)]">{t('commandLeft')}</span>
         <span className="grid min-w-0"><LeftCommands commands={commands} /></span>
       </span>
-      <Chip size="md" tone="secondary" data-testid="acp-command-left-stop" onClick={onStop} className="shrink-0">
+      <Chip size="md" tone="secondary" data-testid="talk-command-left-stop" onClick={onStop} className="shrink-0">
         <Square size={ICON_SIZE.sm} aria-hidden />
         {t('stop')}
       </Chip>
@@ -78,7 +78,7 @@ export function TurnProgressLine({ t, activity, plan }: {
   const wrote = activity ? writtenLine(t, activity.written) : null;
   return (
     <p
-      data-testid="acp-turn-progress"
+      data-testid="talk-turn-progress"
       data-build-step={buildStep}
       className="mt-2 flex flex-wrap items-baseline gap-x-3 text-label leading-label text-[color:var(--color-text-secondary)]"
     >

@@ -2,7 +2,7 @@ import type { Ref } from 'react';
 import { Eye, GitCompareArrows, ShieldAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import type { permissionLocality } from '@/features/acp-session';
+import type { permissionLocality } from '@/features/agent-talk';
 import { useRelationVocabulary, type OntologyChangeSet } from '@/entities/knowledge-graph';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -41,7 +41,7 @@ export function PermissionHeader({
   onDepthChange: (depth: ReviewDepth) => void;
   executionBlocked: boolean | undefined;
 }) {
-  const t = useTranslations('acpChat.permission');
+  const t = useTranslations('agentTalk.permission');
   const tChange = useTranslations('ontologyChangeReview');
   const relationName = useRelationVocabulary();
   const titleIcon = ontologyWrite ? (
@@ -54,7 +54,7 @@ export function PermissionHeader({
   return (
     <header className="grid shrink-0 gap-2">
       <p
-        id="acp-permission-title"
+        id="talk-permission-title"
         ref={titleRef}
         tabIndex={-1}
         data-waits-for-person=""
@@ -101,7 +101,7 @@ export function PermissionHeader({
         </div>
       ) : null}
       <p
-        id="acp-permission-body"
+        id="talk-permission-body"
         className={taskBound && !executionBlocked
           ? 'sr-only'
           : 'wrap-anywhere text-label leading-label text-[color:var(--color-text-secondary)]'}

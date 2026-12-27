@@ -2,7 +2,7 @@ import { useLayoutEffect } from 'react';
 
 import { moruShownPreference } from '@/features/moru';
 import { PAGE_RIGHT_ROOM_VAR, RIGHT_DOCK_WIDTH_VAR, TITLE_BAR_END_ROOM_VAR } from '@/shared/lib/overlays/right-dock-reserve';
-import { useAppTalk } from '@/widgets/acp-chat-panel';
+import { useAppTalk } from '@/widgets/agent-talk-panel';
 
 /** His body or his door, 24 from the edge and 12 from what the bar holds. */
 const HIS_ROOM = '88px';

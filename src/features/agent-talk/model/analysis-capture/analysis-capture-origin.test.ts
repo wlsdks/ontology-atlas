@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnalysisCaptureContext, AnalysisSaveState } from './analysis-capture';
-import type { AcpTurnStart, AcpTurnCompletion } from '../turns/acp-turn';
+import type { TalkTurnStart, TalkTurnCompletion } from '../turns/talk-turn';
 
 const append = vi.hoisted(() => vi.fn());
 vi.mock('@/entities/analysis-record', async (original) => ({ ...await original<object>(), appendAnalysisRecord: append }));
@@ -8,8 +8,8 @@ import { createAnalysisTurnObserver } from './analysis-capture';
 
 const handle = { rootPath: '/original-vault' } as unknown as FileSystemDirectoryHandle;
 const context: AnalysisCaptureContext = { mode: 'meaning', surface: 'map', handle, writable: true, fileHandles: new Map(), scope: { projectSlug: null, projectUid: null, targetSlugs: [], profileSlug: null }, graph: { nodes: [], edges: [] }, sourceFingerprint: null, profileHash: null };
-const start: AcpTurnStart = { runtimeId: 'test', sessionId: 's-1', vaultRoot: '/original-vault', userEventId: 'u-1', text: 'Review meaning', startedAt: '2026-09-05T07:59:00.000Z' };
-const finish: AcpTurnCompletion = { ...start, endedAt: '2026-09-05T08:00:00.000Z', outcome: 'completed', stopReason: 'end_turn', events: [{ kind: 'agent', id: 'a-1', text: 'An unverified answer.' }] };
+const start: TalkTurnStart = { runtimeId: 'test', sessionId: 's-1', vaultRoot: '/original-vault', userEventId: 'u-1', text: 'Review meaning', startedAt: '2026-09-05T07:59:00.000Z' };
+const finish: TalkTurnCompletion = { ...start, endedAt: '2026-09-05T08:00:00.000Z', outcome: 'completed', stopReason: 'end_turn', events: [{ kind: 'agent', id: 'a-1', text: 'An unverified answer.' }] };
 
 beforeEach(() => { append.mockReset(); append.mockResolvedValue({ created: true }); });
 describe('captured analysis origin', () => {

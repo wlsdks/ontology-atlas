@@ -1,4 +1,4 @@
-import type { TalkWire } from '@/features/acp-session/model/talk/talk-contract';
+import type { TalkWire } from '@/features/agent-talk/model/talk/talk-contract';
 import type { Became } from '@/shared/lib/atlas-client/act';
 import type { Acts } from '@/shared/lib/atlas-client/call';
 

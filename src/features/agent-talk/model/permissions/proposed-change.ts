@@ -1,6 +1,6 @@
 import { asRecord } from '../adapter-json';
 import { permissionIntent } from './permission-intent';
-import type { AcpPermissionRequest } from './permission-request';
+import type { TalkPermissionRequest } from './permission-request';
 
 /** One stretch of text an edit would put in place of another. */
 export interface ProposedChange {
@@ -22,7 +22,7 @@ export interface ProposedEdit {
 
 /** What an edit would change, read from the arguments the tool runs with. */
 export function proposedEditOf(
-  { toolKind, filePath, rawInput }: Pick<AcpPermissionRequest, 'toolKind' | 'filePath' | 'rawInput'>,
+  { toolKind, filePath, rawInput }: Pick<TalkPermissionRequest, 'toolKind' | 'filePath' | 'rawInput'>,
 ): ProposedEdit {
   if (permissionIntent(toolKind) !== 'edit') return { changes: [], saysMore: false };
   const listed: unknown[] = Array.isArray(rawInput.edits) ? rawInput.edits : [];

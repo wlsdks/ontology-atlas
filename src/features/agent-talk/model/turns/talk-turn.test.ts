@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AcpEvent } from '../conversation/acp-events';
-import { turnEventsSnapshot } from './acp-turn';
+import type { TalkEvent } from '../conversation/talk-events';
+import { turnEventsSnapshot } from './talk-turn';
 
-const events: AcpEvent[] = [
+const events: TalkEvent[] = [
   { kind: 'user', id: 'u1', text: 'earlier turn' },
   { kind: 'agent', id: 'a1', text: 'earlier answer' },
   { kind: 'user', id: 'u2', text: 'this turn' },

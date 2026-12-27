@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import ko from '../../../../../messages/ko.json';
 import en from '../../../../../messages/en.json';
-import { buildAcpPresentationTrace } from './presentation-trace';
-import type { AcpEvent } from '../conversation/acp-events';
+import { buildTalkPresentationTrace } from './presentation-trace';
+import type { TalkEvent } from '../conversation/talk-events';
 
 /**
  * The blocked card may name only reasons the panel can reach: `intent_inactive` and
@@ -11,13 +11,13 @@ import type { AcpEvent } from '../conversation/acp-events';
  * print a raw key; these cases fail first.
  */
 
-const user = (text: string): AcpEvent => ({ kind: 'user', id: 'u', text });
-const agent = (text: string): AcpEvent => ({ kind: 'agent', id: 'a', text });
+const user = (text: string): TalkEvent => ({ kind: 'user', id: 'u', text });
+const agent = (text: string): TalkEvent => ({ kind: 'agent', id: 'a', text });
 
 /** The three things the panel checks before it draws the card. */
 const REQUEST = 'Walk me through the business flow.';
-const underPanelGuards = (events: readonly AcpEvent[]) =>
-  buildAcpPresentationTrace({
+const underPanelGuards = (events: readonly TalkEvent[]) =>
+  buildTalkPresentationTrace({
     intent: { kind: 'business-flow' } as never,
     expectedUserText: REQUEST,
     sessionStatus: 'ready',
@@ -26,7 +26,7 @@ const underPanelGuards = (events: readonly AcpEvent[]) =>
     knownRelations: new Set<string>(),
   });
 
-type Reason = Extract<ReturnType<typeof buildAcpPresentationTrace>, { status: 'blocked' }>['reason'];
+type Reason = Extract<ReturnType<typeof buildTalkPresentationTrace>, { status: 'blocked' }>['reason'];
 /** Every reason but the two the panel rules out; the compiler refuses a list that misses one. */
 const REACHABLE: Record<Exclude<Reason, 'intent_inactive' | 'turn_incomplete'>, true> = {
   no_answer: true,
@@ -54,7 +54,7 @@ describe('the presentation block card names only reachable reasons', () => {
     expect(noAnswer).toMatchObject({ status: 'blocked', reason: 'no_answer' });
 
     for (const catalogue of [ko, en]) {
-      expect(Object.keys(catalogue.acpChat.presentation.blockReason).sort()).toEqual(Object.keys(REACHABLE).sort());
+      expect(Object.keys(catalogue.agentTalk.presentation.blockReason).sort()).toEqual(Object.keys(REACHABLE).sort());
     }
   });
 });

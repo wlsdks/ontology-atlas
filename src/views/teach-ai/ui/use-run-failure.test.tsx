@@ -9,7 +9,7 @@ import { useRunFailure } from './use-run-failure';
 const wrapper = ({ children }: { children: ReactNode }) => <IntlProvider locale="ko" messages={messages}>{children}</IntlProvider>;
 const read = (runtimeId: string, error: string, lines: string[] = []) =>
   renderHook(useRunFailure, { wrapper }).result.current({ refusal: null, noAnswer: { runtimeId, error, lines } }, 'no answer');
-const said = messages.acpChat.trouble;
+const said = messages.agentTalk.trouble;
 
 describe('what a run without an answer says', () => {
   it.each([
@@ -21,7 +21,7 @@ describe('what a run without an answer says', () => {
   });
 
   it('says why Claude Code did not begin in its terminal, and shows no mark of Atlas', () => {
-    expect(read('claude-acp', 'talk-open:not-begun-not-heard')).toEqual({ sentence: messages.acpChat.talk.notBegun['not-heard'].replace('{program}', 'Claude Code'), repair: null, raw: null });
+    expect(read('claude-acp', 'talk-open:not-begun-not-heard')).toEqual({ sentence: messages.agentTalk.talk.notBegun['not-heard'].replace('{program}', 'Claude Code'), repair: null, raw: null });
     expect(read('claude-acp', 'talk-open:unknown').sentence).toBe('no answer');
   });
 

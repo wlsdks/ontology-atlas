@@ -4,12 +4,12 @@ import type { ToolLocation } from '../tool-calls/tool-locations';
 import type { ToolOutputEvidence } from '../tool-calls/tool-output';
 
 /** The rule that refused a write: the problems Atlas found, or what Atlas holds a conversation in a terminal to. */
-export type AcpRefusalReason =
+export type TalkRefusalReason =
   | { problems: readonly Pick<OrganizationProblem, 'code'>[] }
   | { heldBack: 'reads-only' | 'not-of-atlas' | 'not-of-the-round' | 'not-a-read' | 'not-judged' };
 
 /** One row of the conversation, recorded only after it actually happened. */
-export type AcpEvent =
+export type TalkEvent =
   /**
    * `shown` is the one line the transcript shows for a request the app wrote; the agent receives `text`.
    * `fromPerson` marks one sent in the person's name; a conversation told again marks none.
@@ -45,7 +45,7 @@ export type AcpEvent =
        */
       detail?: string;
       /** Why `auto-refused` refused, when a rule of its own did, or what does not fit in a file that was written; the screen puts it in words. */
-      because?: AcpRefusalReason;
+      because?: TalkRefusalReason;
       /** The concept an Atlas write named by `detail` is about, when it names one. */
       concept?: string;
       /** What a call allowed just before a stop may have done all the same. */
@@ -57,7 +57,7 @@ export type AcpEvent =
       serverGate?: boolean;
     };
 
-export type AcpSessionStatus =
+export type TalkSessionStatus =
   | 'idle'
   | 'starting'
   | 'ready'
@@ -71,7 +71,7 @@ export const nextEventId = () => `acp-evt-${(eventSeq += 1)}`;
 const WORK_NOTICES: ReadonlySet<string> = new Set(['stopped-after-allow']);
 
 /** Whether a row shows that the agent answered or was let do something: a turn with one is not "stopped before the answer". */
-export function isWorkRow(event: { kind: AcpEvent['kind']; text?: string }): boolean {
+export function isWorkRow(event: { kind: TalkEvent['kind']; text?: string }): boolean {
   if (event.kind === 'notice') return WORK_NOTICES.has(event.text ?? '');
   return event.kind === 'agent' || event.kind === 'tool';
 }

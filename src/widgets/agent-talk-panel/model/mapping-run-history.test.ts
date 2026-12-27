@@ -1,10 +1,10 @@
 import { createTranslator } from 'use-intl';
 import { describe, expect, it } from 'vitest';
 
-import en from '../../../../messages/en/acpChat.json';
-import ja from '../../../../messages/ja/acpChat.json';
-import ko from '../../../../messages/ko/acpChat.json';
-import zh from '../../../../messages/zh/acpChat.json';
+import en from '../../../../messages/en/agentTalk.json';
+import ja from '../../../../messages/ja/agentTalk.json';
+import ko from '../../../../messages/ko/agentTalk.json';
+import zh from '../../../../messages/zh/agentTalk.json';
 
 import { withRequestLine } from '@/shared/lib/agent-request/request-line';
 
@@ -22,7 +22,7 @@ const labels = (rows: HistoryRow[]) => rows.map((row) => (row.kind === 'run' ? `
 
 describe('the map-rest request for a run that read no figures', () => {
   it.each([['en', en], ['ko', ko], ['ja', ja], ['zh', zh]] as const)('%s states no count and keeps the rest of the request', (locale, catalogue) => {
-    const t = createTranslator({ locale, messages: { acpChat: catalogue }, namespace: 'acpChat' });
+    const t = createTranslator({ locale, messages: { agentTalk: catalogue }, namespace: 'agentTalk' });
     const counted = t('suggest.mapArea.prompt', { mapped: 828, total: 1_240, percent: 66 });
     const rest = requestWithoutCount(t('suggest.mapArea.prompt', { mapped: 0, total: 0, percent: 0 }));
     expect(counted.endsWith(rest)).toBe(true);
@@ -41,7 +41,7 @@ describe('the opening of the map-rest request', () => {
   });
 
   it.each([['en', en], ['ko', ko], ['ja', ja], ['zh', zh]] as const)('%s recognises a title made of the request as it is sent', (locale, catalogue) => {
-    const t = createTranslator({ locale, messages: { acpChat: catalogue }, namespace: 'acpChat' });
+    const t = createTranslator({ locale, messages: { agentTalk: catalogue }, namespace: 'agentTalk' });
     const sent = withRequestLine(t('suggest.mapArea.prompt', { mapped: 48, total: 120, percent: 40 }), t('suggest.mapArea.line', { part: 12 }));
     expect(isRunRequest(sent)).toBe(true);
     expect(isRunRequest(sent.replace(/\s+/g, ' ').slice(0, 80))).toBe(true);

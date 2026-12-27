@@ -17,7 +17,7 @@ import { ChromeTile, Tooltip, Button, controlClass, useToast, WaitStage } from '
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { OrganizationMap, TypeGlyphSvg, wayCardSide, type CaptionWords, type MapPicking, type MapPosition, type MapWays, type OrganizationMapControls, type OrganizationMapDocument, type OrganizationMapDocumentType, type WayCardSide } from '@/widgets/organization-map';
 
-import { useOrganizationAgent } from '@/widgets/acp-chat-panel';
+import { useOrganizationAgent } from '@/widgets/agent-talk-panel';
 import { StartStage, takeHandRequest, UnreadFilesNote } from '@/widgets/organization-claim';
 
 import { clearPlace } from '../model/clear-place';

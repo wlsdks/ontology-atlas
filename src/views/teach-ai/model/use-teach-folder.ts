@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
-import { talkProgramOf } from '@/features/acp-session';
+import { talkProgramOf } from '@/features/agent-talk';
 import { afterRest } from '@/shared/lib/scheduling/delays';
-import { useVaultAgentRuntime } from '@/widgets/acp-chat-panel';
+import { useVaultAgentRuntime } from '@/widgets/agent-talk-panel';
 
 import { teachFolderAt } from './open-folder';
 

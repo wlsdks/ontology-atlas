@@ -62,7 +62,7 @@ export function HistoryPopover({
           </div>
           {unreadable ? (
             <p
-              data-testid="acp-chat-history-unreadable"
+              data-testid="talk-history-unreadable"
               className="px-3 py-2 text-caption leading-label text-[color:var(--color-text-tertiary)]"
             >
               {t('historyUnreadable')}
@@ -71,7 +71,7 @@ export function HistoryPopover({
           <ul
             ref={listRef}
             onScroll={onMeasure}
-            data-testid="acp-chat-history-list"
+            data-testid="talk-history-list"
             data-edge-overflow={
               edge.top && edge.bottom
                 ? 'both'
@@ -90,7 +90,7 @@ export function HistoryPopover({
               return (
                 <li key={run ? row.key : row.session.sessionId}>
                   <RowButton
-                    data-testid={run ? 'acp-chat-history-run' : 'acp-chat-history-item'}
+                    data-testid={run ? 'talk-history-run' : 'talk-history-item'}
                     data-session-id={run ? undefined : row.session.sessionId}
                     onClick={() => (run ? onPickRun(row) : onPick(row.session.sessionId))}
                     hoverSurface="lift"

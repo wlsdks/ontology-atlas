@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
-import type { AcpEvent } from './acp-events';
+import type { TalkEvent } from './talk-events';
 
 /** How long streamed text waits to be drawn with what follows it, on screen and in a panel put away. */
 export const TEXT_DRAW_MS = 50;
@@ -14,8 +14,8 @@ const AWAY_TEXT_DRAW_MS = 500;
  * drawing goes over the whole conversation; `eventsRef` always holds what was said.
  */
 export function useDrawnEvents(putAway: boolean) {
-  const [events, setEvents] = useState<AcpEvent[]>([]);
-  const eventsRef = useRef<AcpEvent[]>([]);
+  const [events, setEvents] = useState<TalkEvent[]>([]);
+  const eventsRef = useRef<TalkEvent[]>([]);
   // `prompt` has no timeout, so a turn that ends without a result would hold the composer shut;
   // this tells "still working" from "stopped answering" (`turn-liveness.ts`).
   const [lastTurnUpdateAt, setLastTurnUpdateAt] = useState<number | null>(null);
@@ -40,14 +40,14 @@ export function useDrawnEvents(putAway: boolean) {
     drawText();
     setLastTurnUpdateAt(at);
   }, [drawText]);
-  const updateEvents = useCallback((update: (previous: AcpEvent[]) => AcpEvent[]) => {
+  const updateEvents = useCallback((update: (previous: TalkEvent[]) => TalkEvent[]) => {
     drawText();
     const next = update(eventsRef.current);
     eventsRef.current = next;
     setEvents(next);
   }, [drawText]);
   /** Text that joins a row: `next` is drawn in a moment, with what comes until then. */
-  const joinText = useCallback((next: AcpEvent[]) => {
+  const joinText = useCallback((next: TalkEvent[]) => {
     eventsRef.current = next;
     const cancel = undrawnTextRef.current?.cancel
       ?? pollAgain(drawText, putAwayRef.current ? AWAY_TEXT_DRAW_MS : TEXT_DRAW_MS);

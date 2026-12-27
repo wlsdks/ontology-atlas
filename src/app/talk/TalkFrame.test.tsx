@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { talkOffer } from '@/tests/helpers/talk-offer';
-import type { AppTalk } from '@/widgets/acp-chat-panel';
+import type { AppTalk } from '@/widgets/agent-talk-panel';
 
 import en from '../../../messages/en.json';
 
@@ -25,7 +25,7 @@ const ERROR = en.topology.widgetError;
 /** Loaded anew for each test: the piece is kept for good once it has come. */
 async function openMap() {
   const [{ TalkFrame }, { createTalkScreens, TalkContext, useIsTalkPieceHere }, { IntlProvider }] = await Promise.all([
-    import('./TalkFrame'), import('@/widgets/acp-chat-panel'), import('use-intl'),
+    import('./TalkFrame'), import('@/widgets/agent-talk-panel'), import('use-intl'),
   ]);
   const MapDoor = () => (useIsTalkPieceHere() ? null : <button type="button">Chat</button>);
   const screens = createTalkScreens();

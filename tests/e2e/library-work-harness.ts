@@ -39,7 +39,7 @@ const WRITE_ASK = "write-architecture";
 
 export type LibraryWorkRuntimeId = "claude-acp" | "codex-acp";
 
-const ACP_RUNTIMES: Record<LibraryWorkRuntimeId, typeof RUNTIME> = {
+const AGENT_RUNTIMES: Record<LibraryWorkRuntimeId, typeof RUNTIME> = {
   "claude-acp": {
     ...RUNTIME,
     id: "claude-acp",
@@ -310,8 +310,8 @@ export async function installLibraryWorkHarness(
   } = {},
 ): Promise<LibraryWorkHarness> {
   const scenario = options.scenario ?? "successful-write";
-  const runtime = options.runtimeId ? ACP_RUNTIMES[options.runtimeId] : RUNTIME;
-  const installed = options.runtimeIds?.length ? options.runtimeIds.map((id) => ACP_RUNTIMES[id]) : [runtime];
+  const runtime = options.runtimeId ? AGENT_RUNTIMES[options.runtimeId] : RUNTIME;
+  const installed = options.runtimeIds?.length ? options.runtimeIds.map((id) => AGENT_RUNTIMES[id]) : [runtime];
   const runtimes = options.isSignedOut ? installed.map((one) => ({ ...one, state: "login-needed" })) : installed;
   await page.addInitScript(
     ({ initialFiles, initialScenario, vaultRoot, runtimes, writeMode, writesNow, askBeforeEveryWrite, mcpBinary, localTurn, storedKeys, vectors }) => {
@@ -596,7 +596,7 @@ export async function openLibraryWorkScenario(
   await page.getByTestId("library-progress-continue").click();
   await page.getByTestId("library-agent-dock").waitFor();
   // A narrow window keeps the list of pages in view and the conversation put away.
-  await page.getByTestId("acp-chat-panel").waitFor({ state: "attached" });
+  await page.getByTestId("agent-talk-panel").waitFor({ state: "attached" });
   await expect.poll(() => harness.agents.count("asked")).toBeGreaterThan(0);
   return harness;
 }

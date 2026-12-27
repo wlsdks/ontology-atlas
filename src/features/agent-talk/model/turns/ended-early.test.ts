@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AcpEvent } from '../conversation/acp-events';
+import type { TalkEvent } from '../conversation/talk-events';
 import { earlyEnds, lastTurnEndedEarly, withEndedEarlyMarks } from './ended-early';
 
-const user = (id: string, text: string): AcpEvent => ({ kind: 'user', id, text });
-const agent = (id: string, text: string): AcpEvent => ({ kind: 'agent', id, text });
-const shape = (events: readonly AcpEvent[]) => events.map((event) => (event.kind === 'notice' ? event.text : `${event.kind}:${event.kind === 'tool' ? event.title : event.text}`));
+const user = (id: string, text: string): TalkEvent => ({ kind: 'user', id, text });
+const agent = (id: string, text: string): TalkEvent => ({ kind: 'agent', id, text });
+const shape = (events: readonly TalkEvent[]) => events.map((event) => (event.kind === 'notice' ? event.text : `${event.kind}:${event.kind === 'tool' ? event.title : event.text}`));
 
 describe('an answer that ended early keeps its mark', () => {
   it('stands under its own answer once another request follows, and only once', () => {
@@ -33,13 +33,13 @@ describe('an answer that ended early keeps its mark', () => {
   });
 
   it('does not say that nothing was written once a write was allowed', () => {
-    const events: AcpEvent[] = [user('u1', 'Write'), { kind: 'notice', id: 'n1', text: 'stopped-after-allow' }];
+    const events: TalkEvent[] = [user('u1', 'Write'), { kind: 'notice', id: 'n1', text: 'stopped-after-allow' }];
     earlyEnds.note('allowed', events, 'u1', 'stopped');
     expect(shape(withEndedEarlyMarks('allowed', events)).at(-1)).toBe('turn-stopped');
   });
 
   it('does not say so either where the conversation told again leaves out what was allowed', () => {
-    const events: AcpEvent[] = [user('u1', 'Write'), { kind: 'notice', id: 'n1', text: 'stopped-after-allow' }];
+    const events: TalkEvent[] = [user('u1', 'Write'), { kind: 'notice', id: 'n1', text: 'stopped-after-allow' }];
     earlyEnds.note('left-out', events, 'u1', 'stopped');
     expect(shape(withEndedEarlyMarks('left-out', [user('r1', 'Write')]))).toEqual(['user:Write', 'turn-stopped']);
   });

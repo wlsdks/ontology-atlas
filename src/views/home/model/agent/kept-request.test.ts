@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { ANALYSIS_FINDINGS_INSTRUCTION } from '@/features/acp-session';
+import { ANALYSIS_FINDINGS_INSTRUCTION } from '@/features/agent-talk';
 
 import { isKeptRequest } from './kept-request';
 

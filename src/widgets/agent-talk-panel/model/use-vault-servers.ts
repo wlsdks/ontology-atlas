@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import { connectorAcpServers, runtimeOwnsWriteGate, vaultMcpServers, vaultSelfReadSlot } from "@/features/acp-session";
+import { connectorServers, runtimeOwnsWriteGate, vaultMcpServers, vaultSelfReadSlot } from "@/features/agent-talk";
 import { useVaultConnectors } from "@/features/mcp-connectors";
 import { useAgentServer, useLocalVaultState } from "@/entities/vault-session";
 import { isOrganizationFolder } from "@/shared/lib/vault-folder/folder-contents";
@@ -28,7 +28,7 @@ export function useVaultServers(vaultRoot: string | null, runtimeId: string | nu
         organizationFolder,
       }),
       ...(withConnectors
-        ? connectorAcpServers(vaultConnectors.connectors, runtimeId, vaultConnectors.allowedHere)
+        ? connectorServers(vaultConnectors.connectors, runtimeId, vaultConnectors.allowedHere)
         : []),
     ];
   }, [

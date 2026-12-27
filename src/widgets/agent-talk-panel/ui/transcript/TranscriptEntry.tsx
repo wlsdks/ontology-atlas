@@ -12,8 +12,8 @@ import {
   readToolPathArgument,
   readToolTargets,
   VAULT_MCP_SERVER_NAME,
-  type AcpEvent,
-} from '@/features/acp-session';
+  type TalkEvent,
+} from '@/features/agent-talk';
 import { useTypewriterReveal } from '@/shared/lib/agent-chat/use-typewriter-reveal';
 import { Chip, Disclosure } from '@/shared/ui';
 
@@ -25,7 +25,7 @@ import { AnswerInReader } from './AnswerInReader';
 import { PageLink } from './PageLink';
 import { FailureNotice, GuardNotice, RefusedNotice } from './RefusedNotice';
 import { SentRequest } from './SentRequest';
-import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWithoutRepeatedPath, toolLabel, withActInWords, withKindFallback } from '@/features/acp-session';
+import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWithoutRepeatedPath, toolLabel, withActInWords, withKindFallback } from '@/features/agent-talk';
 import { toolRowPhase } from '@/shared/lib/agent-chat/working-ink';
 import { withRequestLine } from '@/shared/lib/agent-request/request-line';
 import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
@@ -60,7 +60,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
   stopped = false,
   step = null,
 }: {
-  event: AcpEvent;
+  event: TalkEvent;
   knownSlugs?: ReadonlySet<string>;
   onHoverSlug?: (slug: string | null) => void;
   markdownComponents: Components;
@@ -91,7 +91,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
 
   fold?: AnswerFold | null;
 }) {
-  const t = useTranslations('acpChat');
+  const t = useTranslations('agentTalk');
   const { name: programName } = useProgramOfPanel();
   // A fix's refused shell command says what the lens says of that fix, in the same words.
   const tWorkarounds = useTranslations('topology.workarounds');
@@ -110,7 +110,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
       return (
         <>
           <p
-            data-acp-entry="user"
+            data-talk-entry="user"
             data-user-request="app-written"
             className="mt-1 max-w-[85%] self-end break-keep rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-3 py-1.5 text-body leading-body text-[color:var(--color-text-secondary)]"
           >
@@ -122,7 +122,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     }
     return (
       <>
-        <ChatUserBubble data-acp-entry="user" data-user-request={parts.detail ? 'app-composed' : 'typed'}>
+        <ChatUserBubble data-talk-entry="user" data-user-request={parts.detail ? 'app-composed' : 'typed'}>
           {parts.lead}
         </ChatUserBubble>
 
@@ -137,16 +137,16 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     }
     if (fold) {
       return (
-        <div data-acp-entry="agent" data-acp-folded="answer" className="flex flex-col items-start gap-1.5">
+        <div data-talk-entry="agent" data-talk-folded="answer" className="flex flex-col items-start gap-1.5">
           <p className="break-keep text-body leading-body text-[color:var(--color-text-secondary)]">
             {fold.line}
           </p>
-          <Chip data-testid="acp-chat-answer-door" onClick={fold.onOpen} tone="secondary" hoverInk="strong">
+          <Chip data-testid="talk-answer-door" onClick={fold.onOpen} tone="secondary" hoverInk="strong">
             {fold.doorLabel}
           </Chip>
           <Disclosure
             className="mt-0.5 self-stretch"
-            summaryTestId="acp-chat-answer-full"
+            summaryTestId="talk-answer-full"
             summary={t('checkAnswerFull')}
           >
             <div className={CHAT_MARKDOWN}>
@@ -157,14 +157,14 @@ export const TranscriptEntry = memo(function TranscriptEntry({
       );
     }
     return (
-      <div data-acp-entry="agent" data-acp-streaming={streaming ? 'true' : undefined} className={CHAT_MARKDOWN}>
+      <div data-talk-entry="agent" data-talk-streaming={streaming ? 'true' : undefined} className={CHAT_MARKDOWN}>
         <CitedChatMarkdown text={revealedText} isStreaming={streaming} components={markdownComponents} />
       </div>
     );
   }
   if (event.kind === 'thought') {
     return (
-      <div data-acp-entry="thought" className={WORK_MARKDOWN}>
+      <div data-talk-entry="thought" className={WORK_MARKDOWN}>
         <CitedChatMarkdown text={event.text} components={markdownComponents} />
       </div>
     );
@@ -211,7 +211,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     const path = step?.path ?? null;
     return (
       <ChatToolRow
-        data-acp-entry="tool"
+        data-talk-entry="tool"
         data-tool-kind={event.toolKind}
         data-tool-status={event.status}
         data-tool-label={label.kind}
@@ -223,7 +223,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
         broke={broke}
         stopped={wasStopped}
         data-file-step={step ? `${step.act}-${step.object}` : undefined}
-        outcomeTestId="acp-chat-tool-outcome"
+        outcomeTestId="talk-tool-outcome"
         label={
           step
             ? t(stepWords(step))
@@ -236,7 +236,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
         repeat={
           repeat > 1 ? (
             <span
-              data-testid="acp-chat-tool-repeat"
+              data-testid="talk-tool-repeat"
               aria-label={t('toolRepeat', { count: repeat })}
               className="shrink-0 tabular-nums text-[color:var(--color-text-quaternary)]"
             >
@@ -246,7 +246,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
         }
         target={
           path && step?.object !== 'file' ? (
-            <span data-testid="acp-chat-tool-target" data-tool-target="path" className="flex min-w-0 flex-1">
+            <span data-testid="talk-tool-target" data-tool-target="path" className="flex min-w-0 flex-1">
               <span aria-hidden className="shrink-0 whitespace-pre">{' · '}</span>
               {step?.object === 'page' && step.act !== 'read' && done
                 ? <PageLink path={path} onOpen={noticeActions?.openPage} />
@@ -258,7 +258,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 <span key={slug}>
                   {i === 0 ? ' · ' : ', '}
                   <span
-                    data-testid="acp-chat-slug"
+                    data-testid="talk-slug"
                     data-slug={slug}
                     className="cursor-default underline decoration-dotted decoration-[color:var(--color-border-strong)] underline-offset-2 hover:decoration-[color:var(--color-indigo-a46)]"
                     onPointerEnter={() => onHoverSlug?.(slug)}
@@ -271,7 +271,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
             </span>
           ) : fallbackTarget ? (
             <span
-              data-testid="acp-chat-tool-target"
+              data-testid="talk-tool-target"
               data-tool-target={fallbackTarget.kind}
               className={CHAT_TOOL_TARGET_CLASS}
             >
@@ -280,7 +280,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 : ` · ${fallbackTarget.frame ? `${fallbackTarget.frame}: ` : ''}${fallbackTarget.value}`}
             </span>
           ) : path ? (
-            <span data-testid="acp-chat-tool-target" data-tool-target="path" className={CHAT_TOOL_TARGET_CLASS}>{` · ${path}`}</span>
+            <span data-testid="talk-tool-target" data-tool-target="path" className={CHAT_TOOL_TARGET_CLASS}>{` · ${path}`}</span>
           ) : null
         }
         outcome={
@@ -314,7 +314,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
   const target = [appliedWrite.kind === 'known' ? t(`tool.${appliedWrite.text}`) : appliedWrite.text, event.concept].filter(Boolean).join(' · ');
   return (
     <p
-      data-acp-entry="notice"
+      data-talk-entry="notice"
       data-notice={event.text}
       className={STOPS.has(event.text) ? TRANSCRIPT_STOP_CLASS : TRANSCRIPT_NOTICE_CLASS}
     >

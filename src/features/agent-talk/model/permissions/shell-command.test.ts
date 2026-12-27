@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AcpPermissionRequest } from './permission-request';
+import type { TalkPermissionRequest } from './permission-request';
 import { shellCommandOf } from './shell-command';
 
-function shell(rawInput: Record<string, unknown>, toolKind: AcpPermissionRequest['toolKind'] = 'execute'): AcpPermissionRequest {
+function shell(rawInput: Record<string, unknown>, toolKind: TalkPermissionRequest['toolKind'] = 'execute'): TalkPermissionRequest {
   return { title: null, toolCallId: 'c1', toolName: 'Bash', toolKind, filePath: null, rawInput, reviewKind: 'permission', options: [] };
 }
 
@@ -13,7 +13,7 @@ describe('the shell command a request runs', () => {
     expect(shellCommandOf(shell({ command: 'ls', run_in_background: false }))).toEqual({ command: 'ls', cwd: null });
   });
 
-  it.each<[string, AcpPermissionRequest]>([
+  it.each<[string, TalkPermissionRequest]>([
     ['a request of another kind', shell({ command: 'ls' }, 'read')],
     ['no command', shell({ description: 'List' })],
     ['an empty command', shell({ command: '' })],

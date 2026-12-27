@@ -1,7 +1,7 @@
 import { useTranslations } from "use-intl";
 import { MessageSquare } from "lucide-react";
 
-import type { AcpTurnActivity } from "@/features/acp-session";
+import type { TalkTurnActivity } from "@/features/agent-talk";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useMoruHere } from "@/shared/lib/agent-chat/moru-here";
 import { HeaderDoor } from "@/shared/ui";
@@ -24,7 +24,7 @@ export function ConversationDoor({
   isDrawn = true,
 }: {
   /** What the running turn is doing, or `null` between turns. */
-  doing: AcpTurnActivity["state"] | null;
+  doing: TalkTurnActivity["state"] | null;
   /** The runtime that is answering — named in the accessible name, not on the chip face. */
   agentLabel: string;
   /** The dock is showing the conversation. */
@@ -34,7 +34,7 @@ export function ConversationDoor({
   /** False where the page has no place for it: then it is a door only while Moru stands for it. */
   isDrawn?: boolean;
 }) {
-  const t = useTranslations("acpChat");
+  const t = useTranslations("agentTalk");
   const tActivity = useTranslations("agentActivity");
   // An open dock shows the turn itself, so the door names only the destination.
   const phase = doing && !open ? tActivity(`phase.${doing}`) : null;

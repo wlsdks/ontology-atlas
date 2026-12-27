@@ -124,14 +124,14 @@ describe('complete selected-item field inspection', () => {
     fireEvent.click(screen.getByTestId('ontology-change-review-fields-toggle'));
     expect(screen.getByText('first value 10')).toBeVisible();
 
-    fireEvent.click(screen.getByTestId('acp-ontology-change-item-1'));
+    fireEvent.click(screen.getByTestId('talk-ontology-change-item-1'));
     expect(onActiveItemChange).toHaveBeenCalledWith(1);
     view.rerender(<OntologyChangeReview changeSet={changeSet} activeItemIndex={1} onActiveItemChange={onActiveItemChange} />);
     await waitFor(() => expect(screen.queryByText('first value 10')).not.toBeInTheDocument());
     expect(screen.queryByText('second value 10')).not.toBeInTheDocument();
     expect(screen.getByTestId('ontology-change-review-field-coverage')).toHaveAttribute('data-hidden', '2');
 
-    fireEvent.click(screen.getByTestId('acp-ontology-change-item-0'));
+    fireEvent.click(screen.getByTestId('talk-ontology-change-item-0'));
     view.rerender(<OntologyChangeReview changeSet={changeSet} activeItemIndex={0} onActiveItemChange={onActiveItemChange} />);
     await waitFor(() => expect(screen.queryByText('second value 10')).not.toBeInTheDocument());
     expect(screen.queryByText('first value 10')).not.toBeInTheDocument();

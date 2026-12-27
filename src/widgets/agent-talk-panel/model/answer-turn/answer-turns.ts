@@ -1,4 +1,4 @@
-import type { AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
+import type { TalkTurnCompletion, TalkTurnStart } from '@/features/agent-talk';
 import { allUndone } from '@/features/agent-undo';
 import { answerDraftKey, type AnswerOutcome, type AnswerPassage, type DocumentAnswers } from '@/features/question-answer';
 import { workRuns } from '@/features/work-run';
@@ -7,7 +7,7 @@ import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
-import type { AcpChatPanelProps, AcpTurnWork } from '../../ui/chat-panel/chat-panel-props';
+import type { AgentTalkPanelProps, TalkTurnWork } from '../../ui/chat-panel/chat-panel-props';
 import { turnToolEvents } from '../organization-turn/turn-tool-events';
 import type { KeptPanel } from '../kept-panels';
 import { conversationRequests } from './conversation-request';
@@ -60,7 +60,7 @@ export interface AnswerSend {
   /** `useUnverifiedConversation`'s answer: the one conversation both screens send through. */
   conversation: {
     route: string;
-    dockProps: AcpChatPanelProps & { keepKey: string };
+    dockProps: AgentTalkPanelProps & { keepKey: string };
     folder: { id: string; name: string };
   };
   slug: string;
@@ -74,13 +74,13 @@ export interface AnswerSend {
 export interface TurnKeeper {
   read: () => readonly KeptPanel[];
   subscribe: (listener: () => void) => () => void;
-  hold: (key: string, props: AcpChatPanelProps, withdraw: () => void) => void;
+  hold: (key: string, props: AgentTalkPanelProps, withdraw: () => void) => void;
   release: (key: string) => void;
 }
 
 /** What the conversation's panel reports; one object per conversation, so a parked panel's stay the same. */
 export type ConversationReports = Required<Pick<
-  AcpChatPanelProps,
+  AgentTalkPanelProps,
   'onTurnStarted' | 'onOpeningRequestUnsent' | 'onTurnWorkChange' | 'onTerminalToolObservation' | 'onTurnEnded'
 >>;
 
@@ -159,7 +159,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
     const entry = workRuns.read().runs.get(`turn:${runId}`);
     if (entry?.kind === 'turn' && entry.run.switched) workRuns.closeRun(entry.key);
   };
-  const finishRun = (turn: Running, end: Pick<AcpTurnCompletion, 'outcome'> & { completion?: AcpTurnCompletion }) => {
+  const finishRun = (turn: Running, end: Pick<TalkTurnCompletion, 'outcome'> & { completion?: TalkTurnCompletion }) => {
     workRuns.finishTurn(turn.runId, {
       outcome: end.outcome,
       events: end.completion ? turnToolEvents(end.completion) : [],
@@ -225,7 +225,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
     return readOnce(rootPath, slug);
   };
 
-  const settle = async (turn: Running, ended: AcpTurnCompletion['outcome'], wrote: boolean, groups: readonly UndoChangedGroup[]) => {
+  const settle = async (turn: Running, ended: TalkTurnCompletion['outcome'], wrote: boolean, groups: readonly UndoChangedGroup[]) => {
     const current = turns.get(turn.key);
     if (!current) return;
     const after = await readAfter(turn.rootPath, current.slug);
@@ -267,7 +267,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
     void settle(turn, 'failed', false, []);
   };
 
-  const turnStarted = (keepKey: string, start: AcpTurnStart): ((completion: AcpTurnCompletion) => Promise<void>) | null => {
+  const turnStarted = (keepKey: string, start: TalkTurnStart): ((completion: TalkTurnCompletion) => Promise<void>) | null => {
     brokenPanels.delete(keepKey);
     shownFirst.delete(keepKey);
     const turn = running.get(keepKey);
@@ -284,7 +284,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
     // Asked before the agent hears the request, so every group it leaves is absent from this answer.
     const before = readTurnChanges(turn.rootPath, start.sessionId);
     return async (ended) => {
-      const completion: AcpTurnCompletion = turn.panelGone ? { ...ended, outcome: 'failed' } : ended;
+      const completion: TalkTurnCompletion = turn.panelGone ? { ...ended, outcome: 'failed' } : ended;
       // First: the store announces its closed record a moment after this call.
       const closed = undoRecordClosed(start.sessionId, completion.events);
       forgetStop(keepKey);
@@ -323,7 +323,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
         else if (root) conversationRequests.drop(root, nonce);
       },
       // The panel also reports null whenever its screen changes hands, so null says nothing.
-      onTurnWorkChange: (work: AcpTurnWork | null) => {
+      onTurnWorkChange: (work: TalkTurnWork | null) => {
         const turn = startedTurn();
         if (!turn || !work) return;
         const now = Date.now();

@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
-import type { AcpChatPanelProps } from '@/widgets/acp-chat-panel';
+import type { AgentTalkPanelProps } from '@/widgets/agent-talk-panel';
 
 import { filesNamedBy, firstMapRuns, type FirstMapRun } from './first-map-run';
 
 /** Only calls that read are followed: a write names a file nobody is reading. */
 const WRITING_KINDS = new Set(['edit', 'delete', 'move', 'execute']);
 
-type Reports = Required<Pick<AcpChatPanelProps, 'onTurnWorkChange' | 'onTurnToolActivityChange' | 'onTurnEnded' | 'onTurnStopChange'>>;
+type Reports = Required<Pick<AgentTalkPanelProps, 'onTurnWorkChange' | 'onTurnToolActivityChange' | 'onTurnEnded' | 'onTurnStopChange'>>;
 
 /**
  * What the Map's conversation reports of the turn `buildFromCodePrompt` writes, and only of that

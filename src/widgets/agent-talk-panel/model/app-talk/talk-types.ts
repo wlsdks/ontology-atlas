@@ -2,7 +2,7 @@ import type { ReactNode, RefObject, Dispatch, SetStateAction } from 'react';
 
 import type { VaultManifest } from '@/entities/docs-vault';
 import type { KnowledgeGraphNode, KnowledgeProjectInsight } from '@/entities/knowledge-graph';
-import type { AcpTurnActivity, AnalysisCaptureContext, AnalysisSaveState, ChatSuggestion, InvestigationSendGuard } from '@/features/acp-session';
+import type { TalkTurnActivity, AnalysisCaptureContext, AnalysisSaveState, ChatSuggestion, InvestigationSendGuard } from '@/features/agent-talk';
 import type { AgentLiveWorkInput } from '@/features/agent-activity';
 import type { MoruCorner, MoruTalk } from '@/features/moru';
 import type { ScreenContextSnapshot } from '@/features/vault-agent';
@@ -10,7 +10,7 @@ import type { LocalEndpointSettings } from '@/shared/lib/llm-connection/local-en
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
 import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 
-import type { AcpChatPanelProps } from '../../ui/chat-panel/chat-panel-props';
+import type { AgentTalkPanelProps } from '../../ui/chat-panel/chat-panel-props';
 import type { useChatWidth } from '../use-chat-width';
 import type { VaultAgentPrefill } from './agent-chat-door';
 
@@ -20,11 +20,11 @@ export interface TalkDoors {
   vaultAgentOpen: boolean;
   setVaultAgentOpen: Dispatch<SetStateAction<boolean>>;
   /** The coding agent's session may run: its frame has come in. */
-  acpChatOpen: boolean;
-  setAcpChatOpen: Dispatch<SetStateAction<boolean>>;
-  acpDockFrameOpen: boolean;
-  setAcpDockFrameOpen: Dispatch<SetStateAction<boolean>>;
-  acpDockFrameOpenRef: RefObject<boolean>;
+  talkPanelOpen: boolean;
+  setTalkPanelOpen: Dispatch<SetStateAction<boolean>>;
+  talkDockFrameOpen: boolean;
+  setTalkDockFrameOpen: Dispatch<SetStateAction<boolean>>;
+  talkDockFrameOpenRef: RefObject<boolean>;
   /** The folder whose talk the person went into since it was last hidden, on whichever screen. */
   enteredFolder: string | null | undefined;
   setEnteredFolder: Dispatch<SetStateAction<string | null | undefined>>;
@@ -48,19 +48,19 @@ export interface TalkRequest {
 
 /** The coding agents that can answer, the one chosen, and what waits for it. */
 export interface TalkRuntimes {
-  acpRuntimes: TalkRuntime[];
+  agentRuntimes: TalkRuntime[];
   /** Until the first sign-in check answers, no agent here does not mean no agent. */
-  acpRuntimesPending: boolean;
-  acpRuntimeId: string | null;
-  setAcpRuntimeId: Dispatch<SetStateAction<string | null>>;
-  chooseAcpRuntime: (runtimeId: string) => void;
-  acpRuntime: TalkRuntime | null;
-  acpPresentationVisible: boolean;
-  acpPresentationVisibleRef: RefObject<boolean>;
-  setAcpPresentationVisible: (visible: boolean) => void;
+  agentRuntimesPending: boolean;
+  agentRuntimeId: string | null;
+  setAgentRuntimeId: Dispatch<SetStateAction<string | null>>;
+  chooseAgentRuntime: (runtimeId: string) => void;
+  agentRuntime: TalkRuntime | null;
+  talkPresentationVisible: boolean;
+  talkPresentationVisibleRef: RefObject<boolean>;
+  setTalkPresentationVisible: (visible: boolean) => void;
   pendingAgentChatRuntimeId: string | null | undefined;
   setPendingAgentChatRuntimeId: Dispatch<SetStateAction<string | null | undefined>>;
-  requestedAcpRuntimeRef: RefObject<string | null>;
+  requestedAgentRuntimeRef: RefObject<string | null>;
   pendingAgentChatPromptRef: RefObject<string | null>;
   agentOpeningRequest: TalkRequest | null;
   setAgentOpeningRequest: Dispatch<SetStateAction<TalkRequest | null>>;
@@ -91,7 +91,7 @@ export interface AskedBeside {
   /** The answer is awaited, or its place on the screen is open. */
   goesOn: boolean;
   refuse: (nonce: number) => void;
-  reports: Partial<AcpChatPanelProps>;
+  reports: Partial<AgentTalkPanelProps>;
 }
 
 /** What the last question, asked or drafted, is about: its conversation reads that code and is named by it. */
@@ -146,14 +146,14 @@ export interface TalkOffer {
   };
   insight: KnowledgeProjectInsight | null;
   /** The screen's address, where a card of the talk leads the person. */
-  door: AcpChatPanelProps['askDoor'];
+  door: AgentTalkPanelProps['askDoor'];
   isScreenOnShow: () => boolean;
   chosenConcept: KnowledgeGraphNode | null;
   /** The sentence of the relation chosen instead of a concept. */
   chosenRelation: string | null;
   suggestions: ChatSuggestion[];
-  knownSlugs: AcpChatPanelProps['knownSlugs'];
-  knownRelations: AcpChatPanelProps['knownRelations'];
+  knownSlugs: AgentTalkPanelProps['knownSlugs'];
+  knownRelations: AgentTalkPanelProps['knownRelations'];
   screenContext: ScreenContextSnapshot;
   /** Words for the message box from a button of the screen, and from its address. */
   prefill: VaultAgentPrefill | null;
@@ -193,22 +193,22 @@ export interface TalkOffer {
   liveWork: AgentLiveWorkInput | null;
   isBuiltInAtWork: boolean;
   onSelect: (slug: string) => void;
-  onHoverSlug: NonNullable<AcpChatPanelProps['onHoverSlug']>;
+  onHoverSlug: NonNullable<AgentTalkPanelProps['onHoverSlug']>;
   onSuggestionAction: (suggestion: ChatSuggestion) => boolean;
-  onMapIntent: AcpChatPanelProps['onMapIntent'];
-  onRelationPreview: AcpChatPanelProps['onOntologyRelationPreviewChange'];
-  mcpServers: NonNullable<AcpChatPanelProps['mcpServers']>;
-  tellTurn: (conversation: string, activity: AcpTurnActivity | null) => void;
+  onMapIntent: AgentTalkPanelProps['onMapIntent'];
+  onRelationPreview: AgentTalkPanelProps['onOntologyRelationPreviewChange'];
+  mcpServers: NonNullable<AgentTalkPanelProps['mcpServers']>;
+  tellTurn: (conversation: string, activity: TalkTurnActivity | null) => void;
   isTurnRunning: () => boolean;
-  onWorkReceipt: AcpChatPanelProps['onWorkReceipt'];
-  onSessionTold: (told: Parameters<NonNullable<AcpChatPanelProps['onSessionTold']>>[0], folder: string, runtime: TalkRuntime) => void;
-  captureTaskBaseline: AcpChatPanelProps['captureTaskBaseline'];
+  onWorkReceipt: AgentTalkPanelProps['onWorkReceipt'];
+  onSessionTold: (told: Parameters<NonNullable<AgentTalkPanelProps['onSessionTold']>>[0], folder: string, runtime: TalkRuntime) => void;
+  captureTaskBaseline: AgentTalkPanelProps['captureTaskBaseline'];
   captureContext: AnalysisCaptureContext;
   captureState: AnalysisSaveState | null;
   setCaptureState: (state: AnalysisSaveState) => void;
-  onTurnStarted: NonNullable<AcpChatPanelProps['onTurnStarted']>;
+  onTurnStarted: NonNullable<AgentTalkPanelProps['onTurnStarted']>;
   /** Hears the talk's own turns. */
-  reports: Partial<AcpChatPanelProps> | null;
+  reports: Partial<AgentTalkPanelProps> | null;
   asked: AskedBeside | null;
   own: OwnTalk | null;
   /** Conversations of the screen that run out of sight. */

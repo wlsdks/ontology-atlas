@@ -1,6 +1,6 @@
 import { ownValue } from '@/shared/lib/own-value';
 
-import type { AcpTurnRequest, AcpTurnRequestAction } from '../ui/chat-panel/chat-panel-props';
+import type { TalkTurnRequest, TalkTurnRequestAction } from '../ui/chat-panel/chat-panel-props';
 
 interface RequestFacts {
   title: string | null;
@@ -9,7 +9,7 @@ interface RequestFacts {
   reviewKind: 'permission' | 'ontology-write';
 }
 
-const ACTION_BY_KIND: Readonly<Record<string, AcpTurnRequestAction>> = {
+const ACTION_BY_KIND: Readonly<Record<string, TalkTurnRequestAction>> = {
   edit: 'edit',
   move: 'edit',
   delete: 'delete',
@@ -25,7 +25,7 @@ function folderRelative(path: string, vaultRoot: string | null): string {
   return root && normalized.startsWith(`${root}/`) ? normalized.slice(root.length + 1) : path;
 }
 
-export function turnRequestOf(request: RequestFacts, vaultRoot: string | null): AcpTurnRequest {
+export function turnRequestOf(request: RequestFacts, vaultRoot: string | null): TalkTurnRequest {
   const title = request.title?.trim() || null;
   if (request.reviewKind === 'ontology-write') return { action: 'ontology', target: title };
   const action = ownValue(ACTION_BY_KIND, request.toolKind?.trim().toLowerCase() ?? '') ?? 'unknown';

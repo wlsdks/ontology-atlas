@@ -12,7 +12,7 @@ import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { inTalk, resetPanel, waitFor, working } from '@/tests/helpers/panel-over-talk';
-import { captureTaskBaseline } from '@/features/acp-session';
+import { captureTaskBaseline } from '@/features/agent-talk';
 import type { KeptDetail } from '@/shared/contract/task-asks';
 import { did } from '@/shared/lib/agent-chat/talk/talk.fixture';
 import { parseMeaningTransition } from '@/shared/lib/meaning-transition/tauri-meaning-transition';
@@ -135,7 +135,7 @@ it.each([
   const talk = await acceptMeaning();
   const decision = ['decision', 'accepted_unverified', 'not_run', 'unknown', 'unknown'];
   expect(await kept()).toEqual([decision]);
-  fireEvent.click(screen.getByTestId(state === 'refused' ? 'acp-permission-reject' : 'acp-permission-allow'));
+  fireEvent.click(screen.getByTestId(state === 'refused' ? 'talk-permission-reject' : 'talk-permission-allow'));
   await waitFor(() => expect(talk.answersTo('a')).toEqual([state === 'refused' ? 'refuse' : 'allow-once']));
   if (state === 'done') await writeFile(notePath(), await askTextCommand<string>('vault_edit_patch_preview', { text: NOTE, updates: [{ key: 'description', value: 'New rule' }], body: null }));
   await inTalk(() => talk.tell({ kind: 'step-became', id: 'write', state, startedAt: null, endedAt: null, returned: 'nothing' }));

@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
-import type { PendingPermission } from '@/features/acp-session';
+import type { PendingPermission } from '@/features/agent-talk';
 import { OntologyChangeReview } from '@/features/ontology-change-review';
 import type { OntologyChangeSet } from '@/entities/knowledge-graph';
 import { Button, Checkbox, Textarea } from '@/shared/ui';
@@ -33,7 +33,7 @@ export function TaskReviewDetails({
   taskOrigin: TaskOrigin;
   request: PendingPermission['request'];
 }) {
-  const t = useTranslations('acpChat.permission');
+  const t = useTranslations('agentTalk.permission');
   const format = useFormatter();
   const guards = proposalGuards(request.rawInput, (epoch) =>
     format.dateTime(new Date(epoch), { dateStyle: 'medium', timeStyle: 'short' }),

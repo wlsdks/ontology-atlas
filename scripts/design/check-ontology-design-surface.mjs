@@ -7,12 +7,12 @@ import { blankComments } from "../quality/source-language/inventory.mjs";
 export const DEFAULT_ONTOLOGY_DESIGN_TARGET_DIRS = [
   "src/views/docs-vault",
   "src/widgets/docs-vault",
-  // Manual writing lives in the selected map inspector; ACP writing pauses inside its existing
+  // Manual writing lives in the selected map inspector; an agent's writing pauses inside its existing
   // conversation card.
   "src/views/home",
   "src/features/ontology-meaning-editor",
   "src/features/ontology-change-review",
-  "src/widgets/acp-chat-panel",
+  "src/widgets/agent-talk-panel",
   "src/widgets/app-nav-rail",
   "src/widgets/app-settings-menu",
   "src/widgets/topology-index-panel",
@@ -58,16 +58,16 @@ export const ONTOLOGY_DESIGN_REQUIRED_SURFACE_MARKERS = [
       "src/views/home/ui/create/CreateNodeForm.tsx",
       "src/features/ontology-meaning-editor/ui/MeaningEditorPanel.tsx",
       "src/features/ontology-change-review/ui/OntologyChangeReview.tsx",
-      "src/widgets/acp-chat-panel/ui/AcpPermissionCard.tsx",
-      "src/widgets/acp-chat-panel/ui/chat-panel/permission/PermissionDecisions.tsx",
-      "src/features/acp-session/model/talk/ask-of-talk.ts",
+      "src/widgets/agent-talk-panel/ui/TalkPermissionCard.tsx",
+      "src/widgets/agent-talk-panel/ui/chat-panel/permission/PermissionDecisions.tsx",
+      "src/features/agent-talk/model/talk/ask-of-talk.ts",
     ],
     markers: [
       "MeaningEditorPanel",
       "RelationRequest",
       "<TopologyCanvasSurface",
       "previewEdge={mapRelationPreview}",
-      "acp-ontology-change-review",
+      "talk-ontology-change-review",
       "reviewKind === 'ontology-write'",
       "=== 'write' ? 'ontology-write'",
     ],

@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-import { isPressableSuggestion, type ChatSuggestion } from '@/features/acp-session';
+import { isPressableSuggestion, type ChatSuggestion } from '@/features/agent-talk';
 import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui';
 import { ChatChoice } from '@/shared/ui/agent-dock/chat-choice-card';
@@ -77,7 +77,7 @@ export function SuggestionRows({
     return items.length > 0 ? (
       <div className="grid gap-1.5" data-testid={testId}>
         <p
-          data-testid="acp-chat-nothing-left"
+          data-testid="talk-nothing-left"
           className={cn('text-label leading-label text-[color:var(--color-text-tertiary)]', centered && 'text-center')}
         >
           {t(items[0]?.kind === 'nothingCounted' ? 'suggest.nothingCounted' : 'suggest.nothingLeft')}
@@ -119,7 +119,7 @@ export function SuggestionRows({
       <div
         role="group"
         aria-labelledby={headingId}
-        data-testid="acp-chat-next-steps"
+        data-testid="talk-next-steps"
         className="flex flex-col gap-1.5"
         onKeyDown={onKeyDown}
       >
@@ -137,7 +137,7 @@ export function SuggestionRows({
                 tabIndex={index === tabStop ? 0 : -1}
                 disabled={!enabled(suggestion)}
                 title={`${label}\n${because}`}
-                data-testid={`acp-chat-suggestion-${suggestion.kind}`}
+                data-testid={`talk-suggestion-${suggestion.kind}`}
                 className="motion-stagger-in"
                 style={{ '--motion-stagger-index': index * 2 } as CSSProperties}
                 onFocus={() => setActiveIndex(index)}
@@ -155,7 +155,7 @@ export function SuggestionRows({
           }}
           type="button"
           tabIndex={choices.length === tabStop ? 0 : -1}
-          data-testid="acp-chat-next-steps-done"
+          data-testid="talk-next-steps-done"
           className={cn(
             controlClass({ shape: 'link', size: 'md', tone: 'default', hoverInk: 'strong' }),
             'motion-stagger-fade px-2',
@@ -180,13 +180,13 @@ export function StartingSuggestionPreview({ heading, items, labelFor }: {
   const choices = items.filter(isPressableSuggestion);
   if (choices.length === 0) return null;
   return (
-    <div className="grid w-full gap-2 border-t border-[color:var(--color-divider)] pt-4 text-center" data-testid="acp-starting-suggestions">
+    <div className="grid w-full gap-2 border-t border-[color:var(--color-divider)] pt-4 text-center" data-testid="talk-starting-suggestions">
       <p className="text-caption leading-caption text-[color:var(--color-text-tertiary)]">{heading}</p>
       <ul className="grid gap-2">
         {choices.map((suggestion) => (
           <li
             key={suggestion.kind}
-            data-testid={`acp-starting-suggestion-${suggestion.kind}`}
+            data-testid={`talk-starting-suggestion-${suggestion.kind}`}
             className="text-balance text-label leading-label text-[color:var(--color-text-tertiary)]"
           >
             {labelFor(suggestion)}

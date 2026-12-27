@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 
-import type { SessionTalk } from '@/features/acp-session';
+import type { SessionTalk } from '@/features/agent-talk';
 
 /**
  * The terminal the panel shows in place of its conversation: by itself while only that can go on, and on a

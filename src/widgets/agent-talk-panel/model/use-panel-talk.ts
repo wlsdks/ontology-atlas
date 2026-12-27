@@ -1,4 +1,4 @@
-import { pageTalkWire, useTalkSession, type TalkWire, type UseSession } from '@/features/acp-session';
+import { pageTalkWire, useTalkSession, type TalkWire, type UseSession } from '@/features/agent-talk';
 import { talkBoxes } from '@/features/talk-box';
 
 /** Where the box of a panel's conversation keeps what is under way, for as long as its terminal runs. */

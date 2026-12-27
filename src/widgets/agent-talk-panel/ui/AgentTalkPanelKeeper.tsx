@@ -19,7 +19,7 @@ function passEscapeToSeat(event: KeyboardEvent<HTMLElement>, node: HTMLElement) 
   if (!node.dispatchEvent(relayed)) event.preventDefault();
 }
 
-export function AcpChatPanelKeeper() {
+export function AgentTalkPanelKeeper() {
   const panels = useSyncExternalStore(keptPanels.subscribe, keptPanels.read, keptPanels.readNone);
   // A turn outside the keeper takes or leaves the folder: `drawnProps` reads it at each draw.
   const holds = useSyncExternalStore(folderHolds.subscribe, folderHolds.read, folderHolds.read);

@@ -1,11 +1,11 @@
-/** Wires the loaded vault into ACP without a user-written config. */
+/** Wires the loaded vault into a talk without a user-written config. */
 import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
 import { VAULT_MCP_SERVER_NAME, type McpServerLaunch } from '@/shared/config';
 import { isNotedCodeFolder, openedProjectOf, PROJECT_VAULT_DIR } from '@/shared/lib/vault-folder/project-vault-dir';
 
 export { VAULT_MCP_SERVER_NAME };
 
-export interface AcpMcpServer {
+export interface SessionMcpServer {
   name: string;
   command: string;
   args: string[];
@@ -54,7 +54,7 @@ export function vaultMcpServers(
   vaultPath: string | null,
   registration?: ExistingVaultMcpRegistration | null,
   options?: { ownsWriteGate?: boolean;sourceRoot?:string;organizationFolder?: boolean },
-): AcpMcpServer[] {
+): SessionMcpServer[] {
   if (!launch || !vaultPath || options?.organizationFolder === true) return [];
   // A matching vault/command does not prove that the registration reads this bound code folder.
   // Preserve ordinary deduplication; explicitly scoped analysis needs its own known-root server.
@@ -63,7 +63,7 @@ export function vaultMcpServers(
    * One checkpoint per session, held by whoever can: a runtime with app-owned config isolation (Claude) already asks,
    * so the server gate is on for the rest, an unmeasured runtime included.
    */
-  const serverGate = options?.ownsWriteGate === true ? null : 'on';
+  const serverAsks = options?.ownsWriteGate === true ? null : 'on';
   const projectRoot = options?.sourceRoot??openedProjectOf(vaultPath);
   return [
     {
@@ -74,7 +74,7 @@ export function vaultMcpServers(
         { name: 'OATLAS_VAULT', value: vaultPath },
         // With the vault at `<project>/atlas`, MCP would resolve its code root to the vault itself.
         ...(projectRoot ? [{ name: 'OATLAS_REPO_ROOT', value: projectRoot }] : []),
-        ...(serverGate ? [{ name: 'OATLAS_WRITE_CONSENT', value: serverGate }] : []),
+        ...(serverAsks ? [{ name: 'OATLAS_WRITE_CONSENT', value: serverAsks }] : []),
       ],
     },
   ];

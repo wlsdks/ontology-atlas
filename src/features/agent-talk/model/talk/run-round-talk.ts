@@ -4,7 +4,7 @@ import { hasVaultMcpServer } from '../runtime-wiring/vault-mcp-server';
 import { sessionSystemPrompt } from '../runtime-wiring/vault-handoff-prompt';
 import { askedToolOf } from './ask-of-talk';
 import { pageTalkWire } from './page-talk-wire';
-import { OPEN_FAILED } from '../trouble/acp-trouble';
+import { OPEN_FAILED } from '../trouble/talk-trouble';
 import { asksUnseen, runUnseenTalk } from './run-unseen-talk';
 import type { TalkOpening, TalkWire } from './talk-contract';
 import { pageToolName } from './talk-tools';

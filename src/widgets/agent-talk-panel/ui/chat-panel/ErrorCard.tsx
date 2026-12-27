@@ -1,7 +1,7 @@
 import { RotateCcw } from 'lucide-react';
 
 import { wordsAbout } from '@/shared/lib/agent-chat/talk/talk-program';
-import { openRefusalOf, type readAcpTrouble } from '@/features/acp-session';
+import { openRefusalOf, type readTalkTrouble } from '@/features/agent-talk';
 import { OpenTerminal } from '@/features/talk-box';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { AGENTS_CHAT_ADDRESS, MCP_CONNECTORS_ADDRESS } from '@/shared/config/destinations';
@@ -30,7 +30,7 @@ const MENDED_IN_AGENTS = new Map([
 interface ErrorCardProps {
   t: ChatT;
   error: string;
-  trouble: ReturnType<typeof readAcpTrouble> | null;
+  trouble: ReturnType<typeof readTalkTrouble> | null;
   canChooseAnotherTool: boolean;
   failedAgain: boolean;
   begun: boolean;
@@ -67,7 +67,7 @@ export function ErrorCard({
       key="retry"
       size="lg"
       tone="accent"
-      data-testid="acp-chat-error-retry"
+      data-testid="talk-error-retry"
       disabled={retryDisabled}
       onClick={onRetry}
       className={RETRY_CHIP_CLASS}
@@ -78,22 +78,22 @@ export function ErrorCard({
   );
   return (
     <ChatErrorCard
-      testId="acp-chat-error"
+      testId="talk-error"
       data-trouble={trouble?.kind}
       title={t(troubleTitleKeyOf({ trouble, program }), { program: programName })}
       hint={[refusalText, ...hintKeys.map((key) => t(key))].filter(Boolean).join(' ')}
     >
       <div className={CHAT_ERROR_ACTIONS_CLASS}>
         {trouble?.kind === 'talkGone' ? (
-          <Chip key="new" size="lg" tone="accent" data-testid="acp-chat-error-new" onClick={onNewChat} className={RETRY_CHIP_CLASS}>{t('newChat')}</Chip>
+          <Chip key="new" size="lg" tone="accent" data-testid="talk-error-new" onClick={onNewChat} className={RETRY_CHIP_CLASS}>{t('newChat')}</Chip>
         ) : trouble?.kind === 'talkElsewhere' ? (
-          <Chip key="here-too" size="lg" tone="accent" data-testid="acp-chat-error-here-too" disabled={retryDisabled} onClick={() => { onHereToo(); onRetry(); }} className={RETRY_CHIP_CLASS}>{t('trouble.talkElsewhere.goOn')}</Chip>
+          <Chip key="here-too" size="lg" tone="accent" data-testid="talk-error-here-too" disabled={retryDisabled} onClick={() => { onHereToo(); onRetry(); }} className={RETRY_CHIP_CLASS}>{t('trouble.talkElsewhere.goOn')}</Chip>
         ) : retryChip}
 
-        {agentsDoor ? <Link {...agentsDoor} data-testid="acp-chat-error-agents" className={DOOR_CLASS}>{t('trouble.talkOpen.door')}</Link> : null}
+        {agentsDoor ? <Link {...agentsDoor} data-testid="talk-error-agents" className={DOOR_CLASS}>{t('trouble.talkOpen.door')}</Link> : null}
         {trouble?.kind === 'auth' && onOpenTerminal ? <OpenTerminal onPress={onOpenTerminal} /> : null}
       </div>
-      <ChatErrorDetails summary={t('trouble.details')} summaryTestId="acp-chat-error-details">
+      <ChatErrorDetails summary={t('trouble.details')} summaryTestId="talk-error-details">
         <p className={CHAT_ERROR_RAW_CLASS}>{error}</p>
       </ChatErrorDetails>
     </ChatErrorCard>

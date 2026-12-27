@@ -6,7 +6,7 @@ import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { useRequestOpenings } from './mapping-run-history';
 
 const words = vi.hoisted(() => ({ fails: true }));
-vi.mock('@/messages/ko/acpChat.json', async (importOriginal) => {
+vi.mock('@/messages/ko/agentTalk.json', async (importOriginal) => {
   const { default: ko } = await importOriginal<{ default: { suggest: object } }>();
   return {
     get default() {

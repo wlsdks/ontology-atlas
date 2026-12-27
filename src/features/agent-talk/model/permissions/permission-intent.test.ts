@@ -13,7 +13,7 @@ describe('says what it is about to do', () => {
   });
 
   it('reads the same meaning the same when an adapter uses a different word', () => {
-    // Variants the ACP adapters actually use. Not invented — the table was widened from measurement.
+    // Variants the agent programs actually use. Not invented — the table was widened from measurement.
     expect(permissionIntent('write')).toBe('edit');
     expect(permissionIntent('move')).toBe('edit');
     expect(permissionIntent('fetch')).toBe('read');

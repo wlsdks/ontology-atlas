@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
+import type { TalkTurnCompletion, TalkTurnStart } from '@/features/agent-talk';
 import { useAskOpenFolder, useGrantedVaultFiles, useLocalVaultState } from '@/entities/vault-session';
 import {
   folderMappingRun,
@@ -64,7 +64,7 @@ export interface MappingRunDriver {
   start: () => void;
   stop: () => void;
   /** Hands this panel's turn starts to the driver; it returns the observer of its own request. */
-  observeTurnStart: (turn: AcpTurnStart) => ((completion: AcpTurnCompletion) => Promise<void>) | null;
+  observeTurnStart: (turn: TalkTurnStart) => ((completion: TalkTurnCompletion) => Promise<void>) | null;
 }
 
 /** How the folder's project notes read for a run: the widest at a press, the run's own at a request's end. */
@@ -317,7 +317,7 @@ export function useMappingRun({
     if (phase.current === 'settling') wake();
   }, [closeTurn, wake]);
 
-  const completeRequest = useCallback(async (completion: AcpTurnCompletion) => {
+  const completeRequest = useCallback(async (completion: TalkTurnCompletion) => {
     endRequest(completion.outcome);
   }, [endRequest]);
 
@@ -376,7 +376,7 @@ export function useMappingRun({
     if (folder) workRuns.stopRun(`mapping:${folder}`);
   }, [folder]);
 
-  const observeTurnStart = useCallback((turn: AcpTurnStart) => {
+  const observeTurnStart = useCallback((turn: TalkTurnStart) => {
     if (phase.current === 'idle') return null;
     if (phase.current === 'inTurn' && turn.text === ownRequest.current?.text) {
       ownRequest.current = null;

@@ -1,13 +1,13 @@
 import { buildOntologyChangeSet } from '@/entities/knowledge-graph';
 import { cutText } from '@/shared/lib/cut-text';
 import {
-  type AcpWorkDecision,
-  type AcpWorkReceipt,
-  type AcpWorkResult,
-} from '@/shared/lib/meaning-transition/acp-work-receipt';
+  type AgentWorkDecision,
+  type AgentWorkReceipt,
+  type AgentWorkResult,
+} from '@/shared/lib/meaning-transition/agent-work-receipt';
 import { textWithoutPaths } from '@/shared/lib/meaning-transition/text-without-paths';
 
-import type { AcpPermissionRequest } from '../permissions/permission-request';
+import type { TalkPermissionRequest } from '../permissions/permission-request';
 import type { PendingPermission } from '../permissions/ask-permission';
 
 const RECEIPT_REQUEST_LIMIT = 160;
@@ -31,17 +31,17 @@ export function workReceipt({
   at,
   appliedWithoutReview,
 }: {
-  request: AcpPermissionRequest;
+  request: TalkPermissionRequest;
   sessionId: string | null;
   runtimeId: string;
   userRequest: string | null;
   origin: PendingPermission['origin'];
-  decision: AcpWorkDecision;
-  result: AcpWorkResult;
+  decision: AgentWorkDecision;
+  result: AgentWorkResult;
   at: string;
   /** No card was shown: the write rules answered, and nobody is named as having approved it. */
   appliedWithoutReview: boolean;
-}): AcpWorkReceipt {
+}): AgentWorkReceipt {
   const changeSet = buildOntologyChangeSet(request.toolName ?? 'ontology-write', request.rawInput);
   const toolCallId = request.toolCallId ?? `${changeSet.toolName}:${at}`;
   const explicitOrigin = origin?.turn
@@ -85,7 +85,7 @@ export function workReceipt({
 }
 
 /** The record of an allowed write once it ended. Rust reads one only where both say the same end. */
-export function endedReceipt(receipt: AcpWorkReceipt, result: 'completed' | 'failed' | 'cancelled'): AcpWorkReceipt {
+export function endedReceipt(receipt: AgentWorkReceipt, result: 'completed' | 'failed' | 'cancelled'): AgentWorkReceipt {
   return {
     ...receipt,
     updatedAt: new Date().toISOString(),

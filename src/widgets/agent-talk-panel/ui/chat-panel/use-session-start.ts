@@ -2,11 +2,11 @@ import { useEffect, useRef, type RefObject } from 'react';
 
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
-import type { AcpChatPanelProps } from './chat-panel-props';
+import type { AgentTalkPanelProps } from './chat-panel-props';
 
 interface SessionStartOptions {
   sessionEnabled: boolean;
-  resumeFirst: AcpChatPanelProps['resumeFirst'];
+  resumeFirst: AgentTalkPanelProps['resumeFirst'];
   /** The person stopped connecting: nothing starts until they ask for something again. */
   connectStoppedRef: RefObject<boolean>;
   /** Ends that stop for another conversation, where the request it held back is not sent. */

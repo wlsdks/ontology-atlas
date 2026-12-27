@@ -112,7 +112,7 @@ beforeEach(() => {
 });
 
 describe('useMeaningTransitionCapture', () => {
-  it('archives the explicit meaning action immediately without waiting for ACP permission', async () => {
+  it('archives the explicit meaning action immediately without waiting for the permission', async () => {
     const capture = context();
     const hook = renderHook(() => useMeaningTransitionCapture({ context: capture, vaultRoot: '/vault', runtimeId: 'codex' }));
     const capturedDecision = await decision();
@@ -124,7 +124,7 @@ describe('useMeaningTransitionCapture', () => {
     expect(native.append.mock.calls[0]![0].record).toMatchObject({ phase: 'decision', meaningDecision: { action: 'accept_meaning' }, acpCorrelation: { executionPermission: 'pending' } });
   });
 
-  it('does not invent a decision from an ACP receipt when no meaning action was recorded', async () => {
+  it('does not invent a decision from a work receipt when no meaning action was recorded', async () => {
     const capture = context();
     const hook = renderHook(() => useMeaningTransitionCapture({ context: capture, vaultRoot: '/vault', runtimeId: 'codex' }));
     // Every save the receipt starts settles inside this act, so one with no decision to end would show as failed.

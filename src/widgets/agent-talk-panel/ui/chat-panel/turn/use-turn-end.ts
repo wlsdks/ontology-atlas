@@ -1,18 +1,18 @@
 import { useEffect, useRef } from 'react';
 
-import type { AcpEvent } from '@/features/acp-session';
+import type { TalkEvent } from '@/features/agent-talk';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
 import type { SessionState } from '../chat-panel-props';
 
-type AcpSessionStatus = SessionState['status'];
+type TalkSessionStatus = SessionState['status'];
 
 /**
  * How a turn ended: `answered` when the agent finished, `stopped` when the person or the host stopped
  * it, `failed` when the agent exited or failed, at its start or mid-turn. `agentText` is what the agent
  * wrote in that turn, for a host that reads a result line from it.
  */
-export interface AcpTurnEnd {
+export interface TalkTurnEnd {
   ended: 'answered' | 'stopped' | 'failed';
   agentText: string;
   /** The panel itself broke, so nothing connects again by itself. */
@@ -20,7 +20,7 @@ export interface AcpTurnEnd {
 }
 
 /** The agent's words since the person's last turn. */
-export function agentTextOfLastTurn(events: readonly AcpEvent[]): string {
+export function agentTextOfLastTurn(events: readonly TalkEvent[]): string {
   let start = events.length;
   while (start > 0 && events[start - 1]!.kind !== 'user') start -= 1;
   return events
@@ -39,14 +39,14 @@ export function useTurnEnd({
   stopping,
   onTurnEnded,
 }: {
-  status: AcpSessionStatus;
-  events: readonly AcpEvent[];
+  status: TalkSessionStatus;
+  events: readonly TalkEvent[];
   stopping: boolean;
-  onTurnEnded?: (end: AcpTurnEnd) => void;
+  onTurnEnded?: (end: TalkTurnEnd) => void;
 }): void {
   const report = useLatestRef(onTurnEnded);
   const eventsRef = useLatestRef(events);
-  const was = useRef<{ status: AcpSessionStatus; stopping: boolean }>({ status, stopping });
+  const was = useRef<{ status: TalkSessionStatus; stopping: boolean }>({ status, stopping });
   useEffect(() => {
     const before = was.current;
     was.current = { status, stopping: status === 'thinking' ? before.stopping || stopping : false };
@@ -55,7 +55,7 @@ export function useTurnEnd({
     if (before.status !== 'thinking' && !failed) return;
     // An error that then exits is one failure.
     if (failed && (before.status === 'error' || before.status === 'exited')) return;
-    const ended: AcpTurnEnd['ended'] = failed ? 'failed' : before.stopping ? 'stopped' : 'answered';
+    const ended: TalkTurnEnd['ended'] = failed ? 'failed' : before.stopping ? 'stopped' : 'answered';
     report.current?.({ ended, agentText: agentTextOfLastTurn(eventsRef.current) });
   }, [status, stopping, report, eventsRef]);
 }

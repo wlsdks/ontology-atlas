@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 
-import { rememberTool, rememberedTool } from '@/features/acp-session';
+import { rememberTool, rememberedTool } from '@/features/agent-talk';
 import {
   preferredConversationRuntime,
   useAgentDefaults,

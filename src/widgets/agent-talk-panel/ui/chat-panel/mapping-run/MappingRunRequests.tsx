@@ -22,7 +22,7 @@ export function numberedRequests(finished: readonly MappingFinishedRequest[]): N
 
 /** The one line a finished request reads as, in the conversation and in the run's list. */
 export function useRequestLine() {
-  const t = useTranslations('acpChat.mapRun');
+  const t = useTranslations('agentTalk.mapRun');
   const duration = useMappingDuration();
   return (request: NumberedRequest) => t('requestLine', {
     part: request.part,
@@ -44,7 +44,7 @@ export function MappingRunRequests({ finished, shownSession, canOpen, onOpen, on
   onOpen: (sessionId: string) => void;
   onOpenAll: () => void;
 }) {
-  const t = useTranslations('acpChat.mapRun');
+  const t = useTranslations('agentTalk.mapRun');
   const line = useRequestLine();
   const above = numberedRequests(finished).filter((request) => request.sessionId !== shownSession);
   if (above.length === 0) return null;

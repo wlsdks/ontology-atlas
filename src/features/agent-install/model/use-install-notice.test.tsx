@@ -5,8 +5,8 @@ import { useInstallNotice } from './use-install-notice';
 
 let emit: ((progress: unknown) => void) | null = null;
 
-vi.mock('./acp-doctor', async () => {
-  const actual = await vi.importActual<typeof import('./acp-doctor')>('./acp-doctor');
+vi.mock('./agent-install', async () => {
+  const actual = await vi.importActual<typeof import('./agent-install')>('./agent-install');
   return {
     ...actual,
     listenInstallProgress: async (_runtimeId: string | null, onProgress: (p: unknown) => void) => {

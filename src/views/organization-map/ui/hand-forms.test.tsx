@@ -134,7 +134,7 @@ describe('the relation form', () => {
     fireEvent.click(screen.getByTestId('organization-map-relation-save'));
     await screen.findByText('This could not be saved, and nothing was written.');
     expect(screen.queryByText(/organization-hand-judged/u)).toBeNull();
-    fireEvent.click(await screen.findByRole('button', { name: enMessages.acpChat.trouble.details, expanded: false }));
+    fireEvent.click(await screen.findByRole('button', { name: enMessages.agentTalk.trouble.details, expanded: false }));
     expect(screen.getByTestId('failure-details').textContent).toContain('organization-hand-judged: claims[0] quote-not-found');
     // The sentence's refusal folds away under its field; the general one shows under the form.
     expect(screen.getAllByTestId('organization-map-hand-refusal').at(-1)!.textContent).toContain('This could not be saved, and nothing was written.');

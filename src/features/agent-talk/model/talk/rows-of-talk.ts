@@ -1,7 +1,7 @@
 import type { KeptDetail, Step, StepState, TalkLine } from '@/shared/contract/task-asks';
 import { readRequestLine } from '@/shared/lib/agent-request/request-line';
 
-import type { AcpEvent } from '../conversation/acp-events';
+import type { TalkEvent } from '../conversation/talk-events';
 import { atlasToolMode } from '../permissions/atlas-tool-policy';
 import { toolRowOf, type ToolRow } from '../session-updates/tool-row';
 import { VAULT_MCP_SERVER_NAME } from '../runtime-wiring/vault-mcp-server';
@@ -61,7 +61,7 @@ export interface RowsRead {
 }
 
 /** The row of one line of a talk; `null` for a line that the panel draws otherwise. */
-export function rowOf({ id, body }: TalkLine, read: RowsRead): AcpEvent | null {
+export function rowOf({ id, body }: TalkLine, read: RowsRead): TalkEvent | null {
   switch (body.kind) {
     case 'person': {
       const { text, shown } = readRequestLine(body.text);
@@ -76,18 +76,18 @@ export function rowOf({ id, body }: TalkLine, read: RowsRead): AcpEvent | null {
 }
 
 /** Says that the oldest lines are gone, above all that are here. */
-export const UNHEARD_PAST: AcpEvent = { kind: 'notice', id: 'talk-unheard-past', text: 'talk-unheard-past' };
+export const UNHEARD_PAST: TalkEvent = { kind: 'notice', id: 'talk-unheard-past', text: 'talk-unheard-past' };
 
 /** This system has no sandbox for the commands of a fix, so each asks. */
-export const FIX_COMMANDS_ASK: AcpEvent = { kind: 'notice', id: 'fix-commands-ask', text: 'fix-commands-ask' };
+export const FIX_COMMANDS_ASK: TalkEvent = { kind: 'notice', id: 'fix-commands-ask', text: 'fix-commands-ask' };
 /** Says once that Claude Code tells nothing here, so nothing of it is guarded or undone. */
-export const NOTHING_TOLD: AcpEvent = { kind: 'notice', id: 'talk-nothing-told', text: 'talk-nothing-told' };
+export const NOTHING_TOLD: TalkEvent = { kind: 'notice', id: 'talk-nothing-told', text: 'talk-nothing-told' };
 
 /** Its program was started again, as it takes another limit from its start only. */
-export const beganAgain = (id: string): AcpEvent => ({ kind: 'notice', id: `talk-began-again-${id}`, text: 'talk-began-again' });
+export const beganAgain = (id: string): TalkEvent => ({ kind: 'notice', id: `talk-began-again-${id}`, text: 'talk-began-again' });
 
 /** Its line could not be written, so it is not found again after Atlas was closed. */
-export const NOT_KEPT: AcpEvent = { kind: 'notice', id: 'talk-not-kept', text: 'talk-not-kept' };
+export const NOT_KEPT: TalkEvent = { kind: 'notice', id: 'talk-not-kept', text: 'talk-not-kept' };
 
 const OF_ATLAS = `mcp__${VAULT_MCP_SERVER_NAME}__`;
 
@@ -95,7 +95,7 @@ const OF_ATLAS = `mcp__${VAULT_MCP_SERVER_NAME}__`;
 const OF_THE_GUARD: ReadonlySet<string> = new Set(['answer-may-not-have-arrived', 'not-seen-by-the-guard']);
 
 /** The lines under a step: why Atlas held it back, what does not fit in what it wrote, and where it was not looked at. */
-export function noticesOfStep({ id, body }: TalkLine): AcpEvent[] {
+export function noticesOfStep({ id, body }: TalkLine): TalkEvent[] {
   if (body.kind !== 'step') return [];
   const { step, state, heldBack, notes } = body;
   const target = step.files[0] ?? step.command ?? step.description ?? (step.isAtlas ? pageToolName(step.tool, true).slice(OF_ATLAS.length) : step.tool);
@@ -103,7 +103,7 @@ export function noticesOfStep({ id, body }: TalkLine): AcpEvent[] {
     const isWords = heldBack.kind === 'persons-words';
     return [{ kind: 'notice', id: `held:${id}`, text: 'auto-refused', detail: isWords ? heldBack.file : target, because: isWords ? { problems: [{ code: `${heldBack.words}-changed` }] } : { heldBack: heldBack.kind } }];
   }
-  const ofGuard: AcpEvent[] = notes.filter(({ code }) => OF_THE_GUARD.has(code)).map(({ code }) => ({ kind: 'notice', id: `${code}:${id}`, text: code, detail: target }));
+  const ofGuard: TalkEvent[] = notes.filter(({ code }) => OF_THE_GUARD.has(code)).map(({ code }) => ({ kind: 'notice', id: `${code}:${id}`, text: code, detail: target }));
   const unfitting = state === 'done' ? notes.filter(({ code }) => !OF_THE_GUARD.has(code)) : [];
   if (unfitting.length === 0) return ofGuard;
   return [...ofGuard, { kind: 'notice', id: `notes:${id}`, text: 'written-not-fitting', detail: target, because: { problems: unfitting.map(({ code }) => ({ code })) } }];
@@ -114,13 +114,13 @@ const FAILURE_LINE_CHARACTERS = 300;
 export const REFUSED_WITHOUT_A_REASON = 'The person refused this.';
 
 /** Why a step failed: the first line of what it gave back, such as the reason for which auto mode denied it. */
-export function failureOfStep({ id }: TalkLine, { returned }: KeptDetail): AcpEvent | null {
+export function failureOfStep({ id }: TalkLine, { returned }: KeptDetail): TalkEvent | null {
   const reason = returned?.text.split('\n').map((each) => each.trim()).find((each) => each !== '');
   return reason === undefined || reason === REFUSED_WITHOUT_A_REASON ? null : { kind: 'notice', id: `failure:${id}`, text: 'step-failed', detail: reason.slice(0, FAILURE_LINE_CHARACTERS) };
 }
 
 /** `rows` with each notice once, right under the row `after`, or at the end. */
-export function withNotices(rows: AcpEvent[], after: string | null, notices: readonly AcpEvent[]): AcpEvent[] {
+export function withNotices(rows: TalkEvent[], after: string | null, notices: readonly TalkEvent[]): TalkEvent[] {
   // Each is put right under `after`, so the last one goes first.
   return (after === null ? notices : notices.toReversed()).reduce((shown, notice) => {
     const known = shown.findIndex(({ id }) => id === notice.id);
@@ -131,7 +131,7 @@ export function withNotices(rows: AcpEvent[], after: string | null, notices: rea
 }
 
 /** `rows` with `row` in the place of the one it changed, before the row `before`, or at the end. */
-export function withRow(rows: readonly AcpEvent[], row: AcpEvent, before: string | null = null): AcpEvent[] {
+export function withRow(rows: readonly TalkEvent[], row: TalkEvent, before: string | null = null): TalkEvent[] {
   const at = rows.findLastIndex(({ id }) => id === row.id);
   if (at >= 0) return rows.with(at, row);
   const place = before === null ? -1 : rows.findLastIndex(({ id }) => id === before);

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { hasTalk } from '@/features/acp-session/model/runtime-wiring/runtime-gate';
+import { hasTalk } from '@/features/agent-talk/model/runtime-wiring/runtime-gate';
 
 /** A chat opens only with a program that Atlas runs in a terminal and hears; every screen asks the same function. */
 

@@ -1,7 +1,7 @@
 import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
 import type { TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 
-import { NOT_BEGUN } from '../trouble/acp-trouble';
+import { NOT_BEGUN } from '../trouble/talk-trouble';
 import type { TalkOpening } from './talk-contract';
 
 const PROGRAMS: Readonly<Record<(typeof AGENT_PROGRAMS)[number]['command'], TalkProgramId>> = { claude: 'claude-code', codex: 'codex' };

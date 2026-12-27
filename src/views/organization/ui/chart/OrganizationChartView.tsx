@@ -122,7 +122,7 @@ export function OrganizationChartView({
   useScreenEscape(hasState, (event) => {
     if (editable(event.target)) return false;
     // Escape in the agent's dock beside the chart is the conversation's.
-    if (event.target instanceof Element && event.target.closest('[data-testid="acp-chat-panel"]')) return false;
+    if (event.target instanceof Element && event.target.closest('[data-testid="agent-talk-panel"]')) return false;
     setPress(null);
     setAllGoals(false);
     setPanelDocument(null);

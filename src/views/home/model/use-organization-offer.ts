@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { copyIntoSources, takeBack, useLocalVaultActions, useLocalVaultState, type WrittenFile } from '@/entities/vault-session';
-import { projectRootForVault } from '@/features/acp-session';
+import { projectRootForVault } from '@/features/agent-talk';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { FolderShape } from '@/shared/lib/open-vault/open-vault-protocol';

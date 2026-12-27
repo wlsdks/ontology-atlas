@@ -1,4 +1,4 @@
-const ANSWERS = '[data-testid="acp-permission-reject"], [data-testid="acp-permission-deferred"] button';
+const ANSWERS = '[data-testid="talk-permission-reject"], [data-testid="talk-permission-deferred"] button';
 
 /**
  * Where a person answers the request a conversation waits on, or null while none is on show. It is the

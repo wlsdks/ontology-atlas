@@ -1,7 +1,7 @@
 import { atlasToolMode } from '../permissions/atlas-tool-policy';
-import type { AcpPermissionRequest } from '../permissions/permission-request';
+import type { TalkPermissionRequest } from '../permissions/permission-request';
 import { askedTarget, type AskedTarget } from '../permissions/asked-target';
-import { nextEventId, type AcpEvent } from '../conversation/acp-events';
+import { nextEventId, type TalkEvent } from '../conversation/talk-events';
 import { VAULT_MCP_SERVER_NAME } from '../runtime-wiring/vault-mcp-server';
 import { READING_TOOL_KINDS } from './turn-undo';
 
@@ -18,7 +18,7 @@ export type AllowedCalls = Map<string, AllowedCall>;
 const WRITING_TOOL_KINDS = new Set(['edit', 'delete', 'move']);
 
 /** Remembers a call the agent may now carry out, unless it only reads. */
-export function noteAllowedCall(calls: AllowedCalls, request: AcpPermissionRequest, vaultRoot: string | null): void {
+export function noteAllowedCall(calls: AllowedCalls, request: TalkPermissionRequest, vaultRoot: string | null): void {
   if (request.toolCallId === null || READING_TOOL_KINDS.has(request.toolKind ?? '')) return;
   if (atlasToolMode(request.toolName, VAULT_MCP_SERVER_NAME) === 'read') return;
   const isWrite = request.reviewKind === 'ontology-write' || WRITING_TOOL_KINDS.has(request.toolKind ?? '');
@@ -26,7 +26,7 @@ export function noteAllowedCall(calls: AllowedCalls, request: AcpPermissionReque
 }
 
 /** A stop: says of each call allowed before it, and not ended, that it may have happened all the same. */
-export function cutOffAllowedCalls(calls: AllowedCalls, push: (event: AcpEvent) => void): void {
+export function cutOffAllowedCalls(calls: AllowedCalls, push: (event: TalkEvent) => void): void {
   for (const call of calls.values()) {
     if (call.isCutOff) continue;
     call.isCutOff = true;

@@ -5,14 +5,14 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { rememberTool } from '@/features/acp-session';
+import { rememberTool } from '@/features/agent-talk';
 
 import { keptPanels } from './kept-panels';
 import { useVaultAgentRuntime } from './use-vault-agent-runtime';
 
-vi.mock('@/shared/lib/agent-chat/tauri-acp', async (original) => ({
-  ...await original<typeof import('@/shared/lib/agent-chat/tauri-acp')>(),
-  detectAcpRuntimes: async () => ['codex-acp', 'claude-acp'].map((id) => ({ id, label: id, state: 'ready', verified: true })),
+vi.mock('@/shared/lib/agent-chat/agent-runtimes', async (original) => ({
+  ...await original<typeof import('@/shared/lib/agent-chat/agent-runtimes')>(),
+  detectAgentRuntimes: async () => ['codex-acp', 'claude-acp'].map((id) => ({ id, label: id, state: 'ready', verified: true })),
 }));
 
 vi.mock('@/entities/vault-session', async (original) => ({

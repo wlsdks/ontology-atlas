@@ -1,10 +1,10 @@
-import type { AcpTurnActivity } from "@/features/acp-session";
+import type { TalkTurnActivity } from "@/features/agent-talk";
 import type { DrawnFixConversation } from "@/features/workarounds-fix";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
-import { AcpChatPanel } from "@/widgets/acp-chat-panel";
+import { AgentTalkPanel } from "@/widgets/agent-talk-panel";
 import { useCallback, type ComponentProps } from "react";
 
-type PanelProps = ComponentProps<typeof AcpChatPanel>;
+type PanelProps = ComponentProps<typeof AgentTalkPanel>;
 
 /** A workarounds fix's conversation, in its worktree, briefed by Atlas; its result reaches the lens wherever it is drawn. */
 export function FixConversationPanel({ fix, runtime, mcpServers, sessionEnabled, putAway, onTurnActivityChange }: {
@@ -14,12 +14,12 @@ export function FixConversationPanel({ fix, runtime, mcpServers, sessionEnabled,
   sessionEnabled: boolean;
   putAway?: boolean;
   /** Told with the name of the conversation, since a fix and its check run beside each other. */
-  onTurnActivityChange: (conversation: string, activity: AcpTurnActivity | null) => void;
+  onTurnActivityChange: (conversation: string, activity: TalkTurnActivity | null) => void;
 }) {
   const { conversation } = fix;
-  const tellTurn = useCallback((activity: AcpTurnActivity | null) => onTurnActivityChange(conversation.key, activity), [onTurnActivityChange, conversation.key]);
+  const tellTurn = useCallback((activity: TalkTurnActivity | null) => onTurnActivityChange(conversation.key, activity), [onTurnActivityChange, conversation.key]);
   return (
-    <AcpChatPanel
+    <AgentTalkPanel
       keepKey={conversation.key}
       runtimeId={runtime.id}
       runtimeLabel={runtime.label}

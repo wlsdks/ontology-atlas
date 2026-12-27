@@ -89,7 +89,7 @@ function RunningFigures({ run }: { run: MappingRun }) {
 function useRowCopy(run: MappingRun | null, resting: MappingFigures | null): { title: string; body: ReactNode } {
   const t = useTranslations('workCard.mapping');
   const tTurn = useTranslations('workCard.turn');
-  const tChat = useTranslations('acpChat');
+  const tChat = useTranslations('agentTalk');
   const duration = useMappingDuration();
   if (!run) {
     const share = resting?.share ?? { mapped: 0, total: 0, percent: 0 };

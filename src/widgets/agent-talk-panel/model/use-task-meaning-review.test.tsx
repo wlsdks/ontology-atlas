@@ -1,8 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { describe, expect, it, vi } from 'vitest';
-import type { PendingPermission, TaskBaselineCaptureResult } from '@/features/acp-session';
-import { keepToolOutput } from '@/features/acp-session/model/tool-calls/tool-output';
+import type { PendingPermission, TaskBaselineCaptureResult } from '@/features/agent-talk';
+import { keepToolOutput } from '@/features/agent-talk/model/tool-calls/tool-output';
 import { useTaskMeaningReview } from './use-task-meaning-review';
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) =>

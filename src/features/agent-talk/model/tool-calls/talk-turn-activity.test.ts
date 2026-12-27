@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { selectedConceptLine } from '@/shared/lib/agent-request/selected-concept';
-import type { AcpEvent } from '../conversation/acp-events';
+import type { TalkEvent } from '../conversation/talk-events';
 import type { PendingPermission } from '../permissions/ask-permission';
-import { deriveAcpTurnActivity, deriveAcpTurnToolActivity } from './acp-turn-activity';
+import { deriveTalkTurnActivity, deriveTalkTurnToolActivity } from './talk-turn-activity';
 
 const known = new Set(['capabilities/reviewed-ontology-writing']);
 const waitingRelation: PendingPermission = {
@@ -20,14 +20,14 @@ const waitingRelation: PendingPermission = {
   resolve: () => undefined,
 };
 
-describe('deriveAcpTurnActivity', () => {
+describe('deriveTalkTurnActivity', () => {
   it('names the request by the person\'s own words, without the selected concept told after them', () => {
     const text = `What does it do?\n\n${selectedConceptLine({ slug: 'capabilities/pay', label: 'Pay' })}`;
-    expect(deriveAcpTurnActivity('thinking', [{ kind: 'user', id: 'u1', text }], null, known)?.summary).toBe('What does it do?');
+    expect(deriveTalkTurnActivity('thinking', [{ kind: 'user', id: 'u1', text }], null, known)?.summary).toBe('What does it do?');
   });
 
   it('extracts the goal and target from a waiting verification tool', () => {
-    const events: AcpEvent[] = [
+    const events: TalkEvent[] = [
       { kind: 'user', id: 'u1', text: '관계 편집 흐름을 확인해줘' },
       {
         kind: 'tool',
@@ -38,7 +38,7 @@ describe('deriveAcpTurnActivity', () => {
         rawInput: { slug: 'capabilities/reviewed-ontology-writing' },
       },
     ];
-    expect(deriveAcpTurnActivity('thinking', events, null, known)).toEqual({
+    expect(deriveTalkTurnActivity('thinking', events, null, known)).toEqual({
       state: 'verifying',
       summary: '관계 편집 흐름을 확인해줘',
       ontologySlug: 'capabilities/reviewed-ontology-writing',
@@ -48,7 +48,7 @@ describe('deriveAcpTurnActivity', () => {
 
   it('says blocked when waiting for permission from a person', () => {
     expect(
-      deriveAcpTurnActivity(
+      deriveTalkTurnActivity(
         'thinking',
         [{ kind: 'user', id: 'u1', text: '관계를 추가해줘' }],
         waitingRelation,
@@ -58,16 +58,16 @@ describe('deriveAcpTurnActivity', () => {
   });
 
   it('cuts a long goal between two characters', () => {
-    const activity = deriveAcpTurnActivity('thinking', [{ kind: 'user', id: 'u1', text: '🚀'.repeat(100) }], null, known);
+    const activity = deriveTalkTurnActivity('thinking', [{ kind: 'user', id: 'u1', text: '🚀'.repeat(100) }], null, known);
     expect(activity?.summary).toBe(`${'🚀'.repeat(79)}…`);
   });
 
   it('creates no activity when nobody has the turn', () => {
-    expect(deriveAcpTurnActivity('ready', [], null, known)).toBeNull();
+    expect(deriveTalkTurnActivity('ready', [], null, known)).toBeNull();
   });
 
   it('passes only real waiting tools and permission waits as a structured snapshot', () => {
-    const pendingTool: AcpEvent[] = [{
+    const pendingTool: TalkEvent[] = [{
       kind: 'tool',
       id: 'read-source',
       title: 'read_source',
@@ -75,7 +75,7 @@ describe('deriveAcpTurnActivity', () => {
       status: 'pending',
       rawInput: { path: 'sources/plan.txt' },
     }];
-    expect(deriveAcpTurnToolActivity('thinking', pendingTool, null)).toEqual({
+    expect(deriveTalkTurnToolActivity('thinking', pendingTool, null)).toEqual({
       id: 'read-source',
       title: 'read_source',
       toolKind: 'read',
@@ -83,8 +83,8 @@ describe('deriveAcpTurnActivity', () => {
       rawInput: { path: 'sources/plan.txt' },
       pendingPermission: false,
     });
-    expect(deriveAcpTurnToolActivity('ready', pendingTool, null)).toBeNull();
-    expect(deriveAcpTurnToolActivity('thinking', pendingTool, waitingRelation)).toEqual({
+    expect(deriveTalkTurnToolActivity('ready', pendingTool, null)).toBeNull();
+    expect(deriveTalkTurnToolActivity('thinking', pendingTool, waitingRelation)).toEqual({
       id: 'tool-relation',
       title: 'mcp__atlas-vault__add_relation',
       toolKind: 'write',
@@ -95,7 +95,7 @@ describe('deriveAcpTurnActivity', () => {
   });
 
   it('does not revive a cancelled tool of the previous turn after a new person turn', () => {
-    const events: AcpEvent[] = [
+    const events: TalkEvent[] = [
       { kind: 'user', id: 'u1', text: '첫 번째 요청' },
       {
         kind: 'tool',
@@ -108,6 +108,6 @@ describe('deriveAcpTurnActivity', () => {
       { kind: 'tool', id: 'old-read-finished', title: 'Read old', toolKind: 'read', status: 'cancelled' },
       { kind: 'user', id: 'u2', text: '두 번째 요청' },
     ];
-    expect(deriveAcpTurnToolActivity('thinking', events, null)).toBeNull();
+    expect(deriveTalkTurnToolActivity('thinking', events, null)).toBeNull();
   });
 });

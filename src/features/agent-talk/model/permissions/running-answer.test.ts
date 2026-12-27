@@ -3,15 +3,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 
 import type { PendingPermission } from './ask-permission';
-import type { AcpPermissionRequest } from './permission-request';
+import type { TalkPermissionRequest } from './permission-request';
 import { chatWaitKeyOf, runningAnswerOf, runningResponder } from './running-answer';
 
-const ALL_OPTIONS: AcpPermissionRequest['options'] = [
+const ALL_OPTIONS: TalkPermissionRequest['options'] = [
   { kind: 'reject_once', name: 'Deny', optionId: 'reject-1' },
   { kind: 'allow_once', name: 'Allow once', optionId: 'allow-1' },
 ];
 
-function request(extra: Partial<AcpPermissionRequest> = {}): AcpPermissionRequest {
+function request(extra: Partial<TalkPermissionRequest> = {}): TalkPermissionRequest {
   return {
     requestId: 7,
     sessionId: 's-1',
@@ -27,11 +27,11 @@ function request(extra: Partial<AcpPermissionRequest> = {}): AcpPermissionReques
   };
 }
 
-function pendingOf(req: AcpPermissionRequest, resolve: (optionId: string | null) => void = vi.fn()): PendingPermission {
+function pendingOf(req: TalkPermissionRequest, resolve: (optionId: string | null) => void = vi.fn()): PendingPermission {
   return { request: req, resolve };
 }
 
-const read = (filePath: string, extra: Partial<AcpPermissionRequest> = {}) =>
+const read = (filePath: string, extra: Partial<TalkPermissionRequest> = {}) =>
   request({ toolKind: 'read', toolName: 'Read', filePath, rawInput: { file_path: filePath }, ...extra });
 
 describe('what Running may answer in place', () => {

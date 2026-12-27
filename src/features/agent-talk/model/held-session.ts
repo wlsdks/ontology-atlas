@@ -1,38 +1,38 @@
-import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import type { AgentWorkReceipt } from '@/shared/lib/meaning-transition/agent-work-receipt';
 
-import type { AcpEvent, AcpSessionStatus } from './conversation/acp-events';
+import type { TalkEvent, TalkSessionStatus } from './conversation/talk-events';
 import type { InvestigationSendGuard } from './investigation/guard';
 import type { ReportedPlan } from './investigation/reported-plan';
 import type { PendingPermission } from './permissions/ask-permission';
-import type { AcpPermissionRequest } from './permissions/permission-request';
-import type { AcpSessionChoices } from './session-choices/acp-session-choices';
-import type { AcpSessionSummary } from './session-summaries';
+import type { TalkPermissionRequest } from './permissions/permission-request';
+import type { TalkSessionChoices } from './session-choices/talk-session-choices';
+import type { TalkSessionSummary } from './session-summaries';
 import type { SessionTalk } from './talk/session-talk';
 import type { TaskBaselineCaptureResult } from './tauri-task-baseline';
-import type { AcpTurnCompletion, AcpTurnStart } from './turns/acp-turn';
+import type { TalkTurnCompletion, TalkTurnStart } from './turns/talk-turn';
 import type { RequestAuthor } from './turns/send-turn';
 
-export interface UseAcpSessionOptions {
+export interface UseTalkSessionOptions {
   runtimeId: string;
   vaultRoot: string | null;
   mcpServers?: unknown[];
   /** Read as a session opens and added after `mcpServers`: for a caller that outlives the screens where the servers change. */
   readMoreServers?: () => Promise<unknown[]>;
   approvalSettleMs?: number;
-  onWorkReceipt?: (receipt: AcpWorkReceipt) => void;
-  onTurnStarted?: (turn: AcpTurnStart) => ((turn: AcpTurnCompletion) => void | Promise<void>) | null;
-  captureTaskBaseline?: (turn: AcpTurnStart) => Promise<TaskBaselineCaptureResult>;
+  onWorkReceipt?: (receipt: AgentWorkReceipt) => void;
+  onTurnStarted?: (turn: TalkTurnStart) => ((turn: TalkTurnCompletion) => void | Promise<void>) | null;
+  captureTaskBaseline?: (turn: TalkTurnStart) => Promise<TaskBaselineCaptureResult>;
   /** Each turn starts with a snapshot, so the panel can list what the conversation changed and undo it. */
   undoableTurns?: boolean;
   /** Asked once as a turn starts; a read-only turn stays so for its whole life and none of its writes is answered without a person. */
-  turnReadOnly?: (turn: AcpTurnStart) => boolean;
+  turnReadOnly?: (turn: TalkTurnStart) => boolean;
   /** The screen's own setting that each write asks, for the whole conversation. */
   asksEachWrite?: boolean;
   /** Whether each write of this turn asks, where it is not read-only. Held as `asksEachWrite` is. */
-  turnAsksEachWrite?: (turn: AcpTurnStart) => boolean;
+  turnAsksEachWrite?: (turn: TalkTurnStart) => boolean;
   /** Whether a write lies outside what the screen's work is about. A line on the card says so, and it decides nothing. */
-  isOutsidePlace?: (request: AcpPermissionRequest) => boolean;
-  turnOutlivesScreen?: (turn: AcpTurnStart) => boolean;
+  isOutsidePlace?: (request: TalkPermissionRequest) => boolean;
+  turnOutlivesScreen?: (turn: TalkTurnStart) => boolean;
   onToolSettled?: (toolCallId: string, status: string) => void;
   systemPromptAppendix?: string | null;
   resumeLatest?: boolean;
@@ -89,14 +89,14 @@ export interface StaysFor {
 export type KeptTalk = 'none' | 'goesOn' | 'endsAnother';
 
 export interface HeldSession {
-  status: AcpSessionStatus;
+  status: TalkSessionStatus;
   sessionId: string | null;
   /** An agent runs for this conversation now. */
   isUp: boolean;
   talk: SessionTalk;
   staysFor: StaysFor | null;
   lastTurnUpdateAt: number | null;
-  events: AcpEvent[];
+  events: TalkEvent[];
   activeTurnReadOnly: boolean;
   activeTurnOutlivesScreen: boolean;
   turnStopping: boolean;
@@ -104,10 +104,10 @@ export interface HeldSession {
   /** The last Try again ended in the trouble it was meant to end. */
   failedAgain: boolean;
   pending: PendingPermission | null;
-  approvedOntologyWrite: AcpPermissionRequest | null;
-  sessions: AcpSessionSummary[];
+  approvedOntologyWrite: TalkPermissionRequest | null;
+  sessions: TalkSessionSummary[];
   sessionsUnreadable: boolean;
-  choices: AcpSessionChoices;
+  choices: TalkSessionChoices;
   reportedPlan: ReportedPlan | null;
   /**
    * The rule, not this turn's state: a turn without undo asks anyway and says so in its own line. Asking holds
@@ -135,4 +135,4 @@ export interface HeldSession {
 }
 
 /** A hook that holds one conversation of an agent, whatever runs the agent. */
-export type UseSession = (options: UseAcpSessionOptions) => HeldSession;
+export type UseSession = (options: UseTalkSessionOptions) => HeldSession;

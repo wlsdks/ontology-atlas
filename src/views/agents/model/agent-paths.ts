@@ -1,13 +1,13 @@
 import type { AGENT_CLIENTS, AgentClientId } from '@/entities/vault-session';
-import { hasTalk, projectRootForVault } from '@/features/acp-session';
-import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
+import { hasTalk, projectRootForVault } from '@/features/agent-talk';
+import type { AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
 
 export type AgentClient = (typeof AGENT_CLIENTS)[number];
 
 /**
  * The two paths by which an agent reaches the open folder, a chat inside the app and the folder's
  * MCP server in the agent's own terminal, each derived from facts the screen already reads:
- * detection (`detectAcpRuntimes`) and the folder's config files (`agentConfigStatus`). Pure; every
+ * detection (`detectAgentRuntimes`) and the folder's config files (`agentConfigStatus`). Pure; every
  * function here is O(rows + runtimes).
  *
  * A path state is drawn by shape, so it reads without colour: `open` filled, `ready` a ring (one
@@ -20,7 +20,7 @@ export type ChatReason =
   | 'loginUnconfirmed'
   | 'noInAppChat'
   | 'noInAppChatYet'
-  | 'noAcp'
+  | 'noChatInApp'
   | 'signIn'
   | 'detecting'
   | 'checking'
@@ -64,7 +64,7 @@ export type Wire = 'solid' | 'dashed' | null;
 /** What detection says about one agent, reduced to what the chat lane needs. */
 export interface RuntimeFacts {
   id: string;
-  state: AcpRuntimeStatus['state'];
+  state: AgentRuntimeStatus['state'];
   website: string | null;
 }
 
@@ -98,7 +98,7 @@ export interface McpFacts {
  * program, so one that is missing gets its maker's guide.
  */
 export function chatLaneOf(runtime: RuntimeFacts | null, loginChecked: boolean, mcpOffered = true): ChatLane {
-  if (!runtime) return { state: 'none', reason: 'noAcp', action: null };
+  if (!runtime) return { state: 'none', reason: 'noChatInApp', action: null };
   if (!hasTalk(runtime.id)) return { state: 'none', reason: mcpOffered ? 'noInAppChat' : 'noInAppChatYet', action: null };
   const guide = runtime.website ? 'installGuide' : null;
   switch (runtime.state) {
@@ -169,7 +169,7 @@ export const RUNTIME_OF_CLIENT: Readonly<Record<AgentClientId, string>> = {
 const DETECTING: ChatLane = { state: 'install', reason: 'detecting', action: null };
 
 /** Present on this computer: launchable, or launchable after a sign-in. */
-function isDetected(runtime: AcpRuntimeStatus | undefined): boolean {
+function isDetected(runtime: AgentRuntimeStatus | undefined): boolean {
   return runtime?.state === 'ready' || runtime?.state === 'login-needed' || runtime?.state === 'login-unknown';
 }
 
@@ -177,7 +177,7 @@ export interface AgentRow extends PathStates {
   /** The client id for an MCP target, else the runtime id. */
   id: string;
   label: string;
-  runtime: AcpRuntimeStatus | null;
+  runtime: AgentRuntimeStatus | null;
   client: AgentClient | null;
 }
 
@@ -193,7 +193,7 @@ export function buildAgentRows({
   loginChecked,
 }: {
   /** `null` until detection first answers: every chat lane is then still being detected. */
-  runtimes: readonly AcpRuntimeStatus[] | null;
+  runtimes: readonly AgentRuntimeStatus[] | null;
   clients: readonly AgentClient[];
   /** The folder's facts for one client; `agentPresent` is filled in here from detection. */
   mcpFactsOf: (client: AgentClient) => Omit<McpFacts, 'agentPresent'>;
@@ -236,7 +236,7 @@ export const FEATURED_RUNTIME_IDS: readonly string[] = [
  * The agents whose name or id holds what was typed, whatever its case. Only when none does is the maker's
  * line read, so that a maker's name finds its agent; read always, "co" would find every "coding agent".
  */
-export function matchingAgents<Agent extends { label: string; runtime: Pick<AcpRuntimeStatus, 'id' | 'label' | 'description'> }>(agents: readonly Agent[], query: string): Agent[] {
+export function matchingAgents<Agent extends { label: string; runtime: Pick<AgentRuntimeStatus, 'id' | 'label' | 'description'> }>(agents: readonly Agent[], query: string): Agent[] {
   const needle = query.trim().toLowerCase();
   const holding = (textOf: (agent: Agent) => string) => agents.filter((agent) => textOf(agent).toLowerCase().includes(needle));
   const named = holding(({ label, runtime }) => `${label} ${runtime.label} ${runtime.id}`);

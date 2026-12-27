@@ -4,14 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import koMessages from '../../../../../messages/ko.json';
 import type { VaultDoc } from '@/entities/docs-vault';
-import { rememberTool } from '@/features/acp-session';
+import { rememberTool } from '@/features/agent-talk';
 import { consumeQueuedAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { addressOf, renderInAppRouter } from '@/tests/helpers/app-router';
 
 import { MissedPress } from './MissedPress';
 
 const detect = vi.hoisted(() => vi.fn());
-vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({ detectAcpRuntimes: detect }));
+vi.mock('@/shared/lib/agent-chat/agent-runtimes', () => ({ detectAgentRuntimes: detect }));
 
 const tool = (id: string, label: string, state = 'ready') => ({ id, label, state, verified: true });
 const CLAUDE = tool('claude-acp', 'Claude Agent');

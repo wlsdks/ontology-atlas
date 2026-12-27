@@ -45,7 +45,7 @@ import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { DESTINATION_ADDRESS, destinationsForVaultShape, EXAMPLE_DESTINATIONS, EXAMPLE_RAIL_DESTINATIONS, FOLDER_OPTIONAL_DESTINATIONS, FOLDER_OPTIONAL_RAIL_DESTINATIONS, railDestinationsForVaultShape, type DestinationId } from "@/shared/config/destinations";
 import { AppUpdateProvider, UpdateToast, useAppUpdateContext } from "@/features/app-update";
 import { isAllProjectsRoute, isMapCanvasRoute, resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
-import { useInstallNotice } from "@/features/acp-doctor";
+import { useInstallNotice } from "@/features/agent-install";
 import { VaultSwitchChip } from "@/features/vault-switch";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { TalkFrame } from "../talk/TalkFrame";

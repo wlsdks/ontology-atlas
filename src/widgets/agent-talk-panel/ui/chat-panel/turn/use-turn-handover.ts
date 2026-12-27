@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 import type { TurnActivity } from '../../turn-activity';
-import type { AcpChatPanelProps, AcpTurnRequest } from '../chat-panel-props';
+import type { AgentTalkPanelProps, TalkTurnRequest } from '../chat-panel-props';
 
 interface TurnHandoverOptions {
   busy: boolean;
@@ -11,13 +11,13 @@ interface TurnHandoverOptions {
   /** A permission card stands open: the turn waits for the person. */
   waiting: boolean;
   stopping: boolean;
-  request: AcpTurnRequest | null;
+  request: TalkTurnRequest | null;
   activity: () => TurnActivity | null;
   asking: boolean;
   stop: () => void;
-  onTurnWorkChange?: AcpChatPanelProps['onTurnWorkChange'];
-  onTurnStopChange?: AcpChatPanelProps['onTurnStopChange'];
-  onBusyChange?: AcpChatPanelProps['onBusyChange'];
+  onTurnWorkChange?: AgentTalkPanelProps['onTurnWorkChange'];
+  onTurnStopChange?: AgentTalkPanelProps['onTurnStopChange'];
+  onBusyChange?: AgentTalkPanelProps['onBusyChange'];
 }
 
 /**

@@ -7,12 +7,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { inTalk, newClaude, resetPanel, talkNow, waitFor } from '@/tests/helpers/panel-over-talk';
 import type { ClaudeInTalk } from '@/tests/helpers/claude-in-talk';
 import { lineOf, ran, saidOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
-import { TURN_STOP_GRACE_MS } from '@/features/acp-session/model/talk/use-talk-session';
+import { TURN_STOP_GRACE_MS } from '@/features/agent-talk/model/talk/use-talk-session';
 import { ToastProvider } from '@/shared/ui';
 
 import { keptPanels } from '../model/kept-panels';
-import { AcpChatPanel } from './AcpChatPanel';
-import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
+import { AgentTalkPanel } from './AgentTalkPanel';
+import { AgentTalkPanelKeeper } from './AgentTalkPanelKeeper';
 
 vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
   const isScreenOnShow = () => true;
@@ -26,26 +26,26 @@ const TEN_MINUTES = 10 * 60_000;
 function App({ seat, vaultRoot = '/vault' }: { seat: string | null; vaultRoot?: string }) {
   return (
     <ToastProvider>
-      <AcpChatPanelKeeper />
-      {seat && <AcpChatPanel key={seat} keepKey={seat} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={vaultRoot} mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} />}
+      <AgentTalkPanelKeeper />
+      {seat && <AgentTalkPanel key={seat} keepKey={seat} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={vaultRoot} mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} />}
     </ToastProvider>
   );
 }
 
 /** Lets every promise and effect a change set off run out, where the claim is that nothing happens. */
 const settled = () => act(async () => { for (let turn = 0; turn < 40; turn += 1) await Promise.resolve(); });
-const seated = () => screen.getAllByTestId('acp-chat-panel').find((each) => !each.closest('[data-kept-agent-parking]'))!;
-const stands = (status: string) => waitFor(() => expect(seated()).toHaveAttribute('data-acp-status', status));
+const seated = () => screen.getAllByTestId('agent-talk-panel').find((each) => !each.closest('[data-kept-agent-parking]'))!;
+const stands = (status: string) => waitFor(() => expect(seated()).toHaveAttribute('data-talk-status', status));
 const send = (text: string) => {
   fireEvent.change(within(seated()).getByRole('textbox'), { target: { value: text } });
-  fireEvent.click(within(seated()).getByTestId('acp-chat-send'));
+  fireEvent.click(within(seated()).getByTestId('talk-send'));
 };
 const keys = () => keptPanels.read().map(({ key }) => key);
 const ends = () => talkNow.claude!.talk.did.ended.length;
 const saidEnded = () => screen.queryAllByText(/^leaving\.ended/).length;
-const question = () => screen.queryByTestId('acp-leave-question');
+const question = () => screen.queryByTestId('talk-leave-question');
 const newChat = async () => {
-  fireEvent.click(within(seated()).getByTestId('acp-chat-new'));
+  fireEvent.click(within(seated()).getByTestId('talk-new'));
   await settled();
 };
 
@@ -142,10 +142,10 @@ describe('a conversation of another screen in the same folder', () => {
   it('says that an answer is written there, holds what is sent in sight, and sends it once when it is free', async () => {
     const { claude, view } = await atWork();
     view.rerender(<App seat={LIBRARY} />);
-    expect(await screen.findByTestId('acp-folder-busy')).toHaveTextContent('folderBusy');
+    expect(await screen.findByTestId('talk-folder-busy')).toHaveTextContent('folderBusy');
     send('Which pages are stale?');
-    expect(await screen.findByTestId('acp-starting-held')).toHaveTextContent('Which pages are stale?');
-    expect(within(seated()).getByTestId('acp-turn-tail-now')).toHaveTextContent('sendWhenFree');
+    expect(await screen.findByTestId('talk-starting-held')).toHaveTextContent('Which pages are stale?');
+    expect(within(seated()).getByTestId('talk-turn-tail-now')).toHaveTextContent('sendWhenFree');
     await settled();
     expect([claude.asked, claude.asksToOpen]).toEqual([['Run the checks.'], 1]);
     await inTalk(() => claude.finish());
@@ -157,11 +157,11 @@ describe('a conversation of another screen in the same folder', () => {
   it('gives a message that waits back to the box at a press', async () => {
     const { view } = await atWork();
     view.rerender(<App seat={LIBRARY} />);
-    await screen.findByTestId('acp-folder-busy');
+    await screen.findByTestId('talk-folder-busy');
     send('Which pages are stale?');
-    fireEvent.click(await screen.findByTestId('acp-starting-take-back'));
+    fireEvent.click(await screen.findByTestId('talk-starting-take-back'));
     expect(within(seated()).getByRole('textbox')).toHaveValue('Which pages are stale?');
-    expect(screen.queryByTestId('acp-starting-held')).toBeNull();
+    expect(screen.queryByTestId('talk-starting-held')).toBeNull();
   });
 
   it('waits too where its own terminal is open already', async () => {
@@ -173,7 +173,7 @@ describe('a conversation of another screen in the same folder', () => {
       keptPanels.busyReporter(CHECK)(true, false, true, () => {});
       keptPanels.leave(CHECK);
     });
-    expect(await within(seated()).findByTestId('acp-folder-busy')).toHaveTextContent('folderBusy');
+    expect(await within(seated()).findByTestId('talk-folder-busy')).toHaveTextContent('folderBusy');
     send('Which pages are stale?');
     await settled();
     expect(claude.asked).toEqual(['Run the checks.']);
@@ -188,25 +188,25 @@ describe('a conversation of another screen in the same folder', () => {
     const report = keptPanels.busyReporter(PROJECT);
     act(() => report(true, false, false, vi.fn()));
     keptPanels.leave(PROJECT);
-    render(<AcpChatPanel runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} />);
+    render(<AgentTalkPanel runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} />);
     await stands('ready');
     send('Why is this area grey?');
     await waitFor(() => expect(claude.asked).toHaveLength(1));
     act(() => report(true, false, false, vi.fn(), true));
-    expect(screen.queryByTestId('acp-folder-busy')).toBeNull();
+    expect(screen.queryByTestId('talk-folder-busy')).toBeNull();
     await inTalk(() => claude.finish());
-    expect(await screen.findByTestId('acp-folder-busy')).toHaveTextContent('folderWaiting');
+    expect(await screen.findByTestId('talk-folder-busy')).toHaveTextContent('folderWaiting');
   });
 
   it.each([[SERVER, 'folderRunning', 'vite'], ['not-known', 'folderPerhaps', 'folderPerhaps']] as const)('names what runs there, no more than Atlas knows (%s), and starts at its Stop', async (what, says, name) => {
     const { view } = await atRestBeside(what);
     view.rerender(<App seat={LIBRARY} />);
-    expect(await screen.findByTestId('acp-folder-busy')).toHaveTextContent(says);
-    expect(screen.getByTestId('acp-folder-busy')).toHaveTextContent(name);
+    expect(await screen.findByTestId('talk-folder-busy')).toHaveTextContent(says);
+    expect(screen.getByTestId('talk-folder-busy')).toHaveTextContent(name);
     await settled();
     expect(ends()).toBe(0);
-    fireEvent.click(screen.getByTestId('acp-folder-busy-stop'));
-    await waitFor(() => expect(screen.queryByTestId('acp-folder-busy')).toBeNull());
+    fireEvent.click(screen.getByTestId('talk-folder-busy-stop'));
+    await waitFor(() => expect(screen.queryByTestId('talk-folder-busy')).toBeNull());
     expect([ends(), keys(), saidEnded()]).toEqual([1, [LIBRARY], 0]);
   });
 
@@ -215,20 +215,20 @@ describe('a conversation of another screen in the same folder', () => {
     vi.useFakeTimers();
     view.rerender(<App seat={LIBRARY} />);
     await settled();
-    expect(screen.getByTestId('acp-folder-busy')).toHaveTextContent('folderRunning');
+    expect(screen.getByTestId('talk-folder-busy')).toHaveTextContent('folderRunning');
     runs(claude, 'nothing');
     await lookAgain();
-    expect(screen.queryByTestId('acp-folder-busy')).toBeNull();
+    expect(screen.queryByTestId('talk-folder-busy')).toBeNull();
     expect([ends(), keys()]).toEqual([1, [LIBRARY]]);
   });
 
   it('says next that a command runs where the answer it waited for left one', async () => {
     const { claude, view } = await atWork();
     view.rerender(<App seat={LIBRARY} />);
-    expect(await screen.findByTestId('acp-folder-busy')).toHaveTextContent('folderBusy');
+    expect(await screen.findByTestId('talk-folder-busy')).toHaveTextContent('folderBusy');
     runs(claude, SERVER);
     await inTalk(() => claude.finish());
-    await waitFor(() => expect(screen.getByTestId('acp-folder-busy')).toHaveTextContent('folderRunning'));
+    await waitFor(() => expect(screen.getByTestId('talk-folder-busy')).toHaveTextContent('folderRunning'));
     expect(ends()).toBe(0);
   });
 });
@@ -237,9 +237,9 @@ describe('a conversation left while its card waits', () => {
   async function leftOnItsCard() {
     const opened = await atWork();
     await asks(opened);
-    await screen.findByTestId('acp-permission-card');
+    await screen.findByTestId('talk-permission-card');
     opened.view.rerender(<App seat={LIBRARY} />);
-    expect(await screen.findByTestId('acp-folder-busy')).toHaveTextContent('folderWaiting');
+    expect(await screen.findByTestId('talk-folder-busy')).toHaveTextContent('folderWaiting');
     return opened;
   }
 
@@ -248,25 +248,25 @@ describe('a conversation left while its card waits', () => {
     await settled();
     expect([talk.did.answers, ends(), keys()]).toEqual([[], 0, [PROJECT, LIBRARY]]);
     view.rerender(<App seat={PROJECT} />);
-    fireEvent.click(await screen.findByTestId('acp-permission-allow'));
+    fireEvent.click(await screen.findByTestId('talk-permission-allow'));
     await waitFor(() => expect(talk.answersTo('a')).toEqual(['allow-once']));
   });
 
   it('runs its turn to the end once it is answered, and only then gives way', async () => {
     const { claude, talk } = await leftOnItsCard();
     await inTalk(() => talk.tell({ kind: 'ask-over', id: 'a' }, { kind: 'stands', stands: 'works' }));
-    await waitFor(() => expect(screen.getByTestId('acp-folder-busy')).toHaveTextContent('folderBusy'));
+    await waitFor(() => expect(screen.getByTestId('talk-folder-busy')).toHaveTextContent('folderBusy'));
     await settled();
     expect(ends()).toBe(0);
     await inTalk(() => claude.finish());
-    await waitFor(() => expect(screen.queryByTestId('acp-folder-busy')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('talk-folder-busy')).toBeNull());
     expect([ends(), keys()]).toEqual([1, [LIBRARY]]);
   });
 
   it('is refused and ended by the Stop of the next one', async () => {
     const { talk } = await leftOnItsCard();
-    fireEvent.click(screen.getByTestId('acp-folder-busy-stop'));
-    await waitFor(() => expect(screen.queryByTestId('acp-folder-busy')).toBeNull());
+    fireEvent.click(screen.getByTestId('talk-folder-busy-stop'));
+    await waitFor(() => expect(screen.queryByTestId('talk-folder-busy')).toBeNull());
     expect(talk.answersTo('a')).toEqual(['refuse']);
     await waitFor(() => expect([ends(), keys()]).toEqual([1, [LIBRARY]]));
   });
@@ -275,7 +275,7 @@ describe('a conversation left while its card waits', () => {
     const { claude } = await leftOnItsCard();
     claude.wire.stop = async () => ({ kind: 'done' });
     vi.useFakeTimers();
-    fireEvent.click(screen.getByTestId('acp-folder-busy-stop'));
+    fireEvent.click(screen.getByTestId('talk-folder-busy-stop'));
     await act(() => vi.advanceTimersByTimeAsync(TURN_STOP_GRACE_MS - 1));
     expect(ends(), 'it has its grace').toBe(0);
     await act(() => vi.advanceTimersByTimeAsync(1));
@@ -285,7 +285,7 @@ describe('a conversation left while its card waits', () => {
 });
 
 describe('the chat at rest beside a command it left', () => {
-  const line = () => screen.queryByTestId('acp-command-left');
+  const line = () => screen.queryByTestId('talk-command-left');
 
   it('names it until it has ended', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -305,11 +305,11 @@ describe('the chat at rest beside a command it left', () => {
   it('says on the row of a command left at Stop that it runs, and that it was stopped only once it is over', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { claude, talk } = await atWork();
-    const outcome = () => document.querySelector('[data-acp-entry="tool"]')?.getAttribute('data-tool-outcome');
+    const outcome = () => document.querySelector('[data-talk-entry="tool"]')?.getAttribute('data-tool-outcome');
     await inTalk(() => talk.add('c1', ran('sleep 90', 'runs', 0, null)));
     await waitFor(() => expect(outcome()).toBe('running'));
     runs(claude, ['sleep']);
-    fireEvent.click(screen.getByTestId('acp-chat-stop'));
+    fireEvent.click(screen.getByTestId('talk-stop'));
     await stands('ready');
     await waitFor(() => expect(line()).toHaveTextContent('sleep'));
     expect(outcome()).toBe('running');
@@ -320,7 +320,7 @@ describe('the chat at rest beside a command it left', () => {
 
   it('ends it at a press of Stop, and goes on in the same conversation', async () => {
     const { claude, talk } = await atRestBeside(SERVER);
-    fireEvent.click(await screen.findByTestId('acp-command-left-stop'));
+    fireEvent.click(await screen.findByTestId('talk-command-left-stop'));
     runs(claude, 'nothing');
     await waitFor(() => expect(ends()).toBe(1));
     await stands('ready');
@@ -344,11 +344,11 @@ describe('a turn Claude Code begins by itself', () => {
   it('is work: it stays when its screen is left, and another conversation waits for its end', async () => {
     const { talk, view } = await goesOn();
     view.rerender(<App seat={LIBRARY} />);
-    expect(await screen.findByTestId('acp-folder-busy')).toHaveTextContent('folderBusy');
+    expect(await screen.findByTestId('talk-folder-busy')).toHaveTextContent('folderBusy');
     await settled();
     expect(ends()).toBe(0);
     await inTalk(() => talk.finish());
-    await waitFor(() => expect(screen.queryByTestId('acp-folder-busy')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('talk-folder-busy')).toBeNull());
     expect(ends()).toBe(1);
   });
 
@@ -358,9 +358,9 @@ describe('a turn Claude Code begins by itself', () => {
     expect(question()).toHaveTextContent('working');
     fireEvent.click(screen.getByText('stay'));
     await asks(opened);
-    fireEvent.click(await screen.findByTestId('acp-permission-reject'));
+    fireEvent.click(await screen.findByTestId('talk-permission-reject'));
     await waitFor(() => expect(opened.talk.answersTo('a')).toEqual(['refuse']));
-    fireEvent.click(screen.getByTestId('acp-chat-stop'));
+    fireEvent.click(screen.getByTestId('talk-stop'));
     await waitFor(() => expect(opened.talk.did.stopped).toHaveLength(1));
     await inTalk(() => opened.talk.finish({ kind: 'stopped' }));
     await stands('ready');
@@ -371,10 +371,10 @@ describe('a turn Claude Code begins by itself', () => {
 describe('leaving a conversation for another one', () => {
   it('begins the new one at the press where nothing would end, but not at the second click on Stop', async () => {
     await atRest();
-    fireEvent.click(screen.getByTestId('acp-chat-new'), { detail: 2 });
+    fireEvent.click(screen.getByTestId('talk-new'), { detail: 2 });
     await settled();
     expect(ends()).toBe(0);
-    fireEvent.click(screen.getByTestId('acp-chat-new'), { detail: 1 });
+    fireEvent.click(screen.getByTestId('talk-new'), { detail: 1 });
     await waitFor(() => expect(ends()).toBe(1));
     expect(question()).toBeNull();
     expect(seated()).not.toHaveTextContent('Run the checks.');
@@ -395,13 +395,13 @@ describe('leaving a conversation for another one', () => {
   it('keeps the card of one that waits for an answer, for the person who stays', async () => {
     const opened = await atWork();
     await asks(opened);
-    await screen.findByTestId('acp-permission-card');
+    await screen.findByTestId('talk-permission-card');
     await newChat();
     expect(question()).toHaveTextContent('waiting');
     fireEvent.click(screen.getByText('stay'));
     await waitFor(() => expect(question()).toBeNull());
     expect([ends(), opened.talk.did.answers]).toEqual([0, []]);
-    expect(screen.getByTestId('acp-permission-card')).toBeInTheDocument();
+    expect(screen.getByTestId('talk-permission-card')).toBeInTheDocument();
   });
 
   it.each([[SERVER, 'running', 'vite'], ['not-known', 'perhaps', 'perhaps']] as const)('asks where a command runs or may run (%s), and does not say afterwards what the person just read', async (what, says, name) => {
@@ -439,15 +439,15 @@ describe('leaving a conversation for another one', () => {
     await inTalk(() => opened.claude.finish());
     await stands('ready');
     const pick = async (name: string) => {
-      const list = screen.getByTestId('acp-chat-history');
+      const list = screen.getByTestId('talk-history');
       if (list.getAttribute('aria-expanded') !== 'true') fireEvent.click(list);
-      const items = await screen.findAllByTestId('acp-chat-history-item');
+      const items = await screen.findAllByTestId('talk-history-item');
       fireEvent.click(items.find((item) => item.textContent?.includes(name))!);
       await settled();
     };
     await pick('Run the checks.');
     expect(question()).toBeNull();
-    expect(screen.getByTestId('acp-chat-history')).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByTestId('talk-history')).toHaveAttribute('aria-expanded', 'false');
     await pick('Yesterday');
     expect(question()).toHaveTextContent('running');
     expect(ends()).toBe(0);
@@ -460,13 +460,13 @@ describe('picking another tool', () => {
     const runtimes = ['claude-acp', 'codex-acp'].map((id) => ({ id, label: id }));
     return (
       <ToastProvider>
-        <AcpChatPanelKeeper />
-        <AcpChatPanel key={tool} keepKey={`project:/vault:${tool}`} runtimeId={tool} runtimeLabel={tool} runtimes={runtimes} onRuntimeChange={setTool} vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} />
+        <AgentTalkPanelKeeper />
+        <AgentTalkPanel key={tool} keepKey={`project:/vault:${tool}`} runtimeId={tool} runtimeLabel={tool} runtimes={runtimes} onRuntimeChange={setTool} vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} />
       </ToastProvider>
     );
   }
   const pickCodex = async () => {
-    fireEvent.click(screen.getByTestId('acp-chat-runtime'));
+    fireEvent.click(screen.getByTestId('talk-runtime'));
     fireEvent.click((await screen.findAllByRole('option')).at(-1)!);
     await settled();
   };
@@ -489,9 +489,9 @@ describe('a talk that stands behind another screen and has not come up yet', () 
   /** The map's talk keeps its seat behind the library, as the shell draws it. */
   const Shell = ({ inLibrary }: { inLibrary: boolean }) => (
     <ToastProvider>
-      <AcpChatPanelKeeper />
-      <AcpChatPanel keepKey={PROJECT} isBehind={inLibrary} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} />
-      {inLibrary && <AcpChatPanel keepKey={LIBRARY} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} />}
+      <AgentTalkPanelKeeper />
+      <AgentTalkPanel keepKey={PROJECT} isBehind={inLibrary} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} />
+      {inLibrary && <AgentTalkPanel keepKey={LIBRARY} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} />}
     </ToastProvider>
   );
   const libraryPanel = () => within(document.querySelector<HTMLElement>(`[data-kept-agent-panel="${LIBRARY}"]`)!);
@@ -511,16 +511,16 @@ describe('a talk that stands behind another screen and has not come up yet', () 
     await settled();
     expect(claude.asksToOpen).toBe(isOpening ? 1 : 0);
     view.rerender(<Shell inLibrary />);
-    fireEvent.click(await waitFor(() => libraryPanel().getByTestId('acp-folder-busy-stop')));
+    fireEvent.click(await waitFor(() => libraryPanel().getByTestId('talk-folder-busy-stop')));
     await settled();
     await act(async () => { mayOpen(true); claude.isReady(); });
     await settled();
     expect(claude.asked).toEqual([]);
     expect(claude.talk.did.ended).toHaveLength(isOpening ? 1 : 0);
     claude.hold(async () => true);
-    await waitFor(() => expect(libraryPanel().getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+    await waitFor(() => expect(libraryPanel().getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready'));
     fireEvent.change(libraryPanel().getByRole('textbox'), { target: { value: 'Read the notes.' } });
-    fireEvent.click(libraryPanel().getByTestId('acp-chat-send'));
+    fireEvent.click(libraryPanel().getByTestId('talk-send'));
     await waitFor(() => expect(claude.asked).toEqual(['Read the notes.']));
   });
 });
@@ -528,10 +528,10 @@ describe('a talk that stands behind another screen and has not come up yet', () 
 describe('a panel that looks for its conversation of before, whose agent still runs after a reload', () => {
   const Shell = ({ inLibrary }: { inLibrary: boolean }) => (
     <ToastProvider>
-      <AcpChatPanelKeeper />
+      <AgentTalkPanelKeeper />
       {inLibrary
-        ? <AcpChatPanel key={LIBRARY} keepKey={LIBRARY} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} />
-        : <AcpChatPanel key={PROJECT} keepKey={PROJECT} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest />}
+        ? <AgentTalkPanel key={LIBRARY} keepKey={LIBRARY} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} />
+        : <AgentTalkPanel key={PROJECT} keepKey={PROJECT} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest />}
     </ToastProvider>
   );
   const hold = () => {
@@ -553,7 +553,7 @@ describe('a panel that looks for its conversation of before, whose agent still r
     view.rerender(<Shell inLibrary />);
     await settled();
     expect(keptPanels.read().find(({ key }) => key === PROJECT), 'it stays until it knows').toBeDefined();
-    expect(seated()).toHaveAttribute('data-acp-status', 'starting');
+    expect(seated()).toHaveAttribute('data-talk-status', 'starting');
     expect(claude.starts, 'the next one starts nothing').toBe(1);
     await act(async () => { goOn(); claude.isReady(); });
     await settled();
@@ -579,8 +579,8 @@ describe('a panel that looks for its conversation of before, whose agent still r
 describe('a chat of before, where Atlas was quit in the middle of a turn', () => {
   const Shell = ({ isBehind }: { isBehind: boolean }) => (
     <ToastProvider>
-      <AcpChatPanelKeeper />
-      <AcpChatPanel keepKey={PROJECT} isBehind={isBehind} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest />
+      <AgentTalkPanelKeeper />
+      <AgentTalkPanel keepKey={PROJECT} isBehind={isBehind} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest />
     </ToastProvider>
   );
   const asked = (n: number, text: string) => lineOf(`person-${n}`, { kind: 'person', text, written: 'at-the-start' }, `before-${n}`);
@@ -600,7 +600,7 @@ describe('a chat of before, where Atlas was quit in the middle of a turn', () =>
     expect(drawn()).toContain('notice.turnCutOff');
     expect(claude.asksToOpen, 'nothing starts by itself').toBe(0);
 
-    fireEvent.click(within(seated()).getByTestId('acp-chat-runtime'));
+    fireEvent.click(within(seated()).getByTestId('talk-runtime'));
     fireEvent.click(await screen.findByRole('option', { name: 'Claude Code · Opus' }));
     await settled();
     send('Go on.');

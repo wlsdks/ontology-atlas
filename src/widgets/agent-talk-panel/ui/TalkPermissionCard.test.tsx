@@ -7,14 +7,14 @@ import koMessages from '../../../../messages/ko.json';
 import enMessages from '../../../../messages/en.json';
 import { EXIT_WINDOW_MS } from '@/shared/lib/render-timing/use-presence';
 import { noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
-import { AcpPermissionCard } from './AcpPermissionCard';
-import type { PendingPermission } from '@/features/acp-session';
-import type { AcpPermissionRequest } from '@/features/acp-session/model/permissions/permission-request';
+import { TalkPermissionCard } from './TalkPermissionCard';
+import type { PendingPermission } from '@/features/agent-talk';
+import type { TalkPermissionRequest } from '@/features/agent-talk/model/permissions/permission-request';
 import type { TaskMeaningReviewController } from '../model/use-task-meaning-review';
 
 noteOpenedProject('/Users/dana/my-product/atlas', '/Users/dana/my-product');
 
-const KO = koMessages.acpChat.permission;
+const KO = koMessages.agentTalk.permission;
 // Noon UTC in mid-2026 is the same calendar year in every time zone; epoch 100 ms read 1969 west of UTC.
 const MID_YEAR_MTIME = Date.UTC(2026, 5, 15, 12);
 
@@ -27,7 +27,7 @@ function card(
 ) {
   return (
     <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
-      <AcpPermissionCard
+      <TalkPermissionCard
         pending={{
           request: {
             title: '무언가',
@@ -53,7 +53,7 @@ function card(
 }
 
 /** The request of one call, as the talk tells it. */
-const requestOf = ({ title, kind, rawInput = {} }: { title: string; kind: string; rawInput?: Record<string, unknown> }): AcpPermissionRequest => ({
+const requestOf = ({ title, kind, rawInput = {} }: { title: string; kind: string; rawInput?: Record<string, unknown> }): TalkPermissionRequest => ({
   title, toolCallId: 'call-1', toolName: title, toolKind: kind, rawInput, reviewKind: 'permission',
   filePath: typeof rawInput.file_path === 'string' ? rawInput.file_path : null,
   options: [{ optionId: 'reject', kind: 'reject_once', name: null }, { optionId: 'allow', kind: 'allow_once', name: null }],
@@ -62,7 +62,7 @@ const requestOf = ({ title, kind, rawInput = {} }: { title: string; kind: string
 describe('permission card: an answer that did not arrive', () => {
   it('says so and takes another press', () => {
     const resolve = vi.fn();
-    const allow = () => fireEvent.click(screen.getByTestId('acp-permission-allow'));
+    const allow = () => fireEvent.click(screen.getByTestId('talk-permission-allow'));
     const { rerender } = render(card('edit', '/etc/hosts', [], null, { resolve }));
     allow();
     expect(resolve).toHaveBeenCalledTimes(1);
@@ -76,13 +76,13 @@ describe('permission card: an answer that did not arrive', () => {
 describe('permission card: says what is about to happen, not only where', () => {
   it('an edit and a read look different on screen', () => {
     const { unmount } = render(card('edit'));
-    const edit = screen.getByTestId('acp-permission-intent');
+    const edit = screen.getByTestId('talk-permission-intent');
     expect(edit.getAttribute('data-intent')).toBe('edit');
     const editText = edit.textContent;
     unmount();
 
     render(card('read'));
-    const read = screen.getByTestId('acp-permission-intent');
+    const read = screen.getByTestId('talk-permission-intent');
     expect(read.getAttribute('data-intent')).toBe('read');
     expect(
       read.textContent,
@@ -92,17 +92,17 @@ describe('permission card: says what is about to happen, not only where', () => 
 
   it('keeps the path, so the action wording adds to it rather than replacing it', () => {
     render(card('edit'));
-    expect(screen.getByTestId('acp-permission-path').textContent).toBe('/etc/hosts');
+    expect(screen.getByTestId('talk-permission-path').textContent).toBe('/etc/hosts');
   });
 
   it('says unknown for a kind it does not know, because guessing a read fails toward the most dangerous side', () => {
     render(card('something-the-adapter-invented'));
-    expect(screen.getByTestId('acp-permission-intent').getAttribute('data-intent')).toBe('unknown');
+    expect(screen.getByTestId('talk-permission-intent').getAttribute('data-intent')).toBe('unknown');
   });
 
   it('focus lands on the question when it opens, so no stray key press answers', () => {
     render(card('edit'));
-    expect(document.activeElement).toHaveAttribute('id', 'acp-permission-title');
+    expect(document.activeElement).toHaveAttribute('id', 'talk-permission-title');
     // The dialog role also promises a body that reads out what is being asked.
     const body = document.getElementById(screen.getByRole('alertdialog').getAttribute('aria-describedby') ?? '');
     expect(body?.textContent).toBeTruthy();
@@ -110,7 +110,7 @@ describe('permission card: says what is about to happen, not only where', () => 
 
   it('still says what is about to happen when the path is unknown', () => {
     render(card('execute', null));
-    expect(screen.getByTestId('acp-permission-intent').getAttribute('data-intent')).toBe('execute');
+    expect(screen.getByTestId('talk-permission-intent').getAttribute('data-intent')).toBe('execute');
   });
 });
 
@@ -118,7 +118,7 @@ describe('ontology write review: offers only one exact decision', () => {
   it('shows the typed change', () => {
     render(
       <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
-        <AcpPermissionCard
+        <TalkPermissionCard
           pending={{
             request: {
               title: 'mcp__atlas-vault__add_relation',
@@ -144,7 +144,7 @@ describe('ontology write review: offers only one exact decision', () => {
       </IntlProvider>,
     );
 
-    const review = screen.getByTestId('acp-ontology-change-review');
+    const review = screen.getByTestId('talk-ontology-change-review');
     expect(review.textContent).toContain('capabilities/contextual-editing');
     expect(review.textContent).toContain(koMessages.edgeTypes.depends_on);
     expect(review.textContent).toContain('domains/graph-modeling');
@@ -161,7 +161,7 @@ describe('task-bound meaning review: execution permission and meaning judgment a
       resolve,
       view: (
         <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
-          <AcpPermissionCard
+          <TalkPermissionCard
             taskReview={taskReview}
             vaultPath="/vault"
             {...actions}
@@ -216,7 +216,7 @@ describe('task-bound meaning review: execution permission and meaning judgment a
     expect(screen.getByTestId('task-review-outcome-compact')).toHaveTextContent('환불 자격 조건을 바꿔줘');
     expect(screen.getByTestId('task-review-outcome-compact').className).not.toContain('line-clamp');
     expect(screen.queryByTestId('task-review-task-toggle')).toBeNull();
-    expect(document.getElementById('acp-permission-body')).toHaveClass('sr-only');
+    expect(document.getElementById('talk-permission-body')).toHaveClass('sr-only');
     expect(screen.queryByTestId('task-review-action-scope')).toBeNull();
     expect(screen.getByTestId('task-review-scope')).toHaveTextContent('capabilities/refund');
     expect(screen.getByTestId('task-review-summary')).toHaveTextContent('Refund eligibility');
@@ -229,24 +229,24 @@ describe('task-bound meaning review: execution permission and meaning judgment a
     expect(screen.getByTestId('task-review-coverage')).toHaveTextContent('미완료');
     expect(screen.getByTestId('task-review-coverage')).toHaveTextContent('6개 중 5개');
     expect(screen.getByTestId('task-review-coverage')).toHaveTextContent('생략 1개');
-    expect(screen.queryByTestId('acp-ontology-change-review')).not.toBeInTheDocument();
-    expect(screen.getByTestId('acp-permission-allow').className).not.toContain('bg-[color:var(--color-indigo-accent)]');
+    expect(screen.queryByTestId('talk-ontology-change-review')).not.toBeInTheDocument();
+    expect(screen.getByTestId('talk-permission-allow').className).not.toContain('bg-[color:var(--color-indigo-accent)]');
   });
 
   it('does not answer with the second press of the double click that answered the card before it', () => {
     const { resolve, view } = taskCard();
     render(view);
-    fireEvent.click(screen.getByTestId('acp-permission-allow'), { detail: 2 });
+    fireEvent.click(screen.getByTestId('talk-permission-allow'), { detail: 2 });
     expect(resolve).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId('acp-permission-allow'), { detail: 1 });
+    fireEvent.click(screen.getByTestId('talk-permission-allow'), { detail: 1 });
     expect(resolve).toHaveBeenCalledOnce();
   });
 
   it('opens the task review on its title, never on an answer', () => {
     const { view } = taskCard();
     render(view);
-    expect(document.activeElement).toBe(document.getElementById('acp-permission-title'));
-    for (const id of ['acp-permission-allow', 'acp-permission-reject', 'task-review-correct', 'task-review-defer']) {
+    expect(document.activeElement).toBe(document.getElementById('talk-permission-title'));
+    for (const id of ['talk-permission-allow', 'talk-permission-reject', 'task-review-correct', 'task-review-defer']) {
       expect(document.activeElement).not.toBe(screen.queryByTestId(id));
     }
   });
@@ -256,7 +256,7 @@ describe('task-bound meaning review: execution permission and meaning judgment a
     render(view);
     fireEvent.click(screen.getByTestId('task-review-depth-compare'));
     const compare = screen.getByTestId('task-review-compare');
-    const taskReview = koMessages.acpChat.permission.taskReview;
+    const taskReview = koMessages.agentTalk.permission.taskReview;
 
     expect(compare).toHaveTextContent(taskReview.beforeUnavailable);
     expect(compare.textContent!.split(taskReview.beforeUnavailable).length - 1).toBe(1);
@@ -269,9 +269,9 @@ describe('task-bound meaning review: execution permission and meaning judgment a
     const { view } = taskCard();
     render(view);
     fireEvent.click(screen.getByTestId('task-review-depth-details'));
-    expect(screen.getByTestId('acp-ontology-change-review')).toBeVisible();
+    expect(screen.getByTestId('talk-ontology-change-review')).toBeVisible();
     const details = screen.getByTestId('task-review-details');
-    fireEvent.click(within(details).getByText(koMessages.acpChat.permission.taskReview.provenance));
+    fireEvent.click(within(details).getByText(koMessages.agentTalk.permission.taskReview.provenance));
     const requestId = within(details).getByText('0');
     expect(requestId).toHaveAttribute('data-request-id-type', 'number');
     expect(details).toHaveTextContent('expected_mtime');
@@ -282,7 +282,7 @@ describe('task-bound meaning review: execution permission and meaning judgment a
     render(view);
     fireEvent.click(screen.getByTestId('task-review-depth-details'));
     const details = screen.getByTestId('task-review-details');
-    fireEvent.click(within(details).getByText(koMessages.acpChat.permission.taskReview.provenance));
+    fireEvent.click(within(details).getByText(koMessages.agentTalk.permission.taskReview.provenance));
 
     const row = within(details).getByText('expected_mtime').nextElementSibling!;
 
@@ -302,14 +302,14 @@ describe('task-bound meaning review: execution permission and meaning judgment a
         `the ${authority} row could only say unknown here, so it is not drawn`,
       ).toBeNull();
     }
-    expect(screen.getByTestId('acp-permission-card').textContent).not.toContain(KO.taskReview.authority.unknown);
+    expect(screen.getByTestId('talk-permission-card').textContent).not.toContain(KO.taskReview.authority.unknown);
     const effect = screen.getByTestId('task-review-allow-scope');
     expect(effect).toHaveTextContent(KO.taskReview.allowEffectNamed.replace('{name}', 'refund'));
     for (const word of ['의미', '코드 검증', '머지', '배포']) {
       expect(effect.textContent, `${word} is no longer said anywhere`).toContain(word);
     }
 
-    fireEvent.click(screen.getByTestId('acp-permission-allow'));
+    fireEvent.click(screen.getByTestId('talk-permission-allow'));
     expect(resolve).toHaveBeenCalledWith('allow');
     expect(screen.queryByText(/승인됨|검증됨|배포됨/)).not.toBeInTheDocument();
   });
@@ -350,10 +350,10 @@ describe('task-bound meaning review: execution permission and meaning judgment a
     fireEvent.click(screen.getByTestId('task-review-accept-meaning'));
     expect(markMeaningAccepted).toHaveBeenCalledWith({ acknowledgeFullScope: true });
     expect(resolve).not.toHaveBeenCalled();
-    expect(screen.getByTestId('acp-permission-allow')).toBeDisabled();
-    expect(screen.getByTestId('acp-permission-reject')).not.toBeDisabled();
+    expect(screen.getByTestId('talk-permission-allow')).toBeDisabled();
+    expect(screen.getByTestId('talk-permission-reject')).not.toBeDisabled();
     finish(true);
-    await waitFor(() => expect(screen.getByTestId('acp-permission-allow')).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByTestId('talk-permission-allow')).not.toBeDisabled());
   });
 
   it('blocks allow while evidence loads and keeps reject available', () => {
@@ -365,8 +365,8 @@ describe('task-bound meaning review: execution permission and meaning judgment a
       markMeaningAccepted: vi.fn(async () => false),
     };
     render(taskCard(vi.fn(), loading).view);
-    expect(screen.getByTestId('acp-permission-allow')).toBeDisabled();
-    expect(screen.getByTestId('acp-permission-reject')).not.toBeDisabled();
+    expect(screen.getByTestId('talk-permission-allow')).toBeDisabled();
+    expect(screen.getByTestId('talk-permission-reject')).not.toBeDisabled();
     expect(screen.queryByTestId('task-review-authority-meaning')).toBeNull();
   });
 
@@ -382,8 +382,8 @@ describe('task-bound meaning review: execution permission and meaning judgment a
     const warning = screen.getByTestId('task-review-root-mismatch');
     expect(warning).toHaveTextContent('/other-vault');
     expect(warning).toHaveTextContent('/vault');
-    expect(screen.getByTestId('acp-permission-allow')).toBeDisabled();
-    expect(screen.getByTestId('acp-permission-reject')).not.toBeDisabled();
+    expect(screen.getByTestId('talk-permission-allow')).toBeDisabled();
+    expect(screen.getByTestId('talk-permission-reject')).not.toBeDisabled();
     fireEvent.click(screen.getByTestId('task-review-depth-details'));
     expect(screen.queryByTestId('task-review-accept-meaning')).not.toBeInTheDocument();
   });
@@ -413,7 +413,7 @@ describe('when the vault server asks for itself, the card shows its sentence as 
   function consentCard() {
     return (
       <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
-        <AcpPermissionCard
+        <TalkPermissionCard
           pending={{
             request: {
               title: ASK,
@@ -437,27 +437,27 @@ describe('when the vault server asks for itself, the card shows its sentence as 
 
   it('sets the question in a readable size and does not say unknown twice', () => {
     render(consentCard());
-    expect(screen.getByTestId('acp-permission-ask').textContent).toBe(ASK);
+    expect(screen.getByTestId('talk-permission-ask').textContent).toBe(ASK);
     expect(
-      screen.queryByTestId('acp-permission-intent'),
+      screen.queryByTestId('talk-permission-intent'),
       '문장을 아는데도 「무엇을 하려는지 알 수 없어요」를 또 적었다',
     ).toBeNull();
-    const text = screen.getByTestId('acp-permission-card').textContent ?? '';
+    const text = screen.getByTestId('talk-permission-card').textContent ?? '';
     expect(text).not.toContain(KO.unknownTarget);
     expect(text).not.toContain(KO.intent.unknown);
   });
 
   it('does not claim to touch anything outside the folder, because this is a change inside the chosen folder', () => {
     render(consentCard());
-    const text = screen.getByTestId('acp-permission-card').textContent ?? '';
+    const text = screen.getByTestId('talk-permission-card').textContent ?? '';
     expect(text).toContain(KO.consentTitle);
     expect(text).not.toContain(KO.title);
   });
 
   it('an ordinary tool call still says what it is about to do, as before', () => {
     render(card('delete'));
-    expect(screen.getByTestId('acp-permission-intent').dataset.intent).toBe('delete');
-    expect(screen.queryByTestId('acp-permission-ask')).toBeNull();
+    expect(screen.getByTestId('talk-permission-intent').dataset.intent).toBe('delete');
+    expect(screen.queryByTestId('talk-permission-ask')).toBeNull();
   });
 });
 
@@ -466,29 +466,29 @@ describe('permission card: speaks differently inside my project and somewhere en
 
   it('says so when it is inside my project', () => {
     render(card('read', '/Users/dana/my-product/src/orders.ts', [], VAULT));
-    expect(screen.getByText(koMessages.acpChat.permission.insideProjectTitle)).toBeInTheDocument();
+    expect(screen.getByText(koMessages.agentTalk.permission.insideProjectTitle)).toBeInTheDocument();
     // Saying it is fine inside the warning colour would teach nobody to trust that colour.
-    expect(screen.getByTestId('acp-permission-card').className).not.toContain('amber');
+    expect(screen.getByTestId('talk-permission-card').className).not.toContain('amber');
   });
 
   it('a write inside the open folder itself says so — not "code in your project" (live turn, 2026-09-06)', () => {
     render(card('edit', `${VAULT}/wiki/plan.md`, [], VAULT));
-    expect(screen.getByText(koMessages.acpChat.permission.insideFolderTitle)).toBeInTheDocument();
-    expect(screen.queryByText(koMessages.acpChat.permission.insideProjectTitle)).toBeNull();
+    expect(screen.getByText(koMessages.agentTalk.permission.insideFolderTitle)).toBeInTheDocument();
+    expect(screen.queryByText(koMessages.agentTalk.permission.insideProjectTitle)).toBeNull();
 
-    expect(screen.getByTestId('acp-permission-card').className).not.toContain('amber');
+    expect(screen.getByTestId('talk-permission-card').className).not.toContain('amber');
   });
 
   /** The card of a request as the agent sends it. */
   const asked = ({ toolCall }: { toolCall: Parameters<typeof requestOf>[0] }) => (
     <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
-      <AcpPermissionCard pending={{ request: requestOf(toolCall), resolve: vi.fn() }} vaultPath={VAULT} />
+      <TalkPermissionCard pending={{ request: requestOf(toolCall), resolve: vi.fn() }} vaultPath={VAULT} />
     </IntlProvider>
   );
 
   const statedCard = (statedPaths: string[]) => (
     <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
-      <AcpPermissionCard
+      <TalkPermissionCard
         pending={{
           request: {
             title: 'Edit files', toolCallId: 'patch-1', toolName: 'Edit files', toolKind: 'edit', filePath: null,
@@ -505,15 +505,15 @@ describe('permission card: speaks differently inside my project and somewhere en
   it('names every file an edit states in its locations and says the folder when all are in it', () => {
     render(statedCard([`${VAULT}/wiki/a.md`, `${VAULT}/wiki/b.md`]));
     // The list is the agent's own, so the title reports it and the agent's name for the request stays in view.
-    expect(screen.getByText(koMessages.acpChat.permission.statedInsideFolderTitle)).toBeInTheDocument();
-    expect(screen.queryByText(koMessages.acpChat.permission.insideFolderTitle)).toBeNull();
-    expect(screen.getByTestId('acp-permission-stated-title')).toHaveTextContent('Edit files');
-    expect(screen.getAllByTestId('acp-permission-path').map((node) => node.textContent)).toEqual([`${VAULT}/wiki/a.md`, `${VAULT}/wiki/b.md`]);
+    expect(screen.getByText(koMessages.agentTalk.permission.statedInsideFolderTitle)).toBeInTheDocument();
+    expect(screen.queryByText(koMessages.agentTalk.permission.insideFolderTitle)).toBeNull();
+    expect(screen.getByTestId('talk-permission-stated-title')).toHaveTextContent('Edit files');
+    expect(screen.getAllByTestId('talk-permission-path').map((node) => node.textContent)).toEqual([`${VAULT}/wiki/a.md`, `${VAULT}/wiki/b.md`]);
   });
 
   it('keeps the warning when one stated file is outside the folder and the project', () => {
     render(statedCard([`${VAULT}/wiki/a.md`, '/etc/hosts']));
-    expect(screen.getByText(koMessages.acpChat.permission.title)).toBeInTheDocument();
+    expect(screen.getByText(koMessages.agentTalk.permission.title)).toBeInTheDocument();
   });
 
   it('an edit that names no file says so instead of claiming to know it reaches outside the folder', () => {
@@ -522,20 +522,20 @@ describe('permission card: speaks differently inside my project and somewhere en
     expect(screen.getByText(/^허용하면 이 폴더 밖의 파일이 바뀔 수도 있어요/)).toBeInTheDocument();
     expect(screen.queryByText(KO.title)).toBeNull();
     expect(screen.getByText('Edit files')).toBeInTheDocument();
-    expect(screen.getByTestId('acp-permission-card').className).toContain('amber');
+    expect(screen.getByTestId('talk-permission-card').className).toContain('amber');
   });
 
   it('somewhere truly different keeps the old warning, the side that needs attention', () => {
     render(card('read', '/Users/dana/.ssh/id_rsa', [], VAULT));
-    expect(screen.getByText(koMessages.acpChat.permission.title)).toBeInTheDocument();
-    expect(screen.getByTestId('acp-permission-card').className).toContain('amber');
+    expect(screen.getByText(koMessages.agentTalk.permission.title)).toBeInTheDocument();
+    expect(screen.getByTestId('talk-permission-card').className).toContain('amber');
   });
 
   it('a command with no path says it runs a command, not that it reaches outside the folder', () => {
     render(card('execute', null, [], VAULT));
     expect(screen.getByText(KO.commandTitle)).toBeInTheDocument();
     expect(screen.queryByText(KO.title)).toBeNull();
-    expect(screen.getByTestId('acp-permission-card').className).toContain('amber');
+    expect(screen.getByTestId('talk-permission-card').className).toContain('amber');
   });
 
   it.each([
@@ -545,12 +545,12 @@ describe('permission card: speaks differently inside my project and somewhere en
   ])('shows the whole command under a short title when the request carries %s', (_name, command, shown) => {
     render(asked({ toolCall: { kind: 'execute', title: "Read file 'a.md'", rawInput: { command } } }));
     expect(screen.getByText("Read file 'a.md'")).toBeInTheDocument();
-    expect(screen.getByTestId('acp-permission-command').textContent).toBe(shown);
+    expect(screen.getByTestId('talk-permission-command').textContent).toBe(shown);
   });
 
   const shownCommand = (toolCall: { title?: string; rawInput: Record<string, unknown> }) => {
     render(asked({ toolCall: { kind: 'execute', title: 'Run command', ...toolCall } }));
-    return screen.getByTestId('acp-permission-command');
+    return screen.getByTestId('talk-permission-command');
   };
 
   it('counts blank lines and long blank stretches instead of drawing them, so nothing is pushed out of sight', () => {
@@ -567,7 +567,7 @@ describe('permission card: speaks differently inside my project and somewhere en
   it('spells out letters that draw as nothing, in the command and in the title above it', () => {
     expect(shownCommand({ title: 'Read\u3164 \u202Efile', rawInput: { command: 'a\u3164\u115F\u1160\uFFA0\u2800\u034Fb' } }).textContent)
       .toBe(String.raw`a\u{3164}\u{115f}\u{1160}\u{ffa0}\u{2800}\u{34f}b`);
-    const title = screen.getByTestId('acp-permission-request-title');
+    const title = screen.getByTestId('talk-permission-request-title');
     expect(title).toHaveTextContent(String.raw`Read\u{3164} \u{202e}file`);
     // A long title is cut, so it cannot push the command away.
     expect(title.className).toContain('line-clamp-2');
@@ -584,7 +584,7 @@ describe('permission card: speaks differently inside my project and somewhere en
     shownCommand({ rawInput: {
       command: 'git', args: ['push', '--force'], cwd: '/tmp', note: 'a\ncwd: /safe', description: { x: 1 }, timeout: 5,
     } });
-    expect(screen.getAllByTestId('acp-permission-argument').map((node) => node.textContent))
+    expect(screen.getAllByTestId('talk-permission-argument').map((node) => node.textContent))
       .toEqual(['args: ["push","--force"]', 'cwd: /tmp', String.raw`note: "a\ncwd: /safe"`, 'description: {"x":1}']);
   });
 
@@ -597,7 +597,7 @@ describe('permission card: speaks differently inside my project and somewhere en
     render(asked({ toolCall: { kind: 'other', title: 'Skill', rawInput: { skill: 'tidy' } } }));
     expect(screen.getByText(KO.toolTitle)).toBeInTheDocument();
     expect(screen.queryByText(KO.title)).toBeNull();
-    expect(screen.getByTestId('acp-permission-card').className).toContain('amber');
+    expect(screen.getByTestId('talk-permission-card').className).toContain('amber');
   });
 
   it('a command that names a path outside the folder keeps the old warning', () => {
@@ -613,7 +613,7 @@ describe('ontology write: a card a person reads in eight sentences', () => {
     'capabilities/contextual-editing',
     'capabilities/mcp-server',
     'capabilities/topology-map',
-    'elements/acp-permission-card',
+    'elements/talk-permission-card',
     'elements/ontology-change-review',
     'elements/vault-session',
   ];
@@ -624,7 +624,7 @@ describe('ontology write: a card a person reads in eight sentences', () => {
   function writeCard() {
     return (
       <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
-        <AcpPermissionCard
+        <TalkPermissionCard
           pending={{
             request: {
               title: 'mcp__atlas-vault__patch_concept',
@@ -652,7 +652,7 @@ describe('ontology write: a card a person reads in eight sentences', () => {
   it('the title says which document gets how many of what', () => {
     render(writeCard());
     expect(
-      document.getElementById('acp-permission-title')?.textContent,
+      document.getElementById('talk-permission-title')?.textContent,
       '제목이 모든 요청에 똑같이 참이면 아무것도 답해 주지 않는다',
     ).toBe('ontology-atlas 문서에 관계 이유 8개를 추가해요');
   });
@@ -664,7 +664,7 @@ describe('ontology write: a card a person reads in eight sentences', () => {
     expect(rows[0]).toHaveTextContent('domains/graph-modeling');
     expect(rows[7]).toHaveTextContent('elements/vault-session 와 이어지는 이유 8.');
 
-    const text = screen.getByTestId('acp-permission-card').textContent ?? '';
+    const text = screen.getByTestId('talk-permission-card').textContent ?? '';
     expect(text, 'decoding braces and quotes by eye turns a decision into deciphering').not.toContain('{"');
 
     expect(screen.getByText('projects/ontology-atlas')).toBeInTheDocument();
@@ -672,10 +672,10 @@ describe('ontology write: a card a person reads in eight sentences', () => {
 
   it('the two answer buttons stay outside the scroll area even for a long change', () => {
     render(writeCard());
-    const card = screen.getByTestId('acp-permission-card');
-    const scroller = screen.getByTestId('acp-permission-body-scroll');
-    const reject = screen.getByTestId('acp-permission-reject');
-    const allow = screen.getByTestId('acp-permission-allow');
+    const card = screen.getByTestId('talk-permission-card');
+    const scroller = screen.getByTestId('talk-permission-body-scroll');
+    const reject = screen.getByTestId('talk-permission-reject');
+    const allow = screen.getByTestId('talk-permission-allow');
 
     expect(scroller.className).toContain('overflow-y-auto');
     expect(scroller.contains(screen.getAllByTestId('ontology-change-review-entry-row')[0])).toBe(true);
@@ -703,7 +703,7 @@ describe('where the focus is when a card comes', () => {
     const { rerender } = render(beside(false, ''));
     screen.getByLabelText('메시지').focus();
     rerender(beside(true, ''));
-    expect(document.activeElement).toHaveAttribute('id', 'acp-permission-title');
+    expect(document.activeElement).toHaveAttribute('id', 'talk-permission-title');
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
@@ -726,7 +726,7 @@ describe('a one-field patch: the decision first, the evidence after', () => {
   } = {}) {
     render(
       <IntlProvider locale={locale} messages={locale === 'ko' ? koMessages : enMessages}>
-        <AcpPermissionCard
+        <TalkPermissionCard
           vaultPath="/vault"
           onRequestCorrection={onRequestCorrection}
           onDefer={onDefer}
@@ -765,7 +765,7 @@ describe('a one-field patch: the decision first, the evidence after', () => {
 
   it('shows the new name and its document in the summary and draws no empty row', () => {
     titlePatch();
-    expect(document.getElementById('acp-permission-title')?.textContent).toBe('probe-delivery 문서의 이름 항목을 수정해요');
+    expect(document.getElementById('talk-permission-title')?.textContent).toBe('probe-delivery 문서의 이름 항목을 수정해요');
     expect(screen.getByTestId('task-review-scope')).toHaveTextContent('capabilities/probe-delivery');
     const value = screen.getByTestId('task-review-value');
     expect(value.getAttribute('data-field-key')).toBe('title');
@@ -774,7 +774,7 @@ describe('a one-field patch: the decision first, the evidence after', () => {
     expect(screen.getByTestId('task-review-coverage')).toHaveTextContent(KO.taskReview.detailsPointer);
     expect(screen.queryByTestId('task-review-action-scope')).toBeNull();
     expect(screen.queryByTestId('task-review-authority-meaning')).toBeNull();
-    const text = screen.getByTestId('acp-permission-card').textContent ?? '';
+    const text = screen.getByTestId('talk-permission-card').textContent ?? '';
     expect(text).not.toContain(KO.taskReview.authority.unknown);
     expect(text).not.toContain('동작 범위');
     expect(screen.getByTestId('task-review-allow-scope')).toHaveTextContent(KO.taskReview.allowEffectNamed.replace('{name}', 'probe-delivery'));
@@ -794,8 +794,8 @@ describe('a one-field patch: the decision first, the evidence after', () => {
 
   it('pairs No thanks with Allow once at one size, with the rarer answers as smaller buttons above', () => {
     titlePatch();
-    const reject = screen.getByTestId('acp-permission-reject');
-    const allow = screen.getByTestId('acp-permission-allow');
+    const reject = screen.getByTestId('talk-permission-reject');
+    const allow = screen.getByTestId('talk-permission-allow');
     const correct = screen.getByTestId('task-review-correct');
     const defer = screen.getByTestId('task-review-defer');
     for (const main of [reject, allow]) {
@@ -813,10 +813,10 @@ describe('a one-field patch: the decision first, the evidence after', () => {
     expect([reject, correct, defer].filter((button) => button.className.includes('bg-[color:var(--color-indigo-brand)]'))).toHaveLength(0);
     expect(reject.parentElement).toBe(allow.parentElement);
     expect(correct.parentElement).toBe(defer.parentElement);
-    const order = [...screen.getByTestId('acp-permission-card').querySelectorAll('button[data-testid]')]
+    const order = [...screen.getByTestId('talk-permission-card').querySelectorAll('button[data-testid]')]
       .map((button) => button.getAttribute('data-testid'))
-      .filter((id) => ['task-review-correct', 'task-review-defer', 'acp-permission-reject', 'acp-permission-allow'].includes(id ?? ''));
-    expect(order).toEqual(['task-review-correct', 'task-review-defer', 'acp-permission-reject', 'acp-permission-allow']);
+      .filter((id) => ['task-review-correct', 'task-review-defer', 'talk-permission-reject', 'talk-permission-allow'].includes(id ?? ''));
+    expect(order).toEqual(['task-review-correct', 'task-review-defer', 'talk-permission-reject', 'talk-permission-allow']);
     expect(document.getElementById(correct.getAttribute('aria-describedby') ?? '')).toHaveTextContent(KO.taskReview.correctEffect);
     expect(document.getElementById(defer.getAttribute('aria-describedby') ?? '')).toHaveTextContent(KO.taskReview.deferEffect);
     expect(document.getElementById(allow.getAttribute('aria-describedby') ?? '')).toHaveTextContent(KO.taskReview.allowEffectNamed.replace('{name}', 'probe-delivery'));
@@ -825,16 +825,16 @@ describe('a one-field patch: the decision first, the evidence after', () => {
   it('draws a decline as done, not as danger', async () => {
     const resolve = vi.fn();
     titlePatch({ resolve });
-    fireEvent.click(screen.getByTestId('acp-permission-reject'));
+    fireEvent.click(screen.getByTestId('talk-permission-reject'));
     expect(resolve).toHaveBeenCalledWith('reject');
-    const receipt = await screen.findByTestId('acp-permission-answered');
+    const receipt = await screen.findByTestId('talk-permission-answered');
     await waitFor(() => expect(receipt).toHaveAttribute('data-feedback', 'done'));
     expect(receipt).toHaveAttribute('data-answer', 'reject');
     expect(receipt.querySelector('[data-feedback-glyph="done"]')).not.toBeNull();
     expect(receipt).toHaveTextContent(KO.answered.rejectNamed.replace('{name}', 'probe-delivery'));
-    expect(screen.getByTestId('acp-permission-card')).toHaveAttribute('inert');
+    expect(screen.getByTestId('talk-permission-card')).toHaveAttribute('inert');
     expect(screen.getByRole('status')).toHaveTextContent(KO.answered.rejectNamed.replace('{name}', 'probe-delivery'));
-    const row = screen.getByTestId('acp-permission-allow').parentElement!;
+    const row = screen.getByTestId('talk-permission-allow').parentElement!;
     expect(row).toHaveAttribute('aria-hidden', 'true');
     expect(row.className).toContain('map-overlay-out');
     expect(row.className).toContain('row-start-1');
@@ -848,12 +848,12 @@ describe('a one-field patch: the decision first, the evidence after', () => {
     vi.useFakeTimers();
     try {
       titlePatch();
-      fireEvent.click(screen.getByTestId('acp-permission-reject'));
-      expect(screen.queryByTestId('acp-permission-answered')).toBeNull();
+      fireEvent.click(screen.getByTestId('talk-permission-reject'));
+      expect(screen.queryByTestId('talk-permission-answered')).toBeNull();
       act(() => { vi.advanceTimersByTime(EXIT_WINDOW_MS); });
-      expect(screen.queryByTestId('acp-permission-answered')).toBeNull();
+      expect(screen.queryByTestId('talk-permission-answered')).toBeNull();
       act(() => { vi.advanceTimersByTime(EXIT_WINDOW_MS); });
-      expect(screen.getByTestId('acp-permission-answered')).toHaveAttribute('data-feedback', 'done');
+      expect(screen.getByTestId('talk-permission-answered')).toHaveAttribute('data-feedback', 'done');
     } finally {
       vi.useRealTimers();
     }
@@ -864,24 +864,24 @@ describe('a one-field patch: the decision first, the evidence after', () => {
       throw new Error('transport closed');
     });
     titlePatch({ resolve });
-    fireEvent.click(screen.getByTestId('acp-permission-allow'));
-    const receipt = await screen.findByTestId('acp-permission-answered');
+    fireEvent.click(screen.getByTestId('talk-permission-allow'));
+    const receipt = await screen.findByTestId('talk-permission-answered');
     await waitFor(() => expect(receipt).toHaveAttribute('data-feedback', 'failed'));
     expect(receipt).toHaveTextContent(KO.answered.failed);
-    expect(screen.getByTestId('acp-permission-card')).not.toHaveAttribute('inert');
-    expect(screen.getByTestId('acp-permission-allow')).toBeInTheDocument();
-    expect(screen.getByTestId('acp-permission-reject')).toBeInTheDocument();
+    expect(screen.getByTestId('talk-permission-card')).not.toHaveAttribute('inert');
+    expect(screen.getByTestId('talk-permission-allow')).toBeInTheDocument();
+    expect(screen.getByTestId('talk-permission-reject')).toBeInTheDocument();
   });
 
   it('keeps a failed answer failed after the feedback dwell, never turning it into a receipt', () => {
     vi.useFakeTimers();
     try {
       titlePatch({ resolve: vi.fn(() => { throw new Error('transport closed'); }) });
-      fireEvent.click(screen.getByTestId('acp-permission-allow'));
+      fireEvent.click(screen.getByTestId('talk-permission-allow'));
       act(() => { vi.advanceTimersByTime(1_600); });
-      const card = screen.getByTestId('acp-permission-card');
+      const card = screen.getByTestId('talk-permission-card');
       expect(card).not.toHaveAttribute('inert');
-      expect(screen.getByTestId('acp-permission-answered')).toHaveAttribute('data-feedback', 'failed');
+      expect(screen.getByTestId('talk-permission-answered')).toHaveAttribute('data-feedback', 'failed');
       expect(card.textContent).toContain(KO.answered.failed);
       expect(card.textContent).not.toContain(KO.answered.allowNamed.replace('{name}', 'probe-delivery'));
       expect(screen.getByRole('status')).toHaveTextContent(KO.answered.failed);
@@ -921,7 +921,7 @@ describe('a one-field patch: the decision first, the evidence after', () => {
 
   it('says the same facts in the same places in English', () => {
     titlePatch({ locale: 'en' });
-    expect(document.getElementById('acp-permission-title')?.textContent).toBe('Changes the name of probe-delivery');
+    expect(document.getElementById('talk-permission-title')?.textContent).toBe('Changes the name of probe-delivery');
     expect(screen.getByTestId('task-review-value')).toHaveTextContent('Probe delivery pipeline');
     expect(screen.getByTestId('task-review-allow-scope')).toHaveTextContent('Runs this one write to “probe-delivery”.');
     expect(screen.getByTestId('task-review-task-toggle')).toHaveTextContent('Show the remaining 4 lines');
@@ -933,7 +933,7 @@ describe('permission card: one answer per ask', () => {
     const resolve = vi.fn();
     render(
       <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
-        <AcpPermissionCard
+        <TalkPermissionCard
           pending={{
             request: {
               title: '무언가',
@@ -954,8 +954,8 @@ describe('permission card: one answer per ask', () => {
         />
       </IntlProvider>,
     );
-    fireEvent.click(screen.getByTestId('acp-permission-allow'));
-    fireEvent.click(screen.getByTestId('acp-permission-reject'));
+    fireEvent.click(screen.getByTestId('talk-permission-allow'));
+    fireEvent.click(screen.getByTestId('talk-permission-reject'));
     expect(resolve).toHaveBeenCalledTimes(1);
     expect(resolve).toHaveBeenCalledWith('allow');
   });
@@ -965,7 +965,7 @@ describe('what an edit would change', () => {
   const edit = (toolCall: { rawInput: Record<string, unknown> }) => {
     render(
       <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
-        <AcpPermissionCard pending={{ request: requestOf({ kind: 'edit', title: 'Edit', ...toolCall }), resolve: vi.fn() }} vaultPath="/Users/dana/my-product/atlas" />
+        <TalkPermissionCard pending={{ request: requestOf({ kind: 'edit', title: 'Edit', ...toolCall }), resolve: vi.fn() }} vaultPath="/Users/dana/my-product/atlas" />
       </IntlProvider>,
     );
   };
@@ -974,16 +974,16 @@ describe('what an edit would change', () => {
   it('shows the lines it replaces and the lines it puts there, under a title that says it changes code', () => {
     edit({ rawInput: { file_path, old_string: 'const fee = 1;', new_string: 'const fee = 2;' } });
     expect(screen.getByText(KO.changeInsideProjectTitle)).toBeInTheDocument();
-    expect([...screen.getByTestId('acp-permission-change').querySelectorAll('[data-line]')].map((row) => row.getAttribute('data-line')))
+    expect([...screen.getByTestId('talk-permission-change').querySelectorAll('[data-line]')].map((row) => row.getAttribute('data-line')))
       .toEqual(['removed', 'added']);
-    expect(screen.getByTestId('acp-permission-change')).toHaveTextContent('const fee = 2;');
+    expect(screen.getByTestId('talk-permission-change')).toHaveTextContent('const fee = 2;');
   });
 
   it('says a write replaces the whole file, and says when the agent told no change', () => {
     edit({ rawInput: { file_path, content: 'all of it' } });
     expect(screen.getByText(KO.changeWholeFile)).toBeInTheDocument();
     edit({ rawInput: { file_path } });
-    expect(screen.getByTestId('acp-permission-change-untold')).toHaveTextContent(KO.changeUntold);
+    expect(screen.getByTestId('talk-permission-change-untold')).toHaveTextContent(KO.changeUntold);
   });
 
   it('says an empty write empties the file, never that nothing changes', () => {

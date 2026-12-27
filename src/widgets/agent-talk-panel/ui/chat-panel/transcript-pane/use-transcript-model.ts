@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { withoutErrorEcho } from '@/features/acp-session';
+import { withoutErrorEcho } from '@/features/agent-talk';
 
 import { groupEvents } from '../../group-events';
 import { chatMarkdownComponents } from '../../chat-markdown/chat-markdown-components';
@@ -54,7 +54,7 @@ export function useTranscriptModel({
   const transcriptItems = useMemo(() => groupEvents(withoutErrorEcho(events, error), vaultRoot), [events, error, vaultRoot]);
 
   // Stable renderers: a new function per render is a new component type, which remounts every row.
-  const t = useTranslations('acpChat');
+  const t = useTranslations('agentTalk');
   const copyLabel = t('codeCopy');
   const copiedLabel = t('codeCopied');
   const markdownComponents = useMemo(

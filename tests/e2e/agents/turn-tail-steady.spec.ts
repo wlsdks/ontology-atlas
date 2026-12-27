@@ -21,11 +21,11 @@ async function openDockWithTurn(page: Page): Promise<LibraryWorkHarness> {
   await page.goto('/en/library/?guides=off&e2e=1');
   await openWikiPlace(page);
   await page.getByTestId('moru').click();
-  const chat = page.getByTestId('acp-chat-panel');
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  const chat = page.getByTestId('agent-talk-panel');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   await chat.getByRole('textbox').fill('Walk me through the whole compile.');
-  await page.getByTestId('acp-chat-send').click();
-  await expect(page.getByTestId('acp-turn-tail')).toHaveAttribute('data-tail', 'live');
+  await page.getByTestId('talk-send').click();
+  await expect(page.getByTestId('talk-turn-tail')).toHaveAttribute('data-tail', 'live');
   return harness;
 }
 
@@ -33,11 +33,11 @@ async function openDockWithTurn(page: Page): Promise<LibraryWorkHarness> {
 const sampleEveryFrame = (page: Page) => page.evaluate(() => {
   const probe = { tops: [] as number[], tails: [] as number[], running: true };
   Object.assign(window, { __tailProbe: probe });
-  const first = document.querySelector('[data-testid="acp-chat-transcript"] [data-acp-entry="agent"] li');
+  const first = document.querySelector('[data-testid="talk-transcript"] [data-talk-entry="agent"] li');
   const sample = () => {
     if (!probe.running) return;
     probe.tops.push(first?.getBoundingClientRect().top ?? Number.NaN);
-    probe.tails.push(document.querySelector('[data-testid="acp-turn-tail"]')?.getBoundingClientRect().height ?? 0);
+    probe.tails.push(document.querySelector('[data-testid="talk-turn-tail"]')?.getBoundingClientRect().height ?? 0);
     requestAnimationFrame(sample);
   };
   requestAnimationFrame(sample);
@@ -45,8 +45,8 @@ const sampleEveryFrame = (page: Page) => page.evaluate(() => {
 
 test('the last line comes and goes through a whole turn without pushing the answer down', async ({ page }) => {
   const harness = await openDockWithTurn(page);
-  const tail = page.getByTestId('acp-turn-tail');
-  const transcript = page.getByTestId('acp-chat-transcript');
+  const tail = page.getByTestId('talk-turn-tail');
+  const transcript = page.getByTestId('talk-transcript');
 
   await harness.stream(page, lines(1, 40), { perSecond: 60 });
   await expect(transcript.getByText('Line 40:')).toBeVisible();
@@ -63,7 +63,7 @@ test('the last line comes and goes through a whole turn without pushing the answ
   await test.step('an open call is the live line itself', async () => {
     const read = { toolCallId: 'read-one', title: 'mcp__atlas-vault__read_source', kind: 'read', rawInput: { file_path: 'sources/architecture.docx' } };
     await harness.tool(page, { ...read, status: 'in_progress' });
-    await expect(page.locator('[data-acp-entry="tool"][data-tool-phase="running"]')).toBeVisible();
+    await expect(page.locator('[data-talk-entry="tool"][data-tool-phase="running"]')).toBeVisible();
     await expect(tail).toHaveAttribute('data-tail', 'blank');
     await harness.tool(page, { ...read, status: 'completed' });
     await expect(tail).toHaveAttribute('data-tail', 'live');

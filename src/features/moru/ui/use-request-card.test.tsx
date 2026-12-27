@@ -80,7 +80,7 @@ describe('his waiting card', () => {
   it('is held by the focus inside it', () => {
     const { page } = stand(asks());
     standsItsTime();
-    act(() => screen.getByText(en.acpChat.permission.reject).focus());
+    act(() => screen.getByText(en.agentTalk.permission.reject).focus());
     fireEvent.wheel(page);
     expect(isUp()).toBe(true);
   });
@@ -115,7 +115,7 @@ describe('his waiting card', () => {
     fireEvent.keyUp(him, { key: 'Tab' });
     expect(isUp()).toBe(true);
     const buttons = [...screen.getByTestId('moru-request').querySelectorAll('button')];
-    expect(buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual([en.acpChat.permission.reject, en.acpChat.permission.allowOnce, en.moru.ask.putAway]);
+    expect(buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual([en.agentTalk.permission.reject, en.agentTalk.permission.allowOnce, en.moru.ask.putAway]);
     act(() => buttons[0]!.focus());
     wait(1_000);
     fireEvent.keyDown(buttons[0]!, { key: 'Escape' });

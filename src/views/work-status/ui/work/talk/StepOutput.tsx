@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { spelledOut } from '@/features/acp-session';
+import { spelledOut } from '@/features/agent-talk';
 import type { KeptDetail, OutputShows, Step } from '@/shared/contract/task-asks';
 import { call } from '@/shared/lib/atlas-client/call';
 import { cn } from '@/shared/lib/cn';

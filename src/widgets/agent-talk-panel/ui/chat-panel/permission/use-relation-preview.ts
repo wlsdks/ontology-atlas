@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { buildOntologyChangeSet, type OntologyChangeSet } from '@/entities/knowledge-graph';
 
-import type { AcpOntologyRelationPreview, SessionState } from '../chat-panel-props';
+import type { TalkOntologyRelationPreview, SessionState } from '../chat-panel-props';
 
 function relationPreviewForChangeSet(
   changeSet: OntologyChangeSet | null,
-  phase: AcpOntologyRelationPreview['phase'],
+  phase: TalkOntologyRelationPreview['phase'],
   itemIndex = 0,
-): AcpOntologyRelationPreview | null {
+): TalkOntologyRelationPreview | null {
   const item = changeSet?.items[itemIndex];
   const relation = item?.relation;
   // A batch previews only the row selected in the card; drawing all would blur which line is judged.
@@ -35,7 +35,7 @@ export function useRelationPreview({
 }: {
   pending: SessionState['pending'];
   approvedOntologyWrite: SessionState['approvedOntologyWrite'];
-  onOntologyRelationPreviewChange?: (preview: AcpOntologyRelationPreview | null) => void;
+  onOntologyRelationPreviewChange?: (preview: TalkOntologyRelationPreview | null) => void;
 }) {
   const pendingChangeSet = useMemo(
     () =>

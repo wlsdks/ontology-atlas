@@ -3,7 +3,7 @@ import type { ChatWaitAnswer } from '@/shared/lib/agent-chat/chat-wait-answer';
 import type { PendingPermission } from './ask-permission';
 import { permissionIntent, type PermissionIntent } from './permission-intent';
 import { widestPermissionLocality, type PermissionLocality } from './permission-locality';
-import type { AcpPermissionRequest } from './permission-request';
+import type { TalkPermissionRequest } from './permission-request';
 import { shellCommandOf } from './shell-command';
 
 /** What the permission card reads a request as: the card words itself by it, and Running answers by it. */
@@ -24,7 +24,7 @@ export interface PermissionShape {
   toolAlone: boolean;
 }
 
-export function permissionShapeOf(request: AcpPermissionRequest, vaultPath: string | null): PermissionShape {
+export function permissionShapeOf(request: TalkPermissionRequest, vaultPath: string | null): PermissionShape {
   const intent = permissionIntent(request.toolKind);
   const serverConsent =
     typeof request.toolCallId === 'string' &&
@@ -77,7 +77,7 @@ export type RunningChoice = 'allow_once' | 'reject_once';
  * The option a choice from Running selects: that request's own `allow_once`, or its `reject_once`,
  * else `null`, the refusal the card's Deny also sends.
  */
-export function runningOptionOf(request: AcpPermissionRequest, choice: RunningChoice): string | null {
+export function runningOptionOf(request: TalkPermissionRequest, choice: RunningChoice): string | null {
   if (choice === 'allow_once') {
     const allowOnce = request.options.find((option) => option.kind === 'allow_once');
     if (!allowOnce) throw new Error('This request offers no single allow.');
@@ -104,6 +104,6 @@ export function runningResponder(
 }
 
 /** The key a conversation publishes its open request under: its session, then the request's own id. */
-export function chatWaitKeyOf(request: AcpPermissionRequest, sessionId: string | null): string {
+export function chatWaitKeyOf(request: TalkPermissionRequest, sessionId: string | null): string {
   return `${request.sessionId ?? sessionId ?? 'starting'}:${request.requestId ?? request.toolCallId ?? 'open'}`;
 }

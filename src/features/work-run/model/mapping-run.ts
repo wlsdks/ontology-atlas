@@ -25,7 +25,7 @@ export interface MappingFigures extends Pick<NotMappedAreas, 'abilitiesUncovered
   share: MappedShare;
 }
 
-/** `usageLimit` is `readAcpTrouble(error).kind === 'limit'`, the classifier behind `acpChat.trouble.limit`. */
+/** `usageLimit` is `readTalkTrouble(error).kind === 'limit'`, the classifier behind `agentTalk.trouble.limit`. */
 export type MappingTurnOutcome = { kind: 'completed' } | { kind: 'cancelled' } | { kind: 'failed'; usageLimit: boolean };
 
 export interface MappingRequestEnd {

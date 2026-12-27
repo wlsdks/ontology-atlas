@@ -118,7 +118,7 @@ export function LocalCompileCard({
 
 /** Why it stopped and what to do, then what was saved before that; what the runner or the folder answered waits in Details. */
 function FailedCard({ session, t }: { session: LocalCompileSession; t: ReturnType<typeof useTranslations<"library">> }) {
-  const tFailure = useTranslations("acpChat.trouble");
+  const tFailure = useTranslations("agentTalk.trouble");
   const failureSentence = useFailureSentence();
   const { failure, refreshFailure } = session;
   const reason = compileFailureReason(failure, failureSentence, t);

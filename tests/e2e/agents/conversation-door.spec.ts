@@ -38,13 +38,13 @@ for (const screen of SCREENS) {
       await page.setViewportSize({ width, height: 900 });
       const harness = await screen.open(page);
       const frame = page.getByTestId(`${screen.dock}-frame`);
-      const chat = page.getByTestId(screen.dock).getByTestId('acp-chat-panel');
+      const chat = page.getByTestId(screen.dock).getByTestId('agent-talk-panel');
       await expect(him(page)).toBeVisible({ timeout: 30_000 });
       await expect(page.getByTestId(screen.door), 'he is the door').toHaveCount(0);
 
       await him(page).click();
       await expect(frame).toHaveAttribute('data-dock-state', 'open');
-      await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+      await expect(chat).toHaveAttribute('data-talk-status', 'ready');
       await waitForAnimationsDone(page.locator('body'));
       await expect(figures(page), 'one figure').toHaveCount(1);
       const head = (await page.getByTestId(screen.dock).getByTestId('talk-head').boundingBox())!;
@@ -57,7 +57,7 @@ for (const screen of SCREENS) {
       await expect(page.locator('[data-app-talk] [data-dock-frame="open"]'), 'no second conversation').toHaveCount(0);
 
       await chat.getByRole('textbox').fill('What does this folder hold?');
-      await page.getByTestId('acp-chat-send').click();
+      await page.getByTestId('talk-send').click();
       await expect.poll(() => prompts(page, harness)).toBe(1);
       await page.keyboard.press('ControlOrMeta+j');
       await expect(frame).toHaveAttribute('data-dock-state', 'put-away');
@@ -68,7 +68,7 @@ for (const screen of SCREENS) {
       await him(page).click();
       await expect(chat.getByText(ANSWER)).toBeInViewport();
       expect(await prompts(page, harness), 'opening it asks the agent nothing').toBe(1);
-      await page.getByTestId(screen.dock).getByTestId('acp-dock-close').click();
+      await page.getByTestId(screen.dock).getByTestId('talk-dock-close').click();
       await expect(him(page)).toBeFocused();
     });
   }
@@ -143,7 +143,7 @@ test('once he is off the screen the page has its own button again', async ({ pag
   await expect(door).toHaveText('Conversation');
   await door.click();
   await expect(door).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByTestId('project-agent-dock').getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+  await expect(page.getByTestId('project-agent-dock').getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready');
   await door.click();
   await expect(page.getByTestId('project-agent-dock-frame')).toHaveAttribute('data-dock-state', 'put-away');
   await expect(door).toBeFocused();

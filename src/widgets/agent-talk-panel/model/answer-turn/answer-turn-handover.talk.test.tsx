@@ -17,18 +17,18 @@ vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
   const isScreenOnShow = () => true;
   return { useIsScreenOnShow: () => isScreenOnShow };
 });
-vi.mock('../../ui/AcpChatPanelBody', async (original) => {
-  const real = await original<typeof import('../../ui/AcpChatPanelBody')>();
-  const AcpChatPanelBody: typeof real.AcpChatPanelBody = (props) => {
+vi.mock('../../ui/AgentTalkPanelBody', async (original) => {
+  const real = await original<typeof import('../../ui/AgentTalkPanelBody')>();
+  const AgentTalkPanelBody: typeof real.AgentTalkPanelBody = (props) => {
     const [broken, setBroken] = useState(false);
     const hasFolder = !props.folderBusy;
     useEffect(() => {
       if (hasFolder) body.crash = () => setBroken(true);
     }, [hasFolder]);
     if (broken) throw new Error('render crash');
-    return <real.AcpChatPanelBody {...props} />;
+    return <real.AgentTalkPanelBody {...props} />;
   };
-  return { ...real, AcpChatPanelBody };
+  return { ...real, AgentTalkPanelBody };
 });
 
 vi.mock('./question-answer', async (original) => {
@@ -50,8 +50,8 @@ vi.mock('@/entities/vault-session', async (original) => ({
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { workRuns } from '@/features/work-run';
 
-import { AcpChatPanel } from '../../ui/AcpChatPanel';
-import { AcpChatPanelKeeper } from '../../ui/AcpChatPanelKeeper';
+import { AgentTalkPanel } from '../../ui/AgentTalkPanel';
+import { AgentTalkPanelKeeper } from '../../ui/AgentTalkPanelKeeper';
 import { folderBusyFor, folderBusyOf, heldProps, keptHolder, keptPanels, type KeptPanel } from '../kept-panels';
 import { answerTurnKey } from './answer-turns';
 import { answerTurns } from './answer-turn-store';
@@ -75,9 +75,9 @@ function Review({ settled = true }: { settled?: boolean }) {
   const held = useUnverifiedConversation(ROOT);
   // eslint-disable-next-line react-hooks/globals -- the test presses from outside React
   conversation = held;
-  return <div data-testid="review"><AcpChatPanel {...held.dockProps} sessionEnabled={settled} /></div>;
+  return <div data-testid="review"><AgentTalkPanel {...held.dockProps} sessionEnabled={settled} /></div>;
 }
-const App = ({ children }: { children?: ReactNode }) => <StrictMode><AcpChatPanelKeeper />{children}</StrictMode>;
+const App = ({ children }: { children?: ReactNode }) => <StrictMode><AgentTalkPanelKeeper />{children}</StrictMode>;
 
 /** What a panel is told of the conversation it waits for. */
 const folderBusyOn = (panel: KeptPanel) => heldProps(panel.key, panel.props).folderBusy;
@@ -117,7 +117,7 @@ describe('the one conversation of Needs you and Unverified', () => {
     await waitFor(() => expect(prompts()).toHaveLength(1));
 
     view.rerender(<App><Review /></App>);
-    expect(screen.getByTestId('review').querySelector('[data-testid="acp-chat-panel"]')).not.toBeNull();
+    expect(screen.getByTestId('review').querySelector('[data-testid="agent-talk-panel"]')).not.toBeNull();
     await agentEnds();
     await waitFor(() => expect(turnOf(ASKED[0]!)).toMatchObject({ phase: 'settled', outcome: 'notWritten' }));
     expect(prompts()).toHaveLength(1);
@@ -171,12 +171,12 @@ describe('the one conversation of Needs you and Unverified', () => {
     act(() => keptPanels.reset());
     view.rerender(<App><Review /></App>);
     await agentConnects();
-    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+    await waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready'));
     expect(prompts()).toHaveLength(1);
   });
 
   describe('asked to show an earlier answer, over a parked conversation', () => {
-    const composer = () => screen.getByTestId('acp-chat-composer').querySelector('textarea')!;
+    const composer = () => screen.getByTestId('talk-composer').querySelector('textarea')!;
     const shown = () => claude.talk.did.shown;
     /** Two answers ran, each in a conversation of its own; the dock of the second was left with a line typed. */
     const parkSecond = async () => {
@@ -209,7 +209,7 @@ describe('the one conversation of Needs you and Unverified', () => {
       claude.wire.end = async (terminal) => { await new Promise<void>((resolve) => { end = resolve; }); await ends(terminal); };
       showFirst();
       view.rerender(<App><Review settled={false} /></App>);
-      expect(screen.getByTestId('acp-chat-panel'), 'the other conversation is still on screen').not.toHaveTextContent(ASKED[1]!);
+      expect(screen.getByTestId('agent-talk-panel'), 'the other conversation is still on screen').not.toHaveTextContent(ASKED[1]!);
       view.rerender(<App><Review /></App>);
       return { view, first, stopped: () => act(async () => { claude.wire.end = ends; end(); }) };
     };
@@ -218,7 +218,7 @@ describe('the one conversation of Needs you and Unverified', () => {
       const { first, stopped } = await moveBegins();
       await stopped();
       await waitFor(() => expect(shown()).toEqual([first]));
-      await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+      await waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready'));
       expect(composer()).toHaveValue('Half a thought');
       expect(prompts()).toHaveLength(2);
     });
@@ -292,13 +292,13 @@ describe('the one conversation of Needs you and Unverified', () => {
 
   it('ends no command that the map may have left running, and goes once the person ended it', async () => {
     const map = (
-      <AcpChatPanel keepKey="project:/vault:claude-acp" runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={ROOT} resumeLatest={false} />
+      <AgentTalkPanel keepKey="project:/vault:claude-acp" runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={ROOT} resumeLatest={false} />
     );
     const view = render(<App>{map}</App>);
     await agentConnects();
-    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+    await waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready'));
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Start the server.' } });
-    fireEvent.click(screen.getByTestId('acp-chat-send'));
+    fireEvent.click(screen.getByTestId('talk-send'));
     await waitFor(() => expect(prompts()).toHaveLength(1));
     claude.talk.next.leftRunning = { kind: 'not-known' };
     await agentEnds();
@@ -325,18 +325,18 @@ describe('the one conversation of Needs you and Unverified', () => {
     const beside = () => screen.getByTestId('beside');
     const ask = async (text: string, nth: number) => {
       fireEvent.change(beside().querySelector('textarea')!, { target: { value: text } });
-      fireEvent.click(screen.getByTestId('acp-chat-send'));
+      fireEvent.click(screen.getByTestId('talk-send'));
       await waitFor(() => expect(prompts()).toHaveLength(nth));
     };
     const open = async () => {
       render(
         <App>
           <Writing />
-          <div data-testid="beside"><AcpChatPanel keepKey={PANEL} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={ROOT} resumeLatest /></div>
+          <div data-testid="beside"><AgentTalkPanel keepKey={PANEL} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={ROOT} resumeLatest /></div>
         </App>,
       );
       await agentConnects();
-      await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+      await waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready'));
       await ask('What is a launch?', 1);
     };
 
@@ -375,7 +375,7 @@ describe('the one conversation of Needs you and Unverified', () => {
 
   it('makes a dock of another conversation wait while it connects, then lets it start', async () => {
     const map = (
-      <AcpChatPanel keepKey="project:/vault:claude-acp" runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={ROOT} resumeLatest={false} />
+      <AgentTalkPanel keepKey="project:/vault:claude-acp" runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={ROOT} resumeLatest={false} />
     );
     const view = render(<App><NeedsYou /></App>);
     await send(ASKED[0]!);
@@ -387,7 +387,7 @@ describe('the one conversation of Needs you and Unverified', () => {
     expect(turnOf(ASKED[0]!)).toBeNull();
     await waitFor(() => expect(keptPanels.read().map((panel) => panel.key)).toEqual(['project:/vault:claude-acp']));
     await agentConnects();
-    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+    await waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready'));
     expect(prompts()).toHaveLength(0);
   });
 
@@ -455,7 +455,7 @@ describe('the one conversation of Needs you and Unverified', () => {
 
   describe('when its panel throws', () => {
     const map = (
-      <AcpChatPanel keepKey="project:/vault:claude-acp" runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={ROOT} resumeLatest={false} />
+      <AgentTalkPanel keepKey="project:/vault:claude-acp" runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={ROOT} resumeLatest={false} />
     );
     const runPhases = () => [...workRuns.read().runs.values()].map(({ run }) => run.phase);
     const crash = () => act(async () => body.crash());
@@ -519,7 +519,7 @@ describe('the one conversation of Needs you and Unverified', () => {
     view.rerender(
       <App>
         <NeedsYou />
-        <AcpChatPanel keepKey="project:/vault:claude-acp" runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={ROOT} resumeLatest={false} />
+        <AgentTalkPanel keepKey="project:/vault:claude-acp" runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={ROOT} resumeLatest={false} />
       </App>,
     );
     await waitFor(() => expect(keptPanels.read().map((panel) => Boolean(folderBusyOn(panel)))).toEqual([false, true]));

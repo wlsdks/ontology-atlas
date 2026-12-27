@@ -1,4 +1,4 @@
-import { organizationPathOf, type AcpEvent } from '@/features/acp-session';
+import { organizationPathOf, type TalkEvent } from '@/features/agent-talk';
 
 import { toolPathInFolder } from './tool-path';
 
@@ -16,7 +16,7 @@ export function organizationDocumentSlug(path: string | null, vaultRoot: string)
 }
 
 /** The organization document a finished file edit wrote, or null when it wrote none. */
-export function organizationDocumentWritten(event: Extract<AcpEvent, { kind: 'tool' }>, vaultRoot: string): string | null {
+export function organizationDocumentWritten(event: Extract<TalkEvent, { kind: 'tool' }>, vaultRoot: string): string | null {
   if (event.status !== 'completed' || event.toolKind.trim().toLowerCase() !== 'edit') return null;
   return organizationDocumentSlug(toolPathInFolder(event.rawInput, vaultRoot), vaultRoot);
 }

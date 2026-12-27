@@ -34,7 +34,7 @@ export function ReadsFold({ stretch, renderRow, keepPlace }: {
   renderRow: (row: TranscriptToolRow) => ReactNode;
   keepPlace: (changedPx: number) => void;
 }) {
-  const t = useTranslations('acpChat');
+  const t = useTranslations('agentTalk');
   const id = useId();
   const { folded, paths } = stretch;
   const [opened, setOpened] = useState(false);
@@ -66,11 +66,11 @@ export function ReadsFold({ stretch, renderRow, keepPlace }: {
   const words = FOLD_WORDS[stretch.object];
   const rest = paths.length - 1;
   return (
-    <div ref={boxRef} data-acp-entry="reads" data-reads-folded={folded} className="-my-px flex flex-col">
+    <div ref={boxRef} data-talk-entry="reads" data-reads-folded={folded} className="-my-px flex flex-col">
       <RowDisclosure key={atOnce ? 'line-at-once' : 'line'} open={folded} id={`${id}-line`}>
         <div className="py-px">
           <ChatToolFold
-            data-testid="acp-chat-reads-fold"
+            data-testid="talk-reads-fold"
             open={opened}
             onOpenChange={setOpened}
             label={t(`reads.${words}`, { count: paths.length })}

@@ -1,11 +1,11 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
-import type { HeldSession } from '@/features/acp-session';
+import type { HeldSession } from '@/features/agent-talk';
 import { titleWithoutRequest } from '@/shared/lib/agent-request/request-line';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /** One past conversation as the agent's `session/list` names it. */
-type AcpSessionSummary = HeldSession['sessions'][number];
+type TalkSessionSummary = HeldSession['sessions'][number];
 
 /**
  * A run of requests that maps the rest of the code opens a new agent conversation per request; to
@@ -17,8 +17,8 @@ export type RequestOpening = ReadonlyArray<string | null>;
 
 /** A History row: a conversation of its own, or every conversation of one run, oldest first. */
 export type HistoryRow =
-  | { kind: 'conversation'; session: AcpSessionSummary }
-  | { kind: 'run'; key: string; sessions: readonly AcpSessionSummary[]; updatedAt: string | null };
+  | { kind: 'conversation'; session: TalkSessionSummary }
+  | { kind: 'run'; key: string; sessions: readonly TalkSessionSummary[]; updatedAt: string | null };
 
 const PLACEHOLDER = /\{[^{}]*\}/g;
 const SENTENCE_END = /[.。]/;
@@ -91,13 +91,13 @@ export function beginsWithOpening(text: string, opening: RequestOpening): boolea
  * left as it is, in the agent's order. O(conversations + known ids).
  */
 export function groupRunConversations(
-  sessions: readonly AcpSessionSummary[],
+  sessions: readonly TalkSessionSummary[],
   knownRuns: ReadonlyArray<readonly string[]>,
   isRunRequest: (title: string) => boolean,
 ): HistoryRow[] {
   const runOf = new Map<string, number>();
   knownRuns.forEach((ids, index) => ids.forEach((id) => runOf.set(id, index)));
-  const knownMembers = new Map<number, AcpSessionSummary[]>();
+  const knownMembers = new Map<number, TalkSessionSummary[]>();
   for (const session of sessions) {
     const run = runOf.get(session.sessionId);
     if (run !== undefined) knownMembers.set(run, [...(knownMembers.get(run) ?? []), session]);
@@ -105,7 +105,7 @@ export function groupRunConversations(
 
   const rows: HistoryRow[] = [];
   const emitted = new Set<number>();
-  let streak: AcpSessionSummary[] = [];
+  let streak: TalkSessionSummary[] = [];
   const closeStreak = () => {
     if (streak.length > 0) rows.push(runRow(streak));
     streak = [];
@@ -130,7 +130,7 @@ export function groupRunConversations(
 }
 
 /** Members in the agent's order, newest first: the row keeps the newest time and lists them oldest first. */
-function runRow(newestFirst: readonly AcpSessionSummary[]): HistoryRow {
+function runRow(newestFirst: readonly TalkSessionSummary[]): HistoryRow {
   const sessions = [...newestFirst].reverse();
   return { kind: 'run', key: `run:${sessions[0]?.sessionId ?? ''}`, sessions, updatedAt: newestFirst[0]?.updatedAt ?? null };
 }
@@ -142,10 +142,10 @@ const listeners = new Set<() => void>();
 /** The four catalogues are read only when a run request may need recognising, never at first paint. */
 function loadOpenings() {
   loading ??= Promise.all([
-    import('@/messages/en/acpChat.json'),
-    import('@/messages/ko/acpChat.json'),
-    import('@/messages/ja/acpChat.json'),
-    import('@/messages/zh/acpChat.json'),
+    import('@/messages/en/agentTalk.json'),
+    import('@/messages/ko/agentTalk.json'),
+    import('@/messages/ja/agentTalk.json'),
+    import('@/messages/zh/agentTalk.json'),
   ]).then((catalogues) => {
     openings = catalogues.flatMap((catalogue) => runRequestOpenings(catalogue.default.suggest.mapArea));
     listeners.forEach((listener) => listener());

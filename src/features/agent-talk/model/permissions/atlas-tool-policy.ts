@@ -1,4 +1,4 @@
-/** ACP permission requests carry only the MCP tool name; the server's generated surface decides read vs write, and the sibling contract test compares every entry so this fail-closed list cannot drift. */
+/** Permission requests carry only the MCP tool name; the server's generated surface decides read vs write, and the sibling contract test compares every entry so this fail-closed list cannot drift. */
 const ATLAS_READ_TOOLS = new Set([
   'connection_info',
   'list_concepts',

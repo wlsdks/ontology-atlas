@@ -2,11 +2,11 @@ import type { TalkTurn } from '@/shared/contract/task-asks';
 import { announceUndoChanges, noteAppKeptUndoTurn } from '@/shared/lib/agent-undo';
 import { openAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 
-import type { AcpEvent } from '../conversation/acp-events';
+import type { TalkEvent } from '../conversation/talk-events';
 
 export interface UndoFollowed {
   /** What the talk says of the turn's undo, and the line for one that has none. */
-  told: (turn: TalkTurn) => readonly AcpEvent[];
+  told: (turn: TalkTurn) => readonly TalkEvent[];
   ended: () => void;
 }
 

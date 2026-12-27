@@ -10,14 +10,14 @@ import { mapAreaPrompt } from '../../../scripts/lib/benchmark/construction-promp
 const WRITE_KINDS = ['build', 'dependencies', 'standAlone', 'rename', 'update'] as const;
 const MEASURED_KINDS = [...WRITE_KINDS, 'check'] as const;
 
-describe('ACP next-step catalog', () => {
+describe('talk next-step catalog', () => {
   for (const [locale, messages] of [
     ['en', en],
     ['ko', ko],
     ['ja', ja],
     ['zh', zh],
   ] as const) {
-    const t = createTranslator({ locale, messages, namespace: 'acpChat' });
+    const t = createTranslator({ locale, messages, namespace: 'agentTalk' });
     const params = { count: 14, named: 2, slugs: 'capabilities/invoice, capabilities/refund', rest: 12 };
 
     it(`${locale} renders every measured row with its count and names the slugs in the request`, () => {
@@ -26,7 +26,7 @@ describe('ACP next-step catalog', () => {
         const because = t(`suggest.${kind}.because`, params);
         const prompt = t(`suggest.${kind}.prompt`, params);
         for (const text of [label, because, prompt]) {
-          expect(text, kind).not.toContain('acpChat.suggest');
+          expect(text, kind).not.toContain('agentTalk.suggest');
           expect(text, kind).not.toMatch(/[{}#]/);
         }
         if (kind !== 'build' && kind !== 'check') {
@@ -43,7 +43,7 @@ describe('ACP next-step catalog', () => {
     it(`${locale} says how many abilities are on the map and asks for the files and the project lines the server gives`, () => {
       const share = { mapped: 61, total: 383, percent: 16 };
       const prompt = t('suggest.mapArea.prompt', share);
-      expect(prompt).not.toContain('acpChat.suggest');
+      expect(prompt).not.toContain('agentTalk.suggest');
       expect(prompt).not.toMatch(/[{}#]/);
       expect(prompt).toContain('61');
       expect(prompt).toContain('383');

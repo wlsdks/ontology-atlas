@@ -12,8 +12,8 @@ import { did, saidOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 import { keptPanels } from '../model/kept-panels';
 import { nextRequestNonce } from '../model/request-nonce';
-import { AcpChatPanel } from './AcpChatPanel';
-import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
+import { AgentTalkPanel } from './AgentTalkPanel';
+import { AgentTalkPanelKeeper } from './AgentTalkPanelKeeper';
 import type { OpeningRequest } from './chat-panel/chat-panel-props';
 
 vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
@@ -28,10 +28,10 @@ afterEach(resetPanel);
 
 async function fails(claude: ClaudeInTalk) {
   await inTalk(() => claude.finish(FAILED));
-  await screen.findByTestId('acp-chat-error');
+  await screen.findByTestId('talk-error');
 }
 async function triesAgain() {
-  fireEvent.click(screen.getByTestId('acp-chat-error-retry'));
+  fireEvent.click(screen.getByTestId('talk-error-retry'));
   await stands('ready');
 }
 const dies = (claude: ClaudeInTalk) => inTalk(() => claude.dies());
@@ -48,8 +48,8 @@ describe('an answer that failed', () => {
       expect(box().value).toBe('');
       await fails(claude);
       expect(box().value).toBe('And a chargeback?');
-      expect(screen.getByTestId('acp-chat-new')).toBeEnabled();
-      expect(screen.getByTestId('acp-chat-error').textContent?.includes('trouble.again')).toBe(round === 3);
+      expect(screen.getByTestId('talk-new')).toBeEnabled();
+      expect(screen.getByTestId('talk-error').textContent?.includes('trouble.again')).toBe(round === 3);
       await triesAgain();
       expect(claude.asked, 'nothing goes out unasked').toHaveLength(round);
       expect(box().value).toBe('And a chargeback?');
@@ -84,8 +84,8 @@ describe('an answer that failed', () => {
     await waitFor(() => expect(claude.asked).toHaveLength(1));
     await fails(claude);
     expect(box().value).toBe('Check this concept.');
-    fireEvent.click(screen.getByTestId('acp-chat-seated-detail'));
-    expect(screen.getByTestId('acp-chat-seated-detail-text')).toHaveTextContent('capabilities/refund');
+    fireEvent.click(screen.getByTestId('talk-seated-detail'));
+    expect(screen.getByTestId('talk-seated-detail-text')).toHaveTextContent('capabilities/refund');
   });
 
   it.each([
@@ -104,28 +104,28 @@ describe('an answer that failed', () => {
   it('draws one card where the program ends, and says that what it did is kept only where it had begun', async () => {
     const { claude } = await working('What is a refund?');
     await dies(claude);
-    const card = await screen.findByTestId('acp-chat-error');
+    const card = await screen.findByTestId('talk-error');
     expect(card).toHaveAttribute('data-trouble', 'exited');
     expect(card).not.toHaveTextContent('trouble.exited.kept');
-    expect(document.querySelector('[data-acp-entry="notice"]')).toBeNull();
+    expect(document.querySelector('[data-talk-entry="notice"]')).toBeNull();
     expect(box().value).toBe('What is a refund?');
     await triesAgain();
     press();
     await waitFor(() => expect(claude.asked).toHaveLength(2));
     await inTalk(() => claude.talk.add('w', saidOf('Money returned to')));
     await dies(claude);
-    await waitFor(() => expect(screen.getByTestId('acp-chat-error')).toHaveTextContent('trouble.exited.kept trouble.again'));
+    await waitFor(() => expect(screen.getByTestId('talk-error')).toHaveTextContent('trouble.exited.kept trouble.again'));
     expect(box().value).toBe('');
   });
 
   it('leads to the terminal where Claude Code is signed out, which is where a person signs in', async () => {
     const { claude } = await working('What is a refund?');
     await inTalk(() => claude.finish({ kind: 'failed', by: 'sign-in' }));
-    const card = await screen.findByTestId('acp-chat-error');
+    const card = await screen.findByTestId('talk-error');
     expect(card).toHaveAttribute('data-trouble', 'auth');
     expect(screen.queryByTestId('connect-in-agents')).toBeNull();
     fireEvent.click([...card.querySelectorAll('button')].find((button) => button.textContent?.includes('openTerminal'))!);
-    expect(await screen.findByTestId('acp-chat-terminal')).toBeInTheDocument();
+    expect(await screen.findByTestId('talk-terminal')).toBeInTheDocument();
   });
 
   it('tells Agents that the sign-in was refused, until an answer shows that it holds', async () => {
@@ -147,9 +147,9 @@ it('says before the first message whose sign-in and settings the chat runs on', 
 });
 
 describe('under a head', () => {
-  const underHead = (props: Partial<ComponentProps<typeof AcpChatPanel>> = {}) => (
+  const underHead = (props: Partial<ComponentProps<typeof AgentTalkPanel>> = {}) => (
     <TalkUnderHead title="Folder chat" name="Moru" agent="Claude Code" closeLabel="Close" closeTestId="close" onClose={() => {}}>
-      <AcpChatPanel key={props.keepKey} {...PANEL} {...props} />
+      <AgentTalkPanel key={props.keepKey} {...PANEL} {...props} />
     </TalkUnderHead>
   );
   const PROMISE = 'folderTalk.sentence:{"agent":"Claude Code"}';
@@ -157,8 +157,8 @@ describe('under a head', () => {
   it('puts the one menu of who answers in it, which says where what is sent goes though nobody else can answer', async () => {
     newClaude();
     render(underHead());
-    const menu = await within(screen.getByTestId('talk-head')).findByTestId('acp-chat-runtime');
-    expect(screen.getAllByTestId('acp-chat-runtime')).toHaveLength(1);
+    const menu = await within(screen.getByTestId('talk-head')).findByTestId('talk-runtime');
+    expect(screen.getAllByTestId('talk-runtime')).toHaveLength(1);
     expect(menu).toHaveAccessibleDescription(PROMISE);
     expect(screen.getByTestId('talk-sentence')).toHaveTextContent(PROMISE);
     fireEvent.click(menu);
@@ -168,21 +168,21 @@ describe('under a head', () => {
   it('only names the program of a fix, which cannot be changed', async () => {
     newClaude();
     render(underHead({ fixId: 'fix-1' }));
-    await screen.findByTestId('acp-chat-panel');
-    expect(screen.queryByTestId('acp-chat-runtime')).not.toBeInTheDocument();
+    await screen.findByTestId('agent-talk-panel');
+    expect(screen.queryByTestId('talk-runtime')).not.toBeInTheDocument();
     expect(screen.getByTestId('talk-head-agent')).toHaveTextContent('Claude Code');
     expect(screen.queryByTestId('agent-connection-identity')).not.toBeInTheDocument();
   });
 
   it('takes out the menu of a talk that goes on out of sight', async () => {
     const claude = newClaude();
-    const of = (keepKey: string) => <><AcpChatPanelKeeper />{underHead({ keepKey })}</>;
+    const of = (keepKey: string) => <><AgentTalkPanelKeeper />{underHead({ keepKey })}</>;
     const { rerender } = render(of('library:/vault:claude-acp'));
     await stands('ready');
     await say(claude, WORDS);
     rerender(of('project:/vault:claude-acp'));
-    await waitFor(() => expect(screen.getAllByTestId('acp-chat-panel')).toHaveLength(2));
-    expect(within(screen.getByTestId('talk-head')).getAllByTestId('acp-chat-runtime')).toHaveLength(1);
+    await waitFor(() => expect(screen.getAllByTestId('agent-talk-panel')).toHaveLength(2));
+    expect(within(screen.getByTestId('talk-head')).getAllByTestId('talk-runtime')).toHaveLength(1);
   });
 });
 
@@ -199,7 +199,7 @@ describe.each([['that ends with its screen', undefined], ['that is kept', 'libra
     let lets = (_mayStart: boolean) => {};
     claude.hold(() => new Promise((resolve) => { lets = resolve; }));
     claude.talk.keep('past', {}, { words: 'Chat past' });
-    const view = render(<><AcpChatPanelKeeper /><AcpChatPanel {...PANEL} keepKey={keepKey} /></>);
+    const view = render(<><AgentTalkPanelKeeper /><AgentTalkPanel {...PANEL} keepKey={keepKey} /></>);
     await stands('ready');
     press(WORDS);
     await waitFor(() => expect(claude.asksToOpen).toBe(1));
@@ -221,7 +221,7 @@ describe.each([['that ends with its screen', undefined], ['that is kept', 'libra
   it('returns to the box where the terminal does not open', async () => {
     const { claude, lets } = await opening();
     await lets(false);
-    await screen.findByTestId('acp-chat-error');
+    await screen.findByTestId('talk-error');
     await waitFor(() => expect(box().value).toBe(WORDS));
     expect(userRows()).toEqual([]);
     expect(claude.asksToOpen).toBe(1);
@@ -229,8 +229,8 @@ describe.each([['that ends with its screen', undefined], ['that is kept', 'libra
 
   it('returns to the box, and goes into no other chat, where the person opens one meanwhile', async () => {
     const { claude, lets } = await opening();
-    fireEvent.click(await screen.findByTestId('acp-chat-history'));
-    const row = await screen.findByTestId('acp-chat-history-item');
+    fireEvent.click(await screen.findByTestId('talk-history'));
+    const row = await screen.findByTestId('talk-history-item');
     fireEvent.click(row.querySelector('button') ?? row);
     fireEvent.click(await screen.findByRole('button', { name: 'leave' }));
     await waitFor(() => expect(box().value).toBe(WORDS));
@@ -263,7 +263,7 @@ it('a message that comes back while its screen is closed is in the box when the 
   const claude = newClaude();
   let refuse = () => {};
   claude.hold(() => new Promise((resolve) => { refuse = () => resolve(false); }));
-  const screenOf = (isOpen: boolean) => <><AcpChatPanelKeeper />{isOpen ? <AcpChatPanel {...PANEL} keepKey="library:/vault:claude-acp" /> : null}</>;
+  const screenOf = (isOpen: boolean) => <><AgentTalkPanelKeeper />{isOpen ? <AgentTalkPanel {...PANEL} keepKey="library:/vault:claude-acp" /> : null}</>;
   const { rerender } = render(screenOf(true));
   await stands('ready');
   press(WORDS);
@@ -279,7 +279,7 @@ it('a message that returns while another chat of the dock has the box is there o
   const claude = newClaude();
   let refuse = () => {};
   claude.hold(() => new Promise((resolve) => { refuse = () => resolve(false); }));
-  const of = (isBoxElsewhere: boolean) => <><AcpChatPanelKeeper /><AcpChatPanel {...PANEL} keepKey="library:/vault:claude-acp" isBoxElsewhere={isBoxElsewhere} /></>;
+  const of = (isBoxElsewhere: boolean) => <><AgentTalkPanelKeeper /><AgentTalkPanel {...PANEL} keepKey="library:/vault:claude-acp" isBoxElsewhere={isBoxElsewhere} /></>;
   const { rerender } = render(of(false));
   await stands('ready');
   press(WORDS);
@@ -294,8 +294,8 @@ it('a message that returns while another chat of the dock has the box is there o
 describe('a request pressed on a screen goes out once, whichever tool the person picks next', () => {
   const app = (tool: string | null, openingRequest: OpeningRequest, onUnsent?: () => void) => (
     <>
-      <AcpChatPanelKeeper />
-      {tool ? <AcpChatPanel {...PANEL} key={tool} keepKey={`project:/vault:${tool}`} runtimeId={tool} openingRequest={openingRequest} onOpeningRequestUnsent={onUnsent} /> : null}
+      <AgentTalkPanelKeeper />
+      {tool ? <AgentTalkPanel {...PANEL} key={tool} keepKey={`project:/vault:${tool}`} runtimeId={tool} openingRequest={openingRequest} onOpeningRequestUnsent={onUnsent} /> : null}
     </>
   );
   const pressed = () => ({ text: 'Write the wiki pages.', nonce: nextRequestNonce() });
@@ -346,10 +346,10 @@ describe('a request pressed on a screen goes out once, whichever tool the person
     const view = render(app('claude-acp', request));
     await waitFor(() => expect(claude.asked).toHaveLength(1));
     await stands('thinking');
-    fireEvent.click(screen.getByTestId('acp-chat-stop'));
+    fireEvent.click(screen.getByTestId('talk-stop'));
     await waitFor(() => expect(claude.talk.did.stopped).toHaveLength(1));
     claude.wire.stop = heeds;
-    expect(panel()).toHaveAttribute('data-acp-status', 'thinking');
+    expect(panel()).toHaveAttribute('data-talk-status', 'thinking');
     picks('codex-acp');
     view.rerender(app('codex-acp', request));
     await stands('ready');

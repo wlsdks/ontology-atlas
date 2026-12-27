@@ -659,13 +659,13 @@ test('every non-test source file reaches the browser; its own tests do not', () 
     'src/widgets/ontology-map/ui/input/topology-pointer-handlers.ts',
     // A model module can break first run or sending as surely as a component.
     'src/entities/vault-session/model/local-vault/vault-starter.ts',
-    'src/widgets/acp-chat-panel/model/use-vault-agent-runtime.ts',
+    'src/widgets/agent-talk-panel/model/use-vault-agent-runtime.ts',
     // No spec is mapped to it and the browser build does not import it: only this rule reaches it.
     'src/app/routes/-site/OrganizationOnly.tsx',
   ]) {
     assert.ok(['smoke', 'targeted'].includes(buildImpactPlan({ files: [real(file)] }).lanes.e2e.mode), file);
   }
-  for (const file of ['src/shared/lib/cn.test.ts', 'src/widgets/acp-chat-panel/model/use-remembered-tool.test.tsx']) {
+  for (const file of ['src/shared/lib/cn.test.ts', 'src/widgets/agent-talk-panel/model/use-remembered-tool.test.tsx']) {
     assert.equal(buildImpactPlan({ files: [real(file)] }).lanes.e2e.mode, 'skip', file);
   }
 });
@@ -858,7 +858,7 @@ test('CI regression-test edits run their checks without promoting unrelated prod
 });
 
 test('every plan audits vault paths and validates the notes, because a move or a rule anywhere can break one', () => {
-  for (const files of [['scripts/landing/pr-land.mjs'], ['docs/FEATURES.md'], ['src/widgets/acp-chat-panel/ui/AcpPermissionCard.tsx'], ['package.json'], ['scripts/ci/classify-change.mjs']]) {
+  for (const files of [['scripts/landing/pr-land.mjs'], ['docs/FEATURES.md'], ['src/widgets/agent-talk-panel/ui/TalkPermissionCard.tsx'], ['package.json'], ['scripts/ci/classify-change.mjs']]) {
     const { commands } = buildImpactPlan({ files }).lanes.gates;
     for (const command of ['pnpm vault:audit', 'pnpm vault:validate']) assert.ok(commands.includes(command), `${files[0]}: ${command}`);
   }

@@ -9,7 +9,7 @@ import { nextSpeech, SILENT } from './speech';
 /** Says once, on whatever tab is open, that a session waits, that a load read failed or that it is back. */
 export function MonitorSpeech({ monitor: { waits, load } }: { monitor: Pick<Monitor, 'waits' | 'load'> }) {
   const t = useTranslations('workStatus');
-  const card = useTranslations('acpChat.permission');
+  const card = useTranslations('agentTalk.permission');
   const [speech, setSpeech] = useState(SILENT);
   const next = nextSpeech(speech, waits, load.status);
   if (next !== speech) setSpeech(next);

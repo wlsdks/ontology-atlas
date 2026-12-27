@@ -688,7 +688,7 @@ named_events = [
   "vault_search::index: INDEX_UPDATED_EVENT",
   "vault_search::vectors: STATUS_EVENT",
   "granted_vault::watch: vault-changed",
-  "agent_setup::runtime: ACP_INSTALL_PROGRESS_EVENT",
+  "agent_setup::runtime: AGENT_INSTALL_PROGRESS_EVENT",
   "ontology_atlas::app_shell::deep_link: INSTALL_LINK_EVENT",
   "ontology_atlas::app_shell::quit: QUIT_ASKED_EVENT",
   "source_library::library::dropped: SOURCE_DROP_EVENT",

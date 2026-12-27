@@ -2,7 +2,7 @@ import { CANNOT_GO_ON, RUNS_ELSEWHERE } from '../talk/talk-contract';
 
 /** Translates what a program or Atlas said into one sentence plus a next step. Only known shapes are translated: a plausible mistranslation is worse than the searchable original, which stays folded away. */
 
-type AcpTroubleKind = 'limit' | 'auth' | 'exited' | 'talkGone' | 'talkElsewhere' | 'talkOpen' | 'talkLost' | 'unknown';
+type TalkTroubleKind = 'limit' | 'auth' | 'exited' | 'talkGone' | 'talkElsewhere' | 'talkOpen' | 'talkLost' | 'unknown';
 
 /** The error of a session whose process ended in the middle of an answer. */
 export const AGENT_EXITED = 'agent-exited';
@@ -30,8 +30,8 @@ export const isPlainStartFailure = (raw: string): boolean =>
 /** The error of a conversation Atlas can no longer follow. */
 export const TALK_LOST = 'talk-lost';
 
-export interface AcpTrouble {
-  kind: AcpTroubleKind;
+export interface TalkTrouble {
+  kind: TalkTroubleKind;
   detail: string;
 }
 
@@ -40,9 +40,9 @@ const LIMIT = /rate[_ ]?limit|session limit|usage limit|quota|too many requests|
 // Each program words it its own way.
 const AUTH = /authentication[_ ]?(failed|required)|oauth|not logged ?in|unauthorized|401/i;
 
-export function readAcpTrouble(raw: string): AcpTrouble {
+export function readTalkTrouble(raw: string): TalkTrouble {
   const detail = raw.trim();
-  const kind: AcpTroubleKind = detail === AGENT_EXITED
+  const kind: TalkTroubleKind = detail === AGENT_EXITED
     ? 'exited'
     : detail === TALK_LOST
     ? 'talkLost'
@@ -62,6 +62,6 @@ export function readAcpTrouble(raw: string): AcpTrouble {
 
 /** Whether a retry met the trouble it was meant to end; two unknown ones are the same only in the same words. */
 export function isSameTrouble(before: string, after: string): boolean {
-  const [first, second] = [readAcpTrouble(before), readAcpTrouble(after)];
+  const [first, second] = [readTalkTrouble(before), readTalkTrouble(after)];
   return first.kind === second.kind && (first.kind !== 'unknown' || first.detail === second.detail);
 }

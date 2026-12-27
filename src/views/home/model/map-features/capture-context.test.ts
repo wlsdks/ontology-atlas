@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VaultDoc } from '@/entities/docs-vault';
-import type { AnalysisCaptureContext } from '@/features/acp-session';
+import type { AnalysisCaptureContext } from '@/features/agent-talk';
 import { questionCaptureContext } from './capture-context';
 
 const projectUid = '11111111-1111-4111-8111-111111111111';

@@ -7,7 +7,7 @@ import {
   type LintNodeCandidate,
 } from "@/features/library";
 import { latestReport, type WorkRun, type WorkRunOutcome } from "@/features/work-run";
-import type { AcpTurnCompletion } from "@/features/acp-session";
+import type { TalkTurnCompletion } from "@/features/agent-talk";
 
 export interface WikiCheckPayload {
   findings: LintFinding[];
@@ -52,7 +52,7 @@ export function wikiCheckReport(text: string | null): WorkRunOutcome {
 const ENDED_BY_ITSELF = new Set<string | null>(["session_closed", "not_sent", "not_started"]);
 
 /** Stop ends the turn as cancelled; a closed session, an error or a request never sent ends it before it reported. */
-export function wikiCheckOutcome(completion: Pick<AcpTurnCompletion, "outcome" | "stopReason" | "events">): WorkRunOutcome {
+export function wikiCheckOutcome(completion: Pick<TalkTurnCompletion, "outcome" | "stopReason" | "events">): WorkRunOutcome {
   if (completion.outcome === "cancelled" && !ENDED_BY_ITSELF.has(completion.stopReason)) return { kind: "stopped" };
   if (completion.outcome !== "completed") return { kind: "failed" };
   const lastAgentText = [...completion.events].reverse().find((event) => event.kind === "agent");

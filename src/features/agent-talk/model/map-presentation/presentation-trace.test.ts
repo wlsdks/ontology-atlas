@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AcpEvent } from '../conversation/acp-events';
+import type { TalkEvent } from '../conversation/talk-events';
 import {
-  buildAcpPresentationTrace,
+  buildTalkPresentationTrace,
   presentationRelationKey,
   presentationRelationKeysForGraphEdge,
 } from './presentation-trace';
@@ -16,8 +16,8 @@ const knownSlugs = new Set([
 function read(
   id: string,
   slug: string,
-  overrides: Partial<Extract<AcpEvent, { kind: 'tool' }>> = {},
-): Extract<AcpEvent, { kind: 'tool' }> {
+  overrides: Partial<Extract<TalkEvent, { kind: 'tool' }>> = {},
+): Extract<TalkEvent, { kind: 'tool' }> {
   return {
     kind: 'tool',
     id,
@@ -29,7 +29,7 @@ function read(
   };
 }
 
-function sourceHiddenTurn(answer: string): AcpEvent[] {
+function sourceHiddenTurn(answer: string): TalkEvent[] {
   return [
     { kind: 'user', id: 'u-1', text: '이 온톨로지의 DNA를 설명해줘.' },
     read('read-project', 'ontology-atlas'),
@@ -42,7 +42,7 @@ function sourceHiddenTurn(answer: string): AcpEvent[] {
 function codexRead(
   id: string,
   slugs: string[],
-): Extract<AcpEvent, { kind: 'tool' }> {
+): Extract<TalkEvent, { kind: 'tool' }> {
   return {
     kind: 'tool',
     id,
@@ -70,9 +70,9 @@ const citedAnswer = [
 const presentationRequest = '이 온톨로지의 DNA를 설명해줘.';
 
 function buildTrace(
-  overrides: Partial<Parameters<typeof buildAcpPresentationTrace>[0]> = {},
+  overrides: Partial<Parameters<typeof buildTalkPresentationTrace>[0]> = {},
 ) {
-  return buildAcpPresentationTrace({
+  return buildTalkPresentationTrace({
     intent: 'business-flow',
     expectedUserText: presentationRequest,
     sessionStatus: 'ready',
@@ -83,9 +83,9 @@ function buildTrace(
   });
 }
 
-describe('ACP ontology DNA presentation trace', () => {
+describe('ontology DNA presentation trace', () => {
   it("counts Claude's Atlas reads, which it reports as `other`, and still blocks an unnamed tool of that kind", () => {
-    const asOther = (events: AcpEvent[]) =>
+    const asOther = (events: TalkEvent[]) =>
       events.map((event) => (event.kind === 'tool' ? { ...event, toolKind: 'other' } : event));
     expect(buildTrace({ events: asOther(sourceHiddenTurn(citedAnswer)) }).status).toBe('ready');
 
@@ -115,7 +115,7 @@ describe('ACP ontology DNA presentation trace', () => {
     });
   });
 
-  it('reads a verified dotted MCP envelope from Codex ACP as a source-hidden read too', () => {
+  it('reads a verified dotted MCP envelope from Codex as a source-hidden read too', () => {
     const result = buildTrace({
       events: [
         { kind: 'user', id: 'u-1', text: presentationRequest },
@@ -209,7 +209,7 @@ describe('ACP ontology DNA presentation trace', () => {
 
   it('blocks it as not a focused presentation when full-body reads exceed 12', () => {
     const manySlugs = new Set(Array.from({ length: 13 }, (_, index) => `capabilities/c${index + 1}`));
-    const events: AcpEvent[] = [
+    const events: TalkEvent[] = [
       { kind: 'user', id: 'u-1', text: '발표해줘' },
       ...[...manySlugs].map((slug, index) => read(`read-${index + 1}`, slug)),
       {
@@ -228,7 +228,7 @@ describe('ACP ontology DNA presentation trace', () => {
       },
     ];
 
-    expect(buildAcpPresentationTrace({
+    expect(buildTalkPresentationTrace({
       intent: 'business-flow',
       expectedUserText: '발표해줘',
       sessionStatus: 'ready',

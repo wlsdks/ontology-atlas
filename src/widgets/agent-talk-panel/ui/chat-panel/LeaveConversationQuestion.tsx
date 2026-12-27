@@ -16,12 +16,12 @@ export function LeaveConversationQuestion({ subject, commands, onStay, onLeave }
   onStay: () => void;
   onLeave: () => void;
 }) {
-  const t = useTranslations('acpChat.leaving');
+  const t = useTranslations('agentTalk.leaving');
   const titleId = useId();
   // Held while the dialog leaves, so its words do not change on the way out.
   const shown = useHeldValue(subject) ?? 'working';
   return (
-    <Dialog open={subject !== null} onClose={onStay} role="alertdialog" labelledBy={titleId} size="sm" testId="acp-leave-question">
+    <Dialog open={subject !== null} onClose={onStay} role="alertdialog" labelledBy={titleId} size="sm" testId="talk-leave-question">
       <h2 id={titleId} className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t(shown === 'perhaps' || shown === 'finished' ? 'titlePerhaps' : 'title')}</h2>
       <p className="mt-3 text-body text-[color:var(--color-text-secondary)]">{t(shown)}</p>
       {shown === 'running' ? <LeftCommands commands={commands} className="mt-2" /> : null}

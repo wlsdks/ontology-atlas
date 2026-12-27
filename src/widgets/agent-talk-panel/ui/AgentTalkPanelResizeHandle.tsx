@@ -13,7 +13,7 @@ import {
  * its current, minimum and maximum. It takes focus and moves 16px per arrow, since drag-only
  * discovery is forbidden. The visible line is 1px; the grab area is wider either side.
  */
-export function AcpChatResizeHandle({
+export function AgentTalkPanelResizeHandle({
   width,
   onWidth,
   onCommit,
@@ -22,7 +22,7 @@ export function AcpChatResizeHandle({
   onWidth: (width: number) => void;
   onCommit: (width: number) => void;
 }) {
-  const t = useTranslations('acpChat');
+  const t = useTranslations('agentTalk');
   const [dragging, setDragging] = useState(false);
   /** The (pointer X, width) at drag start — computing from relative movement is what keeps it from jumping. */
   const originRef = useRef<{ x: number; width: number } | null>(null);
@@ -85,7 +85,7 @@ export function AcpChatResizeHandle({
       aria-valuemin={CHAT_WIDTH_MIN}
       aria-valuemax={Math.round(maxChatWidth(viewport))}
       tabIndex={0}
-      data-testid="acp-chat-resize"
+      data-testid="talk-resize"
       data-dragging={dragging ? 'true' : 'false'}
       title={t('resizeHint')}
       onPointerDown={onPointerDown}

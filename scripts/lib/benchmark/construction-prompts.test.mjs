@@ -29,7 +29,7 @@ test('reads the current shared language helper without loading the app', () => {
 test('sends the map-area request the panel sends, read from the catalog at call time', () => {
   const root = mkdtempSync(join(tmpdir(), 'construction-prompts-'));
   try {
-    const catalog = 'messages/en/acpChat.json';
+    const catalog = 'messages/en/agentTalk.json';
     cpSync(join(checkout, catalog), join(root, catalog), { recursive: true });
     const prompt = mapAreaPrompt(root, { mapped: 61, total: 383, percent: 16 });
     assert.ok(prompt.startsWith('61 of the 383 abilities found in this code are on the map (16%).'));

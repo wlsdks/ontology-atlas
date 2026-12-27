@@ -45,8 +45,8 @@ describe('tool line: translates only what it knows', () => {
     expect(toolLabel('mcp__atlas-vault__remove_relation', OURS, { server: 'atlas-vault', tool: 'remove_relation', arguments: replace })).toEqual({ kind: 'known', text: 'replaceRelation' });
     expect(toolLabel('mcp__atlas-vault__rename_concept', OURS, { oldSlug: 'a', newSlug: 'b' })).toEqual({ kind: 'known', text: 'renameNode' });
     expect(toolLabel('mcp__atlas-vault__rename_concept', OURS, { oldSlug: 'a', newKind: 'element' })).toEqual({ kind: 'known', text: 'reclassifyNode' });
-    expect(en.acpChat.tool.replaceRelation).toBeTruthy();
-    expect(ko.acpChat.tool.reclassifyNode).toBeTruthy();
+    expect(en.agentTalk.tool.replaceRelation).toBeTruthy();
+    expect(ko.agentTalk.tool.reclassifyNode).toBeTruthy();
   });
 
   it('an unknown tool on our own server shows **only its name**, with nothing invented', () => {
@@ -185,8 +185,8 @@ describe('withKindFallback — an unknown call on our own server reads as its ki
   it('names the protocol kind instead of the function name, in both catalogues', () => {
     const label = withKindFallback(toolLabel(unknown, server), unknown, server, 'edit');
     expect(label).toEqual({ kind: 'kind', text: 'edit' });
-    expect(en.acpChat.toolKind).toHaveProperty(label.text);
-    expect(ko.acpChat.toolKind).toHaveProperty(label.text);
+    expect(en.agentTalk.toolKind).toHaveProperty(label.text);
+    expect(ko.agentTalk.toolKind).toHaveProperty(label.text);
   });
 
   it("keeps a raw name when the kind names no action, and never renames someone else's tool", () => {
@@ -206,7 +206,7 @@ it("names a question and a plan of Claude Code in the app's words", () => {
   for (const tool of ['AskUserQuestion', 'ExitPlanMode']) {
     const label = toolLabel(tool, 'atlas-vault');
     expect(label.kind).toBe('known');
-    expect(en.acpChat.tool).toHaveProperty(label.text);
+    expect(en.agentTalk.tool).toHaveProperty(label.text);
   }
 });
 

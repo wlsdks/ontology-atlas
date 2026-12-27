@@ -3,7 +3,7 @@ import { useTranslations } from "use-intl";
 
 import type { LintFinding } from "@/features/library";
 import { workRuns } from "@/features/work-run";
-import { leaveRequests, useSayNotSent, type AcpChatPanelProps, type NotSentReason, type StayingRequest } from "@/widgets/acp-chat-panel";
+import { leaveRequests, useSayNotSent, type AgentTalkPanelProps, type NotSentReason, type StayingRequest } from "@/widgets/agent-talk-panel";
 
 import type { LibraryAgentOpeningRequest } from "../../ui/agent/LibraryAgentDock";
 import { beginLeftLibraryRequest, followLeftLibraryRequest, leftLibraryDoor, leftLibraryRequest } from "./left-library-request";
@@ -11,7 +11,7 @@ import { beginLeftLibraryRequest, followLeftLibraryRequest, leftLibraryDoor, lef
 /** What the page does with a request its agent has not taken, for the dock that holds the conversation. */
 export interface LibraryRequestHost {
   /** The Library, or its folder, goes from under the conversation. */
-  leave: (conversation: { keepKey: string; props: AcpChatPanelProps; request: LibraryAgentOpeningRequest | null }) => void;
+  leave: (conversation: { keepKey: string; props: AgentTalkPanelProps; request: LibraryAgentOpeningRequest | null }) => void;
   nameOf: (request: LibraryAgentOpeningRequest) => string | undefined;
   /** Another request took the place of one that was waiting. */
   giveReplacedBack: (replaced: LibraryAgentOpeningRequest, by: LibraryAgentOpeningRequest | null, named: string | undefined, reason: NotSentReason | null) => void;

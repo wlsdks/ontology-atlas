@@ -66,7 +66,7 @@ fn end_copy(config_dir: &Path, limit: Duration) -> Result<(), NotRemoved> {
         for item in sign_in_items(config_dir) {
             keychain::delete_items(&item, limit)?;
         }
-        log::info!("acp sign-in: no copy of the terminal's is left");
+        log::info!("agent sign-in: no copy of the terminal's is left");
     }
     std::fs::File::options()
         .create(true)
@@ -88,7 +88,7 @@ pub fn end_copy_at_start(app_data_dir: &Path) {
     }
     let _login = super::hold_login(spec.id);
     if let Err(kept) = end_copy(&config_dir, crate::bounded_command::KEYCHAIN_PROBE_TIMEOUT) {
-        log::warn!("acp sign-in: {kept}");
+        log::warn!("agent sign-in: {kept}");
     }
 }
 

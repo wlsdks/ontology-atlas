@@ -53,7 +53,7 @@ async function undoOf(question: string) {
 describe('Library conversation answers', () => {
   it('files an ordinary answer only when asked, undoes it, and keeps a later Compile request out of the next answer', async () => {
     const { page, answers } = await open();
-    expect(screen.getByTestId('acp-chat-empty')).not.toHaveTextContent(/map/i);
+    expect(screen.getByTestId('talk-empty')).not.toHaveTextContent(/map/i);
     await ask(page.bridge, 'What is the current capacity?');
     expect(fileButton()).toBeNull();
     page.bridge.agent.answer(`The capacity is 18 participants (${SOURCE}:1).`);
@@ -74,12 +74,12 @@ describe('Library conversation answers', () => {
 
     press(screen.getByTestId('library-open-sources'));
     press(await screen.findByTestId('library-progress-continue'));
-    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'thinking'));
+    await waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'thinking'));
     // No press to write stands while the request runs: the list says how far it is.
     expect(screen.getByTestId('library-writing')).toHaveAttribute('data-phase', 'reading');
     expect(screen.queryByTestId('library-progress-continue')).toBeNull();
     page.bridge.agent.answer('No page changes were needed.');
-    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+    await waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready'));
     await waitFor(() => expect(page.bridge.files.has('wiki/_log.md')).toBe(true));
     const writesAfterCompile = page.bridge.writes.length;
     await ask(page.bridge, 'Is the earlier capacity still current?');

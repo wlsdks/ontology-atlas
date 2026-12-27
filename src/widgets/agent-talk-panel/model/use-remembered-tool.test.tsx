@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { rememberTool, rememberedTool } from '@/features/acp-session';
+import { rememberTool, rememberedTool } from '@/features/agent-talk';
 
 import { useRememberedTool } from './use-remembered-tool';
 

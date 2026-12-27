@@ -1,4 +1,4 @@
-export interface AcpModeChoice {
+export interface TalkModeChoice {
   id: string;
   /** The adapter's `_meta.kind`; it outranks the id because the class travels on the kind, not the name. */
   metaKind?: string | null;
@@ -35,7 +35,7 @@ export function isPermissionProfileMode(modeId: string): boolean {
   return normalize(modeId).startsWith('permission-profile:');
 }
 
-export interface ModePartition<T extends AcpModeChoice = AcpModeChoice> {
+export interface ModePartition<T extends TalkModeChoice = TalkModeChoice> {
   offered: T[];
   /** The ids among them that are not yet measured; the screen must state this. */
   unverified: string[];
@@ -47,7 +47,7 @@ export function modeKeepsGate(modeId: string): boolean {
   return partitionModes([{ id: modeId }]).offered.length > 0;
 }
 
-export function partitionModes<T extends AcpModeChoice>(
+export function partitionModes<T extends TalkModeChoice>(
   modes: readonly T[],
 ): ModePartition<T> {
   const offered: T[] = [];

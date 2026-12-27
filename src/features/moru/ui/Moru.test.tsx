@@ -18,7 +18,7 @@ const asks = (read: MoruRequest['read'], command = 'ls docs'): MoruTalk => ({
   facts: { ...RESTING.facts, waiting: true },
   request: { key: 's:1', openedAt: stood, ask: { kind: 'command', command, folder: '/work/launch', ownFolder: '/work' }, read },
 });
-const words = en.acpChat.permission;
+const words = en.agentTalk.permission;
 
 function stand(talk: MoruTalk) {
   const heard = { onOpenTalk: vi.fn(), onSeeAll: vi.fn(), onShowConcept: vi.fn(), onAnswer: vi.fn(), onTakenOff: vi.fn() };

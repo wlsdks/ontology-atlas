@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 
 import type { LibrarySourceRow } from "@/entities/docs-vault";
 import { COMPILE_BATCH_SIZE, selectCompileBatch } from "@/features/library";
-import { useIsUnsent } from "@/widgets/acp-chat-panel";
+import { useIsUnsent } from "@/widgets/agent-talk-panel";
 
 import { beginWritingRun, dropWritingRun, endWritingRun, takeWritingRun, type WritingRun } from "./writing-run";
 

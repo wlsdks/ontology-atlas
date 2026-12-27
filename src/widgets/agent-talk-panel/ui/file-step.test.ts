@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AcpEvent } from '@/features/acp-session';
+import type { TalkEvent } from '@/features/agent-talk';
 
 import { fileStepOf } from './file-step';
 
 const FOLDER = '/work/refunds';
-const call = (title: string, toolKind: string, fields: Partial<Extract<AcpEvent, { kind: 'tool' }>> = {}) =>
+const call = (title: string, toolKind: string, fields: Partial<Extract<TalkEvent, { kind: 'tool' }>> = {}) =>
   fileStepOf({ kind: 'tool', id: title, title, toolKind, status: 'completed', ...fields }, FOLDER);
 const claude = (title: string, kind: string, file: string) => call(title, kind, { rawInput: { file_path: `${FOLDER}/${file}` } });
 

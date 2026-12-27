@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { turnLiveness } from '@/features/acp-session';
+import { turnLiveness } from '@/features/agent-talk';
 import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
 
 import type { ChatT, SessionState } from '../chat-panel-props';

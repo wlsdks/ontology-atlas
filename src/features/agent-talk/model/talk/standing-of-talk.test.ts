@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { FailedBy, TalkView } from '@/shared/contract/task-asks';
 import { talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
-import { AGENT_EXITED, readAcpTrouble } from '../trouble/acp-trouble';
+import { AGENT_EXITED, readTalkTrouble } from '../trouble/talk-trouble';
 import { needsTerminalOf, turnBecame, wordsOfFailure } from './standing-of-talk';
 
 describe('how a turn stands', () => {
@@ -27,7 +27,7 @@ describe('how a turn stands', () => {
 it.each<[FailedBy, string]>([
   ['rate-limit', 'limit'], ['sign-in', 'auth'], ['server', 'unknown'], ['too-long', 'unknown'], ['billing', 'unknown'],
 ])('words a failure by %s as the panel knows it', (by, kind) => {
-  expect(readAcpTrouble(wordsOfFailure(by))).toMatchObject({ kind });
+  expect(readTalkTrouble(wordsOfFailure(by))).toMatchObject({ kind });
 });
 
 it('shows the terminal for what only it can ask', () => {

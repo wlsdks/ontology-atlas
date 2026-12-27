@@ -4,36 +4,36 @@ import { useLocale } from 'use-intl';
 import { wordsAbout, type TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { GivenAnswer, OpenAsk, TalkChange, TalkLine, TalkPanel, TalkView, TurnLimit } from '@/shared/contract/task-asks';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
-import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import type { AgentWorkReceipt } from '@/shared/lib/meaning-transition/agent-work-receipt';
 import { preferredConversationModel, readAgentDefaults } from '@/shared/lib/preferences/agent-default-preferences';
 import { readAskBeforeEveryWrite, useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
-import { nextEventId, type AcpEvent, type AcpSessionStatus } from '../conversation/acp-events';
+import { nextEventId, type TalkEvent, type TalkSessionStatus } from '../conversation/talk-events';
 import { useDrawnEvents } from '../conversation/use-drawn-events';
 import { useIdleStop } from '../idle-stop';
 import type { InvestigationSendGuard } from '../investigation/guard';
 import { readReportedPlan, type ReportedPlan } from '../investigation/reported-plan';
 import { askedTarget } from '../permissions/asked-target';
 import type { PendingPermission } from '../permissions/ask-permission';
-import type { AcpPermissionRequest } from '../permissions/permission-request';
+import type { TalkPermissionRequest } from '../permissions/permission-request';
 import { refuseOpenAsk } from '../permissions/refuse-open-ask';
 import { sessionSystemPrompt } from '../runtime-wiring/vault-handoff-prompt';
 import { hasVaultMcpServer } from '../runtime-wiring/vault-mcp-server';
-import type { AcpSessionChoices } from '../session-choices/acp-session-choices';
+import type { TalkSessionChoices } from '../session-choices/talk-session-choices';
 import { modeKeepsGate } from '../session-choices/mode-safety';
 import { rememberedModel, rememberModel } from '../session-choices/remembered-choices';
 import { withoutErrorEcho } from '../trouble/error-echo';
-import { isSameTrouble } from '../trouble/acp-trouble';
-import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn, type PastTurn } from '../turns/acp-turn';
+import { isSameTrouble } from '../trouble/talk-trouble';
+import { turnEventsSnapshot, type TalkTurnCompletion, type TalkTurnStart, type ActiveTurn, type PastTurn } from '../turns/talk-turn';
 import { cutOffAllowedCalls, forgetEndedCalls, noteAllowedCall, type AllowedCalls } from '../turns/allowed-calls';
 import { earlyEnds, withEndedEarlyMarks } from '../turns/ended-early';
 import { beginOwnTurn, endOwnTurn, NotSent, sendTurn, type RequestAuthor, type TurnClient, type TurnSendSession } from '../turns/send-turn';
 import { settleCall, TERMINAL_TOOL_STATES } from '../turns/settled-call';
 import { turnTakesUndo } from '../turns/turn-undo';
-import type { KeptTalk, StaysFor, UseAcpSessionOptions, UseSession } from '../held-session';
+import type { KeptTalk, StaysFor, UseTalkSessionOptions, UseSession } from '../held-session';
 import { endedReceipt, workReceipt } from '../work-receipts/work-receipt';
 import { requestOf } from './ask-of-talk';
 import { askThePerson, type Pressed } from './ask-the-person';
@@ -65,10 +65,10 @@ const NO_TALKS: TalksHere = { talks: [], isWhole: true };
 
 const OPEN_MODES = ['the-persons', 'plan'] as const satisfies readonly TalkOpening['mode'][];
 const isOpenMode = (mode: string): mode is TalkOpening['mode'] => (OPEN_MODES as readonly string[]).includes(mode);
-const listed = (id: string): AcpSessionChoices['modes'][number] => ({ id, name: id, description: null });
-const MODES: AcpSessionChoices['modes'] = OPEN_MODES.map(listed);
+const listed = (id: string): TalkSessionChoices['modes'][number] => ({ id, name: id, description: null });
+const MODES: TalkSessionChoices['modes'] = OPEN_MODES.map(listed);
 /** A mode that only a report names is in the list while the conversation is in it. */
-const withCurrent = (choices: AcpSessionChoices): AcpSessionChoices => {
+const withCurrent = (choices: TalkSessionChoices): TalkSessionChoices => {
   const { currentModeId: id, modes } = choices;
   return id === null || modes.some((mode) => mode.id === id) ? choices : { ...choices, modes: [...modes, listed(id)] };
 };
@@ -89,7 +89,7 @@ interface ModelOfTalk {
 }
 const NO_MODEL: ModelOfTalk = { chosen: null, isFixed: false };
 
-const choicesOf = (program: TalkProgramId, currentModeId: string, { chosen, isFixed }: ModelOfTalk): AcpSessionChoices => ({
+const choicesOf = (program: TalkProgramId, currentModeId: string, { chosen, isFixed }: ModelOfTalk): TalkSessionChoices => ({
   models: [...(chosen === null || !isFixed ? [{ id: NO_MODEL_NAMED, name: '', description: null }] : []), ...MODELS_OF_TALK[program]],
   currentModelId: chosen ?? NO_MODEL_NAMED, modes: MODES, currentModeId, unverifiedModeIds: [], droppedModeCount: 0,
 });
@@ -104,7 +104,7 @@ export function useTalkSession({
   runtimeId, vaultRoot, mcpServers, readMoreServers, approvalSettleMs = 0, onWorkReceipt, onTurnStarted, captureTaskBaseline, undoableTurns = false,
   asksEachWrite = false, turnAsksEachWrite, isOutsidePlace, turnReadOnly, turnOutlivesScreen, onToolSettled, systemPromptAppendix = null, rememberChoices = false, resumeLatest = false, resumeFirst = null, job = null,
   putAway = false, leftAtRest = false, isFolderWanted = false, onWorkEnded, fixId = null, folderHeld = false,
-}: UseAcpSessionOptions, wire: TalkWire): ReturnType<UseSession> & { talk: SessionTalk } {
+}: UseTalkSessionOptions, wire: TalkWire): ReturnType<UseSession> & { talk: SessionTalk } {
   const locale = useLocale();
   const program = talkProgramOf(runtimeId) ?? 'claude-code';
   const askBeforeEveryWrite = useAskBeforeEveryWrite();
@@ -115,15 +115,15 @@ export function useTalkSession({
   }, [runtimeId, vaultRoot]);
 
   const { events, eventsRef, lastTurnUpdateAt, drawText, noteTurnUpdate, updateEvents, joinText } = useDrawnEvents(putAway);
-  const [status, setStatus] = useState<AcpSessionStatus>('idle');
-  const statusRef = useRef<AcpSessionStatus>('idle');
+  const [status, setStatus] = useState<TalkSessionStatus>('idle');
+  const statusRef = useRef<TalkSessionStatus>('idle');
   const [sessionId, setSessionId] = useState<string | null>(null);
   const sessionIdRef = useRef<string | null>(null);
   const [commands, setCommands] = useState(NO_COMMANDS);
   const [error, setError] = useState<string | null>(null);
   const [retriedError, setRetriedError] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingPermission | null>(null);
-  const [approvedOntologyWrite, setApprovedOntologyWrite] = useState<AcpPermissionRequest | null>(null);
+  const [approvedOntologyWrite, setApprovedOntologyWrite] = useState<TalkPermissionRequest | null>(null);
   const [activeTurnReadOnly, setActiveTurnReadOnly] = useState(false);
   const [activeTurnOutlivesScreen, setActiveTurnOutlivesScreen] = useState(false);
   const [turnStopping, setTurnStopping] = useState(false);
@@ -154,12 +154,12 @@ export function useTalkSession({
   const pendingResolverRef = useRef<((optionId: string | null) => void) | null>(null);
   const permissionDecisionTimerRef = useRef<CancelDelay | null>(null);
   const turnStopTimerRef = useRef<CancelDelay | null>(null);
-  const approvedOntologyWriteRef = useRef<AcpPermissionRequest | null>(null);
-  const approvedReceiptsRef = useRef(new Map<string, { toolCallId: string | null; receipt: AcpWorkReceipt }>());
+  const approvedOntologyWriteRef = useRef<TalkPermissionRequest | null>(null);
+  const approvedReceiptsRef = useRef(new Map<string, { toolCallId: string | null; receipt: AgentWorkReceipt }>());
   const allowedCallsRef = useRef<AllowedCalls>(new Map());
-  const turnReadOnlyRef = useRef<UseAcpSessionOptions['turnReadOnly']>(undefined);
-  const turnOutlivesScreenRef = useRef<UseAcpSessionOptions['turnOutlivesScreen']>(undefined);
-  const onToolSettledRef = useRef<UseAcpSessionOptions['onToolSettled']>(undefined);
+  const turnReadOnlyRef = useRef<UseTalkSessionOptions['turnReadOnly']>(undefined);
+  const turnOutlivesScreenRef = useRef<UseTalkSessionOptions['turnOutlivesScreen']>(undefined);
+  const onToolSettledRef = useRef<UseTalkSessionOptions['onToolSettled']>(undefined);
   /** The conversation that goes on here, by the id of its first opening; `null` before its first message. */
   const goesOnRef = useRef<string | null>(null);
   /** The last terminal it was shown under. Atlas knows by it which one goes on where it was cleared there. */
@@ -210,22 +210,22 @@ export function useTalkSession({
   const takeRef = useRef<(view: TalkView, change: TalkChange | null) => void>(NOTHING);
   const link = useCallback((): TalkLink => (linkRef.current ??= createTalkLink(wire, { onHeard: (view, change) => takeRef.current(view, change) })), [wire]);
 
-  const setStatusTracked = useCallback((next: AcpSessionStatus) => {
+  const setStatusTracked = useCallback((next: TalkSessionStatus) => {
     drawText();
     statusRef.current = next;
     setStatus(next);
     setSessionId(sessionIdRef.current);
   }, [drawText]);
-  const push = useCallback((event: AcpEvent) => updateEvents((previous) => [...previous, event]), [updateEvents]);
-  const setChoices = useCallback((next: AcpSessionChoices) => {
+  const push = useCallback((event: TalkEvent) => updateEvents((previous) => [...previous, event]), [updateEvents]);
+  const setChoices = useCallback((next: TalkSessionChoices) => {
     choicesRef.current = next;
     setChoicesState(next);
   }, []);
-  const setApprovedOntologyWriteTracked = useCallback((request: AcpPermissionRequest | null) => {
+  const setApprovedOntologyWriteTracked = useCallback((request: TalkPermissionRequest | null) => {
     approvedOntologyWriteRef.current = request;
     setApprovedOntologyWrite(request);
   }, []);
-  const emitWorkReceipt = useCallback((receipt: AcpWorkReceipt) => {
+  const emitWorkReceipt = useCallback((receipt: AgentWorkReceipt) => {
     try {
       latest.current.onWorkReceipt?.(receipt);
     } catch {
@@ -263,7 +263,7 @@ export function useTalkSession({
     return { here: read, all };
   }, [fixId, latest, program, updateEvents, vaultRoot, wire]);
 
-  const finishTurn = useCallback((outcome: AcpTurnCompletion['outcome'], stopReason: string | null) => {
+  const finishTurn = useCallback((outcome: TalkTurnCompletion['outcome'], stopReason: string | null) => {
     const active = activeTurnRef.current;
     if (!active) return;
     activeTurnRef.current = null;
@@ -288,7 +288,7 @@ export function useTalkSession({
     turnStopTimerRef.current = null;
     void readPast();
     if (!active.observer) return;
-    const completion: AcpTurnCompletion = {
+    const completion: TalkTurnCompletion = {
       ...active.start,
       endedAt: new Date().toISOString(),
       outcome: active.cancelRequested ? 'cancelled' : outcome,
@@ -377,7 +377,7 @@ export function useTalkSession({
     holdingRef.current ??= hold().finally(() => { holdingRef.current = null; });
     return holdingRef.current.then(() => true);
   }, [beginAgainUnder, latest, limitOfTalk, link, wire]);
-  const limitOfMessage = useCallback((start: AcpTurnStart, isReadOnly: boolean): TurnLimit =>
+  const limitOfMessage = useCallback((start: TalkTurnStart, isReadOnly: boolean): TurnLimit =>
     (isReadOnly ? 'reads-only' : latest.current.turnAsksEachWrite?.(start) === true ? 'asks-each-write' : 'follows'), [latest]);
 
   const refusals = useMemo(() => ({ permissionDecisionTimerRef, pendingResolverRef, setPending }), []);
@@ -436,7 +436,7 @@ export function useTalkSession({
   }), [captureTaskBaseline, failTurn, finishTurn, holdLimit, limitOfTalk, markEndedEarly, noteTurnUpdate, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, updateEvents, vaultRoot]);
 
   /** Reads what a step was given or gave back into its row, which waits for it before the turn ends. */
-  const readDetail = useCallback((line: TalkLine, isOver: boolean, then: (row: AcpEvent | null) => void) => {
+  const readDetail = useCallback((line: TalkLine, isOver: boolean, then: (row: TalkEvent | null) => void) => {
     const at = link().terminal();
     if (at === null || vaultRoot === null || line.body.kind !== 'step') return;
     const { step } = line.body;
@@ -464,7 +464,7 @@ export function useTalkSession({
     });
   }, [eventsRef, link, updateEvents, vaultRoot, wire]);
 
-  const settleRow = useCallback((row: AcpEvent) => {
+  const settleRow = useCallback((row: TalkEvent) => {
     const session = sessionIdRef.current;
     if (row.kind !== 'tool' || session === null || !TERMINAL_TOOL_STATES.has(row.status)) return;
     const isCutOff = row.status === 'failed' && (activeTurnRef.current?.cancelRequested === true || allowedCallsRef.current.get(row.id)?.isCutOff === true);
@@ -536,7 +536,7 @@ export function useTalkSession({
   }, [eventsRef, joinText, noteFailure, noteTurnUpdate, readDetail, settleRow, updateEvents, vaultRoot]);
 
   /** An allowed change of the map, and one the person refused, stand in the record of the work. */
-  const noteDecision = useCallback((request: AcpPermissionRequest, origin: PendingPermission['origin'], isAllowed: boolean) => {
+  const noteDecision = useCallback((request: TalkPermissionRequest, origin: PendingPermission['origin'], isAllowed: boolean) => {
     if (request.reviewKind !== 'ontology-write') return;
     const receipt = workReceipt({
       request, sessionId: sessionIdRef.current, runtimeId, userRequest: latestUserRequestRef.current, origin,

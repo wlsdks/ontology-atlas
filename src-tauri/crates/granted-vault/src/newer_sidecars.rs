@@ -13,7 +13,7 @@ const COLLECTIONS_SCHEMA: &str = "ontology-atlas/library-collections/v1";
 const CONNECTORS_FORMAT: u32 = 1;
 /// The `v` the page writes (`src/entities/library-round/model/map-check-result.ts`).
 const FINISHED_CHECK_FORMAT: u32 = 1;
-/// The `v` of a line the page writes (`src/shared/lib/meaning-transition/acp-work-receipt.ts`).
+/// The `v` of a line the page writes (`src/shared/lib/meaning-transition/agent-work-receipt.ts`).
 const WORK_LINE_FORMAT: u32 = 1;
 
 /// Refuses `content` in the place of a newer Atlas's collections or connectors, or of an agent work log of which

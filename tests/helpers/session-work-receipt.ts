@@ -1,5 +1,5 @@
-import { workReceipt } from '@/features/acp-session/model/work-receipts/work-receipt';
-import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import { workReceipt } from '@/features/agent-talk/model/work-receipts/work-receipt';
+import type { AgentWorkReceipt } from '@/shared/lib/meaning-transition/agent-work-receipt';
 
 /** The one write the meaning-decision tests are about: turn `user-1`, request 7, call `tool-1` in `/vault`. */
 const WRITE = { slug: 'capabilities/refund', expected_mtime: 10, frontmatter: { description: 'New rule' } };
@@ -8,7 +8,7 @@ const WRITE = { slug: 'capabilities/refund', expected_mtime: 10, frontmatter: { 
  * The receipt a session gives for that write once it ended with `result`, built by the session's own
  * builder, so a word the builder does not use cannot stand in a test of who reads the receipt.
  */
-export function sessionWorkReceipt(result: AcpWorkReceipt['result'] = 'completed'): AcpWorkReceipt {
+export function sessionWorkReceipt(result: AgentWorkReceipt['result'] = 'completed'): AgentWorkReceipt {
   const built = workReceipt({
     request: {
       requestId: 7, sessionId: 'session-1', title: 'patch_concept', toolCallId: 'tool-1', toolName: 'mcp__ontology-atlas__patch_concept',

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { KeptDetail, LineBody, StepState } from '@/shared/contract/task-asks';
 import { changed, did, lineOf, ran, readOf, saidOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
-import type { AcpEvent } from '../conversation/acp-events';
+import type { TalkEvent } from '../conversation/talk-events';
 import { failureOfStep, planEntriesOf, readsDetail, REFUSED_WITHOUT_A_REASON, rowOf, withRow } from './rows-of-talk';
 
 const row = (body: LineBody, detail: KeptDetail | null = null) => rowOf(lineOf('l1', body), { folder: '/work/lamps', detail });
@@ -51,7 +51,7 @@ it('keeps its own list as the plan and not as a row', () => {
 });
 
 it('puts a row in its own place, else before the one that follows it', () => {
-  const rows: AcpEvent[] = [{ kind: 'agent', id: 'a', text: 'a' }, { kind: 'agent', id: 'c', text: 'c' }];
+  const rows: TalkEvent[] = [{ kind: 'agent', id: 'a', text: 'a' }, { kind: 'agent', id: 'c', text: 'c' }];
   expect(withRow(rows, { kind: 'agent', id: 'b', text: 'b' }, 'c').map(({ id }) => id)).toEqual(['a', 'b', 'c']);
   expect(withRow(rows, { kind: 'agent', id: 'd', text: 'd' }).map(({ id }) => id)).toEqual(['a', 'c', 'd']);
   expect(withRow(rows, { kind: 'agent', id: 'a', text: 'A' })[0]).toMatchObject({ text: 'A' });

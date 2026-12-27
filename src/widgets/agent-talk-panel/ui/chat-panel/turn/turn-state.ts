@@ -1,4 +1,4 @@
-import { isWorkRow } from '@/features/acp-session';
+import { isWorkRow } from '@/features/agent-talk';
 
 import { TEXT_ARRIVING_MS } from '../../turn-activity';
 import type { FooterStatus, SessionState } from '../chat-panel-props';

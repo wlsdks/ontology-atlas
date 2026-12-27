@@ -1,4 +1,4 @@
-import type { AcpPermissionRequest } from './permission-request';
+import type { TalkPermissionRequest } from './permission-request';
 
 export interface ShellCommand {
   command: string;
@@ -13,7 +13,7 @@ const SHELL_ARGUMENTS = new Set(['command', 'description', 'cwd', 'timeout', 'ru
  * The command a shell request runs, when its arguments are the plain ones Rust can judge: a command
  * string, an optional description, working folder and timeout, and never a background run.
  */
-export function shellCommandOf(request: AcpPermissionRequest): ShellCommand | null {
+export function shellCommandOf(request: TalkPermissionRequest): ShellCommand | null {
   if (request.toolKind !== 'execute') return null;
   const { command, cwd, description, timeout, run_in_background: background } = request.rawInput;
   if (typeof command !== 'string' || command.length === 0) return null;

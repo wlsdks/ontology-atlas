@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { isTerminalInstallStage, listenInstallProgress } from './acp-doctor';
+import { isTerminalInstallStage, listenInstallProgress } from './agent-install';
 
 /**
  * Terminal states only: a per-second number in a rail badge flickers. Reaching the destination

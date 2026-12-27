@@ -1,10 +1,10 @@
 import { spelledOut } from '@/shared/lib/agent-chat/spelled-out';
 
-import { PATH_ARGUMENT_KEYS, type AcpPermissionRequest } from './permission-request';
+import { PATH_ARGUMENT_KEYS, type TalkPermissionRequest } from './permission-request';
 
 export { spelledOut, spelledOutInProse } from '@/shared/lib/agent-chat/spelled-out';
 
-type RequestInput = Pick<AcpPermissionRequest, 'rawInput'>;
+type RequestInput = Pick<TalkPermissionRequest, 'rawInput'>;
 
 /** A piece of what the card prints; blank stretches are counted, so padding cannot push the rest out of sight. */
 export type ShownPart =
@@ -107,7 +107,7 @@ function isDrawnElsewhere(name: string, value: unknown, { rawInput, filePath }: 
   return typeof value === 'string' && ['content', 'old_string', 'new_string'].includes(name);
 }
 
-type UndrawnInput = Pick<AcpPermissionRequest, 'rawInput' | 'filePath'>;
+type UndrawnInput = Pick<TalkPermissionRequest, 'rawInput' | 'filePath'>;
 
 /** What a request without a command sends and its card does not say in other words. */
 export function undrawnArgumentsOf(request: UndrawnInput, isEditDrawn: boolean): readonly ShownArgument[] {

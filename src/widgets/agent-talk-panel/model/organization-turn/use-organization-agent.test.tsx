@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { AcpTurnStart } from '@/features/acp-session';
+import type { TalkTurnStart } from '@/features/agent-talk';
 
 import { keptPanels } from '../kept-panels';
 import { useOrganizationAgent } from './use-organization-agent';
@@ -68,7 +68,7 @@ describe('a request of an organization screen', () => {
     const { openingRequest, goesOn } = screen.result.current;
     const props = { runtimeId: 'claude', runtimeLabel: 'Claude', vaultRoot: '/acme', resumeLatest: false, openingRequest };
     keptPanels.seat(KEY, props);
-    keptPanels.turnReporter(KEY)({ text: openingRequest!.text } as AcpTurnStart);
+    keptPanels.turnReporter(KEY)({ text: openingRequest!.text } as TalkTurnStart);
     keptPanels.sentReporter(KEY)(screen.nonce);
     keptPanels.busyReporter(KEY)(true);
     expect(goesOn(screen.nonce)).toBe(false);

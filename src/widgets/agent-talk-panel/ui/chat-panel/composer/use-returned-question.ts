@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import type { FailedRequest } from '@/features/acp-session';
+import type { FailedRequest } from '@/features/agent-talk';
 import { giveBack, type MessageBox } from '@/shared/lib/agent-chat/message-box';
 
 import { splitAppRequest } from '../../request-parts';

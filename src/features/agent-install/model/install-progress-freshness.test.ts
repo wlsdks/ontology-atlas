@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   INSTALL_PROGRESS_FRESH_MS,
   isInstallProgressFresh,
-} from './acp-doctor';
+} from './agent-install';
 
 describe('held install progress freshness', () => {
   const now = 1_787_000_000_000;

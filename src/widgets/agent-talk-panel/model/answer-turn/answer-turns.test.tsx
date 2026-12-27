@@ -53,14 +53,14 @@ const native = vi.hoisted(() => {
 });
 vi.mock('@tauri-apps/api/core', () => ({ invoke: native.invoke, isTauri: () => true }));
 
-import type { AcpEvent, AcpTurnCompletion } from '@/features/acp-session';
+import type { TalkEvent, TalkTurnCompletion } from '@/features/agent-talk';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { answerOutcome, type DocumentAnswers } from '@/features/question-answer';
 import { workCardHoldsSeat, workRuns } from '@/features/work-run';
 import { documentDraftScope, holdEditorText } from '@/entities/docs-vault';
 import { beginUndoTurn, endUndoTurn } from '@/shared/lib/agent-undo';
 
-import type { AcpChatPanelProps } from '../../ui/chat-panel/chat-panel-props';
+import type { AgentTalkPanelProps } from '../../ui/chat-panel/chat-panel-props';
 import { keptPanels, type KeptPanel } from '../kept-panels';
 import { createAnswerTurns, answerTurnKey, type AnswerSend } from './answer-turns';
 import { conversationRequests } from './conversation-request';
@@ -73,7 +73,7 @@ const KEY = answerTurnKey(ROOT, 'capabilities/refund', 'Who approves?');
 
 /** The document as it stands on disk; a case moves it as an agent would. */
 let disk: Map<string, DocumentAnswers | null>;
-let held: Map<string, { props: AcpChatPanelProps; withdraw: () => void }>;
+let held: Map<string, { props: AgentTalkPanelProps; withdraw: () => void }>;
 let panel: Pick<KeptPanel, 'busy' | 'stop'> | null;
 const keeperListeners = new Set<() => void>();
 const released: string[] = [];
@@ -90,7 +90,7 @@ const keeper = {
     keeperListeners.add(listener);
     return () => keeperListeners.delete(listener);
   },
-  hold: (key: string, props: AcpChatPanelProps, withdraw: () => void) => {
+  hold: (key: string, props: AgentTalkPanelProps, withdraw: () => void) => {
     held.set(key, { props, withdraw });
   },
   release: (key: string) => {
@@ -114,7 +114,7 @@ function answer(over: Partial<AnswerSend> = {}): AnswerSend {
 
 const turnNow = (key = KEY) => turns.read().get(key) ?? null;
 const heldText = () => held.get(KEEP)!.props.openingRequest!.text;
-const tool = (id: string, path: string): Extract<AcpEvent, { kind: 'tool' }> => ({
+const tool = (id: string, path: string): Extract<TalkEvent, { kind: 'tool' }> => ({
   kind: 'tool', id, title: `Edit ${path}`, toolKind: 'edit', status: 'completed', rawInput: { file_path: `${ROOT}/${path}` },
 });
 
@@ -126,7 +126,7 @@ async function agentStarts(text = heldText()) {
   const start = { runtimeId: 'claude', sessionId: SESSION, vaultRoot: ROOT, userEventId: 'u', text, startedAt: '' };
   const observer = turns.reportsOf(KEEP).onTurnStarted(start);
   await beginUndoTurn(ROOT, SESSION);
-  return async (events: AcpEvent[] = [], ended: AcpTurnCompletion['outcome'] = 'completed') => {
+  return async (events: TalkEvent[] = [], ended: TalkTurnCompletion['outcome'] = 'completed') => {
     void endOpenTurn(SESSION);
     await observer?.({ ...start, endedAt: '', outcome: ended, stopReason: null, events });
   };

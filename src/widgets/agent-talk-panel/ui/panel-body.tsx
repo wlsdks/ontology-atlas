@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 
-import { talkProgramOf } from '@/features/acp-session';
+import { talkProgramOf } from '@/features/agent-talk';
 
-import type { AcpChatPanelBodyProps } from './AcpChatPanelBody';
+import type { AgentTalkPanelBodyProps } from './AgentTalkPanelBody';
 import { ProgramOfPanel } from './chat-panel/talk/program-context';
 
-type ChatPanelBody = typeof import('./AcpChatPanelBody').AcpChatPanelBody;
+type ChatPanelBody = typeof import('./AgentTalkPanelBody').AgentTalkPanelBody;
 type BodyLoad = { body: ChatPanelBody } | { failure: unknown };
 
 /** Kept once the module has arrived, so a panel mounted later draws the body in its first render. */
@@ -14,7 +14,7 @@ let loadedBody: BodyLoad | null = null;
 /** A failed fetch is not kept: the next panel tries again. */
 export async function loadPanelBody(): Promise<BodyLoad> {
   try {
-    loadedBody = { body: (await import('./AcpChatPanelBody')).AcpChatPanelBody };
+    loadedBody = { body: (await import('./AgentTalkPanelBody')).AgentTalkPanelBody };
     return loadedBody;
   } catch (failure) {
     return { failure };
@@ -43,7 +43,7 @@ export function usePanelBody(needed: boolean): BodyLoad | null {
 }
 
 /** Drawn inside an error boundary, so a module that failed to load shows the panel's failure. */
-export function PanelBody({ load, ...props }: { load: BodyLoad } & AcpChatPanelBodyProps) {
+export function PanelBody({ load, ...props }: { load: BodyLoad } & AgentTalkPanelBodyProps) {
   if ('failure' in load) throw load.failure;
   return (
     <ProgramOfPanel value={talkProgramOf(props.runtimeId) ?? 'claude-code'}>

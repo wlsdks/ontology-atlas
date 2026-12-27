@@ -1,4 +1,4 @@
-import type { PermissionShape, permissionLocality } from '@/features/acp-session';
+import type { PermissionShape, permissionLocality } from '@/features/agent-talk';
 
 import type { Answer } from './use-permission-answer';
 

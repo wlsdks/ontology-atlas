@@ -12,45 +12,45 @@ import type { PreparedRequest, SeatedRequest } from '@/shared/lib/agent-chat/mes
 import type { DraftStore } from '@/shared/lib/agent-chat/use-message-box';
 
 import type {
-  AcpEvent,
-  AcpMapIntent,
-  AcpPresentationIntent,
-  AcpTurnActivity,
-  AcpTurnCompletion,
-  AcpTurnStart,
-  AcpTurnToolActivity,
+  TalkEvent,
+  TalkMapIntent,
+  TalkPresentationIntent,
+  TalkTurnActivity,
+  TalkTurnCompletion,
+  TalkTurnStart,
+  TalkTurnToolActivity,
   ChatSuggestion,
   HeldSession,
   InvestigationSendGuard,
   KnownRelations,
   TaskBaselineCaptureResult,
-  UseAcpSessionOptions,
-} from '@/features/acp-session';
-import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
+  UseTalkSessionOptions,
+} from '@/features/agent-talk';
+import type { AgentWorkReceipt } from '@/shared/lib/meaning-transition/agent-work-receipt';
 
-import type { ToolLabel } from '@/features/acp-session';
+import type { ToolLabel } from '@/features/agent-talk';
 import type { FolderBusy } from '../../model/folder-busy';
 import type { BuildStep, TurnActivityKind } from '../turn-activity';
-import type { AcpTurnEnd } from './turn/use-turn-end';
+import type { TalkTurnEnd } from './turn/use-turn-end';
 
-export type ChatT = ReturnType<typeof useTranslations<'acpChat'>>;
+export type ChatT = ReturnType<typeof useTranslations<'agentTalk'>>;
 
 export type SessionState = HeldSession;
 
 export type FooterStatus = Exclude<SessionState['status'], 'idle'> | 'stopped' | 'awaiting' | 'asked';
 
-/** A single ACP relation proposal that can be drawn on the map. Home resolves the vault slug into a real node id. */
-export interface AcpOntologyRelationPreview {
+/** A single relation proposal that can be drawn on the map. Home resolves the vault slug into a real node id. */
+export interface TalkOntologyRelationPreview {
   sourceSlug: string;
   targetSlug: string;
   relationType: string;
   phase: 'draft' | 'committing';
 }
 
-export type AcpTurnRequestAction = 'edit' | 'delete' | 'execute' | 'read' | 'ontology' | 'unknown';
+export type TalkTurnRequestAction = 'edit' | 'delete' | 'execute' | 'read' | 'ontology' | 'unknown';
 
-export interface AcpTurnRequest {
-  action: AcpTurnRequestAction;
+export interface TalkTurnRequest {
+  action: TalkTurnRequestAction;
   target: string | null;
   /** The request's `chatWaits` key, so a screen that shows it can take its card's place. */
   waitKey?: string | null;
@@ -59,12 +59,12 @@ export interface AcpTurnRequest {
 }
 
 /** What the running turn is doing, in the words its transcript row uses; `asking` while a permission card waits. */
-export interface AcpTurnWork {
+export interface TalkTurnWork {
   kind: TurnActivityKind;
   label: ToolLabel | null;
   target: string | null;
   asking: boolean;
-  request?: AcpTurnRequest | null;
+  request?: TalkTurnRequest | null;
   stopping?: boolean;
   /** The step of a first map; absent on any other turn. */
   buildStep?: BuildStep;
@@ -124,7 +124,7 @@ export interface NoticeActions {
   openPage: (path: string) => void;
 }
 
-export type AcpSessionTold = Pick<SessionState, 'status' | 'events' | 'pending' | 'sessionId' | 'error'>;
+export type TalkSessionTold = Pick<SessionState, 'status' | 'events' | 'pending' | 'sessionId' | 'error'>;
 
 /** What only the app's one talk has: it stands open with no agent started, until the person goes into it. */
 export interface FolderTalk {
@@ -134,7 +134,7 @@ export interface FolderTalk {
   words: FirstWordsContent;
 }
 
-export interface AcpChatPanelProps {
+export interface AgentTalkPanelProps {
   runtimeId: string;
   runtimeLabel: string;
   vaultRoot: string | null;
@@ -197,7 +197,7 @@ export interface AcpChatPanelProps {
   /** Current graph relation keys (`from\0type\0to`) used to reject invented presentation edges. */
   knownRelations?: KnownRelations;
   answerFold?: AnswerFold | null;
-  presentationIntent?: AcpPresentationIntent | null;
+  presentationIntent?: TalkPresentationIntent | null;
   presentationRequest?: string | null;
   contextLabel?: string | null;
   composerSubject?: string | null;
@@ -208,22 +208,22 @@ export interface AcpChatPanelProps {
   onPresentationVisibilityChange?: (visible: boolean) => void;
   /** The caller holds this in a ref: rendering on every hover turns a large graph sticky. */
   onHoverSlug?: (slug: string | null) => void;
-  onTurnActivityChange?: (activity: AcpTurnActivity | null) => void;
+  onTurnActivityChange?: (activity: TalkTurnActivity | null) => void;
   folderTalk?: FolderTalk | null;
-  /** `useAnswererSlot`, which `AcpChatPanel` reads for a body that is drawn elsewhere. */
+  /** `useAnswererSlot`, which `AgentTalkPanel` reads for a body that is drawn elsewhere. */
   answererSlot?: HTMLElement | null;
   /** The session as it stands on every change, for a host that follows the calls themselves; null once the panel is gone. */
-  onSessionTold?: (told: AcpSessionTold | null) => void;
+  onSessionTold?: (told: TalkSessionTold | null) => void;
   /** The exact active tool snapshot; callers must not derive a target from agent prose. */
-  onTurnToolActivityChange?: (activity: AcpTurnToolActivity | null) => void;
-  onTerminalToolObservation?: (event: Extract<AcpEvent, { kind: 'tool' }>) => void;
-  /** The map move named by the exact input of an Atlas read tool, never by agent prose (`acp-session/model/map-presentation/map-intent.ts`). */
-  onMapIntent?: (intent: AcpMapIntent) => void;
-  onOntologyRelationPreviewChange?: (preview: AcpOntologyRelationPreview | null) => void;
-  onWorkReceipt?: (receipt: AcpWorkReceipt) => void;
-  onTurnStarted?: (start: AcpTurnStart) => ((completion: AcpTurnCompletion) => void | Promise<void>) | null;
+  onTurnToolActivityChange?: (activity: TalkTurnToolActivity | null) => void;
+  onTerminalToolObservation?: (event: Extract<TalkEvent, { kind: 'tool' }>) => void;
+  /** The map move named by the exact input of an Atlas read tool, never by agent prose (`agent-talk/model/map-presentation/map-intent.ts`). */
+  onMapIntent?: (intent: TalkMapIntent) => void;
+  onOntologyRelationPreviewChange?: (preview: TalkOntologyRelationPreview | null) => void;
+  onWorkReceipt?: (receipt: AgentWorkReceipt) => void;
+  onTurnStarted?: (start: TalkTurnStart) => ((completion: TalkTurnCompletion) => void | Promise<void>) | null;
   onTurnStopChange?: (stop: (() => void) | null) => void;
-  onTurnWorkChange?: (work: AcpTurnWork | null) => void;
+  onTurnWorkChange?: (work: TalkTurnWork | null) => void;
   /**
    * How long a running turn may go without an update before the panel says it has gone quiet. A
    * host that sent a long job of its own passes a longer value; unset, the session's rule holds.
@@ -236,18 +236,18 @@ export interface AcpChatPanelProps {
    * there, and ends if it would run on while its screen is gone.
    */
   parksTurns?: 'any' | 'chosen';
-  turnReadOnly?: (turn: AcpTurnStart) => boolean;
-  turnOutlivesScreen?: (turn: AcpTurnStart) => boolean;
+  turnReadOnly?: (turn: TalkTurnStart) => boolean;
+  turnOutlivesScreen?: (turn: TalkTurnStart) => boolean;
   /** Its writes ask in every turn; see the session's option of that name, as for the two below. */
   asksEachWrite?: boolean;
-  turnAsksEachWrite?: (turn: AcpTurnStart) => boolean;
-  isOutsidePlace?: UseAcpSessionOptions['isOutsidePlace'];
+  turnAsksEachWrite?: (turn: TalkTurnStart) => boolean;
+  isOutsidePlace?: UseTalkSessionOptions['isOutsidePlace'];
   /**
    * Another conversation holds this folder: this one starts no agent, resumes and sends nothing, and
    * offers that one's Stop until it lets go. What the person sends here waits until then.
    */
   folderBusy?: FolderBusy | null;
-  captureTaskBaseline?: (turn: AcpTurnStart) => Promise<TaskBaselineCaptureResult>;
+  captureTaskBaseline?: (turn: TalkTurnStart) => Promise<TaskBaselineCaptureResult>;
   meaningTransitionContext?: MeaningTransitionContext;
   /**
    * `readOnly` and `outlives` are the running turn's own flags, so they hold whichever screen seats
@@ -260,5 +260,5 @@ export interface AcpChatPanelProps {
    */
   fixId?: string | null;
   /** Each turn's end and what the agent wrote in it; a parked panel still tells it. */
-  onTurnEnded?: (end: AcpTurnEnd) => void;
+  onTurnEnded?: (end: TalkTurnEnd) => void;
 }

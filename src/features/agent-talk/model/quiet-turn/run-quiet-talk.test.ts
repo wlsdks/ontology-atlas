@@ -4,7 +4,7 @@ import { did, lineOf, saidOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.f
 
 import { standinTalk } from '../../../../../tests/helpers/standin-talk';
 import type { TalkOpened } from '../talk/talk-contract';
-import { AGENT_EXITED } from '../trouble/acp-trouble';
+import { AGENT_EXITED } from '../trouble/talk-trouble';
 import { HEARD_WITHIN_MS } from '../talk/run-unseen-talk';
 import { runQuietTalk } from './run-quiet-talk';
 import type { QuietTurnEnd } from './run-quiet-talk';

@@ -30,12 +30,12 @@ describe('troubleHintKeysOf', () => {
   });
 
   it('names the buttons and the commands by the words on them, in every language', () => {
-    for (const { acpChat } of [en, ko, ja, zh]) {
-      const { auth: words, retry, again, exited } = acpChat.trouble;
+    for (const { agentTalk } of [en, ko, ja, zh]) {
+      const { auth: words, retry, again, exited } = agentTalk.trouble;
       expect(words.hint).toContain('/login');
       expect(words.hintCodex).toContain('codex login');
       for (const hint of [words.hintCodex, exited.hint]) expect(hint).toContain(retry);
-      expect(again).toContain(acpChat.newChat);
+      expect(again).toContain(agentTalk.newChat);
     }
   });
 });

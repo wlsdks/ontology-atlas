@@ -3,20 +3,20 @@ import { cutText } from '@/shared/lib/cut-text';
 
 import { canonicalToolTitle } from './tool-label';
 import { readToolTargets } from './tool-targets';
-import type { AcpEvent, AcpSessionStatus } from '../conversation/acp-events';
+import type { TalkEvent, TalkSessionStatus } from '../conversation/talk-events';
 import type { PendingPermission } from '../permissions/ask-permission';
 
-type AcpTurnActivityState = 'planning' | 'editing' | 'verifying' | 'blocked';
+type TalkTurnActivityState = 'planning' | 'editing' | 'verifying' | 'blocked';
 
-export interface AcpTurnActivity {
-  state: AcpTurnActivityState;
+export interface TalkTurnActivity {
+  state: TalkTurnActivityState;
   summary: string | null;
   ontologySlug: string | null;
   toolName: string | null;
 }
 
 /** The current, actually reported tool call; this helper does not infer a target from tool prose. */
-export interface AcpTurnToolActivity {
+export interface TalkTurnToolActivity {
   id: string;
   /** The tool's own name, `mcp__<server>__<tool>` for an MCP tool. */
   title: string | null;
@@ -36,7 +36,7 @@ function boundedSummary(value: string | null | undefined): string | null {
   return compact.length <= 160 ? compact : `${cutText(compact, 159).trimEnd()}…`;
 }
 
-function latestUserText(events: readonly AcpEvent[]): string | null {
+function latestUserText(events: readonly TalkEvent[]): string | null {
   for (let index = events.length - 1; index >= 0; index -= 1) {
     const event = events[index];
     if (event?.kind === 'user') return boundedSummary(withoutSelectedConcept(event.text));
@@ -44,7 +44,7 @@ function latestUserText(events: readonly AcpEvent[]): string | null {
   return null;
 }
 
-function latestPendingTool(events: readonly AcpEvent[]): Extract<AcpEvent, { kind: 'tool' }> | null {
+function latestPendingTool(events: readonly TalkEvent[]): Extract<TalkEvent, { kind: 'tool' }> | null {
   for (let index = events.length - 1; index >= 0; index -= 1) {
     const event = events[index];
     // The transcript may retain a previous turn's unfinished row. Once we reach the newest
@@ -55,11 +55,11 @@ function latestPendingTool(events: readonly AcpEvent[]): Extract<AcpEvent, { kin
   return null;
 }
 
-export function deriveAcpTurnToolActivity(
-  status: AcpSessionStatus,
-  events: readonly AcpEvent[],
+export function deriveTalkTurnToolActivity(
+  status: TalkSessionStatus,
+  events: readonly TalkEvent[],
   pending: PendingPermission | null,
-): AcpTurnToolActivity | null {
+): TalkTurnToolActivity | null {
   if (status !== 'thinking') return null;
   if (pending) {
     return {
@@ -87,12 +87,12 @@ function targetOf(rawInput: unknown, knownSlugs: ReadonlySet<string>): string | 
   return readToolTargets(rawInput, knownSlugs)[0] ?? null;
 }
 
-export function deriveAcpTurnActivity(
-  status: AcpSessionStatus,
-  events: readonly AcpEvent[],
+export function deriveTalkTurnActivity(
+  status: TalkSessionStatus,
+  events: readonly TalkEvent[],
   pending: PendingPermission | null,
   knownSlugs: ReadonlySet<string>,
-): AcpTurnActivity | null {
+): TalkTurnActivity | null {
   if (status !== 'thinking') return null;
   const summary = latestUserText(events);
 
@@ -110,7 +110,7 @@ export function deriveAcpTurnActivity(
     return { state: 'planning', summary, ontologySlug: null, toolName: null };
   }
   const signature = `${tool.title} ${tool.toolKind}`;
-  const state: AcpTurnActivityState = VERIFY_TOOL.test(signature)
+  const state: TalkTurnActivityState = VERIFY_TOOL.test(signature)
     ? 'verifying'
     : EDIT_TOOL.test(signature)
       ? 'editing'
