@@ -29,7 +29,7 @@ export function useParticle() {
   return (word: string, kind: Parameters<typeof josa>[1]) => (locale === 'ko' ? josa(word, kind) : '');
 }
 
-/** What was done in one step, `‘우유’를 적었어요`. */
+/** What was done in one step, as a sentence of its own. */
 export function useStepWords() {
   const t = useTranslations('macHandTalk.step');
   const particle = useParticle();
