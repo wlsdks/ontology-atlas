@@ -182,7 +182,8 @@ fn what_cannot_be_opened_says_why_and_starts_nothing() {
     ]);
     let changed_line = json!([{ "folder": desk.vault(), "name": "a b", "line": "another" }]);
     let not_there = json!([{ "folder": desk.vault(), "name": "gone", "line": named[1]["line"] }]);
-    let elsewhere = json!([{ "folder": "/nowhere/at/all", "name": "a b", "line": named[1]["line"] }]);
+    let elsewhere =
+        json!([{ "folder": "/nowhere/at/all", "name": "a b", "line": named[1]["line"] }]);
     let cases: [(Change<'_>, &str); 15] = [
         (&|one| one["id"] = json!("x"), "talk-open-no-id"),
         (
