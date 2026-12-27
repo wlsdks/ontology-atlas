@@ -7,7 +7,7 @@
   </picture>
 </h1>
 
-<p align="center"><strong>「終わりました」とエージェント。やり残したことも、自分で書いています。</strong></p>
+<p align="center"><strong>「終わりました」とエージェント。「やり残しはこれです」</strong></p>
 
 <p align="center">
   Ontology Atlasは、AIエージェントに任せた仕事のためのデスクトップアプリです。<br />

@@ -7,10 +7,14 @@ area: product
 
 # What is Ontology Atlas?
 
-Ontology Atlas is a desktop app for work you hand to AI agents. You and your
-agent keep a map of your code, or of a client's teams and systems when you work
-inside their company, as Markdown files in a folder on your computer. Each
-dependency on the map can say why it is there.
+Ontology Atlas is a desktop app for work you hand to AI agents. You type a task,
+and Atlas starts Claude Code in a branch and folder of its own. When it stops,
+the agent's own report stands above the files it changed.
+
+You and your agents also keep a map of your code, or of a client's teams and
+systems when you work inside their company, as Markdown files in a folder on
+your computer. Each dependency on the map can say why it is there. Tasks work
+without a map.
 
 A **Code** folder holds a map of what your code builds and why; Claude Code,
 Codex, Cursor and Antigravity read and update it over MCP (Model Context
@@ -20,7 +24,26 @@ read from your notes and their documents. You see either as a map on screen.
 This guide explains what that means, how to start, and how to keep the map
 accurate while agents change the code.
 
-## The problem it solves
+## Hand over a task and read what came of it
+
+Open **Work**, type a task and press **Start**. Atlas makes a branch and a folder
+beside your repository and starts the Claude Code on your computer there, with
+your own settings and sign-in. The files you have open stay as they are.
+
+- **Several tasks at once.** One list says what each agent does now. A task that
+  needs you turns amber and moves to the top with the command it wants to run.
+- **The report.** When the agent stops, it says what it left out, what it did not
+  check and what it decided for you. Atlas asks for this report and shows it; it
+  does not check that the report is right.
+- **The changed files.** They stand under the part of the map they belong to, or
+  under their folder, and a line says when another task changed the same part.
+
+Tasks and the chat run on macOS and Linux
+([where it runs](#where-it-runs)). The feature page for
+[Work](https://github.com/wlsdks/ontology-atlas/blob/main/docs/features/work-status.md)
+has every detail.
+
+## The problem the map solves
 
 Coding agents change code faster than a team can read it. After a few weeks of
 handing work to agents, simple questions get hard to answer. Which part of the
@@ -37,7 +60,7 @@ Atlas keeps the answers next to the code:
 - **What nobody knows yet.** A missing relation is shown as unknown, never as
   "safe".
 
-## What you see
+## What you see on the map
 
 One concept is one Markdown file. At the top of the file is a short info
 block, called frontmatter: a few lines of YAML with the concept's `kind`,
@@ -74,13 +97,14 @@ start one.
 
 ## Where it runs
 
-- **macOS app** (Apple Silicon): signed and notarized, with the MCP server
-  inside the app.
-- **Windows x64 beta**: unsigned, with the same folder and MCP features.
+- **macOS app** (Apple Silicon): everything in this guide. Signed and notarized,
+  with the MCP server inside the app.
+- **Windows x64 beta**: unsigned. It has the map, Review and Git, and your agent
+  reaches the map over MCP. Tasks and the chat do not run there.
 - **Website**: ontologyatlas.com introduces Atlas and hands over the app. It
   opens no folder, registers no agent and stores no keys.
-- **Linux x64**: a `.deb`, an `.rpm` and an AppImage, with the same folder and
-  MCP features.
+- **Linux x64**: a `.deb`, an `.rpm` and an AppImage, with tasks, the chat and
+  the map. The status in the menu bar is on macOS only.
 - **Intel Mac**: there is no app. Run the MCP server from a source
   checkout
   ([Connect a coding agent](/guide/connect-agent)).
@@ -90,11 +114,12 @@ Markdown on your disk ([Data, privacy and safety](/guide/trust)).
 
 ## When it helps, and when it does not
 
-It helps when the codebase is too large to hold in your head, when you paste the
-same background into every agent session, or when you need to see what a change
-may affect before you accept it.
+It helps when you hand over several tasks and lose track of which one waits, when
+the codebase is too large to hold in your head, when you paste the same
+background into every agent session, or when you need to see what a change may
+affect before you accept it.
 
-It adds little to a project of a few files, or when you only need code
+The map adds little to a project of a few files, or when you only need code
 structure: search and a language server answer that faster. A line on the map
 is a declared relation, not proof of runtime behavior. And Atlas is early: its
 own benchmark has not yet shown that agents give better answers with it

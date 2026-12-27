@@ -7,11 +7,11 @@
   </picture>
 </h1>
 
-<p align="center"><strong>智能体说：“做完了。”漏掉的事，它也自己写了下来。</strong></p>
+<p align="center"><strong>“做完了。”智能体说。没有做的事，它也写在了报告里。</strong></p>
 
 <p align="center">
   Ontology Atlas 是为交给 AI 智能体的工作而做的桌面应用。<br />
-  写下要做的事，Atlas 就会单独建一个分支和文件夹，启动 Claude Code。它停下后，由它自己写的报告会显示在改动的文件上方：漏掉了什么，没检查什么，又替你决定了什么。
+  写下要做的事，Atlas 就会单独建一个分支和文件夹，启动 Claude Code。它停下后，由它自己写的报告会显示在改动的文件上方：什么没有做，什么没检查，又替你决定了什么。
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 
 <p align="center"><a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5e6ad2.svg" /></a> <a href="https://github.com/wlsdks/ontology-atlas/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/wlsdks/ontology-atlas?color=5e6ad2" /></a> <a href="https://mcpservers.org/servers/wlsdks/ontology-atlas"><img src="https://mcpservers.org/badge.svg" alt="Listed on mcpservers.org" height="20" /></a> <a href="https://stackmap.shipwithai.xyz/repos/wlsdks/ontology-atlas"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fstackmap.shipwithai.xyz%2Fapi%2Fbadge%2Fontology-atlas.json" alt="On StackMap" height="20" /></a> <a href="https://glama.ai/mcp/servers/wlsdks/ontology-atlas"><img src="https://glama.ai/mcp/servers/wlsdks/ontology-atlas/badges/score.svg" alt="wlsdks/ontology-atlas MCP server on Glama" height="20" /></a></p>
 
-![以网店代码为例打开的 Atlas 工作页面。左侧有四个任务，其中一个在等回答；中间是一个已结束任务的对话；右侧是 Claude Code 的报告：漏掉一件，未检查两件，自行决定一件，下方是改动的文件](docs/assets/readme/work-report.webp)
+![以网店代码为例打开的 Atlas 工作页面。左侧有四个任务，其中一个在等回答；中间是一个已结束任务的对话；右侧是 Claude Code 的报告：一件没有做，两件未检查，自行决定一件，下方是改动的文件](docs/assets/readme/work-report.webp)
 
 <p align="center"><sub>示例用的是一家网店的代码。报告由智能体书写；Atlas 只请它写并显示出来，不检查对错。</sub></p>
 
@@ -31,7 +31,7 @@
 1. **安装**：从[下载页](https://ontologyatlas.com/zh/download/)获取应用。你需要已登录的 [Claude Code](https://code.claude.com/docs/en/overview)。
 2. **打开仓库**：不需要地图，也不需要设置。
 3. **打开工作，写下要做的事，点击开始。** Atlas 会在仓库旁建好分支和文件夹，并在那里启动 Claude Code。你正打开的文件保持不变。
-4. **看结果**：先是漏掉的事，然后是改动的文件。点击文件可以看到改动的行。
+4. **看结果**：先是没有做的事，然后是改动的文件。点击文件可以看到改动的行。
 
 交任务和对话可在 macOS 和 Linux 上使用。Windows 测试版有地图、审阅和 Git，智能体通过 MCP 连接地图；见[各系统可用的功能](#各系统可用的功能)。
 

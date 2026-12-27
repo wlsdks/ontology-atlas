@@ -7,9 +7,9 @@ area: product
 
 # Getting started
 
-Start here to get your own ontology folder onto the map, then give a coding
-agent such as Claude Code or Codex its first task with it. You do this in the
-desktop app.
+Start here to hand Claude Code its first task in Atlas, then to get your own
+ontology folder onto the map and let your coding agent read it. You do this in
+the desktop app.
 
 ## Get the app
 
@@ -18,13 +18,32 @@ The macOS build is for Apple Silicon and is signed and notarized. The Windows x6
 build is an unsigned beta, so SmartScreen may warn before it runs.
 
 The app reads your folder in place, reopens it next time without asking again,
-shows Git history, runs the agent chat beside the map, keeps model API keys in
-your system's credential store, and registers the MCP server with your coding
-agent in one click. A web page opens none of your folders, so ontologyatlas.com
+shows Git history, keeps model API keys in your system's credential store, and
+registers the MCP server with your coding agent in one click. On macOS and Linux
+it also starts tasks and runs the agent chat beside the map. A web page opens none of your folders, so ontologyatlas.com
 only introduces Atlas and hands over the app.
 
 There is no app for an Intel Mac. There, run the MCP server from a source
 checkout: [Connect from a source checkout](/guide/connect-agent).
+
+## Hand over your first task
+
+This needs macOS or Linux, a Git repository, and
+[Claude Code](https://code.claude.com/docs/en/overview) installed and signed in.
+It needs no map.
+
+1. Press **Open** and choose your repository.
+2. Open **Work** in the sidebar and type a small task, for example: "Orders over
+   $50 still pay for shipping. Fix it."
+3. Press **Start**. Atlas makes a branch and a folder beside your repository and
+   starts Claude Code there. The files you have open stay as they are.
+4. When the task turns amber, it waits for you. Read the command it wants to run,
+   then allow it once, deny it, or say what to do instead.
+5. When it stops, read its report: what it left out, what it did not check, what
+   it decided for you. Then press a changed file to see its lines.
+
+[Work](https://github.com/wlsdks/ontology-atlas/blob/main/docs/features/work-status.md)
+says how to continue a task, keep its branch and clear its folder.
 
 ## Open or create your ontology folder
 
@@ -50,7 +69,7 @@ has a `kind:` line becomes a concept on the map. Other Markdown files stay
 ordinary documents. Opening a folder does not move or rename any file.
 [The ontology folder](/guide/vault-structure) describes the layout.
 
-## Take the first step with a coding agent
+## Let your coding agent read the map
 
 The map is most useful when your coding agent reads it before a task. To
 connect one in the app:
