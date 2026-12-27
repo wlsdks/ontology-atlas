@@ -28,7 +28,7 @@
 
 ## 快速开始
 
-1. **安装**：从[下载页](https://ontologyatlas.com/zh/download/)获取应用。你需要已登录的 [Claude Code](https://code.claude.com/docs/en/overview)。
+1. **安装**：从[下载页](https://ontologyatlas.com/zh/download/)获取应用。你需要已登录的 [Claude Code](https://code.claude.com/docs/en/overview)。交任务需要 2.18.0 或更新版本。
 2. **打开仓库**：不需要地图，也不需要设置。
 3. **打开工作，写下要做的事，点击开始。** Atlas 会在仓库旁建好分支和文件夹，并在那里启动 Claude Code。你正打开的文件保持不变。
 4. **看结果**：先是没有做的事，然后是改动的文件。点击文件可以看到改动的行。

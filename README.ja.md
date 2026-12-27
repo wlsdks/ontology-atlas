@@ -28,7 +28,7 @@
 
 ## クイックスタート
 
-1. **インストール**：[ダウンロードページ](https://ontologyatlas.com/ja/download/)からアプリを入れます。サインイン済みの [Claude Code](https://code.claude.com/docs/en/overview) が必要です。
+1. **インストール**：[ダウンロードページ](https://ontologyatlas.com/ja/download/)からアプリを入れます。サインイン済みの [Claude Code](https://code.claude.com/docs/en/overview) が必要です。仕事を任せる機能は2.18.0からです。
 2. **リポジトリを開く**：マップも準備も要りません。
 3. **作業**を開き、頼みたいことを書いて**開始**を押します。Atlasがリポジトリの隣にブランチとフォルダを作り、そこでClaude Codeを始めます。いま開いているファイルはそのままです。
 4. **結果を読む**：やり残したことが最初に、続いて変わったファイルが出ます。ファイルを押すと変わった行が見えます。

@@ -28,7 +28,7 @@
 
 ## Quick start
 
-1. **Install** the app from the [download page](https://ontologyatlas.com/en/download/). You need [Claude Code](https://code.claude.com/docs/en/overview), installed and signed in.
+1. **Install** the app from the [download page](https://ontologyatlas.com/en/download/). You need [Claude Code](https://code.claude.com/docs/en/overview), installed and signed in. Tasks need version 2.18.0 or later.
 2. **Open your repository.** It needs no map and no setup.
 3. **Open Work, type a task and press Start.** Atlas makes a branch and a folder beside your repository, and starts Claude Code there. The files you have open stay as they are.
 4. **Read what came of it.** What it left out comes first, then the changed files. A press on a file shows its changed lines.

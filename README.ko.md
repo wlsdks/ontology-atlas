@@ -28,7 +28,7 @@
 
 ## 빠른 시작
 
-1. **설치**: [다운로드 페이지](https://ontologyatlas.com/ko/download/)에서 앱을 받으세요. 로그인된 [Claude Code](https://code.claude.com/docs/en/overview)가 필요해요.
+1. **설치**: [다운로드 페이지](https://ontologyatlas.com/ko/download/)에서 앱을 받으세요. 로그인된 [Claude Code](https://code.claude.com/docs/en/overview)가 필요해요. 일 맡기기는 2.18.0부터 돼요.
 2. **저장소 열기**: 지도도, 따로 할 설정도 필요 없어요.
 3. **작업**을 열고, 할 일을 적고, **시작**을 누르세요. Atlas가 저장소 옆에 브랜치와 폴더를 만들고 거기서 Claude Code를 시작해요. 지금 열어 둔 파일은 그대로예요.
 4. **결과 읽기**: 빼놓은 일이 맨 먼저, 그다음 바뀐 파일이 나와요. 파일을 누르면 바뀐 줄이 보여요.

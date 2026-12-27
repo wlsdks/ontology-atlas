@@ -41,6 +41,7 @@ jobs:
     timeout-minutes: 3
     outputs:
       changed_urls: ${{ steps.changed.outputs.urls }}
+      offers_described_release: ${{ steps.described.outputs.offered }}
     steps:
       # fetch-depth: 0 is required — `pnpm build:site` regenerates the document
       # manifest via `docs-vault:build` and reads the "last changed date" per document
@@ -53,6 +54,18 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
+      # The pages describe this release; until `/download` offers it, the live site stays as it is.
+      - name: Ask whether the described release is offered
+        id: described
+        env:
+          DESCRIBED_RELEASE: 2.18.0
+        run: |
+          offered=$(sed -nE 's/^ *tag: "v([0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' src/views/download/model/macos-release.generated.ts | head -n 1)
+          test -n "$offered"
+          oldest=$(printf '%s\n' "$offered" "$DESCRIBED_RELEASE" | sort -V | head -n 1)
+          if [ "$oldest" = "$DESCRIBED_RELEASE" ]; then ready=true; else ready=false; fi
+          echo "offered=$ready" >> "$GITHUB_OUTPUT"
+          echo "The site offers $offered and describes $DESCRIBED_RELEASE; deploy: $ready" >> "$GITHUB_STEP_SUMMARY"
       - name: Enable Corepack pnpm
         run: |
           corepack enable
@@ -93,6 +106,7 @@ jobs:
   deploy:
     name: Deploy to GitHub Pages
     needs: build
+    if: needs.build.outputs.offers_described_release == 'true'
     runs-on: ubuntu-latest
     # budget: 30s
     timeout-minutes: 2

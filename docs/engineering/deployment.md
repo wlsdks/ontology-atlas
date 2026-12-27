@@ -34,6 +34,9 @@ This produces an `out/` directory with HTML/JS/CSS only. No server runtime.
   and on a release event also runs
   `pnpm desktop:verify-download -- --tag=<published tag>` so the website deploy
   record includes the public DMG/checksum asset proof
+- builds but does not deploy while `/download` offers an older release than the pages
+  describe (`DESCRIBED_RELEASE` in the workflow), so that a landing never introduces an
+  app that nobody can download; the landing of that release's download facts deploys it
 
 No deploy secrets are required — Pages uses the workflow's `GITHUB_TOKEN` via
 OIDC. The macOS tag release workflow (`.github/workflows/release-macos.yml`, with
