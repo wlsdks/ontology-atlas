@@ -128,3 +128,31 @@ test('copies what the mouse selects only while that is on, and never an empty se
   await screen.click({ position: { x: 300, y: 200 } });
   expect((await heard(page)).copied).toEqual(['refunds']);
 });
+
+test('unfolds More where a search leads, and changes the rows and history of the terminals behind it', async ({ page }) => {
+  await openTerminals(page);
+  await openTerminalSettings(page);
+  const more = page.getByTestId('terminal-more');
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  const rowHeight = (place: string) => page.getByTestId(place).locator('.xterm-screen').first().evaluate((screen) => {
+    const rows = (screen.closest('.xterm') as HTMLElement).querySelectorAll('.xterm-rows > div').length;
+    return rows ? screen.clientHeight / rows : screen.clientHeight;
+  });
+  const before = await rowHeight('work-agent');
+
+  await page.getByTestId('app-settings-search').fill('scrollback');
+  await page.locator('[data-setting-result="terminal-scrollback"]').click();
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('terminal-scrollback')).toBeFocused();
+  await expect(page.locator('[data-setting-id="terminal-scrollback"]')).toBeInViewport({ ratio: 1 });
+  await page.getByTestId('terminal-line-spacing').getByRole('radio', { name: 'Wide' }).click();
+  await expect.poll(() => rowHeight('work-agent')).not.toBe(before);
+  await page.getByTestId('terminal-cursor').getByRole('radio', { name: 'Bar' }).click();
+
+  await more.click();
+  await expect(more.getByRole('img', { name: 'Changed' }), 'a fold says that something in it was changed').toBeVisible();
+  await page.getByTestId('app-settings-nav-map').click();
+  await page.getByTestId('app-settings-nav-terminal').click();
+  await expect(more, 'folded each time the pane opens').toHaveAttribute('aria-expanded', 'false');
+  expect((await heard(page)).typed).toEqual({});
+});
