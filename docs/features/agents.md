@@ -77,6 +77,11 @@ settings and sign-in it has in a terminal, so Atlas signs in nothing and the row
 (`ClaudeInTerminalPlate.tsx` with `chatInTerminalOf`; `GuidePlate.tsx` for Codex). Signed in opens the chat; signed out says to
 sign in in a terminal, for Codex with `codex login` to copy; a missing program links to its maker's install page.
 
+**What an earlier Atlas left** goes from the menu of Claude's row (`src/features/agent-setup/`), which stands only while there is
+something: Remove deletes the Claude Code, Node.js and files that Atlas itself installed, and Remove Atlas's sign-in deletes the
+Claude sign-in it kept, which chats no longer use. Each asks once, says why it stopped, and refuses while a chat works, naming
+its folder; an idle one ends first. The person's own `claude` or `codex` is never offered, and Atlas never kept a Codex sign-in.
+
 **Details** is a dialog: where the program is, the licence, "not verified" where that is so, and the website. The registry's
 one-line description, which it writes in English only, shows for an agent no chat opens for. The list and state models are pure
 functions (`src/views/agents/model/`). A chat opens for Claude Code and Codex alone; every other agent keeps its MCP connection
@@ -330,8 +335,9 @@ vault server.
 - **A name another agent's settings also hold is said, with the rename beside it.** The two servers
   are set up apart, so a change of one does not reach the other. A name can be changed in the
   server's settings here: its tokens and this Mac's consent stay with it, and nothing else in
-  its row changes. No Codex session carries an added server, because Atlas has not confirmed
-  that Codex asks before it uses another server's tool, and the panel gives that reason.
+  its row changes. A Claude chat gets the added servers, and its own settings say
+  whether a call asks. No Codex chat gets them: it has the folder's own server and those of the
+  person's Codex settings, and the panel says so.
 
 **One list under one search.** The add dialog is one scroll: *Already on this
 computer* (this machine's own config files), *Ready to attach* (the catalogue, its capture

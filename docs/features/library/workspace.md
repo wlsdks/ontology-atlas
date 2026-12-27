@@ -829,7 +829,7 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   The conversation draws a page as one row, *Write page* or *Change page*, whose path
   opens it. Whether a page asks before it is written follows the person's own settings of the
   program; Settings › *When the agent writes a wiki page*, on "Ask each time", asks for every page of
-  every Compile, Fix and proposal. A turn that only answers a question writes nothing unasked.
+  every Compile, Fix and proposal. A turn that only answers a question is asked to write nothing, and a write in it follows those same settings.
   A page that does not fit the contract is told of under its row once it is written, with what does not fit.
   Allow and Don't stay where they are; the gate is the person.
   The dock opens on this screen, above `AcpDockHeader` a lucide `Library` glyph and the

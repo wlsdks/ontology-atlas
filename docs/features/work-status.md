@@ -163,6 +163,9 @@ terminals on the right, under
 - **Idle.** An agent that Continue opened says **Idle**, not Finished, until it is
   given something to do, and keeps its changed lines.
 - **Finished** counts from the agent's last answer, also one that ran no command.
+  Claude Code may ask something of its own after that answer, such as about a
+  default mode. Its conversation does not tell of it, so once its list has said for
+  20 seconds after the answer that it waits, the row says where to answer.
 - **Look at its terminal.** An agent that Claude Code's list does not name 12
   seconds after it was opened asks something there, so the row says that and no
   longer that it starts or runs. The note about the trust question stands at a

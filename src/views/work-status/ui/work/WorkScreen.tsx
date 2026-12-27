@@ -12,7 +12,7 @@ import { PageHeaderBar } from '@/shared/ui';
 import type { Monitor } from '../../model/monitor-view';
 import { useOpenArrivingTask } from '../../model/use-arriving-session';
 import { agentTerminalOf, NEW_TASK, plainTerminalsOf, programStateOf, shownPlainOf, stageContinues } from '../../model/work/work-desk';
-import { rowStandingApart, type RowStanding } from '../../model/talk/row-standing';
+import { asksSinceDone, rowStandingApart, type RowStanding } from '../../model/talk/row-standing';
 import { useTaskProjects } from '../../model/work/task-projects';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
 import { useLowDisk } from '../resources/use-low-disk';
@@ -205,7 +205,8 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
   const { ends: cameOfTasks, settle } = useTaskEnds(state.tasks ?? [], standings);
   const cameOf = (row: WorkRow) => {
     if (row.kind !== 'task') return null;
-    const rowStands = standsOf(row);
+    const heard = standsOf(row);
+    const rowStands = asksSinceDone(heard, waitsForPerson(row.session), monitor.sessionsReadAtMs, nowMs) ? null : heard;
     const waits = rowStands ? rowStands.is === 'waits' : waitsForPerson(row.session) || openAsks.some((ask) => ask.task === row.key);
     return cameInRow(row.task, cameOfTasks.get(row.key), { session: row.session, spell: spellOf(row), stands: rowStands, waits, isStopping: state.stopping.has(row.key) });
   };

@@ -33,7 +33,7 @@ reject each change as a Markdown diff.
 
 - **Your agent starts with context.** Claude Code, Codex, Cursor and Antigravity read the concepts, code paths, dependencies and open questions a task touches, over MCP.
 - **You own the record.** One Markdown file per concept in an `atlas/` folder, versioned and reviewed in Git® like the code.
-- **You decide what is true.** Every agent edit is a Markdown diff you keep, correct or revert; in the app's own chat an agent asks as your settings of it say, and Undo takes back what it wrote in the folder.
+- **You decide what is true.** Every agent edit is a Markdown diff you keep, correct or revert; in the app's own chat an agent asks as your settings of it say, and Undo takes back the Markdown files it changed in the folder.
 - **It says what it does not know.** A line on the map is a declared relationship, not proof of runtime impact; missing evidence shows as unknown, never as safe.
 
 How is this different from a code graph, a wiki, Obsidian or `CLAUDE.md`? See
@@ -180,7 +180,7 @@ Your agent reaches the folder two ways:
 
 ## Limits
 
-- **In the app's chat, an agent writes as far as your settings let it, and you can undo what it wrote in the folder.** Claude Code and Codex ask as your own settings of each say; an agent on an API key or a local model writes the folder's Markdown without asking. Deleting or merging concepts always asks. Turn on **Ask before every write** in Settings to be asked for every write, except commands that your own or the project's settings of that agent allow. An agent connected over MCP writes under its own tool's permission rules. [Agents](docs/features/agents.md)
+- **In the app's chat, an agent writes as far as your settings let it, and you can undo the Markdown files it changed in the folder.** Claude Code and Codex ask as your own settings of each say; an agent on an API key or a local model writes the folder's Markdown without asking. Deleting or merging concepts with Atlas's map tools always asks. Turn on **Ask before every write** in Settings to be asked for every write, except commands that your own or the project's settings of that agent allow. An agent connected over MCP writes under its own tool's permission rules. [Agents](docs/features/agents.md)
 - **Atlas works only in the installed app,** which exists for Apple Silicon Macs, Linux x64 and, as a beta, Windows x64. A browser opens no folder, and the website draws no map. [Download](docs/features/download.md)
 - **Merged reads public GitHub pull requests only,** after you ask, and the list may be incomplete; private pull requests are not read. [Change briefing](docs/features/change-briefing.md)
 - **Git's Pull can change files anywhere in the repository,** not only in the open folder. [Git](docs/features/git.md)

@@ -402,7 +402,8 @@
       "goOn": "このままここで続ける"
     },
     "talkOpen": {
-      "title": "{program}を始められませんでした"
+      "title": "{program}を始められませんでした",
+      "door": "エージェント設定を開く"
     },
     "wordsBack": "メッセージは入力欄に戻しました。",
     "talkLost": {

@@ -329,7 +329,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
           : event.text === 'written-not-fitting'
             ? <RefusedNotice what={target} because={event.because} written />
           : event.text === 'talk-no-undo'
-            ? <UndoUnavailableNotice reason={event.detail ?? ''} asksFirst={false} />
+            ? <UndoUnavailableNotice reason={event.detail ?? ''} />
               : event.text === 'allow-taken-back'
                 ? t('notice.allowTakenBack')
               : event.text === 'stopped-after-allow'

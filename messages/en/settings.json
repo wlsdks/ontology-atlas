@@ -218,10 +218,10 @@
   "wikiWriteModeLabel": "When the agent writes a wiki page",
   "wikiWriteModeAuto": "As its own settings say",
   "wikiWriteModeAsk": "Ask each time",
-  "wikiWriteModeAutoCaption": "Claude Code and Codex save a wiki page at once or ask first, as your own settings of each say. Saved answers always need a separate review.",
+  "wikiWriteModeAutoCaption": "Claude Code and Codex save a wiki page at once or ask first, as your own settings of each say.",
   "wikiWriteModeAskCaption": "Every page asks for permission before it is written.",
   "askBeforeEveryWriteLabel": "Ask before every write",
-  "askBeforeEveryWriteOffCaption": "Claude Code and Codex ask as your own settings of each say. With Atlas's map tools they add to the map without asking, and never delete or merge concepts without asking. You can undo what they write in this folder.",
+  "askBeforeEveryWriteOffCaption": "Claude Code and Codex ask as your own settings of each say. With Atlas's map tools they add to the map without asking, and never delete or merge concepts without asking. You can undo the Markdown files they change in this folder.",
   "askBeforeEveryWriteOnCaption": "Every agent write waits for your answer, except commands that your own or the project's settings of that agent allow.",
   "askBeforeEveryWriteOn": "On",
   "askBeforeEveryWriteOff": "Off"

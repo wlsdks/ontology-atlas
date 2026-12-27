@@ -8,5 +8,46 @@
   },
   "inAgents": {
     "open": "在智能体中连接"
+  },
+  "remove": {
+    "action": "删除…",
+    "body": "删除 Atlas 安装的 Claude Code 和 Node.js，以及 Atlas 保存的 Claude 登录。打开的对话会结束。",
+    "bodyProgramSignIn": "删除 Atlas 安装的 Claude Code，以及 Atlas 保存的 Claude 登录。打开的对话会结束。",
+    "bodyNodeSignIn": "删除 Atlas 安装的 Node.js，以及 Atlas 保存的 Claude 登录。打开的对话会结束。",
+    "removing": "正在删除…",
+    "busy": "没有删除任何内容。Claude 仍在 {folder} 中工作，或在等待你的回答。请先完成或停止该对话，然后重试。",
+    "failed": "有一部分未能删除，仍在这台电脑上。请重试。",
+    "stays": "历史对话会保留。你自己安装的 Claude Code 及其登录也保持不变。",
+    "more": "其他会删除和保留的内容",
+    "moreSettings": "Atlas 文件夹中 Claude 的其他文件（例如设置）也会删除。",
+    "moreNode": "如果其他智能体需要，Node.js 会保留。",
+    "moreConnector": "连接工具会留在 npm 缓存中。",
+    "installing": "没有删除任何内容。Atlas 仍在安装 {agent}。安装结束后请重试。",
+    "failedSignIn": "未能删除 Claude 登录，因此其余内容也还在。打开的对话已结束。请重试。",
+    "done": "已删除。历史对话已保留。",
+    "title": "要删除 Atlas 准备的内容吗？",
+    "cancel": "保留",
+    "confirm": "删除",
+    "failedFiles": "登录已删除，打开的对话也已结束，但部分文件仍在这台电脑上。请重试。",
+    "failedChat": "有一个打开的对话没有停止，删除未能完成。其他打开的对话可能已结束。请重试。",
+    "doneNode": "Node.js 仍被其他智能体使用，因此保留。",
+    "doneNodeInUse": "旧版 Node.js 仍有程序在使用，因此保留。该程序结束后，重新打开此页面即可删除。",
+    "doneOwn": "你仍可以用自己安装的 Claude Code 在这里对话。",
+    "bodyPrograms": "删除 Atlas 安装的 Claude Code 和 Node.js。打开的对话会结束。",
+    "bodyProgram": "删除 Atlas 安装的 Claude Code。打开的对话会结束。",
+    "bodyNode": "删除 Atlas 安装的 Node.js。打开的对话会结束。",
+    "staysPrograms": "历史对话会保留。你自己安装的 Claude Code 也保持不变。",
+    "waitingKeychain": "正在等待钥匙串响应。如果 macOS 要求输入密码，请输入。",
+    "failedKeychain": "钥匙串未允许 Atlas 删除 Claude 登录，因此其余内容也还在。打开的对话已结束。请重试，并在 macOS 要求时输入密码。",
+    "bodyFiles": "删除 Atlas 文件夹中的 Claude 文件，例如设置。打开的对话会结束。"
+  },
+  "signOut": {
+    "action": "删除 Atlas 的登录…",
+    "title": "要删除 Atlas 保存的 Claude 登录吗？",
+    "body": "打开的对话会结束。Atlas 中的对话使用终端的登录，而不是这个登录。",
+    "stays": "历史对话和终端的登录保持不变。",
+    "done": "已删除 Atlas 的登录。历史对话已保留。",
+    "doneComputer": "已删除 Atlas 的登录。对话仍通过这台电脑的登录保持登录状态。",
+    "doneUnknown": "已删除 Atlas 的登录。未能确认是否还有其他登录。"
   }
 }

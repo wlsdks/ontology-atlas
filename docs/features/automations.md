@@ -89,14 +89,15 @@ to check the folder is where Atlas opened it, instead of asking for the file to 
 Switching lanes temporarily disables the previous lane's create action until navigation
 commits. A link that names a schedule (`?round=<id>`) selects that schedule's row.
 
-A document schedule is a rule the Library keeps on its own while Atlas is open on this Mac:
-what to check, how often, and what it may write. **Pages still match their sources** hashes
+A document schedule is a rule for the Library on this Mac: what to check, how often, and what it
+may write. One that uses no agent runs by the clock while Atlas is open; one that may ask the
+person's Claude Code starts only on **Run now**, and Atlas does not tell when its time comes. **Pages still match their sources** hashes
 every cited source and runs the page check with no agent turn. Limited to folders, it counts a
 page when the page, or a source it cites, is inside one. When a page went stale it either
 marks it or spends one agent turn redrafting only the stale sources, and the new page waits as
 a draft. **Documents from a service** is one agent turn per pass through one attached connector:
 re-read what the service sent, bring in what is new (capped), and redraft the pages that
-changed. Registration is the builder, whose primary press reads **Allow and schedule** under the
+changed. Registration is the builder, whose primary press reads **Allow and schedule**, or **Allow and save** where an agent is used, under the
 sentence of what a run will do and the daily agent-turn bill in words; during a pass that standing scope answers
 every permission request and refuses anything outside `sources/` and draft `wiki/` pages,
 naming the refusal in the run. Schedules live in `.ontology-atlas/rounds.json` and their runs
@@ -134,8 +135,8 @@ cadence's grid, and a next run computed in another time zone moves to this one's
 saved there. When the clocks go forward, a time the clock skips runs at the first minute after
 the jump, so a 24-hour schedule still runs on the day whose midnight does not exist. When they
 go back, a time the clock shows twice runs both times, so an hourly schedule runs at both
-01:00s. A missed run catches up once, never before the folder has been read, and one that may ask an
-agent never before Atlas has checked which agents are signed in. On macOS the clock
+01:00s. A missed run of a schedule that uses no agent catches up once, never before the folder has been
+read. On macOS the clock
 keeps running while the window is hidden or minimized (`backgroundThrottling` in
 `src-tauri/tauri.conf.json`), so a round due then runs then. Resuming a
 schedule whose time passed while it was paused runs it at the next boundary, not as a

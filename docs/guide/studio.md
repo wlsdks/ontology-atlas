@@ -47,7 +47,7 @@ Enter the name in your screen's language (a second language is optional), choose
 - A batch of writes is shown item by item, and your answer applies to the whole batch.
 - A write tool never offers **Always allow this tool**.
 
-In this chat Claude Code and Codex ask as your own settings of each say. New or changed concepts and relations go ahead without asking, deleting or merging concepts always asks, and you can undo what was written in this folder. Turn on **Ask before every write** under Settings → Agents to be asked for every write.
+In this chat Claude Code and Codex ask as your own settings of each say. With Atlas's map tools, new or changed concepts and relations go ahead without asking, and deleting or merging concepts always asks. You can undo the Markdown files changed in this folder. Turn on **Ask before every write** under Settings → Agents to be asked for every write.
 
 ### From a terminal agent
 
