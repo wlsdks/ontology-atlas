@@ -19,7 +19,7 @@ export async function terminalFontsReady(family: string): Promise<void> {
 }
 
 /** The Latin letters of each choice. Atlas ships the first two; the last comes with macOS. */
-export const FONT_FAMILIES: Readonly<Record<TerminalFont, { family: string; isShipped: boolean }>> = {
+const FONT_FAMILIES: Readonly<Record<TerminalFont, { family: string; isShipped: boolean }>> = {
   d2coding: { family: '"Terminal D2Coding"', isShipped: true },
   'jetbrains-mono': { family: '"JetBrains Mono Variable"', isShipped: true },
   menlo: { family: 'Menlo', isShipped: false },
