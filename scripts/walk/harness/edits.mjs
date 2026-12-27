@@ -91,7 +91,7 @@ export const HARNESS_EDITS = [
     "src-tauri/src/lib.rs",
     `            if !stays_out_of_sight() {
                 app.set_activation_policy(tauri::ActivationPolicy::Regular);
-                install_native_tray(app, ActsAlone(cleared_alone))?;
+                install_native_tray(app)?;
 `,
     "            {\n",
   ),

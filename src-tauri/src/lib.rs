@@ -826,6 +826,8 @@ pub fn run() {
                 find_repo_root(folder).ok().flatten()
             });
             work_status::build_output::watch_from_now_on(app.handle());
+            #[cfg(target_os = "macos")]
+            app.manage(ActsAlone(cleared_alone));
             if let Some(store) = app_data {
                 let accounts = agent_accounts::Accounts::of_the_app();
                 accounts.keep_in(&store.join("agent-accounts"));
@@ -872,7 +874,7 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             if !stays_out_of_sight() {
                 app.set_activation_policy(tauri::ActivationPolicy::Regular);
-                install_native_tray(app, ActsAlone(cleared_alone))?;
+                install_native_tray(app)?;
             }
             #[cfg(target_os = "macos")]
             if (!stays_out_of_sight() || app_shell::webview_verify::is_measured_at_rest())

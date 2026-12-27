@@ -103,11 +103,7 @@ pub(super) fn notice(standing: &Standing, project: &str) -> Option<Notice> {
 
 /// Puts the item there. It keeps nothing alive after quit, and gives the page no permission for the
 /// menu bar.
-pub(crate) fn install_native_tray(
-    app: &mut tauri::App,
-    acts_alone: ActsAlone,
-) -> tauri::Result<()> {
-    app.manage(acts_alone);
+pub(crate) fn install_native_tray(app: &mut tauri::App) -> tauri::Result<()> {
     let nothing_yet = appearance(&Standing::before_any_look(), &Asking::default(), false);
     let tray = TrayIconBuilder::with_id(NATIVE_TRAY_ID)
         .icon_templated(picture(nothing_yet.item.picture))
@@ -173,12 +169,15 @@ pub(crate) fn toggles(app: &AppHandle) {
         asks: Rc::new(move |ask| answers_to(&answers, ask)),
         closed: Box::new(move || is_lit(&tray, false)),
         words: Box::new(move |ask| (control_tower::asks(&reads).words)(&reads, ask)),
-        cleared: Box::new(move || {
-            let last = (cleared.state::<ActsAlone>().0)(&cleared);
-            by_itself::to_show(last, clock::Clock::now(language()).now)
-        }),
+        cleared: Box::new(move || to_tell(&cleared)),
     };
     panel::opens(mtm, now.shown, language(), host);
+}
+
+/// What Atlas did by itself, where the panel is to say so now.
+fn to_tell(app: &AppHandle) -> Option<Cleared> {
+    let last = (app.state::<ActsAlone>().0)(app);
+    by_itself::to_show(last, clock::Clock::now(language()).now)
 }
 
 fn answers_to(app: &AppHandle, ask: Ask) {
