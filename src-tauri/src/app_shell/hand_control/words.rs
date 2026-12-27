@@ -12,6 +12,8 @@ const AGENT: &str = "Claude";
 pub(super) struct Line {
     word: String,
     around: Box<dyn Fn(&str) -> String>,
+    /// Said where the whole does not fit, so that more of the word is left.
+    shorter: Option<Box<Self>>,
 }
 
 impl Line {
@@ -20,6 +22,7 @@ impl Line {
         Self {
             word: String::new(),
             around: Box::new(move |_| words.clone()),
+            shorter: None,
         }
     }
 
@@ -27,6 +30,14 @@ impl Line {
         Self {
             word: on_one_line(word),
             around: Box::new(around),
+            shorter: None,
+        }
+    }
+
+    fn or_shorter(self, shorter: Self) -> Self {
+        Self {
+            shorter: Some(Box::new(shorter)),
+            ..self
         }
     }
 
@@ -39,6 +50,9 @@ impl Line {
         let whole = self.whole();
         if self.word.is_empty() || fits(&whole) {
             return whole;
+        }
+        if let Some(shorter) = &self.shorter {
+            return shorter.cut(fits);
         }
         let ends: Vec<usize> = self.word.char_indices().map(|(at, _)| at).collect();
         let cut = |end: usize| {
@@ -325,7 +339,7 @@ fn does(did: &Did, language: Language) -> Line {
 /// An act the helper has, before anybody knows what became of it.
 fn is_doing(Step { act, on }: &Step, language: Language) -> Line {
     let (act, object) = (*act, object(&on_one_line(on)));
-    Line::holding(on, move |on| match language {
+    let whole = Line::holding(on, move |on| match language {
         Language::English => {
             let does = match act {
                 Act::Open => "opening",
@@ -361,7 +375,28 @@ fn is_doing(Step { act, on }: &Step, language: Language) -> Line {
             Act::Menu => format!("{AGENT} 正在点按菜单“{on}”"),
             Act::Key => format!("{AGENT} 正在按 {on} 键"),
         },
-    })
+    });
+    let shorter: fn(Act, &str) -> String = match language {
+        Language::English => |act, on| match act {
+            Act::Open => format!("Opening “{on}”"),
+            Act::Press => format!("Pressing “{on}”"),
+            Act::Write => format!("Writing “{on}”"),
+            Act::Set => format!("Changing “{on}”"),
+            Act::Menu => format!("Pressing menu “{on}”"),
+            Act::Key => format!("Pressing the {on} key"),
+        },
+        Language::Japanese => |act, on| match act {
+            Act::Open => format!("「{on}」を開いています"),
+            Act::Press => format!("「{on}」を押しています"),
+            Act::Write => format!("「{on}」を入力しています"),
+            Act::Set => format!("「{on}」を変えています"),
+            Act::Menu => format!("メニュー「{on}」を押しています"),
+            Act::Key => format!("{on}キーを押しています"),
+        },
+        // Short enough with the agent's name.
+        Language::Korean | Language::Chinese => return whole,
+    };
+    whole.or_shorter(Line::holding(on, move |on| shorter(act, on)))
 }
 
 /// What was done last before it was turned off. The app stands beside it as its icon, so in Korean alone,
@@ -517,6 +552,19 @@ mod tests {
         assert_eq!(slow(Language::English), "Claude is pressing “Slow”");
         assert_eq!(slow(Language::Japanese), "Claudeが「Slow」を押しています");
         assert_eq!(slow(Language::Chinese), "Claude 正在点按“Slow”");
+    }
+
+    #[test]
+    fn where_it_does_not_fit_the_act_under_way_keeps_its_name_and_not_the_agents() {
+        let slow = Did::UnderWay(Step {
+            act: Act::Press,
+            on: "Slow".to_owned(),
+        });
+        let line = does(&slow, Language::English);
+        let fits = |most: usize| move |words: &str| words.chars().count() <= most;
+        assert_eq!(line.cut(fits(25)), "Claude is pressing “Slow”");
+        assert_eq!(line.cut(fits(24)), "Pressing “Slow”");
+        assert_eq!(line.cut(fits(14)), "Pressing “Sl…”");
     }
 
     #[test]
