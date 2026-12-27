@@ -592,7 +592,6 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
       byKey.set(key, {
         key,
         tool: process.tool,
-       
         pid: process.pid,
         startedAtMs: process.startedAt === null ? null : process.startedAt * 1000,
         home,
@@ -814,7 +813,6 @@ function leftAgent(key: string, { agent, startedAtMs }: LastLeft, worktree: Work
   return {
     key,
     tool,
-   
     pid: null,
     startedAtMs,
     isListed: false,

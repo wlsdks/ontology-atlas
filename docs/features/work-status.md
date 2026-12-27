@@ -566,8 +566,8 @@ on [agents in other folders](../records/decisions/2026-12-25-monitor-names-agent
 and on [the script's name](../records/decisions/2026-12-22-monitor-names-a-servers-script-f3b4bb8a-7185-4d25-bdf8-9e7413c0339d.md).
 
 **Stop server** stands on a port only when a session's agent started the server
-through a shell, and it is Node.js, Python or Java; never under an Atlas
-conversation, or under an agent outside this repository. The bar then asks, under a
+through a shell, and it is Node.js, Python or Java; never under an agent outside
+this repository. An agent of Atlas's own panel is a session like any other here. The bar then asks, under a
 first line that stays where it was, **Stop the server on :4400, :24678?**, naming every port, and says what
 stops, that the session goes on and may start it again, its running step and the
 memory when read, with the focus on Cancel; a press in its first half second does
