@@ -462,6 +462,12 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
           tell.snapshot({ asks: structuredClone(asks), standings: Object.values(standingOf) });
         },
       },
+      // A build without Atlas Hand, as a release is.
+      hand_state: {
+        open: (_, tell) => {
+          tell.snapshot({ isOffered: false, switch: { isOn: false, isKept: null, stopped: null }, control: { isShown: false, hasKeys: false }, isListAddedTo: false, trouble: null, permission: "unknown", everyApp: { isAllowed: false, isKept: null }, picks: [], asks: [], atWork: [], records: [] });
+        },
+      },
     };
     /** Each frame has its place, as Rust numbers them. */
     const answerStream = (name: keyof StreamFakes, asked: { ask: string; input?: unknown; frames?: { onmessage: (frame: unknown) => void } }): unknown => {
