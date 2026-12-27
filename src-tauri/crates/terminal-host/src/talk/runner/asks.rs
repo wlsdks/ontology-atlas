@@ -9,6 +9,7 @@ use agent_talk::{
 };
 
 use super::{OpenStep, Runner};
+use crate::judging::CallLetGo;
 use crate::talk::answer_form::AnswerForm;
 use crate::talk::steps::{Offers, brief};
 
@@ -91,8 +92,16 @@ impl Runner {
             .map(|one| (one.shown, one.as_written))
             .unzip();
         let brief = brief(&what, || self.run.step(&tool, &input, is_of_the_run, None));
-        let form = AnswerForm::of(input, Arc::clone(&what), as_written);
-        let copies = if form.input.is_empty() { 1 } else { 2 };
+        let call = of.as_ref().filter(|_| is_of_the_run).map(|id| CallLetGo {
+            id: id.as_str().to_owned(),
+            tool: tool.clone(),
+            input: of_call.unwrap_or_else(|| input.clone()),
+        });
+        let form = AnswerForm {
+            call,
+            ..AnswerForm::of(input, Arc::clone(&what), as_written)
+        };
+        let copies = 1 + usize::from(!form.input.is_empty()) + usize::from(form.call.is_some());
         let offers = 2 * shown.iter().map(Offer::bytes).sum::<usize>();
         let bytes = copies * what.bytes() + brief.bytes() + offers;
         if self.asks.iter().map(|open| open.bytes).sum::<usize>() + bytes > ASKED_BYTES {

@@ -1,0 +1,27 @@
+[package]
+name = "hand-rules"
+version = "0.1.0"
+description = "What Atlas's hand may do in a Mac app: which apps stay shut, what is said between Atlas and its helper, and what a turn's acts came to"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "machine"
+stands_on = ["quiet-hand"]
+
+[lib]
+doctest = false
+
+[dependencies]
+# The apps nobody may have pressed. Taken without what reaches an app.
+quiet-hand = { workspace = true }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1.0.157"
+
+[lints]
+workspace = true

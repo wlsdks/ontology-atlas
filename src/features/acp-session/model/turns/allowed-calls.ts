@@ -3,6 +3,7 @@ import type { AcpPermissionRequest } from '../permissions/permission-request';
 import { askedTarget, type AskedTarget } from '../permissions/asked-target';
 import { nextEventId, type AcpEvent } from '../conversation/acp-events';
 import { VAULT_MCP_SERVER_NAME } from '../runtime-wiring/vault-mcp-server';
+import { isHandTool } from '../tool-calls/tool-label';
 import { READING_TOOL_KINDS } from './turn-undo';
 
 /** A call whose Allow went to the agent and whose end the agent has not told. */
@@ -20,6 +21,8 @@ const WRITING_TOOL_KINDS = new Set(['edit', 'delete', 'move']);
 /** Remembers a call the agent may now carry out, unless it only reads. */
 export function noteAllowedCall(calls: AllowedCalls, request: AcpPermissionRequest, vaultRoot: string | null): void {
   if (request.toolCallId === null || READING_TOOL_KINDS.has(request.toolKind ?? '')) return;
+  // What the hand sent before a stop stands in its own record, which knows and does not guess.
+  if (isHandTool(request.toolName)) return;
   if (atlasToolMode(request.toolName, VAULT_MCP_SERVER_NAME) === 'read') return;
   const isWrite = request.reviewKind === 'ontology-write' || WRITING_TOOL_KINDS.has(request.toolKind ?? '');
   calls.set(request.toolCallId, { ...askedTarget(request, vaultRoot), may: isWrite ? 'written' : 'run', isCutOff: false });

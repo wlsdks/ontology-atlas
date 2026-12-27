@@ -5,8 +5,9 @@
  * a chat can be walked with nobody signed in.
  *
  * What a message says decides what it does: `WRITE <path>` asks to write a wiki page there and writes it
- * once allowed, `SLOW` answers for a minute, anything else for half a second. Its drawing is made up, and
- * what each key does follows `docs/research/2026-12-25-chat-over-the-real-claude-code.md`.
+ * once allowed, `HAND <app>` works in an app of this Mac where Atlas hands over its hand
+ * (`stand-in-claude-hand.mjs`), `SLOW` answers for a minute, anything else for half a second. Its drawing is
+ * made up, and what each key does follows `docs/research/2026-12-25-chat-over-the-real-claude-code.md`.
  */
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -14,6 +15,8 @@ import { appendFileSync, constants, copyFileSync, existsSync, mkdirSync, readFil
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+
+import { handSteps, joinServer, SERVER, workByHand } from "./stand-in-claude-hand.mjs";
 
 const VERSION = "2.1.358";
 const ANSWER = { lines: 6, everyMs: 60 };
@@ -93,7 +96,11 @@ async function talk(args) {
   }
   const settingsFile = valueOf("--settings");
   const settings = settingsFile ? JSON.parse(readFileSync(settingsFile, "utf8")) : {};
-  const hook = hooksOf(settings, { session_id: session, transcript_path: record.file, cwd: process.cwd(), permission_mode: "default" });
+  const mode = valueOf("--permission-mode") ?? "default";
+  const hook = hooksOf(settings, { session_id: session, transcript_path: record.file, cwd: process.cwd(), permission_mode: mode });
+  const serversFile = valueOf("--mcp-config");
+  const entry = serversFile && JSON.parse(readFileSync(serversFile, "utf8")).mcpServers?.[SERVER];
+  const server = entry ? joinServer(entry, VERSION) : null;
 
   const said = [];
   let line = "";
@@ -118,10 +125,10 @@ async function talk(args) {
   const tell = (text) => { said.push(text); draw(); };
 
   /** Asks the hook and the terminal at once; whichever answers first decides. */
-  const isAllowed = async (call) => {
-    const inTheTerminal = new Promise((answer) => { question = { words: `Do you want to write ${call.tool_input.file_path}?`, answer }; });
+  const isAllowed = async ({ tool_use_id: _, ...call }, words) => {
+    const inTheTerminal = new Promise((answer) => { question = { words, answer }; });
     draw();
-    const byTheHook = hook("PermissionRequest", { tool_name: call.tool_name, tool_input: call.tool_input })
+    const byTheHook = hook("PermissionRequest", call)
       .then((told) => (told?.decision ? told.decision.behavior === "allow" : inTheTerminal));
     const answer = await Promise.race([inTheTerminal, byTheHook]);
     question = null;
@@ -133,7 +140,7 @@ async function talk(args) {
     const call = { tool_use_id: `toolu_${randomUUID()}`, tool_name: "Write", tool_input: { file_path: path.resolve(file), content: PAGE } };
     record.says({ type: "tool_use", id: call.tool_use_id, name: call.tool_name, input: call.tool_input }, "tool_use");
     const judged = (await hook("PreToolUse", call))?.permissionDecision;
-    const mayWrite = judged === "allow" || (judged !== "deny" && await isAllowed(call));
+    const mayWrite = judged === "allow" || (judged !== "deny" && await isAllowed(call, `Do you want to write ${call.tool_input.file_path}?`));
     if (mayWrite) {
       mkdirSync(path.dirname(call.tool_input.file_path), { recursive: true });
       writeFileSync(call.tool_input.file_path, PAGE);
@@ -150,21 +157,27 @@ async function talk(args) {
     await hook("UserPromptSubmit", { prompt: text });
     record.keep("user", text);
     const file = /WRITE (\S+)/.exec(text)?.[1];
-    const { lines, everyMs } = file ? { lines: 1, everyMs: 0 } : text.includes("SLOW") ? SLOW_ANSWER : ANSWER;
-    const wrote = file ? await write(file) : null;
+    const steps = handSteps(text);
+    const { lines, everyMs } = file || steps ? { lines: 1, everyMs: 0 } : text.includes("SLOW") ? SLOW_ANSWER : ANSWER;
+    const did = file ? await write(file) : steps && await workByHand(steps, {
+      server, hook, mode, stopped: stopping.signal,
+      isAllowed: (call) => isAllowed(call, `Do you want to call ${call.tool_name}(${JSON.stringify(call.tool_input)})?`),
+    });
     const message = randomUUID();
     let whole = "";
     for (let index = 0; index < lines && !mine.isStopped; index += 1) {
       await wait(everyMs, undefined, { signal: stopping.signal }).catch(() => undefined);
       if (mine.isStopped) break;
-      const delta = wrote ?? `Line ${index + 1} of the answer, long enough to wrap in a narrow panel and to scroll.\n\n`;
+      const delta = did ?? `Line ${index + 1} of the answer, long enough to wrap in a narrow panel and to scroll.\n\n`;
       whole += delta;
       tell(`⏺ ${delta.trim()}`);
       await hook("MessageDisplay", { turn_id: mine.id, message_id: message, index, final: index === lines - 1, delta });
     }
     if (whole) record.says({ type: "text", text: whole }, mine.isStopped ? null : "end_turn");
-    if (mine.isStopped) record.keep("user", [{ type: "text", text: "[Request interrupted by user]" }]);
-    else await hook("Stop", { last_assistant_message: whole, background_tasks: [] });
+    if (mine.isStopped) {
+      record.keep("user", [{ type: "text", text: "[Request interrupted by user]" }]);
+      await hook("Interrupt");
+    } else await hook("Stop", { last_assistant_message: whole, background_tasks: [] });
     if (turn === mine) turn = null;
     draw();
   };
@@ -187,7 +200,6 @@ async function talk(args) {
     if (!turn || turn.isStopped) return;
     turn.isStopped = true;
     turn.stop();
-    void hook("Interrupt");
   };
 
   let held = "";
@@ -209,6 +221,10 @@ async function talk(args) {
   process.stdout.write("\x1b[?2004h");
   await hook("SessionStart", { source: resumed ? "resume" : "startup" });
   draw();
+  if (args.includes("--")) {
+    line = args.at(-1);
+    enter();
+  }
   process.stdin.on("end", () => process.exit(0));
   process.stdin.on("data", (more) => {
     held += more;

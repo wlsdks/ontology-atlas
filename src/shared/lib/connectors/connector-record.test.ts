@@ -109,6 +109,7 @@ describe('connector record', () => {
 
   it('names the other ways a record cannot work', () => {
     expect(connectorProblems(stdio({ name: '  ' }))).toContain('name-empty');
+    for (const name of ['atlas-hand', ' Atlas-Hand ', 'Atlas hand', 'atlas-hand_', 'atlas-hand-2']) expect(connectorProblems(stdio({ name }))).toEqual(['name-of-atlas']);
     expect(connectorProblems(stdio({ command: '' }))).toContain('command-missing');
     const http: ConnectorRecord = {
       id: 'c2',

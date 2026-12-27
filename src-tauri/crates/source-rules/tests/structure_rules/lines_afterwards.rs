@@ -5,7 +5,7 @@ use syn::{ImplItem, Item};
 
 use crate::shipped_source::Module;
 
-const DECIDED: [(&str, &str); 4] = [
+const DECIDED: [(&str, &str); 5] = [
     (
         "REMOVES_REMADE",
         "build_output_clearing::operations::build_output_clear",
@@ -22,6 +22,7 @@ const DECIDED: [(&str, &str); 4] = [
         "ONLY_TAKES_AWAY",
         "ontology_atlas::compositions::task_asks::operations::talk_stop",
     ),
+    ("ONLY_TAKES_AWAY", "mac_hand::operations::hand_stop"),
 ];
 
 pub fn offences(modules: &[Module]) -> Vec<String> {

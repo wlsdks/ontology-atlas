@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 
 import { ModelConnections } from '@/widgets/app-settings-menu';
+import { MacHandTab, useIsHandOffered } from '@/features/mac-hand';
 import { useVaultConnectors } from '@/features/mcp-connectors';
 import { AGENT_CLIENTS } from '@/entities/vault-session';
 import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
@@ -44,6 +45,7 @@ const WORK_FRAME = cn(PAGE_FRAME, 'pb-6 md:pt-5 lg:pb-12');
 /** Agent setup: installing, signing in to and connecting the coding agents, and the models Atlas's own agent uses. */
 export function AgentsPage({ search }: { search: AgentsSearch }) {
   const t = useTranslations('agents');
+  const tHand = useTranslations('macHand');
   const tBriefing = useTranslations('gitBriefing');
   const navigate = useNavigate({ from: '/$locale' });
   const openChatOnMap = useCallback(
@@ -58,7 +60,10 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
   const current = useScreenSearch(search, agentsSearch);
   const { landing, remember } = useAgentsLanding();
   const named = namedTabOf(current);
-  const { tab, pressed } = useTabKeptOnMenuPress(current, named, landing);
+  const { tab: chosen, pressed } = useTabKeptOnMenuPress(current, named, landing);
+  const isHandOffered = useIsHandOffered();
+  // An address or a kept choice may still name the apps in a build, or on a computer, without them.
+  const tab = chosen === 'apps' && !isHandOffered ? 'agents' : chosen;
   const replaceSearch = useReplaceSearch<AgentsSearch>();
   useEffect(() => {
     if (pressed && tab !== landing) replaceSearch((previous) => withAgentsTab(previous, tab, landing));
@@ -76,7 +81,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
   }
   const folds = usePageFolds();
   const [listSeat, setListSeat] = useState<HTMLElement | null>(null);
-  const runtimes = useAgentRuntimes(tab !== 'models');
+  const runtimes = useAgentRuntimes(tab !== 'models' && tab !== 'apps');
   const [query, setQuery] = useArrivalMemory('agents:list-query', '');
 
   const selectTab = (next: string) => {
@@ -96,7 +101,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
         ariaLabel={t('workspace.aria')}
         activeKey={tab}
         onSelect={selectTab}
-        items={TAB_ITEMS.map((key) => ({ key, label: t(`workspace.${key}`), testId: `agents-tab-${key}` }))}
+        items={TAB_ITEMS.filter((key) => key !== 'apps' || isHandOffered).map((key) => ({ key, label: key === 'apps' ? tHand('tab') : t(`workspace.${key}`), testId: `agents-tab-${key}` }))}
       />
     </nav>
   );
@@ -162,7 +167,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
             <ModelConnections />
           </section>
         </>
-      ) : (
+      ) : tab === 'apps' ? <MacHandTab /> : (
         <AgentTabs listSeat={listSeat} tab={tab} back={back} search={current} runtimes={runtimes} query={query} onOpenChat={openChatOnMap} />
       )}
     </div>
@@ -186,7 +191,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
   );
 }
 
-const TAB_ITEMS: readonly AgentsTab[] = ['agents', 'mcp', 'models'];
+const TAB_ITEMS: readonly AgentsTab[] = ['agents', 'mcp', 'models', 'apps'];
 
 /** The two tabs that read the folder's MCP facts: the agent's page leads to its MCP path, the MCP tab is made of them. */
 function AgentTabs({

@@ -25,7 +25,7 @@ impl Run {
         let place = PlaceOfRun::Folder(desk.vault());
         let notes = NotesOf::of(&asked, Uuid::nil(), None);
         let server = Some("atlas-vault-k3");
-        let judge = JudgeOfPanel::of(&CallsOfCodex, &asked, &place, None, server, notes);
+        let judge = JudgeOfPanel::of(&CallsOfCodex, &asked, &place, None, server, notes, None);
         let judge = judge.unwrap();
         Self { desk, judge }
     }
@@ -38,6 +38,8 @@ impl Run {
     fn judged_in(&self, mode: &str, tool: &str, input: &Value, limit: TurnLimit) -> Judged {
         let folder = self.desk.vault();
         let call = CallToJudge {
+            is_of_a_helper: false,
+            id: "a",
             tool,
             input: input.as_object().unwrap(),
             server_from: None,

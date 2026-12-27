@@ -19,7 +19,7 @@ pub use on_hold::{AgentInTerminal, StartsOnHold};
 use crate::account::Account;
 use crate::agent_line::{account_variables, agent_line};
 use crate::agent_marks::AgentMarks;
-use crate::beside_shell::{BeforeTheFirstLine, programs_in, runs_beside_the_shell};
+use crate::beside_shell::{BeforeTheFirstLine, programs_in, put_in_front, runs_beside_the_shell};
 use crate::carrier::{After, Carried, carry};
 use crate::end_rule::{Ending, Root, terminate};
 use crate::environment::environment;
@@ -158,6 +158,17 @@ impl Terminal {
             self.before_the_first_line
                 .get_or_init(|| BeforeTheFirstLine::now(&KernelProcesses, &side, self.root));
         }
+    }
+
+    /// The agent itself, for whoever lets nobody else in: its shell runs what stands in the person's own files too.
+    fn agent_process(&self) -> Option<ProcessKey> {
+        let runs = || self.carried.flow().agent() == Some(Agent::Running);
+        if !runs() {
+            return None;
+        }
+        let side = self.side.upgrade()?;
+        let agent = put_in_front(&KernelProcesses, &side, self.root)?;
+        runs().then_some(agent)
     }
 
     fn runs_beside_the_shell(&self) -> Option<bool> {
@@ -346,6 +357,7 @@ impl Terminals {
                         work: WorkFolder::of(&opening.folder),
                         atlas_server: None,
                         first_message: start.message().map(str::to_owned),
+                        first_written_by: None,
                         begins: None,
                         offers: Offers::AreLeftOut,
                         limit_of_talk: TurnLimit::Follows,
@@ -662,7 +674,7 @@ fn first_message(run: &RuledRun) -> Result<Option<OwnMessage>, Refusal> {
     }
     let message = OwnMessage::new(run.message_id, &run.message);
     let message = message.map_err(|_| Refusal::MessageNotCarried)?;
-    Ok(Some(message.held_to(run.limit)))
+    Ok(Some(message.held_to(run.limit).written_by(run.written_by)))
 }
 
 impl Held {

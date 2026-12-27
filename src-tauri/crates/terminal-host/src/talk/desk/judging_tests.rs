@@ -5,13 +5,18 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use agent_programs::{ClaudeCode, Codex};
 use agent_talk::program::ToolCall;
-use agent_talk::{Answers, Can, Heard, RunsOn, StepState, TurnLimit, WhyHeldBack, WhyNoUndo};
+use agent_talk::{
+    Answers, Can, Heard, Leave, RightToAnswer, RunsOn, StepState, TurnLimit, WhyHeldBack,
+    WhyNoUndo, WrittenBy,
+};
 use serde_json::json;
 use tempfile::TempDir;
 use turn_engine::{LineBody, Talk, TalkStanding};
 
 use super::*;
-use crate::judging::{CallEnd, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, MayWrite};
+use crate::judging::{
+    CallEnd, CallLetGo, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, MayWrite, OfATurn,
+};
 use crate::sending::{HeldFrom, OwnMessage};
 use crate::talk::steps::{Begins, Offers};
 use crate::work_folder::WorkFolder;
@@ -26,6 +31,8 @@ struct ByName {
     begins_after: Duration,
     judges_after: Duration,
     undo: Undo,
+    /// What it hears beside the calls, and each call in between.
+    heard: Arc<Mutex<Vec<String>>>,
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
@@ -38,6 +45,7 @@ enum Undo {
 impl JudgesCalls for ByName {
     fn judge(&self, call: &CallToJudge<'_>, limit: TurnLimit) -> Judged {
         thread::sleep(self.judges_after);
+        self.hears(format!("judges {}", call.id));
         assert_ne!(call.tool, "Faults", "planted");
         let writes = call.tool == "Write";
         let note = WriteNote {
@@ -72,6 +80,20 @@ impl JudgesCalls for ByName {
             begins_after: self.begins_after,
             undo: self.undo,
         }))
+    }
+
+    fn hears_of_a_turn(&self, what: OfATurn) {
+        self.hears(format!("{what:?}"));
+    }
+
+    fn is_let_go(&self, call: &CallLetGo) {
+        self.hears(format!("lets go {} {}", call.id, call.tool));
+    }
+}
+
+impl ByName {
+    fn hears(&self, what: String) {
+        self.heard.lock().unwrap().push(what);
     }
 }
 
@@ -173,6 +195,14 @@ impl Scene {
     }
 
     fn held_to(limit_of_talk: TurnLimit, judge: ByName) -> Self {
+        Self::started_with(None, limit_of_talk, judge)
+    }
+
+    fn started_with(
+        first: Option<(&str, WrittenBy)>,
+        limit_of_talk: TurnLimit,
+        judge: ByName,
+    ) -> Self {
         let talk = Arc::new(Mutex::new(Talk::new(Can {
             answers: Answers::HereOrElsewhere,
         })));
@@ -183,7 +213,8 @@ impl Scene {
             terminal: "one".into(),
             work: WorkFolder::of(Path::new("/work")),
             atlas_server: None,
-            first_message: None,
+            first_message: first.map(|(text, _)| text.to_owned()),
+            first_written_by: first.map(|(_, by)| by),
             begins: Some(Begins::Anew),
             offers: Offers::ArePassedOn,
             limit_of_talk,
@@ -783,4 +814,135 @@ fn a_call_of_a_helper_goes_on_into_the_next_turn_unless_nothing_was_left_running
             scene.did().ends_with(&["end".into(), begins.into()])
         });
     }
+}
+
+/// Of an agent that was started with `write`, which a person wrote.
+fn heard_by(judge: ByName, limit: TurnLimit) -> (Scene, Arc<Mutex<Vec<String>>>) {
+    let heard = Arc::clone(&judge.heard);
+    let scene = Scene::started_with(Some(("write", WrittenBy::Person)), limit, judge);
+    (scene, heard)
+}
+
+fn heard(all: &Mutex<Vec<String>>) -> Vec<String> {
+    std::mem::take(&mut *all.lock().unwrap())
+}
+
+#[test]
+fn a_turn_opens_with_its_message_and_before_its_first_call_and_is_over_as_the_agent_rests() {
+    let (scene, told) = heard_by(ByName::default(), TurnLimit::Follows);
+    scene.prompt("write");
+    scene.call("a", "Read");
+    scene.stops();
+    let began = "Begins { by: Person, limit: Follows }";
+    assert_eq!(heard(&told), [began, "judges a", "IsOver"]);
+    scene.prompt("typed in the terminal");
+    scene.call("b", "Read");
+    scene.stops();
+    assert_eq!(heard(&told), ["judges b"], "no turn of Atlas's");
+    let message = |by, limit| {
+        let message = OwnMessage::new(Uuid::new_v4(), "look").unwrap();
+        let message = message.held_to(limit).written_by(by);
+        let mut door = locked(&scene.door().door);
+        door.limits.give(&message);
+        door.mark_limits(scene.folder.path()).unwrap();
+        drop(door);
+        scene.prompt("look");
+    };
+    message(Some(WrittenBy::App), TurnLimit::ReadsOnly);
+    let report = json!({ "hook_event_name": "Interrupt" });
+    assert_eq!(scene.tells(&report), None);
+    let began = "Begins { by: App, limit: ReadsOnly }";
+    assert_eq!(heard(&told), [began, "IsOver"]);
+    message(None, TurnLimit::Follows);
+    scene.call("c", "Read");
+    assert_eq!(heard(&told), ["judges c"], "it is kept from the judge");
+}
+
+#[test]
+fn the_turn_of_an_agent_that_ends_is_over_and_none_begins_after() {
+    let (mut scene, told) = heard_by(ByName::default(), TurnLimit::Follows);
+    scene.prompt("write");
+    scene.door().agent_left(Some(0));
+    scene.door = None;
+    let began = "Begins { by: Person, limit: Follows }";
+    assert_eq!(heard(&told), [began, "TheRunEnded"]);
+}
+
+#[test]
+fn an_open_turn_is_held_to_more_at_once_and_never_to_less() {
+    let (scene, told) = heard_by(ByName::default(), TurnLimit::Follows);
+    scene.prompt("write");
+    scene.door().hold(TurnLimit::AsksEachWrite);
+    scene.door().hold(TurnLimit::Follows);
+    scene.door().hold(TurnLimit::ReadsOnly);
+    let began = "Begins { by: Person, limit: Follows }";
+    let more = ["IsHeldTo(AsksEachWrite)", "IsHeldTo(ReadsOnly)"];
+    assert_eq!(heard(&told), [&[began][..], &more].concat());
+}
+
+fn asks(of: &str) -> Value {
+    let mut asks = press("a", of);
+    asks["hook_event_name"] = json!("PermissionRequest");
+    asks
+}
+
+fn press(id: &str, of: &str) -> Value {
+    let mut press = call(id, "mcp__hand__press");
+    press["mcp_server"] = json!({ "name": "hand", "source": "dynamic" });
+    press["tool_input"] = json!({ "file_path": of });
+    press
+}
+
+/// The question that stands, once it does.
+fn asked(scene: &Scene) -> ItemKey {
+    let ask = || {
+        locked(&scene.door().door)
+            .waiting
+            .first()
+            .map(|one| one.id.clone())
+    };
+    until("a question", || ask().is_some());
+    ask().unwrap()
+}
+
+#[test]
+fn the_judge_knows_of_a_call_that_the_person_lets_go_before_the_agent_does() {
+    let (scene, told) = heard_by(ByName::default(), TurnLimit::Follows);
+    scene.prompt("write");
+    scene.tells(&press("a", "/work/a"));
+    until("its step", || scene.step("a").is_some());
+    heard(&told);
+
+    let hook = scene.starts(&asks("/work/a"));
+    let right = RightToAnswer::of(asked(&scene));
+    let reason = String::new();
+    scene.door().answer(Order::<()>::Refuse { right, reason });
+    assert!(said(hook).is_some());
+    assert!(heard(&told).is_empty(), "what is refused is not let go");
+
+    scene.tells(&press("b", "/work/b"));
+    until("its step", || scene.step("b").is_some());
+    heard(&told);
+    let hook = scene.starts(&asks("/work/b"));
+    let right = RightToAnswer::of(asked(&scene));
+    let leave = Leave::Once;
+    let order = Order::LetGo {
+        right,
+        leave,
+        noted: (),
+    };
+    assert_eq!(scene.door().answer(order), Arrived::Sent);
+    assert_eq!(heard(&told), ["lets go b mcp__hand__press"]);
+    assert!(said(hook).is_some());
+
+    let hook = scene.starts(&asks("/work/of another call"));
+    let right = RightToAnswer::of(asked(&scene));
+    let order = Order::LetGo {
+        right,
+        leave: Leave::Once,
+        noted: (),
+    };
+    assert_eq!(scene.door().answer(order), Arrived::Sent);
+    assert!(heard(&told).is_empty(), "nobody knows of which call it is");
+    said(hook);
 }

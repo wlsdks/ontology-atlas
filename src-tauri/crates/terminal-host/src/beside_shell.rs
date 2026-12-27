@@ -36,13 +36,13 @@ pub(crate) fn runs_beside_the_shell(
     root: ProcessKey,
     before: Option<&BeforeTheFirstLine>,
 ) -> Option<bool> {
-    let foreground = rustix::termios::tcgetpgrp(&side.file).ok()?;
+    let foreground = in_front(side)?;
     let settings = rustix::termios::tcgetattr(&side.file).ok()?;
     let there = computer.on_terminal(terminal_of(side, root));
     if !there.contains(&root.pid()) {
         return None;
     }
-    if u32::try_from(foreground.as_raw_nonzero().get()) != Ok(root.pid()) {
+    if foreground != root.pid() {
         return Some(true);
     }
     let Some(before) = before else {
@@ -60,6 +60,27 @@ pub(crate) fn runs_beside_the_shell(
     // A shell that waits for a line edits it itself. One that does not may be in a loop of its own.
     let edits_a_line = !settings.local_modes.contains(LocalModes::ICANON);
     (is_the_shell && edits_a_line).then_some(false)
+}
+
+/// The program that the shell `root` put in front of itself. `None` as well for a shell that stays there and
+/// runs its programs in its own place.
+pub(crate) fn put_in_front(
+    computer: &impl Processes,
+    side: &AtlasSide,
+    root: ProcessKey,
+) -> Option<ProcessKey> {
+    let program = in_front(side).filter(|leader| *leader != root.pid())?;
+    let listed = computer.own().ok()?;
+    let mut started = listed.iter().filter(|one| one.parent == root.pid());
+    let found = started.find(|one| one.key.pid() == program)?.key;
+    // Read again: the number may have gone to another one before the list was made.
+    (in_front(side) == Some(program)).then_some(found)
+}
+
+/// Of a group of programs, the one that leads it.
+fn in_front(side: &AtlasSide) -> Option<u32> {
+    let group = rustix::termios::tcgetpgrp(&side.file).ok()?;
+    u32::try_from(group.as_raw_nonzero().get()).ok()
 }
 
 pub(crate) fn programs_in(

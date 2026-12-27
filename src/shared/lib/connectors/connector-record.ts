@@ -6,6 +6,8 @@
  * a new literal and marks one written by hand.
  */
 
+import { HAND_SERVER_NAME } from '@/shared/config';
+
 import { readConnectorAddress } from './connector-address';
 import { HIDDEN_IN_CONNECTOR_TEXT } from './connector-hidden-character';
 
@@ -87,6 +89,7 @@ export function ownsSecretRef(connectorId: string, entry: ConnectorValueEntry): 
 export type ConnectorProblem =
   | 'name-empty'
   | 'name-not-unique'
+  | 'name-of-atlas'
   | 'id-not-unique'
   | 'command-missing'
   | 'command-not-absolute'
@@ -97,6 +100,18 @@ export type ConnectorProblem =
   | 'secret-literal'
   | 'secret-ref-foreign'
   | 'value-missing';
+
+type NameProblem = 'name-empty' | 'name-not-unique' | 'name-of-atlas';
+
+/** Another name settles it. */
+export const isOfName = (problem: ConnectorProblem): problem is NameProblem =>
+  problem === 'name-empty' || problem === 'name-not-unique' || problem === 'name-of-atlas';
+
+/** As Rust refuses it when a chat opens (`of_the_hand`): the hand's own name, or one whose tools would read as its. */
+function isTakenByTheHand(name: string): boolean {
+  const inTools = (server: string) => server.toLowerCase().replace(/[^a-z0-9]/g, '_');
+  return `${inTools(name)}_`.startsWith(`${inTools(HAND_SERVER_NAME)}_`);
+}
 
 /**
  * `command-not-absolute`: the agent's spawned connectors inherit an environment without `PATH`, so a bare
@@ -119,6 +134,7 @@ export function connectorProblems(
   ) {
     problems.push('name-not-unique');
   }
+  if (isTakenByTheHand(name)) problems.push('name-of-atlas');
   // The keychain and this computer's approval go by the id, so neither can tell the two apart.
   if (siblings.filter((other) => other.id === record.id).length > 1) problems.push('id-not-unique');
   if (record.transport === 'stdio') {

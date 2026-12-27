@@ -1,8 +1,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use agent_talk::TurnLimit;
 use agent_talk::program::TalkProgram;
+use agent_talk::{TurnLimit, WrittenBy};
 
 use crate::judging::JudgesCalls;
 use crate::ruled_run::{RuledRun, RuledStart};
@@ -19,6 +19,7 @@ pub(crate) struct OfWhat {
     pub(crate) atlas_server: Option<String>,
     /// The message the agent is started with.
     pub(crate) first_message: Option<String>,
+    pub(crate) first_written_by: Option<WrittenBy>,
     /// Of a [`RuledRun`](crate::RuledRun) alone, whose opener is told where it never began.
     pub(crate) begins: Option<Begins>,
     pub(crate) offers: Offers,
@@ -37,6 +38,7 @@ impl OfWhat {
             work: WorkFolder::of(folder),
             atlas_server: run.atlas_server.clone(),
             first_message: (!run.waits_to_be_heard()).then(|| run.message.clone()),
+            first_written_by: run.written_by,
             begins: Some(match run.start {
                 RuledStart::Anew(_) => Begins::Anew,
                 RuledStart::GoesOn(_) => Begins::GoesOn,

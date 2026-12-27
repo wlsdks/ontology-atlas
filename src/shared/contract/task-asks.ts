@@ -143,6 +143,11 @@ export type FixCommands = "in-a-sandbox" | "each-asks";
 export type GivenAnswer = { "kind": "allow-once", } | { "kind": "allow-as-offered", offer: number, } | { "kind": "refuse", reason: string, } | { "kind": "choose", picked: Array<Array<string>>, };
 
 /**
+ * Whether the agent of a conversation can look at the apps of this Mac and press in them.
+ */
+export type HandOfTalk = { "kind": "given", } | { "kind": "name-taken", file: string, } | { "kind": "none", };
+
+/**
  * What it starts Atlas reads from the folder's file. That a person allowed it is the page's word.
  */
 export type HandedConnector = {
@@ -512,6 +517,14 @@ limit: TurnLimit,
  */
 limitOfTalk: TurnLimit,
 /**
+ * Whether the agent may look at the apps of this Mac and press in them, where the run is one that can.
+ */
+mayHaveHand: boolean,
+/**
+ * Who wrote `message`. `None` for one that is answered without the hand.
+ */
+handFor?: WrittenBy | null,
+/**
  * It asks before each write also when it is gone on with later, whatever the settings say then.
  */
 keepsAsking: boolean,
@@ -539,7 +552,7 @@ atlasServer: string | null,
 /**
  * How a fix runs its commands here. `None` for any other conversation.
  */
-fixCommands: FixCommands | null, };
+fixCommands: FixCommands | null, hand: HandOfTalk, };
 
 export type TalkPanel = { "kind": "of-the-folder", } | { "kind": "of-a-job", job: string, };
 
@@ -563,7 +576,11 @@ text: string,
  * What this message lets the agent do. The strictest holds of this, of the whole conversation's, and of
  * each message that is still under way.
  */
-limit: TurnLimit, };
+limit: TurnLimit,
+/**
+ * Who wrote it. `None` for one that is answered without the hand.
+ */
+handFor?: WrittenBy | null, };
 
 /**
  * What became of the message in the terminal. The conversation goes on telling it.
@@ -794,7 +811,7 @@ export type WhyHeldBack = { "kind": "reads-only" } | { "kind": "persons-words",
 /**
  * From the conversation's folder.
  */
-file: string, words: PersonsWords, } | { "kind": "not-of-atlas" } | { "kind": "not-of-the-round" } | { "kind": "not-a-read" } | { "kind": "not-judged" };
+file: string, words: PersonsWords, } | { "kind": "not-of-atlas" } | { "kind": "not-for-a-helper" } | { "kind": "not-of-the-round" } | { "kind": "not-a-read" } | { "kind": "not-judged" };
 
 export type WhyNoUndo = "other-conversation" | "too-slow" | "no-copy";
 
@@ -821,3 +838,8 @@ place: string,
 code: string, detail: string, };
 
 export type Written = "at-the-start" | "here" | "elsewhere";
+
+/**
+ * Who wrote a message that Atlas hands to an agent.
+ */
+export type WrittenBy = "person" | "app";

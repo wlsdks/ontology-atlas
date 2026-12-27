@@ -23,7 +23,9 @@ impl HookDoor {
 }
 
 impl Door {
+    /// After each change of what the agent is held to.
     pub(super) fn mark_limits(&mut self, folder: &Path) -> io::Result<()> {
+        self.turns.is_held_to(self.limits.now());
         let holds = self.limits.may_hold();
         if self.is_marked != Some(holds) {
             mark(folder, holds)?;

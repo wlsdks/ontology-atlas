@@ -35,10 +35,12 @@ export function waitsBehindDoor(
 const keyOfDoor = (door: AppAddress): string => `${door.to ?? ''}${paramsText(door)}${stringifySearch(addressSearch(door))}`;
 
 let askedFor: string | null = null;
+const askListeners = new Set<() => void>();
 
-/** A press asks for the conversation behind `door`, so the screen opens it on arrival, a hidden one too. */
+/** A press asks for the conversation behind `door`: the screen opens it on arrival, or now where it is on show, a hidden one too. */
 export function askForConversation(door: AppAddress): void {
   askedFor = keyOfDoor(door);
+  askListeners.forEach((listener) => listener());
 }
 
 export const isConversationAskedFor = (door: AppAddress): boolean => askedFor === keyOfDoor(door);
@@ -53,12 +55,12 @@ const leftOpen = new Set<string>();
 /** The docks the person closed, by the same key, until they are open again. */
 const putAway = new Set<string>();
 
-/** Why a screen opens its conversation on arrival: a card needs the person there, or they left it open. */
+/** Why a screen opens its conversation on arrival: the person is needed or asked to be there, or they left it open. */
 export type OpensBecause = 'waits' | 'leftOpen';
 
 /**
- * A screen opens its conversation on arrival, once, when the agent waits there on a card, or when the
- * person left it open: whatever door brought them here (a For you row, the rail) leads to the
+ * A screen opens its conversation on arrival, once, when the agent waits there on a card, when a press
+ * asked for it, or when the person left it open: whatever door brought them here (a For you row, the rail) leads to the
  * conversation, not to a closed dock. `folderRoot` stays null until the screen can draw its
  * conversation (folder and agent known); the check runs the first time it is given for this door, so a
  * later wait or a dock the person closed is left as they have it. A screen remembers its dock by
@@ -76,10 +78,21 @@ export function useOpenWhereWaiting(folderRoot: string | null, door: AppAddress,
     const key = `${folderRoot}\n${doorKey}`;
     if (checked.current === key) return;
     checked.current = key;
-    const isLeftHidden = staysRef.current && putAway.has(key) && !isConversationAskedFor(doorRef.current);
-    if (waitsBehindDoor(folderRoot, doorRef.current) && !isLeftHidden) openRef.current('waits');
+    const isAskedFor = isConversationAskedFor(doorRef.current);
+    const isLeftHidden = staysRef.current && putAway.has(key);
+    if (isAskedFor || (waitsBehindDoor(folderRoot, doorRef.current) && !isLeftHidden)) openRef.current('waits');
     else if (leftOpen.has(key)) openRef.current('leftOpen');
   }, [folderRoot, doorKey, doorRef, openRef, staysRef]);
+  useEffect(() => {
+    if (!folderRoot || isOpen) return;
+    const openNow = () => {
+      if (isConversationAskedFor(doorRef.current)) openRef.current('waits');
+    };
+    askListeners.add(openNow);
+    return () => {
+      askListeners.delete(openNow);
+    };
+  }, [folderRoot, doorRef, isOpen, openRef]);
   const wasOpen = useRef(false);
   useEffect(() => {
     if (!folderRoot || isOpen === undefined) return;

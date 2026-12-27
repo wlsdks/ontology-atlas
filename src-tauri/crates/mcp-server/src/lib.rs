@@ -25,6 +25,7 @@ mod pinned_inputs;
 mod planted_edits;
 pub mod protocol;
 mod raw_json;
+pub mod relay;
 mod retired_arguments;
 pub mod revision;
 pub mod runtime;

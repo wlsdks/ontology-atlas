@@ -3,10 +3,10 @@ import type { AgentsSearch } from '@/shared/lib/navigation/screen-searches';
 /**
  * The `?tab=` query is the source of truth: a refresh, a shared link and the app's deep link
  * (`ontology-atlas://mcp?install=…`, forwarded by `/mcp/`) must all open the same view. Without
- * `?tab=` the page opens on its landing tab (`landingTabOf`); MCP connections and models each have
- * their own.
+ * `?tab=` the page opens on its landing tab (`landingTabOf`); MCP connections, models
+ * and the Mac apps agents may use each have their own.
  */
-export const AGENTS_VIEW_TABS = ['agents', 'mcp', 'models'] as const;
+export const AGENTS_VIEW_TABS = ['agents', 'mcp', 'models', 'apps'] as const;
 
 export type AgentsTab = (typeof AGENTS_VIEW_TABS)[number];
 
@@ -14,7 +14,7 @@ export type { AgentsSearch } from '@/shared/lib/navigation/screen-searches';
 
 /** The tab an address names: `?mcp=connectors` and an `install` link land on the outside servers, which the MCP tab holds. */
 export function namedTabOf(search: AgentsSearch): AgentsTab | undefined {
-  if (search.tab === 'models') return 'models';
+  if (search.tab === 'models' || search.tab === 'apps') return search.tab;
   if (search.tab === 'mcp' || search.mcp === 'connectors' || search.install) return 'mcp';
   if (search.tab === 'agents') return 'agents';
   return undefined;

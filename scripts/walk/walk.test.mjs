@@ -55,6 +55,7 @@ test("a walker's name cannot leave the folder of walkers", () => {
 test("the hidden app has its own identity and a window that never shows or takes focus", () => {
   const config = walkConfig({ app: { windows: [{ label: "main", width: 1440, minWidth: 1040 }] } });
   assert.equal(config.identifier, "dev.jinan.ontology-atlas.walk");
+  assert.equal(config.bundle.macOS.files, null, "it carries no helper that could press an app");
   const [window] = config.app.windows;
   assert.equal(window.minWidth, 1040);
   assert.equal(window.visible, false);

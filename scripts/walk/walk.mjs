@@ -20,6 +20,7 @@ import { Drive, STEPS, parseWalkStep } from "./drive.mjs";
 import { countedGit, GIT_LOG } from "./idle.mjs";
 import { applyNativeHarness, applyPageHarness, assertPageKeepsCopies } from "./harness/edits.mjs";
 import { installStandIn } from "./stand-in-claude.mjs";
+import { installStandInHand } from "./stand-in-hand.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const APP = "Atlas Walk.app";
@@ -38,8 +39,9 @@ const USAGE = `usage: pnpm walk -- <command> [--dir=<folder>]
 const APP_CONFIG = {
   identifier: "dev.jinan.ontology-atlas.walk",
   productName: "Atlas Walk",
-  build: { beforeBuildCommand: "node --version" },
-  bundle: { createUpdaterArtifacts: false },
+  build: { beforeBuildCommand: "node --version", beforeBundleCommand: "node scripts/packaging/check-shipped-program.mjs --trial" },
+  // No walk presses an app: it carries no helper, and starts the stand-in where the product starts one.
+  bundle: { createUpdaterArtifacts: false, macOS: { files: null } },
   plugins: { "deep-link": { desktop: { schemes: ["ontology-atlas-walk"] } } },
 };
 
@@ -96,7 +98,7 @@ function build({ dir, ref }) {
   } else {
     must("git", ["-C", ROOT, "worktree", "add", "--quiet", "--detach", source, commitOf(ref)]);
   }
-  const within = { cwd: source, env: { ...process.env, ...QUICK_RELEASE } };
+  const within = { cwd: source, env: { ...process.env, ...QUICK_RELEASE, ATLAS_HAND_STAND_IN: installStandInHand(dir) } };
   must("pnpm", ["install", "--frozen-lockfile", "--offline", "--silent"], within);
   must("pnpm", ["mcp:build-binary"], within);
   applyPageHarness(source);

@@ -650,12 +650,16 @@ fn only_the_act_decided_for_it_may_have_its_line_afterwards() {
     let answers = "ontology_atlas::compositions::task_asks::operations::task_ask_answer";
     let stops = "ontology_atlas::compositions::task_asks::operations::talk_stop";
     let sends = "ontology_atlas::compositions::task_asks::operations::talk_send";
+    let stops_the_hand = "mac_hand::operations::hand_stop";
+    let lets_the_hand_go_on = "mac_hand::operations::hand_go_on";
     let adds = "ontology_atlas::notes::operations::note_add";
     for (path, remakes, takes_away) in [
         (clears, 0, 1),
         (answers, 1, 0),
         (stops, 1, 0),
         (sends, 1, 1),
+        (stops_the_hand, 1, 0),
+        (lets_the_hand_go_on, 1, 1),
         (adds, 1, 1),
     ] {
         assert_eq!(of(path, "REMOVES_REMADE"), remakes, "{path}");
