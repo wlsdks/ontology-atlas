@@ -72,7 +72,7 @@
     "moments": "알림, 경고, 백그라운드, 기다림, 허락, 권한, 끝, 실패, 오류, notification, alert",
     "delivery": "알림, 경고, 소리, 배너, 독, 튀기기, 작업 표시줄, 깜박임, notification, alert, sound, dock",
     "test": "알림, 테스트, 시험, 소리, 독, notification, test",
-    "length": "알림, 오래, 긴 작업, 분, 시간, 터미널, 창 닫기, 짧은, notification, minutes, claude code"
+    "length": "알림 오래 긴 작업 분 시간 터미널 창 닫기 짧은 notification minutes claude code"
   },
   "failures": {
     "attention-refused": "{platform, select, windows {Windows가 받지 않았어요. 설정 › 시스템 › 알림에서 Atlas를 허용해 주세요.} linux {데스크톱이 받지 않았어요. 알림 설정을 확인해 주세요.} other {macOS가 받지 않았어요. 시스템 설정 › 알림에서 Atlas를 허용해 주세요.}}"

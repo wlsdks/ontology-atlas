@@ -72,7 +72,7 @@
     "moments": "notification, alert, background, waiting, permission, finished, failed, error",
     "delivery": "notification, alert, sound, banner, dock, bounce, taskbar, flash, background",
     "test": "notification, alert, test, try, sound, dock",
-    "length": "notification, long, longer, minutes, length, duration, terminal, claude code, closed window, short"
+    "length": "notification long longer minutes length duration terminal claude code closed window short"
   },
   "failures": {
     "attention-refused": "{platform, select, windows {Windows did not accept it. Allow Atlas in Settings › System › Notifications.} linux {Your desktop did not accept it. Check its notification settings.} other {macOS did not accept it. Allow Atlas in System Settings › Notifications.}}"

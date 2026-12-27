@@ -881,6 +881,7 @@ pub fn run() {
                 app.set_activation_policy(tauri::ActivationPolicy::Regular);
                 install_native_tray(app)?;
             }
+            features::load(app.handle());
             #[cfg(target_os = "macos")]
             if (!stays_out_of_sight() || app_shell::webview_verify::is_measured_at_rest())
                 && let Ok(data_folder) = app.path().app_data_dir()

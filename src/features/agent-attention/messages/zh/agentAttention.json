@@ -72,7 +72,7 @@
     "moments": "通知 提醒 后台 等待 许可 完成 失败 错误 notification alert",
     "delivery": "通知 提醒 声音 横幅 程序坞 Dock 任务栏 闪烁 notification alert sound",
     "test": "通知 测试 声音 程序坞 Dock notification test",
-    "length": "通知, 时长, 分钟, 更久, 终端, 短, notification, minutes, claude code"
+    "length": "通知 时长 分钟 更久 终端 短 notification minutes claude code"
   },
   "failures": {
     "attention-refused": "{platform, select, windows {Windows 没有接受。请在“设置 › 系统 › 通知”中允许 Atlas。} linux {桌面环境没有接受。请检查通知设置。} other {macOS 没有接受。请在“系统设置 › 通知”中允许 Atlas。}}"

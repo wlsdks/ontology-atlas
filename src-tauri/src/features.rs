@@ -22,6 +22,12 @@ macro_rules! features {
             $($feature::operations::register(_catalogue, &$feature::Needs::of(_app));)*
         }
 
+        /// Loads what the features bring to the app, which Atlas may need before any page asks for an
+        /// operation: after a start at login there is no page.
+        pub(crate) fn load<R: Runtime>(app: &AppHandle<R>) {
+            $(let _ = $feature::Needs::of(app);)*
+        }
+
         /// The folder of each feature, with the page's types of its operations.
         #[cfg(test)]
         fn page_types(
