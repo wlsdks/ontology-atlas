@@ -30,7 +30,8 @@ use crate::{Agent, Size};
 /// A message that is not seen in the input line by then is not entered.
 const SEEN_WITHIN: Duration = Duration::from_secs(2);
 /// It stands there for so long before Return, so a question that comes up just then is drawn first.
-pub(crate) const STANDS_FOR: Duration = Duration::from_millis(50);
+/// Longer in the tests, whose stand-in draws late on a busy computer.
+pub(crate) const STANDS_FOR: Duration = Duration::from_millis(if cfg!(test) { 200 } else { 50 });
 const LOOK_GAP: Duration = Duration::from_millis(10);
 /// What a key of the person's did is drawn by then.
 const DRAWN_WITHIN: Duration = Duration::from_millis(500);

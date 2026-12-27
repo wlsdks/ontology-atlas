@@ -827,6 +827,14 @@ fn heard(all: &Mutex<Vec<String>>) -> Vec<String> {
     std::mem::take(&mut *all.lock().unwrap())
 }
 
+/// A hook that only reports ends before the desk has read what it said.
+fn hears(told: &Mutex<Vec<String>>, what: &[&str]) {
+    until("what is told of the turn", || {
+        told.lock().unwrap().len() >= what.len()
+    });
+    assert_eq!(heard(told), what);
+}
+
 #[test]
 fn a_turn_opens_with_its_message_and_before_its_first_call_and_is_over_as_the_agent_rests() {
     let (scene, told) = heard_by(ByName::default(), TurnLimit::Follows);
@@ -834,7 +842,7 @@ fn a_turn_opens_with_its_message_and_before_its_first_call_and_is_over_as_the_ag
     scene.call("a", "Read");
     scene.stops();
     let began = "Begins { by: Person, limit: Follows }";
-    assert_eq!(heard(&told), [began, "judges a", "IsOver"]);
+    hears(&told, &[began, "judges a", "IsOver"]);
     scene.prompt("typed in the terminal");
     scene.call("b", "Read");
     scene.stops();
@@ -852,7 +860,7 @@ fn a_turn_opens_with_its_message_and_before_its_first_call_and_is_over_as_the_ag
     let report = json!({ "hook_event_name": "Interrupt" });
     assert_eq!(scene.tells(&report), None);
     let began = "Begins { by: App, limit: ReadsOnly }";
-    assert_eq!(heard(&told), [began, "IsOver"]);
+    hears(&told, &[began, "IsOver"]);
     message(None, TurnLimit::Follows);
     scene.call("c", "Read");
     assert_eq!(heard(&told), ["judges c"], "it is kept from the judge");
@@ -862,22 +870,22 @@ fn a_turn_opens_with_its_message_and_before_its_first_call_and_is_over_as_the_ag
 fn the_turn_of_an_agent_that_ends_is_over_and_none_begins_after() {
     let (mut scene, told) = heard_by(ByName::default(), TurnLimit::Follows);
     scene.prompt("write");
+    hears(&told, &["Begins { by: Person, limit: Follows }"]);
     scene.door().agent_left(Some(0));
     scene.door = None;
-    let began = "Begins { by: Person, limit: Follows }";
-    assert_eq!(heard(&told), [began, "TheRunEnded"]);
+    assert_eq!(heard(&told), ["TheRunEnded"]);
 }
 
 #[test]
 fn an_open_turn_is_held_to_more_at_once_and_never_to_less() {
     let (scene, told) = heard_by(ByName::default(), TurnLimit::Follows);
     scene.prompt("write");
+    hears(&told, &["Begins { by: Person, limit: Follows }"]);
     scene.door().hold(TurnLimit::AsksEachWrite);
     scene.door().hold(TurnLimit::Follows);
     scene.door().hold(TurnLimit::ReadsOnly);
-    let began = "Begins { by: Person, limit: Follows }";
     let more = ["IsHeldTo(AsksEachWrite)", "IsHeldTo(ReadsOnly)"];
-    assert_eq!(heard(&told), [&[began][..], &more].concat());
+    assert_eq!(heard(&told), more);
 }
 
 fn asks(of: &str) -> Value {
