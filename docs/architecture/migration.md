@@ -101,8 +101,9 @@ S31 and S33 to S35 come before S06, and S36 and S37 after S10 (section 3, "The a
 features"). S06 stands alone; S07 and S08 are refused until a number reopens them (their entries), and
 S09 does not wait for them. S22 and S23 wait for a person who would use
 a bot, named with what they do today; the structure is complete without them.
-S49, S50 and S52 are what is left of the turn engine, in that order: a person's own program runs in Atlas's terminal
-and the panel draws its conversation, first in Work and then beside the map. S18 then deletes the page's client. S16, S17,
+S49, S50 and S52 were what was left of the turn engine and are built, S18 with them: a person's own program runs in Atlas's
+terminal, the panel draws its conversation in Work and beside the map, and the page's client is deleted. The table above
+names what each still owes. S16, S17,
 S42 to S48 and S51 moved the agent protocol into the app's process and are dropped: the protocol leaves Atlas (decision of
 2026-12-26, `docs/records/decisions/`).
 S38 to S41 cut the app crate into its own crates and run beside every other track; each needs the one before it.
@@ -126,7 +127,7 @@ a slice moves it here.
 | State | Slices | Rules still owed |
 |---|---|---|
 | built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39, S40, S41 | |
-| built in part | S49 (S49a built, S49b built, its walk in the built app open), S50 (the panels built, Work open), S52, S18 | S52: R-TURN-14, R-TURN-15; S18: I8, R6 |
+| built in part | S49 (S49a and S49b built; a walk of sending, Stop and the switch in the built app is open), S50 (built; pictures of an earlier talk are open), S52 (built; a page still sends a connector's command), S18 (built; names of the protocol that outlived it are open) | S52: R-TURN-14, R-TURN-15; S18: I8, R6 |
 | not started | | |
 | held | S17a, S20, S21, S22, S23 | S17a: R-SIZE-4, R-DOC-2, R-VAL-1, R-ERR-12, R-ERR-13, R-LIFE-2, R-PAGE-17, I14, T7, T9, T10 |
 | refused | S07, S08 | |
@@ -580,7 +581,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Needs | slice 1 of that spec (built) |
 | Fails today | a program that Atlas only watches has no conversation: given to the engine as it is, its second message is refused and an unanswered Stop ends the person's own program |
 | Also | hooks have a way in of their own: `ask_door.rs` heard 16 at once and took a thread for each, against Q17; one thread hears all of them since S49a. A lost hook, removed one at a time from every script, gives no false claim |
-| Walk | a task: read, answer, refuse with a reason, answer in the terminal first, send, send while it works, Stop, switch and back; leave and come back; with the stand-in, never a signed-in program |
+| Walk | a task: read, answer, refuse with a reason, answer in the terminal first, send, send while it works, Stop, switch and back; leave and come back; with the stand-in, never a signed-in program. **Reading was walked in the app and four faults were mended (`ba3b7cc88f`). Sending, Stop and the switch were walked in the browser alone**; for the built app `pnpm walk -- start … --stand-in` now has a Claude Code that works in a terminal |
 | Rollback | Terminal is the only view of a task, by a switch |
 | Deletes | the way `started-work` keeps a waiting question beside the fold |
 | On Linux, Windows | Linux the same; Windows has no terminal of a task |
@@ -588,7 +589,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S50. A task's conversation comes back** |
 |---|---|
-| Does | the program's own conversation file is read when the person opens a conversation, into a talk that no agent runs, and the next message goes on with it. **Built for the panels** (`terminal-host/src/talk/earlier.rs`, `kept_talks.rs`, `found_again.rs`); owed: Continue in Work, and pictures |
+| Does | the program's own conversation file is read when the person opens a conversation, into a talk that no agent runs, and the next message goes on with it. **Built for the panels** (`terminal-host/src/talk/earlier.rs`, `kept_talks.rs`, `found_again.rs`) **and for Work**, before Continue and with it (`task_earlier_talk`, `use-earlier-talk.ts`, `EarlierConversation.tsx`). Owed: a picture in an earlier talk is not shown |
 | Needs | S49 |
 | Fails today | a continued task begins with no earlier talk |
 | Walk | end a task and continue it; a file cut short, one in a form that is not known |
@@ -939,6 +940,10 @@ pass the door (S10).
 
 ## Revisions
 
+- 2026-12-27: what this file says of S49, S50, S52 and S18 is held against the code. S50 is built in Work too, and owes pictures
+  alone. S49b owes its walk in the built app. The agents that Atlas ran itself left the board of Work with all that they fed
+  (`acpAgents`, `hosted_agents`, `ended_lately`, `work_status_left_running`): the agent of a panel or of a task is found as any
+  other program is. What an earlier Atlas left of its Codex folder and of its note about npm's cache goes at the app's start.
 - 2026-12-26: S50 is built for the panels. The runner was to say the earlier talk as it starts; but opening a
   conversation starts nothing, so it is read before there is a runner. Work's Continue still begins without it.
 - 2026-12-26: the Rust half of S49b is built: `talk_send` and `talk_stop`, named by their terminal, the state of a message
