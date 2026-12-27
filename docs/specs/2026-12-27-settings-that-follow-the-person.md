@@ -245,3 +245,9 @@ None is written yet. A record is written with the slice that needs it.
   the shell wait for the second half with their **More** press. Undo gives the others their size back and leaves the terminal
   the size was made in as it was. The offer stands in Work alone, since the chat panel has no title bar. A
   right-click in a terminal does not open the pane: Settings and the gear beside the offer do.
+- 2026-12-27: slice 2, four of the five under **More**; the shell, which Rust reads, comes alone. Measured in Chromium: a full
+  terminal of 200 columns holds 12 MB at 5,000 lines and 48 MB at 20,000, so twelve full ones take about 580 MB, and a new width
+  takes 28 ms. Fewer lines would cut what an open terminal holds, which *Put back* cannot return, so open ones only ever keep
+  more and the row says *From the next terminal*. JetBrains Mono's letters fill a normal row, so *Tight* changes
+  nothing there and the row says so. A search that leads to one of the four opens **More**. English says *Cursor*, because
+  *Cursor shape* broke in two at the narrow width.

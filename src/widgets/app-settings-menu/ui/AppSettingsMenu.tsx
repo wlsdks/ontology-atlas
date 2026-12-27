@@ -138,6 +138,8 @@ export function AppSettingsMenu({
   const [animateSection, setAnimateSection] = useState(false);
   const [query, setQuery] = useState('');
   const [changedOnly, setChangedOnly] = useState(false);
+  /** The row a press led to, for a pane that has to unfold it; another pane or closing forgets it. */
+  const [landsOn, setLandsOn] = useState<SettingId | null>(null);
   const isControlled = openProp !== undefined;
   const open = isControlled ? openProp : internalOpen;
   const setOpen = useCallback(
@@ -148,6 +150,7 @@ export function AppSettingsMenu({
         setAnimateSection(false);
         setQuery('');
         setChangedOnly(false);
+        setLandsOn(null);
       }
       if (isControlled) onOpenChange?.(next);
       else setInternalOpen(next);
@@ -236,6 +239,7 @@ export function AppSettingsMenu({
       setQuery('');
       setChangedOnly(false);
       setSection(entry.section);
+      setLandsOn(entry.id);
       landAgain();
       if (!open) setOpen(true);
       return true;
@@ -282,6 +286,7 @@ export function AppSettingsMenu({
   const showSection = (next: SettingsSectionId) => {
     setQuery('');
     setChangedOnly(false);
+    setLandsOn(null);
     if (next === section) return;
     setAnimateSection(true);
     setSection(next);
@@ -297,6 +302,7 @@ export function AppSettingsMenu({
     pendingSettingRef.current = item.id;
     landAgain();
     showSection(item.section);
+    setLandsOn(item.id);
   };
 
   const resetListedChanges = () => {
@@ -482,7 +488,7 @@ export function AppSettingsMenu({
                         onPoint={cursor.point}
                       />
                     ) : section === 'terminal' ? (
-                      <SilentSuspense waiting={<Arriving onArrive={landAgain} />}><TerminalSettingsPane head={<SettingsPaneHead testId="app-settings-pane-head" title={t('section.terminal')} description={t('sectionPurpose.terminal')} />} /></SilentSuspense>
+                      <SilentSuspense waiting={<Arriving onArrive={landAgain} />}><TerminalSettingsPane landsOn={landsOn} head={<SettingsPaneHead testId="app-settings-pane-head" title={t('section.terminal')} description={t('sectionPurpose.terminal')} />} /></SilentSuspense>
                     ) : (
                       <>
                         <SettingsPaneHead

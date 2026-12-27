@@ -19,8 +19,7 @@ const ROOT = process.cwd();
 /** Written ahead of a draft spec's later slice, by the spec: each goes when its screen reads it or the spec drops it. */
 const SPECIFIED: Record<string, readonly string[]> = {
   'docs/specs/2026-12-27-settings-that-follow-the-person.md': [
-    'settingsGathered.terminal.lineSpacing', 'settingsGathered.terminal.tight', 'settingsGathered.terminal.cursorNote', 'settingsGathered.terminal.scrollback',
-    'settingsGathered.terminal.scrollbackNote', 'settingsGathered.terminal.scrollbackLines', 'settingsGathered.terminal.shellDefault', 'settingsGathered.terminal.fromNext',
+    'settingsGathered.terminal.shellDefault',
   ],
   'docs/specs/2026-12-25-agent-accounts.md': [
     'agents.accounts.endsSoon', 'agents.accounts.signOut.action',
