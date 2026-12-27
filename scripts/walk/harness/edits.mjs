@@ -123,6 +123,26 @@ export const HARNESS_EDITS = [
     "    let stands = if is_first {\n",
     "    crate::hidden_walk::note(&format!(\"line under the item: {text}\"));\n    let stands = if is_first {\n",
   ),
+  // The hand's control floats over the person's own work, and its keys are heard in every app of theirs. It
+  // stands on no screen and hears none, and what it says is written down, unless `start --control` asks for it.
+  edit(
+    "src-tauri/src/lib.rs",
+    "        app_shell::hand_control::stands_by(app, &desk);\n    }\n",
+    "    }\n    #[cfg(target_os = \"macos\")]\n    if mac_hand::IS_OFFERED {\n        app_shell::hand_control::stands_by(app, &desk);\n    }\n",
+  ),
+  edit("src-tauri/src/app_shell/hand_control.rs", "keys::are_heard(&keys, turns_by_keys)", "crate::hidden_walk::shows_the_control() && keys::are_heard(&keys, turns_by_keys)"),
+  edit(
+    "src-tauri/src/app_shell/hand_control.rs",
+    "        control.window.orderFrontRegardless();\n",
+    "        crate::hidden_walk::note(&format!(\"control: {}\", control.layout.spoken));\n        if crate::hidden_walk::shows_the_control() {\n            control.window.orderFrontRegardless();\n        }\n",
+  ),
+  edit("src-tauri/src/app_shell/hand_control.rs", "        self.window.orderFrontRegardless();\n", "        if crate::hidden_walk::shows_the_control() {\n            self.window.orderFrontRegardless();\n        }\n"),
+  edit(
+    "src-tauri/src/app_shell/hand_control.rs",
+    "        let was = std::mem::replace(&mut self.layout, layout);\n",
+    "        let was = std::mem::replace(&mut self.layout, layout);\n        crate::hidden_walk::note(&format!(\"control: {}\", self.layout.spoken));\n",
+  ),
+  edit("src-tauri/src/app_shell/hand_control.rs", "            self.window.orderOut(None);\n        }\n        self.is_leaving", "            self.window.orderOut(None);\n            crate::hidden_walk::note(\"control: gone\");\n        }\n        self.is_leaving"),
   // What opens at login is the person's own list, so a walk keeps one of its own in a file.
   edit("src-tauri/src/app_shell/opens_with_mac.rs", "    std::env::var_os(crate::WEBVIEW_VERIFY_ENV).is_none()\n        && !super::webview_verify::stays_out_of_sight()\n", "    true\n"),
   edit(
