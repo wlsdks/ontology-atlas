@@ -245,7 +245,7 @@ test.describe("the question before an app is used", () => {
   });
 });
 
-test("the strip says how to allow the hand once, and what to answer where macOS asks itself", async ({ page }) => {
+test("the strip says how to allow the hand once, and what to do where macOS allows other apps only", async ({ page }) => {
   await openFolder(page);
   const desk = await installDesk(page);
   await openChat(page);
@@ -260,7 +260,7 @@ test("the strip says how to allow the hand once, and what to answer where macOS 
   await expect.poll(() => desk.heard).toEqual(["permission"]);
 
   await desk.tell({ kind: "works", atWork: works({ waits: "app-permission", steps: [] }) });
-  await expect(strip).toContainText("macOS가 미리 알림을 써도 되는지 먼저 묻고 있어요");
+  await expect(strip).toContainText("macOS에서 미리 알림을 아직 허락하지 않았어요");
   await expect(steps).toHaveCount(0);
   await expect(strip.getByTestId("mac-hand-permission-ask")).toBeVisible();
 });

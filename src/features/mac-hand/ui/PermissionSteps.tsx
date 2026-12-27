@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn';
 
 /** What the person presses in System Settings, by the names macOS writes there. macOS lets nobody do it for them. */
 export function PermissionSteps({ isListAddedTo, className }: { isListAddedTo: boolean; className?: string }) {
-  const t = useTranslations('macHand.permission');
+  const t = useTranslations('macHandTalk.permission');
   const steps = isListAddedTo ? (['open', 'add', 'allow'] as const) : (['open', 'switch'] as const);
   return (
     <div className={cn('break-keep text-body leading-body text-[color:var(--color-text-secondary)]', className)}>

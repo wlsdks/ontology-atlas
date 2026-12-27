@@ -17,7 +17,7 @@
   "permission": {
     "allowed": "macOS 권한이 켜져 있어요",
     "off": "macOS에서 꺼져 있어요",
-    "this-app-not": "쓸 때 macOS가 먼저 물어봐요",
+    "this-app-not": "macOS에서 아직 허락하지 않았어요",
     "unknown": "macOS 권한을 아직 확인하지 못했어요",
     "setUp": {
       "title": "macOS에서 처음 한 번만 허락하면 끝나요",
@@ -28,18 +28,11 @@
       "detail": "다시 켤 때까지 에이전트는 어떤 앱도 보거나 누르지 못해요. 고른 앱과 기록은 그대로 있어요."
     },
     "missing": {
-      "title": "{app}{josa} 쓸 때 macOS가 먼저 물어봐요",
-      "detail": "앱을 쓸 때 macOS가 먼저 물어봐요. 다시 묻지 않게 하려면 시스템 설정의 Atlas Hand에서 ‘Mac 전체 및 모든 앱 제어’를 켜세요."
+      "title": "macOS에서 {app}{josa} 아직 허락하지 않았어요",
+      "detail": "macOS 창이 뜨면 거기서 허락해 주세요. 안 뜨면 시스템 설정의 Atlas Hand 세부사항에서 ‘Mac 전체 및 모든 앱 제어’를 켜세요. 한 번 켜면 다시 묻지 않아요."
     },
     "keepOff": "Ontology Atlas가 목록에 있어도 끈 채로 두세요. 켜면 Atlas 터미널의 모든 명령이 다른 앱을 누를 수 있어요.",
-    "ask": "시스템 설정 열기",
-    "steps": {
-      "open": "‘시스템 설정 열기’를 누르세요.",
-      "add": "목록 아래의 추가(+)를 누르고 ‘최근 요청’에서 Atlas Hand를 고르세요.",
-      "allow": "‘시스템 보호 기능 오버라이드’를 누르고 화면의 안내대로 확인하세요.",
-      "switch": "목록에서 Atlas Hand를 켜고, 암호나 지문을 물으면 확인하세요."
-    },
-    "narrow": "‘앱 선택’을 누르면 고른 앱만 허락해요. 그러면 앱을 추가할 때마다 여기로 다시 와야 해요."
+    "ask": "시스템 설정 열기"
   },
   "last": {
     "shown": "앱에 보였어요",

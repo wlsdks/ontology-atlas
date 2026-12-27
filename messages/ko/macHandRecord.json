@@ -65,7 +65,7 @@
     "wasOff": "macOS에서 Atlas Hand가 꺼져 있었어요",
     "nothing": "아직 아무것도 누르지 않았어요.",
     "detail": "허락한 뒤 이어서 하기를 눌러 주세요.",
-    "asked": "macOS가 {app}{josa} 써도 되는지 먼저 물어봤어요"
+    "asked": "macOS에서 {app}{josa} 아직 허락하지 않았어요"
   },
   "goOn": "이어서 하기"
 }

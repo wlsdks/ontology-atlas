@@ -39,11 +39,18 @@
   },
   "permission": {
     "title": "Allow Atlas Hand in macOS, just this once",
-    "missing": "macOS is asking about {app} first",
+    "missing": "macOS does not allow {app} yet",
     "detail": "It then applies to every app. Work starts as soon as you allow it.",
     "begun": "It goes on as soon as you allow it.",
     "ask": "Open System Settings",
-    "appDetail": "Answer in the window macOS shows. To stop it asking, turn on “Control Your Entire Mac and All Apps” for Atlas Hand in System Settings."
+    "appDetail": "If macOS shows a window, allow it there. If not, open the details of Atlas Hand in System Settings and turn on “Control Your Entire Mac and All Apps”. Once it is on, macOS does not ask again.",
+    "steps": {
+      "open": "Press “Open System Settings”.",
+      "add": "Press Add (+) under the list and choose Atlas Hand under “Recently Requested”.",
+      "allow": "Press “Override System Protections” and confirm as the screen tells you.",
+      "switch": "Switch on Atlas Hand in the list, and confirm if it asks for your password or fingerprint."
+    },
+    "narrow": "“Choose Apps” allows only the apps you choose. You then have to come back here for every app you add."
   },
   "stop": "Stop",
   "step": {

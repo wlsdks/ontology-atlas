@@ -65,7 +65,7 @@
     "wasOff": "Atlas Hand 当时已在 macOS 中关闭",
     "nothing": "还没有点按任何内容。",
     "detail": "打开后，请点按“继续”。",
-    "asked": "macOS 先询问了能否使用 {app}"
+    "asked": "macOS 尚未允许 {app}"
   },
   "goOn": "继续"
 }

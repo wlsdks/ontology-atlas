@@ -17,7 +17,7 @@
   "permission": {
     "allowed": "Allowed in macOS",
     "off": "Switched off in macOS",
-    "this-app-not": "macOS asks before it is used",
+    "this-app-not": "Not yet allowed in macOS",
     "unknown": "macOS permission not checked yet",
     "setUp": {
       "title": "Allow Atlas Hand in macOS once and you are done",
@@ -28,18 +28,11 @@
       "detail": "Until you switch it on again, agents cannot see or press any app. Your picked apps and their records are still here."
     },
     "missing": {
-      "title": "macOS asks before {app} is used",
-      "detail": "macOS asks each time before the app is used. To stop it asking, turn on “Control Your Entire Mac and All Apps” for Atlas Hand in System Settings."
+      "title": "macOS does not allow {app} yet",
+      "detail": "If macOS shows a window, allow it there. If not, open the details of Atlas Hand in System Settings and turn on “Control Your Entire Mac and All Apps”. Once it is on, macOS does not ask again."
     },
     "keepOff": "If Ontology Atlas is in the list too, leave it off. Switched on, every command in an Atlas terminal could press other apps.",
-    "ask": "Open System Settings",
-    "steps": {
-      "open": "Press “Open System Settings”.",
-      "add": "Press Add (+) under the list and choose Atlas Hand under “Recently Requested”.",
-      "allow": "Press “Override System Protections” and confirm as the screen tells you.",
-      "switch": "Switch on Atlas Hand in the list, and confirm if it asks for your password or fingerprint."
-    },
-    "narrow": "“Choose Apps” allows only the apps you choose. You then have to come back here for every app you add."
+    "ask": "Open System Settings"
   },
   "last": {
     "shown": "Seen in the app",

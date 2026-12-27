@@ -79,7 +79,7 @@ function PermissionNotice({ picks, hand, isListAddedTo }: { picks: readonly Pick
       className="flex items-center justify-between gap-6 rounded-panel border border-[color:var(--color-amber-source-a25)] bg-[color:var(--color-amber-source-a08)] p-5 @max-[40rem]/page:flex-col @max-[40rem]/page:items-start @max-[40rem]/page:gap-4"
     >
       <div className="min-w-0 break-keep text-body leading-body text-[color:var(--color-text-secondary)]">
-        <h3 className={HEADING}>{words === 'missing' ? t('missing.title', { app: app.app, josa: app.subject }) : t(`${words}.title`)}</h3>
+        <h3 className={HEADING}>{words === 'missing' ? t('missing.title', { app: app.app, josa: app.object }) : t(`${words}.title`)}</h3>
         <p className="mt-1">{words === 'missing' ? t('missing.detail', { app: app.app, josa: app.object }) : t(`${words}.detail`)}</p>
         {words === 'missing' ? null : <PermissionSteps isListAddedTo={isListAddedTo} className="mt-3" />}
         <p className="mt-2">{t('keepOff')}</p>
