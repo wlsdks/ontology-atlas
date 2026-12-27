@@ -5,6 +5,7 @@ import type {
   FailedBy,
   Field,
   FixCommands,
+  HandOfTalk,
   GivenAnswer,
   LeftRunning,
   LineBody,
@@ -52,6 +53,8 @@ export interface AgentTalksOptions {
   starts?: () => Promise<unknown>;
   /** Whether an agent on a fix stands in a sandbox. */
   fixCommands?: FixCommands;
+  /** What an agent has of the hand. Unset, each that may have it is given it. */
+  hand?: HandOfTalk;
   /** What the agent does with a message it takes up; nothing, and its turn goes on until the spec ends it. */
   onAsked?: (talk: AgentTalk, text: string) => void;
   /** Whether a Stop reaches it. */
@@ -385,7 +388,7 @@ export class AgentTalks {
           const why = this.options.refuses?.(opening);
           if (why !== undefined) return notDone(why);
           this.calls.push({ method: "opened", params: opening });
-          return [{ kind: "done", did: { terminal: this.opens(opening).terminal, atlasServer: null, fixCommands: opening.run.kind === "on-a-fix" ? this.options.fixCommands ?? "each-asks" : null } }];
+          return [{ kind: "done", did: { terminal: this.opens(opening).terminal, atlasServer: null, fixCommands: opening.run.kind === "on-a-fix" ? this.options.fixCommands ?? "each-asks" : null, hand: this.options.hand ?? { kind: opening.mayHaveHand ? "given" : "none" } } }];
         },
       },
       talk_send: {

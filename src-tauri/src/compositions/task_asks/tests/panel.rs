@@ -114,7 +114,7 @@ pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
         own_mode: Box::new(|_, _, _| Mode::Asks),
         runs_under: Box::new(|_| LeftRunning::Nothing {}),
         hand: Arc::new(|| None),
-        file_naming: Box::new(|_, _| None),
+        file_naming: Box::new(|_, _, _| None),
     }
 }
 
@@ -226,7 +226,7 @@ impl PanelDesk {
                 }
             }),
             hand: Arc::new(|| None),
-            file_naming: Box::new(|_, _| None),
+            file_naming: Box::new(|_, _, _| None),
         };
         let mut reads = Reads::of(work, app);
         reads.talks = Arc::new(HeldTalks::ending_idle_after(idle));

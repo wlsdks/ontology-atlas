@@ -1,6 +1,7 @@
 //! The hand of a panel's run: whether the agent gets it, and what its door hears of the turns and of the
 //! calls that the person lets go.
 
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use agent_talk::{TurnLimit, WhyHeldBack};
@@ -12,7 +13,7 @@ use turn_judge::ServerFrom;
 use uuid::Uuid;
 
 use super::operations::{TalkOpenInput, TalkProgram, TalkRun};
-use super::panel_run::{OfTheApp, PlaceOfRun};
+use super::panel_run::{OfOpening, OfTheApp, PlaceOfRun};
 use crate::mac_hand::{HandTool, SERVER};
 
 /// The hand of one run, for as long as its agent runs.
@@ -28,38 +29,49 @@ struct Now {
     turn: Option<TurnLimit>,
 }
 
+/// What a run has of the hand.
+pub(super) enum HandOfRun {
+    /// With the entry that the agent is started with.
+    Given(PanelHand, Value),
+    /// Another server has its name by this file, or the file cannot be read. The person could not tell the two
+    /// apart.
+    NameTaken(PathBuf),
+    None,
+}
+
 impl PanelHand {
-    /// With the entry that the agent is started with. `None` as well where another server has its name: the
-    /// person could not tell the two apart.
     pub(super) fn of(
         app: &OfTheApp,
         asked: &TalkOpenInput,
         place: &PlaceOfRun,
-        conversation: Uuid,
-    ) -> Option<(Self, Value)> {
+        opening: OfOpening<'_>,
+    ) -> HandOfRun {
         let is_a_talk_of_claude_code = asked.program == TalkProgram::ClaudeCode
             && matches!(asked.run, TalkRun::InTheFolder {});
         if !asked.may_have_hand || !is_a_talk_of_claude_code {
-            return None;
+            return HandOfRun::None;
         }
-        let hand = (app.hand)()?;
-        if let Some(file) = (app.file_naming)(hand.name, place.folder()) {
+        let Some(hand) = (app.hand)() else {
+            return HandOfRun::None;
+        };
+        let taken = (app.file_naming)(hand.name, place.folder(), opening.account);
+        if let Some(file) = taken {
             log::warn!(
                 "no hand for this conversation: {} names a server {}, or cannot be read",
                 file.display(),
                 hand.name
             );
-            return None;
+            return HandOfRun::NameTaken(file);
         }
         let of = ConversationKey {
             road: Road::Chat,
-            id: conversation,
+            id: opening.conversation,
         };
         let now = Mutex::new(Now {
             door: Some(hand.door),
             turn: None,
         });
-        Some((Self { of, now }, hand.entry))
+        HandOfRun::Given(Self { of, now }, hand.entry)
     }
 
     fn now(&self) -> MutexGuard<'_, Now> {

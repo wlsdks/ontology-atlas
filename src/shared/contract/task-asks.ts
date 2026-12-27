@@ -148,6 +148,11 @@ export type FixCommands = "in-a-sandbox" | "each-asks";
 
 export type GivenAnswer = { "kind": "allow-once", } | { "kind": "allow-as-offered", offer: number, } | { "kind": "refuse", reason: string, } | { "kind": "choose", picked: Array<Array<string>>, };
 
+/**
+ * Whether the agent of a conversation can look at the apps of this Mac and press in them.
+ */
+export type HandOfTalk = { "kind": "given", } | { "kind": "name-taken", file: string, } | { "kind": "none", };
+
 export type HandedConnector = { name: string, reached: ConnectorReached, };
 
 /**
@@ -542,7 +547,7 @@ atlasServer: string | null,
 /**
  * How a fix runs its commands here. `None` for any other conversation.
  */
-fixCommands: FixCommands | null, };
+fixCommands: FixCommands | null, hand: HandOfTalk, };
 
 export type TalkPanel = { "kind": "of-the-folder", } | { "kind": "of-a-job", job: string, };
 

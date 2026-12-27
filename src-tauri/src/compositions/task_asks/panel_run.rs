@@ -29,10 +29,11 @@ use crate::workarounds::fix_folders::{NoFolderOfFix, PlaceOfFix};
 use crate::{address_may_be_seen, command_may_be_seen};
 
 use super::operations::{
-    AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector,
-    LeftRunning, RoundChanges, TalkMode, TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
+    AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandOfTalk,
+    HandedConnector, LeftRunning, RoundChanges, TalkMode, TalkOpenFailure, TalkOpenInput,
+    TalkProgram, TalkRun,
 };
-use super::panel_hand::PanelHand;
+use super::panel_hand::{HandOfRun, PanelHand};
 use super::panel_judge::{JudgeOfPanel, NotesOf};
 use super::panels::{Lines, LinesFor, RunKind};
 use super::service_tool::as_tools_are_named;
@@ -50,7 +51,7 @@ type KeepsConversation = dyn Fn(&Path, &Path) -> bool + Send + Sync;
 type RunsElsewhere = dyn Fn(&SessionName) -> bool + Send + Sync;
 type FindOwnMode = dyn Fn(&Path, &Path, Option<&str>) -> Mode + Send + Sync;
 type LooksUnder = dyn Fn(ProcessKey) -> LeftRunning + Send + Sync;
-type FindServer = dyn Fn(&str, &Path) -> Option<PathBuf> + Send + Sync;
+type FindServer = dyn Fn(&str, &Path, Option<&Path>) -> Option<PathBuf> + Send + Sync;
 type FindFix = dyn Fn(&str, &str) -> Result<PlaceOfFix, NoFolderOfFix> + Send + Sync;
 
 /// What only the app knows.
@@ -76,7 +77,8 @@ pub(crate) struct OfTheApp {
     /// What an agent under the shell of its terminal started that still runs. It waits for one look.
     pub(crate) runs_under: Box<LooksUnder>,
     pub(crate) hand: HandFor,
-    /// The file by which Claude Code would load another server of a name in a folder.
+    /// The file by which Claude Code would load another server of a name in a folder, also by the settings
+    /// folder of the account where that is known.
     pub(crate) file_naming: Box<FindServer>,
 }
 
@@ -360,10 +362,17 @@ fn model(asked: &TalkOpenInput) -> Result<Option<ModelName>, TalkOpenFailure> {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct OfOpening {
+pub(crate) struct OfOpening<'a> {
     pub(crate) id: Uuid,
     /// By which the panel knows its conversation, and finds its undo.
     pub(crate) conversation: Uuid,
+    /// The settings folder of the account that keeps a conversation which goes on.
+    pub(crate) account: Option<&'a Path>,
+}
+
+pub(crate) struct Prepared {
+    pub(crate) run: RuledRun,
+    pub(crate) hand: HandOfTalk,
 }
 
 /// Reads the keychain where a connector has a token.
@@ -373,8 +382,8 @@ pub(crate) fn prepare(
     asked: &TalkOpenInput,
     start: RuledStart,
     name_of_atlas_server: &str,
-    of: OfOpening,
-) -> Result<RuledRun, TalkOpenFailure> {
+    of: OfOpening<'_>,
+) -> Result<Prepared, TalkOpenFailure> {
     let receipts = matches!(asked.run, TalkRun::InTheFolder {}).then(ReceiptsFile::create);
     let receipts = receipts.transpose().unwrap_or_else(|error| {
         log::warn!("what the tools of the map write is asked about in an undo: {error}");
@@ -382,11 +391,17 @@ pub(crate) fn prepare(
     });
     let receipts_file = receipts.as_ref().map(ReceiptsFile::path);
     let mut servers = app.servers(asked, name_of_atlas_server, receipts_file)?;
-    let hand = PanelHand::of(app, asked, place, of.conversation);
-    let hand = hand.map(|(hand, entry)| {
-        servers.insert(OF_THE_HAND.to_owned(), entry);
-        hand
-    });
+    let (hand, told_of_hand) = match PanelHand::of(app, asked, place, of) {
+        HandOfRun::Given(hand, entry) => {
+            servers.insert(OF_THE_HAND.to_owned(), entry);
+            (Some(hand), HandOfTalk::Given {})
+        }
+        HandOfRun::NameTaken(file) => {
+            let file = file.to_string_lossy().into_owned();
+            (None, HandOfTalk::NameTaken { file })
+        }
+        HandOfRun::None => (None, HandOfTalk::None {}),
+    };
     let atlas_server = match asked.atlas_server {
         AtlasServerFor::Nobody {} => None,
         AtlasServerFor::TheFolder { .. } => Some(name_of_atlas_server.to_owned()),
@@ -406,7 +421,7 @@ pub(crate) fn prepare(
         NotesOf::of(asked, of.conversation, receipts),
         hand,
     );
-    Ok(RuledRun {
+    let run = RuledRun {
         program: asked.program.kept().talks(),
         start,
         message: asked.message.as_str().to_owned(),
@@ -439,6 +454,10 @@ pub(crate) fn prepare(
         written_by: asked.hand_for,
         limit_of_talk: limit_of(asked, asked.limit_of_talk),
         judge: judge.map(|judge| Arc::new(judge) as Arc<dyn JudgesCalls>),
+    };
+    Ok(Prepared {
+        run,
+        hand: told_of_hand,
     })
 }
 

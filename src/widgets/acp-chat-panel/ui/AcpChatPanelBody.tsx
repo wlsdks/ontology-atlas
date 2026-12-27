@@ -627,6 +627,7 @@ export function AcpChatPanelBody({
   const lastUserEventId = lastUserEventIndex >= 0 ? (events[lastUserEventIndex]?.id ?? null) : null;
   const macHand = useMacHandTalk({
     canHave: talkProgramOf(runtimeId) === 'claude-code' && fixId === null && job === null,
+    hand: talk.hand,
     sessionId, events, busy, status,
     isHeld: pending !== null || folderBusy !== null || goingRequest !== null,
     lastUserEventId, send, onWordsBack: giveWordsBack,

@@ -1,6 +1,6 @@
 import type { TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { Acts } from '@/shared/lib/atlas-client/call';
-import type { EarlierLines, FixCommands, GivenAnswer, KeptDetail, LeftRunning, ListedTalk, TalkChange, TalkConversation, TalkHeld, TalkPanel, TalkRun, TalkSent, TalksOf, TalkView, TurnLimit, WrittenBy } from '@/shared/contract/task-asks';
+import type { EarlierLines, FixCommands, GivenAnswer, HandOfTalk, KeptDetail, LeftRunning, ListedTalk, TalkChange, TalkConversation, TalkHeld, TalkPanel, TalkRun, TalkSent, TalksOf, TalkView, TurnLimit, WrittenBy } from '@/shared/contract/task-asks';
 
 /** What a panel opens a conversation with. */
 export interface TalkOpening {
@@ -40,7 +40,7 @@ export const CANNOT_GO_ON = 'talk-open-cannot-go-on' satisfies OpenRefusal;
 export const RUNS_ELSEWHERE = 'talk-open-runs-elsewhere' satisfies OpenRefusal;
 
 export type TalkOpened =
-  | { kind: 'opened'; terminal: string; fixCommands: FixCommands | null }
+  | { kind: 'opened'; terminal: string; fixCommands: FixCommands | null; hand: HandOfTalk }
   | { kind: 'refused'; why: OpenRefusal | (string & {}) }
   | { kind: 'unknown' };
 

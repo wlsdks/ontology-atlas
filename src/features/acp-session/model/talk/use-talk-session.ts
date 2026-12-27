@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useLocale } from 'use-intl';
 
 import { wordsAbout, type TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
-import type { GivenAnswer, OpenAsk, TalkChange, TalkLine, TalkPanel, TalkView, TurnLimit, WrittenBy } from '@/shared/contract/task-asks';
+import type { GivenAnswer, HandOfTalk, OpenAsk, TalkChange, TalkLine, TalkPanel, TalkView, TurnLimit, WrittenBy } from '@/shared/contract/task-asks';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { preferredConversationModel, readAgentDefaults } from '@/shared/lib/preferences/agent-default-preferences';
@@ -132,6 +132,7 @@ export function useTalkSession({
   const choicesRef = useRef(choices);
   const [terminal, setTerminal] = useState<string | null>(null);
   const [isRejoining, setIsRejoining] = useState(false);
+  const [handGiven, setHandGiven] = useState<{ session: string | null; hand: HandOfTalk } | null>(null);
   const [talkView, setTalkView] = useState<TalkView | null>(null);
   const [turnMessage, setTurnMessage] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<SessionTalk['waiting']>([]);
@@ -737,6 +738,7 @@ export function useTalkSession({
     isWantedHereTooRef.current = false;
     [heldLimitRef.current, keptAskingRef.current] = [opening.limitOfTalk, opening.keepsAsking];
     setTerminal(opened.terminal);
+    setHandGiven({ session: sessionIdRef.current, hand: opened.hand });
     if (opened.fixCommands === 'each-asks') updateEvents((rows) => withNotices(rows, null, [FIX_COMMANDS_ASK]));
     setIsLongUnheard(false);
     void holdLimit();
@@ -1160,11 +1162,11 @@ export function useTalkSession({
     read: () => ({ talk: linkRef.current?.view() ?? null }),
   }), []);
   const talk = useMemo<SessionTalk>(() => ({
-    program, terminal, isRejoining,
+    program, terminal, isRejoining, hand: handGiven !== null && handGiven.session === sessionId ? handGiven.hand : null,
     needs: terminal === null ? null : talkView === null ? (isLongUnheard ? 'unheard' : null) : needsTerminalOf(talkView, isLongUnheard) ?? (isTypedOnly && talkView.stands !== 'ended' ? 'typed' : null),
     view: talkView, turnMessage, waiting, heard, queue,
     shows: clearedInto ?? sessionId, goOnHereToo: () => void (isWantedHereTooRef.current = true),
-  }), [clearedInto, heard, isLongUnheard, isRejoining, isTypedOnly, program, queue, sessionId, talkView, terminal, turnMessage, waiting]);
+  }), [clearedInto, handGiven, heard, isLongUnheard, isRejoining, isTypedOnly, program, queue, sessionId, talkView, terminal, turnMessage, waiting]);
   const sessions = useMemo(() => summariesOf(past, vaultRoot ?? ''), [past, vaultRoot]);
   const shownChoices = useMemo(() => withCurrent(choices), [choices]);
 

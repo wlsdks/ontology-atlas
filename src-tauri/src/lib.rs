@@ -262,9 +262,13 @@ fn what_panels_ask_of<R: tauri::Runtime>(
             let app = app.clone();
             move || app.try_state::<turn_door::HandFor>()?()
         }),
-        file_naming: Box::new(|name, folder| {
-            let own = home::home_folder().map(|home| home.join(".claude.json"));
-            connectors::same_name::file_naming(name, folder, own.as_deref())
+        // Which folder a new one runs on only the person's shell knows, so each that Atlas knows is looked at.
+        file_naming: Box::new(|name, folder, account| {
+            let homes = session_reading::agent_sessions::config_homes();
+            let folders = home::home_folder().into_iter().chain(homes);
+            let folders = folders.chain(account.map(Into::into));
+            let own: Vec<_> = folders.map(|one| one.join(".claude.json")).collect();
+            connectors::same_name::file_naming(name, folder, &own)
         }),
     }
 }

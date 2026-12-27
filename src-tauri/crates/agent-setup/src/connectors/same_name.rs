@@ -14,9 +14,9 @@ const PROJECT_SERVERS: &str = ".mcp.json";
 /// In that file as in the person's own.
 const SERVERS: &str = "mcpServers";
 
-/// The first file by which Claude Code in `folder` would load a server `name`, where `own` is the one in which
-/// it keeps the servers that the person added. One that cannot be read may name it.
-pub fn file_naming(name: &str, folder: &Path, own: Option<&Path>) -> Option<PathBuf> {
+/// The first file by which Claude Code in `folder` would load a server `name`. It keeps the servers that the
+/// person added in one of `own`. One that cannot be read may name it.
+pub fn file_naming(name: &str, folder: &Path, own: &[PathBuf]) -> Option<PathBuf> {
     let names =
         |servers: Option<&Value>| servers.is_some_and(|servers| servers.get(name).is_some());
     let above = folder.ancestors().map(|above| above.join(PROJECT_SERVERS));
@@ -26,15 +26,16 @@ pub fn file_naming(name: &str, folder: &Path, own: Option<&Path>) -> Option<Path
     });
     let of_a_project = of_projects.find(|(_, is_so)| *is_so).map(|(file, _)| file);
     of_a_project.or_else(|| {
-        let own = own?;
         let is_here = |project: &str| is_within(Path::new(project), folder);
-        let is_so = may_say(own, |said| {
-            let projects = said.get("projects").and_then(Value::as_object);
-            let mut here = projects.into_iter().flatten();
-            names(said.get(SERVERS))
-                || here.any(|(project, said)| is_here(project) && names(said.get(SERVERS)))
-        });
-        is_so.then(|| own.to_owned())
+        let is_so = |own: &&PathBuf| {
+            may_say(own, |said| {
+                let projects = said.get("projects").and_then(Value::as_object);
+                let mut here = projects.into_iter().flatten();
+                names(said.get(SERVERS))
+                    || here.any(|(project, said)| is_here(project) && names(said.get(SERVERS)))
+            })
+        };
+        own.iter().find(is_so).cloned()
     })
 }
 
@@ -69,7 +70,9 @@ mod tests {
         );
         fs::create_dir_all(&below).unwrap();
         let file = root.path().join("work/.mcp.json");
-        let found = || file_naming(NAME, &below, Some(&own));
+        let of_another_account = root.path().join("private/.claude.json");
+        let all = [of_another_account.clone(), own.clone()];
+        let found = || file_naming(NAME, &below, &all);
         assert_eq!(found(), None);
         fs::write(&file, servers_named("other")).unwrap();
         assert_eq!(found(), None);
@@ -96,5 +99,8 @@ mod tests {
         }
         fs::write(&own, "{").unwrap();
         assert_eq!(found(), Some(own.clone()), "it may name one");
+        fs::create_dir(root.path().join("private")).unwrap();
+        fs::write(&of_another_account, servers_named(NAME)).unwrap();
+        assert_eq!(found(), Some(of_another_account));
     }
 }

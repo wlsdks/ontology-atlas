@@ -32,7 +32,7 @@ export function standinTalk() {
     open: async (opening) => {
       did.opened.push(opening);
       did.order.push('open');
-      const answer = next.open ?? { kind: 'opened', terminal: `terminal-${did.opened.length}`, fixCommands: null } as const;
+      const answer = next.open ?? { kind: 'opened', terminal: `terminal-${did.opened.length}`, fixCommands: null, hand: { kind: 'none' } } as const;
       next.open = null;
       const opened = await answer;
       if (opened.kind === 'opened' && opening.conversation.kind === 'new') {

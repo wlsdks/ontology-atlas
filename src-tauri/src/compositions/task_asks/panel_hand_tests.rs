@@ -15,14 +15,15 @@ use turn_door::{
     AnswersTurn, Cancelled, ConversationKey, Door, HandFor, HandOver, ToolAnswer, ToolCall,
     ToolSpec, Turn,
 };
+use turn_engine::{TalkStanding, TalkView};
 use uuid::Uuid;
 
 use super::super::operations::TalkOpenInput;
-use super::super::panel_run::{OfTheApp, PlaceOfRun, check};
+use super::super::panel_run::{OfOpening, OfTheApp, PlaceOfRun, check};
 use super::super::tests::act;
 use super::super::tests::panel::{PanelDesk, nothing_of_the_app};
 use super::super::tests::until;
-use super::PanelHand;
+use super::{HandOfRun, PanelHand};
 use crate::mac_hand::{HandTool, SERVER};
 use crate::test_folder::TestFolder;
 
@@ -305,7 +306,12 @@ fn has_hand(app: &OfTheApp, folder: &Path, change: impl FnOnce(&mut Value)) -> b
     change(&mut asked);
     let asked: TalkOpenInput = serde_json::from_value(asked).unwrap();
     let place = PlaceOfRun::Folder(folder.to_owned());
-    PanelHand::of(app, &asked, &place, Uuid::nil()).is_some()
+    let of = OfOpening {
+        id: Uuid::nil(),
+        conversation: Uuid::nil(),
+        account: None,
+    };
+    matches!(PanelHand::of(app, &asked, &place, of), HandOfRun::Given(..))
 }
 
 #[test]
@@ -328,13 +334,43 @@ fn only_a_talk_of_claude_code_that_may_have_the_hand_gets_it() {
     }
     assert!(!has_hand(&nothing_of_the_app(), &folder, |_| {}));
     let taken = OfTheApp {
-        file_naming: Box::new(|name, folder| (name == SERVER).then(|| folder.join(".mcp.json"))),
+        file_naming: Box::new(|name, folder, _| (name == SERVER).then(|| folder.join(".mcp.json"))),
         ..app
     };
     assert!(
         !has_hand(&taken, &folder, |_| {}),
         "another server has the name"
     );
+}
+
+/// The page says why there is none, and an answer that was lost is told again.
+#[test]
+fn an_opening_tells_whether_its_agent_has_the_hand() {
+    let told = |asked: &mut dyn FnMut(&mut Value)| Talk::opened(asked).told["hand"].clone();
+    assert_eq!(told(&mut |_| {}), json!({ "kind": "given" }));
+    let none = told(&mut |asked| asked["mayHaveHand"] = json!(false));
+    assert_eq!(none, json!({ "kind": "none" }));
+}
+
+/// Only the conversation that goes on tells on which account it runs.
+#[test]
+fn another_server_of_the_name_is_looked_for_in_the_account_of_the_conversation_too() {
+    let mut desk = PanelDesk::new();
+    desk.reads.app = Arc::new(OfTheApp {
+        hand: Behind::default().hand(),
+        file_naming: Box::new(|_, _, account| Some(account?.join(".claude.json"))),
+        ..nothing_of_the_app()
+    });
+    let first = desk.new_talk();
+    let told = desk.opens(&first).unwrap();
+    assert_eq!(told["hand"], json!({ "kind": "given" }));
+    let terminal = &told["terminal"];
+    let is_answered = |view: &TalkView| view.stands == TalkStanding::Answered;
+    desk.waits("an answer", terminal, is_answered);
+    let told = desk.opens(&desk.going_on(&first)).unwrap();
+    let account = desk.vault().with_file_name("home").join(".claude");
+    let file = account.join(".claude.json");
+    assert_eq!(told["hand"], json!({ "kind": "name-taken", "file": file }));
 }
 
 #[test]

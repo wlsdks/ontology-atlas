@@ -16,6 +16,8 @@ const NO_RECORDS: ReadonlyMap<string, readonly HandRecord[]> = new Map();
 interface MacHandTalkOptions {
   /** Whether this chat can have the hand at all: another agent's, a terminal's and a fix's cannot. */
   canHave: boolean;
+  /** What its agent was given as it was opened. `null` before that. */
+  hand: SessionState['talk']['hand'];
   sessionId: string | null;
   events: SessionState['events'];
   busy: boolean;
@@ -67,7 +69,7 @@ function callsToldIn(events: readonly AcpEvent[], records: ReadonlyMap<string, r
 }
 
 /** What the hand asks, does and did in the conversation on screen, and the lines Atlas sends its agent after the person's answer. */
-export function useMacHandTalk({ canHave, sessionId, events, busy, status, isHeld, lastUserEventId, send, onWordsBack }: MacHandTalkOptions) {
+export function useMacHandTalk({ canHave, hand, sessionId, events, busy, status, isHeld, lastUserEventId, send, onWordsBack }: MacHandTalkOptions) {
   const t = useTranslations('macHandTalk');
   const inSentence = useAppInSentence();
   const state = useHandState();
@@ -142,6 +144,7 @@ export function useMacHandTalk({ canHave, sessionId, events, busy, status, isHel
 
   return {
     has,
+    hand,
     ask,
     // The card stands in its place while it asks.
     work: ask === null ? work : null,
