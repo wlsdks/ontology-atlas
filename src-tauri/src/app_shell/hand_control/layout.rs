@@ -212,16 +212,32 @@ mod tests {
     ];
 
     fn laid_out(shows: &Shows, now: Now, language: Language) -> Layout {
+        laid_out_in(&drawing::width, shows, now, language)
+    }
+
+    fn laid_out_in(
+        width: &dyn Fn(&str, bool) -> f64,
+        shows: &Shows,
+        now: Now,
+        language: Language,
+    ) -> Layout {
         let setting = Setting {
             language,
-            width: &drawing::width,
+            width,
             now,
         };
         layout(shows, &setting)
     }
 
+    /// The letters of this Mac, and wider ones, as an older macOS has for Japanese.
     #[test]
     fn every_line_fits_beside_its_button_in_every_language() {
+        for wider in [1.0, 1.25] {
+            every_line_fits(&|words, is_strong| drawing::width(words, is_strong) * wider);
+        }
+    }
+
+    fn every_line_fits(width: &dyn Fn(&str, bool) -> f64) {
         for language in LANGUAGES {
             let mut all = states(language);
             let unknown = Shows::Works {
@@ -233,9 +249,10 @@ mod tests {
             };
             all.push(("unknown", unknown, Now::default()));
             for (name, shows, now) in all {
-                let laid_out = laid_out(&shows, now, language);
+                let laid_out = laid_out_in(width, &shows, now, language);
                 for words in &laid_out.words {
-                    let wide = drawing::width(&words.text, words.is_strong);
+                    assert!(!words.text.is_empty(), "{language:?} {name}: nothing said");
+                    let wide = width(&words.text, words.is_strong);
                     let room = words.frame.size.width;
                     let text = &words.text;
                     assert!(wide <= room, "{language:?} {name}: {text} {wide} > {room}");
