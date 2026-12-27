@@ -7,82 +7,77 @@
   </picture>
 </h1>
 
-<p align="center"><strong>活是智能体干的。哪里变了、哪些该由你决定，在地图上看。</strong></p>
+<p align="center"><strong>智能体说：“做完了。”漏掉的事，它也自己写了下来。</strong></p>
 
 <p align="center">
   Ontology Atlas 是为交给 AI 智能体的工作而做的桌面应用。<br />
-  你和智能体一起，把你的代码，或你驻场客户公司时那家公司的团队与系统，整理成你电脑上一个文件夹里的 Markdown 地图。每条依赖关系都可以写明它为什么存在。
+  写下要做的事，Atlas 就会单独建一个分支和文件夹，启动 Claude Code。它停下后，由它自己写的报告会显示在改动的文件上方：漏掉了什么，没检查什么，又替你决定了什么。
 </p>
 
 <p align="center">
   <a href="https://ontologyatlas.com/zh/download/"><strong>下载</strong></a> ·
-  <a href="https://ontologyatlas.com/zh/guide/">指南</a>
+  <a href="https://ontologyatlas.com/zh/guide/">指南</a> ·
+  <a href="https://ontologyatlas.com/zh/changelog/">更新记录</a>
 </p>
 
 <p align="center"><a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5e6ad2.svg" /></a> <a href="https://github.com/wlsdks/ontology-atlas/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/wlsdks/ontology-atlas?color=5e6ad2" /></a> <a href="https://mcpservers.org/servers/wlsdks/ontology-atlas"><img src="https://mcpservers.org/badge.svg" alt="Listed on mcpservers.org" height="20" /></a> <a href="https://stackmap.shipwithai.xyz/repos/wlsdks/ontology-atlas"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fstackmap.shipwithai.xyz%2Fapi%2Fbadge%2Fontology-atlas.json" alt="On StackMap" height="20" /></a> <a href="https://glama.ai/mcp/servers/wlsdks/ontology-atlas"><img src="https://glama.ai/mcp/servers/wlsdks/ontology-atlas/badges/score.svg" alt="wlsdks/ontology-atlas MCP server on Glama" height="20" /></a></p>
 
-![Atlas 地图的 9 秒循环：选中 Vault validation 能力后，通向它所依赖的和使用它的概念的连线亮起，面板打开并列出它们的名字](docs/assets/readme/map-select.gif)
+![以网店代码为例打开的 Atlas 工作页面。左侧有四个任务，其中一个在等回答；中间是一个已结束任务的对话；右侧是 Claude Code 的报告：漏掉一件，未检查两件，自行决定一件，下方是改动的文件](docs/assets/readme/work-report.webp)
 
-## 为什么需要 Atlas
-
-如今编码智能体改动代码的速度，已经超过团队在脑中维持全貌的速度。Atlas 把这份全貌放在代码旁边：每个部分是做什么的、由哪些文件实现、什么依赖什么，以及还有什么没人知道。你的智能体在任务前读取它，在任务后提议更新；每一处变更都以 Markdown diff 的形式交给你，你可以保留、修改或拒绝。
-
-- **智能体带着上下文开工。** Claude Code、Codex、Cursor 和 Antigravity 通过 MCP 读取任务涉及的概念、代码路径、依赖关系和待解决的问题。
-- **记录归你所有。** `atlas/` 文件夹里每个概念一个 Markdown 文件，像代码一样用 Git® 做版本管理和评审。
-- **什么是真的由你决定。** 智能体做的每处修改都是一份 Markdown diff，你可以保留、修正或撤销；在应用内的对话中，智能体按你的设置询问，它在文件夹中改动的 Markdown 文件，以及用编辑工具修改的大多数其他文件，都可用撤销恢复。
-- **不知道的，就说不知道。** 地图上的连线只是声明过的关系，并不能证明运行时的影响；缺少证据时显示为未知，而不是安全。
-
-它和代码图谱、Wiki、Obsidian、`CLAUDE.md` 有什么不同？见 [Atlas 对比](https://ontologyatlas.com/zh/guide/atlas-compared/)，其中也写明了哪些场景更适合用那些工具。
+<p align="center"><sub>示例用的是一家网店的代码。报告由智能体书写；Atlas 只请它写并显示出来，不检查对错。</sub></p>
 
 ## 快速开始
 
-1. **安装**：从[下载页面](https://ontologyatlas.com/zh/download/)获取应用。
-2. **打开文件夹**：Atlas 会原地读取其中的 Markdown，或在你的仓库中新建 `atlas/` 文件夹，并且在写入任何内容之前先显示路径。
-3. **连接智能体**：在 **智能体设置** 的 **MCP 连接** 标签页中，点击你所用工具的 **连接**，重启智能体，然后问问它你的下一个任务。
+1. **安装**：从[下载页](https://ontologyatlas.com/zh/download/)获取应用。你需要已登录的 [Claude Code](https://code.claude.com/docs/en/overview)。
+2. **打开仓库**：不需要地图，也不需要设置。
+3. **打开工作，写下要做的事，点击开始。** Atlas 会在仓库旁建好分支和文件夹，并在那里启动 Claude Code。你正打开的文件保持不变。
+4. **看结果**：先是漏掉的事，然后是改动的文件。点击文件可以看到改动的行。
 
-macOS（Apple Silicon）版已签名并通过公证，应用内置 MCP 服务器。Linux x64 版提供 `.deb`、`.rpm` 和 AppImage，适用于 glibc 2.35 及以上（Ubuntu 22.04、Debian 12、Fedora）。Windows x64 是未签名的测试版。Intel Mac 和 Arm Linux 没有对应的应用：请在[源码克隆](mcp/README.md#1-register-with-an-agent)中运行 MCP 服务器来连接编码智能体。[Releases](https://github.com/wlsdks/ontology-atlas/releases) 列出了每个版本的文件和校验和。在 GitHub 上标为 **Pre-release** 的版本是测试版：Mac 和 Linux 应用只会更新到正式版本，所以只有手动安装的人才会用到测试版。Windows 测试版不会自行更新。
+交任务和对话可在 macOS 和 Linux 上使用。Windows 测试版有地图、审阅和 Git，智能体通过 MCP 连接地图；见[各系统可用的功能](#各系统可用的功能)。
 
-## 界面一览
+这类工具常被称为智能体开发环境（ADE）。Atlas 只把任务交给 Claude Code；Codex 可在对话中使用，其他智能体通过 MCP 连接地图。
 
-Atlas 有两种文件夹：你的代码地图 **代码**，和客户组织的地图 **FDE**。显示哪些界面由文件夹里的文件决定。
+## 你可以做什么
 
-### 代码：你的代码地图
+### 同时交出几个任务，不漏掉在等你的那个
 
-提交智能体的工作后，如果某个功能的文档所写的文件在此之后有改动，地图会标出这个功能。
+- **工作**为每个任务单独建分支和文件夹，并列出每个智能体现在在做什么。需要你的任务会变成琥珀色，连同它想运行的命令移到最上面；你可以仅允许一次、拒绝，或写下该怎么做。改动的文件归在地图上所属的部分或文件夹之下，如果另一个任务也改了同一部分，会告诉你。[工作](docs/features/work-status.md)
+- **菜单栏**（Mac）在 Atlas 窗口关闭时，也会显示是否有 Claude Code 会话在等你。任务询问能否运行命令时，可以直接在那里回答。[菜单栏](docs/features/menu-bar.md)
+- **等你决定**汇集所开文件夹里只有你能决定的事：停下的智能体、文档里未答的问题、提议的记忆。在问题下写答案，智能体会记录下来。[等你决定](docs/features/for-you.md)
+- **多个项目**可以一起打开：选择装着这些项目的文件夹，一个页面就会列出每个项目，以及哪个在等你。[所有项目](docs/features/all-projects.md)
 
-![本仓库自身本体的 Atlas 地图，选中了 Vault validation 能力：发光的连线连到它依赖的概念和使用它的 MCP tool server，右侧面板列出它依赖的 4 个和使用它的 1 个](docs/assets/readme/topology-overview.png)
-
-**地图** — 选中一个概念，通向它所依赖的和使用它的概念的连线就会亮起，面板逐一列出名字。平面和神经是同一组概念的两种视图。[地图](docs/features/map/README.md)
+### 接受之前先检查
 
 <table>
 <tr>
-<td width="50%"><img src="docs/assets/readme/neural.png" alt="地图的神经视图：把本体画成立体，选中一个能力后，面板列出它依赖什么、谁在使用它" /><br /><b>地图 · 神经</b> — 把同样的概念画成可以转动的立体；选中一个，就能看到它依赖什么、被什么使用。</td>
-<td width="50%"><img src="public/gateway/projects.en.webp" alt="领域：每个领域是一个方块，里面是它的能力和要素，右侧是需要检查的文档和最近 7 天的变化" /><br /><b>领域</b> — 项目的每个领域里有什么，哪些文档写完之后代码又变了，以及这一周改了什么。</td>
-</tr>
-<tr>
-<td width="50%"><img src="public/gateway/library.en.webp" alt="Wiki：左侧是资料、记录和文档，中间是查找框，下方是最近写的 Wiki 页面" /><br /><b>Wiki</b> — 文档放进去，带出处的 Wiki 页面出来；先找到段落，再到来源中核对。</td>
-<td width="50%"><img src="public/gateway/harness.en.webp" alt="Harness：智能体在这个仓库里读取的文件及其大小，列表旁打开着一个技能文件" /><br /><b>Harness</b> — 智能体在这个仓库里读什么、执行前被什么拦住、结束后被什么检查。</td>
-</tr>
-<tr>
-<td width="50%"><img src="public/gateway/changes.en.webp" alt="合并记录：一天内合并的变更数量、它们涉及的地图概念，以及没有任何概念记录的变更" /><br /><b>合并记录</b> — 一段时间内合并了什么、涉及地图上的哪些概念，再进入背后的提交和文件。</td>
-<td width="50%"><img src="public/gateway/git.en.webp" alt="Git：左侧是提交框、四个中勾选了三个的未提交文件和提交历史，右侧是概念文档、代码和测试中更改的行" /><br /><b>Git</b> — 逐行阅读整个仓库的更改，选择文件并提交。旁边的标签页按概念查看同一份历史。</td>
+<td width="50%"><img src="docs/assets/readme/review.webp" alt="审阅：询问某一部分的说明是否仍然成立，附上它引用的代码行和两个答案" /><br /><b>审阅</b> — 代码改动后，一次只问一个部分：它的说明现在还对吗？并显示文档所引用的行，改动前和改动后。</td>
+<td width="50%"><img src="public/gateway/git.en.webp" alt="Git：未提交的文件和提交栏，以及所选文件改动的行" /><br /><b>Git</b> — 整个仓库里每一行改动。选择文件，提交、拉取、推送。没有地图也能用。</td>
 </tr>
 </table>
 
-代码文件夹里还有这些功能：
+审阅里还有**未验证**，即文档标明没有检查过的行，以及**已合并的变更**，即你上次查看之后合入的内容。[审阅](docs/features/change-briefing.md) · [Git](docs/features/git.md)
 
-- **审阅** 的未验证标签页汇集概念文档中记录的未解问题；代码能回答的由智能体解决，其余的等你回答。[未验证](docs/features/unknowns.md)
-- **智能体设置** 用来通过 MCP 连接编码智能体、在应用内对话，并设置要用的模型。[智能体设置](docs/features/agents.md)
-- **补上地图上还没有的代码功能** 开始后，会接连向智能体发出请求，直到在代码中找到的功能都上了地图，或者你让它停下。
-- **自动化** 按计划运行检查，并显示每次运行发现了什么；从 **设置** › **本体文件夹** › **自动化** 打开。[自动化](docs/features/automations.md)
-- **Harness** 里的 **改进** 根据你的 Claude Code 会话情况最多提出三条笔记，**冲突** 指出各工作树中会相互冲突的分支。两者都在 macOS 上运行。[Harness](docs/features/harness.md)
-- **语义搜索** 能在 Wiki 中找到换了说法或用另一种语言写的段落，使用你电脑上的模型，设置之前是关闭的。[Wiki](docs/features/library/workspace.md)
-- **工作** 让你把任务交给 Claude Code，每个任务都有自己的文件夹和分支（仅限 macOS 和 Linux）；它还显示哪个智能体在等你、每个智能体正在哪些文件里做什么、什么让这台电脑忙碌，以及还有什么没有合并。依次按 `g` 和 `w` 打开。[工作](docs/features/work-status.md)
-- **等你决定** 把只有你能决定的事集中在一处：因权限而停下的智能体、等待回复的 Claude Code 会话、尚未作出的决定；每一行都会打开作出该决定的界面。按 `g` 再按 `y`。[等你决定](docs/features/for-you.md)
+### 把代码的用途留在地图上
 
-### FDE：客户组织的地图
+请智能体建一次地图，它会为产品的每个部分写一个 Markdown 文件：这部分是做什么的，不负责什么，由哪些代码实现，依赖什么，还有什么没人知道。文件就在你的仓库里，可以像代码一样用 Git 审阅。
 
-写给前线部署工程师，以及任何在客户组织内部工作的人。组织文件夹里没有代码。放入你的笔记和客户交来的文档，编码智能体会读取它们并写下记录，每条都保留它是写下的、听到的还是看到的，何时，以及原话。采信哪种说法由你裁定。在 **新建** 中选择 **FDE** 即可开始。智能体读取的内容会发送给该智能体的服务商。这里也有智能体、自动化和 Git。图片中是示例文件夹。[组织](docs/features/organization.md)
+![本仓库的地图，选中了一项能力：线条连到它依赖的和使用它的部分，面板逐一列出名称](docs/assets/readme/topology-overview.png)
+
+- **地图**：选中一个部分，就能看到它依赖什么、谁在使用它。线条是有人写下的关系，不是运行时会发生什么的证据。[地图](docs/features/map/README.md)
+- 地图旁的**对话**运行你电脑上的 Claude Code 或 Codex，沿用你的设置和登录。它在文件夹里改了什么都会列出，并可撤销。[对话](docs/features/map/agent-panel.md)
+- **Wiki** 把你放入的文档整理成逐行标明出处的页面。[Wiki](docs/features/library/workspace.md)
+- **Harness** 显示智能体在仓库里读什么，行动前被什么拦下，结果由什么检查；在 macOS 上还会告诉你哪些分支会冲突。[Harness](docs/features/harness.md)
+- **自动化**按计划检查地图，并告诉你发现了什么。在**设置** › **文件夹** › **自动化**中打开。[自动化](docs/features/automations.md)
+- **智能体设置**列出你电脑上的编码智能体，通过 MCP 连接它们，并显示每个 Claude 账号的套餐用量。[智能体设置](docs/features/agents.md)
+
+它和代码图谱、Wiki、Obsidian 或 `CLAUDE.md` 有什么不同？[Atlas 对比](docs/guide/atlas-compared.md)也写明了哪些情况下它们更合适。
+
+### 在客户的组织里工作（FDE）
+
+给前线部署工程师，以及任何进驻客户组织工作的人。这种文件夹里没有代码。
+
+- **教 AI 做事**：用一句话说出一项工作，比如写报价单。Claude 用编出来的例子先试，再问它不知道的事。教会的工作可以在同一页面或别的 AI 里使用。[教 AI 做事](docs/features/teach-ai.md)
+- **组织**：放入你的笔记和客户的文档，智能体会写成记录，保留它是写下的、说过的还是看到的，由谁、何时、用什么话说的。哪种说法算数，由你决定。[组织](docs/features/organization.md)
 
 <table>
 <tr>
@@ -98,6 +93,19 @@ Atlas 有两种文件夹：你的代码地图 **代码**，和客户组织的地
 <td width="50%"><img src="docs/assets/readme/fde-deliverables.webp" alt="交付物：把文档所写与实际做法并列并附出处的报告" /><br /><b>交付物</b> — 智能体起草的报告、每周更新和工作范围，每行都与文件夹核对。</td>
 </tr>
 </table>
+
+## 各系统可用的功能
+
+| | macOS（Apple Silicon） | Linux（x64） | Windows（x64，测试版） |
+|---|---|---|---|
+| 把任务交给 Claude Code | 可以 | 可以 | 不可以 |
+| 与 Claude Code、Codex 对话 | 可以 | 可以 | 不可以 |
+| 菜单栏状态 | 可以 | 不可以 | 不可以 |
+| 地图、审阅、Git，以及通过 MCP 连接的智能体 | 可以 | 可以 | 可以 |
+| 签名 | Apple 签名并公证 | 校验和与更新签名 | 未签名 |
+| 自动更新 | 可以 | AppImage 可以；`.deb` 和 `.rpm` 显示一条命令 | 不可以 |
+
+Linux 需要 glibc 2.35 或更高版本（Ubuntu 22.04、Debian 12、Fedora）。没有 Intel Mac 和 Arm Linux 版应用：可以[从源码运行 MCP 服务器](mcp/README.md#1-register-with-an-agent)来连接编码智能体。[发布页](https://github.com/wlsdks/ontology-atlas/releases)列出了每个文件和校验和；标有 **Pre-release** 的是测试版，应用不会主动推荐。
 
 ## 工作原理
 
@@ -159,23 +167,24 @@ without opening every file.
 
 ## 留在你电脑上的，和会发出去的
 
-- 没有账号、没有 Atlas 服务器、没有遥测。你的地图以普通 Markdown 的形式留在你选择的文件夹里：Atlas 经你确认后在项目内创建的 `atlas/` 文件夹、`~/Ontology Atlas` 下的新文件夹，或你自己选的任意文件夹。
-- 使用你的 API key 或本地模型调用模型的功能需要主动开启，每次调用的目的地都会记录在 `.ontology-atlas/llm-audit.jsonl` 中。
-- 已连接的编码智能体可能会把你的提示词和它读取的内容发送给它自己的提供方，Atlas 的日志不涵盖这些传输。
-- 为了查看是否有新版本，应用会读取 ontologyatlas.com 上的一个公开文件。该请求不包含任何文件、文件夹名或账号，可在 设置 › 关于 中关闭。
+- **Atlas 没有服务器、账号，也没有遥测。** 地图是你所选文件夹里的 Markdown，Atlas 不会上传。
+- **智能体与它自己的服务方通信。** Claude Code 或 Codex 读到的内容，以及你写给它的话，都会像在终端里一样发送过去。Atlas 的日志不涵盖这些。
+- **只有一个请求会不经询问发出：** 应用读取 ontologyatlas.com 上的一个公开文件，查看是否有新版本。其中不含文件、文件夹名或账号，可在 设置 › 关于 中关闭。
+- **其他的都要等你点击，或由你的智能体发起：** 下载、Git 推送和拉取、用你自己 API 密钥调用的模型、你添加的连接器。对模型的调用会写入 `.ontology-atlas/llm-audit.jsonl`。
 
-[关于信任](docs/guide/trust.md) · [安全](SECURITY.md)
+[数据、隐私与安全](docs/guide/trust.md) · [安全](SECURITY.md)
 
 ## 局限
 
-- **在应用内的对话中，智能体在你的设置允许的范围内写入，它在文件夹中改动的 Markdown 文件，以及用编辑工具修改的大多数其他文件，都可以撤销。** Claude Code 和 Codex 按你在各自程序中的设置询问；使用 API 密钥或本地模型的智能体会直接写入文件夹中的 Markdown，不再询问。用 Atlas 的地图工具删除或合并概念时始终会询问。在设置中开启**每次写入前询问**后，每次写入都会询问，但你的设置或项目设置已允许该智能体运行的命令除外。通过 MCP 连接的智能体按其自身工具的权限规则写入。[智能体](docs/features/agents.md)
-- **Atlas 只能在已安装的应用中使用。** 应用提供 Apple Silicon Mac 版、Linux x64 版和测试版的 Windows x64 版。浏览器无法打开文件夹，网站也不绘制地图。[下载](docs/features/download.md)
-- **合并记录只读取公开的 GitHub 拉取请求，** 需要你明确操作，列表可能不完整；不会读取私有拉取请求。[变更简报](docs/features/change-briefing.md)
-- **Git 的拉取可能更改仓库中任何位置的文件，** 而不只是已打开的文件夹。[Git](docs/features/git.md)
+- **报告是智能体自己的说法。** 没有察觉遗漏的智能体，也就报告不出来。重要的改动，请亲自读改动的行。
+- **智能体在你的设置允许的范围内写入。** 想在对话中每次都被询问，请在设置中开启**每次写入前询问**。撤销可以还原它在所开文件夹里改动的 Markdown 文件，以及用编辑工具写入的大多数其他文件；只由命令改动的其他类型文件会保留。[智能体设置](docs/features/agents.md)
+- **任务结束后，文件夹和分支会留下。** 由你自己删除；在 Mac 上，可以在工作页面一次清理已合并的。
+- **Git 的拉取可能更改仓库中任何位置的文件，** 不只是所开的文件夹。[Git](docs/features/git.md)
+- **只有已安装的应用能打开文件夹。** 网站不能打开。
 
 ## 当前状态
 
-Atlas 还处在早期。我们的基准测试尚未显示使用 Atlas 能得到更好的回答，而且使用 Atlas更慢（[更正说明](docs/benchmark/README.md#current-measurement-status)）。构建试验及其失败与局限见[构建测量](docs/benchmark/CONSTRUCTION.md)。
+Atlas 还处在早期，变化频繁。我们还没能证明有了地图，智能体就会答得更好：在我们的基准测试中没有变好，而且更慢（[更正说明](docs/benchmark/README.md#current-measurement-status)）。在 12 个任务的试验中，地图没有帮助智能体找到要改的文件，成本还更高（[测量内容](docs/specs/2026-12-24-after-the-feature-review.md#what-was-measured)）。建地图的成本和失败之处见[构建测量](docs/benchmark/CONSTRUCTION.md)。
 
 ## 文档
 

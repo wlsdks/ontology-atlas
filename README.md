@@ -7,87 +7,77 @@
   </picture>
 </h1>
 
-<p align="center"><strong>Your agent did the work. See on the map what changed and what is yours to decide.</strong></p>
+<p align="center"><strong>"Done," says your agent. "Here's what I left out."</strong></p>
 
 <p align="center">
   Ontology Atlas is a desktop app for work you hand to AI agents.<br />
-  You and your agent keep a map of your code, or of a client's teams and systems when you work inside their company, as Markdown files in a folder on your computer. Each dependency on the map can say why it is there.
+  Type a task and Atlas starts Claude Code in a branch and folder of its own. When it stops, its own report stands above the files it changed: what it left out, what it did not check and what it decided for you.
 </p>
 
 <p align="center">
   <a href="https://ontologyatlas.com/en/download/"><strong>Download</strong></a> ·
-  <a href="https://ontologyatlas.com/en/guide/">Guide</a>
+  <a href="https://ontologyatlas.com/en/guide/">Guide</a> ·
+  <a href="https://ontologyatlas.com/en/changelog/">What changed</a>
 </p>
 
 <p align="center"><a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5e6ad2.svg" /></a> <a href="https://github.com/wlsdks/ontology-atlas/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/wlsdks/ontology-atlas?color=5e6ad2" /></a> <a href="https://mcpservers.org/servers/wlsdks/ontology-atlas"><img src="https://mcpservers.org/badge.svg" alt="Listed on mcpservers.org" height="20" /></a> <a href="https://stackmap.shipwithai.xyz/repos/wlsdks/ontology-atlas"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fstackmap.shipwithai.xyz%2Fapi%2Fbadge%2Fontology-atlas.json" alt="On StackMap" height="20" /></a> <a href="https://glama.ai/mcp/servers/wlsdks/ontology-atlas"><img src="https://glama.ai/mcp/servers/wlsdks/ontology-atlas/badges/score.svg" alt="wlsdks/ontology-atlas MCP server on Glama" height="20" /></a></p>
 
-![A nine-second loop of the Atlas map: the Vault validation capability is selected, the lines to what it depends on and what uses it light up, and a panel opens naming them](docs/assets/readme/map-select.gif)
+![Work in Atlas, on the example code of an online shop. On the left four tasks, one of them waiting for an answer. In the middle the conversation of a finished task. On the right Claude Code's report: one thing left out, two not checked, one decided, and below it the changed files](docs/assets/readme/work-report.webp)
 
-## Why
-
-Coding agents now change code faster than a team can keep a picture of it in
-their heads. Atlas keeps that picture beside the code: what each part is for,
-which files implement it, what depends on what, and what nobody knows yet. Your
-agent reads it before a task and proposes updates after; you keep, correct or
-reject each change as a Markdown diff.
-
-- **Your agent starts with context.** Claude Code, Codex, Cursor and Antigravity read the concepts, code paths, dependencies and open questions a task touches, over MCP.
-- **You own the record.** One Markdown file per concept in an `atlas/` folder, versioned and reviewed in Git® like the code.
-- **You decide what is true.** Every agent edit is a Markdown diff you keep, correct or revert; in the app's own chat an agent asks as your settings of it say, and Undo takes back the Markdown files it changed in the folder and most other files it edited there.
-- **It says what it does not know.** A line on the map is a declared relationship, not proof of runtime impact; missing evidence shows as unknown, never as safe.
-
-How is this different from a code graph, a wiki, Obsidian or `CLAUDE.md`? See
-[Atlas compared](docs/guide/atlas-compared.md), which also says when those are the better choice.
+<p align="center"><sub>The example is an online shop. The report is written by the agent; Atlas asks for it and shows it, and does not check it.</sub></p>
 
 ## Quick start
 
-1. **Install** the app from the [download page](https://ontologyatlas.com/en/download/).
-2. **Open a folder.** Atlas reads its Markdown in place, or starts an `atlas/` folder in your repository, and shows the path before it writes anything.
-3. **Connect your agent.** In **Agent setup**, open the **MCP** tab, press **Connect** for your tool, restart the agent, and ask about your next task.
+1. **Install** the app from the [download page](https://ontologyatlas.com/en/download/). You need [Claude Code](https://code.claude.com/docs/en/overview), installed and signed in.
+2. **Open your repository.** It needs no map and no setup.
+3. **Open Work, type a task and press Start.** Atlas makes a branch and a folder beside your repository, and starts Claude Code there. The files you have open stay as they are.
+4. **Read what came of it.** What it left out comes first, then the changed files. A press on a file shows its changed lines.
 
-macOS (Apple Silicon) is signed and notarized and carries the MCP server inside the app. Linux x64 comes as a `.deb`, an `.rpm` and an AppImage, for glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora). Windows x64 is an unsigned beta. There is no app for an Intel Mac or Arm Linux: run the [MCP server from a source checkout](mcp/README.md#1-register-with-an-agent) to connect a coding agent; it is a Rust program that the Git hooks build after each pull. [Releases](https://github.com/wlsdks/ontology-atlas/releases) list each version's files and checksums. Releases marked **Pre-release** on GitHub are betas: the Mac and Linux apps offer only stable updates, so a beta reaches only someone who installs it by hand. The Windows beta does not update itself.
+Tasks and the chat run on macOS and Linux. The Windows beta has the map, Review and Git, and your agent reaches the map over MCP; see [what works where](#what-works-where).
 
-## See it
+Tools like this are often called agentic development environments (ADEs). Atlas starts tasks with Claude Code only; Codex runs in its chat, and other agents reach the map over MCP.
 
-Atlas has two kinds of folder: **Code**, a map of your code, and **FDE**, a map of a customer's organization. The files in the folder decide which screens you see.
+## What you do with it
 
-### Code: a map of your code
+### Hand over several tasks, and miss none that waits
 
-After you commit your agent's work, the map marks each feature whose document names a file that changed since it was written.
+- **Work** gives every task its own branch and folder, and lists them with what each agent does now. One that needs you turns amber and moves to the top with the command it wants to run; you allow it once, deny it, or say what to do instead. The changed files stand under the part of your map they belong to, or their folder, and say when another task changed the same part. [Work](docs/features/work-status.md)
+- **The menu bar**, on a Mac, shows whether a Claude Code session waits for you, also with the Atlas window closed. A command a task asks to run can be answered there. [Menu bar](docs/features/menu-bar.md)
+- **Needs you** gathers what only you can decide in the open folder: stopped agents, open questions in your documents and proposed notes. You write the answer under the question, and your agent records it. [Needs you](docs/features/for-you.md)
+- **Several projects** open together: pick a folder that holds them, and one screen shows each project and which one waits. [All projects](docs/features/all-projects.md)
 
-![The Atlas map of this repository's own ontology with the Vault validation capability selected: lit lines run to what it depends on and to the MCP tool server that uses it, and a panel on the right lists the four it depends on and the one that uses it](docs/assets/readme/topology-overview.png)
-
-**Map** — select a concept and the lines to what it depends on and what uses it light up; the panel names each one. Flat and Neural are two views of the same concepts. [Map](docs/features/map/README.md)
+### Check the work before you keep it
 
 <table>
 <tr>
-<td width="50%"><img src="docs/assets/readme/neural.png" alt="Map, Neural view: the ontology drawn as a volume of lit clusters with one capability selected, and a panel naming what it depends on and what uses it" /><br /><b>Map · Neural</b> — the same concepts as a volume you can turn; select one to see what it depends on and what uses it.</td>
-<td width="50%"><img src="public/gateway/projects.en.webp" alt="Domains: a project’s domains as blocks holding their capabilities and elements, the documents to check on the right, and what changed in the last seven days" /><br /><b>Domains</b> — what each domain of a project holds, which documents were written before their code last changed, and what changed this week.</td>
-</tr>
-<tr>
-<td width="50%"><img src="public/gateway/library.en.webp" alt="Wiki: sources, records and pages on the left, a search box in the middle, and the latest wiki pages below it" /><br /><b>Wiki</b> — documents in, cited wiki pages out; find a passage, then check it in the source.</td>
-<td width="50%"><img src="public/gateway/harness.en.webp" alt="Harness: the files an agent reads in this repository with their sizes, and one skill file open beside the list" /><br /><b>Harness</b> — what an agent reads in your repository, what stops it before it acts, and what checks its work.</td>
-</tr>
-<tr>
-<td width="50%"><img src="public/gateway/changes.en.webp" alt="Merged: one day of merged work with its count, the concept on the map it touched, and the changes no concept records" /><br /><b>Merged</b> — what was merged in a period, which concepts on the map it touched, and the commits and files behind it.</td>
-<td width="50%"><img src="public/gateway/git.en.webp" alt="Git: a commit form over the uncommitted files, three of four ticked, and the commit history on the left; the changed lines of a concept, its code and its test on the right" /><br /><b>Git</b> — source control for the whole repository: read every changed line, choose the files, commit them. A second tab reads the same history by concept.</td>
+<td width="50%"><img src="docs/assets/readme/review.webp" alt="Review: the question whether a part's description still holds, the lines of code it cites, and two answers" /><br /><b>Review</b> — after code changed, asks about one part at a time: does its description still hold? It shows the lines the document cites, before and after.</td>
+<td width="50%"><img src="public/gateway/git.en.webp" alt="Git: the uncommitted files with a commit form, and the changed lines of the chosen file" /><br /><b>Git</b> — every changed line of the whole repository. Choose the files, commit, pull and push. It works without a map.</td>
 </tr>
 </table>
 
-Also in a code folder:
+Review also has **Unverified**, the lines your documents mark as not checked, and **Merged**, what landed since you last looked. [Review](docs/features/change-briefing.md) · [Git](docs/features/git.md)
 
-- **Review**’s Unverified tab gathers every open question the concept documents record; your agent settles what the code can answer, and the rest waits for you. [Unverified](docs/features/unknowns.md)
-- **Agent setup** connects coding agents over MCP, and holds the app's own chat and the models you set up. [Agent setup](docs/features/agents.md)
-- **Fill in the code features missing from the map** sends your agent request after request until the features found in the code are on the map, or you stop it.
-- **Automations** runs checks on a schedule and shows what each run found; open it from **Settings** › **Ontology folder** › **Automations**. [Automations](docs/features/automations.md)
-- **Harness** also has **Improve**, up to three proposed notes from how your Claude Code sessions went, and **Conflicts**, branches in your worktrees that will collide. Both run on macOS. [Harness](docs/features/harness.md)
-- **Search by meaning** in the Wiki finds passages in other words or another language, with a model on your computer; it is off until you set it up. [Wiki](docs/features/library/workspace.md)
-- **Needs you** lists what only you decide in one place: an agent stopped on a permission, a Claude Code session waiting, and open decisions; each row opens where it is decided. Press `g` then `y`. [Needs you](docs/features/for-you.md)
-- **Work** is where you hand a task to Claude Code in a folder and branch of its own (on macOS and Linux), and see which agent needs you, what each one is doing and in which files, what keeps this computer busy, and what is not merged yet. Press `g` then `w`. [Work](docs/features/work-status.md)
+### Keep a map of what the code is for
 
-### FDE: a map of a customer's organization
+Ask your agent to build the map once, and it writes one Markdown file for each part of the product: what the part is for, what it leaves out, which code implements it, what it depends on and what nobody knows yet. The files live in your repository, so you review them in Git like code.
 
-For a forward deployed engineer, or anyone placed inside a customer's organization. An organization folder holds no code. You add your notes and the documents the customer hands over; your coding agent reads them and writes records, each keeping whether it was written, said or seen, when, and the exact words. You rule which account stands. Start one with **New** › **FDE**. What your agent reads goes to that agent's provider. Agents, Automations and Git are here too. The pictures show a sample folder. [Organization](docs/features/organization.md)
+![The map of this repository with one capability selected: lines run to what it depends on and what uses it, and a panel names each one](docs/assets/readme/topology-overview.png)
+
+- **Map** — select a part to see what it depends on and what uses it. A line is a relationship somebody wrote down, not proof of what happens at run time. [Map](docs/features/map/README.md)
+- **The chat** beside the map runs the Claude Code or Codex on your computer, with your own settings and sign-in. What it changed in the folder is listed with Undo. [Chat](docs/features/map/agent-panel.md)
+- **Wiki** turns documents you add into pages that cite them, line by line. [Wiki](docs/features/library/workspace.md)
+- **Harness** shows what an agent reads in your repository, what stops it before it acts, and what checks its work; on macOS also which branches will collide. [Harness](docs/features/harness.md)
+- **Automations** checks the map on a schedule and says what it found. Open it in **Settings** › **Folder** › **Automations**. [Automations](docs/features/automations.md)
+- **Agent setup** lists the coding agents on your computer, connects them over MCP, and shows how much of each Claude account's plan is used. [Agent setup](docs/features/agents.md)
+
+How is this different from a code graph, a wiki, Obsidian or `CLAUDE.md`? [Atlas compared](docs/guide/atlas-compared.md) also says when those are the better choice.
+
+### Work inside a customer's organization (FDE)
+
+For a forward deployed engineer, or anyone placed in a customer's organization. This kind of folder holds no code.
+
+- **Teach the AI** — say a job in one sentence, such as writing quotes. Claude tries it on made-up cases, asks what it does not know, and you use the taught job on the same page or in another AI. [Teach the AI](docs/features/teach-ai.md)
+- **Organization** — add your notes and the customer's documents, and your agent writes records that keep whether something was written, said or seen, by whom, when and in which words. You rule which account stands. [Organization](docs/features/organization.md)
 
 <table>
 <tr>
@@ -103,6 +93,19 @@ For a forward deployed engineer, or anyone placed inside a customer's organizati
 <td width="50%"><img src="docs/assets/readme/fde-deliverables.webp" alt="Deliverables: a findings report that sets what paper says beside what people do, with its sources" /><br /><b>Deliverables</b> — the report, weekly updates and scopes your agent drafts, each line checked against the folder.</td>
 </tr>
 </table>
+
+## What works where
+
+| | macOS (Apple Silicon) | Linux (x64) | Windows (x64, beta) |
+|---|---|---|---|
+| Tasks in Work, with Claude Code | Yes | Yes | No |
+| Chat with your Claude Code or Codex | Yes | Yes | No |
+| Status in the menu bar | Yes | No | No |
+| Map, Review, Git, and your agent over MCP | Yes | Yes | Yes |
+| Signed | Signed and notarized by Apple | Checksums and an update signature | Unsigned |
+| Updates itself | Yes | AppImage yes; `.deb` and `.rpm` show one command | No |
+
+Linux needs glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora). There is no app for an Intel Mac or Arm Linux: [run the MCP server from source](mcp/README.md#1-register-with-an-agent) to connect a coding agent. [Releases](https://github.com/wlsdks/ontology-atlas/releases) lists every file and checksum; a release marked **Pre-release** is a beta that the app never offers by itself.
 
 ## How it works
 
@@ -171,26 +174,24 @@ Your agent reaches the folder two ways:
 
 ## What stays on your computer, and what leaves
 
-- No account, no Atlas server and no telemetry. Your map stays plain Markdown in a folder you choose: an `atlas/` folder Atlas creates inside your project once you confirm, a new folder under `~/Ontology Atlas`, or any folder you pick.
-- Model calls with your API key or a local model are opt-in, and each records its destination in `.ontology-atlas/llm-audit.jsonl`.
-- A connected coding agent may send your prompt and what it reads to its own provider; Atlas's log does not cover those transfers.
-- To see whether a newer version exists, the app reads one public file from ontologyatlas.com. The request carries no file, folder name or account; turn it off in Settings › About.
+- **Atlas has no server, account or telemetry.** The map is Markdown in a folder you choose, and Atlas does not upload it.
+- **Your agent talks to its own provider.** What Claude Code or Codex reads, and what you write to it, goes there, as it does in a terminal. Atlas's log does not cover it.
+- **One request goes out unasked:** the app reads a public file on ontologyatlas.com to see whether a newer version exists. It carries no file, folder name or account, and Settings › About turns it off.
+- **Everything else waits for a press or for your agent:** downloads, Git push and pull, a model on your own API key, a connector you added. Calls to a model are written to `.ontology-atlas/llm-audit.jsonl`.
 
-[Trust](docs/guide/trust.md) · [Security](SECURITY.md)
+[Data, privacy and safety](docs/guide/trust.md) · [Security](SECURITY.md)
 
 ## Limits
 
-- **In the app's chat, an agent writes as far as your settings let it, and you can undo the Markdown files it changed in the folder and most other files it edited there.** Claude Code and Codex ask as your own settings of each say; an agent on an API key or a local model writes the folder's Markdown without asking. Deleting or merging concepts with Atlas's map tools always asks. Turn on **Ask before every write** in Settings to be asked for every write, except commands that your own or the project's settings of that agent allow. An agent connected over MCP writes under its own tool's permission rules. [Agents](docs/features/agents.md)
-- **Atlas works only in the installed app,** which exists for Apple Silicon Macs, Linux x64 and, as a beta, Windows x64. A browser opens no folder, and the website draws no map. [Download](docs/features/download.md)
-- **Merged reads public GitHub pull requests only,** after you ask, and the list may be incomplete; private pull requests are not read. [Change briefing](docs/features/change-briefing.md)
+- **The report is the agent's own account.** An agent that does not notice what it missed cannot report it. Read the changed lines of anything that matters.
+- **An agent writes as far as your settings of it allow.** Turn on **Ask before every write** in Settings to be asked each time in the chat. Undo takes back the Markdown files it changed in the open folder and most other files it wrote there with its file tools; a file of another kind that only a command changed stays. [Agents](docs/features/agents.md)
+- **A task you end leaves its folder and branch.** You remove them yourself; on a Mac, Work can clear the merged ones when you ask.
 - **Git's Pull can change files anywhere in the repository,** not only in the open folder. [Git](docs/features/git.md)
+- **Atlas opens folders only in the installed app.** The website opens none.
 
 ## Status
 
-Atlas is early. Our benchmark has not yet shown better answers with Atlas, and
-Atlas was slower ([the correction](docs/benchmark/README.md#current-measurement-status)).
-Construction trials, their failures and limits are in
-[the construction measurements](docs/benchmark/CONSTRUCTION.md).
+Atlas is early and changes often. We have not shown that agents answer better with the map: in our benchmark they did not, and they were slower ([the correction](docs/benchmark/README.md#current-measurement-status)). In a trial of 12 tasks the map did not help an agent find the files to change, and it cost more ([what was measured](docs/specs/2026-12-24-after-the-feature-review.md#what-was-measured)). What building a map costs, and where it failed, is in [the construction measurements](docs/benchmark/CONSTRUCTION.md).
 
 ## Documentation
 
