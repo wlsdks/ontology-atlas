@@ -1467,7 +1467,7 @@ in a test browser that installs the faked app runtime). The bundled
                            `&line=<slug>:<line>` selects one of its lines on arrival (a For you
                            question), read once and dropped; otherwise the tab chosen last for
                            the folder. With no folder it is Merged alone
-/work-status               Work (formerly Monitor, Workshop, Agents, Running; tile and `g w`): on macOS and Linux the
+/work-status               Work (formerly Monitor, Workshop, Agents, Running; tile and `g w`): the
                            tasks handed to agents, each in its own terminal; the sessions at
                            work in the repository, the files they work in, this computer's
                            load and ports, and every worktree

@@ -4,16 +4,15 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
-import { FAKE_ORGANIZATION_ROOT, FAKE_SOURCE_ROOT, FAKE_STORE_ROOT, FAKE_VAULT_ROOT, REPO, VAULT_DIR, sha256, shownRepository } from './capture-context.mjs';
+import { FAKE_ORGANIZATION_ROOT, FAKE_SOURCE_ROOT, FAKE_STORE_ROOT, FAKE_VAULT_ROOT, REPO, VAULT_DIR, shownRepository } from './capture-context.mjs';
 import { listDirectory, readText, realPath } from './fake-filesystem.mjs';
 import { GIT_STORE_LEFT_OUT, makeGitStore } from './git-store.mjs';
 import { organizationAnswers, organizationFolder } from './organization-folder.mjs';
 import { makeBridge } from './native-bridge.mjs';
 import wireCases from '../../../tests/fixtures/map-wire-cases.json' with { type: 'json' };
 import { changeEntry, gitHistory, relativeTime } from './repo-history.mjs';
-import { PAGES, wikiPage } from './sample-library.mjs';
 import { STORE_CODE_FIRST } from './store-code.mjs';
-import { STORE_COMMIT_FILES, STORE_CONCEPTS, STORE_FIRST_COMMIT_AT, STORE_MARKED, STORE_SECOND_COMMIT_AT, commitLines, makeStoreRepository } from './store-repository.mjs';
+import { STORE_CONCEPTS, STORE_FIRST_COMMIT_AT, makeStoreRepository } from './store-repository.mjs';
 
 describe('fake roots', () => {
   it('maps the fake vault root to docs/ontology and the fake source root to the repository', () => {
@@ -104,29 +103,6 @@ describe('a question about the folder held', () => {
   });
 });
 
-describe('compiled sample pages', () => {
-  it('records each cited source hash, and zeros for the page the shelf shows as drifted', () => {
-    const fresh = wikiPage(PAGES.find((page) => !page.stale), 'en');
-    const stale = wikiPage(PAGES.find((page) => page.stale), 'en');
-    assert.match(fresh, /\.md: [0-9a-f]{64}|\.txt: [0-9a-f]{64}|\.csv: [0-9a-f]{64}/);
-    assert.doesNotMatch(fresh, /: 0{64}/);
-    assert.match(stale, /: 0{64}/);
-    assert.equal(sha256('x').length, 64);
-  });
-
-  it('puts a line that cites no source in the summary, not in the facts', () => {
-    const page = wikiPage(PAGES.find((candidate) => candidate.slug === 'release-overview'), 'en');
-    const [, summary, facts] = page.split(/^## (?:Summary|Facts)$/m);
-    assert.match(summary, /\[\[capabilities\/ontology-map\]\]/);
-    assert.doesNotMatch(facts, /capabilities\/ontology-map/);
-  });
-
-  it('titles the Korean set from its fixture', () => {
-    assert.match(wikiPage(PAGES[0], 'ko'), /^title: 릴리스 개요$/m);
-    assert.match(wikiPage(PAGES[0], 'en'), /^title: Release overview$/m);
-  });
-});
-
 describe('the organization pictures', () => {
   it('opens an organization folder held only in memory, never a path on disk', () => {
     const folder = organizationFolder();
@@ -170,39 +146,24 @@ for (const locale of ['en', 'ko']) {
       assert.match(out, /12 files/);
     });
 
-    it('marks nothing at the first commit and exactly the three concepts after the second', async () => {
-      // One bridge across the commit, as the capture shoots both maps in one page.
-      const bridge = makeBridge(new Map(), new Set(), { repository: shown });
-      assert.deepEqual(await marked(bridge), []);
-      store.commitPartialRefund();
-      assert.deepEqual((await marked(bridge)).sort(), [...STORE_MARKED].sort());
-    });
-
-    it('changes the listed 14 files in the second commit, no document among them', () => {
-      const lines = commitLines(store.dir);
-      assert.equal(lines.size, 14);
-      assert.deepEqual([...lines.keys()].sort(), [...STORE_COMMIT_FILES].sort());
-      assert.ok([...lines.values()].every((count) => count > 0));
-      assert.ok([...lines.keys()].every((file) => !file.startsWith('docs/')));
-      assert.deepEqual(STORE_COMMIT_FILES.slice(0, 3), STORE_MARKED.map((slug) => STORE_CONCEPTS[slug]));
+    it('marks no concept, whose code no commit has changed since', async () => {
+      assert.deepEqual(await marked(makeBridge(new Map(), new Set(), { repository: shown })), []);
     });
 
     it('commits at fixed times, so a second store has the same history', () => {
       const log = (dir) => execFileSync('git', ['-C', dir, 'log', '--format=%H %cI %s'], { encoding: 'utf8' });
       const again = makeStoreRepository(locale);
       try {
-        again.commitPartialRefund();
         assert.equal(log(again.dir), log(store.dir));
       } finally {
         again.remove();
       }
-      const times = log(store.dir).trim().split('\n').map((line) => Date.parse(line.split(' ')[1]));
-      assert.deepEqual(times, [STORE_SECOND_COMMIT_AT, STORE_FIRST_COMMIT_AT].map((at) => Date.parse(at)));
+      assert.equal(Date.parse(log(store.dir).trim().split(' ')[1]), Date.parse(STORE_FIRST_COMMIT_AT));
     });
 
     it('is read under its fake root, never its temporary path', () => {
       const overlay = new Map();
-      assert.equal(readText(FAKE_STORE_ROOT, STORE_CONCEPTS[STORE_MARKED[0]], overlay, shown).includes('refundPayment'), true);
+      assert.equal(readText(FAKE_STORE_ROOT, STORE_CONCEPTS['capabilities/refund'], overlay, shown).includes('refundPayment'), true);
       assert.throws(() => readText(FAKE_SOURCE_ROOT, 'AGENTS.md', overlay, shown), /unknown root/);
       assert.equal(JSON.stringify(gitHistory(10, null, shown)).includes(store.dir), false);
     });

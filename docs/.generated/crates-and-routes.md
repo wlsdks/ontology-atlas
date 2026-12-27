@@ -19,6 +19,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `command-pool` | foundation | shared | Where a command of the page waits: the blocking pool of the runtime Tauri started |
 | `confined-files` | foundation | vault | The one type that opens, reads and writes files under a vault or source root |
 | `hardened-git` | foundation | repository | The one table and runner for spawning the person's own git against an untrusted repository |
+| `hook-relay` | foundation | hosted-sessions | Carries what one hook of an agent reports to the running app, and prints what the app answers |
 | `iso-time` | foundation | shared | A moment as JavaScript writes and reads it: toISOString and Date.parse |
 | `machine-calls` | foundation | machine | The only code that lists, signals or measures the processes of this computer, where its programs are found, what room its disks have, and where the person's home folder is |
 | `rfc3339-time` | foundation | shared | A moment as RFC 3339 text, read and printed byte for byte as the app's stored records hold it |

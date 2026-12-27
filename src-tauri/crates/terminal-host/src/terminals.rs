@@ -1,35 +1,41 @@
 mod begins_ruled;
+#[cfg(unix)]
+mod ends;
+#[cfg(windows)]
+mod ends_on_windows;
 mod on_hold;
 
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use agent_talk::program::{Look, OnAccount, TalkProgram};
+use agent_talk::program::{Look, TalkProgram};
 use agent_talk::{Order, TurnLimit};
 use machine_calls::process_key::ProcessKey;
-use machine_calls::processes::{KernelProcesses, Processes, Unlisted};
+use machine_calls::processes::KernelProcesses;
 use uuid::Uuid;
 
+#[cfg(unix)]
+use ends::Ends;
+#[cfg(windows)]
+use ends_on_windows::Ends;
 pub use on_hold::{AgentInTerminal, StartsOnHold};
 
 use crate::account::Account;
-use crate::agent_line::{account_variables, agent_line};
-use crate::agent_marks::AgentMarks;
-use crate::beside_shell::{BeforeTheFirstLine, programs_in, put_in_front, runs_beside_the_shell};
+use crate::beside_shell::{
+    BeforeTheFirstLine, files_in, programs_in, put_in_front, runs_beside_the_shell,
+};
 use crate::carrier::{After, Carried, carry};
-use crate::end_rule::{Ending, Root, terminate};
-use crate::environment::environment;
 use crate::flow::Life;
 use crate::hand_over::{HandedOver, clear_left};
-use crate::pseudo_terminal::{AtlasSide, Start, start};
-use crate::ruled_line::ruled_line;
+use crate::launch::Launch;
+use crate::pseudo_terminal::AtlasSide;
 use crate::ruled_run::RuledRun;
 use crate::sending::{HeldFrom, NotTyped, OwnMessage, Sent};
-use crate::talk::{Hand, HookDesk, HookDoor, OfWhat, Offers};
+use crate::talk::{Hand, HookDesk, HookDoor, OfWhat, Offers, Reporter};
 use crate::work_folder::WorkFolder;
 use crate::{
     Agent, Arrived, Kind, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State,
@@ -55,6 +61,9 @@ pub struct Terminals {
     hooks: Arc<OnceLock<HookDesk>>,
     #[cfg(any(test, feature = "test-hooks"))]
     account: Option<Arc<Account>>,
+    /// In the place of the program that lies beside the app.
+    #[cfg(any(test, feature = "test-hooks"))]
+    reports_by: Option<PathBuf>,
 }
 
 #[derive(Default)]
@@ -131,6 +140,12 @@ impl Terminal {
         }
     }
 
+    /// Under which everything in it runs. On Windows the agent is one, and the shell after it another.
+    fn root(&self) -> ProcessKey {
+        let side = self.side.upgrade();
+        side.map_or(self.root, |side| side.root(self.root))
+    }
+
     fn has_ended(&self) -> bool {
         self.carried.flow().life() == Life::Ended
     }
@@ -155,8 +170,9 @@ impl Terminal {
             return;
         }
         if let Some(side) = self.side.upgrade() {
-            self.before_the_first_line
-                .get_or_init(|| BeforeTheFirstLine::now(&KernelProcesses, &side, self.root));
+            self.before_the_first_line.get_or_init(|| {
+                BeforeTheFirstLine::now(&KernelProcesses, &side, side.root(self.root))
+            });
         }
     }
 
@@ -167,7 +183,7 @@ impl Terminal {
             return None;
         }
         let side = self.side.upgrade()?;
-        let agent = put_in_front(&KernelProcesses, &side, self.root)?;
+        let agent = put_in_front(&KernelProcesses, &side, side.root(self.root))?;
         runs().then_some(agent)
     }
 
@@ -177,12 +193,12 @@ impl Terminal {
         }
         let side = self.side.upgrade()?;
         let before = self.before_the_first_line.get();
-        runs_beside_the_shell(&KernelProcesses, &side, self.root, before)
+        runs_beside_the_shell(&KernelProcesses, &side, side.root(self.root), before)
     }
 }
 
 /// A variable of the environment by which the line finds what it is handed.
-type OfTheLine = (&'static str, OsString);
+pub(crate) type OfTheLine = (&'static str, OsString);
 
 impl Terminals {
     fn held(&self) -> MutexGuard<'_, Held> {
@@ -222,6 +238,24 @@ impl Terminals {
         }
     }
 
+    /// Has the hooks report by `program`, which answers to the options of `hook_relay` as the one beside the app.
+    #[cfg(any(test, feature = "test-hooks"))]
+    #[must_use]
+    pub fn reporting_by(self, program: &Path) -> Self {
+        Self {
+            reports_by: Some(program.to_path_buf()),
+            ..self
+        }
+    }
+
+    fn reporter(&self) -> Option<Reporter> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        let ours = self.reports_by.clone();
+        #[cfg(not(any(test, feature = "test-hooks")))]
+        let ours = None;
+        Reporter::of_this_system(ours).ok()
+    }
+
     pub(crate) fn open_as(&self, account: &Account, opening: Opening) -> Result<String, Refusal> {
         let agent = opening.program.agent_command();
         {
@@ -253,57 +287,20 @@ impl Terminals {
         if !opening.folder.is_dir() {
             return Err(Refusal::NoFolder);
         }
-        let mut environment = environment(account, &opening.folder, of_atlas);
-        let marks = AgentMarks::new();
         let id = Uuid::new_v4().to_string();
-        let handed_over = self.hands_over(account, &id, &mut opening)?;
+        let reporter = self.reporter();
+        let handed_over = self.hands_over(account, &id, &mut opening, reporter.as_ref())?;
         let (handed_over, of_the_line) = handed_over.unzip();
         let begins = match &opening.program {
             Program::Ruled(run) => Some(first_message(run)?),
             _ => None,
         };
-        let (agent, shell, line) = match opening.program {
-            Program::Shell => (None, account.shell.clone(), None),
-            Program::Talk(program, start) => {
-                let on = match opening.account {
-                    Some(_) => OnAccount::OfTheList,
-                    None => OnAccount::TheTerminals,
-                };
-                let told = agent_line(
-                    &account.shell,
-                    program,
-                    &start,
-                    on,
-                    handed_over.is_some(),
-                    &marks,
-                )?;
-                environment.extend(told.variable);
-                environment.extend(of_the_line);
-                (Some(program), told.shell, Some(told.line))
-            }
-            Program::Ruled(run) => {
-                let told = ruled_line(&account.shell, &run, &marks)?;
-                environment.extend(told.variable);
-                environment.extend(of_the_line);
-                (Some(run.program), told.shell, Some(told.line))
-            }
-        };
-        environment.extend(account_variables(opening.account.as_ref(), line.is_some()));
-        let arguments = line.as_ref().map(|line| ["-i", "-c", line].map(OsStr::new));
-        let (carried, listener) =
-            Carried::new(line.is_some().then_some(marks)).map_err(Refusal::NotStarted)?;
-        let started = start(Start {
-            program: &shell,
-            called: login_name(&shell),
-            arguments: arguments.into_iter().flatten().collect(),
-            environment,
-            folder: &opening.folder,
-            size: opening.size,
-        })
-        .map_err(Refusal::NotStarted)?;
-        // Not collected yet, so its number is its own whatever has become of it.
-        let key = ProcessKey::of_child(&started.program)
-            .map_err(|error| Refusal::NotStarted(std::io::Error::other(error.to_string())))?;
+        let mut launch = Launch::of(account, &opening, of_the_line, reporter.as_ref())?;
+        let agent = launch.agent;
+        let carried = Carried::new(launch.marks.take());
+        let (carried, listener) = carried.map_err(Refusal::NotStarted)?;
+        let started = launch.start(&opening).map_err(Refusal::NotStarted)?;
+        let key = started.key().map_err(Refusal::NotStarted)?;
         let side = Arc::new(started.atlas_side);
         let terminal = Arc::new(Terminal {
             id,
@@ -322,6 +319,8 @@ impl Terminals {
             .name("terminal".into())
             .spawn(move || {
                 let after = After {
+                    #[cfg(windows)]
+                    is_heard: || carrying.hooks().is_some_and(HookDoor::is_heard),
                     the_agent: || carrying.agent_left(),
                     the_program: || carrying.finish(),
                 };
@@ -343,13 +342,17 @@ impl Terminals {
         account: &Account,
         id: &str,
         opening: &mut Opening,
+        reporter: Option<&Reporter>,
     ) -> Result<Option<(HandedOver, OfTheLine)>, Refusal> {
+        // The line that tells the figures is one of a shell that Windows has not.
+        let line = opening.status_line.as_ref().filter(|_| cfg!(unix));
+        let reporter = || reporter.ok_or(std::io::ErrorKind::NotFound);
         // Without it nothing is known of the plan and the conversation is on the terminal alone.
         Ok(match opening.program {
             Program::Shell => None,
             Program::Talk(program, ref start) => HandedOver::new(
                 program,
-                opening.status_line.as_ref(),
+                line,
                 opening.talk.take().map(|talk| {
                     let of = OfWhat {
                         program,
@@ -364,7 +367,7 @@ impl Terminals {
                         called_with: None,
                         judge: None,
                     };
-                    |folder: &Path| self.hook_desk()?.open(folder, of, talk)
+                    |folder: &Path| self.hook_desk()?.open(folder, reporter()?, of, talk)
                 }),
                 opening.account.as_ref().map(|one| one.folder.as_path()),
                 &account.home,
@@ -375,9 +378,8 @@ impl Terminals {
                 let of = OfWhat::ruled(id, &opening.folder, run);
                 let hear = |folder: &Path| {
                     let talk = opening.talk.take().ok_or(std::io::ErrorKind::NotFound)?;
-                    self.hook_desk()?.open(folder, of, talk)
+                    self.hook_desk()?.open(folder, reporter()?, of, talk)
                 };
-                let line = opening.status_line.as_ref();
                 let made = HandedOver::ruled(run, line, hear, &account.home);
                 Some(made.map_err(Refusal::NotStarted)?)
             }
@@ -468,7 +470,7 @@ impl Terminals {
     /// The shell of the terminal, under which everything in it runs. `None` where it has ended.
     pub fn shell_of(&self, id: &str) -> Option<ProcessKey> {
         let terminal = self.find(id).ok()?;
-        (!terminal.has_ended()).then_some(terminal.root)
+        (!terminal.has_ended()).then(|| terminal.root())
     }
 
     /// Ends the terminal of an agent that waits for a message, unless the person is at it: words of theirs
@@ -562,15 +564,18 @@ impl Terminals {
         let terminal = self.find(id).ok();
         let programs = terminal.and_then(|one| {
             let side = one.side.upgrade()?;
-            Some(programs_in(&KernelProcesses, &side, one.root))
+            Some(programs_in(&KernelProcesses, &side, side.root(one.root)))
         });
         programs.unwrap_or_default()
     }
 
     fn program_files_in(&self, id: &str) -> Vec<PathBuf> {
-        let programs = self.programs_in(id).into_iter();
-        let files = programs.filter_map(|pid| KernelProcesses.executable(pid));
-        files.collect()
+        let terminal = self.find(id).ok();
+        let files = terminal.and_then(|one| {
+            let side = one.side.upgrade()?;
+            Some(files_in(&KernelProcesses, &side, side.root(one.root)))
+        });
+        files.unwrap_or_default()
     }
 
     pub fn list(&self) -> Result<Vec<Listed>, Refusal> {
@@ -693,11 +698,13 @@ impl Held {
 }
 
 /// What Atlas itself has in a variable.
+#[cfg(unix)]
 pub(crate) fn of_atlas(name: &str) -> Option<OsString> {
     std::env::var_os(name)
 }
 
 /// A shell whose name starts with `-` reads the person's login files, whichever shell it is.
+#[cfg(unix)]
 pub(crate) fn login_name(shell: &Path) -> OsString {
     let mut name = OsString::from("-");
     name.push(shell.file_name().unwrap_or(shell.as_os_str()));
@@ -712,9 +719,7 @@ fn end_these(terminals: &[Arc<Terminal>]) -> Option<usize> {
         return Some(0);
     }
     let until = Instant::now() + END_LIMIT;
-    let mut ending = Ending::default();
-    // Without a listing the closed terminal still hangs up its shell, and nothing is signalled.
-    let is_listed = find_what_runs_in(&running, &mut ending).is_ok();
+    let mut ends = Ends::of(&KernelProcesses, &running);
     for terminal in &running {
         terminal.carried.change(crate::flow::Flow::close);
     }
@@ -723,33 +728,15 @@ fn end_these(terminals: &[Arc<Terminal>]) -> Option<usize> {
         terminal.carried.wait_until_closed(left);
     }
     loop {
-        let still_run = is_listed
-            .then(|| ending.signal(&KernelProcesses, terminate).ok())
-            .flatten();
+        let still_run = ends.still_run(&KernelProcesses, until);
         let have_ended = running.iter().all(|terminal| terminal.has_ended());
-        if (have_ended && (still_run == Some(0) || !is_listed)) || Instant::now() >= until {
+        if (have_ended && (still_run == Some(0) || !ends.is_listed())) || Instant::now() >= until {
             return still_run;
         }
         thread::sleep(LOOK_GAP);
     }
 }
 
-fn find_what_runs_in(terminals: &[&Arc<Terminal>], ending: &mut Ending) -> Result<(), Unlisted> {
-    // Kept open until all are listed, so each number is still that terminal's.
-    let open: Vec<Option<Arc<AtlasSide>>> = terminals
-        .iter()
-        .map(|terminal| terminal.side.upgrade())
-        .collect();
-    let roots: Vec<Root> = terminals
-        .iter()
-        .zip(&open)
-        .map(|(terminal, side)| Root {
-            key: terminal.root,
-            device: side.as_ref().map(|side| side.device),
-        })
-        .collect();
-    ending.find(&KernelProcesses, &roots)
-}
-
 #[cfg(test)]
-mod tests;
+#[cfg(unix)]
+pub(crate) mod tests;

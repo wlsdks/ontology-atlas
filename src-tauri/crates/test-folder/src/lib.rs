@@ -16,6 +16,8 @@
 use rustix as _;
 #[cfg(feature = "one-build")]
 use tokio as _;
+#[cfg(all(windows, feature = "one-build"))]
+use windows_sys as _;
 
 use std::ops::Deref;
 use std::path::{Path, PathBuf};

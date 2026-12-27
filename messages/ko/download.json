@@ -4,47 +4,58 @@
   "downloadSectionLabel": "다운로드",
   "primaryCtaPublished": "Apple Silicon용 받기",
   "windowsDownloadCta": "Windows x64 베타 받기",
-  "trustLine": "무료 오픈소스(MIT) · 가입 없이 바로 · Mac 앱은 Apple 악성코드 검사 완료",
-  "trustLineWindows": "무료 오픈소스(MIT) · 가입 없이 바로 · 미서명 베타라 SmartScreen 경고가 뜰 수 있어요",
-  "trustLineHandheld": "무료 오픈소스(MIT) · 가입 없이 바로 · 설치 없음",
-  "trustLineLinux": "무료 오픈소스(MIT) · 가입 없이 바로 · 체크섬과 업데이트 키 서명 제공, 공증은 없음",
+  "trustLine": "무료 오픈소스(MIT)이고 가입이 필요 없어요. Mac 앱은 Apple의 악성코드 검사를 통과했어요.",
+  "trustLineWindows": "무료 오픈소스(MIT)이고 가입이 필요 없어요. Windows에서 일 맡기기는 이번이 처음이에요. 서명되지 않은 베타라 SmartScreen 경고가 뜰 수 있어요.",
+  "trustLineHandheld": "무료 오픈소스(MIT)이고 가입이 필요 없어요.",
+  "trustLineLinux": "무료 오픈소스(MIT)이고 가입이 필요 없어요. 체크섬과 업데이트 키 서명이 있고, 공증은 받지 않았어요.",
   "heroWindowsCta": "Windows x64 베타",
   "githubCta": "GitHub에서 소스 보기",
   "windowsUnsignedShort": "미서명",
   "hero": {
-    "titleLine1": "에이전트가 파일 14개를 고쳤어요.",
-    "titleLine2": "확인할 기능은 3개예요.",
-    "lead": "커밋하고 나면 코드가 바뀐 기능이 지도에 표시돼요. 어디부터 확인하면 되는지 바로 알 수 있어요."
+    "category": "AI 에이전트에게 맡긴 일을 위한 데스크톱 앱",
+    "titleLine1": "에이전트가 다 했대요.",
+    "titleLine2": "빼놓은 일도 직접 적었어요.",
+    "example": "온라인 쇼핑몰 코드로 만든 예시예요.",
+    "lead": "할 일을 적으면 Atlas가 브랜치와 폴더를 따로 만들어 지금 쓰는 Claude Code를 시작해요. 멈추면 Atlas가 부탁한 보고가 먼저 나오고, 그 아래에 바뀐 파일이 나와요.",
+    "saidAlt": "5만 원 넘게 사도 배송비가 붙으니 고쳐 달라고 맡겼어요. Claude Code는 파일 3개를 바꾸고 명령 2개를 실행하고 파일 3개를 읽은 뒤, 고쳤고 테스트 214개도 모두 통과했다고 해요.",
+    "leftOutAlt": "4분 전에 끝난 Claude Code의 보고예요. 빼놓은 일은 주문 내역 화면이에요. 무료로 배송한 주문에도 아직 배송비 3,000원이 보여요. 확인 안 한 것은 실제 결제 화면과 오늘 이전에 결제한 주문이에요."
   },
-  "store": {
-    "files": "바뀐 파일 {count}개",
-    "commit": "커밋: {subject}",
-    "lines": "{lines}줄",
-    "moreFiles": "그 밖에 {count}개",
-    "features": "확인할 기능 {count}개",
-    "caption": "온라인 쇼핑몰 코드로 만든 예시예요.",
-    "mapAlt": "온라인 쇼핑몰을 그린 Atlas 지도예요. 이번 커밋으로 코드가 바뀐 환불 처리, 부분 취소, 쿠폰 사용에 주황색 테두리가 있어요."
+  "tasks": {
+    "label": "Atlas에 맡긴 일 네 개",
+    "ship": "무료 배송 버그 고치기",
+    "refund": "환불 메일에 주문 번호 넣기",
+    "search": "전화번호로 주문 찾기",
+    "stock": "재고가 적으면 알리기"
   },
-  "open": {
-    "title": "표시된 기능을 누르면 바뀐 파일이 나와요.",
-    "body": "이 기능이 하는 일과 이 기능을 쓰는 다른 기능도 한 화면에서 볼 수 있어요.",
-    "lines": "연결선은 문서에 적어 둔 관계예요. 코드를 실행해서 확인한 것은 아니에요.",
-    "alt": "Atlas에서 환불 처리를 연 모습이에요. 이 기능이 하는 일과 코드 파일, 그리고 문서를 쓴 뒤에 그 파일이 바뀌었다는 안내가 보여요."
+  "answer": {
+    "waits": "맡긴 일 넷 중 하나가 내 답을 기다려요.",
+    "allowed": "실행하고 있어요. 이제 기다리는 일이 없어요.",
+    "denied": "실행하지 않았어요. 이제 기다리는 일이 없어요.",
+    "allow": "이번만 허용",
+    "deny": "거절",
+    "again": "다시 물어보기",
+    "tryIt": "직접 눌러 보세요. 이번만 허용과 거절이 여기서도 돼요.",
+    "waitsAlt": "시험 메일함으로 환불 메일 한 통을 보내는 명령을 실행하려고 해요. 이번만 허용, 거절, 대신 할 일을 적는 칸이 있어요.",
+    "allowedAlt": "명령이 실행되고 있어요.",
+    "refusedAlt": "거절했어요. 에이전트는 메일을 보내지 않고 테스트로 확인하겠다고 해요.",
+    "deniedAlt": "테스트가 돌고 있어요."
   },
-  "steps": {
-    "title": "지도는 지금 쓰는 코딩 에이전트가 만들어요.",
-    "folder": {
-      "title": "코드 폴더를 열어요",
-      "body": "지도를 저장할 위치를 먼저 보여 줘요. 만들기를 누르기 전에는 파일이 생기지 않아요."
-    },
-    "agent": {
-      "title": "에이전트에게 맡겨요",
-      "body": "Claude Code나 Codex가 코드를 읽고 기능마다 설명 문서를 만들어요. 에이전트 사용량이 들어요."
-    },
-    "commit": {
-      "title": "평소처럼 커밋해요",
-      "body": "설명 문서를 쓴 뒤에 코드가 바뀐 기능이 지도에 표시돼요. 아직 커밋하지 않은 수정은 표시되지 않아요."
-    }
+  "samePart": {
+    "title": "둘은 같은 부분을 고쳤어요.",
+    "body": "어느 파일이 어느 부분인지는 지도에 적혀 있어요. 지도는 내 저장소에 있는 마크다운이라, 지금 쓰는 Claude Code나 Codex가 쓰면 살펴보고 커밋하면 돼요. 지도가 없어도 일은 맡길 수 있어요.",
+    "alt": "전화번호로 주문 찾기에서 바뀐 파일이 주문과 결제 아래에 있어요. 무료 배송 버그 고치기도 결제 부분을 바꿨다고 적혀 있어요.",
+    "mapAlt": "같은 쇼핑몰의 Atlas 지도에서 결제를 골랐어요. 결제의 기능인 환불 처리와 결제를 쓰는 주문이 보여요."
+  },
+  "quiet": {
+    "title": "재고 알림은 그냥 두면 돼요.",
+    "body": "지금 쓰는 Claude Code가 내 설정 그대로 일하고 있어요. Mac에서는 창을 닫아도 돼요. 누가 기다리면 메뉴 막대에서 알 수 있고, 명령은 거기서 바로 답할 수도 있어요.",
+    "alt": "재고가 5개 아래로 내려가면 담당자에게 알려 달라고 맡겼어요. 에이전트는 재고 수를 어디서 줄이는지부터 보겠다고 해요.",
+    "runsAlt": "rg -n stock src를 실행하고 있어요."
+  },
+  "teach": {
+    "title": "고객사 조직의 일도 가르칠 수 있어요.",
+    "body": "업무를 한 문장으로 적으면 에이전트가 사례를 지어내 먼저 해 보고, 모르는 것을 물어봐요. 답은 누가 정했는지와 함께 마크다운 파일에 규칙으로 남아요.",
+    "alt": "AI 가르치기 화면이에요. 단골 손님은 얼마나 깎아 주는지 에이전트가 묻고, 답과 정한 사람을 적는 칸이 있어요."
   },
   "factUnpublished": "아직 게시 전",
   "tabs": {
@@ -57,13 +68,32 @@
     "title": "Ontology Atlas 받기",
     "release": "{tag} · {date} 게시",
     "changesLink": "변경 내역",
-    "lead": "AI 에이전트에게 맡긴 일을 위한 데스크톱 앱이에요. MIT 라이선스로 공개된 무료 오픈소스이고, 만들어야 할 계정이 없어요. 내 컴퓨터에 맞는 파일로 설치한 뒤 앱을 열고 폴더 하나를 고르면 바로 시작해요.",
+    "lead": "AI 에이전트에게 맡긴 일을 위한 데스크톱 앱이에요. 무료 오픈소스(MIT)이고 계정이 필요 없어요. 설치하고 열어서 폴더 하나를 고르면 시작돼요. 일을 맡기려면 로그인된 Claude Code가 필요해요.",
     "thisComputer": "이 컴퓨터",
     "statusRelease": "정식",
     "statusBeta": "베타",
-    "macRequires": "Apple Silicon(M1 이상) · {min} 이상",
-    "windowsRequires": "x64 · {min} 이상",
-    "linuxRequires": "x64 · glibc 2.35 이상(Ubuntu 22.04, Debian 12, Fedora)",
+    "install": "설치와 업데이트",
+    "mac": {
+      "works": "모든 기능을 쓸 수 있어요.",
+      "requires": "Apple Silicon(M1 이상) · {min} 이상",
+      "loginItem": "에이전트나 터미널이 처음 일할 때 Atlas가 로그인 항목에 등록돼요. 설정 › 일반에서 끌 수 있어요.",
+      "signed": "Apple Developer ID로 서명했고 Apple의 악성코드 검사를 통과했어요. .dmg를 열어 Ontology Atlas를 응용 프로그램 폴더로 끌어다 놓으세요.",
+      "update": "새 버전이 나오면 앱이 먼저 알려 주고, 설치도 앱 안에서 끝나요."
+    },
+    "windows": {
+      "works": "일 맡기기, 대화, 지도, 리뷰, Git을 쓸 수 있어요.",
+      "requires": "x64 · {min} 이상",
+      "terminal": "일 맡기기와 대화는 Windows에 이번에 처음 넣었어요. Claude Code를 흉내 낸 프로그램으로 자동 시험만 했고, Codex와의 대화는 처음부터 끝까지 해 본 적이 아직 없어요. 안 되는 것이 있으면 GitHub에 알려 주세요.",
+      "unsigned": "서명되지 않은 베타라 SmartScreen이 설치 파일을 막을 수 있어요. 추가 정보를 누른 뒤 실행을 누르세요.",
+      "managed": "회사에서 관리하는 PC에서는 막혀 있을 수 있어요. 베타는 스스로 업데이트하지 않으니 새 버전이 나오면 이 페이지에서 다시 받으세요.",
+      "signing": "SignPath Foundation이 이 프로젝트에 무료 코드 서명을 마련해 줬고, 시험용 인증서로 서명하는 데 성공했어요. 정식 인증서는 아직 발급되지 않아서 이 설치 파일은 여전히 서명되지 않았어요. 자세한 내용은 <policy>코드 서명 정책</policy>에 있어요."
+    },
+    "linux": {
+      "works": "일 맡기기, 대화, 지도, 리뷰, Git을 쓸 수 있어요. 메뉴 막대와 작업의 차트·리소스는 Mac에만 있어요.",
+      "requires": "x64 · glibc 2.35 이상(Ubuntu 22.04, Debian 12, Fedora)",
+      "appImage": "AppImage는 설치 없이 바로 실행돼요. libfuse2(Ubuntu 24.04에서는 libfuse2t64)가 있어야 하고, 앱 메뉴에 등록되지 않아요. WebKitGTK를 직접 담고 있어서, 이 부분은 Atlas 새 버전이 나올 때만 바뀌어요.",
+      "update": "새 버전이 나오면 앱이 알려 줘요. AppImage는 자기 파일을 새 버전으로 바꾸고, .deb와 .rpm은 앱이 패키지를 받아 둔 뒤 설치 명령 한 줄을 보여 줘요."
+    },
     "filesCtaDmg": ".dmg 받기",
     "filesCtaExe": ".exe 받기",
     "linuxDebCta": ".deb 받기",
@@ -72,13 +102,6 @@
     "linuxRpmHint": "Fedora용",
     "linuxAppImageCta": "AppImage 받기",
     "linuxAppImageHint": "그 밖의 배포판",
-    "macSignedNote": "Apple Developer ID로 서명했고 Apple의 악성코드 검사를 통과했어요. .dmg를 열어 Ontology Atlas를 응용 프로그램 폴더로 끌어다 놓으세요.",
-    "macUpdateNote": "새 버전이 나오면 앱이 먼저 알려 주고, 설치도 앱 안에서 끝나요.",
-    "windowsUnsignedNote": "서명되지 않은 베타라 SmartScreen이 설치 파일을 막을 수 있어요. 추가 정보를 누른 뒤 실행을 누르세요. 회사에서 관리하는 PC에서는 이 방법이 막혀 있을 수 있어요.",
-    "windowsUpdateNote": "베타는 스스로 업데이트하지 않아요. 새 버전이 나오면 이 페이지에서 다시 받아 설치하세요.",
-    "windowsSigningNote": "SignPath Foundation이 이 프로젝트에 무료 코드 서명을 마련해 줬고, 시험용 인증서로 서명하는 데 성공했어요. 정식 인증서는 아직 발급되지 않아서 이 설치 파일은 여전히 서명되지 않았어요. 자세한 내용은 <policy>코드 서명 정책</policy>에 있어요.",
-    "linuxAppImageNote": "AppImage는 설치 없이 바로 실행돼요. libfuse2(Ubuntu 24.04에서는 libfuse2t64)가 있어야 하고, 앱 메뉴에 등록되지 않아요. WebKitGTK를 직접 담고 있어서, 이 부분은 Atlas 새 버전이 나올 때만 바뀌어요.",
-    "linuxUpdateNote": "새 버전이 나오면 앱이 알려 줘요. AppImage는 자기 파일을 새 버전으로 바꾸고, .deb와 .rpm은 앱이 패키지를 받아 둔 뒤 설치 명령 한 줄을 보여 줘요.",
     "notInRelease": "{tag}에는 {platform} 파일이 없어요. 파일이 나올 때까지는 <guide>소스 코드에서 MCP 서버를 실행</guide>할 수 있어요. 이때 Git, Node.js 24, pnpm, Rust가 필요해요.",
     "handheld": "Atlas는 컴퓨터에 설치하는 앱이라 이 기기에서는 실행되지 않아요. 아래 파일은 컴퓨터에서 받으세요.",
     "otherDevicesTitle": "그 밖의 기기",
@@ -124,13 +147,12 @@
       },
       "pressed": {
         "what": "다운로드, AI 모델 호출, Git push",
-        "where": "직접 누를 때만 전송돼요."
+        "where": "직접 누를 때만 전송돼요. 내가 시작한 에이전트도 자기 설정이 허용하면 push할 수 있어요."
       }
     },
     "more": "모든 경로와 보내는 내용은 <guide>데이터·개인정보·안전</guide>에 있어요."
   },
   "closing": {
-    "title": "폴더 하나로 시작해요. 내 코드도, 고객사 조직도 지도가 돼요.",
-    "organization": "FDE 폴더는 내 메모와 고객사 문서로 조직 지도를 만들어요. 기록마다 적힌 것인지, 들은 것인지, 본 것인지와 날짜, 원래 문장이 남아요."
+    "title": "일 하나만 맡겨 보세요."
   }
 }

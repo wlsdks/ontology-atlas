@@ -2,6 +2,7 @@
 //! of `agent-talk`. A report is held in memory only until it is told on, and is in no file and no log.
 
 mod answer_form;
+mod channel;
 mod desk;
 mod drawn_line;
 mod drawn_screen;
@@ -10,8 +11,9 @@ mod hook;
 mod runner;
 mod steps;
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) use desk::STANDS_FOR;
 pub(crate) use desk::{Hand, HookDesk, HookDoor, OfWhat};
 pub use earlier::{EarlierTalk, FileState};
+pub(crate) use hook::Reporter;
 pub(crate) use steps::Offers;

@@ -175,10 +175,6 @@ fn started_work_changes_says_why_it_read_nothing() {
     fs::create_dir(desk.at("not-granted")).unwrap();
     let why = |folder| desk.told(folder, &json!(null));
     let unread = |why: &str| json!({ "kind": "unread", "why": why });
-    if cfg!(unix) {
-        assert_eq!(why("not-granted"), unread("not-granted"));
-        assert_eq!(why("home"), unread("no-repository"));
-    } else {
-        assert_eq!(why("shop"), unread("not-supported-here"));
-    }
+    assert_eq!(why("not-granted"), unread("not-granted"));
+    assert_eq!(why("home"), unread("no-repository"));
 }

@@ -385,39 +385,17 @@
   --page-toolbar-height: 48px;
 
   /*
-   * Atomic values for the gateway grid. In `:root`, not the gateway scope: the gutter is needed from
-   * the first frame. Unitless: `read-map-tokens.ts` parses with `parseFloat`, so adding px gives NaN;
-   * CSS consumers use `calc(var(...) * 1px)`.
+   * The one column cap of every website tab and its header, so switching tabs moves no edge.
    */
-  /*
-   * On 1512 the gutter shows directly: map ink stays 390px wide, so a larger gutter balances left and
-   * right whitespace (200 gives about 1:0.95). This treats a symptom; the root cause is map ink not
-   * scaling with its lane, which camera framing should fix.
-   */
-  --gateway-gutter: 200;
-  /*
-   * The one column cap of every website tab and its header. Origin is `max(gutter, (vw - this) / 2)`,
-   * so up to about 1600 the gutter decides and past it the margins grow, alike on every tab.
-   */
-  --gateway-page-max: 75rem;
-  /* The one gap every Overview section leaves above itself (`.overview-section`, `gateway.css`). */
-  --gateway-block-gap: 64px;
+  --gateway-page-max: 87.5rem;
 
   /*
-   * Origin = max(gutter, (viewport - `--page-max`) / 2): the single x every gateway element and the
-   * camera reservation read. Registered with `@property` so JS can read the resolved length via
-   * `parseFloat`; hand-written atomics stay unregistered so typos are not hidden.
+   * The single x every website element reads, on both sides (`PAGE_GUTTER`, `PAGE_COLUMN`): 32px at
+   * 768 and 72px at 1040, then from 80rem (below) the column runs to 32px of the window until the cap
+   * centres it. Registered with `@property` so it resolves to a length. Origin and column must read
+   * the same cap; changing one alone makes left and right asymmetric.
    */
-  /*
-   * Origin and column (`PAGE_COLUMN`) must read the same cap; changing one alone makes left and right
-   * asymmetric. The gutter grows with the window up to `--gateway-gutter`: 32px at 768, 72px at
-   * 1040 (an 896px column, wide enough for three cards in a row), 149px at 1280 and the full 200px
-   * from 1440. A fixed 200px left a 640px column at 1040, which stacked every section.
-   */
-  --gateway-origin: max(
-    clamp(32px, calc(72px + (100vw - 1040px) * 0.32), calc(var(--gateway-gutter) * 1px)),
-    calc((100vw - var(--gateway-page-max)) / 2)
-  );
+  --gateway-origin: max(32px, calc(72px + (100vw - 1040px) * 0.32));
   --card-gap: 20px;
   /*
    * Named `card` but most consumers are `rounded-panel` section boxes; renaming would touch 29
@@ -790,8 +768,8 @@
 }
 
 
-@media (min-width: 48rem) {
+@media (min-width: 80rem) {
   :root {
-    --gateway-block-gap: 88px;
+    --gateway-origin: max(32px, calc((100vw - var(--gateway-page-max)) / 2));
   }
 }

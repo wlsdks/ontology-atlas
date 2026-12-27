@@ -14,6 +14,10 @@ use crate::last_lines::LastLines;
 use crate::project::{Project, is_something_at};
 use crate::tasks::Settings;
 
+/// For the programs of a stopped set-up to be gone: the folder they hold open is taken back next.
+#[cfg(windows)]
+const ENDED_WITHIN: Duration = Duration::from_secs(5);
+
 /// The checkout and the repository's own set-up together.
 pub(crate) const MOST_TIME: Duration = Duration::from_mins(2);
 
@@ -97,6 +101,8 @@ pub(crate) fn make(
             },
         };
     }
+    #[cfg(windows)]
+    let job = std::cell::Cell::new(None);
     let ended = add_persons_worktree(
         &turn,
         PersonsWorktree {
@@ -111,6 +117,13 @@ pub(crate) fn make(
                 #[cfg(not(unix))]
                 let _ = git;
             },
+            #[cfg(unix)]
+            on_spawn: None,
+            #[cfg(windows)]
+            on_spawn: Some(hardened_git::ResumeSuspended(&|git| {
+                job.set(Some(machine_calls::job::TreeJob::hold(git)?));
+                Ok(())
+            })),
             heard: Arc::new(move |bytes| {
                 let mut lines = listener.lock().unwrap_or_else(PoisonError::into_inner);
                 lines.hear(bytes);
@@ -118,6 +131,14 @@ pub(crate) fn make(
             environment: git.environment(),
         },
     );
+    #[cfg(windows)]
+    if let Some(job) = job.take() {
+        // What a set-up that came to its end left running goes on, as on the other systems.
+        let _ = match ended {
+            Err(GitRunError::TimedOut | GitRunError::Stopped) => job.end_within(ENDED_WITHIN),
+            _ => job.release(),
+        };
+    }
     let said = heard.lock().unwrap_or_else(PoisonError::into_inner).lines();
     let how = match ended {
         Err(GitRunError::TimedOut) => SetUpEnd::TimedOut,

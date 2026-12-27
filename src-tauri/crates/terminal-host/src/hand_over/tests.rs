@@ -1,11 +1,13 @@
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::os::unix::fs::PermissionsExt as _;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 
 use agent_programs::ClaudeCode;
+use tempfile::TempDir;
 
 use super::*;
-use crate::talk::{HookDesk, OfWhat, Offers};
+use crate::talk::{HookDesk, OfWhat, Offers, Reporter};
 use crate::work_folder::WorkFolder;
 
 /// What Claude Code 2.1.358 handed its status line in a throwaway home, shortened.
@@ -312,7 +314,9 @@ fn whoever_types_never_waits_for_the_figures_to_be_told() {
     let (held, (_, file)) = HandedOver::new(
         &ClaudeCode,
         Some(&line),
-        Some(|folder: &Path| HookDesk::new()?.open(folder, of_a_terminal(), Arc::new(Nobody))),
+        Some(|folder: &Path| {
+            HookDesk::new()?.open(folder, &Reporter::here(), of_a_terminal(), Arc::new(Nobody))
+        }),
         None,
         home.path(),
     )

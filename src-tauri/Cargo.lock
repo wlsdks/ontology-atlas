@@ -3149,6 +3149,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "hook-relay"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "html5ever"
 version = "0.40.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4029,6 +4037,7 @@ dependencies = [
  "confined-files",
  "document-absorption",
  "hardened-git",
+ "hook-relay",
  "indexmap 2.15.0",
  "machine-calls",
  "map-analysis-record",
@@ -4817,7 +4826,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "ontology-atlas"
-version = "2.17.13"
+version = "2.18.0"
 dependencies = [
  "act-door",
  "actor-kit",
@@ -7361,6 +7370,7 @@ dependencies = [
  "agent-programs",
  "agent-talk",
  "confined-files",
+ "hook-relay",
  "libc",
  "machine-calls",
  "proptest",
@@ -7368,9 +7378,11 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "terminal-host",
  "turn-engine",
  "uuid",
  "vt100",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -7393,6 +7405,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "vault-index",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

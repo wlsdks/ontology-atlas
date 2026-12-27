@@ -15,6 +15,7 @@ import type { StartedTask } from "../../src/shared/lib/started-work/started-work
 import type { CleanupPlan } from "../../src/shared/contract/work-status";
 import type { Became } from "../../src/shared/lib/atlas-client/act";
 import type { ActFakes, OperationFakes, StreamFakes } from "../helpers/fake-operations";
+import { answerWithoutMacHand } from "./no-mac-hand";
 
 import { agentsOf } from "./agent-talks";
 import { seedFirstRunSeen } from "./first-run-seed";
@@ -704,6 +705,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     document.addEventListener("DOMContentLoaded", wrap, { once: true });
   }, args);
   if (options.over) return;
+  await answerWithoutMacHand(page);
   await pickedFolderOpens(page);
 }
 

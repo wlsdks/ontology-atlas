@@ -13,6 +13,7 @@ type WithoutAgent = Extract<StartAnswer, { is: 'withoutAgent' }>['why'];
 const REASONS: { [Is in Exclude<WithoutAgent['is'], 'ended'>]: Extract<WithoutAgent, { is: Is }> } = {
   tooManyTerminals: { is: 'tooManyTerminals', most: 64 },
   noTerminal: { is: 'noTerminal', reason: 'no pty' },
+  unknownProgramFile: { is: 'unknownProgramFile', file: 'C:\\tools\\claude.cmd' },
   account: { is: 'account', why: { is: 'notListed' } },
   notGranted: { is: 'notGranted' },
   noRepository: { is: 'noRepository' },
@@ -30,4 +31,5 @@ it('has words of its own for every reason a started task has no agent, and point
   expect(said).not.toContain(en.workStatus.startWork.fail.other);
   expect(said.filter((words) => /below|this command/i.test(words))).toEqual([]);
   expect(said.join()).toContain('/code/elsewhere');
+  expect(said.join()).toContain('C:\\tools\\claude.cmd');
 });

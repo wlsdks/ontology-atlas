@@ -132,7 +132,7 @@ describe('Monitor and the connected code folder', () => {
     expect(screen.getByTestId('work-status-board-age')).toHaveTextContent('read 5 min ago');
   });
 
-  it.each(['macos', 'linux'] as const)('leads from the tabs of %s back to Work, and holds no tab for the sessions that are there', async (system) => {
+  it.each(['macos', 'linux', 'windows'] as const)('leads from the tabs of %s back to Work, and holds no tab for the sessions that are there', async (system) => {
     Object.assign(env, { heldAtMs: Date.now(), system });
     mount({ view: 'resources' });
     expect(await screen.findByTestId('monitor-tab-resources')).toBeInTheDocument();
@@ -144,15 +144,13 @@ describe('Monitor and the connected code folder', () => {
     expect(env.went).not.toHaveProperty('view', 'resources');
   });
 
-  it('starts work on Linux, and on Windows says that nothing is read there', async () => {
-    Object.assign(env, { heldAtMs: Date.now(), system: 'linux' });
+  it.each(['linux', 'windows'] as const)('starts work on %s, and its tab of steps says that they are not read there', async (system) => {
+    Object.assign(env, { heldAtMs: Date.now(), system });
     const { unmount } = mount();
     expect(await screen.findByTestId('work-screen')).toBeInTheDocument();
     unmount();
-    env.system = 'windows';
-    mount();
-    expect(await screen.findByTestId('monitor-platform')).toHaveTextContent(en.workStatus.platform.windows);
-    expect(screen.queryByTestId('work-screen')).toBeNull();
+    mount({ view: 'timeline' });
+    expect(await screen.findByTestId('monitor-platform')).toHaveTextContent(en.workStatus.platform[system]);
   });
 
   it('compares branches for the tabs, which say what collides, and never for Work, which does not', async () => {

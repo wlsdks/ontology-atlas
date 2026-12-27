@@ -682,9 +682,9 @@ describe('focused check suggestions', () => {
   it('points every download page section and its release controls at the scroll-budget and stillness specs', () => {
     for (const file of [
       'src/views/download/ui/DownloadPage.tsx',
-      'src/views/download/ui/hero/HeroSection.tsx',
-      'src/views/download/ui/store/StoreCommit.tsx',
-      'src/views/download/ui/MapSteps.tsx',
+      'src/views/download/ui/overview/ReportSection.tsx',
+      'src/views/download/ui/overview/WaitingTask.tsx',
+      'src/views/download/ui/overview/Piece.tsx',
       'src/views/download/ui/LeavesSection.tsx',
       'src/views/download/ui/ClosingSection.tsx',
       'src/views/download/ui/release/DownloadActions.tsx',

@@ -162,6 +162,7 @@ fn open(
         HostRefusal::TooMany => UnopenedAgent::TooManyTerminals {
             most: MOST_TERMINALS,
         },
+        HostRefusal::UnknownProgramFile(file) => UnopenedAgent::UnknownProgramFile { file },
         refusal => UnopenedAgent::NoTerminal {
             reason: refusal.to_string(),
         },
@@ -173,6 +174,7 @@ impl From<UnopenedAgent> for Refusal {
         match why {
             UnopenedAgent::TooManyTerminals { most } => Self::TooManyTerminals { most },
             UnopenedAgent::NoTerminal { reason } => Self::NoTerminal { reason },
+            UnopenedAgent::UnknownProgramFile { file } => Self::UnknownProgramFile { file },
             UnopenedAgent::Account { why } => Self::Account { why },
             UnopenedAgent::Ended => Self::Ended,
             UnopenedAgent::Folder(why) => why,

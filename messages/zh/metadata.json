@@ -1,9 +1,9 @@
 {
   "siteName": "Ontology Atlas",
-  "siteTagline": "活是智能体干的。哪里变了、哪些该由你决定，在地图上看。",
+  "siteTagline": "“做完了。”智能体说。没有做的事，它也写在了报告里。",
   "homeTitle": "Ontology Atlas: 为交给 AI 智能体的工作而做的桌面应用",
   "brandReading": "Ontology Atlas",
-  "keywords": "AI 智能体，编码智能体，Claude Code，Codex，MCP 服务器，Markdown 地图，代码库本体，知识图谱，FDE，本体",
+  "keywords": "AI 智能体，编码智能体，Claude Code，Codex，智能体开发环境，ADE，git worktree，MCP 服务器，Markdown 地图，代码库本体，知识图谱，FDE，本体",
   "pages": {
     "topology": "地图",
     "docs": "地图 · 文档",
@@ -14,7 +14,7 @@
     "changelog": "更新日志"
   },
   "descriptions": {
-    "home": "Ontology Atlas 是为交给 AI 智能体的工作而做的桌面应用。你和智能体一起，把你的代码，或你驻场客户公司时那家公司的团队与系统，整理成你电脑上一个文件夹里的 Markdown 地图。每条依赖关系都可以写明它为什么存在。",
+    "home": "Ontology Atlas 是为交给 AI 智能体的工作而做的桌面应用。每个任务都在单独的分支里启动 Claude Code；停下后，智能体写明哪些事没有做的报告会显示在改动的文件上方。地图就是你仓库里的 Markdown，也就是一张知识图谱。",
     "download": "下载 Ontology Atlas，为交给 AI 智能体的工作而做的桌面应用。macOS 已签名，Linux x64，Windows 为测试版。免费，MIT 许可，无需账号，没有 Atlas 服务器。",
     "topology": "把项目的领域、能力、组件及其依赖画成一张地图。每个文件顶部的 frontmatter 就是地图，文件保留在你自己的磁盘上。",
     "docs": "直接阅读和编辑 Markdown 文件夹。改动文件顶部的 frontmatter，地图随之更新。",

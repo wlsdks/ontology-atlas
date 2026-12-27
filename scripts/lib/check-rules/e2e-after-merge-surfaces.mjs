@@ -5,8 +5,8 @@ export const rules = [
     reason: "the download page's scroll frame budget changed",
     matches: [
       /^src\/views\/download\/ui\/DownloadPage\.tsx$/,
-      /^src\/views\/download\/ui\/(?:MapSteps|store\/(?:StoreCommit|OpenFeature))\.tsx$/,
-      /^src\/views\/download\/ui\/(?:hero\/)?[A-Za-z]+Section\.tsx$/,
+      /^src\/views\/download\/ui\/overview\/[A-Za-z]+\.tsx$/,
+      /^src\/views\/download\/ui\/[A-Za-z]+Section\.tsx$/,
       /^app\/styles\/gateway\.css$/,
       /^src\/views\/download\/ui\/release\/[A-Za-z]+\.tsx$/,
     ],
@@ -17,8 +17,8 @@ export const rules = [
     reason: "the download page's reduced-motion and no-script stillness changed",
     matches: [
       /^src\/views\/download\/ui\/DownloadPage\.tsx$/,
-      /^src\/views\/download\/ui\/(?:MapSteps|store\/(?:StoreCommit|OpenFeature))\.tsx$/,
-      /^src\/views\/download\/ui\/(?:hero\/)?[A-Za-z]+Section\.tsx$/,
+      /^src\/views\/download\/ui\/overview\/[A-Za-z]+\.tsx$/,
+      /^src\/views\/download\/ui\/[A-Za-z]+Section\.tsx$/,
       /^app\/styles\/gateway\.css$/,
       /^src\/views\/download\/ui\/release\/[A-Za-z]+\.tsx$/,
     ],

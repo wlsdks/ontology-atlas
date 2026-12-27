@@ -71,10 +71,10 @@ describe('boot script', () => {
 
   it('sends an old section link to the overview section that now holds it, before paint', () => {
     expect(run({ pathname: '/ja/download/', hash: '#faq' }).replaced).toEqual(['/ja/overview/#leaves']);
-    expect(run({ pathname: '/ja/download', hash: '#screens' }).replaced).toEqual(['/ja/overview/#open']);
+    expect(run({ pathname: '/ja/download', hash: '#screens' }).replaced).toEqual(['/ja/overview/#ship']);
     expect(run({ pathname: '/ja/download/', hash: '#source' }).replaced).toEqual(['/ja/overview/']);
     expect(run({ pathname: '/ko/overview/', hash: '#faq' }).replaced).toEqual(['#leaves']);
-    for (const old of ['#build', '#start', '#loop']) expect(run({ pathname: '/en/overview/', hash: old }).replaced).toEqual(['#steps']);
+    for (const old of ['#build', '#start', '#loop', '#steps', '#open']) expect(run({ pathname: '/en/overview/', hash: old }).replaced).toEqual(['#search']);
     expect(run({ pathname: '/en/overview/', hash: '#source' })).toMatchObject({ replaced: [], rewritten: ['/en/overview/'] });
     expect(run({ pathname: '/en/overview/', hash: '#leaves' })).toMatchObject({ replaced: [], rewritten: [] });
     expect(run({ pathname: '/ja/download/', hash: '#linux' }).replaced).toEqual([]);

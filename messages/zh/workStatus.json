@@ -681,6 +681,7 @@
       "setup": "文件夹已就绪，但这个仓库自己的准备脚本没有完成。最后几行输出在下面。",
       "agent": "在你的 shell 里没有找到 Claude Code。文件夹和分支已就绪。",
       "shell": "Shell 没有打开。文件夹和分支已就绪。",
+      "programFile": "Atlas 无法通过 {file} 启动 Claude Code。请用它自己的安装程序或 npm 安装。",
       "limit": "已有 {count} 个终端开着，这是 Atlas 的上限。结束一个后才能再开始。",
       "timedOut": "文件夹没有在 2 分钟内准备好，因此已停止。你写的内容还在。",
       "stopped": "你在启动过程中结束了它。你写的内容还在。",

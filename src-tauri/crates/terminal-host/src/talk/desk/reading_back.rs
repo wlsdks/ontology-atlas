@@ -2,27 +2,22 @@
 //! beside all others: the next call waits for none of them.
 
 use std::io::{self, Read as _};
-use std::os::fd::AsFd as _;
-use std::os::unix::net::UnixStream;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use agent_talk::{ItemKey, SaidAt, TurnLimit, WhyHeldBack, WriteNote};
-use rustix::event::{PollFd, PollFlags, Timespec, poll};
 
 use super::calls::of_the_guard;
 use super::keeping::{CallOf, Keeper};
-use super::{AFTER_A_FAILURE, Tells, Told, write_by};
+use super::{AFTER_A_FAILURE, Tells, Told};
 use crate::judging::{Goes, MayWrite};
+use crate::talk::channel::{Connection, rest, write_by};
 
 /// A hook gives up on Atlas after five seconds. One that is silent for longer says nothing any more.
 const READ_BY: Duration = Duration::from_secs(6);
 /// So long a new answer waits at most before its hook is heard.
-const LOOKS_EVERY: Timespec = Timespec {
-    tv_sec: 0,
-    tv_nsec: 20_000_000,
-};
+const LOOKS_EVERY: Duration = Duration::from_millis(20);
 /// Atlas had something to say of the call, and nothing told that it arrived: the call may have gone on
 /// without it, or was held back by the hook itself.
 const MAY_NOT_HAVE_ARRIVED: &str = "answer-may-not-have-arrived";
@@ -38,7 +33,7 @@ pub(super) struct Answered {
     pub(super) goes: Goes,
     pub(super) notes: Vec<WriteNote>,
     pub(super) may_write: Option<MayWrite>,
-    pub(super) hook: UnixStream,
+    pub(super) hook: Connection,
     pub(super) line: String,
 }
 
@@ -108,11 +103,8 @@ impl Hearing {
             for (at, told) in heard.into_iter().flatten() {
                 self.tells.tell(at, told);
             }
-            let hooks = unread.iter().map(|one| one.answered.hook.as_fd());
-            let mut hooks: Vec<PollFd<'_>> = hooks
-                .map(|hook| PollFd::from_borrowed_fd(hook, PollFlags::IN))
-                .collect();
-            if !hooks.is_empty() && poll(&mut hooks, Some(&LOOKS_EVERY)).is_err() {
+            let hooks = unread.iter().map(|one| &one.answered.hook);
+            if !unread.is_empty() && rest(hooks, LOOKS_EVERY).is_err() {
                 thread::sleep(AFTER_A_FAILURE);
             }
         }

@@ -23,36 +23,46 @@ test-hooks = []
 agent-talk = { path = "../agent-talk" }
 # Which programs run in a terminal, and the only way to signal one.
 machine-calls = { path = "../machine-calls" }
+# One name for a folder that is spelled in two ways.
+confined-files = { path = "../confined-files" }
+# Carries a hook's report where no shell can, and names what both ends say.
+hook-relay = { path = "../hook-relay" }
 # What a tool answers about its sign-in, and the answer as the page reads it; already in the graph.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
 # A session's id is one by its type, so no text reaches the shell's line with it; the app already
 # links this version.
 uuid = { version = "1", features = ["v4"] }
+# What a program drew as a screen, to see whether a message stands in the input line. MIT; it
+# brings `vte`, `arrayvec` and `unicode-width` (MIT or Apache-2.0). Written here it would be a second
+# terminal: wide letters, scrolling and inserted lines all move what is looked for.
+vt100 = "0.18"
 
 [target.'cfg(unix)'.dependencies]
-# One name for a folder that is spelled in two ways.
-confined-files = { path = "../confined-files" }
 # The account's record and the reset of signals a started program inherits, which `rustix` does not
 # wrap; the app already links it.
 libc = "0.2"
 # The folder a terminal's settings file and figures are in: made for this account alone and removed
 # when it is dropped. The app already links it.
 tempfile = "3"
-# What a program drew as a screen, to see whether a message stands in the input line. MIT; it
-# brings `vte`, `arrayvec` and `unicode-width` (MIT or Apache-2.0). Written here it would be a second
-# terminal: wide letters, scrolling and inserted lines all move what is looked for.
-vt100 = "0.18"
 # The pseudo-terminal itself, as safe functions of the copy the app already links. A pty crate was
 # not taken: portable-pty 0.9 would add ten crates, second copies of nix, winreg and bitflags among
 # them, and it marks the terminal private to Atlas only after it was opened.
 rustix = { version = "1", default-features = false, features = ["std", "event", "fs", "pipe", "process", "pty", "stdio", "termios"] }
+
+[target.'cfg(windows)'.dependencies]
+# The console a program draws in, the start of a program in it, and the login's environment, none of which the
+# standard library offers; the version the app already links.
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Environment", "Win32_System_Threading"] }
 
 [target.'cfg(unix)'.dev-dependencies]
 machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
 rustix = { version = "1", default-features = false, features = ["time"] }
 
 [dev-dependencies]
+# This crate with its throwaway accounts, for the tests that open a real console.
+terminal-host = { path = ".", features = ["test-hooks"] }
+tempfile = "3"
 # A program to hand in. The tests alone know which.
 agent-programs = { path = "../agent-programs", features = ["test-hooks"] }
 # The conversation that what is heard becomes.

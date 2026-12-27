@@ -232,7 +232,19 @@ fn a_limit_is_held_by_the_sandbox_codex_is_started_with() {
 
 #[test]
 fn a_question_of_codex_takes_yes_or_no_and_only_its_own_call_ends_it() {
-    let panel = panel("/bin/zsh");
+    a_question_takes_yes(&panel("/bin/zsh"));
+}
+
+/// As on a Linux without zsh.
+#[test]
+fn a_question_of_codex_reaches_atlas_by_its_own_program_where_no_zsh_carries_it() {
+    let mut panel = panel("/bin/bash");
+    let terminals = std::mem::take(&mut panel.desk.terminals);
+    panel.desk.terminals = terminals.reporting_by(&relay());
+    a_question_takes_yes(&panel);
+}
+
+fn a_question_takes_yes(panel: &Panel) {
     fs::write(panel.home().join("answers"), "trust").unwrap();
     let begins = |id: &str, command: &str| {
         let call = json!({ "turn_id": "t1", "tool_name": "Bash", "tool_use_id": id, "tool_input": { "command": command } });

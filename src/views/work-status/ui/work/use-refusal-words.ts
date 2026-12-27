@@ -80,6 +80,8 @@ export function useRefusalWords(): (why: Refusal) => string {
         return t('fail.nameTaken', { free: why.free });
       case 'noTerminal':
         return t('fail.shell');
+      case 'unknownProgramFile':
+        return t('fail.programFile', { file: homeShort(why.file) });
       case 'account':
         // Of a task its row says it; this is the box, which keeps the text.
         return accountWordsOf(why.why, true);

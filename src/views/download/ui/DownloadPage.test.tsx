@@ -3,12 +3,7 @@ import { IntlProvider } from 'use-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import enMessages from '../../../../messages/en.json';
-import enDownload from '../../../../messages/en/download.json';
-import jaDownload from '../../../../messages/ja/download.json';
-import koDownload from '../../../../messages/ko/download.json';
-import zhDownload from '../../../../messages/zh/download.json';
 import { RELEASE_VERSION } from '../lib/release/release-facts';
-import { storeExample } from '../model/gateway-screens';
 import { DownloadPage } from './DownloadPage';
 import { TrustLine } from './release/TrustLine';
 
@@ -124,8 +119,6 @@ function renderDownloadPage() {
   return render(<IntlWrapper>{<DownloadPage />}</IntlWrapper>);
 }
 
-const DOWNLOAD_CATALOGUES = { en: enDownload, ko: koDownload, ja: jaDownload, zh: zhDownload };
-
 describe('DownloadPage', () => {
   beforeEach(() => {
     mocks.release = {
@@ -171,19 +164,13 @@ describe('DownloadPage', () => {
     }
   });
 
-  it('keeps the claims a cut must not take: what leaves the computer, the declared line, the path before writing', () => {
+  it('says every way something leaves the computer, and where each goes', () => {
     renderDownloadPage();
 
-    const { open, steps, leaves } = enMessages.download;
-    const main = screen.getByRole('main');
-    for (const row of Object.values(leaves.rows)) {
-      expect(main).toHaveTextContent(row.what);
-      expect(main).toHaveTextContent(row.where);
-    }
-    expect(main).toHaveTextContent(open.lines);
-    for (const { title, body } of [steps.folder, steps.agent, steps.commit]) {
-      expect(main).toHaveTextContent(title);
-      expect(main).toHaveTextContent(body);
+    const leaves = screen.getByTestId('gateway-leaves');
+    for (const row of Object.values(enMessages.download.leaves.rows)) {
+      expect(leaves).toHaveTextContent(row.what);
+      expect(leaves).toHaveTextContent(row.where);
     }
     expect(screen.getByTestId('gateway-leaves-guide')).toHaveTextContent('Data, privacy and safety');
   });
@@ -196,12 +183,5 @@ describe('DownloadPage', () => {
     );
     expect(screen.getByTestId('trust')).toHaveTextContent(enMessages.download.trustLineLinux);
     expect(screen.getByTestId('trust')).not.toHaveTextContent(/Apple/);
-  });
-
-  /* The headline is typed text in each language; the capture run's record is what makes it true. */
-  it.each(Object.entries(DOWNLOAD_CATALOGUES))('states the example commit\'s own counts in the headline (%s)', (locale, { hero }) => {
-    const { files, concepts } = storeExample(locale);
-    expect(hero.titleLine1.match(/\d+/g)).toEqual([String(files.length)]);
-    expect(hero.titleLine2.match(/\d+/g)).toEqual([String(concepts.length)]);
   });
 });

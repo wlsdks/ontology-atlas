@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use windows_sys::Win32::System::Threading::{CREATE_NO_WINDOW, CREATE_SUSPENDED};
 
+pub use crate::windows::terminal_job::{ProgramInJob, TerminalJob};
 use crate::windows::{KillOnCloseJob, resume_thread};
 
 /// The job a child runs in. Dropping it ends every process still in it.

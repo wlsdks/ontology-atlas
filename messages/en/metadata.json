@@ -1,9 +1,9 @@
 {
   "siteName": "Ontology Atlas",
-  "siteTagline": "Your agent did the work. See on the map what changed and what is yours to decide.",
+  "siteTagline": "“Done,” says your agent. “Here’s what I left out.”",
   "homeTitle": "Ontology Atlas: a desktop app for work you hand to AI agents",
   "brandReading": "Ontology Atlas",
-  "keywords": "AI agents, coding agents, Claude Code, Codex, MCP server, Markdown map, codebase ontology, knowledge graph, forward deployed engineer, ontology",
+  "keywords": "AI agents, coding agents, Claude Code, Codex, agentic development environment, ADE, git worktree, MCP server, Markdown map, codebase ontology, knowledge graph, forward deployed engineer, ontology",
   "pages": {
     "topology": "Map",
     "docs": "Map · Documents",
@@ -14,7 +14,7 @@
     "changelog": "Changelog"
   },
   "descriptions": {
-    "home": "For work you hand to AI agents: you and your agent keep a Markdown map of your code or a client's teams and systems, and each dependency can say why it exists.",
+    "home": "A desktop app for work you hand to AI agents. Each task runs in its own branch, and the agent's report of what it left out stands above its changed files.",
     "download": "Download Ontology Atlas, a desktop app for work you hand to AI agents. macOS (signed), Linux x64, Windows beta. Free, MIT, no account and no Atlas server.",
     "topology": "See your project's domains, capabilities, components and dependencies as one map. Each file's frontmatter is the map, and the files stay on your own disk.",
     "docs": "Read and edit the markdown folder directly. Change the frontmatter at the top of a file and the map follows.",

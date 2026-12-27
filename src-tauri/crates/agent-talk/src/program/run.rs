@@ -1,5 +1,8 @@
 //! What a run is started for, and what it is handed.
 
+use std::borrow::Cow;
+use std::ffi::OsString;
+use std::io;
 use std::path::Path;
 
 use serde_json::{Map, Value};
@@ -78,6 +81,104 @@ pub struct RuledWords<'a> {
     pub files: FilesOfRun,
 }
 
+/// How a program is called for a run: in the line of a shell, or by itself where there is none that would read
+/// one line alike.
+pub struct RuledCall {
+    /// Each is set to `1`.
+    pub variables: &'static [&'static str],
+    pub command: &'static str,
+    /// What [`TalkProgram::begins`](super::TalkProgram::begins) or `goes_on` said.
+    pub starts: String,
+    pub words: Vec<Word>,
+}
+
+/// One argument.
+pub struct Word {
+    /// Stands before the text with nothing between, as `--settings=`.
+    pub before: &'static str,
+    pub text: TextOfWord,
+}
+
+pub enum TextOfWord {
+    /// Of letters that no shell reads otherwise.
+    Plain(Cow<'static, str>),
+    /// Without a single quote in it.
+    Quoted(String),
+    /// Of what no shell changes between double quotes.
+    InDoubleQuotes(&'static str),
+    /// The path of a file of the run.
+    FileOfTheRun(&'static str),
+    /// What stands in one.
+    WhatStandsIn(&'static str),
+}
+
+impl Word {
+    pub const fn plain(text: &'static str) -> Self {
+        Self::of("", TextOfWord::Plain(Cow::Borrowed(text)))
+    }
+
+    pub const fn of(before: &'static str, text: TextOfWord) -> Self {
+        Self { before, text }
+    }
+
+    fn in_a_line(&self) -> String {
+        let text = match &self.text {
+            TextOfWord::Plain(text) => text.clone().into_owned(),
+            TextOfWord::Quoted(text) => format!("'{text}'"),
+            TextOfWord::InDoubleQuotes(text) => format!("\"{text}\""),
+            TextOfWord::FileOfTheRun(file) => format!("\"${RULED_FOLDER}/{file}\""),
+            TextOfWord::WhatStandsIn(file) => {
+                format!("\"$(/bin/cat \"${RULED_FOLDER}/{file}\")\"")
+            }
+        };
+        format!(" {}{text}", self.before)
+    }
+
+    /// The argument itself, for a run whose files are in `folder` and read by `reads`.
+    pub fn argument(
+        &self,
+        folder: &Path,
+        reads: &dyn Fn(&Path) -> io::Result<String>,
+    ) -> io::Result<OsString> {
+        let mut argument = OsString::from(self.before);
+        match &self.text {
+            TextOfWord::Plain(text) => argument.push(&**text),
+            TextOfWord::Quoted(text) => argument.push(text),
+            TextOfWord::InDoubleQuotes(text) => argument.push(text),
+            TextOfWord::FileOfTheRun(file) => argument.push(folder.join(file)),
+            TextOfWord::WhatStandsIn(file) => {
+                argument.push(reads(&folder.join(file))?);
+            }
+        }
+        Ok(argument)
+    }
+}
+
+impl RuledCall {
+    /// Past every alias and function of the person's.
+    pub fn in_a_line(&self) -> String {
+        let variables = self.variables.iter().map(|name| format!(" {name}=1"));
+        let words = self.words.iter().map(Word::in_a_line);
+        format!(
+            "'/usr/bin/env'{} '{}'{}{}",
+            variables.collect::<String>(),
+            self.command,
+            self.starts,
+            words.collect::<String>()
+        )
+    }
+
+    pub fn arguments(
+        &self,
+        folder: &Path,
+        reads: &dyn Fn(&Path) -> io::Result<String>,
+    ) -> io::Result<Vec<OsString>> {
+        let starts = self.starts.split_whitespace().map(|word| Ok(word.into()));
+        let words = self.words.iter().map(|word| word.argument(folder, reads));
+        starts.chain(words).collect()
+    }
+}
+
 /// The names of the files in [`RULED_FOLDER`].
 #[derive(Debug, Clone, Copy)]
 pub struct FilesOfRun {
@@ -114,17 +215,40 @@ pub enum IsJudged {
     No,
 }
 
-/// The shell that reports, and what it is given: `-fc`, the script, a name for it, and then the three after
-/// it. One that judges may be given one more: the words of a report that say its agent asks nobody by itself. The report comes on its input.
+/// What reports, and what it is given.
 pub struct HookLine {
-    pub shell: &'static str,
-    pub script: &'static str,
+    pub by: ReportsBy,
     /// The folder of the run.
     pub folder: String,
     pub way: &'static str,
     /// What it prints to hold a call back where Atlas does not answer.
     pub refusal: String,
 }
+
+/// Each is given the three of a [`HookLine`] behind its own. One that judges may be given one more: the words
+/// of a report that say its agent asks nobody by itself. The report comes on its input.
+#[derive(Debug, Clone)]
+pub enum ReportsBy {
+    /// It is given `-fc`, the script and a name for it.
+    AShell {
+        shell: &'static str,
+        script: &'static str,
+    },
+    /// A program that Atlas brings, for a computer without that shell.
+    OfAtlas {
+        program: String,
+        /// Goes before the three.
+        option: &'static str,
+        /// The one for a text that no run may change: the folder is in a variable then, and the two after the
+        /// way stand in letters that every shell passes on.
+        option_of_the_run: &'static str,
+        in_plain_letters: fn(&str) -> String,
+    },
+}
+
+/// In the environment of a program that is started without a shell, for the text of a hook: the program of
+/// [`ReportsBy::OfAtlas`] with quotes around it.
+pub const HOOK_PROGRAM: &str = "ATLAS_HOOK_PROGRAM";
 
 pub struct ToHandOver<'a> {
     /// What the run is held to, as the program's own settings say it.
@@ -158,6 +282,43 @@ pub struct Handed {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_call_says_the_same_in_a_line_and_by_itself() {
+        let folder = std::env::temp_dir().join("a run");
+        let call = RuledCall {
+            variables: &["ONE"],
+            command: "agent",
+            starts: " --resume a".into(),
+            words: vec![
+                Word::plain("--strict"),
+                Word::of("--set=", TextOfWord::Quoted("a=\"b c\"".into())),
+                Word::of("", TextOfWord::InDoubleQuotes("")),
+                Word::of("--file=", TextOfWord::FileOfTheRun("one.json")),
+                Word::of("--say=", TextOfWord::WhatStandsIn("two")),
+            ],
+        };
+        assert_eq!(
+            call.in_a_line(),
+            r#"'/usr/bin/env' ONE=1 'agent' --resume a --strict --set='a="b c"' "" --file="$atlas_run/one.json" --say="$(/bin/cat "$atlas_run/two")""#
+        );
+        let mut file = OsString::from("--file=");
+        file.push(folder.join("one.json"));
+        let arguments: [OsString; 7] = [
+            "--resume".into(),
+            "a".into(),
+            "--strict".into(),
+            "--set=a=\"b c\"".into(),
+            "".into(),
+            file,
+            "--say=two \"lines\"\n".into(),
+        ];
+        let reads = |file: &Path| {
+            assert_eq!(file, folder.join("two"));
+            Ok("two \"lines\"\n".to_owned())
+        };
+        assert_eq!(call.arguments(&folder, &reads).unwrap(), arguments);
+    }
 
     #[test]
     fn a_model_is_named_by_nothing_a_shell_would_read_otherwise() {

@@ -146,14 +146,36 @@ fn the_tools_of_atlas_go_unasked_by_the_name_of_this_run_alone() {
     assert_eq!(rules(&added)["allow"], open);
 }
 
+/// `folder` as a whole address of this system, which on Windows begins with a drive.
+fn whole(folder: &str) -> String {
+    if cfg!(windows) {
+        format!("C:{folder}")
+    } else {
+        folder.into()
+    }
+}
+
+/// The same folder as a rule of Claude Code names it.
+fn in_a_rule(folder: &str) -> String {
+    if cfg!(windows) {
+        format!("/c{folder}")
+    } else {
+        folder.into()
+    }
+}
+
 #[test]
 fn the_connected_code_is_read_unasked_and_not_written_and_its_secrets_ask() {
-    let code = [PathBuf::from("/work/code"), PathBuf::from("/work/[a]*")];
+    let code = [
+        PathBuf::from(whole("/work/code")),
+        PathBuf::from(whole("/work/[a]*")),
+    ];
     let rules = rules(&AddedRules {
         code: &code,
         ..AddedRules::default()
     });
-    assert_eq!(rules["allow"], json!(["Read(//work/code/**)"]));
+    let read = format!("Read(/{}/**)", in_a_rule("/work/code"));
+    assert_eq!(rules["allow"], json!([read]));
     assert!(has(&rules, "ask", "Read(//**/.env)"));
     assert!(rules.get("additionalDirectories").is_none());
 }
@@ -161,14 +183,16 @@ fn the_connected_code_is_read_unasked_and_not_written_and_its_secrets_ask() {
 #[test]
 fn a_change_of_the_sources_asks_and_a_removal_where_there_are_some() {
     let of = |folder: &str, is_there| {
-        let folder = Path::new(folder);
+        let folder = whole(folder);
+        let folder = Path::new(&folder);
         rules(&AddedRules {
             sources: Some(Sources { folder, is_there }),
             ..AddedRules::default()
         })
     };
     let there = of("/map/sources", true);
-    for rule in ["Edit(//map/sources/**)", "Bash(rm *)", "Bash(mv *)"] {
+    let edit = format!("Edit(/{}/**)", in_a_rule("/map/sources"));
+    for rule in [&edit, "Bash(rm *)", "Bash(mv *)"] {
         assert!(has(&there, "ask", rule), "{rule}");
     }
     assert!(!has(&of("/map/sources", false), "ask", "Bash(rm *)"));
@@ -215,4 +239,33 @@ fn a_run_that_needs_a_sandbox_runs_nothing_outside_it_and_hides_every_secret_fro
     assert_eq!(settings["permissions"]["deny"], json!(secret_files()));
     let usual = follows_the_person(&AddedRules::default());
     assert!(usual.get("sandbox").is_none());
+}
+
+#[test]
+fn a_folder_of_windows_is_named_as_claude_code_matches_it() {
+    let named = with_the_drive_as_a_folder;
+    for (folder, name) in [
+        (r"C:\Users\민 수\code", "/c/Users/민 수/code"),
+        (r"\\?\D:\work", "/d/work"),
+        ("C:/work", "/c/work"),
+    ] {
+        assert_eq!(named(folder).as_deref(), Some(name));
+    }
+    for unnamed in [
+        r"\\server\share\work",
+        r"\\?\UNC\server\share",
+        r"C:work",
+        "work",
+    ] {
+        assert_eq!(named(unnamed), None, "{unnamed}");
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn what_is_refused_below_a_folder_of_windows_is_refused_by_its_drive() {
+    let refused = refuses_to_read_below(Path::new(r"C:\Users\me\a [draft]"));
+    assert_eq!(refused.as_deref(), Some("Read(//c/Users/me/a [draft]/**)"));
+    let held = below("Edit", Path::new(r"\\?\C:\Users\me\code"));
+    assert_eq!(held.as_deref(), Some("Edit(//c/Users/me/code/**)"));
 }

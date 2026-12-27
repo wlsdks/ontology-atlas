@@ -83,7 +83,7 @@ export function isInMainCheckout(vaultRoot: string | null, worktrees: readonly P
   return holding.sort((a, b) => b.path.length - a.path.length)[0]?.mainCheckout ?? false;
 }
 
-/** The system, told by what it can read: Windows lists no program, Linux has no load source. Never by a switch the person set, or by a list that was not read this once. Before the first read the computer itself tells it. */
+/** The system, told by what it can read: Windows lists no session, Linux has no load source. Never by a switch the person set, or by a list that was not read this once. Before the first read the computer itself tells it. */
 export function platformOf(snapshot: Pick<WorkStatusSnapshot, 'agentProcessesRead' | 'loadRead'> | null, userAgent: string): Monitor['platform'] {
   if (snapshot === null) return hostPlatformFrom(userAgent);
   if (snapshot.agentProcessesRead.kind === 'unknown' && snapshot.agentProcessesRead.why === 'no-source') return 'windows';
@@ -151,21 +151,12 @@ function useMonitorGo(address: MonitorAddress, setFocusPort: (pressed: Monitor['
   }, [address, navigate, replaceSearch, setFocusPort]);
 }
 
-/** An unknown session leaves the address once the sessions are read, and Windows arrives on its one full tab. */
-function useAddressCorrections(address: MonitorAddress, search: MonitorSearch, monitor: Pick<Monitor, 'reading' | 'sessions' | 'platform'>, go: MonitorGo) {
-  const { reading, sessions, platform } = monitor;
+/** An unknown session leaves the address once the sessions are read. */
+function useAddressCorrections(address: MonitorAddress, { reading, sessions }: Pick<Monitor, 'reading' | 'sessions'>, go: MonitorGo) {
   const unknown = !reading && address.session !== null && !sessions.some(session => session.key === address.session);
   useEffect(() => {
     if (unknown) go.select(null);
   }, [unknown, go]);
-  const replaceSearch = useReplaceSearch<MonitorSearch>();
-  const arrived = useRef(false);
-  const named = search.view !== undefined;
-  useEffect(() => {
-    if (reading || arrived.current) return;
-    arrived.current = true;
-    if (platform === 'windows' && !named) replaceSearch(previous => ({ ...previous, view: 'worktrees' }));
-  }, [reading, platform, named, replaceSearch]);
 }
 
 export interface MonitorRead {
@@ -285,7 +276,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const reading = (isUsable && snapshot === null) || (sessionList.status === 'pending' && processesUnread === null);
   const [focusPort, setFocusPort] = useState<Monitor['focusPort']>(null);
   const go = useMonitorGo(address, setFocusPort);
-  useAddressCorrections(address, search, { reading: reading || processesUnread !== null, sessions, platform }, go);
+  useAddressCorrections(address, { reading: reading || processesUnread !== null, sessions }, go);
   useSelectArriving(arrival.notFound, sessions, address, go.select);
 
   return {

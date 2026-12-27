@@ -81,7 +81,7 @@ it('rules nothing out on Escape, giving the focus back, and lets a refused quest
   fireEvent.click(mark);
   fireEvent.click(await screen.findByTestId('organization-map-not-so-confirm'));
   await waitFor(() => expect(screen.queryByTestId('organization-map-not-so-question')).toBeNull());
-  expect(mark).toHaveFocus();
+  await waitFor(() => expect(mark).toHaveFocus());
 });
 
 it('opens only the question pressed last, and none when it could not be asked', async () => {

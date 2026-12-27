@@ -4,47 +4,58 @@
   "downloadSectionLabel": "Download",
   "primaryCtaPublished": "Download for Apple Silicon",
   "windowsDownloadCta": "Download Windows x64 beta",
-  "trustLine": "Free and open source (MIT) · No sign-up · Mac app checked by Apple for malware",
-  "trustLineWindows": "Free and open source (MIT) · No sign-up · Unsigned beta: SmartScreen may warn",
-  "trustLineHandheld": "Free and open source (MIT) · No sign-up · Nothing to install",
-  "trustLineLinux": "Free and open source (MIT) · No sign-up · Checksummed and signed with the update key, not notarized",
+  "trustLine": "Free and open source (MIT), no sign-up. Apple checked the Mac app for malware.",
+  "trustLineWindows": "Free and open source (MIT), no sign-up. Tasks are new on Windows. This beta is unsigned, so SmartScreen may warn.",
+  "trustLineHandheld": "Free and open source (MIT), no sign-up.",
+  "trustLineLinux": "Free and open source (MIT), no sign-up. Checksummed and signed with the update key, not notarized.",
   "heroWindowsCta": "Windows x64 beta",
   "githubCta": "View the source on GitHub",
   "windowsUnsignedShort": "unsigned",
   "hero": {
-    "titleLine1": "The agent changed 14 files.",
-    "titleLine2": "3 features to check.",
-    "lead": "After each commit, your Atlas map marks the features whose code changed. Start with those."
+    "category": "A desktop app for work you hand to AI agents",
+    "titleLine1": "“Done,” says your agent.",
+    "titleLine2": "“Here’s what I left out.”",
+    "example": "Example: the code of a small online store.",
+    "lead": "Type a task and Atlas starts your own Claude Code in its own branch and folder. When it stops, the report Atlas asked for comes first, then the files it changed.",
+    "saidAlt": "The person asked: Orders over $50 still pay for shipping. Fix it. Claude Code changed 3 files, ran 2 commands, read 3 files, and ended with: Fixed. All 214 tests pass.",
+    "leftOutAlt": "Claude Code’s report, finished 4 minutes ago. Left out: the order history page still shows $3 for shipping on orders that ship free. Not checked: the real payment page, and orders paid before today."
   },
-  "store": {
-    "files": "{count, plural, one {# file} other {# files}} changed",
-    "commit": "Commit: {subject}",
-    "lines": "{lines, plural, one {# line} other {# lines}}",
-    "moreFiles": "{count} more",
-    "features": "{count, plural, one {# feature} other {# features}} to check",
-    "caption": "Example: the code of a small online store.",
-    "mapAlt": "The store drawn as an Atlas map. Three features whose code this commit changed are ringed amber: Refund Processing, Partial Cancellation and Coupon Redemption."
+  "tasks": {
+    "label": "Four tasks in Atlas",
+    "ship": "Fix free shipping",
+    "refund": "Fix the refund mail",
+    "search": "Search orders by phone",
+    "stock": "Warn when stock runs low"
   },
-  "open": {
-    "title": "Open a marked feature to see which file changed.",
-    "body": "You also see what the feature does and which other features use it.",
-    "lines": "Lines are relationships written in the documents. Atlas did not run the code to find them.",
-    "alt": "Refund Processing open in Atlas: what it does, its code file, and a note that the file changed after this document was written."
+  "answer": {
+    "waits": "One of four tasks is waiting for your answer.",
+    "allowed": "It is running. No agent waits for you.",
+    "denied": "It did not run. No agent waits for you.",
+    "allow": "Allow once",
+    "deny": "Deny",
+    "again": "Ask me again",
+    "tryIt": "Try it: Allow once and Deny work here.",
+    "waitsAlt": "It wants to run a command that sends one refund mail to the test mailbox. Allow once, Deny, or a field for what it should do instead.",
+    "allowedAlt": "The command is running.",
+    "refusedAlt": "Denied. The agent says it won’t send the mail and checks the change with the tests instead.",
+    "deniedAlt": "The tests are running."
   },
-  "steps": {
-    "title": "The coding agent you already use builds the map.",
-    "folder": {
-      "title": "Open your code folder",
-      "body": "Atlas first shows where the map will be saved. No file is created until you press Create."
-    },
-    "agent": {
-      "title": "Hand it to your agent",
-      "body": "Claude Code or Codex reads the code and writes a document for each feature. This counts toward your agent's usage."
-    },
-    "commit": {
-      "title": "Commit as usual",
-      "body": "The map marks features whose code changed after their document was written. Uncommitted edits are not marked."
-    }
+  "samePart": {
+    "title": "Two changed the same part.",
+    "body": "The map says which files belong to which part. It is Markdown in your repository: your own Claude Code or Codex writes it, you review and commit it. No map yet? Tasks work without one.",
+    "alt": "The changed files of the phone search stand under Orders and Payments. A line says another task also changed Payments: Fix free shipping.",
+    "mapAlt": "The same store’s Atlas map with Payments selected: its feature Refund Processing, and Orders, which uses it."
+  },
+  "quiet": {
+    "title": "The stock warning needs nothing from you.",
+    "body": "It is your own Claude Code with your own settings. On a Mac you can close the window: the menu bar says when an agent waits, and a command can be answered there.",
+    "alt": "The person asked: Tell the person in charge when stock drops below 5. The agent answers: First I’ll look at where the stock count goes down.",
+    "runsAlt": "It is running rg -n stock src."
+  },
+  "teach": {
+    "title": "Teach it the work of a customer’s organization.",
+    "body": "Describe a job in one sentence. The agent tries it on made-up cases and asks you what it does not know. Each answer is kept as a rule in a Markdown file, with who decided it.",
+    "alt": "Teach the AI: the agent asks how much regular customers get off, with a field for the answer and for who decided."
   },
   "factUnpublished": "not published yet",
   "tabs": {
@@ -57,13 +68,32 @@
     "title": "Download Ontology Atlas",
     "release": "{tag} · released {date}",
     "changesLink": "What changed",
-    "lead": "A desktop app for work you hand to AI agents. Free and open source under the MIT license, with no account to create. Install the file for your computer, open the app and choose a folder to start.",
+    "lead": "A desktop app for work you hand to AI agents. Free and open source (MIT), no account. Install it, open it and choose a folder. Tasks need Claude Code, installed and signed in.",
     "thisComputer": "This computer",
     "statusRelease": "Stable",
     "statusBeta": "Beta",
-    "macRequires": "Apple Silicon (M1 or later) · {min} or later",
-    "windowsRequires": "x64 · {min} or later",
-    "linuxRequires": "x64 · glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora)",
+    "install": "Install and update",
+    "mac": {
+      "works": "Every feature runs here.",
+      "requires": "Apple Silicon (M1 or later) · {min} or later",
+      "loginItem": "Atlas adds itself to your login items the first time an agent or a terminal works in it. Turn that off in Settings › General.",
+      "signed": "Signed with an Apple Developer ID and checked by Apple for malware. Open the .dmg and drag Ontology Atlas into Applications.",
+      "update": "When a newer version is out, the app offers it and installs it for you."
+    },
+    "windows": {
+      "works": "Tasks, chats, the map, Review and Git run here.",
+      "requires": "x64 · {min} or later",
+      "terminal": "Tasks and chats are new on Windows. Automated tests have run them with a stand-in for Claude Code; a whole chat with Codex has not been tried there yet. If one fails, please report it on GitHub.",
+      "unsigned": "Unsigned beta: SmartScreen may stop the installer. Choose More info, then Run anyway.",
+      "managed": "A PC your organization manages may not allow that. The beta does not update itself; download the next version from this page.",
+      "signing": "SignPath Foundation has set up free code signing for this project, and a signing run with a test certificate has passed. The release certificate is not issued yet, so this installer is still unsigned. See the <policy>code signing policy</policy>."
+    },
+    "linux": {
+      "works": "Tasks, chats, the map, Review and Git run here. The menu bar, and Timeline and Resources in Work, are on the Mac only.",
+      "requires": "x64 · glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora)",
+      "appImage": "The AppImage runs without installing. It needs libfuse2 (libfuse2t64 on Ubuntu 24.04), adds no menu entry, and carries its own WebKitGTK, which is updated only with an Atlas release.",
+      "update": "When a newer version is out, the app offers it. The AppImage replaces its own file; for a .deb or .rpm the app downloads the package and shows the one command that installs it."
+    },
     "filesCtaDmg": "Download .dmg",
     "filesCtaExe": "Download .exe",
     "linuxDebCta": "Download .deb",
@@ -72,13 +102,6 @@
     "linuxRpmHint": "for Fedora",
     "linuxAppImageCta": "Download AppImage",
     "linuxAppImageHint": "other distributions",
-    "macSignedNote": "Signed with an Apple Developer ID and checked by Apple for malware. Open the .dmg and drag Ontology Atlas into Applications.",
-    "macUpdateNote": "When a newer version is out, the app offers it and installs it for you.",
-    "windowsUnsignedNote": "This beta is unsigned, so SmartScreen may stop the installer. Choose More info, then Run anyway. A PC your organization manages may not allow that.",
-    "windowsUpdateNote": "The beta does not update itself. When a newer version is out, download it from this page.",
-    "windowsSigningNote": "SignPath Foundation has set up free code signing for this project, and a signing run with a test certificate has passed. The release certificate is not issued yet, so this installer is still unsigned. See the <policy>code signing policy</policy>.",
-    "linuxAppImageNote": "The AppImage runs without installing. It needs libfuse2 (libfuse2t64 on Ubuntu 24.04), adds no menu entry, and carries its own WebKitGTK, which is updated only with an Atlas release.",
-    "linuxUpdateNote": "When a newer version is out, the app offers it. The AppImage replaces its own file; for a .deb or .rpm the app downloads the package and shows the one command that installs it.",
     "notInRelease": "{tag} has no {platform} file. Until one ships, <guide>run the MCP server from the source code</guide>; that needs Git, Node.js 24, pnpm and Rust.",
     "handheld": "Atlas is an app for a computer, so it does not run on this device. The files below are for your computer.",
     "otherDevicesTitle": "Other devices",
@@ -124,13 +147,12 @@
       },
       "pressed": {
         "what": "Downloads, AI model calls, Git push",
-        "where": "Only when you press them."
+        "where": "Only when you press them. An agent you start can also push where its own settings allow it."
       }
     },
     "more": "<guide>Data, privacy and safety</guide> lists every path and what it sends."
   },
   "closing": {
-    "title": "Start with one folder: your code, or a customer's organization.",
-    "organization": "An FDE folder maps a customer's organization from your notes and their documents. Every record keeps whether it was written, said or seen, when, and the exact words."
+    "title": "Give it one task."
   }
 }

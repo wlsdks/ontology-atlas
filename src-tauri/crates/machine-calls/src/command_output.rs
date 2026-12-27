@@ -203,6 +203,8 @@ mod tests {
     use super::*;
 
     const MAX_OUTPUT_BYTES: u64 = 1024 * 1024;
+    /// For a program that ends by itself: it only ends a hang. A busy Windows took 6 s to start Node.
+    const ENDS_BY_ITSELF: Duration = Duration::from_secs(60);
 
     /// Of the kind Tauri runs the app's commands on.
     fn runtime() -> tokio::runtime::Runtime {
@@ -223,7 +225,7 @@ mod tests {
     fn complete_output_larger_than_a_pipe_is_drained_before_waiting() {
         let result = run(
             node("process.stdout.write(Buffer.alloc(256 * 1024, 'x'));"),
-            Duration::from_secs(5),
+            ENDS_BY_ITSELF,
         );
         assert!(result.is_ok(), "complete output was treated as a timeout");
         let (success, stdout) = result.unwrap();
@@ -255,7 +257,7 @@ mod tests {
             MAX_OUTPUT_BYTES + 1
         );
         assert!(matches!(
-            run(node(&script), Duration::from_secs(5)),
+            run(node(&script), ENDS_BY_ITSELF),
             Err(CaptureError::TooLarge)
         ));
     }
@@ -338,7 +340,7 @@ mod tests {
     fn exact_budget_output_is_returned_whole() {
         let script = format!("process.stdout.write(Buffer.alloc({MAX_OUTPUT_BYTES}, 'x'));");
         let (success, stdout) =
-            run(node(&script), Duration::from_secs(5)).expect("complete budget-sized output");
+            run(node(&script), ENDS_BY_ITSELF).expect("complete budget-sized output");
         assert!(success);
         assert_eq!(stdout.len(), usize::try_from(MAX_OUTPUT_BYTES).unwrap());
     }
@@ -347,10 +349,7 @@ mod tests {
     fn a_synchronous_probe_can_run_from_a_tauri_async_worker() {
         runtime().block_on(async {
             assert_eq!(
-                run(
-                    node("process.stdout.write('nested');"),
-                    Duration::from_secs(5)
-                ),
+                run(node("process.stdout.write('nested');"), ENDS_BY_ITSELF),
                 Ok((true, "nested".into()))
             );
         });
@@ -361,14 +360,14 @@ mod tests {
         assert_eq!(
             run(
                 node("process.stdout.write(Buffer.from([255]));"),
-                Duration::from_secs(5)
+                ENDS_BY_ITSELF
             ),
             Err(CaptureError::Unavailable)
         );
         assert_eq!(
             run(
                 node("process.stdout.write('no'); process.exitCode = 7;"),
-                Duration::from_secs(5)
+                ENDS_BY_ITSELF
             ),
             Ok((false, "no".into()))
         );

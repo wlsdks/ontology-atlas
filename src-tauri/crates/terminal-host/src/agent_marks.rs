@@ -55,6 +55,11 @@ impl AgentMarks {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) const fn stands(&mut self, agent: Agent) {
+        self.agent = agent;
+    }
+
     /// What the shell runs as the agent is about to run.
     pub(crate) fn runs(&self) -> String {
         self.draw(RUNS)

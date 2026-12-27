@@ -27,10 +27,10 @@ const STATICALLY_BUNDLED = [
   'sample-storefront.content.json',
 ] as const;
 
-// 2026-12-27, the Terminal pane of Settings joined with main: total 1,376,482 bytes, with 3 KB to
-// spare. `pnpm build:first-load out en/download` reads 791 KB raw, 256 KB brotli; a sample's data
-// loads only when it is shown.
-const AGGREGATE_BUDGET_BYTES = 1.316 * 1024 * 1024;
+// 2026-12-27, the guide's Windows chapters joined with the Windows terminals: total 1,380,371 bytes,
+// with 2.7 KB to spare. `pnpm build:first-load out en/download` reads 793 KB raw, 257 KB brotli; a
+// sample's data loads only when it is shown.
+const AGGREGATE_BUDGET_BYTES = 1.319 * 1024 * 1024;
 
 describe('standing budget of bundled vault data', () => {
   it('the data JSON total the samples carry is within budget', () => {

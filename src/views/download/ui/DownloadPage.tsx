@@ -1,20 +1,22 @@
+import { cn } from '@/shared/lib/cn';
+import { PAGE_COLUMN, PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-frame';
 import { GatewayNav } from '@/widgets/gateway-chrome';
 import { chooseDownload } from '../lib/release/download-choice';
 import { filesFor, RELEASE_FILES } from '../lib/release/release-files';
 import { isMacosReleasePublished, macosAssetFor, windowsAsset } from '../lib/release/release-state';
 import { useVisitorDesktopPlatform } from '../lib/release/visitor-platform';
 import { ClosingSection } from './ClosingSection';
-import { HeroSection } from './hero/HeroSection';
 import { LeavesSection } from './LeavesSection';
-import { MapSteps } from './MapSteps';
 import { SiteFooter } from './SiteFooter';
-import { OpenFeature } from './store/OpenFeature';
+import { TeachSection } from './overview/OtherTasks';
+import { ReportSection } from './overview/ReportSection';
+import { TaskBench } from './overview/TaskBench';
 
 /**
- * Serves /overview: one commit of an example store as fourteen files and as the few features the
- * app marked for it, under the download; one of those features opened; where the map comes from;
- * what leaves the computer; the download once more. Content is in the prerendered HTML, so the page
- * reads with scripts off.
+ * Serves /overview: a finished task and the report of what it left out, under the download; then the
+ * app's list of four example tasks beside each of them, the waiting one answered on the page; teaching
+ * it an organization's work; what leaves the computer; the download once more. Content is in the
+ * prerendered HTML, so the page reads with scripts off.
  */
 export function DownloadPage() {
   const published = isMacosReleasePublished();
@@ -39,11 +41,15 @@ export function DownloadPage() {
       <GatewayNav />
 
       <main id="main" tabIndex={-1} className="relative flex min-w-0 flex-1 flex-col">
-        <HeroSection {...download} handheld={noFileHere} />
-        <OpenFeature />
-        <MapSteps />
-        <LeavesSection />
-        <ClosingSection {...download} />
+        <ReportSection {...download} handheld={noFileHere} />
+        <TaskBench />
+        <div className={PAGE_GUTTER}>
+          <div className={cn(PAGE_COLUMN, 'overview-after')}>
+            <TeachSection />
+            <LeavesSection />
+            <ClosingSection {...download} />
+          </div>
+        </div>
         <SiteFooter />
       </main>
     </div>

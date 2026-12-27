@@ -1,7 +1,7 @@
 //! What Claude Code is handed for one run: a settings file, which it puts over the person's settings field by
 //! field, and beside it the servers.
 
-use agent_talk::program::{Handed, HookLine, HookWay, IsJudged, ToHandOver};
+use agent_talk::program::{Handed, HookLine, HookWay, IsJudged, ReportsBy, ToHandOver};
 use serde_json::{Map, Value, json};
 
 use super::status_line::command;
@@ -60,10 +60,19 @@ pub(super) fn hooks(line: &dyn Fn(HookWay) -> HookLine, judged: IsJudged) -> Map
     let entry = |way: HookWay, limit: u64| {
         let of = line(way);
         // Without a matcher: one that names a tool would change how Claude Code plans.
+        let (command, args) = match of.by {
+            ReportsBy::AShell { shell, script } => (
+                shell.to_owned(),
+                json!(["-fc", script, "atlas", of.folder, of.way, of.refusal]),
+            ),
+            ReportsBy::OfAtlas {
+                program, option, ..
+            } => (program, json!([option, of.folder, of.way, of.refusal])),
+        };
         json!([{ "hooks": [{
             "type": "command",
-            "command": of.shell,
-            "args": ["-fc", of.script, "atlas", of.folder, of.way, of.refusal],
+            "command": command,
+            "args": args,
             "timeout": limit,
         }] }])
     };
