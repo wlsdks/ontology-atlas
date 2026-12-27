@@ -29,6 +29,7 @@ use tauri::{AppHandle, Runtime};
 
 use self::drawing::{Palette, Touched};
 use self::layout::{Layout, Part, Setting, layout};
+use self::place::Stands;
 use self::watched::{Look, Next, Watched};
 use super::paint::wants_no_motion;
 use super::system_calls::macos::panel::{KeyPanel, PartView, ReadAs, Timer, Touch, announce};
@@ -136,6 +137,8 @@ struct Guide {
     pace: Duration,
     looks: Option<Timer>,
     is_in_sight: bool,
+    /// As the desk was told last.
+    told_in_sight: Option<bool>,
     /// Whoever does not see it hears each thing it says once.
     is_announced: bool,
     /// Once it is out of sight it is gone.
@@ -160,6 +163,8 @@ impl Guide {
         window.setBackgroundColor(Some(&NSColor::clearColor()));
         window.setHasShadow(true);
         window.setHidesOnDeactivate(false);
+        // Hidden with Atlas it would be shown only by showing all of Atlas over System Settings.
+        window.setCanHide(false);
         window.setAlphaValue(0.0);
         let palette = Palette::of_the_person();
         let ground = PartView::new(
@@ -182,6 +187,7 @@ impl Guide {
             pace: Duration::ZERO,
             looks: None,
             is_in_sight: false,
+            told_in_sight: None,
             is_announced: false,
             is_leaving: false,
             window_fades: None,
@@ -190,12 +196,21 @@ impl Guide {
             desk,
         };
         guide.is_laid_out();
+        guide.hears_allowed();
         guide
     }
 
+    fn hears_allowed(&mut self) {
+        if let Says::Allowed(_) = self.told.says {
+            self.watched.is_allowed(Instant::now());
+        }
+    }
+
     fn follows(&mut self, told: Told) {
-        if told.press != self.told.press {
+        let is_new = told.press != self.told.press;
+        if is_new {
             self.watched = Watched::begins(Instant::now());
+            self.told_in_sight = None;
         }
         self.is_leaving = false;
         let changes = told.says != self.told.says;
@@ -207,8 +222,8 @@ impl Guide {
                 self.announces();
             }
         }
-        if let Says::Allowed(_) = told.says {
-            self.watched.is_allowed(Instant::now());
+        if changes || is_new {
+            self.hears_allowed();
         }
     }
 
@@ -247,6 +262,10 @@ impl Guide {
         if self.is_leaving {
             return;
         }
+        if self.is_in_sight && !self.window.isVisible() {
+            // Something else took it off the screen.
+            self.is_in_sight = false;
+        }
         let now = Instant::now();
         let runs = settings_window::runs();
         let is_in_front = settings_window::is_in_front(&runs);
@@ -271,10 +290,15 @@ impl Guide {
                 self.desk.settings_have_quit(self.told.press);
                 return;
             }
-            Next::Said => {
+            Next::Over => {
                 self.desk.guide_is_over(self.told.press);
                 return;
             }
+        }
+        if self.told_in_sight != Some(self.is_in_sight) {
+            self.told_in_sight = Some(self.is_in_sight);
+            self.desk
+                .guide_is_in_sight(self.told.press, self.is_in_sight);
         }
         let pace = self.watched.looks_again_in(now);
         if self.looks.is_none() || self.pace != pace {
@@ -290,20 +314,15 @@ impl Guide {
         let screens = screens(self.mtm);
         // One that is too tall for the screen it comes to stand on says less.
         let mut size = self.window.frame().size;
-        let Some(mut at) = place::beside(settings, &screens, size) else {
+        let Some(Stands { mut at, screen }) = place::beside(settings, &screens, size) else {
             return;
         };
-        let own = screens
-            .iter()
-            .find(|screen| screen.holds(at.0, at.1.max(screen.top)));
-        if let Some(room) = own.map(|screen| screen.height)
-            && room.to_bits() != self.room.to_bits()
-        {
-            self.room = room;
+        if screen.height.to_bits() != self.room.to_bits() {
+            self.room = screen.height;
             if self.laid_out().size != size {
                 self.is_laid_out();
                 size = self.window.frame().size;
-                at = place::beside(settings, &screens, size).unwrap_or(at);
+                at = place::beside(settings, &screens, size).map_or(at, |stands| stands.at);
             }
         }
         let top = first.frame().size.height - at.1;

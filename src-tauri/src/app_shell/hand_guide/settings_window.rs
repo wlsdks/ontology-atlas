@@ -53,6 +53,7 @@ mod tests {
         ScreenWindow {
             owner,
             is_ordinary: true,
+            floats: false,
             is_solid: true,
             bounds: Bounds {
                 left,
