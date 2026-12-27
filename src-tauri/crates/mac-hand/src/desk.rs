@@ -168,7 +168,11 @@ impl Desk {
     }
 
     pub(crate) fn over(parts: Parts) -> Self {
-        let switch = Switch::as_left(parts.records.as_deref(), parts.off.as_deref());
+        let switch = Switch::as_left(
+            parts.records.as_deref(),
+            parts.off.as_deref(),
+            parts.item.as_ref(),
+        );
         let control = Control::as_left(parts.records.as_deref());
         let told = Arc::new(StreamOwner::new(HandStateSnapshot {
             is_offered: parts.is_offered,
@@ -424,6 +428,7 @@ impl Desk {
             self.takes_over(&mut kept).map_err(NotChanged::NotRead)?;
         }
         let picks = kept.change(self.parts().item.as_ref(), edit)?;
+        self.keeps_on_with_the_picks();
         let picks = self.present(picks);
         let mut board = self.board();
         board.set_picks(picks);

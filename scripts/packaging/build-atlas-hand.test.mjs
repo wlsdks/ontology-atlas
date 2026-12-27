@@ -7,8 +7,9 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { appSigningCommands } from '../lib/macos-artifact/app-signing.mjs';
+import { HAND_MARK } from '../lib/macos-artifact/hand-signing.mjs';
 import { HAND_BUNDLE, appFacts, handInside, handProgram, infoPlist, placeHand, placedHand } from './build-atlas-hand.mjs';
-import { appPrograms, askedForStandIn, shippedHandProblem, standInProblem } from './check-shipped-program.mjs';
+import { appPrograms, askedForStandIn, handMarkProblem, shippedHandProblem, standInProblem } from './check-shipped-program.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (file) => readFileSync(path.join(ROOT, file), 'utf8');
@@ -95,6 +96,16 @@ test('packaging refuses an app that would start the stand-in', (t) => {
   assert.equal(standInProblem(bundle), null);
   writeFileSync(path.join(bundle, 'Resources/deep/stand-in-hand.mjs'), '');
   assert.match(standInProblem(bundle), /never ships/);
+});
+
+test('packaging refuses an app whose mark of the hand is not what the build was asked for', (t) => {
+  const { program } = checkout(t);
+  assert.equal(handMarkProblem(program, MAC, {}), null);
+  assert.match(handMarkProblem(program, MAC, { ATLAS_MAC_HAND: '1' }), /does not carry the mark/);
+  assert.equal(handMarkProblem(program, 'x86_64-pc-windows-msvc', { ATLAS_MAC_HAND: '1' }), null);
+  writeFileSync(program, `\0${HAND_MARK}\0`);
+  assert.equal(handMarkProblem(program, MAC, { ATLAS_MAC_HAND: '1' }), null);
+  for (const env of [{}, { ATLAS_MAC_HAND: '0' }]) assert.match(handMarkProblem(program, MAC, env), /built with the hand/);
 });
 
 test('the inner programs are signed first, each with the hardened runtime and none with --deep', () => {

@@ -28,7 +28,7 @@ pub(crate) const IS_FROM_A_WORKFLOW: bool = option_env!("GITHUB_ACTIONS").is_som
 pub(crate) enum NoPlace {
     /// A release that is not signed to keep the choices out of reach.
     ReleasedWithoutGroup,
-    /// macOS does not say how this Atlas is signed.
+    /// How this Atlas is signed cannot be told, or it is let into another group than its own.
     SignatureNotTold,
 }
 

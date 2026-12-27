@@ -9,13 +9,15 @@
  * the variable that asks for it may be set, nor may the app's program hold its name. `--trial` is for the
  * walk itself, whose app carries that and no helper.
  *
- * Whether the hand is switched on is not asked here: only the signature tells whether such an app may be
- * released (`scripts/lib/macos-artifact/hand-signing.mjs`).
+ * Whether an app with the hand may be released is told by its signature alone. Here the mark in its program,
+ * by which the signing knows it, has to agree with what the build was asked for
+ * (`scripts/lib/macos-artifact/hand-signing.mjs`).
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { hasHand } from '../lib/macos-artifact/hand-signing.mjs';
 import { STAND_IN, appFacts, handProgram, placedHand } from './build-atlas-hand.mjs';
 import { cargoTargetDir, hostProgramTriple, sidecarPath } from './rust-mcp-program.mjs';
 
@@ -49,6 +51,16 @@ export function askedForStandIn(env = process.env) {
   return 'ATLAS_HAND_STAND_IN is set, so this app starts a stand-in for Atlas Hand; unset it and build again';
 }
 
+/** Why the mark of the hand in a program is not what `ATLAS_MAC_HAND` asked for, or null. */
+export function handMarkProblem(program, triple, env = process.env) {
+  if (!triple.endsWith('-apple-darwin')) return null;
+  const isAsked = env.ATLAS_MAC_HAND === '1';
+  if (hasHand(program) === isAsked) return null;
+  return isAsked
+    ? `ATLAS_MAC_HAND is 1, but ${program} does not carry the mark of the hand; build it again`
+    : `${program} was built with the hand, but ATLAS_MAC_HAND is not 1; build it again`;
+}
+
 /** Why a program or a folder holds the stand-in, or null. */
 export function standInProblem(found) {
   if (!existsSync(found)) return null;
@@ -69,13 +81,16 @@ export function appPrograms(root, triple, env = process.env) {
   return places.filter(existsSync);
 }
 
+/** The one that was just compiled, where an earlier build for another target left its own. */
+const newest = (programs) => programs.toSorted((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0];
+
 if (import.meta.main) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
   const triple = process.env.TAURI_ENV_TARGET_TRIPLE || hostProgramTriple();
   const isTrial = process.argv.includes('--trial');
   const problem =
     shippedProgramProblem(root, triple) ??
-    (isTrial ? null : (askedForStandIn() ?? shippedHandProblem(root, triple) ?? appPrograms(root, triple).map(standInProblem).find(Boolean)));
+    (isTrial ? null : (askedForStandIn() ?? shippedHandProblem(root, triple) ?? appPrograms(root, triple).map(standInProblem).find(Boolean) ?? handMarkProblem(newest(appPrograms(root, triple)), triple)));
   if (problem) {
     console.error(`✖ ${problem}`);
     process.exit(1);

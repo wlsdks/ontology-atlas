@@ -1,5 +1,6 @@
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::sync_channel;
 use std::thread;
@@ -13,6 +14,7 @@ use serde_json::{Value, json};
 use turn_door::{AnswersTurn as _, AskedBy, Turn};
 
 use super::*;
+use crate::kept_item::NoItem;
 use crate::planted::{
     Does, PlantedDesk, PlantedHand, PlantedItem, acts, as_asked, changed, installed, locked,
     picked, told,
@@ -61,7 +63,7 @@ fn holds_its_act() -> PlantedHand {
 }
 
 fn again_in(folder: &Path) -> bool {
-    Switch::as_left(Some(folder), None).is_on()
+    Switch::as_left(Some(folder), None, &NoItem).is_on()
 }
 
 /// Of an Atlas whose keychain says Off too.
@@ -73,9 +75,17 @@ fn signed_with(off: &PlantedItem) -> PlantedDesk {
     PlantedDesk::signed_in(folder, &apps, item, off, hand, LONG)
 }
 
+/// The same before the person has picked anything.
+fn unpicked_with(off: &PlantedItem) -> PlantedDesk {
+    let apps = APPS.map(|(id, name)| installed(id, name));
+    let folder = tempfile::tempdir().expect("a folder");
+    let hand = PlantedHand::that(as_asked);
+    PlantedDesk::signed_in(folder, &apps, PlantedItem::default(), off, hand, LONG)
+}
+
 /// What the next Atlas says: on, and whether that is kept.
 fn next(desk: &PlantedDesk, off: &PlantedItem) -> (bool, Option<bool>) {
-    let told = Switch::as_left(Some(&desk.records()), Some(off)).told();
+    let told = Switch::as_left(Some(&desk.records()), Some(off), &desk.item).told();
     (told.is_on, told.is_kept)
 }
 
@@ -88,7 +98,6 @@ fn text(item: &PlantedItem) -> Option<String> {
 fn whoever_removes_the_file_turns_nothing_on_while_the_item_says_off() {
     let off = PlantedItem::default();
     let desk = signed_with(&off);
-    assert_eq!(next(&desk, &off), (true, Some(true)));
     turn_off(&desk);
     assert_eq!(switch(&desk)["isKept"], true);
     let file = Mark::TurnedOff.place_in(&desk.records());
@@ -105,17 +114,91 @@ fn an_item_that_is_not_read_or_not_understood_counts_as_off() {
     off.fails.store(u32::MAX, Ordering::SeqCst);
     assert_eq!(next(&desk, &off), (false, Some(false)));
     off.fails.store(0, Ordering::SeqCst);
-    assert!(next(&desk, &off).0);
     for said in ["", "ON", r#"{"v":2}"#] {
         *locked(&off.text) = Some(said.into());
-        assert_eq!(next(&desk, &off), (false, Some(false)), "{said:?}");
+        assert_eq!(next(&desk, &off), (false, Some(true)), "{said:?}");
     }
+}
+
+/// Item and file are both gone. Only without picks may that be a first start.
+#[test]
+fn a_missing_item_counts_as_off_while_there_are_picks() {
+    let off = PlantedItem::default();
+    let desk = signed_with(&off);
+    assert_eq!(next(&desk, &off), (false, Some(true)));
+    desk.item.fails.store(1, Ordering::SeqCst);
+    assert_eq!(next(&desk, &off), (false, Some(false)));
+    *locked(&desk.item.text) = None;
+    assert_eq!(next(&desk, &off), (true, Some(true)));
+}
+
+#[test]
+fn the_first_pick_writes_on_and_says_so_where_it_is_not_kept() {
+    let mail = picked(&installed("com.apple.mail", "Mail"));
+    for takes_nothing in [false, true] {
+        let off = PlantedItem::default();
+        let desk = unpicked_with(&off);
+        assert_eq!(switch(&desk)["isOn"], true);
+        off.takes_nothing.store(takes_nothing, Ordering::SeqCst);
+        desk.desk.pick(mail.clone()).expect("picked");
+        assert_eq!(switch(&desk)["isOn"], true);
+        assert_eq!(switch(&desk)["isKept"], !takes_nothing);
+        assert_eq!(next(&desk, &off).0, !takes_nothing);
+    }
+    // What says off is not written over by a pick.
+    let off = PlantedItem::default();
+    let desk = unpicked_with(&off);
+    turn_off(&desk);
+    desk.desk.pick(mail.clone()).expect("picked");
+    assert_eq!(text(&off).as_deref(), Some("off"));
+    *locked(&off.text) = None;
+    desk.desk.pick(mail).expect("picked");
+    assert_eq!(text(&off), None);
+}
+
+/// The keychain does not answer.
+#[test]
+fn the_file_says_off_before_the_keychain_has_answered() {
+    let off = PlantedItem::default();
+    let desk = signed_with(&off);
+    let file = Mark::TurnedOff.place_in(&desk.records());
+    let hangs = locked(&off.asks);
+    thread::scope(|scope| {
+        let hangs = hangs;
+        scope.spawn(|| turn_off(&desk));
+        waits_until(|| file.exists());
+        assert_eq!(switch(&desk)["isKept"], json!(null));
+        drop(hangs);
+    });
+    assert_eq!(switch(&desk)["isKept"], true);
+}
+
+/// The item took on, the file stays, and then the item takes nothing more.
+#[test]
+fn a_failed_on_that_leaves_the_item_at_on_is_not_said_to_be_kept_off() {
+    let off = PlantedItem::default();
+    let desk = signed_with(&off);
+    turn_off(&desk);
+    assert_eq!(switch(&desk)["isKept"], true);
+    let takes_nothing = Arc::clone(&off.takes_nothing);
+    let stops_taking = move || takes_nothing.store(true, Ordering::SeqCst);
+    fs::remove_file(Mark::TurnedOff.place_in(&desk.records())).expect("it stood");
+    fs::create_dir_all(Mark::TurnedOff.place_in(&desk.records())).expect("no file to remove");
+    let _slow = FaultRun::under(&desk.records(), 0, Fault::Meanwhile(Box::new(stops_taking)));
+    turn_on(&desk).expect_err("the file stays");
+    assert_eq!(text(&off).as_deref(), Some("on"));
+    let told = switch(&desk);
+    assert_eq!(
+        (&told["isOn"], &told["isKept"]),
+        (&json!(false), &json!(false))
+    );
 }
 
 #[test]
 fn off_is_written_to_each_place_whatever_became_of_the_other() {
     let off = PlantedItem::default();
     let desk = signed_with(&off);
+    assert_eq!(turn_on(&desk), Ok(json!(null)));
     let turn = desk.turn(1);
     let file = Mark::TurnedOff.place_in(&desk.records());
     off.takes_nothing.store(true, Ordering::SeqCst);

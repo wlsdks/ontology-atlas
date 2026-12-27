@@ -50,7 +50,7 @@ uuid = { version = "1", features = ["serde", "v4"] }
 # macOS's own calls, all in `src/system_calls/`; Tauri links each of these crates already.
 [target.'cfg(target_os = "macos")'.dependencies]
 # The login keychain, as in `model-calls`, and for an Atlas signed for it the data protection keychain,
-# whose items no other program reaches.
+# in a group of its own.
 apple-native-keyring-store = { version = "1", features = ["keychain", "protected"] }
 block2 = "0.6"
 objc2 = "0.6"

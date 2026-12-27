@@ -175,6 +175,7 @@ impl KeptItem for PlantedItem {
     }
 
     fn write(&self, text: &str) -> Result<(), NotWritten> {
+        let _answered = locked(&self.asks);
         if self.takes_nothing.load(Ordering::SeqCst) {
             return Err(NotWritten);
         }

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -147,6 +148,19 @@ test("the entitlement, the profile, the team and the name of a signed app have t
     assert.match(signedProblems(signed(changes)).join("\n"), says);
   }
   assert.deepEqual(signedProblems(signed({ isInApp: false, app: { ...app, entitlements: {} }, profile: null })), []);
+});
+
+test("a garbled profile in the secret stops no release by itself", (t) => {
+  const step = read(".github/workflows/release-macos.yml").split("- name: Place the provisioning profile of the hand\n")[1].split("\n\n")[0];
+  const script = step.split("run: |\n")[1].replace(/^ {10}/gm, "");
+  const folder = mkdtempSync(path.join(os.tmpdir(), "atlas-hand-secret-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const env = { ...process.env, RUNNER_TEMP: folder, GITHUB_ENV: path.join(folder, "env"), APPLE_HAND_PROFILE_BASE64: "%%% no base64 %%%" };
+  const done = spawnSync("bash", ["-eo", "pipefail", "-c", script], { env, encoding: "utf8" });
+  assert.equal(done.status, 0, done.stderr);
+  const named = /^ATLAS_HAND_PROFILE=(.+)$/m.exec(readFileSync(env.GITHUB_ENV, "utf8"))[1];
+  assert.deepEqual(handSigning({ isInApp: false, isAdhoc: false, isTrial: false, env: { ATLAS_HAND_PROFILE: named } }), {});
+  assert.throws(() => readProfile(readFileSync(named)), /holds no property list/);
 });
 
 test("an app is read as codesign tells it, with nothing signed", (t) => {

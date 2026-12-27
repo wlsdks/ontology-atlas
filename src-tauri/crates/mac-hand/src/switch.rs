@@ -1,6 +1,6 @@
 //! Whether agents may use the apps of this Mac at all. While it is off no call of an agent reaches the
 //! helper, in this run and after a restart. Off is one file, and in an Atlas that is signed for it also an
-//! item of a keychain no other program reaches: either one says it, so whoever removes the file turns
+//! item of a keychain in a group of Atlas's own: either one says it, so whoever removes the file turns
 //! nothing on. Nothing an agent can call turns it on; a press of the person does.
 
 use std::path::Path;
@@ -35,17 +35,33 @@ pub(crate) enum Asker {
 const SAYS_OFF: &str = "off";
 const SAYS_ON: &str = "on";
 
-/// What the item says of the switch. Only an item that was never written or that says on lets it be on: one
-/// that does not let itself be read, or of a newer Atlas, says off. No other program can take it away.
-fn is_off_in(item: &dyn KeptItem) -> bool {
-    !matches!(
-        item.text().as_ref().map(Option::as_deref),
-        Ok(None | Some(SAYS_ON))
-    )
+/// What the keychain says of the switch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Said {
+    On,
+    Off,
+    /// It counts as off, and may say something else the next time.
+    NotTold,
 }
 
-fn says(item: &dyn KeptItem, what: &str) -> bool {
-    matches!(item.text(), Ok(Some(text)) if text == what)
+/// Without an item it is off, unless there are no picks either: then this is a first start or everything was
+/// lost, and no app may be used before the person picks one. A text of a newer Atlas says off.
+fn said_by(item: &dyn KeptItem, picks: &dyn KeptItem) -> Said {
+    match item.text() {
+        Ok(Some(text)) if text == SAYS_ON => Said::On,
+        Ok(Some(_)) => Said::Off,
+        Ok(None) => match picks.text() {
+            Ok(None) => Said::On,
+            Ok(Some(_)) => Said::Off,
+            Err(_) => Said::NotTold,
+        },
+        Err(_) => Said::NotTold,
+    }
+}
+
+/// On is kept once the item says so when it is read again.
+fn keeps_on_in(item: &dyn KeptItem) -> bool {
+    item.write(SAYS_ON).is_ok() && matches!(item.text(), Ok(Some(text)) if text == SAYS_ON)
 }
 
 #[derive(Debug)]
@@ -97,14 +113,19 @@ pub(crate) fn went_out(on_its_way: Vec<OnItsWay>, word: Option<&ToldOf>) -> Opti
 }
 
 impl Switch {
-    /// As it was left: on only where neither the file nor the item says off. What cannot be told of either
-    /// counts as off.
-    pub(crate) fn as_left(folder: Option<&Path>, item: Option<&dyn KeptItem>) -> Self {
+    /// As it was left: on only where neither the file nor the keychain says off. What cannot be told of
+    /// either counts as off.
+    pub(crate) fn as_left(
+        folder: Option<&Path>,
+        item: Option<&dyn KeptItem>,
+        picks: &dyn KeptItem,
+    ) -> Self {
         let has_no_file =
             folder.is_none_or(|folder| matches!(Mark::TurnedOff.stands_in(folder), Ok(false)));
-        let is_on = has_no_file && item.is_none_or(|item| !is_off_in(item));
+        let said = item.map(|item| said_by(item, picks));
+        let is_on = has_no_file && said.is_none_or(|said| said == Said::On);
         // Off by the file alone, or because nothing could be read, may be on the next time.
-        let is_kept = is_on || item.is_none_or(|item| says(item, SAYS_OFF));
+        let is_kept = is_on || said.is_none_or(|said| said == Said::Off);
         Self {
             told: HandSwitch {
                 is_on,
@@ -291,45 +312,63 @@ impl Desk {
         let _one = self.switching();
         // A press that came after this one has kept its own.
         if self.board().switch.turned == turned {
-            let is_kept = Some(self.keeps_off());
-            let mut board = self.board();
-            if board.switch.told.is_kept != is_kept {
-                board.switch.told.is_kept = is_kept;
-                board.tell_switch();
-            }
+            self.tells_kept(self.keeps_off());
         }
     }
 
-    /// Whether the next Atlas begins with it off. Each of the two is written whatever became of the other.
-    /// Where there is an item it is what counts, since another program can remove the file.
+    /// Whether the next Atlas begins with it off. Each of the two is written whatever became of the other,
+    /// the file first: a keychain that does not answer must not keep it from being written. Where there is an
+    /// item it is what counts, since another program can remove the file.
     fn keeps_off(&self) -> bool {
-        let item = self.parts().off.as_deref();
-        let in_item = item.map(|item| item.write(SAYS_OFF).is_ok());
         let in_file = Mark::TurnedOff.is_put(self.parts().records.as_deref());
         if let Err(error) = &in_file {
             log::warn!("no file says that the hand is off: {error}");
         }
-        in_item.unwrap_or_else(|| in_file.is_ok())
+        let item = self.parts().off.as_deref();
+        item.map_or(in_file.is_ok(), |item| item.write(SAYS_OFF).is_ok())
     }
 
-    /// The item first, and it is read again: the file stands until the item says on.
+    /// The item first: the file stands until the item says on.
     fn keeps_on(&self) -> Result<(), StillOff> {
         let item = self.parts().off.as_deref();
-        let is_on_in = |item: &dyn KeptItem| item.write(SAYS_ON).is_ok() && says(item, SAYS_ON);
         let is_taken = || {
             let taken = Mark::TurnedOff.is_taken(self.parts().records.as_deref());
             taken
                 .inspect_err(|error| log::warn!("the file that says off stays: {error}"))
                 .is_ok()
         };
-        if item.is_none_or(is_on_in) && is_taken() {
+        if item.is_none_or(keeps_on_in) && is_taken() {
             return Ok(());
         }
-        // It is still off, so the item must not say on.
+        // It is still off, so the item must not say on. Where it may, the person is told.
         if let Some(item) = item {
-            let _ = item.write(SAYS_OFF);
+            self.tells_kept(item.write(SAYS_OFF).is_ok());
         }
         Err(StillOff::NotKept)
+    }
+
+    fn tells_kept(&self, is_kept: bool) {
+        let is_kept = Some(is_kept);
+        let mut board = self.board();
+        if board.switch.told.is_kept != is_kept {
+            board.switch.told.is_kept = is_kept;
+            board.tell_switch();
+        }
+    }
+
+    /// The first pick is where the keychain is first told that it is on: with picks and no word of the switch
+    /// the next Atlas begins with it off. Nothing is written over what stands there.
+    pub(crate) fn keeps_on_with_the_picks(&self) {
+        let Some(item) = self.parts().off.as_deref() else {
+            return;
+        };
+        let _one = self.switching();
+        let folder = self.parts().records.as_deref();
+        let has_no_file =
+            folder.is_none_or(|folder| matches!(Mark::TurnedOff.stands_in(folder), Ok(false)));
+        if self.board().switch.is_on() && has_no_file && item.text() == Ok(None) {
+            self.tells_kept(keeps_on_in(item));
+        }
     }
 
     /// `turned` is how often it was turned as the person pressed: one who has turned it off since is not

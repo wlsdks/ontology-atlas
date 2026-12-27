@@ -16,8 +16,8 @@ import { HandFailure } from './HandFailure';
 const KEPT_WITHIN_MS = 3000;
 
 /** While the disk has not answered yet, what was known before stands. */
-function useIsNotKept({ isOn, isKept }: HandState['switch']): boolean {
-  const known = isOn || isKept === true ? false : isKept === false ? true : null;
+function useIsNotKept({ isKept }: HandState['switch']): boolean {
+  const known = isKept === null ? null : !isKept;
   const [isNotKept, setIsNotKept] = useState(known === true);
   if (known !== null && known !== isNotKept) setIsNotKept(known);
   useTimeout(() => setIsNotKept(true), known === null ? { after: KEPT_WITHIN_MS } : null);
@@ -59,10 +59,10 @@ export function MacHandSwitch({ state }: { state: HandState }) {
         {!isNotKept ? null : (
           <SettingsRow
             testId="mac-hand-switch-not-kept"
-            label={t('notKept')}
-            caption={t('notKeptDetail')}
+            label={t(isOn ? 'onNotKept' : 'notKept')}
+            caption={t(isOn ? 'onNotKeptDetail' : 'notKeptDetail')}
             captionTone="warning"
-            control={<Button variant="outline" size="sm" data-testid="mac-hand-keep-off" onClick={() => turn(false)}>{t('turnOffAgain')}</Button>}
+            control={<Button variant="outline" size="sm" data-testid="mac-hand-keep-off" onClick={() => turn(isOn)}>{t('turnOffAgain')}</Button>}
           />
         )}
       </SettingsGroup>
