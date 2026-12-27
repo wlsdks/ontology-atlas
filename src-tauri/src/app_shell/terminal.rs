@@ -166,13 +166,6 @@ mod tests {
             "terminal-not-started: no pty left"
         );
     }
-
-    #[cfg(not(unix))]
-    #[test]
-    fn another_system_says_that_it_runs_none() {
-        let refused = Terminals::default().list().map_err(told);
-        assert_eq!(refused.unwrap_err(), "terminal-not-supported");
-    }
 }
 
 #[cfg(test)]

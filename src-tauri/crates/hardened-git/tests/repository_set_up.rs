@@ -60,6 +60,7 @@ impl Planted {
                 branch: name,
                 timeout: PATIENCE,
                 stop,
+                on_spawn: None,
                 end_group: &|git| {
                     let _ = std::process::Command::new("kill")
                         .args(["-KILL", "--", &format!("-{}", git.id())])

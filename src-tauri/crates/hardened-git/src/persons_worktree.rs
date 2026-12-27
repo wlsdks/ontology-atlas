@@ -19,7 +19,8 @@ use crate::environment::git_env;
 use crate::program::git_program;
 use crate::purpose::MayChange;
 use crate::runner::{
-    GitInvocation, GitOutput, GitRunError, Heard, Printed, hide_console, watch_over,
+    GitInvocation, GitOutput, GitRunError, Heard, Printed, ResumeSuspended, hide_console,
+    watch_over,
 };
 
 pub struct PersonsWorktree<'a> {
@@ -36,6 +37,8 @@ pub struct PersonsWorktree<'a> {
     pub stop: &'a dyn Fn() -> bool,
     /// As [`GitInvocation::end_group`].
     pub end_group: &'a dyn Fn(&mut Child),
+    /// As [`GitInvocation::on_spawn`].
+    pub on_spawn: Option<ResumeSuspended<'a>>,
     pub heard: Heard,
     /// The environment to start from.
     pub environment: Vec<(OsString, OsString)>,
@@ -59,6 +62,7 @@ pub fn add_persons_worktree(
     let mut bounds = GitInvocation::new(new.repository, &[]);
     bounds.stop = Some(new.stop);
     bounds.end_group = Some(new.end_group);
+    bounds.on_spawn = new.on_spawn;
     watch_over(command, &bounds, &Printed::To(new.heard), deadline)
 }
 

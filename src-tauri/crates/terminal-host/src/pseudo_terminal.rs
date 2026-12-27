@@ -25,6 +25,10 @@ pub(crate) struct AtlasSide {
 
 impl AtlasSide {
     /// The program the terminal was opened for heads it until its end.
+    #[expect(
+        clippy::unused_self,
+        reason = "on Windows the program in front has a tree of its own"
+    )]
     pub(crate) const fn root(&self, opened_for: ProcessKey) -> ProcessKey {
         opened_for
     }

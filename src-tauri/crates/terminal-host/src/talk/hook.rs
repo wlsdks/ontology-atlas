@@ -136,6 +136,7 @@ pub(super) fn hooks(
     Some(program.hooks(&line, judged))
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 #[path = "hook_tests.rs"]
 mod tests;

@@ -288,5 +288,6 @@ fn limit(used: &str, resets_at: &str, read_at: SystemTime) -> Option<Limit> {
     (is_a_window && (0.0..=1000.0).contains(&percent)).then_some(Limit { percent, resets_at })
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 mod tests;

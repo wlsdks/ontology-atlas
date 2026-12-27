@@ -735,5 +735,6 @@ fn end_these(terminals: &[Arc<Terminal>]) -> Option<usize> {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 mod tests;

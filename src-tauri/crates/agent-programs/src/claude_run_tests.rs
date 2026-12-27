@@ -216,3 +216,32 @@ fn a_run_that_needs_a_sandbox_runs_nothing_outside_it_and_hides_every_secret_fro
     let usual = follows_the_person(&AddedRules::default());
     assert!(usual.get("sandbox").is_none());
 }
+
+#[test]
+fn a_folder_of_windows_is_named_as_claude_code_matches_it() {
+    let named = with_the_drive_as_a_folder;
+    for (folder, name) in [
+        (r"C:\Users\민 수\code", "/c/Users/민 수/code"),
+        (r"\\?\D:\work", "/d/work"),
+        ("C:/work", "/c/work"),
+    ] {
+        assert_eq!(named(folder).as_deref(), Some(name));
+    }
+    for unnamed in [
+        r"\\server\share\work",
+        r"\\?\UNC\server\share",
+        r"C:work",
+        "work",
+    ] {
+        assert_eq!(named(unnamed), None, "{unnamed}");
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn what_is_refused_below_a_folder_of_windows_is_refused_by_its_drive() {
+    let refused = refuses_to_read_below(Path::new(r"C:\Users\me\a [draft]"));
+    assert_eq!(refused.as_deref(), Some("Read(//c/Users/me/a [draft]/**)"));
+    let held = below("Edit", Path::new(r"\\?\C:\Users\me\code"));
+    assert_eq!(held.as_deref(), Some("Edit(//c/Users/me/code/**)"));
+}

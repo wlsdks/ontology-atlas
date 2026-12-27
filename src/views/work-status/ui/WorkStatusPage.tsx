@@ -196,8 +196,7 @@ function StartedTasks({ unusable, isWhereArrived, onChooseFolder, ...read }: Pic
 
 /** The system whose missing reads leave this tab with nothing to draw but that fact. */
 function unreadHere({ platform, address: { tab } }: Monitor): 'windows' | 'linux' | null {
-  if (platform === 'windows') return tab === 'worktrees' ? null : 'windows';
-  return platform === 'linux' && (tab === 'timeline' || tab === 'resources') ? 'linux' : null;
+  return platform !== 'macos' && (tab === 'timeline' || tab === 'resources') ? platform : null;
 }
 
 /** How old the board is, said while later reads of it are late or come without the processes. */
@@ -221,8 +220,7 @@ function MonitorScreen({ comparedRoot, readAtMs, isStopped, isChosenHere, isWher
   useEffect(() => forgetPorts, []);
   const running = sessions.filter(session => session.endedAtMs === null).length;
   const unread = unreadHere(monitor);
-  const startsWork = monitor.platform !== 'windows';
-  const isWork = tab === 'sessions' && startsWork;
+  const isWork = tab === 'sessions';
   // Only the repository Harness reads has a Conflicts tab to open, and only the tabs say what collides: Work
   // shows none of it, and comparing runs Git in every changed worktree. This screen's own watch says when again.
   const conflicts = useHarnessConflicts(isWork ? null : comparedRoot, readAtMs).count ?? 0;
@@ -245,8 +243,8 @@ function MonitorScreen({ comparedRoot, readAtMs, isStopped, isChosenHere, isWher
     >
       <PageHeaderBar
         frame="panes"
-        title={startsWork ? t('startWork.computer') : t('title')}
-        parent={startsWork ? { label: t('startWork.screen'), testId: 'monitor-to-work', onOpen: () => monitor.go.openTab('sessions') } : undefined}
+        title={t('startWork.computer')}
+        parent={{ label: t('startWork.screen'), testId: 'monitor-to-work', onOpen: () => monitor.go.openTab('sessions') }}
         meta={heldSinceMs === null ? chooseButton : <>{chooseButton}<BoardAge sinceMs={heldSinceMs} nowMs={monitor.nowMs} /></>}
         tabsTestId="monitor-tabs"
         tabs={(
@@ -260,7 +258,7 @@ function MonitorScreen({ comparedRoot, readAtMs, isStopped, isChosenHere, isWher
                 const next = TABS.find(candidate => candidate === key);
                 if (next) monitor.go.openTab(next);
               }}
-              items={(startsWork ? COMPUTER_TABS : TABS).map(key => ({
+              items={COMPUTER_TABS.map(key => ({
                 key,
                 label: t(`tab.${key}`),
                 testId: `monitor-tab-${key}`,

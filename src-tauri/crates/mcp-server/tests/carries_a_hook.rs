@@ -1,5 +1,12 @@
 //! Started for a hook, the program is the relay and nothing of the server: it answers no request.
 
+#![expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    clippy::unwrap_used,
+    reason = "it starts the program itself and looks at what that left on the disk"
+)]
+
 use std::io::Write as _;
 use std::process::{Command, Stdio};
 
