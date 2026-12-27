@@ -269,7 +269,7 @@ impl Runner {
         self.gone_at = Some(at);
         self.queued.clear();
         self.steps.clear();
-        self.end_of_those_stopped(at);
+        self.end_of_those_left(at);
         self.withdraw(|_| true);
         if let Some(turn) = self.turns.back_mut().filter(|turn| turn.over.is_none()) {
             turn.over = Some(Over { at, reads: None });
@@ -354,11 +354,9 @@ impl Runner {
     }
 
     /// What goes on after its turn ends with the program.
-    fn end_of_those_stopped(&mut self, at: SaidAt) {
+    fn end_of_those_left(&mut self, at: SaidAt) {
         for left in std::mem::take(&mut self.run_on) {
-            if left.is_stopped {
-                self.say_the_end(at, left.id, left.turn, StepState::Stopped, None);
-            }
+            self.say_the_end(at, left.id, left.turn, StepState::Stopped, None);
         }
     }
 

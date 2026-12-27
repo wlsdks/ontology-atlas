@@ -22,9 +22,9 @@ interface TranscriptRowsProps {
   markdownComponents: Components;
   noticeActions: NoticeActions | null;
   liveToolIds: ReadonlySet<string>;
-  /** The turn has gone silent: its open rows keep their words and hold still. */
   /** Open calls of turns that are over, whose commands still run. */
   leftToolIds: ReadonlySet<string>;
+  /** The turn has gone silent: its open rows keep their words and hold still. */
   silent: boolean;
   awaitingToolId: string | null;
   declinedToolIds: ReadonlySet<string>;

@@ -65,6 +65,20 @@ impl Kept {
         self.response(&json!({ "type": "function_call_output", "call_id": id, "output": output }))
     }
 
+    fn runs_a_script(self, id: &str, script: &str) -> Self {
+        self.response(&json!({
+            "type": "custom_tool_call", "id": format!("ctc_{id}"), "status": "completed",
+            "call_id": id, "name": "exec", "input": script,
+        }))
+    }
+
+    fn script_gave_back(self, id: &str, text: &str) -> Self {
+        let output = json!([{ "type": "input_text", "text": text }]);
+        self.response(
+            &json!({ "type": "custom_tool_call_output", "call_id": id, "output": output }),
+        )
+    }
+
     fn command_over(self, turn: &str, id: &str, command: &str, status: &str) -> Self {
         self.item(
             turn,
@@ -232,8 +246,9 @@ fn a_command_that_outlived_its_turn_stands_in_it_with_what_became_of_it() {
         "Bash vite Runs false",
         "agent: It runs.",
         "Whole",
+        "Stopped: ",
     ];
-    assert_eq!(left.told().0, lines);
+    assert_eq!(left.told().0, lines, "it went with its program");
 
     let never_ran = Kept::new()
         .person("t1", "Look")
@@ -255,6 +270,75 @@ fn a_command_that_outlived_its_turn_stands_in_it_with_what_became_of_it() {
         .event(&json!({ "type": "thread_rolled_back", "num_turns": 1 }))
         .told();
     assert_eq!(went_back.0, Vec::<String>::new());
+}
+
+#[test]
+fn a_command_of_a_script_stands_once_whether_its_end_is_kept_or_not() {
+    let script = r#"const r = await tools.exec_command({cmd:"sleep 90",workdir:"/work"});
+text(r.output);
+if (r.session_id) text((await tools.write_stdin({session_id:r.session_id})).output);
+"#;
+    let begun = Kept::new().person("t1", "Wait").runs_a_script("c1", script);
+    let begun = |then: fn(Kept) -> Kept| then(Kept(begun.0.clone())).told().0;
+    let row = "Bash sleep 90 Runs false";
+    let stopped = |kept: Kept| {
+        kept.script_gave_back("c1", "aborted by user after 2.1s")
+            .stopped("t1")
+    };
+    assert_eq!(
+        begun(stopped),
+        ["person: Wait", row, "Stopped", "Stopped: "]
+    );
+    let over_later = begun(|kept| {
+        kept.script_gave_back("c1", "aborted by user after 2.1s")
+            .stopped("t1")
+            .person("t2", "And?")
+            .command_over("t1", "exec-9", "sleep 90", "completed")
+            .over("t2")
+    });
+    let lines = [
+        "person: Wait",
+        row,
+        "Stopped",
+        "person: And?",
+        "Done: ",
+        "Whole",
+    ];
+    assert_eq!(over_later, lines);
+    let over = begun(|kept| {
+        kept.command_over("t1", "exec-9", "sleep 90", "completed")
+            .script_gave_back("c1", "Script completed\nWall time 1.0 seconds")
+            .over("t1")
+    });
+    assert_eq!(over, ["person: Wait", row, "Done: ", "Whole"]);
+    for refused in [
+        "Script failed\nWall time 0.1 seconds",
+        "Command blocked by PreToolUse hook: No.",
+    ] {
+        let kept = Kept::new()
+            .person("t1", "Wait")
+            .runs_a_script("c1", script)
+            .script_gave_back("c1", refused)
+            .over("t1");
+        assert_eq!(kept.told().0, ["person: Wait", "Whole"], "{refused}");
+    }
+    let two = Kept::new()
+        .person("t1", "Both")
+        .runs_a_script(
+            "c1",
+            r#"await tools.exec_command({cmd:"ls"}); await tools.exec_command({cmd:"vite"});"#,
+        )
+        .command_over("t1", "exec-1", "ls", "completed")
+        .stopped("t1");
+    let lines = [
+        "person: Both",
+        "Bash vite Runs false",
+        "Bash ls Runs false",
+        "Done: ",
+        "Stopped",
+        "Stopped: ",
+    ];
+    assert_eq!(two.told().0, lines);
 }
 
 #[test]

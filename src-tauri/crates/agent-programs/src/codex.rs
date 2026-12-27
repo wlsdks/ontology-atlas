@@ -10,8 +10,10 @@ mod kept;
 mod patch;
 mod record;
 mod report;
+mod script;
 mod step;
 mod toml_words;
+mod unended;
 
 pub use calls::CallsOfCodex;
 pub use handed::{address_may_be_seen, command_may_be_seen};

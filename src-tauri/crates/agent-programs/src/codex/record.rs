@@ -14,6 +14,7 @@ use serde_json::{Map, Value};
 
 use super::kept::{Call, Holds, Line, read};
 use super::step::{is_tool_of, step, wanted};
+use super::unended::{Name, Unended};
 
 const PART: Part = Part {
     number: 0,
@@ -98,6 +99,7 @@ impl FollowsRecord for Following {
             | Holds::Begins { .. }
             | Holds::WentBack { .. }
             | Holds::CommandBegins { .. }
+            | Holds::ScriptBegins { .. }
             | Holds::Answered { .. } => return None,
         };
         Some((at, report))
@@ -136,6 +138,7 @@ pub(super) fn said_before(record: &Record<'_>) -> Vec<Heard> {
 /// Whose end the file does not say, as Codex writes of a command only once it is over.
 struct Begun {
     id: String,
+    names: Vec<Name>,
     command: String,
     at: SaidAt,
 }
@@ -150,8 +153,8 @@ struct LeftBehind {
 
 struct Telling<'a> {
     record: &'a Record<'a>,
-    begun: Vec<Begun>,
-    left: Vec<LeftBehind>,
+    begun: Unended<Begun>,
+    left: Unended<LeftBehind>,
     /// By their number.
     turns: BTreeMap<usize, Vec<Heard>>,
     open: Option<ItemKey>,
@@ -164,8 +167,8 @@ impl<'a> Telling<'a> {
     fn new(record: &'a Record<'a>) -> Self {
         Self {
             record,
-            begun: Vec::new(),
-            left: Vec::new(),
+            begun: Unended::new(),
+            left: Unended::new(),
             turns: BTreeMap::new(),
             open: None,
             began: 0,
@@ -219,20 +222,39 @@ impl<'a> Telling<'a> {
             }
             Holds::Call(call) => self.call(*call),
             Holds::CommandBegins { id, command } => {
-                let at = self.at;
-                self.begun.push(Begun { id, command, at });
+                let names = vec![Name::Call(id.clone())];
+                self.begin(id, names, command);
             }
-            Holds::Answered { id } => self.begun.retain(|one| one.id != id),
+            Holds::ScriptBegins { id, commands } => {
+                for (number, command) in commands.into_iter().enumerate() {
+                    let names = vec![Name::Call(id.clone()), Name::of_a_command(&command)];
+                    self.begin(format!("{id}-{number}"), names, command);
+                }
+            }
+            Holds::Answered { id } => {
+                let call = Name::Call(id);
+                while self.begun.take(&call).is_some() {}
+            }
             Holds::TurnOver { how, .. } => self.end_turn(Some(how)),
             Holds::WentBack { turns } => {
                 self.end_turn(None);
-                for _ in 0..turns {
-                    // One of which only the end is known said more than stands here.
-                    self.is_whole &= self.turns.pop_last().is_some();
+                // One of which only the end is known said more than stands here.
+                self.is_whole &= turns <= self.turns.len();
+                for _ in 0..turns.min(self.turns.len()) {
+                    self.turns.pop_last();
                 }
-                self.left.retain(|one| self.turns.contains_key(&one.began));
             }
         }
+    }
+
+    fn begin(&mut self, id: String, names: Vec<Name>, command: String) {
+        let begun = Begun {
+            id,
+            names: names.clone(),
+            command,
+            at: self.at,
+        };
+        self.begun.hold(names, begun);
     }
 
     fn key(&self, of: &str) -> ItemKey {
@@ -253,13 +275,16 @@ impl<'a> Telling<'a> {
     }
 
     fn end_turn(&mut self, how: Option<Ended>) {
-        let begun = std::mem::take(&mut self.begun);
+        let begun = self.begun.take_all();
         let Some(turn) = self.open.take() else {
             return;
         };
         for one in begun {
             self.leave_behind(one, &turn, how == Some(Ended::Stopped));
         }
+        // Each stands where it began, behind what was said by then.
+        let said = self.turns.entry(self.began).or_default();
+        said.sort_by_key(|heard| heard.at);
         self.say(Said::Rests {
             turn,
             how: how.unwrap_or(Ended::NotTold),
@@ -283,21 +308,20 @@ impl<'a> Telling<'a> {
                 detail: given,
             },
         };
-        let said = self.turns.entry(began).or_default();
-        let place = said.partition_point(|before| before.at <= one.at);
-        said.insert(place, heard);
-        self.left.push(LeftBehind {
+        self.turns.entry(began).or_default().push(heard);
+        let left = LeftBehind {
             id,
             turn: turn.clone(),
             began,
             is_stopped,
-        });
+        };
+        self.left.hold(one.names, left);
     }
 
-    /// The program is gone, and what the person had stopped with it. Of another nobody knows how it ended.
+    /// The program that ran them is gone, and they with it.
     fn end_of_those_left(&mut self) {
-        for one in std::mem::take(&mut self.left) {
-            if one.is_stopped {
+        for one in self.left.take_all() {
+            if self.turns.contains_key(&one.began) {
                 let nothing = StepDetail::default();
                 self.say_step(&one.id, &one.turn, None, StepState::Stopped, nothing);
             }
@@ -336,19 +360,35 @@ impl<'a> Telling<'a> {
         });
     }
 
+    /// Whether that call ends one that its turn left behind. One that began in this turn is known no longer.
+    fn end_of_a_left(&mut self, call: &Call) -> Option<LeftBehind> {
+        let command = call.input.get("command").and_then(Value::as_str);
+        let command = command.filter(|_| call.tool == "Bash");
+        let names = [
+            Some(Name::Call(call.id.clone())),
+            command.map(Name::of_a_command),
+        ];
+        for name in names.iter().flatten() {
+            if self.begun.take(name).is_some() {
+                return None;
+            }
+            if let Some(left) = self.left.take(name) {
+                return self.turns.contains_key(&left.began).then_some(left);
+            }
+        }
+        None
+    }
+
     fn call(&mut self, call: Call) {
-        self.begun.retain(|one| one.id != call.id);
+        let left = self.end_of_a_left(&call);
         let of = ItemKey::new(call.id);
         let returned = StepDetail {
             given: None,
             returned: call.returned,
         };
-        if let Some(place) = self.left.iter().position(|one| one.id == of) {
-            let LeftBehind {
-                turn, is_stopped, ..
-            } = self.left.remove(place);
-            let state = call.state.after_a_stop(is_stopped);
-            return self.say_step(&of, &turn, None, state, returned);
+        if let Some(left) = left {
+            let state = call.state.after_a_stop(left.is_stopped);
+            return self.say_step(&left.id, &left.turn, None, state, returned);
         }
         let turn = self.turn();
         let (what, given) = self.given(&call.tool, &call.input);

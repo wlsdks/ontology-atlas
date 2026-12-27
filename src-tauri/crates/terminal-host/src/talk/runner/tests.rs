@@ -495,6 +495,23 @@ fn a_command_that_codex_leaves_at_a_stop_is_stopped_only_once_it_is_over() {
 }
 
 #[test]
+fn a_command_that_a_whole_turn_left_is_stopped_with_its_program() {
+    let mut scene = Scene::play(&[(0, Hook(prompt("Serve")))]);
+    let serves = json!({ "command": "vite" });
+    scene.happens(1, &Hook(tool("PreToolUse", "u1", "Bash", &serves)));
+    let over = Report::TurnOver {
+        turn: None,
+        how: Ended::Whole,
+    };
+    scene.runner.hear(at(90), over);
+    scene.follow();
+    assert_eq!(state_of(&scene, "u1"), StepState::Runs);
+    scene.runner.gone(at(91));
+    scene.follow();
+    assert_eq!(state_of(&scene, "u1"), StepState::Stopped);
+}
+
+#[test]
 fn a_helper_asks_in_the_terminal_alone_and_goes_on_after_the_turn() {
     let mut scene = Scene::play(&in_order()[..4]);
     let mut happens = |second: usize, report: Value| scene.happens(second, &Happens::Hook(report));
