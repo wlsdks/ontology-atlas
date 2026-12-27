@@ -181,6 +181,6 @@ it('asks anew what Start would make once a setting of the project changed over i
 });
 
 it('names no branch while nothing is written, where the kept folder is gone', () => {
-  draw({ text: '', preview: { is: 'refused', why: { is: 'placeUnusable', folder: '/gone' } }, branchElsewhere: 'feat/work-1' });
+  draw({ text: '', preview: { is: 'refused', why: { is: 'placeUnusable', folder: '/gone', inside: null } }, branchElsewhere: 'feat/work-1' });
   expect(screen.getByTestId('work-box-branch-name')).toBeEmptyDOMElement();
 });
