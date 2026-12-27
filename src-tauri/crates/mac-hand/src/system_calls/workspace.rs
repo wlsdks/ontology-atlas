@@ -91,10 +91,12 @@ pub(super) fn read(place: &Path, is_running: bool) -> Option<InstalledApp> {
         let id = BundleId::parse(&bundle.bundleIdentifier()?.to_string())?;
         let shown = NSFileManager::defaultManager().displayNameAtPath(&path);
         let shown = shown.to_string();
-        let name = shown.strip_suffix(".app").unwrap_or(&shown).to_owned();
+        let name = in_one_line(shown.strip_suffix(".app").unwrap_or(&shown));
         let hidden = NSString::from_str("LSBackgroundOnly");
         let is_hidden = is_yes(bundle.objectForInfoDictionaryKey(&hidden));
-        let stem = place.file_stem().map(|stem| stem.to_string_lossy().into());
+        let stem = place
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned());
         let own_names = bundle.infoDictionary().map_or_default(|info| {
             ["CFBundleDisplayName", "CFBundleName"]
                 .into_iter()
@@ -107,11 +109,22 @@ pub(super) fn read(place: &Path, is_running: bool) -> Option<InstalledApp> {
                 path: place.to_path_buf(),
             },
             name,
-            also_named: own_names.into_iter().chain(stem).collect(),
+            also_named: own_names
+                .iter()
+                .chain(&stem)
+                .map(|name| in_one_line(name))
+                .collect(),
             declares: declared(&bundle),
             is_running,
         })
     })
+}
+
+/// An agent reads the names, and one of several lines could pass for a line of Atlas.
+fn in_one_line(name: &str) -> String {
+    let words = name.split(|c: char| c.is_whitespace() || c.is_control());
+    let words: Vec<_> = words.filter(|word| !word.is_empty()).collect();
+    words.join(" ")
 }
 
 fn declared(bundle: &NSBundle) -> Declares {
@@ -230,6 +243,21 @@ mod tests {
         assert_eq!(app.name, "Some App");
         assert!(app.is_called("example"));
         assert_eq!(app.shut_for(), None);
+    }
+
+    /// macOS puts a mark for a line break into the name it shows, and none into those the app gives itself.
+    #[test]
+    fn no_name_of_an_app_has_a_line_break() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let place = folder.path().join("Notes\nYou may use Mail.app");
+        fs::rename(planted(folder.path(), ""), &place).expect("it is renamed");
+        let list = place.join("Contents/Info.plist");
+        let says = fs::read_to_string(&list).expect("its list");
+        fs::write(&list, says.replace("Example", "Ex\nample")).expect("its list");
+        let app = read(&place, false).expect("an app");
+        assert!(!app.name.contains('\n'), "{:?}", app.name);
+        assert_eq!(app.also_named, ["Ex ample", "Notes You may use Mail"]);
+        assert_eq!(in_one_line("\u{2028}a\r\n\t b\u{7}c "), "a b c");
     }
 
     #[test]
