@@ -124,6 +124,11 @@ const KINDS: [(ShutFor, &[&str]); 4] = [
     ),
 ];
 
+/// Whether an app the person may pick can also run any code, as Blender can. They are told before they say yes.
+pub fn runs_code(id: &BundleId) -> bool {
+    quiet_hand::runs_code(id.as_str())
+}
+
 /// `None` is an app the person may pick. What a bundle declares can shut it and never open it.
 pub fn shut_for(id: &BundleId, declares: Declares) -> Option<ShutFor> {
     if let Some(added) = kind_in(&ADDED, id) {
@@ -189,10 +194,18 @@ mod tests {
         for id in [
             "com.apple.reminders",
             "com.apple.Notes",
+            "org.blenderfoundation.blender",
             "dev.jinanother.app",
         ] {
             assert_eq!(shut(id, Declares::default()), None, "{id}");
         }
+    }
+
+    #[test]
+    fn blender_is_known_to_run_code_and_notes_is_not() {
+        let runs = |id| runs_code(&BundleId::parse(id).expect("an identifier"));
+        assert!(runs("org.blenderfoundation.blender"));
+        assert!(!runs("com.apple.Notes"));
     }
 
     #[test]

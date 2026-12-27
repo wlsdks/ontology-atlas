@@ -88,6 +88,8 @@ pub(crate) struct HandAsk {
     /// The place of an app neither Apple nor a Developer ID has signed. Its name is then anybody's word, so
     /// the page shows its identifier and this. `null` for one with a known signer.
     pub(crate) unknown_signer_place: Option<String>,
+    /// The app can run any code, so an agent in it could do whatever the person can.
+    pub(crate) runs_code: bool,
     pub(crate) asked_at: Moment,
     /// Another app was read in this turn.
     pub(crate) also_read: Option<AppName>,

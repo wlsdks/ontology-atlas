@@ -47,7 +47,11 @@ export type AppRow = { id: AppId, name: string, isPicked: boolean,
 /**
  * Why it cannot be picked. `null` for an app that can.
  */
-shutFor: ShutFor | null, };
+shutFor: ShutFor | null,
+/**
+ * It can be picked, and can run any code.
+ */
+runsCode: boolean, };
 
 /**
  * The apps of this computer whose name has what the person looks for.
@@ -103,7 +107,11 @@ export type HandAsk = { id: HandAskId, conversation: HandConversation, app: AppN
  * The place of an app neither Apple nor a Developer ID has signed. Its name is then anybody's word, so
  * the page shows its identifier and this. `null` for one with a known signer.
  */
-unknownSignerPlace: string | null, askedAt: Moment,
+unknownSignerPlace: string | null,
+/**
+ * The app can run any code, so an agent in it could do whatever the person can.
+ */
+runsCode: boolean, askedAt: Moment,
 /**
  * Another app was read in this turn.
  */

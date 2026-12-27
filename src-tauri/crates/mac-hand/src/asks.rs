@@ -4,6 +4,7 @@ use uuid::Uuid;
 
 use crate::conversation::{AlsoRead, Refused};
 use crate::state::{AppId, AppName, HandAsk, HandAskId, HandConversation, moment};
+use hand_rules::shut::runs_code;
 
 /// A question that waits for the person. It stays when the call that asked has stopped waiting, and the
 /// next call of the same conversation joins it.
@@ -37,6 +38,7 @@ impl Ask {
             agent: agent_on(self.of.road).to_owned(),
             unknown_signer_place: (!self.has_known_signer)
                 .then(|| self.app.path.to_string_lossy().into_owned()),
+            runs_code: runs_code(&self.app.id),
             asked_at: moment(self.asked_ms),
             also_read: self.also_read.as_ref().map(|read| read.last.clone()),
         }

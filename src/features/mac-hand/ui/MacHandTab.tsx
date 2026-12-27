@@ -198,7 +198,7 @@ function ToPick({ app, hand, isFirstShut }: { app: AppRow; hand: Press; isFirstS
   if (app.shutFor !== null) return <Cell app={app} detail={t(`shut.${app.shutFor}`)} isRowStart={isFirstShut} />;
   const key = `add:${app.id}`;
   return (
-    <Cell app={app} detail={null}>
+    <Cell app={app} detail={app.runsCode ? t('runsCode') : null}>
       {/* The whole cell answers the press. */}
       <button type="button" className={cn(CELL_PRESS, 'after:absolute after:inset-0')} data-testid={`mac-hand-add-${app.id}`} aria-label={t('addNamed', { app: spelledOutInProse(app.name) })} disabled={hand.pressing === key} onClick={() => void hand.press(key, () => offerAndPress('hand_pick', { id: app.id }))}>
         <Plus aria-hidden size={ICON_SIZE.md} />

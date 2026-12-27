@@ -28,7 +28,7 @@ export function MacHandAsk({ ask, onAnswered }: { ask: HandAsk; onAnswered: (ans
   const inSentence = useAppInSentence();
   const titleId = useId();
   const { press, pressing, failure } = useHandPress();
-  const { app, agent, alsoRead, unknownSignerPlace } = ask;
+  const { app, agent, alsoRead, unknownSignerPlace, runsCode } = ask;
   const said = inSentence(app);
   const read = alsoRead && inSentence(alsoRead);
   const answers = alsoRead ? ANSWERS_ACROSS_APPS : ANSWERS;
@@ -59,6 +59,7 @@ export function MacHandAsk({ ask, onAnswered }: { ask: HandAsk; onAnswered: (ans
         {unknownSignerPlace === null ? null : (
           <li data-testid="mac-hand-ask-unknown-signer" className="wrap-anywhere text-[color:var(--color-text-primary)]">{t('ask.unknownSigner', { id: spelledOut(app.id), place: spelledOut(unknownSignerPlace) })}</li>
         )}
+        {runsCode && !read ? <li data-testid="mac-hand-ask-runs-code" className="text-[color:var(--color-text-primary)]">{t('ask.runsCode')}</li> : null}
         {read ? (
           <li>{t('ask.also.carries', { app: said.app, read: read.app, josa: said.direction })}</li>
         ) : (

@@ -15,8 +15,8 @@ beforeEach(() => void runtime.invoke.mockImplementation(invokeOf({ hand_app_icon
 afterEach(cleanup);
 
 /** Once the letter that stands for the icon is there, nothing is still on its way. */
-async function shows(unknownSignerPlace: string | null) {
-  const ask: HandAsk = { id: 'a1', conversation: 'c1', app: { id: 'com.example.notes', name: 'Notes' }, agent: 'Claude Agent', unknownSignerPlace, askedAt: '2026-12-27T00:00:00.000Z', alsoRead: null };
+async function shows(unknownSignerPlace: string | null, runsCode = false) {
+  const ask: HandAsk = { id: 'a1', conversation: 'c1', app: { id: 'com.example.notes', name: 'Notes' }, agent: 'Claude Agent', unknownSignerPlace, runsCode, askedAt: '2026-12-27T00:00:00.000Z', alsoRead: null };
   render(
     <IntlProvider locale="en" timeZone="UTC" messages={{ macHandTalk, failures }}>
       <MacHandAsk ask={ask} onAnswered={() => undefined} />
@@ -30,4 +30,12 @@ it('names the identifier and the place of an app whose maker nobody vouches for,
   expect((await shows('/Users/a/Applications/Notes.app'))?.textContent).toContain('com.example.notes, /Users/a/Applications/Notes.app');
   cleanup();
   expect(await shows(null)).toBeNull();
+});
+
+it('says of an app that can run any code what a yes gives away, and of no other', async () => {
+  await shows(null, true);
+  expect(screen.getByTestId('mac-hand-ask-runs-code').textContent).toBe(macHandTalk.ask.runsCode);
+  cleanup();
+  await shows(null);
+  expect(screen.queryByTestId('mac-hand-ask-runs-code')).toBeNull();
 });

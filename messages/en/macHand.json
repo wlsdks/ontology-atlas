@@ -44,6 +44,7 @@
     "waits-for-front": "Waited while you used the app",
     "permission-off": "Was switched off in macOS"
   },
+  "runsCode": "This app can also run commands.",
   "shut": {
     "terminal": "There an agent could run any command or control another device.",
     "editor": "A code editor can also run commands.",

@@ -1,4 +1,5 @@
 use atlas_contract::{Count, wire};
+use hand_rules::shut::runs_code;
 
 use crate::picks::Picks;
 use crate::state::{AppId, ShutFor};
@@ -15,6 +16,8 @@ pub(crate) struct AppRow {
     is_picked: bool,
     /// Why it cannot be picked. `null` for an app that can.
     shut_for: Option<ShutFor>,
+    /// It can be picked, and can run any code.
+    runs_code: bool,
 }
 
 /// The apps of this computer whose name has what the person looks for.
@@ -40,6 +43,7 @@ pub(crate) fn apps_found(installed: &[InstalledApp], find: &str, picks: &Picks) 
         name: app.name.clone(),
         is_picked: picks.has(&app.copy),
         shut_for: app.shut_for().map(ShutFor::from),
+        runs_code: runs_code(&app.copy.id),
     };
     let (open, others): (Vec<_>, Vec<_>) = those.into_iter().partition(|app| app.is_running);
     let more = others.len().saturating_sub(MOST_OTHERS);
@@ -73,14 +77,19 @@ mod tests {
             reminders,
             installed("com.apple.Terminal", "Terminal"),
             installed("com.apple.Notes", "Notes"),
+            installed("org.blenderfoundation.blender", "Blender"),
         ];
         let all = apps_found(&apps, " ", &picks);
         assert!(all.open[0].is_picked);
         let others = all
             .others
             .iter()
-            .map(|row| (row.name.as_str(), row.shut_for));
-        let expected = [("Notes", None), ("Terminal", Some(ShutFor::Terminal))];
+            .map(|row| (row.name.as_str(), row.shut_for, row.runs_code));
+        let expected = [
+            ("Blender", None, true),
+            ("Notes", None, false),
+            ("Terminal", Some(ShutFor::Terminal), false),
+        ];
         assert_eq!(others.collect::<Vec<_>>(), expected);
 
         assert_eq!(apps_found(&apps, "note", &picks).others.len(), 1);

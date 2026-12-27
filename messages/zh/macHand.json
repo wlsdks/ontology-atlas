@@ -44,6 +44,7 @@
     "waits-for-front": "你在使用应用，所以等待了",
     "permission-off": "当时已在 macOS 中关闭"
   },
+  "runsCode": "这个应用也能运行命令。",
   "shut": {
     "terminal": "在那里，可以运行任何命令，或操作其他设备。",
     "editor": "代码编辑器也能运行命令。",
