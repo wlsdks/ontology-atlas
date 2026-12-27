@@ -287,6 +287,7 @@ fn of_a_terminal() -> OfWhat {
         work: WorkFolder::of(Path::new("/work")),
         atlas_server: None,
         first_message: None,
+        first_written_by: None,
         begins: None,
         offers: Offers::AreLeftOut,
         limit_of_talk: agent_talk::TurnLimit::Follows,

@@ -5,6 +5,7 @@ import type {
   FailedBy,
   Field,
   FixCommands,
+  HandOfTalk,
   GivenAnswer,
   LeftRunning,
   LineBody,
@@ -34,6 +35,8 @@ export interface AgentToolCall {
   kind: string;
   status: "pending" | "in_progress" | "completed" | "failed";
   rawInput: Record<string, unknown>;
+  /** What it gave back. */
+  returned?: string;
 }
 
 /** What the page did to the agents, in order. */
@@ -50,6 +53,8 @@ export interface AgentTalksOptions {
   starts?: () => Promise<unknown>;
   /** Whether an agent on a fix stands in a sandbox. */
   fixCommands?: FixCommands;
+  /** What an agent has of the hand. Unset, each that may have it is given it. */
+  hand?: HandOfTalk;
   /** What the agent does with a message it takes up; nothing, and its turn goes on until the spec ends it. */
   onAsked?: (talk: AgentTalk, text: string) => void;
   /** Whether a Stop reaches it. */
@@ -90,6 +95,7 @@ export class AgentTalk {
   readonly readers = new Set<(change: TalkChange) => void>();
   private waiting: string[] = [];
   readonly given = new Map<string, Wanted>();
+  readonly returned = new Map<string, string>();
   private readonly answerHeard = new Map<string, (isAllowed: boolean) => unknown>();
   private turns = 0;
   private lines = 0;
@@ -160,6 +166,7 @@ export class AgentTalk {
 
   tool(call: AgentToolCall): void {
     const state = STATE[call.status];
+    if (call.returned !== undefined) this.returned.set(this.step(call.toolCallId), call.returned);
     const isKnown = this.view.lines.some(({ id }) => id === this.step(call.toolCallId));
     if (isKnown) return this.became(call.toolCallId, state);
     const isMcp = call.title.startsWith("mcp__");
@@ -383,7 +390,7 @@ export class AgentTalks {
           const why = this.options.refuses?.(opening);
           if (why !== undefined) return notDone(why);
           this.calls.push({ method: "opened", params: opening });
-          return [{ kind: "done", did: { terminal: this.opens(opening).terminal, atlasServer: null, fixCommands: opening.run.kind === "on-a-fix" ? this.options.fixCommands ?? "each-asks" : null } }];
+          return [{ kind: "done", did: { terminal: this.opens(opening).terminal, atlasServer: null, fixCommands: opening.run.kind === "on-a-fix" ? this.options.fixCommands ?? "each-asks" : null, hand: this.options.hand ?? { kind: opening.mayHaveHand ? "given" : "none" } } }];
         },
       },
       talk_send: {
@@ -422,8 +429,9 @@ export class AgentTalks {
       },
       talk_left_running: () => this.options.leftRunning?.() ?? { kind: "nothing" },
       task_talk_step: ({ of, step }) => {
-        const given = this.at(of.terminal)?.given.get(step);
-        return given ? { given, returned: null } : { refused: refused("task-talk-step-not-held") as never };
+        const talk = this.at(of.terminal);
+        const [given, text] = [talk?.given.get(step), talk?.returned.get(step)];
+        return given ? { given, returned: text === undefined ? null : { text, shows: { kind: "all" } } } : { refused: refused("task-talk-step-not-held") as never };
       },
       task_talk_before: () => ({ refused: refused("task-talk-before-not-held") as never }),
       task_talk: {
@@ -448,7 +456,7 @@ export class AgentTalks {
 
 const EARLIER: TalkOpenInput = {
   id: "", folder: "", program: "claude-code", run: { kind: "in-the-folder" }, conversation: { kind: "new" }, panel: { kind: "of-the-folder" }, message: "",
-  limit: "follows", limitOfTalk: "follows", keepsAsking: false, instructions: "", mode: "the-persons", model: null, atlasServer: { kind: "the-folder" }, connectors: [],
+  limit: "follows", limitOfTalk: "follows", keepsAsking: false, mayHaveHand: false, handFor: null, instructions: "", mode: "the-persons", model: null, atlasServer: { kind: "the-folder" }, connectors: [],
 };
 
 const installedOn = new WeakMap<Page, AgentTalks>();

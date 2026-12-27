@@ -14,6 +14,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use agent_talk::program::{Escape, Look, TalkProgram};
 use agent_talk::{FirstQuestion, ItemKey, SaidAt, Sending, TurnLimit, WhyNotEntered};
+use machine_calls::process_key::ProcessKey;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 
 use super::{Come, Door, HookDoor, Listening, Stands, Told, Way, locked};
@@ -332,6 +333,13 @@ impl HookDoor {
         self.tell(&mut door, message, Sending::NotEntered { why });
     }
 
+    pub(crate) fn runs_as(&self, agent: ProcessKey) {
+        let judge = locked(&self.door).turns.judge();
+        if let Some(judge) = judge {
+            judge.runs_as(agent);
+        }
+    }
+
     pub(crate) fn is_heard_within(&self) -> Duration {
         self.program.is_heard_within()
     }
@@ -512,8 +520,10 @@ impl HookDoor {
     }
 
     /// Has the running turn end. A question or a menu would take the Escape, so it is pressed only where the
-    /// input line is seen. The person's own Escape in the terminal always works.
+    /// input line is seen. The person's own Escape in the terminal always works. Whoever judges hears that the
+    /// turn is over before all that, and also where nothing can be pressed.
     pub(crate) fn stop(&self, hand: &Hand<'_>) -> Result<(), NotTyped> {
+        locked(&self.door).turns.is_over();
         let pressed_in = locked(&self.door).typing.running.clone();
         let mut drawn = hand.drawn();
         if pressed_in.is_some() && !self.outlasts_an_answer(hand, &mut drawn) {
@@ -623,10 +633,11 @@ mod tests {
     use super::*;
     use crate::pseudo_terminal::{Start, start};
     use crate::talk::desk::limits::Limits;
+    use crate::talk::desk::turns_told::TurnsTold;
 
     #[test]
     fn a_fault_while_a_message_is_typed_locks_no_later_one_out() {
-        let door = Mutex::new(Door::with(Limits::default()));
+        let door = Mutex::new(Door::with(Limits::default(), TurnsTold::to(None, None)));
         locked(&door).typing.is_sending = true;
         let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let _sending = IsSending(&door);

@@ -15,7 +15,7 @@ mod sending;
 mod step;
 mod wanted;
 
-pub use judged::{PersonsWords, TurnLimit, TurnUndo, WhyHeldBack, WhyNoUndo, WriteNote};
+pub use judged::{PersonsWords, TurnLimit, TurnUndo, WhyHeldBack, WhyNoUndo, WriteNote, WrittenBy};
 pub use order::{Answers, Can, Leave, Order};
 pub use said::{
     AnsweredAt, Ask, AskEnd, Earlier, Ended, FailedBy, FirstQuestion, Heard, ItemKey, KeptSession,

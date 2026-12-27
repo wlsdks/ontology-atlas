@@ -1,0 +1,29 @@
+/*
+ * The hand's own colour: the ring round the app an agent works in, the same three violets the hand
+ * draws round that app's window. Nothing else wears them.
+ */
+:root {
+  --hand-deep: rgb(87 31 230);
+  --hand: rgb(140 84 255);
+  --hand-light: rgb(186 148 255);
+  --hand-glow: 0 0 10px rgb(140 84 255 / 0.45);
+}
+.hand-ring {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 28%;
+  box-shadow: var(--hand-glow);
+}
+/* A radius does not bend a gradient border, so the ring is a filled square with its middle masked out. */
+.hand-ring::before {
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, var(--hand-deep), var(--hand) 45%, var(--hand-light));
+  content: '';
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}

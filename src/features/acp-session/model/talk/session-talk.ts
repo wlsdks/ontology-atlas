@@ -1,4 +1,4 @@
-import type { TalkView } from '@/shared/contract/task-asks';
+import type { HandOfTalk, TalkView } from '@/shared/contract/task-asks';
 
 import type { TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 
@@ -11,6 +11,8 @@ export interface SessionTalk {
   terminal: string | null;
   /** It looks for its conversation of before, whose agent may still run: no other may start in its folder until it knows. */
   isRejoining: boolean;
+  /** Whether its agent has the hand. `null` before this panel opened one for the conversation on screen. */
+  hand: HandOfTalk | null;
   /** Its start found no conversation to go on with, or the person asked for a new one: no rows are on their way. */
   beginsBlank: boolean;
   needs: NeedsTerminal;

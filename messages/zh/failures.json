@@ -279,6 +279,18 @@
   "talk-open-cannot-go-on": "Claude Code 无法继续这段对话。请开始新对话。",
   "talk-open-goes-on-elsewhere": "因 Atlas 的故障没有启动：这段对话属于另一个文件夹。",
   "talk-open-runs-elsewhere": "这段对话正在另一个终端中打开。请结束那一处，或者仍在这里继续。",
+  "hand-app-not-found": "此应用已不在这台 Mac 上，因此未添加。请重新安装后重试。",
+  "hand-app-not-picked": "此应用已不在列表中，因此没有可移除的内容。",
+  "hand-ask-not-waiting": "智能体已不再等待此回答，因此未做任何更改。",
+  "hand-not-at-work": "智能体已不在应用中工作，因此未做任何更改。",
+  "hand-not-offered": "此 Atlas 无法使用这台电脑上的其他应用。",
+  "hand-helper-not-there": "Atlas Hand 未能启动，因此未向 macOS 请求权限。请退出并重新打开 Atlas，然后重试。",
+  "hand-settings-not-opened": "未能打开系统设置。请自行在系统设置中打开“隐私与安全性”。",
+  "hand-answer-not-fitting": "此回答与问题不符，因此未做任何更改。请重新打开问题后再回答。",
+  "hand-app-shut": "Atlas 不允许智能体使用此应用，因此未添加。",
+  "hand-app-unsigned": "此应用没有有效签名，Atlas 无法将它与其他应用区分开，因此未添加。",
+  "hand-several-copies": "这台 Mac 上有多个此应用的副本，因此未添加。请只保留一个，然后重试。",
+  "hand-picks-not-kept": "Mac 的钥匙串未能保存应用列表，因此未做任何更改。请解锁登录钥匙串，然后重试。",
   "round-over-time": "运行 20 分钟后仍未完成，已停止。已更改的页面会保持更改后的样子。请重新运行。",
   "round-asks-in-the-terminal": "智能体提出了一个只在其终端中显示的问题，无人能够回答，因此运行已结束。请重新运行。"
 }

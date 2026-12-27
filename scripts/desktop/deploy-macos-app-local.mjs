@@ -10,6 +10,7 @@ import {
 import { MCP_BINARY_NAME } from "../lib/packaging/mcp-binary.mjs";
 import { readMacosReleaseNames, resolveMacosExecutable } from "../lib/macos-release-names.mjs";
 import { listLocales } from "../i18n/build-messages.mjs";
+import { handInside, handProgram } from "../packaging/build-atlas-hand.mjs";
 import { verifyMcpExactCase } from "../packaging/verify-mcp-binary.mjs";
 
 const root = process.cwd();
@@ -162,7 +163,7 @@ export function buildDeployMacosAppPlan(options) {
 
   return {
     build: options.skipBuild ? null : ["pnpm", ["desktop:build:app:local"]],
-    sign: options.skipBuild ? null : ["pnpm", ["desktop:sign:adhoc"]],
+    sign: options.skipBuild ? null : ["pnpm", ["desktop:sign:local"]],
     checkSeal: ["codesign", ["--verify", "--deep", "--strict", options.builtAppPath]],
     quit: ["osascript", ["-e", `tell application "${names.appName}" to quit`]],
     removeInstalled: ["rm", ["-rf", options.installPath]],
@@ -268,6 +269,8 @@ export function installedProcessPatterns(installPath) {
     executablePath,
     `${installPath}/Contents/MacOS/${executableName}`,
     `\\.app/Contents/MacOS/${regexEscape(executableName)}$`,
+    // Only this copy's helper: another copy of Atlas may be working an app with its own.
+    regexEscape(handProgram(handInside(installPath))),
   ])];
 }
 
@@ -311,7 +314,7 @@ async function main() {
   }
   // The build signs the program only, and macOS calls such a bundle damaged.
   if (run(plan.checkSeal[0], plan.checkSeal[1], { allowFailure: true }) !== 0) {
-    console.error("[desktop-deploy-app] the built app is not sealed; run pnpm desktop:sign:adhoc first.");
+    console.error("[desktop-deploy-app] the built app is not sealed; run pnpm desktop:sign:local first.");
     process.exit(1);
   }
   const builtIdentity = measureMacosAppBundleIdentity(options.builtAppPath);

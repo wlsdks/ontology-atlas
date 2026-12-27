@@ -1,5 +1,5 @@
 import type { AnswerBecame, SendBecame, TalkOpened, TalkOpening, TalkReader, TalkWire } from '@/features/acp-session/model/talk/talk-contract';
-import type { EarlierLines, Ended, GivenAnswer, KeptDetail, LeftRunning, LineBody, ListedTalk, OpenAsk, TalkChange, TalkHeld, TalkLine, TalkView, TurnLimit, TurnUndo, Wanted, Written } from '@/shared/contract/task-asks';
+import type { EarlierLines, Ended, GivenAnswer, KeptDetail, LeftRunning, LineBody, ListedTalk, OpenAsk, TalkChange, TalkHeld, TalkLine, TalkView, TurnLimit, TurnUndo, Wanted, Written, WrittenBy } from '@/shared/contract/task-asks';
 import { askOf, lineOf, momentAt, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 const listedAs = (id: string, words: string): ListedTalk =>
@@ -9,7 +9,7 @@ const listedAs = (id: string, words: string): ListedTalk =>
 export function standinTalk() {
   const did = {
     opened: [] as TalkOpening[],
-    sent: [] as { terminal: string; id: string; text: string; limit: TurnLimit }[],
+    sent: [] as { terminal: string; id: string; text: string; limit: TurnLimit; handFor: WrittenBy | null }[],
     held: [] as { terminal: string; limitOfTalk: TurnLimit; keepsAsking: boolean }[],
     stopped: [] as string[],
     shown: [] as string[],
@@ -34,7 +34,7 @@ export function standinTalk() {
     open: async (opening) => {
       did.opened.push(opening);
       did.order.push('open');
-      const answer = next.open ?? { kind: 'opened', terminal: `terminal-${did.opened.length}`, fixCommands: null } as const;
+      const answer = next.open ?? { kind: 'opened', terminal: `terminal-${did.opened.length}`, fixCommands: null, hand: { kind: 'none' } } as const;
       next.open = null;
       const opened = await answer;
       if (opened.kind === 'opened' && opening.conversation.kind === 'new') {
@@ -51,8 +51,8 @@ export function standinTalk() {
         if (reader === reads) reader = null;
       };
     },
-    send: async ({ terminal, id, text, limit }) => {
-      did.sent.push({ terminal, id, text, limit });
+    send: async ({ terminal, id, text, limit, handFor }) => {
+      did.sent.push({ terminal, id, text, limit, handFor });
       return next.send;
     },
     hold: async (terminal, limitOfTalk, keepsAsking) => {

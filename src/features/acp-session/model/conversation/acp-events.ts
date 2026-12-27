@@ -6,7 +6,7 @@ import type { ToolOutputEvidence } from '../tool-calls/tool-output';
 /** The rule that refused a write: the problems Atlas found, or what Atlas holds a conversation in a terminal to. */
 export type AcpRefusalReason =
   | { problems: readonly Pick<OrganizationProblem, 'code'>[] }
-  | { heldBack: 'reads-only' | 'not-of-atlas' | 'not-of-the-round' | 'not-a-read' | 'not-judged' };
+  | { heldBack: 'reads-only' | 'not-of-atlas' | 'not-for-a-helper' | 'not-of-the-round' | 'not-a-read' | 'not-judged' };
 
 /** One row of the conversation, recorded only after it actually happened. */
 export type AcpEvent =

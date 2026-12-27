@@ -46,6 +46,12 @@ test("what a walk copies never reaches the clipboard the person uses", () => {
   assert.deepEqual(native, [], "native code that reaches the clipboard needs an edit of its own");
 });
 
+test("each place that opens the login Keychain has an edit that keeps a walk out of it", () => {
+  const opens = rustSources().filter((file) => /keychain::Store::new|"\/usr\/bin\/security"/.test(read(file)));
+  assert.equal(opens.length, 3, opens.join(", "));
+  for (const file of opens) assert.match(editedText(file, read(file)), /_STAND_IN \|\| cfg!\(not\(test\)\)|"exit 44"\]\);\n    finds_no_item/, file);
+});
+
 test("a walk's drag holds its button until the release", () => {
   const entry = editedText("src/app/main.tsx", read("src/app/main.tsx"));
   const shim = entry.slice(entry.indexOf("let walkHeldButtons"), entry.indexOf("const page = readEmbeddedPage();")).replace(" as const", "");

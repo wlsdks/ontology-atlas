@@ -17,8 +17,8 @@ async function answer(...[ask, given]: Parameters<TalkWire['answer']>): Promise<
   return became.failure.code === 'task-ask-not-waiting' ? 'gone' : 'failed';
 }
 
-async function send({ terminal, id, text, limit }: Parameters<TalkWire['send']>[0]): Promise<SendBecame> {
-  const pressed = await offerAndPress('talk_send', { terminal, id, text, limit });
+async function send({ terminal, id, text, limit, handFor }: Parameters<TalkWire['send']>[0]): Promise<SendBecame> {
+  const pressed = await offerAndPress('talk_send', { terminal, id, text, limit, handFor });
   if (pressed.kind === 'unknown') return pressed;
   if (pressed.kind === 'failed') return { kind: 'refused', code: pressed.failure.code };
   const became = pressed.value[0]!;

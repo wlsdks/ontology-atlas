@@ -9,7 +9,7 @@ use std::sync::Arc;
 use agent_talk::program::{Attaches, Mode, ModelName, Settings, TalkProgram, Tools};
 #[cfg(unix)]
 use agent_talk::program::{HoldsBy, RuledWords};
-use agent_talk::{SessionName, TurnLimit};
+use agent_talk::{SessionName, TurnLimit, WrittenBy};
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
@@ -51,6 +51,8 @@ pub struct RuledRun {
     /// What the message is held to beside `rules`, and the id by which it is told of where it is held.
     pub limit: TurnLimit,
     pub message_id: Uuid,
+    /// As [`OwnMessage::written_by`](crate::OwnMessage::written_by).
+    pub written_by: Option<WrittenBy>,
     /// What all of the conversation is held to beside `rules`.
     pub limit_of_talk: TurnLimit,
     /// Is asked before each call. `None` leaves every call to `rules` and to the program.

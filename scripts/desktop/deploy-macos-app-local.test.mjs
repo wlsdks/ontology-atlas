@@ -132,7 +132,7 @@ test("local macOS app deploy builds without release updater signing, installs, a
     ),
   );
   assert.deepEqual(plan.build, ["pnpm", ["desktop:build:app:local"]]);
-  assert.deepEqual(plan.sign, ["pnpm", ["desktop:sign:adhoc"]]);
+  assert.deepEqual(plan.sign, ["pnpm", ["desktop:sign:local"]]);
   assert.deepEqual(plan.copyInstalled, [
     "ditto",
     [options.builtAppPath, "/Applications/Ontology Atlas.app"],
@@ -321,6 +321,7 @@ test("local macOS app deploy waits on installed app executable patterns before r
   assert.deepEqual(installedProcessPatterns("/tmp/Ontology Atlas.app"), [
     "/tmp/Ontology Atlas.app/Contents/MacOS/Ontology Atlas",
     "\\.app/Contents/MacOS/Ontology Atlas$",
+    "/tmp/Ontology Atlas\\.app/Contents/Helpers/Atlas Hand\\.app/Contents/MacOS/atlas-hand",
   ]);
 });
 

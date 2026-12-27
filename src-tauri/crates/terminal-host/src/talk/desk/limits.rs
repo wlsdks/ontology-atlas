@@ -1,7 +1,7 @@
 //! What each message and the whole conversation is held to, and which of it holds for the next call.
 
 use agent_talk::program::TalkProgram;
-use agent_talk::{RunsOn, TurnLimit};
+use agent_talk::{RunsOn, TurnLimit, WrittenBy};
 use uuid::Uuid;
 
 use crate::sending::{HeldFrom, OwnMessage, squeezed};
@@ -26,7 +26,19 @@ struct Given {
     id: Uuid,
     text: String,
     limit: TurnLimit,
+    by: Option<WrittenBy>,
     how: IsGiven,
+}
+
+/// What the agent took in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Took {
+    /// It wrote that itself.
+    ItsOwn,
+    /// Nothing that waited here to be said back.
+    Words,
+    /// A message of Atlas's, and who wrote it.
+    Message(Option<WrittenBy>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,6 +97,7 @@ impl Limits {
             id: message.id,
             text: message.text.clone(),
             limit: message.limit,
+            by: message.by,
             how,
         });
     }
@@ -105,12 +118,16 @@ impl Limits {
     }
 
     /// The agent took a message in, as it tells.
-    pub(super) fn prompt(&mut self, text: &str) {
+    pub(super) fn prompt(&mut self, text: &str) -> Took {
         if self.program.is_its_own_prompt(text) {
             self.works = true;
-            return;
+            return Took::ItsOwn;
         }
-        let limit = self.taken(text).unwrap_or_default();
+        let taken = self.taken(text);
+        let (limit, took) = match taken {
+            Some(one) => (one.limit, Took::Message(one.by)),
+            None => (TurnLimit::default(), Took::Words),
+        };
         if self.works {
             self.of_the_message = self.of_the_message.max(limit);
             self.of_those_that_wait = self.of_those_that_wait.max(Some(limit));
@@ -118,16 +135,22 @@ impl Limits {
             self.of_the_message = limit;
         }
         self.works = true;
+        took
+    }
+
+    /// Whether the agent works on something, as far as it told.
+    pub(super) const fn works(&self) -> bool {
+        self.works
     }
 
     /// Of two that read the same, the stricter one.
-    fn taken(&mut self, text: &str) -> Option<TurnLimit> {
+    fn taken(&mut self, text: &str) -> Option<Given> {
         let text = squeezed(text);
         let fits =
             |one: &Given| one.how == IsGiven::Command || reads_as(self.program, &text, &one.text);
         let fitting = self.given.iter().enumerate().filter(|(_, one)| fits(one));
-        let (place, _) = fitting.max_by_key(|(_, one)| one.limit)?;
-        Some(self.given.remove(place).limit)
+        let (place, _) = fitting.max_by_key(|(_, one)| (one.limit, one.by.is_none()))?;
+        Some(self.given.remove(place))
     }
 
     /// The agent takes what waits as a call of the conversation ends.

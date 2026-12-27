@@ -15,7 +15,7 @@ use uuid::Uuid;
 use super::coming::{Come, Head};
 use super::keeping::{CallOf, Keeper};
 use super::reading_back::{Answered, Answers};
-use super::{Listening, Tells, Way, locked};
+use super::{Door, Listening, Tells, Way, locked};
 use crate::judging::{CallEnd, CallToJudge, Goes, Judged, JudgesCalls, MayWrite};
 use crate::talk::hook::NOTHING_TO_SAY;
 
@@ -133,7 +133,9 @@ impl Judging {
 
     fn found_of(&self, tool: &ToolCall, limit: TurnLimit) -> Judged {
         let to_judge = CallToJudge {
+            id: &tool.id,
             tool: &tool.tool,
+            is_of_a_helper: tool.by.agent_id.is_some(),
             input: &tool.input,
             server_from: tool.server_from.as_deref(),
             mode: tool.mode.as_deref(),
@@ -216,6 +218,10 @@ fn for_the_agent(why: &WhyHeldBack) -> String {
         WhyHeldBack::NotOfAtlas => {
             "This tool is of another server that took the name of Atlas's, so it is not used.".to_owned()
         }
+        WhyHeldBack::NotForAHelper => {
+            "Only the agent that the person talks to uses their apps. End here, and tell it what is to be done in the app."
+                .to_owned()
+        }
         WhyHeldBack::NotOfTheRound => {
             "This is no part of what this run may do, and nobody is here to ask. Leave it and go on with the rest; \
              a wiki page has to be a draft that fits the contract you were given."
@@ -230,6 +236,14 @@ fn for_the_agent(why: &WhyHeldBack) -> String {
             "Atlas could not tell whether the person's limit lets this go, so it was not done.".to_owned()
         }
     }
+}
+
+/// Whether the agent begins with a message that waited, once its turn is over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GoesOn {
+    MayBe,
+    /// It was stopped or says that it waits. Whoever judges hears of the next turn as that is told.
+    No,
 }
 
 impl Listening {
@@ -277,15 +291,20 @@ impl Listening {
         };
         let keeper = calls.keeper();
         let mut door = locked(&self.door);
-        let mut rests = |left_running| {
-            door.limits.rests(left_running);
+        let mut rests = |left_running, goes_on: GoesOn| {
+            let Door { limits, turns, .. } = &mut *door;
+            limits.rests(left_running);
+            turns.rests(goes_on == GoesOn::MayBe && limits.works(), limits.now());
             if let Some(keeper) = keeper {
                 keeper.rests(left_running);
             }
         };
         match report {
             Report::Prompt { text, .. } => {
-                door.limits.prompt(&text);
+                let Door { limits, turns, .. } = &mut *door;
+                let joins = limits.works();
+                let took = turns.of_the_first(self.program, &text, limits.prompt(&text));
+                turns.prompt(took, joins, limits.now());
                 if let Some(keeper) = keeper {
                     keeper.prompt(at);
                 }
@@ -303,6 +322,7 @@ impl Listening {
             Report::CallEnded(tool, state) => {
                 if tool.by.agent_id.is_none() {
                     door.limits.call_ended();
+                    door.turns.call_ended();
                 }
                 if let Some(keeper) = keeper {
                     let how = match state {
@@ -312,12 +332,14 @@ impl Listening {
                     keeper.ended(Box::new(tool), how);
                 }
             }
-            Report::Rests { left_running, .. } => rests(left_running.unwrap_or(RunsOn::MayBe)),
-            Report::Interrupted if self.program.leaves_commands_at_a_stop() => {
-                rests(RunsOn::MayBe);
+            Report::Rests { left_running, .. } => {
+                rests(left_running.unwrap_or(RunsOn::MayBe), GoesOn::MayBe);
             }
-            Report::Interrupted => rests(RunsOn::Nothing),
-            Report::WaitsForAMessage => rests(RunsOn::MayBe),
+            Report::Interrupted if self.program.leaves_commands_at_a_stop() => {
+                rests(RunsOn::MayBe, GoesOn::No);
+            }
+            Report::Interrupted => rests(RunsOn::Nothing, GoesOn::No),
+            Report::WaitsForAMessage => rests(RunsOn::MayBe, GoesOn::No),
             _ => return,
         }
         // Where it cannot be taken away a hook that hears nothing refuses more than it has to.

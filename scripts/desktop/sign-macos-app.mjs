@@ -2,8 +2,11 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { appSigningCommands } from "../lib/macos-artifact/app-signing.mjs";
 import { MCP_BINARY_NAME } from "../lib/packaging/mcp-binary.mjs";
-import { readMacosReleaseNames } from "../lib/macos-release-names.mjs";
+import { readMacosReleaseNames, resolveMacosExecutable } from "../lib/macos-release-names.mjs";
+import { handInside } from "../packaging/build-atlas-hand.mjs";
+import { standInProblem } from "../packaging/check-shipped-program.mjs";
 import { verifyMcpExactCase } from "../packaging/verify-mcp-binary.mjs";
 
 const root = process.cwd();
@@ -47,11 +50,15 @@ const signingIdentity = process.env.APPLE_SIGNING_IDENTITY;
 function printHelp() {
   console.log(`Usage: APPLE_SIGNING_IDENTITY="Developer ID Application: ..." pnpm desktop:sign
 
-Signs the built macOS .app with hardened runtime enabled.
+Signs the helper Atlas Hand, the MCP program and the built macOS .app, with the hardened runtime.
+
+  --adhoc                       Without a certificate.
+  --local                       With the certificate ATLAS_LOCAL_SIGNING_IDENTITY names, else ad hoc.
 
 Environment:
-  APPLE_SIGNING_IDENTITY  Required codesign identity name or SHA-1 hash.
-  MACOS_APP_PATH          Optional .app path. Defaults to the Tauri release bundle.
+  APPLE_SIGNING_IDENTITY        Required codesign identity name or SHA-1 hash.
+  ATLAS_LOCAL_SIGNING_IDENTITY  For --local: a certificate you made on this Mac.
+  MACOS_APP_PATH                Optional .app path. Defaults to the Tauri release bundle.
 `);
 }
 
@@ -136,19 +143,27 @@ function resolveSigningIdentity() {
 /**
  * `--adhoc` means signing without an identity, not skipping the signature. Tauri's bundle is
  * linker-signed on the binary only, which macOS judges "damaged" (no "Open Anyway") instead of
- * "unidentified developer". No hardened runtime or timestamping: both assume a real certificate.
+ * "unidentified developer".
+ *
+ * `--local` signs with the certificate `ATLAS_LOCAL_SIGNING_IDENTITY` names, one its owner made on this
+ * Mac, and ad hoc without one. Atlas and its helper know each other by that certificate, so an app
+ * signed ad hoc presses nothing. macOS also keeps the helper's permission over a rebuild only with it.
  */
-const adhoc = process.argv.includes("--adhoc");
-const identity = adhoc ? "-" : resolveSigningIdentity();
+const localIdentity = process.argv.includes("--local") ? process.env.ATLAS_LOCAL_SIGNING_IDENTITY || "-" : null;
+const adhoc = process.argv.includes("--adhoc") || localIdentity === "-";
+const identity = adhoc ? "-" : (localIdentity ?? resolveSigningIdentity());
 
-const signArgs = signDmg
-  ? // Container signature — neither deep nor hardened runtime applies.
-    ["--force", "--timestamp", "--sign", identity, appPath]
-  : adhoc
-    ? ["--force", "--deep", "--sign", identity, appPath]
-    : ["--force", "--deep", "--options", "runtime", "--timestamp", "--sign", identity, appPath];
-
-run("codesign", signArgs);
+if (!signDmg) {
+  const handPath = handInside(appPath);
+  if (!fs.existsSync(handPath)) fail(`missing ${handPath}; run pnpm hand:build and build the app again.`);
+  const standIn = [path.join(appPath, "Contents"), resolveMacosExecutable(appPath, names)].map(standInProblem).find(Boolean);
+  if (standIn) fail(standIn);
+}
+const commands = signDmg
+  ? // Container signature — the hardened runtime applies to a program, not to a container.
+    [["--force", "--timestamp", "--sign", identity, appPath]]
+  : appSigningCommands(appPath, identity, { timestamp: !adhoc && localIdentity === null });
+for (const command of commands) run("codesign", command);
 run("codesign", signDmg
   ? ["--verify", "--strict", "--verbose=2", appPath]
   : ["--verify", "--deep", "--strict", "--verbose=2", appPath]);

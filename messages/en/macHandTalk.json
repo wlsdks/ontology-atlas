@@ -1,0 +1,80 @@
+{
+  "note": "Runs on the {runtime} on this computer. What you send and what it reads go to the provider your {runtime} uses. What it did in Mac apps stays in Atlas for 30 days.",
+  "noHand": "This chat cannot use Mac apps: {file} has a server with the same name (atlas-hand), or could not be read. Check it and start a new chat.",
+  "ask": {
+    "title": "Let it use {app}?",
+    "who": "{agent} says it needs it for this work.",
+    "unknownSigner": "Atlas cannot tell who made this app. Check that it is one you installed: {id}, {place}",
+    "id": "App identifier: {id}",
+    "runsCode": "This app can also run commands. If you allow it, the agent could do anything on this Mac.",
+    "once": "<name>This chat only</name>: it asks again after this chat ends.",
+    "always": "<name>Always allow</name>: every agent on this Mac can use it from now on. It asks again only when one request moves from one app to another.",
+    "real": "Every press is real. Pressing Send sends at once, and you are not asked before each press.",
+    "realAsked": "Every press is real. Pressing Send sends at once, so you are asked before each press.",
+    "sends": "What the agent reads goes to the company that makes {maker}.",
+    "takeOff": "You can remove an always-allowed app any time in Agents › Mac apps.",
+    "also": {
+      "title": "Let it use {app} as well?",
+      "who": "{agent} has read {read} and now wants to press in {app}.",
+      "carries": "What it read in {read} could go out through {app}."
+    }
+  },
+  "answer": {
+    "refuse": "Refuse",
+    "always": "Always allow",
+    "this-conversation": "This chat only",
+    "this-request": "This request only"
+  },
+  "atWork": {
+    "title": "Working in {app}",
+    "asks": "Waiting for your answer about {app}",
+    "time": "{elapsed} so far, last action {last} ago",
+    "open": "{title}. Open the conversation"
+  },
+  "elapsed": {
+    "seconds": "{seconds}s",
+    "minutes": "{minutes}m {seconds}s",
+    "hours": "{hours}h {minutes}m"
+  },
+  "front": {
+    "title": "Waiting while you use {app}",
+    "detail": "When you go to another app, the agent looks at the screen again and goes on.",
+    "goOn": "Go on while I use it"
+  },
+  "permission": {
+    "title": "Allow Atlas Hand in macOS, just this once",
+    "missing": "macOS does not allow {app} yet",
+    "detail": "It then applies to every app. Work starts as soon as you allow it.",
+    "begun": "It goes on as soon as you allow it.",
+    "ask": "Open System Settings",
+    "appDetail": "If macOS shows a window, allow it there. To allow every app at once, remove Atlas Hand from the list in System Settings, add it again and press “Override System Protections”.",
+    "steps": {
+      "open": "Press “Open System Settings”.",
+      "add": "Press Add (+) under the list and choose Atlas Hand under “Recently Requested”.",
+      "allow": "Press “Override System Protections” and confirm as the screen tells you.",
+      "switch": "Switch on Atlas Hand in the list, and confirm if it asks for your password or fingerprint."
+    },
+    "narrow": "“Choose Apps” allows only the apps you choose. You then have to come back here for every app you add."
+  },
+  "stop": "Stop",
+  "step": {
+    "open": "Opened “{part}”",
+    "press": "Pressed “{part}”",
+    "write": "Wrote “{text}”",
+    "set": "Changed “{part}”",
+    "menu": "Pressed menu “{part}”",
+    "key": "Pressed the {part} key"
+  },
+  "became": {
+    "shows": "“{what}” shows",
+    "changed": "The screen changed",
+    "nothing": "No change seen yet",
+    "unknown": "Could not be checked"
+  },
+  "sent": {
+    "allowed": "You may use {app}. Please go on.",
+    "goOn": "Please go on. Look at the screen again first, and do not repeat the last press."
+  },
+  "pressFailed": "That did not go through. Press again.",
+  "pressUnknown": "Atlas cannot tell whether that went through. Check how things are now."
+}

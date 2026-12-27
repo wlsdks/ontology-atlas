@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::collections::VecDeque;
 
-use agent_talk::TurnLimit;
+use agent_talk::{TurnLimit, WrittenBy};
 use uuid::Uuid;
 
 /// In characters.
@@ -16,6 +16,7 @@ pub struct OwnMessage {
     pub(crate) id: Uuid,
     pub(crate) text: String,
     pub(crate) limit: TurnLimit,
+    pub(crate) by: Option<WrittenBy>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,7 +39,19 @@ impl OwnMessage {
         }
         let text = text.to_owned();
         let limit = TurnLimit::default();
-        Ok(Self { id, text, limit })
+        Ok(Self {
+            id,
+            text,
+            limit,
+            by: None,
+        })
+    }
+
+    /// The same, and whoever judges the calls of its turn is told of the turn and of who wrote it. `None` keeps
+    /// the turn from them.
+    #[must_use]
+    pub fn written_by(self, by: Option<WrittenBy>) -> Self {
+        Self { by, ..self }
     }
 
     /// The same, and all the agent does for it is held to `limit`.
