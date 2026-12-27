@@ -10,6 +10,7 @@ import {
   ENVIRONMENT_SECRETS,
   LOCAL_ONLY_VALUES,
   OBSOLETE_REPOSITORY_SECRETS,
+  OPTIONAL_SECRETS,
   OWNER_ENTERED_SECRETS,
   REPOSITORY_SECRETS,
   REQUIRED_SECRETS,
@@ -19,13 +20,13 @@ import {
   setupSecretCommand,
 } from "./apple-signing-setup.mjs";
 
-test("required secret list mirrors the hosted workflow's seven names", () => {
+test("the seven required secrets and the optional one are what the hosted workflow reads", () => {
   const workflow = readFileSync(".github/workflows/release-macos.yml", "utf8");
   const workflowNames = [...workflow.matchAll(/secrets\.([A-Z0-9_]+)/g)].map((match) => match[1]);
   const uniqueNames = [...new Set(workflowNames)];
 
-  assert.equal(uniqueNames.length, 7, "the workflow must expose exactly five Apple and two updater secrets");
-  assert.deepEqual([...REQUIRED_SECRETS].sort(), uniqueNames.sort());
+  assert.equal(REQUIRED_SECRETS.length, 7, "exactly five Apple and two updater secrets are required");
+  assert.deepEqual([...REQUIRED_SECRETS, ...OPTIONAL_SECRETS].sort(), uniqueNames.sort());
 });
 
 test("owner-entered secrets are the credential ones", () => {
