@@ -19,6 +19,9 @@ use crate::switch::Asker;
 
 const LOOKS_AGAIN: Duration = Duration::from_millis(200);
 
+/// What let a turn into an app as it ended, and how often every app had been turned off by then.
+pub(crate) type GrantThen<'a> = (Option<&'a Grant>, u64);
+
 impl Desk {
     pub(crate) fn begins(&self, turn: Turn) {
         // Whoever holds the conversation may have lost the end of the turn before.
@@ -62,6 +65,7 @@ impl Desk {
             (app, grant)
         };
         let apps: Vec<_> = apps.into_iter().map(granted).collect();
+        let ended = board.every_app.ended();
         drop(board);
         for (life, act) in out {
             // Whoever waits for the act hears what became of it.
@@ -71,14 +75,14 @@ impl Desk {
         if !apps.is_empty() {
             self.later(move |desk| {
                 for (app, grant) in &apps {
-                    desk.ends(turn, app, grant.as_ref());
+                    desk.ends(turn, app, (grant.as_ref(), ended));
                 }
             });
         }
     }
 
     /// Writes down what the turn came to in one app.
-    fn ends(&self, turn: Turn, app: &BundleId, grant: Option<&Grant>) {
+    fn ends(&self, turn: Turn, app: &BundleId, grant: GrantThen<'_>) {
         let Some(how) = self.settles(turn, app) else {
             return;
         };
@@ -155,11 +159,11 @@ impl Desk {
     }
 
     /// Nothing is said of what an act came to before this. Only a turn that acted needs it.
-    fn last_look(
+    pub(crate) fn last_look(
         &self,
         turn: Turn,
         app: &BundleId,
-        grant: Option<&Grant>,
+        (grant, ended): GrantThen<'_>,
     ) -> Option<(Life, LookSeen)> {
         let app = {
             let board = self.board();
@@ -170,8 +174,16 @@ impl Desk {
         let signature = self.parts().computer.signature(&app.path)?;
         let is_granted =
             grant.is_some_and(|(one, said)| *one == app && *said == signature.requirement);
-        if !is_granted && !self.board().may_use(turn.of, &app, &signature) {
-            return None;
+        {
+            let mut board = self.board();
+            // The agent's end takes its grants back, and this look still goes by them; a no of the person since
+            // ends it.
+            let holds = is_granted
+                && board.every_app.ended() == ended
+                && !board.talk(turn.of).needs_new_yes(&app.id);
+            if !holds && !board.may_use(turn.of, &app, &signature) {
+                return None;
+            }
         }
         let requirement = signature.requirement;
         match self

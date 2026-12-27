@@ -18,6 +18,7 @@ mod calls;
 pub mod control;
 mod conversation;
 mod desk;
+mod every_app;
 pub mod guide;
 mod kept_item;
 mod looks;

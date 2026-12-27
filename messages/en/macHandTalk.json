@@ -8,7 +8,7 @@
     "id": "App identifier: {id}",
     "runsCode": "This app can also run commands. If you allow it, the agent could do anything on this Mac.",
     "once": "<name>This chat only</name>: it asks again after this chat ends.",
-    "always": "<name>Always allow</name>: every agent on this Mac can use it from now on. It asks again only when one request moves from one app to another.",
+    "always": "<name>Always allow</name>: every agent on this Mac can use it from now on. It asks again only before a request that read another app presses here.",
     "real": "Every press is real. Pressing Send sends at once, and you are not asked before each press.",
     "realAsked": "Every press is real. Pressing Send sends at once, so you are asked before each press.",
     "sends": "What the agent reads goes to the company that makes {maker}.",

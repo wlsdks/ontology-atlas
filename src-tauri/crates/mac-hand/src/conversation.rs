@@ -17,6 +17,8 @@ pub(crate) struct Conversation {
     /// Each app this request came into because every app is allowed, as its signature was then.
     held: Vec<Grant>,
     refused: Vec<(BundleId, Refused)>,
+    /// Apps the person said no to. Whatever else allows them, they are asked for until a yes to that very app.
+    needs_new_yes: Vec<BundleId>,
     /// The apps whose words the agent has read in this request.
     read: Vec<AppName>,
     /// Apps the person lets this request act in, each with the apps it had read when they were asked.
@@ -47,11 +49,12 @@ pub(crate) enum Refused {
 }
 
 impl Conversation {
-    /// Only what the person writes lifts their own Stop and Refuse.
+    /// Only what the person writes lifts their own Stop and Refuse. An app they refused is then asked for.
     pub(crate) fn begin(&mut self, turn: Turn) {
         if turn.by == AskedBy::Person {
             *self = Self {
                 granted: std::mem::take(&mut self.granted),
+                needs_new_yes: std::mem::take(&mut self.needs_new_yes),
                 ..Self::default()
             };
         }
@@ -81,6 +84,7 @@ impl Conversation {
 
     pub(crate) fn grant(&mut self, app: AppCopy, requirement: String) {
         self.take_grant_back(&app.id);
+        self.has_new_yes(&app.id);
         self.granted.push((app, requirement));
     }
 
@@ -117,7 +121,22 @@ impl Conversation {
     }
 
     pub(crate) fn refuse(&mut self, id: BundleId, how: Refused) {
+        if how == Refused::App {
+            self.take_grant_back(&id);
+            self.needs_new_yes.push(id.clone());
+        }
         self.refused.push((id, how));
+    }
+
+    pub(crate) fn needs_new_yes(&self, id: &BundleId) -> bool {
+        self.needs_new_yes.contains(id)
+    }
+
+    /// To this very app, which lifts an earlier no to it.
+    pub(crate) fn has_new_yes(&mut self, id: &BundleId) {
+        self.needs_new_yes.retain(|one| one != id);
+        self.refused
+            .retain(|(one, how)| one != id || *how != Refused::App);
     }
 
     pub(crate) fn has_refused(&self, id: &BundleId, how: Refused) -> bool {

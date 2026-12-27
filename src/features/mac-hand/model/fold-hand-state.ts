@@ -28,7 +28,7 @@ export function foldHandState(state: HandState, item: HandStateItem): HandState 
     case 'macos-says':
       return { ...state, permission: item.permission };
     case 'every-app-set':
-      return { ...state, isEveryAppAllowed: item.isAllowed };
+      return { ...state, everyApp: item.everyApp };
     case 'picked':
       return { ...state, picks: placed(state.picks, item.row, ({ id }) => id === item.row.id) };
     case 'unpicked':

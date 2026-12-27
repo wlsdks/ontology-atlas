@@ -1,28 +1,15 @@
-import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { offerAndPress } from '@/shared/lib/atlas-client/act';
-import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import { Button } from '@/shared/ui';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { SettingsGroup, SettingsRow } from '@/shared/ui/settings/settings-rows';
 
 import { lastStepBeforeOff, type HandState } from '../model/fold-hand-state';
 import { useHandPress } from '../model/use-hand-press';
+import { useIsNotKept } from '../model/use-is-not-kept';
 import { useAppInSentence, useStepWords } from '../model/use-hand-words';
 import { HandFailure } from './HandFailure';
-
-/** A disk that takes longer may never answer, and the person is told what is known: that it is not kept. */
-const KEPT_WITHIN_MS = 3000;
-
-/** While the disk has not answered yet, what was known before stands. */
-function useIsNotKept({ isKept }: HandState['switch']): boolean {
-  const known = isKept === null ? null : !isKept;
-  const [isNotKept, setIsNotKept] = useState(known === true);
-  if (known !== null && known !== isNotKept) setIsNotKept(known);
-  useTimeout(() => setIsNotKept(true), known === null ? { after: KEPT_WITHIN_MS } : null);
-  return isNotKept;
-}
 
 /** Whether agents may use this Mac's apps at all, and what they did last before the person turned it off. */
 export function MacHandSwitch({ state }: { state: HandState }) {

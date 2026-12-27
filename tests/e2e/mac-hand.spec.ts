@@ -20,7 +20,7 @@ const MAIL = { id: "com.apple.mail", name: "Mail" };
 let conversation = "";
 
 const nowPlus = (ms: number) => new Date(Date.now() + ms).toISOString();
-const picked = (app: typeof NOTES, row: Partial<PickRow> = {}): PickRow => ({ ...app, permission: "allowed", last: null, ...row });
+const picked = (app: typeof NOTES, row: Partial<PickRow> = {}): PickRow => ({ ...app, permission: "allowed", last: null, needsOwnYes: false, ...row });
 const asks = (more: Partial<HandAsk> = {}): HandAsk => ({ id: "ask-1", conversation, app: REMINDERS, agent: "Claude Code", unknownSignerPlace: null, runsCode: false, askedAt: nowPlus(0), alsoRead: null, ...more });
 const step = (n: number, act: HandStep["act"], part: string, more: Partial<HandStep> = {}): HandStep => ({ n, act, part, text: null, became: "changed", what: null, ...more });
 const STEPS = [
@@ -48,7 +48,7 @@ interface Desk {
 
 /** The desk in place of Rust: its list, its questions and its answers, all kept here. */
 async function installDesk(page: Page, start: Partial<HandStateSnapshot> = {}): Promise<Desk> {
-  const present: HandStateSnapshot = { isOffered: true, switch: { isOn: true, isKept: true, stopped: null }, control: { isShown: true, hasKeys: false }, isListAddedTo: true, trouble: null, permission: "allowed", isEveryAppAllowed: false, picks: [], asks: [], atWork: [], records: [], ...start };
+  const present: HandStateSnapshot = { isOffered: true, switch: { isOn: true, isKept: true, stopped: null }, control: { isShown: true, hasKeys: false }, isListAddedTo: true, trouble: null, permission: "allowed", everyApp: { isAllowed: false, isKept: true }, picks: [], asks: [], atWork: [], records: [], ...start };
   const tell = await fakeStream(page, "hand_state", () => present);
   const desk: Desk = { heard: [], sends: false, keeps: true, tell };
   let picking = "";
@@ -89,14 +89,19 @@ async function installDesk(page: Page, start: Partial<HandStateSnapshot> = {}): 
         return [{ kind: "done", did: null }];
       },
     },
-    hand_every_app_set: {
-      offer: ({ isAllowed }) => {
-        present.isEveryAppAllowed = isAllowed;
-        return { shown: null };
-      },
+    hand_every_app_on: {
+      offer: () => ({ shown: null }),
       press: async () => {
-        desk.heard.push(present.isEveryAppAllowed ? "every app" : "picked apps");
-        await tell({ kind: "every-app-set", isAllowed: present.isEveryAppAllowed });
+        desk.heard.push("every app");
+        await tell({ kind: "every-app-set", everyApp: { isAllowed: true, isKept: true } });
+        return [{ kind: "done", did: null }];
+      },
+    },
+    hand_every_app_off: {
+      offer: () => ({ shown: null }),
+      press: async () => {
+        desk.heard.push("picked apps");
+        await tell({ kind: "every-app-set", everyApp: { isAllowed: false, isKept: desk.keeps } });
         return [{ kind: "done", did: null }];
       },
     },
@@ -246,6 +251,36 @@ test("one switch allows every app and folds the list of apps, and off again the 
   await expect(page.getByTestId("mac-hand-picked")).toContainText("메모");
   await expect(used).toHaveCount(0);
   expect(desk.heard).toEqual(["every app", "picked apps"]);
+});
+
+test("an app that needs a yes of its own stays with its press to remove it while every app is allowed", async ({ page }) => {
+  await openFolder(page);
+  const obsidian = { id: "md.obsidian", name: "Obsidian" };
+  const desk = await installDesk(page, { everyApp: { isAllowed: true, isKept: true }, picks: [picked(NOTES), picked(obsidian, { needsOwnYes: true })] });
+  await openApps(page);
+  const list = page.getByTestId("mac-hand-picked");
+  await expect(list).toContainText("Obsidian");
+  await expect(list).not.toContainText("메모");
+  await expect(page.getByTestId("mac-hand-kept-picks")).toContainText("1개");
+  await page.getByTestId("mac-hand-remove-md.obsidian").click();
+  await expect(list).toHaveCount(0);
+  expect(desk.heard).toEqual(["unpick md.obsidian"]);
+});
+
+test("an Off for every app that this Mac did not keep is said, with a press that tries again", async ({ page }) => {
+  await openFolder(page);
+  const desk = await installDesk(page, { everyApp: { isAllowed: true, isKept: true } });
+  await openApps(page);
+  desk.keeps = false;
+  const row = page.getByTestId("mac-hand-every-app-row");
+  await row.getByRole("radio", { name: "끔" }).click();
+  await expect(row.getByRole("radio", { name: "끔" })).toBeChecked();
+  const notKept = page.getByTestId("mac-hand-every-app-not-kept");
+  await expect(notKept).toContainText("꺼진 상태를 저장하지 못했어요");
+  desk.keeps = true;
+  await notKept.getByRole("button", { name: "다시 저장" }).click();
+  await expect(notKept).toHaveCount(0);
+  expect(desk.heard).toEqual(["picked apps", "picked apps"]);
 });
 
 test("Settings says how the hand stands and leads to its tab, and only where the hand is", async ({ page }) => {

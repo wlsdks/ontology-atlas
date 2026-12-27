@@ -12,6 +12,7 @@ use crate::at_work::{Work, Works, place};
 use crate::atlas_hand::Life;
 use crate::control::Control;
 use crate::conversation::Conversation;
+use crate::every_app::EveryApp;
 use crate::guide::Guide;
 use crate::operations::{HandState, HandStateItem};
 use crate::picks::Picks;
@@ -38,6 +39,7 @@ pub(crate) struct Reading {
 pub(crate) struct Board {
     pub(crate) switch: Switch,
     pub(crate) picks: Picks,
+    pub(crate) every_app: EveryApp,
     pub(crate) reading: Reading,
     pub(crate) asks: Asks,
     pub(crate) works: Works,
@@ -63,6 +65,7 @@ impl Board {
         Self {
             switch,
             picks: Picks::default(),
+            every_app: EveryApp::default(),
             reading: Reading::default(),
             asks: Asks::default(),
             works: Works::default(),
@@ -110,6 +113,10 @@ impl Board {
         signature: &Signature,
     ) -> bool {
         let requirement = &signature.requirement;
+        // A no of the person goes before what they allowed more widely or earlier.
+        if self.talk(of).needs_new_yes(&app.id) {
+            return false;
+        }
         let needs_no_yes_of_its_own =
             self.picks.is_every_app_allowed() && signature.has_known_signer && !runs_code(&app.id);
         // Held also where it is picked, so that another in its place is not let in by the wider yes.
@@ -178,6 +185,8 @@ impl Board {
         PickRow {
             permission: self.permission(&picked.app.id),
             last: self.records.last_of(&id),
+            needs_own_yes: runs_code(&picked.app.id)
+                || self.picks.is_of_unknown_maker(&picked.app.id),
             id,
             name,
         }
@@ -192,12 +201,10 @@ impl Board {
     }
 
     /// The rows of `picks` in the place of those before.
-    pub(crate) fn set_picks(&mut self, picks: Picks) {
+    pub(crate) fn set_picks(&mut self, mut picks: Picks) {
+        self.every_app.holds_back(&mut picks);
         let before = std::mem::replace(&mut self.picks, picks);
-        let is_allowed = self.picks.is_every_app_allowed();
-        if before.is_every_app_allowed() != is_allowed {
-            self.tell(HandStateItem::EveryAppSet { is_allowed });
-        }
+        self.tells_whether_every_app();
         let gone = before.all().iter().map(|one| &one.app.id);
         for id in gone.filter(|id| self.picks.find(id.as_str()).is_none()) {
             self.tell(HandStateItem::Unpicked {

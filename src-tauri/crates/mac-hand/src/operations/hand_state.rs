@@ -5,8 +5,8 @@ use atlas_contract::{Operation, Stream, wire};
 
 use crate::Desk;
 use crate::state::{
-    AppId, HandAsk, HandAskId, HandAtWork, HandControl, HandConversation, HandPermission, HandRecord, HandRecordId,
-    HandSwitch, HandTrouble, PickRow,
+    AppId, HandAsk, HandAskId, HandAtWork, HandControl, HandConversation, HandEveryApp,
+    HandPermission, HandRecord, HandRecordId, HandSwitch, HandTrouble, PickRow,
 };
 
 pub(crate) struct HandState;
@@ -27,9 +27,7 @@ pub(crate) struct HandStateSnapshot {
     pub(crate) trouble: Option<HandTrouble>,
     /// What macOS lets the helper do at all, whatever is picked.
     pub(crate) permission: HandPermission,
-    /// Agents are asked about no app beside those that need a yes of their own. Never `true` before the
-    /// person's choices are read.
-    pub(crate) is_every_app_allowed: bool,
+    pub(crate) every_app: HandEveryApp,
     pub(crate) picks: Vec<PickRow>,
     /// The one that came first, first.
     pub(crate) asks: Vec<HandAsk>,
@@ -55,7 +53,7 @@ pub(crate) enum HandStateItem {
         permission: HandPermission,
     },
     EveryAppSet {
-        is_allowed: bool,
+        every_app: HandEveryApp,
     },
     Picked {
         row: PickRow,
@@ -104,7 +102,7 @@ impl Stream for HandState {
             HandStateItem::ControlSet { control } => present.control = control,
             HandStateItem::Troubled { trouble } => present.trouble = trouble,
             HandStateItem::MacosSays { permission } => present.permission = permission,
-            HandStateItem::EveryAppSet { is_allowed } => present.is_every_app_allowed = is_allowed,
+            HandStateItem::EveryAppSet { every_app } => present.every_app = every_app,
             HandStateItem::Picked { row } => {
                 put(&mut present.picks, row, |one, new| one.id == new.id);
             }

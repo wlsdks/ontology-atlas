@@ -14,6 +14,7 @@ use crate::atlas_hand::{Hand, NoHand};
 use crate::board::{Board, Reading};
 use crate::calls::{Call, is_over};
 use crate::control::Control;
+use crate::every_app::EveryApp;
 use crate::guide::Looks;
 use crate::kept_item::{KeptItem, NoItem, PICKS_STAND_IN};
 use crate::operations::{HandState, HandStateSnapshot};
@@ -181,7 +182,7 @@ impl Desk {
             is_list_added_to: parts.computer.is_list_added_to(),
             trouble: parts.trouble(),
             permission: HandPermission::Unknown,
-            is_every_app_allowed: false,
+            every_app: EveryApp::default().told(),
             picks: Vec::new(),
             asks: Vec::new(),
             at_work: Vec::new(),
@@ -363,16 +364,19 @@ impl Desk {
     fn present(&self, mut picks: Picks) -> Picks {
         if !picks.all().is_empty() {
             let apps = self.apps(Duration::ZERO);
+            let mut of_unknown_maker = Vec::new();
             picks.keep(|picked| {
-                apps.iter().any(|app| app.copy == picked.app)
-                    && self
-                        .parts()
-                        .computer
-                        .signature(&picked.app.path)
-                        .is_some_and(|now| {
-                            !now.requirement.is_empty() && now.requirement == picked.requirement
-                        })
+                let is_there = apps.iter().any(|app| app.copy == picked.app);
+                let now = is_there.then(|| self.parts().computer.signature(&picked.app.path));
+                let now = now.flatten().filter(|now| {
+                    !now.requirement.is_empty() && now.requirement == picked.requirement
+                });
+                if now.as_ref().is_some_and(|now| !now.has_known_signer) {
+                    of_unknown_maker.push(picked.app.id.clone());
+                }
+                now.is_some()
             });
+            picks.set_of_unknown_maker(of_unknown_maker);
         }
         picks
     }
@@ -418,21 +422,44 @@ impl Desk {
     }
 
     pub(crate) fn pick(&self, picked: AppPicked) -> Result<(), NotChanged> {
-        self.change_picks(|picks| picks.add(picked))
+        let id = picked.app.id.clone();
+        self.change_picks(|picks| picks.add(picked))?;
+        // A pick is the person's newer word on this app, in every conversation.
+        self.board().talks().for_each(|talk| talk.has_new_yes(&id));
+        Ok(())
     }
 
     /// Writes the change to the Keychain first: what it did not keep is not picked.
     pub(crate) fn change_picks(&self, edit: impl FnOnce(&mut Picks)) -> Result<(), NotChanged> {
+        self.change_picks_unless_ended(None, edit)
+    }
+
+    /// The same for a press that every app be allowed or not, made when that had been turned off `ended`
+    /// times: an Off that came since goes before it.
+    pub(crate) fn change_picks_unless_ended(
+        &self,
+        ended: Option<u64>,
+        edit: impl FnOnce(&mut Picks),
+    ) -> Result<(), NotChanged> {
         self.opens_the_record();
         let mut kept = self.picking();
         let is_read = self.board().reading.is_done;
         if !is_read {
             self.takes_over(&mut kept).map_err(NotChanged::NotRead)?;
         }
-        let picks = kept.change(self.parts().item.as_ref(), edit)?;
+        let mut ended_now = 0;
+        let picks = kept.change(self.parts().item.as_ref(), |picks| {
+            let board = self.board();
+            // An Off that was not kept is kept with whatever is written next.
+            board.every_app.holds_back(picks);
+            ended_now = board.every_app.ended();
+            drop(board);
+            edit(picks);
+        })?;
         self.keeps_on_with_the_picks();
         let picks = self.present(picks);
         let mut board = self.board();
+        board.every_app_is_kept_as(&picks, ended.unwrap_or(ended_now));
         board.set_picks(picks);
         self.tell_trouble(&board, None);
         self.has_changed();

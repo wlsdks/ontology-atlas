@@ -86,6 +86,8 @@ export const ACCEPTED = {
       'connectors.source.codex': 'a lowercase connector identifier shown as written',
       'connectors.source.cursor': 'a lowercase connector identifier shown as written',
       'download.heroLinuxCta': 'a system and processor name, the same in every language',
+      'macHand.tab': "the hand's own name, as macOS lists it",
+      'settingsAgents.handLabel': "the hand's own name, as macOS lists it",
       'library.source.hash': 'the name of a hash algorithm',
       'termHints.mcp.expansion': 'line 1 of a term hint is identical in every locale',
       'termHints.apiKey.expansion': 'line 1 of a term hint is identical in every locale',

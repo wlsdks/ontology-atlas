@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 use turn_door::{AnswersTurn as _, AskedBy};
 
 use super::{
-    NOTES, PlantedHand, PlantedItem, PlantedMac, as_asked, desk_over, flip, installed, picked,
-    told, turn,
+    NOTES, PlantedHand, PlantedItem, PlantedMac, as_asked, desk_over, flip, installed, locked,
+    picked, told, turn,
 };
 use crate::Desk;
 use crate::marks::Mark;
@@ -33,12 +33,16 @@ pub fn to_crash(act: &str, folder: &Path) -> Option<ToCrash> {
     let (notes, flips) = (installed(NOTES, "Notes"), folder.join("flips"));
     let is_picked = matches!(act, "hand_stop" | "hand_unpick");
     let mut item = PlantedItem::with(is_picked.then(|| picked(&notes)));
-    if act == "hand_unpick" {
+    if act == "hand_every_app_off" {
+        *locked(&item.text) = Some(r#"{"v":1,"picks":[],"every_app":true}"#.into());
+    }
+    if matches!(act, "hand_unpick" | "hand_every_app_off") {
         flip(&flips, true);
     }
     let mut asked_of_the_hand = None;
     match act {
-        "hand_every_app_set" | "hand_pick" | "hand_unpick" | "hand_ask_answer" => {
+        "hand_every_app_off" | "hand_every_app_on" | "hand_pick" | "hand_unpick"
+        | "hand_ask_answer" => {
             item.place = Some(flips.clone());
         }
         "hand_control_set" | "hand_turn_off" | "hand_turn_on" => {}
@@ -68,8 +72,11 @@ pub fn to_crash(act: &str, folder: &Path) -> Option<ToCrash> {
     let input = match act {
         "hand_pick" | "hand_unpick" => json!({ "id": NOTES }),
         "hand_control_set" => json!({ "isShown": false }),
-        "hand_every_app_set" => json!({ "isAllowed": true }),
-        "hand_permission_ask" | "hand_turn_off" | "hand_turn_on" => json!({}),
+        "hand_every_app_off"
+        | "hand_every_app_on"
+        | "hand_permission_ask"
+        | "hand_turn_off"
+        | "hand_turn_on" => json!({}),
         "hand_stop" => {
             desk.turn_begins(&turn);
             told(&desk, &turn, "look", json!({ "app": NOTES }));

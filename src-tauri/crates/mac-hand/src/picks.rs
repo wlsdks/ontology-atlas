@@ -15,6 +15,8 @@ pub(crate) struct Picks {
     all: Vec<AppPicked>,
     /// Beside them every app that needs no yes of its own.
     is_every_app_allowed: bool,
+    /// Those of `all` whose signature names nobody known, as it was looked at last. It is not kept.
+    of_unknown_maker: Vec<BundleId>,
 }
 
 /// The text of the one item they are kept in.
@@ -58,6 +60,7 @@ impl Picks {
         Ok(Self {
             all: kept.picks,
             is_every_app_allowed: kept.every_app,
+            of_unknown_maker: Vec::new(),
         })
     }
 
@@ -81,6 +84,14 @@ impl Picks {
     /// The picks stay as they are, on or off.
     pub(crate) const fn allow_every_app(&mut self, is_allowed: bool) {
         self.is_every_app_allowed = is_allowed;
+    }
+
+    pub(crate) fn is_of_unknown_maker(&self, id: &BundleId) -> bool {
+        self.of_unknown_maker.contains(id)
+    }
+
+    pub(crate) fn set_of_unknown_maker(&mut self, those: Vec<BundleId>) {
+        self.of_unknown_maker = those;
     }
 
     /// Whether an agent may use anything at all without a question.
@@ -112,7 +123,7 @@ impl Picks {
         }
     }
 
-    pub(crate) fn keep(&mut self, is_there: impl Fn(&AppPicked) -> bool) {
+    pub(crate) fn keep(&mut self, is_there: impl FnMut(&AppPicked) -> bool) {
         self.all.retain(is_there);
     }
 

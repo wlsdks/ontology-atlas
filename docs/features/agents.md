@@ -196,10 +196,13 @@ Only on macOS in a build with the hand, which releases do not have yet (`src/fea
   helper, and only a running helper can tell; so after a start the notice says "not checked yet" where the last kept
   turn went through, else that it is still to be set up. Once allowed, one line says Ready.
 - **Mac control** turns every agent's use of the Mac off and on.
-- **Allow every app**, off at first (decision `44b705f2`): no question for each app. Shut apps stay shut; an app of an
-  unknown maker, one that can run commands, and an act in a second app within one request are still asked about. The
-  list to pick from is then folded away, and the apps agents used stay with their last use. Off again, the picks are
-  as they were.
+- **Allow every app**, off at first (decision `44b705f2`): no question for each app, mail and bank apps
+  included. Shut apps stay shut. An app of an unknown maker, one that can run commands (Blender, Obsidian and others
+  in `src-tauri/crates/hand-rules/src/shut.rs`; no such list is complete), one the person refused in that chat, and a
+  press in a second app within one request are still asked about; reading a second app is not. The list to pick from
+  is then folded away. The apps agents used stay with their last use, and picks that need their own yes stay with
+  their press to remove them. Off holds at once, and a row says so if the Keychain did not keep it. The other picks
+  are then as they were.
 - **Show the small control on the screen**, then the picked apps and every other app to pick.
 - **Entry points**: the tab, and a row in Settings › Agents that says Ready, Not set up, Not checked yet or Off.
 

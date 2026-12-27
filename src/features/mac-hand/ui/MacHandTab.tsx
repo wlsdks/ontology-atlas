@@ -37,8 +37,11 @@ export function MacHandTab() {
   const state = useHandState();
   const hand = useHandPress();
   if (!state?.isOffered) return null;
-  const { picks, trouble, isEveryAppAllowed } = state;
-  const used = isEveryAppAllowed ? usedAppsOf(state) : [];
+  const { picks, trouble, everyApp } = state;
+  // While every app is allowed the other picks change nothing, so they are only counted and nobody is asked for one.
+  const counting = everyApp.isAllowed ? picks.filter(({ needsOwnYes }) => needsOwnYes) : picks;
+  const idle = picks.length - counting.length;
+  const used = everyApp.isAllowed ? usedAppsOf(state).filter(({ app }) => !counting.some(({ id }) => id === app.id)) : [];
   return (
     <div data-testid="mac-hand-tab" className={cn(PAGE_FRAME, 'flex flex-col gap-8 pb-12 md:pt-10')}>
       <header>
@@ -49,31 +52,23 @@ export function MacHandTab() {
       <MacHandSetUp state={state} />
       <div className="flex flex-col gap-2">
         <MacHandSwitch state={state} />
-        <MacHandEveryApp isAllowed={isEveryAppAllowed} />
+        <MacHandEveryApp everyApp={everyApp} />
         <MacHandOnScreen control={state.control} />
       </div>
       {trouble ? <p role="status" data-testid="mac-hand-trouble" className="break-keep text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">{t(`trouble.${trouble}`)}</p> : null}
       <HandFailure sentence={hand.failure} />
-      {/* While every app is allowed a pick by hand changes nothing, so nobody is asked for one. */}
-      {isEveryAppAllowed ? (
-        <>
-          {used.length > 0 ? (
-            <AppGrid title={t('used')} count={used.length} testId="mac-hand-used">
-              {used.map(({ app, last }) => <Used key={app.id} app={app} last={last} />)}
-            </AppGrid>
-          ) : null}
-          {picks.length > 0 ? <p data-testid="mac-hand-kept-picks" className="break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">{t('keptPicks', { count: picks.length })}</p> : null}
-        </>
-      ) : (
-        <>
-          {picks.length > 0 ? (
-            <AppGrid title={t('picked')} count={picks.length} testId="mac-hand-picked">
-              {picks.map((pick) => <Picked key={pick.id} pick={pick} hand={hand} />)}
-            </AppGrid>
-          ) : null}
-          <AppsToPick picks={picks} hand={hand} />
-        </>
-      )}
+      {counting.length > 0 ? (
+        <AppGrid title={t('picked')} count={counting.length} testId="mac-hand-picked">
+          {counting.map((pick) => <Picked key={pick.id} pick={pick} hand={hand} />)}
+        </AppGrid>
+      ) : null}
+      {used.length > 0 ? (
+        <AppGrid title={t('used')} count={used.length} testId="mac-hand-used">
+          {used.map(({ app, last }) => <Used key={app.id} app={app} last={last} />)}
+        </AppGrid>
+      ) : null}
+      {idle > 0 ? <p data-testid="mac-hand-kept-picks" className="break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">{t('keptPicks', { count: idle })}</p> : null}
+      {everyApp.isAllowed ? null : <AppsToPick picks={picks} hand={hand} />}
       <dl className="grid grid-cols-3 gap-6 border-t border-[color:var(--color-divider)] pt-6 @max-[40rem]/page:grid-cols-1">
         {NOTES.map((note) => (
           <div key={note} className="break-keep">

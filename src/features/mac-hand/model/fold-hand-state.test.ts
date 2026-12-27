@@ -5,8 +5,8 @@ import { foldHandState, lastStepBeforeOff, type HandState } from './fold-hand-st
 
 const NOTES = { id: 'com.apple.Notes', name: 'Notes' };
 const MAIL = { id: 'com.apple.mail', name: 'Mail' };
-const EMPTY: HandState = { isOffered: true, switch: { isOn: true, isKept: true, stopped: null }, control: { isShown: true, hasKeys: false }, isListAddedTo: true, trouble: null, permission: 'unknown', isEveryAppAllowed: false, picks: [], asks: [], atWork: [], records: [] };
-const pick = (app: typeof NOTES, permission: PickRow['permission'] = 'allowed'): PickRow => ({ ...app, permission, last: null });
+const EMPTY: HandState = { isOffered: true, switch: { isOn: true, isKept: true, stopped: null }, control: { isShown: true, hasKeys: false }, isListAddedTo: true, trouble: null, permission: 'unknown', everyApp: { isAllowed: false, isKept: true }, picks: [], asks: [], atWork: [], records: [] };
+const pick = (app: typeof NOTES, permission: PickRow['permission'] = 'allowed'): PickRow => ({ ...app, permission, last: null, needsOwnYes: false });
 const ask = { id: 'a1', app: MAIL } as HandAsk;
 const work = (conversation: string, app: typeof NOTES, waits: HandAtWork['waits'] = 'nothing') => ({ conversation, app, waits }) as HandAtWork;
 
@@ -19,14 +19,14 @@ it('puts what is told in the place of what was told of the same thing, and takes
     { kind: 'troubled', trouble: 'picks-not-readable' },
     { kind: 'control-set', control: { isShown: false, hasKeys: true } },
     { kind: 'macos-says', permission: 'allowed' },
-    { kind: 'every-app-set', isAllowed: true },
+    { kind: 'every-app-set', everyApp: { isAllowed: true, isKept: true } },
   ] as const;
   const full = told.reduce<HandState>(foldHandState, EMPTY);
   expect(full).toEqual({
-    isOffered: true, switch: { isOn: true, isKept: true, stopped: null }, control: { isShown: false, hasKeys: true }, isListAddedTo: true, permission: 'allowed', isEveryAppAllowed: true, picks: [pick(NOTES), pick(MAIL)], asks: [ask], atWork: [work('c1', NOTES, 'front'), work('c2', NOTES)], records: [{ id: 'r1' }], trouble: 'picks-not-readable',
+    isOffered: true, switch: { isOn: true, isKept: true, stopped: null }, control: { isShown: false, hasKeys: true }, isListAddedTo: true, permission: 'allowed', everyApp: { isAllowed: true, isKept: true }, picks: [pick(NOTES), pick(MAIL)], asks: [ask], atWork: [work('c1', NOTES, 'front'), work('c2', NOTES)], records: [{ id: 'r1' }], trouble: 'picks-not-readable',
   });
   const gone = [
-    { kind: 'unpicked', app: NOTES.id }, { kind: 'answered', ask: 'a1' }, { kind: 'left', conversation: 'c1', app: NOTES.id }, { kind: 'forgotten', record: 'r1' }, { kind: 'troubled', trouble: null }, { kind: 'every-app-set', isAllowed: false },
+    { kind: 'unpicked', app: NOTES.id }, { kind: 'answered', ask: 'a1' }, { kind: 'left', conversation: 'c1', app: NOTES.id }, { kind: 'forgotten', record: 'r1' }, { kind: 'troubled', trouble: null }, { kind: 'every-app-set', everyApp: { isAllowed: false, isKept: true } },
   ] as const;
   expect(gone.reduce<HandState>(foldHandState, full)).toEqual({ ...EMPTY, permission: 'allowed', control: full.control, picks: [pick(MAIL)], atWork: [work('c2', NOTES)], trouble: null });
 });

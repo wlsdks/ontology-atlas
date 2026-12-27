@@ -9,6 +9,7 @@ import { Button } from '@/shared/ui';
 
 import type { HandAnswer, HandAsk } from '../contract';
 import { useHandPress } from '../model/use-hand-press';
+import { useHandState } from '../model/use-hand-state';
 import { useAppInSentence } from '../model/use-hand-words';
 import { AppIcon } from './AppIcon';
 import { HandFailure } from './HandFailure';
@@ -27,6 +28,7 @@ export function MacHandAsk({ ask, asksEachAct, onAnswered }: { ask: HandAsk; ask
   const t = useTranslations('macHandTalk');
   const inSentence = useAppInSentence();
   const titleId = useId();
+  const isEveryAppAllowed = useHandState()?.everyApp.isAllowed === true;
   const { press, pressing, failure } = useHandPress();
   const { app, agent, alsoRead, unknownSignerPlace, runsCode } = ask;
   const said = inSentence(app);
@@ -89,7 +91,7 @@ export function MacHandAsk({ ask, asksEachAct, onAnswered }: { ask: HandAsk; ask
           </Button>
         ))}
       </div>
-      {alsoRead ? null : <p className="shrink-0 break-keep text-label leading-label text-[color:var(--color-text-tertiary)]">{t(runsCode || unknownSignerPlace !== null ? 'ask.takeOff' : 'ask.takeOffOrAllowAll')}</p>}
+      {alsoRead ? null : <p className="shrink-0 break-keep text-label leading-label text-[color:var(--color-text-tertiary)]">{t(isEveryAppAllowed || runsCode || unknownSignerPlace !== null ? 'ask.takeOff' : 'ask.takeOffOrAllowAll')}</p>}
     </section>
   );
 }

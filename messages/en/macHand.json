@@ -100,7 +100,7 @@
   },
   "everyApp": {
     "label": "Allow every app",
-    "detail": "When on, agents no longer ask app by app; they still ask for an app of an unknown maker, one that runs commands and a move to another app, and some apps always stay closed."
+    "detail": "When on, agents use any app without asking, mail and banking apps too, except those they can never use. An app of an unknown maker, or one that can run commands, such as Blender or Obsidian, is still asked about. So is pressing in another app during one request, but not reading it."
   },
   "onScreen": {
     "label": "Show the small control on the screen",
