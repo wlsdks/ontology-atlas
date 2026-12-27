@@ -1,5 +1,6 @@
 //! A look, and the opening of an app that does not run. Opening one is an act: it can send mail or start a
-//! call by itself, so it is written down like a press, and a turn that only reads does without it.
+//! call by itself, so it is written down like a press and held to all a press is. Only a turn whose acts
+//! need no allow of their own opens one: what the person let go there was a look.
 
 use std::time::{Duration, Instant};
 
@@ -10,6 +11,8 @@ use turn_door::Reach;
 use crate::Desk;
 use crate::agent_words::Answer;
 use crate::calls::{Call, is_over};
+use crate::desk::now_ms;
+use crate::state::HandWaits;
 use crate::written::may_act;
 
 /// An app that was opened shows its window by then.
@@ -17,8 +20,8 @@ const SHOWS_WITHIN: Duration = Duration::from_secs(20);
 const LOOKS_AGAIN: Duration = Duration::from_millis(500);
 
 const NOT_READ: &str = "The app did not let itself be read. Look again.";
-const NOT_OPENED: &str =
-    "Nothing was done: the app does not run, and in this request you may not open it.";
+const NOT_OPENED: &str = "Nothing was done: the app does not run, and in this request you may not open it. Ask the \
+     person to open it, then look again.";
 
 impl Desk {
     pub(crate) fn looks(&self, call: &Call<'_>) -> Result<Answer, Answer> {
@@ -79,9 +82,12 @@ impl Desk {
 
     /// The line before it, and the last check.
     fn opens(&self, call: &Call<'_>) -> Result<(), Answer> {
-        if call.turn.may == Reach::Look {
+        if call.turn.may != Reach::Act {
             return Err(Answer::saying(Code::NotRunning, NOT_OPENED));
         }
+        self.may_act_beside(call)?;
+        self.board()
+            .waits(call.turn, &call.app, HandWaits::Nothing, now_ms());
         self.goes_out_written(
             call,
             |run| Ok(run.next_opening(&call.app.name)),

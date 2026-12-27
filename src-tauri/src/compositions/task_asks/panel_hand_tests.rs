@@ -23,7 +23,7 @@ use super::super::tests::act;
 use super::super::tests::panel::{PanelDesk, nothing_of_the_app};
 use super::super::tests::until;
 use super::PanelHand;
-use crate::mac_hand::SERVER;
+use crate::mac_hand::{HandTool, SERVER};
 use crate::test_folder::TestFolder;
 
 const DID: &str = "it was done";
@@ -228,6 +228,18 @@ fn a_turn_that_only_reads_looks_and_presses_nothing() {
     assert_eq!(talk.judged("a", "look"), "allow");
     assert!(talk.goes("a", "look"));
     assert_eq!(talk.judged("b", "press"), "deny");
+}
+
+/// The person set that they are asked before every write, and an app is written in like a file.
+#[test]
+fn every_tool_that_acts_is_asked_about_and_no_other_name_goes() {
+    let talk = Talk::opened(|_| {});
+    talk.is_held_to("asks-each-write");
+    for tool in HandTool::ALL {
+        let expected = if tool.acts() { "ask" } else { "allow" };
+        assert_eq!(talk.judged(tool.name(), tool.name()), expected, "{tool:?}");
+    }
+    assert_eq!(talk.judged("z", "drag"), "deny", "it was never offered");
 }
 
 #[test]

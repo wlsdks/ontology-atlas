@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 pub enum Code {
     Looked,
     Changed,
-    /// "Look again; do not press it again".
+    /// "Look again; do not do it again".
     NothingChangedYet,
     CannotTell,
     /// An act needs a look of that app in the same turn, by the helper that still lives.

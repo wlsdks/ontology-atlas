@@ -132,7 +132,8 @@ const fn sentence(code: Code) -> &'static str {
              you to read from what it shows."
         }
         Code::NothingChangedYet => {
-            "It was done, and nothing has changed so far. Look again; do not press it again."
+            "It was done, and nothing has changed so far. Look again; do not do it again before you \
+             have seen that it is needed."
         }
         Code::CannotTell => {
             "Nobody can tell whether it was done. Look again; do not repeat it before you have seen \
@@ -232,7 +233,7 @@ mod tests {
         assert!(
             told(Code::NothingChangedYet.into())
                 .text
-                .contains("do not press it again")
+                .contains("do not do it again")
         );
         assert!(told(Code::NotPicked.into()).is_error);
         assert!(told(Code::NotPicked.into()).text.contains("another way"));

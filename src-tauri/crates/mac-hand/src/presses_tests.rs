@@ -4,16 +4,15 @@ use std::sync::{Arc, OnceLock};
 use std::thread;
 
 use confined_files::fault_points::FaultRun;
-use hand_rules::acts::PartRef;
 use hand_rules::seen::PartSeen;
 use serde_json::{Value, json};
-use turn_door::{AskedBy, Cancelled, Turn};
+use turn_door::{AskedBy, Turn};
 
 use super::*;
 use crate::atlas_hand::Hand as _;
 use crate::planted::{
     Does, PlantedDesk, PlantedHand, PlantedItem, as_asked, changed, installed, look,
-    look as look_of, part, picked,
+    look as look_of, part, picked, told,
 };
 use crate::system_calls::installed_apps::InstalledApp;
 
@@ -436,25 +435,9 @@ fn a_turn_that_wrote_a_text_is_shown_with_the_place_it_stands_in() {
     let desk = PlantedDesk::tried(&[notes()], item, hand, Duration::ZERO);
     let turn = desk.turn(1);
     desk.looks(&turn, "Notes");
-    // No tool writes yet; the desk is asked as one will.
-    let cancelled = Cancelled::default();
-    let call = Call {
-        turn: &turn,
-        app: notes(),
-        signature: crate::planted::signed(&notes().copy.path),
-        cancelled: &cancelled,
-        until: Instant::now(),
-    };
-    let field = PartRef {
-        name: "새 항목".into(),
-        role: None,
-        id: None,
-    };
-    let write = HandAct::Write {
-        part: field,
-        text: "우유".into(),
-    };
-    desk.desk.acts(&call, &write).expect("it writes");
+    let write = json!({ "app": "Notes", "part": "새 항목", "text": "우유" });
+    let wrote = told(&desk.desk, &turn, "write", write);
+    assert!(wrote.starts_with("changed\n"), "{wrote}");
     let steps = lines(&desk);
     assert_eq!(
         steps[1]["step"]["text"],
@@ -515,4 +498,55 @@ fn a_new_helper_makes_the_last_look_when_the_first_has_ended() {
     let record = record(&desk, &turn);
     assert_eq!(record["ending"]["kind"], "changed");
     assert!(desk.hand.living().is_some());
+}
+
+/// Each of them is an act in every rule. The first look is of Notes, which was read when Mail is acted in.
+#[test]
+fn whatever_acts_is_held_to_the_same_order() {
+    use hand_rules::acts::HandTool;
+    use turn_door::Reach;
+
+    let mail = installed("com.apple.mail", "Mail");
+    let apps = [notes(), mail];
+    for tool in HandTool::ALL.into_iter().filter(|tool| tool.acts()) {
+        let item = PlantedItem::with(apps.iter().map(picked));
+        let hand = PlantedHand::that(as_asked);
+        let desk = PlantedDesk::tried(&apps, item, hand, Duration::ZERO);
+        let turn = desk.turn(1);
+        let does = |turn: &Turn, app: &str| {
+            let given = json!({
+                "app": app, "part": "Send", "text": "a", "to": "on", "path": ["File"], "key": "up",
+            });
+            told(&desk.desk, turn, tool.name(), given)
+        };
+        let is = |told: &str, code: &str| assert_eq!(told.lines().next(), Some(code), "{tool:?}");
+        is(&does(&turn, "Notes"), "look_first");
+        desk.looks(&turn, "Notes");
+        let reads = Turn {
+            may: Reach::Look,
+            ..turn
+        };
+        is(&does(&reads, "Notes"), "only_looks");
+        desk.looks(&turn, "Mail");
+        is(&does(&turn, "Mail"), "waiting_for_person");
+        assert_eq!(desk.hand.acts(), 0, "{tool:?}");
+        desk.answers("this-request").expect("it is allowed");
+        is(&does(&turn, "Mail"), "changed");
+        assert_eq!(lines(&desk)[1]["step"]["act"], tool.name());
+        desk.stops(&turn);
+        is(&does(&turn, "Mail"), "stopped_by_person");
+        assert_eq!(desk.hand.acts(), 1, "{tool:?}");
+    }
+}
+
+#[test]
+fn a_text_the_helper_did_not_write_stands_in_no_record() {
+    let refuses = |_: &AskOf| Does::Tells(ToldOf::Refused { why: Why::Secret });
+    let (desk, turn) = desk_with(refuses, Duration::ZERO);
+    let write = json!({ "app": "Notes", "part": "암호", "text": "열려라" });
+    let wrote = told(&desk.desk, &turn, "write", write);
+    assert!(wrote.contains("password"), "{wrote}");
+    record(&desk, &turn);
+    let on_disk = fs::read_to_string(desk.records().join("record.jsonl")).expect("a record");
+    assert!(!on_disk.contains("열려라"), "{on_disk}");
 }

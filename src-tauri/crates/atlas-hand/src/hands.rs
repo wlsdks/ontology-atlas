@@ -10,7 +10,7 @@ use hand_rules::seen::{ActSeen, LookSeen};
 use hand_rules::wire::{Permission, Why};
 use machine_calls::process_key::StartTime;
 use machine_calls::signed_app::is_still;
-use quiet_hand::{Act, Hand, Look, Marks, Refusal, Target};
+use quiet_hand::{Act, Hand, Key, Look, Marks, Refusal, Target};
 
 use crate::progress::Flags;
 use crate::seen::{act_seen, look_seen, needs_a_look, not_taken, reads_as};
@@ -183,10 +183,12 @@ fn act_of(hand: &mut Hand, act: &HandAct) -> Result<Act, Why> {
             to: to.clone(),
         },
         HandAct::Menu { path } => Act::Menu { path: path.clone() },
-        HandAct::Key { key } => Act::Key {
-            key: serde_json::from_value(key.to_lowercase().into()).map_err(|_| Why::NotOffered)?,
-        },
+        HandAct::Key { key } => Act::Key { key: key_of(key)? },
     })
+}
+
+fn key_of(name: &str) -> Result<Key, Why> {
+    serde_json::from_value(name.to_lowercase().into()).map_err(|_| Why::NotOffered)
 }
 
 fn target(hand: &mut Hand, part: &PartRef) -> Result<Target, Why> {
@@ -337,6 +339,14 @@ mod tests {
             ..part("Send", Some(5))
         };
         assert_eq!(among(&look, &menu), Err(Why::Gone));
+    }
+
+    #[test]
+    fn every_key_an_agent_is_shown_is_one_of_the_crate() {
+        for key in hand_rules::acts::KEYS {
+            assert!(key_of(key).is_ok(), "{key}");
+        }
+        assert_eq!(key_of("cmd+q"), Err(Why::NotOffered));
     }
 
     #[test]

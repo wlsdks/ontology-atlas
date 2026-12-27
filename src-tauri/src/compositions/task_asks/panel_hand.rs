@@ -13,10 +13,7 @@ use uuid::Uuid;
 
 use super::operations::{TalkOpenInput, TalkProgram, TalkRun};
 use super::panel_run::{OfTheApp, PlaceOfRun};
-use crate::mac_hand::SERVER;
-
-/// The tool that reads what an app shows. Every other one acts.
-const LOOK: &str = "look";
+use crate::mac_hand::{HandTool, SERVER};
 
 /// The hand of one run, for as long as its agent runs.
 pub(super) struct PanelHand {
@@ -101,17 +98,17 @@ impl PanelHand {
 
     /// Before the agent hears of it, so the allow is at the door before the call.
     pub(super) fn is_let_go(&self, call: &CallLetGo) {
-        if let Some(tool) = tool_of(&call.tool) {
+        if let Some(tool) = named_of_the_hand(&call.tool).and_then(HandTool::named) {
             self.lets_in(&call.id, tool, &call.input);
         }
     }
 
-    fn lets_in(&self, id: &str, tool: &str, input: &serde_json::Map<String, Value>) {
+    fn lets_in(&self, id: &str, tool: HandTool, input: &serde_json::Map<String, Value>) {
         if let Some(door) = &self.now().door {
             door.allow_once(AllowedCall {
                 id: id.to_owned(),
                 call: ToolCall {
-                    name: tool.to_owned(),
+                    name: tool.name().to_owned(),
                     arguments: Value::Object(input.clone()),
                 },
             });
@@ -126,14 +123,15 @@ impl PanelHand {
         server_from: ServerFrom,
         limit: TurnLimit,
     ) -> Option<Goes> {
-        let tool = tool_of(call.tool)?;
-        if server_from != ServerFrom::TheRun {
+        let named = named_of_the_hand(call.tool)?;
+        let of_the_run = server_from == ServerFrom::TheRun;
+        let Some(tool) = HandTool::named(named).filter(|_| of_the_run) else {
             return Some(Goes::No(WhyHeldBack::NotOfAtlas));
-        }
+        };
         // The turn may be held to more by now, or be held on to more than what comes next.
         let turn = self.now().turn;
         let limit = turn.map_or(limit, |held| held.max(limit));
-        if tool == LOOK {
+        if !tool.acts() {
             if turn == Some(TurnLimit::AsksEachWrite) {
                 self.lets_in(call.id, tool, call.input);
             }
@@ -149,8 +147,8 @@ impl PanelHand {
     }
 }
 
-/// The tool of the hand that a name of Claude Code's is of.
-fn tool_of(named: &str) -> Option<&str> {
+/// The end of a name of Claude Code's that is of a tool of the hand's server.
+fn named_of_the_hand(named: &str) -> Option<&str> {
     let of_a_server = named.strip_prefix("mcp__")?;
     of_a_server.strip_prefix(SERVER)?.strip_prefix("__")
 }

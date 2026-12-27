@@ -1,9 +1,10 @@
-use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
 use hand_rules::shut::Declares;
 use hand_rules::wire::{AskOf, Permission, ToldOf, Why};
-use serde_json::Value;
+use serde_json::{Value, json};
 use turn_door::{AskedBy, NO_TURN, Reach};
 
 use super::*;
@@ -51,7 +52,7 @@ fn a_desk_that_is_not_offered_lends_no_tool_and_lets_no_call_through() {
     let turn = crate::planted::turn(1, AskedBy::Person);
     desk.turn_begins(&turn);
     let call = ToolCall {
-        name: PRESS.into(),
+        name: "press".into(),
         arguments: json!({ "app": "미리 알림", "part": "등록" }),
     };
     let answer = desk.call(&turn, call, &Cancelled::default());
@@ -73,7 +74,7 @@ fn the_door_and_the_desk_have_one_word_for_a_call_outside_a_turn() {
 fn an_agent_looks_presses_and_is_told_the_record_after_its_first_act() {
     let desk = desk();
     let names: Vec<_> = desk.desk.tools().iter().map(|tool| tool.name).collect();
-    assert_eq!(names, [LOOK, PRESS]);
+    assert_eq!(names, ["look", "press", "write", "set", "menu", "key"]);
     let turn = desk.turn(1);
     let looked = desk.looks(&turn, "Notes");
     assert_eq!(code(&looked), "looked");
@@ -539,18 +540,55 @@ fn an_app_is_opened_by_its_path_with_a_line_before_it_and_one_after() {
     );
 }
 
+/// In a turn that asks before each write the person has let a look go, and no opening.
 #[test]
-fn a_turn_that_only_reads_opens_no_app() {
-    let desk = with_notes_closed();
-    let turn = Turn {
-        may: Reach::Look,
-        ..crate::planted::turn(1, AskedBy::App)
-    };
-    desk.desk.turn_begins(&turn);
-    let told = desk.looks(&turn, "Notes");
-    assert!(told.starts_with("not_running\nNothing was done"), "{told}");
+fn only_a_turn_that_acts_by_itself_opens_an_app() {
+    for may in [Reach::Look, Reach::ActOnceAllowed] {
+        let desk = with_notes_closed();
+        let turn = Turn {
+            may,
+            ..crate::planted::turn(1, AskedBy::App)
+        };
+        desk.desk.turn_begins(&turn);
+        let told = desk.looks(&turn, "Notes");
+        assert!(told.starts_with("not_running\nNothing was done"), "{told}");
+        assert!(told.contains("Ask the person to open it"), "{told}");
+        assert!(locked(&desk.mac.opened).is_empty(), "{may:?}");
+        assert!(steps_on_disk(&desk).is_empty());
+    }
+}
+
+/// What Mail shows could steer the agent to open an app that acts as it starts.
+#[test]
+fn a_request_that_read_one_app_is_asked_about_before_it_opens_another() {
+    let runs = Arc::new(AtomicBool::new(false));
+    let is_open = Arc::clone(&runs);
+    let hand = PlantedHand::that(move |what| match what {
+        AskOf::Look { app, .. } if app.id.as_str().ends_with("notes") => {
+            if is_open.load(Ordering::SeqCst) {
+                return as_asked(what);
+            }
+            Does::Tells(ToldOf::Refused {
+                why: Why::NotRunning,
+            })
+        }
+        _ => as_asked(what),
+    });
+    let item = PlantedItem::with([picked(&notes()), picked(&mail())]);
+    let desk = PlantedDesk::tried(&[notes(), mail()], item, hand, Duration::ZERO);
+    let opens = move || !runs.swap(true, Ordering::SeqCst);
+    assert!(desk.mac.opens.set(Box::new(opens)).is_ok());
+    let turn = desk.turn(1);
+    desk.looks(&turn, "Mail");
+    assert_eq!(code(&desk.looks(&turn, "Notes")), "waiting_for_person");
+    assert_eq!(desk.present()["asks"][0]["alsoRead"]["name"], "Mail");
     assert!(locked(&desk.mac.opened).is_empty());
-    assert!(steps_on_disk(&desk).is_empty());
+    desk.answers("this-request").expect("it is allowed");
+    assert_eq!(code(&desk.looks(&turn, "Notes")), "looked");
+    assert_eq!(locked(&desk.mac.opened).len(), 1);
+    let at_work = desk.present()["atWork"].clone();
+    let waits = at_work.as_array().expect("a list").iter();
+    assert!(waits.clone().all(|work| work["waits"] == "nothing"));
 }
 
 #[test]
