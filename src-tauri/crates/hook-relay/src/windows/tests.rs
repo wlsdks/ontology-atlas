@@ -141,6 +141,8 @@ fn another_account_of_the_computer_opens_neither() {
     fs::write(folder.join("servers.json"), "a token").unwrap();
     let _listener = Listener::bind(&folder, Arc::new(|| {})).unwrap();
     let pipe = folder.file_name().unwrap().to_string_lossy();
+    let (_elsewhere, of_the_other) = a_folder();
+    let theirs = of_the_other.file_name().unwrap().to_string_lossy();
     // The control is a pipe that everybody may open: without it a refusal could be that of the login.
     let script = format!(
         r#"$ErrorActionPreference = 'Stop'
@@ -152,6 +154,11 @@ $words = "$env:PUBLIC\$name.ps1"
 try {{
   $asks = @'
 $told = @()
+$all = New-Object IO.Pipes.PipeSecurity
+$everyone = New-Object Security.Principal.SecurityIdentifier 'S-1-1-0'
+$all.AddAccessRule((New-Object IO.Pipes.PipeAccessRule $everyone, 'FullControl', 'Allow'))
+$own = New-Object IO.Pipes.NamedPipeServerStream('{theirs}', 'InOut', 1, 'Byte', 'Asynchronous', 0, 0, $all)
+$came = $own.BeginWaitForConnection($null, $null)
 foreach ($pipe in 'atlas-open-to-all', '{pipe}') {{
   $one = New-Object IO.Pipes.NamedPipeClientStream('.', $pipe, 'InOut')
   try {{ $one.Connect(5000); $told += 'opened' }}
@@ -161,6 +168,7 @@ foreach ($pipe in 'atlas-open-to-all', '{pipe}') {{
 try {{ [IO.File]::ReadAllText('{file}') | Out-Null; $told += 'read' }}
 catch [UnauthorizedAccessException] {{ $told += 'refused' }}
 catch {{ $told += $_.Exception.GetType().Name }}
+if (-not $came.AsyncWaitHandle.WaitOne(30000)) {{ exit 3 }}
 exit [int](($told -join ' ') -ne 'opened refused refused') * 10 + [int]($told[0] -ne 'opened')
 '@
   $all = New-Object IO.Pipes.PipeSecurity
@@ -179,5 +187,19 @@ exit [int](($told -join ' ') -ne 'opened refused refused') * 10 + [int]($told[0]
 }}"#,
         file = folder.join("servers.json").display(),
     );
-    assert_eq!(powershell(&script), "left 0");
+    let left = thread::spawn(move || powershell(&script));
+    let until = Instant::now() + Duration::from_secs(60);
+    let refused = loop {
+        match connect(&of_the_other) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                assert!(Instant::now() < until, "the other made no pipe");
+                thread::sleep(BETWEEN_TRIES);
+            }
+            opened => break opened.unwrap_err(),
+        }
+    };
+    // With no number of the system: it was opened, and then its owner was no friend.
+    let refusal = (refused.kind(), refused.raw_os_error());
+    assert_eq!(refusal, (io::ErrorKind::PermissionDenied, None));
+    assert_eq!(left.join().unwrap(), "left 0");
 }

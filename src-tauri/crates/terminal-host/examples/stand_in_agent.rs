@@ -4,7 +4,8 @@
 //! It is the program of its own hooks as well, as the server beside the app is that of the real one: on the
 //! other systems, where a script stands in for the agent, it is nothing else. A test
 //! reads in the home what it was started with (`seen.json`) and what it did (`did`). A word of a message has
-//! it do something: `ASK` asks for a command, `WORK` goes on until it is stopped, `LEAVE n` leaves with `n`.
+//! it do something: `ASK` asks for a command, `WORK` goes on until it is stopped, `LEAVE n` leaves with `n`,
+//! `DEAF` reads nothing more and leaves a while later.
 
 fn main() {
     let given = std::env::args_os().skip(1);
@@ -142,6 +143,11 @@ mod agent {
             self.hook("UserPromptSubmit", &json!({ "prompt": text }));
             if let Some(code) = text.strip_prefix("LEAVE ") {
                 std::process::exit(code.trim().parse().unwrap());
+            }
+            if text == "DEAF" {
+                self.did("deaf");
+                std::thread::sleep(std::time::Duration::from_secs(3));
+                std::process::exit(0);
             }
             if text.contains("ASK") {
                 let asked = json!({ "tool_name": "Bash", "tool_input": { "command": "one" } });

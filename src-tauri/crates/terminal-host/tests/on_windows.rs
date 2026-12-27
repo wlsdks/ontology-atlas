@@ -8,8 +8,9 @@
 )]
 
 use std::fs;
+use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -17,6 +18,7 @@ use std::time::{Duration, Instant};
 use agent_programs::{ClaudeCode, Codex};
 use agent_talk::program::{Attaches, Mode, Settings, Tools};
 use agent_talk::{Answers, Can, Heard, Leave, Order, RightToAnswer, Said, TurnLimit};
+use hook_relay::windows::Listener;
 use serde_json::{Map, Value, json};
 use tempfile::TempDir;
 use terminal_host::{
@@ -354,6 +356,28 @@ fn an_agent_gets_the_message_letter_for_letter_and_leaves_the_person_a_shell() {
     assert_eq!(desk.state(&id).0, State::Running);
 }
 
+/// A line of it is a command of PowerShell, as one of a message may be.
+#[test]
+fn their_shell_runs_nothing_that_was_typed_for_an_agent_that_had_just_ended() {
+    let desk = Desk::with_an_agent();
+    let (id, screen) = desk.open(Program::Talk(&ClaudeCode, first("DEAF")));
+    let is_deaf = || desk.did().iter().any(|one| one == "deaf");
+    until("it reads no more", is_deaf, || screen.text());
+    let line = |name: &str| format!("Set-Content -LiteralPath \"$HOME\\{name}\" -Value 1\r");
+    let lines: String = (0..200).map(|_| line("ran")).collect();
+    let pasted = format!("\x1b[200~{lines}\x1b[201~{lines}");
+    desk.terminals.write(&id, &pasted).unwrap();
+    let is_theirs = || desk.state(&id).1 == Some(Agent::Left(0));
+    until("their shell", is_theirs, || screen.text());
+    let has_begun = || screen.letters().contains("PS ");
+    until("its prompt", has_begun, || screen.letters());
+    desk.terminals.write(&id, &line("typed for it")).unwrap();
+    let is_run = || desk.home().join("typed for it").exists();
+    until("what is typed for it", is_run, || screen.letters());
+    assert!(!desk.home().join("ran").exists(), "{}", screen.letters());
+    assert!(screen.letters().contains("for shortcuts"));
+}
+
 #[test]
 fn a_question_is_answered_both_ways_and_a_turn_is_stopped() {
     let desk = Desk::with_an_agent();
@@ -488,14 +512,10 @@ fn a_message_longer_than_windows_carries_is_refused_and_an_account_is_named() {
     assert_eq!(desk.seen()["account"], account.to_str().unwrap());
 }
 
-/// Codex gives the text of a hook to cmd or to PowerShell, whichever the person has for a shell.
-#[test]
-fn the_hook_that_codex_is_given_reports_through_each_shell() {
-    use agent_talk::program::{HookLine, IsJudged, ReportsBy, TalkProgram as _};
-    let folder = tempfile::tempdir().unwrap();
-    let run = folder.path().join("atlas-run-한 글");
-    fs::create_dir(&run).unwrap();
-    let line = |way: agent_talk::program::HookWay| HookLine {
+/// What Codex is given for `event`: it hands that text to cmd or to PowerShell, whichever the person has for a shell.
+fn text_of_the_hook(event: &str) -> String {
+    use agent_talk::program::{HookLine, HookWay, IsJudged, ReportsBy, TalkProgram as _};
+    let line = |way: HookWay| HookLine {
         by: ReportsBy::OfAtlas {
             program: stand_in().to_str().unwrap().to_owned(),
             option: hook_relay::WITH_ITS_FOLDER,
@@ -504,50 +524,99 @@ fn the_hook_that_codex_is_given_reports_through_each_shell() {
         },
         folder: String::new(),
         way: match way {
-            agent_talk::program::HookWay::Says => "says",
-            agent_talk::program::HookWay::Asks => "asks",
-            agent_talk::program::HookWay::Judges => "judges",
+            HookWay::Says => "says",
+            HookWay::Asks => "asks",
+            HookWay::Judges => "judges",
         },
-        refusal: r#"{"no":"%PATH% & 한"}"#.into(),
+        refusal: REFUSED.into(),
     };
     let hooks = Codex.hooks(&line, IsJudged::Yes);
-    let text = hooks["PreToolUse"][0]["hooks"][0]["command"]
-        .as_str()
-        .unwrap();
+    let text = hooks[event][0]["hooks"][0]["command"].as_str();
+    text.unwrap().to_owned()
+}
+
+const REFUSED: &str = r#"{"no":"%PATH% & 한"}"#;
+
+fn through_each_shell(text: &str, run: &Path) -> [Command; 2] {
+    use std::os::windows::process::CommandExt as _;
+    let mut cmd = Command::new("cmd.exe");
+    cmd.arg("/C").raw_arg(format!("\"{text}\""));
+    let mut powershell = Command::new("powershell.exe");
+    let text = format!("{text}\nif ($?) {{ exit 0 }} else {{ exit 1 }}");
+    powershell.args(["-NoProfile", "-Command", &text]);
+    let program = format!("\"{}\"", stand_in().display());
+    for shell in [&mut cmd, &mut powershell] {
+        shell.env("ATLAS_RUN_FOLDER", run);
+        shell.env("ATLAS_HOOK_PROGRAM", &program);
+        shell.stdin(Stdio::piped()).stdout(Stdio::piped());
+    }
+    [cmd, powershell]
+}
+
+fn told_by(hook: Child) -> String {
+    let ended = hook.wait_with_output().unwrap();
+    assert!(ended.status.success());
+    String::from_utf8(ended.stdout).unwrap().trim().to_owned()
+}
+
+/// A folder of a run, below one that no other test has.
+fn a_run() -> (TempDir, PathBuf) {
+    let above = tempfile::tempdir().unwrap();
+    let own = above.path().file_name().unwrap().to_str().unwrap();
+    let run = above.path().join(format!("atlas-run-한 글 {own}"));
+    fs::create_dir(&run).unwrap();
+    (above, run)
+}
+
+#[test]
+fn a_hook_of_codex_refuses_through_each_shell_where_atlas_is_gone() {
+    let (_above, run) = a_run();
     fs::write(run.join(hook_relay::LIMIT), "").unwrap();
-    let powershell = format!("{text}\nif ($?) {{ exit 0 }} else {{ exit 1 }}");
-    let by_cmd = {
-        use std::os::windows::process::CommandExt as _;
-        let mut cmd = Command::new("cmd.exe");
-        cmd.arg("/C").raw_arg(format!("\"{text}\""));
-        cmd
-    };
-    let mut by_powershell = Command::new("powershell.exe");
-    by_powershell.args(["-NoProfile", "-Command", &powershell]);
-    for mut shell in [by_cmd, by_powershell] {
-        let ran = shell
-            .env("ATLAS_RUN_FOLDER", &run)
-            .env(
-                "ATLAS_HOOK_PROGRAM",
-                format!("\"{}\"", stand_in().display()),
-            )
-            .stdin(std::process::Stdio::null())
-            .output()
-            .unwrap();
-        let said = String::from_utf8_lossy(&ran.stdout).into_owned();
-        let failed = String::from_utf8_lossy(&ran.stderr).into_owned();
-        assert_eq!(said.trim(), r#"{"no":"%PATH% & 한"}"#, "{text} {failed}");
-        assert!(ran.status.success());
+    for mut shell in through_each_shell(&text_of_the_hook("PreToolUse"), &run) {
+        let mut hook = shell.spawn().unwrap();
+        drop(hook.stdin.take());
+        assert_eq!(told_by(hook), REFUSED, "{shell:?}");
     }
 }
 
-/// The real one, installed from npm and signed in nowhere, as far as its first screen. A runner of CI alone has it:
-/// `ATLAS_REAL_CLAUDE_CODE` says so.
 #[test]
-fn the_real_claude_code_draws_its_first_screen() {
-    if std::env::var_os("ATLAS_REAL_CLAUDE_CODE").is_none() {
-        return;
+fn a_question_of_codex_is_answered_through_each_shell() {
+    let (_above, run) = a_run();
+    let listener = Listener::bind(&run, Arc::new(|| {})).unwrap();
+    let report = json!({ "hook_event_name": "PermissionRequest", "tool_input": { "command": "echo \"한\" %PATH% & $HOME\n\\" } });
+    let report = report.to_string();
+    let answer = r#"{"said":"예 & \"no\" %PATH%"}"#;
+    for mut shell in through_each_shell(&text_of_the_hook("PermissionRequest"), &run) {
+        let mut hook = shell.spawn().unwrap();
+        let mut input = hook.stdin.take().unwrap();
+        input.write_all(report.as_bytes()).unwrap();
+        drop(input);
+        let mut atlas = None;
+        let mut came = Vec::new();
+        let limit = Instant::now() + PATIENCE;
+        while !came.ends_with(report.as_bytes()) {
+            let said = String::from_utf8_lossy(&came);
+            assert!(Instant::now() < limit, "{shell:?} {said}");
+            atlas = atlas.or_else(|| listener.accept().ok());
+            let mut room = [0; 4096];
+            let read = atlas.as_ref().map_or(Ok(0), |mut one| one.read(&mut room));
+            came.extend(&room[..read.unwrap_or(0)]);
+            thread::sleep(Duration::from_millis(5));
+        }
+        let head = &came[..came.len() - report.len()];
+        assert!(head.starts_with(b"asks ") && head.ends_with(b"\n"));
+        let until = Instant::now() + Duration::from_secs(5);
+        let said = format!("{answer}\n");
+        let is_written = atlas.unwrap().write_by(until, said.as_bytes());
+        assert_eq!(is_written, Some(()));
+        assert_eq!(told_by(hook), answer, "{shell:?}");
     }
+}
+
+/// Signed in nowhere, as far as its first screen.
+#[test]
+#[ignore = "needs the real Claude Code, installed from npm: run it with --run-ignored only"]
+fn the_real_claude_code_draws_its_first_screen() {
     let desk = Desk::new();
     let start = TalkStart::First {
         session: Uuid::new_v4(),
