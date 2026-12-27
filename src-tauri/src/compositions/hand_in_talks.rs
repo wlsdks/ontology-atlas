@@ -15,7 +15,7 @@ pub(crate) fn hand_for(
     desk: &Desk,
     atlas_program: impl Fn() -> Option<PathBuf> + Send + Sync + 'static,
 ) -> HandFor {
-    if !IS_OFFERED {
+    if !desk.is_offered() {
         return Arc::new(|| None);
     }
     through(Arc::new(desk.clone()), atlas_program)
@@ -57,7 +57,7 @@ mod tests {
     #[test]
     fn no_agent_is_handed_anything_in_a_build_that_offers_no_hand() {
         let handed = hand_for(&Desk::default(), || Some("/atlas/server".into()))();
-        assert!(IS_OFFERED || handed.is_none());
+        assert!(handed.is_none());
     }
 
     #[test]

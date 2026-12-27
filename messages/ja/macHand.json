@@ -83,6 +83,8 @@
     "offDetailAfter": "もう一度オンにするまで、どのエージェントもMacアプリを見たり押したりできません。{last}",
     "notKept": "オフの状態を保存できませんでした",
     "notKeptDetail": "Atlasを開き直すと、オンになっているかもしれません。",
+    "onNotKept": "オンの状態を保存できませんでした",
+    "onNotKeptDetail": "次にAtlasを開くとオフになっています。",
     "last": "{app}で最後にしたこと：{step}。",
     "lastUnknown": "最後の操作は確認できませんでした。",
     "turnedOn": "オン",

@@ -5,6 +5,7 @@ import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/dest
 import { useAiConnection } from '../../model/use-ai-connection';
 import { AgentDefaultsSettings } from '../pane-settings/AgentDefaultsSettings';
 import { AskBeforeEveryWriteSettings } from '../pane-settings/AskBeforeEveryWriteSettings';
+import { ChatSettings } from '../pane-settings/ChatSettings';
 import { WikiWriteModeSettings } from '../pane-settings/WikiWriteModeSettings';
 import { SettingsDoorRow, SettingsGroup } from '../settings-primitives';
 
@@ -30,6 +31,9 @@ export function AgentsPane({ onClose }: { onClose: () => void }) {
   const t = useTranslations('settingsAgents');
   return (
     <div className="grid min-w-0 gap-4" data-testid="app-settings-agents-pane">
+      <SettingsGroup label={t('chatHeading')} testId="app-settings-agents-chat">
+        <ChatSettings />
+      </SettingsGroup>
       <SettingsGroup label={t('writesHeading')} testId="app-settings-agents-writes">
         <AskBeforeEveryWriteSettings />
         <WikiWriteModeSettings />

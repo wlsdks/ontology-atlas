@@ -19,6 +19,7 @@ pub mod control;
 mod conversation;
 mod desk;
 pub mod guide;
+mod kept_item;
 mod looks;
 mod marks;
 pub mod operations;
@@ -48,7 +49,7 @@ mod written;
 pub use desk::Desk;
 pub use hand_rules::acts::HandTool;
 pub use hand_rules::names::SERVER;
-pub use picks_item::PICKS_STAND_IN;
+pub use kept_item::PICKS_STAND_IN;
 
 /// Whether this build starts another program in the place of Atlas Hand.
 pub const HELPER_STANDS_IN: bool = option_env!("ATLAS_HAND_STAND_IN").is_some();

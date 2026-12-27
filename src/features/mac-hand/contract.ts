@@ -265,8 +265,8 @@ sent: string | null, };
  */
 export type HandSwitch = { isOn: boolean,
 /**
- * `false` where it is off and the disk did not take that: the next Atlas may begin with it on. `null`
- * until the disk has answered.
+ * `false` where this Mac did not keep it: the next Atlas may begin with it on, or off where it is on. `null`
+ * until the disk, and the keychain where Atlas is signed for it, have answered.
  */
 isKept: boolean | null,
 /**

@@ -22,8 +22,8 @@ use crate::Desk;
 use crate::atlas_hand::{Asked, HEARD_OF_ONE, Hand, Heard, Life};
 use crate::desk::Parts;
 use crate::guide::Looks;
+use crate::kept_item::{KeptItem, NotWritten};
 use crate::picks::{NotRead, Picks};
-use crate::picks_item::{NotWritten, PicksItem};
 use crate::system_calls::Computer;
 use crate::system_calls::installed_apps::{InstalledApp, Signature};
 
@@ -148,6 +148,8 @@ pub(crate) struct PlantedItem {
     pub(crate) fails: Arc<AtomicU32>,
     /// Held while macOS asks the person whether it may be read.
     pub(crate) asks: Arc<Mutex<()>>,
+    /// How often it was read, counted before it answers.
+    pub(crate) reads: Arc<AtomicU32>,
     place: Option<PathBuf>,
 }
 
@@ -161,8 +163,9 @@ impl PlantedItem {
     }
 }
 
-impl PicksItem for PlantedItem {
+impl KeptItem for PlantedItem {
     fn text(&self) -> Result<Option<String>, NotRead> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
         let _answered = locked(&self.asks);
         let one_less = |left: u32| left.checked_sub(1);
         let fails = self
@@ -175,6 +178,7 @@ impl PicksItem for PlantedItem {
     }
 
     fn write(&self, text: &str) -> Result<(), NotWritten> {
+        let _answered = locked(&self.asks);
         if self.takes_nothing.load(Ordering::SeqCst) {
             return Err(NotWritten);
         }
@@ -371,7 +375,21 @@ pub(crate) fn desk_over(
     hold: Duration,
     later: Option<Handle>,
 ) -> Desk {
+    desk_with(mac, item, None, hand, records, hold, later)
+}
+
+/// The same with an item that says Off, as in an Atlas that is signed for it.
+pub(crate) fn desk_with(
+    mac: PlantedMac,
+    item: PlantedItem,
+    off: Option<PlantedItem>,
+    hand: PlantedHand,
+    records: &Path,
+    hold: Duration,
+    later: Option<Handle>,
+) -> Desk {
     Desk::over(Parts {
+        off: off.map(|off| Box::new(off) as Box<dyn KeptItem>),
         is_offered: true,
         computer: Box::new(mac),
         item: Box::new(item),

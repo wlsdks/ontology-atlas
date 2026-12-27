@@ -47,7 +47,7 @@ test("what a walk copies never reaches the clipboard the person uses", () => {
 });
 
 test("each place that opens the login Keychain has an edit that keeps a walk out of it", () => {
-  const opens = rustSources().filter((file) => /keychain::Store::new|"\/usr\/bin\/security"/.test(read(file)));
+  const opens = rustSources().filter((file) => /(?:keychain|protected)::Store::new|"\/usr\/bin\/security"/.test(read(file)));
   assert.equal(opens.length, 3, opens.join(", "));
   for (const file of opens) assert.match(editedText(file, read(file)), /_STAND_IN \|\| cfg!\(not\(test\)\)|"exit 44"\]\);\n    finds_no_item/, file);
 });

@@ -8,7 +8,9 @@ import { ChangedThisConversation } from '@/features/agent-undo';
 import { undoneFiles } from '@/shared/lib/agent-undo';
 import { failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, isPlainStartFailure, readTalkTrouble, runningAnswerOf, runningResponder, slashQuery, talkProgramOf, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor } from '@/features/agent-talk';
 import { MacHandOff, MacHandRecord, MacHandSteps, MacHandStrip, usePublishHandTalk } from '@/features/mac-hand';
+import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
+import { chatSendKey } from '@/shared/lib/preferences/agent-default-preferences';
 import { ANSWER_FIRST, isAnswerFirst, isTurnOpen, MessagesUnderWay } from '@/features/talk-box';
 import { folderMappingRun, isMappingActive, useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { useGrantedVaultFiles } from '@/entities/vault-session';
@@ -230,6 +232,7 @@ export function AgentTalkPanelBody({
 }: AgentTalkPanelBodyProps) {
   const runtimeLabel = panelNameOf(runtimeId, adapterLabel);
   const t = useTranslations('agentTalk');
+  const sendKey = chatSendKey.use();
   const tHand = useTranslations('macHandTalk');
   const reducedMotion = usePrefersReducedMotion();
   const runTurnStartRef = useRef<MappingRunDriver['observeTurnStart'] | null>(null);
@@ -1197,7 +1200,7 @@ export function AgentTalkPanelBody({
           />
         ) : macHand.isOffInTheWay ? <MacHandOff onTurnedOn={requestComposerFocus} /> : null}
         {composerFocused && draft.length === 0 && macHand.work === null && !macHand.isOffInTheWay ? (
-          <ComposerHint testId="talk-hint">{t(busy && !queues ? 'composerWaits' : 'composerHint')}</ComposerHint>
+          <ComposerHint testId="talk-hint">{busy && !queues ? t('composerWaits') : sendKey === 'enter' ? t('composerHint') : t('composerHintCommand', { key: commandKey() })}</ComposerHint>
         ) : null}
         {composerFocused && busy && (!queues || doReturnedWordsWait) && draft.trim().length > 0 ? (
           <p role="status" data-testid="talk-send-waits" className="text-caption text-[color:var(--color-text-tertiary)]">{t('composerWaits')}</p>

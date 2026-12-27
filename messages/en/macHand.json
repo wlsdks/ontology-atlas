@@ -83,6 +83,8 @@
     "offDetailAfter": "No agent can look at or press a Mac app until you turn it on. {last}",
     "notKept": "Atlas could not save that it is off",
     "notKeptDetail": "It may be on when you open Atlas again.",
+    "onNotKept": "Atlas could not save that it is on",
+    "onNotKeptDetail": "It will be off when you open Atlas again.",
     "last": "Last in {app}: {step}.",
     "lastUnknown": "The last action could not be checked.",
     "turnedOn": "On",

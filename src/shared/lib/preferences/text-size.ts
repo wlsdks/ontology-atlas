@@ -43,3 +43,10 @@ export function resetTextSize(): void {
 export function subscribeTextSize(onChange: () => void): () => void {
   return textSizePreference.subscribe(onChange);
 }
+
+/** The words of a conversation and of the box a message is written in, over the text size of the app. */
+export const chatTextSize = definePreference<TextSize>({
+  key: "atlas.chat.textSize",
+  values: TEXT_SIZES,
+  fallback: DEFAULT_TEXT_SIZE,
+});

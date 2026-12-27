@@ -298,9 +298,99 @@ describe("workflow security contract", () => {
     const credentials = /\$\{\{\s*secrets\.(APPLE_|TAURI_SIGNING_)/;
     const offenders = all
       .filter(({ source }) => credentials.test(source))
-      .filter(({ name }) => name !== "release-macos.yml")
+      // The trial of the hand needs the certificate, which lies in these secrets alone; the next test
+      // holds what it may do with it.
+      .filter(({ name }) => name !== "release-macos.yml" && name !== "hand-trial.yml")
       .map((w) => w.name);
     expect(offenders).toEqual([]);
+  });
+
+  it("signs one app with the hand by hand from main, with each secret in one job that installs nothing", () => {
+    const { source } = all.find(({ name }) => name === "hand-trial.yml")!;
+    const triggers = source.slice(source.indexOf("\non:\n"), source.indexOf("\npermissions:\n"));
+    expect([...triggers.matchAll(/^ {2}(\S+):/gm)].map((match) => match[1])).toEqual(["workflow_dispatch"]);
+    expect(source).toMatch(/^permissions:\n {2}contents: read\n\n/m);
+    expect(writePermissionsByJob(source)).toEqual({});
+    expect(source).not.toMatch(/write-all|gh release|continue-on-error/);
+
+    const jobs = Object.fromEntries(["profile", "build", "sign"].map((job) => [job, jobBlock(source, job)]));
+    expect(keysAt(source.slice(source.indexOf("\njobs:\n") + 7), 2)).toEqual(Object.keys(jobs));
+    expect(jobHeader(source, "profile")).toMatch(/^    if: \$\{\{ github\.ref == 'refs\/heads\/main' \}\}$/m);
+    expect(jobHeader(source, "build")).toContain("    if: ${{ github.ref == 'refs/heads/main' && !inputs.profile_only }}\n");
+    expect(jobHeader(source, "sign")).toMatch(/^    needs: \[profile, build\]$/m);
+
+    const api = ["APPLE_API_KEY_P8_BASE64", "APPLE_API_KEY_ID", "APPLE_API_ISSUER_ID"];
+    const certificate = ["APPLE_CERTIFICATE_P12_BASE64", "APPLE_CERTIFICATE_PASSWORD"];
+    const named = (block: string) => [...new Set(secretsIn(block))].sort();
+    const secrets = (names: string[]) => names.map((name) => `secrets.${name}`).sort();
+    expect(named(jobs.profile)).toEqual(secrets(api));
+    expect(named(jobs.build)).toEqual([]);
+    expect(named(jobs.sign)).toEqual(secrets(certificate));
+    expect(named(source)).toEqual(secrets([...api, ...certificate]));
+    for (const name of api) {
+      expect(stepNamesUsingSecret(source, name)).toEqual(["Find or make the profile and check that it fits"]);
+    }
+    for (const name of certificate) expect(stepNamesUsingSecret(source, name)).toEqual(["Import Apple Developer ID certificate"]);
+
+    expect(jobs.build).not.toMatch(/environment:/);
+    for (const job of ["profile", "sign"]) {
+      expect(jobs[job]).toMatch(/^    environment: release-signing$/m);
+      expect(shellScripts(jobs[job]).join("\n"), `${job} installs something beside a secret`).not.toMatch(/\b(?:pnpm|npm|npx|corepack|pip|brew|cargo|curl)\b/);
+    }
+    // The two files that come from other jobs are checked and unpacked before the certificate is there.
+    const names = stepsOf(jobs.sign).map(stepName);
+    expect(names.slice(names.indexOf("Require the files the jobs above made and unpack the app"))).toEqual([
+      "Require the files the jobs above made and unpack the app",
+      "Write the certificate the app is encrypted for",
+      "Import Apple Developer ID certificate",
+      "Sign the app with the profile",
+      "Verify that the signature fits the hand",
+      "Pack and encrypt the app and report the digests",
+      "Upload the encrypted app",
+      "Cleanup Apple signing keychain",
+    ]);
+    expect(stepNamed(jobs.sign, "Cleanup Apple signing keychain")).toContain("if: ${{ always() }}");
+
+    // The repository is public, and so is what its runs upload: the signed app leaves only encrypted.
+    const profileSteps = stepsOf(jobs.profile).map(stepName);
+    const checked = "Check the certificate the app will be encrypted for";
+    expect(profileSteps.indexOf(checked)).toBe(profileSteps.indexOf("Find or make the profile and check that it fits") - 1);
+    expect(stepNamed(jobs.profile, checked)).toContain("if: ${{ !inputs.profile_only }}");
+    expect(stepNamed(jobs.sign, "Pack and encrypt the app and report the digests")).toContain('/usr/bin/openssl cms -encrypt -binary -aes256 -outform DER -in "$ARCHIVE" -out "$ARCHIVE.cms"');
+    const uploads = stepsOf(jobs.sign).filter((step) => step.includes("actions/upload-artifact@"));
+    expect(uploads.map((step) => /^ {10}path: (.+)$/m.exec(step)![1])).toEqual(["${{ runner.temp }}/ontology-atlas-hand-trial.zip.cms"]);
+  });
+
+  it("runs the scripts of the trial of the hand without an install, and the one with the key only reads and adds", () => {
+    const root = join(WORKFLOW_DIR, "../..");
+    const { source } = all.find(({ name }) => name === "hand-trial.yml")!;
+    const started = ["profile", "sign"].flatMap((job) => [...jobBlock(source, job).matchAll(/node (scripts\/\S+\.mjs)/g)].map((match) => match[1]));
+    expect(started).toEqual([
+      "scripts/desktop-release/recipient-certificate.mjs",
+      "scripts/desktop-release/make-hand-profile.mjs",
+      "scripts/desktop-release/recipient-certificate.mjs",
+      "scripts/desktop/sign-macos-app.mjs",
+      "scripts/verify-macos/verify-hand-signing.mjs",
+    ]);
+    const read = new Set<string>();
+    const packages: string[] = [];
+    const follow = (file: string) => {
+      if (read.has(file)) return;
+      read.add(file);
+      for (const [, name] of readFileSync(file, "utf8").matchAll(/(?:\bfrom|^import)\s*["']([^"'\n]+)["'];?$/gm)) {
+        if (name.startsWith(".")) follow(join(file, "..", name));
+        else if (!name.startsWith("node:")) packages.push(`${file}: ${name}`);
+      }
+    };
+    for (const file of started) follow(join(root, file));
+    expect(read.size, "no import was followed").toBeGreaterThan(started.length + 5);
+    expect(packages).toEqual([]);
+
+    const script = readFileSync(join(root, started[1]), "utf8");
+    expect(script.match(/https?:\/\/[^"'`\s]+/g)).toEqual(["https://api.appstoreconnect.apple.com"]);
+    expect(script).not.toMatch(/\b(?:DELETE|PATCH|PUT)\b|child_process|\bimport\s*\(/);
+    expect(script.match(/\bfetch\(/g), "a request beside the one that is checked").toHaveLength(1);
+    expect([...script.matchAll(/api\.add\("[^"]+", "([^"]+)"/g)].map((match) => match[1])).toEqual(["/v1/bundleIds", "/v1/profiles"]);
   });
 
   it("gives the Windows signing token to one step of a manual workflow that runs no repository code beside it", () => {

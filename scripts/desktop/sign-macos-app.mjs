@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { appSigningCommands } from "../lib/macos-artifact/app-signing.mjs";
+import { embeddedProfile, entitlementsFor, handSigning, hasHand, profileProblems, readProfile, signedAppProblems } from "../lib/macos-artifact/hand-signing.mjs";
 import { MCP_BINARY_NAME } from "../lib/packaging/mcp-binary.mjs";
 import { readMacosReleaseNames, resolveMacosExecutable } from "../lib/macos-release-names.mjs";
 import { handInside } from "../packaging/build-atlas-hand.mjs";
@@ -58,6 +60,7 @@ Signs the helper Atlas Hand, the MCP program and the built macOS .app, with the 
 Environment:
   APPLE_SIGNING_IDENTITY        Required codesign identity name or SHA-1 hash.
   ATLAS_LOCAL_SIGNING_IDENTITY  For --local: a certificate you made on this Mac.
+  ATLAS_HAND_PROFILE            The provisioning profile, for an app built with ATLAS_MAC_HAND=1.
   MACOS_APP_PATH                Optional .app path. Defaults to the Tauri release bundle.
 `);
 }
@@ -153,20 +156,63 @@ const localIdentity = process.argv.includes("--local") ? process.env.ATLAS_LOCAL
 const adhoc = process.argv.includes("--adhoc") || localIdentity === "-";
 const identity = adhoc ? "-" : (localIdentity ?? resolveSigningIdentity());
 
+/**
+ * Puts the profile into an app that was built with the hand and writes the entitlements it allows, before
+ * the app is signed, since the signature covers the profile. Null for every other app, which is signed as it
+ * always was.
+ */
+function handEntitlements() {
+  const program = resolveMacosExecutable(appPath, names);
+  const { problem, profilePath } = handSigning({
+    isInApp: hasHand(program),
+    env: process.env,
+    isAdhoc: adhoc,
+    isTrial: adhoc || localIdentity !== null,
+  });
+  if (problem) fail(problem);
+  // One of an earlier signature would name an entitlement this one does not have.
+  if (!profilePath) {
+    fs.rmSync(embeddedProfile(appPath), { force: true });
+    return null;
+  }
+  try {
+    const bytes = fs.readFileSync(profilePath);
+    const profile = readProfile(bytes);
+    const problems = profileProblems(profile, names.bundleIdentifier);
+    if (problems.length > 0) fail(problems.join("\n  "));
+    // Written anew, so that no mark of a download comes along.
+    fs.writeFileSync(embeddedProfile(appPath), bytes, { mode: 0o644 });
+    const template = fs.readFileSync(path.join(root, "src-tauri", "atlas-with-hand.entitlements"), "utf8");
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "atlas-entitlements-"));
+    process.on("exit", () => fs.rmSync(folder, { recursive: true, force: true }));
+    const file = path.join(folder, "atlas.entitlements");
+    fs.writeFileSync(file, entitlementsFor(template, profile, names.bundleIdentifier));
+    return file;
+  } catch (error) {
+    fail(`the provisioning profile at ${profilePath} cannot be used: ${error.message}`);
+  }
+}
+
 if (!signDmg) {
   const handPath = handInside(appPath);
   if (!fs.existsSync(handPath)) fail(`missing ${handPath}; run pnpm hand:build and build the app again.`);
   const standIn = [path.join(appPath, "Contents"), resolveMacosExecutable(appPath, names)].map(standInProblem).find(Boolean);
   if (standIn) fail(standIn);
 }
+const entitlements = signDmg ? null : handEntitlements();
 const commands = signDmg
   ? // Container signature — the hardened runtime applies to a program, not to a container.
     [["--force", "--timestamp", "--sign", identity, appPath]]
-  : appSigningCommands(appPath, identity, { timestamp: !adhoc && localIdentity === null });
+  : appSigningCommands(appPath, identity, { timestamp: !adhoc && localIdentity === null, entitlements });
 for (const command of commands) run("codesign", command);
 run("codesign", signDmg
   ? ["--verify", "--strict", "--verbose=2", appPath]
   : ["--verify", "--deep", "--strict", "--verbose=2", appPath]);
+
+if (entitlements) {
+  const problems = signedAppProblems({ appPath, program: resolveMacosExecutable(appPath, names), identifier: names.bundleIdentifier });
+  if (problems.length > 0) fail(`the signed app does not fit what its hand needs:\n  ${problems.join("\n  ")}`);
+}
 
 if (!signDmg) {
   const bundledMcp = path.join(appPath, "Contents", "MacOS", MCP_BINARY_NAME);

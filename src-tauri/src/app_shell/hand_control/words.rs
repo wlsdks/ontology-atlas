@@ -48,21 +48,33 @@ impl Line {
     /// As much of it as `fits`.
     pub(super) fn cut(&self, fits: impl Fn(&str) -> bool) -> String {
         let whole = self.whole();
-        if self.word.is_empty() || fits(&whole) {
+        if fits(&whole) {
             return whole;
         }
         if let Some(shorter) = &self.shorter {
             return shorter.cut(fits);
         }
-        let ends: Vec<usize> = self.word.char_indices().map(|(at, _)| at).collect();
-        let cut = |end: usize| {
-            let kept = self.word.get(..end).unwrap_or_default();
-            (self.around)(&format!("{}…", kept.trim_end()))
-        };
-        let fitting = ends.partition_point(|end| fits(&cut(*end)));
-        let end = ends.get(fitting.saturating_sub(1)).copied();
-        cut(end.unwrap_or_default())
+        longest(&self.word, |kept| (self.around)(kept), &fits)
+            // The letters of an older macOS are wider, so that even the words around may not fit.
+            .or_else(|| longest(&whole, str::to_owned, &fits))
+            .unwrap_or_default()
     }
+}
+
+/// As much of `text` as leaves what is said with it short enough; none where not even its first letter does.
+fn longest(
+    text: &str,
+    says: impl Fn(&str) -> String,
+    fits: impl Fn(&str) -> bool,
+) -> Option<String> {
+    let ends: Vec<usize> = text.char_indices().map(|(at, _)| at).collect();
+    let cut = |end: usize| {
+        let kept = text.get(..end).unwrap_or_default();
+        says(&format!("{}…", kept.trim_end()))
+    };
+    let fitting = ends.partition_point(|end| fits(&cut(*end)));
+    let end = ends.get(fitting.checked_sub(1)?)?;
+    Some(cut(*end))
 }
 
 pub(super) struct Said {
@@ -297,7 +309,7 @@ fn does(did: &Did, language: Language) -> Line {
         Did::Step(step) => step,
     };
     let (act, object) = (*act, object(&on_one_line(on)));
-    Line::holding(on, move |on| match language {
+    let whole = Line::holding(on, move |on| match language {
         Language::English => {
             let did = match act {
                 Act::Open => "opened",
@@ -333,7 +345,18 @@ fn does(did: &Did, language: Language) -> Line {
             Act::Menu => format!("{AGENT} 点按了菜单“{on}”"),
             Act::Key => format!("{AGENT} 按了 {on} 键"),
         },
-    })
+    });
+    if language != Language::Japanese {
+        return whole;
+    }
+    whole.or_shorter(Line::holding(on, move |on| match act {
+        Act::Open => format!("「{on}」を開きました"),
+        Act::Press => format!("「{on}」を押しました"),
+        Act::Write => format!("「{on}」を入力しました"),
+        Act::Set => format!("「{on}」を変えました"),
+        Act::Menu => format!("メニュー「{on}」を押しました"),
+        Act::Key => format!("{on}キーを押しました"),
+    }))
 }
 
 /// An act the helper has, before anybody knows what became of it.
@@ -568,7 +591,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_word_from_outside_is_cut() {
+    fn the_word_from_outside_is_cut_before_the_words_around_it() {
         let step = Did::Step(Step {
             act: Act::Write,
             on: "고객에게 보낼 안내".to_owned(),
@@ -580,7 +603,8 @@ mod tests {
             "Claude가 ‘고객에게 보낼 안내’를 적었어요"
         );
         assert_eq!(line.cut(fits(21)), "Claude가 ‘고객에게…’를 적었어요");
-        assert_eq!(line.cut(fits(3)), "Claude가 ‘…’를 적었어요");
+        assert_eq!(line.cut(fits(17)), "Claude가 ‘…’를 적었어요");
+        assert_eq!(line.cut(fits(12)), "Claude가 ‘고객…");
     }
 
     #[test]

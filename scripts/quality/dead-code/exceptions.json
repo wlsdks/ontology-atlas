@@ -582,6 +582,30 @@
       "reason": "The Rust test run starts a person's compile cache, where one is installed, before it makes its own temporary folder.",
       "consumer": "scripts/ci/rust-test.mjs",
       "witness": "sccache"
+    },
+    {
+      "key": "frontend:runtime:binaries:scripts/desktop-release/recipient-certificate.test.mjs:openssl",
+      "reason": "The test makes throwaway certificates with the system openssl, the program a person makes the real one with; Node.js cannot issue a certificate.",
+      "consumer": "scripts/desktop-release/recipient-certificate.test.mjs",
+      "witness": "openssl"
+    },
+    {
+      "key": "frontend:verification:binaries:scripts/desktop-release/recipient-certificate.test.mjs:openssl",
+      "reason": "The test makes throwaway certificates with the system openssl, the program a person makes the real one with; Node.js cannot issue a certificate.",
+      "consumer": "scripts/desktop-release/recipient-certificate.test.mjs",
+      "witness": "openssl"
+    },
+    {
+      "key": "scripts:runtime:binaries:scripts/desktop-release/recipient-certificate.test.mjs:openssl",
+      "reason": "The test makes throwaway certificates with the system openssl, the program a person makes the real one with; Node.js cannot issue a certificate.",
+      "consumer": "scripts/desktop-release/recipient-certificate.test.mjs",
+      "witness": "openssl"
+    },
+    {
+      "key": "scripts:verification:binaries:scripts/desktop-release/recipient-certificate.test.mjs:openssl",
+      "reason": "The test makes throwaway certificates with the system openssl, the program a person makes the real one with; Node.js cannot issue a certificate.",
+      "consumer": "scripts/desktop-release/recipient-certificate.test.mjs",
+      "witness": "openssl"
     }
   ]
 }

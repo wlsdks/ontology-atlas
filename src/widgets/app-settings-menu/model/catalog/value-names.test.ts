@@ -5,8 +5,9 @@ import ko from '../../../../../messages/ko.json';
 import { FEATURES } from '@/features/listed';
 import { CANVAS_BACKGROUNDS } from '@/shared/lib/preferences/canvas-appearance-preferences';
 import { MAP_SPEEDS } from '@/shared/lib/preferences/map-navigation-speed-preferences';
-import { TEXT_SIZES } from '@/shared/lib/preferences/text-size';
 import { CURSOR_SHAPES, LINE_SPACINGS, SCROLLBACK_LINES, TERMINAL_FONTS, TERMINAL_THEMES } from '@/shared/lib/preferences/terminal-preferences';
+import { CHAT_SEND_KEYS } from '@/shared/lib/preferences/agent-default-preferences';
+import { TEXT_SIZES } from '@/shared/lib/preferences/text-size';
 import { choiceName, switchName, tableName } from '@/shared/lib/settings/value-names';
 
 import { SETTINGS_CATALOG, settingsEntryOf } from './index';
@@ -47,6 +48,8 @@ const VALUES: Record<string, readonly unknown[]> = {
   'terminal-cursor': CURSOR_SHAPES,
   'terminal-cursor-blinks': [true, false],
   'terminal-scrollback': SCROLLBACK_LINES,
+  'chat-text-size': TEXT_SIZES,
+  'chat-send-key': CHAT_SEND_KEYS,
   'compile-brain': ['agent', 'local'],
   'frame-meter': [true, false],
   'update-auto': ['on', 'off'],

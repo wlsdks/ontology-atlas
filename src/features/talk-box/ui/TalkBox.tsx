@@ -5,8 +5,10 @@ import { nameOfProgram, wordsAbout, type TalkProgramId } from '@/shared/lib/agen
 import type { TalkView } from '@/shared/contract/task-asks';
 import { useComposerSizing } from '@/shared/lib/agent-chat/use-composer-sizing';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
+import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import type { StrayKey } from '@/shared/lib/keyboard/stray-key';
+import { chatSendKey } from '@/shared/lib/preferences/agent-default-preferences';
 import { CHAT_COMPOSER_CARD_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
 import { ComposerHint, ComposerSend, ComposerStop, ComposerText } from '@/shared/ui/agent-dock/chat-composer';
 
@@ -62,6 +64,7 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
   const isWorking = stands === 'works';
   const isStopping = isStopSent || stopping === 'asked';
   const isEmpty = draft.trim() === '';
+  const sendKey = chatSendKey.use();
   const [isEnterRefused, setIsEnterRefused] = useState(false);
   if (isEnterRefused && !isHeld) setIsEnterRefused(false);
   const notice: BoxNotice | null = isEnterRefused ? ANSWER_FIRST : ownNotice ?? (stopping === 'not-told' ? { is: 'stop-not-told' } : null);
@@ -94,7 +97,7 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
 
   return (
     <div data-testid="talk-box" className={CHAT_COMPOSER_CARD_CLASS}>
-      {isFocused && draft === '' ? <ComposerHint testId="talk-box-hint">{t('hint')}</ComposerHint> : null}
+      {isFocused && draft === '' ? <ComposerHint testId="talk-box-hint">{sendKey === 'enter' ? t('hint') : t('hintCommand', { key: commandKey() })}</ComposerHint> : null}
       <ComposerText
         inputRef={inputRef}
         mirrorRef={mirrorRef}

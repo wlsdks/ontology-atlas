@@ -16,6 +16,9 @@ pub const ATLAS: &str = match option_env!("ATLAS_APP_IDENTIFIER") {
     None => "dev.jinan.ontology-atlas",
 };
 
+/// What the name of the group ends in; `scripts/lib/macos-artifact/hand-signing.mjs` signs with the same.
+const OF_THE_CHOICES: &str = ".hand-choices";
+
 /// The two programs that talk to each other.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
@@ -31,6 +34,40 @@ impl Side {
             Self::Hand => identifier.strip_suffix(".hand") == Some(ATLAS),
         }
     }
+}
+
+/// Where this program may keep what only a program of the same signer may change.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OwnGroup {
+    /// The group of the data protection keychain its signature lets it into.
+    Named(String),
+    /// It is known to be signed without any.
+    Without,
+    /// Its signature or its entitlements cannot be read, or they name another group.
+    NotTold,
+}
+
+/// Of the running program itself: no file, variable or argument is asked, so nobody who starts it can say
+/// otherwise.
+pub fn own_group() -> OwnGroup {
+    own_signature().map_or(OwnGroup::NotTold, |own| group_of(&own))
+}
+
+/// The one group that carries the signer's team and Atlas's name. A program that is let into any other one was
+/// signed for something else than either kind of Atlas, so it is not taken for one without a group.
+fn group_of(own: &CodeSignature) -> OwnGroup {
+    let Some(groups) = &own.keychain_groups else {
+        return OwnGroup::NotTold;
+    };
+    if groups.is_empty() {
+        return OwnGroup::Without;
+    }
+    let team = own.team.as_deref();
+    let ours = team
+        .filter(|team| !team.is_empty() && Side::Atlas.is_named(&own.identifier))
+        .map(|team| format!("{team}.{ATLAS}{OF_THE_CHOICES}"));
+    ours.filter(|ours| groups.contains(ours))
+        .map_or(OwnGroup::NotTold, OwnGroup::Named)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -99,6 +136,8 @@ mod tests {
         CodeSignature {
             identifier: identifier.to_owned(),
             certificate: certificate.map(<[u8]>::to_vec),
+            team: None,
+            keychain_groups: Some(Vec::new()),
             is_closed_to_others: true,
         }
     }
@@ -127,6 +166,40 @@ mod tests {
             ..atlas
         };
         assert_eq!(judge(&hand, &open, Side::Atlas), stranger);
+    }
+
+    #[test]
+    fn only_the_group_of_its_own_team_and_name_is_atlass() {
+        let of = |identifier: &str, team: Option<&str>, groups: &[&str]| {
+            group_of(&CodeSignature {
+                team: team.map(str::to_owned),
+                keychain_groups: Some(groups.iter().map(|&group| group.to_owned()).collect()),
+                ..signed(identifier, Some(b"ours"))
+            })
+        };
+        let ours = "TEAM123456.dev.jinan.ontology-atlas.hand-choices";
+        let team = Some("TEAM123456");
+        assert_eq!(
+            of(ATLAS, team, &["TEAM123456.other", ours]),
+            OwnGroup::Named(ours.into())
+        );
+        assert_eq!(of(ATLAS, team, &[]), OwnGroup::Without);
+        for groups in [
+            &["TEAM123456.dev.jinan.ontology-atlas"],
+            &["TEAM123456.*"],
+            &["ANOTHER123.dev.jinan.ontology-atlas.hand-choices"],
+        ] {
+            assert_eq!(of(ATLAS, team, groups), OwnGroup::NotTold, "{groups:?}");
+        }
+        assert_eq!(of(ATLAS, None, &[ours]), OwnGroup::NotTold);
+        assert_eq!(of("dev.jinan.other", team, &[ours]), OwnGroup::NotTold);
+        let unreadable = CodeSignature {
+            keychain_groups: None,
+            ..signed(ATLAS, Some(b"ours"))
+        };
+        assert_eq!(group_of(&unreadable), OwnGroup::NotTold);
+        // This test's own program is signed by its linker alone.
+        assert_eq!(own_group(), OwnGroup::Without);
     }
 
     #[test]
