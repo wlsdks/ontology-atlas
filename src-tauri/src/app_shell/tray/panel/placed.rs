@@ -9,6 +9,7 @@ use objc2_foundation::{MainThreadMarker, NSRect, NSSize, NSString};
 
 use super::drawing::{self, Palette, Touched};
 use super::layout::{Name, Part, Press};
+use super::moru::Cell;
 use crate::app_shell::system_calls::macos::panel::{PartView, ReadAs, Touch};
 
 /// What a view draws and why, shared with the closures the view holds.
@@ -16,6 +17,8 @@ pub(super) struct Look {
     pub(super) part: Part,
     pub(super) touched: Touched,
     pub(super) palette: Palette,
+    /// While Moru moves in it.
+    pub(super) cell: Option<Cell>,
 }
 
 pub(super) struct Placed {
@@ -36,6 +39,7 @@ impl Placed {
             part,
             touched: Touched::default(),
             palette,
+            cell: None,
         }));
         let drawn = Rc::clone(&look);
         let view = PartView::new(
@@ -43,7 +47,7 @@ impl Placed {
             frame,
             move |_| {
                 let look = drawn.borrow();
-                drawing::draw(&look.part, look.touched, &look.palette);
+                drawing::draw(&look.part, look.touched, &look.palette, look.cell);
             },
             move |touch| feels(&name, touch),
         );

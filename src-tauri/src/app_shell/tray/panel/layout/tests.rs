@@ -129,9 +129,9 @@ fn one_wait_above_what_works_is_as_high_as_it_was_drawn() {
         panic!("the foot: {:?}", layout.foot.parts);
     };
     assert_eq!(layout.foot.frame, rect(0.0, 108.0, WIDTH, 34.0));
-    assert_eq!(hairline.frame, rect(18.0, 0.0, 356.0, 1.0));
+    assert_eq!(hairline.frame, rect(18.0, 0.0, 384.0, 1.0));
     assert_eq!(window.frame, rect(10.0, 3.5, 71.0, 28.0));
-    assert_eq!(quit.frame, rect(344.0, 3.5, 38.0, 28.0));
+    assert_eq!(quit.frame, rect(372.0, 3.5, 38.0, 28.0));
 }
 
 #[test]
@@ -151,11 +151,11 @@ fn a_row_that_waits_says_who_how_long_and_opens_as_a_whole() {
     assert_eq!(row.press, Some(Press::Session("1".into())));
     assert_eq!(row.spoken, "shop, fix-login, Waiting 12 min for approval");
     let frames: Vec<NSRect> = row.texts.iter().map(|text| text.frame).collect();
-    assert_eq!(frames[0], rect(51.0, 10.0, 28.0, 19.0));
-    assert_eq!(frames[1], rect(85.0, 10.0, 63.0, 19.0));
+    assert_eq!(frames[0], rect(78.0, 10.0, 28.0, 19.0));
+    assert_eq!(frames[1], rect(112.0, 10.0, 63.0, 19.0));
     let button = row.button.as_ref().expect("a button").frame;
-    assert_eq!(button, rect(320.0, 14.0, 46.0, 28.0));
-    assert_eq!(frames[2], rect(51.0, 29.0, 258.0, 17.0));
+    assert_eq!(button, rect(348.0, 14.0, 46.0, 28.0));
+    assert_eq!(frames[2], rect(78.0, 29.0, 259.0, 17.0));
 }
 
 #[test]
@@ -266,6 +266,52 @@ fn a_line_unfolds_into_its_sessions_and_half_of_the_ninth_says_that_there_are_mo
 }
 
 #[test]
+fn moru_stands_in_the_first_row_alone_as_what_it_says() {
+    let poses = |shown: &Shown, cleared| {
+        let cards = Cards::default();
+        let mut setting = setting(&cards, &[], 800.0);
+        setting.cleared = cleared;
+        let parts = layout(shown, &setting).rows.parts;
+        let poses = parts.iter().map(|part| part.moru.map(|(pose, _)| pose));
+        assert!(parts[0].compass.is_none());
+        poses.collect::<Vec<_>>()
+    };
+    let calm = |works| Shown {
+        statement: Some(Statement::Calm),
+        works,
+        ..nothing()
+    };
+    let cleared = Some(Cleared {
+        gigabytes: 6,
+        ended_at: ago(1).expect("a moment"),
+    });
+    let works = || vec![session("w", "shop", None, State::Works)];
+    assert_eq!(poses(&calm(vec![]), None), [Some(Pose::Dozes)]);
+    assert_eq!(poses(&calm(works()), None), [Some(Pose::Works), None]);
+    assert_eq!(poses(&calm(vec![]), cleared), [Some(Pose::Tells), None]);
+    assert_eq!(poses(&calm(works()), cleared)[0], Some(Pose::Works));
+    let failed = session("f", "shop", None, State::Failed);
+    let two = Shown {
+        waits: vec![waits("1")],
+        others: vec![failed.clone()],
+        ..nothing()
+    };
+    assert_eq!(poses(&two, None), [Some(Pose::Calls), None]);
+    let one = |one: Session| Shown {
+        others: vec![one],
+        ..nothing()
+    };
+    assert_eq!(poses(&one(failed), None), [Some(Pose::Failed)]);
+    let ended = session("e", "shop", None, State::WaitsNoMore);
+    assert_eq!(poses(&one(ended), None), [Some(Pose::Stands)]);
+    let reading = Shown {
+        statement: Some(Statement::Reading),
+        ..nothing()
+    };
+    assert_eq!(poses(&reading, None), [Some(Pose::Stands)]);
+}
+
+#[test]
 fn who_stands_still_is_listed_with_since_when() {
     let idle = |agent: &str, since_at| Session {
         since_at,
@@ -372,7 +418,7 @@ fn a_long_name_loses_its_middle_the_worktree_first_and_nothing_overlaps() {
     assert!(first.words.contains('…') && first.words.ends_with("service"));
     let right = |text: &Text| text.frame.origin.x + text.frame.size.width;
     assert!(right(first) < beside.frame.origin.x);
-    assert!(right(beside) <= 309.0, "{}", right(beside));
+    assert!(right(beside) <= 337.0, "{}", right(beside));
     assert!(row.spoken.contains(project) && row.spoken.contains(worktree));
 }
 
