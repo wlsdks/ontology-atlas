@@ -102,8 +102,8 @@ features"). S06 stands alone; S07 and S08 are refused until a number reopens the
 S09 does not wait for them. S22 and S23 wait for a person who would use
 a bot, named with what they do today; the structure is complete without them.
 S49, S50 and S52 were what was left of the turn engine and are built, S18 with them: a person's own program runs in Atlas's
-terminal, the panel draws its conversation in Work and beside the map, and the page's client is deleted. The table above
-names what each still owes. S16, S17,
+terminal, the panel draws its conversation in Work and beside the map, and the page's client is deleted. What each still
+owed is in the refit plan (2.1). S16, S17,
 S42 to S48 and S51 moved the agent protocol into the app's process and are dropped: the protocol leaves Atlas (decision of
 2026-12-26, `docs/records/decisions/`).
 S38 to S41 cut the app crate into its own crates and run beside every other track; each needs the one before it.
@@ -126,13 +126,14 @@ a slice moves it here.
 
 | State | Slices | Rules still owed |
 |---|---|---|
-| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39, S40, S41 | |
-| built in part | S49 (built, and walked in the built app; Claude Code's send while it works is open there), S50 (built; pictures of an earlier talk are open), S52 (built; approvals in Rust, a key's place by folder and relative arguments are open), S18 (built; names of the protocol that outlived it are open) | S52: R-TURN-14, R-TURN-15; S18: I8, R6 |
-| not started | | |
+| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S18, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39, S40, S41, S49 (S49a, S49b), S50, S52 | |
+| not started | Refit-1, Refit-2, Refit-3, Refit-4 | |
 | held | S17a, S20, S21, S22, S23 | S17a: R-SIZE-4, R-DOC-2, R-VAL-1, R-ERR-12, R-ERR-13, R-LIFE-2, R-PAGE-17, I14, T7, T9, T10 |
 | refused | S07, S08 | |
 | dropped | S13, S16, S17, S24, S32, S42, S43, S44, S45, S46, S47, S48, S51 | |
 
+The migration closed on 2026-12-27. What S18, S49, S50 and S52 still owed went to
+[the refit plan](../specs/2026-12-27-refit.md), whose steps stand here as `Refit-1` to `Refit-4`.
 S15 is called built as it was cut: `turn-judge` came after it, and the actor of a conversation was dropped with S16. *Held* waits for a number or a person that the slice's
 entry names; *refused* and *dropped* say there what would bring them back.
 
@@ -318,7 +319,7 @@ read alone would leave two copies of its rule.
 | | **S29. A newer file is kept: the owners S25 left** |
 |---|---|
 | Does | S25 gave the files of [detail/persistence.md](detail/persistence.md) 2.1's "Today" table their kind's behaviour. S04's list found 29 more lines of `app-files.toml` with no case of T22. This slice gives each the behaviour of its kind and its `a_newer_<file>_is_kept_as_it_is` test, in the order of the table below: the consent files and the undo store first, because they lose something a person cannot get back |
-| Owns | `src-tauri/crates/granted-vault/src/grants.rs`; `src-tauri/crates/agent-undo/src/`; `src-tauri/crates/document-recheck/src/recheck.rs`; `src-tauri/src/acp/isolation/sign_in.rs`; `src-tauri/crates/agent-harness/src/harness_improve/`; `src-tauri/crates/git-history/src/briefing/prs/cache/confined.rs`; `src-tauri/src/llm/embed/builtin.rs`, `builtin/download.rs`; `src-tauri/src/agent_setup/stable_copy.rs`; `src-tauri/crates/map-analysis-record/`; `src-tauri/crates/mcp-server/src/audit/map_analysis_fold.rs`; `src-tauri/src/analysis_archive.rs`; `src-tauri/src/meaning_transition_archive/`; `src/shared/lib/meaning-transition/acp-work-receipt.ts`; `src/entities/library-collection/model/`; the S29 list of `NO_CASE_YET` |
+| Owns | `src-tauri/crates/granted-vault/src/grants.rs`; `src-tauri/crates/agent-undo/src/`; `src-tauri/crates/document-recheck/src/recheck.rs`; `src-tauri/src/acp/isolation/sign_in.rs`; `src-tauri/crates/agent-harness/src/harness_improve/`; `src-tauri/crates/git-history/src/briefing/prs/cache/confined.rs`; `src-tauri/src/llm/embed/builtin.rs`, `builtin/download.rs`; `src-tauri/src/agent_setup/stable_copy.rs`; `src-tauri/crates/map-analysis-record/`; `src-tauri/crates/mcp-server/src/audit/map_analysis_fold.rs`; `src-tauri/src/analysis_archive.rs`; `src-tauri/src/meaning_transition_archive/`; `src/shared/lib/meaning-transition/agent-work-receipt.ts`; `src/entities/library-collection/model/`; the S29 list of `NO_CASE_YET` |
 | Needs | S04 (`app-files.toml` and its inventory test), S25 (T22), S28 (it changes `llm_audit.rs`, and its pattern moves the page's readers of the last group) |
 | Keeps | every file this build wrote reads as before, one with no format field as format 1; every grant, every undo |
 | Fails today | T22 over a committed file of format +1 of each line: (1) a newer `granted-vault-roots.json` reads as empty, and the next grant writes a list without the person's folders; (2) an `index.txt` line of a shape this build does not know is dropped, and the next sweep that drops a copy deletes every older pack, the copies those lines named with them (`agent-undo/src/content_store.rs:67-77,303-316`); (3) a newer `open-turn.json` reads as no mark and is overwritten (`cut_short_turn.rs:46-48`); (4) a map analysis line of `v: 2` is skipped with no count (`map-analysis-record/src/line.rs:81`). Each passes after |
@@ -935,13 +936,15 @@ pass the door (S10).
 | I5, I6 | S10 |
 | I14 | S17a, with the second kind of caller |
 | I2 | S10 (Cleanup), S11 (a dev server's stop) and S12 (a fix's worktree) for what has no way back; S36 for the turns of Git; a person's file states what it replaces today |
-| I8 | `turn-judge`, complete at S18 |
+| I8 | `turn-judge`, complete at Refit-1 |
 | I15 | S22 |
 | I12 | S20 |
 
 ## Revisions
 
+- 2026-12-27: the migration is closed. S18, S49, S50 and S52 are built, and what they owed is planned in the refit plan.
 - 2026-12-27: the opening of a conversation names a connector, and Rust reads what it starts from the folder's file. A review found that this does not prove a person's approval; what that needs is written down as owed at S52.
+- 2026-12-27: what S18 left with the protocol's name has the name of what it is: `features/agent-talk`, `widgets/agent-talk-panel`, `features/agent-install`. Rows above that cite the old paths say what stood there then. The ids `claude-acp` and `codex-acp`, `acp-work.jsonl` and `acpCorrelation` stay, since people's folders hold them; the `acp_*` commands of `agent-setup` keep their names until each becomes an operation (R1).
 - 2026-12-27: what this file says of S49, S50, S52 and S18 is held against the code. S50 is built in Work too, and owes pictures
   alone. S49b owes its walk in the built app. The agents that Atlas ran itself left the board of Work with all that they fed
   (`acpAgents`, `hosted_agents`, `ended_lately`, `work_status_left_running`): the agent of a panel or of a task is found as any

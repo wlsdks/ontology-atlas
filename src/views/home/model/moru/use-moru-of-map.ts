@@ -4,7 +4,7 @@ import { moruShownPreference, moruSizePreference, type MoruCorner } from '@/feat
 import { hideSeatedFix } from '@/features/workarounds-fix';
 import { modalStands } from '@/shared/lib/overlays/escape-layers';
 import { isTauriVaultRuntime } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { useAppTalk, useIsTalkPieceHere, useTalkTold, type PanelMove } from '@/widgets/acp-chat-panel';
+import { useAppTalk, useIsTalkPieceHere, useTalkTold, type PanelMove } from '@/widgets/agent-talk-panel';
 
 import type { useTopologyAgentOrchestration } from '../agent/use-topology-agent-orchestration';
 import { followPanel } from './follow-panel';

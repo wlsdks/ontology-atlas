@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { useRequestGivenBack, useUnverifiedConversation } from '@/widgets/acp-chat-panel';
+import { useRequestGivenBack, useUnverifiedConversation } from '@/widgets/agent-talk-panel';
 
 export type UnknownsRequestKind = 'settle' | 'answer';
 

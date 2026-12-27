@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { useLocalVault } from '@/entities/vault-session';
-import { createTalkScreens, TalkContext, type AppTalk } from '@/widgets/acp-chat-panel';
+import { createTalkScreens, TalkContext, type AppTalk } from '@/widgets/agent-talk-panel';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
 import { useTalkDoors } from './use-talk-doors';
@@ -18,14 +18,14 @@ export function TalkProvider({ children }: { children: ReactNode }) {
   const visits = useSyncExternalStore(screens.subscribe, screens.visits, never);
   const isOnShow = useSyncExternalStore(screens.subscribe, screens.isOnShow, no);
   const doors = useTalkDoors();
-  const runtimes = useTalkRuntimes({ setAcpChatOpen: doors.setAcpChatOpen, vaultRoot: folder, visits, isOnShow });
+  const runtimes = useTalkRuntimes({ setTalkPanelOpen: doors.setTalkPanelOpen, vaultRoot: folder, visits, isOnShow });
   const [seatedFolder, setSeatedFolder] = useState(folder);
   if (seatedFolder !== folder) {
     setSeatedFolder(folder);
     if (seatedFolder !== null) {
       doors.setVaultAgentOpen(false);
-      doors.setAcpDockFrameOpen(false);
-      doors.setAcpChatOpen(false);
+      doors.setTalkDockFrameOpen(false);
+      doors.setTalkPanelOpen(false);
       doors.setEnteredFolder(undefined);
     }
   }

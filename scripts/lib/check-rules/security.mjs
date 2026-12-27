@@ -36,7 +36,7 @@ export const rules = [
       /^src\/shared\/config\/site\/web-content-security-policy\.ts$/,
       /^src\/widgets\/app-settings-menu\/model\/outbound-paths\.ts$/,
       /^src\/entities\/vault-session\/model\/vault-provider\/TauriVault(?:Watch|History)Bridge\.tsx$/,
-      /^src\/features\/(?:acp-session|acp-doctor|mcp-connectors)\/model\/(?!.*\.test\.tsx?$).+\.tsx?$/,
+      /^src\/features\/(?:agent-talk|agent-install|mcp-connectors)\/model\/(?!.*\.test\.tsx?$).+\.tsx?$/,
       /^\.github\/(?:workflows|actions)\/.+\.ya?ml$/,
       /^pnpm-lock\.yaml$/,
       /^src\/shared\/lib\/connectors\/(?:machine-approvals(?:-format)?|connector-record)\.ts$/,
@@ -53,7 +53,7 @@ export const rules = [
     reason: 'a file that renders vault or agent text changed: every contract runs, the raw-sink ratchet among them',
     matches: [
       /^src\/features\/mcp-connectors\/ui\/(?!.*\.test\.tsx?$).+\.tsx?$/,
-      /^src\/widgets\/acp-chat-panel\/(?!.*\.test\.tsx?$).+\.tsx?$/,
+      /^src\/widgets\/agent-talk-panel\/(?!.*\.test\.tsx?$).+\.tsx?$/,
       /^src\/widgets\/vault-agent-panel\/(?!.*\.test\.tsx?$).+\.tsx?$/,
       /^src\/shared\/ui\/(?:chat-markdown|agent-dock|citation)\/(?!.*\.test\.tsx?$).+\.tsx?$/,
       /^src\/shared\/lib\/agent-chat\/markdown-blocks\.ts$/,

@@ -21,7 +21,7 @@ export function AgentToolRows({
   turnRunning: boolean;
   onHoverSlug?: (slug: string | null) => void;
 }) {
-  const tChat = useTranslations('acpChat');
+  const tChat = useTranslations('agentTalk');
   const t = useTranslations('vaultAgentPanel');
   const rows = toolRowsOf(lines, names, turnRunning);
   return (

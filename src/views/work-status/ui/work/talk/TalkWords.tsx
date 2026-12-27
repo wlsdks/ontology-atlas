@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { spelledOut } from '@/features/acp-session';
+import { spelledOut } from '@/features/agent-talk';
 import { isTurnOpen } from '@/features/talk-box';
 import type { TalkView } from '@/shared/contract/task-asks';
 import type { TaskTalk } from '@/shared/lib/agent-chat/talk/task-talk';
@@ -52,7 +52,7 @@ export interface TalkWordsProps {
 export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs, goesOut, children }: TalkWordsProps) {
   const t = useTranslations('workStatus.conversation');
   const missing = useMissingKeys();
-  const chat = useTranslations('acpChat');
+  const chat = useTranslations('agentTalk');
   const { talk, isEarlierLost } = useSyncExternalStore(store.subscribe, store.read);
   const [groupsOf] = useState(createTalkGroups);
   const [lines, turns] = [talk?.lines, talk?.turns];

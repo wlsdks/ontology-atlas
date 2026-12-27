@@ -18,7 +18,7 @@ import {
   nextDueAt,
   roundFingerprint,
 } from '@/entities/library-round';
-import type { RoundCall } from '@/features/acp-session';
+import type { RoundCall } from '@/features/agent-talk';
 import { workRuns } from '@/features/work-run';
 import { forgetMachineApprovals, readMachineApprovals, recordApproval } from '@/shared/lib/connectors/machine-approvals';
 import { forClosedWindow } from '@/shared/lib/desktop-shell/closed-window';
@@ -60,7 +60,7 @@ const h = vi.hoisted(() => ({
   answers: { folders: new Set<string>(), listeners: new Set<() => void>() },
 }));
 
-vi.mock('@/widgets/acp-chat-panel', () => ({
+vi.mock('@/widgets/agent-talk-panel', () => ({
   answerTurns: {
     underWay: (rootPath: string) => h.answers.folders.has(rootPath),
     subscribe: (listener: () => void) => {
@@ -96,11 +96,11 @@ vi.mock('@/entities/docs-vault', () => ({ isWikiPage: () => false }));
 vi.mock('./ask-round-library', () => ({
   askRoundLibrary: vi.fn(async () => ({ check: { checked: 0, stalePages: [], staleSources: [], notCompiled: 0 }, sources: [], pages: [] })),
 }));
-vi.mock('@/features/acp-session', async () => ({
-  ...(await import('@/features/acp-session/model/permissions/path-below')),
+vi.mock('@/features/agent-talk', async () => ({
+  ...(await import('@/features/agent-talk/model/permissions/path-below')),
   VAULT_MCP_SERVER_NAME: 'atlas-vault',
-  connectorAcpServers: (connectors: object[]) => connectors,
-  talkProgramOf: (await import('@/features/acp-session/model/talk/program-of-talk')).talkProgramOf,
+  connectorServers: (connectors: object[]) => connectors,
+  talkProgramOf: (await import('@/features/agent-talk/model/talk/program-of-talk')).talkProgramOf,
   runtimeOwnsWriteGate: () => true,
   runRoundTalk: h.roundTalk,
   vaultMcpServers: () => [],
@@ -121,8 +121,8 @@ vi.mock('@/features/mcp-connectors', () => ({
   useVaultConnectors: () => useState(() => ({ connectors: h.servers, allowedHere: () => true }))[0],
   readVaultConnectors: async () => ({ connectors: h.servers, allowedHere: () => true }),
 }));
-vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
-  detectAcpRuntimes: vi.fn(async () => h.runtimes),
+vi.mock('@/shared/lib/agent-chat/agent-runtimes', () => ({
+  detectAgentRuntimes: vi.fn(async () => h.runtimes),
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
   listTauriVaultLinks: async () => [],
@@ -411,11 +411,11 @@ describe('the rounds runner', () => {
   it('records a review that had no agent as failed, with no summary claiming it completed', async () => {
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [review('first', 'Ontology refinement')] }));
     h.runtimes = [];
-    const { detectAcpRuntimes } = await import('@/shared/lib/agent-chat/tauri-acp');
+    const { detectAgentRuntimes } = await import('@/shared/lib/agent-chat/agent-runtimes');
     const { result } = renderHook(() => useRoundsRunner(), { wrapper });
     await waitFor(() => expect(result.current.rounds).toHaveLength(1));
     // Both scans answered (the fast one and the login probe), and neither found an agent.
-    await waitFor(() => expect(vi.mocked(detectAcpRuntimes).mock.calls.length).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(vi.mocked(detectAgentRuntimes).mock.calls.length).toBeGreaterThanOrEqual(2));
     expect(result.current.agent).toBe('none');
     act(() => {
       result.current.allow('first');

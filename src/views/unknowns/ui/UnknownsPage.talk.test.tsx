@@ -15,17 +15,17 @@ import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tau
 const disk = vi.hoisted(() => ({ rows: [] as unknown[] }));
 /** Makes the body of the panel on screen throw as it renders. */
 const body = vi.hoisted(() => ({ crash: () => {} }));
-vi.mock('@/widgets/acp-chat-panel/ui/AcpChatPanelBody', async (original) => {
-  const real = await original<typeof import('@/widgets/acp-chat-panel/ui/AcpChatPanelBody')>();
-  const AcpChatPanelBody: typeof real.AcpChatPanelBody = (props) => {
+vi.mock('@/widgets/agent-talk-panel/ui/AgentTalkPanelBody', async (original) => {
+  const real = await original<typeof import('@/widgets/agent-talk-panel/ui/AgentTalkPanelBody')>();
+  const AgentTalkPanelBody: typeof real.AgentTalkPanelBody = (props) => {
     const [broken, setBroken] = useState(false);
     useEffect(() => {
       body.crash = () => setBroken(true);
     }, []);
     if (broken) throw new Error('render crash');
-    return <real.AcpChatPanelBody {...props} />;
+    return <real.AgentTalkPanelBody {...props} />;
   };
-  return { ...real, AcpChatPanelBody };
+  return { ...real, AgentTalkPanelBody };
 });
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-document-answers', () => ({
   readDocumentAnswers: async (_root: string, slug: string) => ({
@@ -33,7 +33,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-document-answers', () => (
     passages: [],
   }),
 }));
-vi.mock('@/widgets/acp-chat-panel/model/use-vault-agent-runtime', () => {
+vi.mock('@/widgets/agent-talk-panel/model/use-vault-agent-runtime', () => {
   const runtime = { id: 'claude-acp', label: 'Claude Code' };
   const answer = { route: 'agent', runtime, runtimes: [runtime], setRuntimeId: () => {}, mcpServers: [{ name: 'atlas-vault' }] };
   return { useVaultAgentRuntime: () => answer };
@@ -43,8 +43,8 @@ import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { workRuns } from '@/features/work-run';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
-import { AcpChatPanelKeeper, answerTurnKey, answerTurns, useUnverifiedConversation } from '@/widgets/acp-chat-panel';
-import { conversationRequests } from '@/widgets/acp-chat-panel/model/answer-turn/conversation-request';
+import { AgentTalkPanelKeeper, answerTurnKey, answerTurns, useUnverifiedConversation } from '@/widgets/agent-talk-panel';
+import { conversationRequests } from '@/widgets/agent-talk-panel/model/answer-turn/conversation-request';
 
 import { UnknownsPage } from './UnknownsPage';
 
@@ -86,7 +86,7 @@ function App() {
     <ToastProvider notificationsLabel="Notifications">
       <TooltipProvider>
         <FixedLocalVault vault={vault}>
-          <AcpChatPanelKeeper />
+          <AgentTalkPanelKeeper />
           {shown === 'needsYou' ? <NeedsYou /> : null}
           {shown === 'review' ? <UnknownsPage frame={{ title: 'Review', tabs: null, hidden: false }} /> : null}
         </FixedLocalVault>
@@ -128,7 +128,7 @@ const openDoor = () => act(async () => {
   workRuns.openTurnDoor({ turnId: entry!.run.id } as Parameters<typeof workRuns.openTurnDoor>[0]);
 });
 const toasts = () => [...document.querySelectorAll('[data-sonner-toast] [data-content]')].map((toast) => toast.textContent);
-const dockedPanel = () => screen.getByTestId('unknowns-agent-dock').querySelector('[data-testid="acp-chat-panel"]');
+const dockedPanel = () => screen.getByTestId('unknowns-agent-dock').querySelector('[data-testid="agent-talk-panel"]');
 
 beforeEach(() => {
   claude = newClaude();
@@ -166,8 +166,8 @@ it('carries a Needs you turn from connecting to its result, and sends it once', 
   expect(dockedPanel()).not.toHaveTextContent("Record a person's answer");
   await inTalk(() => claude.talk.ask('a', { kind: 'write', file: '/somewhere/else.md', text: 'x', others: [] }));
   await waitFor(() => expect(turn()).toMatchObject({ phase: 'asking', waitKey: expect.any(String) }));
-  await waitFor(() => expect(screen.getByTestId('acp-permission-allow')).toBeEnabled());
-  fireEvent.click(screen.getByTestId('acp-permission-allow'));
+  await waitFor(() => expect(screen.getByTestId('talk-permission-allow')).toBeEnabled());
+  fireEvent.click(screen.getByTestId('talk-permission-allow'));
   await waitFor(() => expect(turn()?.phase).toBe('writing'));
   disk.rows = disk.rows.slice(1);
   await agentEnds();
@@ -245,9 +245,9 @@ it('gives back what was typed in its conversation when Review goes before the ag
   await open('review');
   await settle();
   await waitFor(() => expect(claude.starts).toBe(1));
-  fireEvent.change(screen.getByTestId('acp-chat-panel').querySelector('textarea')!, { target: { value: 'Tidy the notes' } });
-  fireEvent.click(screen.getByTestId('acp-chat-send'));
-  await screen.findByTestId('acp-starting-held');
+  fireEvent.change(screen.getByTestId('agent-talk-panel').querySelector('textarea')!, { target: { value: 'Tidy the notes' } });
+  fireEvent.click(screen.getByTestId('talk-send'));
+  await screen.findByTestId('talk-starting-held');
   await show({ shown: 'elsewhere' });
   await waitFor(() => expect(toasts()).not.toEqual([]));
   expect(toasts()).toEqual(['connectStopped.bodyTidy the notes', 'connectStopped.bodysettle']);
@@ -260,9 +260,9 @@ it('does not deny an answer that goes on when it gives back what was typed besid
   await show({ shown: 'review' });
   await openDoor();
   await waitFor(() => expect(dockedPanel()).not.toBeNull());
-  fireEvent.change(screen.getByTestId('acp-chat-panel').querySelector('textarea')!, { target: { value: 'Tidy the notes' } });
-  fireEvent.click(screen.getByTestId('acp-chat-send'));
-  await screen.findByTestId('acp-starting-held');
+  fireEvent.change(screen.getByTestId('agent-talk-panel').querySelector('textarea')!, { target: { value: 'Tidy the notes' } });
+  fireEvent.click(screen.getByTestId('talk-send'));
+  await screen.findByTestId('talk-starting-held');
   await show({ shown: 'elsewhere' });
   await waitFor(() => expect(toasts()).toEqual(['requestNotSent.besideTidy the notes']));
   await agentConnects();
@@ -274,7 +274,7 @@ it('gives the settle back when its dock is closed before the agent is ready', as
   await open('review');
   await settle();
   await waitFor(() => expect(claude.starts).toBe(1));
-  fireEvent.click(screen.getByTestId('acp-dock-close'));
+  fireEvent.click(screen.getByTestId('talk-dock-close'));
   await waitFor(() => expect(screen.getByTestId('unknowns-settle')).toBeEnabled());
   expect(conversationRequests.read(ROOT)).toBeNull();
   expect(prompts()).toHaveLength(0);
@@ -287,7 +287,7 @@ it("never sends another folder's request", async () => {
   disk.rows = [row('capabilities/other', 3, 'Which region is billed first?', 'question')];
   await show({ vault: vaultAt('/other') });
   await agentConnects();
-  await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+  await waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready'));
   expect(prompts()).toHaveLength(0);
 });
 
@@ -310,7 +310,7 @@ it('gives the answer back when its panel throws while the agent connects, and ne
 
   retryPanel();
   await agentConnects();
-  await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+  await waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready'));
   expect(prompts()).toHaveLength(0);
 });
 
@@ -346,7 +346,7 @@ it('ends an answer the person cancels as stopped', async () => {
   await answerOnReview(TYPED);
   await agentConnects();
   await waitFor(() => expect(prompts()).toHaveLength(1));
-  fireEvent.click(screen.getByTestId('acp-chat-stop'));
+  fireEvent.click(screen.getByTestId('talk-stop'));
   await waitFor(() => expect(runPhases()).toEqual(['stopped']));
 });
 
@@ -359,9 +359,9 @@ async function askInDock() {
   await agentConnects();
   await waitFor(() => expect(prompts()).toHaveLength(1));
   await agentEnds();
-  await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
-  fireEvent.change(screen.getByTestId('acp-chat-panel').querySelector('textarea')!, { target: { value: QUESTION } });
-  fireEvent.click(screen.getByTestId('acp-chat-send'));
+  await waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready'));
+  fireEvent.change(screen.getByTestId('agent-talk-panel').querySelector('textarea')!, { target: { value: QUESTION } });
+  fireEvent.click(screen.getByTestId('talk-send'));
   await waitFor(() => expect(prompts()).toHaveLength(2));
 }
 const lastRun = () => {
@@ -372,7 +372,7 @@ const agentExits = () => inTalk(() => claude.dies());
 const agentFails = () => inTalk(() => claude.finish({ kind: 'failed', by: 'server' }));
 
 const leave = () => show({ shown: 'elsewhere' });
-const closeDock = async () => fireEvent.click(screen.getByTestId('acp-dock-close'));
+const closeDock = async () => fireEvent.click(screen.getByTestId('talk-dock-close'));
 it.each([
   ['is answered while the person is on another screen', leave, agentEnds, 'answered'],
   ['fails while the person is on another screen', leave, agentFails, 'ended'],

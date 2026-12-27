@@ -321,7 +321,7 @@ conversation of another screen. While the Library is on screen, a refresh of
 a saved answer reports its own end there, so a switch adds no second message.
 On the map, a conversation whose agent reads another folder is not kept, and a
 switch there names a pressed request instead of handing it over. The rule is in
-`src/widgets/acp-chat-panel/model/kept-panels.ts`, so a new door has it without
+`src/widgets/agent-talk-panel/model/kept-panels.ts`, so a new door has it without
 asking.
 
 #### Work an agent has under way is not ended silently (2026-12-24, desktop app only)
@@ -487,15 +487,14 @@ holds here.
 - **No key and no agent.** The dock leads with one way in, the person's own Claude Code, whose press opens Claude's row on the Agents page. **Other ways to answer** folds **Add an API key** and **Use a local model**, both opening Agents › Models, and a sentence that Codex signs in from the terminal, with no press, over the account Codex needs and that what it reads goes to OpenAI (`src/widgets/vault-agent-panel/ui/AgentChooseConnection.tsx`).
 - **A first-run download is its own stage (2026-11-20).** When the tool is not on this Mac yet, the well shows the download with a bar and the megabytes received, the three steps (download, connect, send) and the request that is waiting; the footer says Downloading instead of Connecting. Closing the panel does not stop the download (2026-11-24): the app owns it, and the reopened panel picks it up where it stands. A next step or a typed request pressed while the tool starts is held, shown with a way to take it back, and sent once the session is ready ([agents](../agents.md)).
 - From the first frame of opening the panel, the header, empty conversation prompt, current folder recommendations, and input box are all visible in their final positions. While waiting for connection, only the small spinner and "Connecting" status in the header move; when ready, only the text changes to "Ready." Session start occurs after the dock width movement and camera's final landing complete, ensuring map motion and process booting do not compete for the same frame.
-- **A resumed conversation comes back whole (2026-12-19).** The agent tells its history again when a
-  conversation is loaded, most agents before they answer `session/load`
-  (`src/features/acp-session/model/session-updates/session-replay.ts`). It returns as ordinary turns in
+- **A resumed conversation comes back whole (2026-12-19).** Rust reads the talk again from what the
+  program keeps of it, and the page draws its rows (`src/features/agent-talk/model/talk/rows-of-talk.ts`). It returns as ordinary turns in
   their order, at once, and nothing in it is live: no card, no running line, no undo, no work record, no
   move of the map. A screen that still holds the conversation keeps its own lines. A history cut short
   says so in one line, since the agent then starts without it. A request Atlas wrote is its short line
   again, with **See what was sent** beside it, and so is a past conversation the agent names by its
   words (2026-12-24): the line opens what is sent, quoted, as ``Ontology Atlas: `Fix the shape` ``, so the agent's
-  own copy brings it back (`src/features/acp-session/model/conversation/request-line.ts`). A
+  own copy brings it back (`src/shared/lib/agent-request/request-line.ts`). A
   conversation from before that date still shows the whole request.
 - **The conversation's last line says what is happening now (2026-12-23).** While a turn runs, one thing at its end is live. With no open call and no text arriving it is a line of its own: a ring and the heading of the agent's latest thought, or "Thinking". With a call open it is that call's row, which names the file, concept or query. While answer text arrives it is the text. The line's place keeps its height when it is empty, so words that come and go never move the answer above them. It is still while a permission card waits, after Stop and when the turn has gone silent, so nothing moves beside a decision or claims work nobody has heard about. A turn this panel watched end with an answer says how long it took, in the figure the composer last showed; a reopened conversation, a stopped turn and a failed one give no figure. The turn's thoughts open from the same line.
 - **What the turn has written stands above the composer (2026-12-23).** Beside the plan the agent reported, or the step of a first map being built, the count names the concepts and relations the turn has written, each once however often the turn rewrites it. With no plan, no build and nothing written there is no such line. The composer's own state reads "Working" with the elapsed time, and a screen reader hears that word when it changes, not each second.

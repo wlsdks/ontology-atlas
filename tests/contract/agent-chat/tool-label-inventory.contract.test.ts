@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import en from '../../../messages/en.json';
 import ko from '../../../messages/ko.json';
-import { VAULT_TOOL_LABEL_KEYS, toolLabel } from '../../../src/features/acp-session/model/tool-calls/tool-label';
+import { VAULT_TOOL_LABEL_KEYS, toolLabel } from '../../../src/features/agent-talk/model/tool-calls/tool-label';
 import { advertisedToolNames } from '../server-session/tool-surface';
 
 /**
@@ -25,13 +25,13 @@ describe('the transcript has a word for every tool our server advertises', () =>
 
   it('carries the sentence in both languages for every label the table uses', () => {
     for (const key of VAULT_TOOL_LABEL_KEYS) {
-      expect(en.acpChat.tool, `en is missing ${key}`).toHaveProperty(key);
-      expect(ko.acpChat.tool, `ko is missing ${key}`).toHaveProperty(key);
+      expect(en.agentTalk.tool, `en is missing ${key}`).toHaveProperty(key);
+      expect(ko.agentTalk.tool, `ko is missing ${key}`).toHaveProperty(key);
     }
   });
 
   it('keeps no label nobody uses — an unused word is a spelling nobody checks', () => {
-    const declared = Object.keys(en.acpChat.tool);
+    const declared = Object.keys(en.agentTalk.tool);
     const unused = declared.filter((key) => !VAULT_TOOL_LABEL_KEYS.includes(key));
     expect(unused, `these words are written but never reached: ${unused.join(', ')}`).toEqual([]);
   });

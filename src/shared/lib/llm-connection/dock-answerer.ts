@@ -2,7 +2,7 @@ import { definePreference } from '@/shared/lib/preferences/preference-storage/de
 
 import { LOCAL_PROVIDER, SECRET_PROVIDERS, type ConnectionProvider } from './tauri-secrets';
 
-/** The person's coding agent (ACP); which one is the folder's remembered tool. */
+/** The person's coding agent; which one is the folder's remembered tool. */
 export const CODING_AGENT_ANSWERER = 'coding-agent';
 /** No choice made: the coding agent when ready, else the first direct connection. */
 export const AUTOMATIC_ANSWERER = 'automatic';

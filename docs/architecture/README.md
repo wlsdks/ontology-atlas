@@ -25,12 +25,12 @@ tested addition behind one seam**, which a coding agent can make correctly witho
 system in its head. The second is that it stays **solid**: a rule is held by a type, a lint or a test, or by
 review with the reason no check can hold it, and every way it can fail is written down.
 
-**What runs today** (counted on 2026-12-26). The eight points below are the target, and are written as if it stood.
+**What runs today** (counted on 2026-12-27). The eight points below are the target, and are written as if it stood.
 The crates and their borders stand, and so do the catalogue, the dispatcher and the act door; but of the 410
-names the page can ask Rust for, 68 are operations of the catalogue and 342 are older commands beside it. The
-process table and the load have an owner; 22 modules still read a source for themselves. A task's
-conversation is kept in Rust over the person's own program in a terminal; every other chat still runs in the page, over
-the agent protocol that is leaving Atlas, and the built-in agent's in a loop of its own. There is no signal, no lease and no single resolver of status, and the keeper is not begun. What a
+names the page can ask Rust for, 81 are operations of the catalogue and 329 are older commands beside it. The
+process table and the load have an owner; 22 modules still read a source for themselves. Every conversation with
+Claude Code or Codex is kept in Rust over the person's own program in a terminal; the page still turns it into a second
+shape ([the refit plan](../specs/2026-12-27-refit.md)), and the built-in agent has a loop of its own. There is no signal, no lease and no single resolver of status, and the keeper is not begun. What a
 slice still owes is in [migration.md](migration.md) 2.1, and how each rule is held in
 [detail/rulebook.md](detail/rulebook.md).
 

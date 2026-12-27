@@ -34,7 +34,7 @@ export interface ProjectSourceReadiness {
 const SOURCE_BINDING_TOOLS = new Set(["connect_project_source"]);
 
 /**
- * ACP binding writes only a sidecar, so its receipt belongs in this key, or the screen recommends a
+ * An agent's binding writes only a sidecar, so its receipt belongs in this key, or the screen recommends a
  * done action.
  */
 export function buildProjectSourceReadinessRefreshToken(input: {

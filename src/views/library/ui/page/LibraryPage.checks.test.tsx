@@ -29,7 +29,7 @@ async function startCheck(): Promise<LibraryPage> {
   press(await screen.findByTestId('library-check-report-lint'));
   await prompted(page.bridge);
   // Below 1280 the opened conversation is drawn over the page, so a person puts it away first.
-  press(within(await screen.findByTestId('library-agent-dock')).getByTestId('acp-dock-close'));
+  press(within(await screen.findByTestId('library-agent-dock')).getByTestId('talk-dock-close'));
   await waitFor(() => expect(screen.getByTestId('library-agent-dock-frame')).toHaveAttribute('data-dock-state', 'put-away'));
   const library = screen.getByTestId('library-page');
   press(screen.getByTestId('library-index-home'));

@@ -56,12 +56,12 @@ test.describe("organization read-the-sources turn", () => {
     expect(atlasServers(harness)).toEqual(["nobody"]);
     // The conversation shows the request as one line; what was sent opens whole in a dialog.
     const dock = page.getByTestId("organization-agent-dock");
-    await expect(dock.locator('[data-acp-entry="user"]')).toHaveText("Read 2 new sources");
-    await dock.getByTestId("acp-chat-request-full").click();
-    await expect(page.getByTestId("acp-chat-request-dialog")).toContainText(request.trim().split("\n")[0]);
-    await expect(page.getByTestId("acp-chat-request-dialog")).toContainText("sources/2026-11-26-review.md");
-    await page.getByTestId("acp-chat-request-dialog").getByRole("button", { name: "Close" }).click();
-    await expect(page.getByTestId("acp-chat-request-dialog")).toHaveCount(0);
+    await expect(dock.locator('[data-talk-entry="user"]')).toHaveText("Read 2 new sources");
+    await dock.getByTestId("talk-request-full").click();
+    await expect(page.getByTestId("talk-request-dialog")).toContainText(request.trim().split("\n")[0]);
+    await expect(page.getByTestId("talk-request-dialog")).toContainText("sources/2026-11-26-review.md");
+    await page.getByTestId("talk-request-dialog").getByRole("button", { name: "Close" }).click();
+    await expect(page.getByTestId("talk-request-dialog")).toHaveCount(0);
     // Away from the list while it runs: the end of the turn keeps the person where they are.
     await page.getByTestId("organization-view-chart").click();
     await expect(page.getByTestId("organization-reading")).toHaveCount(0);
@@ -121,7 +121,7 @@ test.describe("organization read-the-sources turn", () => {
     await page.getByTestId("organization-read-sources").click();
     await expect.poll(() => lastPrompt(page, harness), { timeout: 30_000 }).toContain(STANDUP);
     const asked = await lastPrompt(page, harness);
-    await page.getByTestId("acp-chat-runtime").click();
+    await page.getByTestId("talk-runtime").click();
     await page.getByRole("option", { name: "Codex", exact: true }).click();
     await expect.poll(() => prompts(page, harness), { timeout: 30_000 }).toEqual([asked, asked]);
     await expect(page.getByTestId("organization-after-turn")).toHaveCount(0);
@@ -150,7 +150,7 @@ test.describe("organization read-the-sources turn", () => {
       await press(page);
       await expect.poll(async () => (await prompts(page, harness)).length).toBe(1);
       const asked = await lastPrompt(page, harness);
-      await page.getByTestId("acp-chat-runtime").click();
+      await page.getByTestId("talk-runtime").click();
       await page.getByRole("option", { name: "Codex", exact: true }).click();
       await expect.poll(() => prompts(page, harness)).toEqual([asked, asked]);
       await expect(page.locator(atWork)).toBeVisible();
@@ -196,8 +196,8 @@ test.describe("organization read-the-sources turn", () => {
     const { now } = harness.agents;
     now.tell({ kind: "step-judged", id: now.step("held"), heldBack: { kind: "persons-words", file: ROLE_PATH, words: "ruling" }, notes: [] });
     now.became("held", "refused");
-    await expect(page.locator('[data-acp-entry="notice"]')).toContainText(`${ROLE_PATH}. Only a person rules an answer out or takes that back.`);
-    await expect(page.getByTestId("acp-permission-card")).toHaveCount(0);
+    await expect(page.locator('[data-talk-entry="notice"]')).toContainText(`${ROLE_PATH}. Only a person rules an answer out or takes that back.`);
+    await expect(page.getByTestId("talk-permission-card")).toHaveCount(0);
   });
 
   test("the Conversation button on another screen opens the screen whose turn runs", async ({ page }) => {
@@ -232,9 +232,9 @@ test.describe("organization read-the-sources turn", () => {
     await page.waitForURL(/\/en\/library\//);
     await openWikiPlace(page);
     await page.getByTestId("moru").click();
-    await expect(page.getByTestId("acp-chat-panel")).toHaveAttribute("data-acp-status", "ready");
-    await page.getByTestId("acp-chat-panel").getByRole("textbox").fill("Tidy the claims lead's page.");
-    await page.getByTestId("acp-chat-send").click();
+    await expect(page.getByTestId("agent-talk-panel")).toHaveAttribute("data-talk-status", "ready");
+    await page.getByTestId("agent-talk-panel").getByRole("textbox").fill("Tidy the claims lead's page.");
+    await page.getByTestId("talk-send").click();
     await expect.poll(() => atlasServers(harness)).toEqual(["nobody"]);
   });
 });

@@ -7,9 +7,9 @@ import {
   beginLibraryWork,
   clearLibraryWork,
   completeLibraryWork,
-  acpStepResult,
-  completedAcpReadEvent,
-  libraryWorkEventFromAcpSnapshot,
+  agentStepResult,
+  completedAgentReadEvent,
+  libraryWorkEventFromAgentSnapshot,
   libraryWorkEventFromLocalSnapshot,
   libraryWorkTargetFromToolInput,
   localCompileWaitingEvent,
@@ -51,25 +51,25 @@ describe("Library work activity", () => {
     expect(libraryWorkTargetFromToolInput({ arguments: { filePath: "sources/plan.pdf" } }, "/vault")).toBeNull();
   });
 
-  it("keeps an ACP write provisional and a permission wait active", () => {
+  it("keeps an agent's write provisional and a permission wait active", () => {
     expect(
-      libraryWorkEventFromAcpSnapshot({ id: "p1", title: null, toolKind: "write", status: "pending", rawInput: { filePath: "/vault/wiki/plan.md" }, pendingPermission: false }, "/vault", 1),
+      libraryWorkEventFromAgentSnapshot({ id: "p1", title: null, toolKind: "write", status: "pending", rawInput: { filePath: "/vault/wiki/plan.md" }, pendingPermission: false }, "/vault", 1),
     ).toMatchObject({ kind: "proposal", phase: "active", target: { kind: "wiki", ref: "wiki/plan" } });
     expect(
-      libraryWorkEventFromAcpSnapshot({ id: "p1", title: null, toolKind: "write", status: "pending", rawInput: { filePath: "/vault/wiki/plan.md" }, pendingPermission: true }, "/vault", 2),
+      libraryWorkEventFromAgentSnapshot({ id: "p1", title: null, toolKind: "write", status: "pending", rawInput: { filePath: "/vault/wiki/plan.md" }, pendingPermission: true }, "/vault", 2),
     ).toMatchObject({ kind: "waiting", phase: "active" });
     expect(
-      libraryWorkEventFromAcpSnapshot({ id: "p2", title: null, toolKind: "edit", status: "pending", rawInput: { filePath: "/vault/wiki/plan.md" }, pendingPermission: false }, "/vault", 3),
+      libraryWorkEventFromAgentSnapshot({ id: "p2", title: null, toolKind: "edit", status: "pending", rawInput: { filePath: "/vault/wiki/plan.md" }, pendingPermission: false }, "/vault", 3),
     ).toMatchObject({ id: "acp:p2:write", workId: "acp:p2", kind: "proposal", phase: "active" });
     expect(
-      libraryWorkEventFromAcpSnapshot({ id: "p2", title: null, toolKind: "edit", status: "pending", rawInput: { filePath: "/vault/wiki/plan.md" }, pendingPermission: true }, "/vault", 3),
+      libraryWorkEventFromAgentSnapshot({ id: "p2", title: null, toolKind: "edit", status: "pending", rawInput: { filePath: "/vault/wiki/plan.md" }, pendingPermission: true }, "/vault", 3),
     ).toMatchObject({ workId: "acp:p2", kind: "waiting", phase: "active" });
-    expect(libraryWorkEventFromAcpSnapshot({ id: "x", title: null, toolKind: "shell", status: "pending", rawInput: {}, pendingPermission: false }, "/vault", 3)).toBeNull();
-    expect(libraryWorkEventFromAcpSnapshot({ id: "done", title: null, toolKind: "read", status: "completed", rawInput: { path: "sources/a.txt" }, pendingPermission: false }, "/vault", 4)).toBeNull();
+    expect(libraryWorkEventFromAgentSnapshot({ id: "x", title: null, toolKind: "shell", status: "pending", rawInput: {}, pendingPermission: false }, "/vault", 3)).toBeNull();
+    expect(libraryWorkEventFromAgentSnapshot({ id: "done", title: null, toolKind: "read", status: "completed", rawInput: { path: "sources/a.txt" }, pendingPermission: false }, "/vault", 4)).toBeNull();
   });
 
   it("waits for the person whatever the agent asks to do, a command as much as a page", () => {
-    expect(libraryWorkEventFromAcpSnapshot({ id: "sh", title: "Bash", toolKind: "execute", status: "waiting-permission", rawInput: { command: "shasum -a 256 sources/*" }, pendingPermission: true }, "/vault", 3))
+    expect(libraryWorkEventFromAgentSnapshot({ id: "sh", title: "Bash", toolKind: "execute", status: "waiting-permission", rawInput: { command: "shasum -a 256 sources/*" }, pendingPermission: true }, "/vault", 3))
       .toMatchObject({ kind: "waiting", phase: "active", target: null });
   });
 
@@ -78,13 +78,13 @@ describe("Library work activity", () => {
     const composed = "sources/회의록.docx";
     for (const path of [composed, composed.normalize("NFD"), `/vault/${composed.normalize("NFD")}`]) {
       const call = { id: "r", title, toolKind: "other", rawInput: { path } };
-      expect(libraryWorkEventFromAcpSnapshot({ ...call, status: "in_progress", pendingPermission: false }, "/vault", 1)).toMatchObject({ kind: "read", target: { ref: composed } });
-      expect(acpStepResult({ ...call, kind: "tool", status: "completed" }, "/vault")).toEqual({ kind: "read", ref: composed, isDone: true });
-      expect(completedAcpReadEvent({ ...call, kind: "tool", status: "completed" }, "/vault", 2)?.target?.ref).toBe(composed);
+      expect(libraryWorkEventFromAgentSnapshot({ ...call, status: "in_progress", pendingPermission: false }, "/vault", 1)).toMatchObject({ kind: "read", target: { ref: composed } });
+      expect(agentStepResult({ ...call, kind: "tool", status: "completed" }, "/vault")).toEqual({ kind: "read", ref: composed, isDone: true });
+      expect(completedAgentReadEvent({ ...call, kind: "tool", status: "completed" }, "/vault", 2)?.target?.ref).toBe(composed);
     }
     const codex = { kind: "tool", title: "atlas-vault: read_source", toolKind: "other", status: "completed", rawInput: { server: "atlas-vault", tool: "read_source", arguments: { path: composed } } };
-    expect(acpStepResult(codex, "/vault")?.ref).toBe(composed);
-    expect(acpStepResult({ ...codex, rawInput: { ...codex.rawInput, server: "drive" } }, "/vault")).toBeNull();
+    expect(agentStepResult(codex, "/vault")?.ref).toBe(composed);
+    expect(agentStepResult({ ...codex, rawInput: { ...codex.rawInput, server: "drive" } }, "/vault")).toBeNull();
   });
 
   it("makes local reads active only while executing and turns a failed proposal into an error receipt", () => {
@@ -133,11 +133,11 @@ describe("Library work activity", () => {
     },
   );
 
-  it("records only a completed ACP read and observed or successful writes", () => {
-    expect(completedAcpReadEvent({ id: "read", kind: "tool", toolKind: "read", status: "pending", rawInput: { path: "sources/a.txt" } }, "/vault", 1)).toBeNull();
-    expect(completedAcpReadEvent({ id: "read", kind: "tool", toolKind: "read", status: "failed", rawInput: { path: "sources/a.txt" } }, "/vault", 1)).toBeNull();
-    expect(completedAcpReadEvent({ id: "read", kind: "tool", toolKind: "read", status: "cancelled", rawInput: { path: "sources/a.txt" } }, "/vault", 1)).toBeNull();
-    expect(completedAcpReadEvent({ id: "read", kind: "tool", toolKind: "read", status: "completed", rawInput: { path: "sources/a.txt" } }, "/vault", 2)).toMatchObject({ kind: "read", phase: "complete" });
+  it("records only a completed agent read and observed or successful writes", () => {
+    expect(completedAgentReadEvent({ id: "read", kind: "tool", toolKind: "read", status: "pending", rawInput: { path: "sources/a.txt" } }, "/vault", 1)).toBeNull();
+    expect(completedAgentReadEvent({ id: "read", kind: "tool", toolKind: "read", status: "failed", rawInput: { path: "sources/a.txt" } }, "/vault", 1)).toBeNull();
+    expect(completedAgentReadEvent({ id: "read", kind: "tool", toolKind: "read", status: "cancelled", rawInput: { path: "sources/a.txt" } }, "/vault", 1)).toBeNull();
+    expect(completedAgentReadEvent({ id: "read", kind: "tool", toolKind: "read", status: "completed", rawInput: { path: "sources/a.txt" } }, "/vault", 2)).toMatchObject({ kind: "read", phase: "complete" });
     expect(observedWikiWriteEvents(new Map([["wiki/a", 1]]), new Map([["wiki/a", 1], ["wiki/b", 2]]), 3)).toEqual([
       expect.objectContaining({ kind: "write", target: { kind: "wiki", ref: "wiki/b" } }),
     ]);

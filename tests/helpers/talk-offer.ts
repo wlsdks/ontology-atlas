@@ -1,4 +1,4 @@
-import type { TalkOffer } from '@/widgets/acp-chat-panel';
+import type { TalkOffer } from '@/widgets/agent-talk-panel';
 
 const noop = () => {};
 

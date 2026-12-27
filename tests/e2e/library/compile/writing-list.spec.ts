@@ -5,7 +5,7 @@ import { beginTool, shopSources, startWriting } from "./writing-list-fixture";
 
 const rows = (page: Page) => page.getByTestId("library-writing-row");
 const states = (page: Page) => rows(page).evaluateAll((all) => all.map((row) => row.getAttribute("data-state")));
-const hideConversation = (page: Page) => page.getByTestId("library-agent-dock").getByTestId("acp-dock-close").click();
+const hideConversation = (page: Page) => page.getByTestId("library-agent-dock").getByTestId("talk-dock-close").click();
 const tops = (page: Page) => rows(page).evaluateAll((all) => all.map((row) => Math.round(row.getBoundingClientRect().top)));
 
 test.describe("the wiki while it is written", () => {
@@ -106,8 +106,8 @@ test.describe("the wiki while it is written", () => {
     await expect(page.getByTestId("library-writing-title")).toHaveText("허락을 기다리고 있어요");
     await expect(page.getByTestId("library-writing").locator("[data-tool-running]")).toHaveCount(0);
     await page.getByTestId("library-writing-request").click();
-    await expect(page.getByTestId("acp-permission-reject")).toBeFocused();
-    await page.getByTestId("acp-permission-allow").click();
+    await expect(page.getByTestId("talk-permission-reject")).toBeFocused();
+    await page.getByTestId("talk-permission-allow").click();
     await harness.tool(page, { ...command, status: "completed" });
     await expect(page.getByTestId("library-writing-title")).toHaveText("자료 6개를 읽고 있어요");
 

@@ -1,12 +1,12 @@
 import { useCallback, useEffect } from "react";
 
-import { useIsUnsent, type AcpChatPanelProps } from "@/widgets/acp-chat-panel";
+import { useIsUnsent, type AgentTalkPanelProps } from "@/widgets/agent-talk-panel";
 
 import type { useLibraryAgent } from "../../lib/agent/use-library-agent";
 import type { useAnswerRefresh } from "../../lib/questions/use-answer-refresh";
 
-type WorkReport = NonNullable<AcpChatPanelProps["onTurnWorkChange"]>;
-type StopReport = NonNullable<AcpChatPanelProps["onTurnStopChange"]>;
+type WorkReport = NonNullable<AgentTalkPanelProps["onTurnWorkChange"]>;
+type StopReport = NonNullable<AgentTalkPanelProps["onTurnStopChange"]>;
 
 /**
  * A turn the page itself follows needs no conversation on screen: a saved answer written again, which its

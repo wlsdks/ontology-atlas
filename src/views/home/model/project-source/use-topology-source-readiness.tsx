@@ -47,7 +47,7 @@ export function useTopologySourceReadiness({ topologyVaultReadModel, topologyPre
     vaultHandle: usableVaultHandle,
     nodes: ontologyInsight?.nodes ?? [],
     // Binding and measuring do not change Markdown, so the manifest never re-parses; the project
-    // model and the latest ACP binding receipt invalidate this sidecar read instead.
+    // model and the latest agent binding receipt invalidate this sidecar read instead.
     refreshToken: projectSourceReadinessRefreshToken,
   });
   const unboundProjectSource = projectSourceReadiness.unbound;

@@ -73,8 +73,8 @@ test('a talk whose code does not come says so, and one press later the first req
   expect(await prompts()).toBe(0);
   await page.unroute(TALK_CODE);
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByTestId('acp-chat-panel')).toBeVisible();
-  await expect(page.getByTestId('acp-chat-panel').locator('[data-acp-entry="user"]')).toHaveCount(1);
+  await expect(page.getByTestId('agent-talk-panel')).toBeVisible();
+  await expect(page.getByTestId('agent-talk-panel').locator('[data-talk-entry="user"]')).toHaveCount(1);
   await expect(page.getByTestId('map-start')).toHaveAttribute('data-stage', 'drawing');
   expect(await prompts()).toBe(1);
 });
@@ -94,7 +94,7 @@ test('a first map asked for before the talk\'s code is there is given back when 
   await expect(page.getByText('Read the code and build the first map')).toBeVisible();
   release();
   await page.getByTestId('app-nav-rail-item-map').click();
-  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+  await expect(page.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready');
   expect((await harness.snapshot(page)).calls.filter(({ method }) => method === 'asked')).toEqual([]);
   await expect(page.getByTestId('map-start')).toHaveAttribute('data-stage', 'ready');
 });
@@ -102,10 +102,10 @@ test('a first map asked for before the talk\'s code is there is given back when 
 test('a question asked on an empty map is not called a first map', async ({ page }) => {
   await openCodeAsItIs(page);
   await page.getByTestId(MAP_CHAT_DOOR).click();
-  const box = page.getByTestId('acp-chat-panel').getByRole('textbox');
+  const box = page.getByTestId('agent-talk-panel').getByRole('textbox');
   await box.fill('What is in this folder?');
   await box.press('Enter');
-  await expect(page.getByTestId('acp-chat-panel').getByRole('button', { name: 'Stop' })).toBeVisible();
+  await expect(page.getByTestId('agent-talk-panel').getByRole('button', { name: 'Stop' })).toBeVisible();
   await expect(page.getByTestId('map-start')).toHaveAttribute('data-stage', 'ready');
 });
 

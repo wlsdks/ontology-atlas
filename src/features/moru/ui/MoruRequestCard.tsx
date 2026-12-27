@@ -32,7 +32,7 @@ interface MoruRequestCardProps {
  */
 export function MoruRequestCard({ request, onAnswer, onSeeAll, onPutAway }: MoruRequestCardProps) {
   const t = useTranslations('moru');
-  const tPermission = useTranslations('acpChat.permission');
+  const tPermission = useTranslations('agentTalk.permission');
   const { ask } = request;
   const raw = ask.kind === 'command' ? ask.command : ask.kind === 'outsideAccess' ? ask.path : null;
   const words = raw === null ? null : spelledOut(raw);

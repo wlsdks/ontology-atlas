@@ -104,11 +104,11 @@ async function agentAtWork(page: Page) {
   await page.goto('/en/');
   await page.getByTestId('first-run-open').click();
   await page.getByTestId(MAP_CHAT_DOOR).click();
-  const chat = page.getByTestId('acp-chat-panel');
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  const chat = page.getByTestId('agent-talk-panel');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   await chat.getByRole('textbox').fill('Which pages went stale?');
-  await page.getByTestId('acp-chat-send').click();
-  await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
+  await page.getByTestId('talk-send').click();
+  await expect(chat).toHaveAttribute('data-talk-status', 'thinking');
   return { harness, presses, folder, chat };
 }
 

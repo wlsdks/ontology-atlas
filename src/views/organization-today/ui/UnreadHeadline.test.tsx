@@ -8,7 +8,7 @@ import ko from '../../../../messages/ko.json';
 import zh from '../../../../messages/zh.json';
 
 const agent = vi.hoisted(() => ({ route: 'unavailable' }));
-vi.mock('@/widgets/acp-chat-panel', () => ({ useOrganizationAgent: () => agent }));
+vi.mock('@/widgets/agent-talk-panel', () => ({ useOrganizationAgent: () => agent }));
 vi.mock('@/widgets/organization-claim', () => ({ SourceQuoteDialog: () => null, WaitingSourceRows: () => null }));
 vi.mock('@/shared/ui/routing/link', () => ({ Link: ({ children, to }: { children: string; to: string }) => <a href={to}>{children}</a> }));
 

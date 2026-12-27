@@ -54,7 +54,7 @@ export function useCompileSender({ agent, model, locale, nativeVaultRootPath, is
           existingPages: model.wikiPages,
           hashes: digests ?? undefined,
           locale,
-          execution: agent.route === 'local' ? 'local' : 'acp',
+          execution: agent.route === 'local' ? 'local' : 'agent',
           writerId: compileWriterId(agent.route, agent.localModel, agent.runtime),
           vaultRoot: nativeVaultRootPath ?? "",
           now: new Date(),

@@ -87,7 +87,7 @@ test.describe("a writing Library turn keeps running away from the Library", () =
     await page.getByTestId("work-run-review").click();
     await expect(page).toHaveURL(/\/library\//);
     await expect(page.getByTestId("library-agent-dock")).toBeVisible();
-    await expect(page.getByTestId("acp-permission-card")).toBeVisible();
+    await expect(page.getByTestId("talk-permission-card")).toBeVisible();
   });
 
   test("Stop holds against an agent that ignores it: nothing more is allowed, and the process ends after the grace", async ({ page }) => {
@@ -116,11 +116,11 @@ test.describe("a writing Library turn keeps running away from the Library", () =
     await goToMap(page);
     const waiting = await askWrite(page, "wiki/architecture.md");
     await page.getByTestId("work-run-review").click();
-    await expect(page.getByTestId("acp-permission-card")).toBeVisible();
+    await expect(page.getByTestId("talk-permission-card")).toBeVisible();
 
-    await page.getByTestId("acp-chat-stop").click();
+    await page.getByTestId("talk-stop").click();
     await expect.poll(async () => (await answers(page))[waiting], { message: "the waiting request is refused" }).toBe("refuse");
-    await expect(page.getByTestId("acp-permission-card")).toHaveCount(0);
+    await expect(page.getByTestId("talk-permission-card")).toHaveCount(0);
     await expect.poll(async () => (await processes(page)).stops, { message: "the process ends after the grace", timeout: 15_000 }).toBe(1);
     expect(await writesTo(page, "wiki/architecture.md")).toBe(0);
   });
@@ -129,14 +129,14 @@ test.describe("a writing Library turn keeps running away from the Library", () =
     await startWritingTurn(page);
     await goToMap(page);
     await page.getByTestId(MAP_CHAT_DOOR).click();
-    await expect(page.getByTestId("acp-folder-busy")).toBeVisible();
+    await expect(page.getByTestId("talk-folder-busy")).toBeVisible();
     expect((await processes(page)).starts, "a second agent started for the folder").toBe(1);
 
-    await page.getByTestId("acp-folder-busy-stop").click();
+    await page.getByTestId("talk-folder-busy-stop").click();
     await expect.poll(async () => (await processes(page)).cancels, { message: "Stop from the waiting dock reaches the agent" }).toBe(1);
-    await expect(page.getByTestId("acp-folder-busy")).toHaveCount(0);
-    await page.getByTestId("acp-chat-panel").filter({ visible: true }).getByRole("textbox").fill("What is here?");
-    await page.getByTestId("acp-chat-send").filter({ visible: true }).click();
+    await expect(page.getByTestId("talk-folder-busy")).toHaveCount(0);
+    await page.getByTestId("agent-talk-panel").filter({ visible: true }).getByRole("textbox").fill("What is here?");
+    await page.getByTestId("talk-send").filter({ visible: true }).click();
     await expect.poll(async () => (await processes(page)).starts, { message: "the map's conversation starts with its first message" }).toBe(2);
   });
 
@@ -195,16 +195,16 @@ test.describe("a Library turn waiting on its card waits for the person", () => {
     await startAnswerRefresh(page);
     const asked = await askWrite(page, SAVED_ANSWER);
     const dock = page.getByTestId("library-agent-dock");
-    await expect(dock.getByTestId("acp-permission-card")).toBeVisible();
+    await expect(dock.getByTestId("talk-permission-card")).toBeVisible();
 
     await rail(page).getByTestId("app-nav-rail-item-changes").click();
     await expect(rail(page).getByTestId("app-nav-rail-item-changes")).toHaveAttribute("aria-current", "page");
     await rail(page).getByTestId("app-nav-rail-item-library").click();
 
-    await expect(dock.getByTestId("acp-permission-card")).toBeVisible();
+    await expect(dock.getByTestId("talk-permission-card")).toBeVisible();
     expect((await processes(page)).stops, "leaving ended the waiting turn").toBe(0);
     expect(await answers(page), "a request was answered without the person").toEqual({});
-    await dock.getByTestId("acp-permission-reject").click();
+    await dock.getByTestId("talk-permission-reject").click();
     await expect.poll(() => answers(page), { message: "the card answers the request it held" }).toEqual({ [asked]: "refuse" });
 
     // The refresh ends on the Library the person came back to, which shows it as if they had stayed.
@@ -253,10 +253,10 @@ for (const locale of ["en", "ko"]) {
       await startWritingTurn(page, { locale });
       // At this width the conversation would cover the list of pages, so it opens on the person's press.
       await page.getByTestId("moru").click();
-      await expect(page.getByTestId("acp-turn-tail")).toBeVisible();
+      await expect(page.getByTestId("talk-turn-tail")).toBeVisible();
       await waitForAnimationsDone(page.getByTestId("library-agent-dock"));
       const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
-      const [dock, transcript, composer] = [await box("library-agent-dock"), await box("acp-chat-transcript"), await box("acp-chat-composer")];
+      const [dock, transcript, composer] = [await box("library-agent-dock"), await box("talk-transcript"), await box("talk-composer")];
       expect(composer.y + composer.height, "the composer runs past the dock").toBeLessThanOrEqual(dock.y + dock.height);
       expect(transcript.height, "the transcript has no room for two lines").toBeGreaterThanOrEqual(50);
       const { room, text } = await placeholderFit(page);

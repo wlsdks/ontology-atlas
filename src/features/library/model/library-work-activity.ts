@@ -42,7 +42,7 @@ export function libraryWorkSince(activity: LibraryWorkActivity, startedAt: numbe
   return { isActive: activity.isActive && current !== null, current, recent: activity.recent.filter((event) => event.at >= startedAt) };
 }
 
-export interface LibraryAcpToolSnapshot {
+export interface LibraryAgentToolSnapshot {
   id: string;
   /** The tool as the agent titles it; an MCP tool's kind says nothing about what it does. */
   title: string | null;
@@ -151,11 +151,11 @@ function targetFromProposalInput(rawInput: unknown): LibraryWorkTarget | null {
 }
 
 /**
- * An ACP snapshot is active work only. `write` is deliberately a proposal until a folder
+ * A talk's snapshot is active work only. `write` is deliberately a proposal until a folder
  * delta proves the write landed; an unknown tool kind makes no visual claim.
  */
-export function libraryWorkEventFromAcpSnapshot(
-  snapshot: LibraryAcpToolSnapshot,
+export function libraryWorkEventFromAgentSnapshot(
+  snapshot: LibraryAgentToolSnapshot,
   vaultRoot: string | null,
   at: number,
 ): LibraryWorkEvent | null {
@@ -212,8 +212,8 @@ export function libraryWorkEventFromLocalSnapshot(
   };
 }
 
-/** Only a source read that ACP reports complete becomes a receipt. */
-export function completedAcpReadEvent(
+/** Only a source read that the agent reports complete becomes a receipt. */
+export function completedAgentReadEvent(
   event: { id: string; kind: string; title?: string; toolKind?: string; status?: string; rawInput?: unknown },
   vaultRoot: string | null,
   at: number,
@@ -232,7 +232,7 @@ export function completedAcpReadEvent(
 }
 
 /** What a read or a write the agent ended came to, or null for any other tool or one the person's Stop cut off. */
-export function acpStepResult(
+export function agentStepResult(
   event: { kind: string; title?: string; toolKind?: string; status?: string; rawInput?: unknown },
   vaultRoot: string | null,
 ): { kind: "read" | "write"; ref: string; isDone: boolean } | null {
@@ -242,7 +242,7 @@ export function acpStepResult(
   return target && { kind, ref: target.ref, isDone: event.status === "completed" };
 }
 
-/** A changed page revision is the ACP route's observed write receipt, without attributing its author. */
+/** A changed page revision is the agent route's observed write receipt, without attributing its author. */
 export function observedWikiWriteEvents(
   before: ReadonlyMap<string, number>,
   after: ReadonlyMap<string, number>,

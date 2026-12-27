@@ -18,7 +18,7 @@ use command_lookup::{candidate_bin_dirs, resolve_command};
     clippy::struct_excessive_bools,
     reason = "independent facts, each read by name on the page"
 )]
-pub struct AcpRuntimeStatus {
+pub struct AgentRuntimeStatus {
     pub id: String,
     pub label: String,
     pub description: String,
@@ -67,7 +67,7 @@ pub(crate) fn detect_runtimes(
     disk: &Disk<'_>,
     managed_bin: Option<&Path>,
     managed_node_bin: Option<&Path>,
-) -> Vec<AcpRuntimeStatus> {
+) -> Vec<AgentRuntimeStatus> {
     let dirs = candidate_bin_dirs(home, path_env, disk, managed_bin, managed_node_bin);
 
     listed_agents()
@@ -93,7 +93,7 @@ pub(crate) fn detect_runtimes(
                 "ready"
             };
 
-            AcpRuntimeStatus {
+            AgentRuntimeStatus {
                 id: agent.id.clone(),
                 label: agent.name.clone(),
                 description: agent.description.clone(),
@@ -122,7 +122,7 @@ pub(crate) fn detect_runtimes(
 pub(crate) fn detect_for_app(
     search: &ProgramSearch<'_>,
     looks_for_chats: bool,
-) -> Vec<AcpRuntimeStatus> {
+) -> Vec<AgentRuntimeStatus> {
     let mut runtimes = detect_runtimes(
         search.home,
         search.path_env,

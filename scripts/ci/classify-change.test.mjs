@@ -187,6 +187,19 @@ test('an unmapped rendered dependency fails closed to the smoke suite', () => {
   assert.deepEqual(plan.lanes.e2e.unmappedPaths, [file]);
 });
 
+test("a change of Moru, a page's dock or its conversation runs the specs that open one, beside the smoke set", () => {
+  const specs = ['agents/moru-on-the-map', 'agents/permission-card-in-view', 'agents/permission-decision-paint', 'agents/chat-wiki-rows', 'library/compile/writing-list']
+    .map((name) => real(`tests/e2e/${name}.spec.ts`));
+  for (const file of [
+    'src/features/moru/ui/Moru.tsx', 'src/features/agent-undo/ui/ChangedThisConversation.tsx', 'src/app/talk/page-talk/screen-places.ts',
+    'src/shared/ui/agent-dock/chat-composer-card.ts', 'src/widgets/agent-talk-panel/ui/AgentDockFrame.tsx', 'src/views/library/ui/LibraryPage.tsx',
+    'src/views/library/ui/agent/LibraryAgentDock.tsx', 'tests/e2e/library-work-harness.ts', 'tests/e2e/agents/wiki-turn.ts',
+  ]) {
+    const { e2e } = buildImpactPlan({ files: [real(file)] }).lanes;
+    assert.deepEqual([e2e.mode, specs.filter((spec) => !e2e.specs.includes(spec))], ['smoke', []], file);
+  }
+});
+
 test('unmapped pure TypeScript runs its affected units and the merge smoke set', () => {
   const plan = buildImpactPlan({ files: ['src/shared/lib/cn.ts'] });
   assert.equal(plan.lanes.unit.mode, 'affected');
@@ -659,13 +672,13 @@ test('every non-test source file reaches the browser; its own tests do not', () 
     'src/widgets/ontology-map/ui/input/topology-pointer-handlers.ts',
     // A model module can break first run or sending as surely as a component.
     'src/entities/vault-session/model/local-vault/vault-starter.ts',
-    'src/widgets/acp-chat-panel/model/use-vault-agent-runtime.ts',
+    'src/widgets/agent-talk-panel/model/use-vault-agent-runtime.ts',
     // No spec is mapped to it and the browser build does not import it: only this rule reaches it.
     'src/app/routes/-site/OrganizationOnly.tsx',
   ]) {
     assert.ok(['smoke', 'targeted'].includes(buildImpactPlan({ files: [real(file)] }).lanes.e2e.mode), file);
   }
-  for (const file of ['src/shared/lib/cn.test.ts', 'src/widgets/acp-chat-panel/model/use-remembered-tool.test.tsx']) {
+  for (const file of ['src/shared/lib/cn.test.ts', 'src/widgets/agent-talk-panel/model/use-remembered-tool.test.tsx']) {
     assert.equal(buildImpactPlan({ files: [real(file)] }).lanes.e2e.mode, 'skip', file);
   }
 });
@@ -858,7 +871,7 @@ test('CI regression-test edits run their checks without promoting unrelated prod
 });
 
 test('every plan audits vault paths and validates the notes, because a move or a rule anywhere can break one', () => {
-  for (const files of [['scripts/landing/pr-land.mjs'], ['docs/FEATURES.md'], ['src/widgets/acp-chat-panel/ui/AcpPermissionCard.tsx'], ['package.json'], ['scripts/ci/classify-change.mjs']]) {
+  for (const files of [['scripts/landing/pr-land.mjs'], ['docs/FEATURES.md'], ['src/widgets/agent-talk-panel/ui/TalkPermissionCard.tsx'], ['package.json'], ['scripts/ci/classify-change.mjs']]) {
     const { commands } = buildImpactPlan({ files }).lanes.gates;
     for (const command of ['pnpm vault:audit', 'pnpm vault:validate']) assert.ok(commands.includes(command), `${files[0]}: ${command}`);
   }

@@ -1,4 +1,4 @@
-import { foldedSegment, PATH_SEPARATOR, pathsNamedBy, segmentsBelow } from "@/features/acp-session";
+import { foldedSegment, PATH_SEPARATOR, pathsNamedBy, segmentsBelow } from "@/features/agent-talk";
 import type { PageWriteRequest } from "@/features/library";
 import { WIKI_DIR } from "@/shared/lib/library/wiki-page-schema";
 

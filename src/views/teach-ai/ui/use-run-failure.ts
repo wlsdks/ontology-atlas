@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { openRefusalOf, readAcpTrouble } from '@/features/acp-session';
+import { openRefusalOf, readTalkTrouble } from '@/features/agent-talk';
 import { nameOfProgram } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { WhyNotBegun } from '@/shared/contract/task-asks';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
@@ -18,13 +18,13 @@ export interface RunFailure {
 
 /** What a run that gave no answer says: the chat's own sentence where it knows the trouble, else `otherwise`. */
 export function useRunFailure(): (failed: { refusal: unknown; noAnswer: NoAnswer | null }, otherwise: string) => RunFailure {
-  const t = useTranslations('acpChat.trouble');
-  const tNotBegun = useTranslations('acpChat.talk.notBegun');
+  const t = useTranslations('agentTalk.trouble');
+  const tNotBegun = useTranslations('agentTalk.talk.notBegun');
   const knownFailure = useKnownFailure();
   return useCallback(({ refusal, noAnswer }, otherwise) => {
     if (!noAnswer) return { sentence: knownFailure(refusal) ?? otherwise, repair: null, raw: null };
     const { runtimeId, error, lines } = noAnswer;
-    const { kind, detail } = readAcpTrouble(error);
+    const { kind, detail } = readTalkTrouble(error);
     // Atlas's own mark for a program that ended, or was not started, says nothing to a reader.
     const said = !detail || kind === 'exited' || lines.some((line) => line.includes(detail)) ? lines : [detail, ...lines];
     const raw = said.join('\n') || null;

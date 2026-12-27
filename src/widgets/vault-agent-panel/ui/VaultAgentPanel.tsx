@@ -113,7 +113,7 @@ export function VaultAgentPanel({
   draftStore: DraftStore;
 }) {
   const t = useTranslations('vaultAgentPanel');
-  const tChat = useTranslations('acpChat');
+  const tChat = useTranslations('agentTalk');
   const navigate = useNavigate({ from: '/$locale' });
   const { box, arrivals, setDraft, seat: seatRequest, takeBack } = useMessageBox({ draftStore, prefillRequest, shownAt: open ? vaultPath ?? '' : null });
   const { draft } = box;

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { analysisArchiveWritable, appendAnalysisRecord, serializeAnalysisRecord } from '@/entities/analysis-record';
-import type { AnalysisCaptureContext, AnalysisSaveState } from '@/features/acp-session';
+import type { AnalysisCaptureContext, AnalysisSaveState } from '@/features/agent-talk';
 import { focusWhenDrawn } from '@/shared/lib/focus-intent/focus-when-drawn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
@@ -48,7 +48,7 @@ export function AnalysisWorkbench({ context, title, name, agent, open, conversat
 }) {
   const t = useTranslations('analysisWorkbench');
   const saveTextFile = useSaveTextFile();
-  const tFailure = useTranslations('acpChat.trouble');
+  const tFailure = useTranslations('agentTalk.trouble');
   const panelRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const takesFocusOnOpenRef = useLatestRef(takesFocusOnOpen);

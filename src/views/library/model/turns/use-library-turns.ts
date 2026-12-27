@@ -37,7 +37,7 @@ import {
   libraryWorkSince,
   type LibraryUiModel,
 } from "@/features/library";
-import type { AcpTurnCompletion } from "@/features/acp-session";
+import type { TalkTurnCompletion } from "@/features/agent-talk";
 import { workRuns } from "@/features/work-run";
 import { ChangedOnDiskError } from "@/shared/lib/vault-folder/native-vault/changed-on-disk";
 import { useIsScreenOnShow } from "@/shared/lib/navigation/use-is-screen-on-show";
@@ -448,7 +448,7 @@ export function useLibraryTurns({
             stop: null,
           })
         : null;
-      return async (completion: AcpTurnCompletion) => {
+      return async (completion: TalkTurnCompletion) => {
         if (checkRunId !== null) workRuns.finish(checkRunId, wikiCheckOutcome(completion), Date.now());
         if (turnRunId !== null && start.vaultRoot) {
           workRuns.finishTurn(turnRunId, { outcome: completion.outcome, events: turnToolEvents(completion), vaultRoot: start.vaultRoot }, Date.now());

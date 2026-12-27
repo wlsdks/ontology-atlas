@@ -83,7 +83,7 @@ export const rules = [
     matches: [
       /^src\/shared\/ui\/citation\/(?!.*\.test\.tsx?$).+\.tsx?$/,
       /^src\/shared\/lib\/library\/(?:use-cited-passage|citation-tree|citation-words)\.ts$/,
-      /^src\/widgets\/acp-chat-panel\/ui\/chat-markdown\/(?!.*\.test\.tsx?$).+\.tsx$/,
+      /^src\/widgets\/agent-talk-panel\/ui\/chat-markdown\/(?!.*\.test\.tsx?$).+\.tsx$/,
       /^src\/views\/library\/ui\/questions\/desk\/DeskReport\.tsx$/,
     ],
   },

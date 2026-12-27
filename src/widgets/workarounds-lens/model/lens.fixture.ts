@@ -12,7 +12,7 @@ const MONDAYS = ['2026-09-28', '2026-10-05', '2026-10-12', '2026-10-19', '2026-1
 /** The folder each concept's `path` sits in. */
 const CONCEPT_FOLDERS: Record<string, string> = {
   'library-workspace': 'src/views/library',
-  'agent-dock': 'src/widgets/acp-chat-panel',
+  'agent-dock': 'src/widgets/agent-talk-panel',
   'ontology-map': 'src/widgets/ontology-map',
   'search-palette': 'src/widgets/search-palette',
 };
@@ -58,8 +58,8 @@ const MANY_PLACES: WorkaroundPlace[] = [
     ['swallowed', 9, 'src/views/library/model/read-sources.ts', 52, 'const text = await readText(path).catch(() => null);'],
   ]),
   place('concept:agent-dock', 14, 15, 3, [
-    ['waitLayout', 8, 'src/widgets/acp-chat-panel/ui/ChatScroller.tsx', 64, 'requestAnimationFrame(() => setHeight(node.scrollHeight));'],
-    ['waitStore', 6, 'src/widgets/acp-chat-panel/model/use-chat-store.ts', 210, 'setTimeout(() => flushPending(), 0);'],
+    ['waitLayout', 8, 'src/widgets/agent-talk-panel/ui/ChatScroller.tsx', 64, 'requestAnimationFrame(() => setHeight(node.scrollHeight));'],
+    ['waitStore', 6, 'src/widgets/agent-talk-panel/model/use-chat-store.ts', 210, 'setTimeout(() => flushPending(), 0);'],
   ]),
   place('folder:src/views/work-status', 9, 2, 4, [
     ['retryFrames', 9, 'src/views/work-status/ui/StatusBoard.tsx', 77, 'const retry = (n: number) => requestAnimationFrame(() => (n > 0 ? retry(n - 1) : measure()));'],

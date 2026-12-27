@@ -6,7 +6,7 @@ import { useProjectAgent } from './use-project-agent';
 const said = vi.hoisted(() => ({ show: vi.fn() }));
 vi.mock('use-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/shared/ui', async (original) => ({ ...await original<typeof import('@/shared/ui')>(), useToast: () => said }));
-vi.mock('@/widgets/acp-chat-panel/model/use-vault-agent-runtime', () => ({
+vi.mock('@/widgets/agent-talk-panel/model/use-vault-agent-runtime', () => ({
   useVaultAgentRuntime: () => ({ route: 'agent', runtime: { id: 'claude', label: 'Claude' }, runtimes: [], setRuntimeId: () => {}, mcpServers: [] }),
 }));
 

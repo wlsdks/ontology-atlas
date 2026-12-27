@@ -23,7 +23,7 @@ const UNREAD_RECORDS: Record<string, string> = {
   // The last finished map check, replaced whole by the copy of the app that finishes later.
   'src/entities/library-round/model/map-check-result.ts': 'map-check-result.json',
   // The line that says an agent is at work now.
-  'src/views/home/lib/agent/acp-agent-heartbeat.ts': 'agent-activity.json',
+  'src/views/home/lib/agent/agent-heartbeat.ts': 'agent-activity.json',
 };
 
 const AROUND_THE_DOOR = /\.(?:createWritable|removeEntry)\(|\bcreateWritable\s*:|\bgetFileHandle\([^;]*\bcreate\s*:|['"`](?:write_vault_text_file|remove_vault_entry)['"`]/;

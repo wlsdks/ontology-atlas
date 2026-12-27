@@ -24,7 +24,7 @@ A running turn goes on when the person leaves the map; leaving or unlisting the 
 - A separate compile conversation for wiki pages, written by one applier.
 
 ## Excludes
-- Running a coding agent over ACP.
+- Running the person's own coding agent, which has a terminal and a talk of its own.
 - Holding credentials in the web context.
 - Editing code.
 

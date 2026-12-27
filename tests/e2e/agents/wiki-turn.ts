@@ -102,14 +102,14 @@ export async function openWikiTurn(page: Page, options: { locale?: string; width
   await page.goto(`/${locale}/library/?guides=off&e2e=1`);
   await openWikiPlace(page);
   await page.getByTestId('moru').click();
-  const chat = page.getByTestId('acp-chat-panel');
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  const chat = page.getByTestId('agent-talk-panel');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   return {
     harness,
     async ask(text) {
       await chat.getByRole('textbox').fill(text);
-      await page.getByTestId('acp-chat-send').click();
-      await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
+      await page.getByTestId('talk-send').click();
+      await expect(chat).toHaveAttribute('data-talk-status', 'thinking');
     },
     file: (id, tool, path, status = 'completed') => harness.tool(page, {
       toolCallId: id, title: `${tool} ${path}`, kind: tool === 'Read' ? 'read' : 'edit', status, rawInput: { file_path: path },
@@ -117,7 +117,7 @@ export async function openWikiTurn(page: Page, options: { locale?: string; width
     leave: (groups) => page.evaluate((written) => (window as unknown as { __leaveGroups: (written: unknown) => void }).__leaveGroups(written), groups),
     async end(text) {
       await harness.answer(page, text);
-      await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+      await expect(chat).toHaveAttribute('data-talk-status', 'ready');
     },
   };
 }

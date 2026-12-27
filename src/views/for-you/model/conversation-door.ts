@@ -1,5 +1,5 @@
 import type { useWorkRunSnapshot, workRuns } from '@/features/work-run';
-import type { AnswerTurn } from '@/widgets/acp-chat-panel';
+import type { AnswerTurn } from '@/widgets/agent-talk-panel';
 
 type Door = Parameters<typeof workRuns.openTurnDoor>[0];
 

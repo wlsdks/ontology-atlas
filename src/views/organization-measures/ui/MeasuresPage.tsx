@@ -20,7 +20,7 @@ import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
-import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, OrganizationConversationDoor, useChatWidth } from '@/widgets/acp-chat-panel';
+import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, OrganizationConversationDoor, useChatWidth } from '@/widgets/agent-talk-panel';
 import { StartStage, UnreadFilesNote, useFolderProblems } from '@/widgets/organization-claim';
 import { amountText, cautionLines, useMeasureFormat, verdictSentence, VerdictMark, type MeasuresTranslate } from '@/widgets/organization-measure';
 

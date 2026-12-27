@@ -46,7 +46,7 @@ describe.each([['en', en], ['ko', ko]] as const)('a refused write on Measures (%
     expect(alert.textContent).toBe(words.organization.map.hand.refusal.general);
     expect(screen.queryByText(/quote-not-found/u)).toBeNull();
     expect(screen.getByTestId(`${testId}-sentence`)).toHaveProperty('value', 'I counted nine.');
-    fireEvent.click(screen.getByRole('button', { name: words.acpChat.trouble.details }));
+    fireEvent.click(screen.getByRole('button', { name: words.agentTalk.trouble.details }));
     expect(screen.getByTestId('failure-details').textContent).toContain(RAW);
   };
 

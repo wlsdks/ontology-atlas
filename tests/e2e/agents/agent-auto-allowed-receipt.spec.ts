@@ -48,10 +48,10 @@ test('an explicit question report still asks before a write when the folder allo
   await page.getByTestId('question-desk-input').fill('What does the architecture build?');
   await page.getByTestId('question-desk-search').click();
   await page.getByTestId('question-desk-summarize').click();
-  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'thinking');
+  await expect(page.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'thinking');
   await harness.read(page);
   await harness.wait(page);
-  const permission = page.getByTestId('acp-permission-card');
+  const permission = page.getByTestId('talk-permission-card');
   await expect(permission).toBeVisible();
   expect((await harness.snapshot(page)).writes).toEqual([]);
   await permission.getByRole('button', { name: 'Deny', exact: true }).click();
@@ -78,14 +78,14 @@ async function investigateWithTwoAgents(page: Page) {
 }
 
 async function pickCodex(page: Page) {
-  await page.getByTestId('acp-chat-runtime').click();
+  await page.getByTestId('talk-runtime').click();
   await page.getByRole('option', { name: 'Codex', exact: true }).click();
 }
 
 test('a report handed to Codex is not begun, since only Claude Code can be held to reading, and the chat says so', async ({ page }) => {
   const harness = await investigateWithTwoAgents(page);
   await pickCodex(page);
-  await expect(page.getByTestId('acp-chat-panel')).toContainText(enMessages.acpChat.talk.notBegun['needs-claude-code']);
+  await expect(page.getByTestId('agent-talk-panel')).toContainText(enMessages.agentTalk.talk.notBegun['needs-claude-code']);
   expect(harness.agents.count('ended'), 'the agent that worked on it is gone').toBe(1);
   expect(await requestsSent(page, harness), 'Codex was asked').toHaveLength(1);
   expect(harness.agents.talks.map(({ opening }) => opening.program)).toEqual(['claude-code']);
@@ -114,11 +114,11 @@ test('editing the question leaves the old report nowhere to land, on this agent 
     await expect(page.getByTestId('library-file-answer')).toHaveCount(0);
   };
   await harness.answer(page, 'An old report reply. [[src:sources/architecture.docx#p1]]');
-  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+  await expect(page.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready');
   await nothingOffered();
   await pickCodex(page);
   // Codex could take a request now, so one sent on its own would have gone out.
-  await expect(page.getByTestId('library-agent-dock').getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+  await expect(page.getByTestId('library-agent-dock').getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready');
   await nothingOffered();
   expect(await requestsSent(page, harness), 'the next agent was sent the old question').toHaveLength(1);
   expect((await harness.snapshot(page)).writes).toEqual([]);

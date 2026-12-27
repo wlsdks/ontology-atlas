@@ -83,9 +83,9 @@ vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', asyn
 
 /** What detection finds on this computer. */
 const detection = vi.hoisted(() => ({ list: null as { id: string; state: string }[] | null }));
-vi.mock('@/shared/lib/agent-chat/tauri-acp', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/shared/lib/agent-chat/tauri-acp')>()),
-  detectAcpRuntimes: async () => detection.list,
+vi.mock('@/shared/lib/agent-chat/agent-runtimes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/agent-chat/agent-runtimes')>()),
+  detectAgentRuntimes: async () => detection.list,
 }));
 
 /** Where the panel's doors navigated — the no-key door goes to the Agents models tab. */
@@ -302,16 +302,16 @@ describe('VaultAgentPanel', () => {
     act(() => folderHolds.tell('kept-panels', [hold]));
     fireEvent.change(input, { target: { value: 'Tighten the payment note.' } });
     fireEvent.keyDown(input, { key: 'Enter' });
-    expect(screen.getByTestId('acp-folder-busy')).toHaveTextContent(messages.vaultAgentPanel.folderBusy);
+    expect(screen.getByTestId('talk-folder-busy')).toHaveTextContent(messages.vaultAgentPanel.folderBusy);
     expect(input).toHaveValue('Tighten the payment note.');
-    fireEvent.click(screen.getByTestId('acp-folder-busy-stop'));
+    fireEvent.click(screen.getByTestId('talk-folder-busy-stop'));
     expect(stop).toHaveBeenCalledTimes(1);
     act(() => folderHolds.tell('kept-panels', [{ ...hold, waiting: true }]));
-    expect(screen.getByTestId('acp-folder-busy')).toHaveTextContent(messages.vaultAgentPanel.folderWaiting);
+    expect(screen.getByTestId('talk-folder-busy')).toHaveTextContent(messages.vaultAgentPanel.folderWaiting);
     expect(runAgentTurn).not.toHaveBeenCalled();
 
     act(() => folderHolds.tell('kept-panels', []));
-    expect(screen.queryByTestId('acp-folder-busy')).toBeNull();
+    expect(screen.queryByTestId('talk-folder-busy')).toBeNull();
     fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(1));
   });
@@ -706,7 +706,7 @@ describe('VaultAgentPanel', () => {
     fireEvent.click(await screen.findByTestId('agent-scope-accept'));
     expect(screen.getByTestId('vault-agent-input')).toHaveAttribute(
       'placeholder',
-      messages.acpChat.composerPlaceholderSubject.replace('{subject}', '결제 처리'),
+      messages.agentTalk.composerPlaceholderSubject.replace('{subject}', '결제 처리'),
     );
   });
 

@@ -31,10 +31,10 @@ import {
 import { heldFolderOf, ownWrite, useAgentServer, useLocalVault, useRevisionPast } from "@/entities/vault-session";
 import { isOrganizationFolder } from "@/shared/lib/vault-folder/folder-contents";
 import {
-  connectorAcpServers,
+  connectorServers,
   runtimeOwnsWriteGate,
   vaultMcpServers,
-} from "@/features/acp-session";
+} from "@/features/agent-talk";
 import { appendWikiLog, buildCompileBrief, deleteWikiFile, keepCopy, replaceWikiFile } from "@/features/library";
 import {
   TICK_MS,
@@ -58,7 +58,7 @@ import { windowReturns } from "@/shared/lib/desktop-shell/window-returns";
 import type { AgentReadiness, MapCheckRunnerValue, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, RunHistory, SchedulesRunnerValue } from "@/features/library-rounds";
 import { readVaultConnectors } from "@/features/mcp-connectors";
 import { workRuns } from "@/features/work-run";
-import { answerTurns } from "@/widgets/acp-chat-panel";
+import { answerTurns } from "@/widgets/agent-talk-panel";
 import { isWikiFurnitureSlug } from "@/shared/lib/library/wiki-page-schema";
 import { mapCheckMayStart, runMapCheck, stopMapCheck } from "@/shared/lib/automations/tauri-map-check";
 import { forgetApproval, readMachineApprovals, recordApproval, subscribeMachineApprovals, useMachineApprovals } from "@/shared/lib/connectors/machine-approvals";
@@ -97,7 +97,7 @@ import {
 } from "./recheck-pass";
 import { buildFailedPassEntry, buildFinishedPassEntry, buildWrittenPagesLogLine, changedSourcesOf, type PassEntryStart } from "./round-pass-entry";
 import { claimRun, recordCutShort } from "./run-claim";
-import { useGuardedAcpRuntime } from "./use-guarded-acp-runtime";
+import { useGuardedAgentRuntime } from "./use-guarded-agent-runtime";
 import { pollAgain } from "@/shared/lib/scheduling/delays";
 
 /**
@@ -308,7 +308,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   }, [refresh]);
 
   const agentServer = useAgentServer();
-  const scan = useGuardedAcpRuntime(rootPath);
+  const scan = useGuardedAgentRuntime(rootPath);
   const runtime = scan.status === "ready" ? scan.runtime : null;
   const runtimeId = runtime?.id ?? null;
   // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
@@ -321,7 +321,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   const readMoreServers = useCallback(async () => {
     if (!handle) return [];
     const { connectors, allowedHere } = await readVaultConnectors(handle);
-    return connectorAcpServers(connectors, runtimeId, allowedHere);
+    return connectorServers(connectors, runtimeId, allowedHere);
   }, [handle, runtimeId]);
 
   // Read live, not from a render's snapshot, so a stale closure cannot run an unallowed round.
@@ -603,7 +603,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
             sources: library.sources,
             existingPages: library.pages,
             locale,
-            execution: "acp",
+            execution: "agent",
             writerId: `agent:${runtimeId}`,
             vaultRoot: rootPath,
             hashes: data.hashes,
@@ -642,7 +642,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
               sources: refreshing.sources,
               existingPages: refreshing.pages,
               locale,
-              execution: "acp",
+              execution: "agent",
               writerId: `agent:${runtimeId}`,
               vaultRoot: rootPath,
               hashes: data.hashes,

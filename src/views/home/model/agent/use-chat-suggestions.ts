@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
 import { useLocalVaultState } from '@/entities/vault-session';
-import { vaultChatSuggestions, type ChatSuggestion, type ChatSuggestionSourceState } from '@/features/acp-session';
+import { vaultChatSuggestions, type ChatSuggestion, type ChatSuggestionSourceState } from '@/features/agent-talk';
 import { useVaultHealth } from '@/features/vault-ontology';
 
 const NO_FOLDER = { checks: [], islands: [] };

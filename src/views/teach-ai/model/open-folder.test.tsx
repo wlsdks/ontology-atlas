@@ -5,7 +5,7 @@ import { TeachFolderFollower } from './folder-follower';
 import { teachFolderAt } from './open-folder';
 
 const ran = vi.hoisted(() => ({ talk: vi.fn(async (..._asked: unknown[]) => undefined) }));
-vi.mock('@/features/acp-session', () => ({ runQuietTalk: ran.talk }));
+vi.mock('@/features/agent-talk', () => ({ runQuietTalk: ran.talk }));
 const vault = vi.hoisted(() => ({ handle: null as string | null }));
 const undone = vi.hoisted(() => vi.fn());
 

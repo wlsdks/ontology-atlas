@@ -2,7 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createTalkScreens, type AcpSessionTold, type TalkView } from '@/widgets/acp-chat-panel';
+import { createTalkScreens, type TalkSessionTold, type TalkView } from '@/widgets/agent-talk-panel';
 import { talkOffer } from '@/tests/helpers/talk-offer';
 import en from '../../../../messages/en.json';
 import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
@@ -12,11 +12,11 @@ import { moruTold } from './moru-told';
 import { useMoru } from './use-moru';
 
 const FOLDER = '/work';
-const session = (status: AcpSessionTold['status']): AcpSessionTold => ({ status, events: [{ kind: 'user', id: '1', text: 'Look at refunds' }], pending: null, sessionId: 's', error: null });
+const session = (status: TalkSessionTold['status']): TalkSessionTold => ({ status, events: [{ kind: 'user', id: '1', text: 'Look at refunds' }], pending: null, sessionId: 's', error: null });
 
 const viewOf = (over: Partial<TalkView['offer']>, isBuiltInOpen = false): TalkView => ({
   offer: talkOffer(FOLDER, { nodes: [], usesRuntime: !isBuiltInOpen, ...over }),
-  doors: { acpChatOpen: false, vaultAgentOpen: isBuiltInOpen, acpDockFrameOpen: false } as TalkView['doors'],
+  doors: { talkPanelOpen: false, vaultAgentOpen: isBuiltInOpen, talkDockFrameOpen: false } as TalkView['doors'],
   runtimes: { chatWidth: { width: 400 } } as TalkView['runtimes'],
 });
 function onScreen(view: TalkView, isOnShow = true) {

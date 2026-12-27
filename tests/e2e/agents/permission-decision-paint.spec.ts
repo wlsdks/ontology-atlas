@@ -7,7 +7,7 @@ const PAINT = `(el) => {
   return [s.backgroundColor, s.borderColor, s.color, s.fontWeight].join('|');
 }`;
 
-const ANSWERS = ['task-review-correct', 'task-review-defer', 'acp-permission-reject', 'acp-permission-allow'] as const;
+const ANSWERS = ['task-review-correct', 'task-review-defer', 'talk-permission-reject', 'talk-permission-allow'] as const;
 
 const TITLE_PATCH = {
   slug: 'capabilities/probe-delivery',
@@ -30,7 +30,7 @@ async function openTitlePatch(page: Page, size: { width: number; height: number 
     await expect.poll(async () => (await harness.streamed(page)).emitted).toBe(reply.length);
   }
   await harness.wait(page);
-  const card = page.getByTestId('acp-permission-card');
+  const card = page.getByTestId('talk-permission-card');
   await expect(card).toBeVisible();
   await expect(card.locator('xpath=ancestor::*[@data-surface-state][1]')).toHaveAttribute('data-surface-state', 'entered');
   await settle(card);
@@ -41,13 +41,13 @@ test('the write decision is painted unlike every decision that writes nothing', 
   const harness = await openLibraryWorkScenario(page, { permissionKind: 'ontology-patch' });
   await harness.read(page);
   await harness.wait(page);
-  const card = page.getByTestId('acp-permission-card');
+  const card = page.getByTestId('talk-permission-card');
   await expect(card).toBeVisible();
 
-  const allow = card.getByTestId('acp-permission-allow');
+  const allow = card.getByTestId('talk-permission-allow');
   const allowPaint = await allow.evaluate(new Function('el', `return (${PAINT})(el);`) as (el: SVGElement | HTMLElement) => string);
 
-  for (const id of ['task-review-correct', 'task-review-defer', 'acp-permission-reject']) {
+  for (const id of ['task-review-correct', 'task-review-defer', 'talk-permission-reject']) {
     const other = card.getByTestId(id);
     if ((await other.count()) === 0) continue;
     const paint = await other.evaluate(new Function('el', `return (${PAINT})(el);`) as (el: SVGElement | HTMLElement) => string);
@@ -59,8 +59,8 @@ test('the keyboard opens on the card title, never on an answer', async ({ page }
   const harness = await openLibraryWorkScenario(page, { permissionKind: 'ontology-patch' });
   await harness.read(page);
   await harness.wait(page);
-  await expect(page.getByTestId('acp-permission-card')).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.activeElement?.id ?? null)).toBe('acp-permission-title');
+  await expect(page.getByTestId('talk-permission-card')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id ?? null)).toBe('talk-permission-title');
   const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? null);
   expect(ANSWERS as readonly (string | null)[]).not.toContain(focused);
 });
@@ -71,7 +71,7 @@ test('the value being written is in clear view at the smallest window, without o
   const value = card.getByTestId('task-review-value');
   await expect(value).toContainText('Probe delivery pipeline');
   const box = await page.evaluate(() => {
-    const scroller = document.querySelector('[data-testid="acp-permission-body-scroll"]')!.getBoundingClientRect();
+    const scroller = document.querySelector('[data-testid="talk-permission-body-scroll"]')!.getBoundingClientRect();
     const shown = document.querySelector('[data-testid="task-review-value"] dd')!.getBoundingClientRect();
     const fade = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tabbar-edge-fade'));
     return { top: shown.top, bottom: shown.bottom, scrollerTop: scroller.top, clearBottom: scroller.bottom - fade };
@@ -88,7 +88,7 @@ test('a long name with no spaces wraps inside the narrowest card instead of runn
   const harness = await openLibraryWorkScenario(page, { permissionKind: 'ontology-patch', permissionInput: { slug, body: 'New body' } });
   await harness.read(page);
   await harness.wait(page);
-  const card = page.getByTestId('acp-permission-card');
+  const card = page.getByTestId('talk-permission-card');
   await expect(card.getByTestId('task-review-scope')).toContainText(slug);
   await settle(card);
   const past = await card.evaluate((box) => {

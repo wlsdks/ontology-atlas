@@ -264,7 +264,7 @@ S08 is opened again:
 |---|---|
 | `vault-changed`, `vault-index-updated`, `vault-vectors-status`, `harness-improve-changed` | topics, each with a revision, as its domain joins the hub |
 | `install-link-waiting` | a topic; the link itself is already a level Rust keeps |
-| `source-drop`, `acp-install://progress` | streams for one surface (core spec 5.5 already says so) |
+| `source-drop`, `agent-install://progress` | streams for one surface (core spec 5.5 already says so) |
 
 ## 10. Two sequences
 

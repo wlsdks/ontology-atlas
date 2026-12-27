@@ -1,5 +1,5 @@
 import type { AgentEvent, AgentTurn } from '@/features/vault-agent';
-import { toolLabel, VAULT_MCP_SERVER_NAME } from '@/features/acp-session';
+import { toolLabel, VAULT_MCP_SERVER_NAME } from '@/features/agent-talk';
 
 import { conceptTitle, type ConceptName } from './concept-names';
 
@@ -17,7 +17,7 @@ export type ToolRowOutcome = 'running' | 'cancelled' | 'done' | 'failed' | 'wait
 
 export interface ToolRowView {
   id: string;
-  /** A key under `acpChat.tool`, or null when the tool is outside the table and shows its name. */
+  /** A key under `agentTalk.tool`, or null when the tool is outside the table and shows its name. */
   labelKey: string | null;
   rawLabel: string;
   /** Concept titles the call named, at most `TOOL_ROW_TITLES`, and their names in the same order. */

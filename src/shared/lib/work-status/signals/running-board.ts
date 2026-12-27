@@ -113,9 +113,9 @@ export interface RunningSubagent {
 export type RunningAskQuestion =
   /** `ask.push`: a plain `git push` to `remote` of `count` commits no remote holds. */
   | { kind: 'push'; count: number; remote: string }
-  /** `acpChat.permission.commandTitle`: any other command, in the card's own words. */
+  /** `agentTalk.permission.commandTitle`: any other command, in the card's own words. */
   | { kind: 'command' }
-  /** `acpChat.permission.title`: an access outside the folder. */
+  /** `agentTalk.permission.title`: an access outside the folder. */
   | { kind: 'outsideAccess' }
   /** The card's own title for a write or a change to review, with what it names. */
   | { kind: 'card'; action: string | null; target: string | null; card: ChatWaitCard | null };

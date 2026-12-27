@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
-import { detectAcpRuntimes, type AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
+import { detectAgentRuntimes, type AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
 
 /** The command that starts an agent whose sessions Atlas reads, the first one here offered. */
 export type AgentCommand = (typeof AGENT_PROGRAMS)[number]['command'];
@@ -18,7 +18,7 @@ export interface AgentsHere {
 /** A search that failed: nothing is claimed of what this computer holds. */
 const NOT_KNOWN: AgentsHere = { none: false, command: null, others: false };
 
-export function agentsHereOf(runtimes: readonly Pick<AcpRuntimeStatus, 'id' | 'cliPath'>[] | null): AgentsHere {
+export function agentsHereOf(runtimes: readonly Pick<AgentRuntimeStatus, 'id' | 'cliPath'>[] | null): AgentsHere {
   if (runtimes === null) return NOT_KNOWN;
   const here = new Set(runtimes.filter(runtime => runtime.cliPath !== null).map(runtime => runtime.id));
   const read = AGENT_PROGRAMS.filter(program => here.has(program.id));
@@ -31,7 +31,7 @@ export function useAgentsHere(ask: boolean): AgentsHere | null {
   useEffect(() => {
     if (!ask) return undefined;
     let cancelled = false;
-    detectAcpRuntimes().then(
+    detectAgentRuntimes().then(
       runtimes => {
         if (!cancelled) setAgents(agentsHereOf(runtimes));
       },

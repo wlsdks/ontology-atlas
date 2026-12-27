@@ -1,17 +1,17 @@
 import { useCallback, useMemo, useRef } from "react";
 
 import type { useLocalVault } from "@/entities/vault-session";
-import type { AcpTurnActivity } from "@/features/acp-session";
+import type { TalkTurnActivity } from "@/features/agent-talk";
 import type { AgentLiveWorkInput } from "@/features/agent-activity";
 import { folderMappingRun, isMappingActive, mappingAnalysisId, workRuns } from "@/features/work-run";
-import { createVaultAcpWorkReceiptStore, type AcpWorkReceipt, type AcpWorkReceiptStore } from "@/shared/lib/meaning-transition/acp-work-receipt";
+import { createVaultAgentWorkReceiptStore, type AgentWorkReceipt, type AgentWorkReceiptStore } from "@/shared/lib/meaning-transition/agent-work-receipt";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 
-import { acpHeartbeatAgentName, buildAcpTurnHeartbeat, createVaultAcpHeartbeatStore, type AcpHeartbeatStore } from "../../lib/agent/acp-agent-heartbeat";
+import { agentHeartbeatAgentName, buildAgentTurnHeartbeat, createVaultAgentHeartbeatStore, type AgentHeartbeatStore } from "../../lib/agent/agent-heartbeat";
 
 /** The turn under way as its conversation last told it. */
 export interface TurnFrame {
-  activity: AcpTurnActivity;
+  activity: TalkTurnActivity;
   at: number;
   startedAt: number;
 }
@@ -26,22 +26,22 @@ interface Options {
 
 /** What the talk's turns tell of themselves: to the screen, to the folder's other readers while they run, and to its record once they end. */
 export function useToldTurns({ folder, vault, runtimeId, frame, setFrame }: Options) {
-  const heartbeatStore = useMemo<AcpHeartbeatStore | null>(
+  const heartbeatStore = useMemo<AgentHeartbeatStore | null>(
     () =>
       vault.status === "loaded" && vault.handle
-        ? createVaultAcpHeartbeatStore(vault.handle)
+        ? createVaultAgentHeartbeatStore(vault.handle)
         : null,
     [vault.status, vault.handle],
   );
-  const receiptStore = useMemo<AcpWorkReceiptStore | null>(
+  const receiptStore = useMemo<AgentWorkReceiptStore | null>(
     () =>
       vault.status === "loaded" && vault.handle
-        ? createVaultAcpWorkReceiptStore(vault.handle)
+        ? createVaultAgentWorkReceiptStore(vault.handle)
         : null,
     [vault.status, vault.handle],
   );
   const refreshVault = vault.refresh;
-  const keepReceipt = useCallback((receipt: AcpWorkReceipt) => {
+  const keepReceipt = useCallback((receipt: AgentWorkReceipt) => {
     if (!receiptStore) return;
     // Nothing waits on the receipt; a refused append reaches the app log rather than nowhere.
     void receiptStore.append(receipt).then(() => refreshVault());
@@ -53,7 +53,7 @@ export function useToldTurns({ folder, vault, runtimeId, frame, setFrame }: Opti
   const liveWork = useMemo<AgentLiveWorkInput | null>(() => {
     if (!frame) return null;
     return {
-      rawAgentName: acpHeartbeatAgentName(runtimeId),
+      rawAgentName: agentHeartbeatAgentName(runtimeId),
       phase: frame.activity.state,
       summary: frame.activity.summary,
       targetSlug: frame.activity.ontologySlug,
@@ -63,9 +63,9 @@ export function useToldTurns({ folder, vault, runtimeId, frame, setFrame }: Opti
     };
   }, [runtimeId, frame]);
   /** The turns under way by the conversation that tells them: a fix's check runs beside another one. */
-  const turnsRef = useRef(new Map<string, AcpTurnActivity>());
+  const turnsRef = useRef(new Map<string, TalkTurnActivity>());
   const tellTurn = useCallback(
-    (conversation: string, told: AcpTurnActivity | null) => {
+    (conversation: string, told: TalkTurnActivity | null) => {
       const turns = turnsRef.current;
       turns.delete(conversation);
       if (told) turns.set(conversation, told);
@@ -77,7 +77,7 @@ export function useToldTurns({ folder, vault, runtimeId, frame, setFrame }: Opti
       setFrame((previous) => activity ? { activity, at: Date.now(), startedAt: previous?.startedAt ?? Date.now() } : null);
       const store = heartbeatStore;
       if (!store) return;
-      const agent = acpHeartbeatAgentName(runtimeId);
+      const agent = agentHeartbeatAgentName(runtimeId);
       if (!activity || !agent) {
         // What was read of it outlives the turn on screen until the folder is read again.
         void store.clear().then(() => (wasRunning ? refreshVault() : undefined));
@@ -88,7 +88,7 @@ export function useToldTurns({ folder, vault, runtimeId, frame, setFrame }: Opti
       const run = folder ? folderMappingRun(workRuns.read(), folder) : null;
       const mapAnalysisId = run && isMappingActive(run) ? mappingAnalysisId(run) : null;
       // The heartbeat is for other readers of the folder; a refused write reaches the app log.
-      void store.write(buildAcpTurnHeartbeat({ agent, at: new Date(), activity, mapAnalysisId }));
+      void store.write(buildAgentTurnHeartbeat({ agent, at: new Date(), activity, mapAnalysisId }));
     },
     [heartbeatStore, runtimeId, folder, holdsHeartbeatRef, refreshVault, setFrame],
   );

@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { Building2, Copy, FilePlus2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
+import type { TalkEvent, TalkTurnCompletion, TalkTurnStart } from '@/features/agent-talk';
 import { useDataSourceMode, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import { SourceCopyStrip } from '@/features/library';
@@ -51,7 +51,7 @@ import { Button, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shar
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
-import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, OrganizationConversationDoor, organizationDocumentWritten, organizationKeepKey, isOutsideOrganization, type OrganizationTurnWrite, stopConversationTurn, toolPathInFolder, turnToolEvents, useChatWidth, useLendsItsDock, useOrganizationAgent, useOrganizationRequestPress } from '@/widgets/acp-chat-panel';
+import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, OrganizationConversationDoor, organizationDocumentWritten, organizationKeepKey, isOutsideOrganization, type OrganizationTurnWrite, stopConversationTurn, toolPathInFolder, turnToolEvents, useChatWidth, useLendsItsDock, useOrganizationAgent, useOrganizationRequestPress } from '@/widgets/agent-talk-panel';
 
 import { AddByHandLink, holderOf, useAddSources, UnreadFilesNote } from '@/widgets/organization-claim';
 import { ClosePromiseDialog, type OpenPromise, type PromiseChange } from '@/widgets/organization-hand-form';
@@ -519,7 +519,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   };
 
   const agentName = agent.runtime ? `agent:${agent.runtime.id}` : 'agent';
-  const handleTurnStarted = useCallback((start: AcpTurnStart) => {
+  const handleTurnStarted = useCallback((start: TalkTurnStart) => {
     const pending = startingRef.current?.text === start.text ? startingRef.current : null;
     if (pending) {
       startingRef.current = null;
@@ -545,7 +545,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
           stop: () => stopConversationTurn(organizationKeepKey(startedIn, start.runtimeId)),
         })
       : null;
-    const finish = async (completion: AcpTurnCompletion) => {
+    const finish = async (completion: TalkTurnCompletion) => {
       const isOpen = openRootRef.current === startedIn;
       const again = isOpen && pending !== null && goesOn(openingNonce);
       // The log names only the files the turn shows it read, and only when it completed, so a
@@ -584,7 +584,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       replaceSearch((previous) => (previous.view || previous.room !== undefined ? previous : addressOfView(previous, shownBefore, '')));
     };
     // The reading line stands until the read after the turn has replaced it.
-    return async (completion: AcpTurnCompletion) => {
+    return async (completion: TalkTurnCompletion) => {
       try {
         await finish(completion);
       } finally {
@@ -607,7 +607,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     markSelfWrite(slug);
     if (!turn.written.has(slug)) changePageTurn((current) => (current?.serial === turn.serial ? { ...current, written: new Set(current.written).add(slug) } : current));
   }, [changePageTurn, markSelfWrite, rootPath]);
-  const observeTool = useCallback((event: Extract<AcpEvent, { kind: 'tool' }>) => {
+  const observeTool = useCallback((event: Extract<TalkEvent, { kind: 'tool' }>) => {
     const turnId = workRuns.turnOwnedBy(owner);
     if (turnId !== null && rootPath) workRuns.observeTurnTool(turnId, event, rootPath);
     if (rootPath) quietWrite(organizationDocumentWritten(event, rootPath));

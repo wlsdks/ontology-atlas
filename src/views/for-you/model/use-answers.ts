@@ -7,7 +7,7 @@ import { useWorkRunSnapshot, workRuns } from '@/features/work-run';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { headingAnchorSlug } from '@/shared/lib/vault-document/heading-anchor';
-import { answerTurnKey, answerTurns, folderAgents, useFolderAgents, useLeftCommand, useUnverifiedConversation, type AnswerTurn, type FolderAgents } from '@/widgets/acp-chat-panel';
+import { answerTurnKey, answerTurns, folderAgents, useFolderAgents, useLeftCommand, useUnverifiedConversation, type AnswerTurn, type FolderAgents } from '@/widgets/agent-talk-panel';
 
 import type { ForYouAnswers, SendRefusal } from '../ui/question/QuestionStage';
 import { followDraft } from './answer-draft-return';

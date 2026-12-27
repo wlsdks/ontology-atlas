@@ -67,7 +67,7 @@ function AnswerWhere({ where, folder }: { where: string | null; folder: string |
 
 function AtlasAnswer({ ask, question, actions, seeCommits, whole }: { ask: AtlasAsk; question: string; actions: MonitorActions; seeCommits: ReactNode; whole: boolean }) {
   const t = useTranslations('workStatus.ask');
-  const card = useTranslations('acpChat.permission');
+  const card = useTranslations('agentTalk.permission');
   const answerSaid = useAnswerSaid();
   const deny = useRef<HTMLButtonElement>(null);
   const { claimFocus } = actions;

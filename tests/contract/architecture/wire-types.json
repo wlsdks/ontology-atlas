@@ -1,7 +1,7 @@
 [
   "AccountsDiffer",
-  "AcpInstallProgress",
-  "AcpRuntimeStatus",
+  "AgentInstallProgress",
+  "AgentRuntimeStatus",
   "AddedOrganizationDocument",
   "AddedOrganizationReading",
   "AddedOrganizationRelation",

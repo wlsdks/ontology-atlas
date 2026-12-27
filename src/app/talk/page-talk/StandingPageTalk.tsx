@@ -8,7 +8,7 @@ import { keepsRoute } from '@/shared/lib/navigation/nav-destination';
 import { modalStands } from '@/shared/lib/overlays/escape-layers';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { usePageTalk } from '@/views/home';
-import { isDockLent, useAppTalk, useIsTalkPieceHere } from '@/widgets/acp-chat-panel';
+import { isDockLent, useAppTalk, useIsTalkPieceHere } from '@/widgets/agent-talk-panel';
 
 import { ON_THE_BAR, talkPlaceOf } from './screen-places';
 import { TileOnTheBar } from './TileOnTheBar';

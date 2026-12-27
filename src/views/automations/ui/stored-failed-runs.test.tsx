@@ -60,14 +60,14 @@ describe.each(LANGUAGES)('a failed run the ledger kept, read in %s', (locale, me
     const { container } = render(
       <IntlProvider locale={locale} messages={messages}><AutomationRunHistory entries={[run]} named /></IntlProvider>,
     );
-    await expectFolded(container, sentence(messages), raw, messages.acpChat.trouble.details);
+    await expectFolded(container, sentence(messages), raw, messages.agentTalk.trouble.details);
   });
 
   it('folds it in the documents history too', async () => {
     const raw = 'sources/a.pdf: Operation not permitted (os error 1)';
     const { passes } = await readLine({ ...FAILED, kind: 'consistency', summary: raw });
     render(<IntlProvider locale={locale} messages={messages}><RoundsLedger entries={passes} locale={locale} /></IntlProvider>);
-    await expectFolded(screen.getByTestId('round-ledger-pass-run'), messages.library.rounds.ledger.failedError, raw, messages.acpChat.trouble.details);
+    await expectFolded(screen.getByTestId('round-ledger-pass-run'), messages.library.rounds.ledger.failedError, raw, messages.agentTalk.trouble.details);
   });
 
   it('says Atlas closed before a run finished, in both histories', async () => {
@@ -87,7 +87,7 @@ describe.each(LANGUAGES)('a failed run the ledger kept, read in %s', (locale, me
 it('offers no Details for a refused commit that kept no text', async () => {
   const { run } = await readLine({ ...FAILED, kind: 'recheck', recheck: { ...RECHECK, error: 'commit-refused', restored: 0 } });
   render(<IntlProvider locale="en" messages={en}><AutomationRunHistory entries={[run]} named /></IntlProvider>);
-  expect(screen.queryByRole('button', { name: en.acpChat.trouble.details })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: en.agentTalk.trouble.details })).not.toBeInTheDocument();
 });
 
 it('says a check was not saved because a newer Atlas wrote the result, and shows no code', async () => {

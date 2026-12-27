@@ -1,10 +1,10 @@
 import { useCallback, useRef, useState } from 'react';
 import { useLocale } from 'use-intl';
 
-import { hasTalk } from '@/features/acp-session';
+import { hasTalk } from '@/features/agent-talk';
 import { buildFromCodePrompt, type ProjectVaultLocation } from '@/features/first-run-starter';
 import { queueAgentChatIntent, requestAgentChat } from '@/shared/lib/agent-chat/agent-chat-intent';
-import { detectAcpRuntimes } from '@/shared/lib/agent-chat/tauri-acp';
+import { detectAgentRuntimes } from '@/shared/lib/agent-chat/agent-runtimes';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { usableDefault, useAgentDefaults } from '@/shared/lib/preferences/agent-default-preferences';
 
@@ -28,7 +28,7 @@ export function useCodeProjectHandoff() {
   const prepare = useCallback(() => {
     const own = (check.current += 1);
     // Only a login check can answer ready: without one a signed-in agent reads as login-unknown.
-    detectAcpRuntimes({ probeLogin: true }).then(
+    detectAgentRuntimes({ probeLogin: true }).then(
       (runtimes) => {
         if (own !== check.current) return;
         const ready = (runtimes ?? []).filter(

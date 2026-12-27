@@ -243,7 +243,7 @@ function ChangeDetails({
       return next;
     });
   };
-  /* Never draw a before-value the request did not carry: ACP requests carry only after-values. */
+  /* Never draw a before-value the request did not carry: an agent's requests carry only after-values. */
   const carriesBefore = item.fields.some((field) => field.before !== undefined);
 
   return (
@@ -407,7 +407,7 @@ function ChangeItemRow({
 
   return (
     <li
-      data-testid="acp-ontology-change-item"
+      data-testid="talk-ontology-change-item"
       className="border-t border-[color:var(--color-divider)] first:border-t-0"
     >
       <RowButton
@@ -418,7 +418,7 @@ function ChangeItemRow({
         hoverSurface="lift"
         aria-expanded={active}
         aria-controls={bodyId}
-        data-testid={`acp-ontology-change-item-${index}`}
+        data-testid={`talk-ontology-change-item-${index}`}
         onClick={onSelect}
         className="w-full rounded-none px-1 py-2 text-left"
       >
@@ -458,7 +458,7 @@ export function OntologyChangeReview({
   changeSet,
   activeItemIndex,
   onActiveItemChange,
-  testId = 'acp-ontology-change-review',
+  testId = 'talk-ontology-change-review',
   onFullScopeAvailableChange,
   valueBasis = 'after-only',
   addressed = false,

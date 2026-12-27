@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 import { FileText } from 'lucide-react';
 import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { useForgetEverything } from '@/features/vault-switch';
-import { forgetRememberedChoices } from '@/features/acp-session';
+import { forgetRememberedChoices } from '@/features/agent-talk';
 import { useUpdateAutoCheck } from '@/features/app-update';
 import { useIsHandOffered } from '@/features/mac-hand';
 import {

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
+import type { AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
 import { cn } from '@/shared/lib/cn';
 import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import { MakerMark } from '@/shared/ui/marks/service-marks/vendor-mark';
@@ -44,7 +44,7 @@ export function ColumnHeads({ id, choosing, figures }: {
 
 /** One agent on one raised surface: its name at the left, beside its accounts, and its chat below both. */
 export function AgentPlate({ runtime, name, under, height, below = false, children, ...data }: {
-  runtime: AcpRuntimeStatus;
+  runtime: AgentRuntimeStatus;
   name: string;
   /** A press under the name. */
   under?: ReactNode;

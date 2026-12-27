@@ -24,7 +24,7 @@ const h = vi.hoisted(() => ({
   vault: { status: 'loaded', handle: null as unknown, manifest: { docs: [], sources: [{ path: 'sources/plan.pdf' }] } as unknown, agentConfigStatus: null },
 }));
 
-vi.mock('@/widgets/acp-chat-panel', () => ({ answerTurns: { underWay: () => false, subscribe: () => () => {} } }));
+vi.mock('@/widgets/agent-talk-panel', () => ({ answerTurns: { underWay: () => false, subscribe: () => () => {} } }));
 vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => h.vault,
  useLocalVaultState: () => h.vault,
  useLocalVaultActions: () => h.vault, useAgentServer: () => ({ launch: { command: '/x/mcp', args: [] } }),
@@ -38,13 +38,13 @@ vi.mock('@/entities/docs-vault', () => ({ isWikiPage: () => false }));
 vi.mock('./ask-round-library', () => ({
   askRoundLibrary: vi.fn(async () => ({ check: { checked: 0, stalePages: [], staleSources: [], notCompiled: 0 }, sources: [], pages: [] })),
 }));
-vi.mock('@/features/acp-session', async () => ({
-  ...(await import('@/features/acp-session/model/permissions/path-below')),
+vi.mock('@/features/agent-talk', async () => ({
+  ...(await import('@/features/agent-talk/model/permissions/path-below')),
   VAULT_MCP_SERVER_NAME: 'atlas-vault',
-  connectorAcpServers: (connectors: object[]) => connectors,
-  talkProgramOf: (await import('@/features/acp-session/model/talk/program-of-talk')).talkProgramOf,
+  connectorServers: (connectors: object[]) => connectors,
+  talkProgramOf: (await import('@/features/agent-talk/model/talk/program-of-talk')).talkProgramOf,
   runtimeOwnsWriteGate: () => true,
-  runRoundTalk: ((run) => (asked: Parameters<typeof run>[0], heard: Parameters<typeof run>[1], signal: AbortSignal) => run(asked, heard, signal, h.talk!.wire))((await import('@/features/acp-session/model/talk/run-round-talk')).runRoundTalk),
+  runRoundTalk: ((run) => (asked: Parameters<typeof run>[0], heard: Parameters<typeof run>[1], signal: AbortSignal) => run(asked, heard, signal, h.talk!.wire))((await import('@/features/agent-talk/model/talk/run-round-talk')).runRoundTalk),
   vaultMcpServers: () => [],
 }));
 vi.mock('@/features/library', async () => ({
@@ -61,8 +61,8 @@ vi.mock('@/features/library', async () => ({
   }),
 }));
 vi.mock('@/features/mcp-connectors', () => ({ readVaultConnectors: async () => ({ connectors: [{ name: 'confluence' }, { name: 'tracker' }], allowedHere: () => true }) }));
-vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
-  detectAcpRuntimes: vi.fn(async () => [{ id: 'claude-acp', label: 'Claude', state: 'ready', verified: true }]),
+vi.mock('@/shared/lib/agent-chat/agent-runtimes', () => ({
+  detectAgentRuntimes: vi.fn(async () => [{ id: 'claude-acp', label: 'Claude', state: 'ready', verified: true }]),
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
   readTauriVaultText: async (_root: string, path: string) => {

@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { PenLine, Plug } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
+import type { TalkEvent, TalkTurnCompletion, TalkTurnStart } from '@/features/agent-talk';
 import { useDataSourceMode, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import { appLocaleOf } from '@/i18n/locales';
@@ -40,7 +40,7 @@ import {
   useChatWidth,
   useLendsItsDock,
   useOrganizationAgent,
-} from '@/widgets/acp-chat-panel';
+} from '@/widgets/agent-talk-panel';
 
 import {
   buildFixDeliverableRequest,
@@ -252,7 +252,7 @@ export function DeliverablesPage() {
     openRootRef.current = rootPath;
   }, [rootPath]);
   const readDeliverablesNow = deliverables.readNow;
-  const handleTurnStarted = useCallback((start: AcpTurnStart) => {
+  const handleTurnStarted = useCallback((start: TalkTurnStart) => {
     const pending = startingRef.current?.text === start.text ? startingRef.current : null;
     if (pending) {
       startingRef.current = null;
@@ -277,7 +277,7 @@ export function DeliverablesPage() {
           stop: () => stopConversationTurn(organizationKeepKey(startedIn, start.runtimeId)),
         })
       : null;
-    return async (completion: AcpTurnCompletion) => {
+    return async (completion: TalkTurnCompletion) => {
       if (turnId !== null && startedIn) {
         workRuns.finishTurn(turnId, { outcome: completion.outcome, events: turnToolEvents(completion), vaultRoot: startedIn }, Date.now());
       }
@@ -310,7 +310,7 @@ export function DeliverablesPage() {
     const relative = rootPath && path?.startsWith(`${rootPath}/`) ? path.slice(rootPath.length + 1) : null;
     if (relative?.startsWith('deliverables/')) markSelfWrite(relative.replace(/\.md$/, ''));
   }, [markSelfWrite, rootPath]);
-  const observeTool = useCallback((event: Extract<AcpEvent, { kind: 'tool' }>) => {
+  const observeTool = useCallback((event: Extract<TalkEvent, { kind: 'tool' }>) => {
     const turnId = workRuns.turnOwnedBy(owner);
     if (turnId !== null && rootPath) workRuns.observeTurnTool(turnId, event, rootPath);
     if (turnId !== null && event.toolKind === 'edit') markOwnDeliverable(event.locations?.[0]?.path ?? null);

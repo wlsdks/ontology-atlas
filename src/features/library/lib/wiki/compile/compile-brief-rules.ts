@@ -55,7 +55,7 @@ export function compileRuleLines(
   writerId: string,
   hashLines: readonly string[] = [],
   compiledAt: string | null = null,
-  execution: "acp" | "local" = "acp",
+  execution: "agent" | "local" = "agent",
 ): string[] {
   const local = execution === "local";
   const common = locale === "ko"

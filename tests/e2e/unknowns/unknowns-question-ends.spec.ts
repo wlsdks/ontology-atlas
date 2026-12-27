@@ -12,7 +12,7 @@ const ROWS = [
 ];
 const QUESTION = "Why is that line open?";
 
-const chat = (page: Page) => page.getByTestId("unknowns-agent-dock").getByTestId("acp-chat-panel");
+const chat = (page: Page) => page.getByTestId("unknowns-agent-dock").getByTestId("agent-talk-panel");
 const card = (page: Page) => page.locator('[data-testid="work-run-card"][data-state="open"]');
 const sent = async (page: Page, harness: LibraryWorkHarness, method: string) =>
   (await harness.snapshot(page)).calls.filter((call) => call.method === method).length;
@@ -20,7 +20,7 @@ const sent = async (page: Page, harness: LibraryWorkHarness, method: string) =>
 async function ask(page: Page, harness: LibraryWorkHarness, question: string) {
   const before = await sent(page, harness, "asked");
   await chat(page).getByRole("textbox").fill(question);
-  await page.getByTestId("acp-chat-send").click();
+  await page.getByTestId("talk-send").click();
   await expect.poll(() => sent(page, harness, "asked")).toBe(before + 1);
 }
 
@@ -38,7 +38,7 @@ test("a question typed beside Unverified has a card while the person is away, fo
   await page.getByTestId("unknowns-settle").click();
   await expect.poll(() => sent(page, harness, "asked")).toBe(1);
   await harness.answer(page, "Checked.");
-  await expect(chat(page)).toHaveAttribute("data-acp-status", "ready");
+  await expect(chat(page)).toHaveAttribute("data-talk-status", "ready");
 
   await ask(page, harness, QUESTION);
   await expect(card(page)).toHaveCount(0);

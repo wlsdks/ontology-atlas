@@ -1433,15 +1433,15 @@ describe('security surfaces', () => {
       '.github/workflows/checks.yml',
       'pnpm-lock.yaml',
       'src/shared/lib/desktop-shell/tauri-external-link.ts',
-      'src/features/acp-session/model/talk/ask-of-talk.ts',
-      'src/features/acp-session/model/permissions/running-answer.ts',
+      'src/features/agent-talk/model/talk/ask-of-talk.ts',
+      'src/features/agent-talk/model/permissions/running-answer.ts',
     ]) {
       assert.match(securityRow(path)?.reason ?? '', /`security` lens/, path);
     }
   });
 
   it('marks, without the lens, the files where vault or agent text is rendered', () => {
-    for (const path of ['src/widgets/docs-vault/ui/DocsVaultViewer.tsx', 'src/widgets/acp-chat-panel/ui/AcpChatPanel.tsx']) {
+    for (const path of ['src/widgets/docs-vault/ui/DocsVaultViewer.tsx', 'src/widgets/agent-talk-panel/ui/AgentTalkPanel.tsx']) {
       const row = securityRow(path);
       assert.ok(row, path);
       assert.doesNotMatch(row.reason, /`security` lens/, path);

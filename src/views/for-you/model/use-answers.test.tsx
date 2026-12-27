@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { answerDraftKey, useAnswerDrafts } from '@/features/question-answer';
 import { workRuns } from '@/features/work-run';
-import type { AnswerTurn } from '@/widgets/acp-chat-panel';
+import type { AnswerTurn } from '@/widgets/agent-talk-panel';
 
 import type { ForYouQuestionRow } from './for-you-row';
 import { questionKey } from './for-you-row';
@@ -14,7 +14,7 @@ import { useVaultRows } from './use-for-you-sources';
 const folder = vi.hoisted(() => ({ read: vi.fn() }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-for-you', () => ({ readForYouRows: folder.read }));
 const panel = vi.hoisted(() => ({ send: vi.fn(), forget: vi.fn(), show: vi.fn(), folder: 'free', left: null as { work: string } | null, turns: new Map<string, unknown>() }));
-vi.mock('@/widgets/acp-chat-panel', () => ({
+vi.mock('@/widgets/agent-talk-panel', () => ({
   answerTurnKey: (_root: string, slug: string, statement: string) => `${slug}:${statement}`,
   answerTurns: { read: () => panel.turns, subscribe: () => () => undefined, send: panel.send, forget: panel.forget, cancel: vi.fn(), stop: vi.fn(), undo: vi.fn(), showConversation: panel.show },
   folderAgents: () => panel.folder,

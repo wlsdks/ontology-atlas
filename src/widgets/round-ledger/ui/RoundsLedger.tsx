@@ -186,7 +186,7 @@ export function RoundsLedger({
 }) {
   const t = useTranslations("library.rounds");
   const tAutomations = useTranslations("automations");
-  const tFailure = useTranslations("acpChat.trouble");
+  const tFailure = useTranslations("agentTalk.trouble");
   const landOn = useLandOnce();
   const durationWords = useDurationWords();
   const failureSentence = useFailureSentence();

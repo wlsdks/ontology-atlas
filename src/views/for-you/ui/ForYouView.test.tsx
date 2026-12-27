@@ -12,7 +12,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 
 import enMessages from '../../../../messages/en.json';
 import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
-import type { AnswerTurn } from '@/widgets/acp-chat-panel';
+import type { AnswerTurn } from '@/widgets/agent-talk-panel';
 import { forYouRowKey, type ForYouAskRow, type ForYouQuestionRow, type ForYouRow } from '../model/for-you-row';
 import type { ComponentProps } from 'react';
 import type { ForYouHarnessActions, ForYouSourceReads } from '../model/use-for-you-sources';
@@ -718,7 +718,7 @@ describe('Allow and Deny on a request', () => {
     expect(sent).toEqual(['a:reject_once']);
     expect(shownRows()).toHaveLength(1);
     expect(shownRows()[0]).toHaveFocus();
-    expect(await screen.findByText(enMessages.acpChat.permission.answered.reject)).toBeInTheDocument();
+    expect(await screen.findByText(enMessages.agentTalk.permission.answered.reject)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: enMessages.forYou.undo })).toBeNull();
   });
 
@@ -838,7 +838,7 @@ describe('Allow and Deny on a request', () => {
     });
     renderView(asks(row));
     fireEvent.click(deny(), { detail: 1 });
-    expect(within(stage()).getByRole('alert')).toHaveTextContent(enMessages.acpChat.permission.answered.failed);
+    expect(within(stage()).getByRole('alert')).toHaveTextContent(enMessages.agentTalk.permission.answered.failed);
     expect(allow()).toBeEnabled();
     expect(shownRows()).toHaveLength(1);
   });

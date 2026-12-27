@@ -134,7 +134,7 @@ function ConfirmDialog({ testId, open, title, body, stays, confirm, onCancel, on
 /** Why a removal did not end, and what is still here. */
 export function RemoveErrorLine({ error }: { error: RemoveError }) {
   const t = useTranslations('agentSetup.remove');
-  const tFailure = useTranslations('acpChat.trouble');
+  const tFailure = useTranslations('agentTalk.trouble');
   const failureSentence = useFailureSentence();
   const sentence = () => {
     switch (error.code) {

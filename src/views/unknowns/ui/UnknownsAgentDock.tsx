@@ -1,12 +1,12 @@
 import { useMemo, type ComponentProps } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { AcpChatPanel, AgentDockFrame, unverifiedKeepKey, useDockedConversation, useUnverifiedDockProps } from '@/widgets/acp-chat-panel';
+import { AgentTalkPanel, AgentDockFrame, unverifiedKeepKey, useDockedConversation, useUnverifiedDockProps } from '@/widgets/agent-talk-panel';
 
 import type { UnknownsOpeningRequest } from '../model/use-unknowns-agent';
 
-type AcpChatPanelProps = ComponentProps<typeof AcpChatPanel>;
-type PageReports = Required<Pick<AcpChatPanelProps, 'onTurnStarted' | 'onOpeningRequestUnsent' | 'onTurnWorkChange' | 'onTerminalToolObservation' | 'onTurnEnded'>>;
+type AgentTalkPanelProps = ComponentProps<typeof AgentTalkPanel>;
+type PageReports = Required<Pick<AgentTalkPanelProps, 'onTurnStarted' | 'onOpeningRequestUnsent' | 'onTurnWorkChange' | 'onTerminalToolObservation' | 'onTurnEnded'>>;
 
 /**
  * The page's reports with the conversation's own, which follow an answer sent from Needs you; neither
@@ -62,7 +62,7 @@ export function UnknownsAgentDock({
 }: {
   open: boolean;
   runtime: { id: string; label: string };
-  runtimes: NonNullable<AcpChatPanelProps['runtimes']>;
+  runtimes: NonNullable<AgentTalkPanelProps['runtimes']>;
   onRuntimeChange: (runtimeId: string) => void;
   vaultRoot: string;
   mcpServers: unknown[];
@@ -91,7 +91,7 @@ export function UnknownsAgentDock({
     >
       {(sessionEnabled) => (
         <div data-unknowns-batch={batchKeys.join(' ')} className="contents">
-          <AcpChatPanel
+          <AgentTalkPanel
             key={runtime.id}
             {...conversation}
             {...reports}

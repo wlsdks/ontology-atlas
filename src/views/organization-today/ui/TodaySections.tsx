@@ -10,7 +10,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { ROW, RowItem, RowList } from '@/shared/ui/controls/row-list';
 import { SectionHeading } from '@/shared/ui/layout/section-heading';
 
-import { useOrganizationAgent } from '@/widgets/acp-chat-panel';
+import { useOrganizationAgent } from '@/widgets/agent-talk-panel';
 import { SourceQuoteDialog, WaitingSourceRows } from '@/widgets/organization-claim';
 
 import { newGroups, nextDays, partiesOf, splitQuestions } from '../model/today-layout';

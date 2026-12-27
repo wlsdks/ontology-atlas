@@ -59,7 +59,7 @@ import { useTranslations } from "use-intl";
 import { lazy, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useMapTalk } from "../model/agent/use-map-talk";
 import type { QuestionBasis } from "../model/map-features/panel-questions";
-import { useAppTalk, type VaultAgentPrefill } from "@/widgets/acp-chat-panel";
+import { useAppTalk, type VaultAgentPrefill } from "@/widgets/agent-talk-panel";
 import { useHomeRouteState } from "../model/route-state/use-home-route-state";
 import { useMapViewSync } from "../model/route-state/use-map-view-sync";
 import { useLastPlaceWrites, useMapLeftAt } from "../model/route-state/use-last-place";
@@ -160,8 +160,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const heldProjectsError = useHeldValue(projectsError);
   const [routeState, setRouteState] = useHomeRouteState(search);
   useMapViewSync(routeState.mapView, setRouteState);
-  const { doors: homeWorkbenchController, runtimes: acpRuntimeController } = useAppTalk();
-  const { acpDockFrameOpen } = homeWorkbenchController;
+  const { doors: homeWorkbenchController, runtimes: agentRuntimeController } = useAppTalk();
+  const { talkDockFrameOpen } = homeWorkbenchController;
   /**
    * The user's own open or close beats the default, or a closed dock reopens when the key lookup
    * resolves.
@@ -374,7 +374,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const topologySourceReadiness = useTopologySourceReadiness({ topologyVaultReadModel, topologyPreferences });
   const { projectSourceReadiness } = topologySourceReadiness;
   // Ambient chrome yields to a surface being read: the datasheet or the agent dock.
-  const readoutStepsAside = Boolean(datasheetModel) || acpDockFrameOpen;
+  const readoutStepsAside = Boolean(datasheetModel) || talkDockFrameOpen;
   const codeReaderRoom = useCodeReaderRoom();
   const topologyIndexPresentation = useTopologyIndexPresentation({
     datasheetModel, analysisMode, setRouteState, routeState, meaningEditorIntent, indexState,
@@ -387,10 +387,10 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   // `hasTalk` is the one decision, shared with the Agents destination.
   /** What the conversation was last asked, or given to ask, from a panel of the map. */
   const [questionBasis, setQuestionBasis] = useState<QuestionBasis | null>(null);
-  const { chatWidth, acpRuntime } = acpRuntimeController;
+  const { chatWidth, agentRuntime } = agentRuntimeController;
   const changedSourceConcepts = useChangedSourceConcepts(topologyVaultReadModel.ontologyInsight?.nodes);
-  const chatSuggestions = useChatSuggestions(projectSourceReadiness.state, changedSourceConcepts, acpDockFrameOpen || acpRuntimeController.chatMounted);
-  const topologyAgentActivity = useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeController, questionBasis, topologyAuthoring });
+  const chatSuggestions = useChatSuggestions(projectSourceReadiness.state, changedSourceConcepts, talkDockFrameOpen || agentRuntimeController.chatMounted);
+  const topologyAgentActivity = useTopologyAgentActivity({ topologyVaultReadModel, agentRuntimeController, questionBasis, topologyAuthoring });
   const firstMap = useFirstMapRun({
     folder: topologyVaultReadModel.placeRoot,
     project: topologyVaultReadModel.placeRoot === null ? null : firstMapSource(topologyVaultReadModel.placeRoot),
@@ -420,10 +420,10 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     // The fit is asked for here, after the tokens above have resized the free map, so the map
     // measures the new space in the render this state starts. A selection keeps its camera: an
     // overview fit would pull it off the selection.
-    if (!neural && !acpDockFrameOpen && selectedSlugRef.current === null) {
+    if (!neural && !talkDockFrameOpen && selectedSlugRef.current === null) {
       setRoomFitToken((count) => count + 1);
     }
-  }, [renderedIndexState, neural, acpDockFrameOpen, selectedSlugRef]);
+  }, [renderedIndexState, neural, talkDockFrameOpen, selectedSlugRef]);
   const topologyInspectorState = useTopologyInspectorState({
     setExpandAllActive, setRouteState, nodeFocus, datasheetModel, mapModel, analysisMode, selectedSlug,
     topologyCanvasFocus, topologyVaultReadModel, topologyAuthoring, homeWorkbenchController,
@@ -431,7 +431,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
   const topologyAgentOrchestration = useTopologyAgentOrchestration({
     setOntologySearchOpen, setVaultAgentPrefill, routeState, agentDockTouchedRef, setRouteState,
-    topologyVaultReadModel, topologyGraphProjection, acpRuntimeController,
+    topologyVaultReadModel, topologyGraphProjection, agentRuntimeController,
     homeWorkbenchController, topologyAuthoring, topologyPreferences, topologyIndexPresentation, codeReaderRoom
   });
   const { agentDockOpen, runtimeChatOpen, closeVaultAgent, openVaultAgent, openCodingAgent, agentChatUsesRuntime, directProvider } = topologyAgentOrchestration;
@@ -447,11 +447,11 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const { setFullDetailSlug } = topologyCanvasFocus;
   const gitVaultPath = topologyVaultReadModel.gitVaultPath;
   const failureSentence = useFailureSentence();
-  useDockForFix(acpRuntimeController.acpRuntime && gitVaultPath ? openCodingAgent : null);
+  useDockForFix(agentRuntimeController.agentRuntime && gitVaultPath ? openCodingAgent : null);
   useMapRequestTakesDock(vaultAgentPrefill?.nonce ?? null);
   useMapRequestTakesDock(topologyAgentOrchestration.askPrefill?.nonce ?? null);
   // One that waited here before is no new press.
-  const openingNonce = acpRuntimeController.agentOpeningRequest?.nonce ?? null;
+  const openingNonce = agentRuntimeController.agentOpeningRequest?.nonce ?? null;
   const [nonceOnArrival] = useState(openingNonce);
   useMapRequestTakesDock(openingNonce === nonceOnArrival ? null : openingNonce);
   const { resolvedRealmSlug } = topologyGraphProjection;
@@ -477,21 +477,21 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     onOpen: () => { closeVaultAgent(); setFullDetailSlug(null); },
     onChooseScope: () => setOntologySearchOpen(true),
     scopeSearchOpen: ontologySearchOpen,
-    runtime: acpRuntimeController.acpRuntime,
-    busy: Boolean(topologyAgentActivity.acpLiveWork),
+    runtime: agentRuntimeController.agentRuntime,
+    busy: Boolean(topologyAgentActivity.agentLiveWork),
     asked: panelQuestion,
     onOpenChat: openCodingAgent,
     onWrite: (slug) => { askToWrite(slug); void navigate(docsVaultAddress({ slug })); },
     onAddRelation: (sourceId, targetId) => topologyAuthoring.openMeaningEditor({ sourceId, targetId }),
     onClosed: panelQuestion.forget,
     onAsk: (feature, { text, shown, label, title, refused, about, sourceRoot, stands, record }) => {
-      const runtimeId = acpRuntimeController.acpRuntime?.id;
+      const runtimeId = agentRuntimeController.agentRuntime?.id;
       if (!gitVaultPath || !runtimeId) return;
       const nonce = Date.now();
       const basis = { nonce, vaultPath: gitVaultPath, text, sourceRoot, label, title, refused, record };
       panelQuestion.begin(basis, { feature, about });
       setQuestionBasis(basis);
-      acpRuntimeController.setAgentOpeningRequest({ text, shown, nonce, scopeKey: JSON.stringify([gitVaultPath, 'meaning']), investigation: { runtimeId, revalidate: stands } });
+      agentRuntimeController.setAgentOpeningRequest({ text, shown, nonce, scopeKey: JSON.stringify([gitVaultPath, 'meaning']), investigation: { runtimeId, revalidate: stands } });
     },
     onDraft: agentChatUsesRuntime || directProvider ? ({ text, label, title, sourceRoot }) => {
       if (sourceRoot !== null && gitVaultPath) setQuestionBasis({ nonce: Date.now(), vaultPath: gitVaultPath, text, sourceRoot, label, title, refused: null, record: null });
@@ -501,7 +501,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const topologyNavigationActions = useTopologyNavigationActions({
     setExpandAllActive, setRouteState, topologyCanvasFocus, topologyPreferences,
     topologyAuthoring, topologyGraphProjection, topologyIndexPresentation, topologySourceReadiness,
-    topologyAgentOrchestration, topologyInspectorState, acpRuntimeController
+    topologyAgentOrchestration, topologyInspectorState, agentRuntimeController
   });
   const workaroundsLens = useWorkaroundsLens({
     routeLens: routeState.lens,
@@ -513,16 +513,16 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     setRouteState,
     vaultRoot: gitVaultPath,
     nodes: ontologyInsight?.nodes ?? NO_NODES,
-    agentLabel: acpRuntime?.label ?? null,
+    agentLabel: agentRuntime?.label ?? null,
     sendToAgent: (text, folder) => {
       if (!gitVaultPath) return;
-      acpRuntimeController.setAgentOpeningRequest({ text, shown: `${tWorkarounds('putOnMap')}: ${folder}`, nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
+      agentRuntimeController.setAgentOpeningRequest({ text, shown: `${tWorkarounds('putOnMap')}: ${folder}`, nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
       openCodingAgent();
     },
     onFailed: (error) => toast.show(failureSentence(error, t('widgetError.body')).sentence, "error"),
     keysBlocked: {
       createNodeOpen: topologyAuthoring.createNodeOpen,
-      agentAwaitingDecision: topologyAuthoring.acpTurnActivityFrame?.activity.state === "blocked",
+      agentAwaitingDecision: topologyAuthoring.talkTurnActivityFrame?.activity.state === "blocked",
     },
   });
   // With the lens open, a counted concept picked on the canvas opens its place, not the concept panel.
@@ -540,7 +540,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   // the list's place below the row.
   const placeReplacesList = usePlaceReplacesList(agentDockOpen || runtimeChatOpen ? chatWidth.width : 0);
   const cardOwnsRightRail =
-    (workaroundsLens.lensProps?.selectedPlaceId != null && !placeReplacesList) || (topologyAuthoring.createNodeOpen && !acpDockFrameOpen);
+    (workaroundsLens.lensProps?.selectedPlaceId != null && !placeReplacesList) || (topologyAuthoring.createNodeOpen && !talkDockFrameOpen);
   const chromeInspectorState = useMemo(
     () =>
       cardOwnsRightRail && !topologyInspectorState.inspectorOwnsRightRail
@@ -574,12 +574,12 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     topologyVaultReadModel, questionBasis,
   });
   const mapRelationCaptions = useMapRelationCaptions({
-    agentDockOpen: acpDockFrameOpen, topologyPreferences, topologyVaultReadModel,
+    agentDockOpen: talkDockFrameOpen, topologyPreferences, topologyVaultReadModel,
   });
 
   useMapTalk({
     firstMapReports: firstMap.reports, panelQuestion, panelOpen: mapFeatures.open, questionBasis, moru, vaultAgentPrefill, chatSuggestions,
-    asksForPresentation: routeState.askBusinessFlow, doors: homeWorkbenchController, runtimes: acpRuntimeController,
+    asksForPresentation: routeState.askBusinessFlow, doors: homeWorkbenchController, runtimes: agentRuntimeController,
     topologyCanvasFocus, topologyAuthoring, topologyTurnCapture, topologyAgentActivity, topologyNavigationActions, topologyAgentOrchestration, topologyVaultReadModel,
   });
 
@@ -684,7 +684,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             topologyPreferences={topologyPreferences}
             topologyAuthoring={topologyAuthoring}
             topologySourceReadiness={topologySourceReadiness}
-            acpRuntimeController={acpRuntimeController}
+            agentRuntimeController={agentRuntimeController}
             topologyAgentOrchestration={topologyAgentOrchestration}
             topologyCreateIntent={topologyCreateIntent}
           />}
@@ -693,7 +693,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           mapAnalysis={mapAnalysis}
           onCoverageShownChange={setCoverageShown}
           localGraphRoot={localGraphRoot}
-          inAppTurnRunning={Boolean(topologyAgentActivity.acpLiveWork)}
+          inAppTurnRunning={Boolean(topologyAgentActivity.agentLiveWork)}
           firstMapRun={firstMap.run}
           mapEntryTicket={mapEntryTicket}
           expandAllActive={expandAllActive}
@@ -721,7 +721,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           topologyCanvasFocus={topologyCanvasFocus}
           topologySceneControls={topologySceneControls}
           topologyAuthoring={topologyAuthoring}
-          acpRuntimeController={acpRuntimeController}
+          agentRuntimeController={agentRuntimeController}
           topologyVaultReadModel={topologyVaultReadModel}
           topologyAgentOrchestration={topologyAgentOrchestration}
           topologyPreferences={topologyPreferences}
@@ -740,7 +740,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           census={conceptIndex?.census ?? null}
           keysBlocked={shouldSuppressGlobalShortcuts({
             createNodeOpen: topologyAuthoring.createNodeOpen,
-            agentAwaitingDecision: topologyAuthoring.acpTurnActivityFrame?.activity.state === "blocked",
+            agentAwaitingDecision: topologyAuthoring.talkTurnActivityFrame?.activity.state === "blocked",
           })}
           lensSelectedId={workaroundsLens.lensSelectedId}
         />
@@ -770,7 +770,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           topologySourceActions={topologySourceActions}
           topologyGraphProjection={topologyGraphProjection}
           topologyAgentOrchestration={topologyAgentOrchestration}
-          acpRuntimeController={acpRuntimeController}
+          agentRuntimeController={agentRuntimeController}
           topologyRouteControls={topologyRouteControls}
           topologyExplorationLenses={topologyExplorationLenses}
           topologyCreateIntent={topologyCreateIntent}
@@ -797,7 +797,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       </div>
       {mapFeatures.panel}
       {/* The room the app's talk takes over this end of the map. */}
-      <div aria-hidden data-talk-room="" className="shrink-0" style={{ width: acpDockFrameOpen || topologyAgentOrchestration.keyChatOpen ? `${chatWidth.width}px` : 0 }} />
+      <div aria-hidden data-talk-room="" className="shrink-0" style={{ width: talkDockFrameOpen || topologyAgentOrchestration.keyChatOpen ? `${chatWidth.width}px` : 0 }} />
     </main>
   );
 }

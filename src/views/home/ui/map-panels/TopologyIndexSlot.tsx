@@ -1,4 +1,4 @@
-import type { TalkRuntimes } from "@/widgets/acp-chat-panel";
+import type { TalkRuntimes } from "@/widgets/agent-talk-panel";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../../model/use-topology-canvas-focus";
@@ -31,7 +31,7 @@ interface TopologyIndexSlotProps {
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
   recentWindow: import("../../model/route-state/url-state").HomeRouteState["recentWindow"];
   topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "handleIndexTabExpandFromAgent">;
-  acpRuntimeController: Pick<TalkRuntimes, "acpRuntimes">;
+  agentRuntimeController: Pick<TalkRuntimes, "agentRuntimes">;
   topologySourceReadiness: Pick<ReturnType<typeof useTopologySourceReadiness>, "unboundProjectSource" | "projectSourceReadiness">;
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "canCreateNode" | "agentAttributedRecentNodeId" | "addConceptInGroup">;
   topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "t" | "audiencePlain" | "setAudiencePlain" | "kindCountsTitle">;
@@ -60,7 +60,7 @@ export function TopologyIndexSlot({
   conceptIndex, indexSlotFrames, setRouteState, recentWindow, topologyCanvasFocus,
   topologySceneControls, topologyGraphProjection, topologyVaultReadModel, topologyNavigationActions,
   topologyRouteControls, topologyPreferences, topologyAuthoring,
-  topologySourceReadiness, acpRuntimeController, topologyAgentOrchestration, topologyCreateIntent
+  topologySourceReadiness, agentRuntimeController, topologyAgentOrchestration, topologyCreateIntent
 }: TopologyIndexSlotProps) {
   const { topologyCreateNodeBlockingActive } = topologyCreateIntent;
 
@@ -75,7 +75,7 @@ export function TopologyIndexSlot({
   const { t, audiencePlain, setAudiencePlain, kindCountsTitle } = topologyPreferences;
   const { canCreateNode, agentAttributedRecentNodeId, addConceptInGroup } = topologyAuthoring;
   const { unboundProjectSource, projectSourceReadiness } = topologySourceReadiness;
-  const { acpRuntimes } = acpRuntimeController;
+  const { agentRuntimes } = agentRuntimeController;
   const { handleIndexTabExpandFromAgent } = topologyAgentOrchestration;
   const loadProgress = useVaultLoadProgress();
   const agentNotes = useAgentNotes(gitVaultPath);
@@ -208,7 +208,7 @@ export function TopologyIndexSlot({
                   // `handle.name`: the browser has no absolute path, so neither surface claims one.
                   sourceName={vault.handle?.name ?? null}
                   sourceLoadProgress={vault.partialTotal > 0 ? loadProgress : null}
-                  agentAvailable={acpRuntimes.length > 0}
+                  agentAvailable={agentRuntimes.length > 0}
                   openedInsidePickedFolder={vault.openedInsidePickedFolder ?? null}
                   onDismissOpenedInside={vault.dismissOpenedInsideNotice}
                   labels={{

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { TURN_SILENCE_LIMIT_MS } from '@/features/acp-session';
+import { TURN_SILENCE_LIMIT_MS } from '@/features/agent-talk';
 import type { OpenAsk, TalkView } from '@/shared/contract/task-asks';
 import { cn } from '@/shared/lib/cn';
 import { useClockTime } from '@/shared/lib/locale-text/use-clock-time';
@@ -58,7 +58,7 @@ function AskedThere({ ask, open }: { ask: OpenAsk | null; open: ReactNode }) {
 
 function useHelpWords(): (help: FailureHelp) => string {
   const t = useTranslations('workStatus.conversation');
-  const chat = useTranslations('acpChat');
+  const chat = useTranslations('agentTalk');
   const words = { usageLimit: chat('trouble.limit.title'), signIn: t('signInAgain'), payment: t('checkPayment'), tooLong: t('tooLong') };
   return (help) => words[help];
 }

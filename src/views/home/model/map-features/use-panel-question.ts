@@ -3,12 +3,12 @@ import { useTranslations } from 'use-intl';
 
 import type { QuestionRun } from '@/shared/lib/features/map-seat';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
-import { useIsHeldBack, type AcpChatPanelProps } from '@/widgets/acp-chat-panel';
+import { useIsHeldBack, type AgentTalkPanelProps } from '@/widgets/agent-talk-panel';
 
 import { askedQuestions, type QuestionBasis } from './panel-questions';
 
 /** What the conversation tells of the question asked from the panel. */
-export type PanelQuestionReports = Required<Pick<AcpChatPanelProps, 'onTurnStarted' | 'onTurnWorkChange' | 'onTurnStopChange' | 'onTurnEnded' | 'onOpeningRequestUnsent' | 'turnOutlivesScreen'>>;
+export type PanelQuestionReports = Required<Pick<AgentTalkPanelProps, 'onTurnStarted' | 'onTurnWorkChange' | 'onTurnStopChange' | 'onTurnEnded' | 'onOpeningRequestUnsent' | 'turnOutlivesScreen'>>;
 
 /**
  * The one question a panel of the map has with the agent. Its conversation runs in a seat of its own while the
@@ -18,7 +18,7 @@ export type PanelQuestionReports = Required<Pick<AcpChatPanelProps, 'onTurnStart
  * conversation again.
  */
 export function usePanelQuestion(vaultPath: string | null, onReturn: (basis: QuestionBasis) => void) {
-  const t = useTranslations('acpChat');
+  const t = useTranslations('agentTalk');
   const read = () => askedQuestions.read(vaultPath);
   const asked = useSyncExternalStore(askedQuestions.subscribe, read, read);
 

@@ -1,5 +1,5 @@
 import { slideOf, slideX, slidBy } from '@/shared/motion/slide';
-import type { PanelMove } from '@/widgets/acp-chat-panel';
+import type { PanelMove } from '@/widgets/agent-talk-panel';
 import { tellMapRoomMoves } from '@/widgets/ontology-map';
 
 /** What stands at the map's right and goes with the panel's edge. The tool row's end also gives half its inset back. */

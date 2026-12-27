@@ -2,7 +2,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 const detect = vi.fn();
-vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({ detectAcpRuntimes: () => detect() }));
+vi.mock('@/shared/lib/agent-chat/agent-runtimes', () => ({ detectAgentRuntimes: () => detect() }));
 
 const { agentsHereOf, useAgentsHere } = await import('./use-agents-here');
 

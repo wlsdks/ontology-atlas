@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { isTurnActive, turnScreen, useWorkRunSnapshot } from '@/features/work-run';
 import { readForYouRowCount } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
-import type { AnswerTurn } from '@/widgets/acp-chat-panel';
+import type { AnswerTurn } from '@/widgets/agent-talk-panel';
 
 import { answerStageOf, isQuestionGone, isUnderWay } from './answer-turn';
 import { useFolderAnswers } from './sent-answers';

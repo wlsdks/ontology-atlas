@@ -4,13 +4,13 @@ import { buildChatNodeIndex, type KnowledgeGraphNode } from '@/entities/knowledg
 import { freshHeartbeat, type AgentActivityStatus } from '@/entities/vault-session';
 import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 import { useGitLook } from '@/shared/lib/open-vault/git-look';
-import type { AcpSessionTold } from '@/widgets/acp-chat-panel';
+import type { TalkSessionTold } from '@/widgets/agent-talk-panel';
 
 import type { TurnReport } from './agent-work';
 import { agentWork } from './agent-work-of-page';
 
 /** Passes on what a conversation tells, whichever screen it is told on; null once its panel is gone. */
-export function followSession(agent: Pick<TurnReport, 'agentId' | 'agentName' | 'runtimeId' | 'folder'>, told: AcpSessionTold | null): void {
+export function followSession(agent: Pick<TurnReport, 'agentId' | 'agentName' | 'runtimeId' | 'folder'>, told: TalkSessionTold | null): void {
   if (told === null) agentWork.gone(agent.folder, agent.agentId);
   else agentWork.report({ ...agent, sessionId: told.sessionId, running: told.status === 'thinking', events: told.events, pending: told.pending });
 }

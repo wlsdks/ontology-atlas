@@ -104,7 +104,7 @@ export function DeliverableList({
   onReadAgain: () => void;
 }) {
   const t = useTranslations('organization');
-  const tFailure = useTranslations('acpChat.trouble');
+  const tFailure = useTranslations('agentTalk.trouble');
   const failureSentence = useFailureSentence();
   const listFailure = listRead.state === 'failed' ? failureSentence(listRead.reason, t('deliverables.listFailed')) : null;
   const isSelected = (path: string) => selection.kind === 'deliverable' && selection.path === path;

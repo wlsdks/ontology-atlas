@@ -64,8 +64,8 @@ const ROWS: readonly Row[] = [
     first: BOTH('What the check found', '검사에서 찾은 것'),
   },
   {
-    name: 'Compile through ACP',
-    build: (locale) => buildCompileBrief({ sources: [SOURCE], locale, writerId: 'agent:claude', vaultRoot: ROOT, execution: 'acp' }),
+    name: 'Compile through an agent',
+    build: (locale) => buildCompileBrief({ sources: [SOURCE], locale, writerId: 'agent:claude', vaultRoot: ROOT, execution: 'agent' }),
     first: BOTH('Files to read', '읽을 파일'),
   },
   {
@@ -191,7 +191,7 @@ const CASES = ROWS.flatMap((row) =>
 
 describe('the untrusted-text notice', () => {
   it.each(['en', 'ko'] as const)('the service round with a %s Compile brief attached states it once', (language) => {
-    const compileBrief = buildCompileBrief({ sources: [SOURCE], locale: language, writerId: 'agent:claude', vaultRoot: ROOT, execution: 'acp' });
+    const compileBrief = buildCompileBrief({ sources: [SOURCE], locale: language, writerId: 'agent:claude', vaultRoot: ROOT, execution: 'agent' });
     const text = buildServiceRoundBrief({
       places: [{ kind: 'service', connectorId: 'c1', connectorName: 'confluence', location: 'ENG', query: PLANTED }],
       vaultRoot: ROOT,

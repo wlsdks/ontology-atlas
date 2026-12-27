@@ -7,7 +7,7 @@ import { wireTo } from "@/tests/helpers/talk-through-standin";
 import { PASS_TIMEOUT_MS, runRoundTalkTurn } from "./round-talk-turn";
 
 let talk = standinTalk();
-vi.mock("@/features/acp-session/model/talk/page-talk-wire", () => ({ pageTalkWire: wireTo(() => talk.wire) }));
+vi.mock("@/features/agent-talk/model/talk/page-talk-wire", () => ({ pageTalkWire: wireTo(() => talk.wire) }));
 beforeEach(() => {
   vi.useFakeTimers();
   talk = standinTalk();
