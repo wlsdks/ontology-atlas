@@ -1,9 +1,7 @@
 {
   "closeConversation": "关闭对话",
-  "conversationTitle": "对话",
   "retrySave": "重试保存",
   "export": "导出 Markdown",
-  "wholeProject": "整个本体",
   "rationaleMissingShort": "无理由",
   "save": {
     "saving": "正在保存本次审阅…",

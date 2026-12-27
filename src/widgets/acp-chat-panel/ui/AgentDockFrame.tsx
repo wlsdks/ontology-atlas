@@ -6,9 +6,9 @@ import { answerEscapeInLayer, useEscapeLayer } from "@/shared/lib/overlays/escap
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { useTimeout } from "@/shared/lib/scheduling/use-timeout";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Surface } from "@/shared/ui";
+import { TalkUnderHead } from "@/shared/ui/agent-dock/talk-head";
 
 import { AcpChatResizeHandle } from "./AcpChatResizeHandle";
-import { AcpDockHeader } from "./AcpDockHeader";
 import { DOCK_SETTLE_FALLBACK_MS } from "../model/dock-settle";
 import { yieldToFrame } from "@/shared/lib/scheduling/yield-to-frame";
 
@@ -25,8 +25,8 @@ export function AgentDockFrame({
   surfaceTestId,
   rightDock,
   requestKind,
-  eyebrowIcon,
-  eyebrowLabel,
+  about,
+  agent,
   children,
 }: {
   open: boolean;
@@ -41,8 +41,9 @@ export function AgentDockFrame({
   /** The `data-right-dock` name surfaces measuring against the right wall read. */
   rightDock: string;
   requestKind?: string;
-  eyebrowIcon: ReactNode;
-  eyebrowLabel: string;
+  /** What the talk is about, named in its head. */
+  about: string;
+  agent: string;
   /** The conversation, told whether its session may start. */
   children: (sessionEnabled: boolean) => ReactNode;
 }) {
@@ -165,7 +166,7 @@ export function AgentDockFrame({
           data-testid={surfaceTestId}
           data-agent-dock-surface="inset"
           data-agent-request-kind={requestKind}
-          className={`${AGENT_DOCK_INSET_SURFACE_CLASS} left-3 flex min-h-0 w-auto shrink-0 flex-col p-4 xl:left-auto xl:w-[calc(var(--agent-dock-chat-width)-var(--chrome-inset))]`}
+          className={`${AGENT_DOCK_INSET_SURFACE_CLASS} left-3 flex min-h-0 w-auto shrink-0 flex-col gap-3 p-[var(--card-pad)] xl:left-auto xl:w-[calc(var(--agent-dock-chat-width)-var(--chrome-inset))]`}
         >
           <div className="hidden xl:contents">
             <AcpChatResizeHandle
@@ -174,14 +175,9 @@ export function AgentDockFrame({
               onCommit={chatWidth.commitWidth}
             />
           </div>
-          <div className="flex flex-none items-center gap-1.5 pb-1">
-            {eyebrowIcon}
-            <span className="min-w-0 truncate font-mono text-caption uppercase tracking-[var(--tracking-caps-16)] text-[color:var(--color-text-quaternary)]">
-              {eyebrowLabel}
-            </span>
-          </div>
-          <AcpDockHeader title={tChat("dockTitle")} onClose={onClose} />
-          {children(open && settled)}
+          <TalkUnderHead title={tChat("dockTitle")} name={about} agent={agent} closeLabel={tChat("close")} onClose={onClose} closeTestId="acp-dock-close">
+            {children(open && settled)}
+          </TalkUnderHead>
         </Surface>
       ) : null}
     </div>

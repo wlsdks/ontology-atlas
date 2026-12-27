@@ -1,9 +1,7 @@
-import type { useTopologyPreferences } from "../use-topology-preferences";
-
 import { useLocalStorageBoolean } from "@/shared/lib/preferences/preference-storage/use-local-storage-boolean";
 import { resolveIndexPanelState, type IndexPanelState } from "@/widgets/topology-index-panel";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { type OutsideRealm, enterRealmRouteState, exitRealmRouteState, limitExpandedParents, toggleExpandedParent } from "./url-state";
+import { type OutsideRealm, enterRealmRouteState, exitRealmRouteState, toggleExpandedParent } from "./url-state";
 import { writeStoredText } from "@/shared/lib/preferences/preference-storage/browser-storage";
 const INDEX_PANEL_COLLAPSED_KEY = "demo:index-panel-collapsed:v1";
 interface Options {
@@ -15,17 +13,13 @@ interface Options {
   indexState: import("@/widgets/topology-index-panel/lib/index-panel-state").IndexPanelState | null;
   selectedSlug: string | null;
   renderProjects: import("@/entities/docs-vault").FolderProject[];
-  topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "expand">;
 }
 export function useTopologyRouteControls({
   expandedParentSlugs, expandAllActive, setExpandAllActive, setRouteState, setFitViewToken, indexState,
-  selectedSlug, renderProjects, topologyPreferences
+  selectedSlug, renderProjects
 }: Options) {
-  const { expand } = topologyPreferences;
-
-  // Memoised on the joined string for a stable dependency. Deep links obey the user's cap too,
-  // since parsing knows only the default; the tail is kept, like `toggleExpandedParent`'s LRU.
-  const expandedParentsKey = limitExpandedParents(expandedParentSlugs, expand.maxOpenParents).join(",");
+  // Memoised on the joined string for a stable dependency.
+  const expandedParentsKey = expandedParentSlugs.join(",");
   const expandedParentSet = useMemo(
     () => new Set(expandedParentsKey ? expandedParentsKey.split(",") : []),
     [expandedParentsKey],
@@ -40,15 +34,10 @@ export function useTopologyRouteControls({
       }
       setRouteState((current) => ({
         ...current,
-        // Past the settings cap the longest-open parent closes instead of the click doing nothing.
-        expandedParents: toggleExpandedParent(
-          current.expandedParents,
-          parentId,
-          expand.maxOpenParents,
-        ),
+        expandedParents: toggleExpandedParent(current.expandedParents, parentId),
       }));
     },
-    [expandAllActive, setRouteState, setExpandAllActive, setFitViewToken, expand.maxOpenParents],
+    [expandAllActive, setRouteState, setExpandAllActive, setFitViewToken],
   );
   // Walking from one concept's inside to another's keeps the place the first one was entered from.
   const cameFrom = useRef<{ realmSlug: string; outside: OutsideRealm | null } | null>(null);

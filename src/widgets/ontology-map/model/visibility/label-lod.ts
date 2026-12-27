@@ -6,16 +6,13 @@
  * (`ui/frame-draw/labels/paint-labels.ts`) applies the allow set before greedy placement.
  */
 
-import { DEFAULT_EXPAND } from "@/shared/lib/preferences/expand-preferences";
-
 export const LABEL_TOP_K = 20;
 
 /**
  * Only each expanded disc's DOI top K children become label candidates, so an expand does
- * not punch a wall of labels. The preference (on expand, how many names to attempt) is the
- * single source; this is its default, as with `focus-state.ts` `EGO_NEIGHBOR_LIMIT`.
+ * not punch a wall of labels.
  */
-export const DISC_LABEL_TOP_K = DEFAULT_EXPAND.labelAttempts;
+export const DISC_LABEL_TOP_K = 8;
 
 /** The caller ranks each disc (`rankEgoNeighborsByDOI`); this is the union of each top `k`. */
 export function selectDiscLabelEligible(

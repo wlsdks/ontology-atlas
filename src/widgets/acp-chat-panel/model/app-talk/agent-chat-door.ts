@@ -5,9 +5,9 @@
  * different windows.
  */
 
-export interface VaultAgentPrefill {
-  text: string;
-  nonce: number;
+import type { PreparedRequest } from "@/shared/lib/agent-chat/message-box";
+
+export interface VaultAgentPrefill extends PreparedRequest {
   context?: { label: string; title: string; vaultPath: string | null };
 }
 

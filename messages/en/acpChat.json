@@ -5,8 +5,7 @@
   "folderTalk": {
     "title": "Folder chat",
     "sentence": "Runs on your {agent}. What you send and what it reads go to the provider it uses; Atlas''s transfer log does not cover them.",
-    "sent": "What is sent and kept",
-    "begin": "Moru reads this folder, answers and edits it",
+    "begin": "Reads this folder, answers and edits it",
     "beginNew": "When you make the first map, you see it happen here.",
     "ask": {
       "review": "Pick what to look at first of the {count} to review",

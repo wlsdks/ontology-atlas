@@ -7,7 +7,6 @@ import {
 } from "../../model/visibility/focus-state";
 import { resolveBackgroundOrigin } from "../../model/camera/background-parallax";
 import { footprintScaleFor } from "@/shared/lib/map-canvas/footprint-glyph";
-import { DEFAULT_EXPAND } from "@/shared/lib/preferences/expand-preferences";
 import { depthParallaxOffsetFor, ZERO_PARALLAX } from "../../model/realm/realm-depth-parallax";
 import type { DomeNodeFrame } from "../../model/dome-view/runtime";
 import { DEFAULT_TIER_REVEAL, spotlightRevealsHidden } from "../../model/visibility/tier-visibility";
@@ -18,10 +17,10 @@ import { TRAIL_GLINT_PERIOD_MS } from "./edges/trail-curves";
 import type { FrameDrawParams } from "./frame-draw-params";
 
 type DefaultedKey = "neuralRamp" | "panelInsets" | "devicePixelRatio" | "hoverReleasedNodeId" | "hoverStartedAt"
-  | "captionFoldedIds" | "footprintPref" | "walkedEdgeKeys" | "walkedEdgeDirections" | "walkedEdgeArrivalStep"
-  | "footprintInk" | "footprintStepColor" | "footprintNewestId" | "footprintAppear" | "trailStarInk"
-  | "footprintNewestStep" | "trailLensOpenedAtMs" | "trailLensIds" | "tierReveal" | "glyphStyle"
-  | "backgroundVariant" | "paintAnimatedBackground" | "expand" | "clusterBarLabels" | "domeFrame" | "domeRamp"
+  | "captionFoldedIds" | "walkedEdgeKeys" | "walkedEdgeDirections" | "walkedEdgeArrivalStep"
+  | "footprintStepColor" | "footprintNewestId" | "footprintAppear" | "trailStarInk"
+  | "footprintNewestStep" | "trailLensOpenedAtMs" | "trailLensIds" | "tierReveal"
+  | "backgroundVariant" | "paintAnimatedBackground" | "clusterBarLabels" | "domeFrame" | "domeRamp"
   | "domeControlFor" | "domeLight"
   | "dial";
 
@@ -59,12 +58,12 @@ export function beginFrame(params: FrameDrawParams): FrameInputs {
   const { world, camera, neuralRamp = 0, now, viewportWidth, viewportHeight, panelInsets = null,
     devicePixelRatio = 1, tokens, hoverReleasedNodeId = null, hoverStartedAt = null,
     captionFoldedIds = null, colorFocusedNodeId, colorSelectedEdge, reducedMotion, realmDepthById,
-    realmDepthParallax, footprintPref = null, walkedEdgeKeys = null, walkedEdgeDirections = null,
-    walkedEdgeArrivalStep = null, footprintInk = [232, 196, 122], footprintStepColor = "#e8c47a",
+    realmDepthParallax, walkedEdgeKeys = null, walkedEdgeDirections = null,
+    walkedEdgeArrivalStep = null, footprintStepColor = "#ececf0",
     footprintNewestId = null, footprintAppear = 1, trailStarInk = null, footprintNewestStep = 1,
     trailLensOpenedAtMs = 0, trailLensIds = null, spotlightIds, mapLensKind, spotlightRamp,
-    tierReveal = DEFAULT_TIER_REVEAL, glyphStyle = "fill", backgroundVariant = "dot",
-    paintAnimatedBackground = null, expand = DEFAULT_EXPAND, clusterBarLabels = null, domeFrame = null,
+    tierReveal = DEFAULT_TIER_REVEAL, backgroundVariant = "dot",
+    paintAnimatedBackground = null, clusterBarLabels = null, domeFrame = null,
     domeRamp = 0, domeControlFor = null, domeLight = null, trailLensRamp, dial = null } = params;
   const spotlightLensActive = spotlightIds !== null && spotlightRamp > 0.001 && colorFocusedNodeId === null && colorSelectedEdge === null;
   const spotlightRevealActive = spotlightLensActive && spotlightRevealsHidden(mapLensKind, spotlightIds.size);
@@ -124,10 +123,10 @@ export function beginFrame(params: FrameDrawParams): FrameInputs {
   return {
     ...params,
     neuralRamp, panelInsets, devicePixelRatio, hoverReleasedNodeId, hoverStartedAt, captionFoldedIds,
-    footprintPref, walkedEdgeKeys, walkedEdgeDirections, walkedEdgeArrivalStep, footprintInk,
+    walkedEdgeKeys, walkedEdgeDirections, walkedEdgeArrivalStep,
     footprintStepColor, footprintNewestId, footprintAppear, trailStarInk, footprintNewestStep,
-    trailLensOpenedAtMs, trailLensIds, tierReveal, glyphStyle, backgroundVariant, paintAnimatedBackground,
-    expand, clusterBarLabels, domeFrame, domeRamp, domeControlFor, domeLight, dial,
+    trailLensOpenedAtMs, trailLensIds, tierReveal, backgroundVariant, paintAnimatedBackground,
+    clusterBarLabels, domeFrame, domeRamp, domeControlFor, domeLight, dial,
     spotlightLensActive, spotlightRevealActive, pathLensActive, constellationLensActive, recentSpotlightActive, spotlightSink,
     trailLensKeepIds, trailLensActive, trailRamp, trailGlint, trailGlintLegs, isTrailKept,
     lensNodeEgoState, realmDepthOf, realmParallaxOffsetFor, domeOn, neural, domeFrameFor, nodeFrameAt,

@@ -5,9 +5,6 @@ import type { PanelInsets } from "../../interaction/free-area";
 import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 import type { EdgePairFocus } from "../../model/visibility/focus-state";
 import type { TopologyMapLensKind } from "../../model/visibility/path-lens";
-import type { FootprintInk } from "@/shared/lib/map-canvas/footprint-glyph";
-import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
-import type { FootprintPreference } from "@/shared/lib/preferences/footprint-preferences";
 import type { DomeNodeFrame } from "../../model/dome-view/runtime";
 import type { DomeLightFrame } from "../../render/dome-view/dome-light";
 import type { TierRevealConfig } from "../../model/visibility/tier-visibility";
@@ -101,11 +98,9 @@ export interface FrameDrawParams {
   realmOutsideReturnAlphaById: ReadonlyMap<string, number> | null;
   // The caller excludes the focused node, so its footprint does not double up with the selection ring.
   footprintStepsById: ReadonlyMap<string, readonly number[]>;
-  footprintPref?: FootprintPreference | null;
   walkedEdgeKeys?: ReadonlySet<string> | null;
   walkedEdgeDirections?: ReadonlyMap<string, boolean> | null;
   walkedEdgeArrivalStep?: ReadonlyMap<string, number> | null;
-  footprintInk?: FootprintInk;
   footprintStepColor?: string;
   footprintNewestId?: string | null;
   footprintAppear?: number;
@@ -121,12 +116,10 @@ export interface FrameDrawParams {
   spotlightDashOffset: number;
   // Must be the same config hit testing and pan clamping use.
   tierReveal?: TierRevealConfig;
-  glyphStyle?: "fill" | "line";
   backgroundVariant?: CanvasBackgroundVariant;
   paintAnimatedBackground?: ((ctx: CanvasRenderingContext2D, width: number, height: number) => void) | null;
   nodeLayer?: ((ctx: CanvasRenderingContext2D) => CanvasRenderingContext2D) | null;
   depthDotPatterns?: readonly (CanvasPattern | null)[];
-  expand?: ExpandPreference;
   clusterBarLabels?: ClusterBarLabels | null;
   domeFrame?: ReadonlyMap<string, DomeNodeFrame> | null;
   domeRamp?: number;

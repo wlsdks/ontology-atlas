@@ -12,12 +12,15 @@ const RUNTIME_PREFIX = 'runtime:';
  * While a turn runs every other answerer waits; one conversation runs at a time.
  */
 export function AgentAnswererSelect({
+  note,
   provider,
   codingAgents,
   direct,
   busy,
   onChoose,
 }: {
+  /** Where what the one that answers now reads goes. */
+  note: string;
   provider: ConnectionProvider;
   codingAgents: ReadonlyArray<{ id: string; label: string }>;
   direct: readonly DirectAnswerer[];
@@ -50,8 +53,9 @@ export function AgentAnswererSelect({
       }}
       options={options}
       groups={groups}
+      note={note}
       data-testid="vault-agent-answerer"
-      className="min-w-[3rem] max-w-[16rem] shrink"
+      className="min-w-0 max-w-full"
     />
   );
 }

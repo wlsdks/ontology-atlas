@@ -14,12 +14,13 @@ beforeEach(() => said.show.mockReset());
 const held = (prompt: string | null, mode: 'send' | 'draft' = 'send') => renderHook(() => {
   const promptRef = useRef<string | null>(null);
   const modeRef = useRef(mode);
+  const vaultRootRef = useRef<string | null>(null);
   const [waits, setWaits] = useState(false);
   useEffect(() => {
     promptRef.current = prompt;
     setWaits(prompt !== null);
   }, []);
-  return useHeldPromptGivenBack({ held: waits, promptRef, modeRef, nameOf: (text) => `“${text}”` });
+  return useHeldPromptGivenBack({ held: waits, promptRef, modeRef, vaultRootRef, nameOf: (text) => `“${text}”` });
 }, { wrapper: StrictMode });
 
 it('gives back a request still waiting for its agent as the map goes, not as StrictMode puts the map back', async () => {

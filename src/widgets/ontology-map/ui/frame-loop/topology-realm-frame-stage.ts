@@ -211,7 +211,7 @@ export function createRealmFrameStage(sources: RealmFrameStageSources) {
     }
 
     // Orbit enter button sits due east of the focused ring; bearings must stay distinct from the expand
-    // badge (`render/cluster-chips.ts`, locked by `expand-settings.contract.test.ts`).
+    // bar (`render/cluster-chips.ts`, locked by `expand-control.contract.test.ts`).
     {
       const button = realmEnterButtonElementRef.current;
       if (button) {

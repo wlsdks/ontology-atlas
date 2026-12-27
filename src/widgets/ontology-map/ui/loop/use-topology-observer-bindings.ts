@@ -1,4 +1,3 @@
-import type { GlyphSet } from "@/shared/lib/preferences/canvas-appearance-preferences";
 import {
   useEffect,
   type RefObject
@@ -39,8 +38,6 @@ interface Dependencies {
   mapLensKind: TopologyMapLensKind;
   pathEdgeIdsRef: RefObject<ReadonlySet<string> | null>;
   pathEdgeIds: ReadonlySet<string> | null;
-  glyphStyleRef: RefObject<"fill" | "line">;
-  glyphSet: GlyphSet;
 }
 
 /** Refresh observer callbacks, DOM anchors, focus, and lens inputs before mode transitions. */
@@ -75,8 +72,6 @@ export function useTopologyObserverBindings({ onGrowthReplayingChangeRef,
   mapLensKind,
   pathEdgeIdsRef,
   pathEdgeIds,
-  glyphStyleRef,
-  glyphSet,
 }: Dependencies) {
   // but their deterministic atmosphere still needs an entry epoch.
   useEffect(() => {
@@ -141,10 +136,5 @@ export function useTopologyObserverBindings({ onGrowthReplayingChangeRef,
     mapLensKindRef.current = mapLensKind;
     pathEdgeIdsRef.current = pathEdgeIds;
   }, [mapLensKind, mapLensKindRef, pathEdgeIds, pathEdgeIdsRef]);
-
-  // Apply new render style from the next frame when icon set changes.
-  useEffect(() => {
-    glyphStyleRef.current = glyphSet === "line" ? "line" : "fill";
-  }, [glyphSet, glyphStyleRef]);
 
 }

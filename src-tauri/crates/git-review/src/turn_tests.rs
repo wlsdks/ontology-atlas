@@ -158,7 +158,7 @@ fn a_quit_waits_for_the_commit_and_begins_no_pull() {
     let scratch = behind_with_an_edit("turn-quit");
     hold_in_a_hook(&scratch);
     // Asked on this thread, whose own count of what runs the quit below reads.
-    let mut committing = Box::pin(commit(&scratch));
+    let mut committing = std::pin::pin!(commit(&scratch));
     let mut context = Context::from_waker(Waker::noop());
     assert_eq!(committing.as_mut().poll(&mut context), Poll::Pending);
     wait_for(&scratch.work.join(".git/hook-runs"));

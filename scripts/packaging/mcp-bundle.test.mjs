@@ -263,7 +263,7 @@ describe('the image', () => {
   it('copies from the repository root, since that is the context a directory uses', () => {
     assert.match(DOCKERFILE, /build context is the repository root/);
     for (const line of DOCKERFILE.split('\n').filter((row) => row.startsWith('COPY ') && !row.startsWith('COPY --from='))) {
-      assert.match(line, /^COPY (?:src-tauri\/|LICENSE )/, `a root-context build needs a repository-relative source: ${line}`);
+      assert.match(line, /^COPY (?:src-tauri\/|LICENSE |rust-toolchain\.toml )/, `a root-context build needs a repository-relative source: ${line}`);
     }
     assert.match(DOCKERFILE, /docker build -f mcp\/Dockerfile -t ontology-atlas-mcp \./);
   });
@@ -274,11 +274,15 @@ describe('the image', () => {
   });
 
   it('pins both stages by digest and builds with the Rust the repository pins', () => {
-    const channel = /^\s*channel\s*=\s*"([^"]+)"/m.exec(readFileSync('rust-toolchain.toml', 'utf8'))[1];
-    const froms = DOCKERFILE.split('\n').filter((row) => row.startsWith('FROM '));
+    const rows = DOCKERFILE.split('\n');
+    const froms = rows.filter((row) => row.startsWith('FROM '));
     assert.equal(froms.length, 2);
     for (const from of froms) assert.match(from, /@sha256:[0-9a-f]{64}/, `a moved tag would change the image: ${from}`);
-    assert.ok(froms[0].startsWith(`FROM rust:${channel}-alpine@`), `the build stage uses Rust ${channel}`);
+    assert.ok(froms[0].startsWith('FROM rust:'), 'the build stage has rustup');
+    const steps = ['COPY rust-toolchain.toml ./', 'RUN rustup toolchain install'].map((step) => rows.indexOf(step));
+    const builds = rows.findIndex((row) => row.startsWith('RUN cargo build '));
+    assert.ok(0 < steps[0] && steps[0] < steps[1] && steps[1] < builds, 'the pinned Rust is there before anything is built');
+    assert.doesNotMatch(DOCKERFILE, /cargo \+|RUSTUP_TOOLCHAIN|rustup (default|override)/, 'nothing puts another Rust in its place');
   });
 
   it('carries the licence its own labels claim', () => {

@@ -110,6 +110,7 @@ const SCREEN_BOUND = [
   'noticeActions',
   'beforeComposer',
   'emptyNote',
+  'answererSlot',
 ] as const satisfies ReadonlyArray<keyof AcpChatPanelProps>;
 
 let panels: readonly KeptPanel[] = NONE;

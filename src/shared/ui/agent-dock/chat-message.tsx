@@ -2,8 +2,8 @@ import type { HTMLAttributes } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 
-/** The hairline and space that open every turn after the first. */
-export const CHAT_TURN_START_CLASS = 'mt-2 border-t border-[color:var(--color-divider)] pt-3';
+/** The space that opens every turn after the first. */
+export const CHAT_TURN_START_CLASS = 'mt-4';
 
 /** What the person typed: a bubble at the right edge of a column, so the speaker is seen, not read. */
 export function ChatUserBubble({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {

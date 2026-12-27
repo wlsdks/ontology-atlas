@@ -96,14 +96,17 @@ Who approves a write depends on where the agent runs:
 - **In the app's agent chat**, Claude Code and Codex ask as your own settings of
   each say. With Atlas's map tools they add to the map without asking, and
   ask before deleting or merging concepts. You can undo the Markdown files they
-  changed in the folder. They read whatever your settings let them read, so keep secrets out of
+  changed in the folder and most other files they edited there. They read whatever your settings let them read, so keep secrets out of
   a project you open with them. An agent on an API key or a local model writes the
   folder's Markdown without asking, and its other writes wait for you.
 
   With **Ask before every write** on in Settings, every write waits, except
   commands that your own or the project's settings of that agent allow. Undo
-  covers Markdown files only. It leaves out every other kind of file, hidden files,
-  and the files the map does not list: inside more than 12 nested folders, under
+  covers Markdown files however they changed. It covers another kind of file when
+  the agent wrote it with its file tools, up to 8 MiB a file and 64 MiB a turn. It
+  leaves out another kind of file that only a command changed, hidden files, files
+  named like secrets, files that share their contents with another name, files kept
+  only in the cloud, and the files the map does not list: inside more than 12 nested folders, under
   `node_modules`, `out`, `build` or `dist`, in a cache folder marked with
   `CACHEDIR.TAG`, or larger than 32 MiB. It also leaves out what you save through Atlas during the turn. It cannot tell
   apart a change from a program Atlas does not see, such as a sync client or

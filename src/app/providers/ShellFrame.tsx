@@ -6,6 +6,7 @@ import { settleRouteCrossfade } from "@/shared/lib/navigation/route-crossfade";
 import { useCommittedAddress } from "@/shared/lib/navigation/use-committed-address";
 import { installExternalLinkOpener } from "@/shared/lib/desktop-shell/tauri-external-link";
 import { applyGuideOverride } from "@/shared/lib/preferences/first-run-seen";
+import { clearRetiredPreferenceKeys } from "@/shared/lib/preferences/retired-preference-keys";
 import { RouteFocusManager } from "@/shared/ui/routing/route-focus-manager";
 import { installStandInFocusHandoff } from "@/shared/ui/routing/stand-in-focus-handoff";
 
@@ -95,6 +96,7 @@ function RouteCrossfadeSettle() {
 
 export function useShellSetup(): void {
   useGuideOverride();
+  useEffect(() => clearRetiredPreferenceKeys(), []);
   /*
    * A Tauri WebView does not open `target="_blank"`, so outbound links are intercepted once
    * here rather than per link, which covers links added later. It does not attach on the web.

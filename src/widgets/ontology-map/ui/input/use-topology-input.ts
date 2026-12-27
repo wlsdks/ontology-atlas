@@ -1,4 +1,3 @@
-import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
 import type { MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation-speed-preferences";
 import {
   useCallback,
@@ -82,7 +81,6 @@ interface Dependencies {
   selectedEdgeRef: RefObject<{ sourceId: string; targetId: string; relationType?: string; } | null>;
   clusterChipsRef: RefObject<readonly ClusterChip[]>;
   lastTapRef: RefObject<{ nodeId: string; at: number; x?: number; y?: number; } | null>;
-  expandPrefRef: RefObject<ExpandPreference>;
   clusterBarLabelsRef: RefObject<ClusterBarLabels | null>;
   clusteredIdsRef: RefObject<ReadonlySet<string>>;
   hoveredClusterIdRef: RefObject<string | null>;
@@ -155,7 +153,6 @@ export function useTopologyInput({
   selectedEdgeRef,
   clusterChipsRef,
   lastTapRef,
-  expandPrefRef,
   clusterBarLabelsRef,
   clusteredIdsRef,
   hoveredClusterIdRef,
@@ -233,7 +230,6 @@ export function useTopologyInput({
     selectedEdgeRef,
     clusterChipsRef,
     lastTapRef,
-    expandPrefRef,
     clusterBarLabelsRef,
     clusteredIdsRef,
     hoveredClusterIdRef,

@@ -1,11 +1,4 @@
 import type { CanvasBackground } from "@/shared/lib/preferences/canvas-appearance-preferences";
-import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
-import type { FootprintPreference } from "@/shared/lib/preferences/footprint-preferences";
-import {
-  FOOTPRINT_TONE_FALLBACK,
-  FOOTPRINT_TONE_TOKEN,
-} from "@/shared/lib/preferences/footprint-preferences";
-import type { FootprintInk } from "@/shared/lib/map-canvas/footprint-glyph";
 import { NAVIGATION_INTENT_EVENT, NAVIGATION_YIELD_MS } from "@/shared/lib/navigation/navigation-intent";
 import {
   useEffect,
@@ -17,14 +10,9 @@ import type { UseTopologyLoopArgs } from "./topology-loop-contract";
 import { requestOntologyMapFrame } from "../frame-loop/use-topology-frame-loop";
 
 interface Dependencies {
-  expandPrefRef: RefObject<ExpandPreference>;
-  expand: ExpandPreference;
   canvasBackgroundRef: RefObject<CanvasBackground>;
   canvasBackground: CanvasBackground;
   animatedBgRef: RefObject<AnimatedBackground | null>;
-  footprintPrefRef: RefObject<FootprintPreference | null>;
-  footprint: FootprintPreference | null;
-  footprintInkRef: RefObject<FootprintInk>;
   footprintStepColorRef: RefObject<string>;
   canvasRef: RefObject<HTMLCanvasElement | null>;
   bgPointerRef: RefObject<{ x: number; y: number; } | null>;
@@ -42,14 +30,9 @@ interface Dependencies {
 }
 
 export function useTopologyAppearanceEffects({
-  expandPrefRef,
-  expand,
   canvasBackgroundRef,
   canvasBackground,
   animatedBgRef,
-  footprintPrefRef,
-  footprint,
-  footprintInkRef,
   footprintStepColorRef,
   canvasRef,
   bgPointerRef,
@@ -65,10 +48,6 @@ export function useTopologyAppearanceEffects({
   annotationRef,
   relationCaptions,
 }: Dependencies) {
-
-  useEffect(() => {
-    expandPrefRef.current = expand;
-  }, [expand, expandPrefRef]);
 
   useEffect(() => {
     canvasBackgroundRef.current = canvasBackground;
@@ -94,21 +73,9 @@ export function useTopologyAppearanceEffects({
   }, [animatedBgRef, canvasBackground, canvasBackgroundRef]);
 
   useEffect(() => {
-    footprintPrefRef.current = footprint;
-    if (!footprint) return;
-    const rootStyle = getComputedStyle(document.documentElement);
-    const hex = rootStyle.getPropertyValue(FOOTPRINT_TONE_TOKEN[footprint.tone]).trim();
-    const parsed = /^#?([0-9a-f]{6})$/i.exec(hex);
-    if (parsed) {
-      const n = parseInt(parsed[1], 16);
-      footprintInkRef.current = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-      footprintStepColorRef.current = hex.startsWith("#") ? hex : `#${parsed[1]}`;
-    } else {
-      const [r, g, bl] = FOOTPRINT_TONE_FALLBACK[footprint.tone];
-      footprintInkRef.current = [r, g, bl];
-      footprintStepColorRef.current = `rgb(${r}, ${g}, ${bl})`;
-    }
-  }, [footprint, footprintInkRef, footprintPrefRef, footprintStepColorRef]);
+    const ink = getComputedStyle(document.documentElement).getPropertyValue("--color-footprint-trail-star").trim();
+    if (/^#[0-9a-f]{6}$/i.test(ink)) footprintStepColorRef.current = ink;
+  }, [footprintStepColorRef]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

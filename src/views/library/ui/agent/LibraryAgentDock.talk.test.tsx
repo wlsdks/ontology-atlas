@@ -181,8 +181,8 @@ describe("a dock another screen opens on its own frame", () => {
           frameTestId="dock-frame"
           surfaceTestId="dock-surface"
           rightDock="test"
-          eyebrowIcon={null}
-          eyebrowLabel="Test"
+          about="Test"
+          agent={RUNTIME.label}
         >
           {(sessionEnabled) => (
             <div data-message-box>

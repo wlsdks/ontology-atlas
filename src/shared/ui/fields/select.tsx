@@ -74,6 +74,8 @@ export interface SelectProps {
   options: SelectOption[];
   /** Headings for options that name a `group`; without it the list is flat. */
   groups?: readonly SelectGroup[];
+  /** One line under the options about the value that holds now; read out with the trigger. */
+  note?: string;
   placeholder?: string;
   ariaLabel?: string;
   ariaLabelledby?: string;
@@ -173,6 +175,7 @@ export function Select({
   afterPick,
   options,
   groups = [],
+  note,
   placeholder,
   ariaLabel,
   ariaLabelledby,
@@ -554,11 +557,20 @@ export function Select({
             run.entries.map(({ option, index }) => renderOption(option, index))
           ),
         )}
+        {note ? (
+          <li role="none" data-select-row className="mt-1 border-t border-[color:var(--color-divider)] px-2.5 pb-1.5 pt-2">
+            <span className="block max-w-[20rem] whitespace-normal break-keep text-label leading-label text-[color:var(--color-text-tertiary)]">{note}</span>
+          </li>
+        ) : null}
       </ul>
     ) : null;
 
+  const noteId = note ? `${baseId}-note` : null;
+  const describedby = [ariaDescribedby, noteId].filter(Boolean).join(" ") || undefined;
   return (
     <div ref={rootRef} className={cn("relative", className)}>
+      {/* The list is not on the page while it is closed, so what describes the trigger stands beside it. */}
+      {noteId ? <span id={noteId} hidden>{note}</span> : null}
       <button
         ref={triggerRef}
         type="button"
@@ -569,7 +581,7 @@ export function Select({
         aria-controls={listboxId}
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledby}
-        aria-describedby={ariaDescribedby}
+        aria-describedby={describedby}
         aria-activedescendant={open ? optionDomId(activeIndex) : undefined}
         disabled={disabled}
         data-testid={dataTestid}

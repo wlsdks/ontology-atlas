@@ -1,9 +1,7 @@
 {
   "closeConversation": "Close conversation",
-  "conversationTitle": "Conversation",
   "retrySave": "Retry saving",
   "export": "Export Markdown",
-  "wholeProject": "Whole ontology",
   "rationaleMissingShort": "No reason",
   "save": {
     "saving": "Saving this review…",

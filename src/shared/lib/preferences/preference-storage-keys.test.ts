@@ -12,12 +12,9 @@ import {
 import {
   useCanvasBackground,
   useFrameMeter,
-  useGlyphSet,
   writeCanvasBackground,
   writeFrameMeter,
-  writeGlyphSet,
 } from "./canvas-appearance-preferences";
-import { DEFAULT_EXPAND, useExpand, writeExpand } from "./expand-preferences";
 import {
   useFilePulseEnabled,
   useLoadReadEnabled,
@@ -30,7 +27,6 @@ import {
 } from "./work-status-preferences";
 import { readAgentDefaults, writeConversationRuntimeDefault } from "./agent-default-preferences";
 import { chooseCompileBrain, readCompileBrain } from "./compile-brain-preference";
-import { DEFAULT_FOOTPRINT, useFootprint, writeFootprint } from "./footprint-preferences";
 import {
   useLibraryIndexSegment,
   useWikiWriteMode,
@@ -50,6 +46,7 @@ import {
   writeHexRelief,
   writeMapView,
 } from "./map-view-preferences";
+import { walkedPathPreference } from "./walked-path-preference";
 
 interface StoredPreference {
   /** The product's name for the preference, shown when a row fails. */
@@ -86,16 +83,6 @@ const storedPreferences: StoredPreference[] = [
     read: readHook(useCanvasBackground),
     write: () => writeCanvasBackground("depth"),
     writtenRaw: "depth",
-  },
-  {
-    name: "glyph set",
-    key: "ontology-atlas:glyph-set:v1",
-    defaultValue: "geometric",
-    savedRaw: "line",
-    savedValue: "line",
-    read: readHook(useGlyphSet),
-    write: () => writeGlyphSet("line"),
-    writtenRaw: "line",
   },
   {
     name: "frame meter",
@@ -239,31 +226,14 @@ const storedPreferences: StoredPreference[] = [
     writtenRaw: '["edit","write"]',
   },
   {
-    name: "footprint",
-    key: "ontology-atlas:footprint:v1",
-    defaultValue: DEFAULT_FOOTPRINT,
-    savedRaw: '{"size":17,"gap":4,"opacity":0.95,"tone":"indigo"}',
-    savedValue: { size: 17, gap: 4, opacity: 0.95, tone: "indigo" },
-    read: readHook(useFootprint),
-    write: () => writeFootprint(DEFAULT_FOOTPRINT),
-    writtenRaw: JSON.stringify(DEFAULT_FOOTPRINT),
-  },
-  {
-    name: "expand",
-    key: "ontology-atlas:expand:v1",
-    defaultValue: DEFAULT_EXPAND,
-    savedRaw:
-      '{"affordance":"pill","structure":"ring","batchSize":10,"labelAttempts":12,"maxOpenParents":2}',
-    savedValue: {
-      affordance: "pill",
-      structure: "ring",
-      batchSize: 10,
-      labelAttempts: 12,
-      maxOpenParents: 2,
-    },
-    read: readHook(useExpand),
-    write: () => writeExpand(DEFAULT_EXPAND),
-    writtenRaw: JSON.stringify(DEFAULT_EXPAND),
+    name: "walked path",
+    key: "ontology-atlas:walked-path:v1",
+    defaultValue: true,
+    savedRaw: "off",
+    savedValue: false,
+    read: readHook(walkedPathPreference.use),
+    write: () => walkedPathPreference.write(false),
+    writtenRaw: "off",
   },
   {
     name: "library index segment",

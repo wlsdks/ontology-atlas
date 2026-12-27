@@ -27,10 +27,10 @@ const STATICALLY_BUNDLED = [
   'sample-storefront.content.json',
 ] as const;
 
-// 2026-12-27, the documents of who stands still in the menu bar: total 1,369,584 bytes, with 3 KB to
-// spare. `pnpm build:first-load out en/download` reads 793 KB raw, 257 KB brotli; a sample's data loads only
-// when it is shown.
-const AGGREGATE_BUDGET_BYTES = 1.3095 * 1024 * 1024;
+// 2026-12-27, the plan for Settings and the records of its first slice: total 1,373,235 bytes, with
+// 3 KB to spare. `pnpm build:first-load out en/download` reads 789 KB raw, 256 KB brotli; a sample's
+// data loads only when it is shown.
+const AGGREGATE_BUDGET_BYTES = 1.3125 * 1024 * 1024;
 
 describe('standing budget of bundled vault data', () => {
   it('the data JSON total the samples carry is within budget', () => {

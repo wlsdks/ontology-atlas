@@ -1,7 +1,6 @@
 import type { ComponentProps } from "react";
 
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
-import { OntologyMapKindGlyph } from "@/shared/ui";
 import { AcpChatPanel, AgentDockFrame } from "@/widgets/acp-chat-panel";
 
 import type { ProjectAgentOpeningRequest, ProjectAgentRuntime } from "../lib/use-project-agent";
@@ -50,8 +49,8 @@ export function ProjectAgentDock({
       surfaceTestId="project-agent-dock"
       rightDock="project-agent"
       requestKind={openingRequest?.kind}
-      eyebrowIcon={<OntologyMapKindGlyph kind="project" size={13} className="flex-none" />}
-      eyebrowLabel={projectName}
+      about={projectName}
+      agent={runtime.label}
     >
       {(sessionEnabled) => (
         <AcpChatPanel
