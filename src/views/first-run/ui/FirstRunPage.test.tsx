@@ -208,7 +208,7 @@ describe('FirstRunPage', () => {
       pickProject('/Users/me/dev/shop');
       // Without a login check the app reports a signed-in agent as unknown, never as ready.
       agentMocks.detectAcpRuntimes.mockImplementation(async (options?: { probeLogin?: boolean }) => [
-        { id: 'claude-acp', label: 'Claude Agent', state: options?.probeLogin ? 'ready' : 'login-unknown', verified: true, isolated: true },
+        { id: 'claude-acp', label: 'Claude Agent', state: options?.probeLogin ? 'ready' : 'login-unknown', verified: true },
       ]);
       mocks.vault.openRecent = vi.fn(async () => ({ opened: true, starterWritten: 0, starterError: null }));
       render(<FirstRunPage />);

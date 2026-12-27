@@ -9,9 +9,9 @@ import { SMALLEST_WINDOW, setTextSize } from "../page-fit";
  */
 
 const agent = (id: string, label: string, extra: Record<string, unknown> = {}) => ({
-  id, label, description: "A local, extensible, open source agent that automates engineering tasks", verified: true, isolated: true, icon: null,
-  brandInk: null, website: "https://example.com", license: null, launchKind: "npx", cliPath: `/fixture/a-folder-with-a-long-name/bin/${id}`,
-  adapterPath: null, adapterPackage: null, state: "ready", ...extra,
+  id, label, description: "A local, extensible, open source agent that automates engineering tasks", verified: true, icon: null,
+  brandInk: null, website: "https://example.com", license: null, cliPath: `/fixture/a-folder-with-a-long-name/bin/${id}`,
+  state: "ready", ...extra,
 });
 
 for (const [width, height] of [[1040, 720], [1440, 900], [2400, 1300]] as const) {
@@ -20,7 +20,7 @@ for (const [width, height] of [[1040, 720], [1440, 900], [2400, 1300]] as const)
     const runtimes = [
       agent("claude-acp", "Claude Code"),
       agent("codex-acp", "Codex"),
-      ...Array.from({ length: 44 }, (_, at) => agent(`other-${at}`, `Other agent ${at}`, { isolated: false, state: "cli-missing", cliPath: null })),
+      ...Array.from({ length: 44 }, (_, at) => agent(`other-${at}`, `Other agent ${at}`, { state: "cli-missing", cliPath: null })),
     ];
     await installDesktopRailRuntime(page, {}, { fast: runtimes, probed: runtimes });
     await mountDesktopVault(page);

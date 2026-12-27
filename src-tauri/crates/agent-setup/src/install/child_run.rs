@@ -1,5 +1,5 @@
-//! One install command run to its end: its whole tree can be ended, by Stop, by the time limit or
-//! by the app's exit, and the last lines of its error stream are kept for the failure.
+//! One install command run to its end: its whole tree can be ended, by the time limit or by the
+//! app's exit, and the last lines of its error stream are kept for the failure.
 
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -30,17 +30,16 @@ pub(crate) enum ChildFailure {
 
 pub(crate) struct Watch<'a> {
     pub limit: Duration,
-    /// How often Stop and the limit are looked at.
+    /// How often the stop and the limit are looked at.
     pub every: Duration,
-    pub stop: Option<&'a AtomicBool>,
+    pub stop: &'a AtomicBool,
     pub on_start: &'a dyn Fn(ProcessKey),
     pub on_line: &'a dyn Fn(&str),
-    pub on_look: &'a dyn Fn(),
 }
 
 impl Watch<'_> {
     fn stopped(&self) -> bool {
-        self.stop.is_some_and(|stop| stop.load(Ordering::SeqCst))
+        self.stop.load(Ordering::SeqCst)
     }
 }
 
@@ -85,7 +84,6 @@ pub(crate) fn run_to_end(mut command: Command, watch: &Watch<'_>) -> Result<(), 
                 ChildFailure::TimedOut
             });
         }
-        (watch.on_look)();
         std::thread::sleep(watch.every);
     };
     if status.success() {

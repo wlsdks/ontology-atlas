@@ -60,7 +60,6 @@ const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string
   { file: 'app_shell/terminal.rs', fn: 'terminal_drawn', because: 'counts down the bytes a page has not drawn' },
   { file: 'app_shell/terminal.rs', fn: 'terminals_list', because: 'reads the terminals held in memory' },
   { file: '../crates/agent-setup/src/runtime.rs', fn: 'acp_install_progress', because: 'reads the last install event kept in memory' },
-  { file: '../crates/agent-hosting/src/acp/session.rs', fn: 'acp_fix_agent_start', because: 'reads the fix start kept with the session in memory' },
   { file: '../crates/agent-setup/src/runtime.rs', fn: 'acp_node_plan', because: 'formats the pinned Node download address' },
   { file: '../crates/agent-setup/src/runtime.rs', fn: 'acp_install_plan', because: 'formats the pinned install command' },
   { file: '../crates/vault-screens/src/open_vault/map_analysis_record.rs', fn: 'widest_mapped_share', because: 'divides the few counts it is given' },

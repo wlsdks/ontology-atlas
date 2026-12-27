@@ -1,8 +1,13 @@
 use super::*;
 
-/// [`super::wait_tree`] on a thread of the test, for a program whose output nobody reads.
-fn wait_tree(child: Child, key: ProcessKey) -> std::io::Result<ExitStatus> {
-    tauri::async_runtime::block_on(super::wait_tree(child, key))
+/// Asks until it ended, as an install does, for a program whose output nobody reads.
+fn wait_tree(mut child: Child, key: ProcessKey) -> std::io::Result<ExitStatus> {
+    loop {
+        if let Some(status) = try_wait_tree(&mut child, key)? {
+            return Ok(status);
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }
 
 /// Reaping is asynchronous.
@@ -418,20 +423,4 @@ fn on_windows_the_program_of_an_ended_agent_can_be_deleted_at_once() {
     terminate_tree(key).expect("the agent's End succeeds");
     crate::isolation::remove_tree(folder.path()).expect("the program's folder goes");
     let _ = child.wait();
-}
-
-#[cfg(unix)]
-#[test]
-fn agents_that_do_not_listen_end_together_and_hold_the_app_no_longer_than_one() {
-    let does_not_listen = "trap '' TERM; echo $$; while :; do sleep 0.05; done";
-    let mut agents: Vec<_> = (0..4).map(|_| stand_in_agent(does_not_listen, 1)).collect();
-    let keys: Vec<_> = agents.iter().map(|(_, key, _)| *key).collect();
-    let begun = std::time::Instant::now();
-    terminate_trees(&keys);
-    let took = begun.elapsed();
-    for (agent, key, started) in &mut agents {
-        let _ = agent.wait();
-        assert!(all_gone(*key, started), "an agent outlived the app");
-    }
-    assert!(took < GRACEFUL_EXIT_WAIT * 2, "four agents took {took:?}");
 }

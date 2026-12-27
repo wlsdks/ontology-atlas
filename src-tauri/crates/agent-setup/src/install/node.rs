@@ -4,7 +4,7 @@
 
 pub(crate) mod older;
 
-use std::collections::HashMap;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -13,8 +13,8 @@ use std::time::Duration;
 
 use super::child_run::ChildFailure;
 use super::cli::System;
-use super::disk;
 use super::failure::{InstallError, Reason, Server};
+use machine_calls::disk::free_space;
 
 /// Change the hash and file names with the version; contract tests catch a mismatch.
 pub(crate) const MANAGED_NODE_VERSION: &str = "v24.22.1";
@@ -150,26 +150,10 @@ pub(crate) fn file_sha256_matches(path: &Path, expected: &str) -> Result<bool, S
 /// screen draws no fake percentage.
 pub(crate) type NodeProgress<'a> = &'a dyn Fn(&'static str, Option<u64>, Option<u64>);
 
-/// How an install of Node.js ended well.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum NodeInstall {
-    /// This run put it here, and may take it away again.
-    Added,
-    /// It was here, or another run finished it while this one waited.
-    Found,
-}
-
-/// One Node.js folder of Atlas's own, shared by every install that needs it.
-#[derive(Default)]
-struct Shared {
-    busy: bool,
-    /// Something besides the run that added it uses it, so that run may not take it away.
-    relied_on: bool,
-}
-
-static SHARED: Mutex<Option<HashMap<PathBuf, Shared>>> = Mutex::new(None);
+/// The Node.js folders of Atlas's own that a run writes now.
+static BUSY: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
 static TURN_ENDED: Condvar = Condvar::new();
-/// How often a run that waits for its turn looks at Stop.
+/// How often a run that waits for its turn looks at its stop.
 const TURN_POLL: Duration = Duration::from_millis(100);
 
 /// The one run that may write a Node.js folder. Ends when dropped, a panic included.
@@ -177,54 +161,28 @@ struct Turn(PathBuf);
 
 impl Turn {
     fn take(root: PathBuf, stop: &AtomicBool) -> Result<Self, InstallError> {
-        let mut shared = SHARED.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut busy = BUSY.lock().unwrap_or_else(PoisonError::into_inner);
         loop {
             if stop.load(Ordering::SeqCst) {
                 return Err(Reason::Stopped.into());
             }
-            let folder = shared
-                .get_or_insert_default()
-                .entry(root.clone())
-                .or_default();
-            if !folder.busy {
-                folder.busy = true;
+            if busy.insert(root.clone()) {
                 return Ok(Self(root));
             }
-            shared = TURN_ENDED
-                .wait_timeout(shared, TURN_POLL)
+            busy = TURN_ENDED
+                .wait_timeout(busy, TURN_POLL)
                 .unwrap_or_else(PoisonError::into_inner)
                 .0;
         }
-    }
-
-    fn with_folder<T>(&self, act: impl FnOnce(&mut Shared) -> T) -> T {
-        let mut shared = SHARED.lock().unwrap_or_else(PoisonError::into_inner);
-        act(shared
-            .get_or_insert_default()
-            .entry(self.0.clone())
-            .or_default())
     }
 }
 
 impl Drop for Turn {
     fn drop(&mut self) {
-        self.with_folder(|folder| folder.busy = false);
-        TURN_ENDED.notify_all();
-    }
-}
-
-/// Another agent's install or chat starts `program`. When that is Atlas's own Node.js, an install
-/// that added it and then fails leaves it here.
-pub(crate) fn rely_on(app_data_dir: &Path, program: &Path) {
-    let root = managed_node_root(app_data_dir);
-    if program.starts_with(&root) {
-        SHARED
-            .lock()
+        BUSY.lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .get_or_insert_default()
-            .entry(root)
-            .or_default()
-            .relied_on = true;
+            .remove(&self.0);
+        TURN_ENDED.notify_all();
     }
 }
 
@@ -234,7 +192,7 @@ pub(crate) fn ensure_managed_node(
     run: NodeRun<'_>,
     stop: &AtomicBool,
     report: NodeProgress<'_>,
-) -> Result<NodeInstall, InstallError> {
+) -> Result<(), InstallError> {
     let artifact = MANAGED_NODE.ok_or(Reason::Unsupported)?;
     let fetch = |url: &str, dest: &Path, stop: &AtomicBool| {
         download_with_progress(url, dest, artifact.bytes, DOWNLOAD_LIMIT, stop, report)
@@ -247,7 +205,6 @@ pub(crate) fn archive_path(app_data_dir: &Path, artifact: &ManagedNodeArtifact) 
     managed_node_root(app_data_dir).join(artifact.filename)
 }
 
-/// The one extract command: the setup sheet shows it and `install_node` runs it.
 pub(crate) fn extract_command(archive: &Path, into: &Path) -> Command {
     #[cfg(windows)]
     {
@@ -283,11 +240,10 @@ pub(crate) fn install_node(
     run: NodeRun<'_>,
     stop: &AtomicBool,
     report: NodeProgress<'_>,
-) -> Result<NodeInstall, InstallError> {
-    let turn = Turn::take(managed_node_root(app_data_dir), stop)?;
+) -> Result<(), InstallError> {
+    let _turn = Turn::take(managed_node_root(app_data_dir), stop)?;
     if managed_node_present_for(app_data_dir, artifact) {
-        turn.with_folder(|folder| folder.relied_on = true);
-        return Ok(NodeInstall::Found);
+        return Ok(());
     }
     let mut undo = Undo {
         armed: true,
@@ -295,8 +251,7 @@ pub(crate) fn install_node(
     };
     install_node_steps(app_data_dir, artifact, fetch, run, stop, report)?;
     undo.armed = false;
-    turn.with_folder(|folder| folder.relied_on = false);
-    Ok(NodeInstall::Added)
+    Ok(())
 }
 
 /// Runs its closure when a run ends early, a panic included.
@@ -347,7 +302,7 @@ fn install_node_steps(
 
     report("extracting", None, None);
     run(extract_command(&archive, &root))
-        .map_err(|failure| unpack_error(failure, disk::volume(&root).map(|volume| volume.free)))?;
+        .map_err(|failure| unpack_error(failure, free_space(&root).ok()))?;
     let _ = std::fs::remove_file(&archive);
     go_on()?;
 
@@ -369,7 +324,7 @@ fn install_node_steps(
 
 /// The unpacked Node folder, measured 2026-12-20 for v24.22.1 on darwin-arm64 (`du -sk`); the
 /// other platforms' archives are within a few MB of it.
-pub(crate) const NODE_UNPACKED_BYTES: u64 = 209_072_128;
+const NODE_UNPACKED_BYTES: u64 = 209_072_128;
 
 /// `tar` has no code for a full disk, so the room left says it: it stopped with less than the
 /// unpacked files need still free.
@@ -400,17 +355,6 @@ fn remove_node_files(app_data_dir: &Path, artifact: &ManagedNodeArtifact) {
     // `remove_dir` refuses a folder that holds anything, an older version included.
     let _ = std::fs::remove_dir(root.join(MANAGED_NODE_VERSION));
     let _ = std::fs::remove_dir(&root);
-}
-
-/// Takes away the Node.js a run added, once that run has failed, unless something else has come
-/// to use it since.
-pub(crate) fn undo_node_install(app_data_dir: &Path, artifact: &ManagedNodeArtifact) {
-    let Ok(turn) = Turn::take(managed_node_root(app_data_dir), &AtomicBool::new(false)) else {
-        return;
-    };
-    if !turn.with_folder(|folder| folder.relied_on) {
-        remove_node_files(app_data_dir, artifact);
-    }
 }
 
 /// The whole step's limit.

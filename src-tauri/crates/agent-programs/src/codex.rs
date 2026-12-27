@@ -30,7 +30,7 @@ use agent_talk::{FirstQuestion, Heard, SaidAt, SessionName, Step, Wanted};
 use serde_json::{Map, Value, json};
 
 use crate::shell_word::ShellWord;
-use crate::{ModeNews, OpensIn, Program, RunningTurn, SignsIn};
+use crate::{ModeNews, OpensIn, Program, RunningTurn};
 
 const COMMAND: &str = "codex";
 const WORD: ShellWord = ShellWord {
@@ -46,8 +46,7 @@ pub(crate) const PROGRAM: Program = Program {
     name: "Codex",
     provider: "OpenAI",
     command: COMMAND,
-    // It reads the terminal's own file through a link, so only its sign-in there helps.
-    signs_in: SignsIn::InATerminal("codex login"),
+    sign_in_command: Some("codex login"),
     settings_make_it_ask: false,
     reads_servers_from: Some("codex-config"),
     asking_mode: "read-only",

@@ -22,7 +22,6 @@
   "destinations": {
     "your-runner-address": "입력한 로컬 모델 서버 주소",
     "npm-registry": "npm 패키지 저장소",
-    "python-package-index": "파이썬 패키지 저장소(PyPI)",
     "your-connector-urls": "이 폴더의 MCP 서버(주소 또는 이 컴퓨터의 프로그램)",
     "your-git-remote": "Git 원격 저장소",
     "your-coding-tool-provider": "코딩 에이전트의 제공자"
@@ -34,7 +33,6 @@
     "local-runner": "로컬 모델 서버",
     "jev": "외부 모델 리뷰",
     "tool-downloads": "코딩 에이전트 설치",
-    "adapter-packages": "에이전트 연결 도구 받기",
     "connectors": "MCP 서버",
     "git-remote": "Git 푸시·풀·원격 확인",
     "coding-tools": "코딩 에이전트",

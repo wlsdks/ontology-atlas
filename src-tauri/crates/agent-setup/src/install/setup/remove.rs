@@ -2,11 +2,11 @@
 //! and the Node runtime. Everything lies under the app's data folder or in its own keychain item; a
 //! Claude Code the person installed, and its terminal sign-in, are elsewhere and are never touched.
 
-use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use crate::detection::command_lookup::{FsProbe, candidate_bin_dirs, resolve_command};
+use super::ProgramSearch;
+use crate::detection::command_lookup::{candidate_bin_dirs, resolve_command};
 use crate::install::node::older::Stays;
 use crate::install::{cli, node};
 use crate::listed_agents::{Launch, listed_agent, listed_agents};
@@ -33,21 +33,19 @@ fn left(path: &Path, err: &std::io::Error) -> Why {
 /// Deletes the app-owned copies for `runtime_id`, the sign-in first: while that may still be stored,
 /// nothing else goes. A part already gone is not an error. Answers why Node.js stayed. The caller holds
 /// the runtime's installs, conversations and sign-in.
-pub fn remove_setup(
+pub(crate) fn remove_setup(
     runtime_id: &str,
-    home: Option<&Path>,
-    path_env: Option<&OsStr>,
-    app_data: &Path,
-    probe: &FsProbe<'_>,
+    search: &ProgramSearch<'_>,
     keychain_limit: Duration,
 ) -> Result<Option<NodeKept>, Why> {
-    if !agent_programs::signs_in_atlas(runtime_id) {
+    if !crate::isolation::atlas_kept_a_sign_in(runtime_id) {
         return Err(Why::Unsupported);
     }
+    let app_data = search.app_data;
     crate::isolation::clear_app_folder(runtime_id, app_data, keychain_limit)?;
     remove_cli(runtime_id, app_data)?;
     let in_use = remove_older_node(app_data)?;
-    if let Some(runtime_id) = agent_node_serves(runtime_id, home, path_env, app_data, probe) {
+    if let Some(runtime_id) = agent_node_serves(runtime_id, search) {
         return Ok(Some(NodeKept::AnotherAgent { runtime_id }));
     }
     if in_use {
@@ -139,22 +137,16 @@ fn remove_folder(folder: &Path) -> Result<(), Why> {
 /// Another agent that runs on Atlas's Node.js: its package is in Atlas's npm folder, or
 /// it starts through npx, its program is here and this computer has no other Node.js. An agent
 /// whose program is not known cannot be told to be here, so it does not count.
-pub(crate) fn agent_node_serves(
-    runtime_id: &str,
-    home: Option<&Path>,
-    path_env: Option<&OsStr>,
-    app_data: &Path,
-    probe: &FsProbe<'_>,
-) -> Option<String> {
-    let prefix = cli::managed_cli_prefix(app_data);
+pub(crate) fn agent_node_serves(runtime_id: &str, search: &ProgramSearch<'_>) -> Option<String> {
+    let prefix = cli::managed_cli_prefix(search.app_data);
     if let Some(package) = another_package(&prefix, package_name(runtime_id).unwrap_or_default()) {
         let agent = listed_agents()
             .iter()
             .find(|agent| package_name(&agent.id) == Some(package.as_str()));
         return Some(agent.map_or(package, |agent| agent.id.clone()));
     }
-    let dirs = candidate_bin_dirs(home, path_env, probe, None, None);
-    let found = |name: &str| resolve_command(name, &dirs, probe).is_some();
+    let dirs = candidate_bin_dirs(search.home, search.path_env, search.disk, None, None);
+    let found = |name: &str| resolve_command(name, &dirs, search.disk).is_some();
     if found("node") && found("npx") {
         return None;
     }

@@ -570,7 +570,7 @@ describe('focused check suggestions', () => {
       'src-tauri/crates/confined-files/src/source_probes.rs',
       'src-tauri/crates/mcp-server/tests/vault_integrity.rs',
       'src-tauri/crates/vault-index/src/lib.rs',
-      'src-tauri/crates/agent-hosting/src/acp/session.rs',
+      'src-tauri/crates/agent-setup/src/runtime.rs',
       'src-tauri/build.rs',
       'src-tauri/app_manifest.rs',
       'src-tauri/Cargo.lock',

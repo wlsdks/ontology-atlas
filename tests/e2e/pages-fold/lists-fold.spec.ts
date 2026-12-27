@@ -49,8 +49,8 @@ const answerAccounts = (page: Page) => answerCommands(page, {
   agent_sign_in: { is: "program", path: "/bin/claude", version: "2.1.358", signIn: { is: "signedIn", address: "sam@home.example" }, before: null, sameAs: null },
 });
 const agentCli = (id: string, label: string, extra: Record<string, unknown> = {}) => ({
-  id, label, description: "A local agent", verified: true, isolated: true, icon: null, brandInk: null, website: "https://example.com", license: null, launchKind: "npx",
-  cliPath: `/fixture/bin/${id}`, adapterPath: null, adapterPackage: null, state: "ready", ...extra,
+  id, label, description: "A local agent", verified: true, icon: null, brandInk: null, website: "https://example.com", license: null, 
+  cliPath: `/fixture/bin/${id}`, state: "ready", ...extra,
 });
 
 test("the Harness keeps the file that is read, and its files are one press away", async ({ page }) => {
@@ -173,7 +173,7 @@ test("the MCP tab keeps the agent's file and its press", async ({ page }) => {
 });
 
 for (const locale of ["en", "ja"]) test(`the Agents tab keeps every account's figures and its tabs in reach (${locale})`, async ({ page }) => {
-  const runtimes = [agentCli("claude-acp", "Claude Code"), agentCli("codex-acp", "Codex"), agentCli("other", "Other agent", { isolated: false, state: "cli-missing", cliPath: null })];
+  const runtimes = [agentCli("claude-acp", "Claude Code"), agentCli("codex-acp", "Codex"), agentCli("other", "Other agent", { state: "cli-missing", cliPath: null })];
   await installDesktopRailRuntime(page, {}, { fast: runtimes, probed: runtimes });
   await answerAccounts(page);
   await mountDesktopVault(page, locale);

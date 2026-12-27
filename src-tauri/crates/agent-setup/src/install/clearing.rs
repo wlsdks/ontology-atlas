@@ -7,18 +7,15 @@
 )]
 
 use std::path::{Component, Path, PathBuf};
-use std::time::Duration;
 
 use tauri::Manager;
 
-use crate::doctor;
-use crate::install::adapter::AdapterFetches;
-use crate::install::setup::commands::{agent_folder, home_dir, with_real_probe};
+use crate::install::setup::commands::app_data_dir;
 use crate::install::setup::jobs::SetupJobs;
 use crate::install::setup::remove::{NodeKept, remove_setup};
+use crate::install::setup::with_programs_here;
 use crate::isolation::{self, PASSWORD_DIALOG_TIME};
-use crate::not_cleared::{KeptBy, Why};
-use crate::runtime::doctor_context;
+use crate::not_cleared::Why;
 
 /// The conversations that run on an agent program. They stand above this crate, so the app hands them
 /// over as [`ChatsOfTheApp`].
@@ -86,7 +83,6 @@ pub struct Removed {
 struct Users<'a> {
     chats: &'a dyn Chats,
     setups: &'a SetupJobs,
-    fetches: &'a AdapterFetches,
 }
 
 impl<'a> Users<'a> {
@@ -94,34 +90,22 @@ impl<'a> Users<'a> {
         Self {
             chats,
             setups: app.state::<SetupJobs>().inner(),
-            fetches: app.state::<AdapterFetches>().inner(),
         }
     }
 }
 
-/// The longest a press waits for `claude` to finish an answer about the sign-in it deletes.
-const QUESTION_WAIT: Duration = Duration::from_secs(20);
-
-/// Runs `clear` with no install, no conversation and no browser sign-in of `runtime_id` alive, none
-/// starting, and nothing bringing its sign-in back. Installs are held first, conversations second,
-/// the sign-in last; every other caller takes them in that order too. Answers what `clear` did and
-/// whether open conversations ended.
+/// Runs `clear` with no install and no conversation of `runtime_id` alive, and none starting. Installs
+/// are held first, conversations second, the sign-in last; every other caller takes them in that order
+/// too. Answers what `clear` did and whether open conversations ended.
 fn once_nothing_runs<T>(
     users: Users<'_>,
     runtime_id: &str,
-    config_dir: &Path,
     clear: impl FnOnce() -> Result<T, Why>,
 ) -> Result<(T, bool), NotCleared> {
     let _no_install = users
         .setups
         .hold_for_removal()
         .map_err(|runtime_id| Why::Installing { runtime_id })?;
-    let _no_fetch = users
-        .fetches
-        .hold_for_removal(runtime_id)
-        .ok_or_else(|| Why::Installing {
-            runtime_id: runtime_id.to_string(),
-        })?;
     let mut hold = users
         .chats
         .hold_for_removal(runtime_id)
@@ -133,86 +117,45 @@ fn once_nothing_runs<T>(
     hold.end_idle_chats()
         .map_err(|detail| after(Why::ChatStillRunning { detail }))?;
     let _login = isolation::hold_login(runtime_id);
-    isolation::stop_sign_in_for(config_dir).map_err(|isolation::StillRunning| {
-        after(Why::SignInKept {
-            by: KeptBy::Browser,
-            detail: "sign-in-still-running".to_string(),
-        })
-    })?;
-    // Nothing may end a question, so a deletion waits for it.
-    let _no_questions =
-        isolation::hold_questions(config_dir, QUESTION_WAIT).map_err(|isolation::StillAsked| {
-            after(Why::SignInKept {
-                by: KeptBy::File,
-                detail: "sign-in-question-still-running".to_string(),
-            })
-        })?;
     clear().map(|done| (done, chats_ended)).map_err(after)
 }
 
-/// Returns the re-verified value, never a bare claim. As Remove, refused while the agent works, and
-/// ends its idle conversations.
+/// Deletes the sign-in and the settings of Atlas's own folder for this agent, never its past chats. As
+/// Remove, refused while the agent works, and ends its idle conversations.
 #[tauri::command(async)]
 pub fn acp_reset_connection(
     app: tauri::AppHandle,
     runtime_id: String,
-) -> Result<Vec<doctor::AcpCheck>, NotCleared> {
+) -> Result<Removed, NotCleared> {
     actor_kit::blocking::in_place(|| {
-        let failed = |detail| Why::Failed { detail };
-        let ctx = doctor_context(&app, &runtime_id).map_err(failed)?;
-        let chats_ended = match isolation::isolation_for(&runtime_id) {
-            Some(spec) => {
-                let chats = ChatsOfTheApp::find(&app);
-                let ((), chats_ended) = once_nothing_runs(
-                    Users::of(&app, chats.as_ref()),
-                    &runtime_id,
-                    &spec.dir(&ctx.app_data_dir),
-                    || doctor::reset_connection(&ctx.borrow(), PASSWORD_DIALOG_TIME),
-                )?;
-                chats_ended
-            }
-            // Atlas made nothing for this agent, so nothing is deleted and nothing has to end.
-            None => false,
-        };
-        let after = doctor_context(&app, &runtime_id).map_err(|detail| NotCleared {
-            why: failed(detail),
+        let app_data = app_data_dir(&app).map_err(|detail| Why::Failed { detail })?;
+        let chats = ChatsOfTheApp::find(&app);
+        let ((), chats_ended) =
+            once_nothing_runs(Users::of(&app, chats.as_ref()), &runtime_id, || {
+                isolation::clear_app_folder(&runtime_id, &app_data, PASSWORD_DIALOG_TIME)?;
+                Ok(())
+            })?;
+        Ok(Removed {
+            node_kept: None,
             chats_ended,
-        })?;
-        Ok(doctor::diagnose(&after.borrow()))
+        })
     })
 }
 
 /// Deletes what Atlas installed and the app folder's sign-in, never a program the person
 /// installed. Refused while an Install runs or a conversation of this agent is not idle; ends idle
-/// ones, and a sign-in still waiting on the browser, before the first deletion.
+/// ones before the first deletion.
 #[tauri::command(async)]
 pub fn acp_setup_remove(app: tauri::AppHandle, runtime_id: String) -> Result<Removed, NotCleared> {
     actor_kit::blocking::in_place(|| {
-        let app_data = app.path().app_data_dir().map_err(|err| Why::Failed {
-            detail: format!("app-data-dir-unavailable:{err}"),
-        })?;
-        let (home, path_env) = (home_dir(), std::env::var_os("PATH"));
+        let app_data = app_data_dir(&app).map_err(|detail| Why::Failed { detail })?;
         let chats = ChatsOfTheApp::find(&app);
-        let (node_kept, chats_ended) = once_nothing_runs(
-            Users::of(&app, chats.as_ref()),
-            &runtime_id,
-            &agent_folder(&app_data, &runtime_id),
-            || {
-                with_real_probe(home.as_deref(), path_env.as_deref(), &app_data, |probe| {
-                    remove_setup(
-                        &runtime_id,
-                        home.as_deref(),
-                        path_env.as_deref(),
-                        &app_data,
-                        probe,
-                        PASSWORD_DIALOG_TIME,
-                    )
+        let (node_kept, chats_ended) =
+            once_nothing_runs(Users::of(&app, chats.as_ref()), &runtime_id, || {
+                with_programs_here(&app_data, |computer| {
+                    remove_setup(&runtime_id, computer, PASSWORD_DIALOG_TIME)
                 })
-            },
-        )?;
-        if let Some(jobs) = app.try_state::<SetupJobs>() {
-            jobs.forget_failure(&runtime_id);
-        }
+            })?;
         Ok(Removed {
             node_kept,
             chats_ended,

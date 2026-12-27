@@ -51,12 +51,8 @@ export function dayOneRuntimes(): unknown[] {
     verified: agent.verified,
     icon: agent.icon,
     brandInk: agent.brandInk,
-    launchKind: agent.launch?.kind ?? "npx",
     // Nothing installed: every row is the state a person can act on by installing it.
     state: "cli-missing",
     cliPath: null,
-    adapterPath: null,
-    adapterPackage: null,
-    isolated: false,
   }));
 }

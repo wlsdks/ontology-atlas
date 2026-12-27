@@ -33,22 +33,12 @@ beforeEach(() => {
 });
 
 describe('install notice badge', () => {
-  it('does not count the adapter download the chat panel reports itself', async () => {
-    const { result } = renderHook(() => useInstallNotice(false));
-    await act(async () => {
-      await Promise.resolve();
-    });
-    act(() => emit?.({ ...progress('claude-acp', 'done'), job: 'adapter' }));
-    act(() => emit?.({ ...progress('codex-acp', 'failed'), job: 'adapter' }));
-    expect(result.current.count).toBe(0);
-  });
-
   it('does not count an install that is still running', async () => {
     const { result } = renderHook(() => useInstallNotice(false));
     await act(async () => {
       await Promise.resolve();
     });
-    for (const stage of ['downloading', 'extracting', 'installing', 'verifying-install']) {
+    for (const stage of ['downloading', 'extracting', 'installing']) {
       act(() => emit?.(progress('claude-acp', stage)));
     }
     expect(result.current.count).toBe(0);

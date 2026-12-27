@@ -5,8 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
 use super::{
-    MANAGED_NODE_VERSION, ManagedNodeArtifact, Turn, bin_dir_of, managed_node_program,
-    managed_node_root, node_present_at,
+    MANAGED_NODE_VERSION, ManagedNodeArtifact, Turn, managed_node_program, managed_node_root,
 };
 use crate::install::cli::NodeVersion;
 #[cfg(unix)]
@@ -30,13 +29,6 @@ pub(crate) fn older_copies(app_data_dir: &Path) -> Vec<PathBuf> {
             .map(|entry| entry.path())
             .collect()
     })
-}
-
-/// A complete older copy. It never counts as installed: the pin moves for security releases.
-pub(crate) fn older_copy_present(app_data_dir: &Path, artifact: &ManagedNodeArtifact) -> bool {
-    older_copies(app_data_dir)
-        .iter()
-        .any(|copy| node_present_at(&bin_dir_of(&copy.join(artifact.platform))))
 }
 
 /// Deletes the older copies once the pinned one is in place and answers.
@@ -103,7 +95,7 @@ fn a_program_runs_from(copy: &Path) -> bool {
     std::fs::read_dir(copy).map_or(true, |platforms| {
         platforms
             .flatten()
-            .map(|platform| bin_dir_of(&platform.path()).join(super::NODE_FILE))
+            .map(|platform| super::bin_dir_of(&platform.path()).join(super::NODE_FILE))
             .filter(|node| node.exists())
             .any(|node| std::fs::OpenOptions::new().write(true).open(node).is_err())
     })
@@ -113,7 +105,7 @@ fn a_program_runs_from(copy: &Path) -> bool {
 #[cfg(unix)]
 mod tests {
     use super::*;
-    use crate::install::node::{MANAGED_NODE, NODE_FILE, managed_node_bin_dir_for};
+    use crate::install::node::{MANAGED_NODE, NODE_FILE, bin_dir_of, managed_node_bin_dir_for};
     use crate::test_folder::TestFolder;
 
     /// Atlas's Node.js folder with an older copy, its archive, and a newer copy.

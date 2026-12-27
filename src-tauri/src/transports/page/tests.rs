@@ -16,7 +16,6 @@ use tauri::test::MockRuntime;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use super::{PageTransport, catalogue_of};
-use crate::acp::session::AcpSessions;
 
 pub(crate) mod acts;
 mod streams;
@@ -263,7 +262,6 @@ impl Page {
                 true
             })
             .invoke_handler(handler)
-            .manage(AcpSessions::default())
             .manage(started_work::StartedWork::new(
                 crate::STARTED_WORK,
                 terminal_host::Terminals::default(),

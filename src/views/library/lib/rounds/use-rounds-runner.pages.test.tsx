@@ -62,7 +62,7 @@ vi.mock('@/features/library', async () => ({
 }));
 vi.mock('@/features/mcp-connectors', () => ({ readVaultConnectors: async () => ({ connectors: [{ name: 'confluence' }, { name: 'tracker' }], allowedHere: () => true }) }));
 vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
-  detectAcpRuntimes: vi.fn(async () => [{ id: 'claude-acp', label: 'Claude', state: 'ready', verified: true, isolated: true }]),
+  detectAcpRuntimes: vi.fn(async () => [{ id: 'claude-acp', label: 'Claude', state: 'ready', verified: true }]),
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
   readTauriVaultText: async (_root: string, path: string) => {
