@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use super::*;
-use crate::{HeldBack, VaultWriter};
+use crate::{HeldBack, VaultWriter, WhyCannotTell};
 
 struct WritesNothing;
 
@@ -509,4 +509,46 @@ fn a_file_with_a_second_name_is_named_and_not_copied() {
             .iter()
             .any(|bytes| bytes.windows(12).any(|part| part == b"hidden words"))
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_look_in_the_middle_of_a_longer_write_keeps_the_earlier_copy() {
+    let place = Place::new();
+    place.put("t.csv", b"before");
+    let store = place.store();
+    let turn = store.begin_turn("one", false).unwrap().turn_id;
+    store
+        .copy_before_a_write("one", &turn, &names(&["t.csv"]), |_| false)
+        .unwrap();
+    let busy = place.vault.join("t.csv");
+    place.put("t.csv", b"half");
+    crate::vault_scan::KEEPS_CHANGING
+        .lock()
+        .unwrap()
+        .insert(busy.clone());
+    let looked = store.close_group("one", &turn, false, AgentWindow::Unknown);
+    crate::vault_scan::KEEPS_CHANGING
+        .lock()
+        .unwrap()
+        .remove(&busy);
+    assert_eq!(looked.unwrap(), 0);
+    place.put("t.csv", b"half and the rest");
+    store
+        .end_turn("one", &turn, false, AgentWindow::Unknown)
+        .unwrap();
+    assert_eq!(listed(&store, "one"), (names(&["t.csv"]), names(&[])));
+    let undone = store.undo("one", None, &WritesThrough(place.vault));
+    assert_eq!(undone.unwrap().restored.len(), 1);
+    assert_eq!(fs::read(&busy).unwrap(), b"before");
+}
+
+#[test]
+fn a_file_of_which_no_copy_was_made_says_so_as_its_reason() {
+    let place = Place::new();
+    place.put("large.csv", &[b'b'; 101]);
+    let store = place.store().with_bounds(100, 10_000);
+    turn(&place, &store, "one", &[("large.csv", b"y")]);
+    let doubt = &store.changes("one").unwrap().cannot_tell[0];
+    assert_eq!(doubt.why, Some(WhyCannotTell::NotCopied));
 }
