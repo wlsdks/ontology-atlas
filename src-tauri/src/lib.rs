@@ -447,6 +447,10 @@ fn register_operations<R: tauri::Runtime>(
         catalogue,
         &compositions::opens_with_mac::reads::Reads::of(login_opening),
     );
+    compositions::new_tasks::operations::register(
+        catalogue,
+        app.state::<started_work::StartedWork>().inner(),
+    );
 }
 
 #[cfg(target_os = "macos")]
@@ -844,8 +848,9 @@ pub fn run() {
                 app.state::<app_shell::projects_folder::ProjectsFolder>()
                     .desk()
                     .keep_in(&store);
-                app.state::<started_work::StartedWork>()
-                    .keep_in(&store.join("started-work"));
+                let work = app.state::<started_work::StartedWork>();
+                work.keep_in(&store.join("started-work"));
+                work.keep_settings_in(&store);
                 let launched = app_shell::webview_verify::launch_folders();
                 let app_data = store.clone();
                 let launching = app.handle().clone();
@@ -953,6 +958,8 @@ pub fn run() {
             app_shell::covered_window::window_covered,
             app_shell::quit::quit_words_held,
             app_shell::quit::quit_question_answered,
+            app_shell::new_task_place::new_task_place_pick,
+            app_shell::new_task_place::new_task_settings_show_file,
             app_shell::opens_with_mac::opens_with_mac_set,
             app_shell::update_offer::update_required_system_version,
             app_shell::update_install::update_install_target,

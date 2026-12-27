@@ -203,4 +203,35 @@ describe("SegmentedControl chips variant", () => {
     );
     expect(screen.getAllByRole("radio")[0]).toHaveAttribute("title", "가나다");
   });
+
+  it("tells a press on the chosen option apart from a change", () => {
+    const onChange = vi.fn();
+    const onChosenAgain = vi.fn();
+    render(
+      <SegmentedControl ariaLabel="place" value="b" options={[{ value: "a", label: "A" }, { value: "b", label: "B" }]} onChange={onChange} onChosenAgain={onChosenAgain} />,
+    );
+    const [a, b] = screen.getAllByRole("radio");
+    fireEvent.click(b!);
+    fireEvent.keyDown(b!, { key: " " });
+    expect(onChosenAgain.mock.calls).toEqual([["b"], ["b"]]);
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(a!);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("a");
+    expect(onChosenAgain).toHaveBeenCalledTimes(2);
+  });
+
+  it("takes no press while disabled, and still says why where the focus lands", () => {
+    const onChange = vi.fn();
+    render(
+      <>
+        <p id="why">The file cannot be read.</p>
+        <SegmentedControl ariaLabel="place" ariaDescribedby="why" disabled value="b" options={[{ value: "a", label: "A" }, { value: "b", label: "B" }]} onChange={onChange} onChosenAgain={onChange} />
+      </>,
+    );
+    screen.getAllByRole("radio").forEach((radio) => fireEvent.click(radio));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("radiogroup")).toHaveAccessibleDescription("The file cannot be read.");
+    expect(screen.getByRole("radiogroup")).not.toHaveAttribute("aria-busy");
+    expect(screen.getAllByRole("radio")[1]).toHaveAttribute("tabindex", "0");
+  });
 });

@@ -598,7 +598,7 @@
     "new": "新任务",
     "ask": "要做什么？",
     "start": "开始",
-    "startIn": "在 {project} 中开始",
+    "startIn": "在 <project>{name}</project> 中开始",
     "whichProject": "在哪个项目中进行？",
     "pickProject": "请选择项目",
     "newBranch": "新分支",
@@ -673,6 +673,8 @@
     },
     "leftBefore": "之前尝试开始这项工作时创建的内容没能全部清除。留下的内容在下面。",
     "fail": {
+      "noRepository": "找不到这个任务的仓库。它可能已被移动，或磁盘未连接。回到原来的位置后即可继续。",
+      "folderMoved": "这个任务的文件夹现在位于 {folder}。把它移回原来的位置后即可继续。",
       "noCommit": "这个仓库还没有提交。请先创建第一个提交再开始。",
       "folder": "无法创建文件夹，没有留下任何东西。Git 给出的原因在下面。",
       "leftover": "工作没有开始，已创建的部分也没能全部清除。留下的内容在下面。",
@@ -905,14 +907,13 @@
     },
     "askReport": "附加一句，请它在结束时报告没有做和没有检查的事",
     "keep": {
-      "prefix": "在 {project} 中继续使用 {prefix}",
-      "done": "将在 {project} 中继续使用",
+      "prefix": "在 <project>{name}</project> 中继续使用 <prefix>{text}</prefix>",
+      "notKept": "未能为 {project} 保存。这次任务仍按这里显示的内容开始。",
+        "donePrefix": "将在 <project>{name}</project> 中继续使用 <prefix>{text}</prefix>",
+        "done": "将在 <project>{name}</project> 中继续使用",
       "undo": "撤销",
       "open": "在设置中查看",
-      "otherBranch": "其他分支",
-      "otherFolder": "其他文件夹",
-      "baseGone": "这个仓库里已没有 {branch}，因此这次从 {base} 开始。",
-      "placeGone": "现在无法在 {folder} 中新建文件夹。请选择其他文件夹后再开始。"
+      "otherBranch": "其他分支"
     }
   },
   "conversation": {

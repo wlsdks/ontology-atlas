@@ -34,6 +34,10 @@ const VALUES: Record<string, readonly unknown[]> = {
   'workshop-read-names': [true, false],
   'workshop-read-pulse': [true, false],
   'workshop-read-load': [true, false],
+  'new-task-starting-point': ['develop'],
+  'new-task-prefix': ['fix/'],
+  'new-task-place': ['/Users/me/trees'],
+  'new-task-report': [true, false],
   'compile-brain': ['agent', 'local'],
   'frame-meter': [true, false],
   'update-auto': ['on', 'off'],
@@ -49,6 +53,8 @@ describe('settings value names', () => {
       for (const value of [entry.preference!.value!.fallback, ...VALUES[entry.id]!]) {
         const name = entry.valueName!(value);
         expect(name, `${entry.id} names ${String(value)}`).not.toBeNull();
+        // What a person typed or picked is its own name.
+        if ('text' in name!) continue;
         expect(hasKey(en as unknown as Catalog, name!.key), `en ${name!.key}`).toBe(true);
         expect(hasKey(ko as unknown as Catalog, name!.key), `ko ${name!.key}`).toBe(true);
       }

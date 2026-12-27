@@ -1,3 +1,4 @@
+import type { ChosenPlace, ChosenStart } from '@/shared/contract/new-tasks';
 import { sleep } from '@/shared/lib/scheduling/sleep';
 import type { LostLine, StartedTask, StartedWorkLink, StartedWorkRefusal, StartPreview, StartRequest, TaskTerminal, TerminalSize, Told } from '@/shared/lib/started-work/started-work-link';
 
@@ -45,9 +46,15 @@ export interface StartBox {
   project: string | null;
   /** The branch the person typed; `null` takes the one shown. */
   branch: string | null;
+  /** Where this task alone begins; `null` takes what the project keeps. */
+  startsFrom: ChosenStart | null;
+  /** Where this task's folder alone goes, and that folder where it was picked; `null` takes what the project keeps. */
+  place: { to: ChosenPlace; folder: string | null } | null;
   areOptionsOpen: boolean;
   /** What Start would do with `text` and `branch`; the last answer while a newer one is asked for. */
   preview: StartPreview | null;
+  /** The branch the text gives, while the folder it would go to takes none and `preview` cannot say. */
+  branchElsewhere: string | null;
   /** Pressed, and no row shows it yet. */
   isStarting: boolean;
   /** Why the last press started nothing; it goes when the person writes on. */
@@ -147,7 +154,7 @@ export const agentTerminalOf = ({ terminals }: StartedTask): TaskTerminal | null
 
 /** The box of a new task, or of a failed one with the sentence it was started with. */
 export function boxOf(boxes: DeskState['boxes'], key: string, task?: StartedTask): StartBox {
-  return boxes[key] ?? { id: key, text: task?.unsent ?? '', project: null, branch: null, areOptionsOpen: false, preview: null, isStarting: false, refusal: null };
+  return boxes[key] ?? { id: key, text: task?.unsent ?? '', project: null, branch: null, startsFrom: null, place: null, areOptionsOpen: false, preview: null, branchElsewhere: null, isStarting: false, refusal: null };
 }
 
 /** Whether something of the task would end with it, so that End has something to do: also the question whose account opens. */
@@ -388,7 +395,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     editBox(NEW_TASK, { id, project, text: written.trim() === '' ? text : `${text}\n\n${written}`, refusal });
   }
 
-  const requestOf = ({ text, branch }: StartBox, repositoryPath: string): StartRequest => ({ repositoryPath, message: text, branch, asksReport: asksReport() });
+  const requestOf = ({ text, branch, startsFrom, place }: StartBox, repositoryPath: string): StartRequest => ({ repositoryPath, message: text, branch, asksReport: asksReport(), startsFrom: startsFrom ?? undefined, place: place?.to });
 
   /** The repository each box was last asked about: an answer about another one is not for what the box says now. */
   const askedAbout = new Map<string, string>();
@@ -396,9 +403,11 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   async function previewBox(key: string, repositoryPath: string): Promise<StartPreview> {
     askedAbout.set(key, repositoryPath);
     const asked = boxOf(state.boxes, key, taskOf(key));
-    const preview = await link.preview(requestOf(asked, repositoryPath));
+    const request = requestOf(asked, repositoryPath);
+    const preview = await link.preview(request);
+    const elsewhere = preview.is === 'refused' && preview.why.is === 'placeUnusable' ? await link.preview({ ...request, place: { kind: 'beside' } }) : null;
     const box = boxOf(state.boxes, key, taskOf(key));
-    if (askedAbout.get(key) === repositoryPath && box.id === asked.id && box.text === asked.text && box.branch === asked.branch && box.project === asked.project) editBox(key, { preview });
+    if (askedAbout.get(key) === repositoryPath && box.id === asked.id && box.text === asked.text && box.branch === asked.branch && box.startsFrom === asked.startsFrom && box.place === asked.place && box.project === asked.project) editBox(key, { preview, branchElsewhere: elsewhere?.is === 'would' ? elsewhere.branch : null });
     return preview;
   }
 

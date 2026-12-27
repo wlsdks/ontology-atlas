@@ -3,11 +3,13 @@ import {
   type SettingsScope,
   type SettingsSectionId,
 } from '@/shared/lib/settings/settings-entry';
+import { startsTasks } from '@/shared/lib/started-work/starts-tasks';
 
 export const SETTINGS_SECTIONS: readonly SettingsSectionId[] = [
   'screen',
   'map',
   'workshop',
+  'newTask',
   'library',
   'notify',
   'agents',
@@ -24,6 +26,9 @@ export const SETTINGS_NAV_GROUPS: readonly { scope: SettingsScope; sections: rea
     scope,
     sections: SETTINGS_SECTIONS.filter((section) => SETTINGS_SECTION_SCOPE[section] === scope),
   }));
+
+/** Whether the list shows the section: New task has nothing to set where no task can start. */
+export const isSectionShown = (section: SettingsSectionId): boolean => section !== 'newTask' || startsTasks();
 
 const RETIRED_SECTION: Readonly<Record<string, SettingsSectionId>> = {
   background: 'map',

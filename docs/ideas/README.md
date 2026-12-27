@@ -150,3 +150,8 @@ follows those somebody is waiting for.
 **[Look after CI](look-after-ci.md)** continues it for the checks on GitHub. Next: put one rule into our own
 workflows by hand and close a test pull request, an hour. If GitHub then stops the unneeded runs by itself, Atlas
 only has to propose the rule.
+
+### One more, 2026-12-27
+
+**[Ask an agent by voice](ask-an-agent-by-voice.md)** is wanted by the owner and waits on purpose. It is taken up once
+the on/off control of the Mac hand is in main, because its microphone sits there. Next then: thirty spoken requests, an hour.

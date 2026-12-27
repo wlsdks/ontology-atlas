@@ -32,6 +32,8 @@ export interface SelectOption {
   description?: string;
   /** The id of the `SelectGroup` this option stands under; options of one group are adjacent. */
   group?: string;
+  /** A small dot after the label, and the words it stands for. */
+  marked?: string;
   /** Reachable by arrow so its description can be read, never picked. */
   disabled?: boolean;
 }
@@ -92,6 +94,11 @@ export interface SelectProps {
    * row of icon buttons. The list is the same.
    */
   quiet?: boolean;
+  /**
+   * What the trigger says in place of the value, where the value is read beside it: the trigger is then as
+   * wide as these words and in a quieter ink.
+   */
+  says?: string;
   className?: string;
   id?: string;
   "data-testid"?: string;
@@ -183,6 +190,7 @@ export function Select({
   disabled = false,
   size = "lg",
   quiet = false,
+  says,
   className,
   id,
   "data-testid": dataTestid,
@@ -499,7 +507,15 @@ export function Select({
         </span>
         <span className="min-w-0 flex-1">
           {/* Labels never truncate: a truncated list cannot be chosen from. */}
-          <span className="block whitespace-nowrap">{option.label}</span>
+          <span className="flex items-center gap-2 whitespace-nowrap">
+            {option.label}
+            {option.marked ? (
+              <>
+                <span aria-hidden className="size-1.5 rounded-full bg-[color:var(--color-text-secondary)]" />
+                <span className="sr-only">{option.marked}</span>
+              </>
+            ) : null}
+          </span>
           {option.description ? (
             <span className="mt-0.5 block max-w-[20rem] whitespace-normal text-label text-[color:var(--color-text-quaternary)]">
               {option.description}
@@ -604,10 +620,14 @@ export function Select({
         <span
           className={cn(
             "min-w-0 flex-1 truncate",
-            selected ? "text-[color:var(--color-text-primary)]" : "text-[color:var(--color-text-quaternary)]",
+            says !== undefined
+              ? "text-[color:var(--color-text-secondary)]"
+              : selected
+                ? "text-[color:var(--color-text-primary)]"
+                : "text-[color:var(--color-text-quaternary)]",
           )}
         >
-          {selected ? selected.label : placeholder ?? ""}
+          {says ?? (selected ? selected.label : (placeholder ?? ""))}
         </span>
         {/*
           * The chevron shares the list's exit timing (`.select-chevron`), so one input reads as

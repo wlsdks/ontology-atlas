@@ -1,10 +1,11 @@
 import type { AskedMap } from '@/shared/contract/work-changes';
+import type { NewTaskSetting } from '@/shared/contract/new-tasks';
 import type { SettledAs } from '@/shared/contract/task-asks';
 import { offerAndPress } from '@/shared/lib/atlas-client/act';
 import { call } from '@/shared/lib/atlas-client/call';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
-import type { StartedWorkLink, StartedWorkRefusal } from './started-work-link';
+import type { PickedPlace, StartedWorkLink, StartedWorkRefusal, Told } from './started-work-link';
 
 const elsewhere: { is: 'refused'; why: StartedWorkRefusal } = {
   is: 'refused',
@@ -18,10 +19,10 @@ async function command<T>(name: string, args: Record<string, unknown> = {}): Pro
 }
 
 export const startedWorkLink: StartedWorkLink = {
-  preview: ({ repositoryPath, message, branch, asksReport }) =>
-    command('started_work_preview', { repositoryPath, message, branch, asksReport }),
-  start: (box, { repositoryPath, message, branch, asksReport, account }, { cols, rows }) =>
-    command('started_work_start', { task: box, repositoryPath, message, branch, asksReport, account, cols, rows }),
+  preview: ({ repositoryPath, message, branch, asksReport, startsFrom, place }) =>
+    command('started_work_preview', { repositoryPath, message, branch, asksReport, startsFrom, place }),
+  start: (box, { repositoryPath, message, branch, asksReport, account, startsFrom, place }, { cols, rows }) =>
+    command('started_work_start', { task: box, repositoryPath, message, branch, asksReport, account, startsFrom, place, cols, rows }),
   list: () => command('started_work_list'),
   lost: () => command('started_work_lost'),
   rename: (task, name) => command('started_work_rename', { task, name }),
@@ -53,3 +54,32 @@ export const startedWorkChanges = (repositoryPath: string, map: AskedMap | null)
 
 /** What a task changed in one file of the list, line by line. The answer holds the file's own text: keep it in memory alone. */
 export const startedWorkFile = (repositoryPath: string, task: string, path: string) => call('started_work_file', { repositoryPath, task, path });
+
+/** What the new tasks of the project start with now, and what they can start with. */
+export const newTaskSettings = (repositoryPath: string) => call('new_task_settings', { repositoryPath });
+
+/** Which of the open projects that are named hold a kept value for new tasks, a damaged one included. None while the whole file is damaged. */
+export const projectsWithNewTaskSettings = (repositoryPaths: string[]) => call('new_task_settings_projects', { repositoryPaths });
+
+/**
+ * Keeps one setting for the new tasks of the project: `automatic`, `null` or `beside` puts Atlas's own way back.
+ * While the file is `damaged` each is refused; `startNewTaskSettingsOver` clears that. The answer's `undo` id, sent as the setting `undo`, brings back what stood before.
+ */
+export const keepNewTaskSetting = (repositoryPath: string, setting: NewTaskSetting) =>
+  offerAndPress('new_task_setting_keep', { repositoryPath, setting });
+
+/**
+ * Moves the damaged file with the settings of every project aside, so that they can be kept again. `isSetAside`
+ * is false where it was not damaged, and then nothing changed.
+ */
+export const startNewTaskSettingsOver = () => offerAndPress('new_task_settings_start_over', {});
+
+/** Opens the system's folder picker for where new worktrees go. It keeps nothing. Null when the person chose nothing. */
+export const pickNewTaskPlace = (repositoryPath: string, dialogTitle: string): Promise<Told<PickedPlace> | null> =>
+  command('new_task_place_pick', { repositoryPath, dialogTitle });
+
+/** Shows the file that holds the settings of new tasks. False where there is none yet, and outside the app. */
+export async function showNewTaskSettingsFile(): Promise<boolean> {
+  const invoke = nativeInvoke();
+  return invoke ? invoke<boolean>('new_task_settings_show_file', {}) : false;
+}

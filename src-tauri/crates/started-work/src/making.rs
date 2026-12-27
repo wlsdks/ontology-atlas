@@ -12,6 +12,7 @@ use crate::answers::{Left, SetUp, SetUpEnd};
 use crate::git::{CREATED, Git, listed_folders};
 use crate::last_lines::LastLines;
 use crate::project::{Project, is_something_at};
+use crate::tasks::Settings;
 
 /// The checkout and the repository's own set-up together.
 pub(crate) const MOST_TIME: Duration = Duration::from_mins(2);
@@ -58,10 +59,10 @@ pub(crate) fn make(
     project: &Project,
     branch: &str,
     most_time: Duration,
-    environment: Vec<(std::ffi::OsString, std::ffi::OsString)>,
+    settings: &Settings,
     should_stop: &dyn Fn() -> bool,
 ) -> Made {
-    let git = Git::at(&project.top, environment);
+    let git = Git::at(&project.top, (settings.environment)());
     let folder = project.folder_of(branch);
     let beside = folder.parent().unwrap_or(&project.top).to_path_buf();
     let beside_was_there = is_something_at(&beside);
@@ -83,6 +84,19 @@ pub(crate) fn make(
     let heard = Arc::new(Mutex::new(LastLines::default()));
     let listener = Arc::clone(&heard);
     let turn = turn.keeping_only(&Claim::file(&folder));
+    // It waited for its turn since the place was looked at.
+    if !project.place_stands(settings) {
+        take_back(&turn, &git, project, branch);
+        let place = folder.parent().unwrap_or(&folder);
+        return Made::NotMade {
+            ended: SetUpEnd::Failed,
+            said: vec![format!("{} takes no new folder now", place.display())],
+            left: Left {
+                folder: None,
+                branch: has_branch(&git, branch).then(|| branch.to_string()),
+            },
+        };
+    }
     let ended = add_persons_worktree(
         &turn,
         PersonsWorktree {
@@ -163,6 +177,11 @@ fn finished_folder(git: &Git, folder: &Path) -> Option<PathBuf> {
 /// at its first commit and no worktree has it. Nothing here removes a file.
 fn take_away(turn: &Turn, git: &Git, project: &Project, branch: &str, folder: &Path) {
     let _ = remove_empty_folder(folder);
+    take_back(turn, git, project, branch);
+}
+
+/// The branch alone, where nothing holds it.
+fn take_back(turn: &Turn, git: &Git, project: &Project, branch: &str) {
     let is_in_use = listed_folders(git).is_none_or(|listed| {
         listed
             .iter()

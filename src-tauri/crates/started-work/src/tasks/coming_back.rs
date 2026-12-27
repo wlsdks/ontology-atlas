@@ -450,6 +450,7 @@ impl Task {
             account_check: None,
             account: line.account,
             commit: None,
+            base_gone: None,
             started_at: line.started_at,
             phase: Phase::Ready,
             looked: None,
