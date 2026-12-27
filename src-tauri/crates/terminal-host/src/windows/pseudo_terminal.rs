@@ -2,9 +2,9 @@ use std::io::{self, PipeReader, PipeWriter};
 use std::os::windows::ffi::OsStrExt as _;
 use std::os::windows::io::{AsHandle as _, AsRawHandle as _, FromRawHandle as _, OwnedHandle};
 use std::path::{Path, PathBuf};
-use std::ptr;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::{mem, ptr};
 
 use machine_calls::job::TerminalJob;
 use machine_calls::process_key::ProcessKey;
@@ -28,21 +28,50 @@ use crate::{Agent, Size};
 
 /// Atlas's side of a terminal, for as long as that is open.
 pub(crate) struct AtlasSide {
-    pub(super) console: Console,
+    console: Mutex<Console>,
     pub(crate) job: Arc<TerminalJob>,
-    /// Of the program that runs in it now.
-    runs: Mutex<ProcessKey>,
+    /// The program that runs in it now.
+    runs: Mutex<Running>,
     /// How much was read of the console that the flow has not.
     pub(super) unread: Arc<AtomicUsize>,
 }
 
 impl AtlasSide {
     pub(crate) fn root(&self, _opened_for: ProcessKey) -> ProcessKey {
-        *self.runs.lock().unwrap_or_else(PoisonError::into_inner)
+        self.running().key
     }
 
-    pub(super) fn runs(&self, program: ProcessKey) {
-        *self.runs.lock().unwrap_or_else(PoisonError::into_inner) = program;
+    fn running(&self) -> MutexGuard<'_, Running> {
+        self.runs.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Whether the program ended, which its terminal may not have heard yet.
+    pub(crate) fn has_left(&self) -> bool {
+        self.running().has_ended()
+    }
+
+    fn console(&self) -> MutexGuard<'_, Console> {
+        self.console.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(super) fn resize(&self, size: Size) {
+        self.console().resize(size);
+    }
+
+    pub(super) fn runs(
+        &self,
+        line: &CommandLine,
+        environment: &Environment,
+        folder: &Path,
+    ) -> io::Result<Running> {
+        let program = self.console().runs(&self.job, line, environment, folder)?;
+        *self.running() = program.clone();
+        Ok(program)
+    }
+
+    /// Returns the one before, which is still open.
+    pub(super) fn takes(&self, console: Console) -> Console {
+        mem::replace(&mut *self.console(), console)
     }
 
     pub(crate) fn has_more_to_read(&self) -> bool {
@@ -78,25 +107,27 @@ pub(crate) struct Carries {
     pub(super) agent: Agent,
     pub(super) folder: PathBuf,
     pub(super) steps: Steps,
+    pub(super) size: Size,
+    pub(super) ends: Ends,
+}
+
+/// Atlas's ends of the two pipes of a console.
+pub(super) struct Ends {
     pub(super) drawn: PipeReader,
     pub(super) typed: PipeWriter,
 }
 
 /// Opens a console and starts what comes first in it.
 pub(super) fn start(mut steps: Steps, folder: PathBuf, size: Size) -> io::Result<Started> {
-    let (reads_typed, typed) = io::pipe()?;
-    let (drawn, of_the_console) = io::pipe()?;
-    let console = Console::new(size, &reads_typed, &of_the_console)?;
-    // The console has its own of both. With these open, the end of what it draws would never be read.
-    drop((reads_typed, of_the_console));
+    let (console, ends) = Console::open(size)?;
     let job = Arc::new(TerminalJob::new()?);
     let next = steps.first().ok_or(io::ErrorKind::NotFound)?;
     let agent = next.agent;
     let first = console.runs(&job, &next.line, next.environment, &folder)?;
     let atlas_side = AtlasSide {
-        console,
+        console: Mutex::new(console),
         job,
-        runs: Mutex::new(first.key),
+        runs: Mutex::new(first.clone()),
         unread: Arc::default(),
     };
     let program = Carries {
@@ -104,8 +135,8 @@ pub(super) fn start(mut steps: Steps, folder: PathBuf, size: Size) -> io::Result
         agent,
         folder,
         steps,
-        drawn,
-        typed,
+        size,
+        ends,
     };
     Ok(Started {
         atlas_side,
@@ -118,6 +149,14 @@ pub(super) fn start(mut steps: Steps, folder: PathBuf, size: Size) -> io::Result
 pub(super) struct Console(HPCON);
 
 impl Console {
+    pub(super) fn open(size: Size) -> io::Result<(Self, Ends)> {
+        let (reads_typed, typed) = io::pipe()?;
+        let (drawn, of_the_console) = io::pipe()?;
+        // It has its own of the two that drop here. With these open, the end of what it draws would never be read.
+        let console = Self::new(size, &reads_typed, &of_the_console)?;
+        Ok((console, Ends { drawn, typed }))
+    }
+
     fn new(size: Size, typed: &PipeReader, drawn: &PipeWriter) -> io::Result<Self> {
         let mut console: HPCON = 0;
         // SAFETY: both ends are open for the call, which makes its own copies, and `console` is a live out
@@ -137,14 +176,14 @@ impl Console {
         Ok(Self(console))
     }
 
-    pub(super) fn resize(&self, size: Size) {
+    fn resize(&self, size: Size) {
         // A console that has just gone has no size to keep.
         // SAFETY: the console is open for as long as `self` lives.
         unsafe { ResizePseudoConsole(self.0, coordinates(size)) };
     }
 
     /// Starts `line` in the console and in `job`: from its first instruction, so nothing it starts is outside.
-    pub(super) fn runs(
+    fn runs(
         &self,
         job: &TerminalJob,
         line: &CommandLine,
@@ -241,6 +280,11 @@ pub(super) struct Running {
 }
 
 impl Running {
+    fn has_ended(&self) -> bool {
+        // SAFETY: the handle is open for as long as `self` lives, and the call does not wait.
+        unsafe { WaitForSingleObject(self.process.as_raw_handle(), 0) == WAIT_OBJECT_0 }
+    }
+
     /// Waits for its end and tells what it left with.
     pub(super) fn outwait(&self) -> io::Result<u32> {
         let process = self.process.as_raw_handle();

@@ -52,6 +52,20 @@ pub(crate) struct Next<'a> {
     pub(super) agent: Agent,
 }
 
+impl Next<'_> {
+    pub(super) fn is_their_shell(&self) -> bool {
+        matches!(self.agent, Agent::Left(_))
+    }
+}
+
+/// How a program ended.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Left {
+    pub(super) with: u32,
+    /// A hook of it was heard, so it had begun the conversation.
+    pub(super) is_heard: bool,
+}
+
 impl Steps {
     pub(super) fn first(&mut self) -> Option<Next<'_>> {
         match self.calls.pop_front() {
@@ -61,11 +75,11 @@ impl Steps {
         }
     }
 
-    /// After a program that started at `since` left with `code`. `None` for the end of the terminal. `agent` says how
+    /// After a program that started at `since` ended. `None` for the end of the terminal. `agent` says how
     /// that one stood.
     pub(super) fn after(
         &mut self,
-        code: u32,
+        left: Left,
         since: Instant,
         agent: Option<Agent>,
     ) -> Option<Next<'_>> {
@@ -74,7 +88,8 @@ impl Steps {
         }
         let is_refused = |refused| {
             let is_in_time = refused == Refused::Ever || since.elapsed() < EARLY;
-            code == u32::from(self.refuses_with) && is_in_time
+            // Whoever ends a program from outside has it leave with the same number.
+            left.with == u32::from(self.refuses_with) && !left.is_heard && is_in_time
         };
         let next = self.calls.pop_front();
         let next = next.filter(|call| call.after.is_some_and(|(refused, _)| is_refused(refused)));
@@ -82,7 +97,7 @@ impl Steps {
             return Some(self.agent(call));
         }
         self.calls.clear();
-        self.their_shell(status(code))
+        self.their_shell(status(left.with))
     }
 
     /// The status of an agent whose terminal ends with it. Of what a line of a shell says by a status, none is
@@ -165,19 +180,32 @@ mod tests {
             steps
         };
         let (now, runs) = (Instant::now(), Some(Agent::Running));
+        let left = |with| Left {
+            with,
+            is_heard: false,
+        };
         let mut refused = chain();
         let spare = Some(("spare".into(), Some(Becomes::TheSpare), Agent::Running));
-        assert_eq!(told(refused.after(1, now, runs)), spare);
+        assert_eq!(told(refused.after(left(1), now, runs)), spare);
         let anew = Some(("anew".into(), Some(Becomes::BegunAnew), Agent::Running));
-        assert_eq!(told(refused.after(1, now, runs)), anew);
+        assert_eq!(told(refused.after(left(1), now, runs)), anew);
         let shell = |status| Some(("shell".into(), None, Agent::Left(status)));
-        assert_eq!(told(refused.after(1, now, runs)), shell(1));
-        assert_eq!(told(refused.after(0, now, Some(Agent::Left(1)))), None);
+        assert_eq!(told(refused.after(left(1), now, runs)), shell(1));
+        assert_eq!(
+            told(refused.after(left(0), now, Some(Agent::Left(1)))),
+            None
+        );
         let mut good = chain();
-        assert_eq!(told(good.after(0, now, runs)), shell(0));
+        assert_eq!(told(good.after(left(0), now, runs)), shell(0));
+        let mut cut_off = chain();
+        let is_heard = Left {
+            with: 1,
+            is_heard: true,
+        };
+        assert_eq!(told(cut_off.after(is_heard, now, runs)), shell(1));
         let mut late = chain();
         let long_ago = now.checked_sub(EARLY).unwrap();
-        assert_eq!(told(late.after(1, long_ago, runs)), shell(1));
+        assert_eq!(told(late.after(left(1), long_ago, runs)), shell(1));
     }
 
     #[test]

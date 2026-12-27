@@ -9,11 +9,11 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use super::pseudo_terminal::{AtlasSide, Carries, Running};
-use super::steps::{Becomes, Steps};
+use super::pseudo_terminal::{AtlasSide, Carries, Console, Ends, Running};
+use super::steps::{Becomes, Left, Steps};
 use crate::agent_marks::AgentMarks;
 use crate::flow::{Flow, Life};
-use crate::opening::Agent;
+use crate::opening::{Agent, Size};
 
 const READ_AT_ONCE: usize = 64 * 1024;
 /// Of what is typed, so a long paste waits in the flow and not behind a pipe.
@@ -49,6 +49,8 @@ struct Ways {
 )]
 #[derive(Default)]
 struct Passing {
+    /// Which of the terminal's consoles all but the bell and the end is of.
+    console: usize,
     is_rung: bool,
     /// Read, and not yet in the flow. The next waits for it.
     drawn: Option<Vec<u8>>,
@@ -62,6 +64,13 @@ struct Passing {
     is_typed_to_nobody: bool,
     /// What the program that ran last left with.
     left_with: Option<u32>,
+}
+
+impl Passing {
+    /// Whether nothing passes from or to the console of this number any more.
+    fn is_done_with(&self, console: usize) -> bool {
+        self.drops_what_is_drawn || self.console != console
+    }
 }
 
 impl Ways {
@@ -96,7 +105,30 @@ impl Ways {
         }
     }
 
-    fn reads(&self, mut console: PipeReader, unread: &AtomicUsize) {
+    fn carries(self: &Arc<Self>, ends: Ends, unread: &Arc<AtomicUsize>) -> io::Result<()> {
+        let of = self.passing().console;
+        let (reads, unread) = (Arc::clone(self), Arc::clone(unread));
+        let types = Arc::clone(self);
+        let named = |name: &str| thread::Builder::new().name(name.into());
+        named("terminal draws").spawn(move || reads.reads(ends.drawn, of, &unread))?;
+        named("terminal types").spawn(move || types.types(ends.typed, of))?;
+        Ok(())
+    }
+
+    /// What was drawn by the console so far, and what was typed into it, goes nowhere any more.
+    fn turns_to_the_next_console(&self, unread: &AtomicUsize) {
+        self.change(|passing| {
+            passing.console += 1;
+            passing.is_drawn = false;
+            passing.typed = None;
+            passing.is_typed_to_nobody = false;
+            if let Some(drawn) = passing.drawn.take() {
+                unread.fetch_sub(drawn.len(), Ordering::Release);
+            }
+        });
+    }
+
+    fn reads(&self, mut console: PipeReader, of: usize, unread: &AtomicUsize) {
         let mut room = vec![0; READ_AT_ONCE];
         loop {
             let read: Vec<u8> = match console.read(&mut room) {
@@ -106,28 +138,30 @@ impl Ways {
             };
             unread.fetch_add(read.len(), Ordering::Release);
             let is_held =
-                |passing: &mut Passing| passing.drawn.is_some() && !passing.drops_what_is_drawn;
+                |passing: &mut Passing| passing.drawn.is_some() && !passing.is_done_with(of);
             let mut passing = self.wait_while(is_held);
-            if !passing.drops_what_is_drawn {
+            if passing.is_done_with(of) {
+                unread.fetch_sub(read.len(), Ordering::Release);
+            } else {
                 passing.drawn = Some(read);
                 drop(passing);
                 self.changed.notify_all();
             }
         }
-        self.change(|passing| passing.is_drawn = true);
+        self.change(|passing| passing.is_drawn |= passing.console == of);
     }
 
-    fn types(&self, mut console: PipeWriter) {
+    fn types(&self, mut console: PipeWriter, of: usize) {
         loop {
             let mut passing =
-                self.wait_while(|passing| passing.typed.is_none() && !passing.drops_what_is_drawn);
-            if passing.drops_what_is_drawn {
+                self.wait_while(|passing| passing.typed.is_none() && !passing.is_done_with(of));
+            if passing.is_done_with(of) {
                 return;
             }
             let typed = passing.typed.take().unwrap_or_default();
             drop(passing);
             if console.write_all(&typed).is_err() {
-                self.change(|passing| passing.is_typed_to_nobody = true);
+                self.change(|passing| passing.is_typed_to_nobody |= passing.console == of);
                 return;
             }
             self.change(|passing| passing.is_rung = true);
@@ -183,7 +217,9 @@ impl Carried {
 }
 
 /// What a terminal's thread does once something ended.
-pub(crate) struct After<Agent, Program> {
+pub(crate) struct After<Heard, Agent, Program> {
+    /// Whether the agent told a thing by now.
+    pub(crate) is_heard: Heard,
     /// The agent left the person in the shell.
     pub(crate) the_agent: Agent,
     /// Before the end is told.
@@ -196,10 +232,10 @@ pub(crate) fn carry(
     Listener(ways): &Listener,
     atlas_side: Arc<AtlasSide>,
     started: Carries,
-    after: &After<impl Fn(), impl Fn()>,
+    after: &After<impl Fn() -> bool, impl Fn(), impl Fn()>,
 ) {
     let unread = Arc::clone(&atlas_side.unread);
-    let folder = started.folder.clone();
+    let (folder, size) = (started.folder.clone(), started.size);
     carried.flow().agent_stands(started.agent);
     let Ok(steps) = begins(ways, started, &unread) else {
         // Atlas has no thread left to carry it, so it ends as one that was closed.
@@ -214,12 +250,14 @@ pub(crate) fn carry(
         steps,
         since: Instant::now(),
         folder,
+        size,
     });
     let mut has_left = false;
     loop {
         let turn = carried.flow().turn(Instant::now());
-        if let (Some(open), Some(size)) = (&terminal, turn.resize) {
-            open.side.console.resize(size);
+        if let (Some(open), Some(size)) = (&mut terminal, turn.resize) {
+            open.size = size;
+            open.side.resize(size);
         }
         if let Some(message) = turn.message {
             if !(message.page)(message.bytes) {
@@ -273,7 +311,11 @@ pub(crate) fn carry(
             has_left = true;
             continue;
         };
-        let goes_on = goes_on(carried, ways, open, left_with);
+        let left = Left {
+            with: left_with,
+            is_heard: (after.is_heard)(),
+        };
+        let goes_on = goes_on(carried, ways, open, left, &unread);
         if matches!(carried.flow().agent(), Some(Agent::Left(_))) {
             (after.the_agent)();
         }
@@ -294,29 +336,29 @@ struct Open {
     /// When the program that runs in it began.
     since: Instant,
     folder: PathBuf,
+    size: Size,
 }
 
 fn begins(ways: &Arc<Ways>, started: Carries, unread: &Arc<AtomicUsize>) -> io::Result<Steps> {
     let Carries {
-        first,
-        steps,
-        drawn,
-        typed,
-        ..
+        first, steps, ends, ..
     } = started;
-    let (reads, unread) = (Arc::clone(ways), Arc::clone(unread));
-    let types = Arc::clone(ways);
-    let named = |name: &str| thread::Builder::new().name(name.into());
-    named("terminal draws").spawn(move || reads.reads(drawn, &unread))?;
-    named("terminal types").spawn(move || types.types(typed))?;
+    ways.carries(ends, unread)?;
     ways.outwaits(first)?;
     Ok(steps)
 }
 
-/// Starts what comes after a program that left with `code`. No where nothing does.
-fn goes_on(carried: &Carried, ways: &Arc<Ways>, open: &mut Open, code: u32) -> bool {
+/// Starts what comes after a program that ended. No where nothing does.
+fn goes_on(
+    carried: &Carried,
+    ways: &Arc<Ways>,
+    open: &mut Open,
+    left: Left,
+    unread: &Arc<AtomicUsize>,
+) -> bool {
+    let code = left.with;
     let stood = carried.flow().agent();
-    let next = open.steps.after(code, open.since, stood);
+    let next = open.steps.after(left, open.since, stood);
     let Some(next) = next else {
         if stood == Some(Agent::Running) {
             let left = Agent::Left(Steps::left_alone_with(code));
@@ -332,11 +374,16 @@ fn goes_on(carried: &Carried, ways: &Arc<Ways>, open: &mut Open, code: u32) -> b
             None => {}
         }
         flow.agent_stands(next.agent);
+        if next.is_their_shell() {
+            // From here on the flow takes only what is meant for it.
+            flow.forget_input();
+        }
     }
     let side = &open.side;
-    let started = side
-        .console
-        .runs(&side.job, &next.line, next.environment, &open.folder);
+    if next.is_their_shell() && opens_anew(carried, ways, side, open.size, unread).is_err() {
+        return false;
+    }
+    let started = side.runs(&next.line, next.environment, &open.folder);
     open.since = Instant::now();
     let Ok(program) = started else {
         if next.agent == Agent::Running {
@@ -346,8 +393,27 @@ fn goes_on(carried: &Carried, ways: &Arc<Ways>, open: &mut Open, code: u32) -> b
         }
         return false;
     };
-    side.runs(program.key);
     ways.outwaits(program).is_ok()
+}
+
+/// What was typed for the agent may stand in its console unread, and their shell would run it line by line. So
+/// it gets a console of its own, and that one closes with whatever it holds.
+fn opens_anew(
+    carried: &Carried,
+    ways: &Arc<Ways>,
+    atlas: &AtlasSide,
+    size: Size,
+    unread: &Arc<AtomicUsize>,
+) -> io::Result<()> {
+    reads_the_rest(carried, ways, unread, DRAWN_WITHIN, LAST_READ);
+    let (console, ends) = Console::open(size)?;
+    ways.turns_to_the_next_console(unread);
+    drop_later(atlas.takes(console));
+    // A console begins with an empty screen, so what the agent left there goes above it first.
+    let above = "\r\n".repeat(size.rows.into());
+    let scrolls = format!("\x1b[{};1H{above}", size.rows);
+    carried.flow().drew(scrolls.as_bytes());
+    ways.carries(ends, unread)
 }
 
 /// Hands on what is typed, a part at a time, once the part before it was read.
@@ -404,9 +470,9 @@ fn ends_the_console(ways: &Ways, side: Arc<AtlasSide>) {
 }
 
 /// A close waits for the programs that draw in the console, so nobody else waits with it.
-fn drop_later(side: Arc<AtlasSide>) {
+fn drop_later(closes: impl Send + 'static) {
     // Where no thread can be had, the closure is dropped here, and the console with it.
     let _ = thread::Builder::new()
         .name("terminal closes".into())
-        .spawn(move || drop(side));
+        .spawn(move || drop(closes));
 }

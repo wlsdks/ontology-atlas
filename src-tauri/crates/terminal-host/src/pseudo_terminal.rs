@@ -34,6 +34,12 @@ impl AtlasSide {
     }
 
     /// Whether the program drew what was not read yet. What cannot be told counts as more.
+    /// Of the agent the shell around it tells.
+    #[expect(clippy::unused_self, reason = "Windows asks the program itself")]
+    pub(crate) const fn has_left(&self) -> bool {
+        false
+    }
+
     pub(crate) fn has_more_to_read(&self) -> bool {
         let mut looks = [PollFd::new(&self.file, PollFlags::IN)];
         poll(&mut looks, Some(&Timespec::default())) != Ok(0)

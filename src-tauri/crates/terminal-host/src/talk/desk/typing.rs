@@ -122,6 +122,10 @@ impl Hand<'_> {
         let terminal = self.terminal.upgrade().ok_or(NotTyped::Gone)?;
         let size = self.size();
         self.carried.change(|flow| {
+            // Their shell comes where the agent was, and would run it.
+            if !is_there(flow) || terminal.has_left() {
+                return Err(NotTyped::Gone);
+            }
             drawn.take(flow.history(), size);
             drawn.read(CAUGHT_UP_WITHIN);
             is_right(drawn)?;
@@ -625,6 +629,7 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
+    use crate::agent_marks::AgentMarks;
     use crate::pseudo_terminal::{Start, start};
     use crate::talk::desk::limits::Limits;
     use crate::talk::desk::turns_told::TurnsTold;
@@ -659,7 +664,8 @@ mod tests {
             assert!(Instant::now() < limit, "nothing was drawn");
             thread::sleep(Duration::from_millis(5));
         }
-        let (carried, _listener) = Carried::new(None).unwrap();
+        let (carried, _listener) = Carried::new(Some(AgentMarks::new())).unwrap();
+        carried.flow().agent_stands(Agent::Running);
         let side = Arc::new(started.atlas_side);
         let hand = Hand {
             program: None,

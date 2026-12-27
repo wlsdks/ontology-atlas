@@ -319,6 +319,8 @@ impl Terminals {
             .name("terminal".into())
             .spawn(move || {
                 let after = After {
+                    #[cfg(windows)]
+                    is_heard: || carrying.hooks().is_some_and(HookDoor::is_heard),
                     the_agent: || carrying.agent_left(),
                     the_program: || carrying.finish(),
                 };
