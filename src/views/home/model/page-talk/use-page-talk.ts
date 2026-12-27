@@ -12,6 +12,7 @@ import { useOpenWhereWaiting } from "@/shared/lib/agent-chat/open-where-waiting"
 import { directProviderOf } from "@/shared/ui/agent-dock/answerer-picker";
 import { agentChatDoor, keyBranchYieldsToRuntime, talkOpenPreference, useAppTalk, useTalkScreen, useVaultServers, type AnswererFocusRequest, type FolderCounts, type TalkOffer } from "@/widgets/acp-chat-panel";
 
+import { isOrganizationFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { tellSession } from "../agent/tell-session";
 import { RUNTIME_VALUE_PREFIX, useTalkAnswerer } from "../agent/use-talk-answerer";
 import { useTalkSeats } from "../agent/use-talk-seats";
@@ -113,7 +114,7 @@ export function usePageTalk({ corner, listsRequests, page, isScreenOnShow }: Pag
 
   const concepts = nodes?.length;
   // Only what this page shows too may be counted, which is none of the map's counts.
-  const counts = useMemo<FolderCounts | null>(() => (concepts === undefined ? null : { concepts, toReview: 0, changedLately: 0, latelyDays: 0 }), [concepts]);
+  const counts = useMemo<FolderCounts | null>(() => (concepts === undefined || isOrganizationFolder(vault.manifest) ? null : { concepts, toReview: 0, changedLately: 0, latelyDays: 0 }), [concepts, vault.manifest]);
   const knownSlugs = useMemo(() => new Set(buildChatNodeIndex(nodes).keys()), [nodes]);
   const { status, handle, fileHandles, manifest, open } = vault;
   const offered = useMemo(() => ({ status, handle, fileHandles, manifest, open }), [status, handle, fileHandles, manifest, open]);

@@ -34,6 +34,7 @@ vi.mock('@/widgets/acp-chat-panel', async () => ({
   organizationDocumentWritten: (event: { rawInput: { file_path: string } }) => event.rawInput.file_path.replace(/^\/acme\//, '').replace(/\.md$/, ''),
   isOutsideOrganization: () => false,
   turnToolEvents: () => [],
+  useLendsItsDock: () => undefined,
   useOrganizationAgent: () => ({
     route: world.route,
     runtime: { id: 'claude', label: 'Claude' },

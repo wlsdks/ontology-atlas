@@ -17,7 +17,6 @@ use atlas_contract::{Budget, Halt};
 use hardened_git::worktree_listing;
 use serde::Serialize;
 
-use agents_at_work::running::HostedAgent;
 use git_calls::runner::{LocalReadFailure, Refusal};
 use git_calls::worktree_places::{
     admin_ids_by_worktree, modified, points_back, resolve_as_far_as_it_exists as normalize,
@@ -91,8 +90,6 @@ pub(crate) struct WorktreeRow {
     last_commit_at: Option<i64>,
     last_commit_author: Option<String>,
     lock: Option<WorktreeLock>,
-    /// The agent of each Atlas conversation whose folder lies in this worktree, by ascending pid.
-    acp_agents: Vec<AcpAgent>,
     /// Agent programs that stand in this worktree, or run a command in it, and in no deeper one.
     agent_processes: Vec<WorktreeProcess>,
     /// Agent programs that worked here and do so no more, the last to leave first. One that is at
@@ -113,15 +110,6 @@ pub(crate) struct LeftAgent {
     /// Milliseconds since the epoch: when Atlas last saw it at work here, not when it ended.
     last_here_ms: i64,
     program: Program,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct AcpAgent {
-    pid: u32,
-    /// None for an agent this list has no name for.
-    tool: Option<AgentTool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -191,8 +179,7 @@ fn unread_after(failure: LocalReadFailure, folder: &Path) -> Unread {
 
 pub(super) fn read_repository(
     chosen: &Path,
-    hosted: &[HostedAgent],
-    outside: &Agents,
+    agents: &Agents,
     budget: &Budget,
 ) -> Result<RepositoryRead, Halt<Unread>> {
     let listing = if let Some(listing) = kept_listing::that_holds(chosen) {
@@ -203,9 +190,8 @@ pub(super) fn read_repository(
         listing
     };
     let mut read = listing.read.clone();
-    attach_acp_sessions(&mut read.rows, hosted);
-    attach_agent_processes(&mut read.rows, &outside.at_work);
-    attach_left_agents(&mut read.rows, &outside.left);
+    attach_agent_processes(&mut read.rows, &agents.at_work);
+    attach_left_agents(&mut read.rows, &agents.left);
     Ok(read)
 }
 
@@ -352,7 +338,6 @@ fn base_row(
         last_commit_at: None,
         last_commit_author: None,
         lock,
-        acp_agents: vec![],
         agent_processes: vec![],
         left_agents: vec![],
     }
@@ -495,24 +480,6 @@ fn deepest_row(paths: &[PathBuf], folder: &Path) -> Option<usize> {
 
 fn normalized_paths(rows: &[WorktreeRow]) -> Vec<PathBuf> {
     rows.iter().map(|row| normalize(&row.path)).collect()
-}
-
-fn attach_acp_sessions(rows: &mut [WorktreeRow], hosted: &[HostedAgent]) {
-    let paths = normalized_paths(rows);
-    for agent in hosted {
-        if let Some(row) = deepest_row(&paths, &agent.folder).and_then(|index| rows.get_mut(index))
-            && !row.missing
-        {
-            row.acp_agents.push(AcpAgent {
-                pid: agent.key.pid(),
-                tool: AgentTool::of_runtime(&agent.runtime_id),
-            });
-        }
-    }
-    for row in rows {
-        row.acp_agents.sort_unstable_by_key(|agent| agent.pid);
-        row.acp_agents.dedup_by_key(|agent| agent.pid);
-    }
 }
 
 /// One entry per agent per worktree, however many of its folders the agent works in.

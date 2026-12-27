@@ -20,7 +20,7 @@ async function openDockWithTurn(page: Page): Promise<LibraryWorkHarness> {
   await openFolderFromFirstRun(page, 'en');
   await page.goto('/en/library/?guides=off&e2e=1');
   await openWikiPlace(page);
-  await page.getByTestId('library-open-conversation').click();
+  await page.getByTestId('moru').click();
   const chat = page.getByTestId('acp-chat-panel');
   await expect(chat).toHaveAttribute('data-acp-status', 'ready');
   await chat.getByRole('textbox').fill('Walk me through the whole compile.');

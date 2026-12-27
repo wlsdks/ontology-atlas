@@ -81,7 +81,7 @@ export function OpenedSession({ row, form, nowMs, alone, held, scrolled, activit
   }, [commitsAsked]);
   const ownCommits = activity?.onBase ? [] : (activity?.commits ?? []);
   const about = [
-    agent.tool !== 'atlas' ? t(`tool.${agent.tool}`) : agent.hosted ? t('tool.hosted', { agent: t(`tool.${agent.hosted}`) }) : t('tool.acp'),
+    t(`tool.${agent.tool}`),
     agent.pid !== null ? `pid ${agent.pid}` : null,
     agent.model,
     agent.contextTokens !== null ? t('side.context', { tokens: agent.contextTokens }) : null,

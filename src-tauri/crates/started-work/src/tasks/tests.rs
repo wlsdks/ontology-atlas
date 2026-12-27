@@ -1192,7 +1192,7 @@ fn a_preview_says_what_start_does_and_writes_nothing() {
         committed_at,
         fetched_at: None,
     };
-    assert_eq!(from, local);
+    assert_eq!(*from, local);
     let free = "main-2".to_string();
     let (branch, .., problem) = preview(&desk.work, "fix login", Some("Main"));
     assert_eq!(branch, "Main");

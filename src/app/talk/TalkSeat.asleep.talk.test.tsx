@@ -27,9 +27,9 @@ const MAPPED: FolderCounts = { concepts: 40, toReview: 58, changedLately: 0, lat
 
 /** As the panel's way in ends, which is when its session starts. */
 let panelIsIn: (() => void) | null = null;
-function OpenTalk({ counts, isPressedOpen }: { counts: FolderCounts; isPressedOpen: boolean }) {
-  const [hasEntered, setEntered] = useState(isPressedOpen);
-  const [acpChatOpen, setAcpChatOpen] = useState(false);
+function OpenTalk({ counts, isPressedOpen }: { counts: FolderCounts; isPressedOpen: boolean | 'atOnce' }) {
+  const [hasEntered, setEntered] = useState(isPressedOpen !== false);
+  const [acpChatOpen, setAcpChatOpen] = useState(isPressedOpen === 'atOnce');
   const [runtime, setRuntime] = useState(CLAUDE);
   const runtimes = {
     chatMounted: true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startTalk: () => { if (isPressedOpen) panelIsIn = () => setAcpChatOpen(true); else setAcpChatOpen(true); }, setChatMounted: noop,
@@ -42,7 +42,7 @@ const vault = {
   status: 'loaded', handle: null, example: false, fileHandles: new Map(),
   manifest: { docs: [], tree: [], backlinks: {}, backlinkSources: {} } as never,
 } as const;
-function draw(counts = MAPPED, isPressedOpen = false) {
+function draw(counts = MAPPED, isPressedOpen: boolean | 'atOnce' = false) {
   render(
     <ToastProvider><TooltipProvider><FixedLocalVault vault={vault}>
       <AcpChatPanelKeeper />
@@ -148,6 +148,26 @@ describe('where the folder has a talk of before', () => {
     await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveTextContent('A day.'));
     seen.disconnect();
     expect(hasGreeted).toBe(false);
+  });
+
+  it('stays empty until its rows are there where the session starts as soon as the panel is drawn', async () => {
+    claude.talk.keep('c-1', said);
+    let read = noop;
+    claude.talk.next.show = new Promise((resolve) => { read = resolve; });
+    const SAYS_IT_STARTS = ['acp-starting', 'acp-chat-stop-connecting', 'talk-first-words'] as const;
+    const drawn = new Set<string>();
+    const seen = new MutationObserver(() => {
+      for (const id of SAYS_IT_STARTS) if (screen.queryByTestId(id)) drawn.add(id);
+      if (screen.queryByText(/folderTalk\.foot/)) drawn.add('the foot');
+    });
+    seen.observe(document.body, { childList: true, subtree: true });
+    draw(MAPPED, 'atOnce');
+    await waitFor(() => expect(claude.talk.did.shown).toEqual(['c-1']));
+    await act(async () => {});
+    await act(async () => read());
+    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveTextContent('A day.'));
+    seen.disconnect();
+    expect([...drawn]).toEqual([]);
   });
 
   it('waits for the person where another agent runs in the folder that no panel shows, for going on would end that', async () => {

@@ -3,7 +3,7 @@
 //! file names a writer spells without writing that file.
 
 /// Each writes the path it is given, so a call of it is a write call.
-pub const PASSES_ON: [&str; 86] = [
+pub const PASSES_ON: [&str; 88] = [
     "agent_undo::durable_write::create_empty",
     "agent_undo::durable_write::open_to_append",
     "agent_undo::durable_write::write_durably",
@@ -37,7 +37,9 @@ pub const PASSES_ON: [&str; 86] = [
     "confined_files::plain_file::platform::create_new",
     "confined_files::plain_file::platform::open_append",
     "confined_files::set_aside::set_aside",
+    "confined_files::stored_record::has_put_back",
     "confined_files::stored_record::replace_stored",
+    "confined_files::stored_record::set_aside_stored",
     "confined_files::vault_sidecar::VaultSidecar::append_line",
     "confined_files::vault_sidecar::VaultSidecar::create_text_exclusive",
     "confined_files::vault_sidecar::VaultSidecar::replace_text",

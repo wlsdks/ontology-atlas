@@ -24,7 +24,7 @@ vi.mock('@/shared/lib/navigation/use-replace-search', () => ({
 
 const snapshot = {
   root: '/repo', repository: 'repo', baseBranch: 'main', loadRead: { kind: 'known' }, agentProcessesRead: { kind: 'known' },
-  worktrees: [{ id: 'a', path: '/repo', branch: 'main', head: 'abc', mainCheckout: true, missing: false, standing: 'ahead', ahead: 0, lastCommitAt: 1, lastCommitAuthor: null, lock: null, acpAgents: [], agentProcesses: [] }],
+  worktrees: [{ id: 'a', path: '/repo', branch: 'main', head: 'abc', mainCheckout: true, missing: false, standing: 'ahead', ahead: 0, lastCommitAt: 1, lastCommitAuthor: null, lock: null, agentProcesses: [] }],
 } as unknown as WorkStatusSnapshot;
 
 const STARTED = 1_795_299_000_000;

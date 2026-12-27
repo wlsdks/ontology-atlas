@@ -1,4 +1,4 @@
-import type { ChosenPlace, ChosenStart, SettingsFile } from '@/shared/contract/new-tasks';
+import type { ChosenPlace, ChosenStart, SettingName, SettingsFile } from '@/shared/contract/new-tasks';
 import type { AccountId, AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-link';
 
 /** Times are milliseconds since 1970; folders are absolute paths; a branch is its plain name. */
@@ -86,6 +86,8 @@ export type StartPreview =
       baseGone: BaseGone | null;
       /** While it is not `read`, nothing that was kept for new tasks counts. */
       settingsFile: SettingsFile;
+      /** The kept settings of this project that are damaged alone. Each counts as not kept, and the others hold. */
+      unreadable: SettingName[];
       /** Whether the new folder misses files Git ignores; `unknown` when Git took too long to say. */
       leftOut: 'ignoredFiles' | 'nothing' | 'unknown';
       /**
@@ -248,7 +250,9 @@ export type StartAnswer =
         | { is: 'tooManyTerminals'; most: number }
         | { is: 'noTerminal'; reason: string }
         | { is: 'account'; why: AccountRefusal }
-        | { is: 'ended' };
+        | { is: 'ended' }
+        /** The folder is not the one that was made for the task, or Git did not say; `continueTask` looks again. */
+        | Extract<StartedWorkRefusal, { is: 'notGranted' | 'noRepository' | 'folderGone' | 'folderMoved' | 'folderReplaced' | 'folderUnfinished' | 'folderUnknown' }>;
     }
   /** This box was started before, as `task`, which may still be in the making. Nothing new was made. */
   | { is: 'alreadyStarted'; task: StartedTask }

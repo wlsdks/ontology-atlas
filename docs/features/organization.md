@@ -1162,8 +1162,9 @@ its newest answer, or at the line the person had scrolled up to; Stop on it
 stops the agent. A turn whose end the person sees in the dock leaves
 none.
 
-**Conversation**, at the title bar's end on each of the four screens while an
-agent can talk, opens that conversation again and sends the agent nothing. It
+Moru, at the title bar's end on each of the four screens, opens that
+conversation again and sends the agent nothing (`docs/features/map/agent-panel.md`).
+While he is off the screen **Conversation** stands there instead. It
 is the Wiki's own button (`ConversationDoor`): pressed in while the dock is
 open, when a second press closes the dock, and a dot in its icon's place while a
 turn of the conversation runs behind a shut dock, whichever of the screens

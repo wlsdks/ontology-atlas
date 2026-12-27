@@ -6,7 +6,7 @@ use crate::load::fake_mac::{FakeMac, MIB, sample};
 use machine_facts::AgentTool;
 
 fn outside(mac: &mut FakeMac) -> OutsidePrograms {
-    sample(mac, Asked::new(&[], &[], &[20]), None, Instant::now())
+    sample(mac, Asked::new(&[], &[20]), None, Instant::now())
         .expect("a sample")
         .0
         .outside_programs
@@ -73,7 +73,7 @@ fn a_programs_cores_come_with_the_second_sample() {
     let mut mac = FakeMac::with_cpu();
     mac.add(90, 1, "postgres", None, "/", 10);
     let start = Instant::now();
-    let asked = Asked::new(&[], &[], &[]);
+    let asked = Asked::new(&[], &[]);
     let first = sample(&mut mac, asked, None, start).expect("a sample").1;
     mac.usage.get_mut(&90).expect("its usage").cpu_ns += 2_500_000_000;
     let later = start + Duration::from_secs(5);

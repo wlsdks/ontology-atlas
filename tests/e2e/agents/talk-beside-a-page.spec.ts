@@ -69,10 +69,10 @@ test('the conversation of the map goes on beside a page, and one the person hid 
   await expect(panel(page)).toBeHidden();
 });
 
-test('a page with a conversation of its own has neither him nor the panel', async ({ page }) => {
+test('on a page with a conversation of its own he stands for that one, and the app’s talk waits as it was', async ({ page }) => {
   await openMap(page);
   await goTo(page, 'library');
-  await expect(him(page)).toHaveCount(0);
+  await expect(him(page)).toBeVisible();
   await expect(panel(page)).toBeHidden();
   await goTo(page, 'agents');
   await expect(panel(page)).toBeVisible();

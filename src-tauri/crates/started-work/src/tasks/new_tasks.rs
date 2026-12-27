@@ -11,10 +11,12 @@ use super::{Held, StartedWork};
 use crate::answers::{PickedPlace, Refusal};
 use crate::branch_name::prefix;
 use crate::chosen_place::{Stands, stands};
+use crate::git::Git;
 use crate::project::{
-    Checkout, is_of_a_remote, main_checkout, newest_branches, own_place, short_name, starting_point,
+    Checkout, absolute, is_of_a_remote, main_checkout, newest_branches, own_place, short_name,
+    starting_point,
 };
-use crate::project_settings::{Found, Kept, NotKept, ProjectSettings, Setting};
+use crate::project_settings::{Found, Kept, NotKept, ProjectSettings, Setting, Told, key};
 use crate::terminals;
 
 /// A list a person can still look through; a kept branch past it is told by itself.
@@ -99,13 +101,21 @@ pub enum SettingNotKept {
     NotSaved,
 }
 
+#[wire(output)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SettingName {
+    StartingPoint,
+    Prefix,
+    Place,
+}
+
 /// How the file with the settings was found. While it is not `Read`, new tasks start Atlas's own way.
 #[wire(output)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingsFile {
     /// Also where nothing was ever kept.
     Read,
-    /// It stays as it is until a setting is put back, which begins it anew and keeps the old one beside it.
+    /// It stays as it is, and nothing can be kept or put back, until the person starts over.
     Damaged,
     WrittenByNewerAtlas,
     /// The system did not hand it over.
@@ -117,6 +127,9 @@ pub enum SettingsFile {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NewTaskChoices {
     pub file: SettingsFile,
+    /// The settings of this project that are damaged alone. Each counts as not kept until it is kept or put
+    /// back, which replaces it and nothing else.
+    pub unreadable: Vec<SettingName>,
     pub starting_point: KeptStart,
     pub prefix: Option<String>,
     pub place: KeptPlace,
@@ -261,14 +274,62 @@ impl StartedWork {
         crate::project::is_something_at(file).then(|| file.to_path_buf())
     }
 
-    pub(super) fn kept_for(&self, shared: &Path) -> (Kept, Found) {
+    /// Moves a damaged file with the settings of every project beside itself, and nothing else. Whether
+    /// there was one.
+    pub fn start_settings_over(&self) -> Result<bool, SettingNotKept> {
+        let settings = self.held.settings.get();
+        Ok(settings.map_or(Ok(false), ProjectSettings::start_over)?)
+    }
+
+    /// Which of `asked` hold a value of their own for new tasks, as they were asked. None where the file is
+    /// damaged. `goes_on` is asked before each. A project without one costs a single Git process.
+    pub fn with_new_task_settings<'a>(
+        &self,
+        asked: &[&'a str],
+        goes_on: impl Fn() -> bool,
+    ) -> Option<Vec<&'a str>> {
+        let settings = self.held.settings.get();
+        let kept = settings.map(ProjectSettings::with_a_value);
+        let kept = kept.filter(|kept| !kept.is_empty());
+        let Some(kept) = kept.filter(|_| terminals::all(&self.host).is_some()) else {
+            return Some(Vec::new());
+        };
+        let has_one = |folder: &Path| {
+            if !(self.settings.is_granted)(folder) {
+                return false;
+            }
+            let git = Git::at(folder, (self.settings.environment)());
+            let is_kept = |shared: &Path| key(shared).is_ok_and(|key| kept.contains(&key));
+            absolute(&git, "--git-common-dir").is_some_and(|shared| is_kept(&shared))
+                // Only now whether the folder is a checkout of that repository, as for its settings.
+                && Checkout::granted(folder, &self.settings)
+                    .is_ok_and(|checkout| is_kept(checkout.shared()))
+        };
+        let mut with = Vec::new();
+        for folder in asked {
+            if !goes_on() {
+                return None;
+            }
+            if has_one(Path::new(folder)) {
+                with.push(*folder);
+            }
+        }
+        Some(with)
+    }
+
+    /// How the file is found now, whatever project is asked about.
+    pub fn how_settings_stand(&self) -> SettingsFile {
+        self.kept_for(Path::new("")).found.into()
+    }
+
+    pub(super) fn kept_for(&self, shared: &Path) -> Told {
         let settings = self.held.settings.get();
         settings.map_or_else(Default::default, |settings| settings.of(shared))
     }
 
     /// What the project keeps, but for what the person picked for this task.
     pub(super) fn wanted(&self, shared: &Path, own: &ForThisTask) -> Result<Kept, Refusal> {
-        let (mut wanted, _) = self.kept_for(shared);
+        let mut wanted = self.kept_for(shared).kept;
         match &own.starts_from {
             None => {}
             Some(ChosenStart::Automatic {}) => wanted.starting_point = None,
@@ -323,7 +384,11 @@ impl StartedWork {
     pub fn new_task_settings(&self, asked: &Path) -> Result<NewTaskChoices, Refusal> {
         terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
         let checkout = Checkout::granted(asked, &self.settings)?;
-        let (kept, found) = self.kept_for(checkout.shared());
+        let Told {
+            kept,
+            found,
+            unreadable,
+        } = self.kept_for(checkout.shared());
         let branches = newest_branches(&checkout.git, MOST_BRANCHES);
         let branches = branches.ok_or(Refusal::NoRepository)?;
         let start = kept.starting_point.map(|reference| KeptBranch {
@@ -343,6 +408,7 @@ impl StartedWork {
         let beside = own_place(&main, &self.settings).ok();
         Ok(NewTaskChoices {
             file: found.into(),
+            unreadable,
             starting_point: KeptStart {
                 kept: start,
                 automatic: automatic.map(|point| point.name),
@@ -400,14 +466,13 @@ impl StartedWork {
         Ok((change, file))
     }
 
-    /// Whether what is to be kept is still there, and how the file is found: over a damaged one, putting
-    /// something back begins it anew. What an undo brings back is looked at again as a task starts.
+    /// Whether what is to be kept is still there, and how the file is found: a
+    /// damaged one takes nothing. What an undo brings back is looked at again as a task starts.
     pub fn check_setting(&self, change: &SettingChange) -> Result<SettingsFile, SettingNotKept> {
         if !change.is_undo {
             self.check_is_there(change)?;
         }
-        let (_, found) = self.kept_for(&change.shared);
-        Ok(found.into())
+        Ok(self.how_settings_stand())
     }
 
     fn check_is_there(&self, change: &SettingChange) -> Result<(), SettingNotKept> {

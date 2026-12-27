@@ -47,10 +47,7 @@ export function useMoru({ view, isOnShow, screens }: { view: TalkView; isOnShow:
     screens.tell({ facts, own: { isAtWork, agent, lastEndMs }, wasMoruSentOff });
   }, [agent, facts, isAtWork, lastEndMs, screens, wasMoruSentOff]);
 
-  useEffect(() => {
-    moruHere.tell(isHere);
-    return () => moruHere.tell(false);
-  }, [isHere]);
+  useEffect(() => (isHere ? moruHere.stand() : undefined), [isHere]);
 
   const press = useCallback(() => screens.press('flies'), [screens]);
   const host = useMemo<AgentDockHost | null>(

@@ -1,8 +1,7 @@
 {
   "title": "工作",
   "tool": {
-    "acp": "Atlas 中的代理",
-    "hosted": "Atlas 中的 {agent}",
+    "atlas": "Atlas 中的代理",
     "claudeCode": "Claude Code",
     "codex": "Codex",
     "unknown": "代理"

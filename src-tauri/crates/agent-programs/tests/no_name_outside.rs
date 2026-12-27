@@ -83,7 +83,6 @@ const STILL_NAMES_ONE: &[&str] = &[
     "src-tauri/crates/agent-setup/src/isolation/copied_sign_in.rs",
     "src-tauri/crates/agent-setup/src/isolation/login_lock.rs",
     "src-tauri/crates/agent-setup/src/runtime.rs",
-    "src-tauri/crates/agents-at-work/src/agent_tool.rs",
     "src/shared/lib/agent-activity/agent-display-name.ts",
     "src/views/agents/model/agent-paths.ts",
     "src/views/agents/ui/chat/AgentsBoard.tsx",

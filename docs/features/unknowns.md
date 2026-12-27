@@ -144,8 +144,9 @@ rows, and prose in the section that is not a list item is not read.
 Every turn runs in the conversation docked beside the page, through the
 person's own coding agent; the line under the strip says what leaves the
 computer before the press. The conversation's own list offers the undo.
-**Conversation**, at the title bar's end while an agent can talk, opens that
-conversation again and sends nothing; it is the Wiki's own button
+Moru, at the title bar's end, opens that conversation again and sends nothing
+(`docs/features/map/agent-panel.md`). While he is off the screen
+**Conversation** stands there instead; it is the Wiki's own button
 (`ConversationDoor`), with a dot in its icon's place while a turn runs behind a
 shut dock.
 

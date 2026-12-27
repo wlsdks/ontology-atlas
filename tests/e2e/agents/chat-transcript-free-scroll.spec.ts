@@ -46,7 +46,7 @@ async function openStreamingDock(page: Page, width = 520): Promise<LibraryWorkHa
   await openFolderFromFirstRun(page, 'en');
   await page.goto('/en/library/?guides=off&e2e=1');
   await openWikiPlace(page);
-  await page.getByTestId('library-open-conversation').click();
+  await page.getByTestId('moru').click();
   const chat = page.getByTestId('acp-chat-panel');
   await expect(chat).toHaveAttribute('data-acp-status', 'ready');
   for (let turn = 0; turn < 6; turn += 1) {

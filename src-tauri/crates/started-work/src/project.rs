@@ -199,9 +199,9 @@ impl Project {
         self.place.join(folder_name(branch))
     }
 
-    /// Whether a place the person picked is still the folder that was looked at.
-    pub(crate) fn place_stands(&self) -> bool {
-        self.wanted.place.is_none() || chosen_place::is_itself(&self.place)
+    /// Whether new folders can still be made in a place the person picked.
+    pub(crate) fn place_stands(&self, settings: &Settings) -> bool {
+        self.wanted.place.is_none() || chosen_place::stands(&self.place, settings) == Stands::Usable
     }
 
     /// Whether a branch or a folder has this name, or one that Git or the disk takes for it.

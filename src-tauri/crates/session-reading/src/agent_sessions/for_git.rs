@@ -55,9 +55,7 @@ pub fn agents_for_git(
     }
     let top = open_worktree(vault_path)?;
     let budget = Budget::of(<WorkStatusAgentSessions as Fetch>::DEADLINE);
-    let agents = running
-        .agents_outside(&running.agent_pids(), &budget)
-        .ok()?;
+    let agents = running.agents(&budget).ok()?;
     agents_here(
         &top,
         &agent_processes::of_now(agents)?,

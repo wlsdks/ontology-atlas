@@ -49,26 +49,43 @@ function stopOf({ status, sessionId, events, error }: AcpSessionTold): MoruStop 
   return status === 'exited' ? 'exited' : how === 'failed' || how === 'cut-off' || status === 'error' ? 'notWhole' : null;
 }
 
-let told: MoruTold = NOTHING_TOLD;
-const listeners = new Set<() => void>();
-const keep = (next: MoruTold) => {
-  if (next === told) return;
-  told = next;
-  listeners.forEach((listener) => listener());
-};
+function createMoruTold() {
+  let told: MoruTold = NOTHING_TOLD;
+  const listeners = new Set<() => void>();
+  const keep = (next: MoruTold) => {
+    if (next === told) return;
+    told = next;
+    listeners.forEach((listener) => listener());
+  };
+  return {
+    read: () => told,
+    readServer: () => NOTHING_TOLD,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    hear: (folder: string, session: AcpSessionTold | null) => keep(afterTold(told, folder, session, Date.now())),
+    /** The person has the talk before them. */
+    markRead: () => keep(told.ended ? { ...told, ended: null } : told),
+    markBuiltInRead: (key: string) => keep(told.readBuiltIn.has(key) ? told : { ...told, readBuiltIn: new Set(told.readBuiltIn).add(key) }),
+    builtInEnded: () => keep({ ...told, lastEndMs: Date.now() }),
+  };
+}
 
-export const moruTold = {
-  read: () => told,
-  readServer: () => NOTHING_TOLD,
-  subscribe(listener: () => void) {
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  },
-  hear: (folder: string, session: AcpSessionTold | null) => keep(afterTold(told, folder, session, Date.now())),
-  /** The person has the talk before them. */
-  markRead: () => keep(told.ended ? { ...told, ended: null } : told),
-  markBuiltInRead: (key: string) => keep(told.readBuiltIn.has(key) ? told : { ...told, readBuiltIn: new Set(told.readBuiltIn).add(key) }),
-  builtInEnded: () => keep({ ...told, lastEndMs: Date.now() }),
-};
+/** The app's own talk. */
+export const moruTold = createMoruTold();
+
+const ofPages = new Map<string, typeof moruTold>();
+const ofNone = createMoruTold();
+
+/** What the conversation a page docks told, by its name; it is one of a few for each folder opened. */
+export function moruToldOf(conversation: string | null): typeof moruTold {
+  if (conversation === null) return ofNone;
+  const known = ofPages.get(conversation);
+  if (known) return known;
+  const made = createMoruTold();
+  ofPages.set(conversation, made);
+  return made;
+}

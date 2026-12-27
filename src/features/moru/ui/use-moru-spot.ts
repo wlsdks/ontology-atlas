@@ -17,7 +17,7 @@ export const HIS_OWN = 'data-moru-own';
  * longer where it was, and the rest is not back yet, so a place that was taken before stays taken.
  */
 export function useMoruSpot(chosen: MoruSize, corner: MoruCorner, arrival: string, isAtRest: boolean): { spot: MoruSpot | null; readAgain: () => MoruSpot | null } {
-  const kept = useKeptPlace();
+  const kept = useKeptPlace(corner.place);
   const window = useWindowSize();
   const [spot, setSpot] = useState<MoruSpot | null>(null);
   const wasTaken = useRef(false);

@@ -17,7 +17,7 @@ const NO_ACTIVITY: RunningBoardInput['activity'] = new Map();
 
 /** A session's folder as the board wants one. Nothing but its id is known here, and nothing else is said of it. */
 const placeOf = (id: string): WorktreeRow => ({
-  id, path: '', branch: null, head: null, mainCheckout: false, missing: false, standing: 'unknown', ahead: null, lastCommitAt: null, lastCommitAuthor: null, lock: null, acpAgents: [], agentProcesses: [],
+  id, path: '', branch: null, head: null, mainCheckout: false, missing: false, standing: 'unknown', ahead: null, lastCommitAt: null, lastCommitAuthor: null, lock: null, agentProcesses: [],
 });
 
 /**

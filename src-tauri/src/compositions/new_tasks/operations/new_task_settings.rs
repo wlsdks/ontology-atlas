@@ -18,7 +18,7 @@ pub(crate) struct NewTaskSettingsInput {
 
 #[wire(output)]
 pub(crate) enum NewTaskSettingsOutput {
-    Read { settings: NewTaskChoices },
+    Read { settings: Box<NewTaskChoices> },
     Unread { why: NoNewTasks },
 }
 
@@ -57,7 +57,9 @@ impl Fetches<NewTaskSettings> for StartedWork {
     ) -> Result<NewTaskSettingsOutput, Halt<Infallible>> {
         let asked = Path::new(input.repository_path.as_str());
         Ok(match self.new_task_settings(asked) {
-            Ok(settings) => NewTaskSettingsOutput::Read { settings },
+            Ok(settings) => NewTaskSettingsOutput::Read {
+                settings: Box::new(settings),
+            },
             Err(why) => NewTaskSettingsOutput::Unread { why: why.into() },
         })
     }

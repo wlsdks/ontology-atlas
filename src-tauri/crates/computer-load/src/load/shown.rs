@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use agents_at_work::running::{Running, of_atlas};
+use agents_at_work::running::Running;
 use atlas_contract::{Budget, Late, Reading, Why};
 use git_calls::worktree_places::worktree_folders;
 use machine_facts::Known;
@@ -28,9 +28,6 @@ pub(crate) fn load_shown(
         return Ok(Some(LoadAnswer::NoSource));
     }
     let worktrees = worktree_folders(root);
-    let agent_pids = running.agent_pids();
-    // Read after `agent_pids`, so a session that ends between the two is in one of them.
-    let ended = running.ended_lately();
     let Some(told) = running.load(budget)? else {
         return Ok(None);
     };
@@ -48,7 +45,6 @@ pub(crate) fn load_shown(
     let asked = Asked {
         worktrees: &worktrees,
         home: home.as_deref(),
-        acp_pids: &of_atlas(&load.table, &agent_pids, &ended),
         session_pids: &shown.session_pids,
         step_starts_ms: shown.step_starts_ms.as_ref(),
     };

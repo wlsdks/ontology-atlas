@@ -70,7 +70,7 @@ impl Act for NewTaskSettingKeep {
 
 impl Performs<NewTaskSettingKeep> for StartedWork {
     type Target = SettingChange;
-    /// How the file was found. The value that stands there is no part of it: of two presses the last holds.
+    /// How the file was found, as a damaged one takes nothing. The value that stands there is no part of it: of two presses the last holds.
     type Seen = SettingsFile;
 
     fn offer(

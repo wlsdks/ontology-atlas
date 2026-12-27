@@ -159,10 +159,13 @@ fn new_task_setting_keep_has_a_test_for_each_failure() {
     let told = desk.keep("shop", &prefix("fix/"));
     assert_eq!(told, Err("new-task-setting-file-unread"));
     fs::remove_file(&file).unwrap();
-    fs::remove_dir(desk.at("records")).unwrap();
-    fs::write(desk.at("records"), "").unwrap();
-    // Nothing can be read there, or nothing written: the setting is told as not kept.
+    let allow = |mode| {
+        let mode = std::os::unix::fs::PermissionsExt::from_mode(mode);
+        fs::set_permissions(desk.at("records"), mode).unwrap();
+    };
+    allow(0o555);
     let told = desk.keep("shop", &prefix("fix/"));
+    allow(0o755);
     assert_eq!(told, Err("new-task-setting-not-saved"));
     let why = NewTaskSettingKeepFailure(SettingNotKept::PlaceUnusable);
     assert_eq!(why.code(), "new-task-setting-place-unusable");

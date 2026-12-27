@@ -18,7 +18,7 @@ import type { StartedWorkChangesOutput } from '@/shared/contract/work-changes';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 import { plannedStart, startedTask } from './started-work.fixture';
 import {
-  keepNewTaskSetting, newTaskSettings, pickNewTaskPlace, showNewTaskSettingsFile, startedWorkChanges, startedWorkLink,
+  keepNewTaskSetting, newTaskSettings, pickNewTaskPlace, projectsWithNewTaskSettings, showNewTaskSettingsFile, startedWorkChanges, startedWorkLink, startNewTaskSettingsOver,
 } from './tauri-started-work-link';
 
 const request = { repositoryPath: '/code/shop', message: 'fix login', branch: null };
@@ -87,14 +87,18 @@ describe('startedWorkLink', () => {
     native.invoke.mockImplementation(invokeOf(
       {
         new_task_settings: () => answer,
+        new_task_settings_projects: ({ repositoryPaths }) => ({ repositoryPaths: repositoryPaths.slice(1) }),
         new_task_setting_keep: { offer: asked, press: () => [{ kind: 'done', did: { undo: 'u1' } }] },
+        new_task_settings_start_over: { offer: () => ({ shown: null }), press: () => [{ kind: 'done', did: { isSetAside: true } }] },
       },
       (command) => (command === 'new_task_place_pick' ? picked : true),
     ));
     await expect(newTaskSettings('/code/shop')).resolves.toEqual({ kind: 'ok', value: answer });
+    await expect(projectsWithNewTaskSettings(['/a', '/b'])).resolves.toEqual({ kind: 'ok', value: { repositoryPaths: ['/b'] } });
     const setting = { kind: 'prefix', to: 'fix/' } as const;
     await keepNewTaskSetting('/code/shop', setting);
     expect(asked).toHaveBeenCalledWith({ repositoryPath: '/code/shop', setting });
+    await expect(startNewTaskSettingsOver()).resolves.toEqual({ kind: 'ok', value: [{ kind: 'done', did: { isSetAside: true } }] });
     await expect(pickNewTaskPlace('/code/shop', 'Choose')).resolves.toEqual(picked);
     expect(native.invoke).toHaveBeenLastCalledWith('new_task_place_pick', { repositoryPath: '/code/shop', dialogTitle: 'Choose' });
     await expect(showNewTaskSettingsFile()).resolves.toBe(true);

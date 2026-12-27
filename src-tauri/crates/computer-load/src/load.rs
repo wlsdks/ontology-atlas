@@ -57,8 +57,6 @@ pub(crate) struct Asked<'a> {
     pub(crate) worktrees: &'a [(PathBuf, String)],
     /// The person's home folder, only so it is never named.
     pub(crate) home: Option<&'a Path>,
-    /// Atlas's own agent sessions.
-    pub(crate) acp_pids: &'a [u32],
     /// The sessions the page shows.
     pub(crate) session_pids: &'a [u32],
     /// By session pid, when the step it shows began, in milliseconds since the epoch; `None` when
@@ -68,15 +66,10 @@ pub(crate) struct Asked<'a> {
 
 #[cfg(test)]
 impl<'a> Asked<'a> {
-    pub(crate) fn new(
-        worktrees: &'a [(PathBuf, String)],
-        acp_pids: &'a [u32],
-        session_pids: &'a [u32],
-    ) -> Self {
+    pub(crate) fn new(worktrees: &'a [(PathBuf, String)], session_pids: &'a [u32]) -> Self {
         Self {
             worktrees,
             home: Some(Path::new(fake_mac::HOME)),
-            acp_pids,
             session_pids,
             step_starts_ms: None,
         }
@@ -184,17 +177,6 @@ fn rounded(cores: f64) -> f64 {
     (cores * 100.0).round() / 100.0
 }
 
-/// The one of `acp_pids` that is `process` or above it. O(chain length).
-fn acp_session_of(
-    process: &ProcessFacts,
-    by_pid: &HashMap<u32, &ProcessFacts>,
-    acp_pids: &[u32],
-) -> Option<u32> {
-    self_and_ancestors(process, by_pid)
-        .map(|above| above.pid)
-        .find(|pid| acp_pids.contains(pid))
-}
-
 /// The nearest agent program among `process` and its ancestors whose pid is in `sent`, so a session
 /// started inside another keeps its own tree. O(chain length).
 fn sent_session_of(
@@ -242,7 +224,7 @@ fn observed<'a>(
             let fact = *by_pid.get(&process.pid)?;
             Some(Observed {
                 fact,
-                holder: holder_of(fact, by_pid, asked.acp_pids, &sent),
+                holder: holder_of(fact, by_pid, &sent),
                 load: process,
             })
         })
@@ -255,9 +237,8 @@ fn is_told_by_its_kind(kind: ToolGroup) -> bool {
     matches!(kind, ToolGroup::Node | ToolGroup::Python | ToolGroup::Agent)
 }
 
-/// The processes credited to a session the page sent, each under an agent program. An Atlas session
-/// owns its whole tree, so an agent inside it has no figure of its own. O(processes × ancestor
-/// chain).
+/// The processes credited to a session the page sent, each under an agent program.
+/// O(processes × ancestor chain).
 fn measure(
     observed: &[Observed<'_>],
     by_pid: &HashMap<u32, &ProcessFacts>,
@@ -269,14 +250,7 @@ fn measure(
         .filter(|process| {
             self_and_ancestors(process.fact, by_pid).any(|above| above.tool.is_some())
         })
-        .filter_map(|process| {
-            let fact = process.fact;
-            let session = match acp_session_of(fact, by_pid, asked.acp_pids) {
-                Some(acp) => sent.contains(&acp).then_some(acp),
-                None => sent_session_of(fact, by_pid, &sent),
-            }?;
-            process.measured_for(session)
-        })
+        .filter_map(|process| process.measured_for(sent_session_of(process.fact, by_pid, &sent)?))
         .collect()
 }
 
@@ -300,7 +274,6 @@ pub(crate) fn joined(load: &Load, asked: Asked<'_>) -> LoadRead {
         by_pid: &by_pid,
         births: &load.table.listing.births,
         worktrees: asked.worktrees,
-        acp_pids: asked.acp_pids,
         atlas: load.atlas,
         folder_of: &|pid| by_pid.get(&pid)?.folder.clone(),
         ports_of: &|pid| Some(ports_of.get(&pid)?.to_vec()),
@@ -309,7 +282,7 @@ pub(crate) fn joined(load: &Load, asked: Asked<'_>) -> LoadRead {
         worktrees: asked.worktrees,
         home: asked.home,
     };
-    let ports = servers(&observed, &by_pid, asked.acp_pids).map(|servers| {
+    let ports = servers(&observed, &by_pid).map(|servers| {
         let facts = ServerFacts {
             load,
             names: &names,
@@ -324,13 +297,7 @@ pub(crate) fn joined(load: &Load, asked: Asked<'_>) -> LoadRead {
     });
     let measured = measure(&observed, &by_pid, asked);
     let credited_to_sessions = measured.iter().map(|process| process.pid).collect();
-    let elsewhere = agents_elsewhere(
-        &observed,
-        &by_pid,
-        asked.acp_pids,
-        &names,
-        &credited_to_sessions,
-    );
+    let elsewhere = agents_elsewhere(&observed, &by_pid, &names, &credited_to_sessions);
     let computer = load.computer;
     LoadRead {
         status: LoadStatus::Read,

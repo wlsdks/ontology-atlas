@@ -11,7 +11,7 @@ import {
   type OrganizationMeasures,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { useToast } from '@/shared/ui';
-import { organizationDocumentWritten, organizationKeepKey, isOutsideOrganization, type OrganizationTurnWrite, stopConversationTurn, turnToolEvents, useOrganizationAgent, useOrganizationRequestPress } from '@/widgets/acp-chat-panel';
+import { organizationDocumentWritten, organizationKeepKey, isOutsideOrganization, type OrganizationTurnWrite, stopConversationTurn, turnToolEvents, useLendsItsDock, useOrganizationAgent, useOrganizationRequestPress } from '@/widgets/acp-chat-panel';
 
 import { buildFindMeasuresRequest, goalsToSearch, sourcesForMeasures } from '../lib/find-measures-request';
 import { findArrival, goalQuestions, type FindArrival } from './find-arrival';
@@ -47,6 +47,7 @@ export function useFindMeasures({ rootPath, folder, folderName, locale, reread }
   const toast = useToast();
   const { markSelfWrite } = useLocalVaultActions();
   const agent = useOrganizationAgent(rootPath);
+  useLendsItsDock(agent.route === 'unavailable' && rootPath !== null);
   const { preparing, prepare } = useOrganizationRequestPress(rootPath);
   const owner = `measures:${rootPath ?? ''}:${agent.runtime?.id ?? ''}`;
   useTurnStage(owner, agent.open);

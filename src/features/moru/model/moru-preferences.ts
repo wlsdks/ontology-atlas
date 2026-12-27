@@ -7,9 +7,9 @@ import { notifyPreferenceChange, subscribeToPreferenceChange } from '@/shared/li
 import { createStoredSnapshot } from '@/shared/lib/preferences/preference-storage/stored-snapshot';
 
 import type { MoruSize } from './body';
-import type { KeptPlace } from './kept-place';
+import type { KeptPlace, MoruPlace } from './kept-place';
 
-export const MORU_PLACE_KEY = 'atlas.moru.place';
+export const MORU_PLACE_KEY = { map: 'atlas.moru.place', page: 'atlas.moru.place-on-pages' } as const satisfies Record<MoruPlace, string>;
 
 const SIZE_OF = { small: 32, medium: 64, large: 128 } as const satisfies Record<string, MoruSize>;
 export type MoruSizeName = keyof typeof SIZE_OF;
@@ -39,13 +39,14 @@ export function parseKeptPlace(raw: string | null): KeptPlace | null {
   return isOldFirstPlace ? null : { side, fromSide, end, fromEnd };
 }
 
-const readKeptPlace = createStoredSnapshot<KeptPlace | null>(MORU_PLACE_KEY, null, () => parseKeptPlace(readStoredText(MORU_PLACE_KEY)));
+const readerOf = (key: string) => createStoredSnapshot<KeptPlace | null>(key, null, () => parseKeptPlace(readStoredText(key)));
+const readKeptPlace = { map: readerOf(MORU_PLACE_KEY.map), page: readerOf(MORU_PLACE_KEY.page) } as const satisfies Record<MoruPlace, () => KeptPlace | null>;
 
-/** One place for every screen; null is the first place. */
-export function writeKeptPlace(place: KeptPlace | null): void {
-  if (place === null) removeStoredText(MORU_PLACE_KEY);
-  else writeStoredText(MORU_PLACE_KEY, JSON.stringify(place));
+/** Null is the first place. */
+export function writeKeptPlace(on: MoruPlace, place: KeptPlace | null): void {
+  if (place === null) removeStoredText(MORU_PLACE_KEY[on]);
+  else writeStoredText(MORU_PLACE_KEY[on], JSON.stringify(place));
   notifyPreferenceChange();
 }
 
-export const useKeptPlace = (): KeptPlace | null => useSyncExternalStore(subscribeToPreferenceChange, readKeptPlace, () => null);
+export const useKeptPlace = (on: MoruPlace): KeptPlace | null => useSyncExternalStore(subscribeToPreferenceChange, readKeptPlace[on], () => null);

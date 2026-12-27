@@ -6,7 +6,6 @@ use std::path::Path;
 use std::process::Command;
 #[cfg(target_os = "macos")]
 use std::process::Stdio;
-use std::time::{Duration, Instant};
 
 use act_door::{Catalogue, CatalogueBuilder, Dispatched, Failure};
 use machine_calls::process_key::ProcessKey;
@@ -24,7 +23,7 @@ use crate::work_status::{
     Owners, register, work_status_set_file_pulse, work_status_set_load,
     work_status_set_session_names, work_status_set_steps_read,
 };
-use agents_at_work::atlas_in_tests::{Conversations, MINT, app_with};
+use agents_at_work::atlas_in_tests::{MINT, app};
 use agents_at_work::running::Running;
 use granted_vault::EnforcedScope;
 use session_reading::agent_sessions::for_git::agents_for_git;
@@ -38,8 +37,8 @@ const SWITCHES: [fn(bool); 4] = [
     work_status_set_file_pulse,
 ];
 
-fn app_on(computer: ScriptedProcesses, conversations: &Conversations) -> tauri::App<MockRuntime> {
-    let app = app_with(conversations);
+fn app_on(computer: ScriptedProcesses) -> tauri::App<MockRuntime> {
+    let app = app();
     let runtime = tauri::async_runtime::handle();
     app.manage(MachineFacts::of(runtime.inner(), computer, |_, _| None));
     app
@@ -53,28 +52,19 @@ struct Reads {
 
 impl Reads {
     fn open() -> Self {
-        Self::beside(&Conversations::default())
-    }
-
-    /// On this computer, with the conversations of a test.
-    fn beside(conversations: &Conversations) -> Self {
-        Self::reading_on(Builder::new_multi_thread(), app_with(conversations))
+        Self::reading_on(Builder::new_multi_thread(), app())
     }
 
     /// The processes are those `computer` tells of, not those of the computer the test runs on.
     fn open_on(computer: ScriptedProcesses) -> Self {
-        Self::open_on_beside(computer, &Conversations::default())
-    }
-
-    fn open_on_beside(computer: ScriptedProcesses, conversations: &Conversations) -> Self {
-        Self::reading_on(Builder::new_multi_thread(), app_on(computer, conversations))
+        Self::reading_on(Builder::new_multi_thread(), app_on(computer))
     }
 
     /// No folder is granted on any thread a fetch reads on.
     fn open_with_nothing_granted() -> Self {
         let mut pool = Builder::new_multi_thread();
         pool.on_thread_start(|| std::mem::forget(EnforcedScope::granting(&[])));
-        Self::reading_on(pool, app_with(&Conversations::default()))
+        Self::reading_on(pool, app())
     }
 
     fn reading_on(pool: Builder, app: tauri::App<MockRuntime>) -> Self {
@@ -175,25 +165,15 @@ fn unread(status: &str) -> Value {
 }
 
 #[test]
-fn a_snapshot_names_the_worktree_and_an_agent_started_after_the_catalogue() {
+fn a_snapshot_names_the_worktree_and_says_why_a_folder_has_none() {
     let folder = repository();
-    let conversations = Conversations::default();
-    let reads = Reads::beside(&conversations);
+    let reads = Reads::open();
     let ask = |root: &Path| reads.about(root, "work_status_read", &json!({}));
     let read = ask(folder.path());
     assert_eq!(read["status"], "ready");
     assert_eq!(read["baseBranch"], "main");
     assert_eq!(read["whole"], true);
     assert_eq!(read["worktrees"][0]["branch"], "main");
-    assert_eq!(read["worktrees"][0]["acpAgents"], json!([]));
-
-    let root =
-        confined_files::verbatim::canonicalize(folder.path()).expect("the folder's real path");
-    conversations.begin_claude(4242, root);
-    assert_eq!(
-        ask(folder.path())["worktrees"][0]["acpAgents"],
-        json!([{ "pid": 4242, "tool": "claudeCode" }])
-    );
 
     assert_eq!(ask(&folder.path().join("gone")), unread("unreadable"));
     let plain = tempfile::tempdir().expect("a folder");
@@ -218,92 +198,6 @@ fn process(pid: u32, parent: u32, name: &str, folder: &Path) -> Scripted {
         executable: Some(format!("/opt/{name}").into()),
         working_folder: Some(folder.to_path_buf()),
     }
-}
-
-/// The trees Claude Code and Codex make under Atlas, as `ps` shows them: a command leads a session
-/// of its own right under the agent program, and an MCP server's own helper does so under that server.
-#[test]
-fn an_agent_left_something_running_only_while_a_command_it_started_runs() {
-    let work = Path::new("/work");
-    let claude = |command: bool| {
-        let mut tree = vec![
-            process(77, 30, "node", work),
-            process(78, 77, "claude", work),
-            process(81, 78, "node", work),
-            process(82, 81, "node", work),
-            process(83, 78, "caffeinate", work),
-        ];
-        if command {
-            tree.extend([process(79, 78, "zsh", work), process(80, 79, "node", work)]);
-        }
-        let computer = ScriptedProcesses::running(PERSON, tree);
-        for leader in [79, 82] {
-            computer.starts_a_session(leader);
-        }
-        computer
-    };
-    let codex = {
-        let tree = vec![
-            process(77, 30, "node", work),
-            process(78, 77, "codex", work),
-            process(79, 78, "python3", work),
-        ];
-        let computer = ScriptedProcesses::running(PERSON, tree);
-        computer.starts_a_session(79);
-        computer
-    };
-    let left = |computer: ScriptedProcesses, agent_pid: u32| {
-        let conversations = Conversations::default();
-        conversations.begin_claude(77, work.to_path_buf());
-        let reads = Reads::open_on_beside(computer, &conversations);
-        let input = json!({ "agentPid": agent_pid });
-        reads.answer("work_status_left_running", &input)
-    };
-    assert_eq!(left(claude(true), 77), json!(true));
-    assert_eq!(left(codex, 77), json!(true));
-    assert_eq!(
-        left(claude(false), 77),
-        json!(false),
-        "its MCP servers are no command"
-    );
-    assert_eq!(
-        left(claude(true), 78),
-        json!(false),
-        "no conversation here has this pid"
-    );
-    let refusing = ScriptedProcesses::unlisted(Unlisted::Refused);
-    assert_eq!(left(refusing, 77), Value::Null);
-}
-
-/// The page holds the agent's end for this answer, while the next agent may already work in the folder.
-#[test]
-fn a_computer_that_hangs_holds_the_end_of_an_agent_for_about_a_second() {
-    let work = Path::new("/work");
-    let computer = ScriptedProcesses::running(PERSON, vec![process(77, 30, "node", work)]);
-    let (ends, held) = std::sync::mpsc::channel::<()>();
-    computer.before_each_listing(move |_, _| {
-        let _ended = held.recv();
-    });
-    let conversations = Conversations::default();
-    conversations.begin_claude(77, work.to_path_buf());
-    let reads = Reads::open_on_beside(computer, &conversations);
-    let asked_at = Instant::now();
-    let asked = reads.catalogue.dispatch(
-        &MINT.caller(),
-        "work_status_left_running",
-        &json!({ "agentPid": 77 }),
-    );
-    let Ok(Dispatched::Pending(fetch)) = asked else {
-        panic!("it is a fetch");
-    };
-    let answer = reads.pool.block_on(fetch.run());
-    let waited = asked_at.elapsed();
-    drop(ends);
-    assert!(answer.is_err(), "nothing was read, so nothing is told");
-    assert!(
-        waited < Duration::from_millis(1_800),
-        "it waited {waited:?}"
-    );
 }
 
 /// The three operations of one beat, one after another: asks that overlap would share one listing
@@ -359,10 +253,7 @@ fn a_beat_of_the_board_lists_the_processes_once_and_a_refusal_is_told_as_one() {
 fn git_lists_no_process_until_the_list_is_switched_on_and_shares_the_table_then() {
     let folder = repository();
     let computer = computer_with_codex_in(folder.path());
-    let reads = Reads::with_no_switch_sent(
-        Builder::new_multi_thread(),
-        app_on(computer.clone(), &Conversations::default()),
-    );
+    let reads = Reads::with_no_switch_sent(Builder::new_multi_thread(), app_on(computer.clone()));
     let running = Running::of(reads.app.handle());
     let path = folder.path().to_string_lossy();
     let ask = || agents_for_git(&running, &path, None).map(|answer| json!(answer));
@@ -401,7 +292,7 @@ fn git_is_told_nothing_while_the_running_processes_are_unknown() {
 fn until_a_switch_is_sent_and_while_it_is_off_nothing_it_covers_is_read() {
     let folder = repository();
     let computer = computer_with_codex_in(folder.path());
-    let app = app_on(computer.clone(), &Conversations::default());
+    let app = app_on(computer.clone());
     let reads = Reads::with_no_switch_sent(Builder::new_multi_thread(), app);
     let ask = |name: &str, more: Value| reads.about(folder.path(), name, &more);
     let nothing_is_read = |choice: &str| {

@@ -1,8 +1,7 @@
 {
   "title": "Work",
   "tool": {
-    "acp": "Agent in Atlas",
-    "hosted": "{agent} in Atlas",
+    "atlas": "Agent in Atlas",
     "claudeCode": "Claude Code",
     "codex": "Codex",
     "unknown": "An agent"

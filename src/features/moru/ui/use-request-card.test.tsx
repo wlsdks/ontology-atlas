@@ -20,7 +20,7 @@ function stand(talk: MoruTalk) {
   const drawn = (shown: MoruTalk) => (
     <IntlProvider locale="en" messages={en}>
       <input aria-label="page" />
-      <Moru spot={{ feet: { x: 32, y: 636 }, size: 64 }} corner={{ right: 24, line: 106 }} talk={shown} justHidden={false} onOpenTalk={none} onSeeAll={none} onShowConcept={none} onAnswer={none} onTakenOff={none} />
+      <Moru spot={{ feet: { x: 32, y: 636 }, size: 64 }} corner={{ right: 24, line: 106, place: 'map' }} talk={shown} justHidden={false} onOpenTalk={none} onSeeAll={none} onShowConcept={none} onAnswer={none} onTakenOff={none} />
     </IntlProvider>
   );
   const { rerender, unmount } = render(drawn(talk));

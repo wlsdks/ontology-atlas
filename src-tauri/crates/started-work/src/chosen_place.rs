@@ -42,7 +42,7 @@ fn is_of_git(folder: &Path) -> bool {
 
 /// The picked folder itself is there, reached through no link, and may be written in. A folder that
 /// is missing is never made: its disk may only be away.
-pub(crate) fn is_itself(place: &Path) -> bool {
+fn is_itself(place: &Path) -> bool {
     let Some((above, name)) = place.parent().zip(place.file_name()) else {
         return false;
     };

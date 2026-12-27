@@ -140,10 +140,10 @@ describe('Changed this conversation', () => {
     expect(screen.getByTestId('agent-undo-changes')).toHaveTextContent('Changed by this request');
 
     back.rerender(box(true));
-    expect(screen.getByTestId('agent-undo-saved-line')).toHaveTextContent('1 file saved');
+    expect(screen.getByTestId('agent-undo-saved-line')).toHaveTextContent('1 file changed by earlier requests');
     await act(async () => {});
     back.rerender(box(false));
-    expect(screen.getByTestId('agent-undo-saved-line')).toHaveTextContent('1 file saved');
+    expect(screen.getByTestId('agent-undo-saved-line')).toHaveTextContent('1 file changed by earlier requests');
     // What the request before it changed is an earlier request's now.
     fireEvent.click(screen.getByTestId('agent-undo-reopen'));
     expect(screen.getByTestId('agent-undo-changes')).toHaveTextContent('1 file changed by earlier requests');
@@ -322,6 +322,15 @@ describe('Changed this conversation', () => {
     expect(screen.getByTestId('agent-undo-reopen')).toHaveTextContent(en.agentUndo.showFiles);
     fireEvent.click(screen.getByTestId('agent-undo-reopen'));
     expect(screen.queryByTestId('agent-undo-all')).toBeNull();
+  });
+
+  it.each([[true, en.agentUndo.earlierAllUndone], [false, 'changed by earlier requests']])('says under an answer that wrote nothing that the files are of earlier requests, undone: %s', async (undone, line) => {
+    tauri.invoke.mockResolvedValue({ ...rename, groups: rename.groups.map((one) => ({ ...one, undone })) });
+    const view = show();
+    await screen.findByTestId('agent-undo-saved-line');
+    view.rerender(box(true));
+    view.rerender(box(false));
+    await waitFor(() => expect(screen.getByTestId('agent-undo-saved-line')).toHaveTextContent(line));
   });
 
   it('stays open for a press made the moment it is drawn', async () => {

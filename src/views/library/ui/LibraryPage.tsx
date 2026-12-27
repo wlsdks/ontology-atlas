@@ -276,10 +276,12 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
     agentActivity, setAgentActivity, libraryWorkActivity, handleAcpToolActivityChange,
     localReviewVisible, localReviewBusy, handleTerminalToolObservation, changedWikiPages,
   } = workActivity;
-  const conversationDoor =
+  const isEmptyDoorDrawn = agent.openingRequest !== null && !agent.open;
+  const conversationDoorOf = (isDrawn: boolean) =>
     agent.route === "agent" && agent.runtime !== null && nativeVaultRootPath !== null ? (
       <ConversationDoor
         testId="library-open-conversation"
+        isDrawn={isDrawn}
         doing={agentActivity?.state ?? null}
         agentLabel={agent.runtime.label}
         open={agent.open}
@@ -514,7 +516,7 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
         <LibraryEmptyFolderStage
           key="empty-stage"
           t={t} handle={handle} nativeVaultRootPath={nativeVaultRootPath} busy={busy} openImport={openImport} onNoteVault={openNoteVault}
-          conversationDoor={agent.openingRequest && !agent.open ? conversationDoor : null} sources={sources}
+          conversationDoor={conversationDoorOf(isEmptyDoorDrawn)} sources={sources}
           agentName={stageAgentName} agentConnected={agent.route === "agent"} agentChecking={agent.route === "checking"}
         />
         {agentDock}
@@ -537,7 +539,7 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
   const headerDoors = (
     <LibraryHomeStrip
       doors={libraryHomeDoors({ t, homeSurface, setHomeSurface, choose, retainedAnswers })}
-      conversation={conversationDoor}
+      conversation={conversationDoorOf(true)}
       // An open page has no line of its own for what an agent did to the files; the homes draw theirs.
       workLine={readerShowsPage && nativeVaultRootPath !== null ? (
         <LibraryWorkLine activity={libraryWorkActivity} onSelect={openWorkTarget} pageTitle={wikiPageTitle} changedPages={changedWikiPages} className="mr-1 max-w-80 flex-1" />
