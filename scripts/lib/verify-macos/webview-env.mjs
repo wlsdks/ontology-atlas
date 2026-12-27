@@ -98,13 +98,15 @@ export const WEBVIEW_WORKBENCH_MARKERS = [new RegExp(anyLocale("navRail", "map")
 /*
  * Read from the catalogue the screen renders, so a reworded label moves the gate with it. The probe
  * keeps the body's first 240 characters, so the second marker names what the map always draws there,
- * outside any closed menu: the View menu's trigger (its label, a space, the current view's name) or
- * the index's census line ("85 concepts · 194 relations · 4 domains").
+ * outside any closed menu: the View menu's trigger (the current view's name, after its label where the
+ * toolbar has room for it) or the index's census line ("85 concepts · 194 relations · 4 domains").
  */
+const MAP_VIEW_NAMES = ["flat", "hex", "coupling"].map((view) => anyLocale("searchWidgets", `hint.view3dChoice.${view}`)).join("|");
+
 const WEBVIEW_TOPOLOGY_WORKBENCH_MARKERS = [
   new RegExp(anyLocale("navRail", "map")),
   new RegExp(
-    `^(?:${anyLocale("searchWidgets", "hint.viewLabel")}) \\S` +
+    `^(?:(?:${anyLocale("searchWidgets", "hint.viewLabel")}) )?(?:${MAP_VIEW_NAMES})$` +
       `|\\d+ (?:${anyLocale("topology", "index.censusConcepts")}) · \\d+ (?:${anyLocale("topology", "index.censusRelations")})`,
     "m",
   ),
