@@ -7,13 +7,13 @@ use std::path::{Path, PathBuf};
 
 use agent_talk::program::{ToolCall, Wrote, WroteOver};
 use agent_talk::{RunsOn, WhyNoUndo};
-use connected_code::code_reader::refusal::path_refusal;
-use shown_changes::withheld::is_secret_name;
 use terminal_host::{
     CallEnd, FileToWrite, KeepsTurns, Leaves, LeftText, MayWrite, Stands, StoodUntilThen,
 };
 
+use crate::PrivateName;
 use crate::claude_calls::text_after;
+use crate::code_reader::refusal::path_refusal;
 use crate::turn_keeper::{
     BeforeIs, CallMay, LeftRunning, OPEN_ELSEWHERE, ReceiptsFile, Rewrote, TextThere, TurnKeeper,
     text_there,
@@ -21,7 +21,7 @@ use crate::turn_keeper::{
 
 /// What Atlas shows of no file by its name it does not copy either.
 fn is_never_copied(path: &str) -> bool {
-    path_refusal(path).is_some() || is_secret_name(path)
+    path_refusal(path).is_some() || PrivateName::of(path).is_some()
 }
 
 pub(super) struct Keeps {
