@@ -339,6 +339,14 @@ fn no_connector_takes_the_name_of_the_hand() {
         }]);
         check(&serde_json::from_value(asked).unwrap()).is_ok()
     };
-    assert!(named("atlas-handy"));
-    assert!(!named("atlas-hand") && !named("Atlas hand"));
+    assert!(named("atlas-handy") && named("my-atlas-hand"));
+    for taken in [
+        "atlas-hand",
+        "Atlas hand",
+        "atlas-hand_",
+        "atlas-hand__look",
+        "atlas.hand-two",
+    ] {
+        assert!(!named(taken), "{taken}");
+    }
 }

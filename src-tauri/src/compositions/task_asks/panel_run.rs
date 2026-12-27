@@ -39,7 +39,7 @@ use super::service_tool::as_tools_are_named;
 
 /// No connector may have a name that begins so: what Atlas lets through unasked goes by the server's name.
 const OF_ATLAS: &str = "atlas-vault";
-/// Nor this one, for the same reason.
+/// Nor be this one or begin with it and `_`, for the same reason: its tools are `mcp__atlas-hand__<tool>`.
 const OF_THE_HAND: &str = crate::mac_hand::SERVER;
 
 type FindToken = dyn Fn(&str) -> Option<String> + Send + Sync;
@@ -283,7 +283,7 @@ pub(crate) fn check(asked: &TalkOpenInput) -> Result<(), TalkOpenFailure> {
         let name = as_tools_are_named(one.name.as_str());
         let is_taken = name.is_empty()
             || name.starts_with(&as_tools_are_named(OF_ATLAS))
-            || name == as_tools_are_named(OF_THE_HAND);
+            || of_the_hand(&name);
         if is_taken || !names.insert(name) {
             return Err(TalkOpenFailure::ConnectorNameTaken);
         }
@@ -295,6 +295,12 @@ pub(crate) fn check(asked: &TalkOpenInput) -> Result<(), TalkOpenFailure> {
         GrantedSource::named(root.as_str()).map_err(|_| TalkOpenFailure::NoFolder)?;
     }
     Ok(())
+}
+
+/// `name` as tools are named: every sign that is no letter and no digit is a `_` there.
+fn of_the_hand(name: &str) -> bool {
+    let rest = name.strip_prefix(&as_tools_are_named(OF_THE_HAND));
+    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('_'))
 }
 
 /// It reads the person's settings whatever it is told and always has its shell, so nothing holds it to a fix or
