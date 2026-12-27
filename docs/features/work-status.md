@@ -210,9 +210,11 @@ On Windows the terminals are the same too, with a Linux terminal's keys. The
 shell is PowerShell 7 where it is installed, else the PowerShell of Windows.
 Atlas starts the agent itself with the message as one argument, since every
 shell of Windows reads quotes and `%` its own way, and opens the person's shell
-in the same terminal once the agent has left. Of the files npm writes for a
-command it takes the one form npm writes; for any other it says that the agent
-could not be started. The agent's hooks reach Atlas by the program that lies
+in the same terminal once the agent has left. That shell has a console of its
+own below the agent's last screen, so nothing typed for the agent runs there. Of
+the files npm writes for a command it takes the one form npm writes; for any
+other it says that it cannot start the agent from that file, and how to install
+it. The agent's hooks reach Atlas by the program that lies
 beside the app (`ontology-atlas-mcp.exe --agent-hook`), over a named pipe that
 only this Windows account can open. A first message holds 24 KiB, about 8,000
 Korean letters. Not there yet: Claude Code's list of sessions, more than one
@@ -867,3 +869,12 @@ are not here. A waiting Codex session has no list to read. A process's command
 line is not read, so Node.js is not told into Vitest or Vite, and a server its
 session detached stands outside sessions. Nothing is read while Work is
 hidden.
+
+Of agents on Windows three things are open:
+
+- Codex's hook line names `C:\Windows` outright, so Codex is not heard where
+  Windows lies elsewhere. With cmd as Codex's shell, a user folder with `&` in
+  its name splits the path of the program that carries the hook.
+- No test on Windows shows how long a hook waits for an Atlas that hangs.
+- The folder of a run is closed to other accounts by its permissions. A `TEMP`
+  on a drive that keeps none, as FAT, protects nothing in it.

@@ -149,6 +149,7 @@ fn told(refusal: Refusal) -> String {
         Refusal::Unknown => coded("terminal-unknown", ""),
         Refusal::Ended => coded("terminal-ended", ""),
         Refusal::InputFull => coded("terminal-input-full", ""),
+        Refusal::UnknownProgramFile(file) => coded("terminal-unknown-program-file", file.display()),
         Refusal::NotStarted(error) => coded("terminal-not-started", error),
     }
 }

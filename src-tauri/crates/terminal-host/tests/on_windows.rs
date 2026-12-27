@@ -483,14 +483,14 @@ fn an_agent_that_is_not_there_is_told_so_and_a_file_of_no_known_form_is_never_ru
     until("the end", || desk.state(&id).0 == State::Ended, String::new);
     assert_eq!(desk.state(&id).1, Some(Agent::Left(127)));
     let shim = desk.home().join(r".local\bin\claude.cmd");
-    fs::write(shim, "@echo %* > \"%USERPROFILE%\\ran\"\r\n").unwrap();
+    fs::write(&shim, "@echo %* > \"%USERPROFILE%\\ran\"\r\n").unwrap();
     let refused = desk
         .terminals
         .open(desk.opening(Program::Talk(&ClaudeCode, first("hi"))));
-    let Err(Refusal::NotStarted(why)) = refused else {
+    let Err(Refusal::UnknownProgramFile(file)) = refused else {
         panic!("{refused:?}")
     };
-    assert!(why.to_string().contains("claude.cmd"), "{why}");
+    assert_eq!(file, shim);
     assert!(!desk.home().join("ran").exists());
 }
 

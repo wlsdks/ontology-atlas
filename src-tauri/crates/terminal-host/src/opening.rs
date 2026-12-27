@@ -242,6 +242,9 @@ pub enum Refusal {
     Ended,
     /// The program reads nothing and more is typed than is kept for it.
     InputFull,
+    /// The agent's word names this file, which Atlas can start nothing from without a shell that would read
+    /// the person's message.
+    UnknownProgramFile(PathBuf),
     /// The system did not start it.
     NotStarted(io::Error),
 }
@@ -256,6 +259,9 @@ impl fmt::Display for Refusal {
             Self::Unknown => "there is no such terminal",
             Self::Ended => "the terminal's program has ended",
             Self::InputFull => "the program does not read what is typed",
+            Self::UnknownProgramFile(file) => {
+                return write!(f, "nothing is started from {}", file.display());
+            }
             Self::NotStarted(error) => return write!(f, "the program did not start: {error}"),
         })
     }

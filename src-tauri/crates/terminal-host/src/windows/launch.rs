@@ -87,7 +87,7 @@ impl Launch {
         let (file, before) = match found {
             None | Some(AgentFile::NotThere) => (None, Vec::new()),
             Some(AgentFile::Is { program, arguments }) => (Some(program), arguments),
-            Some(AgentFile::OfNoKnownForm(file)) => return Err(no_known_form(&file)),
+            Some(AgentFile::OfNoKnownForm(file)) => return Err(Refusal::UnknownProgramFile(file)),
         };
         let starts = file.as_deref().map(|file| Starts {
             file,
@@ -141,13 +141,6 @@ fn spelled_plainly(folder: &Path) -> PathBuf {
 
 fn refused(kind: ErrorKind) -> Refusal {
     Refusal::NotStarted(kind.into())
-}
-
-fn no_known_form(file: &Path) -> Refusal {
-    Refusal::NotStarted(io::Error::other(format!(
-        "{} is not what npm writes to start a program, and Atlas starts nothing else from such a file",
-        file.display()
-    )))
 }
 
 fn words(text: &str) -> Vec<OsString> {

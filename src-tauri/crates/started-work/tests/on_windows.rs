@@ -19,7 +19,7 @@ use agent_accounts::{AccountId, Accounts};
 use serde_json::Value;
 use started_work::{
     Agent, Ask, BaseLine, EndAnswer, ForThisTask, OwnStatusLine, ReportAsked, SetUpEnd, Settings,
-    Size, StartAnswer, StartedTask, StartedWork,
+    Size, StartAnswer, StartedTask, StartedWork, UnopenedAgent,
 };
 use tempfile::TempDir;
 use terminal_host::{SignIns, Terminals};
@@ -210,4 +210,19 @@ fn a_stopped_set_up_ends_with_all_it_started() {
     };
     assert_eq!(task.set_up.unwrap().ended, SetUpEnd::Stopped);
     fs::remove_dir_all(&task.folder).unwrap();
+}
+
+#[test]
+fn a_task_says_which_file_it_cannot_start_the_agent_from_and_keeps_its_folder() {
+    let desk = Desk::with_a_set_up("");
+    let programs = desk.at(r"home\.local\bin");
+    fs::remove_file(programs.join("claude.exe")).unwrap();
+    let shim = programs.join("claude.cmd");
+    fs::write(&shim, "@my-own-claude %*\r\n").unwrap();
+    let answer = desk.work.start(&Turns::of_the_app(), &desk.ask());
+    let StartAnswer::WithoutAgent { task, why } = answer else {
+        panic!("{answer:?}")
+    };
+    assert_eq!(why, UnopenedAgent::UnknownProgramFile { file: shim });
+    assert!(task.folder.join("note.md").is_file());
 }

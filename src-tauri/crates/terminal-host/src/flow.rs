@@ -174,7 +174,7 @@ impl Flow {
         self.is_dismissed = true;
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, test))]
     pub(crate) const fn agent_stands(&mut self, agent: Agent) {
         if let Some(marks) = &mut self.marks {
             marks.stands(agent);
