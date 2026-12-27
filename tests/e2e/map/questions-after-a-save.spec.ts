@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { installDesktopRailRuntime, writeDesktopFile } from "../desktop-rail-arrival-harness";
-import { MODEL_VIEW } from "../../../src/shared/lib/open-vault/view-layout/map-wire";
+import { FLAT_VIEW, MODEL_VIEW } from "../../../src/shared/lib/open-vault/view-layout/map-wire";
+import { MAP_CHAT_DOOR } from "../map-chat-door";
 import { waitForMapSettled } from "../settle";
 import { openMapOnApp, READY_AGENT } from "./open-map-on-app";
 
@@ -54,6 +55,13 @@ test("one saved file asks each question once, and none for a closed surface", as
   expect(Object.entries(counts).filter(([, times]) => times > 1), "questions asked twice for one save").toEqual([]);
   expect(Object.keys(counts).filter((name) => CLOSED_SURFACES.includes(name)), "questions of closed surfaces").toEqual([]);
   expect(counts["validation counts"], "the open INDEX says how many documents cannot be read").toBe(1);
+});
+
+test("a folder is laid out once as it opens, the talk's words arriving meanwhile", async ({ page }) => {
+  await openMap(page, "expanded");
+  await expect(page.getByTestId(MAP_CHAT_DOOR), "the talk and its words are here").toBeVisible();
+  await waitForMapSettled(page);
+  expect((await asked(page, 0))[`layout ${FLAT_VIEW}`]).toBe(1);
 });
 
 test("a folded INDEX does not count the folder's problems", async ({ page }) => {

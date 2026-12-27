@@ -132,7 +132,7 @@ const VAULT: Record<string, string> = {
 };
 
 const RUNTIME = {
-  id: "claude-code",
+  id: "claude-acp",
   label: "Claude Code",
   description: "",
   website: null,

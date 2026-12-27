@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 export const RUNTIME = {
-  id: "claude-code",
+  id: "claude-acp",
   label: "Claude Code",
   description: "",
   website: null,
