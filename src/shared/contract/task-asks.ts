@@ -806,7 +806,7 @@ export type WhyHeldBack = { "kind": "reads-only" } | { "kind": "persons-words",
 /**
  * From the conversation's folder.
  */
-file: string, words: PersonsWords, } | { "kind": "not-of-atlas" } | { "kind": "not-of-the-round" } | { "kind": "not-a-read" } | { "kind": "not-judged" };
+file: string, words: PersonsWords, } | { "kind": "not-of-atlas" } | { "kind": "not-for-a-helper" } | { "kind": "not-of-the-round" } | { "kind": "not-a-read" } | { "kind": "not-judged" };
 
 export type WhyNoUndo = "other-conversation" | "too-slow" | "no-copy";
 
