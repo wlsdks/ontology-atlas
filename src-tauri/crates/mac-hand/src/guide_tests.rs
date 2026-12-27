@@ -105,6 +105,19 @@ fn the_guide_stands_once_the_page_is_open_and_says_when_it_is_allowed() {
 }
 
 #[test]
+fn it_stands_and_says_that_it_is_allowed_also_with_nothing_picked() {
+    let macos = MacOs::default();
+    let (threads, item) = (THREADS.handle(), PlantedItem::default());
+    let desk = PlantedDesk::tried_beside(threads, &[], item, macos.hand(), LONG);
+    let guides = desk.desk.guides();
+    presses_allow(&desk);
+    assert_eq!(says(&guides), Some(Says::Add));
+    macos.says(MacOs::ALL);
+    waits_until(|| says(&guides) == Some(Says::Allowed(Then::Nothing)));
+    assert_eq!(desk.present()["permission"], "allowed");
+}
+
+#[test]
 fn a_page_that_does_not_open_has_no_guide() {
     let desk = desk(&MacOs::default(), LONG);
     let guides = desk.desk.guides();

@@ -9,7 +9,8 @@ import macHandTalk from '../../../../messages/en/macHandTalk.json';
 import type { HandAsk } from '../contract';
 import { MacHandAsk } from './MacHandAsk';
 
-const runtime = vi.hoisted(() => ({ invoke: vi.fn() }));
+const runtime = vi.hoisted(() => ({ invoke: vi.fn(), isEveryAppAllowed: false }));
+vi.mock('../model/use-hand-state', () => ({ useHandState: () => ({ everyApp: { isAllowed: runtime.isEveryAppAllowed, isKept: true } }) }));
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true, invoke: runtime.invoke }));
 beforeEach(() => void runtime.invoke.mockImplementation(invokeOf({ hand_app_icon: () => ({ png: null }) })));
 afterEach(cleanup);
@@ -52,4 +53,19 @@ it('does not say that no press is asked about where each one is', async () => {
   await shows(null, { asksEachAct: true });
   expect(screen.getByText(macHandTalk.ask.realAsked)).toBeTruthy();
   expect(screen.queryByText(macHandTalk.ask.real)).toBeNull();
+});
+
+it('names the switch for every app only where that would have spared the question', async () => {
+  await shows(null);
+  expect(screen.getByText(macHandTalk.ask.takeOffOrAllowAll)).toBeTruthy();
+  for (const own of [{ place: null, more: { runsCode: true } }, { place: '/Users/a/Notes.app', more: {} }]) {
+    cleanup();
+    await shows(own.place, own.more);
+    expect(screen.getByText(macHandTalk.ask.takeOff)).toBeTruthy();
+  }
+  cleanup();
+  runtime.isEveryAppAllowed = true;
+  await shows(null);
+  runtime.isEveryAppAllowed = false;
+  expect(screen.getByText(macHandTalk.ask.takeOff)).toBeTruthy();
 });

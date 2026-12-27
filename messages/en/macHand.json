@@ -1,10 +1,12 @@
 {
-  "tab": "Mac apps",
-  "title": "Pick the apps your agents may use",
-  "lede": "Agents look at and press only the apps you pick, behind your windows. Your mouse, keyboard and front window stay yours.",
+  "tab": "Atlas Hand",
+  "title": "AI uses the apps on this Mac for you",
+  "lede": "Agents look at and press only the apps you allow, behind your windows. Your mouse, keyboard and front window stay yours.",
   "onlyClaude": "For now this works only in chats with Claude.",
   "find": "Find an app on this Mac",
   "picked": "Picked apps",
+  "used": "Apps your agents used",
+  "keptPicks": "{count, plural, one {# picked app not shown here is still kept} other {# picked apps not shown here are still kept}}. Turn off “Allow every app” to see your whole list again.",
   "open": "Open now",
   "others": "Other apps",
   "more": "{count, plural, one {# more app} other {# more apps}}. Search by name to find it.",
@@ -21,18 +23,23 @@
     "unknown": "macOS permission not checked yet",
     "setUp": {
       "title": "Allow Atlas Hand in macOS once and you are done",
-      "detail": "It then applies to every app. Atlas Hand is a small program inside Atlas that presses only the apps you pick."
+      "detail": "It then applies to every app. Atlas Hand is a small program inside Atlas that presses only the apps you allow."
     },
     "gone": {
       "title": "Atlas Hand was switched off in macOS",
       "detail": "Until you switch it on again, agents cannot see or press any app. Your picked apps and their records are still here."
+    },
+    "unchecked": {
+      "title": "macOS permission not checked yet",
+      "detail": "If you allowed it before, it still works: Atlas checks when an agent uses an app. Open System Settings to look at it now."
     },
     "missing": {
       "title": "macOS does not allow {app} yet",
       "detail": "If macOS shows a window, allow it there. To allow every app at once, remove Atlas Hand from the list in System Settings, add it again and press “Override System Protections”."
     },
     "keepOff": "If Ontology Atlas is in the list too, leave it off. Switched on, every command in an Atlas terminal could press other apps.",
-    "ask": "Open System Settings"
+    "ask": "Open System Settings",
+    "ready": "Ready. macOS allows it."
   },
   "last": {
     "shown": "Seen in the app",
@@ -57,7 +64,7 @@
   },
   "notes": {
     "shut": {
-      "title": "Apps you cannot pick",
+      "title": "Apps agents can never use",
       "detail": "Apps such as terminals, code editors, password apps, System Settings, AI apps, Finder and browsers"
     },
     "real": {
@@ -91,9 +98,13 @@
     "turnedOff": "Off",
     "turnOffAgain": "Save again"
   },
+  "everyApp": {
+    "label": "Allow every app",
+    "detail": "When on, agents use any app without asking, mail and banking apps too, except those they can never use. An app of an unknown maker, or one that can run commands, such as Blender or Obsidian, is still asked about. So is pressing in another app during one request, but not reading it."
+  },
   "onScreen": {
     "label": "Show the small control on the screen",
-    "detail": "It appears at the bottom right once you pick your first app, and turns Mac control off from any app. Hiding it leaves control on or off as it is.",
+    "detail": "It appears at the bottom right once you pick your first app or allow every app, and turns Mac control off from any app. Hiding it leaves control on or off as it is.",
     "keys": "Control-Command-Period turns it off and on too.",
     "shown": "Show",
     "hidden": "Hide"

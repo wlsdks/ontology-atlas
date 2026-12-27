@@ -19,5 +19,14 @@
   "modelsKeywords": "api key keychain model provider local model server",
   "mcpLabel": "MCP",
   "mcpCaption": "This folder's MCP servers",
-  "mcpKeywords": "mcp server add connection"
+  "mcpKeywords": "mcp server add connection",
+  "handLabel": "Atlas Hand",
+  "handCaption": "{state} · AI uses the apps on this Mac for you",
+  "handState": {
+    "ready": "Ready",
+    "notSetUp": "Not set up",
+    "unchecked": "Not checked yet",
+    "off": "Off"
+  },
+  "handKeywords": "mac app control hand press permission system settings allow accessibility"
 }

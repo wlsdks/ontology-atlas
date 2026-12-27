@@ -19,6 +19,7 @@ fn row(id: &str, permission: HandPermission) -> PickRow {
         name: id.into(),
         permission,
         last: None,
+        needs_own_yes: false,
     }
 }
 
@@ -61,6 +62,11 @@ fn after(items: Vec<HandStateItem>) -> HandStateSnapshot {
         },
         is_list_added_to: true,
         trouble: None,
+        permission: HandPermission::Unknown,
+        every_app: HandEveryApp {
+            is_allowed: false,
+            is_kept: Some(true),
+        },
         picks: Vec::new(),
         asks: Vec::new(),
         at_work: Vec::new(),

@@ -36,7 +36,7 @@
     "connectors": "MCPサーバ",
     "git-remote": "Gitのプッシュ・プル・フェッチ",
     "coding-tools": "コーディングエージェント",
-    "coding-tools-with-hand": "コーディングエージェントが読んだ内容（選んだMacアプリの文字も含む）",
+    "coding-tools-with-hand": "コーディングエージェントが読んだ内容（許可したMacアプリの文字も含む）",
     "git-pr-descriptions": "GitHub PRの説明の取得",
     "vector-model": "意味検索モデルのダウンロード"
   },

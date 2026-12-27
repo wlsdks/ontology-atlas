@@ -5,8 +5,8 @@ use atlas_contract::{Operation, Stream, wire};
 
 use crate::Desk;
 use crate::state::{
-    AppId, HandAsk, HandAskId, HandAtWork, HandControl, HandConversation, HandRecord, HandRecordId,
-    HandSwitch, HandTrouble, PickRow,
+    AppId, HandAsk, HandAskId, HandAtWork, HandControl, HandConversation, HandEveryApp,
+    HandPermission, HandRecord, HandRecordId, HandSwitch, HandTrouble, PickRow,
 };
 
 pub(crate) struct HandState;
@@ -25,6 +25,9 @@ pub(crate) struct HandStateSnapshot {
     /// the list, and they switch it on.
     pub(crate) is_list_added_to: bool,
     pub(crate) trouble: Option<HandTrouble>,
+    /// What macOS lets the helper do at all, whatever is picked.
+    pub(crate) permission: HandPermission,
+    pub(crate) every_app: HandEveryApp,
     pub(crate) picks: Vec<PickRow>,
     /// The one that came first, first.
     pub(crate) asks: Vec<HandAsk>,
@@ -45,6 +48,12 @@ pub(crate) enum HandStateItem {
     Troubled {
         /// `null` once there is none.
         trouble: Option<HandTrouble>,
+    },
+    MacosSays {
+        permission: HandPermission,
+    },
+    EveryAppSet {
+        every_app: HandEveryApp,
     },
     Picked {
         row: PickRow,
@@ -77,7 +86,7 @@ pub(crate) enum HandStateItem {
 impl Operation for HandState {
     const NAME: &'static str = "hand_state";
     const SUMMARY: &'static str =
-        "Which Mac apps are picked, what an agent asks for, does and did in them.";
+        "Which Mac apps are allowed, what an agent asks for, does and did in them.";
 }
 
 impl Stream for HandState {
@@ -92,6 +101,8 @@ impl Stream for HandState {
             HandStateItem::Switched { switch } => present.switch = switch,
             HandStateItem::ControlSet { control } => present.control = control,
             HandStateItem::Troubled { trouble } => present.trouble = trouble,
+            HandStateItem::MacosSays { permission } => present.permission = permission,
+            HandStateItem::EveryAppSet { every_app } => present.every_app = every_app,
             HandStateItem::Picked { row } => {
                 put(&mut present.picks, row, |one, new| one.id == new.id);
             }

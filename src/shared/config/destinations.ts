@@ -286,6 +286,9 @@ export function railGroupStarts(ids: readonly RailDestinationId[]): ReadonlySet<
  */
 export const AGENTS_MODELS_ADDRESS: AppAddress = { to: '/$locale/agents/', search: { tab: 'models' } };
 
+/** The Agents tab of Atlas Hand, which uses this Mac's apps; only where the build has it. */
+export const AGENTS_HAND_ADDRESS: AppAddress = { to: '/$locale/agents/', search: { tab: 'apps' } };
+
 /**
  * The Agents chat-agents tab, named in the address: a plain `/agents/` lands on MCP for a folder
  * no agent reads yet, so every door that asks for the agent answering beside the map opens this.

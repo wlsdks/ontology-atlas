@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use act_door::StreamOwner;
 use hand_rules::names::{AppCopy, AppPicked, BundleId};
+use hand_rules::shut::runs_code;
 use turn_door::{ConversationKey, Turn};
 use uuid::Uuid;
 
@@ -11,6 +12,7 @@ use crate::at_work::{Work, Works, place};
 use crate::atlas_hand::Life;
 use crate::control::Control;
 use crate::conversation::Conversation;
+use crate::every_app::EveryApp;
 use crate::guide::Guide;
 use crate::operations::{HandState, HandStateItem};
 use crate::picks::Picks;
@@ -19,7 +21,7 @@ use crate::run::Run;
 use crate::state::{AppId, AppName, HandPermission, HandRecord, HandTrouble, HandWaits, PickRow};
 use crate::switch::Halted;
 use crate::switch::Switch;
-use crate::system_calls::installed_apps::InstalledApp;
+use crate::system_calls::installed_apps::{InstalledApp, Signature};
 
 /// How far the picks of the Keychain are read.
 #[derive(Debug, Default)]
@@ -37,6 +39,7 @@ pub(crate) struct Reading {
 pub(crate) struct Board {
     pub(crate) switch: Switch,
     pub(crate) picks: Picks,
+    pub(crate) every_app: EveryApp,
     pub(crate) reading: Reading,
     pub(crate) asks: Asks,
     pub(crate) works: Works,
@@ -62,6 +65,7 @@ impl Board {
         Self {
             switch,
             picks: Picks::default(),
+            every_app: EveryApp::default(),
             reading: Reading::default(),
             asks: Asks::default(),
             works: Works::default(),
@@ -106,9 +110,18 @@ impl Board {
         &mut self,
         of: ConversationKey,
         app: &AppCopy,
-        requirement: &str,
+        signature: &Signature,
     ) -> bool {
-        self.picks.fits(app, requirement) || self.talk(of).has_grant(app, requirement)
+        let requirement = &signature.requirement;
+        // A no of the person goes before what they allowed more widely or earlier.
+        if self.talk(of).needs_new_yes(&app.id) {
+            return false;
+        }
+        let needs_no_yes_of_its_own =
+            self.picks.is_every_app_allowed() && signature.has_known_signer && !runs_code(&app.id);
+        // Held also where it is picked, so that another in its place is not let in by the wider yes.
+        let is_held = needs_no_yes_of_its_own && self.talk(of).holds(app, requirement);
+        is_held || self.picks.fits(app, requirement) || self.talk(of).has_grant(app, requirement)
     }
 
     pub(crate) fn permission(&self, app: &BundleId) -> HandPermission {
@@ -127,11 +140,11 @@ impl Board {
     }
 
     pub(crate) fn set_permission(&mut self, app: &BundleId, is: HandPermission, to: Option<Life>) {
-        self.permission_at_all = if is == HandPermission::Off {
+        self.macos_says(if is == HandPermission::Off {
             HandPermission::Off
         } else {
             HandPermission::Allowed
-        };
+        });
         let was = self.permissions.insert(app.clone(), (is, to));
         if was.map(|(was, _)| was) != Some(is) {
             self.tell_row(app);
@@ -139,9 +152,16 @@ impl Board {
         self.tell_control();
     }
 
+    fn macos_says(&mut self, permission: HandPermission) {
+        if self.permission_at_all != permission {
+            self.permission_at_all = permission;
+            self.tell(HandStateItem::MacosSays { permission });
+        }
+    }
+
     /// Off for one is off for all; allowed at all says nothing of an app.
     pub(crate) fn set_permission_at_all(&mut self, is: HandPermission) {
-        self.permission_at_all = is;
+        self.macos_says(is);
         let was_off = |known: HandPermission| known == HandPermission::Off;
         for id in self
             .picks
@@ -165,6 +185,8 @@ impl Board {
         PickRow {
             permission: self.permission(&picked.app.id),
             last: self.records.last_of(&id),
+            needs_own_yes: runs_code(&picked.app.id)
+                || self.picks.is_of_unknown_maker(&picked.app.id),
             id,
             name,
         }
@@ -179,8 +201,10 @@ impl Board {
     }
 
     /// The rows of `picks` in the place of those before.
-    pub(crate) fn set_picks(&mut self, picks: Picks) {
+    pub(crate) fn set_picks(&mut self, mut picks: Picks) {
+        self.every_app.holds_back(&mut picks);
         let before = std::mem::replace(&mut self.picks, picks);
+        self.tells_whether_every_app();
         let gone = before.all().iter().map(|one| &one.app.id);
         for id in gone.filter(|id| self.picks.find(id.as_str()).is_none()) {
             self.tell(HandStateItem::Unpicked {

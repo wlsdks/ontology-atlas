@@ -14,14 +14,16 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE } from '@/shared/ui/tokens/page-frame';
 
 import type { AppRow, AppsFound, LastTurn, PickRow } from '../contract';
+import { usedAppsOf } from '../model/hand-standing';
 import { useHandPress } from '../model/use-hand-press';
 import { useHandState } from '../model/use-hand-state';
-import { useAppInSentence, useTimeOfDay } from '../model/use-hand-words';
+import { useTimeOfDay } from '../model/use-hand-words';
 import { AppIcon } from './AppIcon';
 import { HandFailure } from './HandFailure';
+import { MacHandEveryApp } from './MacHandEveryApp';
 import { MacHandOnScreen } from './MacHandOnScreen';
+import { MacHandSetUp } from './MacHandSetUp';
 import { MacHandSwitch } from './MacHandSwitch';
-import { PermissionSteps } from './PermissionSteps';
 
 const FIND_AFTER_MS = 150;
 const HEADING = 'text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]';
@@ -29,13 +31,17 @@ const NOTES = ['shut', 'real', 'words'] as const;
 
 type Press = ReturnType<typeof useHandPress>;
 
-/** The apps of this Mac the agents may use: which are picked, what macOS lets the hand do in them, and every other one to pick from. */
+/** The hand of the agents on this Mac: its one step in macOS first, then which apps they may use, all of them or those picked here. */
 export function MacHandTab() {
   const t = useTranslations('macHand');
   const state = useHandState();
   const hand = useHandPress();
   if (!state?.isOffered) return null;
-  const { picks, trouble } = state;
+  const { picks, trouble, everyApp } = state;
+  // While every app is allowed the other picks change nothing, so they are only counted and nobody is asked for one.
+  const counting = everyApp.isAllowed ? picks.filter(({ needsOwnYes }) => needsOwnYes) : picks;
+  const idle = picks.length - counting.length;
+  const used = everyApp.isAllowed ? usedAppsOf(state).filter(({ app }) => !counting.some(({ id }) => id === app.id)) : [];
   return (
     <div data-testid="mac-hand-tab" className={cn(PAGE_FRAME, 'flex flex-col gap-8 pb-12 md:pt-10')}>
       <header>
@@ -43,19 +49,26 @@ export function MacHandTab() {
         <p className={cn('mt-2', PAGE_LEDE)}>{t('lede')}</p>
         <p className={PAGE_LEDE}>{t('onlyClaude')}</p>
       </header>
+      <MacHandSetUp state={state} />
       <div className="flex flex-col gap-2">
         <MacHandSwitch state={state} />
+        <MacHandEveryApp everyApp={everyApp} />
         <MacHandOnScreen control={state.control} />
       </div>
       {trouble ? <p role="status" data-testid="mac-hand-trouble" className="break-keep text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">{t(`trouble.${trouble}`)}</p> : null}
-      <PermissionNotice picks={picks} hand={hand} isListAddedTo={state.isListAddedTo} />
       <HandFailure sentence={hand.failure} />
-      {picks.length > 0 ? (
-        <AppGrid title={t('picked')} count={picks.length} testId="mac-hand-picked">
-          {picks.map((pick) => <Picked key={pick.id} pick={pick} hand={hand} />)}
+      {counting.length > 0 ? (
+        <AppGrid title={t('picked')} count={counting.length} testId="mac-hand-picked">
+          {counting.map((pick) => <Picked key={pick.id} pick={pick} hand={hand} />)}
         </AppGrid>
       ) : null}
-      <AppsToPick picks={picks} hand={hand} />
+      {used.length > 0 ? (
+        <AppGrid title={t('used')} count={used.length} testId="mac-hand-used">
+          {used.map(({ app, last }) => <Used key={app.id} app={app} last={last} />)}
+        </AppGrid>
+      ) : null}
+      {idle > 0 ? <p data-testid="mac-hand-kept-picks" className="break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">{t('keptPicks', { count: idle })}</p> : null}
+      {everyApp.isAllowed ? null : <AppsToPick picks={picks} hand={hand} />}
       <dl className="grid grid-cols-3 gap-6 border-t border-[color:var(--color-divider)] pt-6 @max-[40rem]/page:grid-cols-1">
         {NOTES.map((note) => (
           <div key={note} className="break-keep">
@@ -65,33 +78,6 @@ export function MacHandTab() {
         ))}
       </dl>
     </div>
-  );
-}
-
-/** Only an app the person picked needs macOS, so nothing asks before the first one. */
-function PermissionNotice({ picks, hand, isListAddedTo }: { picks: readonly PickRow[]; hand: Press; isListAddedTo: boolean }) {
-  const t = useTranslations('macHand.permission');
-  const inSentence = useAppInSentence();
-  const missing = picks.find(({ permission }) => permission === 'this-app-not');
-  const isOff = picks.some(({ permission }) => permission === 'off');
-  if (!isOff && !missing) return null;
-  // A turn that macOS did not stop shows that the hand was on before.
-  const words = isOff ? (picks.some(({ last }) => last !== null && last.ending !== 'permission-off') ? 'gone' : 'setUp') : 'missing';
-  const app = inSentence(missing ?? { name: '' });
-  return (
-    <section
-      data-testid="mac-hand-permission"
-      data-permission={words}
-      className="flex items-center justify-between gap-6 rounded-panel border border-[color:var(--color-amber-source-a25)] bg-[color:var(--color-amber-source-a08)] p-5 @max-[40rem]/page:flex-col @max-[40rem]/page:items-start @max-[40rem]/page:gap-4"
-    >
-      <div className="min-w-0 break-keep text-body leading-body text-[color:var(--color-text-secondary)]">
-        <h3 className={HEADING}>{words === 'missing' ? t('missing.title', { app: app.app, josa: app.object }) : t(`${words}.title`)}</h3>
-        <p className="mt-1">{words === 'missing' ? t('missing.detail', { app: app.app, josa: app.object }) : t(`${words}.detail`)}</p>
-        {words === 'missing' ? null : <PermissionSteps isListAddedTo={isListAddedTo} className="mt-3" />}
-        <p className="mt-2">{t('keepOff')}</p>
-      </div>
-      <Button className="shrink-0" data-testid="mac-hand-permission-ask" busy={hand.pressing === 'permission'} onClick={() => void hand.press('permission', () => offerAndPress('hand_permission_ask', {}))}>{t('ask')}</Button>
-    </section>
   );
 }
 
@@ -137,6 +123,11 @@ function Picked({ pick, hand }: { pick: PickRow; hand: Press }) {
       </button>
     </Cell>
   );
+}
+
+function Used({ app, last }: { app: { id: string; name: string }; last: LastTurn }) {
+  const lastTurn = useLastTurn();
+  return <Cell app={app} detail={lastTurn(last)} />;
 }
 
 /** What it came to and when; from before yesterday the day alone. */

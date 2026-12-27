@@ -23,7 +23,7 @@ vi.mock('@/features/mac-hand/model/use-hand-press', async (original) => ({
   stopHand: (conversation: string) => { hand.stops.push(conversation); return new Promise<void>((resolve) => { hand.stopped = resolve; }); },
 }));
 
-const NOTHING: HandState = { isOffered: true, switch: { isOn: true, isKept: true, stopped: null }, control: { isShown: true, hasKeys: false }, isListAddedTo: true, trouble: null, picks: [], asks: [], atWork: [], records: [] };
+const NOTHING: HandState = { isOffered: true, switch: { isOn: true, isKept: true, stopped: null }, control: { isShown: true, hasKeys: false }, isListAddedTo: true, trouble: null, permission: 'allowed', everyApp: { isAllowed: false, isKept: true }, picks: [], asks: [], atWork: [], records: [] };
 const APP = { id: 'com.example.lists', name: 'Lists' };
 const AT = '2026-12-27T00:00:00.000Z';
 const asks = (conversation: string): HandAsk => ({ id: 'ask-1', conversation, app: APP, agent: 'Claude Code', unknownSignerPlace: null, runsCode: false, askedAt: AT, alsoRead: null });

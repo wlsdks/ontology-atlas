@@ -22,7 +22,7 @@ pub(crate) struct HandAskAnswerInput {
 #[wire(input)]
 #[derive(Clone, Copy)]
 pub(crate) enum HandAnswer {
-    /// Until the next turn the person wrote.
+    /// Until the next turn the person wrote, and then the app is asked for, whatever else allows it.
     Refuse,
     /// The turn that asked: for an app that is allowed, when this turn has read another one.
     ThisRequest,

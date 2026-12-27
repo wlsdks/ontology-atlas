@@ -292,6 +292,7 @@
   "hand-app-shut": "Atlas never lets an agent use this app, so it was not added.",
   "hand-app-unsigned": "This app has no valid signature, so Atlas cannot tell it from another one. It was not added.",
   "hand-several-copies": "This Mac has more than one copy of this app, so it was not added. Remove the others, then try again.",
+  "hand-every-app-off-again": "“Allow every app” was turned off again meanwhile, so it stays off.",
   "hand-picks-not-kept": "The Mac's Keychain did not save the list of apps, so nothing was changed. Unlock your login keychain, then try again.",
   "hand-control-not-kept": "Atlas could not save whether the control is on the screen, so nothing changed. Check your disk space, then try again.",
   "hand-on-not-kept": "Atlas could not save that Mac control is on, so it stays off. Try again. If this repeats, check your disk space.",

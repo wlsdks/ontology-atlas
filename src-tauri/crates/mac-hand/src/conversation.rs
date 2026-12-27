@@ -14,7 +14,11 @@ pub(crate) struct Conversation {
     /// The turn that began last, open or over.
     last: Option<Uuid>,
     granted: Vec<Grant>,
+    /// Each app this request came into because every app is allowed, as its signature was then.
+    held: Vec<Grant>,
     refused: Vec<(BundleId, Refused)>,
+    /// Apps the person said no to. Whatever else allows them, they are asked for until a yes to that very app.
+    needs_new_yes: Vec<BundleId>,
     /// The apps whose words the agent has read in this request.
     read: Vec<AppName>,
     /// Apps the person lets this request act in, each with the apps it had read when they were asked.
@@ -45,11 +49,12 @@ pub(crate) enum Refused {
 }
 
 impl Conversation {
-    /// Only what the person writes lifts their own Stop and Refuse.
+    /// Only what the person writes lifts their own Stop and Refuse. An app they refused is then asked for.
     pub(crate) fn begin(&mut self, turn: Turn) {
         if turn.by == AskedBy::Person {
             *self = Self {
                 granted: std::mem::take(&mut self.granted),
+                needs_new_yes: std::mem::take(&mut self.needs_new_yes),
                 ..Self::default()
             };
         }
@@ -79,6 +84,7 @@ impl Conversation {
 
     pub(crate) fn grant(&mut self, app: AppCopy, requirement: String) {
         self.take_grant_back(&app.id);
+        self.has_new_yes(&app.id);
         self.granted.push((app, requirement));
     }
 
@@ -91,16 +97,46 @@ impl Conversation {
         self.granted.retain(|(app, _)| app.id != *id);
     }
 
+    /// By which it may be in the app beside the picks.
     pub(crate) fn grant_of(&self, id: &BundleId) -> Option<Grant> {
-        self.granted.iter().find(|(app, _)| app.id == *id).cloned()
+        let mut all = self.granted.iter().chain(&self.held);
+        all.find(|(app, _)| app.id == *id).cloned()
     }
 
     pub(crate) fn takes_all_grants_back(&mut self) {
         self.granted.clear();
+        self.held.clear();
+    }
+
+    /// Whether the app is signed as it was when this request first came to it. The first time is now.
+    pub(crate) fn holds(&mut self, app: &AppCopy, requirement: &str) -> bool {
+        if requirement.is_empty() {
+            return false;
+        }
+        if let Some((one, said)) = self.held.iter().find(|(one, _)| one.id == app.id) {
+            return one == app && said == requirement;
+        }
+        self.held.push((app.clone(), requirement.to_owned()));
+        true
     }
 
     pub(crate) fn refuse(&mut self, id: BundleId, how: Refused) {
+        if how == Refused::App {
+            self.take_grant_back(&id);
+            self.needs_new_yes.push(id.clone());
+        }
         self.refused.push((id, how));
+    }
+
+    pub(crate) fn needs_new_yes(&self, id: &BundleId) -> bool {
+        self.needs_new_yes.contains(id)
+    }
+
+    /// To this very app, which lifts an earlier no to it.
+    pub(crate) fn has_new_yes(&mut self, id: &BundleId) {
+        self.needs_new_yes.retain(|one| one != id);
+        self.refused
+            .retain(|(one, how)| one != id || *how != Refused::App);
     }
 
     pub(crate) fn has_refused(&self, id: &BundleId, how: Refused) -> bool {

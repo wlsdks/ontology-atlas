@@ -19,5 +19,14 @@
   "modelsKeywords": "api key　キーチェーン モデル プロバイダ ローカルモデルサーバ　api key keychain model provider local model server",
   "mcpLabel": "MCP",
   "mcpCaption": "このフォルダのMCPサーバ",
-  "mcpKeywords": "MCPサーバ 追加 接続　mcp server add connection"
+  "mcpKeywords": "MCPサーバ 追加 接続　mcp server add connection",
+  "handLabel": "Atlas Hand",
+  "handCaption": "{state} · AIがこのMacのアプリを代わりに使います",
+  "handState": {
+    "ready": "準備完了",
+    "notSetUp": "未設定",
+    "unchecked": "未確認",
+    "off": "オフ"
+  },
+  "handKeywords": "Macアプリ、操作、許可、権限、システム設定、押す、control hand permission"
 }

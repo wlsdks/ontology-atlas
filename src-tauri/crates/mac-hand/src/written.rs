@@ -32,7 +32,7 @@ pub(crate) fn may_act<'a>(board: &'a mut Board, call: &Call<'_>) -> Result<&'a m
     if let Some(code) = is_over(board, call.turn, call.cancelled) {
         return Err(code.into());
     }
-    if !board.may_use(call.turn.of, &call.app.copy, &call.signature.requirement) {
+    if !board.may_use(call.turn.of, &call.app.copy, &call.signature) {
         return Err(Code::NotPicked.into());
     }
     let work = board.works.of_turn(call.turn, &call.app.copy.id);
