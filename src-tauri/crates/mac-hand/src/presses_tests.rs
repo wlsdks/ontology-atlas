@@ -6,7 +6,8 @@ use std::thread;
 use confined_files::fault_points::FaultRun;
 use hand_rules::seen::PartSeen;
 use serde_json::{Value, json};
-use turn_door::{AskedBy, Turn};
+use tokio::runtime::Builder;
+use turn_door::{AnswersTurn as _, AskedBy, Turn};
 
 use super::*;
 use crate::atlas_hand::Hand as _;
@@ -604,4 +605,68 @@ fn the_end_of_a_turn_calls_back_its_own_act_and_no_other() {
     });
     assert_eq!(desk.hand.acts(), 2, "it did not go out once more");
     assert_eq!(desk.present()["records"][0]["steps"], json!([]));
+}
+
+/// A desk whose end of a turn is written down once the test lets it, as after a slow last look.
+fn with_ends_held(
+    act: impl Fn(&AskOf) -> Does + Send + Sync + 'static,
+    then: impl FnOnce(&PlantedDesk, &dyn Fn()),
+) {
+    let threads = Builder::new_multi_thread().max_blocking_threads(1).build();
+    let threads = threads.expect("a runtime");
+    let (lets_go, held) = std::sync::mpsc::channel::<()>();
+    threads.spawn_blocking(move || held.recv());
+    let hand = PlantedHand::that(move |what| match what {
+        AskOf::Act { .. } => act(what),
+        _ => as_asked(what),
+    });
+    let item = PlantedItem::default();
+    let later = threads.handle();
+    let desk = PlantedDesk::tried_beside(later, &[notes()], item, hand, Duration::ZERO);
+    desk.desk.read_what_is_kept();
+    then(&desk, &|| {
+        lets_go.send(()).expect("it is held");
+        waits_until(|| desk.present()["records"][0].is_object());
+    });
+}
+
+#[test]
+fn a_turn_that_waited_waits_for_nobody_once_the_next_one_has_begun() {
+    let in_front = |_: &AskOf| Does::Tells(ToldOf::Refused { why: Why::InFront });
+    with_ends_held(in_front, |desk, ends_are_written| {
+        let turn = desk.turn(1);
+        desk.looks(&turn, "Notes");
+        desk.answers("this-conversation").expect("it is allowed");
+        desk.looks(&turn, "Notes");
+        assert!(desk.presses(&turn, "Notes", "Send").starts_with("in_front"));
+        desk.ends(&turn);
+        assert_eq!(desk.present()["atWork"][0]["waits"], "front");
+        let next = desk.turn_by(1, AskedBy::App);
+        desk.ends(&next);
+        ends_are_written();
+        assert_eq!(desk.present()["atWork"], json!([]));
+    });
+}
+
+/// The terminal is closed as the turn ends, and what was allowed goes with it.
+#[test]
+fn the_last_look_of_a_turn_is_taken_though_its_agent_has_ended() {
+    with_ends_held(as_asked, |desk, ends_are_written| {
+        let turn = desk.turn(1);
+        desk.looks(&turn, "Notes");
+        desk.answers("this-conversation").expect("it is allowed");
+        desk.looks(&turn, "Notes");
+        desk.presses(&turn, "Notes", "Send");
+        let looks = || {
+            let lines = desk.hand.lines().into_iter();
+            lines
+                .filter(|line| matches!(line, AskOf::Look { .. }))
+                .count()
+        };
+        let before = looks();
+        desk.ends(&turn);
+        desk.desk.run_ended(&turn.of);
+        ends_are_written();
+        assert_eq!(looks(), before + 1);
+    });
 }

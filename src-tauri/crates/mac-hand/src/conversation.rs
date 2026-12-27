@@ -11,6 +11,8 @@ use crate::state::{AppId, AppName};
 #[derive(Debug, Default)]
 pub(crate) struct Conversation {
     open: Option<Turn>,
+    /// The turn that began last, open or over.
+    last: Option<Uuid>,
     granted: Vec<Grant>,
     refused: Vec<(BundleId, Refused)>,
     /// The apps whose words the agent has read in this request.
@@ -52,6 +54,7 @@ impl Conversation {
             };
         }
         self.open = Some(turn);
+        self.last = Some(turn.id);
     }
 
     pub(crate) fn end(&mut self, turn: Uuid) {
@@ -68,6 +71,10 @@ impl Conversation {
 
     pub(crate) fn is_open(&self, turn: Uuid) -> bool {
         self.open.is_some_and(|open| open.id == turn)
+    }
+
+    pub(crate) fn is_last(&self, turn: Uuid) -> bool {
+        self.last == Some(turn)
     }
 
     pub(crate) fn grant(&mut self, app: AppCopy, requirement: String) {

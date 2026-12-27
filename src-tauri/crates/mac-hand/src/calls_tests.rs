@@ -148,18 +148,38 @@ fn an_app_nobody_picked_asks_the_person_once_and_sends_no_line() {
     assert_eq!(present["asks"][0]["alsoRead"], json!(null));
     assert_eq!(present["atWork"][0]["waits"], "person");
 
-    // The question outlives the turn, and the next call joins it.
+    // The question outlives the turn, and a call after a line of Atlas joins it.
     desk.ends(&turn);
     assert_eq!(desk.present()["atWork"][0]["isTurnOpen"], false);
-    let next = desk.turn(1);
+    let next = desk.turn_by(1, AskedBy::App);
     assert_eq!(code(&desk.looks(&next, "Mail")), "waiting_for_person");
-    assert_eq!(desk.present()["asks"].as_array().map(Vec::len), Some(1));
+    assert_eq!(desk.present()["asks"], present["asks"]);
     assert_eq!(desk.present()["atWork"].as_array().map(Vec::len), Some(1));
     assert!(
         desk.present()["records"]
             .as_array()
             .is_some_and(Vec::is_empty)
     );
+}
+
+/// They wrote something else, and an answer from now on would be to a request that is over.
+#[test]
+fn what_the_person_writes_next_closes_the_questions_they_passed_over() {
+    let desk = desk();
+    let (turn, other) = (desk.turn(1), desk.turn(2));
+    desk.looks(&turn, "Mail");
+    desk.looks(&other, "Mail");
+    desk.ends(&turn);
+    let passed_over = desk.present()["asks"][0]["id"].clone();
+    desk.turn(1);
+    let present = desk.present();
+    let asks = present["asks"].as_array().expect("a list");
+    assert_eq!(asks.len(), 1, "the other conversation's stands");
+    assert_ne!(asks[0]["id"], passed_over);
+    assert_eq!(present["atWork"].as_array().map(Vec::len), Some(1));
+    let late = json!({ "ask": passed_over, "answer": "always" });
+    let refused = desk.does("hand_ask_answer", &late);
+    assert_eq!(refused, Err("hand-ask-not-waiting".into()));
 }
 
 #[test]

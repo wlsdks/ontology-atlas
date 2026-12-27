@@ -28,10 +28,10 @@ impl Desk {
         let mut board = self.board();
         board.talk(turn.of).begin(turn);
         if turn.by == AskedBy::Person {
-            // It asked about the request before.
-            board.close_asks(|ask| ask.of == turn.of && ask.also_read.is_some());
+            // They have passed over what stood there, and are asked anew where the agent still needs it.
+            board.close_asks(|ask| ask.of == turn.of);
         }
-        // What waited goes on in this turn, or not at all; a question stands until it is answered.
+        // What waited goes on in this turn, or not at all. A question stands through the lines Atlas writes.
         board.drop_answered(turn.of);
         self.has_changed();
     }
@@ -85,6 +85,8 @@ impl Desk {
         let last = last.flatten();
         let mut held = self.board();
         let board = &mut *held;
+        // Where another turn has begun meanwhile, only a question still waits for the person.
+        let may_wait = board.talk(turn.of).is_last(turn.id) || board.asks.waits_for(turn.of, app);
         let Some(work) = board.works.of_turn(&turn, app) else {
             return;
         };
@@ -95,7 +97,7 @@ impl Desk {
         let run =
             run.or_else(|| (how == HowItEnded::PermissionOff).then(|| Run::begin(work.began_ms)));
         let mut ends_with = None;
-        let still_waits = work.waits != HandWaits::Nothing && !work.was_stopped;
+        let still_waits = may_wait && work.waits != HandWaits::Nothing && !work.was_stopped;
         if let Some(run) = run.filter(|run| {
             !run.steps.is_empty() || run.read_at_ms.is_some() || how == HowItEnded::PermissionOff
         }) {
