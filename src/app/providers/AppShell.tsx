@@ -3,6 +3,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { rememberAppScreen } from '@/shared/lib/navigation/last-app-screen';
 import { useCommittedAddress, useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';
+import { useBackspaceStays } from "@/shared/lib/keyboard/use-backspace-stays";
 import { useDestinationShortcuts } from "@/shared/lib/keyboard/use-destination-shortcuts";
 import { focusMapCanvasWhenReady } from "@/shared/lib/map-canvas/focus-map-canvas";
 import { navigateWithCrossfade } from "@/shared/lib/navigation/route-crossfade";
@@ -356,6 +357,7 @@ function AppNavRailSlot() {
   const toast = useToast();
   const tShortcutRows = useTranslations("searchWidgets.shortcuts.rows");
 
+  useBackspaceStays();
   useDestinationShortcuts({
     navigate: (address, id) => {
       if (id === "map" && !isMapCanvasRoute(pathname)) {
