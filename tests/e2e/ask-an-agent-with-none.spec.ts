@@ -16,6 +16,7 @@ async function signAgentOut(page: Page) {
     stub.__agent = { state: "login-needed" };
     const base = stub.__TAURI_INTERNALS__.invoke;
     stub.__TAURI_INTERNALS__.invoke = async (command, ...rest) => {
+      if (command === "agent_sign_in") return { is: "program", path: null, version: null, signIn: { is: stub.__agent.state === "ready" ? "signedIn" : "signedOut", address: null }, before: null, sameAs: null };
       const answer = await base(command, ...rest);
       return command === "acp_detect_runtimes" ? (answer as object[]).map((agent) => ({ ...agent, state: stub.__agent.state })) : answer;
     };

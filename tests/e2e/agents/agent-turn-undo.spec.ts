@@ -63,7 +63,7 @@ async function sendTypedPatchTurn(page: Page) {
   await openFolderFromFirstRun(page, 'en');
   await page.goto('/en/library/?guides=off&e2e=1');
   await openWikiPlace(page);
-  await page.getByTestId('library-open-conversation').click();
+  await page.getByTestId('moru').click();
   await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
   await page.getByTestId('acp-chat-panel').getByRole('textbox').fill('Tighten the task review concept.');
   await page.getByTestId('acp-chat-send').click();

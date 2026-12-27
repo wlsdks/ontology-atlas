@@ -82,7 +82,7 @@ test('a citation in a chat that covers the Wiki shows its passage, and its sourc
   await expect(page.getByTestId('library-source-arrival')).toContainText('Money goes back within three days.');
 
   // Coming back finds the conversation, and the citation opens again.
-  await page.getByTestId('library-open-conversation').click();
+  await page.getByTestId('moru').click();
   await citation.click();
   await expect(citedLine(page)).toHaveText('Money goes back within three days.');
 });

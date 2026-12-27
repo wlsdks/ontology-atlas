@@ -937,7 +937,9 @@ export function useTalkSession({
     if (vaultRoot === null) return 'none';
     const { job: ofJob } = latest.current;
     const all = await wire.list({ folder: vaultRoot, fix: fixId });
-    const kept = latestOf(forPanelOf(program, ofJob, all), ofJob, openTalks.isOpen);
+    // A start that runs beside this has taken the talk already.
+    const isElsewhere = (id: string) => id !== sessionIdRef.current && openTalks.isOpen(id);
+    const kept = latestOf(forPanelOf(program, ofJob, all), ofJob, isElsewhere);
     if (kept === null) return 'none';
     return unseenOf(all, kept, openTalks.isOpen).length === 0 ? 'goesOn' : 'endsAnother';
   }, [fixId, latest, program, vaultRoot, wire]);

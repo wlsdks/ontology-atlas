@@ -6,6 +6,7 @@ import { MoruBesideThePanel } from './moru/MoruBesideThePanel';
 import { useMoru } from './moru/use-moru';
 import { leavesWithScreen, TalkSeat } from './TalkSeat';
 
+export { StandingPageDock } from './page-talk/StandingPageDock';
 export { StandingPageTalk } from './page-talk/StandingPageTalk';
 
 /** All that is drawn of the app's talk: its panel and Moru. Its code and its words come after the first screen's (`talk-piece.ts`). */

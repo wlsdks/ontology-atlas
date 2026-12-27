@@ -45,7 +45,7 @@ import type { OpenVaultIdentity } from "@/shared/lib/open-vault/open-vault-proto
 import { projectOfOpenVault } from "@/shared/lib/open-vault/tauri-open-vault-tree-facts";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import type { AcpTurnActivity } from "@/features/acp-session";
-import { ConversationDoor, useChatWidth } from "@/widgets/acp-chat-panel";
+import { ConversationDoor, useChatWidth, useLendsItsDock } from "@/widgets/acp-chat-panel";
 import { useProjectAgent } from "../lib/use-project-agent";
 import { ProjectAgentDock } from "./ProjectAgentDock";
 import { useFolderAnswer, useOntologyInsight, type StaleEvidencePath } from "@/features/vault-ontology";
@@ -271,6 +271,7 @@ export function ProjectDetailPage({
   const localVault = useLocalVaultState("handle");
   const nativeVaultRootPath = localVault.handle ? (getTauriVaultRootPath(localVault.handle) ?? null) : null;
   const agent = useProjectAgent(nativeVaultRootPath);
+  useLendsItsDock(agent.route === "unavailable");
   const [turnActivity, setTurnActivity] = useState<AcpTurnActivity | null>(null);
   useOpenWhereWaiting(agent.route === "agent" && agent.runtime ? nativeVaultRootPath : null, projectDetailAddress(slug), () => agent.setOpen(true), agent.open);
   const chatWidth = useChatWidth();

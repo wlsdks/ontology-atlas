@@ -42,8 +42,9 @@ restarts; leaving for another screen, or the code reader taking the room, writes
   presses one of the questions, which goes into the box unsent, or when a request or a named tool needs it.
 - Where the agent runs in a terminal of Atlas, a talk the folder already has stands there from the start, with
   no first words before it, also while a press on Moru slides the panel in: it stays empty until Atlas knows
-  whether there is a talk. The next message opens its terminal. Where another agent that no panel shows runs in
+  whether there is a talk, and then until its rows are there, without saying that it connects. The next message opens its terminal. Where another agent that no panel shows runs in
   the folder, the panel waits for the person, since going on ends that one.
+- A press anywhere in the message card that is not a button puts the cursor in its field.
 - Its first words say what Moru does here, with at most three questions, each about a count the map shows; a
   count of nothing leaves its question out, and with a concept chosen the questions are about that concept.
 - Before anything starts, a line at the box's foot says that a press on the box starts the one named in the head.
@@ -66,8 +67,9 @@ restarts; leaving for another screen, or the code reader taking the room, writes
 #### Moru stands for the hidden panel (2026-12-26, desktop app only)
 
 Hiding the panel turns it into Moru, who stands in one corner of the map, under the notifications and in line
-with their right end, until the person drags him elsewhere; that place and his chosen size hold across screens
-and restarts. Where a control of the screen or the window lies on that place he stands in the corner instead,
+with their right end, until the person drags him elsewhere; that place and his chosen size hold across
+restarts. A place on the map counts there, and one on a page on every page, for a page's buttons come to stand
+after he does. Where a control of the screen or the window lies on that place he stands in the corner instead,
 and the next screen asks again from where he was put. A drop within 48 of the corner is the corner, and keeps no
 place. What stands at the map's right, a concept's panel among them, starts under him, and the notifications
 over him stay. In the open panel he stands at the right in its head, at 64 or his smaller size: from
@@ -82,9 +84,14 @@ most, and the bar keeps 88 free at its end for him, or 128 for his door while he
 him or `⌘J` opens the panel beside the page, which is laid out at once for the width it has left, and the
 panel stays open or hidden from screen to screen. A page tells the talk of nothing chosen on it; a concept
 named in the talk opens on the map. Between two pages he does not move; between the map and a page he goes
-with the one and comes with the other. On Needs you, which lists what waits itself, his card does not come. A page with a conversation of its own has neither him nor the panel:
-the Library, a project, Review's Unverified tab, Teach and an organization's folder. Nor has Work, which
-shows an agent's terminal.
+with the one and comes with the other. On Needs you, which lists what waits itself, his card does not come. Teach, whose page
+is its conversation, and Work, which shows an agent's terminal, have neither him nor the panel.
+
+A page that docks a conversation of its own keeps it, and he stands there for that one: the Library, a project,
+Review's Unverified tab and an organization's Organization, Measures, Flow and Deliverables. It folds into him and opens
+from him, by a press or `⌘J`, with the same movement, and he shows what its agent does. While he is off the screen
+the page has its own Conversation button again. With no agent ready such a page has the app's talk instead, whose
+panel holds the ways to connect one; once an agent is ready the page's own conversation takes the place back.
 
 - He shows what this folder's agent does: resting, working (with the concept in reach of the pointer),
   waiting for an answer, done and unread, failed. The map's Chat button leaves while he

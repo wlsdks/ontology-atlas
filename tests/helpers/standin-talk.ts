@@ -21,6 +21,8 @@ export function standinTalk() {
   const next = {
     open: null as TalkOpened | Promise<TalkOpened> | null, answer: 'done' as AnswerBecame | Promise<AnswerBecame>, isLostAtOnce: false, isListWhole: true, before: new Map<string, EarlierLines>(), isHeld: { kind: 'now' } as TalkHeld | 'not-held' | Promise<TalkHeld | 'not-held'>, limit: 'follows' as TurnLimit, send: { kind: 'entered' } as SendBecame | Promise<SendBecame>, step: new Map<string, KeptDetail>(),
     leftRunning: { kind: 'nothing' } as LeftRunning,
+    /** Holds back what a conversation of before says until it is let go. */
+    show: null as Promise<void> | null,
     /** What the next terminal begins with. */
     begins: {} as Partial<TalkView>,
   };
@@ -77,6 +79,7 @@ export function standinTalk() {
     list: async () => ({ talks: [...kept.values()].map(({ shows, ...talk }) => ({ ...talk, runs: talk.terminal !== null && shows.stands !== 'ended' })), isWhole: next.isListWhole }),
     show: async (_of, _panel, id) => {
       did.shown.push(id);
+      await next.show;
       const talk = kept.get(id);
       if (!talk) return 'lost';
       const terminal = talk.terminal ?? `earlier-${id}`;
