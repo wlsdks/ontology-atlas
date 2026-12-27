@@ -1,8 +1,8 @@
 {
   "title": "MCP 服务器",
   "transfer": "数据在编码智能体和 MCP 服务器之间直接传输，不经过 Atlas，传输日志也不会记录。",
-  "authority": "带写入权限的令牌能让智能体修改该服务的数据；每次调用仍会先停在权限请求上。",
-  "runtimeNarrowing": "添加的 MCP 服务器只会连接到在 Atlas 中启动的 Claude 会话。Atlas 尚未确认 Codex 在使用其他服务器的工具之前会先询问你，所以 Codex 会话只连接本体文件夹自带的服务器。",
+  "authority": "带写入权限的令牌能让智能体修改该服务的数据。调用前是否询问，取决于你为该智能体做的设置。",
+  "runtimeNarrowing": "在这里添加的 MCP 服务器只会连接到 Atlas 中的 Claude 对话。Codex 对话使用此文件夹自带的服务器，以及你的 Codex 设置中的服务器。",
   "runtimeAgentsLink": "查看智能体",
   "none": "还没有添加任何 MCP 服务器。",
   "noFolderTitle": "请先打开文件夹",

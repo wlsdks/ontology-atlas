@@ -19,7 +19,6 @@
       "cantDetect": "検出できません",
       "install": "未インストール",
       "needsNode": "Node.jsが必要",
-      "needsUv": "uvが必要",
       "detecting": "検索中",
       "noInAppChatYet": "アプリ内チャットはまだなし"
     },
@@ -254,7 +253,6 @@
     "signInByCommand": "ターミナルで<command></command>を使ってサインインすると、ここに表示されます",
     "signInAgainByCommand": "前回のチャットでサインインが拒否されました。ターミナルで<command></command>を使ってもう一度サインインし、チャットを続けてください",
     "unconfirmed": "サインインを確認できませんでした。",
-    "installFailed": "インストールできませんでした。",
     "othersNote": "このコンピュータに見つかりません。インストールすると、このフォルダに接続できます。",
     "cell": {
       "install": "インストール",

@@ -47,7 +47,7 @@
   "tokenWhere": "在哪里获取",
   "connected": "{service} 设置已保存。尚未验证能否访问该服务。",
   "whatLabel": "要导入什么？",
-  "whatNext": "接下来会打开一个对话。它会搜索，最多向你展示 {limit} 份文档并等你选择；你选的每一份都会保存到 {folder}，保存前每次都会请求许可。该文件夹之外的内容不会被更改。",
+  "whatNext": "接下来会打开一个对话。它会搜索，最多向你展示 {limit} 份文档并等你选择。你选的每一份都会保存到 {folder}。",
   "bringAction": "开始导入",
   "whatRuntime": "这在 Claude 对话中可用。Codex 尚未确认，所以 Codex 对话只能使用此文件夹。",
   "revokeWhere": "在 {service} 中撤销授权的位置",

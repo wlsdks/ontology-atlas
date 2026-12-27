@@ -19,7 +19,6 @@
       "cantDetect": "확인 못 함",
       "install": "설치 필요",
       "needsNode": "Node.js 필요",
-      "needsUv": "uv 필요",
       "detecting": "찾는 중",
       "noInAppChatYet": "앱 안 대화 아직 없음"
     },
@@ -254,7 +253,6 @@
     "signInByCommand": "터미널에서 <command></command>으로 로그인하면 여기에 보여요",
     "signInAgainByCommand": "마지막 대화에서 로그인이 거부됐어요. 터미널에서 <command></command>으로 다시 로그인한 뒤 대화를 이어 가세요",
     "unconfirmed": "로그인을 확인하지 못했어요.",
-    "installFailed": "설치하지 못했어요.",
     "othersNote": "이 컴퓨터에서 찾지 못했어요. 설치하면 이 폴더에 연결할 수 있어요.",
     "cell": {
       "install": "설치",

@@ -1068,12 +1068,11 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   them: `map-check-schedule.json`, apart so an older build never meets its kind, and
   `map-check-result.json`, the last finished check. Rust reads the ledger and that check
   (`src-tauri/crates/vault-records/`); the page writes them. `src/features/library-rounds/`
-  holds the pure judges: the standing scope (`round-scope.ts`, the decision's table as
-  code), the service pass brief, the local consistency pass, and the tick planner.
+  holds the pure judges: the service pass brief, the local consistency pass, and the tick planner.
   `src/views/library/lib/rounds/use-rounds-runner.ts` is the clock and the hands: one
   60-second tick, one pass at a time, local rounds first, a catch-up once after sleep,
-  and a headless `useAcpSession` whose `autoDecide` answers every permission request
-  from the scope and can now refuse (`{ reject }`). `LibraryRoundsProvider` mounts it
+  and an unseen talk (`run-round-talk.ts`) that Rust holds to the round's scope and that starts
+  only on Run now (`startsByTheClock`). `LibraryRoundsProvider` mounts it
   once in `AppShell`, above every route; Automations only reads the ledger. No Rust
   change: hashing, the watcher and the agent's chat already existed.
 - **Automations (2026-09-20).** `src/views/automations/` is the schedule manager and

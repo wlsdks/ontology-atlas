@@ -19,7 +19,6 @@
       "cantDetect": "Can't detect",
       "install": "Not installed",
       "needsNode": "Needs Node.js",
-      "needsUv": "Needs uv",
       "detecting": "Looking",
       "noInAppChatYet": "No in-app chat yet"
     },
@@ -254,7 +253,6 @@
     "signInByCommand": "Sign in with <command></command> in a terminal to see it here",
     "signInAgainByCommand": "The last chat was refused with this sign-in. Sign in again with <command></command> in a terminal, then go on with the chat",
     "unconfirmed": "Couldn't confirm the sign-in.",
-    "installFailed": "Couldn't install it.",
     "othersNote": "Not found on this computer. Install one to connect it to this folder.",
     "cell": {
       "install": "Install",

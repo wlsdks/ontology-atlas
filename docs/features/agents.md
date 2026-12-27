@@ -335,8 +335,9 @@ vault server.
 - **A name another agent's settings also hold is said, with the rename beside it.** The two servers
   are set up apart, so a change of one does not reach the other. A name can be changed in the
   server's settings here: its tokens and this Mac's consent stay with it, and nothing else in
-  its row changes. No Codex session carries an added server, because Atlas has not confirmed
-  that Codex asks before it uses another server's tool, and the panel gives that reason.
+  its row changes. A Claude chat gets the added servers, and its own settings say
+  whether a call asks. No Codex chat gets them: it has the folder's own server and those of the
+  person's Codex settings, and the panel says so.
 
 **One list under one search.** The add dialog is one scroll: *Already on this
 computer* (this machine's own config files), *Ready to attach* (the catalogue, its capture

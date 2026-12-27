@@ -43,8 +43,6 @@ function composeProposeNodeBrief({ candidate, locale, vaultRoot }: ProposeNodeBr
       "2. `list_concepts` 와 그 `census` 로 이 볼트에 이미 있는 종류와 도메인을 봐. 같은 뜻의 노드가 이미 있으면 새로 만들지 말고 그 슬러그를 답해.",
       "3. `add_concepts` 를 행 하나로 **한 번** 불러. kind 는 domain / capability / element / document 중 하나, 부모 domain 은 있는 것 중에서 고르고, body 에는 이 이름이 나오는 위키 문서를 `[[wiki/<슬러그>]]` 로 인용해서 근거로 남겨. 왜 그 kind 와 그 부모인지 body 첫 줄에 한 문장으로 적어.",
       "4. 다른 것은 쓰지 마. 위키 문서를 고치지 말고 `describes:` 도 넣지 마. 그건 사람이 검토한 뒤에 하는 일이야.",
-      "",
-      "쓰기는 사람의 허락을 기다려. 허락 카드에 뜨는 것이 곧 제안이야.",
     ].join("\n");
   }
   return [
@@ -65,8 +63,6 @@ function composeProposeNodeBrief({ candidate, locale, vaultRoot }: ProposeNodeBr
     "2. Read the vault's own kinds and domains with `list_concepts` and its `census`. If a node with the same meaning already exists, do not create another; answer with its slug instead.",
     `3. Call \`add_concepts\` **once** with one row: kind is one of domain / capability / element / document, the parent domain is one that exists, and the body cites the wiki pages that carry the name as \`[[${WIKI_DIR}/<slug>]]\` links so the evidence stays attached. Say in the body's first sentence why that kind and that parent.`,
     "4. Write nothing else. Do not edit the wiki pages and do not add `describes:` to them: this turn proposes one node, and a page's links to concepts are its writer's, written in their own pass.",
-    "",
-    "The write waits for the person's approval. What the permission card shows is the proposal.",
   ].join("\n");
 }
 

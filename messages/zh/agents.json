@@ -19,7 +19,6 @@
       "cantDetect": "无法检测",
       "install": "未安装",
       "needsNode": "需要 Node.js",
-      "needsUv": "需要 uv",
       "detecting": "正在查找",
       "noInAppChatYet": "暂无应用内对话"
     },
@@ -254,7 +253,6 @@
     "signInByCommand": "在终端中用 <command></command> 登录后，会显示在这里",
     "signInAgainByCommand": "上次对话中登录被拒绝。请在终端中用 <command></command> 重新登录，然后继续对话",
     "unconfirmed": "无法确认登录。",
-    "installFailed": "无法安装。",
     "othersNote": "在这台电脑上没有找到。安装后即可连接这个文件夹。",
     "cell": {
       "install": "安装",
