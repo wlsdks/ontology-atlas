@@ -146,14 +146,36 @@ fn the_tools_of_atlas_go_unasked_by_the_name_of_this_run_alone() {
     assert_eq!(rules(&added)["allow"], open);
 }
 
+/// `folder` as a whole address of this system, which on Windows begins with a drive.
+fn whole(folder: &str) -> String {
+    if cfg!(windows) {
+        format!("C:{folder}")
+    } else {
+        folder.into()
+    }
+}
+
+/// The same folder as a rule of Claude Code names it.
+fn in_a_rule(folder: &str) -> String {
+    if cfg!(windows) {
+        format!("/c{folder}")
+    } else {
+        folder.into()
+    }
+}
+
 #[test]
 fn the_connected_code_is_read_unasked_and_not_written_and_its_secrets_ask() {
-    let code = [PathBuf::from("/work/code"), PathBuf::from("/work/[a]*")];
+    let code = [
+        PathBuf::from(whole("/work/code")),
+        PathBuf::from(whole("/work/[a]*")),
+    ];
     let rules = rules(&AddedRules {
         code: &code,
         ..AddedRules::default()
     });
-    assert_eq!(rules["allow"], json!(["Read(//work/code/**)"]));
+    let read = format!("Read(/{}/**)", in_a_rule("/work/code"));
+    assert_eq!(rules["allow"], json!([read]));
     assert!(has(&rules, "ask", "Read(//**/.env)"));
     assert!(rules.get("additionalDirectories").is_none());
 }
@@ -161,14 +183,16 @@ fn the_connected_code_is_read_unasked_and_not_written_and_its_secrets_ask() {
 #[test]
 fn a_change_of_the_sources_asks_and_a_removal_where_there_are_some() {
     let of = |folder: &str, is_there| {
-        let folder = Path::new(folder);
+        let folder = whole(folder);
+        let folder = Path::new(&folder);
         rules(&AddedRules {
             sources: Some(Sources { folder, is_there }),
             ..AddedRules::default()
         })
     };
     let there = of("/map/sources", true);
-    for rule in ["Edit(//map/sources/**)", "Bash(rm *)", "Bash(mv *)"] {
+    let edit = format!("Edit(/{}/**)", in_a_rule("/map/sources"));
+    for rule in [&edit, "Bash(rm *)", "Bash(mv *)"] {
         assert!(has(&there, "ask", rule), "{rule}");
     }
     assert!(!has(&of("/map/sources", false), "ask", "Bash(rm *)"));

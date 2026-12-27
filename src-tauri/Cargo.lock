@@ -7405,6 +7405,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "vault-index",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
