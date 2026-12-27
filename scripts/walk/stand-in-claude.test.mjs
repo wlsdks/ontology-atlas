@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -143,7 +144,9 @@ const HOOK_PROGRAM = `
 let told = "";
 process.stdin.on("data", (part) => { told += part; }).on("end", () => {
   require("node:fs").appendFileSync(process.argv[2], told + "\\n");
-  if (JSON.parse(told).hook_event_name === "PreToolUse") console.log(JSON.stringify({ hookSpecificOutput: { permissionDecision: "allow" } }));
+  const name = JSON.parse(told).hook_event_name;
+  if (name === "Stop") process.kill(process.ppid);
+  if (name === "PreToolUse") console.log(JSON.stringify({ hookSpecificOutput: { permissionDecision: "allow" } }));
 });`;
 
 test("the program a walker's home is given is signed in, reports to its hooks and joins the server as its own child", { skip: process.platform === "win32" }, async (context) => {
@@ -165,9 +168,8 @@ test("the program a walker's home is given is signed in, reports to its hooks an
   const { CLAUDE_CONFIG_DIR: _, ...env } = process.env;
   const agent = spawn(program, ["--session-id", "s1", "--mcp-config", servers, `--settings=${settings}`, "HAND Notes ONLY LOOK"], { cwd: home, env: { ...env, HOME: home }, stdio: ["pipe", "ignore", "inherit"] });
   context.after(() => agent.kill());
-  const reports = () => (existsSync(heard) ? readFileSync(heard, "utf8").trim().split("\n").map((line) => JSON.parse(line)) : []);
-  for (let waited = 0; waited < 20_000 && reports().at(-1)?.hook_event_name !== "Stop"; waited += 20) await new Promise((resolve) => setTimeout(resolve, 20));
-  const [begins, before, after, end] = reports();
+  await once(agent, "exit");
+  const [begins, before, after, end] = readFileSync(heard, "utf8").trim().split("\n").map((line) => JSON.parse(line));
   assert.deepEqual([begins.source, begins.session_id, end.hook_event_name], ["startup", "s1", "Stop"]);
   assert.equal(after.tool_response[0].text, `${agent.pid} yes ${before.tool_use_id}`);
   assert.match(readFileSync(end.transcript_path, "utf8"), /"type":"user".*HAND Notes ONLY LOOK/);
