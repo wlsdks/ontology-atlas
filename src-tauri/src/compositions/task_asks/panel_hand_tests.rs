@@ -38,8 +38,8 @@ impl AnswersTurn for Behind {
         Vec::new()
     }
 
-    fn call(&self, _: &Turn, call: ToolCall, _: &Cancelled) -> ToolAnswer {
-        self.hears(call.name);
+    fn call(&self, turn: &Turn, call: ToolCall, _: &Cancelled) -> ToolAnswer {
+        self.hears(format!("{} {:?}", call.name, turn.may));
         ToolAnswer {
             text: DID.to_owned(),
             is_error: false,
@@ -257,14 +257,23 @@ fn an_agent_that_the_agent_began_has_no_hand() {
         let answer = talk.desk.answered(0, call).unwrap();
         let decided = &answer["hookSpecificOutput"]["permissionDecision"];
         assert_eq!(decided, "deny", "{tool:?}");
+        // Its program may go on where Atlas did not answer in time.
+        assert!(!talk.goes(tool.name(), tool.name()), "{tool:?}");
     }
     assert_eq!(talk.judged("own", "press"), "allow");
+    assert!(talk.goes("own", "press"));
 }
 
 #[test]
 fn a_plan_presses_nothing_unasked_and_a_server_that_took_the_name_is_not_used() {
     let talk = Talk::opened(|_| {});
     assert_eq!(talk.judged_of("dynamic", "plan", "a", "press"), "nothing");
+    assert!(!talk.goes("a", "press"));
+    talk.behind.heard();
+    assert_eq!(talk.judged_of("dynamic", "plan", "c", "look"), "allow");
+    assert!(talk.goes("c", "look"));
+    // So it opens no app that is closed.
+    assert_eq!(talk.behind.heard(), ["look Look"]);
     assert_eq!(talk.judged_of("project", "default", "b", "look"), "deny");
 }
 

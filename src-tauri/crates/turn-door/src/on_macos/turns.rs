@@ -31,13 +31,13 @@ impl Known {
         }
     }
 
-    /// Uses the allow up.
-    fn takes_the_allow_of(&mut self, called: &Called) -> bool {
+    /// How far the call may go. Uses the allow up.
+    fn takes_the_allow_of(&mut self, called: &Called) -> Option<Reach> {
         let is_its = |allowed: &AllowedCall| {
             Some(&allowed.id) == called.id.as_ref() && allowed.call == called.call
         };
         let at = self.allowed.iter().position(is_its);
-        at.map(|at| self.allowed.swap_remove(at)).is_some()
+        at.map(|at| self.allowed.swap_remove(at).may)
     }
 }
 
@@ -153,9 +153,13 @@ impl Turns {
         if known.calls.len() >= MOST_CALLS {
             return Entered::TooMany;
         }
-        if turn.may == Reach::ActOnceAllowed && !known.takes_the_allow_of(called) {
+        let Some(may) = known.takes_the_allow_of(called) else {
             return Entered::NotAllowed;
-        }
+        };
+        let turn = Turn {
+            may: turn.may.stricter(may),
+            ..turn
+        };
         let cancelled = Cancelled::default();
         let waiting = Waiting {
             cancelled: cancelled.clone(),

@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde_json::Value;
 
-use crate::{ConversationKey, Turn};
+use crate::{ConversationKey, Reach, Turn};
 
 /// The first line of the answer to a call outside a turn, which never reaches `AnswersTurn`.
 pub const NO_TURN: &str = "no_turn";
@@ -63,6 +63,8 @@ pub struct AllowedCall {
     /// The agent's own number of the call, which comes with it to the door.
     pub id: String,
     pub call: ToolCall,
+    /// How far this one goes, within what its turn may.
+    pub may: Reach,
 }
 
 /// Whether the agent has given up on a call. Every clone tells of the same call.

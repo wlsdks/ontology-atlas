@@ -23,6 +23,8 @@ use crate::system_calls::installed_apps::InstalledApp;
 pub(crate) struct Reading {
     /// How often it was tried to an end.
     pub(crate) tried: u64,
+    /// The turn whose call tried last. A no to macOS holds for its other calls.
+    pub(crate) tried_in: Option<Uuid>,
     pub(crate) is_under_way: bool,
     pub(crate) is_done: bool,
 }

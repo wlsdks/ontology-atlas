@@ -14,8 +14,8 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::{
-    AnswersTurn, AskedBy, Cancelled, ConversationKey, Door, OpenDoor, Reach, Road, ToolAnswer,
-    ToolCall, ToolSpec, Turn,
+    AllowedCall, AnswersTurn, AskedBy, Cancelled, ConversationKey, Door, OpenDoor, Reach, Road,
+    ToolAnswer, ToolCall, ToolSpec, Turn,
 };
 
 const LONG_ENOUGH: Duration = Duration::from_secs(20);
@@ -123,6 +123,18 @@ impl Opened {
         assert_eq!(self.hears(), Heard::Begins(turn.id));
         turn
     }
+
+    /// Lets the next call of this number go.
+    fn lets(&self, id: u64, tool: &str) {
+        self.door.allow_once(AllowedCall {
+            id: id.to_string(),
+            call: ToolCall {
+                name: tool.to_owned(),
+                arguments: json!({ "of": id }),
+            },
+            may: Reach::Act,
+        });
+    }
 }
 
 static MADE: AtomicU64 = AtomicU64::new(0);
@@ -172,7 +184,8 @@ impl Agent {
     }
 
     fn calls(&mut self, id: u64, tool: &str) {
-        let params = json!({ "name": tool, "arguments": { "of": id } });
+        let meta = json!({ "claudecode/toolUseId": id.to_string() });
+        let params = json!({ "name": tool, "arguments": { "of": id }, "_meta": meta });
         self.says(&json!({ "id": id, "method": "tools/call", "params": params }));
     }
 
@@ -271,6 +284,7 @@ fn the_socket_comes_back_when_the_agent_starts_its_servers_anew() {
     let turn = opened.begins(Reach::Act);
     let mut first = Agent::connect(opened.door.socket());
     first.is_answered(1, "initialize");
+    opened.lets(2, "held");
     first.calls(2, "held");
     assert_eq!(
         opened.hears(),
@@ -281,6 +295,7 @@ fn the_socket_comes_back_when_the_agent_starts_its_servers_anew() {
 
     let mut second = Agent::connect(opened.door.socket());
     second.is_answered(1, "initialize");
+    opened.lets(2, "quick");
     second.calls(2, "quick");
     assert_eq!(
         second.reads()["result"]["content"][0]["text"],
@@ -316,6 +331,7 @@ fn the_desk_hears_that_one_turn_is_over_before_the_next_begins_and_before_its_ca
     let first = opened.begins(Reach::Act);
     let second = a_turn(Reach::Look);
     opened.door.turn_begins(second);
+    opened.lets(1, "quick");
     agent.calls(1, "quick");
     let heard = [(); 3].map(|()| opened.hears());
     let call = Heard::Call(second.id, Reach::Look, "quick".into());
@@ -331,16 +347,47 @@ fn the_desk_hears_that_one_turn_is_over_before_the_next_begins_and_before_its_ca
     assert!(opened.heard.recv().is_err(), "a turn is over once");
 }
 
+/// Whatever else runs below the agent comes in by its door as well, and nobody has judged its calls.
+#[test]
+fn a_call_nobody_let_go_is_refused_in_every_turn_and_an_allow_can_hold_a_call_to_less() {
+    let opened = Opened::of_this_test();
+    let mut agent = Agent::connect(opened.door.socket());
+    for may in [Reach::Act, Reach::ActOnceAllowed, Reach::Look] {
+        opened.door.turn_begins(a_turn(may));
+        agent.calls(1, "quick");
+        assert_eq!(agent.reads()["result"]["isError"], true, "{may:?}");
+    }
+    drop(opened);
+
+    let opened = Opened::of_this_test();
+    let mut agent = Agent::connect(opened.door.socket());
+    let turn = opened.begins(Reach::Act);
+    opened.door.allow_once(AllowedCall {
+        id: "1".to_owned(),
+        call: ToolCall {
+            name: "quick".to_owned(),
+            arguments: json!({ "of": 1 }),
+        },
+        may: Reach::Look,
+    });
+    agent.calls(1, "quick");
+    let call = Heard::Call(turn.id, Reach::Look, "quick".into());
+    assert_eq!(opened.hears(), call);
+}
+
 #[test]
 fn a_call_that_waits_holds_nothing_else_up() {
     let opened = Opened::of_this_test();
     opened.begins(Reach::Act);
     let mut agent = Agent::connect(opened.door.socket());
+    opened.lets(1, "held");
     agent.calls(1, "held");
     agent.is_answered(2, "initialize");
     agent.is_answered(3, "ping");
+    opened.lets(4, "quick");
     agent.calls(4, "quick");
     assert_eq!(agent.reads()["id"], 4);
+    opened.lets(1, "quick");
     agent.calls(1, "quick");
     assert!(agent.reads().get("error").is_some(), "its id still waits");
     opened.let_go.cancel();
@@ -352,6 +399,7 @@ fn a_call_taken_back_tells_the_desk_and_gets_no_answer() {
     let opened = Opened::of_this_test();
     let turn = opened.begins(Reach::Act);
     let mut agent = Agent::connect(opened.door.socket());
+    opened.lets(1, "held");
     agent.calls(1, "held");
     assert_eq!(
         opened.hears(),
@@ -368,6 +416,7 @@ fn the_end_of_a_turn_ends_its_calls_and_answers_them() {
     let opened = Opened::of_this_test();
     let turn = opened.begins(Reach::Act);
     let mut agent = Agent::connect(opened.door.socket());
+    opened.lets(1, "held");
     agent.calls(1, "held");
     assert_eq!(
         opened.hears(),
@@ -386,6 +435,7 @@ fn a_call_that_breaks_its_answerer_is_answered_all_the_same() {
     let opened = Opened::of_this_test();
     opened.begins(Reach::Act);
     let mut agent = Agent::connect(opened.door.socket());
+    opened.lets(1, "broken");
     agent.calls(1, "broken");
     assert!(agent.reads().get("error").is_some());
     agent.is_answered(2, "ping");
@@ -412,6 +462,7 @@ fn a_turn_is_narrowed_in_the_middle_of_a_call_that_goes_on_and_never_widened() {
     opened.door.narrows(Reach::Look);
     let turn = opened.begins(Reach::Act);
     let mut agent = Agent::connect(opened.door.socket());
+    opened.lets(1, "held");
     agent.calls(1, "held");
     assert_eq!(
         opened.hears(),
@@ -426,6 +477,7 @@ fn a_turn_is_narrowed_in_the_middle_of_a_call_that_goes_on_and_never_widened() {
     );
     opened.door.narrows(Reach::Look);
     opened.door.narrows(Reach::Act);
+    opened.lets(3, "quick");
     agent.calls(3, "quick");
     assert_eq!(
         opened.hears(),

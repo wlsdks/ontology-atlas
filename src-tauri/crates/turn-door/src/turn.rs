@@ -45,13 +45,13 @@ pub struct Turn {
     pub may: Reach,
 }
 
-/// How far the calls of a turn may go.
+/// How far the calls of a turn may go. In each, a call goes only by an allow of its own, given at the door
+/// (`OpenDoor::allow_once`): the door cannot tell the agent from what it began.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reach {
     Look,
     Act,
-    /// Each call goes only by an allow of its own, given at the door (`OpenDoor::allow_once`). Whoever
-    /// stands behind the door hears of a call that had one.
+    /// The person is asked about each act. A look is not one, so it opens no app.
     ActOnceAllowed,
 }
 

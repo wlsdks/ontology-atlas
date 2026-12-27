@@ -23,6 +23,8 @@ pub(crate) struct Hands {
     by_app: ByApp,
     /// The second process of this program, which draws; it is started with the first act.
     marks: Option<Marks>,
+    /// macOS before 27.3 shows a window for each time that it is told to ask.
+    has_had_macos_ask: bool,
 }
 
 struct ByApp {
@@ -36,6 +38,7 @@ impl Hands {
         Self {
             by_app: ByApp { hands, flags },
             marks: None,
+            has_had_macos_ask: false,
         }
     }
 }
@@ -103,8 +106,14 @@ impl Apps for Hands {
     fn permission(&mut self, app: Option<&BundleId>) -> Permission {
         match app {
             Some(app) => permission(app),
-            None if quiet_hand::permission_at_all(true) => Permission::Allowed,
-            None => Permission::Off,
+            None => {
+                let asks = !std::mem::replace(&mut self.has_had_macos_ask, true);
+                if quiet_hand::permission_at_all(asks) {
+                    Permission::Allowed
+                } else {
+                    Permission::Off
+                }
+            }
         }
     }
 

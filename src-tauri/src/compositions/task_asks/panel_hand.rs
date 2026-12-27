@@ -8,7 +8,7 @@ use agent_talk::{TurnLimit, WhyHeldBack};
 use machine_calls::process_key::ProcessKey;
 use serde_json::Value;
 use terminal_host::{CallLetGo, CallToJudge, Goes, OfATurn};
-use turn_door::{AllowedCall, ConversationKey, OpenDoor, Road, ToolCall, Turn};
+use turn_door::{AllowedCall, ConversationKey, OpenDoor, Reach, Road, ToolCall, Turn};
 use turn_judge::ServerFrom;
 use uuid::Uuid;
 
@@ -111,11 +111,17 @@ impl PanelHand {
     /// Before the agent hears of it, so the allow is at the door before the call.
     pub(super) fn is_let_go(&self, call: &CallLetGo) {
         if let Some(tool) = named_of_the_hand(&call.tool).and_then(HandTool::named) {
-            self.lets_in(&call.id, tool, &call.input);
+            self.lets_in(&call.id, tool, &call.input, Reach::Act);
         }
     }
 
-    fn lets_in(&self, id: &str, tool: HandTool, input: &serde_json::Map<String, Value>) {
+    fn lets_in(
+        &self,
+        id: &str,
+        tool: HandTool,
+        input: &serde_json::Map<String, Value>,
+        may: Reach,
+    ) {
         if let Some(door) = &self.now().door {
             door.allow_once(AllowedCall {
                 id: id.to_owned(),
@@ -123,6 +129,7 @@ impl PanelHand {
                     name: tool.name().to_owned(),
                     arguments: Value::Object(input.clone()),
                 },
+                may,
             });
         }
     }
@@ -147,19 +154,21 @@ impl PanelHand {
         // The turn may be held to more by now, or be held on to more than what comes next.
         let turn = self.now().turn;
         let limit = turn.map_or(limit, |held| held.max(limit));
-        if !tool.acts() {
-            if turn == Some(TurnLimit::AsksEachWrite) {
-                self.lets_in(call.id, tool, call.input);
-            }
-            return Some(Goes::Unasked);
-        }
-        Some(match limit {
+        let plans = call.mode == Some("plan");
+        let goes = match limit {
+            _ if !tool.acts() => Goes::Unasked,
             TurnLimit::ReadsOnly => Goes::No(WhyHeldBack::ReadsOnly),
             TurnLimit::AsksEachWrite => Goes::OnlyAsked,
             // It changes nothing while it plans, and holds itself to that.
-            TurnLimit::Follows if call.mode == Some("plan") => Goes::AsTheProgramFinds,
+            TurnLimit::Follows if plans => Goes::AsTheProgramFinds,
             TurnLimit::Follows => Goes::Unasked,
-        })
+        };
+        if matches!(goes, Goes::Unasked) {
+            // Opening an app is an act, which a look in a plan is not.
+            let may = if plans { Reach::Look } else { Reach::Act };
+            self.lets_in(call.id, tool, call.input, may);
+        }
+        Some(goes)
     }
 }
 

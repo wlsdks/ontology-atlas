@@ -236,7 +236,9 @@ impl Desk {
     pub(crate) fn knows_the_picks(&self, call: &Call<'_>) -> Result<(), Answer> {
         let (tried, is_first) = {
             let mut board = self.board();
-            if board.reading.is_done {
+            let is_told_no =
+                !board.reading.is_under_way && board.reading.tried_in == Some(call.turn.id);
+            if board.reading.is_done || is_told_no {
                 return Ok(());
             }
             if let Some(code) = is_over(&mut board, call.turn, call.cancelled) {
@@ -245,6 +247,7 @@ impl Desk {
             // The page shows it, and the person can stop it.
             board.waits(call.turn, &call.app, HandWaits::Nothing, now_ms());
             let was_under_way = std::mem::replace(&mut board.reading.is_under_way, true);
+            board.reading.tried_in = Some(call.turn.id);
             (board.reading.tried, !was_under_way)
         };
         if is_first {
@@ -277,6 +280,7 @@ impl Desk {
         let mut board = self.board();
         board.reading = Reading {
             tried: board.reading.tried + 1,
+            tried_in: board.reading.tried_in,
             is_under_way: false,
             is_done: picks.is_ok(),
         };

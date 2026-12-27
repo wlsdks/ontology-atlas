@@ -230,7 +230,9 @@ pub(crate) struct TalkOpened {
 pub(crate) enum HandOfTalk {
     Given {},
     /// The agent would load another server of that name by `file`, or the file cannot be read.
-    NameTaken { file: String },
+    NameTaken {
+        file: String,
+    },
     /// It was not asked for, the run is none that may have it, or this Atlas has none.
     None {},
 }

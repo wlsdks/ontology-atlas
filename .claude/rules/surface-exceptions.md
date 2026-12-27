@@ -334,7 +334,7 @@ The twenty-ninth:
 |---|---|
 | Run | the shipped MCP program as a pipe (`--relay`) to one socket a conversation, in a private folder that goes with it |
 | Read | the names of the servers in `.mcp.json` of the folder and those above it, and in the `.claude.json` of the home folder and of each account Atlas knows: a conversation gets no door where one has its name |
-| Heard | a process below the agent Atlas started, one connection at a time, while a turn is open |
+| Heard | a process below the agent Atlas started, one connection at a time, while a turn is open, and of it only a call that Atlas judged and let go, once |
 | Never | a tool offered to an agent outside Atlas; a call of a helper agent; a call before or after a turn; an act in a turn that only reads |
 | Gate | the tests of `turn-door`, `panel_hand_tests.rs` |
 | Record | `965e1e0e` |

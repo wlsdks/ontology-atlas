@@ -317,6 +317,9 @@ fn picks_that_did_not_read_are_read_by_the_next_who_asks() {
     let turn = desk.turn(1);
     assert_eq!(code(&desk.looks(&turn, "Notes")), "waiting_for_person");
     assert!(desk.present()["trouble"].is_string());
+    // The person may just have said no to macOS, so the same request does not ask them again.
+    assert_eq!(code(&desk.looks(&turn, "Notes")), "waiting_for_person");
+    let turn = desk.turn(1);
     assert_eq!(code(&desk.looks(&turn, "Notes")), "looked");
     let present = desk.present();
     assert_eq!(present["trouble"], json!(null));
