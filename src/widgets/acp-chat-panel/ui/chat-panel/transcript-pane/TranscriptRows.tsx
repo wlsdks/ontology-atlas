@@ -22,6 +22,8 @@ interface TranscriptRowsProps {
   markdownComponents: Components;
   noticeActions: NoticeActions | null;
   liveToolIds: ReadonlySet<string>;
+  /** Open calls of turns that are over, whose commands still run. */
+  leftToolIds: ReadonlySet<string>;
   /** The turn has gone silent: its open rows keep their words and hold still. */
   silent: boolean;
   awaitingToolId: string | null;
@@ -43,6 +45,7 @@ export function TranscriptRows({
   markdownComponents,
   noticeActions,
   liveToolIds,
+  leftToolIds,
   silent,
   awaitingToolId,
   declinedToolIds,
@@ -80,7 +83,7 @@ export function TranscriptRows({
         onHoverSlug={onHoverSlug}
         markdownComponents={markdownComponents}
         noticeActions={noticeActions}
-        live={liveToolIds.has(row.event.id)}
+        live={liveToolIds.has(row.event.id) || leftToolIds.has(row.event.id)}
         still={silent && liveToolIds.has(row.event.id)}
         awaiting={row.event.id === awaitingToolId}
         declined={declinedToolIds.has(row.event.id) || row.event.refused === true}

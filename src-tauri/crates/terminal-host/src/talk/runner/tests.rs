@@ -4,7 +4,7 @@
 use std::path::Path;
 use std::time::Instant;
 
-use agent_programs::ClaudeCode;
+use agent_programs::{ClaudeCode, Codex};
 use agent_talk::program::TalkProgram as _;
 use agent_talk::{Answers, Can, FailedBy, Leave, Order};
 use serde_json::{Value, json};
@@ -163,8 +163,9 @@ impl Scene {
         match happens {
             Happens::Hook(report) => {
                 let written = report.to_string();
-                self.runner.named(at, ClaudeCode.named(written.as_bytes()));
-                match ClaudeCode.report(written.as_bytes()) {
+                let program = self.runner.run.program;
+                self.runner.named(at, program.named(written.as_bytes()));
+                match program.report(written.as_bytes()) {
                     Some(Report::Asks(request)) => {
                         let id = ItemKey::new(format!("ask-{second}"));
                         self.runner.ask(at, id, request, Waits::ForUs);
@@ -429,6 +430,85 @@ fn a_refusal_here_ends_its_step_and_an_escape_stops_it() {
     );
     assert_eq!(state(&scene, "u5"), StepState::Stopped);
     assert_eq!(scene.talk.view().stands, TalkStanding::Stopped);
+}
+
+/// The first turn of Codex, which the person stopped while `c1` ran in it.
+fn stopped_in_a_command_of_codex() -> Scene {
+    let mut scene = Scene::new();
+    scene.runner.run.program = &Codex;
+    let of_the_turn = |name: &str, fields: &Value| {
+        let mut report = hook(name, fields);
+        report["turn_id"] = json!("t1");
+        report
+    };
+    let command = json!({ "command": "sleep 90" });
+    scene.heard(
+        1,
+        &of_the_turn("UserPromptSubmit", &json!({ "prompt": "Wait" })),
+    );
+    let began = json!({ "tool_name": "Bash", "tool_use_id": "c1", "tool_input": command });
+    scene.heard(2, &of_the_turn("PreToolUse", &began));
+    let other = json!({ "tool_name": "web_search", "tool_use_id": "c2", "tool_input": {} });
+    scene.heard(3, &of_the_turn("PreToolUse", &other));
+    scene.heard(4, &of_the_turn("Interrupt", &json!({})));
+    scene
+}
+
+fn state_of(scene: &Scene, id: &str) -> StepState {
+    match &scene.line(id).body {
+        LineBody::Step { state, .. } => *state,
+        _ => panic!("a step"),
+    }
+}
+
+#[test]
+fn a_command_that_codex_leaves_at_a_stop_is_stopped_only_once_it_is_over() {
+    for (ends, reads) in [
+        (StepState::Done, StepState::Done),
+        (StepState::Failed, StepState::Stopped),
+    ] {
+        let mut scene = stopped_in_a_command_of_codex();
+        assert_eq!(scene.talk.view().stands, TalkStanding::Stopped);
+        assert_eq!(state_of(&scene, "c1"), StepState::Runs);
+        assert_eq!(state_of(&scene, "c2"), StepState::Stopped, "no command");
+        assert_eq!(scene.talk.left_running(), Some(RunsOn::MayBe));
+        assert!(scene.runner.has_left_running());
+        let over = Report::CallOver {
+            id: "c1".into(),
+            state: ends,
+            returned: None,
+        };
+        scene.runner.hear(at(90), over);
+        scene.follow();
+        assert_eq!(state_of(&scene, "c1"), reads);
+        assert!(!scene.runner.has_left_running());
+        assert_eq!(scene.talk.view().stands, TalkStanding::Stopped);
+    }
+    let mut scene = stopped_in_a_command_of_codex();
+    scene.runner.gone(at(5));
+    scene.follow();
+    assert_eq!(
+        state_of(&scene, "c1"),
+        StepState::Stopped,
+        "it went with it"
+    );
+}
+
+#[test]
+fn a_command_that_a_whole_turn_left_is_stopped_with_its_program() {
+    let mut scene = Scene::play(&[(0, Hook(prompt("Serve")))]);
+    let serves = json!({ "command": "vite" });
+    scene.happens(1, &Hook(tool("PreToolUse", "u1", "Bash", &serves)));
+    let over = Report::TurnOver {
+        turn: None,
+        how: Ended::Whole,
+    };
+    scene.runner.hear(at(90), over);
+    scene.follow();
+    assert_eq!(state_of(&scene, "u1"), StepState::Runs);
+    scene.runner.gone(at(91));
+    scene.follow();
+    assert_eq!(state_of(&scene, "u1"), StepState::Stopped);
 }
 
 #[test]

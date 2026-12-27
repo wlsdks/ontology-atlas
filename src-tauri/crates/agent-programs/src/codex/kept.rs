@@ -10,6 +10,7 @@ use atlas_contract::Moment;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
+use super::script::commands_of;
 use super::step::PATCH;
 
 pub(super) struct Line {
@@ -45,6 +46,20 @@ pub(super) enum Holds {
         text: String,
     },
     Call(Box<Call>),
+    /// A command is to run. What became of it stands in the file only once it is over.
+    CommandBegins {
+        id: String,
+        command: String,
+    },
+    /// A script of these commands is to run. Codex names each of them anew once it is over.
+    ScriptBegins {
+        id: String,
+        commands: Vec<String>,
+    },
+    /// A call gave something back that names no command that goes on or was stopped.
+    Answered {
+        id: String,
+    },
 }
 
 /// One that is over.
@@ -101,6 +116,37 @@ enum Event {
     },
     #[serde(other)]
     Another,
+}
+
+/// What the model asked for and was given, which stands beside the events.
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum Response {
+    FunctionCall {
+        name: String,
+        arguments: String,
+        call_id: String,
+    },
+    FunctionCallOutput {
+        call_id: String,
+        output: Value,
+    },
+    CustomToolCall {
+        name: String,
+        input: String,
+        call_id: String,
+    },
+    CustomToolCallOutput {
+        call_id: String,
+        output: Value,
+    },
+    #[serde(other)]
+    Another,
+}
+
+#[derive(Deserialize)]
+struct CommandGiven {
+    cmd: String,
 }
 
 #[derive(Deserialize)]
@@ -161,12 +207,67 @@ pub(super) fn read(line: &[u8]) -> Option<Line> {
             }
         }
         "event_msg" => of_an_event(serde_json::from_value(payload).ok()?)?,
+        "response_item" => of_a_response(serde_json::from_value(payload).ok()?)?,
         _ => return None,
     };
     Some(Line {
         at: SaidAt::epoch_micros(at),
         holds,
     })
+}
+
+const RUNS_A_COMMAND: &str = "exec_command";
+/// In what a call gave back whose command goes on after it, and in that of one the person stopped.
+const OF_A_COMMAND_LEFT: [&str; 2] = ["Process running with session ID", "aborted by user"];
+
+const RUNS_A_SCRIPT: &str = "exec";
+/// Of a script that ended at a fault, whose commands without an end most likely never began.
+const SCRIPT_FAILED: &str = "Script failed";
+const BLOCKED: &str = "blocked by PreToolUse hook";
+
+fn of_a_response(response: Response) -> Option<Holds> {
+    match response {
+        Response::FunctionCall {
+            name,
+            arguments,
+            call_id,
+        } if name == RUNS_A_COMMAND => {
+            let given: CommandGiven = serde_json::from_str(&arguments).ok()?;
+            Some(Holds::CommandBegins {
+                id: call_id,
+                command: given.cmd,
+            })
+        }
+        Response::FunctionCallOutput { call_id, output } => {
+            let returned = given_back(&output);
+            let is_left = OF_A_COMMAND_LEFT.iter().any(|mark| returned.contains(mark));
+            (!is_left).then_some(Holds::Answered { id: call_id })
+        }
+        Response::CustomToolCall {
+            name,
+            input,
+            call_id,
+        } if name == RUNS_A_SCRIPT => {
+            let commands = commands_of(&input);
+            (!commands.is_empty()).then_some(Holds::ScriptBegins {
+                id: call_id,
+                commands,
+            })
+        }
+        Response::CustomToolCallOutput { call_id, output } => {
+            let returned = given_back(&output);
+            let ran_not = returned.starts_with(SCRIPT_FAILED) || returned.contains(BLOCKED);
+            ran_not.then_some(Holds::Answered { id: call_id })
+        }
+        Response::FunctionCall { .. } | Response::CustomToolCall { .. } | Response::Another => None,
+    }
+}
+
+fn given_back(output: &Value) -> String {
+    output.as_str().map_or_else(
+        || texts(output.as_array().map_or(&[], Vec::as_slice)),
+        str::to_owned,
+    )
 }
 
 fn of_an_event(event: Event) -> Option<Holds> {
@@ -297,9 +398,15 @@ fn texts(content: &[Value]) -> String {
 /// Codex keeps the shell it gave the command to as well: `/bin/zsh -lc <command>`.
 fn as_typed(command: &[String]) -> String {
     match command {
-        [_, option, typed] if option.starts_with('-') && option.ends_with('c') => typed.clone(),
+        [_, .., option, typed] if gives_a_command(option) => typed.clone(),
         words => words.join(" "),
     }
+}
+
+fn gives_a_command(option: &str) -> bool {
+    (option.starts_with('-') && option.ends_with('c'))
+        || option.eq_ignore_ascii_case("-Command")
+        || option.eq_ignore_ascii_case("/c")
 }
 
 /// As the tool was given it, which the file does not keep.

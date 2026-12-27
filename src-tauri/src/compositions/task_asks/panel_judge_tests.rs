@@ -117,6 +117,29 @@ fn the_tools_of_the_map_go_unasked_only_for_the_folders_the_person_opened() {
 }
 
 #[test]
+fn the_server_the_person_registered_asks_before_it_takes_a_concept_away_in_every_mode() {
+    let talk = Talk::opened(|_| {});
+    let judged = |tool: &str, mode: &str| {
+        let mut call = calls(tool, &json!({ "slug": "domains/a" }));
+        call["mcp_server"] = json!({ "name": "ontology-atlas", "source": "user" });
+        call["permission_mode"] = json!(mode);
+        talk.judged(call)
+    };
+    for mode in ["default", "acceptEdits", "auto", "bypassPermissions"] {
+        for tool in ["delete_concept", "merge_concepts"] {
+            let tool = format!("mcp__ontology-atlas__{tool}");
+            assert_eq!(judged(&tool, mode), Some("ask"), "{tool} {mode}");
+        }
+        for tool in [
+            "mcp__ontology-atlas__add_concept",
+            "mcp__other__delete_concept",
+        ] {
+            assert_eq!(judged(tool, mode), None, "{tool} is left to Claude Code");
+        }
+    }
+}
+
+#[test]
 fn what_the_person_wrote_is_held_back_in_every_mode_and_the_rest_is_told_after_it() {
     let talk = Talk::opened(|_| {});
     let mut changes = talk.edit("She decides.", "He decides.");

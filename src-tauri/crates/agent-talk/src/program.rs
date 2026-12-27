@@ -80,6 +80,9 @@ pub trait TalkProgram: AgentProgram {
 
     fn holds_a_limit_by(&self) -> HoldsBy;
 
+    /// Whether a stop of the turn leaves a command running that the turn had started.
+    fn leaves_commands_at_a_stop(&self) -> bool;
+
     /// How long its input line may stand before its first report, where its hooks are heard at all.
     fn is_heard_within(&self) -> Duration;
 

@@ -12,6 +12,8 @@ const TERMINAL: ReadonlySet<string> = new Set(['completed', 'failed', 'cancelled
 
 interface TranscriptModelOptions {
   events: SessionState['events'];
+  /** A command that the agent started goes on while it works on nothing. */
+  commandsRun: boolean;
   error: SessionState['error'];
   status: SessionState['status'];
   lastUserEventIndex: number;
@@ -39,6 +41,7 @@ function openCallsOf(events: SessionState['events'], requestId: string | null): 
 
 export function useTranscriptModel({
   events,
+  commandsRun,
   error,
   status,
   lastUserEventIndex,
@@ -98,6 +101,10 @@ export function useTranscriptModel({
     }
     return ids;
   }, [events, lastUserEventIndex, status]);
+  // The agent keeps such a call open for as long as its command may run.
+  const leftToolIds = useMemo(() => new Set(status === 'thinking' || !commandsRun ? []
+    : events.filter((event) => event.kind === 'tool' && event.toolKind === 'execute' && event.status === 'in_progress').map(({ id }) => id)),
+  [commandsRun, events, status]);
   const stoppedToolIds = useMemo(() => openCallsOf(events, stoppedRequestId), [events, stoppedRequestId]);
-  return { transcriptItems, markdownComponents, foldedAnswerIds, thoughts, liveToolIds, stoppedToolIds };
+  return { transcriptItems, markdownComponents, foldedAnswerIds, thoughts, liveToolIds, leftToolIds, stoppedToolIds };
 }

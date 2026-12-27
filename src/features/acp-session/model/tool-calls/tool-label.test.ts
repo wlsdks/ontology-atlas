@@ -17,6 +17,15 @@ import ko from '../../../../../messages/ko.json';
 const OURS = 'atlas-vault';
 
 describe('tool line: translates only what it knows', () => {
+  it('the server a person registered with the connect button reads as ours, in the name either program gives it', () => {
+    for (const server of ['ontology-atlas', 'ontology_atlas']) {
+      expect(toolLabel(`mcp__${server}__list_concepts`, OURS)).toEqual({ kind: 'known', text: 'read' });
+      expect(toolLabel(`mcp__${server}__delete_concept`, OURS)).toEqual({ kind: 'known', text: 'deleteNode' });
+      expect(isVaultTool(`mcp__${server}__list_concepts`, OURS), 'its name proves nothing of it').toBe(false);
+    }
+    expect(toolLabel('mcp__other__list_concepts', OURS)).toEqual({ kind: 'raw', text: 'list_concepts' });
+  });
+
   it('a tool we installed is translated into its meaning', () => {
     expect(toolLabel('mcp__atlas-vault__add_concept', OURS)).toEqual({
       kind: 'known',
