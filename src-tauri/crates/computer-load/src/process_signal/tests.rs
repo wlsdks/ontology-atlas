@@ -37,13 +37,12 @@ fn dev_server_mac() -> FakeMac {
     mac
 }
 
-fn target(mac: &FakeMac, pid: u32, acp_pids: &[u32]) -> Option<StopTarget> {
+fn target(mac: &FakeMac, pid: u32) -> Option<StopTarget> {
     let listing = mac.table().expect("a listing").listing;
     Surroundings {
         by_pid: &listing.by_pid(),
         births: &listing.births,
         worktrees: &worktrees(),
-        acp_pids,
         atlas: ATLAS_PID,
         folder_of: &|pid| mac.folders.get(&pid).cloned(),
         ports_of: &|pid| mac.ports.get(&pid).cloned(),
@@ -52,25 +51,20 @@ fn target(mac: &FakeMac, pid: u32, acp_pids: &[u32]) -> Option<StopTarget> {
 }
 
 /// Whether a fresh look at `mac` finds the server as it was `offered`.
-fn is_as_offered(
-    mac: &FakeMac,
-    offered: &StopTarget,
-    worktrees: &[(PathBuf, String)],
-    acp_pids: &[u32],
-) -> bool {
+fn is_as_offered(mac: &FakeMac, offered: &StopTarget, worktrees: &[(PathBuf, String)]) -> bool {
     let computer = mac.computer();
     let found = running_now(&computer)
         .ok()
-        .and_then(|listing| target_now(&computer, &listing, offered.pid, worktrees, acp_pids));
+        .and_then(|listing| target_now(&computer, &listing, offered.pid, worktrees));
     assert_eq!(computer.listings(), 1);
     found.as_ref() == Some(offered)
 }
 
 fn is_the_same_after(change: impl FnOnce(&mut FakeMac)) -> bool {
     let mut mac = dev_server_mac();
-    let offered = target(&mac, VITE, &[]).expect("a server a shell started");
+    let offered = target(&mac, VITE).expect("a server a shell started");
     change(&mut mac);
-    is_as_offered(&mac, &offered, &worktrees(), &[])
+    is_as_offered(&mac, &offered, &worktrees())
 }
 
 type Change = (&'static str, fn(&mut FakeMac));
@@ -155,22 +149,9 @@ fn the_same_ports_in_another_order_or_twice_are_the_same_server() {
 #[test]
 fn a_session_no_longer_in_the_repository_makes_it_no_server_of_it() {
     let mac = dev_server_mac();
-    let offered = target(&mac, VITE, &[]).expect("a server a shell started");
+    let offered = target(&mac, VITE).expect("a server a shell started");
     let elsewhere = [(PathBuf::from("/other"), "main".to_string())];
-    assert!(!is_as_offered(&mac, &offered, &elsewhere, &[]));
-}
-
-/// The server, or anything above it, is now an Atlas conversation's adapter.
-#[test]
-fn an_atlas_conversation_at_or_above_the_server_keeps_it() {
-    for adapter in [VITE, NPM, SESSION] {
-        let mac = dev_server_mac();
-        let offered = target(&mac, VITE, &[]).expect("a server a shell started");
-        assert!(
-            !is_as_offered(&mac, &offered, &worktrees(), &[adapter]),
-            "{adapter}"
-        );
-    }
+    assert!(!is_as_offered(&mac, &offered, &elsewhere));
 }
 
 #[test]
@@ -188,7 +169,7 @@ fn only_a_node_python_or_java_server_a_shell_started_is_a_target() {
     ] {
         let mut mac = dev_server_mac();
         mac.process(VITE).name = name.into();
-        assert_eq!(target(&mac, VITE, &[]).is_some(), stoppable, "{name}");
+        assert_eq!(target(&mac, VITE).is_some(), stoppable, "{name}");
     }
 
     let mut daemon = dev_server_mac();
@@ -196,18 +177,18 @@ fn only_a_node_python_or_java_server_a_shell_started_is_a_target() {
     daemon
         .folders
         .insert(VITE, "/Users/me/.gradle/daemon/9.2.1".into());
-    assert!(target(&daemon, VITE, &[]).is_none());
+    assert!(target(&daemon, VITE).is_none());
 
     let mut tool_server = dev_server_mac();
     tool_server.process(VITE).parent = SESSION;
-    assert!(target(&tool_server, VITE, &[]).is_none());
+    assert!(target(&tool_server, VITE).is_none());
 
     let mut atlas_itself = dev_server_mac();
     atlas_itself.process(ATLAS_PID).parent = ZSH;
     atlas_itself.process(ATLAS_PID).name = "node".into();
     atlas_itself.folders.insert(ATLAS_PID, "/repo".into());
     atlas_itself.ports.insert(ATLAS_PID, vec![PORT]);
-    assert!(target(&atlas_itself, ATLAS_PID, &[]).is_none());
+    assert!(target(&atlas_itself, ATLAS_PID).is_none());
 }
 
 /// A session that sits outside the repository but runs its server inside it is in the repository.
@@ -222,7 +203,7 @@ fn the_session_is_in_the_repository_through_its_own_folder_or_the_servers() {
         mac.folders.insert(SESSION, session.into());
         mac.folders.insert(VITE, server.into());
         assert_eq!(
-            target(&mac, VITE, &[]).is_some(),
+            target(&mac, VITE).is_some(),
             stoppable,
             "{session} {server}"
         );

@@ -83,6 +83,10 @@ pub(crate) fn isolation_for(id: &str) -> Option<&'static IsolationSpec> {
     ISOLATION.iter().find(|s| s.id == id)
 }
 
+pub(crate) fn agents_with_a_linked_sign_in() -> impl Iterator<Item = &'static IsolationSpec> {
+    ISOLATION.iter().filter(|spec| spec.links_terminal_login())
+}
+
 /// Whether an earlier Atlas signed this agent in for itself. Codex used the terminal's sign-in.
 pub(crate) fn atlas_kept_a_sign_in(runtime_id: &str) -> bool {
     isolation_for(runtime_id).is_some_and(|spec| !spec.links_terminal_login())

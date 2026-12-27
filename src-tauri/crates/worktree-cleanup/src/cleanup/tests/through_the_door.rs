@@ -14,7 +14,6 @@ use crate::cleaning::Cleaning;
 use crate::cleanup::removal::{Merged, MergedSeen, remove};
 use crate::operations::{CleanupFailure, WorkStatusCleanup, WorkStatusCleanupPutBack};
 use agents_at_work::atlas_in_tests::MINT;
-use agents_at_work::running::Running as ProcessOwner;
 use git_calls::running::Part;
 use git_calls::turn::claims_of;
 use granted_vault::EnforcedScope;
@@ -37,7 +36,7 @@ impl Atlas {
 
     fn working_on(pool: Builder, data: &Path) -> Self {
         let app = agents_at_work::atlas_in_tests::app();
-        let cleaning = Cleaning::of(app.handle(), ProcessOwner::of(app.handle()));
+        let cleaning = Cleaning::of(app.handle());
         let turns = Turns::shared_with_nobody();
         let door = Door::with_log_in(data.to_path_buf(), turns.clone());
         let mut catalogue = CatalogueBuilder::with_door(door);

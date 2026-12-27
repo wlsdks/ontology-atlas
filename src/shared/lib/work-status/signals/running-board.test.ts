@@ -36,7 +36,6 @@ function worktree(id: string, patch: Partial<WorktreeRow> = {}): WorktreeRow {
     lastCommitAt: (NOW - 30 * MIN) / 1000,
     lastCommitAuthor: null,
     lock: null,
-    acpAgents: [],
     agentProcesses: [],
     ...patch,
   };
@@ -469,13 +468,12 @@ describe('newestStepOf', () => {
 
 describe('asks', () => {
   const push: CommandLineRead = { line: line('git push -u origin x'), push: { remote: 'origin', refspecs: ['x'] }, whole: true };
-  const tree = [worktree('main', { path: '/repo', branch: 'main', mainCheckout: true, standing: 'base' }), worktree('x', { branch: 'x', acpAgents: [{ pid: 50, tool: 'codex' }] })];
+  const tree = [worktree('main', { path: '/repo', branch: 'main', mainCheckout: true, standing: 'base' }), worktree('x', { branch: 'x' })];
   const wait = (patch: Partial<RunningWait> = {}): RunningWait => ({
     key: 'session-1:request-1',
     agent: 'Claude Code',
     since: NOW - 40 * S,
     opensHere: true,
-    agentPid: 50,
     folderRoot: '/repo',
     answer: { kind: 'command', command: 'git push -u origin x', cwd: '/repo/.claude/worktrees/x/src' },
     ...patch,
@@ -493,14 +491,14 @@ describe('asks', () => {
     const pulse = { main: { lastChangeAtMs: NOW - 30 * MIN } } as unknown as RunningBoardInput['pulse'];
     const running = only({ worktrees: [tree[0]!], turns: [turn], pulse });
     expect(running).toMatchObject({ key: 'chat:built-in:c1', group: 'working', state: 'working', name: 'llama3.2', branch: 'main', line: { kind: 'turn', sinceMs: turn.startedAtMs }, ask: null });
-    const asks = only({ worktrees: [tree[0]!], waits: [wait({ key: 'built-in:c1:approval-1', agent: 'llama3.2', agentPid: null, answer: null })] });
+    const asks = only({ worktrees: [tree[0]!], waits: [wait({ key: 'built-in:c1:approval-1', agent: 'llama3.2', answer: null })] });
     expect(asks).toMatchObject({ key: running.key, group: 'needsYou' });
     expect(boardOf({ worktrees: [tree[0]!], turns: [{ ...turn, folder: '/elsewhere' }] }).board.groups).toEqual([]);
   });
 
   it('asks the push question with what a yes leaves behind, and offers only Allow once and Deny', () => {
     const agent = only({ worktrees: tree, waits: [wait()], commandReads: new Map([['git push -u origin x', push]]), activity: files });
-    expect(agent).toMatchObject({ key: 'acp:50', group: 'needsYou', state: 'asks' });
+    expect(agent).toMatchObject({ key: 'chat:session-1', group: 'needsYou', state: 'asks' });
     expect(agent.ask).toMatchObject({ kind: 'atlas', waitKey: 'session-1:request-1', question: { kind: 'push', count: 2, remote: 'origin' }, notCommitted: 3 });
     expect(agent.ask?.kind === 'atlas' && agent.ask.choices).toEqual(['allow_once', 'reject_once']);
   });
@@ -543,24 +541,11 @@ describe('asks', () => {
     expect(asked(true)).toMatchObject({ openThere: true });
   });
 
-  it('shows a request on the card of the Atlas conversation that asks, beside another in the same worktree', () => {
-    const two = [tree[0], worktree('x', { branch: 'x', acpAgents: [{ pid: 50, tool: 'claudeCode' }, { pid: 51, tool: 'codex' }] })];
-    const agents = boardAgents(boardOf({ worktrees: two, waits: [wait({ agentPid: 51 })], activity: files }).board);
-    expect(agents.map(agent => agent.key).sort()).toEqual(['acp:50', 'acp:51']);
-    expect(agents.find(agent => agent.key === 'acp:51')?.ask).toMatchObject({ waitKey: 'session-1:request-1' });
-    expect(agents.find(agent => agent.key === 'acp:50')?.ask).toBeNull();
-  });
-
-  it('names the agent each Atlas conversation runs', () => {
-    const two = [tree[0], worktree('x', { branch: 'x', acpAgents: [{ pid: 50, tool: 'claudeCode' }, { pid: 51, tool: 'codex' }, { pid: 52, tool: null }] })];
-    const agents = boardAgents(boardOf({ worktrees: two, waits: [], activity: files }).board);
-    expect(new Map(agents.map(agent => [agent.key, agent.hosted]))).toEqual(new Map([['acp:50', 'claudeCode'], ['acp:51', 'codex'], ['acp:52', null]]));
-  });
-
-  it('keeps a request that names no Atlas program on a card of its own', () => {
-    const agents = boardAgents(boardOf({ worktrees: tree, waits: [wait({ agentPid: null })], activity: files }).board);
-    expect(agents.map(agent => agent.key).sort()).toEqual(['acp:50', 'chat:session-1']);
-    expect(agents.find(agent => agent.key === 'acp:50')?.ask).toBeNull();
+  it('keeps a request on a card of its own beside a program of the same worktree', () => {
+    const beside = [tree[0]!, worktree('x', { branch: 'x', agentProcesses: [claude(50)] })];
+    const agents = boardAgents(boardOf({ worktrees: beside, waits: [wait()], activity: files }).board);
+    expect(agents.map(agent => agent.key).sort()).toEqual(['agent:50', 'chat:session-1']);
+    expect(agents.find(agent => agent.key === 'agent:50')?.ask).toBeNull();
   });
 
   it('shows one request a conversation at a time, the oldest', () => {

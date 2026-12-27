@@ -14,7 +14,7 @@ pub fn runs_now(running: &Running, session: &str) -> bool {
         return false;
     }
     let budget = Budget::of(<WorkStatusAgentSessions as Fetch>::DEADLINE);
-    let agents = running.agents_outside(&running.agent_pids(), &budget);
+    let agents = running.agents(&budget);
     let agents = agents.ok().and_then(agent_processes::of_now);
     let Some((agents, data_folder)) = agents.zip(running.data_folder.as_deref()) else {
         return false;

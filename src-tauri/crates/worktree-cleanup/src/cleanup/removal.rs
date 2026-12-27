@@ -83,13 +83,12 @@ impl Performs<WorkStatusCleanup> for Cleaning {
     fn offer(&self, input: WorkStatusCleanupInput, _: &Budget) -> OfferOf<WorkStatusCleanup, Self> {
         let refused = |why| Halt::Refused(CleanupFailure::Repository(why));
         let root = repository(&input.repository_path).map_err(refused)?;
-        let plan = fetch_and_plan(&self.turns, &root, holders(&self.running.agent_pids()))
-            .map_err(|why| {
-                Halt::Refused(match why {
-                    "no-base" => CleanupFailure::NoBase,
-                    _ => CleanupFailure::Repository(RepositoryRefused::Unreadable),
-                })
-            })?;
+        let plan = fetch_and_plan(&self.turns, &root, holders()).map_err(|why| {
+            Halt::Refused(match why {
+                "no-base" => CleanupFailure::NoBase,
+                _ => CleanupFailure::Repository(RepositoryRefused::Unreadable),
+            })
+        })?;
         let shown = plan_shown(&plan);
         let fetch = match plan.fetch.state {
             FetchState::NoRemote => FetchState::NoRemote,
@@ -124,7 +123,7 @@ impl Performs<WorkStatusCleanup> for Cleaning {
         let nobody = Some(Vec::new());
         let census =
             Census::read(&root, nobody, target.fetch).map_err(|_| CleanupFailure::Changed)?;
-        match recheck(&census, &target.key, || holders(&self.running.agent_pids())) {
+        match recheck(&census, &target.key, holders) {
             None => Err(CleanupFailure::Gone),
             Some((item, Verdict::Remove(ignored))) => Ok(MergedSeen {
                 base_sha: census.base_sha().to_string(),

@@ -205,7 +205,7 @@ fn live_holders() -> Option<Vec<Holder>> {
             fact.tool = None;
         }
     }
-    Some(holders_of(&facts, &[]))
+    Some(holders_of(&facts))
 }
 
 fn census(repo: &Repo) -> Census {
@@ -690,11 +690,10 @@ fn holders_are_agents_shells_or_programs_and_never_atlas_itself() {
         fact(11, 10, "node", None, Some("/w/agent")),
         fact(20, 1, "-zsh", None, Some("/w/shell")),
         fact(30, 1, "node", None, Some("/w/dev")),
-        fact(40, 1, "node", None, Some("/w/acp")),
         fact(own, 1, "atlas", None, Some("/w/atlas")),
         fact(50, own, "git", None, Some("/w/read")),
     ];
-    let kinds: Vec<(String, HolderKind)> = holders_of(&facts, &[40])
+    let kinds: Vec<(String, HolderKind)> = holders_of(&facts)
         .into_iter()
         .map(|holder| (holder.folder.to_string_lossy().into_owned(), holder.kind))
         .collect();
@@ -704,7 +703,6 @@ fn holders_are_agents_shells_or_programs_and_never_atlas_itself() {
             ("/w/agent".to_string(), HolderKind::Agent),
             ("/w/shell".to_string(), HolderKind::Terminal),
             ("/w/dev".to_string(), HolderKind::Program),
-            ("/w/acp".to_string(), HolderKind::Agent),
         ]
     );
 }

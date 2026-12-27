@@ -421,29 +421,15 @@ fn login_opening() -> LoginOpening {
     LoginOpening::NotHere
 }
 
-/// The conversations with agents, as Work status asks after them.
-struct HostedByAtlas<R: tauri::Runtime>(tauri::AppHandle<R>);
-
-impl<R: tauri::Runtime> work_status::running::AtlasAgents for HostedByAtlas<R> {
-    fn hosted_agents(&self) -> Vec<work_status::running::HostedAgent> {
-        Vec::new()
-    }
-
-    fn ended_lately(&self) -> Vec<machine_calls::process_key::ProcessKey> {
-        Vec::new()
-    }
-
-    fn open_task_folders(&self) -> Vec<(std::path::PathBuf, String)> {
-        let started = self.0.try_state::<started_work::StartedWork>();
-        started.map_or_default(|started| work_status::running::folders_of_open_tasks(&started))
-    }
-}
-
 fn needs_of_running<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
 ) -> work_status::running::NeedsOfRunning {
+    let app = app.clone();
     work_status::running::NeedsOfRunning {
-        agents: Arc::new(HostedByAtlas(app.clone())),
+        open_task_folders: Arc::new(move || {
+            let started = app.try_state::<started_work::StartedWork>();
+            started.map_or_default(|started| work_status::running::folders_of_open_tasks(&started))
+        }),
         #[cfg(not(windows))]
         turns_of_an_offer: app_shell::act_door::turns_of_an_offer(),
     }
@@ -816,6 +802,7 @@ pub fn run() {
                     vault::launch::finish_removals(launched);
                     #[cfg(target_os = "macos")]
                     isolation::end_copy_at_start(&app_data);
+                    ::agent_setup::left_behind::remove_what_an_earlier_atlas_left(&app_data);
                     terminal_host::Terminals::clear_what_a_crash_left();
                     install::setup::commands::delete_replaced_node(&app_data);
                 });
