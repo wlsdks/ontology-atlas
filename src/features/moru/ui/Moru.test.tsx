@@ -218,9 +218,11 @@ describe('a hand on him', () => {
     expect(keptPlace()).toMatchObject({ fromSide: 372 });
   });
 
-  it('opens the talk on a press, and is named by what he is doing', () => {
+  it('opens the talk on a press, and is named by what he is doing and that it is hidden', () => {
     const { him, onOpenTalk } = stand(RESTING);
     expect(him.getAttribute('aria-label')).toBe(en.moru.resting);
+    // The hidden panel he names may not be in the page yet, which a control may do only while it says it is collapsed.
+    expect(him.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(him);
     expect(onOpenTalk).toHaveBeenCalledOnce();
   });
