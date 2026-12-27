@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import { pieceSrc, workPieces, type AnswerState, type ExampleTask, type ListedTask, type PieceSpot } from '../../model/work-pieces';
+import { cn } from '@/shared/lib/cn';
+
+import { LISTED_TASKS, pieceSrc, workPieces, type ExampleTask, type PieceSpot } from '../../model/work-pieces';
+import { listKey, type ExampleState } from './use-shown-state';
 
 const spotStyle = ({ left, top, width, height }: PieceSpot) => ({
   left: `${left * 100}%`,
@@ -10,42 +12,43 @@ const spotStyle = ({ left, top, width, height }: PieceSpot) => ({
   height: `${height * 100}%`,
 });
 
-/** The list to draw: the last one stays until the next picture is ready, or a slow one would leave a hole. */
-function useReadyList(answer: AnswerState, reading: ListedTask, locale: string) {
-  const [shown, setShown] = useState({ answer, reading });
-  useEffect(() => {
-    const picture = new Image();
-    // A picture that fails still changes the list, so its rows stay true to the answer.
-    picture.onload = picture.onerror = () => setShown({ answer, reading });
-    picture.src = pieceSrc(`work-list-${answer}-${reading}`, locale);
-    return () => {
-      picture.onload = picture.onerror = null;
-    };
-  }, [answer, reading, locale]);
-  return shown;
-}
+const LISTS = (['waits', 'allowed', 'denied'] as const).flatMap((answer) => LISTED_TASKS.map((reading): ExampleState => ({ answer, reading })));
 
 /**
  * The app's own task list as the page's index: each row is a link to that task's part. The picture
- * is the list as it stands after the visitor's answer, with the task being read open.
+ * is the list as it stands after the visitor's answer, with the task being read open. The others are
+ * on the page unseen from `ready` on, or as soon as one is `wanted`, so a change draws at once.
  */
-export function TaskList({ answer, reading }: { answer: AnswerState; reading: ListedTask }) {
+export function TaskList({ shown, wanted, ready }: { shown: ExampleState; wanted: ExampleState; ready: boolean }) {
   const t = useTranslations('download.tasks');
   const locale = useLocale();
   const { sizes, rows } = workPieces(locale);
-  const shown = useReadyList(answer, reading, locale);
-  const name = `work-list-${shown.answer}-${shown.reading}` as const;
   const rowOf = rows[shown.answer][shown.reading];
   const tasks = (Object.keys(rowOf) as ExampleTask[]).sort((a, b) => rowOf[a].top - rowOf[b].top);
 
   return (
     <nav aria-label={t('label')} data-testid="gateway-tasks" className="overview-frame relative">
-      <img src={pieceSrc(name, locale)} {...sizes[name]} alt="" decoding="async" className="block h-auto w-full" />
+      {LISTS.filter((state) => ready || [shown, wanted].some((one) => listKey(one) === listKey(state))).map((state) => {
+        const name = `work-list-${state.answer}-${state.reading}` as const;
+        const isShown = listKey(state) === listKey(shown);
+        return (
+          <img
+            key={name}
+            data-state={listKey(state)}
+            src={pieceSrc(name, locale)}
+            {...sizes[name]}
+            alt=""
+            // Decoded in the frame that shows it: a picture decoded later leaves one empty.
+            decoding="sync"
+            className={cn('block h-auto w-full transition-none', !isShown && 'invisible absolute inset-0')}
+          />
+        );
+      })}
       {tasks.map((task) => (
         <a
           key={task}
           href={`#${task}`}
-          aria-current={task === reading ? 'location' : undefined}
+          aria-current={task === shown.reading ? 'location' : undefined}
           data-testid={`gateway-task-${task}`}
           style={spotStyle(rowOf[task])}
           className="overview-press absolute hover:bg-[color:var(--color-tap-highlight)]"

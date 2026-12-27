@@ -5,6 +5,7 @@ import { cn } from '@/shared/lib/cn';
 
 import { workPieces, type AnswerState } from '../../model/work-pieces';
 import { Piece } from './Piece';
+import { answerKey } from './use-shown-state';
 
 const STATES = ['waits', 'allowed', 'denied'] as const satisfies readonly AnswerState[];
 const ANSWERS = [
@@ -17,7 +18,16 @@ const ANSWERS = [
  * drawn ones, and the answer shows what the app shows next. All three states are on the page in one
  * box, so their pictures are ready and nothing below moves; only the current one can be seen or reached.
  */
-export function WaitingTask({ answer, onAnswer }: { answer: AnswerState; onAnswer: (answer: AnswerState) => void }) {
+export function WaitingTask({
+  answer,
+  onAnswer,
+  onReach,
+}: {
+  answer: AnswerState;
+  onAnswer: (answer: AnswerState) => void;
+  /** The pointer or the focus is at the question, so an answer may follow. */
+  onReach: () => void;
+}) {
   const t = useTranslations('download.answer');
   const { answers } = workPieces(useLocale());
   const layers = useRef<Partial<Record<AnswerState, HTMLDivElement | null>>>({});
@@ -40,7 +50,7 @@ export function WaitingTask({ answer, onAnswer }: { answer: AnswerState; onAnswe
   const pieces: Record<AnswerState, ReactNode> = {
     waits: (
       <>
-        <Piece name="work-ask" narrow="work-ask-narrow" alt={t('waitsAlt')} className="overflow-hidden rounded-[var(--radius-panel)]" />
+        <Piece swaps name="work-ask" narrow="work-ask-narrow" alt={t('waitsAlt')} className="overflow-hidden rounded-[var(--radius-panel)]" />
         {ANSWERS.map(({ button, leadsTo }) => (
           <button
             key={button}
@@ -54,17 +64,17 @@ export function WaitingTask({ answer, onAnswer }: { answer: AnswerState; onAnswe
         ))}
       </>
     ),
-    allowed: <Piece name="work-runs-allowed" narrow="work-runs-allowed-narrow" alt={t('allowedAlt')} />,
+    allowed: <Piece swaps name="work-runs-allowed" narrow="work-runs-allowed-narrow" alt={t('allowedAlt')} />,
     denied: (
       <>
-        <Piece name="work-refused" narrow="work-refused-narrow" alt={t('refusedAlt')} />
-        <Piece name="work-runs-denied" narrow="work-runs-denied-narrow" alt={t('deniedAlt')} />
+        <Piece swaps name="work-refused" narrow="work-refused-narrow" alt={t('refusedAlt')} />
+        <Piece swaps name="work-runs-denied" narrow="work-runs-denied-narrow" alt={t('deniedAlt')} />
       </>
     ),
   };
 
   return (
-    <section id="refund" data-testid="gateway-waiting" data-answer={answer} aria-labelledby="gateway-waiting-title" className="overview-task">
+    <section id="refund" data-testid="gateway-waiting" data-answer={answer} aria-labelledby="gateway-waiting-title" onPointerEnter={onReach} onFocus={onReach} className="overview-task">
       <div className="grid *:[grid-area:1/1]">
         <h2 id="gateway-waiting-title" aria-live="polite" className="overview-heading">{t(answer)}</h2>
         {/* Holds the height of the longest of the three titles, so an answer moves nothing below. */}
@@ -79,8 +89,9 @@ export function WaitingTask({ answer, onAnswer }: { answer: AnswerState; onAnswe
             ref={(node) => {
               layers.current[state] = node;
             }}
+            data-state={answerKey(state)}
             data-testid={`gateway-answer-${state}`}
-            className={cn('absolute inset-x-0 top-0', state !== answer && 'invisible')}
+            className={cn('absolute inset-x-0 top-0 transition-none', state !== answer && 'invisible')}
           >
             {pieces[state]}
             {state === 'waits' ? null : (

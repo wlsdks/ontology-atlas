@@ -25,7 +25,9 @@ const below = (page: Page) =>
     return ["gateway-same-part", "gateway-quiet", "gateway-closing"].map((id) => Math.round(top(id) - top("gateway-waiting")));
   });
 
-const listPicture = (page: Page) => page.getByTestId("gateway-tasks").locator("img").evaluate((img: HTMLImageElement) => img.currentSrc);
+/** The one picture of the list a visitor sees; the others wait their turn unseen. */
+const seenList = (page: Page) => page.getByTestId("gateway-tasks").locator("img:visible");
+const listPicture = (page: Page) => seenList(page).evaluate((img: HTMLImageElement) => img.currentSrc);
 
 /** Each kind of press on a control already in view. */
 const PRESSES = {
@@ -67,6 +69,43 @@ test.describe("overview: the task that waits", () => {
       });
     }
   }
+
+  test("until the next pictures have arrived the list and the question stay as they are, never empty", async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const asked: string[] = [];
+    await page.route(/work-(?:list-allowed|runs-allowed)/, async (route) => {
+      asked.push(route.request().url());
+      await held;
+      await route.continue();
+    });
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/en/overview/", { waitUntil: "domcontentloaded" });
+    await expect.poll(() => seenList(page).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    /* Every frame from here on must hold a drawn list and a drawn piece in the answer's box. */
+    await page.evaluate(() => {
+      const empty: string[] = [];
+      Object.assign(window, { __emptyFrames: empty });
+      const drawn = (box: string) =>
+        [...document.querySelectorAll<HTMLImageElement>(`${box} img`)].filter((img) => getComputedStyle(img).visibility === "visible").some((img) => img.complete && img.naturalWidth > 0);
+      const look = () => {
+        for (const box of ['[data-testid="gateway-tasks"]', '[data-testid="gateway-waiting"]']) if (!drawn(box)) empty.push(box);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+
+    await page.getByTestId("gateway-allow").click();
+    await expect.poll(() => asked.some((url) => url.includes("work-list-allowed"))).toBe(true);
+    await expect(page.getByRole("img", { name: /It wants to run a command that sends/ })).toBeVisible();
+    expect(await listPicture(page)).toContain("work-list-waits-");
+    release();
+    await expect(page.getByRole("img", { name: "The command is running." })).toBeVisible();
+    await expect.poll(() => listPicture(page)).toContain("work-list-allowed-");
+    expect(await page.evaluate(() => [...new Set((window as unknown as { __emptyFrames: string[] }).__emptyFrames)])).toEqual([]);
+  });
 
   test("the buttons lie over the drawn ones, and a phone's are tall enough for a finger", async ({ page }) => {
     for (const viewport of [DESKTOP, PHONE]) {

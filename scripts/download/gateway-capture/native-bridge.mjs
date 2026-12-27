@@ -273,7 +273,6 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         return { choices: [] };
       case "projects_folder_stop":
       case "projects_folder_reopen":
-      case "attention_notify":
         return null;
       case "build_output_rule_news":
         return { runs: 0, gainedBytes: 0 };
@@ -287,6 +286,8 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
       case "log_webview_error":
         return null;
       default:
+        // The notices a feature hands the system: a capture has no person to call.
+        if (command.startsWith("attention_")) return null;
         unstubbed.add(command);
         throw new Error(`unstubbed native command: ${command}`);
     }

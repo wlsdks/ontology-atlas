@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { PAGE_COLUMN, PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-frame';
@@ -6,6 +6,7 @@ import { PAGE_COLUMN, PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-fram
 import { LISTED_TASKS, type AnswerState, type ListedTask } from '../../model/work-pieces';
 import { QuietTask, SamePartTask } from './OtherTasks';
 import { TaskList } from './TaskList';
+import { usePageIdle, useShownState } from './use-shown-state';
 import { WaitingTask } from './WaitingTask';
 
 /** The task whose part has reached the middle of the window, so the list stands on what is being read. */
@@ -33,14 +34,19 @@ function useReadingTask(): ListedTask {
 export function TaskBench({ children }: { children: ReactNode }) {
   const [answer, setAnswer] = useState<AnswerState>('waits');
   const reading = useReadingTask();
+  const bench = useRef<HTMLDivElement>(null);
+  const wanted = { answer, reading };
+  const shown = useShownState(bench, wanted);
+  const idle = usePageIdle();
+  const [reached, setReached] = useState(false);
   return (
     <div className={PAGE_GUTTER}>
-      <div className={cn(PAGE_COLUMN, 'overview-bench')}>
+      <div ref={bench} className={cn(PAGE_COLUMN, 'overview-bench')}>
         <div className="overview-bench-list">
-          <TaskList answer={answer} reading={reading} />
+          <TaskList shown={shown} wanted={wanted} ready={idle || reached} />
         </div>
         <div className="min-w-0">
-          <WaitingTask answer={answer} onAnswer={setAnswer} />
+          <WaitingTask answer={shown.answer} onAnswer={setAnswer} onReach={() => setReached(true)} />
           <SamePartTask />
           <QuietTask />
           {children}

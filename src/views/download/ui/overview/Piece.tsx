@@ -18,6 +18,7 @@ export function Piece({
   wideFrom = 'desktop',
   alt,
   eager = false,
+  swaps = false,
   className,
   testId,
 }: {
@@ -26,6 +27,8 @@ export function Piece({
   wideFrom?: keyof typeof WIDE_FROM;
   alt: string;
   eager?: boolean;
+  /** Takes another piece's place on a press, so it is decoded in the frame that shows it. */
+  swaps?: boolean;
   className?: string;
   testId?: string;
 }) {
@@ -39,7 +42,7 @@ export function Piece({
         {...sizes[narrow ?? name]}
         alt={alt}
         loading={eager ? 'eager' : 'lazy'}
-        decoding="async"
+        decoding={swaps ? 'sync' : 'async'}
         data-testid={testId}
         className="block h-auto w-full mix-blend-lighten text-body leading-body text-[color:var(--color-text-tertiary)]"
       />
