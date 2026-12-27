@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, type RefObject } from 'react';
 
 import { useFocusIntent } from '../focus-intent/use-focus-intent';
+import { chatTextSize } from '../preferences/text-size';
 import { composerGrowth, composerMaxRows, snapScrollTop } from './composer-growth';
 
 /** The box as high as its words, up to its share of the panel; past that it scrolls by whole lines. */
@@ -17,6 +18,7 @@ export function useComposerSizing({
   panelRef: RefObject<HTMLElement | null>;
   composerFocusRequest: number;
 }) {
+  const textSize = chatTextSize.use();
   useLayoutEffect(() => {
     const input = inputRef.current;
     const mirror = mirrorRef.current;
@@ -38,7 +40,7 @@ export function useComposerSizing({
     if (!growth) return;
     input.style.height = `${growth.height}px`;
     input.scrollTop = snapScrollTop(input.scrollTop, lineHeight);
-  }, [draft, inputRef, mirrorRef, panelRef]);
+  }, [draft, textSize, inputRef, mirrorRef, panelRef]);
 
   // Each request lands once the commit that asked for it, and any focus return it set off, is done.
   const focusIntent = useFocusIntent();

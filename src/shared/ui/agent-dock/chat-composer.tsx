@@ -5,6 +5,8 @@ import { COMPOSER_MIN_ROWS } from '@/shared/lib/agent-chat/composer-growth';
 import { firstPress } from '@/shared/lib/first-press';
 import { useCaretAfterText } from '@/shared/lib/focus-intent/caret-after-text';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import { sendsMessage } from '@/shared/lib/keyboard/sends-message';
+import { chatTextSize } from '@/shared/lib/preferences/text-size';
 
 import { badgeClass } from '../badge-class';
 import { Chip } from '../controls/controls';
@@ -46,11 +48,12 @@ export interface ComposerTextProps {
   onSubmit: () => void;
 }
 
-/** The text of a message: Enter sends it and Shift with Enter breaks the line. */
+/** The text of a message: the key a person chose sends it, and Enter breaks the line where it does not. */
 export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label, placeholder, text, onWrite, isDisabled = false, isFocused, onFocusChange, takesKey, onSubmit }: ComposerTextProps) {
   useCaretAfterText(inputRef);
+  const textSize = chatTextSize.use();
   return (
-    <div className="relative" data-message-box>
+    <div className="relative" data-message-box data-chat-text={textSize}>
       <Textarea
         ref={inputRef}
         aria-label={label}
@@ -78,7 +81,7 @@ export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label,
             if (text.trim().length > 0) event.preventDefault();
             return;
           }
-          if (event.key !== 'Enter' || event.shiftKey) return;
+          if (!sendsMessage(event)) return;
           event.preventDefault();
           if (!event.repeat) onSubmit();
         }}

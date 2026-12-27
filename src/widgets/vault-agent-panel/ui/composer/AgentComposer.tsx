@@ -7,7 +7,8 @@ import { COMPOSER_MIN_ROWS } from '@/shared/lib/agent-chat/composer-growth';
 import { useCaretAfterText } from '@/shared/lib/focus-intent/caret-after-text';
 import { WorkingText } from '@/shared/ui/agent-dock/working-text';
 import { firstPress } from '@/shared/lib/first-press';
-import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import { sendsMessage } from '@/shared/lib/keyboard/sends-message';
+import { chatTextSize } from '@/shared/lib/preferences/text-size';
 import { Chip, Textarea } from '@/shared/ui';
 import { CHAT_COMPOSER_CARD_CLASS, CHAT_SEND_BUTTON_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
 import { focusMessageField } from '@/shared/ui/agent-dock/focus-message-field';
@@ -59,6 +60,7 @@ export function AgentComposer({
 }) {
   const tChat = useTranslations('agentTalk');
   useCaretAfterText(inputRef);
+  const textSize = chatTextSize.use();
   const elapsedLabel = (elapsed: number) => {
     const { hours, minutes, seconds } = elapsedParts(elapsed * 1000);
     if (hours > 0) return tChat('elapsedHours', { hours, minutes });
@@ -68,7 +70,7 @@ export function AgentComposer({
   return (
     <div data-testid="vault-agent-composer" onMouseDown={focusMessageField} className={CHAT_COMPOSER_CARD_CLASS}>
       {aside}
-      <div className="relative" data-message-box>
+      <div className="relative" data-message-box data-chat-text={textSize}>
         <Textarea
           ref={inputRef}
           data-testid="vault-agent-input"
@@ -95,7 +97,7 @@ export function AgentComposer({
           }}
           onChange={(event) => onDraftChange(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey && !isImeComposing(event)) {
+            if (sendsMessage(event)) {
               event.preventDefault();
               if (!event.repeat) onSubmit();
             }

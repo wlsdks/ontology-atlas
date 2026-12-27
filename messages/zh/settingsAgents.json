@@ -1,4 +1,12 @@
 {
+  "chatHeading": "对话",
+  "chatTextSizeLabel": "对话文字大小",
+  "chatTextSizeCaption": "消息和输入框的文字，在应用文字大小之上调整",
+  "chatTextSizeKeywords": "对话 聊天 消息 字体 放大 大小 chat font size",
+  "chatSendKeyLabel": "发送消息的按键",
+  "chatSendKeyEnter": "换行用 ⇧Enter",
+  "chatSendKeyCommand": "换行用 Enter，写长消息时不会误发",
+  "chatSendKeyKeywords": "发送 换行 回车 按键 消息 对话 send enter return",
   "writesHeading": "智能体写入时",
   "doorsHeading": "在“智能体设置”中管理",
   "wikiWriteModeKeywords": "维基 页面 编译 修复 权限 询问 自动 写入 wiki",

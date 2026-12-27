@@ -106,6 +106,8 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "atlas.door.example", kind: "storage", scope: "global", file: "src/views/first-run/ui/stage/example-choice.ts", note: "The first-run example map shown last, so the next launch draws another" },
   { key: "library.wikiWriteMode", kind: "storage", scope: "global", file: "src/shared/lib/preferences/library-preferences.ts", note: "How an agent's wiki page lands on this computer: auto or ask" },
   { key: "atlas.agents.askBeforeEveryWrite", kind: "storage", scope: "global", file: "src/shared/lib/preferences/agent-write-preferences.ts", note: "Ask before every agent write on this computer: off (default, Markdown writes in the folder apply without a card) or on" },
+  { key: "atlas.chat.textSize", kind: "storage", scope: "global", file: "src/shared/lib/preferences/text-size.ts", note: "Text size of conversations over the app's own: default, large or larger" },
+  { key: "atlas.chat.sendKey", kind: "storage", scope: "global", file: "src/shared/lib/preferences/agent-default-preferences.ts", note: "The key that sends a message: Enter (default) or the command key with Enter" },
   { key: "atlas.appearance.frameMeter", kind: "storage", scope: "global", note: "frame meter display preference" },
   { key: "atlas.appearance.view3d", kind: "storage", scope: "global", note: "Neural view flag, off (2D) by default; on without Neural's arrangement it opens the flat map" },
   { key: "atlas.appearance.structure", kind: "storage", scope: "global", note: "Retired view preference, never read; removed on the next pick" },

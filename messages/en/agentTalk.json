@@ -224,6 +224,7 @@
   "composerPlaceholderSubject": "Ask about {subject}, or give it a task",
   "startingSuggestions": "Good first requests",
   "composerHint": "Enter to send · ⇧Enter for a new line",
+  "composerHintCommand": "{key}Enter to send · Enter for a new line",
   "filesUndone": "I undid your changes to {files}{more, plural, =0 {} one { and # more file} other { and # more files}}. Look at them again before you rely on them.",
   "composerWaits": "You can send this when the answer ends",
   "history": "Past chats",

@@ -1,4 +1,12 @@
 {
+  "chatHeading": "会話",
+  "chatTextSizeLabel": "会話の文字サイズ",
+  "chatTextSizeCaption": "メッセージと入力欄の文字です。アプリの文字サイズに加わります",
+  "chatTextSizeKeywords": "会話 チャット メッセージ フォント 拡大 サイズ　chat font size",
+  "chatSendKeyLabel": "メッセージの送信キー",
+  "chatSendKeyEnter": "改行は⇧Enterです",
+  "chatSendKeyCommand": "改行はEnterです。長い文を書く途中で誤って送信しません",
+  "chatSendKeyKeywords": "送信 改行 エンター キー メッセージ 会話　send enter return",
   "writesHeading": "エージェントが書き込むとき",
   "doorsHeading": "エージェント設定で管理",
   "wikiWriteModeKeywords": "wiki　ページ コンパイル 修正 提案 許可 確認 自動 書き込み　wiki page compile fix proposal permission ask auto write",

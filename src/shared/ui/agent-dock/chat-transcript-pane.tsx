@@ -1,6 +1,8 @@
 import type { ReactNode, RefObject } from 'react';
 import { ArrowDown } from 'lucide-react';
 
+import { chatTextSize } from '@/shared/lib/preferences/text-size';
+
 import { ChromeChip } from '../controls/chrome-chip';
 import { Surface } from '../surfaces/surface';
 
@@ -45,6 +47,7 @@ export function ChatTranscriptPane({
   logLabel?: string;
   children: ReactNode;
 }) {
+  const textSize = chatTextSize.use();
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div
@@ -58,7 +61,7 @@ export function ChatTranscriptPane({
         style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
         className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto"
       >
-        <div ref={contentRef} className="flex flex-1 flex-col gap-3">
+        <div ref={contentRef} data-chat-text={textSize} className="flex flex-1 flex-col gap-3">
           {children}
         </div>
       </div>

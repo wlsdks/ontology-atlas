@@ -1,6 +1,7 @@
 {
   "label": "Message Claude Code",
   "hint": "Enter to send · ⇧Enter for a new line",
+  "hintCommand": "{key}Enter to send · Enter for a new line",
   "send": "Send",
   "sendWhenAnswered": "Answer the question first",
   "stop": "Stop",
