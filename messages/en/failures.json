@@ -267,6 +267,7 @@
   "talk-open-too-long": "Not started. The message is too long. Shorten it, then send.",
   "talk-open-no-such-model": "Not started. Claude Code has no model of this name. Choose another one.",
   "talk-open-connector-name-taken": "Not started. Two connected tools have the same name. Rename one in Agents.",
+  "talk-open-connector-changed": "Not started. A connected tool has changed since it was allowed. Look at it in Agents and allow it again.",
   "talk-open-connector-secret-missing": "Not started. The key of a connected tool is missing. Enter it again in Agents.",
   "talk-open-needs-claude-code": "Not started. Codex cannot be held to what this screen allows. Choose Claude Code below the box.",
   "talk-open-connector-needs-claude-code": "Not started. Atlas cannot give Codex a connected tool that may hold a key. Switch that tool off in Agents, or choose Claude Code below the box.",

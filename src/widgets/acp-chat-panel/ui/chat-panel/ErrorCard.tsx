@@ -22,6 +22,7 @@ const DOOR_CLASS = controlClass({ shape: 'chip', size: 'lg', tone: 'secondary' }
 const MENDED_IN_AGENTS = new Map([
   ['no-program', AGENTS_CHAT_ADDRESS],
   ['talk-open-connector-name-taken', MCP_CONNECTORS_ADDRESS],
+  ['talk-open-connector-changed', MCP_CONNECTORS_ADDRESS],
   ['talk-open-connector-secret-missing', MCP_CONNECTORS_ADDRESS],
   ['talk-open-connector-needs-claude-code', MCP_CONNECTORS_ADDRESS],
 ]);

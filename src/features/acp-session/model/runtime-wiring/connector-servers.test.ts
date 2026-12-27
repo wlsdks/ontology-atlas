@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { connectorProblems, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
-import { ACP_SECRET_REF_KEY } from '@/shared/lib/connectors/tauri-connector-secrets';
 
 import {
   connectorAcpServers,
@@ -18,6 +17,8 @@ function stdio(overrides: Partial<ConnectorRecord> = {}): ConnectorRecord {
     env: [{ name: 'NOTION_TOKEN', secretRef: 'connector:c1:NOTION_TOKEN' }],
     headers: [],
     enabled: true,
+    folder: '/work/map',
+    line: 'digest',
     ...overrides,
   };
 }
@@ -32,6 +33,8 @@ function http(overrides: Partial<ConnectorRecord> = {}): ConnectorRecord {
     env: [],
     headers: [{ name: 'Authorization', secretRef: 'connector:c2:Authorization' }],
     enabled: true,
+    folder: '/work/map',
+    line: 'digest',
     ...overrides,
   };
 }
@@ -57,26 +60,15 @@ describe('connector servers', () => {
     ]);
   });
 
-  it('builds the stdio shape the ACP handshake takes, with a reference where the token goes', () => {
-    expect(connectorAcpServers([stdio()], CLAUDE, allowedEverywhere)).toEqual([
-      {
-        name: 'notion',
-        command: '/opt/homebrew/bin/npx',
-        args: ['-y', '@notionhq/notion-mcp-server'],
-        env: [{ name: 'NOTION_TOKEN', [ACP_SECRET_REF_KEY]: 'connector:c1:NOTION_TOKEN' }],
-      },
+  it('names each one, and says nothing of what it starts', () => {
+    expect(connectorAcpServers([stdio({ name: ' notion ' }), http({ line: 'other' })], CLAUDE, allowedEverywhere)).toEqual([
+      { folder: '/work/map', name: 'notion', line: 'digest' },
+      { folder: '/work/map', name: 'linear', line: 'other' },
     ]);
   });
 
-  it('builds the http shape with its type field, which is what both adapters key off', () => {
-    expect(connectorAcpServers([http()], CLAUDE, allowedEverywhere)).toEqual([
-      {
-        type: 'http',
-        name: 'linear',
-        url: 'https://mcp.linear.app/mcp',
-        headers: [{ name: 'Authorization', [ACP_SECRET_REF_KEY]: 'connector:c2:Authorization' }],
-      },
-    ]);
+  it('leaves out one that no file is known to hold', () => {
+    expect(connectorAcpServers([stdio({ folder: undefined }), http({ line: undefined })], CLAUDE, allowedEverywhere)).toEqual([]);
   });
 
   it('sends nothing for a connector that is off', () => {
@@ -124,16 +116,6 @@ describe('connector servers', () => {
     expect(connectorAcpServers([borrower, http()], CLAUDE, allowing('c1', 'c2'))).toEqual([
       expect.objectContaining({ name: 'linear' }),
     ]);
-    expect(JSON.stringify(connectorAcpServers([borrower], CLAUDE, allowing('c1')))).not.toContain('connector:c2');
     expect(connectorProblems(borrower)).toContain('secret-ref-foreign');
-  });
-
-  it('passes a value that is not a credential straight through', () => {
-    const servers = connectorAcpServers(
-      [stdio({ env: [{ name: 'NOTION_VERSION', value: '2022-06-28' }] })],
-      CLAUDE,
-      allowedEverywhere,
-    );
-    expect(servers[0]).toMatchObject({ env: [{ name: 'NOTION_VERSION', value: '2022-06-28' }] });
   });
 });

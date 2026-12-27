@@ -99,12 +99,13 @@ function entryOf({ name, secretRef, value, hasPlainSecret, isExposed, isSecretNa
   };
 }
 
-function recordOf({ server, version, line, isLineSecret }: ConnectorRow): ConnectorRecord {
+function recordOf({ server, version, line, isLineSecret }: ConnectorRow, folder: string | null): ConnectorRecord {
   const { command, url, origin, env, headers, ...told } = server;
   return {
     ...told,
     rowVersion: version,
     line,
+    ...(folder === null ? {} : { folder }),
     ...(isLineSecret ? { lineHoldsSecret: true } : {}),
     ...(command === null ? {} : { command }),
     ...(url === null ? {} : { url }),
@@ -128,12 +129,12 @@ function askedOf({ id, name, transport, command, args, url, env, headers, enable
   };
 }
 
-function readResultOf(told: ToldConnectors): ConnectorReadResult {
+function readResultOf(told: ToldConnectors, folder: string | null): ConnectorReadResult {
   switch (told.kind) {
     case 'ready':
       return {
         status: 'ok',
-        connectors: told.rows.map(recordOf),
+        connectors: told.rows.map((row) => recordOf(row, folder)),
         secretLiteralKeys: told.rows.flatMap(({ server: { name, env, headers } }) =>
           [...env, ...headers].filter((entry) => entry.hasPlainSecret).map((entry) => `${name}.${entry.name}`)),
         unread: told.unread,
@@ -201,14 +202,14 @@ export function createConnectorStore({ folder, told, change }: ConnectorsMedium)
     const replaced = had.find(({ version }) => !has.some((row) => row.version === version));
     const now = has.find(({ version }) => !had.some((row) => row.version === version));
     if (!replaced) return;
-    settleConsent(folder(), recordOf(replaced), now ? recordOf(now) : null);
+    settleConsent(folder(), recordOf(replaced, folder()), now ? recordOf(now, folder()) : null);
     if (!now) return;
     for (const [older, newest] of ours) if (newest === replaced.version) ours.set(older, now.version);
     ours.set(replaced.version, now.version);
     ours.delete(now.version);
   };
 
-  const readCurrent = async (): Promise<ConnectorReadResult> => readResultOf(await told());
+  const readCurrent = async (): Promise<ConnectorReadResult> => readResultOf(await told(), folder());
 
   /**
    * Asked on the file just told, null when the row is not the one meant; when another program wrote in
@@ -221,7 +222,7 @@ export function createConnectorStore({ folder, told, change }: ConnectorsMedium)
     const attempt = async (): Promise<ConnectorWriteResult> => {
       if (!isCurrent()) return { status: 'cancelled', connectors: [] };
       const file = await told();
-      const read = readResultOf(file);
+      const read = readResultOf(file, folder());
       if (!isCurrent()) return { status: 'cancelled', connectors: read.connectors };
       const block = blocked(read);
       if (block) return block;
@@ -230,7 +231,7 @@ export function createConnectorStore({ folder, told, change }: ConnectorsMedium)
       try {
         const after = await change({ ...asked, seen: file.kind === 'ready' ? file.version : null });
         noteOurs(file, after, asked.change);
-        const now = readResultOf(after);
+        const now = readResultOf(after, folder());
         const unread = now.status === 'ok' ? now.unread : NONE_UNREAD;
         return { status: 'saved', connectors: now.connectors, secretLiteralKeys: now.secretLiteralKeys, unread };
       } catch (error) {

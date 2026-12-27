@@ -1,53 +1,11 @@
-/** Turns enabled connectors into `session/new` `mcpServers` entries; Atlas runs none, the agent does. Only runtimes known to ask (`runtimeCarriesConnectors`) carry them; `atlas-vault` is a refused name. */
-import {
-  connectorProblems,
-  ownsSecretRef,
-  type ConnectorRecord,
-  type ConnectorValueEntry,
-} from '@/shared/lib/connectors/connector-record';
-import { ACP_SECRET_REF_KEY } from '@/shared/lib/connectors/tauri-connector-secrets';
+/** Names the enabled connectors a conversation is handed; what each one starts Rust reads from the folder's file. Only runtimes known to ask (`runtimeCarriesConnectors`) carry them; `atlas-vault` is a refused name. */
+import type { HandedConnector } from '@/shared/contract/task-asks';
+import { connectorProblems, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 
 import { runtimeCarriesConnectors } from './runtime-gate';
 import { VAULT_MCP_SERVER_NAME } from './vault-mcp-server';
 
-type AcpValueEntry =
-  | { name: string; value: string }
-  | { name: string; [ACP_SECRET_REF_KEY]: string };
-
-interface AcpConnectorStdioServer {
-  name: string;
-  command: string;
-  args: string[];
-  env: AcpValueEntry[];
-}
-
-interface AcpConnectorHttpServer {
-  /** codex-acp 1.6.2 and claude-agent-acp 0.74.0 both key the HTTP variant off this field. */
-  type: 'http';
-  name: string;
-  url: string;
-  headers: AcpValueEntry[];
-}
-
-type AcpConnectorServer = AcpConnectorStdioServer | AcpConnectorHttpServer;
-
 type ConnectorAllowedHere = (connector: ConnectorRecord) => boolean;
-
-function toAcpEntries(connectorId: string, entries: readonly ConnectorValueEntry[]): AcpValueEntry[] {
-  const out: AcpValueEntry[] = [];
-  for (const entry of entries) {
-    if (entry.secretRef) {
-      if (ownsSecretRef(connectorId, entry)) {
-        out.push({ name: entry.name, [ACP_SECRET_REF_KEY]: entry.secretRef });
-      }
-      continue;
-    }
-    // A `secretLiteral` entry carries no value by design (the plaintext token was dropped on read). Sent as "" it would be a
-    // different failure from an absent variable, and the absent one is honest.
-    if (typeof entry.value === 'string') out.push({ name: entry.name, value: entry.value });
-  }
-  return out;
-}
 
 /** In stored order. A record with a problem is left out: a bare command or empty URL makes a session whose tools are silently missing, which reads like Atlas failing. */
 export function connectorAcpServers(
@@ -55,23 +13,10 @@ export function connectorAcpServers(
   /** Omitted or unmeasured attaches nothing rather than attaching blind (`runtimeCarriesConnectors`). */
   runtimeId: string | null | undefined,
   allowedHere: ConnectorAllowedHere,
-): AcpConnectorServer[] {
+): HandedConnector[] {
   if (!runtimeCarriesConnectors(runtimeId)) return [];
-  return attachable(connectors, allowedHere).map((connector) =>
-    connector.transport === 'http'
-      ? {
-          type: 'http' as const,
-          name: connector.name.trim(),
-          url: (connector.url ?? '').trim(),
-          headers: toAcpEntries(connector.id, connector.headers),
-        }
-      : {
-          name: connector.name.trim(),
-          command: (connector.command ?? '').trim(),
-          args: [...connector.args],
-          env: toAcpEntries(connector.id, connector.env),
-        },
-  );
+  return attachable(connectors, allowedHere).flatMap(({ folder, name, line }) =>
+    folder === undefined || line === undefined ? [] : [{ folder, name: name.trim(), line }]);
 }
 
 function attachable(

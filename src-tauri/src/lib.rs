@@ -53,6 +53,7 @@ use vault_archives::{
     analysis_append as analysis_archive, meaning_transition_archive, task_baseline, turn_keeper,
     undo_commands as agent_undo,
 };
+use vault_records::connectors::{Connector, ConnectorTransport, ConnectorVariable, NotToStart};
 use vault_screens::{open_vault, organization, source_search, source_text};
 
 // All the updater may ask of the network: one GET.

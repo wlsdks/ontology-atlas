@@ -13,7 +13,7 @@ async function working() {
   const calls: RoundCall[] = [];
   const stop = new AbortController();
   const over = runRoundTalk(
-    { folder: '/vault', brief: 'Look at the wiki', locale: 'en', servers: [{ name: 'tracker', command: 'x' }], mayChange: 'pages' },
+    { folder: '/vault', brief: 'Look at the wiki', locale: 'en', servers: [{ folder: '/vault', name: 'tracker', line: 'digest' }], mayChange: 'pages' },
     { reads: [SOURCES], onCall: (call) => calls.push(call) }, stop.signal, talk.wire,
   );
   await vi.waitFor(() => expect(talk.did.opened).toHaveLength(1));

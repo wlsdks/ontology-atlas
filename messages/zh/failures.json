@@ -267,6 +267,7 @@
   "talk-open-too-long": "没有启动。消息太长。请缩短后再发送。",
   "talk-open-no-such-model": "没有启动。Claude Code 没有这个名称的模型。请选择其他模型。",
   "talk-open-connector-name-taken": "没有启动。有两个已连接的工具同名。请在“智能体”中重命名其中一个。",
+  "talk-open-connector-changed": "没有启动。某个已连接的工具在允许之后有改动。请在“智能体”中查看并重新允许。",
   "talk-open-connector-secret-missing": "没有启动。缺少某个已连接工具的密钥。请在“智能体”中重新输入。",
   "talk-open-needs-claude-code": "没有启动。无法让 Codex 只做这个界面允许的事。请在输入框下方选择 Claude Code。",
   "talk-open-connector-needs-claude-code": "没有启动。可能带有密钥的已连接工具无法交给 Codex。请在“智能体”中关闭该工具，或在输入框下方选择 Claude Code。",

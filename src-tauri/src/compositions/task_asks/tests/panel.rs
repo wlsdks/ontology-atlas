@@ -165,7 +165,10 @@ impl PanelDesk {
                 });
                 place.ok_or(NoFolderOfFix::Gone)
             }),
-            token: Box::new(|name| (name == "connector:c1:KEY").then(|| TOKEN.to_owned())),
+            token: Box::new(|name| {
+                let is_kept = ["connector:c1:KEY", "connector:c2:Authorization"].contains(&name);
+                is_kept.then(|| TOKEN.to_owned())
+            }),
             lines: Arc::new({
                 let app_data = root.join("app-data");
                 move |run, folder, lines_for| folder_of_lines(&app_data, run, folder, lines_for)
@@ -219,6 +222,40 @@ impl PanelDesk {
 
     pub(in crate::compositions::task_asks) fn vault(&self) -> PathBuf {
         self.root.join("vault")
+    }
+
+    /// The folder's file has these servers and no other, each switched on; what the page names of them.
+    pub(in crate::compositions::task_asks) fn has_connectors(&self, servers: &[Value]) -> Value {
+        let rows: Vec<Value> = servers
+            .iter()
+            .enumerate()
+            .map(|(at, server)| {
+                let mut row = json!({
+                    "id": format!("c{}", at + 1), "transport": "stdio", "command": "/bin/server",
+                    "args": [], "env": [], "headers": [], "enabled": true,
+                });
+                for (field, is) in server.as_object().unwrap() {
+                    row[field] = is.clone();
+                }
+                row
+            })
+            .collect();
+        let place = self.vault().join(".ontology-atlas");
+        fs::create_dir_all(&place).unwrap();
+        let text = json!({ "version": 1, "connectors": rows }).to_string();
+        fs::write(place.join("connectors.json"), text).unwrap();
+        self.names_connectors()
+    }
+
+    /// Every server of the folder's file, as the page names it.
+    pub(in crate::compositions::task_asks) fn names_connectors(&self) -> Value {
+        let granted = crate::vault::GrantedVault::at(&self.vault());
+        let told = serde_json::to_value(granted.connectors().unwrap()).unwrap();
+        let rows = told["rows"].as_array().unwrap().iter();
+        rows.map(|row| {
+            json!({ "folder": self.vault(), "name": row["server"]["name"], "line": row["line"] })
+        })
+        .collect()
     }
 
     /// A new conversation in the vault that asks before it acts.

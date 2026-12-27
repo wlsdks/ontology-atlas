@@ -4803,6 +4803,7 @@ dependencies = [
  "vault-agent",
  "vault-archives",
  "vault-index",
+ "vault-records",
  "vault-screens",
  "vault-search",
  "work-screen",
@@ -8085,6 +8086,7 @@ dependencies = [
  "secret-text",
  "serde",
  "serde_json",
+ "url",
  "whole-characters",
 ]
 
