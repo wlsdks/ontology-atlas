@@ -20,11 +20,11 @@ vi.mock('@/widgets/vault-agent-panel', () => ({ VaultAgentPanel: () => null, use
 import { useWorkaroundsFixLoop } from '@/features/workarounds-fix';
 import type { FixRecord } from '@/shared/lib/workarounds';
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
-import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel';
+import { AgentTalkPanelKeeper } from '@/widgets/agent-talk-panel';
 import { WorkaroundsLens } from '@/widgets/workarounds-lens';
 import { fixRecord, manyReport } from '@/widgets/workarounds-lens/model/lens.fixture';
 
-import { createTalkScreens, TalkContext, type AppTalk } from '@/widgets/acp-chat-panel';
+import { createTalkScreens, TalkContext, type AppTalk } from '@/widgets/agent-talk-panel';
 import { useMapTalk } from '@/views/home/model/agent/use-map-talk';
 
 import { TalkPiece } from './TalkPiece';
@@ -49,11 +49,11 @@ let asked: string[] = [];
 let fixes = 0;
 let claude: ReturnType<typeof newClaude>;
 
-const doors = { acpDockFrameOpen: true, acpChatOpen: true, vaultAgentOpen: false };
+const doors = { talkDockFrameOpen: true, talkPanelOpen: true, vaultAgentOpen: false };
 const runtimes = {
   chatMounted: true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startTalk: noop, setChatMounted: noop,
-  agentOpeningRequest: null, setAgentOpeningRequest: noop, acpRuntime: { id: 'claude-acp', label: 'Claude' }, acpRuntimes: [],
-  chooseAcpRuntime: noop, setAcpPresentationVisible: noop,
+  agentOpeningRequest: null, setAgentOpeningRequest: noop, agentRuntime: { id: 'claude-acp', label: 'Claude' }, agentRuntimes: [],
+  chooseAgentRuntime: noop, setTalkPresentationVisible: noop,
 };
 const talk = { folder: VAULT, doors, runtimes, screens: createTalkScreens() } as unknown as AppTalk;
 const mapSide = {
@@ -61,10 +61,10 @@ const mapSide = {
   moru: { toggle: noop, onPanelMoves: noop, mayStand: false, arrival: '' },
   panelQuestion: { run: null, nonce: null, reports: null, refuse: noop }, doors, runtimes,
   topologyCanvasFocus: { chatKnownSlugs: new Set(), chatKnownRelations: undefined, handleChatHoverSlug: noop },
-  topologyAuthoring: { edgePanelModel: null, setAcpRelationPreview: noop },
+  topologyAuthoring: { edgePanelModel: null, setTalkRelationPreview: noop },
   topologyTurnCapture: { meaningAnalysisContext: null, analysisCapture: { state: null, setState: noop, onTurnStarted: () => null }, captureTaskBaseline: undefined },
-  topologyAgentActivity: { acpLiveWork: null, acpTurnStartedAtRef: { current: null }, acpMcpServers: [], handleAcpTurnActivityChange: noop, handleAcpWorkReceipt: noop },
-  topologyNavigationActions: { handleSelect: noop, handleChatSuggestionAction: () => false, handleAcpMapIntent: noop },
+  topologyAgentActivity: { agentLiveWork: null, talkTurnStartedAtRef: { current: null }, sessionMcpServers: [], handleTalkTurnActivityChange: noop, handleAgentWorkReceipt: noop },
+  topologyNavigationActions: { handleSelect: noop, handleChatSuggestionAction: () => false, handleTalkMapIntent: noop },
   topologyAgentOrchestration: {
     hideTalk: noop, hasEntered: false, enter: noop, entries: 0, isLookingForAgent: false, vaultAgentScreenContext: null, askPrefill: null, runtimeChatOpen: true, businessFlowRequest: null, agentChatUsesRuntime: true,
     conversationReturnedOnItsOwn: false, conversationPutAway: false, chooseAnswerer: noop, answererFocus: null, directAnswerers: [],
@@ -118,7 +118,7 @@ async function openMap() {
     <ToastProvider>
       <TooltipProvider>
         <FixedLocalVault vault={vault}>
-          <AcpChatPanelKeeper />
+          <AgentTalkPanelKeeper />
           <TalkContext.Provider value={talk}>
             <MapWithLens />
             <Talk />

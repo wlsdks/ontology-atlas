@@ -84,7 +84,7 @@ test('the lead is told a cheaper model only for screen code that is no security 
   assert.ok(cheaper(['src/widgets/work-run/', 'messages/en/workRun.json', 'docs/specs/2026-11-20-long-work-in-background.md']));
   assert.ok(!cheaper(['src/widgets/work-run/', 'src-tauri/crates/agent-undo/src/']), 'one Rust folder is enough');
   assert.ok(!cheaper(['scripts/harness/brief-new.mjs']));
-  assert.match(suggestedModel(['src/features/acp-session/']), /effort: high; src\/features\/acp-session\/model\/\S+ is a security surface/);
+  assert.match(suggestedModel(['src/features/agent-talk/']), /effort: high; src\/features\/agent-talk\/model\/\S+ is a security surface/);
   const brief = await run(['--slug=fix/x', '--owns=src/widgets/work-run/']);
   assert.match(brief.err, /^\[brief-new\] Call it on: model: sonnet, effort: high/);
   assert.doesNotMatch(brief.out, /sonnet/, 'the brief itself says nothing about the model');

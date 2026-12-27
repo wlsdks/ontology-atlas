@@ -23,8 +23,8 @@ export interface CompileBriefInput {
   /** Sources the run should cover — not compiled, stale, or read only in part. */
   sources: readonly LibrarySourceRow[];
   locale: string;
-  /** The selected runner; ACP remains the compatibility default for existing callers. */
-  execution?: "acp" | "local";
+  /** The selected runner; the person's agent is the default. */
+  execution?: "agent" | "local";
   /** `agent:claude`, `model:llama3.1` — whatever will end up in `created_by`. */
   writerId: string;
   /** Pages already under `wiki/`, from the library model, so the writer revises rather than duplicates. */
@@ -54,7 +54,7 @@ const REVIEW_LIST_BYTE_BUDGET = 16_000;
 /** The existing-page list is context; it takes at most this much of what remains. */
 const PAGE_LIST_BYTE_BUDGET = 40_000;
 
-function omittedPagesLine(omitted: number, locale: string, execution: "acp" | "local"): string[] {
+function omittedPagesLine(omitted: number, locale: string, execution: "agent" | "local"): string[] {
   if (omitted === 0) return [];
   if (locale === "ko") {
     return [execution === "local"
@@ -191,7 +191,7 @@ function buildLocalBrief({
 function composeCompileBrief({
   sources,
   locale,
-  execution = "acp",
+  execution = "agent",
   writerId,
   vaultRoot,
   existingPages = [],
@@ -199,8 +199,8 @@ function composeCompileBrief({
   now,
 }: CompileBriefInput): string {
   const targets = selectCompileTargets(sources);
-  const compiledAt = execution === "acp" && now ? now.toISOString().replace(/\.\d{3}Z$/, "Z") : null;
-  const hashLines = execution === "acp"
+  const compiledAt = execution === "agent" && now ? now.toISOString().replace(/\.\d{3}Z$/, "Z") : null;
+  const hashLines = execution === "agent"
     ? targets
         .map((row) => [row.path, hashes?.get(row.path)] as const)
         .filter((pair): pair is readonly [string, string] => typeof pair[1] === "string")
@@ -267,7 +267,7 @@ function assembleCompileBrief({
   rules,
 }: {
   locale: string;
-  execution: "acp" | "local";
+  execution: "agent" | "local";
   vaultRoot: string;
   paths: string;
   noShell: string;

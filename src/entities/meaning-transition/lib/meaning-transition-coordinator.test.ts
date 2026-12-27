@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import type { AgentWorkReceipt } from '@/shared/lib/meaning-transition/agent-work-receipt';
 import { meaningTransitionTextDigest } from '@/shared/lib/meaning-transition/tauri-meaning-transition';
 import { buildProposalBinding } from '@/entities/knowledge-graph';
 import { sessionWorkReceipt } from '@/tests/helpers/session-work-receipt';
@@ -61,7 +61,7 @@ async function fixture(action: MeaningTransitionDecisionInput['action'] = 'accep
   } satisfies MeaningTransitionDecisionInput;
 }
 
-const receipt = (overrides: Partial<AcpWorkReceipt> = {}): AcpWorkReceipt => ({ ...sessionWorkReceipt(), ...overrides });
+const receipt = (overrides: Partial<AgentWorkReceipt> = {}): AgentWorkReceipt => ({ ...sessionWorkReceipt(), ...overrides });
 
 function harness(readback?: MeaningTransitionReadback) {
   let index = 0;
@@ -101,7 +101,7 @@ describe('meaning transition decision coordinator', () => {
     const { coordinator } = harness();
     const decision = await coordinator.recordDecision(await fixture());
     if (decision.status !== 'archived') throw new Error('decision expected');
-    const refuse = (sent: AcpWorkReceipt) => expect(coordinator.recordTerminal({
+    const refuse = (sent: AgentWorkReceipt) => expect(coordinator.recordTerminal({
       decisionId: decision.record.decisionId, receipt: sent, isCurrent: () => true })).rejects.toThrow(/origin/);
     await refuse(receipt({ origin: { ...receipt().origin!, vaultId: '/other-vault' } }));
     const { vaultId: _named, ...origin } = receipt().origin!;

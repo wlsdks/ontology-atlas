@@ -67,7 +67,7 @@ impl From<GitOutput> for GitRun {
 
 /// A Dock or Finder launch hands the app a minimal PATH, so a commit hook that runs
 /// `node` fails with "command not found". Git gets the search path runtime detection
-/// rebuilds from known install locations, never from a login shell (see `acp.rs`).
+/// rebuilds from known install locations, never from a login shell (see the crate `agent-setup`).
 /// Rebuilt for every command (about 40 µs), so a Node installed while the app is open
 /// is found by the next commit.
 fn git_search_path() -> OsString {

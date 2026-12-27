@@ -20,7 +20,7 @@ async function openCard(page: Page, ask: Ask, size: { width: number; height: num
   const harness = await openLibraryWorkScenario(page, ask);
   await harness.read(page);
   await harness.wait(page);
-  const card = page.getByTestId('acp-permission-card');
+  const card = page.getByTestId('talk-permission-card');
   // A conversation put away for the list of pages opens by itself for what the person has to answer.
   await expect(card).toBeVisible();
   await card.evaluate((el) => Promise.all(el.closest('[data-surface-state]')!.getAnimations({ subtree: true }).map((motion) => motion.finished)));
@@ -28,9 +28,9 @@ async function openCard(page: Page, ask: Ask, size: { width: number; height: num
 }
 
 /** The controls a person cannot see whole, or whose centre something else covers. */
-const outOfReach = (page: Page) => page.getByTestId('acp-chat-panel').evaluate((panel) => {
+const outOfReach = (page: Page) => page.getByTestId('agent-talk-panel').evaluate((panel) => {
   const frame = panel.getBoundingClientRect();
-  return ['acp-permission-reject', 'acp-permission-allow', 'acp-chat-composer', 'acp-chat-stop'].filter((id) => {
+  return ['talk-permission-reject', 'talk-permission-allow', 'talk-composer', 'talk-stop'].filter((id) => {
     const part = panel.querySelector(`[data-testid="${id}"]`);
     if (!part) return true;
     const box = part.getBoundingClientRect();
@@ -43,8 +43,8 @@ for (const size of WINDOWS) for (const [name, ask] of Object.entries(ASKS)) {
   test(`the ${name} card leaves its answers and Stop in reach at ${size.width}×${size.height}`, async ({ page }) => {
     const card = await openCard(page, ask, size);
     expect(await outOfReach(page), 'cut off or covered').toEqual([]);
-    const question = card.getByTestId('acp-permission-question');
-    const body = card.getByTestId('acp-permission-body-scroll');
+    const question = card.getByTestId('talk-permission-question');
+    const body = card.getByTestId('talk-permission-body-scroll');
     const seen = () => body.evaluate((el) => {
       const [box, frame] = [el, el.parentElement!].map((part) => part.getBoundingClientRect());
       return Math.min(box!.bottom, frame!.bottom) - Math.max(box!.top, frame!.top);
@@ -62,11 +62,11 @@ for (const size of WINDOWS) for (const [name, ask] of Object.entries(ASKS)) {
 for (const size of WINDOWS) test(`a command longer than the card says it goes on, until its end is read, at ${size.width}×${size.height}`, async ({ page }) => {
   const steps = Array.from({ length: 60 }, (_, index) => `echo step ${index}`).join('\n');
   const card = await openCard(page, { permissionCommand: `${steps}\nrm -rf /tmp/last` }, size);
-  const words = card.getByTestId('acp-permission-command-goes-on');
+  const words = card.getByTestId('talk-permission-command-goes-on');
   await expect(words).toBeVisible();
-  const allow = () => card.getByTestId('acp-permission-allow').boundingBox();
+  const allow = () => card.getByTestId('talk-permission-allow').boundingBox();
   const before = await allow();
-  for (const part of ['acp-permission-question', 'acp-permission-body-scroll']) await card.getByTestId(part).evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  for (const part of ['talk-permission-question', 'talk-permission-body-scroll']) await card.getByTestId(part).evaluate((el) => el.scrollTo(0, el.scrollHeight));
   await expect(words).toBeHidden();
   expect(await allow(), 'reading to the end moved Allow').toEqual(before);
   expect(await outOfReach(page)).toEqual([]);

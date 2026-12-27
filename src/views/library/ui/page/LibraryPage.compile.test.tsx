@@ -42,7 +42,7 @@ describe('a Compile door sends exactly the sources it names', () => {
 
     page.bridge.agent.read();
     page.bridge.agent.wait();
-    const allow = await screen.findByTestId('acp-permission-allow');
+    const allow = await screen.findByTestId('talk-permission-allow');
     // The card keeps Allow disabled until the turn's review answers.
     await waitFor(() => expect(allow).toBeEnabled());
     press(allow);
@@ -64,7 +64,7 @@ describe('a Compile door sends exactly the sources it names', () => {
     await waitFor(() => expect(screen.getByTestId('library-writing-stop')).toBeEnabled());
     page.bridge.agent.read();
     page.bridge.agent.wait();
-    await screen.findByTestId('acp-permission-card');
+    await screen.findByTestId('talk-permission-card');
     await waitFor(() => expect(dock()).toBe('open'));
   });
 

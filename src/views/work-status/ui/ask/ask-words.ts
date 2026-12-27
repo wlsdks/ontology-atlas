@@ -31,7 +31,7 @@ export const goesOn = (line: StepLine | null): boolean => line !== null && line.
  */
 export function useAskQuestion(unknown?: string): (ask: RunningAsk) => string {
   const t = useTranslations('workStatus');
-  const card = useTranslations('acpChat.permission');
+  const card = useTranslations('agentTalk.permission');
   const where = useAskWhere();
   return ask => {
     if (ask.kind === 'outside') {
@@ -68,7 +68,7 @@ export function useAskWhere(): (ask: OutsideAsk) => string {
 /** What the last press on a request did. */
 export function useAnswerSaid(): (answer: AskAnswer) => string {
   const t = useTranslations('workStatus.ask');
-  const card = useTranslations('acpChat.permission');
+  const card = useTranslations('agentTalk.permission');
   return ({ choice, response }) => {
     if (response === 'answeredThere') return t('answeredThere');
     if (response === 'failed') return card('answered.failed');

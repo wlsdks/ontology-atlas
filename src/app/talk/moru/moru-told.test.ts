@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { earlyEnds } from '@/features/acp-session/model/turns/ended-early';
-import type { AcpSessionTold } from '@/widgets/acp-chat-panel';
+import { earlyEnds } from '@/features/agent-talk/model/turns/ended-early';
+import type { TalkSessionTold } from '@/widgets/agent-talk-panel';
 import { afterTold, NOTHING_TOLD } from './moru-told';
 
 const FOLDER = '/work';
 const asked = { kind: 'user', id: '1', text: 'Look at refunds' } as const;
 const tool = (status: string) => ({ kind: 'tool', id: '2', title: 'Read', toolKind: 'read', status }) as const;
-const session = (status: AcpSessionTold['status'], events: AcpSessionTold['events'] = [asked], error: string | null = null): AcpSessionTold => ({ status, events, pending: null, sessionId: 's', error });
+const session = (status: TalkSessionTold['status'], events: TalkSessionTold['events'] = [asked], error: string | null = null): TalkSessionTold => ({ status, events, pending: null, sessionId: 's', error });
 
 describe('what the talk told', () => {
   const started = afterTold(NOTHING_TOLD, FOLDER, session('thinking'), 1000);

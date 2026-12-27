@@ -13,7 +13,7 @@ import {
 
 const TOOL = (name: string) => `mcp__atlas-vault__${name}`;
 
-/** Cases built through `buildOntologyChangeSet`, the shapes the ACP adapter sends. */
+/** Cases built through `buildOntologyChangeSet`, the shapes an agent sends. */
 describe('the headline is derived from the request, never guessed', () => {
   it('names the field and how many values it carries — the owner`s measured case', () => {
     const notes = Object.fromEntries(

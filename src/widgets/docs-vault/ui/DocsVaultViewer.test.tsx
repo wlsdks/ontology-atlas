@@ -57,7 +57,7 @@ describe("DocsVaultViewer", () => {
     expect(failed).toHaveTextContent(enMessages.vaultWidgets.viewer.loadFailed);
     if (sentence) expect(failed).toHaveTextContent(sentence);
     expect(failed).not.toHaveTextContent(raw);
-    fireEvent.click(within(failed).getByRole("button", { name: enMessages.acpChat.trouble.details }));
+    fireEvent.click(within(failed).getByRole("button", { name: enMessages.agentTalk.trouble.details }));
     expect(await within(failed).findByText(raw)).toBeVisible();
   });
 

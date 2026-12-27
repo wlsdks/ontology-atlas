@@ -24,12 +24,12 @@ afterEach(() => {
 describe('focusAnswererPicker', () => {
   it('puts focus on the picker of the dock a pick just opened, so the next key lands there', () => {
     document.body.innerHTML = `
-      <div data-agent-dock-frame><button data-testid="acp-chat-runtime">runtime</button></div>
+      <div data-agent-dock-frame><button data-testid="talk-runtime">runtime</button></div>
       <div id="${VAULT_AGENT_PANEL_ID}"><button data-testid="vault-agent-answerer">key</button></div>`;
     focusAnswererPicker('key');
     expect(document.activeElement).toHaveAttribute('data-testid', 'vault-agent-answerer');
     focusAnswererPicker('runtime');
-    expect(document.activeElement).toHaveAttribute('data-testid', 'acp-chat-runtime');
+    expect(document.activeElement).toHaveAttribute('data-testid', 'talk-runtime');
   });
 
   it('waits for a dock drawn later, however many frames it takes, and stops at the next key', async () => {
@@ -43,7 +43,7 @@ describe('focusAnswererPicker', () => {
     (document.activeElement as HTMLElement).blur();
     focusAnswererPicker('runtime');
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
-    document.body.innerHTML = `<div data-agent-dock-frame><button data-testid="acp-chat-runtime">runtime</button></div>`;
+    document.body.innerHTML = `<div data-agent-dock-frame><button data-testid="talk-runtime">runtime</button></div>`;
     await mutationsDelivered();
     expect(document.activeElement).toBe(document.body);
   });

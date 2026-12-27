@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { hasTalk, modelsOfRuntime } from '@/features/acp-session';
-import { detectAcpRuntimes, type AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
+import { hasTalk, modelsOfRuntime } from '@/features/agent-talk';
+import { detectAgentRuntimes, type AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
 import {
   AUTOMATIC,
   resetAgentDefaults,
@@ -18,11 +18,11 @@ import { RESET_LINK_INK, SettingsGroup, SettingsRow } from '../settings-primitiv
 type Readiness = 'ready' | 'signIn' | 'unchecked' | 'missing';
 
 /** Only a guarded runtime ever opens an in-app conversation, so only those can be a default. */
-function guardedRuntimes(detected: readonly AcpRuntimeStatus[] | null): AcpRuntimeStatus[] {
+function guardedRuntimes(detected: readonly AgentRuntimeStatus[] | null): AgentRuntimeStatus[] {
   return (detected ?? []).filter((runtime) => hasTalk(runtime.id));
 }
 
-function readinessOf(runtime: AcpRuntimeStatus): Readiness {
+function readinessOf(runtime: AgentRuntimeStatus): Readiness {
   if (runtime.state === 'ready') return runtime.verified ? 'ready' : 'unchecked';
   if (runtime.state === 'login-needed') return 'signIn';
   if (runtime.state === 'login-unknown' || runtime.state === 'cli-unknown') return 'unchecked';
@@ -37,17 +37,17 @@ const READINESS_KEY = {
 } as const;
 
 /** The fast scan names what is on disk; only the login check can call a runtime ready. */
-function useDetectedRuntimes(): { runtimes: AcpRuntimeStatus[]; checked: boolean } {
-  const [detected, setDetected] = useState<{ runtimes: AcpRuntimeStatus[]; checked: boolean }>({
+function useDetectedRuntimes(): { runtimes: AgentRuntimeStatus[]; checked: boolean } {
+  const [detected, setDetected] = useState<{ runtimes: AgentRuntimeStatus[]; checked: boolean }>({
     runtimes: [],
     checked: false,
   });
   useEffect(() => {
     let cancelled = false;
-    void detectAcpRuntimes()
+    void detectAgentRuntimes()
       .then((fast) => {
         if (!cancelled) setDetected({ runtimes: guardedRuntimes(fast), checked: false });
-        return detectAcpRuntimes({ probeLogin: true });
+        return detectAgentRuntimes({ probeLogin: true });
       })
       .then((full) => {
         if (!cancelled) setDetected({ runtimes: guardedRuntimes(full), checked: true });
@@ -70,7 +70,7 @@ function RuntimeSelect({
   testId,
 }: {
   value: string;
-  runtimes: readonly AcpRuntimeStatus[];
+  runtimes: readonly AgentRuntimeStatus[];
   label: string;
   onChange: (value: string) => void;
   testId: string;
@@ -106,7 +106,7 @@ function RuntimeSelect({
  */
 function useRuntimeCaption(
   value: string,
-  detected: { runtimes: readonly AcpRuntimeStatus[]; checked: boolean },
+  detected: { runtimes: readonly AgentRuntimeStatus[]; checked: boolean },
 ): { caption: string; tone: 'neutral' | 'warning' } {
   const t = useTranslations('agentDefaults');
   if (value === AUTOMATIC) return { caption: t('conversationAutomaticCaption'), tone: 'neutral' };

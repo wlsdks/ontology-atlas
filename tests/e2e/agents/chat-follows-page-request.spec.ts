@@ -18,7 +18,7 @@ const EARLIER_CONVERSATION = {
   lines: [askedOf('Read 4 new sources'), saidOf(LONG_ANSWER)],
 };
 
-const transcript = (page: Page) => page.getByTestId('acp-chat-transcript');
+const transcript = (page: Page) => page.getByTestId('talk-transcript');
 const distanceFromEnd = (page: Page) =>
   transcript(page).evaluate((list) => list.scrollHeight - list.clientHeight - list.scrollTop);
 
@@ -30,8 +30,8 @@ async function layOutWhenTheRequestLands(page: Page) {
   await page.addInitScript(() => {
     const insert = Node.prototype.insertBefore;
     Node.prototype.insertBefore = function <T extends Node>(child: T, before: Node | null): T {
-      const isRequest = child instanceof HTMLElement && child.textContent?.startsWith('Read 2 new sources') === true && (child.dataset.acpEntry === 'user' || child.querySelector('[data-acp-entry="user"]') !== null);
-      const list = isRequest ? document.querySelector<HTMLElement>('[data-testid="acp-chat-transcript"]') : null;
+      const isRequest = child instanceof HTMLElement && child.textContent?.startsWith('Read 2 new sources') === true && (child.dataset.talkEntry === 'user' || child.querySelector('[data-talk-entry="user"]') !== null);
+      const list = isRequest ? document.querySelector<HTMLElement>('[data-testid="talk-transcript"]') : null;
       if (list) {
         list.style.overflowAnchor = 'none';
         Object.assign(window, { __topBeforeTheRequest: list.scrollTop });
@@ -52,7 +52,7 @@ test('a request pressed on a page is in view in the conversation it reopens, and
   const harness = await openWithAgent(page, overview, {}, undefined, { past: [EARLIER_CONVERSATION] });
 
   await page.getByTestId('organization-read-sources').click();
-  const request = transcript(page).locator('[data-acp-entry="user"]').last();
+  const request = transcript(page).locator('[data-talk-entry="user"]').last();
   await expect(request).toHaveText('Read 2 new sources');
   expect(
     await page.evaluate(() => (window as unknown as { __topBeforeTheRequest?: number }).__topBeforeTheRequest),
@@ -60,9 +60,9 @@ test('a request pressed on a page is in view in the conversation it reopens, and
   ).toBeGreaterThan(0);
   await expect.poll(() => distanceFromEnd(page), 'the new turn is brought into view').toBeLessThanOrEqual(2);
   await expect(request).toBeInViewport();
-  await expect(page.getByTestId('acp-chat-jump-latest')).toBeHidden();
+  await expect(page.getByTestId('talk-jump-latest')).toBeHidden();
 
   await harness.stream(page, LONG_ANSWER.split(/(?<= )/u), { perSecond: 200 });
-  await expect(transcript(page).locator('[data-acp-entry="agent"]').last()).toContainText('Finding 12');
+  await expect(transcript(page).locator('[data-talk-entry="agent"]').last()).toContainText('Finding 12');
   await expect.poll(() => distanceFromEnd(page), 'its answer is followed').toBeLessThanOrEqual(48);
 });

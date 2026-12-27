@@ -1,6 +1,6 @@
-import { hasTalk } from '@/features/acp-session';
+import { hasTalk } from '@/features/agent-talk';
 import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
-import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
+import type { AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
 
 import { chatLaneOf, FEATURED_RUNTIME_IDS, RUNTIME_OF_CLIENT, type AgentClient, type ChatLane } from './agent-paths';
 
@@ -13,7 +13,7 @@ export interface ChatAgentEntry {
   id: string;
   /** The name in this list of chats. Claude Code is the program; its maker lets a product call the agent in a menu "Claude". */
   label: string;
-  runtime: AcpRuntimeStatus;
+  runtime: AgentRuntimeStatus;
   client: AgentClient | null;
   lane: ChatLane;
   /** Whether this app opens a chat with it once it is installed and signed in. */
@@ -37,7 +37,7 @@ export interface ChatAgentList {
 }
 
 /** Found on this computer: the program answers, though it may still need a sign-in or a runtime. */
-const ON_THIS_COMPUTER: ReadonlySet<AcpRuntimeStatus['state']> = new Set([
+const ON_THIS_COMPUTER: ReadonlySet<AgentRuntimeStatus['state']> = new Set([
   'ready',
   'login-needed',
   'login-unknown',
@@ -46,14 +46,14 @@ const ON_THIS_COMPUTER: ReadonlySet<AcpRuntimeStatus['state']> = new Set([
 ]);
 
 /** On this computer only when its program is: the detail's Program row reads `cliPath`. */
-function isHere(runtime: AcpRuntimeStatus): boolean {
+function isHere(runtime: AgentRuntimeStatus): boolean {
   return ON_THIS_COMPUTER.has(runtime.state) && runtime.cliPath !== null;
 }
 
 /** The states that name something else than the program: they say nothing of whether it is here. */
-const PROGRAM_UNSEEN: ReadonlySet<AcpRuntimeStatus['state']> = new Set(['cli-unknown', 'node-missing', 'uvx-missing']);
+const PROGRAM_UNSEEN: ReadonlySet<AgentRuntimeStatus['state']> = new Set(['cli-unknown', 'node-missing', 'uvx-missing']);
 
-function installWayOf(runtime: AcpRuntimeStatus): InstallWay {
+function installWayOf(runtime: AgentRuntimeStatus): InstallWay {
   if (isHere(runtime)) return 'here';
   if (PROGRAM_UNSEEN.has(runtime.state)) return 'unknown';
   return runtime.installable && runtime.state === 'cli-missing' ? 'app' : 'guide';
@@ -64,7 +64,7 @@ function installWayOf(runtime: AcpRuntimeStatus): InstallWay {
  * order, then the agents people ask for by name, then by name.
  */
 export function chatAgentListOf(
-  runtimes: readonly AcpRuntimeStatus[],
+  runtimes: readonly AgentRuntimeStatus[],
   clients: readonly AgentClient[],
   loginChecked: boolean,
 ): ChatAgentList {

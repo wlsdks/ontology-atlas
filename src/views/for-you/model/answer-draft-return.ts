@@ -1,4 +1,4 @@
-import { answerTurns, type AnswerTurn } from '@/widgets/acp-chat-panel';
+import { answerTurns, type AnswerTurn } from '@/widgets/agent-talk-panel';
 import type { AnswerDrafts } from '@/features/question-answer';
 
 /**

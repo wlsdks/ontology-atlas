@@ -145,9 +145,9 @@ export const VOCABULARY = {
       word: '자료',
       banned: /원문/,
       kept: {
-        'acpChat.checkAnswerFull': "the agent's report quoted verbatim",
-        'acpChat.permission.taskReview.detailsPointer': 'the request exactly as sent',
-        'acpChat.permission.taskReview.reason.source_basis_unavailable': "the task's starting code basis, not a Library file",
+        'agentTalk.checkAnswerFull': "the agent's report quoted verbatim",
+        'agentTalk.permission.taskReview.detailsPointer': 'the request exactly as sent',
+        'agentTalk.permission.taskReview.reason.source_basis_unavailable': "the task's starting code basis, not a Library file",
         'gatewayNav.bodyLanguageNote': 'the English original of a translated page',
         'gatewayNav.emptyBody': 'the original document in the repository',
         'topology.createNode.primaryLocaleRequired': 'the untranslated title',
@@ -158,7 +158,7 @@ export const VOCABULARY = {
       banned: /ソース(?!コード)|原文|原本/,
       namespaces: ['library', 'libraryImport'],
       keys: [
-        'acpChat.tool.readSource',
+        'agentTalk.tool.readSource',
         'automations.documents.facts.runs.body',
         'automations.documents.facts.writes.body',
         'failures.answer-previous-changed',

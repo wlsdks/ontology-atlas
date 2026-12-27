@@ -20,7 +20,7 @@ const WORKS = (FIXTURE_FLOW as unknown as { processes: Array<{ slug: string; tit
   .map(({ slug, title }) => ({ ...FIXTURE_OVERVIEW.documents[0]!, slug, type: "work", title, relations: [] }));
 const OVERVIEW = { ...FIXTURE_OVERVIEW, sourcesUnread: [STANDUP], documents: [...FIXTURE_OVERVIEW.documents, ...WORKS] };
 
-const chat = (page: Page) => page.getByTestId("organization-agent-dock").getByTestId("acp-chat-panel");
+const chat = (page: Page) => page.getByTestId("organization-agent-dock").getByTestId("agent-talk-panel");
 const card = (page: Page) => page.locator('[data-testid="work-run-card"][data-state="open"]');
 const sent = async (page: Page, harness: LibraryWorkHarness, method: string) =>
   (await harness.snapshot(page)).calls.filter((call) => call.method === method).length;
@@ -33,7 +33,7 @@ async function go(page: Page, screen: string) {
 async function ask(page: Page, harness: LibraryWorkHarness, question: string) {
   const before = await sent(page, harness, "asked");
   await chat(page).getByRole("textbox").fill(question);
-  await page.getByTestId("acp-chat-send").click();
+  await page.getByTestId("talk-send").click();
   await expect.poll(() => sent(page, harness, "asked")).toBe(before + 1);
 }
 
@@ -42,10 +42,10 @@ async function openConversation(page: Page, harness: LibraryWorkHarness, press: 
   await press(page);
   await expect.poll(() => sent(page, harness, "asked"), { timeout: 30_000 }).toBe(1);
   await harness.answer(page, LONG_ANSWER);
-  await expect(chat(page)).toHaveAttribute("data-acp-status", "ready");
+  await expect(chat(page)).toHaveAttribute("data-talk-status", "ready");
 }
 
-const transcriptTop = (page: Page) => page.getByTestId("acp-chat-transcript").evaluate((list) => list.scrollTop);
+const transcriptTop = (page: Page) => page.getByTestId("talk-transcript").evaluate((list) => list.scrollTop);
 
 const readSources = (page: Page) => page.getByTestId("organization-read-sources").click();
 
@@ -88,7 +88,7 @@ for (const [name, screen, elsewhere, press] of [
 
 const door = (page: Page) => page.getByTestId("moru");
 const dockFrame = (page: Page) => page.getByTestId("organization-agent-dock-frame");
-const hide = (page: Page) => page.getByTestId("organization-agent-dock").getByTestId("acp-dock-close").click();
+const hide = (page: Page) => page.getByTestId("organization-agent-dock").getByTestId("talk-dock-close").click();
 
 test("the conversation opens again from Moru on each of the four screens, at its answer, and sends nothing", async ({ page }) => {
   // An idle conversation closes with its screen; the next one asks the agent to tell it again.
@@ -139,16 +139,16 @@ test("a request to fix a file's form still knows its file after the person left 
   await expect(page).toHaveURL(/\/en\/deliverables\//);
   await harness.read(page);
   await harness.wait(page);
-  await expect(page.getByTestId("acp-permission-card"), "the person is asked; the write is not refused for them").toContainText(path);
+  await expect(page.getByTestId("talk-permission-card"), "the person is asked; the write is not refused for them").toContainText(path);
 });
 
 test("a reader who left the end of the conversation comes back to the line they were on", async ({ page }) => {
   const harness = await openWithAgent(page, OVERVIEW);
   await openConversation(page, harness, readSources);
   await ask(page, harness, QUESTION);
-  await page.getByTestId("acp-chat-transcript").hover();
+  await page.getByTestId("talk-transcript").hover();
   await page.mouse.wheel(0, -200);
-  await expect(page.getByTestId("acp-chat-jump-latest")).toBeVisible();
+  await expect(page.getByTestId("talk-jump-latest")).toBeVisible();
   await waitFrames(page, 2);
   const line = await transcriptTop(page);
   expect(line, "the reader is between the start and the end").toBeGreaterThan(100);
@@ -157,7 +157,7 @@ test("a reader who left the end of the conversation comes back to the line they 
   await harness.answer(page, ANSWER);
   await card(page).getByTestId("work-run-open-conversation").click();
   await expect.poll(() => transcriptTop(page)).toBe(line);
-  await page.getByTestId("acp-chat-jump-latest").click();
+  await page.getByTestId("talk-jump-latest").click();
   await expect(chat(page).getByText(ANSWER)).toBeInViewport();
 });
 
@@ -191,9 +191,9 @@ for (const moment of ["press", "address"] as const) {
     const harness = await openWithAgent(page, OVERVIEW);
     await openConversation(page, harness, readSources);
     await ask(page, harness, QUESTION);
-    await page.getByTestId("acp-chat-transcript").hover();
+    await page.getByTestId("talk-transcript").hover();
     await page.mouse.wheel(0, -200);
-    await expect(page.getByTestId("acp-chat-jump-latest")).toBeVisible();
+    await expect(page.getByTestId("talk-jump-latest")).toBeVisible();
     const line = await transcriptTop(page);
     expect(line, "the reader is between the start and the end").toBeGreaterThan(100);
 

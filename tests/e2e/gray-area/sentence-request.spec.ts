@@ -59,20 +59,20 @@ test('asks for the sentence at one press, and the conversation shows both reques
 
   await press(page, '대화 열기');
   const dock = page.getByTestId('analysis-workbench');
-  const short = dock.locator('[data-acp-entry="user"]');
+  const short = dock.locator('[data-talk-entry="user"]');
   const lines = [/^‘.+’ 문서가 지금 코드와 맞는지 확인해 주세요\.$/, /^‘.+’ 검사에서 본 문서 중 고칠 문장을 제안해 주세요\. 파일은 고치지 마세요\.$/];
   await expect(short).toHaveText(lines);
   await expect(page.getByRole('textbox', { name: '메시지', exact: true })).toHaveText('');
   await expect(dock).not.toContainText('bodyDigest');
 
   // Told again: a new conversation, then this one from the history.
-  await dock.getByTestId('acp-chat-new').click();
+  await dock.getByTestId('talk-new').click();
   await expect(short).toHaveCount(0);
-  await dock.getByTestId('acp-chat-history').click();
-  const past = page.getByTestId('acp-chat-history-item').filter({ hasText: '문서가 지금 코드와 맞는지' });
+  await dock.getByTestId('talk-history').click();
+  const past = page.getByTestId('talk-history-item').filter({ hasText: '문서가 지금 코드와 맞는지' });
   await expect(past).toHaveCount(1);
   await past.click();
-  await expect(page.getByTestId('acp-chat-history-list')).toHaveCount(0);
+  await expect(page.getByTestId('talk-history-list')).toHaveCount(0);
   await expect(short).toHaveText(lines);
   await expect(dock).not.toContainText('bodyDigest');
 });
@@ -89,8 +89,8 @@ test('the conversation suggests about the chosen concept by its own name, whatev
   await press(page, '대화 열기');
   const dock = page.getByTestId('analysis-workbench');
   await expect(dock.getByRole('heading', { level: 2 })).toContainText('검사 · 보유 쿠폰함');
-  await dock.getByTestId('acp-chat-new').click();
-  const suggestions = dock.locator('[data-testid^="acp-chat-suggestion-"]');
+  await dock.getByTestId('talk-new').click();
+  const suggestions = dock.locator('[data-testid^="talk-suggestion-"]');
   await expect(suggestions.first()).toContainText('「쿠폰 사용」');
   await expect(suggestions.filter({ hasText: '보유 쿠폰함' })).toHaveCount(0);
 });

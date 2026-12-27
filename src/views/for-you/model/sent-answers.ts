@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 
 import { statementKey } from '@/features/question-answer';
-import { answerTurns, type AnswerTurn } from '@/widgets/acp-chat-panel';
+import { answerTurns, type AnswerTurn } from '@/widgets/agent-talk-panel';
 
 import { isUnderWay } from './answer-turn';
 import type { SentQuestions } from './answered-rows';

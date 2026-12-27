@@ -58,7 +58,7 @@ export function SetTargetDialog({
   const t = useTranslations('organization');
   const tForm = useTranslations('settings.projectForm.actions');
   const knownFailure = useKnownFailure();
-  const tFailure = useTranslations('acpChat.trouble');
+  const tFailure = useTranslations('agentTalk.trouble');
   const titleId = useId();
   const valueId = useId();
   const valueLabelId = useId();

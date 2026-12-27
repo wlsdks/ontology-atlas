@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
-import { AcpChatPanel, stopConversationTurn } from '@/widgets/acp-chat-panel';
+import { AgentTalkPanel, stopConversationTurn } from '@/widgets/agent-talk-panel';
 
 import { jobTalkAppendix, talkKey, withTold, type Talk } from '../model/job-talk';
 import type { TeachFolder } from '../model/teach-folder';
@@ -34,7 +34,7 @@ export function JobTalk({ folder, workId, job, jobPath, talk, agent, runtimeId, 
   const line = `${t('talk.line', { job })}\n`;
   const prefillRequest = useMemo(() => (isUnsent ? { text: line, nonce: talk.nonce } : null), [isUnsent, line, talk.nonce]);
   return (
-    <AcpChatPanel
+    <AgentTalkPanel
       keepKey={keepKey}
       runtimeId={runtimeId}
       runtimeLabel={agent.name}

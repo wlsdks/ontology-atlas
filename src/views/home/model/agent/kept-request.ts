@@ -1,4 +1,4 @@
-import { requestsAnalysisFindings } from '@/features/acp-session';
+import { requestsAnalysisFindings } from '@/features/agent-talk';
 import { FEATURES } from '@/features/listed';
 
 /** Whether the answer to a request sent in the map's conversation is kept as a review: it asks for findings, or a listed feature made it. */

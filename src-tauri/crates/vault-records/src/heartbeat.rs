@@ -1,5 +1,5 @@
 //! `agent-activity.json`: that an agent is at work in the vault now. The app writes it as a turn goes
-//! on and clears it as the turn ends (`src/views/home/lib/agent/acp-agent-heartbeat.ts`), and an
+//! on and clears it as the turn ends (`src/views/home/lib/agent/agent-heartbeat.ts`), and an
 //! agent outside the app may write it too. It names no format, and one that does is of this one up to
 //! [`FORMAT`].
 

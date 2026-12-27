@@ -111,7 +111,7 @@ describe("starter templates: the product's own quality bar", () => {
  *
  * `name` must equal the folder name for Claude Code to invoke the skill.
  * `description` **is drawn on screen** — the composer's `/` menu truncates it to one
- * line (`AcpChatPanel`), so the opening must carry the meaning and it must not use an
+ * line (`AgentTalkPanel`), so the opening must carry the meaning and it must not use an
  * em dash. The em-dash ban is the same discipline this repository already applies to
  * on-screen documents, but `em-dash-ratchet`'s reach is `docs/**` and it skips
  * dot-prefixed folders, leaving these files outside its field of view.

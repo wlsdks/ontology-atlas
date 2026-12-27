@@ -8,7 +8,7 @@ const CODEX = { id: 'codex-acp', label: 'Codex' };
 const chat = vi.hoisted(() => ({ route: 'agent', runtime: null as unknown, runtimes: [] as unknown[] }));
 const handTo = vi.hoisted(() => vi.fn());
 
-vi.mock('@/widgets/acp-chat-panel', () => ({ useVaultAgentRuntime: () => chat }));
+vi.mock('@/widgets/agent-talk-panel', () => ({ useVaultAgentRuntime: () => chat }));
 vi.mock('./open-folder', () => {
   const state = {};
   const folder = { subscribe: () => () => undefined, get: () => state, arrive: async () => undefined, handTo };

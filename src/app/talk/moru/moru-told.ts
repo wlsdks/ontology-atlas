@@ -1,6 +1,6 @@
-import { howLastTurnEnded, readAcpTrouble, turnIdOf } from '@/features/acp-session';
+import { howLastTurnEnded, readTalkTrouble, turnIdOf } from '@/features/agent-talk';
 import type { MoruStop } from '@/features/moru';
-import type { AcpSessionTold } from '@/widgets/acp-chat-panel';
+import type { TalkSessionTold } from '@/widgets/agent-talk-panel';
 
 
 /** What the app's talk told last, kept outside its panel, which is gone while Moru stands for it. */
@@ -19,14 +19,14 @@ export interface MoruTold {
 
 export const NOTHING_TOLD: MoruTold = { folder: null, running: null, stepKey: null, ended: null, lastEndMs: null, readBuiltIn: new Set() };
 
-const stepOf = ({ sessionId, events }: AcpSessionTold): string => {
+const stepOf = ({ sessionId, events }: TalkSessionTold): string => {
   const last = events.at(-1);
   if (!last) return `${sessionId}:0`;
   return `${sessionId}:${events.length}:${last.id}:${last.kind === 'tool' ? last.status : last.text.length}`;
 };
 
 /** The talk after what its panel told; null is a panel that is gone. Linear in the last request's repeats, else constant time. */
-export function afterTold(was: MoruTold, folder: string, told: AcpSessionTold | null, nowMs: number): MoruTold {
+export function afterTold(was: MoruTold, folder: string, told: TalkSessionTold | null, nowMs: number): MoruTold {
   const before = was.folder === folder ? was : { ...NOTHING_TOLD, folder, readBuiltIn: was.readBuiltIn };
   if (told === null) return before.running ? { ...before, running: null, stepKey: null, lastEndMs: nowMs } : before;
   if (told.status === 'thinking') {
@@ -38,14 +38,14 @@ export function afterTold(was: MoruTold, folder: string, told: AcpSessionTold | 
   return { ...before, running: null, stepKey: null, lastEndMs: nowMs, ended: { key: `${told.sessionId}:${nowMs}`, turnId: turnIdOf(told.events), stop: stopOf(told) } };
 }
 
-const TOLD_TROUBLE: Partial<Record<ReturnType<typeof readAcpTrouble>['kind'], MoruStop>> = {
+const TOLD_TROUBLE: Partial<Record<ReturnType<typeof readTalkTrouble>['kind'], MoruStop>> = {
   limit: 'limit', auth: 'signIn', talkOpen: 'launch', exited: 'exited',
 };
 
-function stopOf({ status, sessionId, events, error }: AcpSessionTold): MoruStop | null {
+function stopOf({ status, sessionId, events, error }: TalkSessionTold): MoruStop | null {
   const how = howLastTurnEnded(sessionId, events);
   if (how === 'stopped' || how === 'refused') return how;
-  if (error !== null) return TOLD_TROUBLE[readAcpTrouble(error).kind] ?? 'other';
+  if (error !== null) return TOLD_TROUBLE[readTalkTrouble(error).kind] ?? 'other';
   return status === 'exited' ? 'exited' : how === 'failed' || how === 'cut-off' || status === 'error' ? 'notWhole' : null;
 }
 
@@ -66,7 +66,7 @@ function createMoruTold() {
         listeners.delete(listener);
       };
     },
-    hear: (folder: string, session: AcpSessionTold | null) => keep(afterTold(told, folder, session, Date.now())),
+    hear: (folder: string, session: TalkSessionTold | null) => keep(afterTold(told, folder, session, Date.now())),
     /** The person has the talk before them. */
     markRead: () => keep(told.ended ? { ...told, ended: null } : told),
     markBuiltInRead: (key: string) => keep(told.readBuiltIn.has(key) ? told : { ...told, readBuiltIn: new Set(told.readBuiltIn).add(key) }),

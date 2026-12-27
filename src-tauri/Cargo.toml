@@ -420,7 +420,7 @@ dirs = "7"
 # through confined-files and tempfile); MIT OR Apache-2.0. The features add no crate.
 rustix = { version = "1", default-features = false, features = ["std", "fs", "process", "param"] }
 
-# Two instances of this app pointed at one vault means two file watchers, two ACP harnesses, two MCP
+# Two instances of this app pointed at one vault means two file watchers, two sets of agents, two MCP
 # sidecars and two writers against the same Markdown. Vault files are the source of truth here, so
 # concurrent writers are the one failure this product cannot absorb — and the updater's restart makes
 # a second launch a routine event, not an exotic one. Desktop-only by construction: the plugin does

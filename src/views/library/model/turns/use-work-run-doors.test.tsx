@@ -4,7 +4,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { workRuns, type TurnRunDoor } from '@/features/work-run';
-import { keptPanels } from '@/widgets/acp-chat-panel/model/kept-panels';
+import { keptPanels } from '@/widgets/agent-talk-panel/model/kept-panels';
 
 import { libraryConversationKey } from '../../lib/turns/conversation-key';
 import { useWorkRunDoors } from './use-work-run-doors';

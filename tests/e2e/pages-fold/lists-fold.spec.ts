@@ -105,13 +105,13 @@ test("Needs you keeps the item and its answers, and the button carries what has 
   await openFolderFromFirstRun(page, "en");
   await page.goto("/en/topology/?guides=off");
   await page.getByTestId(MAP_CHAT_DOOR).click();
-  const chat = page.getByTestId("acp-chat-panel");
-  await expect(chat).toHaveAttribute("data-acp-status", "ready");
+  const chat = page.getByTestId("agent-talk-panel");
+  await expect(chat).toHaveAttribute("data-talk-status", "ready");
   await chat.getByRole("textbox").fill("Write the architecture page.");
-  await page.getByTestId("acp-chat-send").click();
+  await page.getByTestId("talk-send").click();
   await harness.read(page);
   await harness.wait(page);
-  await expect(page.getByTestId("acp-permission-card")).toBeVisible();
+  await expect(page.getByTestId("talk-permission-card")).toBeVisible();
   // The panel would stand beside the page too, and this starts from the page's whole width.
   await page.keyboard.press("ControlOrMeta+j");
   await expect(chat).toBeHidden();

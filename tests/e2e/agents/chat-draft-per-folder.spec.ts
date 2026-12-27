@@ -9,7 +9,7 @@ const SHOP = '/Users/probe/shop';
 const PAPER = '/Users/probe/paper';
 const HALF_A_SENTENCE = 'Which parts of checkout still';
 
-const composer = (page: Page) => page.locator('[data-testid="acp-chat-panel"]:not([data-kept-agent-parking] *)').getByRole('textbox');
+const composer = (page: Page) => page.locator('[data-testid="agent-talk-panel"]:not([data-kept-agent-parking] *)').getByRole('textbox');
 
 async function switchTo(page: Page, folder: string) {
   const tile = page.getByTestId('vault-switch-chip');

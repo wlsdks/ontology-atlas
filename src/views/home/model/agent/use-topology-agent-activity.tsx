@@ -1,8 +1,8 @@
-import type { TalkRuntimes } from "@/widgets/acp-chat-panel";
+import type { TalkRuntimes } from "@/widgets/agent-talk-panel";
 import type { useTopologyAuthoring } from "../authoring/use-topology-authoring";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
-import { connectorAcpServers, runtimeOwnsWriteGate, vaultMcpServers, vaultSelfReadSlot } from "@/features/acp-session";
+import { connectorServers, runtimeOwnsWriteGate, vaultMcpServers, vaultSelfReadSlot } from "@/features/agent-talk";
 import { useVaultConnectors } from "@/features/mcp-connectors";
 import { isOrganizationFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { useMemo } from "react";
@@ -11,20 +11,20 @@ import { useAgentWorkOnScreen } from "./agent-marks/use-agent-work";
 import { useToldTurns } from "./use-told-turns";
 
 interface Options {
-  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "agentServer" | "acpTurnActivityFrame" | "setAcpTurnActivityFrame">;
-  acpRuntimeController: Pick<TalkRuntimes, "acpRuntimeId">;
+  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "agentServer" | "talkTurnActivityFrame" | "setTalkTurnActivityFrame">;
+  agentRuntimeController: Pick<TalkRuntimes, "agentRuntimeId">;
   questionBasis: QuestionBasis | null;
   topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "vault" | "gitVaultPath" | "ontologyInsight" | "heldGraph" | "selectedOntologyNode">;
 }
-export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeController, questionBasis, topologyAuthoring }: Options) {
+export function useTopologyAgentActivity({ topologyVaultReadModel, agentRuntimeController, questionBasis, topologyAuthoring }: Options) {
   const { vault, gitVaultPath, ontologyInsight, heldGraph, selectedOntologyNode } = topologyVaultReadModel;
   useAgentWorkOnScreen({
     folder: gitVaultPath, nodes: ontologyInsight?.nodes, at: heldGraph,
     heartbeat: vault.agentActivityStatus, openConcept: selectedOntologyNode?.id ?? null,
   });
-  const { acpRuntimeId } = acpRuntimeController;
+  const { agentRuntimeId } = agentRuntimeController;
   const sourceRoot=questionBasis?.vaultPath===gitVaultPath?questionBasis.sourceRoot:undefined;
-  const { agentServer, acpTurnActivityFrame, setAcpTurnActivityFrame } = topologyAuthoring;
+  const { agentServer, talkTurnActivityFrame, setTalkTurnActivityFrame } = topologyAuthoring;
 
   // Read from the vault folder (`.ontology-atlas/connectors.json`) so both surfaces see the same
   // list.
@@ -35,9 +35,9 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
   const vaultConnectors = useVaultConnectors(vault.handle);
   // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
   const organizationFolder = isOrganizationFolder(vault.manifest);
-  const acpMcpServers = useMemo(() => {
+  const sessionMcpServers = useMemo(() => {
     const registration =
-      vaultSelfReadSlot(acpRuntimeId) === 'codex-config'
+      vaultSelfReadSlot(agentRuntimeId) === 'codex-config'
         ? {
           command: vault.agentConfigStatus?.codexRegisteredCommand ?? null,
           validForCurrentVault: vault.agentConfigStatus?.codexConfigValid === true,
@@ -47,19 +47,19 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
     // double-prompt.
     return [
       ...vaultMcpServers(agentServer.launch, gitVaultPath, registration, {
-        ownsWriteGate: runtimeOwnsWriteGate(acpRuntimeId),
+        ownsWriteGate: runtimeOwnsWriteGate(agentRuntimeId),
         sourceRoot,
         organizationFolder,
       }),
       // The vault first: claude-agent-acp lets a later same-named entry win, and the instructions
       // name the vault server.
       // Atlas runs none of these; the agent spawns them (`connector-servers.ts`).
-      ...connectorAcpServers(vaultConnectors.connectors, acpRuntimeId, vaultConnectors.allowedHere),
+      ...connectorServers(vaultConnectors.connectors, agentRuntimeId, vaultConnectors.allowedHere),
     ];
   }, [
     agentServer.launch,
     gitVaultPath,
-    acpRuntimeId,
+    agentRuntimeId,
     organizationFolder,
     sourceRoot,
     vault.agentConfigStatus?.codexConfigValid,
@@ -68,8 +68,8 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
     vaultConnectors.connectors,
   ]);
 
-  const { liveWork: acpLiveWork, workingConversation, turnStartedAtRef: acpTurnStartedAtRef, tellTurn: handleAcpTurnActivityChange, keepReceipt: handleAcpWorkReceipt } = useToldTurns({
-    folder: gitVaultPath, vault, runtimeId: acpRuntimeId, frame: acpTurnActivityFrame, setFrame: setAcpTurnActivityFrame,
+  const { liveWork: agentLiveWork, workingConversation, turnStartedAtRef: talkTurnStartedAtRef, tellTurn: handleTalkTurnActivityChange, keepReceipt: handleAgentWorkReceipt } = useToldTurns({
+    folder: gitVaultPath, vault, runtimeId: agentRuntimeId, frame: talkTurnActivityFrame, setFrame: setTalkTurnActivityFrame,
   });
-  return { acpLiveWork, workingConversation, acpTurnStartedAtRef, acpMcpServers, handleAcpTurnActivityChange, handleAcpWorkReceipt };
+  return { agentLiveWork, workingConversation, talkTurnStartedAtRef, sessionMcpServers, handleTalkTurnActivityChange, handleAgentWorkReceipt };
 }

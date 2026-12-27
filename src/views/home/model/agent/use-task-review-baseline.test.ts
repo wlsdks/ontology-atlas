@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
-import type { captureTaskBaseline, TaskBaselineCaptureResult } from '@/features/acp-session';
+import type { captureTaskBaseline, TaskBaselineCaptureResult } from '@/features/agent-talk';
 import type { ProjectSourceBinding } from '@/shared/lib/project-source/project-source-protocol';
 import type { ProjectSourceStore } from '@/shared/lib/project-source/project-source-store';
 import { captureTaskReviewBaseline } from './use-task-review-baseline';

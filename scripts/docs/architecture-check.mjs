@@ -214,7 +214,7 @@ export function lintIds({ manifest, clippy, denies }) {
   });
 }
 
-const SLICE = /\bS\d\d?[a-z]?\b/g;
+const SLICE = /\b(?:S\d\d?[a-z]?|Refit-\d)\b/g;
 const SLICE_STATES = ['built', 'built in part', 'not started', 'held', 'refused', 'dropped'];
 
 /** The table of migration.md that says how each slice stands: its state, and for one built in part the rules it still owes. */

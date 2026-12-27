@@ -23,7 +23,7 @@ describe.each([['en', en], ['ko', ko]] as const)('a deliverables list that could
     expect(row).toHaveTextContent(words.organization.deliverables.listFailed);
     expect(row).toHaveTextContent(words.failures['permission-denied']);
     expect(row).not.toHaveTextContent('os error');
-    fireEvent.click(screen.getByRole('button', { name: words.acpChat.trouble.details }));
+    fireEvent.click(screen.getByRole('button', { name: words.agentTalk.trouble.details }));
     expect(row).toHaveTextContent('Permission denied (os error 13)');
     fireEvent.click(screen.getByTestId('deliverable-list-read-again'));
     expect(onReadAgain).toHaveBeenCalledOnce();

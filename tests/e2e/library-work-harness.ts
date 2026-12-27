@@ -39,7 +39,7 @@ const WRITE_ASK = "write-architecture";
 
 export type LibraryWorkRuntimeId = "claude-acp" | "codex-acp";
 
-const ACP_RUNTIMES: Record<LibraryWorkRuntimeId, typeof RUNTIME> = {
+const AGENT_RUNTIMES: Record<LibraryWorkRuntimeId, typeof RUNTIME> = {
   "claude-acp": {
     ...RUNTIME,
     id: "claude-acp",
@@ -311,8 +311,8 @@ export async function installLibraryWorkHarness(
   } = {},
 ): Promise<LibraryWorkHarness> {
   const scenario = options.scenario ?? "successful-write";
-  const runtime = options.runtimeId ? ACP_RUNTIMES[options.runtimeId] : RUNTIME;
-  const installed = options.runtimeIds?.length ? options.runtimeIds.map((id) => ACP_RUNTIMES[id]) : [runtime];
+  const runtime = options.runtimeId ? AGENT_RUNTIMES[options.runtimeId] : RUNTIME;
+  const installed = options.runtimeIds?.length ? options.runtimeIds.map((id) => AGENT_RUNTIMES[id]) : [runtime];
   const runtimes = options.isSignedOut ? installed.map((one) => ({ ...one, state: "login-needed" })) : installed;
   await page.addInitScript(
     ({ initialFiles, initialScenario, vaultRoot, runtimes, writeMode, writesNow, askBeforeEveryWrite, mcpBinary, localTurn, storedKeys, vectors }) => {
@@ -599,7 +599,7 @@ export async function openLibraryWorkScenario(
   // The conversation stands beside the list of pages; a window too narrow for both keeps the list and puts it away.
   const isBesideTheList = await page.evaluate(() => matchMedia("(min-width: 1280px)").matches);
   await expect(page.getByTestId("library-agent-dock-frame")).toHaveAttribute("data-dock-state", isBesideTheList ? "open" : "put-away");
-  await page.getByTestId("library-agent-dock").getByTestId("acp-chat-panel").waitFor({ state: "attached" });
+  await page.getByTestId("library-agent-dock").getByTestId("agent-talk-panel").waitFor({ state: "attached" });
   await expect.poll(() => harness.agents.count("asked")).toBeGreaterThan(0);
   return harness;
 }

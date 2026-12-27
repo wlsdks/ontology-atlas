@@ -57,7 +57,7 @@ export function AgentComposer({
   /** The cursor comes into the box. */
   onEnter?: () => void;
 }) {
-  const tChat = useTranslations('acpChat');
+  const tChat = useTranslations('agentTalk');
   useCaretAfterText(inputRef);
   const elapsedLabel = (elapsed: number) => {
     const { hours, minutes, seconds } = elapsedParts(elapsed * 1000);

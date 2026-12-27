@@ -437,7 +437,7 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
     await expect(stage(page)).toContainText("read config homes per session");
     await runFor(page, 600);
 
-    await page.evaluate(() => document.querySelector<HTMLElement>("[data-testid=acp-permission-allow]")!.click());
+    await page.evaluate(() => document.querySelector<HTMLElement>("[data-testid=talk-permission-allow]")!.click());
     await expect(deny(page)).toHaveCount(0);
     await expect.poll(() => answersTo(page, asked)).toEqual(["allow-once"]);
 
@@ -451,6 +451,6 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
     await expect(allow(page)).toHaveCount(0);
     await openThere.click();
     await expect(page).toHaveURL(/\/library\//);
-    await expect(page.getByTestId("acp-permission-card")).toBeVisible();
+    await expect(page.getByTestId("talk-permission-card")).toBeVisible();
   });
 });

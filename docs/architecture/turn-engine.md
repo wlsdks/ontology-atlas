@@ -208,7 +208,7 @@ in memory at once and says "Taken away for now; not saved until there is space".
 
 **R-TURN-13. Withdrawn with S16: the moment that decides is the write to the agent.** The conversation's actor compared
 the proof with the mandate again as it wrote the answer line. The page's client reads the setting again at each request
-(`src/features/acp-session/model/permissions/ask-permission.ts`), and no part holds an Allow and an agent's link
+(`src/features/agent-talk/model/permissions/ask-permission.ts`), and no part holds an Allow and an agent's link
 together. The first that does brings it back.
 
 After an answer line a stop or a narrowing is too late, and the agent's status does not say whether the
@@ -415,8 +415,8 @@ maintainers' account; the recordings here loaded only conversations in `default`
 | the agents that Atlas ran itself on the board of Work: `acpAgents`, `hosted_agents`, `ended_lately`, `work_status_left_running` | gone on 2026-12-27 |
 | what they left on the disk: the settings of Atlas's own Codex folder, its link to the person's sign-in, and the note about npm's cache (`agent-setup/src/left_behind.rs`) | removed at the app's start; the chats of the time stay |
 
-The chat panel stays as it looks: `src/widgets/acp-chat-panel/` takes its conversation through one prop, `useSession`
-(`UseSession` of `src/features/acp-session`), which the terminal's conversation fills. Stay too, because
+The chat panel stays as it looks: `src/widgets/agent-talk-panel/` takes its conversation through one prop, `useSession`
+(`UseSession` of `src/features/agent-talk`), which the terminal's conversation fills. Stay too, because
 they are drawing and choice of words: `map-presentation/`, `session-choices/`, `chat-suggestions/` and the view parts of
 `analysis-capture/`.
 

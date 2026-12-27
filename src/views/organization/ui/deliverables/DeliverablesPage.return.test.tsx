@@ -38,7 +38,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (ori
 vi.mock('@/shared/lib/agent-chat/open-where-waiting', async (original) => ({ ...(await original<typeof import('@/shared/lib/agent-chat/open-where-waiting')>()), useOpenWhereWaiting: () => undefined }));
 vi.mock('@tanstack/react-router', async (original) => ({ ...(await original<typeof import('@tanstack/react-router')>()), useNavigate: () => () => undefined }));
 vi.mock('@/shared/ui/routing/link', () => ({ Link: ({ children }: { children: unknown }) => children }));
-vi.mock('@/widgets/acp-chat-panel', async (original) => ({ ...(await original<typeof import('@/widgets/acp-chat-panel')>()), useOrganizationAgent: () => agent }));
+vi.mock('@/widgets/agent-talk-panel', async (original) => ({ ...(await original<typeof import('@/widgets/agent-talk-panel')>()), useOrganizationAgent: () => agent }));
 vi.mock('../../model/use-organization-folder-open', () => ({ useOrganizationFolderOpen: () => 'organization' }));
 vi.mock('../../model/use-organization-overview', () => ({
   todayStamp: () => '2026-11-25',

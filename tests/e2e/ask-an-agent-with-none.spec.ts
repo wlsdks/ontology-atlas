@@ -48,6 +48,6 @@ test("Review's Ask an agent keeps its request in the panel's box until somebody 
   await expect(page.getByTestId("review-question")).toContainText(t("asks", { concept: "Pay an invoice" }));
   await page.evaluate(() => { (window as unknown as Stub).__agent.state = "ready"; });
   await navigateInApp(page, "/en/topology/");
-  const box = page.getByRole("textbox", { name: words("en", "acpChat")("composerLabel"), exact: true });
+  const box = page.getByRole("textbox", { name: words("en", "agentTalk")("composerLabel"), exact: true });
   await expect(box).toHaveValue(request);
 });

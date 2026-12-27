@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AccountList, AccountRefusal, AccountRow, AccountTold, AccountUsage } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { terminalAccount } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { agentAccountsLink } from '@/shared/lib/agent-accounts/tauri-agent-accounts-link';
-import { announceAcpRuntimesChanged, onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import { announceAgentRuntimesChanged, onAgentRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 
 import { accountsOf, programOf, signInOf, type AccountSignIn, type AccountState, type Answer, type TerminalProgram } from './account-state';
@@ -117,7 +117,7 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
     lookAgain();
   }, [lookAgain]);
 
-  useEffect(() => onAcpRuntimesChanged(lookAgain), [lookAgain]);
+  useEffect(() => onAgentRuntimesChanged(lookAgain), [lookAgain]);
 
   const note = useCallback((key: string, askedAt: number, afresh: boolean) => {
     const holdsAt = Math.max(latestHolds.current[key] ?? 0, afresh ? askedAt : askedAt - SHARED_MS);
@@ -147,7 +147,7 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
     if (key !== CODEX && signInIn(before) !== signInIn(answer)) await readList();
     setAnswers((last) => ({ ...last, [key]: answer }));
     // Detection reads the same sign-in, so a chat that waited for it can open.
-    if (quiet && wasSignedOut && !isSignedOut(answer)) announceAcpRuntimesChanged();
+    if (quiet && wasSignedOut && !isSignedOut(answer)) announceAgentRuntimesChanged();
     // The same question goes on; asked again it is waited for.
     if (answer === 'late') lookAgain();
   }, [lookAgain, note, readList]);

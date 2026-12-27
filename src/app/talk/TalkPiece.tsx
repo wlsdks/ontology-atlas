@@ -1,6 +1,6 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react';
 
-import type { TalkScreens, TalkView } from '@/widgets/acp-chat-panel';
+import type { TalkScreens, TalkView } from '@/widgets/agent-talk-panel';
 
 import { MoruBesideThePanel } from './moru/MoruBesideThePanel';
 import { useMoru } from './moru/use-moru';

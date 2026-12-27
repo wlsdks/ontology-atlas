@@ -8,7 +8,7 @@ import { createWikiFile, deleteWikiFile, keepCopy, replaceWikiFile } from '@/fea
 import { writeBlockToDirectory } from '@/features/ontology-blocks/model/block-fsa';
 import { moveConceptDocuments, restoreConceptDocuments } from '@/features/ontology-reset/model/move-concept-documents';
 import { createVaultFileConnectorStore } from '@/shared/lib/connectors/connector-store';
-import { createVaultAcpWorkReceiptStore } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import { createVaultAgentWorkReceiptStore } from '@/shared/lib/meaning-transition/agent-work-receipt';
 import { createFile, openToChange, removeFile, replaceFile, versionOf } from '@/shared/lib/vault-folder/checked-save';
 
 import { type AppDisk, openAppDisk } from '../../helpers/app-disk';
@@ -121,7 +121,7 @@ const WRITERS: Writer[] = [
   { name: 'a connector is added', files: () => ({}), others: ['.ontology-atlas/connectors.json'], write: (disk) => createVaultFileConnectorStore(disk.folder).upsert(connector) },
   { name: 'a schedule is saved', files: () => ({}), others: ['.ontology-atlas/rounds.json'], write: (disk) => createVaultFileRoundStore(disk.folder).upsert(round) },
   { name: 'a round is recorded', files: (words) => ({ '.ontology-atlas/rounds-ledger.jsonl': note(words) }), others: ['.ontology-atlas/rounds-ledger.jsonl'], write: (disk) => createVaultRoundLedger(disk.folder).append(ledgerLine) },
-  { name: 'a receipt is written', files: () => ({}), others: ['.ontology-atlas/acp-work.jsonl'], write: (disk) => createVaultAcpWorkReceiptStore(disk.folder).append(receipt) },
+  { name: 'a receipt is written', files: () => ({}), others: ['.ontology-atlas/acp-work.jsonl'], write: (disk) => createVaultAgentWorkReceiptStore(disk.folder).append(receipt) },
   {
     name: 'a starter is written', files: oneNote, others: ['AGENTS.md', 'README.md', 'wiki/_template.md'],
     write: (disk) => writeVaultStarter(disk.folder, 'en', { map: true, wiki: true, organization: true }),

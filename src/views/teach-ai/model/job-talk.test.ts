@@ -1,14 +1,14 @@
 import { expect, it, vi } from 'vitest';
 
-import type { AcpSessionTold } from '@/widgets/acp-chat-panel';
+import type { TalkSessionTold } from '@/widgets/agent-talk-panel';
 
 import { newTalk, TALK, underName, withTold, type Talk } from './job-talk';
 import { newCase, newWork, openedCase, withOneOpen, withOpened } from './job-work';
 
 const stopped = vi.hoisted(() => vi.fn(() => false));
-vi.mock('@/features/acp-session', () => ({ lastTurnEndedEarly: stopped }));
+vi.mock('@/features/agent-talk', () => ({ lastTurnEndedEarly: stopped }));
 
-const told = (over: Partial<AcpSessionTold>): AcpSessionTold => ({ status: 'ready', events: [], pending: null, sessionId: 's1', error: null, ...over });
+const told = (over: Partial<TalkSessionTold>): TalkSessionTold => ({ status: 'ready', events: [], pending: null, sessionId: 's1', error: null, ...over });
 const user = { kind: 'user', id: 'u', text: 'x' } as const;
 const agent = { kind: 'agent', id: 'a', text: 'y' } as const;
 const tool = { kind: 'tool', id: 't', title: 'Read', toolKind: 'read', status: 'completed' } as const;
@@ -16,7 +16,7 @@ const tool = { kind: 'tool', id: 't', title: 'Read', toolKind: 'read', status: '
 const sent = (over: Partial<Talk> = {}): Talk => ({ nonce: 0, sessionId: 's1', state: 'answered', ...over });
 
 it('says what the conversation does, from what its panel tells', () => {
-  const state = (over: Partial<AcpSessionTold>) => withTold(newTalk(), told({ events: [user], ...over })).state;
+  const state = (over: Partial<TalkSessionTold>) => withTold(newTalk(), told({ events: [user], ...over })).state;
   expect(state({ status: 'thinking' })).toBe('writing');
   expect(state({ status: 'thinking', pending: {} as never })).toBe('asks');
   expect(state({ events: [user, agent] })).toBe('answered');

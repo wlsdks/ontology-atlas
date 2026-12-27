@@ -104,7 +104,7 @@ async function startFirstMap(page: Page): Promise<LibraryWorkHarness> {
   await openFolderFromFirstRun(page, "en");
   await page.goto("/en/topology/?guides=off&e2e=1");
   await page.getByTestId("map-start-build").click();
-  await expect(page.getByTestId("acp-chat-panel")).toBeVisible();
+  await expect(page.getByTestId("agent-talk-panel")).toBeVisible();
   await expect.poll(async () => (await harness.snapshot(page)).calls.filter((call) => call.method === "asked").length).toBe(1);
   return harness;
 }
@@ -149,7 +149,7 @@ test("a map the agent grows past its first fit is fitted again beside the open d
     const before = await page.evaluate(() => window.__atlasMap!.cameraTarget!());
 
     await harness.tool(page, { toolCallId: "read-project", title: "mcp__atlas-vault__get_concepts", kind: "other", status: "completed", rawInput: { slugs: [PROJECT] } });
-    await expect(page.locator('[data-testid="acp-chat-transcript"] [data-acp-entry="tool"]'), "the panel has taken the read into its turn").toHaveCount(1);
+    await expect(page.locator('[data-testid="talk-transcript"] [data-talk-entry="tool"]'), "the panel has taken the read into its turn").toHaveCount(1);
     await waitForMapStill(page, { what: "camera" });
 
     const selection = await page.evaluate(() => window.__atlasMap!.selection().nodeId);

@@ -2,8 +2,8 @@ import { act, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { newClaude, resetPanel, waitFor } from '@/tests/helpers/panel-over-talk';
-import { AcpChatPanel } from '@/widgets/acp-chat-panel/ui/AcpChatPanel';
-import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel/ui/AcpChatPanelKeeper';
+import { AgentTalkPanel } from '@/widgets/agent-talk-panel/ui/AgentTalkPanel';
+import { AgentTalkPanelKeeper } from '@/widgets/agent-talk-panel/ui/AgentTalkPanelKeeper';
 
 import { askedQuestions } from './panel-questions';
 import { usePanelQuestion } from './use-panel-question';
@@ -19,8 +19,8 @@ function Host() {
   const ask = usePanelQuestion('/vault', () => {});
   return <>
     <output>{ask.run ? `${ask.run.state}, ${ask.run.onStop ? 'Stop' : 'no Stop'}` : 'none'}</output>
-    <AcpChatPanelKeeper />
-    <AcpChatPanel
+    <AgentTalkPanelKeeper />
+    <AgentTalkPanel
       keepKey="map-question:/vault" kept parksTurns="chosen" runtimeId="claude-acp" runtimeLabel="C" vaultRoot="/vault"
       mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} openingRequest={ask.nonce === null ? null : REQUEST} requestScopeKey="k"
       onOpeningRequestRejected={ask.refuse} {...ask.reports!}

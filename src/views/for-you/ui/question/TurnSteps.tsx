@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn';
 import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
 import { DrawnCheck } from '@/shared/motion/status-glyphs/DrawnCheck';
 import { WorkGlyph } from '@/shared/motion/status-glyphs/WorkGlyph';
-import type { AnswerTurn } from '@/widgets/acp-chat-panel';
+import type { AnswerTurn } from '@/widgets/agent-talk-panel';
 
 import { MONO, PRIMARY, SECONDARY, TERTIARY } from '../stage-parts';
 
@@ -12,13 +12,13 @@ import { MONO, PRIMARY, SECONDARY, TERTIARY } from '../stage-parts';
 const STEPS_SHOWN = 4;
 
 function useStepWords() {
-  const t = useTranslations('acpChat');
+  const t = useTranslations('agentTalk');
   return ({ kind, text }: AnswerTurn['steps'][number]['label']) =>
     kind === 'known' ? t(`tool.${text}` as Parameters<typeof t>[0]) : kind === 'kind' ? t(`toolKind.${text}` as Parameters<typeof t>[0]) : text;
 }
 
 function useElapsedWords() {
-  const t = useTranslations('acpChat');
+  const t = useTranslations('agentTalk');
   return (ms: number) => {
     const { hours, minutes, seconds } = elapsedParts(ms);
     if (hours > 0) return t('elapsedHours', { hours, minutes });

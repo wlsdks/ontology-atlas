@@ -77,7 +77,7 @@ for (const locale of FIT_LOCALES) {
     await page.getByTestId("review-ask-agent").click();
     await expect(page).toHaveURL(/\/topology\//);
     // By role: the closed panel of the answers without an agent keeps its own box, which nobody can reach.
-    await expect(page.getByRole("textbox", { name: words(locale, "acpChat")("composerLabel"), exact: true })).toHaveValue(new RegExp(`${PAY.path}:L1-L3`));
+    await expect(page.getByRole("textbox", { name: words(locale, "agentTalk")("composerLabel"), exact: true })).toHaveValue(new RegExp(`${PAY.path}:L1-L3`));
     expect(await recheckCommits(page)).toEqual([]);
   });
 }

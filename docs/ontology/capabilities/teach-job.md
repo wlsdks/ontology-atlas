@@ -10,7 +10,7 @@ elements: []
 path: src/views/teach-ai/ui/TeachPage.tsx
 created_by: "agent:claude-code"
 dependencies: [capabilities/in-app-coding-agent]
-relation_notes: { capabilities/in-app-coding-agent: "Every made-up case, question and result comes from `runQuietTurn` of src/features/acp-session, which src/views/teach-ai/model/open-folder.ts hands to the page as its only way to ask the agent; without a session that starts, no job can be done." }
+relation_notes: { capabilities/in-app-coding-agent: "Every made-up case, question and result comes from `runQuietTurn` of src/features/agent-talk, which src/views/teach-ai/model/open-folder.ts hands to the page as its only way to ask the agent; without a session that starts, no job can be done." }
 ---
 
 Lets a person without engineering skill tell their agent a job in a sentence, answer what it does not know, and have the job done on pasted cases. Each answer is kept in the person's own words as a rule in the job's file, and only a person's press writes there.

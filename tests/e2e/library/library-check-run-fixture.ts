@@ -95,7 +95,7 @@ export async function startCheck(
    * away first. Escape leads home even while the open dock has folded the index.
    */
   if ((page.viewportSize()?.width ?? 1280) < 1280) {
-    await page.getByTestId("library-agent-dock").getByTestId("acp-dock-close").click();
+    await page.getByTestId("library-agent-dock").getByTestId("talk-dock-close").click();
     await expect(page.getByTestId("library-agent-dock-frame")).toHaveAttribute("data-dock-state", "put-away");
   }
   await page.getByTestId("library-page").focus();

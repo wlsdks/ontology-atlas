@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AnswerTurn } from '@/widgets/acp-chat-panel';
+import type { AnswerTurn } from '@/widgets/agent-talk-panel';
 
 import { draftAfter } from './answer-draft-return';
 import { conversationDoorOf } from './conversation-door';

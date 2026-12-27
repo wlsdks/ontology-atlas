@@ -29,7 +29,7 @@ it('says what came of an answer after its request has left, until the next one a
   fireEvent.pointerDown(allow);
   fireEvent.click(allow);
   rerender(drawn(goesOn));
-  expect(screen.getByTestId('work-answered')).toHaveTextContent(en.acpChat.permission.answered.allow);
+  expect(screen.getByTestId('work-answered')).toHaveTextContent(en.agentTalk.permission.answered.allow);
   rerender(drawn(asking));
   expect(screen.queryByTestId('work-answered')).toBeNull();
 });

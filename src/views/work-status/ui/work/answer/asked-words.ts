@@ -1,6 +1,6 @@
 import { useTranslations } from 'use-intl';
 
-import { spelledOut } from '@/features/acp-session';
+import { spelledOut } from '@/features/agent-talk';
 import type { TaskAsk } from '@/shared/contract/task-asks';
 
 /** What the agent wants, in one line. A file in it is named whole, or not at all where its name stands beside it. */

@@ -1,6 +1,6 @@
-import type { AcpTurnCompletion } from "@/features/acp-session";
+import type { TalkTurnCompletion } from "@/features/agent-talk";
 import { cannotTellOfRequest, filesOfRequest, splitRequests, type RequestStart } from "@/features/agent-undo";
-import { acpStepResult, isRetainedAnswerPath, isWikiFolderCode, type WikiProblemLike, type WikiVerdictLike } from "@/features/library";
+import { agentStepResult, isRetainedAnswerPath, isWikiFolderCode, type WikiProblemLike, type WikiVerdictLike } from "@/features/library";
 import type { UndoConversationChanges } from "@/shared/lib/agent-undo";
 import { isWikiFurnitureSlug } from "@/shared/lib/library/wiki-page-schema";
 
@@ -44,9 +44,9 @@ export interface PagesToLookAt {
 
 const isPage = (path: string): boolean => path.startsWith("wiki/") && path.endsWith(".md") && !isWikiFurnitureSlug(path.slice(0, -3));
 
-export function pagesWrittenIn(completion: Pick<AcpTurnCompletion, "events">, vaultRoot: string): string[] {
+export function pagesWrittenIn(completion: Pick<TalkTurnCompletion, "events">, vaultRoot: string): string[] {
   const written = turnToolEvents(completion).flatMap((event) => {
-    const result = acpStepResult({ kind: "tool", ...event }, vaultRoot);
+    const result = agentStepResult({ kind: "tool", ...event }, vaultRoot);
     if (result?.kind !== "write" || !result.isDone) return [];
     const path = result.ref.endsWith(".md") ? result.ref : `${result.ref}.md`;
     return isPage(path) ? [path] : [];

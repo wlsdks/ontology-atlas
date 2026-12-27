@@ -51,7 +51,7 @@ import { useAnswerChoice } from "../model/questions/use-answer-choice";
 import { LocalCompileCard } from "./compile/LocalCompileCard";
 import { LibraryAgentDock } from "./agent/LibraryAgentDock";
 import { WrittenPagesCheck } from "./agent/WrittenPagesCheck";
-import { ConversationDoor, useChatWidth, waitingRequestControl } from "@/widgets/acp-chat-panel";
+import { ConversationDoor, useChatWidth, waitingRequestControl } from "@/widgets/agent-talk-panel";
 import { selectOpenVaultHandle } from "@/shared/lib/vault-folder/select-open-vault-handle";
 import { LibraryQuestionDesk } from "./questions/LibraryQuestionDesk";
 import { LibraryHomeStrip } from "./home/LibraryHomeStrip";
@@ -273,7 +273,7 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
   const dockOpen = agent.route === "agent" && agent.runtime !== null && nativeVaultRootPath !== null && agent.open;
   const workActivity = useLibraryWorkActivity({ workVaultScope, nativeVaultRootPath, wikiRevisionStamp: revisionStamps, ownSaves: localVault.selfEditTimestamps, agent });
   const {
-    agentActivity, setAgentActivity, libraryWorkActivity, handleAcpToolActivityChange,
+    agentActivity, setAgentActivity, libraryWorkActivity, handleTalkToolActivityChange,
     localReviewVisible, localReviewBusy, handleTerminalToolObservation, changedWikiPages,
   } = workActivity;
   const isEmptyDoorDrawn = agent.openingRequest !== null && !agent.open;
@@ -467,7 +467,7 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
           chatWidth={chatWidth}
           onTurnStarted={handleTurnStarted}
           onTurnActivityChange={setAgentActivity}
-          onTurnToolActivityChange={handleAcpToolActivityChange}
+          onTurnToolActivityChange={handleTalkToolActivityChange}
           onTerminalToolObservation={observeTerminalTool}
           onTurnStopChange={asideTurn.onStopChange}
           onTurnWorkChange={asideTurn.onWorkChange}

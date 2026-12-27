@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createVaultAcpWorkReceiptStore } from '../meaning-transition/acp-work-receipt';
+import { createVaultAgentWorkReceiptStore } from '../meaning-transition/agent-work-receipt';
 import { openVaultSidecar, VAULT_SIDECAR_DIR } from './vault-sidecar';
 
 const IGNORE_PATH = `${VAULT_SIDECAR_DIR}/.gitignore`;
@@ -73,7 +73,7 @@ describe('openVaultSidecar', () => {
 
   it('keeps the agent work receipts a writer appends out of Git', async () => {
     const vault = memoryVault();
-    await createVaultAcpWorkReceiptStore(vault.root).append({
+    await createVaultAgentWorkReceiptStore(vault.root).append({
       v: 1,
       id: 'session-1:tool-1',
       at: '2026-11-29T04:00:00.000Z',

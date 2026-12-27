@@ -4,7 +4,7 @@ import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model
 
 import { domainAround, edgeAuthoredByFromNode, holderByConcept, type KnowledgeGraphNode, type MeaningEditRelation, meaningEditRelationForEdgeType, parseOntologyMeaningEditParam, resolveNodeDocument } from "@/entities/knowledge-graph";
 import { freshHeartbeat, useAgentServer, VaultConflictError } from "@/entities/vault-session";
-import type { AcpTurnActivity } from "@/features/acp-session";
+import type { TalkTurnActivity } from "@/features/agent-talk";
 import { trackHandEdit, useManualWriteUndo, type ChosenConcept } from "@/features/manual-write-undo";
 import { type MeaningEditorPreview, type MeaningEditorRelationRow, type MeaningEditorWrite } from "@/features/ontology-meaning-editor";
 import { readNoteText } from "@/shared/lib/vault-folder/native-vault/tauri-note-texts";
@@ -14,7 +14,7 @@ import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
 import { nameOrder } from "@/shared/lib/locale-text/text-order";
 import { useToast } from "@/shared/ui";
 import { documentNotice } from "@/shared/ui/toast/document-notice";
-import { type AcpOntologyRelationPreview } from "@/widgets/acp-chat-panel";
+import { type TalkOntologyRelationPreview } from "@/widgets/agent-talk-panel";
 import { type IndexAddConcept } from "@/widgets/topology-index-panel";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { resolveAgentFocusNodeId, resolveOntologyRelationPreview } from "../../lib/agent/resolve-agent-focus-node";
@@ -92,10 +92,10 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
       : null,
   );
   const [meaningPreview, setMeaningPreview] = useState<MeaningEditorPreview | null>(null);
-  const [acpRelationPreview, setAcpRelationPreview] =
-    useState<AcpOntologyRelationPreview | null>(null);
-  const [acpTurnActivityFrame, setAcpTurnActivityFrame] = useState<{
-    activity: AcpTurnActivity;
+  const [talkRelationPreview, setTalkRelationPreview] =
+    useState<TalkOntologyRelationPreview | null>(null);
+  const [talkTurnActivityFrame, setTalkTurnActivityFrame] = useState<{
+    activity: TalkTurnActivity;
     at: number;
     startedAt: number;
   } | null>(null);
@@ -280,23 +280,23 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
   const agentActivityStatus = vault.agentActivityStatus;
   const heartbeat = freshHeartbeat(agentActivityStatus);
   const agentFocusNodeId = useMemo(() => {
-    // A running ACP turn wins, and its `null` target is honoured: the previous sidecar target is
+    // A running agent turn wins, and its `null` target is honoured: the previous sidecar target is
     // not real now.
-    if (acpTurnActivityFrame) {
+    if (talkTurnActivityFrame) {
       return resolveAgentFocusNodeId(
-        acpTurnActivityFrame.activity.ontologySlug,
+        talkTurnActivityFrame.activity.ontologySlug,
         ontologyInsight?.nodes,
       );
     }
     return heartbeat ? resolveAgentFocusNodeId(heartbeat.concept, ontologyInsight?.nodes) : null;
-  }, [acpTurnActivityFrame, heartbeat, ontologyInsight]);
-  const resolvedAcpRelationPreview = useMemo(
-    () => resolveOntologyRelationPreview(acpRelationPreview, ontologyInsight?.nodes),
-    [acpRelationPreview, ontologyInsight],
+  }, [talkTurnActivityFrame, heartbeat, ontologyInsight]);
+  const resolvedTalkRelationPreview = useMemo(
+    () => resolveOntologyRelationPreview(talkRelationPreview, ontologyInsight?.nodes),
+    [talkRelationPreview, ontologyInsight],
   );
   // A pending permission decision outranks the manual editor's preview; the canvas draws one
   // relation at a time.
-  const mapRelationPreview = resolvedAcpRelationPreview ?? meaningPreview;
+  const mapRelationPreview = resolvedTalkRelationPreview ?? meaningPreview;
   // Fires only when the fresh `agentFocusNodeId` is also inside the recent-changes lens, reusing
   // both signals.
   const agentAttributedRecentNodeId = useMemo(
@@ -711,7 +711,7 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
   return {
     ...handEdits,
     canCreateNode, createNodeOpen, setCreateNodeOpen, nodeEditTarget, agentActivityStatus,
-    agentFocusNodeId, agentServer, acpTurnActivityFrame, setAcpTurnActivityFrame, nodeBody,
+    agentFocusNodeId, agentServer, talkTurnActivityFrame, setTalkTurnActivityFrame, nodeBody,
     meaningEditorState, meaningEditorSource, edgePanelOpen, setHoverEdge,
     setMeaningEditorState, setSelectedEdge, closeCreateNode, selectedEdge,
     createNodePlaces, createSelection, firstKindToMake: toMakeFirst,
@@ -719,6 +719,6 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
     agentAttributedRecentNodeId, agentConnect, handleHoverEdge, mapRelationPreview,
     handleHoverCluster, openMeaningEditor, heldMeaningEditorState, meaningEditorCandidates, setMeaningPreview,
     closeMeaningEditor, meaningEditorRelations, hoverEdgeCardModel, clusterHoverCardModel, heldEdgePanelModel,
-    edgePanelModel, setAcpRelationPreview
+    edgePanelModel, setTalkRelationPreview
   } as const;
 }

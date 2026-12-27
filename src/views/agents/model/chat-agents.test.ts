@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { AGENT_CLIENTS } from '@/entities/vault-session';
-import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
+import type { AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
 
 import { chatAgentListOf } from './chat-agents';
 
 /** As detection answers: a program found on this computer has its path. */
-const PROGRAM_FOUND = new Set<AcpRuntimeStatus['state']>(['ready', 'login-needed', 'login-unknown', 'node-missing', 'uvx-missing']);
+const PROGRAM_FOUND = new Set<AgentRuntimeStatus['state']>(['ready', 'login-needed', 'login-unknown', 'node-missing', 'uvx-missing']);
 
-function runtime(id: string, state: AcpRuntimeStatus['state'], extra: Partial<AcpRuntimeStatus> = {}): AcpRuntimeStatus {
+function runtime(id: string, state: AgentRuntimeStatus['state'], extra: Partial<AgentRuntimeStatus> = {}): AgentRuntimeStatus {
   return {
     id, label: id, description: '', website: null, license: null, verified: true, icon: null, brandInk: null,
     state, cliPath: PROGRAM_FOUND.has(state) ? `/usr/local/bin/${id}` : null, 
@@ -61,7 +61,7 @@ describe('chat agent list', () => {
 
   it('says how each program comes here, and never that one is missing which it cannot look for', () => {
     const away = { cliPath: null } as const;
-    const wayOf = (state: AcpRuntimeStatus['state'], extra: Partial<AcpRuntimeStatus> = {}) =>
+    const wayOf = (state: AgentRuntimeStatus['state'], extra: Partial<AgentRuntimeStatus> = {}) =>
       chatAgentListOf([runtime('goose', state, { ...away, ...extra })], AGENT_CLIENTS, true).others[0]?.install;
     expect(wayOf('cli-missing', { installable: true })).toBe('app');
     expect(wayOf('cli-missing')).toBe('guide');

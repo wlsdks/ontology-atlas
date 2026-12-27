@@ -27,10 +27,10 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-organization', () => ({
   nativeOrganizationMeasures: async () => ({ goals: [], goalsWithout: [{ slug: 'organization/goals/faster', title: 'Faster' }] }),
 }));
 // The real press guard, over a shape-file refresh that always succeeds.
-vi.mock('@/widgets/acp-chat-panel/model/organization-turn/use-organization-shape-refresh', () => ({
+vi.mock('@/widgets/agent-talk-panel/model/organization-turn/use-organization-shape-refresh', () => ({
   useOrganizationShapeRefresh: () => async () => true,
 }));
-vi.mock('@/widgets/acp-chat-panel', async () => ({
+vi.mock('@/widgets/agent-talk-panel', async () => ({
   organizationDocumentWritten: (event: { rawInput: { file_path: string } }) => event.rawInput.file_path.replace(/^\/acme\//, '').replace(/\.md$/, ''),
   isOutsideOrganization: () => false,
   turnToolEvents: () => [],
@@ -45,10 +45,10 @@ vi.mock('@/widgets/acp-chat-panel', async () => ({
     goesOn: () => world.goesOn,
     start: (text: string, shown: string, kind: string) => world.started.push({ text, shown, kind }),
   }),
-  useOrganizationRequestPress: (await vi.importActual<typeof import('@/widgets/acp-chat-panel/model/organization-turn/use-organization-request-press')>('@/widgets/acp-chat-panel/model/organization-turn/use-organization-request-press')).useOrganizationRequestPress,
+  useOrganizationRequestPress: (await vi.importActual<typeof import('@/widgets/agent-talk-panel/model/organization-turn/use-organization-request-press')>('@/widgets/agent-talk-panel/model/organization-turn/use-organization-request-press')).useOrganizationRequestPress,
 }));
 
-import { keptPanels } from '@/widgets/acp-chat-panel/model/kept-panels';
+import { keptPanels } from '@/widgets/agent-talk-panel/model/kept-panels';
 
 import { useFindMeasures } from './use-find-measures';
 

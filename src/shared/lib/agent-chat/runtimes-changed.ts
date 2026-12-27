@@ -9,11 +9,11 @@
 type Listener = (signedIn: string | null) => void;
 const listeners = new Set<Listener>();
 
-export function announceAcpRuntimesChanged(signedIn: string | null = null): void {
+export function announceAgentRuntimesChanged(signedIn: string | null = null): void {
   for (const listener of [...listeners]) listener(signedIn);
 }
 
-export function onAcpRuntimesChanged(listener: Listener): () => void {
+export function onAgentRuntimesChanged(listener: Listener): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);

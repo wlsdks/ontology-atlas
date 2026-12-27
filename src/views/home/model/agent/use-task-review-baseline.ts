@@ -2,10 +2,10 @@ import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 
 import {
   captureTaskBaseline,
-  type AcpTurnStart,
+  type TalkTurnStart,
   type TaskBaselineCaptureResult,
   type TaskBaselineSourceInspection,
-} from '@/features/acp-session';
+} from '@/features/agent-talk';
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import { createVaultFileProjectSourceStore, type ProjectSourceStore } from '@/shared/lib/project-source/project-source-store';
 import {
@@ -118,7 +118,7 @@ export function useTaskReviewBaseline(state: TaskReviewBaselineState) {
   }),
     [state.docs, state.fileHandles, state.handle, state.nodes, state.projectSlug, state.vaultRoot]);
   return useCallback(
-    async (_turn: AcpTurnStart) => captureTaskReviewBaseline(capturedState, () => currentRef.current),
+    async (_turn: TalkTurnStart) => captureTaskReviewBaseline(capturedState, () => currentRef.current),
     [capturedState],
   );
 }

@@ -1,5 +1,4 @@
-//! Claude. In a terminal it is Claude Code itself; over the protocol it is `claude-agent-acp`, recorded with
-//! 0.119.2.
+//! Claude: Claude Code itself, in a terminal.
 
 mod address;
 mod answer;

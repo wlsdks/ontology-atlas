@@ -26,10 +26,10 @@ vi.mock('@/widgets/vault-agent-panel', () => ({
 }));
 
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
-import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel';
-import { keptPanels } from '@/widgets/acp-chat-panel/model/kept-panels';
+import { AgentTalkPanelKeeper } from '@/widgets/agent-talk-panel';
+import { keptPanels } from '@/widgets/agent-talk-panel/model/kept-panels';
 
-import type { TalkRuntimes } from '@/widgets/acp-chat-panel';
+import type { TalkRuntimes } from '@/widgets/agent-talk-panel';
 import { talkOffer } from '@/tests/helpers/talk-offer';
 
 import { TalkSeat } from './TalkSeat';
@@ -67,10 +67,10 @@ function MapScreen({ folder, investigates, opensBuiltIn }: { folder: string; inv
   });
   const runtimes = {
     chatMounted: hidden !== true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startTalk: noop, setChatMounted: noop,
-    agentOpeningRequest: request, setAgentOpeningRequest: setRequest, acpRuntime: tool, acpRuntimes: TOOLS,
-    chooseAcpRuntime: (id: string) => setTool(TOOLS.find((one) => one.id === id)!), setAcpPresentationVisible: noop,
+    agentOpeningRequest: request, setAgentOpeningRequest: setRequest, agentRuntime: tool, agentRuntimes: TOOLS,
+    chooseAgentRuntime: (id: string) => setTool(TOOLS.find((one) => one.id === id)!), setTalkPresentationVisible: noop,
   };
-  const doors = { acpDockFrameOpen: !hidden, acpChatOpen: !hidden, vaultAgentOpen: isBuiltInOpen };
+  const doors = { talkDockFrameOpen: !hidden, talkPanelOpen: !hidden, vaultAgentOpen: isBuiltInOpen };
   return <TalkSeat offer={offer} doors={doors} runtimes={runtimes} isOnShow host={null} visit={1} />;
 }
 const vault = {
@@ -81,7 +81,7 @@ const App = ({ folder, investigates = false, opensBuiltIn = false }: { folder: s
   <ToastProvider>
     <TooltipProvider>
       <FixedLocalVault vault={vault}>
-        <AcpChatPanelKeeper />
+        <AgentTalkPanelKeeper />
         {folder ? <MapScreen folder={folder} investigates={investigates} opensBuiltIn={opensBuiltIn} /> : null}
       </FixedLocalVault>
     </TooltipProvider>
@@ -103,9 +103,9 @@ async function openMap(investigates = false) {
 const connect = () => act(async () => claude.isReady());
 const ends = () => inTalk(() => claude.finish());
 async function type(text: string) {
-  fireEvent.change(screen.getByTestId('acp-chat-panel').querySelector('textarea')!, { target: { value: text } });
-  fireEvent.click(screen.getByTestId('acp-chat-send'));
-  await screen.findByTestId('acp-starting-held');
+  fireEvent.change(screen.getByTestId('agent-talk-panel').querySelector('textarea')!, { target: { value: text } });
+  fireEvent.click(screen.getByTestId('talk-send'));
+  await screen.findByTestId('talk-starting-held');
 }
 
 afterEach(async () => {
@@ -128,7 +128,7 @@ it('gives a pressed request back once when another folder opens, which never sen
   await press('Survey the whole codebase.', 2, 'Build the first map');
   view.rerender(<App folder="/other" />);
   await waitFor(() => expect(toasts()).toEqual(['connectStopped.bodyBuild the first map']));
-  expect(screen.queryByTestId('acp-starting-opening')).toBeNull();
+  expect(screen.queryByTestId('talk-starting-opening')).toBeNull();
 });
 
 it('gives a pressed request back when another takes its place, and when closing the dock drops it', async () => {
@@ -150,7 +150,7 @@ it('gives back what was typed to an agent that reads another folder, whose panel
 const prompts = () => claude.asked;
 const runs = async (asked = 1) => {
   await waitFor(() => expect(claude.asked).toHaveLength(asked));
-  await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'thinking'));
+  await waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'thinking'));
 };
 const pickCodex = () => act(async () => keptPanels.toolPicker('map:/vault:claude-acp')('codex-acp'));
 
@@ -198,7 +198,7 @@ it('says that the switch ended typed words of an agent that reads another folder
   await type('Tidy the notes');
   await connect();
   await runs();
-  fireEvent.click(screen.getByTestId('acp-chat-runtime'));
+  fireEvent.click(screen.getByTestId('talk-runtime'));
   fireEvent.click((await screen.findAllByRole('option')).at(-1)!);
   await waitFor(() => expect(toasts()).toEqual(['requestNotSent.cutOffTidy the notes']));
 });
@@ -216,7 +216,7 @@ it('says nothing of a request that was sent as the next one takes its place or t
   await waitFor(() => expect(claude.talk.did.ended).toHaveLength(1));
   view.rerender(<App folder="/vault" />);
   await connect();
-  await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+  await waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready'));
   expect(prompts()).toHaveLength(2);
   expect(toasts()).toEqual([]);
 });
@@ -235,7 +235,7 @@ it.each([
 
 it.each([
   ['had its answer', () => claude.finish()],
-  ['was stopped', () => { fireEvent.click(screen.getByTestId('acp-chat-stop')); }],
+  ['was stopped', () => { fireEvent.click(screen.getByTestId('talk-stop')); }],
 ] as const)('says nothing as the map goes when a question of an agent that reads another folder %s', async (_how, ends) => {
   const view = await openMap(true);
   await type('Tidy the notes');
@@ -247,13 +247,13 @@ it.each([
   expect(toasts()).toEqual([]);
 });
 
-const composer = () => screen.getByTestId('acp-chat-panel').querySelector('textarea')!;
+const composer = () => screen.getByTestId('agent-talk-panel').querySelector('textarea')!;
 
 it('says once that typed words were not sent when the dock goes, and shows them in its composer again', async () => {
   await openMap();
   await type('Tidy the notes\nand the owners');
   await act(async () => hideDock(true));
-  await waitFor(() => expect(document.querySelector('[data-app-talk] [data-testid="acp-chat-panel"]')).toBeNull());
+  await waitFor(() => expect(document.querySelector('[data-app-talk] [data-testid="agent-talk-panel"]')).toBeNull());
   await waitFor(() => expect(toasts()).toEqual(['connectStopped.bodyTidy the notes']));
   await act(async () => hideDock(false));
   await waitFor(() => expect(composer()).toHaveValue('Tidy the notes\nand the owners'));
@@ -282,11 +282,11 @@ it.each([
   await act(async () => prepare({ [prop]: { text: 'Explain the main flows.', nonce } }));
   await connect();
   // `thinking` is what an automatic send would reach; stopping at it lets the empty list below say so.
-  await waitFor(() => expect(screen.getByTestId('acp-chat-panel').dataset.acpStatus).toMatch(/^(ready|thinking)$/));
+  await waitFor(() => expect(screen.getByTestId('agent-talk-panel').dataset.talkStatus).toMatch(/^(ready|thinking)$/));
   await act(async () => {});
   expect(prompts()).toEqual([]);
   expect(composer()).toHaveValue('Explain the main flows.');
-  fireEvent.click(screen.getByTestId('acp-chat-send'));
+  fireEvent.click(screen.getByTestId('talk-send'));
   await waitFor(() => expect(prompts()).toHaveLength(1));
   expect(prompts()[0]).toContain('Explain the main flows.');
 });
@@ -296,13 +296,13 @@ it('gives the map its width back when the dock closes over an agent that still w
   const frame = () => document.querySelector<HTMLElement>('[data-agent-dock-frame]')!.style.width;
   expect(frame()).toBe('400px');
   await act(async () => hideDock('working'));
-  expect(screen.getByTestId('acp-chat-panel')).toBeInTheDocument();
+  expect(screen.getByTestId('agent-talk-panel')).toBeInTheDocument();
   expect(frame()).toBe('0px');
 });
 
 it('leaves the box alone while the built-in chat is open over a turn that still runs, and reads it again after', async () => {
   await openMap();
-  const box = () => screen.getByTestId('acp-chat-panel').querySelector('textarea')!;
+  const box = () => screen.getByTestId('agent-talk-panel').querySelector('textarea')!;
   await act(async () => prepare({ vaultAgentPrefill: { text: 'Check the cart.', nonce: 1 } }));
   expect(box()).toHaveValue('Check the cart.');
   await act(async () => openBuiltIn(true));
@@ -318,7 +318,7 @@ it('leaves the box alone while the built-in chat is open over a turn that still 
 
 it('reads the box again when a conversation comes back to a map whose built-in chat was typed in', async () => {
   const view = await openMap();
-  const box = () => screen.getByTestId('acp-chat-panel').querySelector('textarea')!;
+  const box = () => screen.getByTestId('agent-talk-panel').querySelector('textarea')!;
   await press('Survey the whole codebase.', 5);
   await connect();
   await runs();

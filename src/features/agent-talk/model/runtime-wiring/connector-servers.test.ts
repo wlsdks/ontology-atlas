@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+
+import { connectorProblems, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
+
+import {
+  connectorServers,
+} from './connector-servers';
+import { VAULT_MCP_SERVER_NAME } from './vault-mcp-server';
+
+function stdio(overrides: Partial<ConnectorRecord> = {}): ConnectorRecord {
+  return {
+    id: 'c1',
+    name: 'notion',
+    transport: 'stdio',
+    command: '/opt/homebrew/bin/npx',
+    args: ['-y', '@notionhq/notion-mcp-server'],
+    env: [{ name: 'NOTION_TOKEN', secretRef: 'connector:c1:NOTION_TOKEN' }],
+    headers: [],
+    enabled: true,
+    folder: '/work/map',
+    line: 'digest',
+    ...overrides,
+  };
+}
+
+function http(overrides: Partial<ConnectorRecord> = {}): ConnectorRecord {
+  return {
+    id: 'c2',
+    name: 'linear',
+    transport: 'http',
+    args: [],
+    url: 'https://mcp.linear.app/mcp',
+    env: [],
+    headers: [{ name: 'Authorization', secretRef: 'connector:c2:Authorization' }],
+    enabled: true,
+    folder: '/work/map',
+    line: 'digest',
+    ...overrides,
+  };
+}
+
+/** The one runtime measured to raise a permission request for an MCP child's every call. */
+const CLAUDE = 'claude-acp';
+const allowedEverywhere = () => true;
+const allowing = (...ids: string[]) => (connector: ConnectorRecord) => ids.includes(connector.id);
+
+describe('connector servers', () => {
+  it('hands nothing to a runtime whose permission path was never measured', () => {
+    // The screen promises every call stops at a permission card. That promise is only true on a
+    // runtime measured to raise one, so an unmeasured one gets none of them rather than a
+    // sentence it cannot keep. `connector-runtime-narrowing.contract.test.ts` pins the pair.
+    expect(connectorServers([stdio()], 'codex-acp', allowedEverywhere)).toEqual([]);
+    expect(connectorServers([stdio()], null, allowedEverywhere)).toEqual([]);
+  });
+
+  it('hands nothing the folder switched on that this Mac has not allowed', () => {
+    expect(connectorServers([stdio(), http()], CLAUDE, allowing())).toEqual([]);
+    expect(connectorServers([stdio(), http()], CLAUDE, allowing('c2'))).toEqual([
+      expect.objectContaining({ name: 'linear' }),
+    ]);
+  });
+
+  it('names each one, and says nothing of what it starts', () => {
+    expect(connectorServers([stdio({ name: ' notion ' }), http({ line: 'other' })], CLAUDE, allowedEverywhere)).toEqual([
+      { folder: '/work/map', name: 'notion', line: 'digest' },
+      { folder: '/work/map', name: 'linear', line: 'other' },
+    ]);
+  });
+
+  it('leaves out one that no file is known to hold', () => {
+    expect(connectorServers([stdio({ folder: undefined }), http({ line: undefined })], CLAUDE, allowedEverywhere)).toEqual([]);
+  });
+
+  it('sends nothing for a connector that is off', () => {
+    // Default off is the promise; this is where it becomes true rather than merely stated.
+    expect(connectorServers([stdio({ enabled: false })], CLAUDE, allowedEverywhere)).toEqual([]);
+  });
+
+  it('refuses a connector that would shadow the vault server', () => {
+    // claude-agent-acp lets an ACP-supplied server override a same-named caller one, so a
+    // connector under this name would quietly replace the person's own map.
+    const shadow = stdio({
+      id: 'c9',
+      name: VAULT_MCP_SERVER_NAME,
+      env: [{ name: 'NOTION_TOKEN', secretRef: 'connector:c9:NOTION_TOKEN' }],
+    });
+    expect(connectorServers([shadow], CLAUDE, allowedEverywhere)).toEqual([]);
+  });
+
+  it('sends neither of two connectors sharing a name', () => {
+    // Picking one would be picking for the person: two entries called `notion` say nothing about
+    // which one they meant, and the agent's tool list would hold the name once with no sign that
+    // the other exists. Both are refused.
+    const first = stdio();
+    const second = stdio({ id: 'c3', env: [{ name: 'NOTION_TOKEN', secretRef: 'connector:c3:NOTION_TOKEN' }] });
+    expect(connectorServers([first, second], CLAUDE, allowedEverywhere)).toEqual([]);
+  });
+
+  it('leaves out a connector that cannot work', () => {
+    // A bare command resolves to nothing in the agent's sanitized environment, so the session
+    // would come up with that server's tools absent — which reads exactly like Atlas failing.
+    const bare = stdio({ command: 'npx' });
+    expect(connectorServers([bare], CLAUDE, allowedEverywhere)).toEqual([]);
+  });
+
+  it('does not attach a connector still waiting on a token to move into the keychain', () => {
+    // The file held a plaintext token, so the value was dropped on read and there is nothing to
+    // send. Attaching it with the variable absent — or worse, set to an empty string — gives the
+    // agent a tool that fails on every call for a reason nothing states.
+    const pending = stdio({ env: [{ name: 'NOTION_TOKEN', secretLiteral: true }] });
+    expect(connectorServers([pending], CLAUDE, allowedEverywhere)).toEqual([]);
+  });
+
+  it('leaves out a connector that names another connector’s keychain entry, and says why', () => {
+    const borrower = stdio({ env: [{ name: 'NOTION_TOKEN', secretRef: 'connector:c2:Authorization' }] });
+    expect(connectorServers([borrower, http()], CLAUDE, allowing('c1', 'c2'))).toEqual([
+      expect.objectContaining({ name: 'linear' }),
+    ]);
+    expect(connectorProblems(borrower)).toContain('secret-ref-foreign');
+  });
+});

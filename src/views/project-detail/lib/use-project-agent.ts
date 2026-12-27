@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { useTranslations } from "use-intl";
 
-import { nextRequestNonce, useRequestGivenBack, useVaultAgentRuntime, type VaultAgentRuntime } from "@/widgets/acp-chat-panel";
+import { nextRequestNonce, useRequestGivenBack, useVaultAgentRuntime, type VaultAgentRuntime } from "@/widgets/agent-talk-panel";
 
 export type ProjectAgentRuntime = VaultAgentRuntime;
 

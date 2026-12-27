@@ -69,7 +69,7 @@ export function lineKind(line: TurnRunLine): MoruState['line']['kind'] {
 /** What an agent's turn is doing now, in the words its conversation uses. */
 export function useTurnLineText(marks: WorkRunMarks): (line: TurnRunLine) => ReactNode {
   const t = useTranslations('workCard.turn');
-  const tChat = useTranslations('acpChat');
+  const tChat = useTranslations('agentTalk');
   return (line) => {
     switch (line.kind) {
       case 'connecting':
@@ -98,7 +98,7 @@ export function useTurnLineText(marks: WorkRunMarks): (line: TurnRunLine) => Rea
 export function useTurnRunCopy(run: TurnRun, elapsed: string | null, waited: string | null, marks: WorkRunMarks): TurnRunCopy {
   const t = useTranslations('workCard.turn');
   const tLibrary = useTranslations('library');
-  const tChat = useTranslations('acpChat');
+  const tChat = useTranslations('agentTalk');
   const tUnknowns = useTranslations('unknowns');
   const tOrganization = useTranslations('organization');
   const agent = run.agent;

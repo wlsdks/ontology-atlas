@@ -170,7 +170,7 @@ test.describe("source role request", () => {
   test("a folder with no code locations hands the request to the ready in-app agent, from the panel and from full detail", async ({ page }) => {
     await installDesktopRailRuntime(page, vault, { fast: [RUNTIME], probed: [RUNTIME] }, { replaceFixture: true });
     await openProjectPanel(page);
-    const composer = page.getByTestId("acp-chat-panel").getByRole("textbox");
+    const composer = page.getByTestId("agent-talk-panel").getByRole("textbox");
 
     await page.getByTestId("map-project-source-action").click();
     await expect(composer).toHaveValue(REQUEST_PATTERN);
@@ -182,7 +182,7 @@ test.describe("source role request", () => {
       // The chat stands over the project's panel: close it, emptied, as a person would.
       await composer.fill("");
       await page.getByTestId("analysis-workbench-close").click();
-      await expect(page.getByTestId("acp-chat-panel")).toBeHidden();
+      await expect(page.getByTestId("agent-talk-panel")).toBeHidden();
       await page.getByRole("button", { name: "Details", exact: true }).click();
       const fullDetail = page.getByTestId("full-detail");
       await fullDetail.getByRole("button", { name: "Ask the agent", exact: true }).click();

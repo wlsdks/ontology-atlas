@@ -1,6 +1,6 @@
 import type { AnswerOutcome, AnswerPassage } from '@/features/question-answer';
 import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
-import type { AnswerTurn, FolderAgents } from '@/widgets/acp-chat-panel';
+import type { AnswerTurn, FolderAgents } from '@/widgets/agent-talk-panel';
 
 import type { ForYouQuestionRow } from './for-you-row';
 

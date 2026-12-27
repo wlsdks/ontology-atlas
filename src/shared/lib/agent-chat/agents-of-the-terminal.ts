@@ -2,9 +2,9 @@ import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
 import type { SignInAnswer } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { agentAccountsLink } from '@/shared/lib/agent-accounts/tauri-agent-accounts-link';
 
-import type { AcpRuntimeStatus } from './tauri-acp';
+import type { AgentRuntimeStatus } from './agent-runtimes';
 
-type State = AcpRuntimeStatus['state'];
+type State = AgentRuntimeStatus['state'];
 
 /** What the person's own program, asked in their shell, says of a talk with it. */
 export function stateInTerminal(answer: SignInAnswer): State {
@@ -25,7 +25,7 @@ export function stateInTerminal(answer: SignInAnswer): State {
  * The terminal's account tells the state of a program with a talk. `asks` puts the question to the shell; without it
  * only what stands on the disk is told.
  */
-export async function agentsOfTheTerminal<T extends Pick<AcpRuntimeStatus, 'id' | 'state' | 'cliPath'>>(
+export async function agentsOfTheTerminal<T extends Pick<AgentRuntimeStatus, 'id' | 'state' | 'cliPath'>>(
   runtimes: readonly T[],
   { asks, isAfresh }: { asks: boolean; isAfresh: boolean },
 ): Promise<T[]> {

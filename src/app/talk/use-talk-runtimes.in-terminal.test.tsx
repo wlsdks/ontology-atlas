@@ -2,17 +2,17 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
-import { keptPanels } from '@/widgets/acp-chat-panel/model/kept-panels';
+import type { AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
+import { keptPanels } from '@/widgets/agent-talk-panel/model/kept-panels';
 
 import { useTalkRuntimes } from './use-talk-runtimes';
 
 const claude = vi.hoisted(() => ({ asked: Promise.resolve('ready') as Promise<string>, cliPath: '/x/claude' as string | null }));
-vi.mock('@/shared/lib/agent-chat/tauri-acp', async (original) => ({
-  ...await original<typeof import('@/shared/lib/agent-chat/tauri-acp')>(),
-  detectAcpRuntimes: async (options?: { probeLogin?: boolean }): Promise<Partial<AcpRuntimeStatus>[]> => [{
+vi.mock('@/shared/lib/agent-chat/agent-runtimes', async (original) => ({
+  ...await original<typeof import('@/shared/lib/agent-chat/agent-runtimes')>(),
+  detectAgentRuntimes: async (options?: { probeLogin?: boolean }): Promise<Partial<AgentRuntimeStatus>[]> => [{
     id: 'claude-acp', label: 'Claude Code', verified: true, cliPath: claude.cliPath,
-    state: (options?.probeLogin ? await claude.asked : claude.cliPath ? 'login-unknown' : 'cli-missing') as AcpRuntimeStatus['state'],
+    state: (options?.probeLogin ? await claude.asked : claude.cliPath ? 'login-unknown' : 'cli-missing') as AgentRuntimeStatus['state'],
   }, { id: 'codex-acp', label: 'Codex', verified: true, state: 'ready', cliPath: '/x/codex' }],
 }));
 
@@ -22,9 +22,9 @@ beforeEach(() => {
 });
 
 async function openTalk() {
-  const talk = renderHook(() => useTalkRuntimes({ setAcpChatOpen: () => undefined, vaultRoot: '/vault', visits: 1, isOnShow: true }));
+  const talk = renderHook(() => useTalkRuntimes({ setTalkPanelOpen: () => undefined, vaultRoot: '/vault', visits: 1, isOnShow: true }));
   await act(async () => undefined);
-  return () => talk.result.current.acpRuntime?.id;
+  return () => talk.result.current.agentRuntime?.id;
 }
 
 it.each(['ready', 'login-unknown'])('is with Claude Code from the first look, and stays once it was asked (%s)', async (state) => {

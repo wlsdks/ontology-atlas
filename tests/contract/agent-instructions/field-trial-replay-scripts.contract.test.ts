@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { vaultHandoffPrompt } from '@/features/acp-session/model/runtime-wiring/vault-handoff-prompt';
+import { vaultHandoffPrompt } from '@/features/agent-talk/model/runtime-wiring/vault-handoff-prompt';
 import { readSkillProcedure } from '../../helpers/read-skill-procedure';
 
 /**

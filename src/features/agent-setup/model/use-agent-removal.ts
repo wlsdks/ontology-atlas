@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { announceAcpRuntimesChanged, onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import { announceAgentRuntimesChanged, onAgentRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 import { clearingErrorOf, isRefusal } from './clearing-error';
@@ -31,7 +31,7 @@ export function useAgentRemoval(runtimeId: string) {
   }, [runtimeId]);
   useEffect(() => {
     void read();
-    const stop = onAcpRuntimesChanged(() => void read());
+    const stop = onAgentRuntimesChanged(() => void read());
     return () => {
       stop();
       lastRead.current += 1;
@@ -53,7 +53,7 @@ export function useAgentRemoval(runtimeId: string) {
       setRemoveError(runtimeId, { ...why, signInWent: holdsSignIn });
     }
     // Every screen looks again for what is here, this one with them.
-    if (!isRefused) announceAcpRuntimesChanged();
+    if (!isRefused) announceAgentRuntimesChanged();
     setRemoving(false);
   };
 

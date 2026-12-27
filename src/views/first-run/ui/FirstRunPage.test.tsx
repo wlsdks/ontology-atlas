@@ -52,13 +52,13 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => tau
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => tauriFsMocks);
 
 const agentMocks = vi.hoisted(() => ({
-  detectAcpRuntimes: vi.fn(async (_options?: { probeLogin?: boolean }) => [] as unknown[]),
+  detectAgentRuntimes: vi.fn(async (_options?: { probeLogin?: boolean }) => [] as unknown[]),
   requestAgentChat: vi.fn(() => false),
   queueAgentChatIntent: vi.fn(),
 }));
 
-vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
-  detectAcpRuntimes: agentMocks.detectAcpRuntimes,
+vi.mock('@/shared/lib/agent-chat/agent-runtimes', () => ({
+  detectAgentRuntimes: agentMocks.detectAgentRuntimes,
 }));
 
 vi.mock('@/shared/lib/agent-chat/agent-chat-intent', () => ({
@@ -66,7 +66,7 @@ vi.mock('@/shared/lib/agent-chat/agent-chat-intent', () => ({
   queueAgentChatIntent: agentMocks.queueAgentChatIntent,
 }));
 
-vi.mock('@/features/acp-session', () => ({ hasTalk: () => true }));
+vi.mock('@/features/agent-talk', () => ({ hasTalk: () => true }));
 
 const toastMocks = vi.hoisted(() => ({
   show: vi.fn(),
@@ -170,7 +170,7 @@ describe('FirstRunPage', () => {
     tauriFsMocks.pickTauriVaultDirectory.mockResolvedValue(null);
     tauriFsMocks.tauriVaultPathExists.mockResolvedValue(true);
     tauriFsMocks.getTauriVaultRootPath.mockReturnValue(null);
-    agentMocks.detectAcpRuntimes.mockResolvedValue([]);
+    agentMocks.detectAgentRuntimes.mockResolvedValue([]);
   });
 
   describe('starting from a code project', () => {
@@ -207,7 +207,7 @@ describe('FirstRunPage', () => {
     it('asks a ready coding agent for a first draft of the project', async () => {
       pickProject('/Users/me/dev/shop');
       // Without a login check the app reports a signed-in agent as unknown, never as ready.
-      agentMocks.detectAcpRuntimes.mockImplementation(async (options?: { probeLogin?: boolean }) => [
+      agentMocks.detectAgentRuntimes.mockImplementation(async (options?: { probeLogin?: boolean }) => [
         { id: 'claude-acp', label: 'Claude Agent', state: options?.probeLogin ? 'ready' : 'login-unknown', verified: true },
       ]);
       mocks.vault.openRecent = vi.fn(async () => ({ opened: true, starterWritten: 0, starterError: null }));

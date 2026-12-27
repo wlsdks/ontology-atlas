@@ -2,7 +2,7 @@ import { memo, useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { spelledOut } from '@/features/acp-session';
+import { spelledOut } from '@/features/agent-talk';
 import { cn } from '@/shared/lib/cn';
 
 import { aboutStep, actOf, cameTo, type StepLine, type StepsOfKind } from '../../../model/talk/talk-rows';

@@ -113,7 +113,7 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
 }) {
   const t = useTranslations('automations.recheck');
   const close = useTranslations('automations');
-  const tFailure = useTranslations('acpChat.trouble');
+  const tFailure = useTranslations('agentTalk.trouble');
   const gitHold = useGitHoldSentence();
   const locale = useLocale();
   const vault = useLocalVaultState('manifest');

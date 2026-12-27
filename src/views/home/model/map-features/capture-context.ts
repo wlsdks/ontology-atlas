@@ -1,5 +1,5 @@
 import type { VaultDoc } from '@/entities/docs-vault';
-import type { AnalysisCaptureContext } from '@/features/acp-session';
+import type { AnalysisCaptureContext } from '@/features/agent-talk';
 
 import type { QuestionBasis } from './panel-questions';
 

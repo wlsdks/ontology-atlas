@@ -102,7 +102,7 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
  */
 function Answers({ row, requests }: { row: ForYouAskRow; requests: RequestAnswers }) {
   const t = useTranslations('forYou');
-  const card = useTranslations('acpChat.permission');
+  const card = useTranslations('agentTalk.permission');
   const id = useId();
   const does = consequenceKeyOf(row);
   const answers = [

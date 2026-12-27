@@ -202,7 +202,7 @@ for (const undoRefused of [false, true]) {
     await expect.poll(async () => (await marks(page)).discs['capability:billing-2']?.rim).toBe(TEAL);
 
     await turn.harness.answer(page, 'Done.');
-    await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+    await expect(page.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready');
     // The changes are listed once the turn's record closed; a turn without undo closes as it gets ready.
     if (!undoRefused) await expect(page.getByTestId('agent-undo-request-button')).toBeVisible();
     await turn.harness.writeFiles(page, { 'capabilities/orders-9.md': `${files['capabilities/orders-9.md']}\nBy hand.\n` });

@@ -26,7 +26,7 @@ function startPage({ answering, open }: { answering: 'anthropic' | null; open: b
   openDock.mockReset();
   const props = {
     vault: { manifest: null, handle: { name: 'shop' } }, placeRoot: '/work/shop/atlas', firstMapRun: null, agentOpeningRequest: null,
-    acpRuntime: null, acpRuntimesPending: false, inAppTurnRunning: false, onCreateByHand: () => undefined, onChooseFolder: () => undefined,
+    agentRuntime: null, agentRuntimesPending: false, inAppTurnRunning: false, onCreateByHand: () => undefined, onChooseFolder: () => undefined,
     orchestration: { analyzePrompt: 'Build', agentChatUsesRuntime: true, sendAnalyzeToAgent: () => undefined, openVaultAgent: openDock, agentDockOpen: open, hasEntered: open, directProvider: answering },
   } as unknown as ComponentProps<typeof MapStartSurface>;
   render(<IntlProvider locale="en" messages={en}><MapStartSurface {...props} /></IntlProvider>);

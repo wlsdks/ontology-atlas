@@ -1,5 +1,5 @@
 import { useTurnStage, useWaitsStage, useWorkRunSnapshot } from '@/features/work-run';
-import type { AnswerTurn } from '@/widgets/acp-chat-panel';
+import type { AnswerTurn } from '@/widgets/agent-talk-panel';
 
 import { asksQuestion } from './for-you-row';
 

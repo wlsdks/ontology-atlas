@@ -147,7 +147,7 @@ A matching hash
 means the cited source bytes agree with the page's receipt; it does not verify
 the sentence. Results from an older folder listing stay under a line saying the
 folder changed, and the report action waits for a new search. The source units are cached only in memory for the current folder and
-inventoried file version. An ACP Ask passes these as untrusted leads and asks
+inventoried file version. An agent Ask passes these as untrusted leads and asks
 the agent to re-read originals and cite its answer; that turn disables automatic
 Wiki approval, while the existing permission path still governs unexpected
 writes. Jev remains optional in the installed app: a current cited claim opens
@@ -168,13 +168,13 @@ sends that agent nothing: a message names the question that did not finish. A
 refresh of a saved answer also says that it did not finish. The rule for every
 screen is in [Agent panel](../map/agent-panel.md).
 
-**Report and document (2026-09-27).** One explicit ACP action turns the current
+**Report and document (2026-09-27).** One explicit agent action turns the current
 question into a report request: answer, cited originals, disagreements or
 changed claims, and unknowns. The report stands under the field and above the
 leads, which keep their place under the head "Passages the search found", with an
 unreviewed draft label.
 Zero local word matches do not assert that a differently worded original lacks
-the answer; ACP can re-read the folder on request. A citation in the report is the one the Wiki
+the answer; the agent can re-read the folder on request. A citation in the report is the one the Wiki
 reader draws, after its sentence and with the same popover; a report has no original of its own, so
 each names its file. A file that is not listed is marked as the reader marks it, and a citation with
 an address that names no place, or with a second `#`, stays inert, as the export treats it. A link to
@@ -818,7 +818,7 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   gets that one name, never `(2)`, so a stopped bring finishes next time. Atlas parses no link into an
   edge: the notes are raw sources, and Compile's brief gains a paragraph on how Obsidian
   links read when a waiting source sits under `sources/obsidian/`.
-- **Compile** — starts one in-app ACP turn whose brief embeds `wiki/_template.md`
+- **Compile** — starts one in-app agent turn whose brief embeds `wiki/_template.md`
   verbatim and names `wiki-validate` as the acceptance test. The batch is hashed at the press,
   so the brief carries each digest a page must record, and it asks for no shell command: a
   command waits for the person, and the names, digests, time and page list are all in the
@@ -846,10 +846,10 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   source-specific limits. Personal notes remain attributed and verbatim; retained
   answers still require their separate refresh/revision action. These are instructions
   to the agent, not a semantic validator or a filesystem protection guarantee.
-  The ACP brief supplies the measured Compile click time for `compiled_at`, so the
+  The agent brief supplies the measured Compile click time for `compiled_at`, so the
   agent receives a concrete value to copy without querying a shell or inferring a
   date. This is request-time guidance, not an app-attested completion receipt.
-- **Check the wiki** — starts one report-only ACP turn over `wiki/` for what
+- **Check the wiki** — starts one report-only agent turn over `wiki/` for what
   `wiki-validate` cannot decide: two pages disagreeing, a claim a later page replaced,
   two pages that share a topic or a source without linking, and a name on three or
   more pages with no page of its own, which the brief labels an ontology node
@@ -938,7 +938,7 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   one waiting source per turn to leave room for reading and revising its affected pages.
   A source can have a current write-up while another citing page still needs review:
   changed and unmeasured hashes on any citing page keep that source in the Compile queue,
-  and both the ACP brief and local prompt name the exact pages to recheck. Hashes pending
+  and both the agent brief and local prompt name the exact pages to recheck. Hashes pending
   measurement do not create speculative revision work. Unfinished pages stay queued;
   arrival order alone never establishes which conflicting claim is current.
   The button goes live only for a loopback
@@ -952,7 +952,7 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
 - **Which brain runs is chosen, not ranked** (owner, 2026-09-06, second pass).
   The Compile request names the selected runner as writer. Local requests use their
   bounded readable target list and three-tool proposal workflow, with paragraph
-  citations and metadata supplied by Atlas. ACP requests retain their source
+  citations and metadata supplied by Atlas. Agent requests retain their source
   readers and Markdown template, while saving follows the selected write mode
   and runtime permissions. Chronology, unresolved gaps, personal notes and
   retained-answer rules are shared across both paths.

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), message: vi.fn(), info: vi.fn(), warning: vi.fn() }, Toaster: () => null }));
 import messages from '../../../../messages/en.json';
 import type { AnalysisRun } from '@/entities/analysis-record';
-import type { AnalysisSaveState } from '@/features/acp-session';
+import type { AnalysisSaveState } from '@/features/agent-talk';
 
 const archive = vi.hoisted(() => ({ append: vi.fn() }));
 vi.mock('@/entities/analysis-record', async (original) => ({ ...await original<object>(), appendAnalysisRecord: archive.append, analysisArchiveWritable: () => true }));
@@ -115,7 +115,7 @@ describe('map dock conversation frame', () => {
     fireEvent.click(screen.getByRole('button', { name: messages.analysisWorkbench.retrySave }));
     const failure = await screen.findByTestId('analysis-workbench-error');
     expect(screen.getByRole('alert')).toHaveTextContent(messages.analysisWorkbench.save.error);
-    fireEvent.click(within(failure).getByRole('button', { name: messages.acpChat.trouble.details }));
+    fireEvent.click(within(failure).getByRole('button', { name: messages.agentTalk.trouble.details }));
     expect(await within(failure).findByText('permission revoked')).toBeVisible();
   });
   it('offers no retry for a record whose turn left its folder, only the export', () => {
