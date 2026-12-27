@@ -402,7 +402,8 @@
       "goOn": "Go on here anyway"
     },
     "talkOpen": {
-      "title": "{program} did not start"
+      "title": "{program} did not start",
+      "door": "Open Agent setup"
     },
     "wordsBack": "Your message is back in the box.",
     "talkLost": {

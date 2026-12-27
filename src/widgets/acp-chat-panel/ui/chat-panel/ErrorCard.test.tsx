@@ -7,6 +7,7 @@ import type { ChatT } from './chat-panel-props';
 import { ErrorCard } from './ErrorCard';
 import { ProgramOfPanel } from './talk/program-context';
 
+vi.mock('@/shared/ui/routing/link', () => ({ Link: ({ children, to, params: _params, search, ...rest }: { children: React.ReactNode; to: string; params?: unknown; search?: { mcp?: string } }) => <a href={`${to}${search?.mcp ?? ''}`} {...rest}>{children}</a> }));
 vi.mock('use-intl', () => ({ useTranslations: () => Object.assign((key: string) => key, { has: () => false }) }));
 
 afterEach(cleanup);
@@ -36,4 +37,17 @@ it('offers a new chat in place of a retry where the program cannot go on', () =>
   expect(screen.getByTestId('acp-chat-error-new')).toBeInTheDocument();
   expect(screen.queryByTestId('acp-chat-error-retry')).toBeNull();
   expect(screen.queryByTestId('talk-box-open-terminal')).toBeNull();
+});
+
+it.each([
+  ['not-begun-no-program', '/$locale/agents/'],
+  ['talk-open-connector-secret-missing', '/$locale/agents/connectors'],
+])('links to where Agents mends %s', (why, href) => {
+  renderCard(`talk-open:${why}`);
+  expect(screen.getByTestId('acp-chat-error-agents')).toHaveAttribute('href', href);
+});
+
+it('has no link for a failure that Agents cannot mend', () => {
+  renderCard('talk-open:talk-open-too-long');
+  expect(screen.queryByTestId('acp-chat-error-agents')).toBeNull();
 });

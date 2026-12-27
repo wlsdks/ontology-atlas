@@ -402,7 +402,8 @@
       "goOn": "그래도 여기서 이어 가기"
     },
     "talkOpen": {
-      "title": "{program}를 시작하지 못했어요"
+      "title": "{program}를 시작하지 못했어요",
+      "door": "에이전트 설정 열기"
     },
     "wordsBack": "메시지는 입력창에 다시 넣었어요.",
     "talkLost": {

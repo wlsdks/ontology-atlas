@@ -402,7 +402,8 @@
       "goOn": "仍在这里继续"
     },
     "talkOpen": {
-      "title": "{program} 没有启动"
+      "title": "{program} 没有启动",
+      "door": "打开智能体设置"
     },
     "wordsBack": "消息已放回输入框。",
     "talkLost": {
