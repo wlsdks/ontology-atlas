@@ -164,13 +164,14 @@ test.describe("Monitor's states", () => {
     await expect(page.getByTestId("work-status-cleanup")).toHaveCount(0);
   });
 
-  test("Windows: opens on Worktrees, and the other tabs say what is not read", async ({ page }) => {
+  test("Windows: opens on the tasks, Worktrees is whole, and Timeline and Resources say what is not read", async ({ page }) => {
     const { rows } = monitorFour(Date.now());
     await openFour(page, { agentProcessesRead: NO_SOURCE, load: NO_SOURCE, pulse: null });
-    await expect(tab(page, "worktrees")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("work-new-task").getByTestId("work-box-text")).toBeVisible();
+    await openView(page, "worktrees");
     await expect(page.getByTestId("worktree-line")).toHaveCount(rows.length);
     await expect(vitals(page)).toHaveText("CPU not readMemory not readPorts not read");
-    for (const key of ["sessions", "timeline", "resources"]) {
+    for (const key of ["timeline", "resources"]) {
       await tab(page, key).click();
       await expect(page.getByTestId("monitor-platform")).toContainText("On Windows, Atlas reads worktrees only");
     }
