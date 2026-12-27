@@ -121,8 +121,8 @@ test.describe("the agent panel draws a recorded turn", () => {
         await installAgentTurnPlayer(page, { streams: [turn.events], holdBeforeSeq: scenario.holdBeforeSeq, askBeforeEveryWrite: scenario.askBeforeEveryWrite });
         await openConceptOnMap(page, CODE_CONCEPTS.current, locale);
         await page.getByTestId("map-detail-panel-action-ask-agent").click();
-        await expect(page.getByTestId("vault-agent-panel").getByTestId("talk-head-sentence")).toContainText("api.anthropic.com");
         await page.getByTestId("agent-scope-accept").click();
+        await expect(page.getByTestId("vault-agent-panel").getByTestId("talk-sentence")).toContainText("api.anthropic.com");
         await page.getByTestId("vault-agent-input").fill(turn.question);
         await page.getByTestId("vault-agent-input").press("Enter");
 

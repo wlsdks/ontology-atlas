@@ -4,9 +4,8 @@ import { describe, expect, it } from 'vitest';
 import type { McpServerLaunch } from '@/shared/config';
 
 import listed from '../../../../../src-tauri/crates/agent-setup/src/listed-agents.json';
-import { readAcpRust } from '../../../../../tests/helpers/read-acp-rust';
 
-import { runtimeCarriesConnectors, runtimeOwnsWriteGate } from './runtime-gate';
+import { hasTalk, runtimeCarriesConnectors, runtimeOwnsWriteGate } from './runtime-gate';
 import { vaultMcpServers } from './vault-mcp-server';
 
 const LAUNCH = {
@@ -22,7 +21,7 @@ function envOf(servers: ReturnType<typeof vaultMcpServers>) {
 
 /**
  * The rule these tests hold: **one session, one checkpoint, held by whoever can
- * actually hold it.** A runtime whose own isolated configuration produces the
+ * actually hold it.** A runtime whose own settings produce the
  * permission request keeps the gate; every other runtime — including one nobody has
  * measured yet — gets the server-side gate instead, because the measured failure was
  * an Atlas MCP write reaching disk with no request at all.
@@ -58,24 +57,9 @@ describe('who holds the write checkpoint', () => {
     expect(env.OATLAS_WRITE_CONSENT).toBe('on');
   });
 
-  /**
-   * Isolation and gate ownership differ: a runtime may be isolated without owning the gate,
-   * but must never own the gate without being isolated.
-   */
-  it('never claims gate ownership for a runtime the app does not isolate', () => {
-    const rust = readAcpRust(process.cwd());
-    const block = rust.slice(rust.indexOf('ISOLATION: &[IsolationSpec]'));
-    const isolated = [...block.slice(0, block.indexOf('];')).matchAll(/id:\s*"([^"]+)"/g)].map(
-      (m) => m[1],
-    );
-    expect(isolated.length, 'the Rust isolation table must not be empty').toBeGreaterThan(0);
-    const agents = listed.agents.map((agent) => agent.id);
-    expect(agents).toEqual(expect.arrayContaining(isolated));
-    expect(agents.filter(runtimeOwnsWriteGate).length, 'no listed runtime owns the gate').toBeGreaterThan(0);
-    for (const id of [...agents, 'unknown-agent']) {
-      if (runtimeOwnsWriteGate(id) || runtimeCarriesConnectors(id)) {
-        expect(isolated, `${id} is trusted to ask, but Rust does not isolate it`).toContain(id);
-      }
-    }
+  it('trusts no listed program to ask but the two a chat opens with', () => {
+    const listedIds = listed.agents.map((agent) => agent.id);
+    expect(listedIds.filter(runtimeOwnsWriteGate)).toEqual(['claude-acp']);
+    expect(listedIds.filter((id) => runtimeCarriesConnectors(id) && !hasTalk(id))).toEqual([]);
   });
 });

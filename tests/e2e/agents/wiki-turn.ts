@@ -96,7 +96,7 @@ export async function openWikiTurn(page: Page, options: { locale?: string; width
   await seedFirstRunSeen(page);
   await installUndoStore(page);
   const harness = await installLibraryWorkHarness(page, {
-    writeMode: 'auto', askBeforeEveryWrite: false, placed: 'in-vault',
+    writeMode: 'auto', askBeforeEveryWrite: false,
   });
   await openFolderFromFirstRun(page, locale);
   await page.goto(`/${locale}/library/?guides=off&e2e=1`);

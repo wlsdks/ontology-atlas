@@ -3,6 +3,15 @@ export interface SeatedRequest {
   lead: string;
   detail: string | null;
   full: string;
+  /** Nobody could answer it as it was put here, so it stays until it is sent or removed, whatever screen comes. */
+  isKept?: boolean;
+}
+
+/** A request handed to a message box from outside, which takes it once by its `nonce`. */
+export interface PreparedRequest {
+  text: string;
+  nonce: number;
+  isKept?: boolean;
 }
 
 /** A message box: what it holds, the app's request in it, and the person's own words set aside for that. */
@@ -31,9 +40,14 @@ function wordsAddedTo(lead: string, draft: string): string {
   return own.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-/** The person's words in and beside the box: all of it that may outlive its screen. */
+/** The person's words in and beside the box. */
 export function ownWords({ draft, request, aside }: MessageBox): string {
   return request ? together(aside, wordsAddedTo(request.lead, draft)) : draft;
+}
+
+/** What of the box outlives its screen: the person's words, and a request that is kept. */
+export function outlivesScreen(box: MessageBox): MessageBox {
+  return box.request?.isKept ? box : { ...EMPTY_BOX, draft: ownWords(box) };
 }
 
 /** Puts an app's request in the box and sets the person's own words aside; one already there stays as they left it. */

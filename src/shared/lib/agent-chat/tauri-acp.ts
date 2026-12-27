@@ -21,7 +21,6 @@ export interface AcpRuntimeStatus {
    * guessed from the name is worse than greyscale (`null`).
    */
   brandInk: string | null;
-  launchKind: 'npx' | 'uvx' | 'binary';
   /**
    * `cli-unknown` and `login-unknown` mean not verified; never report them as `ready`. Each state
    * implies a different next action.
@@ -36,13 +35,6 @@ export interface AcpRuntimeStatus {
     | 'uvx-missing'
     | 'binary-missing';
   cliPath: string | null;
-  adapterPath: string | null;
-  adapterPackage: string | null;
-  /**
-   * False means no app-owned permission checkpoint: the tool's own configuration applies and a
-   * session mode cannot guard MCP writes, so only isolated runtimes open in-app chat.
-   */
-  isolated: boolean;
   /** The app can install it into its own folder after showing the pinned command. */
   installable: boolean;
   /** Past chats with it are here, so a missing sign-in is asked for in the chat and not in the setup. */

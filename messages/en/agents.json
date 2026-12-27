@@ -230,12 +230,10 @@
     "copyCommandName": "Copy command: {command}",
     "details": "Details",
     "facts": {
-      "adapter": "Connector",
       "license": "License",
       "proprietary": "Proprietary",
       "verified": "Verified in Atlas",
       "notFound": "Not found on this computer",
-      "none": "None",
       "program": "Program"
     },
     "waiting": "Finish signing in in your browser.",

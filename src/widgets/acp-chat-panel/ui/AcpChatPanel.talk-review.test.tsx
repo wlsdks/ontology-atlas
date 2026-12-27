@@ -11,7 +11,10 @@ import type { StandinTalk } from '@/tests/helpers/standin-talk';
 
 import type { AcpOntologyRelationPreview } from './chat-panel/chat-panel-props';
 
-afterEach(resetPanel);
+afterEach(async () => {
+  vi.useRealTimers();
+  await resetPanel();
+});
 
 /** Asks for a write of the map, whose step stands in the thread. */
 const asksFor = (talk: StandinTalk, id: string, tool: string, given: Record<string, unknown>) => inTalk(() => {
@@ -38,9 +41,12 @@ describe('a relation the agent proposes', () => {
     const { talk, last } = await proposing();
     await asksFor(talk, 'a', 'add_relation', RELATION);
     await waitFor(() => expect(last()).toEqual({ ...line, phase: 'draft' }));
-    await allow();
-    await waitFor(() => expect(last()).toEqual({ ...line, phase: 'committing' }));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await inTalk(() => fireEvent.click(screen.getByTestId('acp-permission-allow')));
+    expect(last()).toEqual({ ...line, phase: 'committing' });
     expect(talk.did.answers, 'a quick write would end before the line turned solid').toEqual([]);
+    await inTalk(() => vi.runOnlyPendingTimers());
+    vi.useRealTimers();
     await waitFor(() => expect(talk.answersTo('a')).toEqual(['allow-once']));
     await inTalk(() => talk.add('other', did({ tool: 'Read', does: 'read', files: ['a.md'] })));
     expect(last()?.phase).toBe('committing');
@@ -169,14 +175,17 @@ describe('a proposed write', () => {
   });
 });
 
-it('says of an answer that was stopped in the middle that it was, right under it, also once the next one began', async () => {
+it('says of an answer that was stopped in the middle that it was, right under it and as quietly once the next one began', async () => {
   const { claude, talk } = await working('Read the wiki');
   await inTalk(() => talk.add('w', saidOf('Reading…')));
   fireEvent.click(screen.getByTestId('acp-chat-stop'));
   await stands('ready');
-  expect(screen.getByTestId('acp-turn-stopped')).toHaveTextContent('stoppedMidway');
+  const live = screen.getByTestId('acp-turn-stopped');
+  expect(live).toHaveTextContent('stoppedMidway');
   await say(claude, 'Go on');
   expect(screen.queryByTestId('acp-turn-stopped')).toBeNull();
+  const kept = document.querySelector('[data-notice="turn-stopped"]')!;
+  expect([...kept.classList].filter((name) => !live.classList.contains(name))).toEqual([]);
   const told = [...document.querySelectorAll('[data-acp-entry]')].map((entry) => entry.textContent ?? '');
   expect(told.findIndex((text) => text.includes('stoppedMidway'))).toBe(told.findIndex((text) => text.includes('Go on')) - 1);
 });

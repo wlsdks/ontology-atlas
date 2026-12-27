@@ -38,7 +38,7 @@ async function show(calls: Parameters<typeof scriptedAgentAccounts>[0] = {}, cod
   link.now = scriptedAgentAccounts({ list: listOf(home, { ...work, usage: used(43, 12) }), whoIsSignedIn: who({ computer: atHome }), ...calls });
   const claude = {
     id: 'claude-acp', label: 'Claude Agent', description: '', website: null, license: null, verified: true, icon: null, brandInk: null,
-    launchKind: 'npx', state: 'ready', cliPath: '/usr/local/bin/claude', adapterPath: null, adapterPackage: null, isolated: true, installable: false,
+    state: 'ready', cliPath: '/usr/local/bin/claude', installable: false,
   } as unknown as AcpRuntimeStatus;
   const agents = codex === null ? [claude] : [claude, { ...claude, id: 'codex-acp', label: 'Codex', state: codex, cliPath: '/usr/local/bin/codex' }];
   await renderInAppRouter(

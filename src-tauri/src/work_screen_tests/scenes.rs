@@ -7,14 +7,15 @@ use std::time::Duration;
 
 use act_door::{CatalogueBuilder, Door, Turns};
 use machine_calls::process_key::ProcessKey;
-use machine_calls::scripted::{ScriptedProcesses, ScriptedUse};
+use machine_calls::processes::ProcessRecord;
+use machine_calls::scripted::{Scripted, ScriptedProcesses, ScriptedUse};
 use serde_json::{Value, json};
 #[cfg(target_os = "macos")]
 use tauri::Manager;
 use tauri::test::MockRuntime;
 use tokio::runtime::Builder;
 
-use super::{PERSON, app, git, process, repository_in};
+use super::{app, git, repository_in};
 use crate::act_crash_tests::Scene;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
@@ -24,8 +25,22 @@ use crate::work_status::{self, Owners, SignalSender, Stops};
 use test_acts::Acts;
 
 pub(super) const REMOVAL: &str = "work_status_cleanup";
+const PERSON: u32 = 501;
 #[cfg(target_os = "macos")]
 const HOUR: Duration = Duration::from_hours(1);
+
+fn process(key: ProcessKey, parent: u32, name: &str, folder: &Path) -> Scripted {
+    Scripted {
+        record: ProcessRecord {
+            key,
+            parent,
+            uid: PERSON,
+            name: name.into(),
+        },
+        executable: Some(format!("/opt/{name}").into()),
+        working_folder: Some(folder.to_path_buf()),
+    }
+}
 
 /// A repository whose branch `feat/one` is merged and pushed, and still stands in a worktree.
 pub(super) struct Merged {

@@ -9,7 +9,7 @@ use std::collections::HashSet;
 use std::fmt::Write;
 use std::path::Path;
 
-use agent_programs::{ModeNews, OpensIn, PROGRAMS, Program, RunningTurn, SignsIn};
+use agent_programs::{ModeNews, OpensIn, PROGRAMS, Program, RunningTurn};
 use serde_json::{Value, json};
 
 const GENERATED: &str = "src/shared/contract/agent-programs.ts";
@@ -18,10 +18,7 @@ const COMMAND: &str = "ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tau
 /// The part and the case, for each promise a program's file breaks.
 fn broken(program: &Program) -> Vec<&'static str> {
     let is_held_by_its_mode = program.opens_in == OpensIn::AskingMode;
-    let terminal = match program.signs_in {
-        SignsIn::InAtlas => program.command,
-        SignsIn::InATerminal(command) => command,
-    };
+    let sign_in = program.sign_in_command.unwrap_or(program.command);
     let mut broken = Vec::new();
     let mut holds = |is_kept: bool, case| {
         if !is_kept {
@@ -33,7 +30,7 @@ fn broken(program: &Program) -> Vec<&'static str> {
         "conversation: neither its settings nor its mode make it ask",
     );
     holds(
-        terminal.split(' ').next() == Some(program.command),
+        sign_in.split(' ').next() == Some(program.command),
         "sign-in: it signs in by another program",
     );
     holds(
@@ -72,11 +69,7 @@ fn row(program: &Program) -> Value {
         "name": program.name,
         "provider": program.provider,
         "command": program.command,
-        "signsInApp": program.signs_in == SignsIn::InAtlas,
-        "signInCommand": match program.signs_in {
-            SignsIn::InAtlas => None,
-            SignsIn::InATerminal(command) => Some(command),
-        },
+        "signInCommand": program.sign_in_command,
         "settingsMakeItAsk": program.settings_make_it_ask,
         "readsServersFrom": program.reads_servers_from,
         "askingMode": program.asking_mode,

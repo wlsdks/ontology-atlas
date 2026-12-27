@@ -1,19 +1,14 @@
 //! Lines of a program's output, held up to a bound: a program that never writes a newline cannot
 //! grow the memory of the app, and a line that is too long never comes back as half a line.
 
-use tokio::io::{AsyncBufRead, AsyncBufReadExt};
-
-/// Generous because adapters may send a whole file in one line.
-pub const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
-
 #[derive(Debug, PartialEq, Eq)]
-pub enum Line {
+pub(crate) enum Line {
     /// Without its line end, `\r\n` included.
     Whole(Vec<u8>),
     TooLong,
 }
 
-pub struct BoundedLine {
+pub(crate) struct BoundedLine {
     max: usize,
     held: Vec<u8>,
     /// Every byte of the line so far; nothing is held once this passes `max`.
@@ -21,7 +16,7 @@ pub struct BoundedLine {
 }
 
 impl BoundedLine {
-    pub fn new(max: usize) -> Self {
+    pub(crate) fn new(max: usize) -> Self {
         Self {
             max,
             held: Vec::new(),
@@ -83,25 +78,6 @@ impl BoundedLine {
             }
         }
     }
-
-    /// [`Self::read`] for a pipe no thread waits on. What it holds of a line outlives a wait that
-    /// is given up.
-    pub async fn read_async(
-        &mut self,
-        reader: &mut (impl AsyncBufRead + Unpin),
-    ) -> std::io::Result<Option<Line>> {
-        loop {
-            let available = reader.fill_buf().await?;
-            if available.is_empty() {
-                return Ok(self.last());
-            }
-            let (consumed, line) = self.take(available);
-            reader.consume(consumed);
-            if line.is_some() {
-                return Ok(line);
-            }
-        }
-    }
 }
 
 #[cfg(test)]
@@ -112,21 +88,11 @@ mod tests {
         Line::Whole(text.as_bytes().to_vec())
     }
 
-    /// Every line of `output`, read through a buffer of `capacity` bytes, both ways.
+    /// Every line of `output`, read through a buffer of `capacity` bytes.
     fn lines(output: &[u8], capacity: usize, max: usize) -> Vec<Line> {
-        let mut plain = std::io::BufReader::with_capacity(capacity, output);
-        let mut waiting = tokio::io::BufReader::with_capacity(capacity, output);
-        let (mut one, mut other) = (BoundedLine::new(max), BoundedLine::new(max));
-        let mut lines = Vec::new();
-        loop {
-            let line = one.read(&mut plain).unwrap();
-            let same = tauri::async_runtime::block_on(other.read_async(&mut waiting)).unwrap();
-            assert_eq!(line, same);
-            match line {
-                Some(line) => lines.push(line),
-                None => return lines,
-            }
-        }
+        let mut reader = std::io::BufReader::with_capacity(capacity, output);
+        let mut bounded = BoundedLine::new(max);
+        std::iter::from_fn(|| bounded.read(&mut reader).unwrap()).collect()
     }
 
     #[test]

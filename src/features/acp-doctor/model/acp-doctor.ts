@@ -1,4 +1,3 @@
-import type { AcpCheck } from '@/shared/lib/agent-chat/acp-check';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 export async function agentInstallPlan(runtimeId: string): Promise<string | null> {
@@ -8,10 +7,8 @@ export async function agentInstallPlan(runtimeId: string): Promise<string | null
 }
 
 /** Touches neither global npm nor the system PATH; the version is pinned. */
-export async function installAgentCli(runtimeId: string): Promise<AcpCheck[]> {
-  const invoke = nativeInvoke();
-  if (!invoke) return [];
-  return invoke<AcpCheck[]>('acp_install_cli', { runtimeId });
+export async function installAgentCli(runtimeId: string): Promise<void> {
+  await nativeInvoke()?.('acp_install_cli', { runtimeId });
 }
 
 export async function nodeInstallPlan(): Promise<string | null> {
@@ -20,35 +17,25 @@ export async function nodeInstallPlan(): Promise<string | null> {
   return invoke<string | null>('acp_node_plan');
 }
 
-export async function installManagedNode(runtimeId: string): Promise<AcpCheck[]> {
-  const invoke = nativeInvoke();
-  if (!invoke) return [];
-  return invoke<AcpCheck[]>('acp_install_node', { runtimeId });
+export async function installManagedNode(runtimeId: string): Promise<void> {
+  await nativeInvoke()?.('acp_install_node', { runtimeId });
 }
 
 /** 1:1 with Rust's `AcpInstallProgress`. */
 export interface AcpInstallProgress {
   runtimeId: string;
-  /** `adapter` is the npx adapter fetch the chat panel's session start waits on; `setup` is the setup card's Install. */
-  job: 'node' | 'cli' | 'adapter' | 'setup';
+  job: 'node' | 'cli';
   stage:
-    | 'started'
     | 'downloading'
     | 'verifying'
     | 'extracting'
     | 'installing'
-    | 'verifying-install'
-    | 'finished'
     | 'done'
     | 'failed';
-  /** Null when unknown, and then the screen draws no percentage. For `setup`, the whole run's download bytes. */
+  /** Null when unknown, and then the screen draws no percentage. */
   received: number | null;
   total: number | null;
   note: string | null;
-  /** The setup's step, step count and step kind; null for every other job. */
-  step: number | null;
-  steps: number | null;
-  stepKind: 'node' | 'cli' | 'connector' | null;
   /** Epoch ms when this state arose, so stale state is not drawn. */
   at: number;
 }

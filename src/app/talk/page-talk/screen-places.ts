@@ -7,7 +7,7 @@ import { keepsRoute } from '@/shared/lib/navigation/nav-destination';
  * conversation of its own (the Library, a project, an organization's, Teach) or shows an agent's terminal
  * (Work) is not one, so he is not there either.
  */
-const PAGES = ['forYou', 'changes', 'git', 'architecture', 'agents'] as const satisfies readonly DestinationId[];
+const PAGES = ['forYou', 'changes', 'git', 'architecture', 'automations', 'projects', 'agents'] as const satisfies readonly DestinationId[];
 const PAGE_PATHS = [...PAGES.map((page) => screenPathOf(DESTINATION_ADDRESS[page])), screenPathOf({ to: '/$locale/docs/' })];
 const MAP_PATHS = [screenPathOf(DESTINATION_ADDRESS.map), '/'];
 

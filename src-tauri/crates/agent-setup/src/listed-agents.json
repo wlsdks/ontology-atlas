@@ -3,8 +3,8 @@
     {
       "id": "claude-acp",
       "name": "Claude Agent",
-      "description": "ACP wrapper for Anthropic's Claude",
-      "website": "https://github.com/agentclientprotocol/claude-agent-acp",
+      "description": "Anthropic's coding agent",
+      "website": "https://code.claude.com/docs",
       "license": "proprietary",
       "verified": true,
       "icon": "/acp-icons/claude-acp.svg",
@@ -13,8 +13,8 @@
     {
       "id": "codex-acp",
       "name": "Codex",
-      "description": "ACP adapter for OpenAI's coding assistant",
-      "website": "https://github.com/agentclientprotocol/codex-acp",
+      "description": "OpenAI's coding agent",
+      "website": "https://github.com/openai/codex",
       "license": "Apache-2.0",
       "verified": true,
       "icon": "/acp-icons/codex-acp.svg",
@@ -256,8 +256,7 @@
       "brandInk": null,
       "cli": null,
       "launch": {
-        "kind": "uvx",
-        "package": "fast-agent-acp==0.10.66"
+        "kind": "uvx"
       }
     },
     {
@@ -496,8 +495,7 @@
       "brandInk": null,
       "cli": null,
       "launch": {
-        "kind": "uvx",
-        "package": "minion-code@0.1.44"
+        "kind": "uvx"
       }
     },
     {

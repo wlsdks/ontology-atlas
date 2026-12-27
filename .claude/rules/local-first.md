@@ -36,7 +36,7 @@
   be turned off; a new unasked transfer needs a decision record.
 - An LLM connection (own key or local model) is opt-in, says what leaves,
   and logs each transfer locally.
-- ACP, external MCP and agents in terminals talk to their own provider; never claim
+- External MCP and agents in terminals talk to their own provider; never claim
   `.ontology-atlas/llm-audit.jsonl` covers that traffic.
 - Never send vault data without the user knowing.
 

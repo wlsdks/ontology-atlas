@@ -200,11 +200,7 @@ fn empty_download(_: &str, to: &Path, _: &AtomicBool) -> Result<(), InstallError
     std::fs::write(to, b"").map_err(|err| InstallError::writing(to, &err))
 }
 
-fn install(
-    app_data: &Path,
-    stop: &AtomicBool,
-    run: NodeRun<'_>,
-) -> Result<NodeInstall, InstallError> {
+fn install(app_data: &Path, stop: &AtomicBool, run: NodeRun<'_>) -> Result<(), InstallError> {
     install_node(
         app_data,
         &TEST_ARTIFACT,
@@ -215,9 +211,8 @@ fn install(
     )
 }
 
-/// Setup and Check connection write one folder. While one unpacks, the other waits: Stop ends that
-/// wait, and otherwise it finds what the first installed. What it found is then its own to rely
-/// on, so the first may no longer take it away.
+/// Two agents' installs write one folder. While one unpacks, the other waits: a stop ends that wait,
+/// and otherwise it finds what the first installed.
 #[test]
 fn a_second_install_waits_can_be_stopped_and_finds_the_first() {
     let folder = tempfile::tempdir().unwrap();
@@ -245,34 +240,10 @@ fn a_second_install_waits_can_be_stopped_and_finds_the_first() {
         std::thread::sleep(Duration::from_millis(50));
         assert!(!second.is_finished(), "the second did not wait");
         go.send(()).unwrap();
-        assert_eq!(first.join().unwrap(), Ok(NodeInstall::Added));
-        assert_eq!(second.join().unwrap(), Ok(NodeInstall::Found));
+        assert_eq!(first.join().unwrap(), Ok(()));
+        assert_eq!(second.join().unwrap(), Ok(()));
     });
-    undo_node_install(app_data, &TEST_ARTIFACT);
     assert!(managed_node_present_for(app_data, &TEST_ARTIFACT));
-}
-
-#[test]
-fn a_run_takes_away_the_node_it_added_unless_another_agent_uses_it() {
-    for used in [false, true] {
-        let folder = tempfile::tempdir().unwrap();
-        let app_data = folder.path();
-        let place = |_: Command| {
-            put_node(app_data);
-            Ok(())
-        };
-        let added = install(app_data, &AtomicBool::new(false), &place);
-        assert_eq!(added, Ok(NodeInstall::Added));
-        rely_on(app_data, Path::new("/usr/local/bin/npm"));
-        if used {
-            rely_on(
-                app_data,
-                &managed_node_bin_dir_for(app_data, &TEST_ARTIFACT).join("npm"),
-            );
-        }
-        undo_node_install(app_data, &TEST_ARTIFACT);
-        assert_eq!(managed_node_root(app_data).exists(), used);
-    }
 }
 
 /// A panic half-way takes away what it wrote and lets the next one in; an older version stays.
@@ -298,10 +269,7 @@ fn a_panic_ends_the_turn_and_leaves_no_half_node() {
         put_node(app_data);
         Ok(())
     };
-    assert_eq!(
-        install(app_data, &AtomicBool::new(false), &place),
-        Ok(NodeInstall::Added)
-    );
+    assert_eq!(install(app_data, &AtomicBool::new(false), &place), Ok(()));
 }
 
 /// A Node folder holding `node` without npm or npx is not installed: Install runs again and

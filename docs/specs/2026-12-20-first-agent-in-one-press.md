@@ -53,8 +53,8 @@ the person must, but make even that easier"; "one person can do everything — s
   ([Claude Code setup](https://code.claude.com/docs/en/setup)).
 - "On this computer 2" sits beside "Not found on this computer" (`messages/en/agents.json:207,299`);
   "ACP wrapper for Anthropic's Claude" shows untranslated (`src-tauri/src/acp-registry.json:9`).
-- The downloads already have outbound rows `tool-downloads` and `adapter-packages`
-  (`src/widgets/app-settings-menu/model/outbound-paths.ts:72-84`).
+- The tool downloads already have the outbound row `tool-downloads`
+  (`src/widgets/app-settings-menu/model/outbound-paths.ts`).
 
 ## Patterns that already worked
 

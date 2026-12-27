@@ -170,8 +170,6 @@ export function RemoveErrorLine({ error }: { error: RemoveError }) {
   );
 }
 
-const SIGNED_OUT = { done: 'done', computer: 'doneComputer', unknown: 'doneUnknown' } as const;
-
 /** What the last removal did; it stands until the person leaves. */
 export function RemovedLine({ plan, removed }: { plan: SetupPlan | null; removed: RemovedSetup }) {
   const t = useTranslations('agentSetup.remove');
@@ -180,12 +178,12 @@ export function RemovedLine({ plan, removed }: { plan: SetupPlan | null; removed
   /* The pressed button is gone; focus goes to what it did, which a screen reader then reads. */
   useEffect(() => line.current?.focus({ preventScroll: true }), []);
   // Until the plan is read again it still holds the program Remove just deleted.
-  const ownAnswers = !removed.signedOut && plan !== null && !plan.facts.removes.program && plan.facts.program && plan.facts.signIn === 'computer';
+  const ownStays = !removed.onlySignIn && plan !== null && !plan.facts.removes.program && plan.facts.program;
   return (
     <div ref={line} tabIndex={-1} role="status" data-testid="agent-setup-removed" className="grid min-w-0 break-keep text-body leading-prose text-[color:var(--color-text-secondary)] outline-hidden">
-      <p className="text-[color:var(--color-text-primary)]">{removed.signedOut ? tSignOut(SIGNED_OUT[removed.signedOut]) : t('done')}</p>
+      <p className="text-[color:var(--color-text-primary)]">{removed.onlySignIn ? tSignOut('done') : t('done')}</p>
       {removed.nodeKept ? <p>{t(removed.nodeKept.because === 'inUse' ? 'doneNodeInUse' : 'doneNode')}</p> : null}
-      {ownAnswers ? <p>{t('doneOwn')}</p> : null}
+      {ownStays ? <p>{t('doneOwn')}</p> : null}
     </div>
   );
 }

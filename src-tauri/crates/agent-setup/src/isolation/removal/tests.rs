@@ -5,7 +5,7 @@ use crate::isolation::{
         DELETE_ITEM, FIND_ITEM, Lookup, items_of_folder, look_up, sign_in_items,
         test_support::{Deletion, KeychainStandIn},
     },
-    signed_in_here,
+    sign_in_mark::signed_in_here,
 };
 use crate::test_folder::TestFolder;
 use std::path::PathBuf;
@@ -22,7 +22,7 @@ fn folder_in_use(base: &Path, runtime_id: &str) -> PathBuf {
     for file in [
         spec.credentials_file,
         ".atlas-signed-in-here",
-        spec.settings_file,
+        "settings.json",
         ".claude.json",
         "cache/inner/file",
     ] {
@@ -67,13 +67,13 @@ fn an_agent_without_a_chat_was_not_used_before() {
 }
 
 #[test]
-fn the_mark_a_start_writes_offers_nothing_to_remove() {
+fn the_mark_of_an_ended_copy_offers_nothing_to_remove() {
     let base = TestFolder::new("only-the-mark");
     let dir = folder_in_use(&base, "claude-acp");
     put_chat(&dir, "projects/-vault/chat.jsonl");
     clear_app_folder("claude-acp", &base, BRIEFLY).expect("the folder is cleared");
 
-    std::fs::write(dir.join(NO_COPY_MARK), b"").expect("the mark of the next start");
+    std::fs::write(dir.join(NO_COPY_MARK), b"").expect("the mark of the app's start");
     assert!(!kept_for("claude-acp", &base).removable);
 
     std::fs::write(dir.join("settings.json"), b"{}").expect("the settings of the next chat");

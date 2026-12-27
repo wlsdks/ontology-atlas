@@ -1,9 +1,7 @@
 {
   "closeConversation": "会話を閉じる",
-  "conversationTitle": "会話",
   "retrySave": "保存をやり直す",
   "export": "Markdownを書き出す",
-  "wholeProject": "オントロジー全体",
   "rationaleMissingShort": "理由なし",
   "save": {
     "saving": "このレビューを保存中…",

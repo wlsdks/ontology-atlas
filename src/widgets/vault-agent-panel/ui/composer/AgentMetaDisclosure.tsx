@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { Surface } from '@/shared/ui';
@@ -13,6 +14,7 @@ export type AgentMetaBranch = 'prompt' | 'handoff';
  * open one at a time: they are needed only when leaving or in doubt, so they do not sit permanently.
  */
 export function AgentMetaDisclosure({
+  log,
   meta,
   heldMeta,
   onToggle,
@@ -20,6 +22,8 @@ export function AgentMetaDisclosure({
   focusedSlug,
   systemPrompt,
 }: {
+  /** The door to the log of what was sent. */
+  log: ReactNode;
   meta: AgentMetaBranch | null;
   /** `meta` held through the exit window: once `meta` is null the box would otherwise collapse while empty. */
   heldMeta: AgentMetaBranch | null;
@@ -32,7 +36,7 @@ export function AgentMetaDisclosure({
   return (
     <>
       {/* One row of side branches: only the toggle sits permanently, and the two buttons close each other. */}
-      <div className="mt-2 flex items-center gap-2">
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
         <MetaToggle
           testId="agent-meta-prompt"
           open={meta === 'prompt'}
@@ -53,6 +57,12 @@ export function AgentMetaDisclosure({
               label={t('handoffSummary')}
               onToggle={() => onToggle('handoff')}
             />
+          </>
+        ) : null}
+        {log ? (
+          <>
+            <span aria-hidden="true" className="text-label text-[color:var(--color-text-quaternary)]">·</span>
+            {log}
           </>
         ) : null}
       </div>

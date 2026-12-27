@@ -48,12 +48,11 @@ describe('focusAnswererPicker', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it("holds focus on the dock's close button while its picker is not drawn, and never focuses an inert or undrawn picker", async () => {
+  it("never focuses a picker nobody can reach, and takes it once it can be", async () => {
     document.body.innerHTML = `
-      <div inert><div id="${VAULT_AGENT_PANEL_ID}"><button data-testid="vault-agent-answerer">key</button></div></div>
-      <button data-testid="vault-agent-panel-close">close</button>`;
+      <div inert><div id="${VAULT_AGENT_PANEL_ID}"><button data-testid="vault-agent-answerer">key</button></div></div>`;
     const stop = focusAnswererPicker('key');
-    expect(document.activeElement).toHaveAttribute('data-testid', 'vault-agent-panel-close');
+    expect(document.activeElement).toBe(document.body);
     document.querySelector('[inert]')!.removeAttribute('inert');
     await mutationsDelivered();
     expect(document.activeElement).toHaveAttribute('data-testid', 'vault-agent-answerer');

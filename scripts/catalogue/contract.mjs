@@ -24,13 +24,10 @@ const partOfModule = (of, id) => ({ id, crate: 'ontology-atlas', module: `crate:
 export const composition = (id) => ({ id, crate: 'ontology-atlas', module: `crate::compositions::${id.replaceAll('-', '_')}::`, ...filesIn(`${APP}/compositions/${id.replaceAll('-', '_')}`) });
 export const feature = (id) => ({ id, crate: 'ontology-atlas', module: `crate::features::${id.replaceAll('-', '_')}::`, contract: featureContract(id), ...filesIn(`${APP}/features/${id.replaceAll('-', '_')}`) });
 /** A module `id` of the crate `crate`, cut from the app with others, that holds operations of its own. */
-const partOfCrate = (crate, id, inside = []) => {
-  const steps = [...inside, id].map((step) => step.replaceAll('-', '_'));
-  return { id, crate, module: `crate::${steps.join('::')}::`, ...filesIn(`${CRATES}/${crate}/src/${steps.join('/')}`) };
+const partOfCrate = (crate, id) => {
+  const step = id.replaceAll('-', '_');
+  return { id, crate, module: `crate::${step}::`, ...filesIn(`${CRATES}/${crate}/src/${step}`) };
 };
-/** The modules of a crate and the modules of those: `operations` stands in `acp` of `agent-hosting`. */
-const partsWithin = (crate, folders) =>
-  folders(`${CRATES}/${crate}/src`).flatMap((of) => [partOfCrate(crate, of), ...folders(`${CRATES}/${crate}/src/${of.replaceAll('-', '_')}`).map((id) => partOfCrate(crate, id, [of]))]);
 export const ownCrate = (id, crate = id) => ({ id, crate, module: 'crate::', ...filesIn(`${CRATES}/${crate}/src`) });
 
 const filesIn = (folder) => ({ folder, list: `${folder}/operations.rs`, operations: `${folder}/operations` });
@@ -53,7 +50,7 @@ export function domains(root) {
     existsSync(path.join(root, parent)) ? readdirSync(path.join(root, parent), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name.replaceAll('_', '-')) : [];
   const modules = folders(APP);
   const parts = modules.filter((of) => of !== 'compositions' && of !== 'features').flatMap((of) => folders(`${APP}/${of.replaceAll('-', '_')}`).map((id) => partOfModule(of, id)));
-  const partsOfCrates = areaCrates(root).flatMap((name) => partsWithin(name, folders));
+  const partsOfCrates = areaCrates(root).flatMap((crate) => folders(`${CRATES}/${crate}/src`).map((id) => partOfCrate(crate, id)));
   return [...modules.map(appModule), ...parts, ...folders(`${APP}/compositions`).map(composition), ...folders(`${APP}/features`).map(feature), ...folders(CRATES).map((name) => ownCrate(areaDomain(root, name) ?? name, name)), ...partsOfCrates].filter((domain) => existsSync(path.join(root, domain.list)));
 }
 
