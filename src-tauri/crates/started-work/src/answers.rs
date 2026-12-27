@@ -1,7 +1,6 @@
 use std::path::PathBuf;
 
 use agent_accounts::Refusal as AccountRefusal;
-use atlas_contract::wire;
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -22,8 +21,7 @@ pub struct StartingPoint {
 }
 
 /// The branch the person chose to start from is not in the repository, so the task starts from `base`.
-#[wire(output)]
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct BaseGone {
     pub branch: String,
     pub base: String,

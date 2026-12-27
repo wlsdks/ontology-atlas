@@ -1,4 +1,4 @@
-import type { BaseGone, ChosenPlace, ChosenStart, SettingsFile } from '@/shared/contract/new-tasks';
+import type { ChosenPlace, ChosenStart, SettingsFile } from '@/shared/contract/new-tasks';
 import type { AccountId, AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-link';
 
 /** Times are milliseconds since 1970; folders are absolute paths; a branch is its plain name. */
@@ -12,6 +12,12 @@ export interface StartingPoint {
   committedAt: number;
   /** Null where no fetch of it is recorded: its age is unknown, not zero. */
   fetchedAt: number | null;
+}
+
+/** `branch`, the chosen starting point, is not in the repository, so the task starts from `base`. */
+export interface BaseGone {
+  branch: string;
+  base: string;
 }
 
 /** Why nothing was made or changed. */
