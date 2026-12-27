@@ -445,8 +445,8 @@ fn a_turn_that_wrote_a_text_is_shown_with_the_place_it_stands_in() {
     let desk = PlantedDesk::tried(&[notes()], item, hand, Duration::ZERO);
     let turn = desk.turn(1);
     desk.looks(&turn, "Notes");
-    let write = json!({ "app": "Notes", "part": "새 항목", "text": "우유" });
-    let wrote = told(&desk.desk, &turn, "write", write);
+    let words = json!({ "app": "Notes", "part": "새 항목", "text": "우유" });
+    let wrote = told(&desk.desk, &turn, "write", words);
     assert!(wrote.starts_with("changed\n"), "{wrote}");
     let steps = lines(&desk);
     assert_eq!(
@@ -553,8 +553,8 @@ fn whatever_acts_is_held_to_the_same_order() {
 fn a_text_the_helper_did_not_write_stands_in_no_record() {
     let refuses = |_: &AskOf| Does::Tells(ToldOf::Refused { why: Why::Secret });
     let (desk, turn) = desk_with(refuses, Duration::ZERO);
-    let write = json!({ "app": "Notes", "part": "암호", "text": "열려라" });
-    let wrote = told(&desk.desk, &turn, "write", write);
+    let words = json!({ "app": "Notes", "part": "암호", "text": "열려라" });
+    let wrote = told(&desk.desk, &turn, "write", words);
     assert!(wrote.contains("password"), "{wrote}");
     record(&desk, &turn);
     let on_disk = fs::read_to_string(desk.records().join("record.jsonl")).expect("a record");

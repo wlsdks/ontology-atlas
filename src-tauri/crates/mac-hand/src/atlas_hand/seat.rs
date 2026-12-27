@@ -199,7 +199,7 @@ impl Hand for Seat {
         line.push(b'\n');
         // So many wait only for one that hangs.
         now.outbox.try_send(line).ok()?;
-        let (hears, heard) = sync_channel(HEARD_OF_ONE);
+        let (hears, comes) = sync_channel(HEARD_OF_ONE);
         if is_at_once {
             let _ = hears.try_send(Heard::IsTakenUp);
         }
@@ -210,7 +210,7 @@ impl Hand for Seat {
         };
         now.waiting.insert(id, waits);
         now.takes_up_the_next();
-        Some(Asked::of(id, heard))
+        Some(Asked::of(id, comes))
     }
 
     fn end(&self, life: Life) {

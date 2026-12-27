@@ -98,7 +98,7 @@ mod tests {
             assert_eq!(found().is_some(), is_named, "{says}");
         }
         fs::write(&own, "{").unwrap();
-        assert_eq!(found(), Some(own.clone()), "it may name one");
+        assert_eq!(found(), Some(own), "it may name one");
         fs::create_dir(root.path().join("private")).unwrap();
         fs::write(&of_another_account, servers_named(NAME)).unwrap();
         assert_eq!(found(), Some(of_another_account));
