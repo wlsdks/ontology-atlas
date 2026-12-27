@@ -16,11 +16,11 @@ test('keeps a prefix where it was typed, takes it back, and opens it in Settings
   await expect(page.getByTestId('work-box-kept')).toContainText('Kept for shop');
   await expect(page.getByTestId('work-box-keep-undo')).toBeFocused();
   expect((await page.getByTestId('work-box-options').boundingBox())!.height, 'the row keeps its height').toBe(row);
-  expect((await newTasksKept(page)).kept[SHOP]).toEqual({ prefix: 'fix/' });
+  expect(newTasksKept(page).kept[SHOP]).toEqual({ prefix: 'fix/' });
 
   await page.getByTestId('work-box-keep-undo').click();
   await expect(offer).toBeFocused();
-  expect((await newTasksKept(page)).kept[SHOP]).toEqual({});
+  expect(newTasksKept(page).kept[SHOP]).toEqual({});
 
   await offer.click();
   await page.getByTestId('work-box-keep-open').click();
@@ -54,7 +54,7 @@ test('starts one task elsewhere, and goes back to the automatic branch and the f
   await page.getByTestId('work-box-other-folder').click();
   await page.getByRole('option', { name: 'Beside' }).click();
   await expect(options).toContainText('shop-worktrees/fix-the-cart-total');
-  expect((await newTasksKept(page)).sent, 'nothing is kept without the press').toEqual([]);
+  expect(newTasksKept(page).sent, 'nothing is kept without the press').toEqual([]);
 });
 
 test('cuts a long folder before anything beside it leaves the box', async ({ page }) => {
@@ -76,6 +76,7 @@ test('shows what the next task gets, for one project at a time, and puts back th
   await expect(page.getByTestId('app-settings-nav-changed-newTask')).toBeVisible();
 
   const prefix = page.getByTestId('new-task-prefix');
+  const asked = newTasksKept(page).holderAsks;
   await prefix.fill('fix/');
   await expect(page.getByTestId('new-task-prefix-result')).toHaveText('fix/the-cart-total-is-wrong');
   await prefix.press('Escape');
@@ -85,15 +86,16 @@ test('shows what the next task gets, for one project at a time, and puts back th
   await expect(prefix).toHaveAttribute('aria-invalid', 'true');
   await prefix.fill('fix/');
   await prefix.press('Enter');
-  await expect.poll(async () => (await newTasksKept(page)).kept[SHOP]?.prefix).toBe('fix/');
-  expect((await newTasksKept(page)).sent, 'Return keeps once').toHaveLength(1);
+  await expect.poll(() => newTasksKept(page).kept[SHOP]?.prefix).toBe('fix/');
+  expect(newTasksKept(page).sent, 'Return keeps once').toHaveLength(1);
+  await expect.poll(() => newTasksKept(page).holderAsks, 'which projects hold a value is asked at the keep, not at a key').toBe(asked + 1);
 
   await page.getByTestId('app-settings-changed-only').click();
   await expect(page.getByTestId('app-settings-changed-value-new-task-prefix')).toContainText('shop: fix/');
   await expect(page.getByTestId('app-settings-changed-value-new-task-starting-point')).toHaveCount(0);
   await page.getByTestId('app-settings-changed-reset-new-task-prefix').click();
   await expect(page.getByTestId('app-settings-changed-value-new-task-prefix')).toHaveCount(0);
-  expect((await newTasksKept(page)).kept).toMatchObject({ [BLOG]: { prefix: 'post/', startingPoint: 'develop' } });
+  expect(newTasksKept(page).kept).toMatchObject({ [BLOG]: { prefix: 'post/', startingPoint: 'develop' } });
 
   await page.getByTestId('app-settings-nav-newTask').click();
   await page.getByTestId('new-task-project').click();
