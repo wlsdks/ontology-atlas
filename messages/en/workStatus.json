@@ -599,7 +599,7 @@
     "new": "New task",
     "ask": "What should it do?",
     "start": "Start",
-    "startIn": "Start in {project}",
+    "startIn": "Start in <project>{name}</project>",
     "whichProject": "Which project?",
     "pickProject": "Pick a project",
     "newBranch": "New branch",
@@ -907,7 +907,9 @@
     "askReport": "Ask it to report what it left out and did not check",
     "keep": {
       "prefix": "Keep <prefix>{text}</prefix> for <project>{name}</project>",
-      "done": "Kept for <project>{name}</project>",
+      "notKept": "Not kept for {project}. This task still starts as shown here.",
+        "donePrefix": "<prefix>{text}</prefix> kept for <project>{name}</project>",
+        "done": "Kept for <project>{name}</project>",
       "undo": "Undo",
       "open": "Open in Settings",
       "otherBranch": "Another branch"

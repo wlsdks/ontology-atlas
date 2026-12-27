@@ -13,7 +13,7 @@ test('keeps a prefix where it was typed, takes it back, and opens it in Settings
   const row = (await page.getByTestId('work-box-options').boundingBox())!.height;
 
   await offer.click();
-  await expect(page.getByTestId('work-box-kept')).toContainText('Kept for shop');
+  await expect(page.getByTestId('work-box-kept')).toContainText('fix/ kept for shop');
   await expect(page.getByTestId('work-box-keep-undo')).toBeFocused();
   expect((await page.getByTestId('work-box-options').boundingBox())!.height, 'the row keeps its height').toBe(row);
   expect(newTasksKept(page).kept[SHOP]).toEqual({ prefix: 'fix/' });
@@ -84,6 +84,7 @@ test('shows what the next task gets, for one project at a time, and puts back th
   await expect(page.getByTestId('app-settings-popover')).toBeVisible();
   await prefix.fill('my prefix/');
   await expect(prefix).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByTestId('new-task-prefix-result')).toHaveText('feat/the-cart-total-is-wrong');
   await prefix.fill('fix/');
   await prefix.press('Enter');
   await expect.poll(() => newTasksKept(page).kept[SHOP]?.prefix).toBe('fix/');
@@ -120,7 +121,7 @@ test('says it where a reset in the Changed list was not saved', async ({ page })
 test('begins a damaged file anew only at the press that names every project', async ({ page }) => {
   await openNewTask(page, { file: 'damaged', kept: { [SHOP]: { prefix: 'feat/' } } });
   await openNewTaskSettings(page);
-  await expect(page.getByTestId('new-task-file-note')).toContainText('every project');
+  await expect(page.getByTestId('new-task-file-note')).toContainText('every project back');
   await expect(page.getByTestId('new-task-prefix')).toHaveValue('');
   const controls = [page.getByTestId('new-task-starting-point'), page.getByTestId('new-task-prefix'), page.getByTestId('new-task-place')];
   for (const control of controls) {
@@ -142,4 +143,22 @@ test('says what the next task gets where the kept branch and folder are gone', a
   await openNewTaskSettings(page);
   await expect(page.getByTestId('new-task-starting-point-result')).toHaveText('origin/main');
   await expect(page.getByTestId('new-task-starting-point')).toHaveText('develop');
+});
+
+test('names the kept values it cannot read, and opens the first of them', async ({ page }) => {
+  await openNewTask(page, { unreadable: ['place', 'prefix'] });
+  await page.getByTestId('work-box-text').fill('Fix the cart total');
+  await expect(page.getByTestId('work-box-says')).toContainText('The kept branch prefix and worktree location cannot be read');
+  await page.getByTestId('work-box-settings').click();
+  await expect(page.getByTestId('new-task-prefix')).toBeFocused();
+});
+
+test('says of a press that kept nothing that this task still starts as shown', async ({ page }) => {
+  await openNewTask(page, { refusesToSave: true });
+  await page.getByTestId('work-box-text').fill('Fix the cart total');
+  await page.getByTestId('work-box-branch').click();
+  await page.getByTestId('work-box-branch-field').fill('fix/cart-total');
+  await page.getByTestId('work-box-keep').click();
+  await expect(page.getByTestId('work-box-says')).toHaveText('Not kept for shop. This task still starts as shown here.');
+  await expect(page.getByTestId('work-box-other-branch')).toHaveAccessibleName(/^Starts from: origin\/main/);
 });

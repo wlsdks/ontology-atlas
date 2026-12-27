@@ -599,7 +599,7 @@
     "new": "새 일",
     "ask": "무엇을 할까요?",
     "start": "시작",
-    "startIn": "{project}에서 시작",
+    "startIn": "<project>{name}</project>에서 시작",
     "whichProject": "어느 프로젝트에서 할까요?",
     "pickProject": "프로젝트를 골라 주세요",
     "newBranch": "새 브랜치",
@@ -907,7 +907,9 @@
     "askReport": "끝나면 빼놓은 일과 확인 안 한 것을 보고해 달라고 덧붙이기",
     "keep": {
       "prefix": "<project>{name}</project>에 <prefix>{text}</prefix> 계속 쓰기",
-      "done": "<project>{name}</project>에 계속 쓸게요",
+      "notKept": "{project}에 저장하지 못했어요. 이번 일은 여기 적힌 대로 시작해요.",
+        "donePrefix": "<project>{name}</project>에 <prefix>{text}</prefix> 계속 쓸게요",
+        "done": "<project>{name}</project>에 계속 쓸게요",
       "undo": "되돌리기",
       "open": "설정에서 보기",
       "otherBranch": "다른 브랜치"

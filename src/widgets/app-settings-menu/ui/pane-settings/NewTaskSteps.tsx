@@ -73,7 +73,7 @@ function Step({ settingId, value, at, label, result, gone, refused, note, choice
         <p data-testid={`${settingId}-result`} className="mt-1.5 min-h-5 select-text font-terminal text-terminal text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{result}</p>
         {gone ? <Warning>{gone}</Warning> : cannotRead ? <Warning>{t('kept.valueUnreadable')}</Warning> : null}
         {note ? <p className="mt-0.5 text-body text-[color:var(--color-text-tertiary)]">{note}</p> : null}
-        {refused ? <p role="alert" className="mt-1.5 text-body text-[color:var(--color-text-primary)]">{refused}</p> : null}
+        {refused ? <Warning>{refused}</Warning> : null}
       </div>
       <div className="col-start-3 flex items-center gap-1 self-center">
         {cannotRead ? (
@@ -151,7 +151,7 @@ export function NewTaskSteps({ projectPath, choices, example, typed, onType }: N
         label={t('base')}
         choices={choices}
         result={choices && (branch?.isThere || automatic) ? <Strong>{branch?.isThere ? branch.branch.name : automatic}</Strong> : null}
-        gone={choices === null ? null : !branch && automatic === null ? t('noCommit') : branch && !branch.isThere ? t('baseGone', { branch: branch.branch.name, base: automatic ?? '' }) : null}
+        gone={choices === null ? null : branch?.isThere ? null : automatic === null ? t('noCommit') : branch ? t('baseGoneUntil', { branch: branch.branch.name, fallback: automatic }) : null}
         refused={refusedOf('starting-point')}
         control={
           <Select
@@ -185,8 +185,9 @@ export function NewTaskSteps({ projectPath, choices, example, typed, onType }: N
         at="end"
         label={t('place')}
         choices={choices}
-        result={example ? <PlaceResult folder={example.folder} keptFolder={folder?.folder ?? null} /> : folder ? <Strong>{homeShort(folder.folder)}/</Strong> : null}
-        gone={folder && folder.stands !== 'usable' ? t('placeGone', { folder: homeShort(folder.folder) }) : null}
+        // A folder that takes nothing now has nothing in it to show.
+        result={folder && folder.stands !== 'usable' ? <Strong>{homeShort(folder.folder)}</Strong> : example ? <PlaceResult folder={example.folder} keptFolder={folder?.folder ?? null} /> : folder ? <Strong>{homeShort(folder.folder)}/</Strong> : null}
+        gone={folder && folder.stands !== 'usable' ? t('placeCannot') : null}
         note={t('placeNote')}
         refused={placeRefused ?? refusedOf('place')}
         isWordy
@@ -253,6 +254,7 @@ function PrefixField({ keptPrefix, isDisabled, describedby, isInvalid, typed, on
       data-testid="new-task-prefix"
       size="md"
       value={typed ?? keptPrefix}
+      placeholder={t('noPrefix')}
       disabled={isDisabled}
       spellCheck={false}
       autoCapitalize="off"

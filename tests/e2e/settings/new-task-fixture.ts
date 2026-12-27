@@ -153,10 +153,10 @@ async function fakeNewTasks(page: Page, world: NewTaskWorld): Promise<void> {
 export const newTasksKept = (page: Page): Told => structuredClone(toldOn.get(page)!);
 
 /** Opens the app over three projects, `shop` among them, with Work on screen and the box for a new task open. */
-export async function openNewTask(page: Page, world: NewTaskWorld = {}, { locale = 'en', width = 1512, height = 945, isWithProjects = true } = {}): Promise<void> {
+export async function openNewTask(page: Page, world: NewTaskWorld = {}, { locale = 'en', width = 1512, height = 945, isWithProjects = true, project: chosen = SHOP } = {}): Promise<void> {
   const nowMs = Date.now();
   const board = monitorWorld(nowMs, []);
-  const opened: Opened = { folder: DEV, projects: [SHOP, DESKTOP_VAULT_ROOT, BLOG].map(project), moved: [], new: [], isLooking: false, isKept: true };
+  const opened: Opened = { folder: DEV, projects: [chosen, DESKTOP_VAULT_ROOT, BLOG].map(project), moved: [], new: [], isLooking: false, isKept: true };
   await installDesktopRailRuntime(page);
   if (isWithProjects) await fakeProjectsFolder(page, { picks: [{ folder: DESKTOP_VAULT_ROOT }], looks: [{ kind: 'whole' }], closed: opened });
   await installWorkStatusBridge(page, board.rows, board.activity, { over: true, system: 'macos' });
@@ -166,7 +166,7 @@ export async function openNewTask(page: Page, world: NewTaskWorld = {}, { locale
   if (!isWithProjects) return;
   await page.getByTestId('first-run-open').click();
   await page.getByTestId('app-nav-rail').locator('a[href*="/work-status"]').click();
-  const shop = page.getByTestId('work-box-projects').getByRole('button', { name: 'shop' });
+  const shop = page.getByTestId('work-box-projects').getByRole('button', { name: chosen.split('/').at(-1)! });
   await shop.click();
   await expect(shop).toHaveAttribute('aria-pressed', 'true');
 }

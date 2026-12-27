@@ -40,7 +40,7 @@ export function NewTaskFileNote() {
     <div data-testid="new-task-file-note" className="mt-1 grid justify-items-start gap-2 text-body text-[color:var(--color-text-primary)]">
       <p id={NEW_TASK_FILE_WHY} role="alert" className="flex items-start gap-2">
         <TriangleAlert size={ICON_SIZE.md} aria-hidden className="mt-0.75 shrink-0 text-[color:var(--color-status-warning)]" />
-        {t('unreadable')}
+        {t(choices.file === 'written-by-newer-atlas' ? 'newer' : 'unreadable')}
       </p>
       {/* What follows stands under the warning's words, so that it reads as one thing. */}
       {isDamaged ? <p className="-mt-1.5 pl-5.5">{t('startOverWhat')}</p> : null}

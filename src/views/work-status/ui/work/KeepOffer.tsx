@@ -20,8 +20,8 @@ export interface KeepOfferProps {
   settingId: string;
   /** The prefix it offers to keep, which its words then name with the project. */
   prefix?: string;
-  /** Nothing was kept or undone, or the next press makes that old. */
-  onNotKept: (isNotKept: boolean) => void;
+  /** Which press did nothing; `null` as the next one makes that old. */
+  onNotKept: (what: 'notKept' | 'notUndone' | null) => void;
   className?: string;
 }
 
@@ -48,9 +48,9 @@ export function KeepOffer({ project, setting, isNew, settingId, prefix, onNotKep
     if (isPressed) return;
     wasPressed.current = true;
     setIsPressed(true);
-    onNotKept(false);
+    onNotKept(null);
     const told = await keepForNewTasks(project.path, asked);
-    if (told.kind === 'not-kept') onNotKept(true);
+    if (told.kind === 'not-kept') onNotKept(asked.kind === 'undo' ? 'notUndone' : 'notKept');
     else setUndo(asked.kind === 'undo' ? null : told.undo);
     setIsPressed(false);
   };
@@ -62,7 +62,7 @@ export function KeepOffer({ project, setting, isNew, settingId, prefix, onNotKep
   if (undo !== null) {
     return (
       <div key="kept" role="status" data-testid="work-box-kept" className={cn('motion-swap-in flex min-w-0 items-center gap-2', className)}>
-        <span className="flex min-w-0 whitespace-pre text-[color:var(--color-text-primary)]">{t.rich('done', { name: project.name, project: named.project })}</span>
+        <span className="flex min-w-0 whitespace-pre text-[color:var(--color-text-primary)]">{prefix === undefined ? t.rich('done', { name: project.name, project: named.project }) : t.rich('donePrefix', { name: project.name, text: prefix, ...named })}</span>
         <Button ref={button} variant="ghost" size="xs" className="flex-none" data-testid="work-box-keep-undo" onClick={() => void press({ kind: 'undo', id: undo })}>{t('undo')}</Button>
         {/* Its glyph, not its empty edge, ends where the offer of another row ends. */}
         <IconButton size="md" className="-ml-2 -mr-1.75 flex-none" label={t('open')} data-testid="work-box-keep-open" onClick={() => requestSettingsOpen({ settingId })}>

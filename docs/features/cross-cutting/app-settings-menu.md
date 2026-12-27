@@ -55,8 +55,8 @@ routes: []
   kept with Return or on leaving the field, and Escape takes it back. **Changed**, its count, the dot in the
   left list and every reset look at the project shown alone, and the Changed list names it (`New task · shop`).
   A kept branch or folder that is gone, or a value that cannot be read, stays named under its step. Where the
-  file cannot be read, the three controls are off and the pane's head says why; a damaged one waits for **Start over**, which says that it covers every
-  project. The report switch holds for all projects and is the tick under Work's box. The pane is not listed
+  file cannot be read, the three controls are off and the pane's head says why; a damaged one waits for
+  **Reset all projects**. One a newer Atlas saved waits for an update. The report switch holds for all projects and is the tick under Work's box. The pane is not listed
   on the website or on Windows, where no task can start.
 - **Search** sits at the head of the left list. Typing replaces the pane with results grouped
   by pane; ↑ ↓ move, Enter opens, Escape clears the query before it closes the sheet. A setting

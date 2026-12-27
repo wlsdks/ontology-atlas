@@ -9,6 +9,7 @@ export interface StartExample {
   /** How much of the branch the prefix is. */
   prefixLength: number;
   folder: string;
+  /** What is typed gives no branch, so the rest is what the last good one gave. */
   isPrefixRefused: boolean;
 }
 
@@ -33,11 +34,12 @@ export function useStartExample(repositoryPath: string, message: string, choices
       const name = plain.branch.slice(own.prefixLength);
       const asked = await ask(`${typed.trim()}${name}`);
       if (asked.is === 'refused') return own;
-      return { branch: asked.branch, prefixLength: Math.max(0, asked.branch.length - name.length), folder: asked.folder, isPrefixRefused: asked.problem?.is === 'nameInvalid' };
+      if (asked.problem?.is === 'nameInvalid') return { ...own, isPrefixRefused: true };
+      return { branch: asked.branch, prefixLength: Math.max(0, asked.branch.length - name.length), folder: asked.folder, isPrefixRefused: false };
     };
     void answer().then(
       (is) => {
-        if (!isOver) setExample({ of: repositoryPath, is });
+        if (!isOver) setExample((last) => ({ of: repositoryPath, is: is?.isPrefixRefused && last?.of === repositoryPath && last.is ? { ...last.is, isPrefixRefused: true } : is }));
       },
       () => undefined,
     );

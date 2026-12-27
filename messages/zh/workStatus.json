@@ -599,7 +599,7 @@
     "new": "新任务",
     "ask": "要做什么？",
     "start": "开始",
-    "startIn": "在 {project} 中开始",
+    "startIn": "在 <project>{name}</project> 中开始",
     "whichProject": "在哪个项目中进行？",
     "pickProject": "请选择项目",
     "newBranch": "新分支",
@@ -907,7 +907,9 @@
     "askReport": "附加一句，请它在结束时报告没有做和没有检查的事",
     "keep": {
       "prefix": "在 <project>{name}</project> 中继续使用 <prefix>{text}</prefix>",
-      "done": "将在 <project>{name}</project> 中继续使用",
+      "notKept": "未能为 {project} 保存。这次任务仍按这里显示的内容开始。",
+        "donePrefix": "将在 <project>{name}</project> 中继续使用 <prefix>{text}</prefix>",
+        "done": "将在 <project>{name}</project> 中继续使用",
       "undo": "撤销",
       "open": "在设置中查看",
       "otherBranch": "其他分支"

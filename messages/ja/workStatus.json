@@ -599,7 +599,7 @@
     "new": "新しい仕事",
     "ask": "何をしますか？",
     "start": "開始",
-    "startIn": "{project}で開始",
+    "startIn": "<project>{name}</project>で開始",
     "whichProject": "どのプロジェクトで行いますか？",
     "pickProject": "プロジェクトを選んでください",
     "newBranch": "新しいブランチ",
@@ -611,7 +611,7 @@
     "keeps": "新しいフォルダで作業します。今のフォルダのファイルはそのままです。",
     "keepsIn": "{project}の新しいフォルダで作業します。今のフォルダのファイルはそのままです。",
     "workingCopy": "作業フォルダ{name}",
-    "missing": "含まれないもの",
+    "missing": "含まないもの",
     "missingWhat": ".envやnode_modulesなど、Gitが無視するファイル",
     "picture": "画像は開始したあとClaudeに貼り付けてください。ここにはファイルをドロップできます。",
     "tooLong": "最初のメッセージは{max}文字までで、今は{count}文字です。ファイルに保存してここにドロップしてください。",
@@ -907,7 +907,9 @@
     "askReport": "終わったら、やり残したことと確認していないことを報告するよう書き添える",
     "keep": {
       "prefix": "<project>{name}</project>で<prefix>{text}</prefix>を使い続ける",
-      "done": "<project>{name}</project>で使い続けます",
+      "notKept": "{project}に保存できませんでした。この仕事はここに書かれたとおりに始まります。",
+        "donePrefix": "<project>{name}</project>で<prefix>{text}</prefix>を使い続けます",
+        "done": "<project>{name}</project>で使い続けます",
       "undo": "元に戻す",
       "open": "設定で見る",
       "otherBranch": "別のブランチ"

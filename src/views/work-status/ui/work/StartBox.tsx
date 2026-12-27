@@ -6,7 +6,6 @@ import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useDebounced } from '@/shared/lib/scheduling/use-debounced';
 import { requestSettingsOpen } from '@/shared/lib/keyboard/surface-requests';
-import { unreadableIn } from '@/shared/lib/started-work/new-task-choices';
 import type { StartedWorkRefusal } from '@/shared/lib/started-work/started-work-link';
 import { Button, Checkbox, Textarea } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
@@ -19,6 +18,7 @@ import type { TaskProject } from '../../model/work/task-projects';
 import type { StartBox as Box } from '../../model/work/work-desk';
 import { AccountsLink } from './AccountsLink';
 import { StartOptions } from './StartOptions';
+import { useKeptAtFault } from './use-kept-at-fault';
 import { useRefusalWords } from './use-refusal-words';
 import { FOCUS_CLASS } from './work-classes';
 
@@ -53,15 +53,15 @@ export interface StartBoxProps {
 export function StartBox({ box, project, nowMs, choice = null, word, presses, unusable, onEdit, onPreview, onStart }: StartBoxProps) {
   const t = useTranslations('workStatus.startWork');
   const kept = useTranslations('settingsGathered.kept');
-  const setting = useTranslations('settingsGathered.newTask');
   const tool = useTranslations('workStatus.tool');
   const wordsOf = useRefusalWords();
   const optionsId = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const card = useRef<HTMLDivElement>(null);
+  const keptAtFault = useKeptAtFault();
   const [hasPastedPicture, setHasPastedPicture] = useState(false);
   /** Why the last press on an offer, or on another folder, did nothing; it goes with the next change. */
-  const [keepSays, setKeepSays] = useState<'notKept' | StartedWorkRefusal | null>(null);
+  const [keepSays, setKeepSays] = useState<'notKept' | 'notUndone' | StartedWorkRefusal | null>(null);
   const { text, branch, startsFrom, place, areOptionsOpen, preview, isStarting } = box;
   const isEmpty = text.trim() === '';
   const lacksProject = choice !== null && choice.chosen === null;
@@ -121,10 +121,10 @@ export function StartBox({ box, project, nowMs, choice = null, word, presses, un
   const goneFolder = project !== null && would === null && preview?.is === 'refused' && preview.why.is === 'placeUnusable' ? preview.why.folder : null;
   const canChoose = would !== null || goneFolder !== null;
   const isNameAtFault = refusal?.is === 'nameTaken' || refusal?.is === 'nameInvalid';
-  const notKept = keepSays === null ? null : keepSays === 'notKept' ? kept('notSaved') : wordsOf(keepSays);
-  const cannotRead = !would ? null : would.settingsFile !== 'read' ? kept('unreadable') : unreadableIn(would).length > 0 ? kept('valueUnreadable') : null;
-  const ofKept = would?.baseGone ? setting('baseGone', { ...would.baseGone }) : cannotRead;
-  const says = unusable ?? (refusal ? wordsOf(refusal) : null) ?? notKept ?? (hasPastedPicture ? t('picture') : null) ?? ofKept;
+  // An undo that did not take leaves the setting as it was kept, which is what the settings' own sentence says.
+  const notKept = keepSays === null ? null : keepSays === 'notUndone' ? kept('notSaved') : keepSays === 'notKept' ? t('keep.notKept', { project: project?.name ?? '' }) : wordsOf(keepSays);
+  const ofKept = would ? keptAtFault(would) : null;
+  const says = unusable ?? (refusal ? wordsOf(refusal) : null) ?? notKept ?? (hasPastedPicture ? t('picture') : null) ?? ofKept?.says;
   return (
     <div data-testid="work-box" className="w-full max-w-170">
       <div
@@ -171,7 +171,7 @@ export function StartBox({ box, project, nowMs, choice = null, word, presses, un
           />
         ) : null}
         <div className="flex h-12 items-center gap-1 pl-3 pr-2">
-          <span className="px-1.5 text-body leading-body text-[color:var(--color-text-secondary)]">{tool('claudeCode')}</span>
+          <span className="flex-none px-1.5 text-body leading-body text-[color:var(--color-text-secondary)]">{tool('claudeCode')}</span>
           {canChoose && (goneFolder !== null || !(isEmpty && branch === null && !areOptionsOpen)) ? (
             <button
               type="button"
@@ -187,7 +187,7 @@ export function StartBox({ box, project, nowMs, choice = null, word, presses, un
               <ChevronDown size={ICON_SIZE.sm} aria-hidden className={cn('flex-none transition-transform', areOptionsOpen && 'rotate-180')} />
             </button>
           ) : null}
-          <Button size="sm" variant={isEmpty ? 'outline' : 'primary'} data-testid="work-box-start" className="ml-auto flex-none" busy={isStarting} disabled={unusable !== undefined || lacksProject || would?.problem != null || preview?.is === 'refused'} onClick={onStart}>{!choice ? word : choice.chosen ? t('startIn', { project: choice.chosen.name }) : t('pickProject')}</Button>
+          <Button size="sm" variant={isEmpty ? 'outline' : 'primary'} data-testid="work-box-start" className="ml-auto min-w-0 max-w-1/2" busy={isStarting} disabled={unusable !== undefined || lacksProject || would?.problem != null || preview?.is === 'refused'} onClick={onStart}>{!choice ? word : choice.chosen ? <span className="flex min-w-0 whitespace-pre">{t.rich('startIn', { name: choice.chosen.name, project: (name) => <span className="min-w-0 truncate" title={choice.chosen?.name}>{name}</span> })}</span> : t('pickProject')}</Button>
         </div>
       </div>
       <p
@@ -196,8 +196,8 @@ export function StartBox({ box, project, nowMs, choice = null, word, presses, un
         className={cn('min-h-10 px-4.5 pt-2.5 text-body leading-body', says ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
       >
         {says ?? (choice?.chosen ? t('keepsIn', { project: choice.chosen.name }) : t('keeps'))}
-        {/* What cannot be read is put right in Settings. */}
-        {cannotRead !== null && says === cannotRead ? <Button variant="ghost" size="xs" data-testid="work-box-settings" className="-my-1 ml-1" onClick={() => requestSettingsOpen({ settingId: 'new-task-prefix' })}>{t('keep.open')}</Button> : null}
+        {/* What is kept is put right in Settings. */}
+        {ofKept !== null && says === ofKept.says ? <Button variant="ghost" size="xs" data-testid="work-box-settings" className="-my-1 ml-1" onClick={() => requestSettingsOpen({ settingId: ofKept.settingId })}>{t('keep.open')}</Button> : null}
       </p>
       {unusable === undefined && refusal?.is === 'account' ? <div className="px-4.5 pt-1"><AccountsLink /></div> : null}
       {request === null ? null : (

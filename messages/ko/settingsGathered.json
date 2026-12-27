@@ -98,7 +98,9 @@
     "reportNote": "한 일, 알아서 정한 것, 빼놓은 일, 확인 안 한 것을 적어 달라고 덧붙여요.",
     "reportKeywords": "보고 마지막 메시지 확인 안 한 것",
     "otherFolder": "다른 폴더",
+    "baseGoneUntil": "{branch} 브랜치가 없어서, 다른 브랜치를 고를 때까지 {fallback}에서 시작해요.",
     "baseGone": "이 저장소에 {branch} 브랜치가 없어서 이번에는 {base}에서 시작해요.",
+    "placeCannot": "지금은 이 폴더에 만들 수 없어요. 다른 폴더를 골라 주세요.",
     "placeGone": "지금은 {folder}에 새 폴더를 만들 수 없어요. 다른 폴더를 고른 뒤 시작해 주세요.",
     "prefixRefused": "Git이 브랜치 이름에 받지 않는 접두어예요. 빈칸이나 특수 문자를 빼 주세요.",
     "notRepository": "{folder} 폴더는 Git 저장소가 아니라서 새 일을 시작할 수 없어요.",
@@ -107,10 +109,12 @@
   },
   "kept": {
     "notSaved": "저장하지 못해서 전에 정한 대로 써요.",
+    "newer": "더 새로운 Atlas가 저장한 설정이라 지금은 기본값을 써요. 바꾸려면 Atlas를 업데이트해 주세요.",
     "unreadable": "이 설정이 담긴 파일을 읽을 수 없어서 기본값을 써요. 파일은 그대로 뒀어요.",
     "showFile": "파일 위치 열기",
-    "startOverWhat": "새로 시작하면 모든 프로젝트의 새 일 설정이 기본값으로 돌아가요. 지금 파일은 같은 폴더에 30일 동안 남겨 둬요.",
-    "startOver": "새로 시작",
+    "startOverWhat": "누르면 모든 프로젝트의 새 일 설정이 기본값으로 돌아가요. 지금 파일은 같은 폴더에 30일 동안 남겨 둬요.",
+    "startOver": "모두 기본값으로",
+    "namedUnreadable": "저장한 {setting} 값을 읽을 수 없어서 기본값을 써요.",
     "valueUnreadable": "저장한 값을 읽을 수 없어서 기본값을 써요."
   },
   "terminal": {

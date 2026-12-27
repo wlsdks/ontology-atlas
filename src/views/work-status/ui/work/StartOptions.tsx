@@ -11,6 +11,7 @@ import { Select } from '@/shared/ui/fields/select';
 
 import type { StartBox as Box } from '../../model/work/work-desk';
 import { useAge } from '../sessions/use-age';
+import { FolderPath } from '../ask/FolderPath';
 import { KeepOffer } from './KeepOffer';
 
 export interface StartOptionsProps {
@@ -23,7 +24,7 @@ export interface StartOptionsProps {
   isNameAtFault: boolean;
   nowMs: number;
   onEdit: (patch: Partial<Pick<Box, 'branch' | 'startsFrom' | 'place'>>) => void;
-  onSays: (why: 'notKept' | StartedWorkRefusal | null) => void;
+  onSays: (why: 'notKept' | 'notUndone' | StartedWorkRefusal | null) => void;
 }
 
 function Row({ name, children }: { name: string; children: ReactNode }) {
@@ -42,7 +43,7 @@ export function StartOptions({ id, box, project, would, goneFolder, isNameAtFaul
   // A file that cannot be read takes nothing, so there nothing is offered.
   const choices = told?.kind === 'read' ? told.settings : null;
   const canKeep = choices?.file === 'read';
-  const offer = { project, onNotKept: (isNotKept: boolean) => onSays(isNotKept ? 'notKept' : null) };
+  const offer = { project, onNotKept: onSays };
 
   const { branch } = box;
   const prefix = branch === null || !would || isNameAtFault ? '' : would.branch.slice(0, would.branch.lastIndexOf('/') + 1);
@@ -60,7 +61,8 @@ export function StartOptions({ id, box, project, would, goneFolder, isNameAtFaul
           autoCapitalize="off"
           autoCorrect="off"
           onChange={(event) => onEdit({ branch: event.target.value === '' ? null : event.target.value })}
-          className="w-78 max-w-full flex-none"
+          // It gives way before any word beside it does.
+          className="w-66 min-w-50 shrink-[9999]"
         />
         {canKeep ? (
           <KeepOffer key={branch} {...offer} settingId="new-task-prefix" prefix={prefix} setting={{ kind: 'prefix', to: prefix }} isNew={prefix !== '' && prefix !== choices.prefix} />
@@ -92,7 +94,7 @@ function From({ from, nowMs, box: { startsFrom, isStarting }, choices, offer, on
         quiet
         size="sm"
         className="flex-none"
-        ariaLabel={t('keep.otherBranch')}
+        ariaLabel={`${t('from')}: ${words}, ${t('keep.otherBranch')}`}
         says={t('keep.otherBranch')}
         data-testid="work-box-other-branch"
         disabled={choices === null || isStarting}
@@ -128,12 +130,12 @@ function Folder({ folder, project, box: { place, isStarting }, choices, offer, o
   };
   return (
     <Row name={t('folder')}>
-      <span className="min-w-0 truncate font-mono" title={folder}>{homeShort(folder)}</span>
+      <FolderPath path={folder} />
       <Select
         quiet
         size="sm"
         className="flex-none"
-        ariaLabel={setting('otherFolder')}
+        ariaLabel={`${t('folder')}: ${homeShort(folder)}, ${setting('otherFolder')}`}
         says={setting('otherFolder')}
         data-testid="work-box-other-folder"
         disabled={choices === null || isStarting}

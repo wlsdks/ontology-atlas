@@ -98,7 +98,9 @@
     "reportNote": "附加一句，请它列出做了什么、自行决定了什么、没有做什么、没有检查什么。",
     "reportKeywords": "报告 最后一条消息 未检查",
     "otherFolder": "其他文件夹",
+    "baseGoneUntil": "{branch} 已不存在，在选择其他分支之前，新任务从 {fallback} 开始。",
     "baseGone": "这个仓库里已没有 {branch}，因此这次从 {base} 开始。",
+    "placeCannot": "现在无法在这个文件夹中新建。请选择其他文件夹。",
     "placeGone": "现在无法在 {folder} 中新建文件夹。请选择其他文件夹后再开始。",
     "prefixRefused": "Git 不接受带有此前缀的分支名。请去掉空格和特殊字符。",
     "notRepository": "{folder} 不是 Git 仓库，因此无法在那里开始新任务。",
@@ -107,10 +109,12 @@
   },
   "kept": {
     "notSaved": "无法保存，仍沿用之前的设置。",
+    "newer": "这些设置由更新版本的 Atlas 保存，因此目前使用默认值。要更改，请更新 Atlas。",
     "unreadable": "无法读取保存这些设置的文件，因此使用默认值。文件保持原样。",
     "showFile": "打开文件位置",
-    "startOverWhat": "重新开始后，所有项目的新任务设置都会恢复为默认值。现在的文件会在同一文件夹中保留 30 天。",
-    "startOver": "重新开始",
+    "startOverWhat": "按下后，所有项目的新任务设置都会恢复为默认值。现在的文件会在同一文件夹中保留 30 天。",
+    "startOver": "全部恢复默认值",
+    "namedUnreadable": "无法读取保存的值（{setting}），因此使用默认值。",
     "valueUnreadable": "无法读取保存的值，因此使用默认值。"
   },
   "terminal": {
