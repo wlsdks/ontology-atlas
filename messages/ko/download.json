@@ -5,7 +5,7 @@
   "primaryCtaPublished": "Apple Silicon용 받기",
   "windowsDownloadCta": "Windows x64 베타 받기",
   "trustLine": "무료 오픈소스(MIT)이고 가입이 필요 없어요. Mac 앱은 Apple의 악성코드 검사를 통과했어요.",
-  "trustLineWindows": "무료 오픈소스(MIT)이고 가입이 필요 없어요. 서명되지 않은 베타라 SmartScreen 경고가 뜰 수 있어요.",
+  "trustLineWindows": "무료 오픈소스(MIT)이고 가입이 필요 없어요. Windows에서 일 맡기기는 이번이 처음이에요. 서명되지 않은 베타라 SmartScreen 경고가 뜰 수 있어요.",
   "trustLineHandheld": "무료 오픈소스(MIT)이고 가입이 필요 없어요.",
   "trustLineLinux": "무료 오픈소스(MIT)이고 가입이 필요 없어요. 체크섬과 업데이트 키 서명이 있고, 공증은 받지 않았어요.",
   "heroWindowsCta": "Windows x64 베타",
@@ -81,9 +81,9 @@
       "update": "새 버전이 나오면 앱이 먼저 알려 주고, 설치도 앱 안에서 끝나요."
     },
     "windows": {
-      "works": "지도, 리뷰, Git만 쓸 수 있어요. 일 맡기기와 Claude Code·Codex와의 대화는 시작되지 않아요.",
+      "works": "일 맡기기, 대화, 지도, 리뷰, Git을 쓸 수 있어요.",
       "requires": "x64 · {min} 이상",
-      "terminal": "내 터미널에서 쓰는 에이전트는 MCP로 지도에 연결할 수 있어요.",
+      "terminal": "일 맡기기와 대화는 Windows에 이번에 처음 넣었어요. Claude Code를 흉내 낸 프로그램으로 자동 시험만 했고, Codex와의 대화는 처음부터 끝까지 해 본 적이 아직 없어요. 안 되는 것이 있으면 GitHub에 알려 주세요.",
       "unsigned": "서명되지 않은 베타라 SmartScreen이 설치 파일을 막을 수 있어요. 추가 정보를 누른 뒤 실행을 누르세요.",
       "managed": "회사에서 관리하는 PC에서는 막혀 있을 수 있어요. 베타는 스스로 업데이트하지 않으니 새 버전이 나오면 이 페이지에서 다시 받으세요.",
       "signing": "SignPath Foundation이 이 프로젝트에 무료 코드 서명을 마련해 줬고, 시험용 인증서로 서명하는 데 성공했어요. 정식 인증서는 아직 발급되지 않아서 이 설치 파일은 여전히 서명되지 않았어요. 자세한 내용은 <policy>코드 서명 정책</policy>에 있어요."

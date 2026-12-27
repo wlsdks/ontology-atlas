@@ -35,7 +35,7 @@ steps.
 - **The changed files.** They stand under the part of the map they belong to, or
   under their folder, and a line says when another task changed the same part.
 
-Tasks and the chat run on macOS and Linux.
+Tasks and the chat run on macOS, Linux and the Windows beta.
 
 ## The problem the map solves
 
@@ -93,8 +93,8 @@ start one.
 
 - **macOS app** (Apple Silicon): everything in this guide. Signed and notarized,
   with the MCP server inside the app.
-- **Windows x64 beta**: unsigned. It has the map, Review and Git, and your agent
-  reaches the map over MCP. Tasks and the chat do not run there.
+- **Windows x64 beta**: unsigned, with tasks, the chat and the map. Tasks and the
+  chat are new there, and only automated tests have run them so far.
 - **Website**: ontologyatlas.com introduces Atlas and hands over the app. It
   opens no folder, registers no agent and stores no keys.
 - **Linux x64**: a `.deb`, an `.rpm` and an AppImage, with tasks, the chat and

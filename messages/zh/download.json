@@ -5,7 +5,7 @@
   "primaryCtaPublished": "下载 Apple Silicon 版",
   "windowsDownloadCta": "下载 Windows x64 测试版",
   "trustLine": "免费开源（MIT），无需注册。Mac 应用已通过 Apple 的恶意软件检查。",
-  "trustLineWindows": "免费开源（MIT），无需注册。这是未签名的测试版，SmartScreen 可能会发出警告。",
+  "trustLineWindows": "免费开源（MIT），无需注册。在 Windows 上交任务是首次提供。这是未签名的测试版，SmartScreen 可能会发出警告。",
   "trustLineHandheld": "免费开源（MIT），无需注册。",
   "trustLineLinux": "免费开源（MIT），无需注册。提供校验和与更新密钥签名，未经公证。",
   "heroWindowsCta": "Windows x64 测试版",
@@ -81,9 +81,9 @@
       "update": "有新版本时，应用会提示你，并在应用内完成安装。"
     },
     "windows": {
-      "works": "只能用地图、审阅和 Git。不能交任务，也不能与 Claude Code 或 Codex 对话。",
+      "works": "可以交任务、对话，也能用地图、审阅和 Git。",
       "requires": "x64 · {min} 或更高版本",
-      "terminal": "你在自己终端里运行的智能体，可以通过 MCP 连接地图。",
+      "terminal": "在 Windows 上交任务和对话是首次提供：目前只用代替 Claude Code 的程序做过自动测试，还没有完整试过与 Codex 的对话。如果有问题，请在 GitHub 上告诉我们。",
       "unsigned": "这是未签名的测试版，SmartScreen 可能会拦截安装程序。请点“更多信息”，再选“仍要运行”。",
       "managed": "由组织管理的电脑可能不允许这样做。测试版不会自动更新，有新版本时请从本页下载。",
       "signing": "SignPath Foundation 已为本项目设置免费代码签名，使用测试证书的签名已经通过。正式证书尚未签发，因此这个安装程序仍未签名。详见 <policy>《代码签名政策》</policy>。"

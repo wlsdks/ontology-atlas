@@ -5,7 +5,7 @@
   "primaryCtaPublished": "Download for Apple Silicon",
   "windowsDownloadCta": "Download Windows x64 beta",
   "trustLine": "Free and open source (MIT), no sign-up. Apple checked the Mac app for malware.",
-  "trustLineWindows": "Free and open source (MIT), no sign-up. This beta is unsigned, so SmartScreen may warn.",
+  "trustLineWindows": "Free and open source (MIT), no sign-up. Tasks are new on Windows. This beta is unsigned, so SmartScreen may warn.",
   "trustLineHandheld": "Free and open source (MIT), no sign-up.",
   "trustLineLinux": "Free and open source (MIT), no sign-up. Checksummed and signed with the update key, not notarized.",
   "heroWindowsCta": "Windows x64 beta",
@@ -81,9 +81,9 @@
       "update": "When a newer version is out, the app offers it and installs it for you."
     },
     "windows": {
-      "works": "The map, Review and Git run here. Tasks and chats with Claude Code or Codex do not start.",
+      "works": "Tasks, chats, the map, Review and Git run here.",
       "requires": "x64 · {min} or later",
-      "terminal": "An agent in your own terminal can still reach the map over MCP.",
+      "terminal": "Tasks and chats are new on Windows. Automated tests have run them with a stand-in for Claude Code; a whole chat with Codex has not been tried there yet. If one fails, please report it on GitHub.",
       "unsigned": "Unsigned beta: SmartScreen may stop the installer. Choose More info, then Run anyway.",
       "managed": "A PC your organization manages may not allow that. The beta does not update itself; download the next version from this page.",
       "signing": "SignPath Foundation has set up free code signing for this project, and a signing run with a test certificate has passed. The release certificate is not issued yet, so this installer is still unsigned. See the <policy>code signing policy</policy>."

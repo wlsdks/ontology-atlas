@@ -19,8 +19,8 @@ build is an unsigned beta, so SmartScreen may warn before it runs.
 
 The app reads your folder in place, reopens it next time without asking again,
 shows Git history, keeps model API keys in your system's credential store, and
-registers the MCP server with your coding agent in one click. On macOS and Linux
-it also starts tasks and runs the agent chat beside the map. A web page opens none of your folders, so ontologyatlas.com
+registers the MCP server with your coding agent in one click. It
+also starts tasks and runs the agent chat beside the map. A web page opens none of your folders, so ontologyatlas.com
 only introduces Atlas and hands over the app.
 
 There is no app for an Intel Mac. There, run the MCP server from a source
@@ -28,7 +28,7 @@ checkout: [Connect from a source checkout](/guide/connect-agent).
 
 ## Hand over your first task
 
-This needs macOS or Linux, a Git repository, and
+This needs a Git repository and
 [Claude Code](https://code.claude.com/docs/en/overview) installed and signed in.
 It needs no map.
 

@@ -46,11 +46,10 @@ reduced motion, shows the new page at once.
   get no card marked; every card stays on screen in the same order whatever the
   guess, and the static page marks the Mac card.
 - **What each row states**: what works there first (every feature on the Mac;
-  on Windows the map, Review and Git, and that tasks and chats do not start; on
-  Linux all but the menu bar and Work's Timeline and Resources), then the
-  requirement line, then only what would surprise a reader before the press:
-  the Mac app's login item, the Windows beta's SmartScreen steps and the MCP way
-  in. *Install and update* folds the rest: how the file opens, then how a newer
+  on Windows tasks, chats, the map, Review and Git; on Linux all but the menu bar
+  and Work's Timeline and Resources), then the requirement line, then only what
+  would surprise a reader before the press: the Mac app's login item, the Windows
+  beta's SmartScreen steps and how far its tasks and chats have been tried. *Install and update* folds the rest: how the file opens, then how a newer
   version arrives. Every Windows sentence is in `download.files.windows`, so a
   change of what works there is one edit per language. A platform the release
   has no file for states none of it. From `md` to `xl` the files sit under these

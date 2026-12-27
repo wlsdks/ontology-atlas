@@ -6,13 +6,13 @@
 
 可以从 [ontologyatlas.com](https://ontologyatlas.com/zh/download/) 下载。macOS 版面向 Apple Silicon，已签名并经过公证。Windows x64 版是未签名的测试版，因此运行前 SmartScreen 可能会弹出警告。
 
-应用会就地读取你的文件夹，下次打开时无需再次授权就能重新打开同一个文件夹。Git 历史、保存在系统凭据库中的模型密钥，以及一键把 MCP 服务器注册到你的编码智能体，也都在应用里。在 macOS 和 Linux 上，还可以交任务，并在地图旁与智能体对话。网页不会打开你的文件夹：ontologyatlas.com 只负责介绍 Atlas 并提供应用下载。
+应用会就地读取你的文件夹，下次打开时无需再次授权就能重新打开同一个文件夹。Git 历史、保存在系统凭据库中的模型密钥，以及一键把 MCP 服务器注册到你的编码智能体，也都在应用里。你还可以交任务，并在地图旁与智能体对话。网页不会打开你的文件夹：ontologyatlas.com 只负责介绍 Atlas 并提供应用下载。
 
 Intel Mac 没有对应的应用。这种情况下，可以在源码克隆中运行 MCP 服务器：[从源码克隆连接](/guide/connect-agent)。
 
 ## 交出第一个任务
 
-需要 macOS 或 Linux、一个 Git 仓库，以及已登录的 [Claude Code](https://code.claude.com/docs/en/overview)。不需要地图。
+需要一个 Git 仓库，以及已登录的 [Claude Code](https://code.claude.com/docs/en/overview)。不需要地图。
 
 1. 点击 **打开**，选择你的仓库。
 2. 在侧边栏打开 **工作**，写一个小任务，例如：“满 50 美元的订单还在收运费，修一下。”

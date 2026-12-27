@@ -33,7 +33,7 @@
 3. **Open Work, type a task and press Start.** Atlas makes a branch and a folder beside your repository, and starts Claude Code there. The files you have open stay as they are.
 4. **Read what came of it.** What it left out comes first, then the changed files. A press on a file shows its changed lines.
 
-Tasks and the chat run on macOS and Linux. The Windows beta has the map, Review and Git, and your agent reaches the map over MCP; see [what works where](#what-works-where).
+Tasks and the chat run on macOS, Linux and Windows. On Windows they are new: automated tests have run them with a stand-in for Claude Code, and a whole chat with Codex has not been tried there yet. See [what works where](#what-works-where).
 
 Tools like this are often called agentic development environments (ADEs). Atlas starts tasks with Claude Code only; Codex runs in its chat, and other agents reach the map over MCP.
 
@@ -98,8 +98,8 @@ For a forward deployed engineer, or anyone placed in a customer's organization. 
 
 | | macOS (Apple Silicon) | Linux (x64) | Windows (x64, beta) |
 |---|---|---|---|
-| Tasks in Work, with Claude Code | Yes | Yes | No |
-| Chat with your Claude Code or Codex | Yes | Yes | No |
+| Tasks in Work, with Claude Code | Yes | Yes | Yes, new |
+| Chat with your Claude Code or Codex | Yes | Yes | Yes, new |
 | Status in the menu bar | Yes | No | No |
 | Map, Review, Git, and your agent over MCP | Yes | Yes | Yes |
 | Signed | Signed and notarized by Apple | Checksums and an update signature | Unsigned |
