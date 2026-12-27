@@ -184,6 +184,8 @@ async function openFolder(browser, { locale, bridge, scale = 2, day = null }) {
   });
   if (day) await context.clock.setFixedTime(new Date(`${day}T09:00:00Z`));
   await installRuntime(context, bridge);
+  // An empty chat would fill a third of the picture.
+  await context.addInitScript(() => localStorage.setItem("atlas.talk.open", "off"));
   const page = await context.newPage();
   // A control a redesign removed fails the run here instead of waiting for ever.
   page.setDefaultTimeout(30_000);

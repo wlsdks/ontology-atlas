@@ -108,7 +108,7 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
       return recordAnswer(command, content);
     }
     switch (command) {
-      case "pick_vault_directory":
+      case "projects_folder_pick":
         return folder;
       case "vault_path_exists": {
         const root = vaultRootOf(input);
@@ -267,7 +267,30 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
       case "secret_status":
       case "connector_secret_status":
         return { provider: input.provider, stored: false, last4: null };
+      case "started_work_list":
+      case "started_work_lost":
+        return { is: "done", value: [] };
+      case "acts_cut_off":
+        return [];
+      case "projects_folder_opened":
+        return { number: 1, opened: null };
+      case "projects_folder_seen":
+        return { number: 1, look: { kind: "whole" }, isOver: true };
+      case "projects_folder_as_one":
+        return { path: folder };
+      case "projects_folder_choices":
+        return { choices: [] };
+      case "projects_folder_stop":
+      case "projects_folder_reopen":
+      case "attention_notify":
+        return null;
+      case "build_output_rule_news":
+        return { runs: 0, gainedBytes: 0 };
       case "open_vault_part_taken":
+      case "work_status_set_agent_sessions_read":
+      case "quit_words_held":
+      case "take_install_link":
+      case "plugin:updater|check":
       case "start_vault_watch":
       case "ensure_vault_directory":
       case "log_webview_error":
