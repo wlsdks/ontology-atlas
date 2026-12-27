@@ -14,6 +14,7 @@ import { randomUUID } from "node:crypto";
 import { appendFileSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 
 import { handSteps, joinServer, SERVER, workByHand } from "./stand-in-claude-hand.mjs";
 
@@ -41,7 +42,7 @@ export function installStandIn(home) {
   mkdirSync(folder, { recursive: true });
   const program = programOfItsOwn(path.join(home, ".local/share/claude"));
   // Atlas takes a script for a wrapper of the person's own, save one whose first line names Node.js.
-  const itself = `#!${program} --disable-warning=node\nimport(${JSON.stringify(import.meta.url)}).then(({ startsAs }) => startsAs(process.argv.slice(2)));\n`;
+  const itself = `#!${program} --disable-warning=node\nprocess.argv[1] = ${JSON.stringify(fileURLToPath(import.meta.url))};\nrequire("node:module").runMain();\n`;
   writeFileSync(path.join(folder, "claude"), itself, { mode: 0o755 });
   for (const profile of [".zprofile", ".bash_profile"]) writeFileSync(path.join(home, profile), 'export PATH="$HOME/.local/bin:$PATH"\n');
   return folder;
@@ -239,7 +240,8 @@ async function talk(args) {
   });
 }
 
-export async function startsAs(args) {
+if (import.meta.main) {
+  const args = process.argv.slice(2);
   if (args.includes("--version")) console.log(`${VERSION} (Claude Code)`);
   else if (args[0] === "auth") console.log(JSON.stringify({ loggedIn: true, authMethod: "claude.ai", apiProvider: "firstParty", email: "walker@example.com", configDirectory: configFolder() }));
   else if (args[0] === "agents") console.log("[]");
