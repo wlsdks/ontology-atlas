@@ -161,9 +161,10 @@ jobs:
     name: Build unsigned macOS app (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     # Four runs on 2026-12-12 took 1385 to 1805 s, the last cut off by a 30-minute limit while it
-    # uploaded. A timeout cancels the build and the rerun repeats all of it.
-    # budget: 1800s
-    timeout-minutes: 60
+    # uploaded; on 2026-12-27 one took 2633 s and the next was cut off at 3529 s, still building.
+    # A timeout cancels the build and the rerun repeats all of it.
+    # budget: 3600s
+    timeout-minutes: 120
     outputs:
       sha256sums: ${{ steps.archive.outputs.sha256sums }}
     strategy:
