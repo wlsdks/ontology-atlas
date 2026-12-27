@@ -3,12 +3,17 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 
 import { installStandIn } from "./stand-in-claude.mjs";
 
 const SESSION = "0199a2f3-0000-4000-8000-000000000001";
 const only = { skip: process.platform === "win32", timeout: 30_000 };
+
+/** One program for every test: macOS looks into each new one as it first starts. */
+const programHome = realpathSync(mkdtempSync(path.join(tmpdir(), "stand-in-program-")));
+after(() => rmSync(programHome, { recursive: true, force: true }));
+const claude = only.skip ? "" : path.join(installStandIn(programHome), "claude");
 
 /** A home with the stand-in, and hooks that write down what they are told; a request is answered with `decision`. */
 function walkerHome(context, decision = "allow") {
@@ -21,7 +26,6 @@ function walkerHome(context, decision = "allow") {
   const hook = (event) => [{ hooks: [{ command: "/bin/sh", args: ["-c", event === "PermissionRequest" ? `${script}; echo '${answer}'` : script] }] }];
   const events = ["SessionStart", "UserPromptSubmit", "MessageDisplay", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest", "Stop", "Interrupt"];
   writeFileSync(path.join(home, "settings.json"), JSON.stringify({ hooks: Object.fromEntries(events.map((event) => [event, hook(event)])) }));
-  const claude = path.join(installStandIn(home), "claude");
   const env = { PATH: process.env.PATH, HOME: home };
   const heard = () => (existsSync(told) ? readFileSync(told, "utf8").trim().split("\n").map((line) => JSON.parse(line)) : []);
   context.after(() => unwatchFile(told));
@@ -37,9 +41,9 @@ function walkerHome(context, decision = "allow") {
   const open = (...args) => {
     const running = spawn(claude, [`--settings=${path.join(home, "settings.json")}`, ...args], { cwd: path.join(home, "work"), env, stdio: ["pipe", "ignore", "inherit"] });
     context.after(() => running.kill());
-    return { send: (text) => running.stdin.write(`\x1b[200~${text}\x1b[201~\r`), press: (key) => running.stdin.write(key), end: () => running.stdin.end() };
+    return { pid: running.pid, send: (text) => running.stdin.write(`\x1b[200~${text}\x1b[201~\r`), press: (key) => running.stdin.write(key), end: () => running.stdin.end() };
   };
-  return { home, claude, env, open, until, heard };
+  return { home, env, open, until, heard };
 }
 
 for (const [decision, isWritten] of [["allow", true], ["deny", false]]) {
@@ -74,8 +78,17 @@ test("Escape stops a slow answer, and the conversation goes on under its name fr
   assert.deepEqual(kept.map(({ parentUuid }) => parentUuid), [null, kept[0].uuid, kept[1].uuid]);
 });
 
+test("it runs from where Claude Code keeps its program, so Work takes it for one", only, async (context) => {
+  const { open, until } = walkerHome(context);
+  const talk = open("--session-id", SESSION);
+  await until("SessionStart");
+  const { stdout } = spawnSync("ps", ["-o", "comm=", "-p", String(talk.pid)], { encoding: "utf8" });
+  assert.match(stdout.trim(), process.platform === "linux" ? /^2\.1\.358$/ : /\/claude\/versions\/2\.1\.358$/);
+  talk.end();
+});
+
 test("it says who is signed in, and refuses to go on with a conversation it never had", only, (context) => {
-  const { claude, env } = walkerHome(context);
+  const { env } = walkerHome(context);
   const ask = (...args) => spawnSync(claude, args, { env, encoding: "utf8" });
   assert.equal(ask("--version").stdout, "2.1.358 (Claude Code)\n");
   assert.equal(JSON.parse(ask("auth", "status").stdout).loggedIn, true);
