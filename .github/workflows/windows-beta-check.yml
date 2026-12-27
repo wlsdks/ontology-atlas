@@ -150,7 +150,7 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
         with:
-          toolchain: 1.100.1
+          toolchain: 1.101.0
           components: rustfmt
 
       - name: Check Rust formatting
@@ -273,7 +273,7 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
         with:
-          toolchain: 1.100.1
+          toolchain: 1.101.0
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -336,7 +336,7 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
         with:
-          toolchain: 1.100.1
+          toolchain: 1.101.0
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -397,7 +397,7 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
         with:
-          toolchain: 1.100.1
+          toolchain: 1.101.0
           components: clippy
 
       - name: Cache Rust build
@@ -450,7 +450,7 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
         with:
-          toolchain: 1.100.1
+          toolchain: 1.101.0
 
       # No Rust cache here or in the app's check on Linux, because both cost more than they saved
       # (`docs/improvements/checks/two-build-caches-cost-more-than-they-gave.md`).
@@ -541,7 +541,7 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
         with:
-          toolchain: 1.100.1
+          toolchain: 1.101.0
           components: clippy
 
       - name: Cache Rust build
@@ -580,7 +580,7 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
         with:
-          toolchain: 1.100.1
+          toolchain: 1.101.0
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -654,7 +654,7 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
         with:
-          toolchain: 1.100.1
+          toolchain: 1.101.0
           components: clippy
 
       # Tauri's documented Linux build dependencies, plus D-Bus for the keyring and single-instance
