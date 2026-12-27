@@ -138,13 +138,13 @@ pub(super) fn part_view(
     presses: Option<Box<dyn Fn()>>,
 ) -> Retained<PartView> {
     let touched = Rc::new(Cell::new(Touched::default()));
-    let drawn = Rc::clone(&touched);
+    let seen = Rc::clone(&touched);
     let own: Rc<RefCell<Option<Weak<PartView>>>> = Rc::default();
     let itself = Rc::clone(&own);
     let view = PartView::new(
         mtm,
         frame,
-        move |_| draws(drawn.get()),
+        move |_| draws(seen.get()),
         move |touch| {
             let Some(presses) = &presses else {
                 return;

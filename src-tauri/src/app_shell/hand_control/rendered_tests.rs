@@ -1,22 +1,24 @@
 use std::path::PathBuf;
 
 use super::layout::{Setting, layout};
+use super::timing::Now;
 use super::*;
 use crate::app_shell::dark_panel::draw_ground;
 use crate::app_shell::system_calls::macos::panel::as_if_on_the_main_thread;
 use crate::hand_control::{Act, App, Did, Shows, Step};
 
 const TWICE: f64 = 2.0;
+const CALCULATOR: &str = "/System/Applications/Calculator.app";
 
 pub(super) fn app(name: &str, place: &str) -> App {
     App {
         name: name.to_owned(),
-        place: place.into(),
+        place: Some(place.into()),
     }
 }
 
 /// Every state, as the names of a language have it.
-pub(super) fn states(language: Language) -> Vec<(&'static str, Shows, Option<u64>)> {
+pub(super) fn states(language: Language) -> Vec<(&'static str, Shows, Now)> {
     let (notes, sums, milk, long) = match language {
         Language::English => ("Notes", "Calculator", "Milk", "What we send to customers"),
         Language::Korean => ("메모", "계산기", "우유", "고객에게 보낼 안내 문구"),
@@ -24,8 +26,8 @@ pub(super) fn states(language: Language) -> Vec<(&'static str, Shows, Option<u64
         Language::Chinese => ("备忘录", "计算器", "牛奶", "发给客户的通知内容和说明"),
     };
     let notes = app(notes, "/System/Applications/Notes.app");
-    let sums = app(sums, "/System/Applications/Calculator.app");
-    let named_long = app("Blackmagic Disk Speed Test", &sums.place.to_string_lossy());
+    let sums = app(sums, CALCULATOR);
+    let named_long = app("Blackmagic Disk Speed Test", CALCULATOR);
     let wrote = |on: &str| {
         Did::Step(Step {
             act: Act::Write,
@@ -38,52 +40,74 @@ pub(super) fn states(language: Language) -> Vec<(&'static str, Shows, Option<u64
         did: did.clone(),
         last_act_ms: 0,
     };
-    let off = |is_kept, stopped| Shows::Off { is_kept, stopped };
+    let off = |is_kept, stopped| Shows::Off {
+        is_kept,
+        stopped,
+        did_not_turn_on: false,
+    };
+    let now = Now::default();
+    let quiet = Now {
+        quiet_s: Some(40),
+        ..now
+    };
+    let guide_open = Now {
+        is_guide_open: true,
+        ..now
+    };
     vec![
-        ("01-off", off(Some(true), None), None),
-        ("02-at-rest", Shows::AtRest, None),
-        ("03-works", works(&notes, &[], &wrote(milk)), None),
-        ("04-quiet", works(&notes, &[], &wrote(milk)), Some(40)),
-        ("05-two-apps", works(&sums, &[&notes], &wrote(milk)), None),
+        ("01-off", off(Some(true), None), now),
+        ("02-at-rest", Shows::AtRest, now),
+        ("03-works", works(&notes, &[], &wrote(milk)), now),
+        ("04-quiet", works(&notes, &[], &wrote(milk)), quiet),
+        ("05-two-apps", works(&sums, &[&notes], &wrote(milk)), now),
         (
             "06-asks",
             Shows::Asks {
                 app: notes.clone(),
                 conversation: String::new(),
             },
-            None,
+            now,
         ),
         (
             "07-you-use-it",
             Shows::WaitsForFront { app: notes.clone() },
-            None,
+            now,
         ),
         (
             "08-off-during-work",
             off(Some(true), Some((notes.clone(), wrote(milk)))),
-            None,
+            now,
         ),
         (
             "09-permission",
             Shows::NeedsPermission {
-                is_guide_open: false,
+                is_waited_for: false,
             },
-            None,
+            now,
         ),
         (
             "10-guide-open",
             Shows::NeedsPermission {
-                is_guide_open: true,
+                is_waited_for: false,
             },
-            None,
+            guide_open,
         ),
-        ("11-off-not-kept", off(Some(false), None), None),
-        ("12-long", works(&named_long, &[], &wrote(long)), None),
-        ("13-only-looks", works(&notes, &[], &Did::Nothing), None),
+        ("11-off-not-kept", off(Some(false), None), now),
+        ("12-long", works(&named_long, &[], &wrote(long)), now),
+        ("13-only-looks", works(&notes, &[], &Did::Nothing), now),
+        (
+            "15-not-turned-on",
+            Shows::Off {
+                is_kept: Some(true),
+                stopped: None,
+                did_not_turn_on: true,
+            },
+            now,
+        ),
         (
             "14-off-unknown",
             off(Some(true), Some((notes, Did::CannotTell))),
-            None,
+            now,
         ),
     ]
 }
@@ -103,11 +127,11 @@ fn every_state_is_drawn_into_a_folder() {
     ];
     for language in languages {
         for more_contrast in [false, true] {
-            for (name, shows, quiet_s) in states(language) {
+            for (name, shows, now) in states(language) {
                 let setting = Setting {
                     language,
                     width: &drawing::width,
-                    quiet_s,
+                    now,
                 };
                 let laid_out = layout(&shows, &setting);
                 let palette = Palette::of(more_contrast);

@@ -1,4 +1,4 @@
-import { lazy, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { lazy, memo, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { rememberAppScreen } from '@/shared/lib/navigation/last-app-screen';
@@ -70,6 +70,7 @@ import { LibraryFolderMirror, LibraryRoundsProvider } from "@/views/library";
 import { TeachFolderFollower } from "@/views/teach-ai";
 import { useForYouCount } from "@/views/for-you";
 import { addressSearch, screenPathOf } from "@/shared/lib/navigation/app-address";
+import { pressedHandTalk } from "@/shared/lib/navigation/session-arrival";
 import { sameDoor } from "@/shared/lib/agent-chat/open-where-waiting";
 import { doorOfHandTalk, MacHandAtWork } from "@/features/mac-hand";
 import { seatAsker, seatConversation } from "@/features/workarounds-fix";
@@ -436,6 +437,16 @@ function HandAtWork({ pathname }: { pathname: string }) {
     // A screen on show keeps what its address holds; one the door names more closely may be another of its kind.
     if (pathname !== screenPathOf(door) || Object.keys(addressSearch(door)).length > 0) void navigate(door);
   };
+  const pressed = useSyncExternalStore(pressedHandTalk.subscribe, pressedHandTalk.read, pressedHandTalk.read);
+  const arrive = useEffectEvent((conversation: string) => {
+    pressedHandTalk.write(null);
+    // A conversation no panel holds runs in a terminal of Work.
+    if (doorOfHandTalk(conversation) === null) void navigate({ to: '/$locale/work-status/' });
+    else open(conversation);
+  });
+  useEffect(() => {
+    if (pressed !== null) arrive(pressed);
+  }, [pressed]);
   return <MacHandAtWork onOpen={open} />;
 }
 

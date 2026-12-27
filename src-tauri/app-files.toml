@@ -339,12 +339,32 @@ kind = "scratch"
 [[file]]
 place = "app-data"
 path = "hand/turned-off"
-owner = "mac_hand::switch"
-written_by = ["keeps_off"]
+owner = "mac_hand::marks"
+written_by = ["Mark::is_put"]
 kind = "record"
 consent = true
-cap = "4 bytes"
+cap = "11 bytes"
 newer_case = "a_newer_turned_off_file_is_kept_as_it_is"
+
+# There while the person wants no control on the screen.
+[[file]]
+place = "app-data"
+path = "hand/control-hidden"
+owner = "mac_hand::marks"
+written_by = ["Mark::is_put"]
+kind = "record"
+cap = "15 bytes"
+newer_case = "a_newer_control_hidden_file_is_kept_as_it_is"
+
+# There once an app was picked, so that the control is on the screen before the picks are read.
+[[file]]
+place = "app-data"
+path = "hand/app-picked"
+owner = "mac_hand::marks"
+written_by = ["Mark::is_put"]
+kind = "record"
+cap = "11 bytes"
+newer_case = "a_newer_app_picked_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"

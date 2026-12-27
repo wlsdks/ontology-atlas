@@ -52,7 +52,7 @@ pub fn to_crash(act: &str, folder: &Path) -> Option<ToCrash> {
     let records = folder.join("hand");
     let is_a_turn = matches!(act, "hand_turn_off" | "hand_turn_on");
     let flips = if is_a_turn {
-        crate::switch::file_in(&records)
+        crate::marks::Mark::TurnedOff.place_in(&records)
     } else {
         flips
     };

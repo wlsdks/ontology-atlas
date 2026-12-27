@@ -152,6 +152,21 @@ impl Door {
         ends.map(drop).map_err(RuleHalt::Refused)
     }
 
+    /// Carries out the act `A` for the person who presses it in a window that Atlas draws itself, where no page
+    /// asks for the offer first: its offer, and at once its changes, each with its line. It blocks for as long
+    /// as they take. Whoever calls it says that the person pressed.
+    pub fn by_person<A: Act, P: Performs<A>>(
+        &self,
+        performer: &Arc<P>,
+        input: A::Input,
+        budget: &Budget,
+    ) -> Result<(), RuleHalt<A::Failure>> {
+        let offered = self.offer::<A, P>(performer, input, budget);
+        let (id, _) = offered.map_err(RuleHalt::NotOffered)?;
+        let ends = self.press_of::<A, P>(id, &(Box::new(|_| {}) as OnStep));
+        ends.map(drop).map_err(RuleHalt::Refused)
+    }
+
     fn offer_by<A: Act, P: Performs<A>>(
         &self,
         by: BegunBy,

@@ -570,6 +570,11 @@ fn an_app_macos_asks_about_first_is_not_told_as_a_hand_that_is_off() {
     let desk = with_notes(hand, Duration::ZERO);
     assert_eq!(code(&desk.looks(&desk.turn(1), "Notes")), "permission_off");
     assert_eq!(desk.present()["atWork"][0]["waits"], "app-permission");
+    let is_waited_for = true;
+    assert_eq!(
+        *desk.desk.controls().borrow(),
+        Some(crate::control::Shows::NeedsPermission { is_waited_for })
+    );
 }
 
 #[test]

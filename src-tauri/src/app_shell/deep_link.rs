@@ -169,6 +169,15 @@ pub(crate) fn keep_resources<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()
     keep_address(app, "/work-status/?view=resources".to_string())
 }
 
+/// Has the page bring the person to the conversation in which an agent asks for an app of this Mac.
+#[cfg(target_os = "macos")]
+pub(crate) fn keep_hand_talk<R: Runtime>(
+    app: &AppHandle<R>,
+    conversation: &str,
+) -> tauri::Result<()> {
+    keep_address(app, format!("hand-talk:{conversation}"))
+}
+
 /// Has the page bring the person to the session that `lives` there. What it is told is the page's to
 /// forget once it has: it stands in no address. Refused where the person chose none of the folders.
 #[cfg(target_os = "macos")]

@@ -8,7 +8,7 @@ use objc2_foundation::{NSRect, NSString};
 
 use super::layout::{Acts, Ink, Lead, Words};
 use crate::app_shell::dark_panel::{
-    FIRST, FOURTH, GROUND, IVORY, ON_IVORY, Palette, SECOND, THIRD, Touched, image, wash,
+    FIRST, FOURTH, GROUND, IVORY, ON_IVORY, Palette, SECOND, Touched, image, wash,
 };
 use crate::app_shell::paint::{Colour, black, fill, inset, rect, rounded, stroke, white};
 use crate::app_shell::system_calls::macos::panel::{draw_words, system_font, words_size};
@@ -94,7 +94,7 @@ pub(super) fn draw_dot(frame: NSRect) {
 
 pub(super) fn draw_words_of(words: &Words, palette: Palette) {
     let ink = colour(words.ink, palette).shown();
-    draw_words(&words.words, words.frame, &font(words.is_strong), &ink);
+    draw_words(&words.text, words.frame, &font(words.is_strong), &ink);
 }
 
 /// `turned` is how far the knob is on its way to where it belongs.
@@ -167,7 +167,7 @@ mod tests {
 
     #[test]
     fn macos_reads_every_drawing() {
-        assert!(pointer(THIRD).is_some());
+        assert!(pointer(crate::app_shell::dark_panel::THIRD).is_some());
         assert!(ring().is_some());
     }
 }

@@ -379,6 +379,18 @@ fn hand_desk<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> mac_hand::Desk {
     )
 }
 
+/// As a line pressed in the menu bar's panel does.
+#[cfg(target_os = "macos")]
+fn opens_hand_talk(app: &tauri::AppHandle) -> app_shell::hand_control::OpensTalk {
+    let app = app.clone();
+    app_shell::hand_control::OpensTalk(Box::new(move |conversation| {
+        show_main_window(&app);
+        if let Err(error) = app_shell::deep_link::keep_hand_talk(&app, conversation) {
+            log::warn!("the conversation that asks for an app was not opened: {error}");
+        }
+    }))
+}
+
 /// Every operation the app answers: one line for each family, bound to what it reads of `app`.
 fn register_operations<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
@@ -406,6 +418,7 @@ fn register_operations<R: tauri::Runtime>(
     #[cfg(target_os = "macos")]
     if mac_hand::IS_OFFERED && !stays_out_of_sight() {
         app_shell::hand_guide::stands_by(app, &desk);
+        app_shell::hand_control::stands_by(app, &desk);
     }
     workarounds::operations::register(
         catalogue,
@@ -880,6 +893,7 @@ pub fn run() {
             if !stays_out_of_sight() {
                 app.set_activation_policy(tauri::ActivationPolicy::Regular);
                 install_native_tray(app)?;
+                app.manage(opens_hand_talk(app.handle()));
             }
             #[cfg(target_os = "macos")]
             if (!stays_out_of_sight() || app_shell::webview_verify::is_measured_at_rest())

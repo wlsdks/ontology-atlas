@@ -50,6 +50,9 @@ function heldForNow<T>() {
 export const pressedSession = heldForNow<PressedSession>();
 export const arrivingSession = heldForNow<ArrivingSession>();
 
+/** The conversation pressed in the hand's control on the screen, by its id, until the shell has gone there. */
+export const pressedHandTalk = heldForNow<string>();
+
 function pressedOf(head: string): Pressed | null {
   const [, process, startedAtMs] = /^session:(\d+):(\d+)$/.exec(head) ?? [];
   if (process !== undefined) return { process: Number(process), startedAtMs: Number(startedAtMs) };

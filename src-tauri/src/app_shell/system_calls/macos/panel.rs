@@ -19,12 +19,14 @@ use objc2_app_kit::{
     NSAccessibilityPostNotificationWithUserInfo, NSAccessibilityPriorityKey,
     NSAccessibilityPriorityLevel, NSAccessibilityStaticTextRole, NSAccessibilitySwitchSubrole,
     NSAppearance, NSAppearanceCustomization as _, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
-    NSApplication, NSBackingStoreType, NSButton, NSColor, NSEvent, NSEventMask,
-    NSEventModifierFlags, NSEventType, NSFont, NSFontAttributeName, NSFontWeightRegular,
-    NSFontWeightSemibold, NSForegroundColorAttributeName, NSPanel, NSScrollView,
-    NSStringDrawing as _, NSTrackingArea, NSTrackingAreaOptions, NSView,
+    NSApplication, NSApplicationDidChangeScreenParametersNotification, NSBackingStoreType,
+    NSButton, NSColor, NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSFont,
+    NSFontAttributeName, NSFontWeightRegular, NSFontWeightSemibold, NSForegroundColorAttributeName,
+    NSPanel, NSScrollView, NSStringDrawing as _, NSTrackingArea, NSTrackingAreaOptions, NSView,
     NSViewBoundsDidChangeNotification, NSWindow, NSWindowStyleMask, NSWorkspace,
-    NSWorkspaceActiveSpaceDidChangeNotification, NSWorkspaceWillSleepNotification,
+    NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
+    NSWorkspaceActiveSpaceDidChangeNotification, NSWorkspaceDidActivateApplicationNotification,
+    NSWorkspaceWillSleepNotification,
 };
 use objc2_foundation::{
     NSArray, NSAttributedStringKey, NSDictionary, NSNotification, NSNotificationCenter,
@@ -224,8 +226,8 @@ impl PartView {
             }
         };
         // SAFETY: as above.
-        let is_switch = matches!(read_as, ReadAs::Switch { .. });
-        let part = is_switch.then(|| unsafe { NSAccessibilitySwitchSubrole });
+        let switch = unsafe { NSAccessibilitySwitchSubrole };
+        let part = matches!(read_as, ReadAs::Switch { .. }).then_some(switch);
         self.setAccessibilityElement(true);
         self.setAccessibilityRole(Some(role));
         self.setAccessibilitySubrole(part);
@@ -564,6 +566,58 @@ impl Drop for LooksAway {
             for teller in &self.tellers {
                 self.center.removeObserver(teller.as_ref());
             }
+        }
+    }
+}
+
+/// Tells when the screens, the Dock or the Space changed or another app came to the front, and when the
+/// person set how the Mac is to be drawn.
+pub(crate) struct Arrangement(Vec<Told>);
+
+struct Told {
+    center: Retained<NSNotificationCenter>,
+    teller: Retained<ProtocolObject<dyn NSObjectProtocol>>,
+}
+
+impl Arrangement {
+    pub(crate) fn watch(_: MainThreadMarker, moves: fn(), looks: fn()) -> Self {
+        let own = NSNotificationCenter::defaultCenter();
+        let of_the_mac = NSWorkspace::sharedWorkspace().notificationCenter();
+        // SAFETY: AppKit's own constants, there for as long as the app runs.
+        let (screens, space, front, look) = unsafe {
+            (
+                NSApplicationDidChangeScreenParametersNotification,
+                NSWorkspaceActiveSpaceDidChangeNotification,
+                NSWorkspaceDidActivateApplicationNotification,
+                NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
+            )
+        };
+        let all = [
+            (&own, screens, moves),
+            (&of_the_mac, space, moves),
+            (&of_the_mac, front, moves),
+            (&of_the_mac, look, looks),
+        ];
+        let told = all.map(|(center, name, tells)| {
+            let block = RcBlock::new(move |_: NonNull<NSNotification>| tells());
+            // SAFETY: the block holds nothing but a function, and AppKit tells of each on the main thread.
+            let teller = unsafe {
+                center.addObserverForName_object_queue_usingBlock(Some(name), None, None, &block)
+            };
+            Told {
+                center: center.clone(),
+                teller,
+            }
+        });
+        Self(told.into())
+    }
+}
+
+impl Drop for Arrangement {
+    fn drop(&mut self) {
+        for Told { center, teller } in &self.0 {
+            // SAFETY: it is what its own `add` answered, and is taken away once.
+            unsafe { center.removeObserver(teller.as_ref()) };
         }
     }
 }

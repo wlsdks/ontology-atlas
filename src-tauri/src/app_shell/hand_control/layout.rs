@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use objc2_foundation::NSRect;
 
+use super::timing::Now;
 use super::words::{Phrase, said};
 use crate::app_shell::paint::rect;
 use crate::app_shell::tray::Language;
@@ -44,7 +45,7 @@ pub(super) enum Lead {
 
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Words {
-    pub(super) words: String,
+    pub(super) text: String,
     pub(super) frame: NSRect,
     pub(super) is_strong: bool,
     pub(super) ink: Ink,
@@ -84,16 +85,15 @@ pub(super) struct Layout {
 pub(super) struct Setting<'a> {
     pub(super) language: Language,
     pub(super) width: &'a dyn Fn(&str, bool) -> f64,
-    /// How long ago an agent acted last, once that is worth saying.
-    pub(super) quiet_s: Option<u64>,
+    pub(super) now: Now,
 }
 
 pub(super) fn layout(shows: &Shows, setting: &Setting<'_>) -> Layout {
-    let said = said(shows, setting.quiet_s, setting.language);
+    let said = said(shows, setting.now, setting.language);
     let is_narrow = said.second.is_none() && matches!(shows, Shows::AtRest | Shows::Off { .. });
     let width = if is_narrow { NARROW } else { WIDE };
     let is_off = matches!(shows, Shows::Off { .. });
-    let (acts, presses) = acts(shows, setting.language);
+    let (acts, presses) = acts(shows, setting.now.is_guide_open, setting.language);
     let (wide, high) = match &acts {
         Acts::Switch { .. } => SWITCH,
         Acts::Button { words, .. } => {
@@ -111,13 +111,13 @@ pub(super) fn layout(shows: &Shows, setting: &Setting<'_>) -> Layout {
     let spoken: Vec<_> = spoken
         .into_iter()
         .flatten()
-        .map(|line| line.whole())
+        .map(super::words::Line::whole)
         .collect();
     let mut words = Vec::new();
     for (line, is_first) in [(Some(said.first), true), (said.second, false)] {
         let Some(line) = line else { continue };
         words.push(Words {
-            words: line.cut(|words| (setting.width)(words, is_first) <= room),
+            text: line.cut(|words| (setting.width)(words, is_first) <= room),
             frame: rect(
                 WORDS_FROM,
                 if is_first { top } else { top + LINE },
@@ -162,10 +162,10 @@ fn lead(shows: &Shows, is_worked_in: bool, is_off: bool) -> Lead {
         Shows::AtRest | Shows::NeedsPermission { .. } => None,
     };
     let ink = if is_off { Ink::Fourth } else { Ink::Second };
-    match app {
-        Some(app) => Lead::App {
+    match app.and_then(|app| app.place.clone()) {
+        Some(place) => Lead::App {
             frame: if is_worked_in { RINGED_ICON } else { ICON },
-            place: app.place.clone(),
+            place,
         },
         None => Lead::Pointer {
             frame: POINTER,
@@ -174,20 +174,19 @@ fn lead(shows: &Shows, is_worked_in: bool, is_off: bool) -> Lead {
     }
 }
 
-fn acts(shows: &Shows, language: Language) -> (Acts, Press) {
+fn acts(shows: &Shows, is_guide_open: bool, language: Language) -> (Acts, Press) {
     let button = |phrase: Phrase, is_filled| Acts::Button {
         words: phrase.in_(language).to_owned(),
         is_filled,
     };
     match shows {
         Shows::Off { .. } => (Acts::Switch { is_on: false }, Press::TurnOn),
-        Shows::AtRest
-        | Shows::NeedsPermission {
-            is_guide_open: true,
-        } => (Acts::Switch { is_on: true }, Press::TurnOff),
-        Shows::NeedsPermission {
-            is_guide_open: false,
-        } => (button(Phrase::Allow, true), Press::AskPermission),
+        Shows::NeedsPermission { .. } if !is_guide_open => {
+            (button(Phrase::Allow, true), Press::AskPermission)
+        }
+        Shows::AtRest | Shows::NeedsPermission { .. } => {
+            (Acts::Switch { is_on: true }, Press::TurnOff)
+        }
         Shows::Works { .. } | Shows::WaitsForFront { .. } | Shows::Asks { .. } => {
             (button(Phrase::TurnOff, false), Press::TurnOff)
         }
@@ -208,11 +207,11 @@ mod tests {
         Language::Chinese,
     ];
 
-    fn laid_out(shows: &Shows, quiet_s: Option<u64>, language: Language) -> Layout {
+    fn laid_out(shows: &Shows, now: Now, language: Language) -> Layout {
         let setting = Setting {
             language,
             width: &drawing::width,
-            quiet_s,
+            now,
         };
         layout(shows, &setting)
     }
@@ -221,20 +220,20 @@ mod tests {
     fn every_line_fits_beside_its_button_in_every_language() {
         for language in LANGUAGES {
             let mut all = states(language);
-            let works = Shows::Works {
+            let unknown = Shows::Works {
                 app: app("Notes", "/Notes.app"),
                 others: Vec::new(),
                 did: Did::CannotTell,
                 last_act_ms: 0,
             };
-            all.push(("unknown", works, None));
-            for (name, shows, quiet_s) in all {
-                let laid_out = laid_out(&shows, quiet_s, language);
+            all.push(("unknown", unknown, Now::default()));
+            for (name, shows, now) in all {
+                let laid_out = laid_out(&shows, now, language);
                 for words in &laid_out.words {
-                    let wide = drawing::width(&words.words, words.is_strong);
+                    let wide = drawing::width(&words.text, words.is_strong);
                     let room = words.frame.size.width;
-                    let words = &words.words;
-                    assert!(wide <= room, "{language:?} {name}: {words} {wide} > {room}");
+                    let text = &words.text;
+                    assert!(wide <= room, "{language:?} {name}: {text} {wide} > {room}");
                 }
             }
         }
@@ -242,8 +241,12 @@ mod tests {
 
     #[test]
     fn it_is_wide_only_where_it_has_something_to_tell() {
-        let width = |shows: &Shows| laid_out(shows, None, Language::Korean).width;
-        let off = |is_kept, stopped| Shows::Off { is_kept, stopped };
+        let width = |shows: &Shows| laid_out(shows, Now::default(), Language::Korean).width;
+        let off = |is_kept, stopped| Shows::Off {
+            is_kept,
+            stopped,
+            did_not_turn_on: false,
+        };
         let notes = app("메모", "/Notes.app");
         assert_eq!(width(&Shows::AtRest).to_bits(), NARROW.to_bits());
         assert_eq!(width(&off(None, None)).to_bits(), NARROW.to_bits());
@@ -254,13 +257,11 @@ mod tests {
 
     #[test]
     fn whatever_an_agent_does_one_press_turns_it_off_and_only_then_one_turns_it_on() {
-        for (name, shows, quiet_s) in states(Language::Korean) {
-            let press = laid_out(&shows, quiet_s, Language::Korean).presses;
+        for (name, shows, now) in states(Language::Korean) {
+            let press = laid_out(&shows, now, Language::Korean).presses;
             let wanted = match shows {
                 Shows::Off { .. } => Press::TurnOn,
-                Shows::NeedsPermission {
-                    is_guide_open: false,
-                } => Press::AskPermission,
+                Shows::NeedsPermission { .. } if !now.is_guide_open => Press::AskPermission,
                 _ => Press::TurnOff,
             };
             assert_eq!(press, wanted, "{name}");

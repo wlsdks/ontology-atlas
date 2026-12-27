@@ -93,7 +93,7 @@ fn a_file_that_cannot_be_read_counts_as_off() {
 #[test]
 fn a_newer_turned_off_file_is_kept_as_it_is() {
     let folder = tempfile::tempdir().expect("a folder");
-    let file = folder.path().join("hand").join(FILE);
+    let file = folder.path().join("hand").join("turned-off");
     let newer = r#"{"format":9,"isOn":true}"#;
     fs::create_dir_all(file.parent().expect("a folder")).expect("it is made");
     fs::write(&file, newer).expect("a file");
@@ -110,7 +110,7 @@ fn a_newer_turned_off_file_is_kept_as_it_is() {
 fn a_folder_in_its_place_counts_as_off() {
     let folder = tempfile::tempdir().expect("a folder");
     let records = folder.path().join("hand");
-    fs::create_dir_all(records.join(FILE)).expect("a folder in its place");
+    fs::create_dir_all(records.join("turned-off")).expect("a folder in its place");
     assert!(!again_in(&records));
 }
 
@@ -197,7 +197,7 @@ fn off_is_kept_where_its_place_cannot_be_read_or_is_not_said_to_be() {
     drop(unreadable);
     assert_eq!(
         switch(&desk)["isKept"],
-        json!(file_in(&desk.records()).exists())
+        json!(Mark::TurnedOff.place_in(&desk.records()).exists())
     );
 }
 

@@ -445,6 +445,11 @@ watches, so the act's own look asks before each change whether the person still 
 reads the rule and the grant again, and refuses once the amount is free. A stop or a failure of one step
 ends the rule's clear; it never goes on to a larger one. Record: `7367e8e8`.
 
+**A press outside the page, built.** The small window that turns the hand off is drawn by Atlas itself, so no
+transport carries its press. It calls `Door::by_person`: the offer and its press in one step, by the person,
+through the same claims, second look and log. Only `app_shell` reaches it, from a press
+in that window; Off refuses in memory before it, and is done without it where no act may begin.
+
 No act writes a caller rule in its own code, and no operation carries a list of
 callers.
 

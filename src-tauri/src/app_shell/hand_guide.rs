@@ -27,6 +27,7 @@ use self::layout::{Layout, Part, Setting, layout};
 use self::place::Stands;
 use self::watched::{Look, Next, Watched};
 use super::dark_panel::{Fade, Palette, draw_ground, floating_window, part_view};
+use super::hand_control;
 use super::paint::wants_no_motion;
 use super::system_calls::macos::panel::{KeyPanel, PartView, ReadAs, Timer, announce};
 use super::system_calls::macos::window_list::Bounds;
@@ -446,12 +447,13 @@ fn screens(mtm: MainThreadMarker) -> Vec<Bounds> {
     let high = first.map_or(0.0, |screen| screen.frame().size.height);
     let free = screens.iter().map(|screen| {
         let NSRect { origin, size } = screen.visibleFrame();
-        Bounds {
+        let free = Bounds {
             left: origin.x,
             top: high - origin.y - size.height,
             width: size.width,
             height: size.height,
-        }
+        };
+        hand_control::leaves_of(mtm, free)
     });
     free.collect()
 }

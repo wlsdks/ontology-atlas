@@ -55,6 +55,10 @@ fn after(items: Vec<HandStateItem>) -> HandStateSnapshot {
             is_kept: Some(true),
             stopped: None,
         },
+        control: HandControl {
+            is_shown: true,
+            has_keys: false,
+        },
         is_list_added_to: true,
         trouble: None,
         picks: Vec::new(),

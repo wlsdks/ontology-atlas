@@ -11,6 +11,8 @@ declare module '@/shared/lib/atlas-client/call' {
   interface Acts {
     /** Answers an agent that wants to use an app of this Mac. */
     hand_ask_answer: { kind: 'act'; input: HandAskAnswerInput; shown: null; did: GoesOn; code: 'hand-answer-not-fitting' | 'hand-ask-not-waiting' | 'hand-picks-not-kept' };
+    /** Shows or hides the small window that turns agents' use of this Mac off. */
+    hand_control_set: { kind: 'act'; input: HandControlSetInput; shown: null; did: null; code: 'hand-control-not-kept' };
     /** Lets an agent that waits or was stopped go on in its app. */
     hand_go_on: { kind: 'act'; input: HandGoOnInput; shown: null; did: GoesOn; code: 'hand-not-at-work' };
     /** Has Atlas Hand ask macOS for its permission and opens the page where the person gives it. */
@@ -141,6 +143,21 @@ isStopped: boolean,
 isTurnOpen: boolean, steps: Array<HandStep>, };
 
 /**
+ * The small window on the screen that says the same as the switch, whatever Atlas shows.
+ */
+export type HandControl = {
+/**
+ * As the person wants it. It comes with the first app they pick.
+ */
+isShown: boolean,
+/**
+ * Control, Command and the full stop turn the hand off and on from any app now.
+ */
+hasKeys: boolean, };
+
+export type HandControlSetInput = { isShown: boolean, };
+
+/**
  * The conversation an agent's call came from: the id its panel knows it by in a chat, its terminal in Work.
  */
 export type HandConversation = string;
@@ -196,7 +213,7 @@ export type HandStateInput = Record<symbol, never>;
 /**
  * Each takes the place of what was told of the same thing before, or takes it away.
  */
-export type HandStateItem = { "kind": "switched", switch: HandSwitch, } | { "kind": "troubled",
+export type HandStateItem = { "kind": "switched", switch: HandSwitch, } | { "kind": "control-set", control: HandControl, } | { "kind": "troubled",
 /**
  * `null` once there is none.
  */
@@ -206,7 +223,7 @@ export type HandStateSnapshot = {
 /**
  * `false` where there is no hand at all: not a Mac, or a build without it.
  */
-isOffered: boolean, switch: HandSwitch,
+isOffered: boolean, switch: HandSwitch, control: HandControl,
 /**
  * The person adds Atlas Hand to the list in System Settings, as macOS 27.3 wants it. Before that it is in
  * the list, and they switch it on.

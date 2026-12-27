@@ -48,7 +48,7 @@ interface Desk {
 
 /** The desk in place of Rust: its list, its questions and its answers, all kept here. */
 async function installDesk(page: Page, start: Partial<HandStateSnapshot> = {}): Promise<Desk> {
-  const present: HandStateSnapshot = { isOffered: true, switch: { isOn: true, isKept: true, stopped: null }, isListAddedTo: true, trouble: null, picks: [], asks: [], atWork: [], records: [], ...start };
+  const present: HandStateSnapshot = { isOffered: true, switch: { isOn: true, isKept: true, stopped: null }, control: { isShown: true, hasKeys: false }, isListAddedTo: true, trouble: null, picks: [], asks: [], atWork: [], records: [], ...start };
   const tell = await fakeStream(page, "hand_state", () => present);
   const desk: Desk = { heard: [], sends: false, keeps: true, tell };
   let picking = "";
@@ -116,6 +116,17 @@ async function installDesk(page: Page, start: Partial<HandStateSnapshot> = {}): 
       press: async () => {
         desk.heard.push("on");
         await tell({ kind: "switched", switch: { isOn: true, isKept: true, stopped: null } });
+        return [{ kind: "done", did: null }];
+      },
+    },
+    hand_control_set: {
+      offer: ({ isShown }) => {
+        present.control = { ...present.control, isShown };
+        return { shown: null };
+      },
+      press: async () => {
+        desk.heard.push(present.control.isShown ? "show" : "hide");
+        await tell({ kind: "control-set", control: present.control });
         return [{ kind: "done", did: null }];
       },
     },
@@ -203,6 +214,21 @@ test("the switch on the apps tab turns the hand off, says what was done last, an
   await row.getByRole("radio", { name: "켬" }).click();
   await expect(row).toContainText("끄면 모든 에이전트가");
   expect(desk.heard).toEqual(["off", "off", "on"]);
+});
+
+test("the small control is hidden and shown from the apps tab without turning the hand, and its keys are named only while they work", async ({ page }) => {
+  await openFolder(page);
+  const desk = await installDesk(page, { picks: [picked(NOTES)] });
+  await openApps(page);
+  const row = page.getByTestId("mac-hand-on-screen-row");
+  const control = page.getByTestId("mac-hand-on-screen");
+  await expect(row).not.toContainText("command");
+  await control.getByRole("radio", { name: "숨김" }).click();
+  await expect(control.getByRole("radio", { name: "숨김" })).toBeChecked();
+  await desk.tell({ kind: "control-set", control: { isShown: true, hasKeys: true } });
+  await expect(control.getByRole("radio", { name: "표시", exact: true })).toBeChecked();
+  await expect(row).toContainText("control, command");
+  expect(desk.heard).toEqual(["hide"]);
 });
 
 test("a chat whose agent wanted an app says that the hand is off, and one press turns it on", async ({ page }) => {
@@ -423,6 +449,27 @@ test("the app at work stands on the rail of every screen, and a press opens its 
 
   await desk.tell({ kind: "left", conversation, app: REMINDERS.id });
   await expect(atWork).toHaveCount(0);
+});
+
+test("a question pressed in the control on the screen brings its conversation, and one of a terminal leads to Work", async ({ page }) => {
+  const atlas = await openFolder(page);
+  const desk = await installDesk(page);
+  await openChat(page);
+  await request(page, "우유를 장보기 목록에 넣어 줘");
+  await desk.tell({ kind: "asks", ask: asks() });
+  const question = chatOf(page).getByTestId("mac-hand-ask");
+  await expect(question).toBeVisible();
+  await page.keyboard.press("Meta+j");
+  await expect(question).toBeHidden();
+  await page.getByTestId("app-nav-rail-item-agents").click();
+  await expect(page.getByTestId("agents-page")).toBeVisible();
+  for (const _press of [1, 2]) {
+    await atlas.pressOutside(page, `hand-talk:${conversation}`);
+    await expect(question).toBeVisible();
+    await expect(page).toHaveURL(/\/library\//);
+  }
+  await atlas.pressOutside(page, "hand-talk:of-a-terminal");
+  await expect(page).toHaveURL(/\/work-status\//);
 });
 
 test("the app at work opens the app's own talk beside the page it is pressed on", async ({ page }) => {

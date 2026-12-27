@@ -1,5 +1,6 @@
 //! What the control says, in every language of the app.
 
+use super::timing::Now;
 use crate::app_shell::tray::{Language, on_one_line};
 use crate::hand_control::{Act, App, Did, Shows, Step};
 
@@ -55,15 +56,17 @@ pub(super) struct Said {
     pub(super) second: Option<Line>,
 }
 
-/// The state, and how long ago an agent acted last where that is what the person wants to know now.
-pub(super) fn said(shows: &Shows, quiet_s: Option<u64>, language: Language) -> Said {
+pub(super) fn said(shows: &Shows, now: Now, language: Language) -> Said {
     let fixed = |phrase: Phrase| Line::fixed(phrase.in_(language));
     let (first, second) = match shows {
         Shows::AtRest => (fixed(Phrase::Control), None),
         Shows::Off {
-            is_kept: Some(false),
+            did_not_turn_on: true,
             ..
-        } => (fixed(Phrase::Off), Some(fixed(Phrase::NotKept))),
+        } => (fixed(Phrase::Off), Some(fixed(Phrase::NotTurnedOn))),
+        Shows::Off { is_kept, .. } if *is_kept == Some(false) || now.is_late => {
+            (fixed(Phrase::Off), Some(fixed(Phrase::NotKept)))
+        }
         Shows::Off { stopped: None, .. } => (fixed(Phrase::Off), None),
         Shows::Off {
             stopped: Some((app, did)),
@@ -77,7 +80,7 @@ pub(super) fn said(shows: &Shows, quiet_s: Option<u64>, language: Language) -> S
             } else {
                 Line::fixed(&several(others.len() + 1, language))
             };
-            let second = match quiet_s {
+            let second = match now.quiet_s {
                 Some(seconds) => Line::fixed(&acted_ago(seconds, language)),
                 None if !others.is_empty() => names(app, others, language),
                 None => does(did, language),
@@ -102,8 +105,8 @@ pub(super) fn said(shows: &Shows, quiet_s: Option<u64>, language: Language) -> S
             });
             (fixed(Phrase::WaitsForYou), Some(may_it))
         }
-        Shows::NeedsPermission { is_guide_open } => {
-            let phrase = if *is_guide_open {
+        Shows::NeedsPermission { .. } => {
+            let phrase = if now.is_guide_open {
                 Phrase::AllowThere
             } else {
                 Phrase::NeedsPermission
@@ -119,6 +122,7 @@ pub(super) enum Phrase {
     Control,
     Off,
     NotKept,
+    NotTurnedOn,
     TurnOff,
     StopsAll,
     Paused,
@@ -145,6 +149,12 @@ impl Phrase {
                 "꺼진 상태를 저장하지 못했어요",
                 "オフの状態を保存できませんでした",
                 "未能保存关闭状态",
+            ],
+            Self::NotTurnedOn => [
+                "It could not be turned on",
+                "켜지 못했어요",
+                "オンにできませんでした",
+                "未能打开",
             ],
             Self::TurnOff => ["Turn control off", "제어 끄기", "操作をオフ", "关闭控制"],
             Self::StopsAll => [
@@ -401,9 +411,13 @@ mod tests {
         let front = |name: &str| {
             let app = App {
                 name: name.to_owned(),
-                place: "/x.app".into(),
+                place: None,
             };
-            let said = said(&Shows::WaitsForFront { app }, None, Language::Korean);
+            let said = said(
+                &Shows::WaitsForFront { app },
+                Now::default(),
+                Language::Korean,
+            );
             said.second.map(|line| line.whole())
         };
         assert_eq!(front("메모").as_deref(), Some("메모를 쓰고 계셔서"));

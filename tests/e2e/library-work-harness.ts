@@ -185,6 +185,7 @@ interface HarnessWindow extends Window {
   __atlasLibraryWorkHarness?: {
     mutateSource(path: string, text: string): void;
     writeFiles(files: Record<string, string | null>): void;
+    pressOutside(address: string): void;
     emitVectorStatus(status: VectorStatus): void;
     streamVectorStatus(base: VectorStatus, count: number, perSecond: number): void;
     vectorStream(): LibraryVectorStreamProgress;
@@ -239,6 +240,8 @@ export interface LibraryWorkHarness {
   /** Asks the person to allow a tool call of the open turn, as the agent does before it runs one; any number, one after another. */
   ask(page: Page, call: AgentToolCall): Promise<void>;
   /** Sends one `vault-vectors-status` event for the vault; later status commands answer it too. */
+  /** A press outside the page, in the menu bar or the hand's control: `address` waits for the page to take it. */
+  pressOutside(page: Page, address: string): Promise<void>;
   emitVectorStatus(page: Page, status: VectorStatus): Promise<void>;
   /** What every later `vault_vectors_search` answers, whatever the question. */
   setVectorFound(page: Page, found: VectorFound): Promise<void>;
@@ -338,6 +341,7 @@ export async function installLibraryWorkHarness(
       let modelReady = vectors.modelReady;
       for (const path of Object.keys(files)) mtimes[path] = nextMtime;
 
+      let waitingAddress: string | null = null;
       const emit = (event: string, payload: unknown) => {
         events.push({ event, payload });
         for (const id of listeners.get(event) ?? []) callbacks.get(id)?.({ event, payload });
@@ -369,6 +373,7 @@ export async function installLibraryWorkHarness(
         else if (typeof args.relativePath === "string" && command !== "list_vault_directory") rustReads.push(args.relativePath);
         if (command === "plugin:event|listen") { const id = Number(args.handler); const event = String(args.event); if (!callbacks.has(id)) return Promise.reject(new Error("missing event callback")); const set = listeners.get(event) ?? new Set<number>(); set.add(id); listeners.set(event, set); return Promise.resolve(id); }
         if (command === "plugin:event|unlisten") { const event = String(args.event); listeners.get(event)?.delete(Number(args.eventId)); callbacks.delete(Number(args.eventId)); return Promise.resolve(); }
+        if (command === "take_install_link") { const address = waitingAddress; waitingAddress = null; return Promise.resolve(address); }
         if (command === "read_project_source_bindings") return Promise.resolve({ status: "missing", bindings: [], gone: [] });
         if (command === "acp_detect_runtimes") return Promise.resolve(localTurn ? [] : runtimes);
         if (command === "agent_sign_in") return Promise.resolve({ is: "program", path: null, version: null, signIn: { is: runtimes[0]?.state === "ready" ? "signedIn" : "signedOut", address: null }, before: null, sameAs: null });
@@ -475,7 +480,7 @@ export async function installLibraryWorkHarness(
       fixtureWindow.isTauri = true;
       fixtureWindow.__TAURI_INTERNALS__ = { transformCallback: (callback: EventCallback) => { const id = callbackId++; callbacks.set(id, callback); return id; }, invoke };
       fixtureWindow.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (event: string, id: number) => { listeners.get(event)?.delete(id); callbacks.delete(id); } };
-      fixtureWindow.__atlasLibraryWorkHarness = { mutateSource: write, writeFiles, emitVectorStatus: (status: VectorStatus) => { currentVectorStatus = status; if (status.failure === "modelGone") modelReady = false; else if (status.phase === "ready" || status.phase === "preparing") modelReady = true; emit("vault-vectors-status", { rootPath: vaultRoot, status }); }, streamVectorStatus: (base: VectorStatus, count: number, perSecond: number) => {
+      fixtureWindow.__atlasLibraryWorkHarness = { mutateSource: write, writeFiles, pressOutside: (address: string) => { waitingAddress = address; emit("install-link-waiting", null); }, emitVectorStatus: (status: VectorStatus) => { currentVectorStatus = status; if (status.failure === "modelGone") modelReady = false; else if (status.phase === "ready" || status.phase === "preparing") modelReady = true; emit("vault-vectors-status", { rootPath: vaultRoot, status }); }, streamVectorStatus: (base: VectorStatus, count: number, perSecond: number) => {
         const progress = { emitted: 0, total: count };
         vectorStreamProgress = progress;
         const startedAt = performance.now();
@@ -570,6 +575,7 @@ export async function installLibraryWorkHarness(
   writeFiles: (currentPage, files) => currentPage.evaluate((files) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.writeFiles(files), files),
   ask: async (_page, toolCall) => { await agents.told(); agents.now.ask(toolCall); },
   tool: async (_page, toolCall) => { await agents.told(); agents.now.tool(toolCall); },
+  pressOutside: (currentPage, address) => currentPage.evaluate((address) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.pressOutside(address), address),
   emitVectorStatus: (currentPage, status) => currentPage.evaluate((status) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.emitVectorStatus(status), status),
   streamVectorStatus: (currentPage, base, { count, perSecond }) => currentPage.evaluate(
     ({ base, count, perSecond }) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.streamVectorStatus(base, count, perSecond),

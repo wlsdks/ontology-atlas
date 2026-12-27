@@ -13,6 +13,7 @@ use crate::agent_words::Answer;
 use crate::atlas_hand::{Hand, NoHand};
 use crate::board::{Board, Reading};
 use crate::calls::{Call, is_over};
+use crate::control::Control;
 use crate::guide::Looks;
 use crate::operations::{HandState, HandStateSnapshot};
 use crate::picks::{NotRead, Picks};
@@ -142,9 +143,11 @@ impl Desk {
 
     pub(crate) fn over(parts: Parts) -> Self {
         let switch = Switch::as_left(parts.records.as_deref());
+        let control = Control::as_left(parts.records.as_deref());
         let told = Arc::new(StreamOwner::new(HandStateSnapshot {
             is_offered: parts.is_offered,
             switch: switch.told(),
+            control: control.told(),
             is_list_added_to: parts.computer.is_list_added_to(),
             trouble: parts.trouble(),
             picks: Vec::new(),
@@ -154,7 +157,7 @@ impl Desk {
         }));
         Self(Arc::new(Held {
             parts,
-            board: Mutex::new(Board::telling(Arc::clone(&told), switch)),
+            board: Mutex::new(Board::telling(Arc::clone(&told), switch, control)),
             record: Mutex::new(None),
             changed: Condvar::new(),
             record_is_opened: Once::new(),
@@ -293,6 +296,8 @@ impl Desk {
         let read = picks.map(|picks| board.set_picks(picks));
         self.tell_trouble(&board, read.err().map(HandTrouble::from));
         self.has_changed();
+        drop(board);
+        self.keeps_that_an_app_was_picked();
         read
     }
 
@@ -393,6 +398,8 @@ impl Desk {
         board.set_picks(picks);
         self.tell_trouble(&board, None);
         self.has_changed();
+        drop(board);
+        self.keeps_that_an_app_was_picked();
         Ok(())
     }
 }

@@ -88,5 +88,12 @@
     "turnedOn": "켬",
     "turnedOff": "끔",
     "turnOffAgain": "다시 저장"
+  },
+  "onScreen": {
+    "label": "화면에 작은 제어 버튼 표시",
+    "detail": "앱을 처음 고르면 화면 오른쪽 아래에 나타나요. 어떤 앱을 쓰는 중에도 여기서 바로 끌 수 있어요. 숨겨도 켜짐과 꺼짐은 그대로예요.",
+    "keys": "control, command와 마침표(.)를 함께 눌러도 끄고 켤 수 있어요.",
+    "shown": "표시",
+    "hidden": "숨김"
   }
 }

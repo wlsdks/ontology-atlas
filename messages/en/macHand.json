@@ -88,5 +88,12 @@
     "turnedOn": "On",
     "turnedOff": "Off",
     "turnOffAgain": "Save again"
+  },
+  "onScreen": {
+    "label": "Show the small control on the screen",
+    "detail": "It appears at the bottom right once you pick your first app, and turns Mac control off from any app. Hiding it leaves control on or off as it is.",
+    "keys": "Control-Command-Period turns it off and on too.",
+    "shown": "Show",
+    "hidden": "Hide"
   }
 }

@@ -90,6 +90,16 @@ pub(crate) struct HandSwitch {
     pub(crate) stopped: Option<StoppedWork>,
 }
 
+/// The small window on the screen that says the same as the switch, whatever Atlas shows.
+#[wire(output)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct HandControl {
+    /// As the person wants it. It comes with the first app they pick.
+    pub(crate) is_shown: bool,
+    /// Control, Command and the full stop turn the hand off and on from any app now.
+    pub(crate) has_keys: bool,
+}
+
 #[wire(output)]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct StoppedWork {
