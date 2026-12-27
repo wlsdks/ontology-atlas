@@ -3,10 +3,14 @@
 
 use objc2::AnyThread as _;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSBezierPath, NSColor, NSFont, NSImage, NSLineCapStyle, NSLineJoinStyle};
-use objc2_foundation::{NSData, NSPoint, NSRect};
+use objc2_app_kit::{
+    NSBezierPath, NSColor, NSFont, NSGraphicsContext, NSImage, NSImageInterpolation,
+    NSLineCapStyle, NSLineJoinStyle,
+};
+use objc2_foundation::{NSData, NSPoint, NSRect, NSSize};
 
 use super::layout::{Compass, Ink, Part, RING_AROUND, Shape, Style, Text, rect};
+use super::moru::{self, Cell, Clip};
 use crate::app_shell::system_calls::macos::panel::{
     draw_words, even_font, system_font, words_size,
 };
@@ -156,7 +160,7 @@ pub(super) fn draw_ground(bounds: NSRect, palette: &Palette) {
     stroke(&rounded(edge, CORNER - EDGE / 2.0), EDGE, palette.edge);
 }
 
-pub(super) fn draw(part: &Part, touched: Touched, palette: &Palette) {
+pub(super) fn draw(part: &Part, touched: Touched, palette: &Palette, cell: Option<Cell>) {
     let bounds = NSRect::new(NSPoint::ZERO, part.frame.size);
     let presses = part.press.is_some();
     let mut palette = *palette;
@@ -202,6 +206,9 @@ pub(super) fn draw(part: &Part, touched: Touched, palette: &Palette) {
     };
     if let Some((compass, frame)) = part.compass {
         draw_compass(compass, frame, palette);
+    }
+    if let Some((pose, frame)) = part.moru {
+        draw_moru(cell.unwrap_or_else(|| pose.held()), frame);
     }
     for text in &part.texts {
         draw_text(text, palette, 1.0);
@@ -274,6 +281,31 @@ fn compass_image(compass: Compass, palette: &Palette) -> Option<Retained<NSImage
     };
     let coloured = coloured(drawing, compass, palette);
     NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(coloured.as_bytes()))
+}
+
+/// One unit of the drawing is a point, each with hard edges.
+fn draw_moru(cell: Cell, frame: NSRect) {
+    let (Some(sheet), Some(_)) = (sheet_of(cell.clip), NSGraphicsContext::currentContext()) else {
+        return;
+    };
+    let NSSize { width, height } = sheet.size();
+    let left = f64::from(cell.at).mul_add(-moru::WIDE, frame.origin.x);
+    let foot = frame.origin.y + frame.size.height;
+    NSGraphicsContext::saveGraphicsState_class();
+    NSBezierPath::clipRect(frame);
+    if let Some(context) = NSGraphicsContext::currentContext() {
+        context.setImageInterpolation(NSImageInterpolation::None);
+    }
+    sheet.drawInRect(rect(left, foot - height, width, height));
+    NSGraphicsContext::restoreGraphicsState_class();
+}
+
+/// A cell is as many points as it has units, whatever size the file names.
+fn sheet_of(clip: Clip) -> Option<Retained<NSImage>> {
+    let sheet = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(clip.sheet()))?;
+    let NSSize { width, height } = sheet.size();
+    sheet.setSize(NSSize::new(width * moru::WIDE / height, moru::WIDE));
+    Some(sheet)
 }
 
 /// The empty edge around the compass is cut away, and one unit of the drawing is a point and a half.
@@ -361,6 +393,25 @@ mod tests {
     };
 
     /// A drawing that changed its writing would lose its colours or its size without a word.
+    #[test]
+    fn a_cell_of_moru_is_as_large_as_the_panel_takes_it_for() {
+        for clip in [
+            Clip::Blink,
+            Clip::HeadsUp,
+            Clip::CutOff,
+            Clip::DeskType,
+            Clip::ReplyReady,
+            Clip::NodOff,
+        ] {
+            let NSSize { width, height } = sheet_of(clip).expect("macOS reads the drawing").size();
+            assert!((height - 64.0).abs() < f64::EPSILON, "{clip:?} {height}");
+            assert!(
+                (width / moru::WIDE - (width / moru::WIDE).round()).abs() < 1e-6,
+                "{clip:?} {width}"
+            );
+        }
+    }
+
     #[test]
     fn each_compass_takes_the_panels_colours_and_size() {
         let palette = Palette::of(WISHES);
