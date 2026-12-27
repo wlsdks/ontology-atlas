@@ -327,17 +327,19 @@ test("the app at work stands on the rail of every screen, and a press opens its 
 
   // Hidden on its own screen.
   await page.keyboard.press("Meta+j");
-  await expect(strip).not.toBeInViewport();
+  await expect(strip).toBeHidden();
   await atWork.click();
+  await expect(strip).toBeVisible();
   await expect(strip).toBeInViewport({ ratio: 1 });
 
   // Left hidden, and asked for from another screen.
   await page.keyboard.press("Meta+j");
-  await expect(strip).not.toBeInViewport();
+  await expect(strip).toBeHidden();
   await page.getByTestId("app-nav-rail-item-agents").click();
   await expect(page.getByTestId("agents-page")).toBeVisible();
   await atWork.click();
   await expect(page).toHaveURL(/\/library\//);
+  await expect(strip).toBeVisible();
   await expect(strip).toBeInViewport({ ratio: 1 });
 
   await desk.tell({ kind: "left", conversation, app: REMINDERS.id });
