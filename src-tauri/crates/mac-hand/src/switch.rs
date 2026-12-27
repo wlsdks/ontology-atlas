@@ -59,6 +59,14 @@ fn said_by(item: &dyn KeptItem, picks: &dyn KeptItem) -> Said {
     }
 }
 
+fn tells_kept_on(board: &mut Board, is_kept: bool) {
+    let is_kept = Some(is_kept);
+    if board.switch.told.is_kept != is_kept {
+        board.switch.told.is_kept = is_kept;
+        board.tell_switch();
+    }
+}
+
 /// On is kept once the item says so when it is read again.
 fn keeps_on_in(item: &dyn KeptItem) -> bool {
     item.write(SAYS_ON).is_ok() && matches!(item.text(), Ok(Some(text)) if text == SAYS_ON)
@@ -348,12 +356,7 @@ impl Desk {
     }
 
     fn tells_kept(&self, is_kept: bool) {
-        let is_kept = Some(is_kept);
-        let mut board = self.board();
-        if board.switch.told.is_kept != is_kept {
-            board.switch.told.is_kept = is_kept;
-            board.tell_switch();
-        }
+        tells_kept_on(&mut self.board(), is_kept);
     }
 
     /// The first pick is where the keychain is first told that it is on: with picks and no word of the switch
@@ -367,7 +370,12 @@ impl Desk {
         let has_no_file =
             folder.is_none_or(|folder| matches!(Mark::TurnedOff.stands_in(folder), Ok(false)));
         if self.board().switch.is_on() && has_no_file && item.text() == Ok(None) {
-            self.tells_kept(keeps_on_in(item));
+            let is_kept = keeps_on_in(item);
+            let mut board = self.board();
+            // Turned off meanwhile, that Off is still to be written and says itself whether it is kept.
+            if board.switch.is_on() {
+                tells_kept_on(&mut board, is_kept);
+            }
         }
     }
 

@@ -463,11 +463,38 @@ ID, the Developer ID certificate and a fitting profile through App Store Connect
 API and makes a missing App ID or the profile "Atlas Hand"; it never deletes or
 changes anything there, and never makes a certificate. Where Apple lists several
 certificates it stops and names their serial numbers, and `certificate_serial` picks
-the one in `APPLE_CERTIFICATE_P12_BASE64`. The app lies in the run for one day:
+the one in `APPLE_CERTIFICATE_P12_BASE64`.
+
+The repository is public, so anyone signed in to GitHub can download what a run
+uploads. The signed app is therefore uploaded only encrypted, for one day, and only
+the private key you make here opens it. Never put `key.pem` into a run. In your
+clone, `profile_only` stops before the build and needs no certificate:
 
 ```bash
-gh workflow run hand-trial.yml --ref main -f profile_only=true   # only the profile
-gh workflow run hand-trial.yml --ref main                        # the signed app
+gh workflow run hand-trial.yml --ref main -f profile_only=true
+```
+
+For the app, make the pair in a private folder and start the run with the certificate:
+
+```bash
+T="$HOME/atlas-hand-trial"; mkdir -p "$T" && chmod 700 "$T"
+(umask 077; /usr/bin/openssl req -x509 -newkey rsa:4096 -nodes -sha256 -days 7 \
+  -subj "/CN=atlas-hand-trial" -keyout "$T/key.pem" -out "$T/certificate.pem")
+gh workflow run hand-trial.yml --ref main \
+  -f recipient_certificate="$(base64 -i "$T/certificate.pem" | tr -d '\n')"
+gh run list --workflow hand-trial.yml --limit 1
+```
+
+Once it is green, download the file, decrypt it, and compare both digests with the
+run's summary before you open the app:
+
+```bash
+gh run download <run-id> -n hand-trial-app -D "$T"
+/usr/bin/openssl cms -decrypt -binary -inform DER -in "$T/ontology-atlas-hand-trial.zip.cms" \
+  -recip "$T/certificate.pem" -inkey "$T/key.pem" -out "$T/ontology-atlas-hand-trial.zip"
+shasum -a 256 "$T/ontology-atlas-hand-trial.zip.cms" "$T/ontology-atlas-hand-trial.zip"
+ditto -x -k "$T/ontology-atlas-hand-trial.zip" "$T"
+rm "$T/key.pem"
 ```
 
 In the workflow, `scripts/desktop/sign-macos-app.mjs` signs the helper Atlas Hand, the MCP

@@ -73,16 +73,29 @@ export function standInProblem(found) {
   return null;
 }
 
+/** Tauri tells its hooks so, and compiles into another folder then. */
+const isDebug = (env) => env.TAURI_ENV_DEBUG === 'true';
+
 /** The program of the app that Tauri compiled; `--target` puts it below the name of its target. */
 export function appPrograms(root, triple, env = process.env) {
   const target = cargoTargetDir(root, env);
   const suffix = triple.includes('-windows-') ? '.exe' : '';
-  const places = [[triple, 'release'], ['release']].map((folder) => path.join(target, ...folder, `${APP_PROGRAM}${suffix}`));
+  const profile = isDebug(env) ? 'debug' : 'release';
+  const places = [[triple, profile], [profile]].map((folder) => path.join(target, ...folder, `${APP_PROGRAM}${suffix}`));
   return places.filter(existsSync);
 }
 
 /** The one that was just compiled, where an earlier build for another target left its own. */
 const newest = (programs) => programs.toSorted((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0];
+
+/** Why the app that was compiled cannot be packaged, or null. Only a debug build may lie where it is not found. */
+export function appProgramProblem(root, triple, env = process.env) {
+  const programs = appPrograms(root, triple, env);
+  const standIn = programs.map(standInProblem).find(Boolean);
+  if (standIn) return standIn;
+  if (programs.length > 0) return handMarkProblem(newest(programs), triple, env);
+  return isDebug(env) ? null : `there is no ${APP_PROGRAM} in ${cargoTargetDir(root, env)} to look at; build the app again`;
+}
 
 if (import.meta.main) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -90,7 +103,7 @@ if (import.meta.main) {
   const isTrial = process.argv.includes('--trial');
   const problem =
     shippedProgramProblem(root, triple) ??
-    (isTrial ? null : (askedForStandIn() ?? shippedHandProblem(root, triple) ?? appPrograms(root, triple).map(standInProblem).find(Boolean) ?? handMarkProblem(newest(appPrograms(root, triple)), triple)));
+    (isTrial ? null : (askedForStandIn() ?? shippedHandProblem(root, triple) ?? appProgramProblem(root, triple)));
   if (problem) {
     console.error(`✖ ${problem}`);
     process.exit(1);

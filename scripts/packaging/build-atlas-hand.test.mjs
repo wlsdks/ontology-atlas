@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { appSigningCommands } from '../lib/macos-artifact/app-signing.mjs';
 import { HAND_MARK } from '../lib/macos-artifact/hand-signing.mjs';
 import { HAND_BUNDLE, appFacts, handInside, handProgram, infoPlist, placeHand, placedHand } from './build-atlas-hand.mjs';
-import { appPrograms, askedForStandIn, handMarkProblem, shippedHandProblem, standInProblem } from './check-shipped-program.mjs';
+import { appProgramProblem, appPrograms, askedForStandIn, handMarkProblem, shippedHandProblem, standInProblem } from './check-shipped-program.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (file) => readFileSync(path.join(ROOT, file), 'utf8');
@@ -106,6 +106,24 @@ test('packaging refuses an app whose mark of the hand is not what the build was 
   writeFileSync(program, `\0${HAND_MARK}\0`);
   assert.equal(handMarkProblem(program, MAC, { ATLAS_MAC_HAND: '1' }), null);
   for (const env of [{}, { ATLAS_MAC_HAND: '0' }]) assert.match(handMarkProblem(program, MAC, env), /built with the hand/);
+});
+
+test('packaging looks at the program of the build that is packaged, debug or release', (t) => {
+  const { root } = checkout(t);
+  const debug = { TAURI_ENV_DEBUG: 'true' };
+  assert.match(appProgramProblem(root, MAC, {}), /there is no ontology-atlas/);
+  assert.equal(appProgramProblem(root, MAC, { ...debug, ATLAS_MAC_HAND: '1' }), null);
+  const place = (profile, text) => {
+    const folder = path.join(root, 'src-tauri/target', profile);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path.join(folder, 'ontology-atlas'), text);
+  };
+  place('debug', HAND_MARK);
+  assert.match(appProgramProblem(root, MAC, {}), /there is no ontology-atlas/);
+  assert.match(appProgramProblem(root, MAC, debug), /built with the hand/);
+  place('release', 'an app');
+  assert.equal(appProgramProblem(root, MAC, {}), null);
+  assert.equal(appProgramProblem(root, MAC, { ...debug, ATLAS_MAC_HAND: '1' }), null);
 });
 
 test('the inner programs are signed first, each with the hardened runtime and none with --deep', () => {

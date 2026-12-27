@@ -26,6 +26,7 @@ checks:
   desktop-check-release-ci-runs: node scripts/desktop/check-release-ci-runs.mjs
   desktop-perf: pnpm desktop:perf
   desktop-release-check-release-full-checks: node scripts/desktop-release/check-release-full-checks.mjs
+  desktop-release-recipient-certificate: node scripts/desktop-release/recipient-certificate.mjs
   desktop-release-release-files-bind-release-digests: node scripts/desktop-release/release-files/bind-release-digests.mjs
   desktop-release-release-files-take-release-files: node scripts/desktop-release/release-files/take-release-files.mjs
   desktop-release-release-rehearsal-check-versions: node scripts/desktop-release/release-rehearsal.mjs --check-versions
@@ -311,6 +312,9 @@ programs:
     checks: []
   - command: node scripts/desktop-release/notarize-macos-dmg.mjs
     checks: []
+  - command: node scripts/desktop-release/recipient-certificate.mjs
+    checks:
+      - desktop-release-recipient-certificate
   - command: node scripts/desktop-release/release-files/bind-release-digests.mjs
     checks:
       - desktop-release-release-files-bind-release-digests

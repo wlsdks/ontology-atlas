@@ -156,6 +156,31 @@ fn the_first_pick_writes_on_and_says_so_where_it_is_not_kept() {
     assert_eq!(text(&off), None);
 }
 
+/// Off comes while the keychain has not answered the pick, and is written after it.
+#[test]
+fn a_pick_does_not_say_of_an_off_pressed_meanwhile_that_it_is_kept() {
+    let off = PlantedItem::default();
+    let desk = unpicked_with(&off);
+    let reads = off.reads.load(Ordering::SeqCst);
+    let hangs = locked(&off.asks);
+    thread::scope(|scope| {
+        let hangs = hangs;
+        let pick = scope.spawn(|| desk.desk.pick(picked(&installed("com.apple.mail", "Mail"))));
+        waits_until(|| off.reads.load(Ordering::SeqCst) > reads);
+        desk.desk.stops_every_agent();
+        drop(hangs);
+        pick.join().expect("it ends").expect("picked");
+    });
+    let told = switch(&desk);
+    assert_eq!(
+        (&told["isOn"], &told["isKept"]),
+        (&json!(false), &json!(null))
+    );
+    turn_off(&desk);
+    assert_eq!(switch(&desk)["isKept"], true);
+    assert_eq!(next(&desk, &off), (false, Some(true)));
+}
+
 /// The keychain does not answer.
 #[test]
 fn the_file_says_off_before_the_keychain_has_answered() {

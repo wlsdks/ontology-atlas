@@ -341,15 +341,25 @@ describe("workflow security contract", () => {
     const names = stepsOf(jobs.sign).map(stepName);
     expect(names.slice(names.indexOf("Require the files the jobs above made and unpack the app"))).toEqual([
       "Require the files the jobs above made and unpack the app",
+      "Write the certificate the app is encrypted for",
       "Import Apple Developer ID certificate",
       "Sign the app with the profile",
       "Verify that the signature fits the hand",
       "Notarize and staple the app",
-      "Pack the app and report its digest",
-      "Upload the signed app",
+      "Pack and encrypt the app and report the digests",
+      "Upload the encrypted app",
       "Cleanup Apple signing keychain",
     ]);
     expect(stepNamed(jobs.sign, "Cleanup Apple signing keychain")).toContain("if: ${{ always() }}");
+
+    // The repository is public, and so is what its runs upload: the signed app leaves only encrypted.
+    const profileSteps = stepsOf(jobs.profile).map(stepName);
+    const checked = "Check the certificate the app will be encrypted for";
+    expect(profileSteps.indexOf(checked)).toBe(profileSteps.indexOf("Find or make the profile and check that it fits") - 1);
+    expect(stepNamed(jobs.profile, checked)).toContain("if: ${{ !inputs.profile_only }}");
+    expect(stepNamed(jobs.sign, "Pack and encrypt the app and report the digests")).toContain('/usr/bin/openssl cms -encrypt -binary -aes256 -outform DER -in "$ARCHIVE" -out "$ARCHIVE.cms"');
+    const uploads = stepsOf(jobs.sign).filter((step) => step.includes("actions/upload-artifact@"));
+    expect(uploads.map((step) => /^ {10}path: (.+)$/m.exec(step)![1])).toEqual(["${{ runner.temp }}/ontology-atlas-hand-trial.zip.cms"]);
   });
 
   it("runs the scripts of the trial of the hand without an install, and the one with the key only reads and adds", () => {
@@ -357,7 +367,9 @@ describe("workflow security contract", () => {
     const { source } = all.find(({ name }) => name === "hand-trial.yml")!;
     const started = ["profile", "sign"].flatMap((job) => [...jobBlock(source, job).matchAll(/node (scripts\/\S+\.mjs)/g)].map((match) => match[1]));
     expect(started).toEqual([
+      "scripts/desktop-release/recipient-certificate.mjs",
       "scripts/desktop-release/make-hand-profile.mjs",
+      "scripts/desktop-release/recipient-certificate.mjs",
       "scripts/desktop/sign-macos-app.mjs",
       "scripts/verify-macos/verify-hand-signing.mjs",
       "scripts/desktop-release/notarize-macos-dmg.mjs",
@@ -376,7 +388,7 @@ describe("workflow security contract", () => {
     expect(read.size, "no import was followed").toBeGreaterThan(started.length + 5);
     expect(packages).toEqual([]);
 
-    const script = readFileSync(join(root, started[0]), "utf8");
+    const script = readFileSync(join(root, started[1]), "utf8");
     expect(script.match(/https?:\/\/[^"'`\s]+/g)).toEqual(["https://api.appstoreconnect.apple.com"]);
     expect(script).not.toMatch(/\b(?:DELETE|PATCH|PUT)\b|child_process|\bimport\s*\(/);
     expect(script.match(/\bfetch\(/g), "a request beside the one that is checked").toHaveLength(1);

@@ -148,6 +148,8 @@ pub(crate) struct PlantedItem {
     pub(crate) fails: Arc<AtomicU32>,
     /// Held while macOS asks the person whether it may be read.
     pub(crate) asks: Arc<Mutex<()>>,
+    /// How often it was read, counted before it answers.
+    pub(crate) reads: Arc<AtomicU32>,
     place: Option<PathBuf>,
 }
 
@@ -163,6 +165,7 @@ impl PlantedItem {
 
 impl KeptItem for PlantedItem {
     fn text(&self) -> Result<Option<String>, NotRead> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
         let _answered = locked(&self.asks);
         let one_less = |left: u32| left.checked_sub(1);
         let fails = self

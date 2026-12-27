@@ -2,6 +2,8 @@ name: Hand Trial
 
 # Builds one signed and notarized Atlas with the hand, for a trial on a person's own Mac, and publishes
 # nothing: the certificate is in this repository's secrets alone, so the app cannot be signed elsewhere.
+# Anyone signed in to GitHub can download what a public repository's run uploads, so the signed app is
+# uploaded only encrypted, for the certificate the person who starts the run gives (docs/DESKTOP-MACOS.md).
 #
 # Manual only, and only from `main`: the `release-signing` environment admits no other branch.
 on:
@@ -13,6 +15,10 @@ on:
         default: false
       certificate_serial:
         description: "Serial number of the certificate that signs releases, where the profile job lists several"
+        type: string
+        default: ""
+      recipient_certificate:
+        description: "Base64 of one PEM certificate the signed app is encrypted for; needed unless profile_only"
         type: string
         default: ""
 
@@ -28,7 +34,7 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
-  # Holds the App Store Connect key, so it runs one repository script with Node.js alone: no install, no build.
+  # Holds the App Store Connect key, so it runs repository scripts with Node.js alone: no install, no build.
   profile:
     name: Find or make the provisioning profile
     if: ${{ github.ref == 'refs/heads/main' }}
@@ -48,6 +54,13 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
+
+      # First of all: a run nobody could take the app from makes and builds nothing.
+      - name: Check the certificate the app will be encrypted for
+        if: ${{ !inputs.profile_only }}
+        env:
+          RECIPIENT_CERTIFICATE: ${{ inputs.recipient_certificate }}
+        run: node scripts/desktop-release/recipient-certificate.mjs --out="$RUNNER_TEMP/recipient.pem"
 
       - name: Find or make the profile and check that it fits
         id: profile
@@ -177,6 +190,11 @@ jobs:
           mkdir -p src-tauri/target/release
           /usr/bin/tar -xf "$RUNNER_TEMP/unsigned/macos-unsigned.tar" -C src-tauri/target/release
 
+      - name: Write the certificate the app is encrypted for
+        env:
+          RECIPIENT_CERTIFICATE: ${{ inputs.recipient_certificate }}
+        run: node scripts/desktop-release/recipient-certificate.mjs --out="$RUNNER_TEMP/recipient.pem"
+
       - name: Import Apple Developer ID certificate
         env:
           APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
@@ -215,21 +233,26 @@ jobs:
           NOTARYTOOL_KEY_PATH="$NOTARY_KEY" node scripts/desktop-release/notarize-macos-dmg.mjs \
             "src-tauri/target/release/bundle/macos/Ontology Atlas.app"
 
-      - name: Pack the app and report its digest
+      - name: Pack and encrypt the app and report the digests
         run: |
           ARCHIVE="$RUNNER_TEMP/ontology-atlas-hand-trial.zip"
           ditto -c -k --keepParent "src-tauri/target/release/bundle/macos/Ontology Atlas.app" "$ARCHIVE"
+          /usr/bin/openssl cms -encrypt -binary -aes256 -outform DER -in "$ARCHIVE" -out "$ARCHIVE.cms" "$RUNNER_TEMP/recipient.pem"
           {
             echo "## Atlas with the hand, for a trial"
             echo ""
-            echo "\`ontology-atlas-hand-trial.zip\`, SHA-256 \`$(shasum -a 256 "$ARCHIVE" | cut -d ' ' -f 1)\`"
+            echo "| File | SHA-256 |"
+            echo "| --- | --- |"
+            for file in "$ARCHIVE.cms" "$ARCHIVE"; do
+              echo "| \`$(basename "$file")\` | \`$(shasum -a 256 "$file" | cut -d ' ' -f 1)\` |"
+            done
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload the signed app
+      - name: Upload the encrypted app
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: hand-trial-app
-          path: ${{ runner.temp }}/ontology-atlas-hand-trial.zip
+          path: ${{ runner.temp }}/ontology-atlas-hand-trial.zip.cms
           if-no-files-found: error
           retention-days: 1
 
