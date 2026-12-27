@@ -2,6 +2,7 @@
 //! `tower-watch` decides when to look; here it gets what it reads.
 
 mod long_waits;
+mod long_work;
 mod who_asks;
 
 use std::path::{Path, PathBuf};
@@ -20,10 +21,12 @@ use tokio::time::timeout_at;
 use tower_watch::{NotAsked, Standing, Surroundings, ToldHome, TowerWatch};
 
 use self::long_waits::LongWaits;
+pub(super) use self::long_work::Ended;
+use self::long_work::LongWork;
 pub(super) use self::who_asks::Asking;
 use self::who_asks::WhoAsks;
 use super::asks_of_tasks::{AsksOfTasks, Request};
-use super::closed_window::{leaves, tells_of_waits};
+use super::closed_window::{leaves, tells_of_waits, tells_of_work_over};
 use super::tray::{self, Appearance, Notice};
 
 /// Has the item and its panel drawn anew.
@@ -174,6 +177,7 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
     tauri::async_runtime::spawn(async move {
         let mut shown: Option<Appearance> = None;
         let mut long_waits = LongWaits::default();
+        let mut long_work = LongWork::default();
         let mut who_asks = WhoAsks::default();
         loop {
             let standing = standings.borrow_and_update().clone();
@@ -182,6 +186,15 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
             if !long.is_empty() && tells_of_waits(&app) {
                 for project in &long {
                     if let Some(notice) = tray::notice(&standing, project) {
+                        send(&app, notice);
+                    }
+                }
+            }
+            let mut ended = long_work.follow(&standing.answer, Instant::now());
+            ended.retain(|one| tells_of_work_over(&app).is_some_and(|over| one.took >= over));
+            if !ended.is_empty() && !is_in_front(&app) {
+                for one in &ended {
+                    if let Some(notice) = tray::notice_of_end(&standing, one) {
                         send(&app, notice);
                     }
                 }
@@ -244,6 +257,6 @@ fn send(app: &AppHandle, notice: Notice) {
     };
     let notice = plugin.builder().title(notice.title).body(notice.body);
     if let Err(error) = notice.show() {
-        log::warn!("menu bar: a long wait could not be told: {error}");
+        log::warn!("menu bar: a notice could not be given: {error}");
     }
 }

@@ -48,6 +48,11 @@ routes: []
   result line names it and carries the install, restart or show-notice action; what's new,
   keyboard shortcuts, source, licences); Advanced (frame meter On · Off,
   copy diagnostics, show log folder).
+- **Notifications** ends with what reaches you while Atlas is in the background. Under **Finished** stands
+  *Only work longer than* (any length; 1, 5, 15 or 30 minutes), gone while Finished is off. Waits and failures
+  are told of whatever their length. On a Mac its line says that a length adds Claude Code in terminals, or, while
+  Session status is off in Work, that it cannot ([the notice](../menu-bar.md)). Sound and quiet hours are left to
+  the system.
 - **New task** holds what the new tasks of one project start with, chosen at the top and at first the one
   open in Work: starting point (automatic), branch prefix (none) and worktree location (beside the
   repository). A dot in that choice marks a project that holds a kept value. Each value shows the branch or

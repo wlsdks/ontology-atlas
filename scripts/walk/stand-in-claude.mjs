@@ -8,6 +8,7 @@
  * once allowed, `HAND <app>` works in an app of this Mac where Atlas hands over its hand
  * (`stand-in-claude-hand.mjs`), `SLOW` answers for a minute, anything else for half a second. Its drawing is
  * made up, and what each key does follows `docs/research/2026-12-25-chat-over-the-real-claude-code.md`.
+ * `stand-in/sessions.json` in the home folder is what its list of sessions says; there is none at first.
  */
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -240,11 +241,14 @@ async function talk(args) {
   });
 }
 
+/** What a walk has the list of sessions say, as Claude Code prints it. */
+const listedSessions = () => path.join(process.env.HOME, "stand-in", "sessions.json");
+
 if (import.meta.main) {
   const args = process.argv.slice(2);
   if (args.includes("--version")) console.log(`${VERSION} (Claude Code)`);
   else if (args[0] === "auth") console.log(JSON.stringify({ loggedIn: true, authMethod: "claude.ai", apiProvider: "firstParty", email: "walker@example.com", configDirectory: configFolder() }));
-  else if (args[0] === "agents") console.log("[]");
+  else if (args[0] === "agents") console.log(existsSync(listedSessions()) ? readFileSync(listedSessions(), "utf8") : "[]");
   else if (args[0] && !args[0].startsWith("-")) process.exitCode = 1;
   else await talk(args);
 }

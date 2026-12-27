@@ -17,7 +17,7 @@ import {
   windowFocused,
 } from './attention-bridge';
 import { EMPTY_ATTENTION_LEDGER, nextAttention, type AttentionAlert, type AttentionMoment } from './attention-moments';
-import { attention } from './attention-switches';
+import { attention, finishedAfter } from './attention-switches';
 import { observeChatWaits, observeHostedRuns, observeLogSessions } from './attention-sources';
 
 /** A log session ends after five quiet minutes; this is how often that is re-judged. */
@@ -108,7 +108,7 @@ export function useAgentAttentionWatch(store: ObservedRunsStore): void {
       (['waiting', 'finished', 'failed'] as const).filter((moment) => attention[moment].read()),
     );
     const focused = document.hasFocus() && document.visibilityState === 'visible';
-    const { ledger, alerts } = nextAttention(ledgerRef.current, tasks, { focused, moments });
+    const { ledger, alerts } = nextAttention(ledgerRef.current, tasks, { focused, moments, finishedAfterMs: finishedAfter.read() * 60_000 });
     ledgerRef.current = ledger;
     if (alerts.length === 0) return;
     void deliver(alerts, latestCopy.current, { systemNotification: attention.systemNotification.read(), dock: attention.dock.read() });

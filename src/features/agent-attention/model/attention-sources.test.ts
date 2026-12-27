@@ -55,7 +55,7 @@ describe('observeHostedRuns over the real run store', () => {
     let ledger = EMPTY_ATTENTION_LEDGER;
     const told: string[] = [];
     const read = (focused: boolean) => {
-      const next = nextAttention(ledger, observeHostedRuns(workRuns.read(), OPEN), { focused, moments: ALL });
+      const next = nextAttention(ledger, observeHostedRuns(workRuns.read(), OPEN), { focused, moments: ALL, finishedAfterMs: 0 });
       ledger = next.ledger;
       told.push(...next.alerts.map((alert) => alert.moment));
     };

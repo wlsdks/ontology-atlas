@@ -46,6 +46,12 @@
     "waitingCaption": "智能体请求你的许可或等你回复时提醒。",
     "finishedLabel": "完成时",
     "finishedCaption": "你启动的智能体任务完成时，或在 Atlas 之外工作的智能体停止写入文件夹时提醒。",
+    "finishedAfterLabel": "只通知更久的工作",
+    "minutes": "{minutes, plural, =0 {全部} other {# 分钟}}",
+    "finishedAfterCaption": "更快完成的工作不会通知。",
+    "finishedAfterOffer": "选择时长后，终端里的 Claude Code 完成时也会通知，关闭窗口后同样有效。",
+    "finishedAfterSessions": "你项目终端里的 Claude Code 完成时也会通知，关闭窗口后同样有效。更快完成的工作不会通知。",
+    "finishedAfterNoSessions": "现在只通知在 Atlas 中开始的工作：设置 › 工作中的会话状态已关闭。",
     "failedLabel": "失败时",
     "failedCaption": "智能体任务因错误停止时提醒。",
     "systemLabel": "在通知中心显示",
@@ -65,7 +71,8 @@
   "keywords": {
     "moments": "通知 提醒 后台 等待 许可 完成 失败 错误 notification alert",
     "delivery": "通知 提醒 声音 横幅 程序坞 Dock 任务栏 闪烁 notification alert sound",
-    "test": "通知 测试 声音 程序坞 Dock notification test"
+    "test": "通知 测试 声音 程序坞 Dock notification test",
+    "length": "通知 时长 分钟 更久 终端 短 notification minutes claude code"
   },
   "failures": {
     "attention-refused": "{platform, select, windows {Windows 没有接受。请在“设置 › 系统 › 通知”中允许 Atlas。} linux {桌面环境没有接受。请检查通知设置。} other {macOS 没有接受。请在“系统设置 › 通知”中允许 Atlas。}}"

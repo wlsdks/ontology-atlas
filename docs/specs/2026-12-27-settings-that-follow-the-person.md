@@ -251,3 +251,9 @@ None is written yet. A record is written with the slice that needs it.
   more and the row says *From the next terminal*. JetBrains Mono's letters fill a normal row, so *Tight* changes
   nothing there and the row says so. A search that leads to one of the four opens **More**. English says *Cursor*, because
   *Cursor shape* broke in two at the narrow width.
+- 2026-12-27: slice 3. One of the three is built, *Only work longer than*, as five lengths under Finished: any, 1, 5, 15 and 30
+  minutes. Sound and quiet hours are not, by criterion 3: macOS sets both for each app, in its notification settings and
+  in Focus. No `settings.json` either: the page keeps the length, and tells Rust, which keeps it in `closed-window.json`
+  as it does the wish to hear of waits. A length also adds Claude Code in the terminals of the chosen projects, with the window closed too;
+  at *any* they stay out, or each turn of each session would be a notice. The shell, the one value left that only Rust
+  reads, still waits.
