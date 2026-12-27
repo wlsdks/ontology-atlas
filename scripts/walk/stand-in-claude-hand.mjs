@@ -37,7 +37,7 @@ export function handSteps(words) {
  * Does `steps` and gives what came back. `hook` answers with what Atlas decided, `isAllowed` asks the person,
  * `mode` is the permission mode, and `stopped` aborts once they stop the turn.
  */
-export async function useHand(steps, { server, hook, isAllowed, mode, stopped }) {
+export async function workByHand(steps, { server, hook, isAllowed, mode, stopped }) {
   const cut = new Promise((resolve) => { stopped.addEventListener("abort", () => resolve(), { once: true }); });
 
   /** One call: told before, asked for where Atlas or the mode says so, made with the same id, and told again. */

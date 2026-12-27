@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { handSteps, useHand } from "./stand-in-claude-hand.mjs";
+import { handSteps, workByHand } from "./stand-in-claude-hand.mjs";
 import { installStandIn } from "./stand-in-claude.mjs";
 
 const RECORD = "atlas-record: 7f";
@@ -35,7 +35,7 @@ async function played(words, { lent = ["look", "press"], came = () => answerOf(`
     asked.push(call.tool_name);
     return allows();
   };
-  const said = await useHand(handSteps(words), { server: hasServer ? server : null, hook, isAllowed, mode, stopped: turn.signal });
+  const said = await workByHand(handSteps(words), { server: hasServer ? server : null, hook, isAllowed, mode, stopped: turn.signal });
   return { said, heard, calls, asked, givenUp };
 }
 

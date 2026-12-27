@@ -16,7 +16,7 @@ import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
-import { handSteps, joinServer, SERVER, useHand } from "./stand-in-claude-hand.mjs";
+import { handSteps, joinServer, SERVER, workByHand } from "./stand-in-claude-hand.mjs";
 
 const VERSION = "2.1.358";
 const ANSWER = { lines: 6, everyMs: 60 };
@@ -147,7 +147,7 @@ async function talk(args) {
     const file = /WRITE (\S+)/.exec(text)?.[1];
     const steps = handSteps(text);
     const { lines, everyMs } = file || steps ? { lines: 1, everyMs: 0 } : text.includes("SLOW") ? SLOW_ANSWER : ANSWER;
-    const did = file ? await write(file) : steps && await useHand(steps, {
+    const did = file ? await write(file) : steps && await workByHand(steps, {
       server, hook, mode, stopped: stopping.signal,
       isAllowed: (call) => isAllowed(call, `Do you want to call ${call.tool_name}(${JSON.stringify(call.tool_input)})?`),
     });
