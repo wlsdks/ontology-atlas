@@ -503,13 +503,11 @@ jobs:
       - name: The first screen of the real Claude Code, signed out
         if: always()
         shell: bash
-        env:
-          ATLAS_REAL_CLAUDE_CODE: "1"
         run: |
           npm install --global @anthropic-ai/claude-code
           ls "$(npm prefix --global)"
           cat "$(npm prefix --global)/claude.cmd" || true
-          cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci --no-capture -p terminal-host the_real_claude_code
+          cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci --no-capture --run-ignored only -p terminal-host the_real_claude_code
 
       # The `installed` crates read the checkout's node_modules, which only this job installs.
       - name: Rust tests of the app and platform crates on Windows
