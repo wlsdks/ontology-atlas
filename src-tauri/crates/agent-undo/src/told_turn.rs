@@ -194,6 +194,16 @@ impl ToldTurn {
         self.writes.clear();
     }
 
+    /// Of the calls that have not ended.
+    pub fn files_still_written(&self) -> Vec<String> {
+        let running = self.calls.values().filter(|call| call.ended.is_none());
+        let files = running.filter_map(|call| match &call.may {
+            CallMay::ChangeFiles { paths } => Some(paths),
+            _ => None,
+        });
+        files.flatten().cloned().collect()
+    }
+
     /// What of it the next turn has to know: `goes_on` are the calls that run still.
     #[must_use]
     pub fn left_to_the_next(&self, goes_on: &[String], programs: LeftRunning) -> Self {

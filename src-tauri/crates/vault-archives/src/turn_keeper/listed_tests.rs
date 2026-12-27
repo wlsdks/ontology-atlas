@@ -45,9 +45,9 @@ fn words_saved_while_a_write_waited_are_given_back_where_it_left_the_text_of_bef
     folder.write("n.md", "0");
     let rewrote = Rewrote {
         path: "n.md",
-        before: Some("the person's"),
+        before: Some(b"the person's"),
         before_is: BeforeIs::ItsWordsAlone,
-        after: Some("0"),
+        after: Some(b"0"),
     };
     keeper.ended("write", Some(&rewrote), Receipts::default());
     keeper.end();

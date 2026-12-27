@@ -12,7 +12,7 @@ use terminal_host::{
     CallToJudge, FileToWrite, Goes, Judged, JudgesCalls, KeepsTurns, Leaves, LeftText, MayWrite,
     Stands, StoodUntilThen,
 };
-use turn_judge::{AgentAsks, CallDoes, OpenedFolders, TalkCall, TalkRuling};
+use turn_judge::{AgentAsks, CallDoes, OpenedFolders, REGISTERED_SERVER, TalkCall, TalkRuling};
 use uuid::Uuid;
 
 use crate::claude_calls::removes_or_moves;
@@ -297,6 +297,7 @@ impl JudgeOfPanel {
             None | Some(TextThere::NotRead) => Stands::NotRead,
             Some(TextThere::NoFile) => Stands::NoFile,
             Some(TextThere::Text(text)) => Stands::Text(LeftText(text.into())),
+            Some(TextThere::Bytes(bytes)) => Stands::Bytes(bytes.into()),
         };
         PlaceOfAFile {
             file,
@@ -383,7 +384,7 @@ impl PlaceOfAFile {
         match &self.stands {
             Stands::NoFile => TextOf::NoFile,
             Stands::Text(LeftText(text)) => TextOf::Text(text.to_string()),
-            Stands::NotRead => TextOf::NotKnown,
+            Stands::Bytes(_) | Stands::NotRead => TextOf::NotKnown,
         }
     }
 }
@@ -405,10 +406,21 @@ fn words_of(code: &str) -> Option<PersonsWords> {
 }
 
 impl JudgeOfPanel {
-    fn is_left_to_the_program(&self, call: &TalkCall<'_>, mode: Option<&str>) -> bool {
-        let does = call.does();
+    fn is_left_to_the_program(
+        &self,
+        call: &TalkCall<'_>,
+        limit: TurnLimit,
+        mode: Option<&str>,
+    ) -> bool {
+        // Under a limit the program is called so that it asks before the writes of Atlas's own server alone.
+        let is_as_ours = limit == TurnLimit::Follows && call.asks_as_atlas_would(&self.opened);
+        let does = if is_as_ours {
+            CallDoes::Writes
+        } else {
+            call.does()
+        };
         let asks = || self.calls.asks_before_ours(does, mode) == AgentAsks::ThePerson;
-        self.calls.holds_by_itself(does) && (!call.is_of_atlas() || asks())
+        self.calls.holds_by_itself(does) && (!(is_as_ours || call.is_of_atlas()) || asks())
     }
 }
 
@@ -422,6 +434,7 @@ impl JudgesCalls for JudgeOfPanel {
             arguments: call.input,
             atlas_server: self.atlas_server.as_deref(),
             server_from: self.calls.server_from(call.server_from),
+            registered_server: &self.calls.in_a_tool(REGISTERED_SERVER),
             asking: self.calls.asks(call.mode),
         };
         let does = of_it.does();
@@ -450,7 +463,7 @@ impl JudgesCalls for JudgeOfPanel {
                 .goes_of_the_fix(call, does, files)
                 .unwrap_or(Goes::AsTheProgramFinds),
             TalkRuling::Goes => Goes::Unasked,
-            TalkRuling::Asks if self.is_left_to_the_program(&of_it, call.mode) => {
+            TalkRuling::Asks if self.is_left_to_the_program(&of_it, limit, call.mode) => {
                 Goes::AsTheProgramFinds
             }
             TalkRuling::Asks => Goes::OnlyAsked,

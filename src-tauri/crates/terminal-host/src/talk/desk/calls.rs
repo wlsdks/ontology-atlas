@@ -313,6 +313,9 @@ impl Listening {
                 }
             }
             Report::Rests { left_running, .. } => rests(left_running.unwrap_or(RunsOn::MayBe)),
+            Report::Interrupted if self.program.leaves_commands_at_a_stop() => {
+                rests(RunsOn::MayBe);
+            }
             Report::Interrupted => rests(RunsOn::Nothing),
             Report::WaitsForAMessage => rests(RunsOn::MayBe),
             _ => return,

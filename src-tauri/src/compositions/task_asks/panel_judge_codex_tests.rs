@@ -84,6 +84,11 @@ fn a_limit_is_left_to_codex_s_sandbox_but_for_what_that_does_not_see() {
             &slug,
             [Left, Left, refused()],
         ),
+        (
+            "mcp__ontology_atlas__delete_concept",
+            &slug,
+            [Left, OnlyAsked, OnlyAsked],
+        ),
     ] {
         for (limit, goes) in [
             (Follows, follows),
@@ -124,6 +129,25 @@ fn what_atlas_does_not_let_go_unasked_is_refused_where_codex_would_ask_nobody() 
     ] {
         let judged = run.judged_in("bypassPermissions", tool, input, TurnLimit::Follows);
         assert_eq!(judged.goes, Left, "{tool} is the person's own to settle");
+    }
+}
+
+#[test]
+fn the_server_the_person_registered_deletes_nothing_where_codex_would_ask_nobody() {
+    use Goes::{AsTheProgramFinds as Left, OnlyAsked};
+    let run = Run::opened();
+    let slug = json!({ "slug": "domains/a" });
+    for (tool, asks_nobody) in [
+        ("mcp__ontology_atlas__delete_concept", OnlyAsked),
+        ("mcp__ontology_atlas__merge_concepts", OnlyAsked),
+        ("mcp__ontology_atlas__add_concept", Left),
+        ("mcp__ontology_atlas__get_concept", Left),
+        ("mcp__mail__delete_concept", Left),
+    ] {
+        for (mode, goes) in [("default", Left), ("bypassPermissions", asks_nobody)] {
+            let judged = run.judged_in(mode, tool, &slug, TurnLimit::Follows);
+            assert_eq!(judged.goes, goes, "{tool} {mode}");
+        }
     }
 }
 
@@ -213,6 +237,26 @@ fn one_press_takes_back_each_file_that_a_patch_of_codex_changed() {
     let left = ["a.md", "old.md", "new.md", "moved.md"].map(|name| run.holds(name));
     let left = left.each_ref().map(Option::as_deref);
     assert_eq!(left, [Some("one\ntwo\n"), Some("x\ny\n"), None, None]);
+}
+
+#[test]
+fn one_press_takes_back_the_files_of_other_kinds_that_a_patch_changed() {
+    let mut turn = Turn::over(&[("data.csv", "1\n2\n"), ("old.json", "{}\n")]);
+    let body = "*** Update File: data.csv\n@@\n-2\n+3\n*** Add File: new.toml\n+n\n*** Delete File: old.json";
+    turn.patches("p1", body, |run| {
+        run.saves("data.csv", "1\n3\n");
+        run.saves("new.toml", "n\n");
+        run.removes("old.json");
+    });
+    let (run, doubts) = turn.undone();
+    assert_eq!(
+        doubts,
+        ["old.json"],
+        "Codex reads nothing of a file it deletes"
+    );
+    let left = ["data.csv", "old.json", "new.toml"].map(|name| run.holds(name));
+    let left = left.each_ref().map(Option::as_deref);
+    assert_eq!(left, [Some("1\n2\n"), None, None]);
 }
 
 /// The person saved between the hook of the patch and the patch.

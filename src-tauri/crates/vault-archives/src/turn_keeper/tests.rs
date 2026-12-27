@@ -9,7 +9,7 @@ use granted_vault::{EnforcedScope, initialize_undo_store, store_of};
 use super::*;
 
 /// The first test names it for all of them, so it stands in the folder of none.
-fn stores() -> PathBuf {
+pub(super) fn stores() -> PathBuf {
     std::env::temp_dir().join(format!("atlas-turn-keeper-undo-{}", std::process::id()))
 }
 
@@ -60,7 +60,9 @@ impl Folder {
 
     pub(super) fn keeper(&self, conversation: &str) -> TurnKeeper {
         let root = self.root.to_str().unwrap().to_owned();
-        TurnKeeper::new(root, conversation.to_owned())
+        TurnKeeper::new(root, conversation.to_owned(), |path| {
+            path.ends_with("auth.json")
+        })
     }
 
     pub(super) fn write(&self, name: &str, text: &str) {
@@ -84,6 +86,14 @@ impl Folder {
 }
 
 impl Folder {
+    pub(super) fn root(&self) -> &std::path::Path {
+        &self.root
+    }
+
+    pub(super) fn exists(&self, name: &str) -> bool {
+        self.root.join(name).exists()
+    }
+
     pub(super) fn read(&self, name: &str) -> String {
         fs::read_to_string(self.root.join(name)).unwrap()
     }
@@ -140,7 +150,7 @@ pub(super) fn receipt(path: &str, before: Option<&str>, after: Option<&str>) -> 
     }
 }
 
-fn given(path: &str) -> CallMay {
+pub(super) fn given(path: &str) -> CallMay {
     CallMay::ChangeFiles {
         paths: vec![path.into()],
     }
@@ -154,7 +164,7 @@ pub(super) fn runs(keeper: &mut TurnKeeper, call: &str, changes: impl FnOnce()) 
 }
 
 /// A file tool that says which text it wrote over.
-fn writes(folder: &Folder, keeper: &mut TurnKeeper, path: &str, after: &str) {
+pub(super) fn writes(folder: &Folder, keeper: &mut TurnKeeper, path: &str, after: &str) {
     let may = CallMay::ChangeFiles {
         paths: vec![path.into()],
     };
@@ -164,12 +174,17 @@ fn writes(folder: &Folder, keeper: &mut TurnKeeper, path: &str, after: &str) {
     said_to_have_written(keeper, path, before.as_deref(), after);
 }
 
-fn said_to_have_written(keeper: &mut TurnKeeper, path: &str, before: Option<&str>, after: &str) {
+pub(super) fn said_to_have_written(
+    keeper: &mut TurnKeeper,
+    path: &str,
+    before: Option<&str>,
+    after: &str,
+) {
     let rewrote = Rewrote {
         path,
-        before,
+        before: before.map(str::as_bytes),
         before_is: BeforeIs::AsItStood,
-        after: Some(after),
+        after: Some(after.as_bytes()),
     };
     keeper.ended(path, Some(&rewrote), Receipts::default());
 }
@@ -234,9 +249,9 @@ fn what_the_person_saved_under_a_write_is_what_the_press_goes_back_to() {
     folder.write("note.md", "the agent's");
     let rewrote = Rewrote {
         path: "note.md",
-        before: Some("the person's"),
+        before: Some(b"the person's"),
         before_is: BeforeIs::AsItStood,
-        after: Some("the agent's"),
+        after: Some(b"the agent's"),
     };
     keeper.ended("a", Some(&rewrote), Receipts::default());
     keeper.end();
@@ -273,7 +288,7 @@ fn a_file_is_asked_about_where_no_tool_says_what_stands_there() {
         path: "formatted.md",
         before: None,
         before_is: BeforeIs::AsItStood,
-        after: Some("the agent's"),
+        after: Some(b"the agent's"),
     };
     keeper.ended("formatted", Some(&rewrote), Receipts::default());
     keeper.before_a_write("silent", of("silent.md"));
@@ -551,9 +566,9 @@ fn what_the_person_saves_in_atlas_while_a_tool_writes_is_never_given_back() {
     folder.write("shared.md", "the person's, and the agent's");
     let rewrote = Rewrote {
         path: "shared.md",
-        before: Some("the person's"),
+        before: Some(b"the person's"),
         before_is: BeforeIs::AsItStood,
-        after: Some("the person's, and the agent's"),
+        after: Some(b"the person's, and the agent's"),
     };
     keeper.ended("a", Some(&rewrote), Receipts::default());
     keeper.end();
@@ -596,9 +611,9 @@ fn two_calls_at_once_on_one_file_are_given_back_whole_whichever_ends_first() {
         for (call, before, after) in ends {
             let rewrote = Rewrote {
                 path: "note.md",
-                before: Some(before),
+                before: Some(before.as_bytes()),
                 before_is: BeforeIs::AsItStood,
-                after: Some(after),
+                after: Some(after.as_bytes()),
             };
             keeper.ended(call, Some(&rewrote), Receipts::default());
         }
@@ -673,9 +688,9 @@ fn a_person_s_text_is_listed_where_a_tool_wrote_the_text_of_before_over_it() {
     folder.write("note.md", "1");
     let rewrote = Rewrote {
         path: "note.md",
-        before: Some("the person's"),
+        before: Some(b"the person's"),
         before_is: BeforeIs::AsItStood,
-        after: Some("1"),
+        after: Some(b"1"),
     };
     keeper.ended("a", Some(&rewrote), Receipts::default());
     keeper.end();
@@ -696,9 +711,9 @@ fn what_a_helper_wrote_before_the_turn_is_nobody_s_change_in_it() {
     keeper.begin(&goes_on, LeftRunning::Nothing).unwrap();
     let rewrote = Rewrote {
         path: "note.md",
-        before: Some("1"),
+        before: Some(b"1"),
         before_is: BeforeIs::AsItStood,
-        after: Some("2"),
+        after: Some(b"2"),
     };
     keeper.ended("helper", Some(&rewrote), Receipts::default());
     keeper.end();
@@ -769,9 +784,9 @@ fn a_person_s_text_between_two_calls_that_left_the_same_is_listed_whichever_ends
         for (call, before) in ends {
             let rewrote = Rewrote {
                 path: "note.md",
-                before: Some(before),
+                before: Some(before.as_bytes()),
                 before_is: BeforeIs::AsItStood,
-                after: Some("2"),
+                after: Some(b"2"),
             };
             keeper.ended(call, Some(&rewrote), Receipts::default());
         }
@@ -800,7 +815,7 @@ fn no_copy_is_made_of_a_file_that_no_undo_reaches() {
 }
 
 /// Those of the other tests come and go meanwhile.
-fn files_below(folder: &std::path::Path) -> Vec<Vec<u8>> {
+pub(super) fn files_below(folder: &std::path::Path) -> Vec<Vec<u8>> {
     let entries = fs::read_dir(folder).into_iter().flatten().flatten();
     let below = |entry: fs::DirEntry| match entry.path() {
         path if path.is_dir() => files_below(&path),
@@ -809,7 +824,7 @@ fn files_below(folder: &std::path::Path) -> Vec<Vec<u8>> {
     entries.flat_map(below).collect()
 }
 
-fn holds(text: &[u8], words: &str) -> bool {
+pub(super) fn holds(text: &[u8], words: &str) -> bool {
     text.windows(words.len())
         .any(|part| part == words.as_bytes())
 }

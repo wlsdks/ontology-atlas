@@ -122,6 +122,10 @@ impl TalkProgram for ClaudeCode {
         HoldsBy::ItsHooks
     }
 
+    fn leaves_commands_at_a_stop(&self) -> bool {
+        false
+    }
+
     /// Its first hook runs before the input line is drawn, and may wait for hooks of the person's own.
     fn is_heard_within(&self) -> Duration {
         Duration::from_secs(5)
