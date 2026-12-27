@@ -1,6 +1,8 @@
 //! One made-up task as the hooks of Claude Code 2.1.358 would report it, by their public reference. No
 //! word of it is from a real conversation. What is heard goes through the fold, as a person sees it.
 
+mod ends_late;
+
 use std::path::Path;
 use std::time::Instant;
 
