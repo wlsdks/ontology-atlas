@@ -107,26 +107,45 @@ mod tests {
         assert!(!is_still(sleeping.0.id(), another, &of(SLEEP).requirement));
     }
 
-    /// The attack: another program is put at the path of the picked one, with the same name.
+    /// The attack: another program is put at the path of the picked one, with the same name. Neither is
+    /// started: `syspolicyd` can crash while it checks a new program whose file goes again at once.
     #[test]
     fn a_program_put_in_the_place_of_the_picked_one_is_not_it() {
         let folder = tempfile::tempdir().expect("a temporary folder");
         let picked = folder.path().join("app");
-        fs::copy(SLEEP, &picked).expect("copied");
-        signed_ad_hoc(&picked, "com.example.app");
-        let first = signed_app(&picked).expect("signed");
-        assert!(!first.has_known_signer);
-        assert!(Sleeping::of(&picked).is(&first.requirement));
+        let put_there = |program: &str| {
+            let _ = fs::remove_file(&picked);
+            fs::copy(program, &picked).expect("copied");
+            signed_ad_hoc(&picked, "com.example.app");
+            signed_app(&picked).expect("signed").requirement
+        };
+        let is_there = |requirement: &str| {
+            let code = on_disk(&picked).expect("its signature");
+            is_valid(&code, Some(&*compiled(requirement).expect("compiled")))
+        };
+        let first = put_there(SLEEP);
+        assert!(is_there(&first));
+        let second = put_there("/bin/cat");
+        assert!(is_there(&second));
+        assert!(!is_there(&first));
+    }
 
-        fs::remove_file(&picked).expect("gone");
-        fs::copy("/bin/cat", &picked).expect("copied");
-        signed_ad_hoc(&picked, "com.example.app");
-        let second = signed_app(&picked).expect("signed");
-        assert_ne!(first.requirement, second.requirement);
-        let mut cat = Command::new(&picked);
-        let cat = Sleeping(cat.stdin(Stdio::piped()).spawn().expect("starts"));
-        assert!(cat.is(&second.requirement));
-        assert!(!cat.is(&first.requirement));
+    /// This test's own program has no certificate: its linker signed it ad hoc.
+    #[test]
+    fn a_running_program_without_a_certificate_is_told_from_every_other() {
+        let own = std::env::current_exe().expect("this program");
+        let own = signed_app(&own).expect("signed");
+        assert!(!own.has_known_signer);
+        let me = std::process::id();
+        let started = StartTime::of(me).expect("its start");
+        assert!(is_still(me, started, &own.requirement));
+
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let another = folder.path().join("app");
+        fs::copy(SLEEP, &another).expect("copied");
+        signed_ad_hoc(&another, "com.example.app");
+        let another = signed_app(&another).expect("signed").requirement;
+        assert!(!is_still(me, started, &another));
     }
 
     #[test]
