@@ -11,10 +11,12 @@ use std::path::{Path, PathBuf};
 use confined_files::fault_points::{Operation, perform};
 use confined_files::{StoredRecord, read_stored, replace_stored, set_aside};
 use serde::{Deserialize, Serialize};
+use vault_index::{Stamp, Volume};
 
 use crate::conversation_record::{ConversationRecord, GroupFile};
 use crate::undo_error::UndoError;
 use crate::vault_scan::VaultScan;
+use crate::vault_scan::{is_nothing_there, stamp_at};
 
 const MARK_FILE: &str = "open-turn.json";
 /// The mark's format; one that names none is of it.
@@ -36,6 +38,32 @@ pub(crate) struct OpenTurnMark {
     format: u32,
     pub(crate) conversation_id: String,
     pub(crate) turn: u32,
+    /// Files that no scan looks for, as they stood when the turn came to write them first.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) copied: BTreeMap<String, Option<MarkedStamp>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) not_copied: BTreeMap<String, Option<MarkedStamp>>,
+}
+
+/// Size, modified time and change time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct MarkedStamp(i64, i64, i64);
+
+impl From<Stamp> for MarkedStamp {
+    fn from(stamp: Stamp) -> Self {
+        Self(stamp.size, stamp.mtime_ns, stamp.ctime_ns)
+    }
+}
+
+impl MarkedStamp {
+    /// Something stands there that is no file, or that nobody may look at.
+    const NO_FILE: Self = Self(-1, 0, 0);
+
+    /// `None` where nothing is.
+    pub(crate) fn at(root: &Path, relative: &str, volume: &Volume) -> Option<Self> {
+        let stamp = stamp_at(root, relative, volume).map(Self::from);
+        stamp.or_else(|| (!is_nothing_there(root, relative)).then_some(Self::NO_FILE))
+    }
 }
 
 fn mark_path(store: &Path) -> PathBuf {
@@ -48,7 +76,29 @@ impl OpenTurnMark {
             format: MARK_FORMAT,
             conversation_id: conversation_id.to_string(),
             turn,
+            copied: BTreeMap::new(),
+            not_copied: BTreeMap::new(),
         }
+    }
+
+    /// What a scan with nothing to compare them to found of the files that no scan looks for, by their stamps.
+    pub(crate) fn without_unmoved(
+        &self,
+        changed: Vec<GroupFile>,
+        now_at: impl Fn(&str) -> Option<MarkedStamp>,
+    ) -> Vec<GroupFile> {
+        let has_moved = |path: &str, stood: &Option<MarkedStamp>| now_at(path) != *stood;
+        let mut changed = changed;
+        changed.retain(|file| !self.copied.contains_key(&file.path));
+        let others = self.copied.iter().chain(&self.not_copied);
+        let moved = others.filter(|(path, stood)| has_moved(path, stood));
+        changed.extend(moved.map(|(path, _)| GroupFile {
+            path: path.clone(),
+            before: None,
+            after: None,
+            before_mode: None,
+        }));
+        changed
     }
 
     /// The mark an earlier launch left, or this one's.
@@ -89,6 +139,7 @@ pub(crate) fn unlisted_files(
         .flat_map(|record| record.groups.iter().chain(&record.cannot_tell))
         .filter(|group| group.turn == turn)
         .flat_map(|group| &group.files)
+        .filter(|file| !file.is_not_copied())
         .map(|file| (&file.path, file.after.as_ref()))
         .collect();
     let never_listed = changed

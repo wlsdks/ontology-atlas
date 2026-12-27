@@ -23,8 +23,8 @@ pub use told_turn::{BeforeIs, CallMay, LeftRunning, Replaced, ToldTurn, WhyCanno
 pub use undo_error::UndoError;
 pub use undo_store::{
     CannotTell, ChangedFile, ChangedGroup, ConversationChanges, EndsTurns, EveryMark, FileChange,
-    KEEP_COPY_BYTES, KEEP_RECORDS_FOR_DAYS, MarkedBy, MarkedStore, RefusedFile, RefusedGroup,
-    ShownText, TurnBegun, UndoOutcome, UndoStore,
+    KEEP_COPY_BYTES, KEEP_RECORDS_FOR_DAYS, MOST_OF_A_FILE, MOST_OF_A_TURN, MarkedBy, MarkedStore,
+    RefusedFile, RefusedGroup, ShownText, TurnBegun, UndoOutcome, UndoStore,
 };
 pub use vault_scan::{BINDING_FILES, ScanCost, TextThere, text_there, tracks};
 pub use vault_writer::VaultWriter;

@@ -302,6 +302,7 @@ impl JudgeOfPanel {
             None | Some(TextThere::NotRead) => Stands::NotRead,
             Some(TextThere::NoFile) => Stands::NoFile,
             Some(TextThere::Text(text)) => Stands::Text(LeftText(text.into())),
+            Some(TextThere::Bytes(bytes)) => Stands::Bytes(bytes.into()),
         };
         PlaceOfAFile {
             file,
@@ -388,7 +389,7 @@ impl PlaceOfAFile {
         match &self.stands {
             Stands::NoFile => TextOf::NoFile,
             Stands::Text(LeftText(text)) => TextOf::Text(text.to_string()),
-            Stands::NotRead => TextOf::NotKnown,
+            Stands::Bytes(_) | Stands::NotRead => TextOf::NotKnown,
         }
     }
 }

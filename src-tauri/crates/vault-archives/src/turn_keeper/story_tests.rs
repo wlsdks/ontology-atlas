@@ -123,9 +123,9 @@ impl Story {
         let (before, after) = ended.wrote.unwrap();
         let rewrote = Rewrote {
             path: "n.md",
-            before: Some(&before),
+            before: Some(before.as_bytes()),
             before_is: BeforeIs::AsItStood,
-            after: Some(&after),
+            after: Some(after.as_bytes()),
         };
         let (rewrote, receipts) = match ended.kind {
             Kind::FileTool => (Some(&rewrote), Receipts::default()),

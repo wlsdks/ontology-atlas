@@ -77,6 +77,8 @@ pub enum StoodUntilThen {
 pub enum Stands {
     NoFile,
     Text(LeftText),
+    /// It is no UTF-8.
+    Bytes(Arc<[u8]>),
     NotRead,
 }
 
