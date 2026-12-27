@@ -16,7 +16,7 @@
     "titleLine1": "“Done,” says your agent.",
     "titleLine2": "“Here’s what I left out.”",
     "example": "Example: the code of a small online store.",
-    "lead": "Type a task and Atlas starts Claude Code in its own branch and folder. When it stops, you read its report first, then the files it changed.",
+    "lead": "Type a task and Atlas starts your own Claude Code in its own branch and folder. When it stops, the report Atlas asked for comes first, then the files it changed.",
     "saidAlt": "The person asked: Orders over $50 still pay for shipping. Fix it. Claude Code changed 3 files, ran 2 commands, read 3 files, and ended with: Fixed. All 214 tests pass.",
     "leftOutAlt": "Claude Code’s report, finished 4 minutes ago. Left out: the order history page still shows $3 for shipping on orders that ship free. Not checked: the real payment page, and orders paid before today."
   },
@@ -34,6 +34,7 @@
     "allow": "Allow once",
     "deny": "Deny",
     "again": "Ask me again",
+    "tryIt": "Try it: Allow once and Deny work here.",
     "waitsAlt": "It wants to run a command that sends one refund mail to the test mailbox. Allow once, Deny, or a field for what it should do instead.",
     "allowedAlt": "The command is running.",
     "refusedAlt": "Denied. The agent says it won’t send the mail and checks the change with the tests instead.",
@@ -43,7 +44,7 @@
     "title": "Two changed the same part.",
     "body": "The map says which files belong to which part. It is Markdown in your repository: your own Claude Code or Codex writes it, you review and commit it. No map yet? Tasks work without one.",
     "alt": "The changed files of the phone search stand under Orders and Payments. A line says another task also changed Payments: Fix free shipping.",
-    "mapAlt": "The same store drawn as an Atlas map: Orders, Payments, Delivery and Marketing with their features."
+    "mapAlt": "The same store’s Atlas map with Payments selected: its feature Refund Processing, and Orders, which uses it."
   },
   "quiet": {
     "title": "The stock warning needs nothing from you.",
@@ -67,7 +68,7 @@
     "title": "Download Ontology Atlas",
     "release": "{tag} · released {date}",
     "changesLink": "What changed",
-    "lead": "A desktop app for work you hand to AI agents. Free and open source (MIT), no account. Install it, open it and choose a folder.",
+    "lead": "A desktop app for work you hand to AI agents. Free and open source (MIT), no account. Install it, open it and choose a folder. Tasks need Claude Code, installed and signed in.",
     "thisComputer": "This computer",
     "statusRelease": "Stable",
     "statusBeta": "Beta",
@@ -146,7 +147,7 @@
       },
       "pressed": {
         "what": "Downloads, AI model calls, Git push",
-        "where": "Only when you press them."
+        "where": "Only when you press them. An agent you start can also push where its own settings allow it."
       }
     },
     "more": "<guide>Data, privacy and safety</guide> lists every path and what it sends."

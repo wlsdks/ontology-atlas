@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { PAGE_COLUMN, PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-frame';
@@ -30,8 +30,8 @@ function useReadingTask(): ListedTask {
   return reading;
 }
 
-/** The task list beside the tasks it names, from the one that waits; `children` follow in the same column. */
-export function TaskBench({ children }: { children: ReactNode }) {
+/** The task list beside the tasks it names, from the one that waits; the list goes when the last of them does. */
+export function TaskBench() {
   const [answer, setAnswer] = useState<AnswerState>('waits');
   const reading = useReadingTask();
   const bench = useRef<HTMLDivElement>(null);
@@ -49,7 +49,6 @@ export function TaskBench({ children }: { children: ReactNode }) {
           <WaitingTask answer={shown.answer} onAnswer={setAnswer} onReach={() => setReached(true)} />
           <SamePartTask />
           <QuietTask />
-          {children}
         </div>
       </div>
     </div>

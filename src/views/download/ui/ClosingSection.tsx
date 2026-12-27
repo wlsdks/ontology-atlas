@@ -9,7 +9,7 @@ export function ClosingSection(download: DownloadChoiceProps) {
       <h2 id="gateway-closing-title" className="overview-heading">
         {t('title')}
       </h2>
-      <DownloadActions scope="closing" className="mt-5" {...download} />
+      <DownloadActions scope="closing" className="overview-closing-download mt-5" {...download} />
     </section>
   );
 }

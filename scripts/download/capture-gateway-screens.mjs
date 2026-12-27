@@ -20,8 +20,8 @@
  *   stand-ins the browser specs keep. Each piece is cut here, so the page loads only what it shows, into
  *   `public/gateway/`; the places a visitor presses go to `src/views/download/model/work-pieces/`. Also
  *   the README's two whole windows, into `docs/assets/readme/`.
- * - `store`: that kind of store as a map, `public/gateway/store-map.<locale>.webp`, from a real
- *   repository in a temporary folder (`gateway-capture/store-screens.mjs`).
+ * - `store`: that kind of store as a map with one part selected, `public/gateway/store-map*.<locale>.webp`,
+ *   from a real repository in a temporary folder (`gateway-capture/store-screens.mjs`).
  * - `git`: the Git screen on the same repository, a few commits later (`gateway-capture/git-store.mjs`).
  *
  * `map` (this repository's own `docs/ontology`) and the `fde-*` screens (`map-screen.mjs`) are the
@@ -183,14 +183,16 @@ async function shootInContext({ locale, folder, shots, bridge, browser, shown })
 }
 
 async function shootStoreMap(browser, locale, unstubbed) {
-  const png = await captureStoreMap({
+  const pictures = await captureStoreMap({
     locale,
     open: (repository, options) => openFolder(browser, { locale, bridge: makeBridge(new Map(), unstubbed, { repository }), ...options }),
     url: (route) => `${BASE_URL}/${locale}${route}`,
   });
-  const file = path.join(OUT_DIR, `store-map.${locale}.webp`);
-  await writeWebp(browser, png, file);
-  console.log(`captured ${path.relative(REPO, file)}`);
+  for (const [name, png] of Object.entries(pictures)) {
+    const file = path.join(OUT_DIR, `${name}.${locale}.webp`);
+    await writeWebp(browser, png, file);
+    console.log(`captured ${path.relative(REPO, file)}`);
+  }
 }
 
 /** The Overview's four tasks (`work/capture-work.ts`): its pieces, where they are pressed, and the README's two windows. */

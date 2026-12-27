@@ -62,6 +62,7 @@ export function WaitingTask({
             className="overview-press overview-answer-press"
           />
         ))}
+        <p data-testid="gateway-try" className="mt-3 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('tryIt')}</p>
       </>
     ),
     allowed: <Piece swaps name="work-runs-allowed" narrow="work-runs-allowed-narrow" alt={t('allowedAlt')} />,

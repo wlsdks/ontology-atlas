@@ -23,15 +23,24 @@ interface WorkPieces {
   answers: Record<'wide' | 'narrow', Record<'allow' | 'deny', PieceSpot>>;
 }
 
-export type PieceName = keyof typeof en.sizes;
+/** The store's map with one part selected, as `scripts/download/gateway-capture/store-screens.mjs` frames it. */
+const MAP_SIZES = {
+  'store-map': { width: 538, height: 202 },
+  'store-map-narrow': { width: 282, height: 190 },
+} as const;
+
+export type PieceName = keyof typeof en.sizes | keyof typeof MAP_SIZES;
 
 /** Written by the run that shoots the pictures, so a place here is a place in the picture. */
-const PIECES: Record<GatewayScreenLocale, WorkPieces> = { en, ko };
+const PIECES: Record<GatewayScreenLocale, WorkPieces> = {
+  en: { ...en, sizes: { ...en.sizes, ...MAP_SIZES } },
+  ko: { ...ko, sizes: { ...ko.sizes, ...MAP_SIZES } },
+};
 
 export function workPieces(locale: string): WorkPieces {
   return PIECES[gatewayScreenLocale(locale)];
 }
 
-export function pieceSrc(name: PieceName | 'store-map', locale: string): string {
+export function pieceSrc(name: PieceName, locale: string): string {
   return `/gateway/${name}.${gatewayScreenLocale(locale)}.webp`;
 }

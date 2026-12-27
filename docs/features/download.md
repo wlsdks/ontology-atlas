@@ -106,11 +106,14 @@ out, and can answer the task that waits.* Decision:
 - **The waiting task** (`WaitingTask`, `#refund`): the app's question with real
   *Allow once* and *Deny* buttons over the drawn ones. The answer shows what the
   app shows next, is announced, moves the focus to *Ask me again*, and moves
-  nothing below it: all three states share one box of a fixed shape.
+  nothing below it: all three states share one box of a fixed shape. While the
+  task waits, one line under the card says the two buttons work here.
 - **The other tasks** (`OtherTasks`): two that changed the same part, beside the
-  map that names the part (`#search`); one that needs nothing (`#stock`); then
-  teaching an organization's work, **What leaves your computer**
-  (`LeavesSection`, `#leaves`) and the same buttons again (`ClosingSection`).
+  map with that part selected in the app (`#search`); then one that needs
+  nothing (`#stock`), where the list ends.
+- **After the tasks**, across the whole column: teaching an organization's work,
+  **What leaves your computer** (`LeavesSection`, `#leaves`) and the same
+  buttons again (`ClosingSection`).
 - **The pictures are the app's.** `pnpm gateway:capture -- --only=work` answers
   the built app's question for real, cuts each piece from its window and writes
   where the rows and buttons stand (`src/views/download/model/work-pieces/`), so
@@ -118,9 +121,9 @@ out, and can answer the task that waits.* Decision:
   the words it is there to show.
 - **Languages**: Korean and English have their own pictures; Japanese and
   Chinese show the English ones.
-- **Narrow screens**: under 64rem the question and the quiet task, and under
-  48rem the first piece and the teaching question, are shot in a narrower window
-  so their words stay readable.
+- **Narrow screens**: under 64rem the question, the quiet task, the map and the
+  teaching question, and under 48rem the first piece, have a narrower shot so
+  their words stay readable. No name on the map is drawn under 10.5px.
 - **Motion**: nothing moves by itself. Without scripts every part is there and
   the question stays unanswered.
 - **A phone, or a system with no file**: the source on GitHub is the one

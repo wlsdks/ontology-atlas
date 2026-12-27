@@ -22,8 +22,6 @@ const PIECE_SCALE = 4;
 const PICTURES = (locale: string): Record<string, { width: number; height: number }> => ({
   // The READMEs' picture: a whole app window, 1336x860 CSS pixels at scale 2.
   git: { width: 2672, height: 1720 },
-  // The example's map, 698x262 CSS pixels at scale 2.5.
-  'store-map': { width: 1745, height: 655 },
   ...Object.fromEntries(
     Object.entries(workPieces(locale).sizes).map(([name, { width, height }]) => [name, { width: width * PIECE_SCALE, height: height * PIECE_SCALE }]),
   ),

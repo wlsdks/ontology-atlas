@@ -163,6 +163,23 @@
   }
 }
 
+@media (48rem <= width < 64rem) {
+  .overview-closing-download {
+    display: grid;
+    grid-template-columns: max-content max-content;
+    gap: 4px;
+  }
+
+  .overview-closing-download > :first-child {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .overview-closing-download > :nth-child(2) {
+    margin-left: -10px;
+  }
+}
+
 @media (48rem <= width < 68.75rem) {
   .overview-report-said-line {
     align-self: end;
@@ -215,7 +232,8 @@
   scroll-margin-top: 7rem;
 }
 
-.overview-task + .overview-task {
+.overview-task + .overview-task,
+.overview-after {
   margin-top: 104px;
 }
 
@@ -245,7 +263,8 @@
     margin-top: 36px;
   }
 
-  .overview-task + .overview-task {
+  .overview-task + .overview-task,
+  .overview-after {
     margin-top: 120px;
   }
 }
@@ -256,7 +275,8 @@
     gap: 40px;
   }
 
-  .overview-task + .overview-task {
+  .overview-task + .overview-task,
+  .overview-after {
     margin-top: 136px;
   }
 }
@@ -296,6 +316,12 @@
   text-underline-offset: 4px;
 }
 
+@media (pointer: coarse) {
+  .overview-again {
+    min-height: var(--touch-target-min);
+  }
+}
+
 @media (width >= 64rem) {
   .overview-answer {
     aspect-ratio: 560 / 146;
@@ -333,7 +359,7 @@
   }
 
   .overview-teach {
-    grid-template-columns: 640fr 424fr;
+    grid-template-columns: minmax(0, 40rem) minmax(0, 1fr);
     gap: 0;
     align-items: center;
   }

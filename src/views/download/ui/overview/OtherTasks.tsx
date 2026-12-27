@@ -1,28 +1,16 @@
-import { useLocale, useTranslations } from 'use-intl';
+import { useTranslations } from 'use-intl';
 
-import { pieceSrc } from '../../model/work-pieces';
 import { Piece } from './Piece';
 
-/** The store's map as the app draws it, in CSS pixels (`scripts/download/gateway-capture/store-screens.mjs`). */
-const MAP_SIZE = { width: 698, height: 262 } as const;
-
-/** Two tasks changed one part of the code: the app's line that says so, beside the map that names the part. */
+/** Two tasks changed one part of the code: the app's line that says so, beside the map with that part selected. */
 export function SamePartTask() {
   const t = useTranslations('download.samePart');
-  const locale = useLocale();
   return (
     <section id="search" data-testid="gateway-same-part" aria-labelledby="gateway-same-part-title" className="overview-task">
       <h2 id="gateway-same-part-title" className="overview-heading">{t('title')}</h2>
       <div className="overview-frame overview-same-part mt-5">
         <Piece name="work-same-part" alt={t('alt')} testId="gateway-same-part-piece" />
-        <img
-          src={pieceSrc('store-map', locale)}
-          {...MAP_SIZE}
-          alt={t('mapAlt')}
-          loading="lazy"
-          decoding="async"
-          className="block h-auto w-full text-body leading-body text-[color:var(--color-text-tertiary)]"
-        />
+        <Piece name="store-map" narrow="store-map-narrow" alt={t('mapAlt')} testId="gateway-same-part-map" />
       </div>
       <p className="overview-prose mt-5">{t('body')}</p>
     </section>
@@ -56,7 +44,6 @@ export function TeachSection() {
       <Piece
         name="teach-question"
         narrow="teach-question-narrow"
-        wideFrom="tablet"
         alt={t('alt')}
         className="overview-frame overview-teach-piece"
       />

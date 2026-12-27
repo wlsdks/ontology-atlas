@@ -187,3 +187,46 @@ test.describe("overview: the list and the first screen", () => {
     }
   });
 });
+
+test.describe("overview: the map and what follows the tasks", () => {
+  test("no name on the map is drawn smaller than 10.5px, at any width", async ({ page }) => {
+    /* The app's smallest name on it is 11px; the picture's own width is what the page keeps for it. */
+    const smallest = 11;
+    await page.goto("/en/overview/");
+    const map = page.getByTestId("gateway-same-part-map");
+    for (const width of [320, 390, 768, 1024, 1279, 1280, 1512, 2400]) {
+      await page.setViewportSize({ width, height: 900 });
+      const drawn = await map.evaluate((img: HTMLImageElement) => {
+        const source = img.closest("picture")!.querySelector("source")!;
+        const shot = window.matchMedia(source.media).matches ? source : img;
+        return img.getBoundingClientRect().width / Number(shot.getAttribute("width"));
+      });
+      expect(drawn * smallest, `${width}px`).toBeGreaterThanOrEqual(10.5);
+    }
+  });
+
+  test("the list goes with the last task, and what follows starts at the page's edge", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/en/overview/");
+    const list = page.getByTestId("gateway-tasks");
+    const left = (await list.boundingBox())!.x;
+    const teach = page.getByTestId("gateway-teach");
+    await teach.evaluate((part) => part.scrollIntoView({ block: "start" }));
+    await expect.poll(async () => (await list.boundingBox())!.y + (await list.boundingBox())!.height).toBeLessThan((await teach.boundingBox())!.y);
+    for (const part of ["gateway-teach", "gateway-leaves", "gateway-closing"]) expect((await page.getByTestId(part).boundingBox())!.x, part).toBe(left);
+  });
+
+  test("the line that invites a press stands only while the task waits, and moves nothing", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/en/overview/");
+    const line = page.getByTestId("gateway-try");
+    await expect(line).toBeVisible();
+    const next = page.getByTestId("gateway-same-part");
+    const offset = () => next.evaluate((part) => part.getBoundingClientRect().top - document.getElementById("refund")!.getBoundingClientRect().top);
+    const before = await offset();
+    expect((await line.boundingBox())!.y + (await line.boundingBox())!.height).toBeLessThan((await next.boundingBox())!.y);
+    await page.getByTestId("gateway-deny").click();
+    await expect(line).toBeHidden();
+    expect(await offset()).toBe(before);
+  });
+});

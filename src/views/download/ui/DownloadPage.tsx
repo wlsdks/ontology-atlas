@@ -1,3 +1,5 @@
+import { cn } from '@/shared/lib/cn';
+import { PAGE_COLUMN, PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-frame';
 import { GatewayNav } from '@/widgets/gateway-chrome';
 import { chooseDownload } from '../lib/release/download-choice';
 import { filesFor, RELEASE_FILES } from '../lib/release/release-files';
@@ -40,11 +42,14 @@ export function DownloadPage() {
 
       <main id="main" tabIndex={-1} className="relative flex min-w-0 flex-1 flex-col">
         <ReportSection {...download} handheld={noFileHere} />
-        <TaskBench>
-          <TeachSection />
-          <LeavesSection />
-          <ClosingSection {...download} />
-        </TaskBench>
+        <TaskBench />
+        <div className={PAGE_GUTTER}>
+          <div className={cn(PAGE_COLUMN, 'overview-after')}>
+            <TeachSection />
+            <LeavesSection />
+            <ClosingSection {...download} />
+          </div>
+        </div>
         <SiteFooter />
       </main>
     </div>
