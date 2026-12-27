@@ -7,7 +7,7 @@ import {
   readLocalEndpoint,
   subscribeLocalEndpointChange,
 } from "@/shared/lib/llm-connection/local-endpoint";
-import { nextRequestNonce, useVaultAgentRuntime } from "@/widgets/acp-chat-panel";
+import { nextRequestNonce, useLendsItsDock, useVaultAgentRuntime } from "@/widgets/acp-chat-panel";
 
 import type { LibrarySourceRow } from "@/entities/docs-vault";
 
@@ -52,6 +52,7 @@ export function useLibraryAgent(
 ) {
   // Runtime, vault MCP server and connectors are read the one way every dock reads them.
   const vaultAgent = useVaultAgentRuntime(vaultRoot);
+  useLendsItsDock(vaultAgent.route === "unavailable");
   const [open, setOpen] = useState(false);
   const [openingRequest, setOpeningRequest] = useState<LibraryAgentOpeningRequest | null>(null);
   // A request belongs to the folder it was pressed in; one left there while its agent was starting is this screen's again.

@@ -32,7 +32,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
-import { ConversationDoor, stopConversationTurn, turnDoing, unverifiedKeepKey, useChatWidth } from '@/widgets/acp-chat-panel';
+import { ConversationDoor, stopConversationTurn, turnDoing, unverifiedKeepKey, useChatWidth, useLendsItsDock } from '@/widgets/acp-chat-panel';
 
 import { buildAnswerRequest, type AnswerSubject } from '../lib/answer-request';
 import { buildSettleRequest } from '../lib/settle-request';
@@ -242,6 +242,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
   );
 
   const agent = useUnknownsAgent(rootPath);
+  useLendsItsDock(agent.route === 'unavailable' && !frame.hidden);
   useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.unverified, () => agent.setOpen(true), agent.open);
   const chatWidth = useChatWidth();
   const owner = unverifiedKeepKey(rootPath ?? '', agent.runtime?.id ?? '');
@@ -484,7 +485,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
             </span>
           ) : null}
           actions={hasRows || state === 'empty' ? unreadable : null}
-          door={dockReady && agent.runtime ? (
+          door={dockReady && agent.runtime && !frame.hidden ? (
             <ConversationDoor
               testId="unknowns-open-conversation"
               agentLabel={agent.runtime.label}

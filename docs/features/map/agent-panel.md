@@ -78,9 +78,14 @@ most, and the bar keeps 88 free at its end for him, or 128 for his door while he
 him or `⌘J` opens the panel beside the page, which is laid out at once for the width it has left, and the
 panel stays open or hidden from screen to screen. A page tells the talk of nothing chosen on it; a concept
 named in the talk opens on the map. Between two pages he does not move; between the map and a page he goes
-with the one and comes with the other. On Needs you, which lists what waits itself, his card does not come. A page with a conversation of its own has neither him nor the panel:
-the Library, a project, Review's Unverified tab, Teach and an organization's folder. Nor has Work, which
-shows an agent's terminal.
+with the one and comes with the other. On Needs you, which lists what waits itself, his card does not come. Teach, whose page
+is its conversation, and Work, which shows an agent's terminal, have neither him nor the panel.
+
+A page that docks a conversation of its own keeps it, and he stands there for that one: the Library, a project,
+Review's Unverified tab and an organization's Organization, Measures, Flow and Deliverables. It folds into him and opens
+from him, by a press or `⌘J`, with the same movement, and he shows what its agent does. While he is off the screen
+the page has its own Conversation button again. With no agent ready such a page has the app's talk instead, whose
+panel holds the ways to connect one; once an agent is ready the page's own conversation takes the place back.
 
 - He shows what this folder's agent does: resting, working (with the concept in reach of the pointer),
   waiting for an answer, done and unread, failed. The map's Chat button leaves while he

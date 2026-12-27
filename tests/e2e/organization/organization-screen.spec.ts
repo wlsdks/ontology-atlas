@@ -208,7 +208,7 @@ test.describe("organization read-the-sources turn", () => {
     await expect(page).toHaveURL(/\/en\/deliverables\//);
     await page.getByTestId("moru").click();
     await expect(page).toHaveURL(/\/en\/organization\//);
-    await expect(page.getByTestId("moru")).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByTestId("organization-agent-dock-frame")).toHaveAttribute("data-dock-state", "open");
   });
 
   test("a turn from the Wiki's dock in an organization folder is handed no concept tools", async ({ page }) => {

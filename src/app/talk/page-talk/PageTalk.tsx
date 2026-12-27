@@ -6,7 +6,7 @@ import { useHasOwnTalk } from '@/shared/lib/agent-chat/own-talk';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { getTauriVaultRootPath, isTauriVaultRuntime } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { ErrorBoundary } from '@/shared/ui/fallbacks/error-boundary';
-import { talkOpenPreference, usePageDock, type PageDock } from '@/widgets/acp-chat-panel';
+import { talkOpenPreference, useIsDockLent, usePageDock, type PageDock } from '@/widgets/acp-chat-panel';
 
 import { useTalkPiece } from '../talk-piece';
 import { TalkNotDrawn } from '../TalkNotDrawn';
@@ -19,9 +19,11 @@ export function PageTalk({ pathname }: { pathname: string }) {
   const { handle, manifest } = useLocalVault('handle', 'manifest');
   const hasOwnTalk = useHasOwnTalk();
   const dock = usePageDock();
+  const isLent = useIsDockLent();
   const folder = isTauriVaultRuntime() && handle ? getTauriVaultRootPath(handle) ?? null : null;
   if (dock && folder) return <DockOfThePage pathname={pathname} folder={folder} dock={dock} />;
-  const hasPlace = talkPlaceOf(pathname) === 'page' && !hasOwnTalk && folder !== null && manifest !== null && !isOrganizationFolder(manifest);
+  const isOneOfItsPages = talkPlaceOf(pathname) === 'page' && !hasOwnTalk && !isOrganizationFolder(manifest);
+  const hasPlace = folder !== null && manifest !== null && (isLent || isOneOfItsPages);
   return hasPlace ? <PlacedPageTalk pathname={pathname} /> : null;
 }
 

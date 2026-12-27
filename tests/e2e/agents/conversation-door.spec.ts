@@ -14,8 +14,8 @@ import { stubUnknownRows } from '../unknowns/unknowns-screen-harness';
 const LINE = { slug: 'capabilities/checkout', line: 4, statement: 'How a refund is rounded.', state: 'unread', paths: [] };
 const ANSWER = 'The conversation is still here.';
 
-const openAt = (address: string, files = storefrontSampleFiles()) => async (page: Page) => {
-  const harness = await installLibraryWorkHarness(page, { runtimeId: 'claude-acp', files });
+const openAt = (address: string, files = storefrontSampleFiles()) => async (page: Page, isSignedOut = false) => {
+  const harness = await installLibraryWorkHarness(page, { runtimeId: 'claude-acp', files, isSignedOut });
   await stubUnknownRows(page, [LINE]);
   await openFolderFromFirstRun(page, 'en');
   await page.goto(address);
@@ -25,7 +25,7 @@ const SCREENS = [
   { name: 'Review’s Unverified', open: openAt('/en/changes/?view=unverified&guides=off'), door: 'unknowns-open-conversation', dock: 'unknowns-agent-dock' },
   { name: 'the Overview of a project', open: openAt('/en/project/fallback/?slug=storefront&guides=off'), door: 'project-open-conversation', dock: 'project-agent-dock' },
   { name: 'a wiki without sources', open: openAt('/en/library/?guides=off', { 'README.md': '# Notes\n' }), door: 'library-open-conversation', dock: 'library-agent-dock' },
-  { name: 'an organization’s folder', open: (page: Page) => openWithAgent(page, FIXTURE_OVERVIEW), door: 'organization-open-conversation', dock: 'organization-agent-dock' },
+  { name: 'an organization’s folder', open: (page: Page, isSignedOut = false) => openWithAgent(page, FIXTURE_OVERVIEW, {}, undefined, { isSignedOut }), door: 'organization-open-conversation', dock: 'organization-agent-dock' },
 ] as const;
 
 const prompts = async (page: Page, harness: LibraryWorkHarness) => (await harness.snapshot(page)).calls.filter((call) => call.method === 'asked').length;
@@ -73,6 +73,37 @@ for (const screen of SCREENS) {
     });
   }
 }
+
+for (const screen of SCREENS) {
+  test(`on ${screen.name} with no agent ready he opens the panel with the ways to connect one`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await screen.open(page, true);
+    await expect(him(page)).toBeVisible({ timeout: 30_000 });
+    const before = await page.locator('main').first().evaluate((main) => main.getBoundingClientRect().width);
+    await him(page).click();
+    const panel = page.getByTestId('vault-agent-panel');
+    await expect(panel.getByTestId('agent-choose-connection')).toBeVisible();
+    await waitForAnimationsDone(page.locator('body'));
+    await expect(figures(page), 'one figure').toHaveCount(1);
+    expect(await page.locator('main').first().evaluate((main) => main.getBoundingClientRect().width), 'the page makes room').toBeLessThan(before - 300);
+    await expect(page.getByTestId(`${screen.dock}-frame`)).toHaveCount(0);
+    await page.keyboard.press('ControlOrMeta+j');
+    await expect(him(page)).toBeVisible();
+  });
+}
+
+test('behind another tab of Review the Unverified dock is not what he stands for', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await SCREENS[0].open(page);
+  await expect(page.getByTestId('unknowns-agent-dock-frame')).toBeAttached();
+  await him(page).click();
+  await expect(page.getByTestId('unknowns-agent-dock-frame')).toHaveAttribute('data-dock-state', 'open');
+  await page.keyboard.press('ControlOrMeta+j');
+  await page.getByTestId('changes-tab-merged').click();
+  await him(page).click();
+  await expect(page.locator('[data-app-talk] [data-dock-frame="open"]'), 'the app’s talk').toHaveCount(1);
+  await expect(page.getByTestId('unknowns-agent-dock-frame')).not.toHaveAttribute('data-dock-state', 'open');
+});
 
 test('his way in and the dock’s are one movement over a page laid out for it at once', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });

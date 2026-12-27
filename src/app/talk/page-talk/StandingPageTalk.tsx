@@ -8,7 +8,7 @@ import { keepsRoute } from '@/shared/lib/navigation/nav-destination';
 import { modalStands } from '@/shared/lib/overlays/escape-layers';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { usePageTalk } from '@/views/home';
-import { useAppTalk, useIsTalkPieceHere } from '@/widgets/acp-chat-panel';
+import { isDockLent, useAppTalk, useIsTalkPieceHere } from '@/widgets/acp-chat-panel';
 
 import { ON_THE_BAR, talkPlaceOf } from './screen-places';
 import { TileOnTheBar } from './TileOnTheBar';
@@ -20,7 +20,7 @@ const NEEDS_YOU = screenPathOf(DESTINATION_ADDRESS.forYou);
 export function StandingPageTalk({ pathname }: { pathname: string }) {
   const { screens } = useAppTalk();
   const shown = useLatestRef(pathname);
-  const isScreenOnShow = useCallback(() => talkPlaceOf(shown.current) === 'page', [shown]);
+  const isScreenOnShow = useCallback(() => talkPlaceOf(shown.current) === 'page' || isDockLent(), [shown]);
   const { isPanelOpen } = usePageTalk({ corner: ON_THE_BAR, listsRequests: keepsRoute(NEEDS_YOU, pathname), page: pathname, isScreenOnShow });
   const isMoruOff = !moruShownPreference.use();
   const isPieceHere = useIsTalkPieceHere();
