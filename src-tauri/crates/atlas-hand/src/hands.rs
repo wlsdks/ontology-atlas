@@ -47,7 +47,7 @@ impl ByApp {
     /// The running copy is asked for anew each time: an app may have ended, and another one may run at its
     /// path or have its process id now. It is not looked at before it is known.
     fn on(&mut self, app: &AppCopy, requirement: &str) -> Result<&mut Hand, Why> {
-        if permission(&app.id) != Permission::Allowed {
+        if permission(&app.id, true) != Permission::Allowed {
             return Err(Why::PermissionOff);
         }
         let known = running_as_picked(&quiet_hand::running(), app, requirement);
@@ -67,10 +67,11 @@ impl ByApp {
     }
 }
 
-/// It lets macOS ask the person, who may have set the app to "Ask First": macOS shows its own question then,
-/// once in the life of this program. A helper that is not in the list yet comes under its recent requests.
-fn permission(app: &BundleId) -> Permission {
-    match quiet_hand::permission(app.as_str(), true) {
+/// With `prompts` it lets macOS ask the person, who may have set the app to "Ask First": macOS shows its own
+/// question then, once in the life of this program. A helper that is not in the list yet comes under its
+/// recent requests.
+fn permission(app: &BundleId, prompts: bool) -> Permission {
+    match quiet_hand::permission(app.as_str(), prompts) {
         quiet_hand::Permission::Allowed => Permission::Allowed,
         quiet_hand::Permission::OtherAppsOnly => Permission::ThisAppNot,
         quiet_hand::Permission::None => Permission::Off,
@@ -103,11 +104,11 @@ fn running_as_picked(
 }
 
 impl Apps for Hands {
-    fn permission(&mut self, app: Option<&BundleId>) -> Permission {
+    fn permission(&mut self, app: Option<&BundleId>, prompts: bool) -> Permission {
         if let Some(app) = app {
-            return permission(app);
+            return permission(app, prompts);
         }
-        let asks = !std::mem::replace(&mut self.has_had_macos_ask, true);
+        let asks = prompts && !std::mem::replace(&mut self.has_had_macos_ask, true);
         if quiet_hand::permission_at_all(asks) {
             Permission::Allowed
         } else {

@@ -46,8 +46,9 @@ pub struct Ask {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "ask", rename_all = "snake_case")]
 pub enum AskOf {
-    /// For one app; without one it asks macOS to put the helper in its list.
-    Permission { app: Option<AppCopy> },
+    /// For one app; without one, whether the helper reaches any. With `prompts` macOS may ask the person
+    /// about the app, or puts the helper in its list; without it nobody sees anything of the question.
+    Permission { app: Option<AppCopy>, prompts: bool },
     /// `requirement` is that of the pick: the app that runs has to meet it.
     Look { app: AppCopy, requirement: String },
     Act {
@@ -135,8 +136,8 @@ mod tests {
     #[test]
     fn every_ask_reads_back_as_it_was_written() {
         for line in [
-            r#"{"id":1,"ask":"permission","app":{"id":"com.apple.reminders","path":"/System/Applications/Reminders.app"}}"#,
-            r#"{"id":1,"ask":"permission","app":null}"#,
+            r#"{"id":1,"ask":"permission","app":{"id":"com.apple.reminders","path":"/System/Applications/Reminders.app"},"prompts":true}"#,
+            r#"{"id":1,"ask":"permission","app":null,"prompts":false}"#,
             r#"{"id":2,"ask":"look","app":{"id":"com.apple.reminders","path":"/x"},"requirement":"anchor apple"}"#,
             r#"{"id":3,"ask":"act","app":{"id":"com.apple.reminders","path":"/x"},"requirement":"","act":{"act":"press","part":{"name":"등록","id":12}},"while_in_front":false}"#,
             r#"{"id":4,"ask":"stop"}"#,

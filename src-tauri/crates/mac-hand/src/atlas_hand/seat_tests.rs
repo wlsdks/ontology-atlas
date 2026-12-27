@@ -111,7 +111,10 @@ fn seat(spoken: &Spoken) -> (Runtime, Seat) {
 }
 
 const fn may() -> AskOf {
-    AskOf::Permission { app: None }
+    AskOf::Permission {
+        app: None,
+        prompts: true,
+    }
 }
 
 fn notes() -> AppCopy {
@@ -185,14 +188,17 @@ fn a_helper_that_hangs_over_an_ask_is_ended() {
 fn an_ask_that_waits_behind_a_slow_one_is_not_late_for_that() {
     const PATIENCE: Duration = Duration::from_millis(500);
     let spoken = Spoken::of(&["2.18.0"], |ask, to| {
-        if matches!(ask.what, AskOf::Permission { app: Some(_) }) {
+        if matches!(ask.what, AskOf::Permission { app: Some(_), .. }) {
             thread::sleep(PATIENCE + Duration::from_millis(200));
         }
         allows(ask, to)
     });
     let (_runtime, seat) = seat(&spoken);
     let life = seat.wake().expect("it starts");
-    let slow = AskOf::Permission { app: Some(notes()) };
+    let slow = AskOf::Permission {
+        app: Some(notes()),
+        prompts: true,
+    };
     let slow = seat.send(life, slow).expect("it goes out");
     let behind = seat.send(life, may()).expect("it goes out");
     let behind = answered(&seat, life, &behind, PATIENCE);

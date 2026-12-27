@@ -50,7 +50,8 @@ pub(crate) async fn window_covered(known: Option<bool>) -> Option<bool> {
 /// Whether ordinary, solid windows of other programs hide every point of `own`'s largest window.
 /// `windows` is front to back. A window that is not on the screen is not covered: macOS already
 /// tells its page. Nor is one with another of `own`'s windows over it, such as a file dialog; the
-/// menu bar item, which macOS 14 and 15 list as a window of its program, stands over none.
+/// menu bar item, which macOS 14 and 15 list as a window of its program, stands over none. The guide
+/// beside System Settings may stand over it, and shows nothing of the page.
 #[cfg(target_os = "macos")]
 fn is_covered(windows: &[ScreenWindow], own: i64) -> bool {
     let area = |window: &ScreenWindow| window.bounds.width * window.bounds.height;
@@ -64,7 +65,9 @@ fn is_covered(windows: &[ScreenWindow], own: i64) -> bool {
     };
     let before = || windows.iter().take(at);
     if area(main) <= 0.0
-        || before().any(|window| window.owner == own && window.bounds.overlaps(&main.bounds))
+        || before().any(|window| {
+            window.owner == own && !window.floats && window.bounds.overlaps(&main.bounds)
+        })
     {
         return false;
     }
@@ -106,6 +109,7 @@ mod tests {
         ScreenWindow {
             owner,
             is_ordinary: true,
+            floats: false,
             is_solid: true,
             bounds: Bounds {
                 left,
@@ -180,6 +184,24 @@ mod tests {
         assert!(!is_covered(&[dialog, same, own()], OWN));
         assert!(!is_covered(&[same], OWN));
         assert!(!is_covered(&[], OWN));
+    }
+
+    #[test]
+    fn the_guide_of_atlas_over_a_covered_page_leaves_it_covered() {
+        let guide = ScreenWindow {
+            is_ordinary: false,
+            floats: true,
+            ..window(OWN, 900.0, 100.0, 360.0, 740.0)
+        };
+        let same = window(1, 0.0, 33.0, 1728.0, 1084.0);
+        assert!(is_covered(&[guide, same, own()], OWN));
+        assert!(!is_covered(&[guide, own()], OWN));
+        // An alert of Atlas stands on a layer of its own, and keeps the page in use.
+        let alert = ScreenWindow {
+            floats: false,
+            ..guide
+        };
+        assert!(!is_covered(&[alert, same, own()], OWN));
     }
 
     #[test]

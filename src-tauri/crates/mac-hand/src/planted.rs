@@ -21,7 +21,7 @@ use uuid::Uuid;
 use crate::Desk;
 use crate::atlas_hand::{Asked, HEARD_OF_ONE, Hand, Heard, Life};
 use crate::desk::Parts;
-use crate::permission::SwitchWatch;
+use crate::guide::Looks;
 use crate::picks::{NotRead, Picks};
 use crate::picks_item::{NotWritten, PicksItem};
 use crate::system_calls::Computer;
@@ -235,6 +235,12 @@ impl PlantedHand {
         }
     }
 
+    /// As another planted helper would, whose answers it takes for its own.
+    #[cfg(test)]
+    pub(crate) fn answers(&self, what: &AskOf) -> Does {
+        (self.script)(what)
+    }
+
     pub(crate) fn dies(&self) {
         let mut state = locked(&self.state);
         state.is_alive = false;
@@ -363,7 +369,7 @@ pub(crate) fn desk_over(
         records: Some(records.to_path_buf()),
         later,
         hold,
-        switch: SwitchWatch::PLANTED,
+        looks: Looks::PLANTED,
     })
 }
 

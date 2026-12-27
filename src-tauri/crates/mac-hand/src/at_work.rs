@@ -96,6 +96,10 @@ impl Works {
         works.any(|work| work.of != by_other_than && work.app.copy.id == *app && work.run.is_some())
     }
 
+    pub(crate) fn all(&self) -> impl Iterator<Item = &Work> {
+        self.0.iter()
+    }
+
     pub(crate) fn all_mut(&mut self) -> impl Iterator<Item = &mut Work> {
         self.0.iter_mut()
     }

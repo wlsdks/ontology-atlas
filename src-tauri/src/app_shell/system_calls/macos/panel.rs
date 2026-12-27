@@ -281,6 +281,7 @@ impl Key {
 pub(crate) struct WindowActs {
     hears: Box<dyn Fn(Key)>,
     loses_keyboard: Box<dyn Fn()>,
+    takes_keyboard: Cell<bool>,
 }
 
 define_class!(
@@ -295,7 +296,7 @@ define_class!(
         /// A window without a frame takes no key by itself.
         #[unsafe(method(canBecomeKeyWindow))]
         fn can_become_key(&self) -> bool {
-            true
+            self.ivars().takes_keyboard.get()
         }
 
         #[unsafe(method(sendEvent:))]
@@ -333,6 +334,7 @@ impl KeyPanel {
         let this = Self::alloc(mtm).set_ivars(WindowActs {
             hears: Box::new(hears),
             loses_keyboard: Box::new(loses_keyboard),
+            takes_keyboard: Cell::new(true),
         });
         let style = NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel;
         // SAFETY: NSPanel's own initializer. AppKit is told not to release the window as it closes,
@@ -348,6 +350,11 @@ impl KeyPanel {
             this.setReleasedWhenClosed(false);
             this
         }
+    }
+
+    /// It answers the pointer alone, and whoever types elsewhere goes on typing there.
+    pub(crate) fn never_takes_keyboard(&self) {
+        self.ivars().takes_keyboard.set(false);
     }
 
     /// The person's own setting, whatever this app's windows are drawn in.
@@ -581,4 +588,14 @@ impl Drop for Scrolled {
 /// Whether macOS draws with glass, which came with version 26.
 pub(crate) fn has_glass() -> bool {
     objc2::runtime::AnyClass::get(c"NSGlassEffectView").is_some()
+}
+
+/// Views drawn into a picture, for a test that a person runs alone.
+#[cfg(test)]
+pub(crate) fn as_if_on_the_main_thread<Answer>(
+    draws: impl FnOnce(MainThreadMarker) -> Answer,
+) -> Answer {
+    // SAFETY: the test harness gives each test a thread of its own while the main one waits for it and runs
+    // no event loop, so nothing else touches AppKit, and the views never enter a window.
+    draws(unsafe { MainThreadMarker::new_unchecked() })
 }

@@ -8,7 +8,7 @@ use crate::app_shell::closed_window::Kept;
 
 /// The languages of the app, in the order in which each phrase gives its words.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Language {
+pub(in crate::app_shell) enum Language {
     English,
     Korean,
     Japanese,
@@ -25,7 +25,7 @@ impl Language {
         }
     }
 
-    pub(super) const fn tag(self) -> &'static str {
+    pub(in crate::app_shell) const fn tag(self) -> &'static str {
         match self {
             Self::English => "en",
             Self::Korean => "ko",

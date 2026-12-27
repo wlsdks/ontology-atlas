@@ -41,6 +41,8 @@ use git_history::ToolReplies;
 use git_review::changed_file_count;
 use git_review::is_picture;
 use granted_vault as vault;
+#[cfg(target_os = "macos")]
+use mac_hand::{Desk as HandDesk, guide as hand_permission};
 use machine_calls::home;
 #[cfg(test)]
 use model_calls::http::USER_AGENT;
@@ -401,6 +403,10 @@ fn register_operations<R: tauri::Runtime>(
         move || agent_setup::program_for_agents(&app)
     }));
     mac_hand::operations::register(catalogue, &desk);
+    #[cfg(target_os = "macos")]
+    if mac_hand::IS_OFFERED && !stays_out_of_sight() {
+        app_shell::hand_guide::stands_by(app, &desk);
+    }
     workarounds::operations::register(
         catalogue,
         &workarounds::fix_worktree::deletion::Fixes::of(app),

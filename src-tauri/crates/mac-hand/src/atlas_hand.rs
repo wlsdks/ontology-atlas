@@ -46,6 +46,8 @@ pub(crate) enum NoAnswer {
     Gone,
     /// It took too long, and was ended for it.
     Late,
+    /// The helper is never in that app, whoever asks.
+    Never,
 }
 
 impl Asked {

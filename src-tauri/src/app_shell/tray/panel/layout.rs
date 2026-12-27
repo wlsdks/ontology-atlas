@@ -20,6 +20,7 @@ use super::words::{Length, Said, Waited, listed};
 use crate::app_shell::asks_of_tasks::Answer;
 
 pub(super) use self::card::RING_AROUND;
+pub(super) use crate::app_shell::paint::rect;
 
 pub(super) const WIDTH: f64 = 420.0;
 const PADDING: f64 = 8.0;
@@ -1022,10 +1023,6 @@ const fn text(words: String, frame: NSRect, style: Style, ink: Ink) -> Text {
         style,
         ink,
     }
-}
-
-pub(super) const fn rect(x: f64, y: f64, width: f64, height: f64) -> NSRect {
-    NSRect::new(NSPoint::new(x, y), NSSize::new(width, height))
 }
 
 fn only_project(sessions: &[Session]) -> Option<&str> {

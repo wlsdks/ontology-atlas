@@ -39,6 +39,7 @@ pub(crate) fn unanswered(why: NoAnswer) -> Answer {
     match why {
         NoAnswer::Gone => Code::RestartAtlas.into(),
         NoAnswer::Late => Answer::saying(Code::LookFirst, TOO_SLOW),
+        NoAnswer::Never => Code::Never.into(),
     }
 }
 
@@ -59,7 +60,7 @@ impl Desk {
             };
             match answered(self.hand(), life, &asked, self.hand().answers_within()) {
                 Ok(told) => return Ok((life, told)),
-                Err(NoAnswer::Late) => return Err(NoAnswer::Late),
+                Err(why @ (NoAnswer::Late | NoAnswer::Never)) => return Err(why),
                 Err(NoAnswer::Gone) => {}
             }
         }

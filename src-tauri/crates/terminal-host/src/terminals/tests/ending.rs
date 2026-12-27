@@ -69,27 +69,41 @@ fn an_agent_that_leaves_after_the_end_is_followed_by_no_shell() {
     }
 }
 
-/// The startup file goes on once the end is over, so no signal of it reaches what the line starts.
+/// Startup files that wait until the test lets them go on: one with no program running meanwhile, and one
+/// that runs program after program.
+const WAITS_BY_ITSELF: &str = "mkfifo goes-on; echo reading; read -r atlas_waited < goes-on";
+const WAITS_BY_PROGRAMS: &str = "echo reading; until [ -e goes-on ]; do sleep 0.01; done";
+
+/// The startup file goes on once the end is over, so no signal of it reaches what the line starts. On
+/// Linux zsh may be at the line sooner: when a program ends it reads how the terminal is set, which fails
+/// there on a closed one, and it leaves the rest of the file.
 #[test]
 fn a_terminal_closed_in_its_startup_files_starts_neither_an_agent_nor_a_shell() {
     let a_run = || Program::Ruled(Box::new(run("M")));
-    for (shell, program) in [("/bin/zsh", a_run()), ("/bin/bash", a_talk())] {
+    let on_linux = cfg!(target_os = "linux");
+    for (shell, program, waits, may_be_over) in [
+        ("/bin/zsh", a_run(), WAITS_BY_ITSELF, false),
+        ("/bin/zsh", a_run(), WAITS_BY_PROGRAMS, on_linux),
+        ("/bin/bash", a_talk(), WAITS_BY_PROGRAMS, false),
+    ] {
         let panel = Panel::new(shell);
         panel.desk.program("claude", LEAVES_LATE);
-        let goes_on = panel.home().join("goes-on");
-        panel.starts_with(&format!(
-            "{IGNORES_THE_END}; echo reading; until [ -e {} ]; do sleep 0.01; done",
-            goes_on.display()
-        ));
-        let here = WorkingIn(panel.desk.work());
+        let work = panel.desk.work();
+        panel.starts_with(&format!("{IGNORES_THE_END}; {waits}"));
+        let here = WorkingIn(work.clone());
         let id = panel.desk.open(program);
         panel.desk.watch(&id).wait_for("reading");
         let still_run = panel.desk.terminals.end(&id).unwrap();
-        assert!(still_run > Some(0), "{shell} did not outlive the end");
-        fs::write(goes_on, "").unwrap();
-        let left = || format!("{shell}: {:?}", here.left());
+        let case = format!("{shell}, {waits}");
+        let is_over = may_be_over && still_run == Some(0);
+        assert!(
+            is_over || still_run > Some(0),
+            "{case} did not outlive the end: {still_run:?}"
+        );
+        fs::write(work.join("goes-on"), "").unwrap();
+        let left = || format!("{case}: {:?}", here.left());
         until("end of all", || here.left().is_empty(), left);
-        assert!(!panel.home().join("started").exists(), "{shell}");
+        assert!(!panel.home().join("started").exists(), "{case}");
     }
 }
 
