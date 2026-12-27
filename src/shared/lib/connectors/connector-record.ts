@@ -105,10 +105,10 @@ type NameProblem = 'name-empty' | 'name-not-unique' | 'name-of-atlas';
 export const isOfName = (problem: ConnectorProblem): problem is NameProblem =>
   problem === 'name-empty' || problem === 'name-not-unique' || problem === 'name-of-atlas';
 
-/** By the name an agent's tools get, where an odd character becomes `_`: the hand's own, or one whose tools would read as its. */
+/** As Rust refuses it when a chat opens (`of_the_hand`): the hand's own name, or one whose tools would read as its. */
 function isTakenByTheHand(name: string): boolean {
-  const inTools = name.toLowerCase().replace(/[^\w-]/g, '_');
-  return inTools.replace('_', '-') === HAND_SERVER_NAME || inTools.startsWith(`${HAND_SERVER_NAME}_`);
+  const inTools = (server: string) => server.toLowerCase().replace(/[^a-z0-9]/g, '_');
+  return `${inTools(name)}_`.startsWith(`${inTools(HAND_SERVER_NAME)}_`);
 }
 
 /**

@@ -1,6 +1,6 @@
 {
   "note": "Runs on the {runtime} on this computer. What you send and what it reads go to the provider your {runtime} uses. What it did in Mac apps stays in Atlas for 30 days.",
-  "noHand": "This chat cannot use Mac apps: {file} has a server with the same name (atlas-hand). Rename it and start a new chat.",
+  "noHand": "This chat cannot use Mac apps: {file} has a server with the same name (atlas-hand), or could not be read. Check it and start a new chat.",
   "ask": {
     "title": "Let it use {app}?",
     "who": "{agent} says it needs it for this work.",
