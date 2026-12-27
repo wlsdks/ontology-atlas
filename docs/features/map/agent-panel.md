@@ -42,7 +42,7 @@ restarts; leaving for another screen, or the code reader taking the room, writes
   presses one of the questions, which goes into the box unsent, or when a request or a named tool needs it.
 - Where the agent runs in a terminal of Atlas, a talk the folder already has stands there from the start, with
   no first words before it, also while a press on Moru slides the panel in: it stays empty until Atlas knows
-  whether there is a talk, and then until its rows are there, without saying that it connects. The next message opens its terminal. Where another agent that no panel shows runs in
+  whether there is a talk, and then until its rows are there, without saying that it connects, as every panel that goes on with a talk does. The next message opens its terminal. Where another agent that no panel shows runs in
   the folder, the panel waits for the person, since going on ends that one.
 - A press anywhere in the message card that is not a button puts the cursor in its field.
 - Its first words say what Moru does here, with at most three questions, each about a count the map shows; a
@@ -179,6 +179,8 @@ another, a press on the older entry gives nothing back, says so, and the list sh
 the present ones. When the copy could not be taken, the conversation says why. For the
 API-key agent this replaces the Git checkpoint checkbox, which never took a
 checkpoint.
+Once Atlas was closed since, the folded line calls them the conversation's: a request that wrote nothing
+leaves no record, so nobody can tell whether the last one did.
 
 The agent is told what the person undid: their next message in that conversation ends with one line that names the
 files, five at most and how many more. The line stands in the message on screen, goes once, and never as a message

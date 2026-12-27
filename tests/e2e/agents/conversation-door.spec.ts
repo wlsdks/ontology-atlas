@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { askedOf, saidOf } from '../../../src/shared/lib/agent-chat/talk/talk.fixture';
 import { storefrontSampleFiles } from '../desktop-rail-arrival-harness';
 import { installLibraryWorkHarness, type LibraryWorkHarness } from '../library-work-harness';
 import { takeMoruOff } from '../map-chat-door';
@@ -14,8 +15,9 @@ import { stubUnknownRows } from '../unknowns/unknowns-screen-harness';
 const LINE = { slug: 'capabilities/checkout', line: 4, statement: 'How a refund is rounded.', state: 'unread', paths: [] };
 const ANSWER = 'The conversation is still here.';
 
-const openAt = (address: string, files = storefrontSampleFiles()) => async (page: Page, isSignedOut = false) => {
-  const harness = await installLibraryWorkHarness(page, { runtimeId: 'claude-acp', files, isSignedOut });
+type Agent = Pick<NonNullable<Parameters<typeof installLibraryWorkHarness>[1]>, 'isSignedOut' | 'past' | 'readsPast'>;
+const openAt = (address: string, files = storefrontSampleFiles()) => async (page: Page, agent: Agent = {}) => {
+  const harness = await installLibraryWorkHarness(page, { runtimeId: 'claude-acp', files, ...agent });
   await stubUnknownRows(page, [LINE]);
   await openFolderFromFirstRun(page, 'en');
   await page.goto(address);
@@ -25,7 +27,7 @@ const SCREENS = [
   { name: 'Review’s Unverified', open: openAt('/en/changes/?view=unverified&guides=off'), door: 'unknowns-open-conversation', dock: 'unknowns-agent-dock' },
   { name: 'the Overview of a project', open: openAt('/en/project/fallback/?slug=storefront&guides=off'), door: 'project-open-conversation', dock: 'project-agent-dock' },
   { name: 'a wiki without sources', open: openAt('/en/library/?guides=off', { 'README.md': '# Notes\n' }), door: 'library-open-conversation', dock: 'library-agent-dock' },
-  { name: 'an organization’s folder', open: (page: Page, isSignedOut = false) => openWithAgent(page, FIXTURE_OVERVIEW, {}, undefined, { isSignedOut }), door: 'organization-open-conversation', dock: 'organization-agent-dock' },
+  { name: 'an organization’s folder', open: (page: Page, agent: Agent = {}) => openWithAgent(page, FIXTURE_OVERVIEW, {}, undefined, agent), door: 'organization-open-conversation', dock: 'organization-agent-dock' },
 ] as const;
 
 const prompts = async (page: Page, harness: LibraryWorkHarness) => (await harness.snapshot(page)).calls.filter((call) => call.method === 'asked').length;
@@ -77,7 +79,7 @@ for (const screen of SCREENS) {
 for (const screen of SCREENS) {
   test(`on ${screen.name} with no agent ready he opens the panel with the ways to connect one`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await screen.open(page, true);
+    await screen.open(page, { isSignedOut: true });
     await expect(him(page)).toBeVisible({ timeout: 30_000 });
     const isOrganization = screen.dock === 'organization-agent-dock';
     const before = await page.locator('main').first().evaluate((main) => main.getBoundingClientRect().width);
@@ -94,10 +96,36 @@ for (const screen of SCREENS) {
   });
 }
 
+for (const screen of SCREENS) {
+  test(`on ${screen.name} the panel stays empty until the talk of before is read, and never says that it connects`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const reading = Promise.withResolvers<void>();
+    let isRead = false;
+    await screen.open(page, {
+      past: [{ id: '5b1f8a52-7f0c-4d53-9f0e-0a2f6f1b7c11', title: 'What is 3+3?', lines: [askedOf('What is 3+3?'), saidOf(ANSWER)] }],
+      readsPast: () => { isRead = true; return reading.promise; },
+    });
+    await expect(him(page)).toBeVisible({ timeout: 30_000 });
+    await page.evaluate(() => {
+      const drawn = new Set<string>();
+      Object.assign(window, { drawnBefore: () => [...drawn] });
+      new MutationObserver(() => {
+        for (const id of ['acp-starting', 'acp-chat-empty', 'acp-chat-stop-connecting']) if (document.querySelector(`[data-page-dock] [data-testid="${id}"]`)) drawn.add(id);
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await him(page).click();
+    await expect.poll(() => isRead).toBe(true);
+    await waitForAnimationsDone(page.locator('body'));
+    reading.resolve();
+    await expect(page.getByTestId(screen.dock).getByText(ANSWER)).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { drawnBefore: () => string[] }).drawnBefore())).toEqual([]);
+  });
+}
+
 test('an organization without an agent is not told to make its first map', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => localStorage.setItem('atlas.talk.open', 'on'));
-  await SCREENS[3].open(page, true);
+  await SCREENS[3].open(page, { isSignedOut: true });
   await expect(page.getByTestId('talk-first-words')).toBeVisible();
   await expect(page.getByTestId('talk-first-words')).not.toContainText('first map');
 });

@@ -23,6 +23,16 @@ const HELD_BACK_WORDS = {
 } as const satisfies Record<UndoHeldBack, { file: string; button: string; refused: string }>;
 const REASONS = Object.keys(HELD_BACK_WORDS) as UndoHeldBack[];
 
+/**
+ * The folded line stands under the last answer, so it says whose the files are unless they are that answer's.
+ * `unknown`: Atlas was closed since, and a request that wrote nothing leaves no record to tell it by.
+ */
+const FOLDED_WORDS = {
+  latest: { undone: 'allUndone', standing: 'savedCount' },
+  earlier: { undone: 'earlierAllUndone', standing: 'earlier' },
+  unknown: { undone: 'conversationAllUndone', standing: 'conversationSavedCount' },
+} as const;
+
 /** A notice names this many files and counts the rest. */
 const FILES_NAMED = 5;
 
@@ -69,11 +79,10 @@ export function ChangedThisConversation({
 
   if (!isOpen) {
     const isAllUndone = groups.length + cannotTell.length > 0 && standing.length === 0 && cannotTell.every((file) => file.undone);
-    // Under an answer that changed nothing, the files of the ones before it must not read as its own.
-    const isOfEarlier = start !== null && latest.length === 0 && earlier.length > 0;
-    const line = isAllUndone ? t(isOfEarlier ? 'earlierAllUndone' : 'allUndone')
+    const words = FOLDED_WORDS[start === null ? 'unknown' : latest.length === 0 && earlier.length > 0 ? 'earlier' : 'latest'];
+    const line = isAllUndone ? t(words.undone)
       : standing.length === 0 ? t('heading')
-        : t(isOfEarlier ? 'earlier' : 'savedCount', { count: standingFiles(groups) });
+        : t(words.standing, { count: standingFiles(groups) });
     return (
       <section
         data-testid="agent-undo-changes"
@@ -120,6 +129,7 @@ export function ChangedThisConversation({
     >
       <ChangedFiles
         latest={latest}
+        isLatestKnown={start !== null}
         earlier={earlier}
         changedByOthers={changes?.changedByOthers ?? []}
         cannotTell={cannotTell}
@@ -164,8 +174,9 @@ export function ChangedThisConversation({
   );
 }
 
-function ChangedFiles({ latest, earlier, changedByOthers, cannotTell, blocked, undoing, onUndo, onClose, notices, undoAll, offersUndoAll }: {
+function ChangedFiles({ latest, isLatestKnown, earlier, changedByOthers, cannotTell, blocked, undoing, onUndo, onClose, notices, undoAll, offersUndoAll }: {
   latest: readonly UndoChangedGroup[];
+  isLatestKnown: boolean;
   earlier: readonly (readonly UndoChangedGroup[])[];
   changedByOthers: UndoConversationChanges['changedByOthers'];
   cannotTell: UndoConversationChanges['cannotTell'];
@@ -193,7 +204,7 @@ function ChangedFiles({ latest, earlier, changedByOthers, cannotTell, blocked, u
   // With no files of its own to head the box, the earlier ones head it and stand open.
   const earlierOpen = !hasLatest || showsEarlier;
   const title = !hasLatest
-    ? earlier.length > 0 ? t('earlier', { count: earlierCount }) : t('heading')
+    ? earlier.length > 0 && isLatestKnown ? t('earlier', { count: earlierCount }) : t('heading')
     : made
       ? t('made', {
           list: (['domains', 'capabilities', 'elements'] as const)
