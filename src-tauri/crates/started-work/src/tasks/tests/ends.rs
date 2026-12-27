@@ -256,14 +256,16 @@ fn a_line_without_an_end_and_one_with_a_later_builds_end_both_read_as_a_work() {
 #[test]
 fn the_agent_gets_the_shown_sentence_and_nothing_else_of_the_task_does() {
     let desk = Desk::new();
-    let shown =
-        |message: &str| match desk
-            .work
-            .preview(&desk.at("shop"), message, None, ReportAsked::Yes)
-        {
-            Preview::Would { report_request, .. } => report_request,
-            Preview::Refused { why } => panic!("{why:?}"),
-        };
+    let shown = |message: &str| match desk.work.preview(
+        &desk.at("shop"),
+        message,
+        None,
+        &ForThisTask::default(),
+        ReportAsked::Yes,
+    ) {
+        Preview::Would { report_request, .. } => report_request,
+        Preview::Refused { why } => panic!("{why:?}"),
+    };
     assert_eq!(shown("fix login"), Some(REPORT_REQUEST));
     assert_eq!(shown("  "), None);
     assert_eq!(shown("/review"), None);
@@ -302,10 +304,13 @@ fn the_agent_gets_the_shown_sentence_and_nothing_else_of_the_task_does() {
 fn the_sentence_counts_for_the_length_of_the_message() {
     let desk = Desk::new();
     let long = "a".repeat(LONGEST_MESSAGE);
-    let problem = |report| match desk
-        .work
-        .preview(&desk.at("shop"), &long, Some("long"), report)
-    {
+    let problem = |report| match desk.work.preview(
+        &desk.at("shop"),
+        &long,
+        Some("long"),
+        &ForThisTask::default(),
+        report,
+    ) {
         Preview::Would { problem, .. } => problem,
         Preview::Refused { why } => panic!("{why:?}"),
     };

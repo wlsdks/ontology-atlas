@@ -175,6 +175,7 @@ impl From<UnopenedAgent> for Refusal {
             UnopenedAgent::NoTerminal { reason } => Self::NoTerminal { reason },
             UnopenedAgent::Account { why } => Self::Account { why },
             UnopenedAgent::Ended => Self::Ended,
+            UnopenedAgent::Folder(why) => why,
         }
     }
 }

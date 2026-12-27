@@ -8,6 +8,7 @@ export type SettingsSectionId =
   | 'screen'
   | 'map'
   | 'workshop'
+  | 'newTask'
   | 'library'
   | 'notify'
   | 'agents'
@@ -20,6 +21,7 @@ export const SETTINGS_SECTION_SCOPE: Readonly<Record<SettingsSectionId, Settings
   screen: 'computer',
   map: 'computer',
   workshop: 'computer',
+  newTask: 'computer',
   library: 'computer',
   notify: 'computer',
   agents: 'computer',
@@ -31,11 +33,8 @@ export const SETTINGS_SECTION_SCOPE: Readonly<Record<SettingsSectionId, Settings
 
 export type SettingId = string;
 
-/** A message naming one value of a setting: its full key and arguments. */
-export interface SettingValueName {
-  key: string;
-  values?: Record<string, string | number>;
-}
+/** What names one value of a setting: a message's full key and arguments, or the person's own text as it is. */
+export type SettingValueName = { key: string; values?: Record<string, string | number> } | { text: string };
 
 export interface SettingsCatalogEntry {
   id: SettingId;
@@ -48,6 +47,8 @@ export interface SettingsCatalogEntry {
   preference?: SettingPreference;
   /** Names a value of `preference`, so the changed list reads "default → now"; `null` for none. */
   valueName?: (value: unknown) => SettingValueName | null;
+  /** Whose value it is, where that is narrower than its section's scope, such as one project. */
+  scopeName?: () => string | null;
   /**
    * Whether the entry's row is drawn now; absent means always. Search leaves an unavailable entry
    * out, so a result never opens onto a pane without its row. Read again on each preference change.

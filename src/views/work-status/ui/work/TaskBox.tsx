@@ -1,5 +1,11 @@
+import { useEffect } from 'react';
+
+import { useLocalVaultState } from '@/entities/vault-session';
 import type { OpenTerminal } from '@/features/terminal';
+import { tellProjectOnWork } from '@/shared/lib/started-work/new-task-choices';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { folderName } from '@/shared/lib/work-status/work-tracks';
 
 import { agentTerminalOf, boxOf, type DeskState, type WorkDesk } from '../../model/work/work-desk';
 import type { TaskProjects } from '../../model/work/task-projects';
@@ -29,6 +35,13 @@ export function TaskBox({ boxKey, task, repositoryPath, projects = null, unusabl
   const project = projects?.open.find(({ path }) => path === wanted) ?? null;
   const place = projects ? (project?.path ?? null) : repositoryPath;
   const cannot = projects ? undefined : unusable;
+  const name = project?.name ?? (place === null ? '' : folderName(place));
+  const { handle } = useLocalVaultState('handle');
+  const openFolder = (handle && getTauriVaultRootPath(handle)) ?? null;
+  // Settings begins with the project a person was starting a task in.
+  useEffect(() => {
+    if (place !== null && cannot === undefined) tellProjectOnWork({ path: place, name, openFolder });
+  }, [place, name, openFolder, cannot]);
   const start = async () => {
     if (place === null) return;
     const started = await desk.startBox(boxKey, place);
@@ -40,11 +53,12 @@ export function TaskBox({ boxKey, task, repositoryPath, projects = null, unusabl
   return (
     <StartBox
       box={box}
+      project={place === null || cannot !== undefined ? null : { path: place, name }}
       nowMs={nowMs}
       word={word}
       presses={presses}
       onEdit={(patch) => desk.editBox(boxKey, patch)}
-      choice={projects ? { projects: projects.open, chosen: project, onChoose: (path) => desk.editBox(boxKey, { project: path, branch: null, preview: null, refusal: null }) } : null}
+      choice={projects ? { projects: projects.open, chosen: project, onChoose: (path) => desk.editBox(boxKey, { project: path, branch: null, startsFrom: null, place: null, preview: null, refusal: null }) } : null}
       unusable={cannot}
       onPreview={async () => cannot === undefined && place !== null && desk.previewBox(boxKey, place)}
       onStart={() => void start()}

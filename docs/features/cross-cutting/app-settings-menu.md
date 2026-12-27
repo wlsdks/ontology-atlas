@@ -14,7 +14,7 @@ routes: []
 
   | Group | Panes |
   |---|---|
-  | This computer | General, Map, Work, Wiki, Notifications, Agents, Privacy · data |
+  | This computer | General, Map, Work, New task (the app on macOS and Linux), Wiki, Notifications, Agents, Privacy · data |
   | This folder | Ontology folder |
   | App | About, Advanced |
 
@@ -35,6 +35,7 @@ routes: []
   (background, drag and zoom speed, INDEX default only where the map injects it, and The path you
   walked On · Off, on by default, kept on this computer as `ontology-atlas:walked-path:v1`);
   Work (first, **Open Work** with its `g w` key; then a switch for each read it runs: session status, session names, what each agent is doing, file changes, and memory, CPU, GPU and ports);
+  New task (see below);
   Agents (Ask before every write, off by default; When an agent writes a wiki page, app only; door rows to Coding tools, Models · API
   keys with the Keychain key count, and MCP); Privacy · data (what can leave this computer
   as aligned columns: when it happens, whether it carries folder content, whether Atlas records
@@ -47,6 +48,16 @@ routes: []
   result line names it and carries the install, restart or show-notice action; what's new,
   keyboard shortcuts, source, licences); Advanced (frame meter On · Off,
   copy diagnostics, show log folder).
+- **New task** holds what the new tasks of one project start with, chosen at the top and at first the one
+  open in Work: starting point (automatic), branch prefix (none) and worktree location (beside the
+  repository). A dot in that choice marks a project that holds a kept value. Each value shows the branch or
+  folder Start would make of a fixed example, as Rust answers it, also while a prefix is typed. A prefix is
+  kept with Return or on leaving the field, and Escape takes it back. **Changed**, its count, the dot in the
+  left list and every reset look at the project shown alone, and the Changed list names it (`New task · shop`).
+  A kept branch or folder that is gone, or a value that cannot be read, stays named under its step. Where the
+  file cannot be read, the three controls are off and the pane's head says why; a damaged one waits for
+  **Reset all projects**. One a newer Atlas saved waits for an update. The report switch holds for all projects and is the tick under Work's box. The pane is not listed
+  on the website or on Windows, where no task can start.
 - **Search** sits at the head of the left list. Typing replaces the pane with results grouped
   by pane; ↑ ↓ move, Enter opens, Escape clears the query before it closes the sheet. A setting
   result opens its pane, scrolls to the row and focuses its control; a door result leaves in one
@@ -66,6 +77,8 @@ routes: []
    file under `.ontology-atlas/` through an entity store that calls `ensureSidecarIgnore`. A
    secret goes in Keychain through a `tauri-*` bridge. Never IndexedDB, which holds the folder
    handle only.
+   A value Rust obeys with no page open, such as those of New task, stays in Rust's own file: the page
+   caches the answer and announces it with `notifyPreferenceChange`.
 2. Register the key in `tests/contract/routes/scope-registry.contract.test.ts`.
 3. Render the row with `settingId` (it becomes `data-setting-id`) in its pane under `ui/panes/`,
    and add a catalog entry in `model/catalog/<section>.ts`. Copy goes in the pane's message

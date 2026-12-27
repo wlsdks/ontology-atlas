@@ -10,6 +10,7 @@ import { ADVANCED_CATALOG } from './advanced';
 import { AGENTS_CATALOG } from './agents';
 import { LIBRARY_CATALOG } from './library';
 import { MAP_CATALOG } from './map';
+import { NEW_TASK_CATALOG } from './new-task';
 import { NOTIFY_CATALOG } from './notify';
 import { PRIVACY_CATALOG } from './privacy';
 import { SCREEN_CATALOG } from './screen';
@@ -20,6 +21,7 @@ const BUILT_IN: Readonly<Record<SettingsSectionId, readonly SettingsCatalogEntry
   screen: SCREEN_CATALOG,
   map: MAP_CATALOG,
   workshop: WORKSHOP_CATALOG,
+  newTask: NEW_TASK_CATALOG,
   library: LIBRARY_CATALOG,
   notify: NOTIFY_CATALOG,
   agents: AGENTS_CATALOG,

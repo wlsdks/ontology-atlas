@@ -21,6 +21,8 @@ const NOTHING_LEFT: &str = "work-1";
 const READ_CHARACTERS: usize = 4_000;
 /// A file system holds a name of 255 bytes, and Git adds `.lock` to it.
 const LONGEST_TYPED_BYTES: usize = 200;
+/// With the longest name Atlas makes behind it, of [`LONGEST_WORD`] letters, a branch still fits.
+const LONGEST_PREFIX_BYTES: usize = 40;
 
 const GREETINGS: [&str; 14] = [
     "안녕하세요",
@@ -132,6 +134,23 @@ pub(crate) fn typed(text: &str) -> Option<String> {
     let text = composed_name(text);
     let name = text.split_whitespace().collect::<Vec<_>>().join("-");
     (!refused_by_git(&name)).then_some(name)
+}
+
+/// What a person typed to stand before every name Atlas makes, composed as a branch is. `None` where
+/// no name behind it would be a branch.
+pub(crate) fn prefix(text: &str) -> Option<String> {
+    let whole = typed(&format!("{}{NOTHING_LEFT}", text.trim()))?;
+    let prefix = whole.strip_suffix(NOTHING_LEFT)?;
+    (!prefix.is_empty() && prefix.len() <= LONGEST_PREFIX_BYTES).then(|| prefix.to_string())
+}
+
+/// `name`, unless Git takes no branch of it behind `prefix`.
+pub(crate) fn behind<'a>(prefix: &str, name: &'a str) -> &'a str {
+    if refused_by_git(&format!("{prefix}{name}")) {
+        NOTHING_LEFT
+    } else {
+        name
+    }
 }
 
 /// The folder of a branch, beside those of the project's other branches.

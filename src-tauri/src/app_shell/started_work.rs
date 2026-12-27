@@ -7,8 +7,8 @@ use act_door::Turns;
 use agent_accounts::{AccountId, Accounts, Chosen, Refusal as AccountRefusal};
 use serde::Serialize;
 use started_work::{
-    Ask, EndAnswer, LostLine, Preview, Refusal, ReportAsked, Size, StartAnswer, StartedTask,
-    StartedWork,
+    Ask, ChosenPlace, ChosenStart, EndAnswer, ForThisTask, LostLine, Preview, Refusal, ReportAsked,
+    Size, StartAnswer, StartedTask, StartedWork,
 };
 use tauri::State;
 use uuid::Uuid;
@@ -31,7 +31,8 @@ impl<T, R> From<Result<T, R>> for Told<T, R> {
     }
 }
 
-/// What Start would do with the text typed so far. It writes nothing.
+/// What Start would do with the text typed so far. It writes nothing. `starts_from` and `place` are what
+/// the box shows for this task alone; without one it is what the person kept for the project.
 #[tauri::command]
 pub(crate) async fn started_work_preview(
     work: State<'_, StartedWork>,
@@ -39,12 +40,15 @@ pub(crate) async fn started_work_preview(
     message: String,
     branch: Option<String>,
     asks_report: Option<bool>,
+    starts_from: Option<ChosenStart>,
+    place: Option<ChosenPlace>,
 ) -> Result<Preview, String> {
     let work = work.inner().clone();
     run_blocking(move || {
         let repository = Path::new(&repository_path);
         let report = report_asked(asks_report);
-        Ok(work.preview(repository, &message, branch.as_deref(), report))
+        let own = ForThisTask { starts_from, place };
+        Ok(work.preview(repository, &message, branch.as_deref(), &own, report))
     })
     .await
 }
@@ -63,6 +67,8 @@ pub(crate) async fn started_work_start(
     branch: Option<String>,
     asks_report: Option<bool>,
     account: Option<AccountId>,
+    starts_from: Option<ChosenStart>,
+    place: Option<ChosenPlace>,
     cols: u16,
     rows: u16,
 ) -> Result<StartAnswer, String> {
@@ -82,6 +88,7 @@ pub(crate) async fn started_work_start(
             repository,
             message,
             branch,
+            own: ForThisTask { starts_from, place },
             report: report_asked(asks_report),
             account,
             size: Size { cols, rows },
@@ -221,9 +228,13 @@ mod tests {
         let (host, accounts) = (terminal_host::Terminals::default(), Accounts::default());
         let sign_ins = terminal_host::SignIns::default();
         let work = StartedWork::new(crate::STARTED_WORK, host, accounts, sign_ins);
-        let Preview::Would { from, folder, .. } =
-            work.preview(&shop, "fix login", None, ReportAsked::No)
-        else {
+        let Preview::Would { from, folder, .. } = work.preview(
+            &shop,
+            "fix login",
+            None,
+            &ForThisTask::default(),
+            ReportAsked::No,
+        ) else {
             panic!("it is granted")
         };
         assert_eq!((from.name.as_str(), from.is_remote), ("origin/main", true));
@@ -233,7 +244,13 @@ mod tests {
         );
         let why = Refusal::NotGranted;
         assert_eq!(
-            work.preview(&other, "fix login", None, ReportAsked::No),
+            work.preview(
+                &other,
+                "fix login",
+                None,
+                &ForThisTask::default(),
+                ReportAsked::No
+            ),
             Preview::Refused { why }
         );
     }

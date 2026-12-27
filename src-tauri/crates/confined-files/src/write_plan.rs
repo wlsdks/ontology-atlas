@@ -363,6 +363,11 @@ fn check_writable(path: &Path) -> io::Result<()> {
     rustix::fs::access(path, rustix::fs::Access::WRITE_OK).map_err(io::Error::from)
 }
 
+/// Whether the system lets this program make something in `folder`, as far as it says so unasked.
+pub fn may_be_written_in(folder: &Path) -> bool {
+    check_writable(folder).is_ok()
+}
+
 /// Windows has the read-only attribute and nothing else to ask without opening the file. A
 /// folder's attribute does not stop a file being created in it, so a folder always passes, as
 /// `accessSync` says.

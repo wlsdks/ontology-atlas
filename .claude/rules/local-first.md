@@ -45,8 +45,8 @@
 - File access goes in Rust (`vault-screens`); only
   `src/shared/lib/open-vault/` calls it.
 - No second canonical store. IndexedDB holds only folder records
-  (path, counts, kind, job names, map picture), localStorage
-  preferences, the derived index only what files recompute: no user
+  (path, counts, kind, job names, map picture), Rust's settings
+  file what it obeys, localStorage other preferences, the derived index only what files recompute: no user
   state, edits, approvals or drafts. Files on disk win.
 
 ## Security
