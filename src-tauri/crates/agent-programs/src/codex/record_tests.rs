@@ -48,6 +48,38 @@ impl Kept {
         )
     }
 
+    fn response(mut self, response: &Value) -> Self {
+        self.0
+            .push(json!({ "type": "response_item", "payload": response }));
+        self
+    }
+
+    fn runs(self, id: &str, command: &str) -> Self {
+        let given = json!({ "cmd": command, "yield_time_ms": 30_000 }).to_string();
+        self.response(&json!({
+            "type": "function_call", "name": "exec_command", "arguments": given, "call_id": id,
+        }))
+    }
+
+    fn gave_back(self, id: &str, output: &Value) -> Self {
+        self.response(&json!({ "type": "function_call_output", "call_id": id, "output": output }))
+    }
+
+    fn command_over(self, turn: &str, id: &str, command: &str, status: &str) -> Self {
+        self.item(
+            turn,
+            &json!({
+                "type": "CommandExecution", "id": id, "command": ["/bin/zsh", "-lc", command],
+                "cwd": "/work", "parsed_cmd": [], "source": "agent", "status": status,
+                "aggregated_output": "", "exit_code": 1,
+            }),
+        )
+    }
+
+    fn stopped(self, turn: &str) -> Self {
+        self.event(&json!({ "type": "turn_aborted", "turn_id": turn, "reason": "interrupted" }))
+    }
+
     fn over(self, turn: &str) -> Self {
         self.event(&json!({ "type": "task_complete", "turn_id": turn, "last_agent_message": null }))
     }
@@ -160,6 +192,69 @@ fn a_conversation_reads_as_it_was_said_with_what_each_call_did() {
         .began(&kept.bytes(), &SessionName::read(SESSION).unwrap())
         .unwrap();
     assert_eq!(words, "Look");
+}
+
+#[test]
+fn a_command_that_outlived_its_turn_stands_in_it_with_what_became_of_it() {
+    let aborted = json!("Wall time: 3.0 seconds\naborted by user");
+    let kept = Kept::new()
+        .person("t1", "Wait")
+        .runs("c1", "sleep 90")
+        .gave_back("c1", &aborted)
+        .stopped("t1");
+    let runs = ["person: Wait", "Bash sleep 90 Runs false", "Stopped"];
+    let ended = |lines: Vec<String>, last: &[&str]| {
+        assert_eq!(lines, [&runs[..], last].concat());
+    };
+    ended(kept.told().0, &["Stopped: "]);
+
+    let on = |status: &str| {
+        let kept = Kept(kept.0.clone()).person("t2", "And?");
+        kept.command_over("t1", "c1", "sleep 90", status).over("t2")
+    };
+    ended(
+        on("completed").told().0,
+        &["person: And?", "Done: ", "Whole"],
+    );
+    ended(
+        on("failed").told().0,
+        &["person: And?", "Stopped: ", "Whole"],
+    );
+
+    let left = Kept::new()
+        .person("t1", "Serve")
+        .runs("c1", "vite")
+        .gave_back("c1", &json!("Process running with session ID 7"))
+        .agent("t1", "m1", "It runs.")
+        .over("t1");
+    let lines = [
+        "person: Serve",
+        "Bash vite Runs false",
+        "agent: It runs.",
+        "Whole",
+    ];
+    assert_eq!(left.told().0, lines);
+
+    let never_ran = Kept::new()
+        .person("t1", "Look")
+        .runs("c1", "cat .env")
+        .gave_back("c1", &json!("Command blocked by PreToolUse hook: No."))
+        .over("t1");
+    assert_eq!(never_ran.told().0, ["person: Look", "Whole"]);
+
+    let once = Kept::new()
+        .person("t1", "Look")
+        .runs("c1", "ls")
+        .command_over("t1", "c1", "ls", "completed")
+        .gave_back("c1", &json!("a.txt"))
+        .over("t1");
+    let lines = ["person: Look", "Bash ls Runs false", "Done: ", "Whole"];
+    assert_eq!(once.told().0, lines);
+
+    let went_back = Kept(kept.0.clone())
+        .event(&json!({ "type": "thread_rolled_back", "num_turns": 1 }))
+        .told();
+    assert_eq!(went_back.0, Vec::<String>::new());
 }
 
 #[test]

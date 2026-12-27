@@ -131,6 +131,11 @@ impl TalkProgram for Codex {
         HoldsBy::ItsCall
     }
 
+    /// It ends one of a turn only where the person has it end them all.
+    fn leaves_commands_at_a_stop(&self) -> bool {
+        true
+    }
+
     /// Its first hook runs as its first turn begins, which may be after its servers have started.
     fn is_heard_within(&self) -> Duration {
         Duration::from_secs(10)

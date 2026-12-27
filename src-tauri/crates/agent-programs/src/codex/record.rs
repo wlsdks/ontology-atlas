@@ -8,8 +8,9 @@ use std::sync::Arc;
 use agent_talk::program::{FollowsRecord, Record, Report, ToolGiven};
 use agent_talk::{
     Earlier, Ended, Heard, ItemKey, LastWords, Part, PartPlace, RunsOn, Said, SaidAt, SessionName,
-    StepDetail, StepState, Written,
+    Step, StepDetail, StepState, Written,
 };
+use serde_json::{Map, Value};
 
 use super::kept::{Call, Holds, Line, read};
 use super::step::{is_tool_of, step, wanted};
@@ -93,7 +94,11 @@ impl FollowsRecord for Following {
                 how,
             },
             // The hook of a message tells of it, and a person who goes back begins with a message.
-            Holds::Person { .. } | Holds::Begins { .. } | Holds::WentBack { .. } => return None,
+            Holds::Person { .. }
+            | Holds::Begins { .. }
+            | Holds::WentBack { .. }
+            | Holds::CommandBegins { .. }
+            | Holds::Answered { .. } => return None,
         };
         Some((at, report))
     }
@@ -122,13 +127,31 @@ pub(super) fn said_before(record: &Record<'_>) -> Vec<Heard> {
         telling.tell(line);
     }
     telling.end_turn(None);
+    telling.end_of_those_left();
     let mut heard = vec![telling.opens()];
     heard.extend(telling.turns.into_values().flatten());
     heard
 }
 
+/// Whose end the file does not say, as Codex writes of a command only once it is over.
+struct Begun {
+    id: String,
+    command: String,
+    at: SaidAt,
+}
+
+/// One that its turn left behind.
+struct LeftBehind {
+    id: ItemKey,
+    turn: ItemKey,
+    began: usize,
+    is_stopped: bool,
+}
+
 struct Telling<'a> {
     record: &'a Record<'a>,
+    begun: Vec<Begun>,
+    left: Vec<LeftBehind>,
     /// By their number.
     turns: BTreeMap<usize, Vec<Heard>>,
     open: Option<ItemKey>,
@@ -141,6 +164,8 @@ impl<'a> Telling<'a> {
     fn new(record: &'a Record<'a>) -> Self {
         Self {
             record,
+            begun: Vec::new(),
+            left: Vec::new(),
             turns: BTreeMap::new(),
             open: None,
             began: 0,
@@ -193,6 +218,11 @@ impl<'a> Telling<'a> {
                 });
             }
             Holds::Call(call) => self.call(*call),
+            Holds::CommandBegins { id, command } => {
+                let at = self.at;
+                self.begun.push(Begun { id, command, at });
+            }
+            Holds::Answered { id } => self.begun.retain(|one| one.id != id),
             Holds::TurnOver { how, .. } => self.end_turn(Some(how)),
             Holds::WentBack { turns } => {
                 self.end_turn(None);
@@ -200,6 +230,7 @@ impl<'a> Telling<'a> {
                     // One of which only the end is known said more than stands here.
                     self.is_whole &= self.turns.pop_last().is_some();
                 }
+                self.left.retain(|one| self.turns.contains_key(&one.began));
             }
         }
     }
@@ -222,9 +253,13 @@ impl<'a> Telling<'a> {
     }
 
     fn end_turn(&mut self, how: Option<Ended>) {
+        let begun = std::mem::take(&mut self.begun);
         let Some(turn) = self.open.take() else {
             return;
         };
+        for one in begun {
+            self.leave_behind(one, &turn, how == Some(Ended::Stopped));
+        }
         self.say(Said::Rests {
             turn,
             how: how.unwrap_or(Ended::NotTold),
@@ -233,47 +268,94 @@ impl<'a> Telling<'a> {
         });
     }
 
-    fn call(&mut self, call: Call) {
-        let turn = self.turn();
+    fn leave_behind(&mut self, one: Begun, turn: &ItemKey, is_stopped: bool) {
+        let input = Map::from_iter([("command".to_owned(), Value::String(one.command))]);
+        let (what, given) = self.given("Bash", &input);
+        let id = ItemKey::new(one.id);
+        let began = self.began;
+        let heard = Heard {
+            at: one.at,
+            said: Said::Step {
+                of: id.clone(),
+                turn: turn.clone(),
+                what,
+                state: StepState::Runs,
+                detail: given,
+            },
+        };
+        let said = self.turns.entry(began).or_default();
+        let place = said.partition_point(|before| before.at <= one.at);
+        said.insert(place, heard);
+        self.left.push(LeftBehind {
+            id,
+            turn: turn.clone(),
+            began,
+            is_stopped,
+        });
+    }
+
+    /// The program is gone, and what the person had stopped with it. Of another nobody knows how it ended.
+    fn end_of_those_left(&mut self) {
+        for one in std::mem::take(&mut self.left) {
+            if one.is_stopped {
+                let nothing = StepDetail::default();
+                self.say_step(&one.id, &one.turn, None, StepState::Stopped, nothing);
+            }
+        }
+    }
+
+    fn given(&self, tool: &str, input: &Map<String, Value>) -> (Option<Step>, StepDetail) {
         let given = ToolGiven {
-            tool: &call.tool,
-            input: &call.input,
+            tool,
+            input,
             places: self.record.places,
         };
         // Nobody else knew the name of ours.
-        let is_atlas = is_tool_of(&call.tool, self.record.atlas_server);
-        let what = Some(step(&given, is_atlas));
-        let given = Some(Arc::new(wanted(&given)));
+        let is_atlas = is_tool_of(tool, self.record.atlas_server);
+        let detail = StepDetail {
+            given: Some(Arc::new(wanted(&given))),
+            returned: None,
+        };
+        (Some(step(&given, is_atlas)), detail)
+    }
+
+    fn say_step(
+        &mut self,
+        of: &ItemKey,
+        turn: &ItemKey,
+        what: Option<Step>,
+        state: StepState,
+        detail: StepDetail,
+    ) {
+        self.say(Said::Step {
+            of: of.clone(),
+            turn: turn.clone(),
+            what,
+            state,
+            detail,
+        });
+    }
+
+    fn call(&mut self, call: Call) {
+        self.begun.retain(|one| one.id != call.id);
         let of = ItemKey::new(call.id);
-        for (state, what, detail) in [
-            (
-                StepState::Runs,
-                what,
-                StepDetail {
-                    given,
-                    returned: None,
-                },
-            ),
-            (
-                call.state,
-                None,
-                StepDetail {
-                    given: None,
-                    returned: call.returned,
-                },
-            ),
-        ] {
-            self.say(Said::Step {
-                of: of.clone(),
-                turn: turn.clone(),
-                what,
-                state,
-                detail,
-            });
+        let returned = StepDetail {
+            given: None,
+            returned: call.returned,
+        };
+        if let Some(place) = self.left.iter().position(|one| one.id == of) {
+            let LeftBehind {
+                turn, is_stopped, ..
+            } = self.left.remove(place);
+            let state = call.state.after_a_stop(is_stopped);
+            return self.say_step(&of, &turn, None, state, returned);
         }
+        let turn = self.turn();
+        let (what, given) = self.given(&call.tool, &call.input);
+        self.say_step(&of, &turn, what, StepState::Runs, given);
+        self.say_step(&of, &turn, None, call.state, returned);
     }
 }
-
 #[cfg(test)]
 #[path = "record_tests.rs"]
 mod tests;

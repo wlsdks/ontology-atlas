@@ -14,8 +14,8 @@ use std::sync::Arc;
 
 use agent_talk::program::{Named, Report, ToolCall};
 use agent_talk::{
-    Ended, Heard, ItemKey, LastWords, Part, RunsOn, Said, SaidAt, StepDetail, StepState, WhyMissed,
-    Written,
+    Does, Ended, Heard, ItemKey, LastWords, Part, RunsOn, Said, SaidAt, StepDetail, StepState,
+    WhyMissed, Written,
 };
 
 use super::steps::OfRun;
@@ -63,8 +63,16 @@ struct OpenStep {
     turn: ItemKey,
     agent: Option<String>,
     tool: String,
+    is_a_command: bool,
     /// What it was given, by its hash under this run's own key.
     given: u64,
+}
+
+/// One whose turn is over.
+struct LeftRunning {
+    id: ItemKey,
+    turn: ItemKey,
+    is_stopped: bool,
 }
 
 pub(super) struct Runner {
@@ -88,7 +96,7 @@ pub(super) struct Runner {
     steps: Vec<OpenStep>,
     /// Calls that no one said the end of before their turn's, as of a command in the background. Kept for a
     /// program that does not say itself what it left running.
-    run_on: Vec<ItemKey>,
+    run_on: Vec<LeftRunning>,
     asks: Vec<OpenAsk>,
     /// Those that waited for us and are over, whose hooks wait still.
     withdrawn: Vec<ItemKey>,
@@ -139,7 +147,9 @@ impl Runner {
             size_of::<OpenAsk>() + open.id.as_str().len() + open.tool.len() + text(&open.agent)
         });
         let run_on = self.run_on.iter();
-        let run_on = run_on.map(|id| size_of::<ItemKey>() + id.as_str().len());
+        let run_on = run_on.map(|left| {
+            size_of::<LeftRunning>() + left.id.as_str().len() + left.turn.as_str().len()
+        });
         let all = turns.chain(queued).chain(steps).chain(asks);
         all.chain(run_on).sum()
     }
@@ -250,7 +260,7 @@ impl Runner {
                 returned,
             } => self.call_over(at, &ItemKey::new(id), state, returned),
             Report::TurnOver { turn, how } => self.turn_over(at, turn.as_ref(), how),
-            Report::Interrupted => self.interrupt(at),
+            Report::Interrupted => self.interrupt(at, self.run.program.leaves_commands_at_a_stop()),
             Report::Ends => self.gone(at),
         }
     }
@@ -259,6 +269,7 @@ impl Runner {
         self.gone_at = Some(at);
         self.queued.clear();
         self.steps.clear();
+        self.end_of_those_stopped(at);
         self.withdraw(|_| true);
         if let Some(turn) = self.turns.back_mut().filter(|turn| turn.over.is_none()) {
             turn.over = Some(Over { at, reads: None });
@@ -271,7 +282,7 @@ impl Runner {
     pub(super) fn cut_off(&mut self, at: SaidAt) {
         if self.last_is_open() {
             self.queued.clear();
-            self.interrupt(at);
+            self.interrupt(at, false);
         }
     }
 
@@ -286,14 +297,18 @@ impl Runner {
             return;
         }
         if how == Ended::Stopped {
-            self.interrupt(at);
+            self.interrupt(at, self.run.program.leaves_commands_at_a_stop());
         } else {
             self.stop(at, how, None, None);
         }
     }
 
     fn call_over(&mut self, at: SaidAt, id: &ItemKey, state: StepState, returned: Option<String>) {
-        self.run_on.retain(|one| one != id);
+        if let Some(place) = self.run_on.iter().position(|left| left.id == *id) {
+            let left = self.run_on.remove(place);
+            let state = state.after_a_stop(left.is_stopped);
+            return self.say_the_end(at, left.id, left.turn, state, returned);
+        }
         let open = self.steps.iter().find(|step| step.id == *id);
         let Some((tool, agent)) = open.map(|step| (step.tool.clone(), step.agent.clone())) else {
             return;
@@ -312,20 +327,44 @@ impl Runner {
     fn step_ends(&mut self, at: SaidAt, id: &ItemKey, state: StepState, returned: Option<String>) {
         if let Some(place) = self.steps.iter().position(|step| step.id == *id) {
             let OpenStep { id: of, turn, .. } = self.steps.remove(place);
-            self.say(
-                at,
-                Said::Step {
-                    of,
-                    turn,
-                    what: None,
-                    state,
-                    detail: StepDetail {
-                        given: None,
-                        returned,
-                    },
-                },
-            );
+            self.say_the_end(at, of, turn, state, returned);
         }
+    }
+
+    fn say_the_end(
+        &mut self,
+        at: SaidAt,
+        of: ItemKey,
+        turn: ItemKey,
+        state: StepState,
+        returned: Option<String>,
+    ) {
+        let detail = StepDetail {
+            given: None,
+            returned,
+        };
+        let end = Said::Step {
+            of,
+            turn,
+            what: None,
+            state,
+            detail,
+        };
+        self.say(at, end);
+    }
+
+    /// What goes on after its turn ends with the program.
+    fn end_of_those_stopped(&mut self, at: SaidAt) {
+        for left in std::mem::take(&mut self.run_on) {
+            if left.is_stopped {
+                self.say_the_end(at, left.id, left.turn, StepState::Stopped, None);
+            }
+        }
+    }
+
+    /// Whether a call goes on after its turn, and so may end later, or not before the program does.
+    pub(super) fn has_left_running(&self) -> bool {
+        !self.run_on.is_empty()
     }
 
     fn turn_at(&mut self, at: SaidAt) -> Option<&mut OwnTurn> {
@@ -596,6 +635,7 @@ impl Runner {
                 turn: turn.clone(),
                 agent: tool.by.agent_id,
                 tool: tool.tool,
+                is_a_command: what.does == Does::Run,
                 given: self.hashes.hash_one(&tool.input),
             });
         } else if tool.by.agent_id.is_none() {
@@ -629,8 +669,18 @@ impl Runner {
     }
 
     fn left_running(&mut self) -> RunsOn {
-        let open = self.steps.iter().filter(|step| step.agent.is_none());
-        self.run_on.extend(open.map(|step| step.id.clone()));
+        self.leave_running(false, |_| true)
+    }
+
+    /// Those of the conversation's own open calls that `goes_on` holds for.
+    fn leave_running(&mut self, is_stopped: bool, goes_on: impl Fn(&OpenStep) -> bool) -> RunsOn {
+        let open = self.steps.iter();
+        let open = open.filter(|step| step.agent.is_none() && goes_on(step));
+        self.run_on.extend(open.map(|step| LeftRunning {
+            id: step.id.clone(),
+            turn: step.turn.clone(),
+            is_stopped,
+        }));
         let too_many = self.run_on.len().saturating_sub(MOST_STEPS);
         self.run_on.drain(..too_many);
         if self.run_on.is_empty() {
@@ -640,13 +690,20 @@ impl Runner {
         }
     }
 
-    fn interrupt(&mut self, at: SaidAt) {
-        let open = self.steps.iter().filter(|step| step.agent.is_none());
+    fn interrupt(&mut self, at: SaidAt, leaves_commands: bool) {
+        let goes_on = |step: &OpenStep| leaves_commands && step.is_a_command;
+        let open = self.steps.iter();
+        let open = open.filter(|step| step.agent.is_none() && !goes_on(step));
         let stopped: Vec<ItemKey> = open.map(|step| step.id.clone()).collect();
         for id in stopped {
             self.step_over(at, &id, StepState::Stopped);
         }
-        self.rests(at, Ended::Stopped, None, RunsOn::Nothing);
+        let left_running = if leaves_commands {
+            self.leave_running(true, goes_on)
+        } else {
+            RunsOn::Nothing
+        };
+        self.rests(at, Ended::Stopped, None, left_running);
     }
 
     fn rests(&mut self, at: SaidAt, how: Ended, reads: Option<String>, left_running: RunsOn) {

@@ -45,6 +45,15 @@ pub(super) enum Holds {
         text: String,
     },
     Call(Box<Call>),
+    /// A command is to run. What became of it stands in the file only once it is over.
+    CommandBegins {
+        id: String,
+        command: String,
+    },
+    /// A call gave something back that names no command that goes on or was stopped.
+    Answered {
+        id: String,
+    },
 }
 
 /// One that is over.
@@ -101,6 +110,28 @@ enum Event {
     },
     #[serde(other)]
     Another,
+}
+
+/// What the model asked for and was given, which stands beside the events.
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum Response {
+    FunctionCall {
+        name: String,
+        arguments: String,
+        call_id: String,
+    },
+    FunctionCallOutput {
+        call_id: String,
+        output: Value,
+    },
+    #[serde(other)]
+    Another,
+}
+
+#[derive(Deserialize)]
+struct CommandGiven {
+    cmd: String,
 }
 
 #[derive(Deserialize)]
@@ -161,12 +192,42 @@ pub(super) fn read(line: &[u8]) -> Option<Line> {
             }
         }
         "event_msg" => of_an_event(serde_json::from_value(payload).ok()?)?,
+        "response_item" => of_a_response(serde_json::from_value(payload).ok()?)?,
         _ => return None,
     };
     Some(Line {
         at: SaidAt::epoch_micros(at),
         holds,
     })
+}
+
+const RUNS_A_COMMAND: &str = "exec_command";
+/// In what a call gave back whose command goes on after it, and in that of one the person stopped.
+const OF_A_COMMAND_LEFT: [&str; 2] = ["Process running with session ID", "aborted by user"];
+
+fn of_a_response(response: Response) -> Option<Holds> {
+    match response {
+        Response::FunctionCall {
+            name,
+            arguments,
+            call_id,
+        } if name == RUNS_A_COMMAND => {
+            let given: CommandGiven = serde_json::from_str(&arguments).ok()?;
+            Some(Holds::CommandBegins {
+                id: call_id,
+                command: given.cmd,
+            })
+        }
+        Response::FunctionCallOutput { call_id, output } => {
+            let returned = output.as_str().map_or_else(
+                || texts(output.as_array().map_or(&[], Vec::as_slice)),
+                str::to_owned,
+            );
+            let is_left = OF_A_COMMAND_LEFT.iter().any(|mark| returned.contains(mark));
+            (!is_left).then_some(Holds::Answered { id: call_id })
+        }
+        Response::FunctionCall { .. } | Response::Another => None,
+    }
 }
 
 fn of_an_event(event: Event) -> Option<Holds> {

@@ -14,6 +14,8 @@ use crate::talk::earlier::opened;
 const LOOKS_EACH: Duration = Duration::from_millis(400);
 /// After the last hook of a turn: its last lines may be written behind it.
 const LOOKS_ON_FOR: Duration = Duration::from_secs(2);
+/// Beside `LOOKS_EACH`, while no turn runs and only a command that one left may end.
+const LOOKS_LATER: Duration = Duration::from_millis(1_600);
 const READ_AT_ONCE: u64 = 1024 * 1024;
 /// Of a file that was there before this run. It is read from the first report on, and little stands behind that.
 const FIRST_LOOK: u64 = 4 * 1024 * 1024;
@@ -159,7 +161,11 @@ impl Listening {
         let followed = self.record.as_ref()?;
         let goes_on =
             self.runner.last_is_open() || followed.looks_at < followed.heard_at + LOOKS_ON_FOR;
-        goes_on.then_some(followed.looks_at)
+        if goes_on {
+            return Some(followed.looks_at);
+        }
+        let left_running = self.runner.has_left_running();
+        left_running.then(|| followed.looks_at + LOOKS_LATER)
     }
 
     /// The program ends. Its file says of a turn that it ended, so one of which it does not was cut off.

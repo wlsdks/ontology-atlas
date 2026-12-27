@@ -313,6 +313,18 @@ pub enum StepState {
     NotTold,
 }
 
+impl StepState {
+    /// Of a call that went on after the person stopped its turn: unless it came to an end of its own, the stop
+    /// ended it.
+    #[must_use]
+    pub const fn after_a_stop(self, is_stopped: bool) -> Self {
+        match self {
+            Self::Failed if is_stopped => Self::Stopped,
+            state => state,
+        }
+    }
+}
+
 /// All a step was given and gave back, for whoever asks for it.
 #[derive(Clone, Default)]
 pub struct StepDetail {
