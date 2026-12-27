@@ -699,20 +699,6 @@
       "lineStays": "The task could not be taken off the list, because its note on this computer could not be removed. Try again in a moment.",
       "notSaved": "The new name could not be saved on this computer, so the old one stays. Try again in a moment."
     },
-    "look": {
-      "color": "Color theme",
-      "font": "Font",
-      "size": "Text size",
-      "smaller": "Smaller text",
-      "larger": "Larger text",
-      "theme": {
-        "graphite": "Graphite",
-        "fog": "Fog",
-        "nightsea": "Night sea",
-        "pine": "Pine",
-        "plum": "Plum"
-      }
-    },
     "starting": "Starting",
     "lookThere": "Look at its terminal",
     "runs": "Running",

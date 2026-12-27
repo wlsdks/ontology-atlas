@@ -699,20 +699,6 @@
       "lineStays": "无法删除这台电脑上的记录，所以没能从列表中移除。请稍后再试。",
       "notSaved": "无法在这台电脑上保存新名称，因此保留了原来的名称。请稍后再试。"
     },
-    "look": {
-      "color": "颜色主题",
-      "font": "字体",
-      "size": "文字大小",
-      "smaller": "缩小文字",
-      "larger": "放大文字",
-      "theme": {
-        "graphite": "石墨",
-        "fog": "雾",
-        "nightsea": "夜海",
-        "pine": "松林",
-        "plum": "李子"
-      }
-    },
     "starting": "正在启动",
     "lookThere": "请看终端",
     "runs": "正在运行",

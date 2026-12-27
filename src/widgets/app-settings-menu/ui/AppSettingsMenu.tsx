@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { answerEscapeInLayer } from '@/shared/lib/overlays/escape-layers';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
@@ -23,6 +23,7 @@ import {
   type SettingsSearchItem,
 } from '../model/settings-search';
 import { AgentActivitySettings } from './agent-setup/AgentActivitySettings';
+import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
 import { settingRowFocusTarget } from '@/shared/ui/settings/setting-change';
 import { Arriving, FeatureSettings, SETTINGS_ARRIVING_ATTRIBUTE } from './FeatureSettings';
 import { AboutPane } from './panes/AboutPane';
@@ -481,7 +482,7 @@ export function AppSettingsMenu({
                         onPoint={cursor.point}
                       />
                     ) : section === 'terminal' ? (
-                      <Suspense fallback={<Arriving onArrive={landAgain} />}><TerminalSettingsPane /></Suspense>
+                      <SilentSuspense waiting={<Arriving onArrive={landAgain} />}><TerminalSettingsPane head={<SettingsPaneHead testId="app-settings-pane-head" title={t('section.terminal')} description={t('sectionPurpose.terminal')} />} /></SilentSuspense>
                     ) : (
                       <>
                         <SettingsPaneHead

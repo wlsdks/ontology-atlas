@@ -119,8 +119,21 @@
     "valueUnreadable": "The kept value cannot be read, so the default is used."
   },
   "terminal": {
-    "lead": "Applies at once to every open terminal.",
     "preview": "Preview",
+    "look": {
+      "color": "Color theme",
+      "font": "Font",
+      "size": "Text size",
+      "smaller": "Smaller text",
+      "larger": "Larger text",
+      "theme": {
+        "graphite": "Graphite",
+        "fog": "Fog",
+        "nightsea": "Night sea",
+        "pine": "Pine",
+        "plum": "Plum"
+      }
+    },
     "sample": {
       "branch": "retry-payment",
       "ask": "When a payment fails, try it again up to three times",
@@ -130,7 +143,7 @@
       "doc": "Tries the payment.",
       "wait": "wait a little",
       "once": "calls only once when the first try works",
-      "second": "returns the receipt of the second try",
+      "second": "returns the result of the second try",
       "third": "stops after three failures"
     },
     "sizeHere": "{size} px in this terminal only",

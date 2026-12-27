@@ -240,3 +240,8 @@ None is written yet. A record is written with the slice that needs it.
 - 2026-12-27: the owner left the open choices to the lead. The trial before the commands runs, with the owner's yes. Four of the five themes keep their lighter grounds (Graphite stays as today), and the words follow the pictures.
 - 2026-12-27: the trial did not pass (43.2 s against 52.9 s, no question asked), so set-up commands moved to Later with their words: 24 new values, 70 in all. The forecast falls to 40%, since one thing worth keeping is gone.
 - 2026-12-27: a security review showed that putting one value back in a damaged file dropped every other project's settings. A damaged value now counts alone, and a file damaged as a whole is begun anew only by a press of its own.
+- 2026-12-27: slice 2, its first half. The four values are preferences of the page (`P` in the table), not lines of
+  `settings.json`, as "Files" says: only the page draws a terminal, so Rust would read none of them. Line spacing, the cursor, scrollback and
+  the shell wait for the second half with their **More** press. Undo gives the others their size back and leaves the terminal
+  the size was made in as it was. The offer stands in Work alone, since the chat panel has no title bar. Opening the pane by
+  a right-click in a terminal has no drawing and is not built.

@@ -119,8 +119,21 @@
     "valueUnreadable": "无法读取保存的值，因此使用默认值。"
   },
   "terminal": {
-    "lead": "立即应用到所有打开的终端。",
     "preview": "预览",
+    "look": {
+      "color": "颜色主题",
+      "font": "字体",
+      "size": "文字大小",
+      "smaller": "缩小文字",
+      "larger": "放大文字",
+      "theme": {
+        "graphite": "石墨",
+        "fog": "雾",
+        "nightsea": "夜海",
+        "pine": "松林",
+        "plum": "李子"
+      }
+    },
     "sample": {
       "branch": "重试付款",
       "ask": "付款失败时最多重试三次",
@@ -130,7 +143,7 @@
       "doc": "尝试付款。",
       "wait": "稍等片刻",
       "once": "第一次成功就不再调用",
-      "second": "第二次成功时返回收据",
+      "second": "第二次成功时返回其结果",
       "third": "失败三次后停止"
     },
     "sizeHere": "仅此终端为 {size} px",

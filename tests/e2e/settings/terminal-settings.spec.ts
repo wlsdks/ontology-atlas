@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { LARGER_TERMINAL_TEXT } from '../system-keys';
+import { LARGER_TERMINAL_TEXT, SELECT_ALL_IN_TERMINAL } from '../system-keys';
 
 import { AGENT, arrive, heard, openTask, openTerminals, PLAIN, say, textSizeAt } from './terminal-fixture';
 
@@ -86,12 +86,7 @@ test('keeps a half-typed Korean syllable and everything a program prints through
 
   // Every line printed is there: select everything and copy it by the key.
   await page.getByTestId('work-agent').locator('.xterm-screen').click();
-  const printed = await page.evaluate(() => {
-    document.querySelector<HTMLElement>('[data-testid=work-agent] .xterm-helper-textarea')!.focus();
-    return true;
-  });
-  expect(printed).toBe(true);
-  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+KeyA' : 'Control+Shift+KeyA');
+  await page.keyboard.press(SELECT_ALL_IN_TERMINAL);
   const copied = await page.evaluate(() => {
     const data = new DataTransfer();
     document.querySelector('[data-testid=work-agent] .xterm-helper-textarea')!.dispatchEvent(new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }));

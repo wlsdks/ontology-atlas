@@ -14,7 +14,7 @@ routes: []
 
   | Group | Panes |
   |---|---|
-  | This computer | General, Map, Work, New task (the app on macOS and Linux), Wiki, Notifications, Agents, Privacy · data |
+  | This computer | General, Map, Work, New task and Terminal (the app on macOS and Linux), Wiki, Notifications, Agents, Privacy · data |
   | This folder | Ontology folder |
   | App | About, Advanced |
 
@@ -35,7 +35,7 @@ routes: []
   (background, drag and zoom speed, INDEX default only where the map injects it, and The path you
   walked On · Off, on by default, kept on this computer as `ontology-atlas:walked-path:v1`);
   Work (first, **Open Work** with its `g w` key; then a switch for each read it runs: session status, session names, what each agent is doing, file changes, and memory, CPU, GPU and ports);
-  New task (see below);
+  New task and Terminal (see below);
   Agents (Ask before every write, off by default; When an agent writes a wiki page, app only; door rows to Coding tools, Models · API
   keys with the Keychain key count, and MCP); Privacy · data (what can leave this computer
   as aligned columns: when it happens, whether it carries folder content, whether Atlas records
@@ -58,6 +58,13 @@ routes: []
   file cannot be read, the three controls are off and the pane's head says why; a damaged one waits for
   **Reset all projects**. One a newer Atlas saved waits for an update. The report switch holds for all projects and is the tick under Work's box. The pane is not listed
   on the website or on Windows, where no task can start.
+- **Terminal** holds how every terminal looks and what selecting in one does, on this computer: one of five color themes,
+  one of three fonts (D2Coding, JetBrains Mono, Menlo), a text size from 9 to 28, and **Copy on select**, off by default.
+  Beside them stands a real terminal over fixed words, in which no program runs and nothing can be pressed. Each press
+  reaches every open terminal at once, also one that no screen shows, and sends its program nothing but the new number of
+  rows and columns. Where a font is not on this computer the row says so and terminals use D2Coding. A value that cannot be
+  read counts as its default, alone. A press that could not be saved says so under its row, and the old value stays. The
+  pane's code comes with the terminal's library when it is first opened. It is listed where New task is.
 - **Search** sits at the head of the left list. Typing replaces the pane with results grouped
   by pane; ↑ ↓ move, Enter opens, Escape clears the query before it closes the sheet. A setting
   result opens its pane, scrolls to the row and focuses its control; a door result leaves in one

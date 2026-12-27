@@ -22,12 +22,11 @@ import { useSettingChanged } from '@/shared/lib/settings/setting-preference';
 import type { SettingId } from '@/shared/lib/settings/settings-entry';
 import { NumberStepper } from '@/shared/ui/fields/number-stepper';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
-import { SettingResetButton } from '@/shared/ui/settings/setting-change';
+import { SettingChangedMark, SettingResetButton } from '@/shared/ui/settings/setting-change';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { settingsEntryOf } from '../../model/catalog';
+import { TERMINAL_CATALOG } from '../../model/catalog/terminal';
 import { TerminalPreview } from '../pane-settings/TerminalPreview';
-import { SettingChangedMark, SettingsPaneHead } from '../settings-primitives';
 
 const LABEL = 'text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]';
 
@@ -38,6 +37,8 @@ interface Choice<V> {
   write(value: V): void;
 }
 
+const preferenceOf = (id: SettingId) => TERMINAL_CATALOG.find((entry) => entry.id === id)?.preference;
+
 /** Each font's name in its own letters; the wider two stand a step smaller beside D2Coding. */
 const FONT_LABEL: Readonly<Record<TerminalFont, string>> = {
   d2coding: "font-[family-name:'Terminal_D2Coding']",
@@ -45,12 +46,11 @@ const FONT_LABEL: Readonly<Record<TerminalFont, string>> = {
   menlo: 'text-code font-[family-name:Menlo]',
 };
 
-/** How every terminal looks and what selecting does, beside a terminal that shows it. */
-export default function TerminalSettingsPane() {
+/** How every terminal looks and what selecting does, beside a terminal that shows it. The menu hands in its own head, so that this file asks for none of the menu's code. */
+export default function TerminalSettingsPane({ head }: { head: ReactNode }) {
   const t = useTranslations('settingsGathered.terminal');
   const gathered = useTranslations('settingsGathered');
-  const look = useTranslations('workStatus.startWork.look');
-  const section = useTranslations('nav.settingsMenu.section');
+  const look = useTranslations('settingsGathered.terminal.look');
   const [notKept, setNotKept] = useState<SettingId | null>(null);
   const [theme, font, size, copies] = [terminalTheme.use(), terminalFont.use(), terminalTextSize.use(), terminalCopyOnSelect.use()];
   const { colours } = themeNamed(theme);
@@ -62,7 +62,7 @@ export default function TerminalSettingsPane() {
   return (
     <div data-testid="terminal-settings" className="flex min-h-0 min-w-0 flex-1">
       <div data-testid="terminal-choices" className="flex w-82 flex-none flex-col gap-5 overflow-y-auto bg-[color:var(--color-elevated)] px-5 pt-6 pb-3 shadow-[inset_-1px_0_var(--color-border-soft)] max-[1100px]:w-75 max-[1100px]:px-4">
-        <SettingsPaneHead testId="app-settings-pane-head" title={section('terminal')} description={t('lead')} />
+        {head}
         <Group settingId="terminal-theme" label={look('color')} reset={reset('terminal-theme', terminalTheme, look('color'))}>
           <ThemeStrips value={theme} label={look('color')} nameOf={(name) => look(`theme.${name}`)} onChoose={(next) => keep('terminal-theme', terminalTheme, next)} />
           {refusal('terminal-theme')}
@@ -116,7 +116,7 @@ export default function TerminalSettingsPane() {
 }
 
 function Reset({ settingId, label, onReset }: { settingId: SettingId; label: string; onReset: () => void }) {
-  const preference = settingsEntryOf(settingId)?.preference;
+  const preference = preferenceOf(settingId);
   return <SettingResetButton settingId={settingId} label={label} preference={preference && { ...preference, reset: onReset }} />;
 }
 
@@ -126,7 +126,7 @@ function Group({ settingId, label, reset, children }: { settingId: SettingId; la
     <div data-setting-id={settingId}>
       <div className="mb-1 flex h-7 items-center gap-2">
         <span className={LABEL}>{label}</span>
-        <SettingChangedMark settingId={settingId} />
+        <SettingChangedMark preference={preferenceOf(settingId)} />
         <span className="-mr-1.5 ml-auto flex">{reset}</span>
       </div>
       {children}
@@ -137,7 +137,7 @@ function Group({ settingId, label, reset, children }: { settingId: SettingId; la
 /** A label beside its control. The column has no room for the word there, so a changed value is a dot. */
 function Row({ settingId, label, note, reset, refusal, children }: { settingId: SettingId; label: string; note?: string; reset: ReactNode; refusal: ReactNode; children: ReactNode }) {
   const sheet = useTranslations('settingsSheet');
-  const isChanged = useSettingChanged(settingsEntryOf(settingId)?.preference);
+  const isChanged = useSettingChanged(preferenceOf(settingId));
   return (
     <div data-setting-id={settingId}>
       <div className={cn('flex items-center gap-2', note ? 'min-h-13 py-1' : 'min-h-10')}>

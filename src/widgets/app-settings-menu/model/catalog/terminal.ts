@@ -11,16 +11,16 @@ export const TERMINAL_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'terminal-theme',
     section: 'terminal',
-    labelKey: 'workStatus.startWork.look.color',
+    labelKey: 'settingsGathered.terminal.look.color',
     keywordsKey: 'settingsGathered.terminal.themeKeywords',
     preference: whereShown(definedSettingPreference(terminalTheme)),
-    valueName: choiceName('workStatus.startWork.look.theme'),
+    valueName: choiceName('settingsGathered.terminal.look.theme'),
     available: startsTasks,
   },
   {
     id: 'terminal-font',
     section: 'terminal',
-    labelKey: 'workStatus.startWork.look.font',
+    labelKey: 'settingsGathered.terminal.look.font',
     keywordsKey: 'settingsGathered.terminal.fontKeywords',
     preference: whereShown(definedSettingPreference(terminalFont)),
     valueName: (font) => ({ text: FONT_NAMES[font as TerminalFont] }),
@@ -29,7 +29,7 @@ export const TERMINAL_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'terminal-text-size',
     section: 'terminal',
-    labelKey: 'workStatus.startWork.look.size',
+    labelKey: 'settingsGathered.terminal.look.size',
     keywordsKey: 'settingsGathered.terminal.sizeKeywords',
     preference: whereShown(definedSettingPreference(terminalTextSize)),
     valueName: (size) => ({ text: `${String(size)} px` }),

@@ -19,14 +19,8 @@ const ROOT = process.cwd();
 /** Written ahead of a draft spec's later slice, by the spec: each goes when its screen reads it or the spec drops it. */
 const SPECIFIED: Record<string, readonly string[]> = {
   'docs/specs/2026-12-27-settings-that-follow-the-person.md': [
-    'settingsGathered.terminal.preview', 'settingsGathered.terminal.sizeHere',
-    'settingsGathered.terminal.sizeEverywhere', 'settingsGathered.terminal.sizeDone', 'settingsGathered.terminal.fontMissing',
-    'settingsGathered.terminal.copyOnSelect', 'settingsGathered.terminal.copyOnSelectNote', 'settingsGathered.terminal.more',
-    'settingsGathered.terminal.lineSpacing', 'settingsGathered.terminal.tight', 'settingsGathered.terminal.normal', 'settingsGathered.terminal.wide',
-    'settingsGathered.terminal.cursor', 'settingsGathered.terminal.cursorNote', 'settingsGathered.terminal.block', 'settingsGathered.terminal.bar',
-    'settingsGathered.terminal.underline', 'settingsGathered.terminal.blink', 'settingsGathered.terminal.scrollback', 'settingsGathered.terminal.scrollbackNote',
-    'settingsGathered.terminal.scrollbackLines', 'settingsGathered.terminal.shell', 'settingsGathered.terminal.shellDefault',
-    'settingsGathered.terminal.fromNext',
+    'settingsGathered.terminal.lineSpacing', 'settingsGathered.terminal.tight', 'settingsGathered.terminal.cursorNote', 'settingsGathered.terminal.scrollback',
+    'settingsGathered.terminal.scrollbackNote', 'settingsGathered.terminal.scrollbackLines', 'settingsGathered.terminal.shellDefault', 'settingsGathered.terminal.fromNext',
   ],
   'docs/specs/2026-12-25-agent-accounts.md': [
     'agents.accounts.endsSoon', 'agents.accounts.signOut.action',
@@ -35,15 +29,6 @@ const SPECIFIED: Record<string, readonly string[]> = {
     'agents.accounts.add.shareWhat', 'agents.accounts.add.consoleWarn',
     'workStatus.taskAccount.startSwitched', 'workStatus.taskAccount.pickOne',
     'workStatus.taskAccount.usageFiveHour', 'workStatus.taskAccount.usageWeekly',
-  ],
-  'docs/specs/2026-12-24-start-work.md': [
-    'workStatus.startWork.look.name', 'workStatus.startWork.look.reach', 'workStatus.startWork.look.color',
-    'workStatus.startWork.look.font', 'workStatus.startWork.look.size', 'workStatus.startWork.look.smaller', 'workStatus.startWork.look.larger',
-    'workStatus.startWork.look.keep', 'workStatus.startWork.look.restore', 'workStatus.startWork.look.settings',
-    'workStatus.startWork.look.openInWork', 'workStatus.startWork.look.keywords', 'workStatus.startWork.look.copy',
-    'workStatus.startWork.look.paste', 'workStatus.startWork.look.find', 'workStatus.startWork.look.theme.graphite',
-    'workStatus.startWork.look.theme.fog', 'workStatus.startWork.look.theme.nightsea', 'workStatus.startWork.look.theme.pine',
-    'workStatus.startWork.look.theme.plum',
   ],
   'docs/specs/2026-12-09-workshop-tower.md': [
     'workStatus.act.leftover.button', 'workStatus.act.leftover.what', 'workStatus.act.leftover.ask', 'workStatus.act.leftover.result',

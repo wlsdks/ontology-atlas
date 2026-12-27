@@ -56,6 +56,10 @@ terminals on the right, under
   buttons in the title bar. In a window under 1288 px one of them stands at a
   time, and with large text neither stands by itself where it would leave the middle too narrow to read. Folded, the title bar still names who waits longest and what ended in a
   terminal. A panel never opens by itself.
+- **Text size.** `⌘+` and `⌘−` (`Ctrl` on Linux) change the terminal that has the keyboard, and `⌘0` puts it back. The title
+  bar then says the size and offers **Use in every terminal**. A press gives it to every open terminal and to those opened
+  later, and the same place offers **Undo**: the others go back, and this terminal keeps the size made in it. The offer
+  leaves at the next key typed there, or once that terminal is out of sight. Its settings button opens Settings › Terminal.
 - **Wait.** A task that asks turns amber and moves first, with the whole command
   it asks about, or its question. Of a command longer than 96 characters the row
   shows the agent's own note and the length, never a part. Where nothing names
