@@ -11,7 +11,10 @@ import type { StandinTalk } from '@/tests/helpers/standin-talk';
 
 import type { AcpOntologyRelationPreview } from './chat-panel/chat-panel-props';
 
-afterEach(resetPanel);
+afterEach(async () => {
+  vi.useRealTimers();
+  await resetPanel();
+});
 
 /** Asks for a write of the map, whose step stands in the thread. */
 const asksFor = (talk: StandinTalk, id: string, tool: string, given: Record<string, unknown>) => inTalk(() => {
@@ -38,9 +41,12 @@ describe('a relation the agent proposes', () => {
     const { talk, last } = await proposing();
     await asksFor(talk, 'a', 'add_relation', RELATION);
     await waitFor(() => expect(last()).toEqual({ ...line, phase: 'draft' }));
-    await allow();
-    await waitFor(() => expect(last()).toEqual({ ...line, phase: 'committing' }));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await inTalk(() => fireEvent.click(screen.getByTestId('acp-permission-allow')));
+    expect(last()).toEqual({ ...line, phase: 'committing' });
     expect(talk.did.answers, 'a quick write would end before the line turned solid').toEqual([]);
+    await inTalk(() => vi.runOnlyPendingTimers());
+    vi.useRealTimers();
     await waitFor(() => expect(talk.answersTo('a')).toEqual(['allow-once']));
     await inTalk(() => talk.add('other', did({ tool: 'Read', does: 'read', files: ['a.md'] })));
     expect(last()?.phase).toBe('committing');

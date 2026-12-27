@@ -207,7 +207,8 @@ export function ComposerFooter({
           <span
             data-acp-status-badge={footerStatus}
             className={cn(
-              'flex min-w-0 items-center gap-1 text-label leading-label',
+              'min-w-0 items-center gap-1 text-label leading-label',
+              footerStatus === 'ready' ? 'hidden @min-[286px]/composer:flex' : 'flex',
               busy ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]',
             )}
           >
