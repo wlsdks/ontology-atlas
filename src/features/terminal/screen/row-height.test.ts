@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { LineSpacing } from '@/shared/lib/preferences/terminal-preferences';
 
-import { lineHeightOf, rowHeightOf } from './row-height';
+import { lineHeightOf, rowHeightOf, wholeLetterSize } from './row-height';
 
 const rowOf = (letter: number, size: number, ratio: number, spacing: LineSpacing = 'normal') => rowHeightOf(letter, size, ratio, spacing);
 
@@ -31,5 +31,20 @@ describe('lineHeightOf', () => {
 
   it('never cuts a letter that is taller than the row', () => {
     expect(lineHeightOf(40, 13, 2, 'normal')).toBe(1);
+  });
+});
+
+describe('wholeLetterSize', () => {
+  // As measured on Linux: the size, and the width of its letter.
+  it.each([[14, 6.999969482421875], [18, 8.99993896484375], [20, 9.999984741210938], [24, 11.999969482421875]])('gives a letter of %dpx that measures %d its whole pixels', (size, width) => {
+    const asked = wholeLetterSize(width, size, 1);
+    expect(Math.floor((width * asked) / size)).toBe(size / 2);
+    expect(asked).toBeCloseTo(size, 2);
+  });
+
+  it('leaves every other size as it is', () => {
+    for (const [size, width, ratio] of [[14, 7, 1], [14, 7, 2], [13, 6.5, 1], [12, 6.0000457763671875, 1], [14, 8.39996337890625, 1], [20, 11.95, 1], [14, 0, 1]] as const) {
+      expect(wholeLetterSize(width, size, ratio)).toBe(size);
+    }
   });
 });
