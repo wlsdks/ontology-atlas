@@ -18,7 +18,9 @@ their scripts.
 ## What we did
 
 When an agent's turn starts, the app copies the notes into its own data folder, each version once
-under its hash. What the agent writes together is one group. Undoing takes back a whole group or
+under its hash. A file of another kind, such as a table, is copied by itself as a file tool of the
+agent is about to write it (since 2026-12-27; until then its change was not even listed). What the
+agent writes together is one group. Undoing takes back a whole group or
 nothing, and refuses when the person has changed one of its files since. The crate is
 `src-tauri/crates/agent-undo`.
 
@@ -27,13 +29,17 @@ nothing, and refuses when the person has changed one of its files since. The cra
 20,000 notes, 31.5 MB (2026-11-29, Mac with Apple processor): 669 ms for the first copy, 56 ms
 later, because only changed files are read.
 
+The write of another file waits for its copy (2026-12-27, the same kind of Mac, median of 15): 10 ms
+for 1 MB and 16 ms for 8 MiB, the most that is copied of one file.
+
 ## What we compared it with
 
 Git, refused for the reasons above. One file for each copy took 4.3 s, so many copies share a file.
 
 ## What it can miss, and when to go back
 
-Writes outside the folder are not covered. A review on the same day found that a person's save
+Writes outside the folder are not covered. A file that is no note and that a command alone
+changes is not seen. One over 8 MiB, past 64 MiB in a turn, hidden or with secrets is named only. A review on the same day found that a person's save
 during a turn could have been taken back too; such saves are now noted and left out. Until
 2026-12-24 that held only for saves made in Atlas: another editor's words went with the undo. Now
 the page tells the store when a tool that may write began, the disk's own time of change tells an

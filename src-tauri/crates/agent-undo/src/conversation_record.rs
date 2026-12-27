@@ -10,6 +10,9 @@ use crate::told_turn::WhyCannotTell;
 use crate::vault_scan::{VaultScan, below_any};
 
 const DOUBT_HEX: usize = 16;
+/// Stands for the hash of a file whose text was never read. No text has it, so an undo, one of an earlier Atlas
+/// too, finds that the file holds something else and leaves it.
+pub(crate) const NOT_COPIED: &str = "not-copied";
 
 /// One file of a write group: its hash before the group and after it, `None` where the file did
 /// not exist.
@@ -22,6 +25,12 @@ pub(crate) struct GroupFile {
     /// The permission bits the file had before, put back with its bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) before_mode: Option<u32>,
+}
+
+impl GroupFile {
+    pub(crate) fn is_not_copied(&self) -> bool {
+        [&self.before, &self.after].contains(&&Some(NOT_COPIED.to_owned()))
+    }
 }
 
 /// The files one write changed together. A rename rewrites its referrers in the same write, so

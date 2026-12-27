@@ -239,6 +239,26 @@ fn one_press_takes_back_each_file_that_a_patch_of_codex_changed() {
     assert_eq!(left, [Some("one\ntwo\n"), Some("x\ny\n"), None, None]);
 }
 
+#[test]
+fn one_press_takes_back_the_files_of_other_kinds_that_a_patch_changed() {
+    let mut turn = Turn::over(&[("data.csv", "1\n2\n"), ("old.json", "{}\n")]);
+    let body = "*** Update File: data.csv\n@@\n-2\n+3\n*** Add File: new.toml\n+n\n*** Delete File: old.json";
+    turn.patches("p1", body, |run| {
+        run.saves("data.csv", "1\n3\n");
+        run.saves("new.toml", "n\n");
+        run.removes("old.json");
+    });
+    let (run, doubts) = turn.undone();
+    assert_eq!(
+        doubts,
+        ["old.json"],
+        "Codex reads nothing of a file it deletes"
+    );
+    let left = ["data.csv", "old.json", "new.toml"].map(|name| run.holds(name));
+    let left = left.each_ref().map(Option::as_deref);
+    assert_eq!(left, [Some("1\n2\n"), None, None]);
+}
+
 /// The person saved between the hook of the patch and the patch.
 #[test]
 fn a_file_of_a_patch_is_asked_about_where_its_text_does_not_prove_who_wrote_it() {

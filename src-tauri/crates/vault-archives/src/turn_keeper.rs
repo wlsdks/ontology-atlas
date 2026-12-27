@@ -9,6 +9,8 @@ use granted_vault::begin_turn;
 
 #[cfg(test)]
 mod listed_tests;
+#[cfg(test)]
+mod other_files_tests;
 mod receipts;
 #[cfg(test)]
 mod story_tests;
@@ -32,9 +34,9 @@ pub struct Rewrote<'a> {
     /// Below the folder.
     pub path: &'a str,
     /// `None` where there was no file.
-    pub before: Option<&'a str>,
+    pub before: Option<&'a [u8]>,
     pub before_is: BeforeIs,
-    pub after: Option<&'a str>,
+    pub after: Option<&'a [u8]>,
 }
 
 pub struct TurnKeeper {
@@ -42,7 +44,11 @@ pub struct TurnKeeper {
     conversation: String,
     open: Option<OpenTurn>,
     told: ToldTurn,
+    withholds: Withholds,
 }
+
+/// Whether a file, by its path below the folder, is never copied.
+pub type Withholds = fn(&str) -> bool;
 
 struct OpenTurn {
     store: UndoStore,
@@ -51,12 +57,13 @@ struct OpenTurn {
 }
 
 impl TurnKeeper {
-    pub fn new(root_path: String, conversation: String) -> Self {
+    pub fn new(root_path: String, conversation: String, withholds: Withholds) -> Self {
         Self {
             root_path,
             conversation,
             open: None,
             told: ToldTurn::default(),
+            withholds,
         }
     }
 
@@ -80,17 +87,36 @@ impl TurnKeeper {
             self.end();
             return Err(error.to_string());
         }
+        self.copy_before(&self.told.files_still_written(), self.withholds);
         Ok(begun.turn_id)
     }
 
     /// `call` still waits, so what stands changed is not its own.
     pub fn before_a_write(&mut self, call: &str, may: CallMay) {
         self.look_if_it_is_quick();
+        if let CallMay::ChangeFiles { paths } = &may {
+            self.copy_before(paths, self.withholds);
+        }
         self.told.may_begin(call, may);
     }
 
     pub fn may_have_written(&mut self, call: &str, may: CallMay) {
+        // It may have written already, so what stands proves nothing and is only watched.
+        if let CallMay::ChangeFiles { paths } = &may {
+            self.copy_before(paths, |_| true);
+        }
         self.told.may_have_begun(call, may);
+    }
+
+    fn copy_before(&self, paths: &[String], withholds: Withholds) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        let store = &open.store;
+        let copied = store.copy_before_a_write(&self.conversation, &open.id, paths, withholds);
+        if let Err(error) = copied {
+            log::warn!("a file has no copy from before an agent's write: {error}");
+        }
     }
 
     /// The agent's program or Atlas says so.
@@ -145,10 +171,10 @@ impl TurnKeeper {
     /// `None` for a file that no undo reaches, one with secrets among them: no copy of it is made.
     fn kept(&self, rewrote: &Rewrote<'_>) -> Option<Replaced> {
         let store = &self.open.as_ref()?.store;
-        if !store.tracks(rewrote.path) {
+        if !store.reaches(rewrote.path) {
             return None;
         }
-        let kept = |text: Option<&str>| text.map(|text| store.keep_copy(text)).transpose();
+        let kept = |text: Option<&[u8]>| text.map(|text| store.keep_copy(text)).transpose();
         Some(Replaced {
             path: rewrote.path.to_owned(),
             before: kept(rewrote.before).ok()?,

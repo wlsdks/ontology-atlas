@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, OnceLock, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use super::other_files::OtherFiles;
 use super::removal::Removal;
 use super::whose::OpenQuestion;
 use crate::agent_window::AgentWindow;
@@ -58,6 +59,8 @@ pub(super) struct VaultState {
     pub(super) unrecorded: Option<AgentWindow>,
     /// By the file, below the vault. Of the open turn, where it is told by its calls.
     pub(super) open_questions: BTreeMap<String, OpenQuestion>,
+    /// Of the open turn, or of one whose last close failed.
+    pub(super) other_files: OtherFiles,
     /// Files a person wrote through the app since the last scan, while a turn was open or a scan
     /// ran.
     pub(super) person_writes: BTreeMap<String, NotedWrite>,
