@@ -3,7 +3,6 @@ import { Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { useAccountWords, useAgentAccounts } from '@/features/agent-accounts';
-import { SETS_UP_IN_APP, useSheetRequestEndsOnLeave } from '@/features/agent-setup';
 import { forgetAgentsPageSelection, selectedOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
 import { noteSignIn, useIsSignInRefused } from '@/shared/lib/agent-chat/refused-sign-ins';
 import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
@@ -13,17 +12,18 @@ import { TextPress } from '@/shared/ui/controls/text-press';
 import { matchingAgents } from '../../model/agent-paths';
 import type { ChatAgentEntry, ChatAgentList } from '../../model/chat-agents';
 import { AddAccountDialog } from './AddAccountDialog';
+import { ClaudeInTerminalPlate } from './ClaudeInTerminalPlate';
 import { ClaudeAccounts, shownAccounts } from './ClaudeAccounts';
 import type { FolderEntry } from './ConnectSheet';
 import { GuidePlate } from './GuidePlate';
 import { OtherAgents } from './OtherAgents';
-import { OwnSignInPlate } from './OwnSignInPlate';
 import { Asking, ColumnHeads } from './plate';
 
+const CLAUDE = 'claude-acp';
 const CODEX = 'codex-acp';
 
 /** As wide as every page's column, so that the words in a block start under the page's title. */
-const BOARD = 'mx-auto grid w-full max-w-[var(--page-max)] px-4 pt-4 pb-5 xl:pt-6' as const;
+const BOARD = 'mx-auto grid w-full max-w-[var(--page-max)] px-4 pt-4 pb-5 @wide/page:pt-6' as const;
 
 /**
  * Every agent on one page: a plate for each one a chat opens for, with the accounts its terminals use, how much of each is used,
@@ -40,7 +40,6 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
   onRuntimesChanged: () => void;
 }) {
   const t = useTranslations('agents');
-  useSheetRequestEndsOnLeave();
   const chats = list?.chats ?? [];
   const accounts = useAgentAccounts({ codex: chats.some((entry) => entry.id === CODEX && entry.runtime.cliPath !== null) });
   const codexNow = accounts?.codex?.signIn.is;
@@ -81,18 +80,18 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
   const lost = accounts?.list.is === 'lost' ? accounts.list.why : null;
   // Adding one makes the new list, and for a list Atlas may not touch there is nothing to press.
   const canAdd = accounts?.list.is === 'read' || (lost?.is === 'listLost' && lost.why === 'damaged');
-  const afresh = () => accounts?.lookAfresh();
+  /** The account a terminal has without Atlas setting one, which the chat uses too. */
+  const terminals = accounts?.list.is === 'read' ? accounts.list.accounts.find((account) => account.isComputer) : null;
   const plateOf = (entry: ChatAgentEntry) => {
-    if (!SETS_UP_IN_APP.has(entry.id)) {
+    if (entry.id !== CLAUDE) {
       const codex = entry.id === CODEX ? accounts?.codex : null;
       return (
         <GuidePlate
           entry={entry}
           signIn={codex ? words.signIn(codex.signIn, null, 'codex') : null}
-          isSignedOut={codex?.signIn.is === 'signedOut'}
+          account={codex?.signIn.is === 'signedOut' ? 'out' : codex?.signIn.is === 'signedIn' || codex?.signIn.is === 'key' ? 'in' : null}
           isRefused={isCodexRefused && codex?.signIn.is === 'signedIn'}
           onAskAgain={codex ? () => accounts?.askAgain('codex') : null}
-          onChecked={afresh}
           onOpenChat={onOpenChat}
         />
       );
@@ -100,30 +99,27 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
     // An account added by hand stays to be seen when the program went.
     const hasRows = accounts !== null && shown !== null && (entry.runtime.cliPath !== null || shown.rows.length > 1);
     return (
-      <OwnSignInPlate
+      <ClaudeInTerminalPlate
         entry={entry}
-        under={
-          canAdd ? (
-            <TextPress data-testid="agents-add-account" className="gap-1.5" onClick={() => setAdding(true)}>
-              <Plus size={14} aria-hidden />
-              {t('accounts.add.action')}
-            </TextPress>
-          ) : null
-        }
+        signIn={terminals?.signIn ?? null}
+        under={canAdd ? (
+          <TextPress data-testid="agents-add-account" className="gap-1.5" onClick={() => setAdding(true)}>
+            <Plus size={14} aria-hidden />
+            {t('accounts.add.action')}
+          </TextPress>
+        ) : null}
         height={shown?.height ?? 'short'}
         below={hasRows && keyOfAll !== null}
         rows={hasRows ? <ClaudeAccounts accounts={accounts} headsId={headsId} /> : null}
         onOpenChat={onOpenChat}
-        onChecked={afresh}
-        onRuntimesChanged={onRuntimesChanged}
       />
     );
   };
   return (
-    <div ref={board} className={cn(BOARD, 'gap-3 xl:gap-4')}>
+    <div ref={board} className={cn(BOARD, 'gap-3 @wide/page:gap-4')}>
       {above}
       {!hasHead ? null : noChatHere ? (
-        <header data-testid="agents-chat-empty" className="px-6 py-2 xl:pt-4 xl:pb-3">
+        <header data-testid="agents-chat-empty" className="px-6 py-2 @wide/page:pt-4 @wide/page:pb-3">
           <h2 className="text-display leading-display font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{t(list.here.length === 0 ? 'chat.empty.noneTitle' : 'chat.empty.title')}</h2>
           <p className="mt-1 break-keep text-body leading-body text-[color:var(--color-text-secondary)]">{t(list.here.length === 0 ? 'chat.empty.noneBody' : 'chat.empty.body')}</p>
         </header>
@@ -131,7 +127,7 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
         <ColumnHeads id={headsId} choosing={shown.rows.length > 1} figures={shown.figures} />
       ) : null}
       {chats.map((entry) => (
-        // Out of view, not gone: a plate holds a sign-in that waits.
+        // Out of view, not gone: a plate keeps what it was asked.
         <div key={entry.id} hidden={!matches(entry)}>{plateOf(entry)}</div>
       ))}
       {noMatch ? <p role="status" className="px-6 py-2 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('board.shelf.none', { query: query.trim() })}</p> : null}

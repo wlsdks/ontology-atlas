@@ -11,8 +11,8 @@ use super::{FixStarts, list_in, start_in};
 use crate::fix_check::FixVerdicts;
 use crate::test_folder::TestFolder;
 
-pub(super) const FOLDER: &str = "folder:src/views";
-pub(super) const SHAPE: &str = "focusLater";
+pub(crate) const FOLDER: &str = "folder:src/views";
+pub(crate) const SHAPE: &str = "focusLater";
 
 /// A turn of a table of its own, for what a command or a press lends.
 pub(crate) fn turn_in(repo_root: &Path) -> Turn {
@@ -22,21 +22,21 @@ pub(crate) fn turn_in(repo_root: &Path) -> Turn {
 
 /// A repository whose checkout has a changed, a staged and an untracked file, and the app's fix
 /// folder beside it.
-pub(super) struct Scene {
+pub(crate) struct Scene {
     _repo_folder: TestFolder,
     _data_folder: TestFolder,
     _elsewhere_folder: TestFolder,
-    pub(super) repo: PathBuf,
-    pub(super) fixes: PathBuf,
-    pub(super) elsewhere: PathBuf,
-    pub(super) starts: Arc<FixStarts>,
+    pub(crate) repo: PathBuf,
+    pub(crate) fixes: PathBuf,
+    pub(crate) elsewhere: PathBuf,
+    pub(crate) starts: Arc<FixStarts>,
 }
 
 impl Scene {
     /// Each folder spelled as the app hands it over: the checkout as a granted vault's repository
     /// (`std::fs::canonicalize`), the fix folder as `fixes_root` gives it, and the folder the test
     /// names on Git's command line as Git takes it (`TestFolder::plain`).
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let repo_folder = TestFolder::canonical("fix-repo");
         let data_folder = TestFolder::plain("fix-data");
         let elsewhere_folder = TestFolder::plain("fix-elsewhere");
@@ -91,7 +91,7 @@ impl Scene {
         String::from_utf8_lossy(&out.stdout).into_owned()
     }
 
-    pub(super) fn git(&self, args: &[&str]) -> String {
+    pub(crate) fn git(&self, args: &[&str]) -> String {
         self.git_in(&self.repo, args)
     }
 
@@ -114,7 +114,7 @@ impl Scene {
             .success()
     }
 
-    pub(super) fn start(
+    pub(crate) fn start(
         &self,
         place: &str,
         shape: &str,

@@ -9,13 +9,14 @@ import type {
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
 import type { Operations } from "../../src/shared/lib/atlas-client/call";
-import type { AgentStanding, EarlierLines, GivenAnswer, KeptDetail, TalkChange, TalkView, TaskAsk, TaskAsksItem, TaskTalkItem } from "../../src/shared/contract/task-asks";
+import type { AgentStanding, EarlierLines, GivenAnswer, KeptDetail, SettledAs, TalkChange, TalkView, TaskAsk, TaskAsksItem, TaskEnd, TaskTalkItem } from "../../src/shared/contract/task-asks";
 import type { StartedWorkChangesOutput, StartedWorkFileOutput } from "../../src/shared/contract/work-changes";
 import type { StartedTask } from "../../src/shared/lib/started-work/started-work-link";
 import type { CleanupPlan } from "../../src/shared/contract/work-status";
 import type { Became } from "../../src/shared/lib/atlas-client/act";
 import type { ActFakes, OperationFakes, StreamFakes } from "../helpers/fake-operations";
 
+import { agentsOf } from "./agent-talks";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { pickedFolderOpens } from "./picked-folder-opens";
 
@@ -165,6 +166,8 @@ export interface OpenOptions {
   tasks?: StartedTask[];
   /** What each task changed, as `started_work_changes` answers it; no file by default. */
   changes?: StartedWorkChangesOutput;
+  /** What came of each task, as `task_ends` answers it; nothing by default. */
+  ends?: TaskEnd[];
   /** What `started_work_file` answers, by path; a path without an answer is never answered. */
   files?: Record<string, StartedWorkFileOutput>;
   /** What each terminal's program wrote before the page listened, by terminal. */
@@ -175,6 +178,8 @@ export interface OpenOptions {
   standings?: AgentStanding[];
   /** What was said to and by the agent of each terminal, as the stream `task_talk` tells it; no conversation by default. */
   talks?: Record<string, TalkView>;
+  /** By task that no agent runs, the name in `talks` of what was said in it; nothing was by default. */
+  earlierTalks?: Record<string, string>;
   /** By the line they stand before, the lines `task_talk_before` answers. */
   talkBefore?: Record<string, EarlierLines>;
   /** By step, what `task_talk_step` answers. */
@@ -207,12 +212,14 @@ interface InitArgs {
   sessionsRead: AgentSessionsReadStatus;
   tasks: StartedTask[];
   changes: StartedWorkChangesOutput;
+  ends: TaskEnd[];
   files: Record<string, StartedWorkFileOutput>;
   output: Record<string, string>;
   asks: TaskAsk[];
   standings: AgentStanding[];
   talks: Record<string, TalkView>;
   talkBefore: Record<string, EarlierLines>;
+  earlierTalks: Record<string, string>;
   talkSteps: Record<string, KeptDetail>;
   root: string;
   commandLines: Record<string, CommandLineAnswer>;
@@ -224,7 +231,7 @@ interface InitArgs {
 const noChanges = (tasks: readonly StartedTask[]): StartedWorkChangesOutput => ({
   kind: "read",
   map: "not-asked",
-  tasks: tasks.map(({ id }) => ({ task: id, read: { kind: "read", since: "a".repeat(40), total: { files: 0, added: 0, removed: 0, extent: "whole" }, files: [], places: [] } })),
+  tasks: tasks.map(({ id }) => ({ task: id, read: { kind: "read", since: "a".repeat(40), total: { files: 0, added: 0, removed: 0, extent: "whole" }, landed: "not-seen", files: [], places: [] } })),
 });
 
 /**
@@ -245,12 +252,14 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     sessionsRead: options.sessionsRead ?? "read",
     tasks: options.tasks ?? [],
     changes: options.changes ?? noChanges(options.tasks ?? []),
+    ends: options.ends ?? [],
     files: options.files ?? {},
     output: options.output ?? {},
     asks: options.asks ?? [],
     standings: options.standings ?? [],
     talks: options.talks ?? {},
     talkBefore: options.talkBefore ?? {},
+    earlierTalks: options.earlierTalks ?? {},
     talkSteps: options.talkSteps ?? {},
     root: options.root ?? REPO_ROOT,
     commandLines: options.commandLines ?? {},
@@ -258,7 +267,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionsRead, tasks, changes, files, output, asks: firstAsks, standings, talks, talkBefore, talkSteps, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionsRead, tasks, changes, ends, files, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown; unregisterCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: sessionsRead, pulse, load, buildOutput };
@@ -462,6 +471,19 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       const { open } = streams[name] as { open: (input: unknown, tell: object) => unknown };
       return open(asked.input, { snapshot: (body: unknown) => send("snapshot", body), item: (body: unknown) => send("item", body), end: () => asked.frames!.onmessage({ kind: "end" }) }) ?? null;
     };
+    let settling: { task: string; end: string; settled: SettledAs } | null = null;
+    acts.task_end_settle = {
+      offer: (given) => {
+        settling = given;
+        return { shown: null };
+      },
+      press: () => {
+        const held = told.ends.find(({ task, came }) => task === settling!.task && came.id === settling!.end);
+        if (!held) return [{ kind: "not-done", failure: { code: "task-end-settle-no-such-end", class: "changed", retry: { kind: "never" } } }];
+        held.came.settled = settling!.settled;
+        return [{ kind: "done", did: null }];
+      },
+    };
     acts.task_ask_answer = {
       offer: (given) => {
         calls.answers.push(given);
@@ -498,6 +520,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
 
     /** What Rust answers a read with, for the rows and figures the spec set. */
     const operations: OperationFakes = {
+      task_ends: () => ({ ends: structuredClone(told.ends) }),
+      task_earlier_talk: ({ task }) => ({ terminal: earlierTalks[task] ?? null }),
       task_talk_before: ({ line }) => structuredClone(talkBefore[line]) ?? notHeld("task-talk-before-not-held"),
       task_talk_step: ({ step }) => structuredClone(talkSteps[step]) ?? notHeld("task-talk-step-not-held"),
       build_output_read: () => structuredClone(state.buildOutput),
@@ -563,15 +587,17 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     };
 
     /** What the Work screen asks while it only stands there: a spec that starts or ends a task needs an answer of its own. */
-    const told = { changes, files };
+    const told = { changes, files, ends };
     target.__workStatusTold = (next: Partial<typeof told>) => { Object.assign(told, next); };
+    const reportRequest = "When the work is over, end your last message with these four headings, in English exactly as here: `Did:`, `Decided:`, `Left out:`, `Not checked:`. Under each write a short list in the language of this message: what you did, what you decided for me, what I asked for that you left out and why, and what you did not check. Write `- None` where there is nothing. Put the name of a file in backticks.";
     const startedWork: Record<string, (args: Args) => unknown> = {
       started_work_list: () => ({ is: "done", value: structuredClone(tasks) }),
       started_work_lost: () => ({ is: "done", value: [] }),
       started_work_changes: () => structuredClone(told.changes),
       started_work_file: ({ path }) => structuredClone(told.files[String(path)]) ?? new Promise(() => undefined),
-      started_work_preview: ({ branch }) => ({
+      started_work_preview: ({ branch, message }) => ({
         is: "would", branch: branch ?? "new-task", folder: `${root}-worktrees/new-task`, leftOut: "nothing", problem: null,
+        reportRequest: /^\s*(\/|$)/.test(String(message)) ? null : reportRequest,
         from: { name: "origin/main", isRemote: true, commit: "a".repeat(40), committedAt: Date.now() - 3_600_000, fetchedAt: Date.now() - 60_000 },
       }),
       terminal_attach: ({ id, output: channel }) => {
@@ -593,6 +619,9 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         if (typeof value === "object" && value !== null && "refused" in value) reject(value.refused);
         else resolve(value);
       }, 60));
+      // Where no conversation or request is told here, they are those of the stub below.
+      if (over && command.startsWith("task_talk") && Object.keys(talks).length === 0) return undefined;
+      if (over && command.startsWith("task_ask_") && asks.length === 0) return undefined;
       if (Object.hasOwn(streams, command)) return answer(answerStream(command as keyof StreamFakes, args as unknown as Parameters<typeof answerStream>[1]));
       if (Object.hasOwn(startedWork, command)) return answer(startedWork[command]!(args));
       if (!command.startsWith("work_status_") && !Object.hasOwn(operations, command) && !Object.hasOwn(acts, command) && command !== "pick_source_directory") return undefined;
@@ -636,49 +665,6 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       calls.invoked.push({ command, args: json, atMs: Date.now(), hidden: hidden() });
     };
 
-    // An Atlas conversation's channel and session, kept so a spec can raise a request in it.
-    const conversation: { channel: { onmessage?: (message: unknown) => void } | null; session: string | null; next: number; asked: Map<number, string> } = { channel: null, session: null, next: 7_000, asked: new Map() };
-    const tell = (line: Record<string, unknown>) => conversation.channel?.onmessage?.({ kind: "message", line: JSON.stringify(line) });
-    const watchConversation = (command: string, args: Args) => {
-      if (command === "acp_start") conversation.channel = (args.onEvent as typeof conversation.channel) ?? null;
-      if (command !== "acp_send") return;
-      try {
-        const sent = JSON.parse(String(args.line ?? "{}")) as { id?: number; method?: string; params?: { sessionId?: string }; result?: { outcome?: { optionId?: string } } };
-        if (typeof sent.params?.sessionId === "string") conversation.session = sent.params.sessionId;
-        const call = typeof sent.id === "number" ? conversation.asked.get(sent.id) : undefined;
-        if (call === undefined || !sent.result) return;
-        conversation.asked.delete(sent.id!);
-        // The agent carries on: the command it was allowed runs, a denied one does not.
-        const allowed = Boolean(sent.result.outcome?.optionId?.startsWith("allow-once"));
-        setTimeout(() => tell({ jsonrpc: "2.0", method: "session/update", params: { sessionId: conversation.session, update: { sessionUpdate: "tool_call_update", toolCallId: call, status: allowed ? "completed" : "failed", rawOutput: allowed ? { ok: true } : { error: "rejected" } } } }), 0);
-      } catch {
-        // A line that is not JSON is the client's own business.
-      }
-    };
-    /** The conversation asks to run `command` in `cwd`; resolves with the request's id. */
-    target.__workStatusAskCommand = (command: string, cwd: string | null) => {
-      const id = ++conversation.next;
-      const call = `running-run-${id}`;
-      const rawInput: Record<string, unknown> = cwd === null ? { command } : { command, cwd };
-      const toolCall = { toolCallId: call, title: command, kind: "execute", rawInput };
-      conversation.asked.set(id, call);
-      tell({ jsonrpc: "2.0", method: "session/update", params: { sessionId: conversation.session, update: { sessionUpdate: "tool_call", status: "pending", ...toolCall } } });
-      tell({
-        jsonrpc: "2.0", id, method: "session/request_permission",
-        params: {
-          sessionId: conversation.session,
-          options: [
-            { kind: "allow_always", optionId: `allow-always-${id}`, name: "Always allow" },
-            { kind: "allow_once", optionId: `allow-once-${id}`, name: "Allow once" },
-            { kind: "reject_once", optionId: `reject-once-${id}`, name: "Reject" },
-          ],
-          toolCall,
-        },
-      });
-      return id;
-    };
-    target.__workStatusConversation = () => ({ session: conversation.session, open: conversation.channel !== null });
-
     if (!over) {
       target.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => undefined };
       target.__TAURI_INTERNALS__ = {
@@ -711,7 +697,6 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       internals.__workStatusOver = true;
       internals.invoke = (command: string, args: Args = {}, options?: unknown) => {
         record(command, args);
-        watchConversation(command, args);
         return workStatusAnswer(command, args) ?? below(command, args, options);
       };
     };
@@ -750,7 +735,7 @@ export const setSessions = (page: Page, next: AgentSessionRow[]) =>
   page.evaluate((rows) => (window as unknown as { __workStatusSessions: (rows: unknown[]) => void }).__workStatusSessions(rows), next);
 
 /** What the reads of changes and of files answer from now on. */
-export const setTold = (page: Page, next: { changes?: StartedWorkChangesOutput; files?: Record<string, StartedWorkFileOutput> }) =>
+export const setTold = (page: Page, next: { changes?: StartedWorkChangesOutput; files?: Record<string, StartedWorkFileOutput>; ends?: TaskEnd[] }) =>
   page.evaluate((answers) => (window as unknown as { __workStatusTold: (answers: unknown) => void }).__workStatusTold(answers), next);
 
 /** How a message or a stop handed over ends; `never`: it stays under way. */
@@ -802,21 +787,17 @@ export const setStop = (page: Page, stop: ServerStop) => setMonitor(page, { stop
 export const setHidden = (page: Page, on: boolean) =>
   page.evaluate((hide) => (window as unknown as { __workStatusHide: (on: boolean) => void }).__workStatusHide(hide), on);
 
-/**
- * The Atlas conversation installed under this bridge asks to run `command` in `cwd`, with
- * `allow_always`, `allow_once` and `reject_once` options named `allow-always-<id>`,
- * `allow-once-<id>` and `reject-once-<id>`; resolves with the request's id.
- */
-export const askCommand = (page: Page, command: string, cwd: string | null) =>
-  page.evaluate(({ line, folder }) => (window as unknown as { __workStatusAskCommand: (command: string, cwd: string | null) => number }).__workStatusAskCommand(line, folder), { line: command, folder: cwd });
+/** The Atlas conversation under this bridge asks to run `command` in `cwd`; the request's id. */
+export function askCommand(page: Page, command: string, cwd: string | null): string {
+  const id = `running-ask-${agentsOf(page).nextAsk()}`;
+  agentsOf(page).now.asks(id, { kind: "command", command, description: null, inBackground: false, limitMs: null, others: [] }, { tool: "Bash", elsewhere: cwd });
+  return id;
+}
 
 /** The inputs `name` was asked with, in order. */
 export const askedOf = async <Name extends keyof Operations>(page: Page, name: Name) =>
   (await bridgeCalls(page)).invoked.filter(({ command }) => command === name).map(({ args }) => JSON.parse(args) as Operations[Name]["input"]);
 
-/** The Atlas conversation's session, once the page has spoken to it. */
-export const conversationSession = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __workStatusConversation: () => { session: string | null; open: boolean } }).__workStatusConversation());
 
 /** Fails each test of the calling `describe` that logs a console error or warning the page did not expect. */
 export function failOnConsoleNoise() {

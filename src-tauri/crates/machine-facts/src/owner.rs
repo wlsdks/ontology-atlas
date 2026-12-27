@@ -14,7 +14,8 @@ use crate::limits::{
     FIRST_REST, LOAD_READ_DEADLINE, LOAD_SHARED_FOR, LONGEST_REST, READ_DEADLINE, SHARED_FOR,
     TABLE_KEPT_FOR,
 };
-use crate::load::{Load, LoadOf, ScriptName};
+use crate::listing::ProcessFacts;
+use crate::load::{Load, LoadOf, Runtime, ScriptName, TellsGitWatcher};
 use crate::process_table::{ProcessTable, TableOf};
 
 #[cfg(test)]
@@ -25,6 +26,8 @@ mod tests;
 pub struct MachineFacts {
     processes: Arc<Lane<ProcessTable>>,
     load: Arc<LoadSwitch>,
+    arguments: Arc<dyn ProgramArguments + Send + Sync>,
+    script_name: ScriptName,
 }
 
 /// Load is measured only while a person has it switched on: until then there is no lane to ask.
@@ -76,12 +79,15 @@ impl MachineFacts {
         let table_source = source.clone();
         let processes = Lane::start(on, pace, move || TableOf(table_source.clone()));
         let processes = Arc::new(processes);
+        let arguments = Arc::new(source.clone());
         let start = {
             let (on, processes) = (on.clone(), Arc::clone(&processes));
             move || load_lane(&on, &processes, &source, script_name)
         };
         Self {
             processes,
+            arguments,
+            script_name,
             load: Arc::new(LoadSwitch {
                 measuring: watch::Sender::new(Measuring {
                     is_on: false,
@@ -96,6 +102,24 @@ impl MachineFacts {
     /// The processes that run, waited for no longer than `limit`.
     pub async fn processes(&self, limit: Duration) -> Known<Arc<ProcessTable>> {
         self.processes.ask(limit).await
+    }
+
+    /// The same by a listing that began after this ask, for whoever acts on it.
+    pub async fn processes_anew(&self, limit: Duration) -> Known<Arc<ProcessTable>> {
+        self.processes.ask_anew(limit).await
+    }
+
+    /// The name of the script that `program` runs. `None` where it runs none, or has ended since.
+    pub fn script_of(&self, program: &ProcessFacts) -> Option<String> {
+        let runtime = Runtime::named(&program.name)?;
+        (self.script_name)(runtime, &mut |block| {
+            self.arguments.arguments(program.pid, block)
+        })
+    }
+
+    /// Whether `program` is the file watcher of Git, as `tells` says. Of any program but Git nothing is read.
+    pub fn is_git_watcher(&self, program: &ProcessFacts, tells: TellsGitWatcher) -> bool {
+        program.name == "git" && tells(&mut |block| self.arguments.arguments(program.pid, block))
     }
 
     /// What this computer spends, waited for no longer than `limit`; `None` until load is switched

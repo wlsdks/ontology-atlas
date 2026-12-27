@@ -42,6 +42,7 @@ fn ruling(
         arguments: &arguments,
         atlas_server: Some(SERVER),
         server_from,
+        registered_server: REGISTERED_SERVER,
         asking,
     };
     call.ruling(limit, &OpenedFolders::new("/map", Some("/code")))
@@ -172,6 +173,28 @@ fn what_takes_a_text_or_a_concept_away_asks() {
     ] {
         assert_eq!(ruling(tool, json!({})), TalkRuling::Asks, "{tool}");
     }
+}
+
+/// Whatever the name says of the server, it is asked about more by it and never less.
+#[test]
+fn a_server_registered_under_atlas_s_name_asks_where_atlas_s_own_does_and_is_let_go_nowhere() {
+    let ruling = |tool: &str, given: Value, limit| {
+        let tool = format!("mcp__ontology-atlas__{tool}");
+        let (does, asking) = (CallDoes::NotKnown, AgentAsks::ThePerson);
+        ruling(&tool, does, given, limit, asking, ServerFrom::Elsewhere)
+    };
+    let follows = |tool: &str, given: Value| ruling(tool, given, TurnLimit::Follows);
+    for tool in ["delete_concept", "merge_concepts", "rename_concept"] {
+        assert_eq!(follows(tool, json!({})), TalkRuling::Asks, "{tool}");
+    }
+    let empties = json!({ "slug": "a", "body": " " });
+    assert_eq!(follows("patch_concept", empties), TalkRuling::Asks);
+    for tool in ["add_concept", "list_concepts", "read_source", "newer"] {
+        let ruling = follows(tool, json!({}));
+        assert_eq!(ruling, TalkRuling::LeftToTheAgent, "{tool}");
+    }
+    let limited = ruling("add_concept", json!({}), TurnLimit::AsksEachWrite);
+    assert_eq!(limited, TalkRuling::Asks);
 }
 
 #[test]

@@ -1,5 +1,5 @@
-//! From the reports of one run to the words of its conversation. Claude Code names a turn only beside its
-//! words, never at its start or end, so the time a report was made at says which turn it is of. Every
+//! From the reports of one run to the words of its conversation. A program may name a turn only beside its
+//! words, and never at its start or end, so the time a report was made at says which turn it is of. Every
 //! report can be lost, and one can be heard after a later one.
 
 mod asks;
@@ -12,14 +12,13 @@ use std::collections::VecDeque;
 use std::hash::{BuildHasher as _, RandomState};
 use std::sync::Arc;
 
+use agent_talk::program::{Named, Report, ToolCall};
 use agent_talk::{
-    Earlier, Ended, FailedBy, Heard, ItemKey, LastWords, Part, PartPlace, RunsOn, Said, SaidAt,
-    StepDetail, StepState, WhyMissed, Written,
+    Does, Ended, Heard, ItemKey, LastWords, Part, RunsOn, Said, SaidAt, StepDetail, StepState,
+    WhyMissed, Written,
 };
 
-use super::report::{Named, Report, ToolCall, is_idle, left_running};
-use super::steps::{OfRun, returned, step};
-use crate::tool_words::wanted;
+use super::steps::OfRun;
 #[cfg(test)]
 pub(super) use asks::ASKED_BYTES;
 use asks::{OpenAsk, helper};
@@ -42,7 +41,7 @@ struct OwnTurn {
     last_at: SaidAt,
     /// What stands for a message that was not heard, for one that comes late.
     unheard: Option<ItemKey>,
-    /// Claude Code's own name of it.
+    /// The program's own name of it.
     named: Option<String>,
     over: Option<Over>,
 }
@@ -64,8 +63,16 @@ struct OpenStep {
     turn: ItemKey,
     agent: Option<String>,
     tool: String,
+    is_a_command: bool,
     /// What it was given, by its hash under this run's own key.
     given: u64,
+}
+
+/// One whose turn is over.
+struct LeftRunning {
+    id: ItemKey,
+    turn: ItemKey,
+    is_stopped: bool,
 }
 
 pub(super) struct Runner {
@@ -75,15 +82,21 @@ pub(super) struct Runner {
     session: Session,
     /// The words it was started with, until they were heard.
     first_message: Option<String>,
+    /// When it was started with them. `None` once the person typed in the terminal before they were heard: they
+    /// answered a question first, for as long as they took.
+    handed_at: Option<SaidAt>,
     own_words: Option<OwnWords>,
     stands: Stands,
     /// It asks for something that no question here is.
     may_ask: bool,
     turns: VecDeque<OwnTurn>,
     queued: Vec<Queued>,
-    /// When a call of the conversation last ended: Claude then takes what is queued.
+    /// When a call of the conversation last ended: the agent then takes what is queued.
     step_ended: Option<SaidAt>,
     steps: Vec<OpenStep>,
+    /// Calls that no one said the end of before their turn's, as of a command in the background. Kept for a
+    /// program that does not say itself what it left running.
+    run_on: Vec<LeftRunning>,
     asks: Vec<OpenAsk>,
     /// Those that waited for us and are over, whose hooks wait still.
     withdrawn: Vec<ItemKey>,
@@ -93,12 +106,13 @@ pub(super) struct Runner {
 }
 
 impl Runner {
-    pub(super) fn new(run: OfRun, first_message: Option<String>) -> Self {
+    pub(super) fn new(run: OfRun, first_message: Option<String>, handed_at: SaidAt) -> Self {
         Self {
             run,
             named_at: None,
             session: Session::default(),
             first_message,
+            handed_at: Some(handed_at),
             own_words: None,
             stands: Stands::NotHeard,
             may_ask: false,
@@ -106,6 +120,7 @@ impl Runner {
             queued: Vec::new(),
             step_ended: None,
             steps: Vec::new(),
+            run_on: Vec::new(),
             asks: Vec::new(),
             withdrawn: Vec::new(),
             gone_at: None,
@@ -131,7 +146,12 @@ impl Runner {
         let asks = self.asks.iter().map(|open| {
             size_of::<OpenAsk>() + open.id.as_str().len() + open.tool.len() + text(&open.agent)
         });
-        turns.chain(queued).chain(steps).chain(asks).sum()
+        let run_on = self.run_on.iter();
+        let run_on = run_on.map(|left| {
+            size_of::<LeftRunning>() + left.id.as_str().len() + left.turn.as_str().len()
+        });
+        let all = turns.chain(queued).chain(steps).chain(asks);
+        all.chain(run_on).sum()
     }
 
     /// All that is to be said since it was last taken.
@@ -164,6 +184,12 @@ impl Runner {
         self.say(at, Said::AsksElsewhere);
     }
 
+    pub(super) fn typed_in_the_terminal(&mut self) {
+        if self.first_message.is_some() {
+            self.handed_at = None;
+        }
+    }
+
     /// What a report names beside what it tells. One that comes late names what was so before.
     pub(super) fn named(&mut self, at: SaidAt, named: Named) {
         let Named {
@@ -180,7 +206,7 @@ impl Runner {
 
     pub(super) fn hear(&mut self, at: SaidAt, report: Report) {
         // A program that refuses to begin may still say that it ends.
-        if !matches!(report, Report::SessionEnd {}) {
+        if !matches!(report, Report::Ends) {
             self.run.begins = None;
         }
         self.hear_what_it_says(at, report);
@@ -191,76 +217,51 @@ impl Runner {
 
     fn hear_what_it_says(&mut self, at: SaidAt, report: Report) {
         match report {
-            Report::SessionStart { source } => {
-                let earlier = match source.as_deref() {
-                    Some("resume" | "fork") => Earlier::NotHeard,
-                    _ => Earlier::Nothing,
-                };
-                self.say(at, Said::Open(earlier));
-            }
-            Report::UserPromptSubmit { prompt } => self.prompt(at, prompt),
-            Report::MessageDisplay {
-                turn_id,
-                message_id,
-                index,
-                r#final,
-                delta,
+            Report::Opened { earlier } => self.say(at, Said::Open(earlier)),
+            Report::Prompt { text, turn } => self.prompt(at, text, turn),
+            Report::Words {
+                turn,
+                message,
+                number,
+                place,
+                text,
             } => {
-                let turn = self.turn_named(at, turn_id, &delta);
-                let place = if r#final {
-                    PartPlace::Last
-                } else {
-                    PartPlace::Within
-                };
-                if let Some(turn) = turn {
-                    let part = Part {
-                        number: index,
-                        place,
-                    };
+                if let Some(turn) = self.turn_named(at, turn, &text) {
                     let words = Said::Words {
-                        of: ItemKey::new(message_id),
+                        of: ItemKey::new(message),
                         turn,
-                        part,
-                        text: delta,
+                        part: Part { number, place },
+                        text,
                     };
                     self.say(at, words);
                 }
             }
-            Report::PreToolUse(tool) => self.tool(at, tool, StepState::Runs),
-            Report::PostToolUse(tool) => self.tool(at, tool, StepState::Done),
-            Report::PostToolUseFailure(tool) => {
-                let state = match tool.is_interrupt {
-                    Some(true) => StepState::Stopped,
-                    _ => StepState::Failed,
-                };
-                self.tool(at, tool, state);
-            }
-            // Claude goes on without it, so its reason stands where that of a failure does.
-            Report::PermissionDenied(mut tool) => {
-                tool.error = tool.reason.take();
-                self.tool(at, tool, StepState::Failed);
-            }
+            Report::CallBegins(tool) => self.tool(at, tool, StepState::Runs),
+            Report::CallEnded(tool, state) => self.tool(at, tool, state),
+            Report::CallRefused(tool) => self.tool(at, tool, StepState::Failed),
             // Its hook came by the other way, as nobody can answer it here.
-            Report::PermissionRequest(request) => {
+            Report::Asks(request) => {
                 let id = key("ask", at);
                 self.ask(at, id, request, Waits::InTheTerminal);
             }
-            Report::Notification { notification_type } => {
-                self.notice(at, notification_type.as_deref());
+            Report::AsksInTheTerminal if self.asks.is_empty() => self.say(at, Said::AsksElsewhere),
+            Report::WaitsForAMessage if self.last_is_open() => {
+                self.rests(at, Ended::NotTold, None, RunsOn::MayBe);
             }
-            Report::Stop {
-                last_assistant_message,
-                background_tasks,
-            } => {
-                let left_running = left_running(background_tasks.as_deref());
-                self.stop(at, Ended::Whole, last_assistant_message, left_running);
-            }
-            Report::StopFailure { error } => {
-                let by = error.as_deref().map_or(FailedBy::Unknown, failed_by);
-                self.stop(at, Ended::Failed { by }, None, RunsOn::MayBe);
-            }
-            Report::Interrupt {} => self.interrupt(at),
-            Report::SessionEnd {} => self.gone(at),
+            Report::AsksInTheTerminal | Report::WaitsForAMessage | Report::Another => {}
+            Report::Rests {
+                how,
+                last,
+                left_running,
+            } => self.stop(at, how, last, left_running),
+            Report::CallOver {
+                id,
+                state,
+                returned,
+            } => self.call_over(at, &ItemKey::new(id), state, returned),
+            Report::TurnOver { turn, how } => self.turn_over(at, turn.as_ref(), how),
+            Report::Interrupted => self.interrupt(at, self.run.program.leaves_commands_at_a_stop()),
+            Report::Ends => self.gone(at),
         }
     }
 
@@ -268,6 +269,7 @@ impl Runner {
         self.gone_at = Some(at);
         self.queued.clear();
         self.steps.clear();
+        self.end_of_those_left(at);
         self.withdraw(|_| true);
         if let Some(turn) = self.turns.back_mut().filter(|turn| turn.over.is_none()) {
             turn.over = Some(Over { at, reads: None });
@@ -276,27 +278,98 @@ impl Runner {
         self.stands = Stands::Gone;
     }
 
+    /// The program ended in the middle of its turn.
+    pub(super) fn cut_off(&mut self, at: SaidAt) {
+        if self.last_is_open() {
+            self.queued.clear();
+            self.interrupt(at, false);
+        }
+    }
+
+    /// By the program's own file, which may say it before the hook does or long after.
+    fn turn_over(&mut self, at: SaidAt, named: Option<&String>, how: Ended) {
+        let is_it = |turn: &OwnTurn| {
+            turn.over.is_none()
+                && turn.began <= at
+                && (turn.named.is_none() || named.is_none() || turn.named.as_ref() == named)
+        };
+        if !self.turns.back().is_some_and(is_it) {
+            return;
+        }
+        if how == Ended::Stopped {
+            self.interrupt(at, self.run.program.leaves_commands_at_a_stop());
+        } else {
+            self.stop(at, how, None, None);
+        }
+    }
+
+    fn call_over(&mut self, at: SaidAt, id: &ItemKey, state: StepState, returned: Option<String>) {
+        if let Some(place) = self.run_on.iter().position(|left| left.id == *id) {
+            let left = self.run_on.remove(place);
+            let state = state.after_a_stop(left.is_stopped);
+            return self.say_the_end(at, left.id, left.turn, state, returned);
+        }
+        let open = self.steps.iter().find(|step| step.id == *id);
+        let Some((tool, agent)) = open.map(|step| (step.tool.clone(), step.agent.clone())) else {
+            return;
+        };
+        self.asks_answered_there(at, id, &tool, agent.as_deref(), state);
+        if agent.is_none() {
+            self.step_ended = self.step_ended.max(Some(at));
+        }
+        self.step_ends(at, id, state, returned);
+    }
+
     fn step_over(&mut self, at: SaidAt, id: &ItemKey, state: StepState) {
+        self.step_ends(at, id, state, None);
+    }
+
+    fn step_ends(&mut self, at: SaidAt, id: &ItemKey, state: StepState, returned: Option<String>) {
         if let Some(place) = self.steps.iter().position(|step| step.id == *id) {
             let OpenStep { id: of, turn, .. } = self.steps.remove(place);
-            self.say(
-                at,
-                Said::Step {
-                    of,
-                    turn,
-                    what: None,
-                    state,
-                    detail: StepDetail::default(),
-                },
-            );
+            self.say_the_end(at, of, turn, state, returned);
         }
+    }
+
+    fn say_the_end(
+        &mut self,
+        at: SaidAt,
+        of: ItemKey,
+        turn: ItemKey,
+        state: StepState,
+        returned: Option<String>,
+    ) {
+        let detail = StepDetail {
+            given: None,
+            returned,
+        };
+        let end = Said::Step {
+            of,
+            turn,
+            what: None,
+            state,
+            detail,
+        };
+        self.say(at, end);
+    }
+
+    /// What goes on after its turn ends with the program.
+    fn end_of_those_left(&mut self, at: SaidAt) {
+        for left in std::mem::take(&mut self.run_on) {
+            self.say_the_end(at, left.id, left.turn, StepState::Stopped, None);
+        }
+    }
+
+    /// Whether a call goes on after its turn, and so may end later, or not before the program does.
+    pub(super) fn has_left_running(&self) -> bool {
+        !self.run_on.is_empty()
     }
 
     fn turn_at(&mut self, at: SaidAt) -> Option<&mut OwnTurn> {
         self.turns.iter_mut().rfind(|turn| turn.began <= at)
     }
 
-    fn last_is_open(&self) -> bool {
+    pub(super) fn last_is_open(&self) -> bool {
         self.turns.back().is_some_and(|turn| turn.over.is_none())
     }
 
@@ -334,11 +407,15 @@ impl Runner {
             written: Written::Elsewhere,
         };
         self.say(at, person);
+        let turn = turn.clone();
+        self.say(at, Said::WaitsSince { turn, since: at });
     }
 
     fn person(&mut self, at: SaidAt, of: ItemKey, turn: Option<ItemKey>, text: String) {
         let is_first = |first: &mut String| first.trim() == text.trim();
-        let own = self.own_words.take_if(|own| own.reads(&text));
+        let own = self
+            .own_words
+            .take_if(|own| own.reads(self.run.program, &text));
         let written = if own.is_some() {
             Written::Here
         } else if self.first_message.take_if(is_first).is_some() {
@@ -348,6 +425,11 @@ impl Runner {
         };
         self.line_is_clear(at);
         let line = of.clone();
+        let since = match written {
+            Written::AtTheStart => self.handed_at,
+            Written::Here | Written::Elsewhere => Some(at),
+        };
+        let waits = turn.clone().zip(since);
         let person = Said::Person {
             of,
             turn,
@@ -355,12 +437,20 @@ impl Runner {
             written,
         };
         self.say(at, person);
+        if let Some((turn, since)) = waits {
+            self.say(at, Said::WaitsSince { turn, since });
+        }
         if let Some(own) = own {
             self.said_back(at, own, line);
         }
     }
 
-    fn prompt(&mut self, at: SaidAt, text: String) {
+    fn prompt(&mut self, at: SaidAt, text: String, named: Option<String>) {
+        let is_late = self.turns.back().is_some_and(|last| last.began > at);
+        if let Some(named) = named.filter(|_| !is_late) {
+            let turn = self.turn_by_its_name(at, named);
+            return self.person(at, key("prompt", at), Some(turn), text);
+        }
         // A turn that began without a message, right after this one was typed.
         let mut turns = self.turns.iter_mut();
         let after = turns.find(|turn| turn.began >= at);
@@ -370,7 +460,6 @@ impl Runner {
         }
         let of = key("prompt", at);
         let step_ended = self.step_ended;
-        let is_late = self.turns.back().is_some_and(|last| last.began > at);
         let turn = match self.turn_at(at) {
             Some(turn) if is_late => turn.key.clone(),
             Some(OwnTurn { over: None, .. }) => {
@@ -396,6 +485,19 @@ impl Runner {
             _ => self.begin(at, None),
         };
         self.person(at, of, Some(turn), text);
+    }
+
+    /// A message that is typed while a turn runs may be of that turn, and its name says so.
+    fn turn_by_its_name(&mut self, at: SaidAt, named: String) -> ItemKey {
+        let mut known = self.turns.iter().rev();
+        if let Some(turn) = known.find(|turn| turn.named.as_ref() == Some(&named)) {
+            return turn.key.clone();
+        }
+        let turn = self.begin(at, None);
+        if let Some(begun) = self.turns.back_mut() {
+            begun.named = Some(named);
+        }
+        turn
     }
 
     /// Those of the queue that `is_taken` picks are of `turn`.
@@ -492,7 +594,7 @@ impl Runner {
     }
 
     fn tool(&mut self, at: SaidAt, tool: ToolCall, state: StepState) {
-        let id = ItemKey::new(tool.tool_use_id);
+        let id = ItemKey::new(tool.id);
         let open = self.steps.iter().find(|step| step.id == id);
         let began_in = open.map(|step| step.turn.clone());
         let turn = match (began_in, &tool.by.agent_id) {
@@ -511,18 +613,15 @@ impl Runner {
         let Some(turn) = turn else {
             return;
         };
-        self.asks_answered_there(at, &id, &tool.tool_name, tool.by.agent_id.as_deref(), state);
-        let what = step(
-            &tool.tool_name,
-            &tool.tool_input,
-            tool.mcp_server.as_ref(),
-            &self.run,
-            helper(&tool.by),
-        );
-        let given = wanted(&tool.tool_name, &tool.tool_input, &self.run.folder);
+        self.asks_answered_there(at, &id, &tool.tool, tool.by.agent_id.as_deref(), state);
+        let by = helper(&tool.by);
+        let what = self
+            .run
+            .step(&tool.tool, &tool.input, tool.is_of_the_run, by);
+        let given = self.run.wanted(&tool.tool, &tool.input);
         let detail = StepDetail {
             given: given.map(Arc::new),
-            returned: tool.error.or_else(|| tool.tool_response.map(returned)),
+            returned: tool.returned,
         };
         self.steps.retain(|step| step.id != id);
         if state == StepState::Runs {
@@ -533,8 +632,9 @@ impl Runner {
                 id: id.clone(),
                 turn: turn.clone(),
                 agent: tool.by.agent_id,
-                tool: tool.tool_name,
-                given: self.hashes.hash_one(&tool.tool_input),
+                tool: tool.tool,
+                is_a_command: what.does == Does::Run,
+                given: self.hashes.hash_one(&tool.input),
             });
         } else if tool.by.agent_id.is_none() {
             self.step_ended = self.step_ended.max(Some(at));
@@ -549,22 +649,14 @@ impl Runner {
         self.say(at, step);
     }
 
-    fn notice(&mut self, at: SaidAt, kind: Option<&str>) {
-        match kind {
-            Some("permission_prompt" | "agent_needs_input" | "elicitation_dialog")
-                if self.asks.is_empty() =>
-            {
-                self.say(at, Said::AsksElsewhere);
-            }
-            // It waits for a message, so its turn ended and nothing told how.
-            kind if is_idle(kind) && self.last_is_open() => {
-                self.rests(at, Ended::NotTold, None, RunsOn::MayBe);
-            }
-            _ => {}
-        }
-    }
-
-    fn stop(&mut self, at: SaidAt, how: Ended, reads: Option<String>, left_running: RunsOn) {
+    fn stop(
+        &mut self,
+        at: SaidAt,
+        how: Ended,
+        reads: Option<String>,
+        left_running: Option<RunsOn>,
+    ) {
+        let left_running = left_running.unwrap_or_else(|| self.left_running());
         let is_known = self.turn_at(at).is_some_and(|turn| match &turn.over {
             None => true,
             Some(over) => at <= over.at,
@@ -574,13 +666,42 @@ impl Runner {
         }
     }
 
-    fn interrupt(&mut self, at: SaidAt) {
-        let open = self.steps.iter().filter(|step| step.agent.is_none());
+    fn left_running(&mut self) -> RunsOn {
+        self.leave_running(false, |_| true)
+    }
+
+    /// Those of the conversation's own open calls that `goes_on` holds for.
+    fn leave_running(&mut self, is_stopped: bool, goes_on: impl Fn(&OpenStep) -> bool) -> RunsOn {
+        let open = self.steps.iter();
+        let open = open.filter(|step| step.agent.is_none() && goes_on(step));
+        self.run_on.extend(open.map(|step| LeftRunning {
+            id: step.id.clone(),
+            turn: step.turn.clone(),
+            is_stopped,
+        }));
+        let too_many = self.run_on.len().saturating_sub(MOST_STEPS);
+        self.run_on.drain(..too_many);
+        if self.run_on.is_empty() {
+            RunsOn::Nothing
+        } else {
+            RunsOn::MayBe
+        }
+    }
+
+    fn interrupt(&mut self, at: SaidAt, leaves_commands: bool) {
+        let goes_on = |step: &OpenStep| leaves_commands && step.is_a_command;
+        let open = self.steps.iter();
+        let open = open.filter(|step| step.agent.is_none() && !goes_on(step));
         let stopped: Vec<ItemKey> = open.map(|step| step.id.clone()).collect();
         for id in stopped {
             self.step_over(at, &id, StepState::Stopped);
         }
-        self.rests(at, Ended::Stopped, None, RunsOn::Nothing);
+        let left_running = if leaves_commands {
+            self.leave_running(true, goes_on)
+        } else {
+            RunsOn::Nothing
+        };
+        self.rests(at, Ended::Stopped, None, left_running);
     }
 
     fn rests(&mut self, at: SaidAt, how: Ended, reads: Option<String>, left_running: RunsOn) {
@@ -631,22 +752,6 @@ impl Runner {
 
 fn key(of: &str, at: SaidAt) -> ItemKey {
     ItemKey::new(format!("{of}-{}", at.as_epoch_micros()))
-}
-
-fn failed_by(error: &str) -> FailedBy {
-    match error {
-        "rate_limit" => FailedBy::RateLimit,
-        "authentication_failed" => FailedBy::SignIn,
-        "oauth_org_not_allowed" => FailedBy::NotAllowed,
-        "account_on_hold" => FailedBy::AccountOnHold,
-        "billing_error" => FailedBy::Billing,
-        "invalid_request" => FailedBy::Request,
-        "model_not_found" => FailedBy::NoSuchModel,
-        "server_error" => FailedBy::Server,
-        "max_output_tokens" => FailedBy::TooLong,
-        "cloud_credential_error" => FailedBy::CloudSignIn,
-        _ => FailedBy::Unknown,
-    }
 }
 
 #[cfg(test)]

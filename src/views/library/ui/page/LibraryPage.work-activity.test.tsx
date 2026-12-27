@@ -91,13 +91,13 @@ describe('Library live work activity', () => {
     press(screen.getByTestId('acp-permission-reject'));
     await waitFor(() => expect(page.bridge.agent.phase).toBe('rejected'));
     page.bridge.agent.finish();
-    await waitFor(() => expect(screen.getByTestId('library-writing-title')).toHaveTextContent('Cut off before the first page'));
+    await waitFor(() => expect(screen.getByTestId('library-writing-title')).toHaveTextContent('No wiki page was written'));
     await rowIs('unwritten');
     press(screen.getByRole('button', { name: 'Close conversation' }));
     press(screen.queryByTestId('library-place-wiki') ?? screen.getByTestId('library-sources-back'));
     press(screen.queryByTestId('library-place-sources') ?? await screen.findByTestId('library-open-sources'));
-    await waitFor(() => expect(current()).toHaveAttribute('data-work-kind', 'error'));
-    expect(page.bridge.writes).toEqual([]);
+    expect(page.bridge.writes.map(({ path }) => path).filter((path) => path !== 'wiki/_log.md')).toEqual([]);
+    expect(page.bridge.text('wiki/_log.md') ?? '').not.toContain('(new)');
     expect(await recent()).not.toContain('Wiki page changed');
     expect(current()).toHaveAttribute('data-work-phase', 'complete');
   });

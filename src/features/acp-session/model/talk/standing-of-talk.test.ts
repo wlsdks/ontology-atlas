@@ -32,7 +32,8 @@ it.each<[FailedBy, string]>([
 
 it('shows the terminal for what only it can ask', () => {
   expect(needsTerminalOf(talkOf({ hears: 'not-yet' }), false)).toBeNull();
-  expect(needsTerminalOf(talkOf({ hears: 'not-yet' }), true)).toBe('first');
+  expect(needsTerminalOf(talkOf({ hears: 'not-yet' }), true)).toBe('unheard');
+  expect(needsTerminalOf(talkOf({ hears: 'not-yet', asksFirst: 'trusts-the-folder' }), false), 'known at once').toBe('trusts-the-folder');
   expect(needsTerminalOf(talkOf({ hears: 'unreadable' }), false)).toBe('unread');
   expect(needsTerminalOf(talkOf({ stands: 'asks-elsewhere' }), false)).toBe('asks');
   expect(needsTerminalOf(talkOf({ stands: 'works' }), true)).toBeNull();

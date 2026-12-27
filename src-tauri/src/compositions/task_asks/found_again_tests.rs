@@ -8,7 +8,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use agent_talk::TurnLimit;
+use agent_talk::{FirstQuestion, TurnLimit};
 use atlas_contract::{Budget, Fetches};
 use serde_json::{Value, json};
 use turn_engine::{LineBody, TalkStanding, TalkView};
@@ -21,11 +21,11 @@ use super::tests::panel::PanelDesk;
 use super::tests::{act, until};
 
 impl PanelDesk {
-    fn of(&self, fix: Option<&str>) -> Value {
+    pub(super) fn of(&self, fix: Option<&str>) -> Value {
         json!({ "folder": self.vault(), "fix": fix })
     }
 
-    fn list(&self, of: &Value) -> Vec<Value> {
+    pub(super) fn list(&self, of: &Value) -> Vec<Value> {
         let of = serde_json::from_value(of.clone()).unwrap();
         let budget = Budget::of(std::time::Duration::from_secs(5));
         let told = Fetches::<PanelTalks>::fetch(&self.reads, of, &budget).unwrap();
@@ -34,7 +34,7 @@ impl PanelDesk {
         told["talks"].as_array().unwrap().clone()
     }
 
-    fn shows(&self, of: &Value, id: &Value) -> Option<Value> {
+    pub(super) fn shows(&self, of: &Value, id: &Value) -> Option<Value> {
         let panel = json!({ "kind": "of-the-folder" });
         Some(self.shows_in(&panel, of, id)?["terminal"].clone())
     }
@@ -48,7 +48,7 @@ impl PanelDesk {
     }
 
     /// Opened, answered, and at rest long enough for its line to stand.
-    fn said(&self, asked: &Value) -> Value {
+    pub(super) fn said(&self, asked: &Value) -> Value {
         let terminal = self.opens(asked).unwrap()["terminal"].clone();
         self.waits("an answer", &terminal, |view| {
             view.stands == TalkStanding::Answered
@@ -99,8 +99,8 @@ fn a_conversation_is_found_again_after_atlas_was_closed_and_goes_on_with_its_wor
     assert_eq!(one["words"], "Fix the login");
     assert_eq!(one["keepsAsking"], true);
     assert_eq!(
-        (&one["terminal"], &one["goesOn"]),
-        (&Value::Null, &json!("may-go-on"))
+        (&one["terminal"], &one["runs"], &one["goesOn"]),
+        (&Value::Null, &json!(false), &json!("may-go-on"))
     );
 
     let held = desk.shows(&of, &one["id"]).unwrap();
@@ -112,6 +112,7 @@ fn a_conversation_is_found_again_after_atlas_was_closed_and_goes_on_with_its_wor
     let before = desk.view(&held, words);
     assert_eq!(before.len(), 2);
     assert_eq!(before[1], "answer 0");
+    assert_eq!(desk.list(&of)[0]["runs"], false, "it is held and only read");
     assert!(desk.is_empty_of_agents(), "a look starts nothing");
 
     let now = desk.said(&desk.going_on(&first));
@@ -125,6 +126,46 @@ fn a_conversation_is_found_again_after_atlas_was_closed_and_goes_on_with_its_wor
     let after = desk.view(&now, words);
     assert_eq!(after[..2], before);
     assert_eq!(after[2..], ["two", "answer 1"]);
+    assert_eq!(desk.list(&of).len(), 1, "it is the same one");
+}
+
+#[test]
+fn a_turn_that_atlas_was_closed_in_is_found_cut_off_with_all_that_was_said() {
+    let mut desk = PanelDesk::new();
+    let first = desk.new_talk();
+    let terminal = desk.said(&first);
+    desk.reports(
+        0,
+        &[json!({ "hook_event_name": "UserPromptSubmit", "prompt": "tidy" })],
+    );
+    desk.waits("the turn", &terminal, |view| {
+        view.stands == TalkStanding::Works
+    });
+    let begun = json!({
+        "type": "assistant", "uuid": "w-9", "parentUuid": "w-2", "isSidechain": false,
+        "timestamp": "2026-12-26T01:00:01.000Z", "sessionId": desk.kept_file().file_stem().unwrap().to_str(),
+        "message": { "role": "assistant", "stop_reason": "tool_use",
+            "content": [{ "type": "text", "text": "I begin" }] },
+    });
+    let mut kept = fs::read_to_string(desk.kept_file()).unwrap();
+    kept.push_str(&format!("{begun}\n"));
+    fs::write(desk.kept_file(), kept).unwrap();
+    desk.starts_again();
+
+    let of = desk.of(None);
+    let held = desk.shows(&of, &first["id"]).unwrap();
+    let all = ["one", "answer 0", "tidy", "I begin"];
+    assert_eq!(desk.view(&held, words), all);
+    let ended = desk.view(&held, |view| {
+        let ends = view.turns.iter().map(|turn| turn.ended);
+        ends.collect::<Vec<_>>()
+    });
+    assert_eq!(serde_json::to_value(ended).unwrap()[1]["kind"], "not-told");
+    assert!(desk.is_empty_of_agents(), "a look starts nothing");
+    let now = desk.said(&desk.going_on(&first));
+    let after = desk.view(&now, words);
+    assert_eq!(after[..4], all);
+    assert_eq!(after[4..], ["two", "answer 1"]);
     assert_eq!(desk.list(&of).len(), 1, "it is the same one");
 }
 
@@ -158,10 +199,16 @@ fn the_list_has_what_runs_now_under_its_terminal_and_the_job_of_each() {
     let mut without_tools = desk.new_talk();
     without_tools["run"] = json!({ "kind": "without-tools" });
     desk.said(&without_tools);
+    let mut of_a_round = desk.new_talk();
+    of_a_round["run"] = json!({ "kind": "of-a-round", "mayChange": "pages" });
+    desk.opens(&of_a_round).unwrap();
     let of = desk.of(None);
     let listed = desk.list(&of);
     assert_eq!(listed.len(), 1, "what no panel shows is on no list");
-    assert_eq!(listed[0]["terminal"], terminal);
+    assert_eq!(
+        (&listed[0]["terminal"], &listed[0]["runs"]),
+        (&terminal, &json!(true))
+    );
     assert_eq!(listed[0]["panel"], of_a_job["panel"]);
     assert_eq!(desk.shows(&of, &of_a_job["id"]), None);
     let shown = desk.shows_in(&of_a_job["panel"], &of, &of_a_job["id"]);
@@ -172,6 +219,53 @@ fn the_list_has_what_runs_now_under_its_terminal_and_the_job_of_each() {
     its_own["panel"] = of_a_job["panel"].clone();
     desk.opens(&its_own).unwrap();
     assert_eq!(desk.shows(&of, &json!(Uuid::nil())), None);
+}
+
+/// The panel ends it there where the person presses Stop.
+#[test]
+fn a_talk_that_ends_at_the_first_question_is_as_it_was_before_it_was_opened() {
+    let desk = PanelDesk::new();
+    let of = desk.of(None);
+    let waits_first = |terminal: &Value| {
+        desk.waits("the first question", terminal, |view| {
+            view.asks_first == Some(FirstQuestion::TrustsTheFolder)
+        });
+    };
+    let ends = |terminal: &Value| {
+        desk.host.end(terminal.as_str().unwrap()).unwrap();
+        desk.waits("its end", terminal, |view| {
+            view.stands == TalkStanding::Ended && view.asks_first.is_none()
+        });
+    };
+    desk.knows_the_folder(false);
+    let never_begun = desk.new_talk();
+    let terminal = desk.opens(&never_begun).unwrap()["terminal"].clone();
+    waits_first(&terminal);
+    assert_eq!(desk.list(&of).len(), 1, "it runs");
+    ends(&terminal);
+    assert_eq!(desk.list(&of), [json!(null); 0]);
+    let refused = desk.opens(&desk.going_on(&never_begun));
+    assert_eq!(refused, Err("talk-open-cannot-go-on".to_owned()));
+
+    desk.knows_the_folder(true);
+    let first = desk.new_talk();
+    desk.said(&first);
+    let before = desk.list(&of);
+    desk.knows_the_folder(false);
+    let terminal = desk.opens(&desk.going_on(&first)).unwrap()["terminal"].clone();
+    waits_first(&terminal);
+    ends(&terminal);
+    let after = desk.list(&of);
+    for field in ["id", "words", "goesOn", "lastAt", "plans"] {
+        assert_eq!(before[0][field], after[0][field], "{field}");
+    }
+    assert_eq!(after[0]["runs"], false);
+    desk.view(&terminal, |view| assert_eq!(view.turns.len(), 1));
+    desk.knows_the_folder(true);
+    let again = desk.opens(&desk.going_on_in(&first, &terminal)).unwrap();
+    desk.waits("the second answer", &again["terminal"], |view| {
+        view.turns.len() == 2 && view.stands == TalkStanding::Answered
+    });
 }
 
 #[test]

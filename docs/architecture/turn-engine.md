@@ -13,21 +13,20 @@ draws it. A *runner* hears the program and says what is so now; one fold, `Talk`
 the conversation; the page draws that and sends what the person decides. Whether a request goes without the person is
 answered by one pure function, the *judge* (`turn-judge`), from the turn's *mandate*: allow, refuse, or ask.
 
-**What runs today.** Work's tasks are such conversations (S49). Every other chat still speaks the agent protocol (ACP)
-from the page (`src/features/acp-session/model/acp-client.ts`) over the pipes of `agent-hosting`, and the built-in
-agent has its own loop (`vault-agent/src/llm/agent_turn`). Both ask the same judge. **ACP leaves Atlas** for every
-program, with nothing of it kept as a fallback (decision `68d29bca`): the engine that spoke it in Rust, never switched on,
-went first, and the page's client goes as the terminal takes its places (S52, S18).
+**What runs today.** Every chat with Claude Code or Codex is such a conversation, a task's (S49) as well as a panel's, a round's
+and a fix's (S52), and the built-in agent has its own loop (`vault-agent/src/llm/agent_turn`). Both ask the same judge. The
+agent protocol (ACP) has left the page (S18, 2026-12-27), with nothing of it kept as a fallback (decision `68d29bca`); what
+Rust still holds of it is called by no screen and goes next.
 Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and-budgets.md).
 
 ## 1. What was wrong on 2026-12-21
 
 | Fault | Evidence | Now |
 |---|---|---|
-| A conversation with an agent program lives in the page | 6,644 lines of TypeScript outside tests hold its protocol, state and rules (N7); Rust holds only the pipes (`acp/session.rs`, N8) | so in every chat but a task's |
-| A page reload loses the conversation | since S02 the reload ends the agents that are idle or waiting, where they ran on before; the conversation itself is still lost | a task's is read again from Rust |
+| A conversation with an agent program lives in the page | 6,644 lines of TypeScript outside tests hold its protocol, state and rules (N7); Rust holds only the pipes (`acp/session.rs`, N8) | Rust holds it; the page reads one stream |
+| A page reload loses the conversation | since S02 the reload ends the agents that are idle or waiting, where they ran on before; the conversation itself is still lost | read again from Rust |
 | Permission is decided in two languages | 1,345 lines under `permissions/` in the page (N7), and 252 lines in `acp/session/permission_verdict.rs` (N8) | the verdict is the judge's (`agent_request_verdict`); a screen's own rule is still the page's |
-| The page composes what the agent receives | `acp_send(line: String)`: VERIFIED `acp/session.rs:798-810` | until S18 |
+| The page composes what the agent receives | `acp_send(line: String)`: VERIFIED `acp/session.rs:798-810` | no page calls it |
 
 What was already right: the API runner's loop reaches everything outside itself through four traits,
 `Outbound`, `Server`, `Gate` and `Sink` (VERIFIED `vault-agent/src/llm/agent_turn/rounds.rs:83-102`), and its
@@ -46,8 +45,8 @@ behaviour is pinned by goldens taken from the TypeScript loop it replaced.
          Said │               │ Order            │                     │
         ┌─────┴───────────────▼──────┐   agent_request_verdict     write_gate
         │ terminal runner            │           │                     │
-        │ hooks in, an answer out    │   the page's ACP client   the built-in
-        └─────┬──────────────────────┘   (until S18)             agent's loop
+        │ hooks in, an answer out    │   a screen's own rule     the built-in
+        └─────┬──────────────────────┘                           agent's loop
               │
      the person's own, unmodified Claude Code
 ```
@@ -96,13 +95,16 @@ conversation is one fold of what runners say. Both sides speak `agent-talk`, a f
 - **A panel's agent follows the person's own settings; Atlas judges a call before it runs.** The hook on `PreToolUse`
   asks `JudgesCalls`, which `task_asks/panel_judge.rs` makes of three parts: the pure ruling (`turn-judge`,
   `talk_call.rs`), the guard of the person's words (`vault-screens`, `agent_write.rs`) and the undo of a turn
-  (`vault-archives`, `turn_keeper.rs`). What nobody limits is left to the agent. Most refusals are told by no hook, so a
-  change is the turn's only where a call that ended made it for certain; `agent-undo`'s `Whose` has a third answer
-  beside that and "somebody else's", and every doubt is that one.
+  (`task_asks/panel_keeps.rs` over `vault-archives`, `turn_keeper.rs`). What nobody limits is left to the agent. A
+  change is the turn's only where a tool's own word or a receipt of Atlas's server names its text before and after;
+  `agent-undo`'s `Whose` has a third answer beside that and "somebody else's", and every doubt is that one. No time
+  decides, and no order of ends: a file is judged once no call that was given it can say more (`undo_store/whose.rs`).
 - **A limit holds before the message it is for is typed** (`talk/desk/limits.rs`). While one holds, a file stands in the
   run's folder and a hook that gets no answer refuses. A message with a limit goes only to an agent that was heard.
 - **An agent that has nothing to do gives its terminal back** (`task_asks/talks/of_panels.rs`). `Talk::is_at_rest` says
   so, and what is not known counts as no. The end and a message exclude each other: one that is being ended takes none.
+  Right before the end the processes under the terminal's shell are looked at (`talk_left_running`): a command that runs
+  keeps the terminal, and so does a listing that fails.
 - **A judge gets the arguments as they were given, or is told that they are cut.** Past 256 KiB they are, and then no rule
   lets the request go.
 - **The right to answer is a value without a copy** (`RightToAnswer`). The first answer takes it, whether it came from the
@@ -113,8 +115,8 @@ conversation is one fold of what runners say. Both sides speak `agent-talk`, a f
 - **A report carries the time its hook began.** The runner holds one for 50 ms and tells them in the order of those
   times, as two hooks that run at once may connect in either order. One that comes later still is placed by its time.
 - **One owner types for Atlas** (`talk/desk/typing.rs`). It pastes a message only into an input line it sees empty, and
-  presses Enter only where the whole message is seen there, alone. `talk/drawn_line.rs` alone reads what is drawn, and
-  what it does not know it calls not found. The last look and Enter, or the Escape of a stop, share the lock under
+  presses Enter only where the whole message is seen there, alone. The program's own file in
+  `agent-programs` alone reads what is drawn, and what it does not know it calls not found. The last look and Enter, or the Escape of a stop, share the lock under
   which the program's output is read and the person's keys pass, and nothing goes while output waits unread, so only
   what the program had not written yet can come between.
 - **What a program draws can neither fault nor hold Atlas** (`talk/drawn_screen.rs`). The held output is copied under
@@ -143,7 +145,7 @@ signs in, what makes it ask, which mode asks, and whether it tells a change of m
 generated from it, and test T13 fails where another crate names a program for a reason of its own.
 
 **R-TURN-3. The engine composes every line an agent receives.** `acp_send(line)`, by which the page hands Rust text to
-pass on, goes with the page's client (S18).
+pass on, went out of use with the page's client (S18); no screen calls it.
 
 ### 2.3 The mandate and the judge
 
@@ -311,23 +313,17 @@ setting goes on (`end_orphans` in `acp/session/ending.rs`, by the cue `agents_as
 
 A question of a program is a level, not an event: it stays in the conversation until it is answered, whatever the page
 does (invariant I16). A task's question stands in its `Talk`, so the panel, the menu bar and *Needs you* draw it from the
-same state after any reload. In the chats that speak ACP the card is the page's and goes with it.
+same state after any reload.
 
 **R-TURN-9. Withdrawn with S16: a card is a level owned by whoever asked, answered through `request_answer`; whichever
 answer arrives first wins, and the second gets `request-not-open`.** That act is gone. For a task the right to answer
 (`RightToAnswer`, 2.2) says the same: the first answer takes it, and the second is told that nothing waits.
 
-**A stop in an ACP chat.** A cancelled turn answers each open permission request with the protocol's own `cancelled`,
-never with a refusal: the protocol asks it of a client that cancels, and a refusal would tell the agent to go on without
-that step. `session/cancel` goes first, then the answers: `cancelled` alone does not stop a turn (2.6). The agent can take
-its question back (`$/cancel_request`), after the turn's own answer too; the card closes and says so.
-
 ### 2.5 After an interruption
 
 If the app process stops under a turn, the turn ends as *interrupted*. What happens next is owned by
 [processes.md](processes.md) (what a keeper held) and [state-and-recovery.md](state-and-recovery.md)
-(what Atlas says). History comes from the agent: an ACP chat loads the session again (VERIFIED `acp-client.ts:366-368`,
-`connection/open-session.ts:113`), and a continued task reads the program's own conversation file (S50).
+(what Atlas says). History comes from the agent: a continued conversation reads the program's own file of it (S50).
 **R-TURN-10. A request the agent made before the interruption is answered "interrupted" unless
 its act is proven not to have started; it is never run a second time.** The program neither asks it
 again nor ends its call (2.6).
@@ -337,7 +333,7 @@ again nor ends its call (2.6).
 Measured 2026-12-24 with `claude-agent-acp` 0.119.2, the version Atlas pins, once each on one Mac.
 The recordings that a test still reads are in `tests/fixtures/agent-protocol/programs/`; the others named here are in Git at
 `d3288a883f`, under `src-tauri/crates/turn-engine/tests/goldens/programs/`. Codex has its own table below. This section
-holds for the chats that speak ACP, and goes with them; what it says of the programs themselves, their modes and what they
+was measured over the protocol, which no chat speaks now; what it says of the programs themselves, their modes and what they
 keep of an allow, holds in a terminal too.
 
 | What it does | So | Recording |
@@ -432,11 +428,12 @@ maintainers' account; the recordings here loaded only conversations in `default`
 | Part | Goes |
 |---|---|
 | the engine that spoke ACP in Rust: the crate `agent-protocol`, the client, the actor and the first fold of `turn-engine`, `acp/conversations` of `agent-hosting`, the page's `held/` | gone on 2026-12-26 |
-| the page's client: `acp-client.ts`, `use-acp-session.ts`, `session-updates/`, `connection/`, `permissions/`, `turns/`, and the commands `acp_start`, `acp_send`, `acp_stop` | S18 |
+| the page's client: `acp-client.ts`, `use-acp-session.ts`, `session-updates/` but the rows a talk draws, `connection/` and what only they used of `permissions/` and `turns/` | gone on 2026-12-27 |
+| the commands `acp_start`, `acp_send`, `acp_stop` | S18, in Rust; no screen calls them |
 | the adapters of the programs, their download and the registry that names them | S52, S18 |
 
 The chat panel stays as it looks: `src/widgets/acp-chat-panel/` takes its conversation through one prop, `useSession`
-(`UseSession` of `src/features/acp-session`), so the terminal's conversation is the next hook of that type. Stay too, because
+(`UseSession` of `src/features/acp-session`), which the terminal's conversation fills. Stay too, because
 they are drawing and choice of words: `map-presentation/`, `session-choices/`, `chat-suggestions/` and the view parts of
 `analysis-capture/`.
 

@@ -1,3 +1,4 @@
+import type { FirstWordsContent } from '@/shared/ui/agent-dock/first-words';
 import type { ReactNode } from 'react';
 import type { useTranslations } from 'use-intl';
 
@@ -7,11 +8,11 @@ import type { AgentDockHost } from '@/shared/ui/agent-dock/agent-connection-iden
 import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 
 import type { SelectedConcept } from '@/shared/lib/agent-request/selected-concept';
+import type { FilesUndone } from '@/shared/lib/agent-undo';
 import type { SeatedRequest } from '@/shared/lib/agent-chat/message-box';
 import type { DraftStore } from '@/shared/lib/agent-chat/use-message-box';
 
 import type {
-  AcpAutoDecision,
   AcpEvent,
   AcpMapIntent,
   AcpPresentationIntent,
@@ -20,12 +21,12 @@ import type {
   AcpTurnStart,
   AcpTurnToolActivity,
   ChatSuggestion,
+  HeldSession,
   InvestigationSendGuard,
   KnownRelations,
   TaskBaselineCaptureResult,
-  useAcpSession,
+  UseAcpSessionOptions,
 } from '@/features/acp-session';
-import type { WikiTemplateProblem } from '@/features/library';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 
 import type { ToolLabel } from '@/features/acp-session';
@@ -35,7 +36,7 @@ import type { AcpTurnEnd } from './turn/use-turn-end';
 
 export type ChatT = ReturnType<typeof useTranslations<'acpChat'>>;
 
-export type SessionState = ReturnType<typeof useAcpSession>;
+export type SessionState = HeldSession;
 
 export type FooterStatus = Exclude<SessionState['status'], 'idle'> | 'stopped' | 'awaiting' | 'asked';
 
@@ -96,6 +97,8 @@ export interface HeldRequest {
   lead: string;
   /** The app's request it was written from; null for the person's own words. */
   request: SeatedRequest | null;
+  /** The files its text tells the agent of as undone. */
+  undone?: FilesUndone | null;
   runtimeId: string;
   vaultRoot: string | null;
 }
@@ -122,16 +125,15 @@ export interface NoticeActions {
   openPage: (path: string) => void;
 }
 
-/**
- * What a permission card knows of the page an agent wants to write: its check is still running, it
- * was checked, or no check could be had. The card holds its Allow only while one is running.
- */
-export type WriteCheck =
-  | { state: 'checking' }
-  | { state: 'checked'; ok: boolean; problems: ReadonlyArray<WikiTemplateProblem> }
-  | { state: 'unchecked' };
-
 export type AcpSessionTold = Pick<SessionState, 'status' | 'events' | 'pending' | 'sessionId' | 'error'>;
+
+/** What only the app's one talk has: it stands open with no agent started, until the person goes into it. */
+export interface FolderTalk {
+  isAsleep: boolean;
+  /** The person went in, by the message box or a first question. */
+  enter: () => void;
+  words: FirstWordsContent;
+}
 
 export interface AcpChatPanelProps {
   runtimeId: string;
@@ -142,8 +144,10 @@ export interface AcpChatPanelProps {
    * the app. It is data, not a callback: a parked panel keeps the door of the screen it left.
    */
   askDoor?: AppAddress;
+  /** The screen the running answer was sent from, where that is not the one that seats the conversation. */
+  sentFrom?: AppAddress;
   mcpServers?: unknown[];
-  /** False renders the scaffold without starting the ACP process. */
+  /** False renders the scaffold without starting the program. */
   sessionEnabled?: boolean;
   /**
    * True reopens the folder's latest conversation instead of a blank one. Required, so a new
@@ -157,8 +161,6 @@ export interface AcpChatPanelProps {
    * With `resumeLatest` false: this conversation or a blank one that says so, never another.
    */
   resumeFirst?: { readonly sessionId: string } | null;
-  /** Its conversations are about one matter of their own: no panel that reopens the folder's latest takes one. */
-  standsApart?: boolean;
   /** Names that matter for as long as the folder has it: its conversation is found again by this after Atlas was closed. */
   job?: string | null;
   putAway?: boolean;
@@ -185,23 +187,6 @@ export interface AcpChatPanelProps {
   draftStore?: DraftStore;
   /** The host's other chat is open over that box: this panel takes no request, writes nothing in it, and reads it again after. */
   isBoxElsewhere?: boolean;
-  /** Checks a file write before the person decides; null for a request no check will ever come for. */
-  judgeWrite?: (request: {
-    requestId?: string | number | null;
-    sessionId?: string | null;
-    filePath: string | null;
-    statedPaths?: readonly string[];
-    rawInput: Record<string, unknown>;
-    toolKind: string | null;
-  }) => WriteCheck | null;
-  /** Answers a file permission itself, reading what it needs at the request; a rejection is an answer too. */
-  autoDecide?: (request: {
-    filePath: string | null;
-    statedPaths?: readonly string[];
-    rawInput: Record<string, unknown>;
-    toolKind: string | null;
-    toolName: string | null;
-  }) => AcpAutoDecision | Promise<AcpAutoDecision>;
   suggestions?: readonly ChatSuggestion[];
   onSuggestionAction?: (suggestion: ChatSuggestion) => boolean;
   knownSlugs?: ReadonlySet<string>;
@@ -225,6 +210,9 @@ export interface AcpChatPanelProps {
   /** The caller holds this in a ref: rendering on every hover turns a large graph sticky. */
   onHoverSlug?: (slug: string | null) => void;
   onTurnActivityChange?: (activity: AcpTurnActivity | null) => void;
+  folderTalk?: FolderTalk | null;
+  /** It stands under the title of the app's talk, whose head it then draws. */
+  isInAppTalk?: boolean;
   /** Who stands for the panel in its header, on a screen where the panel folds into it. */
   dockHost?: AgentDockHost | null;
   /** The session as it stands on every change, for a host that follows the calls themselves; null once the panel is gone. */
@@ -256,7 +244,7 @@ export interface AcpChatPanelProps {
   /** Its writes ask in every turn; see the session's option of that name, as for the two below. */
   asksEachWrite?: boolean;
   turnAsksEachWrite?: (turn: AcpTurnStart) => boolean;
-  isOutsidePlace?: Parameters<typeof useAcpSession>[0]['isOutsidePlace'];
+  isOutsidePlace?: UseAcpSessionOptions['isOutsidePlace'];
   /**
    * Another conversation holds this folder: this one starts no agent, resumes and sends nothing, and
    * offers that one's Stop until it lets go. What the person sends here waits until then.
@@ -271,7 +259,7 @@ export interface AcpChatPanelProps {
   onBusyChange?: (busy: boolean, readOnly: boolean, outlives: boolean, stop: (() => void) | null, waiting: boolean, stopping: boolean) => void;
   /**
    * The workarounds fix this conversation works on: `vaultRoot` is then the fix's worktree or its
-   * base, and the session starts with `fixId` (`useAcpSession`).
+   * base, and the session starts with `fixId`.
    */
   fixId?: string | null;
   /** Each turn's end and what the agent wrote in it; a parked panel still tells it. */

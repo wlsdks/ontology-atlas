@@ -96,12 +96,9 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
 });
 
 /** The installed app's command channel: off unless a test stands in the app. */
-const native = vi.hoisted(() => ({ on: false, setupPlan: null as unknown, calls: [] as string[] }));
+const native = vi.hoisted(() => ({ on: false }));
 vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({
-  nativeInvoke: () => (native.on ? vi.fn(async (command: string) => {
-    native.calls.push(command);
-    return command === 'acp_setup_plan' ? native.setupPlan : null;
-  }) : null),
+  nativeInvoke: () => (native.on ? vi.fn(async () => null) : null),
 }));
 
 /** The maps whose code the app's server reads, each with the project the person opened. */
@@ -113,22 +110,6 @@ vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', async (importOrig
     return { projectRoot, code: projectRoot ? 'connected' : codeReach.otherwise, finalizedAt: codeReach.finalizedAt };
   },
 }));
-
-/** Rust's plan for a Mac with neither Node.js nor Claude Code. */
-const FROM_NOTHING = {
-  runtimeId: 'claude-acp',
-  facts: { program: false, runtime: 'missing', signIn: 'signed-out', atlasInstalled: false, removes: { program: false, node: false, signIn: 'none' }, pastChats: false },
-  steps: [
-    { kind: 'node', version: 'v24.22.1', size: { download: 53_062_778, disk: 209_072_128 }, commands: ['download https://nodejs.org/dist/v24.22.1/node-v24.22.1-darwin-arm64.tar.gz /app/runtimes/node/node.tar.gz'] },
-    { kind: 'cli', version: '2.1.237', size: { download: 90_236_363, disk: 317_283_538 }, commands: ['/app/npm install --prefix /app/managed-node --global @anthropic-ai/claude-code@2.1.237'] },
-    { kind: 'sign-in', version: null, size: null, commands: ['CLAUDE_CONFIG_DIR=/app/agent-config/claude-acp /app/claude auth login --claudeai'] },
-  ],
-  downloadBytes: 143_299_141,
-  diskBytes: 669_655_007,
-  running: false,
-  signingIn: false,
-  lastFailure: null,
-};
 
 /** Whether the folder's audit log exists yet; a fresh folder has none. */
 const logFile = vi.hoisted(() => ({ exists: true }));
@@ -142,7 +123,6 @@ import { runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
 import { conversations } from '../model/conversation-store';
 import { AGENTS_PAGE_SELECTION_KEY } from '@/shared/lib/agent-chat/agents-page-selection';
 import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
-import { onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { readArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { useDirectConnections } from '@/shared/lib/llm-connection/use-direct-connections';
@@ -166,8 +146,9 @@ beforeEach(() => {
   navigation.pushed.length = 0;
   detection.list = null;
   native.on = false;
-  native.setupPlan = null;
-  native.calls.length = 0;
+  secrets.stored = true;
+  codeReach.connected.clear();
+  codeReach.otherwise = 'none';
   logFile.exists = true;
   codeReach.finalizedAt = null;
 });
@@ -246,6 +227,20 @@ describe('VaultAgentPanel', () => {
     renderPanel({ vaultPath: null });
     expect(screen.getByTestId('vault-agent-notice')).toBeInTheDocument();
     expect(screen.queryByTestId('vault-agent-input')).not.toBeInTheDocument();
+  });
+
+  it('says the first words while nobody answers, and shows who could once the person goes in', () => {
+    const enter = vi.fn();
+    const words = { title: '모루가 이 폴더를 읽고 답하거나 고쳐요', more: null, questions: ['이 폴더에 무엇이 들어 있는지 알려 줘'] };
+    const panel = (hasEntered: boolean) => panelElement({ provider: null, takesFocusOnOpen: false, folderTalk: { words, enter, hasEntered, isLooking: false } });
+    const { rerender } = render(panel(false));
+    expect(screen.queryByTestId('agent-choose-connection')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '폴더 대화' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: words.questions[0]! }));
+    expect(screen.getByTestId('vault-agent-input')).toHaveValue(words.questions[0]);
+    expect(enter).toHaveBeenCalled();
+    rerender(panel(true));
+    expect(screen.queryByTestId('talk-first-words')).not.toBeInTheDocument();
   });
 
   it('when only the path is restored and there is no manifest, it does not open a hidden folder agent on the sample map', async () => {
@@ -411,31 +406,21 @@ describe('VaultAgentPanel', () => {
     expect(screen.getByTestId('vault-agent-panel').style.width).toBe('0px');
   });
 
-  it('with nothing connected it offers Claude set up by Atlas first, and folds the other ways under it', async () => {
+  it("with nothing connected it offers the person's own Claude Code first, and folds the other ways under it", async () => {
     secrets.stored = false;
-    native.on = true;
-    native.setupPlan = FROM_NOTHING;
     renderPanel();
-    const card = await screen.findByTestId('agent-setup-card');
-    await waitFor(() => expect(card).toHaveAttribute('data-setup-phase', 'offer'));
-    expect(within(card).getByTestId('agent-setup-account')).toHaveTextContent(messages.agentSetup.card.account);
-    expect(within(card).getByTestId('agent-setup-action')).toHaveTextContent(messages.agentSetup.card.setUp);
+    const claude = await screen.findByTestId('vault-agent-claude-in-terminal');
     expect(screen.getByTestId('agent-connection-identity')).toHaveAttribute('data-connection-kind', 'none');
     expect(screen.queryByTestId('vault-agent-open-settings')).not.toBeInTheDocument();
-
-    fireEvent.click(within(card).getByTestId('agent-setup-action'));
-    const sheet = await screen.findByTestId('agent-setup-sheet');
-    expect([...sheet.querySelectorAll('[data-step]')].map((step) => step.getAttribute('data-step'))).toEqual(['node', 'cli', 'sign-in']);
-    fireEvent.click(within(sheet).getByTestId('agent-setup-commands-toggle'));
-    expect(within(sheet).getByTestId('agent-setup-commands')).toHaveTextContent(FROM_NOTHING.steps[1]!.commands[0]!);
-    fireEvent.click(within(sheet).getByTestId('agent-setup-cancel'));
+    fireEvent.click(claude);
+    expect(navigation.pushed).toEqual(['/agents/?tab=agents']);
+    expect(readArrivalMemory(AGENTS_PAGE_SELECTION_KEY)).toBe('claude-acp');
 
     fireEvent.click(screen.getByTestId('vault-agent-other-ways'));
     const key = await screen.findByTestId('vault-agent-open-settings');
     expect(key).toHaveAccessibleName(messages.vaultAgentPanel.choose.key);
     fireEvent.click(key);
-    expect(navigation.pushed).toEqual(['/agents/?tab=models']);
-    secrets.stored = true;
+    expect(navigation.pushed.at(-1)).toBe('/agents/?tab=models');
   });
 
   it('with a key the block names the provider without a model and keeps its log one press away', async () => {
@@ -463,54 +448,6 @@ describe('VaultAgentPanel', () => {
     expect(codex).toHaveTextContent(messages.agentSetup.codex.terminal);
     expect(within(codex).queryByRole('button')).toBeNull();
     expect(screen.getByTestId('vault-agent-codex-account')).toHaveTextContent(messages.agentSetup.codex.account);
-    secrets.stored = true;
-  });
-
-  it('with Codex here and no Node.js, opens Codex on the Agents page instead of naming the terminal', async () => {
-    secrets.stored = false;
-    detection.list = [{ id: 'codex-acp', state: 'node-missing' }];
-    renderPanel();
-    fireEvent.click(await screen.findByTestId('vault-agent-other-ways'));
-    const setUp = await screen.findByTestId('vault-agent-codex-set-up');
-    expect(setUp).toHaveTextContent(messages.agentSetup.codex.needsNode);
-    expect(screen.queryByTestId('vault-agent-codex-terminal')).toBeNull();
-    expect(screen.getByTestId('vault-agent-codex-account')).toHaveTextContent(messages.agentSetup.codex.account);
-    fireEvent.click(setUp);
-    expect(navigation.pushed).toEqual(['/agents/?tab=agents']);
-    expect(readArrivalMemory(AGENTS_PAGE_SELECTION_KEY)).toBe('codex-acp');
-    secrets.stored = true;
-  });
-
-  it('offers Open chat when it finds Claude ready, and opens nothing until it is pressed', async () => {
-    secrets.stored = false;
-    native.on = true;
-    native.setupPlan = { ...FROM_NOTHING, facts: { ...FROM_NOTHING.facts, program: true, runtime: true, signIn: 'app' }, steps: [] };
-    const told = vi.fn();
-    const stop = onAcpRuntimesChanged(told);
-    renderPanel();
-    const press = await screen.findByTestId('agent-setup-open-chat');
-    expect(told).not.toHaveBeenCalled();
-    fireEvent.click(press);
-    expect(told).toHaveBeenCalledWith('claude-acp');
-    stop();
-    secrets.stored = true;
-  });
-
-  it('asks nothing about Claude while the dock is shut, and draws no card nobody can see', async () => {
-    secrets.stored = false;
-    native.on = true;
-    native.setupPlan = FROM_NOTHING;
-    const { rerender } = renderPanel({ open: false });
-    await screen.findByTestId('agent-choose-connection');
-    expect(native.calls).not.toContain('acp_setup_plan');
-    expect(screen.queryByTestId('agent-setup-card')).toBeNull();
-
-    rerender(panelElement({ open: true }));
-    await waitFor(() => expect(screen.getByTestId('agent-setup-card')).toHaveAttribute('data-setup-phase', 'offer'));
-    rerender(panelElement({ open: false }));
-    await waitFor(() => expect(screen.queryByTestId('agent-setup-card')).toBeNull());
-    expect(native.calls, 'shutting the dock stops no install').not.toContain('acp_setup_stop');
-    secrets.stored = true;
   });
 
   it('after entering a key and coming back it comes alive without a refresh', async () => {
@@ -565,8 +502,6 @@ describe('VaultAgentPanel', () => {
 
   it('takes a question before anyone can answer it, keeps it for the agent to come, and sends nothing', async () => {
     secrets.stored = false;
-    native.on = true;
-    native.setupPlan = FROM_NOTHING;
     vi.mocked(runAgentTurn).mockClear();
     loadQueueFolder();
     const waiting = () => draftStore.read().box.draft;
@@ -581,7 +516,7 @@ describe('VaultAgentPanel', () => {
     expect(screen.getByTestId('vault-agent-send')).toBeDisabled();
     expect(screen.getByTestId('vault-agent-seat')).toHaveTextContent(messages.vaultAgentPanel.locked.draftWaits);
 
-    const setUp = await screen.findByTestId('agent-setup-action');
+    const setUp = await screen.findByTestId('vault-agent-claude-in-terminal');
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(setUp, 'Enter goes to the press that makes someone ready').toHaveFocus();
     expect(runAgentTurn).not.toHaveBeenCalled();
@@ -589,7 +524,6 @@ describe('VaultAgentPanel', () => {
     expect(box, 'the chip’s sentence is gone, so the person’s own are back').toHaveValue('Which parts of');
     fireEvent.change(box, { target: { value: '' } });
     expect(waiting()).toBe('');
-    secrets.stored = true;
   });
 
   it('the write-consent promise can be read where the user decides whether to entrust a key', async () => {
@@ -601,7 +535,6 @@ describe('VaultAgentPanel', () => {
     expect(await screen.findByTestId('vault-agent-consent-promise')).toHaveTextContent(
       messages.vaultAgentPanel.locked.consentPromise,
     );
-    secrets.stored = true;
   });
 
   it('the scope sheet says that the granted scope includes writing', async () => {

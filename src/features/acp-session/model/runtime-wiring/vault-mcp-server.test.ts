@@ -9,7 +9,6 @@ import {
   vaultAlreadyRegisters,
   vaultMcpServers,
   vaultSelfReadSlot,
-  vaultWriteConsentOn,
 } from './vault-mcp-server';
 
 const BINARY = '/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp';
@@ -143,22 +142,12 @@ describe('vault entries are found by name, since the list is no longer only ours
     expect(hasVaultMcpServer([])).toBe(false);
     expect(hasVaultMcpServer(null)).toBe(false);
   });
-
-  it('reads only the environment of the vault entry for the checkpoint flag, so another config cannot make our sentence true', () => {
-    // The screen says "changes through Atlas tools still stop at the server". A connector
-    // carrying a variable of that name would have made that sentence true for a gate that is
-    // not there.
-    expect(vaultWriteConsentOn([connectorEntry])).toBe(false);
-    expect(vaultWriteConsentOn([vaultEntry])).toBe(true);
-    expect(vaultWriteConsentOn([connectorEntry, vaultEntry])).toBe(true);
-  });
 });
 
 it('binds an explicit connected source without changing the vault or consent boundary',()=>{
  const [server]=vaultMcpServers(launch,VAULT,null,{sourceRoot:'/connected/code',ownsWriteGate:false});
  expect(server.env).toContainEqual({name:'OATLAS_REPO_ROOT',value:'/connected/code'});
  expect(server.env).toContainEqual({name:'OATLAS_VAULT',value:VAULT});
- expect(vaultWriteConsentOn([server])).toBe(true);
 });
 
 it('does not reuse a vault registration whose source root has not been verified for the selected analysis',()=>{
@@ -167,5 +156,4 @@ it('does not reuse a vault registration whose source root has not been verified 
  const [scoped]=vaultMcpServers(launch,VAULT,registration,{sourceRoot:'/connected/code'});
  expect(scoped.name).toBe('atlas-vault');
  expect(scoped.env).toContainEqual({name:'OATLAS_REPO_ROOT',value:'/connected/code'});
- expect(vaultWriteConsentOn([scoped])).toBe(true);
 });

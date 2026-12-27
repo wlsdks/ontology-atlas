@@ -9,6 +9,7 @@ import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { useGitLook } from "@/shared/lib/open-vault/git-look";
 import { PageHeaderBar, TabBar, WaitStage } from "@/shared/ui";
 import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
+import { usePageFolds } from "@/shared/lib/navigation/use-page-folds";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { describeRemoteState, useFollowVaultChanges, type RemoteAction } from "@/widgets/atlas-git-panel";
 import { pushHeldBy, refreshChangedFileCount, RepositoryTab, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, type RepositoryTabHandle } from "@/widgets/git-repository";
@@ -180,6 +181,10 @@ export function GitPage({ search }: { search: GitSearch }) {
     else tell({ tone: "said", place: "bar", text: whyItWaits(waits) });
   };
 
+  /** A narrow title bar has no room for an answer: it goes on the line under the tabs. */
+  const answersOnLine = usePageFolds() || message?.place === "line" || stage === "error";
+  /** Where the open tab puts the press that brings its list. */
+  const [listSeat, setListSeat] = useState<HTMLElement | null>(null);
   const tab: GitTab = reading ? addressed : "repository";
   const unreadableStage = (reason: string | null, retry: () => void) => <Unreadable reason={reason} onRetry={retry} />;
 
@@ -195,6 +200,8 @@ export function GitPage({ search }: { search: GitSearch }) {
         frame="page"
         title={t("title")}
         titleAs={stage === "ready" ? "h1" : "p"}
+        list={stage === "ready" ? <span ref={setListSeat} className="contents" /> : null}
+        hasFoldedActions
         meta={stage === "ready" && status && vaultPath ? <BranchLine status={status} vaultPath={vaultPath} /> : null}
         actions={
           bar ? (
@@ -203,7 +210,8 @@ export function GitPage({ search }: { search: GitSearch }) {
               lastFetchMs={lastFetchMs}
               neverFetched={neverFetched}
               skipsHook={skipsHook}
-              message={message}
+              message={answersOnLine ? null : message}
+              whyItWaits={whyItWaits}
               wordsFor={wordsFor}
               onPress={press}
               connecting={remote.open}
@@ -240,7 +248,7 @@ export function GitPage({ search }: { search: GitSearch }) {
         </div>
       ) : null}
       {turnWait ? <SyncAnswer message={{ tone: "said", place: "line", text: t("turnWait", { behind: turnWait.behind }) }} takesFocus={false} /> : null}
-      {message?.place === "line" || (message && stage === "error") ? <SyncAnswer message={message} takesFocus={pressed} /> : null}
+      {message && answersOnLine ? <SyncAnswer message={message} takesFocus={pressed} /> : null}
       {bar && !bar.presses && remote.open ? (
         <ConnectRemote
           url={remote.url}
@@ -267,9 +275,10 @@ export function GitPage({ search }: { search: GitSearch }) {
               standing={standingOf(state)}
               onWritten={() => void onActedInTab()}
               unreadable={unreadableStage}
+              listSeat={listSeat}
             />
           ) : (
-            <RepositoryTab key={vaultPath} vaultPath={vaultPath} documentNames={documentNames} status={status} ref={repositoryTab} document={askedDocument} onDocumentRead={dropDocument} readBar={readState} onActed={onActedInFiles} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
+            <RepositoryTab key={vaultPath} vaultPath={vaultPath} documentNames={documentNames} status={status} ref={repositoryTab} listSeat={listSeat} document={askedDocument} onDocumentRead={dropDocument} readBar={readState} onActed={onActedInFiles} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
           )}
         </div>
       ) : (

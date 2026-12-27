@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { agentsOf } from '../agent-talks';
 import { seedFirstRunSeen } from '../first-run-seed';
 import { installLibraryWorkHarness, type LibraryWorkHarness } from '../library-work-harness';
 import { openFolderFromFirstRun } from '../open-folder';
@@ -68,12 +69,7 @@ const transcriptBox = (page: Page) =>
   }));
 
 async function untilStreamed(page: Page, emitted: number) {
-  await page.waitForFunction(
-    (count) =>
-      ((window as unknown as { __atlasLibraryWorkHarness?: { streamed(): { emitted: number } } })
-        .__atlasLibraryWorkHarness?.streamed().emitted ?? 0) >= count,
-    emitted,
-  );
+  await expect.poll(() => agentsOf(page).streamed.emitted, { intervals: [20] }).toBeGreaterThanOrEqual(emitted);
 }
 
 async function flickUp(page: Page) {

@@ -46,4 +46,16 @@ describe('prose keeps an emoji of several parts', () => {
     expect(spelledOutInProse('rm\u200Dx 👨\u200D a\u202Eb')).toBe('rm\\u{200d}x 👨\\u{200d} a\\u{202e}b');
     expect(spelledOut('👨\u200D👩')).toBe('👨\\u{200d}👩');
   });
+
+  it('writes out a space that is no plain one in a command, and leaves it in prose', () => {
+    expect(spelledOut('a\u00A0b\u3000c\u202Fd e')).toBe('a\\u{a0}b\\u{3000}c\\u{202f}d e');
+    expect(spelledOutInProse('修正\u3000する\u00A0!')).toBe('修正\u3000する\u00A0!');
+  });
+
+  it('writes out the marks past four on one letter', () => {
+    const letter = (marks: number) => `a${'\u0301'.repeat(marks)}`;
+    expect(spelledOut(`${letter(6)}b`)).toBe(`${letter(4)}\\u{301}\\u{301}b`);
+    expect(spelledOutInProse(`${letter(6)}b`)).toBe(`${letter(4)}\\u{301}\\u{301}b`);
+    expect(spelledOut(letter(4).repeat(2))).toBe(letter(4).repeat(2));
+  });
 });

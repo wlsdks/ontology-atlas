@@ -3,8 +3,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { askServeProgram, documentAnswersIn } from '../../scripts/design/look/source-text-program.mjs';
 import type { ForYouVaultRows } from '../../src/shared/lib/vault-folder/native-vault/tauri-for-you';
 import { A_SECOND_PARAGRAPH, dropQuestion, INTO_THE_COVERS_LIST, INTO_THE_EXCLUDES_LIST, joinQuestion, UNDER_ITS_QUESTION, type AnswerTrial } from './for-you-answer-trials';
-import { CLAUDE_HISTORY } from '../fixtures/acp-session-load';
-import { installLibraryWorkHarness, type LibraryWorkHarness, type LibraryWorkToolCall } from './library-work-harness';
+import type { AgentToolCall } from './agent-talks';
+import { installLibraryWorkHarness, type LibraryWorkHarness } from './library-work-harness';
 import { openFolderFromFirstRun } from './open-folder';
 import { waitForAnimationsDone } from './settle';
 import { END_OF_TEXT } from './system-keys';
@@ -24,7 +24,6 @@ class Documents {
   also: readonly string[] = [];
   private readonly groups: { id: string; turn: number; undone: boolean; undoUnfinished: boolean; mayHoldOthers: boolean; files: { path: string; change: 'modified'; heldBack: null }[] }[] = [];
   private readonly before = new Map<string, { slug: string; text: string }>();
-  private turn = 0;
 
   constructor(trials: readonly AnswerTrial[]) {
     for (const trial of trials) this.texts.set(trial.slug, trial.text);
@@ -32,14 +31,14 @@ class Documents {
   }
 
   /** The agent's write, recorded for undo as the app's store records it. */
-  write(slug: string, change: (text: string) => string): string {
+  write(slug: string, change: (text: string) => string, turn: number): string {
     const text = this.texts.get(slug)!;
     const next = change(text);
     expect(next, 'the write changed nothing').not.toBe(text);
     const id = `group-${this.groups.length + 1}`;
     this.before.set(id, { slug, text });
     this.texts.set(slug, next);
-    this.groups.push({ id, turn: this.turn, undone: false, undoUnfinished: false, mayHoldOthers: false, files: [`${slug}.md`, ...this.also].map((path) => ({ path, change: 'modified', heldBack: null })) });
+    this.groups.push({ id, turn, undone: false, undoUnfinished: false, mayHoldOthers: false, files: [`${slug}.md`, ...this.also].map((path) => ({ path, change: 'modified', heldBack: null })) });
     return next;
   }
 
@@ -63,9 +62,6 @@ class Documents {
       case 'document_answers':
         if (this.unreadable) return { error: 'the document could not be read' };
         return { ok: await documentAnswersIn(Object.fromEntries([...this.texts].map(([slug, text]) => [`${slug}.md`, text])), String(args.slug)) };
-      case 'agent_undo_begin_turn':
-        this.turn += 1;
-        return null;
       case 'agent_undo_changes':
         return { ok: this.changes(args.conversationId) };
       case 'agent_undo_undo': {
@@ -81,7 +77,7 @@ class Documents {
   }
 }
 
-const COMMANDS = ['for_you_rows', 'for_you_row_count', 'document_answers', 'agent_undo_begin_turn', 'agent_undo_changes', 'agent_undo_undo'];
+const COMMANDS = ['for_you_rows', 'for_you_row_count', 'document_answers', 'agent_undo_changes', 'agent_undo_undo'];
 
 async function installDocuments(page: Page, documents: Documents) {
   await page.exposeFunction('__answerDocuments', (command: string, args: Record<string, unknown>) => documents.answer(command, args));
@@ -115,6 +111,8 @@ const stageOf = (page: Page) => page.locator('[data-stage-phase]:not([data-stage
 const field = (page: Page) => stageOf(page).getByTestId('answer-field');
 const turnLine = (page: Page) => stageOf(page).getByTestId('for-you-turn');
 const runCard = (page: Page) => page.locator('[data-testid="work-run-card"][data-state="open"]');
+/** The folder's conversation, in the panel beside the page. */
+const panelTalk = (page: Page) => page.locator('[data-app-talk]').getByTestId('acp-chat-panel').filter({ visible: true });
 const badge = (page: Page) => page.getByTestId('app-nav-rail-badge-forYou');
 
 interface Opened {
@@ -135,7 +133,7 @@ async function openNeedsYou(page: Page, asked: readonly AnswerTrial[] = [LONG, S
   return { harness, documents };
 }
 
-const prompts = async (harness: LibraryWorkHarness, page: Page) => (await harness.snapshot(page)).calls.filter((call) => call.method === 'session/prompt').length;
+const prompts = async (harness: LibraryWorkHarness, page: Page) => (await harness.snapshot(page)).calls.filter((call) => call.method === 'asked').length;
 
 /** Types an answer and sends it with the key, then waits for the agent to have it. */
 async function send(page: Page, { harness }: Opened, trial: AnswerTrial) {
@@ -160,22 +158,20 @@ async function askOnMap(page: Page, { harness }: Opened, text: string) {
   await expect.poll(() => prompts(harness, page)).toBe(before + 1);
 }
 
-/** Claude's two events for an Atlas call as its adapter recorded them, made about one concept write. */
-const [CLAUDE_CALL, CLAUDE_CALL_DONE] = CLAUDE_HISTORY.filter((update) => update.toolCallId === 'toolu_1');
-function conceptWrite(toolCallId: string, rawInput: Record<string, unknown>) {
-  const named = { toolCallId, _meta: { claudeCode: { toolName: 'mcp__atlas-vault__patch_concept' } } };
-  const call = { ...CLAUDE_CALL, ...named, name: 'mcp__atlas-vault__patch_concept', title: 'atlas-vault: patch_concept', rawInput };
-  return [call, { ...CLAUDE_CALL_DONE, ...named }].map((update) => update as unknown as LibraryWorkToolCall);
+/** One concept write through Atlas's tool, as it starts and once it is done. */
+function conceptWrite(toolCallId: string, rawInput: Record<string, unknown>): [AgentToolCall, AgentToolCall] {
+  const call = { toolCallId, title: 'mcp__atlas-vault__patch_concept', kind: 'other', rawInput };
+  return [{ ...call, status: 'pending' }, { ...call, status: 'completed' }];
 }
 
 /** The agent changes the document through Atlas's tool, or does not, and closes with the same words either way. */
 async function finish(page: Page, { harness, documents }: Opened, trial: AnswerTrial, change: ((text: string) => string) | null = trial.write) {
   if (change !== null) {
-    const next = documents.write(trial.slug, change);
+    const next = documents.write(trial.slug, change, harness.agents.turnsKept);
     const [called, done] = conceptWrite(`write-${trial.slug}`, { slug: trial.slug, body: next });
-    await harness.tool(page, called!);
+    await harness.tool(page, called);
     await harness.mutateSource(page, `${trial.slug}.md`, next);
-    await harness.tool(page, done!);
+    await harness.tool(page, done);
   }
   await harness.answer(page, trial.reply);
 }
@@ -228,10 +224,10 @@ test.describe('a question answered where it is read', () => {
     await field(page).fill(LONG.typed);
     const record = stageOf(page).getByTestId('for-you-record');
     await expect(record).toBeDisabled();
-    await expect(record).toHaveAccessibleDescription('A command that the conversation on Map started is still running. You can send when it ends or when you press Stop. Your text stays.');
+    await expect(record).toHaveAccessibleDescription('A command that the conversation on Map started is still running. You can send when it ends or when you press Stop. Your text stays. pnpm dev');
     await field(page).press('ControlOrMeta+Enter');
     expect(await prompts(opened.harness, page), 'only the map asked something').toBe(1);
-    await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
+    await expect(panelTalk(page), 'the conversation stays beside it').toContainText('It is running.');
 
     runs = false;
     await expect(record, 'looked at again while it is read').toBeEnabled({ timeout: 15_000 });
@@ -241,15 +237,14 @@ test.describe('a question answered where it is read', () => {
   });
 
   test("goes once the person has ended, from there, a command the map's agent left", async ({ page }) => {
+    const line = `node src/server.js ${Array.from({ length: 12 }, (_, at) => `--route=/shop/page-${at}`).join(' ')}`;
+    const command = `cd /Users/someone/shop && ${line}`;
     let runs = false;
-    const opened = await openNeedsYou(page, [LONG, SHORT], { leftRunning: () => runs });
+    const opened = await openNeedsYou(page, [LONG, SHORT], { leftRunning: () => runs && command });
     await leave(page);
     await askOnMap(page, opened, 'Start the dev server.');
     runs = true;
-    const line = `node src/server.js ${Array.from({ length: 12 }, (_, at) => `--route=/shop/page-${at}`).join(' ')}`;
-    const command = `cd /Users/someone/shop && ${line}`;
     await opened.harness.tool(page, { toolCallId: 'toolu_1', title: command, kind: 'execute', status: 'completed', rawInput: { command, description: 'Start the shop server', run_in_background: true } });
-    await opened.harness.toldWork(page, { subtype: 'background_tasks_changed', tasks: [{ task_id: 'b1', task_type: 'local_bash', description: 'Start the shop server' }] });
     await opened.harness.answer(page, 'It is running.');
     await expect(page.getByTestId('acp-chat-panel').filter({ visible: true })).toHaveAttribute('data-acp-status', 'ready');
     await page.getByTestId('app-nav-rail-item-forYou').click();
@@ -261,12 +256,24 @@ test.describe('a question answered where it is read', () => {
     const right = async (at: Locator) => { const box = (await at.boundingBox())!; return Math.round(box.x + box.width); };
     expect(await right(field(page)), 'the answer keeps to its half').toBeLessThanOrEqual(await right(stageOf(page).getByTestId('for-you-person')));
     await stageOf(page).getByTestId('for-you-stop-command').click();
+    await expect(named).toHaveCount(0);
+    runs = false;
     const record = stageOf(page).getByTestId('for-you-record');
     await expect(record).toBeEnabled();
     await expect(field(page)).toHaveValue(LONG.typed);
-    await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]'), 'the talk stays without its agent').toHaveCount(1);
+    await expect(panelTalk(page), 'the talk stays without its agent').toContainText('It is running.');
     await record.click();
     await expect.poll(() => prompts(opened.harness, page)).toBe(2);
+    await finish(page, opened, LONG);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+
+    await panelTalk(page).getByRole('textbox').fill('And now?');
+    await panelTalk(page).getByTestId('acp-chat-send').click();
+    await expect.poll(() => prompts(opened.harness, page)).toBe(3);
+    const asked = (await opened.harness.snapshot(page)).calls.filter(({ method }) => method === 'asked').map(({ params }) => (params as { conversation: string }).conversation);
+    expect(asked).toEqual([expect.any(String), expect.any(String), expect.any(String)]);
+    expect(asked[2], 'the talk goes on in its own conversation').toBe(asked[0]);
+    expect(asked[1]).not.toBe(asked[0]);
   });
 
   test('stays for a person who opened the document to check it, with its Undo and out of every count', async ({ page }) => {
@@ -545,7 +552,7 @@ test.describe('a question answered where it is read', () => {
     await expect(stageOf(page)).toContainText('Answer the stopped agent first.');
     await field(page).press('ControlOrMeta+Enter');
     expect(await prompts(opened.harness, page)).toBe(sent);
-    expect((await opened.harness.snapshot(page)).calls.filter((call) => call.method === 'response')).toEqual([]);
+    expect(opened.harness.agents.count('answered')).toBe(0);
     await expect(page.locator('[data-testid="for-you-row"][data-row-kind="ask"]')).toHaveCount(1);
   });
 
@@ -574,7 +581,7 @@ test.describe('a question answered where it is read', () => {
     await expect(field(page)).toHaveValue('No separate judge.\nOne reader is enough.');
     await expect(rowOf(page, LONG)).toHaveAttribute('aria-current', 'true');
     await expect(request).toHaveCount(1);
-    expect((await opened.harness.snapshot(page)).calls.filter((call) => call.method === 'response')).toEqual([]);
+    expect(opened.harness.agents.count('answered')).toBe(0);
   });
 
   test('keeps the words of an answer it could not find while the document is checked', async ({ page }) => {
@@ -637,7 +644,7 @@ test.describe('a question answered where it is read', () => {
   });
 
   test('See the conversation opens it while it is written, once it is, and after an undo', async ({ page }) => {
-    const opened = await openNeedsYou(page, [LONG], { listsConversations: true });
+    const opened = await openNeedsYou(page, [LONG]);
     const chat = page.getByTestId('unknowns-agent-dock').getByTestId('acp-chat-panel');
     const seeIt = async (says: string) => {
       await stageOf(page).getByTestId('for-you-see-conversation').click();
@@ -657,7 +664,7 @@ test.describe('a question answered where it is read', () => {
   });
 
   test("See the conversation opens the answer's own, though a later one was begun on the map", async ({ page }) => {
-    const opened = await openNeedsYou(page, [LONG], { listsConversations: true });
+    const opened = await openNeedsYou(page, [LONG]);
     await send(page, opened, LONG);
     await finish(page, opened, LONG);
     await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
@@ -674,7 +681,7 @@ test.describe('a question answered where it is read', () => {
   });
 
   test('See the conversation leaves while the map works, ends nothing there, and comes back by itself', async ({ page }) => {
-    const opened = await openNeedsYou(page, [LONG], { listsConversations: true });
+    const opened = await openNeedsYou(page, [LONG]);
     await send(page, opened, LONG);
     await finish(page, opened, LONG);
     const link = stageOf(page).getByTestId('for-you-see-conversation');
@@ -687,13 +694,13 @@ test.describe('a question answered where it is read', () => {
 
     await opened.harness.answer(page, 'A day.');
     await expect(link).toBeVisible();
-    expect((await opened.harness.snapshot(page)).calls.filter((call) => call.method === 'session/cancel')).toEqual([]);
+    expect((await opened.harness.snapshot(page)).calls.filter((call) => call.method === 'stopped')).toEqual([]);
     await link.click();
     await expect(page.getByTestId('unknowns-agent-dock').getByTestId('acp-chat-panel')).toContainText(`Edit a concept · ${LONG.slug}`);
   });
 
-  test("See the conversation opens the answer's own, though a later answer went on in another", async ({ page }) => {
-    const opened = await openNeedsYou(page, [LONG, SHORT], { listsConversations: true });
+  test("See the conversation opens the answers' own, and none of the talk in the panel", async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG, SHORT]);
     await send(page, opened, LONG);
     await finish(page, opened, LONG);
     await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
@@ -702,16 +709,17 @@ test.describe('a question answered where it is read', () => {
     await opened.harness.answer(page, 'A day.');
     await expect(page.getByTestId('acp-chat-panel').filter({ visible: true })).toContainText('A day.');
     await page.getByTestId('app-nav-rail-item-forYou').click();
-    // The second answer goes on in the map's conversation, whose panel then stays with no screen.
+    // The panel goes on showing the map's conversation, so the second answer goes on where the first one was given.
     await send(page, opened, SHORT);
     await finish(page, opened, SHORT);
     await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await expect(panelTalk(page), 'nothing in the panel is replaced').toContainText('A day.');
+    await expect(panelTalk(page)).not.toContainText(SHORT.slug);
 
     await rowOf(page, LONG).click();
     await stageOf(page).getByTestId('for-you-see-conversation').click();
     const dock = page.getByTestId('unknowns-agent-dock').getByTestId('acp-chat-panel');
     await expect(dock).toContainText(`Edit a concept · ${LONG.slug}`);
-    await expect(dock).not.toContainText(`Edit a concept · ${SHORT.slug}`);
     await expect(dock).not.toContainText('What is a launch?');
   });
 
@@ -777,7 +785,7 @@ test.describe('an answer, captured', () => {
   ] as const;
   test('a long answer typed, and the conversation opened from its link, in ko at 1440', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    const opened = await openNeedsYou(page, [LONG], { listsConversations: true }, 'ko');
+    const opened = await openNeedsYou(page, [LONG], {}, 'ko');
     await field(page).fill(`${LONG.typed} `.repeat(5));
     await field(page).pressSequentially('마지막 줄이에요.');
     await waitForAnimationsDone(page.locator('body'));

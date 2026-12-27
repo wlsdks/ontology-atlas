@@ -66,6 +66,7 @@ async function openApp(address: string) {
         createRoute({ ...under, path: '/', component: Root }),
         createRoute({ ...under, path: 'agents', component: Agents }),
         createRoute({ ...under, path: 'topology', component: () => <p>Map</p> }),
+        createRoute({ ...under, path: 'work-status', component: () => <p>Work</p> }),
         createRoute({
           ...under,
           path: 'mcp',
@@ -108,6 +109,16 @@ afterEach(() => {
   cleanup();
   clearMocks();
   delete (globalThis as { isTauri?: boolean }).isTauri;
+});
+
+it('goes to an address of the menu bar as a move of its own, so Back leads to the screen left', async () => {
+  const { router, history } = await openApp('/en/topology/?p=concept');
+  waiting = '/work-status/?view=resources';
+  await act(() => emit('install-link-waiting'));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/en/work-status/'));
+  expect(router.state.location.search).toEqual({ view: 'resources' });
+  history.back();
+  await waitFor(() => expect(router.state.location.pathname).toBe('/en/topology/'));
 });
 
 describe('an "Add to Atlas" link over separate screens', () => {

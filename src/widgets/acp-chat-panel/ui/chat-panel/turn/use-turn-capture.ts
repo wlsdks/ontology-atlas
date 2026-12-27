@@ -1,16 +1,21 @@
 import { useCallback, useRef, type RefObject } from 'react';
 
-import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
+import { rememberTool, type AcpEvent, type AcpTurnCompletion, type AcpTurnStart } from '@/features/acp-session';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
+import { openingLedger } from '../../../model/opening-ledger';
+import { useSayNotSent } from '../../../model/say-not-sent';
 import { useMeaningTransitionCapture } from '../../../model/use-meaning-transition-capture';
 import type { MeaningTransitionContext, OpeningRequest } from '../chat-panel-props';
 
 interface TurnCaptureOptions {
   runtimeId: string;
   vaultRoot: string | null;
+  /** The conversation of a fix stands beside those of the folder, and says nothing of which was last. */
+  fixId: string | null;
   sessionEnabled: boolean;
+  putAway: boolean;
   requestScopeKey?: string;
   openingRequest?: OpeningRequest | null;
   meaningTransitionContext?: MeaningTransitionContext;
@@ -25,7 +30,9 @@ interface TurnCaptureOptions {
 export function useTurnCapture({
   runtimeId,
   vaultRoot,
+  fixId,
   sessionEnabled,
+  putAway,
   requestScopeKey,
   openingRequest,
   meaningTransitionContext,
@@ -50,16 +57,22 @@ export function useTurnCapture({
     observedTerminalToolIdsRef.current.add(event.id);
     onTerminalToolObservation?.(event);
   }, [onTerminalToolObservation]);
+  const sayNotSent = useSayNotSent();
+  const live = useLatestRef({ putAway, sayNotSent });
   const captureTurnStart = useCallback((turn: AcpTurnStart) => {
+    if (fixId === null) rememberTool(vaultRoot, runtimeId);
+    const named = openingRequest?.text === turn.text ? openingLedger.nameOf(openingRequest) : turn.text;
     const runCompletion = runTurnStartRef?.current?.(turn) ?? null;
     const completion = onTurnStarted?.(turn) ?? null;
     if (!openingScopeMismatch && openingRequest && !openingRequest.investigation && turn.text === openingRequest.text) onOpeningRequestSent?.(openingRequest.nonce);
     return async (result: AcpTurnCompletion) => {
+      if (live.current.putAway && result.stopReason === 'not_started') live.current.sayNotSent(named);
+      if (live.current.putAway && result.stopReason === 'not_sent') live.current.sayNotSent(named, 'beside');
       // The last tool and turn end can land in one React batch; drain before history is baselined.
       result.events.forEach(emitTerminalTool);
       await Promise.all([completion?.(result), runCompletion?.(result)]);
     };
-  }, [onTurnStarted, openingRequest, openingScopeMismatch, onOpeningRequestSent, emitTerminalTool, runTurnStartRef]);
+  }, [fixId, vaultRoot, runtimeId, onTurnStarted, openingRequest, openingScopeMismatch, onOpeningRequestSent, emitTerminalTool, runTurnStartRef, live]);
   return {
     meaningTransitions,
     captureWorkReceipt,

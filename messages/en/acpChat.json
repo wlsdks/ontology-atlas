@@ -2,6 +2,29 @@
   "ariaLabel": "Conversation with {runtime}",
   "emptyHint": "The agent answers from the files in this folder.",
   "emptySeatedHint": "A message is in the box below. Edit it, or send it as it is.",
+  "folderTalk": {
+    "title": "Folder chat",
+    "sentence": "Runs on your {agent}. What you send and what it reads go to the provider it uses; Atlas''s transfer log does not cover them.",
+    "sent": "What is sent and kept",
+    "begin": "Moru reads this folder, answers and edits it",
+    "beginNew": "When you make the first map, you see it happen here.",
+    "ask": {
+      "review": "Pick what to look at first of the {count} to review",
+      "changed": "Sum up the {count, plural, one {# concept} other {# concepts}} changed in the last {days, plural, =1 {day} other {# days}}",
+      "oddest": "Where does this map look most wrong right now?",
+      "newFolder": "Tell me what is in this folder"
+    },
+    "foot": {
+      "asleep": "{agent} starts when you click here",
+      "nobody": "Click here to choose who answers",
+      "starting": "{agent} is starting. You can write now",
+      "unsent": "Not sent yet. What you wrote is still here"
+    },
+    "failed": {
+      "start": "{agent} did not start",
+      "again": "Try again"
+    }
+  },
   "codeCopy": "Copy",
   "codeCopied": "Copied",
   "jumpToLatest": "Jump to latest",
@@ -26,24 +49,12 @@
     "exited": "Ended",
     "stopped": "Stopped"
   },
-  "firstRun": {
-    "title": "Downloading the agent. This happens once for each new version.",
-    "body": "It can take a few minutes. You can close this panel: the download keeps going while the app is open.",
-    "progress": "{mb} MB downloaded so far",
-    "waiting": "Starting the download",
-    "barLabel": "Agent download"
-  },
   "starting": {
     "title": "Connecting to the agent",
     "body": "The agent is starting on this computer. You can write your request now; it is sent as soon as the agent is ready.",
-    "stepsLabel": "What happens next",
     "step": {
-      "download": "Download the agent",
-      "connect": "Connect to the agent",
-      "send": "Send your request",
       "sendWaiting": "Sent as soon as the agent is ready"
     },
-    "requestCaption": "Request to send",
     "takeBack": "Edit",
     "takeBackLabel": "Move this request back to the box to edit it; it is not sent"
   },
@@ -200,21 +211,6 @@
       "execute": "wants to run",
       "unknown": "this tool did not say what it wants to do"
     },
-    "allowAlwaysTool": "Always allow this tool",
-    "allowAlwaysDirectory": "Always allow this folder",
-    "allowAlwaysUnknown": "Always allow",
-    "scopeHint": "Covers: {names}. It may last beyond this chat.",
-    "scopeUnknownHint": "This tool did not say what the grant covers, and it may last beyond this chat. Allowing once is the safer choice.",
-    "removals": {
-      "title": "This turn has removed {count, plural, one {# concept} other {# concepts}} with this one",
-      "body": "More than five removals in one turn wait for you, in case the agent was told to empty the folder.",
-      "allowRest": "Allow the rest of this turn"
-    },
-    "pageChecking": "Checking the page…",
-    "pageUnchecked": "The page could not be checked. You can still allow it.",
-    "pageFits": "The page keeps its shape: every fact cited, the five sections in order.",
-    "pageFails": "{count, plural, one {# problem} other {# problems}} with this page's shape. Allow saves it as is; the Wiki list will show them.",
-    "pageFailsRest": "{count, plural, one {# more} other {# more}} beyond these. The Wiki list shows them all.",
     "insideFolderTitle": "It wants to change a file in this folder",
     "statedInsideFolderTitle": "It says it will change these files in this folder",
     "insideFolderBody": "The path is below. Nothing happens until you allow it.",
@@ -225,15 +221,16 @@
     "ontologyWriteUnverifiedBody": "This request writes the proposed ontology files only after Allow once. Check the target before allowing."
   },
   "close": "Close conversation",
-  "composerPlaceholder": "Ask about this folder, or give it a task",
+  "composerPlaceholder": "Ask, or give it a task",
   "composerPlaceholderSubject": "Ask about {subject}, or give it a task",
   "startingSuggestions": "Good first requests",
   "composerHint": "Enter to send · ⇧Enter for a new line",
+  "filesUndone": "I undid your changes to {files}{more, plural, =0 {} one { and # more file} other { and # more files}}. Look at them again before you rely on them.",
   "composerWaits": "You can send this when the answer ends",
   "history": "Past chats",
   "historyUnreadable": "Could not read past chats from the agent.",
   "historyCannotGoOn": {
-    "gone": "Claude Code no longer has this chat",
+    "gone": "{program} no longer has this chat",
     "only-read": "Can only be read"
   },
   "newChat": "New chat",
@@ -298,12 +295,6 @@
     "pages": "Read {count, plural, one {# page} other {# pages}}",
     "files": "Read {count, plural, one {# file} other {# files}}",
     "andMore": "{path} and {count} more"
-  },
-  "wikiRule": {
-    "writes": "Only wiki pages are saved without asking",
-    "askFirst": "Ask me first",
-    "asks": "From the next page on, you are asked before saving",
-    "writeAgain": "Save without asking"
   },
   "sentRequest": "See what was sent",
   "firstMapRequest": "Read the code and build the first map",
@@ -377,18 +368,6 @@
     "openOnMap": "Follow on the map"
   },
   "trouble": {
-    "mode": {
-      "title": "The agent did not switch to asking first",
-      "hint": "Nothing was sent to it, because it could write without asking you. Press \"Try again\", or press \"New chat\" below to start over."
-    },
-    "modeInNewChat": {
-      "title": "The agent did not switch to asking first",
-      "hint": "This is already a new chat, so starting another is unlikely to help. To go on with this agent, turn off “Ask before every write” in Settings › Agents. It can then write without asking you."
-    },
-    "keptAllows": {
-      "title": "Atlas cannot tell what this agent may do without asking",
-      "hint": "“Ask before every write” is on, so nothing was sent to it. One of the agent's settings files in this project, such as .claude/settings.local.json or .codex/config.toml, may be damaged. Repair or remove it and press \"Try again\", or turn the setting off in Settings › Agents."
-    },
     "limit": {
       "title": "This agent has hit its usage limit",
       "hint": "Not the app: the agent's own plan is out of room. If \"Details\" names when it resets, press \"Try again\" then; until then pick another agent below and carry on.",
@@ -397,30 +376,8 @@
     "auth": {
       "title": "Saved sign-in has expired",
       "titleClaude": "Claude could not confirm your sign-in",
-      "hint": "Press \"Try again\"; if it fails again, connect Claude again in Agents.",
-      "hintApp": "Connect Claude again in Agents. Then come back here.",
-      "kept": "This chat is kept.",
-      "keptAgain": "This chat is kept; if it keeps failing, press \"New chat\" below.",
-      "hintCodex": "Codex uses the sign-in from your terminal, and that sign-in is no longer valid. Sign in again once in a terminal with the command under \"Details\" (codex login), then press \"Try again\" below.",
-      "hintOther": "This agent's sign-in is no longer valid. Sign in to it again where you set it up, usually a terminal, then press \"Try again\" below.",
-      "hintTerminal": "Sign in again in the terminal: type /login there."
-    },
-    "install": {
-      "title": "An interrupted download left broken files",
-      "hint": "The first-run download was cut off halfway, and the leftover files make it fail at the same spot every time. Press \"Try again\" below and the app clears them and downloads again from scratch. Check your internet connection and keep the app open while it downloads (a few hundred MB)."
-    },
-    "timeout": {
-      "title": "The agent is not responding",
-      "hint": "Nothing came back from the agent for 45 seconds. A download in progress keeps the wait alive, so this is closer to a real stall. Press \"Try again\" below. If it keeps happening, check that the agent starts on its own in a terminal."
-    },
-    "launch": {
-      "title": "The agent could not be started",
-      "hint": "Agent setup shows what state this agent is in. The button below opens it.",
-      "door": "Open Agent setup"
-    },
-    "network": {
-      "title": "Cannot connect to the network",
-      "hint": "Check your internet connection, then press \"Try again\" below. Reading and editing the map works offline."
+      "hint": "Sign in again in the terminal: type /login there.",
+      "hintCodex": "Sign in again in a terminal with codex login, then press \"Try again\" below."
     },
     "unknown": {
       "title": "Something went wrong",
@@ -428,7 +385,6 @@
     },
     "retry": "Try again",
     "details": "Details",
-    "diagnosticsLabel": "Error output",
     "exited": {
       "title": "The agent stopped in the middle of answering",
       "hint": "Press \"Try again\" to go on in this chat.",
@@ -437,7 +393,7 @@
     "again": "If it keeps failing, press \"New chat\" below.",
     "notReopened": "The earlier chat could not be reopened. The agent starts again from here and does not remember it.",
     "talkGone": {
-      "title": "Claude Code cannot go on with this conversation",
+      "title": "{program} cannot go on with this conversation",
       "hint": "A new conversation does not know what is said here."
     },
     "talkElsewhere": {
@@ -446,7 +402,8 @@
       "goOn": "Go on here anyway"
     },
     "talkOpen": {
-      "title": "Claude Code did not start"
+      "title": "{program} did not start",
+      "door": "Open Agent setup"
     },
     "wordsBack": "Your message is back in the box.",
     "talkLost": {
@@ -461,31 +418,12 @@
   "notice": {
     "turnFailed": "The answer failed before it finished. What you see is everything that arrived.",
     "turnCutOff": "The answer was cut off before it finished. What you see is everything that arrived.",
-    "gateOff": "In this conversation Atlas cannot ask you before a file outside this folder is accessed. The agent follows the settings you gave it directly.",
-    "replayCutShort": "Only part of this conversation came back. The agent starts again from here and does not remember what is above.",
-    "profileModeMoved": "The agent moved this conversation into {mode}, a locally configured permission profile. Atlas has not verified whether it asks before file edits.",
-    "profileModeMovedServerGate": "The agent moved this conversation into {mode}, a locally configured permission profile. Atlas has not verified whether it asks before file edits. Changes made through Atlas tools still follow Atlas’s write rules.",
     "modeMoved": "The agent moved this conversation {known, select, yes {from {from} to {mode}} other {into {mode}}}, a mode that accepts file edits without asking you first.",
-    "modeMovedServerGate": "The agent moved this conversation {known, select, yes {from {from} to {mode}} other {into {mode}}}, a mode that accepts file edits without asking you first. Changes made through Atlas tools still follow Atlas’s write rules.",
-    "autoAllowed": "{detail} was written without asking: it matches the wiki page format.",
     "autoRefused": "Denied without asking · {detail}. It is outside what this conversation may do.",
     "autoRefusedFor": "Denied without asking · {detail}. {reason}.",
-    "onlyOrganization": "In this request the agent may write only in the organization folder",
-    "onlyDeliverables": "In this request the agent may write only in the deliverables folder, in a file named by date and kind",
-    "appliedWithoutReview": "Applied without review: {target}",
-    "appliedWithoutReviewCount": "{count, plural, one {# file applied without review} other {# files applied without review}}",
-    "questionWithdrawn": "The agent took this question back: {target}. Nothing was allowed.",
     "stoppedAfterAllow": "Allowed just before the stop: {target}. It may have been written.",
     "stoppedAfterAllowRun": "Allowed just before the stop: {target}. It may have run.",
-    "modeMovedAsking": "The agent moved this conversation from {from} to {mode}.",
-    "modeMovedUnchecked": "The agent moved this conversation from {from} to {mode}. Atlas has not checked whether that mode asks before the agent writes.",
-    "allowTakenBack": "“Ask before every write” is on, so Atlas stopped the agent, which could have written without asking. It starts again with your message and then asks before every write, except commands that the project's own agent settings allow.",
-    "modeSettingBack": "“Ask before every write” is on, so Atlas is asking the agent to leave {from}.",
-    "modeSetBack": "“Ask before every write” is on, so Atlas moved the agent from {from} to {mode}, where it asks first.",
-    "modeStopped": "“Ask before every write” is on, but the agent did not leave {from}, so Atlas stopped it. Files may have been written without asking you.",
-    "modeNotSetBack": "“Ask before every write” is on, but the agent did not leave {from}. It may write without asking you.",
-    "undoNotReady": "Undo is not ready for this conversation, so each write asks first.",
-    "unstatedChange": "Atlas refused this request because it could not tell what it would change. Ask the agent to check what is there now and try again."
+    "allowTakenBack": "“Ask before every write” is on, so Atlas stopped the agent, which could have written without asking. It starts again with your message and then asks before every write, except commands that the project's own agent settings allow."
   },
   "suggest": {
     "heading": "Next steps · a press sends it to the agent",
@@ -557,86 +495,12 @@
     "read-only": "Writes through Atlas only"
   },
   "modeHint": {
-    "the-persons": "As set in Claude Code",
+    "the-persons": "As set in {program}",
     "default": "Asks you before anything that could be risky.",
     "plan": "Plans what it would do. Nothing actually runs.",
     "auto": "The agent decides whether to ask.",
     "dontask": "Never asks. Anything not pre-approved is denied.",
     "read-only": "Reads only. Changes go through Atlas tools."
-  },
-  "doctor": {
-    "scan": "Check connection",
-    "scanning": "Checking",
-    "fix": "Fix",
-    "fixing": "Fixing",
-    "signIn": "Sign in",
-    "signingIn": "Signing in in your browser",
-    "signInHint": "Chats here need a Claude sign-in of their own. Press Sign in and choose how.",
-    "reset": "Reconnect",
-    "resetting": "Reconnecting",
-    "install": "Install for this app",
-    "installing": "Installing",
-    "installPlanTitle": "This is the command we run",
-    "installPlanNote": "It goes only into this app’s own folder, and your terminal is not changed. Deleting the app leaves it on this computer.",
-    "installNode": "Get Node",
-    "installingNode": "Getting Node",
-    "nodePlanTitle": "We download from here and check the hash afterwards",
-    "nodePlanNote": "It lands only in this app’s own folder. Your system Node is untouched, and a hash mismatch stops it.",
-    "failed": "The check could not finish. Try again in a moment.",
-    "installFailed": "The install did not finish. Open Details to see what stopped it.",
-    "allClear": "No problems right now",
-    "restFine": "The rest look fine",
-    "whatWeChecked": "What was checked",
-    "state": {
-      "ok": "fine",
-      "problem": "problem",
-      "unknown": "could not check"
-    },
-    "check": {
-      "cli": "Is the agent on this computer",
-      "launcher": "Can it start",
-      "npx-cache": "Is the downloaded copy intact",
-      "config-dir": "Is the app's own config ready",
-      "credentials-link": "Does it reuse your terminal sign-in",
-      "login": "Is this folder signed in",
-      "gate": "Can the app hold work outside the folder for you to answer"
-    },
-    "next": {
-      "cli": "Open that agent’s install guide from this list, install it, then press \"Check again\" above.",
-      "launcher": "Starting that agent needs Node. Install Node, then press \"Check again\".",
-      "login": "Sign in to that agent once in your terminal. The app reuses that sign-in.",
-      "gate": "For this agent the app cannot block work outside your folder. That is ours to fix; until then another agent is the safer choice."
-    },
-    "progress": {
-      "node": {
-        "downloading": "Downloading Node",
-        "verifying": "Checking the downloaded file against its hash",
-        "extracting": "Unpacking",
-        "verifying-install": "Checking that it installed correctly",
-        "done": "Node downloaded",
-        "failed": "Could not download Node"
-      },
-      "cli": {
-        "installing": "Installing",
-        "verifying": "Checking",
-        "extracting": "Unpacking",
-        "verifying-install": "Checking that it installed correctly",
-        "done": "Installed",
-        "failed": "Could not install"
-      },
-      "adapter": {
-        "downloading": "Downloading the agent",
-        "done": "Agent downloaded",
-        "failed": "Could not download the agent"
-      }
-    },
-    "resetNote": "Reconnect signs you out of Claude here and ends open chats. Past chats stay.",
-    "resetFailed": "Could not reconnect. Open chats may have ended, and you may need to sign in again. Past chats stay. Try again.",
-    "resetNoteChats": "Reconnect ends open chats. Past chats stay.",
-    "resetBusy": "Not reconnected. {agent} is still working in {folder}, or waiting there for your answer. Finish or stop that chat, then try again.",
-    "resetInstalling": "Not reconnected. Atlas is still installing {agent}. Try again when it ends.",
-    "resetFailedKeychain": "The keychain did not let Atlas replace the Claude sign-in. Open chats have ended; past chats stay. Try again, and enter your password if macOS asks.",
-    "resetFailedChat": "One open chat did not stop, so Reconnect could not finish. Your other open chats may have ended. Try again."
   },
   "openingScopeChanged": "This request has not been sent because its folder or analysis scope changed. Check the current context before starting another analysis.",
   "dockTitle": "Conversation",
@@ -666,10 +530,6 @@
     "listItem": "Request {part, number}",
     "close": "Close"
   },
-  "limitNear": {
-    "fiveHour": "{percent, number}% of 5-hour limit",
-    "weekly": "{percent, number}% of weekly limit"
-  },
   "thoughts": {
     "open": "{count, plural, one {# thought} other {# thoughts}}",
     "title": "What the agent thought",
@@ -678,8 +538,7 @@
   "connection": {
     "label": "Connection of this conversation",
     "badge": "Coding agent",
-    "note": "Runs in {runtime} on this computer. What it reads goes to {runtime}'s provider; Atlas's log does not cover it.",
-    "noteTalk": "Runs on the Claude Code installed on this computer. What it reads goes to the provider your Claude Code uses; Atlas's log does not cover it."
+    "note": "Runs on the {program} installed on this computer. What it reads goes to the provider your {program} uses; Atlas's log does not cover it."
   },
   "leaving": {
     "title": "End this conversation's work?",
@@ -701,24 +560,34 @@
   },
   "talk": {
     "away": {
-      "first": "Claude Code asks its first question in the terminal. Answer it, and the conversation goes on.",
-      "asks": "Claude Code has a question. Answer it in the terminal. It waits until you do.",
+      "trusts": "{program} asks in the terminal whether you trust this folder. Answer it there, and the conversation goes on.",
+      "letsHooksRun": "Codex asks in the terminal whether you trust Atlas's hooks. Answer it there, and the conversation goes on.",
+      "another": "{program} asks something in the terminal before it begins. Answer it there, and the conversation goes on.",
+      "unheard": "Nothing is heard from {program} yet. It may be asking something in the terminal.",
+      "trustsCodex": "Codex asks in the terminal whether you trust this folder. Answer it there, and the conversation goes on.",
+      "asks": "{program} has a question. Answer it in the terminal. It waits until you do.",
       "unread": "This conversation shows only in the terminal.",
       "noMore": "Nothing more is heard from this terminal, so the conversation goes on only there.",
       "typed": "Your message stands in the terminal. Press Enter there to send it.",
-      "untold": "This conversation shows only in the terminal. Claude Code tells Atlas nothing here; hooks may be off in its settings."
+      "untold": "This conversation shows only in the terminal. {program} tells Atlas nothing here; hooks may be off in its settings.",
+      "untoldCodex": "This conversation shows only in the terminal, because Codex tells Atlas nothing here. Atlas's hooks may not be trusted in Codex."
     },
     "terminal": {
-      "first": "Claude Code asks its first question here. Answer it, and the conversation goes on.",
-      "asks": "Claude Code has a question. Answer it in the terminal below. It waits until you do.",
+      "trusts": "{program} asks whether you trust this folder. If you do, choose “Yes” and press Enter. “No” is selected at first, so Enter alone closes {program}.",
+      "trustsCodex": "Codex asks whether you trust this folder. “Yes” is selected at first, so Enter alone trusts it. If you do not, choose “No”, and Codex closes.",
+      "letsHooksRun": "Codex asks whether you trust Atlas's hooks: with them it tells Atlas what to show. Choose “Review hooks” to read them first. “Trust all” also trusts the hooks of this repository. After an update of Atlas, Codex may ask again.",
+      "another": "{program} asks something before it begins. Answer it below, and the conversation goes on.",
+      "unheard": "Nothing is heard from {program} yet. If it asks something here, answer it, and the conversation goes on.",
+      "asks": "{program} has a question. Answer it in the terminal below. It waits until you do.",
       "unread": "This conversation shows only in the terminal.",
       "noMore": "Nothing more is heard from this terminal, so the conversation goes on only here.",
-      "opened": "The same Claude Code in its terminal.",
+      "opened": "The same {program} in its terminal.",
       "back": "Back to the conversation",
-      "label": "Terminal of Claude Code",
+      "label": "Terminal of {program}",
       "open": "Open the terminal",
       "typed": "Your message stands in the terminal. Press Enter there to send it.",
-      "untold": "This conversation shows only in the terminal. Claude Code tells Atlas nothing here; hooks may be off in its settings."
+      "untold": "This conversation shows only in the terminal. {program} tells Atlas nothing here; hooks may be off in its settings.",
+      "untoldCodex": "This conversation shows only in the terminal, because Codex tells Atlas nothing here. Atlas's hooks may not be trusted in Codex."
     },
     "choice": {
       "title": "It asks you to choose",
@@ -740,22 +609,28 @@
       "unheardPast": "The oldest part of this conversation is not here.",
       "chose": "You chose: {picked}",
       "left": "This question was answered in the terminal or went back to it: {target}. If it changed a file, undo may not cover that.",
-      "nothingTold": "Claude Code tells Atlas nothing here, so in this conversation Atlas can neither undo changes nor guard the parts only you write.",
-      "notKept": "Atlas could not write down where this conversation is, so after Atlas restarts it is not in your past chats. It stays in Claude Code.",
+      "nothingTold": "{program} tells Atlas nothing here, so in this conversation Atlas can neither undo changes nor guard the parts only you write.",
+      "notKept": "Atlas could not write down where this conversation is, so after Atlas restarts it is not in your past chats. It stays in {program}.",
       "written": "Written, but it needs a look · {detail}. {reason}.",
-      "mayNotHaveArrived": "Atlas does not know whether its answer reached Claude Code in time for this: {target}. Look at what became of it.",
-      "notSeen": "Atlas could not read this call, so Claude Code asked instead: {target}. If it changed a file, undo may not cover that.",
-      "stepFailed": "Reason: {reason}"
+      "mayNotHaveArrived": "Atlas does not know whether its answer reached {program} in time for this: {target}. Look at what became of it.",
+      "notSeen": "Atlas could not read this call, so {program} asked instead: {target}. If it changed a file, undo may not cover that.",
+      "stepFailed": "Reason: {reason}",
+      "unseenEnded": "Atlas ended a chat that still ran in this folder while no screen showed it: {target}. What it had done stays.",
+      "beganAgain": "{program} started again, because what it may do has changed and it takes that only from its start. The conversation goes on."
     },
     "notBegun": {
-      "no-program": "Claude Code was not found on this computer. Install it, then try again.",
-      "wrapped": "Another program starts in place of Claude Code here, so Atlas did not hand it your message.",
-      "ended-at-once": "Claude Code ended as soon as it began. Try again, or start it once in a terminal."
+      "no-program": "{program} was not found on this computer. Install it, then try again.",
+      "wrapped": "Another program starts in place of {program} here, so Atlas did not hand it your message.",
+      "ended-at-once": "{program} ended as soon as it began. Try again, or start it once in a terminal.",
+      "not-heard": "{program} did not begin to answer. It may be waiting on a question of its own: start it once in a terminal in this folder, then try again.",
+      "needs-claude-code": "Codex cannot be held to what this screen allows. Choose Claude Code below the box."
     },
     "heldBack": {
       "reads-only": "This request lets the agent only read",
       "not-of-atlas": "Another server took the name of Atlas's",
-      "not-judged": "Atlas could not check it in time"
+      "not-judged": "Atlas could not check it in time",
+      "not-of-the-round": "This is not part of what the round may do",
+      "not-a-read": "The name of this tool does not say that it only reads"
     },
     "outsidePlace": "This file is outside what this screen works on.",
     "offer": {
@@ -770,6 +645,11 @@
         "for-everybody-here": "For everyone who works in this folder",
         "for-the-person-everywhere": "For you, in every folder"
       }
-    }
+    },
+    "commands": {
+      "open": "{program} shows its list of commands only in its terminal.",
+      "later": "{program} shows its list of commands only in its terminal, which opens with your next message."
+    },
+    "wholeWords": "Codex sends its words once each message is finished. The terminal shows them as they are written."
   }
 }

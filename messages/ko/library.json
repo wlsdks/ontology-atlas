@@ -415,9 +415,9 @@
     },
     "candidatePages": "문서 {count, number}곳",
     "propose": "개념으로 제안",
-    "proposeTooltip": "에이전트가 이 문서들을 읽고 온톨로지 개념 하나를 제안해요. 쓰기 전에 권한을 요청해요.",
+    "proposeTooltip": "에이전트가 이 문서들을 읽고 온톨로지 개념 하나를 더해요. 되돌릴 수 있어요.",
     "logLint": "마지막 검사 {when}: {summary}",
-    "transfer": "코딩 에이전트가 제공자에게 직접 요청하며 Atlas는 그 통신을 기록하지 않아요. 서식에 맞는 위키 문서는 자동으로 저장할 수 있지만, 저장한 답은 항상 따로 리뷰해야 해요.",
+    "transfer": "코딩 에이전트가 제공자에게 직접 요청하며 Atlas는 그 통신을 기록하지 않아요. 위키 문서는 그 에이전트의 내 설정대로 바로 저장하거나 먼저 물어요.",
     "compileFailed": "에이전트를 실행하지 못했어요. 다시 시도해 주세요.",
     "agentMissing": "코딩 에이전트를 연결하면 위키 검사와 위키 문서 만들기를 맡길 수 있어요.",
     "writer": {
@@ -481,7 +481,7 @@
     "undoChanged": "되돌리지 않았어요. 만든 뒤에 내용이 바뀌어서 문서를 그대로 뒀어요.",
     "undoFailed": "되돌리지 못했어요. 파일이 이미 없거나 폴더에 쓸 수 없어요.",
     "fixWithAgent": "에이전트로 고치기",
-    "fixWithAgentTooltip": "에이전트가 이 문서를 서식에 맞게 고쳐요. 고친 문서가 서식에 맞으면 바로 저장되고, 맞지 않으면 저장 전에 권한을 요청해요.",
+    "fixWithAgentTooltip": "에이전트가 이 문서를 서식에 맞게 고쳐요. 저장 전에 물을지는 그 에이전트의 내 설정을 따라요.",
     "fixWithAgentTooltipAsk": "에이전트가 이 문서를 서식에 맞게 고쳐요. 쓰기 전에 권한을 요청해요.",
     "technical": "기술 정보 · 검사 코드와 줄 번호",
     "technicalOpen": "검사 코드 보기",
@@ -626,6 +626,20 @@
       "seeAlso": "함께 볼 문서: {links}",
       "askedWhileReading": "{link} 문서를 읽다가 한 질문이에요.",
       "previous": "이전 답: {link}"
+    },
+    "writtenPages": {
+      "heading": "이 요청으로 바뀐 페이지 중 {count}개를 살펴봐야 해요",
+      "more": "{first} 페이지에 문제가 {count}개 더 있어요.",
+      "answer": "저장해 둔 답변인데 에이전트가 바꿨어요.",
+      "answerGone": "저장해 둔 답변인데 위키의 그 자리에 더는 없어요.",
+      "gone": "더는 위키 페이지가 아니에요.",
+      "unchecked": "이 페이지를 점검하지 못했어요.",
+      "noUndo": "Atlas에서 되돌릴 수 없어요.",
+      "inGit": "Git에 이전 버전이 있어요.",
+      "open": "페이지 열기",
+      "undo": "이 요청의 ‘되돌리기’를 누르면 요청 전체가 되돌아가요.",
+      "undoByItself": "바뀐 내용 목록에서 이 페이지만 따로 되돌릴 수 있어요.",
+      "undoUnread": "무엇을 되돌릴 수 있는지 읽지 못했어요."
     }
   },
   "home": {
@@ -1024,7 +1038,7 @@
       "duration": "{seconds}초",
       "durationMinutes": "{minutes, number}분",
       "heldLine": "{name} · {checked} · 바뀐 것 없음",
-      "noAgent": "이 컴퓨터에 준비된 코딩 에이전트가 없어 다시 쓰지 못했어요. 에이전트 설정에서 로그인한 뒤 자동화를 다시 실행하세요.",
+      "noAgent": "자동화는 내 Claude Code로만 실행되는데 이 컴퓨터에서 아직 쓸 수 없어 다시 쓰지 못했어요. 에이전트 설정에서 로그인한 뒤 자동화를 다시 실행하세요.",
       "openAgents": "에이전트 설정 열기",
       "failedError": "이번 실행은 오류로 멈췄어요. 다시 실행하고, 또 멈추면 자세히를 눌러 오류 내용을 확인하세요.",
       "failedFolderNotRead": "Atlas가 이 폴더를 아직 다 읽지 못해 이번 실행은 아무것도 확인하지 못했어요. 잠시 뒤 다시 실행하세요.",
@@ -1067,7 +1081,6 @@
     "sheet": {
       "query": "무엇을 찾을지",
       "costNone": "에이전트 실행 없음.",
-      "costPerPass": "실행마다 에이전트 1회 · 이 주기면 하루 약 {count, number}회.",
       "costOnStale": "수정 초안이 필요할 때만 에이전트를 1회 실행해요.",
       "placeOwn": "내가 넣은 자료",
       "placeOwnDetail": "서비스에서 가져온 자료는 빼요",

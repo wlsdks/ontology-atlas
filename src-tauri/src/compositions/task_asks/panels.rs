@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 use super::kept_talks::{self, KeptTalk};
 use super::operations::TalkOpened;
+use super::program_of_talk::ProgramOfTalk;
 
 /// Beside those whose words are still held. The oldest of the others is forgotten first: it is found again by its
 /// line, under the id of the conversation and no other.
@@ -27,6 +28,7 @@ pub(crate) struct Panels {
 pub(crate) struct PanelTalk {
     pub(crate) folder: PathBuf,
     pub(crate) run: RunKind,
+    pub(crate) program: ProgramOfTalk,
     /// The name of Atlas's server. The agent that goes on finds the same tools by it.
     pub(crate) atlas_server: String,
     lines: Lines,
@@ -39,7 +41,8 @@ pub(crate) struct PanelTalk {
 pub(crate) enum RunKind {
     InTheFolder,
     OnAFix(String),
-    WithoutTools,
+    /// No panel shows it, nothing of it is kept, and it ends soon after its answer.
+    OnNoList,
 }
 
 type WriteLine = fn(&Path, &KeptTalk) -> Result<(), StoredError>;
@@ -183,6 +186,7 @@ impl PanelTalk {
         Self {
             folder,
             run,
+            program: line.program,
             atlas_server: line.atlas_server.clone(),
             lines,
             now: Mutex::new(Now {
@@ -340,7 +344,7 @@ impl PanelTalk {
             let now = locked(&self.now);
             (now.line.clone(), now.is_written)
         };
-        if line.session().is_none() || self.run == RunKind::WithoutTools {
+        if line.session().is_none() || self.run == RunKind::OnNoList {
             return;
         }
         let (lines_for, write): (_, WriteLine) = match is_written {

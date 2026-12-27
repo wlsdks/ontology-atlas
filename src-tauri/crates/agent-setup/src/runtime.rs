@@ -535,11 +535,10 @@ pub fn doctor_context(
     let path_env = std::env::join_paths(dirs.iter())
         .map_or_default(|joined| joined.to_string_lossy().to_string());
 
-    let agent = crate::registry::registry_agent(runtime_id)
+    let agent = crate::listed_agents::listed_agent(runtime_id)
         .ok_or_else(|| format!("unknown-runtime:{runtime_id}"))?;
     let cli = agent
-        .cli
-        .as_deref()
+        .command()
         .and_then(|name| crate::detection::command_lookup::resolve_command(name, &dirs, &probe));
     let launcher = crate::launch::resolve_launch(
         runtime_id,
@@ -641,7 +640,7 @@ mod acp_install_progress_tests {
         assert!(object["note"].is_null());
     }
 
-    /// The screens subscribe by this name in TypeScript; a renamed constant would leave them
+    /// The page subscribes by this name in TypeScript; a renamed constant would leave it
     /// listening to nothing, with no error on either side.
     #[test]
     fn progress_event_name_matches_the_listener() {
@@ -650,11 +649,6 @@ mod acp_install_progress_tests {
             include_str!("../../../../src/features/acp-doctor/model/acp-doctor.ts")
                 .contains(&listen),
             "the doctor listens for {ACP_INSTALL_PROGRESS_EVENT}"
-        );
-        let listen = format!("listen<AdapterFetchProgress>('{ACP_INSTALL_PROGRESS_EVENT}'");
-        assert!(
-            include_str!("../../../../src/shared/lib/agent-chat/tauri-acp.ts").contains(&listen),
-            "the chat listens for {ACP_INSTALL_PROGRESS_EVENT}"
         );
     }
 }

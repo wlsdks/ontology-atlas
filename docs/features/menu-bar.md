@@ -9,7 +9,8 @@ routes: []
 # Menu bar
 
 On a Mac, Atlas puts a compass in the menu bar while it runs, also once its window is closed. The compass says whether a Claude Code
-session waits for you, and a small window under it, the panel, says which. Neither needs Work open. It is the first part of
+session waits for you, and a small window under it, the panel, says which, and lets you allow or deny a
+command of a task. Neither needs Work open. It is the first part of
 [the menu bar control tower](../specs/2026-12-25-menu-bar-control-tower.md).
 
 ## The icon
@@ -34,27 +35,70 @@ chosen in Atlas, and stands on the Mac's own translucent material.
 
 | Part, from the top | Shows |
 |---|---|
-| Those that wait | a raised row each, first those that waited before Atlas looked, then the longest wait: the project, the worktree beside it, what is awaited and for how long, and **Open** |
+| Those that wait | a raised row each, first those that waited before Atlas looked, then the longest wait: the project, the worktree beside it, what is awaited and for how long, and **Open**. A task that asks to run a command is a card, on which you [answer](#answer-a-task) |
 | What Atlas can say | nothing needs you; or it cannot tell who waits, since when, with **Read again**; or no folder is open, or session status is off, with a button that opens the place to change it |
 | Those to look at | sessions that waited when their list was last read, that may wait, or that failed |
-| Working, Idle | one line each with the number and the projects; a press unfolds the sessions in place of the names, and keeps the name of a project all of them share. Atlas cannot tell a finished session from an idle one |
+| Working, Idle | one line each with the number and the projects; a press unfolds the sessions in place of the names, and keeps the name of a project all of them share. **Idle** is unfolded at each opening, the last to stop on top, each with how long it has been idle. One session alone stands in the line itself. Atlas cannot tell a finished session from an idle one |
+| What Atlas did by itself | build cache it cleared under [the amount you set](work-status.md): how many GB more are free, and how long ago. A press opens Resources in Work. Nothing stands here otherwise |
 | The foot | **Open Atlas** and **Quit**; above them, once Atlas is to quit when agents finish, that sentence and **Cancel** |
 
+- **Moru** stands in the first row and shows what it says: he calls while somebody waits for you, has crosses
+  for eyes where a session failed, types while agents work, holds a letter where Atlas did something by itself,
+  and dozes where nothing goes on. Where Atlas cannot say, he just stands. He takes a pose once, within four
+  seconds, and holds it; with Reduce Motion he holds it at once. The other rows keep the small compass, and so
+  does the menu bar.
 - **Open** brings the window to that session in [Work](work-status.md), in its own project, also when
   another project was open. A session in the background, or in a folder outside Git, is not in Work: its
   row has no button and says where to answer.
 - **Times** count while the panel is open. One stands only where Atlas saw the change; a session that
   waited already when Atlas first looked says so, and stands first, since it may be the longest.
+  One that worked or was idle already says **earlier**, and stands last.
 - **Nothing jumps.** While the panel is open, a wait that ends, fails or can no longer be read keeps its
   row and says which, and what is new joins below the others, also in an unfolded line.
 - **Not known is not calm.** While a list cannot be read, the panel says that Atlas cannot tell and when
   it last could.
+- **What Atlas did** stands for a day, and longer until you have opened the panel once. Clears that
+  follow each other within an hour are one, with the time of the last. A clear you pressed yourself is not
+  told, nor one that freed less than 1 GB. It is kept in memory, so quitting Atlas forgets it; the act log
+  still has it. Resources shows the disk and the project open in the window, which may not be the one that
+  was cleared.
 - **Long lists** scroll: the rows inside the panel, and an unfolded line past eight sessions.
 - **Names.** Two projects of one name show the folders above them, as many as tell them apart. A long name
   keeps both its ends.
-- **Keys and VoiceOver.** The arrows and Tab move between the rows, Return and Space press, Right and Left
-  unfold and fold. Each row is read as one sentence. With Reduce Motion nothing slides; Reduce Transparency
+- **Keys and VoiceOver.** The arrows move between the rows, Tab also goes through the buttons of a card,
+  Return and Space press, Right and Left unfold and fold. Each row is read as one sentence. With Reduce Motion nothing slides; Reduce Transparency
   and Increase Contrast are followed.
+
+## Answer a task
+
+When the agent of a [task you started in Work](work-status.md) asks to run a command, its card shows the
+project, the task, its folder, the whole command and the agent's own note. Under them stand **Allow once**
+and **Deny**.
+
+- **All of it or nothing.** Both buttons stand only under the whole command, in at most 12 lines as drawn. A
+  hook at the end of a line says that a word goes on in the next, which then stands further in. Hidden and
+  reversing characters, spaces other than the plain one and piled-up marks are written as their numbers, such as
+  `\u{202e}`. A line under the command says so where it starts outside the task's folder,
+  runs outside the sandbox or runs in the background.
+- **What keeps Open.** A longer command, one given a setting Atlas does not know, one with a letter that reads
+  from right to left, and every other request: a change to a file, a tool, a plan or a choice. The row says
+  what kind it is and nothing of what it holds. Beside a command, one line says that there is more.
+- **A press that counts.** A button takes a press once it stood in its place for half a second. Return never
+  answers: Tab goes to a button and Space presses it. A held key does nothing. Where a part of the card is
+  scrolled out of sight, Allow once brings it into sight and sends nothing.
+- **What became of it.** The card stays in its place and says *Allowed once*, *Denied*, that it is too late to
+  answer here, that nothing was sent, or that Atlas cannot tell whether the answer arrived. *Allowed once*
+  means that Claude Code took the answer, not that the command has run. An answer goes on once the panel is closed.
+- **One card for each task.** Requests that wait as the panel opens share the card of their task, the oldest
+  first. One that comes later joins below the others as a card of its own. Where the row of that session
+  stands already, it stays a row until the next opening.
+- **Also without session status.** Atlas holds these requests itself, so they show while session status is
+  off or a list cannot be read.
+- **Nothing is kept.** The words of a request leave the panel as it closes. None of them goes to a log, a notice or the
+  menu bar itself.
+
+[The decision](../records/decisions/2026-12-27-answers-from-the-menu-bar-panel-cd4321b8-a007-46d3-9e87-3ffaceeae565.md)
+holds the reasons.
 
 ## What it reads
 
@@ -117,6 +161,12 @@ Atlas opens in the menu bar with no window, so a session that waits shows before
 
 - A wait's time here and its age on Needs you can differ: that page counts from when it first saw it.
 - Chats inside Atlas, Codex and other agents are not counted.
-- It answers nothing: approving and typing stay where they are.
+- Only a command of a task started in Atlas is answered here. A chat in Atlas, a session started elsewhere
+  and everything you would type stay where they are.
+- A task whose terminal cannot be matched to one session of the lists stands twice: as its card, and as a row. So
+  it is with two Claude Codes in one terminal, where nothing tells which of them asks.
+- A card names the task's folder by its last part alone, and does not say when a command starts in a subfolder of it.
+- Where the screen leaves the panel little height, the head of a tall card, with its task and folder, may be scrolled
+  out of sight as Allow once is pressed.
 - Windows and Linux have no such item, and closing the window quits Atlas there. Quitting has no third answer
   there.

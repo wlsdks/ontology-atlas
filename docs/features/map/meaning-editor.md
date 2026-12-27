@@ -132,9 +132,8 @@ permission card (below).
 
 ### Agent writes
 
-- ACP keeps read tools frictionless. Every Atlas write tool pauses the same
-  conversation on a typed change card, hides `allow_always`, and resumes only on
-  `allow_once`; rejection is `reject_once`. The tool-mode policy is checked
+- Atlas's read tools ask nothing. A write tool that asks pauses the conversation
+  on a typed change card with one yes and one no. The tool-mode policy is checked
   against the generated `tools/list` surface so a new tool fails closed as a
   write.
 - Batch writers preserve and display every requested row in protocol order. The

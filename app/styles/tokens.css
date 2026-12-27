@@ -18,6 +18,15 @@
  * read only through `var()` in CSS, an inline style or a canvas reader needs no second copy.
  */
 @theme static {
+  /*
+   * Where a page folds, asked of the page (`@container/page`, the shell's pane) and never of the window:
+   * the window less the rail and the agent's panel. `fold` grows with the text size, so a line keeps its
+   * words; below it a page loses its index. `wide` and `widest` are the pages of a 1280 and a 1536 window.
+   */
+  --container-fold: 52.5rem;
+  --container-wide: 1216px;
+  --container-widest: 1472px;
+
   /* Background surfaces */
   --color-canvas: #0b0b0a;
   /*
@@ -55,7 +64,7 @@
   /*
    * The plate sits only inside the 32px executor tiles: vendor marks are mostly drawn for light
    * backgrounds and vanish on dark. Monochrome, so no new hue; brand colour comes from `brandInk` in
-   * `src-tauri/crates/agent-setup/src/acp-registry.json`.
+   * `src-tauri/crates/agent-setup/src/listed-agents.json`.
    */
   --color-vendor-plate: #f2f3f5;
   --color-vendor-plate-edge: rgba(0, 0, 0, 0.12);

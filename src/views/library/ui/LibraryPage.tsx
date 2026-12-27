@@ -50,6 +50,7 @@ import { answerThreadOf } from "../model/questions/use-open-answer";
 import { useAnswerChoice } from "../model/questions/use-answer-choice";
 import { LocalCompileCard } from "./compile/LocalCompileCard";
 import { LibraryAgentDock } from "./agent/LibraryAgentDock";
+import { WrittenPagesCheck } from "./agent/WrittenPagesCheck";
 import { ConversationDoor, useChatWidth, waitingRequestControl } from "@/widgets/acp-chat-panel";
 import { selectOpenVaultHandle } from "@/shared/lib/vault-folder/select-open-vault-handle";
 import { LibraryQuestionDesk } from "./questions/LibraryQuestionDesk";
@@ -59,6 +60,7 @@ import { useLibrarySources } from "../model/sources/use-library-sources";
 import { useJustAdded, type AddedSource } from "../model/sources/use-just-added";
 import { useLibraryWorkActivity } from "../model/turns/use-library-work-activity";
 import { useLibraryHome } from "../model/home/use-library-home";
+import { usePagesToLookAt } from "../model/turns/use-pages-to-look-at";
 import { useLibraryTurns } from "../model/turns/use-library-turns";
 import { useLibraryFocus } from "../model/reader/use-library-focus";
 import { useLibraryIndexColumn } from "../model/index-column/use-library-index-column";
@@ -353,9 +355,10 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
   });
   const {
     pendingAskRef, lastAnswer, deskReport, setDeskWorkRequest, deskWorkActivity, reportEpochRef,
-    invalidateDeskReport, filingAnswer, fileAnswerNote, judgeWrite, handleFileAnswer,
-    handleFileReport, autoDecide, handleTurnStarted, compileBlocked,
+    invalidateDeskReport, filingAnswer, fileAnswerNote, handleFileAnswer,
+    handleFileReport, handleTurnStarted, compileBlocked,
   } = turns;
+  const pagesWithFaults = usePagesToLookAt(nativeVaultRootPath, turns.writtenPages, model.verdicts, model.pagesBySlug);
   const { offer, noticeUndo } = useTakeBackImport({
     rootPath: nativeVaultRootPath, copyScope: sourceCopyScope, refresh: localVault.refresh, t, toast,
     // A page written from a copy cites it, so from then on it is a source like any other.
@@ -460,8 +463,6 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
         <LibraryAgentDock
           key="agent-dock"
           chatWidth={chatWidth}
-          judgeWrite={judgeWrite}
-          autoDecide={autoDecide}
           onTurnStarted={handleTurnStarted}
           onTurnActivityChange={setAgentActivity}
           onTurnToolActivityChange={handleAcpToolActivityChange}
@@ -476,6 +477,9 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
           onFileAnswer={canSaveFromChat ? () => void handleFileAnswer() : null}
           filingAnswer={lastAnswer !== null && filingAnswer === lastAnswer}
           fileAnswerNote={fileAnswerNote}
+          writtenPages={pagesWithFaults.pages.length === 0 ? null : (
+            <WrittenPagesCheck rootPath={nativeVaultRootPath} found={pagesWithFaults} pages={model.pagesBySlug} onOpen={(slug) => choose({ kind: "wiki", slug })} />
+          )}
           noticeActions={{
             openPage: (path) => choose({ kind: "wiki", slug: path.replace(/\.md$/, "") }),
           }}

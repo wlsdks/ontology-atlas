@@ -90,6 +90,9 @@ const appMeasurements = POST_MERGE_SPECS.filter((file) => !inBoth.includes(file)
 const isUntimed = (file: string) => (UNTIMED_SPECS as readonly string[]).includes(file);
 const journeysOnly = runsJourneysOnly(process.env);
 
+/** The journeys start with the talk hidden, as a person who put it away has it; `test.use({ storageState: { cookies: [], origins: [] } })` starts as on a new computer. */
+const talkHidden = { cookies: [], origins: [{ origin: new URL(appOrigin.origin).origin, localStorage: [{ name: 'atlas.talk.open', value: 'off' }] }] };
+
 function projects(): Project[] {
   if (runsProbes) return [{ name: 'probe', testMatch: '**/*.probe.ts', workers: 1, use: { baseURL: appOrigin.origin } }];
   const app: Project[] = [
@@ -99,17 +102,17 @@ function projects(): Project[] {
     {
       name: 'smoke',
       testIgnore: globs([...POST_MERGE_SPECS, ...WEBSITE_SPECS]),
-      use: { baseURL: appOrigin.origin, contextOptions: { reducedMotion: 'reduce' } },
+      use: { baseURL: appOrigin.origin, storageState: talkHidden, contextOptions: { reducedMotion: 'reduce' } },
     },
     // Playwright starts files in project order, so this stands before `post-merge`: by the time the
     // timed specs start, at most the last files of the parallel projects still run beside them.
-    { name: 'post-merge-untimed', testMatch: globs(appMeasurements.filter(isUntimed)), use: { baseURL: appOrigin.origin } },
+    { name: 'post-merge-untimed', testMatch: globs(appMeasurements.filter(isUntimed)), use: { baseURL: appOrigin.origin, storageState: talkHidden } },
     {
       name: 'post-merge',
       testMatch: globs(appMeasurements.filter((file) => !isUntimed(file))),
       // These specs sample time or frames, so outside CI no two of them run at once.
       ...(isCI ? {} : { workers: 1 }),
-      use: { baseURL: appOrigin.origin },
+      use: { baseURL: appOrigin.origin, storageState: talkHidden },
     },
   ];
   const site: Project[] = [

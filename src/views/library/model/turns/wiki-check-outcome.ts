@@ -49,7 +49,7 @@ export function wikiCheckReport(text: string | null): WorkRunOutcome {
 }
 
 /** The ends nobody pressed Stop for, though they come as cancelled too. */
-const ENDED_BY_ITSELF = new Set<string | null>(["session_closed", "not_sent"]);
+const ENDED_BY_ITSELF = new Set<string | null>(["session_closed", "not_sent", "not_started"]);
 
 /** Stop ends the turn as cancelled; a closed session, an error or a request never sent ends it before it reported. */
 export function wikiCheckOutcome(completion: Pick<AcpTurnCompletion, "outcome" | "stopReason" | "events">): WorkRunOutcome {

@@ -49,6 +49,15 @@ describe('startedWorkLink', () => {
     ]);
   });
 
+  it('sends word of the report only where the box showed its sentence', async () => {
+    await startedWorkLink.preview({ ...request, asksReport: true });
+    await startedWorkLink.start(startedTask.id, { ...request, asksReport: true }, size);
+    expect(native.invoke.mock.calls).toEqual([
+      ['started_work_preview', { ...request, asksReport: true }],
+      ['started_work_start', { task: startedTask.id, ...request, asksReport: true, ...size }],
+    ]);
+  });
+
   it('asks for the changes of the tasks and hands the answer on', async () => {
     const answer: StartedWorkChangesOutput = { kind: 'read', tasks: [], map: 'read' };
     const asked = vi.fn(() => answer);

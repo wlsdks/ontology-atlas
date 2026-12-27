@@ -4,7 +4,7 @@ import type { PendingPermission } from '@/features/acp-session';
 
 import { askSummaryOf } from './ask-summary';
 
-type Card = Pick<PendingPermission, 'request' | 'origin' | 'removals'>;
+type Card = Pick<PendingPermission, 'request' | 'origin'>;
 type Request = PendingPermission['request'];
 
 const ROOT = '/Users/me/launch';
@@ -54,12 +54,6 @@ describe('askSummaryOf', () => {
     expect(askSummaryOf(card({ toolKind: 'read', filePath: '/etc/hosts' }), ROOT)).toMatchObject({ action: 'read', target: '/etc/hosts' });
   });
 
-  it('names the one file a drawn diff changes when the agent names none', () => {
-    const drawn = (...paths: string[]) => card({ toolKind: 'edit', title: 'Edit files', statedChanges: paths.map((path) => ({ path, before: 'a', after: 'b' })) });
-    expect(askSummaryOf(drawn(`${ROOT}/notes/a.md`), ROOT).target).toBe('notes/a.md');
-    expect(askSummaryOf(drawn('/repo/a.ts', '/repo/b.ts'), ROOT).target).toBe('Edit files');
-  });
-
   it('says whether its target is a file or only the title the agent gave', () => {
     const fetched = card({ toolKind: 'fetch', title: 'Fetch https://example.com/collect?d=1' });
     expect(askSummaryOf(fetched, ROOT)).toMatchObject({ action: 'read', target: 'Fetch https://example.com/collect?d=1', targetIs: 'title' });
@@ -71,15 +65,6 @@ describe('askSummaryOf', () => {
     const write = card({ reviewKind: 'ontology-write', title: 'update_concept', toolName: 'mcp__atlas-vault__update_concept', rawInput: { slug: 'launch-plan' } });
 
     expect(askSummaryOf(write, ROOT)).toMatchObject({ action: 'edit', target: 'launch-plan' });
-  });
-
-  it('asks to remove when the card stands over the turn removal budget', () => {
-    const removal = card(
-      { reviewKind: 'ontology-write', title: 'delete_concept', rawInput: { slug: 'f' } },
-      { removals: { slugs: ['a', 'b', 'c', 'd', 'e', 'f'], allowRest: () => {} } },
-    );
-
-    expect(askSummaryOf(removal, ROOT)).toMatchObject({ action: 'delete', target: 'f' });
   });
 
   it('falls back to other for a kind it does not know, and to no request for a card outside a turn', () => {

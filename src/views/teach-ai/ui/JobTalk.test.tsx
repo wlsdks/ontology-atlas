@@ -40,7 +40,7 @@ function show(over: Partial<JobWork> = {}, agentId: string | null = 'claude-acp'
   } as unknown as TeachFolder;
   const page = () => (
     <IntlProvider locale="ko" messages={messages}>
-      {work ? <JobView folder={folder} work={work} who="" agent={{ state: 'ready', id: agentId, name: 'Claude', mcpServers: [] }} rules={{ keep: vi.fn(), undo: vi.fn(), writeAgain: vi.fn(), last: null } as unknown as KeepRules} /> : null}
+      {work ? <JobView listSeat={null} folder={folder} work={work} who="" agent={{ state: 'ready', id: agentId, name: 'Claude', mcpServers: [] }} rules={{ keep: vi.fn(), undo: vi.fn(), writeAgain: vi.fn(), last: null } as unknown as KeepRules} /> : null}
     </IntlProvider>
   );
   const { rerender } = render(page());
@@ -100,7 +100,7 @@ it('says in its row what the agent does, and comes back to the same conversation
   expect(chat.props).toBeNull();
   cleanup();
   show({ talk, opened: TALK });
-  expect(panel()).toMatchObject({ standsApart: true, job: 'q.md', resumeLatest: false, resumeFirst: { sessionId: 's1' } });
+  expect(panel()).toMatchObject({ job: 'q.md', resumeLatest: false, resumeFirst: { sessionId: 's1' } });
 });
 
 it('stops its turn with the job, and not when another job is opened over it', () => {

@@ -17,7 +17,7 @@ decisions: [a8600513-9149-4ca9-8639-d0f3da2e5048]
 |---|---|
 | Far more functions in the menu bar item | the panel; six slices |
 | Things managed by themselves, a report of the situation | slice 1 (build cache), slice 4 (the engine's three kinds) |
-| Live interaction with the computer; a new icon | slice 1 reads it, slice 3 keeps the Mac awake; *The icon* |
+| Live interaction with the computer; a new icon | slice 1 reads it; *The icon* |
 | No seam in use; cared for "even when I do not know" | *Unopened, it still works* |
 | A control tower no other product can follow | *What is hard to copy*; slices 1 and 5, and what the map must gain first |
 
@@ -75,10 +75,10 @@ So slice 1 says 1, slice 5 brings 2 for shared files, and the rest waits for two
 
 | Test | Rule |
 |---|---|
-| Does it ask only where it must? | What can be undone is done and listed: a failed reading is tried again, the Mac stays awake on power, finished tasks fold away, the engine's **Did**. A press is needed for what cannot be undone, costs money or reaches others. An agent's permission question is always the person's |
+| Does it ask only where it must? | What can be undone is done and listed: a failed reading is tried again, finished tasks fold away, the engine's **Did**. A press is needed for what cannot be undone, costs money or reaches others. An agent's permission question is always the person's |
 | Is there nothing to set up? | The first start lists the Claude Code sessions already running on this Mac; a press opens that folder on the map. Leave to send notices is asked at the first wait, not at the start |
 | Is the place kept? | A row opens the window at that task, with map, scroll and unsent words as they were left. A question answered in one place goes from the panel, the window and the notice |
-| Does a person who never opens it lose anything? | A wait of 5 minutes sends one notice that names the place, once. What was done, what ended and how long the Mac slept stay listed until seen, and **Put back** must not run out before that (asked of the engine's plan) |
+| Does a person who never opens it lose anything? | A wait of 5 minutes sends one notice that names the place, once. What was done stays listed until seen, and a session that stopped stays listed with its time while it runs, and **Put back** must not run out before that (asked of the engine's plan) |
 
 **Out of reach:** with notices refused and the item hidden, only the window shows a wait, and it says so. While Atlas is not running, nothing is cared for.
 
@@ -120,7 +120,7 @@ Trouble also stands for an agent whose state Atlas cannot tell. Until every sour
 |---|---|---|
 | Sessions, processes, load, disk | none | read today |
 | What Claude Code asks, and an answer | none of macOS. For tasks Atlas starts: one hook in the settings file Atlas hands over for that run | writes nothing of the person's. For sessions started elsewhere it would change their settings: asked for, shown, removable; later. Codex has such a hook too, which the person must trust there |
-| Keep the Mac awake; read battery, heat, Low Power Mode, time since the last key or click | none known for a power assertion and these reads | a closed lid still sleeps; the reads owe a proof on a Mac |
+| Keep the Mac awake; read battery, heat, Low Power Mode, time since the last key or click | none was asked in a trial | not used: Claude Code holds the Mac itself where it was read, and a closed lid sleeps all the same ([Away and back](2026-12-27-away-and-back.md)) |
 | Notices; open at login | macOS asks; the person can refuse | at login Atlas opens in the menu bar only; if macOS or the person turned that off, Atlas leaves it off |
 
 **Budget:** at rest one process without a web page, at most 60 MB and 0.1% of one core; with three agents and the panel closed at most 100 MB and 0.5%. It is a gate: [Atlas at rest](2026-12-25-atlas-at-rest.md) holds the table, the way there and the checks. Nothing is asked on a fixed clock; a change in the session files or a hook wakes Atlas.
@@ -131,7 +131,7 @@ Trouble also stands for an agent whose state Atlas cannot tell. Until every sour
 2. When an agent waits, the icon shows the dot, without a sound. When they press it, the panel opens; Escape or another app closes it.
 3. When they press a row, only its mark stays bright, with **Open**. When they press **Allow once** (slice 2), that one request is answered and the row says what runs.
 4. When the same kind of question came 3 times in a week, one line offers the way to make it needless, in Harness.
-5. When they leave the desk (slice 3), nothing has to be pressed. On power the Mac stays awake while an agent works; on battery it sleeps as the person set it, unless they pressed **Awake on battery too**, down to 20%. Back after 10 minutes or more, the panel first shows what waits, what ended, what Atlas did.
+5. When they come back to the desk (slice 3), the panel shows what waits, then what works, then who stands still and since when, the last to stop on top. Atlas does not keep the Mac awake.
 6. When they quit with agents at work, Atlas names them: quit when they are done, now, or not.
 
 ## States
@@ -167,7 +167,7 @@ Website: none
 | 0. One day on a Mac with macOS 27, no feature | whether a panel under the item takes the keyboard, closes, and stands over full screen; whether a waiting hook leaves the question open in the terminal; what Atlas costs at rest | written down; if the panel fails, slice 1 uses the native menu |
 | 1. **It stays, and it says who waits and where** | the new icon, one look over every granted project, closing without ending, opening when the Mac starts, a quit that names agents | criteria 1 to 5; missed, neither staying nor opening by itself ships |
 | 2. Answer here | Allow once and Deny for tasks Atlas started and its own chats | criterion 6 |
-| 3. Away and back, by itself | the Mac awake on power, one account on return | own spec |
+| 3. Away and back | who stands still and since when, without a press | [own spec](2026-12-27-away-and-back.md) |
 | 4. The engine's report | Did, Offers, Pause for every kind | with the engine's plan |
 | 5. Two agents, one feature | shared files, in the feature's name, before the merge; more as M1 and M2 are met | own spec |
 | 6. One line from anywhere; Codex; sessions started elsewhere | the tower for all agents | own specs, a decision for each new reading |
@@ -213,7 +213,7 @@ If the first row of the budget is missed after 4, neither 7 nor 8 ships.
 ## Forecast
 
 60% that in the second week after slice 1 the owner runs Atlas with its window closed on 4 of 7 days and opens the panel 5 times a day. Read from
-the app's own log on that Mac. *Guesses:* 12 s, 5 and 10 minutes, 800 pt, 20% battery, the budget; and that the session list holds sessions in plain terminals, as Atlas's reader expects.
+the app's own log on that Mac. *Guesses:* 12 s, 5 minutes, 800 pt, the budget; and that the session list holds sessions in plain terminals, as Atlas's reader expects.
 
 ## Owner question
 
@@ -238,3 +238,7 @@ None open. Decided by the owner on 2026-12-25 (record `a8600513`), each as recom
 - 2026-12-26: *Quit when they are done* is built. It is offered where only agents are at work and Atlas can read what they do. An agent that waits for the person, or whose state is not known, is not done; a program the person started is not waited for. Opening the window ends the plan, so Atlas never quits under a hand.
 - 2026-12-26: the owner's hand tried a panel: it opened in 13, 2 and 3 ms, took the keyboard while another program stayed in front, and closed on Escape and on a second press. Not tried: a click on another program, full screen, and a file dropped on the icon.
 - 2026-12-27: row 6 is built, of the system's own views and not as a second page. Closing the window ends WebKit's helpers to stay under 60 MB, and a page as panel would bring them back at each opening. So *Architecture*'s second page, its grants and its one-window check are gone. Of the table in *The panel*, slice 1 has who waits, what works and what is idle; the map, this Mac and what Atlas did are not in it yet.
+- 2026-12-27: slice 2 is for tasks Atlas started; a conversation in Atlas's own chat keeps Open, since its request is held for the page alone. The whole command stands in the panel up to 12 drawn rows, and a longer one keeps Open. An answer that comes too late is worded so that it holds whether the request is over or stands in the terminal, because Atlas is not told which. The line of the copy table that a command that ran cannot be undone is not drawn: the card shows the task, its folder, the whole command and the agent's note, and says only what is unusual, as a start outside the folder, no sandbox or the background.
+- 2026-12-27: slice 3 no longer keeps the Mac awake, and the switch for battery with its 20% is gone. Claude Code holds the Mac awake itself while it works, on battery too, on the one Mac that was read; a hold of Atlas's own would add only Codex, of which Atlas cannot tell work from rest. The account on return needs no 10 minutes and no reading of the last key: Idle opens unfolded, with times. What would bring staying awake back stands in [Away and back](2026-12-27-away-and-back.md).
+- 2026-12-27: slice 4 begins with one line, the build cache that Atlas cleared by the person's rule. It is read as the panel opens and from memory, so it costs nothing at rest and waits for no engine. Offers, Pause and the other kinds come with [the engine's plan](2026-12-25-atlas-takes-care-by-itself.md).
+- 2026-12-27: Moru stands in the panel's first row. The owner found the same compass twice dull, as one comes to the panel by the compass, and picked him over line drawings from a picture of both on five situations. One figure only: a Moru in each row that waits would be a crowd. The panel is 420 points wide instead of 392, so that no sentence is cut for him.

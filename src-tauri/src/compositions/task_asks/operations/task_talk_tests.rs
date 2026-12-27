@@ -1,5 +1,6 @@
 #![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
+use std::path::Path;
 use std::time::Instant;
 
 use act_door::{Attachment, Opens};
@@ -62,8 +63,8 @@ fn each_agent_of_a_task_has_a_conversation_of_its_own() {
     let desk = Desk::asking(&[]);
     let task = Uuid::parse_str(TASK).unwrap();
     let talks = &desk.reads.talks;
-    talks.opened(task, "first");
-    talks.opened(task, "second");
+    talks.opened(task, "first", Path::new("/task"));
+    talks.opened(task, "second", Path::new("/task"));
     says(&desk, "first", 0);
     says(&desk, "second", 1);
     let first = open(&desk, "first").unwrap();
@@ -88,7 +89,7 @@ fn each_agent_of_a_task_has_a_conversation_of_its_own() {
 fn a_page_that_comes_late_has_the_newest_lines_and_asks_for_those_before() {
     let desk = Desk::asking(&[]);
     let task = Uuid::parse_str(TASK).unwrap();
-    desk.reads.talks.opened(task, "one");
+    desk.reads.talks.opened(task, "one", Path::new("/task"));
     (0..350).for_each(|number| says(&desk, "one", number));
     let present = told(&open(&desk, "one").unwrap());
     let shown = &present["body"]["talk"];

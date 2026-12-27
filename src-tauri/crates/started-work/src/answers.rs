@@ -26,6 +26,9 @@ pub enum Preview {
         folder: PathBuf,
         from: StartingPoint,
         left_out: LeftOut,
+        /// The sentence Start puts behind the message, where the person leaves it there. None where the
+        /// message is empty or a command of the agent, which takes what follows for its own.
+        report_request: Option<&'static str>,
         /// What stands in the way with this text and this name.
         problem: Option<Refusal>,
     },
@@ -544,6 +547,7 @@ mod tests {
                 fetched_at: None,
             },
             left_out: LeftOut::IgnoredFiles,
+            report_request: Some("tell"),
             problem: Some(Refusal::TooLong { most: 1, count: 2 }),
         };
         let told = json!({
@@ -552,6 +556,7 @@ mod tests {
             "folder": "/f",
             "from": { "name": "main", "isRemote": false, "commit": "c", "committedAt": 1, "fetchedAt": null },
             "leftOut": "ignoredFiles",
+            "reportRequest": "tell",
             "problem": { "is": "tooLong", "most": 1, "count": 2 },
         });
         assert_eq!(serde_json::to_value(preview).unwrap(), told);

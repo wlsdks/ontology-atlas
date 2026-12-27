@@ -51,22 +51,7 @@ import { Button, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shar
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
-import {
-  ORGANIZATION_TURN_SILENCE_MS,
-  OrganizationAgentDock,
-  OrganizationConversationDoor,
-  organizationDocumentSlug,
-  organizationDocumentWritten,
-  organizationKeepKey,
-  organizationTurnScope,
-  type OrganizationTurnWrite,
-  stopConversationTurn,
-  toolPathInFolder,
-  turnToolEvents,
-  useChatWidth,
-  useOrganizationAgent,
-  useOrganizationRequestPress,
-} from '@/widgets/acp-chat-panel';
+import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, OrganizationConversationDoor, organizationDocumentWritten, organizationKeepKey, isOutsideOrganization, type OrganizationTurnWrite, stopConversationTurn, toolPathInFolder, turnToolEvents, useChatWidth, useOrganizationAgent, useOrganizationRequestPress } from '@/widgets/acp-chat-panel';
 
 import { AddByHandLink, holderOf, useAddSources, UnreadFilesNote } from '@/widgets/organization-claim';
 import { ClosePromiseDialog, type OpenPromise, type PromiseChange } from '@/widgets/organization-hand-form';
@@ -613,20 +598,18 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   }, [owner]);
   /*
    * A document this page's turn writes is counted on the page, not announced by the folder's
-   * change toasts: marking it as the app's own write keeps it out of them. It is marked when its
-   * write is asked for, before the file changes, and again when the write ends, for an agent that
-   * writes without asking.
+   * change toasts: marking it as the app's own write keeps it out of them.
    */
-  const quietWrite = useCallback((slug: string | null, written: boolean) => {
+  const quietWrite = useCallback((slug: string | null) => {
     const turn = pageTurnRef.current;
     if (!slug || !turn || turn.rootPath !== rootPath) return;
     markSelfWrite(slug);
-    if (written && !turn.written.has(slug)) changePageTurn((current) => (current?.serial === turn.serial ? { ...current, written: new Set(current.written).add(slug) } : current));
+    if (!turn.written.has(slug)) changePageTurn((current) => (current?.serial === turn.serial ? { ...current, written: new Set(current.written).add(slug) } : current));
   }, [changePageTurn, markSelfWrite, rootPath]);
   const observeTool = useCallback((event: Extract<AcpEvent, { kind: 'tool' }>) => {
     const turnId = workRuns.turnOwnedBy(owner);
     if (turnId !== null && rootPath) workRuns.observeTurnTool(turnId, event, rootPath);
-    if (rootPath) quietWrite(organizationDocumentWritten(event, rootPath), true);
+    if (rootPath) quietWrite(organizationDocumentWritten(event, rootPath));
     // A sent source read to the end moves the stage's line from reading on to writing.
     const turn = pageTurnRef.current;
     if (!rootPath || !turn || turn.rootPath !== rootPath || turn.kind !== 'read-sources') return;
@@ -635,12 +618,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     if (!path || !turn.sent.has(path) || turn.read.has(path)) return;
     changePageTurn((current) => (current?.serial === turn.serial ? { ...current, read: new Set(current.read).add(path) } : current));
   }, [changePageTurn, owner, quietWrite, rootPath]);
-  const autoDecide = useCallback((request: OrganizationTurnWrite) => {
-    if (!rootPath) return null;
-    if (request.toolKind === 'edit') quietWrite(organizationDocumentSlug(request.filePath, rootPath), false);
-    return organizationTurnScope(request, rootPath);
-  }, [quietWrite, rootPath]);
-  const isOutsidePlace = useCallback((request: OrganizationTurnWrite) => rootPath !== null && organizationTurnScope(request, rootPath) !== null, [rootPath]);
+  const isOutsidePlace = useCallback((request: OrganizationTurnWrite) => rootPath !== null && isOutsideOrganization(request, rootPath), [rootPath]);
 
   const unreadHolders = useMemo(() => holderUnread(overview?.problems ?? []), [overview]);
   const titleOf = useCallback((slug: string) => documents.get(slug)?.title || slug, [documents]);
@@ -1133,7 +1111,6 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
           openingRequest={agent.openingRequest}
           sentSources={sentSources}
           onClose={closeDock}
-          autoDecide={autoDecide}
           isOutsidePlace={isOutsidePlace}
           onTurnStarted={handleTurnStarted}
           onOpeningRequestUnsent={giveBackRequest}

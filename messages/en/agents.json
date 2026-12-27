@@ -19,13 +19,11 @@
       "cantDetect": "Can't detect",
       "install": "Not installed",
       "needsNode": "Needs Node.js",
-      "needsUv": "Needs uv",
       "detecting": "Looking",
       "noInAppChatYet": "No in-app chat yet"
     },
     "chatAction": {
       "chat": "Open chat",
-      "signInGuide": "How to sign in",
       "installGuide": "How to install",
       "check": "Check and fix",
       "chatName": "Open chat with {agent}"
@@ -220,67 +218,41 @@
     "signedIn": "Signed in",
     "next": {
       "loginUnconfirmed": {
-        "body": "Opening a chat shows at once whether you are signed in. If it stalls, Check connection finds the cause."
-      },
-      "signInGuide": {
-        "body": "Sign in as {agent}'s guide says, then press Find agents again."
+        "body": "Opening a chat shows at once whether you are signed in."
       },
       "installGuide": {
         "body": "Install as {agent}'s guide says, then press Find agents again."
       },
       "cantDetect": {
         "body": "Read the install guide, or press Find agents again if it is already installed."
-      },
-      "needsNode": {
-        "body": "Chatting in the app needs Node.js. Check and fix installs it into the app's folder and checks the download's hash."
-      },
-      "needsUv": {
-        "body": "Check and fix shows what is missing and fixes what the app can, in place."
       }
     },
     "copyCommandName": "Copy command: {command}",
     "details": "Details",
     "facts": {
       "adapter": "Connector",
-      "guard": "Write check",
       "license": "License",
       "proprietary": "Proprietary",
       "verified": "Verified in Atlas",
       "notFound": "Not found on this computer",
-      "guardOn": "Goes through the app's permission check",
-      "guardOff": "Runs outside the app's permission check",
-      "verifiedNo": "Not verified yet",
       "none": "None",
       "program": "Program"
     },
     "waiting": "Finish signing in in your browser.",
-    "waitingNext": "This page goes on by itself.",
     "stop": "Stop",
     "others": "{count, plural, one {# other agent} other {# other agents}}",
     "more": "More for {agent}'s chat",
-    "errorDetails": "Error details",
     "check": "Check connection",
     "close": "Close",
-    "detailsOf": "About {agent}",
-    "checkOf": "{agent} connection check",
     "noChat": "No chat in the app yet.",
     "here": "On this computer",
     "notYet": "Not here yet",
     "needs": "What it needs",
-    "needsPlan": "A paid Claude plan or Anthropic Console",
-    "atlasInstalls": "Atlas installs it",
-    "signInAfter": "Then you sign in in the browser",
     "installsItself": "You install it",
     "guideFirst": "Sign in in a terminal and you can chat with {agent} in the app too.",
     "signInByCommand": "Sign in with <command></command> in a terminal to see it here",
     "signInAgainByCommand": "The last chat was refused with this sign-in. Sign in again with <command></command> in a terminal, then go on with the chat",
-    "signInOnce": "Sign in once to chat with {agent} in the app. It is apart from the terminal's sign-in.",
-    "pickAccount": "Which account should it sign in with? Your browser opens once you choose.",
     "unconfirmed": "Couldn't confirm the sign-in.",
-    "installFirst": "Set up {agent} first to chat in the app.",
-    "needsNodeFirst": "Chatting in the app needs Node.js. Setting up installs it.",
-    "installFailed": "Couldn't install it.",
-    "nothingInstalled": "Nothing new was installed. The error details say what stopped it.",
     "othersNote": "Not found on this computer. Install one to connect it to this folder.",
     "cell": {
       "install": "Install",
@@ -308,7 +280,10 @@
       "copyPath": "Copy path",
       "add": "Add this to {agent}’s MCP settings and restart it, and it can read this folder from your terminal. Atlas cannot check that you added it.",
       "addUnlisted": "Add this to your agent’s MCP settings and restart it, and it can read this folder from your terminal. Atlas cannot check that you added it.",
-      "holds": "It holds the program to start and where this folder is. Many agents take it as it is. If yours uses another file format, write the same values in that format."
+      "holds": "It holds the program to start and where this folder is. Many agents take it as it is. If yours uses another file format, write the same values in that format.",
+      "planNote": "It goes only into this app’s own folder, and your terminal is not changed. Deleting the app leaves it on this computer.",
+      "getNode": "Get Node",
+      "install": "Install for this app"
     }
   },
   "mcp": {
@@ -399,7 +374,6 @@
       "waiting": "Choose a way and finish in the browser, and the account is added.",
       "consoleWarn": "Choosing Anthropic Console can end your Claude subscription sign-in on this computer.",
       "stop": "Stop",
-      "notFinished": "The sign-in did not finish, so nothing was added.",
       "same": "The browser signed in to an account that is already on the list: {name}. Switch the account in the browser, then sign in again.",
       "title": "Add a {agent} account",
       "useName": "Add {address}",
@@ -430,9 +404,7 @@
       "newTasks": "New tasks open with"
     },
     "chatSentence": {
-      "own": "Chat with {agent} in this app. It is signed in apart from the accounts above.",
       "same": "Chat with {agent} in this app. It uses the {agent} sign-in above.",
-      "named": "Chat with {agent} in this app. It is signed in on its own as {address}.",
       "plain": "Chat with {agent} in this app."
     },
     "signInByTerminal": "Open <command></command> in a terminal and sign in to see the account here",

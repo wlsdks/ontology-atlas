@@ -1,5 +1,5 @@
 use super::*;
-use crate::registry::registry_agent;
+use crate::listed_agents::listed_agent;
 /// App sessions must not inherit global settings with pre-allowed `Bash(*)` or `Write(*)`.
 #[test]
 fn isolated_config_never_inherits_a_permissive_allow_list() {
@@ -220,12 +220,12 @@ fn unguarded_runtime_cannot_cross_the_native_chat_boundary() {
 }
 
 #[test]
-fn every_isolation_entry_points_at_a_real_registry_agent() {
-    // An isolation entry missing from the registry would stay unisolated unnoticed.
+fn every_isolation_entry_points_at_a_real_listed_agent() {
+    // An isolation entry missing from the list would stay unisolated unnoticed.
     for spec in ISOLATION {
         assert!(
-            registry_agent(spec.id).is_some(),
-            "isolation table entry {} is missing from the registry",
+            listed_agent(spec.id).is_some(),
+            "isolation table entry {} is missing from the list",
             spec.id
         );
         assert!(!spec.config_env.is_empty() && !spec.credentials_file.is_empty());

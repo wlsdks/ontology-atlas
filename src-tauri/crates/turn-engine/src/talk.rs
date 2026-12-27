@@ -16,8 +16,8 @@ use std::collections::VecDeque;
 use std::time::Instant;
 
 use agent_talk::{
-    Ask, AskEnd, Can, Earlier, Ended, Heard, ItemKey, Offer, Part, RunsOn, Said, SaidAt, Step,
-    StepDetail, StepState, TurnUndo, WhyHeldBack, WhyMissed, WriteNote, Written,
+    Ask, AskEnd, Can, Earlier, Ended, FirstQuestion, Heard, ItemKey, Offer, Part, RunsOn, Said,
+    SaidAt, Step, StepDetail, StepState, TurnUndo, WhyHeldBack, WhyMissed, WriteNote, Written,
 };
 
 use atlas_contract::Moment;
@@ -114,6 +114,11 @@ impl Talk {
         is_over && self.left_running == Some(RunsOn::Nothing) && self.waited.until().is_none()
     }
 
+    /// Whether something goes on that its agent left running, as far as the agent said. `None` until it did.
+    pub const fn left_running(&self) -> Option<RunsOn> {
+        self.left_running
+    }
+
     /// When it wants to be told the time, where nothing is heard before.
     pub fn waits_until(&self) -> Option<Instant> {
         let ending = self.ending.as_ref().map(|ending| ending.until);
@@ -144,14 +149,16 @@ impl Talk {
         match said {
             Said::Open(earlier) => self.open(earlier),
             Said::Works { turn } => self.work(turn, at),
+            Said::WaitsSince { turn, since } => self.waits_since(&turn, since),
             Said::Rests {
                 turn,
                 how,
                 last,
                 left_running,
             } => {
-                // A stop ends the turn, and tells nothing of what an earlier one left behind.
-                if how != Ended::Stopped || self.left_running.is_none() {
+                // That a stop left nothing says nothing of what an earlier turn left behind.
+                let is_known = self.left_running.is_some() && left_running == RunsOn::Nothing;
+                if how != Ended::Stopped || !is_known {
                     self.left_running = Some(left_running);
                 }
                 self.rest(turn, at, how, last, left_running, now);
@@ -181,6 +188,7 @@ impl Talk {
             Said::Noted { step, notes } => self.noted(&step, notes),
             Said::Undo { turn, undo } => self.undo_of(&turn, undo),
             Said::TellsNothing => return self.tells_nothing(),
+            Said::AsksFirst(asks) => return self.asks_first(asks),
             // Of the program behind it, and nothing of the conversation.
             Said::GoesOnAs { .. } => return,
             Said::AsksElsewhere => self.asks_elsewhere = self.asked.is_empty(),
@@ -241,6 +249,7 @@ impl Talk {
                 last_heard_at,
             });
         }
+        self.asks_first(None);
     }
 
     fn runs_with(&mut self, mode: Option<String>, model: Option<String>) {
@@ -615,7 +624,16 @@ impl Talk {
         }
     }
 
+    /// Whatever is heard later says that it began, or left.
+    fn asks_first(&mut self, asks: Option<FirstQuestion>) {
+        let asks = asks.filter(|_| self.view().hears == Hears::NotYet);
+        if asks != self.view().asks_first {
+            self.rows.show(TalkChange::AsksFirst { asks });
+        }
+    }
+
     fn tells_nothing(&mut self) {
+        self.asks_first(None);
         if self.view().hears == Hears::NotYet {
             self.rows.show(TalkChange::Heard {
                 hears: Hears::Nothing,

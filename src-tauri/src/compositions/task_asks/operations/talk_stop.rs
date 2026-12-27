@@ -71,8 +71,11 @@ impl TalkStopFailure {
             NotTyped::Asks => Self::Asks,
             NotTyped::MenuStands => Self::MenuStands,
             NotTyped::LineNotFound => Self::LineNotFound,
-            // A stop goes whatever stands in the line, so the last two say nothing of it.
-            NotTyped::Busy | NotTyped::HalfTyped | NotTyped::JustTyped => Self::Busy,
+            // A stop goes whatever stands in the line and has no limit, so the others say nothing of it.
+            NotTyped::Busy
+            | NotTyped::HalfTyped
+            | NotTyped::JustTyped
+            | NotTyped::OtherLimitInTurn => Self::Busy,
         }
     }
 }

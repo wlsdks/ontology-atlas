@@ -14,7 +14,6 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (imp
 
 const DRAFT = WIKI_PAGE_TEMPLATE.replace(/sources\/<file>/g, 'sources/plan.pdf');
 const withLine = (line: string) => DRAFT.replace('status: draft\n', `status: draft\n${line}\n`);
-const NODE = '---\nkind: capability\ntitle: Checkout\n---\nA cart becomes an order.\n';
 
 describe('the pages of one pass', () => {
   it('keys a page by its file identity: letter case and Unicode form name one file', () => {
@@ -23,61 +22,16 @@ describe('the pages of one pass', () => {
     expect(pageIdentity('wiki/STRASSE.md')).toBe(pageIdentity('wiki/straße.md'));
   });
 
-  it('judges a write against the text the last allowed write left, under any spelling of the page', () => {
+  it('knows a page under any spelling, as it stood when the pass began and as the pass left it', () => {
     const pages = createPassPages([{ path: 'wiki/plan.md', text: 'start' }]);
-    expect(pages.current('wiki/PLAN.md')).toBe('start');
-    pages.commit('wiki/plan.md', 'second');
-    expect(pages.current('wiki/Plan.md')).toBe('second');
+    pages.commit('wiki/PLAN.md', 'second');
     pages.land('wiki/plan.md', 'as it landed');
-    expect(pages.current('wiki/plan.md')).toBe('as it landed');
-    expect(pages.touched()).toEqual([{ path: 'wiki/plan.md', start: 'start', own: 'as it landed' }]);
-  });
-
-  it('refuses a spelling that differs from a known page only by case or Unicode form, a page two files share, and a page it could not read', () => {
-    const nfc = 'wiki/결제.md';
-    const pages = createPassPages({ complete: true, pages: [
-      { path: 'wiki/plan.md', text: 'a' },
-      { path: nfc, text: 'b' },
-      { path: 'wiki/twin.md', text: 'c' },
-      { path: 'wiki/Twin.md', text: 'd' },
-      { path: 'wiki/locked.md', text: null },
-    ] });
-    expect(pages.conflict('wiki/plan.md')).toBe(false);
-    expect(pages.conflict('wiki/Plan.md')).toBe(true);
-    expect(pages.conflict(nfc)).toBe(false);
-    expect(pages.conflict(nfc.normalize('NFD'))).toBe(true);
-    expect(pages.conflict('wiki/twin.md')).toBe(true);
-    expect(pages.conflict('wiki/locked.md')).toBe(true);
-    expect(pages.conflict('wiki/new.md')).toBe(false);
     pages.commit('wiki/new.md', 'fresh');
-    expect(pages.conflict('wiki/New.md')).toBe(true);
-    expect(pages.touched()).toEqual([{ path: 'wiki/new.md', start: null, own: 'fresh' }]);
-  });
-
-  it('counts a path as new only when the scan saw every file, and never writes over an ontology node', () => {
-    expect(createPassPages([{ path: 'wiki/plan.md', text: DRAFT }]).conflict('wiki/unseen.md')).toBe(true);
-    const pages = createPassPages({ complete: true, pages: [{ path: 'wiki/checkout.md', text: NODE }], nodes: ['wiki/checkout.md', 'sources/Pricing.md'] });
-    expect(pages.conflict('wiki/unseen.md')).toBe(false);
-    expect(pages.conflict('wiki/checkout.md')).toBe(true);
-    expect(pages.node('wiki/Checkout.md')).toBe(true);
-    expect(pages.node('sources/pricing.md')).toBe(true);
-    expect(pages.node('sources/notes.md')).toBe(false);
-  });
-
-  it('refuses a write through a link, into a folder the scan did not see as a real folder, or anywhere under a linked folder', () => {
-    const pages = createPassPages({ complete: true, pages: [{ path: 'wiki/plan.md', text: DRAFT }], dirs: ['wiki', 'wiki/team', 'wiki/elsewhere', 'sources'], links: ['wiki/escape.md', 'wiki/elsewhere'] });
-    expect(pages.unsafe('wiki/new.md')).toBe(false);
-    expect(pages.unsafe('wiki/team/new.md')).toBe(false);
-    expect(pages.unsafe('sources/new.md')).toBe(false);
-    for (const path of ['wiki/escape.md', 'wiki/Escape.md', 'wiki/elsewhere/x.md', 'wiki/unseen/x.md', 'sources/unseen/x.md']) {
-      expect(pages.unsafe(path)).toBe(true);
-      expect(pages.conflict(path)).toBe(true);
-    }
-    expect(createPassPages({ complete: true, pages: [], dirs: ['wiki'], links: ['wiki'] }).conflict('wiki/new.md')).toBe(true);
+    expect(pages.touched()).toEqual([{ path: 'wiki/plan.md', start: 'start', own: 'as it landed' }, { path: 'wiki/new.md', start: null, own: 'fresh' }]);
   });
 
   it('records the text a write left when its tool call ends, even when it reports a failure, and only for the latest write to the page', async () => {
-    const pages = createPassPages({ complete: true, pages: [{ path: 'wiki/plan.md', text: 'start' }] });
+    const pages = createPassPages([{ path: 'wiki/plan.md', text: 'start' }]);
     const disk: Record<string, string> = { 'wiki/plan.md': 'first' };
     const gates: Array<() => void> = [];
     const landings = createLandings(pages, async (path) => {
@@ -101,7 +55,7 @@ describe('the pages of one pass', () => {
   });
 
   it('waits for a landing read that starts while it is already waiting', async () => {
-    const pages = createPassPages({ complete: true, pages: [{ path: 'wiki/plan.md', text: 'start' }, { path: 'wiki/other.md', text: 'start' }] });
+    const pages = createPassPages([{ path: 'wiki/plan.md', text: 'start' }, { path: 'wiki/other.md', text: 'start' }]);
     const gates: Record<string, () => void> = {};
     const landings = createLandings(pages, (path) => new Promise((resolve) => {
       gates[path] = () => resolve(`landed ${path}`);
@@ -147,7 +101,7 @@ describe('after the turn, every page the pass wrote is read back', () => {
     const linked = withLine('describes:\n  - capabilities/checkout');
     const kept = linked.replace('## Summary\n', '## Summary\n\nRevised.\n');
     const added = kept.replace('  - capabilities/checkout', '  - capabilities/checkout\n  - capabilities/login');
-    const pages = createPassPages({ complete: true, pages: [{ path: 'wiki/kept.md', text: linked }, { path: 'wiki/added.md', text: linked }] });
+    const pages = createPassPages([{ path: 'wiki/kept.md', text: linked }, { path: 'wiki/added.md', text: linked }]);
     pages.commit('wiki/kept.md', kept);
     pages.land('wiki/kept.md', kept);
     pages.commit('wiki/added.md', added);
@@ -163,7 +117,7 @@ describe('after the turn, every page the pass wrote is read back', () => {
 
   it('puts back its own page, removes its own new page, and keeps a copy of what it took out', async () => {
     const reviewed = DRAFT.replace('status: draft', 'status: reviewed');
-    const pages = createPassPages({ complete: true, pages: [{ path: 'wiki/plan.md', text: DRAFT }] });
+    const pages = createPassPages([{ path: 'wiki/plan.md', text: DRAFT }]);
     pages.commit('wiki/plan.md', DRAFT);
     pages.land('wiki/plan.md', reviewed);
     pages.commit('wiki/new.md', DRAFT);
@@ -184,7 +138,7 @@ describe('after the turn, every page the pass wrote is read back', () => {
   });
 
   it('leaves a page that changed after the pass wrote it, and names it and fails the pass when it no longer reads as a draft', async () => {
-    const pages = createPassPages({ complete: true, pages: [{ path: 'wiki/plan.md', text: DRAFT }, { path: 'wiki/kept.md', text: DRAFT }] });
+    const pages = createPassPages([{ path: 'wiki/plan.md', text: DRAFT }, { path: 'wiki/kept.md', text: DRAFT }]);
     pages.commit('wiki/plan.md', withLine('# ours'));
     pages.land('wiki/plan.md', withLine('# ours'));
     pages.commit('wiki/new.md', DRAFT);
@@ -204,7 +158,7 @@ describe('after the turn, every page the pass wrote is read back', () => {
 
   it('leaves a draft, an unchanged page and a page that never landed alone', async () => {
     const reviewed = DRAFT.replace('status: draft', 'status: reviewed');
-    const pages = createPassPages({ complete: true, pages: [{ path: 'wiki/kept.md', text: reviewed }, { path: 'wiki/plan.md', text: 'old' }] });
+    const pages = createPassPages([{ path: 'wiki/kept.md', text: reviewed }, { path: 'wiki/plan.md', text: 'old' }]);
     for (const path of ['wiki/kept.md', 'wiki/plan.md', 'wiki/never.md']) pages.commit(path, DRAFT);
     const io = disk({ 'wiki/kept.md': reviewed, 'wiki/plan.md': DRAFT });
     expect(await settlePassPages({ pages, ...io })).toEqual({ undone: [], leftAsIs: [] });
@@ -213,7 +167,7 @@ describe('after the turn, every page the pass wrote is read back', () => {
   });
 
   it('touches nothing it cannot copy first, and says so', async () => {
-    const pages = createPassPages({ complete: true, pages: [{ path: 'wiki/plan.md', text: DRAFT }, { path: 'wiki/other.md', text: DRAFT }] });
+    const pages = createPassPages([{ path: 'wiki/plan.md', text: DRAFT }, { path: 'wiki/other.md', text: DRAFT }]);
     pages.commit('wiki/plan.md', DRAFT);
     pages.commit('wiki/other.md', DRAFT);
     pages.land('wiki/other.md', 'no frontmatter');

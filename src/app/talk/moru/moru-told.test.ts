@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { noteEndedEarly } from '@/features/acp-session/model/turns/ended-early';
+import { earlyEnds } from '@/features/acp-session/model/turns/ended-early';
 import type { AcpSessionTold } from '@/widgets/acp-chat-panel';
 import { afterTold, NOTHING_TOLD } from './moru-told';
 
@@ -27,7 +27,6 @@ describe('what the talk told', () => {
   it.each([
     ['exited', null, 'exited'],
     ['error', 'usage limit reached', 'limit'],
-    ['error', 'getaddrinfo ENOTFOUND', 'network'],
     ['error', 'authentication_failed', 'signIn'],
     ['error', 'something odd', 'other'],
     ['error', null, 'notWhole'],
@@ -37,14 +36,14 @@ describe('what the talk told', () => {
 
   it('says only that the answer is not whole when nothing tells why, as at a limit of tokens', () => {
     for (const how of ['failed', 'cut-off'] as const) {
-      noteEndedEarly(how, [asked], asked.id, how);
+      earlyEnds.note(how, [asked], asked.id, how);
       expect(afterTold(started, FOLDER, { ...session('ready'), sessionId: how }, 9000).ended?.stop).toBe('notWhole');
     }
   });
 
   it('tells a stop the person made from one a refusal brought', () => {
     for (const how of ['stopped', 'refused'] as const) {
-      noteEndedEarly(how, [asked], asked.id, how);
+      earlyEnds.note(how, [asked], asked.id, how);
       expect(afterTold(started, FOLDER, { ...session('ready'), sessionId: how }, 9000).ended?.stop).toBe(how);
     }
   });

@@ -40,6 +40,15 @@ pub(crate) enum CallerKind {
     Person,
 }
 
+impl Caller {
+    fn person() -> Self {
+        Self {
+            kind: CallerKind::Person,
+            request: RequestId(Uuid::new_v4()),
+        }
+    }
+}
+
 /// Makes the callers of the page transport. The process has one, for whoever takes it first.
 #[derive(Debug)]
 pub struct PageMint {
@@ -54,9 +63,25 @@ impl PageMint {
     }
 
     pub fn caller(&self) -> Caller {
-        Caller {
-            kind: CallerKind::Person,
-            request: RequestId(Uuid::new_v4()),
-        }
+        Caller::person()
+    }
+}
+
+/// Makes the callers of the menu bar panel, whose buttons the app draws itself with no page. The
+/// process has one, as of the page's.
+#[derive(Debug)]
+pub struct PanelMint {
+    _taken_once: (),
+}
+
+static PANEL_MINT_TAKEN: AtomicBool = AtomicBool::new(false);
+
+impl PanelMint {
+    pub fn take() -> Option<Self> {
+        (!PANEL_MINT_TAKEN.swap(true, Ordering::SeqCst)).then_some(Self { _taken_once: () })
+    }
+
+    pub fn caller(&self) -> Caller {
+        Caller::person()
     }
 }

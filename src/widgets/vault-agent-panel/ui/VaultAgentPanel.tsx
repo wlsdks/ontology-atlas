@@ -12,6 +12,7 @@ import { AGENTS_MODELS_ADDRESS } from '@/shared/config/destinations';
 import { chatTranscriptMask, ChatTranscriptPane } from '@/shared/ui/agent-dock/chat-transcript-pane';
 import type { AgentDockHost } from '@/shared/ui/agent-dock/agent-connection-identity';
 import { ConversationHeader, subjectKindMessageKey } from '@/shared/ui/agent-dock/conversation-header';
+import { FirstWords, type FirstWordsContent } from '@/shared/ui/agent-dock/first-words';
 import { WordsAside } from '@/shared/ui/agent-dock/words-aside';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
@@ -71,6 +72,7 @@ export function VaultAgentPanel({
   takesFocusOnOpen = true,
   putAway = false,
   host = null,
+  folderTalk = null,
   draftStore,
 }: {
   open: boolean;
@@ -105,6 +107,8 @@ export function VaultAgentPanel({
   putAway?: boolean;
   /** Who stands for the panel: folded, the panel becomes it and an answer being written keeps running. */
   host?: AgentDockHost | null;
+  /** The app's one talk stands open before anybody is chosen to answer; the ways to choose come once the person goes in. */
+  folderTalk?: { words: FirstWordsContent; hasEntered: boolean; enter: () => void; isLooking: boolean } | null;
   /** The dock's unsent words, shared with the coding agent's panel: whichever of the two is open holds them. */
   draftStore: DraftStore;
 }) {
@@ -223,6 +227,7 @@ export function VaultAgentPanel({
   const applying = agent.approval?.status === 'applying';
   const stage = agentPanelStage({ vaultPath: readableVaultPath, provider, scopeAccepted });
   const waitsForAnswerer = stage.kind === 'no-key';
+  const saysFirstWords = waitsForAnswerer && folderTalk !== null && (!folderTalk.hasEntered || folderTalk.isLooking);
   const canSend = canSendDraft({ stage, running: agent.running, applying, folderBusy: agent.folderBusy !== null, draft });
 
   // Computed locally, with the To-do queue's judgement; no model is called.
@@ -266,7 +271,7 @@ export function VaultAgentPanel({
 
   function submit() {
     // Enter with nobody to answer goes to the press that makes somebody ready.
-    if (waitsForAnswerer) contentRef.current?.querySelector<HTMLElement>('[data-testid="agent-setup-card"] button:not(:disabled)')?.focus();
+    if (waitsForAnswerer) contentRef.current?.querySelector<HTMLElement>('[data-testid="vault-agent-claude-in-terminal"]')?.focus();
     if (!canSend) return;
     const text = draft.trim();
     // The bubble sits down in the frame Send was pressed; the network is not waited on.
@@ -294,14 +299,15 @@ export function VaultAgentPanel({
       <div
         data-agent-dock-surface="inset"
         style={{ width: 'calc(var(--agent-panel-width) - var(--chrome-inset))' }}
-        className={`${AGENT_DOCK_INSET_SURFACE_CLASS} flex flex-col gap-3 p-4 ${open ? '' : 'invisible'}`}
+        className={`${AGENT_DOCK_INSET_SURFACE_CLASS} flex flex-col ${folderTalk ? 'gap-1' : 'gap-3'} p-4 ${open ? '' : 'invisible'}`}
         // Not a blocking surface: the map stays usable while it is open.
         inert={!open ? true : undefined}
       >
         {open ? resizeHandle : null}
         <ConversationHeader
+          isPlain={folderTalk !== null}
           caption={tWorkbench('conversationTitle')}
-          title={subjectTitle ?? tWorkbench('wholeProject')}
+          title={folderTalk ? tChat('folderTalk.title') : subjectTitle ?? tWorkbench('wholeProject')}
           subject={subjectTitle && screenContext.focusedKind
             ? { kind: screenContext.focusedKind, label: tKinds(subjectKindMessageKey(screenContext.focusedKind)) }
             : null}
@@ -328,7 +334,7 @@ export function VaultAgentPanel({
             ) : null
           }
         />
-        <AgentConnectionBlock connection={connection} vaultPath={readableVaultPath} auditCount={auditTotal} host={host} />
+        <AgentConnectionBlock connection={connection} vaultPath={readableVaultPath} auditCount={auditTotal} host={host} talkHead={folderTalk ? { hasBegun: agent.turns.length > 0 } : null} />
         {moreOpen && stage.kind === 'chat' ? (
           <div data-testid="vault-agent-more-panel" className="shrink-0 agent-panel-stage-swap">
             <AgentMetaDisclosure
@@ -343,7 +349,7 @@ export function VaultAgentPanel({
         ) : null}
 
         {/* One scroller for every stage, so following starts with the panel; the stage's content is keyed on its name. */}
-        <div data-agent-panel-stage={stage.kind} className="flex min-h-0 flex-1 flex-col gap-3">
+        <div data-agent-panel-stage={stage.kind} className={`flex min-h-0 flex-1 flex-col gap-3 ${folderTalk ? 'pt-2' : ''}`}>
           <ChatTranscriptPane
             listTestId="vault-agent-transcript"
             jumpTestId="vault-agent-jump-latest"
@@ -360,8 +366,7 @@ export function VaultAgentPanel({
             }}
           >
             <div key={stage.kind} className="agent-panel-stage-swap flex grow flex-col gap-3">
-            <AgentStageBody
-              open={open}
+            {saysFirstWords ? <FirstWords words={folderTalk.words} onAsk={(question) => { prefill(question); folderTalk.enter(); }} /> : <AgentStageBody
               stage={stage}
               agent={agent}
               vaultPath={readableVaultPath}
@@ -392,7 +397,7 @@ export function VaultAgentPanel({
               onAcceptScope={agent.acceptScope}
               onOpenFolder={onOpenFolder}
               onClose={onClose}
-            />
+            />}
             </div>
           </ChatTranscriptPane>
           {stage.kind === 'chat' || waitsForAnswerer ? (
@@ -415,7 +420,8 @@ export function VaultAgentPanel({
               hidesTop={composerHidesTop}
               onHidesTopChange={setComposerHidesTop}
               subject={subjectTitle}
-              seat={waitsForAnswerer ? t('locked.draftWaits') : answererSelect ?? seat}
+              onEnter={folderTalk?.enter}
+              seat={saysFirstWords ? folderTalk.isLooking ? '' : tChat('folderTalk.foot.nobody') : waitsForAnswerer ? t('locked.draftWaits') : answererSelect ?? seat}
               status={status}
               elapsedSeconds={agent.elapsedSeconds}
               running={agent.running}

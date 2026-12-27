@@ -204,12 +204,12 @@ it('goes on to the next account to add, or the one before it, with the keyboard'
   expect(await add('three@x.example')).toContain('one@x.example');
 });
 
-it('says what a chat with Codex lacks first, and how to sign in where only the terminal is needed', async () => {
+it('says how to sign in to Codex first, whatever the list of agents lacks', async () => {
   await show({ whoIsSignedIn: async (tool: string) => (tool === 'codex' ? says({ is: 'signedOut' }) : atHome) }, 'node-missing');
   const codex = screen.getByTestId('agents-plate-codex-acp');
   expect(within(codex).getByTestId('agents-account')).toHaveTextContent('codex login');
   expect(within(codex).getByTestId('agents-chat-command')).toBeInTheDocument();
-  expect(within(codex).getByTestId('agents-chat-state').textContent).toMatch(/needs Node\.js\. .*Check and fix/);
+  expect(within(codex).getByTestId('agents-chat-state')).toHaveTextContent('Sign in in a terminal and you can chat with Codex in the app too.');
 });
 
 it('says to sign in to Codex again once a chat was refused, though Codex calls itself signed in, until a chat is answered', async () => {

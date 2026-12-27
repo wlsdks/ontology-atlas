@@ -145,6 +145,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "atlas.acp-chat.width", kind: "storage", scope: "global", note: "chat column width; a display taste of this computer, so it stays when the vault changes" },
   // The Library index: which of its two lists is drawn. This screen's shape on this machine,
   // like the chat width above — changing folder must not change how the column stands.
+  { key: "atlas.talk.open", kind: "storage", scope: "global", note: "Whether the app's talk stands open: one choice for every folder and screen" },
   { key: "atlas.moru.place", kind: "storage", scope: "global", note: "Where the person stood Moru, from the nearest corner; one place for every screen" },
   { key: "atlas.moru.size", kind: "storage", scope: "global", note: "Moru small, medium or large" },
   { key: "atlas.moru.shown", kind: "storage", scope: "global", note: "Whether Moru stands on the screen or only in the toolbar" },
@@ -206,6 +207,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "ontology-atlas:agent-chat-intent:pending", kind: "storage", scope: "global", note: "session: runner id handed from the agent destination to the map chat dock" },
   { key: "ontology-atlas:work-status:seen-finishes", kind: "storage", scope: "global", note: "session: the ends of agents already looked at, kept through a page reload" },
   { key: "ontology-atlas:work-status:session-numbers", kind: "storage", scope: "global", note: "session: the number of each agent session, kept through a page reload" },
+  { key: "ontology-atlas:work-report:v1", kind: "storage", scope: "global", note: "whether a new task is asked to report what it left out and did not check" },
 
   // Per-vault content — protected by an exact scope
   {

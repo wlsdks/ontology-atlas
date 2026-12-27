@@ -39,7 +39,7 @@ export function afterTold(was: MoruTold, folder: string, told: AcpSessionTold | 
 }
 
 const TOLD_TROUBLE: Partial<Record<ReturnType<typeof readAcpTrouble>['kind'], MoruStop>> = {
-  limit: 'limit', auth: 'signIn', network: 'network', timeout: 'timeout', install: 'launch', launch: 'launch', talkOpen: 'launch', exited: 'exited',
+  limit: 'limit', auth: 'signIn', talkOpen: 'launch', exited: 'exited',
 };
 
 function stopOf({ status, sessionId, events, error }: AcpSessionTold): MoruStop | null {

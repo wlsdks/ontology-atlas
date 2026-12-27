@@ -4,6 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { TeachFolderFollower } from './folder-follower';
 import { teachFolderAt } from './open-folder';
 
+const ran = vi.hoisted(() => ({ talk: vi.fn(async (..._asked: unknown[]) => undefined) }));
+vi.mock('@/features/acp-session', () => ({ runQuietTalk: ran.talk }));
 const vault = vi.hoisted(() => ({ handle: null as string | null }));
 const undone = vi.hoisted(() => vi.fn());
 
@@ -14,7 +16,7 @@ vi.mock('@/shared/lib/organization/taught-jobs', () => {
   const ok = (value: unknown) => Promise.resolve({ kind: 'ok', value });
   const rules = (jobPath: string) => ({ jobPath, name: jobPath, rules: [], notRead: [] });
   return {
-    firstJobRequest: vi.fn(),
+    firstJobRequest: () => ok({ prompt: 'Make cases up', run: 'r' }),
     jobCasesRequest: vi.fn(),
     readJobAnswer: vi.fn(),
     taughtJobs: () => ok({ jobs: ['Quotes', 'Mail'].map((name) => ({ jobPath: name, name, lastDay: null })), notRead: [] }),
@@ -53,4 +55,14 @@ it('keeps the work of a folder while another is open, and an Undo there stays wi
   expect(undone).toHaveBeenCalledWith('/shop', kept!.receipt);
   expect(back.get().works!.map(({ drafts }) => Object.values(drafts))).toEqual(back.get().works!.map(({ id }) => (id === job.id ? ['No greeting'] : [])));
   expect(other.get()).toBe(theirs);
+});
+
+it('asks Claude Code in a terminal', async () => {
+  const shop = teachFolderAt('/runs');
+  await shop.arrive();
+  shop.handTo('claude-acp');
+  shop.typeFirst('Write letters');
+  void shop.begin();
+  await vi.waitFor(() => expect(ran.talk).toHaveBeenCalledOnce());
+  expect(ran.talk.mock.calls[0]![0]).toMatchObject({ folder: '/runs', prompt: 'Make cases up' });
 });

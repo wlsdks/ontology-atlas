@@ -10,7 +10,7 @@
 )]
 
 #[cfg(target_os = "macos")]
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
@@ -163,6 +163,12 @@ pub(crate) fn keep_session_setting<R: Runtime>(app: &AppHandle<R>) -> tauri::Res
     keep_address(app, "setting:workshop-read-sessions".to_string())
 }
 
+/// Has the page show Resources in Work, where build cache is cleared and its rule is set.
+#[cfg(target_os = "macos")]
+pub(crate) fn keep_resources<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+    keep_address(app, "/work-status/?view=resources".to_string())
+}
+
 /// Has the page bring the person to the session that `lives` there. What it is told is the page's to
 /// forget once it has: it stands in no address. Refused where the person chose none of the folders.
 #[cfg(target_os = "macos")]
@@ -170,29 +176,76 @@ pub(crate) fn keep_session<R: Runtime>(
     app: &AppHandle<R>,
     lives: &Whereabouts,
 ) -> tauri::Result<()> {
+    let who = format!("session:{}:{}", lives.process, lives.started_at_ms);
+    let chosen = crate::vault::chosen_folders();
+    keep_place(app, &who, &lives.repository, chosen, |folder| {
+        lives.folders.iter().any(|one| one == folder)
+    })
+}
+
+/// The same for a started task, by its id. Its project is each chosen folder that lies in its repository
+/// or holds it, and its own opens before one around it.
+#[cfg(target_os = "macos")]
+pub(crate) fn keep_task<R: Runtime>(
+    app: &AppHandle<R>,
+    id: &str,
+    repository: &Path,
+) -> tauri::Result<()> {
+    let chosen = own_first(crate::vault::chosen_folders(), repository);
+    keep_place(app, &format!("task:{id}"), repository, chosen, |folder| {
+        folder.starts_with(repository) || repository.starts_with(folder)
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn own_first(mut chosen: Vec<PathBuf>, repository: &Path) -> Vec<PathBuf> {
+    chosen.sort_by_key(|folder| !folder.starts_with(repository));
+    chosen
+}
+
+#[cfg(target_os = "macos")]
+fn keep_place<R: Runtime>(
+    app: &AppHandle<R>,
+    who: &str,
+    repository: &Path,
+    chosen: Vec<PathBuf>,
+    is_its: impl Fn(&Path) -> bool,
+) -> tauri::Result<()> {
+    // Work reads no folder that was not granted, as the repository of a worktree chosen alone is not.
+    let is_read = crate::vault::is_source_granted(repository);
+    let told = told_place(who, is_read.then_some(repository), chosen, is_its);
+    keep_address(app, told?)
+}
+
+/// Who, the repository Work reads, the chosen folders of that project, and after an empty line the other
+/// projects inside one of them, whose map is not this one's.
+#[cfg(target_os = "macos")]
+fn told_place(
+    who: &str,
+    repository: Option<&Path>,
+    chosen: Vec<PathBuf>,
+    is_its: impl Fn(&Path) -> bool,
+) -> std::io::Result<String> {
     let refused = |why: &str| std::io::Error::new(std::io::ErrorKind::InvalidInput, why);
-    let chosen = crate::vault::chosen_folders().into_iter();
     let (folders, mut others): (Vec<PathBuf>, Vec<PathBuf>) =
-        chosen.partition(|folder| lives.folders.contains(folder));
+        chosen.into_iter().partition(|folder| is_its(folder));
     let opens = folders
         .first()
         .ok_or_else(|| refused("the folder of the session is none the person chose"))?;
-    // Work reads no folder that was not granted, as the repository of a worktree chosen alone is not.
-    let is_read = crate::vault::is_source_granted(&lives.repository);
-    let repository = if is_read { &lives.repository } else { opens };
-    // Another project inside this one, whose map is not this one's.
+    let repository = repository.unwrap_or(opens);
     others.retain(|other| folders.iter().any(|folder| other.starts_with(folder)));
 
-    let mut told = format!("session:{}:{}", lives.process, lives.started_at_ms);
-    let nothing = PathBuf::new();
-    let folders = std::iter::once(repository).chain(&folders);
-    for folder in folders.chain([&nothing]).chain(&others) {
+    let mut told = who.to_owned();
+    let folders = folders.iter().map(PathBuf::as_path);
+    let others = others.iter().map(PathBuf::as_path);
+    let every = std::iter::once(repository).chain(folders);
+    for folder in every.chain([Path::new("")]).chain(others) {
         let name = folder.to_str().filter(|name| !name.contains('\n'));
         let name = name.ok_or_else(|| refused("a folder has no name the page can read"))?;
         told.push('\n');
         told.push_str(name);
     }
-    keep_address(app, told)
+    Ok(told)
 }
 
 fn keep_address<R: Runtime>(app: &AppHandle<R>, address: String) -> tauri::Result<()> {
@@ -216,6 +269,37 @@ pub(crate) fn take_install_link(waiting: State<'_, WaitingInstallLink>) -> Optio
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `src/shared/lib/navigation/session-arrival.ts` reads this text.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_task_is_told_with_its_project_and_what_lies_in_that() {
+        let chosen = ["/code/shop/docs", "/code/atlas", "/code/shop/docs/other"];
+        let chosen = || chosen.map(PathBuf::from).to_vec();
+        let repository = Path::new("/code/shop");
+        let is_docs = |folder: &Path| folder == Path::new("/code/shop/docs");
+        assert_eq!(
+            told_place("task:7", Some(repository), chosen(), is_docs).unwrap(),
+            "task:7\n/code/shop\n/code/shop/docs\n\n/code/shop/docs/other"
+        );
+        assert_eq!(
+            told_place("task:7", None, chosen(), is_docs).unwrap(),
+            "task:7\n/code/shop/docs\n/code/shop/docs\n\n/code/shop/docs/other"
+        );
+        assert!(told_place("task:7", Some(repository), chosen(), |_| false).is_err());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_folder_of_the_repository_opens_before_one_around_it() {
+        let chosen = ["/code", "/code/shop/docs", "/code/atlas", "/code/shop"];
+        let chosen = chosen.map(PathBuf::from).to_vec();
+        let ordered = ["/code/shop/docs", "/code/shop", "/code", "/code/atlas"];
+        assert_eq!(
+            own_first(chosen, Path::new("/code/shop")),
+            ordered.map(PathBuf::from)
+        );
+    }
 
     /// Every word written in this file. A second spelling the door accepts has to be written
     /// here, as a constant or in a branch of its own, so trying each word finds it.

@@ -31,9 +31,8 @@ vi.mock('@/widgets/acp-chat-panel/model/organization-turn/use-organization-shape
   useOrganizationShapeRefresh: () => async () => true,
 }));
 vi.mock('@/widgets/acp-chat-panel', async () => ({
-  organizationDocumentSlug: (path: string | null) => path?.replace(/^\/acme\//, '').replace(/\.md$/, '') ?? null,
   organizationDocumentWritten: (event: { rawInput: { file_path: string } }) => event.rawInput.file_path.replace(/^\/acme\//, '').replace(/\.md$/, ''),
-  organizationTurnScope: () => null,
+  isOutsideOrganization: () => false,
   turnToolEvents: () => [],
   useOrganizationAgent: () => ({
     route: world.route,
@@ -108,9 +107,8 @@ describe('useFindMeasures', () => {
     act(() => {
       dock.onTurnStarted({ text: world.started[0]!.text, vaultRoot: '/acme', runtimeId: 'claude' } as never);
       dock.onTerminalToolObservation(write as never);
-      dock.autoDecide({ toolKind: 'edit', filePath: '/acme/organization/goals/other.md' } as never);
     });
-    expect(world.marked).toEqual(['organization/goals/faster', 'organization/goals/other']);
+    expect(world.marked).toEqual(['organization/goals/faster']);
   });
 
   it.each([
@@ -133,7 +131,7 @@ describe('useFindMeasures', () => {
     expect(hook.result.current.finding).toBe(goesOn);
     act(() => {
       hook.result.current.dock.onTurnStarted(start);
-      hook.result.current.dock.autoDecide({ toolKind: 'edit', filePath: '/acme/organization/goals/faster.md' } as never);
+      hook.result.current.dock.onTerminalToolObservation({ kind: 'tool', id: 'w', title: 'Write', toolKind: 'edit', status: 'completed', rawInput: { file_path: '/acme/organization/goals/faster.md' } } as never);
     });
     expect(world.marked).toEqual(goesOn ? ['organization/goals/faster'] : []);
   });

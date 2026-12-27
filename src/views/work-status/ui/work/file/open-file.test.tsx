@@ -55,7 +55,7 @@ vi.mock('../desk', async () => {
     };
   };
   return { workDesk: createWorkDesk({ link, open, end: async () => undefined, runsProgram: async () => null, // Before every answer of this file, so the Enter of one test unsettles no other.
-    now: () => 1, newId: () => 'box' }) };
+    now: () => 1, newId: () => 'box', asksReport: () => true }) };
 });
 
 const files = changesIn([{ of: folder('src'), files: [counted('src/a.ts', 9, 0), counted('src/b.ts', 5, 1), counted('src/c.ts', 1, 0)] }]);
@@ -67,7 +67,7 @@ const ASKS = agentAt({ state: 'waitingApproval' });
 const screenOf = (agent: Partial<RunningAgent>, patch = {}) => {
   const session = sessionOf(1, agent);
   const monitor = monitorOf({ root: startedTask.repository, sessions: [session], board: { groups: [{ key: 'working', agents: [session.agent] }], counts: { agents: 1, subagents: 0, worktrees: 1 } }, ...patch });
-  return <IntlProvider locale="en" messages={en}><WorkScreen monitor={monitor} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} /></IntlProvider>;
+  return <IntlProvider locale="en" messages={en}><WorkScreen isWhereArrived monitor={monitor} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} /></IntlProvider>;
 };
 const text = () => screen.queryByTestId('work-file-text');
 const fileRow = (path: string) => within(document.querySelector<HTMLElement>(`[data-testid="work-file"][data-path="${path}"]`)!).getByRole('button');

@@ -28,10 +28,9 @@ export { buildFixBrief } from "./lib/wiki/fix-brief";
 export { buildWikiShapeFixBrief } from "./lib/wiki/wiki-fix-brief";
 export type { LintNodeCandidate } from "./lib/wiki/lint-brief";
 export { buildProposeNodeBrief } from "./lib/wiki/propose-node-brief";
-export { judgePageWrite } from "./lib/wiki/tauri-wiki-judgement";
 export type { WikiLogEntry } from "./lib/wiki/wiki-log";
 export { appendWikiLog, describeCompileTurn, describeLintTurn, lintLineIsClean } from "./lib/wiki/wiki-log";
-export type { HeldPageView, PageJudgement, PageWriteRequest, PageWriteVerdict } from "./lib/wiki/tauri-wiki-judgement";
+export type { PageWriteRequest } from "./lib/wiki/tauri-wiki-judgement";
 export { describeWikiProblem, wikiProblemMachineLine } from "./lib/wiki/describe-wiki-problem";
 export { passageLabelFor, passageLabelText, type PassageLabel } from "@/shared/lib/library/passage-label";
 export type {
@@ -49,7 +48,7 @@ export type { DeskCitation, DeskClaim, DeskLead } from './lib/questions/question
 export type { AskQuestionId } from "./lib/questions/ask-brief";
 export { WIKI_TEMPLATE_SLUG } from "./lib/wiki/page-contract-line";
 export { buildAnswerPage, judgeAnswerPage, type AnswerPageResult } from "./lib/questions/answer-page";
-export { answerHistoryUnreadable, answerRefreshBrief, automaticWikiWriteAllowed, buildAnswerRevision, isRetainedAnswerPath } from './lib/questions/answer-revision';
+export { answerHistoryUnreadable, answerRefreshBrief, buildAnswerRevision, isRetainedAnswerPath } from './lib/questions/answer-revision';
 export { answerRevisionStore, prepareAnswerRefresh, saveAnswerRevision } from './lib/questions/answer-revision-store';
 export type { AnswerRefreshSnapshot } from './lib/questions/answer-revision-store';
 export { createWikiFile, deleteWikiFile, keepCopy, replaceWikiFile } from "./lib/wiki/write-wiki-file";
@@ -85,3 +84,4 @@ export { librarySourceRow } from "./model/library-feed";
 export {
   isWikiFolderCode,
 } from "./model/wiki-verdict";
+export type { WikiProblemLike, WikiVerdictLike } from "./model/wiki-verdict";

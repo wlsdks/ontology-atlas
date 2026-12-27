@@ -1,6 +1,6 @@
-import { isGuardedRuntime } from "@/features/acp-session";
+import { hasTalk } from "@/features/acp-session";
 import type { TalkRequest, TalkRuntime, TalkRuntimes } from "@/widgets/acp-chat-panel";
-import { detectAcpRuntimes, opensAsChat, signedInFirst, type AcpRuntimeStatus } from "@/shared/lib/agent-chat/tauri-acp";
+import { beforeAsked, detectAcpRuntimes, opensAsChat, signedInFirst, type AcpRuntimeStatus } from "@/shared/lib/agent-chat/tauri-acp";
 import { onAcpRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
 import { useChatWidth, useRememberedTool } from "@/widgets/acp-chat-panel";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
@@ -32,8 +32,8 @@ export function useTalkRuntimes({ setAcpChatOpen, vaultRoot, visits, isOnShow }:
   const [agentOpeningRequest, setAgentOpeningRequest] = useState<TalkRequest | null>(null);
   const pendingAgentChatPromptRef = useRef<string | null>(null);
   const [chatMounted, setChatMounted] = useState(false);
-  /** The dock calls this once its width has stopped moving, so ACP boot never competes with the reflow. */
-  const startAcpSession = useCallback(() => setAcpChatOpen(true), [setAcpChatOpen]);
+  /** The dock calls this once its width has stopped moving, so the start of a program never competes with the reflow. */
+  const startTalk = useCallback(() => setAcpChatOpen(true), [setAcpChatOpen]);
   const chatWidth = useChatWidth();
 
   // What only the screen that went was waiting for goes with it.
@@ -64,7 +64,7 @@ export function useTalkRuntimes({ setAcpChatOpen, vaultRoot, visits, isOnShow }:
         .filter((runtime) =>
           answers(runtime, signedIn) &&
           runtime.verified &&
-          isGuardedRuntime(runtime.id, runtime.isolated)
+          hasTalk(runtime.id)
         )
         .map((runtime) => ({
           id: runtime.id,
@@ -83,7 +83,7 @@ export function useTalkRuntimes({ setAcpChatOpen, vaultRoot, visits, isOnShow }:
     };
     void detectAcpRuntimes().then((fast) => {
       // This pass asks no sign-in, so its `login-unknown` says nothing yet.
-      apply((fast ?? []).filter((runtime) => runtime.state !== "login-unknown" || answering.has(runtime.id)), null);
+      apply(beforeAsked(fast ?? []).filter((runtime) => runtime.state !== "login-unknown" || answering.has(runtime.id)), null);
       return detectAcpRuntimes({ probeLogin: true }).then((full) => apply(full, null));
     }).finally(() => {
       if (!cancelled) setAcpRuntimesPending(false);
@@ -136,7 +136,7 @@ export function useTalkRuntimes({ setAcpChatOpen, vaultRoot, visits, isOnShow }:
     pendingAgentChatPromptRef,
     chatMounted,
     setChatMounted,
-    startAcpSession,
+    startTalk,
     chatWidth,
     acpRuntime,
   };

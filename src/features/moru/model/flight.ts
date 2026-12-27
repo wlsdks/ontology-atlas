@@ -20,7 +20,13 @@ const LARGE_SHARE = 0.45;
 const STROKE_MS = 50;
 const PATH_SAMPLES = 240;
 
-export type FlightClip = 'glide' | 'galumph-left' | 'face';
+/** A way shorter than this is one straight step, with no swimming in it. */
+const STEP_BELOW = 96;
+const STEP_MS = 180;
+/** Down to his seat he waits until the panel is under way; up from it he leaves first. */
+const STEP_AFTER_PANEL_MS = 60;
+
+export type FlightClip = 'glide' | 'galumph-left' | 'face' | 'blink';
 
 export interface FlightCell {
   clip: FlightClip;
@@ -36,7 +42,7 @@ export interface FlightRequest {
   to: Point;
   size: MoruSize;
   end: 'seat' | 'place';
-  /** He starts in the header, so he first turns to face the person. */
+  /** He starts in the panel's head, so he first turns to face the person. */
   leavesSeat?: boolean;
 }
 
@@ -51,6 +57,7 @@ export interface Flight {
 
 /** Building measures the path once, O(PATH_SAMPLES); a point is a binary search in it and a cell is constant time. */
 export function planFlight({ from, to, size, end, leavesSeat = false }: FlightRequest): Flight {
+  if (Math.hypot(to.x - from.x, to.y - from.y) < STEP_BELOW) return planStep(from, to, size, end);
   const path = measurePath(from, to);
   const toSeat = end === 'seat';
   const skipped = path.length > LONGEST_WHOLE_PATH ? path.length - LAST_OF_A_LONG_PATH : 0;
@@ -85,8 +92,9 @@ export function planFlight({ from, to, size, end, leavesSeat = false }: FlightRe
       const swim = (cell: number): FlightCell => ({ clip: 'glide', cell, size: large ? 128 : 64, flipped });
       const front: FlightCell = { clip: 'galumph-left', cell: 3, size: 64, flipped: false };
       const face: FlightCell = { clip: 'face', cell: 0, size: 32, flipped: false };
+      const seated: FlightCell = size === 32 ? face : { clip: 'blink', cell: 0, size: 64, flipped: false };
       if (toSeat) {
-        if (left <= 33) return face;
+        if (left <= 33) return seated;
         if (left <= 67) return front;
         if (skipped > 0) return swim(stroke);
         return swim(since < 17 ? 2 : since < 50 ? 4 : stroke);
@@ -96,6 +104,36 @@ export function planFlight({ from, to, size, end, leavesSeat = false }: FlightRe
       return swim(left <= 50 ? 19 : left <= 84 ? 18 : stroke);
     },
   };
+}
+
+function planStep(from: Point, to: Point, size: MoruSize, end: 'seat' | 'place'): Flight {
+  const waitMs = end === 'seat' ? STEP_AFTER_PANEL_MS : 0;
+  const standing: FlightCell = size === 32
+    ? { clip: 'face', cell: 0, size: 32, flipped: false }
+    : { clip: 'blink', cell: 0, size: end === 'seat' ? 64 : size, flipped: false };
+  return {
+    durationMs: waitMs + STEP_MS,
+    pathLength: Math.hypot(to.x - from.x, to.y - from.y),
+    leavesOutTheMiddle: false,
+    pointAt: (ms) => {
+      const share = motionEase(Math.max(0, Math.min(1, (ms - waitMs) / STEP_MS)));
+      return { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share };
+    },
+    cellAt: () => standing,
+  };
+}
+
+/** `--motion-ease`, `cubic-bezier(0.25, 0.1, 0.25, 1)`: its time axis is solved by halving. */
+function motionEase(time: number): number {
+  const along = (first: number, second: number, at: number) => 3 * (1 - at) ** 2 * at * first + 3 * (1 - at) * at ** 2 * second + at ** 3;
+  let low = 0;
+  let high = 1;
+  for (let halving = 0; halving < 20; halving += 1) {
+    const middle = (low + high) / 2;
+    if (along(0.25, 0.25, middle) < time) low = middle;
+    else high = middle;
+  }
+  return time === 0 || time === 1 ? time : along(0.1, 1, high);
 }
 
 /** The panel and the map come in with him and arrive a little before; they leave at the press. */

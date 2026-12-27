@@ -5,7 +5,7 @@ import { FIRST_RUN_STARTER_DISMISSED_KEY } from "../../src/features/first-run-st
 import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime } from "./desktop-rail-arrival-harness";
 import { fakeOperations, type PageFakes } from "./fake-operations";
 import { answerWorkarounds, documentOfNode, endFixTurn, type FakeFix, fakeWorkarounds, listWorkaroundFixes, nodeOfDocument, serveFakeWorkarounds } from "./fake-workarounds-commands";
-import { openMapOnApp, READY_AGENT } from "./map/open-map-on-app";
+import { openMapOnApp, READY_CLAUDE } from "./map/open-map-on-app";
 import { storefrontSampleFiles } from "./map/storefront-sample-files";
 import { MAP_CHAT_DOOR } from "./map-chat-door";
 
@@ -65,21 +65,14 @@ function report(concepts: string[], fixedCount: number | null = null): Workaroun
   return { status: "ready", total, filesCounted: 412, unreadable: 0, offMapTotal: 0, places, weeks, historyStart: null, head: "c11" };
 }
 
-/**
- * A sandboxed start as Rust hands it to the screen: the mode set before the brief. The page reads
- * no agent name, so the fake's ready agent stands in for one Atlas starts sandboxed (Claude now;
- * Codex's start stays off until its approvals are proven).
- */
-const SANDBOXED_START = { sessionMeta: null, mode: "workspace-write" };
-
-function fixOf(verdict: FixVerdict, agentStart: FakeFix["agentStart"] = SANDBOXED_START): FakeFix {
+function fixOf(verdict: FixVerdict, fixCommands: FakeFix["fixCommands"] = "in-a-sandbox"): FakeFix {
   const branch = "atlas/fix-focusLater-cart";
   return {
     started: { fixId: branch, branch, worktree: WORKTREE, baseCommit: "c11", brief: BRIEF },
     prepared: { fixId: branch, baseWorktree: BASE, worktree: WORKTREE, checkFiles: [CHECK], brief: CHECK_BRIEF, leftOut: [] },
     verdict,
     checkLine: CHECK_LINE,
-    agentStart,
+    fixCommands,
   };
 }
 
@@ -91,10 +84,10 @@ const drawnCapabilities = (page: Page) =>
   page.evaluate(() => (window.__atlasMap?.nodes() ?? []).filter((node) => node.kind === "capability").map((node) => node.id).sort());
 
 /** Opens the map with an agent ready, counts, opens the lens and selects the place a fix takes on. */
-async function openOnPlace(page: Page, verdict: FixVerdict, agentStart?: FakeFix["agentStart"], over: Partial<FakeFix> = {}, operations: PageFakes = {}) {
-  await installDesktopRailRuntime(page, storefrontSampleFiles(), READY_AGENT, { replaceFixture: true });
+async function openOnPlace(page: Page, verdict: FixVerdict, fixCommands?: FakeFix["fixCommands"], over: Partial<FakeFix> = {}, operations: PageFakes = {}) {
+  await installDesktopRailRuntime(page, storefrontSampleFiles(), READY_CLAUDE, { replaceFixture: true });
   await page.addInitScript((key) => window.sessionStorage.setItem(key, "1"), FIRST_RUN_STARTER_DISMISSED_KEY);
-  await serveFakeWorkarounds(page, { ...fixOf(verdict, agentStart), ...over });
+  await serveFakeWorkarounds(page, { ...fixOf(verdict, fixCommands), ...over });
   await fakeOperations(page, operations);
   await openMapOnApp(page, "/en/topology/?guides=off&e2e=1");
   await expect.poll(async () => (await drawnCapabilities(page)).length, { timeout: 30_000 }).toBeGreaterThan(5);
@@ -132,17 +125,7 @@ test("a held check shows before and after, keeps the count until merge, then ste
     { cwd: BASE, text: CHECK_BRIEF },
   ]);
   expect(fake.judged).toEqual([CHECK_LINE]);
-  // Each conversation moved from the gated read-only mode to the sandbox's before the brief, so its
-  // commands run without a card and nothing says they will ask.
-  const opened = (cwd: string) => fake.acp.filter((request) => request.cwd === cwd);
-  for (const cwd of [WORKTREE, BASE]) {
-    expect(opened(cwd)).toEqual([
-      { cwd, method: "session/new", detail: null },
-      { cwd, method: "session/set_mode", detail: "read-only" },
-      { cwd, method: "session/set_mode", detail: "workspace-write" },
-      { cwd, method: "session/prompt", detail: null },
-    ]);
-  }
+  // A sandbox holds what each conversation runs, so nothing says that its commands will ask.
   await expect(page.locator('[data-notice="fix-commands-ask"]')).toHaveCount(0);
 
   await expect(page.getByTestId("workarounds-before-after")).toHaveText(/21\s*→\s*9/);
@@ -239,8 +222,8 @@ test("a check that ended offers no conversation, since its folder went with it",
   await expect(page.getByTestId("workarounds-open-conversation")).toHaveCount(0);
 });
 
-test("a check that passes on the old code too counts nothing; an agent Atlas cannot sandbox asks for each command", async ({ page }) => {
-  const { placeId } = await openOnPlace(page, { kind: "checkPassesOld", check: `pnpm vitest run ${CHECK}` }, null);
+test("a check that passes on the old code too counts nothing; an agent with no sandbox is said to ask for each command", async ({ page }) => {
+  const { placeId } = await openOnPlace(page, { kind: "checkPassesOld", check: `pnpm vitest run ${CHECK}` }, "each-asks");
   await page.getByTestId("workarounds-fix-press").click();
   const notCounted = page.getByTestId("workarounds-result-not-counted");
   await expect(notCounted).toHaveAttribute("data-kind", "checkPassesOld", { timeout: 20_000 });
@@ -248,9 +231,7 @@ test("a check that passes on the old code too counts nothing; an agent Atlas can
   await expect(row(page, placeId)).toContainText("21");
   await expect(page.getByTestId("workarounds-week-fixed")).toHaveCount(0);
   await expect(page.getByTestId("workarounds-chip")).toHaveText(/87 workarounds/);
-  // No sandbox start: the gated read-only mode stands, so each command asks.
-  const modes = (await fakeWorkarounds(page)).acp.filter((request) => request.method === "session/set_mode");
-  expect(modes.map((request) => request.detail)).toEqual(["read-only", "read-only"]);
+  await expect(fixChat(page).locator('[data-notice="fix-commands-ask"]')).toHaveCount(1);
 });
 
 for (const width of [1040, 1280, 1440, 1512]) {

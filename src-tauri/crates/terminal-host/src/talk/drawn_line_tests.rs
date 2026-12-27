@@ -1,6 +1,7 @@
 //! Every drawing here is MADE UP, from what the manual of Claude Code says and how it is remembered. None
 //! was recorded, so these tests say that the reader is careful and not that it knows the real line.
 
+use agent_programs::ClaudeCode;
 use proptest::prelude::*;
 
 use super::*;
@@ -22,6 +23,30 @@ fn drawn(bytes: &[u8]) -> Drawn {
 
 fn look_at(text: &str) -> Look {
     drawn(text.replace('\n', "\r\n").as_bytes()).look()
+}
+
+#[test]
+fn the_question_of_trust_is_told_from_any_other_menu() {
+    let asks = |text: &str| drawn(text.replace('\n', "\r\n").as_bytes()).first_question();
+    let trust = FirstQuestion::TrustsTheFolder;
+    for (screen, question) in [
+        (
+            " ❯ 1. Yes, I trust\n      this folder\n   2. No, exit",
+            Some(trust),
+        ),
+        (
+            " Do you trust the files in this folder?\n ❯ 1. Yes, proceed",
+            Some(trust),
+        ),
+        (
+            " Choose the text style\n ❯ 1. Dark mode",
+            Some(FirstQuestion::Another),
+        ),
+        ("trust this folder", None),
+        (&framed("❯ do I trust this folder"), None),
+    ] {
+        assert_eq!(asks(screen), question, "{screen}");
+    }
 }
 
 fn framed(line: &str) -> String {
@@ -104,7 +129,7 @@ fn a_letter_with_dim_words_behind_it_is_no_empty_line() {
 fn rows_to_choose_from_below_the_line_are_told_from_its_footer() {
     let rows = |below: &str| {
         let text = framed("❯ see @src").replace("  ? for shortcuts", below);
-        drawn(text.replace('\n', "\r\n").as_bytes()).seen(rows_of_a_list)
+        drawn(text.replace('\n', "\r\n").as_bytes()).listed()
     };
     assert_eq!(rows("  ? for shortcuts"), Some(0));
     assert_eq!(rows("  main · 40% used\n  accept edits on"), Some(0));
@@ -118,20 +143,20 @@ fn a_message_is_known_whole_and_alone() {
     let Look::Words(line) = look_at(&framed(&format!("❯ {message}\x1b[7m \x1b[27m"))) else {
         panic!("no words");
     };
-    assert!(reads_as(&line, message));
+    assert!(reads_as(&ClaudeCode, &line, message));
     for other in ["한글 말과 words", "x한글 말과 words, twice", "twice", ""] {
-        assert!(!reads_as(&line, other), "{other}");
+        assert!(!reads_as(&ClaudeCode, &line, other), "{other}");
     }
     let mark = "[Pastedtext#12+4lines]";
-    assert!(reads_as(mark, "a\nb\nc\nd"));
-    assert!(reads_as("[Pastedtext#1]", &"x".repeat(801)));
+    assert!(reads_as(&ClaudeCode, mark, "a\nb\nc\nd"));
+    assert!(reads_as(&ClaudeCode, "[Pastedtext#1]", &"x".repeat(801)));
     for (words, message) in [
         (mark, "short"),
         ("[Pastedtext#12+4lines]x", "a\nb\nc\nd"),
         ("[Pastedtext#1+4lines][Pastedtext#2+4lines]", "a\nb\nc\nd"),
         ("[Pastedtext#+lines]", "a\nb\nc\nd"),
     ] {
-        assert!(!reads_as(words, message), "{words}");
+        assert!(!reads_as(&ClaudeCode, words, message), "{words}");
     }
 }
 

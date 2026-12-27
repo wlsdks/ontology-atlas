@@ -1,13 +1,14 @@
 //! Under which name another run can go on with the conversation, and whether this one began at all.
 
+use agent_talk::program::NamedSession;
 use agent_talk::{KeptSession, Said, SaidAt, WhyNotBegun};
 
 use super::Runner;
 use crate::ruled_line::{NO_PROGRAM, WRAPPED};
-use crate::talk::report::NamedSession;
 use crate::talk::steps::Begins;
 
-/// The conversation as Claude Code last named it. It names another after `/clear`, which nothing was said in.
+/// The conversation as the program last named it. It may name another that nothing was said in, as after
+/// `/clear`.
 #[derive(Default)]
 pub(super) struct Session {
     named_at: Option<SaidAt>,

@@ -3,7 +3,9 @@ use agent_talk::TurnLimit;
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, Operation, Text, lists_codes, wire,
 };
+use started_work::HeldFrom;
 
+use super::talk_left_running::LeftRunning;
 use super::talk_send::{TalkSeen, claim_of};
 use crate::compositions::task_asks::reads::Reads;
 
@@ -25,6 +27,18 @@ pub(crate) struct TalkHoldTarget {
     terminal: String,
     limit_of_talk: TurnLimit,
     keeps_asking: bool,
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum TalkHeld {
+    Now {},
+    /// Only a new start holds its program to so much, so the agent was ended, with the turn that ran. The next
+    /// message goes on with the conversation through `talk_open`.
+    FromItsNextStart {
+        /// What the agent had started that ended with it. Nobody can ask for it later.
+        ended: LeftRunning,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,7 +75,7 @@ impl Operation for TalkHold {
 impl Act for TalkHold {
     type Input = TalkHoldInput;
     type Shown = ();
-    type Did = ();
+    type Did = TalkHeld;
     type Failure = TalkHoldFailure;
 }
 
@@ -96,14 +110,29 @@ impl Performs<TalkHold> for Reads {
     fn perform(
         &self,
         cleared: Cleared<'_, TalkHoldTarget, TalkSeen>,
-    ) -> Became<(), TalkHoldFailure> {
+    ) -> Became<TalkHeld, TalkHoldFailure> {
         let target = cleared.target();
         self.talks
             .hold(&target.terminal, target.limit_of_talk, target.keeps_asking);
-        if self.work.hold(&target.terminal, target.limit_of_talk) {
-            Became::Done(())
-        } else {
-            Became::NotDone(TalkHoldFailure::NotHeld)
+        match self.work.hold(&target.terminal, target.limit_of_talk) {
+            Some(HeldFrom::Now) => Became::Done(TalkHeld::Now {}),
+            // It would go on under less until then, whatever the person writes in its terminal.
+            Some(HeldFrom::ItsNextStart) => {
+                let ended = self.left_running(&target.terminal);
+                if self.ends_agent(&target.terminal) {
+                    Became::Done(TalkHeld::FromItsNextStart { ended })
+                } else {
+                    Became::NotDone(TalkHoldFailure::NotHeld)
+                }
+            }
+            None => Became::NotDone(TalkHoldFailure::NotHeld),
+        }
+    }
+
+    fn word(did: &TalkHeld) -> &'static str {
+        match did {
+            TalkHeld::Now {} => "done",
+            TalkHeld::FromItsNextStart { .. } => "ended",
         }
     }
 

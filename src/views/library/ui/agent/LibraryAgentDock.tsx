@@ -17,7 +17,7 @@ import { isDockColumn } from "../../lib/agent/dock-column";
 import { LIBRARY_HANDOFF_APPENDIX } from "../../lib/agent/library-handoff";
 import type { LibraryRequestHost } from "../../lib/agent/use-leave-library-request";
 import { libraryConversationKey } from "../../lib/turns/conversation-key";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import type { LibraryAgentOpeningRequest } from "../../model/turns/library-turn-requests";
 
 export type { LibraryAgentOpeningRequest };
@@ -45,8 +45,6 @@ export function LibraryAgentDock({
   knownSlugs,
   onClose,
   requestHost,
-  judgeWrite,
-  autoDecide,
   onTurnStarted,
   onTurnActivityChange,
   onTurnToolActivityChange,
@@ -61,6 +59,7 @@ export function LibraryAgentDock({
   onFileAnswer = null,
   filingAnswer = false,
   fileAnswerNote = null,
+  writtenPages = null,
   noticeActions = null,
   chatWidth,
   indexBeside = false,
@@ -80,10 +79,6 @@ export function LibraryAgentDock({
   onClose: () => void;
   /** What becomes of a request the agent has not taken; see `useLeaveLibraryRequest`. */
   requestHost?: LibraryRequestHost;
-  /** Checks a wiki page write while the permission card asks; see `usePageWriteCheck`. */
-  judgeWrite?: AcpChatPanelProps["judgeWrite"];
-  /** Allows a wiki page write that fits without a card; see `LibraryPage`. */
-  autoDecide?: AcpChatPanelProps["autoDecide"];
   /** Sees each turn start and hands back what to do when it ends; the wiki log hangs here. */
   onTurnStarted?: AcpChatPanelProps["onTurnStarted"];
   /** Files the last answer as a wiki page; null while there is no answer to file. */
@@ -92,6 +87,8 @@ export function LibraryAgentDock({
   filingAnswer?: boolean;
   /** Why the last press on the save chip filed nothing, kept under the chip until the next answer. */
   fileAnswerNote?: string | null;
+  /** What the last request wrote that needs a look; see `WrittenPagesCheck`. */
+  writtenPages?: ReactNode;
   /** The doors an `auto-allowed` notice carries; see `AcpChatPanelProps.noticeActions`. */
   noticeActions?: AcpChatPanelProps["noticeActions"];
   /**
@@ -304,8 +301,6 @@ export function LibraryAgentDock({
     putAway: !open,
     openingRequest,
     answerFold: answerFold ?? null,
-    judgeWrite,
-    autoDecide,
     onTurnStarted,
     onTurnActivityChange,
     onTurnToolActivityChange,
@@ -401,8 +396,9 @@ export function LibraryAgentDock({
             key={runtime.id}
             keepKey={keepKey}
             {...conversation}
-            beforeComposer={
-              onFileAnswer ? (
+            beforeComposer={writtenPages || onFileAnswer ? <>
+              {writtenPages}
+              {onFileAnswer ? (
                 // The save offer stands under the answer it files, not in the index column.
                 <div className="flex flex-col items-start gap-1.5">
                   <Tooltip content={tLibrary("wiki.fileAnswerTooltip")}>
@@ -428,8 +424,8 @@ export function LibraryAgentDock({
                     </p>
                   ) : null}
                 </div>
-              ) : null
-            }
+              ) : null}
+            </> : null}
           /> : null}
         </Surface>
       ) : null}

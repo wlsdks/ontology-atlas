@@ -13,25 +13,25 @@ beforeEach(() => fix.hide.mockClear());
 function onMap(isPanelOpen: boolean) {
   const screens = createTalkScreens();
   const talk = { folder: '/work', doors: {}, runtimes: {}, screens } as unknown as AppTalk;
-  const openVaultAgent = vi.fn();
-  const closeVaultAgent = vi.fn();
+  const showTalk = vi.fn();
+  const hideTalk = vi.fn();
   const { result } = renderHook(() => useMoruOfMap({
-    isPanelOpen, isRightTaken: false, restoreKnown: true, vaultStatus: 'ready', agentDockTouchedRef: { current: false }, topologyAgentOrchestration: { openVaultAgent, closeVaultAgent },
+    isPanelOpen, restoreKnown: true, vaultStatus: 'ready', agentDockTouchedRef: { current: false }, topologyAgentOrchestration: { showTalk, hideTalk },
   }), { wrapper: ({ children }) => <TalkContext.Provider value={talk}>{children}</TalkContext.Provider> });
   screens.show({ offer: talkOffer('/work', { isPanelOpen, toggle: result.current.toggle }), doors: talk.doors, runtimes: talk.runtimes });
-  return { result, openVaultAgent, closeVaultAgent };
+  return { result, showTalk, hideTalk };
 }
 
 it('opens the talk he stands for, not the fix seated before', () => {
-  const { result, openVaultAgent } = onMap(false);
+  const { result, showTalk } = onMap(false);
   act(() => result.current.press());
   expect(fix.hide).toHaveBeenCalledOnce();
-  expect(openVaultAgent).toHaveBeenCalledOnce();
+  expect(showTalk).toHaveBeenCalledOnce();
 });
 
 it('by the key hides a seated fix too, as the header does', () => {
-  const { result, closeVaultAgent } = onMap(true);
+  const { result, hideTalk } = onMap(true);
   act(() => result.current.toggleByKey());
   expect(fix.hide).toHaveBeenCalledOnce();
-  expect(closeVaultAgent).toHaveBeenCalledOnce();
+  expect(hideTalk).toHaveBeenCalledOnce();
 });

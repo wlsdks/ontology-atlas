@@ -3,10 +3,11 @@ import { type CompileTurnName, installCompileTurnPlayer } from "../helpers/compi
 import { boardAnswer } from "../helpers/work-status-answers";
 import { type PlacedFiles, writeRule, writeRuleFakes } from "../helpers/write-rule-stand-in";
 import { answerFlatLayouts } from "./fake-layout-command";
+import { type AgentCall, type AgentTalks, type AgentTalksOptions, type AgentToolCall, installAgentTalks, type PastTalk } from "./agent-talks";
 import { fakeOperations } from "./fake-operations";
 import { serveOpenFolderFromReads } from "./fake-open-folder";
 import { answerNameSearchCommands } from "./fake-name-search-commands";
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import { buildCodexConfigToml } from "../../src/entities/vault-session/lib/agent-mcp-config";
 import { bundledServerLaunch } from "../../src/shared/config/mcp/mcp-server-launch";
@@ -28,11 +29,14 @@ export const LIBRARY_WORK_CODEX_CONFIG = buildCodexConfigToml(
 );
 
 const RUNTIME = {
-  id: "claude-code", label: "Claude Agent", description: "", website: null, license: null,
+  id: "claude-acp", label: "Claude Code", description: "", website: null, license: null,
   verified: true, icon: null, brandInk: null, launchKind: "npx", state: "ready",
   cliPath: "/opt/homebrew/bin/claude", adapterPath: null,
   adapterPackage: "@agentclientprotocol/claude-agent-acp", isolated: true,
 };
+
+/** The one ask that `wait` puts and `write` waits for. */
+const WRITE_ASK = "write-architecture";
 
 export type LibraryWorkRuntimeId = "claude-acp" | "codex-acp";
 
@@ -40,7 +44,7 @@ const ACP_RUNTIMES: Record<LibraryWorkRuntimeId, typeof RUNTIME> = {
   "claude-acp": {
     ...RUNTIME,
     id: "claude-acp",
-    label: "Claude Agent",
+    label: "Claude Code",
     cliPath: "/opt/homebrew/bin/claude",
     adapterPackage: "@agentclientprotocol/claude-agent-acp@0.75.1",
   },
@@ -61,7 +65,7 @@ const VAULT_FILES: Record<string, string> = {
   "sources/release-dates.csv": "date,release\n2026-09-08,Launch\n",
 };
 
-const ARCHITECTURE_PAGE = "---\ntitle: Architecture evidence\ncreated_by: agent:claude-code\ncompiled_at: 2026-09-08T00:00:00.000Z\nsources:\n  - sources/architecture.docx\nsource_hash:\n  sources/architecture.docx: 0000000000000000000000000000000000000000000000000000000000000000\nstatus: draft\nsummary: Architecture evidence.\n---\n\n## Summary\n\nArchitecture evidence captured by the ACP harness.\n\n## Facts\n\n- The architecture source is available. [[src:sources/architecture.docx#p1]]\n\n## Decisions\n\n## Open questions\n\n## Not in sources\n";
+const ARCHITECTURE_PAGE = "---\ntitle: Architecture evidence\ncreated_by: agent:claude-code\ncompiled_at: 2026-09-08T00:00:00.000Z\nsources:\n  - sources/architecture.docx\nsource_hash:\n  sources/architecture.docx: 0000000000000000000000000000000000000000000000000000000000000000\nstatus: draft\nsummary: Architecture evidence.\n---\n\n## Summary\n\nArchitecture evidence captured by the harness.\n\n## Facts\n\n- The architecture source is available. [[src:sources/architecture.docx#p1]]\n\n## Decisions\n\n## Open questions\n\n## Not in sources\n";
 
 const vectorStatus = (fields: Partial<VectorStatus>): VectorStatus => ({ ...OFF_VECTOR_STATUS, ...fields });
 const MODEL_DOWNLOAD_BYTES = 2_288_243_938;
@@ -170,7 +174,6 @@ export interface LibraryVectorsScript {
 }
 
 type JsonRecord = Record<string, unknown>;
-type JsonRpcId = number | string;
 type EventCallback = (event: { event: string; payload: unknown }) => void;
 
 interface HarnessWindow extends Window {
@@ -183,23 +186,8 @@ interface HarnessWindow extends Window {
     unregisterListener(event: string, id: number): void;
   };
   __atlasLibraryWorkHarness?: {
-    emitRead(): void;
-    moveMode(modeId: string): void;
-    /** One `usage_update` with the fields an adapter sends: `used`, `size`, `cost`, `_meta`. */
-    usage(fields: Record<string, unknown>): void;
-    emitWait(): void;
-    emitWrite(): void;
-    finish(): void;
-    answer(text: string): void;
-    refuse(why: string): void;
-    stream(chunks: string[], perSecond: number, endTurn: boolean): void;
-    streamed(): LibraryWorkStreamProgress;
-    think(text: string): void;
     mutateSource(path: string, text: string): void;
     writeFiles(files: Record<string, string | null>): void;
-    tool(call: LibraryWorkToolCall): void;
-    toldWork(message: Record<string, unknown>): void;
-    ask(call: LibraryWorkToolCall): void;
     emitVectorStatus(status: VectorStatus): void;
     streamVectorStatus(base: VectorStatus, count: number, perSecond: number): void;
     vectorStream(): LibraryVectorStreamProgress;
@@ -215,15 +203,6 @@ export interface LibraryWorkStreamProgress {
 
 export type LibraryWorkScenario = "successful-write" | "failed-unknown-target";
 
-/** One `tool_call` row as the adapter reports it, such as an Atlas read the agent made in its turn. */
-export interface LibraryWorkToolCall {
-  toolCallId: string;
-  title: string;
-  kind: string;
-  status: "pending" | "in_progress" | "completed" | "failed";
-  rawInput: Record<string, unknown>;
-}
-
 export interface LibraryVectorStreamProgress {
   emitted: number;
   total: number;
@@ -232,7 +211,8 @@ export interface LibraryVectorStreamProgress {
 export interface LibraryWorkHarnessSnapshot {
   files: Record<string, string>;
   writes: Array<{ relativePath: string; content: string; mtime: number }>;
-  calls: Array<{ method: string; params?: unknown }>;
+  /** The native commands the page sent, then what it did to its agents. */
+  calls: Array<{ method: string; params?: unknown } | AgentCall>;
   /** The files Rust read for the open folder, in order; the page asked for none of them. */
   rustReads: string[];
   events: Array<{ event: string; payload: unknown }>;
@@ -242,31 +222,25 @@ export interface LibraryWorkHarnessSnapshot {
 export interface LibraryWorkHarness {
   snapshot(page: Page): Promise<LibraryWorkHarnessSnapshot>;
   read(page: Page): Promise<void>;
-  moveMode(page: Page, modeId: string): Promise<void>;
+  /** The agents the page talks with, for what only they do. */
+  agents: AgentTalks;
   wait(page: Page): Promise<void>;
   write(page: Page): Promise<void>;
   finish(page: Page): Promise<void>;
   answer(page: Page, text: string): Promise<void>;
-  /** Ends the open turn with the adapter's error `why`, as a request the program gives up on does. */
-  refuse(page: Page, why: string): Promise<void>;
-  /**
-   * One `agent_message_chunk` task per chunk on a wall-clock schedule, as the bridge delivers them;
-   * a page that falls behind gets the backlog at once. The turn stays open unless `endTurn`.
-   */
+  /** The open turn fails on the provider's side. */
+  fail(page: Page): Promise<void>;
+  /** Words that grow by `chunks` on a wall-clock schedule. The turn stays open unless `endTurn`. */
   stream(page: Page, chunks: readonly string[], options: { perSecond: number; endTurn?: boolean }): Promise<void>;
   streamed(page: Page): Promise<LibraryWorkStreamProgress>;
-  /** Emit one chunk of the agent's thinking, which the transcript folds into its work trace. */
-  think(page: Page, text: string): Promise<void>;
   mutateSource(page: Page, path: string, text: string): Promise<void>;
   /** Writes every file, then sends one `vault-changed`, as the watcher reports an agent's batch of writes. */
   /** Writes the files; one given as null is deleted. */
   writeFiles(page: Page, files: Record<string, string | null>): Promise<void>;
   /** Reports one tool call in the open turn, or a later status of one it already reported. */
-  tool(page: Page, call: LibraryWorkToolCall): Promise<void>;
-  /** Claude's agent speaks of its own work, as `tests/fixtures/acp-agent-own-turn.ts` recorded it. */
-  toldWork(page: Page, message: Record<string, unknown>): Promise<void>;
-  /** Asks the person to allow a tool call of the open turn, as the adapter does before it runs one; any number, one after another. */
-  ask(page: Page, call: LibraryWorkToolCall): Promise<void>;
+  tool(page: Page, call: AgentToolCall): Promise<void>;
+  /** Asks the person to allow a tool call of the open turn, as the agent does before it runs one; any number, one after another. */
+  ask(page: Page, call: AgentToolCall): Promise<void>;
   /** Sends one `vault-vectors-status` event for the vault; later status commands answer it too. */
   emitVectorStatus(page: Page, status: VectorStatus): Promise<void>;
   /** What every later `vault_vectors_search` answers, whatever the question. */
@@ -281,8 +255,8 @@ export interface LibraryWorkHarness {
 }
 
 /**
- * A protocol-level installed-app bridge. It drives ACP lines and actual Tauri command shapes,
- * never a product-only event or Library state. Each work phase is explicit so a headed capture
+ * A protocol-level installed-app bridge. It answers the actual Tauri command shapes, with the
+ * agents of `agent-talks.ts` below them, never a product-only event or Library state. Each work phase is explicit so a headed capture
  * can hold a genuine read or permission wait without a fabricated timer.
  */
 export async function installLibraryWorkHarness(
@@ -314,41 +288,26 @@ export async function installLibraryWorkHarness(
      * the mode picker — the pair whose overlap no single-runtime fixture could reach.
      */
     runtimeIds?: readonly LibraryWorkRuntimeId[];
-    /** The modes `session/new` offers, and the one it reports as current. */
-    modes?: ReadonlyArray<{ id: string; name: string }>;
-    currentModeId?: string;
     /** A local model is set up and no agent; Compile plays the app's recorded turn over its folder. */
     localTurn?: CompileTurnName;
     /** Vendors whose key the keychain reports as stored; none unless a spec says so. */
     storedKeys?: ReadonlyArray<"anthropic" | "openai" | "gemini">;
-    /**
-     * Make `acp_start` refuse, with this exact message.
-     *
-     * The panel reads a failing start through `readAcpTrouble`, so the message decides which
-     * trouble card is drawn: `spawn npx ENOENT` is the `launch` kind, the one that offers no
-     * retry. Without this there was no way to render any of the seven error cards at all.
-     */
-    startError?: string;
-    /** What the app answers of a command the agent left running; given, each agent also has a pid, as in the app. */
-    leftRunning?: boolean | (() => boolean);
+    /** Why no terminal opens for an agent, by the code Rust refuses with. */
+    refuses?: () => string | undefined;
+    /** Whether a command that the agent started runs on after its turn. */
+    /** Whether a command is left running, or its own words. */
+    leftRunning?: boolean | (() => string | boolean);
+    /** Whether a Stop reaches the agent. */
+    hearsStop?: () => boolean;
+    /** Whether each turn's writes can be undone, as Rust tells it with the turn. */
+    undo?: AgentTalksOptions["undo"];
     permissionKind?: 'wiki' | 'ontology-patch';
     /** The ask is this shell command, run in the vault, instead of a write. */
     permissionCommand?: string;
     /** `false` leaves out the folder the command runs in, as Claude Code does. */
     permissionNamesFolder?: boolean;
-    /**
-     * Past conversations `session/list` answers with; their folder is filled in by the harness. One
-     * with `told`, what it heard before the app started, is told again by `session/load` and answers
-     * as an agent does: with its modes, and to `session/set_mode` once its history is on screen.
-     */
-    pastSessions?: ReadonlyArray<{ sessionId: string; title?: string; updatedAt?: string; told?: ReadonlyArray<Record<string, unknown>> }>;
-    /**
-     * Each `session/new` opens a conversation of its own id, titled by its first request as the
-     * planted agent's choice of title, and `session/list` names them newest first.
-     */
-    listsConversations?: boolean;
-    /** Commands the adapter announces mid-session, which is what the `/` menu reads. */
-    slashCommands?: ReadonlyArray<{ name: string; description?: string }>;
+    /** Conversations of before Atlas was opened, the newest first. */
+    past?: readonly Omit<PastTalk, "folder">[];
     /** Search by meaning's answers; without it the folder is not set up and the model is not here. */
     vectors?: LibraryVectorsScript;
   } = {},
@@ -356,18 +315,9 @@ export async function installLibraryWorkHarness(
   const scenario = options.scenario ?? "successful-write";
   const runtime = options.runtimeId ? ACP_RUNTIMES[options.runtimeId] : RUNTIME;
   const runtimes = options.runtimeIds?.length ? options.runtimeIds.map((id) => ACP_RUNTIMES[id]) : [runtime];
-  // Codex lists the mode Atlas sets it to; one that is not listed does not count as asking.
-  const modes = options.modes ?? [{ id: "default", name: "Default" }, ...(runtimes.some((row) => row.id === "codex-acp") ? [{ id: "read-only", name: "Read only" }] : [])];
-  const currentModeId = options.currentModeId ?? modes[0]?.id ?? "default";
   await page.addInitScript(
-    ({ initialFiles, initialScenario, vaultRoot, runtimes, modes, currentModeId, architecturePage, permissionFile, permissionText, permissionInput, permissionKind, permissionCommand, permissionNamesFolder, writeMode, filePermission, writesNow, askBeforeEveryWrite, mcpBinary, localTurn, storedKeys, pastSessions, listsConversations, slashCommands, startError, tellsLeftRunning, vectors }) => {
+    ({ initialFiles, initialScenario, vaultRoot, runtimes, writeMode, writesNow, askBeforeEveryWrite, mcpBinary, localTurn, storedKeys, vectors }) => {
       const fixtureWindow = window as unknown as HarnessWindow;
-      const record = (value: unknown): JsonRecord | null => typeof value === "object" && value !== null && !Array.isArray(value)
-        ? value as JsonRecord
-        : null;
-      const jsonRpcId = (value: unknown): JsonRpcId | null => typeof value === "number" || typeof value === "string"
-        ? value
-        : null;
       window.localStorage.setItem("library.wikiWriteMode", writeMode);
       window.localStorage.setItem("atlas.agents.askBeforeEveryWrite", askBeforeEveryWrite ? "on" : "off");
       if (localTurn) window.localStorage.setItem("ontology-atlas:local-endpoint", JSON.stringify({ baseUrl: "http://127.0.0.1:11434/v1", model: "fixture-local" }));
@@ -381,15 +331,7 @@ export async function installLibraryWorkHarness(
       const events: Array<{ event: string; payload: unknown }> = [];
       const writes: Array<{ relativePath: string; content: string; mtime: number }> = [];
       let callbackId = 1;
-      const bridgeSessionId = "library-acp-session";
-      let sessionId = bridgeSessionId;
-      // The native bridge names each adapter it starts afresh (`acp-{seq}-{pid}`): a stale start's stop must reach only its own.
-      let bridgeStarts = 0;
-      const conversations: Array<{ sessionId: string; title?: string; updatedAt: string }> = [];
       let nextMtime = 1_727_000_000_000;
-      let promptId: number | string | null = null;
-      let permissionId: number | string | null = null;
-      let phase: "idle" | "read" | "waiting" | "approved" | "rejected" | "written" | "finished" = "idle";
       let currentVectorStatus = vectors.status;
       let vectorStreamProgress = { emitted: 0, total: 0 };
       let currentFound: VectorFound | null = null;
@@ -400,26 +342,6 @@ export async function installLibraryWorkHarness(
       const emit = (event: string, payload: unknown) => {
         events.push({ event, payload });
         for (const id of listeners.get(event) ?? []) callbacks.get(id)?.({ event, payload });
-      };
-      let acpChannel: { id: number } | null = null;
-      let acpChannelIndex = 0;
-      const acp = (line: Record<string, unknown>) => {
-        const message = { kind: "message", line: JSON.stringify(line) };
-        events.push({ event: "acp:message", payload: message });
-        const deliver = acpChannel ? (callbacks.get(acpChannel.id) as unknown as ((raw: { message: unknown; index: number }) => void) | undefined) : undefined;
-        deliver?.({ message, index: acpChannelIndex++ });
-      };
-      const result = (id: JsonRpcId, value: unknown) => acp({ jsonrpc: "2.0", id, result: value });
-      /** What each conversation heard, its prompts included: an agent tells it again before it answers `session/load`. */
-      const told: Array<{ sessionId: string; update: Record<string, unknown> }> = pastSessions.flatMap(
-        ({ sessionId: past, told: before = [] }) => before.map((update) => ({ sessionId: past, update })),
-      );
-      let isToldFromBefore = false;
-      const tell = (line: { sessionId: string; update: Record<string, unknown> }) => acp({ jsonrpc: "2.0", method: "session/update", params: line });
-      const update = (value: Record<string, unknown>) => {
-        const line = { sessionId, update: value };
-        told.push(line);
-        tell(line);
       };
       const relative = (value: unknown) => {
         if (typeof value !== "string") return "";
@@ -443,192 +365,22 @@ export async function installLibraryWorkHarness(
         }
         emit("vault-changed", {});
       };
-      const emitRead = () => {
-        if (phase !== "idle") return;
-        phase = "read";
-        update({ sessionUpdate: "tool_call", toolCallId: "read-architecture", title: "mcp__atlas-vault__read_source", kind: "read", status: "pending", rawInput: { file_path: "sources/architecture.docx" } });
-      };
-      const emitWait = () => {
-        if (phase !== "read") return;
-        update({ sessionUpdate: "tool_call_update", toolCallId: "read-architecture", status: "completed", rawInput: { file_path: "sources/architecture.docx" }, rawOutput: { text: "Architecture evidence" } });
-        phase = "waiting";
-        const targetPath = initialScenario === "successful-write" ? `${vaultRoot}/${permissionFile ?? 'wiki/architecture.md'}` : `${vaultRoot}/outside/unknown.md`;
-        /* `permissionText` reaches both permission kinds, so an ontology patch gets the caller's own body. */
-        const rawInput = permissionKind === 'ontology-patch'
-          ? permissionInput ?? {
-              slug: 'capabilities/task-review',
-              expected_mtime: 1_727_000_000_000,
-              body: permissionText ?? '## Definition\n\nReview the selected proposal.\n\n## Includes\n\n- Only the exact current request and selected item are under review.\n\n## Excludes\n\n- Allow once does not accept meaning.\n',
-            }
-          : { file_path: targetPath, content: permissionText ?? architecturePage };
-        const title = permissionKind === 'ontology-patch'
-          ? 'mcp__atlas-vault__patch_concept'
-          : filePermission ? `Write ${targetPath}` : 'mcp__atlas-vault__write_wiki_file';
-        /*
-         * ⚠️ **The correlated tool name follows `permissionKind`.** It was hardcoded to the wiki
-         * tool while the title said `patch_concept`, and `toPermissionRequest` derives the tool
-         * name from this correlation rather than the title — so a test asking for an ontology
-         * patch handed the card a `write_wiki_file` request and the card classified it through the
-         * generic branch. The mode existed and drove the wrong thing, which is worse than not
-         * existing: every assertion written against it passed for the wrong reason.
-         */
-        if (permissionCommand) {
-          const shellCall = { toolCallId: "write-architecture", title: permissionCommand, kind: "execute", rawInput: { command: permissionCommand, ...(permissionNamesFolder ? { cwd: vaultRoot } : {}) } };
-          update({ sessionUpdate: "tool_call", status: "pending", ...shellCall });
-          permissionId = 902;
-          acp({ jsonrpc: "2.0", id: permissionId, method: "session/request_permission", params: { sessionId, options: [{ kind: "reject_once", optionId: "reject", name: "Reject" }, { kind: "allow_once", optionId: "allow", name: "Allow once" }], toolCall: shellCall } });
-          return;
-        }
-        const mcpTool = permissionKind === 'ontology-patch' ? 'patch_concept' : 'write_wiki_file';
-        update({ sessionUpdate: "tool_call", toolCallId: "write-architecture", title, kind: "edit", status: "pending", _meta: { is_mcp_tool_call: !filePermission }, rawInput: filePermission ? rawInput : { server: "atlas-vault", tool: mcpTool, arguments: rawInput } });
-        permissionId = 902;
-        acp({ jsonrpc: "2.0", id: permissionId, method: "session/request_permission", params: { sessionId, _meta: { is_mcp_tool_approval: !filePermission }, options: [{ kind: "reject_once", optionId: "reject", name: "Reject" }, { kind: "allow_once", optionId: "allow", name: "Allow once" }], toolCall: { toolCallId: "write-architecture", title, kind: "edit", rawInput } } });
-      };
-      const emitWrite = () => {
-        if (phase !== "approved" || initialScenario !== "successful-write") return;
-        write("wiki/architecture.md", architecturePage);
-        phase = "written";
-        update({ sessionUpdate: "tool_call_update", toolCallId: "write-architecture", status: "completed", rawOutput: { ok: true } });
-      };
-      const finish = () => {
-        if (phase === "finished" || promptId === null) return;
-        if (phase !== "written") {
-          update({ sessionUpdate: "tool_call_update", toolCallId: "write-architecture", status: "failed", rawOutput: { error: "write rejected or not observed" } });
-        }
-        phase = "finished";
-        update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Work finished." } });
-        result(promptId, { stopReason: initialScenario === "successful-write" && Object.keys(files).includes("wiki/architecture.md") ? "end_turn" : "tool_rejected" });
-        promptId = null;
-      };
-      let asked = 0;
-      const ask = (toolCall: LibraryWorkToolCall) => {
-        update({ sessionUpdate: "tool_call", ...toolCall });
-        acp({ jsonrpc: "2.0", id: 1_000 + (asked += 1), method: "session/request_permission", params: { sessionId, options: [{ kind: "reject_once", optionId: "reject", name: "Reject" }, { kind: "allow_once", optionId: "allow", name: "Allow once" }], toolCall } });
-      };
-      /** One chunk of the agent's thinking, which the transcript folds into its work trace. */
-      const think = (text: string) => {
-        if (promptId === null) return;
-        update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text } });
-      };
-      const answer = (text: string) => {
-        if (promptId === null) return;
-        phase = "finished";
-        update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text } });
-        result(promptId, { stopReason: "end_turn" });
-        promptId = null;
-      };
-      const refuse = (why: string) => {
-        if (promptId === null) return;
-        acp({ jsonrpc: "2.0", id: promptId, error: { code: -32000, message: why } });
-        phase = "finished";
-        promptId = null;
-      };
-      let streamProgress = { emitted: 0, total: 0 };
-      const stream = (chunks: string[], perSecond: number, endTurn: boolean) => {
-        if (promptId === null || chunks.length === 0) return;
-        const interval = 1000 / perSecond;
-        const startedAt = performance.now();
-        const progress = { emitted: 0, total: chunks.length };
-        streamProgress = progress;
-        const tick = () => {
-          if (promptId === null || streamProgress !== progress) return;
-          update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: chunks[progress.emitted] } });
-          progress.emitted += 1;
-          if (progress.emitted < chunks.length) {
-            window.setTimeout(tick, Math.max(0, startedAt + progress.emitted * interval - performance.now()));
-            return;
-          }
-          if (!endTurn) return;
-          phase = "finished";
-          result(promptId, { stopReason: "end_turn" });
-          promptId = null;
-        };
-        window.setTimeout(tick, 0);
-      };
-      const handleClientMessage = (message: JsonRecord) => {
-        const method = typeof message.method === "string" ? message.method : undefined;
-        const id = jsonRpcId(message.id);
-        calls.push({ method: method ?? "response", params: message });
-        // History, slash commands and thinking use the shapes the client already parses.
-        if (method === "initialize" && id !== null) return result(id, { protocolVersion: 1, agentCapabilities: { loadSession: pastSessions.length > 0 || listsConversations, promptCapabilities: {} } });
-        if (method === "session/list" && id !== null) {
-          // A row whose folder is unknown is discarded by the client, so the harness fills it in.
-          return result(id, { sessions: [...[...conversations].reverse(), ...pastSessions].map((row) => ({ ...row, cwd: vaultRoot })) });
-        }
-        if (method === "session/load" && id !== null) {
-          const loaded = record(message.params)?.sessionId;
-          told.filter((line) => line.sessionId === loaded).forEach(tell);
-          isToldFromBefore = pastSessions.some((past) => past.sessionId === loaded && past.told !== undefined);
-          if (!isToldFromBefore) return result(id, {});
-          sessionId = String(loaded);
-          return result(id, { modes: { availableModes: modes, currentModeId } });
-        }
-        if (method === "session/new" && id !== null) {
-          if (listsConversations) {
-            sessionId = `${bridgeSessionId}-${conversations.length + 1}`;
-            conversations.push({ sessionId, updatedAt: new Date(Date.UTC(2026, 10, 23, 10, conversations.length)).toISOString() });
-          }
-          const answer = result(id, { sessionId, modes: { availableModes: modes, currentModeId }, models: { availableModels: [], currentModelId: null } });
-          /*
-           * ⚠️ **After the client has the session, not in the same tick as the answer.** Every
-           * `session/update` is dropped unless its session id matches the one the client is
-           * holding, and the client only stores that id when its `session/new` promise resolves —
-           * a microtask later. Sent synchronously here the command list vanished with no error,
-           * and the `/` menu stayed empty while the line was provably on the wire. The real
-           * adapter sends it mid-session, which is what this defer models.
-           */
-          if (slashCommands.length > 0) {
-            setTimeout(() => update({ sessionUpdate: "available_commands_update", availableCommands: slashCommands }), 0);
-          }
-          return answer;
-        }
-        if (method === 'session/cancel') {
-          if (id !== null) result(id, {});
-          if (promptId !== null) { result(promptId, { stopReason: 'cancelled' }); promptId = null; phase = 'finished'; }
-          return;
-        }
-        if (method === "session/set_mode" && id !== null && isToldFromBefore) {
-          requestAnimationFrame(() => requestAnimationFrame(() => result(id, {})));
-          return;
-        }
-        if ((method === "session/set_mode" || method === "session/set_model") && id !== null) return result(id, {});
-        if (method === "session/prompt" && id !== null) {
-          const conversation = conversations.find((row) => row.sessionId === sessionId);
-          const firstBlock = record(Array.isArray(record(message.params)?.prompt) ? (record(message.params)?.prompt as unknown[])[0] : null);
-          if (conversation && conversation.title === undefined && typeof firstBlock?.text === "string") conversation.title = firstBlock.text;
-          told.push({ sessionId, update: { sessionUpdate: "user_message_chunk", content: firstBlock } });
-          promptId = id;
-          phase = "idle";
-          return;
-        }
-        if (id === permissionId && phase === "waiting") {
-          const response = record(message.result);
-          const outcome = record(response?.outcome);
-          const allowed = outcome?.optionId === "allow" && initialScenario === "successful-write";
-          phase = allowed ? "approved" : "rejected";
-        }
-      };
       const invoke = (command: string, args: JsonRecord = {}): Promise<unknown> => {
         if (!args.readByRust) calls.push({ method: command, params: args });
         else if (typeof args.relativePath === "string" && command !== "list_vault_directory") rustReads.push(args.relativePath);
         if (command === "plugin:event|listen") { const id = Number(args.handler); const event = String(args.event); if (!callbacks.has(id)) return Promise.reject(new Error("missing event callback")); const set = listeners.get(event) ?? new Set<number>(); set.add(id); listeners.set(event, set); return Promise.resolve(id); }
         if (command === "plugin:event|unlisten") { const event = String(args.event); listeners.get(event)?.delete(Number(args.eventId)); callbacks.delete(Number(args.eventId)); return Promise.resolve(); }
-        if (command === "acp_prepare_adapter") return Promise.resolve("ready");
         if (command === "read_project_source_bindings") return Promise.resolve({ status: "missing", bindings: [], gone: [] });
         if (command === "acp_detect_runtimes") return Promise.resolve(localTurn ? [] : runtimes);
+        if (command === "agent_sign_in") return Promise.resolve({ is: "program", path: null, version: null, signIn: { is: "signedIn", address: null }, before: null, sameAs: null });
         if (command === "secret_status") {
           const stored = (storedKeys as readonly string[]).includes(String(args.provider));
           return Promise.resolve({ provider: args.provider, stored, last4: stored ? "abcd" : null });
         }
-        if (command === "acp_start") { if (startError) return Promise.reject(new Error(startError)); acpChannel = args.onEvent as { id: number }; acpChannelIndex = 0; bridgeStarts += 1; return Promise.resolve(!tellsLeftRunning ? `library-acp-bridge-${bridgeStarts}` : `acp-${bridgeStarts}-${4000 + bridgeStarts}`); }
-        if (command === "acp_stop" || command === "start_vault_watch" || command === "ensure_vault_directory") return Promise.resolve(null);
-        // The installed app's undo store: each turn's snapshot is taken, and no turn here changes a file it lists.
-        if (command === "agent_undo_begin_turn") return Promise.resolve({ turnId: "1", cost: { files: 0, readFiles: 0, readBytes: 0, storedBytes: 0 }, elapsedMs: 0, storeBytes: 0 });
-        if (command === "agent_undo_close_group") return Promise.resolve(0);
-        if (command === "agent_undo_end_turn") return Promise.resolve(null);
+        if (command === "start_vault_watch" || command === "ensure_vault_directory") return Promise.resolve(null);
+        // No turn here changes a file that the undo store lists.
         if (command === "agent_undo_tracks") return Promise.resolve((args.paths as unknown[]).map(() => true));
-        if (command === "agent_undo_changes") return Promise.resolve({ conversationId: args.conversationId, groups: [], unrecorded: false });
-        if (command === "acp_send") { try { const message: unknown = JSON.parse(String(args.line ?? "")); const parsed = record(message); if (parsed) handleClientMessage(parsed); } catch {} return Promise.resolve(null); }
+        if (command === "agent_undo_changes") return Promise.resolve({ conversationId: args.conversationId, groups: [], unrecorded: false, cutShort: null, changedByOthers: [], cannotTell: [] });
         if (command.startsWith("vault_vectors_") && vectors.refuse.includes(command)) return Promise.reject(new Error(`${command} refused`));
         if (command === "vault_vectors_probe") return new Promise((resolve) => window.setTimeout(() => resolve(currentProbe), vectors.probeDelayMs));
         const stopRunning = () => {
@@ -724,7 +476,7 @@ export async function installLibraryWorkHarness(
       fixtureWindow.isTauri = true;
       fixtureWindow.__TAURI_INTERNALS__ = { transformCallback: (callback: EventCallback) => { const id = callbackId++; callbacks.set(id, callback); return id; }, invoke };
       fixtureWindow.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (event: string, id: number) => { listeners.get(event)?.delete(id); callbacks.delete(id); } };
-      fixtureWindow.__atlasLibraryWorkHarness = { moveMode: (modeId: string) => update({ sessionUpdate: "current_mode_update", currentModeId: modeId }), toldWork: (message: Record<string, unknown>) => acp({ jsonrpc: "2.0", method: "_claude/sdkMessage", params: { sessionId, message: { type: "system", ...message } } }), usage: (fields: Record<string, unknown>) => update({ ...fields, sessionUpdate: "usage_update" }), emitRead, emitWait, emitWrite, finish, answer, refuse, stream, streamed: () => ({ ...streamProgress }), think, mutateSource: write, writeFiles, ask, tool: (call: LibraryWorkToolCall) => update({ sessionUpdate: told.some((line) => line.update.toolCallId === call.toolCallId) ? "tool_call_update" : "tool_call", ...call }), emitVectorStatus: (status: VectorStatus) => { currentVectorStatus = status; if (status.failure === "modelGone") modelReady = false; else if (status.phase === "ready" || status.phase === "preparing") modelReady = true; emit("vault-vectors-status", { rootPath: vaultRoot, status }); }, streamVectorStatus: (base: VectorStatus, count: number, perSecond: number) => {
+      fixtureWindow.__atlasLibraryWorkHarness = { mutateSource: write, writeFiles, emitVectorStatus: (status: VectorStatus) => { currentVectorStatus = status; if (status.failure === "modelGone") modelReady = false; else if (status.phase === "ready" || status.phase === "preparing") modelReady = true; emit("vault-vectors-status", { rootPath: vaultRoot, status }); }, streamVectorStatus: (base: VectorStatus, count: number, perSecond: number) => {
         const progress = { emitted: 0, total: count };
         vectorStreamProgress = progress;
         const startedAt = performance.now();
@@ -741,7 +493,7 @@ export async function installLibraryWorkHarness(
         window.setTimeout(tick, 0);
       }, vectorStream: () => ({ ...vectorStreamProgress }), setVectorFound: (found: VectorFound) => { currentFound = found; }, snapshot: () => ({ files: { ...files }, writes: [...writes], calls: [...calls], rustReads: [...rustReads], events: [...events], scenario: initialScenario }) };
     },
-    { initialFiles: options.files ?? VAULT_FILES, initialScenario: scenario, vaultRoot: VAULT_ROOT, runtimes, modes, currentModeId, architecturePage: ARCHITECTURE_PAGE, permissionFile: options.permissionFile, permissionText: options.permissionText, permissionInput: options.permissionInput, permissionKind: options.permissionKind ?? 'wiki', permissionCommand: options.permissionCommand, permissionNamesFolder: options.permissionNamesFolder ?? true, writeMode: options.writeMode ?? 'ask', filePermission: options.filePermission ?? false, writesNow: options.writesNow ?? false, askBeforeEveryWrite: options.askBeforeEveryWrite ?? true, mcpBinary: LIBRARY_WORK_MCP_BINARY, localTurn: options.localTurn, storedKeys: [...(options.storedKeys ?? [])], pastSessions: options.pastSessions ?? [], listsConversations: options.listsConversations ?? false, slashCommands: options.slashCommands ?? [], startError: options.startError, tellsLeftRunning: options.leftRunning !== undefined, vectors: { probe: options.vectors?.probe ?? { ...LIBRARY_VECTOR_PROBE, runner: null }, status: options.vectors?.status ?? LIBRARY_VECTOR_SCRIPT.notSetUp, found: options.vectors?.found ?? { ...LIBRARY_VECTOR_FOUND, state: "notReady", hits: [], staleDropped: 0, filesReady: 0, filesTotal: 0 }, refuse: [...(options.vectors?.refuse ?? [])], probeDelayMs: options.vectors?.probeDelayMs ?? 0, foundByQuestion: options.vectors?.foundByQuestion ?? {}, searchDelayMs: options.vectors?.searchDelayMs ?? 0, modelReady: options.vectors?.modelReady ?? ((options.vectors?.probe?.builtin.onDisk ?? false) || ((options.vectors?.status?.filesDone ?? 0) > 0 && options.vectors?.status?.failure !== "modelGone")) } },
+    { initialFiles: options.files ?? VAULT_FILES, initialScenario: scenario, vaultRoot: VAULT_ROOT, runtimes, writeMode: options.writeMode ?? 'ask', writesNow: options.writesNow ?? false, askBeforeEveryWrite: options.askBeforeEveryWrite ?? true, mcpBinary: LIBRARY_WORK_MCP_BINARY, localTurn: options.localTurn, storedKeys: [...(options.storedKeys ?? [])], vectors: { probe: options.vectors?.probe ?? { ...LIBRARY_VECTOR_PROBE, runner: null }, status: options.vectors?.status ?? LIBRARY_VECTOR_SCRIPT.notSetUp, found: options.vectors?.found ?? { ...LIBRARY_VECTOR_FOUND, state: "notReady", hits: [], staleDropped: 0, filesReady: 0, filesTotal: 0 }, refuse: [...(options.vectors?.refuse ?? [])], probeDelayMs: options.vectors?.probeDelayMs ?? 0, foundByQuestion: options.vectors?.foundByQuestion ?? {}, searchDelayMs: options.vectors?.searchDelayMs ?? 0, modelReady: options.vectors?.modelReady ?? ((options.vectors?.probe?.builtin.onDisk ?? false) || ((options.vectors?.status?.filesDone ?? 0) > 0 && options.vectors?.status?.failure !== "modelGone")) } },
   );
   await pickedFolderOpens(page);
   // The folder is in no Git repository, so it has no sessions to list.
@@ -750,48 +502,76 @@ export async function installLibraryWorkHarness(
     ...writeRuleFakes,
     acts_cut_off: () => [],
     work_status_read: () => boardAnswer({ status: "not-repository", root: "", repository: "", baseBranch: null }),
-    work_status_left_running: () => (typeof options.leftRunning === 'function' ? options.leftRunning() : options.leftRunning ?? null),
   });
+  const runsOn = () => (typeof options.leftRunning === "function" ? options.leftRunning() : options.leftRunning ?? false);
+  const agents = await installAgentTalks(page, {
+    refuses: options.refuses,
+    hearsStop: options.hearsStop,
+    undo: options.undo,
+    leftRunning: () => {
+      const runs = runsOn();
+      return runs === false ? { kind: "nothing" } : { kind: "commands", names: [runs === true ? "pnpm dev" : runs] };
+    },
+    past: options.past?.map((talk) => ({ ...talk, folder: VAULT_ROOT })),
+  });
+  await page.exposeFunction("__agentAnswers", (text: string) => agents.now.answers(text));
   if (options.localTurn) await installCompileTurnPlayer(page, options.localTurn);
   await answerSourceText(page);
   await answerFlatLayouts(page);
   await serveOpenFolderFromReads(page);
   await answerNameSearchCommands(page);
-  const call = (currentPage: Page, method: "emitRead" | "emitWait" | "emitWrite" | "finish") => currentPage.evaluate((name) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.[name](), method);
-  return { snapshot: (currentPage) => currentPage.evaluate(() => {
+  const isWritten = () => scenario === "successful-write";
+  let phase: "idle" | "read" | "waiting" | "written" = "idle";
+  const writeAsk = (): AgentToolCall => {
+    const common = { toolCallId: "write-architecture", status: "pending" } as const;
+    if (options.permissionCommand) return { ...common, title: options.permissionCommand, kind: "execute", rawInput: { command: options.permissionCommand } };
+    if (options.permissionKind === "ontology-patch") {
+      return { ...common, title: "mcp__atlas-vault__patch_concept", kind: "edit", rawInput: options.permissionInput ?? {
+        slug: "capabilities/task-review",
+        expected_mtime: 1_727_000_000_000,
+        body: options.permissionText ?? "## Definition\n\nReview the selected proposal.\n\n## Includes\n\n- Only the exact current request and selected item are under review.\n\n## Excludes\n\n- Allow once does not accept meaning.\n",
+      } };
+    }
+    const target = isWritten() ? options.permissionFile ?? "wiki/architecture.md" : "outside/unknown.md";
+    return { ...common, title: `Write ${target}`, kind: "edit", rawInput: { file_path: `${VAULT_ROOT}/${target}`, content: options.permissionText ?? ARCHITECTURE_PAGE } };
+  };
+  const mutateSource: LibraryWorkHarness["mutateSource"] = (currentPage, path, text) =>
+    currentPage.evaluate(({ path, text }) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.mutateSource(path, text), { path, text });
+  return { agents, snapshot: async (currentPage) => {
+    const taken = await currentPage.evaluate(() => {
     const harness = (window as unknown as HarnessWindow).__atlasLibraryWorkHarness;
     if (!harness) throw new Error("Library work harness is not installed");
     return harness.snapshot();
-  }), read: (currentPage) => call(currentPage, "emitRead"), wait: (currentPage) => call(currentPage, "emitWait"), write: async (currentPage) => {
-    await currentPage.waitForFunction(() => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.snapshot().calls.some((entry) => {
-      const asRecord = (value: unknown): JsonRecord | null => typeof value === "object" && value !== null && !Array.isArray(value)
-        ? value as JsonRecord
-        : null;
-      const response = asRecord(entry.params);
-      const outcome = asRecord(response?.result);
-      const decision = asRecord(outcome?.outcome);
-      return entry.method === "response" && decision?.optionId === "allow";
-    }));
-    await call(currentPage, "emitWrite");
-  }, finish: (currentPage) => call(currentPage, "finish"),
-  moveMode: (currentPage, modeId) => currentPage.evaluate((id) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.moveMode(id), modeId),
-  answer: (currentPage, text) => currentPage.evaluate((text) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.answer(text), text),
-  refuse: (currentPage, why) => currentPage.evaluate((why) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.refuse(why), why),
-  stream: (currentPage, chunks, { perSecond, endTurn = false }) => currentPage.evaluate(
-    ({ chunks, perSecond, endTurn }) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.stream(chunks, perSecond, endTurn),
-    { chunks: [...chunks], perSecond, endTurn },
-  ),
-  streamed: (currentPage) => currentPage.evaluate(() => {
-    const harness = (window as unknown as HarnessWindow).__atlasLibraryWorkHarness;
-    if (!harness) throw new Error("Library work harness is not installed");
-    return harness.streamed();
-  }),
-  think: (currentPage, text) => currentPage.evaluate((text) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.think(text), text),
-  mutateSource: (currentPage, path, text) => currentPage.evaluate(({ path, text }) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.mutateSource(path, text), { path, text }),
+    });
+    return { ...taken, calls: [...taken.calls, ...agents.calls] };
+  }, read: async () => {
+    if (phase !== "idle" && phase !== "written") return;
+    phase = "read";
+    await agents.told();
+    agents.now.tool({ toolCallId: "read-architecture", title: "mcp__atlas-vault__read_source", kind: "read", status: "pending", rawInput: { path: "sources/architecture.docx" } });
+  }, wait: async () => {
+    if (phase !== "read") return;
+    phase = "waiting";
+    agents.now.became("read-architecture", "done");
+    agents.now.ask(writeAsk(), WRITE_ASK);
+  }, write: async (currentPage) => {
+    await expect.poll(() => agents.calls.some((call) => call.method === "answered" && call.params.ask === WRITE_ASK && call.params.answer.kind !== "refuse")).toBe(true);
+    if (phase !== "waiting" || !isWritten()) return;
+    await mutateSource(currentPage, "wiki/architecture.md", ARCHITECTURE_PAGE);
+    phase = "written";
+    agents.now.became("write-architecture", "done");
+  }, finish: async () => {
+    phase = "idle";
+    agents.now.answers("Work finished.");
+  },
+  answer: async (_page, text) => { phase = "idle"; await agents.told(); agents.now.answers(text); },
+  fail: async () => { phase = "idle"; await agents.told(); agents.now.fails("server"); },
+  stream: async (_page, chunks, { perSecond, endTurn = false }) => { await agents.told(); return agents.now.stream(chunks, perSecond, endTurn); },
+  streamed: async () => ({ ...agents.streamed }),
+  mutateSource,
   writeFiles: (currentPage, files) => currentPage.evaluate((files) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.writeFiles(files), files),
-  ask: (currentPage, toolCall) => currentPage.evaluate((toolCall) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.ask(toolCall), toolCall),
-  toldWork: (currentPage, message) => currentPage.evaluate((message) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.toldWork(message), message),
-  tool: (currentPage, call) => currentPage.evaluate((call) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.tool(call), call),
+  ask: async (_page, toolCall) => { await agents.told(); agents.now.ask(toolCall); },
+  tool: async (_page, toolCall) => { await agents.told(); agents.now.tool(toolCall); },
   emitVectorStatus: (currentPage, status) => currentPage.evaluate((status) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.emitVectorStatus(status), status),
   streamVectorStatus: (currentPage, base, { count, perSecond }) => currentPage.evaluate(
     ({ base, count, perSecond }) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.streamVectorStatus(base, count, perSecond),
@@ -821,8 +601,6 @@ export async function openLibraryWorkScenario(
   await page.getByTestId("library-agent-dock").waitFor();
   // A narrow window keeps the list of pages in view and the conversation put away.
   await page.getByTestId("acp-chat-panel").waitFor({ state: "attached" });
-  await page.waitForFunction(
-    () => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.snapshot().calls.some((call) => call.method === "session/prompt"),
-  );
+  await expect.poll(() => harness.agents.count("asked")).toBeGreaterThan(0);
   return harness;
 }

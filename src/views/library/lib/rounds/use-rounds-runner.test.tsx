@@ -18,6 +18,7 @@ import {
   nextDueAt,
   roundFingerprint,
 } from '@/entities/library-round';
+import type { RoundCall } from '@/features/acp-session';
 import { workRuns } from '@/features/work-run';
 import { forgetMachineApprovals, readMachineApprovals, recordApproval } from '@/shared/lib/connectors/machine-approvals';
 import { forClosedWindow } from '@/shared/lib/desktop-shell/closed-window';
@@ -26,23 +27,12 @@ import { ledgerThroughRust, memoryFinishedCheck, memoryRoundLedger, turnsUntilRe
 import { askRoundLibrary } from './ask-round-library';
 import { useRoundsRunner } from './use-rounds-runner';
 
-/**
- * Runner against a session whose handshake never answers (`acp_start` held open) and a Mac with no
- * agent. Store and ledger are real over memory.
- */
+/** Runner against a Claude Code that works until it is stopped, and a Mac with no agent. Store and ledger are real over memory. */
 
-type Session = {
-  status: string;
-  start: ReturnType<typeof vi.fn>;
-  send: ReturnType<typeof vi.fn>;
-  cancel: ReturnType<typeof vi.fn>;
-  stop: ReturnType<typeof vi.fn>;
-};
+type Heard = { onCall: (call: RoundCall) => void };
+type TalkOf = (asked: Record<string, unknown>, heard: Heard, signal: AbortSignal) => Promise<{ isWhole: boolean; error: string | null; answer: string | null; given: unknown[] }>;
 
 const h = vi.hoisted(() => ({
-  /** Turns whose requests were all decided; a page write is decided by the Rust program, in real time. */
-  turnsDecided: 0,
-  engine: 'acp' as 'acp' | 'talk',
   store: null as unknown,
   ledger: null as unknown,
   mapCheckStore: null as unknown,
@@ -51,8 +41,6 @@ const h = vi.hoisted(() => ({
   check: vi.fn(),
   stopCheck: vi.fn(async () => undefined),
   runtimes: [] as unknown[],
-  session: null as unknown,
-  options: null as null | Record<string, unknown>,
   vault: {
     status: 'loaded',
     handle: { name: 'vault' },
@@ -66,13 +54,13 @@ const h = vi.hoisted(() => ({
   files: {} as Record<string, string>,
   onRead: null as null | ((path: string) => void),
   undo: vi.fn(),
+  roundTalk: vi.fn<TalkOf>(),
   recover: vi.fn(async (): Promise<unknown> => null),
   /** Folders an answer is on its way into. */
   answers: { folders: new Set<string>(), listeners: new Set<() => void>() },
 }));
 
 vi.mock('@/widgets/acp-chat-panel', () => ({
-  panelEngineOf: () => h.engine,
   answerTurns: {
     underWay: (rootPath: string) => h.answers.folders.has(rootPath),
     subscribe: (listener: () => void) => {
@@ -110,22 +98,15 @@ vi.mock('./ask-round-library', () => ({
 }));
 vi.mock('@/features/acp-session', async () => ({
   ...(await import('@/features/acp-session/model/permissions/path-below')),
-  pathsNamedBy: (await import('@/features/acp-session/model/permissions/permission-request')).pathsNamedBy,
   VAULT_MCP_SERVER_NAME: 'atlas-vault',
-  atlasToolMode: (await import('@/features/acp-session/model/permissions/atlas-tool-policy')).atlasToolMode,
   connectorAcpServers: (connectors: object[]) => connectors,
-  isGuardedRuntime: () => true,
+  talkProgramOf: (await import('@/features/acp-session/model/talk/program-of-talk')).talkProgramOf,
   runtimeOwnsWriteGate: () => true,
-  useAcpSession: (options: Record<string, unknown>) => {
-    h.options = options;
-    return h.session;
-  },
+  runRoundTalk: h.roundTalk,
   vaultMcpServers: () => [],
-  vaultSelfReadSlot: () => null,
 }));
 vi.mock('@/features/library', async () => ({
   appendWikiLog: vi.fn(async () => undefined),
-  completedAcpReadEvent: (await import('@/features/library/model/library-work-activity')).completedAcpReadEvent,
   buildCompileBrief: () => 'compile brief',
   judgePageWrite: (await import('@/tests/helpers/page-write-judge-through-rust')).judgePageWriteThroughRust(() => h.files),
   writeWikiFile: vi.fn(async (_vault: unknown, path: string, text: string) => {
@@ -175,16 +156,14 @@ function review(id: string, name: string): RoundRecord {
   };
 }
 
-/** The handshake is held open: `start()` never settles, as `acp_start` does under the bridge's `--acp hang`. */
-function hangingSession(): Session {
-  return {
-    status: 'starting',
-    start: vi.fn(() => new Promise<void>(() => {})),
-    send: vi.fn(async () => {}),
-    cancel: vi.fn(),
-    stop: vi.fn(async () => {}),
-  };
-}
+/** Claude Code works on until the pass is stopped. */
+const worksUntilStopped: TalkOf = (_asked, _heard, signal) => new Promise((resolve) => {
+  const end = () => resolve({ isWhole: false, error: null, answer: null, given: [] });
+  if (signal.aborted) end();
+  else signal.addEventListener('abort', end);
+});
+const answersAtOnce: TalkOf = async () => ({ isWhole: true, error: null, answer: 'Two capabilities lack a source path.', given: [] });
+const isStopped = (turnOf = 0) => h.roundTalk.mock.calls[turnOf]![2].aborted;
 
 const store = () => h.store as RoundStore & { text(): string | null };
 const ledger = () => h.ledger as RoundLedger & { text(): string | null };
@@ -213,12 +192,10 @@ function memoryFile(text: string | null = null) {
 }
 
 beforeEach(() => {
-  h.turnsDecided = 0;
-  h.engine = 'acp';
+  h.roundTalk.mockReset().mockImplementation(worksUntilStopped);
   h.ledger = memoryRoundLedger();
   h.mapCheckStore = createMapCheckStore(memoryFile());
   h.finishedCheck = memoryFinishedCheck(memoryFile());
-  h.session = hangingSession();
   window.localStorage.clear();
 });
 
@@ -226,13 +203,12 @@ const turn = () => vi.advanceTimersByTimeAsync(0);
 const flush = () => act(() => turnsUntilRead(turn));
 
 describe('a round the folder switched on, on a Mac that never allowed it', () => {
-  it('opens no agent session on the first tick, and runs once this Mac allows it', async () => {
+  it('asks no agent before this Mac allows it, and then only at Run now', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     try {
       const overdue = { ...review('shared', 'Tidy the map'), query: 'a focus the folder chose', nextDueAt: '2026-01-01T00:00:00.000Z' };
       h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [overdue] }));
       h.runtimes = [READY_CLAUDE];
-      const session = h.session as Session;
       const { result } = renderHook(() => useRoundsRunner(), { wrapper });
       await flush();
       await flush();
@@ -240,44 +216,54 @@ describe('a round the folder switched on, on a Mac that never allowed it', () =>
       expect(result.current.agent).toBe('ready');
 
       await act(() => vi.advanceTimersByTimeAsync(2_100));
-      expect(session.start).not.toHaveBeenCalled();
+      expect(h.roundTalk).not.toHaveBeenCalled();
       expect(ledgerLines()).toEqual([]);
       expect([...result.current.notAllowedHere]).toEqual(['shared']);
       act(() => result.current.runNow('shared'));
       await flush();
-      expect(session.start).not.toHaveBeenCalled();
+      expect(h.roundTalk).not.toHaveBeenCalled();
 
       act(() => {
         expect(result.current.allow('shared')).toBe(true);
       });
       await flush();
+      act(() => result.current.runNow('shared'));
       await flush();
-      expect(session.start).toHaveBeenCalledTimes(1);
+      expect(h.roundTalk).toHaveBeenCalledTimes(1);
       expect(result.current.running).toMatchObject({ roundId: 'shared', phase: 'agent' });
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it('goes to the servers the folder has when it begins, not to the ones it had when Atlas opened', async () => {
+  it('goes to its own server as the folder has it when it begins, and to no other', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
-    h.servers = [{ url: 'https://mcp.old.example/mcp' }];
+    h.servers = [{ name: 'confluence', url: 'https://mcp.old.example/mcp' }];
+    const { handle } = h.vault;
+    h.vault.handle = noWiki;
     try {
-      h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [review('mine', 'Tidy the map')] }));
+      const service: RoundRecord = { ...review('mine', 'Read the tracker'), kind: 'service', connectorId: 'c1', connectorName: 'confluence', places: [{ kind: 'service', connectorId: 'c1', connectorName: 'confluence' }] };
+      h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [service] }));
       h.runtimes = [READY_CLAUDE];
       const { result } = renderHook(() => useRoundsRunner(), { wrapper });
       await flush();
       await flush();
-      h.servers = [{ url: 'https://mcp.new.example/mcp' }, { url: 'https://mcp.allowed-later.example/mcp' }];
+      const now = { name: 'confluence', url: 'https://mcp.new.example/mcp' };
+      h.servers = [now, { name: 'of-another-round', url: 'https://mcp.other.example/mcp' }];
       act(() => { result.current.allow('mine'); });
       act(() => { result.current.runNow('mine'); });
-      await flush();
-      await flush();
-      expect((h.session as Session).start).toHaveBeenCalledTimes(1);
-      const { mcpServers, readMoreServers } = h.options as { mcpServers: object[]; readMoreServers?: () => Promise<object[]> };
-      expect([...mcpServers, ...(await readMoreServers?.() ?? [])]).toEqual(h.servers);
+      // The folder is read in Rust, in real time, before the agent starts.
+      await act(async () => {
+        while (h.roundTalk.mock.calls.length === 0) {
+          await new Promise((resolve) => setImmediate(resolve));
+          await vi.advanceTimersByTimeAsync(0);
+        }
+      });
+      expect(h.roundTalk).toHaveBeenCalledTimes(1);
+      expect(h.roundTalk.mock.calls[0]![0].servers).toEqual([now]);
     } finally {
       h.servers = [];
+      h.vault.handle = handle;
       vi.useRealTimers();
     }
   });
@@ -322,7 +308,7 @@ describe('a round the folder switched on, on a Mac that never allowed it', () =>
 });
 
 describe('what Rust hears of the schedules, for a closed window', () => {
-  const next = review('kept', 'Tidy the map');
+  const next: RoundRecord = { ...review('kept', 'Check the pages'), kind: 'consistency', onStale: 'mark' };
   const mount = () => renderHook(() => useRoundsRunner(), { wrapper });
 
   it('is nothing until the folder was read, and nothing again once the page leaves', async () => {
@@ -386,10 +372,9 @@ describe('the app-wide clock at rest', () => {
 });
 
 describe('the rounds runner', () => {
-  it('ends a pass stuck in the agent handshake on Pause, keeps the round paused, and runs the next round', async () => {
+  it('ends a pass whose agent still works on Pause, keeps the round paused, and runs the next round', async () => {
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [review('first', 'Ontology refinement'), review('second', 'Second review')] }));
     h.runtimes = [READY_CLAUDE];
-    const session = h.session as Session;
     const { result } = renderHook(() => useRoundsRunner(), { wrapper });
     await waitFor(() => expect(result.current.rounds).toHaveLength(2));
     await waitFor(() => expect(result.current.agent).toBe('ready'));
@@ -400,7 +385,7 @@ describe('the rounds runner', () => {
 
     act(() => result.current.runNow('first'));
     await waitFor(() => expect(result.current.running).toMatchObject({ roundId: 'first', phase: 'agent' }));
-    expect(session.start).toHaveBeenCalledTimes(1);
+    expect(h.roundTalk).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       await result.current.setEnabled('first', false);
@@ -408,7 +393,7 @@ describe('the rounds runner', () => {
     // The header's "running now · <name>" goes with the pass, and the pass says why it ended.
     await waitFor(() => expect(result.current.running).toBeNull());
     expect(ledgerLines()).toEqual([expect.objectContaining({ roundId: 'first', outcome: 'failed', note: 'stopped', summary: '' })]);
-    expect(session.stop).toHaveBeenCalled();
+    expect(isStopped()).toBe(true);
     // The stopped pass's own bookkeeping does not undo the pause.
     expect((await store().read()).state.rounds.find((round) => round.id === 'first')?.enabled).toBe(false);
 
@@ -439,14 +424,12 @@ describe('the rounds runner', () => {
     act(() => result.current.runNow('first'));
     await waitFor(() => expect(ledgerLines()).toHaveLength(1));
     expect(ledgerLines()[0]).toMatchObject({ roundId: 'first', outcome: 'failed', note: 'no-agent', agentTurns: 0, summary: '' });
-    expect((h.session as Session).start).not.toHaveBeenCalled();
+    expect(h.roundTalk).not.toHaveBeenCalled();
     await waitFor(() => expect(result.current.running).toBeNull());
   });
 });
 
 describe('the clock, the lock and the folder', () => {
-  type Decision = string | { reject: string } | null;
-
   const at = (id: string, overrides: Partial<RoundRecord> = {}): RoundRecord => ({
     id,
     name: `Round ${id}`,
@@ -484,34 +467,7 @@ describe('the clock, the lock and the folder', () => {
     await settle();
   }
 
-  function scriptedSession(requests: Record<string, unknown>[], decisions: Decision[]) {
-    return {
-      status: 'ready',
-      start: vi.fn(async () => {}),
-      send: vi.fn(async () => {
-        const options = h.options!;
-        const autoDecide = options.autoDecide as (request: Record<string, unknown>) => Decision | Promise<Decision>;
-        const onTurnStarted = options.onTurnStarted as (turn: Record<string, unknown>) => ((completion: unknown) => void) | null;
-        const start = { runtimeId: 'claude-acp', sessionId: 's-1', vaultRoot: '/vault', userEventId: 'u-1', text: 'brief', startedAt: new Date().toISOString() };
-        const observer = onTurnStarted(start);
-        const events: Record<string, unknown>[] = [];
-        for (const request of requests) {
-          const decided = await autoDecide(request);
-          decisions.push(decided);
-          if (decided && typeof decided === 'object') events.push({ kind: 'notice', id: `n${events.length}`, text: 'auto-refused', detail: decided.reject });
-          else if (typeof decided === 'string') events.push({ kind: 'notice', id: `n${events.length}`, text: 'auto-allowed', detail: decided });
-        }
-        h.turnsDecided += 1;
-        events.push({ kind: 'agent', id: 'a1', text: 'Two capabilities lack a source path.' });
-        observer?.({ ...start, endedAt: new Date().toISOString(), outcome: 'completed', stopReason: 'end_turn', events });
-      }),
-      cancel: vi.fn(),
-      stop: vi.fn(async () => {}),
-    };
-  }
-
   beforeEach(() => {
-    h.options = null;
     h.onRead = null;
     h.runtimes = [];
     h.vault = { status: 'loaded', handle: noWiki, manifest: { docs: [], sources: [] }, agentConfigStatus: null };
@@ -799,50 +755,27 @@ describe('the clock, the lock and the folder', () => {
     expect(JSON.parse(store().text()!).rounds).toContainEqual(newer);
   });
 
-  it('holds a due round that may ask an agent until the sign-in check has answered, and runs the others', async () => {
-    const review = at('r', { nextDueAt: '2026-09-28T02:00:00.000Z' });
-    const redraft = at('redraft', { kind: 'consistency', onStale: 'redraft' });
-    const mark = at('mark', { kind: 'consistency', onStale: 'mark' });
-    h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [review, redraft, mark] }));
-    for (const round of [review, redraft, mark]) allowHere(round);
-    h.session = scriptedSession([], []);
-    const signIn = Promise.withResolvers<unknown[]>();
-    const { detectAcpRuntimes } = await import('@/shared/lib/agent-chat/tauri-acp');
-    vi.mocked(detectAcpRuntimes).mockResolvedValueOnce([]).mockReturnValueOnce(signIn.promise as ReturnType<typeof detectAcpRuntimes>);
-    const { result } = renderHook(() => useRoundsRunner(), { wrapper });
-    await settle();
-    await advance(2_100);
-    await settle();
-    expect(result.current.agent).toBe('checking');
-    expect(lines().map((line) => line.roundId)).toEqual(['mark']);
-    await act(async () => signIn.resolve([READY_CLAUDE]));
-    await advance(60_000);
-    await settle();
-    expect(lines().map((line) => [line.roundId, line.outcome])).toEqual([['mark', 'held'], ['redraft', 'held'], ['r', 'reviewed']]);
-  });
-
   it('starts nothing that may ask the person’s own Claude Code but by Run now, and runs the others', async () => {
-    h.engine = 'talk';
+    h.roundTalk.mockImplementation(answersAtOnce);
     h.runtimes = [READY_CLAUDE];
     const review = at('r', { nextDueAt: '2026-09-28T02:00:00.000Z' });
     const mark = at('mark', { kind: 'consistency', onStale: 'mark' });
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [review, mark] }));
     for (const round of [review, mark]) allowHere(round);
-    h.session = scriptedSession([], []);
     const { result } = renderHook(() => useRoundsRunner(), { wrapper });
     await settle();
     await advance(120_000);
     await settle();
     expect(result.current.agent).toBe('ready');
-    expect(result.current.agentStarts).toBe('on-a-press');
     expect(lines().map((line) => line.roundId)).toEqual(['mark']);
     await act(async () => result.current.runNow('r'));
     await advance(60_000);
     await settle();
     expect(lines().map((line) => [line.roundId, line.outcome, line.trigger])).toContainEqual(['r', 'reviewed', 'manual']);
+    expect(h.roundTalk.mock.calls.map(([asked]) => asked)).toEqual([expect.objectContaining({ mayChange: 'nothing' })]);
   });
 
-  it('runs no recheck while the history cannot be read, and runs the due one once it can', async () => {
+  it('runs no recheck while the history cannot be read, and runs one once it can', async () => {
     const recheck = at('r', { kind: 'recheck', nextDueAt: '2026-09-28T02:00:00.000Z' });
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [recheck] }));
     const readLines = ledger().read.bind(ledger());
@@ -862,6 +795,8 @@ describe('the clock, the lock and the folder', () => {
     expect(result.current.rounds[0]!.nextDueAt).toBe(recheck.nextDueAt);
     isReadable = true;
     await advance(60_000);
+    act(() => result.current.runNow('r'));
+    await settle();
     expect(lines()).toMatchObject([{ roundId: 'r', kind: 'recheck' }]);
   });
 
@@ -957,7 +892,7 @@ describe('the clock, the lock and the folder', () => {
 
   it('does not run a round that was paused while it waited behind another pass', async () => {
     const first = at('a', { nextDueAt: '2026-09-28T08:00:00.000Z' });
-    const second = at('b', { nextDueAt: '2026-09-28T09:00:00.000Z' });
+    const second = at('b', { kind: 'consistency', onStale: 'mark', nextDueAt: '2026-09-28T09:10:01.000Z' });
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [first, second] }));
     h.runtimes = [READY_CLAUDE];
     allowHere(first);
@@ -965,6 +900,7 @@ describe('the clock, the lock and the folder', () => {
     const { result } = renderHook(() => useRoundsRunner(), { wrapper });
     await flush();
     await flush();
+    act(() => result.current.runNow('a'));
     await advance(2_100);
     expect(result.current.running?.roundId).toBe('a');
     await act(async () => {
@@ -974,8 +910,9 @@ describe('the clock, the lock and the folder', () => {
       await result.current.setEnabled('a', false);
     });
     await flush();
+    await advance(60_000);
     expect(result.current.running).toBeNull();
-    expect((h.session as Session).start).toHaveBeenCalledTimes(1);
+    expect(h.roundTalk).toHaveBeenCalledTimes(1);
     expect(lines().map((line) => [line.roundId, line.note])).toEqual([['a', 'stopped']]);
   });
 
@@ -1023,7 +960,7 @@ describe('the clock, the lock and the folder', () => {
       text: () => disk.ledger,
     };
     h.runtimes = [READY_CLAUDE];
-    h.session = scriptedSession([], []);
+    h.roundTalk.mockImplementation(answersAtOnce);
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown) => unhandled.push(reason);
     process.on('unhandledRejection', onUnhandled);
@@ -1108,35 +1045,26 @@ describe('the clock, the lock and the folder', () => {
     expect(result.current.unrecorded.get('c')).toMatchObject({ files: ['.ontology-atlas/rounds.json'] });
   });
 
-  it('names each write an ontology review was refused in the ledger, and lets it read', async () => {
+  it('names each write an ontology review was refused in the ledger, and none of its reads', async () => {
     const reviewRound = at('review', { nextDueAt: '2099-01-01T00:00:00.000Z' });
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [reviewRound] }));
     h.runtimes = [READY_CLAUDE];
     allowHere(reviewRound);
-    const writes = [
-      { filePath: '/vault/capabilities/checkout.md', toolName: 'Write', toolKind: 'edit', rawInput: {}, reviewKind: 'permission' },
-      { filePath: '/vault/wiki/checkout.md', toolName: 'Edit', toolKind: 'edit', rawInput: {}, reviewKind: 'permission' },
-      { filePath: null, toolName: 'mcp__atlas-vault__add_concept', toolKind: 'other', rawInput: {}, reviewKind: 'ontology-write' },
-      { filePath: null, toolName: 'Bash', toolKind: 'execute', rawInput: {}, reviewKind: 'permission' },
-    ];
-    const reads = [
-      { filePath: null, toolName: 'mcp__atlas-vault__list_concepts', toolKind: 'read', rawInput: {}, reviewKind: 'permission' },
-      { filePath: '/vault/capabilities/checkout.md', toolName: 'Read', toolKind: 'read', rawInput: {}, reviewKind: 'permission' },
-    ];
-    const decisions: Decision[] = [];
-    h.session = scriptedSession([...writes, ...reads], decisions);
+    const refused = (tool: string, ...files: string[]): RoundCall => ({ does: 'change', tool, files, became: 'refused' });
+    h.roundTalk.mockImplementation(async (asked, heard, signal) => {
+      heard.onCall(refused('Write', 'capabilities/checkout.md'));
+      heard.onCall(refused('Edit', 'wiki/checkout.md'));
+      heard.onCall(refused('mcp__atlas-vault__add_concept'));
+      heard.onCall(refused('Bash'));
+      heard.onCall({ does: 'read', tool: 'Read', files: ['capabilities/checkout.md'], became: 'done' });
+      return answersAtOnce(asked, heard, signal);
+    });
     const { result } = renderHook(() => useRoundsRunner(), { wrapper });
     await flush();
     await flush();
     act(() => result.current.runNow('review'));
-    await flush();
+    await settle();
     await advance(6_000);
-    // Lets the Rust program's verdict on the wiki write in without moving the faked clock.
-    await act(async () => {
-      while (h.turnsDecided < 1) await new Promise((resolve) => setImmediate(resolve));
-    });
-    await advance(6_000);
-    expect(decisions.slice(writes.length)).toEqual(['call mcp__atlas-vault__list_concepts', 'read capabilities/checkout.md']);
     expect(lines()[0]).toMatchObject({
       outcome: 'refused',
       written: [],
@@ -1212,7 +1140,7 @@ describe('the clock, the lock and the folder', () => {
     await flush();
     act(() => result.current.runNow('r'));
     await flush();
-    expect((h.session as Session).start).not.toHaveBeenCalled();
+    expect(h.roundTalk).not.toHaveBeenCalled();
     expect(readMachineApprovals().approves('round', '/vault', 'r', roundFingerprint(edited))).toBe(true);
     await act(async () => {
       gate.answer(true);
@@ -1244,7 +1172,7 @@ describe('the clock, the lock and the folder', () => {
       }
     });
     await advance(6_000);
-    expect((h.session as Session).start).not.toHaveBeenCalled();
+    expect(h.roundTalk).not.toHaveBeenCalled();
     expect(lines()[0]).toMatchObject({ roundId: 's', outcome: 'failed', note: 'stopped', agentTurns: 0 });
     h.files = {};
   });
@@ -1281,10 +1209,11 @@ describe('the clock, the lock and the folder', () => {
     const leftLedger = ledger();
     const { result, rerender } = renderHook(() => useRoundsRunner(), { wrapper });
     await settle();
-    await advance(2_100);
+    act(() => result.current.runNow('r'));
+    await settle();
     expect(result.current.running).toMatchObject({ roundId: 'r', phase: 'agent' });
     await switchFolder(rerender);
-    expect((h.session as Session).stop).toHaveBeenCalled();
+    expect(isStopped()).toBe(true);
     expect(writtenPasses(leftLedger.text()).map((line) => [line.roundId, line.note])).toEqual([['r', 'stopped']]);
     const left = (await leftStore.read()).state.rounds[0]!;
     expect(left.started).toBeUndefined();
@@ -1323,21 +1252,21 @@ describe('the clock, the lock and the folder', () => {
       });
       h.store = createRoundStore(file('rounds'));
       h.ledger = createRoundLedger(file('ledger'), async () => (steps > 0 ? ledgerThroughRust(files.ledger) : closed()));
-      const session = scriptedSession([], []);
-      const answer = session.send;
-      h.session = {
-        ...session,
-        send: vi.fn(async () => {
-          if (!step('agent asked')) return closed();
-          turns += 1;
-          return step('agent answered') ? answer() : closed();
-        }),
-      };
+      h.roundTalk.mockImplementation(async (...asked) => {
+        if (!step('agent asked')) return closed();
+        turns += 1;
+        return step('agent answered') ? answersAtOnce(...asked) : closed();
+      });
       const view = renderHook(() => useRoundsRunner(), { wrapper });
       return { view, turns: () => turns, last: () => last, isOver: () => steps > 0 };
     }
 
-    async function runDueRounds() {
+    async function pressRunNow({ result }: { result: { current: ReturnType<typeof useRoundsRunner> } }, id = 'daily') {
+      await settle();
+      act(() => result.current.runNow(id));
+      await untilOver();
+    }
+    async function untilOver() {
       await settle();
       await advance(2_100);
       await settle();
@@ -1356,17 +1285,17 @@ describe('the clock, the lock and the folder', () => {
         vi.setSystemTime(new Date('2026-09-28T09:10:00.000Z'));
         const files = holding(daily);
         const first = openAtlas(files, steps);
-        await runDueRounds();
+        await pressRunNow(first.view);
         isWhole = first.isOver();
         first.view.unmount();
         const second = openAtlas(files);
-        await runDueRounds();
+        await untilOver();
         table.push([first.last(), first.turns() + second.turns(), history(files)]);
         expect(JSON.parse(files.rounds!).rounds[0].started).toBeUndefined();
         second.view.unmount();
       }
       expect(table).toEqual([
-        ['nothing', 1, ['reviewed']],
+        ['nothing', 0, []],
         ['rounds written', 0, ['cut-short']],
         ['agent asked', 1, ['cut-short']],
         ['agent answered', 1, ['cut-short']],
@@ -1382,18 +1311,17 @@ describe('the clock, the lock and the folder', () => {
       const leftLedger = h.ledger;
       h.store = left;
       allowHere(review);
-      const session = h.session as Session;
-      const { rerender } = renderHook(() => useRoundsRunner(), { wrapper });
-      await runDueRounds();
-      expect(session.start).toHaveBeenCalledTimes(1);
+      const { result, rerender } = renderHook(() => useRoundsRunner(), { wrapper });
+      await pressRunNow({ result }, 'r');
+      expect(h.roundTalk).toHaveBeenCalledTimes(1);
       await switchFolder(rerender);
       h.store = left;
       h.ledger = leftLedger;
       h.vault = { ...h.vault, handle: noWiki };
       rerender();
-      await runDueRounds();
+      await untilOver();
       await advance(60_000);
-      expect(session.start).toHaveBeenCalledTimes(1);
+      expect(h.roundTalk).toHaveBeenCalledTimes(1);
       expect(lines().map((line) => line.note)).toEqual(['stopped']);
     });
 
@@ -1416,7 +1344,7 @@ describe('the clock, the lock and the folder', () => {
       await settle();
       expect(history(files)).toEqual([]);
       recovering.resolve(null);
-      await runDueRounds();
+      await untilOver();
       expect(history(files)).toEqual(['cut-short', 'reviewed']);
     });
 
@@ -1428,9 +1356,9 @@ describe('the clock, the lock and the folder', () => {
         },
       });
       const { result } = renderHook(() => useRoundsRunner(), { wrapper });
-      await runDueRounds();
+      await pressRunNow({ result });
       await advance(3 * 60_000);
-      expect((h.session as Session).start).not.toHaveBeenCalled();
+      expect(h.roundTalk).not.toHaveBeenCalled();
       expect(lines()).toMatchObject([{ outcome: 'failed', agentTurns: 0, summary: '.ontology-atlas/rounds.json was not saved, so no agent was asked' }]);
       expect(result.current.unrecorded.get('daily')).toMatchObject({ files: ['.ontology-atlas/rounds.json'] });
     });
@@ -1442,13 +1370,13 @@ describe('the clock, the lock and the folder', () => {
       h.store = createRoundStore({ read: async () => text, write: async (next) => { written.push(text = next); } });
       allowHere(check);
       renderHook(() => useRoundsRunner(), { wrapper });
-      await runDueRounds();
+      await untilOver();
       expect(lines().map((line) => line.outcome)).toEqual(['held']);
       expect(written.filter((state) => state.includes('"started"'))).toEqual([]);
     });
   });
 
-  it('stops an agent turn when its permission on this computer is taken back, and allows it no further tool', async () => {
+  it('stops an agent turn when its permission on this computer is taken back', async () => {
     const review = at('r', { nextDueAt: '2099-01-01T00:00:00.000Z' });
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [review] }));
     h.runtimes = [READY_CLAUDE];
@@ -1457,17 +1385,10 @@ describe('the clock, the lock and the folder', () => {
     await settle();
     act(() => result.current.runNow('r'));
     await settle();
-    const autoDecide = h.options!.autoDecide as (request: Record<string, unknown>) => Decision;
-    const read = { filePath: '/vault/capabilities/checkout.md', toolName: 'Read', toolKind: 'read', rawInput: {}, reviewKind: 'permission' };
-    expect(autoDecide(read)).toBe('read capabilities/checkout.md');
-    let afterwards: Decision = null;
-    act(() => {
-      forgetMachineApprovals({ folder: '/vault' });
-      afterwards = autoDecide(read);
-    });
-    expect(afterwards).toEqual({ reject: 'no-round' });
+    expect(isStopped()).toBe(false);
+    act(() => forgetMachineApprovals({ folder: '/vault' }));
     await settle();
-    expect((h.session as Session).stop).toHaveBeenCalled();
+    expect(isStopped()).toBe(true);
     expect(result.current.running).toBeNull();
     expect(lines().map((line) => [line.roundId, line.note])).toEqual([['r', 'stopped']]);
   });
@@ -1520,30 +1441,19 @@ describe('the clock, the lock and the folder', () => {
     workRuns.reset();
   });
 
-  it('counts a read that settles before the render that carries its event, once that render arrives', async () => {
+  it('shows each document the agent reads as it reads it', async () => {
     const gaps = at('o', { kind: 'ontology', nextDueAt: '2099-01-01T00:00:00.000Z' });
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [gaps] }));
     workRuns.reset();
-    const read = (id: string, path: string) => ({ kind: 'tool', id, toolKind: 'read', status: 'completed', rawInput: { file_path: `/vault/${path}` } });
-    const session = { status: 'ready', events: [] as unknown[], start: vi.fn(async () => {}), send: vi.fn(() => new Promise<void>(() => {})), cancel: vi.fn(), stop: vi.fn(async () => {}) };
-    h.session = session;
     h.runtimes = [READY_CLAUDE];
     allowHere(gaps);
-    const { result, rerender } = renderHook(() => useRoundsRunner(), { wrapper });
+    const { result } = renderHook(() => useRoundsRunner(), { wrapper });
     await flush();
     await flush();
     act(() => result.current.runNow('o'));
-    await flush();
-    await flush();
-    expect(session.send).toHaveBeenCalledTimes(1);
-
-    const settled = h.options!.onToolSettled as (toolCallId: string, status: string) => void;
-    settled('t1', 'completed');
-    settled('t2', 'completed');
-    h.session = { ...session, events: [read('t1', 'wiki/alpha.md')] };
-    rerender();
-    h.session = { ...session, events: [read('t1', 'wiki/alpha.md'), read('t2', 'wiki/beta.md')] };
-    rerender();
+    await settle();
+    const { onCall } = h.roundTalk.mock.calls[0]![1];
+    for (const path of ['wiki/alpha.md', 'wiki/beta.md']) onCall({ does: 'read', tool: 'Read', files: [path], became: 'done' });
     const entry = [...workRuns.read().runs.values()].findLast((candidate) => candidate.kind === 'scheduled');
     expect(entry?.run).toMatchObject({ roundId: 'o', checkedCount: 2, document: expect.stringContaining('beta') });
     workRuns.reset();

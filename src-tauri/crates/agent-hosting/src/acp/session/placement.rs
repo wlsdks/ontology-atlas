@@ -1,10 +1,14 @@
-use super::{AcpSessions, fix_scope};
-use std::ffi::OsStr;
-use std::path::{Component, Path, PathBuf, Prefix};
+use super::AcpSessions;
+use std::path::{Path, PathBuf};
 
-use turn_judge::{Placed, SECRET_FRAGMENTS, SECRET_WORDS};
+use turn_judge::Placed;
+use workarounds::fix_folders::inside_fix_roots;
+use workarounds::fix_folders::names::{
+    is_hidden_or_control, may_reach_another_computer, ordinary_name, resolve_for_comparison,
+    secret_word_in_file_name,
+};
 
-use granted_vault::GrantedVault;
+pub(super) use connected_code::harness_source::connected_code_folder;
 
 /// Judged by the absolute `toolCall.rawInput.file_path`, not the title, whose
 /// wording varies. No path means ask.
@@ -106,146 +110,6 @@ pub(crate) fn inside_code_folder(source_root: &Path, file_path: Option<&str>) ->
         && !secret_word_in_file_name(file_name)
 }
 
-/// `name` as a file system may open it, to compare with the names that always ask; None when that
-/// cannot be told, and the name asks. Windows opens `.claude.` and `.claude ` as `.claude`, and
-/// `.claude::$INDEX_ALLOCATION` or `.git:x` as that folder or a stream of it: the name is cut at
-/// `:` and loses trailing dots and spaces, and compares in ASCII lower case. A case-folding file
-/// system opens a name holding a letter that folds to ASCII as the ASCII one (APFS opens `.agentſ`
-/// as `.agents`), so such a name asks, as does a dot-name holding any character beyond ASCII.
-pub(super) fn comparable_name(name: &str) -> Option<String> {
-    if name.chars().any(folds_to_ascii) || (name.starts_with('.') && !name.is_ascii()) {
-        return None;
-    }
-    let opened = name.split(':').next().unwrap_or_default();
-    Some(opened.trim_end_matches(['.', ' ']).to_ascii_lowercase())
-}
-
-/// A letter case folding can turn into ASCII: `ſ` (s), the Kelvin sign (k), `ı` and `İ` (i), and
-/// the Latin ligatures `ﬀ` to `ﬆ`.
-fn folds_to_ascii(c: char) -> bool {
-    matches!(
-        c,
-        '\u{017F}' | '\u{212A}' | '\u{0130}' | '\u{0131}' | '\u{FB00}'..='\u{FB06}'
-    )
-}
-
-/// A name below the code folder the agent may read without a card. Dot folders such as `.github`
-/// pass; `.git`, Harness's secret names and the credential folders below do not, however the name
-/// spells them (`comparable_name`).
-pub(super) fn ordinary_name(name: &str) -> bool {
-    let Some(lower) = comparable_name(name) else {
-        return false;
-    };
-    !lower.ends_with(".git")
-        && !CREDENTIAL_NAMES.contains(&lower.as_str())
-        && !connected_code::harness_source::scope::is_denied_name(&lower)
-        && !SECRET_FRAGMENTS
-            .iter()
-            .any(|fragment| lower.contains(fragment))
-        && !name_match::names_a_secret_elsewhere(name)
-}
-
-/// Folders and files that hold registry, cloud, cluster, database or MCP logins, beyond Harness's
-/// own list.
-const CREDENTIAL_NAMES: &[&str] = &[
-    ".docker",
-    ".kube",
-    ".azure",
-    ".gcloud",
-    ".config",
-    ".hg",
-    ".svn",
-    ".envrc",
-    ".dev.vars",
-    ".yarnrc.yml",
-    ".terraformrc",
-    ".my.cnf",
-    ".mcp.json",
-];
-
-pub(super) fn is_hidden_or_control(c: char) -> bool {
-    c.is_control()
-        || matches!(c, '\u{00AD}' | '\u{061C}' | '\u{180E}' | '\u{200B}'..='\u{200F}'
-            | '\u{2028}'..='\u{202E}' | '\u{2060}'..='\u{206F}' | '\u{FEFF}')
-}
-
-/// A file (not folder) name holding one of these words, split at `.`, `-`, `_` and spaces:
-/// `prod.env`, `deploy_key`, `github-token.txt`. A folder such as `tokens/` may hold design tokens.
-pub(super) fn secret_word_in_file_name(name: &str) -> bool {
-    comparable_name(name).is_none_or(|lower| {
-        lower
-            .split(['.', '-', '_', ' '])
-            .any(|word| SECRET_WORDS.contains(&word))
-    })
-}
-
-/// Whether `path` may lead to a computer that none of `roots` is on: any Windows path that starts with
-/// neither a drive nor the share of a root's computer, as a device path (`\\.\UNC\…`) names a share too.
-/// Asked before the disk is: looking there signs the person in to a computer the agent named.
-pub(super) fn may_reach_another_computer<'a>(
-    path: &Path,
-    roots: impl IntoIterator<Item = &'a Path>,
-) -> bool {
-    let Some(Component::Prefix(prefix)) = path.components().next() else {
-        return false;
-    };
-    if matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)) {
-        return false;
-    }
-    share_host(path).is_none_or(|host| {
-        !roots
-            .into_iter()
-            .filter_map(share_host)
-            .any(|root| root.eq_ignore_ascii_case(host))
-    })
-}
-
-fn share_host(path: &Path) -> Option<&OsStr> {
-    let Some(Component::Prefix(prefix)) = path.components().next() else {
-        return None;
-    };
-    match prefix.kind() {
-        Prefix::UNC(host, _) | Prefix::VerbatimUNC(host, _) => Some(host),
-        _ => None,
-    }
-}
-
-/// Canonicalizes the deepest existing ancestor and re-appends the rest: a new file
-/// cannot be canonicalized (`/var` vs `/private/var`), yet an inside link pointing
-/// outside must resolve. None when an entry on the way is there but does not resolve: a link
-/// whose target is missing, at the end or in the middle, would be judged where it stands while a
-/// write through it lands where it leads, so the caller asks.
-///
-/// The names re-appended go through `PathBuf::push`, which below Windows's `\\?\` still splits at
-/// `/` and drops `.` and `..`: `\\?\D:\fix\docs/.git/config` is judged as `docs\.git\config`.
-///
-/// This judges the disk as it is at the question. A link put in place after it and before the
-/// agent's write still leads that write elsewhere; nothing here can see it.
-pub(super) fn resolve_for_comparison(path: &Path) -> Option<PathBuf> {
-    let mut rest: Vec<std::ffi::OsString> = Vec::new();
-    let mut cursor = path;
-    loop {
-        if let Ok(canonical) = confined_files::verbatim::canonicalize(cursor) {
-            let mut out = canonical;
-            for part in rest.iter().rev() {
-                out.push(part);
-            }
-            return Some(out);
-        }
-        if std::fs::symlink_metadata(cursor).is_ok() {
-            return None;
-        }
-        match (cursor.file_name(), cursor.parent()) {
-            (Some(name), Some(parent)) => {
-                rest.push(name.to_os_string());
-                cursor = parent;
-            }
-            // No canonicalizable ancestor: compare as is.
-            _ => return Some(path.to_path_buf()),
-        }
-    }
-}
-
 /// Never reimplemented on the screen: the looser copy would win, and only Rust can
 /// resolve links. The root is the one bound to the session at `acp_start`.
 pub(super) fn place_in_session(
@@ -258,7 +122,7 @@ pub(super) fn place_in_session(
     match sessions.fix_session(session_id) {
         Ok(Some(fix)) => {
             return match fix.roots(starts) {
-                Ok(roots) if fix_scope::inside_fix_roots(&roots, file_path) => Placed::FixWorktree,
+                Ok(roots) if inside_fix_roots(&roots, file_path) => Placed::FixWorktree,
                 _ => Placed::Elsewhere,
             };
         }
@@ -276,44 +140,6 @@ pub(super) fn place_in_session(
         Some(source_root) if inside_code_folder(&source_root, file_path) => Placed::CodeFolder,
         _ => Placed::Elsewhere,
     }
-}
-
-/// The code folder of the vault's one project binding, after every check a Harness read relies
-/// on (`authorized_source_root`); none when it binds more than one. Before any binding (a first map
-/// is still being drawn) it is the granted project a `<project>/atlas` vault sits in.
-pub(super) fn connected_code_folder(vault_root: &Path) -> Option<PathBuf> {
-    let vault = GrantedVault::named(&vault_root.to_string_lossy()).ok()?;
-    let projects = bound_projects(&vault);
-    match projects.as_slice() {
-        [] => granted_vault::project_root(&vault),
-        [project] => connected_code::harness_source::authorized_source_root(
-            &vault.to_string_lossy(),
-            project,
-        )
-        .ok(),
-        _ => None,
-    }
-}
-
-/// The distinct project slugs `.ontology-atlas/project-sources.json` binds; empty when it is absent
-/// or unreadable.
-fn bound_projects(vault: &GrantedVault) -> Vec<String> {
-    let Ok(text) = vault.read_text(Path::new(".ontology-atlas/project-sources.json")) else {
-        return Vec::new();
-    };
-    let Ok(data) = serde_json::from_str::<serde_json::Value>(&text) else {
-        return Vec::new();
-    };
-    let mut projects: Vec<String> = data
-        .get("bindings")
-        .and_then(serde_json::Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|binding| Some(binding.get("projectSlug")?.as_str()?.to_string()))
-        .collect();
-    projects.sort_unstable();
-    projects.dedup();
-    projects
 }
 
 pub(super) fn reads_inside_project(

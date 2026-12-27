@@ -24,6 +24,9 @@ Needs input), and the waiting count stays on its tile.
   by kind: stopped agents first, then questions, documents to decide and
   memory proposals, and how long ago the oldest decision began when no agent
   is stopped and a row's source says when it began.
+- On a page under 840px (the agent panel beside it) the item and its answers stay, and the title bar's
+  **Waiting** button brings the queue. Where the sentence has no room, a dot on that button says an
+  agent is stopped.
 - Nothing needs you now is said only after the documents, the Claude Code sessions and Harness have all
   been read. While one is still being read and no row waits, the page shows its reading mark; when one
   could not be read, a line names it and links to the screen that shows why.
@@ -80,11 +83,13 @@ Needs input), and the waiting count stays on its tile.
 - Nothing is sent while another Atlas agent works or waits in the folder, without a connected agent,
   when the question has left its document, or when the document cannot be read first; the page says
   which, and the words stay.
-- A sent answer runs in the conversation Review › Unverified docks, with no chat on this page. See the
-  conversation opens that dock on the answer's own conversation, though the folder has a later one; the
-  link is absent before the agent starts, and once Atlas talks to another tool in this folder. The item
-  shows the agent's last four steps and the time, with Cancel until the agent starts and Stop after;
-  the person may move on or leave. The question leaves the title bar's and the rail's counts at once.
+- A sent answer runs in the conversation Review › Unverified docks, never in the one the folder
+  chat shows beside this page: the chat keeps what it shows and waits until the answer is written. A
+  command the chat's agent left running holds the answer, named with its Stop. See the conversation
+  opens that dock on the answer's own conversation, though the folder has a later one;
+  the link is absent before the agent starts, and once Atlas talks to another tool in this folder. The
+  item shows the agent's last four steps and the time, with Cancel until the agent starts and Stop
+  after; the person may move on or leave. The question leaves the title bar's and the rail's counts at once.
   While that question, or the request its agent waits on, is open here, the page is that run's notice
   and the run card stays away; beside another item, or on another screen, the card stands.
 - Side by side, the answer and the agent's part keep one height through every stage and scroll inside
@@ -223,7 +228,8 @@ Needs input), and the waiting count stays on its tile.
   (`/changes?view=unverified&line=<slug>:<line>`, see [unknowns.md](unknowns.md)). The link is absent
   while any other agent of Atlas works or waits in the folder, because a dock opened there would end that
   turn; it returns when the work ends. A dock that holds another conversation moves to this one, and
-  keeps the words typed in its composer.
+  keeps the words typed in its composer. While the answer is written, another chat of the folder names Needs
+  you, where it was sent, and a request on the way still opens Review, whose dock holds the whole card.
 - An agent card in the Agents page's API-key panel publishes no wait, so it
   is not listed.
 - When no row's source says when it began (only documents' rows), the title

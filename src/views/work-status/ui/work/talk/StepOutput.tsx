@@ -10,6 +10,7 @@ import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import type { StepBody } from '../../../model/talk/talk-rows';
 import { AskedThing } from '../answer/AskedThing';
 import { FOCUS_CLASS } from '../work-classes';
+import { useMissingKeys } from './past-talk';
 import { CODE_CLASS } from './talk-classes';
 import type { TalkOf } from './use-agent-talk';
 
@@ -38,6 +39,7 @@ export function StepOutput({ of, id, body: { step, state, returned }, label }: {
   const [detail, setDetail] = useState<KeptDetail | 'gone' | null>(null);
   const [isWaitShown, setIsWaitShown] = useState(false);
   const keptWords = useKeptWords();
+  const missing = useMissingKeys();
   const t = useTranslations('workStatus.conversation');
   useEffect(() => {
     let isLeft = false;
@@ -63,7 +65,7 @@ export function StepOutput({ of, id, body: { step, state, returned }, label }: {
       {change === null ? null : <div tabIndex={0} role="region" aria-label={label} data-testid="talk-change" className={cn('atlas-scroll-quiet max-h-80 overflow-y-auto rounded-card bg-[color:var(--color-overlay-1)] px-[var(--card-pad)] py-2.5', FOCUS_CLASS)}><AskedThing what={change} /></div>}
       {output === null ? null : <pre tabIndex={0} aria-label={label} data-testid="talk-output" className={OUTPUT_CLASS}>{spelledOut(output.text.replace(/\n$/, ''))}</pre>}
       {kept ? <p data-testid="talk-output-kept" className={NOTE_CLASS}>{kept}</p> : null}
-      {isPartGone ? <p data-testid="talk-output-gone" className={NOTE_CLASS}>{t('earlier')}</p> : null}
+      {isPartGone ? <p data-testid="talk-output-gone" className={NOTE_CLASS}>{t(missing.earlier)}</p> : null}
     </div>
   );
 }

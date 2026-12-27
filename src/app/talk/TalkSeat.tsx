@@ -9,18 +9,22 @@ import { useTranslations } from "use-intl";
 import type { AgentDockHost } from "@/shared/ui/agent-dock/agent-connection-identity";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { subjectSuggestions, type AcpTurnActivity } from "@/features/acp-session";
-import { agentChatDoor, hasSameValues, useTalkRequestsGivenBack, type TalkDoors, type TalkOffer, type TalkRuntimes } from "@/widgets/acp-chat-panel";
+import { agentChatDoor, hasSameValues, useTalkRequestsGivenBack, type FolderTalk, type TalkDoors, type TalkOffer, type TalkRuntimes } from "@/widgets/acp-chat-panel";
+import { focusWhenDrawn } from "@/shared/lib/focus-intent/focus-when-drawn";
 import { deadline } from "@/shared/lib/scheduling/delays";
 import { createChatDraftStore } from "@/shared/lib/agent-chat/chat-drafts";
 import { directAnswererValue } from "@/shared/ui/agent-dock/answerer-picker";
 import { reportChatDraftPresence, type ChatDraftPresence } from "./chat-draft-presence";
 import { focusAnswererPicker } from "./answerer-focus";
+import { useFirstWords } from "./use-first-words";
 import { moruTold } from "./moru/moru-told";
 
 /** The name the app's own talk reports its turn under. */
 const APP_TALK = "map";
 /** The panel's way out, `--agent-panel-reflow-duration`, and a frame over it. */
 const DOCK_EXIT_MS = 280;
+const WAITS_IN_OPEN_DOCK = '[data-dock-frame="open"] [data-waits-for-person]';
+const BOX_IN_OPEN_DOCK = '[data-dock-frame="open"] [data-message-box] textarea:not(:disabled)';
 
 interface TalkSeatProps {
   offer: TalkOffer;
@@ -29,7 +33,7 @@ interface TalkSeatProps {
     TalkRuntimes,
     | "chatMounted"
     | "chatWidth"
-    | "startAcpSession"
+    | "startTalk"
     | "setChatMounted"
     | "agentOpeningRequest"
     | "setAgentOpeningRequest"
@@ -57,7 +61,7 @@ export const leavesWithScreen = (offer: TalkOffer) => offer.own !== null || offe
 export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnShow, host, visit }: TalkSeatProps) {
   const {
     folder, vault, insight, chosenConcept, chosenRelation, askPrefill, basis, asked, own,
-    usesRuntime, directAnswerers, codingAgentAnswerers, chooseAnswerer, answererFocus,
+    hasEntered, enter, entries, counts, usesRuntime, directAnswerers, codingAgentAnswerers, chooseAnswerer, answererFocus,
     returnedOnItsOwn, onHoverSlug, onSuggestionAction, mcpServers, tellTurn, onTurnStarted, reports,
   } = offer;
   const { acpDockFrameOpen, acpChatOpen } = doors;
@@ -66,6 +70,7 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
   });
   const t = useTranslations("topology.widgetError");
   const tWorkbench = useTranslations("analysisWorkbench");
+  const tTalk = useTranslations("acpChat.folderTalk");
   const sayNotSent=useSayNotSent();
   const [questionRefused,setQuestionRefused]=useState<string|null>(null);
   const vaultAgentPrefill = offer.prefill?.context && offer.prefill.context.vaultPath !== folder ? null : offer.prefill;
@@ -80,7 +85,7 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
     [codingAgentAnswerers, directAnswerers, chooseAnswerer],
   );
   const {
-    chatMounted, chatWidth, startAcpSession, setChatMounted, agentOpeningRequest,
+    chatMounted, chatWidth, startTalk, setChatMounted, agentOpeningRequest,
     setAgentOpeningRequest, acpRuntime, acpRuntimes, chooseAcpRuntime, setAcpPresentationVisible,
   } = runtimes;
   const tellOwnTurn = useCallback((activity: AcpTurnActivity | null) => tellTurn(APP_TALK, activity), [tellTurn]);
@@ -112,23 +117,40 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
   );
   const codeRead = readsCodeOf(offer);
   const keepsConversation = codeRead === null;
+  const words = useFirstWords(counts, selectedConcept?.label ?? null);
+  /** A request on its way and a conversation asked for by name need the agent as much as the person's own step in. */
+  const needsAgent = hasEntered || agentOpeningRequest !== null || own !== null || asked !== null || answererFocus?.dock === "runtime";
+  const folderTalk = useMemo<FolderTalk>(() => ({ isAsleep: !acpChatOpen && !needsAgent, enter, words }), [acpChatOpen, enter, needsAgent, words]);
+  const seatRef = useRef<HTMLDivElement | null>(null);
+  const enteredAt = useRef(entries);
+  useEffect(() => {
+    const isAnotherEntry = entries > enteredAt.current;
+    enteredAt.current = entries;
+    const seat = seatRef.current;
+    if (!isAnotherEntry || !seat) return undefined;
+    return focusWhenDrawn(seat, () => {
+      const target = seat.querySelector<HTMLElement>(WAITS_IN_OPEN_DOCK) ?? seat.querySelector<HTMLElement>(BOX_IN_OPEN_DOCK);
+      target?.focus({ preventScroll: true });
+      return target !== null && document.activeElement === target;
+    });
+  }, [entries]);
   // The session starts once the panel has come in, so its boot never interrupts the motion; where nothing moves it starts now.
   const dockFrameRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (!acpDockFrameOpen || acpChatOpen) return;
+    if (!acpDockFrameOpen || acpChatOpen || !needsAgent) return;
     const comingIn = dockFrameRef.current?.querySelector('[data-agent-dock-surface]')?.getAnimations?.()
       .find((animation) => animation.playState === 'running' && !('animationName' in animation));
     if (!comingIn) {
-      startAcpSession();
+      startTalk();
       return;
     }
-    const withdraw = deadline(startAcpSession, DOCK_SETTLE_FALLBACK_MS);
-    comingIn.addEventListener('finish', startAcpSession);
+    const withdraw = deadline(startTalk, DOCK_SETTLE_FALLBACK_MS);
+    comingIn.addEventListener('finish', startTalk);
     return () => {
       withdraw();
-      comingIn.removeEventListener('finish', startAcpSession);
+      comingIn.removeEventListener('finish', startTalk);
     };
-  }, [acpDockFrameOpen, acpChatOpen, startAcpSession]);
+  }, [acpDockFrameOpen, acpChatOpen, needsAgent, startTalk]);
 
   /*
    * A question a screen asked beside the talk keeps one conversation under a key of its own: it
@@ -199,6 +221,8 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
       offer.onSessionTold(told, folder, acpRuntime);
     }}
     dockHost={host}
+    folderTalk={questionKey ? null : folderTalk}
+    isInAppTalk
     {...(questionKey ? askReports : reports)}
     onMapIntent={offer.onMapIntent}
     onOntologyRelationPreviewChange={offer.onRelationPreview}
@@ -213,6 +237,7 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
 
   return (
     <div
+      ref={seatRef}
       data-app-talk=""
       // Behind another screen it is one of the conversations nobody sees, whatever it goes on with.
       data-kept-agent-parking={isOnShow ? undefined : ""}
@@ -258,6 +283,7 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
           takesFocusOnOpen={takesFocusOnOpen}
           putAway={offer.putAway}
           host={host}
+          folderTalk={{ words, hasEntered, enter, isLooking: offer.isLookingForAgent }}
           draftStore={draftStore}
         />
       </SilentSuspense>
@@ -312,9 +338,8 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
                 fold={host && { label: host.foldLabel, onFold: host.onFold }}
                 context={offer.captureContext}
                 capture={{ state: offer.captureState, setState: offer.setCaptureState }}
-                conversationLabel={own?.label ?? askedAbout?.title}
+                title={own?.label ?? askedAbout?.title ?? tTalk('title')}
                 contextLabel={chosenRelation ?? chosenConcept?.display ?? chosenConcept?.title ?? tWorkbench('wholeProject')}
-                contextKind={chosenRelation ? null : chosenConcept?.kind ?? null}
                 open={acpDockFrameOpen}
                 onClose={() => { own?.hide(); offer.close(); }}
                 conversation={acpRuntime && folder && own ? own.panel : acpRuntime && folder ? <>

@@ -27,8 +27,20 @@
   "othersSetApart": "Left out of Undo: {paths}{more, plural, =0 {} other { and # more}}. Changed during this request, but not while the agent was writing.",
   "othersMayBeInside": "The agent worked on this for a while. If you saved one of these files in another editor meanwhile, Undo takes that back too.",
   "cannotTell": {
-    "heading": "Atlas cannot tell who changed these",
-    "why": "They changed while the agent worked, by the agent or by something else. No other Undo touches them. Compare the two texts and decide for each.",
+    "heading": "{count, plural, =0 {No files left to check} one {# file to check before undoing} other {# files to check before undoing}}",
+    "why": {
+      "sinceACommand": "Changed while a command ran, or after it: by the command, by you or by another program.",
+      "overTheAgents": "The agent wrote these, and they were changed again after that: by a formatter, by you or by another program.",
+      "toolWithoutProof": "A tool of the agent changed these, or may have, and did not tell Atlas everything. The earlier text may hold words you saved.",
+      "notHeard": "Changed in a turn of which Atlas did not hear everything.",
+      "byAnEarlierAtlas": "Listed by an earlier version of Atlas, which noted no reason."
+    },
+    "all": "Put back all {count}…",
+    "allTakes": "All {count} files go back to their earlier text. What you wrote in them since then goes too, and cannot be brought back here.",
+    "allRemoves": "{count, plural, one {# of them did not exist before and is removed.} other {# of them did not exist before and are removed.}}",
+    "allConfirm": "Put back {count}",
+    "keep": "Keep as they are",
+    "showMore": "{count, plural, one {Show # more file} other {Show # more files}}",
     "legend": "− earlier text, + text now",
     "wasNoFile": "There was no such file before.",
     "isNoFile": "The file is gone now.",
@@ -56,10 +68,10 @@
   "refusedUnsaved": "Not undone: {paths}. The editor holds text you have not saved there, and Undo would lose it. Discard that text in the editor first to undo.",
   "refusedLaterWrite": "Not undone yet: {paths}. Changed again by a later write in this list; undo that one first.",
   "refusedLetterCase": "Not undone: {paths}. Only upper and lower case changed in the name, and this disk treats both names as one file. Rename it yourself to get the old name back.",
+  "outdated": "Not undone: {paths}{more, plural, =0 {} other { and # more}}. {count, plural, one {This file is} other {These files are}} as before your press, because the list had changed since you saw it. It is up to date now; look at the texts again.",
   "failed": "Undo stopped: {reason}. The files are as they were before you pressed it.",
   "stoppedPartway": "Undo stopped partway: {reason}. Writes below that still offer Undo are not fully back; press it to try again.",
   "unfinished": "An earlier undo did not finish, so only some files are back. Press Finish undo to put back the rest.",
-  "turnUnavailable": "This turn has no undo: {reason}. Each change it makes asks you first.",
   "applyUnavailable": "The last change has no undo: {reason}.",
   "reason": {
     "otherConversation": "another conversation is changing this folder right now",
@@ -73,7 +85,8 @@
     "fileNotWritten": "a file in the folder could not be written",
     "storeUnavailable": "the undo store in the app's data folder could not be written",
     "tooSlow": "copying the files took too long",
-    "noCopy": "no copy of the files could be made"
+    "noCopy": "no copy of the files could be made",
+    "outdated": "the list of changes is no longer the one you saw; look at it again"
   },
   "talkUnavailable": "This turn cannot be undone: {reason}."
 }

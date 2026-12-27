@@ -159,8 +159,8 @@ pub use vault_root::{
     ConfinedPath, MarkdownListing, SlugError, TOP_FILE_MAX_BYTES, VaultRoot, WritablePath,
 };
 pub use vault_sidecar::{
-    FileNames, Replaces, Revision, SIDECAR_IGNORE_TEXT, SidecarError, Stored, StoredTail, Unsafe,
-    VaultSidecar,
+    FileNames, Replaces, Revision, Rewritten, SIDECAR_IGNORE_TEXT, SidecarError, StoodThere,
+    Stored, StoredTail, Unsafe, VaultSidecar,
 };
 pub use vault_walk::{
     ListedName, VAULT_BUILD_OUTPUT_FOLDERS, VAULT_CACHE_DIR_TAG, VAULT_IMAGE_EXTENSIONS,

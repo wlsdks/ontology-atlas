@@ -4,7 +4,7 @@ import type { AcpPermissionRequest } from '../permissions/permission-request';
 import type { AcpSessionChoices } from '../session-choices/acp-session-choices';
 import { nextEventId, type AcpEvent, type AcpSessionStatus } from '../conversation/acp-events';
 import { withRequestLine } from '@/shared/lib/agent-request/request-line';
-import { investigationPermissionVerified, type InvestigationSendGuard } from '../investigation/guard';
+import type { InvestigationSendGuard } from '../investigation/guard';
 import type { ReportedPlan } from '../investigation/reported-plan';
 import { unavailableTaskBaseline, type TaskBaselineCaptureResult } from '../tauri-task-baseline';
 import type { AcpTurnCompletion, AcpTurnStart, ActiveTurn, PastTurn } from './acp-turn';
@@ -19,7 +19,14 @@ export interface TurnClient {
 }
 
 /** The request did not reach the agent, and whoever wrote it has its words again. A message says why, in the panel. */
-export class NotSent extends Error {}
+export class NotSent extends Error {
+  readonly why: 'not_sent' | 'not_started';
+
+  constructor(message = '', why: 'not_sent' | 'not_started' = 'not_sent') {
+    super(message);
+    this.why = why;
+  }
+}
 
 export interface TurnSendSession {
   runtimeId: string;
@@ -66,7 +73,7 @@ export interface TurnSendSession {
   /** The error of a request that was not sent because `holdAskingMode` failed. */
   modeFailure: () => string;
   /** Whether each write of an investigation asks the person, where the agent's own mode does not say so. */
-  investigationHolds?: () => boolean;
+  investigationHolds: () => boolean;
   /** The request is about to go to the agent. */
   onPrompted: () => void;
   /** Resolves once the agent says that it rests; at once where it says nothing of its work. */
@@ -196,9 +203,6 @@ export async function sendTurn(
     disposedRef,
     changingModeRef,
     openAsksRef,
-    choicesRef,
-    sessionConsentRef,
-    gateOffRef,
     turnReadOnlyRef,
     turnOutlivesScreenRef,
     currentTurnScopeRef,
@@ -225,7 +229,7 @@ export async function sendTurn(
   if (!client || !sessionId || !text.trim() || activeTurnRef.current) return false;
   const permissionCurrent = () => !guard || (
     guard.runtimeId === runtimeId && changingModeRef.current === 0 && openAsksRef.current === 0
-    && (session.investigationHolds?.() ?? investigationPermissionVerified(runtimeId, choicesRef.current, sessionConsentRef.current, gateOffRef.current))
+    && session.investigationHolds()
   );
   if (guard && (statusRef.current !== 'ready' || !permissionCurrent())) return false;
   if (take?.() === false) return false;
@@ -303,10 +307,16 @@ export async function sendTurn(
       setStatusTracked('ready');
     }
   } catch (error) {
-    if (generationRef.current !== generation || statusRef.current === 'exited') return true;
-    if (error instanceof NotSent) {
-      finishTurn('cancelled', 'not_sent');
+    const isLeft = generationRef.current !== generation || statusRef.current === 'exited';
+    if (isLeft && error instanceof NotSent) {
       session.takeBackRequest?.(userEventId);
+      return false;
+    }
+    if (isLeft) return true;
+    if (error instanceof NotSent) {
+      finishTurn('cancelled', error.why);
+      // Above an error, the row of a request whose words nobody else keeps is what names it.
+      if (take || !error.message) session.takeBackRequest?.(userEventId);
       setLastTurnUpdateAt(null);
       if (error.message) failTurn(error.message);
       setStatusTracked(error.message ? 'error' : 'ready');

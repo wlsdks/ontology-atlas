@@ -51,7 +51,6 @@ import { compileTurnBegan, compileTurnEnded } from "../../lib/compile/use-compil
 import { libraryCompileBlockedReason, libraryTransferSentence } from "../../lib/compile/compile-availability";
 import type { useLibraryAgent } from "../../lib/agent/use-library-agent";
 import type { useAnswerRefresh } from "../../lib/questions/use-answer-refresh";
-import { libraryAutoDecision } from "../../lib/turns/library-auto-decision";
 import { writesOutsideTheWiki, type NamedWrite } from "../../lib/turns/wiki-write";
 import { readLiveLibraryFolder } from "../../lib/turns/library-folder-mirror";
 import { writingDoor } from "../../lib/turns/writing-door";
@@ -72,7 +71,7 @@ import {
 import { useKeptDeskState } from "./kept-desk-state";
 import { checkReportCitations } from "./report-citations";
 import { turnToolEvents } from "./turn-tool-events";
-import { usePageWriteCheck } from "./use-page-write-check";
+import { pagesWrittenIn, type WrittenPages } from "./written-pages";
 import type { useLibraryWorkActivity } from "./use-library-work-activity";
 import { checkOwner, wikiCheckOutcome } from "./wiki-check-outcome";
 import {
@@ -146,6 +145,7 @@ export function useLibraryTurns({
   const pageShownRef = useRef(true);
   const isScreenOnShow = useIsScreenOnShow();
   const [lastAnswer, setLastAnswer, readLastAnswer] = useKeptDeskState<RetainedLibraryAnswer | null>(workVaultScope, 'answer', null);
+  const [writtenPages, setWrittenPages] = useKeptDeskState<WrittenPages | null>(workVaultScope, 'written', null);
   const [deskReport, setDeskReport, readDeskReport] = useKeptDeskState<DeskReportOfTurn | null>(workVaultScope, 'report', null);
   // A report comes back with the desk it stands on. A typed answer stands in its conversation, which
   // closes with the screen, so the offer to file it goes too.
@@ -180,9 +180,6 @@ export function useLibraryTurns({
   const [filingAnswer, setFilingAnswer] = useState<RetainedLibraryAnswer | null>(null);
   const [fileAnswerNote, setFileAnswerNote] = useState<string | null>(null);
   const consumedOpeningNonceRef = useRef<number | null>(null);
-  // A new document or source list judges the shown write again.
-  const judgedFolder = useMemo(() => ({ docs, sources: model.sources }), [docs, model.sources]);
-  const judgeWrite = usePageWriteCheck(nativeVaultRootPath, judgedFolder);
   const pendingFixRef = useRef<readonly LintFinding[]>([]);
   const handleFix = useCallback(
     (findings: readonly LintFinding[]) => {
@@ -365,19 +362,6 @@ export function useLibraryTurns({
     return release;
   }, [setCompileRunning, setTurnRunning, workVaultScope]);
 
-  // Read at each request, not from this render: a turn that outlives the page keeps this callback.
-  const autoDecide = useCallback(
-    async (request: { filePath: string | null; statedPaths?: readonly string[]; rawInput: Record<string, unknown>; toolKind: string | null; toolName: string | null; reviewKind?: string }) => {
-      if (!nativeVaultRootPath) return null;
-      // A turn that only answers was asked for no edit, and a saved answer is always reviewed apart.
-      // Atlas's own write tools come without the kind `edit`.
-      if (turnAsksEachWrite()) {
-        return request.toolKind === 'edit' || request.reviewKind === 'ontology-write' ? { ask: true as const } : null;
-      }
-      return libraryAutoDecision(request, nativeVaultRootPath, readLiveLibraryFolder);
-    },
-    [nativeVaultRootPath, turnAsksEachWrite],
-  );
   const isOutsidePlace = useCallback(
     (request: NamedWrite) => nativeVaultRootPath !== null && writesOutsideTheWiki(request, nativeVaultRootPath),
     [nativeVaultRootPath],
@@ -392,7 +376,7 @@ export function useLibraryTurns({
     latestDocsRef.current = docs;
   }, [docs]);
   const handleTurnStarted = useCallback(
-    (start: { text: string; startedAt: string; runtimeId: string; vaultRoot: string | null }) => {
+    (start: { text: string; startedAt: string; runtimeId: string; vaultRoot: string | null; sessionId: string }) => {
       if (!handle) return null;
       const generation = ++answerGenerationRef.current;
       const opening = matchLibraryOpeningRequest(start.text, agent.openingRequest, consumedOpeningNonceRef.current);
@@ -425,6 +409,7 @@ export function useLibraryTurns({
         if (kind === 'ask') asked = { question: start.text.trim(), askedOn: selectionAtStart?.kind === 'wiki' ? selectionAtStart.slug : null };
       }
       setLastAnswer(null);
+      setWrittenPages(null);
       setDeskReport(null);
       setFileAnswerNote(null);
       const currentDocs = () => {
@@ -467,8 +452,13 @@ export function useLibraryTurns({
         if (checkRunId !== null) workRuns.finish(checkRunId, wikiCheckOutcome(completion), Date.now());
         if (turnRunId !== null && start.vaultRoot) {
           workRuns.finishTurn(turnRunId, { outcome: completion.outcome, events: turnToolEvents(completion), vaultRoot: start.vaultRoot }, Date.now());
+          // Its card tells of a turn that began.
+          if (completion.stopReason === "not_started") workRuns.closeRun(`turn:${turnRunId}`);
         }
         endLibraryTurn(workVaultScope, generation);
+        if (start.vaultRoot) {
+          setWrittenPages({ conversation: start.sessionId, paths: pagesWrittenIn(completion, start.vaultRoot), before: new Set(before.keys()) });
+        }
         if (kind === "compile") compileTurnEnded(workVaultScope, { how: completion.outcome, stopReason: completion.stopReason });
         const page = libraryPageOf(workVaultScope, pageRef.current!);
         if (generation !== page.generation.current) return;
@@ -536,7 +526,7 @@ export function useLibraryTurns({
         }
       };
     },
-    [agent.openingRequest, agent.runtime, captureAnswerRefresh, currentDeskListingVersion, handle, latestSelectedRef, receiveAnswerRefresh, setCompileRunning, setDeskReport, setLastAnswer, setTurnRunning, workVaultScope],
+    [agent.openingRequest, agent.runtime, captureAnswerRefresh, currentDeskListingVersion, handle, latestSelectedRef, receiveAnswerRefresh, setCompileRunning, setDeskReport, setLastAnswer, setTurnRunning, setWrittenPages, workVaultScope],
   );
 
   const hasOntology = useMemo(
@@ -600,12 +590,12 @@ export function useLibraryTurns({
 
   return {
     writeMode, pendingAskRef, retryAskRef, activeReadOnlyTurnRef, turnReadOnly, turnAsksEachWrite, isOutsidePlace, turnOutlivesScreen, checkRun,
-    checkFolder: workVaultScope, lastAnswer,
+    checkFolder: workVaultScope, lastAnswer, writtenPages,
     deskReport, deskWorkRequest, setDeskWorkRequest, deskWorkActivity,
     reportEpochRef, invalidateDeskReport,
     filingAnswer, setFilingAnswer, fileAnswerNote,
-    setFileAnswerNote, consumedOpeningNonceRef, judgeWrite, pendingFixRef, fixedKeys,
-    handleFix, handleNewPage, handleFileAnswer, handleFileReport, autoDecide, pageBodyRef,
+    setFileAnswerNote, consumedOpeningNonceRef, pendingFixRef, fixedKeys,
+    handleFix, handleNewPage, handleFileAnswer, handleFileReport, pageBodyRef,
     candidates, findings, openFindings, openCandidates, reportHeadings,
     reportDoorCount, latestDocsRef, handleTurnStarted, hasOntology, handlePropose, handleLint,
     compileBlocked, compileTransfer, agentOnlyReason: agentOnlyReason(agent.route, t),

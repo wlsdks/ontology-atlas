@@ -38,7 +38,8 @@ for (const [width, context] of WIDTHS) {
         break;
       }
       const row = document.querySelector<HTMLElement>("[data-page-header-row]")!;
-      const barRight = row.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(row).paddingRight);
+      // Its gutters are equal; the one at the end is wider only for Moru, who stands on the bar and not on the body.
+      const barRight = row.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(row).paddingLeft);
       const body = document.querySelector('[data-testid="atlas-git-workbench"]')!.getBoundingClientRect();
       const rail = document.querySelector('[data-testid="app-nav-rail"]')!.getBoundingClientRect();
       return { folderX, barRight, left: body.left, right: body.right, leftMargin: body.left - rail.right, rightMargin: innerWidth - body.right };

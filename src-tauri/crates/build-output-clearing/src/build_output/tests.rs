@@ -976,9 +976,25 @@ fn it_clears_under_the_amount_alone() {
     assert_eq!(desk.at_rest(false)["lastClear"]["isByRule"], true);
     let gained = || desk.ask("build_output_rule_news", &json!({})).unwrap()["gainedBytes"].clone();
     assert_eq!(gained(), ending["gainedBytes"]);
+    let alone = desk.build_output.cleared_alone().unwrap();
+    assert_eq!(json!(alone.gained_bytes), ending["gainedBytes"]);
     desk.clear("whole-profile");
+    assert_eq!(desk.build_output.cleared_alone(), Some(alone), "nor told");
     assert_eq!(desk.at_rest(false)["lastClear"]["isByRule"], false);
     assert_eq!(gained(), ending["gainedBytes"], "a press is no news");
+}
+
+#[test]
+fn clears_that_follow_each_other_within_an_hour_are_told_as_one() {
+    let cleared = |minutes: i64, gigabytes: u64| super::ClearedAlone {
+        gained_bytes: atlas_contract::ByteSize::of(gigabytes * 1_000_000_000),
+        ended_at: atlas_contract::Moment::at_epoch_ms(minutes * 60_000).unwrap(),
+    };
+    let first = cleared(100, 5).after(None);
+    assert_eq!(first, cleared(100, 5));
+    let second = cleared(159, 7).after(Some(first));
+    assert_eq!(second, cleared(159, 12), "with the time of the last");
+    assert_eq!(cleared(219, 3).after(Some(second)), cleared(219, 3));
 }
 
 #[test]

@@ -1,6 +1,7 @@
 //! What the panel says, in every language of the app. How long something lasts is a [`Length`], which the
 //! panel works out anew each minute.
 
+pub(super) mod asked;
 #[cfg(test)]
 mod tests;
 
@@ -55,7 +56,7 @@ impl Length {
     }
 }
 
-/// For how long somebody waits, as far as Atlas saw it.
+/// For how long somebody waits, works or is idle, as far as Atlas saw it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Waited {
     /// Since before Atlas first looked.
@@ -104,7 +105,14 @@ pub(super) enum Said<'a> {
     AndProjects(&'a str, usize),
     /// These names of worktrees, and so many more sessions.
     AndSessions(&'a str, usize),
-    Age(Length),
+    Age(Waited),
+    /// Atlas did it by its rule, and nobody pressed.
+    ClearedBuildCache,
+    /// How many whole GB the free space grew by.
+    Freed(u64),
+    /// None under a minute.
+    Ago(Option<Length>),
+    OpensResources,
 }
 
 impl Said<'_> {
@@ -357,10 +365,40 @@ impl Said<'_> {
                 format!("{names} ほか{more}件"),
                 format!("{names}，另有 {more} 个"),
             ],
-            Self::Age(length) => {
+            Self::Age(Waited::Unseen) => same(["earlier", "전부터", "以前から", "更早"]),
+            Self::Age(Waited::JustNow) => same(["just now", "방금", "たった今", "刚刚"]),
+            Self::Age(Waited::For(length)) => {
                 let [en, ko, ja, zh] = length.words();
                 [en, format!("{ko}째"), ja, zh]
             }
+            Self::ClearedBuildCache => same([
+                "Atlas cleared build cache",
+                "Atlas가 빌드 캐시를 비웠어요",
+                "Atlasがビルドキャッシュを削除",
+                "Atlas 清除了构建缓存",
+            ]),
+            Self::Freed(size) => [
+                format!("{size} GB freed"),
+                format!("{size} GB 확보"),
+                format!("{size} GB確保"),
+                format!("腾出 {size} GB"),
+            ],
+            Self::Ago(None) => Self::Age(Waited::JustNow).words(),
+            Self::Ago(Some(length)) => {
+                let [en, ko, ja, zh] = length.words();
+                [
+                    format!("{en} ago"),
+                    format!("{ko} 전"),
+                    format!("{ja}前"),
+                    format!("{zh}前"),
+                ]
+            }
+            Self::OpensResources => same([
+                "Opens Resources in Work",
+                "작업 화면의 리소스를 열어요",
+                "作業画面のリソースを開く",
+                "在工作页面中打开资源",
+            ]),
         }
     }
 }

@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::content_store::content_hash;
 use crate::cut_short_turn::CutShortTurn;
+use crate::told_turn::WhyCannotTell;
 use crate::vault_scan::{VaultScan, below_any};
 
 const DOUBT_HEX: usize = 16;
@@ -39,6 +40,9 @@ pub(crate) struct WriteGroup {
     /// The agent was at work long enough that a save another program made meanwhile may be in here.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) may_hold_others: bool,
+    /// Of a doubt alone. One that an earlier build recorded says nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) why: Option<WhyCannotTell>,
     pub(crate) files: Vec<GroupFile>,
 }
 
@@ -53,6 +57,10 @@ impl WriteGroup {
     /// An undo of this group began and did not finish.
     pub(crate) fn is_half_undone(&self) -> bool {
         self.undo_began_at_ms.is_some() && self.undone_at_ms.is_none()
+    }
+
+    fn stands_in(&self, turn: u32) -> bool {
+        self.turn == turn && self.undone_at_ms.is_none() && self.undo_began_at_ms.is_none()
     }
 }
 
@@ -187,28 +195,87 @@ impl ConversationRecord {
             .any(|group| group.files.iter().any(|file| file.path == path))
     }
 
-    /// Goes on from what stands of the same file, so that the person sees one change and not its steps.
-    pub(crate) fn note_cannot_tell(&mut self, turn: u32, file: GroupFile, now_ms: i64) {
+    /// As a look found it. The text it replaced was found by a look too, so it may be somebody's, and it is told by
+    /// itself: joined to the change before it, that text would stand in no list.
+    pub(crate) fn note_cannot_tell(
+        &mut self,
+        turn: u32,
+        file: GroupFile,
+        why: WhyCannotTell,
+        now_ms: i64,
+    ) {
+        let takes_back = |known: &GroupFile| {
+            known.path == file.path && known.before == file.after && known.after == file.before
+        };
+        let mut is_taken_back = false;
+        // What a command changes back and forth is told once at most.
+        self.cannot_tell.retain(|doubt| {
+            let mut files = doubt.files.iter().filter(|_| doubt.stands_in(turn));
+            let is_it_taken_back = files.clone().any(takes_back);
+            is_taken_back |= is_it_taken_back;
+            let is_told_already = files.any(|known| {
+                known.path == file.path && known.before == file.before && known.after == file.after
+            });
+            !(is_it_taken_back || is_told_already)
+        });
+        // A file that came and went leaves nothing to decide on.
+        let is_gone_again = is_taken_back && file.after.is_none();
+        if !is_gone_again || why == WhyCannotTell::OverTheAgents {
+            self.note_not_told_yet(turn, file, why, now_ms);
+        }
+    }
+
+    /// As the person pressed undo on what stood before it, so what they see is one change back to that.
+    pub(crate) fn note_in_the_way(
+        &mut self,
+        turn: u32,
+        file: GroupFile,
+        why: WhyCannotTell,
+        now_ms: i64,
+    ) {
         let goes_on = |standing: &WriteGroup| {
-            standing.turn == turn
-                && standing.undone_at_ms.is_none()
-                && !standing.is_half_undone()
+            standing.stands_in(turn)
                 && (standing.files.iter())
                     .any(|known| known.path == file.path && known.after == file.before)
         };
         let earlier = self.cannot_tell.iter().rposition(goes_on);
         let earlier = earlier.map(|place| self.cannot_tell.remove(place));
         let earlier = earlier.map_or_default(|standing| standing.files);
-        for file in joined(&earlier, vec![file]) {
-            self.cannot_tell.push(WriteGroup {
-                id: id_of_a_doubt(turn, &file),
-                turn,
-                closed_at_ms: now_ms,
-                undone_at_ms: None,
-                undo_began_at_ms: None,
-                may_hold_others: false,
-                files: vec![file],
-            });
+        let path = file.path.clone();
+        let one_change = joined(&earlier, vec![file]);
+        if one_change.is_empty() {
+            // The text of before is back, and what stood in between is gone, whoever wrote it.
+            self.note_changed_by_others(turn, BTreeSet::from([path]));
+        }
+        for file in one_change {
+            self.note_not_told_yet(turn, file, why, now_ms);
+        }
+    }
+
+    /// A doubt by itself, which [`Self::withdraw_doubt`] takes out again by [`id_of_a_doubt`].
+    pub(crate) fn note_not_told_yet(
+        &mut self,
+        turn: u32,
+        file: GroupFile,
+        why: WhyCannotTell,
+        now_ms: i64,
+    ) {
+        self.cannot_tell.push(WriteGroup {
+            id: id_of_a_doubt(turn, &file),
+            turn,
+            closed_at_ms: now_ms,
+            undone_at_ms: None,
+            undo_began_at_ms: None,
+            may_hold_others: false,
+            why: Some(why),
+            files: vec![file],
+        });
+    }
+
+    pub(crate) fn withdraw_doubt(&mut self, id: &str) {
+        let last = self.cannot_tell.iter().rposition(|doubt| doubt.id == id);
+        if let Some(place) = last {
+            self.cannot_tell.remove(place);
         }
     }
 
@@ -236,51 +303,16 @@ impl ConversationRecord {
             group.may_hold_others |= may_hold_others;
             return;
         }
-        self.insert(self.groups.len(), turn, files, may_hold_others, now_ms);
-    }
-
-    /// Adds `files`, found after the group `behind` and only now known to be the agent's, as a group of
-    /// their own in that place. Returns its id.
-    pub(crate) fn record_behind(
-        &mut self,
-        behind: Option<&str>,
-        turn: u32,
-        files: Vec<GroupFile>,
-        may_hold_others: bool,
-        now_ms: i64,
-    ) -> String {
-        let place = self
-            .groups
-            .iter()
-            .position(|group| Some(group.id.as_str()) == behind);
-        let place = place.map_or(0, |place| place + 1);
-        self.insert(place, turn, files, may_hold_others, now_ms)
-    }
-
-    fn insert(
-        &mut self,
-        place: usize,
-        turn: u32,
-        files: Vec<GroupFile>,
-        may_hold_others: bool,
-        now_ms: i64,
-    ) -> String {
-        let id = format!("{turn}-{}", self.groups.len() + 1);
-        let group = WriteGroup {
-            id: id.clone(),
+        self.groups.push(WriteGroup {
+            id: format!("{turn}-{}", self.groups.len() + 1),
             turn,
             closed_at_ms: now_ms,
             undone_at_ms: None,
             undo_began_at_ms: None,
             may_hold_others,
+            why: None,
             files,
-        };
-        self.groups.insert(place, group);
-        id
-    }
-
-    pub(crate) fn last_group(&self) -> Option<String> {
-        self.groups.last().map(|group| group.id.clone())
+        });
     }
 
     /// Drops what every other turn recorded. Answers whether anything is left.
@@ -306,7 +338,7 @@ impl ConversationRecord {
 }
 
 /// It names the two texts, so a press that saw others finds nothing.
-fn id_of_a_doubt(turn: u32, file: &GroupFile) -> String {
+pub(crate) fn id_of_a_doubt(turn: u32, file: &GroupFile) -> String {
     let side = |hash: &Option<String>| hash.clone().unwrap_or_default();
     let (before, after) = (side(&file.before), side(&file.after));
     let named = format!("{}\n{before}\n{after}", file.path);

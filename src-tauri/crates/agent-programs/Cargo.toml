@@ -15,14 +15,32 @@ stands_on = ["name-match", "turn-judge", "wiki-pages"]
 [lib]
 doctest = false
 
+[features]
+# The stand-in for a program, for the tests of another crate.
+test-hooks = []
+
 [dependencies]
+# What a terminal asks of a program, and the words in which its conversation is told.
+agent-talk = { path = "../agent-talk" }
+atlas-contract = { path = "../atlas-contract" }
+# Claude Code names its folder in composed letters, where the person's may be decomposed; already in
+# the graph.
+icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+serde = { version = "1", features = ["derive"] }
 # The words that name a secret in other languages, as patterns.
 name-match = { path = "../name-match" }
+# What an option may not show is told as wherever else a secret is masked; already in the graph.
+secret-text = { path = "../secret-text" }
 serde_json = "1.0.157"
 # The words in which a call of a conversation is judged, whichever program makes it.
 turn-judge = { path = "../turn-judge" }
 # The text an edit leaves, as the check of a wiki page works it out.
 wiki-pages = { path = "../wiki-pages" }
+
+[dev-dependencies]
+tempfile = "3"
+# Reads back what Codex is handed, as its own reader would.
+toml = "1.2.3"
 
 [lints]
 workspace = true

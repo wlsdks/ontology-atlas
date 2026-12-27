@@ -47,6 +47,9 @@ pub(crate) enum TalkSent {
     TypedOnly,
     /// This message was given before.
     Known,
+    /// Nothing was typed and nothing is told of it. The agent rests, and is held to another limit from its next
+    /// start on: `talk_open` goes on with the conversation, with this message and its limit.
+    NeedsNewStart,
     /// It may stand in the input line of the terminal.
     NotEntered {
         why: WhyNotEntered,
@@ -68,6 +71,8 @@ pub(crate) enum TalkSendFailure {
     HalfTyped,
     JustTyped,
     Busy,
+    /// Its limit needs a new start of the agent, which would cut off the turn that runs.
+    OtherLimitInTurn,
 }
 
 #[lists_codes]
@@ -86,6 +91,7 @@ impl FailureCode for TalkSendFailure {
             Self::HalfTyped => "talk-send-half-typed",
             Self::JustTyped => "talk-send-just-typed",
             Self::Busy => "talk-send-busy",
+            Self::OtherLimitInTurn => "talk-send-other-limit-in-turn",
         }
     }
 
@@ -100,7 +106,8 @@ impl FailureCode for TalkSendFailure {
             | Self::LineNotFound
             | Self::HalfTyped
             | Self::JustTyped
-            | Self::Busy => FailureClass::Changed,
+            | Self::Busy
+            | Self::OtherLimitInTurn => FailureClass::Changed,
         }
     }
 }
@@ -117,6 +124,7 @@ impl TalkSendFailure {
             NotTyped::HalfTyped => Self::HalfTyped,
             NotTyped::JustTyped => Self::JustTyped,
             NotTyped::Busy => Self::Busy,
+            NotTyped::OtherLimitInTurn => Self::OtherLimitInTurn,
         }
     }
 }
@@ -205,6 +213,7 @@ impl Performs<TalkSend> for Reads {
             Ok(Sent::Entered) => Became::Done(TalkSent::Entered),
             Ok(Sent::TypedOnly) => Became::Done(TalkSent::TypedOnly),
             Ok(Sent::Known) => Became::Done(TalkSent::Known),
+            Ok(Sent::NeedsNewStart) => Became::Done(TalkSent::NeedsNewStart),
             Ok(Sent::NotEntered(why)) => Became::Done(TalkSent::NotEntered { why }),
             Err(why) => Became::NotDone(TalkSendFailure::of_not_typed(why)),
         }
@@ -215,6 +224,7 @@ impl Performs<TalkSend> for Reads {
             TalkSent::Entered => "done",
             TalkSent::TypedOnly => "typed",
             TalkSent::Known => "known",
+            TalkSent::NeedsNewStart => "needs-new-start",
             TalkSent::NotEntered { .. } => "not-entered",
         }
     }

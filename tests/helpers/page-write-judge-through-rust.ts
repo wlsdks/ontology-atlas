@@ -1,5 +1,5 @@
-import type { PageWriteRequest, PageWriteVerdict } from '@/features/library';
-import type { HeldPageView } from '@/features/library/lib/wiki/wiki-judgement-protocol';
+import type { PageWriteRequest } from '@/features/library';
+import type { HeldPageView, PageWriteVerdict } from '@/features/library/lib/wiki/wiki-judgement-protocol';
 
 import { askServeProgram } from '../../scripts/design/look/source-text-program.mjs';
 

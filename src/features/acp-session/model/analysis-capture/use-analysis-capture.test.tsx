@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { AcpTurnStart } from '../use-acp-session';
+import type { AcpTurnStart } from '../turns/acp-turn';
 import { ANALYSIS_FINDINGS_INSTRUCTION, type AnalysisCaptureContext } from './analysis-capture';
 import { useAnalysisCapture } from './use-analysis-capture';
 

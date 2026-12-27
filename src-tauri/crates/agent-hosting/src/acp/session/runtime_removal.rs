@@ -6,15 +6,10 @@ use super::AcpSessions;
 use super::ending::Ending;
 use super::registry::{APP_QUITS, ProgramOfStart, Registry, StartingChat, Takes};
 use agent_setup::agent_process::terminate_tree;
+use agent_setup::install::clearing::{BusyChat, Chats, HeldChats};
 use machine_calls::process_key::ProcessKey;
 use std::path::PathBuf;
 use std::sync::{MutexGuard, PoisonError};
-
-/// The folder of a conversation Remove would cut off.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) struct BusyChat {
-    pub folder: PathBuf,
-}
 
 /// A start asked for, until its session is registered or it failed.
 #[must_use]
@@ -62,22 +57,32 @@ impl Drop for RuntimeOnHold<'_> {
     }
 }
 
-impl RuntimeOnHold<'_> {
-    pub(crate) fn has_idle_chats(&self) -> bool {
+impl HeldChats for RuntimeOnHold<'_> {
+    fn has_idle_chats(&self) -> bool {
         !self.idle.is_empty()
     }
 
-    /// Ends the idle conversations; each one's page then says it ended, and its transcript stays.
-    pub(crate) fn end_idle_chats(&mut self) -> Result<(), String> {
+    fn end_idle_chats(&mut self) -> Result<(), String> {
         self.end_idle_chats_with(terminate_tree)
     }
+}
 
+impl RuntimeOnHold<'_> {
     pub(super) fn end_idle_chats_with(
         &mut self,
         terminate: impl Fn(ProcessKey) -> Result<(), String>,
     ) -> Result<(), String> {
         self.sessions
             .end_each(std::mem::take(&mut self.idle), terminate)
+    }
+}
+
+impl Chats for AcpSessions {
+    fn hold_for_removal<'a>(
+        &'a self,
+        runtime_id: &str,
+    ) -> Result<Box<dyn HeldChats + 'a>, BusyChat> {
+        Ok(Box::new(self.hold(runtime_id)?))
     }
 }
 
@@ -107,9 +112,7 @@ impl AcpSessions {
             .unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Refuses with the folder of a conversation of `runtime_id` that works, starts or waits for the
-    /// person; nothing was ended then.
-    pub(crate) fn hold_for_removal(&self, runtime_id: &str) -> Result<RuntimeOnHold<'_>, BusyChat> {
+    pub(super) fn hold(&self, runtime_id: &str) -> Result<RuntimeOnHold<'_>, BusyChat> {
         let mut registry = self.once_not_held(runtime_id);
         if let Some(folder) = busy_folder(&registry, runtime_id) {
             return Err(BusyChat { folder });

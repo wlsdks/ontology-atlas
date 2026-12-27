@@ -11,17 +11,7 @@ import {
   type OrganizationFlow,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { useToast } from '@/shared/ui';
-import {
-  organizationDocumentSlug,
-  organizationDocumentWritten,
-  organizationKeepKey,
-  organizationTurnScope,
-  type OrganizationTurnWrite,
-  stopConversationTurn,
-  turnToolEvents,
-  useOrganizationAgent,
-  useOrganizationRequestPress,
-} from '@/widgets/acp-chat-panel';
+import { organizationDocumentWritten, organizationKeepKey, isOutsideOrganization, type OrganizationTurnWrite, stopConversationTurn, turnToolEvents, useOrganizationAgent, useOrganizationRequestPress } from '@/widgets/acp-chat-panel';
 
 import { buildFindFlowRequest, processToFind, sourcesForFlow, stepsInFlow } from '../lib/find-flow-request';
 import { findFlowArrival, workQuestions, type FindFlowArrival } from './find-flow-arrival';
@@ -192,13 +182,7 @@ export function useFindFlow({ rootPath, folder, folderName, locale, reread }: {
     const slug = rootPath && ownTurnRef.current === rootPath ? organizationDocumentWritten(event, rootPath) : null;
     if (slug) markSelfWrite(slug);
   }, [markSelfWrite, owner, rootPath]);
-  const autoDecide = useCallback((request: OrganizationTurnWrite) => {
-    if (!rootPath) return null;
-    const slug = request.toolKind === 'edit' && ownTurnRef.current === rootPath ? organizationDocumentSlug(request.filePath, rootPath) : null;
-    if (slug) markSelfWrite(slug);
-    return organizationTurnScope(request, rootPath);
-  }, [markSelfWrite, rootPath]);
-  const isOutsidePlace = useCallback((request: OrganizationTurnWrite) => rootPath !== null && organizationTurnScope(request, rootPath) !== null, [rootPath]);
+  const isOutsidePlace = useCallback((request: OrganizationTurnWrite) => rootPath !== null && isOutsideOrganization(request, rootPath), [rootPath]);
 
   return {
     agent,
@@ -215,7 +199,6 @@ export function useFindFlow({ rootPath, folder, folderName, locale, reread }: {
     dock: {
       sentSources,
       onClose: closeDock,
-      autoDecide,
       isOutsidePlace,
       onTurnStarted: handleTurnStarted,
       onOpeningRequestUnsent: giveBackRequest,

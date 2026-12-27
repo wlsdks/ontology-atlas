@@ -5,7 +5,7 @@ import { agentDisplayName } from './agent-display-name';
 describe('agentDisplayName', () => {
   it.each([
     ['codex-acp', 'Codex'],
-    [' Claude-ACP ', 'Claude Agent'],
+    [' Claude-ACP ', 'Claude Code'],
   ])('turns internal id "%s" into product name %s, however it is spelled', (raw, expected) => {
     expect(agentDisplayName(raw)).toBe(expected);
   });

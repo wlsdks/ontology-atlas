@@ -476,8 +476,6 @@ export async function installHarnessRuntime(
           case "start_vault_watch":
           case "ensure_vault_directory":
             return Promise.resolve(null);
-          case "acp_prepare_adapter":
-            return Promise.resolve("ready");
           // No task was started here.
           case "started_work_list":
           case "started_work_lost":
@@ -503,7 +501,7 @@ export async function installHarnessRuntime(
           case "vault_agent_tools_close":
             return Promise.resolve(null);
           case "agent_undo_changes":
-            return Promise.resolve({ conversationId: args.conversationId, groups: [], unrecorded: false });
+            return Promise.resolve({ conversationId: args.conversationId, groups: [], unrecorded: false, cutShort: null, changedByOthers: [], cannotTell: [] });
           default:
             return null;
         }

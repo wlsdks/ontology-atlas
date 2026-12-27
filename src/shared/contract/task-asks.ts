@@ -7,6 +7,12 @@ declare module '@/shared/lib/atlas-client/call' {
     panel_talk: { kind: 'fetch'; input: PanelTalkInput; output: PanelTalkOutput; code: 'panel-talk-not-kept' };
     /** The conversations of a folder's panels, also those of before Atlas was closed. */
     panel_talks: { kind: 'fetch'; input: TalksOf; output: PanelTalksOutput; code: never };
+    /** Which commands the agent of a panel started that still run and would end with its terminal. */
+    talk_left_running: { kind: 'fetch'; input: TalkLeftRunningInput; output: LeftRunning; code: never };
+    /** Where the conversation of a task without an agent is told, read from its program's own file. */
+    task_earlier_talk: { kind: 'fetch'; input: TaskEarlierTalkInput; output: TaskEarlierTalkOutput; code: never };
+    /** What came of each started task when its agent last came to rest, in the agent's own words. */
+    task_ends: { kind: 'fetch'; input: TaskEndsInput; output: TaskEndsOutput; code: 'task-ends-not-supported-here' };
     /** The lines of a task's conversation before one, the newest of them. */
     task_talk_before: { kind: 'query'; input: TaskTalkBeforeInput; output: EarlierLines; code: 'task-talk-before-not-held' };
     /** What one step of a task's agent was given and gave back. */
@@ -14,15 +20,17 @@ declare module '@/shared/lib/atlas-client/call' {
   }
   interface Acts {
     /** Holds a panel's conversation to a limit from now on, as a setting that was switched does. */
-    talk_hold: { kind: 'act'; input: TalkHoldInput; shown: null; did: null; code: 'talk-hold-no-talk' | 'talk-hold-not-held' };
+    talk_hold: { kind: 'act'; input: TalkHoldInput; shown: null; did: TalkHeld; code: 'talk-hold-no-talk' | 'talk-hold-not-held' };
     /** Opens a conversation of a panel with an agent, in a terminal of its own. */
-    talk_open: { kind: 'act'; input: TalkOpenInput; shown: null; did: TalkOpened; code: 'talk-open-cannot-go-on' | 'talk-open-connector-name-taken' | 'talk-open-connector-secret-missing' | 'talk-open-did-not-start' | 'talk-open-fix-gone' | 'talk-open-goes-on-elsewhere' | 'talk-open-no-atlas-server' | 'talk-open-no-folder' | 'talk-open-no-id' | 'talk-open-no-message' | 'talk-open-no-room' | 'talk-open-no-such-model' | 'talk-open-not-supported-here' | 'talk-open-runs-elsewhere' | 'talk-open-too-long' };
+    talk_open: { kind: 'act'; input: TalkOpenInput; shown: null; did: TalkOpened; code: 'talk-open-cannot-go-on' | 'talk-open-connector-name-taken' | 'talk-open-connector-needs-claude-code' | 'talk-open-connector-secret-missing' | 'talk-open-did-not-start' | 'talk-open-fix-gone' | 'talk-open-goes-on-elsewhere' | 'talk-open-needs-claude-code' | 'talk-open-no-atlas-server' | 'talk-open-no-folder' | 'talk-open-no-id' | 'talk-open-no-message' | 'talk-open-no-room' | 'talk-open-no-such-model' | 'talk-open-not-supported-here' | 'talk-open-runs-elsewhere' | 'talk-open-too-long' };
     /** Sends the person's message to the agent of a terminal, as if it was typed there. */
-    talk_send: { kind: 'act'; input: TalkSendInput; shown: null; did: TalkSent; code: 'talk-send-agent-asks' | 'talk-send-agent-gone' | 'talk-send-busy' | 'talk-send-empty' | 'talk-send-half-typed' | 'talk-send-just-typed' | 'talk-send-line-not-found' | 'talk-send-menu-stands' | 'talk-send-no-id' | 'talk-send-no-talk' | 'talk-send-not-heard' | 'talk-send-too-long' };
+    talk_send: { kind: 'act'; input: TalkSendInput; shown: null; did: TalkSent; code: 'talk-send-agent-asks' | 'talk-send-agent-gone' | 'talk-send-busy' | 'talk-send-empty' | 'talk-send-half-typed' | 'talk-send-just-typed' | 'talk-send-line-not-found' | 'talk-send-menu-stands' | 'talk-send-no-id' | 'talk-send-no-talk' | 'talk-send-not-heard' | 'talk-send-other-limit-in-turn' | 'talk-send-too-long' };
     /** Has the agent of a terminal stop its turn, by one Escape. */
     talk_stop: { kind: 'act'; input: TalkStopInput; shown: null; did: null; code: 'talk-stop-agent-asks' | 'talk-stop-agent-gone' | 'talk-stop-busy' | 'talk-stop-line-not-found' | 'talk-stop-menu-stands' | 'talk-stop-no-talk' | 'talk-stop-not-working' };
     /** Answers what the agent of a started task asks, once. */
     task_ask_answer: { kind: 'act'; input: TaskAskAnswerInput; shown: null; did: null; code: 'task-ask-answer-does-not-fit' | 'task-ask-leave-not-noted' | 'task-ask-not-waiting' };
+    /** Notes that the person read what came of a task, or put it away. */
+    task_end_settle: { kind: 'act'; input: TaskEndSettleInput; shown: null; did: null; code: 'task-end-settle-no-such-end' | 'task-end-settle-not-saved' };
   }
   interface Streams {
     /** What the agent of each started task asks the person now, and how each stands. */
@@ -44,6 +52,8 @@ hears: Hears, stands: TalkStanding,
  * When its last turn ended. `None` while one runs, or before the first.
  */
 turnEndedAt: Moment | null, };
+
+export type AgentTold = { "kind": "report", report: Report, } | { "kind": "words", text: string, whole: Whole, } | { "kind": "nothing" };
 
 /**
  * What the person answered: nobody else answers here.
@@ -103,7 +113,17 @@ export type EarlierLines = { lines: Array<TalkLine>, turns: Array<TalkTurn>,
  */
 earlier: Count, };
 
+/**
+ * Of one end of one task and no later one, also after a restart.
+ */
+export type EndId = string;
+
 export type Ended = { "kind": "whole" } | { "kind": "stopped" } | { "kind": "failed", by: FailedBy, } | { "kind": "not-told" };
+
+/**
+ * The id a task has in the list of started work.
+ */
+export type EndedTask = string;
 
 /**
  * Why a turn failed, as far as its agent tells.
@@ -118,6 +138,11 @@ export type Field = { name: string,
  * A text as it is, all else as JSON.
  */
 value: string, };
+
+/**
+ * Only the terminal takes the answer, and nothing else of the conversation begins before it.
+ */
+export type FirstQuestion = "trusts-the-folder" | "lets-hooks-run" | "another";
 
 export type FixCommands = "in-a-sandbox" | "each-asks";
 
@@ -144,6 +169,8 @@ export type HowHeard = { "kind": "growing" } | { "kind": "whole" } | { "kind": "
  */
 behind: Array<string>, };
 
+export type HowItEnded = { "kind": "at-rest", stillRuns: StillRuns, } | { "kind": "before-its-end", why: WhyStopped, };
+
 /**
  * The runner's name for one thing of its conversation: a message, a call, a turn or a question.
  */
@@ -158,9 +185,19 @@ given: Wanted | null, returned: KeptOutput | null, };
 export type KeptOutput = { text: string, shows: OutputShows, };
 
 /**
+ * Of a turn whose words do not stand, since a report stands before them.
+ */
+export type LastEnded = { at: Moment, how: HowItEnded, };
+
+/**
  * Where the agent keeps what it was allowed.
  */
 export type Lasts = "this-session" | "for-the-person-here" | "for-everybody-here" | "for-the-person-everywhere";
+
+/**
+ * What the agent started that goes on after its turn, and ends with its terminal.
+ */
+export type LeftRunning = { "kind": "commands", names: Array<string>, } | { "kind": "nothing", } | { "kind": "not-known", };
 
 /**
  * As a panel names it where it sends a message.
@@ -185,15 +222,24 @@ export type LineCount = { added: Count, removed: Count, };
 
 export type ListedPanel = { "kind": "of-the-folder" } | { "kind": "of-a-job", job: string, };
 
+/**
+ * It goes on with this one and with no other.
+ */
+export type ListedProgram = "claude-code" | "codex";
+
 export type ListedTalk = {
 /**
  * Of its first opening. It goes on by this, and its undo is kept by it.
  */
-id: PanelTalkId,
+id: PanelTalkId, program: ListedProgram,
 /**
  * Under which `task_talk` tells it now. `None` until `panel_talk` has brought it back.
  */
 terminal: string | null,
+/**
+ * Whether an agent of it may still run there.
+ */
+runs: boolean,
 /**
  * How it began, in short and with secrets masked.
  */
@@ -221,6 +267,8 @@ export type Millis = number;
  * in `At`.
  */
 export type Moment = string;
+
+export type Named = { "kind": "file", path: string, } | { "kind": "concept", concept: string, };
 
 /**
  * What the agent itself offers beside a question: allowed so, it does not ask the same again.
@@ -284,10 +332,25 @@ unreadable: Count, };
 
 export type PersonsWords = "ruling" | "reading" | "mine";
 
+export type Report = { did: Section, decided: Section, leftOut: Section, notChecked: Section, whole: Whole, };
+
+/**
+ * Whether Atlas asked the agent for a report as the task was started. Without that a missing one says nothing.
+ */
+export type ReportAsked = "yes" | "no";
+
+export type ReportLine = { text: string,
+/**
+ * In the order of the text. That it is there, or changed, nobody checked.
+ */
+names: Array<Named>, };
+
 /**
  * Whether what a step gave back can be asked for.
  */
 export type Returned = "nothing" | "kept" | "let-go";
+
+export type RoundChanges = "nothing" | "pages" | "pages-and-sources";
 
 /**
  * As the agent named each last. `None` where it never did.
@@ -302,6 +365,8 @@ mode: string | null,
  */
 model: string | null, };
 
+export type Section = { "kind": "told", lines: Array<ReportLine>, } | { "kind": "said-none" } | { "kind": "not-said" };
+
 export type SentMessage = {
 /**
  * As its sender named it.
@@ -313,6 +378,19 @@ id: ItemKey,
 text: string, state: SentState, };
 
 export type SentState = { "kind": "typing" } | { "kind": "entered" } | { "kind": "sent" } | { "kind": "not-entered", why: WhyNotEntered, } | { "kind": "not-told" };
+
+/**
+ * What the person did with it. It never goes back.
+ */
+export type Settled = "not" | "read" | "put-away";
+
+export type SettledAs = "read" | "put-away";
+
+/**
+ * Whether the agent worked on behind it without another report, which then stands for the task no more
+ * than as its last one.
+ */
+export type Since = "nothing" | "went-on";
 
 /**
  * One thing an agent did, short enough for its line.
@@ -346,9 +424,14 @@ changed: LineCount | null, helper: HelperAgent | null, };
 
 export type StepState = "runs" | "done" | "failed" | "refused" | "stopped" | "not-told";
 
+/**
+ * Whether a step may go on behind the agent's rest, as a server it left running does.
+ */
+export type StillRuns = "nothing" | "maybe";
+
 export type StopState = "asked" | "not-told";
 
-export type TalkChange = { "kind": "added", before: ItemKey | null, line: TalkLine, } | { "kind": "grew", id: ItemKey, text: string, } | { "kind": "became", line: TalkLine, } | { "kind": "step-became", id: ItemKey, state: StepState, startedAt: Moment | null, endedAt: Moment | null, returned: Returned, } | { "kind": "step-judged", id: ItemKey, heldBack: WhyHeldBack | null, notes: Array<WriteNote>, } | { "kind": "let-go", many: Count, } | { "kind": "turned", turn: TalkTurn, } | { "kind": "asked", ask: OpenAsk, } | { "kind": "ask-over", id: ItemKey, } | { "kind": "stands", stands: TalkStanding, } | { "kind": "heard", hears: Hears, lastHeardAt: Moment | null, } | { "kind": "has-unheard-past" } | { "kind": "runs-with", runsWith: RunsWith, } | { "kind": "not-begun", why: WhyNotBegun, } | { "kind": "sending", message: SentMessage | null, } | { "kind": "sending-became", state: SentState, } | { "kind": "stopping", stopping: StopState | null, };
+export type TalkChange = { "kind": "added", before: ItemKey | null, line: TalkLine, } | { "kind": "grew", id: ItemKey, text: string, } | { "kind": "became", line: TalkLine, } | { "kind": "step-became", id: ItemKey, state: StepState, startedAt: Moment | null, endedAt: Moment | null, returned: Returned, } | { "kind": "step-judged", id: ItemKey, heldBack: WhyHeldBack | null, notes: Array<WriteNote>, } | { "kind": "let-go", many: Count, } | { "kind": "turned", turn: TalkTurn, } | { "kind": "asked", ask: OpenAsk, } | { "kind": "ask-over", id: ItemKey, } | { "kind": "stands", stands: TalkStanding, } | { "kind": "heard", hears: Hears, lastHeardAt: Moment | null, } | { "kind": "asks-first", asks: FirstQuestion | null, } | { "kind": "has-unheard-past" } | { "kind": "runs-with", runsWith: RunsWith, } | { "kind": "not-begun", why: WhyNotBegun, } | { "kind": "sending", message: SentMessage | null, } | { "kind": "sending-became", state: SentState, } | { "kind": "stopping", stopping: StopState | null, };
 
 export type TalkConversation = { "kind": "new", } | { "kind": "goes-on",
 /**
@@ -367,6 +450,12 @@ alsoElsewhere: boolean, };
 
 export type TalkGoesOn = "may-go-on" | "gone" | "only-read";
 
+export type TalkHeld = { "kind": "now", } | { "kind": "from-its-next-start",
+/**
+ * What the agent had started that ended with it. Nobody can ask for it later.
+ */
+ended: LeftRunning, };
+
 export type TalkHoldInput = {
 /**
  * One in which an agent of a panel runs.
@@ -380,6 +469,8 @@ limitOfTalk: TurnLimit,
  * It asks before each write also when it is gone on with later, whatever the settings say then.
  */
 keepsAsking: boolean, };
+
+export type TalkLeftRunningInput = { terminal: string, };
 
 export type TalkLine = { id: ItemKey,
 /**
@@ -447,9 +538,9 @@ fixCommands: FixCommands | null, };
 
 export type TalkPanel = { "kind": "of-the-folder", } | { "kind": "of-a-job", job: string, };
 
-export type TalkProgram = "claude-code";
+export type TalkProgram = "claude-code" | "codex";
 
-export type TalkRun = { "kind": "in-the-folder", } | { "kind": "on-a-fix", fix: string, } | { "kind": "without-tools", };
+export type TalkRun = { "kind": "in-the-folder", } | { "kind": "on-a-fix", fix: string, } | { "kind": "without-tools", } | { "kind": "of-a-round", mayChange: RoundChanges, };
 
 /**
  * A terminal is enough: whoever shows a conversation knows the one it goes on in.
@@ -472,13 +563,21 @@ limit: TurnLimit, };
 /**
  * What became of the message in the terminal. The conversation goes on telling it.
  */
-export type TalkSent = { "kind": "entered" } | { "kind": "typed-only" } | { "kind": "known" } | { "kind": "not-entered", why: WhyNotEntered, };
+export type TalkSent = { "kind": "entered" } | { "kind": "typed-only" } | { "kind": "known" } | { "kind": "needs-new-start" } | { "kind": "not-entered", why: WhyNotEntered, };
 
 export type TalkStanding = "no-turn" | "works" | "asks" | "asks-elsewhere" | "answered" | "stopped" | "failed" | "unknown" | "ended";
 
 export type TalkStopInput = { terminal: string, };
 
-export type TalkTurn = { id: ItemKey, startedAt: Moment | null, endedAt: Moment | null, ended: Ended | null,
+export type TalkTurn = { id: ItemKey,
+/**
+ * When the first of it was heard.
+ */
+startedAt: Moment | null,
+/**
+ * When the person sent what it answers. `None` where nobody knows.
+ */
+askedAt: Moment | null, endedAt: Moment | null, ended: Ended | null,
 /**
  * What its steps say they changed. Git may count otherwise.
  */
@@ -495,7 +594,11 @@ undo: TurnUndo | null, };
 /**
  * A conversation as it is now: every [`TalkChange`] taken in its order.
  */
-export type TalkView = { hears: Hears, lastHeardAt: Moment | null, stands: TalkStanding, runsWith: RunsWith,
+export type TalkView = { hears: Hears, lastHeardAt: Moment | null,
+/**
+ * What the program waits for in its terminal before it begins. Nothing of the conversation was heard then.
+ */
+asksFirst: FirstQuestion | null, stands: TalkStanding, runsWith: RunsWith,
 /**
  * Why no agent ever came to run here.
  */
@@ -575,6 +678,38 @@ asks: Array<TaskAsk>,
  */
 standings: Array<AgentStanding>, };
 
+/**
+ * As the list of started work has it.
+ */
+export type TaskEarlierTalkInput = { task: string, };
+
+export type TaskEarlierTalkOutput = {
+/**
+ * Under which `task_talk` tells it, a name that no terminal has. `None` where its program keeps it no more,
+ * or nothing was said yet.
+ */
+terminal: string | null, };
+
+export type TaskEnd = { task: EndedTask, report: ReportAsked, came: WhatCame, };
+
+export type TaskEndSettleInput = {
+/**
+ * The id the task has in the list of started work.
+ */
+task: string,
+/**
+ * The end the person saw. One that came since is not settled with it.
+ */
+end: string, settled: SettledAs, };
+
+export type TaskEndsInput = Record<symbol, never>;
+
+export type TaskEndsOutput = {
+/**
+ * Of each task on the list whose agent came to rest at least once, the first started first.
+ */
+ends: Array<TaskEnd>, };
+
 export type TaskTalkBeforeInput = { of: TaskTalkInput,
 /**
  * The id of the first line the reader has.
@@ -635,6 +770,18 @@ file: string, before: string, after: string, everywhere: boolean, others: Array<
  */
 file: string, text: string, others: Array<Field>, } | { "kind": "tool", name: string, fields: Array<Field>, } | { "kind": "plan", plan: string, } | { "kind": "choice", questions: Array<AskedQuestion>, };
 
+export type WhatCame = { id: EndId, at: Moment, how: HowItEnded, told: AgentTold, settled: Settled, since: Since,
+/**
+ * How the newest turn ended, where the agent worked on behind this end. `None` where it did not,
+ * while that turn still runs, and where nothing told how it ended.
+ */
+lastEnded: LastEnded | null, };
+
+/**
+ * Whether all of it is here. The agent's terminal has the rest.
+ */
+export type Whole = "yes" | "no";
+
 /**
  * Why Atlas did not let a step go, before anybody was asked.
  */
@@ -642,7 +789,7 @@ export type WhyHeldBack = { "kind": "reads-only" } | { "kind": "persons-words",
 /**
  * From the conversation's folder.
  */
-file: string, words: PersonsWords, } | { "kind": "not-of-atlas" } | { "kind": "not-judged" };
+file: string, words: PersonsWords, } | { "kind": "not-of-atlas" } | { "kind": "not-of-the-round" } | { "kind": "not-a-read" } | { "kind": "not-judged" };
 
 export type WhyNoUndo = "other-conversation" | "too-slow" | "no-copy";
 
@@ -652,6 +799,8 @@ export type WhyNoUndo = "other-conversation" | "too-slow" | "no-copy";
 export type WhyNotBegun = "no-program" | "wrapped" | "ended-at-once" | "did-not-go-on";
 
 export type WhyNotEntered = "person-typed" | "asks" | "menu-stands" | "line-not-found" | "not-there" | "gone" | "nothing-holds";
+
+export type WhyStopped = "by-the-person" | "failed" | "agent-left" | "not-heard";
 
 /**
  * What does not fit in a page as a step writes it. It is written all the same, and can be undone.

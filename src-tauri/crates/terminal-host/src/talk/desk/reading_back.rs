@@ -6,7 +6,7 @@ use std::os::fd::AsFd as _;
 use std::os::unix::net::UnixStream;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::thread;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
 use agent_talk::{ItemKey, SaidAt, TurnLimit, WhyHeldBack, WriteNote};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
@@ -34,7 +34,6 @@ pub(super) struct Answered {
     pub(super) is_named: bool,
     pub(super) of: CallOf,
     /// It may have gone on from then on, where the hook did not wait.
-    pub(super) since: SystemTime,
     pub(super) limit: TurnLimit,
     pub(super) goes: Goes,
     pub(super) notes: Vec<WriteNote>,
@@ -155,18 +154,17 @@ impl Hearing {
 }
 
 impl Hearing {
-    /// Its end would prove that it ran all the same.
+    /// It ran all the same where it never read that it may not.
     fn keeper_hears_of(&self, held_back: &Answered) {
         let Answered {
             at,
             call,
             of,
-            since,
             may_write,
             ..
         } = held_back;
         if let (Some(keeper), Some(writes)) = (&self.keeper, may_write) {
-            keeper.may_have_written_since(*at, call.clone(), *of, writes.clone(), *since);
+            keeper.may_have_written(*at, call.clone(), *of, writes.clone());
         }
     }
 }

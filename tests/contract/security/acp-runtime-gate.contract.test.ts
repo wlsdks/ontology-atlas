@@ -2,33 +2,17 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import {
-  GATED_SESSION_MODE,
-  isGuardedRuntime,
-} from '@/features/acp-session/model/runtime-wiring/runtime-gate';
+import { hasTalk } from '@/features/acp-session/model/runtime-wiring/runtime-gate';
 
 import { readAcpRust } from '../../helpers/read-acp-rust';
 
-/**
- * The screen and the session must agree on whether a checkpoint exists. Claude asks via isolated
- * config; Codex needs the forced `read-only` mode plus a server-owned typed checkpoint for Atlas MCP
- * writes.
- */
+/** A chat opens only with a program that Atlas runs in a terminal and hears; every screen asks the same function. */
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 
 describe('the gate: what is said and what is applied must match', () => {
-  it('forces read-only mode only on the verified Codex adapter', () => {
-    expect(GATED_SESSION_MODE).toEqual({ 'codex-acp': 'read-only' });
-  });
-
-  it('a runner with settings isolation also counts as "will ask"', () => {
-    expect(isGuardedRuntime('claude-acp', true)).toBe(true);
-  });
-
-  it('a runner that is neither says it has no gate, never pretending there is one', () => {
-    expect(isGuardedRuntime('gemini', false)).toBe(false);
-    expect(isGuardedRuntime('cursor', false)).toBe(false);
+  it('opens a chat with Claude Code and Codex, and with no other program', () => {
+    expect(['claude-acp', 'codex-acp', 'gemini', 'cursor', 'constructor'].filter(hasTalk)).toEqual(['claude-acp', 'codex-acp']);
   });
 
   it('a runner that promised settings isolation does not start a process after a preparation failure', () => {
@@ -65,25 +49,8 @@ describe('the gate: what is said and what is applied must match', () => {
   });
 
   it('the screen check fails a criterion rebuilt from `isolated`, even with the name left in a comment', () => {
-    const planted = '// isGuardedRuntime(runtime.id, runtime.isolated)\nconst guarded = runtime.isolated;';
+    const planted = '// hasTalk(runtime.id)\nconst guarded = runtime.isolated;';
     expect(screenGateFindings(planted)).toEqual(['no call', 'rebuilt']);
-  });
-
-  it('codex opens only when the verified read-only mode and the server write gate are both present', () => {
-    expect(GATED_SESSION_MODE['codex-acp']).toBe('read-only');
-    expect(isGuardedRuntime('codex-acp', false)).toBe(true);
-
-    const registry = JSON.parse(
-      readFileSync(join(ROOT, 'src-tauri/crates/agent-setup/src/acp-registry.json'), 'utf8'),
-    ) as { agents: Array<{ id: string; launch?: { package?: string } }> };
-    // v2.18.0 AgentMode (readOnly as in 2.15.0): on-request, reviewed by the person, no network, sent again with every turn; if requirements hide it, set_mode is refused and the start fails closed.
-    // The separate workspace-write mode is excluded by mode-safety.ts; MCP keeps its own gate.
-    expect(registry.agents.find((agent) => agent.id === 'codex-acp')?.launch?.package).toBe(
-      '@agentclientprotocol/codex-acp@2.18.0',
-    );
-    expect(readFileSync(join(ROOT, 'src-tauri/crates/mcp-server/src/consent/mod.rs'), 'utf8')).toContain(
-      'codex_approval_kind',
-    );
   });
 });
 
@@ -94,7 +61,7 @@ describe('the gate: what is said and what is applied must match', () => {
 function screenGateFindings(source: string): string[] {
   const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   const findings: string[] = [];
-  if (!/isGuardedRuntime\(runtime\.id, runtime\.isolated\)/.test(code)) findings.push('no call');
+  if (!/hasTalk\(runtime\.id\)/.test(code)) findings.push('no call');
   if (/=\s*runtime\.isolated\s*;|\.filter\(\(\w+\) => \w+\.isolated\)/.test(code)) findings.push('rebuilt');
   return findings;
 }

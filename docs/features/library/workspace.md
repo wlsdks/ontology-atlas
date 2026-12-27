@@ -827,28 +827,10 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   in `.ontology-atlas/llm-audit.jsonl`. A page under `wiki/` that fits the contract is
   written without a card (2026-09-07, owner direction: agents act, people can step in).
   The conversation draws a page as one row, *Write page* or *Change page*, whose path
-  opens it; above a request's first page it says once that only wiki pages are saved
-  without asking, with *Ask me first*, the same setting (2026-12-23); Settings › *When the agent writes a wiki
-  page* — "Write at once" / "Ask each time" — brings the card back for every page, a
-  setting rather than a door because it governs every Compile, Fix and proposal (owner,
-  2026-09-07: two chips beside the doors read as scattered). On "Write at once" an edit
-  still asks when the page does not fit, no check came back, the page is a saved answer, or
-  the setting or the open folder changed during the check. A page that fits then goes the way
-  of any other Markdown file in the folder: *Ask before every write*, a path Rust does not
-  place inside it, an instruction file and a turn without a restore point still ask. A turn
-  that only answers a question asks before every file (2026-12-24).
-  For a page under `wiki/` the card shows the verdict first: the page as the write
-  would leave it (a whole file, or an edit applied to the page on disk), judged against
-  the contract, one quiet line when it fits and the codes with the first message when it
-  does not. While that check runs, one line says so and every Allow waits; Deny works at
-  once and keeps the focus. A check that fails, cannot know the text, or is not back within
-  five seconds ends as "The page could not be checked", and Allow turns on (2026-12-24).
-  One rule says which requests write a wiki page, for the card, for "Write at once" and for a
-  scheduled run (`src/views/library/lib/turns/wiki-write.ts`): every file the request names
-  counts, in its path or in its own list, with empty and `.` steps dropped and `.md` in any
-  letter case. A move, an edit of several files, and a path holding `..` or `\` cannot be
-  checked, so the card says so at once. `Wiki/` is the wiki only where the disk opens it as
-  `wiki/`; where nothing can tell, Atlas asks.
+  opens it. Whether a page asks before it is written follows the person's own settings of the
+  program; Settings › *When the agent writes a wiki page*, on "Ask each time", asks for every page of
+  every Compile, Fix and proposal. A turn that only answers a question is asked to write nothing, and a write in it follows those same settings.
+  A page that does not fit the contract is told of under its row once it is written, with what does not fit.
   Allow and Don't stay where they are; the gate is the person.
   The dock opens on this screen, above `AcpDockHeader` a lucide `Library` glyph and the
   destination's name: Compile is a job, not a place, and the job runs beside the shelf it

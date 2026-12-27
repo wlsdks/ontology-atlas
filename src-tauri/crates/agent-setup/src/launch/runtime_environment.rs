@@ -1,6 +1,6 @@
 use std::ffi::{OsStr, OsString};
 
-use crate::registry::snapshot;
+use super::adapter_packages::{DEPENDENCY_CUTOFF, adapter_package};
 
 /// Measured to keep subscription login without the parent environment; clearing it
 /// for others on a guess would break tools that rely on env API keys.
@@ -111,17 +111,13 @@ pub(crate) fn any_passed_on_in_shell(names: &[String]) -> String {
     )
 }
 
-/// Measured: both adapters start through npx under the snapshot's cutoff.
-const NPM_HARDENED_RUNTIMES: &[&str] = &["claude-acp", "codex-acp"];
-
-/// A flag npm does not hand on (measured): what the adapter runs keeps its own npm settings.
+/// Measured: both adapters start through npx under the cutoff. A flag npm does not hand on (measured):
+/// what the adapter runs keeps its own npm settings.
 pub(super) fn npx_hardening_flags(runtime_id: &str) -> Vec<String> {
-    match snapshot().npm_dependency_cutoff.as_deref() {
-        Some(cutoff) if NPM_HARDENED_RUNTIMES.contains(&runtime_id) => {
-            vec![format!("--before={cutoff}")]
-        }
-        _ => Vec::new(),
+    if adapter_package(runtime_id).is_none() {
+        return Vec::new();
     }
+    vec![format!("--before={DEPENDENCY_CUTOFF}")]
 }
 
 /// Session start and the login probe share one environment policy.

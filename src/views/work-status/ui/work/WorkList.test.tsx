@@ -13,6 +13,8 @@ import type { TaskChangesRead } from '../../model/work/changes-reader';
 import { changesIn, counted, folder } from '../../model/work/task-changes.fixture';
 import { monitorOf, sessionOf } from '../../model/monitor.fixture';
 import type { ListRow } from '../sessions/list-layout';
+import { endOf, none, NOW_MS, notSaid, reportOf } from './came/came.fixture';
+import { rowCameOf, type RowCame } from './came/what-came';
 import type { TaskSpell } from './TaskState';
 import { WorkList } from './WorkList';
 import type { WorkRow } from './work-rows';
@@ -28,15 +30,16 @@ const atlas: RunningAsk = { kind: 'atlas', waitKey: 's:1', question: { kind: 'co
 const waiting = (number: number, ask: RunningAsk): ListRow => ({ ...sessionOf(number, { group: 'needsYou', state: ask.kind === 'atlas' ? 'asks' : 'waitingApproval', ask } satisfies Partial<RunningAgent>), group: 'needsYou' });
 const taskRow = (session: ListRow | null): WorkRow => ({ kind: 'task', key: startedTask.id, task: startedTask, session });
 
-function drawList(rows: WorkRow[], continuesThere: string | null = null, changes: TaskChangesRead | null = null, spell: Partial<TaskSpell> = {}, open: { chosen: string; stands: RowStanding } | null = null) {
+function drawList(rows: WorkRow[], continuesThere: string | null = null, changes: TaskChangesRead | null = null, spell: Partial<TaskSpell> = {}, open: { chosen: string; stands: RowStanding; readAtMs?: number } | null = null, came: RowCame | null = null) {
   const list = (shown: WorkRow[], elsewhere: ListRow[] = []) => (
     <IntlProvider locale="en" messages={en}>
       <WorkList
         ref={createRef()}
-        monitor={monitorOf()}
+        monitor={{ ...monitorOf(), sessionsReadAtMs: open?.readAtMs ?? 0 }}
         list={{ rows: shown, elsewhere }}
         chosen={open?.chosen ?? null}
         standsOf={() => open?.stands ?? null}
+        cameOf={() => came}
         isNewShown={false}
         continuesThere={continuesThere}
         state={{ endedAtMs: {}, refusal: null, stopping: new Set(), takenOffAtMs: {} }}
@@ -204,8 +207,55 @@ describe('the row of the open task', () => {
     expect(said()[1]).toMatch(words);
   });
 
+  it.each([
+    ['just after the answer', 5_000, 2_000, ['done', 'finished 5 s ago']],
+    ['later, by a list from before the answer', 120_000, -3_000, ['done', 'finished 2 min ago']],
+    ['later, by a list that has not changed since', 120_000, 2_000, ['waits', 'Answer in Claude Code']],
+  ])('tells a wait that is listed %s', (_when, sinceDone, listedAfter, row) => {
+    const atMs = nowMs - sinceDone;
+    const session = waiting(1, { ...outside, waitsFor: 'answer', question: null });
+    drawList([taskRow(session)], null, null, {}, { chosen: startedTask.id, stands: { is: 'done', atMs }, readAtMs: atMs + listedAfter });
+    expect(said()).toEqual(row);
+  });
+
   it('says it of a row that is not open too', () => {
     drawList([taskRow(atWork())], null, null, {}, { chosen: 'another', stands: { is: 'done', atMs: nowMs - 120_000 } });
     expect(said()).toEqual(['done', 'finished 2 min ago']);
+  });
+});
+
+describe('what came of a task, in its row', () => {
+  const words = (kind: 'yes' | 'no', patch: Parameters<typeof reportOf>[0]) => {
+    drawList([taskRow(null)], null, null, {}, null, rowCameOf(endOf({ told: { kind: 'report', report: reportOf({ whole: kind, ...patch }) } }), false));
+    const said = screen.getByTestId('work-task-state').textContent;
+    cleanup();
+    return said;
+  };
+
+  it('says how much was left out and not checked, and of a cut report only that there is some', () => {
+    expect(words('yes', {})).toBe('1 left out, 2 not checked');
+    expect(words('yes', { leftOut: none })).toBe('2 not checked');
+    expect(words('no', {})).toBe('some left out, some not checked');
+    expect(words('no', { notChecked: none })).toBe('some left out');
+  });
+
+  it('never words what the agent did not say as nothing', () => {
+    expect(words('yes', { leftOut: none, notChecked: none })).toBe('says nothing is missing');
+    expect(words('yes', { leftOut: none, notChecked: notSaid })).toBe('does not say what it checked');
+    expect(words('yes', { leftOut: notSaid, notChecked: none })).toBe('does not say what it left out');
+    expect(words('yes', { leftOut: notSaid, notChecked: notSaid })).toBe('does not say what is missing');
+    expect(words('yes', { notChecked: notSaid })).toBe('1 left out, does not say what it checked');
+  });
+
+  it('gives the line back to what changed once it was read', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(NOW_MS);
+    const changes = changesIn([{ of: folder('src'), files: [counted('src/a.ts', 3, 1)] }]);
+    const finished: ListRow = { ...sessionOf(1, { state: 'finished' }), group: 'finished' };
+    drawList([taskRow(finished)], null, changes, {}, null, rowCameOf(endOf(), false));
+    expect(screen.queryByTestId('work-lines')).toBeNull();
+    cleanup();
+    drawList([taskRow(finished)], null, changes, {}, null, rowCameOf(endOf({ settled: 'read' }), false));
+    expect(document.querySelector('[data-glyph]')).toHaveAttribute('data-quiet');
+    expect(screen.getByTestId('work-lines')).toBeInTheDocument();
   });
 });

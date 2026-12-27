@@ -3,18 +3,26 @@
 
 use objc2::AnyThread as _;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSBezierPath, NSColor, NSFont, NSImage, NSLineCapStyle, NSLineJoinStyle};
-use objc2_foundation::{NSData, NSPoint, NSRect};
+use objc2_app_kit::{
+    NSBezierPath, NSColor, NSFont, NSGraphicsContext, NSImage, NSImageInterpolation,
+    NSLineCapStyle, NSLineJoinStyle,
+};
+use objc2_foundation::{NSData, NSPoint, NSRect, NSSize};
 
-use super::layout::{Compass, Ink, Part, Shape, Style, Text, rect};
-use crate::app_shell::system_calls::macos::panel::{draw_words, system_font, words_size};
+use super::layout::{Compass, Ink, Part, RING_AROUND, Shape, Style, Text, rect};
+use super::moru::{self, Cell, Clip};
+use crate::app_shell::system_calls::macos::panel::{
+    draw_words, even_font, system_font, words_size,
+};
 
 pub(super) const CORNER: f64 = 22.0;
 const EDGE: f64 = 0.5;
 const RAISED_CORNER: f64 = 14.0;
 const FLAT_CORNER: f64 = 8.0;
+const BUTTON_CORNER: f64 = 14.0;
 const RING: f64 = 2.0;
 const CHEVRON: f64 = 1.6;
+const MARK: f64 = 1.0;
 
 /// A colour as red, green, blue and how much of it stands over what is below.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -43,6 +51,8 @@ impl Colour {
 pub(super) struct Palette {
     tint: Colour,
     raised: Colour,
+    /// Under a command, on either ground.
+    sunken: Colour,
     first: Colour,
     second: Colour,
     third: Colour,
@@ -58,6 +68,7 @@ pub(super) struct Palette {
 const DARK: Palette = Palette {
     tint: Colour(0x2B, 0x2B, 0x29, 0.9),
     raised: white(0.09),
+    sunken: black(0.26),
     first: Colour(0xF3, 0xF2, 0xEE, 1.0),
     second: Colour(0xCB, 0xC9, 0xC2, 1.0),
     third: Colour(0xAE, 0xAC, 0xA5, 1.0),
@@ -72,6 +83,7 @@ const DARK: Palette = Palette {
 const LIGHT: Palette = Palette {
     tint: Colour(0xF0, 0xEF, 0xEB, 0.9),
     raised: white(0.88),
+    sunken: black(0.05),
     first: Colour(0x1F, 0x1F, 0x1D, 1.0),
     second: Colour(0x4D, 0x4B, 0x46, 1.0),
     third: Colour(0x56, 0x54, 0x4E, 1.0),
@@ -122,6 +134,8 @@ pub(super) struct Touched {
     pub(super) is_focused: bool,
     /// What it asked for is under way.
     pub(super) is_busy: bool,
+    /// It came to its place just now and takes no press yet.
+    pub(super) is_asleep: bool,
 }
 
 pub(super) fn width(words: &str, style: Style) -> f64 {
@@ -135,6 +149,7 @@ fn font(style: Style) -> Retained<NSFont> {
         Style::Line => system_font(12.0, false, false),
         Style::Figures => system_font(12.0, false, true),
         Style::Button => system_font(12.0, true, false),
+        Style::Command => even_font(12.0),
     }
 }
 
@@ -145,7 +160,7 @@ pub(super) fn draw_ground(bounds: NSRect, palette: &Palette) {
     stroke(&rounded(edge, CORNER - EDGE / 2.0), EDGE, palette.edge);
 }
 
-pub(super) fn draw(part: &Part, touched: Touched, palette: &Palette) {
+pub(super) fn draw(part: &Part, touched: Touched, palette: &Palette, cell: Option<Cell>) {
     let bounds = NSRect::new(NSPoint::ZERO, part.frame.size);
     let presses = part.press.is_some();
     let mut palette = *palette;
@@ -163,7 +178,19 @@ pub(super) fn draw(part: &Part, touched: Touched, palette: &Palette) {
             fill(bounds, RAISED_CORNER, palette.raised);
             RAISED_CORNER
         }
+        Shape::Ground { is_raised } => {
+            if is_raised {
+                fill(bounds, RAISED_CORNER, palette.raised);
+            }
+            RAISED_CORNER
+        }
+        Shape::Box => {
+            fill(bounds, FLAT_CORNER, palette.sunken);
+            FLAT_CORNER
+        }
         Shape::Plain => RAISED_CORNER,
+        // Its ring goes around its button.
+        Shape::Card | Shape::Bare => BUTTON_CORNER + RING_AROUND,
         Shape::Flat => {
             match touched {
                 Touched { is_held: true, .. } if presses => {
@@ -180,10 +207,21 @@ pub(super) fn draw(part: &Part, touched: Touched, palette: &Palette) {
     if let Some((compass, frame)) = part.compass {
         draw_compass(compass, frame, palette);
     }
+    if let Some((pose, frame)) = part.moru {
+        draw_moru(cell.unwrap_or_else(|| pose.held()), frame);
+    }
     for text in &part.texts {
         draw_text(text, palette, 1.0);
     }
+    for mark in &part.marks {
+        draw_mark(*mark, palette);
+    }
     if let Some(button) = &part.button {
+        let touched = Touched {
+            is_held: part.is_held || (touched.is_held && presses && !touched.is_asleep),
+            is_over: touched.is_over && presses && !touched.is_asleep,
+            ..touched
+        };
         draw_button(button, touched, palette);
     }
     if let Some(is_unfolded) = part.unfolds {
@@ -245,6 +283,31 @@ fn compass_image(compass: Compass, palette: &Palette) -> Option<Retained<NSImage
     NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(coloured.as_bytes()))
 }
 
+/// One unit of the drawing is a point, each with hard edges.
+fn draw_moru(cell: Cell, frame: NSRect) {
+    let (Some(sheet), Some(_)) = (sheet_of(cell.clip), NSGraphicsContext::currentContext()) else {
+        return;
+    };
+    let NSSize { width, height } = sheet.size();
+    let left = f64::from(cell.at).mul_add(-moru::WIDE, frame.origin.x);
+    let foot = frame.origin.y + frame.size.height;
+    NSGraphicsContext::saveGraphicsState_class();
+    NSBezierPath::clipRect(frame);
+    if let Some(context) = NSGraphicsContext::currentContext() {
+        context.setImageInterpolation(NSImageInterpolation::None);
+    }
+    sheet.drawInRect(rect(left, foot - height, width, height));
+    NSGraphicsContext::restoreGraphicsState_class();
+}
+
+/// A cell is as many points as it has units, whatever size the file names.
+fn sheet_of(clip: Clip) -> Option<Retained<NSImage>> {
+    let sheet = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(clip.sheet()))?;
+    let NSSize { width, height } = sheet.size();
+    sheet.setSize(NSSize::new(width * moru::WIDE / height, moru::WIDE));
+    Some(sheet)
+}
+
 /// The empty edge around the compass is cut away, and one unit of the drawing is a point and a half.
 fn coloured(drawing: &str, compass: Compass, palette: &Palette) -> String {
     let dot = (r#"r="3.1" fill="currentColor""#, palette.dot);
@@ -274,6 +337,25 @@ fn draw_chevron(bounds: NSRect, is_unfolded: bool, palette: &Palette) {
     path.setLineCapStyle(NSLineCapStyle::Round);
     path.setLineJoinStyle(NSLineJoinStyle::Round);
     stroke(&path, CHEVRON, palette.third);
+}
+
+/// The hooked arrow at the end of a row, whose word goes on in the next. `at` is the middle of its left
+/// edge.
+fn draw_mark(at: NSPoint, palette: &Palette) {
+    let lines = [
+        [(7.5, -3.5), (7.5, 1.0), (0.5, 1.0)],
+        [(3.0, -1.5), (0.5, 1.0), (3.0, 3.5)],
+    ];
+    for line in lines {
+        let [from, turn, to] = line.map(|(x, y)| NSPoint::new(at.x + x, at.y + y));
+        let path = NSBezierPath::new();
+        path.moveToPoint(from);
+        path.lineToPoint(turn);
+        path.lineToPoint(to);
+        path.setLineCapStyle(NSLineCapStyle::Round);
+        path.setLineJoinStyle(NSLineJoinStyle::Round);
+        stroke(&path, MARK, palette.third);
+    }
 }
 
 fn rounded(frame: NSRect, corner: f64) -> Retained<NSBezierPath> {
@@ -311,6 +393,25 @@ mod tests {
     };
 
     /// A drawing that changed its writing would lose its colours or its size without a word.
+    #[test]
+    fn a_cell_of_moru_is_as_large_as_the_panel_takes_it_for() {
+        for clip in [
+            Clip::Blink,
+            Clip::HeadsUp,
+            Clip::CutOff,
+            Clip::DeskType,
+            Clip::ReplyReady,
+            Clip::NodOff,
+        ] {
+            let NSSize { width, height } = sheet_of(clip).expect("macOS reads the drawing").size();
+            assert!((height - 64.0).abs() < f64::EPSILON, "{clip:?} {height}");
+            assert!(
+                (width / moru::WIDE - (width / moru::WIDE).round()).abs() < 1e-6,
+                "{clip:?} {width}"
+            );
+        }
+    }
+
     #[test]
     fn each_compass_takes_the_panels_colours_and_size() {
         let palette = Palette::of(WISHES);
@@ -366,6 +467,8 @@ mod tests {
                 for page in [[0.0; 3], [1.0; 3]] {
                     let panel = seen(palette.tint, page);
                     let raised = seen(palette.raised, panel);
+                    let sunken = seen(palette.sunken, raised);
+                    let settled = seen(palette.sunken, panel);
                     for (ink, ground, least) in [
                         (palette.first, raised, 4.5),
                         (palette.second, raised, 4.5),
@@ -377,6 +480,12 @@ mod tests {
                         (palette.third, panel, 4.5),
                         (palette.second, seen(palette.flat[0], panel), 4.5),
                         (palette.second, seen(palette.flat[1], panel), 3.0),
+                        (palette.first, sunken, 4.5),
+                        (palette.second, sunken, 4.5),
+                        (palette.third, sunken, 4.5),
+                        (palette.second, settled, 4.5),
+                        (palette.third, settled, 4.5),
+                        (palette.ring, raised, 3.0),
                         (palette.dot, raised, 3.0),
                         (palette.ring, panel, 3.0),
                     ] {

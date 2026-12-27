@@ -3,15 +3,11 @@
     attempted: true,
     step: "start",
     reason: "scheduled",
-    sheetOpen: false,
     sectionOpen: false,
-    scanClicked: false,
-    doctorRendered: false,
-    installClicked: "",
-    progressStages: [],
-    progressBarWidths: [],
-    lastPercentText: "",
-
+    sheetOpen: false,
+    agent: "",
+    installClicked: false,
+    installStates: [],
     attempts: 0
   };
   window.__ontologyAtlasAcpInstallVerify = result;
@@ -29,37 +25,32 @@
   };
   const find = (testId) =>
     Array.from(document.querySelectorAll('[data-testid="' + testId + '"]')).find(visible) || null;
+  const tried = new Set();
 
-  // Records only progress rows that reached render, not events that merely arrived.
+  // Records only the states that reached render, not events that merely arrived.
   const sample = () => {
-    const row = document.querySelector('[data-testid="agent-doctor-progress"]');
-    if (!row) return;
-    const stage = row.getAttribute("data-stage") || "";
-    if (stage && result.progressStages[result.progressStages.length - 1] !== stage) {
-      result.progressStages.push(stage);
-    }
-    const bar = row.querySelector('[data-testid="agent-doctor-progress-bar"] > *');
-    if (bar) {
-      const width = bar.style.width || "";
-      if (width && result.progressBarWidths[result.progressBarWidths.length - 1] !== width) {
-        result.progressBarWidths.push(width);
-      }
-      result.lastPercentText = width;
+    const install = find("agents-connect-install");
+    const state = install ? install.getAttribute("data-install") || "" : "";
+    if (state && result.installStates[result.installStates.length - 1] !== state) {
+      result.installStates.push(state);
     }
   };
 
   const step = (attempt) => {
     result.attempts = attempt;
-    sample();
     const again = (delay) => window.setTimeout(() => step(attempt + 1), delay || 250);
     if (attempt >= MAX_ATTEMPTS) {
       result.reason = "gave up at " + result.step + ": " + result.reason;
       return;
     }
 
-    // The runtime list lives on the Agents destination, not the settings sheet;
-    // launch with `ONTOLOGY_ATLAS_VERIFY_ROUTE=/ko/agents/` or this reports the miss.
-    result.sheetOpen = !!find("app-settings-popover");
+    if (result.installClicked) {
+      sample();
+      result.step = "watching-install";
+      result.reason = "sampling the install step";
+      again(500);
+      return;
+    }
 
     if (!find("agents-chat")) {
       result.step = "reach-agents-destination";
@@ -69,44 +60,43 @@
     }
     result.sectionOpen = true;
 
-    if (!result.scanClicked) {
-      const scan = find("agent-doctor-scan");
-      if (!scan) { result.step = "find-scan"; result.reason = "no doctor scan control"; again(400); return; }
-      result.step = "scan";
-      result.scanClicked = true;
-      scan.click();
-      again(900);
-      return;
-    }
-
-    if (!document.querySelector('[data-testid="agent-doctor"]')) {
-      result.reason = "doctor has not reported yet";
-      again(500);
-      return;
-    }
-    result.doctorRendered = true;
-
-    if (!result.installClicked) {
-      const node = find("agent-doctor-install-node");
-      const cli = find("agent-doctor-install");
-      const target = node || cli;
-      if (!target) {
-        result.step = "nothing-to-install";
-        result.reason = "this environment has nothing blocked that the app can install";
+    const sheet = find("agents-connect");
+    result.sheetOpen = !!sheet;
+    if (sheet) {
+      const install = find("agents-connect-install");
+      if (install && install.getAttribute("data-install") === "app") {
+        const press = find("agents-connect-install-press");
+        result.step = "install";
+        // Disabled until the command it runs is on screen.
+        if (!press || press.disabled) { result.reason = "the install command is not shown yet"; again(400); return; }
+        sample();
+        result.installClicked = true;
+        press.click();
+        again(500);
         return;
       }
-      result.step = "install";
-      result.installClicked = node ? "node" : "cli";
-      target.click();
+      result.step = "close-sheet";
+      const close = sheet.querySelector('[data-testid$="-close"]');
+      if (close) close.click();
       again(500);
       return;
     }
 
-    // Close and reopen: `done` is one-shot, so this checks that Rust hands the
-    // last progress state back on mount.
-    result.step = "watching-progress";
-    result.reason = "sampling the progress row";
-    again(500);
+    const list = find("agents-not-here");
+    const cells = list ? Array.from(list.querySelectorAll("button")).filter(visible) : [];
+    // The last cell is for an agent the list does not hold.
+    const cell = cells.slice(0, -1).find((one) => !tried.has(one.getAttribute("data-testid")));
+    if (!cell) {
+      result.step = cells.length ? "nothing-to-install" : "find-agents";
+      result.reason = cells.length ? "Atlas installs none of the agents that are missing here" : "the agents that are missing here are not listed yet";
+      if (!cells.length) again(400);
+      return;
+    }
+    result.step = "open-sheet";
+    result.agent = cell.textContent || "";
+    tried.add(cell.getAttribute("data-testid"));
+    cell.click();
+    again(600);
   };
 
   step(0);

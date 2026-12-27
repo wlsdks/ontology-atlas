@@ -1,22 +1,26 @@
 mod begins_ruled;
+mod on_hold;
 
 use std::ffi::{OsStr, OsString};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use agent_talk::program::{Look, OnAccount, TalkProgram};
 use agent_talk::{Order, TurnLimit};
 use machine_calls::process_key::ProcessKey;
-use machine_calls::processes::{KernelProcesses, Unlisted};
+use machine_calls::processes::{KernelProcesses, Processes, Unlisted};
 use uuid::Uuid;
 
+pub use on_hold::{AgentInTerminal, StartsOnHold};
+
 use crate::account::Account;
+use crate::agent_line::{account_variables, agent_line};
 use crate::agent_marks::AgentMarks;
-use crate::beside_shell::{BeforeTheFirstLine, runs_beside_the_shell};
+use crate::beside_shell::{BeforeTheFirstLine, programs_in, runs_beside_the_shell};
 use crate::carrier::{After, Carried, carry};
-use crate::claude_line::{account_variables, claude_line};
 use crate::end_rule::{Ending, Root, terminate};
 use crate::environment::environment;
 use crate::flow::Life;
@@ -24,8 +28,8 @@ use crate::hand_over::{HandedOver, clear_left};
 use crate::pseudo_terminal::{AtlasSide, Start, start};
 use crate::ruled_line::ruled_line;
 use crate::ruled_run::RuledRun;
-use crate::sending::{NotTyped, OwnMessage, Sent};
-use crate::talk::{Hand, HookDesk, HookDoor, Look, OfWhat, Offers};
+use crate::sending::{HeldFrom, NotTyped, OwnMessage, Sent};
+use crate::talk::{Hand, HookDesk, HookDoor, OfWhat, Offers};
 use crate::work_folder::WorkFolder;
 use crate::{
     Agent, Arrived, Kind, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State,
@@ -45,7 +49,9 @@ const PROMPT_LIMIT: Duration = Duration::from_millis(300);
 #[derive(Clone, Default)]
 pub struct Terminals {
     held: Arc<Mutex<Held>>,
-    /// Where the hooks of all of them are heard, from the first Claude Code on.
+    /// A start is over, or a hold on starts is.
+    may_start: Arc<Condvar>,
+    /// Where the hooks of all of them are heard, from the first agent on.
     hooks: Arc<OnceLock<HookDesk>>,
     #[cfg(any(test, feature = "test-hooks"))]
     account: Option<Arc<Account>>,
@@ -55,20 +61,24 @@ pub struct Terminals {
 struct Held {
     /// In the order they were opened.
     terminals: Vec<Arc<Terminal>>,
-    /// Places taken by terminals that are starting now.
-    starting: usize,
+    /// The agent of each terminal that is starting now, by its command. `None` for a plain shell.
+    starting: Vec<Option<&'static str>>,
+    /// The agents that are being removed, by their commands.
+    on_hold: Vec<String>,
     /// The app is ending: nothing starts any more.
     is_over: bool,
 }
 
 struct Terminal {
     id: String,
-    kind: Kind,
+    folder: PathBuf,
+    /// `None` for a plain shell.
+    agent: Option<&'static dyn TalkProgram>,
     root: ProcessKey,
     /// The terminal's own thread closes it, and nobody keeps it open longer than a listing takes.
     side: Weak<AtlasSide>,
     before_the_first_line: OnceLock<BeforeTheFirstLine>,
-    /// A line went to the shell that Claude Code left behind.
+    /// A line went to the shell that the agent left behind.
     typed_since_the_agent: AtomicBool,
     /// What the program was last told its place is, which it draws for.
     size: Mutex<Size>,
@@ -94,6 +104,7 @@ impl Terminal {
 
     const fn hand(&self) -> Hand<'_> {
         Hand {
+            program: self.agent,
             carried: &self.carried,
             terminal: &self.side,
             size: &self.size,
@@ -109,7 +120,7 @@ impl Terminal {
         hooks.send(message, &self.hand(), Box::new(is_clear))
     }
 
-    /// A Claude Code that was killed reports no end, and leaves its hook waiting.
+    /// An agent that was killed reports no end, and leaves its hook waiting.
     fn agent_left(&self) {
         if let Some(hooks) = self.hooks() {
             let status = match self.carried.flow().agent() {
@@ -128,11 +139,16 @@ impl Terminal {
         matches!(self.carried.flow().agent(), Some(Agent::Left(_)))
     }
 
+    /// Words of theirs stand in its input line, or something is open there that an end would close.
+    fn has_the_person(&self) -> bool {
+        matches!(self.hand().drawn().look(), Look::Words(_) | Look::Menu)
+    }
+
     fn note_a_first_line(&self, text: &str) {
         if !text.contains(['\r', '\n']) {
             return;
         }
-        if self.kind != Kind::Shell {
+        if self.agent.is_some() {
             if self.has_ended_agent() {
                 self.typed_since_the_agent.store(true, Ordering::Relaxed);
             }
@@ -196,18 +212,20 @@ impl Terminals {
     }
 
     pub(crate) fn open_as(&self, account: &Account, opening: Opening) -> Result<String, Refusal> {
+        let agent = opening.program.agent_command();
         {
-            let mut held = self.held();
+            let mut held = self.once_not_on_hold(agent);
             let ended = |terminal: &&Arc<Terminal>| terminal.has_ended();
             let running = held.terminals.len() - held.terminals.iter().filter(ended).count();
-            if held.is_over || running + held.starting >= MOST_TERMINALS {
+            if held.is_over || running + held.starting.len() >= MOST_TERMINALS {
                 return Err(Refusal::TooMany);
             }
-            held.starting += 1;
+            held.starting.push(agent);
         }
         let started = self.started(account, opening);
         let mut held = self.held();
-        held.starting -= 1;
+        held.has_started(agent);
+        self.may_start.notify_all();
         let terminal = started?;
         if held.is_over {
             drop(held);
@@ -233,31 +251,33 @@ impl Terminals {
             Program::Ruled(run) => Some(first_message(run)?),
             _ => None,
         };
-        let (kind, shell, line) = match opening.program {
-            Program::Shell => (Kind::Shell, account.shell.clone(), None),
-            Program::Claude(start) => {
-                let told = claude_line(
+        let (agent, shell, line) = match opening.program {
+            Program::Shell => (None, account.shell.clone(), None),
+            Program::Talk(program, start) => {
+                let on = match opening.account {
+                    Some(_) => OnAccount::OfTheList,
+                    None => OnAccount::TheTerminals,
+                };
+                let told = agent_line(
                     &account.shell,
+                    program,
                     &start,
-                    opening.account.is_some(),
+                    on,
                     handed_over.is_some(),
                     &marks,
                 )?;
                 environment.extend(told.variable);
                 environment.extend(of_the_line);
-                (Kind::Claude, told.shell, Some(told.line))
+                (Some(program), told.shell, Some(told.line))
             }
             Program::Ruled(run) => {
                 let told = ruled_line(&account.shell, &run, &marks)?;
                 environment.extend(told.variable);
                 environment.extend(of_the_line);
-                (Kind::Claude, told.shell, Some(told.line))
+                (Some(run.program), told.shell, Some(told.line))
             }
         };
-        environment.extend(account_variables(
-            opening.account.as_deref(),
-            line.is_some(),
-        ));
+        environment.extend(account_variables(opening.account.as_ref(), line.is_some()));
         let arguments = line.as_ref().map(|line| ["-i", "-c", line].map(OsStr::new));
         let (carried, listener) =
             Carried::new(line.is_some().then_some(marks)).map_err(Refusal::NotStarted)?;
@@ -276,7 +296,8 @@ impl Terminals {
         let side = Arc::new(started.atlas_side);
         let terminal = Arc::new(Terminal {
             id,
-            kind,
+            folder: opening.folder,
+            agent,
             root: key,
             side: Arc::downgrade(&side),
             before_the_first_line: OnceLock::new(),
@@ -315,10 +336,12 @@ impl Terminals {
         // Without it nothing is known of the plan and the conversation is on the terminal alone.
         Ok(match opening.program {
             Program::Shell => None,
-            Program::Claude(ref start) => HandedOver::new(
+            Program::Talk(program, ref start) => HandedOver::new(
+                program,
                 opening.status_line.as_ref(),
                 opening.talk.take().map(|talk| {
                     let of = OfWhat {
+                        program,
                         terminal: id.to_owned(),
                         work: WorkFolder::of(&opening.folder),
                         atlas_server: None,
@@ -326,11 +349,12 @@ impl Terminals {
                         begins: None,
                         offers: Offers::AreLeftOut,
                         limit_of_talk: TurnLimit::Follows,
+                        called_with: None,
                         judge: None,
                     };
                     |folder: &Path| self.hook_desk()?.open(folder, of, talk)
                 }),
-                opening.account.as_deref(),
+                opening.account.as_ref().map(|one| one.folder.as_path()),
                 &account.home,
             )
             .ok(),
@@ -384,7 +408,7 @@ impl Terminals {
         }
     }
 
-    /// Types `message` into the input line of the terminal's Claude Code and enters it once it is seen to
+    /// Types `message` into the input line of the terminal's agent and enters it once it is seen to
     /// stand there. Waits up to two seconds for that, so not for a thread that draws.
     pub fn send(&self, id: &str, message: &OwnMessage) -> Result<Sent, NotTyped> {
         let terminal = self.find(id).map_err(|_| NotTyped::Gone)?;
@@ -392,13 +416,12 @@ impl Terminals {
         terminal.send(hooks, message)
     }
 
-    /// Holds the terminal's Claude Code to `limit`, for all it does from here on. Says whether it does.
-    pub fn hold(&self, id: &str, limit: TurnLimit) -> bool {
-        let terminal = self.find(id).ok();
-        terminal.is_some_and(|one| one.hooks().is_some_and(|hooks| hooks.hold(limit)))
+    /// Holds the terminal's agent to `limit`, for all it does from here on. `None` where nothing does.
+    pub fn hold(&self, id: &str, limit: TurnLimit) -> Option<HeldFrom> {
+        self.find(id).ok()?.hooks()?.hold(limit)
     }
 
-    /// Has the terminal's Claude Code stop its turn, by one Escape.
+    /// Has the terminal's agent stop its turn, by one Escape.
     pub fn stop(&self, id: &str) -> Result<(), NotTyped> {
         let terminal = self.find(id).map_err(|_| NotTyped::Gone)?;
         let hooks = terminal.hooks().ok_or(NotTyped::NotHeard)?;
@@ -430,10 +453,39 @@ impl Terminals {
         Ok(end_these(&[self.find(id)?]))
     }
 
-    /// Ends the terminal of a Claude Code that waits for a message, unless the person is at it: words of theirs
-    /// stand in its input line, or something is open there that an end would close. `ended` is told whether it
-    /// did, later and on a thread of its own, so whoever hears every terminal can ask for it.
-    pub fn end_unless_in_use(&self, id: &str, ended: impl FnOnce(bool) + Send + 'static) {
+    /// The shell of the terminal, under which everything in it runs. `None` where it has ended.
+    pub fn shell_of(&self, id: &str) -> Option<ProcessKey> {
+        let terminal = self.find(id).ok()?;
+        (!terminal.has_ended()).then_some(terminal.root)
+    }
+
+    /// Ends the terminal of an agent that waits for a message, unless the person is at it: words of theirs
+    /// stand in its input line, or something is open there that an end would close. Nor is it ended where
+    /// `is_needed`. `ended` is told whether it did, later and on a thread of its own on which `is_needed` is
+    /// asked as well, so whoever hears every terminal can ask for it.
+    pub fn end_unless_in_use(
+        &self,
+        id: &str,
+        is_needed: impl FnOnce() -> bool + Send + 'static,
+        ended: impl FnOnce(bool) + Send + 'static,
+    ) {
+        let is_in_use = |terminal: &Terminal| {
+            !terminal.has_ended() && (is_needed() || terminal.has_the_person())
+        };
+        self.end_later(id, is_in_use, ended);
+    }
+
+    /// The same whatever stands in the terminal, for one that nobody sees.
+    pub fn end_unseen(&self, id: &str, ended: impl FnOnce(bool) + Send + 'static) {
+        self.end_later(id, |_| false, ended);
+    }
+
+    fn end_later(
+        &self,
+        id: &str,
+        is_in_use: impl FnOnce(&Terminal) -> bool + Send + 'static,
+        ended: impl FnOnce(bool) + Send + 'static,
+    ) {
         let Ok(terminal) = self.find(id) else {
             return ended(true);
         };
@@ -450,8 +502,7 @@ impl Terminals {
         let began = thread::Builder::new().name("idle terminal".into()).spawn({
             let tell = tell.clone();
             move || {
-                let is_in_use = !terminal.has_ended()
-                    && matches!(terminal.hand().drawn().look(), Look::Words(_) | Look::Menu);
+                let is_in_use = is_in_use(&terminal);
                 if !is_in_use {
                     end_these(&[terminal]);
                 }
@@ -465,7 +516,7 @@ impl Terminals {
 
     /// Whether a program runs in a plain terminal beside the person's shell: in front, behind or
     /// paused. A shell they started inside it is one, as from here it looks like a script. None when
-    /// it cannot be told. Claude Code's own terminal says no once it ended and nobody typed a line
+    /// it cannot be told. An agent's own terminal says no once it ended and nobody typed a line
     /// there since; what else it does is [`Listed::agent`]. A no is answered at once; anything else after [`PROMPT_LIMIT`], as a prompt may run a helper.
     pub fn runs_a_program(&self, id: &str) -> Result<Option<bool>, Refusal> {
         self.runs_a_program_for(id, PROMPT_LIMIT)
@@ -473,7 +524,7 @@ impl Terminals {
 
     fn runs_a_program_for(&self, id: &str, limit: Duration) -> Result<Option<bool>, Refusal> {
         let terminal = self.find(id)?;
-        if terminal.kind != Kind::Shell {
+        if terminal.agent.is_some() {
             let is_left = terminal.has_ended_agent()
                 && !terminal.typed_since_the_agent.load(Ordering::Relaxed);
             return Ok((is_left || terminal.has_ended()).then_some(false));
@@ -494,6 +545,22 @@ impl Terminals {
         }
     }
 
+    /// The programs that run in this terminal now, by their numbers. Empty where Atlas cannot ask.
+    pub fn programs_in(&self, id: &str) -> Vec<u32> {
+        let terminal = self.find(id).ok();
+        let programs = terminal.and_then(|one| {
+            let side = one.side.upgrade()?;
+            Some(programs_in(&KernelProcesses, &side, one.root))
+        });
+        programs.unwrap_or_default()
+    }
+
+    fn program_files_in(&self, id: &str) -> Vec<PathBuf> {
+        let programs = self.programs_in(id).into_iter();
+        let files = programs.filter_map(|pid| KernelProcesses.executable(pid));
+        files.collect()
+    }
+
     pub fn list(&self) -> Result<Vec<Listed>, Refusal> {
         let held = self.held();
         let listed = held.terminals.iter().map(|terminal| {
@@ -501,7 +568,10 @@ impl Terminals {
             let flow = terminal.carried.flow();
             Listed {
                 id: terminal.id.clone(),
-                kind: terminal.kind,
+                kind: match terminal.agent {
+                    Some(_) => Kind::Agent,
+                    None => Kind::Shell,
+                },
                 state: if flow.life() == Life::Ended {
                     State::Ended
                 } else {
@@ -535,8 +605,8 @@ impl Terminals {
             .ok_or_else(|| std::io::ErrorKind::NotFound.into())
     }
 
-    /// Tells each [`StatusLine::tell`](crate::StatusLine) what Claude Code said last of the plan. Returns
-    /// the terminals of Claude Code that never said a thing, as where hooks are switched off.
+    /// Tells each [`StatusLine::tell`](crate::StatusLine) what its agent said last of the plan. Returns
+    /// the terminals of agents that never said a thing, as where hooks are switched off.
     pub fn hear_usage(&self) -> Vec<String> {
         let terminals = self.held().terminals.clone();
         let mut silent = Vec::new();
@@ -546,7 +616,7 @@ impl Terminals {
                     handed_over.hear();
                     handed_over.is_silent()
                 }
-                None => terminal.kind == Kind::Claude,
+                None => terminal.agent.is_some(),
             };
             if is_silent {
                 silent.push(terminal.id.clone());
@@ -573,6 +643,7 @@ impl Terminals {
         let terminals = {
             let mut held = self.held();
             held.is_over = true;
+            self.may_start.notify_all();
             std::mem::take(&mut held.terminals)
         };
         let still_run = end_these(&terminals);

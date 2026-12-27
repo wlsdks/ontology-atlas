@@ -177,7 +177,7 @@ test.describe("agent destination chat", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const runners = [
-      { id: 'claude-acp', label: 'Claude Agent' },
+      { id: 'claude-acp', label: 'Claude Code' },
       { id: 'codex-acp', label: 'Codex' },
     ].map(runner => ({ ...runner, verified: true, isolated: true, icon: null, brandInk: null, description: '', website: null, license: null, launchKind: 'npx', cliPath: '/fixture/cli', adapterPath: null, adapterPackage: null }));
     await installDesktopRailRuntime(page, {}, {
@@ -199,7 +199,7 @@ test.describe("agent destination chat", () => {
     await expect(panel).toHaveAttribute('aria-label', /Codex/);
     const calls = await page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls);
     expect(calls.filter(call => call.command === 'acp_detect_runtimes').length).toBeGreaterThanOrEqual(4);
-    expect(calls.some(call => call.command === 'acp_send')).toBe(false);
+    expect(calls.map(call => call.command)).not.toContain('talk_open');
     await page.getByTestId('analysis-workbench-close').click();
     await expect(panel).toBeHidden();
   });
@@ -208,7 +208,7 @@ test.describe("agent destination chat", () => {
   test('a queued task without a named runner waits for verified detection', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const runtime = { id: 'claude-acp', label: 'Claude Agent', verified: true, isolated: true, icon: null, brandInk: null, description: '', website: null, license: null, launchKind: 'npx', cliPath: '/fixture/cli', adapterPath: null, adapterPackage: null };
+    const runtime = { id: 'claude-acp', label: 'Claude Code', verified: true, isolated: true, icon: null, brandInk: null, description: '', website: null, license: null, launchKind: 'npx', cliPath: '/fixture/cli', adapterPath: null, adapterPackage: null };
     await installDesktopRailRuntime(page, {}, {
       fast: [{ ...runtime, state: 'login-unknown' }],
       probed: [{ ...runtime, state: 'ready' }],
@@ -219,9 +219,13 @@ test.describe("agent destination chat", () => {
     await page.goto('/ko/?guides=off&e2e=1');
     await page.getByTestId('first-run-open').click();
     await expect(page.getByTestId('acp-chat-panel')).toBeVisible();
-    await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('aria-label', /Claude Agent/);
-    // The fixture stops at session creation; no user turn or provider request runs.
-    expect(await page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.some(call => call.command === 'acp_send'))).toBe(false);
+    await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('aria-label', /Claude Code/);
+    const calls = () => page.evaluate(() => (window as unknown as { __nativeCalls: { command: string; args?: { probeLogin?: boolean } }[] }).__nativeCalls);
+    await expect.poll(async () => (await calls()).map(call => call.command), 'the task a person handed over is begun').toContain('talk_open');
+    const made = await calls();
+    const verified = made.findIndex(call => call.command === 'acp_detect_runtimes' && call.args?.probeLogin === true);
+    expect(verified).toBeGreaterThanOrEqual(0);
+    expect(made.slice(0, verified).map(call => call.command), 'begun before the sign-in was verified').not.toContain('talk_open');
   });
 });
 

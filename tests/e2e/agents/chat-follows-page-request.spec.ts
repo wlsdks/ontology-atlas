@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { askedOf, saidOf } from '../../../src/shared/lib/agent-chat/talk/talk.fixture';
 import { FIXTURE_OVERVIEW } from '../organization/organization-bridge';
 import { openWithAgent } from '../organization/organization-screen-harness';
 
@@ -11,13 +12,10 @@ const LONG_ANSWER = [
 ].join('\n\n');
 
 const EARLIER_CONVERSATION = {
-  sessionId: 'earlier-reading',
+  id: 'earlier-reading',
   title: 'Read 4 new sources',
-  updatedAt: '2026-11-23T10:00:00.000Z',
-  told: [
-    { sessionUpdate: 'user_message_chunk', content: { type: 'text', text: 'Read 4 new sources' }, messageId: 'u-1' },
-    { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: LONG_ANSWER }, messageId: 'a-1' },
-  ],
+  lastAt: '2026-11-23T10:00:00.000Z',
+  lines: [askedOf('Read 4 new sources'), saidOf(LONG_ANSWER)],
 };
 
 const transcript = (page: Page) => page.getByTestId('acp-chat-transcript');
@@ -25,29 +23,33 @@ const distanceFromEnd = (page: Page) =>
   transcript(page).evaluate((list) => list.scrollHeight - list.clientHeight - list.scrollTop);
 
 /**
- * The Mac's engine lays the page out between the starting row's leaving and the request's landing, and
- * moves a box that became too short at once; Chromium puts that off while it anchors scrolling.
+ * The Mac's engine lays the page out as the request lands and moves a box that became too short at once;
+ * Chromium puts that off while it anchors scrolling.
  */
-async function layOutWhenTheStartingRowLeaves(page: Page) {
+async function layOutWhenTheRequestLands(page: Page) {
   await page.addInitScript(() => {
-    const remove = Node.prototype.removeChild;
-    Node.prototype.removeChild = function <T extends Node>(child: T): T {
-      const removed = remove.call(this, child) as T;
-      if (removed instanceof HTMLElement && removed.dataset.testid === 'acp-starting') {
-        const list = document.querySelector<HTMLElement>('[data-testid="acp-chat-transcript"]')!;
+    const insert = Node.prototype.insertBefore;
+    Node.prototype.insertBefore = function <T extends Node>(child: T, before: Node | null): T {
+      const isRequest = child instanceof HTMLElement && child.textContent?.startsWith('Read 2 new sources') === true && (child.dataset.acpEntry === 'user' || child.querySelector('[data-acp-entry="user"]') !== null);
+      const list = isRequest ? document.querySelector<HTMLElement>('[data-testid="acp-chat-transcript"]') : null;
+      if (list) {
         list.style.overflowAnchor = 'none';
         Object.assign(window, { __topBeforeTheRequest: list.scrollTop });
       }
-      return removed;
+      return insert.call(this, child, before) as T;
+    };
+    const append = Node.prototype.appendChild;
+    Node.prototype.appendChild = function <T extends Node>(child: T): T {
+      return this.isConnected ? this.insertBefore(child, null) : append.call(this, child) as T;
     };
   });
 }
 
 test('a request pressed on a page is in view in the conversation it reopens, and its answer is followed', async ({ page }) => {
-  await layOutWhenTheStartingRowLeaves(page);
+  await layOutWhenTheRequestLands(page);
   const overview = structuredClone(FIXTURE_OVERVIEW);
   overview.sourcesUnread = ['sources/2026-11-25-standup.md', 'sources/2026-11-26-review.md'];
-  const harness = await openWithAgent(page, overview, {}, undefined, { pastSessions: [EARLIER_CONVERSATION] });
+  const harness = await openWithAgent(page, overview, {}, undefined, { past: [EARLIER_CONVERSATION] });
 
   await page.getByTestId('organization-read-sources').click();
   const request = transcript(page).locator('[data-acp-entry="user"]').last();

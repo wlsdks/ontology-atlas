@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { isGuardedRuntime, rememberedTool } from '@/features/acp-session';
+import { hasTalk, rememberedTool } from '@/features/acp-session';
 import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { detectAcpRuntimes, type AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 import { preferredConversationRuntime, useAgentDefaults } from '@/shared/lib/preferences/agent-default-preferences';
@@ -18,8 +18,8 @@ export interface NamedAgent {
 function sendable(runtimes: readonly AcpRuntimeStatus[] | null, checked: boolean): NamedAgent[] {
   return (runtimes ?? [])
     .filter(
-      ({ id, state, verified, isolated }) =>
-        (state === 'ready' || (!checked && state === 'login-unknown')) && verified && isGuardedRuntime(id, isolated),
+      ({ id, state, verified }) =>
+        (state === 'ready' || (!checked && state === 'login-unknown')) && verified && hasTalk(id),
     )
     .map(({ id, label }) => ({ id, label }));
 }

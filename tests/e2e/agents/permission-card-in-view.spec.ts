@@ -14,11 +14,10 @@ const ASKS: Record<string, Ask> = {
 };
 const WINDOWS = [{ width: 1512, height: 900 }, { width: 1040, height: 720 }];
 
-async function openCard(page: Page, ask: Ask, size: { width: number; height: number }, beforeAsking?: () => Promise<void>) {
+async function openCard(page: Page, ask: Ask, size: { width: number; height: number }) {
   await page.setViewportSize(size);
   await page.addInitScript(() => localStorage.setItem('atlas.acp-chat.width', '344'));
   const harness = await openLibraryWorkScenario(page, ask);
-  await beforeAsking?.();
   await harness.read(page);
   await harness.wait(page);
   const card = page.getByTestId('acp-permission-card');
@@ -75,39 +74,3 @@ for (const size of WINDOWS) test(`a command longer than the card says it goes on
   expect(await outOfReach(page)).toEqual([]);
 });
 
-const UNFIT = '# Plan\n\nNo contract at all.\n';
-
-/** Holds the app's check of the page until `letGo`, by holding the one question it asks of Rust. */
-async function holdPageCheck(page: Page) {
-  await page.evaluate(() => {
-    const host = window as unknown as { __readSourceText: (ask: { command: string }) => Promise<unknown>; __letPageCheckGo: () => void };
-    const read = host.__readSourceText;
-    const held = new Promise<void>((resolve) => { host.__letPageCheckGo = resolve; });
-    host.__readSourceText = async (ask) => {
-      if (ask.command === 'wiki_judge_page_write') await held;
-      return read(ask);
-    };
-  });
-  return () => page.evaluate(() => (window as unknown as { __letPageCheckGo: () => void }).__letPageCheckGo());
-}
-
-for (const size of WINDOWS) for (const [name, ask] of Object.entries<Ask>({
-  'the page fits': { filePermission: true, permissionFile: 'wiki/architecture.md' },
-  'the page has problems': { filePermission: true, permissionFile: 'wiki/plan.md', permissionText: UNFIT },
-})) {
-  test(`the page check answers without moving the answers when ${name} at ${size.width}×${size.height}`, async ({ page }) => {
-    let letGo!: () => Promise<void>;
-    const card = await openCard(page, ask, size, async () => { letGo = await holdPageCheck(page); });
-    const line = card.getByTestId('acp-permission-page-verdict');
-    await expect(line).toHaveAttribute('data-check', 'checking');
-    const answers = () => card.evaluate((el) => ['acp-permission-reject', 'acp-permission-allow'].map((id) => {
-      const { x, y, width, height } = el.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
-      return { x, y, width, height };
-    }));
-    const before = await answers();
-    await letGo();
-    await expect(line).toHaveAttribute('data-check', 'checked');
-    expect(await answers()).toEqual(before);
-    expect(await outOfReach(page)).toEqual([]);
-  });
-}

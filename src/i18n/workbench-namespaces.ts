@@ -13,7 +13,6 @@ export const LAYOUT_NAMESPACES = [
   'agentUndo',
   'appOnly',
   'appUpdate',
-  'agentSetup',
   'edgeTypes',
   'edgeTypesPlain',
   'failures',
@@ -50,7 +49,7 @@ export const LAYOUT_NAMESPACES = [
 ] as const;
 
 /** What the app's talk reads beyond the layout: its words come with its code, after the first screen (`src/app/talk/talk-piece.ts`). */
-export const TALK_NAMESPACES = ['analysisWorkbench', 'moru', 'saveTextFile', 'vaultAgentPanel'] as const;
+export const TALK_NAMESPACES = ['agentSetup', 'analysisWorkbench', 'moru', 'saveTextFile', 'vaultAgentPanel'] as const;
 
 const MAP_NAMESPACES = [
   'analysisWorkbench',
@@ -84,14 +83,14 @@ const MAP_NAMESPACES = [
 
 /** Keyed by the screen's route id. */
 export const SCREEN_NAMESPACES = {
-  '/$locale/_app/agents': ['agentConnect', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'metadata', 'openVaultCta', 'termHints'],
+  '/$locale/_app/agents': ['agentConnect', 'agentSetup', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'metadata', 'openVaultCta', 'pageList', 'termHints'],
   '/$locale/_app/all-projects': ['metadata'],
-  '/$locale/_app/architecture': ['codeFolder', 'harness', 'harnessConflicts', 'harnessExperiments', 'harnessImprove', 'harnessSkipAsking', 'metadata', 'previewStage'],
+  '/$locale/_app/architecture': ['codeFolder', 'harness', 'harnessConflicts', 'harnessExperiments', 'harnessImprove', 'harnessSkipAsking', 'metadata', 'pageList', 'previewStage'],
   '/$locale/_app/automations': ['atlasGit', 'automations', 'changeBriefing', 'codeFolder', 'metadata', 'openVaultCta'],
   '/$locale/_app/changes': ['agentConnect', 'atlasGit', 'branchReview', 'changeBriefing', 'changeDigest', 'codeFolder', 'docsVault', 'fullDetail', 'gitBriefing', 'metadata', 'openVaultCta', 'prBriefing', 'releases'],
   '/$locale/_app/docs': ['agentFiles', 'conceptSections', 'constellations', 'copyFilePath', 'docsVault', 'editProvenance', 'metadata', 'ontologyRelations', 'saveTextFile', 'skillParity', 'vaultWidgets'],
-  '/$locale/_app/for-you': ['forYou', 'harnessImprove', 'metadata', 'openVaultCta'],
-  '/$locale/_app/git': ['atlasGit', 'codeReader', 'metadata'],
+  '/$locale/_app/for-you': ['forYou', 'harnessImprove', 'metadata', 'openVaultCta', 'pageList'],
+  '/$locale/_app/git': ['atlasGit', 'codeReader', 'metadata', 'pageList'],
   // The root address chooses between the first run and the map, so it reads both.
   '/$locale/_app/': [...MAP_NAMESPACES, 'gitBriefing'],
   '/$locale/_app/library': ['conceptSections', 'docsVault', 'libraryImport', 'metadata', 'ontologyRelations', 'openVaultCta', 'saveTextFile', 'vaultWidgets'],
@@ -103,7 +102,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/project/fallback': ['copyFilePath', 'editProvenance', 'metadata', 'openVaultCta', 'projectFreshness', 'projectPages', 'vaultWidgets'],
   '/$locale/_app/project/new': ['metadata', 'openVaultCta', 'projectFreshness', 'projectPages', 'vaultWidgets'],
   '/$locale/_app/projects': ['metadata', 'openVaultCta', 'projectPages'],
-  '/$locale/_app/teach': ['download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta', 'teachAi'],
+  '/$locale/_app/teach': ['agentSetup', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta', 'pageList', 'teachAi'],
   '/$locale/_app/today': ['download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/topology': MAP_NAMESPACES,
   '/$locale/_app/work-status': ['atlasGit', 'codeFolder', 'metadata', 'previewStage', 'vaultWidgets', 'workStatus'],

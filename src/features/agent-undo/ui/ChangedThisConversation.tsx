@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -46,8 +46,8 @@ export function ChangedThisConversation({
   turnRunning: boolean;
 }) {
   const t = useTranslations('agentUndo');
-  const { changes, undoing, refused, failure, undo, dismiss } = useConversationChanges(rootPath, conversationId);
-  const { start, chosen, choose } = useRequestStart(rootPath && conversationId ? `${rootPath}\n${conversationId}` : null, changes, turnRunning);
+  const { changes, undoing, refused, outdated, failure, undo, dismiss } = useConversationChanges(rootPath, conversationId);
+  const { start, chosen, choose } = useRequestStart(rootPath, conversationId, changes, turnRunning);
   const groups = changes?.groups ?? [];
   // A turn whose last scan failed has changes no group lists yet; Undo all records them first.
   const unrecorded = changes?.unrecorded === true;
@@ -62,13 +62,13 @@ export function ChangedThisConversation({
   // Said until it is finished, and left to the failure's own words right after a press.
   const unfinished = !blocked && failure === null
     && standing.some((group) => group.undoUnfinished && !group.files.some((file) => file.heldBack));
-  const needsWords = unrecorded || unfinished || refused.length > 0 || failure !== null;
+  const needsWords = unrecorded || unfinished || refused.length > 0 || outdated.length > 0 || failure !== null;
   // A new write, or the end of a turn, makes it another list: what the person chose was for the one they saw.
   const list = `${turnRunning ? 'running' : 'idle'}:${[...groups, ...cannotTell].map(({ id }) => id).join(',')}`;
   const isOpen = needsWords || (chosen?.list === list ? chosen.open : !turnRunning && (cutShort !== null || latest.length > 0 || cannotTell.some((file) => !file.undone)));
 
   if (!isOpen) {
-    const isAllUndone = groups.length > 0 && standing.length === 0 && cannotTell.every((file) => file.undone);
+    const isAllUndone = groups.length + cannotTell.length > 0 && standing.length === 0 && cannotTell.every((file) => file.undone);
     return (
       <section
         data-testid="agent-undo-changes"
@@ -92,6 +92,8 @@ export function ChangedThisConversation({
   }
 
   const refusedFiles = refused.flatMap((group) => group.files);
+  // It takes none of the files to check, so beside them it says how many it does take.
+  const leavesSome = cannotTell.some((file) => !file.undone);
   const undoAll = standing.length === 0 && !unrecorded ? null : (
     <div className="flex justify-end">
       <button
@@ -101,7 +103,7 @@ export function ChangedThisConversation({
         onClick={() => void undo(null)}
         className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'tracking-label' })}
       >
-        {undoing === 'all' ? t('undoing') : t('undoAll')}
+        {undoing === 'all' ? t('undoing') : leavesSome && !unrecorded ? t('undoCount', { count: standingFiles(groups) }) : t('undoAll')}
       </button>
     </div>
   );
@@ -142,9 +144,10 @@ export function ChangedThisConversation({
             {REASONS.map((reason) => {
               const paths = [...new Set(refusedFiles.filter((file) => file.reason === reason).map((file) => file.path))];
               if (paths.length === 0) return null;
-              return <Notice key={reason} testId="agent-undo-refused">{t(HELD_BACK_WORDS[reason].refused, { paths: paths.join(', ') })}</Notice>;
+              return <Notice key={reason} isAnswer testId="agent-undo-refused">{t(HELD_BACK_WORDS[reason].refused, { paths: paths.join(', ') })}</Notice>;
             })}
-            {failure ? <Notice urgent>{t(failure.partway ? 'stoppedPartway' : 'failed', { reason: t(failure.reason) })}</Notice> : null}
+            {outdated.length > 0 ? <Notice isAnswer testId="agent-undo-outdated">{t('outdated', { count: outdated.length, paths: outdated.slice(0, FILES_NAMED).join(', '), more: Math.max(0, outdated.length - FILES_NAMED) })}</Notice> : null}
+            {failure ? <Notice isAnswer urgent>{t(failure.partway ? 'stoppedPartway' : 'failed', { reason: t(failure.reason) })}</Notice> : null}
             {unfinished ? <Notice testId="agent-undo-unfinished">{t('unfinished')}</Notice> : null}
           </>
         )}
@@ -199,7 +202,7 @@ function ChangedFiles({ latest, earlier, changedByOthers, cannotTell, blocked, u
       <span className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] [word-break:keep-all]">{title}</span>
       {hasLatest && !isHalfUndone ? (
         <span data-testid="agent-undo-saved" className="shrink-0 text-label tracking-label text-[color:var(--color-text-tertiary)]">
-          {standing === 0 ? t('allUndone') : t('savedInFolder', { count: standing })}
+          {standing === 0 ? t(cannotTell.some((file) => !file.undone) ? 'undone' : 'allUndone') : t('savedInFolder', { count: standing })}
         </span>
       ) : null}
     </>
@@ -276,7 +279,7 @@ function ChangedFiles({ latest, earlier, changedByOthers, cannotTell, blocked, u
             ) : null}
           </div>
         ) : null}
-        <CannotTellFiles files={cannotTell} blocked={blocked} undoing={undoing} heldBackWords={(why) => t(HELD_BACK_WORDS[why].file)} onUndo={(id) => onUndo([id])} />
+        <CannotTellFiles files={cannotTell} blocked={blocked} undoing={undoing} heldBackWords={(why) => t(HELD_BACK_WORDS[why].file)} onUndo={onUndo} />
       </div>
     </>
   );
@@ -360,10 +363,15 @@ function EarlierRequest({ groups, others, blocked, undoing, onUndo }: {
   );
 }
 
-/** One sentence the person should read before the list; `urgent` for an answer to their press. */
-function Notice({ testId, urgent = false, children }: { testId?: string; urgent?: boolean; children: ReactNode }) {
+/** One sentence the person should read before the list. `isAnswer`: to a press, which may have been far below it. */
+function Notice({ testId, isAnswer = false, urgent = false, children }: { testId?: string; isAnswer?: boolean; urgent?: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (isAnswer) ref.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [isAnswer]);
   return (
     <p
+      ref={ref}
       role={urgent ? 'alert' : 'status'}
       data-testid={testId}
       className="rounded-chip border border-[color:var(--color-amber-signal-a60)] bg-[color:var(--color-amber-signal-a16)] px-2 py-1 text-label tracking-label text-[color:var(--color-text-secondary)] [word-break:keep-all]"

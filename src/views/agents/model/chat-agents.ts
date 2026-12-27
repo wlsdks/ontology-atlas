@@ -1,4 +1,4 @@
-import { isGuardedRuntime } from '@/features/acp-session';
+import { hasTalk } from '@/features/acp-session';
 import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 
@@ -9,7 +9,7 @@ import { chatLaneOf, FEATURED_RUNTIME_IDS, RUNTIME_OF_CLIENT, type AgentClient, 
  * each with the chat lane its detail draws. Pure; O(runtimes + clients).
  */
 export interface ChatAgentEntry {
-  /** The registry id: the key the chat, the doctor and the test ids share. */
+  /** The registry id: the key the chat and the test ids share. */
   id: string;
   /** The name in this list of chats. Claude Code is the program; its maker lets a product call the agent in a menu "Claude". */
   label: string;
@@ -79,14 +79,13 @@ export function chatAgentListOf(
     .sort((left, right) => left.rank - right.rank || left.runtime.label.localeCompare(right.runtime.label, 'en', { sensitivity: 'base' }))
     .map(({ runtime }): ChatAgentEntry => {
       const client = clientOf.get(runtime.id) ?? null;
-      const chats = isGuardedRuntime(runtime.id, runtime.isolated);
+      const chats = hasTalk(runtime.id);
       return {
         id: runtime.id,
         label: AGENT_PROGRAMS.find(program => program.id === runtime.id)?.name ?? client?.name ?? runtime.label,
         runtime,
         client,
-        // Installing or signing in brings no chat here, so neither is offered as its next step.
-        lane: chats ? chatLaneOf(runtime, loginChecked, client !== null) : { state: 'none', reason: client ? 'noInAppChat' : 'noInAppChatYet', action: null },
+        lane: chatLaneOf(runtime, loginChecked, client !== null),
         chats,
         install: installWayOf(runtime),
       };

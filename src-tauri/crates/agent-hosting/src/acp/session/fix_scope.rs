@@ -1,37 +1,19 @@
-//! What a fix conversation may do without a card. File edits inside one fix's folders, its worktree
-//! and the check worktree beside it, found again through `fix_worktree::located` on every question
-//! (decision ba95a928, its edit half): a fix discarded or moved has no folders, so nothing passes
-//! for it any more. Commands run in the agent program's own sandbox where Atlas knows how to start
-//! it that way (`agent_start`); everywhere else each command asks.
+//! What a fix conversation over ACP may do without a card. File edits inside the folder it was started
+//! in, one of the fix's own (`workarounds::fix_folders`). Commands run in the agent program's own
+//! sandbox where Atlas knows how to start it that way (`agent_start`); everywhere else each command
+//! asks.
 
-use std::path::{Component, Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::Serialize;
 use serde_json::{Value, json};
-use tauri::{AppHandle, Manager, Runtime};
+use tauri::{AppHandle, Manager};
 
-use super::placement::{
-    comparable_name, may_reach_another_computer, ordinary_name, resolve_for_comparison,
-    secret_word_in_file_name,
-};
 use workarounds::CommandsHere;
-use workarounds::fix_worktree::{
-    FixStarts, WORKTREE_GONE, check_worktree, common_dir, located, verified_admin,
-};
-
-/// Names inside a fix folder whose files an agent program or Git reads as instructions, settings
-/// or hooks: an edit to them always asks.
-const AGENT_CONFIG_NAMES: &[&str] = &[
-    ".git",
-    ".claude",
-    ".codex",
-    ".agents",
-    ".cursor",
-    ".gemini",
-    ".mcp.json",
-];
+use workarounds::fix_folders::FixPlaces;
+use workarounds::fix_worktree::{FixStarts, WORKTREE_GONE};
 
 /// A session started for one fix: what finds its folders again.
 #[derive(Debug, Clone)]
@@ -67,8 +49,8 @@ pub struct FixAgentStart {
     pub(crate) mode: String,
 }
 
-/// `agent_start` for the agent program `runtime_id` (`acp-registry.json`) started in one of the
-/// fix's `folders`, worktrees of the repository whose `.git` is `common`. Its sandbox writes only
+/// `agent_start` for the agent program `runtime_id` started in one of a
+/// fix's folders, whose Git folders are `closed`. Its sandbox writes only
 /// in the folder it started in, never in a Git folder of the fix or the repository's: the checking
 /// conversation cannot change the fix it judges. Only the two pinned adapters whose sandboxes Atlas read are started
 /// this way.
@@ -86,37 +68,25 @@ pub struct FixAgentStart {
 /// Only where a run proved the sandbox holds (`SANDBOX_PROVEN_HERE`): Claude's sandbox does not run
 /// on Windows and needs bubblewrap on Linux, where `failIfUnavailable` would refuse the session, so
 /// there a fix starts as any session does and each command asks.
-pub(crate) fn agent_start(
-    runtime_id: &str,
-    folders: &[PathBuf],
-    common: &Path,
-) -> Option<FixAgentStart> {
-    agent_start_where(SANDBOX_PROVEN_HERE, runtime_id, folders, common)
+pub(crate) fn agent_start(runtime_id: &str, closed: &[PathBuf]) -> Option<FixAgentStart> {
+    agent_start_where(SANDBOX_PROVEN_HERE, runtime_id, closed)
 }
 
 /// Whether this build's platform is one where an agent's own sandbox was run and held (macOS).
 const SANDBOX_PROVEN_HERE: bool = matches!(CommandsHere::PROVEN, CommandsHere::InASandbox);
 
-fn git_folders(folders: &[PathBuf], common: &Path) -> Vec<PathBuf> {
-    let own = folders.iter().map(|folder| folder.join(".git"));
-    own.chain([common.to_path_buf()]).collect()
-}
-
 pub(super) fn agent_start_where(
     sandbox_proven: bool,
     runtime_id: &str,
-    folders: &[PathBuf],
-    common: &Path,
+    closed: &[PathBuf],
 ) -> Option<FixAgentStart> {
     if !sandbox_proven {
         return None;
     }
     match runtime_id {
-        "claude-acp" => {
-            let closed = git_folders(folders, common);
-            Some(FixAgentStart {
-                env: Vec::new(),
-                session_meta: Some(json!({ "claudeCode": { "options": {
+        "claude-acp" => Some(FixAgentStart {
+            env: Vec::new(),
+            session_meta: Some(json!({ "claudeCode": { "options": {
                     "settingSources": [],
                     "settings": {
                         "permissions": agent_setup::isolation::isolated_claude_permissions(),
@@ -131,9 +101,8 @@ pub(super) fn agent_start_where(
                         },
                     },
                 } } })),
-                mode: "default".to_string(),
-            })
-        }
+            mode: "default".to_string(),
+        }),
         "codex-acp" if CODEX_RUNS_WITHOUT_ASKING => Some(codex_start()),
         _ => None,
     }
@@ -166,189 +135,42 @@ fn codex_start() -> FixAgentStart {
 /// write: Codex takes a change of mode only from the next turn, so Atlas could only stop it.
 const CODEX_RUNS_WITHOUT_ASKING: bool = false;
 
-/// One fix's folders and the checked-out folder it was made from, spelled as every session's paths
-/// are (`confined_files::verbatim::canonicalize`): the edit check resolves an agent's path that way
-/// (`resolve_for_comparison`), and a vault session's folder is that way (`GrantedVault`). On
-/// Windows that is `\\?\D:\…`, which `Path` never compares equal to the plain `D:\…` the fix
-/// worktree code hands Git, so the plain spelling stops at this seam. Grants keep the plain spelling
-/// and match a path in either (`grants::comparable`), so the checkout's grant check takes it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct FixPlaces {
-    /// The fix worktree first, then its check worktree when one stands.
-    pub(crate) folders: Vec<PathBuf>,
-    pub(crate) checkout: PathBuf,
-}
-
 /// Everything a conversation started for `fix_id` needs before its agent starts: the session, the
-/// folder it starts in (`fix_session_folder`), and how the agent starts (`agent_start`).
+/// folder it starts in (`folder_to_start_in`), and how the agent starts (`agent_start`).
 pub(crate) fn begin(
     app: &AppHandle,
     runtime_id: &str,
     fix_id: String,
     cwd: &str,
 ) -> Result<(PathBuf, FixSession), String> {
-    let mut fix = without_a_folder(app, fix_id)?;
-    let starts = app.state::<FixStarts>();
-    let folder = fix_session_folder(&fix, &starts, cwd)?;
-    fix.folder.clone_from(&folder);
-    let places = fix.places(&starts)?;
-    let common = common_dir(&places.checkout)?;
-    fix.agent = agent_start(runtime_id, &places.folders, &common);
-    Ok((folder, fix))
-}
-
-fn without_a_folder<R: Runtime>(app: &AppHandle<R>, fix_id: String) -> Result<FixSession, String> {
-    Ok(FixSession {
+    let fixes_root = workarounds::fix_worktree::fixes_root(app)?;
+    let places = FixPlaces::of(&app.state::<FixStarts>(), &fixes_root, &fix_id)?;
+    let folder = places.folder_to_start_in(cwd, |checkout| {
+        granted_vault::is_source_granted(checkout) || granted_vault::is_vault_granted(checkout)
+    })?;
+    let agent = agent_start(runtime_id, &places.git_folders()?);
+    let fix = FixSession {
         fix_id,
-        fixes_root: workarounds::fix_worktree::fixes_root(app)?,
+        fixes_root,
         ended: Arc::default(),
-        folder: PathBuf::new(),
-        agent: None,
-    })
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NoFolderOfFix {
-    Gone,
-    /// The fix does not have the folder, or the person took back what it was made from.
-    NotItsFolder,
-}
-
-/// Where an agent of a fix starts, and how its commands run there.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PlaceOfFix {
-    pub folder: PathBuf,
-    pub commands: CommandsHere,
-    /// Git's folders of the fix and of the repository, which the sandbox closes.
-    pub git_folders: Vec<PathBuf>,
-}
-
-/// `folder` as an agent of the fix may be started in it.
-pub fn place_of_fix<R: Runtime>(
-    app: &AppHandle<R>,
-    fix_id: &str,
-    folder: &str,
-) -> Result<PlaceOfFix, NoFolderOfFix> {
-    let fix = without_a_folder(app, fix_id.to_owned());
-    let found = fix.and_then(|fix| {
-        let starts = app.state::<FixStarts>();
-        let folder = fix_session_folder(&fix, &starts, folder)?;
-        let places = fix.places(&starts)?;
-        Ok(PlaceOfFix {
-            folder,
-            commands: CommandsHere::PROVEN,
-            git_folders: git_folders(&places.folders, &common_dir(&places.checkout)?),
-        })
-    });
-    found.map_err(|why| {
-        if why == WORKTREE_GONE {
-            NoFolderOfFix::Gone
-        } else {
-            NoFolderOfFix::NotItsFolder
-        }
-    })
+        folder: folder.clone(),
+        agent,
+    };
+    Ok((folder, fix))
 }
 
 impl FixSession {
     /// The session's own folder while the fix still has it; none once discarded or moved.
     pub(crate) fn roots(&self, starts: &FixStarts) -> Result<Vec<PathBuf>, String> {
-        let folders = self.places(starts)?.folders;
+        if self.ended.load(Ordering::Relaxed) {
+            return Err(WORKTREE_GONE.to_string());
+        }
+        let folders = FixPlaces::of(starts, &self.fixes_root, &self.fix_id)?.folders;
         Ok(folders
             .into_iter()
             .filter(|folder| *folder == self.folder)
             .collect())
     }
-
-    pub(crate) fn places(&self, starts: &FixStarts) -> Result<FixPlaces, String> {
-        let gone = || WORKTREE_GONE.to_string();
-        if self.ended.load(Ordering::Relaxed) {
-            return Err(gone());
-        }
-        let fix = located(starts, &self.fixes_root, &self.fix_id)?;
-        let checkout =
-            confined_files::verbatim::canonicalize(&fix.repo_root).map_err(|_| gone())?;
-        let worktree = confined_files::verbatim::canonicalize(&fix.worktree).map_err(|_| gone())?;
-        // A check worktree whose `.git` file leads elsewhere is left out rather than trusted.
-        let common = common_dir(&checkout)?;
-        let mut folders = vec![worktree];
-        if let Some(base) = check_worktree(&fix)? {
-            let base = confined_files::verbatim::canonicalize(base).map_err(|_| gone())?;
-            if verified_admin(&common, &base).is_some() {
-                folders.push(base);
-            }
-        }
-        Ok(FixPlaces { folders, checkout })
-    }
-}
-
-/// The folder a fix conversation starts in: `cwd` must be one of the fix's own folders, made from
-/// a checkout the person granted. The vault rules' grant check does not apply: Atlas made these.
-/// Spelled as `FixPlaces` is, as a vault session's folder.
-pub(crate) fn fix_session_folder(
-    fix: &FixSession,
-    starts: &FixStarts,
-    cwd: &str,
-) -> Result<PathBuf, String> {
-    let places = fix.places(starts)?;
-    let folder = confined_files::verbatim::canonicalize(cwd)
-        .map_err(|err| format!("cwd-unreadable:{err}"))?;
-    if !places.folders.contains(&folder) {
-        return Err("fix-cwd-outside".to_string());
-    }
-    let granted = granted_vault::is_source_granted(&places.checkout)
-        || granted_vault::is_vault_granted(&places.checkout);
-    if !granted {
-        return Err("fix-checkout-not-granted".to_string());
-    }
-    Ok(folder)
-}
-
-/// A name agent programs or Git read as settings, instructions or hooks, however the name spells it
-/// (`comparable_name`): in any letter case, `.claude.`, `.claude::$INDEX_ALLOCATION`.
-fn is_agent_config(name: &str) -> bool {
-    comparable_name(name).is_none_or(|lower| AGENT_CONFIG_NAMES.contains(&lower.as_str()))
-}
-
-/// Whether the absolute `file_path` lies inside one of `roots` once links resolve, below no
-/// `.git` entry and with no secret-looking name: the one place a fix's edits apply unasked.
-pub fn inside_fix_roots(roots: &[PathBuf], file_path: Option<&str>) -> bool {
-    let Some(text) = file_path else {
-        return false;
-    };
-    if text != text.trim() || text.chars().any(super::placement::is_hidden_or_control) {
-        return false;
-    }
-    let raw = Path::new(text);
-    if !raw.is_absolute() || raw.components().any(|part| part == Component::ParentDir) {
-        return false;
-    }
-    if may_reach_another_computer(raw, roots.iter().map(PathBuf::as_path)) {
-        return false;
-    }
-    let Some(resolved) = resolve_for_comparison(raw) else {
-        return false;
-    };
-    roots.iter().any(|root| {
-        let Ok(below) = resolved.strip_prefix(root) else {
-            return false;
-        };
-        let names: Option<Vec<&str>> = below
-            .components()
-            .map(|part| match part {
-                Component::Normal(name) => name.to_str(),
-                _ => None,
-            })
-            .collect();
-        let Some(names) = names else { return false };
-        // The worktree's `.git` file says which repository it belongs to; rewriting it moves the fix.
-        // Agent and Git settings decide what the next agent or commit runs: each edit asks.
-        names
-            .iter()
-            .all(|name| ordinary_name(name) && !is_agent_config(name))
-            && names
-                .last()
-                .is_none_or(|file| !secret_word_in_file_name(file))
-    })
 }
 
 #[cfg(test)]

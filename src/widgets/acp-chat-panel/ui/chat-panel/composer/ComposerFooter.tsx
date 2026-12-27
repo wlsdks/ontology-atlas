@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { History, SquarePen } from 'lucide-react';
 
-import { usePressingLimit } from '@/entities/agent-usage';
 import { modeCopyKey } from '@/features/acp-session';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { cn } from '@/shared/lib/cn';
@@ -14,6 +13,7 @@ import { Tooltip, TooltipProvider } from '@/shared/ui/hints/tooltip';
 
 import { PICKER_MAX_WIDTH_CLASS, PICKER_MIN_WIDTH_CLASS } from '../chat-panel-class-names';
 import type { ChatT, FooterStatus, SessionState } from '../chat-panel-props';
+import { useProgramOfPanel } from '../talk/program-context';
 
 const MODE_PREFIX = 'mode:';
 
@@ -31,6 +31,7 @@ export function ChoicesRow({ t, choices, busy, toolIsPicker, onChooseMode }: {
   toolIsPicker: boolean;
   onChooseMode: (modeId: string) => void;
 }) {
+  const { name: programName } = useProgramOfPanel();
   const yieldsWhileBusy = busy
     ? toolIsPicker
       ? 'hidden @min-[464px]/composer:block'
@@ -42,7 +43,7 @@ export function ChoicesRow({ t, choices, busy, toolIsPicker, onChooseMode }: {
 
     const copyKey = modeCopyKey(mode.id);
     const name = copyKey ? t(`modeName.${copyKey}`) : mode.name;
-    const hint = copyKey ? t(`modeHint.${copyKey}`) : undefined;
+    const hint = copyKey ? t(`modeHint.${copyKey}`, { program: programName }) : undefined;
     return {
       value: `${MODE_PREFIX}${mode.id}`,
       label: unverified ? t('modeUnverified', { name }) : name,
@@ -77,35 +78,12 @@ export function ChoicesRow({ t, choices, busy, toolIsPicker, onChooseMode }: {
   );
 }
 
-/**
- * The agent's fullest account limit once it reaches the notice share, beside the agent's name;
- * it changes only when the agent reports.
- */
-export function LimitNearNote({ t, runtimeId }: { t: ChatT; runtimeId: string }) {
-  const limit = usePressingLimit(runtimeId);
-  if (!limit) return null;
-  return (
-    <span
-      data-testid="acp-chat-limit-near"
-      data-level={limit.level}
-      className={badgeClass({
-        shape: 'micro',
-        className: cn(
-          'shrink-0 whitespace-nowrap tabular-nums',
-          limit.level === 'warning'
-            ? 'border border-[color:var(--color-amber-source-a25)] bg-[color:var(--color-amber-source-a08)] text-[color:var(--color-status-warning)]'
-            : 'bg-[color:var(--color-overlay-2)] text-[color:var(--color-text-secondary)]',
-        ),
-      })}
-    >
-      {t(`limitNear.${limit.window}`, { percent: limit.percent })}
-    </span>
-  );
-}
-
 interface ComposerFooterProps {
+  /** One line in place of who answers and the chat's buttons, while there is no conversation to act on. */
+  says?: string | null;
+  /** Nothing has started, and who will answer can still be chosen beside that line. */
+  isAtRest?: boolean;
   t: ChatT;
-  runtimeId: string;
   runtimeLabel: string;
   contextLabel: string | null;
   toolPicker: SelectOption[];
@@ -118,7 +96,6 @@ interface ComposerFooterProps {
   connecting: boolean;
   /** Null while a card above says what the chat waits for: another conversation, or an agent not connected yet. */
   footerStatus: FooterStatus | null;
-  downloading: boolean;
   displayStatus: FooterStatus;
   turnElapsedLabel: string | null;
   hasHistory: boolean;
@@ -135,8 +112,9 @@ interface ComposerFooterProps {
 }
 
 export function ComposerFooter({
+  says = null,
+  isAtRest = false,
   t,
-  runtimeId,
   runtimeLabel,
   contextLabel,
   toolPicker,
@@ -148,7 +126,6 @@ export function ComposerFooter({
   busy,
   connecting,
   footerStatus,
-  downloading,
   displayStatus,
   turnElapsedLabel,
   hasHistory,
@@ -162,6 +139,25 @@ export function ComposerFooter({
   sendDisabled,
   onSend,
 }: ComposerFooterProps) {
+  const picker = (
+    <Select
+      ariaLabel={t('runtimePicker')}
+      size="sm"
+      value={toolPickerValue}
+      placeholder={runtimeLabel}
+      onChange={onPickTool}
+      options={toolPicker}
+      groups={toolPickerGroups}
+      data-testid="acp-chat-runtime"
+      quiet
+      className={cn(
+        PICKER_MIN_WIDTH_CLASS,
+        PICKER_MAX_WIDTH_CLASS,
+        TOOL_GIVES_WAY_FIRST_CLASS,
+        busy ? 'hidden @min-[368px]/composer:block' : 'hidden @min-[320px]/composer:block',
+      )}
+    />
+  );
   return (
     <div
       data-testid="acp-chat-footer"
@@ -171,24 +167,11 @@ export function ComposerFooter({
         data-testid="acp-chat-pickers"
         className="-m-0.5 flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden p-0.5"
       >
-        {toolIsPicker ? (
-          <Select
-            ariaLabel={t('runtimePicker')}
-            size="sm"
-            value={toolPickerValue}
-            placeholder={runtimeLabel}
-            onChange={onPickTool}
-            options={toolPicker}
-            groups={toolPickerGroups}
-            data-testid="acp-chat-runtime"
-            quiet
-            className={cn(
-              PICKER_MIN_WIDTH_CLASS,
-              PICKER_MAX_WIDTH_CLASS,
-              TOOL_GIVES_WAY_FIRST_CLASS,
-              busy ? 'hidden @min-[368px]/composer:block' : 'hidden @min-[320px]/composer:block',
-            )}
-          />
+        {isAtRest && says !== null && toolIsPicker ? picker : null}
+        {says !== null ? (
+          <span data-testid="acp-chat-says" aria-live="polite" className="min-w-0 truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{says}</span>
+        ) : toolIsPicker ? (
+          picker
         ) : (
           <span
             data-testid="acp-chat-runtime-label"
@@ -200,8 +183,7 @@ export function ComposerFooter({
             {toolPicker[0]?.label ?? runtimeLabel}
           </span>
         )}
-        <LimitNearNote t={t} runtimeId={runtimeId} />
-        {contextLabel ? (
+        {says === null && contextLabel ? (
           <span
             data-testid="acp-chat-context"
             className={badgeClass({
@@ -212,13 +194,13 @@ export function ComposerFooter({
             {contextLabel}
           </span>
         ) : null}
-        {choicesRow}
+        {says === null ? choicesRow : null}
       </span>
       <span
         data-testid="acp-chat-session-actions"
         className="flex min-w-0 items-center gap-1"
       >
-        {footerStatus ? (
+        {says === null && footerStatus ? (
           <span
             data-acp-status-badge={footerStatus}
             className={cn(
@@ -229,13 +211,13 @@ export function ComposerFooter({
             <span data-testid="acp-status-words" className="min-w-0 truncate">
               {/* Only the state is announced; the time beside it ticks every second. */}
               <span aria-live="polite">
-                {t(downloading && footerStatus === 'starting' ? 'status.downloading' : `status.${footerStatus}`)}
+                {t(`status.${footerStatus}`)}
               </span>
               {turnElapsedLabel ? <> <span data-testid="acp-turn-elapsed" className="tabular-nums">· {turnElapsedLabel}</span></> : null}
             </span>
           </span>
         ) : null}
-        <TooltipProvider delayDuration={200}>
+        {says !== null ? null : <TooltipProvider delayDuration={200}>
           {hasHistory ? (
             <Tooltip content={t('history')} withProvider={false} side="top">
               <IconButton
@@ -266,7 +248,7 @@ export function ComposerFooter({
               <SquarePen size={ICON_SIZE.md} aria-hidden />
             </IconButton>
           </Tooltip>
-        </TooltipProvider>
+        </TooltipProvider>}
         <span data-testid="acp-chat-send-group" className="flex shrink-0 items-center gap-1">
         {busy ? (
           <ComposerStop label={t('stop')} testId="acp-chat-stop" onStop={onStop} />

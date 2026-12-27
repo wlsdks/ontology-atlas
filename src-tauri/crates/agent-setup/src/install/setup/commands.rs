@@ -289,10 +289,9 @@ fn folder_signed_in(
             Some(&crate::install::cli::managed_cli_bin_dir(app_data)),
             crate::install::node::managed_node_bin_dir(app_data).as_deref(),
         );
-        let Some(cli) = crate::registry::registry_agent(runtime_id)
-            .and_then(|agent| agent.cli.as_deref())
-            .and_then(|name| crate::detection::command_lookup::resolve_command(name, &dirs, probe))
-        else {
+        let Some(cli) = agent_programs::program_of(runtime_id).and_then(|program| {
+            crate::detection::command_lookup::resolve_command(program.command, &dirs, probe)
+        }) else {
             return Ok(Some(false));
         };
         let path_env = machine_calls::program_search::joined_without_unjoinable(dirs.iter());

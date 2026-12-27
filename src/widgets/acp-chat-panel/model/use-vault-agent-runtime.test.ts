@@ -4,13 +4,13 @@ import { resolveVaultAgentRoute, scannedRuntimeId, selectVaultAgentRuntimes } fr
 const runtime = { id: "claude", label: "Claude" };
 
 describe("selectVaultAgentRuntimes", () => {
-  it("keeps only ready, verified, guarded runtimes", () => {
+  it("keeps only ready, verified programs that have a talk", () => {
     const picked = selectVaultAgentRuntimes([
-      { id: "claude", label: "Claude", state: "ready", verified: true, isolated: true },
-      { id: "claude-unverified", label: "Claude", state: "ready", verified: false, isolated: true },
-      { id: "codex", label: "Codex", state: "missing", verified: true, isolated: true },
+      { id: "claude-acp", label: "Claude", state: "ready", verified: true, isolated: true },
+      { id: "codex-acp", label: "Codex", state: "ready", verified: false, isolated: true },
+      { id: "gemini", label: "Gemini", state: "ready", verified: true, isolated: true },
     ] as never);
-    expect(picked.map((item) => item.id)).toEqual(["claude"]);
+    expect(picked.map((item) => item.id)).toEqual(["claude-acp"]);
   });
 
   it("keeps a signed-out agent used before, after every signed-in one", () => {

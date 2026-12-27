@@ -1,4 +1,4 @@
-import { runQuietTurn } from '@/features/acp-session';
+import { runQuietTalk } from '@/features/acp-session';
 import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 import { firstJobRequest, jobCasesRequest, jobLinked, jobRenamed, keepJobAnswer, readJobAnswer, taughtJob, taughtJobs } from '@/shared/lib/organization/taught-jobs';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
@@ -18,7 +18,7 @@ const CALLS: TeachCalls = {
   undo: (rootPath, receipt) => withinAppWriteWindow(rootPath, () => nativeOrganizationUndoHandWrite(rootPath, receipt)),
   renamed: jobRenamed,
   linked: jobLinked,
-  turn: runQuietTurn,
+  turn: (...asked) => runQuietTalk(...asked),
   now: () => Date.now(),
 };
 

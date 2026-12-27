@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../../../messages/en.json';
 import ko from '../../../../../../messages/ko.json';
 import { mappingFiguresOf } from '../../../../../../tests/helpers/mapped-share-program';
-import type { LimitInForce } from '@/entities/agent-usage';
 import { folderMappingRun, workRuns, type MappingFigures, type MappingRequestEnd, type MappingRun } from '@/features/work-run';
 
 import { MappingRunRequests } from './MappingRunRequests';
@@ -29,7 +28,6 @@ function renderRow(run: MappingRun | null, options: {
   canStart?: boolean;
   resting?: MappingFigures | null;
   collapsed?: boolean;
-  limitAhead?: LimitInForce | null;
 } = {}) {
   const on = handlers();
   render(
@@ -39,7 +37,6 @@ function renderRow(run: MappingRun | null, options: {
         resting={options.resting === undefined ? figures(96) : options.resting}
         writesWithoutCard={options.writesWithoutCard === undefined ? false : options.writesWithoutCard}
         canStart={options.canStart ?? true}
-        limitAhead={options.limitAhead ?? null}
         collapsed={options.collapsed ?? false}
         {...on}
       />
@@ -125,7 +122,6 @@ describe('before a press the row offers Start', () => {
             resting={figures(96)}
             writesWithoutCard={false}
             canStart
-            limitAhead={null}
             collapsed={collapsed}
             {...handlers()}
             onCollapse={() => setCollapsed(true)}
@@ -166,36 +162,6 @@ describe('before a press the row offers Start', () => {
     expect(text('mapping-run-approval')).toBe(ko.workCard.mapping.approvalLine);
     expect(text('mapping-run-action')).toBe('시작');
     expect(screen.getByRole('button', { name: '간단히 보기' })).toBeInTheDocument();
-  });
-});
-
-describe('a pressing account limit is named before Start and never blocks it', () => {
-  const limit = (percent: number, level: LimitInForce['level'], window: LimitInForce['window'] = 'fiveHour'): LimitInForce =>
-    ({ window, percent, level, usedFraction: percent / 100, resetsAtMs: 0, readAtMs: 0 });
-
-  it('says the run may reach a five-hour limit at 72 percent and still starts', () => {
-    const on = renderRow(null, { limitAhead: limit(72, 'notice') });
-    expect(text('mapping-run-limit')).toBe('Your 5-hour limit is at 72%; this run may reach it.');
-    expect(screen.getByTestId('mapping-run-limit')).toHaveAttribute('data-level', 'notice');
-    fireEvent.click(action());
-    expect(on.onStart).toHaveBeenCalledTimes(1);
-  });
-
-  it('turns the warning tone at 85 percent and keeps the figure on the one-line row', () => {
-    renderRow(null, { collapsed: true, limitAhead: limit(91, 'warning', 'weekly') });
-    expect(text('mapping-run-limit')).toBe('91% of weekly limit');
-    expect(screen.getByTestId('mapping-run-limit')).toHaveAttribute('data-level', 'warning');
-    expect(action()).toBeEnabled();
-  });
-
-  it('says nothing once a run started', () => {
-    renderRow(secondRequest(), { limitAhead: limit(91, 'warning') });
-    expect(screen.queryByTestId('mapping-run-limit')).toBeNull();
-  });
-
-  it('speaks Korean', () => {
-    renderRow(null, { locale: 'ko', limitAhead: limit(72, 'notice') });
-    expect(text('mapping-run-limit')).toBe('5시간 한도를 72% 썼어요. 이 작업 중에 한도에 닿을 수 있어요.');
   });
 });
 

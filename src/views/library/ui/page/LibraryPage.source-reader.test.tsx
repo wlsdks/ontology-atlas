@@ -66,7 +66,7 @@ describe('adding sources', () => {
     await waitFor(() => expect(write).toBeEnabled());
     press(write);
     await prompted(page.bridge);
-    const sent = JSON.stringify(page.bridge.lines('session/prompt')[0]);
+    const sent = JSON.stringify(page.bridge.requests[0]);
     expect(sent).toContain('sources/fees.md');
     expect(sent).toContain('sources/hours.md');
     expect(sent).not.toContain('- sources/policy.md');
@@ -97,7 +97,7 @@ describe('a page whose source changed', () => {
     await waitFor(() => expect(rewrite).toBeEnabled());
     press(rewrite);
     await prompted(page.bridge);
-    const sent = JSON.stringify(page.bridge.lines('session/prompt')[0]);
+    const sent = JSON.stringify(page.bridge.requests[0]);
     expect(sent).toContain('wiki/refund.md ← sources/policy.md');
   });
 });

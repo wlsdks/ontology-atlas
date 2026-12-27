@@ -4,8 +4,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { Opened } from '@/shared/contract/projects-folder';
+import type { TaskEnd } from '@/shared/contract/task-asks';
 import type { AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import type { LostLine, StartedTask, TaskAccount } from '@/shared/lib/started-work/started-work-link';
+import { arrivingSession } from '@/shared/lib/navigation/session-arrival';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 
 import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
@@ -13,6 +15,8 @@ import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
 import en from '../../../../../messages/en.json';
 import type { Monitor } from '../../model/monitor-view';
 import { monitorOf, sessionOf } from '../../model/monitor.fixture';
+import type { RowStanding } from '../../model/talk/row-standing';
+import { endOf } from './came/came.fixture';
 import { workDesk } from './desk';
 import WorkScreen from './WorkScreen';
 import { talkBoxes } from '@/features/talk-box';
@@ -39,6 +43,9 @@ vi.mock('@/shared/lib/work-status/tauri-build-output', async (original) => ({ ..
 const open = vi.hoisted(() => ({ projects: null as Opened | null, isOverAll: false }));
 vi.mock('@/features/projects-folder', async (original) => ({ ...(await original<object>()), useOpenChoice: () => open.projects, useIsOverAllProjects: () => open.isOverAll }));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
+const heard = vi.hoisted(() => ({ ends: new Map<string, TaskEnd>(), stands: null as RowStanding | null }));
+vi.mock('./use-task-ends', () => ({ useTaskEnds: () => ({ ends: heard.ends, settle: async () => true }) }));
+vi.mock('./talk/use-agent-talk', async (original) => ({ ...(await original<object>()), useRowStanding: () => heard.stands }));
 vi.mock('./desk', async () => {
   const { createWorkDesk } = await import('../../model/work/work-desk');
   const { scriptedStartedWork } = await import('@/shared/lib/started-work/started-work.fixture');
@@ -49,7 +56,7 @@ vi.mock('./desk', async () => {
     continueTask: async () => ({ is: 'refused', why: { is: 'folderGone' } }),
     takeOff: async () => ({ is: 'refused', why: { is: 'lineStays', reason: 'read-only' } }),
   });
-  return { workDesk: createWorkDesk({ link, open: (id) => ({ library: { cols: 1, rows: 1 }, focus: () => focusOf.get(id)?.(), close: vi.fn(), onEnter: vi.fn(), status: () => ({ hasEnded: false }), onStatus: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box' }) };
+  return { workDesk: createWorkDesk({ link, open: (id) => ({ library: { cols: 1, rows: 1 }, focus: () => focusOf.get(id)?.(), close: vi.fn(), onEnter: vi.fn(), status: () => ({ hasEnded: false }), onStatus: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box', asksReport: () => true }) };
 });
 
 afterEach(() => {
@@ -58,6 +65,7 @@ afterEach(() => {
   unreadLines = BESIDE;
   disk.read = null;
   Object.assign(open, { projects: null, isOverAll: false });
+  Object.assign(heard, { ends: new Map(), stands: null });
 });
 
 /** One chosen session, read in the folder of `task`. */
@@ -73,7 +81,7 @@ it.each([[true, 1], [false, 0]])('marks what ended in the shown terminal as seen
   const onSeen = vi.fn();
   render(
     <IntlProvider locale="en" messages={en}>
-      <WorkScreen monitor={{ ...monitor, actions: { ...monitor.actions, onSeen } }} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
+      <WorkScreen isWhereArrived monitor={{ ...monitor, actions: { ...monitor.actions, onSeen } }} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
     </IntlProvider>,
   );
   await screen.findByTestId('work-task');
@@ -84,7 +92,7 @@ it('follows a session chosen elsewhere to its task, and moves no view when that 
   await workDesk.refresh();
   const at = (task: StartedTask) => (
     <IntlProvider locale="en" messages={en}>
-      <WorkScreen monitor={choosing(task)} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
+      <WorkScreen isWhereArrived monitor={choosing(task)} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
     </IntlProvider>
   );
   const { rerender } = render(at(first));
@@ -93,11 +101,47 @@ it('follows a session chosen elsewhere to its task, and moves no view when that 
   expect(screen.getByTestId('work-task')).toHaveAttribute('data-task', 'first');
 });
 
+it.each([
+  ['what came of the task', -3_000, 'done', /1 left out, 2 not checked/],
+  ['that it asks', 2_000, 'waits', /Answer in Claude Code/],
+])('says %s once its agent opened a dialog after its answer', async (_what, listedAfter, glyph, says) => {
+  const atMs = Date.now() - 120_000;
+  heard.ends = new Map([['first', { ...endOf(), task: 'first' }]]);
+  heard.stands = { is: 'done', atMs };
+  await workDesk.refresh();
+  const asking = { group: 'needsYou', state: 'waitingApproval', ask: { kind: 'outside', tool: 'claudeCode', waitsFor: 'answer', terminal: null, folder: first.folder, question: null, push: null, step: null, sinceMs: atMs } } satisfies Partial<RunningAgent>;
+  const monitor = choosing(first, asking);
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen isWhereArrived monitor={{ ...monitor, board: { ...monitor.board, groups: [{ key: 'needsYou', agents: [monitor.selected!.agent] }] }, nowMs: Date.now(), sessionsReadAtMs: atMs + listedAfter }} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>,
+  );
+  await screen.findByTestId('work-task');
+  const row = rowOf('first');
+  expect(row.querySelector('[data-testid="work-task-state"]')).toHaveTextContent(says);
+  expect(row.querySelector('[data-glyph]')).toHaveAttribute('data-glyph', glyph);
+});
+
+it('opens the task pressed in the menu bar over the one that would open first, once', async () => {
+  await workDesk.refresh();
+  arrivingSession.write({ task: 'second', repository: '/repo', isOfOpenFolder: true });
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen isWhereArrived monitor={monitorOf({ reading: false })} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>,
+  );
+  expect(await screen.findByTestId('work-task')).toHaveAttribute('data-task', 'second');
+  expect(arrivingSession.read()).toBeNull();
+  act(() => arrivingSession.write({ task: 'gone', repository: '/repo', isOfOpenFolder: true }));
+  expect(screen.getByTestId('work-task')).toHaveAttribute('data-task', 'second');
+  expect(arrivingSession.read()).toBeNull();
+});
+
 it('stands as it was left until the first look on coming back is done', async () => {
   await workDesk.refresh();
   const at = (monitor: Monitor) => (
     <IntlProvider locale="en" messages={en}>
-      <WorkScreen monitor={monitor} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
+      <WorkScreen isWhereArrived monitor={monitor} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
     </IntlProvider>
   );
   const rows = () => screen.getAllByTestId('work-row').map((row) => row.dataset.glide);
@@ -117,7 +161,7 @@ it('keeps the box a person opened before the first look was done', async () => {
   await workDesk.refresh();
   const at = (monitor: Monitor) => (
     <IntlProvider locale="en" messages={en}>
-      <WorkScreen monitor={monitor} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
+      <WorkScreen isWhereArrived monitor={monitor} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
     </IntlProvider>
   );
   const { rerender } = render(at(monitorOf({ reading: true })));
@@ -133,7 +177,7 @@ it.each(['failed', 'ready'] as const)('names what earlier tries left, each once,
   await workDesk.refresh();
   render(
     <IntlProvider locale="en" messages={en}>
-      <WorkScreen monitor={monitorOf({})} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
+      <WorkScreen isWhereArrived monitor={monitorOf({})} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
     </IntlProvider>,
   );
   fireEvent.click(rowOf('first'));
@@ -148,7 +192,7 @@ it('keeps the typing in the box as New is pressed on a screen without a task', a
   await workDesk.refresh();
   render(
     <IntlProvider locale="en" messages={en}>
-      <WorkScreen monitor={monitorOf({})} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
+      <WorkScreen isWhereArrived monitor={monitorOf({})} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
     </IntlProvider>,
   );
   const box = await screen.findByTestId('work-box-text');
@@ -161,7 +205,7 @@ it('keeps the typing in the box as New is pressed on a screen without a task', a
 
 const screenOf = (monitor: Monitor = monitorOf({}), unusable?: Parameters<typeof WorkScreen>[0]['unusable']) => (
   <IntlProvider locale="en" messages={en}>
-    <WorkScreen monitor={monitor} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} unusable={unusable} />
+    <WorkScreen isWhereArrived monitor={monitor} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} unusable={unusable} />
   </IntlProvider>
 );
 const words = en.workStatus.startWork;
@@ -252,7 +296,7 @@ const drawKept = async (task: Partial<StartedTask> = {}, onChooseFolder = vi.fn(
   await workDesk.refresh();
   render(
     <IntlProvider locale="en" messages={en}>
-      <WorkScreen monitor={monitorOf({})} notice={null} chooseRepository={null} onChooseFolder={onChooseFolder} />
+      <WorkScreen isWhereArrived monitor={monitorOf({})} notice={null} chooseRepository={null} onChooseFolder={onChooseFolder} />
     </IntlProvider>,
   );
   fireEvent.click(document.querySelector('[data-row-button]')!);
@@ -317,7 +361,7 @@ it('offers no second Claude Code while one runs in the folder outside Atlas, and
   await workDesk.refresh();
   const at = (monitor: Monitor) => (
     <IntlProvider locale="en" messages={en}>
-      <WorkScreen monitor={monitor} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
+      <WorkScreen isWhereArrived monitor={monitor} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
     </IntlProvider>
   );
   const { rerender } = render(at(choosing(kept, { state: 'working' })));
@@ -462,7 +506,7 @@ it('names who waits above a folded list, and opens it with one press', async () 
   const board = { ...waits.board, groups: [{ key: 'needsYou' as const, agents: waits.board.groups[0]!.agents }] };
   render(
     <IntlProvider locale="en" messages={en}>
-      <WorkScreen monitor={{ ...waits, board, selected: null }} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
+      <WorkScreen isWhereArrived monitor={{ ...waits, board, selected: null }} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
     </IntlProvider>,
   );
   fireEvent.click(rowOf('second'));
@@ -482,7 +526,7 @@ it('says that the disk runs short at the foot of the list, and above it once tha
   const monitor = monitorOf();
   render(
     <IntlProvider locale="en" messages={en}>
-      <WorkScreen monitor={{ ...monitor, go: { ...monitor.go, openTab } }} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
+      <WorkScreen isWhereArrived monitor={{ ...monitor, go: { ...monitor.go, openTab } }} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
     </IntlProvider>,
   );
   const said = await screen.findByTestId('work-disk');
@@ -636,7 +680,7 @@ async function overThree(isOverAll: boolean) {
   await act(() => workDesk.refresh());
   render(
     <IntlProvider locale="en" messages={en}>
-      <WorkScreen monitor={monitorOf({ root: '/dev/shop' })} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
+      <WorkScreen isWhereArrived monitor={monitorOf({ root: '/dev/shop' })} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
     </IntlProvider>,
   );
   fireEvent.click(await screen.findByTestId('work-new'));

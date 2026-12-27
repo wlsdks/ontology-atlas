@@ -40,7 +40,7 @@ Units of `src/shared` form no cycle (`shared-unit-cycles.contract.test.ts`).
   one line of `src/features/listed/list.ts`, so it can leave whole: how is
   `docs/architecture/layers.md` 5.1.
 - Spelling: folders and modules are kebab-case (`acp-session/`,
-  `use-acp-session.ts`); a file holding one React component is PascalCase and
+  `use-talk-session.ts`); a file holding one React component is PascalCase and
   named after it (`AcpChatPanel.tsx`), while `shared/ui` primitives keep
   kebab-case (`button.tsx`); Rust modules are snake_case.
 - Idiomatic TypeScript: function components and hooks; data as types plus

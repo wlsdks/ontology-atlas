@@ -25,13 +25,18 @@ export const moruFirstHideSaid = onOffPreference('atlas.moru.first-hide-said', f
 
 const isDistance = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
+/** Where he first stood until 2026-12-26, at the foot of the navigation rail: nobody chose it. */
+const OLD_FIRST_PLACE = { fromSide: 32, fromEnd: 84 };
+
 /** A place edited by hand or written by another version reads as never kept. */
 export function parseKeptPlace(raw: string | null): KeptPlace | null {
   const value = raw === null ? undefined : (parseStoredJson(raw) as Partial<KeptPlace> | null | undefined);
   if (!value || typeof value !== 'object') return null;
   const { side, fromSide, end, fromEnd } = value;
   if ((side !== 'left' && side !== 'right') || (end !== 'top' && end !== 'bottom')) return null;
-  return isDistance(fromSide) && isDistance(fromEnd) ? { side, fromSide, end, fromEnd } : null;
+  if (!isDistance(fromSide) || !isDistance(fromEnd)) return null;
+  const isOldFirstPlace = side === 'left' && fromSide === OLD_FIRST_PLACE.fromSide && end === 'bottom' && fromEnd === OLD_FIRST_PLACE.fromEnd;
+  return isOldFirstPlace ? null : { side, fromSide, end, fromEnd };
 }
 
 const readKeptPlace = createStoredSnapshot<KeptPlace | null>(MORU_PLACE_KEY, null, () => parseKeptPlace(readStoredText(MORU_PLACE_KEY)));

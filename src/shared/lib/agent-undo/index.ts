@@ -1,18 +1,5 @@
-export {
-  announceUndoChanges,
-  beginUndoTurn,
-  closeUndoGroup,
-  setAsideOthersChanges,
-  endUndoTurn,
-  isUndoReady,
-  noteAppKeptUndoTurn,
-  undoStands,
-  noteUndoToolSettled,
-  noteUndoToolStarted,
-  subscribeToOpenUndoTurns,
-  subscribeToUndoChanges,
-  undoTurnOpenIn,
-} from './undo-turns';
+export { announceUndoChanges, beginUndoTurn, closeUndoGroup, setAsideOthersChanges, endUndoTurn, isUndoReady, noteAppKeptUndoTurn, undoStands, noteUndoToolSettled, subscribeToOpenUndoTurns, subscribeToUndoChanges, undoTurnOpenIn } from './undo-turns';
+export { undoneFiles, type FilesUndone } from './files-undone';
 export {
   isAgentUndoAvailable,
   isTrackedByUndo,

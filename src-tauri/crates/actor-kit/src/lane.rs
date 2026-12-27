@@ -77,9 +77,19 @@ impl Pace {
 /// and never gives up. Meanwhile an ask is answered at once with the last reading and the reason.
 #[derive(Debug)]
 pub struct Lane<T> {
-    asks: watch::Sender<Instant>,
+    asks: watch::Sender<Asked>,
     told: watch::Receiver<Told<T>>,
     pace: Pace,
+}
+
+/// The age below which only a reading that began at the ask or since stays.
+const BEGAN_SINCE: Duration = Duration::from_nanos(1);
+
+#[derive(Debug, Clone, Copy)]
+struct Asked {
+    last: Instant,
+    /// The last time somebody asked who takes no reading that began before.
+    anew: Option<Instant>,
 }
 
 impl<T: Send + Sync + 'static> Lane<T> {
@@ -89,7 +99,10 @@ impl<T: Send + Sync + 'static> Lane<T> {
         pace: Pace,
         make: impl Fn() -> S + Send + 'static,
     ) -> Self {
-        let (asks, asked) = watch::channel(Instant::now());
+        let (asks, asked) = watch::channel(Asked {
+            last: Instant::now(),
+            anew: None,
+        });
         let (tells, told) = watch::channel(Told::default());
         on.spawn(run(pace, make, asked, tells));
         Self { asks, told, pace }
@@ -99,12 +112,26 @@ impl<T: Send + Sync + 'static> Lane<T> {
     /// than `limit`; otherwise the last one there is and why.
     pub async fn ask(&self, limit: Duration) -> Known<Arc<T>> {
         let asked = Instant::now();
-        let mut told = self.told.clone();
         self.note(asked);
+        self.heard(asked, self.pace.shared_for, limit).await
+    }
+
+    /// A reading that began after this ask, for whoever is about to act on it. Otherwise as [`Self::ask`].
+    pub async fn ask_anew(&self, limit: Duration) -> Known<Arc<T>> {
+        let asked = Instant::now();
+        self.asks.send_modify(|last| {
+            last.last = asked.max(last.last);
+            last.anew = last.anew.max(Some(asked));
+        });
+        self.heard(asked, BEGAN_SINCE, limit).await
+    }
+
+    async fn heard(&self, asked: Instant, takes: Duration, limit: Duration) -> Known<Arc<T>> {
+        let mut told = self.told.clone();
         let unheard = if self.asks.is_closed() {
             Some(Why::Stopped)
         } else {
-            let answered = told.wait_for(|told| told.answers(asked, self.pace.shared_for));
+            let answered = told.wait_for(|told| told.answers(asked, takes));
             match timeout_at(asked + limit, answered).await {
                 Ok(Ok(_)) => None,
                 Ok(Err(_)) => Some(Why::Stopped),
@@ -117,7 +144,8 @@ impl<T: Send + Sync + 'static> Lane<T> {
 
     /// Wakes the lane even for an ask older than the last: it may rest with nothing held.
     fn note(&self, asked: Instant) {
-        self.asks.send_modify(|last| *last = asked.max(*last));
+        self.asks
+            .send_modify(|last| last.last = asked.max(last.last));
     }
 }
 
@@ -163,7 +191,7 @@ impl<T> Told<T> {
 async fn run<S: Source>(
     pace: Pace,
     make: impl Fn() -> S,
-    mut asks: watch::Receiver<Instant>,
+    mut asks: watch::Receiver<Asked>,
     tells: watch::Sender<Told<S::Reading>>,
 ) {
     let mut source = make();
@@ -172,12 +200,16 @@ async fn run<S: Source>(
         loop {
             // An ask that comes during the read is seen by the next turn.
             let asked = *asks.borrow_and_update();
-            let is_answered = tells.borrow().answers(asked, pace.shared_for);
+            let is_answered = {
+                let told = tells.borrow();
+                let is_new_enough = |anew| told.answers(anew, BEGAN_SINCE);
+                told.answers(asked.last, pace.shared_for) && asked.anew.is_none_or(is_new_enough)
+            };
             if !is_answered {
                 let back = read_once(source, pace, &mut misses_in_a_row, &tells).await;
                 source = back.unwrap_or_else(&make);
             }
-            match timeout_at(asked + pace.kept_for, asks.changed()).await {
+            match timeout_at(asked.last + pace.kept_for, asks.changed()).await {
                 Ok(Ok(())) => {}
                 Ok(Err(_)) => return,
                 Err(_) => {

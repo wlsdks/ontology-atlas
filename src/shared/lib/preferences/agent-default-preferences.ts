@@ -4,22 +4,19 @@ import { createStoredSnapshot } from "./preference-storage/stored-snapshot";
 import { readStoredJson, removeStoredText, writeStoredJson } from "./preference-storage/browser-storage";
 
 /**
- * The tool and model a new conversation starts on, and the tool automations run on, when a folder
- * has no choice of its own. `automatic` keeps the app's own pick: the first tool that is ready.
+ * The tool and model a new conversation starts on, when a folder has no choice of its own. `automatic` keeps the app's own pick: the first tool that is ready.
  * A default that is not ready on this computer is passed over, never forced.
  */
 export const AUTOMATIC = "automatic";
 
 export interface AgentDefaults {
   conversation: { runtime: string; model: string };
-  automations: { runtime: string };
 }
 
 export const AGENT_DEFAULTS_KEY = "ontology-atlas:agent-defaults:v1";
 
 export const DEFAULT_AGENT_DEFAULTS: AgentDefaults = Object.freeze({
   conversation: Object.freeze({ runtime: AUTOMATIC, model: AUTOMATIC }),
-  automations: Object.freeze({ runtime: AUTOMATIC }),
 });
 
 const CHANGE_EVENT = "ontology-atlas:agent-defaults-change";
@@ -29,19 +26,15 @@ const choiceOf = (value: unknown): string =>
 
 function parseAgentDefaults(value: unknown): AgentDefaults {
   if (!value || typeof value !== "object" || Array.isArray(value)) return DEFAULT_AGENT_DEFAULTS;
-  const record = value as { conversation?: unknown; automations?: unknown };
+  const record = value as { conversation?: unknown };
   const conversation = (record.conversation && typeof record.conversation === "object" ? record.conversation : {}) as {
     runtime?: unknown;
     model?: unknown;
-  };
-  const automations = (record.automations && typeof record.automations === "object" ? record.automations : {}) as {
-    runtime?: unknown;
   };
   const runtime = choiceOf(conversation.runtime);
   return {
     // A model belongs to one tool, so a model without a chosen tool means nothing.
     conversation: { runtime, model: runtime === AUTOMATIC ? AUTOMATIC : choiceOf(conversation.model) },
-    automations: { runtime: choiceOf(automations.runtime) },
   };
 }
 
@@ -55,8 +48,7 @@ export function readAgentDefaults(): AgentDefaults {
 
 const isDefault = (value: AgentDefaults) =>
   value.conversation.runtime === AUTOMATIC
-  && value.conversation.model === AUTOMATIC
-  && value.automations.runtime === AUTOMATIC;
+  && value.conversation.model === AUTOMATIC;
 
 function announce(): void {
   window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
@@ -73,18 +65,12 @@ function writeAgentDefaults(next: AgentDefaults): void {
 
 /** A new tool starts on its own model choice: model ids belong to one tool. */
 export function writeConversationRuntimeDefault(runtime: string): void {
-  const current = readAgentDefaults();
-  writeAgentDefaults({ ...current, conversation: { runtime: choiceOf(runtime), model: AUTOMATIC } });
+  writeAgentDefaults({ conversation: { runtime: choiceOf(runtime), model: AUTOMATIC } });
 }
 
 export function writeConversationModelDefault(model: string): void {
   const current = readAgentDefaults();
-  writeAgentDefaults({ ...current, conversation: { ...current.conversation, model: choiceOf(model) } });
-}
-
-export function writeAutomationsRuntimeDefault(runtime: string): void {
-  const current = readAgentDefaults();
-  writeAgentDefaults({ ...current, automations: { runtime: choiceOf(runtime) } });
+  writeAgentDefaults({ conversation: { ...current.conversation, model: choiceOf(model) } });
 }
 
 export function resetAgentDefaults(): void {
