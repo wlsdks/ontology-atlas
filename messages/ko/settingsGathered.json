@@ -78,19 +78,17 @@
     "pauseKeywords": "멈춤 중지 이어서 준비 업데이트 의미 검색"
   },
   "newTask": {
-    "lead": "시작을 누르면 만들어질 브랜치와 폴더, 그 안에서 실행할 명령.",
+    "lead": "시작을 누르면 만들어질 브랜치와 폴더.",
     "example": "예시",
     "exampleLine": "“{text}”라고 적고 시작하면",
     "everywhere": "모든 프로젝트",
     "noProject": "작업에서 프로젝트를 열면, 그 프로젝트의 새 일을 어떻게 시작할지 여기서 정할 수 있어요.",
     "base": "시작점",
     "automatic": "자동",
-    "prefix": "{project}에 {prefix} 계속 쓰기",
+    "prefix": "브랜치 접두어",
     "place": "워크트리 위치",
     "beside": "저장소 옆",
     "placeNote": ".env와 node_modules처럼 Git이 무시하는 파일은 새 폴더에 없어요.",
-    "setUpLead": "Claude Code가 시작하기 전에 새 폴더에서 내 셸로 차례로 실행해요.",
-    "setUpNote": "여기 적은 명령만 실행하고, 저장소에서 읽어 오지 않아요. 원래 폴더는 ATLAS_PROJECT={folder}로 쓸 수 있어요.",
     "report": "끝나면 보고받기"
   },
   "kept": {

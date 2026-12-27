@@ -78,19 +78,17 @@
     "pauseKeywords": "pause stop resume prepare update search by meaning"
   },
   "newTask": {
-    "lead": "The branch and folder Start makes, and the commands that run in it.",
+    "lead": "The branch and folder Start makes.",
     "example": "Example",
     "exampleLine": "When you write “{text}” and start",
     "everywhere": "Every project",
     "noProject": "Open a project in Work, and what its new tasks start with can be set here.",
     "base": "Starting point",
     "automatic": "Automatic",
-    "prefix": "Keep {prefix} for {project}",
+    "prefix": "Branch prefix",
     "place": "Worktree location",
     "beside": "Beside the repository",
     "placeNote": "Files Git ignores, such as .env and node_modules, are not in the new folder.",
-    "setUpLead": "They run one after another in the new folder, in your shell, before Claude Code starts.",
-    "setUpNote": "Only what is typed here runs; nothing is read from the repository. The original folder is ATLAS_PROJECT={folder}.",
     "report": "Ask for a report at the end"
   },
   "kept": {

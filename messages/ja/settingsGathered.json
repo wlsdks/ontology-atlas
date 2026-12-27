@@ -78,19 +78,17 @@
     "pauseKeywords": "一時停止 停止 再開 準備 更新 意味検索"
   },
   "newTask": {
-    "lead": "開始で作られるブランチとフォルダ、その中で実行するコマンド。",
+    "lead": "開始で作られるブランチとフォルダ。",
     "example": "例",
     "exampleLine": "「{text}」と書いて始めると",
     "everywhere": "すべてのプロジェクト",
     "noProject": "作業でプロジェクトを開くと、新しい作業の始め方をここで決められます。",
     "base": "開始点",
     "automatic": "自動",
-    "prefix": "{project}で{prefix}を使い続ける",
+    "prefix": "ブランチの接頭辞",
     "place": "ワークツリーの場所",
     "beside": "リポジトリの隣",
     "placeNote": ".envやnode_modulesのようにGitが無視するファイルは、新しいフォルダにありません。",
-    "setUpLead": "Claude Codeが始まる前に、新しいフォルダで自分のシェルから順に実行します。",
-    "setUpNote": "ここに書いたコマンドだけを実行し、リポジトリからは読み込みません。元のフォルダはATLAS_PROJECT={folder}で使えます。",
     "report": "終わりに報告を頼む"
   },
   "kept": {

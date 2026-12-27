@@ -78,19 +78,17 @@
     "pauseKeywords": "暂停 停止 继续 准备 更新 语义搜索"
   },
   "newTask": {
-    "lead": "点击开始后创建的分支和文件夹，以及在其中运行的命令。",
+    "lead": "点击开始后创建的分支和文件夹。",
     "example": "示例",
     "exampleLine": "输入“{text}”并开始时",
     "everywhere": "所有项目",
     "noProject": "在工作中打开一个项目后，就可以在这里设置新任务如何开始。",
     "base": "起点",
     "automatic": "自动",
-    "prefix": "在 {project} 中继续使用 {prefix}",
+    "prefix": "分支前缀",
     "place": "工作树位置",
     "beside": "仓库旁边",
     "placeNote": "新文件夹中没有 .env、node_modules 等被 Git 忽略的文件。",
-    "setUpLead": "在 Claude Code 启动之前，用你的 shell 在新文件夹里依次运行。",
-    "setUpNote": "只运行这里输入的命令，不从仓库读取。原文件夹可通过 ATLAS_PROJECT={folder} 使用。",
     "report": "结束时要求报告"
   },
   "kept": {
