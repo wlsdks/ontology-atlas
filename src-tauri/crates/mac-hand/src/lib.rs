@@ -13,6 +13,7 @@ mod board;
 mod calls;
 mod conversation;
 mod desk;
+pub mod guide;
 mod looks;
 pub mod operations;
 mod permission;

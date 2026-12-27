@@ -89,9 +89,7 @@ impl Performs<HandPermissionAsk> for Desk {
         if !self.parts().computer.open_permission_page() {
             return Became::NotDone(HandPermissionAskFailure::SettingsNotOpened);
         }
-        if is != HandPermission::Allowed {
-            self.looks_for_the_switch();
-        }
+        self.guide_stands(is);
         Became::Done(())
     }
 }
