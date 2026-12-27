@@ -85,14 +85,9 @@ fn command(line: &HookLine, way: HookWay) -> String {
                 quoted(script)
             )
         }
-        ReportsBy::OfAtlas {
-            program, option, ..
-        } if cfg!(not(windows)) => {
+        ReportsBy::OfAtlas { option, .. } if cfg!(not(windows)) => {
             let judges: String = judges.map(|text| format!(" {}", quoted(text))).collect();
-            format!(
-                r#"{} {option} "${FOLDER_VARIABLE}" {word}{judges}"#,
-                quoted(program)
-            )
+            format!(r#""${HOOK_PROGRAM}" {option} "${FOLDER_VARIABLE}" {word}{judges}"#)
         }
         ReportsBy::OfAtlas {
             option_of_the_run,

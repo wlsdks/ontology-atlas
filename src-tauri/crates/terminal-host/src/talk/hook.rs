@@ -7,6 +7,7 @@ use agent_talk::program::{HookLine, HookWay, IsJudged, ReportsBy, TalkProgram};
 #[cfg(unix)]
 pub(super) use hook_relay::SOCKET;
 pub(super) use hook_relay::{NOT_HEARD, NOTHING_TO_SAY};
+use machine_calls::bundled_server::{is_built, resolve_bundled_binary};
 use serde_json::{Map, Value};
 
 /// It speaks to a socket itself, so a report starts one program.
@@ -71,31 +72,36 @@ impl Reporter {
         Self::of_this_system(None).expect("a way to report")
     }
 
-    /// An error where the computer has no zsh, as many of Linux: a hook that cannot start would be told to the
-    /// person as one that failed.
-    #[cfg(unix)]
-    pub(crate) fn of_this_system(_ours: Option<PathBuf>) -> io::Result<Self> {
-        std::fs::metadata(SHELL)?;
-        Ok(Self(ReportsBy::AShell {
-            shell: SHELL,
-            script: HOOK,
-        }))
-    }
-
-    /// `ours` in the place of the program that lies beside the app. An error where nobody built one: a hook
-    /// that cannot start would be told to the person as one that failed.
-    #[cfg(windows)]
+    /// `ours` in the place of the program that lies beside the app. An error where a hook could not start,
+    /// which would be told to the person as one that failed.
     pub(crate) fn of_this_system(ours: Option<PathBuf>) -> io::Result<Self> {
-        Self::of_atlas(ours)
+        if let Some(ours) = ours {
+            return Self::of_atlas(ours);
+        }
+        let beside_the_app = || resolve_bundled_binary().map_err(io::Error::other);
+        #[cfg(unix)]
+        return Self::where_the_shell_is(Path::new(SHELL), beside_the_app);
+        #[cfg(windows)]
+        return Self::of_atlas(beside_the_app()?);
     }
 
-    #[cfg(windows)]
-    fn of_atlas(ours: Option<PathBuf>) -> io::Result<Self> {
-        use machine_calls::bundled_server::{is_built, resolve_bundled_binary};
-        let program = match ours {
-            Some(ours) => ours,
-            None => resolve_bundled_binary().map_err(io::Error::other)?,
-        };
+    /// Many a Linux has no zsh. On macOS one is part of the system.
+    #[cfg(unix)]
+    fn where_the_shell_is(
+        shell: &Path,
+        beside_the_app: impl FnOnce() -> io::Result<PathBuf>,
+    ) -> io::Result<Self> {
+        match std::fs::metadata(shell) {
+            Ok(_) => Ok(Self(ReportsBy::AShell {
+                shell: SHELL,
+                script: HOOK,
+            })),
+            Err(gone) if cfg!(target_os = "macos") => Err(gone),
+            Err(_) => Self::of_atlas(beside_the_app()?),
+        }
+    }
+
+    fn of_atlas(program: PathBuf) -> io::Result<Self> {
         if !is_built(&program) {
             return Err(io::ErrorKind::NotFound.into());
         }
@@ -108,8 +114,7 @@ impl Reporter {
         }))
     }
 
-    /// The program that a hook starts from a variable, where no shell of the person's starts the agent.
-    #[cfg(windows)]
+    /// The program that the text of a hook names by a variable, since that text may not change with its place.
     pub(crate) fn program(&self) -> Option<&str> {
         match &self.0 {
             ReportsBy::OfAtlas { program, .. } => Some(program),

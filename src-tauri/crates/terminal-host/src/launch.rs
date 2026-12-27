@@ -4,7 +4,7 @@ use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::PathBuf;
 
-use agent_talk::program::{OnAccount, TalkProgram};
+use agent_talk::program::{HOOK_PROGRAM, OnAccount, TalkProgram};
 use machine_calls::process_key::ProcessKey;
 
 use crate::account::Account;
@@ -32,7 +32,7 @@ impl Launch {
         account: &Account,
         opening: &Opening,
         of_the_line: Option<OfTheLine>,
-        _reporter: Option<&Reporter>,
+        reporter: Option<&Reporter>,
     ) -> Result<Self, Refusal> {
         let mut environment = environment(account, &opening.folder, of_atlas);
         let marks = AgentMarks::new();
@@ -57,6 +57,8 @@ impl Launch {
             Some(told) => {
                 environment.extend(told.variable);
                 environment.extend(of_the_line);
+                let program = reporter.and_then(Reporter::program);
+                environment.extend(program.map(|program| (HOOK_PROGRAM, program.into())));
                 (told.shell, Some(told.line))
             }
         };

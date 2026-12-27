@@ -70,6 +70,17 @@ fn allow(ask: &ItemKey) -> Order<()> {
     }
 }
 
+/// The stand-in for the program beside the app. Cargo puts it in `target/debug/examples`, and this test
+/// somewhere below `target/debug`.
+pub(crate) fn relay() -> PathBuf {
+    let test = std::env::current_exe().unwrap();
+    let above = test
+        .ancestors()
+        .map(|folder| folder.join("examples/stand_in_agent"));
+    let mut built = above.filter(|program| program.is_file());
+    built.next().expect("the stand-in agent is built")
+}
+
 /// The person's account and folder of a test, and their terminals, which end with it.
 struct Desk {
     folder: TempDir,

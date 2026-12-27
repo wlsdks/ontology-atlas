@@ -98,3 +98,22 @@ fn a_hook_that_is_told_no_folder_writes_nothing_where_it_stands() {
     assert!(ended.status.success() && ended.stdout.is_empty());
     assert_eq!(fs::read_dir(work.path()).unwrap().count(), 0);
 }
+
+#[test]
+fn a_linux_without_zsh_reports_by_the_program_beside_the_app() {
+    let relay = crate::terminals::tests::relay();
+    let ours = || Ok(relay.clone());
+    let there = Reporter::where_the_shell_is(Path::new("/bin/sh"), ours).unwrap();
+    assert_eq!(there.program(), None);
+    let gone = Reporter::where_the_shell_is(Path::new("/no/such/zsh"), ours);
+    if cfg!(target_os = "macos") {
+        assert_eq!(
+            gone.err().map(|gone| gone.kind()),
+            Some(io::ErrorKind::NotFound)
+        );
+        return;
+    }
+    assert_eq!(gone.unwrap().program(), relay.to_str());
+    let nowhere = Reporter::where_the_shell_is(Path::new("/no/such/zsh"), || Ok("/no/such".into()));
+    assert!(nowhere.is_err());
+}

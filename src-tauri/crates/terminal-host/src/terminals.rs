@@ -737,4 +737,4 @@ fn end_these(terminals: &[Arc<Terminal>]) -> Option<usize> {
 
 #[cfg(test)]
 #[cfg(unix)]
-mod tests;
+pub(crate) mod tests;

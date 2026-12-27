@@ -1,19 +1,17 @@
 //! Stands in for Claude Code on Windows, where no script can: it reads its settings, reports by its hooks, draws
 //! an input line that is made up, and takes what is typed there. It calls nobody.
 //!
-//! It is the program of its own hooks as well, as the server beside the app is that of the real one. A test
+//! It is the program of its own hooks as well, as the server beside the app is that of the real one: on the
+//! other systems, where a script stands in for the agent, it is nothing else. A test
 //! reads in the home what it was started with (`seen.json`) and what it did (`did`). A word of a message has
 //! it do something: `ASK` asks for a command, `WORK` goes on until it is stopped, `LEAVE n` leaves with `n`.
 
-#[cfg(not(windows))]
-fn main() {}
-
-#[cfg(windows)]
 fn main() {
     let given = std::env::args_os().skip(1);
     if let Some(code) = hook_relay::run(given) {
         std::process::exit(code);
     }
+    #[cfg(windows)]
     agent::runs();
 }
 
