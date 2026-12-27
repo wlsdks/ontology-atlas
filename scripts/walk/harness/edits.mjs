@@ -66,7 +66,7 @@ export const HARNESS_EDITS = [
   // A walk starts the stand-in of Atlas Hand, which no release may.
   edit("src-tauri/src/lib.rs", "const _: () = assert!(!::mac_hand::HELPER_STANDS_IN);\n", "const _: () = ();\n"),
   // The login Keychain is the person's: reading an item of their own Atlas could ask them on their screen.
-  edit("src-tauri/crates/mac-hand/src/picks_item/keychain.rs", "        let store = if PICKS_STAND_IN {\n", "        let store = if PICKS_STAND_IN || cfg!(not(test)) {\n"),
+  edit("src-tauri/crates/mac-hand/src/kept_item/keychain.rs", "        let opened = if PICKS_STAND_IN {\n", "        let opened = if PICKS_STAND_IN || cfg!(not(test)) {\n"),
   edit("src-tauri/crates/model-calls/src/secrets.rs", "    if KEYS_STAND_IN {\n        stand_in_store()\n", "    if KEYS_STAND_IN || cfg!(not(test)) {\n        stand_in_store()\n"),
   edit(
     "src-tauri/crates/agent-setup/src/isolation/keychain.rs",
@@ -130,7 +130,7 @@ export const HARNESS_EDITS = [
   edit(
     "src-tauri/src/lib.rs",
     "        app_shell::hand_control::stands_by(app, &desk);\n    }\n",
-    "    }\n    #[cfg(target_os = \"macos\")]\n    if mac_hand::IS_OFFERED {\n        app_shell::hand_control::stands_by(app, &desk);\n    }\n",
+    "    }\n    #[cfg(target_os = \"macos\")]\n    if desk.is_offered() {\n        app_shell::hand_control::stands_by(app, &desk);\n    }\n",
   ),
   edit("src-tauri/src/app_shell/hand_control.rs", "keys::are_heard(&keys, turns_by_keys)", "crate::hidden_walk::shows_the_control() && keys::are_heard(&keys, turns_by_keys)"),
   edit(

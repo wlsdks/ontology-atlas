@@ -14,7 +14,7 @@ import { MCP_BINARY_NAME } from "../packaging/mcp-binary.mjs";
 /** The words `src-tauri/crates/mac-hand/src/desk.rs` leaves in a program that was built with the hand. */
 export const HAND_MARK = "atlas-mac-hand: the hand is in this build";
 /** The path of the profile; the variable never says whether the hand is in the app. */
-export const PROFILE_VARIABLE = "ATLAS_HAND_PROFILE";
+const PROFILE_VARIABLE = "ATLAS_HAND_PROFILE";
 
 const APP_ID = "com.apple.application-identifier";
 const TEAM_ID = "com.apple.developer.team-identifier";
@@ -168,7 +168,7 @@ export function signedProblems({ isInApp, identifier, app, inner, profile, now }
 }
 
 /** What `codesign` says of one signed program. It reads and signs nothing. */
-export function readSigned(program, run = spawnSync) {
+function readSigned(program, run = spawnSync) {
   const says = (...args) => {
     const done = run("codesign", [...args, program], { encoding: "utf8" });
     if (done.status !== 0) throw new Error(`codesign does not read ${program}: ${done.stderr?.trim()}`);
