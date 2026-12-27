@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import { DEFAULT_RECHECK_LIMIT, DEFAULT_SERVICE_ROUND_LIMIT, roundWidens, type ScheduleRecord, turnsPerDay } from '@/entities/library-round';
-import { RECHECK_MAX_SENT_BYTES, type AgentReadiness, type RoundsRunnerValue } from '@/features/library-rounds';
+import { DEFAULT_RECHECK_LIMIT, DEFAULT_SERVICE_ROUND_LIMIT, roundWidens, type ScheduleRecord } from '@/entities/library-round';
+import { type AgentReadiness } from '@/features/library-rounds';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
@@ -33,7 +33,6 @@ import {
   type ChainSlot,
   type DoBlock,
 } from '../model/automation-chain';
-import { formatRecheckSize } from '../model/recheck-size';
 import { firstServiceDraft } from '../model/round-draft';
 import { capitalize, serviceLabel, unusedRoundName } from '../model/round-presentation';
 import { usableServices, type ServiceList, type UsableServices } from '../model/usable-services';
@@ -43,8 +42,6 @@ import { holdsSavedAnswers, useFolderLabel } from './use-folder-label';
 import { useCadenceLabel } from './use-cadence-label';
 import styles from './automation-builder.module.css';
 
-/** From this many agent runs a day the cost line changes ink: every thirty minutes or faster. */
-const COST_ALARM_TURNS_PER_DAY = 48;
 
 /** Why an import has no service picked; the inset beside it says what to do about the first three. */
 const NO_SERVICE_PICKED = {
@@ -63,7 +60,6 @@ export interface AutomationBuilderProps {
   startsOn?: Chain;
   allowedHere: boolean;
   agent: AgentReadiness;
-  agentStarts: RoundsRunnerValue['agentStarts'];
   inRepository: boolean | null;
   services: ServiceList;
   folders: readonly string[];
@@ -84,7 +80,7 @@ const WARNING_INK = 'text-[color:var(--color-amber-source-a90)]';
 const insetFor = (slot: ChainSlot): InsetView => ({ slot, mode: slot === 'then' ? 'palette' : 'settings' });
 
 export function AutomationBuilder({
-  lane, round, startsOn, allowedHere, agent, agentStarts, inRepository, services, folders, existingNames, running, anyRunning, lastFailed, onSave, onClose, onShowHistory,
+  lane, round, startsOn, allowedHere, agent, inRepository, services, folders, existingNames, running, anyRunning, lastFailed, onSave, onClose, onShowHistory,
 }: AutomationBuilderProps) {
   const t = useTranslations('automations');
   const tRounds = useTranslations('library.rounds');
@@ -125,7 +121,6 @@ export function AutomationBuilder({
   const canSave = record !== null && problem === null && settingsTimeValid(settings) && !saving;
   const previewKey = chainPreviewKey(chain);
   const checksNothing = chain.do === 'checkSources' && settings.vaultPaths.length > 0 && settings.vaultPaths.every(holdsSavedAnswers);
-  const perDay = turnsPerDay(cadence);
 
   const pick = (block: ChainBlock) => {
     const slot = slotOfBlock(block);
@@ -168,8 +163,8 @@ export function AutomationBuilder({
   };
   // Saving a new source check starts its first run at once, unless another run holds the turn.
   const firstRun = round === null && record?.kind === 'consistency' ? tRounds(anyRunning ? 'sheet.readbackQueued' : 'sheet.readbackNow') : '';
-  const startsOnPress = agentStarts === 'on-a-press' && chainNeedsAgent(chain);
-  const cost = startsOnPress && chain.do !== 'checkSources' ? { text: t('builder.costOnPress'), alarming: false } : costLine(chain, perDay, settings, locale, t, tRounds);
+  const startsOnPress = chainNeedsAgent(chain);
+  const cost = chain.do === 'checkSources' && startsOnPress ? tRounds('sheet.costOnStale') : startsOnPress ? t('builder.costOnPress') : tRounds('sheet.costNone');
 
   return (
     <section aria-labelledby={titleId} data-testid="automation-builder" data-chain-valid={problem === null} onKeyDown={cancelOnEscape}
@@ -207,14 +202,12 @@ export function AutomationBuilder({
               <p key={previewKey} role="status" className="motion-swap-in mt-1.5 max-w-prose text-body-lg leading-body-lg text-[color:var(--color-text-primary)] break-keep">
                 {t(`builder.preview.${checksNothing ? 'checkSourcesNothing' : previewKey}`, {
                   cadence: cadenceLabel(cadence),
-                  starts: startsOnPress ? 'press' : 'clock',
                   service: serviceNames,
                   limit: chain.do === 'recheckConcepts' ? recheckLimitOf(settings) ?? DEFAULT_RECHECK_LIMIT : settings.serviceLimit ?? DEFAULT_SERVICE_ROUND_LIMIT,
                 })}
                 {checksNothing ? null : firstRun}
               </p>
-              <p data-testid="automation-cost" data-cost-tone={cost.alarming ? 'alarming' : 'quiet'}
-                className={cn('mt-2 text-label leading-label', cost.alarming ? WARNING_INK : 'text-[color:var(--color-text-tertiary)]')}>{cost.text}</p>
+              <p data-testid="automation-cost" className="mt-2 text-label leading-label text-[color:var(--color-text-tertiary)]">{cost}</p>
               {startsOnPress ? <p data-testid="automation-starts-on-press" className="mt-2 text-body leading-body text-[color:var(--color-text-secondary)]">{t('builder.startsOnPress')}</p> : null}
               {kindChanges ? <p data-testid="automation-kind-changes" className={cn('mt-2 text-body leading-body', WARNING_INK)}>{t('builder.kindChanges')}</p> : null}
               {widened ? <p data-testid="automation-widens" className={cn('mt-2 text-body leading-body', WARNING_INK)}>{t('editWidens')}</p> : null}
@@ -242,7 +235,7 @@ export function AutomationBuilder({
       <footer className="flex justify-end gap-2 border-t border-[color:var(--color-divider)] pt-4">
         <Button variant="ghost" onClick={close} disabled={saving} data-testid="automation-cancel">{t('cancel')}</Button>
         <Button onClick={() => void save()} busy={saving} busyLabel={t(round ? 'savingChanges' : 'saving')} disabled={!canSave} data-testid="automation-save">
-          {!round ? t('allowAndSchedule') : asksToAllow ? t('allowAndSave') : t('saveChanges')}
+          {!round && !startsOnPress ? t('allowAndSchedule') : !round || asksToAllow ? t('allowAndSave') : t('saveChanges')}
         </Button>
       </footer>
     </section>
@@ -288,17 +281,4 @@ function doSummary(step: DoBlock, settings: AutomationSettings, serviceNames: st
     case 'checkMap':
       return t('allowHere.wholeFolder');
   }
-}
-
-/** What a run costs in agent runs, in the sentences the forms used. */
-function costLine(chain: Chain, perDay: number, settings: AutomationSettings, locale: string, t: AutomationsTranslator, tRounds: RoundsTranslator) {
-  if (chain.do === 'recheckConcepts') {
-    return {
-      text: t('recheck.sheet.cost', { limit: recheckLimitOf(settings) ?? DEFAULT_RECHECK_LIMIT, size: formatRecheckSize(RECHECK_MAX_SENT_BYTES, locale), count: perDay }),
-      alarming: perDay >= COST_ALARM_TURNS_PER_DAY,
-    };
-  }
-  if (chain.do === 'checkMap') return { text: tRounds('sheet.costNone'), alarming: false };
-  if (chain.do === 'checkSources') return { text: tRounds(chain.then === 'writeDraft' ? 'sheet.costOnStale' : 'sheet.costNone'), alarming: false };
-  return { text: tRounds('sheet.costPerPass', { count: perDay }), alarming: perDay >= COST_ALARM_TURNS_PER_DAY };
 }

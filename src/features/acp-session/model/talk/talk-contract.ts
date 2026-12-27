@@ -1,6 +1,6 @@
 import type { TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { Acts } from '@/shared/lib/atlas-client/call';
-import type { EarlierLines, FixCommands, GivenAnswer, KeptDetail, LeftRunning, ListedTalk, TalkChange, TalkConversation, TalkHeld, TalkPanel, TalkRun, TalkSent, TalksOf, TalkView, TurnLimit } from '@/shared/contract/task-asks';
+import type { EarlierLines, FixCommands, GivenAnswer, KeptDetail, LeftRunning, ListedTalk, TalkChange, TalkConversation, TalkHeld, TalkPanel, TalkRun, TalkSent, TalksOf, TalkView, TurnLimit, WrittenBy } from '@/shared/contract/task-asks';
 
 /** What a panel opens a conversation with. */
 export interface TalkOpening {
@@ -26,6 +26,10 @@ export interface TalkOpening {
   limitOfTalk: TurnLimit;
   /** It asks before each write also when it is gone on with later. */
   keepsAsking: boolean;
+  /** Whether its agent may use the person's apps, where Atlas has a hand for it. */
+  mayHaveHand: boolean;
+  /** Who wrote `message`; `null` keeps the hand from it. */
+  handFor: WrittenBy | null;
 }
 
 export type OpenRefusal = Acts['talk_open']['code'];
@@ -61,7 +65,7 @@ export interface TalksHere {
 export interface TalkWire {
   open: (opening: TalkOpening) => Promise<TalkOpened>;
   read: (terminal: string, reader: TalkReader) => () => void;
-  send: (message: { terminal: string; id: string; text: string; says: string | null; limit: TurnLimit }) => Promise<SendBecame>;
+  send: (message: { terminal: string; id: string; text: string; says: string | null; limit: TurnLimit; handFor: WrittenBy | null }) => Promise<SendBecame>;
   stop: (terminal: string) => Promise<StopBecame>;
   /** Changes the limit of the conversation in `terminal`. `from-its-next-start`: its agent was ended, with the turn that ran and what it had left running. `not-held`: nobody can say that it holds. */
   hold: (terminal: string, limitOfTalk: TurnLimit, keepsAsking: boolean) => Promise<TalkHeld | 'not-held'>;

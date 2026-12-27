@@ -31,16 +31,16 @@ async function go(page: Page, screen: string) {
 }
 
 async function ask(page: Page, harness: LibraryWorkHarness, question: string) {
-  const before = await sent(page, harness, "session/prompt");
+  const before = await sent(page, harness, "asked");
   await chat(page).getByRole("textbox").fill(question);
   await page.getByTestId("acp-chat-send").click();
-  await expect.poll(() => sent(page, harness, "session/prompt")).toBe(before + 1);
+  await expect.poll(() => sent(page, harness, "asked")).toBe(before + 1);
 }
 
 /** Opens the screen's conversation by the action that sends a request, and lets that request end. */
 async function openConversation(page: Page, harness: LibraryWorkHarness, press: (page: Page) => Promise<void>) {
   await press(page);
-  await expect.poll(() => sent(page, harness, "session/prompt"), { timeout: 30_000 }).toBe(1);
+  await expect.poll(() => sent(page, harness, "asked"), { timeout: 30_000 }).toBe(1);
   await harness.answer(page, LONG_ANSWER);
   await expect(chat(page)).toHaveAttribute("data-acp-status", "ready");
 }
@@ -81,7 +81,7 @@ for (const [name, screen, elsewhere, press] of [
     await ask(page, harness, "And who should know of it?");
     await go(page, elsewhere);
     await card(page).getByTestId("work-run-stop").click();
-    await expect.poll(() => sent(page, harness, "session/cancel"), { message: "Stop on the card reaches the agent" }).toBe(1);
+    await expect.poll(() => sent(page, harness, "stopped"), { message: "Stop on the card reaches the agent" }).toBe(1);
     await expect(card(page)).toHaveCount(0);
   });
 }
@@ -90,7 +90,7 @@ const door = (page: Page) => page.getByTestId("organization-open-conversation");
 
 test("the conversation opens again from its button on each of the four screens, at its answer, and sends nothing", async ({ page }) => {
   // An idle conversation closes with its screen; the next one asks the agent to tell it again.
-  const harness = await openWithAgent(page, OVERVIEW, {}, undefined, { listsConversations: true });
+  const harness = await openWithAgent(page, OVERVIEW, {}, undefined);
   await openConversation(page, harness, readSources);
   await expect(door(page)).toHaveAttribute("aria-expanded", "true");
   await door(page).click();
@@ -107,13 +107,13 @@ test("the conversation opens again from its button on each of the four screens, 
       await expect(page.getByTestId("organization-agent-dock-frame")).toHaveAttribute("data-dock-state", "put-away");
     }
   }
-  expect(await sent(page, harness, "session/prompt"), "opening a conversation asks the agent nothing").toBe(1);
+  expect(await sent(page, harness, "asked"), "opening a conversation asks the agent nothing").toBe(1);
 });
 
 test("a turn started on one screen marks the button on another until it ends", async ({ page }) => {
   const harness = await openWithAgent(page, OVERVIEW);
   await readSources(page);
-  await expect.poll(() => sent(page, harness, "session/prompt"), { timeout: 30_000 }).toBe(1);
+  await expect.poll(() => sent(page, harness, "asked"), { timeout: 30_000 }).toBe(1);
   await expect(door(page), "an open dock shows the turn itself").not.toHaveAttribute("data-agent-running", "true");
   const width = (await door(page).boundingBox())!.width;
 
@@ -136,7 +136,7 @@ test("a request to fix a file's form still knows its file after the person left 
   await go(page, "deliverables");
   await page.locator(`[data-testid="deliverable-row"][data-path="${path}"]`).click();
   await page.getByTestId("deliverable-fix-shape").first().click();
-  await expect.poll(() => sent(page, harness, "session/prompt"), { timeout: 30_000 }).toBe(1);
+  await expect.poll(() => sent(page, harness, "asked"), { timeout: 30_000 }).toBe(1);
   await go(page, "flow");
   await door(page).click();
   await expect(page).toHaveURL(/\/en\/deliverables\//);
@@ -170,10 +170,10 @@ test("a reader who left the end of the conversation comes back to the line they 
  */
 async function answerWhileLeaving(page: Page, moment: "press" | "address", text: string) {
   await page.evaluate(({ moment, text }) => {
-    const probe = window as unknown as { __answeredOver?: boolean; __atlasLibraryWorkHarness: { answer(text: string): void } };
+    const probe = window as unknown as { __answeredOver?: boolean; __agentAnswers(text: string): Promise<void> };
     const answer = () => {
       probe.__answeredOver = document.querySelector('[data-testid="organization-agent-dock"]') !== null;
-      probe.__atlasLibraryWorkHarness.answer(text);
+      void probe.__agentAnswers(text);
     };
     if (moment === "press") {
       // Bubbling to the document, so the rail's own handler has begun the navigation first.
@@ -214,7 +214,7 @@ test("an empty screen says the sources are being read only while they are, not w
   const harness = await openWithAgent(page, OVERVIEW, { flow: { ...FIXTURE_FLOW, processes: [], withoutSteps: [] } });
   const reading = page.locator("[data-organization-reading]");
   await readSources(page);
-  await expect.poll(() => sent(page, harness, "session/prompt"), { timeout: 30_000 }).toBe(1);
+  await expect.poll(() => sent(page, harness, "asked"), { timeout: 30_000 }).toBe(1);
   await go(page, "flow");
   await expect(reading).toBeVisible();
   await harness.answer(page, "Done.");

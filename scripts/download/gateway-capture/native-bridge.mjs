@@ -253,7 +253,9 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         return null;
       case "acp_detect_runtimes":
         return runtimes;
-      case "acp_start":
+      case "panel_talks":
+        return { talks: [], unreadable: 0 };
+      case "talk_open":
         return new Promise(() => {});
       case "discover_mcp_connectors":
         return { servers: [], problems: [] };

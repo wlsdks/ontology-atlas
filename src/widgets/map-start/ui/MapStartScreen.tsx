@@ -17,10 +17,8 @@ export type MapStartHolds = { kind: 'code' } | { kind: 'notes'; count: number } 
 export type MapStartStage =
   | { kind: 'checking' }
   | { kind: 'no-agent' }
-  /** The dock beside the map shows the setup. */
+  /** The dock beside the map shows who can answer. */
   | { kind: 'setting-up' }
-  /** Setup runs, and nothing beside the map shows it. */
-  | { kind: 'under-way'; what: 'installing' | 'signingIn' }
   | { kind: 'ready'; agent: string; provider: string | null }
   | { kind: 'connecting'; agent: string; provider: string | null }
   | { kind: 'queued' }
@@ -44,7 +42,6 @@ export interface MapStartScreenProps {
   onBuild: () => void;
   onSetUpAgent: () => void;
   /** Where the setup that runs is shown. */
-  onShowSetup: () => void;
   onOpenConversation: () => void;
   onStop: (() => void) | null;
   onCreateByHand: () => void;
@@ -141,19 +138,17 @@ function Column({ title, body, note, children }: { title: ReactNode; body: React
   </>;
 }
 
-function Offer({ holds, stage, mapPlace, prompt, onBuild, onSetUpAgent, onShowSetup, onCreateByHand, onOpenDocuments, onOpenMcp, onOpenHarness, onUseAsOrganization, organizationBusy }: MapStartScreenProps) {
+function Offer({ holds, stage, mapPlace, prompt, onBuild, onSetUpAgent, onCreateByHand, onOpenDocuments, onOpenMcp, onOpenHarness, onUseAsOrganization, organizationBusy }: MapStartScreenProps) {
   const t = useTranslations('mapStart');
   const { state: copyState, copy } = useCopyFeedback();
   const checkingShown = useDelayedVisible(stage.kind === 'checking');
   const notes = holds.kind === 'notes';
   const title = holds.kind === 'notes' ? t('titleNotes', { count: holds.count }) : t('titleCode');
-  const noAgent = stage.kind === 'no-agent' || stage.kind === 'setting-up' || stage.kind === 'under-way';
+  const noAgent = stage.kind === 'no-agent' || stage.kind === 'setting-up';
   const agent = stage.kind === 'ready' || stage.kind === 'connecting' ? stage.agent : null;
   const provider = (stage.kind === 'ready' || stage.kind === 'connecting' ? stage.provider : null) ?? t('unknownProvider');
   const body = stage.kind === 'setting-up'
     ? t('settingUp')
-    : stage.kind === 'under-way'
-    ? t(stage.what === 'installing' ? 'underWay.installing' : 'underWay.signIn')
     : noAgent
       ? t(notes ? 'noAgent.bodyNotes' : 'noAgent.bodyCode')
       : agent === null
@@ -193,8 +188,6 @@ function Offer({ holds, stage, mapPlace, prompt, onBuild, onSetUpAgent, onShowSe
         <Button size="lg" data-testid="map-start-build" busy busyLabel={stage.kind === 'connecting' ? t('connecting', { agent: stage.agent }) : undefined}>{t('build')}</Button>
       ) : stage.kind === 'no-agent' ? (
         <Button size="lg" data-testid="map-start-set-up" onClick={onSetUpAgent}>{t('noAgent.action')}</Button>
-      ) : stage.kind === 'under-way' ? (
-        <Button size="lg" data-testid="map-start-show-setup" onClick={onShowSetup}>{t('underWay.action')}</Button>
       ) : stage.kind === 'ready' ? (
         <Button size="lg" data-testid="map-start-build" busyLabel={t('connecting', { agent: stage.agent })} onClick={onBuild}>{t('build')}</Button>
       ) : null}

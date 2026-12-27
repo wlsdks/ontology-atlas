@@ -6,7 +6,6 @@ use turn_judge::{Placed, PlainCommand};
 
 use super::AcpSessions;
 use super::ending::end_orphans;
-use super::hand_server::HandNow;
 use super::placement::{place_in_session, reads_inside_project};
 use workarounds::fix_worktree::FixStarts;
 
@@ -60,11 +59,6 @@ impl HostedAgents {
     /// Whether an allow this session's program keeps in a file lets a write of it go without a question.
     pub(in crate::acp) fn keeps_an_allow(&self, session_id: &str) -> bool {
         self.0.sessions().keeps_an_allow(session_id)
-    }
-
-    /// The hand this session's agent was handed, if any.
-    pub(in crate::acp) fn hand_now(&self, session_id: &str) -> Option<HandNow> {
-        self.0.sessions().hand_now(session_id)
     }
 
     /// Whether `folder` is where this session was started.

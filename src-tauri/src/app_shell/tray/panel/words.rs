@@ -106,6 +106,13 @@ pub(super) enum Said<'a> {
     /// These names of worktrees, and so many more sessions.
     AndSessions(&'a str, usize),
     Age(Waited),
+    /// Atlas did it by its rule, and nobody pressed.
+    ClearedBuildCache,
+    /// How many whole GB the free space grew by.
+    Freed(u64),
+    /// None under a minute.
+    Ago(Option<Length>),
+    OpensResources,
 }
 
 impl Said<'_> {
@@ -364,6 +371,34 @@ impl Said<'_> {
                 let [en, ko, ja, zh] = length.words();
                 [en, format!("{ko}째"), ja, zh]
             }
+            Self::ClearedBuildCache => same([
+                "Atlas cleared build cache",
+                "Atlas가 빌드 캐시를 비웠어요",
+                "Atlasがビルドキャッシュを削除",
+                "Atlas 清除了构建缓存",
+            ]),
+            Self::Freed(size) => [
+                format!("{size} GB freed"),
+                format!("{size} GB 확보"),
+                format!("{size} GB確保"),
+                format!("腾出 {size} GB"),
+            ],
+            Self::Ago(None) => Self::Age(Waited::JustNow).words(),
+            Self::Ago(Some(length)) => {
+                let [en, ko, ja, zh] = length.words();
+                [
+                    format!("{en} ago"),
+                    format!("{ko} 전"),
+                    format!("{ja}前"),
+                    format!("{zh}前"),
+                ]
+            }
+            Self::OpensResources => same([
+                "Opens Resources in Work",
+                "작업 화면의 리소스를 열어요",
+                "作業画面のリソースを開く",
+                "在工作页面中打开资源",
+            ]),
         }
     }
 }

@@ -1,47 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-
-import { matchSlashCommands, slashQuery } from '@/features/acp-session';
-
-import type { SessionState } from '../chat-panel-props';
-
-/** Measured: 47 slash commands arrive; listing all of them turns a menu into a wall of scroll. */
-const SLASH_MENU_LIMIT = 8;
-
-export function useSlashMenu({
-  draft,
-  slashCommands,
-}: {
-  draft: string;
-  slashCommands: SessionState['slashCommands'];
-}) {
-  const [slashDismissed, setSlashDismissed] = useState(false);
-
-  const [slashActive, setSlashActive] = useState(0);
-  const slashMatches = useMemo(() => {
-    if (slashDismissed) return [];
-    const query = slashQuery(draft);
-    return query === null ? [] : matchSlashCommands(slashCommands, query).slice(0, SLASH_MENU_LIMIT);
-  }, [draft, slashCommands, slashDismissed]);
-  const slashOpen = slashMatches.length > 0;
-
-  const slashActiveIndex = slashOpen
-    ? Math.min(Math.max(slashActive, 0), slashMatches.length - 1)
-    : 0;
-
-  const slashMenuRef = useRef<HTMLUListElement | null>(null);
-  useEffect(() => {
-    if (!slashOpen) return;
-    const onDown = (event: MouseEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (slashMenuRef.current?.contains(target ?? null)) return;
-      if (target?.closest?.('[data-message-box]')) return;
-      setSlashDismissed(true);
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [slashOpen]);
-  return { slashMatches, slashOpen, slashActiveIndex, slashMenuRef, setSlashDismissed, setSlashActive };
-}
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export function useHistoryMenu({ sessionCount }: { sessionCount: number }) {
   const [historyOpen, setHistoryOpen] = useState(false);

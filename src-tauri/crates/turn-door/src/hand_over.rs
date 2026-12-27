@@ -8,7 +8,7 @@ use crate::OpenDoor;
 #[derive(Debug)]
 pub struct HandOver {
     pub name: &'static str,
-    /// The entry as the agent takes it among its MCP servers.
+    /// The entry as Claude Code takes it under that name among its MCP servers.
     pub entry: Value,
     pub door: OpenDoor,
 }

@@ -1,6 +1,5 @@
 import type { AGENT_CLIENTS, AgentClientId } from '@/entities/vault-session';
-import { isGuardedRuntime, projectRootForVault } from '@/features/acp-session';
-import { SETS_UP_IN_APP } from '@/features/agent-setup';
+import { hasTalk, projectRootForVault } from '@/features/acp-session';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 
 export type AgentClient = (typeof AGENT_CLIENTS)[number];
@@ -26,15 +25,9 @@ export type ChatReason =
   | 'detecting'
   | 'checking'
   | 'cantDetect'
-  | 'install'
-  | 'needsNode'
-  | 'needsUv';
+  | 'install';
 
-/**
- * `check` runs the agent's connection check, whose plan installs what the app owns (Node.js, hash-checked).
- * `setUp` hands the lane to the setup card, which installs and signs in an agent from nothing.
- */
-export type ChatAction = 'chat' | 'signInGuide' | 'install' | 'installGuide' | 'check' | 'setUp';
+export type ChatAction = 'chat' | 'installGuide';
 
 export interface ChatLane {
   state: PathState;
@@ -72,10 +65,7 @@ export type Wire = 'solid' | 'dashed' | null;
 export interface RuntimeFacts {
   id: string;
   state: AcpRuntimeStatus['state'];
-  isolated: boolean;
-  installable: boolean;
   website: string | null;
-  launchKind: AcpRuntimeStatus['launchKind'];
 }
 
 /** What the folder says about one agent's MCP config, and whether that agent is on this computer. */
@@ -101,49 +91,27 @@ export interface McpFacts {
 }
 
 /**
- * The in-app chat lane. Only a guarded runtime (`isGuardedRuntime`, the one criterion the chat
- * itself applies) opens a chat, so a runtime that is installed but unguarded is drawn as "not
- * offered", never as connected; `mcpOffered` says whether that lane may point at MCP instead.
- * `login-unknown` reads as checking until the sign-in probe answers; after it, a guarded runtime is
- * one press away, since the chat may still open. An agent Atlas sets up from nothing
- * (`SETS_UP_IN_APP`) goes to the setup card when its program, Node.js or sign-in is missing; any
- * other guarded runtime missing Node.js or uv goes to its connection check.
+ * The in-app chat lane. A chat opens only with a program that has a talk (`hasTalk`, the one criterion the
+ * chat itself applies); any other is drawn as "not offered", and `mcpOffered` says whether that lane may
+ * point at MCP instead. `login-unknown` reads as checking until the sign-in probe answers; after it the
+ * chat is one press away, since its terminal opens signed in or not. Atlas installs and signs in neither
+ * program, so one that is missing gets its maker's guide.
  */
 export function chatLaneOf(runtime: RuntimeFacts | null, loginChecked: boolean, mcpOffered = true): ChatLane {
   if (!runtime) return { state: 'none', reason: 'noAcp', action: null };
-  const guarded = isGuardedRuntime(runtime.id, runtime.isolated);
-  const notOffered: ChatLane = { state: 'none', reason: mcpOffered ? 'noInAppChat' : 'noInAppChatYet', action: null };
+  if (!hasTalk(runtime.id)) return { state: 'none', reason: mcpOffered ? 'noInAppChat' : 'noInAppChatYet', action: null };
   const guide = runtime.website ? 'installGuide' : null;
-  const setsUp = guarded && SETS_UP_IN_APP.has(runtime.id);
   switch (runtime.state) {
     case 'ready':
-      return guarded ? { state: 'open', reason: 'ready', action: 'chat' } : notOffered;
+      return { state: 'open', reason: 'ready', action: 'chat' };
     case 'login-unknown':
-      if (!loginChecked) return { state: 'install', reason: 'checking', action: null };
-      return guarded ? { state: 'ready', reason: 'loginUnconfirmed', action: 'chat' } : notOffered;
+      return loginChecked ? { state: 'ready', reason: 'loginUnconfirmed', action: 'chat' } : { state: 'install', reason: 'checking', action: null };
     case 'login-needed':
-      if (!guarded) return notOffered;
-      return { state: 'ready', reason: 'signIn', action: setsUp ? 'setUp' : runtime.website ? 'signInGuide' : null };
-    case 'cli-unknown':
-      return { state: 'install', reason: 'cantDetect', action: guide };
+      return { state: 'ready', reason: 'signIn', action: null };
     case 'cli-missing':
-    case 'binary-missing':
-      if (setsUp && runtime.state === 'cli-missing') return { state: 'install', reason: 'install', action: 'setUp' };
-      return {
-        state: 'install',
-        reason: 'install',
-        /*
-         * The app installs only a CLI it can show a pinned command for (decision 88). A guarded
-         * runtime's CLI comes through the setup card, which also signs it in; one whose sign-in stays
-         * in the terminal gets its guide, so no press here ends on a step the app cannot finish.
-         */
-        action: !guarded && runtime.installable && runtime.state === 'cli-missing' ? 'install' : guide,
-      };
-    case 'node-missing':
-      if (!guarded) return notOffered;
-      return { state: 'install', reason: 'needsNode', action: setsUp ? 'setUp' : 'check' };
-    case 'uvx-missing':
-      return guarded ? { state: 'install', reason: 'needsUv', action: 'check' } : notOffered;
+      return { state: 'install', reason: 'install', action: guide };
+    default:
+      return { state: 'install', reason: 'cantDetect', action: guide };
   }
 }
 
@@ -190,7 +158,7 @@ export function pathStateOf(runtime: RuntimeFacts | null, connection: McpFacts |
   return { chat, mcp, wire: wireOf(chat.state, mcp.state) };
 }
 
-/** The registry id of each MCP config target's ACP adapter: one product, one row. */
+/** The registry id of each MCP config target's agent: one product, one row. */
 export const RUNTIME_OF_CLIENT: Readonly<Record<AgentClientId, string>> = {
   'claude-code': 'claude-acp',
   codex: 'codex-acp',
@@ -215,8 +183,8 @@ export interface AgentRow extends PathStates {
 
 /**
  * One row per agent that can reach this folder: every MCP config target, in `AGENT_CLIENTS`
- * order, then every other agent detected on this computer, in registry order. Claude Agent (ACP)
- * and Claude Code (MCP) are one product and one row, named by the product.
+ * order, then every other agent detected on this computer, in registry order. A program
+ * that chats here and connects over MCP is one row, named by the product.
  */
 export function buildAgentRows({
   runtimes,

@@ -132,7 +132,7 @@ test.describe("the automation rows", () => {
     await openFolderThen(page, '/en/automations/?guides=off&kind=documents');
     await expect(page.getByTestId('automation-r-consistency').getByTestId('automation-summary')).toHaveText('A source changed, so 1 page needs another look');
     // The Library ledger's own sentence for the same stored fact.
-    await expect(page.getByTestId('round-ledger-pass-p-no-agent')).toContainText('No coding agent was ready on this computer, so nothing was redrafted.');
+    await expect(page.getByTestId('round-ledger-pass-p-no-agent')).toContainText('Automations run in your own Claude Code, and it was not ready on this computer, so nothing was redrafted.');
 
     for (const width of [1280, 1040]) {
       await page.setViewportSize({ width, height: 800 });

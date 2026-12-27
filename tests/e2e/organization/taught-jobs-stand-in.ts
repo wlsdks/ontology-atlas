@@ -107,7 +107,7 @@ export async function standInForJobs(page: Page, harness: LibraryWorkHarness, wo
   return { jobs, asked };
 }
 
-export const requests = (page: Page, harness: LibraryWorkHarness) => expect.poll(async () => (await harness.snapshot(page)).calls.filter(({ method }) => method === "session/prompt").length);
+export const requests = (page: Page, harness: LibraryWorkHarness) => expect.poll(async () => (await harness.snapshot(page)).calls.filter(({ method }) => method === "asked").length);
 export const say = (page: Page, harness: LibraryWorkHarness, answers: Partial<JobAnswer>[], endTurn = true) =>
   harness.stream(page, answers.map((one) => `${JSON.stringify(one)}\n`), { perSecond: 60, endTurn });
 export const done = (number: number, text: string, asks: string[] = []): Partial<JobAnswer> =>

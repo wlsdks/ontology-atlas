@@ -10,14 +10,14 @@ path: src/features/acp-session/model/runtime-wiring/runtime-gate.ts
 created_by: "agent:claude-code"
 ---
 
-Raises the permission gate by whichever method the particular agent runtime actually honours, because configuration isolation and session mode do not work the same way across agents.
+Says which agent has a talk in the app, and whether the program's own settings, as Atlas starts it, ask before each call of the vault's server. Where they do not, the server keeps its own question.
 
 ## Includes
-- A per-runtime choice between isolating the agent's configuration and setting a session mode.
-- The record that the two known runtimes differ, one having no read-only session mode at all.
+- One place that every screen asks whether it can offer a chat with an agent.
+- Which program carries a person's connectors, since their tools must ask before they run.
 
 ## Excludes
 - Replacing the server-side write checkpoint, which holds regardless of what a runtime honours.
 
 ## Uncertainty
-- Read from the module and the table of agent programs it filters (`src/shared/contract/agent-programs.ts`) on 2026-12-26: Claude is held by its settings, Codex by opening in `read-only`. Neither runtime was exercised here, so that each still honours its method is not shown.
+- Read from the module and the table of agent programs it filters (`src/shared/contract/agent-programs.ts`) on 2026-12-27: Claude Code asks by its settings, Codex does not. Neither program was exercised here, so that each still asks so is not shown.

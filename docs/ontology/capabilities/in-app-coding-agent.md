@@ -6,27 +6,27 @@ title: In-app coding agent session
 display_en: In-app coding agent session
 display_ko: 앱 내 코딩 에이전트 세션
 domain: domains/agent-access
-elements: [elements/acp-permission-scope, elements/acp-runtime-gate, elements/acp-tool-policy, elements/acp-vault-mcp-wiring]
-path: src/features/acp-session/model/use-acp-session.ts
+elements: [elements/acp-runtime-gate, elements/acp-tool-policy, elements/acp-vault-mcp-wiring]
+path: src/features/acp-session/model/talk/use-talk-session.ts
 created_by: "agent:claude-code"
-relation_notes: { elements/acp-vault-mcp-wiring: You asked for element nodes named by role under the capability that uses them; attaching the vault without a config file is this role., elements/acp-permission-scope: You asked for element nodes named by role under the capability that uses them; reading what an always-allow really covers is this role., elements/acp-tool-policy: You asked for element nodes named by role under the capability that uses them; classifying a tool name as read or write is this role., elements/acp-runtime-gate: You asked for element nodes named by role under the capability that uses them; raising the gate by whichever method a runtime honours is this role., capabilities/mcp-tool-server: "The session hands the agent this server without a config file: `vaultMcpServers` in src/features/acp-session/model/runtime-wiring/vault-mcp-server.ts builds the entry and takes its command and args from the `McpServerLaunch` that src/shared/config/mcp/mcp-server-launch.ts defines. What that server advertises is its embedded surface, and tests/contract/agent-chat/tool-label-inventory.contract.test.ts reads it through `advertisedToolNames` (tests/contract/server-session/tool-surface.ts, which opens src-tauri/crates/mcp-server/surface/) so the session transcript has a word for every tool it serves." }
+relation_notes: { elements/acp-vault-mcp-wiring: You asked for element nodes named by role under the capability that uses them; attaching the vault without a config file is this role., elements/acp-tool-policy: You asked for element nodes named by role under the capability that uses them; classifying a tool name as read or write is this role., elements/acp-runtime-gate: You asked for element nodes named by role under the capability that uses them; knowing which program asks by its own settings is this role., capabilities/mcp-tool-server: "The session hands the agent this server without a config file: `vaultMcpServers` in src/features/acp-session/model/runtime-wiring/vault-mcp-server.ts builds the entry and takes its command and args from the `McpServerLaunch` that src/shared/config/mcp/mcp-server-launch.ts defines. What that server advertises is its embedded surface, and tests/contract/agent-chat/tool-label-inventory.contract.test.ts reads it through `advertisedToolNames` (tests/contract/server-session/tool-surface.ts, which opens src-tauri/crates/mcp-server/surface/) so the session transcript has a word for every tool it serves." }
 dependencies: [capabilities/mcp-tool-server]
 ---
 
-Runs an external coding agent inside the app over a shared agent protocol, with the person's vault already attached. In a turn the person started, a Markdown write inside that vault applies at once while the app can undo the turn; every other write waits at a permission card, unless the person allowed that step for good. While Ask before every write is on, every write waits except by commands the project's own agent settings allow, and an agent that goes by a lasting allow is ended and begins anew with the next request (`src-tauri/crates/agent-hosting/src/acp/session/kept_allows.rs`).
+Runs the person's own Claude Code or Codex in a terminal of the app, with their settings and sign-in, and draws what it says as a conversation beside the map. The person's vault is already attached. What it may write follows their own settings of that program, or asks before each write while a request or Ask before every write says so; Rust holds the program to that limit. A question the program asks in its terminal can be answered in the conversation or in the terminal, and the first answer counts.
 
 ## Includes
-- Starting, driving and stopping a session with a locally installed agent runtime.
-- A first-run runtime download shown as its own stage with a moving bar, the person's opening request held and sent when the download ends.
-- A working turn that says how many concepts and relations it has written so far while it builds a first map or reports a plan, and nothing of it otherwise (`src/widgets/acp-chat-panel/ui/chat-panel/composer/composer-notices.tsx:L77-L79`); after a build it offers reading a named batch of capabilities from the code as the next step.
-- The vault handed in automatically as a server, the per-runtime permission gate, and the classification that decides which requests are writes.
-- Capturing what the session did so it can be reviewed afterwards.
+- Opening, driving and stopping a talk, and going on with an earlier one of the same folder.
+- A working turn that says how many concepts and relations it has written so far while it builds a first map or reports a plan, and nothing of it otherwise (`src/widgets/acp-chat-panel/ui/chat-panel/composer/composer-notices.tsx`); after a build it offers reading a named batch of capabilities from the code as the next step.
+- The vault handed in automatically as a server, and the classification that decides which requests are writes.
+- Capturing what the talk did so it can be reviewed afterwards.
 
 ## Excludes
+- Any program but Claude Code and Codex, which keep their connection to the vault and have no talk here.
+- Holding Codex to the rules of one screen: a Library request asks for Claude Code instead.
 - Being the agent; the reasoning belongs to the runtime the person installed.
 - Supplying model credentials, which that runtime owns.
 - Deciding whether a proposed meaning is correct, which stays with the person.
 
 ## Uncertainty
-- Read from the feature's thirty modules by name and from four of them in detail. Its main hook is roughly 1,500 lines and was not read. Its measurements of runtime behaviour date from August 2026 and were not reproduced; no session was started in this scan. This capability was raised as an open placement question at the start of this map and is recorded here because the code makes it an agent interface, not a workbench screen.
-- The download and working stages were seen 2026-11-20 in Chromium with a stubbed session; a real first-run download in the installed app was not watched.
+- Read in the code on 2026-12-27 and run against a stand-in for the program; no real Claude Code or Codex was started for this reading.

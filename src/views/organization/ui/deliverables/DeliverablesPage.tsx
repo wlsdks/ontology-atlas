@@ -47,7 +47,7 @@ import {
   buildWriteDeliverableRequest,
   isMarkedForFixing,
 } from '../../lib/deliverables/deliverable-requests';
-import { deliverableWriteScope } from '../../lib/deliverables/deliverable-write-scope';
+import { isOutsideDeliverables } from '../../lib/deliverables/deliverable-write-scope';
 import { takeCopyWarning } from '../../model/deliverables/copy-warning';
 import { isForCustomer } from '../../model/deliverables/deliverable-kinds';
 import {
@@ -311,17 +311,10 @@ export function DeliverablesPage() {
   const observeTool = useCallback((event: Extract<AcpEvent, { kind: 'tool' }>) => {
     const turnId = workRuns.turnOwnedBy(owner);
     if (turnId !== null && rootPath) workRuns.observeTurnTool(turnId, event, rootPath);
-    // One that needed no card is marked by its step.
     if (turnId !== null && event.toolKind === 'edit') markOwnDeliverable(event.locations?.[0]?.path ?? null);
   }, [markOwnDeliverable, owner, rootPath]);
-  const autoDecide = useCallback((request: OrganizationTurnWrite) => {
-    if (!rootPath) return null;
-    if (request.toolKind === 'edit') markOwnDeliverable(request.filePath);
-    // A shape fix may rewrite its own file under whatever name it has; any other turn, only the screen's names.
-    return deliverableWriteScope(request, rootPath, workRuns.activeTurn(folder)?.rewrites ?? null);
-  }, [folder, markOwnDeliverable, rootPath]);
   const isOutsidePlace = useCallback((request: OrganizationTurnWrite) =>
-    rootPath !== null && deliverableWriteScope(request, rootPath, workRuns.activeTurn(folder)?.rewrites ?? null) !== null, [folder, rootPath]);
+    rootPath !== null && isOutsideDeliverables(request, rootPath, workRuns.activeTurn(folder)?.rewrites ?? null), [folder, rootPath]);
 
   // The text decides: none while a place holds the copy, and the press then shows that place.
   const copy = async (deliverable: Deliverable) => {
@@ -588,7 +581,6 @@ export function DeliverablesPage() {
           sentSources={[]}
           turnSilenceLimitMs={running ? ORGANIZATION_TURN_SILENCE_MS : undefined}
           onClose={closeDock}
-          autoDecide={autoDecide}
           isOutsidePlace={isOutsidePlace}
           onTurnStarted={handleTurnStarted}
           onOpeningRequestUnsent={giveBackRequest}

@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { installedProgramName, isRefusal } from '@/shared/lib/agent-chat/clearing-error';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { Button, Dialog, DialogFooter, Disclosure } from '@/shared/ui';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
 
-import type { RemovedSetup, SetupPlan } from '../model/agent-setup';
+import { installedProgramName, isRefusal } from '../model/clearing-error';
+import type { RemovedSetup, SetupPlan } from '../model/kept-setup';
 import type { RemoveError } from '../model/remove-error';
 
 interface RemovalWords {
@@ -16,7 +16,7 @@ interface RemovalWords {
 
 /**
  * Names only what goes: a person whose Node.js is their own must not read that it is deleted. Null for a
- * sign-in alone, which Sign out ends.
+ * sign-in alone, which has a press of its own.
  */
 function wordsOf(plan: SetupPlan | null): RemovalWords | null {
   const { program, node, signIn } = plan?.facts.removes ?? { program: false, node: false, signIn: 'none' };
@@ -28,11 +28,8 @@ function wordsOf(plan: SetupPlan | null): RemovalWords | null {
   return node ? { body: 'bodyNodeSignIn', stays: 'stays' } : null;
 }
 
-/**
- * Whether Atlas keeps a sign-in it can end, also beside the computer's own, which may not be the one that chats use. A
- * silent keychain counts as holding one: the press asks it.
- */
-export function signsOutHere(plan: SetupPlan | null): boolean {
+/** Whether Atlas keeps a sign-in of its own. A silent keychain counts as holding one: the press asks it. */
+export function removesSignInHere(plan: SetupPlan | null): boolean {
   return plan !== null && plan.facts.removes.signIn !== 'none';
 }
 
@@ -50,16 +47,16 @@ interface Question {
   onConfirm: () => void;
 }
 
-export function SignOutQuestion(question: Question) {
+export function RemoveSignInQuestion(question: Question) {
   const t = useTranslations('agentSetup');
   return (
     <ConfirmDialog
       {...question}
-      testId="agent-setup-sign-out"
+      testId="agent-setup-remove-sign-in"
       title={t('signOut.title')}
-      body={t('remove.bodySignIn')}
+      body={t('signOut.body')}
       stays={t('signOut.stays')}
-      confirm={t('signOut.confirm')}
+      confirm={t('remove.confirm')}
     />
   );
 }
@@ -134,7 +131,7 @@ function ConfirmDialog({ testId, open, title, body, stays, confirm, onCancel, on
   );
 }
 
-/** Why Remove or Sign out did not end, and what is still here. */
+/** Why a removal did not end, and what is still here. */
 export function RemoveErrorLine({ error }: { error: RemoveError }) {
   const t = useTranslations('agentSetup.remove');
   const tFailure = useTranslations('acpChat.trouble');
@@ -173,18 +170,17 @@ export function RemoveErrorLine({ error }: { error: RemoveError }) {
   );
 }
 
-/** The deletion alone does not say that chats are signed out. */
 const SIGNED_OUT = { done: 'done', computer: 'doneComputer', unknown: 'doneUnknown' } as const;
 
-/** What the last Remove or Sign out did; it stands until the person leaves, picks another agent or sets it up again. */
-export function RemovedLine({ plan, removed, removing }: { plan: SetupPlan | null; removed: RemovedSetup; removing: boolean }) {
+/** What the last removal did; it stands until the person leaves. */
+export function RemovedLine({ plan, removed }: { plan: SetupPlan | null; removed: RemovedSetup }) {
   const t = useTranslations('agentSetup.remove');
   const tSignOut = useTranslations('agentSetup.signOut');
   const line = useRef<HTMLDivElement>(null);
   /* The pressed button is gone; focus goes to what it did, which a screen reader then reads. */
   useEffect(() => line.current?.focus({ preventScroll: true }), []);
   // Until the plan is read again it still holds the program Remove just deleted.
-  const ownAnswers = !removed.signedOut && !removing && plan !== null && plan.steps.length === 0 && plan.facts.program;
+  const ownAnswers = !removed.signedOut && plan !== null && !plan.facts.removes.program && plan.facts.program && plan.facts.signIn === 'computer';
   return (
     <div ref={line} tabIndex={-1} role="status" data-testid="agent-setup-removed" className="grid min-w-0 break-keep text-body leading-prose text-[color:var(--color-text-secondary)] outline-hidden">
       <p className="text-[color:var(--color-text-primary)]">{removed.signedOut ? tSignOut(SIGNED_OUT[removed.signedOut]) : t('done')}</p>

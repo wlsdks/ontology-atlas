@@ -40,10 +40,7 @@ fn through(
             .inspect_err(|error| log::warn!("no door opens for the hand: {error}"))
             .ok()?;
         let entry = json!({
-            "name": SERVER,
-            "command": program,
-            "args": ["--relay", door.socket()],
-            "env": [],
+            "type": "stdio", "command": program, "args": ["--relay", door.socket()], "env": {},
         });
         Some(HandOver {
             name: SERVER,
@@ -69,12 +66,11 @@ mod tests {
         let hand_for = through(Arc::new(Desk::default()), || Some("/atlas/server".into()));
         let (one, other) = (hand_for().unwrap(), hand_for().unwrap());
         assert_ne!(one.door.socket(), other.door.socket());
+        let args = ["--relay", one.door.socket().to_str().unwrap()];
         let entry = json!({
-            "name": "atlas-hand",
-            "command": "/atlas/server",
-            "args": ["--relay", one.door.socket()],
-            "env": [],
+            "type": "stdio", "command": "/atlas/server", "args": args, "env": {},
         });
+        assert_eq!(one.name, "atlas-hand");
         assert_eq!(one.entry, entry);
         assert!(through(Arc::new(Desk::default()), || None)().is_none());
     }

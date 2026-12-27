@@ -8,7 +8,7 @@ use machine_calls::process_key::ProcessKey;
 use crate::nowhere::{Folders, Served};
 #[cfg(target_os = "macos")]
 use crate::on_macos::{Folders, Served};
-use crate::{AllowedCall, AnswersTurn, Turn};
+use crate::{AllowedCall, AnswersTurn, Reach, Turn};
 
 /// Opens a door for each agent process.
 #[derive(Clone, Debug, Default)]
@@ -47,6 +47,11 @@ impl OpenDoor {
     /// Lets this very call through once, in the turn that is open and that asks for each.
     pub fn allow_once(&self, allowed: AllowedCall) {
         self.0.allow_once(allowed);
+    }
+
+    /// Holds the rest of the open turn to `may` where that is the stricter. No turn goes further than it did.
+    pub fn narrows(&self, may: Reach) {
+        self.0.narrows(may);
     }
 
     pub fn turn_over(&self) {

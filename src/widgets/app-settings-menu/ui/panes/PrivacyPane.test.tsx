@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,8 +11,6 @@ import { OUTBOUND_DESTINATION_PLACEHOLDERS, OUTBOUND_PATHS } from '../../model/o
 import { PRIVACY_CATALOG } from '../../model/catalog/privacy';
 import { PrivacyLead, PrivacyPane } from './PrivacyPane';
 
-const at = vi.hoisted(() => ({ isInTerminal: false }));
-vi.mock('@/shared/config/agent/claude-in-terminal', () => ({ get IS_CLAUDE_IN_TERMINAL() { return at.isInTerminal; } }));
 const toast = vi.hoisted(() => ({ show: vi.fn() }));
 const vault = vi.hoisted(() => ({
   recentVaults: [] as { id: string; name: string }[],
@@ -52,7 +50,6 @@ function mount(locale: 'en' | 'ko' = 'en', onShowSection = vi.fn()) {
 }
 
 beforeEach(() => {
-  at.isInTerminal = false;
   let clock = Date.parse('2026-10-02T00:00:00Z');
   vi.spyOn(Date, 'now').mockImplementation(() => (clock += 1000));
   window.localStorage.clear();
@@ -162,7 +159,7 @@ describe('Privacy · data says what can leave and what this computer remembers',
     const row = screen.getByTestId('app-settings-recent-folders');
     expect(row).toHaveTextContent("after a restart Atlas cannot read them until you choose them again, except those in ~/Ontology Atlas. The agent's undo history goes too, also for folders no longer listed.");
     fireEvent.click(screen.getByTestId('app-settings-recent-forget-all'));
-    expect(row).toHaveTextContent("Press again to clear the list, permissions and undo history");
+    expect(row).toHaveTextContent("Press again to clear the list, permissions, undo history and lists of past chats");
   });
 
   const clearAll = async () => {
@@ -173,17 +170,13 @@ describe('Privacy · data says what can leave and what this computer remembers',
     });
   };
 
-  it('names the list of past chats, and what Atlas keeps of each, only where a panel runs Claude Code itself', () => {
+  it('names the list of past chats, and what Atlas keeps of each', () => {
     vault.recentVaults = [{ id: 'a', name: 'atlas' }];
-    const { captionChats, forgetAllArmed, forgetAllArmedWithChats } = enMessages.settingsPrivacy.recent;
-    for (const isInTerminal of [false, true]) {
-      at.isInTerminal = isInTerminal;
-      mount();
-      expect(screen.getByTestId('app-settings-recent-folders').textContent?.includes(captionChats)).toBe(isInTerminal);
-      fireEvent.click(screen.getByTestId('app-settings-recent-forget-all'));
-      expect(screen.getByTestId('app-settings-recent-forget-all')).toHaveTextContent(isInTerminal ? forgetAllArmedWithChats : forgetAllArmed);
-      cleanup();
-    }
+    const { captionChats, forgetAllArmed } = enMessages.settingsPrivacy.recent;
+    mount();
+    expect(screen.getByTestId('app-settings-recent-folders')).toHaveTextContent(captionChats);
+    fireEvent.click(screen.getByTestId('app-settings-recent-forget-all'));
+    expect(screen.getByTestId('app-settings-recent-forget-all')).toHaveTextContent(forgetAllArmed);
   });
 
   it('counts the folders no list shows, and Clear all takes their permissions back with no row left', async () => {

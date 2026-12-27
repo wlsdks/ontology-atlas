@@ -25,6 +25,15 @@ impl TurnLimit {
     }
 }
 
+/// Who wrote a message that Atlas hands to an agent.
+#[wire(input)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WrittenBy {
+    Person,
+    /// Atlas wrote it for a press of theirs.
+    App,
+}
+
 /// Why Atlas did not let a step go, before anybody was asked.
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]

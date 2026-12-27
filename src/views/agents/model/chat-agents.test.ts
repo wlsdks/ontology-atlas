@@ -24,7 +24,7 @@ describe('chat agent list', () => {
       [
         runtime('zeta', 'ready'),
         runtime('gemini', 'cli-missing'),
-        runtime('codex-acp', 'node-missing'),
+        runtime('codex-acp', 'cli-missing'),
         runtime('alpha', 'cli-missing'),
         runtime('claude-acp', 'login-needed'),
         runtime('cursor', 'cli-unknown'),
@@ -32,20 +32,23 @@ describe('chat agent list', () => {
       AGENT_CLIENTS,
       true,
     );
-    expect(ids(list.chats)).toEqual(['claude-acp', 'codex-acp', 'zeta', 'cursor', 'gemini', 'alpha']);
+    expect(ids(list.chats)).toEqual(['claude-acp', 'codex-acp']);
+    expect(ids(list.here)).toEqual(['zeta']);
+    expect(ids(list.others)).toEqual(['cursor', 'gemini', 'alpha']);
     expect(list.chats[0]!.label).toBe('Claude');
-    expect(list.chats[2]!.client).toBeNull();
+    expect(list.here[0]!.client).toBeNull();
   });
 
   it('counts an agent as on this computer only when its program is', () => {
     // An adapter waiting on Node.js with no program of its own: the detail would say "not found".
     const list = chatAgentListOf([runtime('gemini', 'node-missing', { cliPath: null }), runtime('zeta', 'ready')], AGENT_CLIENTS, true);
-    expect(ids(list.chats)).toEqual(['zeta', 'gemini']);
+    expect(ids(list.here)).toEqual(['zeta']);
+    expect(ids(list.others)).toEqual(['gemini']);
   });
 
   it('sets apart the agents no install brings into a chat here, the ones on this computer from the rest', () => {
     const list = chatAgentListOf(
-      [runtime('zeta', 'ready', { isolated: false }), runtime('gemini', 'cli-missing', { isolated: false }), runtime('claude-acp', 'ready')],
+      [runtime('zeta', 'ready'), runtime('gemini', 'cli-missing'), runtime('claude-acp', 'ready')],
       AGENT_CLIENTS,
       true,
     );
@@ -57,7 +60,7 @@ describe('chat agent list', () => {
   });
 
   it('says how each program comes here, and never that one is missing which it cannot look for', () => {
-    const away = { isolated: false, cliPath: null } as const;
+    const away = { cliPath: null } as const;
     const wayOf = (state: AcpRuntimeStatus['state'], extra: Partial<AcpRuntimeStatus> = {}) =>
       chatAgentListOf([runtime('goose', state, { ...away, ...extra })], AGENT_CLIENTS, true).others[0]?.install;
     expect(wayOf('cli-missing', { installable: true })).toBe('app');

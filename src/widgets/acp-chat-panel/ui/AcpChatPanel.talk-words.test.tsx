@@ -1,10 +1,11 @@
 /** Over the talk, no word of the person is lost and none goes out twice: an answer that failed, a terminal that does not open, another chat or tool picked meanwhile. */
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { box, inTalk, newClaude, openPanel, PANEL, panel, press, resetPanel, say, stands, talkNow, transcript, userRows, waitFor, working, write, type PanelProps } from '@/tests/helpers/panel-over-talk';
 import type { ClaudeInTalk } from '@/tests/helpers/claude-in-talk';
 import { createChatDraftStore } from '@/shared/lib/agent-chat/chat-drafts';
+import { useIsSignInRefused } from '@/shared/lib/agent-chat/refused-sign-ins';
 import { did, saidOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 import { keptPanels } from '../model/kept-panels';
@@ -124,6 +125,24 @@ describe('an answer that failed', () => {
     fireEvent.click([...card.querySelectorAll('button')].find((button) => button.textContent?.includes('openTerminal'))!);
     expect(await screen.findByTestId('acp-chat-terminal')).toBeInTheDocument();
   });
+
+  it('tells Agents that the sign-in was refused, until an answer shows that it holds', async () => {
+    const isRefused = renderHook(() => useIsSignInRefused('codex-acp')).result;
+    const { claude: codex } = await working('What is a refund?', { runtimeId: 'codex-acp', runtimeLabel: 'Codex' });
+    await inTalk(() => codex.finish({ kind: 'failed', by: 'sign-in' }));
+    await waitFor(() => expect(isRefused.current).toBe(true));
+    await triesAgain();
+    await say(codex, 'And now?');
+    expect(isRefused.current, 'a message alone shows nothing').toBe(true);
+    await inTalk(() => { codex.talk.add('a', saidOf('Money returned.')); codex.finish(); });
+    await waitFor(() => expect(isRefused.current).toBe(false));
+  });
+});
+
+it('says before the first message whose sign-in and settings the chat runs on', async () => {
+  await openPanel();
+  expect(screen.getByTestId('agent-connection-identity')).toHaveAttribute('data-connection-kind', 'program');
+  expect(screen.getByTestId('agent-connection-note')).toHaveTextContent('connection.note:{"program":"Claude Code"}');
 });
 
 it('shows a command that was refused as declined, and one that failed as failed', async () => {

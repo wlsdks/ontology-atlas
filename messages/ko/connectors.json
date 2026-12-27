@@ -1,8 +1,8 @@
 {
   "title": "MCP 서버",
   "transfer": "데이터는 코딩 에이전트와 MCP 서버 사이에서 바로 오가요. Atlas는 중간에 없고, Atlas의 전송 기록에도 남지 않아요.",
-  "authority": "쓰기 권한이 있는 토큰이면 에이전트가 그 서비스의 데이터를 바꿀 수 있어요. 그래도 호출마다 권한 요청에서 먼저 멈춰요.",
-  "runtimeNarrowing": "추가한 MCP 서버는 Atlas에서 시작한 Claude 세션에만 연결돼요. Codex가 다른 서버의 도구를 쓰기 전에 먼저 물어보는지 Atlas가 확인하지 못해서, Codex 세션에는 온톨로지 폴더를 읽는 서버 하나만 연결돼요.",
+  "authority": "쓰기 권한이 있는 토큰이면 에이전트가 그 서비스의 데이터를 바꿀 수 있어요. 먼저 물을지는 그 에이전트의 내 설정을 따라요.",
+  "runtimeNarrowing": "여기서 추가한 MCP 서버는 Atlas의 Claude 대화에만 연결돼요. Codex 대화는 이 폴더의 서버와 내 Codex 설정에 있는 서버를 써요.",
   "runtimeAgentsLink": "에이전트 보기",
   "none": "아직 추가한 MCP 서버가 없어요.",
   "noFolderTitle": "폴더를 먼저 여세요",

@@ -11,8 +11,8 @@ vi.mock('use-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key:
 import { useTalkSession } from '@/features/acp-session';
 import type { UseAcpSessionOptions } from '@/features/acp-session/model/held-session';
 import { writesOutsideTheWiki } from '@/views/library/lib/turns/wiki-write';
-import { deliverableWriteScope } from '@/views/organization/lib/deliverables/deliverable-write-scope';
-import { organizationTurnScope } from '@/widgets/acp-chat-panel';
+import { isOutsideDeliverables } from '@/views/organization/lib/deliverables/deliverable-write-scope';
+import { isOutsideOrganization } from '@/widgets/acp-chat-panel';
 
 /** Each screen's place, with its real function, over the talk: a card says that a write lies outside it, and only the person answers. */
 
@@ -32,8 +32,8 @@ async function working(options: Rule) {
   return { talk, now: () => hook.result.current };
 }
 
-const inOrganization: Rule = { isOutsidePlace: (request) => organizationTurnScope(request, ROOT) !== null };
-const inDeliverables: Rule = { isOutsidePlace: (request) => deliverableWriteScope(request, ROOT) !== null };
+const inOrganization: Rule = { isOutsidePlace: (request) => isOutsideOrganization(request, ROOT) };
+const inDeliverables: Rule = { isOutsidePlace: (request) => isOutsideDeliverables(request, ROOT) };
 const inLibrary: Rule = { isOutsidePlace: (request) => writesOutsideTheWiki(request, ROOT) };
 
 afterEach(() => {

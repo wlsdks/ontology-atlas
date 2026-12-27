@@ -4,7 +4,7 @@ use crate::built_in::BuiltInCall;
 use crate::facts::{
     AgentRuns, CardSlot, Copies, Fact, JudgeFacts, Placed, TurnRemovals, Undo, now,
 };
-use crate::hosted::{HandUse, HostedCall, Review};
+use crate::hosted::{HostedCall, Review};
 use crate::mandate::{Mandate, StartedBy, Within};
 use crate::verdict::{Allowed, Because, JudgedAllow, ReadIn, Refusal, Verdict};
 
@@ -97,9 +97,6 @@ fn hosted(
     call: &HostedCall<'_>,
     facts: &JudgeFacts<'_>,
 ) -> Result<Allowed, Stop> {
-    if let Some(hand) = call.hand_use() {
-        return uses_hand(mandate, &hand);
-    }
     let folders = mandate.folders();
     if mandate.is_only(Within::Organization)
         && let Some(file) = call.changes_outside_the_organization(folders)
@@ -127,19 +124,6 @@ fn hosted(
         Err(why) => return Err(unknown(Fact::AgentRuns, why)),
     }
     changes(mandate, facts, call.change(folders, facts))
-}
-
-/// It touches no file, so where files lie and the undo say nothing of it. Which app may be used is asked
-/// elsewhere, once for each app.
-fn uses_hand(mandate: &Mandate, hand: &HandUse) -> Result<Allowed, Stop> {
-    match (hand, mandate.may_change()) {
-        (HandUse::Looks, _) => Ok(Allowed::Reads {
-            place: ReadIn::AnApp,
-        }),
-        (HandUse::Acts, Ok(())) => Ok(Allowed::UsesHand),
-        (HandUse::Acts, Err(Because::ReadOnlyTurn)) => Err(Stop::Refused(Refusal::OnlyReads)),
-        (HandUse::Acts, Err(because)) => Err(because.into()),
-    }
 }
 
 fn built_in(

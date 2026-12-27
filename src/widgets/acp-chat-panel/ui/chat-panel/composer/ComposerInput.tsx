@@ -1,7 +1,5 @@
 import type { Dispatch, KeyboardEvent, RefObject, SetStateAction } from 'react';
 
-import type { AcpSlashCommand } from '@/features/acp-session';
-import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import type { StrayKey } from '@/shared/lib/keyboard/stray-key';
 import { ComposerText } from '@/shared/ui/agent-dock/chat-composer';
 
@@ -17,14 +15,6 @@ interface ComposerInputProps {
   setComposerFocused: (focused: boolean) => void;
   composerSubject: string | null;
   canType: boolean;
-  slash: {
-    open: boolean;
-    matches: readonly AcpSlashCommand[];
-    activeIndex: number;
-    setActive: Dispatch<SetStateAction<number>>;
-    setDismissed: Dispatch<SetStateAction<boolean>>;
-    choose: (name: string) => void;
-  };
   submit: () => void;
   /** Knows an Enter or Escape that was meant for the card that stood before. */
   strayKey: StrayKey;
@@ -40,7 +30,6 @@ export function ComposerInput({
   setComposerFocused,
   composerSubject,
   canType,
-  slash,
   submit,
   strayKey,
 }: ComposerInputProps) {
@@ -49,19 +38,7 @@ export function ComposerInput({
       e.preventDefault();
       return true;
     }
-    if (!slash.open) return false;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      const step = e.key === 'ArrowDown' ? 1 : -1;
-      slash.setActive((previous) => (previous + step + slash.matches.length) % slash.matches.length);
-    } else if (e.key === 'Enter' && !e.shiftKey && !isImeComposing(e)) {
-      slash.choose(slash.matches[slash.activeIndex]?.name ?? slash.matches[0].name);
-    } else if (e.key === 'Escape') {
-      slash.setDismissed(true);
-    } else {
-      return false;
-    }
-    e.preventDefault();
-    return true;
+    return false;
   };
   return (
     <ComposerText
@@ -71,10 +48,7 @@ export function ComposerInput({
       label={t('composerLabel')}
       placeholder={composerSubject ? t('composerPlaceholderSubject', { subject: composerSubject }) : t('composerPlaceholder')}
       text={draft}
-      onWrite={(text) => {
-        setDraft(text);
-        slash.setDismissed(false);
-      }}
+      onWrite={setDraft}
       isDisabled={!canType}
       isFocused={composerFocused}
       onFocusChange={setComposerFocused}

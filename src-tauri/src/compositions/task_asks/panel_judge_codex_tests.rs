@@ -25,7 +25,7 @@ impl Run {
         let place = PlaceOfRun::Folder(desk.vault());
         let notes = NotesOf::of(&asked, Uuid::nil(), None);
         let server = Some("atlas-vault-k3");
-        let judge = JudgeOfPanel::of(&CallsOfCodex, &asked, &place, None, server, notes);
+        let judge = JudgeOfPanel::of(&CallsOfCodex, &asked, &place, None, server, notes, None);
         let judge = judge.unwrap();
         Self { desk, judge }
     }
@@ -38,6 +38,7 @@ impl Run {
     fn judged_in(&self, mode: &str, tool: &str, input: &Value, limit: TurnLimit) -> Judged {
         let folder = self.desk.vault();
         let call = CallToJudge {
+            id: "a",
             tool,
             input: input.as_object().unwrap(),
             server_from: None,
@@ -84,6 +85,11 @@ fn a_limit_is_left_to_codex_s_sandbox_but_for_what_that_does_not_see() {
             &slug,
             [Left, Left, refused()],
         ),
+        (
+            "mcp__ontology_atlas__delete_concept",
+            &slug,
+            [Left, OnlyAsked, OnlyAsked],
+        ),
     ] {
         for (limit, goes) in [
             (Follows, follows),
@@ -124,6 +130,25 @@ fn what_atlas_does_not_let_go_unasked_is_refused_where_codex_would_ask_nobody() 
     ] {
         let judged = run.judged_in("bypassPermissions", tool, input, TurnLimit::Follows);
         assert_eq!(judged.goes, Left, "{tool} is the person's own to settle");
+    }
+}
+
+#[test]
+fn the_server_the_person_registered_deletes_nothing_where_codex_would_ask_nobody() {
+    use Goes::{AsTheProgramFinds as Left, OnlyAsked};
+    let run = Run::opened();
+    let slug = json!({ "slug": "domains/a" });
+    for (tool, asks_nobody) in [
+        ("mcp__ontology_atlas__delete_concept", OnlyAsked),
+        ("mcp__ontology_atlas__merge_concepts", OnlyAsked),
+        ("mcp__ontology_atlas__add_concept", Left),
+        ("mcp__ontology_atlas__get_concept", Left),
+        ("mcp__mail__delete_concept", Left),
+    ] {
+        for (mode, goes) in [("default", Left), ("bypassPermissions", asks_nobody)] {
+            let judged = run.judged_in(mode, tool, &slug, TurnLimit::Follows);
+            assert_eq!(judged.goes, goes, "{tool} {mode}");
+        }
     }
 }
 

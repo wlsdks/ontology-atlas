@@ -20,12 +20,10 @@ interface MacHandTalkOptions {
   events: SessionState['events'];
   busy: boolean;
   status: SessionState['status'];
-  resting: boolean;
   /** Something else has the turn or the folder, so a line of Atlas's own waits. */
   isHeld: boolean;
   lastUserEventId: string | null;
   send: (text: string, shown?: string, author?: 'person' | 'app') => Promise<boolean>;
-  reopen: () => unknown;
   onWordsBack: (words: string) => void;
 }
 
@@ -69,7 +67,7 @@ function callsToldIn(events: readonly AcpEvent[], records: ReadonlyMap<string, r
 }
 
 /** What the hand asks, does and did in the conversation on screen, and the lines Atlas sends its agent after the person's answer. */
-export function useMacHandTalk({ canHave, sessionId, events, busy, status, resting, isHeld, lastUserEventId, send, reopen, onWordsBack }: MacHandTalkOptions) {
+export function useMacHandTalk({ canHave, sessionId, events, busy, status, isHeld, lastUserEventId, send, onWordsBack }: MacHandTalkOptions) {
   const t = useTranslations('macHandTalk');
   const inSentence = useAppInSentence();
   const state = useHandState();
@@ -112,16 +110,12 @@ export function useMacHandTalk({ canHave, sessionId, events, busy, status, resti
       settledLine.current = line;
       return;
     }
-    if (resting) {
-      void reopen();
-      return;
-    }
     if (status !== 'ready') return;
     settledLine.current = line;
     void send(line.text, undefined, 'app').then((went) => {
       if (!went) onWordsBack(line.text);
     });
-  }, [isHeld, line, messages, onWordsBack, reopen, resting, send, status]);
+  }, [isHeld, line, messages, onWordsBack, send, status]);
   const onAnswered = (asked: HandAsk, answer: HandAnswer, sends: boolean) => {
     const said = inSentence(asked.app);
     if (sends && answer !== 'refuse') setLine({ text: t('sent.allowed', { app: said.app, josa: said.object }), after: messages });

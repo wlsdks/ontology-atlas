@@ -2,7 +2,6 @@
 //! still waits on.
 
 use super::fix_scope;
-use super::hand_server::{HandNow, HandServer};
 use super::kept_allows::KeptAllows;
 use super::requests::RequestId;
 use super::send::{QUEUED_LINES, QueuedLine, write_lines};
@@ -57,19 +56,11 @@ pub(super) enum ProgramOfStart {
 }
 
 impl Registry {
-    /// Whoever asks lets go of the handle once the registry is free: its door tells others as it closes.
-    #[must_use]
-    pub(super) fn forget(
-        &mut self,
-        session_id: &str,
-        now: Instant,
-    ) -> Option<Arc<AcpSessionHandle>> {
+    pub(super) fn forget(&mut self, session_id: &str, now: Instant) {
         self.ended
             .retain(|(_, since)| now.duration_since(*since) < TABLE_KEPT_FOR);
         let gone = self.sessions.remove(session_id);
-        self.ended
-            .extend(gone.iter().map(|handle| (handle.key, now)));
-        gone
+        self.ended.extend(gone.map(|handle| (handle.key, now)));
     }
 
     pub(super) fn ended_lately(&self, now: Instant) -> Vec<ProcessKey> {
@@ -134,8 +125,6 @@ pub(super) struct NewSession {
     /// Set only for a session begun for one fix.
     pub(super) fix: Option<fix_scope::FixSession>,
     pub(super) kept_allows: KeptAllows,
-    /// Set only for a chat that may use the person's apps.
-    pub(super) hand: Option<HandServer>,
 }
 
 pub(super) struct AcpSessionHandle {
@@ -149,8 +138,6 @@ pub(super) struct AcpSessionHandle {
     /// Set only for a session `acp_start` began for one fix; its folders are found again per question.
     pub(super) fix: Option<fix_scope::FixSession>,
     pub(super) kept_allows: KeptAllows,
-    /// Its door closes as the last holder of this handle lets go.
-    pub(super) hand: Option<HandServer>,
     /// To the session's writer, the only code that touches its stdin.
     pub(super) lines: mpsc::Sender<QueuedLine>,
 }
@@ -258,7 +245,6 @@ impl AcpSessions {
                 vault_root,
                 fix: None,
                 kept_allows: KeptAllows::None,
-                hand: None,
             },
             super::test_support::AtOnce(stdin),
         )
@@ -280,7 +266,6 @@ impl AcpSessions {
             vault_root: folder.to_path_buf(),
             fix,
             kept_allows: KeptAllows::None,
-            hand: None,
         };
         self.insert_session(session_id.to_string(), session, tokio::io::sink())
             .expect("the session is registered");
@@ -307,7 +292,6 @@ impl AcpSessions {
             vault_root,
             fix,
             kept_allows,
-            hand,
         } = session;
         let (lines, queued) = mpsc::channel(QUEUED_LINES);
         let mut registry = self.map()?;
@@ -334,7 +318,6 @@ impl AcpSessions {
                 vault_root,
                 fix,
                 kept_allows,
-                hand,
                 lines,
             }),
         );
@@ -370,14 +353,16 @@ impl AcpSessions {
         })
     }
 
-    /// `None` for a session that was handed none, or is gone.
-    pub(super) fn hand_now(&self, session_id: &str) -> Option<HandNow> {
-        let handle = self.handle(session_id).ok()??;
-        handle.hand.as_ref().map(HandServer::now)
-    }
-
     pub(super) fn handle(&self, session_id: &str) -> Result<Option<Arc<AcpSessionHandle>>, String> {
         Ok(self.map()?.sessions.get(session_id).cloned())
+    }
+
+    pub(super) fn key(&self, session_id: &str) -> Result<Option<ProcessKey>, String> {
+        Ok(self
+            .map()?
+            .sessions
+            .get(session_id)
+            .map(|handle| handle.key))
     }
 
     pub(super) fn contains(&self, session_id: &str) -> bool {
@@ -387,8 +372,7 @@ impl AcpSessions {
     }
 
     pub(super) fn remove(&self, session_id: &str) -> Result<(), String> {
-        let gone = self.map()?.forget(session_id, Instant::now());
-        drop(gone);
+        self.map()?.forget(session_id, Instant::now());
         Ok(())
     }
 
@@ -415,13 +399,6 @@ impl AcpSessions {
 }
 
 impl AcpSessionHandle {
-    /// Nothing the agent asks of the hand from here on reaches an app.
-    pub(super) fn stop_hand(&self) {
-        if let Some(hand) = &self.hand {
-            hand.stopped();
-        }
-    }
-
     /// A panic while the lock was held leaves a set and a holder, both still whole.
     pub(super) fn exchange(&self) -> MutexGuard<'_, Exchange> {
         self.exchange.lock().unwrap_or_else(PoisonError::into_inner)

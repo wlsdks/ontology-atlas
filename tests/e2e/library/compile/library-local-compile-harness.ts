@@ -1,5 +1,6 @@
 import { answerSourceText } from "../../answer-source-text";
 import { answerFlatLayouts } from "../../fake-layout-command";
+import { fakeOperations } from "../../fake-operations";
 import { serveOpenFolderFromReads } from "../../fake-open-folder";
 import { compileTurnFiles, installCompileTurnPlayer } from "../../../helpers/compile-turn-player";
 import type { Page } from "@playwright/test";
@@ -236,15 +237,12 @@ export async function installLocalCompileHarness(
               ? { path: '/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp', available: true, reason: null }
               : { path: null, available: false, reason: "local fixture" });
           }
-          if (command === "acp_prepare_adapter") return Promise.resolve("ready");
           if (command === "acp_detect_runtimes") return Promise.resolve(detectedRuntime ? [{
-            id: detectedRuntime, label: detectedRuntime === 'codex-acp' ? 'Codex' : 'Claude Agent',
+            id: detectedRuntime, label: detectedRuntime === 'codex-acp' ? 'Codex' : 'Claude Code',
             state: 'ready', verified: true, isolated: true, launchKind: 'npx',
             cliPath: detectedRuntime === 'codex-acp' ? '/opt/homebrew/bin/codex' : '/opt/homebrew/bin/claude',
             adapterPackage: detectedRuntime === 'codex-acp' ? '@agentclientprotocol/codex-acp@1.10.0' : '@agentclientprotocol/claude-agent-acp@0.75.1',
           }] : []);
-          if (command === "acp_start") return Promise.reject(new Error("ACP is disabled in local fixture"));
-          if (command === "acp_stop" || command === "acp_send") return Promise.resolve(null);
           return Promise.reject(new Error(`No local Compile stub for ${command}`));
         } catch (error) {
           return Promise.reject(error);
@@ -289,6 +287,7 @@ export async function installLocalCompileHarness(
       endpoint: LOCAL_COMPILE_ENDPOINT,
     },
   );
+  await fakeOperations(page, { panel_talks: () => ({ talks: [], unreadable: 0 }) });
   await pickedFolderOpens(page);
   /* Other files make another folder, for which no turn is recorded. */
   await installCompileTurnPlayer(page, options.files || options.extraFiles ? null : "records");

@@ -6,6 +6,8 @@ use agent_talk::program::{Answering, Decision, TalkProgram};
 use agent_talk::{Order, Wanted};
 use serde_json::{Map, Value};
 
+use crate::judging::CallLetGo;
+
 /// A request whose hook waits: with leave for some of them goes all they came with.
 pub(super) struct AnswerForm {
     /// Only of a choice or a plan, whose answer may need it.
@@ -13,6 +15,8 @@ pub(super) struct AnswerForm {
     pub(super) what: Arc<Wanted>,
     /// What the program offered beside it, by the places the person was shown.
     pub(super) offered: Vec<Value>,
+    /// The very call it is of, where that is known and its server is of this run alone.
+    pub(super) call: Option<CallLetGo>,
 }
 
 impl AnswerForm {
@@ -23,6 +27,7 @@ impl AnswerForm {
             input,
             what,
             offered,
+            call: None,
         }
     }
 

@@ -1,10 +1,3 @@
-/**
- * What is known of each adapter's own modes, and the only place that says it. Gate-removing modes and
- * local permission profiles are hidden; other unknown modes are labelled, and count as ones that may
- * not ask.
- */
-import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
-
 export interface AcpModeChoice {
   id: string;
   /** The adapter's `_meta.kind`; it outranks the id because the class travels on the kind, not the name. */
@@ -87,24 +80,4 @@ export function partitionModes<T extends AcpModeChoice>(
     if (!measured) unverified.push(mode.id);
   }
   return { offered, unverified, dropped };
-}
-
-const programOf = (runtimeId: string) => AGENT_PROGRAMS.find(program => program.id === runtimeId);
-
-/** The mode in which it asks before every write, for Atlas to set. Null for an adapter whose modes were never measured. */
-export function askingModeOf(runtimeId: string): string | null {
-  return programOf(runtimeId)?.askingMode ?? null;
-}
-
-/** Whether the adapter was recorded to tell a mode change before it answers the call for it, so an answer alone confirms none. */
-export function tellsModeChanges(runtimeId: string): boolean {
-  return programOf(runtimeId)?.tellsModeChangesFirst ?? false;
-}
-
-/**
- * Whether the adapter was recorded to ask for the next write of a turn that was running when the mode
- * changed. Another may take the change, say so, and go on writing unasked until the turn ends.
- */
-export function narrowsRunningTurn(runtimeId: string): boolean {
-  return programOf(runtimeId)?.asksInARunningTurn ?? false;
 }

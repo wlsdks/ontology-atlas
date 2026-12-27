@@ -21,8 +21,6 @@
       "unsent": "还没有发送，你写的内容仍在这里"
     },
     "failed": {
-      "signIn": "请重新登录 {agent}",
-      "signInAction": "登录",
       "start": "{agent} 未能启动",
       "again": "重试"
     }
@@ -51,24 +49,12 @@
     "exited": "已结束",
     "stopped": "已停止"
   },
-  "firstRun": {
-    "title": "正在下载智能体。每个新版本只需下载一次。",
-    "body": "可能需要几分钟。可以关闭此面板：应用打开期间会继续下载。",
-    "progress": "已下载 {mb} MB",
-    "waiting": "正在开始下载",
-    "barLabel": "智能体下载"
-  },
   "starting": {
     "title": "正在连接智能体",
     "body": "智能体正在这台电脑上启动。现在就可以写下请求，智能体就绪后会立即发送。",
-    "stepsLabel": "接下来的步骤",
     "step": {
-      "download": "下载智能体",
-      "connect": "连接智能体",
-      "send": "发送请求",
       "sendWaiting": "智能体就绪后立即发送"
     },
-    "requestCaption": "待发送的请求",
     "takeBack": "编辑",
     "takeBackLabel": "把这条请求放回输入框编辑，不会发送"
   },
@@ -225,21 +211,6 @@
       "execute": "想运行",
       "unknown": "此工具没有说明它想做什么"
     },
-    "allowAlwaysTool": "始终允许此工具",
-    "allowAlwaysDirectory": "始终允许此文件夹",
-    "allowAlwaysUnknown": "始终允许",
-    "scopeHint": "涵盖：{names}。本次对话结束后可能仍然有效。",
-    "scopeUnknownHint": "此工具没有说明授权涵盖的范围，而且本次对话结束后可能仍然有效。仅允许一次更稳妥。",
-    "removals": {
-      "title": "本轮连同这一项将删除 {count} 个概念",
-      "body": "以防智能体被要求清空文件夹，一轮中超过五次的删除会等待你的回答。",
-      "allowRest": "允许本轮其余的删除"
-    },
-    "pageChecking": "正在检查页面…",
-    "pageUnchecked": "无法检查此页面，但仍可以允许。",
-    "pageFits": "页面结构完好：每条事实都有引用，五个部分按顺序排列。",
-    "pageFails": "此页面的结构有 {count} 个问题。允许后将按原样保存，Wiki 列表会显示这些问题。",
-    "pageFailsRest": "另有 {count} 个。Wiki 列表会全部显示。",
     "insideFolderTitle": "它想修改此文件夹中的一个文件",
     "statedInsideFolderTitle": "它表示将修改此文件夹中的这些文件",
     "insideFolderBody": "路径见下方。在你允许之前不会有任何动作。",
@@ -327,12 +298,6 @@
     "files": "读取文件 {count} 个",
     "andMore": "{path} 等，另有 {count} 个"
   },
-  "wikiRule": {
-    "writes": "只有 Wiki 页面会不经询问直接保存",
-    "askFirst": "先问我",
-    "asks": "从下一个页面起，保存前会先问你",
-    "writeAgain": "无需询问直接保存"
-  },
   "sentRequest": "查看发送的内容",
   "firstMapRequest": "读代码并绘制第一张地图",
   "seatedDetail": "此页面添加了 {lines} 条指令",
@@ -405,18 +370,6 @@
     "openOnMap": "在地图上查看"
   },
   "trouble": {
-    "mode": {
-      "title": "智能体没有切换到先询问",
-      "hint": "它可能不经询问就写入，所以没有向它发送任何内容。请点击“再试一次”，或点击下方的“新对话”重新开始。"
-    },
-    "modeInNewChat": {
-      "title": "智能体没有切换到先询问",
-      "hint": "这已经是新对话，再新建一个多半也没用。要继续使用此智能体，请在设置 › 智能体中关闭“每次写入前询问”。之后它可以不经询问就写入。"
-    },
-    "keptAllows": {
-      "title": "无法确定此智能体可以不经询问做什么",
-      "hint": "“每次写入前询问”已开启，所以没有向它发送任何内容。此项目中的某个智能体设置文件（例如 .claude/settings.local.json 或 .codex/config.toml）可能已损坏。修复或删除该文件后点击“再试一次”，或在设置 › 智能体中关闭此设置。"
-    },
     "limit": {
       "title": "此智能体已达使用上限",
       "hint": "问题不在应用：是该智能体自己的套餐额度用完了。如果“详情”里写明了重置时间，到时点“再试一次”；在此之前，请在下方换一个智能体继续。",
@@ -425,30 +378,8 @@
     "auth": {
       "title": "保存的登录已过期",
       "titleClaude": "Claude 无法确认你的登录",
-      "hint": "请点击“再试一次”；如果仍然失败，请在“智能体”中重新连接 Claude。",
-      "hintApp": "请在“智能体”中重新连接 Claude，然后回到这里。",
-      "kept": "这段对话会保留。",
-      "keptAgain": "这段对话会保留；如果一直失败，请点击下方的“新对话”。",
-      "hintCodex": "Codex 直接使用你在终端里的登录，而该登录已失效。请在终端中用“详情”下的命令（codex login）重新登录一次，然后点击下方的“再试一次”。",
-      "hintOther": "此智能体的登录已失效。请在你设置它的地方（通常是终端）重新登录，然后点击下方的“再试一次”。",
-      "hintTerminal": "请在终端中输入 /login 重新登录。"
-    },
-    "install": {
-      "title": "中断的下载留下了损坏的文件",
-      "hint": "首次运行的下载中途被打断，残留的文件让它每次都在同一处失败。点击下方的“再试一次”，应用会清除这些文件并从头重新下载。下载期间请检查网络连接并保持应用打开（数百 MB）。"
-    },
-    "timeout": {
-      "title": "智能体没有响应",
-      "hint": "智能体已 45 秒没有任何回应。正在进行的下载会延长等待，所以这更像是真的卡住了。请点击下方的“再试一次”。如果反复出现，请确认该智能体能在终端中单独启动。"
-    },
-    "launch": {
-      "title": "无法启动智能体",
-      "hint": "“智能体设置”会显示此智能体的状态，下方按钮可以打开它。",
-      "door": "打开智能体设置"
-    },
-    "network": {
-      "title": "无法连接网络",
-      "hint": "请检查网络连接，然后点击下方的“再试一次”。读取和编辑地图在离线时也能进行。"
+      "hint": "请在终端中输入 /login 重新登录。",
+      "hintCodex": "在终端中用 codex login 重新登录，然后按下方的“再试一次”。"
     },
     "unknown": {
       "title": "出了点问题",
@@ -456,7 +387,6 @@
     },
     "retry": "再试一次",
     "details": "详情",
-    "diagnosticsLabel": "错误输出",
     "exited": {
       "title": "智能体在回答中途停止了",
       "hint": "点击“再试一次”即可在这段对话中继续。",
@@ -474,7 +404,8 @@
       "goOn": "仍在这里继续"
     },
     "talkOpen": {
-      "title": "{program} 没有启动"
+      "title": "{program} 没有启动",
+      "door": "打开智能体设置"
     },
     "wordsBack": "消息已放回输入框。",
     "talkLost": {
@@ -489,31 +420,12 @@
   "notice": {
     "turnFailed": "回答在完成前失败了。这里是收到的全部内容。",
     "turnCutOff": "回答在完成前中断了。这里是收到的全部内容。",
-    "gateOff": "在此对话中，Atlas 无法在访问此文件夹之外的文件前征求你的同意。智能体会直接按你给它的设置执行。",
-    "replayCutShort": "这段对话只恢复了一部分。智能体从这里重新开始，不记得上面的内容。",
-    "profileModeMoved": "智能体把此对话切换到了本地配置的权限配置文件“{mode}”。Atlas 尚未确认它是否会在编辑文件前请求批准。",
-    "profileModeMovedServerGate": "智能体把此对话切换到了本地配置的权限配置文件“{mode}”。Atlas 尚未确认它是否会在编辑文件前请求批准。通过 Atlas 工具做出的更改，仍遵循 Atlas 的写入规则。",
     "modeMoved": "智能体把此对话{known, select, yes {从“{from}”} other {}}切换到了“{mode}”，该模式会不经询问直接接受文件编辑。",
-    "modeMovedServerGate": "智能体把此对话{known, select, yes {从“{from}”} other {}}切换到了“{mode}”，该模式会不经询问直接接受文件编辑。通过 Atlas 工具做出的更改，仍遵循 Atlas 的写入规则。",
-    "autoAllowed": "{detail} 已直接写入，未经询问：它符合 Wiki 页面格式。",
     "autoRefused": "已直接拒绝，未经询问 · {detail}。它超出了此对话可以做的范围。",
     "autoRefusedFor": "已直接拒绝，未经询问 · {detail}。{reason}。",
-    "onlyOrganization": "在此请求中，智能体只能写入 organization 文件夹",
-    "onlyDeliverables": "在此请求中，智能体只能在 deliverables 文件夹中写入以日期和种类命名的文件",
-    "appliedWithoutReview": "未经审阅已应用：{target}",
-    "appliedWithoutReviewCount": "未经审阅已应用的文件 {count} 个",
-    "questionWithdrawn": "智能体撤回了这个询问：{target}。没有批准任何操作。",
     "stoppedAfterAllow": "停止前刚刚批准：{target}。可能已经写入。",
     "stoppedAfterAllowRun": "停止前刚刚批准：{target}。可能已经执行。",
-    "modeMovedAsking": "智能体把此对话从“{from}”切换到了“{mode}”。",
-    "modeMovedUnchecked": "智能体把此对话从“{from}”切换到了“{mode}”。Atlas 尚未确认该模式在写入前是否会询问。",
-    "allowTakenBack": "“每次写入前询问”已开启，所以 Atlas 停止了可能不经询问就写入的智能体。发送消息后它会重新启动，此后每次写入前都会询问，项目自带的智能体设置允许的命令除外。",
-    "modeSettingBack": "“每次写入前询问”已开启，所以 Atlas 正在要求智能体离开“{from}”。",
-    "modeSetBack": "“每次写入前询问”已开启，所以 Atlas 让智能体从“{from}”切换到了会先询问的“{mode}”。",
-    "modeStopped": "“每次写入前询问”已开启，但智能体没有离开“{from}”，所以 Atlas 让它停止了。文件可能已在未询问你的情况下被写入。",
-    "modeNotSetBack": "“每次写入前询问”已开启，但智能体没有离开“{from}”。它可能不经询问就写入。",
-    "undoNotReady": "此对话的撤销尚未就绪，因此每次写入前都会先询问。",
-    "unstatedChange": "Atlas 无法确定此请求会更改什么，因此拒绝了它。请让智能体先查看当前状态，再重新尝试。"
+    "allowTakenBack": "“每次写入前询问”已开启，所以 Atlas 停止了可能不经询问就写入的智能体。发送消息后它会重新启动，此后每次写入前都会询问，项目自带的智能体设置允许的命令除外。"
   },
   "suggest": {
     "heading": "下一步 · 点击即发送给智能体",
@@ -592,80 +504,6 @@
     "dontask": "从不询问。未事先批准的一律拒绝。",
     "read-only": "只读取。更改须通过 Atlas 工具进行。"
   },
-  "doctor": {
-    "scan": "检查连接",
-    "scanning": "检查中",
-    "fix": "修复",
-    "fixing": "修复中",
-    "signIn": "登录",
-    "signingIn": "正在浏览器中登录",
-    "signInHint": "这里的对话需要单独登录 Claude。点击“登录”并选择方式。",
-    "reset": "重新连接",
-    "resetting": "重新连接中",
-    "install": "为此应用安装",
-    "installing": "安装中",
-    "installPlanTitle": "我们将运行的命令",
-    "installPlanNote": "它只会装进此应用自己的文件夹，你的终端保持不变。删除应用后，它仍会留在这台电脑上。",
-    "installNode": "获取 Node",
-    "installingNode": "正在获取 Node",
-    "nodePlanTitle": "我们从这里下载，并在之后校验哈希",
-    "nodePlanNote": "它只会放进此应用自己的文件夹，不影响你系统中的 Node；哈希不匹配时会中止。",
-    "failed": "检查未能完成，请稍后再试。",
-    "installFailed": "安装未能完成。请打开“详情”查看原因。",
-    "allClear": "目前没有问题",
-    "restFine": "其余都正常",
-    "whatWeChecked": "检查项目",
-    "state": {
-      "ok": "正常",
-      "problem": "有问题",
-      "unknown": "无法检查"
-    },
-    "check": {
-      "cli": "这台电脑上有没有该智能体",
-      "launcher": "能否启动它",
-      "npx-cache": "下载的文件是否完好",
-      "config-dir": "应用自己的配置是否就绪",
-      "credentials-link": "是否沿用终端里的登录",
-      "login": "此文件夹是否已登录",
-      "gate": "应用能否拦下文件夹之外的操作并先询问"
-    },
-    "next": {
-      "cli": "从此列表打开该智能体的安装指南，装好后点击上方的“重新检查”。",
-      "launcher": "启动该智能体需要 Node。装好 Node 后，请点击“重新检查”。",
-      "login": "请先在终端里登录该智能体一次，应用会沿用这个登录。",
-      "gate": "对这个智能体，应用无法拦截你文件夹之外的操作。这需要我们来修复；在此之前，换一个智能体更稳妥。"
-    },
-    "progress": {
-      "node": {
-        "downloading": "正在下载 Node",
-        "verifying": "正在按哈希校验下载的文件",
-        "extracting": "正在解压",
-        "verifying-install": "正在确认是否安装正确",
-        "done": "Node 已下载",
-        "failed": "无法下载 Node"
-      },
-      "cli": {
-        "installing": "安装中",
-        "verifying": "检查中",
-        "extracting": "正在解压",
-        "verifying-install": "正在确认是否安装正确",
-        "done": "已安装",
-        "failed": "无法安装"
-      },
-      "adapter": {
-        "downloading": "正在下载智能体",
-        "done": "智能体已下载",
-        "failed": "无法下载智能体"
-      }
-    },
-    "resetNote": "重新连接会在这里退出 Claude 登录，并结束打开的对话。历史对话会保留。",
-    "resetFailed": "未能重新连接。打开的对话可能已结束，你可能需要重新登录。历史对话仍保留。请重试。",
-    "resetNoteChats": "重新连接会结束打开的对话。历史对话会保留。",
-    "resetBusy": "没有重新连接。{agent} 仍在 {folder} 中工作，或在等待你的回答。请先完成或停止该对话，然后重试。",
-    "resetInstalling": "没有重新连接。Atlas 仍在安装 {agent}。安装结束后请重试。",
-    "resetFailedKeychain": "钥匙串未允许 Atlas 更换 Claude 登录。打开的对话已结束，历史对话仍保留。请重试，并在 macOS 要求时输入密码。",
-    "resetFailedChat": "有一个打开的对话没有停止，未能重新连接。其他打开的对话可能已结束。请重试。"
-  },
   "openingScopeChanged": "此请求未发送，因为它的文件夹或分析范围已变化。开始新的分析之前，请先核对当前上下文。",
   "dockTitle": "对话",
   "elapsedSeconds": "{seconds} 秒",
@@ -694,10 +532,6 @@
     "listItem": "第 {part, number} 个请求",
     "close": "关闭"
   },
-  "limitNear": {
-    "fiveHour": "5 小时限额已用 {percent, number}%",
-    "weekly": "每周限额已用 {percent, number}%"
-  },
   "thoughts": {
     "open": "思考 {count} 条",
     "title": "智能体的思考",
@@ -706,8 +540,7 @@
   "connection": {
     "label": "这段对话的连接",
     "badge": "编程智能体",
-    "note": "在这台电脑上的 {runtime} 中运行。读取的内容会发送给 {runtime} 的提供方，Atlas 的记录不包括这些。",
-    "noteTalk": "在这台电脑上安装的 {program} 中运行。读取的内容会发送给你的 {program} 所连接的服务，Atlas 的记录不包括这些。"
+    "note": "在这台电脑上安装的 {program} 中运行。读取的内容会发送给你的 {program} 所连接的服务，Atlas 的记录不包括这些。"
   },
   "leaving": {
     "title": "要结束这个对话的工作吗？",

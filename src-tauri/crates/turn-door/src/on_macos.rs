@@ -16,7 +16,7 @@ use std::thread;
 
 use machine_calls::process_key::ProcessKey;
 
-use crate::{AllowedCall, AnswersTurn, Turn};
+use crate::{AllowedCall, AnswersTurn, Reach, Turn};
 use folder::Folder;
 pub(crate) use folder::Folders;
 use serving::{Connected, Serving, listen};
@@ -73,6 +73,10 @@ impl Served {
 
     pub(crate) fn allow_once(&self, allowed: AllowedCall) {
         self.turns.allow_once(allowed);
+    }
+
+    pub(crate) fn narrows(&self, may: Reach) {
+        self.turns.narrows(may);
     }
 
     pub(crate) fn turn_over(&self) {

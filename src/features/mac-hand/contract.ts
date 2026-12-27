@@ -132,7 +132,7 @@ export type HandAtWork = { conversation: HandConversation, app: AppName, beganAt
 isTurnOpen: boolean, steps: Array<HandStep>, };
 
 /**
- * The conversation an agent's call came from: its session in a chat, its terminal in Work.
+ * The conversation an agent's call came from: the id its panel knows it by in a chat, its terminal in Work.
  */
 export type HandConversation = string;
 

@@ -151,6 +151,9 @@ export function isVaultTool(title: string, vaultServerName: string): boolean {
   return title.trim().startsWith(`mcp__${vaultServerName}__`);
 }
 
+/** Atlas's own server as the connect button registers it with a program, in the name each program gives its tools. */
+const REGISTERED_PREFIXES = ['mcp__ontology-atlas__', 'mcp__ontology_atlas__'];
+
 export function toolLabel(title: string, vaultServerName: string, rawInput?: unknown): ToolLabel {
   const trimmed = title.trim();
   if (!trimmed) return { kind: 'raw', text: '' };
@@ -158,8 +161,9 @@ export function toolLabel(title: string, vaultServerName: string, rawInput?: unk
   const personFacing = ownValue(PERSON_FACING_TOOL_KEYS, trimmed);
   if (personFacing) return { kind: 'known', text: personFacing };
 
-  const ourPrefix = `mcp__${vaultServerName}__`;
-  if (trimmed.startsWith(ourPrefix)) {
+  // Words alone: `isVaultTool` still tells what the run itself was handed.
+  const ourPrefix = [`mcp__${vaultServerName}__`, ...REGISTERED_PREFIXES].find((prefix) => trimmed.startsWith(prefix));
+  if (ourPrefix !== undefined) {
     const bare = trimmed.slice(ourPrefix.length);
     const known = ownValue(VAULT_TOOL_KEYS, bare);
     if (known) {

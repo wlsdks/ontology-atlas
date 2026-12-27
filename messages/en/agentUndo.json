@@ -72,7 +72,6 @@
   "failed": "Undo stopped: {reason}. The files are as they were before you pressed it.",
   "stoppedPartway": "Undo stopped partway: {reason}. Writes below that still offer Undo are not fully back; press it to try again.",
   "unfinished": "An earlier undo did not finish, so only some files are back. Press Finish undo to put back the rest.",
-  "turnUnavailable": "This turn has no undo: {reason}. Each change it makes asks you first.",
   "applyUnavailable": "The last change has no undo: {reason}.",
   "reason": {
     "otherConversation": "another conversation is changing this folder right now",

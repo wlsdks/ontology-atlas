@@ -507,6 +507,14 @@ limit: TurnLimit,
  */
 limitOfTalk: TurnLimit,
 /**
+ * Whether the agent may look at the apps of this Mac and press in them, where the run is one that can.
+ */
+mayHaveHand: boolean,
+/**
+ * Who wrote `message`. `None` for one that is answered without the hand.
+ */
+handFor?: WrittenBy | null,
+/**
  * It asks before each write also when it is gone on with later, whatever the settings say then.
  */
 keepsAsking: boolean,
@@ -558,7 +566,11 @@ text: string,
  * What this message lets the agent do. The strictest holds of this, of the whole conversation's, and of
  * each message that is still under way.
  */
-limit: TurnLimit, };
+limit: TurnLimit,
+/**
+ * Who wrote it. `None` for one that is answered without the hand.
+ */
+handFor?: WrittenBy | null, };
 
 /**
  * What became of the message in the terminal. The conversation goes on telling it.
@@ -816,3 +828,8 @@ place: string,
 code: string, detail: string, };
 
 export type Written = "at-the-start" | "here" | "elsewhere";
+
+/**
+ * Who wrote a message that Atlas hands to an agent.
+ */
+export type WrittenBy = "person" | "app";

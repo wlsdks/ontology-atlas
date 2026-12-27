@@ -3,10 +3,9 @@ import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { AcpPermissionRequest } from '../permissions/permission-request';
 import type { AcpSessionChoices } from '../session-choices/acp-session-choices';
 import { nextEventId, type AcpEvent, type AcpSessionStatus } from '../conversation/acp-events';
-import { readAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
-import type { HandTurn, RequestAuthor } from '@/shared/contract/acp';
+import type { WrittenBy } from '@/shared/contract/task-asks';
 import { withRequestLine } from '@/shared/lib/agent-request/request-line';
-import { investigationPermissionVerified, type InvestigationSendGuard } from '../investigation/guard';
+import type { InvestigationSendGuard } from '../investigation/guard';
 import type { ReportedPlan } from '../investigation/reported-plan';
 import { unavailableTaskBaseline, type TaskBaselineCaptureResult } from '../tauri-task-baseline';
 import type { AcpTurnCompletion, AcpTurnStart, ActiveTurn, PastTurn } from './acp-turn';
@@ -14,7 +13,7 @@ import { startTurnUndo, turnTakesUndo } from './turn-undo';
 
 /** What a turn needs of whatever runs the agent; `prompt` answers when the turn is over. */
 export interface TurnClient {
-  prompt: (sessionId: string, blocks: Array<{ type: 'text'; text: string }>, handTurn: HandTurn) => Promise<{ stopReason?: string }>;
+  prompt: (sessionId: string, blocks: Array<{ type: 'text'; text: string }>, by: WrittenBy) => Promise<{ stopReason?: string }>;
 }
 
 /** The request did not reach the agent, and whoever wrote it has its words again. A message says why, in the panel. */
@@ -72,7 +71,7 @@ export interface TurnSendSession {
   /** The error of a request that was not sent because `holdAskingMode` failed. */
   modeFailure: () => string;
   /** Whether each write of an investigation asks the person, where the agent's own mode does not say so. */
-  investigationHolds?: () => boolean;
+  investigationHolds: () => boolean;
   /** The request is about to go to the agent. */
   onPrompted: () => void;
   /** Resolves once the agent says that it rests; at once where it says nothing of its work. */
@@ -188,7 +187,7 @@ export async function sendTurn(
   session: TurnSendSession,
   shown?: string,
   /** Only the person's own goes back to their box when it fails. */
-  author: RequestAuthor = guard || shown ? 'app' : 'person',
+  author: WrittenBy = guard || shown ? 'app' : 'person',
   /** From here the transcript has the request, sent or not, and nobody else need keep its words. False where they went back to the person. */
   take?: () => boolean,
 ): Promise<boolean> {
@@ -203,9 +202,6 @@ export async function sendTurn(
     disposedRef,
     changingModeRef,
     openAsksRef,
-    choicesRef,
-    sessionConsentRef,
-    gateOffRef,
     turnReadOnlyRef,
     turnOutlivesScreenRef,
     currentTurnScopeRef,
@@ -232,7 +228,7 @@ export async function sendTurn(
   if (!client || !sessionId || !text.trim() || activeTurnRef.current) return false;
   const permissionCurrent = () => !guard || (
     guard.runtimeId === runtimeId && changingModeRef.current === 0 && openAsksRef.current === 0
-    && (session.investigationHolds?.() ?? investigationPermissionVerified(runtimeId, choicesRef.current, sessionConsentRef.current, gateOffRef.current))
+    && session.investigationHolds()
   );
   if (guard && (statusRef.current !== 'ready' || !permissionCurrent())) return false;
   if (take?.() === false) return false;
@@ -297,10 +293,7 @@ export async function sendTurn(
   active.isPrompted = true;
   onPrompted();
   try {
-    const result = await client.prompt(sessionId, [{ type: 'text', text: withRequestLine(text, shown) }], {
-      limit: readOnly || guard ? 'reads-only' : readAskBeforeEveryWrite() ? 'asks-each-write' : 'follows',
-      by: author,
-    });
+    const result = await client.prompt(sessionId, [{ type: 'text', text: withRequestLine(text, shown) }], author);
     // An answered prompt is not the end: where a command ended meanwhile, the agent goes straight on.
     await untilAtRest();
     if (generationRef.current !== generation || activeTurnRef.current?.start !== start) return true;

@@ -2,7 +2,6 @@
 //! lock nor a thread while it waits.
 
 use super::AcpSessions;
-use super::hand_server::HandTurn;
 use super::requests::Message;
 use std::time::Duration;
 use tokio::io::{AsyncWrite, AsyncWriteExt};
@@ -51,24 +50,17 @@ impl AcpSessions {
         &self,
         session_id: &str,
         line: String,
-        turn: Option<HandTurn>,
         deadline: Duration,
     ) -> Result<(), String> {
         let message = Message::read(&line);
         let line = match &message {
             Message::Opening(_) => match self.handle(session_id)? {
-                Some(handle) => {
-                    let line = handle.kept_allows.told_in(line)?;
-                    match &handle.hand {
-                        Some(hand) => hand.told_in(&line)?,
-                        None => line,
-                    }
-                }
+                Some(handle) => handle.kept_allows.told_in(line)?,
                 None => line,
             },
             _ => line,
         };
-        self.page_sending(session_id, &message, &line, turn)?;
+        self.page_sending(session_id, &message)?;
         let written = self.write_line(session_id, line, deadline).await;
         self.page_sent(session_id, &message, &written)?;
         written

@@ -3,11 +3,10 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, List, Operation, Subject, Text, wire};
 use turn_judge::{
     AgentRuns, Allowed, Arguments, Asking, Because, Call, Fact, HostedCall, JudgeFacts, Known,
-    Mandate, OpenedFolders, PlainCommand, ReadIn, Refusal, Review, StartedBy, ToolName, TurnId,
+    Mandate, OpenedFolders, PlainCommand, ReadIn, Review, StartedBy, ToolName, TurnId,
     TurnRemovals, TurnStart, TurnTools, Undo, Verdict, Within, Work, first_path, judge, turns_on,
 };
 
-use crate::acp::session::hand_server::HandNow;
 use crate::acp::session::hosted_agents::HostedAgents;
 use granted_vault::{AskedVault, VaultRefused};
 use granted_vault::{copies_of, opened_project};
@@ -57,10 +56,6 @@ pub(crate) enum HostedVerdict {
     EditsFix {
         target: String,
     },
-    /// An act in an app of the person. It goes by the setting, and no undo of Atlas reaches there.
-    UsesHand,
-    /// An act in an app, in a turn that only reads: the person is not asked either.
-    RefusesHand,
     /// It would apply, and the turn has removed as many as go without a card.
     AsksOverBudget {
         target: String,
@@ -80,27 +75,19 @@ impl From<Verdict> for HostedVerdict {
             Verdict::Allow(proof) => match proof.into_allowed() {
                 Allowed::Reads { place } => Self::Reads { place },
                 Allowed::EditsFix { target } => Self::EditsFix { target },
-                Allowed::UsesHand => Self::UsesHand,
                 Allowed::Applies { target, removes } => Self::Applies { target, removes },
             },
             Verdict::AskPerson(Because::OverBudget { target, removes }) => {
                 Self::AsksOverBudget { target, removes }
             }
-            Verdict::Refuse(Refusal::OnlyReads) => Self::RefusesHand,
             Verdict::AskPerson(_) | Verdict::Refuse(_) => Self::Asks,
         }
     }
 }
 
 /// A turn as the page knows it: it holds the turn, and lays its setting, its mode and its undo over
-/// the answer. So the mandate here is the widest one of `session`, but for a turn the hand knows to only
-/// read.
-fn mandate_of(
-    session: &str,
-    folders: OpenedFolders,
-    agents: &HostedAgents,
-    hand: Option<HandNow>,
-) -> Mandate {
+/// the answer. So the mandate here is the widest one of `session`.
+fn mandate_of(session: &str, folders: OpenedFolders, agents: &HostedAgents) -> Mandate {
     Mandate::new(TurnStart {
         turn: TurnId {
             conversation: session.to_string(),
@@ -109,11 +96,7 @@ fn mandate_of(
         started_by: StartedBy::Person,
         folders,
         asking: Asking::ByTheRule,
-        work: if hand.is_some_and(|hand| hand.only_looks) {
-            Work::ReadOnly
-        } else {
-            Work::Changes
-        },
+        work: Work::Changes,
         within: agents
             .works_on_a_fix(session)
             .then_some(Within::FixWorktree),
@@ -155,7 +138,6 @@ impl Fetches<AgentRequestVerdict> for HostedAgents {
             None => self.places(session, path),
         };
         let listed: Vec<&str> = asked.listed.as_slice().iter().map(Text::as_str).collect();
-        let hand = self.hand_now(session);
         let call = Call::Hosted(HostedCall {
             tool: asked.tool.as_ref().map(Text::as_str),
             name_is: asked.name_is,
@@ -165,10 +147,9 @@ impl Fetches<AgentRequestVerdict> for HostedAgents {
             listed: &listed,
             arguments: &arguments,
             atlas_server: asked.atlas_server.as_ref().map(Text::as_str),
-            hand_server: hand.map(|hand| hand.server),
         });
         let named = asked.vault_path.as_named();
-        let mut mandate = mandate_of(session, OpenedFolders::new(named, None), self, hand);
+        let mut mandate = mandate_of(session, OpenedFolders::new(named, None), self);
         let mut facts = JudgeFacts {
             place: Known::Yes(placed),
             undo: Known::Yes(Undo::Ready),
@@ -180,12 +161,7 @@ impl Fetches<AgentRequestVerdict> for HostedAgents {
         if turns_on(&mandate, &call, &facts) == Some(Fact::AgentRuns) {
             let vault = asked.vault_path.granted().map_err(Halt::Refused)?;
             let project = opened_project(named);
-            mandate = mandate_of(
-                session,
-                OpenedFolders::new(named, project.as_deref()),
-                self,
-                hand,
-            );
+            mandate = mandate_of(session, OpenedFolders::new(named, project.as_deref()), self);
             facts.agent_runs = Known::Yes(if self.runs_in(session, &vault) {
                 AgentRuns::InTheVault
             } else {

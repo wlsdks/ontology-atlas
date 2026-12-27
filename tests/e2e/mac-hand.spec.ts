@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import type { HandAsk, HandAtWork, HandRecord, HandStateItem, HandStateSnapshot, HandStep, PickRow } from "../../src/features/mac-hand/contract";
+import { agentsOf } from "./agent-talks";
 import { fakeOperations, fakeStream } from "./fake-operations";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { installLibraryWorkHarness, type LibraryWorkHarness } from "./library-work-harness";
@@ -15,12 +16,12 @@ import { openFolderFromFirstRun } from "./open-folder";
 const REMINDERS = { id: "com.apple.reminders", name: "미리 알림" };
 const NOTES = { id: "com.apple.Notes", name: "메모" };
 const MAIL = { id: "com.apple.mail", name: "Mail" };
-/** The harness names every conversation of its agent so. */
-const CONVERSATION = "library-acp-session";
+/** The conversation of the panel in the spec that runs, which its first message names. */
+let conversation = "";
 
 const nowPlus = (ms: number) => new Date(Date.now() + ms).toISOString();
 const picked = (app: typeof NOTES, row: Partial<PickRow> = {}): PickRow => ({ ...app, permission: "allowed", last: null, ...row });
-const asks = (more: Partial<HandAsk> = {}): HandAsk => ({ id: "ask-1", conversation: CONVERSATION, app: REMINDERS, agent: "Claude Agent", unknownSignerPlace: null, runsCode: false, askedAt: nowPlus(0), alsoRead: null, ...more });
+const asks = (more: Partial<HandAsk> = {}): HandAsk => ({ id: "ask-1", conversation, app: REMINDERS, agent: "Claude Code", unknownSignerPlace: null, runsCode: false, askedAt: nowPlus(0), alsoRead: null, ...more });
 const step = (n: number, act: HandStep["act"], part: string, more: Partial<HandStep> = {}): HandStep => ({ n, act, part, text: null, became: "changed", what: null, ...more });
 const STEPS = [
   step(1, "press", "장보기", { what: "장보기" }),
@@ -28,10 +29,10 @@ const STEPS = [
   step(3, "write", "제목", { text: "우유", what: "우유" }),
 ];
 const works = (more: Partial<HandAtWork> = {}): HandAtWork => ({
-  conversation: CONVERSATION, app: REMINDERS, beganAt: nowPlus(-19_000), lastActAt: nowPlus(-3_000), waits: "nothing", isTurnOpen: true, steps: STEPS, ...more,
+  conversation, app: REMINDERS, beganAt: nowPlus(-19_000), lastActAt: nowPlus(-3_000), waits: "nothing", isTurnOpen: true, steps: STEPS, ...more,
 });
 const records = (id: string, more: Partial<HandRecord> = {}): HandRecord => ({
-  id, conversation: CONVERSATION, app: REMINDERS, startedAt: nowPlus(0), tookMs: 21_000, steps: STEPS,
+  id, conversation, app: REMINDERS, startedAt: nowPlus(0), tookMs: 21_000, steps: STEPS,
   ending: { kind: "shown", what: "우유", within: "장보기" }, readAt: nowPlus(0), seen: null, ...more,
 });
 
@@ -104,7 +105,6 @@ async function installDesk(page: Page, start: Partial<HandStateSnapshot> = {}): 
   return desk;
 }
 
-const promptsOf = async (page: Page, harness: LibraryWorkHarness) => (await harness.snapshot(page)).calls.filter(({ method }) => method === "session/prompt");
 const chatOf = (page: Page) => page.getByTestId("acp-chat-panel");
 
 async function openFolder(page: Page): Promise<LibraryWorkHarness> {
@@ -124,6 +124,8 @@ async function request(page: Page, text: string): Promise<void> {
   await chatOf(page).getByRole("textbox").fill(text);
   await page.getByTestId("acp-chat-send").click();
   await expect(chatOf(page)).toHaveAttribute("data-acp-status", "thinking");
+  await agentsOf(page).told();
+  conversation = agentsOf(page).now.id;
 }
 
 async function openApps(page: Page, locale = "ko"): Promise<void> {
@@ -177,7 +179,7 @@ test.describe("the question before an app is used", () => {
       expect(desk.heard).toEqual([`answer ${answer}`]);
       await harness.answer(page, "그럴게요.");
       await expect(chatOf(page)).toHaveAttribute("data-acp-status", "ready");
-      expect(await promptsOf(page, harness)).toHaveLength(1);
+      expect(harness.agents.asked).toHaveLength(1);
     });
   }
 
@@ -196,7 +198,7 @@ test.describe("the question before an app is used", () => {
     await page.getByTestId("mac-hand-ask-this-conversation").click();
     await expect(chatOf(page).getByText("미리 알림을 써도 돼요. 이어서 해 주세요.")).toBeVisible();
     await expect(chatOf(page)).toHaveAttribute("data-acp-status", "thinking");
-    expect(await promptsOf(page, harness)).toHaveLength(2);
+    expect(harness.agents.asked).toHaveLength(2);
   });
 
   test("a request that moves to another app is asked about once more, for this request alone", async ({ page }) => {
@@ -206,7 +208,7 @@ test.describe("the question before an app is used", () => {
     await request(page, "메모의 회의록을 메일로 보내 줘");
     await desk.tell({ kind: "asks", ask: asks({ app: MAIL, alsoRead: NOTES }) });
     const card = page.getByRole("group", { name: "Mail 앱도 함께 쓰게 할까요?" });
-    await expect(card).toContainText("Claude Agent가 메모를 읽은 뒤 Mail 앱에서 누르려고 해요.");
+    await expect(card).toContainText("Claude Code가 메모를 읽은 뒤 Mail 앱에서 누르려고 해요.");
     await expect(card).toContainText("메모에서 읽은 글이 Mail 앱으로 나갈 수 있어요.");
     await expect(card.getByRole("button")).toHaveText(["거절", "이번 요청만"]);
     await card.getByRole("button", { name: "이번 요청만" }).click();
@@ -320,7 +322,7 @@ test("the app at work stands on the rail of every screen, and a press opens its 
   await expect(page).toHaveURL(/\/library\//);
   await expect(strip).toBeInViewport({ ratio: 1 });
 
-  await desk.tell({ kind: "left", conversation: CONVERSATION, app: REMINDERS.id });
+  await desk.tell({ kind: "left", conversation, app: REMINDERS.id });
   await expect(atWork).toHaveCount(0);
 });
 
@@ -344,7 +346,7 @@ test("a record stands under its own turn when a second turn follows", async ({ p
   const desk = await installDesk(page);
   await openChat(page);
   await request(page, "우유를 장보기 목록에 넣어 줘");
-  await harness.tool(page, { toolCallId: "hand-1", title: "press", kind: "other", status: "completed", rawInput: {}, rawOutput: "pressed\natlas-record: 7f" });
+  await harness.tool(page, { toolCallId: "hand-1", title: "mcp__atlas-hand__press", kind: "other", status: "completed", rawInput: {}, returned: "pressed\natlas-record: 7f" });
   await desk.tell({ kind: "recorded", record: records("7f") });
   await harness.answer(page, "넣었어요.");
   await expect(chatOf(page)).toHaveAttribute("data-acp-status", "ready");

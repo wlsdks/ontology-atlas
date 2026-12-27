@@ -16,7 +16,7 @@ afterEach(cleanup);
 
 /** Once the letter that stands for the icon is there, nothing is still on its way. */
 async function shows(unknownSignerPlace: string | null, runsCode = false) {
-  const ask: HandAsk = { id: 'a1', conversation: 'c1', app: { id: 'com.example.notes', name: 'Notes' }, agent: 'Claude Agent', unknownSignerPlace, runsCode, askedAt: '2026-12-27T00:00:00.000Z', alsoRead: null };
+  const ask: HandAsk = { id: 'a1', conversation: 'c1', app: { id: 'com.example.notes', name: 'Notes' }, agent: 'Claude Code', unknownSignerPlace, runsCode, askedAt: '2026-12-27T00:00:00.000Z', alsoRead: null };
   render(
     <IntlProvider locale="en" timeZone="UTC" messages={{ macHandTalk, failures }}>
       <MacHandAsk ask={ask} onAnswered={() => undefined} />

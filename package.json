@@ -257,7 +257,6 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:perf": "vitest run --project=perf",
-    "test:panels-on-terminal": "node scripts/quality/panels-on-terminal.mjs",
     "e2e": "playwright test",
     "design:toc": "node scripts/design/build-design-system-toc.mjs",
     "design:toc:check": "node scripts/design/build-design-system-toc.mjs --check",

@@ -1078,24 +1078,6 @@ export async function nativeOrganizationToday(
   return invoke<OrganizationToday>('organization_today', { rootPath, today, since, seat });
 }
 
-/**
- * What the crate finds in an agent leaving `text` at the folder path `path`. `refused` holds only
- * what no later correction can undo (a path outside `organization/`, a changed ruling or reading, a
- * file on disk that cannot be read); `setAside` holds every other problem, which the overview later
- * sets aside without stopping the write.
- */
-export interface OrganizationJudgement {
-  refused: OrganizationProblem[];
-  setAside: OrganizationProblem[];
-}
-
-/** The crate's judgement of an agent leaving `text` at `path`; `null` outside the app. */
-export async function nativeOrganizationJudgeWrite(rootPath: string, path: string, text: string): Promise<OrganizationJudgement | null> {
-  const invoke = getTauriInvoke();
-  if (!invoke) return null;
-  return invoke<OrganizationJudgement>('organization_judge_write', { rootPath, path, text });
-}
-
 /** What identifies each claim one ruling ruled out, and the date it wrote. */
 export interface OrganizationRuling {
   claims: string[];

@@ -173,7 +173,7 @@ test("the MCP tab keeps the agent's file and its press", async ({ page }) => {
 });
 
 for (const locale of ["en", "ja"]) test(`the Agents tab keeps every account's figures and its tabs in reach (${locale})`, async ({ page }) => {
-  const runtimes = [agentCli("claude-acp", "Claude Agent"), agentCli("codex-acp", "Codex"), agentCli("other", "Other agent", { isolated: false, state: "cli-missing", cliPath: null })];
+  const runtimes = [agentCli("claude-acp", "Claude Code"), agentCli("codex-acp", "Codex"), agentCli("other", "Other agent", { isolated: false, state: "cli-missing", cliPath: null })];
   await installDesktopRailRuntime(page, {}, { fast: runtimes, probed: runtimes });
   await answerAccounts(page);
   await mountDesktopVault(page, locale);
@@ -196,7 +196,7 @@ for (const locale of ["en", "ja"]) test(`the Agents tab keeps every account's fi
 
 test("Teach keeps the case that is read, with its rules under it", async ({ page }) => {
   await seedFirstRunSeen(page);
-  const harness = await installLibraryWorkHarness(page, { files: { "organization/_template.md": TEMPLATE }, runtimeIds: ["claude-acp"], listsConversations: true });
+  const harness = await installLibraryWorkHarness(page, { files: { "organization/_template.md": TEMPLATE }, runtimeIds: ["claude-acp"] });
   await stubOrganizationBridge(page, FIXTURE_OVERVIEW, {});
   await standInForJobs(page, harness);
   await page.goto("/en/?guides=off");

@@ -1,15 +1,15 @@
 import type { AnswerBecame, SendBecame, TalkOpened, TalkOpening, TalkReader, TalkWire } from '@/features/acp-session/model/talk/talk-contract';
-import type { EarlierLines, Ended, GivenAnswer, KeptDetail, LeftRunning, LineBody, ListedTalk, OpenAsk, TalkChange, TalkHeld, TalkLine, TalkView, TurnLimit, TurnUndo, Wanted, Written } from '@/shared/contract/task-asks';
+import type { EarlierLines, Ended, GivenAnswer, KeptDetail, LeftRunning, LineBody, ListedTalk, OpenAsk, TalkChange, TalkHeld, TalkLine, TalkView, TurnLimit, TurnUndo, Wanted, Written, WrittenBy } from '@/shared/contract/task-asks';
 import { askOf, lineOf, momentAt, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 const listedAs = (id: string, words: string): ListedTalk =>
   ({ id, program: 'claude-code', terminal: null, runs: false, words, panel: { kind: 'of-the-folder' }, keepsAsking: false, startedAt: momentAt(0), lastAt: momentAt(1), goesOn: 'may-go-on', plans: null, isKept: true });
 
-/** Claude Code in a terminal, as far as a conversation hears of it: what it is told, and what a test has it do. */
+/** An agent's program in a terminal, as far as a conversation hears of it: what it is told, and what a test has it do. */
 export function standinTalk() {
   const did = {
     opened: [] as TalkOpening[],
-    sent: [] as { terminal: string; id: string; text: string; limit: TurnLimit }[],
+    sent: [] as { terminal: string; id: string; text: string; limit: TurnLimit; handFor: WrittenBy | null }[],
     held: [] as { terminal: string; limitOfTalk: TurnLimit; keepsAsking: boolean }[],
     stopped: [] as string[],
     shown: [] as string[],
@@ -36,7 +36,7 @@ export function standinTalk() {
       next.open = null;
       const opened = await answer;
       if (opened.kind === 'opened' && opening.conversation.kind === 'new') {
-        kept.set(opening.id, { ...listedAs(opening.id, opening.message), terminal: opened.terminal, panel: opening.panel, keepsAsking: opening.keepsAsking, shows: next.begins });
+        kept.set(opening.id, { ...listedAs(opening.id, opening.message), program: opening.program, terminal: opened.terminal, panel: opening.panel, keepsAsking: opening.keepsAsking, shows: next.begins });
       }
       return opened;
     },
@@ -49,8 +49,8 @@ export function standinTalk() {
         if (reader === reads) reader = null;
       };
     },
-    send: async ({ terminal, id, text, limit }) => {
-      did.sent.push({ terminal, id, text, limit });
+    send: async ({ terminal, id, text, limit, handFor }) => {
+      did.sent.push({ terminal, id, text, limit, handFor });
       return next.send;
     },
     hold: async (terminal, limitOfTalk, keepsAsking) => {

@@ -33,13 +33,13 @@ describe('an answer that ended early keeps its mark', () => {
   });
 
   it('does not say that nothing was written once a write was allowed', () => {
-    const events: AcpEvent[] = [user('u1', 'Write'), { kind: 'notice', id: 'n1', text: 'applied-without-review' }];
+    const events: AcpEvent[] = [user('u1', 'Write'), { kind: 'notice', id: 'n1', text: 'stopped-after-allow' }];
     earlyEnds.note('allowed', events, 'u1', 'stopped');
     expect(shape(withEndedEarlyMarks('allowed', events)).at(-1)).toBe('turn-stopped');
   });
 
   it('does not say so either where the conversation told again leaves out what was allowed', () => {
-    const events: AcpEvent[] = [user('u1', 'Write'), { kind: 'notice', id: 'n1', text: 'applied-without-review' }];
+    const events: AcpEvent[] = [user('u1', 'Write'), { kind: 'notice', id: 'n1', text: 'stopped-after-allow' }];
     earlyEnds.note('left-out', events, 'u1', 'stopped');
     expect(shape(withEndedEarlyMarks('left-out', [user('r1', 'Write')]))).toEqual(['user:Write', 'turn-stopped']);
   });

@@ -16,6 +16,7 @@ import type { CleanupPlan } from "../../src/shared/contract/work-status";
 import type { Became } from "../../src/shared/lib/atlas-client/act";
 import type { ActFakes, OperationFakes, StreamFakes } from "../helpers/fake-operations";
 
+import { agentsOf } from "./agent-talks";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { pickedFolderOpens } from "./picked-folder-opens";
 
@@ -618,6 +619,9 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         if (typeof value === "object" && value !== null && "refused" in value) reject(value.refused);
         else resolve(value);
       }, 60));
+      // Where no conversation or request is told here, they are those of the stub below.
+      if (over && command.startsWith("task_talk") && Object.keys(talks).length === 0) return undefined;
+      if (over && command.startsWith("task_ask_") && asks.length === 0) return undefined;
       if (Object.hasOwn(streams, command)) return answer(answerStream(command as keyof StreamFakes, args as unknown as Parameters<typeof answerStream>[1]));
       if (Object.hasOwn(startedWork, command)) return answer(startedWork[command]!(args));
       if (!command.startsWith("work_status_") && !Object.hasOwn(operations, command) && !Object.hasOwn(acts, command) && command !== "pick_source_directory") return undefined;
@@ -661,49 +665,6 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       calls.invoked.push({ command, args: json, atMs: Date.now(), hidden: hidden() });
     };
 
-    // An Atlas conversation's channel and session, kept so a spec can raise a request in it.
-    const conversation: { channel: { onmessage?: (message: unknown) => void } | null; session: string | null; next: number; asked: Map<number, string> } = { channel: null, session: null, next: 7_000, asked: new Map() };
-    const tell = (line: Record<string, unknown>) => conversation.channel?.onmessage?.({ kind: "message", line: JSON.stringify(line) });
-    const watchConversation = (command: string, args: Args) => {
-      if (command === "acp_start") conversation.channel = (args.onEvent as typeof conversation.channel) ?? null;
-      if (command !== "acp_send") return;
-      try {
-        const sent = JSON.parse(String(args.line ?? "{}")) as { id?: number; method?: string; params?: { sessionId?: string }; result?: { outcome?: { optionId?: string } } };
-        if (typeof sent.params?.sessionId === "string") conversation.session = sent.params.sessionId;
-        const call = typeof sent.id === "number" ? conversation.asked.get(sent.id) : undefined;
-        if (call === undefined || !sent.result) return;
-        conversation.asked.delete(sent.id!);
-        // The agent carries on: the command it was allowed runs, a denied one does not.
-        const allowed = Boolean(sent.result.outcome?.optionId?.startsWith("allow-once"));
-        setTimeout(() => tell({ jsonrpc: "2.0", method: "session/update", params: { sessionId: conversation.session, update: { sessionUpdate: "tool_call_update", toolCallId: call, status: allowed ? "completed" : "failed", rawOutput: allowed ? { ok: true } : { error: "rejected" } } } }), 0);
-      } catch {
-        // A line that is not JSON is the client's own business.
-      }
-    };
-    /** The conversation asks to run `command` in `cwd`; resolves with the request's id. */
-    target.__workStatusAskCommand = (command: string, cwd: string | null) => {
-      const id = ++conversation.next;
-      const call = `running-run-${id}`;
-      const rawInput: Record<string, unknown> = cwd === null ? { command } : { command, cwd };
-      const toolCall = { toolCallId: call, title: command, kind: "execute", rawInput };
-      conversation.asked.set(id, call);
-      tell({ jsonrpc: "2.0", method: "session/update", params: { sessionId: conversation.session, update: { sessionUpdate: "tool_call", status: "pending", ...toolCall } } });
-      tell({
-        jsonrpc: "2.0", id, method: "session/request_permission",
-        params: {
-          sessionId: conversation.session,
-          options: [
-            { kind: "allow_always", optionId: `allow-always-${id}`, name: "Always allow" },
-            { kind: "allow_once", optionId: `allow-once-${id}`, name: "Allow once" },
-            { kind: "reject_once", optionId: `reject-once-${id}`, name: "Reject" },
-          ],
-          toolCall,
-        },
-      });
-      return id;
-    };
-    target.__workStatusConversation = () => ({ session: conversation.session, open: conversation.channel !== null });
-
     if (!over) {
       target.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => undefined };
       target.__TAURI_INTERNALS__ = {
@@ -736,7 +697,6 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       internals.__workStatusOver = true;
       internals.invoke = (command: string, args: Args = {}, options?: unknown) => {
         record(command, args);
-        watchConversation(command, args);
         return workStatusAnswer(command, args) ?? below(command, args, options);
       };
     };
@@ -827,21 +787,17 @@ export const setStop = (page: Page, stop: ServerStop) => setMonitor(page, { stop
 export const setHidden = (page: Page, on: boolean) =>
   page.evaluate((hide) => (window as unknown as { __workStatusHide: (on: boolean) => void }).__workStatusHide(hide), on);
 
-/**
- * The Atlas conversation installed under this bridge asks to run `command` in `cwd`, with
- * `allow_always`, `allow_once` and `reject_once` options named `allow-always-<id>`,
- * `allow-once-<id>` and `reject-once-<id>`; resolves with the request's id.
- */
-export const askCommand = (page: Page, command: string, cwd: string | null) =>
-  page.evaluate(({ line, folder }) => (window as unknown as { __workStatusAskCommand: (command: string, cwd: string | null) => number }).__workStatusAskCommand(line, folder), { line: command, folder: cwd });
+/** The Atlas conversation under this bridge asks to run `command` in `cwd`; the request's id. */
+export function askCommand(page: Page, command: string, cwd: string | null): string {
+  const id = `running-ask-${agentsOf(page).nextAsk()}`;
+  agentsOf(page).now.asks(id, { kind: "command", command, description: null, inBackground: false, limitMs: null, others: [] }, { tool: "Bash", elsewhere: cwd });
+  return id;
+}
 
 /** The inputs `name` was asked with, in order. */
 export const askedOf = async <Name extends keyof Operations>(page: Page, name: Name) =>
   (await bridgeCalls(page)).invoked.filter(({ command }) => command === name).map(({ args }) => JSON.parse(args) as Operations[Name]["input"]);
 
-/** The Atlas conversation's session, once the page has spoken to it. */
-export const conversationSession = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __workStatusConversation: () => { session: string | null; open: boolean } }).__workStatusConversation());
 
 /** Fails each test of the calling `describe` that logs a console error or warning the page did not expect. */
 export function failOnConsoleNoise() {

@@ -18,10 +18,10 @@ const sent = async (page: Page, harness: LibraryWorkHarness, method: string) =>
   (await harness.snapshot(page)).calls.filter((call) => call.method === method).length;
 
 async function ask(page: Page, harness: LibraryWorkHarness, question: string) {
-  const before = await sent(page, harness, "session/prompt");
+  const before = await sent(page, harness, "asked");
   await chat(page).getByRole("textbox").fill(question);
   await page.getByTestId("acp-chat-send").click();
-  await expect.poll(() => sent(page, harness, "session/prompt")).toBe(before + 1);
+  await expect.poll(() => sent(page, harness, "asked")).toBe(before + 1);
 }
 
 async function leave(page: Page) {
@@ -36,7 +36,7 @@ test("a question typed beside Unverified has a card while the person is away, fo
   await openFolderFromFirstRun(page, "en");
   await page.goto("/en/changes/?view=unverified&guides=off");
   await page.getByTestId("unknowns-settle").click();
-  await expect.poll(() => sent(page, harness, "session/prompt")).toBe(1);
+  await expect.poll(() => sent(page, harness, "asked")).toBe(1);
   await harness.answer(page, "Checked.");
   await expect(chat(page)).toHaveAttribute("data-acp-status", "ready");
 
@@ -54,6 +54,6 @@ test("a question typed beside Unverified has a card while the person is away, fo
   await ask(page, harness, "And who should decide it?");
   await leave(page);
   await card(page).getByTestId("work-run-stop").click();
-  await expect.poll(() => sent(page, harness, "session/cancel"), { message: "Stop on the card reaches the agent" }).toBe(1);
+  await expect.poll(() => sent(page, harness, "stopped"), { message: "Stop on the card reaches the agent" }).toBe(1);
   await expect(card(page)).toHaveCount(0);
 });

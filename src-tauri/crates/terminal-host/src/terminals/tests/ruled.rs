@@ -88,6 +88,7 @@ pub(super) fn run(message: &str) -> RuledRun {
         atlas_server: None,
         limit: TurnLimit::Follows,
         message_id: Uuid::nil(),
+        written_by: None,
         limit_of_talk: TurnLimit::Follows,
         judge: None,
     }
@@ -512,4 +513,44 @@ fn a_message_with_a_limit_goes_to_no_agent_that_nothing_holds() {
     assert_eq!(sent, Ok(crate::Sent::NotEntered(why)));
     let sent = panel.desk.terminals.send(&id, &message(TurnLimit::Follows));
     assert_eq!(sent, Ok(crate::Sent::Entered));
+}
+
+/// Notes which process it is told the agent is.
+#[derive(Default)]
+struct NotesTheAgent(Mutex<Vec<u32>>);
+
+impl JudgesCalls for NotesTheAgent {
+    fn judge(&self, _: &CallToJudge<'_>, _: TurnLimit) -> Judged {
+        unreachable!("no call is made")
+    }
+
+    fn keeps_turns(&self) -> Option<Box<dyn KeepsTurns>> {
+        None
+    }
+
+    fn runs_as(&self, agent: ProcessKey) {
+        self.0.lock().unwrap().push(agent.pid());
+    }
+}
+
+#[test]
+fn the_judge_is_told_the_process_of_the_agent_and_never_its_shell() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        let panel = Panel::new(shell);
+        fs::write(panel.home().join("runs"), "echo $PPID > \"$HOME/agent\"").unwrap();
+        let judge = Arc::new(NotesTheAgent::default());
+        let mut asked = run("a");
+        asked.judge = Some(Arc::<NotesTheAgent>::clone(&judge) as _);
+        let id = panel.open(asked);
+        panel.told("ready");
+        let agent: u32 = panel.told("agent").trim().parse().unwrap();
+        let told = || judge.0.lock().unwrap().clone();
+        until("the agent", || !told().is_empty(), String::new);
+        assert_eq!(told(), [agent], "{shell}");
+        let shell_of = panel.desk.terminals.shell_of(&id).unwrap();
+        assert_ne!(agent, shell_of.pid(), "{shell}");
+        panel.leaves("0");
+        panel.ends(&id);
+        assert_eq!(told(), [agent], "{shell}: told once");
+    }
 }

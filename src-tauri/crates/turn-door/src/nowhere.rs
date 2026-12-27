@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use machine_calls::process_key::ProcessKey;
 
-use crate::{AllowedCall, AnswersTurn, Turn};
+use crate::{AllowedCall, AnswersTurn, Reach, Turn};
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Folders;
@@ -36,6 +36,10 @@ impl Served {
     }
 
     pub(crate) fn allow_once(&self, _allowed: AllowedCall) {
+        match *self {}
+    }
+
+    pub(crate) const fn narrows(&self, _may: Reach) {
         match *self {}
     }
 

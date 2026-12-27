@@ -1433,8 +1433,8 @@ describe('security surfaces', () => {
       '.github/workflows/checks.yml',
       'pnpm-lock.yaml',
       'src/shared/lib/desktop-shell/tauri-external-link.ts',
-      'src/features/acp-session/model/acp-client.ts',
-      'src/features/acp-session/model/permissions/permission-answer.ts',
+      'src/features/acp-session/model/talk/ask-of-talk.ts',
+      'src/features/acp-session/model/permissions/running-answer.ts',
     ]) {
       assert.match(securityRow(path)?.reason ?? '', /`security` lens/, path);
     }

@@ -136,6 +136,12 @@ impl Turns {
         }
     }
 
+    pub(crate) fn narrows(&self, may: Reach) {
+        if let Some(turn) = &mut self.known().turn {
+            turn.may = turn.may.stricter(may);
+        }
+    }
+
     pub(crate) fn enter(&self, call: &CallKey, called: &Called) -> Entered {
         let mut known = self.known();
         let Some(turn) = known.turn else {

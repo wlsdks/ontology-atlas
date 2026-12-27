@@ -3,8 +3,9 @@ import type { RoundRecord } from "@/entities/library-round";
 import { deadline } from "@/shared/lib/scheduling/delays";
 
 import { lastWords, sourceReadsOf, type AgentTurnSummary, type SourceRead } from "./agent-turn-summary";
-import { PASS_TIMEOUT_MS } from "./headless-turn";
 
+/** The longest a pass may hold the one-pass lock. */
+export const PASS_TIMEOUT_MS = 20 * 60_000;
 const READS_SOURCES = `mcp__${VAULT_MCP_SERVER_NAME}__analyze_repo_structure`;
 const OF_A_SERVER = "mcp__";
 const OVER_TIME = "round-over-time";

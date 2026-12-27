@@ -57,6 +57,7 @@ fn until_heard(terminal: &Weak<Terminal>) -> bool {
     let since = Instant::now();
     let mut line_since = None;
     let mut asked = None;
+    let mut is_found = false;
     loop {
         {
             let Some(terminal) = terminal.upgrade() else {
@@ -65,7 +66,13 @@ fn until_heard(terminal: &Weak<Terminal>) -> bool {
             let Some(hooks) = terminal.hooks() else {
                 return false;
             };
-            if hooks.is_heard() {
+            // Before the hooks are looked at: one that is heard is of an agent that runs already.
+            let is_heard = hooks.is_heard();
+            if !is_found && let Some(agent) = terminal.agent_process() {
+                hooks.runs_as(agent);
+                is_found = true;
+            }
+            if is_heard {
                 return true;
             }
             if hooks.has_ended() || terminal.has_ended() {

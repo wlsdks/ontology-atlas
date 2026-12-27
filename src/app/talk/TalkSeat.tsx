@@ -33,7 +33,7 @@ interface TalkSeatProps {
     TalkRuntimes,
     | "chatMounted"
     | "chatWidth"
-    | "startAcpSession"
+    | "startTalk"
     | "setChatMounted"
     | "agentOpeningRequest"
     | "setAgentOpeningRequest"
@@ -85,7 +85,7 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
     [codingAgentAnswerers, directAnswerers, chooseAnswerer],
   );
   const {
-    chatMounted, chatWidth, startAcpSession, setChatMounted, agentOpeningRequest,
+    chatMounted, chatWidth, startTalk, setChatMounted, agentOpeningRequest,
     setAgentOpeningRequest, acpRuntime, acpRuntimes, chooseAcpRuntime, setAcpPresentationVisible,
   } = runtimes;
   const tellOwnTurn = useCallback((activity: AcpTurnActivity | null) => tellTurn(APP_TALK, activity), [tellTurn]);
@@ -141,16 +141,16 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
     const comingIn = dockFrameRef.current?.querySelector('[data-agent-dock-surface]')?.getAnimations?.()
       .find((animation) => animation.playState === 'running' && !('animationName' in animation));
     if (!comingIn) {
-      startAcpSession();
+      startTalk();
       return;
     }
-    const withdraw = deadline(startAcpSession, DOCK_SETTLE_FALLBACK_MS);
-    comingIn.addEventListener('finish', startAcpSession);
+    const withdraw = deadline(startTalk, DOCK_SETTLE_FALLBACK_MS);
+    comingIn.addEventListener('finish', startTalk);
     return () => {
       withdraw();
-      comingIn.removeEventListener('finish', startAcpSession);
+      comingIn.removeEventListener('finish', startTalk);
     };
-  }, [acpDockFrameOpen, acpChatOpen, needsAgent, startAcpSession]);
+  }, [acpDockFrameOpen, acpChatOpen, needsAgent, startTalk]);
 
   /*
    * A question a screen asked beside the talk keeps one conversation under a key of its own: it

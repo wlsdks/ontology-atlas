@@ -248,52 +248,15 @@ describe('groupEvents — a render does not re-read what it already read', () =>
   });
 });
 
-describe('groupEvents — writes applied without review count on one line', () => {
-  const applied = (id: string): AcpEvent => ({ kind: 'notice', id, text: 'applied-without-review', detail: `organization/${id}.md` });
-  const write = (id: string): AcpEvent => tool(id, { toolKind: 'edit', title: `Write ${id}` });
-
-  it('folds notices with only tool calls between them into one line, the calls into one run above it', () => {
-    const out = groupEvents([user('u'), write('w1'), applied('n1'), write('w2'), applied('n2'), write('w3'), applied('n3'), agent('m')]);
-    expect(out.map((item) => item.kind)).toEqual(['event', 'toolRun', 'appliedRun', 'event']);
-    expect(out[1].kind === 'toolRun' && out[1].count).toBe(3);
-    expect(out[2].kind === 'appliedRun' && out[2].events.map((event) => event.id)).toEqual(['n1', 'n2', 'n3']);
-  });
-
-  it('keeps a single notice as its own line, where it stood', () => {
-    expect(kinds([user('u'), write('w1'), applied('n1'), write('w2'), agent('m')])).toEqual(['event', 'toolRun', 'event', 'toolRun', 'event']);
-  });
-
-  it('starts a new line after anything but a tool call, so an answer between writes splits them', () => {
-    const out = groupEvents([write('w1'), applied('n1'), write('w2'), applied('n2'), agent('m'), write('w3'), applied('n3'), write('w4'), applied('n4')]);
-    expect(out.filter((item) => item.kind === 'appliedRun').map((item) => item.kind === 'appliedRun' && item.events.length)).toEqual([2, 2]);
-  });
-});
-
 describe('groupEvents — one wiki page is one row', () => {
   const FOLDER = '/work/refunds';
   const onPage = (id: string, title: string, page: string, status = 'completed'): AcpEvent =>
     tool(id, { title, toolKind: 'edit', status, rawInput: { file_path: `${FOLDER}/wiki/${page}.md` } });
-  const unasked = (id: string, detail: string, text: 'auto-allowed' | 'applied-without-review' = 'auto-allowed'): AcpEvent => ({ kind: 'notice', id, text, detail });
   const rowsOf = (events: readonly AcpEvent[]) =>
     groupEvents(events, FOLDER).flatMap((item) => (item.kind === 'toolRun' ? item.rows : []));
 
-  it('draws the write once, and the notice about it not at all', () => {
-    const out = groupEvents([user('u'), onPage('w', 'Write', 'a'), unasked('n', 'wiki/a.md'), agent('m')], FOLDER);
-    expect(out.map((item) => item.kind)).toEqual(['event', 'toolRun', 'event']);
-  });
-
-  it('knows its page by the bare name an unasked write carries on another screen', () => {
-    const out = groupEvents([user('u'), onPage('w', 'Write', 'a'), unasked('n', 'a.md', 'applied-without-review'), agent('m')], FOLDER);
-    expect(out.map((item) => item.kind)).toEqual(['event', 'toolRun', 'event']);
-  });
-
-  it('keeps a notice about anything that has no row of its own', () => {
-    expect(groupEvents([user('u'), onPage('w', 'Write', 'a'), unasked('n', 'wiki/b.md')], FOLDER).at(-1)?.kind).toBe('event');
-    expect(groupEvents([user('u'), tool('w', { toolKind: 'edit', title: 'Edit' }), unasked('n', 'refund.md', 'applied-without-review')], FOLDER).at(-1)?.kind).toBe('event');
-  });
-
   it('carries a page changed right after it was written on the first row, standing as the last write does', () => {
-    const rows = rowsOf([user('u'), onPage('w', 'Write', 'a'), unasked('n1', 'wiki/a.md'), thought('t'), onPage('e', 'Edit', 'a', 'in_progress'), unasked('n2', 'wiki/a.md')]);
+    const rows = rowsOf([user('u'), onPage('w', 'Write', 'a'), thought('t'), onPage('e', 'Edit', 'a', 'in_progress')]);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ id: 'w', step: { act: 'write' }, event: { id: 'e', status: 'in_progress' } });
   });
@@ -301,23 +264,5 @@ describe('groupEvents — one wiki page is one row', () => {
   it('keeps a write that failed, and another page, on rows of their own', () => {
     const rows = rowsOf([onPage('a1', 'Edit', 'a', 'failed'), onPage('a2', 'Write', 'a'), onPage('b', 'Write', 'b')]);
     expect(rows.map((row) => row.id)).toEqual(['a1', 'a2', 'b']);
-  });
-
-  it("names the page of Codex's nameless edit from the notice that let it through", () => {
-    const rows = rowsOf([user('u'), tool('c', { title: 'Editing files', toolKind: 'edit' }), unasked('n', 'wiki/a.md')]);
-    expect(rows[0]?.step).toEqual({ act: 'change', object: 'page', path: 'wiki/a.md' });
-  });
-
-  it("says the wiki's rule once per request, over the first page it let through", () => {
-    const rows = rowsOf([
-      user('u1'), onPage('a', 'Write', 'a'), unasked('n1', 'wiki/a.md'), onPage('b', 'Write', 'b'), unasked('n2', 'wiki/b.md'),
-      user('u2'), onPage('c', 'Edit', 'c'), unasked('n3', 'wiki/c.md'),
-    ]);
-    expect(rows.map((row) => row.showsRule)).toEqual([true, false, true]);
-  });
-
-  it('does not say the rule where the person allowed the page, or another rule let it through', () => {
-    expect(rowsOf([user('u'), onPage('a', 'Write', 'a')])[0]?.showsRule).toBe(false);
-    expect(rowsOf([user('u'), onPage('a', 'Write', 'a'), unasked('n', 'a.md', 'applied-without-review')])[0]?.showsRule).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 use hand_rules::names::{AppCopy, BundleId};
-use turn_door::{ConversationKey, Road};
+use turn_door::ConversationKey;
 use uuid::Uuid;
 
 use crate::conversation::{AlsoRead, Refused};
@@ -35,7 +35,7 @@ impl Ask {
                 id: AppId::from(&self.app.id),
                 name: self.name.clone(),
             },
-            agent: agent_on(self.of.road).to_owned(),
+            agent: AGENT.to_owned(),
             unknown_signer_place: (!self.has_known_signer)
                 .then(|| self.app.path.to_string_lossy().into_owned()),
             runs_code: runs_code(&self.app.id),
@@ -64,13 +64,8 @@ impl Ask {
     }
 }
 
-/// Only Claude is handed the hand, on either road.
-const fn agent_on(road: Road) -> &'static str {
-    match road {
-        Road::Chat => "Claude Agent",
-        Road::Work => "Claude Code",
-    }
-}
+/// The one agent that is handed the hand, by the name the person knows it by.
+const AGENT: &str = "Claude Code";
 
 impl Asks {
     /// `false` when the same question was open already.

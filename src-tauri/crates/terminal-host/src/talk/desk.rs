@@ -13,6 +13,7 @@ mod keeping;
 mod limits;
 mod of_what;
 mod reading_back;
+mod turns_told;
 mod typing;
 
 use std::fs::{self, File, OpenOptions};
@@ -45,6 +46,7 @@ use faults::IsHeard;
 use following::Followed;
 use limits::Limits;
 pub(crate) use of_what::OfWhat;
+use turns_told::TurnsTold;
 pub(crate) use typing::Hand;
 #[cfg(test)]
 pub(crate) use typing::STANDS_FOR;
@@ -127,7 +129,9 @@ impl HookDesk {
         let listener = UnixListener::bind(folder.join(SOCKET))?;
         listener.set_nonblocking(true)?;
         let limits = Limits::of(of.program, of.limit_of_talk, of.called_with);
-        let door = Arc::new(Mutex::new(Door::with(limits)));
+        let first = of.first_message.as_deref().zip(of.first_written_by);
+        let turns = TurnsTold::to(of.judge.clone(), first);
+        let door = Arc::new(Mutex::new(Door::with(limits, turns)));
         locked(&door).mark_limits(folder)?;
         let tells = Tells {
             door: Arc::clone(&door),
@@ -209,6 +213,7 @@ struct Door {
     touched: Option<SaidAt>,
     typing: Typing,
     limits: Limits,
+    turns: TurnsTold,
     /// Whether the file of the limits is there, once it was looked at.
     is_marked: Option<bool>,
     news: News,
@@ -265,12 +270,13 @@ enum End {
 }
 
 impl Door {
-    fn with(limits: Limits) -> Self {
+    fn with(limits: Limits, turns: TurnsTold) -> Self {
         Self {
             waiting: Vec::new(),
             touched: None,
             typing: Typing::default(),
             limits,
+            turns,
             is_marked: None,
             news: News::default(),
             end: None,
@@ -323,6 +329,12 @@ impl HookDoor {
             return Arrived::NotTaken;
         };
         let line = asking.form.line(self.program, &order);
+        if let (Some(_), Reply::LetGo, Some(call)) = (&line, reply, &asking.form.call) {
+            let judge = locked(&self.door).turns.judge();
+            if let Some(judge) = judge {
+                judge.is_let_go(call);
+            }
+        }
         let until = Instant::now() + TAKEN_BY;
         let sent = line.and_then(|line| write_by(until, &asking.connection, line.as_bytes()));
         let _ = asking.connection.shutdown(Shutdown::Both);
@@ -394,6 +406,7 @@ impl HookDoor {
             }
             door.end = Some(end);
             door.news.end = Some(end);
+            door.turns.the_run_ended();
         }
         self.leave();
         self.shared.wake();

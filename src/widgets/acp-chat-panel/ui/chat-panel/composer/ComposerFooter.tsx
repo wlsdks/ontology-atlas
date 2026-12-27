@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { History, SquarePen } from 'lucide-react';
 
-import { usePressingLimit } from '@/entities/agent-usage';
 import { modeCopyKey } from '@/features/acp-session';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { cn } from '@/shared/lib/cn';
@@ -79,39 +78,12 @@ export function ChoicesRow({ t, choices, busy, toolIsPicker, onChooseMode }: {
   );
 }
 
-/**
- * The agent's fullest account limit once it reaches the notice share, beside the agent's name;
- * it changes only when the agent reports.
- */
-export function LimitNearNote({ t, runtimeId }: { t: ChatT; runtimeId: string }) {
-  const limit = usePressingLimit(runtimeId);
-  if (!limit) return null;
-  return (
-    <span
-      data-testid="acp-chat-limit-near"
-      data-level={limit.level}
-      className={badgeClass({
-        shape: 'micro',
-        className: cn(
-          'shrink-0 whitespace-nowrap tabular-nums',
-          limit.level === 'warning'
-            ? 'border border-[color:var(--color-amber-source-a25)] bg-[color:var(--color-amber-source-a08)] text-[color:var(--color-status-warning)]'
-            : 'bg-[color:var(--color-overlay-2)] text-[color:var(--color-text-secondary)]',
-        ),
-      })}
-    >
-      {t(`limitNear.${limit.window}`, { percent: limit.percent })}
-    </span>
-  );
-}
-
 interface ComposerFooterProps {
   /** One line in place of who answers and the chat's buttons, while there is no conversation to act on. */
   says?: string | null;
   /** Nothing has started, and who will answer can still be chosen beside that line. */
   isAtRest?: boolean;
   t: ChatT;
-  runtimeId: string;
   runtimeLabel: string;
   contextLabel: string | null;
   toolPicker: SelectOption[];
@@ -124,7 +96,6 @@ interface ComposerFooterProps {
   connecting: boolean;
   /** Null while a card above says what the chat waits for: another conversation, or an agent not connected yet. */
   footerStatus: FooterStatus | null;
-  downloading: boolean;
   displayStatus: FooterStatus;
   turnElapsedLabel: string | null;
   hasHistory: boolean;
@@ -146,7 +117,6 @@ export function ComposerFooter({
   says = null,
   isAtRest = false,
   t,
-  runtimeId,
   runtimeLabel,
   contextLabel,
   toolPicker,
@@ -158,7 +128,6 @@ export function ComposerFooter({
   busy,
   connecting,
   footerStatus,
-  downloading,
   displayStatus,
   turnElapsedLabel,
   hasHistory,
@@ -217,7 +186,6 @@ export function ComposerFooter({
             {toolPicker[0]?.label ?? runtimeLabel}
           </span>
         )}
-        {says !== null ? null : <LimitNearNote t={t} runtimeId={runtimeId} />}
         {says === null && contextLabel ? (
           <span
             data-testid="acp-chat-context"
@@ -246,7 +214,7 @@ export function ComposerFooter({
             <span data-testid="acp-status-words" className="min-w-0 truncate">
               {/* Only the state is announced; the time beside it ticks every second. */}
               <span aria-live="polite">
-                {t(downloading && footerStatus === 'starting' ? 'status.downloading' : `status.${footerStatus}`)}
+                {t(`status.${footerStatus}`)}
               </span>
               {turnElapsedLabel ? <> <span data-testid="acp-turn-elapsed" className="tabular-nums">· {turnElapsedLabel}</span></> : null}
             </span>

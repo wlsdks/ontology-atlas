@@ -17,8 +17,6 @@ pub enum Verdict {
 pub enum ReadIn {
     OpenFolder,
     CodeFolder,
-    /// What an app of the person shows.
-    AnApp,
 }
 
 /// What an allow lets happen.
@@ -29,8 +27,6 @@ pub enum Allowed {
     /// An edit in the fix's own worktree. It needs no undo of the turn: deleting the worktree takes
     /// it back.
     EditsFix { target: String },
-    /// An act in an app of the person. No undo of Atlas reaches there.
-    UsesHand,
     Applies {
         /// What the conversation says was applied.
         target: String,
@@ -79,8 +75,6 @@ pub enum Refusal {
     OutsideOpenedFolders,
     /// A change outside the one place the turn writes in; the file, below the vault.
     OutsideItsPlace { file: String },
-    /// An act in an app, in a turn that only reads.
-    OnlyReads,
     /// A tool the turn was not offered.
     NotOffered,
     /// The person would be asked, and nobody can be.

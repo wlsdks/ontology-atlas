@@ -2,7 +2,6 @@
 //! it says is the caller's.
 
 use super::first_run::FirstRun;
-use super::hand_server::HandServer;
 use super::kept_allows::KeptAllows;
 use super::registry::{NewSession, Registered, WindowPage};
 use super::{AcpSessions, fix_scope};
@@ -16,7 +15,6 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::{AppHandle, Manager};
 use tokio::process::{ChildStderr, ChildStdin, ChildStdout};
-use turn_door::HandFor;
 use turn_judge::Asking;
 
 /// The page that asked for the session reloaded or closed while it started.
@@ -33,8 +31,6 @@ pub(super) struct Asked {
     pub(super) vault_server: VaultServer,
     /// The person's setting as the program begins, which it is told of what it was allowed for good.
     pub(super) asking: Asking,
-    /// Its page shows what the hand does and lets the person stop it.
-    pub(super) may_have_hand: bool,
 }
 
 /// A registered agent whose output nobody reads yet.
@@ -284,19 +280,9 @@ pub(super) fn start(
     let start = sessions.begin_start(&asked.runtime_id, folder.root.clone());
     let found = Found::on_this_computer(app, &asked.runtime_id, &folder)?;
     let (mut command, kept_allows) = found.command(&folder, asked.vault_server, asked.asking)?;
-    // The agent of a fix works for no visible chat of its own.
-    let hand = if asked.may_have_hand && folder.fix.is_none() {
-        let hand_for = app.try_state::<HandFor>();
-        HandServer::for_agent(&asked.runtime_id, &folder.root, hand_for.as_deref())
-    } else {
-        None
-    };
     start.may_run()?;
     let (mut child, key) =
         agent_process::start(&mut command).map_err(|err| format!("spawn-failed:{err}"))?;
-    if let Some(hand) = &hand {
-        hand.belongs_to(key);
-    }
     let seq = ACP_SESSION_SEQ.fetch_add(1, Ordering::Relaxed);
     let session_id = format!("acp-{seq}-{}", key.pid());
 
@@ -308,7 +294,6 @@ pub(super) fn start(
         vault_root: folder.root,
         fix: folder.fix,
         kept_allows,
-        hand,
     };
     let registered = pipes(&mut child).and_then(|(stdin, stdout, stderr)| {
         let registered = sessions.insert_session(session_id.clone(), session, stdin)?;

@@ -16,7 +16,7 @@ use crate::system_calls::installed_apps::InstalledApp;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct AppId(String);
 
-/// The conversation an agent's call came from: its session in a chat, its terminal in Work.
+/// The conversation an agent's call came from: the id its panel knows it by in a chat, its terminal in Work.
 #[wire(output)]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct HandConversation(String);

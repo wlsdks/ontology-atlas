@@ -54,7 +54,7 @@ export async function startWriting(page: Page, files: Record<string, string>, lo
   await page.getByTestId("first-run-open").click();
   await page.getByTestId("app-nav-rail-item-library").click();
   await page.getByTestId("library-progress-continue").click();
-  await expect.poll(async () => (await harness.snapshot(page)).calls.map((call: { method: string }) => call.method)).toContain("session/prompt");
+  await expect.poll(async () => (await harness.snapshot(page)).calls.map((call: { method: string }) => call.method)).toContain("asked");
   return harness;
 }
 

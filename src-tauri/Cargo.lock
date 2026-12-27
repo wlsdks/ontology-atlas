@@ -117,7 +117,6 @@ dependencies = [
  "act-door",
  "actor-kit",
  "agent-setup",
- "agent-talk",
  "atlas-contract",
  "command-pool",
  "confined-files",
@@ -137,9 +136,7 @@ dependencies = [
  "test-folder",
  "test-git-settings",
  "tokio",
- "turn-door",
  "turn-judge",
- "uuid",
  "vault-index",
  "workarounds",
 ]

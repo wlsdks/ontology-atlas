@@ -164,19 +164,22 @@ fn a_turn_whose_stop_never_comes_shows_all_that_was_finished_and_ends_as_stopped
     let escape = turn.hook("Interrupt", json!({}));
     let aborted =
         keeps(&json!({ "type": "turn_aborted", "turn_id": "t1", "reason": "interrupted" }));
-    for end in [
-        vec![aborted.clone(), escape.clone()],
-        vec![escape],
-        vec![aborted],
-        vec![reported("SessionEnd", &json!({}))],
-        vec![],
+    let running = [lines[0], lines[1], "sleep 100 Runs", lines[3]];
+    // Codex leaves the command running at a stop, for as long as it runs itself.
+    for (end, before_it_leaves) in [
+        (
+            vec![aborted.clone(), escape.clone()],
+            Some(Some(Ended::Stopped)),
+        ),
+        (vec![escape], Some(Some(Ended::Stopped))),
+        (vec![aborted], Some(Some(Ended::Stopped))),
+        (vec![reported("SessionEnd", &json!({}))], None),
+        (vec![], Some(None)),
     ] {
-        let is_killed = end.is_empty();
         let panel = runs(&[&begins[..], &end].concat());
         panel.told("ready");
-        if is_killed {
-            let until_then = [lines[0], lines[1], "sleep 100 Runs", lines[3]];
-            until_shown(&panel, &until_then, &[None]);
+        if let Some(ended) = before_it_leaves {
+            until_shown(&panel, &running, &[ended]);
             panel.leaves("137");
         }
         until_shown(&panel, &lines, &[Some(Ended::Stopped)]);
@@ -288,6 +291,28 @@ fn a_command_in_the_background_runs_on_until_codex_s_own_file_ends_it() {
         assert_eq!(left, Some(runs_on), "turn {nth}");
         fs::write(panel.home().join(next), "").unwrap();
     }
+}
+
+/// No hook tells it, however long after the turn it comes.
+#[test]
+fn a_command_that_ends_long_after_the_person_stopped_its_turn_is_told_then() {
+    let turn = Turn { of: "t1" };
+    let killed = turn.item(&json!({
+        "type": "CommandExecution", "id": "c1", "command": ["sleep", "90"], "cwd": "/work",
+        "parsed_cmd": [], "source": "agent", "status": "failed", "aggregated_output": "",
+    }));
+    let panel = runs(&[
+        turn.asks("look"),
+        turn.calls("PreToolUse", "c1", "sleep 90"),
+        turn.hook("Interrupt", json!({})),
+        waits_for("later"),
+        killed,
+    ]);
+    let stopped = [Some(Ended::Stopped)];
+    until_shown(&panel, &["person: look", "sleep 90 Runs"], &stopped);
+    thread::sleep(Duration::from_secs(4));
+    fs::write(panel.home().join("later"), "").unwrap();
+    until_shown(&panel, &["person: look", "sleep 90 Stopped"], &stopped);
 }
 
 #[test]

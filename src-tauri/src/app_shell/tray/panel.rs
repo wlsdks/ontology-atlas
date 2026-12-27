@@ -8,12 +8,14 @@ mod ground;
 mod guard;
 mod keys;
 mod layout;
+mod moru;
 mod motion;
 mod placed;
 mod words;
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::iter;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -32,9 +34,11 @@ use self::ground::{cuts_corners, ground, wishes};
 use self::guard::Guard;
 use self::keys::{Leads, leads};
 use self::layout::{Area, Group, Layout, Name, Part, Piece, Press, Setting, Shape, WIDTH, rect};
+use self::moru::{Pose, Times};
 use self::placed::{Placed, Scrolls};
 use self::words::asked::Asked;
 use super::answering;
+use super::by_itself::Cleared;
 use super::clock::Clock;
 use super::rows::{OfTask, Session, Shown};
 use super::words::Language;
@@ -48,6 +52,8 @@ const FROM_SCREEN_EDGE: f64 = 8.0;
 /// Of the screen's height, what the panel leaves free.
 const FREE_HEIGHT: f64 = 24.0;
 const FRAME_S: f64 = 1.0 / 120.0;
+/// Half of the shortest time a cell of Moru shows.
+const MORU_FRAME_S: f64 = 0.03;
 /// How often it is seen whether an answer arrived, or a button takes a press yet.
 const LOOKS_S: f64 = 0.05;
 /// A minute that began shows within this.
@@ -68,6 +74,7 @@ pub(super) enum Ask {
         answer: Answer,
     },
     ReadAgain,
+    Resources,
     Window,
     SessionStatus,
     Stay,
@@ -85,6 +92,8 @@ pub(super) struct Host {
     pub(super) closed: Box<dyn Fn()>,
     /// Of a request that waits still, word for word.
     pub(super) words: ReadsWords,
+    /// What Atlas did by itself, if it is still to be told.
+    pub(super) cleared: Box<dyn Fn() -> Option<Cleared>>,
 }
 
 thread_local! {
@@ -201,6 +210,10 @@ fn frame_passes() {
     with_open(Panel::stands);
 }
 
+fn moru_moves() {
+    with_open(Panel::moru_moves);
+}
+
 fn looks() {
     with_open(Panel::looks);
 }
@@ -276,6 +289,14 @@ struct Moves {
     _frames: Timer,
 }
 
+/// The pose Moru took last, and since when.
+struct Moru {
+    pose: Option<Pose>,
+    began: Instant,
+    times: Times,
+    frames: Option<Timer>,
+}
+
 struct Panel {
     mtm: MainThreadMarker,
     window: Retained<KeyPanel>,
@@ -288,12 +309,14 @@ struct Panel {
     placed: BTreeMap<Name, Placed>,
     shown: Shown,
     cards: Cards,
+    cleared: Option<Cleared>,
     guard: Guard,
     /// While an answer is under way, or a button takes no press yet.
     looks: Option<Timer>,
     _scrolled: Scrolled,
     layout: Layout,
     moves: Option<Moves>,
+    moru: Moru,
     open_groups: Vec<Group>,
     focus: Option<Name>,
     asked_to_read_at: Option<Instant>,
@@ -311,7 +334,8 @@ impl Panel {
         let room = screen.size.height - FREE_HEIGHT;
         answering::only_of(&shown);
         let cards = Cards::opens(&mut shown, &sees(&host));
-        let layout = lay_out(&shown, &cards, language, &OPENS_WITH, room);
+        let cleared = (host.cleared)();
+        let layout = lay_out(&shown, &cards, cleared, language, &OPENS_WITH, room);
         let size = NSSize::new(WIDTH, layout.height);
         let window = KeyPanel::new(mtm, size, hears, lost_keyboard);
         window.setLevel(NSPopUpMenuWindowLevel);
@@ -361,11 +385,18 @@ impl Panel {
             placed: BTreeMap::new(),
             shown,
             cards,
+            cleared,
             guard: Guard::default(),
             looks: None,
             _scrolled: scrolled,
             layout,
             moves: None,
+            moru: Moru {
+                pose: None,
+                began: Instant::now(),
+                times: Times::read(),
+                frames: None,
+            },
             open_groups: OPENS_WITH.to_vec(),
             focus: None,
             asked_to_read_at: None,
@@ -412,6 +443,8 @@ impl Panel {
             self.window.looks_like_the_mac();
             self.takes_ground();
         }
+        // Told once, it stays until the panel closes.
+        self.cleared = (self.host.cleared)().or(self.cleared);
         self.is_laid_out_anew();
     }
 
@@ -491,6 +524,7 @@ impl Panel {
         let next = lay_out(
             &self.shown,
             &self.cards,
+            self.cleared,
             self.language,
             &self.open_groups,
             self.room,
@@ -520,6 +554,47 @@ impl Panel {
         let from = self.moves.as_ref().map(|moves| moves.from.clone());
         let share = motion::eased(share);
         self.stands_between(from.as_ref().unwrap_or(&to), &to, share);
+        self.moru_stands();
+    }
+
+    /// Another pose begins with the way into it.
+    fn moru_stands(&mut self) {
+        let first = self.layout.rows.parts.first();
+        let mut parts = first
+            .into_iter()
+            .flat_map(|it| iter::once(it).chain(&it.parts));
+        let pose = parts.find_map(|part| part.moru).map(|(pose, _)| pose);
+        if pose != self.moru.pose {
+            self.moru.pose = pose;
+            self.moru.began = Instant::now();
+            self.moru.frames =
+                (!wants_no_motion()).then(|| Timer::every(self.mtm, MORU_FRAME_S, moru_moves));
+        }
+        self.moru_moves();
+    }
+
+    fn moru_moves(&mut self) {
+        let Moru {
+            pose,
+            began,
+            times,
+            frames,
+        } = &mut self.moru;
+        let is_moving = frames.is_some();
+        let pose = pose.filter(|_| is_moving);
+        let cell = pose.and_then(|pose| pose.moving(times, began.elapsed()));
+        if cell.is_none() {
+            *frames = None;
+        }
+        for placed in self.placed.values() {
+            let changes = {
+                let look = placed.look.borrow();
+                look.part.moru.is_some() && look.cell != cell
+            };
+            if changes {
+                placed.changes(|look| look.cell = cell);
+            }
+        }
     }
 
     fn stands_between(&mut self, from: &Layout, to: &Layout, share: f64) {
@@ -607,6 +682,7 @@ impl Panel {
                     // Its words stand in the other already; two on one line would be read as neither.
                     placed.becomes(&Part {
                         compass: None,
+                        moru: None,
                         texts: vec![],
                         ..(*part).clone()
                     });
@@ -803,6 +879,7 @@ impl Panel {
                     None => Ask::Session(session.lives.clone()?),
                 }
             }
+            Press::Resources => Ask::Resources,
             Press::Window => Ask::Window,
             Press::SessionStatus => Ask::SessionStatus,
             Press::Stay => Ask::Stay,
@@ -876,6 +953,7 @@ fn holds(seen: NSRect, whole: NSRect) -> bool {
 fn lay_out(
     shown: &Shown,
     cards: &Cards,
+    cleared: Option<Cleared>,
     language: Language,
     unfolded: &[Group],
     room: f64,
@@ -890,6 +968,7 @@ fn lay_out(
             width: &drawing::width,
             unfolded,
             cards,
+            cleared,
             room,
         },
     )

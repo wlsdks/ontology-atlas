@@ -2,9 +2,8 @@
 
 use serde_json::json;
 use turn_judge::{
-    Allowed, Arguments, Because, BuiltInCall, Call, HostedCall, JudgeFacts, JudgedAllow, ListedAs,
-    Mandate, Narrowing, Placed, ReadIn, Refusal, TurnId, TurnStart, TurnTools, Verdict, Within,
-    Work, judge,
+    Allowed, Arguments, Because, BuiltInCall, Call, HostedCall, JudgedAllow, ListedAs, Mandate,
+    Narrowing, Placed, Refusal, TurnId, TurnStart, TurnTools, Verdict, Within, Work, judge,
 };
 
 use crate::support::{
@@ -137,57 +136,6 @@ fn a_turn_that_only_reads_changes_nothing_without_the_person() {
             judge(Some(&mandate), &call, &KNOWN),
             Verdict::AskPerson(Because::ReadOnlyTurn)
         );
-    }
-}
-
-#[test]
-fn a_look_into_an_app_always_goes_and_an_act_goes_by_the_turn() {
-    let given = arguments(&json!({ "app": "Notes" }));
-    let judged = |tool: &str, mandate: &Mandate, with: fn(&mut HostedCall<'_>)| {
-        let mut call = HostedCall {
-            tool: Some(tool),
-            kind: Some("other"),
-            hand_server: Some("atlas-hand"),
-            ..edit(&given)
-        };
-        with(&mut call);
-        // The hand is in no folder and needs no undo, so no fact is read for it.
-        judge(Some(mandate), &Call::Hosted(call), &JudgeFacts::UNREAD)
-    };
-    let as_asked = |_: &mut HostedCall<'_>| {};
-    let (look, press) = ("mcp__atlas-hand__look", "mcp__atlas-hand__press");
-    let goes = |verdict| match verdict {
-        Verdict::Allow(proof) => proof.into_allowed(),
-        held => panic!("{held:?}"),
-    };
-    let looks = Allowed::Reads {
-        place: ReadIn::AnApp,
-    };
-
-    let organization = mandate_within(Within::Organization);
-    for by_the_rule in [mandate(), organization] {
-        assert_eq!(goes(judged(look, &by_the_rule, as_asked)), looks);
-        let act = goes(judged(press, &by_the_rule, as_asked));
-        assert_eq!(act, Allowed::UsesHand);
-    }
-
-    let mut asks = mandate();
-    asks.narrow(Narrowing::AskEveryWrite);
-    assert_eq!(goes(judged(look, &asks, as_asked)), looks);
-    let held = Verdict::AskPerson(Because::AskEveryWrite);
-    assert_eq!(judged(press, &asks, as_asked), held);
-
-    let mut reads = mandate();
-    reads.narrow(Narrowing::ReadOnly);
-    assert_eq!(goes(judged(look, &reads, as_asked)), looks);
-    let refused = Verdict::Refuse(Refusal::OnlyReads);
-    assert_eq!(judged(press, &reads, as_asked), refused);
-
-    let may_be_a_command = |call: &mut HostedCall<'_>| call.kind = Some("execute");
-    let of_another_server = |call: &mut HostedCall<'_>| call.hand_server = None;
-    for not_the_hand in [may_be_a_command, of_another_server] {
-        let verdict = judged(press, &mandate(), not_the_hand);
-        assert!(matches!(verdict, Verdict::AskPerson(_)), "{verdict:?}");
     }
 }
 

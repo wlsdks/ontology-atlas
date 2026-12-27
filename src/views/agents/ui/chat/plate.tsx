@@ -124,19 +124,3 @@ export function Asking({ children }: { children: ReactNode }) {
   const shown = useDelayedVisible(true, 200);
   return <span role="status" className="text-[color:var(--color-text-tertiary)]">{shown ? children : null}</span>;
 }
-
-/** What an agent that is not here yet needs, one under each column. */
-export function NeedsRow({ items }: { items: readonly { name: string; state: string; here: boolean }[] }) {
-  const t = useTranslations('agents.chat');
-  return (
-    <div data-testid="agents-needs" className="col-span-full grid grid-cols-subgrid border-t border-[color:var(--color-divider)] py-4 text-body leading-body">
-      <h3 className="font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{t('needs')}</h3>
-      {items.map((item) => (
-        <p key={item.name} className="grid min-w-0 content-start gap-0.5 break-keep">
-          <span className="font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{item.name}</span>
-          <span className={item.here ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]'}>{item.state}</span>
-        </p>
-      ))}
-    </div>
-  );
-}

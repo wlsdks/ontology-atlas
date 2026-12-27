@@ -3,7 +3,6 @@ import {
   AUTOMATIC,
   readAgentDefaults,
   subscribeToAgentDefaults,
-  writeAutomationsRuntimeDefault,
   writeConversationModelDefault,
   writeConversationRuntimeDefault,
   type AgentDefaults,
@@ -53,16 +52,6 @@ export const AGENTS_CATALOG: readonly SettingsCatalogEntry[] = [
     preference: agentDefaultPreference(
       (defaults) => defaults.conversation.model,
       () => writeConversationModelDefault(AUTOMATIC),
-    ),
-  },
-  {
-    id: 'agent-default-automations',
-    section: 'agents',
-    labelKey: 'agentDefaults.automationsRuntimeLabel',
-    keywordsKey: 'agentDefaults.automationsKeywords',
-    preference: agentDefaultPreference(
-      (defaults) => defaults.automations.runtime,
-      () => writeAutomationsRuntimeDefault(AUTOMATIC),
     ),
   },
   {

@@ -22,8 +22,7 @@ pub(crate) enum Asked {
     Nothing,
 }
 
-/// A call, and the number the agent asked the person of it by. Seen of Claude Code under
-/// `claude-agent-acp` 0.119.2; without one, no allow fits the call.
+/// A call, and the id by which the hooks of Claude Code name it as well. Without one, no allow fits the call.
 #[derive(Debug, PartialEq)]
 pub(crate) struct Called {
     pub(crate) call: ToolCall,

@@ -8,11 +8,12 @@ use std::sync::{Mutex, PoisonError};
 
 use agent_talk::{PersonsWords, TurnLimit, WhyHeldBack, WriteNote};
 use confined_files::{folded_name, is_within, segments_below, where_it_leads};
+use machine_calls::process_key::ProcessKey;
 use terminal_host::{
-    CallToJudge, FileToWrite, Goes, Judged, JudgesCalls, KeepsTurns, Leaves, LeftText, MayWrite,
-    Stands, StoodUntilThen,
+    CallLetGo, CallToJudge, FileToWrite, Goes, Judged, JudgesCalls, KeepsTurns, Leaves, LeftText,
+    MayWrite, OfATurn, Stands, StoodUntilThen,
 };
-use turn_judge::{AgentAsks, CallDoes, OpenedFolders, TalkCall, TalkRuling};
+use turn_judge::{AgentAsks, CallDoes, OpenedFolders, REGISTERED_SERVER, TalkCall, TalkRuling};
 use uuid::Uuid;
 
 use crate::claude_calls::removes_or_moves;
@@ -23,6 +24,7 @@ use crate::workarounds::fix_folders::{PlaceOfFix, inside_fix_roots};
 use crate::{FilesOfACall, Over, ReadsCalls, TextOf};
 
 use super::operations::{TalkOpenInput, TalkRun};
+use super::panel_hand::PanelHand;
 use super::panel_keeps::Keeps;
 use super::panel_run::PlaceOfRun;
 use super::round_judge::RoundRules;
@@ -39,6 +41,7 @@ pub(super) struct JudgeOfPanel {
     notes: Option<NotesOf>,
     fix: Option<PlaceOfFix>,
     round: Option<RoundRules>,
+    hand: Option<PanelHand>,
 }
 
 pub(super) struct NotesOf {
@@ -71,6 +74,7 @@ impl JudgeOfPanel {
         code: Option<&str>,
         atlas_server: Option<&str>,
         notes: Option<NotesOf>,
+        hand: Option<PanelHand>,
     ) -> Option<Self> {
         let folder = asked.folder.as_named();
         let runs_in = place.folder();
@@ -88,6 +92,7 @@ impl JudgeOfPanel {
             runs_in: runs_in.to_owned(),
             atlas_server: atlas_server.map(|server| calls.in_a_tool(server).into_owned()),
             notes,
+            hand,
             fix: place.fix().cloned(),
             round: match asked.run {
                 TalkRun::OfARound { may_change } => Some(RoundRules {
@@ -405,15 +410,35 @@ fn words_of(code: &str) -> Option<PersonsWords> {
 }
 
 impl JudgeOfPanel {
-    fn is_left_to_the_program(&self, call: &TalkCall<'_>, mode: Option<&str>) -> bool {
-        let does = call.does();
+    fn is_left_to_the_program(
+        &self,
+        call: &TalkCall<'_>,
+        limit: TurnLimit,
+        mode: Option<&str>,
+    ) -> bool {
+        // Under a limit the program is called so that it asks before the writes of Atlas's own server alone.
+        let is_as_ours = limit == TurnLimit::Follows && call.asks_as_atlas_would(&self.opened);
+        let does = if is_as_ours {
+            CallDoes::Writes
+        } else {
+            call.does()
+        };
         let asks = || self.calls.asks_before_ours(does, mode) == AgentAsks::ThePerson;
-        self.calls.holds_by_itself(does) && (!call.is_of_atlas() || asks())
+        self.calls.holds_by_itself(does) && (!(is_as_ours || call.is_of_atlas()) || asks())
     }
 }
 
 impl JudgesCalls for JudgeOfPanel {
     fn judge(&self, call: &CallToJudge<'_>, limit: TurnLimit) -> Judged {
+        let hand = self.hand.as_ref();
+        let server_from = self.calls.server_from(call.server_from);
+        if let Some(goes) = hand.and_then(|hand| hand.goes(call, server_from, limit)) {
+            return Judged {
+                goes,
+                notes: Vec::new(),
+                may_write: MayWrite::Nothing,
+            };
+        }
         let written = self.written(call);
         let files = &*written.files;
         let of_it = TalkCall {
@@ -421,7 +446,8 @@ impl JudgesCalls for JudgeOfPanel {
             does: self.does(call, files),
             arguments: call.input,
             atlas_server: self.atlas_server.as_deref(),
-            server_from: self.calls.server_from(call.server_from),
+            server_from,
+            registered_server: &self.calls.in_a_tool(REGISTERED_SERVER),
             asking: self.calls.asks(call.mode),
         };
         let does = of_it.does();
@@ -450,7 +476,7 @@ impl JudgesCalls for JudgeOfPanel {
                 .goes_of_the_fix(call, does, files)
                 .unwrap_or(Goes::AsTheProgramFinds),
             TalkRuling::Goes => Goes::Unasked,
-            TalkRuling::Asks if self.is_left_to_the_program(&of_it, call.mode) => {
+            TalkRuling::Asks if self.is_left_to_the_program(&of_it, limit, call.mode) => {
                 Goes::AsTheProgramFinds
             }
             TalkRuling::Asks => Goes::OnlyAsked,
@@ -482,6 +508,24 @@ impl JudgesCalls for JudgeOfPanel {
             conversation,
             receipts,
         )))
+    }
+
+    fn runs_as(&self, agent: ProcessKey) {
+        if let Some(hand) = &self.hand {
+            hand.belongs_to(agent);
+        }
+    }
+
+    fn hears_of_a_turn(&self, what: OfATurn) {
+        if let Some(hand) = &self.hand {
+            hand.hears_of_a_turn(what);
+        }
+    }
+
+    fn is_let_go(&self, call: &CallLetGo) {
+        if let Some(hand) = &self.hand {
+            hand.is_let_go(call);
+        }
     }
 }
 

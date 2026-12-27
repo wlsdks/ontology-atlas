@@ -13,6 +13,7 @@ mod found_again_tests;
 pub(crate) mod from_menu_bar;
 mod kept_talks;
 pub(crate) mod operations;
+mod panel_hand;
 mod panel_judge;
 mod panel_keeps;
 pub(crate) mod panel_run;

@@ -12,7 +12,7 @@ async function press(page: Page, at: { x: number; y: number }, clickCount: numbe
 
 test('the second press on the changed files’ fold does not send the suggestion that comes under it', async ({ page }) => {
   const turn = await openAgentTurnMap(page, { files: agentTurnFolder(), locale: 'en', width: 1440, height: 900, reducedMotion: true });
-  const sent = async () => (await turn.harness.snapshot(page)).calls.filter((call) => call.method === 'session/prompt').length;
+  const sent = async () => (await turn.harness.snapshot(page)).calls.filter((call) => call.method === 'asked').length;
   await turn.send('Fix the order steps.');
   const files = agentTurnFolder();
   await turn.write(Object.fromEntries([1, 2, 3].map((step) => [`capabilities/orders-${step}.md`, `${files[`capabilities/orders-${step}.md`]}\nIt holds stock.\n`])));

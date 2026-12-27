@@ -30,7 +30,7 @@ const USAGE = `usage: pnpm walk -- <command> [--dir=<folder>]
                                 has its turn among the heavy steps
   start <walker> [--lang=ko]    start this walker's app, with an empty home the first time
         [--count-git]           have the step idle:<seconds> count the Git programs too
-        [--stand-in]            give it a Claude and a Codex that call no model
+        [--stand-in]            give it a Claude Code that calls no model
         [--at-login]            start it as macOS does at login, with no window
   do <walker> <step> ...        take steps in order: ${Object.keys(STEPS).join(", ")}
   stop <walker>                 end this walker's app and no other

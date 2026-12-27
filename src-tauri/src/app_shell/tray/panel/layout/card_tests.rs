@@ -196,7 +196,8 @@ fn a_card_keeps_its_height_and_its_words_whatever_becomes_of_its_request() {
     ] {
         let card = Open::one("ls").becomes(became).row();
         assert!((card.frame.size.height - height).abs() < 1e-9, "{became:?}");
-        assert!(has(&card, Piece::Compass(compass)).is_some(), "{became:?}");
+        let moru = has(&card, Piece::Compass(compass)).and_then(|part| part.moru);
+        assert!(moru.is_some(), "{became:?}");
         assert_eq!(raised(&card), is_raised, "{became:?}");
         assert!(has(&card, Piece::Status(0, status)).is_some(), "{became:?}");
         assert_eq!(has(&card, Piece::Allow(0)).is_some(), answers, "{became:?}");

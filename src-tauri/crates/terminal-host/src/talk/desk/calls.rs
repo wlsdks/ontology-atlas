@@ -15,7 +15,7 @@ use uuid::Uuid;
 use super::coming::{Come, Head};
 use super::keeping::{CallOf, Keeper};
 use super::reading_back::{Answered, Answers};
-use super::{Listening, Tells, Way, locked};
+use super::{Door, Listening, Tells, Way, locked};
 use crate::judging::{CallEnd, CallToJudge, Goes, Judged, JudgesCalls, MayWrite};
 use crate::talk::hook::NOTHING_TO_SAY;
 
@@ -133,6 +133,7 @@ impl Judging {
 
     fn found_of(&self, tool: &ToolCall, limit: TurnLimit) -> Judged {
         let to_judge = CallToJudge {
+            id: &tool.id,
             tool: &tool.tool,
             input: &tool.input,
             server_from: tool.server_from.as_deref(),
@@ -232,6 +233,14 @@ fn for_the_agent(why: &WhyHeldBack) -> String {
     }
 }
 
+/// Whether the agent begins with a message that waited, once its turn is over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GoesOn {
+    MayBe,
+    /// It was stopped or says that it waits. Whoever judges hears of the next turn as that is told.
+    No,
+}
+
 impl Listening {
     /// A report came in whole. What it changes holds before the next one is looked at, since the next call may
     /// be judged by it.
@@ -277,15 +286,20 @@ impl Listening {
         };
         let keeper = calls.keeper();
         let mut door = locked(&self.door);
-        let mut rests = |left_running| {
-            door.limits.rests(left_running);
+        let mut rests = |left_running, goes_on: GoesOn| {
+            let Door { limits, turns, .. } = &mut *door;
+            limits.rests(left_running);
+            turns.rests(goes_on == GoesOn::MayBe && limits.works(), limits.now());
             if let Some(keeper) = keeper {
                 keeper.rests(left_running);
             }
         };
         match report {
             Report::Prompt { text, .. } => {
-                door.limits.prompt(&text);
+                let Door { limits, turns, .. } = &mut *door;
+                let joins = limits.works();
+                let took = turns.of_the_first(self.program, &text, limits.prompt(&text));
+                turns.prompt(took, joins, limits.now());
                 if let Some(keeper) = keeper {
                     keeper.prompt(at);
                 }
@@ -303,6 +317,7 @@ impl Listening {
             Report::CallEnded(tool, state) => {
                 if tool.by.agent_id.is_none() {
                     door.limits.call_ended();
+                    door.turns.call_ended();
                 }
                 if let Some(keeper) = keeper {
                     let how = match state {
@@ -312,9 +327,14 @@ impl Listening {
                     keeper.ended(Box::new(tool), how);
                 }
             }
-            Report::Rests { left_running, .. } => rests(left_running.unwrap_or(RunsOn::MayBe)),
-            Report::Interrupted => rests(RunsOn::Nothing),
-            Report::WaitsForAMessage => rests(RunsOn::MayBe),
+            Report::Rests { left_running, .. } => {
+                rests(left_running.unwrap_or(RunsOn::MayBe), GoesOn::MayBe);
+            }
+            Report::Interrupted if self.program.leaves_commands_at_a_stop() => {
+                rests(RunsOn::MayBe, GoesOn::No);
+            }
+            Report::Interrupted => rests(RunsOn::Nothing, GoesOn::No),
+            Report::WaitsForAMessage => rests(RunsOn::MayBe, GoesOn::No),
             _ => return,
         }
         // Where it cannot be taken away a hook that hears nothing refuses more than it has to.

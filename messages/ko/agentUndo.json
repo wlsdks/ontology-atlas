@@ -72,7 +72,6 @@
   "failed": "되돌리기가 멈췄어요: {reason}. 파일은 누르기 전 그대로예요.",
   "stoppedPartway": "되돌리기가 중간에 멈췄어요: {reason}. 아래에서 되돌리기가 남은 쓰기는 아직 다 되돌아가지 않았으니 다시 눌러 보세요.",
   "unfinished": "되돌리기가 끝나지 않아 일부 파일만 되돌아갔어요. 마저 되돌리기를 누르면 나머지도 되돌아가요.",
-  "turnUnavailable": "이 턴은 되돌릴 수 없어요: {reason}. 바꿀 때마다 먼저 물어요.",
   "applyUnavailable": "방금 바꾼 내용은 되돌릴 수 없어요: {reason}.",
   "reason": {
     "otherConversation": "다른 대화가 지금 이 폴더를 바꾸는 중이에요",

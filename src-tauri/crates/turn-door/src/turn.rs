@@ -1,4 +1,4 @@
-use agent_talk::TurnLimit;
+use agent_talk::{TurnLimit, WrittenBy};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -9,7 +9,7 @@ pub enum Road {
     Work,
 }
 
-/// Chat: the agent's own session id, which `session/prompt` names and `session/load` brings back.
+/// Chat: the id by which its panel knows the conversation, which stays as another run goes on with it.
 /// Work: the terminal's id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ConversationKey {
@@ -24,6 +24,15 @@ pub enum AskedBy {
     Person,
     /// A line Atlas wrote for a press of theirs.
     App,
+}
+
+impl From<WrittenBy> for AskedBy {
+    fn from(by: WrittenBy) -> Self {
+        match by {
+            WrittenBy::Person => Self::Person,
+            WrittenBy::App => Self::App,
+        }
+    }
 }
 
 /// The turn a call belongs to. No open turn, no call.
@@ -44,6 +53,17 @@ pub enum Reach {
     /// Each call goes only by an allow of its own, given at the door (`OpenDoor::allow_once`). Whoever
     /// stands behind the door hears of a call that had one.
     ActOnceAllowed,
+}
+
+impl Reach {
+    #[must_use]
+    pub const fn stricter(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Look, _) | (_, Self::Look) => Self::Look,
+            (Self::ActOnceAllowed, _) | (_, Self::ActOnceAllowed) => Self::ActOnceAllowed,
+            (Self::Act, Self::Act) => Self::Act,
+        }
+    }
 }
 
 impl From<TurnLimit> for Reach {

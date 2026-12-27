@@ -49,60 +49,39 @@ const facts = (over: Partial<McpFacts> = {}): McpFacts => ({
 const runtimeFacts = (state: AcpRuntimeStatus['state'], over: Partial<RuntimeFacts> = {}): RuntimeFacts => ({
   id: 'claude-acp',
   state,
-  isolated: true,
-  installable: false,
   website: 'https://example.test',
-  launchKind: 'npx',
   ...over,
 });
 
 describe('chat lane', () => {
   it.each([
     ['ready', true, { state: 'open', reason: 'ready', action: 'chat' }],
-    ['login-needed', true, { state: 'ready', reason: 'signIn', action: 'setUp' }],
+    ['login-needed', true, { state: 'ready', reason: 'signIn', action: null }],
     ['login-unknown', false, { state: 'install', reason: 'checking', action: null }],
     ['login-unknown', true, { state: 'ready', reason: 'loginUnconfirmed', action: 'chat' }],
     ['cli-unknown', true, { state: 'install', reason: 'cantDetect', action: 'installGuide' }],
-    ['cli-missing', true, { state: 'install', reason: 'install', action: 'setUp' }],
-    ['binary-missing', true, { state: 'install', reason: 'install', action: 'installGuide' }],
-    ['node-missing', true, { state: 'install', reason: 'needsNode', action: 'setUp' }],
-    ['uvx-missing', true, { state: 'install', reason: 'needsUv', action: 'check' }],
+    ['cli-missing', true, { state: 'install', reason: 'install', action: 'installGuide' }],
   ] as const)('%s (login checked: %s)', (state, loginChecked, lane) => {
     expect(chatLaneOf(runtimeFacts(state), loginChecked)).toEqual(lane);
   });
 
-  it('never offers a chat for an installed runtime without the app-owned guard', () => {
-    expect(chatLaneOf(runtimeFacts('ready', { isolated: false }), true)).toEqual({ state: 'none', reason: 'noInAppChat', action: null });
-    expect(chatLaneOf(runtimeFacts('login-needed', { isolated: false }), true).state).toBe('none');
-    expect(chatLaneOf(runtimeFacts('node-missing', { isolated: false }), true)).toEqual({ state: 'none', reason: 'noInAppChat', action: null });
+  it('never offers a chat for a program without a talk, whatever its state', () => {
+    for (const state of ['ready', 'login-needed', 'cli-missing', 'node-missing'] as const) {
+      expect(chatLaneOf(runtimeFacts(state, { id: 'gemini' }), true)).toEqual({ state: 'none', reason: 'noInAppChat', action: null });
+    }
   });
 
   it('points at MCP only where the row offers an MCP lane', () => {
-    expect(chatLaneOf(runtimeFacts('ready', { id: 'gemini', isolated: false }), true, false).reason).toBe('noInAppChatYet');
-    expect(pathStateOf(runtimeFacts('ready', { id: 'gemini', isolated: false }), null)).toMatchObject({
+    expect(chatLaneOf(runtimeFacts('ready', { id: 'gemini' }), true, false).reason).toBe('noInAppChatYet');
+    expect(pathStateOf(runtimeFacts('ready', { id: 'gemini' }), null)).toMatchObject({
       chat: { reason: 'noInAppChatYet' },
       mcp: { reason: 'notOffered' },
     });
   });
 
-  it('keeps Codex guarded by its session mode even when not isolated', () => {
-    expect(chatLaneOf(runtimeFacts('ready', { id: 'codex-acp', isolated: false }), true).action).toBe('chat');
-  });
-
-  it('links a sign-in guide for a runtime the app cannot sign in itself', () => {
-    expect(chatLaneOf(runtimeFacts('login-needed', { id: 'gemini' }), true).action).toBe('signInGuide');
-  });
-
-  it('offers the app install only for an installable, unguarded, missing CLI', () => {
-    expect(chatLaneOf(runtimeFacts('cli-missing', { id: 'gemini', isolated: false, installable: true }), true).action).toBe('install');
-    expect(chatLaneOf(runtimeFacts('binary-missing', { id: 'gemini', isolated: false, installable: true }), true).action).toBe('installGuide');
+  it('opens a chat with Codex as with Claude Code, and links no guide where there is none', () => {
+    expect(chatLaneOf(runtimeFacts('ready', { id: 'codex-acp' }), true).action).toBe('chat');
     expect(chatLaneOf(runtimeFacts('cli-missing', { id: 'codex-acp', website: null }), true).action).toBeNull();
-  });
-
-  it('sends Claude to the setup card, and Codex, whose sign-in stays in the terminal, to its guide', () => {
-    expect(chatLaneOf(runtimeFacts('cli-missing'), true).action).toBe('setUp');
-    expect(chatLaneOf(runtimeFacts('cli-missing', { id: 'codex-acp' }), true).action).toBe('installGuide');
-    expect(chatLaneOf(runtimeFacts('node-missing', { id: 'codex-acp' }), true).action).toBe('check');
   });
 
   it('draws a bar for an agent with no ACP entry', () => {
@@ -166,7 +145,7 @@ describe('wire', () => {
   });
 
   it('follows from both lanes in pathStateOf', () => {
-    expect(pathStateOf(runtimeFacts('ready', { isolated: false }), facts()).wire).toBe('dashed');
+    expect(pathStateOf(runtimeFacts('ready', { id: 'gemini' }), facts()).wire).toBe('dashed');
     expect(pathStateOf(runtimeFacts('cli-missing'), facts({ server: 'missing' })).wire).toBeNull();
   });
 });
@@ -220,7 +199,7 @@ describe('rows', () => {
   });
 
   it('draws a solid wire only for the agents that reach the folder now', () => {
-    expect(rows.map((row) => row.wire)).toEqual(['solid', 'solid', 'dashed', 'dashed', null, 'dashed']);
+    expect(rows.map((row) => row.wire)).toEqual(['solid', 'solid', 'dashed', 'dashed', null, null]);
     expect(rows.find((row) => row.id === 'gemini')?.chat.reason).toBe('noInAppChatYet');
   });
 

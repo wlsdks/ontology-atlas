@@ -145,7 +145,7 @@ pub(super) fn send(
     line: &str,
     deadline: Duration,
 ) -> Result<(), String> {
-    tauri::async_runtime::block_on(sessions.send_line(session_id, line.to_string(), None, deadline))
+    tauri::async_runtime::block_on(sessions.send_line(session_id, line.to_string(), deadline))
 }
 
 fn while_one_session_write_is_blocked<T, F>(action: F) -> Result<T, String>
@@ -431,11 +431,7 @@ fn blocked_send_in_one_session_does_not_block_another_session() {
 
 #[test]
 fn blocked_send_does_not_block_stop_take() {
-    let key = |sessions: Arc<AcpSessions>| {
-        let handle = sessions.handle("blocked")?;
-        Ok::<_, String>(handle.map(|handle| handle.key))
-    };
-    let result = while_one_session_write_is_blocked(key)
+    let result = while_one_session_write_is_blocked(|sessions| sessions.key("blocked"))
         .expect("stop must be able to read the process and break the blocked pipe");
     assert_eq!(result, Ok(Some(ProcessKey::fixture(11))));
 }
@@ -482,7 +478,6 @@ fn ending_a_fix_signals_every_agent_and_keeps_the_ones_that_did_not_stop() {
                     vault_root: fix.worktree.clone(),
                     fix: Some(fix.session()),
                     kept_allows: KeptAllows::None,
-                    hand: None,
                 },
                 tokio::io::sink(),
             )
@@ -522,7 +517,6 @@ fn sessions_in_windows(rows: &[(&str, u32, &str)]) -> AcpSessions {
                     vault_root: PathBuf::from("/vault"),
                     fix: None,
                     kept_allows: KeptAllows::None,
-                    hand: None,
                 },
                 tokio::io::sink(),
             )
@@ -763,7 +757,6 @@ fn a_start_that_raced_a_reload_is_registered_orphaned() {
                     vault_root: PathBuf::from("/vault"),
                     fix: None,
                     kept_allows: KeptAllows::None,
-                    hand: None,
                 },
                 tokio::io::sink(),
             )
@@ -812,7 +805,6 @@ fn a_start_whose_page_went_leaves_no_agent_and_no_session() {
             vault_root: PathBuf::from("/vault"),
             fix: None,
             kept_allows: KeptAllows::None,
-            hand: None,
         },
         tokio::io::sink(),
     );
@@ -840,7 +832,6 @@ fn an_agent_that_starts_while_the_app_quits_is_refused_and_waited_for() {
         vault_root: PathBuf::from("/vault"),
         fix: None,
         kept_allows: KeptAllows::None,
-        hand: None,
     };
     let late = sessions.insert_session("late".to_string(), session, tokio::io::sink());
     assert_eq!(late, Err("app-quits".to_string()), "nothing would end it");
@@ -1002,7 +993,6 @@ fn a_fix_session_allows_its_own_folder_and_asks_for_everything_else() {
                 vault_root: fix.worktree.clone(),
                 fix: Some(fix.session()),
                 kept_allows: KeptAllows::None,
-                hand: None,
             },
             tokio::io::sink(),
         )

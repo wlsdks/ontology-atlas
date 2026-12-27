@@ -18,6 +18,7 @@ use terminal_host::{
     Attaches, JudgesCalls, LONGEST_FIRST_MESSAGE, Mode, ModelName, RuledRun, RuledStart, RulesFor,
     Servers, Settings, Tools,
 };
+use turn_door::HandFor;
 use turn_judge::tools_open_in_a_talk;
 use uuid::Uuid;
 
@@ -31,12 +32,15 @@ use super::operations::{
     AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector,
     LeftRunning, RoundChanges, TalkMode, TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
 };
+use super::panel_hand::PanelHand;
 use super::panel_judge::{JudgeOfPanel, NotesOf};
 use super::panels::{Lines, LinesFor, RunKind};
 use super::service_tool::as_tools_are_named;
 
 /// No connector may have a name that begins so: what Atlas lets through unasked goes by the server's name.
 const OF_ATLAS: &str = "atlas-vault";
+/// Nor this one, for the same reason.
+const OF_THE_HAND: &str = crate::mac_hand::SERVER;
 
 type FindToken = dyn Fn(&str) -> Option<String> + Send + Sync;
 type FindLines = dyn Fn(&RunKind, &Path, LinesFor) -> Option<PathBuf> + Send + Sync;
@@ -46,6 +50,7 @@ type KeepsConversation = dyn Fn(&Path, &Path) -> bool + Send + Sync;
 type RunsElsewhere = dyn Fn(&SessionName) -> bool + Send + Sync;
 type FindOwnMode = dyn Fn(&Path, &Path, Option<&str>) -> Mode + Send + Sync;
 type LooksUnder = dyn Fn(ProcessKey) -> LeftRunning + Send + Sync;
+type FindServer = dyn Fn(&str, &Path) -> Option<PathBuf> + Send + Sync;
 type FindFix = dyn Fn(&str, &str) -> Result<PlaceOfFix, NoFolderOfFix> + Send + Sync;
 
 /// What only the app knows.
@@ -70,6 +75,9 @@ pub(crate) struct OfTheApp {
     pub(crate) own_mode: Box<FindOwnMode>,
     /// What an agent under the shell of its terminal started that still runs. It waits for one look.
     pub(crate) runs_under: Box<LooksUnder>,
+    pub(crate) hand: HandFor,
+    /// The file by which Claude Code would load another server of a name in a folder.
+    pub(crate) file_naming: Box<FindServer>,
 }
 
 pub(crate) fn kind_of(run: &TalkRun) -> RunKind {
@@ -273,7 +281,9 @@ pub(crate) fn check(asked: &TalkOpenInput) -> Result<(), TalkOpenFailure> {
     let mut names = BTreeSet::new();
     for one in asked.connectors.as_slice() {
         let name = as_tools_are_named(one.name.as_str());
-        let is_taken = name.is_empty() || name.starts_with(&as_tools_are_named(OF_ATLAS));
+        let is_taken = name.is_empty()
+            || name.starts_with(&as_tools_are_named(OF_ATLAS))
+            || name == as_tools_are_named(OF_THE_HAND);
         if is_taken || !names.insert(name) {
             return Err(TalkOpenFailure::ConnectorNameTaken);
         }
@@ -365,7 +375,12 @@ pub(crate) fn prepare(
         None
     });
     let receipts_file = receipts.as_ref().map(ReceiptsFile::path);
-    let servers = app.servers(asked, name_of_atlas_server, receipts_file)?;
+    let mut servers = app.servers(asked, name_of_atlas_server, receipts_file)?;
+    let hand = PanelHand::of(app, asked, place, of.conversation);
+    let hand = hand.map(|(hand, entry)| {
+        servers.insert(OF_THE_HAND.to_owned(), entry);
+        hand
+    });
     let atlas_server = match asked.atlas_server {
         AtlasServerFor::Nobody {} => None,
         AtlasServerFor::TheFolder { .. } => Some(name_of_atlas_server.to_owned()),
@@ -383,6 +398,7 @@ pub(crate) fn prepare(
         connected_code(asked).as_deref(),
         atlas_server.as_deref(),
         NotesOf::of(asked, of.conversation, receipts),
+        hand,
     );
     Ok(RuledRun {
         program: asked.program.kept().talks(),
@@ -414,6 +430,7 @@ pub(crate) fn prepare(
         atlas_server,
         limit: limit_of(asked, asked.limit),
         message_id: of.id,
+        written_by: asked.hand_for,
         limit_of_talk: limit_of(asked, asked.limit_of_talk),
         judge: judge.map(|judge| Arc::new(judge) as Arc<dyn JudgesCalls>),
     })

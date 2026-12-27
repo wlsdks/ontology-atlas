@@ -4,15 +4,9 @@ const mocks = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn(() => false) }
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke, isTauri: mocks.isTauri }));
 
-const at = vi.hoisted(() => ({ isInTerminal: false, isCodexInTerminal: false }));
-vi.mock('@/shared/config/agent/claude-in-terminal', () => ({ get IS_CLAUDE_IN_TERMINAL() { return at.isInTerminal; } }));
-vi.mock('@/shared/config/agent/codex-in-terminal', () => ({ get IS_CODEX_IN_TERMINAL() { return at.isCodexInTerminal; } }));
-
 afterEach(() => {
   mocks.invoke.mockReset();
   mocks.isTauri.mockReturnValue(false);
-  at.isInTerminal = false;
-  at.isCodexInTerminal = false;
 });
 
 describe('runtime login checks are shared between screens', () => {
@@ -21,15 +15,13 @@ describe('runtime login checks are shared between screens', () => {
     mocks.isTauri.mockReturnValue(true);
     return import('./tauri-acp');
   }
-  it.each([[false, 'Claude Agent'], [true, 'Claude Code']])('names what runs, in a terminal: %s', async (isInTerminal, name) => {
-    at.isInTerminal = isInTerminal;
+  it('names the program that runs, whatever the registry calls it', async () => {
     const { detectAcpRuntimes } = await freshBridge();
     mocks.invoke.mockResolvedValue([{ id: 'claude-acp', label: 'Claude Agent', state: 'ready' }, { id: 'codex-acp', label: 'Codex', state: 'ready' }]);
-    for (const probeLogin of [false, true]) expect((await detectAcpRuntimes({ probeLogin }))?.map(({ label }) => label)).toEqual([name, 'Codex']);
+    for (const probeLogin of [false, true]) expect((await detectAcpRuntimes({ probeLogin }))?.map(({ label }) => label)).toEqual(['Claude Code', 'Codex']);
   });
 
-  it('takes the sign-in of the person\'s own Claude Code in a terminal, whatever the adapter\'s says', async () => {
-    at.isInTerminal = true;
+  it('takes the sign-in of the person\'s own Claude Code in a terminal, whatever the list says', async () => {
     const { detectAcpRuntimes } = await freshBridge();
     mocks.invoke.mockImplementation(async (command: string) => (command === 'agent_sign_in'
       ? { is: 'program', path: '/home/sam/.local/bin/claude', version: '2.1.358', signIn: { is: 'signedIn', address: null }, before: null, sameAs: null }
@@ -41,16 +33,11 @@ describe('runtime login checks are shared between screens', () => {
 
   const signedOut = { is: 'program', path: null, version: null, signIn: { is: 'signedOut' }, before: null, sameAs: null };
   const signedIn = { ...signedOut, signIn: { is: 'signedIn', address: null } };
-  it.each<[string, boolean, string, () => unknown, string]>([
-    ['signed out over the adapter that calls it ready', false, 'ready', () => signedOut, 'login-needed'],
-    ['signed out over the adapter that could not tell', false, 'login-unknown', () => signedOut, 'login-needed'],
-    ['the adapter that found no Node.js, which no sign-in brings', false, 'node-missing', () => signedOut, 'node-missing'],
-    ['the adapter where the shell did not answer', false, 'ready', () => ({ is: 'noShell' }), 'ready'],
-    ['the adapter where the question failed', false, 'ready', () => { throw new Error('no answer'); }, 'ready'],
-    ['the adapter that is signed out itself', false, 'login-needed', () => signedIn, 'login-needed'],
-    ['the terminal alone, where Codex runs in it', true, 'node-missing', () => signedIn, 'ready'],
-  ])('takes for Codex %s', async (_, isInTerminal, found, told, state) => {
-    at.isCodexInTerminal = isInTerminal;
+  it.each<[string, string, () => unknown, string]>([
+    ['is signed out there, where the list calls it ready', 'ready', () => signedOut, 'login-needed'],
+    ['is signed in there, where the list found no Node.js', 'node-missing', () => signedIn, 'ready'],
+    ['answered nothing', 'ready', () => null, 'login-unknown'],
+  ])('takes the sign-in of Codex in a terminal: it %s', async (_, found, told, state) => {
     const { detectAcpRuntimes } = await freshBridge();
     mocks.invoke.mockImplementation(async (command: string) => (command === 'agent_sign_in' ? told() : [{ id: 'codex-acp', label: 'Codex', state: found, cliPath: '/bin/codex' }]));
     expect((await detectAcpRuntimes({ probeLogin: true }))?.map((runtime) => runtime.state)).toEqual([state]);

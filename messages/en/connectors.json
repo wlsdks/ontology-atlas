@@ -1,8 +1,8 @@
 {
   "title": "MCP servers",
   "transfer": "Data flows directly between the coding agent and the MCP server; Atlas is not in the middle and its transfer log does not record it.",
-  "authority": "A token that can write lets the agent change that service's data; every call still stops at a permission request first.",
-  "runtimeNarrowing": "Added MCP servers reach only Claude sessions started in Atlas. A Codex session gets just the ontology folder’s own server, because Atlas has not confirmed that Codex asks you before it uses another server’s tool.",
+  "authority": "A token that can write lets the agent change that service's data. Whether a call asks you first is up to your own settings of the agent.",
+  "runtimeNarrowing": "MCP servers you add here reach Claude chats in Atlas only. A Codex chat gets this folder’s own server and the ones in your Codex settings.",
   "runtimeAgentsLink": "See agents",
   "none": "No MCP servers added yet.",
   "noFolderTitle": "Open your folder first",

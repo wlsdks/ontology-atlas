@@ -397,3 +397,33 @@ fn closing_the_door_lets_the_agent_go_ends_the_turn_and_leaves_no_folder() {
     assert_eq!(opened.heard.recv(), Ok(Heard::Over(turn.id)));
     assert!(opened.heard.recv().is_err());
 }
+
+#[test]
+fn a_turn_is_narrowed_in_the_middle_of_a_call_that_goes_on_and_never_widened() {
+    let opened = Opened::of_this_test();
+    opened.door.narrows(Reach::Look);
+    let turn = opened.begins(Reach::Act);
+    let mut agent = Agent::connect(opened.door.socket());
+    agent.calls(1, "held");
+    assert_eq!(
+        opened.hears(),
+        Heard::Call(turn.id, Reach::Act, "held".into())
+    );
+    opened.door.narrows(Reach::ActOnceAllowed);
+    agent.calls(2, "quick");
+    let refused = agent.reads();
+    assert_eq!(
+        (&refused["id"], &refused["result"]["isError"]),
+        (&json!(2), &json!(true))
+    );
+    opened.door.narrows(Reach::Look);
+    opened.door.narrows(Reach::Act);
+    agent.calls(3, "quick");
+    assert_eq!(
+        opened.hears(),
+        Heard::Call(turn.id, Reach::Look, "quick".into())
+    );
+    assert_eq!(agent.reads()["id"], 3);
+    opened.let_go.cancel();
+    assert_eq!(agent.reads()["id"], 1, "it was not given up");
+}

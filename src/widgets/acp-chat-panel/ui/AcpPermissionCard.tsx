@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { commandShownOf, permissionScope, permissionShapeOf, proposedEditOf, spelledOut, titleIsCommand, undrawnArgumentsOf } from '@/features/acp-session';
+import { commandShownOf, permissionShapeOf, proposedEditOf, spelledOut, titleIsCommand, undrawnArgumentsOf } from '@/features/acp-session';
 import {
   fieldNameKey,
   ontologyChangeHeadline,
@@ -11,15 +11,12 @@ import { buildOntologyChangeSet, useRelationVocabulary, type OntologyChangeSet }
 
 import { cn } from '@/shared/lib/cn';
 import { PlanText } from '@/shared/ui/chat-markdown/plan-text';
-import { useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import type { PendingPermission } from '@/features/acp-session';
 import type { TaskMeaningReviewController } from '../model/use-task-meaning-review';
-import type { WriteCheck } from './chat-panel/chat-panel-props';
 import { PermissionChange } from './chat-panel/permission/PermissionChange';
 import { PermissionArguments, PermissionCommand } from './chat-panel/permission/PermissionCommand';
 import { PermissionDecisions } from './chat-panel/permission/PermissionDecisions';
 import { PermissionHeader } from './chat-panel/permission/PermissionHeader';
-import { PermissionWriteVerdict } from './chat-panel/permission/PermissionWriteVerdict';
 import { isAllowOnceDisabled, meaningAuthority } from './chat-panel/permission/allow-once-gate';
 import {
   allowEffect as allowEffectOf,
@@ -39,14 +36,11 @@ export function AcpPermissionCard({
   activeItemIndex,
   onActiveItemChange,
   vaultPath,
-  writeCheck = null,
   taskReview,
   onRequestCorrection,
   onDefer,
 }: {
   pending: PendingPermission;
-  /** The check of the wiki page this write would leave; null where no check will come. */
-  writeCheck?: WriteCheck | null;
   taskReview?: TaskMeaningReviewController;
   onRequestCorrection?: () => void;
   onDefer?: () => void;
@@ -58,7 +52,6 @@ export function AcpPermissionCard({
   const t = useTranslations('acpChat.permission');
   const tChange = useTranslations('ontologyChangeReview');
   const relationName = useRelationVocabulary();
-  const asksEveryWrite = useAskBeforeEveryWrite();
   const tTalk = useTranslations('acpChat.talk');
   const { request, resolve } = pending;
   const plan = request.onlyPerson === 'plan' && typeof request.rawInput.plan === 'string' ? request.rawInput.plan : null;
@@ -92,12 +85,9 @@ export function AcpPermissionCard({
   const sent = ontologyWrite || plan !== null || commandShown ? [] : undrawnArgumentsOf(request, isEditDrawn);
   const titleSaysMore = request.title !== null && !(commandShown && titleIsCommand(request.title, request));
   const shownTitle = commandShown && request.title !== null ? spelledOut(request.title) : request.title;
-  const scope = permissionScope(request.options);
 
   const allowOnce = request.options.find((o) => o.kind === 'allow_once');
   const rejectOnce = request.options.find((o) => o.kind === 'reject_once');
-  // A lasting allow would answer the next write too, which is to ask.
-  const allowAlways = asksEveryWrite ? undefined : request.options.find((o) => o.kind === 'allow_always');
   const activeReviewItem = changeSet?.items[activeItemIndex ?? 0] ?? changeSet?.items[0] ?? null;
   const summary = summarizeProposal(activeReviewItem, { relation: relationName, relationNotes: tChange('fieldName.relation_notes') });
   const coverageLine = summary.coverage === 'incomplete'
@@ -120,13 +110,11 @@ export function AcpPermissionCard({
     if (!cameWhileWriting) titleRef.current?.focus({ preventScroll: true });
   }, [cameWhileWriting]);
 
-  const pageChecking = writeCheck?.state === 'checking';
   const allowDisabled = isAllowOnceDisabled({
     hasAllowOnceOption: Boolean(allowOnce),
     acceptingMeaning: review.acceptingMeaning,
     reviewStatus: taskReview?.status,
     executionBlocked: taskReview?.executionBlocked,
-    pageChecking,
   });
   const answeredMessageKey = answeredKey({ answered, failed, targetName, ontologyWrite });
   const answeredText = answeredMessageKey === null ? '' : t(answeredMessageKey, { name: targetName ?? '' });
@@ -274,15 +262,6 @@ export function AcpPermissionCard({
                   </p>
                 ) : null}
                 {commandShown ? <PermissionCommand command={commandShown} request={request} /> : null}
-                {ontologyWrite || targetPaths.length > 0 ? null : request.alsoNamedPaths?.map((path) => (
-                  <p
-                    key={path}
-                    data-testid="acp-permission-path"
-                    className="break-all font-mono text-label leading-label text-[color:var(--color-text-primary)]"
-                  >
-                    {spelledOut(path)}
-                  </p>
-                ))}
                 <PermissionArguments shown={sent} />
                 {intent === 'edit' && edit && !unstatedFiles ? <PermissionChange edit={edit} namedAbove={targetPaths.length === 1 ? targetPaths[0]! : null} /> : null}
               </div>
@@ -301,23 +280,6 @@ export function AcpPermissionCard({
               </p>
             ) : null}
 
-            {pending.removals ? (
-              <div data-testid="acp-permission-removals" className="grid gap-1 rounded-chip bg-[color:var(--color-overlay-1)] px-3 py-2.5">
-                <p className="text-label leading-label text-[color:var(--color-text-primary)]">
-                  {t('removals.title', { count: pending.removals.slugs.length })}
-                </p>
-                <p className="text-label leading-label text-[color:var(--color-text-secondary)]">{t('removals.body')}</p>
-                <ul className="grid list-none gap-0.5">
-                  {pending.removals.slugs.map((slug) => (
-                    <li key={slug} data-testid="acp-permission-removal" className="break-all font-mono text-label leading-label text-[color:var(--color-text-primary)]">
-                      {slug}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-
-            {writeCheck ? <PermissionWriteVerdict check={writeCheck} /> : null}
             {pending.isOutsidePlace ? (
               <p data-testid="acp-permission-outside-place" className="text-label leading-label text-[color:var(--color-text-secondary)]">{tTalk('outsidePlace')}</p>
             ) : null}
@@ -346,13 +308,8 @@ export function AcpPermissionCard({
           allowDisabled={allowDisabled}
           allowOnce={allowOnce}
           rejectOnce={rejectOnce}
-          allowAlways={allowAlways}
-          allowAlwaysDisabled={pageChecking}
           offer={pending.offer}
-          allowRestOfTurn={pending.removals?.allowRest}
-          ontologyWrite={ontologyWrite}
           words={plan === null ? undefined : { allow: tTalk('plan.go'), reject: tTalk('plan.keep') }}
-          scope={scope}
           resolve={resolve}
         />
       </section>

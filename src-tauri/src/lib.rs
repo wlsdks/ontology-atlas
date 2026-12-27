@@ -114,7 +114,7 @@ use app_shell::deep_link::follow_deep_links;
 use app_shell::open_file_limit::raise_open_file_limit;
 use app_shell::title_bar::place_main_window_buttons;
 #[cfg(target_os = "macos")]
-use app_shell::tray::install_native_tray;
+use app_shell::tray::{ActsAlone, install_native_tray};
 use app_shell::webview_verify::{
     WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage,
     map_entry_diagnostic, write_verify_line,
@@ -260,6 +260,14 @@ fn what_panels_ask_of<R: tauri::Runtime>(
                 }
             }
         }),
+        hand: Arc::new({
+            let app = app.clone();
+            move || app.try_state::<turn_door::HandFor>()?()
+        }),
+        file_naming: Box::new(|name, folder| {
+            let own = home::home_folder().map(|home| home.join(".claude.json"));
+            connectors::same_name::file_naming(name, folder, own.as_deref())
+        }),
     }
 }
 
@@ -274,6 +282,16 @@ fn talks_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> compositions::task_
     );
     app.manage(talks.clone());
     talks
+}
+
+#[cfg(target_os = "macos")]
+fn cleared_alone(app: &tauri::AppHandle) -> Option<app_shell::tray::Cleared> {
+    const GIGABYTE: u64 = 1_000_000_000;
+    let last = work_status::build_output::BuildOutput::of(app).cleared_alone()?;
+    Some(app_shell::tray::Cleared {
+        gigabytes: last.gained_bytes.get() / GIGABYTE,
+        ended_at: last.ended_at,
+    })
 }
 
 /// What the agents of started tasks ask, as the menu bar takes it, and the panel's own way to answer.
@@ -613,12 +631,12 @@ impl HeldChats for HeldWhereverTheyRun<'_> {
     reason = "kept whole until the function-size follow-up splits it"
 )]
 pub fn run() {
+    #[cfg(target_os = "macos")]
+    raise_open_file_limit();
     // Before any line is logged: a socket Atlas was handed would otherwise take its first log line,
     // which makes the kernel name Atlas the socket's last user.
     #[cfg(target_os = "macos")]
     machine_calls::macos::inherited::replace_inherited_sockets();
-    #[cfg(target_os = "macos")]
-    raise_open_file_limit();
     install_panic_logger(open_vault::withholds_message);
     refuse_a_store_in_memory();
     vault::launch::refuse_grants_nobody_gave();
@@ -849,6 +867,8 @@ pub fn run() {
                 find_repo_root(folder).ok().flatten()
             });
             work_status::build_output::watch_from_now_on(app.handle());
+            #[cfg(target_os = "macos")]
+            app.manage(ActsAlone(cleared_alone));
             if let Some(store) = app_data {
                 let accounts = agent_accounts::Accounts::of_the_app();
                 accounts.keep_in(&store.join("agent-accounts"));

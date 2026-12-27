@@ -1,0 +1,160 @@
+//! The hand of a panel's run: whether the agent gets it, and what its door hears of the turns and of the
+//! calls that the person lets go.
+
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use agent_talk::{TurnLimit, WhyHeldBack};
+use machine_calls::process_key::ProcessKey;
+use serde_json::Value;
+use terminal_host::{CallLetGo, CallToJudge, Goes, OfATurn};
+use turn_door::{AllowedCall, ConversationKey, OpenDoor, Road, ToolCall, Turn};
+use turn_judge::ServerFrom;
+use uuid::Uuid;
+
+use super::operations::{TalkOpenInput, TalkProgram, TalkRun};
+use super::panel_run::{OfTheApp, PlaceOfRun};
+use crate::mac_hand::SERVER;
+
+/// The tool that reads what an app shows. Every other one acts.
+const LOOK: &str = "look";
+
+/// The hand of one run, for as long as its agent runs.
+pub(super) struct PanelHand {
+    of: ConversationKey,
+    now: Mutex<Now>,
+}
+
+struct Now {
+    /// `None` once the agent ended.
+    door: Option<OpenDoor>,
+    /// What the open turn is held to.
+    turn: Option<TurnLimit>,
+}
+
+impl PanelHand {
+    /// With the entry that the agent is started with. `None` as well where another server has its name: the
+    /// person could not tell the two apart.
+    pub(super) fn of(
+        app: &OfTheApp,
+        asked: &TalkOpenInput,
+        place: &PlaceOfRun,
+        conversation: Uuid,
+    ) -> Option<(Self, Value)> {
+        let is_a_talk_of_claude_code = asked.program == TalkProgram::ClaudeCode
+            && matches!(asked.run, TalkRun::InTheFolder {});
+        if !asked.may_have_hand || !is_a_talk_of_claude_code {
+            return None;
+        }
+        let hand = (app.hand)()?;
+        if let Some(file) = (app.file_naming)(hand.name, place.folder()) {
+            log::warn!(
+                "no hand for this conversation: {} names a server {}, or cannot be read",
+                file.display(),
+                hand.name
+            );
+            return None;
+        }
+        let of = ConversationKey {
+            road: Road::Chat,
+            id: conversation,
+        };
+        let now = Mutex::new(Now {
+            door: Some(hand.door),
+            turn: None,
+        });
+        Some((Self { of, now }, hand.entry))
+    }
+
+    fn now(&self) -> MutexGuard<'_, Now> {
+        self.now.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(super) fn belongs_to(&self, agent: ProcessKey) {
+        if let Some(door) = &self.now().door {
+            door.belongs_to(agent);
+        }
+    }
+
+    pub(super) fn hears_of_a_turn(&self, what: OfATurn) {
+        let mut now = self.now();
+        now.turn = match what {
+            OfATurn::Begins { limit, .. } => Some(limit),
+            OfATurn::IsHeldTo(limit) => now.turn.map(|held| held.max(limit)),
+            OfATurn::IsOver | OfATurn::TheRunEnded => None,
+        };
+        let Some(door) = &now.door else {
+            return;
+        };
+        match what {
+            OfATurn::Begins { by, limit } => door.turn_begins(Turn {
+                of: self.of,
+                id: Uuid::new_v4(),
+                by: by.into(),
+                may: limit.into(),
+            }),
+            OfATurn::IsHeldTo(limit) => door.narrows(limit.into()),
+            OfATurn::IsOver => door.turn_over(),
+            // Closed, it ends its turn.
+            OfATurn::TheRunEnded => now.door = None,
+        }
+    }
+
+    /// Before the agent hears of it, so the allow is at the door before the call.
+    pub(super) fn is_let_go(&self, call: &CallLetGo) {
+        if let Some(tool) = tool_of(&call.tool) {
+            self.lets_in(&call.id, tool, &call.input);
+        }
+    }
+
+    fn lets_in(&self, id: &str, tool: &str, input: &serde_json::Map<String, Value>) {
+        if let Some(door) = &self.now().door {
+            door.allow_once(AllowedCall {
+                id: id.to_owned(),
+                call: ToolCall {
+                    name: tool.to_owned(),
+                    arguments: Value::Object(input.clone()),
+                },
+            });
+        }
+    }
+
+    /// `None` for a call of any other server. The hand asks the person for each app itself, so where no limit
+    /// holds the agent does not ask beside that.
+    pub(super) fn goes(
+        &self,
+        call: &CallToJudge<'_>,
+        server_from: ServerFrom,
+        limit: TurnLimit,
+    ) -> Option<Goes> {
+        let tool = tool_of(call.tool)?;
+        if server_from != ServerFrom::TheRun {
+            return Some(Goes::No(WhyHeldBack::NotOfAtlas));
+        }
+        // The turn may be held to more by now, or be held on to more than what comes next.
+        let turn = self.now().turn;
+        let limit = turn.map_or(limit, |held| held.max(limit));
+        if tool == LOOK {
+            if turn == Some(TurnLimit::AsksEachWrite) {
+                self.lets_in(call.id, tool, call.input);
+            }
+            return Some(Goes::Unasked);
+        }
+        Some(match limit {
+            TurnLimit::ReadsOnly => Goes::No(WhyHeldBack::ReadsOnly),
+            TurnLimit::AsksEachWrite => Goes::OnlyAsked,
+            // It changes nothing while it plans, and holds itself to that.
+            TurnLimit::Follows if call.mode == Some("plan") => Goes::AsTheProgramFinds,
+            TurnLimit::Follows => Goes::Unasked,
+        })
+    }
+}
+
+/// The tool of the hand that a name of Claude Code's is of.
+fn tool_of(named: &str) -> Option<&str> {
+    let of_a_server = named.strip_prefix("mcp__")?;
+    of_a_server.strip_prefix(SERVER)?.strip_prefix("__")
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[path = "panel_hand_tests.rs"]
+mod tests;

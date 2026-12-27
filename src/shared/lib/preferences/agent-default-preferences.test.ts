@@ -11,7 +11,6 @@ import {
   resetAgentDefaults,
   usableDefault,
   useAgentDefaults,
-  writeAutomationsRuntimeDefault,
   writeConversationModelDefault,
   writeConversationRuntimeDefault,
 } from "./agent-default-preferences";
@@ -27,10 +26,8 @@ describe("the app-wide agent defaults", () => {
   it("stores each choice under one key and reads it back", () => {
     writeConversationRuntimeDefault("codex-acp");
     writeConversationModelDefault("gpt-large");
-    writeAutomationsRuntimeDefault("claude-acp");
     expect(readAgentDefaults()).toEqual({
       conversation: { runtime: "codex-acp", model: "gpt-large" },
-      automations: { runtime: "claude-acp" },
     });
     expect(JSON.parse(window.localStorage.getItem(AGENT_DEFAULTS_KEY) ?? "null")).toEqual(readAgentDefaults());
   });
@@ -44,7 +41,6 @@ describe("the app-wide agent defaults", () => {
 
   it("resets to automatic and leaves the key empty", () => {
     writeConversationRuntimeDefault("codex-acp");
-    writeAutomationsRuntimeDefault("codex-acp");
     resetAgentDefaults();
     expect(readAgentDefaults()).toEqual(DEFAULT_AGENT_DEFAULTS);
     expect(window.localStorage.getItem(AGENT_DEFAULTS_KEY)).toBeNull();
@@ -58,7 +54,6 @@ describe("the app-wide agent defaults", () => {
     window.localStorage.setItem(AGENT_DEFAULTS_KEY, '{"conversation":{"model":"stray"},"automations":{"runtime":"codex-acp"}}');
     expect(readAgentDefaults()).toEqual({
       conversation: { runtime: AUTOMATIC, model: AUTOMATIC },
-      automations: { runtime: "codex-acp" },
     });
   });
 

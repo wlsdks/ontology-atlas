@@ -5,12 +5,15 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_talk::program::ToolCall;
-use agent_talk::{RunsOn, TurnLimit, WhyHeldBack, WhyNoUndo, WriteNote};
+use agent_talk::{RunsOn, TurnLimit, WhyHeldBack, WhyNoUndo, WriteNote, WrittenBy};
+use machine_calls::process_key::ProcessKey;
 use serde_json::{Map, Value};
 
 /// A call as the agent tells of it before it runs.
 #[derive(Clone, Copy)]
 pub struct CallToJudge<'a> {
+    /// By which the agent names it to the tool as well.
+    pub id: &'a str,
     pub tool: &'a str,
     pub input: &'a Map<String, Value>,
     /// Where the server of the tool was set up, in the program's own word.
@@ -102,9 +105,41 @@ pub trait JudgesCalls: Send + Sync {
 
     /// `None` for a run whose changes are not kept here.
     fn keeps_turns(&self) -> Option<Box<dyn KeepsTurns>>;
+
+    /// The agent of the run is this process. Never told where that cannot be found.
+    fn runs_as(&self, _agent: ProcessKey) {}
+
+    /// In the order it happens, and before a call that comes later is judged. Whoever hears every terminal
+    /// waits for it.
+    fn hears_of_a_turn(&self, _what: OfATurn) {}
+
+    /// The person lets this call go. The agent is told only after this returns.
+    fn is_let_go(&self, _call: &CallLetGo) {}
 }
 
-/// Told in order. No call of it is made while another runs.
+/// The turns of messages that say [who wrote them](crate::OwnMessage::written_by). What is typed in the
+/// terminal and what the agent begins by itself has none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OfATurn {
+    /// Any before it is over.
+    Begins {
+        by: WrittenBy,
+        limit: TurnLimit,
+    },
+    /// The open one is held to more from here on.
+    IsHeldTo(TurnLimit),
+    IsOver,
+    /// Its agent or its terminal ended, and no turn begins any more.
+    TheRunEnded,
+}
+
+/// A call of a server that was handed to the run alone.
+pub struct CallLetGo {
+    pub id: String,
+    pub tool: String,
+    pub input: Map<String, Value>,
+}
+
 /// As the program tells it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CallEnd {
@@ -113,6 +148,7 @@ pub enum CallEnd {
     FailedOrStopped,
 }
 
+/// Told in order. No call of it is made while another runs.
 pub trait KeepsTurns: Send {
     /// Before anything is written. The name the undo of the turn has. `still_running` are the calls of
     /// helpers that began in the turn before, and `left_running` says whether it left a program behind.

@@ -24,8 +24,8 @@ to it.
 
 ## Jobs
 
-- **App:** the vault's home. A person reads and judges the map, connects in-app
-  ACP agents and external MCP agents, and reviews their work. It is the only
+- **App:** the vault's home. A person reads and judges the map, talks with Claude Code and Codex in
+  terminals of the app, connects external MCP agents, and reviews their work. It is the only
   place a folder is opened.
 - **Website:** introduces Atlas and hands over the app: the gateway (`/` and
   `/download`), the guide and the changelog. It draws no map of its own, opens,
@@ -61,12 +61,12 @@ fork.
 | Jev evidence check (experimental) | `src/shared/lib/llm-connection/tauri-jev.ts`, `src-tauri/crates/vault-agent/src/jev.rs` | sits on the models tab |
 | LLM call | `src/shared/lib/llm-connection/tauri-agent-turn.ts`, `src-tauri/crates/vault-agent/src/llm/agent_turn/` | the user's own key or local model, opt-in, each send in the local audit log; Rust runs the agent's turn and Compile's, composing each request and writing its line before the send, and the key never leaves Rust; no chat command takes a composed body or a scope from the WebView |
 | Agent setup | `src/shared/lib/desktop-shell/tauri-bundled-mcp-server.ts` | writes the absolute path of the bundled server into the agent's config |
-| ACP runtime | `src/shared/lib/agent-chat/{tauri-acp,tauri-acp-session}.ts`, `src-tauri/crates/{agent-setup/src,agent-hosting/src/acp}/` | launches the agent program; an externally launched agent can still attach |
+| Agent programs | `src/shared/lib/agent-chat/tauri-acp.ts`, `src-tauri/crates/agent-setup/src/` | finds and installs them; a chat is a talk over a terminal |
 | Connector discovery | `src/shared/lib/connectors/tauri-connectors.ts`, `src-tauri/crates/agent-setup/src/connectors.rs` | reads the person's agent config files (first exception below); adding one by hand also works and the list lives in the vault |
 | Save a file | `src/shared/lib/desktop-shell/tauri-save-text-file.ts`, `src-tauri/src/app_shell/save_text_file.rs` | writes an exported text where the person says in the save panel; the window saves no file a link points at (nineteenth exception below) |
 | Install link | `src/shared/lib/navigation/tauri-install-link.ts`, `src-tauri/src/app_shell/deep_link.rs` | takes the form address of a pressed `ontology-atlas://mcp?install=…` link, which Rust keeps until the page asks, and that of a row pressed in the menu bar's panel |
 | Opening at login | `src/shared/lib/opens-with-mac/tauri-opens-with-mac.ts`, `src-tauri/src/app_shell/opens_with_mac.rs`, `src-tauri/src/compositions/opens_with_mac/` | macOS alone: enters Atlas in the system's list of what opens at login, once by itself and else on a press (twenty-fifth exception) |
-| Connector secrets | `src/shared/lib/connectors/tauri-connector-secrets.ts`, `src-tauri/crates/agent-setup/src/connectors/secrets.rs` | Rust resolves the token into the outgoing ACP line, so the WebView never holds it |
+| Connector secrets | `src/shared/lib/connectors/tauri-connector-secrets.ts`, `src-tauri/crates/agent-setup/src/connectors/secrets.rs` | Rust hands the token to the program it starts, so the WebView never holds it |
 | Connector runtimes | `src/shared/lib/connectors/tauri-connector-runtimes.ts`, `resolve_connector_runtimes` in `src-tauri/crates/agent-setup/src/connectors/runtimes.rs` | typed absolute path of a fixed allow-list of runtimes |
 | Folder watch | `watch_folder` in `src-tauri/crates/granted-vault/src/watch.rs` (from `open_vault_start` and `start_vault_watch`), `src-tauri/crates/vault-screens/src/open_vault/changes.rs`, `TauriVaultWatchBridge.tsx` | the OS watcher (on Linux one watch for each folder the app reads, `watch/read_folders.rs`) hands changed paths to the folder Rust holds, inside the app, which sends the page only the changed rows; a batch past 10,000 paths or with dropped events comes as `reset` and the folder again; `vault-changed` still reaches the page; every 60 s and on focus (`SAFETY_POLL`) the page has Rust compare each file with the version it holds (`open_vault_check`) and send what the watcher missed |
 | Git history moved | `src-tauri/crates/vault-screens/src/open_vault/history_stamp.rs`, `TauriVaultHistoryBridge.tsx` | every 1.5 s while visible, the time and size of `HEAD`, `logs/HEAD`, `MERGE_HEAD` and `reftable/tables.list` in each checkout the notes are read against; none is opened; a change has Git looked at again |
@@ -158,7 +158,3 @@ The one installation `forbidden.md` allows. All four conditions must hold: the
 user initiates it, sees the exact command first, it installs into an app-owned
 location, and the version is pinned. Downloading a Node runtime was approved in
 decision (89); any other runtime family needs a new record.
-The pinned npx adapter a conversation start fetches into npx's own cache is not
-such an install: it is the session launch's own download moved ahead of the
-session, for chat-eligible runtimes only
-(`docs/records/decisions/2026-11-24-acp-adapter-download-app-owned-d4b27660-5946-4463-a9d1-71f4f65a17da.md`).

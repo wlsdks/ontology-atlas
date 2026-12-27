@@ -1,59 +1,44 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { createInterface } from "node:readline";
 
 import { spawnWithInput } from "../lib/spawn-with-input.mjs";
-import { handSteps, installStandInClaude, standInClaude } from "./stand-in-claude.mjs";
+import { drawn, handSteps, installStandInClaude, readCall, readKeys, standInClaude } from "./stand-in-claude.mjs";
 
-const ENTRY = { name: "atlas-hand", command: "/atlas/server", args: ["--relay", "/tmp/door"], env: [] };
 const RECORD = "atlas-record: 7f";
+const answerOf = (text, isError = false) => ({ content: [{ type: "text", text }], text, isError });
 
 /** Lets every step that waits on nothing but promises go on. */
 const settled = () => new Promise((resolve) => { setImmediate(() => setImmediate(resolve)); });
 
-function played({ lent = ["look", "press"], answers = () => ({ text: `looked\n${RECORD}`, isError: false }), servers = [ENTRY] } = {}) {
-  const said = [];
-  const kept = {};
-  const joined = [];
+/** The stand-in over an Atlas that `decides` before a call and `answers` where it asks. */
+function played({ lent = ["look", "press"], came = () => answerOf(`looked\n${RECORD}`), decides = () => "allow", answers = () => null, hasServer = true, mode } = {}) {
+  const heard = [];
   const calls = [];
   const givenUp = [];
-  const hear = standInClaude({
-    say: (message) => said.push(message),
-    chats: { all: () => kept, change: (id, change) => void (kept[id] = change(kept[id] ?? { said: [] })) },
-    write: () => {},
-    later: () => {},
-    join: (entry) => {
-      joined.push(entry);
-      return {
-        tools: async () => lent,
-        call: (tool, given, number) => {
-          calls.push({ tool, given, number });
-          return { answer: Promise.resolve(answers(tool, given)), giveUp: () => givenUp.push(number) };
-        },
-        end: () => joined.push("ended"),
-      };
+  const server = {
+    tools: async () => lent,
+    call: (tool, given, id) => {
+      calls.push({ tool, given, id });
+      return { answer: Promise.resolve(came(tool)), giveUp: () => givenUp.push(id) };
     },
-  });
-  const answerTo = (id) => said.find((message) => message.id === id && message.result)?.result;
-  hear({ id: 1, method: "session/new", params: { cwd: "/work", mcpServers: servers } });
-  const { sessionId } = answerTo(1);
-  const mode = (modeId) => hear({ id: 50, method: "session/set_mode", params: { sessionId, modeId } });
-  const ask = async (id, text) => {
-    hear({ id, method: "session/prompt", params: { sessionId, prompt: [{ type: "text", text }] } });
+  };
+  const hook = async (name, report) => {
+    heard.push({ name, ...report });
+    if (name === "PreToolUse") return { hookSpecificOutput: { permissionDecision: decides(report) } };
+    const behavior = name === "PermissionRequest" ? answers() : null;
+    return behavior && { hookSpecificOutput: { decision: { behavior } } };
+  };
+  const claude = standInClaude({ hook, show: () => {}, server: hasServer ? server : null, mode, waits: () => new Promise(() => {}) });
+  const says = async (text) => {
+    void claude.takes(text);
     await settled();
   };
-  const cards = () => said.filter(({ method }) => method === "session/request_permission");
-  const allow = async (optionId = "allow-once") => {
-    hear({ id: cards().at(-1).id, result: { outcome: { outcome: "selected", optionId } } });
-    await settled();
-  };
-  const updates = () => said.filter(({ method }) => method === "session/update").map(({ params }) => params.update);
-  return { said, joined, calls, givenUp, hear, answerTo, sessionId, mode, ask, cards, allow, updates };
+  const told = () => heard.map(({ name }) => name);
+  return { claude, heard, calls, givenUp, says, told };
 }
 
 test("the words of a request say what is done with which app", () => {
@@ -67,119 +52,123 @@ test("the words of a request say what is done with which app", () => {
   assert.equal(handSteps("by hand, SLOW"), null);
 });
 
-test("each call has one number in its card, at the door and in what is told of it", async () => {
-  const { calls, answerTo, sessionId, ask, cards, allow, updates } = played();
-  assert.match(sessionId, /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
-  await ask(2, "HAND Notes ONLY LOOK");
-  const { toolCall, options } = cards()[0].params;
-  assert.deepEqual([toolCall.name, toolCall.title, toolCall.rawInput], ["mcp__atlas-hand__look", "atlas-hand: look", { app: "Notes" }]);
-  assert.deepEqual(options.map(({ kind }) => kind), ["allow_once", "allow_always", "reject_once"]);
-  assert.deepEqual(calls, []);
-  await allow();
-  assert.deepEqual(calls, [{ tool: "look", given: { app: "Notes" }, number: toolCall.toolCallId }]);
-  const told = updates().filter(({ toolCallId }) => toolCallId === toolCall.toolCallId);
-  assert.deepEqual(told.map(({ sessionUpdate }) => sessionUpdate), ["tool_call", "tool_call_update", "tool_call_update"]);
-  assert.deepEqual([told[2].status, told[2].rawOutput], ["completed", [{ type: "text", text: `looked\n${RECORD}` }]]);
-  assert.deepEqual(answerTo(2), { stopReason: "end_turn" });
+test("a call has one id in each hook and at the door, and its answer is told with it", async () => {
+  const { heard, calls, says, told } = played();
+  await says("HAND Notes ONLY LOOK");
+  assert.deepEqual(told(), ["UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"]);
+  const [, before, after, end] = heard;
+  assert.deepEqual([before.tool_name, before.tool_input, before.mcp_server.source], ["mcp__atlas-hand__look", { app: "Notes" }, "dynamic"]);
+  assert.deepEqual(calls, [{ tool: "look", given: { app: "Notes" }, id: before.tool_use_id }]);
+  assert.deepEqual([after.tool_use_id, after.tool_response[0].text], [before.tool_use_id, `looked\n${RECORD}`]);
+  assert.match(end.last_assistant_message, /atlas-record: 7f$/);
 });
 
-test("it asks in the mode the page set, and writes only with a tool to write", async () => {
+test("it writes only with a tool to write", async () => {
   for (const [lent, tools] of [[["look", "press"], ["look", "press"]], [["look", "press", "write"], ["look", "write", "press"]]]) {
-    const { calls, mode, ask, cards, updates } = played({ lent });
-    mode("auto");
-    assert.equal(updates().at(-1).configOptions[0].currentValue, "auto");
-    await ask(2, "HAND Notes");
-    assert.deepEqual([cards(), calls.map(({ tool }) => tool)], [[], tools]);
+    const { calls, says } = played({ lent });
+    await says("HAND Notes");
+    assert.deepEqual(calls.map(({ tool }) => tool), tools);
   }
 });
 
-test("a refused card makes no call and ends the turn", async () => {
-  const { calls, answerTo, ask, allow, updates } = played();
-  await ask(2, "HAND Notes");
-  await allow("reject");
-  assert.deepEqual([calls, answerTo(2)], [[], { stopReason: "end_turn" }]);
-  assert.equal(updates().find(({ status }) => status === "failed")._meta.claudeCode.nonExecutionKind, "user-rejected");
+test("a call that is asked for waits for the answer of Atlas or of the terminal, and a no makes none", async () => {
+  const asks = { decides: ({ tool_name }) => (tool_name.endsWith("press") ? "ask" : "allow") };
+  for (const [answer, made] of [["allow", 2], ["deny", 1]]) {
+    const { calls, says, told } = played({ ...asks, answers: () => answer });
+    await says("HAND Notes");
+    assert.deepEqual([calls.length, told().at(-1)], [made, "Stop"]);
+  }
+  const { claude, calls, says, told } = played(asks);
+  await says("HAND Notes");
+  assert.deepEqual([claude.asks(), calls.length, told().at(-1)], [true, 1, "PermissionRequest"]);
+  claude.picks(true);
+  await settled();
+  assert.deepEqual([claude.asks(), calls.length, told().at(-1)], [false, 2, "Stop"]);
 });
 
-test("an answer that is an error is told as failed text, and nothing follows it", async () => {
-  const { calls, mode, ask, updates } = played({ answers: () => ({ text: "not_picked", isError: true }) });
-  mode("auto");
-  await ask(2, "HAND Notes THEN Mail");
+test("where Atlas leaves it to the mode, only one that never asks makes the call unasked", async () => {
+  for (const [mode, asks] of [["default", true], ["auto", false]]) {
+    const { claude, says } = played({ decides: () => undefined, mode });
+    await says("HAND Notes ONLY LOOK");
+    assert.equal(claude.asks(), asks);
+  }
+});
+
+test("an answer that is an error is told as a failure, and nothing follows it", async () => {
+  const { heard, calls, says } = played({ came: () => answerOf("not_picked", true) });
+  await says("HAND Notes THEN Mail");
   assert.equal(calls.length, 1);
-  assert.equal(updates().find(({ status }) => status === "failed").rawOutput, "not_picked");
+  assert.equal(heard.find(({ name }) => name === "PostToolUseFailure").error, "not_picked");
 });
 
-test("a stop gives up the call at work, tells it failed and then ends the turn", async () => {
-  const never = new Promise(() => {});
-  const { said, givenUp, hear, sessionId, mode, ask, answerTo } = played({ answers: (tool) => (tool === "press" ? never : { text: "looked", isError: false }) });
-  mode("auto");
-  await ask(2, "HAND Notes SLOW");
-  assert.equal(answerTo(2), undefined);
-  hear({ method: "session/cancel", params: { sessionId } });
+test("a stop gives up the call at work and tells of it before the turn is over, and what waited goes next", async () => {
+  const { claude, givenUp, says, told } = played({ came: (tool) => (tool === "press" ? new Promise(() => {}) : answerOf("looked")) });
+  await says("HAND Notes SLOW");
+  await says("thank you");
+  claude.stops();
   await settled();
   assert.equal(givenUp.length, 1);
-  assert.deepEqual(answerTo(2), { stopReason: "cancelled" });
-  const failed = said.findIndex(({ params }) => params?.update?.status === "failed");
-  assert.ok(failed > 0 && failed < said.findIndex(({ id, result }) => id === 2 && result));
-});
-
-test("a load tells each call again with its number and joins the server it is handed", async () => {
-  const { said, joined, hear, sessionId, mode, ask } = played();
-  mode("auto");
-  await ask(2, "HAND Notes ONLY LOOK");
-  const before = said.length;
-  hear({ id: 3, method: "session/load", params: { sessionId, mcpServers: [ENTRY] } });
-  const told = said.slice(before).filter(({ method }) => method === "session/update").map(({ params }) => params.update);
-  assert.deepEqual(told.map(({ sessionUpdate }) => sessionUpdate), ["user_message_chunk", "tool_call", "tool_call_update", "agent_message_chunk"]);
-  assert.equal(told[1].toolCallId, told[2].toolCallId);
-  assert.match(told[2].rawOutput[0].text, /\natlas-record: 7f$/);
-  assert.deepEqual(joined, [ENTRY, "ended", ENTRY]);
+  assert.deepEqual(told().slice(-5), ["PreToolUse", "PostToolUseFailure", "Interrupt", "UserPromptSubmit", "Stop"]);
 });
 
 test("with no hand handed over it says so", async () => {
-  const { answerTo, ask, updates } = played({ servers: [] });
-  await ask(2, "HAND Notes");
-  assert.match(updates().at(-1).content.text, /no server atlas-hand/);
-  assert.deepEqual(answerTo(2), { stopReason: "end_turn" });
+  const { heard, says } = played({ hasServer: false });
+  await says("HAND Notes");
+  assert.match(heard.at(-1).last_assistant_message, /no server atlas-hand/);
+});
+
+test("the call names its files and its message", () => {
+  const call = readCall(["--resume", "s1", "--permission-mode", "plan", "--mcp-config", "/run/servers.json", "--settings=/run/settings.json", "HAND Notes"]);
+  assert.deepEqual(call, { settings: "/run/settings.json", servers: "/run/servers.json", session: "s1", goesOn: true, mode: "plan", message: "HAND Notes" });
+  assert.equal(readCall(["--session-id", "s1", "--settings=/run/settings.json"]).message, null);
+});
+
+test("a paste, a Return and an Escape are told apart, also where a paste comes in parts", () => {
+  const keys = [];
+  const does = (key, text) => keys.push([key, text]);
+  assert.equal(readKeys("\x1b[200~one\rtwo", does), "\x1b[200~one\rtwo");
+  assert.equal(readKeys("\x1b[200~one\rtwo\x1b[201~\r\x1b[I\x1b", does), "");
+  assert.deepEqual(keys, [["paste", "one\rtwo"], ["return", "\r"], ["escape", "\x1b"]]);
+  assert.match(drawn({ said: [], line: "가".repeat(60), asks: null }), /❯\u00a0가{38}\r\n {2}가{22}/);
 });
 
 const SERVER_PROGRAM = `
 require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => {
   const { id, method, params } = JSON.parse(line);
   if (id === undefined) return;
-  const result = { "tools/list": { tools: [{ name: "look" }] }, "tools/call": { content: [{ type: "text", text: process.ppid + " " + params._meta?.["claudecode/toolUseId"] }] } }[method] ?? { protocolVersion: "2025-11-25", capabilities: {} };
+  const result = { "tools/list": { tools: [{ name: "look" }] }, "tools/call": { content: [{ type: "text", text: process.ppid + " " + process.env.OF_ATLAS + " " + params._meta?.["claudecode/toolUseId"] }] } }[method] ?? { protocolVersion: "2025-11-25", capabilities: {} };
   console.log(JSON.stringify({ jsonrpc: "2.0", id, result }));
 });`;
+const HOOK_PROGRAM = `
+let told = "";
+process.stdin.on("data", (part) => { told += part; }).on("end", () => {
+  require("node:fs").appendFileSync(process.argv[2], told + "\\n");
+  if (JSON.parse(told).hook_event_name === "PreToolUse") console.log(JSON.stringify({ hookSpecificOutput: { permissionDecision: "allow" } }));
+});`;
 
-test("the programs a walker's home is given are signed in and join the server as their own child", { skip: process.platform === "win32" }, async (context) => {
+test("the program a walker's home is given is signed in, reports to its hooks and joins the server as its own child", { skip: process.platform === "win32" }, async (context) => {
   const home = mkdtempSync(path.join(tmpdir(), "stand-in-claude-"));
   context.after(() => rmSync(home, { recursive: true, force: true }));
   installStandInClaude(home, "test.walk");
-  const folder = path.join(home, "Library/Application Support/test.walk/agent-config/claude-acp");
-  assert.ok(existsSync(path.join(folder, ".atlas-signed-in-here")));
-  const asked = (CLAUDE_CONFIG_DIR) => spawnWithInput(path.join(home, ".local/bin/claude"), ["auth", "status"], { env: { ...process.env, CLAUDE_CONFIG_DIR } }).status;
-  assert.deepEqual([asked(folder), asked(home)], [0, 1]);
-  const server = path.join(home, "server.cjs");
-  writeFileSync(server, SERVER_PROGRAM);
-  const agent = spawn(path.join(home, ".local/bin/claude-agent-acp"), [], { stdio: ["pipe", "pipe", "inherit"], env: { ...process.env, HOME: home } });
-  context.after(() => agent.kill());
-  const ended = once(agent, "exit");
-  const lines = createInterface({ input: agent.stdout })[Symbol.asyncIterator]();
-  const tell = (message) => agent.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
-  const until = async (fits) => {
-    for (;;) {
-      const { value, done } = await lines.next();
-      assert.ok(!done, "the stand-in ended");
-      const message = JSON.parse(value);
-      if (fits(message)) return message;
-    }
+  assert.ok(existsSync(path.join(home, "Library/Application Support/test.walk/agent-config/claude-acp/.atlas-signed-in-here")));
+  const program = path.join(home, ".local/bin/claude");
+  assert.equal(JSON.parse(spawnWithInput(program, ["auth", "status"]).stdout).loggedIn, true);
+
+  const file = (name, text) => {
+    writeFileSync(path.join(home, name), text);
+    return path.join(home, name);
   };
-  tell({ id: 1, method: "session/new", params: { cwd: home, mcpServers: [{ name: "atlas-hand", command: process.execPath, args: [server], env: [] }] } });
-  const { sessionId } = (await until(({ id }) => id === 1)).result;
-  tell({ id: 2, method: "session/set_mode", params: { sessionId, modeId: "auto" } });
-  tell({ id: 3, method: "session/prompt", params: { sessionId, prompt: [{ type: "text", text: "HAND Notes ONLY LOOK" }] } });
-  const { params: { update } } = await until(({ params }) => params?.update?.status === "completed");
-  assert.equal(update.rawOutput[0].text, `${agent.pid} ${update.toolCallId}`);
-  agent.stdin.end();
-  assert.deepEqual(await ended, [0, null]);
+  const heard = path.join(home, "heard");
+  const hook = [{ hooks: [{ command: process.execPath, args: [file("hook.cjs", HOOK_PROGRAM), heard] }] }];
+  const settings = file("settings.json", JSON.stringify({ hooks: Object.fromEntries(["SessionStart", "PreToolUse", "PostToolUse", "Stop"].map((name) => [name, hook])) }));
+  const servers = file("servers.json", JSON.stringify({ mcpServers: { "atlas-hand": { type: "stdio", command: process.execPath, args: [file("server.cjs", SERVER_PROGRAM)], env: { OF_ATLAS: "yes" } } } }));
+  const { CLAUDE_CONFIG_DIR: _, ...env } = process.env;
+  const agent = spawn(program, ["--session-id", "s1", "--mcp-config", servers, `--settings=${settings}`, "HAND Notes ONLY LOOK"], { cwd: home, env: { ...env, HOME: home }, stdio: ["pipe", "ignore", "inherit"] });
+  context.after(() => agent.kill());
+  const reports = () => (existsSync(heard) ? readFileSync(heard, "utf8").trim().split("\n").map((line) => JSON.parse(line)) : []);
+  for (let waited = 0; waited < 20_000 && reports().at(-1)?.hook_event_name !== "Stop"; waited += 20) await new Promise((resolve) => setTimeout(resolve, 20));
+  const [begins, before, after, end] = reports();
+  assert.deepEqual([begins.source, begins.session_id, end.hook_event_name], ["startup", "s1", "Stop"]);
+  assert.equal(after.tool_response[0].text, `${agent.pid} yes ${before.tool_use_id}`);
+  assert.match(readFileSync(end.transcript_path, "utf8"), /"type":"user".*HAND Notes ONLY LOOK/);
 });

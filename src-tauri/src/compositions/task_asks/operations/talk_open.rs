@@ -3,8 +3,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
-use agent_talk::TurnLimit;
 use agent_talk::program::Mode;
+use agent_talk::{TurnLimit, WrittenBy};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, List, Operation, Text, lists_codes, wire,
 };
@@ -61,6 +61,10 @@ pub(crate) struct TalkOpenInput {
     pub(crate) limit: TurnLimit,
     /// What the conversation lets it do at most, whoever writes, until `talk_hold` says otherwise.
     pub(crate) limit_of_talk: TurnLimit,
+    /// Whether the agent may look at the apps of this Mac and press in them, where the run is one that can.
+    pub(crate) may_have_hand: bool,
+    /// Who wrote `message`. `None` for one that is answered without the hand.
+    pub(crate) hand_for: Option<WrittenBy>,
     /// It asks before each write also when it is gone on with later, whatever the settings say then.
     keeps_asking: bool,
     /// Beside what the agent is told of itself. Atlas adds the name its server has.

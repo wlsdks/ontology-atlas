@@ -3,12 +3,10 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import enMessages from "../../../../../messages/en.json";
-import { agentUsage } from "@/entities/agent-usage";
 import type { FolderProject } from "@/entities/docs-vault";
 import { VaultSwitchChip } from "@/features/vault-switch";
 import { TaxonomyProvider } from "@/features/taxonomy";
 import { GlobalSearch } from "@/widgets/global-search/ui/GlobalSearch";
-import { AgentUsageTile } from "@/widgets/app-nav-rail/ui/AgentUsageTile";
 import { ProjectDrawer } from "@/widgets/project-drawer";
 import { SavedConstellationsControl } from "@/widgets/saved-constellations";
 import { ShortcutSheet } from "@/widgets/shortcut-sheet";
@@ -98,7 +96,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   Object.values(map).forEach((spy) => spy.mockReset());
-  act(() => agentUsage.reset());
 });
 
 describe("one Escape on the map closes the innermost open surface alone", () => {
@@ -149,16 +146,6 @@ describe("one Escape on the map closes the innermost open surface alone", () => 
     expect(openFolder).toHaveBeenCalledTimes(1);
   });
 
-  it("closes the agent usage popover and keeps the chosen concept", () => {
-    act(() => agentUsage.record({ runtimeId: "codex-acp", name: null }, { sessionId: "s", context: { usedTokens: 1, windowTokens: 2 }, cost: null, limits: {} }, Date.UTC(2026, 10, 24)));
-    render(<TheMap><AgentUsageTile /></TheMap>);
-    const tile = screen.getByTestId("agent-usage-tile");
-    fireEvent.click(tile);
-    expect(tile).toHaveAttribute("aria-expanded", "true");
-    pressEscape();
-    expect(tile).toHaveAttribute("aria-expanded", "false");
-    untouchedMap();
-  });
 
   it("closes the shortcut sheet and keeps the part of the map being viewed", async () => {
     render(<TheMap realm="domain:orders"><OpenedLater>{(open, onClose) => <ShortcutSheet open={open} onClose={onClose} />}</OpenedLater></TheMap>);

@@ -1,4 +1,4 @@
-import { organizationPathOf, segmentsBelow, type AcpAutoDecision } from '@/features/acp-session';
+import { organizationPathOf, segmentsBelow } from '@/features/acp-session';
 
 /** Tool kinds that change no file. */
 const READING_KINDS = new Set(['read', 'search', 'fetch', 'think']);
@@ -9,14 +9,10 @@ export interface OrganizationTurnWrite {
 }
 
 /**
- * The rule of a turn an organization screen sends to write documents (read the sources, find
- * measures): a write in the folder but outside `organization/` is refused. A write under `organization/` never reaches it (Atlas judges those for every session
- * first), and one outside the folder is left to the app's rules.
+ * Whether a turn an organization screen sends to write documents (read the sources, find measures)
+ * writes in the folder but beside `organization/`. The card then says so, and the person answers.
  */
-export function organizationTurnScope(request: OrganizationTurnWrite, vaultRoot: string): AcpAutoDecision {
-  if (!request.filePath || (request.toolKind !== null && READING_KINDS.has(request.toolKind))) return null;
-  const segments = segmentsBelow(vaultRoot, request.filePath);
-  if (segments === null) return null;
-  if (organizationPathOf(request.filePath, vaultRoot) !== null) return null;
-  return { reject: segments.join('/'), because: { only: 'organization' } };
+export function isOutsideOrganization(request: OrganizationTurnWrite, vaultRoot: string): boolean {
+  if (!request.filePath || (request.toolKind !== null && READING_KINDS.has(request.toolKind))) return false;
+  return segmentsBelow(vaultRoot, request.filePath) !== null && organizationPathOf(request.filePath, vaultRoot) === null;
 }

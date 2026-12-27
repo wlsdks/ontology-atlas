@@ -103,6 +103,19 @@ describe('a conversation over the talk', () => {
     expect(now().events.map((event) => [event.kind, 'text' in event ? event.text : ''])).toEqual([['user', 'Hello'], ['agent', 'Hi there']]);
   });
 
+  it('sends a request though the screen is drawn again while what it starts from is read', async () => {
+    const talk = standinTalk();
+    let isRead!: () => void;
+    const captureTaskBaseline = () => new Promise<null>((resolve) => { isRead = () => resolve(null); });
+    const { result, rerender } = renderHook((turnReadOnly: () => boolean) =>
+      useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, captureTaskBaseline, turnReadOnly } as unknown as UseAcpSessionOptions, talk.wire), { initialProps: () => false });
+    await act(async () => result.current.start());
+    await act(async () => { void result.current.send('Map the code'); });
+    rerender(() => false);
+    await act(async () => isRead());
+    await waitFor(() => expect(talk.did.opened.map(({ message }) => message)).toEqual(['Map the code']));
+  });
+
   it('is ready where the panel was taken away and put back before the end of the last one was over', async () => {
     const talk = standinTalk();
     const { result } = renderHook(() => {
@@ -398,8 +411,6 @@ describe('a write', () => {
 
   it.each<[string, Partial<UseAcpSessionOptions>, Wanted?]>([
     ['the setting applies such writes', {}],
-    ['the screen would let it through', { autoDecide: () => 'notes/a.md' }],
-    ['the screen would refuse it', { autoDecide: () => ({ reject: 'notes/a.md' }) }],
     ['the turn only answers', { turnReadOnly: () => true }],
     ['it only reads', {}, { kind: 'tool', name: 'Read', fields: [] }],
   ])('is let through by nobody but the person, also where %s', async (_, options, what = write()) => {
@@ -513,6 +524,32 @@ describe('a write', () => {
     expect(talk.did.answers).toEqual([]);
     await act(async () => now().pending!.offer!.take());
     await waitFor(() => expect(talk.did.answers).toEqual([{ ask: 'a1', answer: { kind: 'allow-as-offered', offer: 1 } }]));
+  });
+});
+
+describe('whose word the hand of the agent goes by', () => {
+  it('is that of who wrote each message, at the opening, in a turn and while one runs', async () => {
+    const { talk, now, sent } = await working({ mayHaveHand: true });
+    expect(talk.did.opened[0]).toMatchObject({ mayHaveHand: true, handFor: 'person' });
+    await act(async () => { await now().talk.queue('And the calendar.'); });
+    await act(async () => { talk.finish(); await sent; });
+    await act(async () => { void now().send('Go on.', undefined, 'app'); });
+    await waitFor(() => expect(talk.did.sent.map(({ handFor }) => handFor)).toEqual(['person', 'app']));
+  });
+
+  it.each<[string, Partial<UseAcpSessionOptions>]>([
+    ['a request that is withheld from it', { mayHaveHand: true, isHandWithheld: () => true }],
+    ['a panel that was put away before the request went', { mayHaveHand: true, putAway: true }],
+  ])('is nobody\'s for %s', async (_, options) => {
+    const { talk, now } = await working(options);
+    expect(talk.did.opened[0]).toMatchObject({ handFor: null });
+    await act(async () => { await now().talk.queue('And the calendar.'); });
+    expect(talk.did.sent).toMatchObject([{ handFor: null }]);
+  });
+
+  it('is asked of no panel that never said it shows what the hand does', async () => {
+    const { talk } = await working();
+    expect(talk.did.opened[0]).toMatchObject({ mayHaveHand: false });
   });
 });
 
@@ -731,7 +768,7 @@ describe('a step that Atlas judged', () => {
 });
 
 it('answers a choice by its picks alone', async () => {
-  const { talk, now } = await working({ autoDecide: () => 'anything' });
+  const { talk, now } = await working();
   await asks(talk, 'a1', { kind: 'choice', questions: [{ text: 'Which?', takesSeveral: false, options: [{ label: 'A', description: '' }] }] });
   await waitFor(() => expect(now().pending?.choose).toBeDefined());
   await act(async () => now().pending!.choose!([[]]));

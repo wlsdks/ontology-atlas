@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { did } from '@/shared/lib/agent-chat/talk/talk.fixture';
 import { openConversation, openLibrary, press, prompted, waitFor } from '@/tests/helpers/library-page-harness';
@@ -8,7 +8,6 @@ import enMessages from '../../../../../messages/en.json';
 
 /** What the Library says of the pages the person's own Claude Code wrote, which nothing judged before. */
 
-vi.mock('@/shared/config/agent/claude-in-terminal', () => ({ IS_CLAUDE_IN_TERMINAL: true }));
 
 const SOURCE = 'sources/storage.md';
 const FITS = `---
