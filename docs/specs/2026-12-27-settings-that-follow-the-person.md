@@ -156,7 +156,9 @@ Website: none. Windows: no New task pane while tasks cannot start there.
 | No project open | `newTask.noProject` | open one in Work |
 | Nothing kept | the defaults, no mark | change one |
 | Kept branch gone; kept folder gone | `keep.baseGone`, before Start; `keep.placeGone`, and the text stays | start from the one named, or pick another |
-| File damaged; not saved; font missing | `kept.unreadable`; `kept.notSaved`; `terminal.fontMissing` | `kept.showFile`, or *Put back* to begin it anew; try again; pick another |
+| One value damaged | that value's default, and a line that names it; every other value holds | *Put back* clears that value alone |
+| File damaged | `kept.unreadable`; nothing can be kept, put back or undone | `kept.showFile`, or one press that puts every project back to the defaults and says so first |
+| Not saved; font missing | `kept.notSaved`; `terminal.fontMissing` | try again; pick another |
 | Many projects | one is chosen at the top of the pane, the one open in Work first; more than six stand in a list, as in the box | pick another |
 
 ## Copy
@@ -237,3 +239,4 @@ None is written yet. A record is written with the slice that needs it.
 - 2026-12-27: first draft.
 - 2026-12-27: the owner left the open choices to the lead. The trial before the commands runs, with the owner's yes. Four of the five themes keep their lighter grounds (Graphite stays as today), and the words follow the pictures.
 - 2026-12-27: the trial did not pass (43.2 s against 52.9 s, no question asked), so set-up commands moved to Later with their words: 24 new values, 70 in all. The forecast falls to 40%, since one thing worth keeping is gone.
+- 2026-12-27: a security review showed that putting one value back in a damaged file dropped every other project's settings. A damaged value now counts alone, and a file damaged as a whole is begun anew only by a press of its own.

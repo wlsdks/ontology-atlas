@@ -905,7 +905,9 @@ on Merged: `merged-looks/<format>/merged-looks.json` beside it (`src-tauri/crate
 folders and 16 branches in each, keyed by hashes of the folder and of the repository with its branch, holding the last three
 looks as a commit and a time. It is written through the same command, no answer about the map rests on it, and it goes with the folder's
 record. API keys: they live in the operating
-system's credential store, app only. UI preferences: localStorage, among them
+system's credential store, app only. Rust's settings file holds what it obeys:
+`project-settings.json` in the app's data, how the new tasks of each repository start, read at
+every use (`src-tauri/crates/started-work/src/project_settings.rs`). Other preferences are in localStorage, among them
 the seat a person sits in for each organization folder, which Today reads
 (`ontology-atlas:organization-seat:v1`, one map from a folder's path to a
 role). API keys and

@@ -151,7 +151,8 @@ pub use stored_format::{
     reads_as_newer, reads_as_newer_tag, tag_standing, written_by_newer_atlas,
 };
 pub use stored_record::{
-    Kept, StoredError, StoredRecord, read_stored, remove_stored, replace_stored,
+    Kept, StoredError, StoredRecord, read_stored, read_stored_within, remove_stored,
+    replace_stored, set_aside_stored,
 };
 pub use temporary_name::{
     atomic_temporary_name, create_temporary_name, is_atlas_temporary, next_atomic_temporary_name,
@@ -173,5 +174,5 @@ pub use vault_walk::{
 };
 pub use write_plan::{
     Applied, ApplyOptions, PlanEntry, PlannedChange, PlannedOperation, Reservations,
-    ReservedForPerson, apply_all_or_nothing,
+    ReservedForPerson, apply_all_or_nothing, may_be_written_in,
 };

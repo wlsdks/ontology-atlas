@@ -16,6 +16,7 @@ use tauri::Manager;
 use tauri::test::MockRuntime;
 use tokio::runtime::{Builder, Runtime};
 
+use crate::compositions::new_tasks::operations::{keep_scene, start_over_scene};
 use crate::compositions::projects_folder::operations::change_scene;
 #[cfg(target_os = "macos")]
 use crate::compositions::task_asks::tests::{
@@ -62,6 +63,8 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("hand_pick", |door| hand_scene("hand_pick", door)),
     ("hand_stop", |door| hand_scene("hand_stop", door)),
     ("hand_unpick", |door| hand_scene("hand_unpick", door)),
+    ("new_task_setting_keep", keep_scene),
+    ("new_task_settings_start_over", start_over_scene),
     ("projects_folder_change", change_scene),
     ("server_stop", stop_scene),
     #[cfg(target_os = "macos")]

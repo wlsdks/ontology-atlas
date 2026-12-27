@@ -8,9 +8,11 @@ use confined_files::{
     is_same_folder,
 };
 
-use crate::answers::{LeftOut, Refusal, StartingPoint};
-use crate::branch_name::{collide, folder_name, holds, numbered};
+use crate::answers::{BaseGone, LeftOut, Refusal, StartingPoint};
+use crate::branch_name::{behind, collide, folder_name, holds, numbered};
+use crate::chosen_place::{self, Stands};
 use crate::git::{FindBase, Git, ListedFolder, listed_folders};
+use crate::project_settings::Kept;
 use crate::tasks::Settings;
 
 const REMOTE_BRANCHES: &str = "refs/remotes/";
@@ -24,9 +26,13 @@ pub(crate) struct Project {
     pub(crate) top: PathBuf,
     /// The Git folder that every worktree of the project shares; it tells one project from another.
     pub(crate) shared: PathBuf,
-    /// Where the project's worktrees stand: `<main checkout>-worktrees`.
-    beside: PathBuf,
+    /// What was asked of it, in place of Atlas's own way.
+    pub(crate) wanted: Kept,
+    /// Where the project's worktrees stand: the folder the person picked, or `<main checkout>-worktrees`.
+    place: PathBuf,
     pub(crate) from: StartingPoint,
+    /// The branch that was wanted is not there, so `from` is Atlas's own.
+    pub(crate) base_gone: Option<BaseGone>,
     /// Every branch, here and on a remote, by its plain name.
     branches: Vec<String>,
     /// Tags, and the branches of remotes with the remote's name before them. A branch of the same
@@ -36,11 +42,20 @@ pub(crate) struct Project {
     folders: Vec<ListedFolder>,
 }
 
+/// Branches and folders of tasks that are being made now.
+#[derive(Debug, Default)]
+pub(crate) struct Reserved {
+    /// Of the same project.
+    pub(crate) branches: Vec<String>,
+    /// Of every project, since two may have one place.
+    pub(crate) folders: Vec<PathBuf>,
+}
+
 /// A checkout the person granted, and the repository it belongs to.
 pub(crate) struct Checkout {
     pub(crate) top: PathBuf,
     shared: PathBuf,
-    is_linked: bool,
+    pub(crate) is_linked: bool,
     pub(crate) git: Git,
     pub(crate) folders: Vec<ListedFolder>,
 }
@@ -116,7 +131,12 @@ fn is_submodule(git: &Git, top: &Path, shared: &Path) -> bool {
 }
 
 impl Project {
-    pub(crate) fn read(asked: &Path, settings: &Settings) -> Result<Self, Refusal> {
+    /// `wants` says what is asked of the project whose worktrees share the folder it is given.
+    pub(crate) fn read(
+        asked: &Path,
+        settings: &Settings,
+        wants: impl FnOnce(&Path) -> Result<Kept, Refusal>,
+    ) -> Result<Self, Refusal> {
         let Checkout {
             top,
             shared,
@@ -124,19 +144,51 @@ impl Project {
             git,
             folders,
         } = Checkout::granted(asked, settings)?;
-        let main = is_linked.then(|| main_checkout(&folders, settings));
-        let main = main.flatten().unwrap_or_else(|| top.clone());
-        let beside = beside(&main).ok_or(Refusal::NoRepository)?;
-        if let Some(repository) = repository_that_takes_in(&beside, settings) {
-            return Err(Refusal::InsideAnother { repository });
-        }
-        let from = starting_point(&git, &shared, settings.base_line).ok_or(Refusal::NoCommit)?;
-        let (branches, namesakes) = names(&git).ok_or(Refusal::NoRepository)?;
+        let wanted = wants(&shared)?;
+        let place = if let Some(place) = &wanted.place {
+            let inside = match chosen_place::stands(place, settings) {
+                Stands::Usable => None,
+                Stands::Gone => Some(None),
+                Stands::InsideAnother(repository) => Some(Some(repository)),
+            };
+            if let Some(inside) = inside {
+                let folder = place.clone();
+                return Err(Refusal::PlaceUnusable { folder, inside });
+            }
+            place.clone()
+        } else {
+            let main = is_linked.then(|| main_checkout(&folders, settings));
+            let main = main.flatten().unwrap_or_else(|| top.clone());
+            own_place(&main, settings)?
+        };
+        let Names {
+            branches,
+            namesakes,
+            references,
+        } = names(&git).ok_or(Refusal::NoRepository)?;
+        let wanted_point = wanted.starting_point.as_ref().and_then(|reference| {
+            let is_there = references.contains(reference);
+            is_there.then(|| point_at(&git, &shared, reference))?
+        });
+        let (from, base_gone) = match (wanted_point, &wanted.starting_point) {
+            (Some(from), _) => (from, None),
+            (None, gone) => {
+                let from = starting_point(&git, &shared, settings.base_line);
+                let from = from.ok_or(Refusal::NoCommit)?;
+                let base_gone = gone.as_deref().map(|gone| BaseGone {
+                    branch: short_name(gone).to_string(),
+                    base: from.name.clone(),
+                });
+                (from, base_gone)
+            }
+        };
         Ok(Self {
             top,
             shared,
-            beside,
+            wanted,
+            place,
             from,
+            base_gone,
             branches,
             namesakes,
             folders,
@@ -144,12 +196,16 @@ impl Project {
     }
 
     pub(crate) fn folder_of(&self, branch: &str) -> PathBuf {
-        self.beside.join(folder_name(branch))
+        self.place.join(folder_name(branch))
+    }
+
+    /// Whether new folders can still be made in a place the person picked.
+    pub(crate) fn place_stands(&self, settings: &Settings) -> bool {
+        self.wanted.place.is_none() || chosen_place::stands(&self.place, settings) == Stands::Usable
     }
 
     /// Whether a branch or a folder has this name, or one that Git or the disk takes for it.
-    /// `reserved` are the branches being made now.
-    pub(crate) fn is_taken(&self, branch: &str, reserved: &[String]) -> bool {
+    pub(crate) fn is_taken(&self, branch: &str, reserved: &Reserved) -> bool {
         let folder = self.folder_of(branch);
         let same_folder = |other: &Path| {
             folded_name(&other.to_string_lossy()) == folded_name(&folder.to_string_lossy())
@@ -157,31 +213,45 @@ impl Project {
         let same_name = |other: &String| folded_name(other) == folded_name(branch);
         self.branches.iter().any(|one| collide(one, branch))
             || self.namesakes.iter().any(same_name)
-            || reserved
-                .iter()
-                .any(|one| collide(one, branch) || same_folder(&self.folder_of(one)))
+            || reserved.branches.iter().any(|one| collide(one, branch))
+            || reserved.folders.iter().any(|one| same_folder(one))
             || self.folders.iter().any(|listed| same_folder(&listed.path))
             || is_something_at(&folder)
     }
 
-    /// `name`, or the first of `name-2`, `name-3` that is free. Below another branch none is, so
-    /// such a name loses its folders.
-    pub(crate) fn free_name(&self, name: &str, reserved: &[String]) -> String {
-        let is_below = self
-            .branches
-            .iter()
-            .chain(reserved)
-            .any(|one| holds(one, name));
-        let flat = folder_name(name);
-        let name = if is_below { &flat } else { name };
+    /// `name` behind `prefix`, or the first of `name-2`, `name-3` there that is free. Below another
+    /// branch none is, so such a name loses its folders.
+    pub(crate) fn free_name(&self, prefix: &str, name: &str, reserved: &Reserved) -> String {
+        let name = behind(prefix, name);
+        let whole = |number| format!("{prefix}{}", numbered(name, number));
+        let first = whole(1);
+        let mut branches = self.branches.iter().chain(&reserved.branches);
+        let is_below = branches.any(|one| holds(one, &first));
         let mut number = 1;
         loop {
-            let name = numbered(name, number);
+            let name = if is_below {
+                folder_name(&whole(number))
+            } else {
+                whole(number)
+            };
             if !self.is_taken(&name, reserved) {
                 return name;
             }
             number += 1;
         }
+    }
+}
+
+/// Atlas's own place for the worktrees of the project of `main`.
+pub(crate) fn own_place(main: &Path, settings: &Settings) -> Result<PathBuf, Refusal> {
+    let beside = beside(main).ok_or(Refusal::NoRepository)?;
+    let (around, name) = beside
+        .parent()
+        .zip(beside.file_name())
+        .ok_or(Refusal::NoRepository)?;
+    match repository_that_takes_in(around, Some(&name.to_string_lossy()), settings) {
+        Some(repository) => Err(Refusal::InsideAnother { repository }),
+        None => Ok(beside),
     }
 }
 
@@ -199,12 +269,15 @@ pub(crate) fn main_checkout(folders: &[ListedFolder], settings: &Settings) -> Op
     is_repository_top_of(&top, &first.path).then_some(top)
 }
 
-/// The top of the checkout the folder `beside` would lie in, unless it is ignored there, as in a home
-/// folder kept in Git. A bare repository takes nothing in. Where Git
-/// reads none although a `.git` is there, that one counts.
-fn repository_that_takes_in(beside: &Path, settings: &Settings) -> Option<PathBuf> {
+/// The top of the checkout a new folder would lie in, below `below` in the folder `around` that is
+/// there, unless it is ignored there, as in a home folder kept in Git. A bare repository takes nothing
+/// in. Where Git reads none although a `.git` is there, that one counts.
+pub(crate) fn repository_that_takes_in(
+    around: &Path,
+    below: Option<&str>,
+    settings: &Settings,
+) -> Option<PathBuf> {
     const ANY_FOLDER: &str = "any";
-    let around = beside.parent()?;
     let git = Git::at(around, (settings.environment)());
     let Some(top) = top_of(&git) else {
         if absolute(&git, "--git-dir").is_some() {
@@ -213,7 +286,10 @@ fn repository_that_takes_in(beside: &Path, settings: &Settings) -> Option<PathBu
         let unread = around.ancestors().filter(|above| !has_no_git_entry(above));
         return unread.last().map(Path::to_path_buf);
     };
-    let place = format!("./{}/{ANY_FOLDER}", beside.file_name()?.to_string_lossy());
+    let place = match below {
+        Some(below) => format!("./{below}/{ANY_FOLDER}"),
+        None => format!("./{ANY_FOLDER}"),
+    };
     let answer = git.run(&["check-ignore", "--quiet", &place]);
     let is_ignored = answer.is_some_and(|answer| answer.success());
     (!is_ignored).then_some(top)
@@ -231,8 +307,14 @@ pub(crate) fn is_something_at(path: &Path) -> bool {
     matches!(above.facts(&name.to_string_lossy()), Ok(Some(_)))
 }
 
-/// The plain names of the branches, and the namesakes of a branch.
-fn names(git: &Git) -> Option<(Vec<String>, Vec<String>)> {
+struct Names {
+    branches: Vec<String>,
+    namesakes: Vec<String>,
+    /// The full names of the branches a task can start at.
+    references: Vec<String>,
+}
+
+fn names(git: &Git) -> Option<Names> {
     let listing = git.text(&[
         "for-each-ref",
         "--format=%(refname)",
@@ -251,37 +333,94 @@ fn names(git: &Git) -> Option<(Vec<String>, Vec<String>)> {
             namesakes.push(name.to_string());
         }
     }
-    Some((branches, namesakes))
+    let references = listing.lines().filter(|name| is_branch_reference(name));
+    Some(Names {
+        references: references.map(str::to_string).collect(),
+        branches,
+        namesakes,
+    })
 }
 
-/// `None` in a repository without a commit.
-fn starting_point(git: &Git, shared: &Path, base_line: FindBase) -> Option<StartingPoint> {
-    let base = base_line(&|args| git.text(args));
-    let reference = base.as_ref().map_or("HEAD", |base| &base.reference);
+/// Whether `name` is the full name of a branch, here or of a remote. The `HEAD` of a remote is only
+/// another name of one.
+pub(crate) fn is_branch_reference(name: &str) -> bool {
+    let is_clean = !name.chars().any(|one| one.is_control() || one == ' ');
+    let of_a_remote = |name: &str| {
+        let branch = name.split_once('/').map(|(_, branch)| branch);
+        branch.is_some_and(|branch| !branch.is_empty() && branch != "HEAD")
+    };
+    let here = name.strip_prefix(LOCAL_BRANCHES);
+    let there = name.strip_prefix(REMOTE_BRANCHES);
+    is_clean && (here.is_some_and(|name| !name.is_empty()) || there.is_some_and(of_a_remote))
+}
+
+/// A branch as a person reads it: `develop`, `origin/develop`.
+pub(crate) fn short_name(reference: &str) -> &str {
+    let of_a_remote = reference.strip_prefix(REMOTE_BRANCHES);
+    of_a_remote
+        .or_else(|| reference.strip_prefix(LOCAL_BRANCHES))
+        .unwrap_or(reference)
+}
+
+pub(crate) fn is_of_a_remote(reference: &str) -> bool {
+    reference.starts_with(REMOTE_BRANCHES)
+}
+
+/// The branches a task can start at, by their full names, the newest commit first, and at most `most`.
+pub(crate) fn newest_branches(git: &Git, most: usize) -> Option<Vec<String>> {
+    let listing = git.text(&[
+        "for-each-ref",
+        "--sort=-committerdate",
+        "--format=%(refname)",
+        LOCAL_BRANCHES,
+        REMOTE_BRANCHES,
+    ])?;
+    let branches = listing.lines().filter(|name| is_branch_reference(name));
+    Some(branches.take(most).map(str::to_string).collect())
+}
+
+/// Atlas's own. `None` in a repository without a commit.
+pub(crate) fn starting_point(
+    git: &Git,
+    shared: &Path,
+    base_line: FindBase,
+) -> Option<StartingPoint> {
+    match base_line(&|args| git.text(args)) {
+        Some(base) => {
+            let mut point = point_at(git, shared, &base.reference)?;
+            if !point.is_remote {
+                point.name = base.branch;
+            }
+            Some(point)
+        }
+        None => point_at(git, shared, "HEAD"),
+    }
+}
+
+/// `None` where no commit is at `reference`.
+fn point_at(git: &Git, shared: &Path, reference: &str) -> Option<StartingPoint> {
     let said = git.line(&[
         "log",
         "-1",
         "--no-show-signature",
         "--format=%H %h %ct",
         reference,
+        "--",
     ])?;
     let mut said = said.split(' ');
     let (commit, short, seconds) = (said.next()?, said.next()?, said.next()?);
-    let remote = reference.strip_prefix(REMOTE_BRANCHES);
-    let name = match (remote, &base) {
-        (Some(remote), _) => remote.to_string(),
-        (None, Some(base)) => base.branch.clone(),
-        (None, None) => git
-            .line(&["symbolic-ref", "--quiet", "--short", "HEAD"])
-            .unwrap_or_else(|| short.to_string()),
+    let is_remote = is_of_a_remote(reference);
+    let name = if reference == "HEAD" {
+        git.line(&["symbolic-ref", "--quiet", "--short", "HEAD"])
+            .unwrap_or_else(|| short.to_string())
+    } else {
+        short_name(reference).to_string()
     };
+    let fetched = name.split_once('/').filter(|_| is_remote);
     Some(StartingPoint {
-        fetched_at: base
-            .as_ref()
-            .filter(|_| remote.is_some())
-            .and_then(|base| fetched_at(shared, &base.branch)),
+        fetched_at: fetched.and_then(|(_, branch)| fetched_at(shared, branch)),
         name,
-        is_remote: remote.is_some(),
+        is_remote,
         commit: commit.to_string(),
         committed_at: seconds.parse::<i64>().ok()?.saturating_mul(1_000),
     })

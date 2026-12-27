@@ -78,23 +78,45 @@
     "pauseKeywords": "pause stop resume prepare update search by meaning"
   },
   "newTask": {
-    "lead": "The branch and folder Start makes.",
     "example": "Example",
     "exampleLine": "When you write “{text}” and start",
+    "exampleText": "The cart total is wrong",
+    "project": "Project",
     "everywhere": "Every project",
     "noProject": "Open a project in Work, and what its new tasks start with can be set here.",
     "base": "Starting point",
     "automatic": "Automatic",
+    "baseKeywords": "branch base develop main start from",
     "prefix": "Branch prefix",
+    "noPrefix": "None",
+    "prefixKeywords": "branch name feat fix prefix",
     "place": "Worktree location",
     "beside": "Beside the repository",
     "placeNote": "Files Git ignores, such as .env and node_modules, are not in the new folder.",
-    "report": "Ask for a report at the end"
+    "placeKeywords": "folder path worktree location",
+    "report": "Ask for a report at the end",
+    "reportNote": "Adds a request to list what was done, decided, left out and not checked.",
+    "reportKeywords": "report last message not checked",
+    "otherFolder": "Another folder",
+    "baseGoneUntil": "{branch} is gone, so new tasks start from {fallback} until you choose another branch.",
+    "baseGone": "{branch} is no longer in this repository, so this task starts from {base}.",
+    "placeCannot": "New folders cannot be made here now. Choose another folder.",
+    "placeGone": "New folders cannot be made in {folder} now. Choose another folder, then start.",
+    "prefixRefused": "Git takes no branch name with this prefix. Leave out spaces and special characters.",
+    "notRepository": "{folder} is not a Git repository, so no new task can start there.",
+    "unread": "{folder} could not be read just now. Open this again in a moment.",
+    "noCommit": "This repository has no commit yet. New tasks can start once it has its first one."
   },
   "kept": {
     "notSaved": "This could not be saved, so what was set before still holds.",
+    "newer": "A newer Atlas saved these settings, so the defaults are used for now. Update Atlas to change them.",
     "unreadable": "The file with these settings cannot be read, so Atlas uses its defaults. The file is left as it is.",
-    "showFile": "Show the file"
+    "showFile": "Show the file",
+    "startOverWhat": "This puts the new-task settings of every project back to the defaults. The current file is kept in the same folder for 30 days.",
+    "notStartedOver": "The settings could not be reset, and the file is as it was. Try again in a moment.",
+    "startOver": "Reset all projects",
+    "namedUnreadable": "The kept {setting} cannot be read, so the default is used.",
+    "valueUnreadable": "The kept value cannot be read, so the default is used."
   },
   "terminal": {
     "lead": "Applies at once to every open terminal.",

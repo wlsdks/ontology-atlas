@@ -371,4 +371,14 @@ describe("Select inside a dialog", () => {
     fireEvent.keyDown(trigger, { key: "Escape" });
     expect(close).toHaveBeenCalledOnce();
   });
+
+  it("says its own words in place of the value, and names what a marked option stands for", () => {
+    render(<Select value="a" says="Another branch" ariaLabel="Another branch" options={[{ value: "a", label: "main" }, { value: "b", label: "develop", marked: "Changed" }]} onChange={vi.fn()} />);
+    const trigger = screen.getByRole("combobox");
+    expect(trigger).toHaveTextContent("Another branch");
+    expect(trigger).not.toHaveTextContent("main");
+    fireEvent.click(trigger);
+    expect(screen.getByRole("option", { name: /main/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("option", { name: /develop/ })).toHaveAccessibleName(/Changed/);
+  });
 });

@@ -1,24 +1,25 @@
-import { useEffect, useId, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { ChevronDown, GitBranch } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useDebounced } from '@/shared/lib/scheduling/use-debounced';
-import type { StartingPoint, StartPreview } from '@/shared/lib/started-work/started-work-link';
+import { requestSettingsOpen } from '@/shared/lib/keyboard/surface-requests';
+import { useToldChoices } from '@/shared/lib/started-work/new-task-choices';
+import type { StartedWorkRefusal } from '@/shared/lib/started-work/started-work-link';
 import { Button, Checkbox, Textarea } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
-import { Input } from '@/shared/ui/fields/input';
 import { Select } from '@/shared/ui/fields/select';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { watchDroppedFiles } from '@/features/terminal';
 
-import { reportPreference } from '../../model/work/report-preference';
+import { reportPreference } from '@/shared/lib/preferences/report-preference';
 import type { TaskProject } from '../../model/work/task-projects';
 import type { StartBox as Box } from '../../model/work/work-desk';
-import { WholePath } from '../ask/FolderPath';
-import { useAge } from '../sessions/use-age';
 import { AccountsLink } from './AccountsLink';
+import { StartOptions } from './StartOptions';
+import { useKeptAtFault } from './use-kept-at-fault';
 import { useRefusalWords } from './use-refusal-words';
 import { FOCUS_CLASS } from './work-classes';
 
@@ -33,6 +34,8 @@ export interface ProjectChoice {
 
 export interface StartBoxProps {
   box: Box;
+  /** Where the task starts; `null` while that is not known, and where nothing can start. */
+  project: { path: string; name: string } | null;
   nowMs: number;
   /** Where several projects are open: the one it starts in, which the person chooses before anything can start. */
   choice?: ProjectChoice | null;
@@ -48,15 +51,19 @@ export interface StartBoxProps {
 }
 
 /** Where a person says what to do. The agent, the branch and the folder are filled in, and can be looked at. */
-export function StartBox({ box, nowMs, choice = null, word, presses, unusable, onEdit, onPreview, onStart }: StartBoxProps) {
+export function StartBox({ box, project, nowMs, choice = null, word, presses, unusable, onEdit, onPreview, onStart }: StartBoxProps) {
   const t = useTranslations('workStatus.startWork');
+  const kept = useTranslations('settingsGathered.kept');
   const tool = useTranslations('workStatus.tool');
   const wordsOf = useRefusalWords();
   const optionsId = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const card = useRef<HTMLDivElement>(null);
+  const keptAtFault = useKeptAtFault();
   const [hasPastedPicture, setHasPastedPicture] = useState(false);
-  const { text, branch, areOptionsOpen, preview, isStarting } = box;
+  /** Why the last press on an offer, or on another folder, did nothing; it goes with the next change. */
+  const [keepSays, setKeepSays] = useState<'notKept' | 'notUndone' | StartedWorkRefusal | null>(null);
+  const { text, branch, startsFrom, place, areOptionsOpen, preview, isStarting } = box;
   const isEmpty = text.trim() === '';
   const lacksProject = choice !== null && choice.chosen === null;
   const would = unusable === undefined && !lacksProject && preview?.is === 'would' ? preview : null;
@@ -71,7 +78,9 @@ export function StartBox({ box, nowMs, choice = null, word, presses, unusable, o
     element.setSelectionRange(element.value.length, element.value.length);
   }, [presses]);
 
-  const asked = useDebounced(JSON.stringify([text, branch, choice?.chosen?.path, asksReport]), PAUSE_MS);
+  // Settings opens over this box: what is kept there changes what Start makes of the same words.
+  const keptForIt = useToldChoices(project?.path ?? null);
+  const asked = useDebounced(JSON.stringify([text, branch, startsFrom, place, choice?.chosen?.path, asksReport, keptForIt]), PAUSE_MS);
   useEffect(() => {
     void onPreview();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a pause in typing asks, not a new function of the parent
@@ -111,8 +120,14 @@ export function StartBox({ box, nowMs, choice = null, word, presses, unusable, o
   };
 
   const refusal = box.refusal ?? (preview?.is === 'refused' ? preview.why : null) ?? would?.problem ?? null;
+  // The folder that is kept or was picked takes none now: the options stay, as another one is picked there.
+  const goneFolder = project !== null && would === null && preview?.is === 'refused' && preview.why.is === 'placeUnusable' ? preview.why.folder : null;
+  const canChoose = would !== null || goneFolder !== null;
   const isNameAtFault = refusal?.is === 'nameTaken' || refusal?.is === 'nameInvalid';
-  const says = unusable ?? (refusal ? wordsOf(refusal) : hasPastedPicture ? t('picture') : null);
+  // An undo that did not take leaves the setting as it was kept, which is what the settings' own sentence says.
+  const notKept = keepSays === null ? null : keepSays === 'notUndone' ? kept('notSaved') : keepSays === 'notKept' ? t('keep.notKept', { project: project?.name ?? '' }) : wordsOf(keepSays);
+  const ofKept = would ? keptAtFault(would) : null;
+  const says = unusable ?? (refusal ? wordsOf(refusal) : null) ?? notKept ?? (hasPastedPicture ? t('picture') : null) ?? ofKept?.says;
   return (
     <div data-testid="work-box" className="w-full max-w-170">
       <div
@@ -142,10 +157,25 @@ export function StartBox({ box, nowMs, choice = null, word, presses, unusable, o
           className="px-4.5 pt-4.5"
         />
         {choice ? <ChooseProject choice={choice} isStarting={isStarting} /> : null}
-        {areOptionsOpen && would ? <Options id={optionsId} would={would} branch={branch} isNameAtFault={isNameAtFault} nowMs={nowMs} onBranch={(name) => onEdit({ branch: name === '' ? null : name, refusal: null })} /> : null}
+        {areOptionsOpen && canChoose && project ? (
+          <StartOptions
+            id={optionsId}
+            box={box}
+            project={project}
+            would={would}
+            goneFolder={goneFolder}
+            isNameAtFault={isNameAtFault}
+            nowMs={nowMs}
+            onEdit={(patch) => {
+              setKeepSays(null);
+              onEdit({ ...patch, refusal: null });
+            }}
+            onSays={setKeepSays}
+          />
+        ) : null}
         <div className="flex h-12 items-center gap-1 pl-3 pr-2">
-          <span className="px-1.5 text-body leading-body text-[color:var(--color-text-secondary)]">{tool('claudeCode')}</span>
-          {would && !(isEmpty && branch === null && !areOptionsOpen) ? (
+          <span className="flex-none px-1.5 text-body leading-body text-[color:var(--color-text-secondary)]">{tool('claudeCode')}</span>
+          {canChoose && (goneFolder !== null || !(isEmpty && branch === null && !areOptionsOpen)) ? (
             <button
               type="button"
               data-testid="work-box-branch"
@@ -156,11 +186,11 @@ export function StartBox({ box, nowMs, choice = null, word, presses, unusable, o
             >
               <GitBranch size={ICON_SIZE.sm} aria-hidden className="flex-none" />
               <span className="flex-none">{t('newBranch')}</span>
-              <span data-testid="work-box-branch-name" className="min-w-0 truncate text-[color:var(--color-text-primary)]">{would.branch}</span>
+              <span data-testid="work-box-branch-name" className="min-w-0 truncate text-[color:var(--color-text-primary)]">{isEmpty && branch === null ? null : (would?.branch ?? branch ?? box.branchElsewhere)}</span>
               <ChevronDown size={ICON_SIZE.sm} aria-hidden className={cn('flex-none transition-transform', areOptionsOpen && 'rotate-180')} />
             </button>
           ) : null}
-          <Button size="sm" variant={isEmpty ? 'outline' : 'primary'} data-testid="work-box-start" className="ml-auto flex-none" busy={isStarting} disabled={unusable !== undefined || lacksProject || would?.problem != null || preview?.is === 'refused'} onClick={onStart}>{!choice ? word : choice.chosen ? t('startIn', { project: choice.chosen.name }) : t('pickProject')}</Button>
+          <Button size="sm" variant={isEmpty ? 'outline' : 'primary'} data-testid="work-box-start" className="ml-auto min-w-0 max-w-1/2" busy={isStarting} disabled={unusable !== undefined || lacksProject || would?.problem != null || preview?.is === 'refused'} onClick={onStart}>{!choice ? word : choice.chosen ? <span className="flex min-w-0 whitespace-pre">{t.rich('startIn', { name: choice.chosen.name, project: (name) => <span className="min-w-0 truncate" title={choice.chosen?.name}>{name}</span> })}</span> : t('pickProject')}</Button>
         </div>
       </div>
       <p
@@ -169,6 +199,8 @@ export function StartBox({ box, nowMs, choice = null, word, presses, unusable, o
         className={cn('min-h-10 px-4.5 pt-2.5 text-body leading-body', says ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
       >
         {says ?? (choice?.chosen ? t('keepsIn', { project: choice.chosen.name }) : t('keeps'))}
+        {/* What is kept is put right in Settings. */}
+        {ofKept !== null && says === ofKept.says ? <Button variant="ghost" size="xs" data-testid="work-box-settings" className="-my-1 ml-1" onClick={() => requestSettingsOpen({ settingId: ofKept.settingId })}>{t('keep.open')}</Button> : null}
       </p>
       {unusable === undefined && refusal?.is === 'account' ? <div className="px-4.5 pt-1"><AccountsLink /></div> : null}
       {request === null ? null : (
@@ -213,46 +245,4 @@ function ChooseProject({ choice: { projects, chosen, onChoose }, isStarting }: {
       )}
     </div>
   );
-}
-
-function Row({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div className="flex min-h-7 items-center gap-3">
-      <dt className="w-20 flex-none text-[color:var(--color-text-secondary)]">{name}</dt>
-      <dd className="min-w-0 flex-1 break-words text-[color:var(--color-text-primary)]">{children}</dd>
-    </div>
-  );
-}
-
-function Options({ id, would, branch, isNameAtFault, nowMs, onBranch }: { id: string; would: Extract<StartPreview, { is: 'would' }>; branch: string | null; isNameAtFault: boolean; nowMs: number; onBranch: (name: string) => void }) {
-  const t = useTranslations('workStatus.startWork');
-  return (
-    <dl id={id} data-testid="work-box-options" className="mx-4.5 mt-3 grid gap-1.5 border-y border-[color:var(--color-divider)] py-3 text-body leading-body">
-      <Row name={t('branch')}>
-        <Input
-          aria-label={t('branch')}
-          aria-invalid={isNameAtFault || undefined}
-          data-testid="work-box-branch-field"
-          size="sm"
-          value={branch ?? ''}
-          placeholder={would.branch}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          onChange={(event) => onBranch(event.target.value)}
-          className="w-78 max-w-full"
-        />
-      </Row>
-      <Row name={t('from')}><From from={would.from} nowMs={nowMs} /></Row>
-      <Row name={t('folder')}><WholePath path={would.folder} /></Row>
-      {would.leftOut === 'ignoredFiles' ? <Row name={t('missing')}>{t('missingWhat')}</Row> : null}
-    </dl>
-  );
-}
-
-function From({ from, nowMs }: { from: StartingPoint; nowMs: number }) {
-  const t = useTranslations('workStatus.startWork');
-  const { words } = useAge(from.fetchedAt ?? nowMs, nowMs);
-  if (from.isRemote) return from.fetchedAt === null ? from.name : t('fetched', { base: from.name, age: words });
-  return t('local', { base: from.name });
 }

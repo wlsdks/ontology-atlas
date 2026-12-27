@@ -598,7 +598,7 @@
     "new": "New task",
     "ask": "What should it do?",
     "start": "Start",
-    "startIn": "Start in {project}",
+    "startIn": "Start in <project>{name}</project>",
     "whichProject": "Which project?",
     "pickProject": "Pick a project",
     "newBranch": "New branch",
@@ -673,6 +673,8 @@
     },
     "leftBefore": "An earlier try to start this could not be cleared away. What is left is below.",
     "fail": {
+      "noRepository": "The repository of this task was not found. It may have been moved, or its disk is not connected. Once it is back at its place, you can go on.",
+      "folderMoved": "The folder of this task is at {folder} now. Move it back to its first place to go on.",
       "noCommit": "This repository has no commit yet. Make the first one, then start.",
       "folder": "The folder could not be made, and nothing was left behind. Git's reason is below.",
       "leftover": "The work did not start, and part of it could not be cleared away. What is left is below.",
@@ -905,14 +907,13 @@
     },
     "askReport": "Ask it to report what it left out and did not check",
     "keep": {
-      "prefix": "Keep {prefix} for {project}",
-      "done": "New tasks in {project} will use it",
+      "prefix": "Keep <prefix>{text}</prefix> for <project>{name}</project>",
+      "notKept": "Not kept for {project}. This task still starts as shown here.",
+        "donePrefix": "<prefix>{text}</prefix> kept for <project>{name}</project>",
+        "done": "Kept for <project>{name}</project>",
       "undo": "Undo",
       "open": "Open in Settings",
-      "otherBranch": "Another branch",
-      "otherFolder": "Another folder",
-      "baseGone": "{branch} is no longer in this repository, so this task starts from {base}.",
-      "placeGone": "New folders cannot be made in {folder} now. Choose another folder, then start."
+      "otherBranch": "Another branch"
     }
   },
   "conversation": {

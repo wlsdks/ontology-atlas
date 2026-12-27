@@ -598,7 +598,7 @@
     "new": "新しい仕事",
     "ask": "何をしますか？",
     "start": "開始",
-    "startIn": "{project}で開始",
+    "startIn": "<project>{name}</project>で開始",
     "whichProject": "どのプロジェクトで行いますか？",
     "pickProject": "プロジェクトを選んでください",
     "newBranch": "新しいブランチ",
@@ -610,7 +610,7 @@
     "keeps": "新しいフォルダで作業します。今のフォルダのファイルはそのままです。",
     "keepsIn": "{project}の新しいフォルダで作業します。今のフォルダのファイルはそのままです。",
     "workingCopy": "作業フォルダ{name}",
-    "missing": "含まれないもの",
+    "missing": "含まないもの",
     "missingWhat": ".envやnode_modulesなど、Gitが無視するファイル",
     "picture": "画像は開始したあとClaudeに貼り付けてください。ここにはファイルをドロップできます。",
     "tooLong": "最初のメッセージは{max}文字までで、今は{count}文字です。ファイルに保存してここにドロップしてください。",
@@ -673,6 +673,8 @@
     },
     "leftBefore": "この作業を前に開始しようとしたときのものを、すべて片付けられませんでした。残っているものは下にあります。",
     "fail": {
+      "noRepository": "この仕事のリポジトリが見つかりませんでした。移動したか、ディスクが接続されていないのかもしれません。元の場所に戻れば続けられます。",
+      "folderMoved": "この仕事のフォルダは今{folder}にあります。元の場所に戻すと続けられます。",
       "noCommit": "このリポジトリにはまだコミットがありません。最初のコミットを作ってから開始してください。",
       "folder": "フォルダを作成できませんでした。残ったものはありません。Gitの理由は下にあります。",
       "leftover": "作業を開始できず、作りかけのものをすべて片付けられませんでした。残っているものは下にあります。",
@@ -905,14 +907,13 @@
     },
     "askReport": "終わったら、やり残したことと確認していないことを報告するよう書き添える",
     "keep": {
-      "prefix": "{project}で{prefix}を使い続ける",
-      "done": "{project}で使い続けます",
+      "prefix": "<project>{name}</project>で<prefix>{text}</prefix>を使い続ける",
+      "notKept": "{project}に保存できませんでした。この仕事はここに書かれたとおりに始まります。",
+        "donePrefix": "<project>{name}</project>で<prefix>{text}</prefix>を使い続けます",
+        "done": "<project>{name}</project>で使い続けます",
       "undo": "元に戻す",
       "open": "設定で見る",
-      "otherBranch": "別のブランチ",
-      "otherFolder": "別のフォルダ",
-      "baseGone": "このリポジトリに{branch}がないため、今回は{base}から始めます。",
-      "placeGone": "今は{folder}に新しいフォルダを作れません。別のフォルダを選んでから始めてください。"
+      "otherBranch": "別のブランチ"
     }
   },
   "conversation": {

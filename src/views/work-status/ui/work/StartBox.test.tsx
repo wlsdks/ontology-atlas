@@ -2,12 +2,15 @@ import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-l
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { readNewTaskChoices } from '@/shared/lib/started-work/new-task-choices';
 import { plannedStart } from '@/shared/lib/started-work/started-work.fixture';
 
 import en from '../../../../../messages/en.json';
 import { boxOf, type StartBox as Box } from '../../model/work/work-desk';
 import { StartBox, type ProjectChoice } from './StartBox';
 
+const newTaskSettings = vi.hoisted(() => vi.fn(async () => ({ kind: 'failed', failure: null })));
+vi.mock('@/shared/lib/started-work/tauri-started-work-link', async (original) => ({ ...(await original<object>()), newTaskSettings }));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 
 afterEach(() => {
@@ -19,7 +22,7 @@ function draw(box: Partial<Box> = {}, unusable?: string, choice?: ProjectChoice)
   const [onStart, onEdit, onPreview] = [vi.fn(), vi.fn(), vi.fn(async () => null)];
   render(
     <IntlProvider locale="en" messages={en}>
-      <StartBox box={{ ...boxOf({}, 'new'), text: 'fix login', preview: plannedStart, ...box }} nowMs={1_798_000_120_000} word="Start" presses={1} unusable={unusable} choice={choice} onEdit={onEdit} onPreview={onPreview} onStart={onStart} />
+      <StartBox project={{ path: "/code/shop", name: "shop" }} box={{ ...boxOf({}, 'new'), text: 'fix login', preview: plannedStart, ...box }} nowMs={1_798_000_120_000} word="Start" presses={1} unusable={unusable} choice={choice} onEdit={onEdit} onPreview={onPreview} onStart={onStart} />
     </IntlProvider>,
   );
   return { onStart, onEdit, onPreview, field: screen.getByTestId('work-box-text') };
@@ -53,10 +56,10 @@ it('shows the branch it makes, and in its options where that begins, stands and 
   expect(onEdit).toHaveBeenLastCalledWith({ branch: 'login', refusal: null });
 });
 
-it('writes the home folder as ~ and ends a line of the folder only after a slash', () => {
+it('writes the home folder as ~, on one line whose whole path is its title', () => {
   draw({ areOptionsOpen: true, preview: { ...plannedStart, folder: '/Users/sample/dev/shop-worktrees/fix-login' } });
   const path = screen.getByTitle('/Users/sample/dev/shop-worktrees/fix-login');
-  expect([...path.children].map(({ textContent }) => textContent)).toEqual(['~/', 'dev/', 'shop-worktrees/', 'fix-login']);
+  expect(path).toHaveTextContent('~/dev/shop-worktrees/fix-login');
 });
 
 it('lets the system rewrite nothing that is typed', () => {
@@ -158,4 +161,26 @@ it('asks anew what Start would do as the tick changes', () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('asks anew what Start would make once a setting of the project changed over it', async () => {
+  vi.useFakeTimers();
+  try {
+    const { onPreview } = draw();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    const before = onPreview.mock.calls.length;
+    newTaskSettings.mockResolvedValueOnce({ kind: 'ok', value: { kind: 'no-repository' } } as never);
+    await act(async () => {
+      await readNewTaskChoices('/code/shop');
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    expect(onPreview).toHaveBeenCalledTimes(before + 1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('names no branch while nothing is written, where the kept folder is gone', () => {
+  draw({ text: '', preview: { is: 'refused', why: { is: 'placeUnusable', folder: '/gone', inside: null } }, branchElsewhere: 'feat/work-1' });
+  expect(screen.getByTestId('work-box-branch-name')).toBeEmptyDOMElement();
 });
