@@ -331,7 +331,7 @@ impl StartedWork {
         Preview::Would {
             folder: project.folder_of(&shown),
             branch: shown,
-            from: project.from.clone(),
+            from: Box::new(project.from.clone()),
             base_gone: project.base_gone.clone(),
             settings_file: settled.found.into(),
             unreadable: settled.unreadable,

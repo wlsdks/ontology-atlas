@@ -41,7 +41,7 @@ pub enum Preview {
     Would {
         branch: String,
         folder: PathBuf,
-        from: StartingPoint,
+        from: Box<StartingPoint>,
         base_gone: Option<BaseGone>,
         /// Whether what the person kept for new tasks could be read. Without it this is Atlas's own way.
         settings_file: SettingsFile,
@@ -580,13 +580,13 @@ mod tests {
         let preview = Preview::Would {
             branch: "fix".into(),
             folder: "/f".into(),
-            from: StartingPoint {
+            from: Box::new(StartingPoint {
                 name: "main".into(),
                 is_remote: false,
                 commit: "c".into(),
                 committed_at: 1,
                 fetched_at: None,
-            },
+            }),
             base_gone: None,
             settings_file: SettingsFile::Read,
             unreadable: vec![SettingName::StartingPoint],

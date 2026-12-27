@@ -202,7 +202,7 @@ impl SettingsFile {
 
     fn of(&self, repository: &str) -> Told {
         let entry = self.repositories.get(repository);
-        entry.map(Told::of).unwrap_or_default()
+        entry.map_or_default(Told::of)
     }
 
     /// Whether it says anything else now.
@@ -217,7 +217,9 @@ impl SettingsFile {
         };
         let is_so_already = match self.repositories.get(repository) {
             None => value.is_none(),
-            Some(Entry::Settings(own)) => own.get(name).map_or(value.is_none(), |raw| stands(raw)),
+            Some(Entry::Settings(own)) => own
+                .get(name)
+                .map_or_else(|| value.is_none(), |raw| stands(raw)),
             Some(Entry::Other(_)) => false,
         };
         if is_so_already {
