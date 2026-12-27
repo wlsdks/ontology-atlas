@@ -207,6 +207,19 @@ describe('a change of look while a program runs', () => {
     next.close();
   });
 
+  it('leaves its place alone once it is closed before the next frame', async () => {
+    give(before);
+    render(pane());
+    await field();
+    Object.assign(terminal.library.element!.parentElement!.style, { width: '900px', height: '180px' });
+    await said('line\r\n'.repeat(300));
+    give({ ...before, fontSize: 15 });
+    const scrolls = vi.spyOn(terminal.library, 'scrollLines').mockImplementation(() => {});
+    terminal.close();
+    await new Promise<void>(afterPaint);
+    expect(scrolls).not.toHaveBeenCalled();
+  });
+
   it('scrolls on from its place after rows of a new height that are as many as before', async () => {
     give(before);
     render(pane());
