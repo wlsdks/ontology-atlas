@@ -5,6 +5,7 @@ use std::thread;
 use hand_rules::shut::Declares;
 use hand_rules::wire::{AskOf, Permission, ToldOf, Why};
 use serde_json::{Value, json};
+use tokio::runtime::Builder;
 use turn_door::{AskedBy, NO_TURN, Reach};
 
 use super::*;
@@ -286,6 +287,53 @@ fn a_pick_the_keychain_did_not_take_is_none_and_the_question_stays() {
     assert!(refused.contains("hand-picks-not-kept"), "{refused}");
     assert_eq!(desk.present()["asks"].as_array().map(Vec::len), Some(1));
     assert_eq!(code(&desk.looks(&turn, "Mail")), "waiting_for_person");
+}
+
+/// As where the person has not unlocked it yet, or said no to macOS the first time.
+#[test]
+fn picks_that_did_not_read_are_read_by_the_next_who_asks() {
+    let desk = desk();
+    desk.item.fails.store(1, Ordering::SeqCst);
+    let turn = desk.turn(1);
+    assert_eq!(code(&desk.looks(&turn, "Notes")), "waiting_for_person");
+    assert!(desk.present()["trouble"].is_string());
+    assert_eq!(code(&desk.looks(&turn, "Notes")), "looked");
+    let present = desk.present();
+    assert_eq!(present["trouble"], json!(null));
+    assert_eq!(present["picks"].as_array().map(Vec::len), Some(1));
+    assert_eq!(present["asks"], json!([]));
+}
+
+#[test]
+fn a_call_that_waits_for_the_keychain_answers_in_its_time_and_hears_a_stop() {
+    let runtime = Builder::new_multi_thread().build().expect("a runtime");
+    let with = |hold: Duration| {
+        let item = PlantedItem::with([picked(&notes())]);
+        let hand = PlantedHand::that(as_asked);
+        PlantedDesk::tried_beside(runtime.handle(), &[notes()], item, hand, hold)
+    };
+    let desk = with(Duration::from_millis(50));
+    let turn = desk.turn(1);
+    let asks = locked(&desk.item.asks);
+    for _ in 0..2 {
+        let told = desk.looks(&turn, "Notes");
+        assert!(told.starts_with("waiting_for_person\nmacOS asks"), "{told}");
+    }
+    drop(asks);
+    waits_until(|| desk.desk.board().reading.is_done);
+    assert_eq!(code(&desk.looks(&turn, "Notes")), "looked");
+
+    let desk = with(LONG);
+    let turn = desk.turn(1);
+    let asks = locked(&desk.item.asks);
+    thread::scope(|scope| {
+        let looks = scope.spawn(|| desk.looks(&turn, "Notes"));
+        waits_until(|| desk.desk.board().reading.is_under_way);
+        desk.stops(&turn);
+        let told = looks.join().expect("it answers");
+        assert_eq!(code(&told), "stopped_by_person");
+    });
+    drop(asks);
 }
 
 #[test]

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -12,6 +12,7 @@ use hand_rules::seen::{ActSeen, AsAsked, LookSeen, Outcome, PartSeen};
 use hand_rules::shut::Declares;
 use hand_rules::wire::{AskOf, Permission, ToldOf};
 use serde_json::Value;
+use tokio::runtime::Handle;
 use turn_door::{
     AnswersTurn as _, AskedBy, Cancelled, ConversationKey, Reach, Road, ToolCall, Turn,
 };
@@ -89,7 +90,7 @@ pub(crate) struct PlantedMac {
     /// What happens as an app is opened; it did not start when this says `false`.
     #[cfg(test)]
     pub(crate) opens: Arc<std::sync::OnceLock<Opens>>,
-    pub(crate) pages_opened: Arc<std::sync::atomic::AtomicU32>,
+    pub(crate) pages_opened: Arc<AtomicU32>,
     pub(crate) opens_no_page: Arc<AtomicBool>,
 }
 
@@ -128,9 +129,8 @@ impl Computer for PlantedMac {
     }
 
     fn open_permission_page(&self) -> bool {
-        self.pages_opened
-            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        !self.opens_no_page.load(std::sync::atomic::Ordering::SeqCst)
+        self.pages_opened.fetch_add(1, Ordering::SeqCst);
+        !self.opens_no_page.load(Ordering::SeqCst)
     }
 
     fn is_list_added_to(&self) -> bool {
@@ -143,6 +143,10 @@ impl Computer for PlantedMac {
 pub(crate) struct PlantedItem {
     pub(crate) text: Arc<Mutex<Option<String>>>,
     pub(crate) takes_nothing: Arc<AtomicBool>,
+    /// How often it does not let itself be read.
+    pub(crate) fails: Arc<AtomicU32>,
+    /// Held while macOS asks the person whether it may be read.
+    pub(crate) asks: Arc<Mutex<()>>,
     place: Option<PathBuf>,
 }
 
@@ -158,6 +162,14 @@ impl PlantedItem {
 
 impl PicksItem for PlantedItem {
     fn text(&self) -> Result<Option<String>, NotRead> {
+        let _answered = locked(&self.asks);
+        let one_less = |left: u32| left.checked_sub(1);
+        let fails = self
+            .fails
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, one_less);
+        if fails.is_ok() {
+            return Err(NotRead::Unreadable);
+        }
         Ok(locked(&self.text).clone())
     }
 
@@ -325,13 +337,14 @@ pub(crate) fn as_asked(what: &AskOf) -> Does {
     })
 }
 
-/// Its record is in the folder `records`, and what a turn leaves to do is done in place.
+/// Its record is in the folder `records`. Without `later` what a turn leaves to do is done in place.
 pub(crate) fn desk_over(
     mac: PlantedMac,
     item: PlantedItem,
     hand: PlantedHand,
     records: &Path,
     hold: Duration,
+    later: Option<Handle>,
 ) -> Desk {
     Desk::over(Parts {
         is_offered: true,
@@ -340,7 +353,7 @@ pub(crate) fn desk_over(
         hand: Box::new(hand),
         is_answered: true,
         records: Some(records.to_path_buf()),
-        later: None,
+        later,
         hold,
     })
 }

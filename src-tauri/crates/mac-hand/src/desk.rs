@@ -1,23 +1,29 @@
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, PoisonError, TryLockError};
 use std::time::{Duration, Instant, SystemTime};
 
 use act_door::{Attached, StreamOwner};
 use actor_kit::blocking::start_blocking;
 use confined_files::epoch_milliseconds;
+use hand_rules::answers::Code;
 use hand_rules::names::{AppPicked, HOLD};
 use tokio::runtime::Handle;
 
+use crate::agent_words::Answer;
 use crate::atlas_hand::{Hand, NoHand};
-use crate::board::Board;
+use crate::board::{Board, Reading};
+use crate::calls::{Call, is_over};
 use crate::operations::{HandState, HandStateSnapshot};
-use crate::picks::Picks;
+use crate::picks::{NotRead, Picks};
 use crate::picks_item::{KeptPicks, NoItem, NotChanged, PICKS_STAND_IN, PicksItem};
 use crate::record_file::{Found, RecordFile};
 use crate::records::Records;
-use crate::state::HandTrouble;
+use crate::state::{HandTrouble, HandWaits};
 use crate::system_calls::installed_apps::InstalledApp;
 use crate::system_calls::{Computer, NoComputer};
+
+const KEYCHAIN_ASKS: &str = "macOS asks the person whether Atlas may read its own list of the apps they allowed. Tell them that \
+     you wait, and end your turn; they can let you go on.";
 
 /// The one desk of the app. Every clone is the same desk.
 #[derive(Clone)]
@@ -54,8 +60,8 @@ struct Held {
     record: Mutex<Option<RecordFile>>,
     /// Something changed on the board that a call may wait for.
     changed: Condvar,
-    /// The Keychain and the record are read once, by whoever needs them first.
-    read: Once,
+    /// The record is opened by whoever needs it first.
+    record_is_opened: Once,
     /// The picks as Atlas knows them. Its lock is held over the Keychain, so there is one change at a time.
     picking: Mutex<KeptPicks>,
     /// The apps as they were found last.
@@ -142,7 +148,7 @@ impl Desk {
             board: Mutex::new(Board::telling(Arc::clone(&told))),
             record: Mutex::new(None),
             changed: Condvar::new(),
-            read: Once::new(),
+            record_is_opened: Once::new(),
             picking: Mutex::new(KeptPicks::default()),
             apps: Mutex::new(None),
             told,
@@ -207,30 +213,81 @@ impl Desk {
         self.0.told.follow()
     }
 
-    /// The first who comes reads; whoever comes meanwhile waits for it.
+    /// Waits for macOS's question about the Keychain as long as it stands. Whoever comes meanwhile shares what
+    /// came of it, and one that failed is tried again by the next.
     pub(crate) fn read_what_is_kept(&self) {
-        self.0.read.call_once(|| {
-            let picks = {
-                let mut kept = self.picking();
-                kept.picks(self.parts().item.as_ref()).cloned()
-            };
-            let picks = picks.map(|picks| self.present(picks));
-            let found = self.open_record().map(|(file, found)| {
-                *self.record() = Some(file);
-                found
-            });
+        self.opens_the_record();
+        let tried = {
             let mut board = self.board();
-            let trouble = match picks {
-                Ok(picks) => {
-                    board.set_picks(picks);
-                    None
-                }
-                Err(why) => Some(HandTrouble::from(why)),
-            };
-            if let Some(found) = found {
-                board.set_records(Records::of(found.runs));
+            if board.reading.is_done {
+                return;
             }
-            self.tell_trouble(&board, trouble);
+            board.reading.is_under_way = true;
+            board.reading.tried
+        };
+        self.reads_the_picks(tried);
+    }
+
+    /// The same for a call, which answers in its time and hears a stop.
+    pub(crate) fn knows_the_picks(&self, call: &Call<'_>) -> Result<(), Answer> {
+        let (tried, is_first) = {
+            let mut board = self.board();
+            if board.reading.is_done {
+                return Ok(());
+            }
+            if let Some(code) = is_over(&mut board, call.turn, call.cancelled) {
+                return Err(code.into());
+            }
+            // The page shows it, and the person can stop it.
+            board.waits(call.turn, &call.app, HandWaits::Nothing, now_ms());
+            let was_under_way = std::mem::replace(&mut board.reading.is_under_way, true);
+            (board.reading.tried, !was_under_way)
+        };
+        if is_first {
+            self.later(move |desk| {
+                desk.opens_the_record();
+                desk.reads_the_picks(tried);
+            });
+        }
+        let late = Answer::saying(Code::WaitingForPerson, KEYCHAIN_ASKS);
+        self.held(call, late, |board| {
+            let is_tried = board.reading.is_done || board.reading.tried != tried;
+            is_tried.then_some(Ok(()))
+        })
+    }
+
+    /// Unless somebody has tried since `tried`.
+    fn reads_the_picks(&self, tried: u64) {
+        let mut kept = self.picking();
+        let is_first = self.board().reading.tried == tried;
+        if is_first {
+            // The page is told why not.
+            let _ = self.takes_over(&mut kept);
+        }
+    }
+
+    /// The picks of the Keychain, once they are read.
+    fn takes_over(&self, kept: &mut KeptPicks) -> Result<(), NotRead> {
+        let picks = kept.picks(self.parts().item.as_ref()).cloned();
+        let picks = picks.map(|picks| self.present(picks));
+        let mut board = self.board();
+        board.reading = Reading {
+            tried: board.reading.tried + 1,
+            is_under_way: false,
+            is_done: picks.is_ok(),
+        };
+        let read = picks.map(|picks| board.set_picks(picks));
+        self.tell_trouble(&board, read.err().map(HandTrouble::from));
+        self.has_changed();
+        read
+    }
+
+    fn opens_the_record(&self) {
+        self.0.record_is_opened.call_once(|| {
+            if let Some((file, found)) = self.open_record() {
+                *self.record() = Some(file);
+                self.board().set_records(Records::of(found.runs));
+            }
         });
     }
 
@@ -265,8 +322,13 @@ impl Desk {
     }
 
     /// An app that was replaced since it was picked leaves the list, and is asked for like any other.
+    /// While the list is read or changed it stays there, and fits the app no more than before.
     pub(crate) fn lets_replaced_picks_go(&self) {
-        let _one = self.picking();
+        let _one = match self.0.picking.try_lock() {
+            Ok(one) => one,
+            Err(TryLockError::Poisoned(one)) => one.into_inner(),
+            Err(TryLockError::WouldBlock) => return,
+        };
         let picks = self.board().picks.clone();
         let picks = self.present(picks);
         self.board().set_picks(picks);
@@ -298,25 +360,19 @@ impl Desk {
 
     /// Writes the change to the Keychain first: what it did not keep is not picked.
     pub(crate) fn change_picks(&self, edit: impl FnOnce(&mut Picks)) -> Result<(), NotChanged> {
-        self.read_what_is_kept();
+        self.opens_the_record();
         let mut kept = self.picking();
-        let changed = kept.change(self.parts().item.as_ref(), edit);
-        let changed = changed.map(|picks| self.present(picks));
-        let mut board = self.board();
-        match changed {
-            Ok(picks) => {
-                board.set_picks(picks);
-                self.tell_trouble(&board, None);
-                self.has_changed();
-                Ok(())
-            }
-            Err(NotChanged::NotRead(why)) => {
-                board.set_picks(Picks::default());
-                self.tell_trouble(&board, Some(why.into()));
-                Err(NotChanged::NotRead(why))
-            }
-            Err(why) => Err(why),
+        let is_read = self.board().reading.is_done;
+        if !is_read {
+            self.takes_over(&mut kept).map_err(NotChanged::NotRead)?;
         }
+        let picks = kept.change(self.parts().item.as_ref(), edit)?;
+        let picks = self.present(picks);
+        let mut board = self.board();
+        board.set_picks(picks);
+        self.tell_trouble(&board, None);
+        self.has_changed();
+        Ok(())
     }
 }
 

@@ -100,14 +100,6 @@ impl Desk {
         }
         let signature = self.parts().computer.signature(&app.copy.path);
         let signature = signature.ok_or_else(|| Answer::saying(Code::Never, NOT_SIGNED))?;
-        self.read_what_is_kept();
-        let is_replaced = {
-            let picks = &self.board().picks;
-            picks.has(&app.copy) && !picks.fits(&app.copy, &signature.requirement)
-        };
-        if is_replaced {
-            self.lets_replaced_picks_go();
-        }
         let call = Call {
             turn,
             app,
@@ -115,6 +107,14 @@ impl Desk {
             cancelled,
             until,
         };
+        self.knows_the_picks(&call)?;
+        let is_replaced = {
+            let (copy, picks) = (&call.app.copy, &self.board().picks);
+            picks.has(copy) && !picks.fits(copy, &call.signature.requirement)
+        };
+        if is_replaced {
+            self.lets_replaced_picks_go();
+        }
         self.is_allowed(&call)?;
         if let Asked::Act(_) = asked {
             if turn.may == Reach::Look {
@@ -137,7 +137,7 @@ impl Desk {
     pub(crate) fn held<T>(
         &self,
         call: &Call<'_>,
-        late: Code,
+        late: impl Into<Answer>,
         mut ready: impl FnMut(&mut Board) -> Option<Result<T, Answer>>,
     ) -> Result<T, Answer> {
         let mut woken = Instant::now();

@@ -7,7 +7,7 @@ use hand_rules::wire::{AskOf, ToldOf};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use test_acts::Acts;
-use tokio::runtime::Builder;
+use tokio::runtime::{Builder, Handle};
 use turn_door::{AnswersTurn as _, AskedBy, Turn};
 
 use super::{PlantedHand, PlantedItem, PlantedMac, desk_over, locked, told, turn};
@@ -35,6 +35,18 @@ impl PlantedDesk {
         Self::tried_in(folder, apps, item, hand, hold)
     }
 
+    /// What nobody waits for goes to a thread of `later`, as in the app.
+    pub(crate) fn tried_beside(
+        later: &Handle,
+        apps: &[InstalledApp],
+        item: PlantedItem,
+        hand: PlantedHand,
+        hold: Duration,
+    ) -> Self {
+        let folder = tempfile::tempdir().expect("a folder");
+        Self::over(folder, apps, item, hand, hold, Some(later.clone()))
+    }
+
     pub(crate) fn tried_in(
         folder: TempDir,
         apps: &[InstalledApp],
@@ -42,9 +54,21 @@ impl PlantedDesk {
         hand: PlantedHand,
         hold: Duration,
     ) -> Self {
+        Self::over(folder, apps, item, hand, hold, None)
+    }
+
+    fn over(
+        folder: TempDir,
+        apps: &[InstalledApp],
+        item: PlantedItem,
+        hand: PlantedHand,
+        hold: Duration,
+        later: Option<Handle>,
+    ) -> Self {
         let mac = PlantedMac::with(apps);
         let records = folder.path().join("hand");
-        let desk = desk_over(mac.clone(), item.clone(), hand.clone(), &records, hold);
+        let (its_mac, its_item, its_hand) = (mac.clone(), item.clone(), hand.clone());
+        let desk = desk_over(its_mac, its_item, its_hand, &records, hold, later);
         Self {
             desk,
             mac,

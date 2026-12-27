@@ -17,10 +17,20 @@ use crate::run::Run;
 use crate::state::{AppId, AppName, HandPermission, HandRecord, HandTrouble, HandWaits, PickRow};
 use crate::system_calls::installed_apps::InstalledApp;
 
+/// How far the picks of the Keychain are read.
+#[derive(Debug, Default)]
+pub(crate) struct Reading {
+    /// How often it was tried to an end.
+    pub(crate) tried: u64,
+    pub(crate) is_under_way: bool,
+    pub(crate) is_done: bool,
+}
+
 /// All the desk knows, behind one lock, and what of it the page was told. Whatever changes here is told
 /// before the lock is free, so the page hears it in its order.
 pub(crate) struct Board {
     pub(crate) picks: Picks,
+    pub(crate) reading: Reading,
     pub(crate) asks: Asks,
     pub(crate) works: Works,
     pub(crate) records: Records,
@@ -36,6 +46,7 @@ impl Board {
     pub(crate) fn telling(told: Arc<StreamOwner<HandState>>) -> Self {
         Self {
             picks: Picks::default(),
+            reading: Reading::default(),
             asks: Asks::default(),
             works: Works::default(),
             records: Records::default(),

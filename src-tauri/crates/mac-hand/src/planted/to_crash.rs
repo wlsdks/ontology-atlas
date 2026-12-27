@@ -50,7 +50,7 @@ pub fn to_crash(act: &str, folder: &Path) -> Option<ToCrash> {
     });
     let records = folder.join("hand");
     let mac = PlantedMac::with(&[notes]);
-    let desk = desk_over(mac, item, hand, &records, Duration::ZERO);
+    let desk = desk_over(mac, item, hand, &records, Duration::ZERO, None);
     let turn = turn(1, AskedBy::Person);
     let input = match act {
         "hand_pick" | "hand_unpick" => json!({ "id": NOTES }),
