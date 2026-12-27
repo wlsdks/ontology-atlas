@@ -110,7 +110,7 @@ for (const screen of SCREENS) {
       const drawn = new Set<string>();
       Object.assign(window, { drawnBefore: () => [...drawn] });
       new MutationObserver(() => {
-        for (const id of ['acp-starting', 'acp-chat-empty', 'acp-chat-stop-connecting']) if (document.querySelector(`[data-page-dock] [data-testid="${id}"]`)) drawn.add(id);
+        for (const id of ['talk-starting', 'talk-empty', 'talk-stop-connecting']) if (document.querySelector(`[data-page-dock] [data-testid="${id}"]`)) drawn.add(id);
       }).observe(document.body, { childList: true, subtree: true });
     });
     await him(page).click();

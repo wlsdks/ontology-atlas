@@ -52,11 +52,11 @@ describe('while the panel starts', () => {
     claude.talk.next.show = waits;
     const ends = claude.wire.end;
     claude.wire.end = async (terminal) => { await waits; return ends(terminal); };
-    const isSaid = () => screen.queryByTestId('acp-starting') !== null;
-    const view = render(<AcpChatPanel {...PANEL} resumeLatest sessionEnabled={false} />);
+    const isSaid = () => screen.queryByTestId('talk-starting') !== null;
+    const view = render(<AgentTalkPanel {...PANEL} resumeLatest sessionEnabled={false} />);
     await act(async () => {});
     expect(isSaid(), 'before the panel stands').toBe(false);
-    view.rerender(<AcpChatPanel {...PANEL} resumeLatest />);
+    view.rerender(<AgentTalkPanel {...PANEL} resumeLatest />);
     if (isThere) await waitFor(() => expect(claude.talk.did.shown).toEqual(['c-1']));
     else await waitFor(() => expect(isSaid()).toBe(true));
     expect(isSaid()).toBe(!isThere);
