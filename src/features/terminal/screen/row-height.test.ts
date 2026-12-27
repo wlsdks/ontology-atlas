@@ -39,7 +39,7 @@ describe('wholeLetterSize', () => {
   it.each([[14, 6.999969482421875], [18, 8.99993896484375], [20, 9.999984741210938], [24, 11.999969482421875]])('gives a letter of %dpx that measures %d its whole pixels', (size, width) => {
     const asked = wholeLetterSize(width, size, 1);
     expect(Math.floor((width * asked) / size)).toBe(size / 2);
-    expect(asked).toBeCloseTo(size, 2);
+    expect(asked - size, 'a size Linux can draw').toBe(1 / 64);
   });
 
   it('leaves every other size as it is', () => {
