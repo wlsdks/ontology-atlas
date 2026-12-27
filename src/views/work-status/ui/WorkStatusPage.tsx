@@ -220,7 +220,7 @@ function MonitorScreen({ comparedRoot, readAtMs, isStopped, isChosenHere, isWher
   useEffect(() => forgetPorts, []);
   const running = sessions.filter(session => session.endedAtMs === null).length;
   const unread = unreadHere(monitor);
-  const isWork = tab === 'sessions';
+  const isWork: boolean = tab === 'sessions';
   // Only the repository Harness reads has a Conflicts tab to open, and only the tabs say what collides: Work
   // shows none of it, and comparing runs Git in every changed worktree. This screen's own watch says when again.
   const conflicts = useHarnessConflicts(isWork ? null : comparedRoot, readAtMs).count ?? 0;
