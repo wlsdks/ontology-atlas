@@ -59,7 +59,7 @@ export const grayAreaCalls = (page: Page, command: string) =>
   page.evaluate((name) => (window as unknown as GrayAreaWindow).__gray.calls.filter((call) => call.command === name).length, command);
 
 type Runtimes = NonNullable<Parameters<typeof installLibraryWorkHarness>[1]>;
-export interface GrayAreaHarnessOptions extends Pick<Runtimes, 'runtimeIds' | 'localTurn' | 'listsConversations'> {
+export interface GrayAreaHarnessOptions extends Pick<Runtimes, 'runtimeIds' | 'localTurn'> {
   locale?: 'en' | 'ko';
   /** The concept whose panel stands open; `null` opens the map alone. */
   concept?: string | null;

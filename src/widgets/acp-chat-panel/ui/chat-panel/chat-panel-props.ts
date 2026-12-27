@@ -13,7 +13,6 @@ import type { SeatedRequest } from '@/shared/lib/agent-chat/message-box';
 import type { DraftStore } from '@/shared/lib/agent-chat/use-message-box';
 
 import type {
-  AcpAutoDecision,
   AcpEvent,
   AcpMapIntent,
   AcpPresentationIntent,
@@ -28,7 +27,6 @@ import type {
   TaskBaselineCaptureResult,
   UseAcpSessionOptions,
 } from '@/features/acp-session';
-import type { WikiTemplateProblem } from '@/features/library';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 
 import type { ToolLabel } from '@/features/acp-session';
@@ -127,15 +125,6 @@ export interface NoticeActions {
   openPage: (path: string) => void;
 }
 
-/**
- * What a permission card knows of the page an agent wants to write: its check is still running, it
- * was checked, or no check could be had. The card holds its Allow only while one is running.
- */
-export type WriteCheck =
-  | { state: 'checking' }
-  | { state: 'checked'; ok: boolean; problems: ReadonlyArray<WikiTemplateProblem> }
-  | { state: 'unchecked' };
-
 export type AcpSessionTold = Pick<SessionState, 'status' | 'events' | 'pending' | 'sessionId' | 'error'>;
 
 /** What only the app's one talk has: it stands open with no agent started, until the person goes into it. */
@@ -158,7 +147,7 @@ export interface AcpChatPanelProps {
   /** The screen the running answer was sent from, where that is not the one that seats the conversation. */
   sentFrom?: AppAddress;
   mcpServers?: unknown[];
-  /** False renders the scaffold without starting the ACP process. */
+  /** False renders the scaffold without starting the program. */
   sessionEnabled?: boolean;
   /**
    * True reopens the folder's latest conversation instead of a blank one. Required, so a new
@@ -172,8 +161,6 @@ export interface AcpChatPanelProps {
    * With `resumeLatest` false: this conversation or a blank one that says so, never another.
    */
   resumeFirst?: { readonly sessionId: string } | null;
-  /** Its conversations are about one matter of their own: no panel that reopens the folder's latest takes one. */
-  standsApart?: boolean;
   /** Names that matter for as long as the folder has it: its conversation is found again by this after Atlas was closed. */
   job?: string | null;
   putAway?: boolean;
@@ -200,23 +187,6 @@ export interface AcpChatPanelProps {
   draftStore?: DraftStore;
   /** The host's other chat is open over that box: this panel takes no request, writes nothing in it, and reads it again after. */
   isBoxElsewhere?: boolean;
-  /** Checks a file write before the person decides; null for a request no check will ever come for. */
-  judgeWrite?: (request: {
-    requestId?: string | number | null;
-    sessionId?: string | null;
-    filePath: string | null;
-    statedPaths?: readonly string[];
-    rawInput: Record<string, unknown>;
-    toolKind: string | null;
-  }) => WriteCheck | null;
-  /** Answers a file permission itself, reading what it needs at the request; a rejection is an answer too. */
-  autoDecide?: (request: {
-    filePath: string | null;
-    statedPaths?: readonly string[];
-    rawInput: Record<string, unknown>;
-    toolKind: string | null;
-    toolName: string | null;
-  }) => AcpAutoDecision | Promise<AcpAutoDecision>;
   suggestions?: readonly ChatSuggestion[];
   onSuggestionAction?: (suggestion: ChatSuggestion) => boolean;
   knownSlugs?: ReadonlySet<string>;
@@ -289,7 +259,7 @@ export interface AcpChatPanelProps {
   onBusyChange?: (busy: boolean, readOnly: boolean, outlives: boolean, stop: (() => void) | null, waiting: boolean, stopping: boolean) => void;
   /**
    * The workarounds fix this conversation works on: `vaultRoot` is then the fix's worktree or its
-   * base, and the session starts with `fixId` (`useAcpSession`).
+   * base, and the session starts with `fixId`.
    */
   fixId?: string | null;
   /** Each turn's end and what the agent wrote in it; a parked panel still tells it. */

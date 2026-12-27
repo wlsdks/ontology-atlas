@@ -44,21 +44,6 @@ export function hasVaultMcpServer(servers: readonly unknown[] | null | undefined
   );
 }
 
-/** Read back from the env `vaultMcpServers` writes (`OATLAS_WRITE_CONSENT=on`, only for runtimes that do not already ask), not from the runtime name. */
-export function vaultWriteConsentOn(servers: readonly unknown[] | null | undefined): boolean {
-  if (!Array.isArray(servers)) return false;
-  return servers.some((server) => {
-    if ((server as { name?: unknown } | null)?.name !== VAULT_MCP_SERVER_NAME) return false;
-    const env = (server as { env?: unknown } | null)?.env;
-    if (!Array.isArray(env)) return false;
-    return env.some(
-      (entry) =>
-        (entry as { name?: unknown } | null)?.name === 'OATLAS_WRITE_CONSENT' &&
-        (entry as { value?: unknown }).value === 'on',
-    );
-  });
-}
-
 /**
  * Empty when there is no known way to launch it (a nonexistent path gives a session with tools quietly absent), the
  * vault already registers the same server (see `vaultAlreadyRegisters`), or the folder is an organization folder: its

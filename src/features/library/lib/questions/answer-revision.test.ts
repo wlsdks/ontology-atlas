@@ -6,7 +6,6 @@ import {
   buildAnswerRevision,
   answerHistoryUnreadable,
   isRetainedAnswerPath,
-  automaticWikiWriteAllowed,
 } from './answer-revision';
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) =>
@@ -78,10 +77,6 @@ describe('retained answer evidence', () => {
     expect(isRetainedAnswerPath('wiki/answers/one')).toBe(true);
     expect(isRetainedAnswerPath('wiki/answers/../../project.md')).toBe(false);
     expect(isRetainedAnswerPath('wiki/plans.md')).toBe(false);
-    expect(automaticWikiWriteAllowed('wiki/plans.md')).toBe(true);
-    for (const path of ['wiki/answers/one.md', 'wiki/answers//one.md', 'wiki/notes/../answers/one.md', 'wiki/answers/./one.md', 'wiki/Answers/one.md', 'wiki/An\u017Fwers/one.md']) {
-      expect(automaticWikiWriteAllowed(path)).toBe(false);
-    }
   });
   it('refuses a refresh on a malformed thread edge', () => {
     // The same object `prepareAnswerRefresh` reads back from the file.

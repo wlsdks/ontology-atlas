@@ -19,6 +19,7 @@ Install runs only the plan the sheet showed: the plan is made anew inside the jo
 - One plan of up to four steps: Node.js, the tool, its connector, and sign-in.
 - Pinned versions, shown as exact commands before anything runs.
 - Only Claude Code is set up from nothing.
+- Removal on the Agents page (`src/features/agent-setup/`) of what an earlier Atlas installed or signed in. Since 2026-12-26 no screen starts the installation.
 
 ## Excludes
 - Finding what is wrong with an agent already here: `capabilities/agent-environment-doctor`.

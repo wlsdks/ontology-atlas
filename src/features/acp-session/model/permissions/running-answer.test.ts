@@ -4,10 +4,9 @@ import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 
 import type { PendingPermission } from './ask-permission';
 import type { AcpPermissionRequest } from './permission-request';
-import { chatWaitKeyOf, permissionShapeOf, runningAnswerOf, runningResponder } from './running-answer';
+import { chatWaitKeyOf, runningAnswerOf, runningResponder } from './running-answer';
 
 const ALL_OPTIONS: AcpPermissionRequest['options'] = [
-  { kind: 'allow_always', name: 'Always', optionId: 'always-1' },
   { kind: 'reject_once', name: 'Deny', optionId: 'reject-1' },
   { kind: 'allow_once', name: 'Allow once', optionId: 'allow-1' },
 ];
@@ -35,12 +34,6 @@ function pendingOf(req: AcpPermissionRequest, resolve: (optionId: string | null)
 const read = (filePath: string, extra: Partial<AcpPermissionRequest> = {}) =>
   request({ toolKind: 'read', toolName: 'Read', filePath, rawInput: { file_path: filePath }, ...extra });
 
-it('is not called a change inside the folder once a diff beside it names a file outside', () => {
-  const edit = (path: string) => request({ toolKind: 'edit', rawInput: {}, statedPaths: ['/vault/a.md'], statedChanges: [{ path, before: 'a', after: 'b' }] });
-  expect(permissionShapeOf(edit('/vault/a.md'), '/vault').locality).toBe('inside-folder');
-  expect(permissionShapeOf(edit('/etc/hosts'), '/vault').locality).toBe('elsewhere');
-});
-
 describe('what Running may answer in place', () => {
   it('a command whose arguments are the whole request, with the folder it runs in', () => {
     expect(runningAnswerOf(pendingOf(request()), '/vault', false)).toEqual({ kind: 'command', command: 'pnpm test', cwd: '/code/app' });
@@ -56,7 +49,7 @@ describe('what Running may answer in place', () => {
     ['a write', pendingOf(request({ toolKind: 'edit', toolName: 'Edit', filePath: '/elsewhere/a.md', rawInput: { file_path: '/elsewhere/a.md' } }))],
     ['a delete', pendingOf(request({ toolKind: 'delete', filePath: '/elsewhere/a.md', rawInput: { file_path: '/elsewhere/a.md' } }))],
     ['an ontology change to review', pendingOf(request({ reviewKind: 'ontology-write', toolName: 'mcp__atlas-vault__add_concept', toolKind: 'edit', rawInput: { slug: 'x' } }))],
-    ['a request without allow_once', pendingOf(request({ options: [ALL_OPTIONS[0]!, ALL_OPTIONS[1]!] }))],
+    ['a request without allow_once', pendingOf(request({ options: [ALL_OPTIONS[0]!] }))],
     ['a request without an id', pendingOf(request({ requestId: null }))],
     ['a request whose id is absent', pendingOf(request({ requestId: undefined }))],
     ['a command run in the background', pendingOf(request({ rawInput: { command: 'pnpm dev', run_in_background: true } }))],

@@ -283,7 +283,7 @@ test.describe("organization flow", () => {
       await expect(steps.last()).toHaveAccessibleName(/^Step 5 of 5, Pay the claim, done by Claims team lead, as the whole process is; not stated for this step$/);
 
       // Reading the drawing starts no agent.
-      expect((await bridgeState(page)).commands.filter((command) => command === "acp_start" || command === "acp_send")).toEqual([]);
+      expect((await bridgeState(page)).commands).not.toContain("talk_open");
     });
   });
 });

@@ -80,7 +80,7 @@ export function AutomationScheduleRow({ round, runner, selected, tabbable, onSel
   const cadence = cadenceLabel(round.cadence);
   const notHere = runner.notAllowedHere.has(round.id);
   const onHere = round.enabled && !notHere;
-  const startsOnPress = runner.agentStarts === 'on-a-press' && mayAskAgent(round);
+  const startsOnPress = mayAskAgent(round);
   const allowSentenceId = `automation-allow-${round.id}`;
   const StateIcon = running ? Play : onHere && !startsOnPress ? CalendarClock : Pause;
 

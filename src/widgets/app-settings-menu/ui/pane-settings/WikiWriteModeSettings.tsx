@@ -1,6 +1,5 @@
 import { useTranslations } from 'use-intl';
 
-import { IS_CLAUDE_IN_TERMINAL } from '@/shared/config/agent/claude-in-terminal';
 import {
   useWikiWriteMode,
   writeWikiWriteMode,
@@ -18,7 +17,7 @@ export function WikiWriteModeSettings() {
       settingId="wiki-write-mode"
       testId="app-settings-wiki-write-mode"
       label={t('wikiWriteModeLabel')}
-      caption={mode === 'auto' ? t(IS_CLAUDE_IN_TERMINAL ? 'wikiWriteModeAutoCaptionTalk' : 'wikiWriteModeAutoCaption') : t('wikiWriteModeAskCaption')}
+      caption={t(mode === 'auto' ? 'wikiWriteModeAutoCaption' : 'wikiWriteModeAskCaption')}
       control={
         <SegmentedControl<WikiWriteMode>
           ariaLabel={t('wikiWriteModeLabel')}

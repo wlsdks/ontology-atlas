@@ -67,7 +67,7 @@ test('a talk whose code does not come says so, and one press later the first req
   const TALK_CODE = /\/TalkPiece[^/]*\.(?:tsx|js)/;
   await page.route(TALK_CODE, (route) => route.abort());
   const harness = await openCodeAsItIs(page);
-  const prompts = async () => (await harness.snapshot(page)).calls.filter(({ method }) => method === 'session/prompt').length;
+  const prompts = async () => (await harness.snapshot(page)).calls.filter(({ method }) => method === 'asked').length;
   await page.getByTestId('map-start-build').click();
   await expect(page.getByText('This panel could not be opened.')).toBeVisible();
   expect(await prompts()).toBe(0);
@@ -95,7 +95,7 @@ test('a first map asked for before the talk\'s code is there is given back when 
   release();
   await page.getByTestId('app-nav-rail-item-map').click();
   await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
-  expect((await harness.snapshot(page)).calls.filter(({ method }) => method === 'session/prompt')).toEqual([]);
+  expect((await harness.snapshot(page)).calls.filter(({ method }) => method === 'asked')).toEqual([]);
   await expect(page.getByTestId('map-start')).toHaveAttribute('data-stage', 'ready');
 });
 

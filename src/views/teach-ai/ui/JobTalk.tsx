@@ -44,7 +44,6 @@ export function JobTalk({ folder, workId, job, jobPath, talk, agent, runtimeId, 
       mcpServers={agent.mcpServers}
       resumeLatest={false}
       resumeFirst={resumeFirst}
-      standsApart
       job={jobPath ?? workId}
       putAway={!isShown}
       prefillRequest={prefillRequest}

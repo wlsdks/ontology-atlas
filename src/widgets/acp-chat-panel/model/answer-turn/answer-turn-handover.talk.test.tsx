@@ -52,7 +52,7 @@ import { workRuns } from '@/features/work-run';
 
 import { AcpChatPanel } from '../../ui/AcpChatPanel';
 import { AcpChatPanelKeeper } from '../../ui/AcpChatPanelKeeper';
-import { folderBusyOf, heldProps, keptHolder, keptPanels, type KeptPanel } from '../kept-panels';
+import { folderBusyFor, folderBusyOf, heldProps, keptHolder, keptPanels, type KeptPanel } from '../kept-panels';
 import { answerTurnKey } from './answer-turns';
 import { answerTurns } from './answer-turn-store';
 import { conversationRequests } from './conversation-request';
@@ -85,10 +85,10 @@ let claude: ReturnType<typeof newClaude>;
 const prompts = () => claude.asked;
 /** The terminals that were ended. */
 const ended = () => claude.talk.did.ended;
-const send = async (statement: string) => {
+const send = async (statement: string, from: 'forYou' | 'unverified' = 'forYou') => {
   let result = '';
   await act(async () => {
-    result = await answerTurns.send({ conversation, slug: 'refund', statement, typed: `Answer to ${statement}`, locale: 'en', from: 'forYou' });
+    result = await answerTurns.send({ conversation, slug: 'refund', statement, typed: `Answer to ${statement}`, locale: 'en', from });
   });
   return result;
 };
@@ -129,6 +129,25 @@ describe('the one conversation of Needs you and Unverified', () => {
     await waitFor(() => expect(turnOf(ASKED[1]!)?.phase).toBe('settled'));
     expect(prompts()).toHaveLength(2);
     expect(claude.asksToOpen).toBe(1);
+  });
+
+  it('is named by the screen the answer was sent from, also once Review seats it', async () => {
+    const screenOf = () => folderBusyFor('map:chat', ROOT)?.screen;
+    const view = render(<App><NeedsYou /></App>);
+    await send(ASKED[0]!);
+    expect(screenOf()).toBe('forYou');
+    await agentConnects();
+    await waitFor(() => expect(prompts()).toHaveLength(1));
+    view.rerender(<App><Review /></App>);
+    expect(screenOf()).toBe('forYou');
+    await agentEnds();
+    await waitFor(() => expect(turnOf(ASKED[0]!)?.phase).toBe('settled'));
+
+    await send(ASKED[1]!, 'unverified');
+    await waitFor(() => expect(prompts()).toHaveLength(2));
+    expect(screenOf()).toBe('changes');
+    await agentEnds();
+    await waitFor(() => expect(turnOf(ASKED[1]!)?.phase).toBe('settled'));
   });
 
   it('keeps connecting when Review seats it unsettled and leaves again before the agent is ready', async () => {

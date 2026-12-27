@@ -10,12 +10,12 @@ elements: []
 path: src/views/automations/ui/AutomationsPage.tsx
 created_by: "agent:claude-code"
 dependencies: [capabilities/in-app-coding-agent]
-relation_notes: { capabilities/in-app-coding-agent: "A round that is not the map check is a turn of the in-app agent, so it waits until that agent is ready." }
+relation_notes: { capabilities/in-app-coding-agent: "A round that is not the map check is a turn of the in-app agent, so it starts only when the person presses Run now and Claude Code is ready." }
 ---
 
-Runs a check or an agent's round on the open folder on a schedule the person set, and keeps each result to be read.
+Runs a check on the open folder on a schedule the person set, or a round with the person's own Claude Code when they press Run now, and keeps each result to be read.
 
-While the app is open a tick plans the runs: a schedule runs when it is enabled, its time has come, it is allowed on this computer and its agent is ready, and nothing starts while another run is going. A map check also waits until the computer has room, and holds no turn while it waits (`src/features/library-rounds/model/round-schedule.ts:L37-L51`).
+While the app is open a tick plans the runs: a schedule runs when it is enabled, its time has come, it is allowed on this computer and it asks no agent, and nothing starts while another run is going. A map check also waits until the computer has room, and holds no turn while it waits (`src/features/library-rounds/model/round-schedule.ts:L37-L51`).
 
 ## Includes
 - Schedules over the map and over the documents, Run now, Pause, and a run history.

@@ -1,4 +1,4 @@
-/** Codex's row, where its program says who is signed in and the list of agents, found through the adapter, says another thing. */
+/** Codex's row, where its program says who is signed in and the list of agents, says another thing. */
 import { act, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -13,18 +13,13 @@ import en from '../../../../../messages/en.json';
 import { chatAgentListOf } from '../../model/chat-agents';
 import { AgentsBoard } from './AgentsBoard';
 
-const at = vi.hoisted(() => ({ isInTerminal: false }));
-vi.mock('@/shared/config/agent/codex-in-terminal', () => ({ get IS_CODEX_IN_TERMINAL() { return at.isInTerminal; } }));
 const link = vi.hoisted(() => ({ now: null as unknown as ReturnType<typeof scriptedAgentAccounts> }));
 vi.mock('@/shared/lib/agent-accounts/tauri-agent-accounts-link', () => ({
   agentAccountsLink: new Proxy({}, { get: (_, call: string) => link.now[call as keyof typeof link.now] }),
 }));
 
 const told = vi.fn();
-afterEach(() => {
-  at.isInTerminal = false;
-  told.mockReset();
-});
+afterEach(() => told.mockReset());
 
 async function show(signIn: { is: 'signedOut' } | { is: 'signedIn'; address: null }, found: AcpRuntimeStatus['state']) {
   link.now = scriptedAgentAccounts({ whoIsSignedIn: async () => ({ ...signedInAtWork, signIn }) as SignInSeen });
@@ -55,11 +50,5 @@ describe('the chat of Codex under its account', () => {
   it('has the list read again once the person signed in there', async () => {
     await show({ is: 'signedIn', address: null }, 'login-needed');
     expect(told).toHaveBeenCalledWith('codex-acp');
-  });
-
-  it.each([[false, true], [true, false]])('looks into the adapter only where the chat uses it; in a terminal: %s', async (isInTerminal, hasCheck) => {
-    at.isInTerminal = isInTerminal;
-    const plate = await show({ is: 'signedIn', address: null }, 'ready');
-    expect(plate.queryByTestId('agents-chat-menu') !== null).toBe(hasCheck);
   });
 });

@@ -113,7 +113,6 @@ checks:
   test-mcp-registration: pnpm test:mcp:registration
   test-mcp-rpc: pnpm test:mcp:rpc
   test-mcp-unit: pnpm test:mcp:unit
-  test-panels-on-terminal: pnpm test:panels-on-terminal
   test-perf: pnpm test:perf
   test-perf-perf-graph-test: node --test scripts/perf/perf-graph.test.mjs
   test-persona-ask: pnpm test:persona:ask
@@ -258,7 +257,6 @@ programs:
       - test-mcp-registration
       - test-mcp-rpc
       - test-mcp-unit
-      - test-panels-on-terminal
       - test-perf
       - test-perf-perf-graph-test
       - test-persona-ask

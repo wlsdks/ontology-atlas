@@ -57,14 +57,8 @@ process.env.TZ = 'UTC';
  */
 const HANG_LIMIT = 30_000 * (Number(process.env.ATLAS_RUNS_AT_ONCE) || 1);
 
-/** `pnpm test:panels-on-terminal` reads the page as it is once Claude Code runs in a terminal of Atlas. */
-const alias = process.env.ATLAS_PANELS_ON_TERMINAL
-  ? [{ find: '@/shared/config/agent/claude-in-terminal', replacement: `${import.meta.dirname}/tests/helpers/claude-in-terminal-on.ts` }]
-  : [];
-
 // The Vite config supplies the transform, the path aliases and the build's variables, so a test reads the code as the build does.
 export default defineConfig((env) => mergeConfig(viteConfig(env), {
-  resolve: { alias },
   test: {
     // A run started by hand takes the share a heavy step gets, not every core; CI takes them all.
     maxWorkers: Number(shareOfMachine().VITEST_MAX_WORKERS) || undefined,

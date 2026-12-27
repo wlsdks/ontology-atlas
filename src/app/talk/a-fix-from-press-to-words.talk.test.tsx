@@ -51,7 +51,7 @@ let claude: ReturnType<typeof newClaude>;
 
 const doors = { acpDockFrameOpen: true, acpChatOpen: true, vaultAgentOpen: false };
 const runtimes = {
-  chatMounted: true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: noop, setChatMounted: noop,
+  chatMounted: true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startTalk: noop, setChatMounted: noop,
   agentOpeningRequest: null, setAgentOpeningRequest: noop, acpRuntime: { id: 'claude-acp', label: 'Claude' }, acpRuntimes: [],
   chooseAcpRuntime: noop, setAcpPresentationVisible: noop,
 };

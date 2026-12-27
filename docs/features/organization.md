@@ -1034,12 +1034,10 @@ or The sources name no number for these goals; the questions the turn added
 to goal documents follow as a count that opens Organization. A goal document
 the turn writes raises no change toast of its own.
 
-Its write rule is the read's: a write in the folder but outside
-`organization/` is refused, and the judge refuses a measure claim that
-breaks its shape, a changed ruling and a write under My reading. That it
-writes only measure claims and open questions, and only on goals, is asked,
-not enforced: a fact it adds to a goal, or a claim on another document, is
-judged like any other write.
+As in every conversation, the judge refuses a changed ruling and a write under
+My reading. That it writes only below `organization/`, only measure claims and
+open questions, and only on goals, is asked, not enforced: a fact it adds to a
+goal, or a claim on another document, is judged like any other write.
 
 ## Reading the new sources
 
@@ -1102,33 +1100,27 @@ any card and before the screen's own rule: Atlas works out the text the tool
 would leave and sends it to `organization_judge_write`, which answers what it
 refuses and what it sets aside.
 
-- Refused, before any card: adding or removing `ruled_out`, writing under
-  `## My reading`, a path outside `organization/`, a file on disk that
-  cannot be read as an organization document (then neither can be compared),
-  and a measure claim that breaks its shape and was not already on disk
-  the same way (see [Measures](#measures)).
-  The agent receives only the refusal; the adapter tells the model the
-  person declined. The conversation names the file and gives each reason once,
+- Refused, before any card: adding or removing `ruled_out`, and writing under
+  `## My reading` or in what the person marked as theirs. The agent is told why. The conversation names the file and gives each reason once,
   in the language of the app, for the person to read.
-- Everything else the crate finds (a broken shape, a link to a document not
+- Everything else the crate finds (a broken shape, a measure claim that breaks
+  its own, see [Measures](#measures), a link to a document not
   written yet, a quote not in its source) is set aside and does not stop the
   write, so the first document into an empty folder may link the next.
-- A write with nothing refused is then treated like any other Markdown write
-  in the folder: it applies without a card only where those do (writes may
-  apply without one, undo is ready and copies the file, not plan mode), and
-  the transcript names it as any write applied without review; otherwise the
-  card asks, and under Ask before every write it always does. A screen's own
+- A write with nothing refused is then treated like any other write in the
+  folder: the person's own settings of the program say whether it asks, and
+  under Ask before every write it always does. A screen's own
   rule may still refuse or ask, never allow it unasked.
 - A delete or a move asks for the file tools' card, as do a request that
   names two documents, text that cannot be known, and a judge that is absent
   or fails.
 
 The folder name is compared as the file system does on macOS and Windows
-(any letter case, either separator), and the vault's rule for writes without
-a card passes an organization document only as the one the judge let
-through. A write under `sources/`, in any folder, never applies without a
-card: a forged source would make any quote found. The read-the-sources turn
-adds one rule of its own: any other write inside the folder is refused.
+(any letter case, either separator), and an organization document passes only as the one the judge let through. A
+write below the open folder's `sources/`, and a command that removes or moves
+files there, always asks once that folder is there: a forged source would make
+any quote found. That the read-the-sources turn writes nothing else in the
+folder is asked of it, not enforced.
 
 **A file that cannot be read.** A document whose text cannot be read, or that
 names no type, is left out whole. Every screen that draws a conclusion from the
@@ -1185,10 +1177,8 @@ The empty screens say the sources are being read only while they are.
 The read-the-sources turn rings the Organization row and its card opens this
 screen. A document this page's read or repair turn writes raises no change
 toast of its own (the page counts it instead); a change made anywhere else
-keeps its toast. In the conversation, writes applied without review one after
-another, with only tool calls between them, read as one line that counts the
-files, as in every conversation of the app; the files stay listed with undo
-where the conversation lists what it changed. While any turn of the folder runs, from any screen, neither Read the
+keeps its toast. In the conversation, the files stay listed with undo where it
+lists what it changed. While any turn of the folder runs, from any screen, neither Read the
 new sources, Have them corrected nor This is right can start. When the
 turn ends completed, the page appends to `organization/_log.md`
 (`organization_log_read`) only the sources it sent that the turn's own tool
@@ -1269,10 +1259,8 @@ name.
 
 ### Reasons
 
-A write that brings a measure claim breaking its shape is refused, so every
-reading it adds can be drawn. The same claim with the same problem already on
-disk is set aside instead, as other shape problems are, so one old bad claim
-does not refuse every later write to its goal; `unit`, `sample` or `judged` on
+A measure claim that breaks its shape is set aside, as other shape problems are,
+and the conversation says so under the write; `unit`, `sample` or `judged` on
 a claim that is not one of the four words is set aside too. So is one of the
 three keys written with no value (`sample:` or `sample: ""`): as an empty
 `since` or `until` is, the key is there and its value is judged (an empty

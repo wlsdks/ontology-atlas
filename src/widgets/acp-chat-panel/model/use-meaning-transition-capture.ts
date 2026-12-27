@@ -23,7 +23,7 @@ type Identity = MeaningTransitionV2['identity'];
 const identityKey = (identity: Identity) => JSON.stringify([identity.vaultId, identity.sessionGeneration,
   identity.userEventId, typeof identity.requestId, identity.requestId, identity.toolCallId]);
 
-/** Owns only local decision evidence; ACP execution permission remains in useAcpSession. */
+/** Owns only local decision evidence; the talk's session answers each request. */
 export function useMeaningTransitionCapture(input: {
   context?: CaptureContext;
   vaultRoot: string | null;

@@ -84,10 +84,6 @@
     "filesPrepared": "已准备的文件"
   },
   "mapping": {
-    "limitAhead": {
-      "fiveHour": "5 小时限额已用 {percent, number}%，这次运行可能会用完。",
-      "weekly": "每周限额已用 {percent, number}%，这次运行可能会用完。"
-    },
     "title": "正在补上地图上还没有的代码功能",
     "request": "第 {part, number} 个请求",
     "onMap": "{total, number} 项功能中 <count>{mapped}</count> 项（{percent, number}%）",
@@ -116,7 +112,7 @@
     "startTitle": "补上地图上还没有的代码功能",
     "startBody": "在代码中找到了 {total, number} 项功能，但地图上只有 {mapped, number} 项（{percent, number}%）。点击「开始」后，智能体会读取其余代码并添加到地图上。大约需要 {duration}，向智能体发送约 {requests, number} 个请求。",
     "approvalLine": "每次修改地图前都会先询问。在设置中关闭“每次写入前询问”后会直接进行。",
-    "approvalAuto": "新增、修改以及一次最多五项删除会直接进行，之后可以撤销。只有覆盖已有内容时才会先询问。",
+    "approvalAuto": "新增和修改会直接进行，之后可以撤销。删除、合并或重命名概念前会先询问。",
     "showLess": "简要显示",
     "cancelledTitle": "已停止：请求在完成前被取消了",
     "approvalLineShort": "先询问你",

@@ -31,7 +31,7 @@
     "button": "Allow on this computer"
   },
   "title": "Automations",
-  "lede": "Choose what runs on a schedule, then see what each run found. It runs on this computer while Atlas is open.",
+  "lede": "Choose what to run, then see what each run found. What uses an agent starts when you press Run now; the rest runs on a schedule while Atlas is open.",
   "tabsAria": "Automation types",
   "tabs": {
     "ontology": "Ontology",
@@ -72,7 +72,7 @@
   "runsPartlyRead": "Part of this folder's run history cannot be read, so a run may be missing.",
   "noSummary": "The run finished without a saved summary.",
   "failedNoResult": "The agent did not finish its reply, so this run left no result.",
-  "noAgentReview": "No coding agent was ready on this computer, so this review did not run. Open Agent setup to sign in, then run it again.",
+  "noAgentReview": "Automations run in your own Claude Code, and it was not ready on this computer, so this review did not run. Open Agent setup to sign in, then run it again.",
   "openAgents": "Open Agent setup",
   "failedError": "This run stopped on an error. Run it again; if it stops again, open Details to see the error.",
   "failedFolderNotRead": "Atlas had not finished reading this folder, so this run checked nothing. Run it again in a moment.",
@@ -123,7 +123,7 @@
       },
       "when": {
         "title": "When it runs",
-        "body": "On the cadence you pick, such as hourly, every six hours or daily. A run missed while the app was closed runs once when it next opens."
+        "body": "A map check runs at the time you pick while Atlas is open; one missed while it was closed runs once when it next opens. What uses an agent starts only when you press Run now."
       },
       "writes": {
         "title": "What it may change",
@@ -151,7 +151,7 @@
       },
       "when": {
         "title": "When it runs",
-        "body": "On the cadence you pick, such as hourly, every six hours or daily. A run missed while the app was closed runs once when it next opens."
+        "body": "A check with no agent runs at the time you pick while Atlas is open; one missed while it was closed runs once when it next opens. What uses an agent starts only when you press Run now."
       },
       "writes": {
         "title": "What it may change",
@@ -180,7 +180,6 @@
     "sheet": {
       "limit": "Concepts per run",
       "limitHint": "Between 1 and 25. The concepts that have waited longest go first; the rest wait for the next run.",
-      "cost": "No agent run when no concept's code changed. Otherwise one agent run that reads up to {limit, plural, one {# concept} other {# concepts}} and at most {size} of text · at most {count, number} a day at this cadence.",
       "noGit": "This folder is not in a Git repository, so a recheck could not commit its changes or undo them. Open Git to make it a repository, then schedule the recheck."
     },
     "outcome": "Rechecked",
@@ -189,7 +188,7 @@
     "skippedUncommitted": "{count, plural, one {# concept was skipped because its document has} other {# concepts were skipped because their documents have}} changes you have not committed.",
     "ignored": "{count, plural, one {# answer named a concept that was not in this run, so Atlas ignored it.} other {# answers named concepts that were not in this run, so Atlas ignored them.}}",
     "none": "No concept's code changed after its document, so no agent ran.",
-    "noAgent": "No coding agent was ready on this computer, so nothing was rechecked. Open Agent setup to sign in, then run it again.",
+    "noAgent": "Automations run in your own Claude Code, and it was not ready on this computer, so nothing was rechecked. Open Agent setup to sign in, then run it again.",
     "heldBranch": "Not run: {branch} is the remote's default branch, and a recheck commits only on a working branch. Switch to a working branch, then run it again.",
     "heldGit": "Not run. {reason}",
     "replyUnreadable": "The agent's reply could not be read, so no document was changed. Run it again.",
@@ -232,7 +231,7 @@
       "heldGit": "Not undone. {reason}",
       "unrecorded": "The run history in .ontology-atlas/rounds-ledger.jsonl could not record this undo, so these documents may still be offered for undo."
     },
-    "heldRefused": "Not run: this schedule's last change could not be committed. Fix what stopped the commit, then press Run now. The schedule runs by the clock again once a run commits.",
+    "heldRefused": "Not run: this schedule's last change could not be committed. Fix what stopped the commit, then press Run now.",
     "headMoved": "The repository moved to another commit during this run, so Atlas changed no document. Run it again.",
     "commitHeldBranch": "When the agent finished, {branch} was checked out, and it is the remote's default branch, so Atlas changed no document. Switch to a working branch, then run it again.",
     "commitHeldGit": "Nothing could be committed when the agent finished, so no page was changed. {reason}",
@@ -303,15 +302,15 @@
     "preview": {
       "title": "What will happen",
       "checkSourcesReview": "{cadence}, while Atlas is open, Atlas compares each wiki page with the sources it cites and lists the pages whose sources changed under Run history. No file changes.",
-      "checkSourcesDraft": "{starts, select, press {When you press Run now} other {{cadence}, while Atlas is open}}, Atlas compares each wiki page with the sources it cites. When a source changed, the agent runs once and writes an updated page as a draft. It never changes the ontology.",
-      "importDraft": "{starts, select, press {When you press Run now} other {{cadence}, while Atlas is open}}, the agent reads {service} and copies new or changed documents into sources/, at most {limit, plural, one {# document} other {# documents}} per run, then writes wiki pages from them as drafts. It never changes the ontology.{starts, select, press { It uses only those tools of {service} whose names say that they read; any other is blocked and named under Run history. It replaces a document only if a service wrote it.} other {}}",
-      "reviewOntology": "{starts, select, press {When you press Run now} other {{cadence}, while Atlas is open}}, the agent reads the ontology and its code and proposes one small improvement under Run history. No file changes; you apply a proposal on the map yourself.",
-      "recheckMark": "{starts, select, press {When you press Run now} other {{cadence}, while Atlas is open}}, the agent rereads up to {limit, plural, one {# concept} other {# concepts}} whose code changed after their documents. Atlas records evidence_checked in each one still accurate and commits those documents on the checked-out branch, never pushing. One press under Run history undoes the run.",
+      "checkSourcesDraft": "When you press Run now, Atlas compares each wiki page with the sources it cites. When a source changed, the agent runs once and writes an updated page as a draft. It never changes the ontology.",
+      "importDraft": "When you press Run now, the agent reads {service} and copies new or changed documents into sources/, at most {limit, plural, one {# document} other {# documents}} per run, then writes wiki pages from them as drafts. It never changes the ontology. It uses only those tools of {service} whose names say that they read; any other is blocked and named under Run history. It replaces a document only if a service wrote it.",
+      "reviewOntology": "When you press Run now, the agent reads the ontology and its code and proposes one small improvement under Run history. No file changes; you apply a proposal on the map yourself.",
+      "recheckMark": "When you press Run now, the agent rereads up to {limit, plural, one {# concept} other {# concepts}} whose code changed after their documents. Atlas records evidence_checked in each one still accurate and commits those documents on the checked-out branch, never pushing. One press under Run history undoes the run.",
       "checkMapReview": "{cadence}, while Atlas is open, Atlas compares every concept with your files and Git by fixed rules and lists what is new in Review, under To review. No agent and no AI run, and nothing leaves this computer. No document changes.",
       "checkSourcesNothing": "Saved answers are reviewed in the Wiki, so this automation has no page to check. Choose another folder."
     },
-    "noAgent": "No coding agent is ready on this computer. You can save this automation; its runs stop until you sign an agent in through Agent setup.",
-    "agentUnknown": "Atlas could not tell whether a coding agent is signed in. You can save this automation; check the agent in Agent setup.",
+    "noAgent": "Automations run in your own Claude Code, and it is not ready on this computer. You can save this automation; it cannot run until you sign in to Claude Code through Agent setup.",
+    "agentUnknown": "Automations run in your own Claude Code, and Atlas could not tell whether it is signed in. You can save this automation; check Claude Code in Agent setup.",
     "running": "Running now. Changes you save apply from the next run.",
     "lastFailed": "The last run failed. Run history says why.",
     "kindChanges": "This changes what the automation does. Saving allows it on this computer.",
@@ -578,7 +577,7 @@
   },
   "start": {
     "title": "Choose what to run on a schedule",
-    "body": "It runs on this computer while Atlas is open. You choose the time next.",
+    "body": "What uses an agent starts when you press Run now. The rest runs at the time you pick, while Atlas is open.",
     "agent": {
       "used": "Uses an agent",
       "missing": "Needs an agent",
@@ -591,6 +590,6 @@
     },
     "onlyInGit": "Only in a Git repository"
   },
-  "noAgentShort": "No agent ready",
+  "noAgentShort": "Claude Code not ready",
   "startsOnPress": "Starts only when you press Run now"
 }

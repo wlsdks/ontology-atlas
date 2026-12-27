@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 
-import { isGuardedRuntime } from "@/features/acp-session";
+import { talkProgramOf } from "@/features/acp-session";
 import { onAcpRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
 import { detectAcpRuntimes } from "@/shared/lib/agent-chat/tauri-acp";
-import { useAgentDefaults, usableDefault } from "@/shared/lib/preferences/agent-default-preferences";
 
 type DetectedRuntimes = Awaited<ReturnType<typeof detectAcpRuntimes>>;
 
@@ -12,42 +11,35 @@ export interface GuardedAcpRuntime {
   label: string;
 }
 
-/**
- * A runtime that is logged in, verified and guarded, or null: a round never runs on any other. The
- * automations default when it is one of them, else the first.
- */
-export function pickGuardedRuntime(detected: DetectedRuntimes, defaultRuntime: string): GuardedAcpRuntime | null {
-  const usable = (detected ?? []).filter(
-    (candidate) => candidate.state === "ready" && candidate.verified && isGuardedRuntime(candidate.id, candidate.isolated),
-  );
-  const chosen = usableDefault(defaultRuntime, usable);
-  const picked = usable.find((candidate) => candidate.id === chosen) ?? usable[0];
+/** The one program a round runs over. */
+const runsRounds = ({ id }: { id: string }): boolean => talkProgramOf(id) === "claude-code";
+
+/** Claude Code where it is signed in, or null: a round never runs on any other. */
+export function pickGuardedRuntime(detected: DetectedRuntimes): GuardedAcpRuntime | null {
+  const picked = (detected ?? []).find((candidate) => candidate.state === "ready" && runsRounds(candidate));
   return picked ? { id: picked.id, label: picked.label } : null;
 }
 
-/** What the scan found out; `unknown` when it failed, or could not tell whether a guarded tool is signed in. */
+/** What the scan found out; `unknown` when it failed, or could not tell whether Claude Code is signed in. */
 export type GuardedRuntimeScan = { status: "checking" | "unknown" | "none" } | { status: "ready"; runtime: GuardedAcpRuntime };
 
 const CHECKING: GuardedRuntimeScan = { status: "checking" };
 
-function scanOf(detected: DetectedRuntimes, defaultRuntime: string): GuardedRuntimeScan {
-  const runtime = pickGuardedRuntime(detected, defaultRuntime);
+function scanOf(detected: DetectedRuntimes): GuardedRuntimeScan {
+  const runtime = pickGuardedRuntime(detected);
   if (runtime) return { status: "ready", runtime };
-  const untold = (detected ?? []).some(
-    (candidate) => (candidate.state === "login-unknown" || candidate.state === "cli-unknown") && isGuardedRuntime(candidate.id, candidate.isolated),
-  );
+  const untold = (detected ?? []).some((candidate) => candidate.state === "login-unknown" && runsRounds(candidate));
   return { status: untold ? "unknown" : "none" };
 }
 
 /** The same two-step scan the Library runs: the fast pass names tools on disk, only the login probe settles it. */
 export function useGuardedAcpRuntime(rootPath: string | null): GuardedRuntimeScan {
   const [scan, setScan] = useState<GuardedRuntimeScan>(CHECKING);
-  const defaultRuntime = useAgentDefaults().automations.runtime;
   useEffect(() => {
     let cancelled = false;
     const apply = (detected: DetectedRuntimes, settled: boolean) => {
       if (cancelled) return;
-      const next = scanOf(detected, defaultRuntime);
+      const next = scanOf(detected);
       setScan(settled || next.status === "ready" ? next : CHECKING);
     };
     void detectAcpRuntimes()
@@ -70,6 +62,6 @@ export function useGuardedAcpRuntime(rootPath: string | null): GuardedRuntimeSca
       cancelled = true;
       stopListening();
     };
-  }, [defaultRuntime, rootPath]);
+  }, [rootPath]);
   return scan;
 }

@@ -28,7 +28,7 @@ import {
   writeSessionListRead,
   writeSessionNamesRead,
 } from "./work-status-preferences";
-import { readAgentDefaults, writeAutomationsRuntimeDefault } from "./agent-default-preferences";
+import { readAgentDefaults, writeConversationRuntimeDefault } from "./agent-default-preferences";
 import { chooseCompileBrain, readCompileBrain } from "./compile-brain-preference";
 import { DEFAULT_FOOTPRINT, useFootprint, writeFootprint } from "./footprint-preferences";
 import {
@@ -210,12 +210,13 @@ const storedPreferences: StoredPreference[] = [
   {
     name: "agent defaults",
     key: "ontology-atlas:agent-defaults:v1",
-    defaultValue: { conversation: { runtime: "automatic", model: "automatic" }, automations: { runtime: "automatic" } },
+    defaultValue: { conversation: { runtime: "automatic", model: "automatic" } },
+    // An earlier version also kept the tool automations ran on.
     savedRaw: '{"conversation":{"runtime":"codex","model":"automatic"},"automations":{"runtime":"claude"}}',
-    savedValue: { conversation: { runtime: "codex", model: "automatic" }, automations: { runtime: "claude" } },
+    savedValue: { conversation: { runtime: "codex", model: "automatic" } },
     read: readAgentDefaults,
-    write: () => writeAutomationsRuntimeDefault("claude"),
-    writtenRaw: '{"conversation":{"runtime":"automatic","model":"automatic"},"automations":{"runtime":"claude"}}',
+    write: () => writeConversationRuntimeDefault("claude"),
+    writtenRaw: '{"conversation":{"runtime":"claude","model":"automatic"}}',
   },
   {
     name: "agent notifications",

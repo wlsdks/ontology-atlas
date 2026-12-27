@@ -14,9 +14,7 @@ const said = messages.acpChat.trouble;
 describe('what a run without an answer says', () => {
   it.each([
     ['claude-acp', 'usage limit reached, resets 3pm', said.limit.title, null],
-    ['claude-acp', 'authentication_failed', said.auth.titleClaude, { kind: 'signIn', runtimeId: 'claude-acp' }],
-    ['claude-acp', 'fetch failed: ENOTFOUND', said.network.title, null],
-    ['claude-acp', 'spawn npx ENOENT', said.launch.title, { kind: 'setUp', runtimeId: 'claude-acp' }],
+    ['claude-acp', 'authentication_failed', said.auth.titleClaude, { runtimeId: 'claude-acp' }],
     ['claude-acp', 'something else', 'no answer', null],
   ])('%s: %s', (runtimeId, error, sentence, repair) => {
     expect(read(runtimeId, error, ['a line'])).toEqual({ sentence, repair, raw: `${error}\na line` });
@@ -25,12 +23,6 @@ describe('what a run without an answer says', () => {
   it('says why Claude Code did not begin in its terminal, and shows no mark of Atlas', () => {
     expect(read('claude-acp', 'talk-open:not-begun-not-heard')).toEqual({ sentence: messages.acpChat.talk.notBegun['not-heard'].replace('{program}', 'Claude Code'), repair: null, raw: null });
     expect(read('claude-acp', 'talk-open:unknown').sentence).toBe('no answer');
-  });
-
-  it('asks for the first sign-in where Atlas started nothing without one', () => {
-    expect(read('claude-acp', 'sign-in-needed')).toEqual({
-      sentence: messages.agentSetup.inAgents.why, repair: { kind: 'signIn', runtimeId: 'claude-acp' }, raw: null,
-    });
   });
 
   it('has nothing to open when the program said nothing, and hides the mark of a program that ended', () => {

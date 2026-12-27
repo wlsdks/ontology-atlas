@@ -60,7 +60,7 @@ export const ONTOLOGY_DESIGN_REQUIRED_SURFACE_MARKERS = [
       "src/features/ontology-change-review/ui/OntologyChangeReview.tsx",
       "src/widgets/acp-chat-panel/ui/AcpPermissionCard.tsx",
       "src/widgets/acp-chat-panel/ui/chat-panel/permission/PermissionDecisions.tsx",
-      "src/features/acp-session/model/acp-client.ts",
+      "src/features/acp-session/model/talk/ask-of-talk.ts",
     ],
     markers: [
       "MeaningEditorPanel",
@@ -69,11 +69,10 @@ export const ONTOLOGY_DESIGN_REQUIRED_SURFACE_MARKERS = [
       "previewEdge={mapRelationPreview}",
       "acp-ontology-change-review",
       "reviewKind === 'ontology-write'",
-      "allowAlways && !ontologyWrite",
-      "atlasMode === 'write'",
+      "=== 'write' ? 'ontology-write'",
     ],
     reason:
-      "A person's own map write lands at once with Undo (docs/records/decisions/2026-11-20-hand-writes-at-once-with-undo-875477f1-bacd-4a91-9dbd-93235f2c9e5f.md) and the map previews a proposed relation without mutating layout; an agent's ACP write stops on a typed change review and never exposes allow-always.",
+      "A person's own map write lands at once with Undo (docs/records/decisions/2026-11-20-hand-writes-at-once-with-undo-875477f1-bacd-4a91-9dbd-93235f2c9e5f.md) and the map previews a proposed relation without mutating layout; an agent's write to the map that asks stops on a typed change review.",
   },
 ];
 

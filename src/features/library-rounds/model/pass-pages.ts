@@ -4,23 +4,10 @@ import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/chang
 import { roundDraftProblem } from './tauri-round-texts';
 
 export interface PassPages {
-  current(path: string): string | null;
-  conflict(path: string): boolean;
-  node(path: string): boolean;
-  unsafe(path: string): boolean;
   commit(path: string, text: string): void;
   sequence(path: string): number;
   land(path: string, text: string, sequence?: number): void;
   touched(): { path: string; start: string | null; own: string }[];
-}
-
-export interface PassScan {
-  pages: Iterable<{ path: string; text: string | null }>;
-  complete?: boolean;
-  /** The pages any reader may take a `kind:` from, which a pass never writes. */
-  nodes?: Iterable<string>;
-  dirs?: Iterable<string>;
-  links?: Iterable<string>;
 }
 
 const REASON_KEYS = {
@@ -45,40 +32,15 @@ interface KnownPage {
   sequence: number;
 }
 
-const parentsOf = (path: string) => {
-  const parts = path.split('/').slice(0, -1);
-  return parts.map((_, index) => parts.slice(0, index + 1).join('/'));
-};
-
-export function createPassPages(scan: PassScan | Iterable<{ path: string; text: string | null }>): PassPages {
-  const input: PassScan = 'pages' in scan ? scan : { pages: scan };
+/** `found`: the pages as they stood when the pass began. */
+export function createPassPages(found: Iterable<{ path: string; text: string | null }>): PassPages {
   const known = new Map<string, KnownPage>();
-  const blocked = new Set<string>();
-  const nodes = new Set<string>();
-  const scanned: string[] = [];
-  for (const path of input.nodes ?? []) nodes.add(pageIdentity(path));
-  for (const page of input.pages) {
+  for (const page of found) {
     const id = pageIdentity(page.path);
-    scanned.push(page.path);
-    if (known.has(id) || page.text === null) blocked.add(id);
     if (!known.has(id)) known.set(id, { path: page.path, start: page.text, text: page.text, landed: null, sequence: 0 });
   }
-  const dirs = new Set([...(input.dirs ?? scanned.flatMap(parentsOf))].map(pageIdentity));
-  const links = new Set([...(input.links ?? [])].map(pageIdentity));
-  const unsafe = (path: string) =>
-    links.has(pageIdentity(path)) || parentsOf(path).some((parent) => links.has(pageIdentity(parent)) || !dirs.has(pageIdentity(parent)));
-  const complete = input.complete === true;
   const touched = new Set<string>();
   return {
-    current: (path) => known.get(pageIdentity(path))?.text ?? null,
-    conflict: (path) => {
-      const id = pageIdentity(path);
-      const page = known.get(id);
-      if (blocked.has(id) || nodes.has(id) || unsafe(path)) return true;
-      return page === undefined ? !complete : page.path !== path;
-    },
-    node: (path) => nodes.has(pageIdentity(path)),
-    unsafe,
     commit: (path, text) => {
       const id = pageIdentity(path);
       const page = known.get(id);

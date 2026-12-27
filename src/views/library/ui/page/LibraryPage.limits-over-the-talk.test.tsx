@@ -1,5 +1,5 @@
 import { act, screen, waitFor } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { writeWikiWriteMode } from '@/shared/lib/preferences/library-preferences';
 import { askForSummary, openLibrary, press, prompted } from '@/tests/helpers/library-page-harness';
@@ -7,7 +7,6 @@ import { digest, wiki } from '@/tests/e2e/library/answers/library-question-desk-
 
 /** What the person chose of a write goes out with each request, and Atlas holds Claude Code to it in Rust. */
 
-vi.mock('@/shared/config/agent/claude-in-terminal', () => ({ IS_CLAUDE_IN_TERMINAL: true }));
 
 const PLAN = '# Plan\n\nLaunch in May.\n';
 const FILES = {

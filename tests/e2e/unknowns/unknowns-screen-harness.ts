@@ -4,11 +4,11 @@ import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-ar
 
 /**
  * Review's Unverified tab behind the desktop bridge, with the folder reader (`recorded_unknowns`)
- * answered by a stub. The stub never resolves `acp_start`, so a sent request stays waiting in the
+ * answered by a stub. The stub never resolves `talk_open`, so a sent request stays waiting in the
  * dock and is read from the dock, not from an agent.
  */
 const RUNTIME = {
-  id: "claude-code", label: "Claude Agent", description: "", website: null, license: null, verified: true,
+  id: "claude-acp", label: "Claude Code", description: "", website: null, license: null, verified: true,
   icon: null, brandInk: null, launchKind: "npx", state: "ready", cliPath: "/opt/homebrew/bin/claude",
   adapterPath: null, adapterPackage: "@agentclientprotocol/claude-agent-acp", isolated: true,
 };

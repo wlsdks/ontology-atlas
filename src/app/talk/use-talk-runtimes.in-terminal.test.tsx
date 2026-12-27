@@ -7,7 +7,6 @@ import { keptPanels } from '@/widgets/acp-chat-panel/model/kept-panels';
 
 import { useTalkRuntimes } from './use-talk-runtimes';
 
-vi.mock('@/shared/config/agent/claude-in-terminal', () => ({ IS_CLAUDE_IN_TERMINAL: true }));
 const claude = vi.hoisted(() => ({ asked: Promise.resolve('ready') as Promise<string>, cliPath: '/x/claude' as string | null }));
 vi.mock('@/shared/lib/agent-chat/tauri-acp', async (original) => ({
   ...await original<typeof import('@/shared/lib/agent-chat/tauri-acp')>(),

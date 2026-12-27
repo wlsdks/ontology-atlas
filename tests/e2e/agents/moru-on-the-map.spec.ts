@@ -16,8 +16,8 @@ const box = async (page: Page) => (await him(page).boundingBox())!;
 interface Box { x: number; y: number; width: number; height: number }
 
 const surface = (page: Page) => page.locator('[data-dock-frame="open"] [data-agent-dock-surface]');
-const allowed = async (page: Page, map: AgentTurnMap) => (await map.harness.snapshot(page)).calls
-  .filter(({ method, params }) => method === 'acp_send' && /optionId\W+allow/.test(JSON.stringify(params ?? '')));
+const allowed = async (_page: Page, map: AgentTurnMap) => map.harness.agents.calls
+  .filter((call) => call.method === 'answered' && call.params.answer.kind !== 'refuse');
 const asksToRun = (page: Page, map: AgentTurnMap, input: Record<string, unknown>) =>
   map.harness.ask(page, { toolCallId: 'look', title: 'look', kind: 'execute', status: 'pending', rawInput: input });
 
@@ -539,10 +539,10 @@ test.describe('on a computer that never hid the panel', () => {
     const map = await openAgentTurnMap(page, { files: agentTurnFolder(), locale: 'ko', width: 1040, height: 720, isChatOpened: false });
     await expect(surface(page)).toBeVisible();
     await expect(panel(page).getByTestId('talk-first-words')).toBeVisible();
-    const started = async () => (await map.harness.snapshot(page)).calls.some(({ method }) => method === 'acp_start');
-    expect(await started()).toBe(false);
     await panel(page).getByRole('textbox').click();
-    await expect.poll(started).toBe(true);
+    expect(map.harness.agents.count('opened')).toBe(0);
+    await map.send('주문을 살펴봐 줘');
+    expect(map.harness.agents.count('opened')).toBe(1);
     await hide(page);
     await page.reload();
     await expect(him(page)).toBeVisible();

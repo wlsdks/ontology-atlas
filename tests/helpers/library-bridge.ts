@@ -1,7 +1,7 @@
 /**
  * The Library's native bridge as the browser fakes answer it (`tests/e2e/library-work-harness.ts`, the
  * Library half of `tests/e2e/desktop-rail-arrival-harness.ts`), for a page rendered in jsdom: the
- * folder's files, the agent protocol over `acp_start`'s channel, the undo store, search by meaning and
+ * folder's files, the talk with the agent in its terminal, the undo store, search by meaning and
  * the source copies. It is installed as `window.__TAURI_INTERNALS__`, as the app's runtime is, so the
  * product's own `invoke`, `Channel` and `listen` reach it unchanged. Source text is read by the app's
  * Rust code (`site-data serve`), as in the browser fake.
@@ -16,7 +16,6 @@ import {
 } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 
 import { did, saidOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
-import { IS_CLAUDE_IN_TERMINAL } from '@/shared/config/agent/claude-in-terminal';
 import type { StepState } from '@/shared/contract/task-asks';
 
 import type { SaveOver } from '@/shared/lib/vault-folder/native-vault/vault-edit-protocol';
@@ -35,7 +34,6 @@ import { writeRule, writeRuleFakes, type PlacedFiles } from './write-rule-stand-
 const CONNECTORS = '.ontology-atlas/connectors.json';
 
 type JsonRecord = Record<string, unknown>;
-type JsonRpcId = number | string;
 type Callback = (payload: unknown) => void;
 
 export const LIBRARY_VAULT_ROOT = '/Users/probe/Ontology Atlas/launch';
@@ -107,18 +105,15 @@ export interface LibraryBridgeOptions {
   permissionFile?: string;
   permissionText?: string;
   permissionKind?: 'wiki' | 'ontology-patch';
-  filePermission?: boolean;
   /** Where Rust places the files a request names; `elsewhere` when absent, which keeps every write on its card. */
   placed?: PlacedFiles;
   /** Whether the folder's disk opens `Wiki/` as `wiki/`; absent, the page check cannot tell. */
   foldsCase?: boolean;
   /** Detected agents; none for a machine without one. */
   runtimes?: readonly LibraryRuntimeId[] | 'none';
-  modes?: ReadonlyArray<{ id: string; name: string }>;
   storedKeys?: ReadonlyArray<'anthropic' | 'openai' | 'gemini'>;
   startError?: string;
   pastSessions?: ReadonlyArray<{ sessionId: string; title?: string; updatedAt?: string }>;
-  listsConversations?: boolean;
   vectors?: { status?: VectorStatus; probe?: VectorProbe; found?: VectorFound; modelReady?: boolean };
   /** Files outside the folder `pick_source_files` and `import_source_files` offer and copy, by absolute path. */
   externalFiles?: Record<string, string>;
@@ -150,8 +145,6 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
   const scenario = options.scenario ?? 'successful-write';
   const runtimeIds = options.runtimes === 'none' ? [] : options.runtimes ?? null;
   const runtimes = runtimeIds === null ? [RUNTIME] : runtimeIds.map((id) => LIBRARY_RUNTIMES[id]);
-  // Codex lists the mode Atlas sets it to; one that is not listed does not count as asking.
-  const modes = options.modes ?? [{ id: 'default', name: 'Default' }, ...(runtimeIds?.includes('codex-acp') ? [{ id: 'read-only', name: 'Read only' }] : [])];
   const files = new Map<string, Uint8Array>();
   const mtimes = new Map<string, number>();
   let nextMtime = options.mtime ?? 1_727_000_000_000;
@@ -161,8 +154,6 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
   for (const path of files.keys()) mtimes.set(path, nextMtime);
 
   const calls: LibraryCall[] = [];
-  /** Every agent-protocol line the page sent, parsed, with `response` for an answer it gave. */
-  const sent: Array<{ method: string; message: JsonRecord }> = [];
   const writes: Array<{ path: string; content: string }> = [];
   const changeHandlers = new Set<() => void>();
 
@@ -170,35 +161,16 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     for (const id of listeners.get(event) ?? []) callbacks.get(id)?.({ event, payload });
   };
 
-  /* The agent's side of the protocol, as the browser fake plays it. */
-  const bridgeSessionId = 'library-acp-session';
-  let sessionId = bridgeSessionId;
-  let bridgeStarts = 0;
-  let asksToStart = 0;
-  let startsHeld: (() => Promise<boolean>) | null = null;
-  const conversations: Array<{ sessionId: string; title?: string; updatedAt: string }> = [];
-  let promptId: JsonRpcId | null = null;
-  let permissionId: JsonRpcId | null = null;
   let phase: 'idle' | 'read' | 'waiting' | 'approved' | 'rejected' | 'written' | 'finished' = 'idle';
-  let channel: number | null = null;
-  let channelIndex = 0;
   /** What the agent was asked, in order, however it was asked. */
   const requests: string[] = [];
-  /** Whether the agent that works is the one in a terminal. */
-  let isInTalk = false;
   const claude = claudeInTalk({
-    onAsked: (text) => { requests.push(text); isInTalk = true; phase = 'idle'; },
+    onAsked: (text) => { requests.push(text); phase = 'idle'; },
     onAnswered: (isAllowed) => { phase = isAllowed && scenario === 'successful-write' ? 'approved' : 'rejected'; },
     refuses: () => (options.startError ? 'talk-open-did-not-start' : undefined),
   });
   for (const past of options.pastSessions ?? []) claude.talk.keep(past.sessionId, {}, { words: past.title ?? '' });
   const became = (id: string, state: StepState) => claude.talk.tell({ kind: 'step-became', id, state, startedAt: null, endedAt: null, returned: 'nothing' });
-  const acp = (line: JsonRecord) => {
-    const deliver = channel === null ? undefined : callbacks.get(channel);
-    deliver?.({ message: { kind: 'message', line: JSON.stringify(line) }, index: channelIndex++ });
-  };
-  const result = (id: JsonRpcId, value: unknown) => acp({ jsonrpc: '2.0', id, result: value });
-  const update = (value: JsonRecord) => acp({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: value } });
 
   const relative = (value: unknown) => {
     if (typeof value !== 'string' || value === root) return '';
@@ -235,13 +207,10 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
   const emitRead = () => {
     if (phase !== 'idle') return;
     phase = 'read';
-    if (isInTalk) {
-      claude.talk.add('read-architecture', did({ tool: 'mcp__atlas-vault__read_source', isAtlas: true, does: 'other', files: ['sources/architecture.docx'] }, 'runs'));
-      return;
-    }
-    update({ sessionUpdate: 'tool_call', toolCallId: 'read-architecture', title: 'mcp__atlas-vault__read_source', kind: 'read', status: 'pending', rawInput: { file_path: 'sources/architecture.docx' } });
+    claude.talk.add('read-architecture', did({ tool: 'mcp__atlas-vault__read_source', isAtlas: true, does: 'other', files: ['sources/architecture.docx'] }, 'runs'));
   };
-  const askToWriteInTalk = () => {
+  const emitWait = () => {
+    if (phase !== 'read') return;
     phase = 'waiting';
     became('read-architecture', 'done');
     if (options.permissionKind === 'ontology-patch') {
@@ -256,105 +225,24 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     claude.talk.add('write-architecture', did({ tool: 'Write', does: 'change', files: [file] }, 'runs'));
     claude.talk.ask('902', { kind: 'write', file, text: options.permissionText ?? ARCHITECTURE_PAGE, others: [] }, { step: 'write-architecture' });
   };
-  const emitWait = () => {
-    if (phase !== 'read') return;
-    if (isInTalk) {
-      askToWriteInTalk();
-      return;
-    }
-    update({ sessionUpdate: 'tool_call_update', toolCallId: 'read-architecture', status: 'completed', rawInput: { file_path: 'sources/architecture.docx' }, rawOutput: { text: 'Architecture evidence' } });
-    phase = 'waiting';
-    const targetPath = scenario === 'successful-write' ? `${root}/${options.permissionFile ?? 'wiki/architecture.md'}` : `${root}/outside/unknown.md`;
-    const patch = options.permissionKind === 'ontology-patch';
-    const rawInput = patch
-      ? { slug: 'capabilities/task-review', expected_mtime: 1_727_000_000_000, body: options.permissionText ?? '## Definition\n\nReview the selected proposal.\n' }
-      : { file_path: targetPath, content: options.permissionText ?? ARCHITECTURE_PAGE };
-    const title = patch ? 'mcp__atlas-vault__patch_concept' : options.filePermission ? `Write ${targetPath}` : 'mcp__atlas-vault__write_wiki_file';
-    const tool = patch ? 'patch_concept' : 'write_wiki_file';
-    update({ sessionUpdate: 'tool_call', toolCallId: 'write-architecture', title, kind: patch ? 'other' : 'edit', status: 'pending', _meta: { is_mcp_tool_call: !options.filePermission }, rawInput: options.filePermission ? rawInput : { server: 'atlas-vault', tool, arguments: rawInput } });
-    permissionId = 902;
-    acp({ jsonrpc: '2.0', id: permissionId, method: 'session/request_permission', params: { sessionId, _meta: { is_mcp_tool_approval: !options.filePermission }, options: [{ kind: 'reject_once', optionId: 'reject', name: 'Reject' }, { kind: 'allow_once', optionId: 'allow', name: 'Allow once' }], toolCall: { toolCallId: 'write-architecture', title, kind: patch ? 'other' : 'edit', rawInput } } });
-  };
   const emitWrite = () => {
     if (phase !== 'approved' || scenario !== 'successful-write') return;
     write('wiki/architecture.md', ARCHITECTURE_PAGE);
     phase = 'written';
-    if (isInTalk) {
-      became('write-architecture', 'done');
-      return;
-    }
-    update({ sessionUpdate: 'tool_call_update', toolCallId: 'write-architecture', status: 'completed', rawOutput: { ok: true } });
+    became('write-architecture', 'done');
   };
   const finish = () => {
-    if (isInTalk) {
-      if (phase === 'finished' || !claude.isWorking) return;
-      if (phase === 'rejected') became('write-architecture', 'refused');
-      phase = 'finished';
-      claude.talk.add(`words-${requests.length}`, saidOf('Work finished.'));
-      claude.finish();
-      return;
-    }
-    if (phase === 'finished' || promptId === null) return;
-    if (phase !== 'written') update({ sessionUpdate: 'tool_call_update', toolCallId: 'write-architecture', status: 'failed', rawOutput: { error: 'write rejected or not observed' } });
+    if (phase === 'finished' || !claude.isWorking) return;
+    if (phase === 'rejected') became('write-architecture', 'refused');
     phase = 'finished';
-    update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Work finished.' } });
-    result(promptId, { stopReason: scenario === 'successful-write' && files.has('wiki/architecture.md') ? 'end_turn' : 'tool_rejected' });
-    promptId = null;
+    claude.talk.add(`words-${requests.length}`, saidOf('Work finished.'));
+    claude.finish();
   };
   const answer = (reply: string) => {
-    if (isInTalk) {
-      if (!claude.isWorking) return;
-      phase = 'finished';
-      claude.talk.add(`words-${requests.length}`, saidOf(reply));
-      claude.finish();
-      return;
-    }
-    if (promptId === null) return;
+    if (!claude.isWorking) return;
     phase = 'finished';
-    update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: reply } });
-    result(promptId, { stopReason: 'end_turn' });
-    promptId = null;
-  };
-
-  const handleClientMessage = (message: JsonRecord) => {
-    const method = typeof message.method === 'string' ? message.method : 'response';
-    const id = typeof message.id === 'number' || typeof message.id === 'string' ? message.id : null;
-    sent.push({ method, message });
-    if (method === 'initialize' && id !== null) {
-      return result(id, { protocolVersion: 1, agentCapabilities: { loadSession: (options.pastSessions?.length ?? 0) > 0 || !!options.listsConversations, promptCapabilities: {} } });
-    }
-    if (method === 'session/list' && id !== null) {
-      return result(id, { sessions: [...[...conversations].reverse(), ...(options.pastSessions ?? [])].map((row) => ({ ...row, cwd: root })) });
-    }
-    if (method === 'session/load' && id !== null) return result(id, {});
-    if (method === 'session/new' && id !== null) {
-      if (options.listsConversations) {
-        sessionId = `${bridgeSessionId}-${conversations.length + 1}`;
-        conversations.push({ sessionId, updatedAt: new Date(Date.UTC(2026, 10, 23, 10, conversations.length)).toISOString() });
-      }
-      return result(id, { sessionId, modes: { availableModes: modes, currentModeId: modes[0]?.id ?? 'default' }, models: { availableModels: [], currentModelId: null } });
-    }
-    if (method === 'session/cancel') {
-      if (id !== null) result(id, {});
-      if (promptId !== null) { result(promptId, { stopReason: 'cancelled' }); promptId = null; phase = 'finished'; }
-      return;
-    }
-    if ((method === 'session/set_mode' || method === 'session/set_model') && id !== null) return result(id, {});
-    if (method === 'session/prompt' && id !== null) {
-      const params = message.params as { prompt?: Array<{ text?: unknown }> } | undefined;
-      const first = params?.prompt?.[0]?.text;
-      const conversation = conversations.find((row) => row.sessionId === sessionId);
-      if (conversation && conversation.title === undefined && typeof first === 'string') conversation.title = first;
-      requests.push((params?.prompt ?? []).map(({ text: words }) => String(words)).join('\n\n'));
-      promptId = id;
-      isInTalk = false;
-      phase = 'idle';
-      return;
-    }
-    if (id === permissionId && phase === 'waiting') {
-      const outcome = (message.result as { outcome?: { optionId?: unknown } } | undefined)?.outcome;
-      phase = outcome?.optionId === 'allow' && scenario === 'successful-write' ? 'approved' : 'rejected';
-    }
+    claude.talk.add(`words-${requests.length}`, saidOf(reply));
+    claude.finish();
   };
 
   /* Search by meaning. */
@@ -449,7 +337,6 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
       case 'plugin:event|unlisten':
         listeners.get(String(args.event))?.delete(Number(args.eventId));
         return null;
-      case 'acp_prepare_adapter': asksToStart += 1; return 'ready';
       case 'acp_detect_runtimes': return runtimes;
       case 'agent_sign_in': {
         const state = runtimes?.find(({ id }) => id === `${String(args.tool)}-acp`)?.state;
@@ -460,22 +347,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         const stored = (options.storedKeys ?? []).includes(args.provider as 'anthropic');
         return { provider: args.provider, stored, last4: stored ? 'abcd' : null };
       }
-      case 'acp_start': {
-        if (startsHeld !== null && !(await startsHeld())) throw new Error('the agent did not start');
-        if (options.startError) throw new Error(options.startError);
-        channel = (args.onEvent as { id: number }).id;
-        channelIndex = 0;
-        bridgeStarts += 1;
-        return `library-acp-bridge-${bridgeStarts}`;
-      }
-      case 'acp_send': {
-        try {
-          const message: unknown = JSON.parse(String(args.line ?? ''));
-          if (message && typeof message === 'object' && !Array.isArray(message)) handleClientMessage(message as JsonRecord);
-        } catch { /* a line the agent cannot parse is dropped, as the adapter does */ }
-        return null;
-      }
-      case 'acp_stop': case 'start_vault_watch': case 'ensure_vault_directory': case 'arm_source_drop': return null;
+      case 'start_vault_watch': case 'ensure_vault_directory': case 'arm_source_drop': return null;
       case 'agent_undo_begin_turn': return { turnId: '1', cost: { files: 0, readFiles: 0, readBytes: 0, storedBytes: 0 }, elapsedMs: 0, storeBytes: 0 };
       case 'agent_undo_close_group': return 0;
       case 'agent_undo_end_turn': return null;
@@ -611,7 +483,6 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     root,
     invoke,
     calls,
-    sent,
     requests,
     /** Claude Code in a terminal, for what only it does. */
     claude,
@@ -669,33 +540,27 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
       write: emitWrite,
       finish,
       answer,
-      think: (thought: string) => { if (promptId !== null) update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: thought } }); },
-      tool: (call: JsonRecord) => update({ sessionUpdate: 'tool_call', ...call }),
-      update,
       get phase() { return phase; },
-      get prompting() { return promptId !== null || claude.isWorking; },
-      get starts() { return bridgeStarts + claude.talk.did.opened.length; },
+      get prompting() { return claude.isWorking; },
+      get starts() { return claude.talk.did.opened.length; },
       /** The folder and the servers the first one was started with. */
       get startedWith() {
         const [opened] = claude.talk.did.opened;
-        if (opened) return { folder: opened.folder, servers: opened.servers };
-        const params = sent.find(({ method }) => method === 'session/new')?.message.params as { cwd: string; mcpServers: unknown[] } | undefined;
-        return params && { folder: params.cwd, servers: params.mcpServers };
+        return opened && { program: opened.program, folder: opened.folder, servers: opened.servers, limit: opened.limit };
       },
       /** How often the page wanted an agent, whether or not one came. */
-      get asksToStart() { return asksToStart + claude.asksToOpen; },
+      get asksToStart() { return claude.asksToOpen; },
       /** How often it was told to stop its turn, and how often it was ended itself. */
-      get stops() { return sent.filter((line) => line.method === 'session/cancel').length + claude.talk.did.stopped.length; },
-      get ends() { return calls.filter((call) => call.command === 'acp_stop').length + claude.talk.did.ended.length; },
+      get stops() { return claude.talk.did.stopped.length; },
+      get ends() { return claude.talk.did.ended.length; },
       /** What the page calls it. */
-      name: IS_CLAUDE_IN_TERMINAL ? 'Claude Code' : 'Claude Agent',
+      name: 'Claude Code',
       /** Holds every start until it is said whether the agent starts. */
       holdStarts() {
         let mayStart = false;
         let release = () => {};
         const released = new Promise<void>((resolve) => { release = resolve; });
-        startsHeld = () => released.then(() => mayStart);
-        claude.hold(startsHeld);
+        claude.hold(() => released.then(() => mayStart));
         const settle = (starts: boolean) => () => { mayStart = starts; release(); };
         return { connect: settle(true), fail: settle(false) };
       },
@@ -711,8 +576,6 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     },
     /** Commands of one name, in the order the page sent them. */
     named: (command: string) => calls.filter((call) => call.command === command),
-    /** Agent-protocol lines of one method, in the order the page sent them. */
-    lines: (method: string) => sent.filter((line) => line.method === method).map((line) => line.message),
   };
 }
 

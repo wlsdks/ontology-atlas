@@ -133,7 +133,7 @@ const VAULT: Record<string, string> = {
 
 const RUNTIME = {
   id: "claude-code",
-  label: "Claude Agent",
+  label: "Claude Code",
   description: "",
   website: null,
   license: null,
@@ -213,8 +213,6 @@ export async function installDesktopBridge(
             return null;
           case "hash_vault_files":
             return (args.relativePaths as string[]).map((relativePath) => ({ relativePath, sha256: "a".repeat(64) }));
-          case "acp_prepare_adapter":
-            return Promise.resolve("ready");
           case "acp_detect_runtimes":
             return [runtime];
           case "mcp_bundled_server":

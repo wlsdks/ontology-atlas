@@ -18,7 +18,7 @@ for (const [width, height] of [[1040, 720], [1440, 900], [2400, 1300]] as const)
   test(`the blocks share both edges and the presses end on at most two lines (${width})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const runtimes = [
-      agent("claude-acp", "Claude Agent"),
+      agent("claude-acp", "Claude Code"),
       agent("codex-acp", "Codex"),
       ...Array.from({ length: 44 }, (_, at) => agent(`other-${at}`, `Other agent ${at}`, { isolated: false, state: "cli-missing", cliPath: null })),
     ];
@@ -59,7 +59,7 @@ for (const locale of ["en", "ko"]) {
     test(`an agent's name and state read whole beside its presses in the smallest window (${locale}, ${size} text)`, async ({ page }) => {
       await page.setViewportSize(SMALLEST_WINDOW);
       await setTextSize(page, size);
-      const runtimes = [agent("claude-acp", "Claude Agent")];
+      const runtimes = [agent("claude-acp", "Claude Code")];
       await installDesktopRailRuntime(page, {}, { fast: runtimes, probed: runtimes });
       await mountDesktopVault(page, locale);
       await page.getByTestId("app-nav-rail-item-agents").click();

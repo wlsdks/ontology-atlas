@@ -34,16 +34,6 @@ import { CHAT_MARKDOWN, WORK_MARKDOWN } from '@/shared/ui/chat-markdown/chat-mar
 import { TRANSCRIPT_NOTICE_CLASS } from './notice-class';
 import { useProgramOfPanel } from '../chat-panel/talk/program-context';
 
-const MODE_NOTICE_KEY: Readonly<Record<string, string>> = {
-  'mode-moved-asking': 'notice.modeMovedAsking',
-  'mode-moved-unchecked': 'notice.modeMovedUnchecked',
-  'allow-taken-back': 'notice.allowTakenBack',
-  'mode-setting-back': 'notice.modeSettingBack',
-  'mode-set-back': 'notice.modeSetBack',
-  'mode-not-set-back': 'notice.modeNotSetBack',
-  'mode-stopped': 'notice.modeStopped',
-};
-
 /** The words of a step on a file: a wiki page and an original have their own, any other file the kind's. */
 function stepWords({ act, object }: FileStep) {
   if (object === 'page') return act === 'read' ? 'step.readPage' : act === 'write' ? 'step.writePage' : 'step.changePage';
@@ -326,32 +316,22 @@ export const TranscriptEntry = memo(function TranscriptEntry({
       data-notice={event.text}
       className={TRANSCRIPT_NOTICE_CLASS}
     >
-      {event.text === 'profile-mode-moved'
-        ? t(event.serverGate ? 'notice.profileModeMovedServerGate' : 'notice.profileModeMoved', {
-            mode: event.mode ?? '',
-          })
-        : event.text === 'mode-moved'
-        ? t(event.serverGate ? 'notice.modeMovedServerGate' : 'notice.modeMoved', {
+      {event.text === 'mode-moved'
+        ? t('notice.modeMoved', {
             known: event.from === undefined ? 'no' : 'yes',
             from: modeName(event.from),
             mode: event.mode ?? '',
           })
         : event.text === 'undo-unavailable'
           ? <UndoUnavailableNotice reason={event.detail ?? ''} />
-        : event.text === 'auto-allowed'
-          ? t('notice.autoAllowed', { detail: event.detail ?? '' })
-          : event.text === 'auto-refused'
+        : event.text === 'auto-refused'
             ? <RefusedNotice what={target} because={event.because} />
           : event.text === 'written-not-fitting'
             ? <RefusedNotice what={target} because={event.because} written />
           : event.text === 'talk-no-undo'
-            ? <UndoUnavailableNotice reason={event.detail ?? ''} asksFirst={false} />
-            : event.text === 'applied-without-review'
-              ? t('notice.appliedWithoutReview', { target })
-              : event.text === 'question-withdrawn'
-                ? t('notice.questionWithdrawn', { target })
-              : Object.hasOwn(MODE_NOTICE_KEY, event.text)
-                ? t(MODE_NOTICE_KEY[event.text]!, { from: modeName(event.from), mode: modeName(event.mode) })
+            ? <UndoUnavailableNotice reason={event.detail ?? ''} />
+              : event.text === 'allow-taken-back'
+                ? t('notice.allowTakenBack')
               : event.text === 'stopped-after-allow'
                 ? t(event.may === 'run' ? 'notice.stoppedAfterAllowRun' : 'notice.stoppedAfterAllow', { target })
               : event.text === 'fix-commands-ask'
@@ -370,10 +350,6 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? t('talk.notice.beganAgain', { program: programName })
               : event.text === 'turn-ended-on-refusal'
                 ? t('endedOnRefusal')
-              : event.text === 'undo-not-ready'
-                ? t('notice.undoNotReady')
-              : event.text === 'unstated-change'
-                ? t('notice.unstatedChange')
               : event.text === 'question-left'
                 ? t('talk.notice.left', { target })
               : event.text === 'talk-nothing-told'
@@ -390,9 +366,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? t('talk.notice.unseenEnded', { target })
               : event.text === 'talk-unheard-past'
                 ? t('talk.notice.unheardPast')
-              : event.text === 'replay-cut-short'
-                ? t('notice.replayCutShort')
-                : t(event.text === 'not-reopened' ? 'trouble.notReopened' : 'notice.gateOff')}
+                : event.text === 'not-reopened' ? t('trouble.notReopened') : null}
     </p>
   );
 });

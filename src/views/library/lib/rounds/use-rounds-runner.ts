@@ -31,17 +31,11 @@ import {
 import { heldFolderOf, ownWrite, useAgentServer, useLocalVault, useRevisionPast } from "@/entities/vault-session";
 import { isOrganizationFolder } from "@/shared/lib/vault-folder/folder-contents";
 import {
-  type AcpTurnCompletion,
-  type AcpTurnStart,
-  VAULT_MCP_SERVER_NAME,
-  atlasToolMode,
   connectorAcpServers,
   runtimeOwnsWriteGate,
-  useAcpSession,
   vaultMcpServers,
-  vaultSelfReadSlot,
 } from "@/features/acp-session";
-import { appendWikiLog, buildCompileBrief, completedAcpReadEvent, deleteWikiFile, judgePageWrite, keepCopy, replaceWikiFile, type PageWriteVerdict } from "@/features/library";
+import { appendWikiLog, buildCompileBrief, deleteWikiFile, keepCopy, replaceWikiFile } from "@/features/library";
 import {
   TICK_MS,
   afterPass,
@@ -51,15 +45,12 @@ import {
   createLandings,
   createPassPages,
   isLongOverdue,
-  judgeRoundScope,
   planTick,
   readOrMissing,
-  readRoundTexts,
-  scanPassFolders,
+  readPassPages,
   settlePassPages,
   triggerFor,
   type PassPages,
-  type ScopeRequest,
 } from "@/features/library-rounds";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { knowForClosedWindow } from "@/shared/lib/desktop-shell/closed-window";
@@ -67,7 +58,7 @@ import { windowReturns } from "@/shared/lib/desktop-shell/window-returns";
 import type { AgentReadiness, MapCheckRunnerValue, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, RunHistory, SchedulesRunnerValue } from "@/features/library-rounds";
 import { readVaultConnectors } from "@/features/mcp-connectors";
 import { workRuns } from "@/features/work-run";
-import { answerTurns, isRoundInTerminal } from "@/widgets/acp-chat-panel";
+import { answerTurns } from "@/widgets/acp-chat-panel";
 import { isWikiFurnitureSlug } from "@/shared/lib/library/wiki-page-schema";
 import { mapCheckMayStart, runMapCheck, stopMapCheck } from "@/shared/lib/automations/tauri-map-check";
 import { forgetApproval, readMachineApprovals, recordApproval, subscribeMachineApprovals, useMachineApprovals } from "@/shared/lib/connectors/machine-approvals";
@@ -90,11 +81,7 @@ import {
   gitUncommittedPaths,
 } from "@/shared/lib/git/tauri-recheck";
 
-import { checkInTime } from "../turns/check-in-time";
-import { wikiWriteOf } from "../turns/wiki-write";
-import { summarizeAgentTurn } from "./agent-turn-summary";
 import { askRoundLibrary } from "./ask-round-library";
-import { runHeadlessTurn } from "./headless-turn";
 import { runMapCheckPass } from "./map-check-pass";
 import { runRoundTalkTurn } from "./round-talk-turn";
 import { unallowedRoundIds } from "./round-allowance";
@@ -115,15 +102,14 @@ import { pollAgain } from "@/shared/lib/scheduling/delays";
 
 /**
  * Mounted once app-wide through `LibraryRoundsProvider`. Every minute it asks `planTick` what to do
- * and runs due rounds one at a time with a headless session. `judgeRoundScope` decides what a pass
- * may do. A round runs only once this Mac allowed its exact definition (`roundFingerprint`).
+ * and runs due rounds one at a time in a talk nobody sees, which Rust holds to
+ * what its kind may change. A round runs only once this Mac allowed its exact definition (`roundFingerprint`).
  */
 
 interface PassData {
   sources: readonly VaultSourceFile[];
   hashes: ReadonlyMap<string, string>;
   pages: PassPages;
-  knownSources: Set<string>;
 }
 
 const EMPTY_ROUNDS: RoundRecord[] = [];
@@ -139,41 +125,14 @@ const MAP_CHECK_SCHEDULE_FILE = ".ontology-atlas/map-check-schedule.json";
 const LEDGER_FILE = ".ontology-atlas/rounds-ledger.jsonl";
 const WIKI_LOG_FILE = "wiki/_log.md";
 
+/** The person's own Claude Code starts nothing unasked: a run that may ask it waits for "Run now". */
+const startsByTheClock = (round: ScheduleRecord) => !mayAskAgent(round);
+
 const emptyPassData = (): PassData => ({
   sources: [],
   hashes: new Map<string, string>(),
   pages: createPassPages([]),
-  knownSources: new Set<string>(),
 });
-
-type ActivePass = { round: RoundRecord; claim: PassClaim; data: PassData; landings: ReturnType<typeof createLandings> };
-type PassRequest = ScopeRequest & { title?: string | null; toolCallId?: string | null; statedPaths?: readonly string[] };
-type PassDecision = string | { reject: string };
-
-/** The scope's decision on one request, with `page` the app's verdict on its page write. */
-function decideInPass(active: ActivePass, request: PassRequest, rootPath: string, page: (PageWriteVerdict & { isDraft: boolean }) | null): PassDecision {
-  const verdict = judgeRoundScope({
-    request,
-    round: {
-      kind: active.round.kind,
-      onStale: active.round.onStale,
-      connectorName: active.round.connectorName,
-      connectorNames: servicePlaces(roundPlaces(active.round)).map((place) => place.connectorName),
-    },
-    vaultRoot: rootPath,
-    vaultServerName: VAULT_MCP_SERVER_NAME,
-    atlasToolMode,
-    judgeWrite: () => page,
-    node: (relative) => active.data.pages.node(relative),
-    unsafe: (relative) => active.data.pages.unsafe(relative),
-  });
-  if (verdict.decision !== "allow") return { reject: verdict.reason };
-  if (verdict.wrote?.text != null) {
-    active.data.pages.commit(verdict.wrote.path, verdict.wrote.text);
-    active.landings.expect(request.toolCallId, verdict.wrote.path);
-  } else if (verdict.wrote) active.data.knownSources.add(verdict.wrote.path);
-  return verdict.note;
-}
 
 /** A document a connector brought names the address it came from. */
 async function isFromService(text: string): Promise<boolean> {
@@ -303,9 +262,6 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     return true;
   }, [rootPath]);
 
-  const codexRegisteredCommand = vault.agentConfigStatus?.codexRegisteredCommand ?? null;
-  const codexConfigValid = vault.agentConfigStatus?.codexConfigValid === true;
-
   const refresh = useCallback(async () => {
     await Promise.resolve();
     if (!store || !mapCheckStore || !ledger || !isOpenFolder()) return;
@@ -355,21 +311,12 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   const scan = useGuardedAcpRuntime(rootPath);
   const runtime = scan.status === "ready" ? scan.runtime : null;
   const runtimeId = runtime?.id ?? null;
-  // The person's own Claude Code starts nothing unasked: a run that may ask it waits for "Run now".
-  const agentStarts = runtimeId !== null && isRoundInTerminal(runtimeId) ? "on-a-press" as const : "by-the-clock" as const;
-  const startsByTheClock = useCallback((round: ScheduleRecord) => agentStarts === "by-the-clock" || !mayAskAgent(round), [agentStarts]);
   // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
   const organizationFolder = isOrganizationFolder(vault.manifest);
-  const mcpServers = useMemo(() => {
-    const registration =
-      vaultSelfReadSlot(runtimeId) === "codex-config"
-        ? {
-            command: codexRegisteredCommand,
-            validForCurrentVault: codexConfigValid,
-          }
-        : null;
-    return vaultMcpServers(agentServer.launch, rootPath, registration, { ownsWriteGate: runtimeOwnsWriteGate(runtimeId), organizationFolder });
-  }, [agentServer.launch, organizationFolder, rootPath, runtimeId, codexConfigValid, codexRegisteredCommand]);
+  const mcpServers = useMemo(
+    () => vaultMcpServers(agentServer.launch, rootPath, null, { ownsWriteGate: runtimeOwnsWriteGate(runtimeId), organizationFolder }),
+    [agentServer.launch, organizationFolder, rootPath, runtimeId],
+  );
   /** This runner outlives every screen that changes or allows a server, so a run reads both when it begins. */
   const readMoreServers = useCallback(async () => {
     if (!handle) return [];
@@ -385,88 +332,9 @@ export function useRoundsRunner(): SchedulesRunnerValue {
 
   const agentReady = Boolean(runtimeId && rootPath && agentServer.launch);
   const agent: AgentReadiness = agentReady ? "ready" : scan.status !== "ready" ? scan.status : agentServer.pending ? "checking" : "unknown";
-  const agentChecking = agent === "checking";
 
-  const activeRef = useRef<ActivePass | null>(null);
-  const completionRef = useRef<((completion: AcpTurnCompletion) => void) | null>(null);
-  const landingsRef = useRef<ReturnType<typeof createLandings> | null>(null);
-
-  /** Page writes are judged one at a time, each against the pass's view its earlier writes left. */
-  const pageJudgementsRef = useRef<Promise<unknown>>(Promise.resolve());
-
-  const autoDecide = useCallback((request: PassRequest): PassDecision | Promise<PassDecision> => {
-    const active = activeRef.current;
-    if (!active || active.claim.stopped || !rootPath) return { reject: "no-round" };
-    const write = wikiWriteOf(request, rootPath);
-    // A run asks nobody, so an edit that reaches a page no check can answer for is refused, whichever file it leads with.
-    if (write.state === "unjudged" && request.toolKind === "edit") return { reject: write.path };
-    if (write.state !== "page") return decideInPass(active, request, rootPath, null);
-    const { path } = write;
-    const judge = async (): Promise<PassDecision> => {
-      const held = { page: active.data.pages.current(path), sources: [...active.data.knownSources] };
-      const judged = await checkInTime(judgePageWrite, rootPath, request, held);
-      const page = judged === "elsewhere" ? null : judged;
-      // A refused read cannot show the page is a draft, so it is judged as one that is not.
-      const isDraft = page !== null && (await readRoundTexts([page]).catch((error: unknown) => {
-        reportWebviewError("unhandledrejection", error);
-        return null;
-      }))?.[0]?.problem === null;
-      if (activeRef.current !== active || active.claim.stopped) return { reject: "no-round" };
-      return decideInPass(active, request, rootPath, page && !active.data.pages.conflict(page.path) ? { ...page, isDraft } : null);
-    };
-    // The next write is judged after this one settles either way; this one's failure is its caller's.
-    const decided = pageJudgementsRef.current.then(judge, judge);
-    pageJudgementsRef.current = decided;
-    return decided;
-  }, [rootPath]);
-
-  const onTurnStarted = useCallback((_turn: AcpTurnStart) => {
-    return (completion: AcpTurnCompletion) => {
-      completionRef.current?.(completion);
-    };
-  }, []);
-
-  /** The pass the session's tool calls report to: its seat key, and the calls it has yet to read. */
-  const seatRef = useRef<{ key: string; counts: boolean; settled: string[] } | null>(null);
-  const onToolSettled = useCallback((toolCallId: string, status: string) => {
-    landingsRef.current?.settled(toolCallId, status);
-    if (status === "completed") seatRef.current?.settled.push(toolCallId);
-  }, []);
-
-  const session = useAcpSession({
-    runtimeId: runtimeId ?? "",
-    vaultRoot: rootPath,
-    mcpServers,
-    readMoreServers,
-    approvalSettleMs: 0,
-    autoDecide,
-    onTurnStarted,
-    onToolSettled,
-  });
-  const statusRef = useRef(session.status);
-  const sessionRef = useRef(session);
-  useEffect(() => {
-    statusRef.current = session.status;
-    sessionRef.current = session;
-  }, [session]);
-
-  // A settled call is found from the newest event back, where it sits: O(calls settled since).
-  // A call can settle before the render that carries its completed event; it waits for that one.
-  const sessionEvents = session.events;
-  useEffect(() => {
-    const seat = seatRef.current;
-    if (!seat || seat.settled.length === 0) return;
-    const waiting = new Set(seat.settled.splice(0));
-    const found: string[] = [];
-    for (let index = sessionEvents.length - 1; index >= 0 && waiting.size > 0; index -= 1) {
-      const event = sessionEvents[index]!;
-      if (event.kind !== "tool" || event.status !== "completed" || !waiting.delete(event.id)) continue;
-      const read = completedAcpReadEvent(event, rootPath, Date.now());
-      if (read?.target) found.push(read.target.ref);
-    }
-    seat.settled.push(...waiting);
-    for (const ref of found.reverse()) workRuns.observeScheduledDocument(seat.key, ref, seat.counts);
-  }, [rootPath, sessionEvents]);
+  /** The pass whose reads the run list shows. */
+  const seatRef = useRef<{ key: string; counts: boolean } | null>(null);
 
   useEffect(() => subscribeMachineApprovals(() => abortRef.current?.stopIfNotAllowed()), []);
 
@@ -475,24 +343,6 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     if (!abort || abort.roundId !== roundId) return false;
     abort.stop();
     return true;
-  }, []);
-
-  const agentTurn = useCallback(async (
-    brief: string,
-    aborted: Promise<void>,
-  ): Promise<{ failed: boolean; error: string | null } & ReturnType<typeof summarizeAgentTurn>> => {
-    const done = new Promise<AcpTurnCompletion | null>((resolve) => {
-      completionRef.current = resolve;
-    });
-    const { failed, completion } = await runHeadlessTurn({
-      session: () => sessionRef.current,
-      status: () => statusRef.current,
-      brief,
-      aborted,
-      completion: done,
-    });
-    completionRef.current = null;
-    return { failed, error: null, ...summarizeAgentTurn(completion?.events ?? []) };
   }, []);
 
   const talkTurn = useCallback(async (round: RoundRecord, brief: string, aborted: Promise<void>, onPageWritten: (path: string) => void) => {
@@ -522,17 +372,11 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     const docs = manifest.docs;
     const sources = manifest.sources ?? [];
     const hashes = (await nativeVaultFileHashes(rootPath, citedSourcePaths(docs))) ?? new Map<string, string>();
-    const scan = await scanPassFolders(handle, (directory) => listTauriVaultLinks(rootPath, directory));
-    const read = scan.pages.flatMap((page) => (page.text === null ? [] : [{ path: page.path, text: page.text, before: null }]));
-    const kinds = await readRoundTexts(read);
-    const nodes = [
-      ...docs.filter((doc) => typeof doc.frontmatter.kind === "string").map((doc) => doc.path),
-      ...read.filter((_, at) => kinds[at]!.declaresKind).map((page) => page.path),
-    ];
-    for (const page of scan.pages) {
+    const found = await readPassPages(handle, (directory) => listTauriVaultLinks(rootPath, directory));
+    for (const page of found) {
       if (page.text !== null && !isWikiFurnitureSlug(page.path.slice(0, -3))) observePage(page.path);
     }
-    return { sources, hashes, pages: createPassPages({ ...scan, complete: true, nodes }), knownSources: new Set(sources.map((source) => source.path)) };
+    return { sources, hashes, pages: createPassPages(found) };
   }, [handle, manifestRef, rootPath]);
 
   /** Takes the one turn every pass waits for; the caller gives it back when its record is written. */
@@ -672,7 +516,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     /** Null once another folder is open: this pass judges and records the one it started in. */
     const manifestOfPass = () => (isOpenFolder() ? manifestRef.current : null);
     // Each kind counts what its ledger line calls checked; an ontology review, the files its agent read.
-    const seat = { key: seatKey, counts: round.kind === "ontology", settled: [] as string[] };
+    const seat = { key: seatKey, counts: round.kind === "ontology" };
     seatRef.current = seat;
     const places = roundPlaces(round);
     const watched = vaultPlace(places);
@@ -732,18 +576,14 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         if (claim.stopped) return unasked;
         const read = readOrMissing(vault, (path) => readTauriVaultText(rootPath, path));
         const landings = createLandings(data.pages, read);
-        landingsRef.current = landings;
-        activeRef.current = { round, claim, data, landings };
         mark("agent");
-        const result = agentStarts === "on-a-press" ? await talkTurn(round, brief, aborted, (path) => {
+        const result = await talkTurn(round, brief, aborted, (path) => {
           const at = `${path}\0${newId()}`;
           data.pages.commit(path, "");
           landings.expect(at, path);
           landings.settled(at, "completed");
-        }) : await agentTurn(brief, aborted);
-        activeRef.current = null;
+        });
         await landings.done();
-        landingsRef.current = null;
         const settled = await settlePassPages({
           pages: data.pages,
           read,
@@ -885,8 +725,6 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       isTaken = error instanceof RunTaken;
       entry = buildFailedPassEntry({ start, endedAt: new Date(), error, stoppedByPerson: claim.stopped || isTaken });
     } finally {
-      activeRef.current = null;
-      landingsRef.current = null;
       abortRef.current = null;
       if (seatRef.current === seat) seatRef.current = null;
     }
@@ -924,7 +762,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         }, ended);
       }
     }
-  }, [agentReady, agentStarts, agentTurn, allowedNow, claimTurn, handle, isOpenFolder, ledger, locale, manifestRef, moveOn, readPassData, refresh, releaseTurn, revisionPast, rootPath, runtimeId, store, talkTurn]);
+  }, [agentReady, allowedNow, claimTurn, handle, isOpenFolder, ledger, locale, manifestRef, moveOn, readPassData, refresh, releaseTurn, revisionPast, rootPath, runtimeId, store, talkTurn]);
 
   /** An id both files use names the map check, the one of the two that can do nothing but read. */
   const findSchedule = useCallback(
@@ -967,8 +805,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       running,
       hasRoom: (check) => withRoom.has(check.id),
       allowedHere: allowedNow,
-      // Before the sign-in check has answered, a run would record that no agent was ready and lose its day.
-      ready: (round) => !(agentChecking && mayAskAgent(round)) && (round.kind === "ontology" || round.kind === "mapCheck" || manifestRef.current !== null),
+      ready: (round) => round.kind === "mapCheck" || manifestRef.current !== null,
     });
     lastTickRef.current = now;
     if (!running) showWaiting(plan.waiting.map((schedule) => schedule.id));
@@ -995,7 +832,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       if (!round || !isRoundDue(round, new Date()) || !allowedNow(round)) continue;
       await runSchedule(round, triggerFor(round, heldFrom ?? now));
     }
-  }, [agentChecking, allowedNow, answerHolds, findSchedule, isOpenFolder, ledger, manifestRef, refresh, runSchedule, showWaiting, startsByTheClock, store]);
+  }, [allowedNow, answerHolds, findSchedule, isOpenFolder, ledger, manifestRef, refresh, runSchedule, showWaiting, store]);
 
   useEffect(() => {
     tickRef.current = tick;
@@ -1024,7 +861,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       .map((round) => Date.parse(round.nextDueAt))
       .filter(Number.isFinite);
     knowForClosedWindow({ schedules: isRead ? { isRunning: running !== null, nextAt: times.length > 0 ? Math.min(...times) : null } : null });
-  }, [allowedNow, mapChecks, rootPath, running, startsByTheClock, state, restoreAttempted]);
+  }, [allowedNow, mapChecks, rootPath, running, state, restoreAttempted]);
   useEffect(() => () => knowForClosedWindow({ schedules: null }), []);
 
   // A run held by an answer starts as the answer ends, not at the next minute.
@@ -1218,7 +1055,6 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     ledger: history,
     running,
     agent,
-    agentStarts,
     agentLabel,
     inRepository,
     revision,
@@ -1235,7 +1071,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     refresh,
     mapCheck,
   }), [
-    agent, agentStarts, agentLabel, allow, changedSinceAllowed, history, inRepository, mapCheck, notAllowedHere, refresh, remove, revision,
+    agent, agentLabel, allow, changedSinceAllowed, history, inRepository, mapCheck, notAllowedHere, refresh, remove, revision,
     rounds, runNow, running, save, setEnabled, shownStoreStatus, state, undoRecheck, unrecorded, update,
   ]);
 }

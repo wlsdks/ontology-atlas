@@ -29,7 +29,7 @@
 
 - **智能体带着上下文开工。** Claude Code、Codex、Cursor 和 Antigravity 通过 MCP 读取任务涉及的概念、代码路径、依赖关系和待解决的问题。
 - **记录归你所有。** `atlas/` 文件夹里每个概念一个 Markdown 文件，像代码一样用 Git® 做版本管理和评审。
-- **什么是真的由你决定。** 智能体做的每处修改都是一份 Markdown diff，你可以保留、修正或撤销；在应用内的对话中，Markdown 修改会立即生效，并可用撤销恢复；命令和风险较高的写入会先等你同意。
+- **什么是真的由你决定。** 智能体做的每处修改都是一份 Markdown diff，你可以保留、修正或撤销；在应用内的对话中，智能体按你的设置询问，它在文件夹中改动的 Markdown 文件可用撤销恢复。
 - **不知道的，就说不知道。** 地图上的连线只是声明过的关系，并不能证明运行时的影响；缺少证据时显示为未知，而不是安全。
 
 它和代码图谱、Wiki、Obsidian、`CLAUDE.md` 有什么不同？见 [Atlas 对比](https://ontologyatlas.com/zh/guide/atlas-compared/)，其中也写明了哪些场景更适合用那些工具。
@@ -155,7 +155,7 @@ without opening every file.
 你的智能体通过两种方式接触这个文件夹：
 
 - **MCP：** 智能体会启动 Atlas MCP 服务器，由它直接读写磁盘上的文件夹，应用关闭时也能工作。[连接智能体](docs/guide/connect-agent.md) · [MCP 参考](mcp/README.md)
-- **ACP：** Claude Code 和 Codex 也可以在应用自带的对话中工作：Markdown 修改会立即生效并可撤销，风险更高的写入则等你允许。[智能体](docs/features/agents.md)
+- **对话：** Claude Code 和 Codex 也可以在应用自带的对话中工作，沿用你在该程序中的设置和登录；文件夹里改动的内容会列出，并可撤销。[智能体](docs/features/agents.md)
 
 ## 留在你电脑上的，和会发出去的
 
@@ -168,7 +168,7 @@ without opening every file.
 
 ## 局限
 
-- **在应用内的对话中，智能体会直接写入文件夹中的 Markdown，这些改动可以撤销。** shell 命令、提交、文件夹外的路径、隐藏文件、智能体指令文件、其他类型的文件、撤销不会复制的文件、一轮中超过五次的删除，以及对话的撤销尚未就绪时的每一次写入，仍会先询问。在设置中开启**每次写入前询问**后，每次写入都会询问。通过 MCP 连接的智能体按其自身工具的权限规则写入。[智能体](docs/features/agents.md)
+- **在应用内的对话中，智能体在你的设置允许的范围内写入，它在文件夹中改动的 Markdown 文件可以撤销。** Claude Code 和 Codex 按你在各自程序中的设置询问；使用 API 密钥或本地模型的智能体会直接写入文件夹中的 Markdown，不再询问。用 Atlas 的地图工具删除或合并概念时始终会询问。在设置中开启**每次写入前询问**后，每次写入都会询问，但你的设置或项目设置已允许该智能体运行的命令除外。通过 MCP 连接的智能体按其自身工具的权限规则写入。[智能体](docs/features/agents.md)
 - **Atlas 只能在已安装的应用中使用。** 应用提供 Apple Silicon Mac 版、Linux x64 版和测试版的 Windows x64 版。浏览器无法打开文件夹，网站也不绘制地图。[下载](docs/features/download.md)
 - **合并记录只读取公开的 GitHub 拉取请求，** 需要你明确操作，列表可能不完整；不会读取私有拉取请求。[变更简报](docs/features/change-briefing.md)
 - **Git 的拉取可能更改仓库中任何位置的文件，** 而不只是已打开的文件夹。[Git](docs/features/git.md)

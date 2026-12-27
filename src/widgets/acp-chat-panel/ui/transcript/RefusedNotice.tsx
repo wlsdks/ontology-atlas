@@ -29,10 +29,8 @@ export function RefusedNotice({ what: named, because, written = false }: { what:
   const t = useTranslations('acpChat');
   const tOrganization = useTranslations('organization');
   if (!because) return t('notice.autoRefused', { detail: what });
-  const reasons = 'only' in because
-    ? [t(because.only === 'organization' ? 'notice.onlyOrganization' : 'notice.onlyDeliverables')]
-    : 'heldBack' in because
-      ? [t(`talk.heldBack.${because.heldBack}`)]
-      : because.problems.map(({ code }) => tOrganization(problemReasonKey(code), { key: code.split(':')[1] ?? '' }));
+  const reasons = 'heldBack' in because
+    ? [t(`talk.heldBack.${because.heldBack}`)]
+    : because.problems.map(({ code }) => tOrganization(problemReasonKey(code), { key: code.split(':')[1] ?? '' }));
   return t(written ? 'talk.notice.written' : 'notice.autoRefusedFor', { detail: what, reason: [...new Set(reasons)].join(' · ') });
 }

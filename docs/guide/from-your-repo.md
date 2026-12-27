@@ -10,8 +10,8 @@ area: product
 Here you build the first codebase ontology for your repository: the domains,
 capabilities and elements your code implements, and the relations between them.
 A coding agent such as Claude Code or Codex reads the code over MCP and
-writes the first map. In the app's agent chat its Markdown edits apply at once
-and you can undo them; an agent in its own terminal writes under that tool's
+writes the first map. In the app's agent chat it adds to the map without asking
+and you can undo that; an agent in its own terminal writes under that tool's
 rules. Either way each change is a Markdown diff you keep, correct or revert.
 
 ## Who does what
@@ -35,8 +35,8 @@ The desktop app offers three ways to start.
 your code folder. Atlas shows the path of the `atlas` folder it will create
 inside that code folder (or reuses an existing one) and waits for you to press
 **Create**. It then opens an agent chat with your coding agent, which reads the
-code and writes a first map in one run. Its writes go ahead without asking, and
-you can undo them; with **Ask before every write** on in Settings, each one asks
+code and writes a first map in one run. What it adds to the map goes ahead without asking, and
+you can undo it; with **Ask before every write** on in Settings, each one asks
 first.
 
 **Getting started.** A folder that has no map yet shows its own folders around

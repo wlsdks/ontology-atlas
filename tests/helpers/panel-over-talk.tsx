@@ -19,10 +19,6 @@ const now = vi.hoisted(() => ({
   snapshot: null as Promise<{ ready: false; reason: 'store-unavailable' }> | null,
 }));
 
-vi.mock('@/widgets/acp-chat-panel/model/panel-engine', async (original) => {
-  const { panelNameOf } = await original<typeof import('@/widgets/acp-chat-panel/model/panel-engine')>();
-  return { panelEngineOf: () => 'talk', panelNameOf: (runtimeId: string, label: string) => panelNameOf(runtimeId, label, 'talk') };
-});
 vi.mock('@/features/acp-session/model/talk/page-talk-wire', async () => {
   const { wireTo } = await import('@/tests/helpers/talk-through-standin');
   return { pageTalkWire: wireTo(() => now.claude!.wire) };

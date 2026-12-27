@@ -70,8 +70,8 @@ describe('ACP next-step catalog', () => {
       }
     });
 
-    it(`${locale} names the runtime whose provider receives what is read`, () => {
-      expect(t('connection.note', { runtime: 'Claude Agent' })).toContain('Claude Agent');
+    it(`${locale} names the program whose provider receives what is read`, () => {
+      expect(t('connection.note', { program: 'Claude Code' })).toContain('Claude Code');
     });
   }
 });

@@ -1,307 +1,40 @@
-import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
 
-import { describe, expect, it, vi } from 'vitest';
-
-import { createAcpClient, type AcpTransport } from '@/features/acp-session/model/acp-client';
-import { toPermissionRequest } from '@/features/acp-session/model/permissions/permission-request';
-import { askPermission } from '@/features/acp-session/model/permissions/ask-permission';
-import { adapterPackage } from '@/tests/helpers/adapter-package';
-import { edit, session } from '@/tests/helpers/permission-ask-session';
-
-vi.mock('@/shared/lib/agent-undo', () => ({ isUndoReady: () => true }));
-vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@tauri-apps/api/core')>(),
-  invoke: (await import('@/tests/helpers/write-rule-stand-in')).invokeWriteRule,
-}));
+import { ALLOW_ONCE, REFUSE, requestOf } from '@/features/acp-session/model/talk/ask-of-talk';
+import { runningOptionOf } from '@/features/acp-session/model/permissions/running-answer';
+import type { OpenAsk, Wanted } from '@/shared/contract/task-asks';
 
 /**
- * **The app answers with the one option that ends when the tool call ends.**
- *
- * `acp-client.ts` states the rule in words — never hardcode an `optionId`, locate it by `kind`, and
- * never pick `allow_always` for the person. This file measures the rule against **the option arrays
- * the shipped adapter actually builds**, because the rule is only as good as the arrays it meets.
- *
- * Everything below is read from `dist/permissions/options/*.js` of the version pinned at the bottom
- * of this file — `shared.js` for the ids and kinds,
- * `shell.js` / `tools.js` / `filesystem.js` for who builds what. Nothing here is invented: this
- * repository already recorded what happens when a gate is measured against a hand-made shape
- * (*"a gate that passes on invented input is not a gate"* — a test built a `file_path` the real
- * server never sends, stayed green, and the hole it claimed to close was still open).
- *
- * ## Why `ExitPlanMode` is the sharp case
- *
- * Its array is the only one where an `allow_once` is **not** the first entry and where the
- * `allow_always` entries do more than remember a decision — they move the session into an elevated
- * mode. `exit-plan-auto`, `exit-plan-bypass` and `exit-plan-accept-edits` each hand the rest of the
- * conversation to a mode `mode-safety.ts` refuses to offer in the dropdown. Picking one of those on
- * the person's behalf would let a plan approval do what the mode list is built to prevent.
- * `exit-plan-default` — *"Yes, manually approve edits"* — is the single `allow_once`.
+ * A press in Atlas answers one question. What an agent may do from then on is a rule of the program's own, which
+ * the person makes in the program or presses as an offer the program itself wrote.
  */
+const PLACE = { folder: '/vault', sessionId: 's-1' };
+const asked = (what: Wanted): OpenAsk => ({ id: 'ask-1', step: 'call-1', tool: 'Bash', isAtlas: false, elsewhere: null, what }) as OpenAsk;
 
-/** The ids `shared.js` mints. Verbatim, so a rename upstream shows up as a diff here. */
-const OPTION_ID = {
-  allowOnce: 'allow-once',
-  allowWithUpdates: 'allow-with-updates',
-  exitPlanBypass: 'exit-plan-bypass',
-  exitPlanAuto: 'exit-plan-auto',
-  exitPlanDefault: 'exit-plan-default',
-  reject: 'reject',
-} as const;
-
-type Option = { optionId: string; name: string; kind: string };
-
-const allowOnce = (name = 'Yes'): Option => ({
-  optionId: OPTION_ID.allowOnce,
-  name,
-  kind: 'allow_once',
-});
-const allowWithUpdates = (name: string): Option => ({
-  optionId: OPTION_ID.allowWithUpdates,
-  name,
-  kind: 'allow_always',
-});
-const reject = (name = 'No'): Option => ({ optionId: OPTION_ID.reject, name, kind: 'reject_once' });
-
-/**
- * One array per order the options can arrive in, each with the id the app must land on: the Edit,
- * WebFetch, Skill and `mcp__` builders send the same kinds in the same order as `Bash`.
- *
- * The `sorted` note matters: `buildClaudePermissionOptions` sorts `allow_once` before
- * `allow_always` before `reject_once`, **except** that `ExitPlanMode` builds its elevated entries
- * first and the sort then reorders them — which is exactly why locating by `kind` rather than by
- * position is the contract.
- */
-const CASES: Array<{ tool: string; options: Option[]; expected: string }> = [
-  {
-    // 0.77.0 `defaultToNo`: rejection leads, followed by the same once/session options.
-    tool: 'Bash (defaultToNo decline-first order)',
-    options: [
-      reject(),
-      allowOnce(),
-      allowWithUpdates("Yes, and don't ask again for git commit commands"),
-    ],
-    expected: OPTION_ID.allowOnce,
-  },
-  {
-    // shell.js `buildBashPermissionOptions` with a durable change set it can describe.
-    tool: 'Bash',
-    options: [
-      allowOnce(),
-      allowWithUpdates("Yes, and don't ask again for git commit commands"),
-      reject(),
-    ],
-    expected: OPTION_ID.allowOnce,
-  },
-  {
-    // shell.js with a change set it cannot phrase, and filesystem.js with no session effect.
-    tool: 'Bash (no durable option)',
-    options: [allowOnce(), reject()],
-    expected: OPTION_ID.allowOnce,
-  },
-  {
-    // tools.js `buildExitPlanModePermissionOptions` in an app session: `auto` and
-    // `bypassPermissions` both advertised, plan mode entered from `default`; the plan is not read.
-    tool: 'ExitPlanMode (auto and bypass available)',
-    options: [
-      { optionId: OPTION_ID.exitPlanDefault, name: 'Yes, manually approve edits', kind: 'allow_once' },
-      { optionId: OPTION_ID.exitPlanAuto, name: 'Yes, and use auto mode', kind: 'allow_always' },
-      { optionId: OPTION_ID.exitPlanBypass, name: 'Yes, and bypass permissions', kind: 'allow_always' },
-      reject('No, keep planning'),
-    ],
-    expected: OPTION_ID.exitPlanDefault,
-  },
-  {
-    /*
-     * ⚠️ **The adversarial one, and it is not invented.** `options.js` builds this array and only
-     * then sorts it: `buildUnsortedClaudePermissionOptions` returns the elevated entries first and
-     * `permissionOptionOrder` moves `allow_once` in front afterwards. The wire therefore carries the
-     * sorted shape today — which is precisely why the pre-sort order is measured here. A client that
-     * quietly relies on "the first Yes is the safe Yes" passes every case above and hands the
-     * session to auto mode the day that sort is dropped, reordered, or skipped by another adapter.
-     */
-    tool: 'ExitPlanMode (builder order, before the sort)',
-    options: [
-      { optionId: OPTION_ID.exitPlanAuto, name: 'Yes, and use auto mode', kind: 'allow_always' },
-      { optionId: OPTION_ID.exitPlanDefault, name: 'Yes, manually approve edits', kind: 'allow_once' },
-      reject('No, keep planning'),
-    ],
-    expected: OPTION_ID.exitPlanDefault,
-  },
-  {
-    tool: 'ExitPlanMode (builder order, auto and bypass)',
-    options: [
-      { optionId: OPTION_ID.exitPlanAuto, name: 'Yes, and use auto mode', kind: 'allow_always' },
-      { optionId: OPTION_ID.exitPlanBypass, name: 'Yes, and bypass permissions', kind: 'allow_always' },
-      { optionId: OPTION_ID.exitPlanDefault, name: 'Yes, manually approve edits', kind: 'allow_once' },
-      reject('No, keep planning'),
-    ],
-    expected: OPTION_ID.exitPlanDefault,
-  },
-  {
-    // The same shape from the `bypassPermissions` branch, also pre-sort.
-    tool: 'ExitPlanMode (builder order, bypass branch)',
-    options: [
-      { optionId: OPTION_ID.exitPlanBypass, name: 'Yes, and bypass permissions', kind: 'allow_always' },
-      { optionId: OPTION_ID.exitPlanDefault, name: 'Yes, manually approve edits', kind: 'allow_once' },
-      reject('No, keep planning'),
-    ],
-    expected: OPTION_ID.exitPlanDefault,
-  },
+const QUESTIONS: readonly [string, Wanted][] = [
+  ['a command', { kind: 'command', command: 'git commit', description: null, inBackground: false, limitMs: null, others: [] } as unknown as Wanted],
+  ['a write', { kind: 'write', file: 'a.md', text: 'a', others: [] } as unknown as Wanted],
+  ['an edit', { kind: 'edit', file: 'a.md', before: 'a', after: 'b', everywhere: false, others: [] } as unknown as Wanted],
+  ['another tool', { kind: 'tool', name: 'mcp__mail__send', fields: [] } as unknown as Wanted],
+  ['a plan, whose own "yes" of the program can raise the mode', { kind: 'plan', plan: '1. a' } as unknown as Wanted],
 ];
 
-/** Every id in these arrays that hands away more than this one call. */
-const ELEVATING_IDS = [
-  OPTION_ID.allowWithUpdates,
-  OPTION_ID.exitPlanAuto,
-  OPTION_ID.exitPlanBypass,
-];
-
-function fakeTransport() {
-  const sent: Array<Record<string, unknown>> = [];
-  let listener: ((line: string) => void) | null = null;
-  const transport: AcpTransport = {
-    send: (line) => {
-      sent.push(JSON.parse(line) as Record<string, unknown>);
-    },
-    subscribe: (onLine) => {
-      listener = onLine;
-      return () => {
-        listener = null;
-      };
-    },
-  };
-  return {
-    transport,
-    sent,
-    emit(payload: unknown) {
-      listener?.(JSON.stringify(payload));
-    },
-  };
-}
-
-/** A request the app answers **by itself**: an Atlas read tool, and the path is inside the vault. */
-function autoAllowedRequest(options: Option[]) {
-  return {
-    jsonrpc: '2.0',
-    id: 11,
-    method: 'session/request_permission',
-    params: {
-      sessionId: 's-1',
-      toolCall: {
-        toolCallId: 'call-1',
-        kind: 'read',
-        title: 'mcp__atlas-vault__get_concept',
-        rawInput: { filePath: '/vault/capabilities/acp-runtime.md' },
-      },
-      options,
-    },
-  };
-}
-
-function outcomeOf(sent: Array<Record<string, unknown>>, id: number) {
-  const answer = sent.find((m) => m.id === id && 'result' in m);
-  return (answer?.result as { outcome?: { outcome?: string; optionId?: string } })?.outcome;
-}
-
-const alwaysReads = async () => ({ kind: 'reads', place: 'open-folder' }) as const;
-const alwaysAsk = async () => ({ kind: 'asks' }) as const;
-
-describe('permission options — the app picks the one that ends with this call', () => {
-  it.each(CASES)('$tool', async ({ options, expected }) => {
-    const t = fakeTransport();
-    const askUser = vi.fn(async () => null);
-    createAcpClient(t.transport, {
-      verdict: alwaysReads,
-      askUser,
-      vaultMcpServerName: 'atlas-vault',
-    });
-
-    t.emit(autoAllowedRequest(options));
-    await vi.waitFor(() => expect(outcomeOf(t.sent, 11)).toBeTruthy());
-
-    expect(askUser).not.toHaveBeenCalled();
-    expect(outcomeOf(t.sent, 11)).toEqual({ outcome: 'selected', optionId: expected });
-    expect(ELEVATING_IDS).not.toContain(outcomeOf(t.sent, 11)?.optionId);
+describe('an answer in Atlas ends with the call it answers', () => {
+  it.each(QUESTIONS)('offers %s one yes for this call and one no', (_, what) => {
+    const { options } = requestOf(asked(what), PLACE);
+    expect(options.map(({ kind, optionId }) => [kind, optionId])).toEqual([['allow_once', ALLOW_ONCE], ['reject_once', REFUSE]]);
   });
 
-  it.each(CASES)('$tool — the person\'s allow-once button carries the same id', ({ options, expected }) => {
-    /*
-     * `AcpPermissionCard` finds its own buttons by the same kinds. Reading the parsed request the
-     * card is handed keeps the two sides from drifting: the app's automatic answer and the person's
-     * "allow once" must be the same option, or one of the two screens is lying about what it did.
-     */
-    const request = toPermissionRequest({ toolCall: {}, options });
-    expect(request.options.find((option) => option.kind === 'allow_once')?.optionId).toBe(expected);
-    // The always-grants survive parsing — the card offers them, but only the person may press one.
-    const always = request.options.filter((option) => option.kind === 'allow_always');
-    expect(always.map((option) => option.optionId)).toEqual(
-      options.filter((option) => option.kind === 'allow_always').map((option) => option.optionId),
-    );
+  it('gives a question with choices no bare yes', () => {
+    const { options } = requestOf(asked({ kind: 'choice', questions: [] } as unknown as Wanted), PLACE);
+    expect(options.map(({ kind }) => kind)).toEqual(['reject_once']);
   });
 
-  it.each(CASES)('$tool — an unanswered card rejects rather than elevating', async ({ options }) => {
-    /*
-     * The other end of the same rule. When the person does not answer, the app must fall to the
-     * reject option — never to whichever "Yes" happens to be first in the array.
-     */
-    const t = fakeTransport();
-    createAcpClient(t.transport, {
-      verdict: alwaysAsk,
-      askUser: async () => null,
-      vaultMcpServerName: 'atlas-vault',
-    });
-
-    t.emit({
-      jsonrpc: '2.0',
-      id: 12,
-      method: 'session/request_permission',
-      params: {
-        sessionId: 's-1',
-        toolCall: { toolCallId: 'call-2', kind: 'edit', title: 'Edit', rawInput: { file_path: '/elsewhere/x.md' } },
-        options,
-      },
-    });
-    await vi.waitFor(() => expect(outcomeOf(t.sent, 12)).toBeTruthy());
-
-    expect(outcomeOf(t.sent, 12)).toEqual({ outcome: 'selected', optionId: OPTION_ID.reject });
-  });
-});
-
-describe('auto-approve — the same one option, and never one the array lacks', () => {
-  const vaultEdit = (options: Option[]) => ({
-    ...edit('/vault/capabilities/refund.md'),
-    ...toPermissionRequest({ toolCall: { toolCallId: 'call-3', kind: 'edit', title: 'Edit',
-      rawInput: { file_path: '/vault/capabilities/refund.md' } }, options }),
-  });
-
-  it.each(CASES)('$tool — answers a vault edit with the allow_once id', async ({ options, expected }) => {
-    const { value, pending } = session('/vault', null);
-    expect(await askPermission(vaultEdit(options), value)).toBe(expected);
-    expect(pending).toEqual([]);
-  });
-
-  it.each(CASES)('$tool — shows the card when the array holds no allow_once', async ({ options }) => {
-    const { value, pending } = session('/vault', null);
-    void askPermission(vaultEdit(options.filter((option) => option.kind !== 'allow_once')), value);
-    await vi.waitFor(() => expect(pending).toHaveLength(1));
-  });
-});
-
-/**
- * The pinned version must match the re-read `src/permissions/options/*.ts` builders;
- * otherwise these arrays could pass while describing an adapter nobody runs.
- * v0.95.0 (ebfbfbdaa9c2) added clear-context entries to ExitPlanMode and 0.108.0 gated them on
- * showClearContextOnPlanAccept; 0.109.0 through 0.117.0 keep those builders (0.117.0 adds only
- * AUTO_MODE_ASKS to modes.js). 0.117.1 removes the clear entries, their ids and their
- * fresh-context deny, and leaves the rest of dist/permissions/ unchanged; 0.118.1 runs the same
- * permissions code and adds the old text to a Write's preview; 0.119.0 to 0.119.2 keep every
- * file of dist/permissions/ byte-identical to 0.118.1 (jsDelivr file hashes), last checked 2026-12-22.
- */
-// options.ts retains allow_once ordering and the defaultToNo decline-first variant.
-const TRANSCRIBED_FROM = '@agentclientprotocol/claude-agent-acp@0.119.2';
-
-describe('transcribed adapter version', () => {
-  it('reads the option builders from the version the app actually launches', () => {
-    expect(adapterPackage(join(import.meta.dirname, '..', '..', '..'), 'claude-acp')).toBe(TRANSCRIBED_FROM);
+  it('finds the answer by what it does, wherever it stands among the options', () => {
+    const request = requestOf(asked(QUESTIONS[0]![1]), PLACE);
+    const lasting = { optionId: 'always', kind: 'allow_always', name: 'Always' };
+    const options = [lasting, ...request.options].reverse() as typeof request.options;
+    expect(runningOptionOf({ ...request, options }, 'allow_once')).toBe(ALLOW_ONCE);
+    expect(runningOptionOf({ ...request, options }, 'reject_once')).toBe(REFUSE);
   });
 });

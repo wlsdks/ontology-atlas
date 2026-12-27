@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
-import { canTakeQuietTurn } from '@/features/acp-session';
+import { talkProgramOf } from '@/features/acp-session';
 import { afterRest } from '@/shared/lib/scheduling/delays';
 import { useVaultAgentRuntime } from '@/widgets/acp-chat-panel';
 
@@ -26,7 +26,7 @@ export function useTeachFolder(rootPath: string, folderStamp: unknown) {
   const folder = teachFolderAt(rootPath);
   const state = useSyncExternalStore(folder.subscribe, folder.get);
   const { route, runtime, runtimes, mcpServers } = useVaultAgentRuntime(rootPath);
-  const usable = route === 'agent' ? runtimes.find(({ id }) => canTakeQuietTurn(id)) ?? null : null;
+  const usable = route === 'agent' ? runtimes.find(({ id }) => talkProgramOf(id) === 'claude-code') ?? null : null;
   const agent: TeachAgent = {
     state: usable ? 'ready' : route === 'checking' ? 'checking' : 'missing',
     name: usable?.label ?? '',

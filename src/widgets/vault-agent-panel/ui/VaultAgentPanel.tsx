@@ -271,7 +271,7 @@ export function VaultAgentPanel({
 
   function submit() {
     // Enter with nobody to answer goes to the press that makes somebody ready.
-    if (waitsForAnswerer) contentRef.current?.querySelector<HTMLElement>('[data-testid="agent-setup-card"] button:not(:disabled)')?.focus();
+    if (waitsForAnswerer) contentRef.current?.querySelector<HTMLElement>('[data-testid="vault-agent-claude-in-terminal"]')?.focus();
     if (!canSend) return;
     const text = draft.trim();
     // The bubble sits down in the frame Send was pressed; the network is not waited on.
@@ -367,7 +367,6 @@ export function VaultAgentPanel({
           >
             <div key={stage.kind} className="agent-panel-stage-swap flex grow flex-col gap-3">
             {saysFirstWords ? <FirstWords words={folderTalk.words} onAsk={(question) => { prefill(question); folderTalk.enter(); }} /> : <AgentStageBody
-              open={open}
               stage={stage}
               agent={agent}
               vaultPath={readableVaultPath}

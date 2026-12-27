@@ -1,18 +1,16 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import koMessages from '../../../../messages/ko.json';
 import enMessages from '../../../../messages/en.json';
 import { EXIT_WINDOW_MS } from '@/shared/lib/render-timing/use-presence';
-import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
-import { toPermissionRequest } from '@/features/acp-session/model/permissions/permission-request';
 import { AcpPermissionCard } from './AcpPermissionCard';
 import type { PendingPermission } from '@/features/acp-session';
+import type { AcpPermissionRequest } from '@/features/acp-session/model/permissions/permission-request';
 import type { TaskMeaningReviewController } from '../model/use-task-meaning-review';
-import type { WriteCheck } from './chat-panel/chat-panel-props';
 
 noteOpenedProject('/Users/dana/my-product/atlas', '/Users/dana/my-product');
 
@@ -54,14 +52,12 @@ function card(
   );
 }
 
-const alwaysWith = (targets: unknown[]) => [
-  {
-    optionId: 'always',
-    kind: 'allow_always',
-    name: '항상',
-    _meta: { permission: { changes: [{ targets }] } },
-  },
-];
+/** The request of one call, as the talk tells it. */
+const requestOf = ({ title, kind, rawInput = {} }: { title: string; kind: string; rawInput?: Record<string, unknown> }): AcpPermissionRequest => ({
+  title, toolCallId: 'call-1', toolName: title, toolKind: kind, rawInput, reviewKind: 'permission',
+  filePath: typeof rawInput.file_path === 'string' ? rawInput.file_path : null,
+  options: [{ optionId: 'reject', kind: 'reject_once', name: null }, { optionId: 'allow', kind: 'allow_once', name: null }],
+});
 
 describe('permission card: an answer that did not arrive', () => {
   it('says so and takes another press', () => {
@@ -118,42 +114,8 @@ describe('permission card: says what is about to happen, not only where', () => 
   });
 });
 
-describe('always allow: states only the scope the adapter reported', () => {
-  it('a tool-level allow shows the tool name on screen (measured shape)', () => {
-    render(
-      card('edit', '/etc/hosts', alwaysWith([
-        { type: 'tool', toolName: 'mcp__atlas-vault__add_concept' },
-      ])),
-    );
-    const scope = screen.getByTestId('acp-permission-scope');
-    expect(scope.getAttribute('data-scope')).toBe('tool');
-    expect(scope.textContent).toContain('mcp__atlas-vault__add_concept');
-  });
-
-  it('when no scope is reported it does **not assume a folder**', () => {
-    render(card('edit', '/etc/hosts', alwaysWith([])));
-    const scope = screen.getByTestId('acp-permission-scope');
-    expect(scope.getAttribute('data-scope')).toBe('unknown');
-    expect(scope.textContent).not.toContain('폴더 전체');
-  });
-
-  it.each([
-    ['a named scope', [{ type: 'tool', toolName: 'Bash' }]],
-    ['no scope', []],
-  ])('says with %s that the allow may outlast the chat, since no program says how long it holds', (_, targets) => {
-    render(card('execute', '/etc/hosts', alwaysWith(targets)));
-    expect(screen.getByTestId('acp-permission-scope')).toHaveTextContent('이 대화가 끝나도 남을 수 있어요');
-    expect(screen.getByTestId('acp-permission-allow-always')).not.toHaveTextContent('대화');
-  });
-
-  it('with no always-allow option there is no scope line either, so a missing decision is not explained', () => {
-    render(card('edit'));
-    expect(screen.queryByTestId('acp-permission-scope')).toBeNull();
-  });
-});
-
 describe('ontology write review: offers only one exact decision', () => {
-  it('shows the typed change and hides always-allow', () => {
+  it('shows the typed change', () => {
     render(
       <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
         <AcpPermissionCard
@@ -174,9 +136,6 @@ describe('ontology write review: offers only one exact decision', () => {
               options: [
                 { optionId: 'reject', kind: 'reject_once', name: '거절' },
                 { optionId: 'allow', kind: 'allow_once', name: '허용' },
-                ...alwaysWith([
-                  { type: 'tool', toolName: 'mcp__atlas-vault__add_relation' },
-                ]),
               ],
             },
             resolve: vi.fn(),
@@ -189,7 +148,6 @@ describe('ontology write review: offers only one exact decision', () => {
     expect(review.textContent).toContain('capabilities/contextual-editing');
     expect(review.textContent).toContain(koMessages.edgeTypes.depends_on);
     expect(review.textContent).toContain('domains/graph-modeling');
-    expect(screen.queryByTestId('acp-permission-allow-always')).toBeNull();
   });
 });
 
@@ -522,9 +480,9 @@ describe('permission card: speaks differently inside my project and somewhere en
   });
 
   /** The card of a request as the agent sends it. */
-  const asked = (params: Record<string, unknown>) => (
+  const asked = ({ toolCall }: { toolCall: Parameters<typeof requestOf>[0] }) => (
     <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
-      <AcpPermissionCard pending={{ request: toPermissionRequest(params), resolve: vi.fn() }} vaultPath={VAULT} />
+      <AcpPermissionCard pending={{ request: requestOf(toolCall), resolve: vi.fn() }} vaultPath={VAULT} />
     </IntlProvider>
   );
 
@@ -567,20 +525,6 @@ describe('permission card: speaks differently inside my project and somewhere en
     expect(screen.getByTestId('acp-permission-card').className).toContain('amber');
   });
 
-  it.each([
-    ['a delete that lists it', { kind: 'delete', title: 'Clean up', locations: [{ path: '/etc/hosts' }] }, ['/etc/hosts']],
-    ['a move that lists both ends', { kind: 'move', title: 'Tidy', locations: [{ path: '/etc/a' }, { path: '/etc/b' }] }, ['/etc/a', '/etc/b']],
-    ['an edit with a path the policy could not read safely', { kind: 'edit', title: 'Edit files', locations: [{ path: '/etc/\u202Eh' }] }, [String.raw`/etc/\u{202e}h`]],
-    ['an edit that names it in its diff', { kind: 'edit', title: 'Edit files', content: [{ type: 'diff', path: '/etc/hosts', newText: '' }] }, ['/etc/hosts']],
-    ['an edit that names it deep in its arguments', { kind: 'edit', title: 'Edit two', rawInput: { edits: [{ file_path: '/etc/hosts' }] } }, []],
-  ])('never says no file was named for %s', (_name, toolCall, paths) => {
-    render(asked({ toolCall }));
-    expect(screen.getByText(KO.title)).toBeInTheDocument();
-    expect(screen.queryByText(KO.unstatedFilesTitle)).toBeNull();
-    expect(screen.getByText(toolCall.title)).toBeInTheDocument();
-    expect(screen.queryAllByTestId('acp-permission-path').map((node) => node.textContent)).toEqual(paths);
-  });
-
   it('somewhere truly different keeps the old warning, the side that needs attention', () => {
     render(card('read', '/Users/dana/.ssh/id_rsa', [], VAULT));
     expect(screen.getByText(koMessages.acpChat.permission.title)).toBeInTheDocument();
@@ -604,7 +548,7 @@ describe('permission card: speaks differently inside my project and somewhere en
     expect(screen.getByTestId('acp-permission-command').textContent).toBe(shown);
   });
 
-  const shownCommand = (toolCall: Record<string, unknown>) => {
+  const shownCommand = (toolCall: { title?: string; rawInput: Record<string, unknown> }) => {
     render(asked({ toolCall: { kind: 'execute', title: 'Run command', ...toolCall } }));
     return screen.getByTestId('acp-permission-command');
   };
@@ -659,56 +603,6 @@ describe('permission card: speaks differently inside my project and somewhere en
   it('a command that names a path outside the folder keeps the old warning', () => {
     render(card('execute', '/etc/hosts', [], VAULT));
     expect(screen.getByText(KO.title)).toBeInTheDocument();
-  });
-});
-
-describe('permission card: always allow returns its own answer', () => {
-  const options = [
-    { optionId: 'reject', kind: 'reject_once', name: '거절' },
-    { optionId: 'allow', kind: 'allow_once', name: '허용' },
-    { optionId: 'always', kind: 'allow_always', name: '항상' },
-  ];
-
-  afterEach(() => writeAskBeforeEveryWrite(false));
-
-  function withResolve() {
-    const resolve = vi.fn();
-    render(
-      <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
-        <AcpPermissionCard
-          pending={{
-            request: {
-              title: '무언가',
-              toolCallId: 'tool-permission',
-              toolName: 'Read',
-              toolKind: 'read',
-              filePath: '/etc/hosts',
-              rawInput: {},
-              reviewKind: 'permission',
-              options,
-            },
-            resolve,
-          }}
-        />
-      </IntlProvider>,
-    );
-    return resolve;
-  }
-
-  it('the always-allow button returns the id of allow_always', () => {
-    const resolve = withResolve();
-    fireEvent.click(screen.getByTestId('acp-permission-allow-always'));
-    expect(resolve).toHaveBeenCalledWith('always');
-  });
-
-  it('offers no lasting allow while every write asks, on a card that is open already too', () => {
-    withResolve();
-    act(() => writeAskBeforeEveryWrite(true));
-    expect(screen.queryByTestId('acp-permission-allow-always')).toBeNull();
-    expect(screen.queryByTestId('acp-permission-scope')).toBeNull();
-    expect(screen.getByTestId('acp-permission-allow')).toBeInTheDocument();
-    act(() => writeAskBeforeEveryWrite(false));
-    expect(screen.getByTestId('acp-permission-allow-always')).toBeInTheDocument();
   });
 });
 
@@ -791,7 +685,6 @@ describe('ontology write: a card a person reads in eight sentences', () => {
     expect(card.contains(allow)).toBe(true);
     expect(card.className).toContain('max-h-full');
 
-    expect(screen.queryByTestId('acp-permission-allow-always')).toBeNull();
   });
 });
 
@@ -812,131 +705,6 @@ describe('where the focus is when a card comes', () => {
     rerender(beside(true, ''));
     expect(document.activeElement).toHaveAttribute('id', 'acp-permission-title');
     expect(screen.queryByRole('alert')).toBeNull();
-  });
-});
-
-describe('permission card: shows the document verdict before writing', () => {
-  function cardWithCheck(check: WriteCheck | null, resolve: (optionId: string | null) => void = vi.fn()) {
-    return (
-      <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
-        <AcpPermissionCard
-          pending={{
-            request: {
-              title: 'wiki/plan.md 쓰기',
-              toolCallId: 'tool-permission',
-              toolName: 'Write',
-              toolKind: 'edit',
-              filePath: '/vault/wiki/plan.md',
-              rawInput: {},
-              reviewKind: 'permission',
-              options: [
-                { optionId: 'reject', kind: 'reject_once', name: '거절' },
-                { optionId: 'allow', kind: 'allow_once', name: '허용' },
-                { optionId: 'always', kind: 'allow_always', name: '항상 허용' },
-              ],
-            },
-            resolve,
-          }}
-          vaultPath="/vault"
-          writeCheck={check}
-        />
-      </IntlProvider>
-    );
-  }
-  const cardWithVerdict = (verdict: Omit<Extract<WriteCheck, { state: 'checked' }>, 'state'>) => cardWithCheck({ state: 'checked', ...verdict });
-
-  it('says nothing and lets the person allow at once where no check will come', () => {
-    render(cardWithCheck(null));
-    expect(screen.queryByTestId('acp-permission-page-verdict')).toBeNull();
-    expect(screen.getByTestId('acp-permission-allow')).toBeEnabled();
-    expect(screen.getByTestId('acp-permission-allow-always')).toBeEnabled();
-  });
-
-  it.each([
-    ['the page fits', { state: 'checked', ok: true, problems: [] }, koMessages.acpChat.permission.pageFits],
-    ['the page has a problem', { state: 'checked', ok: false, problems: [{ code: 'uncited-fact', message: 'machine' }] }, '문제 1건'],
-    ['no check could be had', { state: 'unchecked' }, koMessages.acpChat.permission.pageUnchecked],
-  ] as const)('holds both allows while the page is checked, takes Deny at once, and lets go when %s', (_end, check, says) => {
-    const resolve = vi.fn();
-    const { rerender } = render(cardWithCheck({ state: 'checking' }, resolve));
-    const line = screen.getByTestId('acp-permission-page-verdict');
-    expect(line).toHaveTextContent(koMessages.acpChat.permission.pageChecking);
-    for (const allow of ['acp-permission-allow', 'acp-permission-allow-always']) {
-      expect(screen.getByTestId(allow)).toBeDisabled();
-      fireEvent.click(screen.getByTestId(allow));
-    }
-    expect(resolve).not.toHaveBeenCalled();
-    expect(screen.getByTestId('acp-permission-reject')).toBeEnabled();
-    expect(document.activeElement).toHaveAttribute('id', 'acp-permission-title');
-
-    rerender(cardWithCheck(check, resolve));
-    expect(line).toBeInTheDocument();
-    expect(line).toHaveTextContent(says);
-    expect(document.activeElement).toHaveAttribute('id', 'acp-permission-title');
-    expect(screen.getByTestId('acp-permission-allow-always')).toBeEnabled();
-    fireEvent.click(screen.getByTestId('acp-permission-allow'));
-    expect(resolve).toHaveBeenCalledExactlyOnceWith('allow');
-  });
-
-  it('a fitting page gets one quiet line and both buttons stay', () => {
-    render(cardWithVerdict({ ok: true, problems: [] }));
-    const block = screen.getByTestId('acp-permission-page-verdict');
-    expect(block.getAttribute('data-ok')).toBe('true');
-    expect(block.textContent).toContain('문서 모양이 맞아요');
-    expect(screen.getByTestId('acp-permission-allow')).toBeTruthy();
-    expect(screen.getByTestId('acp-permission-reject')).toBeTruthy();
-  });
-
-  it('a failing page lists its faults in words with their codes, before the person decides', () => {
-    render(
-      cardWithVerdict({
-        ok: false,
-        problems: [
-          { code: 'uncited-fact', message: 'machine', line: 12, detail: { key: 'uncited-fact' } },
-          { code: 'citation-target-missing', message: 'machine' },
-        ],
-      }),
-    );
-    const block = screen.getByTestId('acp-permission-page-verdict');
-    expect(block.getAttribute('data-ok')).toBe('false');
-    expect(block.textContent).toContain('2건');
-    expect(block.textContent).toContain('uncited-fact:12');
-    expect(block.textContent).toContain('Facts의 12행에 근거가 없어요.');
-    expect(block.textContent).not.toContain('machine');
-    expect(block.textContent).toContain('citation-target-missing');
-
-    expect(screen.getByTestId('acp-permission-allow')).toBeTruthy();
-  });
-
-  const missing = (field: string) => ({
-    code: `missing-field:${field}`,
-    message: `\`${field}:\` is missing. The page name a person reads.`,
-    detail: { key: 'missing-field', values: { field } },
-  });
-
-  it('says every listed finding in the reader\'s language, not only the first', () => {
-    render(cardWithVerdict({ ok: false, problems: [missing('title'), missing('created_by')] }));
-    const block = screen.getByTestId('acp-permission-page-verdict');
-    expect(block.textContent).toContain('파일 맨 위 frontmatter에 title 줄이 없어요.');
-    expect(block.textContent).toContain('파일 맨 위 frontmatter에 created_by 줄이 없어요.');
-
-    expect(block.textContent).not.toContain('is missing. The page name a person reads.');
-  });
-
-  it('counts what it did not list, so the header is never larger than the list', () => {
-    const problems = ['title', 'created_by', 'compiled_at', 'sources', 'summary', 'kind'].map(missing);
-    render(cardWithVerdict({ ok: false, problems }));
-    const block = screen.getByTestId('acp-permission-page-verdict');
-    expect(block.textContent).toContain('6건');
-
-    expect(block.textContent).toContain('파일 맨 위 frontmatter에 sources 줄이 없어요.');
-    expect(block.textContent).not.toContain('파일 맨 위 frontmatter에 summary 줄이 없어요.');
-    expect(block.textContent).toContain('그 밖에 2건');
-  });
-
-  it('says nothing about a rest that does not exist', () => {
-    render(cardWithVerdict({ ok: false, problems: [missing('title')] }));
-    expect(screen.getByTestId('acp-permission-page-verdict').textContent).not.toContain('그 밖에');
   });
 });
 
@@ -1178,7 +946,6 @@ describe('permission card: one answer per ask', () => {
               options: [
                 { optionId: 'reject', kind: 'reject_once', name: '거절' },
                 { optionId: 'allow', kind: 'allow_once', name: '허용' },
-                { optionId: 'always', kind: 'allow_always', name: '항상' },
               ],
             },
             resolve,
@@ -1194,54 +961,11 @@ describe('permission card: one answer per ask', () => {
   });
 });
 
-describe('permission card: the removal that passes the turn budget', () => {
-  const SLUGS = ['capabilities/a', 'capabilities/b', 'capabilities/c', 'capabilities/d', 'capabilities/e', 'capabilities/f'];
-
-  function removalCard(allowRest: () => void, resolve: (optionId: string | null) => void) {
-    return (
-      <IntlProvider locale="en" messages={enMessages}>
-        <AcpPermissionCard
-          pending={{
-            request: {
-              requestId: 806, sessionId: 's-1', title: 'mcp__atlas-vault__delete_concept', toolCallId: 'write-806',
-              toolName: 'mcp__atlas-vault__delete_concept', toolKind: 'other', filePath: null,
-              rawInput: { slug: 'capabilities/f', confirm: true }, reviewKind: 'ontology-write',
-              options: [{ optionId: 'reject', kind: 'reject_once', name: 'No' }, { optionId: 'allow', kind: 'allow_once', name: 'Yes' }],
-            },
-            removals: { slugs: SLUGS, allowRest },
-            resolve,
-          }}
-          vaultPath="/vault"
-        />
-      </IntlProvider>
-    );
-  }
-
-  it('lists every concept the turn removed with this one, and offers the rest of the turn beside Allow once', () => {
-    const allowRest = vi.fn();
-    const resolve = vi.fn();
-    render(removalCard(allowRest, resolve));
-    expect(screen.getAllByTestId('acp-permission-removal').map((row) => row.textContent)).toEqual(SLUGS);
-    expect(screen.getByTestId('acp-permission-removals')).toHaveTextContent('This turn has removed 6 concepts with this one');
-
-    fireEvent.click(screen.getByTestId('acp-permission-allow-rest'));
-    expect(allowRest).toHaveBeenCalledTimes(1);
-    expect(resolve).not.toHaveBeenCalled();
-  });
-
-  it('offers no rest-of-turn answer on an ordinary card', () => {
-    render(card('edit', '/vault/notes/a.md', [], '/vault'));
-    expect(screen.queryByTestId('acp-permission-allow-rest')).toBeNull();
-    expect(screen.queryByTestId('acp-permission-removals')).toBeNull();
-  });
-});
-
 describe('what an edit would change', () => {
-  const edit = (toolCall: Record<string, unknown>) => {
-    const params = { toolCall: { kind: 'edit', title: 'Edit', ...toolCall }, options: [{ optionId: 'a', kind: 'allow_once', name: 'Allow' }] };
+  const edit = (toolCall: { rawInput: Record<string, unknown> }) => {
     render(
       <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
-        <AcpPermissionCard pending={{ request: toPermissionRequest(params), resolve: vi.fn() }} vaultPath="/Users/dana/my-product/atlas" />
+        <AcpPermissionCard pending={{ request: requestOf({ kind: 'edit', title: 'Edit', ...toolCall }), resolve: vi.fn() }} vaultPath="/Users/dana/my-product/atlas" />
       </IntlProvider>,
     );
   };
@@ -1271,9 +995,7 @@ describe('what an edit would change', () => {
   it.each([
     ['every place is replaced', { rawInput: { file_path, old_string: 'a', new_string: 'b', replace_all: true } }, KO.changeEverywhere],
     ['only line breaks change', { rawInput: { file_path, old_string: 'a\r\n', new_string: 'a\n' } }, KO.changeSameText],
-    ['the whole file is written, whatever the agent drew as its present text', { rawInput: { file_path, content: 'b' }, content: [{ type: 'diff', path: file_path, oldText: 'b', newText: 'b' }] }, KO.changeWholeFileAgainst],
     ['the request holds an edit it cannot read', { rawInput: { file_path, edits: [{ old_string: 'a', new_string: 'b' }, { find: 'c' }] } }, KO.changeSaysMore],
-    ['a diff is of another file than the one named above', { rawInput: {}, locations: [{ path: file_path }], content: [{ type: 'diff', path: '/etc/hosts', oldText: 'a', newText: 'b' }] }, '/etc/hosts'],
   ])('says that %s', (_what, toolCall, words) => {
     edit(toolCall);
     expect(screen.getByText(words)).toBeInTheDocument();

@@ -3,17 +3,10 @@ import type { OrganizationProblem } from '@/shared/lib/vault-folder/native-vault
 import type { ToolLocation } from '../tool-calls/tool-locations';
 import type { ToolOutputEvidence } from '../tool-calls/tool-output';
 
-/** The rule that refused a write: the only folder the turn may write in, the problems Atlas found, or what Atlas holds a conversation in a terminal to. */
+/** The rule that refused a write: the problems Atlas found, or what Atlas holds a conversation in a terminal to. */
 export type AcpRefusalReason =
-  | { only: 'organization' | 'deliverables' }
   | { problems: readonly Pick<OrganizationProblem, 'code'>[] }
   | { heldBack: 'reads-only' | 'not-of-atlas' | 'not-of-the-round' | 'not-a-read' | 'not-judged' };
-
-/** A write refused without a card: the path or tool it named, and the rule when one of its own refused it. */
-export interface AcpRefusal {
-  reject: string;
-  because?: AcpRefusalReason;
-}
 
 /** One row of the conversation, recorded only after it actually happened. */
 export type AcpEvent =
@@ -47,11 +40,8 @@ export type AcpEvent =
       id: string;
       text: string;
       /**
-       * What `auto-allowed` allowed (the vault-relative path the screen judged), or what
-       * `applied-without-review` let through under the write rules (a file or tool name), or what
-       * `auto-refused` refused, or what `question-withdrawn` had asked to do, or what
-       * `stopped-after-allow` was allowed to do, or the file that `written-not-fitting` wrote,
-       * or what a failed step said of its failure.
+       * What `auto-refused` refused, or what `stopped-after-allow` was allowed to do, or the file that
+       * `written-not-fitting` wrote, or what a failed step said of its failure.
        */
       detail?: string;
       /** Why `auto-refused` refused, when a rule of its own did, or what does not fit in a file that was written; the screen puts it in words. */
@@ -78,21 +68,10 @@ export type AcpSessionStatus =
 let eventSeq = 0;
 export const nextEventId = () => `acp-evt-${(eventSeq += 1)}`;
 
-const WORK_NOTICES: ReadonlySet<string> = new Set(['applied-without-review', 'auto-allowed', 'stopped-after-allow']);
+const WORK_NOTICES: ReadonlySet<string> = new Set(['stopped-after-allow']);
 
 /** Whether a row shows that the agent answered or was let do something: a turn with one is not "stopped before the answer". */
 export function isWorkRow(event: { kind: AcpEvent['kind']; text?: string }): boolean {
   if (event.kind === 'notice') return WORK_NOTICES.has(event.text ?? '');
   return event.kind === 'agent' || event.kind === 'tool';
-}
-
-/** Streamed agent and thought chunks join the row they continue; every other event is a new row. */
-export function appendEvent(previous: AcpEvent[], event: AcpEvent): AcpEvent[] {
-  const last = previous.at(-1);
-  if (last && (event.kind === 'agent' || event.kind === 'thought') && last.kind === event.kind) {
-    const next = previous.slice();
-    next[next.length - 1] = { ...last, text: last.text + event.text };
-    return next;
-  }
-  return [...previous, event];
 }

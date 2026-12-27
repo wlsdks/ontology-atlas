@@ -5,7 +5,7 @@ import { askOf, lineOf, momentAt, talkOf, turnOf } from '@/shared/lib/agent-chat
 const listedAs = (id: string, words: string): ListedTalk =>
   ({ id, program: 'claude-code', terminal: null, runs: false, words, panel: { kind: 'of-the-folder' }, keepsAsking: false, startedAt: momentAt(0), lastAt: momentAt(1), goesOn: 'may-go-on', plans: null, isKept: true });
 
-/** Claude Code in a terminal, as far as a conversation hears of it: what it is told, and what a test has it do. */
+/** An agent's program in a terminal, as far as a conversation hears of it: what it is told, and what a test has it do. */
 export function standinTalk() {
   const did = {
     opened: [] as TalkOpening[],
@@ -36,7 +36,7 @@ export function standinTalk() {
       next.open = null;
       const opened = await answer;
       if (opened.kind === 'opened' && opening.conversation.kind === 'new') {
-        kept.set(opening.id, { ...listedAs(opening.id, opening.message), terminal: opened.terminal, panel: opening.panel, keepsAsking: opening.keepsAsking, shows: next.begins });
+        kept.set(opening.id, { ...listedAs(opening.id, opening.message), program: opening.program, terminal: opened.terminal, panel: opening.panel, keepsAsking: opening.keepsAsking, shows: next.begins });
       }
       return opened;
     },

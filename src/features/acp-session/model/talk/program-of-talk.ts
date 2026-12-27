@@ -1,13 +1,16 @@
+import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
 import type { TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 
 import { NOT_BEGUN } from '../trouble/acp-trouble';
-import { authRepairOf } from '../trouble/auth-repair';
 import type { TalkOpening } from './talk-contract';
 
-const PROGRAMS: Readonly<Record<string, TalkProgramId>> = { claude: 'claude-code', codex: 'codex' };
+const PROGRAMS: Readonly<Record<(typeof AGENT_PROGRAMS)[number]['command'], TalkProgramId>> = { claude: 'claude-code', codex: 'codex' };
 
 /** The program a conversation with the agent `runtimeId` runs in a terminal; `null` for one that has no such way. */
-export const talkProgramOf = (runtimeId: string): TalkProgramId | null => PROGRAMS[authRepairOf(runtimeId).tool] ?? null;
+export function talkProgramOf(runtimeId: string): TalkProgramId | null {
+  const program = AGENT_PROGRAMS.find(({ id }) => id === runtimeId);
+  return program ? PROGRAMS[program.command] : null;
+}
 
 /** What Atlas would have to hold the program to and cannot, so nothing is sent. */
 export const NEEDS_CLAUDE_CODE = `${NOT_BEGUN}needs-claude-code`;

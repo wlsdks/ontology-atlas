@@ -84,12 +84,12 @@ function writeCleanWorkbenchFixtures(root) {
   writeFixture(
     root,
     "src/widgets/acp-chat-panel/ui/chat-panel/permission/PermissionDecisions.tsx",
-    "allowAlways && !ontologyWrite",
+    "<div />",
   );
   writeFixture(
     root,
-    "src/features/acp-session/model/acp-client.ts",
-    "const ontologyWrite = atlasMode === 'write';",
+    "src/features/acp-session/model/talk/ask-of-talk.ts",
+    "reviewKind: atlasToolMode(toolName) === 'write' ? 'ontology-write' : 'permission',",
   );
   writeFixture(
     root,

@@ -1,6 +1,6 @@
 import { isNotFoundError } from '@/shared/lib/vault-folder/not-found';
 
-import { pageIdentity, type PassScan } from './pass-pages';
+import { pageIdentity } from './pass-pages';
 
 async function isMissing(vault: FileSystemDirectoryHandle, path: string): Promise<boolean> {
   try {
@@ -26,40 +26,27 @@ export function readOrMissing(vault: FileSystemDirectoryHandle, read: (path: str
   };
 }
 
-export async function scanPassFolders(
+/** Every wiki page as it stands, none reached through a link. */
+export async function readPassPages(
   vault: FileSystemDirectoryHandle,
   linksIn: (directory: string) => Promise<string[]>,
-): Promise<Required<Pick<PassScan, 'dirs' | 'links'>> & { pages: { path: string; text: string | null }[] }> {
+): Promise<{ path: string; text: string | null }[]> {
+  if ((await linksIn('')).some((link) => pageIdentity(link) === 'wiki')) return [];
   const pages: { path: string; text: string | null }[] = [];
-  const dirs: string[] = [];
-  const links: string[] = [];
-  const walk = async (directory: FileSystemDirectoryHandle, prefix: string, readPages: boolean) => {
-    dirs.push(prefix);
-    for (const name of await linksIn(prefix)) links.push(`${prefix}/${name}`);
+  const walk = async (directory: FileSystemDirectoryHandle, prefix: string) => {
     for await (const [name, entry] of (directory as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries()) {
       if (name.startsWith('.')) continue;
       const path = `${prefix}/${name}`;
-      if (entry.kind === 'directory') await walk(entry as FileSystemDirectoryHandle, path, readPages);
-      else if (readPages && name.toLowerCase().endsWith('.md')) {
+      if (entry.kind === 'directory') await walk(entry as FileSystemDirectoryHandle, path);
+      else if (name.toLowerCase().endsWith('.md')) {
         pages.push({ path, text: await (entry as FileSystemFileHandle).getFile().then((file) => file.text(), () => null) });
       }
     }
   };
-  const rootLinks = new Set((await linksIn('')).map(pageIdentity));
-  for (const [folder, readPages] of [['wiki', true], ['sources', false]] as const) {
-    if (rootLinks.has(pageIdentity(folder))) {
-      links.push(folder);
-      continue;
-    }
-    let directory: FileSystemDirectoryHandle;
-    try {
-      directory = await vault.getDirectoryHandle(folder);
-    } catch (error) {
-      if (isNotFoundError(error)) continue;
-      throw error;
-    }
-    await walk(directory, folder, readPages);
+  try {
+    await walk(await vault.getDirectoryHandle('wiki'), 'wiki');
+  } catch (error) {
+    if (!isNotFoundError(error)) throw error;
   }
-  return { pages, dirs, links };
+  return pages;
 }
-
