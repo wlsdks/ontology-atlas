@@ -5,7 +5,7 @@
 //! other systems, where a script stands in for the agent, it is nothing else. A test
 //! reads in the home what it was started with (`seen.json`) and what it did (`did`). A word of a message has
 //! it do something: `ASK` asks for a command, `WORK` goes on until it is stopped, `LEAVE n` leaves with `n`,
-//! `DEAF` reads nothing more and leaves a while later.
+//! `DEAF` reads nothing more and leaves once the file `leaves` is there.
 
 fn main() {
     let given = std::env::args_os().skip(1);
@@ -146,7 +146,9 @@ mod agent {
             }
             if text == "DEAF" {
                 self.did("deaf");
-                std::thread::sleep(std::time::Duration::from_secs(3));
+                while !self.home.join("leaves").exists() {
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
                 std::process::exit(0);
             }
             if text.contains("ASK") {

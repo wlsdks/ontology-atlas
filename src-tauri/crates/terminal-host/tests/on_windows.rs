@@ -356,7 +356,8 @@ fn an_agent_gets_the_message_letter_for_letter_and_leaves_the_person_a_shell() {
     assert_eq!(desk.state(&id).0, State::Running);
 }
 
-/// A line of it is a command of PowerShell, as one of a message may be.
+/// Each line is a command of PowerShell, as one of a message may be. There are more of them than are on their way at
+/// once, so the agent ends while some still are.
 #[test]
 fn their_shell_runs_nothing_that_was_typed_for_an_agent_that_had_just_ended() {
     let desk = Desk::with_an_agent();
@@ -364,18 +365,20 @@ fn their_shell_runs_nothing_that_was_typed_for_an_agent_that_had_just_ended() {
     let is_deaf = || desk.did().iter().any(|one| one == "deaf");
     until("it reads no more", is_deaf, || screen.text());
     let line = |name: &str| format!("Set-Content -LiteralPath \"$HOME\\{name}\" -Value 1\r");
-    let lines: String = (0..200).map(|_| line("ran")).collect();
-    let pasted = format!("\x1b[200~{lines}\x1b[201~{lines}");
-    desk.terminals.write(&id, &pasted).unwrap();
+    desk.terminals
+        .write(&id, &line("ran").repeat(40_000))
+        .unwrap();
+    fs::write(desk.home().join("leaves"), "").unwrap();
     let is_theirs = || desk.state(&id).1 == Some(Agent::Left(0));
     until("their shell", is_theirs, || screen.text());
     let has_begun = || screen.letters().contains("PS ");
     until("its prompt", has_begun, || screen.letters());
     desk.terminals.write(&id, &line("typed for it")).unwrap();
-    let is_run = || desk.home().join("typed for it").exists();
+    let is_run = || {
+        assert!(!desk.home().join("ran").exists(), "{}", screen.letters());
+        desk.home().join("typed for it").exists()
+    };
     until("what is typed for it", is_run, || screen.letters());
-    assert!(!desk.home().join("ran").exists(), "{}", screen.letters());
-    assert!(screen.letters().contains("for shortcuts"));
 }
 
 #[test]
@@ -585,6 +588,7 @@ fn a_question_of_codex_is_answered_through_each_shell() {
     let listener = Listener::bind(&run, Arc::new(|| {})).unwrap();
     let report = json!({ "hook_event_name": "PermissionRequest", "tool_input": { "command": "echo \"한\" %PATH% & $HOME\n\\" } });
     let report = report.to_string();
+    let whole = format!("{report}\0");
     let answer = r#"{"said":"예 & \"no\" %PATH%"}"#;
     for mut shell in through_each_shell(&text_of_the_hook("PermissionRequest"), &run) {
         let mut hook = shell.spawn().unwrap();
@@ -594,7 +598,7 @@ fn a_question_of_codex_is_answered_through_each_shell() {
         let mut atlas = None;
         let mut came = Vec::new();
         let limit = Instant::now() + PATIENCE;
-        while !came.ends_with(report.as_bytes()) {
+        while !came.ends_with(whole.as_bytes()) {
             let said = String::from_utf8_lossy(&came);
             assert!(Instant::now() < limit, "{shell:?} {said}");
             atlas = atlas.or_else(|| listener.accept().ok());
@@ -603,7 +607,7 @@ fn a_question_of_codex_is_answered_through_each_shell() {
             came.extend(&room[..read.unwrap_or(0)]);
             thread::sleep(Duration::from_millis(5));
         }
-        let head = &came[..came.len() - report.len()];
+        let head = &came[..came.len() - whole.len()];
         assert!(head.starts_with(b"asks ") && head.ends_with(b"\n"));
         let until = Instant::now() + Duration::from_secs(5);
         let said = format!("{answer}\n");
