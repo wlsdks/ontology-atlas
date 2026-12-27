@@ -23,7 +23,7 @@ use tower_watch::Standing;
 pub(crate) use self::by_itself::{ActsAlone, Cleared};
 use self::panel::{Ask, Host};
 use self::rows::{Item, Picture, Shown};
-use self::words::Language;
+pub(super) use self::words::Language;
 use super::closed_window::Kept;
 use super::control_tower::{self, Asking};
 use super::deep_link::{keep_resources, keep_session, keep_session_setting, keep_task};
@@ -75,7 +75,7 @@ fn preferred_languages() -> Vec<String> {
         .collect()
 }
 
-fn language() -> Language {
+pub(super) fn language() -> Language {
     Language::of(native_tray_locale(&preferred_languages(), &APP_LOCALES))
 }
 

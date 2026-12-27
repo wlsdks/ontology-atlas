@@ -49,9 +49,9 @@
     "ask": "Open System Settings",
     "appDetail": "If macOS shows a window, allow it there. To allow every app at once, remove Atlas Hand from the list in System Settings, add it again and press “Override System Protections”.",
     "steps": {
-      "open": "Press “Open System Settings”.",
+      "open": "Press “Open System Settings”. Opening it allows nothing yet.",
       "add": "Press Add (+) under the list and choose Atlas Hand under “Recently Requested”.",
-      "allow": "Press “Override System Protections” and confirm as the screen tells you.",
+      "allow": "Press “Override System Protections”, press all five “OK”, then press Allow at the bottom left. Only Allow finishes it.",
       "switch": "Switch on Atlas Hand in the list, and confirm if it asks for your password or fingerprint."
     },
     "narrow": "“Choose Apps” allows only the apps you choose. You then have to come back here for every app you add."

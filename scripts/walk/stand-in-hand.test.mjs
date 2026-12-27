@@ -40,6 +40,16 @@ test("what is written and added is in the look the act ended with", () => {
   assert.deepEqual(last(), { id: 4, told: "refused", why: "gone" });
 });
 
+test("macOS asks the person only where the ask lets it", () => {
+  const { hand, last } = begun({ permission: "ask first" });
+  hand.hear({ id: 1, ask: "permission", app, prompts: false });
+  assert.equal(last().is, "this_app_not");
+  hand.hear({ id: 2, ask: "permission", app, prompts: true });
+  assert.equal(last().is, "allowed");
+  hand.hear({ id: 3, ask: "permission", app, prompts: false });
+  assert.equal(last().is, "allowed");
+});
+
 test("a stop is answered while an act is under way, and no act below it starts", () => {
   const { hand, said, slow } = begun();
   hand.hear(press(1, "Slow"));

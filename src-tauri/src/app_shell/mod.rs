@@ -13,12 +13,16 @@ pub(crate) mod concept_code_file;
 pub(crate) mod control_tower;
 pub(crate) mod covered_window;
 pub(crate) mod deep_link;
+#[cfg(target_os = "macos")]
+pub(crate) mod hand_guide;
 pub(crate) mod new_task_place;
 #[cfg(target_os = "macos")]
 pub(crate) mod open_file_limit;
 pub(crate) mod open_in_editor;
 pub(crate) mod opens_with_mac;
 pub(crate) mod own_pages;
+#[cfg(target_os = "macos")]
+mod paint;
 pub(crate) mod projects_folder;
 pub(crate) mod quit;
 #[cfg(target_os = "macos")]

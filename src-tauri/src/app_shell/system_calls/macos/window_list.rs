@@ -2,6 +2,7 @@
 //! once. Owner, layer, opacity and bounds are taken out of it, for which it asks no permission; a
 //! program's name, and a title where it gives one, are never looked at.
 
+use objc2_app_kit::NSFloatingWindowLevel;
 use objc2_core_foundation::{CFArray, CFDictionary, CFNumber, CFString, CFType};
 use objc2_core_graphics::{
     CGWindowListCopyWindowInfo, CGWindowListOption, kCGNullWindowID, kCGWindowAlpha,
@@ -39,6 +40,8 @@ pub(crate) struct ScreenWindow {
     pub(crate) owner: i64,
     /// On the layer of ordinary windows. A panel above them is often see-through, so none counts.
     pub(crate) is_ordinary: bool,
+    /// On the layer right above, where Atlas has the guide to the hand's permission and nothing else.
+    pub(crate) floats: bool,
     pub(crate) is_solid: bool,
     pub(crate) bounds: Bounds,
 }
@@ -94,9 +97,11 @@ fn read() -> Vec<ScreenWindow> {
     };
     list.iter()
         .filter_map(|facts| {
+            let layer = whole(&facts, layer)?;
             Some(ScreenWindow {
                 owner: whole(&facts, owner)?,
-                is_ordinary: whole(&facts, layer)? == 0,
+                is_ordinary: layer == 0,
+                floats: isize::try_from(layer) == Ok(NSFloatingWindowLevel),
                 is_solid: number(&facts, alpha)? >= 1.0,
                 bounds: bounds(&facts, place)?,
             })

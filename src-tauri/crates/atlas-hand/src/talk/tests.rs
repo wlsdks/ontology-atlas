@@ -30,7 +30,11 @@ struct Scripted {
 }
 
 impl Apps for Scripted {
-    fn permission(&mut self, app: Option<&BundleId>) -> Permission {
+    fn permission(&mut self, app: Option<&BundleId>, prompts: bool) -> Permission {
+        // Whoever is asked by macOS here says yes.
+        if prompts {
+            return Permission::Allowed;
+        }
         app.map_or(Permission::Off, |_| Permission::ThisAppNot)
     }
 
@@ -218,12 +222,18 @@ fn the_hello_names_the_build_of_the_app_and_not_of_this_crate() {
 #[test]
 fn each_ask_is_answered_by_its_number() {
     let mut atlas = talk(SOON);
-    atlas.ask(1, &format!(r#""permission","app":{NOTES}"#));
+    atlas.ask(1, &format!(r#""permission","app":{NOTES},"prompts":false"#));
     assert_eq!(
         atlas.next(),
         r#"{"id":1,"told":"permission","is":"this_app_not"}"#
     );
-    atlas.ask(4, r#""permission","app":null"#);
+    atlas.ask(2, &format!(r#""permission","app":{NOTES},"prompts":true"#));
+    assert_eq!(
+        atlas.next(),
+        r#"{"id":2,"told":"permission","is":"allowed"}"#,
+        "macOS was let ask"
+    );
+    atlas.ask(4, r#""permission","app":null,"prompts":false"#);
     assert_eq!(atlas.next(), r#"{"id":4,"told":"permission","is":"off"}"#);
     atlas.ask(5, &format!(r#""look","app":{NOTES},"requirement":"x""#));
     assert!(
@@ -250,7 +260,7 @@ fn an_app_that_stays_shut_is_refused_whatever_is_asked_of_it() {
     ] {
         let app = format!(r#""app":{{"id":"{app}","path":"/x"}}"#);
         for ask in [
-            format!(r#""permission",{app}"#),
+            format!(r#""permission","prompts":false,{app}"#),
             format!(r#""look",{app},"requirement":"x""#),
             format!(
                 r#""act",{app},"requirement":"x","act":{{"act":"key","key":"enter"}},"while_in_front":true"#
@@ -438,11 +448,11 @@ fn a_line_that_atlas_did_not_write_is_not_answered_and_ends_the_talk() {
 fn a_line_that_is_no_ask_or_not_numbered_higher_ends_the_talk() {
     for last in [
         "{}\n",
-        "{\"id\":7,\"ask\":\"permission\",\"app\":null}\n",
+        "{\"id\":7,\"ask\":\"permission\",\"app\":null,\"prompts\":false}\n",
         "{\"id\":6,\"ask\":\"stop\"}\n",
     ] {
         let mut atlas = talk(SOON);
-        atlas.ask(7, r#""permission","app":null"#);
+        atlas.ask(7, r#""permission","app":null,"prompts":false"#);
         atlas.next();
         atlas.asks.write_all(last.as_bytes()).expect("written");
         atlas.has_ended();
@@ -460,7 +470,7 @@ fn a_helper_nobody_asks_anything_ends() {
     let began = Instant::now();
     let mut atlas = talk(Duration::from_millis(600));
     std::thread::sleep(Duration::from_millis(300));
-    atlas.ask(1, r#""permission","app":null"#);
+    atlas.ask(1, r#""permission","app":null,"prompts":false"#);
     atlas.next();
     let ended = atlas.helper.join().expect("no panic");
     ended.expect("a clean end");
