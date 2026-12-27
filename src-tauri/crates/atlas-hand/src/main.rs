@@ -52,6 +52,15 @@ fn main() -> ExitCode {
     }
 }
 
+/// Atlas learns from macOS which process it has started. macOS tells it 0.3 s after a program has made
+/// itself known like this, and 30 s after the start of one that never does.
+#[cfg(target_os = "macos")]
+fn tells_macos_it_has_started() {
+    if let Some(main) = objc2::MainThreadMarker::new() {
+        let _known = objc2_app_kit::NSApplication::sharedApplication(main);
+    }
+}
+
 #[cfg(target_os = "macos")]
 fn serve_atlas(socket: &std::path::Path) -> std::io::Result<()> {
     use std::io::{BufReader, Error, ErrorKind, Read as _};
@@ -60,6 +69,7 @@ fn serve_atlas(socket: &std::path::Path) -> std::io::Result<()> {
 
     use machine_calls::signed_by::{Side, SignedPeer};
 
+    tells_macos_it_has_started();
     let stream = UnixStream::connect(socket)?;
     let refused = || Error::new(ErrorKind::PermissionDenied, "not asked by this Atlas");
     let atlas = SignedPeer::of(&stream, Side::Atlas).map_err(|_| refused())?;

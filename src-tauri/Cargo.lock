@@ -566,6 +566,8 @@ version = "0.1.0"
 dependencies = [
  "hand-rules",
  "machine-calls",
+ "objc2",
+ "objc2-app-kit",
  "quiet-hand",
  "serde_json",
  "tempfile",

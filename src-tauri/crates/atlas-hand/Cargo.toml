@@ -23,6 +23,9 @@ hand-rules = { path = "../hand-rules" }
 machine-calls = { path = "../machine-calls" }
 # The hand itself: no other program Atlas ships has the feature.
 quiet-hand = { workspace = true, features = ["hand"] }
+# Telling macOS that the helper has started; quiet-hand links both.
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder"] }
 serde_json = "1.0.157"
 # `signal` tells that macOS asks the helper to end, so that it puts windows back first.
 tokio = { version = "1.53.3", features = ["rt", "signal"] }
