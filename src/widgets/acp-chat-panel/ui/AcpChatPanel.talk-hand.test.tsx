@@ -22,7 +22,7 @@ vi.mock('@/features/mac-hand/model/use-hand-press', async (original) => ({
   stopHand: (conversation: string) => { hand.stops.push(conversation); return new Promise<void>((resolve) => { hand.stopped = resolve; }); },
 }));
 
-const NOTHING: HandState = { isOffered: true, isListAddedTo: true, trouble: null, picks: [], asks: [], atWork: [], records: [] };
+const NOTHING: HandState = { isOffered: true, switch: { isOn: true, isKept: true, stopped: null }, isListAddedTo: true, trouble: null, picks: [], asks: [], atWork: [], records: [] };
 const APP = { id: 'com.example.lists', name: 'Lists' };
 const AT = '2026-12-27T00:00:00.000Z';
 const asks = (conversation: string): HandAsk => ({ id: 'ask-1', conversation, app: APP, agent: 'Claude Code', unknownSignerPlace: null, runsCode: false, askedAt: AT, alsoRead: null });
@@ -57,6 +57,19 @@ it('stops the hand first and then the turn', async () => {
   await act(async () => hand.stopped());
   await waitFor(() => expect(talk.did.stopped).toHaveLength(1));
   await stands('ready');
+});
+
+it('says that the hand is off only where the agent wanted an app, and leaves the turn its own Stop', async () => {
+  const { talk, conversation } = await withHand();
+  await tells({ switch: { isOn: false, isKept: true, stopped: null }, atWork: [works(conversation)] });
+  expect(screen.queryByTestId('mac-hand-strip')).toBeNull();
+  expect(screen.queryByTestId('mac-hand-off')).toBeNull();
+  await inTalk(() => talk.add('look-1', did({ tool: 'mcp__atlas-hand__look', does: 'other' })));
+  expect(await screen.findByTestId('mac-hand-off')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'stop' })).toBeInTheDocument();
+  await tells({ switch: { isOn: true, isKept: true, stopped: null } });
+  expect(screen.queryByTestId('mac-hand-off')).toBeNull();
+  expect(screen.getByTestId('mac-hand-strip')).toBeInTheDocument();
 });
 
 describe('the line that says the agent went quiet', () => {

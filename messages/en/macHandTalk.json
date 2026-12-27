@@ -76,5 +76,9 @@
     "goOn": "Please go on. Look at the screen again first, and do not repeat the last press."
   },
   "pressFailed": "That did not go through. Press again.",
-  "pressUnknown": "Atlas cannot tell whether that went through. Check how things are now."
+  "pressUnknown": "Atlas cannot tell whether that went through. Check how things are now.",
+  "off": {
+    "title": "Mac control is off",
+    "turnOn": "Turn on"
+  }
 }

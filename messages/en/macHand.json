@@ -74,5 +74,19 @@
     "picks-of-a-newer-atlas": "A newer Atlas saved this list. Update Atlas to see it again.",
     "picks-not-readable": "The list of picked apps could not be read. Restart Atlas.",
     "atlas-not-signed": "This Atlas is an unsigned build, so it cannot use Mac apps."
+  },
+  "switch": {
+    "on": "Mac control",
+    "off": "Mac control off",
+    "onDetail": "Turned off, every agent stops at once and stays off until you turn it on.",
+    "offDetail": "No agent can look at or press a Mac app until you turn it on.",
+    "offDetailAfter": "No agent can look at or press a Mac app until you turn it on. {last}",
+    "notKept": "Atlas could not save that it is off",
+    "notKeptDetail": "It may be on when you open Atlas again.",
+    "last": "Last in {app}: {step}.",
+    "lastUnknown": "The last action could not be checked.",
+    "turnedOn": "On",
+    "turnedOff": "Off",
+    "turnOffAgain": "Save again"
   }
 }

@@ -76,5 +76,9 @@
     "goOn": "请继续。请先重新查看屏幕，不要重复最后一次点按。"
   },
   "pressFailed": "未能完成。请再点按一次。",
-  "pressUnknown": "Atlas 无法判断是否成功。请确认当前状态。"
+  "pressUnknown": "Atlas 无法判断是否成功。请确认当前状态。",
+  "off": {
+    "title": "Mac 控制已关闭",
+    "turnOn": "打开"
+  }
 }

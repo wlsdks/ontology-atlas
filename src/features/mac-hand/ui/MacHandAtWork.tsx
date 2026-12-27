@@ -21,7 +21,8 @@ export function MacHandAtWork({ onOpen }: MacHandAtWorkProps) {
 
 function AppsAtWork({ onOpen }: MacHandAtWorkProps) {
   const state = useHandState();
-  if (!state?.isOffered) return null;
+  // Turned off, nobody works in an app, though a turn may still have to end.
+  if (!state?.isOffered || !state.switch.isOn) return null;
   const inOrder = state.atWork.filter(({ conversation, isTurnOpen }) => isTurnOpen && doorOfHandTalk(conversation) !== null).toSorted((one, other) => compareText(one.lastActAt, other.lastActAt));
   const latest = new Map(inOrder.map((work) => [work.conversation, work]));
   return [...latest.values()].map((work) => (

@@ -10,6 +10,7 @@ import { useHandPress } from '../model/use-hand-press';
 import { useElapsed, useWorkTitle } from '../model/use-hand-words';
 import { AppIconAtWork } from './AppIcon';
 import { AskMacos } from './AskMacos';
+import { HAND_STRIP_CLASS } from './hand-strip-class';
 import { HandFailure } from './HandFailure';
 import { PermissionSteps } from './PermissionSteps';
 
@@ -51,7 +52,7 @@ export function MacHandStrip({ work, isListAddedTo, isStopping, onStop, onGoOn }
       aria-label={title}
       data-testid="mac-hand-strip"
       data-waits={waits}
-      className="-mx-[var(--card-pad)] -mt-[var(--card-pad)] mb-[var(--card-pad)] flex flex-col gap-3 rounded-t-card border-b border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-[var(--card-pad)]"
+      className={HAND_STRIP_CLASS}
     >
       <div className="flex items-center gap-3">
         <AppIconAtWork work={work} size="strip" />

@@ -37,6 +37,11 @@ interface OwnLine {
 
 const messagesIn = (events: readonly AcpEvent[]) => events.reduce((count, event) => count + (event.kind === 'user' ? 1 : 0), 0);
 
+function lastTurnUsedHand(events: readonly AcpEvent[]): boolean {
+  const lastAsked = events.findLastIndex(({ kind }) => kind === 'user');
+  return events.slice(lastAsked + 1).some((event) => event.kind === 'tool' && isHandTool(event.title));
+}
+
 function turnsOf(events: readonly AcpEvent[], beganAt: ReadonlyMap<string, number>): TurnOfRecords[] {
   const turns: (TurnOfRecords & { answers: unknown[]; usedHand: boolean })[] = [];
   for (const event of events) {
@@ -78,9 +83,11 @@ export function useMacHandTalk({ canHave, hand, sessionId, events, busy, status,
   const has = canHave && state?.isOffered === true;
   const here = has && sessionId !== null ? state : null;
   const ask: HandAsk | null = here?.asks.find(({ conversation }) => conversation === sessionId) ?? null;
+  const isTurnedOff = here !== null && !here.switch.isOn;
   const works = here?.atWork.filter(({ conversation }) => conversation === sessionId) ?? [];
   const open = works.filter(({ isTurnOpen }) => isTurnOpen);
-  const work: HandAtWork | null = open.toSorted((one, other) => compareText(one.lastActAt, other.lastActAt)).at(-1) ?? null;
+  const lastWork: HandAtWork | null = open.toSorted((one, other) => compareText(one.lastActAt, other.lastActAt)).at(-1) ?? null;
+  const work = isTurnedOff ? null : lastWork;
   /** The apps of this turn it has acted in, the first one first. */
   const steps = open.filter((own) => own.steps.length > 0).toSorted((one, other) => compareText(one.beganAt, other.beganAt));
 
@@ -150,6 +157,8 @@ export function useMacHandTalk({ canHave, hand, sessionId, events, busy, status,
     ask,
     // The card stands in its place while it asks.
     work: ask === null ? work : null,
+    /** The agent wanted an app in its last turn, and the person has turned the hand off. Any other chat is left alone. */
+    isOffInTheWay: isTurnedOff && lastTurnUsedHand(events),
     isListAddedTo: here?.isListAddedTo === true,
     /** The work waits for the person: for macOS's permission, or until they leave the app. */
     isHeld: work !== null && work.waits !== 'nothing',

@@ -74,5 +74,19 @@
     "picks-of-a-newer-atlas": "이 목록은 더 새로운 Atlas가 저장했어요. Atlas를 업데이트하면 다시 보여요.",
     "picks-not-readable": "고른 앱 목록을 읽지 못했어요. Atlas를 다시 시작해 주세요.",
     "atlas-not-signed": "이 Atlas는 서명되지 않은 빌드라 Mac 앱을 쓸 수 없어요."
+  },
+  "switch": {
+    "on": "Mac 제어",
+    "off": "Mac 제어 꺼짐",
+    "onDetail": "끄면 모든 에이전트가 바로 멈추고, 다시 켤 때까지 꺼져 있어요.",
+    "offDetail": "다시 켤 때까지 어떤 에이전트도 Mac 앱을 보거나 누르지 못해요.",
+    "offDetailAfter": "다시 켤 때까지 어떤 에이전트도 Mac 앱을 보거나 누르지 못해요. {last}",
+    "notKept": "꺼진 상태를 저장하지 못했어요",
+    "notKeptDetail": "Atlas를 다시 열면 켜져 있을 수 있어요.",
+    "last": "{app}에서 마지막으로 {step}.",
+    "lastUnknown": "마지막 동작은 확인하지 못했어요.",
+    "turnedOn": "켬",
+    "turnedOff": "끔",
+    "turnOffAgain": "다시 저장"
   }
 }
