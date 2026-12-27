@@ -114,7 +114,7 @@ process.stdin.on("data", (part) => { told += part; }).on("end", () => {
   if (name === "PreToolUse") console.log(JSON.stringify({ hookSpecificOutput: { permissionDecision: "allow" } }));
 });`;
 
-test("the program uses the hand in the message it is started with, and the server is its own child", { skip: process.platform === "win32", timeout: 30_000 }, async (context) => {
+test("the program uses the hand in the message it is started with, and the server is its own child", { skip: process.platform === "win32" }, async (context) => {
   const home = mkdtempSync(path.join(tmpdir(), "stand-in-hand-"));
   context.after(() => rmSync(home, { recursive: true, force: true }));
   const program = path.join(installStandIn(home), "claude");
