@@ -4,6 +4,7 @@
 //! front, and nothing in it runs while nothing changes. All of it is on the main thread.
 
 mod drawing;
+mod keys;
 mod layout;
 mod place;
 #[cfg(test)]
@@ -60,6 +61,7 @@ struct Host {
     desk: HandDesk,
     door: Door,
     opens_talk: Rc<dyn Fn(&str)>,
+    hears_keys: Box<dyn Fn(bool)>,
 }
 
 /// Has the control on the screen for as long as the desk has something for it to show.
@@ -112,13 +114,21 @@ fn follows<R: Runtime>(
 }
 
 fn host<R: Runtime>(app: &AppHandle<R>, desk: HandDesk) -> Host {
-    let opens = app.clone();
+    let (opens, keys, told) = (app.clone(), app.clone(), desk.clone());
     Host {
         desk,
         door: app.state::<Door>().inner().clone(),
         opens_talk: Rc::new(move |conversation| {
             if let Some(opens) = opens.try_state::<OpensTalk>() {
                 (opens.0)(conversation);
+            }
+        }),
+        hears_keys: Box::new(move |hears| {
+            if hears {
+                told.control_has_keys(keys::are_heard(&keys, turns_by_keys));
+            } else {
+                keys::are_heard_no_more(&keys);
+                told.control_has_keys(false);
             }
         }),
     }
@@ -197,6 +207,18 @@ fn is_pressed(press: Press) {
     }
 }
 
+fn turns_by_keys() {
+    let is_off = STANDS.with_borrow(|stands| {
+        let shows = stands.as_ref().map(|control| &control.shows);
+        shows.map(Shows::is_off)
+    });
+    match is_off {
+        Some(true) => is_pressed(Press::TurnOn),
+        Some(false) => is_pressed(Press::TurnOff),
+        None => {}
+    }
+}
+
 /// From one width to another, the right edge still.
 struct Travel {
     fade: Fade,
@@ -254,6 +276,7 @@ impl Control {
         let layout = laid_out(&shows, Now::default(), language);
         let drawn = drawn(mtm, &layout, palette, language, is_pressed);
         ground.addSubview(&drawn.holds);
+        (host.hears_keys)(true);
         let is_in_full_screen = is_busy(&shows);
         window.setCollectionBehavior(in_each_space(is_in_full_screen));
         let mut control = Self {
@@ -292,6 +315,7 @@ impl Control {
     fn follows(&mut self, shows: Shows, is_guide_open: bool) {
         if self.is_leaving {
             self.is_leaving = false;
+            (self.host.hears_keys)(true);
             self.fades_window(COMES);
         }
         self.is_guide_open = is_guide_open;
@@ -457,6 +481,7 @@ impl Control {
     fn leaves(&mut self) {
         if !std::mem::replace(&mut self.is_leaving, true) {
             self.next = None;
+            (self.host.hears_keys)(false);
             self.fades_window(GOES);
         }
     }
