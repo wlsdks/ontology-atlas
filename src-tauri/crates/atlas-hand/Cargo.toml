@@ -10,7 +10,7 @@ publish = false
 [package.metadata.atlas]
 kind = "program"
 domain = "machine"
-stands_on = ["machine-calls", "quiet-hand", "tokio"]
+stands_on = ["machine-calls", "objc2", "objc2-app-kit", "quiet-hand", "tokio"]
 
 [[bin]]
 name = "atlas-hand"
