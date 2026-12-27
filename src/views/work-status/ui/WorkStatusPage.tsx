@@ -213,12 +213,11 @@ function MonitorScreen({ comparedRoot, readAtMs, isStopped, isChosenHere, isWher
   const monitor = useMonitor(read);
   const cleanup = useCleanup();
   useScreenEscape(monitor.selected !== null, () => monitor.go.select(null));
-  const { address: { tab }, sessions, switches, load: { namesGone } } = monitor;
+  const { address: { tab }, switches, load: { namesGone } } = monitor;
   useEffect(() => {
     if (namesGone || !switches.list || !switches.names || !switches.steps) forgetPorts();
   }, [namesGone, switches.list, switches.names, switches.steps]);
   useEffect(() => forgetPorts, []);
-  const running = sessions.filter(session => session.endedAtMs === null).length;
   const unread = unreadHere(monitor);
   const isWork: boolean = tab === 'sessions';
   // Only the repository Harness reads has a Conflicts tab to open, and only the tabs say what collides: Work
@@ -262,7 +261,6 @@ function MonitorScreen({ comparedRoot, readAtMs, isStopped, isChosenHere, isWher
                 key,
                 label: t(`tab.${key}`),
                 testId: `monitor-tab-${key}`,
-                count: key === 'sessions' && !monitor.reading && monitor.processesUnread === null ? running : undefined,
                 ...(key === 'worktrees' && conflicts > 0 ? { warning: true, ariaLabel: `${t('tab.worktrees')}, ${t('header.conflicts', { count: conflicts })}` } : null),
               }))}
             />
