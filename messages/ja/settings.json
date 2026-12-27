@@ -221,7 +221,7 @@
   "wikiWriteModeAutoCaption": "Claude CodeとCodexは、それぞれ自分の設定どおりに、Wikiページをすぐに保存するか、先に確認します。",
   "wikiWriteModeAskCaption": "ページを書き込むたびに許可を求めます。",
   "askBeforeEveryWriteLabel": "書き込みのたびに確認",
-  "askBeforeEveryWriteOffCaption": "Claude CodeとCodexは、それぞれ自分の設定どおりに確認します。Atlasのマップツールでマップに追加するときは確認せず、確認なしにコンセプトを削除または統合することはありません。このフォルダで変えたMarkdownファイルは元に戻せます。",
+  "askBeforeEveryWriteOffCaption": "Claude CodeとCodexは、それぞれ自分の設定どおりに確認します。Atlasのマップツールでマップに追加するときは確認せず、確認なしにコンセプトを削除または統合することはありません。このフォルダで変えたMarkdownファイルと、編集ツールで直したほかのファイルのほとんどは元に戻せます。",
   "askBeforeEveryWriteOnCaption": "エージェントが書き込むたびに回答を待ちます。ただし、自分またはプロジェクトのエージェント設定で許可されたコマンドは例外です。",
   "askBeforeEveryWriteOn": "オン",
   "askBeforeEveryWriteOff": "オフ"

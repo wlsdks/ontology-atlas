@@ -221,7 +221,7 @@
   "wikiWriteModeAutoCaption": "Claude Code와 Codex는 위키 문서를 저장할 때 각각 내 설정대로 바로 저장하거나 먼저 물어요.",
   "wikiWriteModeAskCaption": "문서를 쓸 때마다 권한을 요청해요.",
   "askBeforeEveryWriteLabel": "쓰기 전에 매번 묻기",
-  "askBeforeEveryWriteOffCaption": "Claude Code와 Codex는 각각 내 설정대로 물어요. Atlas의 지도 도구로 지도에 더할 때는 묻지 않고, 묻지 않고 개념을 지우거나 합치는 일은 없어요. 이 폴더에서 바꾼 마크다운 파일은 되돌릴 수 있어요.",
+  "askBeforeEveryWriteOffCaption": "Claude Code와 Codex는 각각 내 설정대로 물어요. Atlas의 지도 도구로 지도에 더할 때는 묻지 않고, 묻지 않고 개념을 지우거나 합치는 일은 없어요. 이 폴더에서 바꾼 마크다운 파일과 편집 도구로 고친 다른 파일 대부분은 되돌릴 수 있어요.",
   "askBeforeEveryWriteOnCaption": "에이전트가 쓸 때마다 답을 기다려요. 내 설정이나 이 프로젝트의 에이전트 설정이 허용한 명령은 예외예요.",
   "askBeforeEveryWriteOn": "켬",
   "askBeforeEveryWriteOff": "끔"
