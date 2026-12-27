@@ -429,8 +429,8 @@ fn off_holds_before_its_line_is_written() {
     thread::scope(|scope| {
         let answers = answers;
         let off = scope.spawn(|| acts.pressed(&offer));
-        let long = Duration::from_secs(5);
-        hanging.recv_timeout(long).expect("the log is asked");
+        let at_most = Duration::from_secs(5);
+        hanging.recv_timeout(at_most).expect("the log is asked");
         assert!(!is_allowed(&desk));
         assert_eq!(code(&desk.looks(&turn, "Mail")), "waiting_for_person");
         answers.send(()).expect("the disk waits");
