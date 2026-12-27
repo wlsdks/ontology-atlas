@@ -10,7 +10,7 @@ export const FLAT_VIEW = 12;
 export const HEX_VIEW = 5;
 export const MODEL_VIEW = 10;
 export const NEURAL_VIEW = 7;
-export const BRANCH_VIEW = 11;
+export const BRANCH_VIEW = 13;
 
 const HELD = 0;
 const CARRIED = 1;

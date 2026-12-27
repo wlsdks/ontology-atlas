@@ -4,6 +4,7 @@ import { classifyZoomTier } from "../../../model/visibility/tier-visibility";
 import {
   LABEL_TOP_K,
   isEgoNeighborLabelExempt,
+  DISC_LABEL_TOP_K,
   selectDiscLabelEligible,
   selectTopKLabels,
   type LabelRankEntry,
@@ -69,7 +70,7 @@ interface LabelPayload {
 
 export function paintLabels(frame: FrameInputs, focus: FrameFocus, alpha: NodeAlpha, layer: NodeLayer, chipReservations: readonly ReservedBox[]): SafeRect {
   const { tokens, panelInsets, viewportWidth, viewportHeight, zoomRatio, clusterChips, world,
-    expand, focusedNodeId, previewEdge, clusteredIds, selectedEdge, mapLensKind, spotlightIds,
+    focusedNodeId, previewEdge, clusteredIds, selectedEdge, mapLensKind, spotlightIds,
     hoveredNodeId, spotlightRamp, camera, agentFocusNodeId, labelPresentById,
     now, reducedMotion, appearById, pathLensActive, constellationLensActive, spotlightSink,
     isTrailKept, lensNodeEgoState, realmParallaxOffsetFor, domeOn, nodeFrameAt, labelScale } = frame;
@@ -94,13 +95,11 @@ export function paintLabels(frame: FrameInputs, focus: FrameFocus, alpha: NodeAl
       for (const id of childIds) expandedDiscChildIds.add(id);
       rankedByDisc.push(rankedDiscChildren(world, chip.parentId));
     }
-    return selectDiscLabelEligible(rankedByDisc, expand.labelAttempts);
+    return selectDiscLabelEligible(rankedByDisc);
   })();
   const egoNeighborLabelEligibleIds: ReadonlySet<string> | null =
-    applyLabelTopK && focusedNodeId !== null && neighborsOfFocused.size > expand.labelAttempts
-      ? selectDiscLabelEligible(
-        [rankedEgoNeighbors(world, neighborsOfFocused)],
-        expand.labelAttempts)
+    applyLabelTopK && focusedNodeId !== null && neighborsOfFocused.size > DISC_LABEL_TOP_K
+      ? selectDiscLabelEligible([rankedEgoNeighbors(world, neighborsOfFocused)])
       : null;
   const labelRankEntries: LabelRankEntry[] = [];
   const labelCandidates: LabelCandidate<LabelPayload>[] = [];

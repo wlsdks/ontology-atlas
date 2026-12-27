@@ -20,7 +20,7 @@ let clusterChipHoverAnim: {
 
 export function paintClusterChips(frame: FrameInputs, focus: FrameFocus, alpha: NodeAlpha, layer: NodeLayer): ReservedBox[] {
   const { camera, hoveredClusterId, clusterChips, reducedMotion, now, world, tokens, spotlightIds,
-    chipRevealById, expand, clusterBarLabels, focusedNodeId, spotlightSink,
+    chipRevealById, clusterBarLabels, focusedNodeId, spotlightSink,
     trailLensActive, trailRamp, domeFrameFor } = frame;
   const { project } = focus;
   const { effectiveAlphaById } = alpha;
@@ -47,8 +47,12 @@ export function paintClusterChips(frame: FrameInputs, focus: FrameFocus, alpha: 
     const chipDOff = parentNode ? domeFrameFor(parentNode.id) : ZERO_DOME_FRAME;
     const screen = project(chip.anchor.x + chipDOff.dx, chip.anchor.y + chipDOff.dy);
     const parentScreen = parentNode ? project(parentNode.x + chipDOff.dx, parentNode.y + chipDOff.dy) : null;
-    const nodeScreenRadius = parentNode
-      ? radiusForKind(parentNode.kind, tokens) * parentNode.magnitudeScale * camera.scale.value
+    const parent = parentNode && parentScreen
+      ? {
+        screenX: parentScreen.x,
+        screenY: parentScreen.y,
+        screenRadius: radiusForKind(parentNode.kind, tokens) * parentNode.magnitudeScale * camera.scale.value,
+      }
       : undefined;
     ctx.globalAlpha =
       parentAlpha *
@@ -64,12 +68,8 @@ export function paintClusterChips(frame: FrameInputs, focus: FrameFocus, alpha: 
       hoverT,
       revealT: chip.ego ? undefined : chipRevealById?.get(chip.parentId),
       scale: chipScale,
-      parentScreenX: parentScreen?.x,
-      parentScreenY: parentScreen?.y,
-      nodeScreenRadius,
-      affordance: expand.affordance,
-      batchSize: expand.batchSize,
-      barLabels: clusterBarLabels ?? undefined,
+      parent,
+      labels: clusterBarLabels ?? undefined,
       focused: chip.ego === true || focusedNodeId === chip.parentId,
     };
     const occupancy = clusterChipOccupancyRect(chipDrawInput);
@@ -92,7 +92,6 @@ export function paintClusterChips(frame: FrameInputs, focus: FrameFocus, alpha: 
         border: tokens.clusterChipBorderRest,
         plusInk: tokens.clusterChipInkRest,
         numeralInk: tokens.clusterChipInkRest,
-        tether: tokens.edgeContains,
         barInk: tokens.numeralFace,
         hoverSurface: tokens.nodeFillCapability,
         hoverBorder: tokens.indigo,

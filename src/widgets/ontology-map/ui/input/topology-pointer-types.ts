@@ -8,7 +8,6 @@ import type { TierRevealConfig } from "../../model/visibility/tier-visibility";
 import type { DragTugSets } from "@/shared/lib/map-canvas/pointer/drag-tug";
 import type { ClusterBarLabels } from "../../render/cluster-chips/control-placement";
 import type { ClusterChip } from "../../model/layout/density-gate";
-import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
 import type { MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation-speed-preferences";
 import type { DepthParallaxOffset } from "../../model/realm/realm-depth-parallax";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
@@ -141,11 +140,6 @@ export interface PointerHandlerRefs {
   clusteredIdsRef?: Ref<ReadonlySet<string>>;
   /** Density gate — mirror of the cluster parent id under hover (cursor plus border emphasis). */
   hoveredClusterIdRef?: Ref<string | null>;
-  /**
-   * Mirror of the expand preference — the hit test builds its rectangle with **the
-   * same affordance as the draw**. Omitted defaults to `"pill"`.
-   */
-  expandPrefRef?: Ref<ExpandPreference>;
   /**
    * Mirror of the bar copy (translated) — the hit rectangle's width is **decided by
    * the text**, so the hit test has to see the same string as the draw. Diverging

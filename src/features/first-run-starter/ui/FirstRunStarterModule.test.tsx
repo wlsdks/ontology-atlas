@@ -100,7 +100,6 @@ describe('FirstRunStarterModule', () => {
     mocks.pickedProject = '/Users/dana/my-product';
     mocks.pickerThrows = false;
     window.sessionStorage.removeItem(FIRST_RUN_STARTER_DISMISSED_KEY);
-    window.localStorage.setItem('vault-open-guide:auto:v1', '1');
   });
 
   it('opens with a heading and one body sentence above the actions', () => {
@@ -237,30 +236,11 @@ describe('FirstRunStarterModule', () => {
     expect(window.sessionStorage.getItem(FIRST_RUN_STARTER_DISMISSED_KEY)).toBeNull();
   });
 
-  it('auto-opens the folder guide sheet once on the very first visit', () => {
-    vi.useFakeTimers();
-    window.localStorage.setItem('ontology-atlas:guide-auto-start:v1', '1');
-    window.localStorage.removeItem('vault-open-guide:auto:v1');
+  it('opens the folder guide only when a person asks for it', () => {
     render(<FirstRunStarterModule agentAvailable />);
     expect(screen.queryByTestId('vault-guide-sheet')).not.toBeInTheDocument();
-    act(() => {
-      vi.advanceTimersByTime(500);
-    });
+    fireEvent.click(screen.getByTestId('first-run-starter-open'));
     expect(screen.getByTestId('vault-guide-sheet')).toBeInTheDocument();
-    expect(window.localStorage.getItem('vault-open-guide:auto:v1')).toBe('1');
-    vi.useRealTimers();
-  });
-
-  it('does not auto-open the folder guide sheet on later visits', () => {
-    vi.useFakeTimers();
-    window.localStorage.setItem('ontology-atlas:guide-auto-start:v1', '1');
-    window.localStorage.setItem('vault-open-guide:auto:v1', '1');
-    render(<FirstRunStarterModule agentAvailable />);
-    act(() => {
-      vi.advanceTimersByTime(1000);
-    });
-    expect(screen.queryByTestId('vault-guide-sheet')).not.toBeInTheDocument();
-    vi.useRealTimers();
   });
 
   it('Escape while the guide sheet is open closes the sheet, not the card', () => {
@@ -312,7 +292,6 @@ describe('FirstRunStarterModule renders the guide or INDEX exclusively', () => {
     mocks.vault = makeVault();
     mocks.mode = 'no-folder';
     window.sessionStorage.removeItem(FIRST_RUN_STARTER_DISMISSED_KEY);
-    window.localStorage.setItem('vault-open-guide:auto:v1', '1');
   });
 
   it('does not render INDEX children while the guide is expanded', () => {

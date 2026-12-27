@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import en from '../../../../../messages/en.json';
 import ko from '../../../../../messages/ko.json';
 import { FEATURES } from '@/features/listed';
-import { CANVAS_BACKGROUNDS, GLYPH_SETS } from '@/shared/lib/preferences/canvas-appearance-preferences';
+import { CANVAS_BACKGROUNDS } from '@/shared/lib/preferences/canvas-appearance-preferences';
 import { MAP_SPEEDS } from '@/shared/lib/preferences/map-navigation-speed-preferences';
 import { TEXT_SIZES } from '@/shared/lib/preferences/text-size';
 import { choiceName, switchName, tableName } from '@/shared/lib/settings/value-names';
@@ -23,12 +23,12 @@ const VALUES: Record<string, readonly unknown[]> = {
   'launch-folder': ['several', 'last', 'ask'],
   'view-mode': [true, false],
   'type-size': TEXT_SIZES,
-  'concept-icons': GLYPH_SETS,
   'map-view': ['flat', 'hex', 'neural'],
   'hex-relief': [true, false],
   'canvas-background': CANVAS_BACKGROUNDS,
   'pan-speed': MAP_SPEEDS,
   'zoom-speed': MAP_SPEEDS,
+  'walked-path': [true, false],
   'workshop-read-steps': [true, false],
   'workshop-read-sessions': [true, false],
   'workshop-read-names': [true, false],

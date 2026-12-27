@@ -37,7 +37,7 @@ vi.mock("../../../flat-graph/scene", async (original) => ({ ...(await original<t
 vi.mock("../../../dial/tokens", () => ({ readDialTokens: () => ({}) }));
 vi.mock("../topology-world", async (original) => ({
   ...(await original<typeof import("../topology-world")>()),
-  buildTopologyWorldSteps: function* (nodes: unknown, _edges: unknown, _tokens: unknown, _expand: unknown, dialInput: unknown, place: (model: unknown) => unknown, source: (request: unknown) => Promise<unknown>) {
+  buildTopologyWorldSteps: function* (nodes: unknown, _edges: unknown, _tokens: unknown, dialInput: unknown, place: (model: unknown) => unknown, source: (request: unknown) => Promise<unknown>) {
     builds.dialInputs.push(dialInput);
     if (builds.dialModel !== null) place(builds.dialModel);
     yield;
@@ -116,7 +116,7 @@ function fixedRefs(worldRef: { current: TopologyWorld | null }) {
     expandedParentsRef: ref(new Set()), clusteredIdsRef: ref(new Set()), cameraTokens: (t: unknown) => t, cameraTargetRef: ref(null),
     userDrivenCameraRef: ref(false), hasInitializedRef: ref(false), domeRuntimeRef: ref(null), overviewScaleRef: ref(1),
     cameraAngularFreqRef: ref(null), pendingSpotlightFitRef: ref(false), runSpotlightFitRef: ref(null), containerRef: ref(null),
-    expand: { structure: "disc" }, previousNodeIdsRef: ref(new Set()), appearRef: ref(new Map()), bornNodeIdsRef: ref(new Set()),
+    previousNodeIdsRef: ref(new Set()), appearRef: ref(new Map()), bornNodeIdsRef: ref(new Set()),
     hasDependsEdgesRef: ref(false), hasContainsEdgesRef: ref(false), lastActiveMsRef: ref(0), simRef: ref(null),
     nodeDragRef: ref(null), pointerMachineRef: ref({ pressedNodeId: null }), realmDataRef: ref(null), view3dRef: ref(false), heatRef: ref(0), dragAffectedSetRef: ref(null), dragStartPosRef: ref(null), dragTugOffsetsRef: ref(new Map()),
     homeSpringsRef: ref(new Map()), homingActiveRef: ref(false), homeTargetOverrideRef: ref(null), previousPinnedNodeIdRef: ref(null),

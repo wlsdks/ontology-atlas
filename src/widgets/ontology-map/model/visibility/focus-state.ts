@@ -7,18 +7,14 @@
  * the focus and hover ids this module reads.
  */
 
-import { DEFAULT_EXPAND } from "@/shared/lib/preferences/expand-preferences";
-
 export type NodeEgoState = "center" | "neighbor" | "dim" | "normal";
 export type EdgeEgoState = "ego" | "dim" | "normal";
 
 /**
  * Past this many neighbours only the top by DOI rank light up; the rest are hidden, not
- * dimmed, behind a `neighbours +N` chip. The settings screen (Expand, how many to open at
- * once) is the single source; `use-topology-loop` reads the live value each frame and this
- * is its default for pure callers.
+ * dimmed, behind a `neighbours +N` chip. One press on an expand control opens as many.
  */
-export const EGO_NEIGHBOR_LIMIT = DEFAULT_EXPAND.batchSize;
+export const EGO_NEIGHBOR_LIMIT = 24;
 
 /** A reserved word no node id can take; the pointer handler reveals the next batch on it. */
 export const EGO_NEIGHBOR_CHIP_ID = "__ego_neighbors__";

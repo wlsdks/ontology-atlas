@@ -1,4 +1,3 @@
-import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
 import {
   useEffect,
   type RefObject
@@ -6,7 +5,7 @@ import {
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { DomeRuntime } from "../../../model/dome-view/runtime";
 import type { TopologyMapLensKind } from "../../../model/visibility/path-lens";
-import { rankEgoNeighborsByDOI } from "../../../model/visibility/focus-state";
+import { EGO_NEIGHBOR_LIMIT, rankEgoNeighborsByDOI } from "../../../model/visibility/focus-state";
 import { computeClusterFitTarget } from "../../camera/target/focus-fit";
 import { readOntologyMapTokensOrNull } from "../../../tokens/topology-read-tokens";
 import { type TopologyWorld } from "../topology-world";
@@ -20,7 +19,6 @@ interface Dependencies {
   viewportRef: RefObject<{ width: number; height: number; dpr: number; }>;
   hasInitializedRef: RefObject<boolean>;
   overviewScaleRef: RefObject<number>;
-  expandPrefRef: RefObject<ExpandPreference>;
   cameraTokens: <T extends { safeInsetLeft: number; safeInsetRight: number; }>(tokens: T) => T;
   dampingRef: RefObject<number>;
   cameraTargetRef: RefObject<CameraTarget>;
@@ -41,7 +39,6 @@ export function useTopologyClusterExpansion({
   viewportRef,
   hasInitializedRef,
   overviewScaleRef,
-  expandPrefRef,
   cameraTokens,
   dampingRef,
   cameraTargetRef,
@@ -92,12 +89,8 @@ export function useTopologyClusterExpansion({
     const gatedChildren = (world.childrenByParent.get(newlyExpanded) ?? []).filter(
       (c) => world.nodeById.get(c)?.kind !== "domain",
     );
-    // Batch size comes from the expansion preference. If framing disagrees with
-    // how many are actually drawn, what we aimed to contain and what the user
-    // sees diverge.
-    const batchSize = expandPrefRef.current.batchSize;
     let batchRestrict: Set<string> | null = null;
-    if (gatedChildren.length > batchSize) {
+    if (gatedChildren.length > EGO_NEIGHBOR_LIMIT) {
       const ranked = rankEgoNeighborsByDOI(
         gatedChildren.map((id) => ({
           id,
@@ -109,7 +102,7 @@ export function useTopologyClusterExpansion({
           relationType: "contains",
         })),
       );
-      batchRestrict = new Set<string>([newlyExpanded, ...ranked.slice(0, batchSize)]);
+      batchRestrict = new Set<string>([newlyExpanded, ...ranked.slice(0, EGO_NEIGHBOR_LIMIT)]);
     }
     /*
      * Go through `cameraTokens` like every other camera move, so the fan is framed against the free area
@@ -125,6 +118,6 @@ export function useTopologyClusterExpansion({
     // with once the tween ends or is interrupted.
     cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
     beginCameraTween(target);
-  }, [expandedParents, beginCameraTween, cameraTokens, domeRuntimeRef, previousExpandedParentsRef, expandedParentsRef, lastActiveMsRef, worldRef, viewportRef, hasInitializedRef, overviewScaleRef, expandPrefRef, dampingRef, cameraTargetRef, userDrivenCameraRef, cameraAngularFreqRef, mapLensKindRef]);
+  }, [expandedParents, beginCameraTween, cameraTokens, domeRuntimeRef, previousExpandedParentsRef, expandedParentsRef, lastActiveMsRef, worldRef, viewportRef, hasInitializedRef, overviewScaleRef, dampingRef, cameraTargetRef, userDrivenCameraRef, cameraAngularFreqRef, mapLensKindRef]);
 
 }

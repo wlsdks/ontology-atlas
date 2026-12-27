@@ -17,65 +17,10 @@
       "web": "接続線の背景",
       "depth": "奥行きドット"
     },
-    "glyphSetLabel": "概念アイコン",
-    "glyphSetCaption": "概念アイコンのスタイルを選びます。形（種類）は変わりません",
-    "glyphSet": {
-      "geometric": "幾何（既定）",
-      "line": "線"
-    },
     "mcpProofTitle": "接続をテスト",
     "mcpProofBody": "CodexやClaudeにこのサーバが表示されたら、下のプロンプトをコピーして貼り付け、エージェントがこのフォルダの概念で答えるか確かめてください。",
     "mcpProofCopy": "テスト用プロンプトをコピー",
     "mcpProofCopied": "コピーしました",
-    "footprint": {
-      "presetLabel": "強さ",
-      "preset": {
-        "subtle": "控えめ",
-        "default": "標準",
-        "bold": "強め"
-      },
-      "detailShow": "値を個別に調整",
-      "detailHide": "詳細な値を隠す",
-      "size": "番号の大きさ",
-      "opacity": "濃さ",
-      "toneLabel": "色",
-      "toneStar": "明るく",
-      "toneAmber": "黄",
-      "toneIndigo": "藍",
-      "gap": "番号との距離",
-      "reset": "既定に戻す"
-    },
-    "expand": {
-      "affordanceLabel": "展開ボタン",
-      "affordancePill": "ボタン型",
-      "affordanceBar": "バー型",
-      "affordanceBadge": "バッジ型",
-      "affordanceHint": {
-        "pill": "概念から離れた空きスペースに表示され、点線でつながります。3つの中でこれだけは空きスペースが必要で、空きが減るほど遠くへ移動します。",
-        "bar": "選択した概念の真上に、文字ボタンが一列に並びます。選択するまでは表示されず、開く数が数字で示されます。",
-        "badge": "概念の左上に付く小さな丸です。概念と一緒に動くので空きスペースは不要で、ポインタを合わせると動作が分かります。"
-      },
-      "structureLabel": "子の配置",
-      "structureDisc": "円形",
-      "structureFan": "扇形",
-      "structureRing": "リング",
-      "structureColumn": "縦列",
-      "structureHint": {
-        "disc": "以前のマップの描き方です。黄金角のらせんなので、子の数が増えても占める面積は平方根でしか増えません。",
-        "fan": "現在のマップの描き方です。外側へ広がる弧で、名前が横に並びます。行が重なると幅が広がります。",
-        "ring": "親の周りを囲むリングです。全方向を使うので、同じ数でも小さな面積に収まります。",
-        "column": "子を外側へ一列に並べます。名前が横に並んで最も読みやすい一方、配置は長くなります。"
-      },
-      "batchLabel": "一度に開く数",
-      "batchHint": "残りは次の「さらにN件を開く」まで待ちます。小さいほど、名前を置く余白が広くなります。",
-      "labelAttemptsLabel": "名前の試行数",
-      "labelAttemptsHint": "親ごとの数です。重要なものから順に試し、置く余白がない名前は省かれます。「名前が付く数」ではなく「試す数」である点に注意してください。",
-      "maxOpenLabel": "同時に開く親の数",
-      "maxOpenHint": "この数を超えて開くと、最も長く開いている親が閉じます。",
-      "detailShow": "件数を個別に設定",
-      "detailHide": "件数を隠す",
-      "reset": "既定に戻す"
-    },
     "section": {
       "screen": "一般",
       "map": "マップ",
@@ -89,8 +34,8 @@
       "advanced": "詳細"
     },
     "sectionPurpose": {
-      "screen": "言語、起動時のフォルダー、表示モード、文字サイズとアイコン。",
-      "map": "マップの表示、背景、移動の速さ、展開と訪問の記録。",
+      "screen": "言語、起動時のフォルダー、表示モードと文字サイズ。",
+      "map": "マップの表示、背景、移動の速さと訪問の記録。",
       "workshop": "作業画面がこのコンピュータで読むもの。",
       "library": "Wikiページを作成するモデル。",
       "notify": "エージェントの作業中に表示・通知する内容。",
@@ -128,14 +73,13 @@
       "app": "アプリ"
     },
     "mapGroups": {
-      "canvas": "キャンバス",
-      "expand": "展開",
-      "footprint": "訪問の記録",
-      "footprintCaption": "開いた概念に順番に番号が付き、通った線に沿って光が流れます。"
+      "canvas": "キャンバス"
     },
     "advancedGroups": {
       "display": "表示"
-    }
+    },
+    "walkedPathLabel": "訪問の記録",
+    "walkedPathCaption": "開いた概念に順番に番号が付き、通った線に沿って光が流れます。"
   },
   "notificationsAriaLabel": "通知",
   "notificationCloseAriaLabel": "通知を閉じる"

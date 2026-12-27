@@ -1,11 +1,6 @@
 
 import { useRelationVocabulary } from "@/entities/knowledge-graph";
-import {
-  useCanvasBackground,
-  useGlyphSet,
-} from "@/shared/lib/preferences/canvas-appearance-preferences";
-import { useExpand } from "@/shared/lib/preferences/expand-preferences";
-import { useFootprint } from "@/shared/lib/preferences/footprint-preferences";
+import { useCanvasBackground } from "@/shared/lib/preferences/canvas-appearance-preferences";
 import {
   useMapDragSpeed,
   useMapZoomSpeed,
@@ -46,13 +41,9 @@ export function useTopologyPreferences() {
   // uses plain vocabulary and hides developer chrome. A shared store, because the shell's history
   // tile reads it too.
   const [audiencePlain, setAudiencePlain] = useAudiencePlain();
-  // App-wide stores the DOM glyphs also subscribe to, so canvas and DOM swap in lockstep.
   const canvasBackground = useCanvasBackground();
   const neural = useMapView() === "neural";
   const hexBoard = useHexBoard();
-  const footprint = useFootprint();
-  const glyphSet = useGlyphSet();
-  const expand = useExpand();
   const dragSpeed = useMapDragSpeed();
   const zoomSpeed = useMapZoomSpeed();
   const navigationSpeed = useMemo<MapNavigationSpeed>(() => ({ drag: dragSpeed, zoom: zoomSpeed }), [dragSpeed, zoomSpeed]);
@@ -62,9 +53,9 @@ export function useTopologyPreferences() {
     [relationVocabulary, relationRegister],
   );
   return {
-    expand, t, audiencePlain, setAudiencePlain, reducedMotion, tMeaningEditor, relationVocabulary,
+    t, audiencePlain, setAudiencePlain, reducedMotion, tMeaningEditor, relationVocabulary,
     relationRegister, siteT, relationLabelInRegister, activeLocale, neural, hexBoard, businessFlowRequestText,
-    tKinds, tWorkbench, tAtlasGit, kindCountsTitle, tTopologyKeyboardWalk, glyphSet, canvasBackground,
-    footprint, navigationSpeed
+    tKinds, tWorkbench, tAtlasGit, kindCountsTitle, tTopologyKeyboardWalk, canvasBackground,
+    navigationSpeed
   };
 }

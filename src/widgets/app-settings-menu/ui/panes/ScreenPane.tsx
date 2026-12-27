@@ -8,7 +8,6 @@ import { useAudiencePlain } from '@/shared/lib/preferences/audience-preference';
 import { TEXT_SIZES, useTextSize, writeTextSize } from '@/shared/lib/preferences/text-size';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
-import { GlyphSetPicker } from '../pane-settings/appearance-pickers';
 import { OpensWithMacRow } from '../pane-settings/OpensWithMacRow';
 import {
   SegmentSwitch,
@@ -115,7 +114,6 @@ export function ScreenPane({
           />
         }
       />
-      <GlyphSetPicker settingId="concept-icons" />
       <SettingsRow
         settingId="motion"
         testId="app-settings-motion"

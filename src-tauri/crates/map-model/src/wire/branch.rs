@@ -13,8 +13,8 @@
 //!   while it is folded behind a chip.
 //!
 //! The ring settings: `f64` rings of the domains, the capabilities and the elements; `f64` radii of
-//! the project, a domain, a capability and an element; `u32` most children a fan holds; `u8` how
-//! more are set out (0 disc, 1 fan, 2 ring, 3 column).
+//! the project, a domain, a capability and an element; `u32` most children one fan
+//! holds.
 //!
 //! The reply, after the shared head. Of rings: `u32` count and `f64` x, y of each entry as the
 //! request listed them. Of a dial: `u32` capabilities shown beside a domain; extent as `f64` min x,
@@ -30,9 +30,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Instant;
 
 use map_layout::radial::{
-    BranchConcept, Dial, DialCapability, DialDomain, DialGraph, DialPitches, ExpandStructure,
-    Radii, RingConcept, RingSettings, Rings, Side, Tier, lay_out_branch_rings, lay_out_dial,
-    lay_out_rings,
+    BranchConcept, Dial, DialCapability, DialDomain, DialGraph, DialPitches, Radii, RingConcept,
+    RingSettings, Rings, Side, Tier, lay_out_branch_rings, lay_out_dial, lay_out_rings,
 };
 use map_layout::wire::bytes::{Reader, Writer};
 use map_layout::wire::{NONE, View, WireError, begin_reply};
@@ -83,13 +82,6 @@ fn ring_settings(read: &mut Reader<'_>) -> Result<RingSettings, WireError> {
             element: read.f64()?,
         },
         fan_most: usize::try_from(read.u32()?).unwrap_or(usize::MAX),
-        structure: match read.u8()? {
-            0 => ExpandStructure::Disc,
-            1 => ExpandStructure::Fan,
-            2 => ExpandStructure::Ring,
-            3 => ExpandStructure::Column,
-            _ => return Err(read.refuse("a structure the format does not name")),
-        },
     })
 }
 
