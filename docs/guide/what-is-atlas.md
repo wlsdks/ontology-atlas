@@ -21,14 +21,11 @@ Codex, Cursor and Antigravity read and update it over MCP (Model Context
 Protocol). An **FDE** folder holds a map of how a customer's organization runs,
 read from your notes and their documents. You see either as a map on screen.
 
-This guide explains what that means, how to start, and how to keep the map
-accurate while agents change the code.
-
 ## Hand over a task and read what came of it
 
-Open **Work**, type a task and press **Start**. Atlas makes a branch and a folder
-beside your repository and starts the Claude Code on your computer there, with
-your own settings and sign-in. The files you have open stay as they are.
+In **Work** you type a task and press **Start**. Your own Claude Code starts, with
+your settings and sign-in. [Getting started](/guide/first-five-minutes) has the
+steps.
 
 - **Several tasks at once.** One list says what each agent does now. A task that
   needs you turns amber and moves to the top with the command it wants to run.
@@ -38,10 +35,7 @@ your own settings and sign-in. The files you have open stay as they are.
 - **The changed files.** They stand under the part of the map they belong to, or
   under their folder, and a line says when another task changed the same part.
 
-Tasks and the chat run on macOS and Linux
-([where it runs](#where-it-runs)). The feature page for
-[Work](https://github.com/wlsdks/ontology-atlas/blob/main/docs/features/work-status.md)
-has every detail.
+Tasks and the chat run on macOS and Linux.
 
 ## The problem the map solves
 
