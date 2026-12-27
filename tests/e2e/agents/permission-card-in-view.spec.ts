@@ -21,9 +21,7 @@ async function openCard(page: Page, ask: Ask, size: { width: number; height: num
   await harness.read(page);
   await harness.wait(page);
   const card = page.getByTestId('talk-permission-card');
-  await expect(card).toBeAttached();
-  // Beside no conversation, the list of pages being written leads to the question.
-  if (!await card.isVisible()) await page.getByTestId('library-writing-request').click();
+  // A conversation put away for the list of pages opens by itself for what the person has to answer.
   await expect(card).toBeVisible();
   await card.evaluate((el) => Promise.all(el.closest('[data-surface-state]')!.getAnimations({ subtree: true }).map((motion) => motion.finished)));
   return card;

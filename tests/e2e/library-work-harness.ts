@@ -596,9 +596,10 @@ export async function openLibraryWorkScenario(
   await page.getByRole("heading", { name: "Map", exact: true, level: 1 }).waitFor();
   await page.goto("/en/library/?guides=off&e2e=1");
   await page.getByTestId("library-progress-continue").click();
-  await page.getByTestId("library-agent-dock").waitFor();
-  // A narrow window keeps the list of pages in view and the conversation put away.
-  await page.getByTestId("agent-talk-panel").waitFor({ state: "attached" });
+  // The conversation stands beside the list of pages; a window too narrow for both keeps the list and puts it away.
+  const isBesideTheList = await page.evaluate(() => matchMedia("(min-width: 1280px)").matches);
+  await expect(page.getByTestId("library-agent-dock-frame")).toHaveAttribute("data-dock-state", isBesideTheList ? "open" : "put-away");
+  await page.getByTestId("library-agent-dock").getByTestId("agent-talk-panel").waitFor({ state: "attached" });
   await expect.poll(() => harness.agents.count("asked")).toBeGreaterThan(0);
   return harness;
 }

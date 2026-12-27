@@ -63,11 +63,13 @@ test('he stays where he was dropped, through a turn, a concept panel, another sc
   await expect(page).toHaveURL(/billing-10/);
   expect(await box(page)).toEqual(dropped);
 
+  // On a page he has a place of its own, so his place on the map is there again only on the map.
   await page.getByTestId('app-nav-rail-item-library').click();
-  await expect(him(page)).toHaveCount(0);
+  await expect(page.getByTestId('library-page')).toBeVisible();
+  await expect.poll(() => box(page)).not.toEqual(dropped);
   await page.getByTestId('app-nav-rail-item-map').click();
-  await expect(him(page)).toBeVisible();
-  expect(await box(page)).toEqual(dropped);
+  await expect(page.getByTestId('ontology-map-canvas')).toBeVisible();
+  await expect.poll(() => box(page)).toEqual(dropped);
 
   await page.reload();
   await expect(him(page)).toBeVisible();
@@ -181,7 +183,7 @@ test('he goes with the map to a screen that has no place for him', async ({ page
       if ((event.target as Element).matches('[data-fades-with-pane]')) document.documentElement.dataset.hisFade = event.animationName;
     });
   });
-  await page.getByTestId('app-nav-rail-item-library').click();
+  await page.getByTestId('app-nav-rail-item-workStatus').click();
   await expect(him(page)).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('data-his-fade', 'routePaneLeave');
 });
@@ -478,8 +480,12 @@ test('a panel the person hid stays hidden when a request waits and they come bac
   await hide(page);
   await asksToRun(page, map, { command: 'ls docs' });
   await expect(page.getByTestId('moru-request')).toBeVisible();
+  // On the Library he stands for the Library's own conversation, so Needs you says that the map's still waits.
   await page.getByTestId('app-nav-rail-item-library').click();
-  await expect(him(page)).toHaveCount(0);
+  await expect(page.getByTestId('library-page')).toBeVisible();
+  await expect(page.getByTestId('moru-figure')).toHaveAttribute('data-moru-state', 'resting');
+  await expect(page.getByTestId('moru-request')).toHaveCount(0);
+  await expect(page.getByTestId('app-nav-rail-item-forYou')).toHaveAccessibleName(/1개/);
   await page.getByTestId('app-nav-rail-item-map').click();
   await expect(page.getByTestId('moru-request')).toBeVisible();
   await expect(page.locator('[data-dock-frame="open"]')).toHaveCount(0);
