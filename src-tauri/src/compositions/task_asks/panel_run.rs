@@ -25,11 +25,14 @@ use crate::turn_keeper::{RECEIPTS_VARIABLE, ReceiptsFile};
 use crate::vault::{AskedVault, GrantedSource, opened_project};
 use crate::workarounds::CommandsHere;
 use crate::workarounds::fix_folders::{NoFolderOfFix, PlaceOfFix};
-use crate::{address_may_be_seen, command_may_be_seen};
+use crate::{
+    Connector, ConnectorTransport, ConnectorVariable, NotToStart, address_may_be_seen,
+    command_may_be_seen,
+};
 
 use super::operations::{
-    AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector,
-    LeftRunning, RoundChanges, TalkMode, TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
+    AtlasServerFor, HandedConnector, LeftRunning, RoundChanges, TalkMode, TalkOpenFailure,
+    TalkOpenInput, TalkProgram, TalkRun,
 };
 use super::panel_judge::{JudgeOfPanel, NotesOf};
 use super::panels::{Lines, LinesFor, RunKind};
@@ -138,7 +141,10 @@ impl OfTheApp {
     ) -> Result<Map<String, Value>, TalkOpenFailure> {
         let mut servers = Map::new();
         for one in asked.connectors.as_slice() {
-            servers.insert(one.name.as_str().to_owned(), self.connector(one)?);
+            servers.insert(
+                one.name.as_str().to_owned(),
+                self.connector(&held_now(one)?)?,
+            );
         }
         if matches!(asked.atlas_server, AtlasServerFor::Nobody {}) {
             return Ok(servers);
@@ -159,32 +165,44 @@ impl OfTheApp {
         Ok(servers)
     }
 
-    fn connector(&self, one: &HandedConnector) -> Result<Value, TalkOpenFailure> {
-        Ok(match &one.reached {
-            ConnectorReached::ByCommand { command, args, env } => {
-                let args: Vec<_> = args.as_slice().iter().map(Text::as_str).collect();
-                json!({
-                    "type": "stdio", "command": command.as_str(), "args": args,
-                    "env": self.values(env.as_slice())?,
-                })
-            }
-            ConnectorReached::OverHttp { url, headers } => json!({
-                "type": "http", "url": url.as_str(), "headers": self.values(headers.as_slice())?,
+    fn connector(&self, one: &Connector) -> Result<Value, TalkOpenFailure> {
+        Ok(match one.transport {
+            ConnectorTransport::Stdio => json!({
+                "type": "stdio", "command": one.command_to_run(), "args": one.args,
+                "env": self.values(&one.env)?,
+            }),
+            ConnectorTransport::Http => json!({
+                "type": "http", "url": one.address(), "headers": self.values(&one.headers)?,
             }),
         })
     }
 
-    fn values(&self, values: &[ConnectorValue]) -> Result<Map<String, Value>, TalkOpenFailure> {
-        let values = values.iter().map(|one| {
-            let value = match &one.value {
-                ConnectorValueIs::Plain { value } => value.as_str().to_owned(),
-                ConnectorValueIs::Secret { reference } => (self.token)(reference.as_str())
-                    .ok_or(TalkOpenFailure::ConnectorSecretMissing)?,
+    fn values(&self, values: &[ConnectorVariable]) -> Result<Map<String, Value>, TalkOpenFailure> {
+        let values = values.iter().filter_map(|one| {
+            let value = match (&one.secret_ref, &one.value) {
+                (Some(place), _) => {
+                    (self.token)(place).ok_or(TalkOpenFailure::ConnectorSecretMissing)
+                }
+                (None, Some(value)) => Ok(value.clone()),
+                (None, None) => return None,
             };
-            Ok((one.name.as_str().to_owned(), value.into()))
+            Some(value.map(|value| (one.name.clone(), value.into())))
         });
         values.collect()
     }
+}
+
+/// What the folder's file has under the name, while it is what the person allowed.
+fn held_now(one: &HandedConnector) -> Result<Connector, TalkOpenFailure> {
+    let folder = one.folder.granted();
+    let folder = folder.map_err(|_| TalkOpenFailure::NoFolder)?;
+    let file = folder.connectors();
+    let file = file.ok_or(TalkOpenFailure::ConnectorChanged)?;
+    let found = file.to_start(one.name.as_str(), one.line.as_str());
+    found.map_err(|why| match why {
+        NotToStart::Changed => TalkOpenFailure::ConnectorChanged,
+        NotToStart::NameTaken => TalkOpenFailure::ConnectorNameTaken,
+    })
 }
 
 /// The code that the map is of, which Atlas's server reads as well.
@@ -277,6 +295,10 @@ pub(crate) fn check(asked: &TalkOpenInput) -> Result<(), TalkOpenFailure> {
         if is_taken || !names.insert(name) {
             return Err(TalkOpenFailure::ConnectorNameTaken);
         }
+        let connector = held_now(one)?;
+        if asked.program == TalkProgram::Codex && may_hold_a_token(&connector) {
+            return Err(TalkOpenFailure::ConnectorNeedsClaudeCode);
+        }
     }
     if let AtlasServerFor::TheFolder {
         source_root: Some(root),
@@ -293,20 +315,18 @@ fn codex_can_be_held(asked: &TalkOpenInput) -> Result<(), TalkOpenFailure> {
     if !matches!(asked.run, TalkRun::InTheFolder {}) || own_instructions(asked).is_some() {
         return Err(TalkOpenFailure::NeedsClaudeCode);
     }
-    let may_hold_a_token = |one: &HandedConnector| match &one.reached {
-        ConnectorReached::ByCommand { command, args, env } => {
-            let arguments = args.as_slice().iter().map(Text::as_str);
-            let words = std::iter::once(command.as_str()).chain(arguments);
-            !env.as_slice().is_empty() || !command_may_be_seen(words)
-        }
-        ConnectorReached::OverHttp { url, headers } => {
-            !headers.as_slice().is_empty() || !address_may_be_seen(url.as_str())
-        }
-    };
-    if asked.connectors.as_slice().iter().any(may_hold_a_token) {
-        return Err(TalkOpenFailure::ConnectorNeedsClaudeCode);
-    }
     Ok(())
+}
+
+fn may_hold_a_token(one: &Connector) -> bool {
+    match one.transport {
+        ConnectorTransport::Stdio => {
+            let arguments = one.args.iter().map(String::as_str);
+            let words = std::iter::once(one.command_to_run()).chain(arguments);
+            !one.env.is_empty() || !command_may_be_seen(words)
+        }
+        ConnectorTransport::Http => !one.headers.is_empty() || !address_may_be_seen(one.address()),
+    }
 }
 
 fn own_instructions(asked: &TalkOpenInput) -> Option<&str> {

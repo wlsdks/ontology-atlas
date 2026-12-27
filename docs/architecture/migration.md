@@ -127,7 +127,7 @@ a slice moves it here.
 | State | Slices | Rules still owed |
 |---|---|---|
 | built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39, S40, S41 | |
-| built in part | S49 (S49a and S49b built; a walk of sending, Stop and the switch in the built app is open), S50 (built; pictures of an earlier talk are open), S52 (built; a page still sends a connector's command), S18 (built; names of the protocol that outlived it are open) | S52: R-TURN-14, R-TURN-15; S18: I8, R6 |
+| built in part | S49 (S49a and S49b built; a walk of sending, Stop and the switch in the built app is open), S50 (built; pictures of an earlier talk are open), S52 (built), S18 (built; names of the protocol that outlived it are open) | S52: R-TURN-14, R-TURN-15; S18: I8, R6 |
 | not started | | |
 | held | S17a, S20, S21, S22, S23 | S17a: R-SIZE-4, R-DOC-2, R-VAL-1, R-ERR-12, R-ERR-13, R-LIFE-2, R-PAGE-17, I14, T7, T9, T10 |
 | refused | S07, S08 | |
@@ -643,7 +643,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Does | built on 2026-12-27, for Codex too: the panel beside the map opens the person's own program in a terminal of Atlas, with Atlas's tool server, and draws the fold. A write to the map is reviewed, asked and undone as today. The adapters of the protocol left with their download |
 | Needs | S50, S43, S46; slice 4 of the spec, which has its own spec first |
 | Built | the opening below the page (record `a72fb227`): `talk_open` for a vault, a fix and a turn without tools, going on after an end, and the end of an idle agent. What the agent may do: the person's own permissions, limits by message in Rust, undo begun in Rust (the spec, "What an agent of a panel may do") |
-| Owed | the page still sends a connector's command, in the opening. Rust reads `connectors.json` since S30, so the page can name the connector alone; then no command comes from a page |
+| Connectors | the page names a connector by its folder, its name and the digest that the person's approval keeps. Rust reads what starts from that folder's `connectors.json` (`vault-records/src/connectors/to_start.rs`), so no command, address or name of a secret comes from a page, and one that is off or has changed since starts nothing |
 | Walk | the list of S16, with the stand-in |
 | Rollback | revert, within the release |
 | Deletes | the adapters and their download, the crate that ran them, and the doctor that looked after them |
@@ -940,6 +940,7 @@ pass the door (S10).
 
 ## Revisions
 
+- 2026-12-27: what S52 owed is built: no page says what a connector starts.
 - 2026-12-27: what this file says of S49, S50, S52 and S18 is held against the code. S50 is built in Work too, and owes pictures
   alone. S49b owes its walk in the built app. The agents that Atlas ran itself left the board of Work with all that they fed
   (`acpAgents`, `hosted_agents`, `ended_lately`, `work_status_left_running`): the agent of a panel or of a task is found as any

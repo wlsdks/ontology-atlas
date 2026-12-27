@@ -32,8 +32,7 @@ impl Round {
         let mut asked = desk.new_talk();
         asked["run"] = json!({ "kind": "of-a-round", "mayChange": what });
         asked["atlasServer"] = json!({ "kind": "the-folder", "sourceRoot": null });
-        asked["connectors"] = json!([{ "name": "Issue Tracker",
-            "reached": { "kind": "by-command", "command": "tracker", "args": [], "env": [] } }]);
+        asked["connectors"] = desk.has_connectors(&[json!({ "name": "Issue Tracker" })]);
         let told = desk.opens(&asked).unwrap();
         let atlas_server = told["atlasServer"].as_str().unwrap().to_owned();
         Self { desk, atlas_server }

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { connectorAcpServers } from '@/features/acp-session/model/runtime-wiring/connector-servers';
 import { connectorFingerprint, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
+import { tellConnectorsChanged } from '@/shared/lib/connectors/connectors-changed';
 import { recordApproval } from '@/shared/lib/connectors/machine-approvals';
 
 import { useVaultConnectors, type VaultConnectorsState } from './use-vault-connectors';
@@ -134,7 +135,7 @@ describe('useVaultConnectors', () => {
       result.current.allowHere(result.current.connectors[0]!);
     });
     expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([
-      expect.objectContaining({ name: 'notion', command: '/opt/homebrew/bin/npx' }),
+      { folder: '/Users/probe/cloned', name: 'notion', line: result.current.connectors[0]!.line },
     ]);
     expect(result.current.waitingHere.size).toBe(0);
 
@@ -144,6 +145,21 @@ describe('useVaultConnectors', () => {
     });
     expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
     expect([...result.current.waitingHere]).toEqual(result.current.connectors);
+  });
+
+  it('gives a conversation that stayed open the server as another screen changed it', async () => {
+    const vault = fakeConnectorsVault(JSON.stringify({ version: 1, connectors: [{ ...record({ command: '/opt/homebrew/bin/npx' }), enabled: true }] }), '/Users/probe/two-screens');
+    const panel = renderHook(() => useVaultConnectors(vault.handle));
+    const agents = renderHook(() => useVaultConnectors(vault.handle));
+    await waitFor(() => expect([panel, agents].map(({ result }) => result.current.status)).toEqual(['ready', 'ready']));
+    await act(async () => { await agents.result.current.changeLine(agents.result.current.connectors[0]!, '/usr/local/bin/npx'); });
+    act(() => { agents.result.current.allowHere(agents.result.current.connectors[0]!); });
+    await waitFor(() => expect(connectorAcpServers(panel.result.current.connectors, 'claude-acp', panel.result.current.allowedHere))
+      .toEqual([expect.objectContaining({ line: agents.result.current.connectors[0]!.line })]));
+
+    vault.files.set('.ontology-atlas/connectors.json', JSON.stringify({ version: 1, connectors: [] }));
+    act(() => { tellConnectorsChanged(); });
+    await waitFor(() => expect(panel.result.current.connectors, 'after a refusal').toEqual([]));
   });
 
   it('asks again when a change finds that another program changed the command line', async () => {
@@ -174,14 +190,16 @@ describe('useVaultConnectors', () => {
     await waitFor(() => expect(result.current.status).toBe('ready'));
     act(() => { result.current.allowHere(result.current.connectors[0]!); });
     const servers = () => connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere);
-    expect(servers()).toEqual([expect.objectContaining({ command: '/opt/homebrew/bin/npx' })]);
+    const allowed = [expect.objectContaining({ line: result.current.connectors[0]!.line })];
+    expect(servers()).toEqual(allowed);
 
     await act(async () => { await result.current.changeLine(result.current.connectors[0]!, '/usr/local/bin/npx'); });
     expect(result.current.connectors[0]?.command).toBe('/usr/local/bin/npx');
     expect(servers()).toEqual([]);
     expect([...result.current.changedSinceAllowed]).toEqual(result.current.connectors);
     act(() => { result.current.allowHere(result.current.connectors[0]!); });
-    expect(servers()).toEqual([expect.objectContaining({ command: '/usr/local/bin/npx' })]);
+    expect(servers()).toEqual([expect.objectContaining({ line: result.current.connectors[0]!.line })]);
+    expect(servers()).not.toEqual(allowed);
   });
 
   it.each(['the address first', 'the name first'] as const)('makes two saves pressed over one drawing, %s, and carries no consent to the other address', async (order) => {
@@ -238,7 +256,7 @@ describe('useVaultConnectors', () => {
     vault.files.set('.ontology-atlas/connectors.json', JSON.stringify({ version: 1, connectors: rows.slice(1) }));
     await act(async () => { await result.current.reload(); });
     expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere))
-      .toEqual([expect.objectContaining({ command: '/bin/second' })]);
+      .toEqual([expect.objectContaining({ name: 'second' })]);
   });
 
   it('knows a server allowed in another folder, which this folder\'s own allowance is not', async () => {
@@ -267,9 +285,9 @@ describe('useVaultConnectors', () => {
     await waitFor(() => expect(window.localStorage.getItem(KEY)).not.toContain('typed-in-the-file'));
     expect(window.localStorage.getItem(KEY)).toContain('as it is');
 
-    // What worked goes on working, and the agent still gets the value.
+    // What worked goes on working.
     const servers = () => connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere);
-    expect(servers()).toEqual([expect.objectContaining({ env: [{ name: 'DB_PASS', value: 'typed-in-the-file' }] })]);
+    expect(servers()).toEqual([{ folder, name: 'é "q"', line: result.current.connectors[0]!.line }]);
 
     act(() => { result.current.allowHere(result.current.connectors[0]!); });
     expect(window.localStorage.getItem(KEY)).not.toContain('typed-in-the-file');

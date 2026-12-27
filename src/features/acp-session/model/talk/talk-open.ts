@@ -1,6 +1,6 @@
-import type { ConnectorReached, ConnectorValue, HandedConnector, TalkMode, TalkOpenInput } from '@/shared/contract/task-asks';
+import type { HandedConnector, TalkMode, TalkOpenInput } from '@/shared/contract/task-asks';
 import { offerAndPress } from '@/shared/lib/atlas-client/act';
-import { ACP_SECRET_REF_KEY } from '@/shared/lib/connectors/tauri-connector-secrets';
+import { tellConnectorsChanged } from '@/shared/lib/connectors/connectors-changed';
 
 import { asRecord, textValue } from '../adapter-json';
 import { VAULT_MCP_SERVER_NAME } from '../runtime-wiring/vault-mcp-server';
@@ -8,22 +8,9 @@ import type { TalkOpened, TalkOpening } from './talk-contract';
 
 const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
-function valuesOf(entries: unknown): ConnectorValue[] {
-  return listOf(entries).flatMap((entry): ConnectorValue[] => {
-    const { name, value, [ACP_SECRET_REF_KEY]: reference } = asRecord(entry);
-    if (typeof name !== 'string') return [];
-    if (typeof reference === 'string') return [{ name, value: { kind: 'secret', reference } }];
-    return typeof value === 'string' ? [{ name, value: { kind: 'plain', value } }] : [];
-  });
-}
-
 function connectorOf(server: unknown): HandedConnector[] {
-  const { name, url, headers, command, args, env } = asRecord(server);
-  if (typeof name !== 'string' || name === VAULT_MCP_SERVER_NAME) return [];
-  const reached: ConnectorReached | null = typeof url === 'string' ? { kind: 'over-http', url, headers: valuesOf(headers) }
-    : typeof command === 'string' ? { kind: 'by-command', command, args: listOf(args).filter((arg) => typeof arg === 'string'), env: valuesOf(env) }
-      : null;
-  return reached ? [{ name, reached }] : [];
+  const { folder, name, line } = asRecord(server);
+  return typeof folder === 'string' && typeof name === 'string' && typeof line === 'string' ? [{ folder, name, line }] : [];
 }
 
 const MODE: Readonly<Record<TalkOpening['mode'], TalkMode>> = { 'the-persons': 'the-persons', plan: 'plans' };
@@ -47,6 +34,9 @@ export async function openTalk(opening: TalkOpening): Promise<TalkOpened> {
   switch (became.kind) {
     case 'done': return { kind: 'opened', terminal: became.did.terminal, fixCommands: became.did.fixCommands };
     case 'unknown': return became;
-    case 'not-done': return { kind: 'refused', why: became.failure.code };
+    case 'not-done':
+      // Another program changed the file, so the next opening names what stands there now.
+      if (became.failure.code === 'connectors-server-changed') tellConnectorsChanged();
+      return { kind: 'refused', why: became.failure.code };
   }
 }

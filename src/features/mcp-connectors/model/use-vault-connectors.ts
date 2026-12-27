@@ -11,6 +11,7 @@ import {
   NONE_UNREAD,
   createVaultFileConnectorStore,
 } from '@/shared/lib/connectors/connector-store';
+import { onConnectorsChanged, tellConnectorsChanged } from '@/shared/lib/connectors/connectors-changed';
 import {
   forgetApproval,
   forgetLineTexts,
@@ -135,11 +136,15 @@ export function useVaultConnectors(
   useEffect(() => {
     if (!store) return;
     let cancelled = false;
-    void store.read().then((result) => {
+    const read = () => void store.read().then((result) => {
       if (!cancelled) setLoaded(toLoaded(store, result));
     });
+    read();
+    // The panel of a conversation stays while the person changes a server on another screen.
+    const stopListening = onConnectorsChanged((by) => { if (by !== store) read(); });
     return () => {
       cancelled = true;
+      stopListening();
     };
   }, [store]);
 
@@ -155,7 +160,10 @@ export function useVaultConnectors(
     ) => {
       if (!store) return null;
       const result = await job(store);
-      if (result.status === 'saved') onSaved?.(result.connectors);
+      if (result.status === 'saved') {
+        onSaved?.(result.connectors);
+        tellConnectorsChanged(store);
+      }
       // A refused write changes only the status, so the reason sits beside a list that is still
       // true.
       setLoaded((previous) => ({

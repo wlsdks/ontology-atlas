@@ -10,6 +10,7 @@ use vault_records::connectors::{
 };
 
 use super::asked_vault::AskedVault;
+use super::granted::GrantedVault;
 use super::save_over::Over;
 use super::undo_store::person_write;
 use super::write::{changed_on_disk, write_vault_bytes_blocking};
@@ -28,6 +29,28 @@ pub async fn vault_connectors_change(
     run_blocking(move || change_connectors(&vault_path, &asked)).await
 }
 
+impl GrantedVault {
+    /// The servers of the folder as its file has them now. `None` when it does not read.
+    pub fn connectors(&self) -> Option<ConnectorsFile> {
+        held_of(self).map(|held| ConnectorsFile::of(held.as_deref()))
+    }
+}
+
+/// The bytes of the file, `Some(None)` for no file.
+#[expect(
+    clippy::option_option,
+    reason = "a file that is not there is not one that does not read"
+)]
+fn held_of(vault: &GrantedVault) -> Option<Option<Vec<u8>>> {
+    let read = vault.read_record(ConnectorsFile::FILE, |file| {
+        let mut bytes = Vec::new();
+        let mut within = Read::take(file, FILE_MAX_BYTES + 1);
+        within.read_to_end(&mut bytes).map(|_| bytes)
+    });
+    read.inspect_err(|error| log::debug!("{RELATIVE_PATH} was not read: {error}"))
+        .ok()
+}
+
 fn change_connectors(
     vault_path: &AskedVault,
     asked: &ConnectorsChangeAsked,
@@ -35,16 +58,7 @@ fn change_connectors(
     let vault = vault_path
         .granted()
         .map_err(|refused| refused.code().to_string())?;
-    let held = vault
-        .read_record(ConnectorsFile::FILE, |file| {
-            let mut bytes = Vec::new();
-            let mut within = Read::take(file, FILE_MAX_BYTES + 1);
-            within.read_to_end(&mut bytes).map(|_| bytes)
-        })
-        .map_err(|error| {
-            log::debug!("{RELATIVE_PATH} was not read: {error}");
-            coded("vault-record-unreadable", "")
-        })?;
+    let held = held_of(&vault).ok_or_else(|| coded("vault-record-unreadable", ""))?;
     let held = held.as_deref();
     let refusal = |refused: ConnectorsRefused| {
         let code = refused.code();

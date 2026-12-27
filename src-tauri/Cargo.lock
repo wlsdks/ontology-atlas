@@ -4803,6 +4803,7 @@ dependencies = [
  "vault-agent",
  "vault-archives",
  "vault-index",
+ "vault-records",
  "vault-screens",
  "vault-search",
  "work-screen",
