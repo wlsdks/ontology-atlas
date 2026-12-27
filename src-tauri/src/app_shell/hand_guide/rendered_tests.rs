@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use super::*;
 use crate::app_shell::system_calls::macos::panel::as_if_on_the_main_thread;
-use mac_hand::guide::Then;
+use crate::hand_permission::Then;
 
 const TWICE: f64 = 2.0;
 

@@ -2,7 +2,7 @@
 //! itself shows in that language, from `Localizable.loctable` of its Privacy & Security page; the rows are
 //! cut short.
 
-use mac_hand::guide::Then;
+use crate::hand_permission::Then;
 
 use crate::app_shell::tray::Language;
 

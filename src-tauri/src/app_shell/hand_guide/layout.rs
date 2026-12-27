@@ -6,7 +6,7 @@ mod pictures;
 #[cfg(test)]
 mod tests;
 
-use mac_hand::guide::{Says, Then};
+use crate::hand_permission::{Says, Then};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 
 use super::lines::lines;

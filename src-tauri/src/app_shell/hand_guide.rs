@@ -17,8 +17,8 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use mac_hand::Desk;
-use mac_hand::guide::{Says, Told};
+use crate::HandDesk;
+use crate::hand_permission::{Says, Told};
 use objc2::rc::Retained;
 use objc2_app_kit::{
     NSAccessibility as _, NSAutoresizingMaskOptions, NSColor, NSEvent, NSFloatingWindowLevel,
@@ -45,7 +45,7 @@ thread_local! {
 }
 
 /// Shows the guide each time the desk has one stand, for as long as Atlas runs.
-pub(crate) fn stands_by<R: Runtime>(app: &AppHandle<R>, desk: &Desk) {
+pub(crate) fn stands_by<R: Runtime>(app: &AppHandle<R>, desk: &HandDesk) {
     let (app, desk) = (app.clone(), desk.clone());
     let mut guides = desk.guides();
     tauri::async_runtime::spawn(async move {
@@ -60,7 +60,7 @@ pub(crate) fn stands_by<R: Runtime>(app: &AppHandle<R>, desk: &Desk) {
     });
 }
 
-fn follows(told: Option<Told>, desk: Desk) {
+fn follows(told: Option<Told>, desk: HandDesk) {
     let Some(told) = told else {
         with_guide(Guide::leaves);
         return;
@@ -143,11 +143,11 @@ struct Guide {
     window_fades: Option<Fade>,
     contents_fade: Option<Fade>,
     frames: Option<Timer>,
-    desk: Desk,
+    desk: HandDesk,
 }
 
 impl Guide {
-    fn new(mtm: MainThreadMarker, told: Told, desk: Desk) -> Self {
+    fn new(mtm: MainThreadMarker, told: Told, desk: HandDesk) -> Self {
         let window = KeyPanel::new(mtm, NSSize::new(1.0, 1.0), |_| {}, || {});
         window.never_takes_keyboard();
         window.setLevel(NSFloatingWindowLevel);
