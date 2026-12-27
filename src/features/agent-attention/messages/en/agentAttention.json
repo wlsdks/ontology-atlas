@@ -46,6 +46,12 @@
     "waitingCaption": "An agent asks for your permission or for your answer.",
     "finishedLabel": "Finished",
     "finishedCaption": "An agent task you started is done, or an agent working from outside Atlas stopped writing in the folder.",
+    "finishedAfterLabel": "Only work longer than",
+    "minutes": "{minutes, plural, =0 {Any length} other {# min}}",
+    "finishedAfterCaption": "Work that ends sooner ends without a notice.",
+    "finishedAfterOffer": "Pick a length to hear of Claude Code in a terminal too, also with the window closed.",
+    "finishedAfterSessions": "Also tells of Claude Code in a terminal of your projects, with the window closed too. Shorter work ends without a notice.",
+    "finishedAfterNoSessions": "Only work started in Atlas is told of: Session status is off in Settings › Work.",
     "failedLabel": "Failed",
     "failedCaption": "An agent task stopped with an error.",
     "systemLabel": "Show in the notification center",
@@ -65,7 +71,8 @@
   "keywords": {
     "moments": "notification, alert, background, waiting, permission, finished, failed, error",
     "delivery": "notification, alert, sound, banner, dock, bounce, taskbar, flash, background",
-    "test": "notification, alert, test, try, sound, dock"
+    "test": "notification, alert, test, try, sound, dock",
+    "length": "notification, long, longer, minutes, length, duration, terminal, claude code, closed window, short"
   },
   "failures": {
     "attention-refused": "{platform, select, windows {Windows did not accept it. Allow Atlas in Settings › System › Notifications.} linux {Your desktop did not accept it. Check its notification settings.} other {macOS did not accept it. Allow Atlas in System Settings › Notifications.}}"

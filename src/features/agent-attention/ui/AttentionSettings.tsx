@@ -2,16 +2,22 @@ import { useState } from 'react';
 import { BellRing } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { resetChangedSettings, settingPreference, useChangedSettingIds } from '@/shared/lib/settings/setting-preference';
+import { sessionListRead } from '@/shared/lib/preferences/work-status-preferences';
+import { definedSettingPreference, resetChangedSettings, settingPreference, useChangedSettingIds } from '@/shared/lib/settings/setting-preference';
 import { Chip } from '@/shared/ui/controls/controls';
+import { Select } from '@/shared/ui/fields/select';
 import { OnOffSettingsRow } from '@/shared/ui/settings/on-off-settings-row';
 import { DETAIL_TOGGLE_CHIP, SettingsGroup, SettingsRow } from '@/shared/ui/settings/settings-rows';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { attention } from '../model/attention-switches';
+import { attention, FINISHED_AFTER_MINUTES, finishedAfter } from '../model/attention-switches';
 import { sendAttentionTest, useAttentionReadiness, type AttentionReadinessState, type AttentionTestResult } from '../model/use-attention-readiness';
 
-const SWITCHES = Object.entries(attention).map(([id, onOff]) => ({ id, preference: settingPreference(onOff) }));
+const FINISHED_AFTER = definedSettingPreference(finishedAfter);
+const CHOICES = [
+  ...Object.entries(attention).map(([id, onOff]) => ({ id, preference: settingPreference(onOff) })),
+  { id: 'finishedAfter', preference: FINISHED_AFTER },
+];
 
 function systemCaptionKey(state: AttentionReadinessState) {
   if (state.kind === 'absent') return 'appOnly';
@@ -19,10 +25,44 @@ function systemCaptionKey(state: AttentionReadinessState) {
   return state.readiness.notifications === 'unavailable' ? 'systemUnavailable' : 'systemCaption';
 }
 
+/** Only a Mac has the menu bar item that knows of the sessions in terminals, by the lists it reads. */
+function lengthCaptionKey(platform: string, minutes: number, readsSessions: boolean) {
+  if (platform !== 'macos') return 'finishedAfterCaption';
+  if (minutes === 0) return 'finishedAfterOffer';
+  return readsSessions ? 'finishedAfterSessions' : 'finishedAfterNoSessions';
+}
+
+function FinishedAfterRow({ platform }: { platform: string }) {
+  const t = useTranslations('agentAttention.settings');
+  const minutes = finishedAfter.use();
+  const captionKey = lengthCaptionKey(platform, minutes, sessionListRead.use());
+  return (
+    <SettingsRow
+      settingId="agentAttention.finishedAfter"
+      testId="app-settings-agentAttention.finishedAfter"
+      label={t('finishedAfterLabel')}
+      caption={t(captionKey)}
+      captionTone={captionKey === 'finishedAfterNoSessions' ? 'warning' : 'neutral'}
+      preference={FINISHED_AFTER}
+      control={
+        <Select
+          ariaLabel={t('finishedAfterLabel')}
+          data-testid="finished-after"
+          size="md"
+          value={String(minutes)}
+          options={FINISHED_AFTER_MINUTES.map((value) => ({ value: String(value), label: t('minutes', { minutes: value }) }))}
+          onChange={(next) => finishedAfter.write(Number(next))}
+        />
+      }
+    />
+  );
+}
+
 /** What reaches the person outside the window while an agent works; the in-app bell stays as it is. */
 export function AttentionSettings() {
   const tAttention = useTranslations('agentAttention.settings');
-  const changed = useChangedSettingIds(SWITCHES).length > 0;
+  const changed = useChangedSettingIds(CHOICES).length > 0;
+  const finished = attention.finished.use();
   const readiness = useAttentionReadiness();
   const tFailure = useTranslations('agentAttention.failures');
   const tNotice = useTranslations('agentAttention.notice');
@@ -58,7 +98,7 @@ export function AttentionSettings() {
           <Chip
             size="sm"
             data-testid="app-settings-agent-attention-reset"
-            onClick={() => resetChangedSettings(SWITCHES)}
+            onClick={() => resetChangedSettings(CHOICES)}
             hoverInk="strong"
             hoverSurface="lift"
             className="border-transparent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
@@ -70,6 +110,7 @@ export function AttentionSettings() {
     >
       <OnOffSettingsRow settingId="agentAttention.waiting" label={tAttention('waitingLabel')} caption={tAttention('waitingCaption')} onOff={attention.waiting} />
       <OnOffSettingsRow settingId="agentAttention.finished" label={tAttention('finishedLabel')} caption={tAttention('finishedCaption')} onOff={attention.finished} />
+      {finished ? <FinishedAfterRow platform={platform} /> : null}
       <OnOffSettingsRow settingId="agentAttention.failed" label={tAttention('failedLabel')} caption={tAttention('failedCaption')} onOff={attention.failed} />
       <OnOffSettingsRow
         settingId="agentAttention.system"

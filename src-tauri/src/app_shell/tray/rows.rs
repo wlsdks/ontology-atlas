@@ -15,7 +15,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use super::Notice;
 use super::spelled_out::on_one_line;
 use super::words::{Language, Phrase};
-use crate::app_shell::control_tower::Asking;
+use crate::app_shell::control_tower::{Asking, Ended};
 
 mod of_tasks;
 #[cfg(test)]
@@ -25,6 +25,9 @@ pub(super) use of_tasks::OfTask;
 
 /// In a notice a longer name keeps its two ends, which are what tells projects apart.
 const NAME_AT_MOST: usize = 24;
+
+/// The lists name sessions of this program alone.
+const CLAUDE_CODE: &str = "Claude Code";
 
 /// All of the panel, from the top.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -409,6 +412,29 @@ pub(super) fn notice(
     Some(Notice {
         title: language.row(&short(name), &what),
         body: there.say(language),
+    })
+}
+
+/// What a notice says of work that is over: the project, how long it took, and in which of its worktrees.
+pub(super) fn notice_of_end(
+    standing: &Standing,
+    ended: &Ended,
+    language: Language,
+) -> Option<Notice> {
+    let projects = &standing.answer.projects;
+    let names = names(projects);
+    let project = projects.iter().find(|one| one.key == ended.project)?;
+    let row = project.rows.iter().find(|row| row.agent == ended.agent)?;
+    let minutes = ended.took.as_secs() / 60;
+    let name = names.get(project.key.as_str()).unwrap_or(&project.name);
+    let what = Phrase::FinishedAfter { minutes }.say(language);
+    let place = (row.place != project.name).then(|| short(&row.place));
+    Some(Notice {
+        title: language.row(&short(name), &what),
+        body: place.map_or_else(
+            || CLAUDE_CODE.into(),
+            |place| format!("{CLAUDE_CODE} · {place}"),
+        ),
     })
 }
 

@@ -1,12 +1,14 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { createTranslator, IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
 import ja from '../../../../messages/ja.json';
 import { invokeOf, type OperationFakes } from '../../../../tests/helpers/fake-operations';
+import { sessionListRead } from '../../../shared/lib/preferences/work-status-preferences';
 import type { Readiness } from '../contract';
 import { feature } from '../feature';
+import { finishedAfter } from '../model/attention-switches';
 import { AttentionSettings } from './AttentionSettings';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn() }));
@@ -56,6 +58,27 @@ describe('AttentionSettings', () => {
     expect(window.localStorage.getItem('atlas.feature.agentAttention.systemNotification')).toBe('on');
     await vi.waitFor(() => expect(tauri.invoke).toHaveBeenCalledWith('attention_readiness', {}));
     expect(tauri.invoke.mock.calls.map(([command]) => command)).toEqual(['attention_readiness']);
+  });
+
+  it('offers a length for finished work, says whom it adds on a Mac, and goes with the switch above it', async () => {
+    desktop({ platform: 'macos', notifications: 'available' });
+    renderSettings();
+    const length = () => row('agentAttention.finishedAfter');
+    expect(within(length()).getByText(/^Pick a length/)).toBeInTheDocument();
+    act(() => finishedAfter.write(5));
+    expect(within(length()).getByText(/^Also tells of Claude Code in a terminal/)).toBeInTheDocument();
+    act(() => sessionListRead.write(false));
+    expect(within(length()).getByText(/Session status is off/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('app-settings-agent-attention-reset'));
+    expect(finishedAfter.read()).toBe(0);
+    fireEvent.click(within(row('agentAttention.finished')).getByRole('radio', { name: 'Off' }));
+    expect(screen.queryByTestId('app-settings-agentAttention.finishedAfter')).toBeNull();
+  });
+
+  it('promises no terminal sessions where no menu bar item reads them', async () => {
+    desktop({ platform: 'windows', notifications: 'available' });
+    renderSettings();
+    expect(await within(row('agentAttention.finishedAfter')).findByText('Work that ends sooner ends without a notice.')).toBeInTheDocument();
   });
 
   it('says when this copy of Atlas cannot send system notifications, and names the taskbar on Windows', async () => {
