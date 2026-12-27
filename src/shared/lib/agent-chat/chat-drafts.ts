@@ -1,5 +1,5 @@
 import { holdWords } from '@/shared/lib/navigation/kept-words';
-import { EMPTY_BOX, ownWords, type MessageBox } from './message-box';
+import { EMPTY_BOX, outlivesScreen, type MessageBox } from './message-box';
 
 export interface ChatDraft {
   box: MessageBox;
@@ -9,13 +9,13 @@ export interface ChatDraft {
 
 export const EMPTY_CHAT_DRAFT: ChatDraft = { box: EMPTY_BOX, prefillNonce: null };
 
-/** The person's own words by dock and folder path: a folder opened again is another handle, and the same place to them. */
-const drafts = new Map<string, string>();
+/** What stands unsent by dock and folder path: a folder opened again is another handle, and the same place to them. */
+const drafts = new Map<string, MessageBox>();
 const wordsOf = (dock: string) => `chat-draft:${dock}`;
 
-function keep(dock: string, words: string) {
-  const holds = words.trim() !== '';
-  if (holds) drafts.set(dock, words);
+function keep(dock: string, box: MessageBox) {
+  const holds = box.draft.trim() !== '';
+  if (holds) drafts.set(dock, box);
   else drafts.delete(dock);
   holdWords(wordsOf(dock), holds);
 }
@@ -29,8 +29,7 @@ class ChatDraftStore {
 
   constructor(dock: string | null) {
     this.dock = dock;
-    const words = (dock === null ? undefined : drafts.get(dock)) ?? '';
-    this.current = { ...EMPTY_CHAT_DRAFT, box: { ...EMPTY_BOX, draft: words } };
+    this.current = { ...EMPTY_CHAT_DRAFT, box: (dock === null ? undefined : drafts.get(dock)) ?? EMPTY_BOX };
   }
 
   read(): ChatDraft {
@@ -39,8 +38,8 @@ class ChatDraftStore {
 
   write(draft: ChatDraft) {
     this.current = draft;
-    // A prepared request needs its originating review and source guards, so it ends with this store.
-    if (this.dock !== null) keep(this.dock, ownWords(draft.box));
+    // Any other prepared request needs its originating review and source guards, so it ends with this store.
+    if (this.dock !== null) keep(this.dock, outlivesScreen(draft.box));
   }
 }
 
@@ -54,5 +53,5 @@ export function createChatDraftStore(dock: string | null) {
 
 /** The conversation is gone for good, so nothing can show its words again. */
 export function forgetChatDraft(dock: string): void {
-  keep(dock, '');
+  keep(dock, EMPTY_BOX);
 }

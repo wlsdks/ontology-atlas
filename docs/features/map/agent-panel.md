@@ -48,6 +48,10 @@ restarts; leaving for another screen, or the code reader taking the room, writes
 - Before anything starts, a line at the box's foot says that a press on the box starts the one named in the head.
   Opening or changing the menu there starts nothing, and the line names the choice.
 - With nobody ready to answer, the ways to get somebody come when the person goes into the box.
+- A request another screen hands over for any agent (Review's **Ask an agent**, **Ask an agent for a branch**, a
+  harness fix, a map check's link, a first map from code) opens the panel with nobody ready too: it stands whole in
+  the box beside those ways, unsent, also after leaving for another screen, until the person sends or removes it. An
+  agent that becomes ready finds it there and is sent nothing. One that names its agent waits for that agent instead.
 - An agent that did not start is said in one line over the box, with **Sign in** or **Try again**, and the words
   stay in the box unsent. A second failure shows its cause and the check, as any other failure.
 - The head is one row (`TalkHead`, `src/shared/ui/agent-dock/talk-head.tsx`): Moru's name, or the name of a fix or a

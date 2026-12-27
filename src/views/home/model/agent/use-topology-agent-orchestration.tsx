@@ -172,9 +172,10 @@ export function useTopologyAgentOrchestration({
     [tChat],
   );
 
+  const pendingAgentChatVaultRootRef = useRef<string | null>(null);
   const pendingAgentChatModeRef = useRef<AgentChatIntentMode>("send");
   const giveHeldPromptBackRef = useLatestRef(useHeldPromptGivenBack({
-    held: pendingAgentChatRuntimeId !== undefined, promptRef: pendingAgentChatPromptRef, modeRef: pendingAgentChatModeRef,
+    held: pendingAgentChatRuntimeId !== undefined, promptRef: pendingAgentChatPromptRef, modeRef: pendingAgentChatModeRef, vaultRootRef: pendingAgentChatVaultRootRef,
     nameOf: (prompt) => firstMapShown(prompt) ?? prompt,
   }));
 
@@ -408,7 +409,6 @@ export function useTopologyAgentOrchestration({
 
   // The settings Agents section's "open a chat with this tool" names the runtime; the same door
   // opens it.
-  const pendingAgentChatVaultRootRef = useRef<string | null>(null);
   useEffect(() => {
     const accept = (runtimeId: string | null, prompt: string | null, vaultRoot: string | null, mode: AgentChatIntentMode) => {
       const target = runtimeId ?? acpRuntime?.id ?? null;
@@ -431,30 +431,32 @@ export function useTopologyAgentOrchestration({
     });
   }, [acpRuntime?.id, codingAgentReady, giveHeldPromptBackRef, pendingAgentChatPromptRef, requestedAcpRuntimeRef, setAcpRuntimeId, setPendingAgentChatRuntimeId]);
 
+  /** Any agent would do, the look for one is over, and none is ready: the request waits in the box, not out of sight. */
+  const nobodyTakesHeldRequest = pendingAgentChatRuntimeId === null && !acpRuntimesPending && !codingAgentReady && gitVaultPath !== null;
   useEffect(() => {
     if (
       pendingAgentChatRuntimeId === undefined ||
       (pendingAgentChatRuntimeId !== null && acpRuntime?.id !== pendingAgentChatRuntimeId) ||
-      !codingAgentReady ||
+      !(codingAgentReady || nobodyTakesHeldRequest) ||
       !isHeldChatRequestForOpenFolder(pendingAgentChatVaultRootRef.current, gitVaultPath)
     ) {
       return;
     }
     agentDockTouchedRef.current = true;
-    if (builtInAtWork) {
+    if (builtInAtWork && codingAgentReady) {
       openDockOn(false);
       return;
     }
     requestedAcpRuntimeRef.current = null;
     openCodingAgent();
-    const delivery = heldChatDelivery(pendingAgentChatPromptRef.current, pendingAgentChatModeRef.current);
+    const delivery = heldChatDelivery(pendingAgentChatPromptRef.current, pendingAgentChatModeRef.current, !nobodyTakesHeldRequest);
     pendingAgentChatPromptRef.current = null;
     pendingAgentChatVaultRootRef.current = null;
     pendingAgentChatModeRef.current = "send";
-    if (delivery?.kind === "composer-draft") setVaultAgentPrefill({ text: delivery.text, nonce: Date.now() });
+    if (delivery?.kind === "composer-draft") setVaultAgentPrefill({ text: delivery.text, nonce: Date.now(), isKept: nobodyTakesHeldRequest });
     else if (delivery) setAgentOpeningRequest({ text: delivery.text, shown: firstMapShown(delivery.text), nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
     setPendingAgentChatRuntimeId(undefined);
-  }, [pendingAgentChatRuntimeId, acpRuntime?.id, builtInAtWork, codingAgentReady, openCodingAgent, openDockOn, gitVaultPath, firstMapShown, pendingAgentChatPromptRef, requestedAcpRuntimeRef, setAgentOpeningRequest, setVaultAgentPrefill, setPendingAgentChatRuntimeId, agentDockTouchedRef]);
+  }, [pendingAgentChatRuntimeId, acpRuntime?.id, builtInAtWork, codingAgentReady, nobodyTakesHeldRequest, openCodingAgent, openDockOn, gitVaultPath, firstMapShown, pendingAgentChatPromptRef, requestedAcpRuntimeRef, setAgentOpeningRequest, setVaultAgentPrefill, setPendingAgentChatRuntimeId, agentDockTouchedRef]);
 
   return {
     closeVaultAgent, showTalk, hideTalk, entries, hasEntered, enter, agentDockOpen, builtInAtWork, runtimeChatOpen, openVaultAgent, handleIndexTabExpandFromAgent,

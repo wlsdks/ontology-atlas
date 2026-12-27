@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type SetStateAction } from 'react';
 
 import { useTypedWords } from '../navigation/unsaved-text';
 import { EMPTY_CHAT_DRAFT, type ChatDraft } from './chat-drafts';
-import { ownWords, seatRequest, takeWordsBack, writeIn, type MessageBox, type SeatedRequest } from './message-box';
+import { ownWords, seatRequest, takeWordsBack, writeIn, type MessageBox, type PreparedRequest, type SeatedRequest } from './message-box';
 
 export interface DraftStore {
   read: () => ChatDraft;
@@ -19,7 +19,7 @@ export interface DraftStore {
  */
 export function useMessageBox({ draftStore, prefillRequest, split, shownAt = '' }: {
   draftStore?: DraftStore;
-  prefillRequest?: { text: string; nonce: number } | null;
+  prefillRequest?: PreparedRequest | null;
   /** Which part of a request the panel folds away; without it a request stands whole. */
   split?: (text: string) => Pick<SeatedRequest, 'lead' | 'detail'>;
   shownAt?: string | null;
@@ -47,7 +47,7 @@ export function useMessageBox({ draftStore, prefillRequest, split, shownAt = '' 
     now = holdsTheSame ? { ...state, draftStore } : read();
   }
   if (shownAt !== null && prefillRequest?.text && prefillRequest.nonce !== now.prefillNonce) {
-    now = { ...now, box: seatRequest(now.box, requestOf(prefillRequest.text)), prefillNonce: prefillRequest.nonce };
+    now = { ...now, box: seatRequest(now.box, { ...requestOf(prefillRequest.text), isKept: prefillRequest.isKept }), prefillNonce: prefillRequest.nonce };
     setArrivals(arrivals + 1);
   }
   if (now !== state) setState(now);
