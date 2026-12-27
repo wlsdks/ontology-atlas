@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { LARGER_TERMINAL_TEXT, SELECT_ALL_IN_TERMINAL } from '../system-keys';
+import { LARGER_TERMINAL_TEXT } from '../system-keys';
 
 import { AGENT, arrive, heard, openTask, openTerminals, PLAIN, say, textSizeAt } from './terminal-fixture';
 
@@ -84,9 +84,17 @@ test('keeps a half-typed Korean syllable and everything a program prints through
   await keys.send('Input.insertText', { text: '한' });
   await expect.poll(async () => (await heard(page)).typed).toEqual({ [AGENT]: '한' });
 
-  // Every line printed is there: select everything and copy it by the key.
-  await page.getByTestId('work-agent').locator('.xterm-screen').click();
-  await page.keyboard.press(SELECT_ALL_IN_TERMINAL);
+  // Every line printed is there: select from the first to the last and copy. Only a Mac has a key for all of it.
+  const screen = page.getByTestId('work-agent').locator('.xterm-screen');
+  const { width, height } = (await screen.boundingBox())!;
+  const thumb = page.getByTestId('work-agent').locator('.scrollbar.vertical .slider');
+  const atTheEnd = await thumb.evaluate((bar) => (bar as HTMLElement).style.top);
+  for (let turn = 0; turn < 8; turn += 1) await page.keyboard.press('Shift+PageUp');
+  await expect(thumb).toHaveCSS('top', '0px');
+  await screen.click({ position: { x: 1, y: 8 } });
+  for (let turn = 0; turn < 8; turn += 1) await page.keyboard.press('Shift+PageDown');
+  await expect(thumb).toHaveCSS('top', atTheEnd);
+  await screen.click({ position: { x: width - 2, y: height - 4 }, modifiers: ['Shift'] });
   const copied = await page.evaluate(() => {
     const data = new DataTransfer();
     document.querySelector('[data-testid=work-agent] .xterm-helper-textarea')!.dispatchEvent(new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }));
