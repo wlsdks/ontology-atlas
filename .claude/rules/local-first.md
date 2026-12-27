@@ -14,7 +14,7 @@
      preferences, the app's index;
    - each folder's last place: map, Merged; lost without harm;
    - agent chats or their lines, kept by Remove and Reconnect;
-   - the agent undo store: a turn's files, none with secrets, only to restore them, never
+   - the agent undo store: a turn's files, only to restore them, never
      read as the ontology, pruned to the last conversations and deleted with
      an unlisted folder's state;
    - a started work's worktree and branch, until a person removes them;
