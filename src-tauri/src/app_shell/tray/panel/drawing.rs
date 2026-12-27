@@ -4,13 +4,14 @@
 use objc2::AnyThread as _;
 use objc2::rc::Retained;
 use objc2_app_kit::{
-    NSBezierPath, NSColor, NSFont, NSGraphicsContext, NSImage, NSImageInterpolation,
-    NSLineCapStyle, NSLineJoinStyle,
+    NSBezierPath, NSFont, NSGraphicsContext, NSImage, NSImageInterpolation, NSLineCapStyle,
+    NSLineJoinStyle,
 };
 use objc2_foundation::{NSData, NSPoint, NSRect, NSSize};
 
-use super::layout::{Compass, Ink, Part, RING_AROUND, Shape, Style, Text, rect};
+use super::layout::{Compass, Ink, Part, RING_AROUND, Shape, Style, Text};
 use super::moru::{self, Cell, Clip};
+use crate::app_shell::paint::{Colour, black, fill, inset, rect, rounded, stroke, white};
 use crate::app_shell::system_calls::macos::panel::{
     draw_words, even_font, system_font, words_size,
 };
@@ -23,29 +24,6 @@ const BUTTON_CORNER: f64 = 14.0;
 const RING: f64 = 2.0;
 const CHEVRON: f64 = 1.6;
 const MARK: f64 = 1.0;
-
-/// A colour as red, green, blue and how much of it stands over what is below.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Colour(u8, u8, u8, f64);
-
-const fn white(share: f64) -> Colour {
-    Colour(255, 255, 255, share)
-}
-
-const fn black(share: f64) -> Colour {
-    Colour(0, 0, 0, share)
-}
-
-impl Colour {
-    fn shown(self) -> Retained<NSColor> {
-        let part = |value: u8| f64::from(value) / 255.0;
-        NSColor::colorWithSRGBRed_green_blue_alpha(part(self.0), part(self.1), part(self.2), self.3)
-    }
-
-    fn hex(self) -> String {
-        format!("#{:02X}{:02X}{:02X}", self.0, self.1, self.2)
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Palette {
@@ -356,30 +334,6 @@ fn draw_mark(at: NSPoint, palette: &Palette) {
         path.setLineJoinStyle(NSLineJoinStyle::Round);
         stroke(&path, MARK, palette.third);
     }
-}
-
-fn rounded(frame: NSRect, corner: f64) -> Retained<NSBezierPath> {
-    NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(frame, corner, corner)
-}
-
-fn fill(frame: NSRect, corner: f64, colour: Colour) {
-    colour.shown().setFill();
-    rounded(frame, corner).fill();
-}
-
-fn stroke(path: &NSBezierPath, width: f64, colour: Colour) {
-    colour.shown().setStroke();
-    path.setLineWidth(width);
-    path.stroke();
-}
-
-fn inset(frame: NSRect, by: f64) -> NSRect {
-    rect(
-        frame.origin.x + by,
-        frame.origin.y + by,
-        frame.size.width - 2.0 * by,
-        frame.size.height - 2.0 * by,
-    )
 }
 
 #[cfg(test)]

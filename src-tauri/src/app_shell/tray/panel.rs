@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 use objc2::rc::Retained;
 use objc2_app_kit::{
     NSAccessibility as _, NSColor, NSEvent, NSPopUpMenuWindowLevel, NSScreen, NSView,
-    NSWindowCollectionBehavior, NSWindowOrderingMode, NSWorkspace,
+    NSWindowCollectionBehavior, NSWindowOrderingMode,
 };
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize, NSString};
 use tower_watch::Whereabouts;
@@ -43,6 +43,7 @@ use super::clock::Clock;
 use super::rows::{OfTask, Session, Shown};
 use super::words::Language;
 use crate::app_shell::asks_of_tasks::{Answer, Became, Words};
+use crate::app_shell::paint::wants_no_motion;
 use crate::app_shell::system_calls::macos::panel::{
     Key, KeyPanel, LooksAway, PartView, Scrolled, Timer, Touch, announce,
 };
@@ -200,10 +201,6 @@ fn lost_keyboard() {
     if !is_the_items {
         closes();
     }
-}
-
-fn wants_no_motion() -> bool {
-    NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
 }
 
 fn frame_passes() {
