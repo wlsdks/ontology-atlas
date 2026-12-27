@@ -235,6 +235,12 @@ impl PlantedHand {
         }
     }
 
+    /// As another planted helper would, whose answers it takes for its own.
+    #[cfg(test)]
+    pub(crate) fn answers(&self, what: &AskOf) -> Does {
+        (self.script)(what)
+    }
+
     pub(crate) fn dies(&self) {
         let mut state = locked(&self.state);
         state.is_alive = false;

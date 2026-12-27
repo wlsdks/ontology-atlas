@@ -53,7 +53,7 @@ fn a_program_that_is_not_atlas_gets_no_hello_and_no_answer() {
     let helper = helper(place.as_os_str());
     let (mut socket, _) = listener.accept().expect("it connects");
     // It may be gone already.
-    let _ = socket.write_all(b"{\"id\":1,\"ask\":\"permission\",\"app\":null}\n");
+    let _ = socket.write_all(b"{\"id\":1,\"ask\":\"permission\",\"app\":null,\"prompts\":false}\n");
     let mut told = Vec::new();
     let _ = socket.read_to_end(&mut told);
     assert!(told.is_empty(), "{}", String::from_utf8_lossy(&told));

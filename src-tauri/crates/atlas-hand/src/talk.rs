@@ -25,7 +25,7 @@ const LONGEST_LINE: u64 = 1024 * 1024;
 /// What the talk needs of the Mac.
 pub(crate) trait Apps {
     /// Without an app macOS asks the person, and puts the helper in its list.
-    fn permission(&mut self, app: Option<&BundleId>) -> Permission;
+    fn permission(&mut self, app: Option<&BundleId>, prompts: bool) -> Permission;
     fn look(&mut self, app: &AppCopy, requirement: &str) -> Result<(String, LookSeen), Why>;
     fn act(
         &mut self,
@@ -173,7 +173,7 @@ impl<Out: Write + Send + 'static> Talk<Out> {
     fn done(&self, apps: &mut impl Apps, id: u64, what: &AskOf) -> Option<ToldOf> {
         let refused = |why| ToldOf::Refused { why };
         let app = match what {
-            AskOf::Permission { app } => app.as_ref(),
+            AskOf::Permission { app, .. } => app.as_ref(),
             AskOf::Look { app, .. } | AskOf::Act { app, .. } => Some(app),
             AskOf::Stop {} | AskOf::CallBack { .. } => return None,
         };
@@ -182,8 +182,8 @@ impl<Out: Write + Send + 'static> Talk<Out> {
             return Some(refused(Why::Never));
         }
         let done = match what {
-            AskOf::Permission { app } => Ok(ToldOf::Permission {
-                is: apps.permission(app.as_ref().map(|app| &app.id)),
+            AskOf::Permission { app, prompts } => Ok(ToldOf::Permission {
+                is: apps.permission(app.as_ref().map(|app| &app.id), *prompts),
             }),
             AskOf::Look { app, requirement } => apps
                 .look(app, requirement)

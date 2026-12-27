@@ -42,7 +42,7 @@ pub fn to_crash(act: &str, folder: &Path) -> Option<ToCrash> {
         _ => return None,
     }
     let hand = PlantedHand::that(move |what| {
-        let is_the_act = matches!(what, AskOf::Stop {} | AskOf::Permission { app: None });
+        let is_the_act = matches!(what, AskOf::Stop {} | AskOf::Permission { app: None, .. });
         if let Some(place) = asked_of_the_hand.as_ref().filter(|_| is_the_act) {
             flip(place, true);
         }

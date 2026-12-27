@@ -10,7 +10,8 @@
  * (`scripts/packaging/check-shipped-program.mjs`).
  *
  * `stand-in/hand.json` in the home folder says what macOS would: `{"permission":"off","inFront":true}`.
- * It is read anew for each ask. Each line it hears goes to `stand-in/hand-heard.log` there.
+ * It is read anew for each ask. A `"permission":"ask first"` becomes "allowed" with the first ask that lets
+ * macOS prompt, and is "this_app_not" for one that does not. Each line it hears goes to `stand-in/hand-heard.log` there.
  */
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
@@ -30,6 +31,13 @@ export function standInHand({ say, settings, build, end = () => {}, later = setT
   let last = -1;
   let stoppedBelow = 0;
   let atWork = null;
+  let hasPrompted = false;
+  const permitted = (prompts = false) => {
+    const { permission = "allowed" } = settings();
+    if (permission !== "ask first") return permission;
+    hasPrompted ||= prompts;
+    return hasPrompted ? "allowed" : "this_app_not";
+  };
   const toldFront = new Map();
 
   say({ v: 1, hello: "atlas-hand", build });
@@ -64,9 +72,9 @@ export function standInHand({ say, settings, build, end = () => {}, later = setT
   };
 
   const act = ({ id, app: copy, requirement, act: wanted, while_in_front: whileInFront }, done) => {
-    const { permission = "allowed", inFront = false } = settings();
+    const { inFront = false } = settings();
     if (id < stoppedBelow) return done(refuse(id, "stopped"));
-    if (permission !== "allowed") return done(refuse(id, "permission_off"));
+    if (permitted() !== "allowed") return done(refuse(id, "permission_off"));
     if (!requirement) return done(refuse(id, "not_the_picked"));
     if (inFront && !whileInFront) return done(refuse(id, "in_front"));
     const app = appOf(copy);
@@ -100,8 +108,8 @@ export function standInHand({ say, settings, build, end = () => {}, later = setT
     };
     if (ask.ask === "act") act(ask, done);
     else {
-      if (ask.ask === "permission") say({ id: ask.id, told: "permission", is: settings().permission ?? "allowed" });
-      else if ((settings().permission ?? "allowed") !== "allowed") refuse(ask.id, "permission_off");
+      if (ask.ask === "permission") say({ id: ask.id, told: "permission", is: permitted(ask.prompts) });
+      else if (permitted() !== "allowed") refuse(ask.id, "permission_off");
       else if (!ask.requirement) refuse(ask.id, "not_the_picked");
       else {
         const look = lookOf(appOf(ask.app));
