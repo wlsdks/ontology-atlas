@@ -24,6 +24,8 @@ import { LIGHT } from '../screen/light-theme.fixture';
 /** A dark theme that is not the page's own. */
 const DARK: TerminalLook['theme'] = { name: 'test dark', colours: { ...LIGHT.colours, ground: '#24272b', foreground: '#dee2e7' } };
 
+const PLAIN: TerminalLook = { theme: DARK, fontFamily: 'Menlo', fontSize: 13, lineSpacing: 'normal', cursor: 'block', cursorBlinks: false, scrollback: 5000 };
+
 const CELL = { width: 8, height: 16 };
 let program: ReturnType<typeof scriptedLink>;
 let terminal: OpenTerminal;
@@ -146,13 +148,16 @@ describe('a keyboard that comes to the terminal by itself', () => {
 });
 
 describe('a change of look while a program runs', () => {
-  const before: TerminalLook = { theme: DARK, fontFamily: 'Menlo', fontSize: 13 };
+  const before = PLAIN;
   const rowHeight = () => parseFloat((document.querySelector('.xterm-rows > div') as HTMLElement).style.height);
 
   it.each<[string, Partial<TerminalLook>, 'same grid' | 'new grid']>([
     ['theme', { theme: LIGHT }, 'same grid'],
     ['font', { fontFamily: 'Monaco' }, 'same grid'],
     ['size', { fontSize: 18 }, 'new grid'],
+    ['line spacing', { lineSpacing: 'wide' }, 'new grid'],
+    ['cursor', { cursor: 'bar', cursorBlinks: true }, 'same grid'],
+    ['longer scrollback', { scrollback: 20_000 }, 'same grid'],
   ])('keeps the screen, the scroll place and a half-typed syllable through a new %s', async (_what, change, grid) => {
     give(before);
     const { container } = render(pane());
@@ -177,7 +182,7 @@ describe('a change of look while a program runs', () => {
     await waitFor(() => expect(terminal.library.options.fontFamily).toContain(after.fontFamily));
 
     const { options } = terminal.library;
-    expect(options).toMatchObject({ fontSize: after.fontSize, cursorBlink: false });
+    expect(options).toMatchObject({ fontSize: after.fontSize, cursorStyle: after.cursor, cursorBlink: after.cursorBlinks, scrollback: after.scrollback });
     expect(options.theme?.background).toBe(after.theme.colours.ground);
     expect(place.style.getPropertyValue('--terminal-ground')).toBe(after.theme.colours.ground);
     expect((container.firstElementChild as HTMLElement).style.backgroundColor).toBe(rgb(after.theme.colours.ground));
@@ -187,6 +192,19 @@ describe('a change of look while a program runs', () => {
     expect(program.heard.typed).toBe('');
     key(target, { key: 'x', code: 'KeyX', keyCode: 88 });
     await typed('하x');
+  });
+
+  it('keeps every line it holds when fewer are asked for, and gives the next terminal the fewer', async () => {
+    give(before);
+    render(pane());
+    await field();
+    await said('line\r\n'.repeat(3000));
+    const held = terminal.library.buffer.active.length;
+    give({ ...before, scrollback: 1000 });
+    expect(terminal.library.buffer.active.length).toBe(held);
+    const next = openTerminal(scriptedLink().link, looks);
+    expect(next.library.options.scrollback).toBe(1000);
+    next.close();
   });
 
   it('scrolls on from its place after rows of a new height that are as many as before', async () => {
@@ -549,12 +567,12 @@ describe('the clipboard', () => {
 
 describe('what a program asks', () => {
   it("answers with the theme's ground, by which Claude Code picks its light or dark look", async () => {
-    give({ theme: DARK, fontFamily: 'Menlo', fontSize: 13 });
+    give(PLAIN);
     render(pane());
     await field();
     await said('\x1b]11;?\x1b\\');
     await typed('\x1b]11;rgb:2424/2727/2b2b\x1b\\');
-    give({ theme: LIGHT, fontFamily: 'Menlo', fontSize: 13 });
+    give({ ...PLAIN, theme: LIGHT });
     await said('\x1b]11;?\x1b\\');
     await typed('\x1b]11;rgb:2424/2727/2b2b\x1b\\\x1b]11;rgb:f7f7/f5f5/f0f0\x1b\\');
   });

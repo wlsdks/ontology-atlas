@@ -65,6 +65,10 @@ routes: []
   rows and columns. Where a font is not on this computer the row says so and terminals use D2Coding. A value that cannot be
   read counts as its default, alone. A press that could not be saved says so under its row, and the old value stays. The
   pane's code comes with the terminal's library when it is first opened. It is listed where New task is.
+  **More**, folded each time the pane opens unless a search led into it, holds the line spacing, the cursor's shape and
+  blinking, and the scrollback (1,000, 5,000 or 20,000 lines). An open terminal is never cut shorter: fewer lines hold from
+  the next one, and the row says so. Where a font's letters fill the row already, *Tight* says that it changes nothing.
+  A program that asks for a cursor of its own keeps it.
 - **Search** sits at the head of the left list. Typing replaces the pane with results grouped
   by pane; ↑ ↓ move, Enter opens, Escape clears the query before it closes the sheet. A setting
   result opens its pane, scrolls to the row and focuses its control; a door result leaves in one

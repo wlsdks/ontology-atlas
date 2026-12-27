@@ -22,7 +22,6 @@ import { markScrolledBack } from '../screen/scrolled-back';
 import { onMovedAlone } from './moved-alone';
 import { typedInOrder } from './typed-in-order';
 
-const HISTORY_LINES = 5000;
 const SIZE_BEFORE_SHOWN = { cols: 100, rows: 30 };
 const HIDE_CURSOR = '\x1b[?25l';
 
@@ -101,7 +100,7 @@ function newLibraryTerminal(look: TerminalLook): Terminal {
   const terminal = new Terminal({
     allowProposedApi: true,
     ...SIZE_BEFORE_SHOWN,
-    scrollback: HISTORY_LINES,
+    scrollback: look.scrollback,
     ...libraryOptions(look, look.fontSize, false),
     overviewRuler: { width: 8 },
     // A program that picks its own dark grey stays readable on our ground.
@@ -204,7 +203,9 @@ export function openTerminal(link: TerminalLink, looks: LookSource = keptLook): 
   }
 
   function dress() {
-    terminal.options = libraryOptions({ ...look, fontFamily }, fontSize, isFinding);
+    // Fewer lines would cut what this terminal already holds, so it only ever keeps more.
+    const scrollback = Math.max(look.scrollback, terminal.options.scrollback ?? 0);
+    terminal.options = { ...libraryOptions({ ...look, fontFamily }, fontSize, isFinding), scrollback };
     holder.style.setProperty('--terminal-ground', look.theme.colours.ground);
     holder.style.setProperty('--terminal-foreground', look.theme.colours.foreground);
   }

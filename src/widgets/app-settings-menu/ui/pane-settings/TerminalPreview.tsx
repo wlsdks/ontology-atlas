@@ -1,7 +1,9 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { openTerminal, TerminalPane, type OpenTerminal } from '@/features/terminal';
+import { terminalCursor, terminalCursorBlinks, type CursorShape } from '@/shared/lib/preferences/terminal-preferences';
+import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import type { TerminalLink } from '@/shared/lib/terminal-host/terminal-link';
 
 const inColour = (code: string) => (text: string) => `\x1b[${code}m${text}\x1b[0m`;
@@ -9,7 +11,9 @@ const [bold, red, green, yellow, blue, cyan, grey] = ['1', '31', '32', '33', '34
 type Paint = ReturnType<typeof inColour>;
 const HIDE_CURSOR = '\x1b[?25l';
 /** The library draws its own cursor only once the terminal had the keyboard, which this one never gets. */
-const CURSOR = '\x1b[7m \x1b[0m';
+const CURSOR: Readonly<Record<CursorShape, string>> = { block: '\x1b[7m \x1b[0m', bar: '▏', underline: '\x1b[4m \x1b[0m' };
+/** The library's own beat. */
+const BLINK_MS = 600;
 
 /** An agent's answer, the lines it changed and a test run: what a terminal here holds most of the day. */
 function useSampleText(): string {
@@ -41,43 +45,69 @@ function useSampleText(): string {
       '',
       `      Tests  ${red('1 failed')} ${grey('|')} ${green('2 passed')} ${grey('(3)')}`,
       '',
-      prompt + CURSOR,
+      `${prompt} `,
     ].join('\r\n');
   }, [t]);
 }
 
-/** A terminal no program runs in: it says `text` once and takes nothing. */
-const textLink = (text: string): TerminalLink => ({
-  write: () => Promise.resolve(),
-  resize: () => undefined,
-  drawn: () => undefined,
-  listen(onSize, onBytes) {
-    onSize(80, 30);
-    onBytes(new TextEncoder().encode(text));
-    return () => undefined;
-  },
-});
+/** A terminal no program runs in: it says `text` and a cursor after it, and takes nothing. */
+function textLink(text: string): TerminalLink & { readonly drawCursor: (cursor: string) => void } {
+  let say: (words: string) => void = () => undefined;
+  return {
+    write: () => Promise.resolve(),
+    resize: () => undefined,
+    drawn: () => undefined,
+    listen(onSize, onBytes) {
+      say = (words) => onBytes(new TextEncoder().encode(words));
+      onSize(80, 30);
+      say(text);
+      return () => undefined;
+    },
+    // Over the cell the text ends with, wherever a new width has put it.
+    drawCursor: (cursor) => say(`\b${cursor}`),
+  };
+}
+
+type Opened = { readonly terminal: OpenTerminal; readonly drawCursor: (cursor: string) => void };
 
 /** Open for as long as something draws it. */
 function shownText(text: string) {
-  let opened: OpenTerminal | null = null;
+  let opened: Opened | null = null;
   return {
     read: () => opened,
     subscribe: () => {
-      const now = openTerminal(textLink(text));
-      opened = now;
+      const link = textLink(text);
+      const terminal = openTerminal(link);
+      opened = { terminal, drawCursor: link.drawCursor };
       return () => {
-        now.close();
+        terminal.close();
         opened = null;
       };
     },
   };
 }
 
+function useCursorIn(opened: Opened | null): void {
+  const [shape, blinks] = [terminalCursor.use(), terminalCursorBlinks.use()];
+  useEffect(() => {
+    if (!opened) return undefined;
+    let isLit = true;
+    let stop: CancelDelay = () => undefined;
+    const draw = () => {
+      opened.drawCursor(isLit ? CURSOR[shape] : ' ');
+      isLit = !isLit;
+      if (blinks) stop = pollAgain(draw, BLINK_MS);
+    };
+    draw();
+    return () => stop();
+  }, [opened, shape, blinks]);
+}
+
 function Shown({ text, name }: { text: string; name: string }) {
   const [shown] = useState(() => shownText(text));
-  const terminal = useSyncExternalStore(shown.subscribe, shown.read);
-  return terminal ? <TerminalPane terminal={terminal} name={name} onLeave={() => undefined} /> : null;
+  const opened = useSyncExternalStore(shown.subscribe, shown.read);
+  useCursorIn(opened);
+  return opened ? <TerminalPane terminal={opened.terminal} name={name} onLeave={() => undefined} /> : null;
 }
 
 /** The terminal itself over fixed words, in the look every terminal has now. Nothing in it can be pressed or typed. */

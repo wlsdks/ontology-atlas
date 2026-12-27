@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -7,7 +7,6 @@ import { cn } from '@/shared/lib/cn';
 import { useRovingRadioGroup } from '@/shared/lib/keyboard/use-roving-radio-group';
 import {
   FONT_NAMES,
-  keepTerminalChoice,
   TERMINAL_FONTS,
   TERMINAL_TEXT_SIZES,
   TERMINAL_THEMES,
@@ -18,26 +17,15 @@ import {
   type TerminalFont,
   type TerminalThemeName,
 } from '@/shared/lib/preferences/terminal-preferences';
-import { useSettingChanged } from '@/shared/lib/settings/setting-preference';
 import type { SettingId } from '@/shared/lib/settings/settings-entry';
 import { NumberStepper } from '@/shared/ui/fields/number-stepper';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
-import { SettingChangedMark, SettingResetButton } from '@/shared/ui/settings/setting-change';
+import { SettingChangedMark } from '@/shared/ui/settings/setting-change';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { TERMINAL_CATALOG } from '../../model/catalog/terminal';
+import { LABEL, preferenceOf, Row, useTerminalChoices } from '../pane-settings/terminal-choice';
+import { MORE_SETTINGS, TerminalMore } from '../pane-settings/TerminalMore';
 import { TerminalPreview } from '../pane-settings/TerminalPreview';
-
-const LABEL = 'text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]';
-
-/** A preference as this pane writes it. */
-interface Choice<V> {
-  readonly fallback: V;
-  read(): V;
-  write(value: V): void;
-}
-
-const preferenceOf = (id: SettingId) => TERMINAL_CATALOG.find((entry) => entry.id === id)?.preference;
 
 /** Each font's name in its own letters; the wider two stand a step smaller beside D2Coding. */
 const FONT_LABEL: Readonly<Record<TerminalFont, string>> = {
@@ -47,17 +35,15 @@ const FONT_LABEL: Readonly<Record<TerminalFont, string>> = {
 };
 
 /** How every terminal looks and what selecting does, beside a terminal that shows it. The menu hands in its own head, so that this file asks for none of the menu's code. */
-export default function TerminalSettingsPane({ head }: { head: ReactNode }) {
+export default function TerminalSettingsPane({ head, landsOn }: { head: ReactNode; landsOn: SettingId | null }) {
   const t = useTranslations('settingsGathered.terminal');
   const gathered = useTranslations('settingsGathered');
   const look = useTranslations('settingsGathered.terminal.look');
-  const [notKept, setNotKept] = useState<SettingId | null>(null);
   const [theme, font, size, copies] = [terminalTheme.use(), terminalFont.use(), terminalTextSize.use(), terminalCopyOnSelect.use()];
+  const choices = useTerminalChoices();
+  const { keep, reset, refusal } = choices;
   const { colours } = themeNamed(theme);
 
-  const keep = <V,>(id: SettingId, preference: Choice<V>, value: V) => setNotKept(keepTerminalChoice(preference, value) ? null : id);
-  const reset = <V,>(id: SettingId, preference: Choice<V>, label: string) => <Reset settingId={id} label={label} onReset={() => keep(id, preference, preference.fallback)} />;
-  const refusal = (id: SettingId) => (notKept === id ? <p role="alert" className="mt-1.5 text-body text-[color:var(--color-text-primary)]">{gathered('kept.notSaved')}</p> : null);
 
   return (
     <div data-testid="terminal-settings" className="flex min-h-0 min-w-0 flex-1">
@@ -105,6 +91,7 @@ export default function TerminalSettingsPane({ head }: { head: ReactNode }) {
             />
           </Row>
         </div>
+        <TerminalMore choices={choices} font={font} size={size} isOpenAtFirst={MORE_SETTINGS.some((id) => id === landsOn)} />
       </div>
       <div data-testid="terminal-stage" className="flex min-w-0 flex-1 flex-col" style={{ backgroundColor: colours.ground }}>
         {/* The band ends 2px early, because the terminal's own padding is that much more than the drawing's. */}
@@ -113,11 +100,6 @@ export default function TerminalSettingsPane({ head }: { head: ReactNode }) {
       </div>
     </div>
   );
-}
-
-function Reset({ settingId, label, onReset }: { settingId: SettingId; label: string; onReset: () => void }) {
-  const preference = preferenceOf(settingId);
-  return <SettingResetButton settingId={settingId} label={label} preference={preference && { ...preference, reset: onReset }} />;
 }
 
 /** A label over a control as wide as the column. */
@@ -130,26 +112,6 @@ function Group({ settingId, label, reset, children }: { settingId: SettingId; la
         <span className="-mr-1.5 ml-auto flex">{reset}</span>
       </div>
       {children}
-    </div>
-  );
-}
-
-/** A label beside its control. The column has no room for the word there, so a changed value is a dot. */
-function Row({ settingId, label, note, reset, refusal, children }: { settingId: SettingId; label: string; note?: string; reset: ReactNode; refusal: ReactNode; children: ReactNode }) {
-  const sheet = useTranslations('settingsSheet');
-  const isChanged = useSettingChanged(preferenceOf(settingId));
-  return (
-    <div data-setting-id={settingId}>
-      <div className={cn('flex items-center gap-2', note ? 'min-h-13 py-1' : 'min-h-10')}>
-        <div className="min-w-0 flex-1">
-          <span className={LABEL}>{label}</span>
-          {isChanged ? <span data-setting-changed role="img" aria-label={sheet('changed')} className="ml-1.5 inline-block size-1.5 rounded-full bg-[color:var(--color-text-secondary)] align-middle" /> : null}
-          {note ? <span className="block text-body text-[color:var(--color-text-tertiary)]">{note}</span> : null}
-        </div>
-        {reset}
-        {children}
-      </div>
-      {refusal}
     </div>
   );
 }

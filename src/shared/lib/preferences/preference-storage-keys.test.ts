@@ -46,7 +46,16 @@ import {
   writeHexRelief,
   writeMapView,
 } from "./map-view-preferences";
-import { terminalCopyOnSelect, terminalFont, terminalTextSize, terminalTheme } from "./terminal-preferences";
+import {
+  terminalCopyOnSelect,
+  terminalCursor,
+  terminalCursorBlinks,
+  terminalFont,
+  terminalLineSpacing,
+  terminalScrollback,
+  terminalTextSize,
+  terminalTheme,
+} from "./terminal-preferences";
 import { walkedPathPreference } from "./walked-path-preference";
 
 interface StoredPreference {
@@ -275,6 +284,46 @@ const storedPreferences: StoredPreference[] = [
     read: readHook(terminalCopyOnSelect.use),
     write: () => terminalCopyOnSelect.write(true),
     writtenRaw: "on",
+  },
+  {
+    name: "terminal line spacing",
+    key: "ontology-atlas:terminal-line-spacing:v1",
+    defaultValue: "normal",
+    savedRaw: "tight",
+    savedValue: "tight",
+    read: readHook(terminalLineSpacing.use),
+    write: () => terminalLineSpacing.write("wide"),
+    writtenRaw: "wide",
+  },
+  {
+    name: "terminal cursor",
+    key: "ontology-atlas:terminal-cursor:v1",
+    defaultValue: "block",
+    savedRaw: "bar",
+    savedValue: "bar",
+    read: readHook(terminalCursor.use),
+    write: () => terminalCursor.write("underline"),
+    writtenRaw: "underline",
+  },
+  {
+    name: "terminal cursor blinking",
+    key: "ontology-atlas:terminal-cursor-blinks:v1",
+    defaultValue: false,
+    savedRaw: "on",
+    savedValue: true,
+    read: readHook(terminalCursorBlinks.use),
+    write: () => terminalCursorBlinks.write(true),
+    writtenRaw: "on",
+  },
+  {
+    name: "terminal scrollback",
+    key: "ontology-atlas:terminal-scrollback:v1",
+    defaultValue: 5000,
+    savedRaw: "20000",
+    savedValue: 20_000,
+    read: readHook(terminalScrollback.use),
+    write: () => terminalScrollback.write(1000),
+    writtenRaw: "1000",
   },
   {
     name: "library index segment",

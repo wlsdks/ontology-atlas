@@ -7,9 +7,9 @@ use std::time::Duration;
 use hand_rules::names::BundleId;
 use hand_rules::wire::{AskOf, ToldOf};
 
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 mod lines;
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 pub(crate) mod seat;
 #[cfg(target_os = "macos")]
 pub(crate) mod stand_in;
