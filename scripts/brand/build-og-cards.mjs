@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * Bakes the 1200x630 link-preview card per locale into `public/og/<locale>.png`, and the English
- * card into `public/og-image.png`. The picture is the Overview's example map, the app's own with its
- * marked features (`public/gateway/store-map.<locale>.webp`, English where no capture exists in that
- * language), set into the card's lower right; headline and fact line come from
+ * card into `public/og-image.png`. The picture is the report on the Overview's first screen, the
+ * app's own (`public/gateway/work-left-out.<locale>.webp`, English where no capture exists in that
+ * language), set into the card's lower right and running past its edge as the report does; headline and fact line come from
  * `messages/<locale>/download.json`. Moru's face and the centred headline stay inside the middle
  * 630x630 square that some apps crop a link card to. Japanese and Chinese use the operating
  * system's CJK faces (`app/styles/lang-cjk.css`), so run it on macOS.
@@ -32,13 +32,13 @@ const INK = {
   primary: '#f3f2ee',
   secondary: '#d2d0c9',
   tertiary: '#a4a29b',
-  borderSoft: 'rgba(255, 255, 255, 0.06)',
+  borderStrong: 'rgba(255, 255, 255, 0.14)',
 };
 
 /** The headline's tallest block: the two one-line rows the card was laid out for at 68px. */
 const HEADLINE_MAX_PX = 170;
-/** The example map's place: its top left, the width it is drawn at, and its corner (`--radius-panel`). */
-const WINDOW = { x: 548, y: 352, width: 760, radius: 12 };
+/** The report's place: its top left, the width it is drawn at, and its corner (`--radius-panel` at that scale). */
+const WINDOW = { x: 548, y: 352, width: 580, radius: 18 };
 /** Locales with their own capture (`GATEWAY_SCREEN_LOCALES`); the others show the English one. */
 const WINDOW_LOCALES = ['en', 'ko'];
 
@@ -83,7 +83,7 @@ async function compassDataUrl() {
 
 async function windowDataUrl(locale) {
   const shot = WINDOW_LOCALES.includes(locale) ? locale : 'en';
-  const scaled = await sharp(join(ROOT, 'public/gateway', `store-map.${shot}.webp`)).resize({ width: WINDOW.width }).png().toBuffer();
+  const scaled = await sharp(join(ROOT, 'public/gateway', `work-left-out.${shot}.webp`)).resize({ width: WINDOW.width }).png().toBuffer();
   return dataUrl(scaled, 'image/png');
 }
 
@@ -95,7 +95,7 @@ function cardHtml({ locale, copy, fontUrl, moru, compass, window }) {
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { width: ${WIDTH}px; height: ${HEIGHT}px; overflow: hidden; }
 body { position: relative; font-family: ${stack}; color: ${INK.primary}; -webkit-font-smoothing: antialiased; background: ${INK.canvas}; }
-.window { position: absolute; left: ${WINDOW.x}px; top: ${WINDOW.y}px; width: ${WINDOW.width}px; border: 1px solid ${INK.borderSoft}; border-radius: ${WINDOW.radius}px; }
+.window { position: absolute; left: ${WINDOW.x}px; top: ${WINDOW.y}px; width: ${WINDOW.width}px; border: 1px solid ${INK.borderStrong}; border-bottom: 0; border-radius: ${WINDOW.radius}px ${WINDOW.radius}px 0 0; }
 .moru { position: absolute; left: ${MORU.x}px; top: ${MORU.y}px; width: ${moru.width}px; height: ${moru.height}px; image-rendering: pixelated; }
 .copy { position: absolute; left: 64px; right: 64px; top: 44px; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .brand { display: flex; align-items: center; gap: 12px; font-weight: 650; font-size: 28px; letter-spacing: -0.01em; color: ${INK.secondary}; }
