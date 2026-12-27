@@ -102,15 +102,15 @@ impl Phrase {
             ],
             Self::ConfirmAll => [
                 "Press all five “OK”, then Allow at the bottom left",
-                "확인 다섯 개를 모두 누르고, 왼쪽 아래 허용",
+                "확인 다섯 개와 왼쪽 아래 허용을 누르세요",
                 "5つの「OK」をすべて押し、左下の許可を押します",
                 "点按全部五个“好”，再点按左下角的允许",
             ],
             Self::ThenAllow => [
-                "Allow lights up after all five, and only Allow finishes it",
-                "다섯 개를 다 눌러야 허용이 켜지고, 허용까지 눌러야 끝나요",
-                "5つ押すと許可が有効になり、許可で完了します",
-                "五个都点按后才能点按允许，点按允许后才算完成",
+                "Allow can be pressed only after all five",
+                "다섯 개를 다 눌러야 허용을 누를 수 있어요",
+                "5つすべて押すまで、許可は押せません",
+                "五个都点按后才能点按允许",
             ],
             Self::WhySoMuch => [
                 "Why does it ask so much?",

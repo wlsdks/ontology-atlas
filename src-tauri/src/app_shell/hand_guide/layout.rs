@@ -210,7 +210,7 @@ fn only_chosen_apps(setting: &Setting<'_>) -> Layout {
     guide.press(Tile::AppIcon, Phrase::PickIt, None);
     let note = Some(Phrase::ChosenAreAllowed);
     guide.press(Tile::Glyph(Glyph::Shield), Phrase::Override, note);
-    guide.press(Tile::Glyph(Glyph::Lock), Phrase::Password, None);
+    guide.press(Tile::Glyph(Glyph::Lock), Phrase::ConfirmAll, None);
     guide.divides();
     guide.button(Phrase::UseChosenApps, Press::UseChosenApps);
     guide.ends()
