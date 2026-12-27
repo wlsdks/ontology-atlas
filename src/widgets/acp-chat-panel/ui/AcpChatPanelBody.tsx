@@ -717,7 +717,7 @@ export function AcpChatPanelBody({
   const canType = (folderTalk !== null && events.length === 0 && status === 'error') || status === 'ready' || status === 'thinking' || status === 'idle' || status === 'starting' || asksOwnSignIn || (talk !== null && status === 'error');
   const canSend = status === 'ready';
 
-  const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, waitsForPerson: waitsForPerson || waitsInTerminal, status, limitMs: turnSilenceLimitMs });
+  const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, waitsForPerson: waitsForPerson || waitsInTerminal || macHand.isHeld, status, limitMs: turnSilenceLimitMs });
 
   const stoppedTurn = stoppedTurnOf({ busy, events, lastUserEventIndex, cancelledWaitTurnId });
   // The tail's box stays under a turn this panel watched run; a reopened conversation has it only for its thoughts.

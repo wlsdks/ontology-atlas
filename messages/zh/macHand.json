@@ -29,7 +29,7 @@
     },
     "missing": {
       "title": "macOS 尚未允许 {app}",
-      "detail": "如果出现 macOS 窗口，请在其中允许。如果没有出现，请在系统设置中打开 Atlas Hand 的详细信息，然后打开“控制整台Mac和所有App”。打开一次后，macOS 就不会再询问。"
+      "detail": "如果出现 macOS 窗口，请在其中允许。如果没有出现，请在系统设置中打开 Atlas Hand 的详细信息，然后打开“控制整台 Mac 和所有 App”。打开一次后，macOS 就不会再询问。"
     },
     "keepOff": "即使列表中有 Ontology Atlas，也请保持关闭。打开后，Atlas 终端里的所有命令都能点按其他应用。",
     "ask": "打开系统设置"

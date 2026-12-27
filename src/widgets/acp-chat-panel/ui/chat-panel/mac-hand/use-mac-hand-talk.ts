@@ -152,6 +152,8 @@ export function useMacHandTalk({ canHave, sessionId, events, busy, status, resti
     // The card stands in its place while it asks.
     work: ask === null ? work : null,
     isListAddedTo: here?.isListAddedTo === true,
+    /** The work waits for the person: for macOS's permission, or until they leave the app. */
+    isHeld: work !== null && work.waits !== 'nothing',
     steps,
     records,
     toldCalls,
