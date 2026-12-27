@@ -234,6 +234,7 @@ export function AcpChatPanelBody({
   } = useTurnCapture({
     runtimeId,
     vaultRoot,
+    fixId,
     sessionEnabled,
     putAway,
     requestScopeKey,

@@ -3,6 +3,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { inTalk, newClaude, openPanel, resetPanel, waitFor, working } from '@/tests/helpers/panel-over-talk';
+import { rememberTool, rememberedTool } from '@/features/acp-session';
 
 vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => ({ useIsScreenOnShow: () => () => true }));
 afterEach(resetPanel);
@@ -55,4 +56,19 @@ it('tells a person whose screen has rules of its own to choose Claude Code', asy
   expect(await screen.findByTestId('acp-chat-error')).toHaveTextContent('talk.notBegun.needs-claude-code');
   expect(codex.talk.did.opened).toEqual([]);
   expect(screen.getByRole('textbox', { name: 'composerLabel' })).toHaveValue('What does it say?');
+});
+
+it('keeps the program of the conversation a message was sent in as the one of the folder, whoever opened it', async () => {
+  rememberTool('/vault', 'claude-acp');
+  await openPanel({ ...CODEX, vaultRoot: '/vault' } as never, newClaude());
+  expect(rememberedTool('/vault'), 'a look at it is no use of it').toBe('claude-acp');
+  fireEvent.change(screen.getByRole('textbox', { name: 'composerLabel' }), { target: { value: 'Tidy the notes.' } });
+  fireEvent.click(screen.getByTestId('acp-chat-send'));
+  await waitFor(() => expect(rememberedTool('/vault')).toBe('codex-acp'));
+});
+
+it('leaves the program of the folder as it was for a message in the conversation of a fix', async () => {
+  rememberTool('/vault', 'codex-acp');
+  await working('Mend it.', { fixId: 'fix-1' });
+  expect(rememberedTool('/vault')).toBe('codex-acp');
 });

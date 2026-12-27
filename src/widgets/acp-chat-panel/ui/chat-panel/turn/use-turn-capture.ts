@@ -1,6 +1,6 @@
 import { useCallback, useRef, type RefObject } from 'react';
 
-import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
+import { rememberTool, type AcpEvent, type AcpTurnCompletion, type AcpTurnStart } from '@/features/acp-session';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
@@ -12,6 +12,8 @@ import type { MeaningTransitionContext, OpeningRequest } from '../chat-panel-pro
 interface TurnCaptureOptions {
   runtimeId: string;
   vaultRoot: string | null;
+  /** The conversation of a fix stands beside those of the folder, and says nothing of which was last. */
+  fixId: string | null;
   sessionEnabled: boolean;
   putAway: boolean;
   requestScopeKey?: string;
@@ -28,6 +30,7 @@ interface TurnCaptureOptions {
 export function useTurnCapture({
   runtimeId,
   vaultRoot,
+  fixId,
   sessionEnabled,
   putAway,
   requestScopeKey,
@@ -57,6 +60,7 @@ export function useTurnCapture({
   const sayNotSent = useSayNotSent();
   const live = useLatestRef({ putAway, sayNotSent });
   const captureTurnStart = useCallback((turn: AcpTurnStart) => {
+    if (fixId === null) rememberTool(vaultRoot, runtimeId);
     const named = openingRequest?.text === turn.text ? openingLedger.nameOf(openingRequest) : turn.text;
     const runCompletion = runTurnStartRef?.current?.(turn) ?? null;
     const completion = onTurnStarted?.(turn) ?? null;
@@ -68,7 +72,7 @@ export function useTurnCapture({
       result.events.forEach(emitTerminalTool);
       await Promise.all([completion?.(result), runCompletion?.(result)]);
     };
-  }, [onTurnStarted, openingRequest, openingScopeMismatch, onOpeningRequestSent, emitTerminalTool, runTurnStartRef, live]);
+  }, [fixId, vaultRoot, runtimeId, onTurnStarted, openingRequest, openingScopeMismatch, onOpeningRequestSent, emitTerminalTool, runTurnStartRef, live]);
   return {
     meaningTransitions,
     captureWorkReceipt,
