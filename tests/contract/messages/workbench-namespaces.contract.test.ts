@@ -33,7 +33,7 @@ const NAMED_ELSEWHERE = {
   // The changed list names values by the keys each entry's value names give; every value shares its default's namespace.
   'src/widgets/app-settings-menu/ui/settings-changed-list.tsx': SETTINGS_CATALOG.flatMap((entry) => {
     const name = entry.preference?.value ? entry.valueName?.(entry.preference.value.fallback) : null;
-    return name ? [name.key] : [];
+    return name && 'key' in name ? [name.key] : [];
   }),
 } satisfies Record<string, readonly string[]>;
 

@@ -123,7 +123,7 @@ export function StartBox({ box, project, nowMs, choice = null, word, presses, un
   const isNameAtFault = refusal?.is === 'nameTaken' || refusal?.is === 'nameInvalid';
   const notKept = keepSays === null ? null : keepSays === 'notKept' ? kept('notSaved') : wordsOf(keepSays);
   const cannotRead = !would ? null : would.settingsFile !== 'read' ? kept('unreadable') : unreadableIn(would).length > 0 ? kept('valueUnreadable') : null;
-  const ofKept = would?.baseGone ? setting('baseGone', would.baseGone) : cannotRead;
+  const ofKept = would?.baseGone ? setting('baseGone', { ...would.baseGone }) : cannotRead;
   const says = unusable ?? (refusal ? wordsOf(refusal) : null) ?? notKept ?? (hasPastedPicture ? t('picture') : null) ?? ofKept;
   return (
     <div data-testid="work-box" className="w-full max-w-170">
