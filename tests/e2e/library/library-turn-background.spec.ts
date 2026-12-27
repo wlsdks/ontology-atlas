@@ -252,7 +252,7 @@ for (const locale of ["en", "ko"]) {
       await setTextSize(page, size);
       await startWritingTurn(page, { locale });
       // At this width the conversation would cover the list of pages, so it opens on the person's press.
-      await page.getByTestId("library-open-conversation").click();
+      await page.getByTestId("moru").click();
       await expect(page.getByTestId("acp-turn-tail")).toBeVisible();
       await waitForAnimationsDone(page.getByTestId("library-agent-dock"));
       const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;

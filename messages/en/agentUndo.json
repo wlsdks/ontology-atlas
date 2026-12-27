@@ -12,6 +12,7 @@
   "collapse": "Collapse",
   "earlier": "{count, plural, one {# file} other {# files}} changed by earlier requests",
   "allUndone": "All undone",
+  "earlierAllUndone": "Earlier requests' changes are all undone",
   "savedCount": "{count, plural, one {# file saved} other {# files saved}}",
   "reopen": "Undo…",
   "showFiles": "Show files",

@@ -36,7 +36,7 @@ test('asking for a new answer moves nothing on the page', async ({ page }) => {
   await expect(band(page)).toHaveAttribute('data-state', 'writing');
   expect((await band(page).boundingBox())!.height).toBe(height);
   expect(await topOf(page, 'Facts')).toBe(facts);
-  await expect(page.getByTestId('library-open-conversation')).toBeVisible();
+  await expect(page.getByTestId('moru')).toBeVisible();
 });
 
 test('an answer that arrives while the person reads further down leaves the text where it is', async ({ page }) => {

@@ -103,7 +103,7 @@ async function goToMap(page: Page) {
 async function openLibraryChat(page: Page) {
   await page.getByTestId('app-nav-rail-item-library').click();
   await expect(page).toHaveURL(/\/library\//);
-  await page.getByTestId('library-open-conversation').click();
+  await page.getByTestId('moru').click();
 }
 
 test('the chat of another screen waits for an answer still being written, and starts by itself after it', async ({ page }) => {

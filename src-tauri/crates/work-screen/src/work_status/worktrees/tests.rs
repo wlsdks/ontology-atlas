@@ -7,8 +7,6 @@ use atlas_contract::{Budget, Halt};
 
 #[cfg(unix)]
 use crate::test_git::PlantedPipe;
-use agents_at_work::running::HostedAgent;
-use machine_calls::process_key::ProcessKey;
 
 use super::Unread;
 use super::remote::host_and_slug;
@@ -109,7 +107,7 @@ impl Repo {
     }
 
     fn rows(&self) -> Vec<WorktreeRow> {
-        read_repository(&self.main, &[], &Agents::default(), &unhurried())
+        read_repository(&self.main, &Agents::default(), &unhurried())
             .expect("repository reads")
             .rows
     }
@@ -547,8 +545,8 @@ fn every_worktree_the_listing_reports_has_a_row() {
     );
 
     let started = std::time::Instant::now();
-    let read = read_repository(&repo.main, &[], &Agents::default(), &unhurried())
-        .expect("repository reads");
+    let read =
+        read_repository(&repo.main, &Agents::default(), &unhurried()).expect("repository reads");
     let elapsed = started.elapsed();
     assert_eq!(read.rows.len(), expected);
     for index in 0..12 {
@@ -568,27 +566,22 @@ fn a_command_is_credited_to_the_agent_session_above_it() {
         folder: folder.map(PathBuf::from),
         name: String::new(),
     };
-    let credited = credit_to_agents(
-        &table_of([
-            fact(1, 0, None, Some("/")),
-            fact(2, 1, None, None),
-            fact(10, 2, Some(AgentTool::Codex), Some("/repo")),
-            fact(11, 10, None, Some("/repo/wt/a")),
-            fact(12, 11, None, Some("/repo/wt/a/src")),
-            fact(13, 11, None, Some("/repo/wt/a")),
-            fact(20, 1, None, Some("/repo/wt/b")),
-            fact(30, 99, None, Some("/repo/wt/c")),
-            fact(40, 2, Some(AgentTool::ClaudeCode), None),
-            fact(41, 40, Some(AgentTool::ClaudeCode), Some("/repo/wt/d")),
-            fact(50, 1, None, None),
-            fact(51, 50, Some(AgentTool::ClaudeCode), Some("/repo/wt/e")),
-            // The Codex app's server: launched by the system, idle in the repository root.
-            fact(60, 1, Some(AgentTool::Codex), Some("/repo")),
-            fact(61, 60, Some(AgentTool::Codex), Some("/repo")),
-            fact(62, 61, None, Some("/repo/wt/f")),
-        ]),
-        &[50],
-    );
+    let credited = credit_to_agents(&table_of([
+        fact(1, 0, None, Some("/")),
+        fact(2, 1, None, None),
+        fact(10, 2, Some(AgentTool::Codex), Some("/repo")),
+        fact(11, 10, None, Some("/repo/wt/a")),
+        fact(12, 11, None, Some("/repo/wt/a/src")),
+        fact(13, 11, None, Some("/repo/wt/a")),
+        fact(20, 1, None, Some("/repo/wt/b")),
+        fact(30, 99, None, Some("/repo/wt/c")),
+        fact(40, 2, Some(AgentTool::ClaudeCode), None),
+        fact(41, 40, Some(AgentTool::ClaudeCode), Some("/repo/wt/d")),
+        // The Codex app's server: launched by the system, idle in the repository root.
+        fact(60, 1, Some(AgentTool::Codex), Some("/repo")),
+        fact(61, 60, Some(AgentTool::Codex), Some("/repo")),
+        fact(62, 61, None, Some("/repo/wt/f")),
+    ]));
     let seen: Vec<(u32, &str)> = credited
         .iter()
         .map(|p| (p.pid, p.folder.to_str().unwrap()))
@@ -628,7 +621,6 @@ fn an_agent_program_belongs_to_the_deepest_worktree_holding_its_folder() {
     };
     let read = read_repository(
         &repo.main,
-        &[],
         &at_work(vec![
             process(7, &inner),
             process(8, &repo.main),
@@ -670,8 +662,8 @@ fn a_command_in_a_worktree_does_not_say_its_agent_stands_there() {
         process(30, 2, claude, &inner),
         process(31, 30, None, &task),
     ]);
-    let at_work = at_work(credit_to_agents(&table, &[]));
-    let read = read_repository(&repo.main, &[], &at_work, &unhurried()).expect("repository reads");
+    let at_work = at_work(credit_to_agents(&table));
+    let read = read_repository(&repo.main, &at_work, &unhurried()).expect("repository reads");
     let standing = |row: &WorktreeRow| {
         let agents = row.agent_processes.iter();
         agents
@@ -711,13 +703,8 @@ fn a_running_program_named_codex_is_found_in_its_worktree() {
     let Known::Yes(table) = table else {
         panic!("this computer tells its processes");
     };
-    let read = read_repository(
-        &repo.main,
-        &[],
-        &at_work(credit_to_agents(&table, &[])),
-        &unhurried(),
-    )
-    .expect("repository reads");
+    let read = read_repository(&repo.main, &at_work(credit_to_agents(&table)), &unhurried())
+        .expect("repository reads");
     let codex_row = row(&read.rows, "feat/codex-held");
     assert!(
         codex_row
@@ -753,7 +740,7 @@ fn an_agent_that_left_is_told_once_in_each_worktree_it_worked_in() {
             left(nested, 10),
         ],
     };
-    let read = read_repository(&repo.main, &[], &outside, &unhurried()).expect("repository reads");
+    let read = read_repository(&repo.main, &outside, &unhurried()).expect("repository reads");
     let told = |row: &WorktreeRow| serde_json::to_value(row).unwrap()["leftAgents"].clone();
     let one = |last_here_ms| {
         serde_json::json!([{
@@ -803,7 +790,6 @@ fn work_in_a_removed_nested_worktree_never_falls_to_the_main_checkout() {
     fs::remove_dir_all(&gone).unwrap();
     let read = read_repository(
         &repo.main,
-        &[],
         &at_work(vec![AgentProcess {
             pid: 5,
             tool: AgentTool::Codex,
@@ -823,8 +809,7 @@ fn a_repository_git_refuses_is_not_called_a_folder_without_one() {
     let repo = Repo::new("refused");
     let plain = repo.dir.join("plain");
     fs::create_dir_all(&plain).unwrap();
-    let status =
-        |folder: &Path| read_repository(folder, &[], &Agents::default(), &unhurried()).err();
+    let status = |folder: &Path| read_repository(folder, &Agents::default(), &unhurried()).err();
     assert_eq!(status(&repo.main), None);
     assert_eq!(status(&plain), Some(Halt::Refused(Unread::NotRepository)));
     let inner = repo.main.join("inner");
@@ -836,7 +821,7 @@ fn a_repository_git_refuses_is_not_called_a_folder_without_one() {
 
 #[cfg(unix)]
 fn read_within(repo: &Repo, limit: Duration) -> RepositoryRead {
-    read_repository(&repo.main, &[], &Agents::default(), &Budget::of(limit))
+    read_repository(&repo.main, &Agents::default(), &Budget::of(limit))
         .expect("the rest of the board is answered in time")
 }
 
@@ -951,7 +936,7 @@ fn a_late_base_leaves_rows_unknown_and_the_counts_git_gave_kept() {
         repo.git(&repo.main, &["config", "atlas.moved", hung_on]);
         test_git_settings::git_that_never_finishes(&stand_ins, hung_on);
         let _installed = crate::test_git::stand_in::install(&stand_ins, budget);
-        read_repository(&repo.main, &[], &Agents::default(), &Budget::of(budget))
+        read_repository(&repo.main, &Agents::default(), &Budget::of(budget))
     };
     let no_base = without("refs/heads/main").expect("the rows are answered");
     assert_eq!(no_base.base_branch, None);
@@ -1006,10 +991,7 @@ mod terminal {
             logins: logins.iter().copied().collect(),
             ..super::table_of(processes)
         };
-        credit_to_agents(&table, &[])
-            .first()
-            .expect("an agent")
-            .terminal
+        credit_to_agents(&table).first().expect("an agent").terminal
     }
 
     #[test]
@@ -1084,44 +1066,4 @@ mod terminal {
             .expect("serializes");
         assert_eq!(sent, serde_json::json!(["iterm", "vscode"]));
     }
-}
-
-fn hosted(pid: u32, runtime_id: &str, folder: PathBuf) -> HostedAgent {
-    HostedAgent {
-        key: ProcessKey::fixture(pid),
-        runtime_id: runtime_id.into(),
-        folder,
-    }
-}
-
-/// Two Atlas conversations in one worktree are two agents: the row lists both, ascending, each
-/// by its own program, and a session outside every worktree reaches none.
-#[test]
-fn two_conversations_in_one_worktree_both_show() {
-    let repo = Repo::new("two-conversations");
-    let held = repo.worktree("feat/two-agents");
-    let outside = repo.dir.join("elsewhere");
-    fs::create_dir_all(&outside).unwrap();
-    let read = read_repository(
-        &repo.main,
-        &[
-            hosted(42, "codex-acp", held.join("src")),
-            hosted(41, "claude-acp", held.clone()),
-            hosted(43, "codex-acp", outside),
-        ],
-        &Agents::default(),
-        &unhurried(),
-    )
-    .expect("repository reads");
-    let wire = serde_json::to_value(row(&read.rows, "feat/two-agents")).unwrap();
-    assert_eq!(
-        wire["acpAgents"],
-        serde_json::json!([{ "pid": 41, "tool": "claudeCode" }, { "pid": 42, "tool": "codex" }]),
-        "{wire}"
-    );
-    let main = read.rows.iter().find(|row| row.main_checkout).unwrap();
-    assert_eq!(
-        serde_json::to_value(main).unwrap()["acpAgents"],
-        serde_json::json!([])
-    );
 }

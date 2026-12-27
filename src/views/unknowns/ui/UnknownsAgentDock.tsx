@@ -1,7 +1,7 @@
 import { useMemo, type ComponentProps } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { AcpChatPanel, AgentDockFrame, useUnverifiedDockProps } from '@/widgets/acp-chat-panel';
+import { AcpChatPanel, AgentDockFrame, unverifiedKeepKey, useDockedConversation, useUnverifiedDockProps } from '@/widgets/acp-chat-panel';
 
 import type { UnknownsOpeningRequest } from '../model/use-unknowns-agent';
 
@@ -76,6 +76,7 @@ export function UnknownsAgentDock({
   const t = useTranslations('unknowns');
   const conversation = useUnverifiedDockProps({ rootPath: vaultRoot, runtime, runtimes, onRuntimeChange, mcpServers, sessionEnabled: false });
   const reports = useBothReports(conversation, { onTurnStarted, onOpeningRequestUnsent, onTurnWorkChange, onTerminalToolObservation, onTurnEnded });
+  const onSessionTold = useDockedConversation(unverifiedKeepKey(vaultRoot, runtime.id), vaultRoot);
   return (
     <AgentDockFrame
       open={open}
@@ -94,6 +95,7 @@ export function UnknownsAgentDock({
             key={runtime.id}
             {...conversation}
             {...reports}
+            onSessionTold={onSessionTold}
             sessionEnabled={sessionEnabled}
             putAway={!open}
             knownSlugs={knownSlugs}

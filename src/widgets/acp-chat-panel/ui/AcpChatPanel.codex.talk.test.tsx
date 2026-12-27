@@ -1,8 +1,8 @@
 /** The panel over the person's own Codex in a terminal, as it stands once the switch is on. */
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { inTalk, newClaude, openPanel, resetPanel, waitFor, working } from '@/tests/helpers/panel-over-talk';
+import { box, inTalk, newClaude, openPanel, resetPanel, waitFor, working } from '@/tests/helpers/panel-over-talk';
 import { rememberTool, rememberedTool } from '@/features/acp-session';
 
 vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => ({ useIsScreenOnShow: () => () => true }));
@@ -20,6 +20,17 @@ it('says while Codex works that its words come whole, with the terminal one pres
   expect(screen.getByTestId('acp-chat-whole-words')).toBeInTheDocument();
   await inTalk(() => codex.finish());
   await waitFor(() => expect(screen.queryByTestId('acp-chat-whole-words')).toBeNull());
+});
+
+it('puts the cursor in the field as that line or the empty part of the box is pressed, and not as a button is', async () => {
+  await working('Tidy the notes.', CODEX);
+  const line = screen.getByTestId('acp-chat-whole-words');
+  const holdsTheCursorAfter = (pressed: Element) => {
+    act(() => box().blur());
+    fireEvent.mouseDown(pressed);
+    return document.activeElement === box();
+  };
+  expect([line, screen.getByTestId('acp-chat-composer'), within(line).getByRole('button')].map(holdsTheCursorAfter)).toEqual([true, true, false]);
 });
 
 it('says nothing of the kind for Claude Code, whose words come as it writes them', async () => {

@@ -9,11 +9,14 @@ pub enum AgentTool {
     Codex,
 }
 
-/// Claude Code installs as `claude` or as `.../claude/versions/<version>`; Codex as `codex`.
+/// The program file npm's `@anthropic-ai/claude-code` starts on every computer, macOS too.
+const CLAUDE_CODE_OF_NPM: &str = "claude.exe";
+
+/// Claude Code installs as `claude`, as `claude.exe` or as `.../claude/versions/<version>`; Codex as `codex`.
 fn tool_for_executable(path: &Path) -> Option<AgentTool> {
     let name = path.file_name()?.to_str()?;
     match name {
-        "claude" => return Some(AgentTool::ClaudeCode),
+        "claude" | CLAUDE_CODE_OF_NPM => return Some(AgentTool::ClaudeCode),
         "codex" => return Some(AgentTool::Codex),
         _ => {}
     }
@@ -30,7 +33,7 @@ fn agent_tool(name: &str, executable: Option<&Path>) -> Option<AgentTool> {
     match (executable, name) {
         (Some(path), _) => tool_for_executable(path),
         (None, "codex") => Some(AgentTool::Codex),
-        (None, "claude") => Some(AgentTool::ClaudeCode),
+        (None, "claude" | CLAUDE_CODE_OF_NPM) => Some(AgentTool::ClaudeCode),
         (None, name) => is_claude_code_version(name).then_some(AgentTool::ClaudeCode),
     }
 }
@@ -53,6 +56,7 @@ pub(crate) fn agent_of(
 ) -> Option<AgentTool> {
     let name = record.name.as_str();
     let looks_like_agent = name == "claude"
+        || name == CLAUDE_CODE_OF_NPM
         || name == "codex"
         || (!name.is_empty() && name.chars().all(|c| c.is_ascii_digit() || c == '.'));
     looks_like_agent
@@ -78,6 +82,7 @@ mod tests {
     fn a_program_named_as_an_agent_is_one_only_while_no_path_says_otherwise() {
         for (name, tool) in [
             ("claude", Some(AgentTool::ClaudeCode)),
+            ("claude.exe", Some(AgentTool::ClaudeCode)),
             ("2.1.330", Some(AgentTool::ClaudeCode)),
             ("codex", Some(AgentTool::Codex)),
             ("node", None),
@@ -95,6 +100,10 @@ mod tests {
     fn an_agent_is_known_by_its_executable_path() {
         for (path, tool) in [
             ("/Users/a/.local/bin/claude", Some(AgentTool::ClaudeCode)),
+            (
+                "/a/node_modules/@anthropic-ai/claude-code/bin/claude.exe",
+                Some(AgentTool::ClaudeCode),
+            ),
             (
                 "/Users/a/.local/share/claude/versions/2.1.330",
                 Some(AgentTool::ClaudeCode),
@@ -129,6 +138,7 @@ mod tests {
         let folder = tempfile::tempdir().expect("a temporary folder");
         for (name, tool) in [
             ("2.1.330", AgentTool::ClaudeCode),
+            ("claude.exe", AgentTool::ClaudeCode),
             ("codex", AgentTool::Codex),
         ] {
             let program = folder.path().join(name);

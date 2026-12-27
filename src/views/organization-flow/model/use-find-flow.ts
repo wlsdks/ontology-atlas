@@ -11,7 +11,7 @@ import {
   type OrganizationFlow,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { useToast } from '@/shared/ui';
-import { organizationDocumentWritten, organizationKeepKey, isOutsideOrganization, type OrganizationTurnWrite, stopConversationTurn, turnToolEvents, useOrganizationAgent, useOrganizationRequestPress } from '@/widgets/acp-chat-panel';
+import { organizationDocumentWritten, organizationKeepKey, isOutsideOrganization, type OrganizationTurnWrite, stopConversationTurn, turnToolEvents, useLendsItsDock, useOrganizationAgent, useOrganizationRequestPress } from '@/widgets/acp-chat-panel';
 
 import { buildFindFlowRequest, processToFind, sourcesForFlow, stepsInFlow } from '../lib/find-flow-request';
 import { findFlowArrival, workQuestions, type FindFlowArrival } from './find-flow-arrival';
@@ -48,6 +48,7 @@ export function useFindFlow({ rootPath, folder, folderName, locale, reread }: {
   const toast = useToast();
   const { markSelfWrite } = useLocalVaultActions();
   const agent = useOrganizationAgent(rootPath);
+  useLendsItsDock(agent.route === 'unavailable' && rootPath !== null);
   const { preparing, prepare } = useOrganizationRequestPress(rootPath);
   const owner = `flow:${rootPath ?? ''}:${agent.runtime?.id ?? ''}`;
   useTurnStage(owner, agent.open);

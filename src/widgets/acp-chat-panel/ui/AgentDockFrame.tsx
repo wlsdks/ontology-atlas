@@ -4,18 +4,18 @@ import { useTranslations } from "use-intl";
 import { cn } from "@/shared/lib/cn";
 import { answerEscapeInLayer, useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
-import { useTimeout } from "@/shared/lib/scheduling/use-timeout";
-import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Surface } from "@/shared/ui";
+import { AGENT_DOCK_INSET_SURFACE_CLASS, Surface } from "@/shared/ui";
 import { TalkUnderHead } from "@/shared/ui/agent-dock/talk-head";
 
 import { AcpChatResizeHandle } from "./AcpChatResizeHandle";
-import { DOCK_SETTLE_FALLBACK_MS } from "../model/dock-settle";
-import { yieldToFrame } from "@/shared/lib/scheduling/yield-to-frame";
+import { usePageDock } from "../model/app-talk/page-dock";
+import { useDockSettled } from "../model/use-dock-settled";
 
 /**
  * The frame a page docks its conversation in, beside the page from `xl` and over it below. The
- * conversation starts after the frame's width settles, or startup stalls the animation. Closing
- * only hides the frame (inert, zero width); a running turn outlives the page (`AcpChatPanelKeeper`).
+ * page is laid out for it at once and the dock slides over it, with Moru, as the app's talk does
+ * (`use-panel-move.ts`); the conversation starts once it has come in, or startup stalls the movement. Closing
+ * only hides the frame (inert, taking no width); a running turn outlives the page (`AcpChatPanelKeeper`).
  */
 export function AgentDockFrame({
   open,
@@ -51,11 +51,9 @@ export function AgentDockFrame({
   const presence = usePanelPresence(open);
   const [standing, setStanding] = useState(open);
   if (open && !standing) setStanding(true);
-  const [settled, setSettled] = useState(false);
-  const bornOpenRef = useRef(open);
-  useEffect(() => {
-    if (!open) bornOpenRef.current = false;
-  }, [open]);
+  const host = usePageDock()?.host ?? null;
+  const moverRef = useRef<HTMLDivElement | null>(null);
+  const settled = useDockSettled(open, moverRef);
 
   /*
    * Closing makes the frame inert, which drops focus to `<body>`, so focus returns to the opener,
@@ -82,25 +80,6 @@ export function AgentDockFrame({
       if (focusWasHere && opener?.isConnected) opener.focus();
     }
     wasOpenRef.current = open;
-  }, [open]);
-
-  /*
-   * Without a width transition (narrow, born open) the session starts once the browser has had a turn
-   * to draw the opened dock; with one, at the transition's end. A window behind another runs neither
-   * frames nor transitions in WebKit, so a deadline settles the dock either way, or a turn pressed
-   * there never starts.
-   */
-  if (!open && settled) setSettled(false);
-  useTimeout(() => setSettled(true), open && !settled ? { after: DOCK_SETTLE_FALLBACK_MS } : null);
-  useEffect(() => {
-    if (!open || (!isBelowDockColumn() && !bornOpenRef.current)) return;
-    let live = true;
-    void yieldToFrame().then(() => {
-      if (live) setSettled(true);
-    });
-    return () => {
-      live = false;
-    };
   }, [open]);
 
   /*
@@ -134,30 +113,20 @@ export function AgentDockFrame({
       inert={!open}
       aria-hidden={!open || undefined}
       onKeyDown={answerEscapeInLayer}
-      onTransitionEnd={(event) => {
-        if (event.target === event.currentTarget && event.propertyName === "width" && open) {
-          setSettled(true);
-        }
-      }}
-      style={
-        {
-          "--agent-dock-chat-width": `${chatWidth.width}px`,
-          ...agentDockReflowStyle("width, margin-left"),
-        } as CSSProperties
-      }
+      style={{ "--agent-dock-chat-width": `${chatWidth.width}px` } as CSSProperties}
       className={cn(
         /*
          * Sticky at the window's height, or a page-tall frame never shows close button and
-         * composer together. Below `xl` an equal negative margin makes it an overlay that grows
-         * in from the right.
+         * composer together. An equal negative margin lays it over the page: below `xl` always, from
+         * there on while it is closed, so that it slides out over the page.
          */
-        "sticky top-0 z-30 min-h-0 shrink-0 self-start overflow-hidden bg-[color:var(--color-canvas)]",
-        "h-[calc(100dvh-0.75rem)] lg:h-dvh xl:z-auto",
-        open
-          ? "-ml-[100%] w-full xl:ml-0 xl:w-[var(--agent-dock-chat-width)]"
-          : "pointer-events-none ml-0 w-0 xl:w-0",
+        "sticky top-0 z-20 min-h-0 shrink-0 self-start overflow-hidden",
+        "h-[calc(100dvh-0.75rem)] lg:h-dvh",
+        "-ml-[100%] w-full xl:w-[var(--agent-dock-chat-width)]",
+        open ? "xl:ml-0" : "pointer-events-none xl:-ml-[var(--agent-dock-chat-width)]",
       )}
     >
+      <div ref={moverRef} data-page-dock="" className={cn("absolute inset-0 bg-[color:var(--color-canvas)] xl:bg-transparent", !open && "invisible")}>
       {standing ? (
         <Surface
           open={standing}
@@ -175,11 +144,12 @@ export function AgentDockFrame({
               onCommit={chatWidth.commitWidth}
             />
           </div>
-          <TalkUnderHead title={tChat("dockTitle")} name={about} agent={agent} closeLabel={tChat("close")} onClose={onClose} closeTestId="acp-dock-close">
+          <TalkUnderHead title={tChat("dockTitle")} name={about} agent={agent} isMoruHere={host !== null} closeLabel={host?.foldLabel ?? tChat("close")} onClose={host?.onFold ?? onClose} closeTestId="acp-dock-close">
             {children(open && settled)}
           </TalkUnderHead>
         </Surface>
       ) : null}
+      </div>
     </div>
   );
 }

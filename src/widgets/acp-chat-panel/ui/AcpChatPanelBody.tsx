@@ -54,6 +54,7 @@ import { TranscriptOffers } from './chat-panel/transcript-pane/TranscriptOffers'
 import { ChatTranscriptPane, chatTranscriptMask } from '@/shared/ui/agent-dock/chat-transcript-pane';
 import { ComposerHint } from '@/shared/ui/agent-dock/chat-composer';
 import { CHAT_COMPOSER_CARD_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
+import { focusMessageField } from '@/shared/ui/agent-dock/focus-message-field';
 import { WordsAside } from '@/shared/ui/agent-dock/words-aside';
 import { AgentConnectionIdentity } from '@/shared/ui/agent-dock/agent-connection-identity';
 import { TranscriptRows } from './chat-panel/transcript-pane/TranscriptRows';
@@ -901,9 +902,9 @@ export function AcpChatPanelBody({
   const saysFirstWords = isUnbegun && !isBeforeKeptTalk && !seatedRequestWaiting && !openingWaiting && waitingLead === null && !connectStopped && !folderBusy;
   /** Tried once: a second failure has the full card, with its cause and the check. */
   const isStartFailed = isUnbegun && error !== null && !failedAgain && isPlainStartFailure(error);
-  const isStarting = connecting && !isAsleep;
+  const isStarting = connecting && !isAsleep && !isBeforeKeptTalk;
   const isStartSaid = useSeenStarting(isUnbegun && isStarting);
-  const footSays = !isUnbegun || folderBusy ? null
+  const footSays = !isUnbegun || folderBusy || isBeforeKeptTalk ? null
     : isStartFailed && draftPresent ? t('folderTalk.foot.unsent')
       : isStartSaid ? t('folderTalk.foot.starting', { agent: runtimeLabel })
         : isAsleep || connecting ? t('folderTalk.foot.asleep', { agent: runtimeLabel }) : null;
@@ -1086,7 +1087,7 @@ export function AcpChatPanelBody({
         {/* Under what the conversation already holds, for a stopped agent that comes back keeps its lines. */}
         {folderWork ? (
           <FolderHeldState t={t} busy={folderWork} openingLead={openingLead} heldLead={waitingLead} onTakeBack={takeBackHeld} />
-        ) : connecting && !saysFirstWords ? (
+        ) : connecting && !saysFirstWords && !(isBeforeKeptTalk && openingLead === null && waitingLead === null) ? (
           <StartingState
             t={t}
             // First requests, for a conversation that has none yet; an agent that comes back goes on under its lines.
@@ -1178,6 +1179,7 @@ export function AcpChatPanelBody({
       <div
         data-testid="acp-chat-composer"
         inert={presentationVisible ? true : undefined}
+        onMouseDown={focusMessageField}
         className={CHAT_COMPOSER_CARD_CLASS}
       >
         {macHand.work ? (

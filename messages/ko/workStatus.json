@@ -1,8 +1,7 @@
 {
   "title": "작업",
   "tool": {
-    "acp": "Atlas 안의 에이전트",
-    "hosted": "Atlas 안의 {agent}",
+    "atlas": "Atlas 안의 에이전트",
     "claudeCode": "Claude Code",
     "codex": "Codex",
     "unknown": "에이전트"

@@ -54,7 +54,6 @@ impl ThisComputer {
             .opened()
             .map_err(|why| ServerStopFailure::Repository(RepositoryRefused::of(why)))?;
         let worktrees = worktree_folders(&root);
-        let acp_pids = self.running.agent_pids();
         // The last read, so that nothing but the comparison stands between it and the signal.
         let computer = &*self.stops.computer;
         let listing = running_now(computer).map_err(|_| ServerStopFailure::ProcessesUnread)?;
@@ -65,8 +64,8 @@ impl ThisComputer {
         {
             return Err(ServerStopFailure::Gone);
         }
-        target_now(computer, &listing, pid, &worktrees, &acp_pids)
-            .and_then(|server| found(computer, &listing, root, server, &acp_pids))
+        target_now(computer, &listing, pid, &worktrees)
+            .and_then(|server| found(computer, &listing, root, server))
             .ok_or(ServerStopFailure::Changed)
     }
 }
@@ -138,7 +137,7 @@ impl Performs<ServerStop> for ThisComputer {
         Became::Done(
             still_there
                 .flatten()
-                .unwrap_or_else(|| after_its_end(stops, found, &self.running.agent_pids(), held)),
+                .unwrap_or_else(|| after_its_end(stops, found, held)),
         )
     }
 }
@@ -150,15 +149,14 @@ fn found(
     listing: &Listing,
     root: PathBuf,
     server: StopTarget,
-    acp_pids: &[u32],
 ) -> Option<Found> {
     let by_pid = listing.by_pid();
-    let beside: Vec<&ProcessFacts> = of_its_session(listing, &server, acp_pids)
+    let beside: Vec<&ProcessFacts> = of_its_session(listing, &server)
         .filter(|process| process.pid != server.pid)
         .filter(|process| !held_ports(computer, process.pid, &server.ports).is_empty())
         .collect();
     let servers = beside.iter().copied();
-    let servers = servers.filter(|process| !is_agents_own(process, &by_pid, acp_pids));
+    let servers = servers.filter(|process| !is_agents_own(process, &by_pid));
     if !frees_its_ports(by_pid.get(&server.pid)?, servers, &by_pid) {
         return None;
     }
@@ -224,16 +222,11 @@ fn still_there(computer: &dyn Computer, found: &Found) -> Option<ServerStopped> 
     })
 }
 
-fn after_its_end(
-    stops: &Stops,
-    found: &Found,
-    acp_pids: &[u32],
-    memory_bytes: Option<ByteSize>,
-) -> ServerStopped {
+fn after_its_end(stops: &Stops, found: &Found, memory_bytes: Option<ByteSize>) -> ServerStopped {
     let computer = &*stops.computer;
     let started_again = (0..LOOKS_FOR_ANOTHER).find_map(|_| {
         stops.sender.pause();
-        let ports = held_by_a_new_one(computer, found, acp_pids);
+        let ports = held_by_a_new_one(computer, found);
         (!ports.is_empty()).then_some(ports)
     });
     if let Some(ports) = started_again {
@@ -252,7 +245,7 @@ fn after_its_end(
 
 /// The ports the server held on which a process of its session listens that did not when the
 /// server was found. O(processes × ancestor chain).
-fn held_by_a_new_one(computer: &dyn Computer, found: &Found, acp_pids: &[u32]) -> Vec<u16> {
+fn held_by_a_new_one(computer: &dyn Computer, found: &Found) -> Vec<u16> {
     let Found { server, beside, .. } = found;
     let Ok(listing) = running_now(computer) else {
         return vec![];
@@ -260,7 +253,7 @@ fn held_by_a_new_one(computer: &dyn Computer, found: &Found, acp_pids: &[u32]) -
     if !listing.has(server.session_birth.key) {
         return vec![];
     }
-    let new = of_its_session(&listing, server, acp_pids)
+    let new = of_its_session(&listing, server)
         .filter(|process| key_in(&listing, process).is_some_and(|key| !beside.contains(&key)));
     held_by(computer, new, &server.ports)
 }
@@ -268,13 +261,12 @@ fn held_by_a_new_one(computer: &dyn Computer, found: &Found, acp_pids: &[u32]) -
 fn of_its_session<'a>(
     listing: &'a Listing,
     server: &StopTarget,
-    acp_pids: &'a [u32],
 ) -> impl Iterator<Item = &'a ProcessFacts> {
     let by_pid = listing.by_pid();
     let session_pid = server.session_pid;
     let session = HashSet::from([session_pid]);
     listing.processes.iter().filter(move |process| {
-        holder_of(process, &by_pid, acp_pids, &session) == Holder::Session(session_pid)
+        holder_of(process, &by_pid, &session) == Holder::Session(session_pid)
     })
 }
 

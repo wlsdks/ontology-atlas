@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { organizationKeepKey } from '../model/organization-turn/organization-conversation';
+import { useDockedConversation } from '../model/app-talk/page-dock';
 import type { OrganizationOpeningRequest } from '../model/organization-turn/use-organization-agent';
 import { AcpChatPanel } from './AcpChatPanel';
 import { AgentDockFrame } from './AgentDockFrame';
@@ -54,6 +55,8 @@ export function OrganizationAgentDock({
   chatWidth: ComponentProps<typeof AgentDockFrame>['chatWidth'];
 }) {
   const t = useTranslations('organization');
+  const keepKey = organizationKeepKey(vaultRoot, runtime.id);
+  const onSessionTold = useDockedConversation(keepKey, vaultRoot);
   return (
     <AgentDockFrame
       open={open}
@@ -70,7 +73,8 @@ export function OrganizationAgentDock({
         <div data-organization-sent={sentSources.join('\n')} className="contents">
           <AcpChatPanel
             key={runtime.id}
-            keepKey={organizationKeepKey(vaultRoot, runtime.id)}
+            keepKey={keepKey}
+            onSessionTold={onSessionTold}
             runtimeId={runtime.id}
             runtimeLabel={runtime.label}
             runtimes={runtimes}

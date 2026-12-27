@@ -23,7 +23,7 @@ impl Owners {
         let running = Running::of(app);
         Self {
             computer: ThisComputer::beside(running.clone()),
-            cleaning: Cleaning::of(app, running.clone()),
+            cleaning: Cleaning::of(app),
             build_output: BuildOutput::of(app),
             running,
         }

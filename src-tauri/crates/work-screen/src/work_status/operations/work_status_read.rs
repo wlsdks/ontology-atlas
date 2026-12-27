@@ -8,7 +8,6 @@ use crate::work_status::worktrees::{self, WorktreeRow};
 use agents_at_work::agent_processes;
 use agents_at_work::asked_repository::AskedRepository;
 use agents_at_work::running::Running;
-use agents_at_work::running::pids_of;
 use agents_at_work::unread::Unread;
 use computer_load::load;
 
@@ -92,10 +91,8 @@ impl Fetches<WorkStatusRead> for Running {
     ) -> Result<WorkStatusSnapshot, Halt<Infallible>> {
         let read = || {
             let root = input.repository_path.granted().map_err(Halt::Refused)?;
-            let agents = self.hosted_agents();
-            let outside = self.agents_outside(&pids_of(&agents), budget)?;
-            let (outside, processes_read) = agent_processes::on_the_board(outside);
-            let read = worktrees::read_repository(&root, &agents, &outside, budget)?;
+            let (agents, processes_read) = agent_processes::on_the_board(self.agents(budget)?);
+            let read = worktrees::read_repository(&root, &agents, budget)?;
             Ok(WorkStatusSnapshot {
                 status: SnapshotStatus::Ready,
                 root: read.root.to_string_lossy().into_owned(),

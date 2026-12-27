@@ -51,7 +51,7 @@ import { Button, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shar
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
-import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, OrganizationConversationDoor, organizationDocumentWritten, organizationKeepKey, isOutsideOrganization, type OrganizationTurnWrite, stopConversationTurn, toolPathInFolder, turnToolEvents, useChatWidth, useOrganizationAgent, useOrganizationRequestPress } from '@/widgets/acp-chat-panel';
+import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, OrganizationConversationDoor, organizationDocumentWritten, organizationKeepKey, isOutsideOrganization, type OrganizationTurnWrite, stopConversationTurn, toolPathInFolder, turnToolEvents, useChatWidth, useLendsItsDock, useOrganizationAgent, useOrganizationRequestPress } from '@/widgets/acp-chat-panel';
 
 import { AddByHandLink, holderOf, useAddSources, UnreadFilesNote } from '@/widgets/organization-claim';
 import { ClosePromiseDialog, type OpenPromise, type PromiseChange } from '@/widgets/organization-hand-form';
@@ -455,6 +455,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     openRootRef.current = rootPath;
   }, [rootPath, starting]);
 
+  useLendsItsDock(agent.route === 'unavailable' && organizationFolder);
   const dockReady = agent.route === 'agent' && Boolean(agent.runtime && rootPath) && organizationFolder;
   // Detecting the agent is a moment, not a refusal; only with none set up does the screen offer the setup.
   const agentConnecting = organizationFolder && !dockReady && agent.route !== 'unavailable';

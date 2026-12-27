@@ -1,8 +1,7 @@
 {
   "title": "作業",
   "tool": {
-    "acp": "Atlas内のエージェント",
-    "hosted": "Atlas内の{agent}",
+    "atlas": "Atlas内のエージェント",
     "claudeCode": "Claude Code",
     "codex": "Codex",
     "unknown": "エージェント"

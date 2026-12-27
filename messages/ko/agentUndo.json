@@ -12,6 +12,7 @@
   "collapse": "접기",
   "earlier": "이전 요청에서 바뀐 파일 {count}개",
   "allUndone": "모두 되돌림",
+  "earlierAllUndone": "이전 요청의 변경은 모두 되돌림",
   "savedCount": "파일 {count}개 저장됨",
   "reopen": "되돌리기…",
   "showFiles": "파일 보기",

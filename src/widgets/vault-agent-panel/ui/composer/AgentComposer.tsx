@@ -10,6 +10,7 @@ import { firstPress } from '@/shared/lib/first-press';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Chip, Textarea } from '@/shared/ui';
 import { CHAT_COMPOSER_CARD_CLASS, CHAT_SEND_BUTTON_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
+import { focusMessageField } from '@/shared/ui/agent-dock/focus-message-field';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 /**
@@ -65,7 +66,7 @@ export function AgentComposer({
     return tChat('elapsedSeconds', { seconds });
   };
   return (
-    <div data-testid="vault-agent-composer" className={CHAT_COMPOSER_CARD_CLASS}>
+    <div data-testid="vault-agent-composer" onMouseDown={focusMessageField} className={CHAT_COMPOSER_CARD_CLASS}>
       {aside}
       <div className="relative" data-message-box>
         <Textarea

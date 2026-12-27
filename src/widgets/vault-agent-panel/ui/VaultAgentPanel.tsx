@@ -14,7 +14,7 @@ import { TalkHead, type AgentDockHost } from '@/shared/ui/agent-dock/talk-head';
 import { FirstWords, type FirstWordsContent } from '@/shared/ui/agent-dock/first-words';
 import { WordsAside } from '@/shared/ui/agent-dock/words-aside';
 import { useLocalVaultState } from '@/entities/vault-session';
-import { plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
+import { isOrganizationFolder, plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
 import { mapsCode } from '@/shared/lib/vault-folder/project-vault-dir';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import type { LocalEndpointSettings } from '@/shared/lib/llm-connection/local-endpoint';
@@ -130,7 +130,9 @@ export function VaultAgentPanel({
   const focusInputWhenSettledRef = useRef(false);
 
   const conceptGaps = useVaultConceptGaps(open);
-  const documentCount = plainDocumentCount(useLocalVaultState('manifest').manifest);
+  const { manifest: openFolder } = useLocalVaultState('manifest');
+  const documentCount = plainDocumentCount(openFolder);
+  const isOrganization = isOrganizationFolder(openFolder);
   const hasCode = vaultPath !== null && mapsCode(vaultPath);
   const panelRef = usePanelDismissal({ open, onClose });
   const connection = directConnection(provider, localEndpoint);
@@ -231,7 +233,8 @@ export function VaultAgentPanel({
   // Computed locally, with the To-do queue's judgement; no model is called.
   const firstWordsChips = useMemo(
     () =>
-      buildFirstWords(
+      // An organization has no concept to ask about, and is not empty for that.
+      isOrganization ? [] : buildFirstWords(
         { nodes: insight?.nodes ?? [], conceptGaps, focusedRef: screenContext.focusedSlug, documentCount, hasCode },
         {
           missingDefinition: (title) => t('firstWords.missingDefinition', { title }),
@@ -246,7 +249,7 @@ export function VaultAgentPanel({
           emptyVault: t('firstWords.emptyVault'),
         },
       ),
-    [insight, conceptGaps, documentCount, hasCode, screenContext.focusedSlug, t],
+    [insight, conceptGaps, documentCount, hasCode, isOrganization, screenContext.focusedSlug, t],
   );
 
   const destinationName =

@@ -289,15 +289,14 @@ test.describe("Work's agents", () => {
 test.describe("an Atlas conversation's command is answered on Work", () => {
   /**
    * Opens picture D in the Library harness's folder with its conversation started, then goes to Work, and stops the page's clock.
-   * On Linux Claude Code's own list is not read, so the conversation's program stands there as any other.
+   * On Linux Claude Code's own list is not read.
    */
   async function openWithConversation(page: Page, system: "macos" | "linux") {
     await page.clock.install();
     const picture = pictureD(Date.now(), { asks: "atlas", root: VAULT_ROOT });
     const isLinux = system === "linux";
-    const shown = isLinux ? picture.rows.map((row) => ({ ...row, acpAgents: [], agentProcesses: [...row.agentProcesses, ...row.acpAgents.map(({ pid }) => ({ pid, tool: "claudeCode" as const, startedAt: null, standsHere: true, terminal: null }))] })) : picture.rows;
     const read = isLinux ? { sessions: [], sessionsRead: "unsupported" as const, load: { kind: "unknown", why: "no-source" } as const, pulse: null } : { sessions: picture.sessions, load: picture.load, pulse: picture.pulse };
-    await installWorkStatusBridge(page, shown, picture.activity, { over: true, system, root: VAULT_ROOT, ...read });
+    await installWorkStatusBridge(page, picture.rows, picture.activity, { over: true, system, root: VAULT_ROOT, ...read });
     await page.setViewportSize({ width: 1440, height: 900 });
     await startWritingTurn(page, isLinux ? { leftRunning: false } : {});
     await rail(page).getByTestId("app-nav-rail-item-workStatus").click();

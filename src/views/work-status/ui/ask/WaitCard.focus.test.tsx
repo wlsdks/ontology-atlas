@@ -23,7 +23,7 @@ const snapshot = {
   root: '/repo', repository: 'repo', baseBranch: 'main', agentProcessesRead: { kind: 'known' }, loadRead: { kind: 'known' },
   worktrees: [{
     id: 'main', path: '/repo', branch: 'main', head: 'abc', mainCheckout: true, missing: false, standing: 'ahead', ahead: 0,
-    lastCommitAt: 1, lastCommitAuthor: null, lock: null, acpAgents: [{ pid: 77, tool: 'claudeCode' }], agentProcesses: [],
+    lastCommitAt: 1, lastCommitAuthor: null, lock: null, agentProcesses: [],
   }],
 } as unknown as WorkStatusSnapshot;
 
@@ -34,7 +34,7 @@ function Work() {
 }
 const show = () => render(<IntlProvider locale="en" messages={en}><Work /></IntlProvider>);
 const arrives = () => act(async () => {
-  chatWaits.open('s:1', { agent: 'Claude Code', folderName: 'repo', folderRoot: '/repo', agentPid: 77, since: 1, ask: null, answer: { kind: 'outsideAccess', path: '/etc/hosts' } });
+  chatWaits.open('s:1', { agent: 'Claude Code', folderName: 'repo', folderRoot: '/repo', since: 1, ask: null, answer: { kind: 'outsideAccess', path: '/etc/hosts' } });
 });
 
 afterEach(() => { chatWaits.reset(); });

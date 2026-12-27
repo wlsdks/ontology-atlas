@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 use machine_facts::AgentTool;
@@ -20,7 +21,6 @@ fn seen(at_work: Vec<AgentProcess>, running: &[(u32, i64)]) -> Seen {
     Seen {
         at_work,
         starts: running.iter().map(|(pid, at)| (*pid, Some(*at))).collect(),
-        of_atlas: HashSet::new(),
     }
 }
 
@@ -132,17 +132,6 @@ fn an_agent_at_work_in_another_folder_has_left_none() {
             (1, "/wt/a".into(), 0, Program::Ended),
         ]
     );
-}
-
-#[test]
-fn a_program_found_to_run_under_an_atlas_conversation_is_no_agent_of_the_roll() {
-    let mut listings = Listings::new();
-    listings.after(0, seen(vec![agent(1, 100, "/wt/a")], &[(1, 100)]));
-    let of_atlas = Seen {
-        of_atlas: HashSet::from([1]),
-        ..seen(vec![], &[(1, 100)])
-    };
-    assert_eq!(listings.after(2, of_atlas), Agents::default());
 }
 
 #[test]
