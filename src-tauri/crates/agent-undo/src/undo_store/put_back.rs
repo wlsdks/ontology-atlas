@@ -126,6 +126,9 @@ impl UndoStore {
         let edited = refused.iter().filter(|one| one.reason == HeldBack::Edited);
         let files = edited.filter_map(|one| {
             let left = group.files.iter().find(|file| file.path == one.path)?;
+            if left.is_not_copied() {
+                return None;
+            }
             let version = current_version(&self.root, &one.path).ok()?;
             if let Some((version, bytes)) = &version {
                 content.put(&version.hash, bytes).ok()?;

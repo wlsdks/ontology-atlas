@@ -185,7 +185,7 @@ impl RoundRules {
             return false;
         }
         match text_there(Path::new(&self.vault), &place.join("/")) {
-            TextThere::NotRead => false,
+            TextThere::Bytes(_) | TextThere::NotRead => false,
             TextThere::NoFile => true,
             TextThere::Text(now) => is_from_a_service(&now),
         }
@@ -194,7 +194,7 @@ impl RoundRules {
     /// A draft that fits the contract of the wiki.
     fn fits(&self, call: &CallToJudge<'_>, page: &str) -> bool {
         let now = match text_there(Path::new(&self.vault), page) {
-            TextThere::NotRead => return false,
+            TextThere::Bytes(_) | TextThere::NotRead => return false,
             TextThere::NoFile => None,
             TextThere::Text(text) => Some(text),
         };

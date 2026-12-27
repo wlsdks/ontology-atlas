@@ -810,9 +810,14 @@ fn only_a_file_the_scan_copies_counts_as_tracked() {
     write(root, &deep(14).replace("d0/", "e0/"), "too deep\n");
     let copies = tempfile::tempdir().unwrap();
     let content = content_store::ContentStore::open(copies.path().to_path_buf());
-    let scanned = vault_scan::scan(root, &vault_scan::VaultScan::default(), &content)
-        .unwrap()
-        .next;
+    let scanned = vault_scan::scan(
+        root,
+        &vault_scan::VaultScan::default(),
+        &content,
+        &std::collections::BTreeSet::default(),
+    )
+    .unwrap()
+    .next;
     let mut listed: Vec<&str> = scanned.files.keys().map(String::as_str).collect();
     listed.sort_unstable();
     assert_eq!(listed, [deep(13).as_str(), "notes/plain.md"]);

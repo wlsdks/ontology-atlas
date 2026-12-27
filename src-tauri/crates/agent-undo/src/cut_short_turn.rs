@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use confined_files::fault_points::{Operation, perform};
 use confined_files::{StoredRecord, read_stored, replace_stored, set_aside};
 use serde::{Deserialize, Serialize};
+use vault_index::Stamp;
 
 use crate::conversation_record::{ConversationRecord, GroupFile};
 use crate::undo_error::UndoError;
@@ -36,6 +37,21 @@ pub(crate) struct OpenTurnMark {
     format: u32,
     pub(crate) conversation_id: String,
     pub(crate) turn: u32,
+    /// Files that no scan looks for, as they stood when the turn came to write them first.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) copied: BTreeMap<String, Option<MarkedStamp>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) not_copied: BTreeMap<String, Option<MarkedStamp>>,
+}
+
+/// Size, modified time and change time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct MarkedStamp(i64, i64, i64);
+
+impl From<Stamp> for MarkedStamp {
+    fn from(stamp: Stamp) -> Self {
+        Self(stamp.size, stamp.mtime_ns, stamp.ctime_ns)
+    }
 }
 
 fn mark_path(store: &Path) -> PathBuf {
@@ -48,7 +64,31 @@ impl OpenTurnMark {
             format: MARK_FORMAT,
             conversation_id: conversation_id.to_string(),
             turn,
+            copied: BTreeMap::new(),
+            not_copied: BTreeMap::new(),
         }
+    }
+
+    /// What a scan with nothing to compare them to found of the files that no scan looks for, by their stamps.
+    pub(crate) fn without_unmoved(
+        &self,
+        changed: Vec<GroupFile>,
+        stamp_at: impl Fn(&str) -> Option<Stamp>,
+    ) -> Vec<GroupFile> {
+        let has_moved = |path: &str, stood: &Option<MarkedStamp>| {
+            stamp_at(path).map(MarkedStamp::from) != *stood
+        };
+        let mut changed = changed;
+        changed.retain(|file| !self.copied.contains_key(&file.path));
+        let others = self.copied.iter().chain(&self.not_copied);
+        let moved = others.filter(|(path, stood)| has_moved(path, stood));
+        changed.extend(moved.map(|(path, _)| GroupFile {
+            path: path.clone(),
+            before: None,
+            after: None,
+            before_mode: None,
+        }));
+        changed
     }
 
     /// The mark an earlier launch left, or this one's.
@@ -89,6 +129,7 @@ pub(crate) fn unlisted_files(
         .flat_map(|record| record.groups.iter().chain(&record.cannot_tell))
         .filter(|group| group.turn == turn)
         .flat_map(|group| &group.files)
+        .filter(|file| !file.is_not_copied())
         .map(|file| (&file.path, file.after.as_ref()))
         .collect();
     let never_listed = changed

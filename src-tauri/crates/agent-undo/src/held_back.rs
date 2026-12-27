@@ -37,6 +37,9 @@ pub(crate) fn held_back(
     let Some(group) = record.at(place) else {
         return Err(UndoError::UnknownGroup);
     };
+    if file.is_not_copied() {
+        return Ok(Some(HeldBack::Edited));
+    }
     let known = scan.and_then(|scan| scan.files.get(&file.path));
     let hash = match current_hash(root, &file.path, known) {
         Ok(hash) => hash,

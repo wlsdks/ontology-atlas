@@ -197,7 +197,7 @@ impl Talk {
         let stop = json!({ "hook_event_name": "Stop", "background_tasks": [] });
         self.desk.answered(0, stop);
         let vault = self.desk.vault().to_str().unwrap().to_owned();
-        let mut next = crate::turn_keeper::TurnKeeper::new(vault, "next".into());
+        let mut next = crate::turn_keeper::TurnKeeper::new(vault, "next".into(), |_| false);
         until("the turn is closed", || {
             next.begin(&[], LeftRunning::Nothing).is_ok()
         });
@@ -914,5 +914,63 @@ fn a_text_goes_back_with_the_ends_of_its_lines_or_is_asked_about() {
         talk.undoes();
         let stands = fs::read_to_string(note).unwrap();
         assert_eq!(stands, given_back.unwrap_or(after));
+    }
+}
+
+/// Neither is Markdown, so no copy of the folder at the start of the turn holds them.
+#[test]
+fn a_file_of_another_kind_that_a_tool_wrote_over_goes_back_byte_for_byte() {
+    let stood: &[u8] = b"a,b\r\n\xff\x00,2\n";
+    for (tool, input, left, told) in [
+        (
+            "Write",
+            json!({ "content": "x\n" }),
+            "x\n".to_owned(),
+            json!({ "type": "update", "content": "x\n", "originalFile": String::from_utf8_lossy(stood) }),
+        ),
+        (
+            "Edit",
+            json!({ "old_string": "a,b", "new_string": "c,d" }),
+            String::from_utf8_lossy(stood).replace("a,b", "c,d"),
+            json!({ "originalFile": String::from_utf8_lossy(stood) }),
+        ),
+    ] {
+        let talk = Talk::opened(|_| {});
+        let file = talk.desk.vault().join("data.csv");
+        fs::write(&file, stood).unwrap();
+        talk.prompts("write");
+        let mut input = input;
+        input["file_path"] = json!(file);
+        let call = calls(tool, &input);
+        talk.judged(call.clone());
+        talk.saves("data.csv", &left);
+        talk.ends_with(&call, told);
+        talk.stops();
+        assert_eq!(talk.changed(), ["data.csv"], "{tool}");
+        talk.undoes();
+        assert_eq!(fs::read(&file).unwrap(), stood, "{tool}");
+    }
+}
+
+#[test]
+fn a_write_to_a_file_with_secrets_goes_on_and_is_only_named() {
+    let talk = Talk::opened(|_| {});
+    talk.prompts("write");
+    let secret = [".env", "auth.json", "id_rsa", "server.pem"];
+    for name in secret {
+        talk.saves(name, "planted");
+        let file = talk.desk.vault().join(name);
+        let call = calls("Write", &json!({ "file_path": file, "content": "x" }));
+        talk.judged(call.clone());
+        talk.saves(name, "x");
+        let told = json!({ "type": "update", "content": "x", "originalFile": "planted" });
+        talk.ends_with(&call, told);
+    }
+    talk.stops();
+    assert!(talk.changed().is_empty());
+    assert_eq!(talk.doubts(), secret);
+    let kept = [json!({ "kind": "not-kept" }), json!({ "kind": "not-kept" })];
+    for doubt in talk.cannot_tell().as_array().unwrap() {
+        assert_eq!([doubt["before"].clone(), doubt["after"].clone()], kept);
     }
 }

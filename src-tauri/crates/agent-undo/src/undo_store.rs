@@ -20,6 +20,7 @@ use std::time::{Instant, SystemTime};
 
 use confined_files::StoredRecord;
 use serde::Serialize;
+use vault_index::Volume;
 
 use crate::agent_window::AgentWindow;
 use crate::content_store::{ContentStore, content_hash};
@@ -36,6 +37,9 @@ mod kept_files;
 mod newer_record_tests;
 #[cfg(test)]
 mod newer_store_tests;
+#[cfg(test)]
+mod other_file_tests;
+mod other_files;
 mod put_back;
 mod records;
 mod removal;
@@ -47,6 +51,9 @@ pub use answers::{
     RefusedGroup, ShownText, TurnBegun, UndoOutcome,
 };
 use kept_files::{RecordedRoot, prune_other_scans, read_scan, write_scan};
+pub(crate) use other_files::stamp_at;
+use other_files::{Bounds, OtherFiles};
+pub use other_files::{MOST_OF_A_FILE, MOST_OF_A_TURN};
 pub use removal::{EveryMark, MarkedBy, MarkedStore};
 use removal::{Removal, delete_store};
 use state::{
@@ -96,6 +103,7 @@ pub struct UndoStore {
     dir: PathBuf,
     root: PathBuf,
     retention: Retention,
+    bounds: Bounds,
 }
 
 /// `changed` less what a person wrote: a file the person left as the scan found it is not the
@@ -148,6 +156,7 @@ impl UndoStore {
                 keep_for_ms: KEEP_RECORDS_FOR_DAYS * DAY_MS,
                 keep_bytes: KEEP_COPY_BYTES,
             },
+            bounds: Bounds::default(),
         }
     }
 
@@ -206,10 +215,14 @@ impl UndoStore {
             };
             noting.then(|| {
                 self.load_scan(&mut state);
-                let known = state
+                let mut known = state
                     .scan
                     .as_ref()
                     .map_or_else(Vec::new, |scan| paths_at(scan, relative));
+                if state.other_files.copies(relative) && !known.iter().any(|path| path == relative)
+                {
+                    known.push(relative.to_owned());
+                }
                 (known, self.content(&mut state))
             })
         };
@@ -319,6 +332,7 @@ impl UndoStore {
             };
             let store = Self {
                 retention: Self::new(stores_root, &root).retention,
+                bounds: Bounds::default(),
                 dir,
                 root,
             };
@@ -396,12 +410,13 @@ impl UndoStore {
         self.load_scan(&mut guard);
         let content = self.content(&mut guard);
         let previous = guard.scan.clone().unwrap_or_default();
+        let others = guard.other_files.paths();
         let noted_before = guard.note_seq;
         guard.scanning = true;
         let began_ms = now_ms();
         drop(guard);
         let running = ScanRunning(cell);
-        let scanned = scan(&self.root, &previous, &content).and_then(|scanned| {
+        let scanned = scan(&self.root, &previous, &content, &others).and_then(|scanned| {
             // A record or a scan written next names these copies, so they reach the disk first.
             content.flush()?;
             Ok(scanned)
@@ -417,6 +432,7 @@ impl UndoStore {
                 cost,
                 kept_changing,
             } = scanned;
+            guard.other_files.note_copies(&previous, &next);
             let unseen: BTreeSet<String> = previous.unseen.union(&next.unseen).cloned().collect();
             Rescanned {
                 began_ms,
@@ -493,6 +509,7 @@ impl UndoStore {
             state = next;
             settled?;
             self.delete_all_but_the_kept_turn(&mut state)?;
+            state.other_files = OtherFiles::default();
             let (next, rescanned) = self.rescan(&cell, state);
             state = next;
             let rescanned = rescanned?;
@@ -553,10 +570,10 @@ impl UndoStore {
     }
 
     /// Keeps a text that an undo may have to put back, though no look found it. Its name.
-    pub fn keep_copy(&self, text: &str) -> Result<String, UndoError> {
+    pub fn keep_copy(&self, text: &[u8]) -> Result<String, UndoError> {
         let content = self.content(&mut self.state().lock());
-        let hash = content_hash(text.as_bytes());
-        content.put(&hash, text.as_bytes())?;
+        let hash = content_hash(text);
+        content.put(&hash, text)?;
         Ok(hash)
     }
 
@@ -608,6 +625,8 @@ impl UndoStore {
         join_latest: bool,
         window: AgentWindow,
     ) -> (Guard<'s>, Result<usize, UndoError>) {
+        let mut state = cell.wait_until(state, |state| !state.scanning);
+        self.stop_copying_past_the_bounds(&mut state);
         let (mut state, rescanned) = self.rescan(cell, state);
         let window = match state.unrecorded.take() {
             Some(unrecorded) => unrecorded.joined(window),
@@ -630,15 +649,18 @@ impl UndoStore {
                 Judged::by_time(found, join_latest, window.is_long(now))
             };
             let count = judged.agents.len();
-            if judged.is_news() || !rescanned.unseen.is_subset(&earlier) {
+            let not_copied = state.other_files.look(&self.root);
+            if judged.is_news() || not_copied.is_news() || !rescanned.unseen.is_subset(&earlier) {
                 let mut record =
                     record.unwrap_or_else(|| ConversationRecord::new(&open.conversation_id));
                 record.turns = record.turns.max(open.turn);
                 record.note_not_seen(open.turn, &rescanned.unseen);
                 judged.note_in(&mut record, open.turn, now);
+                not_copied.note_in(&mut record, open.turn, now);
                 record.updated_at_ms = now;
                 self.write_record(&record)?;
             }
+            state.other_files.has_recorded(not_copied);
             state.open_questions = judged.into_open_questions(open.turn);
             // What is told of a file that kept changing is kept with the question about it.
             if rescanned.cost.unstable_files == 0 || matches!(window, AgentWindow::Told(_)) {
@@ -704,7 +726,9 @@ impl UndoStore {
             Err(_) => return state,
         };
         let has_baseline = read_scan(&self.dir).is_some();
+        state.other_files = OtherFiles::of(&mark);
         let (mut state, rescanned) = self.rescan(cell, state);
+        state.other_files = OtherFiles::default();
         // Another caller settled it while the folder was read.
         if state.looked_for_cut_short {
             return state;
@@ -725,6 +749,9 @@ impl UndoStore {
         let mut unread = None;
         let cut_short = match rescanned {
             Ok(Rescanned { next, changed, .. }) if has_baseline => {
+                let volume = Volume::of(&self.root);
+                let changed =
+                    mark.without_unmoved(changed, |path| stamp_at(&self.root, path, &volume));
                 let changed = unlisted_files(record.as_ref(), mark.turn, &changed, &next);
                 (!changed.is_empty()).then_some(CutShortTurn { changed })
             }

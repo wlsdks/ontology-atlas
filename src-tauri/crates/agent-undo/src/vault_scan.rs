@@ -17,6 +17,7 @@ use vault_index::{Stamp, Volume};
 
 use crate::content_store::{ContentStore, content_hash};
 use crate::undo_error::UndoError;
+use crate::undo_store::stamp_at;
 
 /// The files outside the Markdown that bind a project to its code folder and record its meaning
 /// check. Undoing a turn without them would leave a binding the turn made.
@@ -53,6 +54,18 @@ impl FileVersion {
             ctime_ns: stamp.ctime_ns,
             read_at_ns: i64::try_from(read_at_ns).unwrap_or(i64::MIN),
             mode,
+        }
+    }
+
+    pub(crate) fn size(&self) -> u64 {
+        u64::try_from(self.size).unwrap_or(0)
+    }
+
+    pub(crate) const fn stamp(&self) -> Stamp {
+        Stamp {
+            size: self.size,
+            mtime_ns: self.mtime_ns,
+            ctime_ns: self.ctime_ns,
         }
     }
 
@@ -117,11 +130,13 @@ pub struct ScanCost {
 
 /// Scans the vault at `root`, reusing what `previous` knows of files whose stamp has not moved and
 /// keeping a copy of every version it reads. The files to read are read on several threads: a
-/// cold store copies the whole vault once, and that copy is the slow part of a first turn.
+/// cold store copies the whole vault once, and that copy is the slow part of a first turn. `others` are files
+/// that no walk of the vault lists.
 pub(crate) fn scan(
     root: &Path,
     previous: &VaultScan,
     store: &ContentStore,
+    others: &BTreeSet<String>,
 ) -> Result<Scanned, UndoError> {
     #[cfg(test)]
     {
@@ -145,8 +160,15 @@ pub(crate) fn scan(
     let mut files = BTreeMap::new();
     let mut to_read = Vec::new();
     let (tracked, partial, unseen) = tracked_files(root)?;
-    for relative in tracked {
-        let Some(stamp) = volume.stamp(&root.join(&relative)) else {
+    let tracked = tracked.into_iter().map(|relative| {
+        let stamp = volume.stamp(&root.join(&relative));
+        (relative, stamp)
+    });
+    let others = others
+        .iter()
+        .map(|relative| (relative.clone(), stamp_at(root, relative, &volume)));
+    for (relative, stamp) in tracked.chain(others) {
+        let Some(stamp) = stamp else {
             continue;
         };
         match previous.files.get(&relative) {
@@ -265,6 +287,8 @@ pub(crate) fn current_version(
 pub enum TextThere {
     NoFile,
     Text(String),
+    /// It is no UTF-8.
+    Bytes(Vec<u8>),
     NotRead,
 }
 
@@ -276,9 +300,10 @@ pub fn text_there(root: &Path, relative: &str) -> TextThere {
     }
     match current_version(root, relative) {
         Ok(None) => TextThere::NoFile,
-        Ok(Some((_, bytes))) => {
-            String::from_utf8(bytes).map_or(TextThere::NotRead, TextThere::Text)
-        }
+        Ok(Some((_, bytes))) => String::from_utf8(bytes).map_or_else(
+            |no_text| TextThere::Bytes(no_text.into_bytes()),
+            TextThere::Text,
+        ),
         Err(_) => TextThere::NotRead,
     }
 }
