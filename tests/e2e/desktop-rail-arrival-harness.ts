@@ -20,6 +20,7 @@ import type { OperationFakes } from "../helpers/fake-operations";
 import { fakeOperations } from "./fake-operations";
 import { FIXTURE_VAULT } from "./fixture-vault";
 import { seedFirstRunSeen } from "./first-run-seed";
+import { answerWithoutMacHand } from "./no-mac-hand";
 import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
 import { serveProjectSource } from "../../scripts/design/look/project-source-program.mjs";
 import { RECORD_FILES, serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "../../scripts/design/look/source-text-program.mjs";
@@ -1594,6 +1595,7 @@ export async function installDesktopRailRuntime(
         window as unknown as {
           __TAURI_INTERNALS__: {
             transformCallback(callback: (event: { event: string; payload: unknown }) => void): number;
+            unregisterCallback(id: number): void;
             invoke(command: string, args?: Record<string, unknown>): Promise<unknown>;
           };
         }
@@ -1603,6 +1605,7 @@ export async function installDesktopRailRuntime(
           callbacks.set(id, callback);
           return id;
         },
+        unregisterCallback: (id) => void callbacks.delete(id),
         invoke(command, args = {}) {
           /** The view a map request asks for (`fake-layout-command.ts`): 4 Flat, 5 Hex, 6 the model both are drawn from. */
           const view = command === "open_vault_layout" && ArrayBuffer.isView(args) ? new Uint8Array(args.buffer, args.byteOffset, 1)[0] : undefined;
@@ -1664,6 +1667,7 @@ export async function installDesktopRailRuntime(
     },
   );
   await fakeOperations(page, { panel_talks: () => ({ talks: [], unreadable: 0 }) });
+  await answerWithoutMacHand(page);
   await pickedFolderOpens(page);
   await serveProjectSource(page, options.goneCodeFolders);
 }

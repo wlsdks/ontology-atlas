@@ -15,6 +15,7 @@ import type { StartedTask } from "../../src/shared/lib/started-work/started-work
 import type { CleanupPlan } from "../../src/shared/contract/work-status";
 import type { Became } from "../../src/shared/lib/atlas-client/act";
 import type { ActFakes, OperationFakes, StreamFakes } from "../helpers/fake-operations";
+import { answerWithoutMacHand } from "./no-mac-hand";
 
 import { agentsOf } from "./agent-talks";
 import { seedFirstRunSeen } from "./first-run-seed";
@@ -462,12 +463,6 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
           tell.snapshot({ asks: structuredClone(asks), standings: Object.values(standingOf) });
         },
       },
-      // A build without Atlas Hand, as a release is.
-      hand_state: {
-        open: (_, tell) => {
-          tell.snapshot({ isOffered: false, switch: { isOn: false, isKept: null, stopped: null }, control: { isShown: false, hasKeys: false }, isListAddedTo: false, trouble: null, permission: "unknown", everyApp: { isAllowed: false, isKept: null }, picks: [], asks: [], atWork: [], records: [] });
-        },
-      },
     };
     /** Each frame has its place, as Rust numbers them. */
     const answerStream = (name: keyof StreamFakes, asked: { ask: string; input?: unknown; frames?: { onmessage: (frame: unknown) => void } }): unknown => {
@@ -710,6 +705,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     document.addEventListener("DOMContentLoaded", wrap, { once: true });
   }, args);
   if (options.over) return;
+  await answerWithoutMacHand(page);
   await pickedFolderOpens(page);
 }
 
