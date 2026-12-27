@@ -83,6 +83,18 @@ it('goes on by itself, busy and with the folder held also between two requests, 
   expect(claude.asked).toHaveLength(2);
 });
 
+it('lets the person\'s own request use their apps, and none of its own', async () => {
+  const claude = await mapConversation();
+  await say(claude, 'Open the calendar.');
+  await inTalk(() => claude.finish());
+  fireEvent.click(await screen.findByTestId('mapping-run-action'));
+  await waitFor(() => expect(claude.asked).toHaveLength(2));
+  const { opened, sent } = claude.talk.did;
+  expect([...opened, ...sent].map(({ handFor }) => handFor)).toEqual(['person', null]);
+  expect(opened[0]?.mayHaveHand).toBe(true);
+  act(() => workRuns.stopRun('mapping:/vault'));
+});
+
 it('gives its place to a permission card where no run goes on, and stands again once that is answered', async () => {
   const claude = await mapConversation();
   expect(await screen.findByTestId('mapping-run-row')).toBeInTheDocument();

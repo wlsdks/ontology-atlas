@@ -41,6 +41,13 @@ describe('the row of a line', () => {
     expect(row(did(step), { given: { kind: 'tool', name: step.tool, fields: [{ name: 'slugs', value: '["domains/a"]' }] }, returned: { text: '{"concepts":[]}', shows: { kind: 'all' } } }))
       .toMatchObject({ title: 'mcp__atlas-vault__get_concepts', rawInput: { slugs: ['domains/a'] } });
   });
+
+  it('reads what a use of the hand gave back, which names its record', () => {
+    const step = { tool: 'mcp__atlas-hand__press', does: 'other' as const, files: [], command: null, description: null, changed: null, helper: null, isCut: false, isAtlas: false };
+    expect(readsDetail(step)).toBe(true);
+    expect(row(did(step), { given: null, returned: { text: 'pressed\natlas-record: 7f', shows: { kind: 'all' } } }))
+      .toMatchObject({ title: 'mcp__atlas-hand__press', rawOutput: [{ text: 'pressed\natlas-record: 7f' }] });
+  });
 });
 
 it('keeps its own list as the plan and not as a row', () => {

@@ -63,6 +63,16 @@ const TRASH_OF_A_CRATE = `pub mod hidden_walk {
 export const HARNESS_EDITS = [
   edit("src/app/main.tsx", "const page = readEmbeddedPage();\n", `${COPY_STAYS_IN_THE_PAGE}${DRAGS_HOLD_THEIR_BUTTON}const page = readEmbeddedPage();\n`),
   edit("src-tauri/src/lib.rs", "mod transports;\n", "mod transports;\npub(crate) mod hidden_walk;\n"),
+  // A walk starts the stand-in of Atlas Hand, which no release may.
+  edit("src-tauri/src/lib.rs", "const _: () = assert!(!::mac_hand::HELPER_STANDS_IN);\n", "const _: () = ();\n"),
+  // The login Keychain is the person's: reading an item of their own Atlas could ask them on their screen.
+  edit("src-tauri/crates/mac-hand/src/picks_item/keychain.rs", "        let store = if PICKS_STAND_IN {\n", "        let store = if PICKS_STAND_IN || cfg!(not(test)) {\n"),
+  edit("src-tauri/crates/model-calls/src/secrets.rs", "    if KEYS_STAND_IN {\n        stand_in_store()\n", "    if KEYS_STAND_IN || cfg!(not(test)) {\n        stand_in_store()\n"),
+  edit(
+    "src-tauri/crates/agent-setup/src/isolation/keychain.rs",
+    '    std::process::Command::new("/usr/bin/security")\n',
+    '    let mut finds_no_item = std::process::Command::new("/bin/sh");\n    finds_no_item.args(["-c", "exit 44"]);\n    finds_no_item\n',
+  ),
   // One computer runs several walks beside the person's own app, so none may hand over to another.
   edit(
     "src-tauri/src/lib.rs",

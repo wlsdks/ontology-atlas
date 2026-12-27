@@ -1,5 +1,5 @@
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
-use agent_talk::{TurnLimit, WhyNotEntered};
+use agent_talk::{TurnLimit, WhyNotEntered, WrittenBy};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, Operation, Text, lists_codes, wire,
 };
@@ -24,6 +24,8 @@ pub(crate) struct TalkSendInput {
     /// What this message lets the agent do. The strictest holds of this, of the whole conversation's, and of
     /// each message that is still under way.
     limit: TurnLimit,
+    /// Who wrote it. `None` for one that is answered without the hand.
+    hand_for: Option<WrittenBy>,
 }
 
 pub(crate) struct TalkSendTarget {
@@ -168,7 +170,8 @@ impl Performs<TalkSend> for Reads {
                 terminal: input.terminal.as_str().to_owned(),
                 message: OwnMessage::new(id, input.text.as_str())
                     .map_err(TalkSendFailure::of_no_message)?
-                    .held_to(input.limit),
+                    .held_to(input.limit)
+                    .written_by(input.hand_for),
                 limit: input.limit,
             };
             let seen = Performs::<TalkSend>::look(self, &target)?;

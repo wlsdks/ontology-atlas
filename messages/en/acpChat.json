@@ -261,6 +261,12 @@
     "addRelation": "Add a relation",
     "readConstellation": "Read a saved bookmark",
     "readSource": "Read a source",
+    "lookInApp": "Look at an app",
+    "pressInApp": "Press in an app",
+    "writeInApp": "Write in an app",
+    "setInApp": "Change a value in an app",
+    "menuInApp": "Choose from an app’s menu",
+    "keyInApp": "Press a key in an app",
     "readCode": "Look over the code",
     "checkPages": "Check the pages",
     "deleteNode": "Delete a concept",
@@ -627,6 +633,7 @@
     "heldBack": {
       "reads-only": "This request lets the agent only read",
       "not-of-atlas": "Another server took the name of Atlas's",
+      "not-for-a-helper": "Only the agent you talk to can use Mac apps",
       "not-judged": "Atlas could not check it in time",
       "not-of-the-round": "This is not part of what the round may do",
       "not-a-read": "The name of this tool does not say that it only reads"

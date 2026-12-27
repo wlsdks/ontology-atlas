@@ -8,9 +8,10 @@ use std::sync::{Mutex, PoisonError};
 
 use agent_talk::{PersonsWords, TurnLimit, WhyHeldBack, WriteNote};
 use confined_files::{folded_name, is_within, segments_below, where_it_leads};
+use machine_calls::process_key::ProcessKey;
 use terminal_host::{
-    CallToJudge, FileToWrite, Goes, Judged, JudgesCalls, KeepsTurns, Leaves, LeftText, MayWrite,
-    Stands, StoodUntilThen,
+    CallLetGo, CallToJudge, FileToWrite, Goes, Judged, JudgesCalls, KeepsTurns, Leaves, LeftText,
+    MayWrite, OfATurn, Stands, StoodUntilThen,
 };
 use turn_judge::{AgentAsks, CallDoes, OpenedFolders, REGISTERED_SERVER, TalkCall, TalkRuling};
 use uuid::Uuid;
@@ -23,6 +24,7 @@ use crate::workarounds::fix_folders::{PlaceOfFix, inside_fix_roots};
 use crate::{FilesOfACall, Over, ReadsCalls, TextOf};
 
 use super::operations::{TalkOpenInput, TalkRun};
+use super::panel_hand::PanelHand;
 use super::panel_keeps::Keeps;
 use super::panel_run::PlaceOfRun;
 use super::round_judge::RoundRules;
@@ -39,6 +41,7 @@ pub(super) struct JudgeOfPanel {
     notes: Option<NotesOf>,
     fix: Option<PlaceOfFix>,
     round: Option<RoundRules>,
+    hand: Option<PanelHand>,
 }
 
 pub(super) struct NotesOf {
@@ -71,6 +74,7 @@ impl JudgeOfPanel {
         code: Option<&str>,
         atlas_server: Option<&str>,
         notes: Option<NotesOf>,
+        hand: Option<PanelHand>,
     ) -> Option<Self> {
         let folder = asked.folder.as_named();
         let runs_in = place.folder();
@@ -88,6 +92,7 @@ impl JudgeOfPanel {
             runs_in: runs_in.to_owned(),
             atlas_server: atlas_server.map(|server| calls.in_a_tool(server).into_owned()),
             notes,
+            hand,
             fix: place.fix().cloned(),
             round: match asked.run {
                 TalkRun::OfARound { may_change } => Some(RoundRules {
@@ -426,6 +431,15 @@ impl JudgeOfPanel {
 
 impl JudgesCalls for JudgeOfPanel {
     fn judge(&self, call: &CallToJudge<'_>, limit: TurnLimit) -> Judged {
+        let hand = self.hand.as_ref();
+        let server_from = self.calls.server_from(call.server_from);
+        if let Some(goes) = hand.and_then(|hand| hand.goes(call, server_from, limit)) {
+            return Judged {
+                goes,
+                notes: Vec::new(),
+                may_write: MayWrite::Nothing,
+            };
+        }
         let written = self.written(call);
         let files = &*written.files;
         let of_it = TalkCall {
@@ -433,7 +447,7 @@ impl JudgesCalls for JudgeOfPanel {
             does: self.does(call, files),
             arguments: call.input,
             atlas_server: self.atlas_server.as_deref(),
-            server_from: self.calls.server_from(call.server_from),
+            server_from,
             registered_server: &self.calls.in_a_tool(REGISTERED_SERVER),
             asking: self.calls.asks(call.mode),
         };
@@ -495,6 +509,24 @@ impl JudgesCalls for JudgeOfPanel {
             conversation,
             receipts,
         )))
+    }
+
+    fn runs_as(&self, agent: ProcessKey) {
+        if let Some(hand) = &self.hand {
+            hand.belongs_to(agent);
+        }
+    }
+
+    fn hears_of_a_turn(&self, what: OfATurn) {
+        if let Some(hand) = &self.hand {
+            hand.hears_of_a_turn(what);
+        }
+    }
+
+    fn is_let_go(&self, call: &CallLetGo) {
+        if let Some(hand) = &self.hand {
+            hand.is_let_go(call);
+        }
     }
 }
 

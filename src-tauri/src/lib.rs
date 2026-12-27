@@ -16,6 +16,7 @@
 use ::agent_setup::{connectors, detection, install, isolation, runtime};
 #[cfg(test)]
 use ::confined_files::verbatim;
+use ::mac_hand;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
 use agent_programs::{
     CallsOfClaudeCode, CallsOfCodex, FilesOfACall, Over, ReadsCalls, TextOf, address_may_be_seen,
@@ -146,6 +147,13 @@ const _: () = assert!(!git_calls::GIT_STANDS_IN);
 #[cfg(not(any(test, debug_assertions)))]
 const _: () = assert!(!isolation::KEYCHAIN_STANDS_IN);
 
+// One that has the crate's `test-hooks` would forget with each quit which apps were picked.
+#[cfg(not(any(test, debug_assertions)))]
+const _: () = assert!(!::mac_hand::PICKS_STAND_IN);
+// One made with `ATLAS_HAND_STAND_IN` would start any program at that path in the place of Atlas Hand.
+#[cfg(not(any(test, debug_assertions)))]
+const _: () = assert!(!::mac_hand::HELPER_STANDS_IN);
+
 #[cfg(target_os = "macos")]
 const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
     open: app_shell::open_folder_in_finder,
@@ -251,6 +259,18 @@ fn what_panels_ask_of<R: tauri::Runtime>(
                 }
             }
         }),
+        hand: Arc::new({
+            let app = app.clone();
+            move || app.try_state::<turn_door::HandFor>()?()
+        }),
+        // Which folder a new one runs on only the person's shell knows, so each that Atlas knows is looked at.
+        file_naming: Box::new(|name, folder, account| {
+            let homes = session_reading::agent_sessions::config_homes();
+            let folders = home::home_folder().into_iter().chain(homes);
+            let folders = folders.chain(account.map(Into::into));
+            let own: Vec<_> = folders.map(|one| one.join(".claude.json")).collect();
+            connectors::same_name::file_naming(name, folder, &own)
+        }),
     }
 }
 
@@ -346,6 +366,17 @@ fn asks_of_tasks(app: &tauri::AppHandle) -> app_shell::asks_of_tasks::AsksOfTask
     }
 }
 
+/// Which app agents may use, and what they do in one.
+fn hand_desk<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> mac_hand::Desk {
+    let runtime = tauri::async_runtime::handle();
+    app.path().app_data_dir().map_or_else(
+        |_| mac_hand::Desk::default(),
+        |app_data| {
+            mac_hand::Desk::of_this_app(&app_data, runtime.inner(), env!("CARGO_PKG_VERSION"))
+        },
+    )
+}
+
 /// Every operation the app answers: one line for each family, bound to what it reads of `app`.
 fn register_operations<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
@@ -364,6 +395,12 @@ fn register_operations<R: tauri::Runtime>(
         ),
     );
     compositions::task_asks::operations::register(catalogue, &talks_of(app));
+    let desk = hand_desk(app);
+    app.manage(compositions::hand_in_talks::hand_for(&desk, {
+        let app = app.clone();
+        move || agent_setup::program_for_agents(&app)
+    }));
+    mac_hand::operations::register(catalogue, &desk);
     workarounds::operations::register(
         catalogue,
         &workarounds::fix_worktree::deletion::Fixes::of(app),
@@ -506,6 +543,10 @@ pub fn embed_worker_requested(args: &[std::ffi::OsString]) -> bool {
 
 /// Serves the built-in model on stdin and stdout; returns the exit code.
 pub fn run_embed_worker() -> i32 {
+    // Its protocol rides on stdin and stdout, which the app hands it as pipes; a socket a stranger
+    // handed instead is pointed away before a reply could make this Atlas-signed process its last user.
+    #[cfg(target_os = "macos")]
+    machine_calls::macos::inherited::replace_inherited_sockets();
     meaning::run_embed_worker()
 }
 
@@ -562,6 +603,10 @@ impl HeldChats for TerminalsOnHold {
 pub fn run() {
     #[cfg(target_os = "macos")]
     raise_open_file_limit();
+    // Before any line is logged: a socket Atlas was handed would otherwise take its first log line,
+    // which makes the kernel name Atlas the socket's last user.
+    #[cfg(target_os = "macos")]
+    machine_calls::macos::inherited::replace_inherited_sockets();
     install_panic_logger(open_vault::withholds_message);
     refuse_a_store_in_memory();
     vault::launch::refuse_grants_nobody_gave();
@@ -810,6 +855,7 @@ pub fn run() {
                     isolation::end_copy_at_start(&app_data);
                     ::agent_setup::left_behind::remove_what_an_earlier_atlas_left(&app_data);
                     terminal_host::Terminals::clear_what_a_crash_left();
+                    compositions::hand_in_talks::clear_what_a_crash_left();
                     install::setup::commands::delete_replaced_node(&app_data);
                 });
                 harness_improve::runtime::commands::install(app.handle(), store);

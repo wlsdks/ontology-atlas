@@ -206,7 +206,7 @@ describe('a conversation over the talk', () => {
     const before = talk.did.ended.length;
     await act(async () => { void now().send('Another'); });
     expect(talk.did.opened).toHaveLength(2);
-    await act(async () => { opens({ kind: 'opened', terminal: 'late', fixCommands: null }); });
+    await act(async () => { opens({ kind: 'opened', terminal: 'late', fixCommands: null, hand: { kind: 'none' } }); });
     await waitFor(() => expect(talk.did.opened).toHaveLength(3));
     expect(talk.did.ended.slice(before)).toEqual(['late']);
     expect(talk.did.order.slice(-2)).toEqual(['end', 'open']);
@@ -357,7 +357,7 @@ describe('an opening', () => {
     const shown = await panel();
     const { talk, now } = shown;
     let opened!: () => void;
-    talk.next.open = new Promise((resolve) => { opened = () => resolve({ kind: 'opened', terminal: 'terminal-1', fixCommands: null }); });
+    talk.next.open = new Promise((resolve) => { opened = () => resolve({ kind: 'opened', terminal: 'terminal-1', fixCommands: null, hand: { kind: 'none' } }); });
     await act(async () => { void now().send('Write it down'); });
     await waitFor(() => expect(talk.did.opened).toHaveLength(1));
     await act(async () => { leave(shown); });
@@ -524,6 +524,32 @@ describe('a write', () => {
     expect(talk.did.answers).toEqual([]);
     await act(async () => now().pending!.offer!.take());
     await waitFor(() => expect(talk.did.answers).toEqual([{ ask: 'a1', answer: { kind: 'allow-as-offered', offer: 1 } }]));
+  });
+});
+
+describe('whose word the hand of the agent goes by', () => {
+  it('is that of who wrote each message, at the opening, in a turn and while one runs', async () => {
+    const { talk, now, sent } = await working({ mayHaveHand: true });
+    expect(talk.did.opened[0]).toMatchObject({ mayHaveHand: true, handFor: 'person' });
+    await act(async () => { await now().talk.queue('And the calendar.'); });
+    await act(async () => { talk.finish(); await sent; });
+    await act(async () => { void now().send('Go on.', undefined, 'app'); });
+    await waitFor(() => expect(talk.did.sent.map(({ handFor }) => handFor)).toEqual(['person', 'app']));
+  });
+
+  it.each<[string, Partial<UseAcpSessionOptions>]>([
+    ['a request that is withheld from it', { mayHaveHand: true, isHandWithheld: () => true }],
+    ['a panel that was put away before the request went', { mayHaveHand: true, putAway: true }],
+  ])('is nobody\'s for %s', async (_, options) => {
+    const { talk, now } = await working(options);
+    expect(talk.did.opened[0]).toMatchObject({ handFor: null });
+    await act(async () => { await now().talk.queue('And the calendar.'); });
+    expect(talk.did.sent).toMatchObject([{ handFor: null }]);
+  });
+
+  it('is asked of no panel that never said it shows what the hand does', async () => {
+    const { talk } = await working();
+    expect(talk.did.opened[0]).toMatchObject({ mayHaveHand: false });
   });
 });
 
@@ -722,12 +748,24 @@ describe('a step that Atlas judged', () => {
 
   it.each([['each-asks', 1], ['in-a-sandbox', 0]] as const)('says once that each command of a fix asks, where no sandbox holds them: %s', async (fixCommands, times) => {
     const talk = standinTalk();
-    talk.next.open = { kind: 'opened', terminal: 'terminal-1', fixCommands };
+    talk.next.open = { kind: 'opened', terminal: 'terminal-1', fixCommands, hand: { kind: 'none' } };
     const { now } = await panel({ fixId: 'atlas/fix-1' }, talk);
     await act(async () => { void now().send('Fix it'); });
     await waitFor(() => expect(now().talk.terminal).toBe('terminal-1'));
     expect(talk.did.opened[0]!.run, 'which holds it to the worktree').toEqual({ kind: 'on-a-fix', fix: 'atlas/fix-1' });
     expect(notices(now().events).filter((text) => text === 'fix-commands-ask')).toHaveLength(times);
+  });
+
+  it('says whether the agent of the conversation on screen has the hand', async () => {
+    const talk = standinTalk();
+    const hand = { kind: 'name-taken', file: '/work/.mcp.json' } as const;
+    talk.next.open = { kind: 'opened', terminal: 'terminal-1', fixCommands: null, hand };
+    const { now } = await panel({}, talk);
+    expect(now().talk.hand).toBeNull();
+    await act(async () => { void now().send('Press it'); });
+    await waitFor(() => expect(now().talk.hand).toEqual(hand));
+    await act(async () => { await now().switchSession(null); });
+    expect(now().talk.hand, 'another conversation').toBeNull();
   });
 
   it('says under a failed step the first line of its reason', async () => {

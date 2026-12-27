@@ -261,6 +261,12 @@
     "addRelation": "関係を追加",
     "readConstellation": "保存したブックマークを読む",
     "readSource": "資料を読む",
+    "lookInApp": "アプリの画面を見る",
+    "pressInApp": "アプリで押す",
+    "writeInApp": "アプリに入力する",
+    "setInApp": "アプリで値を変える",
+    "menuInApp": "アプリのメニューを押す",
+    "keyInApp": "アプリでキーを押す",
     "readCode": "コードを見る",
     "checkPages": "ページを検査",
     "deleteNode": "概念を削除",
@@ -627,6 +633,7 @@
     "heldBack": {
       "reads-only": "この依頼では読み取りしかできません",
       "not-of-atlas": "別のサーバーがAtlasのサーバーの名前を使っています",
+      "not-for-a-helper": "Macアプリを使えるのは、会話しているエージェントだけです",
       "not-judged": "Atlasが時間内に確認できませんでした",
       "not-of-the-round": "この自動化に許可された作業ではありません",
       "not-a-read": "名前からは読み取りだけのツールかどうかわかりません"

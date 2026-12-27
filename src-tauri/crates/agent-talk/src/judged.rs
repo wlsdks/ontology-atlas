@@ -25,6 +25,15 @@ impl TurnLimit {
     }
 }
 
+/// Who wrote a message that Atlas hands to an agent.
+#[wire(input)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WrittenBy {
+    Person,
+    /// Atlas wrote it for a press of theirs.
+    App,
+}
+
 /// Why Atlas did not let a step go, before anybody was asked.
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,6 +48,8 @@ pub enum WhyHeldBack {
     },
     /// The tool is of another server, which took the name of Atlas's.
     NotOfAtlas,
+    /// Only the agent the person talks to may do it, and one that it began tried.
+    NotForAHelper,
     /// It is no part of the round the agent works on.
     NotOfTheRound,
     /// The name of a service's tool does not say that it only reads, and a round does nothing else there.
@@ -100,6 +111,7 @@ impl WhyHeldBack {
             Self::PersonsWords { file, .. } => file.len(),
             Self::ReadsOnly
             | Self::NotOfAtlas
+            | Self::NotForAHelper
             | Self::NotOfTheRound
             | Self::NotARead
             | Self::NotJudged => 0,

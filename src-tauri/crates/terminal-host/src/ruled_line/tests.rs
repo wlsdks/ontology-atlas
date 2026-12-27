@@ -26,6 +26,7 @@ fn run() -> RuledRun {
         atlas_server: None,
         limit: TurnLimit::Follows,
         message_id: Uuid::nil(),
+        written_by: None,
         limit_of_talk: TurnLimit::Follows,
         judge: None,
     }

@@ -18,6 +18,7 @@ fn request(tool: &str, input: &Value) -> AnswerForm {
         what: Arc::new(wanted(&ClaudeCode, tool, &input, &place).unwrap()),
         input,
         offered: Vec::new(),
+        call: None,
     }
 }
 

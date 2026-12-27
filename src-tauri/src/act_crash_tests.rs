@@ -25,6 +25,7 @@ use crate::compositions::task_asks::tests::{
     panel::{talk_hold_scene, talk_open_scene},
     talk_send_scene, talk_stop_scene,
 };
+use crate::mac_hand::planted::to_crash;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 #[cfg(target_os = "macos")]
@@ -53,6 +54,15 @@ const SCENES: &[(&str, SceneBehind)] = &[
     #[cfg(target_os = "macos")]
     ("build_output_rule_set", rule_scene),
     ("fix_worktree_delete", deletion_scene),
+    ("hand_ask_answer", |door| {
+        hand_scene("hand_ask_answer", door)
+    }),
+    ("hand_permission_ask", |door| {
+        hand_scene("hand_permission_ask", door)
+    }),
+    ("hand_pick", |door| hand_scene("hand_pick", door)),
+    ("hand_stop", |door| hand_scene("hand_stop", door)),
+    ("hand_unpick", |door| hand_scene("hand_unpick", door)),
     ("new_task_setting_keep", keep_scene),
     ("new_task_settings_start_over", start_over_scene),
     ("projects_folder_change", change_scene),
@@ -111,6 +121,24 @@ const OF_A_TERMINAL: [&str; 6] = [
     "task_ask_answer",
     "task_end_settle",
 ];
+
+/// What an agent waits for or was stopped at is in Atlas's memory alone, so a crash leaves nothing of
+/// this act that could be compared: the next Atlas has no agent that waits.
+const OF_THE_MEMORY: [&str; 1] = ["hand_go_on"];
+
+/// One act of the hand over planted parts, which has something to change.
+fn hand_scene(act: &str, door: Door) -> Scene {
+    let folder = TestFolder::plain("hand-acts");
+    let to_crash = to_crash(act, &folder).unwrap();
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    to_crash.register(&mut catalogue);
+    Scene {
+        catalogue,
+        input: to_crash.input,
+        flips: to_crash.flips,
+        keeps: Box::new(folder),
+    }
+}
 
 const ACT: &str = "ATLAS_CRASH_ACT";
 const FOLDER: &str = "ATLAS_CRASH_FOLDER";
@@ -319,7 +347,9 @@ fn crashed(act: &str, at: usize) -> (bool, Left) {
 #[test]
 fn every_act_tells_the_truth_after_a_crash_at_each_step() {
     let folder = TestFolder::canonical("crash-registry");
-    let mut registered = NextAtlas::over(folder.to_path_buf()).acts();
+    let atlas = NextAtlas::over(folder.to_path_buf());
+    let mut registered = atlas.acts();
+    assert!(OF_THE_MEMORY.iter().all(|act| registered.remove(act)));
     if !cfg!(target_os = "macos") {
         assert!(OF_THE_DISK.iter().all(|act| registered.remove(act)));
         assert!(OF_A_TERMINAL.iter().all(|act| registered.remove(act)));

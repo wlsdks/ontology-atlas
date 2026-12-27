@@ -3,8 +3,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
-use agent_talk::TurnLimit;
 use agent_talk::program::Mode;
+use agent_talk::{TurnLimit, WrittenBy};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, List, Operation, Text, lists_codes, wire,
 };
@@ -15,7 +15,7 @@ use uuid::Uuid;
 use super::LeftRunning;
 use crate::compositions::task_asks::kept_talks::{KeptPanel, KeptTalk};
 use crate::compositions::task_asks::panel_run::{
-    OfOpening, check, kind_of, name_of_atlas_server, prepare,
+    OfOpening, Prepared, check, kind_of, name_of_atlas_server, prepare,
 };
 use crate::compositions::task_asks::panels::{PanelTalk, RunKind};
 use crate::compositions::task_asks::program_of_talk::ProgramOfTalk;
@@ -60,6 +60,10 @@ pub(crate) struct TalkOpenInput {
     pub(crate) limit: TurnLimit,
     /// What the conversation lets it do at most, whoever writes, until `talk_hold` says otherwise.
     pub(crate) limit_of_talk: TurnLimit,
+    /// Whether the agent may look at the apps of this Mac and press in them, where the run is one that can.
+    pub(crate) may_have_hand: bool,
+    /// Who wrote `message`. `None` for one that is answered without the hand.
+    pub(crate) hand_for: Option<WrittenBy>,
     /// It asks before each write also when it is gone on with later, whatever the settings say then.
     keeps_asking: bool,
     /// Beside what the agent is told of itself. Atlas adds the name its server has.
@@ -190,6 +194,20 @@ pub(crate) struct TalkOpened {
     atlas_server: Option<String>,
     /// How a fix runs its commands here. `None` for any other conversation.
     fix_commands: Option<FixCommands>,
+    hand: HandOfTalk,
+}
+
+/// Whether the agent of a conversation can look at the apps of this Mac and press in them.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum HandOfTalk {
+    Given {},
+    /// The agent would load another server of that name by `file`, or the file cannot be read.
+    NameTaken {
+        file: String,
+    },
+    /// It was not asked for, the run is none that may have it, or this Atlas has none.
+    None {},
 }
 
 #[wire(output)]
@@ -412,6 +430,17 @@ impl Performs<TalkOpen> for Reads {
     }
 }
 
+/// The settings folder that the agent of the conversation reads: `<account>/projects/<folder>/<session>.jsonl`.
+fn account_of(talk: &PanelTalk) -> Option<PathBuf> {
+    if talk.program != ProgramOfTalk::ClaudeCode {
+        return None;
+    }
+    let file = talk.session()?.file?;
+    let projects = file.parent()?.parent()?;
+    let account = projects.parent().filter(|_| projects.ends_with("projects"));
+    account.map(Path::to_path_buf)
+}
+
 impl Reads {
     /// `None` for one that begins.
     fn earlier(&self, asked: &TalkOpenInput) -> Result<Option<Arc<PanelTalk>>, TalkOpenFailure> {
@@ -468,15 +497,9 @@ impl Reads {
         let (Mode::ThePersons, Some(talk)) = (picked, planned) else {
             return picked;
         };
-        // `<account>/projects/<folder>/<session>.jsonl`, by which the settings are those that this agent reads.
-        let file = talk.session().and_then(|session| session.file);
-        let account = file.as_deref().and_then(|file| {
-            let projects = file.parent()?.parent()?;
-            projects.parent().filter(|_| projects.ends_with("projects"))
-        });
-        account.map_or(Mode::Asks, |account| {
+        account_of(talk).map_or(Mode::Asks, |account| {
             let ran = self.app.ran_last(talk);
-            (self.app.own_mode)(folder, account, ran.as_deref())
+            (self.app.own_mode)(folder, &account, ran.as_deref())
         })
     }
 
@@ -510,7 +533,8 @@ impl Reads {
             .as_ref()
             .map_or_else(name_of_atlas_server, |talk| talk.atlas_server.clone());
         let place = self.app.place(asked)?;
-        let mut run = {
+        let account = earlier.as_deref().and_then(account_of);
+        let Prepared { mut run, hand } = {
             let conversation = match &asked.conversation {
                 TalkConversation::GoesOn { opened, .. } => Uuid::parse_str(opened.as_str()),
                 TalkConversation::New {} => Ok(*id),
@@ -519,6 +543,7 @@ impl Reads {
             let of = OfOpening {
                 id: *id,
                 conversation,
+                account: account.as_deref(),
             };
             prepare(&self.app, &place, asked, start, &name, of)?
         };
@@ -576,6 +601,7 @@ impl Reads {
             terminal,
             atlas_server,
             fix_commands: place.fix().map(commands_of),
+            hand,
         };
         let is_held = |terminal: &str| self.talks.holds(terminal);
         self.panels.opened(&talk, *id, told.clone(), is_held);

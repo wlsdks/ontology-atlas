@@ -5,6 +5,7 @@ import { evaluateDesktopReleasePreflight } from "../lib/desktop/release-script-c
 import { inspectCodexRunContract } from "../lib/desktop/codex-run-contract.mjs";
 import { connectSrcIsExact, DESKTOP_CONNECT_SRC_TOKENS } from "../lib/desktop/desktop-csp.mjs";
 import { matches } from "../lib/i18n/locale-vocabulary.mjs";
+import { appSigningCommands } from "../lib/macos-artifact/app-signing.mjs";
 import { blankComments } from "../quality/source-language/inventory.mjs";
 import { APP_FOLDER } from "../lib/web/built-folders.mjs";
 import { APP_VERSION_FILE_LIST, readAppVersions, versionMismatches } from "../lib/release-versions.mjs";
@@ -1127,17 +1128,18 @@ if (
   );
 }
 
+const signingCommands = appSigningCommands("/A.app", "identity", { timestamp: true });
 if (
   pkg.scripts?.["desktop:sign"] === "node scripts/desktop/sign-macos-app.mjs" &&
-  signMacosScript.includes('"--deep"') &&
-  signMacosScript.includes('"--options"') &&
-  signMacosScript.includes('"runtime"') &&
-  signMacosScript.includes('"--timestamp"') &&
+  pkg.scripts?.["desktop:sign:local"] === "node scripts/desktop/sign-macos-app.mjs --local" &&
+  signMacosScript.includes("appSigningCommands(appPath, identity") &&
+  signingCommands.at(-1).at(-1) === "/A.app" &&
+  signingCommands.every((command) => !command.includes("--deep") && command.join(" ").includes("--options runtime --timestamp")) &&
   signMacosScript.includes('["--verify", "--deep", "--strict", "--verbose=2", appPath]')
 ) {
-  pass("desktop signing script deeply signs the release app with hardened runtime and strict verification");
+  pass("desktop signing script signs the inner programs and then the app, with hardened runtime and strict verification");
 } else {
-  fail("package.json must expose desktop:sign as node scripts/desktop/sign-macos-app.mjs, and scripts/desktop/sign-macos-app.mjs must deeply sign the app with hardened runtime, timestamping, and strict deep verification");
+  fail("package.json must expose desktop:sign as node scripts/desktop/sign-macos-app.mjs, and it must sign the helper, the MCP program and then the app with hardened runtime and timestamping, never with --deep, and verify them deeply and strictly");
 }
 
 if (pkg.scripts?.["desktop:notarize"] === "node scripts/desktop-release/notarize-macos-dmg.mjs") {
@@ -1164,7 +1166,7 @@ if (pkg.scripts?.["desktop:dev"] === "pnpm mcp:build-local && pnpm tauri dev --c
 // after installing.
 if (
   pkg.scripts?.["desktop:build:app"] ===
-    "node scripts/desktop/clean-tauri-macos-apps.mjs && pnpm mcp:build-binary && pnpm tauri build --bundles app -- --locked" &&
+    "node scripts/desktop/clean-tauri-macos-apps.mjs && pnpm mcp:build-binary && pnpm hand:build && pnpm tauri build --bundles app -- --locked" &&
   pkg.scripts?.["mcp:build-binary"] === "node scripts/packaging/build-mcp-binary.mjs" &&
   tauriConfig.bundle?.externalBin?.includes("binaries/ontology-atlas-mcp") &&
   cleanTauriMacosAppsScript.includes('"bundle"') &&
@@ -1177,14 +1179,14 @@ if (
   );
 } else {
   fail(
-    "package.json must expose desktop:build:app as node scripts/desktop/clean-tauri-macos-apps.mjs && pnpm mcp:build-binary && pnpm tauri build --bundles app -- --locked, mcp:build-binary as node scripts/packaging/build-mcp-binary.mjs, tauri.conf.json bundle.externalBin must carry binaries/ontology-atlas-mcp, and the cleaner must remove stale macOS .app bundles before Tauri rebuilds",
+    "package.json must expose desktop:build:app as node scripts/desktop/clean-tauri-macos-apps.mjs && pnpm mcp:build-binary && pnpm hand:build && pnpm tauri build --bundles app -- --locked, mcp:build-binary as node scripts/packaging/build-mcp-binary.mjs, tauri.conf.json bundle.externalBin must carry binaries/ontology-atlas-mcp, and the cleaner must remove stale macOS .app bundles before Tauri rebuilds",
   );
 }
 
 if (
   pkg.scripts?.["desktop:deploy:app"] === "node scripts/desktop/deploy-macos-app-local.mjs" &&
   pkg.scripts?.["desktop:build:app:local"] ===
-    "node scripts/desktop/clean-tauri-macos-apps.mjs && pnpm mcp:build-binary && pnpm tauri build --bundles app --config '{\"bundle\":{\"createUpdaterArtifacts\":false}}' -- --locked" &&
+    "node scripts/desktop/clean-tauri-macos-apps.mjs && pnpm mcp:build-binary && pnpm hand:build && pnpm tauri build --bundles app --config '{\"bundle\":{\"createUpdaterArtifacts\":false}}' -- --locked" &&
   deployMacosAppLocalScript.includes("desktop:build:app:local") &&
   deployMacosAppLocalScript.includes('path.join("/Applications", names.appBundleName)') &&
   deployMacosAppLocalScript.includes("ditto") &&
