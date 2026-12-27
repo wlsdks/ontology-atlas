@@ -401,6 +401,10 @@ fn register_operations<R: tauri::Runtime>(
         move || agent_setup::program_for_agents(&app)
     }));
     mac_hand::operations::register(catalogue, &desk);
+    #[cfg(target_os = "macos")]
+    if mac_hand::IS_OFFERED && !stays_out_of_sight() {
+        app_shell::hand_guide::stands_by(app, &desk);
+    }
     workarounds::operations::register(
         catalogue,
         &workarounds::fix_worktree::deletion::Fixes::of(app),

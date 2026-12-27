@@ -14,6 +14,8 @@ pub(crate) mod control_tower;
 pub(crate) mod covered_window;
 pub(crate) mod deep_link;
 #[cfg(target_os = "macos")]
+pub(crate) mod hand_guide;
+#[cfg(target_os = "macos")]
 pub(crate) mod open_file_limit;
 pub(crate) mod open_in_editor;
 pub(crate) mod opens_with_mac;

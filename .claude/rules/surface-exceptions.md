@@ -226,10 +226,10 @@ The twenty-fourth, macOS alone:
 | | |
 |---|---|
 | Read | of each window on the screen: its owner's process number, layer, opacity and bounds (`src-tauri/src/app_shell/system_calls/macos/window_list.rs`) |
-| When | the window has no focus and the system calls it visible: once a second, four times while it is hidden; a look under way as the focus returns goes on for up to 30 s, its answer dropped |
-| Returned | one yes or no: every point of the main window is hidden (`app_shell/covered_window.rs`) |
-| Never | a title or a program's name taken out of the answer, a picture, a permission asked of macOS; a fact of a window kept, logged or sent |
-| Gate | the tests in `covered_window.rs`; `src/shared/lib/desktop-shell/tauri-covered-window.test.ts` |
+| When | the window has no focus and the system calls it visible: once a second, four times while it is hidden; a look under way as the focus returns goes on for up to 30 s, its answer dropped. While the guide to the hand's permission stands (`app_shell/hand_guide.rs`) and System Settings or Atlas is in front: four times a second, up to 30 while that window moves |
+| Returned | one yes or no: every point of the main window is hidden (`app_shell/covered_window.rs`). To the guide: where System Settings' windows are, to stand beside them |
+| Never | a title or a program's name taken out of the answer, a picture, a permission asked of macOS; a fact of a window logged, sent or kept past the guide |
+| Gate | the tests in `covered_window.rs` and `hand_guide/`; `src/shared/lib/desktop-shell/tauri-covered-window.test.ts` |
 | Record | `fcd01b36` |
 
 Another fact of a window needs a record.
