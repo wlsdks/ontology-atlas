@@ -3149,6 +3149,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "hook-relay"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "html5ever"
 version = "0.40.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7361,6 +7369,7 @@ dependencies = [
  "agent-programs",
  "agent-talk",
  "confined-files",
+ "hook-relay",
  "libc",
  "machine-calls",
  "proptest",
@@ -7368,9 +7377,11 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "terminal-host",
  "turn-engine",
  "uuid",
  "vt100",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

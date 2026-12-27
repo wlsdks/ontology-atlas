@@ -1,17 +1,25 @@
 //! How Codex is called for a run whose rules Atlas names.
 
 use agent_talk::TurnLimit;
-use agent_talk::program::{Attaches, FilesOfRun, Mode, RULED_FOLDER, RuledWords, Settings, Tools};
+use agent_talk::program::{
+    Attaches, FilesOfRun, Mode, RuledCall, RuledWords, Settings, TextOfWord, Tools, Word,
+};
 
-const READS_ONLY: &str = " --sandbox read-only --ask-for-approval never";
 /// Their settings may have a model answer in their place.
-const ASKS_THE_PERSON: &str =
-    r#" --sandbox read-only --ask-for-approval on-request --config='approvals_reviewer="user"'"#;
-const ACCEPTS_EDITS: &str = r#" --sandbox workspace-write --ask-for-approval on-request --config='approvals_reviewer="user"'"#;
+const THE_PERSON_ANSWERS: &str = r#"approvals_reviewer="user""#;
+
+fn sandbox(sandbox: &'static str, asks: &'static str) -> Vec<Word> {
+    let words = ["--sandbox", sandbox, "--ask-for-approval", asks];
+    words.map(Word::plain).into()
+}
+
+fn config(text: String) -> Word {
+    Word::of("--config=", TextOfWord::Quoted(text))
+}
 
 /// `None` where its options cannot hold it to that: it reads the person's settings whatever it is told, it
 /// always has its shell, and its instructions would take the place of the person's own. No option keeps it from taking up what a message names, as a skill.
-pub(super) fn ruled_call(run: &RuledWords<'_>) -> Option<String> {
+pub(super) fn ruled_call(run: &RuledWords<'_>) -> Option<RuledCall> {
     let FilesOfRun {
         settings,
         servers,
@@ -26,24 +34,28 @@ pub(super) fn ruled_call(run: &RuledWords<'_>) -> Option<String> {
     if !is_held {
         return None;
     }
-    let mut call = format!("'/usr/bin/env' 'codex'{}", run.starts);
-    call.push_str(match (run.limit, run.mode) {
-        (TurnLimit::ReadsOnly, _) | (_, Mode::Plans) => READS_ONLY,
+    let asks_in = |of: &'static str| {
+        let mut words = sandbox(of, "on-request");
+        words.push(config(THE_PERSON_ANSWERS.to_owned()));
+        words
+    };
+    let mut words = match (run.limit, run.mode) {
+        (TurnLimit::ReadsOnly, _) | (_, Mode::Plans) => sandbox("read-only", "never"),
         // Codex has no mode of the last two, so each asks.
         (TurnLimit::AsksEachWrite, _)
-        | (_, Mode::Asks | Mode::DeniesWhatWouldAsk | Mode::BypassesPermissions) => ASKS_THE_PERSON,
-        (TurnLimit::Follows, Mode::ThePersons) => "",
-        (TurnLimit::Follows, Mode::AcceptsEdits) => ACCEPTS_EDITS,
-        (TurnLimit::Follows, Mode::Auto) => " --approve-for-me",
-    });
+        | (_, Mode::Asks | Mode::DeniesWhatWouldAsk | Mode::BypassesPermissions) => {
+            asks_in("read-only")
+        }
+        (TurnLimit::Follows, Mode::ThePersons) => Vec::new(),
+        (TurnLimit::Follows, Mode::AcceptsEdits) => asks_in("workspace-write"),
+        (TurnLimit::Follows, Mode::Auto) => vec![Word::plain("--approve-for-me")],
+    };
     if let Some(model) = run.model {
-        call.push_str(&format!(" --model '{}'", model.as_str()));
+        let model = TextOfWord::Quoted(model.as_str().to_owned());
+        words.extend([Word::plain("--model"), Word::of("", model)]);
     }
-    for file in [settings, servers] {
-        call.push_str(&format!(
-            r#" --config="$(/bin/cat "${RULED_FOLDER}/{file}")""#
-        ));
-    }
+    let handed = [settings, servers].map(TextOfWord::WhatStandsIn);
+    words.extend(handed.map(|text| Word::of("--config=", text)));
     // Its sandbox holds no server, so the tools of ours that write ask as well. It stands behind the servers,
     // since Codex takes these in order and a whole table takes the place of what stood.
     if let Some(server) = run.atlas_server.filter(|_| run.limit > TurnLimit::Follows) {
@@ -51,9 +63,14 @@ pub(super) fn ruled_call(run: &RuledWords<'_>) -> Option<String> {
         if !server.chars().all(is_plain) {
             return None;
         }
-        call.push_str(&format!(
-            r#" --config='mcp_servers.{server}.default_tools_approval_mode="writes"'"#
-        ));
+        words.push(config(format!(
+            r#"mcp_servers.{server}.default_tools_approval_mode="writes""#
+        )));
     }
-    Some(call)
+    Some(RuledCall {
+        variables: &[],
+        command: super::COMMAND,
+        starts: run.starts.to_owned(),
+        words,
+    })
 }

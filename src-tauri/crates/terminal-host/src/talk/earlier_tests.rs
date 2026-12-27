@@ -225,6 +225,7 @@ fn a_file_that_is_cut_short_or_in_another_form_says_that_there_was_more() {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn only_the_file_of_the_conversation_itself_is_opened() {
     let mut planted = Planted::new();

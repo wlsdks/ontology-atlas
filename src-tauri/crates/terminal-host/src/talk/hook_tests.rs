@@ -12,7 +12,7 @@ use super::*;
 const AS_CODEX_SHOWS_IT: &str = include_str!("hook_as_codex_shows_it.txt");
 
 fn shown(folder: &str) -> String {
-    let hooks = hooks(&Codex, Path::new(folder), IsJudged::Yes).unwrap();
+    let hooks = hooks(&Codex, &Reporter::here(), Path::new(folder), IsJudged::Yes).unwrap();
     let mut alike: Vec<(String, Vec<&str>)> = Vec::new();
     for (event, entry) in &hooks {
         let hook = &entry[0]["hooks"][0];
@@ -39,7 +39,7 @@ fn a_person_trusts_a_text_that_no_run_changes_and_no_change_of_it_goes_unseen() 
 
 /// What the hook of a call says where Atlas does not answer.
 fn unanswered(folder: &Path, report: &Value) -> String {
-    let hooks = hooks(&Codex, folder, IsJudged::Yes).unwrap();
+    let hooks = hooks(&Codex, &Reporter::here(), folder, IsJudged::Yes).unwrap();
     let command = hooks["PreToolUse"][0]["hooks"][0]["command"].as_str();
     let mut hook = Command::new("/bin/sh")
         .args(["-c", command.unwrap()])

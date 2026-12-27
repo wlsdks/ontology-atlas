@@ -16,12 +16,9 @@ mod reading_back;
 mod turns_told;
 mod typing;
 
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read as _, Write as _};
+use std::fs;
+use std::io::{self, Read as _};
 use std::net::Shutdown;
-use std::os::fd::AsFd as _;
-use std::os::unix::fs::OpenOptionsExt as _;
-use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -31,15 +28,16 @@ use agent_talk::program::{IsJudged, Report, Request, TalkProgram};
 use agent_talk::{
     FirstQuestion, ItemKey, Order, SaidAt, Sending, TurnUndo, WhyHeldBack, WhyMissed, WriteNote,
 };
-use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use super::answer_form::AnswerForm;
-use super::hook::{NOT_HEARD, SHELL, SOCKET, hooks};
+use super::channel::{Connection, Listener, Sources, Wakes, accept, listen_in, write_by};
+use super::hook::{NOT_HEARD, Reporter, hooks};
 use super::runner::{Reply, Runner, Stands, Waits};
 use super::steps::OfRun;
 use crate::opening::{Arrived, HearsTalk};
+use crate::own_folder::open_as_it_stands;
 use calls::Calls;
 use coming::{Come, Coming, HELD_FOR_ONE, Progress, Reading, Way, read_time};
 use faults::IsHeard;
@@ -48,7 +46,7 @@ use limits::Limits;
 pub(crate) use of_what::OfWhat;
 use turns_told::TurnsTold;
 pub(crate) use typing::Hand;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) use typing::STANDS_FOR;
 use typing::{LineWatch, Typing};
 
@@ -80,9 +78,7 @@ struct ToDo {
 
 struct Shared {
     to_do: Mutex<ToDo>,
-    /// A byte into it wakes the thread.
-    wake: UnixStream,
-    woken: UnixStream,
+    wakes: Wakes,
 }
 
 impl Shared {
@@ -91,43 +87,37 @@ impl Shared {
     }
 
     fn wake(&self) {
-        // Full, it wakes the thread as well.
-        let _ = (&self.wake).write(&[0]);
+        self.wakes.wake();
     }
 }
 
 impl HookDesk {
     pub(crate) fn new() -> io::Result<Self> {
-        let (wake, woken) = UnixStream::pair()?;
-        wake.set_nonblocking(true)?;
-        woken.set_nonblocking(true)?;
         Ok(Self {
             shared: Arc::new(Shared {
                 to_do: Mutex::default(),
-                wake,
-                woken,
+                wakes: Wakes::new()?,
             }),
         })
     }
 
-    /// `folder` is the terminal's own, which only this account can open. An error as well where the
-    /// computer has no zsh, as many of Linux: a hook that cannot start would be told to the person as
-    /// one that failed.
+    /// `folder` is the terminal's own, which only this account can open.
     pub(crate) fn open(
         &self,
         folder: &Path,
+        reporter: &Reporter,
         of: OfWhat,
         talk: Arc<dyn HearsTalk>,
     ) -> io::Result<HookDoor> {
-        fs::metadata(SHELL)?;
         let judging = if of.judge.is_some() {
             IsJudged::Yes
         } else {
             IsJudged::No
         };
-        let hooks = hooks(of.program, folder, judging).ok_or(io::ErrorKind::InvalidFilename)?;
-        let listener = UnixListener::bind(folder.join(SOCKET))?;
-        listener.set_nonblocking(true)?;
+        let hooks = hooks(of.program, reporter, folder, judging);
+        let hooks = hooks.ok_or(io::ErrorKind::InvalidFilename)?;
+        let hears = Arc::clone(&self.shared);
+        let listener = listen_in(folder, Arc::new(move || hears.wake()))?;
         let limits = Limits::of(of.program, of.limit_of_talk, of.called_with);
         let first = of.first_message.as_deref().zip(of.first_written_by);
         let turns = TurnsTold::to(of.judge.clone(), first);
@@ -201,7 +191,7 @@ struct Asking {
     id: ItemKey,
     form: AnswerForm,
     /// The same connection as the one the thread listens on.
-    connection: UnixStream,
+    connection: Connection,
 }
 
 /// What the thread and whoever answers or types share of one terminal.
@@ -452,7 +442,7 @@ impl Held {
 /// One terminal as the thread hears it.
 struct Listening {
     program: &'static dyn TalkProgram,
-    listener: UnixListener,
+    listener: Listener,
     folder: PathBuf,
     terminal: String,
     runner: Runner,
@@ -463,7 +453,7 @@ struct Listening {
     coming: Vec<Coming>,
     held: Vec<Held>,
     /// The connection of each question that waits, to hear its hook end.
-    asking: Vec<(ItemKey, UnixStream)>,
+    asking: Vec<(ItemKey, Connection)>,
     line_watch: Option<LineWatch>,
     /// When the input line is looked at again, after a key of the person's.
     looks_at_line: Option<Instant>,
@@ -530,8 +520,8 @@ impl Listening {
 
     fn accept(&mut self) {
         while self.coming.len() < MOST_COMING {
-            match self.listener.accept() {
-                Ok((connection, _)) => self.coming.extend(Coming::new(self.program, connection)),
+            match accept(&self.listener) {
+                Ok(connection) => self.coming.push(Coming::new(self.program, connection)),
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => return,
                 // As where every file number of Atlas is taken: the same would come at once again.
                 Err(_) => return thread::sleep(AFTER_A_FAILURE),
@@ -655,7 +645,7 @@ impl Listening {
         }
     }
 
-    fn ask(&mut self, at: SaidAt, request: Request, connection: UnixStream) {
+    fn ask(&mut self, at: SaidAt, request: Request, connection: Connection) {
         let id = ItemKey::new(Uuid::new_v4().to_string());
         // Held until the question stands among those that wait, so a key comes before it or after it.
         let mut door = locked(&self.door);
@@ -715,25 +705,20 @@ impl Listening {
         coming.chain(held).sum()
     }
 
-    fn sources<'a>(&'a self, sources: &mut Vec<PollFd<'a>>) {
+    fn sources<'a>(&'a self, sources: &mut Sources<'a>) {
         if self.coming.len() < MOST_COMING {
-            sources.push(PollFd::new(&self.listener, PollFlags::IN));
+            sources.listener(&self.listener);
         }
-        let coming = self.coming.iter().map(|one| one.connection.as_fd());
-        let asking = self.asking.iter().map(|(_, one)| one.as_fd());
-        let connections = coming.chain(asking);
-        sources.extend(connections.map(|one| PollFd::from_borrowed_fd(one, PollFlags::IN)));
+        let coming = self.coming.iter().map(|one| &one.connection);
+        let asking = self.asking.iter().map(|(_, one)| one);
+        coming.chain(asking).for_each(|one| sources.connection(one));
     }
 }
 
 /// A program in the terminal may have put anything there, a pipe that never ends among it.
 fn read_missed(file: &Path) -> String {
-    let mut options = OpenOptions::new();
-    let flags = rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::NONBLOCK;
-    options.custom_flags(flags.bits().cast_signed());
     let mut times = String::new();
-    let opened: io::Result<File> = options.read(true).open(file);
-    if let Ok(opened) = opened {
+    if let Ok(opened) = open_as_it_stands(file) {
         let _ = opened.take(LONGEST_MISSED).read_to_string(&mut times);
     }
     times
@@ -747,7 +732,7 @@ fn listen(shared: &Shared) {
         held: 0,
     };
     loop {
-        let _ = (&shared.woken).read(&mut reading.room);
+        shared.wakes.is_awake(&mut reading.room);
         {
             let mut to_do = shared.to_do();
             if to_do.is_over {
@@ -760,43 +745,17 @@ fn listen(shared: &Shared) {
         let now = Instant::now();
         let next = doors.iter().filter_map(Listening::next).min();
         let wait = next.map(|next| next.saturating_duration_since(now));
-        let wait = wait.and_then(|wait| Timespec::try_from(wait).ok());
-        let mut sources = vec![PollFd::new(&shared.woken, PollFlags::IN)];
+        let mut sources = Sources::default();
         for door in &doors {
             door.sources(&mut sources);
         }
-        if poll(&mut sources, wait.as_ref()).is_err() {
+        if shared.wakes.wait(sources, wait).is_err() {
             thread::sleep(AFTER_A_FAILURE);
         }
     }
 }
 
-/// Writes all of `line`, or none of it counts: a hook prints a whole line alone.
-fn write_by(until: Instant, mut hook: &UnixStream, line: &[u8]) -> Option<()> {
-    let mut rest = line;
-    while !rest.is_empty() {
-        match hook.write(rest) {
-            Ok(0) => return None,
-            Ok(taken) => rest = rest.get(taken..)?,
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                waits_for(hook, PollFlags::OUT, until)?;
-            }
-            Err(_) => return None,
-        }
-    }
-    Some(())
-}
-
-/// None once it is `until`.
-fn waits_for(hook: &UnixStream, what: PollFlags, until: Instant) -> Option<()> {
-    let left = until.checked_duration_since(Instant::now())?;
-    let left = Timespec::try_from(left).ok()?;
-    let _ = poll(&mut [PollFd::new(hook, what)], Some(&left));
-    Some(())
-}
-
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod judging_tests;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests;

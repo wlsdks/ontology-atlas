@@ -1,6 +1,6 @@
 use std::ffi::{OsStr, OsString};
 use std::fs::{File, OpenOptions};
-use std::io;
+use std::io::{self, Write as _};
 use std::os::fd::OwnedFd;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::OpenOptionsExt;
@@ -8,9 +8,12 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
+use machine_calls::process_key::ProcessKey;
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::termios::{InputModes, OptionalActions, Winsize};
 
 use crate::Size;
+use crate::flow::Flow;
 
 /// Atlas's side of a terminal: what the program draws is read here, and what is typed is written.
 pub(crate) struct AtlasSide {
@@ -18,6 +21,24 @@ pub(crate) struct AtlasSide {
     /// The terminal's number in the system. It names this terminal only while `file` is open; after
     /// that the system gives it to the next one, which may be another app's.
     pub(crate) device: u32,
+}
+
+impl AtlasSide {
+    /// The program the terminal was opened for heads it until its end.
+    pub(crate) const fn root(&self, opened_for: ProcessKey) -> ProcessKey {
+        opened_for
+    }
+
+    /// Whether the program drew what was not read yet. What cannot be told counts as more.
+    pub(crate) fn has_more_to_read(&self) -> bool {
+        let mut looks = [PollFd::new(&self.file, PollFlags::IN)];
+        poll(&mut looks, Some(&Timespec::default())) != Ok(0)
+    }
+
+    /// Types `key`, of one byte, which goes or does not.
+    pub(crate) fn press(&self, _flow: &mut Flow, key: &str) -> bool {
+        (&self.file).write(key.as_bytes()).is_ok()
+    }
 }
 
 pub(crate) struct Started {

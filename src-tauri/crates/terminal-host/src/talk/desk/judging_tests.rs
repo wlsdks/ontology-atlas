@@ -1,5 +1,7 @@
 //! Calls that wait until they are judged, by the hook as Claude Code runs it.
 
+use std::io::Write as _;
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -18,6 +20,7 @@ use crate::judging::{
     CallEnd, CallLetGo, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, MayWrite, OfATurn,
 };
 use crate::sending::{HeldFrom, OwnMessage};
+use crate::talk::hook::SOCKET;
 use crate::talk::steps::{Begins, Offers};
 use crate::work_folder::WorkFolder;
 
@@ -222,7 +225,11 @@ impl Scene {
             judge: Some(Arc::new(judge)),
         };
         let one = Arc::new(One(Arc::clone(&talk)));
-        let door = Some(hooks.open(folder.path(), of, one).unwrap());
+        let door = Some(
+            hooks
+                .open(folder.path(), &Reporter::here(), of, one)
+                .unwrap(),
+        );
         Self {
             folder,
             _hooks: hooks,
@@ -303,7 +310,9 @@ fn starts(folder: &Path, report: &Value) -> Child {
 }
 
 fn starts_with(folder: &Path, event: &str, report: &[u8]) -> Child {
-    let hook = hooks(&ClaudeCode, folder, IsJudged::Yes).unwrap()[event][0]["hooks"][0].take();
+    let hook =
+        hooks(&ClaudeCode, &Reporter::here(), folder, IsJudged::Yes).unwrap()[event][0]["hooks"][0]
+            .take();
     let arguments = hook["args"].as_array().unwrap().iter();
     let mut started = Command::new(hook["command"].as_str().unwrap())
         .args(arguments.map(|one| one.as_str().unwrap()))
@@ -401,7 +410,13 @@ fn a_limited_call_is_refused_where_nobody_judges_it_in_time() {
 fn a_call_that_codex_asks_nobody_about_goes_where_atlas_answers() {
     let scene = Scene::new(ByName::default());
     scene.prompt("write");
-    let hooks = hooks(&Codex, scene.folder.path(), IsJudged::Yes).unwrap();
+    let hooks = hooks(
+        &Codex,
+        &Reporter::here(),
+        scene.folder.path(),
+        IsJudged::Yes,
+    )
+    .unwrap();
     let command = hooks[BEFORE_A_CALL][0]["hooks"][0]["command"].as_str();
     let mut hook = Command::new("/bin/sh")
         .args(["-c", command.unwrap()])
@@ -422,7 +437,7 @@ fn a_call_that_codex_asks_nobody_about_goes_where_atlas_answers() {
 #[test]
 fn the_hook_of_a_call_blocks_where_it_fails_and_no_other_does() {
     for program in [&ClaudeCode as &dyn TalkProgram, &Codex] {
-        let hooks = hooks(program, Path::new("/run"), IsJudged::Yes).unwrap();
+        let hooks = hooks(program, &Reporter::here(), Path::new("/run"), IsJudged::Yes).unwrap();
         for (event, entry) in &hooks {
             let blocks = entry[0]["hooks"][0]["onFailure"] == "block";
             assert_eq!(blocks, event == BEFORE_A_CALL, "{event}");
@@ -628,7 +643,8 @@ fn a_report_is_too_long_by_its_size_however_it_is_read() {
     for more in [0, 1] {
         for at_once in [2_048, 2 * coming::LONGEST_REPORT] {
             let (mut hook, connection) = UnixStream::pair().unwrap();
-            let mut coming = coming::Coming::new(&ClaudeCode, connection).unwrap();
+            connection.set_nonblocking(true).unwrap();
+            let mut coming = coming::Coming::new(&ClaudeCode, connection);
             let writes = thread::spawn(move || {
                 let report = "a".repeat(coming::LONGEST_REPORT - 1 + more);
                 write!(hook, "judges 1.000000\n{report}\0").unwrap();

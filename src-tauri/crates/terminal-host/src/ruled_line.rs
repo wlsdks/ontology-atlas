@@ -16,12 +16,7 @@ use crate::agent_line::{
 use crate::agent_marks::AgentMarks;
 use crate::hand_over::SETTINGS;
 use crate::opening::{LONGEST_FIRST_MESSAGE, Refusal};
-use crate::ruled_run::{RuledRun, RuledStart};
-
-/// What the line leaves with where the word is no plain call of the program.
-pub(crate) const WRAPPED: u8 = 122;
-/// What a shell leaves with that knows no such program.
-pub(crate) const NO_PROGRAM: u8 = 127;
+use crate::ruled_run::{NO_PROGRAM, RuledRun, RuledStart, WRAPPED};
 
 pub(crate) fn ruled_line(
     account_shell: &Path,
@@ -42,7 +37,7 @@ pub(crate) fn ruled_line(
     let on_the_path = on_the_path(run.program.command());
     let cannot_be_held = || Refusal::NotStarted(ErrorKind::Unsupported.into());
     let call = run.program.ruled_call(&run.words(&starts));
-    let call = call.ok_or_else(cannot_be_held)?;
+    let call = call.ok_or_else(cannot_be_held)?.in_a_line();
     let names_the_folder = named_folder(run.program, &format!("${RULED_FOLDER}"));
     Ok(AgentLine {
         shell: line_shell(account_shell),

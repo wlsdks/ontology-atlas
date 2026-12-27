@@ -174,7 +174,29 @@ impl Flow {
         self.is_dismissed = true;
     }
 
+    #[cfg(windows)]
+    pub(crate) const fn agent_stands(&mut self, agent: Agent) {
+        if let Some(marks) = &mut self.marks {
+            marks.stands(agent);
+        }
+    }
+
+    #[cfg(windows)]
+    pub(crate) const fn begins_anew(&mut self) {
+        if let Some(marks) = &mut self.marks {
+            marks.begins_anew();
+        }
+    }
+
+    #[cfg(windows)]
+    pub(crate) const fn turns_to_the_spare(&mut self) {
+        if let Some(marks) = &mut self.marks {
+            marks.turns_to_the_spare();
+        }
+    }
+
     /// The terminal closes before all that the program drew was read.
+    #[cfg(unix)]
     pub(crate) fn leaves_output_unread(&mut self) {
         if let Some(marks) = &mut self.marks {
             marks.may_have_missed_one();

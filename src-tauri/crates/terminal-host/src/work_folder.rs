@@ -63,15 +63,22 @@ impl WorkFolder {
         Path::new(path).is_absolute() && matches!(self.leads(path), Some(Leads::Inside(_)))
     }
 
-    /// From the folder, or the whole path to where it leads outside.
+    /// From the folder as Git names it, or the whole path to where it leads outside.
     pub(crate) fn name(&self, file: &str) -> String {
         match self.leads(file) {
-            Some(Leads::Inside(name)) if !name.as_os_str().is_empty() => {
-                name.to_string_lossy().into_owned()
-            }
+            Some(Leads::Inside(name)) if !name.as_os_str().is_empty() => as_git_has_it(&name),
             Some(Leads::Out(real)) => real.to_string_lossy().into_owned(),
             _ => file.to_owned(),
         }
+    }
+}
+
+fn as_git_has_it(name: &Path) -> String {
+    let name = name.to_string_lossy();
+    if cfg!(windows) {
+        name.replace('\\', "/")
+    } else {
+        name.into_owned()
     }
 }
 

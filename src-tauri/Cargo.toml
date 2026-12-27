@@ -74,6 +74,7 @@ members = [
   "crates/agent-talk",
   "crates/turn-engine",
   "crates/turn-judge",
+  "crates/hook-relay",
   "crates/terminal-host",
   "crates/started-work",
   "crates/task-changes",

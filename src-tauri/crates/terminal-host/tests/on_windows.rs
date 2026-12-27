@@ -1,0 +1,567 @@
+//! Real consoles on Windows, each in a home of its own: no file of the person who runs the tests is read.
+
+#![cfg(windows)]
+#![expect(
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    reason = "a helper of a test fails it as the test does"
+)]
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use agent_programs::{ClaudeCode, Codex};
+use agent_talk::program::{Attaches, Mode, Settings, Tools};
+use agent_talk::{Answers, Can, Heard, Leave, Order, RightToAnswer, Said, TurnLimit};
+use serde_json::{Map, Value, json};
+use tempfile::TempDir;
+use terminal_host::{
+    AccountFolder, Agent, Arrived, HearsTalk, Opening, OwnMessage, Program, Refusal, RuledRun,
+    RuledStart, Sent, Servers, Size, State, TalkStart, Terminals,
+};
+use turn_engine::{Hears, Talk, TalkStanding};
+use uuid::Uuid;
+
+const PATIENCE: Duration = Duration::from_secs(40);
+/// Each of these has another meaning to a shell of Windows, and none to a program that is given it.
+const HARD_TO_CARRY: &str =
+    "say \"hi\" & del %PATH% ^ | > out 'one' `two` $env:X \\\"end\\\\\n둘째 줄 한글 !x! \\";
+
+fn stand_in() -> PathBuf {
+    // `target/debug/deps/this.exe` lies beside `target/debug/examples`.
+    let test = std::env::current_exe().unwrap();
+    let built = test.parent().and_then(Path::parent).unwrap();
+    built.join(r"examples\stand_in_agent.exe")
+}
+
+struct HeardAlone(Mutex<Talk>);
+
+impl HearsTalk for HeardAlone {
+    fn opened(&self, _: &str) {}
+
+    fn hear(&self, _: &str, heard: Vec<Heard>, now: Instant) -> Option<Instant> {
+        let mut talk = self.0.lock().unwrap();
+        talk.pass_time(now);
+        for one in heard {
+            if let Said::Gone = one.said {
+                println!("the agent is gone");
+            }
+            talk.hear(one, now);
+        }
+        talk.waits_until()
+    }
+
+    fn forgotten(&self, _: &str) {}
+}
+
+struct Desk {
+    folder: TempDir,
+    terminals: Terminals,
+    talk: Arc<HeardAlone>,
+}
+
+impl Drop for Desk {
+    fn drop(&mut self) {
+        self.terminals.end_all();
+    }
+}
+
+#[derive(Clone, Default)]
+struct Screen(Arc<Mutex<Vec<u8>>>);
+
+impl Screen {
+    fn text(&self) -> String {
+        String::from_utf8_lossy(&self.0.lock().unwrap()).into_owned()
+    }
+
+    /// Without what only moves or colours.
+    fn letters(&self) -> String {
+        let mut letters = String::new();
+        let text = self.text();
+        let mut rest = text.chars().peekable();
+        while let Some(letter) = rest.next() {
+            if letter != '\x1b' {
+                letters.push(letter);
+                continue;
+            }
+            match rest.next() {
+                Some('[') => while rest.next().is_some_and(|one| !('@'..='~').contains(&one)) {},
+                Some(']') => while rest.next().is_some_and(|one| one != '\x07') {},
+                _ => {}
+            }
+        }
+        letters
+    }
+}
+
+fn until(what: &str, is_so: impl Fn() -> bool, shows: impl Fn() -> String) {
+    let limit = Instant::now() + PATIENCE;
+    while !is_so() {
+        assert!(Instant::now() < limit, "{what}: {}", shows());
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+impl Desk {
+    fn new() -> Self {
+        let folder = tempfile::Builder::new()
+            .prefix("it's 한 ")
+            .tempdir()
+            .unwrap();
+        let home = folder.path().join("home");
+        for made in [
+            r"home\.local\bin",
+            r"home\AppData\Roaming",
+            r"home\AppData\Local",
+            "work",
+        ] {
+            fs::create_dir_all(folder.path().join(made)).unwrap();
+        }
+        let root = std::env::var("SystemRoot").unwrap();
+        let shell = Path::new(&root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+        let talk = Talk::new(Can {
+            answers: Answers::HereOrElsewhere,
+        });
+        Self {
+            terminals: Terminals::for_account("sam", &home, &shell).reporting_by(&stand_in()),
+            folder,
+            talk: Arc::new(HeardAlone(Mutex::new(talk))),
+        }
+    }
+
+    fn with_an_agent() -> Self {
+        let desk = Self::new();
+        fs::copy(stand_in(), desk.home().join(r".local\bin\claude.exe")).unwrap();
+        desk
+    }
+
+    fn home(&self) -> PathBuf {
+        self.folder.path().join("home")
+    }
+
+    fn opening(&self, program: Program) -> Opening {
+        Opening {
+            folder: self.folder.path().join("work"),
+            size: Size { cols: 80, rows: 24 },
+            program,
+            account: None,
+            status_line: None,
+            talk: Some(Arc::<HeardAlone>::clone(&self.talk) as _),
+        }
+    }
+
+    fn open(&self, program: Program) -> (String, Screen) {
+        self.opened(self.opening(program))
+    }
+
+    fn opened(&self, opening: Opening) -> (String, Screen) {
+        let id = self.terminals.open(opening).unwrap();
+        let screen = Screen::default();
+        let draws = screen.clone();
+        let terminals = self.terminals.clone();
+        let shown = id.clone();
+        let page = Arc::new(move |bytes: Vec<u8>| {
+            draws.0.lock().unwrap().extend(&bytes);
+            // From another thread, as a page says it.
+            let (terminals, shown) = (terminals.clone(), shown.clone());
+            thread::spawn(move || terminals.drawn(&shown, bytes.len()));
+            true
+        });
+        self.terminals.attach(&id, page).unwrap();
+        (id, screen)
+    }
+
+    fn told(&self, name: &str) -> String {
+        let file = self.home().join(name);
+        until(name, || file.exists(), || self.did().join("\n"));
+        // Its writer may not have closed it yet.
+        until(name, || fs::read_to_string(&file).is_ok(), String::new);
+        fs::read_to_string(file).unwrap()
+    }
+
+    fn seen(&self) -> Value {
+        serde_json::from_str(&self.told("seen.json")).unwrap()
+    }
+
+    fn did(&self) -> Vec<String> {
+        let did = fs::read_to_string(self.home().join("did")).unwrap_or_default();
+        did.lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
+    }
+
+    fn until_talk(&self, what: &str, is_so: impl Fn(&turn_engine::TalkView) -> bool) {
+        until(
+            what,
+            || is_so(self.talk.0.lock().unwrap().view()),
+            || self.did().join("\n"),
+        );
+    }
+
+    fn state(&self, id: &str) -> (State, Option<Agent>, bool, bool) {
+        let listed = self.terminals.list().unwrap();
+        let one = listed.into_iter().find(|one| one.id == id).unwrap();
+        (one.state, one.agent, one.began_anew, one.is_spare)
+    }
+
+    fn question(&self) -> RightToAnswer {
+        self.until_talk("a question", |talk| talk.stands == TalkStanding::Asks);
+        let talk = self.talk.0.lock().unwrap();
+        RightToAnswer::of(talk.view().asks[0].id.clone())
+    }
+}
+
+const fn is_over(talk: &turn_engine::TalkView) -> bool {
+    matches!(talk.stands, TalkStanding::Answered | TalkStanding::Stopped)
+}
+
+fn args(seen: &Value) -> Vec<&str> {
+    let args = seen["args"].as_array().unwrap().iter();
+    args.map(|one| one.as_str().unwrap()).collect()
+}
+
+fn first(message: &str) -> TalkStart {
+    TalkStart::First {
+        session: Uuid::nil(),
+        message: message.into(),
+    }
+}
+
+fn run(message: &str) -> RuledRun {
+    RuledRun {
+        program: &ClaudeCode,
+        start: RuledStart::Anew(Uuid::nil()),
+        message: message.into(),
+        instructions: Some("Say \"yes\".\nThen stop.".into()),
+        rules: Arc::new(|_| {
+            let rules = json!({ "ask": ["Bash"] });
+            Some(Map::from_iter([("permissions".to_owned(), rules)]))
+        }),
+        servers: Servers::default(),
+        settings: Settings::ThePersons,
+        tools: Tools::TheUsual,
+        attaches: Attaches::WhatIsNamed,
+        mode: Mode::Asks,
+        model: None,
+        atlas_server: None,
+        limit: TurnLimit::Follows,
+        message_id: Uuid::nil(),
+        written_by: None,
+        limit_of_talk: TurnLimit::Follows,
+        judge: None,
+    }
+}
+
+fn runs(pid: u32) -> bool {
+    let asked = Command::new("tasklist.exe")
+        .args(["/NH", "/FI", &format!("PID eq {pid}")])
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&asked.stdout).contains(&format!(" {pid} "))
+}
+
+#[test]
+fn a_shell_echoes_korean_keeps_its_size_and_ends_with_all_it_started() {
+    let desk = Desk::new();
+    let (id, screen) = desk.open(Program::Shell);
+    let types = |line: &str| desk.terminals.write(&id, line).unwrap();
+    until(
+        "a prompt",
+        || screen.letters().contains("PS "),
+        || screen.text(),
+    );
+    types("[Console]::OutputEncoding = [Text.Encoding]::UTF8; 'an' + 'swer: 한글'\r");
+    let has = |text: &str| screen.letters().contains(text);
+    until("an echo", || has("answer: 한글"), || screen.text());
+    let size = Size {
+        cols: 111,
+        rows: 31,
+    };
+    desk.terminals.resize(&id, size).unwrap();
+    types("'w=' + [Console]::WindowWidth + ' h=' + [Console]::WindowHeight\r");
+    until("the new size", || has("w=111 h=31"), || screen.text());
+    assert_eq!(desk.terminals.runs_a_program(&id).unwrap(), Some(false));
+    types("'pid=' + (Start-Process ping '-n','600','127.0.0.1' -NoNewWindow -PassThru).Id + '='\r");
+    let told = || {
+        let text = screen.letters();
+        let pid = text.rsplit("pid=").next()?.split('=').next()?;
+        pid.parse::<u32>().ok()
+    };
+    until("a program", || told().is_some_and(runs), || screen.text());
+    let pid = told().unwrap();
+    assert_eq!(desk.terminals.runs_a_program(&id).unwrap(), Some(true));
+    assert!(desk.terminals.programs_in(&id).contains(&pid));
+    assert_eq!(desk.terminals.end(&id).unwrap(), Some(0));
+    assert!(!runs(pid), "what the shell started runs on");
+    assert_eq!(desk.state(&id).0, State::Ended);
+}
+
+#[test]
+fn a_shell_that_the_person_leaves_ends_its_terminal() {
+    let desk = Desk::new();
+    let (id, screen) = desk.open(Program::Shell);
+    until(
+        "a prompt",
+        || screen.letters().contains("PS "),
+        || screen.text(),
+    );
+    desk.terminals
+        .write(&id, "'the ' + 'last'; exit\r")
+        .unwrap();
+    until(
+        "the end",
+        || desk.state(&id).0 == State::Ended,
+        || screen.text(),
+    );
+    assert!(screen.letters().contains("the last"), "{}", screen.text());
+}
+
+#[test]
+fn an_agent_gets_the_message_letter_for_letter_and_leaves_the_person_a_shell() {
+    let desk = Desk::with_an_agent();
+    let (id, screen) = desk.open(Program::Talk(&ClaudeCode, first(HARD_TO_CARRY)));
+    let seen = desk.seen();
+    let args = args(&seen);
+    assert_eq!(args[..2], ["--session-id", &Uuid::nil().to_string()]);
+    assert!(args[2].starts_with("--settings="), "{args:?}");
+    assert_eq!(args[3..], ["--", HARD_TO_CARRY]);
+    assert_eq!(seen["term"], "xterm-256color");
+    let work = desk.folder.path().join("work");
+    assert_eq!(Path::new(seen["folder"].as_str().unwrap()), work);
+    desk.until_talk("heard", |talk| talk.hears == Hears::Yes && is_over(talk));
+    assert_eq!(desk.state(&id).1, Some(Agent::Running));
+    let leaves = OwnMessage::new(Uuid::new_v4(), "LEAVE 3").unwrap();
+    until(
+        "the input line",
+        || screen.text().contains("shortcuts"),
+        || screen.text(),
+    );
+    assert_eq!(desk.terminals.send(&id, &leaves), Ok(Sent::Entered));
+    let left = || desk.state(&id).1 == Some(Agent::Left(3));
+    until("the end of the agent", left, || screen.text());
+    until(
+        "their shell",
+        || screen.letters().contains("PS "),
+        || screen.text(),
+    );
+    assert_eq!(desk.state(&id).0, State::Running);
+}
+
+#[test]
+fn a_question_is_answered_both_ways_and_a_turn_is_stopped() {
+    let desk = Desk::with_an_agent();
+    let (id, screen) = desk.open(Program::Ruled(Box::new(run("ASK \"first\""))));
+    let args = desk.seen();
+    let args = self::args(&args);
+    assert_eq!(args.last(), Some(&"ASK \"first\""));
+    let allow: Order<()> = Order::LetGo {
+        right: desk.question(),
+        leave: Leave::Once,
+        noted: (),
+    };
+    assert_eq!(desk.terminals.answer(allow), Arrived::Sent);
+    let answer = desk.told("answer-1");
+    assert!(answer.contains("\"allow\""), "{answer}");
+    until(
+        "the input line",
+        || screen.text().contains("shortcuts"),
+        || screen.text(),
+    );
+    desk.until_talk("a rest", is_over);
+
+    let send = |text: &str| {
+        let message = OwnMessage::new(Uuid::new_v4(), text).unwrap();
+        desk.terminals.send(&id, &message)
+    };
+    assert_eq!(send("ASK 둘째 & \"again\""), Ok(Sent::Entered));
+    let refuse: Order<()> = Order::Refuse {
+        right: desk.question(),
+        reason: "not \"this\"".into(),
+    };
+    assert_eq!(desk.terminals.answer(refuse), Arrived::Sent);
+    let answer = desk.told("answer-2");
+    assert!(
+        answer.contains("\"deny\"") && answer.contains("not \\\"this\\\""),
+        "{answer}"
+    );
+    assert!(
+        desk.did()
+            .contains(&"entered ASK 둘째 & \"again\"".to_owned())
+    );
+
+    desk.until_talk("a rest", is_over);
+    thread::sleep(Duration::from_millis(300));
+    assert_eq!(send("WORK"), Ok(Sent::Entered));
+    desk.until_talk("work", |talk| talk.stands == TalkStanding::Works);
+    thread::sleep(Duration::from_millis(300));
+    assert_eq!(desk.terminals.stop(&id), Ok(()), "{}", screen.text());
+    desk.until_talk("a stop", is_over);
+    assert!(desk.did().contains(&"escape".to_owned()));
+
+    let folder = args
+        .iter()
+        .find_map(|one| one.strip_prefix("--settings="))
+        .and_then(|file| Path::new(file).parent())
+        .unwrap()
+        .to_path_buf();
+    assert!(folder.is_dir());
+    assert_eq!(desk.terminals.end(&id).unwrap(), Some(0));
+    until(
+        "the folder of the run to go",
+        || !folder.exists(),
+        String::new,
+    );
+    assert_eq!(desk.state(&id).0, State::Ended);
+}
+
+#[test]
+fn a_refused_conversation_begins_anew_with_the_message() {
+    let desk = Desk::with_an_agent();
+    fs::write(desk.home().join("refuses"), "").unwrap();
+    let session = Uuid::new_v4();
+    let goes_on = TalkStart::Continue {
+        session,
+        message: "hello".into(),
+    };
+    let (id, _) = desk.open(Program::Talk(&ClaudeCode, goes_on));
+    let seen = desk.seen();
+    assert_eq!(args(&seen)[..2], ["--session-id", &session.to_string()]);
+    assert_eq!(args(&seen).last(), Some(&"hello"));
+    let (_, agent, began_anew, is_spare) = desk.state(&id);
+    assert_eq!(
+        (agent, began_anew, is_spare),
+        (Some(Agent::Running), true, false)
+    );
+}
+
+#[test]
+fn an_agent_that_is_not_there_is_told_so_and_a_file_of_no_known_form_is_never_run() {
+    let desk = Desk::new();
+    let (id, screen) = desk.open(Program::Talk(&ClaudeCode, first("hello")));
+    assert_eq!(desk.state(&id).1, Some(Agent::Left(127)));
+    until(
+        "their shell",
+        || screen.letters().contains("PS "),
+        || screen.text(),
+    );
+    let (id, _) = desk.open(Program::Ruled(Box::new(run("hello"))));
+    until("the end", || desk.state(&id).0 == State::Ended, String::new);
+    assert_eq!(desk.state(&id).1, Some(Agent::Left(127)));
+    let shim = desk.home().join(r".local\bin\claude.cmd");
+    fs::write(shim, "@echo %* > \"%USERPROFILE%\\ran\"\r\n").unwrap();
+    let refused = desk
+        .terminals
+        .open(desk.opening(Program::Talk(&ClaudeCode, first("hi"))));
+    let Err(Refusal::NotStarted(why)) = refused else {
+        panic!("{refused:?}")
+    };
+    assert!(why.to_string().contains("claude.cmd"), "{why}");
+    assert!(!desk.home().join("ran").exists());
+}
+
+#[test]
+fn a_message_longer_than_windows_carries_is_refused_and_an_account_is_named() {
+    let desk = Desk::with_an_agent();
+    let long = first(&"\"".repeat(20_000));
+    let refused = desk
+        .terminals
+        .open(desk.opening(Program::Talk(&ClaudeCode, long)));
+    assert!(
+        matches!(refused, Err(Refusal::MessageNotCarried)),
+        "{refused:?}"
+    );
+    let account = desk.home().join("of work");
+    let mut opening = desk.opening(Program::Talk(&ClaudeCode, first("hi")));
+    opening.account = Some(AccountFolder {
+        of: &ClaudeCode,
+        folder: account.clone(),
+    });
+    desk.opened(opening);
+    assert_eq!(desk.seen()["account"], account.to_str().unwrap());
+}
+
+/// Codex gives the text of a hook to cmd or to PowerShell, whichever the person has for a shell.
+#[test]
+fn the_hook_that_codex_is_given_reports_through_each_shell() {
+    use agent_talk::program::{HookLine, IsJudged, ReportsBy, TalkProgram as _};
+    let folder = tempfile::tempdir().unwrap();
+    let run = folder.path().join("atlas-run-한 글");
+    fs::create_dir(&run).unwrap();
+    let line = |way: agent_talk::program::HookWay| HookLine {
+        by: ReportsBy::OfAtlas {
+            program: stand_in().to_str().unwrap().to_owned(),
+            option: hook_relay::WITH_ITS_FOLDER,
+            option_of_the_run: hook_relay::IN_THE_FOLDER_NAMED,
+            in_plain_letters: hook_relay::in_plain_letters,
+        },
+        folder: String::new(),
+        way: match way {
+            agent_talk::program::HookWay::Says => "says",
+            agent_talk::program::HookWay::Asks => "asks",
+            agent_talk::program::HookWay::Judges => "judges",
+        },
+        refusal: r#"{"no":"%PATH% & 한"}"#.into(),
+    };
+    let hooks = Codex.hooks(&line, IsJudged::Yes);
+    let text = hooks["PreToolUse"][0]["hooks"][0]["command"]
+        .as_str()
+        .unwrap();
+    fs::write(run.join(hook_relay::LIMIT), "").unwrap();
+    let powershell = format!("{text}\nif ($?) {{ exit 0 }} else {{ exit 1 }}");
+    let by_cmd = {
+        use std::os::windows::process::CommandExt as _;
+        let mut cmd = Command::new("cmd.exe");
+        cmd.arg("/C").raw_arg(format!("\"{text}\""));
+        cmd
+    };
+    let mut by_powershell = Command::new("powershell.exe");
+    by_powershell.args(["-NoProfile", "-Command", &powershell]);
+    for mut shell in [by_cmd, by_powershell] {
+        let ran = shell
+            .env("ATLAS_RUN_FOLDER", &run)
+            .env(
+                "ATLAS_HOOK_PROGRAM",
+                format!("\"{}\"", stand_in().display()),
+            )
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&ran.stdout).into_owned();
+        let failed = String::from_utf8_lossy(&ran.stderr).into_owned();
+        assert_eq!(said.trim(), r#"{"no":"%PATH% & 한"}"#, "{text} {failed}");
+        assert!(ran.status.success());
+    }
+}
+
+/// The real one, installed from npm and signed in nowhere, as far as its first screen. A runner of CI alone has it:
+/// `ATLAS_REAL_CLAUDE_CODE` says so.
+#[test]
+fn the_real_claude_code_draws_its_first_screen() {
+    if std::env::var_os("ATLAS_REAL_CLAUDE_CODE").is_none() {
+        return;
+    }
+    let desk = Desk::new();
+    let start = TalkStart::First {
+        session: Uuid::new_v4(),
+        message: String::new(),
+    };
+    let (id, screen) = desk.open(Program::Talk(&ClaudeCode, start));
+    until(
+        "a first screen",
+        || screen.letters().contains("Claude"),
+        || screen.text(),
+    );
+    thread::sleep(Duration::from_secs(6));
+    println!("it stands as {:?}", desk.state(&id));
+    println!(
+        "--- letters\n{}\n--- as it came\n{:?}",
+        screen.letters(),
+        screen.text()
+    );
+    assert_eq!(desk.state(&id).1, Some(Agent::Running));
+    assert_eq!(desk.terminals.end(&id).unwrap(), Some(0));
+}

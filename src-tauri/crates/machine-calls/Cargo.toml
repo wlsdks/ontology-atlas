@@ -40,7 +40,7 @@ objc2-security = { version = "0.3", default-features = false, features = ["std",
 [target.'cfg(target_os = "windows")'.dependencies]
 # A process's creation time, and the job a started tree is held in (`CreateJobObjectW` takes
 # `Security`'s attributes; the job's access rights are `SystemServices`), and a volume's free space.
-windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_System_SystemServices", "Win32_System_Threading"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_SystemServices", "Win32_System_Threading"] }
 
 [dev-dependencies]
 # This crate with its scripted source, which its own tests hold to the real one.
