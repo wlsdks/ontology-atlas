@@ -113,7 +113,7 @@ use app_shell::deep_link::follow_deep_links;
 use app_shell::open_file_limit::raise_open_file_limit;
 use app_shell::title_bar::place_main_window_buttons;
 #[cfg(target_os = "macos")]
-use app_shell::tray::install_native_tray;
+use app_shell::tray::{ActsAlone, install_native_tray};
 use app_shell::webview_verify::{
     WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage,
     map_entry_diagnostic, write_verify_line,
@@ -266,6 +266,16 @@ fn talks_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> compositions::task_
     );
     app.manage(talks.clone());
     talks
+}
+
+#[cfg(target_os = "macos")]
+fn cleared_alone(app: &tauri::AppHandle) -> Option<app_shell::tray::Cleared> {
+    const GIGABYTE: u64 = 1_000_000_000;
+    let last = work_status::build_output::BuildOutput::of(app).cleared_alone()?;
+    Some(app_shell::tray::Cleared {
+        gigabytes: last.gained_bytes.get() / GIGABYTE,
+        ended_at: last.ended_at,
+    })
 }
 
 /// What the agents of started tasks ask, as the menu bar takes it, and the panel's own way to answer.
@@ -862,7 +872,7 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             if !stays_out_of_sight() {
                 app.set_activation_policy(tauri::ActivationPolicy::Regular);
-                install_native_tray(app)?;
+                install_native_tray(app, ActsAlone(cleared_alone))?;
             }
             #[cfg(target_os = "macos")]
             if (!stays_out_of_sight() || app_shell::webview_verify::is_measured_at_rest())

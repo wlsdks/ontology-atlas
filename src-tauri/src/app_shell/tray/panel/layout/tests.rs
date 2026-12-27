@@ -67,8 +67,39 @@ fn setting<'a>(cards: &'a Cards, unfolded: &'a [Group], room: f64) -> Setting<'a
         width: &wide,
         unfolded,
         cards,
+        cleared: None,
         room,
     }
+}
+
+#[test]
+fn what_atlas_did_by_itself_stands_last_and_leads_to_where_it_is_set() {
+    let mut shown = nothing();
+    shown.statement = Some(Statement::Calm);
+    shown.idle = vec![session("a", "shop", Some("fix"), State::Idle)];
+    let cards = Cards::default();
+    let mut setting = setting(&cards, &[Group::Idle], 800.0);
+    let without = layout(&shown, &setting);
+    setting.cleared = Some(Cleared {
+        gigabytes: 12,
+        ended_at: ago(10).expect("a moment"),
+    });
+    let with = layout(&shown, &setting);
+    let line = with.rows.parts.last().expect("a line");
+    assert_eq!(
+        said(line),
+        ["Atlas cleared build cache", "12 GB freed", "10 min ago"]
+    );
+    assert_eq!(line.press, Some(Press::Resources));
+    assert_eq!(
+        line.spoken,
+        "Atlas cleared build cache, 12 GB freed, 10 min ago"
+    );
+    let above = without.rows.content;
+    assert!((line.frame.origin.y - above - BETWEEN_KINDS).abs() < f64::EPSILON);
+    assert!((with.height - without.height - BETWEEN_KINDS - ONE_LINE).abs() < f64::EPSILON);
+    let stops = with.stops();
+    assert!(stops.iter().any(|stop| stop.part.name == Name::ByItself));
 }
 
 fn said(part: &Part) -> Vec<&str> {

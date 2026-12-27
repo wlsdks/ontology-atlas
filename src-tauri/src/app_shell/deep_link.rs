@@ -163,6 +163,12 @@ pub(crate) fn keep_session_setting<R: Runtime>(app: &AppHandle<R>) -> tauri::Res
     keep_address(app, "setting:workshop-read-sessions".to_string())
 }
 
+/// Has the page show Resources in Work, where build cache is cleared and its rule is set.
+#[cfg(target_os = "macos")]
+pub(crate) fn keep_resources<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+    keep_address(app, "/work-status/?view=resources".to_string())
+}
+
 /// Has the page bring the person to the session that `lives` there. What it is told is the page's to
 /// forget once it has: it stands in no address. Refused where the person chose none of the folders.
 #[cfg(target_os = "macos")]

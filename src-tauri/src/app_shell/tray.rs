@@ -2,6 +2,7 @@
 //! panel under it that names each. `rows` holds what stands there; here the item is drawn and pressed.
 
 mod answering;
+mod by_itself;
 mod clock;
 mod one_line;
 mod panel;
@@ -16,15 +17,16 @@ use objc2::rc::Retained;
 use objc2_app_kit::NSAccessibility as _;
 use objc2_foundation::{MainThreadMarker, NSLocale, NSString};
 use tauri::tray::{MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 use tower_watch::Standing;
 
+pub(crate) use self::by_itself::{ActsAlone, Cleared};
 use self::panel::{Ask, Host};
 use self::rows::{Item, Picture, Shown};
 use self::words::Language;
 use super::closed_window::Kept;
 use super::control_tower::{self, Asking};
-use super::deep_link::{keep_session, keep_session_setting, keep_task};
+use super::deep_link::{keep_resources, keep_session, keep_session_setting, keep_task};
 use super::quit::ask_to_quit;
 use super::quit_when_done;
 use super::system_calls::macos::panel::{PressTarget, when_pressed};
@@ -101,7 +103,11 @@ pub(super) fn notice(standing: &Standing, project: &str) -> Option<Notice> {
 
 /// Puts the item there. It keeps nothing alive after quit, and gives the page no permission for the
 /// menu bar.
-pub(crate) fn install_native_tray(app: &mut tauri::App) -> tauri::Result<()> {
+pub(crate) fn install_native_tray(
+    app: &mut tauri::App,
+    acts_alone: ActsAlone,
+) -> tauri::Result<()> {
+    app.manage(acts_alone);
     let nothing_yet = appearance(&Standing::before_any_look(), &Asking::default(), false);
     let tray = TrayIconBuilder::with_id(NATIVE_TRAY_ID)
         .icon_templated(picture(nothing_yet.item.picture))
@@ -160,13 +166,17 @@ pub(crate) fn toggles(app: &AppHandle) {
         return;
     };
     is_lit(&tray, true);
-    let (answers, reads) = (app.clone(), app.clone());
+    let (answers, reads, cleared) = (app.clone(), app.clone(), app.clone());
     let host = Host {
         item,
         spoken: now.item.spoken,
         asks: Rc::new(move |ask| answers_to(&answers, ask)),
         closed: Box::new(move || is_lit(&tray, false)),
         words: Box::new(move |ask| (control_tower::asks(&reads).words)(&reads, ask)),
+        cleared: Box::new(move || {
+            let last = (cleared.state::<ActsAlone>().0)(&cleared);
+            by_itself::to_show(last, clock::Clock::now(language()).now)
+        }),
     };
     panel::opens(mtm, now.shown, language(), host);
 }
@@ -191,6 +201,12 @@ fn answers_to(app: &AppHandle, ask: Ask) {
             answer,
         } => answering::sends(app, ask, terminal, answer),
         Ask::ReadAgain => control_tower::looks_now(app),
+        Ask::Resources => {
+            show_main_window(app);
+            if let Err(error) = keep_resources(app) {
+                log::warn!("menu bar: the page was not told, and looks when it next asks: {error}");
+            }
+        }
         Ask::Window => show_main_window(app),
         Ask::SessionStatus => {
             show_main_window(app);
