@@ -136,7 +136,7 @@ Run on 2026-12-27 with the owner's yes: one small task in two new worktrees of t
 
 5. When the person presses ⌘+ or ⌘−, that terminal changes, and `sizeHere` with **Use in every terminal** stands at its edge. It takes no focus and no key, and leaves at the next key typed. Pressed, every open terminal changes and `sizeDone` offers **Undo**.
 6. When they change anything in Settings › Terminal, the preview beside it and every open terminal change at once. *Put back* on the row undoes it.
-7. This takes the place of the chooser in slice 3b of [Start work](2026-12-24-start-work.md): the same three choices, one place fewer. Right-click opens this pane.
+7. This takes the place of the chooser in slice 3b of [Start work](2026-12-24-start-work.md): the same three choices, one place fewer. Settings and the gear beside the size offer open this pane.
 
 ## The files
 
@@ -243,5 +243,5 @@ None is written yet. A record is written with the slice that needs it.
 - 2026-12-27: slice 2, its first half. The four values are preferences of the page (`P` in the table), not lines of
   `settings.json`, as "Files" says: only the page draws a terminal, so Rust would read none of them. Line spacing, the cursor, scrollback and
   the shell wait for the second half with their **More** press. Undo gives the others their size back and leaves the terminal
-  the size was made in as it was. The offer stands in Work alone, since the chat panel has no title bar. Opening the pane by
-  a right-click in a terminal has no drawing and is not built.
+  the size was made in as it was. The offer stands in Work alone, since the chat panel has no title bar. A
+  right-click in a terminal does not open the pane: Settings and the gear beside the offer do.
