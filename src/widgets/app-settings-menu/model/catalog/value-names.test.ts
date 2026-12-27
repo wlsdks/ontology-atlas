@@ -50,6 +50,7 @@ const VALUES: Record<string, readonly unknown[]> = {
   'compile-brain': ['agent', 'local'],
   'frame-meter': [true, false],
   'update-auto': ['on', 'off'],
+  'agentAttention.finishedAfter': [0, 1, 5, 15, 30],
   ...Object.fromEntries(FEATURES.flatMap(({ settings }) => settings?.rows.filter((row) => 'onOff' in row) ?? []).map(({ id }) => [id, [true, false]])),
 };
 

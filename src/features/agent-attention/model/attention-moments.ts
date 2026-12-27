@@ -66,6 +66,8 @@ export interface AttentionContext {
   /** The window has the person's focus: every moment is consumed and none is raised. */
   focused: boolean;
   moments: ReadonlySet<AttentionMoment>;
+  /** Work that finished sooner is not told of; a wait and a failure are, whatever their length. */
+  finishedAfterMs: number;
 }
 
 function momentOf(task: AgentTaskObservation, seen: SeenTask | undefined): AttentionMoment | null {
@@ -74,6 +76,10 @@ function momentOf(task: AgentTaskObservation, seen: SeenTask | undefined): Atten
   }
   if (task.state !== 'finished' && task.state !== 'failed') return null;
   return seen?.state === 'running' || seen?.state === 'waiting' ? task.state : null;
+}
+
+function isTooShort(task: AgentTaskObservation, moment: AttentionMoment, finishedAfterMs: number): boolean {
+  return moment === 'finished' && task.endedAt !== null && task.endedAt - task.startedAt < finishedAfterMs;
 }
 
 function waitsOf(task: AgentTaskObservation, seen: SeenTask | undefined): number {
@@ -152,7 +158,7 @@ export function nextAttention(
     const id = momentId(task, moment, waits);
     if (before.has(id)) continue;
     fired.set(task.key, new Set([...before, id]));
-    if (context.focused || !context.moments.has(moment)) continue;
+    if (context.focused || !context.moments.has(moment) || isTooShort(task, moment, context.finishedAfterMs)) continue;
     if (task.source === 'log' && overlapsHosted(task, hosted)) continue;
     if (moment === 'waiting') {
       const signature = waitSignature(task);

@@ -1,4 +1,5 @@
 import { readStoredText, removeStoredText, writeStoredText } from '@/shared/lib/preferences/preference-storage/browser-storage';
+import { numberPreference } from '@/shared/lib/preferences/preference-storage/number-preference';
 import { onOffPreference } from '@/shared/lib/preferences/preference-storage/on-off-preference';
 
 /**
@@ -13,6 +14,12 @@ export const attention = {
   systemNotification: onOffPreference('atlas.feature.agentAttention.systemNotification', true),
   dock: onOffPreference('atlas.feature.agentAttention.dock', true),
 } as const;
+
+/** In minutes; 0 is any length. */
+export const FINISHED_AFTER_MINUTES = [0, 1, 5, 15, 30] as const;
+
+/** Work that ends sooner ends without a notice. Any other than 0 also has Rust tell of the sessions it lists. */
+export const finishedAfter = numberPreference('atlas.feature.agentAttention.finishedAfter', FINISHED_AFTER_MINUTES, 0);
 
 /**
  * The five choices stood under `atlas.agentAttention.` before the feature had a folder of its own. One found there is

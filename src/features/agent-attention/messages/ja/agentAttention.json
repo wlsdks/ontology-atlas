@@ -46,6 +46,12 @@
     "waitingCaption": "エージェントが許可や返事を求めたときに知らせます。",
     "finishedLabel": "完了したとき",
     "finishedCaption": "あなたが始めたエージェントのタスクが終わったとき、またはAtlasの外で動くエージェントがフォルダへの書き込みを止めたときに知らせます。",
+    "finishedAfterLabel": "これより長い作業だけ",
+    "minutes": "{minutes, plural, =0 {すべて} other {#分}}",
+    "finishedAfterCaption": "これより早く終わった作業は通知しません。",
+    "finishedAfterOffer": "長さを選ぶと、ターミナルのClaude Codeが終わったときも、ウィンドウを閉じていても通知します。",
+    "finishedAfterSessions": "プロジェクトのターミナルで動くClaude Codeも、ウィンドウを閉じていても通知します。早く終わった作業は通知しません。",
+    "finishedAfterNoSessions": "今はAtlasで始めた作業だけを通知します。設定 › 作業のセッションの状態がオフです。",
     "failedLabel": "失敗したとき",
     "failedCaption": "エージェントのタスクがエラーで止まったときに知らせます。",
     "systemLabel": "通知センターに表示",
@@ -65,7 +71,8 @@
   "keywords": {
     "moments": "通知 アラート バックグラウンド 待機 許可 完了 失敗 エラー　notification alert",
     "delivery": "通知 アラート 音 サウンド バナー ドック タスクバー 点滅　Dock notification alert sound",
-    "test": "通知 テスト 音　Dock notification test"
+    "test": "通知 テスト 音　Dock notification test",
+    "length": "通知 長い 分 時間 ターミナル 短い　notification minutes claude code"
   },
   "failures": {
     "attention-refused": "{platform, select, windows {Windowsが受け付けませんでした。設定 › システム › 通知でAtlasを許可してください。} linux {デスクトップが受け付けませんでした。通知の設定を確認してください。} other {macOSが受け付けませんでした。システム設定 › 通知でAtlasを許可してください。}}"

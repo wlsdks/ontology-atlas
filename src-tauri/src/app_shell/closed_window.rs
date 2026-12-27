@@ -5,6 +5,7 @@
 //!
 //! Only on a Mac: elsewhere Atlas has no menu bar item to come back from, so closing the window ends it.
 
+use std::num::NonZeroU32;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -64,6 +65,8 @@ pub(crate) struct Said {
     ends_with_window: bool,
     /// The person wants a notice of a session that waits for long.
     tells_of_waits: bool,
+    /// They want one of a session that ends work this long.
+    tells_of_work_over_minutes: Option<NonZeroU32>,
 }
 
 #[cfg(target_os = "macos")]
@@ -137,6 +140,7 @@ impl Standing {
     fn remember(&mut self, last: LastSaid) {
         self.said.ends_with_window = last.ends_with_window;
         self.said.tells_of_waits = last.tells_of_waits;
+        self.said.tells_of_work_over_minutes = last.tells_of_work_over_minutes;
         self.next = last.next_at.map(time_of);
     }
 
@@ -179,6 +183,7 @@ impl Standing {
         LastSaid {
             ends_with_window: self.said.ends_with_window,
             tells_of_waits: self.said.tells_of_waits,
+            tells_of_work_over_minutes: self.said.tells_of_work_over_minutes,
             next_at: self.next.map(epoch_ms_of),
         }
     }
@@ -353,6 +358,14 @@ pub(crate) fn is_closed(app: &AppHandle) -> bool {
 pub(crate) fn tells_of_waits(app: &AppHandle) -> bool {
     let closed = app.state::<ClosedWindow>();
     STAYS && closed.standing().said.tells_of_waits
+}
+
+/// How long work took of whose end a notice tells. `None`: of no work.
+#[cfg(target_os = "macos")]
+pub(crate) fn tells_of_work_over(app: &AppHandle) -> Option<Duration> {
+    let closed = app.state::<ClosedWindow>();
+    let minutes = closed.standing().said.tells_of_work_over_minutes?;
+    Some(Duration::from_mins(minutes.get().into()))
 }
 
 /// Whether the file `told` is not in this folder yet. It says so once: of a folder that takes no file it says

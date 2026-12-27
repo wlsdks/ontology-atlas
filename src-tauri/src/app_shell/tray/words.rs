@@ -67,6 +67,10 @@ pub(super) enum Phrase<'a> {
     ManyWait {
         count: usize,
     },
+    /// Of a session that worked for so long.
+    FinishedAfter {
+        minutes: u64,
+    },
     /// Where a session of a project that is not open in the window can be answered.
     AnswerThere {
         count: usize,
@@ -157,6 +161,23 @@ impl Phrase<'_> {
                 format!("確認待ちのセッション{count}件"),
                 format!("{count} 个会话在等你"),
             ],
+            Self::FinishedAfter { minutes } => {
+                let (hours, minutes) = (minutes / 60, minutes % 60);
+                match (hours, minutes) {
+                    (0, _) => [
+                        format!("finished after {minutes} min"),
+                        format!("{minutes}분 만에 끝났어요"),
+                        format!("{minutes}分で終わりました"),
+                        format!("用时 {minutes} 分钟，已完成"),
+                    ],
+                    _ => [
+                        format!("finished after {hours} h {minutes} min"),
+                        format!("{hours}시간 {minutes}분 만에 끝났어요"),
+                        format!("{hours}時間{minutes}分で終わりました"),
+                        format!("用时 {hours} 小时 {minutes} 分钟，已完成"),
+                    ],
+                }
+            }
             Self::AnswerThere { count } => [
                 format!("Answer in {}", of(count, ITS_PLACE, THEIR_PLACES)),
                 "세션이 열린 터미널이나 앱에서 답해 주세요".into(),

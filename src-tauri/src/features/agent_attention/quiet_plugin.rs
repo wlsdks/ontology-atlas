@@ -42,13 +42,23 @@ impl<R: Runtime> Plugin<R> for NotificationWithoutPageScript<R> {
 
 #[cfg(test)]
 mod tests {
+    use tauri::Manager;
     use tauri::plugin::Plugin;
+    use tauri_plugin_notification::Notification;
 
     #[test]
     fn the_first_operation_of_the_app_can_already_send_a_notification() {
         let app = tauri::test::mock_app();
         let needs = super::super::Needs::of(app.handle());
         assert!(needs.0.can_notify());
+    }
+
+    #[test]
+    fn atlas_can_notify_before_any_page_asked_for_an_operation() {
+        let app = tauri::test::mock_app();
+        crate::features::load(app.handle());
+        let given = app.try_state::<Notification<tauri::test::MockRuntime>>();
+        assert!(given.is_some());
     }
 
     #[test]

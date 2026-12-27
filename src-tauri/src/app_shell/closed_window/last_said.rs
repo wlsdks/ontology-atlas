@@ -1,6 +1,7 @@
-//! What the page last said that Atlas has to know before any page ran, as after a start at login: two
+//! What the page last said that Atlas has to know before any page ran, as after a start at login: three
 //! choices of the person, which the page keeps too, and when the next schedule of its folder is due.
 
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use confined_files::{StoredError, StoredRecord, read_stored, replace_stored};
@@ -13,6 +14,8 @@ const FORMAT: u32 = 1;
 pub(super) struct LastSaid {
     pub(super) ends_with_window: bool,
     pub(super) tells_of_waits: bool,
+    #[serde(default)]
+    pub(super) tells_of_work_over_minutes: Option<NonZeroU32>,
     /// In milliseconds since 1970.
     #[serde(default)]
     pub(super) next_at: Option<u64>,
@@ -64,11 +67,22 @@ mod tests {
             let said = LastSaid {
                 ends_with_window: !tells_of_waits,
                 tells_of_waits,
+                tells_of_work_over_minutes: NonZeroU32::new(u32::from(tells_of_waits) * 5),
                 next_at: tells_of_waits.then_some(1_798_200_000_000),
             };
             keep(app_data.path(), said).unwrap();
             assert_eq!(kept(app_data.path()), Some(said));
         }
+    }
+
+    #[test]
+    fn a_file_of_before_work_was_told_of_still_holds() {
+        let app_data = tempfile::tempdir().unwrap();
+        let before = r#"{"format":1,"endsWithWindow":false,"tellsOfWaits":true}"#;
+        std::fs::write(file_in(app_data.path()), before).unwrap();
+        let said = kept(app_data.path()).unwrap();
+        assert!(said.tells_of_waits);
+        assert_eq!(said.tells_of_work_over_minutes, None);
     }
 
     #[test]

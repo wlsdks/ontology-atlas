@@ -53,7 +53,9 @@ impl FailureCode for AttentionFailure {
 impl Needs {
     pub(super) fn of<R: Runtime>(app: &AppHandle<R>) -> Self {
         // Loaded here and not in `lib.rs`, so the plugin comes and goes with this folder.
-        if let Err(error) = app.plugin(quiet_plugin::notification_plugin()) {
+        if !app.can_notify()
+            && let Err(error) = app.plugin(quiet_plugin::notification_plugin())
+        {
             log::warn!("the notification plugin did not load: {error}");
         }
         Self(Arc::new(app.clone()))

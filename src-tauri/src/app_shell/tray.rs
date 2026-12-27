@@ -25,7 +25,7 @@ use self::panel::{Ask, Host};
 use self::rows::{Item, Picture, Shown};
 pub(super) use self::words::Language;
 use super::closed_window::Kept;
-use super::control_tower::{self, Asking};
+use super::control_tower::{self, Asking, Ended};
 use super::deep_link::{keep_resources, keep_session, keep_session_setting, keep_task};
 use super::quit::ask_to_quit;
 use super::quit_when_done;
@@ -99,6 +99,10 @@ pub(super) fn notice(standing: &Standing, project: &str) -> Option<Notice> {
     let language = language();
     let clock = clock::Clock::now(language);
     rows::notice(standing, project, language, &|at| clock.write(at))
+}
+
+pub(super) fn notice_of_end(standing: &Standing, ended: &Ended) -> Option<Notice> {
+    rows::notice_of_end(standing, ended, language())
 }
 
 /// Puts the item there. It keeps nothing alive after quit, and gives the page no permission for the
