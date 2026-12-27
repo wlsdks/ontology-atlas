@@ -90,6 +90,8 @@ pub(crate) struct Post {
     sources: Vec<Source>,
     /// The folders that counted at that look.
     counted: Projects,
+    /// When that look ended.
+    looked_at: Option<Moment>,
     turns: Turns,
     /// No list may be asked for, so no look is due until something else changes than a session.
     rests: bool,
@@ -121,6 +123,7 @@ impl Post {
             tower,
             sources,
             counted: Projects::default(),
+            looked_at: None,
             turns: Turns::from(now),
             rests: false,
             beside: None,
@@ -198,6 +201,7 @@ impl Post {
         let Ok(homes) = &look.homes else {
             self.tower.ask([]);
             self.counted = Projects::default();
+            self.looked_at = None;
             self.before = None;
             self.told.clear();
             self.untold.clear();
@@ -217,6 +221,7 @@ impl Post {
             self.tower.read(&source, agents.ok_or(NotRead), at);
         }
         self.counted = look.projects.clone();
+        self.looked_at = Some(at);
         self.turns.ended(how, now);
         let some_failed = homes.iter().any(|home| home.sessions.is_none());
         let every = if some_failed || self.untold_looks >= UNTOLD_LOOKS {
@@ -259,6 +264,12 @@ impl Post {
         self.before = is_whole.then_some(Seen { since: began, does });
     }
 
+    /// A task runs in a folder made for it, which no look before could count.
+    fn began_since(&self, session: &ToldSession) -> bool {
+        self.looked_at
+            .is_some_and(|last| session.started_at_ms > last.epoch_ms())
+    }
+
     fn agents(&self, sessions: &[ToldSession], projects: &Projects, began: Instant) -> Vec<Agent> {
         let is_settled = |process: &u32| {
             let told = self.told.get(process);
@@ -280,7 +291,8 @@ impl Post {
                 place,
                 doing,
                 is_in_background: session.is_in_background,
-                is_from_before: self.counted.holding(&session.folder).is_none(),
+                is_from_before: self.counted.holding(&session.folder).is_none()
+                    && !self.began_since(session),
             })
         });
         agents.collect()

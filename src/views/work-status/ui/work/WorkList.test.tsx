@@ -30,12 +30,12 @@ const atlas: RunningAsk = { kind: 'atlas', waitKey: 's:1', question: { kind: 'co
 const waiting = (number: number, ask: RunningAsk): ListRow => ({ ...sessionOf(number, { group: 'needsYou', state: ask.kind === 'atlas' ? 'asks' : 'waitingApproval', ask } satisfies Partial<RunningAgent>), group: 'needsYou' });
 const taskRow = (session: ListRow | null): WorkRow => ({ kind: 'task', key: startedTask.id, task: startedTask, session });
 
-function drawList(rows: WorkRow[], continuesThere: string | null = null, changes: TaskChangesRead | null = null, spell: Partial<TaskSpell> = {}, open: { chosen: string; stands: RowStanding } | null = null, came: RowCame | null = null) {
+function drawList(rows: WorkRow[], continuesThere: string | null = null, changes: TaskChangesRead | null = null, spell: Partial<TaskSpell> = {}, open: { chosen: string; stands: RowStanding; readAtMs?: number } | null = null, came: RowCame | null = null) {
   const list = (shown: WorkRow[], elsewhere: ListRow[] = []) => (
     <IntlProvider locale="en" messages={en}>
       <WorkList
         ref={createRef()}
-        monitor={monitorOf()}
+        monitor={{ ...monitorOf(), sessionsReadAtMs: open?.readAtMs ?? 0 }}
         list={{ rows: shown, elsewhere }}
         chosen={open?.chosen ?? null}
         standsOf={() => open?.stands ?? null}
@@ -205,6 +205,17 @@ describe('the row of the open task', () => {
     drawList([taskRow(atWork())], null, null, {}, { chosen: startedTask.id, stands });
     expect(said()[0]).toBe(glyph);
     expect(said()[1]).toMatch(words);
+  });
+
+  it.each([
+    ['just after the answer', 5_000, 2_000, ['done', 'finished 5 s ago']],
+    ['later, by a list from before the answer', 120_000, -3_000, ['done', 'finished 2 min ago']],
+    ['later, by a list that has not changed since', 120_000, 2_000, ['waits', 'Answer in Claude Code']],
+  ])('tells a wait that is listed %s', (_when, sinceDone, listedAfter, row) => {
+    const atMs = nowMs - sinceDone;
+    const session = waiting(1, { ...outside, waitsFor: 'answer', question: null });
+    drawList([taskRow(session)], null, null, {}, { chosen: startedTask.id, stands: { is: 'done', atMs }, readAtMs: atMs + listedAfter });
+    expect(said()).toEqual(row);
   });
 
   it('says it of a row that is not open too', () => {
