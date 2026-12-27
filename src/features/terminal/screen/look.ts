@@ -15,7 +15,7 @@ import {
 } from '@/shared/lib/preferences/terminal-preferences';
 
 import { familyOf, terminalFontsReady, terminalFontStack } from './fonts';
-import { letterHeightOf, lineHeightOf, rowHeightOf } from './row-height';
+import { letterOf, lineHeightOf, rowHeightOf, wholeLetterSize } from './row-height';
 import { themeNamed, type TerminalTheme } from './themes';
 
 /** Everything a person may change about how a terminal looks. */
@@ -81,7 +81,7 @@ function libraryTheme({ colours }: TerminalTheme, isFinding: boolean): ITheme {
 export async function isTightAsNormal(font: TerminalFont, fontSize: number): Promise<boolean> {
   const family = familyOf(font);
   await terminalFontsReady(family);
-  const letterHeight = letterHeightOf(`${fontSize}px ${terminalFontStack(family)}`);
+  const letterHeight = letterOf(`${fontSize}px ${terminalFontStack(family)}`).height;
   const [tight, normal] = (['tight', 'normal'] as const).map((spacing) => rowHeightOf(letterHeight, fontSize, window.devicePixelRatio, spacing));
   return tight === normal;
 }
@@ -89,10 +89,13 @@ export async function isTightAsNormal(font: TerminalFont, fontSize: number): Pro
 /** To be asked again when the font has arrived or the window's pixel ratio changes, because the row depends on both. */
 export function libraryOptions(look: TerminalLook, fontSize: number, isFinding: boolean): ITerminalOptions {
   const fontFamily = terminalFontStack(look.fontFamily);
+  const ratio = window.devicePixelRatio;
+  const letterAt = (size: number) => letterOf(`${size}px ${fontFamily}`);
+  const size = wholeLetterSize(fontSize, ratio, (it) => letterAt(it).width);
   return {
     fontFamily,
-    fontSize,
-    lineHeight: lineHeightOf(letterHeightOf(`${fontSize}px ${fontFamily}`), fontSize, window.devicePixelRatio, look.lineSpacing),
+    fontSize: size,
+    lineHeight: lineHeightOf(letterAt(size).height, fontSize, ratio, look.lineSpacing),
     cursorStyle: look.cursor,
     cursorBlink: look.cursorBlinks,
     theme: libraryTheme(look.theme, isFinding),

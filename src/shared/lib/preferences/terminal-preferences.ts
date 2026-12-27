@@ -1,4 +1,5 @@
 import { definePreference } from './preference-storage/define-preference';
+import { numberPreference } from './preference-storage/number-preference';
 import { onOffPreference } from './preference-storage/on-off-preference';
 
 /** How every terminal looks on this computer, and what selecting in one does. */
@@ -28,17 +29,6 @@ export const terminalFont = definePreference<TerminalFont>({ key: 'ontology-atla
 export const terminalLineSpacing = definePreference<LineSpacing>({ key: 'ontology-atlas:terminal-line-spacing:v1', values: LINE_SPACINGS, fallback: 'normal' });
 export const terminalCursor = definePreference<CursorShape>({ key: 'ontology-atlas:terminal-cursor:v1', values: CURSOR_SHAPES, fallback: 'block' });
 export const terminalCursorBlinks = onOffPreference('ontology-atlas:terminal-cursor-blinks:v1', false);
-
-function numberPreference(key: string, values: readonly number[], fallback: number) {
-  const stored = definePreference<string>({ key, values: values.map(String), fallback: String(fallback) });
-  return {
-    fallback,
-    read: (): number => Number(stored.read()),
-    write: (value: number): void => stored.write(String(value)),
-    subscribe: stored.subscribe,
-    use: (): number => Number(stored.use()),
-  };
-}
 
 const { smallest, usual, largest } = TERMINAL_TEXT_SIZES;
 const sizes = Array.from({ length: largest - smallest + 1 }, (_, step) => smallest + step);

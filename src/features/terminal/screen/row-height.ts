@@ -18,10 +18,29 @@ export const rowHeightOf = (letterHeight: number, fontSize: number, pixelRatio: 
 
 let paper: CanvasRenderingContext2D | null = null;
 
-/** The height the library measures for a letter in a CSS font. */
-export function letterHeightOf(font: string): number {
+/** What the library measures for a letter in a CSS font. */
+export function letterOf(font: string): { readonly width: number; readonly height: number } {
   paper ??= document.createElement('canvas').getContext('2d')!;
   paper.font = font;
-  const { fontBoundingBoxAscent, fontBoundingBoxDescent } = paper.measureText('W');
-  return fontBoundingBoxAscent + fontBoundingBoxDescent;
+  const { width, fontBoundingBoxAscent, fontBoundingBoxDescent } = paper.measureText('W');
+  return { width, height: fontBoundingBoxAscent + fontBoundingBoxDescent };
+}
+
+/** Linux draws only some sizes; 14.015625px came out as 14px does, 14.03125px larger. */
+const STEP = 1 / 64;
+const MOST_STEPS = 8;
+
+/**
+ * The size to ask for so that a letter gets its whole pixels. Linux measures 14px D2Coding as 6.99997 wide,
+ * and the library rounds that down: every cell would be a pixel too narrow.
+ */
+export function wholeLetterSize(fontSize: number, pixelRatio: number, widthAt: (size: number) => number): number {
+  const pixels = widthAt(fontSize) * pixelRatio;
+  const whole = Math.ceil(pixels);
+  if (whole === pixels || whole - pixels > 0.001) return fontSize;
+  for (let step = 1; step <= MOST_STEPS; step += 1) {
+    const size = fontSize + step * STEP;
+    if (widthAt(size) * pixelRatio >= whole) return size;
+  }
+  return fontSize;
 }

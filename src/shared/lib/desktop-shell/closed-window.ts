@@ -13,9 +13,11 @@ export interface ForClosedWindow {
   readonly installedUpdate: string | null;
   /** The person wants a notice of a session that waits. */
   readonly tellsOfWaits: boolean;
+  /** They want a notice of a session that ends work this long; `null` for none. */
+  readonly tellsOfWorkOverMinutes: number | null;
 }
 
-const NOTHING: ForClosedWindow = { schedules: null, isInstalling: false, isHeld: false, installedUpdate: null, tellsOfWaits: false };
+const NOTHING: ForClosedWindow = { schedules: null, isInstalling: false, isHeld: false, installedUpdate: null, tellsOfWaits: false, tellsOfWorkOverMinutes: null };
 let known = NOTHING;
 const listeners = new Set<() => void>();
 

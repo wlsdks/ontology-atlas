@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use control_tower::{Agent, AgentId, Doing, NotRead, ProjectId, Source, Tower};
 use tower_watch::Projects;
@@ -505,6 +506,24 @@ fn a_notice_of_two_waits_counts_them() {
     let notice = notice.expect("sessions wait there");
     assert_eq!(notice.title, "shop: 2 sessions waiting for you");
     assert_eq!(notice.body, "Answer in the terminals or apps they run in");
+}
+
+#[test]
+fn a_notice_of_an_end_says_how_long_it_took_and_where() {
+    let sessions = [(1, "/code/shop", Doing::Replied)];
+    let standing = standing(&tower(&[(1, &sessions)]));
+    let row = &standing.answer.projects[0].rows[0];
+    let mut ended = Ended {
+        project: "/code/shop".into(),
+        agent: row.agent.clone(),
+        took: Duration::from_secs(12 * 60 + 59),
+    };
+    let notice = |ended: &Ended| notice_of_end(&standing, ended, Language::English);
+    let shop = notice(&ended).expect("the session is there");
+    assert_eq!(shop.title, "shop: finished after 12 min");
+    assert_eq!(shop.body, "Claude Code");
+    ended.agent = "gone".into();
+    assert_eq!(notice(&ended), None);
 }
 
 fn asks(id: &str, terminal: &str, second: u32) -> Request {

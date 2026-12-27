@@ -9,8 +9,8 @@ import {
 } from './attention-moments';
 
 const ALL: ReadonlySet<AttentionMoment> = new Set(['waiting', 'finished', 'failed']);
-const AWAY = { focused: false, moments: ALL };
-const HERE = { focused: true, moments: ALL };
+const AWAY = { focused: false, moments: ALL, finishedAfterMs: 0 };
+const HERE = { ...AWAY, focused: true };
 
 function task(patch: Partial<AgentTaskObservation> = {}): AgentTaskObservation {
   return {
@@ -49,6 +49,14 @@ describe('nextAttention', () => {
       [task({ state: 'finished', endedAt: 9_000 })],
     ]);
     expect(raised).toEqual(['waiting:Claude Code:storefront', 'finished:Claude Code:storefront']);
+  });
+
+  it('leaves out work that finished sooner than the person chose, and never a wait or a failure', () => {
+    const longOnly = { ...AWAY, finishedAfterMs: 5 * 60_000 };
+    const after = (minutes: number, state: 'finished' | 'failed') => task({ state, endedAt: 1_000 + minutes * 60_000 });
+    expect(play([[task()], [after(4, 'finished')]], longOnly).raised).toEqual([]);
+    expect(play([[task()], [after(5, 'finished')]], longOnly).raised).toEqual(['finished:Claude Code:storefront']);
+    expect(play([[task()], [task({ state: 'waiting' })], [after(1, 'failed')]], longOnly).raised).toEqual(['waiting:Claude Code:storefront', 'failed:Claude Code:storefront']);
   });
 
   it('raises nothing while the window has focus, and does not raise it later either', () => {
@@ -95,7 +103,7 @@ describe('nextAttention', () => {
   });
 
   it('consumes a moment the person turned off, so turning it on later does not replay it', () => {
-    const off = play([[task()], [task({ state: 'failed', endedAt: 2_000 })]], { focused: false, moments: new Set(['waiting']) });
+    const off = play([[task()], [task({ state: 'failed', endedAt: 2_000 })]], { focused: false, moments: new Set(['waiting']), finishedAfterMs: 0 });
     expect(off.raised).toEqual([]);
     expect(play([[task({ state: 'failed', endedAt: 2_000 })]], AWAY, off.ledger).raised).toEqual([]);
   });

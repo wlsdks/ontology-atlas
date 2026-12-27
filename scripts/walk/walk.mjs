@@ -223,7 +223,7 @@ async function clean({ dir }) {
     for (const walker of readdirSync(walkers)) await stop({ dir, walker });
   }
   if (existsSync(path.join(dir, "source"))) must("git", ["-C", ROOT, "worktree", "remove", "--force", path.join(dir, "source")]);
-  for (const made of ["walkers", APP]) rmSync(path.join(dir, made), { recursive: true, force: true });
+  for (const made of ["walkers", "stand-in-hand", APP]) rmSync(path.join(dir, made), { recursive: true, force: true });
 }
 
 if (import.meta.main) {

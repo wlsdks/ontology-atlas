@@ -895,6 +895,7 @@ pub fn run() {
                 install_native_tray(app)?;
                 app.manage(opens_hand_talk(app.handle()));
             }
+            features::load(app.handle());
             #[cfg(target_os = "macos")]
             if (!stays_out_of_sight() || app_shell::webview_verify::is_measured_at_rest())
                 && let Ok(data_folder) = app.path().app_data_dir()

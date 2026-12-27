@@ -13,6 +13,8 @@ export function fitter(terminal: Terminal): () => void {
   /** The line on top while the place waits to be taken again; null at the end, where it follows the output. */
   let top: IMarker | null = null;
   let isWaiting = false;
+  let isClosed = false;
+  terminal.loadAddon({ activate() {}, dispose: () => { isClosed = true; } });
 
   /**
    * The library keeps the scroll place in pixels and scrolls on from there, so rows of a new height leave it
@@ -21,6 +23,7 @@ export function fitter(terminal: Terminal): () => void {
    */
   function takePlaceAgain() {
     isWaiting = false;
+    if (isClosed) return;
     const { baseY, viewportY } = terminal.buffer.active;
     const line = top && !top.isDisposed ? top.line : viewportY;
     top?.dispose();

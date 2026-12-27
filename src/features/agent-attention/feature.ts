@@ -1,6 +1,7 @@
 import type { Feature } from '@/shared/lib/features/feature';
+import { definedSettingPreference } from '@/shared/lib/settings/setting-preference';
 
-import { attention } from './model/attention-switches';
+import { attention, finishedAfter } from './model/attention-switches';
 import { AgentAttentionWatcher } from './ui/AgentAttentionWatcher';
 import { AttentionSettings } from './ui/AttentionSettings';
 
@@ -12,6 +13,14 @@ export const feature: Feature<'agentAttention'> = {
     rows: [
       { id: 'agentAttention.waiting', labelKey: 'agentAttention.settings.waitingLabel', keywordsKey: 'agentAttention.keywords.moments', onOff: attention.waiting },
       { id: 'agentAttention.finished', labelKey: 'agentAttention.settings.finishedLabel', keywordsKey: 'agentAttention.keywords.moments', onOff: attention.finished },
+      {
+        id: 'agentAttention.finishedAfter',
+        labelKey: 'agentAttention.settings.finishedAfterLabel',
+        keywordsKey: 'agentAttention.keywords.length',
+        preference: definedSettingPreference(finishedAfter),
+        valueName: (minutes) => (typeof minutes === 'number' ? { key: 'agentAttention.settings.minutes', values: { minutes } } : null),
+        available: () => attention.finished.read(),
+      },
       { id: 'agentAttention.failed', labelKey: 'agentAttention.settings.failedLabel', keywordsKey: 'agentAttention.keywords.moments', onOff: attention.failed },
       { id: 'agentAttention.system', labelKey: 'agentAttention.settings.systemLabel', keywordsKey: 'agentAttention.keywords.delivery', onOff: attention.systemNotification },
       { id: 'agentAttention.dock', labelKey: 'agentAttention.settings.dockSearchLabel', keywordsKey: 'agentAttention.keywords.delivery', onOff: attention.dock },
