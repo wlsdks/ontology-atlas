@@ -5,7 +5,7 @@ use super::state::VaultState;
 use super::{
     CannotTell, ChangedFile, ChangedGroup, ConversationChanges, FileChange, ShownText, UndoStore,
 };
-use crate::conversation_record::{ConversationRecord, GroupFile, Place, WriteGroup};
+use crate::conversation_record::{ConversationRecord, GroupFile, NOT_COPIED, Place, WriteGroup};
 use crate::held_back::held_back;
 use crate::undo_error::UndoError;
 
@@ -65,7 +65,7 @@ impl UndoStore {
                 (_, None) => FileChange::Deleted,
                 _ => FileChange::Modified,
             },
-            held_back: if group.undone_at_ms.is_some() {
+            held_back: if group.undone_at_ms.is_some() || file.is_not_copied() {
                 None
             } else {
                 held_back(&self.root, state.scan.as_deref(), record, place, file)?
@@ -84,6 +84,9 @@ impl UndoStore {
             let Some(hash) = hash else {
                 return ShownText::NoFile;
             };
+            if hash == NOT_COPIED {
+                return ShownText::NotKept;
+            }
             let length = content.length_of(hash).unwrap_or(0);
             if length > SHOWN_BYTES_OF_ONE.min(room) {
                 return ShownText::TooLong;

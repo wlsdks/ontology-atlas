@@ -468,6 +468,18 @@ pub(crate) fn open_read(path: &Path) -> io::Result<File> {
     platform::open_read(path)
 }
 
+/// Opens the regular file at `path`, never through a link, and refuses one that has another name as well: its
+/// bytes may be those of a file whose own name says that nobody may read it.
+pub fn open_the_only_name(path: &Path) -> io::Result<File> {
+    let file = open_read(path)?;
+    if !facts_of(&file)?.plain {
+        return Err(io::Error::other(
+            "the file is not a plain one with one name",
+        ));
+    }
+    Ok(file)
+}
+
 pub(crate) fn open_following(path: &Path) -> io::Result<File> {
     platform::open_following(path)
 }

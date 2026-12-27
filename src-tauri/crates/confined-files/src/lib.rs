@@ -25,6 +25,7 @@ mod absorbed_file;
 mod atomic_write;
 mod background_workers;
 mod change_times;
+mod cloud_only;
 mod composed_name;
 mod confined_file_read;
 #[cfg(unix)]
@@ -85,6 +86,7 @@ pub use atomic_write::{
 };
 pub use background_workers::background_worker_count;
 pub use change_times::moves_change_time;
+pub use cloud_only::is_only_in_the_cloud;
 pub use composed_name::{NamesOnDisk, SameNameTwice, composed_name, decomposed_name};
 pub use confined_root::{VaultRootError, ensure_vault_root, resolve_path};
 pub use copy_hashing::copy_hashing;
@@ -102,9 +104,9 @@ pub use modified_time::ModifiedTime;
 pub use os_error::{IoFailure, OsErrorCode};
 pub use own_log::{Durable, InTurn, OwnLog, OwnLogRefused, lock_in_turn};
 pub use place::{Place, repository_folder};
-pub use plain_file::FileIdentity;
 #[cfg(windows)]
 pub use plain_file::open_at_real_path;
+pub use plain_file::{FileIdentity, open_the_only_name};
 pub use plain_parts::{PlainParts, PlainPartsRefusal};
 pub use private_names::{
     folded_name, is_credential_name, is_hidden_name, names_hidden_or_credential_file,
