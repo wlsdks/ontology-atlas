@@ -325,7 +325,7 @@ impl Desk {
             log::warn!("no file says that the hand is off: {error}");
         }
         let item = self.parts().off.as_deref();
-        item.map_or(in_file.is_ok(), |item| item.write(SAYS_OFF).is_ok())
+        item.map_or_else(|| in_file.is_ok(), |item| item.write(SAYS_OFF).is_ok())
     }
 
     /// The item first: the file stands until the item says on.
