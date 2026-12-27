@@ -10,7 +10,7 @@ routes: [/work-status]
 
 **Work** answers, for one Git repository in the installed app: which agent
 needs me, what is each one doing and in which files, what keeps this computer
-busy, and what is not merged yet. On macOS and Linux it is also where a person
+busy, and what is not merged yet. It is also where a person
 hands a task to Claude Code.
 
 It has been Work since 2026-12-25 on a codebase folder's rail (`g w`), and was
@@ -111,8 +111,7 @@ terminals on the right, under
   back, and half-written words stay to be copied. Buttons take no press in the
   first half second. `⌘;` goes to it from the terminal, `Esc` back. Folded, or
   over an open changed file, it is one line. What an agent beside the main
-  conversation asks is answered in the terminal alone, and so is
-  every question on a Linux computer without `/bin/zsh`.
+  conversation asks is answered in the terminal alone.
 - **A conversation in Atlas's own chat** that waits is a row too. A press opens it
   in the middle with its whole command, **Allow once** and **Deny**.
 - **What came of it.** Over the changed files stands how and when the agent last came to
@@ -207,18 +206,29 @@ with a letter goes to the program, and Atlas's own keys have Shift beside it
 task's row says that its agent runs, never that it works or waits; the question
 is on its terminal. A first message holds 128 KiB, about 43,000 Korean letters.
 
-On Windows Atlas starts no terminal: the page says what it reads there.
+On Windows the terminals are the same too, with a Linux terminal's keys. The
+shell is PowerShell 7 where it is installed, else the PowerShell of Windows.
+Atlas starts the agent itself with the message as one argument, since every
+shell of Windows reads quotes and `%` its own way, and opens the person's shell
+in the same terminal once the agent has left. Of the files npm writes for a
+command it takes the one form npm writes; for any other it says that the agent
+could not be started. The agent's hooks reach Atlas by the program that lies
+beside the app (`ontology-atlas-mcp.exe --agent-hook`), over a named pipe that
+only this Windows account can open. A first message holds 24 KiB, about 8,000
+Korean letters. Not there yet: Claude Code's list of sessions, more than one
+Claude account, plan use, and a run that needs a sandbox, which Claude Code has
+not on Windows.
 
 ## Four tabs, one computer
 
 | Tab | Its question |
 |---|---|
-| **Sessions** (on macOS and Linux, the tasks above) | who needs me, what is each agent doing, and in which files |
+| **Sessions** (the tasks above) | who needs me, what is each agent doing, and in which files |
 | **Timeline** | when did this computer get busy, and what ran then |
 | **Resources** | what holds the cores, the memory, the disk and the ports now, and **Clear** for build cache |
 | **Worktrees** | what is unfinished, and what is merged and can go |
 
-On macOS and Linux the sessions are on [Work](#tasks-handed-to-an-agent), under **Other
+The sessions are on [Work](#tasks-handed-to-an-agent), under **Other
 terminals** with their count, so the row holds the other three tabs, headed
 **Work / This computer**: a press on **Work** goes back.
 
@@ -842,7 +852,7 @@ took 1.6 s on this Mac. Spec:
 | The disk was not read, or clearing is not offered there | no disk block |
 | No port | **Ports 0**, and **No port to show** |
 | Only the main checkout | **Only the main checkout is here** |
-| Windows | opens on Worktrees, which is whole; the other tabs say `workStatus.platform.windows` |
+| Windows | the tasks and their terminals, and Worktrees; Timeline and Resources say `workStatus.platform.windows` |
 | Linux | the tasks and their terminals, and agents by worktree; Timeline and Resources say `workStatus.platform.linux` |
 
 `tests/e2e/monitor-states.spec.ts` walks them.

@@ -585,7 +585,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Walk | a task: read, answer, refuse with a reason, answer in the terminal first, send, send while it works, Stop, switch and back; leave and come back; with the stand-in, never a signed-in program. **Walked in the built app on 2026-12-27 (main `6d48d5fe66`), by the lead with real programs: Claude Code (send, Stop, switch) and Codex (send, send while it works, Stop, switch).** Open: Claude Code's send while it works. That walk found a gap shown where nothing was missing (`terminal-host/src/talk/runner/tests/ends_late.rs`) |
 | Rollback | Terminal is the only view of a task, by a switch |
 | Deletes | the way `started-work` keeps a waiting question beside the fold |
-| On Linux, Windows | Linux the same; Windows has no terminal of a task |
+| On Linux, Windows | Linux the same; Windows the same since 2026-12-27, by the crates `terminal-host` and `hook-relay` |
 | Size | L |
 
 | | **S50. A task's conversation comes back** |

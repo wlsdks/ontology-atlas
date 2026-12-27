@@ -14,7 +14,7 @@ routes: []
 
   | Group | Panes |
   |---|---|
-  | This computer | General, Map, Work, New task and Terminal (the app on macOS and Linux), Wiki, Notifications, Agents, Privacy · data |
+  | This computer | General, Map, Work, New task and Terminal (the app), Wiki, Notifications, Agents, Privacy · data |
   | This folder | Ontology folder |
   | App | About, Advanced |
 
@@ -62,7 +62,7 @@ routes: []
   A kept branch or folder that is gone, or a value that cannot be read, stays named under its step. Where the
   file cannot be read, the three controls are off and the pane's head says why; a damaged one waits for
   **Reset all projects**. One a newer Atlas saved waits for an update. The report switch holds for all projects and is the tick under Work's box. The pane is not listed
-  on the website or on Windows, where no task can start.
+  on the website, where no task can start.
 - **Terminal** holds how every terminal looks and what selecting in one does, on this computer: one of five color themes,
   one of three fonts (D2Coding, JetBrains Mono, Menlo), a text size from 9 to 28, and **Copy on select**, off by default.
   Beside them stands a real terminal over fixed words, in which no program runs and nothing can be pressed. Each press
