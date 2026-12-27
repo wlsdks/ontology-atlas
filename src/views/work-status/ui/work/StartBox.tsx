@@ -183,7 +183,7 @@ export function StartBox({ box, project, nowMs, choice = null, word, presses, un
             >
               <GitBranch size={ICON_SIZE.sm} aria-hidden className="flex-none" />
               <span className="flex-none">{t('newBranch')}</span>
-              <span data-testid="work-box-branch-name" className="min-w-0 truncate text-[color:var(--color-text-primary)]">{would?.branch ?? branch}</span>
+              <span data-testid="work-box-branch-name" className="min-w-0 truncate text-[color:var(--color-text-primary)]">{would?.branch ?? branch ?? box.branchElsewhere}</span>
               <ChevronDown size={ICON_SIZE.sm} aria-hidden className={cn('flex-none transition-transform', areOptionsOpen && 'rotate-180')} />
             </button>
           ) : null}

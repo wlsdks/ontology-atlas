@@ -82,7 +82,6 @@
     "exampleLine": "「{text}」と書いて始めると",
     "exampleText": "カートの合計が合わない",
     "project": "プロジェクト",
-    "ofProject": "{project}: {value}",
     "everywhere": "すべてのプロジェクト",
     "noProject": "作業でプロジェクトを開くと、新しい作業の始め方をここで決められます。",
     "base": "開始点",

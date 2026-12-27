@@ -53,6 +53,8 @@ describe('settings value names', () => {
       for (const value of [entry.preference!.value!.fallback, ...VALUES[entry.id]!]) {
         const name = entry.valueName!(value);
         expect(name, `${entry.id} names ${String(value)}`).not.toBeNull();
+        // What a person typed or picked is its own name.
+        if ('text' in name!) continue;
         expect(hasKey(en as unknown as Catalog, name!.key), `en ${name!.key}`).toBe(true);
         expect(hasKey(ko as unknown as Catalog, name!.key), `ko ${name!.key}`).toBe(true);
       }

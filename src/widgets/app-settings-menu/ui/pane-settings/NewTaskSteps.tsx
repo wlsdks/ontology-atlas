@@ -22,6 +22,9 @@ import { NewTaskRail } from './NewTaskRail';
 
 const AUTOMATIC = 'automatic';
 
+/** The line in the pane's head that says why nothing can be kept while the file cannot be read. */
+export const NEW_TASK_FILE_WHY = 'new-task-file-why';
+
 /** What a step says beside its value that the person should know, with the mark of a warning. */
 function Warning({ children }: { children: ReactNode }) {
   return (
@@ -115,6 +118,8 @@ export function NewTaskSteps({ projectPath, choices, example, typed, onType }: N
   const refusedOf = (value: NewTaskValue) =>
     failed?.project !== projectPath || failed.value !== value ? null : failed.isPrefixRefused ? t('prefixRefused') : kept('notSaved');
 
+  const isLocked = choices !== null && choices.file !== 'read';
+  const why = isLocked ? NEW_TASK_FILE_WHY : undefined;
   const branch = choices?.startingPoint.kept ?? null;
   const automatic = choices?.startingPoint.automatic ?? null;
   const branches = choices?.startingPoint.branches ?? [];
@@ -145,15 +150,16 @@ export function NewTaskSteps({ projectPath, choices, example, typed, onType }: N
         at="start"
         label={t('base')}
         choices={choices}
-        result={choices && (branch || automatic) ? <Strong>{branch?.branch.name ?? automatic}</Strong> : null}
+        result={choices && (branch?.isThere || automatic) ? <Strong>{branch?.isThere ? branch.branch.name : automatic}</Strong> : null}
         gone={choices === null ? null : !branch && automatic === null ? t('noCommit') : branch && !branch.isThere ? t('baseGone', { branch: branch.branch.name, base: automatic ?? '' }) : null}
         refused={refusedOf('starting-point')}
         control={
           <Select
-            size="lg"
+            size="md"
             ariaLabel={t('base')}
+            ariaDescribedby={why}
             data-testid="new-task-starting-point"
-            disabled={choices === null}
+            disabled={choices === null || isLocked}
             value={branch?.branch.reference ?? AUTOMATIC}
             options={[{ value: AUTOMATIC, label: t('automatic') }, ...listed.map(({ reference, name }) => ({ value: reference, label: name }))]}
             onChange={(reference) => {
@@ -171,7 +177,7 @@ export function NewTaskSteps({ projectPath, choices, example, typed, onType }: N
         choices={choices}
         result={example ? <><Strong>{example.branch.slice(0, example.prefixLength)}</Strong>{example.branch.slice(example.prefixLength)}</> : null}
         refused={typed !== null && example?.isPrefixRefused ? t('prefixRefused') : refusedOf('prefix')}
-        control={<PrefixField key={projectPath} keptPrefix={choices?.prefix ?? ''} isDisabled={choices === null} isInvalid={typed !== null && example?.isPrefixRefused === true} typed={typed} onType={onType} />}
+        control={<PrefixField key={projectPath} keptPrefix={choices?.prefix ?? ''} isDisabled={choices === null || isLocked} describedby={why} isInvalid={typed !== null && example?.isPrefixRefused === true} typed={typed} onType={onType} />}
       />
       <Step
         settingId="new-task-place"
@@ -191,6 +197,8 @@ export function NewTaskSteps({ projectPath, choices, example, typed, onType }: N
             ariaLabel={t('place')}
             testId="new-task-place"
             busy={choices === null}
+            disabled={isLocked}
+            ariaDescribedby={why}
             value={folder ? 'picked' : 'beside'}
             options={[
               { value: 'beside', label: t('beside') },
@@ -211,7 +219,7 @@ export function NewTaskSteps({ projectPath, choices, example, typed, onType }: N
   );
 }
 
-function PrefixField({ keptPrefix, isDisabled, isInvalid, typed, onType }: { keptPrefix: string; isDisabled: boolean; isInvalid: boolean; typed: string | null; onType: (typed: string | null) => void }) {
+function PrefixField({ keptPrefix, isDisabled, describedby, isInvalid, typed, onType }: { keptPrefix: string; isDisabled: boolean; describedby?: string; isInvalid: boolean; typed: string | null; onType: (typed: string | null) => void }) {
   const t = useTranslations('settingsGathered.newTask');
   /** What is being kept: Return, and then leaving the field, keep it once. */
   const sent = useRef<string | null>(null);
@@ -241,6 +249,7 @@ function PrefixField({ keptPrefix, isDisabled, isInvalid, typed, onType }: { kep
     <Input
       aria-label={t('prefix')}
       aria-invalid={isInvalid || undefined}
+      aria-describedby={describedby}
       data-testid="new-task-prefix"
       size="md"
       value={typed ?? keptPrefix}

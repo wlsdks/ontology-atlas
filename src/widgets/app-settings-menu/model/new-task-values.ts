@@ -80,8 +80,11 @@ export function newTaskPreference(value: NewTaskValue): SettingPreference {
   };
 }
 
-/** Names Atlas's own way by `ownWayKey`, and a kept value with the project it is kept for. */
+/** Names Atlas's own way by `ownWayKey`, and a kept value by itself. */
 export const newTaskValueName = (ownWayKey: string) => (value: unknown): SettingValueName | null => {
   if (typeof value !== 'string') return value === null ? { key: ownWayKey } : null;
-  return { key: 'settingsGathered.newTask.ofProject', values: { project: newTaskProjects().shown?.name ?? '', value: homeShort(value) } };
+  return { text: homeShort(value) };
 };
+
+/** The project whose values the rows hold. */
+export const shownProjectName = (): string | null => newTaskProjects().shown?.name ?? null;

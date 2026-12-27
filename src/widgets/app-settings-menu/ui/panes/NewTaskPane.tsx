@@ -14,7 +14,7 @@ import { showProject, useFollowNewTaskProjects, useShownProjects } from '../../m
 import { forgetNotKept, useShownChoices } from '../../model/new-task-values';
 import { useStartExample } from '../../model/use-start-example';
 import { SETTINGS_ARRIVING_ATTRIBUTE } from '../FeatureSettings';
-import { NewTaskSteps } from '../pane-settings/NewTaskSteps';
+import { NEW_TASK_FILE_WHY, NewTaskSteps } from '../pane-settings/NewTaskSteps';
 
 const HEADING = 'text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
 
@@ -31,24 +31,24 @@ export function NewTaskFileNote() {
   const choices = useShownChoices();
   const [isRefused, setIsRefused] = useState(false);
   if (shown === null || choices === null || choices.file === 'read') return null;
+  const isDamaged = choices.file === 'damaged';
   const startOver = async () => {
     setIsRefused(false);
     setIsRefused(!(await startNewTasksOver(shown.path)));
   };
   return (
     <div data-testid="new-task-file-note" className="mt-1 grid justify-items-start gap-2 text-body text-[color:var(--color-text-primary)]">
-      <p role="alert" className="flex items-start gap-2">
+      <p id={NEW_TASK_FILE_WHY} role="alert" className="flex items-start gap-2">
         <TriangleAlert size={ICON_SIZE.md} aria-hidden className="mt-0.75 shrink-0 text-[color:var(--color-status-warning)]" />
         {t('unreadable')}
       </p>
-      <Button variant="outline" size="xs" onClick={() => void showNewTaskSettingsFile()}>{t('showFile')}</Button>
-      {choices.file === 'damaged' ? (
-        <>
-          <p className="mt-1">{t('startOverWhat')}</p>
-          <Button variant="outline" size="xs" data-testid="new-task-start-over" onClick={() => void startOver()}>{t('startOver')}</Button>
-          {isRefused ? <p role="alert">{t('notSaved')}</p> : null}
-        </>
-      ) : null}
+      {/* What follows stands under the warning's words, so that it reads as one thing. */}
+      {isDamaged ? <p className="-mt-1.5 pl-5.5">{t('startOverWhat')}</p> : null}
+      <div className="flex gap-2 pl-5.5">
+        <Button variant="outline" size="xs" onClick={() => void showNewTaskSettingsFile()}>{t('showFile')}</Button>
+        {isDamaged ? <Button variant="outline" size="xs" data-testid="new-task-start-over" onClick={() => void startOver()}>{t('startOver')}</Button> : null}
+      </div>
+      {isRefused ? <p role="alert" className="pl-5.5">{t('notSaved')}</p> : null}
     </div>
   );
 }
@@ -87,7 +87,7 @@ export function NewTaskPane({ onArrive }: { onArrive: () => void }) {
             <h4 id="new-task-project" className={HEADING}>{t('project')}</h4>
             {shown && open ? (
               <div className="min-w-0 max-w-80" title={shown.name}>
-                <Select size="lg" ariaLabelledby="new-task-project" data-testid="new-task-project" value={shown.path} options={open.map(({ path, name }) => ({ value: path, label: name, marked: holding.includes(path) ? sheet('sectionChanged') : undefined }))} onChange={showProject} />
+                <Select size="md" ariaLabelledby="new-task-project" data-testid="new-task-project" value={shown.path} options={open.map(({ path, name }) => ({ value: path, label: name, marked: holding.includes(path) ? sheet('sectionChanged') : undefined }))} onChange={showProject} />
               </div>
             ) : null}
           </div>

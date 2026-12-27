@@ -91,7 +91,8 @@ test('shows what the next task gets, for one project at a time, and puts back th
   await expect.poll(() => newTasksKept(page).holderAsks, 'which projects hold a value is asked at the keep, not at a key').toBe(asked + 1);
 
   await page.getByTestId('app-settings-changed-only').click();
-  await expect(page.getByTestId('app-settings-changed-value-new-task-prefix')).toContainText('shop: fix/');
+  await expect(page.getByTestId('app-settings-changed-value-new-task-prefix')).toContainText('fix/');
+  await expect(page.getByTestId('app-settings-changed-open-new-task-prefix')).toContainText('New task · shop');
   await expect(page.getByTestId('app-settings-changed-value-new-task-starting-point')).toHaveCount(0);
   await page.getByTestId('app-settings-changed-reset-new-task-prefix').click();
   await expect(page.getByTestId('app-settings-changed-value-new-task-prefix')).toHaveCount(0);
@@ -113,7 +114,7 @@ test('says it where a reset in the Changed list was not saved', async ({ page })
   await page.getByTestId('app-settings-changed-only').click();
   await page.getByTestId('app-settings-changed-reset-new-task-prefix').click();
   await expect(page.getByTestId('app-settings-changed-list').getByRole('alert')).toContainText('could not be saved');
-  await expect(page.getByTestId('app-settings-changed-value-new-task-prefix')).toContainText('shop: feat/');
+  await expect(page.getByTestId('app-settings-changed-value-new-task-prefix')).toContainText('feat/');
 });
 
 test('begins a damaged file anew only at the press that names every project', async ({ page }) => {
@@ -121,6 +122,24 @@ test('begins a damaged file anew only at the press that names every project', as
   await openNewTaskSettings(page);
   await expect(page.getByTestId('new-task-file-note')).toContainText('every project');
   await expect(page.getByTestId('new-task-prefix')).toHaveValue('');
+  const controls = [page.getByTestId('new-task-starting-point'), page.getByTestId('new-task-prefix'), page.getByTestId('new-task-place')];
+  for (const control of controls) {
+    await expect(control).toBeDisabled();
+    await expect(control).toHaveAccessibleDescription(/cannot be read/);
+  }
   await page.getByTestId('new-task-start-over').click();
+  for (const control of controls) await expect(control).toBeEnabled();
   await expect(page.getByTestId('new-task-file-note')).toHaveCount(0);
+});
+
+test('says what the next task gets where the kept branch and folder are gone', async ({ page }) => {
+  await openNewTask(page, { kept: { [SHOP]: { startingPoint: 'develop', place: '/Volumes/Work/trees' } }, gone: ['starting-point', 'place'] });
+  await page.getByTestId('work-box-text').fill('Fix the cart total');
+  await expect(page.getByTestId('work-box-start')).toBeDisabled();
+  await page.getByTestId('work-box-branch').click();
+  await expect(page.getByTestId('work-box-branch-field')).toHaveAttribute('placeholder', 'fix-the-cart-total');
+
+  await openNewTaskSettings(page);
+  await expect(page.getByTestId('new-task-starting-point-result')).toHaveText('origin/main');
+  await expect(page.getByTestId('new-task-starting-point')).toHaveText('develop');
 });

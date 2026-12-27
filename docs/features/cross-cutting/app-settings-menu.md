@@ -53,9 +53,9 @@ routes: []
   repository). A dot in that choice marks a project that holds a kept value. Each value shows the branch or
   folder Start would make of a fixed example, as Rust answers it, also while a prefix is typed. A prefix is
   kept with Return or on leaving the field, and Escape takes it back. **Changed**, its count, the dot in the
-  left list and every reset look at the project shown alone, and the Changed list names it (`shop: feat/`).
+  left list and every reset look at the project shown alone, and the Changed list names it (`New task · shop`).
   A kept branch or folder that is gone, or a value that cannot be read, stays named under its step. Where the
-  whole file is damaged, nothing is kept or put back until **Start over**, which says that it covers every
+  file cannot be read, the three controls are off and the pane's head says why; a damaged one waits for **Start over**, which says that it covers every
   project. The report switch holds for all projects and is the tick under Work's box. The pane is not listed
   on the website or on Windows, where no task can start.
 - **Search** sits at the head of the left list. Typing replaces the pane with results grouped

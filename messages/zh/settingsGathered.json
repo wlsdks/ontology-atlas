@@ -82,7 +82,6 @@
     "exampleLine": "输入“{text}”并开始时",
     "exampleText": "购物车合计不对",
     "project": "项目",
-    "ofProject": "{project}: {value}",
     "everywhere": "所有项目",
     "noProject": "在工作中打开一个项目后，就可以在这里设置新任务如何开始。",
     "base": "起点",

@@ -48,7 +48,7 @@ export function SettingsChangedList({
   const notKept = useNotKept();
   const t = useTranslations();
   const trimmed = query.trim();
-  const name = (value: SettingValueName | null, otherwise: string) => (value ? t(value.key, value.values) : otherwise);
+  const name = (value: SettingValueName | null, otherwise: string) => (!value ? otherwise : 'text' in value ? value.text : t(value.key, value.values));
 
   // The heading, the field's count and the rows all read `items`, so a reset changes them in one frame.
   const resetRow = (item: SettingsSearchItem) => {

@@ -55,7 +55,7 @@ export function StartOptions({ id, box, project, would, goneFolder, isNameAtFaul
           data-testid="work-box-branch-field"
           size="sm"
           value={branch ?? ''}
-          placeholder={would?.branch}
+          placeholder={would?.branch ?? box.branchElsewhere ?? undefined}
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"

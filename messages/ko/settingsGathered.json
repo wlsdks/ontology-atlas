@@ -82,7 +82,6 @@
     "exampleLine": "“{text}”라고 적고 시작하면",
     "exampleText": "장바구니 합계가 틀려요",
     "project": "프로젝트",
-    "ofProject": "{project}: {value}",
     "everywhere": "모든 프로젝트",
     "noProject": "작업에서 프로젝트를 열면, 그 프로젝트의 새 일을 어떻게 시작할지 여기서 정할 수 있어요.",
     "base": "시작점",

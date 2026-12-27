@@ -4,7 +4,7 @@ import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry'
 import { switchName } from '@/shared/lib/settings/value-names';
 import { startsTasks } from '@/shared/lib/started-work/starts-tasks';
 
-import { newTaskPreference, newTaskValueName, shownChoices } from '../new-task-values';
+import { newTaskPreference, newTaskValueName, shownChoices, shownProjectName } from '../new-task-values';
 
 /** A project's own rows are drawn once what it keeps is told. */
 const isProjectShown = (): boolean => startsTasks() && shownChoices() !== null;
@@ -19,6 +19,7 @@ export const NEW_TASK_CATALOG: readonly SettingsCatalogEntry[] = [
     keywordsKey: 'settingsGathered.newTask.baseKeywords',
     preference: newTaskPreference('starting-point'),
     valueName: newTaskValueName('settingsGathered.newTask.automatic'),
+    scopeName: shownProjectName,
     available: isProjectShown,
   },
   {
@@ -28,6 +29,7 @@ export const NEW_TASK_CATALOG: readonly SettingsCatalogEntry[] = [
     keywordsKey: 'settingsGathered.newTask.prefixKeywords',
     preference: newTaskPreference('prefix'),
     valueName: newTaskValueName('settingsGathered.newTask.noPrefix'),
+    scopeName: shownProjectName,
     available: isProjectShown,
   },
   {
@@ -37,6 +39,7 @@ export const NEW_TASK_CATALOG: readonly SettingsCatalogEntry[] = [
     keywordsKey: 'settingsGathered.newTask.placeKeywords',
     preference: newTaskPreference('place'),
     valueName: newTaskValueName('settingsGathered.newTask.beside'),
+    scopeName: shownProjectName,
     available: isProjectShown,
   },
   {

@@ -82,7 +82,6 @@
     "exampleLine": "When you write “{text}” and start",
     "exampleText": "The cart total is wrong",
     "project": "Project",
-    "ofProject": "{project}: {value}",
     "everywhere": "Every project",
     "noProject": "Open a project in Work, and what its new tasks start with can be set here.",
     "base": "Starting point",

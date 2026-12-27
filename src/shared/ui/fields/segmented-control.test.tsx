@@ -219,4 +219,19 @@ describe("SegmentedControl chips variant", () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith("a");
     expect(onChosenAgain).toHaveBeenCalledTimes(2);
   });
+
+  it("takes no press while disabled, and still says why where the focus lands", () => {
+    const onChange = vi.fn();
+    render(
+      <>
+        <p id="why">The file cannot be read.</p>
+        <SegmentedControl ariaLabel="place" ariaDescribedby="why" disabled value="b" options={[{ value: "a", label: "A" }, { value: "b", label: "B" }]} onChange={onChange} onChosenAgain={onChange} />
+      </>,
+    );
+    screen.getAllByRole("radio").forEach((radio) => fireEvent.click(radio));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("radiogroup")).toHaveAccessibleDescription("The file cannot be read.");
+    expect(screen.getByRole("radiogroup")).not.toHaveAttribute("aria-busy");
+    expect(screen.getAllByRole("radio")[1]).toHaveAttribute("tabindex", "0");
+  });
 });

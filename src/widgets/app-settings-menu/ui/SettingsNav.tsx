@@ -39,6 +39,9 @@ function unavailableSettingIds(): string {
   return SETTINGS_CATALOG.filter((entry) => entry.available?.() === false).map((entry) => entry.id).join('\n');
 }
 
+/** Whose values the narrower rows hold now, joined for the same reason. */
+const scopeNames = (): string => SETTINGS_CATALOG.map((entry) => entry.scopeName?.() ?? '').join('\n');
+
 const NONE_UNAVAILABLE = (): string => '';
 
 /** The searchable entries: every catalog entry whose row is drawn now, read again on each preference change. */
@@ -47,9 +50,11 @@ export function useSettingsSearchItems(): SettingsSearchItem[] {
   const tNav = useTranslations('nav.settingsMenu');
   const tRail = useTranslations('navRail');
   const unavailable = useSyncExternalStore(subscribeToPreferenceChange, unavailableSettingIds, NONE_UNAVAILABLE);
+  const named = useSyncExternalStore(subscribeToPreferenceChange, scopeNames, NONE_UNAVAILABLE);
   return useMemo(() => {
+    const names = named.split('\n');
     const hidden = new Set(unavailable.split('\n'));
-    return SETTINGS_CATALOG.filter((entry) => !hidden.has(entry.id)).map((entry) => {
+    return SETTINGS_CATALOG.map((entry, index) => ({ entry, name: names[index] })).filter(({ entry }) => !hidden.has(entry.id)).map(({ entry, name }) => {
       const label = t(entry.labelKey);
       const segment = entry.address && screenPathOf(entry.address).split('/').find(Boolean);
       const place = DESTINATION_SEGMENTS.find((id) => id === segment);
@@ -59,11 +64,11 @@ export function useSettingsSearchItems(): SettingsSearchItem[] {
         label,
         keywords: entry.keywordsKey ? t(entry.keywordsKey) : '',
         sectionLabel: tNav(`section.${entry.section}`),
-        scopeLabel: tNav(`scope.${SETTINGS_SECTION_SCOPE[entry.section]}`),
+        scopeLabel: name || tNav(`scope.${SETTINGS_SECTION_SCOPE[entry.section]}`),
         opensLabel: entry.address ? (place ? tRail(place) : label) : undefined,
       };
     });
-  }, [t, tNav, tRail, unavailable]);
+  }, [t, tNav, tRail, unavailable, named]);
 }
 
 export function SettingsNav({
