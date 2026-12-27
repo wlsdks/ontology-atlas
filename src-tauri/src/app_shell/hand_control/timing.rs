@@ -36,7 +36,7 @@ pub(super) fn now(
     let holds = match shows {
         Shows::Works {
             did, last_act_ms, ..
-        } if *did != Did::Nothing => {
+        } if !matches!(did, Did::Nothing | Did::UnderWay(_)) => {
             let ago = u64::try_from(now_ms.saturating_sub(*last_act_ms)).unwrap_or(0) / 1000;
             now.quiet_s = (ago >= QUIET_AFTER_S).then_some(ago - ago % step(ago));
             Some(Duration::from_secs(step(ago) - ago % step(ago)))
@@ -68,6 +68,7 @@ const fn step(ago: u64) -> u64 {
 mod tests {
     use super::super::rendered_tests::app;
     use super::*;
+    use crate::hand_control::{Act, Step};
 
     fn works(did: Did) -> Shows {
         Shows::Works {
@@ -110,12 +111,17 @@ mod tests {
         };
         let front = Shows::WaitsForFront { app: notes };
         let looks = works(Did::Nothing);
+        let is_out = works(Did::UnderWay(Step {
+            act: Act::Press,
+            on: "Slow".to_owned(),
+        }));
         for shows in [
             Shows::AtRest,
             off,
             asks,
             front,
             looks,
+            is_out,
             Shows::NeedsPermission {
                 is_waited_for: false,
             },

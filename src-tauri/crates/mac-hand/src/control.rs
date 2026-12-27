@@ -50,6 +50,8 @@ pub enum Did {
     /// It has only looked.
     Nothing,
     Step(Step),
+    /// The helper has it, and has not answered.
+    UnderWay(Step),
     /// It went out, and nobody can say what became of it.
     CannotTell,
 }
@@ -149,14 +151,13 @@ impl From<ActKind> for Act {
     }
 }
 
-/// The last of these steps of which something is known. One that is on its way as the hand is turned off may
-/// have gone out or not.
-fn did_last(steps: impl DoubleEndedIterator<Item = HandStep>, is_over: bool) -> Did {
-    let on_its_way = |step: &HandStep| step.became == StepBecame::Sent && !is_over;
-    let Some(step) = steps.rev().find(|step| !on_its_way(step)) else {
+/// One that is on its way as the hand is turned off may have gone out or not.
+fn did_last(mut steps: impl DoubleEndedIterator<Item = HandStep>, is_over: bool) -> Did {
+    let Some(step) = steps.next_back() else {
         return Did::Nothing;
     };
-    if matches!(step.became, StepBecame::Sent | StepBecame::Unknown) {
+    let is_out = step.became == StepBecame::Sent;
+    if step.became == StepBecame::Unknown || is_out && is_over {
         return Did::CannotTell;
     }
     let act = match (step.act, &step.text) {
@@ -165,7 +166,12 @@ fn did_last(steps: impl DoubleEndedIterator<Item = HandStep>, is_over: bool) -> 
         (act, _) => act.into(),
     };
     let on = step.text.filter(|_| act == Act::Write).unwrap_or(step.part);
-    Did::Step(Step { act, on })
+    let step = Step { act, on };
+    if is_out {
+        Did::UnderWay(step)
+    } else {
+        Did::Step(step)
+    }
 }
 
 fn steps_of(work: &Work) -> impl DoubleEndedIterator<Item = HandStep> {

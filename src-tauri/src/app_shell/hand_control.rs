@@ -320,7 +320,7 @@ impl Control {
             let was_off = std::mem::replace(&mut self.shows, shows).is_off();
             let now = Instant::now();
             if was_off != self.shows.is_off() {
-                self.sight.turned(!was_off, now);
+                self.sight.turned(now);
                 self.off_since = (!was_off).then_some(now);
             }
             self.told_at = now;
@@ -456,7 +456,7 @@ impl Control {
     }
 
     /// Over an app in full screen it is only there while an agent works or waits, and where it has just been
-    /// turned off.
+    /// turned.
     fn joins_full_screen(&mut self, joins: bool) {
         if std::mem::replace(&mut self.is_in_full_screen, joins) == joins {
             return;

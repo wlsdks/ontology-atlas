@@ -200,6 +200,11 @@ impl PartView {
         self.ivars().takes.set(place);
     }
 
+    /// A press that began on it has not ended.
+    pub(crate) fn is_held(&self) -> bool {
+        self.ivars().is_pressed.get()
+    }
+
     /// The closure may take the view out of its window, so it is held until that ended.
     fn feels(&self, touch: Touch) {
         let held = self.retain();

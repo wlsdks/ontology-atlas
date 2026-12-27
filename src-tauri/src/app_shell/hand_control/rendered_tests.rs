@@ -30,12 +30,11 @@ pub(super) fn states(language: Language) -> Vec<(&'static str, Shows, Now)> {
     let notes = app(notes, "/System/Applications/Notes.app");
     let sums = app(sums, CALCULATOR);
     let named_long = app("Blackmagic Disk Speed Test", CALCULATOR);
-    let wrote = |on: &str| {
-        Did::Step(Step {
-            act: Act::Write,
-            on: on.to_owned(),
-        })
+    let wrote_step = |on: &str| Step {
+        act: Act::Write,
+        on: on.to_owned(),
     };
+    let wrote = |on: &str| Did::Step(wrote_step(on));
     let works = |app: &App, others: &[&App], did: &Did| Shows::Works {
         app: app.clone(),
         others: others.iter().map(|app| (*app).clone()).collect(),
@@ -95,6 +94,11 @@ pub(super) fn states(language: Language) -> Vec<(&'static str, Shows, Now)> {
         ("11-off-not-kept", off(Some(false), None), now),
         ("12-long", works(&named_long, &[], &wrote(long)), now),
         ("13-only-looks", works(&notes, &[], &Did::Nothing), now),
+        (
+            "19-act-under-way",
+            works(&notes, &[], &Did::UnderWay(wrote_step(milk))),
+            now,
+        ),
         ("16-stopping", Shows::Stops { app: notes.clone() }, now),
         ("17-works-one-asks", works_while(Waits::Answer), now),
         (

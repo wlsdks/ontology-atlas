@@ -204,6 +204,20 @@ fn an_agent_at_work_comes_before_another_that_waits_for_macos() {
     assert_eq!(shows(&desk), Some(Shows::NeedsPermission { is_waited_for }));
 }
 
+#[test]
+fn an_act_that_is_with_the_helper_is_named_and_not_called_a_look() {
+    with_an_act_out(|desk, _| {
+        let sends = Step {
+            act: Act::Press,
+            on: "Send".to_owned(),
+        };
+        let Some(Shows::Works { did, .. }) = shows(desk) else {
+            panic!("it works");
+        };
+        assert_eq!(did, Did::UnderWay(sends));
+    });
+}
+
 /// Until the helper has answered, the app may still be pressed in, whoever ended the work.
 #[test]
 fn it_is_stopping_while_the_act_of_an_agent_that_may_do_no_more_is_with_the_helper() {

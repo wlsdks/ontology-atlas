@@ -4,7 +4,7 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use objc2::rc::Retained;
 use objc2_app_kit::{NSAutoresizingMaskOptions, NSWindowOrderingMode};
@@ -21,6 +21,8 @@ use crate::app_shell::tray::Language;
 const CHANGES: Duration = Duration::from_millis(120);
 const RING_COMES: Duration = Duration::from_millis(360);
 const DOT_COMES: Duration = Duration::from_millis(180);
+/// The end of a press may never be told, as where the window leaves the screen meanwhile.
+const HELD_AT_MOST: Duration = Duration::from_secs(10);
 
 pub(super) struct Face {
     mtm: MainThreadMarker,
@@ -33,6 +35,8 @@ pub(super) struct Face {
     button: Button,
     /// What it said before, on its way out, and the button if that is another now.
     before: Option<(Around, Option<Button>)>,
+    /// Buttons that are others by now and still held, unseen, since when: a press ends as what it began on.
+    held: Vec<(Button, Instant)>,
     words_fade: Option<Fade>,
     button_fades: Option<Fade>,
     ring_fades: Option<Fade>,
@@ -83,6 +87,7 @@ impl Face {
             around,
             button,
             before: None,
+            held: Vec::new(),
             words_fade: None,
             button_fades: None,
             ring_fades: None,
@@ -100,13 +105,8 @@ impl Face {
     /// Words of a new step change at once; what is another thing moves.
     pub(super) fn becomes(&mut self, layout: Layout) {
         let was = std::mem::replace(&mut self.layout, layout);
+        self.lets_go_of_what_was_before();
         let now = &self.layout;
-        if let Some((around, button)) = self.before.take() {
-            around.holds.removeFromSuperview();
-            if let Some(button) = button {
-                button.view.removeFromSuperview();
-            }
-        }
         let (mtm, palette) = (self.mtm, self.palette);
         let around = around(mtm, now, palette, self.language, self.presses);
         let before = std::mem::replace(&mut self.around, around);
@@ -152,6 +152,7 @@ impl Face {
             holds.setFrameOrigin(NSPoint::new(width - holds.frame().size.width, 0.0));
         }
         let before = self.before.iter().filter_map(|(_, button)| button.as_ref());
+        let before = before.chain(self.held.iter().map(|(button, _)| button));
         for button in std::iter::once(&self.button).chain(before) {
             let top = button.view.frame().origin.y;
             let left = width - button.from_the_right;
@@ -171,13 +172,14 @@ impl Face {
                 button.view.setAlphaValue(1.0 - button_comes);
             }
         }
-        if comes >= 1.0
-            && let Some((around, button)) = self.before.take()
-        {
-            around.holds.removeFromSuperview();
-            if let Some(button) = button {
-                button.view.removeFromSuperview();
-            }
+        if comes >= 1.0 {
+            self.lets_go_of_what_was_before();
+        }
+        let is_over = |held: &mut (Button, Instant)| {
+            !held.0.view.is_held() || held.1.elapsed() >= HELD_AT_MOST
+        };
+        for (button, _) in self.held.extract_if(.., is_over) {
+            button.view.removeFromSuperview();
         }
         let (ring, dot) = (share(&mut self.ring_fades), share(&mut self.dot_fades));
         for (part, seen) in [(&self.around.ring, ring), (&self.around.dot, dot)] {
@@ -196,7 +198,23 @@ impl Face {
             &self.dot_fades,
             &self.knob_turns,
         ];
-        fades.iter().any(|fade| fade.is_some())
+        !self.held.is_empty() || fades.iter().any(|fade| fade.is_some())
+    }
+
+    fn lets_go_of_what_was_before(&mut self) {
+        let Some((around, button)) = self.before.take() else {
+            return;
+        };
+        around.holds.removeFromSuperview();
+        let Some(button) = button else {
+            return;
+        };
+        if button.view.is_held() {
+            button.view.setAlphaValue(0.0);
+            self.held.push((button, Instant::now()));
+        } else {
+            button.view.removeFromSuperview();
+        }
     }
 
     fn is_read(&self) {
@@ -365,6 +383,39 @@ mod tests {
             assert_eq!(PRESSED.get(), None);
             held.mouseUp(&pointer(NSEventType::LeftMouseUp, at));
             assert_eq!(PRESSED.take(), Some(Press::TurnOff));
+        });
+    }
+
+    #[test]
+    fn a_press_on_the_switch_while_it_was_on_is_off_though_a_button_took_its_place() {
+        as_if_on_the_main_thread(|mtm| {
+            let palette = Palette::of(false);
+            let presses = |press| PRESSED.set(Some(press));
+            let rest = laid_out(&Shows::AtRest, Now::default(), Language::English);
+            let narrow = rest.width;
+            let mut face = Face::new(mtm, rest, palette, Language::English, presses);
+            face.ground.setFrameSize(NSSize::new(narrow, HIGH));
+            face.stands_in(narrow);
+            let NSRect { origin, size } = face.layout.acts_frame;
+            let mut at = NSPoint::new(origin.x + size.width / 2.0, origin.y + size.height / 2.0);
+            let held = face.ground.hitTest(at).expect("the switch");
+            held.mouseDown(&pointer(NSEventType::LeftMouseDown, at));
+
+            let works = step("Send", None);
+            let wide = works.width;
+            face.becomes(works);
+            face.ground.setFrameSize(NSSize::new(wide, HIGH));
+            // The window grew to the left.
+            at.x += wide - narrow;
+            std::thread::sleep(CHANGES + Duration::from_millis(20));
+            assert!(face.moves(), "it is still held");
+            face.stands_in(wide);
+            assert!(face.ground.subviews().containsObject(&held));
+            assert_ne!(face.ground.hitTest(at).expect("the button"), held);
+            held.mouseUp(&pointer(NSEventType::LeftMouseUp, at));
+            assert_eq!(PRESSED.take(), Some(Press::TurnOff));
+            face.moves();
+            assert!(!face.ground.subviews().containsObject(&held));
         });
     }
 }

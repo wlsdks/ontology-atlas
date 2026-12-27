@@ -1,5 +1,5 @@
 //! Whether the person can see that the hand is off, by which alone the keys may turn it on, and for how long
-//! Off is shown over an app in full screen. Nothing here asks the window or the clock.
+//! it is shown over an app in full screen that it was turned. Nothing here asks the window or the clock.
 
 use std::time::{Duration, Instant};
 
@@ -18,7 +18,7 @@ pub(super) enum ByKeys {
     Nothing,
 }
 
-/// All of it is of the time it is off.
+/// Of the time since it was turned.
 #[derive(Debug, Default)]
 pub(super) struct Sight {
     seen_since: Option<Instant>,
@@ -27,9 +27,11 @@ pub(super) struct Sight {
 }
 
 impl Sight {
-    pub(super) fn turned(&mut self, is_off: bool, at: Instant) {
+    /// On or off.
+    pub(super) fn turned(&mut self, at: Instant) {
         *self = Self {
-            shown_until: is_off.then(|| at + SHOWN_FOR),
+            // Off that ends and On that is not shown would look the same.
+            shown_until: Some(at + SHOWN_FOR),
             ..Self::default()
         };
     }
@@ -51,7 +53,7 @@ impl Sight {
         self.seen_since.get_or_insert(at);
     }
 
-    /// Whether Off is shown over an app in full screen too, and for how long yet.
+    /// Whether it is shown over an app in full screen too, and for how long yet.
     pub(super) fn is_shown_for(&self, at: Instant) -> Option<Duration> {
         let left = self.shown_until?.checked_duration_since(at)?;
         (!left.is_zero()).then_some(left)
@@ -91,7 +93,7 @@ mod tests {
         let began = Instant::now();
         let mut sight = Sight::default();
         assert_eq!(sight.by_keys(false, began), ByKeys::TurnsOff);
-        sight.turned(true, began);
+        sight.turned(began);
         sight.sees(true, began);
         for (after, does) in [
             (600, ByKeys::Nothing),
@@ -107,7 +109,7 @@ mod tests {
     fn out_of_sight_the_keys_show_it_and_the_next_press_waits_until_it_was_seen() {
         let began = Instant::now();
         let mut sight = Sight::default();
-        sight.turned(true, began);
+        sight.turned(began);
         sight.sees(false, began);
         let press = began + ms(60_000);
         assert_eq!(sight.is_shown_for(press), None);
@@ -121,22 +123,24 @@ mod tests {
     }
 
     #[test]
-    fn it_is_shown_for_four_seconds_after_it_was_turned_off_and_not_from_the_start_on() {
+    fn it_is_shown_for_four_seconds_after_each_turn_and_not_from_the_start_on() {
         let began = Instant::now();
         let mut sight = Sight::default();
         assert_eq!(sight.is_shown_for(began), None);
-        sight.turned(true, began);
+        sight.turned(began);
         assert_eq!(sight.is_shown_for(began + ms(3000)), Some(ms(1000)));
         assert_eq!(sight.is_shown_for(began + ms(4000)), None);
-        sight.turned(false, began);
-        assert_eq!(sight.is_shown_for(began), None);
+        // On again by the keys, while Off was still shown.
+        sight.turned(began + ms(3000));
+        assert_eq!(sight.is_shown_for(began + ms(6000)), Some(ms(1000)));
+        assert_eq!(sight.is_shown_for(began + ms(7000)), None);
     }
 
     #[test]
     fn another_screen_begins_anew_and_a_blink_does_not() {
         let began = Instant::now();
         let mut sight = Sight::default();
-        sight.turned(true, began);
+        sight.turned(began);
         sight.sees(true, began);
         sight.sees(false, began + ms(4000));
         sight.sees(true, began + ms(4100));

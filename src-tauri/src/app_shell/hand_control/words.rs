@@ -279,6 +279,7 @@ fn does(did: &Did, language: Language) -> Line {
             });
         }
         Did::CannotTell => return Line::fixed(Phrase::LastUnknown.in_(language)),
+        Did::UnderWay(step) => return is_doing(step, language),
         Did::Step(step) => step,
     };
     let (act, object) = (*act, object(&on_one_line(on)));
@@ -321,6 +322,48 @@ fn does(did: &Did, language: Language) -> Line {
     })
 }
 
+/// An act the helper has, before anybody knows what became of it.
+fn is_doing(Step { act, on }: &Step, language: Language) -> Line {
+    let (act, object) = (*act, object(&on_one_line(on)));
+    Line::holding(on, move |on| match language {
+        Language::English => {
+            let does = match act {
+                Act::Open => "opening",
+                Act::Press => "pressing",
+                Act::Write => "writing",
+                Act::Set => "changing",
+                Act::Menu => "pressing menu",
+                Act::Key => return format!("{AGENT} is pressing the {on} key"),
+            };
+            format!("{AGENT} is {does} “{on}”")
+        }
+        Language::Korean => match act {
+            Act::Open => format!("{AGENT}가 ‘{on}’ 앱을 여는 중"),
+            Act::Press => format!("{AGENT}가 ‘{on}’{object} 누르는 중"),
+            Act::Write => format!("{AGENT}가 ‘{on}’{object} 적는 중"),
+            Act::Set => format!("{AGENT}가 ‘{on}’{object} 바꾸는 중"),
+            Act::Menu => format!("{AGENT}가 메뉴 ‘{on}’{object} 누르는 중"),
+            Act::Key => format!("{AGENT}가 {on} 키를 누르는 중"),
+        },
+        Language::Japanese => match act {
+            Act::Open => format!("{AGENT}が「{on}」を開いています"),
+            Act::Press => format!("{AGENT}が「{on}」を押しています"),
+            Act::Write => format!("{AGENT}が「{on}」を入力しています"),
+            Act::Set => format!("{AGENT}が「{on}」を変えています"),
+            Act::Menu => format!("{AGENT}がメニュー「{on}」を押しています"),
+            Act::Key => format!("{AGENT}が{on}キーを押しています"),
+        },
+        Language::Chinese => match act {
+            Act::Open => format!("{AGENT} 正在打开“{on}”"),
+            Act::Press => format!("{AGENT} 正在点按“{on}”"),
+            Act::Write => format!("{AGENT} 正在写入“{on}”"),
+            Act::Set => format!("{AGENT} 正在更改“{on}”"),
+            Act::Menu => format!("{AGENT} 正在点按菜单“{on}”"),
+            Act::Key => format!("{AGENT} 正在按 {on} 键"),
+        },
+    })
+}
+
 /// What was done last before it was turned off. The app stands beside it as its icon, so in Korean alone,
 /// where there is room, it is named too.
 fn got_as_far(app: &App, did: &Did, language: Language) -> Line {
@@ -333,7 +376,9 @@ fn got_as_far(app: &App, did: &Did, language: Language) -> Line {
                 Language::Chinese => format!("只查看了 {app}"),
             });
         }
-        Did::CannotTell => return Line::fixed(Phrase::LastUnknown.in_(language)),
+        Did::CannotTell | Did::UnderWay(_) => {
+            return Line::fixed(Phrase::LastUnknown.in_(language));
+        }
         Did::Step(step) => step,
     };
     let act = *act;
@@ -457,6 +502,21 @@ mod tests {
             said.second.map(|line| line.whole()).as_deref(),
             Some(not_kept)
         );
+    }
+
+    #[test]
+    fn an_act_under_way_is_told_as_one() {
+        let of = |act, on: &str, language| {
+            let on = on.to_owned();
+            does(&Did::UnderWay(Step { act, on }), language).whole()
+        };
+        let korean = Language::Korean;
+        assert_eq!(of(Act::Write, "우유", korean), "Claude가 ‘우유’를 적는 중");
+        let slow = |language| of(Act::Press, "Slow", language);
+        assert_eq!(slow(korean), "Claude가 ‘Slow’을(를) 누르는 중");
+        assert_eq!(slow(Language::English), "Claude is pressing “Slow”");
+        assert_eq!(slow(Language::Japanese), "Claudeが「Slow」を押しています");
+        assert_eq!(slow(Language::Chinese), "Claude 正在点按“Slow”");
     }
 
     #[test]
