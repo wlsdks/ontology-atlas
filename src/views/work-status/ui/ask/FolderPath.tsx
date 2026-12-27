@@ -3,8 +3,8 @@ import { homeShort } from '@/shared/lib/work-status/home-short';
 
 /** The closing folders that stay whole when a path gives way. */
 const TAIL_FOLDERS = 2;
-/** The room its start keeps, as in `~/dev/…`, whose last sign is wider than the others. */
-const START_KEPT = 8;
+/** A start of this many signs stays whole. A longer one keeps room for as many, as in `~/dev/…`; the last is wider than the others. */
+const START_KEPT = 7;
 
 /** A path said whole, home as `~`. A line ends only after a slash; a name longer than the line is the one thing that breaks. */
 export function WholePath({ path }: { path: string }) {
@@ -23,11 +23,12 @@ export function WholePath({ path }: { path: string }) {
 export function FolderPath({ path, className }: { path: string; className?: string }) {
   const short = homeShort(path);
   const parts = short.split('/');
-  const cut = parts.length > TAIL_FOLDERS + 1 ? parts.slice(0, -TAIL_FOLDERS).join('/') + '/' : '';
-  const tail = cut ? parts.slice(-TAIL_FOLDERS).join('/') : short;
+  const cut = parts.length > TAIL_FOLDERS + 1 ? parts.slice(0, -TAIL_FOLDERS).join('/') : '';
+  // The slash goes with what stays, so that a cut reads `~/dev/…/shop-worktrees/fix`.
+  const tail = cut ? '/' + parts.slice(-TAIL_FOLDERS).join('/') : short;
   return (
     <span className={cn('flex min-w-0 font-mono', className)} title={path}>
-      {cut ? <span className={cn('shrink-[9999] truncate', cut.length > START_KEPT ? 'min-w-[8ch]' : 'flex-none')}>{cut}</span> : null}
+      {cut ? <span className={cn('shrink-[9999] truncate', cut.length > START_KEPT ? 'min-w-[7.5ch]' : 'flex-none')}>{cut}</span> : null}
       <span className="min-w-0 truncate">{tail}</span>
     </span>
   );
