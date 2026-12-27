@@ -21,7 +21,7 @@ const SPECIFIED: Record<string, readonly string[]> = {
   'docs/specs/2026-12-27-settings-that-follow-the-person.md': [
     'workStatus.startWork.keep.prefix', 'workStatus.startWork.keep.done', 'workStatus.startWork.keep.undo', 'workStatus.startWork.keep.open',
     'workStatus.startWork.keep.otherBranch', 'workStatus.startWork.keep.otherFolder', 'workStatus.startWork.keep.baseGone',
-    'workStatus.startWork.keep.placeGone', 'settingsGathered.newTask.example', 'settingsGathered.newTask.exampleLine',
+    'settingsGathered.newTask.example', 'settingsGathered.newTask.exampleLine',
     'settingsGathered.newTask.everywhere', 'settingsGathered.newTask.noProject', 'settingsGathered.newTask.base',
     'settingsGathered.newTask.automatic', 'settingsGathered.newTask.prefix', 'settingsGathered.newTask.place', 'settingsGathered.newTask.beside',
     'settingsGathered.newTask.placeNote', 'settingsGathered.newTask.report', 'settingsGathered.kept.notSaved', 'settingsGathered.kept.unreadable',

@@ -13,6 +13,7 @@ pub(crate) mod concept_code_file;
 pub(crate) mod control_tower;
 pub(crate) mod covered_window;
 pub(crate) mod deep_link;
+pub(crate) mod new_task_place;
 #[cfg(target_os = "macos")]
 pub(crate) mod open_file_limit;
 pub(crate) mod open_in_editor;

@@ -13,15 +13,16 @@ use terminal_host::{Arrived, HearsTalk, NotTyped, OwnMessage, Sent, SignIns, Siz
 use uuid::Uuid;
 
 use crate::answers::{
-    AccountCheck, EarlierRun, EndAnswer, InTheAccount, Left, LeftOut, LostLine, Phase, Place,
-    Preview, Refusal, SetUp, SetUpEnd, StartAnswer, StartedTask, TaskAccount, TaskTerminal,
+    AccountCheck, BaseGone, EarlierRun, EndAnswer, InTheAccount, Left, LeftOut, LostLine, Phase,
+    Place, Preview, Refusal, SetUp, SetUpEnd, StartAnswer, StartedTask, TaskAccount, TaskTerminal,
     TerminalKind, UnopenedAgent,
 };
 use crate::branch_name::{kept_words, proposed, typed};
 use crate::git::FindBase;
 use crate::kept_lines::{KeptLine, KeptLines};
 use crate::making::{MOST_TIME, Made, claims, make};
-use crate::project::{Project, left_out};
+use crate::project::{Project, Reserved, left_out};
+use crate::project_settings::{Found, ProjectSettings};
 use crate::report::{length_of_request, request_behind, with_request};
 use crate::terminals::{self, At, Conversation, Told};
 use crate::what_came::{KeptEnd, KeptTurn, ReportAsked};
@@ -30,6 +31,7 @@ mod coming_back;
 mod ends;
 mod folders;
 mod for_a_panel;
+mod new_tasks;
 mod on_an_account;
 mod who_is_signed_in;
 use coming_back::Looked;
@@ -37,6 +39,13 @@ use ends::OfTask;
 pub use ends::{EndedTask, NotSettled, TaskEnd};
 use who_is_signed_in::OpensWith;
 pub use who_is_signed_in::signed_in;
+
+pub use new_tasks::{
+    BranchToStartFrom, ChosenPlace, ChosenStart, ForThisTask, KeptBranch, KeptFolder, KeptPlace,
+    KeptStart, NewTaskChoices, NewTaskSetting, PlaceStands, SettingChange, SettingNotKept,
+    SettingUndo, SettingsFile,
+};
+use new_tasks::{Picked, Undone};
 
 pub use folders::{Standing, TaskFolder, TaskFolders};
 
@@ -91,6 +100,7 @@ pub struct Ask {
     /// The branch exactly as it was shown or typed; a taken one is refused. `None` takes the
     /// proposed name, or the next free one like it.
     pub branch: Option<String>,
+    pub own: ForThisTask,
     /// Whether the box showed the sentence [`Preview::Would`] gives, which then stands behind the message.
     pub report: ReportAsked,
     /// The account the box showed. The task keeps it for good.
@@ -127,6 +137,8 @@ pub struct StartedWork {
 struct Shared {
     held: Mutex<Held>,
     a_start_ended: Condvar,
+    /// What new tasks of each project start with, once the app says where that is kept.
+    settings: OnceLock<ProjectSettings>,
     /// Where the lines are kept. Taken before `held`, never after it.
     lines: Mutex<Option<KeptLines>>,
 }
@@ -142,6 +154,9 @@ struct Held {
     /// The kept lines were read.
     is_brought_back: bool,
     lost: Vec<LostLine>,
+    /// The folders the person picked for new tasks.
+    picked: Vec<Picked>,
+    undone: Vec<Undone>,
 }
 
 struct RecentRead {
@@ -190,6 +205,7 @@ struct Task {
     conversation: InTheAccount,
     account_check: Option<AccountCheck>,
     commit: Option<String>,
+    base_gone: Option<BaseGone>,
     started_at: i64,
     phase: Phase,
     looked: Option<Looked>,
@@ -292,6 +308,7 @@ impl StartedWork {
         repository: &Path,
         message: &str,
         branch: Option<&str>,
+        own: &ForThisTask,
         report: ReportAsked,
     ) -> Preview {
         if terminals::all(&self.host).is_none() {
@@ -299,22 +316,24 @@ impl StartedWork {
                 why: Refusal::NotSupportedHere,
             };
         }
-        let read = match self.recent_project(repository) {
+        let (read, found) = match self.recent_project(repository, own) {
             Ok(read) => read,
             Err(why) => return Preview::Refused { why },
         };
         let (project, left_out) = &*read;
-        let reserved = self.held().branches_being_made(&project.shared);
+        let reserved = self.held().being_made(&project.shared);
         let named = chosen_branch(project, &reserved, message, branch);
         let shown = match (&named, branch) {
             (Ok(name), _) => name.clone(),
             (Err(_), Some(typed)) => typed.to_string(),
-            (Err(_), None) => project.free_name(&proposed(message), &reserved),
+            (Err(_), None) => proposed_in(project, &reserved, message),
         };
         Preview::Would {
             folder: project.folder_of(&shown),
             branch: shown,
             from: project.from.clone(),
+            base_gone: project.base_gone.clone(),
+            settings_file: found.into(),
             left_out: *left_out,
             report_request: request_behind(message),
             problem: checked_message(message, report)
@@ -323,15 +342,27 @@ impl StartedWork {
         }
     }
 
-    fn recent_project(&self, repository: &Path) -> Result<Arc<(Project, LeftOut)>, Refusal> {
-        if let Some(read) = &self.held().read
-            && read.asked == repository
-            && read.at.elapsed() < PROJECT_KEPT
+    /// What is kept for the project is read each time, so another choice reads the project anew.
+    fn recent_project(
+        &self,
+        repository: &Path,
+        own: &ForThisTask,
+    ) -> Result<(Arc<(Project, LeftOut)>, Found), Refusal> {
+        let recent = self.held().read.as_ref().and_then(|read| {
+            let is_recent = read.asked == repository && read.at.elapsed() < PROJECT_KEPT;
+            is_recent.then(|| Arc::clone(&read.project))
+        });
+        if let Some(project) = recent
             && (self.settings.is_granted)(repository)
+            && self.wanted(&project.0.shared, own)? == project.0.wanted
         {
-            return Ok(Arc::clone(&read.project));
+            let (_, found) = self.kept_for(&project.0.shared);
+            return Ok((project, found));
         }
-        let project = Project::read(repository, &self.settings)?;
+        let project = Project::read(repository, &self.settings, |shared| {
+            self.wanted(shared, own)
+        })?;
+        let (_, found) = self.kept_for(&project.shared);
         let left_out = left_out(&project.top, &self.settings);
         let project = Arc::new((project, left_out));
         self.held().read = Some(RecentRead {
@@ -339,7 +370,7 @@ impl StartedWork {
             at: Instant::now(),
             project: Arc::clone(&project),
         });
-        Ok(project)
+        Ok((project, found))
     }
 
     /// Makes the folder and the branch, runs the repository's own set-up and starts Claude Code
@@ -413,7 +444,9 @@ impl StartedWork {
         }
         let account = self.accounts.to_open(ask.account);
         let account = account.map_err(|why| Refusal::Account { why })?;
-        let project = Project::read(&ask.repository, &self.settings)?;
+        let project = Project::read(&ask.repository, &self.settings, |shared| {
+            self.wanted(shared, &ask.own)
+        })?;
         // A program is started with no NUL in what it is given, and a person sees none.
         let message = ask.message.replace('\0', "");
         let mut held = self.held();
@@ -430,7 +463,7 @@ impl StartedWork {
         if held.tasks.iter().any(|task| is_this_ask(&task)) {
             return Err(Refusal::AlreadyStarting.into());
         }
-        let reserved = held.branches_being_made(&project.shared);
+        let reserved = held.being_made(&project.shared);
         let branch = chosen_branch(&project, &reserved, &message, ask.branch.as_deref())?;
         let left_before = held.find(ask.id).map_or_else(Vec::new, Task::all_left);
         let work = kept_words(&message);
@@ -461,6 +494,7 @@ impl StartedWork {
             conversation: InTheAccount::NotSeen,
             account_check: None,
             commit: Some(project.from.commit.clone()),
+            base_gone: project.base_gone.clone(),
             started_at: epoch_milliseconds(SystemTime::now()),
             phase: Phase::Making,
             looked: None,
@@ -771,20 +805,26 @@ impl StartedWork {
 /// Which branch Start makes: the person's own name as it is, or a free one like the proposed.
 fn chosen_branch(
     project: &Project,
-    reserved: &[String],
+    reserved: &Reserved,
     message: &str,
     own: Option<&str>,
 ) -> Result<String, Refusal> {
     let Some(own) = own else {
-        return Ok(project.free_name(&proposed(message), reserved));
+        return Ok(proposed_in(project, reserved, message));
     };
     let name = typed(own).ok_or(Refusal::NameInvalid)?;
     if project.is_taken(&name, reserved) {
         return Err(Refusal::NameTaken {
-            free: project.free_name(&name, reserved),
+            free: project.free_name("", &name, reserved),
         });
     }
     Ok(name)
+}
+
+/// The name Atlas makes, behind what the person had stand before every one of the project.
+fn proposed_in(project: &Project, reserved: &Reserved, message: &str) -> String {
+    let prefix = project.wanted.prefix.as_deref().unwrap_or_default();
+    project.free_name(prefix, &proposed(message), reserved)
 }
 
 fn checked_message(message: &str, report: ReportAsked) -> Result<(), Refusal> {
@@ -905,12 +945,14 @@ impl Held {
         }
     }
 
-    fn branches_being_made(&self, shared: &Path) -> Vec<String> {
-        let making = self
-            .tasks
-            .iter()
-            .filter(|task| task.phase == Phase::Making && task.shared == shared);
-        making.map(|task| task.branch.clone()).collect()
+    fn being_made(&self, shared: &Path) -> Reserved {
+        let tasks = self.tasks.iter();
+        let making = tasks.filter(|task| task.phase == Phase::Making);
+        let of_it = making.clone().filter(|task| task.shared == shared);
+        Reserved {
+            branches: of_it.map(|task| task.branch.clone()).collect(),
+            folders: making.map(|task| task.folder.clone()).collect(),
+        }
     }
 }
 
@@ -997,6 +1039,7 @@ impl Task {
                 check: self.account_check.clone(),
             }),
             commit: self.commit.clone(),
+            base_gone: self.base_gone.clone(),
             started_at: self.started_at,
             phase: self.phase.clone(),
             from_earlier_run: self.is_of_earlier_run.then_some(if self.is_agent_opened {
@@ -1054,6 +1097,7 @@ mod elsewhere_tests {
             repository: PathBuf::from("/"),
             message: "work".into(),
             branch: None,
+            own: ForThisTask::default(),
             report: ReportAsked::No,
             account: AccountId::Terminal,
             size: Size { cols: 80, rows: 24 },
@@ -1061,7 +1105,13 @@ mod elsewhere_tests {
         assert_eq!(work.list(), Err(why.clone()));
         let refused = Preview::Refused { why: why.clone() };
         assert_eq!(
-            work.preview(Path::new("/"), "work", None, ReportAsked::No),
+            work.preview(
+                Path::new("/"),
+                "work",
+                None,
+                &ForThisTask::default(),
+                ReportAsked::No
+            ),
             refused
         );
         let turns = Turns::shared_with_nobody();

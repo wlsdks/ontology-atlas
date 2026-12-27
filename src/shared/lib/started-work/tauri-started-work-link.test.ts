@@ -2,12 +2,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const native = vi.hoisted(() => ({ invoke: vi.fn(), tauri: true }));
 
-vi.mock('@tauri-apps/api/core', () => ({ invoke: native.invoke, isTauri: () => native.tauri }));
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: native.invoke,
+  isTauri: () => native.tauri,
+  Channel: class {
+    constructor(readonly onmessage: (step: unknown) => void) {}
+  },
+}));
 
+import type { NewTaskSettingsOutput } from '@/shared/contract/new-tasks';
 import type { StartedWorkChangesOutput } from '@/shared/contract/work-changes';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 import { plannedStart, startedTask } from './started-work.fixture';
-import { startedWorkChanges, startedWorkLink } from './tauri-started-work-link';
+import {
+  keepNewTaskSetting, newTaskSettings, pickNewTaskPlace, showNewTaskSettingsFile, startedWorkChanges, startedWorkLink,
+} from './tauri-started-work-link';
 
 const request = { repositoryPath: '/code/shop', message: 'fix login', branch: null };
 const size = { cols: 80, rows: 24 };
@@ -56,6 +65,38 @@ describe('startedWorkLink', () => {
       ['started_work_preview', { ...request, asksReport: true }],
       ['started_work_start', { task: startedTask.id, ...request, asksReport: true, ...size }],
     ]);
+  });
+
+  it('sends what the person picked for one task alone', async () => {
+    const own = { startsFrom: { kind: 'automatic' }, place: { kind: 'picked', id: 'p1' } } as const;
+    await startedWorkLink.preview({ ...request, ...own });
+    await startedWorkLink.start(startedTask.id, { ...request, ...own }, size);
+    expect(native.invoke.mock.calls).toEqual([
+      ['started_work_preview', { ...request, ...own }],
+      ['started_work_start', { task: startedTask.id, ...request, ...own, ...size }],
+    ]);
+  });
+
+  it('reads what new tasks start with, keeps one setting, and has a folder picked', async () => {
+    const answer: NewTaskSettingsOutput = { kind: 'unread', why: 'not-granted' };
+    const picked = { is: 'done', value: { id: 'p1', folder: '/trees' } };
+    const asked = vi.fn(() => ({ shown: null }));
+    native.invoke.mockImplementation(invokeOf(
+      {
+        new_task_settings: () => answer,
+        new_task_setting_keep: { offer: asked, press: () => [{ kind: 'done', did: { undo: 'u1' } }] },
+      },
+      (command) => (command === 'new_task_place_pick' ? picked : true),
+    ));
+    await expect(newTaskSettings('/code/shop')).resolves.toEqual({ kind: 'ok', value: answer });
+    const setting = { kind: 'prefix', to: 'fix/' } as const;
+    await keepNewTaskSetting('/code/shop', setting);
+    expect(asked).toHaveBeenCalledWith({ repositoryPath: '/code/shop', setting });
+    await expect(pickNewTaskPlace('/code/shop', 'Choose')).resolves.toEqual(picked);
+    expect(native.invoke).toHaveBeenLastCalledWith('new_task_place_pick', { repositoryPath: '/code/shop', dialogTitle: 'Choose' });
+    await expect(showNewTaskSettingsFile()).resolves.toBe(true);
+    native.tauri = false;
+    await expect(showNewTaskSettingsFile()).resolves.toBe(false);
   });
 
   it('asks for the changes of the tasks and hands the answer on', async () => {

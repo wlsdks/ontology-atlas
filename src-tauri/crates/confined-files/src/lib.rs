@@ -173,5 +173,5 @@ pub use vault_walk::{
 };
 pub use write_plan::{
     Applied, ApplyOptions, PlanEntry, PlannedChange, PlannedOperation, Reservations,
-    ReservedForPerson, apply_all_or_nothing,
+    ReservedForPerson, apply_all_or_nothing, may_be_written_in,
 };

@@ -12,6 +12,7 @@
 
 mod answers;
 mod branch_name;
+mod chosen_place;
 mod git;
 mod kept_lines;
 mod last_lines;
@@ -19,22 +20,25 @@ mod making;
 mod masked_words;
 mod place;
 mod project;
+mod project_settings;
 mod report;
 mod tasks;
 mod terminals;
 mod what_came;
 
 pub use answers::{
-    AccountCheck, Agent, EarlierRun, EndAnswer, InTheAccount, Left, LeftOut, LostLine,
-    OtherConversation, Phase, Place, Preview, Refusal, SetUp, SetUpEnd, StartAnswer, StartedTask,
-    StartingPoint, TaskAccount, TaskTerminal, TerminalKind, UnopenedAgent, WhyLost,
+    AccountCheck, Agent, BaseGone, EarlierRun, EndAnswer, InTheAccount, Left, LeftOut, LostLine,
+    OtherConversation, Phase, PickedPlace, Place, Preview, Refusal, SetUp, SetUpEnd, StartAnswer,
+    StartedTask, StartingPoint, TaskAccount, TaskTerminal, TerminalKind, UnopenedAgent, WhyLost,
 };
 pub use branch_name::kept_words;
 pub use git::{BaseLine, FindBase};
 pub use report::{AgentTold, Named, Report, ReportLine, Section, Whole};
 pub use tasks::{
-    Ask, EndedTask, NotSettled, OwnStatusLine, Settings, Standing, StartedWork, Talks, TaskEnd,
-    TaskFolder, TaskFolders, signed_in,
+    Ask, BranchToStartFrom, ChosenPlace, ChosenStart, EndedTask, ForThisTask, KeptBranch,
+    KeptFolder, KeptPlace, KeptStart, NewTaskChoices, NewTaskSetting, NotSettled, OwnStatusLine,
+    PlaceStands, SettingChange, SettingNotKept, SettingUndo, Settings, SettingsFile, Standing,
+    StartedWork, Talks, TaskEnd, TaskFolder, TaskFolders, signed_in,
 };
 pub use terminal_host::{
     Arrived, HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent, Size,

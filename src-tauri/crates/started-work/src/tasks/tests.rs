@@ -23,6 +23,7 @@ use crate::answers::{Agent, Left, SetUpEnd, StartingPoint};
 mod coming_back;
 mod ends;
 mod folders;
+mod new_tasks;
 mod on_an_account;
 
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -127,6 +128,7 @@ impl Desk {
             work: StartedWork::new(SETTINGS, host, accounts, sign_ins(&home)),
         };
         desk.work.keep_in(&desk.at("home/kept"));
+        desk.work.keep_settings_in(&desk.at("home/settings"));
         fs::write(desk.at("home/bin/says-who"), SAYS_WHO).unwrap();
         desk.write_program("home/bin/claude", STAND_IN);
         desk.repository("shop");
@@ -151,6 +153,7 @@ impl Desk {
         accounts.keep_in(&self.at("home/accounts"));
         let work = StartedWork::new(self.work.settings, host, accounts, sign_ins(&home));
         work.keep_in(&self.at("home/kept"));
+        work.keep_settings_in(&self.at("home/settings"));
         work
     }
 
@@ -208,6 +211,7 @@ impl Desk {
             repository: self.at("shop"),
             message: message.into(),
             branch: None,
+            own: ForThisTask::default(),
             report: ReportAsked::No,
             account: AccountId::Terminal,
             size: SIZE,
@@ -739,7 +743,10 @@ fn a_repository_of_any_shape_gets_its_folder_beside_the_main_checkout() {
 
     git(&shop, &["checkout", "-q", "--detach"]);
     git(&shop, &["branch", "-D", "main"]);
-    let Preview::Would { from, .. } = desk.work.preview(&shop, "x", None, ReportAsked::No) else {
+    let Preview::Would { from, .. } =
+        desk.work
+            .preview(&shop, "x", None, &ForThisTask::default(), ReportAsked::No)
+    else {
         panic!("a detached HEAD is a place to begin")
     };
     assert!(
@@ -796,9 +803,13 @@ fn a_repository_atlas_cannot_begin_in_is_refused_before_anything_is_made() {
         let StartAnswer::Refused { why } = desk.work.start(&Turns::of_the_app(), &ask) else {
             panic!("{name}")
         };
-        let preview = desk
-            .work
-            .preview(&desk.at(name), "work", None, ReportAsked::No);
+        let preview = desk.work.preview(
+            &desk.at(name),
+            "work",
+            None,
+            &ForThisTask::default(),
+            ReportAsked::No,
+        );
         assert_eq!(preview, Preview::Refused { why: why.clone() });
         why
     };
@@ -910,10 +921,13 @@ fn a_second_press_makes_nothing_and_another_sentence_gets_a_name_of_its_own() {
         || desk.work.list().unwrap().len() == 2,
         || "the second row".into(),
     );
-    let Preview::Would { branch, .. } =
-        desk.work
-            .preview(&desk.at("shop"), "fix login", None, ReportAsked::No)
-    else {
+    let Preview::Would { branch, .. } = desk.work.preview(
+        &desk.at("shop"),
+        "fix login",
+        None,
+        &ForThisTask::default(),
+        ReportAsked::No,
+    ) else {
         panic!("it would")
     };
     assert_eq!(branch, "fix-login-3");
@@ -1149,6 +1163,7 @@ fn a_preview_says_what_start_does_and_writes_nothing() {
         &shop,
         message,
         branch,
+        &ForThisTask::default(),
         ReportAsked::No,
     ) {
         Preview::Would {
@@ -1415,7 +1430,13 @@ fn a_folder_that_only_names_a_repository_starts_nothing_in_it() {
         let StartAnswer::Refused { why } = answer else {
             panic!("{name}: {answer:?}")
         };
-        let preview = work.preview(&repository, "from a bait", None, ReportAsked::No);
+        let preview = work.preview(
+            &repository,
+            "from a bait",
+            None,
+            &ForThisTask::default(),
+            ReportAsked::No,
+        );
         assert_eq!(preview, Preview::Refused { why: why.clone() }, "{name}");
         told.push((name, why));
     }
@@ -1448,9 +1469,13 @@ fn a_place_inside_another_checkout_is_refused_unless_it_is_ignored_there() {
         let why = Refusal::InsideAnother {
             repository: shop.clone(),
         };
-        let preview = desk
-            .work
-            .preview(&shop.join(name), "work inside", None, ReportAsked::No);
+        let preview = desk.work.preview(
+            &shop.join(name),
+            "work inside",
+            None,
+            &ForThisTask::default(),
+            ReportAsked::No,
+        );
         assert_eq!(preview, Preview::Refused { why: why.clone() }, "{name}");
         let answer = desk.work.start(&Turns::of_the_app(), &ask(name));
         assert_eq!(answer, StartAnswer::Refused { why }, "{name}");

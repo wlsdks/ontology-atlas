@@ -1,8 +1,11 @@
 use std::path::PathBuf;
 
 use agent_accounts::Refusal as AccountRefusal;
+use atlas_contract::wire;
 use serde::Serialize;
 use uuid::Uuid;
+
+use crate::tasks::SettingsFile;
 
 /// Where the new branch begins: the branch Monitor compares with, as this computer last fetched it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -18,6 +21,22 @@ pub struct StartingPoint {
     pub fetched_at: Option<i64>,
 }
 
+/// The branch the person chose to start from is not in the repository, so the task starts from `base`.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BaseGone {
+    pub branch: String,
+    pub base: String,
+}
+
+/// A folder the person picked for new tasks, held until Atlas is closed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PickedPlace {
+    pub id: Uuid,
+    pub folder: PathBuf,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "is", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Preview {
@@ -25,6 +44,9 @@ pub enum Preview {
         branch: String,
         folder: PathBuf,
         from: StartingPoint,
+        base_gone: Option<BaseGone>,
+        /// Whether what the person kept for new tasks could be read. Without it this is Atlas's own way.
+        settings_file: SettingsFile,
         left_out: LeftOut,
         /// The sentence Start puts behind the message, where the person leaves it there. None where the
         /// message is empty or a command of the agent, which takes what follows for its own.
@@ -62,6 +84,15 @@ pub enum Refusal {
     InsideAnother {
         repository: PathBuf,
     },
+    /// No new folder can be made in the one the person chose, which is gone, on a disk that is not there,
+    /// a link now, or not to be written in; or it lies in the repository `inside`, which does not
+    /// ignore it.
+    PlaceUnusable {
+        folder: PathBuf,
+        inside: Option<PathBuf>,
+    },
+    /// No folder was picked under this id for this project since Atlas was opened.
+    PlaceNotPicked,
     NoCommit,
     NameTaken {
         /// A free name like it.
@@ -223,6 +254,8 @@ pub struct StartedTask {
     pub account: Option<TaskAccount>,
     /// The commit the branch began at; after a restart as Git's history of the branch still has it.
     pub commit: Option<String>,
+    /// `None` after a restart too.
+    pub base_gone: Option<BaseGone>,
     pub started_at: i64,
     pub phase: Phase,
     /// `None` for a work this run of Atlas started.
@@ -437,6 +470,10 @@ mod tests {
                 }),
             }),
             commit: None,
+            base_gone: Some(BaseGone {
+                branch: "develop".into(),
+                base: "main".into(),
+            }),
             started_at: 1,
             place: Some(Place::Gone {
                 branch_is_there: true,
@@ -493,6 +530,7 @@ mod tests {
                 "check": { "is": "refused", "why": { "is": "notKnown" } },
             },
             "commit": null,
+            "baseGone": { "branch": "develop", "base": "main" },
             "startedAt": 1,
             "place": { "is": "gone", "branchIsThere": true },
             "fromEarlierRun": "noAgentOpened",
@@ -546,6 +584,8 @@ mod tests {
                 committed_at: 1,
                 fetched_at: None,
             },
+            base_gone: None,
+            settings_file: SettingsFile::Damaged,
             left_out: LeftOut::IgnoredFiles,
             report_request: Some("tell"),
             problem: Some(Refusal::TooLong { most: 1, count: 2 }),
@@ -555,11 +595,21 @@ mod tests {
             "branch": "fix",
             "folder": "/f",
             "from": { "name": "main", "isRemote": false, "commit": "c", "committedAt": 1, "fetchedAt": null },
+            "baseGone": null,
+            "settingsFile": "damaged",
             "leftOut": "ignoredFiles",
             "reportRequest": "tell",
             "problem": { "is": "tooLong", "most": 1, "count": 2 },
         });
         assert_eq!(serde_json::to_value(preview).unwrap(), told);
+        let why = Refusal::PlaceUnusable {
+            folder: "/trees".into(),
+            inside: None,
+        };
+        assert_eq!(
+            serde_json::to_value(why).unwrap(),
+            json!({ "is": "placeUnusable", "folder": "/trees", "inside": null })
+        );
         let why = Refusal::Account {
             why: AccountRefusal::FolderGone,
         };

@@ -72,6 +72,8 @@ export function useRefusalWords(): (why: Refusal) => string {
         return t('fail.limit', { count: why.most });
       case 'insideAnother':
         return t('fail.insideAnother', { repository: why.repository });
+      case 'placeUnusable':
+        return t('keep.placeGone', { folder: why.folder });
       case 'nameTaken':
         return t('fail.nameTaken', { free: why.free });
       case 'noTerminal':

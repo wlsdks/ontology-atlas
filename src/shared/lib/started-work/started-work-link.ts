@@ -1,8 +1,9 @@
+import type { BaseGone, ChosenPlace, ChosenStart, SettingsFile } from '@/shared/contract/new-tasks';
 import type { AccountId, AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-link';
 
 /** Times are milliseconds since 1970; folders are absolute paths; a branch is its plain name. */
 
-/** Where the new branch begins: the branch Monitor compares with, as this computer last fetched it. */
+/** Where the new branch begins: the chosen branch, else the one Monitor compares with, as this computer last fetched it. */
 export interface StartingPoint {
   /** As Git shows it: `origin/main`, `main`, or a short commit id where no branch is checked out. */
   name: string;
@@ -24,6 +25,13 @@ export type StartedWorkRefusal =
   | { is: 'notItsCheckout' }
   /** The new folder would lie in the checkout of `repository`, which does not ignore it. */
   | { is: 'insideAnother'; repository: string }
+  /**
+   * No new folder can be made in the chosen one: it is gone, its disk is not there, it is a link now or may not
+   * be written in. With `inside` it lies in that repository, which does not ignore it.
+   */
+  | { is: 'placeUnusable'; folder: string; inside: string | null }
+  /** The id is of no folder picked for this project since Atlas was opened. Have it picked again. */
+  | { is: 'placeNotPicked' }
   | { is: 'noCommit' }
   /** `free` is a name like it that is free. */
   | { is: 'nameTaken'; free: string }
@@ -68,6 +76,10 @@ export type StartPreview =
       branch: string;
       folder: string;
       from: StartingPoint;
+      /** The chosen starting point is not in the repository, so the task starts from `from`. */
+      baseGone: BaseGone | null;
+      /** While it is not `read`, nothing that was kept for new tasks counts. */
+      settingsFile: SettingsFile;
       /** Whether the new folder misses files Git ignores; `unknown` when Git took too long to say. */
       leftOut: 'ignoredFiles' | 'nothing' | 'unknown';
       /**
@@ -174,6 +186,8 @@ export interface StartedTask {
   account: TaskAccount | null;
   /** The commit the branch began at. Null after a restart where Git's history of the branch no longer has it. */
   commit: string | null;
+  /** The task started from `base`, as `branch` was not there. Null after a restart too. */
+  baseGone: BaseGone | null;
   startedAt: number;
   phase:
     | { is: 'making' }
@@ -259,6 +273,15 @@ export interface StartRequest {
   asksReport?: boolean;
   /** The account the box shows, so that no other opens. Left out, the project's own opens, else the one of new tasks. */
   account?: AccountId;
+  /** What the person picked for this task alone. Left out, what the project keeps counts. */
+  startsFrom?: ChosenStart;
+  place?: ChosenPlace;
+}
+
+/** A folder the person picked. `id` stands for it in `ChosenPlace`, for this project and until Atlas is closed. */
+export interface PickedPlace {
+  id: string;
+  folder: string;
 }
 
 /**

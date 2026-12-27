@@ -491,3 +491,6 @@ box shows the sentence.
   waited for the closed terminal for good. The line now takes such a `trap` back, for itself and the agent, and ends where
   the terminal is closed already; the person's own shell reads their file again. A process that was signalled between its fork
   and its `exec` is signalled again as the program it became.
+- 2026-12-27: the fixed place and starting point are now only the default. A person can keep another starting point, a branch
+  prefix and a folder for each project: [Settings that keep what you correct](2026-12-27-settings-that-follow-the-person.md),
+  slice 1. "Copies and installs nothing" stands.

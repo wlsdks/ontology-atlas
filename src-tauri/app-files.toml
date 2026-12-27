@@ -129,6 +129,17 @@ newer_case = "a_newer_kept_line_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
+path = "project-settings.json"
+owner = "started_work::project_settings"
+written_by = ["ProjectSettings::replace"]
+kind = "record"
+consent = true
+format = 1
+cap = "three settings a repository"
+newer_case = "a_newer_project_settings_file_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 path = "agent-undo/<vault key>/conversations/<conversation>.json"
 owner = "agent_undo::undo_store"
 written_by = ["UndoStore::write_record"]
