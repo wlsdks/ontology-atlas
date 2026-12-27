@@ -2,7 +2,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { inTalk, newClaude, openPanel, PANEL, press, resetPanel, stands, waitFor, working, type PanelProps } from '@/tests/helpers/panel-over-talk';
+import type { ActFakes } from '@/tests/helpers/fake-operations';
+import { inTalk, newClaude, openPanel, PANEL, press, resetPanel, stands, talkNow, waitFor, working, type PanelProps } from '@/tests/helpers/panel-over-talk';
 import { TURN_SILENCE_LIMIT_MS } from '@/features/agent-talk/model/turn-liveness';
 import type { HandAtWork, HandAsk, HandRecord } from '@/features/mac-hand';
 import type { HandState } from '@/features/mac-hand/model/fold-hand-state';
@@ -16,11 +17,6 @@ vi.mock('@/features/mac-hand/model/use-hand-state', async () => {
   const { useSyncExternalStore } = await import('react');
   const subscribe = (tell: () => void) => { hand.tell = tell; return () => {}; };
   return { useHandState: () => useSyncExternalStore(subscribe, () => hand.state), useIsHandOffered: () => true };
-});
-vi.mock('@/shared/lib/atlas-client/act', async (original) => {
-  const real = await original<typeof import('@/shared/lib/atlas-client/act')>();
-  const offerAndPress = (name: string, input: never) => (name === 'hand_go_on' ? Promise.resolve({ kind: 'ok', value: [{ kind: 'done', did: { send: true } }] }) : real.offerAndPress(name as never, input));
-  return { ...real, offerAndPress };
 });
 vi.mock('@/features/mac-hand/model/use-hand-press', async (original) => ({
   ...(await original<object>()),
@@ -81,8 +77,10 @@ it('lets a stopped hand go on, but not where the Stop ends the turn', async () =
 
 describe('the line that lets a stopped agent go on', () => {
   const LINE = 'sent.goOn';
+  const GOES_ON: ActFakes = { hand_go_on: { offer: () => ({ shown: null }), press: () => [{ kind: 'done', did: { send: true } }] } };
   /** The person has let it go on in the turn that is still open. */
   async function wentOn() {
+    talkNow.acts = GOES_ON;
     const shown = await withHand();
     await tells({ atWork: [{ ...works(shown.conversation), isStopped: true }] });
     await act(async () => fireEvent.click(await screen.findByTestId('mac-hand-go-on')));
@@ -91,7 +89,7 @@ describe('the line that lets a stopped agent go on', () => {
   }
   const settles = async () => {
     await stands('ready');
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    await act(async () => { for (let task = 0; task < 5; task += 1) await new Promise((resolve) => setTimeout(resolve, 0)); });
   };
   const call = (text: string) => ({ given: null, returned: { text, shows: { kind: 'all' as const } } });
 
