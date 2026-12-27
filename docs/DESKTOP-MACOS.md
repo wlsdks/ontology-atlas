@@ -457,11 +457,24 @@ for its keychain group, and refuses an app with the hand where it is missing,
 expired or does not fit. For a build on your own Mac, `ATLAS_HAND_PROFILE` names
 the file. An app without the hand uses neither.
 
+`.github/workflows/hand-trial.yml` is a manual run on `main` that makes one signed
+and notarized app with the hand and publishes nothing. Its first job finds the App
+ID, the Developer ID certificate and a fitting profile through App Store Connect's
+API and makes a missing App ID or the profile "Atlas Hand"; it never deletes or
+changes anything there, and never makes a certificate. Where Apple lists several
+certificates it stops and names their serial numbers, and `certificate_serial` picks
+the one in `APPLE_CERTIFICATE_P12_BASE64`. The app lies in the run for one day:
+
+```bash
+gh workflow run hand-trial.yml --ref main -f profile_only=true   # only the profile
+gh workflow run hand-trial.yml --ref main                        # the signed app
+```
+
 In the workflow, `scripts/desktop/sign-macos-app.mjs` signs the helper Atlas Hand, the MCP
 program and then the `.app`, each with hardened runtime, and verifies with strict deep `codesign`, and with `--dmg`
 signs the DMG before notarization;
 `scripts/desktop-release/notarize-macos-dmg.mjs` submits via `xcrun notarytool`, waits,
-staples, validates, refreshes the `.sha256` (stapling changes the bytes), and
+staples (a DMG, or an app given by its path), validates, refreshes a DMG's `.sha256` (stapling changes the bytes), and
 redacts credential arguments from failure logs.
 `pnpm desktop:verify-release-dmg` adds strict `codesign` on the mounted app, a
 valid stapled ticket, and `spctl` assessment of both app and DMG.

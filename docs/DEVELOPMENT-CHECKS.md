@@ -557,6 +557,7 @@ shows each lane's last time and the range of its recent passes from it.
 | Release files · macOS smoke | 120 s | estimated from the release's `sign-macos` job; the wait for a runner comes on top | the map renders in the unsigned macOS app |
 | Release files · bind each digest to its job | 20 s | estimated; a sparse checkout and one script | no build job reports another job's file |
 | Release · take the verified release files | 150 s | estimated from 350 MB down and up | every built file came from this release's exact Git tree |
+| Hand Trial · profile, build, sign (by hand, on `main`) | 90, 1800 and 480 s | estimated from the release's jobs; never run yet | one Atlas with the hand is signed with a profile that fits and notarized; nothing is published |
 | Check main · start main's checks | 20 s | not yet measured; three API calls and up to a minute's wait for GitHub to list the run | nothing by itself: it starts main's checks at most once an hour |
 | Dependency audit (main's hourly checks; a pull request changing a manifest or lockfile) | 40 s | not yet measured; reads lockfiles, installs nothing | a high production advisory in the app or the bundled MCP server |
 | Checks · Windows install canary | 100 s | derived from the release job's 57 s of shared steps | that **any** change can break `pnpm install` on Windows, which is why it carries no path filter |

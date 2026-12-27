@@ -39,7 +39,8 @@ No deploy secrets are required — Pages uses the workflow's `GITHUB_TOKEN` via
 OIDC. The macOS tag release workflow (`.github/workflows/release-macos.yml`, with
 `build-release-files.yml` for the unsigned files) is
 intentionally app-only and separate: it publishes signed/notarized DMGs and does
-not deploy the website.
+not deploy the website. `.github/workflows/hand-trial.yml` signs one app for a trial
+of the hand and publishes nothing (`docs/DESKTOP-MACOS.md`).
 
 Another static host needs only the contents of `out/`, served with
 directory-style URLs (`out/en/topology/index.html` at `/en/topology/`). There is

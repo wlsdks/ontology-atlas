@@ -1,0 +1,240 @@
+name: Hand Trial
+
+# Builds one signed and notarized Atlas with the hand, for a trial on a person's own Mac, and publishes
+# nothing: the certificate is in this repository's secrets alone, so the app cannot be signed elsewhere.
+#
+# Manual only, and only from `main`: the `release-signing` environment admits no other branch.
+on:
+  workflow_dispatch:
+    inputs:
+      profile_only:
+        description: "Stop once the provisioning profile is there and fits"
+        type: boolean
+        default: false
+      certificate_serial:
+        description: "Serial number of the certificate that signs releases, where the profile job lists several"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# A second run waits, so that two never make the same profile.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  # Holds the App Store Connect key, so it runs one repository script with Node.js alone: no install, no build.
+  profile:
+    name: Find or make the provisioning profile
+    if: ${{ github.ref == 'refs/heads/main' }}
+    environment: release-signing
+    runs-on: ubuntu-latest
+    # budget: 90s (estimated: checkout, Node setup and a few requests)
+    timeout-minutes: 5
+    outputs:
+      sha256: ${{ steps.profile.outputs.sha256 }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Find or make the profile and check that it fits
+        id: profile
+        env:
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          CERTIFICATE_SERIAL: ${{ inputs.certificate_serial }}
+        run: node scripts/desktop-release/make-hand-profile.mjs --out="$RUNNER_TEMP/atlas-hand.provisionprofile" --serial="$CERTIFICATE_SERIAL"
+
+      - name: Upload the profile
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: atlas-hand-profile
+          path: ${{ runner.temp }}/atlas-hand.provisionprofile
+          if-no-files-found: error
+          retention-days: 1
+
+  # Third-party build code runs here, so this job has no environment and no secret.
+  build:
+    name: Build the unsigned app with the hand
+    needs: profile
+    if: ${{ !inputs.profile_only }}
+    runs-on: macos-15
+    # budget: 1800s (the same build in `build-release-files.yml` took 1385 to 1805 s)
+    timeout-minutes: 60
+    outputs:
+      sha256: ${{ steps.archive.outputs.sha256 }}
+    steps:
+      # The build reads each document's last change from Git's history.
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Enable Corepack pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.34.9 --activate
+          pnpm --version
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.101.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Name the source tree the app embeds
+        id: tree
+        run: |
+          tree="$(git rev-parse --verify 'HEAD^{tree}')"
+          [[ "$tree" =~ ^[0-9a-f]{40}$ ]] || { echo "no source tree: $tree" >&2; exit 1; }
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+
+      - name: Build the app bundle with the hand
+        run: pnpm desktop:release-artifact -- --phase=build
+        env:
+          ATLAS_MAC_HAND: "1"
+          ATLAS_BUILD_TREE: ${{ steps.tree.outputs.tree }}
+
+      # tar keeps the bundle's modes and extended attributes, which the artifact's zip would drop.
+      - name: Archive the unsigned app bundle
+        id: archive
+        run: |
+          /usr/bin/tar -cf "$RUNNER_TEMP/macos-unsigned.tar" -C src-tauri/target/release bundle/macos
+          digest="$(shasum -a 256 "$RUNNER_TEMP/macos-unsigned.tar" | cut -d ' ' -f 1)"
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the unsigned app bundle
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: hand-trial-unsigned
+          path: ${{ runner.temp }}/macos-unsigned.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  # Holds the certificate, so it installs nothing: the release's own scripts sign with Node.js alone.
+  sign:
+    name: Sign and notarize the app with the hand
+    needs: [profile, build]
+    environment: release-signing
+    runs-on: macos-15
+    # budget: 480s (estimated from the release's `sign-macos`; Apple's notary queue is the variable part)
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Download the profile
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: atlas-hand-profile
+          path: ${{ runner.temp }}/profile
+
+      - name: Download the unsigned app bundle
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: hand-trial-unsigned
+          path: ${{ runner.temp }}/unsigned
+
+      # The digests travel as job outputs, not inside the artifacts, so these are the files the jobs above made.
+      - name: Require the files the jobs above made and unpack the app
+        env:
+          PROFILE_SHA256: ${{ needs.profile.outputs.sha256 }}
+          UNSIGNED_SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          for digest in "$PROFILE_SHA256" "$UNSIGNED_SHA256"; do
+            [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || { echo "a job reported no digest" >&2; exit 1; }
+          done
+          echo "${PROFILE_SHA256}  ${RUNNER_TEMP}/profile/atlas-hand.provisionprofile" | shasum -a 256 --check --strict
+          echo "${UNSIGNED_SHA256}  ${RUNNER_TEMP}/unsigned/macos-unsigned.tar" | shasum -a 256 --check --strict
+          mkdir -p src-tauri/target/release
+          /usr/bin/tar -xf "$RUNNER_TEMP/unsigned/macos-unsigned.tar" -C src-tauri/target/release
+
+      - name: Import Apple Developer ID certificate
+        env:
+          APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          CERTIFICATE_PATH="$RUNNER_TEMP/apple-developer-id.p12"
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          trap 'rm -f "$CERTIFICATE_PATH"' EXIT
+          APPLE_KEYCHAIN_PASSWORD="$(openssl rand -base64 24)"
+          echo "::add-mask::$APPLE_KEYCHAIN_PASSWORD"
+          (umask 077; echo "$APPLE_CERTIFICATE_P12_BASE64" | base64 -D > "$CERTIFICATE_PATH")
+          security create-keychain -p "$APPLE_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$APPLE_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERTIFICATE_PATH" -P "$APPLE_CERTIFICATE_PASSWORD" -x -T /usr/bin/codesign -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          rm -f "$CERTIFICATE_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+          security default-keychain -s "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$APPLE_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+      - name: Sign the app with the profile
+        run: ATLAS_HAND_PROFILE="$RUNNER_TEMP/profile/atlas-hand.provisionprofile" node scripts/desktop/sign-macos-app.mjs
+
+      - name: Verify that the signature fits the hand
+        run: node scripts/verify-macos/verify-hand-signing.mjs
+
+      - name: Notarize and staple the app
+        env:
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          NOTARY_KEY="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$NOTARY_KEY"' EXIT
+          (umask 077; printf '%s' "$APPLE_API_KEY_P8_BASE64" | base64 -D > "$NOTARY_KEY")
+          NOTARYTOOL_KEY_PATH="$NOTARY_KEY" node scripts/desktop-release/notarize-macos-dmg.mjs \
+            "src-tauri/target/release/bundle/macos/Ontology Atlas.app"
+
+      - name: Pack the app and report its digest
+        run: |
+          ARCHIVE="$RUNNER_TEMP/ontology-atlas-hand-trial.zip"
+          ditto -c -k --keepParent "src-tauri/target/release/bundle/macos/Ontology Atlas.app" "$ARCHIVE"
+          {
+            echo "## Atlas with the hand, for a trial"
+            echo ""
+            echo "\`ontology-atlas-hand-trial.zip\`, SHA-256 \`$(shasum -a 256 "$ARCHIVE" | cut -d ' ' -f 1)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the signed app
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: hand-trial-app
+          path: ${{ runner.temp }}/ontology-atlas-hand-trial.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Cleanup Apple signing keychain
+        if: ${{ always() }}
+        run: |
+          security delete-keychain "$RUNNER_TEMP/app-signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/apple-developer-id.p12" "$RUNNER_TEMP/AuthKey.p8"
