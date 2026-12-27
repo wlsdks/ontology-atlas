@@ -29,8 +29,8 @@ use machine_calls::processes::KernelProcesses;
 
 /// The holders now, or none when the processes could not be read, which keeps every worktree.
 #[cfg(not(windows))]
-fn holders(acp_pids: &[u32]) -> Option<Vec<occupants::Holder>> {
+fn holders() -> Option<Vec<occupants::Holder>> {
     machine_facts::with_folders(&KernelProcesses)
         .ok()
-        .map(|facts| occupants::holders_of(&facts, acp_pids))
+        .map(|facts| occupants::holders_of(&facts))
 }

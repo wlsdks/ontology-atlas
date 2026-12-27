@@ -25,13 +25,13 @@ vi.mock('@/features/workarounds-fix', () => ({
 vi.mock('@tanstack/react-router', async original => ({ ...(await original<object>()), useNavigate: () => (door: unknown) => { opened.push(door); } }));
 vi.mock('@/shared/lib/navigation/use-replace-search', () => ({ useReplaceSearch: () => () => undefined }));
 
-const treeAt = (id: string, path: string, pid: number) => ({
+const treeAt = (id: string, path: string) => ({
   id, path, branch: id, head: 'abc', mainCheckout: path === '/repo', missing: false, standing: 'ahead', ahead: 0,
-  lastCommitAt: 1, lastCommitAuthor: null, lock: null, acpAgents: [{ pid, tool: 'claudeCode' }], agentProcesses: [],
+  lastCommitAt: 1, lastCommitAuthor: null, lock: null, agentProcesses: [],
 });
 const OTHER = '/repo/.claude/worktrees/b';
 const snapshot = {
-  root: '/repo', repository: 'repo', baseBranch: 'main', worktrees: [treeAt('main', '/repo', 77), treeAt('b', OTHER, 88)],
+  root: '/repo', repository: 'repo', baseBranch: 'main', worktrees: [treeAt('main', '/repo'), treeAt('b', OTHER)],
   agentProcessesRead: { kind: 'known' }, loadRead: { kind: 'known' },
 } as unknown as WorkStatusSnapshot;
 
@@ -56,25 +56,25 @@ afterEach(() => {
 
 describe('Open there', () => {
   it('opens the conversation of the open folder on its screen', () => {
-    expect(monitorWith({ folderRoot: '/repo', agentPid: 77 })).toMatchObject({ openThere: true });
+    expect(monitorWith({ folderRoot: '/repo' })).toMatchObject({ openThere: true });
     expect(opened).toEqual([DESTINATION_ADDRESS.map]);
     expect(seated.asked, 'no fix keeps the dock from it').toEqual([null]);
   });
 
   it('seats the fix that asks before the map opens, in whatever worktree that fix works', () => {
-    expect(monitorWith({ folderRoot: OTHER, agentPid: 88, fixId: 'atlas-fix/one' })).toMatchObject({ openThere: true });
+    expect(monitorWith({ folderRoot: OTHER, fixId: 'atlas-fix/one' })).toMatchObject({ openThere: true });
     expect(seated.asked).toEqual(['atlas-fix/one']);
     expect(opened).toEqual([DESTINATION_ADDRESS.map]);
   });
 
   it('does not open the map for a fix that is gone', () => {
     seated.running = null;
-    monitorWith({ folderRoot: OTHER, agentPid: 88, fixId: 'atlas-fix/one' });
+    monitorWith({ folderRoot: OTHER, fixId: 'atlas-fix/one' });
     expect(opened).toEqual([]);
   });
 
   it('is not offered for an agent of another folder, whose door shows the open folder\u2019s conversation', () => {
-    const ask = monitorWith({ folderRoot: OTHER, agentPid: 88 });
+    const ask = monitorWith({ folderRoot: OTHER });
     expect(opened, 'the map opened, on another conversation').toEqual([]);
     expect(ask).toMatchObject({ openThere: false });
   });

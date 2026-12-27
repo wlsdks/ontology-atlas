@@ -41,7 +41,7 @@ impl Fetches<WorkStatusFingerprint> for Running {
         let Ok(root) = input.repository_path.granted() else {
             return Ok(None);
         };
-        let agents = to_compare(self.agents_outside(&self.agent_pids(), budget)?);
+        let agents = to_compare(self.agents(budget)?);
         Ok(agents.and_then(|agents| admin_fingerprint(&root, &agents)))
     }
 }

@@ -745,40 +745,6 @@ fn a_meta_that_is_a_link_is_not_followed() {
     assert_eq!(row["subagents"]["unknown"], 2);
 }
 
-/// A Claude Code program under Atlas's own ACP agent (planted as its child) is credited to no
-/// worktree, so its session joins no row and none of its files is opened.
-#[test]
-fn a_session_under_atlas_own_acp_agent_has_no_file_opened() {
-    use agents_at_work::agent_processes::{credit_to_agents, table_of};
-    use machine_facts::{AgentTool, ProcessFacts};
-    let plants = plant("hosted");
-    let fact = |pid, parent, tool| ProcessFacts {
-        pid,
-        parent,
-        started_at: Some(1_700_000_000),
-        tool,
-        folder: Some(plants.repo.clone()),
-        name: "claude".into(),
-    };
-    let atlas_agent = 900;
-    let processes = credit_to_agents(
-        &table_of([
-            fact(atlas_agent, 1, None),
-            fact(PID, atlas_agent, Some(AgentTool::ClaudeCode)),
-        ]),
-        &[atlas_agent],
-    );
-    let sessions = super::super::claude_sessions(&processes);
-    let listed = listed(&plants.repo, SESSION_ID);
-    let worktrees = [(plants.repo.clone(), "main".to_string())];
-    let joined = joined(&listed, &sessions, &worktrees);
-    opened::take();
-    let mut follower = reading_steps();
-    follower.read(&targets(&joined), &plants.homes, &worktrees, plants.now_ms);
-    assert!(rows_of(&joined, &follower).is_empty());
-    assert_eq!(opened::take(), (vec![], 0));
-}
-
 #[test]
 fn only_tool_use_blocks_are_counted_and_no_input_is_read() {
     let record = with_blocks(

@@ -6,7 +6,7 @@
 //! told by the terminal program it runs in: its nearest ancestor whose kernel name is in a closed
 //! list, crossing at most one `login` the person started, which runs as root.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Instant, SystemTime};
@@ -78,10 +78,9 @@ pub struct AgentProcess {
 }
 
 /// Each process with a working folder, credited to its agent among itself and its ancestors; one
-/// entry per agent and folder. A background server's own folder is not work. A chain through an
-/// Atlas agent session (`acp_pids`) is that session's, which the page shows by its own pid.
+/// entry per agent and folder. A background server's own folder is not work.
 /// O(processes × chain length).
-pub fn credit_to_agents(table: &ProcessTable, acp_pids: &[u32]) -> Vec<AgentProcess> {
+pub fn credit_to_agents(table: &ProcessTable) -> Vec<AgentProcess> {
     let facts = table.listing.processes.iter();
     let by_pid: HashMap<u32, &ProcessFacts> = facts.map(|fact| (fact.pid, fact)).collect();
     let mut credited: Vec<AgentProcess> = table
@@ -90,7 +89,7 @@ pub fn credit_to_agents(table: &ProcessTable, acp_pids: &[u32]) -> Vec<AgentProc
         .iter()
         .filter_map(|fact| {
             let folder = fact.folder.clone()?;
-            let agent = session_agent(fact, &by_pid, acp_pids)?;
+            let agent = session_agent(fact, &by_pid)?;
             if fact.tool.is_some() && is_background_server(agent, &by_pid) {
                 return None;
             }
@@ -114,13 +113,9 @@ pub fn credit_to_agents(table: &ProcessTable, acp_pids: &[u32]) -> Vec<AgentProc
 fn session_agent<'a>(
     start: &'a ProcessFacts,
     by_pid: &HashMap<u32, &'a ProcessFacts>,
-    acp_pids: &[u32],
 ) -> Option<&'a ProcessFacts> {
     let mut found: Option<&ProcessFacts> = None;
     for process in self_and_ancestors(start, by_pid) {
-        if acp_pids.contains(&process.pid) {
-            return None;
-        }
         if process.tool.is_some() && found.is_none_or(|agent| agent.tool == process.tool) {
             found = Some(process);
         }
@@ -155,37 +150,19 @@ fn is_background_server(agent: &ProcessFacts, by_pid: &HashMap<u32, &ProcessFact
         .is_some_and(|top| top.parent == SYSTEM_LAUNCHER_PID || top.parent == 0)
 }
 
-/// The agent programs that run under an Atlas agent session. O(processes × chain length).
-fn agents_under(table: &ProcessTable, acp_pids: &[u32]) -> HashSet<u32> {
-    let by_pid = table.listing.by_pid();
-    let processes = table.listing.processes.iter();
-    processes
-        .filter(|fact| fact.tool.is_some())
-        .filter(|fact| {
-            self_and_ancestors(fact, &by_pid).any(|process| acp_pids.contains(&process.pid))
-        })
-        .map(|fact| fact.pid)
-        .collect()
-}
-
 static ROLL: Mutex<Roll> = Mutex::new(Roll::new());
 
 /// The agents outside Atlas after `known`. Only a listing from now moves the roll: an old table
 /// would bring back a program that ended.
-pub fn agents_told(
-    known: Known<Arc<ProcessTable>>,
-    acp_pids_in: impl Fn(&ProcessTable) -> Vec<u32>,
-) -> Known<Agents> {
+pub fn agents_told(known: Known<Arc<ProcessTable>>) -> Known<Agents> {
     let mut roll = ROLL.lock().unwrap_or_else(PoisonError::into_inner);
     match known {
         Known::Yes(table) => {
-            let acp_pids = acp_pids_in(&table);
             let seen = Seen {
-                at_work: credit_to_agents(&table, &acp_pids),
+                at_work: credit_to_agents(&table),
                 starts: (table.listing.processes.iter())
                     .map(|fact| (fact.pid, fact.started_at))
                     .collect(),
-                of_atlas: agents_under(&table, &acp_pids),
             };
             let now = Moment {
                 at: Instant::now(),
@@ -299,7 +276,7 @@ mod tests {
             codex_in(folder, &[(90_001, 30), (90_002, 30)]),
             codex_in(folder, &[(90_001, 30)]),
         );
-        let told = |known| match agents_told(known, |_| vec![]) {
+        let told = |known| match agents_told(known) {
             Known::Yes(agents) | Known::AsOf(agents, _) => told_of(folder, &agents),
             Known::Unknown(why) => panic!("{why:?}"),
         };
@@ -312,22 +289,6 @@ mod tests {
         assert_eq!(told(Known::Yes(one)), (vec![90_001], vec![90_002]));
         let old = Known::AsOf(both, Why::Late);
         assert_eq!(told(old), (vec![90_001], vec![90_002]));
-    }
-
-    #[test]
-    fn a_program_first_seen_outside_an_atlas_conversation_is_dropped_once_it_is_seen_in_it() {
-        let scratch = crate::test_folder::TestFolder::canonical("agents-of-atlas");
-        let folder: &Path = &scratch;
-        let table = codex_in(folder, &[(90_003, 90_004)]);
-        let told = |acp_pids: Vec<u32>| {
-            let Known::Yes(agents) = agents_told(Known::Yes(table.clone()), |_| acp_pids.clone())
-            else {
-                panic!("the table is from now");
-            };
-            told_of(folder, &agents)
-        };
-        assert_eq!(told(vec![]), (vec![90_003], vec![]));
-        assert_eq!(told(vec![90_003]), (vec![], vec![]));
     }
 
     #[test]

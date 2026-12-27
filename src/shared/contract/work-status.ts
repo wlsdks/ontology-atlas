@@ -29,8 +29,6 @@ declare module '@/shared/lib/atlas-client/call' {
     work_status_file_pulse: { kind: 'fetch'; input: WorkStatusFilePulseInput; output: FilePulseRead | null; code: never };
     /** A digest that moves when a worktree is added, removed, locked, unlocked or committed to, or an agent starts, leaves or ends in one. */
     work_status_fingerprint: { kind: 'fetch'; input: WorkStatusFingerprintInput; output: string | null; code: never };
-    /** Whether a command started by the agent of an Atlas conversation still runs, or null where the running programs cannot be told. */
-    work_status_left_running: { kind: 'fetch'; input: WorkStatusLeftRunningInput; output: boolean | null; code: never };
     /** The memory and CPU of each asked session by tool, the ports its programs listen on, and this Mac's memory, CPU and GPU. */
     work_status_load: { kind: 'fetch'; input: WorkStatusLoadInput; output: LoadAnswer | null; code: never };
     /** Whether anything changed in the worktree the open folder stands in, without reading it. */
@@ -53,12 +51,6 @@ declare module '@/shared/lib/atlas-client/call' {
     work_status_cleanup_put_back: { kind: 'act'; input: WorkStatusCleanupPutBackInput; shown: CleanupPutBack; did: CleanupRestored; code: 'cleanup-branch-taken' | 'cleanup-folder-taken' | 'cleanup-git-stopped' | 'cleanup-nothing-to-put-back' | 'cleanup-unsupported' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
   }
 }
-
-export type AcpAgent = { pid: number,
-/**
- * None for an agent this list has no name for.
- */
-tool: AgentTool | null, };
 
 /**
  * The agents of one tool in one folder.
@@ -940,8 +932,6 @@ export type WorkStatusFilePulseInput = { repositoryPath: AskedRepository, worktr
 
 export type WorkStatusFingerprintInput = { repositoryPath: AskedRepository, };
 
-export type WorkStatusLeftRunningInput = { agentPid: number, };
-
 export type WorkStatusLoadInput = { repositoryPath: AskedRepository, sessionPids?: Array<number> | null,
 /**
  * By session pid, when its step now started: its answer then has the cores of the programs that
@@ -1099,10 +1089,6 @@ id: string, path: string, branch: string | null, head: string | null, mainChecko
  * Seconds since the epoch.
  */
 lastCommitAt: number | null, lastCommitAuthor: string | null, lock: WorktreeLock | null,
-/**
- * The agent of each Atlas conversation whose folder lies in this worktree, by ascending pid.
- */
-acpAgents: Array<AcpAgent>,
 /**
  * Agent programs that stand in this worktree, or run a command in it, and in no deeper one.
  */

@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import type { AgentSessionsRead, AgentStep, WorkStatusSnapshot } from '@/shared/lib/work-status/tauri-work-status';
 
 import { useMonitor } from './use-monitor';
@@ -18,12 +19,12 @@ vi.mock('@/shared/lib/work-status/tauri-work-status', async original => ({
 vi.mock('@tanstack/react-router', async original => ({ ...(await original<object>()), useNavigate: () => () => undefined }));
 vi.mock('@/shared/lib/navigation/use-replace-search', () => ({ useReplaceSearch: () => () => undefined }));
 
-const boardOf = (root: string, pids: { acpPids?: number[]; agents?: number[] }, refused = false) => ({
+const boardOf = (root: string, pids: { agents?: number[] }, refused = false) => ({
   root, repository: 'repo', baseBranch: 'main', loadRead: { kind: 'known' },
   agentProcessesRead: refused ? { kind: 'unknown', why: 'refused' } : { kind: 'known' },
   worktrees: [{
     id: 'a', path: root, branch: 'main', head: 'abc', mainCheckout: true, missing: false, standing: 'ahead', ahead: 0, lastCommitAt: 1, lastCommitAuthor: null, lock: null,
-    acpAgents: (pids.acpPids ?? []).map(pid => ({ pid, tool: 'claudeCode' })), agentProcesses: (pids.agents ?? []).map(pid => ({ pid, tool: 'claudeCode', startedAt: (NOW - 30 * MINUTE) / 1000, standsHere: true, terminal: null })),
+    agentProcesses: (pids.agents ?? []).map(pid => ({ pid, tool: 'claudeCode', startedAt: (NOW - 30 * MINUTE) / 1000, standsHere: true, terminal: null })),
   }],
 }) as unknown as WorkStatusSnapshot;
 const open = (root: string, snapshot: WorkStatusSnapshot, heldSinceMs: number | null = null) =>
@@ -34,13 +35,17 @@ beforeEach(() => {
   vi.useFakeTimers({ now: NOW });
   native.readAgentSessions.mockReset();
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  chatWaits.reset();
+  vi.useRealTimers();
+});
 
 it('draws an Atlas conversation, which Atlas knows itself, while the first list of processes is refused', async () => {
   native.readAgentSessions.mockResolvedValue({ status: 'refused', readSerial: 0 });
-  const { result } = open('/atlas', boardOf('/atlas', { acpPids: [77] }, true));
+  chatWaits.open('s:1', { agent: 'Claude Code', folderName: 'atlas', since: NOW, folderRoot: '/atlas' });
+  const { result } = open('/atlas', boardOf('/atlas', {}, true));
   await settle(0);
-  expect(result.current.sessions.map(session => session.agent.key)).toEqual(['acp:77']);
+  expect(result.current.sessions.map(session => session.agent.key)).toEqual(['chat:s']);
   expect(result.current.processesUnread).toBe('refused');
 });
 

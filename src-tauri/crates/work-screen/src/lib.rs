@@ -5,7 +5,7 @@
 //!   it stands on, all registered behind one door.
 //! - [`harness_conflicts`]: the branches open in worktrees that change the same lines.
 //!
-//! Which agents Atlas itself hosts the root hands over (`work_status::running::NeedsOfRunning`).
+//! Which task folders Atlas has open the root hands over (`work_status::running::NeedsOfRunning`).
 #![deny(unsafe_code)]
 #![cfg_attr(
     test,

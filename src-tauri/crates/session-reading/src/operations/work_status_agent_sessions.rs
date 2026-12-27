@@ -57,7 +57,7 @@ impl Fetches<WorkStatusAgentSessions> for Running {
         if !list_is_on() {
             return Ok(None);
         }
-        let agents = of_now(self.agents_outside(&self.agent_pids(), budget)?);
+        let agents = of_now(self.agents(budget)?);
         let folders = Folders {
             root,
             tasks: self.open_task_folders(),

@@ -30,7 +30,7 @@ pub(super) struct Holder {
 
 /// The person's processes with a working folder, Atlas and its own Git reads aside, each marked
 /// agent (an agent program at or above it), terminal (a shell) or program.
-pub(super) fn holders_of(facts: &[ProcessFacts], acp_pids: &[u32]) -> Vec<Holder> {
+pub(super) fn holders_of(facts: &[ProcessFacts]) -> Vec<Holder> {
     let own = std::process::id();
     let by_pid: HashMap<u32, &ProcessFacts> = facts.iter().map(|fact| (fact.pid, fact)).collect();
     facts
@@ -38,7 +38,7 @@ pub(super) fn holders_of(facts: &[ProcessFacts], acp_pids: &[u32]) -> Vec<Holder
         .filter(|fact| fact.pid != own && !(fact.parent == own && fact.name == "git"))
         .filter_map(|fact| {
             let folder = fact.folder.as_ref()?;
-            let kind = if under_agent(fact, &by_pid, acp_pids) {
+            let kind = if under_agent(fact, &by_pid) {
                 HolderKind::Agent
             } else if SHELL_NAMES.contains(&fact.name.trim_start_matches('-')) {
                 HolderKind::Terminal
@@ -54,14 +54,10 @@ pub(super) fn holders_of(facts: &[ProcessFacts], acp_pids: &[u32]) -> Vec<Holder
         .collect()
 }
 
-fn under_agent(
-    start: &ProcessFacts,
-    by_pid: &HashMap<u32, &ProcessFacts>,
-    acp_pids: &[u32],
-) -> bool {
+fn under_agent(start: &ProcessFacts, by_pid: &HashMap<u32, &ProcessFacts>) -> bool {
     let mut current = start;
     for _ in 0..MAX_ANCESTORS {
-        if current.tool.is_some() || acp_pids.contains(&current.pid) {
+        if current.tool.is_some() {
             return true;
         }
         if current.parent == 0 || current.parent == current.pid {

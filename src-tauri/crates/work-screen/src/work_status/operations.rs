@@ -11,7 +11,6 @@ pub(crate) use work_status_read::{WorkStatusRead, WorkStatusReadInput};
 act_door::operations! {
     pub(super) register for Running;
     fetch work_status_fingerprint::WorkStatusFingerprint;
-    fetch work_status_left_running::WorkStatusLeftRunning;
     fetch work_status_read::WorkStatusRead;
 }
 
