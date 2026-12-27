@@ -1,0 +1,43 @@
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import failures from '../../../../messages/en/failures.json';
+import macHand from '../../../../messages/en/macHand.json';
+import macHandTalk from '../../../../messages/en/macHandTalk.json';
+import type { HandState } from '../model/fold-hand-state';
+import { MacHandSwitch } from './MacHandSwitch';
+
+const off = (isKept: boolean | null) => {
+  const state: HandState = { isOffered: true, switch: { isOn: false, isKept, stopped: null }, isListAddedTo: true, trouble: null, picks: [], asks: [], atWork: [], records: [] };
+  return (
+    <IntlProvider locale="en" timeZone="UTC" messages={{ macHand, macHandTalk, failures }}>
+      <MacHandSwitch state={state} />
+    </IntlProvider>
+  );
+};
+const isSaidNotKept = () => screen.queryByTestId('mac-hand-switch-not-kept') !== null;
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+it('says that Off is not kept once the disk has not answered for three seconds', () => {
+  const { rerender } = render(off(null));
+  act(() => vi.advanceTimersByTime(2900));
+  expect(isSaidNotKept()).toBe(false);
+  act(() => vi.advanceTimersByTime(200));
+  expect(isSaidNotKept()).toBe(true);
+  rerender(off(true));
+  expect(isSaidNotKept()).toBe(false);
+});
+
+it('leaves what was said standing while the disk is asked again', () => {
+  const { rerender } = render(off(false));
+  rerender(off(null));
+  expect(isSaidNotKept()).toBe(true);
+  rerender(off(true));
+  expect(isSaidNotKept()).toBe(false);
+});

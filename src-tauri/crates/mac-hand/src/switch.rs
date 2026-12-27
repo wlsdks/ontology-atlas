@@ -234,6 +234,7 @@ impl Desk {
                     stopped: board.acted_last(),
                 };
             }
+            board.switch.told.is_kept = None;
             board.switch.turned += 1;
             let works = board.works.all().map(|work| (work.of, work.name()));
             let works: Vec<_> = works.collect();

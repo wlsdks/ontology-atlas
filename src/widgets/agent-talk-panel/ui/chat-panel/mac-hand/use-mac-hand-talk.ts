@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { recordsByTurn, stopHand, useAppInSentence, useHandState, type HandAnswer, type HandAsk, type HandAtWork, type HandRecord, type TurnOfRecords } from '@/features/mac-hand';
-import { isHandTool, type TalkEvent } from '@/features/agent-talk';
+import { howLastTurnEnded, isHandTool, type TalkEvent } from '@/features/agent-talk';
 import { compareText } from '@/shared/lib/locale-text/text-order';
 import { sleep } from '@/shared/lib/scheduling/sleep';
 
@@ -33,7 +33,18 @@ interface OwnLine {
   text: string;
   /** The messages before it: once the person has written one more, what Atlas had to say is past. */
   after: number;
+  /** The conversation it is for. */
+  of: string | null;
+  /** How often the hand was turned off before it. */
+  offs: number;
+  /** The calls of the hand before it: once one more was let through, the agent went on by itself. */
+  calls: ReadonlySet<string>;
 }
+
+const handCallsIn = (events: readonly TalkEvent[]) => events.filter((event) => event.kind === 'tool' && isHandTool(event.title));
+/** As the hand answers a call it refuses because of the person's own Stop or Off. */
+const WAS_HELD = /stopped_by_person|turned_off/;
+const wentThrough = (event: TalkEvent) => event.kind === 'tool' && event.rawOutput !== undefined && !WAS_HELD.test(JSON.stringify(event.rawOutput));
 
 const messagesIn = (events: readonly TalkEvent[]) => events.reduce((count, event) => count + (event.kind === 'user' ? 1 : 0), 0);
 
@@ -115,37 +126,44 @@ export function useMacHandTalk({ canHave, hand, sessionId, events, busy, status,
   const [line, setLine] = useState<OwnLine | null>(null);
   const settledLine = useRef<OwnLine | null>(null);
   const messages = messagesIn(events);
+  const [offs, setOffs] = useState({ isOff: isTurnedOff, count: 0 });
+  if (offs.isOff !== isTurnedOff) setOffs({ isOff: isTurnedOff, count: offs.count + (isTurnedOff ? 1 : 0) });
+  const [stoppedTurn, setStoppedTurn] = useState<string | null>(null);
+  const isTurnStopped = stoppedTurn !== null && stoppedTurn === lastUserEventId;
   useEffect(() => {
     if (line === null || settledLine.current === line || isHeld) return;
-    if (messages > line.after) {
+    // Whatever the person did since is their last word: a message, a Stop anywhere, or turning the hand off.
+    if (messages > line.after || sessionId !== line.of || offs.count > line.offs || isTurnStopped) {
       settledLine.current = line;
       return;
     }
     if (status !== 'ready') return;
     settledLine.current = line;
+    if (howLastTurnEnded(sessionId, events) === 'stopped') return;
+    if (handCallsIn(events).some((call) => !line.calls.has(call.id) && wentThrough(call))) return;
     void send(line.text, undefined, 'app').then((went) => {
       if (!went) onWordsBack(line.text);
     });
-  }, [isHeld, line, messages, onWordsBack, send, status]);
+  }, [events, isHeld, isTurnStopped, line, messages, offs, onWordsBack, send, sessionId, status]);
+  const says = (text: string) => setLine({ text, after: messages, of: sessionId, offs: offs.count, calls: new Set(handCallsIn(events).map(({ id }) => id)) });
   const onAnswered = (asked: HandAsk, answer: HandAnswer, sends: boolean) => {
     const said = inSentence(asked.app);
-    if (sends && answer !== 'refuse') setLine({ text: t('sent.allowed', { app: said.app, josa: said.object }), after: messages });
+    if (sends && answer !== 'refuse') says(t('sent.allowed', { app: said.app, josa: said.object }));
   };
   const onGoOn = (sends: boolean) => {
-    if (sends) setLine({ text: t('sent.goOn'), after: messages });
+    if (sends) says(t('sent.goOn'));
   };
 
   const [isStopping, setIsStopping] = useState(false);
-  const [stoppedTurn, setStoppedTurn] = useState<string | null>(null);
   const stoppingRef = useRef(false);
   const conversation = work?.conversation ?? null;
   /** The hand first, so no further act starts while the agent is still being told; then the turn, whatever the hand said. */
   const stopFirst = useCallback((stopTurn: () => void) => {
+    setStoppedTurn(lastUserEventId);
     if (conversation === null) return stopTurn();
     if (stoppingRef.current) return;
     stoppingRef.current = true;
     setIsStopping(true);
-    setStoppedTurn(lastUserEventId);
     void Promise.race([stopHand(conversation), sleep(HAND_STOPS_WITHIN_MS)]).finally(() => {
       stoppingRef.current = false;
       setIsStopping(false);
@@ -171,7 +189,7 @@ export function useMacHandTalk({ canHave, hand, sessionId, events, busy, status,
     onAnswered,
     onGoOn,
     isStopping,
-    isTurnStopped: stoppedTurn !== null && stoppedTurn === lastUserEventId,
+    isTurnStopped,
     stopFirst,
   };
 }

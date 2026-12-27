@@ -212,6 +212,11 @@ fn off_is_not_said_to_be_kept_before_the_disk_has_answered() {
         let _ = hangs.send(());
         let _ = answer.recv();
     };
+    // The disk did not take it the first time, which says nothing of the second.
+    let full = FaultRun::under(&desk.records(), 0, Fault::DiskFull);
+    turn_off(&desk);
+    drop(full);
+    assert_eq!(switch(&desk)["isKept"], false);
     let _slow = FaultRun::under(&desk.records(), 0, Fault::Meanwhile(Box::new(hangs)));
     thread::scope(|scope| {
         let answers = answers;
@@ -349,10 +354,9 @@ fn a_helper_that_was_starting_is_let_go_too() {
     assert_eq!(desk.desk.hand().living(), None);
 }
 
-/// Nothing can turn it off between the last check and the word to macOS, and an app that was asked for
-/// before is waited for without holding that back.
+/// Off goes through while macOS is asked, and the step says that nobody can tell what became of it.
 #[test]
-fn macos_is_asked_to_open_an_app_under_the_lock_that_turns_it_off() {
+fn off_does_not_wait_for_macos_to_open_an_app() {
     let hand = PlantedHand::that(|what| match what {
         AskOf::Look { .. } => Does::Tells(ToldOf::Refused {
             why: Why::NotRunning,
@@ -362,9 +366,6 @@ fn macos_is_asked_to_open_an_app_under_the_lock_that_turns_it_off() {
     let desk = desk_of(hand, 1);
     let turn = desk.turn(1);
     let its = desk.desk.clone();
-    let asked = move || assert!(its.is_board_held(), "it could be turned off in between");
-    assert!(desk.mac.asked_to_open.set(Box::new(asked)).is_ok());
-    let its = desk.desk.clone();
     let opens = move || {
         its.turns_off();
         true
@@ -373,6 +374,7 @@ fn macos_is_asked_to_open_an_app_under_the_lock_that_turns_it_off() {
     let said = desk.looks(&turn, "Mail");
     assert!(said.starts_with("turned_off\n"), "{said}");
     assert_eq!(switch(&desk)["stopped"]["app"]["name"], "Mail");
+    assert_eq!(desk.present()["atWork"][0]["steps"][0]["became"], "unknown");
 }
 
 /// Mail's act is with the helper, that of Notes waits behind it.
