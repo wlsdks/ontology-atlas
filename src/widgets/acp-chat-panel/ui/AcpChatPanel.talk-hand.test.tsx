@@ -1,12 +1,15 @@
 /** What the panel shows of the hand its agent has in the person's apps, over the talk. */
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { inTalk, resetPanel, stands, waitFor, working, type PanelProps } from '@/tests/helpers/panel-over-talk';
+import { inTalk, newClaude, openPanel, PANEL, resetPanel, stands, waitFor, working, type PanelProps } from '@/tests/helpers/panel-over-talk';
 import { TURN_SILENCE_LIMIT_MS } from '@/features/acp-session/model/turn-liveness';
 import type { HandAtWork, HandAsk, HandRecord } from '@/features/mac-hand';
 import type { HandState } from '@/features/mac-hand/model/fold-hand-state';
 import { did } from '@/shared/lib/agent-chat/talk/talk.fixture';
+import { TalkUnderHead } from '@/shared/ui/agent-dock/talk-head';
+
+import { AcpChatPanel } from './AcpChatPanel';
 
 const hand = vi.hoisted(() => ({ state: null as unknown, tell: null as (() => void) | null, stops: [] as string[], stopped: () => {} }));
 vi.mock('@/features/mac-hand/model/use-hand-state', async () => {
@@ -90,4 +93,24 @@ it.each<[string, Partial<PanelProps>]>([
 ])('begins the agent of %s without the hand', async (_, props) => {
   const { talk } = await working('Go.', props);
   expect(talk.did.opened[0]).toMatchObject({ mayHaveHand: false });
+});
+
+describe('what is said of where a message goes', () => {
+  const NOTE = 'note:{"runtime":"Claude Code"}';
+
+  it('names what Atlas keeps of Mac apps, over the box and in the menu of who answers', async () => {
+    newClaude();
+    render(
+      <TalkUnderHead title="Folder chat" name="Moru" agent="Claude Code" closeLabel="Close" closeTestId="close" onClose={() => {}}>
+        <AcpChatPanel {...PANEL} />
+      </TalkUnderHead>,
+    );
+    expect(await screen.findByTestId('acp-chat-runtime')).toHaveAccessibleDescription(NOTE);
+    expect(screen.getByTestId('talk-sentence')).toHaveTextContent(NOTE);
+  });
+
+  it('does so where the panel has no head either', async () => {
+    await openPanel();
+    expect(screen.getByTestId('agent-connection-note')).toHaveTextContent(NOTE);
+  });
 });

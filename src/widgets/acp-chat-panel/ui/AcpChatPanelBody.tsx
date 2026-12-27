@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslations } from 'use-intl';
 
 import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
@@ -7,7 +8,7 @@ import { ChangedThisConversation } from '@/features/agent-undo';
 import { undoneFiles } from '@/shared/lib/agent-undo';
 import { failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, isPlainStartFailure, readAcpTrouble, runningAnswerOf, runningResponder, slashQuery, talkProgramOf, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor } from '@/features/acp-session';
 import { MacHandRecord, MacHandSteps, MacHandStrip, usePublishHandTalk } from '@/features/mac-hand';
-import { ANSWER_FIRST, isAnswerFirst, MessagesUnderWay } from '@/features/talk-box';
+import { ANSWER_FIRST, isAnswerFirst, isTurnOpen, MessagesUnderWay } from '@/features/talk-box';
 import { folderMappingRun, isMappingActive, useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { useGrantedVaultFiles } from '@/entities/vault-session';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
@@ -78,10 +79,13 @@ import { CommandsNotice, NeedsTerminalNotice, TalkNotice, WholeWordsNotice } fro
 import { TalkTerminal } from './chat-panel/talk/TalkTerminal';
 import { useShownTerminal } from './chat-panel/talk/use-shown-terminal';
 import { useTalkUnderWay } from './chat-panel/talk/use-talk-under-way';
+import { TRANSCRIPT_STOP_CLASS } from './transcript/notice-class';
 import { StartFailedLine } from './chat-panel/folder-talk/StartFailedLine';
 import { useKeptTalk } from './chat-panel/folder-talk/use-kept-talk';
 import { useSeenStarting } from './chat-panel/folder-talk/use-seen-starting';
-import { TalkHead } from '@/shared/ui/agent-dock/talk-head';
+import { cn } from '@/shared/lib/cn';
+import { TalkSentence } from '@/shared/ui/agent-dock/talk-head';
+import { Select } from '@/shared/ui/fields/select';
 import { FirstWords } from '@/shared/ui/agent-dock/first-words';
 import { usePresentation } from './chat-panel/use-presentation';
 import { useRelationPreview } from './chat-panel/permission/use-relation-preview';
@@ -197,9 +201,8 @@ export function AcpChatPanelBody({
   onTurnActivityChange,
   onTurnToolActivityChange,
   onSessionTold,
-  dockHost = null,
+  answererSlot,
   folderTalk = null,
-  isInAppTalk = false,
   onTerminalToolObservation,
   onMapIntent,
   onOntologyRelationPreviewChange,
@@ -552,8 +555,9 @@ export function AcpChatPanelBody({
 
   /** The program takes a message up after the turn that runs. */
   const queues = talk.terminal !== null && folderBusy === null && !turnStopping;
-  /** A second press would hold the words that came back in the place of the request the first one held. */
-  const holdsBeforeReturned = heldRequest !== null && box.isReturned;
+  const isBeforeTurn = status === 'thinking' && !(talk.view && isTurnOpen(talk.view));
+  /** A second press would hold the words that came back in the place of the request the first one held, or send them after it, unfinished. */
+  const doReturnedWordsWait = box.isReturned && (heldRequest !== null || isBeforeTurn);
   const [isEnterRefused, setIsEnterRefused] = useState(false);
   if (isEnterRefused && pending === null) setIsEnterRefused(false);
   const awayNeeds = shownTerminal === null ? talk.needs : null;
@@ -562,7 +566,7 @@ export function AcpChatPanelBody({
   const talkNotice = awayNeeds !== null && isAnswerFirst(lastNotice) ? null : lastNotice;
   const submit = useCallback(() => {
     if (pending !== null && draft.trim() !== '') return setIsEnterRefused(true);
-    if (holdsBeforeReturned || goingRequest || (status === 'thinking' && (!queues || pending !== null))) return;
+    if (doReturnedWordsWait || goingRequest || (status === 'thinking' && (!queues || pending !== null))) return;
     const files = sessionId === null ? [] : undoneFiles.in(sessionId);
     const plan = planSubmit({ draft, status: status === 'thinking' ? 'ready' : status, connecting, mustWait, request: seatedRequest, selected: selectedConcept, undone: files.length > 0 ? t('filesUndone', filesInLine(files)) : null });
     if (!plan) return;
@@ -581,7 +585,7 @@ export function AcpChatPanelBody({
       return;
     }
     sendRequest({ text: plan.text, lead: plan.lead, request: seatedRequest, undone });
-  }, [connecting, draft, goingRequest, holdRequest, holdsBeforeReturned, mustWait, pending, queues, seatedRequest, selectedConcept, sendRequest, sessionId, status, setBox, setDraft, t, talk]);
+  }, [connecting, draft, goingRequest, holdRequest, doReturnedWordsWait, mustWait, pending, queues, seatedRequest, selectedConcept, sendRequest, sessionId, status, setBox, setDraft, t, talk]);
 
   const busy = status === 'thinking';
   const writesUnseen = talk.program === 'codex' && busy && pending === null && talk.terminal !== null && shownTerminal === null;
@@ -601,7 +605,14 @@ export function AcpChatPanelBody({
       afterTurn: (kind) => t('runtimeGroup.afterTurn', { kind }),
     },
   });
+  const isUnderHead = answererSlot !== undefined;
   const toolIsPicker = canChooseAnotherTool || toolPicker.options.length > 1;
+  const pickTool = (value: string) => {
+    const direct = directProviderOf(value);
+    if (direct) onChooseDirect?.(direct);
+    else if (value.startsWith('model:')) void chooseModel(value.slice('model:'.length));
+    else pickRuntime(value.slice('runtime:'.length));
+  };
   const sessionButtonStandDown = busy || connecting ? 'hidden @min-[296px]/composer:inline-flex' : undefined;
   const choicesRow = (
     <ChoicesRow
@@ -914,7 +925,8 @@ export function AcpChatPanelBody({
     />
   ) : null;
 
-  const keptNote = macHand.has ? tHand('note', { runtime: runtimeLabel }) : null;
+  const handNote = macHand.has ? tHand('note', { runtime: runtimeLabel }) : null;
+  const whereItGoes = handNote ?? t('folderTalk.sentence', { agent: runtimeLabel });
 
   return (
     <section
@@ -924,22 +936,29 @@ export function AcpChatPanelBody({
       className="relative flex h-full min-h-0 flex-1 flex-col gap-3"
       aria-label={t('ariaLabel', { runtime: runtimeLabel })}
     >
+      {answererSlot && !fixId ? createPortal(
+        <Select
+          ariaLabel={t('runtimePicker')}
+          size="sm"
+          quiet
+          value={toolPickerValue}
+          placeholder={runtimeLabel}
+          onChange={pickTool}
+          options={toolPicker.options}
+          groups={toolPicker.groups}
+          note={whereItGoes}
+          data-testid="acp-chat-runtime"
+          className="min-w-0 max-w-full"
+        />, answererSlot) : null}
       <Surface open={openingScopeMismatch} role="status" className="text-caption text-[color:var(--color-text-secondary)]">
         {t('openingScopeChanged')}
       </Surface>
 
-      {isInAppTalk ? (
-        <TalkHead
-          label={t('connection.label')}
-          sentence={keptNote ?? t('folderTalk.sentence', { agent: runtimeLabel })}
-          begun={events.length > 0 ? { name: dockHost?.name ?? null, agent: runtimeLabel, foldedAs: t('folderTalk.sent') } : null}
-        />
-      ) : <AgentConnectionIdentity
-        kind="program"
+      {isUnderHead ? null : <AgentConnectionIdentity
         label={t('connection.label')}
         name={runtimeLabel}
         badge={t('connection.badge')}
-        note={keptNote ?? t('connection.note', { program: runtimeLabel })}
+        note={handNote ?? t('connection.note', { program: runtimeLabel })}
       />}
 
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -1040,7 +1059,7 @@ export function AcpChatPanelBody({
         {tailMounted ? (
           <TurnTail state={tail.kind} live={tail.kind === 'live' ? tail.heading ?? t('work.thinking') : null}>
             {tail.kind === 'stopped' ? (
-              <p data-testid="acp-turn-stopped" role="status" className="mr-1.5 min-w-0 break-keep text-label leading-label text-[color:var(--color-text-tertiary)]">
+              <p data-testid="acp-turn-stopped" role="status" className={cn(TRANSCRIPT_STOP_CLASS, 'mr-1.5 min-w-0')}>
                 {t(tail.how === 'midway' ? 'stoppedMidway' : 'stoppedBeforeAnswer')}
               </p>
             ) : null}
@@ -1149,6 +1168,7 @@ export function AcpChatPanelBody({
           {beforeComposer}
         </div>
       ) : null}
+      {isUnderHead && events.length === 0 ? <TalkSentence sentence={whereItGoes} /> : null}
       <div
         data-testid="acp-chat-composer"
         inert={presentationVisible ? true : undefined}
@@ -1169,7 +1189,7 @@ export function AcpChatPanelBody({
         {composerFocused && draft.length === 0 && macHand.work === null ? (
           <ComposerHint testId="acp-chat-hint">{t(busy && !queues ? 'composerWaits' : 'composerHint')}</ComposerHint>
         ) : null}
-        {composerFocused && busy && !queues && draft.trim().length > 0 ? (
+        {composerFocused && busy && (!queues || doReturnedWordsWait) && draft.trim().length > 0 ? (
           <p role="status" data-testid="acp-chat-send-waits" className="text-caption text-[color:var(--color-text-tertiary)]">{t('composerWaits')}</p>
         ) : null}
 
@@ -1214,15 +1234,11 @@ export function AcpChatPanelBody({
           runtimeLabel={runtimeLabel}
           contextLabel={contextLabel}
           toolPicker={toolPicker.options}
+          isPickerElsewhere={isUnderHead}
           toolPickerGroups={toolPicker.groups}
           toolIsPicker={toolIsPicker}
           toolPickerValue={toolPickerValue}
-          onPickTool={(value) => {
-            const direct = directProviderOf(value);
-            if (direct) onChooseDirect?.(direct);
-            else if (value.startsWith('model:')) void chooseModel(value.slice('model:'.length));
-            else pickRuntime(value.slice('runtime:'.length));
-          }}
+          onPickTool={pickTool}
           choicesRow={choicesRow}
           busy={busy}
           connecting={isStarting && !folderBusy?.work}
@@ -1250,7 +1266,7 @@ export function AcpChatPanelBody({
             void stop();
             requestComposerFocus();
           }}
-          sendDisabled={(!canSend && !connecting && !(busy && queues && pending === null)) || (busy && !queues) || holdsBeforeReturned || goingRequest !== null || draft.trim().length === 0}
+          sendDisabled={(!canSend && !connecting && !(busy && queues && pending === null)) || (busy && !queues) || doReturnedWordsWait || goingRequest !== null || draft.trim().length === 0}
           onSend={submit}
         />
 

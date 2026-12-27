@@ -48,6 +48,8 @@ export type AgentCall =
 export interface AgentTalksOptions {
   /** Why no terminal opens, by the code Rust refuses with, asked anew at each opening. */
   refuses?: (opening: TalkOpenInput) => string | undefined;
+  /** Holds an agent before it takes up the message it was opened with, as while its program starts. */
+  starts?: () => Promise<unknown>;
   /** Whether an agent on a fix stands in a sandbox. */
   fixCommands?: FixCommands;
   /** What the agent does with a message it takes up; nothing, and its turn goes on until the spec ends it. */
@@ -352,7 +354,10 @@ export class AgentTalks {
       for (const [step, given] of before.given) talk.given.set(step, given);
     }
     // The program has yet to start in the terminal.
-    if (opening.message !== "") setTimeout(() => { if (talk.view.stands !== "ended") talk.takes(opening.message, "at-the-start"); });
+    const begins = () => { if (talk.view.stands !== "ended") talk.takes(opening.message, "at-the-start"); };
+    if (opening.message === "") return talk;
+    if (this.options.starts) void this.options.starts().then(begins);
+    else setTimeout(begins);
     return talk;
   }
 

@@ -4,7 +4,6 @@ import type { useTranslations } from 'use-intl';
 
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
-import type { AgentDockHost } from '@/shared/ui/agent-dock/agent-connection-identity';
 import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 
 import type { SelectedConcept } from '@/shared/lib/agent-request/selected-concept';
@@ -211,10 +210,8 @@ export interface AcpChatPanelProps {
   onHoverSlug?: (slug: string | null) => void;
   onTurnActivityChange?: (activity: AcpTurnActivity | null) => void;
   folderTalk?: FolderTalk | null;
-  /** It stands under the title of the app's talk, whose head it then draws. */
-  isInAppTalk?: boolean;
-  /** Who stands for the panel in its header, on a screen where the panel folds into it. */
-  dockHost?: AgentDockHost | null;
+  /** `useAnswererSlot`, which `AcpChatPanel` reads for a body that is drawn elsewhere. */
+  answererSlot?: HTMLElement | null;
   /** The session as it stands on every change, for a host that follows the calls themselves; null once the panel is gone. */
   onSessionTold?: (told: AcpSessionTold | null) => void;
   /** The exact active tool snapshot; callers must not derive a target from agent prose. */

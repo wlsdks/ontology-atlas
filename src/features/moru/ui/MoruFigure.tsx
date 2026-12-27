@@ -184,6 +184,7 @@ export function MoruFigure({
         data-toast-wall="bottom"
         data-topology-camera-obstacle="none"
         aria-label={name}
+        aria-expanded={false}
         aria-controls={VAULT_AGENT_PANEL_ID}
         aria-keyshortcuts="Meta+J"
         style={{ left: hit.left, top: hit.top, width: hit.right - hit.left, height: hit.bottom - hit.top }}

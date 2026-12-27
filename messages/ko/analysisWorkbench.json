@@ -1,9 +1,7 @@
 {
   "closeConversation": "대화 닫기",
-  "conversationTitle": "대화",
   "retrySave": "저장 재시도",
   "export": "Markdown 내보내기",
-  "wholeProject": "온톨로지 전체",
   "rationaleMissingShort": "이유 없음",
   "save": {
     "saving": "리뷰 결과 저장 중…",

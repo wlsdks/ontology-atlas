@@ -1,9 +1,7 @@
 import type { ComponentProps } from 'react';
-import { Building2 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
-import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { organizationKeepKey } from '../model/organization-turn/organization-conversation';
 import type { OrganizationOpeningRequest } from '../model/organization-turn/use-organization-agent';
 import { AcpChatPanel } from './AcpChatPanel';
@@ -65,8 +63,8 @@ export function OrganizationAgentDock({
       surfaceTestId="organization-agent-dock"
       rightDock="organization-agent"
       requestKind={openingRequest?.kind}
-      eyebrowIcon={<Building2 size={ICON_SIZE.sm} aria-hidden className="flex-none text-[color:var(--color-text-quaternary)]" />}
-      eyebrowLabel={label ?? t('title')}
+      about={label ?? t('title')}
+      agent={runtime.label}
     >
       {(sessionEnabled) => (
         <div data-organization-sent={sentSources.join('\n')} className="contents">

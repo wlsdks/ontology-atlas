@@ -832,8 +832,7 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   every Compile, Fix and proposal. A turn that only answers a question is asked to write nothing, and a write in it follows those same settings.
   A page that does not fit the contract is told of under its row once it is written, with what does not fit.
   Allow and Don't stay where they are; the gate is the person.
-  The dock opens on this screen, above `AcpDockHeader` a lucide `Library` glyph and the
-  destination's name: Compile is a job, not a place, and the job runs beside the shelf it
+  The dock opens on this screen, its head (`TalkUnderHead`) named by the destination: Compile is a job, not a place, and the job runs beside the shelf it
   is compiling. The brief lists the pages that already exist and asks the
   writer for one page per source, named after it and never folded into another (a page
   is what one document said), to link the pages it touches both ways, to record a

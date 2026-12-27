@@ -9,7 +9,7 @@ import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { useSaveTextFile } from '@/features/save-text-file';
 import { Chip, useToast } from '@/shared/ui';
-import { ConversationHeader, subjectKindMessageKey } from '@/shared/ui/agent-dock/conversation-header';
+import { TalkUnderHead } from '@/shared/ui/agent-dock/talk-head';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
 
 /**
@@ -26,17 +26,16 @@ const WAITS_FOR_PERSON = '[data-waits-for-person]';
 const MESSAGE_BOX = '[data-message-box] textarea:not(:disabled)';
 
 /**
- * The map dock's frame around the coding-agent conversation: its subject, its close button and the
+ * The map dock's frame around the coding-agent conversation: its head, its close button and the
  * save state of a recorded turn. The dock is the conversation alone:
  * `docs/records/decisions/2026-12-02-map-dock-conversation-only-df5426f8-07cc-4e89-998f-5dd7ad910c3f.md`.
  */
-export function AnalysisWorkbench({ context, title = null, contextLabel, conversationLabel = null, contextKind = null, open, conversation, onClose, capture, returnFocusSelector, takesFocusOnOpen = true, fold = null }: {
+export function AnalysisWorkbench({ context, title, name, agent, open, conversation, onClose, capture, returnFocusSelector, takesFocusOnOpen = true, fold = null }: {
   context: Pick<AnalysisCaptureContext, 'handle' | 'writable'>;
-  /** The talk's own title, in place of what it is about. */
-  title?: string | null;
-  contextLabel: string;
-  conversationLabel?: string | null;
-  contextKind?: string | null;
+  title: string;
+  /** Who stands for the talk, or what it is about. */
+  name: string | null;
+  agent: string | null;
   open: boolean;
   conversation?: ReactNode;
   capture?: { state: AnalysisSaveState | null; setState: (state: AnalysisSaveState) => void };
@@ -49,7 +48,6 @@ export function AnalysisWorkbench({ context, title = null, contextLabel, convers
 }) {
   const t = useTranslations('analysisWorkbench');
   const saveTextFile = useSaveTextFile();
-  const tKinds = useTranslations('kinds');
   const tFailure = useTranslations('acpChat.trouble');
   const panelRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -126,23 +124,10 @@ export function AnalysisWorkbench({ context, title = null, contextLabel, convers
   }
   const exportMarkdown = (text: string, id: string) => void saveTextFile({ fileName: `${id}.md`, text });
 
-  /* A named conversation subject outranks the selection's kind; a kind replaces the plain eyebrow. */
-  const subjectKind = contextKind && !conversationLabel ? contextKind : null;
   return <section ref={panelRef} data-testid="analysis-workbench" onKeyDown={(event) => {
     if (event.key === 'Escape' && !event.defaultPrevented && !isImeComposing(event)) { event.stopPropagation(); onClose(); }
-  }} className={`flex min-h-0 flex-1 flex-col ${title === null ? 'gap-3' : 'gap-1'} break-keep text-body text-[color:var(--color-text-primary)] [&_summary]:content-center [@media(pointer:coarse)]:[&_summary]:min-h-[var(--touch-target-min)]`}>
-    <ConversationHeader
-      isPlain={title !== null}
-      caption={t('conversationTitle')}
-      title={title ?? conversationLabel ?? contextLabel}
-      subject={subjectKind ? { kind: subjectKind, label: tKinds(subjectKindMessageKey(subjectKind)) } : null}
-      closeLabel={fold?.label ?? t('closeConversation')}
-      onClose={fold?.onFold ?? onClose}
-      folds={fold !== null}
-      closeRef={closeRef}
-      closeTestId="analysis-workbench-close"
-      eyebrowTestId="analysis-workbench-eyebrow"
-    />
+  }} className={`flex min-h-0 flex-1 flex-col gap-3 break-keep text-body text-[color:var(--color-text-primary)] [&_summary]:content-center [@media(pointer:coarse)]:[&_summary]:min-h-[var(--touch-target-min)]`}>
+    <TalkUnderHead title={title} name={name} agent={agent} isMoruHere={fold !== null} closeLabel={fold?.label ?? t('closeConversation')} onClose={fold?.onFold ?? onClose} closeRef={closeRef} closeTestId="analysis-workbench-close">
     {error ? <div data-testid="analysis-workbench-error" className="flex flex-col gap-1">
       <InlineAlert>{error.sentence}</InlineAlert>
       <FailureDetails label={tFailure('details')} raw={error.detail} />
@@ -158,6 +143,7 @@ export function AnalysisWorkbench({ context, title = null, contextLabel, convers
         </> : saved.rawAnswer ? <Chip size="lg" onClick={() => exportMarkdown(saved.rawAnswer!, saved.id)}>{t('export')}</Chip> : null}
       </> : null}
     </div> : null}
+    </TalkUnderHead>
   </section>;
 }
 

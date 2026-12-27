@@ -118,6 +118,13 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', async (impor
   tauriVaultFileExists: async () => logFile.exists,
 }));
 
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-location')>()),
+  revealTauriVaultFile: async () => {
+    throw new Error('not found');
+  },
+}));
+
 import { applyHeldWrite } from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
 import { runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
 import { conversations } from '../model/conversation-store';
@@ -181,6 +188,7 @@ function panelElement(overrides: Partial<PanelProps> = {}) {
         }}
         onFocusNode={vi.fn()}
         draftStore={draftStore}
+        folderTalk={{ words: { title: '이 폴더를 읽고 답하거나 고쳐요', more: null, questions: [] }, enter: vi.fn(), hasEntered: true, isLooking: false }}
         {...overrides}
       />
     </IntlProvider>
@@ -410,7 +418,8 @@ describe('VaultAgentPanel', () => {
     secrets.stored = false;
     renderPanel();
     const claude = await screen.findByTestId('vault-agent-claude-in-terminal');
-    expect(screen.getByTestId('agent-connection-identity')).toHaveAttribute('data-connection-kind', 'none');
+    expect(await screen.findByTestId('talk-sentence')).toHaveTextContent(messages.vaultAgentPanel.connection.noneNote);
+    expect(screen.queryByTestId('agent-connection-log')).not.toBeInTheDocument();
     expect(screen.queryByTestId('vault-agent-open-settings')).not.toBeInTheDocument();
     fireEvent.click(claude);
     expect(navigation.pushed).toEqual(['/agents/?tab=agents']);
@@ -423,21 +432,32 @@ describe('VaultAgentPanel', () => {
     expect(navigation.pushed.at(-1)).toBe('/agents/?tab=models');
   });
 
-  it('with a key the block names the provider without a model and keeps its log one press away', async () => {
-    renderPanel();
-    const block = await screen.findByTestId('agent-connection-identity');
-    await waitFor(() => expect(block).toHaveAttribute('data-connection-kind', 'key'));
-    expect(within(block).getByTestId('agent-connection-name')).toHaveTextContent(messages.vaultAgentPanel.provider.anthropic);
-    expect(within(block).queryByTestId('agent-connection-model')).not.toBeInTheDocument();
-    expect(await within(block).findByTestId('agent-connection-log')).toBeInTheDocument();
+  it('says over the box where what it reads goes until the first message, and then in the menu of the one who answers', async () => {
+    vi.mocked(runAgentTurn).mockReset().mockImplementation(() => new Promise(() => undefined));
+    renderPanel({ provider: 'anthropic', localEndpoint: null, answerers: { codingAgents: [], direct: [{ provider: 'anthropic', label: 'Anthropic', kind: 'API 키' }], onChoose: vi.fn() } });
+    fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+    const sentTo = messages.vaultAgentPanel.connection.noteKey.replace('{host}', 'api.anthropic.com');
+    expect(screen.getByTestId('talk-sentence')).toHaveTextContent(sentTo);
+    expect(await within(screen.getByTestId('talk-sentence')).findByTestId('agent-connection-log')).toHaveTextContent(messages.vaultAgentPanel.connection.log);
+    expect(screen.getAllByTestId('vault-agent-answerer')).toHaveLength(1);
+    expect(within(screen.getByTestId('talk-head')).getByTestId('vault-agent-answerer')).toHaveAccessibleDescription(sentTo);
+
+    const input = screen.getByTestId('vault-agent-input');
+    fireEvent.change(input, { target: { value: '결제 처리를 설명해 줘' } });
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+    await waitFor(() => expect(screen.queryByTestId('talk-sentence')).not.toBeInTheDocument());
+    expect(screen.queryByTestId('agent-connection-log')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('vault-agent-more'));
+    fireEvent.click(screen.getByTestId('agent-connection-log'));
+    expect(await within(screen.getByTestId('vault-agent-more-panel')).findByText(messages.vaultAgentPanel.connection.logRevealFailed)).toBeInTheDocument();
   });
 
-  it('offers no Log while the folder has no audit log yet', async () => {
+  it('offers no log while the folder has none yet', async () => {
     logFile.exists = false;
     renderPanel();
-    const block = await screen.findByTestId('agent-connection-identity');
-    await waitFor(() => expect(block).toHaveAttribute('data-connection-kind', 'key'));
-    expect(within(block).queryByTestId('agent-connection-log')).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+    expect(screen.getByTestId('talk-sentence')).toBeInTheDocument();
+    expect(screen.queryByTestId('agent-connection-log')).not.toBeInTheDocument();
   });
 
   it('gives Codex, which signs in only from the terminal, a sentence and no press', async () => {
@@ -554,14 +574,6 @@ describe('VaultAgentPanel', () => {
     expect(runAgentTurn).not.toHaveBeenCalled();
   });
 
-  it('titles the dock with the concept on screen, or the whole ontology', () => {
-    const { unmount } = renderPanel({ subjectTitle: '결제 처리' });
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('결제 처리');
-    unmount();
-    renderPanel({ subjectTitle: null });
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(messages.analysisWorkbench.wholeProject);
-  });
-
   it('expanding resume shows the boundary together with the absolute folder path and the request sentence', async () => {
     renderPanel();
     fireEvent.click(await screen.findByTestId('agent-scope-accept'));
@@ -660,7 +672,7 @@ describe('VaultAgentPanel', () => {
       expect(screen.getByTestId('agent-scope-sheet')).toBeInTheDocument();
     });
 
-    it('offers every answerer from the consent sheet, so a wrong choice is undone before anything is sent', async () => {
+    it('offers every answerer in the head beside the consent sheet, so a wrong choice is undone before anything is sent', async () => {
       const onChoose = vi.fn();
       renderPanel({ provider: 'anthropic', localEndpoint: null, answerers: { ...ANSWERERS, onChoose } });
       await screen.findByTestId('agent-scope-sheet');

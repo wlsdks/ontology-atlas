@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { openMapOnApp, READY_AGENT } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
-import { waitForMapStill } from "../../settle";
+import { waitForAnimationsDone, waitForMapStill } from "../../settle";
 import { MAP_CHAT_DOOR, openMapWidth, takeMoruOff } from "../../map-chat-door";
 
 test.use({ contextOptions: { reducedMotion: "no-preference" } });
@@ -42,23 +42,37 @@ test("the agent chip states its own state, closes when pressed again, and the ma
   await expect.poll(mapWidth, { message: "the map did not regain its width after closing" }).toBe(wide);
 });
 
+/** One finished job, which gives the corner its bell. */
+const CART_ADDED = `${JSON.stringify({
+  v: 1, at: new Date(Date.now() - 20 * 60_000).toISOString(), tool: "add_concept", target: "capabilities/cart", summary: "add_concept", agent: "claude-code", why: null,
+})}\n`;
+
 /**
- * In Neural the close button folds a concept's panel and keeps the concept selected. The corner
- * tiles step aside for the panel, not for the selection, so they come back.
+ * A concept's panel starts under Moru's corner, so the tiles above it stay in reach. In Neural the
+ * close button folds the panel and keeps the concept selected.
  */
-test("the corner tiles return when a concept's panel is folded and the concept stays selected", async ({ page }) => {
+test("the corner tiles stay in reach above a concept's panel, and folding it keeps the concept selected", async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 900 });
-  await installDesktopRailRuntime(page, storefrontSampleFiles(), READY_AGENT, { replaceFixture: true });
+  await installDesktopRailRuntime(page, { ...storefrontSampleFiles(), ".ontology-atlas/activity.jsonl": CART_ADDED }, READY_AGENT, { replaceFixture: true });
   await openMapOnApp(page, "/en/topology/?e2e=1&guides=off&view=neural&p=capability%3Acart", { waitUntil: "domcontentloaded" });
 
-  const lane = page.getByTestId("topology-utility-action-lane");
-  await expect(page.getByTestId("map-detail-panel")).toBeVisible();
-  await expect(lane, "the tiles must step aside while the panel stands").toHaveAttribute("inert", "");
+  const panel = page.getByTestId("map-detail-panel");
+  const bell = page.getByTestId("agent-activity-bell");
+  const inbox = page.getByTestId("agent-activity-inbox");
+  await expect(panel).toBeVisible();
+  await expect(bell).toBeVisible();
+  await waitForAnimationsDone(panel);
+  const tiles = (await page.getByTestId("topology-utility-action-lane").boundingBox())!;
+  expect(tiles.y + tiles.height, "the panel starts under the tiles").toBeLessThanOrEqual((await panel.boundingBox())!.y);
+  await bell.click();
+  await expect(inbox, "the tiles take a press while the panel stands").toBeVisible();
+  await bell.click();
+  await expect(inbox).toBeHidden();
+  await expect(panel).toBeVisible();
 
   await page.getByTestId("map-detail-panel-close").click();
-  await expect(page.getByTestId("map-detail-panel")).toHaveCount(0);
+  await expect(panel).toHaveCount(0);
   expect(new URL(page.url()).searchParams.get("p"), "folding the panel must not drop the selection").toBe("capability:cart");
-  await expect(lane).not.toHaveAttribute("inert", "");
   await page.getByTestId(MAP_CHAT_DOOR).click();
   await expect(page.getByTestId("analysis-workbench")).toBeVisible();
 });

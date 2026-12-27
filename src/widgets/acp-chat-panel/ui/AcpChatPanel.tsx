@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
 
 import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
+import { useAnswererSlot } from '@/shared/ui/agent-dock/talk-head';
 
 import { keptPanels } from '../model/kept-panels';
 import { useLeaving } from '../model/left-request';
@@ -80,10 +81,11 @@ function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: strin
 }
 
 /** `kept` is false for a conversation that ends with its screen, though its dock keeps the others under `keepKey`. */
-export function AcpChatPanel({ keepKey = '', kept = true, isBehind, isScreenOnShow, ...props }: AcpChatPanelProps & {
+export function AcpChatPanel({ keepKey = '', kept = true, isBehind, isScreenOnShow, ...given }: Omit<AcpChatPanelProps, 'answererSlot'> & {
   keepKey?: string;
   kept?: boolean;
 } & Pick<ComponentProps<typeof KeptPanelSeat>, 'isBehind' | 'isScreenOnShow'>) {
+  const props: AcpChatPanelProps = { ...given, answererSlot: useAnswererSlot() };
   if (!keepKey || !kept) return <UnkeptPanel dockKey={keepKey} {...props} />;
   const seated: AcpChatPanelBodyProps = isMapConversation(keepKey) ? { ...props, mapsTheRest: true } : props;
   return <KeptPanelSeat keepKey={keepKey} props={seated} isBehind={isBehind} isScreenOnShow={isScreenOnShow} />;
