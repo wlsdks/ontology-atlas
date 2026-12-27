@@ -56,7 +56,9 @@ export function SentLogDoor({ log, isBesideSentence = false }: { log: SentLog; i
         type="button"
         data-testid="agent-connection-log"
         onClick={log.open}
-        className={controlClass({ shape: 'link', size: 'sm', tone: isBesideSentence ? 'accent' : 'muted', hoverInk: 'strong', className: 'min-h-0' })}
+        className={isBesideSentence
+          ? controlClass({ shape: 'link', size: 'sm', tone: 'accent', hoverInk: 'strong', className: 'min-h-0' })
+          : controlClass({ shape: 'link', tone: 'muted', className: 'rounded-chip tracking-label hover:text-[color:var(--color-text-secondary)]' })}
       >
         {t(isBesideSentence ? 'log' : 'logShow')}
       </button>
