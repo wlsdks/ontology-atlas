@@ -512,3 +512,11 @@ test("workbench markers follow an injected four-locale list", () => {
   }
   assert.equal(webviewWorkbenchMarkersForPath("/ja/library/", ["en", "ko"]), WEBVIEW_WORKBENCH_MARKERS);
 });
+
+test("the map is told by its view's name, with or without the label a narrow toolbar folds", () => {
+  const isTheMap = (bodyText) => webviewWorkbenchMarkersForPath("/en/topology/").every((marker) => marker.test(bodyText));
+  assert.ok(isTheMap("Map\nView Flat\n139"));
+  assert.ok(isTheMap("Map\n\nontology\n\n\nFlat\n\n\n139\n\nCONCEPTS\n"));
+  assert.ok(isTheMap("Map\n85 concepts · 194 relations · 4 domains"));
+  assert.equal(isTheMap("Map\nHarness\nWiki\nFlat fees\n"), false);
+});
