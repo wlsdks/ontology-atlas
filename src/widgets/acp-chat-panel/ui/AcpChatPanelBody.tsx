@@ -860,8 +860,9 @@ export function AcpChatPanelBody({
   const isUnsaid = events.every((event) => event.kind === 'notice') && isStageClear;
   const isUnbegun = folderTalk !== null && events.length === 0;
   const isAsleep = isUnbegun && folderTalk.isAsleep && status === 'idle';
+  const takesUpATalk = resumeLatest || Boolean(resumeFirst) || job !== null;
   const isBeforeKeptTalk = useKeptTalk({
-    folderTalk, readKeptTalk, mayLook: isUnbegun && !putAway && !folderBusy && !connectStopped, hasBegun: !isUnbegun || (status !== 'idle' && status !== 'starting'),
+    folderTalk, readKeptTalk, beginsBlank: talk.beginsBlank, mayLook: takesUpATalk && events.length === 0 && !putAway && !folderBusy && !connectStopped, hasBegun: events.length > 0 || (status !== 'idle' && status !== 'starting'),
   });
   /** Its first words stay through the start: only a request on its way has more to say. */
   const saysFirstWords = isUnbegun && !isBeforeKeptTalk && !seatedRequestWaiting && !openingWaiting && waitingLead === null && !connectStopped && !folderBusy;

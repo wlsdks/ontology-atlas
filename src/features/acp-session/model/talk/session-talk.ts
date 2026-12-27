@@ -11,6 +11,8 @@ export interface SessionTalk {
   terminal: string | null;
   /** It looks for its conversation of before, whose agent may still run: no other may start in its folder until it knows. */
   isRejoining: boolean;
+  /** Its start found no conversation to go on with, or the person asked for a new one: no rows are on their way. */
+  beginsBlank: boolean;
   needs: NeedsTerminal;
   view: Pick<TalkView, 'stands' | 'sending' | 'stopping'> | null;
   /** The message that began the last turn; its row already stands in the conversation. */
