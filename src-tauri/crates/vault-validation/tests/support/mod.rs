@@ -46,6 +46,7 @@ impl Mapped {
             .unwrap_or(&from)
             .replace('\\', "/");
         let address = format!("file://{}{from}", if cfg!(windows) { "/" } else { "" });
+        let shown = folder.to_string_lossy();
         self.git(
             &[
                 "clone",
@@ -53,10 +54,7 @@ impl Mapped {
                 "--depth",
                 &depth.to_string(),
                 &address,
-                folder
-                    .to_string_lossy()
-                    .strip_prefix(r"\\?\")
-                    .unwrap_or(&folder.to_string_lossy()),
+                shown.strip_prefix(r"\\?\").unwrap_or(&shown),
             ],
             "2026-01-01",
         );

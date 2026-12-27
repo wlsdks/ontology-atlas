@@ -171,11 +171,8 @@ fn rust_declarations(lines: &[String]) -> Enclosures {
             current = Some(found.declare(implementing.clone(), name, test_attribute));
         }
         found.at_line.push(current);
-        test_attribute = if RS_ATTRIBUTE_OR_COMMENT.is_match(line) {
-            test_attribute || RUST_TEST_ATTRIBUTE.is_match(line)
-        } else {
-            false
-        };
+        test_attribute = RS_ATTRIBUTE_OR_COMMENT.is_match(line)
+            && (test_attribute || RUST_TEST_ATTRIBUTE.is_match(line));
     }
     found
 }

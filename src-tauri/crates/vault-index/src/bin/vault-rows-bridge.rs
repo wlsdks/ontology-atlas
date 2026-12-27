@@ -2,7 +2,7 @@
 //! (`tests/rows.rs`). Frames on stdin: `put <body bytes>\n<body>`, the body as `PutRequest::decode`
 //! reads it; each answer: `<ok|err> <bytes>\n<body>`.
 
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::io::{self, BufRead, Read, Write};
 use std::path::Path;
 use vault_index::rows::{self, PutRequest};
 
@@ -20,7 +20,7 @@ fn main() {
 }
 
 fn serve() -> io::Result<()> {
-    let mut input = BufReader::new(io::stdin().lock());
+    let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
     let mut header = String::new();
     loop {
