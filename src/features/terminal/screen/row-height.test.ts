@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { LineSpacing } from '@/shared/lib/preferences/terminal-preferences';
 
@@ -35,16 +35,22 @@ describe('lineHeightOf', () => {
 });
 
 describe('wholeLetterSize', () => {
-  // As measured on Linux: the size, and the width of its letter.
-  it.each([[14, 6.999969482421875], [18, 8.99993896484375], [20, 9.999984741210938], [24, 11.999969482421875]])('gives a letter of %dpx that measures %d its whole pixels', (size, width) => {
-    const asked = wholeLetterSize(width, size, 1);
-    expect(Math.floor((width * asked) / size)).toBe(size / 2);
-    expect(asked - size, 'a size Linux can draw').toBe(1 / 64);
+  /** What Linux measured of D2Coding at each size asked for. */
+  const onLinux: Readonly<Record<number, number>> = { 14: 6.999969482421875, 14.015625: 6.999969482421875, 14.03125: 7.007843017578125 };
+
+  it('asks for the first larger size whose letter measures its whole pixels', () => {
+    expect(wholeLetterSize(14, 1, (size) => onLinux[size]!)).toBe(14.03125);
   });
 
-  it('leaves every other size as it is', () => {
+  it('leaves the size as it is when no size near it does better', () => {
+    expect(wholeLetterSize(14, 1, () => 6.999969482421875)).toBe(14);
+  });
+
+  it('leaves every other letter as it is, and measures it once', () => {
     for (const [size, width, ratio] of [[14, 7, 1], [14, 7, 2], [13, 6.5, 1], [12, 6.0000457763671875, 1], [14, 8.39996337890625, 1], [20, 11.95, 1], [14, 0, 1]] as const) {
-      expect(wholeLetterSize(width, size, ratio)).toBe(size);
+      const widthAt = vi.fn(() => width);
+      expect(wholeLetterSize(size, ratio, widthAt)).toBe(size);
+      expect(widthAt).toHaveBeenCalledTimes(1);
     }
   });
 });

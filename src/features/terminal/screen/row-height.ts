@@ -26,15 +26,21 @@ export function letterOf(font: string): { readonly width: number; readonly heigh
   return { width, height: fontBoundingBoxAscent + fontBoundingBoxDescent };
 }
 
-/** The next size Linux draws: it takes a font's size in 64ths of a pixel. */
-const NEXT_SIZE = 1 / 64;
+/** Linux draws only some sizes; 14.015625px came out as 14px does, 14.03125px larger. */
+const STEP = 1 / 64;
+const MOST_STEPS = 8;
 
 /**
  * The size to ask for so that a letter gets its whole pixels. Linux measures 14px D2Coding as 6.99997 wide,
  * and the library rounds that down: every cell would be a pixel too narrow.
  */
-export function wholeLetterSize(letterWidth: number, fontSize: number, pixelRatio: number): number {
-  const pixels = letterWidth * pixelRatio;
+export function wholeLetterSize(fontSize: number, pixelRatio: number, widthAt: (size: number) => number): number {
+  const pixels = widthAt(fontSize) * pixelRatio;
   const whole = Math.ceil(pixels);
-  return whole > pixels && whole - pixels < 0.001 ? fontSize + NEXT_SIZE : fontSize;
+  if (whole === pixels || whole - pixels > 0.001) return fontSize;
+  for (let step = 1; step <= MOST_STEPS; step += 1) {
+    const size = fontSize + step * STEP;
+    if (widthAt(size) * pixelRatio >= whole) return size;
+  }
+  return fontSize;
 }

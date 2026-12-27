@@ -90,11 +90,12 @@ export async function isTightAsNormal(font: TerminalFont, fontSize: number): Pro
 export function libraryOptions(look: TerminalLook, fontSize: number, isFinding: boolean): ITerminalOptions {
   const fontFamily = terminalFontStack(look.fontFamily);
   const ratio = window.devicePixelRatio;
-  const size = wholeLetterSize(letterOf(`${fontSize}px ${fontFamily}`).width, fontSize, ratio);
+  const letterAt = (size: number) => letterOf(`${size}px ${fontFamily}`);
+  const size = wholeLetterSize(fontSize, ratio, (it) => letterAt(it).width);
   return {
     fontFamily,
     fontSize: size,
-    lineHeight: lineHeightOf(letterOf(`${size}px ${fontFamily}`).height, fontSize, ratio, look.lineSpacing),
+    lineHeight: lineHeightOf(letterAt(size).height, fontSize, ratio, look.lineSpacing),
     cursorStyle: look.cursor,
     cursorBlink: look.cursorBlinks,
     theme: libraryTheme(look.theme, isFinding),
