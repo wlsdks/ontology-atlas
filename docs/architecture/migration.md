@@ -127,7 +127,7 @@ a slice moves it here.
 | State | Slices | Rules still owed |
 |---|---|---|
 | built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39, S40, S41 | |
-| built in part | S49 (S49a and S49b built; a walk of sending, Stop and the switch in the built app is open), S50 (built; pictures of an earlier talk are open), S52 (built), S18 (built; names of the protocol that outlived it are open) | S52: R-TURN-14, R-TURN-15; S18: I8, R6 |
+| built in part | S49 (built, and walked in the built app; Claude Code's send while it works is open there), S50 (built; pictures of an earlier talk are open), S52 (built; approvals in Rust, a key's place by folder and relative arguments are open), S18 (built; names of the protocol that outlived it are open) | S52: R-TURN-14, R-TURN-15; S18: I8, R6 |
 | not started | | |
 | held | S17a, S20, S21, S22, S23 | S17a: R-SIZE-4, R-DOC-2, R-VAL-1, R-ERR-12, R-ERR-13, R-LIFE-2, R-PAGE-17, I14, T7, T9, T10 |
 | refused | S07, S08 | |
@@ -581,7 +581,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Needs | slice 1 of that spec (built) |
 | Fails today | a program that Atlas only watches has no conversation: given to the engine as it is, its second message is refused and an unanswered Stop ends the person's own program |
 | Also | hooks have a way in of their own: `ask_door.rs` heard 16 at once and took a thread for each, against Q17; one thread hears all of them since S49a. A lost hook, removed one at a time from every script, gives no false claim |
-| Walk | a task: read, answer, refuse with a reason, answer in the terminal first, send, send while it works, Stop, switch and back; leave and come back; with the stand-in, never a signed-in program. **Reading was walked in the app and four faults were mended (`ba3b7cc88f`). Sending, Stop and the switch were walked in the browser alone**; for the built app `pnpm walk -- start … --stand-in` now has a Claude Code that works in a terminal |
+| Walk | a task: read, answer, refuse with a reason, answer in the terminal first, send, send while it works, Stop, switch and back; leave and come back; with the stand-in, never a signed-in program. **Walked in the built app on 2026-12-27 (main `6d48d5fe66`), by the lead with real programs: Claude Code (send, Stop, switch) and Codex (send, send while it works, Stop, switch).** Open: Claude Code's send while it works. That walk found a gap shown where nothing was missing (`terminal-host/src/talk/runner/tests/ends_late.rs`) |
 | Rollback | Terminal is the only view of a task, by a switch |
 | Deletes | the way `started-work` keeps a waiting question beside the fold |
 | On Linux, Windows | Linux the same; Windows has no terminal of a task |
@@ -643,7 +643,8 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Does | built on 2026-12-27, for Codex too: the panel beside the map opens the person's own program in a terminal of Atlas, with Atlas's tool server, and draws the fold. A write to the map is reviewed, asked and undone as today. The adapters of the protocol left with their download |
 | Needs | S50, S43, S46; slice 4 of the spec, which has its own spec first |
 | Built | the opening below the page (record `a72fb227`): `talk_open` for a vault, a fix and a turn without tools, going on after an end, and the end of an idle agent. What the agent may do: the person's own permissions, limits by message in Rust, undo begun in Rust (the spec, "What an agent of a panel may do") |
-| Connectors | the page names a connector by its folder, its name and the digest that the person's approval keeps. Rust reads what starts from that folder's `connectors.json` (`vault-records/src/connectors/to_start.rs`), so no command, address or name of a secret comes from a page, and one that is off or has changed since starts nothing |
+| Connectors | the opening names a connector by its folder, its name and its digest, and Rust reads what starts from that folder's `connectors.json` (`vault-records/src/connectors/to_start.rs`): a page that opens a conversation says no command, address or name of a secret. Rust checks that the digest is the one of the line as it stands, not that a person approved it |
+| Owed for connectors | (1) approvals kept in Rust and given by a press: they stand in the page's own storage, Rust tells the page each digest, and `vault_connectors_change` still takes a command, so what speaks for the page can write a line and open it. (2) A key's place, `connector:<id>:<variable>`, names no folder, so another folder's file with the same id and variable is given that key. (3) A relative argument, as in `node ./server.js`, is looked for in the folder the agent starts in, so in a fix another file runs than the one the person saw |
 | Walk | the list of S16, with the stand-in |
 | Rollback | revert, within the release |
 | Deletes | the adapters and their download, the crate that ran them, and the doctor that looked after them |
@@ -940,7 +941,7 @@ pass the door (S10).
 
 ## Revisions
 
-- 2026-12-27: what S52 owed is built: no page says what a connector starts.
+- 2026-12-27: the opening of a conversation names a connector, and Rust reads what it starts from the folder's file. A review found that this does not prove a person's approval; what that needs is written down as owed at S52.
 - 2026-12-27: what this file says of S49, S50, S52 and S18 is held against the code. S50 is built in Work too, and owes pictures
   alone. S49b owes its walk in the built app. The agents that Atlas ran itself left the board of Work with all that they fed
   (`acpAgents`, `hosted_agents`, `ended_lately`, `work_status_left_running`): the agent of a panel or of a task is found as any
