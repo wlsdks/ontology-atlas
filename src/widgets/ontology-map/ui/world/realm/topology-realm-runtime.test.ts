@@ -226,7 +226,7 @@ describe('Flat scoped branches', () => {
     labels: null, measureText: (text: string) => text.length * 8,
   } as unknown as BranchDialInput;
   it('keeps domain and member kinds in a scoped branch scene instead of promoting their depth', () => {
-    const world = buildTopologyWorld(NODES, EDGES, tokens, 'disc', flatDialInput());
+    const world = buildTopologyWorld(NODES, EDGES, tokens, flatDialInput());
     const data = buildRealmRuntimeData(world, 'd', tokens, new Set(['d']), dialInput)!;
     expect(data.flat).toBe(true);
     expect(data.dial?.scene.branches).toBe(true);

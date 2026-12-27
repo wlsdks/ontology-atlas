@@ -1,7 +1,6 @@
 /**
  * Painting half of the walked-path mark, with nothing that knows about the map (no node kinds,
- * camera, tokens or clock); the canvas and the settings preview share it. Light on a dark canvas
- * must add, so it composites with `lighter`. There is no diffraction cross.
+ * camera, tokens or clock). Light on a dark canvas must add, so it composites with `lighter`. There is no diffraction cross.
  */
 const STAR_RIM_PX = 1.8;
 
@@ -33,8 +32,7 @@ export interface StarEmissionState {
 
   core?: number;
   /**
-   * A callback because the map and the settings preview draw different silhouettes; a `Path2D`
-   * because the halo both strokes the outline and cuts it out of its own clip.
+   * The caller owns the silhouette; a `Path2D` because the halo both strokes the outline and cuts it out of its own clip.
    */
   bodyPath: (radius: number) => Path2D;
 }

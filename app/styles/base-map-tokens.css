@@ -60,13 +60,8 @@
     /* What an agent has read in this turn, on Flat: its last call's places, then the calls before it. */
     --map-agent-read: #ececf0;
     --map-agent-read-earlier: #b5b7bd;
-    /* Footprint trail (path walked) — fourth amber branch (see design.md "Three ambers" section). Does **not share bits with hub amber #d4b478**: on this map, yellow already means "this is the center", so same value makes "center" and "walked" one color. Separate lightness/chroma, keep hue family but different values. Lens (popover open) only notation, not permanent amber expansion. */
-    --color-footprint-trail: #e8c47a;
-    /* Footprint indigo — reason for not using `--color-indigo-accent`(#7170ff) is
-       **contrast**. On canvas (#0a0a0d), the lowest selectable saturation (0.5) yields 2.08:1, failing to reach 3:1, creating "invisible footprint" flaw. Edge selection same pale indigo hits 3.93:1 at same value — not a new hue but another value within charter's "selection color ladder". */
-    --color-footprint-trail-indigo: #c8d2ff;
     /*
-     * Trail star ink matches the map's own starfield (`render/starfield.ts`) and collides with no amber
+     * The walked path. Its ink matches the map's own starfield (`render/starfield.ts`) and collides with no amber
      * or indigo role. `shared/lib/map-canvas/star-emission.ts` explains why the walked star wears no
      * cross.
      */

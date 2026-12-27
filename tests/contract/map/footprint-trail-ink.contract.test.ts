@@ -3,12 +3,12 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { FOOTPRINT_RANGES } from "@/shared/lib/preferences/footprint-preferences";
+import { FOOTPRINT_OPACITY } from "@/shared/lib/map-canvas/footprint-glyph";
 import { trailNodeInkStrength } from "@/widgets/ontology-map/model/visibility/focus-state";
 import { draw as traceDraw } from "@/widgets/ontology-map/render/traces";
 import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
 
-/** Both selectable footprint trail inks must stay readable; contrast is accessibility, not taste. */
+/** The walked path's ink must stay readable; contrast is accessibility, not taste. */
 
 const repoRoot = join(import.meta.dirname, "..", "..", "..");
 const read = (rel: string): string => readFileSync(join(repoRoot, rel), "utf8");
@@ -32,42 +32,15 @@ function contrastRatio(a: readonly number[], b: readonly number[]): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-describe("walked-path ink: all three selectable tones stay legible", () => {
-  /**
-   * The footprint must be readable in every combination the user can choose: each tone at the lowest
-   * intensity clears 3:1 against the canvas (WCAG 1.4.11 non-text contrast). A selectable invisible
-   * trail is a defect, not a setting.
-   */
-  it("all three tones exceed 3:1 at the lowest density", () => {
+describe("walked-path ink", () => {
+  it("exceeds 3:1 against the canvas at the strength it is drawn (WCAG 1.4.11 non-text contrast)", () => {
     const css = readGlobalCss();
     // The map's ground is an alias of the global `--color-map-ground`.
     expect(css).toMatch(/--map-canvas-bg-near:\s*var\(--color-map-ground\)/);
     const bg = hexRgb(/--color-map-ground:\s*(#[0-9a-fA-F]{6})/.exec(css)![1]);
-    const tones = {
-      amber: /--color-footprint-trail:\s*(#[0-9a-fA-F]{6})/.exec(css)![1],
-      indigo: /--color-footprint-trail-indigo:\s*(#[0-9a-fA-F]{6})/.exec(css)![1],
-      // A third choice is a third way to pick an invisible trail, so it is held to the same floor.
-      star: /--color-footprint-trail-star:\s*(#[0-9a-fA-F]{6})/.exec(css)![1],
-    };
-    for (const [name, hexValue] of Object.entries(tones)) {
-      const over = hexRgb(hexValue).map((c, i) => c * FOOTPRINT_RANGES.opacity.min + bg[i] * (1 - FOOTPRINT_RANGES.opacity.min));
-      const contrast = contrastRatio(over as [number, number, number], bg);
-      expect(contrast, `tone ${name} is ${contrast.toFixed(2)}:1 at the lowest density, so an invisible footprint can be chosen`).toBeGreaterThanOrEqual(3);
-    }
-  });
-
-  /**
-   * Footprint yellow does **not share bits** with hub amber. If they matched, "this
-   * is the centre" and "you walked here" would be one colour and the distinction the
-   * colour carried would disappear.
-   */
-  it("the footprint yellow differs from the hub amber", () => {
-    const css = readGlobalCss();
-    const hub = /--map-amber-hub:\s*(#[0-9a-fA-F]{6})/.exec(css)?.[1]?.toLowerCase();
-    const trail = /--color-footprint-trail:\s*(#[0-9a-fA-F]{6})/.exec(css)?.[1]?.toLowerCase();
-    expect(hub).toBeDefined();
-    expect(trail).toBeDefined();
-    expect(trail).not.toBe(hub);
+    const ink = hexRgb(/--color-footprint-trail-star:\s*(#[0-9a-fA-F]{6})/.exec(css)![1]);
+    const over = ink.map((c, i) => c * FOOTPRINT_OPACITY + bg[i] * (1 - FOOTPRINT_OPACITY));
+    expect(contrastRatio(over, bg)).toBeGreaterThanOrEqual(3);
   });
 });
 
@@ -108,7 +81,7 @@ describe("walked-path lens: trail ink on nodes and lines", () => {
       edgeDim: "#232329",
       indigo: "#5e6ad2",
       indigoBright: "#787ef6",
-      edgeTrail: "#e8c47a",
+      edgeTrail: "#ececf0",
     };
     const base = {
       a: { x: 0, y: 0 },
@@ -145,9 +118,9 @@ describe("walked-path lens: trail ink on nodes and lines", () => {
 
 });
 
-describe("the starlight tone equals the star ink the map already uses", () => {
+describe("the trail ink equals the star ink the map already uses", () => {
   /*
-   * ⚠️ The point of the star tone is that it is **not a new hue**. `render/starfield.ts`
+   * ⚠️ The point of the trail ink is that it is **not a new hue**. `render/starfield.ts`
    * paints the far-field dust and the diffraction spikes at this value already, under a
    * header naming the language ("B1 constellation DNA"). If the two drift apart, the map
    * ends up with two whites that mean nearly the same thing, which is the drift the whole
@@ -170,7 +143,7 @@ describe("the starlight tone equals the star ink the map already uses", () => {
     for (const m of painted) {
       expect(
         [Number(m[1]), Number(m[2]), Number(m[3])],
-        `starlight tone ${trail} differs from rgba(${m[1]},${m[2]},${m[3]}) painted by the starfield, which makes two whites`,
+        `trail ink ${trail} differs from rgba(${m[1]},${m[2]},${m[3]}) painted by the starfield, which makes two whites`,
       ).toEqual(rgb);
     }
   });

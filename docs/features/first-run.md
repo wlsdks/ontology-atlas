@@ -144,7 +144,7 @@ first map in the same run, with titles in the words a teammate says aloud; a
 question the agent asks carries the default it takes. Its writes, binding the
 code folder and finishing the map included, apply without a card unless Ask
 before every write is on. It does not launch a step-by-step popup tour. The
-optional automatic folder-opening guide remains controlled in Screen settings.
+folder guide opens only on a press.
 
 What a picked folder is comes from its contents, never from a folder name or a README alone
 (`src-tauri/crates/folder-answers/src/picked_folder.rs`). A map is a folder whose notes say so in

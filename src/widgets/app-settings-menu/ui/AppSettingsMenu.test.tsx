@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -657,8 +657,7 @@ describe('AppSettingsMenu appearance pickers', () => {
     openSheet();
     expect(screen.getByTestId('app-settings-pane-screen')).toBeInTheDocument();
     expect(screen.queryByTestId('app-settings-canvas-background')).toBeNull();
-    expect(screen.queryByTestId('app-settings-expand')).toBeNull();
-    expect(screen.queryByTestId('app-settings-footprint')).toBeNull();
+    expect(screen.queryByTestId('app-settings-walked-path')).toBeNull();
   });
 
   it('persists a canvas-background choice and reflects it in aria-checked', () => {
@@ -671,112 +670,13 @@ describe('AppSettingsMenu appearance pickers', () => {
     expect(window.localStorage.getItem('ontology-atlas:canvas-background:v1')).toBe('web');
   });
 
-  it('shows footprint presets first with sliders collapsed', () => {
+  it('turns the walked path off and on with one switch', () => {
     openSection('map');
-    expect(screen.getByTestId('app-settings-footprint')).toBeInTheDocument();
-    expect(screen.getByTestId('app-settings-footprint-preset-default')).toBeInTheDocument();
-    expect(screen.queryByTestId('app-settings-footprint-size')).toBeNull();
-    fireEvent.click(screen.getByTestId('app-settings-footprint-detail-toggle'));
-    for (const control of ['size', 'gap', 'opacity', 'tone']) {
-      expect(screen.getByTestId(`app-settings-footprint-${control}`)).toBeInTheDocument();
-    }
-  });
-
-  it.each([
-    ['expand', 'app-settings-expand-batch'],
-    ['footprint', 'app-settings-footprint-size'],
-  ] as const)('keeps %s detail controls inert during exit and supports reopening', async (section, controlId) => {
-    openSection('map');
-    const toggle = screen.getByTestId(`app-settings-${section}-detail-toggle`);
-    toggle.focus();
-    fireEvent.click(toggle);
-    const control = screen.getByTestId(controlId);
-    const body = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
-    expect(body).toContainElement(control);
-    fireEvent.click(toggle);
-    expect(body).toHaveAttribute('inert');
-    expect(body).toHaveAttribute('aria-hidden', 'true');
-    expect(control).toBeInTheDocument();
-    expect(toggle).toHaveFocus();
-    fireEvent.click(toggle);
-    expect(body).not.toHaveAttribute('inert');
-    expect(screen.getByTestId(controlId)).toBe(control);
-    fireEvent.click(toggle);
-    await waitFor(() => expect(screen.queryByTestId(controlId)).not.toBeInTheDocument());
-  });
-
-  it('offers three affordances, four structures and three sliders in the Expand section', () => {
-    openSection('map');
-    expect(screen.getByTestId('app-settings-expand')).toBeInTheDocument();
-    for (const value of ['pill', 'bar', 'badge']) {
-      expect(screen.getByTestId(`app-settings-expand-affordance-${value}`)).toBeInTheDocument();
-    }
-    for (const value of ['disc', 'fan', 'ring', 'column']) {
-      expect(screen.getByTestId(`app-settings-expand-structure-${value}`)).toBeInTheDocument();
-    }
-    // The three numbers start collapsed behind the two decisions, as in Footprints.
-    for (const id of [
-      'app-settings-expand-batch',
-      'app-settings-expand-label-attempts',
-      'app-settings-expand-max-open',
-    ]) {
-      expect(screen.queryByTestId(id)).toBeNull();
-    }
-    fireEvent.click(screen.getByTestId('app-settings-expand-detail-toggle'));
-    for (const id of [
-      'app-settings-expand-batch',
-      'app-settings-expand-label-attempts',
-      'app-settings-expand-max-open',
-    ]) {
-      expect(screen.getByTestId(id)).toBeInTheDocument();
-    }
-  });
-
-  it('keeps each slider within the range its value is clamped to', () => {
-    openSection('map');
-    fireEvent.click(screen.getByTestId('app-settings-expand-detail-toggle'));
-    const range = (id: string) => {
-      const inputElement = screen.getByTestId(id) as HTMLInputElement;
-      return [inputElement.min, inputElement.max];
-    };
-    expect(range('app-settings-expand-batch')).toEqual(['4', '24']);
-    expect(range('app-settings-expand-label-attempts')).toEqual(['3', '40']);
-    expect(range('app-settings-expand-max-open')).toEqual(['1', '6']);
-  });
-
-  it('saves a chosen affordance and updates aria-checked', () => {
-    openSection('map');
-    expect(screen.getByTestId('app-settings-expand-affordance-bar')).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(screen.getByTestId('app-settings-expand-affordance-badge'));
-    expect(screen.getByTestId('app-settings-expand-affordance-badge')).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    expect(
-      JSON.parse(window.localStorage.getItem('ontology-atlas:expand:v1') ?? '{}').affordance,
-    ).toBe('badge');
-  });
-
-  /** One line on what the chosen value does — the names alone do not separate the three. */
-  it('updates the description for the chosen affordance and structure', () => {
-    openSection('map');
-    const rowText = (id: string) => document.querySelector(`[data-setting-id="${id}"] p + p > :not([aria-hidden])`)?.textContent;
-    const hint = () => rowText('expand-affordance');
-    const before = hint();
-    fireEvent.click(screen.getByTestId('app-settings-expand-affordance-pill'));
-    expect(hint()).not.toBe(before);
-    const structureHint = () => rowText('expand-structure');
-    const structureBefore = structureHint();
-    fireEvent.click(screen.getByTestId('app-settings-expand-structure-ring'));
-    expect(structureHint()).not.toBe(structureBefore);
-  });
-
-  it('persists a node-icon set choice and reflects it in aria-checked', () => {
-    openSheet();
-    expect(screen.getByTestId('app-settings-glyph-set-geometric')).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(screen.getByTestId('app-settings-glyph-set-line'));
-    expect(screen.getByTestId('app-settings-glyph-set-line')).toHaveAttribute('aria-checked', 'true');
-    expect(window.localStorage.getItem('ontology-atlas:glyph-set:v1')).toBe('line');
+    const [on, off] = within(screen.getByTestId('app-settings-walked-path-switch')).getAllByRole('radio');
+    expect(on).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(off!);
+    expect(off).toHaveAttribute('aria-checked', 'true');
+    expect(window.localStorage.getItem('ontology-atlas:walked-path:v1')).toBe('off');
   });
 });
 

@@ -8,7 +8,6 @@ import { controlClass } from '@/shared/ui/control-class';
 import { withRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import {
-  SettingChangeControls as PreferenceChangeControls,
   SettingChangedMark as PreferenceChangedMark,
   SettingResetButton as PreferenceResetButton,
 } from '@/shared/ui/settings/setting-change';
@@ -73,10 +72,6 @@ export function SettingResetButton(row: OfSetting<ComponentProps<typeof Preferen
   return <PreferenceResetButton {...row} preference={preferenceOf(row.settingId)} />;
 }
 
-export function SettingChangeControls(row: OfSetting<ComponentProps<typeof PreferenceChangeControls>>) {
-  return <PreferenceChangeControls {...row} preference={preferenceOf(row.settingId)} />;
-}
-
 export function SettingsPaneHead({
   title,
   description,
@@ -104,83 +99,6 @@ export function SettingsPaneHead({
 /** The shared row, with the value of the catalog entry it shows. */
 export function SettingsRow(row: OfSetting<ComponentProps<typeof PlainSettingsRow>>) {
   return <PlainSettingsRow {...row} preference={preferenceOf(row.settingId)} />;
-}
-
-export function Slider({
-  label,
-  value,
-  range,
-  format,
-  onChange,
-  testId,
-  settingId,
-}: {
-  label: string;
-  value: number;
-  range: { min: number; max: number; step: number };
-  format: (v: number) => string;
-  onChange: (v: number) => void;
-  testId: string;
-  settingId?: SettingId;
-}) {
-  const filled = ((value - range.min) / (range.max - range.min)) * 100;
-  return (
-    <label className="min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-2 py-2 flex" data-setting-id={settingId}>
-      <span className="col-span-2 shrink-0 text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)] w-28">{label}</span>
-      <input
-        type="range"
-        data-testid={testId}
-        min={range.min}
-        max={range.max}
-        step={range.step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        style={{
-          background: `linear-gradient(to right, var(--color-indigo-accent) ${filled}%, var(--color-overlay-3) ${filled}%)`,
-        }}
-        className="h-1 min-w-0 flex-1 cursor-pointer appearance-none rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] w-auto [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[color:var(--color-indigo-accent)]"
-      />
-      <span className="w-12 shrink-0 text-right font-mono text-label text-[color:var(--color-text-tertiary)]">
-        {format(value)}
-      </span>
-    </label>
-  );
-}
-
-export function Choice<T extends string | boolean>({
-  label,
-  value,
-  options,
-  onChange,
-  testId,
-  optionTestId,
-  settingId,
-}: {
-  label: string;
-  value: T;
-  options: readonly { value: T; label: string }[];
-  onChange: (v: T) => void;
-  testId: string;
-  optionTestId?: (value: T) => string;
-  settingId?: SettingId;
-}) {
-  return (
-    <div className="flex min-h-11 gap-3 px-2 py-2 flex-row items-center" data-setting-id={settingId}>
-      <span className="shrink-0 text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)] w-28">{label}</span>
-      <SegmentedControl
-        ariaLabel={label}
-        value={value}
-        onChange={onChange}
-        options={options.map((option) => ({
-          value: option.value,
-          label: option.label,
-          testId: optionTestId?.(option.value),
-        }))}
-        testId={testId}
-      />
-      <SettingChangeControls settingId={settingId} label={label} className="justify-end ml-auto" />
-    </div>
-  );
 }
 
 export function SegmentSwitch({

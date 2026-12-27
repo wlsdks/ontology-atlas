@@ -3,8 +3,6 @@ import {
   readCanvasBackground,
   resetCanvasBackground,
 } from '@/shared/lib/preferences/canvas-appearance-preferences';
-import { expandFieldsChanged, resetExpandFields } from '@/shared/lib/preferences/expand-preferences';
-import { footprintFieldsChanged, resetFootprintFields } from '@/shared/lib/preferences/footprint-preferences';
 import {
   DEFAULT_MAP_SPEED,
   readMapDragSpeed,
@@ -21,22 +19,10 @@ import {
   writeMapView,
 } from '@/shared/lib/preferences/map-view-preferences';
 import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
-import { settingPreference, type SettingPreference } from '@/shared/lib/settings/setting-preference';
+import { walkedPathPreference } from '@/shared/lib/preferences/walked-path-preference';
+import { definedSettingPreference, settingPreference, type SettingPreference } from '@/shared/lib/settings/setting-preference';
 import type { SettingsCatalogEntry, SettingValueName } from '@/shared/lib/settings/settings-entry';
 import { choiceName, switchName } from '@/shared/lib/settings/value-names';
-
-/** One stored object behind several rows: each row owns some of its fields. */
-function fieldsPreference<K>(
-  fields: readonly K[],
-  changed: (fields: readonly K[]) => boolean,
-  reset: (fields: readonly K[]) => void,
-): SettingPreference {
-  return {
-    isChanged: () => changed(fields),
-    reset: () => reset(fields),
-    subscribe: subscribeToPreferenceChange,
-  };
-}
 
 /** Hex relief has a row only while Hex is the map's view. */
 const hexIsTheView = (): boolean => readMapView() === 'hex';
@@ -128,37 +114,10 @@ export const MAP_CATALOG: readonly SettingsCatalogEntry[] = [
   },
   { id: 'index-default', section: 'map', labelKey: 'nav.settingsMenu.indexDefaultLabel' },
   {
-    id: 'expand-affordance',
+    id: 'walked-path',
     section: 'map',
-    labelKey: 'nav.settingsMenu.expand.affordanceLabel',
-    preference: fieldsPreference(['affordance'], expandFieldsChanged, resetExpandFields),
-  },
-  {
-    id: 'expand-structure',
-    section: 'map',
-    labelKey: 'nav.settingsMenu.expand.structureLabel',
-    preference: fieldsPreference(['structure'], expandFieldsChanged, resetExpandFields),
-  },
-  {
-    id: 'expand-counts',
-    section: 'map',
-    labelKey: 'nav.settingsMenu.expand.detailShow',
-    preference: fieldsPreference(
-      ['batchSize', 'labelAttempts', 'maxOpenParents'],
-      expandFieldsChanged,
-      resetExpandFields,
-    ),
-  },
-  {
-    id: 'footprint-strength',
-    section: 'map',
-    labelKey: 'nav.settingsMenu.footprint.presetLabel',
-    preference: fieldsPreference(['size', 'opacity'], footprintFieldsChanged, resetFootprintFields),
-  },
-  {
-    id: 'footprint-detail',
-    section: 'map',
-    labelKey: 'nav.settingsMenu.footprint.detailShow',
-    preference: fieldsPreference(['tone', 'gap'], footprintFieldsChanged, resetFootprintFields),
+    labelKey: 'nav.settingsMenu.walkedPathLabel',
+    preference: definedSettingPreference(walkedPathPreference),
+    valueName: switchName('settingsGathered.on', 'settingsGathered.off'),
   },
 ];

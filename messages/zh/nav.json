@@ -17,65 +17,10 @@
       "web": "连线背景",
       "depth": "景深圆点"
     },
-    "glyphSetLabel": "概念图标",
-    "glyphSetCaption": "选择概念图标的样式，形状（类型）不会改变",
-    "glyphSet": {
-      "geometric": "几何（默认）",
-      "line": "线条"
-    },
     "mcpProofTitle": "测试连接",
     "mcpProofBody": "当 Codex 或 Claude 显示该服务器后，复制下面的提示词并粘贴过去，看智能体能否用这个文件夹里的概念作答。",
     "mcpProofCopy": "复制测试提示词",
     "mcpProofCopied": "已复制",
-    "footprint": {
-      "presetLabel": "强度",
-      "preset": {
-        "subtle": "轻微",
-        "default": "默认",
-        "bold": "醒目"
-      },
-      "detailShow": "自行调整各项数值",
-      "detailHide": "隐藏详细数值",
-      "size": "编号大小",
-      "opacity": "强度",
-      "toneLabel": "颜色",
-      "toneStar": "明亮",
-      "toneAmber": "黄色",
-      "toneIndigo": "靛蓝",
-      "gap": "编号间距",
-      "reset": "恢复默认"
-    },
-    "expand": {
-      "affordanceLabel": "展开按钮",
-      "affordancePill": "按钮式",
-      "affordanceBar": "条形",
-      "affordanceBadge": "徽标式",
-      "affordanceHint": {
-        "pill": "显示在远离概念的空白处，用虚线相连。三种样式里只有它需要空位，空间不足时会移得更远。",
-        "bar": "选中的概念正上方显示一排文字按钮。选中前不显示，并用数字告诉你将展开多少个。",
-        "badge": "位于概念左上角的小圆点。它随概念移动，不需要空位；悬停时会说明它的作用。"
-      },
-      "structureLabel": "子级布局",
-      "structureDisc": "圆形",
-      "structureFan": "扇形",
-      "structureRing": "环形",
-      "structureColumn": "列式",
-      "structureHint": {
-        "disc": "地图之前的画法。按黄金角螺旋排布，占用面积只随子级数量的平方根增长。",
-        "fan": "地图现在的画法。向外展开的弧形，名称并排对齐，行数增多时会变宽。",
-        "ring": "环绕父级的一圈。会用到各个方向，同样数量占用的面积更小。",
-        "column": "子级向外排成一列。名称并排最易阅读，但布局会变长。"
-      },
-      "batchLabel": "每次展开",
-      "batchHint": "其余的排在下一次“再展开 N 个”之后。数值越小，名称能落下的空间越多。",
-      "labelAttemptsLabel": "尝试标注数",
-      "labelAttemptsHint": "按每个父级计算。优先尝试最重要的，没有空位的名称会被舍弃。所以这不是“有多少个有名称”，而是“尝试标注多少个”。",
-      "maxOpenLabel": "同时展开的父级",
-      "maxOpenHint": "超出后，展开最久的父级会收起。",
-      "detailShow": "自行设置数量",
-      "detailHide": "隐藏数量",
-      "reset": "恢复默认"
-    },
     "section": {
       "screen": "通用",
       "map": "地图",
@@ -89,8 +34,8 @@
       "advanced": "高级"
     },
     "sectionPurpose": {
-      "screen": "语言、启动时打开的文件夹、视图模式、文字大小和图标。",
-      "map": "地图视图、背景、移动速度、展开和访问记录。",
+      "screen": "语言、启动时打开的文件夹、视图模式和文字大小。",
+      "map": "地图视图、背景、移动速度和访问记录。",
       "workshop": "工作页面在这台电脑上读取的内容。",
       "library": "用于生成 Wiki 页面的模型。",
       "notify": "智能体工作时显示和通知的内容。",
@@ -128,14 +73,13 @@
       "app": "应用"
     },
     "mapGroups": {
-      "canvas": "画布",
-      "expand": "展开",
-      "footprint": "访问记录",
-      "footprintCaption": "打开的概念按顺序编号，光沿着走过的线流动。"
+      "canvas": "画布"
     },
     "advancedGroups": {
       "display": "显示"
-    }
+    },
+    "walkedPathLabel": "访问记录",
+    "walkedPathCaption": "打开的概念按顺序编号，光沿着走过的线流动。"
   },
   "notificationsAriaLabel": "通知",
   "notificationCloseAriaLabel": "关闭通知"

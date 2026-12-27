@@ -13,7 +13,7 @@ import { mapRingsOf } from "../../helpers/radial-layouts";
  */
 
 const RADII = { project: 30, domain: 17, capability: 11, element: 7 };
-const SETTINGS: RingSettings = { rings: { domain: 250, capability: 145, element: 90 }, radii: RADII, fanMost: DENSITY_GATE_THRESHOLD, structure: "fan" };
+const SETTINGS: RingSettings = { rings: { domain: 250, capability: 145, element: 90 }, radii: RADII, fanMost: DENSITY_GATE_THRESHOLD };
 
 /** Two capabilities whose crowds face each other, so their fans overlap where nothing parts them. */
 function twoCrowds(childCount: number): LayoutGraphNode[] {

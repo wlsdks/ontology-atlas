@@ -144,7 +144,7 @@ function paintGlyph(ctx: CanvasRenderingContext2D, g: GlyphMark, map: OntologyMa
       fill, stroke: g.stroke ?? kindStroke(g.kind, map), lineWidth: LINE_WIDTH[g.kind], dash: [], hub: false,
       sheenTop: lerpColorHex(fill, map.nodeSheenTint, map.nodeSheenBlend), countLabel: g.count,
       isHovered: g.hovered, hoverEmphasis: 1, selectionPulse: g.selectionPulse, agentFocus: g.agentFocus,
-      spotlightRing: null, now: o.now, reducedMotion: o.reducedMotion, glyphStyle: "fill",
+      spotlightRing: null, now: o.now, reducedMotion: o.reducedMotion,
     },
     g.selectionInk && g.egoState === "center" ? { ...tokens, selectionIndigo: g.selectionInk, selectionHairline: g.selectionInk } : tokens,
   );

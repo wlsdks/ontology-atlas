@@ -7,7 +7,6 @@ import { decodeRingsReply, writeMapRingsPart, type LayoutPlace, type RingSetting
 import type { MapGraph } from "@/shared/lib/open-vault/view-layout/map-graph";
 import { sendAboutMap } from "@/shared/lib/open-vault/view-layout/map-model-client";
 import { BRANCH_VIEW, conceptPlaces, writeMapRequest, type ViewPart } from "@/shared/lib/open-vault/view-layout/map-wire";
-import { DEFAULT_EXPAND, type ExpandStructure } from "@/shared/lib/preferences/expand-preferences";
 
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { DENSITY_GATE_THRESHOLD } from "./density-gate";
@@ -50,12 +49,11 @@ export function readRadialReply<Reply>(bytes: Uint8Array, read: (bytes: Uint8Arr
 }
 
 /** The rings a map draws and what folds on them: a parent is a crowd here where the density gate folds it. */
-export function ringSettings(tokens: OntologyMapTokens, structure: ExpandStructure = DEFAULT_EXPAND.structure): RingSettings {
+export function ringSettings(tokens: OntologyMapTokens): RingSettings {
   return {
     rings: { domain: tokens.layoutRingDomain, capability: tokens.layoutRingCapability, element: tokens.layoutRingElement },
     radii: { project: tokens.radiusProject, domain: tokens.radiusDomain, capability: tokens.radiusCapability, element: tokens.radiusElement },
     fanMost: DENSITY_GATE_THRESHOLD,
-    structure,
   };
 }
 

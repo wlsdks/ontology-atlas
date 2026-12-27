@@ -29,11 +29,11 @@ routes: []
   folders exist (default), the last folder, or always ask — view mode, Developer or General, for
   the open folder (each folder keeps its own, keyed by its absolute path; it is set
   nowhere else), text size
-  Default / Large / Larger, concept icons, Motion status); Map, opening on its Map view group
+  Default / Large / Larger, Motion status); Map, opening on its Map view group
   (the View menu's own choice, Flat · Hex · Neural, and the Hex relief row only while Hex
-  is the view, and Replay how it was built, which closes the sheet and plays on Flat), then three headings
-  (Canvas: background, drag and zoom speed, INDEX default only where the map injects it;
-  Expanding; The path you walked);
+  is the view, and Replay how it was built, which closes the sheet and plays on Flat), then Canvas
+  (background, drag and zoom speed, INDEX default only where the map injects it, and The path you
+  walked On · Off, on by default, kept on this computer as `ontology-atlas:walked-path:v1`);
   Work (first, **Open Work** with its `g w` key; then a switch for each read it runs: session status, session names, what each agent is doing, file changes, and memory, CPU, GPU and ports);
   Agents (Ask before every write, off by default; When an agent writes a wiki page, app only; door rows to Coding tools, Models · API
   keys with the Keychain key count, and MCP); Privacy · data (what can leave this computer
@@ -45,8 +45,8 @@ routes: []
   connections (MCP), every automation the Automations screen lists, Git, project sources); About (current app or website version,
   automatic update check On · Off, and when a version waits with its notice put away the
   result line names it and carries the install, restart or show-notice action; what's new,
-  keyboard shortcuts, source, licences); Advanced (frame meter On · Off, automatic
-  folder-opening guidance, copy diagnostics, show log folder).
+  keyboard shortcuts, source, licences); Advanced (frame meter On · Off,
+  copy diagnostics, show log folder).
 - **Search** sits at the head of the left list. Typing replaces the pane with results grouped
   by pane; ↑ ↓ move, Enter opens, Escape clears the query before it closes the sheet. A setting
   result opens its pane, scrolls to the row and focuses its control; a door result leaves in one
@@ -73,7 +73,9 @@ routes: []
 4. If the setting changes what can leave the computer, add or update the row in
    `model/outbound-paths.ts`; the outbound contract fails otherwise.
 5. A row that needs the installed app's native side sets `surface: 'desktop'`.
-6. Update this page. Add a decision record when the setting moves a boundary (transfer, agent
+6. When a setting leaves, delete its readers and add its key to
+   `src/shared/lib/preferences/retired-preference-keys.ts`, which removes it when Atlas opens.
+7. Update this page. Add a decision record when the setting moves a boundary (transfer, agent
    write) or a design spec.
 
 - **AI Connection** (`AiConnectionPanel`, 2026-07-26; moved to Agents → Models as

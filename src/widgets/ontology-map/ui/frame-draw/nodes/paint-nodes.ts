@@ -1,6 +1,6 @@
 import { trailNodeInkStrength } from "../../../model/visibility/focus-state";
 import { computeSelectionPulse, type SelectionPulseVisual } from "../../../model/ambient/selection-pulse";
-import { drawFootprintSteps } from "@/shared/lib/map-canvas/footprint-glyph";
+import { drawFootprintSteps, FOOTPRINT_OPACITY } from "@/shared/lib/map-canvas/footprint-glyph";
 import {
   DOME_HALO_ALPHA_CAP,
   DOME_HALO_ALPHA_GAIN,
@@ -90,9 +90,9 @@ export function paintNodes(frame: FrameInputs, focus: FrameFocus, alpha: NodeAlp
     tokens, reducedMotion, footprintStepColor, appearById, batchAppearById, expandRevealById, now,
     hoverReleasedNodeId, hoveredNodeId, hoverStartedAt, realmDepthById, camera, viewportWidth,
     viewportHeight, spotlightIds, domeLight, selectionPulse, farT,
-    agentFocusNodeId, spotlightRamp, spotlightDashOffset, glyphStyle, footprintStepsById,
-    footprintPref, trailStarInk, trailLensOpenedAtMs, footprintNewestStep, footprintNewestId,
-    footprintAppear, footprintInk, wardingRing, spotlightLensActive, recentSpotlightActive,
+    agentFocusNodeId, spotlightRamp, spotlightDashOffset, footprintStepsById,
+    trailStarInk, trailLensOpenedAtMs, footprintNewestStep, footprintNewestId,
+    footprintAppear, wardingRing, spotlightLensActive, recentSpotlightActive,
     spotlightSink, trailLensActive, trailRamp, isTrailKept, lensNodeEgoState, realmDepthOf,
     realmParallaxOffsetFor, domeOn, neural, footprintScale } = frame;
   const { camX, camY, camScale, halfW, halfH, egoGlowRamp, litOn, neighborsOfFocused,
@@ -383,7 +383,6 @@ export function paintNodes(frame: FrameInputs, focus: FrameFocus, alpha: NodeAlp
             : null,
         now,
         reducedMotion,
-        glyphStyle,
       },
       nodeShapeTokensFrame);
     if (litRgb !== null && litState !== null && litState !== "current" && domeLight !== null) {
@@ -412,7 +411,7 @@ export function paintNodes(frame: FrameInputs, focus: FrameFocus, alpha: NodeAlp
     }
 
     const footprintSteps = footprintStepsById.get(node.id);
-    if (footprintSteps !== undefined && footprintPref !== null && trailStarInk !== null) {
+    if (footprintSteps !== undefined && trailStarInk !== null) {
       const layerAlpha = tierAlpha * realmClarityAlpha * backgroundDim * appearRevealAlpha;
       const newest = Math.max(...footprintSteps);
       let sweepT = 1;
@@ -429,7 +428,7 @@ export function paintNodes(frame: FrameInputs, focus: FrameFocus, alpha: NodeAlp
         const periodMs = TRAIL_STAR_TWINKLE_MS + (h % TRAIL_STAR_TWINKLE_SPREAD_MS);
         twinkle = 1 + TRAIL_STAR_TWINKLE * Math.sin((now / periodMs) * Math.PI * 2 + h / 1000);
       }
-      const lit = layerAlpha * footprintPref.opacity * trailRamp * ignite * twinkle;
+      const lit = layerAlpha * FOOTPRINT_OPACITY * trailRamp * ignite * twinkle;
       const starInk = node.id === focusedNodeId ? tokens.selectionRingIndigo : trailStarInk;
       {
         drawNodeStar(
@@ -444,7 +443,7 @@ export function paintNodes(frame: FrameInputs, focus: FrameFocus, alpha: NodeAlp
           1 + TRAIL_STAR_SWELL * starSwellCurve(sweepT));
       }
       if (trailRamp > 0.001) drawFootprintSteps(
-        { ctx, pref: footprintPref, ink: footprintInk, scale: footprintScale },
+        { ctx, scale: footprintScale },
         screen.x,
         screen.y,
         screenRadius,

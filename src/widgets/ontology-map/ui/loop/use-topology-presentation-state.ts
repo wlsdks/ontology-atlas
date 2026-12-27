@@ -1,8 +1,6 @@
-import type { CanvasBackground, GlyphSet } from "@/shared/lib/preferences/canvas-appearance-preferences";
+import type { CanvasBackground } from "@/shared/lib/preferences/canvas-appearance-preferences";
 import type { OntologyMapProps } from "../OntologyMap";
 
-import type { FootprintPreference } from "@/shared/lib/preferences/footprint-preferences";
-import type { FootprintInk } from "@/shared/lib/map-canvas/footprint-glyph";
 import {
   useEffect,
   useRef,
@@ -15,9 +13,7 @@ import type { UseTopologyLoopArgs } from "./topology-loop-contract";
 interface Dependencies {
   relationCaptions: UseTopologyLoopArgs["relationCaptions"];
   previewEdge: NonNullable<OntologyMapProps["previewEdge"]> | null;
-  glyphSet: GlyphSet;
   canvasBackground: CanvasBackground;
-  footprint: FootprintPreference | null;
   ambientSleepDelayMs: number | undefined;
   visitedTrail: readonly string[];
   trailLensActiveRef: RefObject<boolean> | undefined;
@@ -35,9 +31,7 @@ interface Dependencies {
 export function useTopologyPresentationState({
   relationCaptions,
   previewEdge,
-  glyphSet,
   canvasBackground,
-  footprint,
   ambientSleepDelayMs,
   visitedTrail,
   trailLensActiveRef,
@@ -78,15 +72,9 @@ export function useTopologyPresentationState({
     if (previewEdge) previewEdgeHeldRef.current = previewEdge;
   }, [previewEdge]);
 
-  const glyphStyleRef = useRef<"fill" | "line">(glyphSet === "line" ? "line" : "fill");
-
   const canvasBackgroundRef = useRef<CanvasBackground>(canvasBackground);
 
-  const footprintPrefRef = useRef<FootprintPreference | null>(footprint ?? null);
-
-  const footprintInkRef = useRef<FootprintInk>([232, 196, 122]);
-
-  const footprintStepColorRef = useRef<string>("#e8c47a");
+  const footprintStepColorRef = useRef<string>("#ececf0");
 
   const footprintTrailLengthRef = useRef(0);
 
@@ -133,8 +121,8 @@ export function useTopologyPresentationState({
   const tierRevealRef = useRef<TierRevealConfig>(tierReveal);
   return {
     annotationRef, previewEdgePropRef, previewEdgeHeldRef, previewSignatureRef,
-    previewAlphaRef, previewCommitRef, previewTransitionRef, glyphStyleRef, canvasBackgroundRef,
-    footprintPrefRef, footprintInkRef, footprintStepColorRef, footprintTrailLengthRef, footprintAppearAtRef,
+    previewAlphaRef, previewCommitRef, previewTransitionRef, canvasBackgroundRef,
+    footprintStepColorRef, footprintTrailLengthRef, footprintAppearAtRef,
     ambientSleepDelayRef, visitedTrailRef, visitedTrailSetRef, drawnTrailLensRef, trailLensPropRef,
     trailBrushPropRef, panelHoverPropRef, agentFocusNodeIdRef, spotlightIdsRef,
     mapLensKindRef, pathEdgeIdsRef, spotlightRampRef, spotlightDashOffsetRef, trailLensRampRef,

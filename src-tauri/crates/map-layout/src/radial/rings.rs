@@ -10,7 +10,7 @@ use std::f64::consts::{PI, TAU};
 
 use libm::{cos, sin, sqrt};
 
-use super::expand::{ExpandStructure, crowd};
+use super::expand::crowd;
 use super::folds::{Standing, part_folded};
 use super::number;
 use super::unpile::{Disc, unpile};
@@ -91,10 +91,9 @@ impl Radii {
 pub struct RingSettings {
     pub rings: Rings,
     pub radii: Radii,
-    /// The most children a fan holds; a parent of more sets them out as `structure` says. The map
-    /// folds the same parents behind a chip.
+    /// The most children one fan holds; a parent of more sets them out in arcs, one beyond another.
+    /// The map folds the same parents behind a chip.
     pub fan_most: usize,
-    pub structure: ExpandStructure,
 }
 
 /// One concept of a map laid out on rings, in the folder's order.
@@ -188,7 +187,7 @@ impl Seeding<'_> {
                     .then_with(|| self.children[b].len().cmp(&self.children[a].len()))
                     .then_with(|| by_id(self.ids[a], self.ids[b]))
             });
-            let places = crowd(self.settings.structure, parent, count, crowd_ring);
+            let places = crowd(parent, count, crowd_ring);
             for (child, at) in children.into_iter().zip(places) {
                 self.placed[child] = Some(at);
             }

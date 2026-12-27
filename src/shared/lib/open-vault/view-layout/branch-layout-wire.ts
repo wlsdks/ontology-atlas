@@ -2,8 +2,6 @@
  * What no Flat layout draws, as a map request asks for it and its reply says it: an open branch, and
  * a map without a domain. The format is `src-tauri/crates/map-model/src/wire/branch.rs`.
  */
-import type { ExpandStructure } from '@/shared/lib/preferences/expand-preferences';
-
 import { BRANCH_VIEW, ReplyReader, writeViewPart, type RequestWriter, type ViewPart } from './map-wire';
 
 /** The distances a dial is set out by. */
@@ -24,9 +22,8 @@ interface RingTiers {
 export interface RingSettings {
   rings: RingTiers;
   radii: RingTiers & { project: number };
-  /** The most children a fan holds; a parent of more sets them out as `structure` says. */
+  /** The most children one fan holds; a parent of more sets them out in arcs, one beyond another. */
   fanMost: number;
-  structure: ExpandStructure;
 }
 
 /** A branch on rings by depth, its own concept first. */
@@ -75,7 +72,6 @@ const BRANCH_RINGS = 1;
 const MAP_RINGS = 2;
 
 const NONE = 0xffff_ffff;
-const STRUCTURE_BYTE: Readonly<Record<ExpandStructure, number>> = { disc: 0, fan: 1, ring: 2, column: 3 };
 
 const POINT_BYTES = 16;
 const PLACE_BYTES = 4 + POINT_BYTES;
@@ -90,11 +86,10 @@ export function writeDialPart({ pitch, orphanPitch, spiralC, spiralK0 }: DialPit
   });
 }
 
-function writeRings(out: RequestWriter, { rings, radii, fanMost, structure }: RingSettings): void {
+function writeRings(out: RequestWriter, { rings, radii, fanMost }: RingSettings): void {
   for (const value of [rings.domain, rings.capability, rings.element]) out.f64(value);
   for (const value of [radii.project, radii.domain, radii.capability, radii.element]) out.f64(value);
   out.u32(fanMost);
-  out.u8(STRUCTURE_BYTE[structure]);
 }
 
 /** O(members). */
