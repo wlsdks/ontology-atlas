@@ -128,6 +128,7 @@ test.describe("the download page", () => {
 
   test("names SignPath Foundation and reaches the code signing policy from the Windows row and from the overview footer", async ({ page }) => {
     await page.goto("/en/download/");
+    await page.getByTestId("download-install-windows").getByText("Install and update").click();
     const note = page.getByTestId("download-windows-signing");
     await expect(note).toContainText("SignPath Foundation");
     await note.getByRole("link").click();

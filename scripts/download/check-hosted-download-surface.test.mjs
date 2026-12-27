@@ -85,11 +85,12 @@ const koDownloadCopy = JSON.parse(
 
 const alignedOverview = `<!doctype html>
 <main>
-  <h2>${koDownloadCopy.steps.title}</h2>
+  <p>${koDownloadCopy.hero.lead}</p>
+${["samePart", "quiet", "teach", "closing"].map((part) => `  <h2>${koDownloadCopy[part].title}</h2>`).join("\n")}
   <a href="https://github.com/wlsdks/ontology-atlas">${koDownloadCopy.githubCta}</a>
   <p>${koDownloadCopy.trustLine}</p>
   <h2>${koDownloadCopy.leaves.title}</h2>
-  <table><tr><th>${koDownloadCopy.leaves.rows.map.what}</th><td>${koDownloadCopy.leaves.rows.map.where}</td></tr></table>
+  <table><tr><th>${koDownloadCopy.leaves.rows.map.what}</th><td>${koDownloadCopy.leaves.rows.map.where}</td></tr><tr><td>${koDownloadCopy.leaves.rows.agent.where}</td></tr></table>
 </main>`;
 
 const alignedFiles = `<!doctype html>

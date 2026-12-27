@@ -72,13 +72,14 @@ export function GatewayNav() {
       )}
     >
       {/*
-       * Three columns from `md`, so the tabs sit on the page's centre whatever the two sides hold.
+       * Three columns from `md`, so the tabs sit on the page's centre whatever the two sides hold. Under
+       * 52rem equal sides are wider than the bar in English, so the tabs centre in what the sides leave.
        * No `flex-wrap`: the brand name collapses instead, while the mark and language switch survive.
        */}
       <div
         className={cn(
           PAGE_COLUMN,
-          'flex min-h-14 items-center gap-3 md:max-[52rem]:gap-x-1 md:grid md:min-h-16 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]',
+          'flex min-h-14 items-center gap-3 md:max-[52rem]:gap-x-1 md:grid md:min-h-16 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:max-[52rem]:grid-cols-[auto_minmax(0,1fr)_auto]',
         )}
       >
         {inApp ? (
@@ -112,7 +113,7 @@ export function GatewayNav() {
         </Link>
         )}
 
-        <div className="hidden h-full md:flex">{tabs('bar')}</div>
+        <div className="hidden h-full justify-center md:flex">{tabs('bar')}</div>
 
         {/*
          * The right edge mirrors the origin (`vw - origin`) so the bar shares the band's frame; the
@@ -120,7 +121,7 @@ export function GatewayNav() {
          */}
         <span
           data-testid="download-gnb-actions"
-          className="ml-auto flex shrink-0 items-center gap-3 md:justify-self-end"
+          className="ml-auto flex shrink-0 items-center gap-3 max-md:gap-2 md:justify-self-end"
         >
           <span className="flex items-center gap-1 pointer-coarse:gap-3">
           <a

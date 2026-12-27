@@ -4,47 +4,58 @@
   "downloadSectionLabel": "下载",
   "primaryCtaPublished": "下载 Apple Silicon 版",
   "windowsDownloadCta": "下载 Windows x64 测试版",
-  "trustLine": "免费开源（MIT） · 无需注册 · Mac 应用已通过 Apple 恶意软件检查",
-  "trustLineWindows": "免费开源（MIT） · 无需注册 · 未签名测试版，SmartScreen 可能会警告",
-  "trustLineHandheld": "免费开源（MIT） · 无需注册 · 无需安装",
-  "trustLineLinux": "免费开源（MIT） · 无需注册 · 提供校验和与更新密钥签名，未经公证",
+  "trustLine": "免费开源（MIT），无需注册。Mac 应用已通过 Apple 的恶意软件检查。",
+  "trustLineWindows": "免费开源（MIT），无需注册。这是未签名的测试版，SmartScreen 可能会发出警告。",
+  "trustLineHandheld": "免费开源（MIT），无需注册。",
+  "trustLineLinux": "免费开源（MIT），无需注册。提供校验和与更新密钥签名，未经公证。",
   "heroWindowsCta": "Windows x64 测试版",
   "githubCta": "在 GitHub 上查看源码",
   "windowsUnsignedShort": "未签名",
   "hero": {
-    "titleLine1": "智能体改了 14 个文件。",
-    "titleLine2": "需要检查的功能有 3 个。",
-    "lead": "每次提交后，代码有变动的功能会在地图上标出来，你马上就知道该从哪里查起。"
+    "category": "为交给 AI 智能体的工作而做的桌面应用",
+    "titleLine1": "“做完了。”智能体说。",
+    "titleLine2": "“没做的事在这里。”",
+    "example": "示例：一家小型网店的代码。",
+    "lead": "写下要做的事，Atlas 就会在单独的分支和文件夹里启动你自己的 Claude Code。它停下后，先看 Atlas 请它写的报告，再看改动的文件。",
+    "saidAlt": "有人交代：满 50 美元的订单还在收运费，修一下。Claude Code 改了 3 个文件，运行了 2 条命令，读了 3 个文件，最后说：修好了，214 个测试全部通过。",
+    "leftOutAlt": "Claude Code 的报告，4 分钟前结束。没有做的事：订单历史页面，免运费的订单仍显示 3 美元运费。没有检查的事：真实的支付页面，以及今天之前付款的订单。"
   },
-  "store": {
-    "files": "改动的文件 {count} 个",
-    "commit": "提交：{subject}",
-    "lines": "{lines} 行",
-    "moreFiles": "另有 {count} 个",
-    "features": "待检查的功能 {count} 个",
-    "caption": "示例：一家网店的代码。",
-    "mapAlt": "用 Atlas 地图画出的网店。这次提交改动了代码的三个功能，都套上了琥珀色的圈。"
+  "tasks": {
+    "label": "交给 Atlas 的四个任务",
+    "ship": "修复免运费的错误",
+    "refund": "修改退款邮件",
+    "search": "按电话号码查找订单",
+    "stock": "库存不足时提醒"
   },
-  "open": {
-    "title": "点开标出的功能，就能看到哪个文件变了。",
-    "body": "这个功能做什么、还有哪些功能在用它，也都在同一个画面里。",
-    "lines": "连线是文档里写下的关系，并不是运行代码得出的结果。",
-    "alt": "在 Atlas 里打开 Refund Processing：它的作用、代码文件，以及文档写成之后该文件发生变化的提示。"
+  "answer": {
+    "waits": "四个任务里，有\u2060一\u2060个在等你回答。",
+    "allowed": "正在运行。没有智能体在等你了。",
+    "denied": "没有运行。没有智能体在等你了。",
+    "allow": "仅允许一次",
+    "deny": "拒绝",
+    "again": "再问我一次",
+    "tryIt": "可以试试：这里的 Allow once 和 Deny 都能点。",
+    "waitsAlt": "它想运行一条命令，向测试邮箱发送一封退款邮件。可以选择仅允许一次、拒绝，或写下让它改做什么。",
+    "allowedAlt": "命令正在运行。",
+    "refusedAlt": "已拒绝。智能体说不会发送邮件，改用测试来检查这处改动。",
+    "deniedAlt": "测试正在运行。"
   },
-  "steps": {
-    "title": "地图由你正在用的编码智能体来建。",
-    "folder": {
-      "title": "打开代码文件夹",
-      "body": "Atlas 会先告诉你地图保存在哪里。按下“创建”之前，不会生成任何文件。"
-    },
-    "agent": {
-      "title": "交给智能体",
-      "body": "Claude Code 或 Codex 读取代码，为每个功能写一份说明文档。这会计入该智能体的用量。"
-    },
-    "commit": {
-      "title": "照常提交",
-      "body": "文档写成之后代码又有变动的功能，会在地图上标出来。未提交的修改不会标出。"
-    }
+  "samePart": {
+    "title": "两个任务改了同一部分。",
+    "body": "哪个文件属于哪一部分，地图上都有写。地图是你仓库里的 Markdown：由你自己的 Claude Code 或 Codex 来写，你审阅并提交。还没有地图？照样可以交任务。",
+    "alt": "按电话号码查找订单时改动的文件，列在订单和支付下面。还有一行写着：修复免运费的错误这个任务也改了支付。",
+    "mapAlt": "同一家网店的 Atlas 地图，选中了支付：能看到它的功能退款处理，以及用到它的订单。"
+  },
+  "quiet": {
+    "title": "库存提醒不用你管。",
+    "body": "这是你自己的 Claude Code，用的是你自己的设置。在 Mac 上可以关掉窗口：有智能体在等你时，菜单栏会告诉你，命令也可以直接在那里回答。",
+    "alt": "任务是库存低于 5 件时通知负责人。智能体回答说，先看看库存数量是在哪里减少的。",
+    "runsAlt": "正在运行 rg -n stock src。"
+  },
+  "teach": {
+    "title": "也可以教它客\u2060户组织的工作。",
+    "body": "用一句话描述一项工作。智能体先用虚构的案例试做，再问你它不知道的事。每个回答都会作为规则写进 Markdown 文件，并注明是谁决定的。",
+    "alt": "教 AI 做事的页面：智能体问给老顾客打多少折，有填写答案和决定人的输入框。"
   },
   "factUnpublished": "尚未发布",
   "tabs": {
@@ -57,13 +68,32 @@
     "title": "下载 Ontology Atlas",
     "release": "{tag} · 发布于 {date}",
     "changesLink": "更新内容",
-    "lead": "为交给 AI 智能体的工作而做的桌面应用。免费开源，采用 MIT 许可，无需创建账户。安装适合你电脑的文件，打开应用并选择一个文件夹，即可开始。",
+    "lead": "为交给 AI 智能体的工作而做的桌面应用。免费开源（MIT），无需账户。安装并打开，选择一个文件夹即可开始。交任务需要已安装并登录的 Claude Code。",
     "thisComputer": "这台电脑",
     "statusRelease": "正式版",
     "statusBeta": "测试版",
-    "macRequires": "Apple Silicon(M1 或更新) · {min} 或更高版本",
-    "windowsRequires": "x64 · {min} 或更高版本",
-    "linuxRequires": "x64 · glibc 2.35 或更高版本(Ubuntu 22.04、Debian 12、Fedora)",
+    "install": "安装与更新",
+    "mac": {
+      "works": "全部功能都能用。",
+      "requires": "Apple Silicon(M1 或更新) · {min} 或更高版本",
+      "loginItem": "智能体或终端第一次运行时，Atlas 会加入登录项。可以在“设置 › 通用”中关闭。",
+      "signed": "已使用 Apple Developer ID 签名，并通过 Apple 的恶意软件检查。打开 .dmg，把 Ontology Atlas 拖入“应用程序”文件夹。",
+      "update": "有新版本时，应用会提示你，并在应用内完成安装。"
+    },
+    "windows": {
+      "works": "只能用地图、审阅和 Git。不能交任务，也不能与 Claude Code 或 Codex 对话。",
+      "requires": "x64 · {min} 或更高版本",
+      "terminal": "你在自己终端里运行的智能体，可以通过 MCP 连接地图。",
+      "unsigned": "这是未签名的测试版，SmartScreen 可能会拦截安装程序。请点“更多信息”，再选“仍要运行”。",
+      "managed": "由组织管理的电脑可能不允许这样做。测试版不会自动更新，有新版本时请从本页下载。",
+      "signing": "SignPath Foundation 已为本项目设置免费代码签名，使用测试证书的签名已经通过。正式证书尚未签发，因此这个安装程序仍未签名。详见 <policy>《代码签名政策》</policy>。"
+    },
+    "linux": {
+      "works": "可以交任务、对话，也能用地图、审阅和 Git。菜单栏，以及“工作”里的图表和资源，只在 Mac 上有。",
+      "requires": "x64 · glibc 2.35 或更高版本(Ubuntu 22.04、Debian 12、Fedora)",
+      "appImage": "AppImage 无需安装即可运行。它需要 libfuse2(Ubuntu 24.04 上为 libfuse2t64)，不会添加菜单项，并自带 WebKitGTK，这一部分只随 Atlas 的新版本更新。",
+      "update": "有新版本时，应用会提示你。AppImage 会替换自身的文件；.deb 和 .rpm 则由应用下载安装包，并显示一条安装命令。"
+    },
     "filesCtaDmg": "下载 .dmg",
     "filesCtaExe": "下载 .exe",
     "linuxDebCta": "下载 .deb",
@@ -72,13 +102,6 @@
     "linuxRpmHint": "适用于 Fedora",
     "linuxAppImageCta": "下载 AppImage",
     "linuxAppImageHint": "其他发行版",
-    "macSignedNote": "已使用 Apple Developer ID 签名，并通过 Apple 的恶意软件检查。打开 .dmg，把 Ontology Atlas 拖入“应用程序”文件夹。",
-    "macUpdateNote": "有新版本时，应用会提示你，并在应用内完成安装。",
-    "windowsUnsignedNote": "这个测试版尚未签名，SmartScreen 可能会拦截安装程序。请点“更多信息”，再选“仍要运行”。由组织管理的电脑可能不允许这样做。",
-    "windowsUpdateNote": "测试版不会自动更新。有新版本时，请在本页重新下载。",
-    "windowsSigningNote": "SignPath Foundation 已为本项目设置免费代码签名，使用测试证书的签名已经通过。正式证书尚未签发，因此这个安装程序仍未签名。详见 <policy>《代码签名政策》</policy>。",
-    "linuxAppImageNote": "AppImage 无需安装即可运行。它需要 libfuse2(Ubuntu 24.04 上为 libfuse2t64)，不会添加菜单项，并自带 WebKitGTK，这一部分只随 Atlas 的新版本更新。",
-    "linuxUpdateNote": "有新版本时，应用会提示你。AppImage 会替换自身的文件；.deb 和 .rpm 则由应用下载安装包，并显示一条安装命令。",
     "notInRelease": "{tag} 没有 {platform} 文件。在它发布之前，你可以 <guide>“从源代码运行 MCP 服务器”</guide>，这需要 Git、Node.js 24、pnpm 和 Rust。",
     "handheld": "Atlas 是安装在电脑上的应用，无法在这台设备上运行。下方的文件请在电脑上下载。",
     "otherDevicesTitle": "其他设备",
@@ -104,7 +127,7 @@
     }
   },
   "leaves": {
-    "title": "哪些数据会离开你的电脑？",
+    "title": "哪些数据会离\u2060开你的电脑？",
     "columns": {
       "what": "内容",
       "where": "去向"
@@ -124,13 +147,12 @@
       },
       "pressed": {
         "what": "下载、AI 模型调用、Git push",
-        "where": "只在你按下时才会发送。"
+        "where": "只在你点击时发生。你启动的智能体，在它自己的设置允许时也可以 push。"
       }
     },
     "more": "每条路径及其发送的内容，详见 <guide>《数据、隐私与安全》</guide>。"
   },
   "closing": {
-    "title": "从一个文件夹开始：你的代码，或客户的组织。",
-    "organization": "FDE 文件夹根据你的笔记和客户的文档绘制组织地图。每条记录都保留它是写下的、听到的还是看到的，以及日期和原话。"
+    "title": "先交给它一个任务。"
   }
 }

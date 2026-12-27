@@ -41,8 +41,8 @@ test.describe("the prerendered website", () => {
           await page.goto(address);
           await expect(page.getByTestId(reads), address).toBeVisible();
           await expect(page.locator("main h1"), address).toHaveCount(1);
-          // The overview's own stage is canvas markup in the document; the map runs in scripts.
-          if (path !== "/overview/") await expect(page.locator("canvas"), address).toHaveCount(0);
+          // The map runs in scripts.
+          await expect(page.locator("canvas"), address).toHaveCount(0);
         }
       }
     });
@@ -59,7 +59,7 @@ test.describe("the prerendered website", () => {
     });
 
     /**
-     * The Overview reads in at most 400 words (docs/specs/2026-12-14-overview-legible.md). A word is a
+     * The Overview reads in at most 400 words. A word is a
      * whitespace-separated run with a letter or digit, read from the document's text nodes, so a separator such as
      * `·` is none. Left out: scripts, styles, `aria-hidden` subtrees and the colophon's legal `<footer>`.
      */
@@ -83,12 +83,12 @@ test.describe("the prerendered website", () => {
         return {
           page: words([document.querySelector("main")!]),
           heroProse: words([...hero.querySelectorAll("h1, p")]),
-          heroControls: words([...hero.querySelectorAll("a, button")].filter((control) => !control.closest('[data-testid="gateway-store-features"]'))),
+          heroControls: words([...hero.querySelectorAll("a, button")]),
         };
       });
       expect(counts.page, "words in <main>").toBeLessThanOrEqual(400);
       expect(counts.heroProse, "headline and paragraphs of the first screen").toBeLessThanOrEqual(96);
-      expect(counts.heroControls, "control labels of the first screen, the example's feature names aside").toBeLessThanOrEqual(20);
+      expect(counts.heroControls, "control labels of the first screen").toBeLessThanOrEqual(20);
     });
 
     test("has an app address's page that says the app is needed", async ({ page }) => {

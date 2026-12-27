@@ -1,6 +1,6 @@
-// The Overview's example: a small online store in a temporary folder, with real Git commits. The
-// first commit holds the code and its documents, the second refunds part of an order and changes
-// code only, so the app marks the concepts whose code file that commit changed. The documents are
+// The example store of the Overview's map and of the Git picture: a small online store in a temporary
+// folder, with real Git commits. The first commit holds the code and its documents; the second, which
+// only the Git picture makes, refunds part of an order and changes code only. The documents are
 // twelve concepts of `samples/storefront`, cut to the concepts kept here.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -27,19 +27,15 @@ export const STORE_CONCEPTS = {
 };
 
 /** The second code file of three capabilities, which their documents name in `elements:`. */
-export const STORE_SECOND_FILES = {
+const STORE_SECOND_FILES = {
   "capabilities/refund": "src/payment/refund-record.ts",
   "capabilities/order-partial-cancel": "src/order/order-lines.ts",
   "capabilities/coupon-redeem": "src/marketing/coupon-wallet.ts",
 };
 
-/** The three concepts the second commit must leave marked, in the order the Overview names them. */
-export const STORE_MARKED = ["capabilities/refund", "capabilities/order-partial-cancel", "capabilities/coupon-redeem"];
-export const STORE_COMMIT_FILES = Object.keys(STORE_CODE_PARTIAL_REFUND);
-
 /** Fixed commit times, so a run is the same on any day; the capture browser's clock is pinned after them. */
 export const STORE_FIRST_COMMIT_AT = "2026-12-01T09:00:00Z";
-export const STORE_SECOND_COMMIT_AT = "2026-12-10T09:00:00Z";
+const STORE_SECOND_COMMIT_AT = "2026-12-10T09:00:00Z";
 export const STORE_DAY = "2026-12-11";
 
 const FIRST_SUBJECT = "Describe what the store does";
@@ -102,17 +98,6 @@ function storeDocuments(locale) {
   return new Map(Object.keys(STORE_CONCEPTS).map((slug) => [`${slug}.md`, storeDocument(slug, sampleDocument(slug, locale), WORDS[locale].notes)]));
 }
 
-/** `git diff --numstat` of one commit, added plus removed, by path. */
-export function commitLines(dir, revision = "HEAD") {
-  const raw = execFileSync("git", ["-C", dir, "show", "--numstat", "--format=", "--no-renames", revision], { encoding: "utf8" });
-  return new Map(
-    raw.split("\n").filter(Boolean).map((line) => {
-      const [added, removed, file] = line.split("\t");
-      return [file, Number(added) + Number(removed)];
-    }),
-  );
-}
-
 /**
  * Makes the store in a new temporary folder at its first commit. `commitPartialRefund` makes the
  * second; `remove` deletes the folder. The author, the clock and every byte are fixed, so the same
@@ -151,7 +136,6 @@ export function makeStoreRepository(locale) {
   commit(FIRST_SUBJECT, STORE_FIRST_COMMIT_AT);
   return {
     dir,
-    subject: WORDS[locale].commit,
     commitPartialRefund() {
       write(Object.entries(STORE_CODE_PARTIAL_REFUND));
       commit(WORDS[locale].commit, STORE_SECOND_COMMIT_AT);

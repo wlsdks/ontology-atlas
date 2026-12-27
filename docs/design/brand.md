@@ -19,8 +19,7 @@ typed data role. The previous traveler is no longer shipping artwork.
 
 Category: a desktop app for work you hand to AI agents. Idea: the map you and
 your AI agent keep together, where every line says what it rests on. Tagline:
-**Your agent did the work. See on the map what changed and what is yours to
-decide.** Code is a map of your code; FDE a map of a customer's organization.
+**“Done,” says your agent. “Here’s what I left out.”** Code is a map of your code; FDE a map of a customer's organization.
 Words and surfaces: [the brand spec](../specs/2026-12-20-brand-the-map-you-and-your-agent-keep.md).
 The compass is an orientation metaphor, not a claim of automatic understanding,
 complete impact analysis or safe code. See the

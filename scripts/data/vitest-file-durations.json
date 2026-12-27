@@ -1441,7 +1441,6 @@
     "unit-node:src/views/download/lib/release/release-state.test.ts": 0.026,
     "unit-node:src/views/download/lib/release/structured-data.test.ts": 0.027,
     "unit-node:src/views/download/lib/release/visitor-platform.test.ts": 0.014,
-    "unit-node:src/views/download/lib/store-example/store-example.test.ts": 0.009,
     "unit-node:src/views/first-run/ui/stage/door-examples.test.ts": 0.355,
     "unit-node:src/views/first-run/ui/stage/door-scene.test.ts": 3.542,
     "unit-node:src/views/first-run/ui/stage/island-layout.test.ts": 1.355,
