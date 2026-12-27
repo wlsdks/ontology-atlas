@@ -133,6 +133,14 @@ test('begins a damaged file anew only at the press that names every project', as
   await expect(page.getByTestId('new-task-file-note')).toHaveCount(0);
 });
 
+test('says that the file is as it was where beginning it anew was refused', async ({ page }) => {
+  await openNewTask(page, { file: 'damaged', refusesToSave: true });
+  await openNewTaskSettings(page);
+  await page.getByTestId('new-task-start-over').click();
+  await expect(page.getByTestId('new-task-file-note')).toContainText('could not be reset, and the file is as it was');
+  await expect(page.getByTestId('new-task-prefix')).toBeDisabled();
+});
+
 test('says what the next task gets where the kept branch and folder are gone', async ({ page }) => {
   await openNewTask(page, { kept: { [SHOP]: { startingPoint: 'develop', place: '/Volumes/Work/trees' } }, gone: ['starting-point', 'place'] });
   await page.getByTestId('work-box-text').fill('Fix the cart total');

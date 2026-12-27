@@ -1,17 +1,17 @@
 import { useSyncExternalStore } from 'react';
 
-import type { NewTaskChoices, NewTaskSetting } from '@/shared/contract/new-tasks';
+import type { NewTaskChoices, NewTaskSetting, SettingName } from '@/shared/contract/new-tasks';
 import { notifyPreferenceChange, subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
 import type { SettingPreference } from '@/shared/lib/settings/setting-preference';
 import type { SettingValueName } from '@/shared/lib/settings/settings-entry';
-import { keepForNewTasks, toldChoices, type KeptValue } from '@/shared/lib/started-work/new-task-choices';
+import { keepForNewTasks, toldChoices } from '@/shared/lib/started-work/new-task-choices';
 import { startsTasks } from '@/shared/lib/started-work/starts-tasks';
 import { homeShort } from '@/shared/lib/work-status/home-short';
 
 import { newTaskProjects } from './new-task-project';
 
 /** The three values a project keeps, by the kind Rust keeps each under. */
-export type NewTaskValue = KeptValue;
+export type NewTaskValue = SettingName;
 
 /** Atlas's own way of each, which puts it back. */
 const OWN_WAY = {

@@ -113,6 +113,7 @@
     "unreadable": "无法读取保存这些设置的文件，因此使用默认值。文件保持原样。",
     "showFile": "打开文件位置",
     "startOverWhat": "按下后，所有项目的新任务设置都会恢复为默认值。现在的文件会在同一文件夹中保留 30 天。",
+    "notStartedOver": "无法恢复设置，文件保持原样。请稍后再试。",
     "startOver": "全部恢复默认值",
     "namedUnreadable": "无法读取保存的值（{setting}），因此使用默认值。",
     "valueUnreadable": "无法读取保存的值，因此使用默认值。"

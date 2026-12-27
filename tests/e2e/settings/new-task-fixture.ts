@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import type { ChosenPlace, ChosenStart, NewTaskChoices, NewTaskSetting, NewTaskSettingKeepInput } from '@/shared/contract/new-tasks';
+import type { ChosenPlace, ChosenStart, NewTaskChoices, NewTaskSetting, NewTaskSettingKeepInput, SettingName } from '@/shared/contract/new-tasks';
 import type { Opened } from '@/shared/contract/projects-folder';
 
 import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
@@ -25,7 +25,7 @@ export interface NewTaskWorld {
   gone?: ('starting-point' | 'place')[];
   file?: NewTaskChoices['file'];
   /** Kept values that cannot be read, in every project. */
-  unreadable?: ('starting-point' | 'prefix' | 'place')[];
+  unreadable?: SettingName[];
   refusesToSave?: boolean;
   /** What the system's own panel answers; `null` is a panel that was cancelled. */
   picks?: (string | null)[];
@@ -70,7 +70,7 @@ async function fakeNewTasks(page: Page, world: NewTaskWorld): Promise<void> {
   await fakeOperations(page, {
     new_task_settings: ({ repositoryPath: path }) => {
       const own = of(path);
-      const settings: NewTaskChoices & { unreadable: typeof unreadable } = {
+      const settings: NewTaskChoices = {
         file,
         unreadable,
         startingPoint: {
@@ -82,6 +82,20 @@ async function fakeNewTasks(page: Page, world: NewTaskWorld): Promise<void> {
         place: { kept: own.place ? { folder: own.place, stands: isGone('place') ? 'gone' : 'usable' } : null, beside: beside(path) },
       };
       return { kind: 'read', settings };
+    },
+    new_task_settings_projects: ({ repositoryPaths }) => {
+      told.holderAsks += 1;
+      return { repositoryPaths: file === 'read' ? repositoryPaths.filter((path) => Object.values(told.kept[path] ?? {}).some((value) => value !== undefined)) : [] };
+    },
+    new_task_settings_start_over: {
+      offer: () => ({ shown: null }),
+      press: () => {
+        if (world.refusesToSave) return [{ kind: 'not-done', failure: { code: 'new-task-settings-start-over-not-saved', class: 'outside', retry: { kind: 'never' } } }];
+        const isSetAside = file === 'damaged';
+        file = 'read';
+        if (isSetAside) told.kept = {};
+        return [{ kind: 'done', did: { isSetAside } }];
+      },
     },
     new_task_setting_keep: {
       offer: (input) => {
@@ -121,15 +135,6 @@ async function fakeNewTasks(page: Page, world: NewTaskWorld): Promise<void> {
   const answers = {
     started_work_preview: preview,
     new_task_settings_show_file: () => true,
-    projects_with_new_task_settings: ({ repos }: { repos: string[] }) => {
-      told.holderAsks += 1;
-      return file === 'read' ? repos.filter((path) => Object.values(told.kept[path] ?? {}).some((value) => value !== undefined)) : [];
-    },
-    new_task_settings_start_over: () => {
-      file = 'read';
-      told.kept = {};
-      return true;
-    },
     new_task_place_pick: () => {
       const folder = picks.shift() ?? null;
       if (folder === null) return null;

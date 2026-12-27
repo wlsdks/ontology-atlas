@@ -5,7 +5,6 @@ import { useTranslations } from 'use-intl';
 import type { NewTaskChoices } from '@/shared/contract/new-tasks';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import type { SettingId } from '@/shared/lib/settings/settings-entry';
-import { unreadableIn } from '@/shared/lib/started-work/new-task-choices';
 import { pickNewTaskPlace } from '@/shared/lib/started-work/tauri-started-work-link';
 import type { StartedWorkRefusal } from '@/shared/lib/started-work/started-work-link';
 import { homeShort } from '@/shared/lib/work-status/home-short';
@@ -55,7 +54,7 @@ interface StepProps {
 
 function Step({ settingId, value, at, label, result, gone, refused, note, choices, control, isWordy }: StepProps) {
   const t = useTranslations('settingsGathered');
-  const cannotRead = choices !== null && unreadableIn(choices).includes(value);
+  const cannotRead = choices !== null && choices.unreadable.includes(value);
   return (
     <div
       // A landing waits for the row that holds the project's own value.

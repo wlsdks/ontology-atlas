@@ -2,13 +2,14 @@ import { useTranslations } from 'use-intl';
 
 import type { AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+import { homeShort } from '@/shared/lib/work-status/home-short';
 
 import type { Refusal } from '../../model/work/work-desk';
 
 const PLACE_KEY = { notGranted: 'notGranted', folderUnfinished: 'unfinished', folderUnknown: 'unknown', folderReplaced: 'replaced' } as const;
 
 /** What the page of a folder that is not in its place says already. */
-const SAID_OF_PLACE: ReadonlySet<Refusal['is']> = new Set(['notGranted', 'notItsCheckout', 'folderUnfinished', 'folderUnknown', 'folderReplaced', 'folderMoved', 'folderGone']);
+const SAID_OF_PLACE: ReadonlySet<Refusal['is']> = new Set(['notGranted', 'notItsCheckout', 'folderUnfinished', 'folderUnknown', 'folderReplaced', 'folderMoved', 'folderGone', 'noRepository']);
 export const isAboutPlace = ({ is }: Refusal): boolean => SAID_OF_PLACE.has(is);
 
 /** Why the account of Claude Code let nothing start. What it has no words for is a check that did not succeed. */
@@ -90,7 +91,8 @@ export function useRefusalWords(): (why: Refusal) => string {
       case 'folderReplaced':
         return t(`place.${PLACE_KEY[why.is]}`);
       case 'folderMoved':
-        return t('place.moved');
+        return t('fail.folderMoved', { folder: homeShort(why.to) });
+      case 'noRepository':
       case 'noCommit':
       case 'nameInvalid':
       case 'alreadyStarting':

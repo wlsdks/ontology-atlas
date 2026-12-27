@@ -673,6 +673,8 @@
     },
     "leftBefore": "An earlier try to start this could not be cleared away. What is left is below.",
     "fail": {
+      "noRepository": "The repository of this task was not found. It may have been moved, or its disk is not connected. Once it is back at its place, you can go on.",
+      "folderMoved": "The folder of this task is at {folder} now. Move it back to its first place to go on.",
       "noCommit": "This repository has no commit yet. Make the first one, then start.",
       "folder": "The folder could not be made, and nothing was left behind. Git's reason is below.",
       "leftover": "The work did not start, and part of it could not be cleared away. What is left is below.",

@@ -113,6 +113,7 @@
     "unreadable": "The file with these settings cannot be read, so Atlas uses its defaults. The file is left as it is.",
     "showFile": "Show the file",
     "startOverWhat": "This puts the new-task settings of every project back to the defaults. The current file is kept in the same folder for 30 days.",
+    "notStartedOver": "The settings could not be reset, and the file is as it was. Try again in a moment.",
     "startOver": "Reset all projects",
     "namedUnreadable": "The kept {setting} cannot be read, so the default is used.",
     "valueUnreadable": "The kept value cannot be read, so the default is used."

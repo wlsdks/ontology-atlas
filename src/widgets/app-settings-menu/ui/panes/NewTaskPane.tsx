@@ -48,7 +48,7 @@ export function NewTaskFileNote() {
         <Button variant="outline" size="xs" onClick={() => void showNewTaskSettingsFile()}>{t('showFile')}</Button>
         {isDamaged ? <Button variant="outline" size="xs" data-testid="new-task-start-over" onClick={() => void startOver()}>{t('startOver')}</Button> : null}
       </div>
-      {isRefused ? <p role="alert" className="pl-5.5">{t('notSaved')}</p> : null}
+      {isRefused ? <p role="alert" className="pl-5.5">{t('notStartedOver')}</p> : null}
     </div>
   );
 }
