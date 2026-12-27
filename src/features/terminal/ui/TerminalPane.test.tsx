@@ -5,6 +5,7 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SECOND_TAP_MS } from '@/shared/lib/keyboard/stray-key';
+import { terminalCopyOnSelect, terminalFont, terminalTextSize, terminalTheme } from '@/shared/lib/preferences/terminal-preferences';
 import { afterPaint } from '@/shared/lib/scheduling/after-paint';
 
 import messages from '../../../../messages/en/terminal.json';
@@ -17,15 +18,22 @@ vi.mock('../screen/graphics-card', () => ({ drawOnGraphicsCard: () => ({ dispose
 import { scriptedLink } from '../model/scripted-link.fixture';
 import { openTerminal, type OpenTerminal } from '../model/open-terminal';
 import { TerminalPane } from './TerminalPane';
-import type { TerminalLook } from '../screen/look';
+import { keptLook, type TerminalLook } from '../screen/look';
 import { LIGHT } from '../screen/light-theme.fixture';
 
 /** A dark theme that is not the page's own. */
 const DARK: TerminalLook['theme'] = { name: 'test dark', colours: { ...LIGHT.colours, ground: '#24272b', foreground: '#dee2e7' } };
 
+const PLAIN: TerminalLook = { theme: DARK, fontFamily: 'Menlo', fontSize: 13, lineSpacing: 'normal', cursor: 'block', cursorBlinks: false, scrollback: 5000 };
+
 const CELL = { width: 8, height: 16 };
 let program: ReturnType<typeof scriptedLink>;
 let terminal: OpenTerminal;
+/** The look of every terminal opened here: the person's own until a test gives another. */
+let given: TerminalLook | null = null;
+const lookListeners = new Set<() => void>();
+const looks = { read: () => given ?? keptLook.read(), subscribe: (listener: () => void) => (lookListeners.add(listener), () => void lookListeners.delete(listener)) };
+const give = (look: TerminalLook) => act(() => { given = look; lookListeners.forEach((listener) => listener()); });
 const onLeave = vi.fn();
 const runsOn = (platform: 'MacIntel' | 'Linux x86_64') => vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
 
@@ -84,7 +92,8 @@ beforeEach(() => {
   invoke.mockClear();
   onLeave.mockClear();
   program = scriptedLink();
-  terminal = openTerminal(program.link);
+  given = null;
+  terminal = openTerminal(program.link, looks);
 });
 
 afterEach(() => {
@@ -139,21 +148,25 @@ describe('a keyboard that comes to the terminal by itself', () => {
 });
 
 describe('a change of look while a program runs', () => {
-  const before: TerminalLook = { theme: DARK, fontFamily: 'Menlo', fontSize: 13 };
+  const before = PLAIN;
   const rowHeight = () => parseFloat((document.querySelector('.xterm-rows > div') as HTMLElement).style.height);
 
   it.each<[string, Partial<TerminalLook>, 'same grid' | 'new grid']>([
     ['theme', { theme: LIGHT }, 'same grid'],
     ['font', { fontFamily: 'Monaco' }, 'same grid'],
     ['size', { fontSize: 18 }, 'new grid'],
+    ['line spacing', { lineSpacing: 'wide' }, 'new grid'],
+    ['cursor', { cursor: 'bar', cursorBlinks: true }, 'same grid'],
+    ['longer scrollback', { scrollback: 20_000 }, 'same grid'],
   ])('keeps the screen, the scroll place and a half-typed syllable through a new %s', async (_what, change, grid) => {
-    const { rerender, container } = render(pane({ look: before }));
+    give(before);
+    const { container } = render(pane());
     const target = await field();
     const place = terminal.library.element!.parentElement!;
     Object.assign(place.style, { width: '900px', height: '600px' });
     const lines = Array.from({ length: 300 }, (_, line) => `line ${line} ${'word '.repeat(30)}`);
     await said(lines.join('\r\n'));
-    act(() => rerender(pane({ look: { ...before } })));
+    give({ ...before });
     input(target, 'insertText', '하');
     terminal.library.scrollLines(-100);
     const topLine = () => {
@@ -165,11 +178,11 @@ describe('a change of look while a program runs', () => {
     const [top, sizes] = [topLine(), program.heard.sizes.length];
 
     const after = { ...before, ...change };
-    act(() => rerender(pane({ look: after })));
+    give(after);
     await waitFor(() => expect(terminal.library.options.fontFamily).toContain(after.fontFamily));
 
     const { options } = terminal.library;
-    expect(options).toMatchObject({ fontSize: after.fontSize, cursorBlink: false });
+    expect(options).toMatchObject({ fontSize: after.fontSize, cursorStyle: after.cursor, cursorBlink: after.cursorBlinks, scrollback: after.scrollback });
     expect(options.theme?.background).toBe(after.theme.colours.ground);
     expect(place.style.getPropertyValue('--terminal-ground')).toBe(after.theme.colours.ground);
     expect((container.firstElementChild as HTMLElement).style.backgroundColor).toBe(rgb(after.theme.colours.ground));
@@ -181,15 +194,29 @@ describe('a change of look while a program runs', () => {
     await typed('하x');
   });
 
+  it('keeps every line it holds when fewer are asked for, and gives the next terminal the fewer', async () => {
+    give(before);
+    render(pane());
+    await field();
+    await said('line\r\n'.repeat(3000));
+    const held = terminal.library.buffer.active.length;
+    give({ ...before, scrollback: 1000 });
+    expect(terminal.library.buffer.active.length).toBe(held);
+    const next = openTerminal(scriptedLink().link, looks);
+    expect(next.library.options.scrollback).toBe(1000);
+    next.close();
+  });
+
   it('scrolls on from its place after rows of a new height that are as many as before', async () => {
-    const { rerender } = render(pane({ look: before }));
+    give(before);
+    render(pane());
     await field();
     Object.assign(terminal.library.element!.parentElement!.style, { width: '900px', height: '180px' });
-    act(() => rerender(pane({ look: { ...before } })));
+    give({ ...before });
     await said('line\r\n'.repeat(300));
     terminal.library.scrollToLine(200);
     await new Promise<void>(afterPaint);
-    act(() => rerender(pane({ look: { ...before, fontSize: 14 } })));
+    give({ ...before, fontSize: 14 });
     await new Promise<void>(afterPaint);
     terminal.library.scrollLines(-3);
     expect(terminal.library.buffer.active.viewportY).toBe(197);
@@ -202,7 +229,8 @@ describe('a change of look while a program runs', () => {
       return queries.at(-1);
     });
     vi.stubGlobal('devicePixelRatio', 1);
-    render(pane({ look: { ...before, fontSize: 12 } }));
+    give({ ...before, fontSize: 12 });
+    render(pane());
     await field();
     await waitFor(() => expect(rowHeight()).toBe(15));
     vi.stubGlobal('devicePixelRatio', 2);
@@ -212,12 +240,105 @@ describe('a change of look while a program runs', () => {
   });
 
   it('takes Command with plus from the size it was given, and Command with zero back to it', async () => {
-    render(pane({ look: { ...before, fontSize: 16 } }));
+    give({ ...before, fontSize: 16 });
+    render(pane());
     const target = await field();
     key(target, { key: '=', code: 'Equal', metaKey: true, keyCode: 187 });
     expect(terminal.library.options.fontSize).toBe(17);
     key(target, { key: '0', code: 'Digit0', metaKey: true, keyCode: 48 });
     expect(terminal.library.options.fontSize).toBe(16);
+  });
+});
+
+describe('the look a person keeps', () => {
+  afterEach(() => localStorage.clear());
+  const options = (of: OpenTerminal) => of.library.options;
+
+  it('reaches every open terminal at once, one that no pane shows too, and sends its program nothing', async () => {
+    const [unseen, unopened] = [scriptedLink(), scriptedLink()];
+    const others = [openTerminal(unseen.link), openTerminal(unopened.link)];
+    const hidden = render(<IntlProvider locale="en" messages={{ terminal: messages }}><TerminalPane terminal={others[0]!} name="Another" onLeave={onLeave} /></IntlProvider>);
+    await screen.findByRole('textbox', { name: 'Another' });
+    hidden.unmount();
+    others[0]!.setTextSize(20);
+    act(() => {
+      terminalTheme.write('pine');
+      terminalFont.write('jetbrains-mono');
+      terminalTextSize.write(17);
+    });
+    for (const other of others) {
+      await waitFor(() => expect(options(other).fontFamily).toMatch(/^"JetBrains Mono Variable"/));
+      expect(options(other)).toMatchObject({ fontSize: 17, theme: { background: '#131f1c' } });
+      other.close();
+    }
+    expect([unseen.heard.typed, unopened.heard.typed]).toEqual(['', '']);
+  });
+
+  it('takes the default for one damaged value and holds the others', () => {
+    localStorage.setItem('ontology-atlas:terminal-theme:v1', 'plum');
+    localStorage.setItem('ontology-atlas:terminal-text-size:v1', '14.5');
+    expect(keptLook.read()).toMatchObject({ fontSize: 14, theme: { name: 'plum' } });
+  });
+
+  it('leaves the other terminals as they are at Command with plus, and tells of that key alone', async () => {
+    const other = openTerminal(scriptedLink().link);
+    const [resized, keyed] = [vi.fn(), vi.fn()];
+    terminal.onResizedText(resized);
+    terminal.onKeyTyped(keyed);
+    render(pane());
+    const target = await field();
+    key(target, { key: 'Meta', code: 'MetaLeft', metaKey: true, keyCode: 91 });
+    key(target, { key: '=', code: 'Equal', metaKey: true, keyCode: 187 });
+    expect(terminal.textSize()).toBe(15);
+    expect(other.textSize()).toBe(14);
+    expect(resized).toHaveBeenCalledOnce();
+    expect(keyed).not.toHaveBeenCalled();
+    key(target, { key: 'ㅎ', code: 'KeyG', keyCode: 229 });
+    expect(keyed).toHaveBeenCalledOnce();
+    other.close();
+  });
+});
+
+describe('copy on select', () => {
+  const writeText = vi.fn(async () => undefined);
+  beforeEach(() => {
+    writeText.mockClear();
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'clipboard');
+    localStorage.clear();
+  });
+
+  /** A drag of the mouse over the letters; the library gets its selection in between, as jsdom has no places. */
+  function drag(select: () => void) {
+    const letters = terminal.library.element!.querySelector('.xterm-screen')!;
+    fireEvent.mouseDown(letters, { button: 0 });
+    select();
+    fireEvent.mouseUp(document.body);
+  }
+
+  it('leaves the clipboard as it was while it is off, and takes what the mouse selected while it is on', async () => {
+    render(pane());
+    await field();
+    await said('one two');
+    drag(() => terminal.library.select(0, 0, 3));
+    expect(writeText).not.toHaveBeenCalled();
+    act(() => terminalCopyOnSelect.write(true));
+    drag(() => terminal.library.select(4, 0, 3));
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('two');
+  });
+
+  it('clears the clipboard with no empty selection, and copies no word that is only being looked for', async () => {
+    act(() => terminalCopyOnSelect.write(true));
+    render(pane());
+    await field();
+    await said('one two');
+    drag(() => terminal.library.clearSelection());
+    drag(() => terminal.library.select(0, 5, 300));
+    terminal.library.select(0, 0, 3);
+    fireEvent.mouseUp(document.body);
+    expect(writeText).not.toHaveBeenCalled();
   });
 });
 
@@ -446,11 +567,12 @@ describe('the clipboard', () => {
 
 describe('what a program asks', () => {
   it("answers with the theme's ground, by which Claude Code picks its light or dark look", async () => {
-    const { rerender } = render(pane({ look: { theme: DARK, fontFamily: 'Menlo', fontSize: 13 } }));
+    give(PLAIN);
+    render(pane());
     await field();
     await said('\x1b]11;?\x1b\\');
     await typed('\x1b]11;rgb:2424/2727/2b2b\x1b\\');
-    rerender(pane({ look: { theme: LIGHT, fontFamily: 'Menlo', fontSize: 13 } }));
+    give({ ...PLAIN, theme: LIGHT });
     await said('\x1b]11;?\x1b\\');
     await typed('\x1b]11;rgb:2424/2727/2b2b\x1b\\\x1b]11;rgb:f7f7/f5f5/f0f0\x1b\\');
   });

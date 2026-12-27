@@ -8,6 +8,10 @@ mod agent_words;
 mod app_list;
 mod asks;
 mod at_work;
+#[cfg_attr(
+    all(unix, not(any(target_os = "macos", test))),
+    expect(dead_code, reason = "the helper starts on macOS alone")
+)]
 mod atlas_hand;
 mod board;
 mod calls;

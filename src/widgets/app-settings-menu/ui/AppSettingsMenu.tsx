@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { answerEscapeInLayer } from '@/shared/lib/overlays/escape-layers';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
@@ -23,8 +23,9 @@ import {
   type SettingsSearchItem,
 } from '../model/settings-search';
 import { AgentActivitySettings } from './agent-setup/AgentActivitySettings';
+import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
 import { settingRowFocusTarget } from '@/shared/ui/settings/setting-change';
-import { FeatureSettings, SETTINGS_ARRIVING_ATTRIBUTE } from './FeatureSettings';
+import { Arriving, FeatureSettings, SETTINGS_ARRIVING_ATTRIBUTE } from './FeatureSettings';
 import { AboutPane } from './panes/AboutPane';
 import { AgentsPane } from './panes/AgentsPane';
 import { LibraryPane } from './panes/LibraryPane';
@@ -50,6 +51,9 @@ import { readStoredJson, removeStoredText, writeStoredJson } from '@/shared/lib/
 import type { SettingId, SettingsSectionId } from '@/shared/lib/settings/settings-entry';
 import { startsTasks } from '@/shared/lib/started-work/starts-tasks';
 import { resetChangedSettings, useChangedSettingIds } from '@/shared/lib/settings/setting-preference';
+
+/** It draws a terminal, whose library no other pane needs. */
+const TerminalSettingsPane = lazy(() => import('./panes/TerminalSettingsPane'));
 
 type SettingsTriggerVariant = 'header-pill' | 'rail-tile' | 'chrome-tile';
 
@@ -134,6 +138,8 @@ export function AppSettingsMenu({
   const [animateSection, setAnimateSection] = useState(false);
   const [query, setQuery] = useState('');
   const [changedOnly, setChangedOnly] = useState(false);
+  /** The row a press led to, for a pane that has to unfold it; another pane or closing forgets it. */
+  const [landsOn, setLandsOn] = useState<SettingId | null>(null);
   const isControlled = openProp !== undefined;
   const open = isControlled ? openProp : internalOpen;
   const setOpen = useCallback(
@@ -144,6 +150,7 @@ export function AppSettingsMenu({
         setAnimateSection(false);
         setQuery('');
         setChangedOnly(false);
+        setLandsOn(null);
       }
       if (isControlled) onOpenChange?.(next);
       else setInternalOpen(next);
@@ -232,6 +239,7 @@ export function AppSettingsMenu({
       setQuery('');
       setChangedOnly(false);
       setSection(entry.section);
+      setLandsOn(entry.id);
       landAgain();
       if (!open) setOpen(true);
       return true;
@@ -278,6 +286,7 @@ export function AppSettingsMenu({
   const showSection = (next: SettingsSectionId) => {
     setQuery('');
     setChangedOnly(false);
+    setLandsOn(null);
     if (next === section) return;
     setAnimateSection(true);
     setSection(next);
@@ -293,6 +302,7 @@ export function AppSettingsMenu({
     pendingSettingRef.current = item.id;
     landAgain();
     showSection(item.section);
+    setLandsOn(item.id);
   };
 
   const resetListedChanges = () => {
@@ -444,7 +454,8 @@ export function AppSettingsMenu({
                     ref={paneRef}
                     key={listing ? 'search' : section}
                     className={cn(
-                      'grid min-h-0 min-w-0 flex-1 content-start gap-6 overflow-y-auto p-4 pt-6 pr-14 pb-8 pl-8',
+                      'min-h-0 min-w-0 flex-1',
+                      section === 'terminal' && !listing ? 'flex overflow-hidden' : 'grid content-start gap-6 overflow-y-auto p-4 pt-6 pr-14 pb-8 pl-8',
                       animateSection && 'settings-section-in',
                       section === 'newTask' && !listing && 'max-[1100px]:pr-12 max-[1100px]:pl-6',
                     )}
@@ -476,6 +487,8 @@ export function AppSettingsMenu({
                         onOpen={openResult}
                         onPoint={cursor.point}
                       />
+                    ) : section === 'terminal' ? (
+                      <SilentSuspense waiting={<Arriving onArrive={landAgain} />}><TerminalSettingsPane landsOn={landsOn} head={<SettingsPaneHead testId="app-settings-pane-head" title={t('section.terminal')} description={t('sectionPurpose.terminal')} />} /></SilentSuspense>
                     ) : (
                       <>
                         <SettingsPaneHead

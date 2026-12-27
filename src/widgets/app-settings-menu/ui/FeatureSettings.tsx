@@ -11,8 +11,8 @@ import { SettingsGroup, SettingsRow } from '@/shared/ui/settings/settings-rows';
 
 export const SETTINGS_ARRIVING_ATTRIBUTE = 'data-settings-arriving';
 
-/** Stands in for a group that still loads; it leaves once the group's rows are drawn. */
-function Arriving({ onArrive }: { onArrive: () => void }) {
+/** Stands in for rows that still load; it leaves once they are drawn. */
+export function Arriving({ onArrive }: { onArrive: () => void }) {
   useEffect(() => onArrive, [onArrive]);
   return <span hidden {...{ [SETTINGS_ARRIVING_ATTRIBUTE]: '' }} />;
 }

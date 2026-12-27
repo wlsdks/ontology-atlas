@@ -1,11 +1,12 @@
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { Terminal, type IDisposable } from '@xterm/xterm';
 
+import { TERMINAL_TEXT_SIZES, terminalCopyOnSelect } from '@/shared/lib/preferences/terminal-preferences';
 import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
 import { createStrayKey, type KeyboardMove } from '@/shared/lib/keyboard/stray-key';
 import type { TerminalLink } from '@/shared/lib/terminal-host/terminal-link';
 
-import { attachClipboard } from '../input/clipboard';
+import { attachClipboard, attachCopyOnSelect } from '../input/clipboard';
 import { attachFocusClick } from '../input/attach-focus-click';
 import { attachTerminalKeys } from '../input/attach-terminal-keys';
 import { attachStrayKey } from '../input/attach-stray-key';
@@ -16,12 +17,11 @@ import { fitter, watchPixelDensity } from '../screen/fit';
 import { terminalFontsReady } from '../screen/fonts';
 import { joinFlags } from '../screen/flags';
 import { drawOnGraphicsCard } from '../screen/graphics-card';
-import { defaultLook, libraryOptions, TEXT_SIZES, type TerminalLook } from '../screen/look';
+import { keptLook, libraryOptions, type LookSource, type TerminalLook } from '../screen/look';
 import { markScrolledBack } from '../screen/scrolled-back';
 import { onMovedAlone } from './moved-alone';
 import { typedInOrder } from './typed-in-order';
 
-const HISTORY_LINES = 5000;
 const SIZE_BEFORE_SHOWN = { cols: 100, rows: 30 };
 const HIDE_CURSOR = '\x1b[?25l';
 
@@ -68,8 +68,17 @@ export interface OpenTerminal {
   onMovedAlone(rows: () => number, listener: () => void): () => void;
   /** Types `text` as a paste, after what is still being written. */
   type(text: string): void;
-  /** Changes how it looks, live: the program, the screen, the scroll place and a half-typed syllable stay. */
-  setLook(look: TerminalLook): void;
+  /** How it looks. A change is live: the program, the screen, the scroll place and a half-typed syllable stay. */
+  readonly look: () => TerminalLook;
+  readonly onLook: (listener: () => void) => () => void;
+  /** Its own text size, which Command with plus and minus move away from the look's. */
+  textSize(): number;
+  /** Gives this terminal alone another size, until the look's own changes. */
+  setTextSize(size: number): void;
+  /** Hears when the person changed this terminal's size with a key; the answer stops it. */
+  onResizedText(listener: () => void): () => void;
+  /** Hears of each key typed for the program, and of none that is held for the app; the answer stops it. */
+  onKeyTyped(listener: () => void): () => void;
   /** Gives the current match the selection's place in the colours, for as long as a word is looked for. */
   setFinding(on: boolean): void;
   setReaderMode(on: boolean): void;
@@ -91,7 +100,7 @@ function newLibraryTerminal(look: TerminalLook): Terminal {
   const terminal = new Terminal({
     allowProposedApi: true,
     ...SIZE_BEFORE_SHOWN,
-    scrollback: HISTORY_LINES,
+    scrollback: look.scrollback,
     ...libraryOptions(look, look.fontSize, false),
     overviewRuler: { width: 8 },
     // A program that picks its own dark grey stays readable on our ground.
@@ -103,9 +112,26 @@ function newLibraryTerminal(look: TerminalLook): Terminal {
   return terminal;
 }
 
-/** Opens the page's side of a program's terminal. The pane that shows it gives it its look. */
-export function openTerminal(link: TerminalLink): OpenTerminal {
-  let look = defaultLook();
+const MODIFIERS = new Set(['Meta', 'Control', 'Shift', 'Alt', 'CapsLock']);
+
+/** Listeners of one happening. */
+function listeners() {
+  const all = new Set<() => void>();
+  return {
+    tell: () => all.forEach((listener) => listener()),
+    add(listener: () => void) {
+      all.add(listener);
+      return () => void all.delete(listener);
+    },
+    clear: () => all.clear(),
+  };
+}
+
+/** Opens the page's side of a program's terminal, which follows the look of `looks` whether or not a pane shows it. */
+export function openTerminal(link: TerminalLink, looks: LookSource = keptLook): OpenTerminal {
+  let look = looks.read();
+  /** The letters it is drawn with: a new look's are read first, because the library measures them once. */
+  let fontFamily = look.fontFamily;
   let fontSize = look.fontSize;
   let isFinding = false;
   const terminal = newLibraryTerminal(look);
@@ -117,6 +143,11 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
   holder.addEventListener('keydown', (event) => {
     if (!isForTheApp(event)) event.stopPropagation();
   });
+  const [lookChange, textResize, keyTyped] = [listeners(), listeners(), listeners()];
+  // In the capture phase, before the rules that take a key for themselves.
+  holder.addEventListener('keydown', (event) => {
+    if (!isForTheApp(event) && !MODIFIERS.has(event.key)) keyTyped.tell();
+  }, true);
 
   let status: TerminalStatus = { hasEnded: false, problem: null };
   const statusListeners = new Set<() => void>();
@@ -172,7 +203,9 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
   }
 
   function dress() {
-    terminal.options = libraryOptions(look, fontSize, isFinding);
+    // Fewer lines would cut what this terminal already holds, so it only ever keeps more.
+    const scrollback = Math.max(look.scrollback, terminal.options.scrollback ?? 0);
+    terminal.options = { ...libraryOptions({ ...look, fontFamily }, fontSize, isFinding), scrollback };
     holder.style.setProperty('--terminal-ground', look.theme.colours.ground);
     holder.style.setProperty('--terminal-foreground', look.theme.colours.foreground);
   }
@@ -183,19 +216,28 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
     typedText?.redraw();
   }
 
-  async function setLook(next: TerminalLook) {
-    const isNewFont = next.fontFamily !== look.fontFamily;
+  async function takeLook() {
+    const next = looks.read();
+    if (next === look) return;
     if (next.fontSize !== look.fontSize) fontSize = next.fontSize;
     look = next;
-    // Letters are measured and kept once, so a new font is read first.
-    if (isNewFont) await terminalFontsReady(next.fontFamily);
-    if (look === next && !isClosed) applyLook();
+    lookChange.tell();
+    if (next.fontFamily !== fontFamily) await terminalFontsReady(next.fontFamily);
+    if (look !== next || isClosed) return;
+    fontFamily = next.fontFamily;
+    applyLook();
+  }
+  const stopLooks = looks.subscribe(() => void takeLook());
+
+  function setTextSize(size: number) {
+    fontSize = size;
+    applyLook();
   }
 
   function resizeText(size: 'bigger' | 'smaller' | 'usual-size') {
-    if (size === 'usual-size') fontSize = look.fontSize;
-    else fontSize = Math.min(TEXT_SIZES.largest, Math.max(TEXT_SIZES.smallest, fontSize + (size === 'bigger' ? 1 : -1)));
-    applyLook();
+    const { smallest, largest } = TERMINAL_TEXT_SIZES;
+    setTextSize(size === 'usual-size' ? look.fontSize : Math.min(largest, Math.max(smallest, fontSize + (size === 'bigger' ? 1 : -1))));
+    textResize.tell();
   }
 
   function nameTextField() {
@@ -214,6 +256,7 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
       text,
       attachTerminalKeys(terminal, { readsModifiers: shiftEnter.readsModifiers, find: () => handlers?.find(), leave: () => handlers?.leave(), resizeText }),
       attachClipboard(terminal, text.finish),
+      attachCopyOnSelect(terminal, terminalCopyOnSelect.read),
       attachFocusClick(terminal),
       attachLinks(terminal),
       joinFlags(terminal),
@@ -272,7 +315,7 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
     host.append(holder);
     let isHere = true;
     let stopDrawing: (() => void) | null = null;
-    terminalFontsReady(look.fontFamily)
+    terminalFontsReady(fontFamily)
       .then(() => {
         if (isHere) stopDrawing = draw();
       })
@@ -317,9 +360,12 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
       typedText?.finish();
       terminal.paste(text);
     },
-    setLook(next) {
-      if (next !== look) void setLook(next);
-    },
+    look: () => look,
+    onLook: lookChange.add,
+    textSize: () => fontSize,
+    setTextSize,
+    onResizedText: textResize.add,
+    onKeyTyped: keyTyped.add,
     setFinding(on) {
       isFinding = on;
       applyLook();
@@ -335,11 +381,13 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
       if (isClosed) return;
       isClosed = true;
       stopListening();
+      stopLooks();
       takeOut?.();
       for (const part of [typed, resized, drawn, shiftEnter, ...rules]) part.dispose();
       statusListeners.clear();
       gridListeners.clear();
       enterListeners.clear();
+      for (const each of [lookChange, textResize, keyTyped]) each.clear();
       terminal.dispose();
     },
   };

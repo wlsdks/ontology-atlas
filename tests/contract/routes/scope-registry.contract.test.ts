@@ -206,6 +206,14 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "ontology-atlas:agent-chat-intent:pending", kind: "storage", scope: "global", note: "session: runner id handed from the agent destination to the map chat dock" },
   { key: "ontology-atlas:work-status:seen-finishes", kind: "storage", scope: "global", note: "session: the ends of agents already looked at, kept through a page reload" },
   { key: "ontology-atlas:work-status:session-numbers", kind: "storage", scope: "global", note: "session: the number of each agent session, kept through a page reload" },
+  { key: "ontology-atlas:terminal-theme:v1", kind: "storage", scope: "global", note: "the colours of every terminal on this computer" },
+  { key: "ontology-atlas:terminal-font:v1", kind: "storage", scope: "global", note: "the letters of every terminal on this computer" },
+  { key: "ontology-atlas:terminal-text-size:v1", kind: "storage", scope: "global", note: "the text size of every terminal on this computer" },
+  { key: "ontology-atlas:terminal-copy-on-select:v1", kind: "storage", scope: "global", note: "whether selecting in a terminal copies" },
+  { key: "ontology-atlas:terminal-line-spacing:v1", kind: "storage", scope: "global", note: "how far apart the lines of every terminal stand" },
+  { key: "ontology-atlas:terminal-cursor:v1", kind: "storage", scope: "global", note: "the cursor's shape in every terminal" },
+  { key: "ontology-atlas:terminal-cursor-blinks:v1", kind: "storage", scope: "global", note: "whether the cursor of every terminal blinks" },
+  { key: "ontology-atlas:terminal-scrollback:v1", kind: "storage", scope: "global", note: "how many lines a terminal keeps above its screen" },
   { key: "ontology-atlas:work-report:v1", kind: "storage", scope: "global", note: "whether a new task is asked to report what it left out and did not check" },
 
   // Per-vault content — protected by an exact scope

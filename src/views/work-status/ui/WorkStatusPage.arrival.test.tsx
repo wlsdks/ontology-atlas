@@ -68,7 +68,7 @@ vi.mock('./work/desk', async () => {
   const { createWorkDesk } = await import('../model/work/work-desk');
   const { scriptedStartedWork } = await import('@/shared/lib/started-work/started-work.fixture');
   const link = scriptedStartedWork({ list: async () => ({ is: 'done', value: TASKS }), lost: async () => ({ is: 'done', value: [] }) });
-  return { workDesk: createWorkDesk({ link, open: () => ({ library: { cols: 1, rows: 1 }, focus: vi.fn(), close: vi.fn(), onEnter: vi.fn(), status: () => ({ hasEnded: false }), onStatus: vi.fn() }), end: async () => undefined, runsProgram: async () => null, asksReport: () => false, now: () => 0, newId: () => 'box' }) };
+  return { workDesk: createWorkDesk({ link, open: () => ({ library: { cols: 1, rows: 1 }, focus: vi.fn(), close: vi.fn(), onEnter: vi.fn(), onResizedText: () => () => undefined, onKeyTyped: () => () => undefined, status: () => ({ hasEnded: false }), onStatus: vi.fn() }), end: async () => undefined, runsProgram: async () => null, asksReport: () => false, now: () => 0, newId: () => 'box' }) };
 });
 
 const { WorkStatusPage } = await import('./WorkStatusPage');
