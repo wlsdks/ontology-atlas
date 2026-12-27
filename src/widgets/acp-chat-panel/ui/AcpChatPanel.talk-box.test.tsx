@@ -6,7 +6,7 @@ import { box, inTalk, newClaude, openPanel, PANEL, press, resetPanel, say, stand
 import type { ListedTalk } from '@/shared/contract/task-asks';
 import { createChatDraftStore } from '@/shared/lib/agent-chat/chat-drafts';
 import { EMPTY_BOX } from '@/shared/lib/agent-chat/message-box';
-import { did, saidOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
+import { did, lineOf, saidOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 import { endingLosesWords } from '@/shared/lib/navigation/unsaved-text';
 
 import { keptPanels } from '../model/kept-panels';
@@ -41,6 +41,28 @@ describe('while the panel starts', () => {
     expect(within(screen.getByTestId('acp-starting-suggestions')).queryAllByRole('button')).toEqual([]);
     expect(screen.queryByTestId('acp-chat-suggestion-check')).toBeNull();
     expect(box().placeholder).toContain('Checkout');
+  });
+
+  it.each([['is there', true], ['is none', false]])('says that it connects only where no talk of before is on its way: one %s', async (_which, isThere) => {
+    const claude = newClaude();
+    if (isThere) claude.talk.keep('c-1', { stands: 'ended', turns: [turnOf('turn-1', { ended: { kind: 'whole' } })], lines: [lineOf('w1', saidOf('A day.'), 'turn-1')] });
+    else claude.talk.keep('c-other', { stands: 'works' }, { program: 'codex', terminal: 'terminal-of-codex' });
+    let goesOn = () => {};
+    const waits = new Promise<void>((resolve) => { goesOn = resolve; });
+    claude.talk.next.show = waits;
+    const ends = claude.wire.end;
+    claude.wire.end = async (terminal) => { await waits; return ends(terminal); };
+    const isSaid = () => screen.queryByTestId('acp-starting') !== null;
+    const view = render(<AcpChatPanel {...PANEL} resumeLatest sessionEnabled={false} />);
+    await act(async () => {});
+    expect(isSaid(), 'before the panel stands').toBe(false);
+    view.rerender(<AcpChatPanel {...PANEL} resumeLatest />);
+    if (isThere) await waitFor(() => expect(claude.talk.did.shown).toEqual(['c-1']));
+    else await waitFor(() => expect(isSaid()).toBe(true));
+    expect(isSaid()).toBe(!isThere);
+    await act(async () => goesOn());
+    await stands('ready');
+    expect(isSaid()).toBe(false);
   });
 
   it('holds the last request pressed, in sight, and sends it once', async () => {

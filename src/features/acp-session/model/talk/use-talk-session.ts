@@ -133,6 +133,7 @@ export function useTalkSession({
   const [terminal, setTerminal] = useState<string | null>(null);
   const [isRejoining, setIsRejoining] = useState(false);
   const [handGiven, setHandGiven] = useState<{ session: string | null; hand: HandOfTalk } | null>(null);
+  const [beginsBlank, setBeginsBlank] = useState(false);
   const [talkView, setTalkView] = useState<TalkView | null>(null);
   const [turnMessage, setTurnMessage] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<SessionTalk['waiting']>([]);
@@ -907,6 +908,7 @@ export function useTalkSession({
       const row = wished === null || openTalks.isOpen(wished) ? undefined : here.talks.find(({ id }) => id === wished);
       const unseen = unseenOf(all, row?.id ?? null, openTalks.isOpen);
       setIsRejoining(row?.runs ?? false);
+      setBeginsBlank(row === undefined);
       const id = row?.id ?? crypto.randomUUID();
       openTalks.hold(id);
       sessionIdRef.current = id;
@@ -1000,6 +1002,7 @@ export function useTalkSession({
     setError(null);
     setRetriedError(null);
     nextRef.current = next;
+    setBeginsBlank(next === null);
     setSessionId(null);
   }, [setApprovedOntologyWriteTracked, setStatusTracked, stop, updateEvents]);
   const switchSession = useCallback(async (next: string | null, asked?: boolean) => {
@@ -1164,11 +1167,11 @@ export function useTalkSession({
     read: () => ({ talk: linkRef.current?.view() ?? null }),
   }), []);
   const talk = useMemo<SessionTalk>(() => ({
-    program, terminal, isRejoining, hand: handGiven !== null && handGiven.session === sessionId ? handGiven.hand : null,
+    program, terminal, isRejoining, beginsBlank, hand: handGiven !== null && handGiven.session === sessionId ? handGiven.hand : null,
     needs: terminal === null ? null : talkView === null ? (isLongUnheard ? 'unheard' : null) : needsTerminalOf(talkView, isLongUnheard) ?? (isTypedOnly && talkView.stands !== 'ended' ? 'typed' : null),
     view: talkView, turnMessage, waiting, heard, queue,
     shows: clearedInto ?? sessionId, goOnHereToo: () => void (isWantedHereTooRef.current = true),
-  }), [clearedInto, handGiven, heard, isLongUnheard, isRejoining, isTypedOnly, program, queue, sessionId, talkView, terminal, turnMessage, waiting]);
+  }), [beginsBlank, clearedInto, handGiven, heard, isLongUnheard, isRejoining, isTypedOnly, program, queue, sessionId, talkView, terminal, turnMessage, waiting]);
   const sessions = useMemo(() => summariesOf(past, vaultRoot ?? ''), [past, vaultRoot]);
   const shownChoices = useMemo(() => withCurrent(choices), [choices]);
 

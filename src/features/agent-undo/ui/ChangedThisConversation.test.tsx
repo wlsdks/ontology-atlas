@@ -309,16 +309,16 @@ describe('Changed this conversation', () => {
     ]);
   });
 
-  it('counts only the writes that still stand, and says so once every one is undone', async () => {
+  it('counts only the writes that still stand once Atlas was closed since, and calls them the conversation\'s and not the last answer\'s', async () => {
     const [first, second] = rename.groups.map((one) => ({ ...one, undone: true }));
     tauri.invoke.mockResolvedValueOnce({ ...rename, groups: [first!, rename.groups[1]!] });
     const { unmount } = show();
-    expect(await screen.findByTestId('agent-undo-saved-line')).toHaveTextContent('1 file saved');
+    expect(await screen.findByTestId('agent-undo-saved-line')).toHaveTextContent('1 file saved in this conversation');
     unmount();
 
     tauri.invoke.mockResolvedValueOnce({ ...rename, groups: [first!, second!] });
     show();
-    expect(await screen.findByTestId('agent-undo-saved-line')).toHaveTextContent(en.agentUndo.allUndone);
+    expect(await screen.findByTestId('agent-undo-saved-line')).toHaveTextContent(en.agentUndo.conversationAllUndone);
     expect(screen.getByTestId('agent-undo-reopen')).toHaveTextContent(en.agentUndo.showFiles);
     fireEvent.click(screen.getByTestId('agent-undo-reopen'));
     expect(screen.queryByTestId('agent-undo-all')).toBeNull();
@@ -399,7 +399,7 @@ describe('Changed this conversation', () => {
       expect(await screen.findByTestId('agent-undo-all')).toHaveTextContent(/^Undo 2$/);
     });
 
-    it.each([[true, en.agentUndo.allUndone, en.agentUndo.showFiles], [false, en.agentUndo.heading, en.agentUndo.reopen]])('stand alone in the folded line as what the agent wrote does, undone: %s', async (undone, line, button) => {
+    it.each([[true, en.agentUndo.conversationAllUndone, en.agentUndo.showFiles], [false, en.agentUndo.heading, en.agentUndo.reopen]])('stand alone in the folded line as what the agent wrote does, undone: %s', async (undone, line, button) => {
       tauri.invoke.mockResolvedValue(listing([], { cannotTell: [unsure({ undone })] }));
       show();
       if (!undone) fireEvent.click(await screen.findByTestId('agent-undo-fold'));

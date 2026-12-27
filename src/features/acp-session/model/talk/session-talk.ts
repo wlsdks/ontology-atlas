@@ -13,6 +13,8 @@ export interface SessionTalk {
   isRejoining: boolean;
   /** Whether its agent has the hand. `null` before this panel opened one for the conversation on screen. */
   hand: HandOfTalk | null;
+  /** Its start found no conversation to go on with, or the person asked for a new one: no rows are on their way. */
+  beginsBlank: boolean;
   needs: NeedsTerminal;
   view: Pick<TalkView, 'stands' | 'sending' | 'stopping'> | null;
   /** The message that began the last turn; its row already stands in the conversation. */

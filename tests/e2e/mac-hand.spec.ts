@@ -116,7 +116,7 @@ async function openChat(page: Page): Promise<void> {
   await openFolderFromFirstRun(page, "ko");
   await page.goto("/ko/library/?guides=off&e2e=1");
   await openWikiPlace(page);
-  await page.getByTestId("library-open-conversation").click();
+  await page.getByTestId("moru").click();
   await expect(chatOf(page)).toHaveAttribute("data-acp-status", "ready");
 }
 
@@ -326,13 +326,13 @@ test("the app at work stands on the rail of every screen, and a press opens its 
   await expect(atWork).toHaveAccessibleName("미리 알림에서 작업 중, 대화 열기");
 
   // Hidden on its own screen.
-  await page.getByTestId("library-open-conversation").click();
+  await page.keyboard.press("Meta+j");
   await expect(strip).not.toBeInViewport();
   await atWork.click();
   await expect(strip).toBeInViewport({ ratio: 1 });
 
   // Left hidden, and asked for from another screen.
-  await page.getByTestId("library-open-conversation").click();
+  await page.keyboard.press("Meta+j");
   await expect(strip).not.toBeInViewport();
   await page.getByTestId("app-nav-rail-item-agents").click();
   await expect(page.getByTestId("agents-page")).toBeVisible();
