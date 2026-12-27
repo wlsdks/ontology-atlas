@@ -11,6 +11,7 @@ use super::{
     told, turn,
 };
 use crate::Desk;
+use crate::marks::Mark;
 
 /// One act of the hand that can change something, for the app's crash tests.
 pub struct ToCrash {
@@ -38,7 +39,7 @@ pub fn to_crash(act: &str, folder: &Path) -> Option<ToCrash> {
     let mut asked_of_the_hand = None;
     match act {
         "hand_pick" | "hand_unpick" | "hand_ask_answer" => item.place = Some(flips.clone()),
-        "hand_turn_off" | "hand_turn_on" => {}
+        "hand_control_set" | "hand_turn_off" | "hand_turn_on" => {}
         "hand_stop" | "hand_permission_ask" => asked_of_the_hand = Some(flips.clone()),
         _ => return None,
     }
@@ -50,11 +51,10 @@ pub fn to_crash(act: &str, folder: &Path) -> Option<ToCrash> {
         as_asked(what)
     });
     let records = folder.join("hand");
-    let is_a_turn = matches!(act, "hand_turn_off" | "hand_turn_on");
-    let flips = if is_a_turn {
-        crate::marks::Mark::TurnedOff.place_in(&records)
-    } else {
-        flips
+    let flips = match act {
+        "hand_turn_off" | "hand_turn_on" => Mark::TurnedOff.place_in(&records),
+        "hand_control_set" => Mark::ControlHidden.place_in(&records),
+        _ => flips,
     };
     if act == "hand_turn_on" {
         std::fs::create_dir_all(&records).expect("the folder is made");
@@ -65,6 +65,7 @@ pub fn to_crash(act: &str, folder: &Path) -> Option<ToCrash> {
     let turn = turn(1, AskedBy::Person);
     let input = match act {
         "hand_pick" | "hand_unpick" => json!({ "id": NOTES }),
+        "hand_control_set" => json!({ "isShown": false }),
         "hand_permission_ask" | "hand_turn_off" | "hand_turn_on" => json!({}),
         "hand_stop" => {
             desk.turn_begins(&turn);

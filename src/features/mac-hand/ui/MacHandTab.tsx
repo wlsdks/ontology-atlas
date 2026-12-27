@@ -43,8 +43,10 @@ export function MacHandTab() {
         <p className={cn('mt-2', PAGE_LEDE)}>{t('lede')}</p>
         <p className={PAGE_LEDE}>{t('onlyClaude')}</p>
       </header>
-      <MacHandSwitch state={state} />
-      <MacHandOnScreen control={state.control} />
+      <div className="flex flex-col gap-2">
+        <MacHandSwitch state={state} />
+        <MacHandOnScreen control={state.control} />
+      </div>
       {trouble ? <p role="status" data-testid="mac-hand-trouble" className="break-keep text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">{t(`trouble.${trouble}`)}</p> : null}
       <PermissionNotice picks={picks} hand={hand} isListAddedTo={state.isListAddedTo} />
       <HandFailure sentence={hand.failure} />

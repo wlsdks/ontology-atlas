@@ -214,6 +214,8 @@ fn a_refusal_stands_until_the_person_writes_again() {
     let turn = desk.turn(1);
     desk.looks(&turn, "Mail");
     assert_eq!(desk.answers("refuse"), Ok(json!({ "send": false })));
+    // Nobody is said to work in an app that was just refused.
+    assert_eq!(desk.present()["atWork"], json!([]));
     assert_eq!(code(&desk.looks(&turn, "Mail")), "not_picked");
     desk.ends(&turn);
     let by_atlas = desk.turn_by(1, AskedBy::App);

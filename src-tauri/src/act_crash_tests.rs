@@ -57,6 +57,9 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("hand_ask_answer", |door| {
         hand_scene("hand_ask_answer", door)
     }),
+    ("hand_control_set", |door| {
+        hand_scene("hand_control_set", door)
+    }),
     ("hand_permission_ask", |door| {
         hand_scene("hand_permission_ask", door)
     }),

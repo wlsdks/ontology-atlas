@@ -6,6 +6,7 @@ use hand_rules::names::AppPicked;
 
 use crate::Desk;
 use crate::asks::Ask;
+use crate::conversation::Refused;
 use crate::desk::now_ms;
 use crate::state::AppName;
 
@@ -141,7 +142,13 @@ impl Desk {
             HandAnswer::Always => {}
         }
         let is_over = !talk.has_open_turn();
+        let refuses_app =
+            matches!(answer, HandAnswer::Refuse) && matches!(ask.refusal(), Refused::App);
         board.close_asks(|one| one.id == ask.id);
+        if refuses_app {
+            // No agent works there now, though its call has yet to hear of it.
+            board.drop_works(|work| work.is_of(ask.of, &ask.app.id) && work.run.is_none());
+        }
         board.waits_no_more(ask.of, |work| work.app.copy.id == ask.app.id);
         self.has_changed();
         Ok(GoesOn {
