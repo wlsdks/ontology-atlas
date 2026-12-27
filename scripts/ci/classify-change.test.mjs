@@ -187,6 +187,19 @@ test('an unmapped rendered dependency fails closed to the smoke suite', () => {
   assert.deepEqual(plan.lanes.e2e.unmappedPaths, [file]);
 });
 
+test("a change of Moru, a page's dock or its conversation runs the specs that open one, beside the smoke set", () => {
+  const specs = ['agents/moru-on-the-map', 'agents/permission-card-in-view', 'agents/permission-decision-paint', 'agents/chat-wiki-rows', 'library/compile/writing-list']
+    .map((name) => real(`tests/e2e/${name}.spec.ts`));
+  for (const file of [
+    'src/features/moru/ui/Moru.tsx', 'src/features/agent-undo/ui/ChangedThisConversation.tsx', 'src/app/talk/page-talk/screen-places.ts',
+    'src/shared/ui/agent-dock/chat-composer-card.ts', 'src/widgets/agent-talk-panel/ui/AgentDockFrame.tsx', 'src/views/library/ui/LibraryPage.tsx',
+    'src/views/library/ui/agent/LibraryAgentDock.tsx', 'tests/e2e/library-work-harness.ts', 'tests/e2e/agents/wiki-turn.ts',
+  ]) {
+    const { e2e } = buildImpactPlan({ files: [real(file)] }).lanes;
+    assert.deepEqual([e2e.mode, specs.filter((spec) => !e2e.specs.includes(spec))], ['smoke', []], file);
+  }
+});
+
 test('unmapped pure TypeScript runs its affected units and the merge smoke set', () => {
   const plan = buildImpactPlan({ files: ['src/shared/lib/cn.ts'] });
   assert.equal(plan.lanes.unit.mode, 'affected');

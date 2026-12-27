@@ -11,7 +11,9 @@ decisions: []
 
 ## Decision
 
-**The migration is closed; four refits follow it, each shippable alone.** The slices of
+**The migration is closed; four refits follow it, each shippable alone.**
+
+The slices of
 [migration.md](../architecture/migration.md) built the structure: crates with checked borders, one door
 for acts, every conversation in the person's own program. On 2026-12-27 an engineer who had not built it
 tried it out at commit `570f3d555f` and called it sound, with three weak points. This plan mends those
