@@ -95,10 +95,13 @@ const KINDS: [(ShutFor, &[&str]); 4] = [
     (
         ShutFor::SystemSettings,
         &[
+            "com.apple.activitymonitor",
             "com.apple.diskutility",
             "com.apple.localauthentication",
+            "com.apple.migrateassistant",
             "com.apple.securityagent",
             "com.apple.systempreferences",
+            "com.apple.voiceoverutility",
         ],
     ),
     (
@@ -159,6 +162,8 @@ mod tests {
         for (id, kind) in [
             ("com.apple.Terminal", ShutFor::Terminal),
             ("com.raycast.macos", ShutFor::Terminal),
+            ("org.python.IDLE", ShutFor::Terminal),
+            ("com.apple.ActivityMonitor", ShutFor::SystemSettings),
             ("com.apple.ScreenSharing", ShutFor::Terminal),
             ("com.microsoft.VSCode", ShutFor::Editor),
             ("com.1password.1password", ShutFor::Passwords),
