@@ -11,11 +11,18 @@ use terminal_host::{
     CallEnd, FileToWrite, KeepsTurns, Leaves, LeftText, MayWrite, Stands, StoodUntilThen,
 };
 
+use crate::PrivateName;
 use crate::claude_calls::text_after;
+use crate::code_reader::refusal::path_refusal;
 use crate::turn_keeper::{
     BeforeIs, CallMay, LeftRunning, OPEN_ELSEWHERE, ReceiptsFile, Rewrote, TextThere, TurnKeeper,
     text_there,
 };
+
+/// What Atlas shows of no file by its name it does not copy either.
+fn is_never_copied(path: &str) -> bool {
+    path_refusal(path).is_some() || PrivateName::of(path).is_some()
+}
 
 pub(super) struct Keeps {
     folder: PathBuf,
@@ -33,7 +40,7 @@ impl Keeps {
     ) -> Self {
         Self {
             folder: PathBuf::from(&folder),
-            keeper: TurnKeeper::new(folder, conversation),
+            keeper: TurnKeeper::new(folder, conversation, is_never_copied),
             receipts,
             judged: BTreeMap::new(),
         }
@@ -60,9 +67,9 @@ impl Keeps {
 /// The texts before and after a write. `None` is no file.
 #[derive(Debug, PartialEq, Eq)]
 struct Texts {
-    before: Option<String>,
+    before: Option<Vec<u8>>,
     before_is: BeforeIs,
-    after: Option<String>,
+    after: Option<Vec<u8>>,
 }
 
 const BYTE_ORDER_MARK: char = '\u{feff}';
@@ -120,12 +127,13 @@ fn worked_out(of: &FileToWrite, files: &[FileToWrite], folder: &Path) -> Option<
     }
     let before = match &of.stands {
         Stands::NoFile => None,
-        Stands::Text(LeftText(text)) => Some(text.to_string()),
+        Stands::Text(LeftText(text)) => Some(text.as_bytes().to_vec()),
+        Stands::Bytes(bytes) => Some(bytes.to_vec()),
         Stands::NotRead => return None,
     };
     let after = match &of.leaves {
         Leaves::NoFile => None,
-        Leaves::Text(LeftText(text)) => Some(text.to_string()),
+        Leaves::Text(LeftText(text)) => Some(text.as_bytes().to_vec()),
         Leaves::NotKnown => return None,
     };
     Some(Texts {
@@ -153,6 +161,18 @@ fn told(judged: &FileToWrite, call: &ToolCall, wrote: &Wrote, stands: &TextThere
     };
     let (before, before_is) = match (&wrote.over, &judged.stands) {
         (WroteOver::NotSaid, _) | (WroteOver::Text(_), Stands::NotRead) => return None,
+        // The tool can only tell of such a file with its unreadable bytes replaced.
+        (WroteOver::Text(told), Stands::Bytes(bytes)) => {
+            if plain(&String::from_utf8_lossy(bytes)) != plain(told) {
+                return None;
+            }
+            let after = wrote.leaves.clone();
+            return Some(Texts {
+                before: Some(bytes.to_vec()),
+                before_is: BeforeIs::AsItStood,
+                after: Some(after.or_else(|| after_an_edit(Some(told)))?.into_bytes()),
+            });
+        }
         (WroteOver::NoFile, _) => (None, BeforeIs::AsItStood),
         // It tells how the lines end as well, so it is the text itself.
         (WroteOver::Text(told), _) if plain(told) != *told => {
@@ -178,9 +198,9 @@ fn told(judged: &FileToWrite, call: &ToolCall, wrote: &Wrote, stands: &TextThere
         None => after_an_edit(before.as_deref())?,
     };
     Some(Texts {
-        before,
+        before: before.map(String::into_bytes),
         before_is,
-        after: Some(after),
+        after: Some(after.into_bytes()),
     })
 }
 

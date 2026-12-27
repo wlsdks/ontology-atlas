@@ -1,24 +1,16 @@
 //! Keychain entries for MCP connector tokens, apart from the frozen provider list
-//! in `model_calls::secrets`. The WebView writes a `__atlasSecretRef` reference, never a value, and
-//! an unresolvable reference stops the session rather than attaching an empty token.
+//! in `model_calls::secrets`. The page names a token by its reference and never reads its value.
 
 use serde::Serialize;
-use serde_json::Value;
 
 use atlas_contract::coded_error::coded;
 use command_pool::run_blocking;
-use model_calls::secrets::{
-    CLEAR_FAILED, Step, StoreFailure, StoredKey, is_cleared, keyring_failure, store_failure,
-    store_failure_error,
-};
+use model_calls::secrets::{CLEAR_FAILED, Step, StoredKey, is_cleared, keyring_failure};
 
 /// Distinct from the provider service so this group can be deleted alone.
 const SERVICE: &str = "Ontology Atlas Connectors";
 
-pub(crate) const SECRET_REF_KEY: &str = "__atlasSecretRef";
-
-/// `connector:<record id>:<VARIABLE>`, shape only: the line names the server, not
-/// the record, so the WebView checks ownership (`ownsSecretRef`).
+/// `connector:<record id>:<VARIABLE>`, shape only; the page checks ownership (`ownsSecretRef`).
 pub(crate) fn validate_secret_ref(reference: &str) -> Result<&str, String> {
     let mut parts = reference.split(':');
     let ok = matches!(parts.next(), Some("connector"))
@@ -166,129 +158,9 @@ pub fn stored_token(reference: &str) -> Option<String> {
     entry(reference).ok()?.get_password().ok()
 }
 
-/// Resolves only at `params.mcpServers[*].env[*]` and `.headers[*]`; anywhere
-/// else, a prompt or tool result could name a reference and read the keychain.
-/// The substring check runs first because `acp_send` passes every line through here.
-pub fn resolve_secret_refs(line: &str) -> Result<String, String> {
-    resolve_secret_refs_with(line, &|reference| {
-        entry(reference)
-            .map_err(|_| None)?
-            .get_password()
-            .map_err(|err| store_failure(&err))
-    })
-}
-
-/// A token, or why there is none: `None` for no item, else the store's failure.
-type TokenRead<'a> = &'a dyn Fn(&str) -> Result<String, Option<StoreFailure>>;
-
-/// The references the line could not resolve, by their variable's name.
-#[derive(Default)]
-struct Unresolved {
-    missing: Vec<String>,
-    /// A saved token the store would not give: told before any missing one, or the person
-    /// re-enters a token that exists.
-    failed: Option<StoreFailure>,
-    failed_names: Vec<String>,
-}
-
-pub(crate) fn resolve_secret_refs_with(line: &str, read: TokenRead<'_>) -> Result<String, String> {
-    if !line.contains(SECRET_REF_KEY) {
-        return Ok(line.to_string());
-    }
-    let mut root: Value = match serde_json::from_str(line) {
-        Ok(root) => root,
-        // Not JSON, so not ours to rewrite; only this bridge writes the marker.
-        Err(_) => return Ok(line.to_string()),
-    };
-    let mut unresolved = Unresolved::default();
-    substitute_in_servers(&mut root, read, &mut unresolved);
-    // Names the variable, never the reference value or the token.
-    if let Some(failure) = unresolved.failed {
-        return Err(store_failure_error(
-            failure,
-            &unresolved.failed_names.join(", "),
-        ));
-    }
-    if !unresolved.missing.is_empty() {
-        return Err(coded(
-            "connector-secret-missing",
-            unresolved.missing.join(", "),
-        ));
-    }
-    serde_json::to_string(&root).map_err(|err| coded("acp-line-rewrite-failed", err))
-}
-
-fn substitute_in_servers(root: &mut Value, read: TokenRead<'_>, unresolved: &mut Unresolved) {
-    let Some(servers) = root
-        .get_mut("params")
-        .and_then(|params| params.get_mut("mcpServers"))
-        .and_then(Value::as_array_mut)
-    else {
-        return;
-    };
-    for server in servers.iter_mut() {
-        for slot in ["env", "headers"] {
-            let Some(entries) = server.get_mut(slot).and_then(Value::as_array_mut) else {
-                continue;
-            };
-            for entry in entries.iter_mut() {
-                if let Some(map) = entry.as_object_mut() {
-                    substitute_entry(map, read, unresolved);
-                }
-            }
-        }
-    }
-}
-
-fn substitute_entry(
-    map: &mut serde_json::Map<String, Value>,
-    read: TokenRead<'_>,
-    unresolved: &mut Unresolved,
-) {
-    let Some(reference) = map
-        .get(SECRET_REF_KEY)
-        .and_then(Value::as_str)
-        .map(str::to_string)
-    else {
-        return;
-    };
-    map.remove(SECRET_REF_KEY);
-    let label = map
-        .get("name")
-        .and_then(Value::as_str)
-        .unwrap_or("(unnamed)")
-        .to_string();
-    // The caller refuses the whole line on any failure, so no half-formed entry is sent.
-    match validate_secret_ref(&reference)
-        .map_err(|_| None)
-        .and_then(read)
-    {
-        Ok(value) => {
-            map.insert("value".to_string(), Value::String(value));
-        }
-        Err(None) => unresolved.missing.push(label),
-        Err(Some(failure)) => {
-            unresolved.failed.get_or_insert(failure);
-            unresolved.failed_names.push(label);
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn reader<'a>(
-        pairs: &'a [(&'a str, &'a str)],
-    ) -> impl Fn(&str) -> Result<String, Option<StoreFailure>> + 'a {
-        move |reference: &str| {
-            pairs
-                .iter()
-                .find(|(key, _)| *key == reference)
-                .map(|(_, value)| (*value).to_string())
-                .ok_or(None)
-        }
-    }
 
     /// The next thing asked of this token's entry is refused, once, as by a locked store.
     fn fail_next(reference: &str) {
@@ -320,100 +192,6 @@ mod tests {
         ] {
             assert!(validate_secret_ref(bad).is_err(), "should reject {bad:?}");
         }
-    }
-
-    /// Spaces and an order of keys that reading the line and writing it again would not keep.
-    #[test]
-    fn an_ordinary_line_is_returned_untouched_without_parsing() {
-        let line = r#"{"method": "session/prompt", "id": 1, "params": {"text": "hello"}}"#;
-        assert_eq!(resolve_secret_refs_with(line, &reader(&[])).unwrap(), line);
-    }
-
-    #[test]
-    fn a_marker_becomes_a_value_only_on_the_way_out() {
-        let line = r#"{"params":{"mcpServers":[{"name":"notion","env":[{"name":"NOTION_TOKEN","__atlasSecretRef":"connector:c1:NOTION_TOKEN"}]}]}}"#;
-        let out = resolve_secret_refs_with(
-            line,
-            &reader(&[("connector:c1:NOTION_TOKEN", "ntn_live_value")]),
-        )
-        .unwrap();
-        assert!(out.contains(r#""value":"ntn_live_value""#));
-        assert!(out.contains(r#""name":"NOTION_TOKEN""#));
-        assert!(!out.contains(SECRET_REF_KEY));
-    }
-
-    #[test]
-    fn an_http_header_reference_resolves_the_same_way() {
-        let line = r#"{"params":{"mcpServers":[{"type":"http","name":"linear","url":"https://mcp.linear.app/mcp","headers":[{"name":"Authorization","__atlasSecretRef":"connector:c2:Authorization"}]}]}}"#;
-        let out = resolve_secret_refs_with(
-            line,
-            &reader(&[("connector:c2:Authorization", "Bearer live")]),
-        )
-        .unwrap();
-        assert!(out.contains(r#""value":"Bearer live""#));
-    }
-
-    #[test]
-    fn a_missing_secret_stops_the_line_and_names_the_variable_only() {
-        let line = r#"{"params":{"mcpServers":[{"name":"notion","env":[{"name":"NOTION_TOKEN","__atlasSecretRef":"connector:c1:NOTION_TOKEN"}]}]}}"#;
-        let error = resolve_secret_refs_with(line, &reader(&[])).unwrap_err();
-        assert!(error.starts_with("connector-secret-missing"));
-        assert!(error.contains("NOTION_TOKEN"));
-        assert!(!error.contains("connector:c1"));
-    }
-
-    /// A token behind a locked store is not missing: the line names the store's outcome and the
-    /// variable, never the reference or the token.
-    #[test]
-    fn a_token_the_store_will_not_give_is_never_told_as_missing() {
-        let reference = "connector:c-locked:NOTION_TOKEN";
-        let stored = entry(reference).unwrap();
-        stored.set_password("secret_live").unwrap();
-        fail_next(reference);
-        let line = r#"{"params":{"mcpServers":[{"name":"notion","env":[{"name":"NOTION_TOKEN","__atlasSecretRef":"connector:c-locked:NOTION_TOKEN"}]}]}}"#;
-        let error = resolve_secret_refs(line).unwrap_err();
-        assert!(error.starts_with("key-store-locked"), "{error}");
-        assert!(error.contains("NOTION_TOKEN") && !error.contains("c-locked"));
-        assert!(!error.contains("secret_live"));
-        stored.delete_credential().unwrap();
-    }
-
-    #[test]
-    fn a_reference_that_is_not_shaped_like_ours_is_treated_as_missing() {
-        let line = r#"{"params":{"mcpServers":[{"name":"x","env":[{"name":"X","__atlasSecretRef":"../../etc/passwd"}]}]}}"#;
-        assert!(resolve_secret_refs_with(line, &reader(&[("../../etc/passwd", "v")])).is_err());
-    }
-
-    #[test]
-    fn a_reference_outside_the_server_list_is_left_exactly_as_it_is() {
-        // Markers outside the two written positions stay untouched, or text a person
-        // controls could read the keychain.
-        for line in [
-            r#"{"params":{"prompt":[{"name":"NOTION_TOKEN","__atlasSecretRef":"connector:c1:NOTION_TOKEN"}]}}"#,
-            r#"{"params":{"cwd":{"name":"NOTION_TOKEN","__atlasSecretRef":"connector:c1:NOTION_TOKEN"}}}"#,
-            r#"{"params":{"mcpServers":[{"name":"n","extra":[{"name":"NOTION_TOKEN","__atlasSecretRef":"connector:c1:NOTION_TOKEN"}]}]}}"#,
-            r#"{"env":[{"name":"NOTION_TOKEN","__atlasSecretRef":"connector:c1:NOTION_TOKEN"}]}"#,
-        ] {
-            let out = resolve_secret_refs_with(
-                line,
-                &reader(&[("connector:c1:NOTION_TOKEN", "ntn_live_value")]),
-            )
-            .unwrap();
-            // Compared as JSON because re-serializing sorts keys.
-            let before: Value = serde_json::from_str(line).unwrap();
-            let after: Value = serde_json::from_str(&out).unwrap();
-            assert_eq!(
-                after, before,
-                "a marker outside the server list was resolved"
-            );
-            assert!(!out.contains("ntn_live_value"));
-        }
-    }
-
-    #[test]
-    fn a_line_that_only_mentions_the_marker_in_prose_is_passed_through() {
-        let line = "notice: __atlasSecretRef is an internal marker";
-        assert_eq!(resolve_secret_refs_with(line, &reader(&[])).unwrap(), line);
     }
 
     #[test]

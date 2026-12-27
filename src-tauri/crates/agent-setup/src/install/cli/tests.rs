@@ -1,6 +1,5 @@
 use super::*;
 use crate::listed_agents::{Launch, listed_agent};
-use crate::test_support::npx_package;
 
 /// The shown and executed string must carry `--prefix` and a pinned version.
 #[test]
@@ -57,20 +56,11 @@ fn an_agent_that_launches_its_own_package_installs_the_same_pinned_version() {
 
 /// A pin bumped without reading its new manifest would leave the old lowest Node.js in place.
 #[test]
-fn every_pinned_package_states_the_node_it_needs_and_atlas_s_own_is_enough() {
-    let pinned = [
-        installable_package("claude-acp").unwrap(),
-        npx_package("claude-acp"),
-    ];
-    let stated: Vec<&str> = NODE_ENGINES.iter().map(|(package, _)| *package).collect();
-    assert_eq!(stated, pinned);
-    for (package, engines) in NODE_ENGINES {
-        // Another form of range would need more than its lowest version read.
-        assert!(
-            engines.starts_with(">=") && NodeVersion::find(engines).is_some(),
-            "{package} states {engines}"
-        );
-    }
+fn the_pinned_claude_code_states_the_node_it_needs_and_atlas_s_own_is_enough() {
+    let (package, engines) = NODE_OF_CLAUDE_CODE;
+    assert_eq!(Some(package), installable_package("claude-acp"));
+    // Another form of range would need more than its lowest version read.
+    assert!(engines.starts_with(">="), "{engines}");
     let lowest = NodeVersion::lowest_needed().unwrap();
     let own = NodeVersion::find(crate::install::node::MANAGED_NODE_VERSION).unwrap();
     assert!(own >= lowest, "Atlas would install a Node.js too old");

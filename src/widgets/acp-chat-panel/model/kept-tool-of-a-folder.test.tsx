@@ -12,7 +12,7 @@ import { useVaultAgentRuntime } from './use-vault-agent-runtime';
 
 vi.mock('@/shared/lib/agent-chat/tauri-acp', async (original) => ({
   ...await original<typeof import('@/shared/lib/agent-chat/tauri-acp')>(),
-  detectAcpRuntimes: async () => ['codex-acp', 'claude-acp'].map((id) => ({ id, label: id, state: 'ready', verified: true, isolated: true })),
+  detectAcpRuntimes: async () => ['codex-acp', 'claude-acp'].map((id) => ({ id, label: id, state: 'ready', verified: true })),
 }));
 
 vi.mock('@/entities/vault-session', async (original) => ({

@@ -1,8 +1,6 @@
 //! The agent programs of the Agents page, `listed-agents.json`: plain data the app carries, never fetches
-//! and works from offline. The two Atlas talks with are listed for their names alone; the rest of them is
+//! and works from offline. The two Atlas opens in its own terminal are listed for their names alone; the rest of them is
 //! in `agent-programs`, what Atlas installs of any in `install::cli`.
-
-use crate::launch::adapter_packages::adapter_package;
 
 #[derive(Debug, Clone, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -30,9 +28,7 @@ pub(crate) enum Launch {
     Npx {
         package: String,
     },
-    Uvx {
-        package: String,
-    },
+    Uvx,
     /// What is already on the PATH. App-managed installs follow the rules in the agent-install section
     /// of `.claude/rules/surfaces.md`.
     Binary {
@@ -51,12 +47,18 @@ impl ListedAgent {
 
     /// `None` for a row that says nothing of it, which a test refuses.
     pub(crate) fn launch(&self) -> Option<Launch> {
-        adapter_package(&self.id)
-            .map(|package| Launch::Npx {
-                package: package.to_string(),
+        agent_programs::program_of(&self.id)
+            .map(|program| Launch::Binary {
+                command: program.command.to_string(),
             })
             .or_else(|| self.launch.clone())
     }
+}
+
+/// The program a package installs globally, assumed to be named as the package is without its scope.
+pub(crate) fn program_of_package(package: &str) -> Option<&str> {
+    let without_scope = package.rsplit('/').next()?;
+    without_scope.split('@').next().filter(|s| !s.is_empty())
 }
 
 #[derive(Default, serde::Deserialize)]

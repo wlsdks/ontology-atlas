@@ -33,7 +33,7 @@ interface Opener {
 }
 
 /** A coding agent that is installed and signed in, so the agent tile opens its dock. */
-const READY_RUNTIME = { id: "codex-acp", label: "Codex", verified: true, isolated: true, icon: null, brandInk: null, description: "", website: null, license: null, launchKind: "npx", cliPath: "/fixture/cli", adapterPath: null, adapterPackage: null, state: "ready" };
+const READY_RUNTIME = { id: "codex-acp", label: "Codex", verified: true, icon: null, brandInk: null, description: "", website: null, license: null, cliPath: "/fixture/cli", state: "ready" };
 
 const OPENERS: readonly Opener[] = [
   {

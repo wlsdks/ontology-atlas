@@ -14,14 +14,6 @@ pub enum Server {
     Npm,
 }
 
-/// The disk a step needs room on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Disk {
-    App,
-    NpmCache,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Program {
@@ -38,14 +30,7 @@ pub enum Program {
 pub enum Reason {
     /// Atlas has no Node.js or no pinned package for this computer or agent.
     Unsupported,
-    PlanChanged,
     Stopped,
-    /// Measured before the first byte.
-    NoRoom {
-        need: u64,
-        free: u64,
-        disk: Disk,
-    },
     /// The disk filled up while the install wrote.
     DiskFull,
     Offline {
@@ -374,15 +359,6 @@ mod tests {
         assert_eq!(
             serde_json::to_value(refused).unwrap(),
             serde_json::json!({ "code": "refused", "server": "nodejs", "status": 403, "detail": "HTTP 403" })
-        );
-        let no_room = InstallError::from(Reason::NoRoom {
-            need: 2,
-            free: 1,
-            disk: Disk::NpmCache,
-        });
-        assert_eq!(
-            serde_json::to_value(no_room).unwrap(),
-            serde_json::json!({ "code": "noRoom", "need": 2, "free": 1, "disk": "npm-cache", "detail": null })
         );
     }
 

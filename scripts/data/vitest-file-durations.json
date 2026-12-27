@@ -198,7 +198,6 @@
     "contract-node:tests/contract/routes/route-search-source.contract.test.ts": 0.013,
     "contract-node:tests/contract/routes/route-tree-line-endings.contract.test.ts": 0.046,
     "contract-node:tests/contract/routes/scope-registry.contract.test.ts": 0.287,
-    "contract-node:tests/contract/security/acp-disk-disclosure.contract.test.ts": 0.073,
     "contract-node:tests/contract/security/acp-gate-safe-modes.contract.test.ts": 0.02,
     "contract-node:tests/contract/security/acp-permission-option-choice.contract.test.ts": 0.756,
     "contract-node:tests/contract/security/acp-runtime-gate.contract.test.ts": 0.018,

@@ -165,7 +165,9 @@ impl UndoStore {
                 continue;
             }
             // It stands as before, so what it wrote stood in the copy or it wrote over somebody's words.
-            if write.began == Began::PerhapsBefore || !tracks(&self.root, &path) {
+            if write.began == Began::PerhapsBefore
+                || !(tracks(&self.root, &path) || state.other_files.copies(&path))
+            {
                 continue;
             }
             let mut unchanged = as_it_stands(&path);

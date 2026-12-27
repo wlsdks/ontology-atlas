@@ -87,6 +87,8 @@ interface ComposerFooterProps {
   runtimeLabel: string;
   contextLabel: string | null;
   toolPicker: SelectOption[];
+  /** The head has the choice of who answers. */
+  isPickerElsewhere?: boolean;
   toolPickerGroups: readonly SelectGroup[];
   toolIsPicker: boolean;
   toolPickerValue: string;
@@ -118,6 +120,7 @@ export function ComposerFooter({
   runtimeLabel,
   contextLabel,
   toolPicker,
+  isPickerElsewhere = false,
   toolPickerGroups,
   toolIsPicker,
   toolPickerValue,
@@ -167,10 +170,10 @@ export function ComposerFooter({
         data-testid="acp-chat-pickers"
         className="-m-0.5 flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden p-0.5"
       >
-        {isAtRest && says !== null && toolIsPicker ? picker : null}
+        {isAtRest && says !== null && toolIsPicker && !isPickerElsewhere ? picker : null}
         {says !== null ? (
           <span data-testid="acp-chat-says" aria-live="polite" className="min-w-0 truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{says}</span>
-        ) : toolIsPicker ? (
+        ) : isPickerElsewhere ? null : toolIsPicker ? (
           picker
         ) : (
           <span
@@ -204,7 +207,8 @@ export function ComposerFooter({
           <span
             data-acp-status-badge={footerStatus}
             className={cn(
-              'flex min-w-0 items-center gap-1 text-label leading-label',
+              'min-w-0 items-center gap-1 text-label leading-label',
+              footerStatus === 'ready' ? 'hidden @min-[286px]/composer:flex' : 'flex',
               busy ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]',
             )}
           >

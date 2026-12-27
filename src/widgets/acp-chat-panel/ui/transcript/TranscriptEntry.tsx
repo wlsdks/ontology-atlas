@@ -31,8 +31,10 @@ import { withRequestLine } from '@/shared/lib/agent-request/request-line';
 import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
 import { CHAT_TOOL_TARGET_CLASS, ChatToolRow } from '@/shared/ui/agent-dock/chat-tool-row';
 import { CHAT_MARKDOWN, WORK_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
-import { TRANSCRIPT_NOTICE_CLASS } from './notice-class';
+import { TRANSCRIPT_NOTICE_CLASS, TRANSCRIPT_STOP_CLASS } from './notice-class';
 import { useProgramOfPanel } from '../chat-panel/talk/program-context';
+
+const STOPS: ReadonlySet<string> = new Set(['turn-stopped', 'turn-stopped-before-answer', 'turn-ended-on-refusal']);
 
 /** The words of a step on a file: a wiki page and an original have their own, any other file the kind's. */
 function stepWords({ act, object }: FileStep) {
@@ -314,7 +316,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     <p
       data-acp-entry="notice"
       data-notice={event.text}
-      className={TRANSCRIPT_NOTICE_CLASS}
+      className={STOPS.has(event.text) ? TRANSCRIPT_STOP_CLASS : TRANSCRIPT_NOTICE_CLASS}
     >
       {event.text === 'mode-moved'
         ? t('notice.modeMoved', {

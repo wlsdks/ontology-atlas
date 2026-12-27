@@ -29,7 +29,6 @@ export function FixConversationPanel({ fix, runtime, mcpServers, sessionEnabled,
       mcpServers={mcpServers}
       sessionEnabled={sessionEnabled}
       putAway={putAway}
-      isInAppTalk
       // The fixing conversation picks up where it was when a sentence goes back to it; every check
       // is a fresh one.
       resumeLatest={conversation.stage === "fixing"}

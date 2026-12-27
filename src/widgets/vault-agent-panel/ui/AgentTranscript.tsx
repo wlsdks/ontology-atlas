@@ -90,7 +90,7 @@ export function AgentTranscript({
   );
 
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col gap-3">
       {turns.map((turn, turnIndex) => {
         const lastAssistant = turn.events.reduce((found, event, index) => (event.kind === 'assistant' ? index : found), -1);
         const askedEvent = turn.events.find((event) => event.kind === 'user');

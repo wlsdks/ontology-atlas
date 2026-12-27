@@ -56,6 +56,9 @@ pub enum WhyCannotTell {
     ToolWithoutProof,
     /// Not everything that happened in the turn was heard.
     NotHeard,
+    /// Atlas made no copy of the file. Only an answer says so: a record names another reason, which an earlier
+    /// Atlas can read.
+    NotCopied,
 }
 
 /// Since the turn began. It is told again with each look at the folder, so a look that failed costs nothing.
@@ -192,6 +195,16 @@ impl ToldTurn {
     /// The store has them now. Kept longer, one could prove what somebody wrote again since.
     pub fn is_looked_at(&mut self) {
         self.writes.clear();
+    }
+
+    /// Of the calls that have not ended.
+    pub fn files_still_written(&self) -> Vec<String> {
+        let running = self.calls.values().filter(|call| call.ended.is_none());
+        let files = running.filter_map(|call| match &call.may {
+            CallMay::ChangeFiles { paths } => Some(paths),
+            _ => None,
+        });
+        files.flatten().cloned().collect()
     }
 
     /// What of it the next turn has to know: `goes_on` are the calls that run still.

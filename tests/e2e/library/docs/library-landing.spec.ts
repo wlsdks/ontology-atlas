@@ -21,7 +21,7 @@ const VAULT: Record<string, string> = {
 
 /** One ready, verified, config-isolated runtime — the only kind in-app chat may open. */
 const RUNTIME = {
-  id: "claude-code",
+  id: "claude-acp",
   label: "Claude Code",
   description: "",
   website: null,
@@ -29,12 +29,9 @@ const RUNTIME = {
   verified: true,
   icon: null,
   brandInk: null,
-  launchKind: "npx",
   state: "ready",
   cliPath: "/opt/homebrew/bin/claude",
-  adapterPath: null,
-  adapterPackage: "@agentclientprotocol/claude-agent-acp",
-  isolated: true,
+  
 };
 
 /**

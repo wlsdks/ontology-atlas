@@ -379,14 +379,14 @@ fn a_crate_takes_of_the_model_calls_what_its_line_names() {
 
 /// A root of the app that lends as `src/lib.rs` does.
 const LENDS: &str =
-    "use agent_hosting::acp; use ::agent_setup::connectors; use granted_vault as vault;
+    "use agent_talk::opening; use ::agent_setup::connectors; use granted_vault as vault;
     use vault_agent::llm; use ::vault_screens::open_vault; use ::workarounds;
     use git_calls::repo::find_repo_root; use machine_calls::home; mod app_shell;";
 
 fn areas() -> BTreeSet<String> {
     let names = [
-        "agent_hosting",
         "agent_setup",
+        "agent_talk",
         "automations",
         "connected_code",
         "document_recheck",
@@ -405,21 +405,21 @@ fn areas() -> BTreeSet<String> {
 
 #[test]
 fn what_the_root_takes_for_itself_no_other_file_names() {
-    let root = "use ::agent_setup::{isolation, launch};\nuse granted_vault as vault;";
+    let root = "use ::agent_setup::{isolation, detection};\nuse granted_vault as vault;";
     let of =
         |place: &str, text: &str| front_doors::beside_the_root(&[planted_file(place, text)], root);
     for text in [
-        "fn f() { crate::isolation::stop_sign_in() }",
-        "use crate::launch::npx_cache;",
-        "use super::super::isolation::{self, stop_sign_in};",
+        "fn f() { crate::isolation::end_copy() }",
+        "use crate::detection::search_path;",
+        "use super::super::isolation::{self, end_copy};",
     ] {
         assert_eq!(of("src/app_shell/tray.rs", text).len(), 1, "{text}");
         assert_eq!(of("src/lib.rs", text), NONE);
     }
     for text in [
-        "fn f() { crate::vault::launch::initialize() }",
-        "mod launch; fn f() { launch::now() }",
-        "fn f() { crate::app_shell::launch::now() }",
+        "fn f() { crate::vault::detection::initialize() }",
+        "mod detection; fn f() { detection::now() }",
+        "fn f() { crate::app_shell::detection::now() }",
     ] {
         assert_eq!(of("src/app_shell/tray.rs", text), NONE, "{text}");
     }
@@ -429,11 +429,11 @@ fn what_the_root_takes_for_itself_no_other_file_names() {
 fn a_command_named_past_a_front_door_is_refused() {
     let lent = front_doors::lent(LENDS, &areas());
     let names = [
-        "acp",
         "connectors",
         "find_repo_root",
         "llm",
         "open_vault",
+        "opening",
         "vault",
         "workarounds",
     ];
@@ -470,7 +470,10 @@ fn a_command_named_past_a_front_door_is_refused() {
             "use crate::open_vault::commands::open_vault_start;",
             "open_vault::commands",
         ),
-        ("use crate::acp::operations::register;", "acp::operations"),
+        (
+            "use crate::opening::operations::register;",
+            "opening::operations",
+        ),
         (
             "use crate::workarounds::operations;",
             "workarounds::operations",
@@ -540,8 +543,7 @@ fn the_root_alone_names_a_crate_cut_from_the_app() {
             );
         }
     }
-    let lent =
-        "use crate::workarounds::fix_worktree::located; use crate::acp::session::AcpSessions;";
+    let lent = "use crate::workarounds::fix_worktree::located; use crate::opening::first::Opens;";
     assert_eq!(of("src/app_shell/app_log.rs", lent), NONE);
     let counted = "fn f(git_calls: usize) -> usize { git_calls }";
     assert_eq!(of("src/app_shell/app_log.rs", counted), NONE);

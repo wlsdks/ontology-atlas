@@ -1,7 +1,7 @@
 [package]
 name = "agent-undo"
 version = "0.1.0"
-description = "Copies of a vault's Markdown taken as an agent turn starts, so the person can put back what the turn changed without Git"
+description = "Copies of a vault's Markdown taken as an agent turn starts, and of another file as a tool is about to write it, so the person can put back what the turn changed without Git"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"

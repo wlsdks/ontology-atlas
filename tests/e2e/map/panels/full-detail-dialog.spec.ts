@@ -151,7 +151,7 @@ test.describe("source role request", () => {
   // its receipt carries hashes of the four documents above, measured at a fixed time.
   const sidecar = JSON.stringify(sidecars.roleRequest);
   const vault = { ...files, ".ontology-atlas/project-sources.json": sidecar };
-  const RUNTIME = { id: "codex-acp", label: "Codex", verified: true, isolated: true, icon: null, brandInk: null, description: "", website: null, license: null, launchKind: "npx", cliPath: "/fixture/cli", adapterPath: null, adapterPackage: "@agentclientprotocol/codex-acp", state: "ready" };
+  const RUNTIME = { id: "codex-acp", label: "Codex", verified: true, icon: null, brandInk: null, description: "", website: null, license: null, cliPath: "/fixture/cli", state: "ready" };
   const REQUEST_OPENING = "Find the capabilities and elements in this folder whose `path` is empty.";
 
   async function openProjectPanel(page: Page) {

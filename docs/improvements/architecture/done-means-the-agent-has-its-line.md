@@ -32,8 +32,8 @@ The conversation now reports what became of each line:
 - **lost**: the log says that the result is unknown;
 - **never sent**, because the turn ended first: the act says so.
 
-The line also names the agent program and marks the project, without its path. The code is in
-`src-tauri/crates/agent-hosting/src/acp/conversations/operations/`.
+The line also names the agent program and marks the project, without its path. The code left with
+ACP on 2026-12-27.
 
 ## What it saved
 

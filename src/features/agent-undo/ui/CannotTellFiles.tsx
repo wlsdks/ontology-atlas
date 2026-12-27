@@ -19,7 +19,7 @@ type Unshown = keyof typeof WHY_NOT_SHOWN;
 const unshownOf = ({ kind }: UndoShownText): Unshown | null => (kind === 'text' || kind === 'no-file' ? null : kind);
 const textOf = (shown: UndoShownText): string | null => (shown.kind === 'text' ? shown.text : null);
 
-const WHY = { 'since-a-command': 'sinceACommand', 'over-the-agents': 'overTheAgents', 'tool-without-proof': 'toolWithoutProof', 'not-heard': 'notHeard' } as const;
+const WHY = { 'since-a-command': 'sinceACommand', 'over-the-agents': 'overTheAgents', 'tool-without-proof': 'toolWithoutProof', 'not-heard': 'notHeard', 'not-copied': 'notCopied' } as const;
 const whyOf = ({ why }: UndoCannotTell) => (why === null ? 'byAnEarlierAtlas' : WHY[why]);
 
 /** All of them where they are few; of more, these many before a press shows the rest. */

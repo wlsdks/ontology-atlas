@@ -10,3 +10,4 @@ export { moruShownPreference, moruSizeOf, moruSizePreference } from './model/mor
 export { requestIdOf, seenRequest } from './model/seen-request';
 export type { MoruAsk, MoruRequest, MoruStop, MoruTalk } from './model/moru-talk';
 export { MoruTile } from './ui/MoruTile';
+export { MORU_BODY, type MoruSize } from './model/body';

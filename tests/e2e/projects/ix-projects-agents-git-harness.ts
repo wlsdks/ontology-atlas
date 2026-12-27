@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 export const RUNTIME = {
-  id: "claude-code",
+  id: "claude-acp",
   label: "Claude Code",
   description: "",
   website: null,
@@ -9,12 +9,9 @@ export const RUNTIME = {
   verified: true,
   icon: null,
   brandInk: null,
-  launchKind: "npx",
   state: "ready",
   cliPath: "/opt/homebrew/bin/claude",
-  adapterPath: null,
-  adapterPackage: "@agentclientprotocol/claude-agent-acp",
-  isolated: true,
+  
 };
 
 type Box = { x: number; y: number; width: number; height: number; fontSize: number };

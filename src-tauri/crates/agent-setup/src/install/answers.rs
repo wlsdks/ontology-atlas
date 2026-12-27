@@ -11,12 +11,13 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
-use machine_calls::program_search::{is_node_modules_bin, joined_without_unjoinable};
+use machine_calls::program_search::{
+    Disk, is_node_modules_bin, joined_without_unjoinable, real_disk,
+};
 
 use super::cli::{NodeVersion, System, is_unfinished};
-use crate::detection::command_lookup::{FsProbe, candidate_bin_dirs};
-use crate::detection::login_probe::real_probe;
-use crate::launch::runtime_environment::apply_runtime_environment;
+use crate::detection::command_lookup::candidate_bin_dirs;
+use crate::program_environment::clear_environment;
 use machine_calls::command_output::{self, CaptureError};
 
 /// Both answer in 10 to 20 ms once started before; a first start waits on the system's check,
@@ -102,14 +103,13 @@ impl AgentPrograms {
         path_env: Option<&OsStr>,
         app_data: Option<&Path>,
     ) -> Self {
-        let (is_executable, list_dir, read_text, _) = real_probe();
-        let probe = FsProbe {
+        let (is_executable, list_dir, read_text) = real_disk();
+        let disk = Disk {
             is_executable: &is_executable,
             list_dir: &list_dir,
             read_text: &read_text,
-            login_ok: &|_, _, _, _| None,
         };
-        let dirs = candidate_bin_dirs(home, path_env, &probe, None, None);
+        let dirs = candidate_bin_dirs(home, path_env, &disk, None, None);
         Self {
             path_env: joined_without_unjoinable(dirs.iter()),
             home: home.map(Path::to_path_buf),
@@ -140,10 +140,10 @@ impl AgentPrograms {
             .map_or_else(std::env::temp_dir, PathBuf::clone)
     }
 
-    /// For [`FsProbe::is_executable`]: a file that can be started, that no install left
+    /// For [`Disk::is_executable`]: a file that can be started, that no install left
     /// unfinished, and that answers when it is one of the two asked.
     pub fn count(&self, path: &Path) -> bool {
-        let (is_executable, ..) = real_probe();
+        let (is_executable, ..) = real_disk();
         is_executable(path)
             && System::HERE.starts(path)
             && !is_unfinished(path)
@@ -227,7 +227,7 @@ impl AgentPrograms {
                 .collect::<Vec<_>>()
                 .iter(),
         );
-        apply_runtime_environment(&mut command, "claude-acp", &search.to_string_lossy());
+        clear_environment(&mut command, &search);
         command
     }
 }

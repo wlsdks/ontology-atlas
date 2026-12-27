@@ -5,7 +5,7 @@ import { moruShownPreference, type MoruTalk } from '@/features/moru';
 import { moruHere } from '@/shared/lib/agent-chat/moru-here';
 import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { isTauriVaultRuntime } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import type { AgentDockHost } from '@/shared/ui/agent-dock/agent-connection-identity';
+import type { AgentDockHost } from '@/shared/ui/agent-dock/talk-head';
 import { agentChatDoor, type TalkScreens, type TalkView } from '@/widgets/acp-chat-panel';
 
 import { moruTold } from './moru-told';
