@@ -230,12 +230,10 @@
     "copyCommandName": "复制命令：{command}",
     "details": "详细信息",
     "facts": {
-      "adapter": "连接工具",
       "license": "许可证",
       "proprietary": "专有软件",
       "verified": "Atlas 验证",
       "notFound": "在这台电脑上未找到",
-      "none": "无",
       "program": "程序"
     },
     "waiting": "请在浏览器中完成登录。",

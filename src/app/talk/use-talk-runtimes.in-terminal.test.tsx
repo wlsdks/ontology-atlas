@@ -11,9 +11,9 @@ const claude = vi.hoisted(() => ({ asked: Promise.resolve('ready') as Promise<st
 vi.mock('@/shared/lib/agent-chat/tauri-acp', async (original) => ({
   ...await original<typeof import('@/shared/lib/agent-chat/tauri-acp')>(),
   detectAcpRuntimes: async (options?: { probeLogin?: boolean }): Promise<Partial<AcpRuntimeStatus>[]> => [{
-    id: 'claude-acp', label: 'Claude Code', verified: true, isolated: true, cliPath: claude.cliPath,
+    id: 'claude-acp', label: 'Claude Code', verified: true, cliPath: claude.cliPath,
     state: (options?.probeLogin ? await claude.asked : claude.cliPath ? 'login-unknown' : 'cli-missing') as AcpRuntimeStatus['state'],
-  }, { id: 'codex-acp', label: 'Codex', verified: true, isolated: true, state: 'ready', cliPath: '/x/codex' }],
+  }, { id: 'codex-acp', label: 'Codex', verified: true, state: 'ready', cliPath: '/x/codex' }],
 }));
 
 beforeEach(() => {

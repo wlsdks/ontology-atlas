@@ -25,7 +25,7 @@ async function show(signIn: { is: 'signedOut' } | { is: 'signedIn'; address: nul
   link.now = scriptedAgentAccounts({ whoIsSignedIn: async () => ({ ...signedInAtWork, signIn }) as SignInSeen });
   const codex = {
     id: 'codex-acp', label: 'Codex', description: '', website: 'https://example.com/codex', license: null, verified: true, icon: null, brandInk: null,
-    launchKind: 'npx', state: found, cliPath: '/usr/local/bin/codex', adapterPath: null, adapterPackage: 'an-adapter', isolated: true, installable: true,
+    state: found, cliPath: '/usr/local/bin/codex', installable: true,
   } as unknown as AcpRuntimeStatus;
   const stop = onAcpRuntimesChanged(told);
   await renderInAppRouter(

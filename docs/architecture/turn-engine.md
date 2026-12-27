@@ -25,8 +25,8 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 |---|---|---|
 | A conversation with an agent program lives in the page | 6,644 lines of TypeScript outside tests hold its protocol, state and rules (N7); Rust holds only the pipes (`acp/session.rs`, N8) | Rust holds it; the page reads one stream |
 | A page reload loses the conversation | since S02 the reload ends the agents that are idle or waiting, where they ran on before; the conversation itself is still lost | read again from Rust |
-| Permission is decided in two languages | 1,345 lines under `permissions/` in the page (N7), and 252 lines in `acp/session/permission_verdict.rs` (N8) | the verdict is the judge's (`agent_request_verdict`); a screen's own rule is still the page's |
-| The page composes what the agent receives | `acp_send(line: String)`: VERIFIED `acp/session.rs:798-810` | no page calls it |
+| Permission is decided in two languages | 1,345 lines under `permissions/` in the page (N7), and 252 lines in `acp/session/permission_verdict.rs` (N8) | one hook in Rust says what a message may do; which asks need no card is still the page's |
+| The page composes what the agent receives | `acp_send(line: String)`: VERIFIED `acp/session.rs:798-810` | the program is told what a person types, in its own terminal |
 
 What was already right: the API runner's loop reaches everything outside itself through four traits,
 `Outbound`, `Server`, `Gate` and `Sink` (VERIFIED `vault-agent/src/llm/agent_turn/rounds.rs:83-102`), and its
@@ -144,8 +144,8 @@ A new kind of agent is a new runner. No runner holds a rule.
 signs in, what makes it ask, which mode asks, and whether it tells a change of mode. The page's lists of programs are
 generated from it, and test T13 fails where another crate names a program for a reason of its own.
 
-**R-TURN-3. The engine composes every line an agent receives.** `acp_send(line)`, by which the page hands Rust text to
-pass on, went out of use with the page's client (S18); no screen calls it.
+**R-TURN-3. The engine composes every line an agent receives.** `acp_send(line)`, by which the page handed Rust text to
+pass on, is gone with the page's client (S18).
 
 ### 2.3 The mandate and the judge
 
@@ -166,15 +166,10 @@ pub fn turns_on(mandate: &Mandate, call: &Call, facts: &JudgeFacts) -> Option<Fa
 ```
 
 Its caller reads a fact only once `turns_on` names it, from the same rules, so a request that is held anyway costs no
-look at the disk. Two callers ask it, and each makes a mandate for one call:
+look at the disk. One caller asks it, `write_gate` (`vault-agent`), with a mandate for each write of the built-in
+agent. A program in a terminal is held by its own hook on `PreToolUse`, which says what a message may do.
 
-- `agent_request_verdict` (`agent-hosting`), for a request of an agent of the page. One that waits in the conversation of
-  a panel's terminal is named by that terminal and its own id: what was asked and where the agent was started is held
-  here, and a request of a task is judged for nobody. One of an ACP session comes with what the page read, until that
-  client is gone. The mandate is the widest of the conversation, as the page holds the turn, its setting and its undo.
-- `write_gate` (`vault-agent`), for each write of the built-in agent.
-
-The rules such a turn needs, and no
+The rules a longer turn needs, and no
 caller uses today, stand in the judge with their tests: narrowing an open turn, a turn that may only read, a run's card
 slot and the offered turn tools.
 
@@ -279,7 +274,7 @@ Every action that takes authority back today, read from the code at `4584c9ce63`
 
 | Action | Today | In the target, the live holders it reaches | Its test |
 |---|---|---|---|
-| Ask before every write, on | each request re-reads the setting (`ask-permission.ts:120`, `:224`, `:234`); the API runner's turn read it once at its start, until #4883 (`7b27888588`) made each gate of a turn take a switch to on (`src/widgets/vault-agent-panel/model/use-vault-agent.ts:209`), and an open card or a card in its settle delay is not re-checked (`ask-permission.ts:277-281`) | every live turn, the API runner's included, narrowed at once (R-TURN-4); a program that goes by an allow given for good is ended (below); a waiting card stays for the person and is never answered automatically; the tool server already asks before every write in a hosted conversation, and its question is judged under the narrowed mandate | a request: the page's own tests; what a program keeps: `acp/session/kept_allows_tests.rs`; a turn in a terminal: S52 |
+| Ask before every write, on | each request re-reads the setting (`ask-permission.ts:120`, `:224`, `:234`); the API runner's turn read it once at its start, until #4883 (`7b27888588`) made each gate of a turn take a switch to on (`src/widgets/vault-agent-panel/model/use-vault-agent.ts:209`), and an open card or a card in its settle delay is not re-checked (`ask-permission.ts:277-281`) | every live turn, the API runner's included, narrowed at once (R-TURN-4); a program that goes by an allow given for good is ended (below); a waiting card stays for the person and is never answered automatically; the tool server already asks before every write in a hosted conversation, and its question is judged under the narrowed mandate | a request: the page's own tests; a turn in a terminal: the tests of the hook |
 | Plan mode, an investigation turn | read at each request's arrival (`ask-permission.ts:120`, `:220`) | plan mode is the program's own and ends with the plan, so it narrows a copy of the mandate for each question and the turn goes on as before after it; an investigation is a mandate fixed at its start | S52 |
 | A Running read switched off: session list, steps, names, file pulse, load | each drops what it holds and stops its reads at once (`agent_sessions.rs:322-337`, `:343-348`, `:352-363`; `file_pulse.rs:290-300`; load by dropping its lane, `machine-facts/src/owner.rs`); the walk that names an agent's terminal reads the process tree, not the session list, and runs whatever that switch says (`agent_processes.rs:281-296`), which is what record `ed30a160` and the Running spec decide (`docs/specs/2026-12-21-running-tab.md:236-238`) | the owner of that source drops its lease and its held data before the act returns, and its topics read `Unknown(SwitchedOff)`; the terminal walk stays governed by `ed30a160` | S09 |
 | Unlist a folder (Privacy, the recent list) | deletes the folder's undo store, last place, index and records (`granted-vault/src/taking_off.rs`, `forget_folder`); agents, tool servers and turns in it run on, and its grant stays for the launch (`granted-vault/src/taking_off.rs`, `is_granted_now`) | every live turn and task agent loses that folder from its mandate at once; a turn left with no place to write is interrupted; a run of that vault pauses; a waiting card for a write there is refused "this folder is no longer listed"; the tool server's next write or read there is judged under the narrowed mandate and refused; no writer recreates what was deleted (R-TURN-15) | S52: unlist during a turn; the next write there is refused, and no undo store, index or hosted line comes back |
@@ -292,22 +287,11 @@ Every action that takes authority back today, read from the code at `4584c9ce63`
 | Turn the update check off | read at each check and each 30-minute tick (`use-app-update.ts:210`, `:371-381`); a check in flight is not cancelled | nothing more: the request in flight sends nothing further, and a download the person started is the person's and goes on | none |
 | Turn an outbound path off | no such switch: the list of outbound paths is shown, not switched (`outbound-paths.ts:27-114`) | none today; a switch added later is a row here, reaching every holder of that path | the slice that adds one |
 
-**An allow given for good is taken back by ending the program.** Atlas never chooses one for the person
-(R-TURN-8), but a person may: the program then goes by a rule of its own, asks nothing more of that kind,
-and the judge never sees the write. No mode takes such a rule back (2.6). So while Ask before every write is on
-a lasting allow is neither offered nor taken. When the setting goes on after one was given, the program ends at
-once, its turn with it, the conversation says so and rests, and the next request opens it again with
-a program that is told to ask about what it keeps in a file. An allow that a file kept from another day, or
-that the person gave the same agent in a terminal, counts the same, and so does one that the repository
-brings: Rust looks as the setting goes on and before each request (`acp/session/kept_allows.rs`; the page asks
-`agent_kept_allow`). Only a file that is not there, or is empty, allows nothing. One that cannot be read, or no
-answer from Rust, counts as an allow: the program begins anew once, and if that settles nothing the request is
-given back unsent with the reason. The mode is set back at once and not after that look. A Claude that began
-before the setting always counts, whatever the files say: it was told nothing, so a hook or an agent file of
-the repository could let it write. One new start for each time the setting goes on is the price.
-
-An agent at work whose page was loaded anew has no page that could ask or stop it, so Rust ends it as the
-setting goes on (`end_orphans` in `acp/session/ending.rs`, by the cue `agents_asking`).
+**An allow given for good is held by the hook in Claude Code, not for a command in Codex.** A person may give their
+program a lasting allow; it then asks nothing more of that kind. While Ask before every write is on, the hook on
+`PreToolUse` puts Claude Code's question before the program reaches its own rules. In Codex a command is left to
+Codex, so one that the person's own `prefix_rule` allows goes without a question; a file tool still asks
+(`docs/specs/2026-12-25-the-task-as-a-conversation.md`, "What does not hold").
 
 ### 2.4 A request that needs the person
 
@@ -401,7 +385,7 @@ every command would ask about each that only reads. The setting's caption and th
 | Loses a cancel written behind half a line, as Claude does | as for Claude | not kept |
 | Goes on with a command it left running after the turn's answer, and tells its end | no turn is opened for it | `work-after-the-turn` |
 | Asks for a tool of a tool server when the tool calls itself destructive, and not when it calls itself read-only or not destructive; the request has no title | the title comes from the call told before it | `tool-server-calls` |
-| Asks before a destructive write of Atlas's tool server, and then forwards the server's own question **without the call it is about**: a call answers for one question only | Codex is told not to ask where the server is Atlas's own program, and the server is made to ask, in one setting (`acp/launch/codex_config.rs`). One question is left, with its call | not kept |
+| Asks before a destructive write of Atlas's tool server, and then forwards the server's own question **without the call it is about**: a call answers for one question only | Codex is told not to ask where the server is Atlas's own program, and the server is made to ask, in one setting (measured over ACP, whose code is gone). One question is left, with its call | not kept |
 | Says of itself `active`, `waitingOnApproval` or `idle` (`session_info_update`) | the state shown may come from it instead of from silence | every one |
 | Ends within 250 ms when only the adapter is killed | the group is ended all the same | `killed-while-text-streams` |
 
@@ -429,8 +413,7 @@ maintainers' account; the recordings here loaded only conversations in `default`
 |---|---|
 | the engine that spoke ACP in Rust: the crate `agent-protocol`, the client, the actor and the first fold of `turn-engine`, `acp/conversations` of `agent-hosting`, the page's `held/` | gone on 2026-12-26 |
 | the page's client: `acp-client.ts`, `use-acp-session.ts`, `session-updates/` but the rows a talk draws, `connection/` and what only they used of `permissions/` and `turns/` | gone on 2026-12-27 |
-| the commands `acp_start`, `acp_send`, `acp_stop` | S18, in Rust; no screen calls them |
-| the adapters of the programs, their download and the registry that names them | S52, S18 |
+| the commands `acp_start`, `acp_send`, `acp_stop`, the crate `agent-hosting` with them, the adapters of the programs, their download, and the doctor | gone on 2026-12-27 |
 
 The chat panel stays as it looks: `src/widgets/acp-chat-panel/` takes its conversation through one prop, `useSession`
 (`UseSession` of `src/features/acp-session`), which the terminal's conversation fills. Stay too, because

@@ -11,7 +11,7 @@ use crate::isolation::NotRemoved;
 )]
 pub enum Why {
     Unsupported,
-    /// This agent's program, Node.js or connector is being installed. Nothing was touched.
+    /// This agent's program, or Node.js is being installed. Nothing was touched.
     Installing {
         runtime_id: String,
     },
@@ -42,10 +42,8 @@ pub enum Why {
 pub enum KeptBy {
     #[cfg(target_os = "macos")]
     Keychain,
-    /// The sign-in's own file, or a `claude` still asked about it, which could write it again.
+    /// The sign-in's own file.
     File,
-    /// The browser sign-in did not end, so its login could still arrive.
-    Browser,
 }
 
 impl From<NotRemoved> for Why {

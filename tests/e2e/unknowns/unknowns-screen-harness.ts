@@ -9,8 +9,8 @@ import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-ar
  */
 const RUNTIME = {
   id: "claude-acp", label: "Claude Code", description: "", website: null, license: null, verified: true,
-  icon: null, brandInk: null, launchKind: "npx", state: "ready", cliPath: "/opt/homebrew/bin/claude",
-  adapterPath: null, adapterPackage: "@agentclientprotocol/claude-agent-acp", isolated: true,
+  icon: null, brandInk: null, state: "ready", cliPath: "/opt/homebrew/bin/claude",
+  
 };
 
 export type Row = { slug: string; line: number | null; statement: string; state: string; paths: string[] };

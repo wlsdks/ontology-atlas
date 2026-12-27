@@ -3,7 +3,7 @@
 //! file names a writer spells without writing that file.
 
 /// Each writes the path it is given, so a call of it is a write call.
-pub const PASSES_ON: [&str; 89] = [
+pub const PASSES_ON: [&str; 86] = [
     "agent_undo::durable_write::create_empty",
     "agent_undo::durable_write::open_to_append",
     "agent_undo::durable_write::write_durably",
@@ -46,9 +46,6 @@ pub const PASSES_ON: [&str; 89] = [
     "hardened_git::index_copy::IndexCopy::to_be_written",
     "hardened_git::index_copy::OpenIndex::write_to",
     "agent_setup::install::node::download_with_progress",
-    "agent_setup::install::setup::effects::AppEffects::download",
-    "agent_setup::isolation::keep_settings",
-    "agent_setup::isolation::link_credentials",
     "vault_agent::agent_setup::stable_copy::fill_temp",
     "vault_agent::agent_setup::stable_copy::replace",
     "vault_agent::agent_setup::stable_copy::write_then_rename",
@@ -97,7 +94,7 @@ pub const PASSES_ON: [&str; 89] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 52] = [
+pub const NO_APP_FILE: [(&str, &str); 51] = [
     (
         "agent_setup::install::node::older::a_program_runs_from",
         "nothing: Windows refuses to open a running program for writing, and that is the question",
@@ -129,10 +126,6 @@ pub const NO_APP_FILE: [(&str, &str); 52] = [
     (
         "mcp_server::write_receipts::append",
         "the file named by whoever starts the server; the app's own has the line of `ReceiptsFile`",
-    ),
-    (
-        "agent_setup::isolation::current_login::ClaudeFolder::signed_in_everywhere",
-        "an empty folder, for one question and removed at once",
     ),
     (
         "vault_archives::undo_commands::PersonWriter::write",

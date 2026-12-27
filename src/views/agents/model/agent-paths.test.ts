@@ -25,12 +25,9 @@ function runtime(id: string, state: AcpRuntimeStatus['state'], extra: Partial<Ac
     verified: true,
     icon: null,
     brandInk: null,
-    launchKind: 'npx',
     state,
     cliPath: null,
-    adapterPath: null,
-    adapterPackage: null,
-    isolated: true,
+    
     installable: false,
     ...extra,
   };
@@ -162,8 +159,8 @@ describe('rows', () => {
 
   const runtimes = [
     runtime('claude-acp', 'ready', { label: 'Claude Agent' }),
-    runtime('codex-acp', 'ready', { label: 'Codex', isolated: false }),
-    runtime('gemini', 'ready', { label: 'Gemini CLI', isolated: false }),
+    runtime('codex-acp', 'ready', { label: 'Codex' }),
+    runtime('gemini', 'ready', { label: 'Gemini CLI' }),
     runtime('cursor', 'cli-missing', { label: 'Cursor' }),
     runtime('goose', 'cli-missing', { label: 'goose' }),
     runtime('amp-acp', 'login-needed', { label: 'Amp' }),

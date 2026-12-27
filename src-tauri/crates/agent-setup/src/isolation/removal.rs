@@ -6,14 +6,14 @@ use std::io;
 use std::path::Path;
 use std::time::Duration;
 
-use super::copied_sign_in::{Held, NO_COPY_MARK, held_in};
+use super::copied_sign_in::{NO_COPY_MARK, kept_in};
 #[cfg(target_os = "macos")]
 use super::keychain;
-use super::{IsolationSpec, isolation_for, sign_in};
+use super::{IsolationSpec, isolation_for, sign_in_mark};
 
 /// How long a press waits for the keychain. macOS may ask for the password first, and a dialog the
 /// person is typing in must not close under them.
-pub const PASSWORD_DIALOG_TIME: Duration = Duration::from_mins(2);
+pub(crate) const PASSWORD_DIALOG_TIME: Duration = Duration::from_mins(2);
 
 /// The sign-in Atlas's folder keeps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -33,7 +33,6 @@ pub(crate) struct Kept {
     pub sign_in: KeptSignIn,
     /// Clearing the folder would delete something. A keychain that is only silent does not count.
     pub removable: bool,
-    pub past_chats: bool,
 }
 
 pub(crate) fn kept_for(runtime_id: &str, app_data_dir: &Path) -> Kept {
@@ -41,26 +40,19 @@ pub(crate) fn kept_for(runtime_id: &str, app_data_dir: &Path) -> Kept {
         return Kept {
             sign_in: KeptSignIn::None,
             removable: false,
-            past_chats: false,
         };
     };
     let config_dir = spec.dir(app_data_dir);
     let sign_in = if spec.links_terminal_login() {
         KeptSignIn::None
     } else {
-        match held_in(&config_dir) {
-            Held::Own | Held::Unmarked => KeptSignIn::App,
-            Held::Nothing => KeptSignIn::None,
-            #[cfg(target_os = "macos")]
-            Held::Unanswered => KeptSignIn::Unknown,
-        }
+        kept_in(&config_dir)
     };
     Kept {
         sign_in,
         removable: sign_in == KeptSignIn::App
             || config_dir.is_symlink()
             || holds_more_than_chats(spec, &config_dir),
-        past_chats: holds_past_chats(spec, &config_dir),
     }
 }
 
@@ -102,7 +94,7 @@ fn holds_a_chat(folder: &Path) -> bool {
 
 /// Why something Atlas put on this computer is, or may be, still there.
 #[derive(Debug)]
-pub enum NotRemoved {
+pub(crate) enum NotRemoved {
     /// The keychain did not say whether it still holds the sign-in.
     #[cfg(target_os = "macos")]
     KeychainUnanswered,
@@ -183,7 +175,7 @@ fn remove_app_login(
         gone(std::fs::remove_file(config_dir.join(spec.credentials_file)))
             .map_err(NotRemoved::SignIn)?;
     }
-    sign_in::forget_signed_in_here(config_dir).map_err(NotRemoved::SignIn)
+    sign_in_mark::forget_signed_in_here(config_dir).map_err(NotRemoved::SignIn)
 }
 
 /// Empties the folder Atlas keeps for `runtime_id` except its past chats: the sign-in first, and

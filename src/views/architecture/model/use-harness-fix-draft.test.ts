@@ -15,7 +15,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 });
 vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({ detectAcpRuntimes: () => mocks.detect() }));
 
-const ready = { id: 'claude-acp', label: 'Claude Code', state: 'ready', verified: true, isolated: true };
+const ready = { id: 'claude-acp', label: 'Claude Code', state: 'ready', verified: true };
 
 describe('useHarnessFixDraft', () => {
   beforeEach(() => {

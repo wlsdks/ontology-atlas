@@ -29,7 +29,7 @@ vi.mock('@/shared/lib/agent-accounts/tauri-agent-accounts-link', () => ({
 
 /** What Atlas itself holds; with nothing of it, the program here is the person's own. */
 const atlasHolds = ({ program = false, node = false, signIn = 'none' }: Held) => {
-  native.held = { facts: { program: true, signIn: 'computer', atlasInstalled: program || node || signIn === 'app', removes: { program, node, signIn } } };
+  native.held = { facts: { program: true, atlasInstalled: program || node || signIn === 'app', removes: { program, node, signIn } } };
 };
 
 const settle = () => act(async () => { for (let turn = 0; turn < 30; turn += 1) await Promise.resolve(); });
@@ -41,7 +41,7 @@ async function show(seen: () => SignInSeen, found: AcpRuntimeStatus['state'], cl
   link.now = scriptedAgentAccounts({ list: async () => ({ is: 'done', value: { accounts: [twoAccounts.accounts[0]!], chosen: null } }), whoIsSignedIn: async () => seen() });
   const claude = {
     id: 'claude-acp', label: 'Claude Code', description: '', website: 'https://example.com/adapter', license: null, verified: true, icon: null, brandInk: null,
-    launchKind: 'npx', state: found, cliPath, adapterPath: null, adapterPackage: 'an-adapter', isolated: true, installable: true,
+    state: found, cliPath, installable: true,
   } as unknown as AcpRuntimeStatus;
   await renderInAppRouter(
     <IntlProvider locale="en" messages={en}>
@@ -134,7 +134,7 @@ describe('what an earlier Atlas installed or signed in', () => {
     native.answers.set('acp_setup_remove', () => { atlasHolds({}); return { nodeKept: null, chatsEnded: true }; });
     await choose('agent-setup-remove');
     expect(removals()).toEqual(['acp_setup_remove']);
-    expect(screen.getByTestId('agent-setup-removed')).toHaveTextContent('Removed. Your past chats were kept.Claude still answers here with the Claude Code you installed yourself.');
+    expect(screen.getByTestId('agent-setup-removed')).toHaveTextContent('Removed. Your past chats were kept.The Claude Code you installed yourself stays.');
     expect(menu()).toBeNull();
   });
 
@@ -149,7 +149,7 @@ describe('what an earlier Atlas installed or signed in', () => {
 
   it('removes a sign-in Atlas keeps, alone, also where the program is gone', async () => {
     atlasHolds({ signIn: 'app' });
-    native.answers.set('acp_reset_connection', () => { atlasHolds({}); return [{ id: 'login', state: 'ok', fixable: false, blocked: false }]; });
+    native.answers.set('acp_reset_connection', () => { atlasHolds({}); return { nodeKept: null, chatsEnded: true }; });
     await show(() => ({ is: 'noProgram', before: null, sameAs: null }), 'cli-missing', null);
     fireEvent.click(menu()!);
     expect(screen.queryByTestId('agent-setup-remove')).toBeNull();

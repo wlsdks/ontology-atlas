@@ -13,7 +13,7 @@ import { MissedPress } from './MissedPress';
 const detect = vi.hoisted(() => vi.fn());
 vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({ detectAcpRuntimes: detect }));
 
-const tool = (id: string, label: string, state = 'ready') => ({ id, label, state, verified: true, isolated: true });
+const tool = (id: string, label: string, state = 'ready') => ({ id, label, state, verified: true });
 const CLAUDE = tool('claude-acp', 'Claude Agent');
 const CODEX = tool('codex-acp', 'Codex');
 const VAULT = '/work/shop/atlas';
@@ -83,7 +83,7 @@ describe('MissedPress', () => {
     ['none is on the computer', []],
     ['the only one is signed out', [{ ...CLAUDE, state: 'login-needed' }]],
     ['its sign-in cannot be told', [{ ...CLAUDE, state: 'login-unknown' }]],
-    ['the app cannot stop its writes', [{ ...tool('other-acp', 'Other'), isolated: false }]],
+    ['the only one is no program Atlas opens', [tool('other-acp', 'Other')]],
   ])('leads to Agents, with no button and no request, when %s', async (_, found) => {
     detect.mockResolvedValue(found);
     await show();

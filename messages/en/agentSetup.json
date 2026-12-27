@@ -32,7 +32,7 @@
     "failedChat": "One open chat did not stop, so Remove could not finish. Your other open chats may have ended. Try again.",
     "doneNode": "Node.js stayed, because another agent uses it.",
     "doneNodeInUse": "An older Node.js stayed, because a program still runs on it. When that program ends, open this page again to remove it.",
-    "doneOwn": "Claude still answers here with the Claude Code you installed yourself.",
+    "doneOwn": "The Claude Code you installed yourself stays.",
     "bodyPrograms": "Deletes Atlas's own Claude Code and Node.js. Open chats end.",
     "bodyProgram": "Deletes Atlas's own Claude Code. Open chats end.",
     "bodyNode": "Deletes Atlas's own Node.js. Open chats end.",
@@ -46,8 +46,6 @@
     "title": "Remove the Claude sign-in Atlas keeps?",
     "body": "Open chats end. Chats in Atlas use your terminal's sign-in, not this one.",
     "stays": "Your past chats and your terminal's sign-in stay.",
-    "done": "Atlas's own sign-in was deleted. Your past chats were kept.",
-    "doneComputer": "Atlas's own sign-in was deleted. Chats stay signed in through this computer's own sign-in.",
-    "doneUnknown": "Atlas's own sign-in was deleted. Atlas could not check whether chats are still signed in some other way."
+    "done": "Atlas's own sign-in was deleted. Your past chats were kept."
   }
 }

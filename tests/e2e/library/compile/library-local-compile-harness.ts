@@ -239,9 +239,8 @@ export async function installLocalCompileHarness(
           }
           if (command === "acp_detect_runtimes") return Promise.resolve(detectedRuntime ? [{
             id: detectedRuntime, label: detectedRuntime === 'codex-acp' ? 'Codex' : 'Claude Code',
-            state: 'ready', verified: true, isolated: true, launchKind: 'npx',
+            state: 'ready', verified: true, 
             cliPath: detectedRuntime === 'codex-acp' ? '/opt/homebrew/bin/codex' : '/opt/homebrew/bin/claude',
-            adapterPackage: detectedRuntime === 'codex-acp' ? '@agentclientprotocol/codex-acp@1.10.0' : '@agentclientprotocol/claude-agent-acp@0.75.1',
           }] : []);
           return Promise.reject(new Error(`No local Compile stub for ${command}`));
         } catch (error) {

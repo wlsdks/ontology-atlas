@@ -6,15 +6,15 @@ const runtime = { id: "claude", label: "Claude" };
 describe("selectVaultAgentRuntimes", () => {
   it("keeps only ready, verified programs that have a talk", () => {
     const picked = selectVaultAgentRuntimes([
-      { id: "claude-acp", label: "Claude", state: "ready", verified: true, isolated: true },
-      { id: "codex-acp", label: "Codex", state: "ready", verified: false, isolated: true },
-      { id: "gemini", label: "Gemini", state: "ready", verified: true, isolated: true },
+      { id: "claude-acp", label: "Claude", state: "ready", verified: true },
+      { id: "codex-acp", label: "Codex", state: "ready", verified: false },
+      { id: "gemini", label: "Gemini", state: "ready", verified: true },
     ] as never);
     expect(picked.map((item) => item.id)).toEqual(["claude-acp"]);
   });
 
   it("keeps a signed-out agent used before, after every signed-in one", () => {
-    const tool = (id: string, state: string, chattedBefore: boolean) => ({ id, label: id, state, chattedBefore, verified: true, isolated: true });
+    const tool = (id: string, state: string, chattedBefore: boolean) => ({ id, label: id, state, chattedBefore, verified: true });
     const picked = selectVaultAgentRuntimes([
       tool("claude-acp", "login-needed", true),
       tool("codex-acp", "ready", false),

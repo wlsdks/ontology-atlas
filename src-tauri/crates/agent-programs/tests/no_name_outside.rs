@@ -1,6 +1,5 @@
 //! T13 (`docs/architecture/ai-extension.md` 6): the turn engine, the judge and the host of terminals name no agent
-//! program, nor a field only one of them sends. The app crate, `agent-setup`, `agent-hosting` and the page still
-//! do in the files listed here, a list that only shrinks.
+//! program, nor a field only one of them sends. The app crate, `agent-setup` and the page still do in the files listed here, a list that only shrinks.
 #![expect(
     clippy::disallowed_methods,
     reason = "the test reads the source of other crates"
@@ -78,20 +77,11 @@ fn no_source_of_the_engine_the_judge_or_the_terminal_host_names_a_program() {
 
 /// What still asks "is it this program?" of an id, instead of asking the program's file.
 const STILL_NAMES_ONE: &[&str] = &[
-    "src-tauri/crates/agent-hosting/src/acp/session/fix_scope.rs",
-    "src-tauri/crates/agent-hosting/src/acp/session/registry.rs",
-    "src-tauri/crates/agent-hosting/src/acp/session/start.rs",
     "src-tauri/crates/agent-setup/src/detection.rs",
-    "src-tauri/crates/agent-setup/src/detection/login_probe.rs",
-    "src-tauri/crates/agent-setup/src/install/answers.rs",
     "src-tauri/crates/agent-setup/src/install/cli.rs",
     "src-tauri/crates/agent-setup/src/isolation.rs",
     "src-tauri/crates/agent-setup/src/isolation/copied_sign_in.rs",
-    "src-tauri/crates/agent-setup/src/isolation/current_login.rs",
     "src-tauri/crates/agent-setup/src/isolation/login_lock.rs",
-    "src-tauri/crates/agent-setup/src/isolation/sign_in.rs",
-    "src-tauri/crates/agent-setup/src/launch/adapter_packages.rs",
-    "src-tauri/crates/agent-setup/src/launch/runtime_environment.rs",
     "src-tauri/crates/agent-setup/src/runtime.rs",
     "src-tauri/crates/agents-at-work/src/agent_tool.rs",
     "src/shared/lib/agent-activity/agent-display-name.ts",
@@ -123,7 +113,6 @@ fn the_app_and_the_page_name_a_program_in_the_listed_files_only() {
     let mut found = Vec::new();
     for (folder, endings) in [
         ("src-tauri/src", &["rs"][..]),
-        ("src-tauri/crates/agent-hosting/src", &["rs"]),
         ("src-tauri/crates/agent-setup/src", &["rs"]),
         ("src-tauri/crates/agents-at-work/src", &["rs"]),
         ("src-tauri/crates/build-output-clearing/src", &["rs"]),

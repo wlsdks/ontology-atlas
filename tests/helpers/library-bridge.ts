@@ -29,7 +29,6 @@ import { createOpenVaultBridge } from './open-vault-bridge';
 import { recordFakes } from './record-fakes';
 import { saveConflict } from './save-conflict';
 import { askTextCommand, TEXT_COMMANDS } from './text-commands';
-import { writeRule, writeRuleFakes, type PlacedFiles } from './write-rule-stand-in';
 
 const CONNECTORS = '.ontology-atlas/connectors.json';
 
@@ -40,16 +39,16 @@ export const LIBRARY_VAULT_ROOT = '/Users/probe/Ontology Atlas/launch';
 
 const RUNTIME = {
   id: 'claude-acp', label: 'Claude Agent', description: '', website: null, license: null,
-  verified: true, icon: null, brandInk: null, launchKind: 'npx', state: 'ready',
-  cliPath: '/opt/homebrew/bin/claude', adapterPath: null,
-  adapterPackage: '@agentclientprotocol/claude-agent-acp', isolated: true,
+  verified: true, icon: null, brandInk: null, state: 'ready',
+  cliPath: '/opt/homebrew/bin/claude', 
+  
 };
 
 export type LibraryRuntimeId = 'claude-acp' | 'codex-acp';
 
 export const LIBRARY_RUNTIMES: Record<LibraryRuntimeId, typeof RUNTIME> = {
-  'claude-acp': { ...RUNTIME, id: 'claude-acp', adapterPackage: '@agentclientprotocol/claude-agent-acp@0.75.1' },
-  'codex-acp': { ...RUNTIME, id: 'codex-acp', label: 'Codex', cliPath: '/opt/homebrew/bin/codex', adapterPackage: '@agentclientprotocol/codex-acp@1.10.0' },
+  'claude-acp': { ...RUNTIME, id: 'claude-acp' },
+  'codex-acp': { ...RUNTIME, id: 'codex-acp', label: 'Codex', cliPath: '/opt/homebrew/bin/codex' },
 };
 
 /** The page an agent writes in the `successful-write` scenario. */
@@ -105,8 +104,6 @@ export interface LibraryBridgeOptions {
   permissionFile?: string;
   permissionText?: string;
   permissionKind?: 'wiki' | 'ontology-patch';
-  /** Where Rust places the files a request names; `elsewhere` when absent, which keeps every write on its card. */
-  placed?: PlacedFiles;
   /** Whether the folder's disk opens `Wiki/` as `wiki/`; absent, the page check cannot tell. */
   foldsCase?: boolean;
   /** Detected agents; none for a machine without one. */
@@ -317,8 +314,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   };
 
-  writeRule.placed = options.placed ?? 'elsewhere';
-  const operation = invokeOf({ ...talkActs(() => claude.wire), ...recordFakes(text, () => files.keys()), ...writeRuleFakes }, (command, args) => {
+  const operation = invokeOf({ ...talkActs(() => claude.wire), ...recordFakes(text, () => files.keys()) }, (command, args) => {
     if (TEXT_COMMANDS.includes(command)) return askTextCommand(command, args as JsonRecord);
     if (openVault.answers(command)) return openVault.invoke(command, args);
     return options.fallback?.(command, args as JsonRecord) ?? null;
