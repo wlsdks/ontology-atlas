@@ -322,3 +322,191 @@ fn the_wait_for_a_copy() {
         println!("{size} bytes: median {:?}, most {:?}", waits[7], waits[14]);
     }
 }
+
+/// A turn that had `t.csv` copied and written, after which `spoils` is done to it and a note is written.
+#[cfg(unix)]
+fn a_note_written_after(place: &Place, spoils: impl FnOnce(&std::path::Path)) -> UndoStore {
+    place.put("t.csv", b"1");
+    place.put("note.md", b"before");
+    let store = place.store();
+    let turn = store.begin_turn("one", false).unwrap().turn_id;
+    store
+        .copy_before_a_write("one", &turn, &names(&["t.csv"]), |_| false)
+        .unwrap();
+    place.put("t.csv", b"22");
+    spoils(&place.vault.join("t.csv"));
+    place.put("note.md", b"after");
+    store
+        .close_group("one", &turn, false, AgentWindow::Unknown)
+        .unwrap();
+    store
+        .end_turn("one", &turn, false, AgentWindow::Unknown)
+        .unwrap();
+    store
+}
+
+#[cfg(unix)]
+struct WritesThrough(PathBuf);
+
+#[cfg(unix)]
+impl VaultWriter for WritesThrough {
+    fn holds_unsaved_words(&self, _: &str) -> bool {
+        false
+    }
+
+    fn write(
+        &self,
+        path: &str,
+        bytes: &[u8],
+        _: Option<u32>,
+        _: Option<&[u8]>,
+    ) -> Result<(), String> {
+        fs::write(self.0.join(path), bytes).map_err(|error| error.to_string())
+    }
+
+    fn remove(&self, path: &str, _: &[u8]) -> Result<(), String> {
+        fs::remove_file(self.0.join(path)).map_err(|error| error.to_string())
+    }
+}
+
+#[cfg(unix)]
+fn makes_unreadable(path: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o200)).unwrap();
+}
+
+#[cfg(unix)]
+fn makes_a_pipe(path: &std::path::Path) {
+    let made = std::process::Command::new("mkfifo").arg(path).status();
+    assert!(made.unwrap().success());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_copied_file_that_cannot_be_read_any_more_costs_a_note_nothing() {
+    type Spoils = fn(&std::path::Path);
+    let ways: [(&str, Spoils); 5] = [
+        ("unreadable", makes_unreadable),
+        ("a folder", |path| {
+            fs::remove_file(path).unwrap();
+            fs::create_dir(path).unwrap();
+        }),
+        ("a pipe", |path| {
+            fs::remove_file(path).unwrap();
+            makes_a_pipe(path);
+        }),
+        ("a link", |path| {
+            fs::remove_file(path).unwrap();
+            std::os::unix::fs::symlink("note.md", path).unwrap();
+        }),
+        ("too large", |path| {
+            let file = fs::File::options().write(true).open(path).unwrap();
+            file.set_len(64 * 1024 * 1024).unwrap();
+        }),
+    ];
+    for (way, spoils) in ways {
+        let place = Place::new();
+        let store = a_note_written_after(&place, spoils);
+        assert_eq!(
+            listed(&store, "one"),
+            (names(&["note.md"]), names(&["t.csv"])),
+            "{way}"
+        );
+        let doubt = &store.changes("one").unwrap().cannot_tell[0];
+        assert_eq!(doubt.file.change, FileChange::Modified, "{way}");
+        let next = store.begin_turn("two", false).unwrap().turn_id;
+        store
+            .end_turn("two", &next, false, AgentWindow::Unknown)
+            .unwrap();
+        let undone = store.undo("one", None, &WritesThrough(place.vault.clone()));
+        assert_eq!(undone.unwrap().restored.len(), 1, "{way}");
+        let note = fs::read(place.vault.join("note.md")).unwrap();
+        assert_eq!(note, b"before", "{way}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_data_file_unreadable_after_the_turn_holds_back_its_own_undo_alone() {
+    let place = Place::new();
+    place.put("t.csv", b"1");
+    place.put("note.md", b"before");
+    let store = place.store();
+    turn(
+        &place,
+        &store,
+        "one",
+        &[("note.md", b"after"), ("t.csv", b"22")],
+    );
+    makes_unreadable(&place.vault.join("t.csv"));
+    assert_eq!(store.changes("one").unwrap().groups.len(), 2);
+    let undone = store
+        .undo("one", None, &WritesThrough(place.vault.clone()))
+        .unwrap();
+    assert_eq!(undone.restored.len(), 1);
+    assert_eq!(undone.refused[0].files[0].reason, HeldBack::Edited);
+    assert_eq!(fs::read(place.vault.join("note.md")).unwrap(), b"before");
+}
+
+#[cfg(unix)]
+#[test]
+fn an_undo_reads_nothing_through_a_folder_that_became_a_link() {
+    for name in ["conf/config", "conf/config.md"] {
+        let place = Place::new();
+        fs::create_dir(place.vault.join("conf")).unwrap();
+        place.put(name, b"1");
+        let store = place.store();
+        turn(&place, &store, "one", &[(name, b"22")]);
+        let outside = tempfile::tempdir().unwrap();
+        let far = outside.path().join(name.strip_prefix("conf/").unwrap());
+        fs::write(&far, "far away").unwrap();
+        fs::remove_dir_all(place.vault.join("conf")).unwrap();
+        std::os::unix::fs::symlink(outside.path(), place.vault.join("conf")).unwrap();
+        let undone = store
+            .undo("one", None, &WritesThrough(place.vault.clone()))
+            .unwrap();
+        assert_eq!(undone.refused[0].files[0].reason, HeldBack::Edited);
+        assert!(undone.changes.cannot_tell.is_empty(), "{name}");
+        assert_eq!(fs::read(far).unwrap(), b"far away");
+        let whole = place.whole_store();
+        assert!(
+            !whole
+                .iter()
+                .any(|bytes| bytes.windows(8).any(|part| part == b"far away")),
+            "{name}"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_file_with_a_second_name_is_named_and_not_copied() {
+    let place = Place::new();
+    place.put(".env", b"hidden words");
+    fs::hard_link(place.vault.join(".env"), place.vault.join("table.csv")).unwrap();
+    place.put("later.csv", b"1");
+    let store = place.store();
+    let turn = store.begin_turn("one", false).unwrap().turn_id;
+    let both = names(&["table.csv", "later.csv"]);
+    store
+        .copy_before_a_write("one", &turn, &both, |_| false)
+        .unwrap();
+    place.put("table.csv", b"hidden words, more");
+    fs::remove_file(place.vault.join("later.csv")).unwrap();
+    fs::hard_link(place.vault.join(".env"), place.vault.join("later.csv")).unwrap();
+    store
+        .end_turn("one", &turn, false, AgentWindow::Unknown)
+        .unwrap();
+    let (reached, mut named) = listed(&store, "one");
+    named.sort();
+    assert_eq!(
+        (reached, named),
+        (names(&[]), names(&["later.csv", "table.csv"]))
+    );
+    let whole = place.whole_store();
+    assert!(
+        !whole
+            .iter()
+            .any(|bytes| bytes.windows(12).any(|part| part == b"hidden words"))
+    );
+}

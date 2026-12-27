@@ -25,7 +25,7 @@ use vault_index::Volume;
 use crate::agent_window::AgentWindow;
 use crate::content_store::{ContentStore, content_hash};
 use crate::conversation_record::{ConversationRecord, GroupFile, changed_files};
-use crate::cut_short_turn::{CutShortTurn, OpenTurnMark, unlisted_files};
+use crate::cut_short_turn::{CutShortTurn, MarkedStamp, OpenTurnMark, unlisted_files};
 use crate::durable_write::{sweep_partials, write_durably};
 use crate::undo_error::UndoError;
 use crate::vault_scan::{Scanned, VaultScan, below_any, current_version, scan, tracks};
@@ -51,7 +51,6 @@ pub use answers::{
     RefusedGroup, ShownText, TurnBegun, UndoOutcome,
 };
 use kept_files::{RecordedRoot, prune_other_scans, read_scan, write_scan};
-pub(crate) use other_files::stamp_at;
 use other_files::{Bounds, OtherFiles};
 pub use other_files::{MOST_OF_A_FILE, MOST_OF_A_TURN};
 pub use removal::{EveryMark, MarkedBy, MarkedStore};
@@ -431,12 +430,18 @@ impl UndoStore {
                 next,
                 cost,
                 kept_changing,
+                lost,
             } = scanned;
             guard.other_files.note_copies(&previous, &next);
             let unseen: BTreeSet<String> = previous.unseen.union(&next.unseen).cloned().collect();
+            let mut changed = changed_files(&previous, &next, &unseen);
+            changed.retain(|file| !lost.contains(&file.path));
+            for path in lost {
+                guard.watches_instead(path);
+            }
             Rescanned {
                 began_ms,
-                changed: changed_files(&previous, &next, &unseen),
+                changed,
                 unseen,
                 next,
                 kept_changing,
@@ -750,8 +755,8 @@ impl UndoStore {
         let cut_short = match rescanned {
             Ok(Rescanned { next, changed, .. }) if has_baseline => {
                 let volume = Volume::of(&self.root);
-                let changed =
-                    mark.without_unmoved(changed, |path| stamp_at(&self.root, path, &volume));
+                let changed = mark
+                    .without_unmoved(changed, |path| MarkedStamp::at(&self.root, path, &volume));
                 let changed = unlisted_files(record.as_ref(), mark.turn, &changed, &next);
                 (!changed.is_empty()).then_some(CutShortTurn { changed })
             }

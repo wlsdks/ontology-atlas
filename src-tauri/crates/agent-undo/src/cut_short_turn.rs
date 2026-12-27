@@ -11,11 +11,12 @@ use std::path::{Path, PathBuf};
 use confined_files::fault_points::{Operation, perform};
 use confined_files::{StoredRecord, read_stored, replace_stored, set_aside};
 use serde::{Deserialize, Serialize};
-use vault_index::Stamp;
+use vault_index::{Stamp, Volume};
 
 use crate::conversation_record::{ConversationRecord, GroupFile};
 use crate::undo_error::UndoError;
 use crate::vault_scan::VaultScan;
+use crate::vault_scan::{is_nothing_there, stamp_at};
 
 const MARK_FILE: &str = "open-turn.json";
 /// The mark's format; one that names none is of it.
@@ -54,6 +55,17 @@ impl From<Stamp> for MarkedStamp {
     }
 }
 
+impl MarkedStamp {
+    /// Something stands there that is no file, or that nobody may look at.
+    const NO_FILE: Self = Self(-1, 0, 0);
+
+    /// `None` where nothing is.
+    pub(crate) fn at(root: &Path, relative: &str, volume: &Volume) -> Option<Self> {
+        let stamp = stamp_at(root, relative, volume).map(Self::from);
+        stamp.or_else(|| (!is_nothing_there(root, relative)).then_some(Self::NO_FILE))
+    }
+}
+
 fn mark_path(store: &Path) -> PathBuf {
     store.join(MARK_FILE)
 }
@@ -73,11 +85,9 @@ impl OpenTurnMark {
     pub(crate) fn without_unmoved(
         &self,
         changed: Vec<GroupFile>,
-        stamp_at: impl Fn(&str) -> Option<Stamp>,
+        now_at: impl Fn(&str) -> Option<MarkedStamp>,
     ) -> Vec<GroupFile> {
-        let has_moved = |path: &str, stood: &Option<MarkedStamp>| {
-            stamp_at(path).map(MarkedStamp::from) != *stood
-        };
+        let has_moved = |path: &str, stood: &Option<MarkedStamp>| now_at(path) != *stood;
         let mut changed = changed;
         changed.retain(|file| !self.copied.contains_key(&file.path));
         let others = self.copied.iter().chain(&self.not_copied);

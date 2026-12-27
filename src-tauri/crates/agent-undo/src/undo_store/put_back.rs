@@ -7,7 +7,7 @@ use crate::conversation_record::{ConversationRecord, GroupFile, Place, WriteGrou
 use crate::held_back::{HeldBack, held_back};
 use crate::told_turn::WhyCannotTell;
 use crate::undo_error::UndoError;
-use crate::vault_scan::{FileVersion, current_hash, current_version};
+use crate::vault_scan::{FileVersion, current_hash, current_version, tracks};
 use crate::vault_writer::VaultWriter;
 
 /// A file an undo has put back, with what it held before that.
@@ -286,6 +286,7 @@ impl UndoStore {
                 Err(UndoError::FileKeptChanging(path) | UndoError::FileTooLarge(path)) => {
                     StopReason::Edited(path)
                 }
+                Err(_) if !tracks(&self.root, &file.path) => StopReason::Edited(file.path.clone()),
                 Err(error) => StopReason::Failed(error),
             };
             let returned = moved

@@ -3,13 +3,11 @@
 //! stamp alone, so its change is named and no undo reaches it.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::io::ErrorKind;
 use std::path::Path;
 use std::sync::Arc;
 
 use confined_files::{folded_name, names_hidden_or_credential_file, vault_walk_skips_folder};
-use vault_index::{Stamp, Volume};
+use vault_index::Volume;
 
 use super::UndoStore;
 use super::state::VaultState;
@@ -17,7 +15,7 @@ use crate::conversation_record::{ConversationRecord, GroupFile, NOT_COPIED, id_o
 use crate::cut_short_turn::{MarkedStamp, OpenTurnMark};
 use crate::told_turn::WhyCannotTell;
 use crate::undo_error::UndoError;
-use crate::vault_scan::{VaultScan, below_any, current_version};
+use crate::vault_scan::{VaultScan, below_any, current_version, is_nothing_there, stamp_at};
 
 /// The agent waits for the copy, and each look of the turn reads the file again, so one file costs a moment. The
 /// file tools of an agent write text that a model wrote, which is far below it.
@@ -109,7 +107,7 @@ impl OtherFiles {
     fn moved(&self, root: &Path) -> Vec<Moved> {
         let volume = Volume::of(root);
         let moved = self.not_copied.iter().filter_map(|(path, known)| {
-            let seen = stamp_at(root, path, &volume).map(MarkedStamp::from);
+            let seen = MarkedStamp::at(root, path, &volume);
             (seen != known.seen).then(|| {
                 let now = NotCopied { seen, ..*known };
                 Moved {
@@ -164,25 +162,6 @@ impl LookedAt {
     }
 }
 
-/// The stamp of the regular file at `relative`, with no link on the way.
-pub(crate) fn stamp_at(root: &Path, relative: &str, volume: &Volume) -> Option<Stamp> {
-    let path = root.join(relative);
-    let mut folders = path.ancestors().skip(1).take_while(|one| *one != root);
-    let is_there = |folder: &Path| fs::symlink_metadata(folder).is_ok_and(|one| one.is_dir());
-    folders.all(is_there).then(|| volume.stamp(&path)).flatten()
-}
-
-/// `false` for a link, a folder, or what cannot be looked at: none of them is a file that a tool makes.
-fn is_nothing_there(root: &Path, relative: &str) -> bool {
-    let path = root.join(relative);
-    let mut ways = path.ancestors().take_while(|one| *one != root);
-    let nearest = ways.find_map(|one| match fs::symlink_metadata(one) {
-        Err(error) if error.kind() == ErrorKind::NotFound => None,
-        there => Some(there.is_ok_and(|there| there.is_dir()) && *one != *path),
-    });
-    nearest.unwrap_or(true)
-}
-
 fn is_in_a_system_folder(relative: &str) -> bool {
     let folders = relative.rsplit_once('/').map_or("", |(folders, _)| folders);
     folders.split('/').any(vault_walk_skips_folder)
@@ -229,6 +208,7 @@ impl UndoStore {
             let content = self.content(&mut state);
             drop(state);
 
+            let marked = MarkedStamp::at(&self.root, path, &volume);
             let stamp = stamp_at(&self.root, path, &volume);
             let size = stamp.map_or(0, |stamp| u64::try_from(stamp.size).unwrap_or(u64::MAX));
             let is_never_copied = is_below_unseen
@@ -253,7 +233,6 @@ impl UndoStore {
             };
             let mut state = cell.wait_until(cell.lock(), |state| !state.scanning);
             Self::open_turn(&state, conversation_id, turn_id)?;
-            let marked = stamp.map(MarkedStamp::from);
             match copy {
                 None => {
                     let watched = NotCopied::new(marked);
@@ -312,17 +291,23 @@ impl UndoStore {
             .cloned()
             .collect();
         for path in past {
-            state.other_files.copied.remove(&path);
-            state.open_questions.remove(&path);
-            let known = state
-                .scan
-                .as_mut()
-                .and_then(|scan| Arc::make_mut(scan).files.remove(&path));
-            let stood = known.map(|version| MarkedStamp::from(version.stamp()));
-            state
-                .other_files
-                .not_copied
-                .insert(path, NotCopied::new(stood));
+            state.watches_instead(path);
         }
+    }
+}
+
+impl VaultState {
+    /// The file is copied no more in this turn. What stood at the last look is what its change is told from.
+    pub(super) fn watches_instead(&mut self, path: String) {
+        self.other_files.copied.remove(&path);
+        self.open_questions.remove(&path);
+        let known = self
+            .scan
+            .as_mut()
+            .and_then(|scan| Arc::make_mut(scan).files.remove(&path));
+        let stood = known.map(|version| MarkedStamp::from(version.stamp()));
+        self.other_files
+            .not_copied
+            .insert(path, NotCopied::new(stood));
     }
 }

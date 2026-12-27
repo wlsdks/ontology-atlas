@@ -5,19 +5,18 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
-use std::io::Read;
+use std::io::{ErrorKind, Read};
 use std::path::Path;
 
 use confined_files::{
-    VAULT_NOTE_MAX_BYTES, WalkPartial, WalkedKind, is_settled_at, now_nanoseconds,
-    vault_walk_lists, walk_vault_files,
+    VAULT_NOTE_MAX_BYTES, WalkPartial, WalkedKind, is_only_in_the_cloud, is_settled_at,
+    now_nanoseconds, open_the_only_name, vault_walk_lists, walk_vault_files,
 };
 use serde::{Deserialize, Serialize};
 use vault_index::{Stamp, Volume};
 
 use crate::content_store::{ContentStore, content_hash};
 use crate::undo_error::UndoError;
-use crate::undo_store::stamp_at;
 
 /// The files outside the Markdown that bind a project to its code folder and record its meaning
 /// check. Undoing a turn without them would leave a binding the turn made.
@@ -164,11 +163,15 @@ pub(crate) fn scan(
         let stamp = volume.stamp(&root.join(&relative));
         (relative, stamp)
     });
-    let others = others
+    let of_others = others
         .iter()
         .map(|relative| (relative.clone(), stamp_at(root, relative, &volume)));
-    for (relative, stamp) in tracked.chain(others) {
+    let mut lost = BTreeSet::new();
+    for (relative, stamp) in tracked.chain(of_others) {
         let Some(stamp) = stamp else {
+            if others.contains(&relative) && !is_nothing_there(root, &relative) {
+                lost.insert(relative);
+            }
             continue;
         };
         match previous.files.get(&relative) {
@@ -195,7 +198,9 @@ pub(crate) fn scan(
     let read = std::thread::scope(|scope| {
         let running: Vec<_> = to_read
             .chunks(share)
-            .map(|paths| scope.spawn(|| read_and_keep(root, paths, previous, &volume, store)))
+            .map(|paths| {
+                scope.spawn(|| read_and_keep(root, paths, previous, &volume, store, others))
+            })
             .collect();
         running
             .into_iter()
@@ -208,8 +213,15 @@ pub(crate) fn scan(
             })
             .collect::<Result<Vec<_>, UndoError>>()
     })?;
-    for (versions, part, unstable) in read {
+    for ReadPart {
+        versions,
+        cost: part,
+        kept_changing: unstable,
+        lost: not_read,
+    } in read
+    {
         kept_changing.extend(unstable);
+        lost.extend(not_read);
         cost.read_files += part.read_files;
         cost.read_bytes += part.read_bytes;
         cost.stored_bytes += part.stored_bytes;
@@ -223,6 +235,7 @@ pub(crate) fn scan(
         next: VaultScan { files, unseen },
         cost,
         kept_changing,
+        lost,
     })
 }
 
@@ -231,9 +244,17 @@ pub(crate) struct Scanned {
     pub(crate) cost: ScanCost,
     /// The files of [`ScanCost::unstable_files`].
     pub(crate) kept_changing: BTreeSet<String>,
+    /// Those of `others` that could not be copied. None of them stops a scan.
+    pub(crate) lost: BTreeSet<String>,
 }
 
-type ReadPart = (Vec<(String, FileVersion)>, ScanCost, Vec<String>);
+#[derive(Default)]
+struct ReadPart {
+    versions: Vec<(String, FileVersion)>,
+    cost: ScanCost,
+    kept_changing: Vec<String>,
+    lost: Vec<String>,
+}
 
 fn read_and_keep(
     root: &Path,
@@ -241,12 +262,33 @@ fn read_and_keep(
     previous: &VaultScan,
     volume: &Volume,
     store: &ContentStore,
+    others: &BTreeSet<String>,
 ) -> Result<ReadPart, UndoError> {
-    let mut versions = Vec::with_capacity(paths.len());
-    let mut cost = ScanCost::default();
-    let mut kept_changing = Vec::new();
+    let mut part = ReadPart::default();
+    let ReadPart {
+        versions,
+        cost,
+        kept_changing,
+        lost,
+    } = &mut part;
     for relative in paths {
-        let read = match read_version(&root.join(relative), volume, relative) {
+        if others.contains(relative) {
+            match copy_of_another_file(root, relative, volume, store) {
+                Ok(None) => {}
+                Ok(Some((version, stored))) => {
+                    cost.read_files += 1;
+                    cost.read_bytes += version.size();
+                    cost.stored_bytes += stored;
+                    versions.push((relative.clone(), version));
+                }
+                Err(_) => lost.push(relative.clone()),
+            }
+            continue;
+        }
+        if stamp_at(root, relative, volume).is_none() {
+            continue;
+        }
+        let read = match read_version(&root.join(relative), volume, relative, Reads::ANote) {
             Ok(read) => read,
             // One file being written must not cost the whole snapshot.
             Err(error @ (UndoError::FileKeptChanging(_) | UndoError::FileTooLarge(_))) => {
@@ -271,7 +313,82 @@ fn read_and_keep(
         cost.stored_bytes += store.put(&version.hash, &bytes)?;
         versions.push((relative.clone(), version));
     }
-    Ok((versions, cost, kept_changing))
+    Ok(part)
+}
+
+fn copy_of_another_file(
+    root: &Path,
+    relative: &str,
+    volume: &Volume,
+    store: &ContentStore,
+) -> Result<Option<(FileVersion, u64)>, UndoError> {
+    if is_nothing_there(root, relative) {
+        return Ok(None);
+    }
+    let read = read_there(root, relative, volume, Reads::AnotherFile)?;
+    read.map(|(version, bytes)| Ok((version.clone(), store.put(&version.hash, &bytes)?)))
+        .transpose()
+}
+
+/// The stamp of the regular file at `relative`, with no link on the way.
+pub(crate) fn stamp_at(root: &Path, relative: &str, volume: &Volume) -> Option<Stamp> {
+    let path = root.join(relative);
+    let mut folders = path.ancestors().skip(1).take_while(|one| *one != root);
+    let is_there = |folder: &Path| fs::symlink_metadata(folder).is_ok_and(|one| one.is_dir());
+    folders.all(is_there).then(|| volume.stamp(&path)).flatten()
+}
+
+/// `false` for a link, there or on the way, for a folder, and for what cannot be looked at.
+pub(crate) fn is_nothing_there(root: &Path, relative: &str) -> bool {
+    let path = root.join(relative);
+    let mut ways = path.ancestors().take_while(|one| *one != root);
+    ways.all(|one| match fs::symlink_metadata(one) {
+        Err(error) if error.kind() == ErrorKind::NotFound => true,
+        there => there.is_ok_and(|there| there.is_dir()) && *one != *path,
+    })
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reads {
+    ANote,
+    /// Only one whose bytes are on this disk and under no second name.
+    AnotherFile,
+}
+
+impl Reads {
+    fn of(root: &Path, relative: &str) -> Self {
+        if tracks(root, relative) {
+            Self::ANote
+        } else {
+            Self::AnotherFile
+        }
+    }
+
+    fn open(self, path: &Path) -> std::io::Result<File> {
+        if self == Self::ANote {
+            return File::open(path);
+        }
+        if is_only_in_the_cloud(&fs::symlink_metadata(path)?) {
+            return Err(std::io::Error::other("its bytes are not on this disk"));
+        }
+        open_the_only_name(path)
+    }
+}
+
+/// `None` where nothing is. Whatever else stands there than a file is somebody's change under way.
+fn read_there(
+    root: &Path,
+    relative: &str,
+    volume: &Volume,
+    reads: Reads,
+) -> Result<Option<(FileVersion, Vec<u8>)>, UndoError> {
+    if stamp_at(root, relative, volume).is_some() {
+        return read_version(&root.join(relative), volume, relative, reads);
+    }
+    if is_nothing_there(root, relative) {
+        return Ok(None);
+    }
+    Err(UndoError::FileKeptChanging(relative.to_string()))
 }
 
 /// The current version and bytes of one tracked file, `None` when it is absent.
@@ -279,7 +396,7 @@ pub(crate) fn current_version(
     root: &Path,
     relative: &str,
 ) -> Result<Option<(FileVersion, Vec<u8>)>, UndoError> {
-    read_version(&root.join(relative), &Volume::of(root), relative)
+    read_there(root, relative, &Volume::of(root), Reads::of(root, relative))
 }
 
 /// What stands in one file of the vault.
@@ -298,7 +415,7 @@ pub fn text_there(root: &Path, relative: &str) -> TextThere {
         Ok(metadata) if metadata.len() > VAULT_NOTE_MAX_BYTES => return TextThere::NotRead,
         _ => {}
     }
-    match current_version(root, relative) {
+    match read_version(&path, &Volume::of(root), relative, Reads::ANote) {
         Ok(None) => TextThere::NoFile,
         Ok(Some((_, bytes))) => String::from_utf8(bytes).map_or_else(
             |no_text| TextThere::Bytes(no_text.into_bytes()),
@@ -316,14 +433,13 @@ pub(crate) fn current_hash(
     known: Option<&FileVersion>,
 ) -> Result<Option<String>, UndoError> {
     let volume = Volume::of(root);
-    let path = root.join(relative);
-    let Some(stamp) = volume.stamp(&path) else {
-        return Ok(None);
-    };
-    if let Some(known) = known.filter(|known| known.stands_for(stamp)) {
+    if let Some(stamp) = stamp_at(root, relative, &volume)
+        && let Some(known) = known.filter(|known| known.stands_for(stamp))
+    {
         return Ok(Some(known.hash.clone()));
     }
-    Ok(read_version(&path, &volume, relative)?.map(|(version, _)| version.hash))
+    let read = read_there(root, relative, &volume, Reads::of(root, relative))?;
+    Ok(read.map(|(version, _)| version.hash))
 }
 
 /// A scan of the vault named here waits on the barrier twice before it walks, so a test holds a
@@ -344,6 +460,7 @@ fn read_version(
     path: &Path,
     volume: &Volume,
     relative: &str,
+    reads: Reads,
 ) -> Result<Option<(FileVersion, Vec<u8>)>, UndoError> {
     #[cfg(test)]
     if KEEPS_CHANGING
@@ -361,7 +478,7 @@ fn read_version(
         if u64::try_from(before.size).unwrap_or(u64::MAX) > VAULT_NOTE_MAX_BYTES {
             return Err(UndoError::FileTooLarge(relative.to_string()));
         }
-        let mut file = match File::open(path) {
+        let mut file = match reads.open(path) {
             Ok(file) => file,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error.into()),

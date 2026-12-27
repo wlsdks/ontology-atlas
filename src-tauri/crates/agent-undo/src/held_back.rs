@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use crate::conversation_record::{ConversationRecord, GroupFile, Place, WriteGroup};
 use crate::undo_error::UndoError;
-use crate::vault_scan::{VaultScan, current_hash};
+use crate::vault_scan::{VaultScan, current_hash, tracks};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, PageType)]
 #[ts(crate = "::atlas_contract::for_the_macro::ts_rs")]
@@ -47,6 +47,8 @@ pub(crate) fn held_back(
         Err(UndoError::FileKeptChanging(_) | UndoError::FileTooLarge(_)) => {
             return Ok(Some(HeldBack::Edited));
         }
+        // The undo of the notes goes on.
+        Err(_) if !tracks(root, &file.path) => return Ok(Some(HeldBack::Edited)),
         Err(error) => return Err(error),
     };
     if hash == file.after || (group.is_half_undone() && hash == file.before) {
