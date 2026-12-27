@@ -1,6 +1,6 @@
 import { startTransition, useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
-import { FilePlus2, Library } from "lucide-react";
+import { FilePlus2 } from "lucide-react";
 
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
@@ -11,7 +11,8 @@ import { deadline } from "@/shared/lib/scheduling/delays";
 import { focusWhenDrawn } from "@/shared/lib/focus-intent/focus-when-drawn";
 import { yieldToFrame } from "@/shared/lib/scheduling/yield-to-frame";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Chip, Surface, Tooltip } from "@/shared/ui";
-import { AcpChatPanel, AcpChatResizeHandle, AcpDockHeader, CHAT_OPENED_WIKI, DOCK_SETTLE_FALLBACK_MS, useLeaving, useReplacedRequest } from "@/widgets/acp-chat-panel";
+import { TalkUnderHead } from "@/shared/ui/agent-dock/talk-head";
+import { AcpChatPanel, AcpChatResizeHandle, CHAT_OPENED_WIKI, DOCK_SETTLE_FALLBACK_MS, useLeaving, useReplacedRequest } from "@/widgets/acp-chat-panel";
 
 import { isDockColumn } from "../../lib/agent/dock-column";
 import { LIBRARY_HANDOFF_APPENDIX } from "../../lib/agent/library-handoff";
@@ -372,7 +373,7 @@ export function LibraryAgentDock({
           data-testid="library-agent-dock"
           data-agent-dock-surface="inset"
           data-agent-request-kind={openingRequest?.kind}
-          className={`${AGENT_DOCK_INSET_SURFACE_CLASS} left-3 flex min-h-0 w-auto shrink-0 flex-col p-4 focus-visible:outline-none xl:left-auto xl:w-[calc(var(--library-agent-chat-width)-var(--chrome-inset))]`}
+          className={`${AGENT_DOCK_INSET_SURFACE_CLASS} left-3 flex min-h-0 w-auto shrink-0 flex-col gap-3 p-[var(--card-pad)] focus-visible:outline-none xl:left-auto xl:w-[calc(var(--library-agent-chat-width)-var(--chrome-inset))]`}
         >
           <div className="hidden xl:contents">
             <AcpChatResizeHandle
@@ -381,17 +382,7 @@ export function LibraryAgentDock({
               onCommit={chatWidth.commitWidth}
             />
           </div>
-          <div className="flex flex-none items-center gap-1.5 pb-1">
-            <Library
-              size={ICON_SIZE.sm}
-              aria-hidden
-              className="flex-none text-[color:var(--color-text-quaternary)]"
-            />
-            <span className="min-w-0 truncate font-mono text-caption uppercase tracking-[var(--tracking-caps-16)] text-[color:var(--color-text-quaternary)]">
-              {tLibrary("title")}
-            </span>
-          </div>
-          <AcpDockHeader title={tChat("dockTitle")} onClose={onClose} />
+          <TalkUnderHead title={tChat("dockTitle")} name={tLibrary("title")} agent={runtime.label} closeLabel={tChat("close")} onClose={onClose} closeTestId="acp-dock-close">
           {panelMounted ? <AcpChatPanel
             key={runtime.id}
             keepKey={keepKey}
@@ -427,6 +418,7 @@ export function LibraryAgentDock({
               ) : null}
             </> : null}
           /> : null}
+          </TalkUnderHead>
         </Surface>
       ) : null}
     </div>

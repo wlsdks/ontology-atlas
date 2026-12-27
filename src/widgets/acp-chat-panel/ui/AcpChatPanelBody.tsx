@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslations } from 'use-intl';
 
 import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
@@ -74,10 +75,13 @@ import { CommandsNotice, NeedsTerminalNotice, TalkNotice, WholeWordsNotice } fro
 import { TalkTerminal } from './chat-panel/talk/TalkTerminal';
 import { useShownTerminal } from './chat-panel/talk/use-shown-terminal';
 import { useTalkUnderWay } from './chat-panel/talk/use-talk-under-way';
+import { TRANSCRIPT_STOP_CLASS } from './transcript/notice-class';
 import { StartFailedLine } from './chat-panel/folder-talk/StartFailedLine';
 import { useKeptTalk } from './chat-panel/folder-talk/use-kept-talk';
 import { useSeenStarting } from './chat-panel/folder-talk/use-seen-starting';
-import { TalkHead } from '@/shared/ui/agent-dock/talk-head';
+import { cn } from '@/shared/lib/cn';
+import { TalkSentence } from '@/shared/ui/agent-dock/talk-head';
+import { Select } from '@/shared/ui/fields/select';
 import { FirstWords } from '@/shared/ui/agent-dock/first-words';
 import { usePresentation } from './chat-panel/use-presentation';
 import { useRelationPreview } from './chat-panel/permission/use-relation-preview';
@@ -193,9 +197,8 @@ export function AcpChatPanelBody({
   onTurnActivityChange,
   onTurnToolActivityChange,
   onSessionTold,
-  dockHost = null,
+  answererSlot,
   folderTalk = null,
-  isInAppTalk = false,
   onTerminalToolObservation,
   onMapIntent,
   onOntologyRelationPreviewChange,
@@ -588,7 +591,14 @@ export function AcpChatPanelBody({
       afterTurn: (kind) => t('runtimeGroup.afterTurn', { kind }),
     },
   });
+  const isUnderHead = answererSlot !== undefined;
   const toolIsPicker = canChooseAnotherTool || toolPicker.options.length > 1;
+  const pickTool = (value: string) => {
+    const direct = directProviderOf(value);
+    if (direct) onChooseDirect?.(direct);
+    else if (value.startsWith('model:')) void chooseModel(value.slice('model:'.length));
+    else pickRuntime(value.slice('runtime:'.length));
+  };
   const sessionButtonStandDown = busy || connecting ? 'hidden @min-[296px]/composer:inline-flex' : undefined;
   const choicesRow = (
     <ChoicesRow
@@ -890,18 +900,25 @@ export function AcpChatPanelBody({
       className="relative flex h-full min-h-0 flex-1 flex-col gap-3"
       aria-label={t('ariaLabel', { runtime: runtimeLabel })}
     >
+      {answererSlot && !fixId ? createPortal(
+        <Select
+          ariaLabel={t('runtimePicker')}
+          size="sm"
+          quiet
+          value={toolPickerValue}
+          placeholder={runtimeLabel}
+          onChange={pickTool}
+          options={toolPicker.options}
+          groups={toolPicker.groups}
+          note={t('folderTalk.sentence', { agent: runtimeLabel })}
+          data-testid="acp-chat-runtime"
+          className="min-w-0 max-w-full"
+        />, answererSlot) : null}
       <Surface open={openingScopeMismatch} role="status" className="text-caption text-[color:var(--color-text-secondary)]">
         {t('openingScopeChanged')}
       </Surface>
 
-      {isInAppTalk ? (
-        <TalkHead
-          label={t('connection.label')}
-          sentence={t('folderTalk.sentence', { agent: runtimeLabel })}
-          begun={events.length > 0 ? { name: dockHost?.name ?? null, agent: runtimeLabel, foldedAs: t('folderTalk.sent') } : null}
-        />
-      ) : <AgentConnectionIdentity
-        kind="program"
+      {isUnderHead ? null : <AgentConnectionIdentity
         label={t('connection.label')}
         name={runtimeLabel}
         badge={t('connection.badge')}
@@ -995,7 +1012,7 @@ export function AcpChatPanelBody({
         {tailMounted ? (
           <TurnTail state={tail.kind} live={tail.kind === 'live' ? tail.heading ?? t('work.thinking') : null}>
             {tail.kind === 'stopped' ? (
-              <p data-testid="acp-turn-stopped" role="status" className="mr-1.5 min-w-0 break-keep text-label leading-label text-[color:var(--color-text-tertiary)]">
+              <p data-testid="acp-turn-stopped" role="status" className={cn(TRANSCRIPT_STOP_CLASS, 'mr-1.5 min-w-0')}>
                 {t(tail.how === 'midway' ? 'stoppedMidway' : 'stoppedBeforeAnswer')}
               </p>
             ) : null}
@@ -1102,6 +1119,7 @@ export function AcpChatPanelBody({
           {beforeComposer}
         </div>
       ) : null}
+      {isUnderHead && events.length === 0 ? <TalkSentence sentence={t('folderTalk.sentence', { agent: runtimeLabel })} /> : null}
       <div
         data-testid="acp-chat-composer"
         inert={presentationVisible ? true : undefined}
@@ -1155,15 +1173,11 @@ export function AcpChatPanelBody({
           runtimeLabel={runtimeLabel}
           contextLabel={contextLabel}
           toolPicker={toolPicker.options}
+          isPickerElsewhere={isUnderHead}
           toolPickerGroups={toolPicker.groups}
           toolIsPicker={toolIsPicker}
           toolPickerValue={toolPickerValue}
-          onPickTool={(value) => {
-            const direct = directProviderOf(value);
-            if (direct) onChooseDirect?.(direct);
-            else if (value.startsWith('model:')) void chooseModel(value.slice('model:'.length));
-            else pickRuntime(value.slice('runtime:'.length));
-          }}
+          onPickTool={pickTool}
           choicesRow={choicesRow}
           busy={busy}
           connecting={isStarting && !folderBusy?.work}

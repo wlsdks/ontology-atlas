@@ -1,7 +1,7 @@
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { Moru, MoruFlightLayer, MoruSeated, moruShownPreference, moruSizeOf, moruSizePreference, panelMoveMs, placeInCorner, planFlight, runFlight, seatedSize, useMoruSpot, useWindowSize, type MoruCorner, type MoruTalk, type RunningFlight } from '@/features/moru';
+import { Moru, MoruFlightLayer, MoruSeated, moruShownPreference, moruSizeOf, moruSizePreference, panelMoveMs, placeInCorner, planFlight, runFlight, seatedSize, useMoruSpot, useWindowSize, MORU_BODY, type MoruCorner, type MoruSize, type MoruTalk, type RunningFlight } from '@/features/moru';
 import { PANEL_MOVE_MS } from '@/shared/config/agent/agent-panel';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -10,8 +10,9 @@ import { useToast } from '@/shared/ui';
 import { useFadesWithPage } from './use-fades-with-page';
 import type { MoruInHand } from './use-panel-move';
 
-/** On the line under the panel's head, which stands at one place on every screen. */
-const SEAT: MoruCorner = { right: 24, line: 106 };
+/** The middle of the panel's head, which stands at one place on every screen; he keeps his x. */
+const HEAD_MIDDLE = 47;
+const seatOf = (size: MoruSize): MoruCorner => ({ right: 24, line: HEAD_MIDDLE + MORU_BODY[size].height / 2 });
 
 interface MoruBesideThePanelProps {
   moruRef: RefObject<MoruInHand | null>;
@@ -38,7 +39,7 @@ export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, corner, arrival
   const [isFlying, setFlying] = useState(false);
   const { spot, readAgain } = useMoruSpot(size, corner, arrival, !isPanelOpen && !isFlying);
   const window = useWindowSize();
-  const seat = useMemo(() => ({ feet: placeInCorner(SEAT, seatedSize(size), window), size: seatedSize(size) }), [size, window]);
+  const seat = useMemo(() => ({ feet: placeInCorner(seatOf(seatedSize(size)), seatedSize(size), window), size: seatedSize(size) }), [size, window]);
   const moverRef = useRef<HTMLDivElement | null>(null);
   const flightRef = useRef<RunningFlight | null>(null);
   const [wasHidden, setWasHidden] = useState(false);

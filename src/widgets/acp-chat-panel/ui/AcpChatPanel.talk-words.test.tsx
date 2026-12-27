@@ -1,11 +1,13 @@
 /** Over the talk, no word of the person is lost and none goes out twice: an answer that failed, a terminal that does not open, another chat or tool picked meanwhile. */
-import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { box, inTalk, newClaude, openPanel, PANEL, panel, press, resetPanel, say, stands, talkNow, transcript, userRows, waitFor, working, write, type PanelProps } from '@/tests/helpers/panel-over-talk';
 import type { ClaudeInTalk } from '@/tests/helpers/claude-in-talk';
 import { createChatDraftStore } from '@/shared/lib/agent-chat/chat-drafts';
 import { useIsSignInRefused } from '@/shared/lib/agent-chat/refused-sign-ins';
+import { TalkUnderHead } from '@/shared/ui/agent-dock/talk-head';
 import { did, saidOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 import { keptPanels } from '../model/kept-panels';
@@ -141,8 +143,47 @@ describe('an answer that failed', () => {
 
 it('says before the first message whose sign-in and settings the chat runs on', async () => {
   await openPanel();
-  expect(screen.getByTestId('agent-connection-identity')).toHaveAttribute('data-connection-kind', 'program');
   expect(screen.getByTestId('agent-connection-note')).toHaveTextContent('connection.note:{"program":"Claude Code"}');
+});
+
+describe('under a head', () => {
+  const underHead = (props: Partial<ComponentProps<typeof AcpChatPanel>> = {}) => (
+    <TalkUnderHead title="Folder chat" name="Moru" agent="Claude Code" closeLabel="Close" closeTestId="close" onClose={() => {}}>
+      <AcpChatPanel key={props.keepKey} {...PANEL} {...props} />
+    </TalkUnderHead>
+  );
+  const PROMISE = 'folderTalk.sentence:{"agent":"Claude Code"}';
+
+  it('puts the one menu of who answers in it, which says where what is sent goes though nobody else can answer', async () => {
+    newClaude();
+    render(underHead());
+    const menu = await within(screen.getByTestId('talk-head')).findByTestId('acp-chat-runtime');
+    expect(screen.getAllByTestId('acp-chat-runtime')).toHaveLength(1);
+    expect(menu).toHaveAccessibleDescription(PROMISE);
+    expect(screen.getByTestId('talk-sentence')).toHaveTextContent(PROMISE);
+    fireEvent.click(menu);
+    expect(within(screen.getByRole('listbox')).getByText(PROMISE)).toBeInTheDocument();
+  });
+
+  it('only names the program of a fix, which cannot be changed', async () => {
+    newClaude();
+    render(underHead({ fixId: 'fix-1' }));
+    await screen.findByTestId('acp-chat-panel');
+    expect(screen.queryByTestId('acp-chat-runtime')).not.toBeInTheDocument();
+    expect(screen.getByTestId('talk-head-agent')).toHaveTextContent('Claude Code');
+    expect(screen.queryByTestId('agent-connection-identity')).not.toBeInTheDocument();
+  });
+
+  it('takes out the menu of a talk that goes on out of sight', async () => {
+    const claude = newClaude();
+    const of = (keepKey: string) => <><AcpChatPanelKeeper />{underHead({ keepKey })}</>;
+    const { rerender } = render(of('library:/vault:claude-acp'));
+    await stands('ready');
+    await say(claude, WORDS);
+    rerender(of('project:/vault:claude-acp'));
+    await waitFor(() => expect(screen.getAllByTestId('acp-chat-panel')).toHaveLength(2));
+    expect(within(screen.getByTestId('talk-head')).getAllByTestId('acp-chat-runtime')).toHaveLength(1);
+  });
 });
 
 it('shows a command that was refused as declined, and one that failed as failed', async () => {

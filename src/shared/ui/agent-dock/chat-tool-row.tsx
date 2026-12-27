@@ -7,12 +7,12 @@ import { controlClass } from '../control-class';
 import { ICON_SIZE } from '../tokens/icon-size';
 import { WorkingText } from './working-text';
 
-/** One turn's tool rows, set behind one hairline so they read as a single quiet group. */
+/** One turn's tool rows, one quiet group by their size and ink. */
 export function ChatToolRun({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       {...props}
-      className={cn('flex flex-col gap-0.5 border-l border-[color:var(--color-divider)] pl-2', className)}
+      className={cn('flex flex-col gap-0.5', className)}
     />
   );
 }
@@ -52,7 +52,7 @@ export function ChatToolRow({
 }) {
   const outcomeClass = cn(
     'ml-auto shrink-0 tabular-nums',
-    broke && 'font-[var(--font-weight-emphasis)]',
+    broke && 'font-[var(--font-weight-emphasis)] text-[color:var(--color-danger-text)]',
     stopped && 'text-[color:var(--color-text-secondary)]',
   );
   return (
@@ -61,8 +61,6 @@ export function ChatToolRow({
       className={cn(
         'flex items-center gap-1.5 text-label leading-label',
         running && !broke ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]',
-        // 9px = the run's border-l plus pl-2 in `ChatToolRun`; change them together.
-        broke && '-ml-[9px] border-l border-[color:var(--color-danger-a50)] pl-2',
         className,
       )}
     >

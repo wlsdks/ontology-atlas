@@ -45,13 +45,18 @@ restarts; leaving for another screen, or the code reader taking the room, writes
   the folder, the panel waits for the person, since going on ends that one.
 - Its first words say what Moru does here, with at most three questions, each about a count the map shows; a
   count of nothing leaves its question out, and with a concept chosen the questions are about that concept.
-- Before anything starts, the picker of who answers stands beside the line that says a press on the box starts them.
-  Opening or changing it starts nothing, and the line names the choice (`isAtRest`, `ComposerFooter.tsx`).
+- Before anything starts, a line at the box's foot says that a press on the box starts the one named in the head.
+  Opening or changing the menu there starts nothing, and the line names the choice.
 - With nobody ready to answer, the ways to get somebody come when the person goes into the box.
 - An agent that did not start is said in one line over the box, with **Sign in** or **Try again**, and the words
   stay in the box unsent. A second failure shows its cause and the check, as any other failure.
-- The head is the title and the sentence on where what is sent goes; once somebody has spoken, that sentence
-  folds behind **What is sent and kept**.
+- The head is one row (`TalkHead`, `src/shared/ui/agent-dock/talk-head.tsx`): Moru's name, or the name of a fix or a
+  question, the menu of who answers, the button that hides the panel, and Moru. The title is read out only. A fix
+  names its program without a menu. The sentence on where what is sent goes stands over the box until the first
+  message, and is the last line of that menu from then on, also where only one can answer. The Library, project,
+  Unknowns and organization docks wear the same head, named by what they are about.
+- No line parts a conversation: turns, the next steps and the tool rows are told apart by space. A stop is one quiet
+  line, live and kept alike; a failure keeps its box.
 
 #### Moru stands for the hidden panel (2026-12-26, desktop app only)
 
@@ -60,9 +65,9 @@ with their right end, until the person drags him elsewhere; that place and his c
 and restarts. Where a control of the screen or the window lies on that place he stands in the corner instead,
 and the next screen asks again from where he was put. A drop within 48 of the corner is the corner, and keeps no
 place. What stands at the map's right, a concept's panel among them, starts under him, and the notifications
-over him stay. In the open panel he stands at the right on the line of its head, at 64 or his smaller size, so
-from the corner the panel comes in behind him and he does not move; from anywhere else he goes there as the
-panel opens. `⌘J` opens and hides it while no dialog is open; a press on him there hides it. A press while he is
+over him stay. In the open panel he stands at the right in its head, at 64 or his smaller size: from
+the corner he steps straight up into it as the panel opens and back down as it hides, and from anywhere else he
+goes there. With reduced motion he is there at once. `⌘J` opens and hides it while no dialog is open; a press on him there hides it. A press while he is
 on his way turns him round, and one in the panel keeps it open. Hiding ends no turn, the built-in agent's
 included.
 
@@ -282,15 +287,14 @@ what the agent reads goes. Only a loopback host is called "on this computer
 and no further"; the coding-agent line says Atlas's log does not cover its
 provider. **Log** shows `.ontology-atlas/llm-audit.jsonl` in Finder.
 The direct dock uses the coding-agent dock's parts (`src/shared/ui/agent-dock/`,
-`src/shared/ui/chat-markdown/`): its header (the concept on screen, or Whole
-ontology), its remembered width and resize handle, question bubbles, one group
+`src/shared/ui/chat-markdown/`): its head, its remembered width and resize handle, question bubbles, one group
 of tool rows per turn in the product's words with concept titles (running,
 done, failed, waits for you), Markdown answers whose citations are inline title
 chips, the composer card, and the error card. Each turn ends with one quiet
 line counting its requests and the characters of what it read that went out;
 Stop leaves "Stopped. Nothing more was sent." with **Ask again**. **More** in
-the header holds the instructions the agent receives and Continue in your
-terminal. With nothing connected the dock shows examples and three rows in
+the header holds the instructions the agent receives, Continue in your
+terminal and, once something was sent, the transfer log. With nothing connected the dock shows examples and three rows in
 order (the coding agent, Add an API key, Use a local model) and no box.
 
 #### A turn the app ends is named (2026-12-23, desktop app only)
@@ -374,12 +378,12 @@ A dock opens with the tool of the conversation its own folder keeps out of
 sight, the one that asks first, whatever another folder keeps.
 
 #### Choosing who answers (2026-12-15)
-One picker in the composer's seat lists everyone who can answer in either
+One menu in the panel's head lists everyone who can answer in either
 dock: **Your coding agents** (each ready tool, or the tool's models), then
 **Direct to a model** (each vendor with a stored key, and a local model once its
-address and model are verified), each named as its identity block names it with
+address and model are verified), each named with
 its kind beneath. A dock with only one kind keeps a plain list. Choosing swaps
-the dock, its identity block and its note at once, even while a coding agent is
+the dock and what the menu says at once, even while a coding agent is
 ready, and focus moves to the new dock's picker. The choice is remembered on
 this computer (`ontology-atlas:dock-answerer`, `src/shared/lib/llm-connection/dock-answerer.ts`);
 a remembered answerer that is no longer set up falls back to the usual rule:
@@ -387,7 +391,7 @@ the ready coding agent, else the first direct connection. Under that rule a
 dock opened before detection found the coding agent moves to it once it is
 found. Requests only a
 coding agent can take, such as an investigation or a chat opened from
-Settings, make it the answerer. The consent sheet also carries the picker, and
+Settings, make it the answerer. The consent sheet stands under that menu, and
 it asks again for every other folder or connection, including one accepted
 before: nothing reaches a provider or folder the sheet did not name. While a
 turn runs the other answerers stay listed with "after this turn" and cannot be

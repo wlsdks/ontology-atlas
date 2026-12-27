@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { ChangedThisConversation, UndoUnavailableNotice } from '@/features/agent-undo';
@@ -37,7 +36,6 @@ export function AgentStageBody({
   onPrefill,
   onOpenModels,
   onDecide,
-  answererSelect,
   onAcceptScope,
   onOpenFolder,
   onClose,
@@ -57,7 +55,6 @@ export function AgentStageBody({
   /** Apply or Cancel was pressed: the card's buttons are about to go. */
   onDecide: () => void;
   /** The picker of who answers, offered on the consent sheet too. */
-  answererSelect: ReactNode;
   onAcceptScope: () => void;
   onOpenFolder?: () => void;
   onClose: () => void;
@@ -95,7 +92,6 @@ export function AgentStageBody({
               accept: t('scope.accept'),
               cancel: t('scope.cancel'),
             }}
-            answererSelect={answererSelect}
             onAccept={onAcceptScope}
             onCancel={onClose}
           />

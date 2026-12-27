@@ -169,14 +169,17 @@ describe('a proposed write', () => {
   });
 });
 
-it('says of an answer that was stopped in the middle that it was, right under it, also once the next one began', async () => {
+it('says of an answer that was stopped in the middle that it was, right under it and as quietly once the next one began', async () => {
   const { claude, talk } = await working('Read the wiki');
   await inTalk(() => talk.add('w', saidOf('Reading…')));
   fireEvent.click(screen.getByTestId('acp-chat-stop'));
   await stands('ready');
-  expect(screen.getByTestId('acp-turn-stopped')).toHaveTextContent('stoppedMidway');
+  const live = screen.getByTestId('acp-turn-stopped');
+  expect(live).toHaveTextContent('stoppedMidway');
   await say(claude, 'Go on');
   expect(screen.queryByTestId('acp-turn-stopped')).toBeNull();
+  const kept = document.querySelector('[data-notice="turn-stopped"]')!;
+  expect([...kept.classList].filter((name) => !live.classList.contains(name))).toEqual([]);
   const told = [...document.querySelectorAll('[data-acp-entry]')].map((entry) => entry.textContent ?? '');
   expect(told.findIndex((text) => text.includes('stoppedMidway'))).toBe(told.findIndex((text) => text.includes('Go on')) - 1);
 });
