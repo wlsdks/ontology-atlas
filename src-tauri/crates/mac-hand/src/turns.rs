@@ -167,11 +167,13 @@ impl Desk {
             let has_acted = !work.run.as_ref()?.steps.is_empty();
             has_acted.then(|| work.app.copy.clone())?
         };
-        let requirement = self.parts().computer.signature(&app.path)?.requirement;
-        let is_granted = grant.is_some_and(|(one, said)| *one == app && *said == requirement);
-        if !is_granted && !self.board().may_use(turn.of, &app, &requirement) {
+        let signature = self.parts().computer.signature(&app.path)?;
+        let is_granted =
+            grant.is_some_and(|(one, said)| *one == app && *said == signature.requirement);
+        if !is_granted && !self.board().may_use(turn.of, &app, &signature) {
             return None;
         }
+        let requirement = signature.requirement;
         match self
             .asks_again(Asker::Agent, &AskOf::Look { app, requirement })
             .ok()?

@@ -13,6 +13,8 @@ declare module '@/shared/lib/atlas-client/call' {
     hand_ask_answer: { kind: 'act'; input: HandAskAnswerInput; shown: null; did: GoesOn; code: 'hand-answer-not-fitting' | 'hand-ask-not-waiting' | 'hand-picks-not-kept' };
     /** Shows or hides the small window that turns agents' use of this Mac off. */
     hand_control_set: { kind: 'act'; input: HandControlSetInput; shown: null; did: null; code: 'hand-control-not-kept' };
+    /** Lets agents use every app of this Mac that is not shut, or only the picked ones again. */
+    hand_every_app_set: { kind: 'act'; input: HandEveryAppSetInput; shown: null; did: null; code: 'hand-picks-not-kept' };
     /** Lets an agent that waits or was stopped go on in its app. */
     hand_go_on: { kind: 'act'; input: HandGoOnInput; shown: null; did: GoesOn; code: 'hand-not-at-work' };
     /** Has Atlas Hand ask macOS for its permission and opens the page where the person gives it. */
@@ -23,13 +25,13 @@ declare module '@/shared/lib/atlas-client/call' {
     hand_stop: { kind: 'act'; input: HandStopInput; shown: null; did: HandStopped; code: 'hand-not-at-work' };
     /** Stops every agent in the apps of this Mac and lets none in until the person turns it on. */
     hand_turn_off: { kind: 'act'; input: HandTurnOffInput; shown: null; did: null; code: 'hand-not-offered' };
-    /** Lets agents use the picked apps of this Mac again. */
+    /** Lets agents use the allowed apps of this Mac again. */
     hand_turn_on: { kind: 'act'; input: HandTurnOnInput; shown: null; did: null; code: 'hand-on-not-kept' | 'hand-turned-off-again' };
     /** Takes one app off the list, so no agent looks at it or presses it. */
     hand_unpick: { kind: 'act'; input: HandUnpickInput; shown: null; did: null; code: 'hand-app-not-picked' | 'hand-picks-not-kept' };
   }
   interface Streams {
-    /** Which Mac apps are picked, what an agent asks for, does and did in them. */
+    /** Which Mac apps are allowed, what an agent asks for, does and did in them. */
     hand_state: { kind: 'stream'; input: HandStateInput; snapshot: HandStateSnapshot; item: HandStateItem; code: never };
   }
 }
@@ -147,7 +149,7 @@ isTurnOpen: boolean, steps: Array<HandStep>, };
  */
 export type HandControl = {
 /**
- * As the person wants it. It comes with the first app they pick.
+ * As the person wants it. It comes with the first app they pick, or once they allow every app.
  */
 isShown: boolean,
 /**
@@ -170,6 +172,8 @@ export type HandEnding = { "kind": "shown", what: string, within: string | null,
  * The act that was already on its way.
  */
 sent: string | null, } | { "kind": "waits-for-front" } | { "kind": "permission-off" };
+
+export type HandEveryAppSetInput = { isAllowed: boolean, };
 
 export type HandGoOnInput = { conversation: string,
 /**
@@ -217,7 +221,7 @@ export type HandStateItem = { "kind": "switched", switch: HandSwitch, } | { "kin
 /**
  * `null` once there is none.
  */
-trouble: HandTrouble | null, } | { "kind": "picked", row: PickRow, } | { "kind": "unpicked", app: AppId, } | { "kind": "asks", ask: HandAsk, } | { "kind": "answered", ask: HandAskId, } | { "kind": "works", atWork: HandAtWork, } | { "kind": "left", conversation: HandConversation, app: AppId, } | { "kind": "recorded", record: HandRecord, } | { "kind": "forgotten", record: HandRecordId, };
+trouble: HandTrouble | null, } | { "kind": "macos-says", permission: HandPermission, } | { "kind": "every-app-set", isAllowed: boolean, } | { "kind": "picked", row: PickRow, } | { "kind": "unpicked", app: AppId, } | { "kind": "asks", ask: HandAsk, } | { "kind": "answered", ask: HandAskId, } | { "kind": "works", atWork: HandAtWork, } | { "kind": "left", conversation: HandConversation, app: AppId, } | { "kind": "recorded", record: HandRecord, } | { "kind": "forgotten", record: HandRecordId, };
 
 export type HandStateSnapshot = {
 /**
@@ -228,7 +232,16 @@ isOffered: boolean, switch: HandSwitch, control: HandControl,
  * The person adds Atlas Hand to the list in System Settings, as macOS 27.3 wants it. Before that it is in
  * the list, and they switch it on.
  */
-isListAddedTo: boolean, trouble: HandTrouble | null, picks: Array<PickRow>,
+isListAddedTo: boolean, trouble: HandTrouble | null,
+/**
+ * What macOS lets the helper do at all, whatever is picked.
+ */
+permission: HandPermission,
+/**
+ * Agents are asked about no app beside those that need a yes of their own. Never `true` before the
+ * person's choices are read.
+ */
+isEveryAppAllowed: boolean, picks: Array<PickRow>,
 /**
  * The one that came first, first.
  */

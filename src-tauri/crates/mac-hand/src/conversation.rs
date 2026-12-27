@@ -14,6 +14,8 @@ pub(crate) struct Conversation {
     /// The turn that began last, open or over.
     last: Option<Uuid>,
     granted: Vec<Grant>,
+    /// Each app this request came into because every app is allowed, as its signature was then.
+    held: Vec<Grant>,
     refused: Vec<(BundleId, Refused)>,
     /// The apps whose words the agent has read in this request.
     read: Vec<AppName>,
@@ -91,12 +93,27 @@ impl Conversation {
         self.granted.retain(|(app, _)| app.id != *id);
     }
 
+    /// By which it may be in the app beside the picks.
     pub(crate) fn grant_of(&self, id: &BundleId) -> Option<Grant> {
-        self.granted.iter().find(|(app, _)| app.id == *id).cloned()
+        let mut all = self.granted.iter().chain(&self.held);
+        all.find(|(app, _)| app.id == *id).cloned()
     }
 
     pub(crate) fn takes_all_grants_back(&mut self) {
         self.granted.clear();
+        self.held.clear();
+    }
+
+    /// Whether the app is signed as it was when this request first came to it. The first time is now.
+    pub(crate) fn holds(&mut self, app: &AppCopy, requirement: &str) -> bool {
+        if requirement.is_empty() {
+            return false;
+        }
+        if let Some((one, said)) = self.held.iter().find(|(one, _)| one.id == app.id) {
+            return one == app && said == requirement;
+        }
+        self.held.push((app.clone(), requirement.to_owned()));
+        true
     }
 
     pub(crate) fn refuse(&mut self, id: BundleId, how: Refused) {

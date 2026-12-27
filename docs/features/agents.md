@@ -22,9 +22,9 @@ keep the shorter agents word, which fits the rail), after a gap below the work l
 and nothing else, and counts an install that finished elsewhere until the page is opened. The
 board of running sessions is another tile, [Work](./work-status.md).
 
-The page's tabs are Agents, MCP and Models, in the order of
+The page's tabs are Agents, MCP and Models, and Atlas Hand in a build with it on macOS, in the order of
 `src/views/agents/lib/agents-tab-state.ts`. `?tab=mcp` (or the old `?mcp=connectors` and
-`?install=` addresses) selects MCP, `?tab=models` selects Models, `?tab=agents` selects
+`?install=` addresses) selects MCP, `?tab=models` selects Models, `?tab=apps` selects Atlas Hand, `?tab=agents` selects
 Agents. Without `?tab=` the page opens on its landing tab (`landingTabOf`): MCP for an open folder
 whose agents read nothing yet (neither `.mcp.json` nor `.codex/config.toml` connects it), since one
 Connect there lets a coding agent read the map before it works; otherwise, with no folder, for a map
@@ -183,6 +183,25 @@ sent log. The app runs the turn: it composes and sends each request and runs
 the tools, and the panel answers the write rule before each call. **Build from
 code** starts one such turn with a fixed construction request; the earlier
 local-model proposal card is removed.
+
+### `/agents?tab=apps` — Atlas Hand
+
+Only on macOS in a build with the hand, which releases do not have yet (`src/features/mac-hand/`; what it may do:
+`.claude/rules/surface-exceptions.md`, "Mac apps").
+
+**One sentence on what this screen does**: lets AI use this Mac's apps, once macOS allows it, and says which.
+
+- **Set-up first.** While macOS's permission is missing or not known, a notice under the title holds the page's one
+  primary press, Open System Settings, with nothing picked. Opening the tab asks macOS for nothing and starts no
+  helper, and only a running helper can tell; so after a start the notice says "not checked yet" where the last kept
+  turn went through, else that it is still to be set up. Once allowed, one line says Ready.
+- **Mac control** turns every agent's use of the Mac off and on.
+- **Allow every app**, off at first (decision `44b705f2`): no question for each app. Shut apps stay shut; an app of an
+  unknown maker, one that can run commands, and an act in a second app within one request are still asked about. The
+  list to pick from is then folded away, and the apps agents used stay with their last use. Off again, the picks are
+  as they were.
+- **Show the small control on the screen**, then the picked apps and every other app to pick.
+- **Entry points**: the tab, and a row in Settings › Agents that says Ready, Not set up, Not checked yet or Off.
 
 ### `/agents?tab=models` — Models
 

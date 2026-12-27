@@ -5,7 +5,7 @@ use atlas_contract::{Operation, Stream, wire};
 
 use crate::Desk;
 use crate::state::{
-    AppId, HandAsk, HandAskId, HandAtWork, HandControl, HandConversation, HandRecord, HandRecordId,
+    AppId, HandAsk, HandAskId, HandAtWork, HandControl, HandConversation, HandPermission, HandRecord, HandRecordId,
     HandSwitch, HandTrouble, PickRow,
 };
 
@@ -25,6 +25,11 @@ pub(crate) struct HandStateSnapshot {
     /// the list, and they switch it on.
     pub(crate) is_list_added_to: bool,
     pub(crate) trouble: Option<HandTrouble>,
+    /// What macOS lets the helper do at all, whatever is picked.
+    pub(crate) permission: HandPermission,
+    /// Agents are asked about no app beside those that need a yes of their own. Never `true` before the
+    /// person's choices are read.
+    pub(crate) is_every_app_allowed: bool,
     pub(crate) picks: Vec<PickRow>,
     /// The one that came first, first.
     pub(crate) asks: Vec<HandAsk>,
@@ -45,6 +50,12 @@ pub(crate) enum HandStateItem {
     Troubled {
         /// `null` once there is none.
         trouble: Option<HandTrouble>,
+    },
+    MacosSays {
+        permission: HandPermission,
+    },
+    EveryAppSet {
+        is_allowed: bool,
     },
     Picked {
         row: PickRow,
@@ -77,7 +88,7 @@ pub(crate) enum HandStateItem {
 impl Operation for HandState {
     const NAME: &'static str = "hand_state";
     const SUMMARY: &'static str =
-        "Which Mac apps are picked, what an agent asks for, does and did in them.";
+        "Which Mac apps are allowed, what an agent asks for, does and did in them.";
 }
 
 impl Stream for HandState {
@@ -92,6 +103,8 @@ impl Stream for HandState {
             HandStateItem::Switched { switch } => present.switch = switch,
             HandStateItem::ControlSet { control } => present.control = control,
             HandStateItem::Troubled { trouble } => present.trouble = trouble,
+            HandStateItem::MacosSays { permission } => present.permission = permission,
+            HandStateItem::EveryAppSet { is_allowed } => present.is_every_app_allowed = is_allowed,
             HandStateItem::Picked { row } => {
                 put(&mut present.picks, row, |one, new| one.id == new.id);
             }

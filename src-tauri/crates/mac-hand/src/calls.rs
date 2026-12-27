@@ -167,7 +167,7 @@ impl Desk {
         let ask = ask(call, None);
         self.held(call, Code::WaitingForPerson, |board| {
             let (of, id) = (call.turn.of, &call.app.copy.id);
-            if board.may_use(of, &call.app.copy, &call.signature.requirement) {
+            if board.may_use(of, &call.app.copy, &call.signature) {
                 // Also when it was picked elsewhere while the question stood.
                 board.close_asks(|one| one.is_the_same_as(&ask));
                 return Some(Ok(()));
@@ -216,7 +216,7 @@ impl Desk {
     fn takes(&self, call: &Call<'_>) -> Result<(), Answer> {
         self.held(call, Code::InUse, |board| {
             let (of, id) = (call.turn.of, &call.app.copy.id);
-            if !board.may_use(of, &call.app.copy, &call.signature.requirement) {
+            if !board.may_use(of, &call.app.copy, &call.signature) {
                 return Some(Err(Code::NotPicked.into()));
             }
             if board.works.is_in_use(of, id) {

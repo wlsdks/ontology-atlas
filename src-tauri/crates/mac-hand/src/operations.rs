@@ -16,6 +16,7 @@ act_door::operations! {
     fetch hand_apps::HandApps;
     act hand_ask_answer::HandAskAnswer;
     act hand_control_set::HandControlSet;
+    act hand_every_app_set::HandEveryAppSet;
     act hand_go_on::HandGoOn;
     act hand_permission_ask::HandPermissionAsk;
     act hand_pick::HandPick;

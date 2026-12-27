@@ -21,7 +21,7 @@ use crate::picks::{NotRead, Picks};
 use crate::picks_item::{KeptPicks, NotChanged};
 use crate::record_file::{Found, RecordFile};
 use crate::records::Records;
-use crate::state::{HandTrouble, HandWaits};
+use crate::state::{HandPermission, HandTrouble, HandWaits};
 use crate::switch::Switch;
 use crate::system_calls::installed_apps::InstalledApp;
 use crate::system_calls::{Computer, NoComputer};
@@ -180,6 +180,8 @@ impl Desk {
             control: control.told(),
             is_list_added_to: parts.computer.is_list_added_to(),
             trouble: parts.trouble(),
+            permission: HandPermission::Unknown,
+            is_every_app_allowed: false,
             picks: Vec::new(),
             asks: Vec::new(),
             at_work: Vec::new(),

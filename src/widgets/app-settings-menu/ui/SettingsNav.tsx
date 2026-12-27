@@ -2,6 +2,7 @@ import { useMemo, useSyncExternalStore, type ReactNode, type Ref } from 'react';
 import { Bell, GitBranchPlus, HardDrive, Info, Monitor, ShieldCheck, SquareTerminal, Wrench, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { useIsHandOffered } from '@/features/mac-hand';
 import { controlClass } from '@/shared/ui/control-class';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import type { AtlasIconName } from '@/shared/ui/atlas-icon/atlas-glyphs';
@@ -50,6 +51,8 @@ export function useSettingsSearchItems(): SettingsSearchItem[] {
   const t = useTranslations();
   const tNav = useTranslations('nav.settingsMenu');
   const tRail = useTranslations('navRail');
+  // The desk tells it a moment after the start and as no preference; this reads the entries again then.
+  useIsHandOffered();
   const unavailable = useSyncExternalStore(subscribeToPreferenceChange, unavailableSettingIds, NONE_UNAVAILABLE);
   const named = useSyncExternalStore(subscribeToPreferenceChange, scopeNames, NONE_UNAVAILABLE);
   return useMemo(() => {

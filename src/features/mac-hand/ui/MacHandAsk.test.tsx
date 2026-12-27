@@ -53,3 +53,13 @@ it('does not say that no press is asked about where each one is', async () => {
   expect(screen.getByText(macHandTalk.ask.realAsked)).toBeTruthy();
   expect(screen.queryByText(macHandTalk.ask.real)).toBeNull();
 });
+
+it('names the switch for every app only where that would have spared the question', async () => {
+  await shows(null);
+  expect(screen.getByText(macHandTalk.ask.takeOffOrAllowAll)).toBeTruthy();
+  for (const own of [{ place: null, more: { runsCode: true } }, { place: '/Users/a/Notes.app', more: {} }]) {
+    cleanup();
+    await shows(own.place, own.more);
+    expect(screen.getByText(macHandTalk.ask.takeOff)).toBeTruthy();
+  }
+});

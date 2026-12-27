@@ -89,7 +89,7 @@ export function MacHandAsk({ ask, asksEachAct, onAnswered }: { ask: HandAsk; ask
           </Button>
         ))}
       </div>
-      {alsoRead ? null : <p className="shrink-0 break-keep text-label leading-label text-[color:var(--color-text-tertiary)]">{t('ask.takeOff')}</p>}
+      {alsoRead ? null : <p className="shrink-0 break-keep text-label leading-label text-[color:var(--color-text-tertiary)]">{t(runsCode || unknownSignerPlace !== null ? 'ask.takeOff' : 'ask.takeOffOrAllowAll')}</p>}
     </section>
   );
 }

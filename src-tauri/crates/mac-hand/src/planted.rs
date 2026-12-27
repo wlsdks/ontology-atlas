@@ -139,7 +139,7 @@ impl Computer for PlantedMac {
     }
 }
 
-/// The item in memory. `place` is a file that is there while something is picked.
+/// The item in memory. `place` is a file that is there while something is allowed.
 #[derive(Clone, Default)]
 pub(crate) struct PlantedItem {
     pub(crate) text: Arc<Mutex<Option<String>>>,
@@ -183,7 +183,7 @@ impl KeptItem for PlantedItem {
             return Err(NotWritten);
         }
         if let Some(place) = &self.place {
-            let is_empty = Picks::read(Some(text)).is_ok_and(|picks| picks.all().is_empty());
+            let is_empty = Picks::read(Some(text)).is_ok_and(|picks| !picks.let_any_in());
             flip(place, !is_empty);
         }
         *locked(&self.text) = Some(text.to_owned());

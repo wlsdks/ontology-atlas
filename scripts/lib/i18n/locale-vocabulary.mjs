@@ -91,6 +91,8 @@ export const VOCABULARY = {
         'settings.projectForm.fields.stackPlaceholder': "technology names",
         'settings.projectForm.fields.tagsPlaceholder': "example tags",
         'agents.models.providerGemini': "a product name",
+        'macHand.tab': "the hand's own name, as macOS lists it",
+        'settingsAgents.handLabel': "the hand's own name, as macOS lists it",
         'vaultAgentPanel.provider.gemini': "a product name, as Agents → Models prints it",
         'vaultAgentPanel.connection.badgeKey': "the badge says API key as Agents → Models does; one word per thing across the two screens",
         'harness.checks.path.ci': "a product name and its abbreviation",

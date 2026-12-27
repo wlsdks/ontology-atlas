@@ -19,5 +19,14 @@
   "modelsKeywords": "密钥 钥匙串 模型 服务商 本地模型服务器 api key",
   "mcpLabel": "MCP",
   "mcpCaption": "此文件夹的 MCP 服务器",
-  "mcpKeywords": "MCP 服务器 添加 连接 mcp"
+  "mcpKeywords": "MCP 服务器 添加 连接 mcp",
+  "handLabel": "Atlas Hand",
+  "handCaption": "{state} · AI 代你使用这台 Mac 上的应用",
+  "handState": {
+    "ready": "已就绪",
+    "notSetUp": "未设置",
+    "unchecked": "未检查",
+    "off": "已关闭"
+  },
+  "handKeywords": "Mac 应用 控制 点按 允许 权限 系统设置 mac app control hand permission"
 }

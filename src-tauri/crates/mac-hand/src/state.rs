@@ -45,7 +45,7 @@ pub(crate) enum HandPermission {
     /// Other apps are allowed, and this one is not yet.
     ThisAppNot,
     Off,
-    /// Nobody has asked macOS since Atlas started.
+    /// Nobody has asked macOS since Atlas started: only a running helper can tell.
     Unknown,
 }
 
@@ -94,7 +94,7 @@ pub(crate) struct HandSwitch {
 #[wire(output)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct HandControl {
-    /// As the person wants it. It comes with the first app they pick.
+    /// As the person wants it. It comes with the first app they pick, or once they allow every app.
     pub(crate) is_shown: bool,
     /// Control, Command and the full stop turn the hand off and on from any app now.
     pub(crate) has_keys: bool,

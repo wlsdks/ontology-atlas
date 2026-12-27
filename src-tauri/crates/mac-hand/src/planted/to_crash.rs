@@ -38,7 +38,9 @@ pub fn to_crash(act: &str, folder: &Path) -> Option<ToCrash> {
     }
     let mut asked_of_the_hand = None;
     match act {
-        "hand_pick" | "hand_unpick" | "hand_ask_answer" => item.place = Some(flips.clone()),
+        "hand_every_app_set" | "hand_pick" | "hand_unpick" | "hand_ask_answer" => {
+            item.place = Some(flips.clone());
+        }
         "hand_control_set" | "hand_turn_off" | "hand_turn_on" => {}
         "hand_stop" | "hand_permission_ask" => asked_of_the_hand = Some(flips.clone()),
         _ => return None,
@@ -66,6 +68,7 @@ pub fn to_crash(act: &str, folder: &Path) -> Option<ToCrash> {
     let input = match act {
         "hand_pick" | "hand_unpick" => json!({ "id": NOTES }),
         "hand_control_set" => json!({ "isShown": false }),
+        "hand_every_app_set" => json!({ "isAllowed": true }),
         "hand_permission_ask" | "hand_turn_off" | "hand_turn_on" => json!({}),
         "hand_stop" => {
             desk.turn_begins(&turn);

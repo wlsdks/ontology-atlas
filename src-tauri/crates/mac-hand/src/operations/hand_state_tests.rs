@@ -61,6 +61,8 @@ fn after(items: Vec<HandStateItem>) -> HandStateSnapshot {
         },
         is_list_added_to: true,
         trouble: None,
+        permission: HandPermission::Unknown,
+        is_every_app_allowed: false,
         picks: Vec::new(),
         asks: Vec::new(),
         at_work: Vec::new(),
