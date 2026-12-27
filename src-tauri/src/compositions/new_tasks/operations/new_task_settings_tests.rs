@@ -19,7 +19,8 @@ fn told(desk: &Desk, folder: &str) -> Value {
 #[test]
 fn new_task_settings_answers_what_is_kept_and_what_can_be() {
     let desk = Desk::new();
-    let develop = json!({ "reference": "refs/heads/develop", "name": "develop", "isRemote": false });
+    let develop =
+        json!({ "reference": "refs/heads/develop", "name": "develop", "isRemote": false });
     let main = json!({ "reference": "refs/heads/main", "name": "main", "isRemote": false });
     let own_way = json!({
         "kind": "read",

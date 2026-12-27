@@ -145,24 +145,21 @@ impl Project {
             folders,
         } = Checkout::granted(asked, settings)?;
         let wanted = wants(&shared)?;
-        let place = match &wanted.place {
-            Some(place) => {
-                let inside = match chosen_place::stands(place, settings) {
-                    Stands::Usable => None,
-                    Stands::Gone => Some(None),
-                    Stands::InsideAnother(repository) => Some(Some(repository)),
-                };
-                if let Some(inside) = inside {
-                    let folder = place.clone();
-                    return Err(Refusal::PlaceUnusable { folder, inside });
-                }
-                place.clone()
+        let place = if let Some(place) = &wanted.place {
+            let inside = match chosen_place::stands(place, settings) {
+                Stands::Usable => None,
+                Stands::Gone => Some(None),
+                Stands::InsideAnother(repository) => Some(Some(repository)),
+            };
+            if let Some(inside) = inside {
+                let folder = place.clone();
+                return Err(Refusal::PlaceUnusable { folder, inside });
             }
-            None => {
-                let main = is_linked.then(|| main_checkout(&folders, settings));
-                let main = main.flatten().unwrap_or_else(|| top.clone());
-                own_place(&main, settings)?
-            }
+            place.clone()
+        } else {
+            let main = is_linked.then(|| main_checkout(&folders, settings));
+            let main = main.flatten().unwrap_or_else(|| top.clone());
+            own_place(&main, settings)?
         };
         let Names {
             branches,

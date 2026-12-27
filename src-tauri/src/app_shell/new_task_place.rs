@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use started_work::{PickedPlace, Refusal, StartedWork};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager};
 
 use super::started_work::Told;
 
@@ -12,7 +12,7 @@ use super::started_work::Told;
 /// answers the id both take. It keeps nothing. `None` when they chose nothing.
 #[tauri::command(async)]
 pub(crate) fn new_task_place_pick(
-    work: State<'_, StartedWork>,
+    app: AppHandle,
     repository_path: String,
     dialog_title: String,
 ) -> Option<Told<PickedPlace, Refusal>> {
@@ -20,6 +20,7 @@ pub(crate) fn new_task_place_pick(
         let picked = rfd::FileDialog::new()
             .set_title(&dialog_title)
             .pick_folder()?;
+        let work = app.state::<StartedWork>();
         Some(work.pick_place(Path::new(&repository_path), &picked).into())
     })
 }

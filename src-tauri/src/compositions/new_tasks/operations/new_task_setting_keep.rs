@@ -4,7 +4,9 @@ use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, Operation, Text, lists_codes, wire,
 };
-use started_work::{NewTaskSetting, SettingChange, SettingNotKept, SettingUndo, SettingsFile, StartedWork};
+use started_work::{
+    NewTaskSetting, SettingChange, SettingNotKept, SettingUndo, SettingsFile, StartedWork,
+};
 
 use super::new_task_settings::LONGEST_PATH;
 
@@ -86,11 +88,16 @@ impl Performs<NewTaskSettingKeep> for StartedWork {
     }
 
     fn look(&self, change: &SettingChange) -> Result<SettingsFile, NewTaskSettingKeepFailure> {
-        self.check_setting(change).map_err(NewTaskSettingKeepFailure)
+        self.check_setting(change)
+            .map_err(NewTaskSettingKeepFailure)
     }
 
     fn recorded(change: &SettingChange, _: &SettingsFile) -> Record {
-        let to = if change.is_own_way() { "own-way" } else { "kept" };
+        let to = if change.is_own_way() {
+            "own-way"
+        } else {
+            "kept"
+        };
         Record::default()
             .in_repository(change.repository())
             .place("folder", change.repository())

@@ -8,9 +8,7 @@ use serde_json::{Value, json};
 use started_work::{SettingNotKept, SettingsFile, StartedWork};
 use terminal_host::{SignIns, Terminals};
 
-use super::{
-    NewTaskSettingKeep, NewTaskSettingKeepFailure, NewTaskSettingKeepInput,
-};
+use super::{NewTaskSettingKeep, NewTaskSettingKeepFailure, NewTaskSettingKeepInput};
 use crate::act_crash_tests::Scene;
 use crate::test_folder::TestFolder;
 
@@ -114,7 +112,9 @@ pub(crate) fn keep_scene(door: Door) -> Scene {
 #[test]
 fn new_task_setting_keep_changes_nothing_that_is_gone_since_the_offer() {
     let desk = Desk::new();
-    let branch = desk.offer("shop", &starts_at("refs/heads/develop")).unwrap();
+    let branch = desk
+        .offer("shop", &starts_at("refs/heads/develop"))
+        .unwrap();
     assert!(matches!(desk.look(&branch), Ok(SettingsFile::Read)));
     // Over a damaged file a press would mean something else.
     fs::write(desk.at("records/project-settings.json"), "{").unwrap();
@@ -173,7 +173,11 @@ fn new_task_setting_keep_has_a_test_for_each_failure() {
 fn the_log_says_which_setting_and_never_to_what() {
     let desk = Desk::new();
     let change = desk.offer("shop", &prefix("secret-word/")).unwrap();
-    let record = <StartedWork as Performs<NewTaskSettingKeep>>::recorded(&change, &SettingsFile::Read);
+    let record =
+        <StartedWork as Performs<NewTaskSettingKeep>>::recorded(&change, &SettingsFile::Read);
     let told = format!("{record:?}");
-    assert!(told.contains("prefix") && !told.contains("secret-word"), "{told}");
+    assert!(
+        told.contains("prefix") && !told.contains("secret-word"),
+        "{told}"
+    );
 }

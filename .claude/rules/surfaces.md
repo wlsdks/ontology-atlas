@@ -103,8 +103,8 @@ automatically".
 Data that agents and other programs read lives in the vault folder, as frontmatter or
 `.ontology-atlas/*.jsonl`; `patch_concept(expected_revision)` guards concurrent
 writes. The last-opened folder record (IndexedDB), API keys (app keychain) and
-display preferences (localStorage; what Rust obeys, in its settings file
-`project-settings.json`) belong to the installed app alone; never
+display preferences (localStorage; what Rust obeys, in
+`<app data>/project-settings.json`) belong to the installed app alone; never
 describe them as part of the vault. The website opens, reads and remembers no
 folder and stores no choice; a browser that held a remembered folder from the
 old browser workbench has that database (`demo-kv`) deleted at its next visit,
