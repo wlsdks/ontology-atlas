@@ -111,6 +111,8 @@ export const HARNESS_EDITS = [
   edit("src-tauri/src/app_shell/tray.rs", "mod panel;\n", "pub(crate) mod panel;\n"),
   edit("src-tauri/src/app_shell/tray/panel.rs", "mod words;\n", "pub(crate) mod walk_panel;\nmod words;\n"),
   edit("src-tauri/src/app_shell/tray/panel.rs", "    window.makeKeyAndOrderFront(None);\n", "    drop(window);\n"),
+  // A walk keeps what its page said, in a home of its own, and a start at login has to find it.
+  edit("src-tauri/src/app_shell/closed_window.rs", "    std::env::var_os(crate::WEBVIEW_VERIFY_ENV).is_some()\n", "    false\n"),
   // The person's own presses elsewhere are none of the walk's.
   edit("src-tauri/src/app_shell/tray/panel.rs", "LooksAway::watch(mtm, pressed_elsewhere, closes)", "LooksAway::watch(mtm, || {}, || {})"),
   edit(

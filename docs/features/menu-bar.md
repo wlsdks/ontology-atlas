@@ -142,8 +142,8 @@ brings the old way back: there closing quits Atlas.
   system.
 - **The end of long work.** With a length chosen under **Settings › Notifications › Finished**, a session that
   comes to rest after working that long is told once, by a notice that names its project, how long it took and
-  its worktree. The time runs from the first look that saw it at work, waits for you included, and stands still
-  while the Mac sleeps. At *Any length*, the default, none is sent, since every turn of every session would be
+  its worktree. The time runs from the first look that saw it at work, up to ten seconds late, waits for you
+  included, and stands still while the Mac sleeps. At *Any length*, the default, none is sent, since every turn of every session would be
   one. None is sent while Atlas is in front, nor for a session that failed or is gone. Chats inside Atlas are told
   of by the page, which holds back what ended sooner.
 - **What it costs.** With no agent running and nothing that keeps the page, one process, held by every
