@@ -554,3 +554,36 @@ fn the_judge_is_told_the_process_of_the_agent_and_never_its_shell() {
         assert_eq!(told(), [agent], "{shell}: told once");
     }
 }
+
+/// Another program of its leads the terminal from its first moment until after its first report, so nobody can
+/// say meanwhile which it is.
+#[test]
+fn an_agent_that_is_heard_before_it_is_found_is_found_after_that() {
+    let panel = Panel::new("/bin/zsh");
+    let another_in_front = r#"use POSIX (); $SIG{TTOU} = "IGNORE";
+my $other = fork(); if (!$other) { sleep 60; exit }
+POSIX::setpgid($other, $other); POSIX::tcsetpgrp(0, $other);
+my $hooks = decode_json"#;
+    let itself_again = r#"sleep 0.5; POSIX::tcsetpgrp(0, getpgrp()); kill "KILL", $other; waitpid($other, 0);
+note("ready", "");"#;
+    let says = STAND_IN
+        .replacen("my $hooks = decode_json", another_in_front, 1)
+        .replacen(r#"note("ready", "");"#, itself_again, 1);
+    panel.desk.program("claude", &says);
+    panel.reports(&[report(
+        "SessionStart",
+        "s1",
+        &json!({ "source": "startup" }),
+    )]);
+    let judge = Arc::new(NotesTheAgent::default());
+    let mut asked = run("a");
+    asked.judge = Some(Arc::<NotesTheAgent>::clone(&judge) as _);
+    let id = panel.open(asked);
+    panel.told("ready");
+    let told = || judge.0.lock().unwrap().clone();
+    until("the agent", || !told().is_empty(), String::new);
+    assert_ne!(told()[0], panel.desk.terminals.shell_of(&id).unwrap().pid());
+    panel.leaves("0");
+    panel.ends(&id);
+    assert_eq!(told().len(), 1);
+}
