@@ -281,6 +281,14 @@ fn read_and_keep(
                     cost.stored_bytes += stored;
                     versions.push((relative.clone(), version));
                 }
+                // The next look asks again, as of a note; its earlier copy stays.
+                Err(UndoError::FileKeptChanging(_)) => {
+                    cost.unstable_files += 1;
+                    kept_changing.push(relative.clone());
+                    if let Some(known) = previous.files.get(relative) {
+                        versions.push((relative.clone(), known.clone()));
+                    }
+                }
                 Err(_) => lost.push(relative.clone()),
             }
             continue;

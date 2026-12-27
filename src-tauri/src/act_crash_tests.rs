@@ -16,7 +16,6 @@ use tauri::Manager;
 use tauri::test::MockRuntime;
 use tokio::runtime::{Builder, Runtime};
 
-use crate::acp::session::AcpSessions;
 use crate::compositions::projects_folder::operations::change_scene;
 #[cfg(target_os = "macos")]
 use crate::compositions::task_asks::tests::{
@@ -224,7 +223,6 @@ impl NextAtlas {
     fn over(log_folder: PathBuf) -> Self {
         let app = tauri::test::mock_app();
         let door = Door::with_log_in(log_folder, Turns::shared_with_nobody());
-        app.manage(AcpSessions::default());
         app.manage(started_work::StartedWork::new(
             crate::STARTED_WORK,
             terminal_host::Terminals::default(),

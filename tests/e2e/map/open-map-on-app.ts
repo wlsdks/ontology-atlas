@@ -42,13 +42,13 @@ export async function keepMapProbe(page: Page): Promise<void> {
 }
 
 const READY_RUNTIME = {
-  id: "codex-acp", label: "Codex", verified: true, isolated: true, icon: null, brandInk: null, description: "", website: null,
-  license: null, launchKind: "npx", cliPath: "/fixture/cli", adapterPath: null, adapterPackage: "@agentclientprotocol/codex-acp", state: "ready",
+  id: "codex-acp", label: "Codex", verified: true, icon: null, brandInk: null, description: "", website: null,
+  license: null, cliPath: "/fixture/cli", state: "ready",
 };
 
 /** What the native agent probe answers when one in-app agent is ready, so the map's agent dock opens its workbench rather than asking for a key. */
 export const READY_AGENT = { fast: [READY_RUNTIME], probed: [READY_RUNTIME] };
 
-const READY_CLAUDE_CODE = { ...READY_RUNTIME, id: "claude-acp", label: "Claude Code", adapterPackage: "@agentclientprotocol/claude-agent-acp" };
+const READY_CLAUDE_CODE = { ...READY_RUNTIME, id: "claude-acp", label: "Claude Code" };
 /** The same for what only Claude Code can be held to, such as a fix. */
 export const READY_CLAUDE = { fast: [READY_CLAUDE_CODE], probed: [READY_CLAUDE_CODE] };

@@ -41,13 +41,18 @@ restarts; leaving for another screen, or the code reader taking the room, writes
 - An open panel starts no agent. The agent starts when the person puts the cursor in the message box or
   presses one of the questions, which goes into the box unsent, or when a request or a named tool needs it.
 - Where the agent runs in a terminal of Atlas, a talk the folder already has stands there from the start, with
-  no first words before it; the next message opens its terminal. Where another agent that no panel shows runs in
+  no first words before it, also while a press on Moru slides the panel in: it stays empty until Atlas knows
+  whether there is a talk. The next message opens its terminal. Where another agent that no panel shows runs in
   the folder, the panel waits for the person, since going on ends that one.
 - Its first words say what Moru does here, with at most three questions, each about a count the map shows; a
   count of nothing leaves its question out, and with a concept chosen the questions are about that concept.
 - Before anything starts, a line at the box's foot says that a press on the box starts the one named in the head.
   Opening or changing the menu there starts nothing, and the line names the choice.
 - With nobody ready to answer, the ways to get somebody come when the person goes into the box.
+- A request another screen hands over for any agent (Review's **Ask an agent**, **Ask an agent for a branch**, a
+  harness fix, a map check's link, a first map from code) opens the panel with nobody ready too: it stands whole in
+  the box beside those ways, unsent, also after leaving for another screen, until the person sends or removes it. An
+  agent that becomes ready finds it there and is sent nothing. One that names its agent waits for that agent instead.
 - An agent that did not start is said in one line over the box, with **Sign in** or **Try again**, and the words
   stay in the box unsent. A second failure shows its cause and the check, as any other failure.
 - The head is one row (`TalkHead`, `src/shared/ui/agent-dock/talk-head.tsx`): Moru's name, or the name of a fix or a
@@ -71,15 +76,15 @@ goes there. With reduced motion he is there at once. `⌘J` opens and hides it w
 on his way turns him round, and one in the panel keeps it open. Hiding ends no turn, the built-in agent's
 included.
 
-He is on the pages beside the map too, with the same talk: Needs you, Review, Harness, Agents and
-Documents. There he stands on the title bar's line at the same distance from the window's edge, at 64 at the
+He is on the pages beside the map too, with the same talk: Needs you, Review, Git, Harness,
+Automations, the list of projects, Agents and Documents. There he stands on the title bar's line at the same distance from the window's edge, at 64 at the
 most, and the bar keeps 88 free at its end for him, or 128 for his door while he is off the screen. A press on
 him or `⌘J` opens the panel beside the page, which is laid out at once for the width it has left, and the
 panel stays open or hidden from screen to screen. A page tells the talk of nothing chosen on it; a concept
 named in the talk opens on the map. Between two pages he does not move; between the map and a page he goes
 with the one and comes with the other. On Needs you, which lists what waits itself, his card does not come. A page with a conversation of its own has neither him nor the panel:
-the Library, a project, Review's Unverified tab, Teach and an organization's folder. Git, Work, Automations
-and the list of projects have neither yet.
+the Library, a project, Review's Unverified tab, Teach and an organization's folder. Nor has Work, which
+shows an agent's terminal.
 
 - He shows what this folder's agent does: resting, working (with the concept in reach of the pointer),
   waiting for an answer, done and unread, failed. The map's Chat button leaves while he

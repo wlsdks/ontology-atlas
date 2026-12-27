@@ -33,7 +33,7 @@ import { earlyEnds, withEndedEarlyMarks } from '../turns/ended-early';
 import { beginOwnTurn, endOwnTurn, NotSent, sendTurn, type TurnClient, type TurnSendSession } from '../turns/send-turn';
 import { settleCall, TERMINAL_TOOL_STATES } from '../turns/settled-call';
 import { turnTakesUndo } from '../turns/turn-undo';
-import type { StaysFor, UseAcpSessionOptions, UseSession } from '../held-session';
+import type { KeptTalk, StaysFor, UseAcpSessionOptions, UseSession } from '../held-session';
 import { endedReceipt, workReceipt } from '../work-receipts/work-receipt';
 import { requestOf } from './ask-of-talk';
 import { askThePerson, type Pressed } from './ask-the-person';
@@ -938,12 +938,13 @@ export function useTalkSession({
     return starts;
   }, [runtimeId, startNow]);
 
-  const hasKeptTalk = useCallback(async (): Promise<boolean> => {
-    if (vaultRoot === null) return false;
+  const readKeptTalk = useCallback(async (): Promise<KeptTalk> => {
+    if (vaultRoot === null) return 'none';
     const { job: ofJob } = latest.current;
     const all = await wire.list({ folder: vaultRoot, fix: fixId });
     const kept = latestOf(forPanelOf(program, ofJob, all), ofJob, openTalks.isOpen);
-    return kept !== null && unseenOf(all, kept, openTalks.isOpen).length === 0;
+    if (kept === null) return 'none';
+    return unseenOf(all, kept, openTalks.isOpen).length === 0 ? 'goesOn' : 'endsAnother';
   }, [fixId, latest, program, vaultRoot, wire]);
 
   const commandRuns = useCallback(async () => await leftRunning() === true, [leftRunning]);
@@ -1172,7 +1173,7 @@ export function useTalkSession({
     failedAgain: error !== null && retriedError !== null && isSameTrouble(retriedError, error),
     pending, approvedOntologyWrite, sessions, sessionsUnreadable: !past.isWhole, choices: shownChoices, reportedPlan,
     writesWithoutCard: askBeforeEveryWrite ? false : null,
-    chooseModel, chooseMode, start, hasKeptTalk, send, sendInvestigation, cancel: stopTurn, stopTurn, stop, leftRunning,
+    chooseModel, chooseMode, start, readKeptTalk, send, sendInvestigation, cancel: stopTurn, stopTurn, stop, leftRunning,
     commandRuns, commands, switchSession, reopen, retry, restOn, talk,
   };
 }

@@ -126,8 +126,8 @@ a slice moves it here.
 | State | Slices | Rules still owed |
 |---|---|---|
 | built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39, S40, S41 | |
-| built in part | S49 (S49a built, S49b built, its walk in the built app open), S50 (the panels built, Work open) | |
-| not started | S52, S18 | |
+| built in part | S49 (S49a built, S49b built, its walk in the built app open), S50 (the panels built, Work open), S52, S18 | S52: R-TURN-14, R-TURN-15; S18: I8, R6 |
+| not started | | |
 | held | S17a, S20, S21, S22, S23 | S17a: R-SIZE-4, R-DOC-2, R-VAL-1, R-ERR-12, R-ERR-13, R-LIFE-2, R-PAGE-17, I14, T7, T9, T10 |
 | refused | S07, S08 | |
 | dropped | S13, S16, S17, S24, S32, S42, S43, S44, S45, S46, S47, S48, S51 | |
@@ -639,21 +639,20 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S52. The map's chat runs the person's own program** |
 |---|---|
-| Does | built on 2026-12-27, for Codex too: the panel beside the map opens the person's own program in a terminal of Atlas, with Atlas's tool server, and draws the fold. A write to the map is reviewed, asked and undone as today. Then Claude's adapter for the protocol leaves |
+| Does | built on 2026-12-27, for Codex too: the panel beside the map opens the person's own program in a terminal of Atlas, with Atlas's tool server, and draws the fold. A write to the map is reviewed, asked and undone as today. The adapters of the protocol left with their download |
 | Needs | S50, S43, S46; slice 4 of the spec, which has its own spec first |
 | Built | the opening below the page (record `a72fb227`): `talk_open` for a vault, a fix and a turn without tools, going on after an end, and the end of an idle agent. What the agent may do: the person's own permissions, limits by message in Rust, undo begun in Rust (the spec, "What an agent of a panel may do") |
-| Owed | the page still sends a connector's command, as it does to the protocol's client. Rust reads `connectors.json` since S30, so the page can name the connector alone; then no command comes from a page |
+| Owed | the page still sends a connector's command, in the opening. Rust reads `connectors.json` since S30, so the page can name the connector alone; then no command comes from a page |
 | Walk | the list of S16, with the stand-in |
 | Rollback | revert, within the release |
-| Deletes | the adapters and their download, in Rust, next |
+| Deletes | the adapters and their download, the crate that ran them, and the doctor that looked after them |
 | On Linux, Windows | the same; no adapter is kept for Windows |
 | Size | L |
 
 | | **S18. The page client is deleted** |
 |---|---|
-| Does | the page's part is built on 2026-12-27: it removes S16's switch, the page's protocol client and its permission rules; the hook shrinks to "open the stream, send acts" |
+| Does | built on 2026-12-27: it removes S16's switch, the page's protocol client and its permission rules, and in Rust every command a page client called; the hook shrinks to "open the stream, send acts" |
 | Owns | in `src/features/acp-session/model/`: `acp-client.ts`, `use-acp-session.ts`, `session-updates/`, `connection/open-session.ts` and what S48 left in `permissions/` and `turns/`; the page's copies of the rules of S43 to S47, with `autoDecide`; the commands `acp_start`, `acp_send`, `acp_stop` and `acp_fix_agent_start`, and the half of `agent_request_verdict` that is asked by session |
-| Owed | the commands named here, in Rust |
 | Fails today | ratchet R6 reads 0; no page file names the protocol's method names |
 | Rollback | revert, within the release |
 | Deletes | in `src/features/acp-session/model/`: `acp-client.ts`, `use-acp-session.ts`, `session-updates/`, `connection/open-session.ts` and what S48 left in `permissions/` and `turns/`; the page's copies of the rules of S43 to S47, with `autoDecide`; the commands `acp_start`, `acp_send`, `acp_stop` and `acp_fix_agent_start`, and the half of `agent_request_verdict` that is asked by session |
@@ -853,7 +852,7 @@ start at once. S32 was dropped.
 | Does | the grant goes under its search index; *Git review* and *work screen* part into about five crates. Each part states what it was `cut_from`, and by that opens no edge its area did not have (R17, [layers.md](layers.md) 4.4) |
 | Needs | the crate has left (S39, S40) |
 | Failed before | one line changed in *Git review* compiled 58,565 lines with tests |
-| Stands today | *Git review* is five crates, *work screen* seven, `granted-vault` and `agent-hosting` two each |
+| Stands today | *Git review* is five crates, *work screen* seven, `granted-vault` two |
 | Rollback | last in, first out |
 | Deletes | nothing |
 | On Linux, Windows | the same on all three |
@@ -1799,3 +1798,6 @@ pass the door (S10).
   - The browser specs play the agent in the test's own process now, as Rust holds it. They found two faults that the page's own tests
     had not: a request of the app was dropped when the panel was drawn again while its baseline was read, and a mapping run ended as
     cancelled because an effect of the draw before still said that the session was stopped.
+- 2026-12-27: the rest of ACP left Rust: the crate `agent-hosting`, the adapters with their download, the doctor, and the sign-in into a
+  folder of Atlas. `agent-setup` keeps finding and installing a program and taking away what an earlier Atlas left: a copied sign-in goes,
+  its chats stay. What the page still owes are its own rules for which asks need no card (I8, R6).

@@ -8,7 +8,7 @@ import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 
 import type { SelectedConcept } from '@/shared/lib/agent-request/selected-concept';
 import type { FilesUndone } from '@/shared/lib/agent-undo';
-import type { SeatedRequest } from '@/shared/lib/agent-chat/message-box';
+import type { PreparedRequest, SeatedRequest } from '@/shared/lib/agent-chat/message-box';
 import type { DraftStore } from '@/shared/lib/agent-chat/use-message-box';
 
 import type {
@@ -172,7 +172,7 @@ export interface AcpChatPanelProps {
    */
   directAnswerers?: readonly DirectAnswerer[];
   onChooseDirect?: (provider: ConnectionProvider) => void;
-  prefillRequest?: { text: string; nonce: number } | null;
+  prefillRequest?: PreparedRequest | null;
   openingRequest?: OpeningRequest | null;
   requestScopeKey?: string;
   onOpeningRequestSent?: (nonce: number) => void;

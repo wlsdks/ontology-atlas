@@ -11,8 +11,8 @@ const PROGRAM_FOUND = new Set<AcpRuntimeStatus['state']>(['ready', 'login-needed
 function runtime(id: string, state: AcpRuntimeStatus['state'], extra: Partial<AcpRuntimeStatus> = {}): AcpRuntimeStatus {
   return {
     id, label: id, description: '', website: null, license: null, verified: true, icon: null, brandInk: null,
-    launchKind: 'npx', state, cliPath: PROGRAM_FOUND.has(state) ? `/usr/local/bin/${id}` : null, adapterPath: null,
-    adapterPackage: null, isolated: true, installable: false, ...extra,
+    state, cliPath: PROGRAM_FOUND.has(state) ? `/usr/local/bin/${id}` : null, 
+    installable: false, ...extra,
   };
 }
 

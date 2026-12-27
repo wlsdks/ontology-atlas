@@ -25,12 +25,14 @@ const CLAUDE = { id: 'claude-acp', label: 'Claude Code', icon: null, brandInk: n
 const CODEX = { id: 'codex-acp', label: 'Codex', icon: null, brandInk: null };
 const MAPPED: FolderCounts = { concepts: 40, toReview: 58, changedLately: 0, latelyDays: 1 };
 
-function OpenTalk({ counts }: { counts: FolderCounts }) {
-  const [hasEntered, setEntered] = useState(false);
+/** As the panel's way in ends, which is when its session starts. */
+let panelIsIn: (() => void) | null = null;
+function OpenTalk({ counts, isPressedOpen }: { counts: FolderCounts; isPressedOpen: boolean }) {
+  const [hasEntered, setEntered] = useState(isPressedOpen);
   const [acpChatOpen, setAcpChatOpen] = useState(false);
   const [runtime, setRuntime] = useState(CLAUDE);
   const runtimes = {
-    chatMounted: true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startTalk: () => setAcpChatOpen(true), setChatMounted: noop,
+    chatMounted: true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startTalk: () => { if (isPressedOpen) panelIsIn = () => setAcpChatOpen(true); else setAcpChatOpen(true); }, setChatMounted: noop,
     agentOpeningRequest: null, setAgentOpeningRequest: noop, acpRuntime: runtime, acpRuntimes: [CLAUDE, CODEX], chooseAcpRuntime: (id: string) => setRuntime(id === CODEX.id ? CODEX : CLAUDE), setAcpPresentationVisible: noop,
   };
   const offer = talkOffer('/vault', { hasEntered, enter: () => setEntered(true), counts, returnedOnItsOwn: true });
@@ -40,11 +42,11 @@ const vault = {
   status: 'loaded', handle: null, example: false, fileHandles: new Map(),
   manifest: { docs: [], tree: [], backlinks: {}, backlinkSources: {} } as never,
 } as const;
-function draw(counts = MAPPED) {
+function draw(counts = MAPPED, isPressedOpen = false) {
   render(
     <ToastProvider><TooltipProvider><FixedLocalVault vault={vault}>
       <AcpChatPanelKeeper />
-      <OpenTalk counts={counts} />
+      <OpenTalk counts={counts} isPressedOpen={isPressedOpen} />
     </FixedLocalVault></TooltipProvider></ToastProvider>,
   );
 }
@@ -58,7 +60,10 @@ const status = () => screen.getByTestId('acp-chat-panel').getAttribute('data-acp
 const nothing = () => expect([status(), claude.asksToOpen]).toEqual(['starting', 0]);
 
 let claude: ReturnType<typeof newClaude>;
-beforeEach(() => { claude = newClaude(); });
+beforeEach(() => {
+  claude = newClaude();
+  panelIsIn = null;
+});
 afterEach(async () => {
   vi.useRealTimers();
   await resetPanel();
@@ -129,6 +134,22 @@ describe('where the folder has a talk of before', () => {
     expect([claude.asksToOpen, claude.talk.did.ended]).toEqual([0, []]);
   });
 
+  it.each([['alone', false], ['beside an agent that no panel shows', true]])('draws no first words before it while the panel a press opened comes in: %s', async (_beside, isBeside) => {
+    claude.talk.keep('c-1', isBeside ? { ...said, stands: 'works' } : said, isBeside ? { terminal: 'terminal-of-one' } : undefined);
+    if (isBeside) claude.talk.keep('c-2', { ...said, stands: 'works' }, { terminal: 'terminal-of-two' });
+    let hasGreeted = false;
+    const seen = new MutationObserver(() => { hasGreeted ||= screen.queryByTestId('talk-first-words') !== null; });
+    seen.observe(document.body, { childList: true, subtree: true });
+    draw(MAPPED, true);
+    await waitFor(() => expect(panelIsIn).not.toBeNull());
+    await act(async () => {});
+    expect(screen.queryByTestId('talk-first-words')).toBeNull();
+    await act(async () => panelIsIn!());
+    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveTextContent('A day.'));
+    seen.disconnect();
+    expect(hasGreeted).toBe(false);
+  });
+
   it('waits for the person where another agent runs in the folder that no panel shows, for going on would end that', async () => {
     claude.talk.keep('c-1', { ...said, stands: 'works' }, { terminal: 'terminal-of-one' });
     claude.talk.keep('c-2', { ...said, stands: 'works' }, { terminal: 'terminal-of-two' });
@@ -165,4 +186,10 @@ it('says the cause at once where trying again would change nothing', async () =>
   fireEvent.change(box(), { target: { value: 'Which rule broke?' } });
   fireEvent.click(screen.getByTestId('acp-chat-send'));
   expect(await screen.findByTestId('acp-chat-error')).toHaveAttribute('data-trouble', 'talkOpen');
+});
+
+it('says how to begin as a press opens the panel of a folder with no talk, before its way in has ended', async () => {
+  draw(MAPPED, true);
+  expect(await screen.findByTestId('talk-first-words')).toBeVisible();
+  expect(status()).toBe('starting');
 });

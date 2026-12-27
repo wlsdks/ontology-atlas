@@ -288,7 +288,7 @@ export function AcpChatPanelBody({
     chooseModel,
     chooseMode,
     start,
-    hasKeptTalk,
+    readKeptTalk,
     send,
     sendInvestigation,
     stopTurn: stopSessionTurn,
@@ -892,7 +892,7 @@ export function AcpChatPanelBody({
   const isUnbegun = folderTalk !== null && events.length === 0;
   const isAsleep = isUnbegun && folderTalk.isAsleep && status === 'idle';
   const isBeforeKeptTalk = useKeptTalk({
-    folderTalk, hasKeptTalk, mayLook: isAsleep && !putAway && !folderBusy, hasBegun: !isUnbegun || status !== 'idle',
+    folderTalk, readKeptTalk, mayLook: isUnbegun && !putAway && !folderBusy && !connectStopped, hasBegun: !isUnbegun || (status !== 'idle' && status !== 'starting'),
   });
   /** Its first words stay through the start: only a request on its way has more to say. */
   const saysFirstWords = isUnbegun && !isBeforeKeptTalk && !seatedRequestWaiting && !openingWaiting && waitingLead === null && !connectStopped && !folderBusy;

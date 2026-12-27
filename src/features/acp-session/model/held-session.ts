@@ -89,6 +89,9 @@ export interface StaysFor {
 }
 
 /** One conversation of an agent, as a screen draws and steers it. */
+/** A conversation of before that a start shows: none, one it goes on with, or one for which it ends an agent that runs beside it. */
+export type KeptTalk = 'none' | 'goesOn' | 'endsAnother';
+
 export interface HeldSession {
   status: AcpSessionStatus;
   sessionId: string | null;
@@ -119,8 +122,8 @@ export interface HeldSession {
   chooseModel: (modelId: string) => Promise<void>;
   chooseMode: (modeId: string) => Promise<void>;
   start: () => Promise<void>;
-  /** Whether `start` would show a conversation of before, and end no agent that runs beside it. Absent where a start needs the agent. */
-  hasKeptTalk?: () => Promise<boolean>;
+  /** What `start` would show of before. Absent where a start needs the agent. */
+  readKeptTalk?: () => Promise<KeptTalk>;
   send: SendRequest;
   sendInvestigation: (text: string, guard: InvestigationSendGuard, shown?: string) => Promise<boolean>;
   cancel: () => void;

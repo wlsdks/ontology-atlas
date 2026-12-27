@@ -13,12 +13,11 @@
 // program it started: the test runner ends one that hangs.
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
-use ::agent_setup::{connectors, detection, install, isolation, launch, runtime};
+use ::agent_setup::{connectors, detection, install, isolation, runtime};
 #[cfg(test)]
 use ::confined_files::verbatim;
 use ::mac_hand;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
-use agent_hosting::acp;
 use agent_programs::{
     CallsOfClaudeCode, CallsOfCodex, FilesOfACall, Over, ReadsCalls, TextOf, address_may_be_seen,
     claude_calls, claude_run, command_may_be_seen,
@@ -103,7 +102,6 @@ mod unsafe_confined;
 #[cfg(test)]
 mod work_screen_tests;
 
-use acp::session::{AcpSessions, terminate_all_acp_sessions};
 use app_shell::act_door::{CutShort, finish_work};
 #[cfg(desktop)]
 use app_shell::answer_deep_link;
@@ -392,10 +390,6 @@ fn register_operations<R: tauri::Runtime>(
         ),
     );
     compositions::task_asks::operations::register(catalogue, &talks_of(app));
-    acp::operations::register(
-        catalogue,
-        &acp::session::hosted_agents::HostedAgents::of(app),
-    );
     let desk = hand_desk(app);
     app.manage(compositions::hand_in_talks::hand_for(&desk, {
         let app = app.clone();
@@ -465,17 +459,11 @@ struct HostedByAtlas<R: tauri::Runtime>(tauri::AppHandle<R>);
 
 impl<R: tauri::Runtime> work_status::running::AtlasAgents for HostedByAtlas<R> {
     fn hosted_agents(&self) -> Vec<work_status::running::HostedAgent> {
-        let hosted = self.0.state::<AcpSessions>().hosted_agents().into_iter();
-        let as_told = hosted.map(|agent| work_status::running::HostedAgent {
-            key: agent.key,
-            runtime_id: agent.runtime_id,
-            folder: agent.folder,
-        });
-        as_told.collect()
+        Vec::new()
     }
 
     fn ended_lately(&self) -> Vec<machine_calls::process_key::ProcessKey> {
-        self.0.state::<AcpSessions>().ended_lately()
+        Vec::new()
     }
 
     fn open_task_folders(&self) -> Vec<(std::path::PathBuf, String)> {
@@ -577,52 +565,39 @@ fn refuse_a_store_in_memory() {
     );
 }
 
-/// Those that Atlas's adapters run, and the agents in its terminals.
-struct ChatsWhereverTheyRun<'a>(&'a tauri::AppHandle);
+/// The agents in Atlas's terminals.
+struct AgentsOfTerminals<'a>(&'a tauri::AppHandle);
 
-struct HeldWhereverTheyRun<'a> {
-    of_adapters: Box<dyn HeldChats + 'a>,
-    /// `None` where Atlas installed no program that one could run on.
-    in_terminals: Option<AgentsOnHold>,
-}
+/// `None` where Atlas installed no program that one could run on.
+struct TerminalsOnHold(Option<AgentsOnHold>);
 
-impl Chats for ChatsWhereverTheyRun<'_> {
+impl Chats for AgentsOfTerminals<'_> {
     fn hold_for_removal<'a>(
         &'a self,
         runtime_id: &str,
     ) -> Result<Box<dyn HeldChats + 'a>, BusyChat> {
         let app = self.0;
-        let of_adapters = app
-            .state::<AcpSessions>()
-            .inner()
-            .hold_for_removal(runtime_id)?;
         let app_data = app.path().app_data_dir().ok();
         let installed = app_data.and_then(|data| InstalledByAtlas::find(runtime_id, &data));
         let reads = app.try_state::<compositions::task_asks::reads::Reads>();
-        let in_terminals = installed.zip(reads).map(|(program, reads)| {
+        let held = installed.zip(reads).map(|(program, reads)| {
             let terminals = app.state::<terminal_host::Terminals>();
             reads.hold_agents_on(&terminals, &program.command, &program.folders)
         });
-        Ok(Box::new(HeldWhereverTheyRun {
-            of_adapters,
-            in_terminals: in_terminals
-                .transpose()
-                .map_err(|folder| BusyChat { folder })?,
-        }))
+        let held = held.transpose().map_err(|folder| BusyChat { folder })?;
+        Ok(Box::new(TerminalsOnHold(held)))
     }
 }
 
-impl HeldChats for HeldWhereverTheyRun<'_> {
+impl HeldChats for TerminalsOnHold {
     fn has_idle_chats(&self) -> bool {
-        let in_terminals = self.in_terminals.as_ref();
-        self.of_adapters.has_idle_chats() || in_terminals.is_some_and(AgentsOnHold::has_idle_agents)
+        self.0.as_ref().is_some_and(AgentsOnHold::has_idle_agents)
     }
 
     fn end_idle_chats(&mut self) -> Result<(), String> {
-        let of_adapters = self.of_adapters.end_idle_chats();
-        let in_terminals = self.in_terminals.as_mut();
-        let in_terminals = in_terminals.map_or(Ok(()), AgentsOnHold::end_idle_agents);
-        of_adapters.and(in_terminals)
+        self.0
+            .as_mut()
+            .map_or(Ok(()), AgentsOnHold::end_idle_agents)
     }
 }
 
@@ -781,15 +756,10 @@ pub fn run() {
             sign_ins,
         ))
         .manage(AcpInstallProgressState::default())
-        .manage(install::adapter::AdapterFetches::default())
         .manage(install::setup::jobs::SetupJobs::default())
-        .manage(AcpSessions::default())
         .manage(install::clearing::ChatsOfTheApp(|app| {
-            Box::new(ChatsWhereverTheyRun(app))
+            Box::new(AgentsOfTerminals(app))
         }))
-        .manage(launch::codex_config::FindServerProgram(
-            agent_setup::program_for_agents,
-        ))
         .manage(std::sync::Arc::<KeptDates>::default())
         .manage(source_search::SourceSearches::default())
         .manage(transports::page::PageStreams::default())
@@ -804,8 +774,7 @@ pub fn run() {
         .manage(workarounds::fix_worktree::FixConversations::<tauri::Wry> {
             end_all: |app, fix_id| {
                 let talks = app.try_state::<compositions::task_asks::reads::Reads>();
-                let ended = talks.map_or(Ok(()), |talks| talks.end_of_fix(fix_id));
-                app.state::<AcpSessions>().end_fix(fix_id).and(ended)
+                talks.map_or(Ok(()), |talks| talks.end_of_fix(fix_id))
             },
         })
         .manage(ToolReplies(vault_agent_tools::replies_sent_in))
@@ -827,12 +796,6 @@ pub fn run() {
                 // their tool children go with them.
                 llm::end_requests_of(Some(webview.label()));
                 vault_agent_tools::close_window(Some(webview.label()));
-                // Its coding agents lose their screen: one waiting on an answer or idle ends.
-                acp::session::page_gone(
-                    webview.app_handle(),
-                    webview.label(),
-                    acp::session::PageGone::Reloaded,
-                );
                 open_vault::forget_window(webview, webview.label());
                 webview
                     .state::<source_search::SourceSearches>()
@@ -887,9 +850,6 @@ pub fn run() {
                 app.state::<started_work::StartedWork>()
                     .keep_in(&store.join("started-work"));
                 let launched = app_shell::webview_verify::launch_folders();
-                if let Some(home) = crate::home::home_folder() {
-                    launch::npx_cache::place::load(&store, &home);
-                }
                 let app_data = store.clone();
                 let launching = app.handle().clone();
                 std::thread::spawn(move || {
@@ -989,8 +949,6 @@ pub fn run() {
         })
         .invoke_handler(operations_before(tauri::generate_handler![
             runtime::acp_detect_runtimes,
-            runtime::acp_diagnose,
-            runtime::acp_repair,
             install::clearing::acp_reset_connection,
             app_shell::open_external_url,
             app_shell::deep_link::take_install_link,
@@ -1006,17 +964,8 @@ pub fn run() {
             runtime::acp_install_plan,
             runtime::acp_install_cli,
             runtime::acp_install_progress,
-            runtime::acp_prepare_adapter,
             install::setup::commands::acp_setup_plan,
-            install::setup::commands::acp_setup_run,
-            install::setup::commands::acp_setup_stop,
-            install::setup::commands::acp_setup_signed_in,
-            install::setup::commands::acp_setup_stop_sign_in,
             install::clearing::acp_setup_remove,
-            acp::session::acp_start,
-            acp::session::acp_fix_agent_start,
-            acp::session::acp_send,
-            acp::session::acp_stop,
             task_baseline::acp_task_baseline_capture,
             vault::commands::pick_vault_directory,
             app_shell::save_text_file::save_text_file,
@@ -1352,16 +1301,9 @@ pub fn run() {
             vault_agent_tools::close_window(None);
             vault_search::launch::stop_all_on_exit();
             automations::map_check::stop_all_on_exit();
-            terminate_all_acp_sessions(app_handle);
             // Before the terminals: a start that is cut short clears what it made.
             app_handle.state::<started_work::StartedWork>().stop();
             app_shell::terminal::end_all(&app_handle.state::<terminal_host::Terminals>());
-            if isolation::stop_sign_in().is_err() {
-                log::warn!("acp sign-in: still running at exit");
-            }
-            if let Some(fetches) = app_handle.try_state::<install::adapter::AdapterFetches>() {
-                fetches.terminate_all();
-            }
             if let Some(setups) = app_handle.try_state::<install::setup::jobs::SetupJobs>() {
                 setups.stop_all();
             }
@@ -1572,8 +1514,6 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             app_handle
                 .state::<transports::page::PageStreams>()
                 .forget_page(&label);
-            // No page returns under this label, so every coding agent it started ends.
-            acp::session::page_gone(app_handle, &label, acp::session::PageGone::Closed);
             end_unseen_runs(app_handle);
             if app_shell::closed_window::stays(app_handle) && label == MAIN_WINDOW_LABEL {
                 app_handle
@@ -1689,18 +1629,13 @@ mod shutdown_tests {
         );
     }
 
-    /// The three commands that install need the running app, so their hold on a quit is pinned in
+    /// The two commands that install need the running app, so their hold on a quit is pinned in
     /// the code; `blocking`'s own test proves what the hold does.
     #[test]
     fn a_quit_waits_for_the_clean_up_of_every_install() {
-        let commands = include_str!("../crates/agent-setup/src/install/setup/commands.rs");
         let runtime = include_str!("../crates/agent-setup/src/runtime.rs");
-        for (file, name) in [
-            (commands, "acp_setup_run"),
-            (runtime, "acp_install_node"),
-            (runtime, "acp_install_cli"),
-        ] {
-            let (_, body) = file
+        for name in ["acp_install_node", "acp_install_cli"] {
+            let (_, body) = runtime
                 .split_once(&format!("fn {name}("))
                 .expect("the command is in this file");
             let body = body.split("#[tauri::command").next().unwrap_or(body);
@@ -1809,8 +1744,7 @@ mod startup_tests {
             "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\
              end_all:|app,fix_id|{\
              lettalks=app.try_state::<compositions::task_asks::reads::Reads>();\
-             letended=talks.map_or(Ok(()),|talks|talks.end_of_fix(fix_id));\
-             app.state::<AcpSessions>().end_fix(fix_id).and(ended)},})",
+             talks.map_or(Ok(()),|talks|talks.end_of_fix(fix_id))},})",
             "|folder|{find_repo_root(folder).ok().flatten()});",
             "FileBrowser{open:app_shell::open_folder_in_finder,select:app_shell::select_in_finder,\
              open_as_text:app_shell::open_in_editor::open_as_text,};",

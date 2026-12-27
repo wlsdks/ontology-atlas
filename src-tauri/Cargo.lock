@@ -111,37 +111,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "agent-hosting"
-version = "0.1.0"
-dependencies = [
- "act-door",
- "actor-kit",
- "agent-setup",
- "atlas-contract",
- "command-pool",
- "confined-files",
- "connected-code",
- "dunce",
- "git-calls",
- "granted-vault",
- "log",
- "machine-calls",
- "machine-facts",
- "model-calls",
- "project-source",
- "serde",
- "serde_json",
- "tauri",
- "tempfile",
- "test-folder",
- "test-git-settings",
- "tokio",
- "turn-judge",
- "vault-index",
- "workarounds",
-]
-
-[[package]]
 name = "agent-programs"
 version = "0.1.0"
 dependencies = [
@@ -175,7 +144,6 @@ dependencies = [
  "machine-calls",
  "model-calls",
  "reqwest",
- "rfc3339-time",
  "rustix",
  "secret-text",
  "serde",
@@ -185,10 +153,6 @@ dependencies = [
  "tempfile",
  "test-folder",
  "test-git-settings",
- "tokio",
- "toml",
- "ts-rs",
- "turn-judge",
  "vault-document",
  "vault-index",
 ]
@@ -4820,7 +4784,6 @@ dependencies = [
  "actor-kit",
  "agent-accounts",
  "agent-harness",
- "agent-hosting",
  "agent-programs",
  "agent-setup",
  "agent-talk",

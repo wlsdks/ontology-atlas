@@ -19,9 +19,7 @@ const CONSENT: [&str; 5] = [
 
 /// The programs `format_of` may name. A line that names one needs no newer case, so a format of
 /// Atlas's own never goes in here.
-const OTHER_FORMATS: [&str; 10] = [
-    "Claude Code",
-    "Codex",
+const OTHER_FORMATS: [&str; 8] = [
     "Git",
     "Hugging Face",
     "Hugging Face tokenizers",

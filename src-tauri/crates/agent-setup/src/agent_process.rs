@@ -101,8 +101,7 @@ impl std::fmt::Display for StartFailure {
     }
 }
 
-/// Starts a program whose tree [`terminate_tree`] can end: an agent, an agent install, an adapter
-/// fetch. On Unix it leads a process group of its own; on Windows it starts suspended and then
+/// Starts a program whose tree [`terminate_tree`] can end: an agent or an agent install. On Unix it leads a process group of its own; on Windows it starts suspended and then
 /// runs in a job kept here under its key, so even a grandchild whose parent has exited is found.
 /// The key is read before anything can wait for the child.
 pub fn start(command: &mut std::process::Command) -> Result<(Child, ProcessKey), StartFailure> {
@@ -197,24 +196,6 @@ fn kill_at(deadline: std::time::Instant, target: ProcessKey) -> Result<(), Strin
     signal_group_or_leader(target, machine_calls::signal::Signal::KILL)
 }
 
-/// [`terminate_tree`] for each, all within the second one of them may take: the app waits for this
-/// before it is gone. Windows waits for none that listens, so there one follows another.
-pub fn terminate_trees(targets: &[ProcessKey]) {
-    #[cfg(unix)]
-    let ends = {
-        let ask = |target: &ProcessKey| ask_to_end(*target);
-        let asked: Vec<_> = targets.iter().map(ask).collect();
-        let deadline = std::time::Instant::now() + GRACEFUL_EXIT_WAIT;
-        let targets = targets.iter().zip(asked);
-        targets.map(move |(target, asked)| asked.and_then(|()| kill_at(deadline, *target)))
-    };
-    #[cfg(not(unix))]
-    let ends = targets.iter().map(|target| terminate_tree(*target));
-    for error in ends.filter_map(Result::err) {
-        log::warn!("an agent was left as the app closed: {error}");
-    }
-}
-
 /// SIGTERM unless it had one, up to one second, then SIGKILL. On Windows the agent's job ends with
 /// every process in it, and up to one second passes until they are gone.
 pub fn terminate_tree(target: ProcessKey) -> Result<(), String> {
@@ -269,37 +250,6 @@ pub(crate) fn try_wait_tree(
     key: ProcessKey,
 ) -> std::io::Result<Option<ExitStatus>> {
     has_exited(child)?.then(|| end_tree(child, key)).transpose()
-}
-
-/// Waits for the process [`start`] gave to end, as [`try_wait_tree`] asks, and holds no thread
-/// meanwhile. It is collected as soon as it exits: a Stop that finds only an exited process left in
-/// the group reports a failure.
-pub async fn wait_tree(mut child: Child, key: ProcessKey) -> std::io::Result<ExitStatus> {
-    outwait(&mut child).await?;
-    tauri::async_runtime::spawn_blocking(move || end_tree(&mut child, key))
-        .await
-        .map_err(std::io::Error::other)?
-}
-
-#[cfg(unix)]
-async fn outwait(child: &mut Child) -> std::io::Result<()> {
-    use tokio::signal::unix::{SignalKind, signal};
-    // Listened for before the first look, so no exit falls between the two.
-    let mut exits = signal(SignalKind::child())?;
-    while !has_exited(child)? {
-        exits.recv().await;
-    }
-    Ok(())
-}
-
-/// Windows tells no process that another one exited, and its job is ended however late this looks.
-#[cfg(not(unix))]
-async fn outwait(child: &mut Child) -> std::io::Result<()> {
-    const LOOK_EVERY: Duration = Duration::from_millis(100);
-    while !has_exited(child)? {
-        tokio::time::sleep(LOOK_EVERY).await;
-    }
-    Ok(())
 }
 
 #[cfg(test)]

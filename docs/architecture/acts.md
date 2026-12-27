@@ -712,6 +712,6 @@ learn "Atlas may have done this", which no source outside Atlas can say.
 | stop a dev server (built with a log and a lock of its own) | the act `server_stop` | S11, built |
 | `workarounds/fix_worktree.rs` removal, by Discard and by Remove | the act `fix_worktree_delete` (`workarounds/fix_worktree/deletion.rs`) | S12, built |
 | Git's commands that change a repository | the same commands, each holding a turn | S36, built |
-| `acp_stop`, `acp_send`, the permission answer in the page | none: they go with the page's client, and a program in a terminal is stopped and answered there or by `task_ask_answer` | S18 |
+| `acp_stop`, `acp_send`, the permission answer in the page | none: they went with the page's client, and a program in a terminal is stopped and answered there or by `task_ask_answer` | S18 |
 
 Each slice keeps every feature: the same press does the same thing, now through the door.

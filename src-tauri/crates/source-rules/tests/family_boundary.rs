@@ -1776,14 +1776,11 @@ fn an_edge_between_area_crates_that_is_new_gone_or_closes_a_circle_in_tests_is_n
     let offences = |packages: &[Value], listed: &[&str]| {
         structure_offences(&json!({ "packages": packages }), &area_edges(listed))
     };
-    let hosting = area("agent-hosting", &[]);
+    let talks = area("agent-talk", &[]);
     assert_eq!(
-        offences(
-            &[area("work-screen", &[("agent-hosting", None)]), hosting],
-            &[]
-        ),
+        offences(&[area("work-screen", &[("agent-talk", None)]), talks], &[]),
         [
-            "[R17] area crate work-screen depends on area crate agent-hosting, an edge not on area_edges: have the root pass it in, or put what both need in a crate below"
+            "[R17] area crate work-screen depends on area crate agent-talk, an edge not on area_edges: have the root pass it in, or put what both need in a crate below"
         ]
     );
     let part = |name: &str, dependencies: &[(&str, Option<&str>)]| {
@@ -1813,16 +1810,16 @@ fn an_edge_between_area_crates_that_is_new_gone_or_closes_a_circle_in_tests_is_n
         ]
     );
     let in_tests = |from: &str, to: &str| area(from, &[(to, Some("dev"))]);
-    let hosting = area("agent-hosting", &[("fix-runs", None)]);
+    let talks = area("agent-talk", &[("fix-runs", None)]);
     let between = area("fix-runs", &[("workarounds", None)]);
-    let listed = ["agent-hosting -> fix-runs", "fix-runs -> workarounds"];
+    let listed = ["agent-talk -> fix-runs", "fix-runs -> workarounds"];
     assert_eq!(
         offences(
-            &[in_tests("workarounds", "agent-hosting"), hosting, between],
+            &[in_tests("workarounds", "agent-talk"), talks, between],
             &listed
         ),
         [
-            "[R17] area crate workarounds takes agent-hosting for its tests, and agent-hosting stands on workarounds: its tests would link two copies of workarounds: put the test in agent-hosting"
+            "[R17] area crate workarounds takes agent-talk for its tests, and agent-talk stands on workarounds: its tests would link two copies of workarounds: put the test in agent-talk"
         ]
     );
     let fine = [
@@ -1831,7 +1828,7 @@ fn an_edge_between_area_crates_that_is_new_gone_or_closes_a_circle_in_tests_is_n
             &[("git-calls", None), ("git-review", Some("dev"))],
         ),
         area("git-calls", &[]),
-        in_tests("agent-hosting", "workarounds"),
+        in_tests("agent-talk", "workarounds"),
         area("workarounds", &[("git-calls", None)]),
     ];
     let listed = [

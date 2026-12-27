@@ -17,8 +17,8 @@ const PAGES = path.join(import.meta.dirname, "../../fixtures/repeated-fixes");
 const SHOTS = process.env.MISSED_SHOTS;
 
 const runtime = (id: string, label: string, state: string) => ({
-  id, label, state, verified: true, isolated: true, icon: null, brandInk: null, description: "", website: null, license: null,
-  launchKind: "npx", cliPath: "/fixture/cli", adapterPath: null, adapterPackage: null, installable: true,
+  id, label, state, verified: true, icon: null, brandInk: null, description: "", website: null, license: null,
+  cliPath: "/fixture/cli", installable: true,
 });
 const BOTH = [runtime("claude-acp", "Claude Code", "ready"), runtime("codex-acp", "Codex", "ready")];
 

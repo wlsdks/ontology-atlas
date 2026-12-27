@@ -230,12 +230,10 @@
     "copyCommandName": "명령 복사: {command}",
     "details": "자세히",
     "facts": {
-      "adapter": "연결 도구",
       "license": "라이선스",
       "proprietary": "독점 소프트웨어",
       "verified": "Atlas 검증",
       "notFound": "이 컴퓨터에서 못 찾음",
-      "none": "없음",
       "program": "프로그램"
     },
     "waiting": "브라우저에서 로그인을 마쳐 주세요.",

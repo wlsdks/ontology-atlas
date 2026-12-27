@@ -6,7 +6,6 @@
     reason = "Tauri commands take owned arguments"
 )]
 
-pub mod codex_registrations;
 mod codex_toml;
 pub mod runtimes;
 pub mod same_name;

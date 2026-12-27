@@ -33,6 +33,7 @@
       "overTheAgents": "The agent wrote these, and they were changed again after that: by a formatter, by you or by another program.",
       "toolWithoutProof": "A tool of the agent changed these, or may have, and did not tell Atlas everything. The earlier text may hold words you saved.",
       "notHeard": "Changed in a turn of which Atlas did not hear everything.",
+      "notCopied": "The agent was about to write these, and they changed. Atlas had made no copy first, for example because a file was too large or is one Atlas does not read.",
       "byAnEarlierAtlas": "Listed by an earlier version of Atlas, which noted no reason."
     },
     "all": "Put back all {count}…",

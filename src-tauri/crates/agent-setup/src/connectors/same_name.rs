@@ -1,11 +1,13 @@
 //! Whether the agent would load a server of a name that Atlas gives one of its own.
 
+mod servers_file;
+
 use std::path::{Path, PathBuf};
 
 use confined_files::is_within;
 use serde_json::Value;
 
-use crate::launch::settings_file::{self, Unreadable};
+use servers_file::Unreadable;
 
 /// Where a repository names servers for whoever works in it or below it.
 const PROJECT_SERVERS: &str = ".mcp.json";
@@ -37,7 +39,7 @@ pub fn file_naming(name: &str, folder: &Path, own: Option<&Path>) -> Option<Path
 }
 
 fn may_say(file: &Path, says: impl Fn(&Value) -> bool) -> bool {
-    match settings_file::read(file) {
+    match servers_file::read(file) {
         Ok(None) => false,
         Ok(Some(text)) => serde_json::from_slice(&text).map_or(true, |said| says(&said)),
         Err(Unreadable) => true,

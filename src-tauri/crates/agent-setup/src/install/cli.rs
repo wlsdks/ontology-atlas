@@ -22,13 +22,9 @@ pub(crate) fn installable_package(runtime_id: &str) -> Option<&'static str> {
         .map(|(_, pkg)| *pkg)
 }
 
-/// `engines.node` of each pinned package a Claude chat runs on, as its published manifest states
-/// it. A pinned version's manifest never changes, so only a bump changes a row; a test holds the
-/// rows to the pins.
-pub(crate) const NODE_ENGINES: &[(&str, &str)] = &[
-    ("@anthropic-ai/claude-code@2.1.237", ">=22.0.0"),
-    ("@agentclientprotocol/claude-agent-acp@0.119.2", ">=22"),
-];
+/// The pinned Claude Code and its `engines.node`, as the published manifest states it. A pinned
+/// version's manifest never changes, so only a bump changes this; a test holds it to the pin.
+const NODE_OF_CLAUDE_CODE: (&str, &str) = ("@anthropic-ai/claude-code@2.1.237", ">=22.0.0");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct NodeVersion {
@@ -55,12 +51,9 @@ impl NodeVersion {
         })
     }
 
-    /// The lowest one every pinned package runs on.
+    /// The lowest one Claude Code runs on.
     pub(crate) fn lowest_needed() -> Option<Self> {
-        NODE_ENGINES
-            .iter()
-            .filter_map(|(_, engines)| Self::find(engines))
-            .max()
+        Self::find(NODE_OF_CLAUDE_CODE.1)
     }
 }
 

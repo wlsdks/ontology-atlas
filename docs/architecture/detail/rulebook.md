@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-281 rows: 144 enforced, 6 ratcheted, 59 planned, 17 review, 55 withdrawn
+281 rows: 142 enforced, 6 ratcheted, 60 planned, 18 review, 55 withdrawn
 
 | Area | enforced | ratcheted | planned | review | withdrawn | All |
 |---|---|---|---|---|---|---|
@@ -41,8 +41,8 @@ from its rows:
 | JOINT | 1 | 0 | 0 | 2 | 0 | 3 |
 | FACT | 4 | 0 | 1 | 0 | 6 | 11 |
 | EVT | 1 | 0 | 0 | 1 | 8 | 10 |
-| PROC | 1 | 0 | 10 | 0 | 1 | 12 |
-| TURN | 9 | 0 | 5 | 0 | 4 | 18 |
+| PROC | 0 | 0 | 11 | 0 | 1 | 12 |
+| TURN | 8 | 0 | 5 | 1 | 4 | 18 |
 | BOT | 0 | 0 | 13 | 0 | 0 | 13 |
 | invariant | 11 | 0 | 4 | 0 | 2 | 17 |
 | concurrency | 5 | 0 | 0 | 1 | 0 | 6 |
@@ -378,7 +378,7 @@ commit.
 | R-PROC-1 | [processes.md 3](../processes.md) | withdrawn | withdrawn | withdrawn: with S08, which was refused; it comes back if that slice is opened again | none |
 | R-PROC-2 | [processes.md 3.1](../processes.md) | unit test with a failing actor (concurrency.md 4) | "[R-PROC-2] actor `machine-facts` was restarted a fourth time in 60 s: mark it failed for good" | planned, S22 (no actor before it is restarted) | new |
 | R-PROC-3 | [processes.md 3.1](../processes.md) | that of I11's inventory test | that of I11 | planned, S22, with R-PROC-2 | new |
-| R-PROC-4 | [processes.md 4](../processes.md) | suite: a real child that never reads and a writer stuck on a full pipe, gone within Q22 (joints.md, J6) | "[R-PROC-4] an end waited for a line at a full pipe: signal by process key" | enforced (`agent-hosting/src/acp/session/tests.rs`) | new |
+| R-PROC-4 | [processes.md 4](../processes.md) | suite: a real child that never reads and a writer stuck on a full pipe, gone within Q22 (joints.md, J6) | "[R-PROC-4] an end waited for a line at a full pipe: signal by process key" | planned, S20 | new |
 | R-PROC-5 | [processes.md 6.3](../processes.md) | suite: the keeper's wire killed at every moment (joints.md, J10) | "[R-PROC-5] line 41 was folded twice after a restart: skip every line at or below the checkpoint's `upto`" | planned, S20 | new |
 | R-PROC-6 | [processes.md 6.3](../processes.md) | suite with a scripted agent and a stopped app side | "[R-PROC-6] the keeper dropped a line at its cap: stop reading the agent instead" | planned, S20 | new |
 | R-PROC-7 | [processes.md 6.4](../processes.md) | suite: a line per live hosted agent with no proving socket gives no live row | "[R-PROC-7] agent `a1` is drawn alive from its line alone: run the proof, and probe the process key if it fails" | planned, S21 | new |
@@ -394,7 +394,7 @@ commit.
 |---|---|---|---|---|---|
 | R-TURN-1 | [turn-engine.md 2.1](../turn-engine.md) | withdrawn | withdrawn | withdrawn: with S16, which was dropped; the first owner that waits for something of its own brings it back | none |
 | R-TURN-2 | [turn-engine.md 2.1](../turn-engine.md) | withdrawn | withdrawn | withdrawn: with S16, which was dropped; the first owner that waits for something of its own brings it back | none |
-| R-TURN-3 | [turn-engine.md 2.2](../turn-engine.md) | architecture test: no operation takes a raw line for an agent | "[R-TURN-3] operation `acp_send` passes a line from its caller to an agent: send an act, and let the engine compose the line" | planned, S18 | new |
+| R-TURN-3 | [turn-engine.md 2.2](../turn-engine.md) | review: no operation takes a raw line since `acp_send` is gone, and a test cannot tell a line from another text | "[R-TURN-3] operation `acp_send` passes a line from its caller to an agent: send an act, and let the engine compose the line" | review | new |
 | R-TURN-4 | [turn-engine.md 2.3](../turn-engine.md) | type (a `Mandate` has no setter but `narrow`; a proof holds the mandate it was judged under) | "[R-TURN-4] the mandate of an open turn grew: it may narrow, never widen" | enforced for a mandate and each of its narrowings (`turn-judge/tests/turn_judge/turns.rs`); across a restart planned, S20 | new |
 | R-TURN-5 | [turn-engine.md 2.3](../turn-engine.md) | dependency check: what `turn-judge` depends on is a list | "[R-TURN-5] `turn-judge` depends on `machine-calls`: read the fact before the call and pass it in `JudgeFacts`" | enforced (`source-rules/tests/family_boundary.rs`) | new |
 | R-TURN-6 | [turn-engine.md 2.3](../turn-engine.md) | architecture test: only `turn-judge` reads a `Mandate`'s rules; type: only its `Allow` makes a `JudgedAllow` | "[R-TURN-6] `<arguments>`: a road decides for itself: ask the judge" | enforced (`turn-judge/tests/turn_judge/roads.rs`); the turn socket: planned, S17a | new |
@@ -404,7 +404,7 @@ commit.
 | R-TURN-10 | [turn-engine.md 2.5](../turn-engine.md) | suite: a restart under a turn with an open request | "[R-TURN-10] request `r7` ran again after a restart: answer it interrupted" | planned, S21 | new |
 | R-TURN-11 | [turn-engine.md 2.3.1](../turn-engine.md) | suite: one case per row of 2.3.1's table, each narrowing first | "[R-TURN-11] the next write went by the wider mandate: narrow the open turn" | planned, S20 (reattach), S22 (resume) | new |
 | R-TURN-12 | [turn-engine.md 2.3.1](../turn-engine.md) | suite: a crash injected after the switch and before the stored mandate's write | "[R-TURN-12] a narrowing took effect before the stored mandate held it: write the mandate and the checkpoint's hash first" | planned, S20 | new |
-| R-TURN-14 | [turn-engine.md 2.3.2](../turn-engine.md) | suite: one case per row of 2.3.2's table, each with a live holder of every kind it names | "[R-TURN-14] an open turn still writes without asking: tell every live conversation" | enforced for what a program was allowed for good, once every write is to ask (`agent-hosting/src/acp/session/kept_allows_tests.rs`); planned, S52 (a conversation in a terminal), S22 (bots) | new |
+| R-TURN-14 | [turn-engine.md 2.3.2](../turn-engine.md) | suite: one case per row of 2.3.2's table, each with a live holder of every kind it names | "[R-TURN-14] an open turn still writes without asking: tell every live conversation" | planned, S52 (a conversation in a terminal), S22 (bots) | new |
 | R-TURN-15 | [turn-engine.md 2.3.2](../turn-engine.md) | type: a writer of a removable file takes a `Listed` proof the unlisting act withdraws first; suite: unlist during a turn, then the turn writes | "[R-TURN-15] the line of hosted agent `a1` was written after its folder was unlisted: write nothing for a removed place" | planned, S52 | new |
 | R-TURN-13 | [turn-engine.md 2.3.1](../turn-engine.md) | withdrawn | withdrawn | withdrawn: with S16, which was dropped; the first part that holds an Allow and an agent's link together brings it back | none |
 | R-TURN-16 | [turn-engine.md 2.2](../turn-engine.md) | suite: every script said twice; `stands_on` of `agent-talk` is empty | "[R-TURN-16] a word said twice changed a row: say what is so now, by its name" | enforced (`src-tauri/crates/turn-engine/src/talk/tests.rs`) | new |
@@ -515,9 +515,9 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | R9 | [quality-and-budgets.md 4](../quality-and-budgets.md) | withdrawn | withdrawn | withdrawn: a count of long files asks for splits by length; R-SIZE-1 is held by review | none |
 | R10 | [quality-and-budgets.md 4](../quality-and-budgets.md) | withdrawn | withdrawn | withdrawn: the app's own logs of acts became one, that of the door; the two in a vault are public contracts and stay | none |
 | R11 | [quality-and-budgets.md 4](../quality-and-budgets.md) | architecture test | "[R11] `ontology_atlas::compositions::rooms` names `app_shell`: no place of the app crate names another: pass the value in where the root calls, or put what both need in a crate"; a module beside the places: that of T20 | enforced, with no list since the last line left (`source-rules/tests/structure_rules/app_crate.rs`) | all |
-| R12 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet | "[R12] [R-NAME-15] a program's name is used outside its adapter: …" | ratcheted, as a list of files and not a number (`agent-programs/tests/no_name_outside.rs`): 26 | all |
+| R12 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet | "[R12] [R-NAME-15] a program's name is used outside its adapter: …" | ratcheted, as a list of files and not a number (`agent-programs/tests/no_name_outside.rs`): 13 | all |
 | R13 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R13] lists of model providers outside `model-providers` rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S23; from 12 | all |
 | R14 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R14] places that state a tool's kind rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S23; from 5 | all |
 | R15 | [quality-and-budgets.md 4](../quality-and-budgets.md) | withdrawn | withdrawn | withdrawn: the count held nothing by itself; the generated types refuse a wrong typed fake | none |
 | R16 | [quality-and-budgets.md 4](../quality-and-budgets.md) | withdrawn | withdrawn | withdrawn: merged into R11, which counts the same modules in the same file | withdrawn |
-| R17 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a committed list of names) | "[R17] area crate work-screen depends on area crate agent-hosting, an edge not on area_edges: have the root pass it in, or put what both need in a crate below" | ratcheted: `area_edges` of `src-tauri/shrinking-lists.toml` (`source-rules/tests/family_boundary.rs`); a line that joins it is refused by the package check | all |
+| R17 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a committed list of names) | "[R17] area crate work-screen depends on area crate agent-talk, an edge not on area_edges: have the root pass it in, or put what both need in a crate below" | ratcheted: `area_edges` of `src-tauri/shrinking-lists.toml` (`source-rules/tests/family_boundary.rs`); a line that joins it is refused by the package check | all |

@@ -106,9 +106,8 @@ export const isOfName = (problem: ConnectorProblem): problem is NameProblem =>
   problem === 'name-empty' || problem === 'name-not-unique' || problem === 'name-of-atlas';
 
 /**
- * `command-not-absolute`: the agent's spawned connectors inherit an environment without `PATH`
- * (`SHARED_RUNTIME_ENV` in `src-tauri/crates/agent-setup/src/launch/runtime_environment.rs`), so a bare `npx` silently
- * attaches no tools.
+ * `command-not-absolute`: the agent's spawned connectors inherit an environment without `PATH`, so a bare
+ * `npx` silently attaches no tools.
  */
 export function connectorProblems(
   record: ConnectorRecord,

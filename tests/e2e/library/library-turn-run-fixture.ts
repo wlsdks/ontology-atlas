@@ -82,7 +82,7 @@ export async function startWritingTurn(
   await seedFirstRunSeen(page);
   const harness = await installLibraryWorkHarness(page, {
     files: TURN_FILES, writeMode: options.writeMode ?? "ask", leftRunning: options.leftRunning, hearsStop: options.hearsStop,
-    ...(options.writeMode === "auto" ? { askBeforeEveryWrite: false, placed: "in-vault" } : {}),
+    ...(options.writeMode === "auto" ? { askBeforeEveryWrite: false } : {}),
   });
   await openFolderFromFirstRun(page, options.locale ?? "en");
   await rail(page).getByTestId("app-nav-rail-item-library").click();

@@ -1,19 +1,19 @@
-//! One settings file at a path that a cloned repository decides: it may be missing, a link to a device
+//! One file of servers at a path that a cloned repository decides: it may be missing, a link to a device
 //! that never ends, or of any size.
 
 use std::fs::File;
 use std::io::{ErrorKind, Read};
 use std::path::Path;
 
-/// The largest one Atlas reads.
-const LARGEST_BYTES: u64 = 1024 * 1024;
+/// The person's own holds what Claude Code remembers of every project, so it may be of several MiB.
+const LARGEST_BYTES: u64 = 16 * 1024 * 1024;
 
 /// Something lies there, and what it says is not known.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Unreadable;
+pub(super) struct Unreadable;
 
 /// Its bytes, a link followed; `None` where there is no file. Never waits for a pipe.
-pub fn read(path: &Path) -> Result<Option<Vec<u8>>, Unreadable> {
+pub(super) fn read(path: &Path) -> Result<Option<Vec<u8>>, Unreadable> {
     let file = match open(path) {
         Ok(file) => file,
         Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
@@ -48,11 +48,11 @@ mod tests {
     #[test]
     fn only_a_file_that_is_not_there_says_nothing() {
         let folder = tempfile::tempdir().unwrap();
-        let file = folder.path().join("settings.json");
+        let file = folder.path().join("servers.json");
         assert_eq!(read(&file), Ok(None));
         std::fs::write(&file, "{}").unwrap();
         assert_eq!(read(&file), Ok(Some(b"{}".to_vec())));
-        assert_eq!(read(&file.join("settings.json")), Ok(None));
+        assert_eq!(read(&file.join("servers.json")), Ok(None));
         assert_eq!(read(folder.path()), Err(Unreadable));
         let largest = usize::try_from(LARGEST_BYTES).unwrap();
         std::fs::write(&file, vec![b' '; largest]).unwrap();
@@ -70,7 +70,7 @@ mod tests {
             std::os::unix::fs::symlink(to, &link).unwrap();
             link
         };
-        let file = folder.path().join("settings.json");
+        let file = folder.path().join("servers.json");
         std::fs::write(&file, "{}").unwrap();
         assert_eq!(read(&link("file", &file)), Ok(Some(b"{}".to_vec())));
         assert_eq!(
