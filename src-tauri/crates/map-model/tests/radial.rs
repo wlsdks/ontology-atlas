@@ -31,8 +31,8 @@ struct Recorded {
     /// Each concept's parent, as a place.
     parents: Vec<Option<u32>>,
     folded: Vec<u32>,
-    /// The places of a map on rings, by how a crowded parent's children are set out.
-    whole: Vec<(u8, Vec<f64>)>,
+    /// The places of a map on rings.
+    whole: Vec<f64>,
     branches: Vec<RecordedBranch>,
 }
 
@@ -72,12 +72,11 @@ fn never() -> bool {
     false
 }
 
-fn settings(out: &mut Writer, structure: u8) {
+fn settings(out: &mut Writer) {
     for value in [250.0, 145.0, 90.0, 30.0, 17.0, 11.0, 7.0] {
         out.f64(value);
     }
     out.u32(12);
-    out.u8(structure);
 }
 
 /// A reply past its head.
@@ -126,10 +125,10 @@ impl Case {
         recorded.into_iter().map(case).collect()
     }
 
-    fn map(&self, structure: u8) -> Vec<f64> {
+    fn map(&self) -> Vec<f64> {
         let mut request = write_carried(View::Branch, 1, &self.rows, None, &[]);
         request.u8(2);
-        settings(&mut request, structure);
+        settings(&mut request);
         request.flag(true);
         request.count(self.recorded.parents.len());
         for (at, parent) in (0_u32..).zip(&self.recorded.parents) {
@@ -142,7 +141,7 @@ impl Case {
     fn rings(&self, branch: &RecordedBranch) -> Vec<f64> {
         let mut request = write_carried(View::Branch, 1, &self.rows, None, &[]);
         request.u8(1);
-        settings(&mut request, 1);
+        settings(&mut request);
         for first_ring in [130.0, 190.0, 250.0] {
             request.f64(first_ring);
         }
@@ -184,11 +183,9 @@ fn a_map_without_a_dial_stands_where_it_stood() {
                 .flat_map(|(at, _)| at.to_vec())
                 .collect()
         };
-        for (structure, recorded) in &case.recorded.whole {
-            let what = format!("{} structure {structure}", case.recorded.name);
-            let moved = drift(&of_shown(&case.map(*structure)), &of_shown(recorded), &what);
-            far = far.max(moved);
-        }
+        let made = of_shown(&case.map());
+        let moved = drift(&made, &of_shown(&case.recorded.whole), &case.recorded.name);
+        far = far.max(moved);
     }
     assert!(far < TOLERANCE, "{far:e}");
 }
@@ -203,17 +200,15 @@ fn a_folded_concept_stands_clear_of_every_other() {
             ConceptKind::Capability => 11.0,
             ConceptKind::Element | ConceptKind::Other => 7.0,
         };
-        for &(structure, _) in &case.recorded.whole {
-            let places = case.map(structure);
-            let place = |at: usize| (places[2 * at], places[2 * at + 1]);
-            for &folded in &case.recorded.folded {
-                let a = folded as usize;
-                for b in (0..case.rows.concepts.len()).filter(|&b| b != a) {
-                    let ((ax, ay), (bx, by)) = (place(a), place(b));
-                    let clear = (ax - bx).hypot(ay - by) - radius(a) - radius(b);
-                    let name = &case.recorded.name;
-                    assert!(clear > -0.01, "{name} {structure}: {a} on {b} by {clear}");
-                }
+        let places = case.map();
+        let place = |at: usize| (places[2 * at], places[2 * at + 1]);
+        for &folded in &case.recorded.folded {
+            let a = folded as usize;
+            for b in (0..case.rows.concepts.len()).filter(|&b| b != a) {
+                let ((ax, ay), (bx, by)) = (place(a), place(b));
+                let clear = (ax - bx).hypot(ay - by) - radius(a) - radius(b);
+                let name = &case.recorded.name;
+                assert!(clear > -0.01, "{name}: {a} on {b} by {clear}");
             }
         }
     }

@@ -2,57 +2,22 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { OntologyMapKindGlyph } from "./map-kind-glyph";
-import type { GlyphSet } from "@/shared/lib/preferences/canvas-appearance-preferences";
 
-const KINDS = ["project", "domain", "capability", "element"] as const;
-
-/** Must be identical across sets. */
-function silhouetteTag(container: HTMLElement): string {
-  const svg = container.querySelector("svg");
-  // The first shape child (polygon, rect or circle) is the silhouette.
-  const shape = svg?.querySelector("polygon, rect, circle");
-  return shape?.tagName.toLowerCase() ?? "";
-}
-
-function silhouetteGeometry(container: HTMLElement): string {
-  const svg = container.querySelector("svg");
-  const shape = svg?.querySelector("polygon, rect, circle");
-  if (!shape) return "";
-  // Geometry-defining attributes only, never fill or stroke.
-  return ["points", "x", "y", "width", "height", "rx", "cx", "cy", "r"]
-    .map((attr) => `${attr}=${shape.getAttribute(attr) ?? ""}`)
-    .join("|");
-}
-
-describe("OntologyMapKindGlyph — silhouette invariance across sets (#21 hard rule)", () => {
-  it("maps each kind to the SAME silhouette tag + geometry in both geometric and line sets", () => {
-    for (const kind of KINDS) {
-      const geo = render(<OntologyMapKindGlyph kind={kind} glyphSet="geometric" />);
-      const line = render(<OntologyMapKindGlyph kind={kind} glyphSet="line" />);
-      expect(silhouetteTag(line.container)).toBe(silhouetteTag(geo.container));
-      expect(silhouetteGeometry(line.container)).toBe(silhouetteGeometry(geo.container));
-      geo.unmount();
-      line.unmount();
-    }
-  });
-
+describe("OntologyMapKindGlyph", () => {
   it("draws a page, never another kind's silhouette, for a kind the map does not draw", () => {
     // A kind the map does not draw must not borrow the element's square.
-    const element = render(<OntologyMapKindGlyph kind="element" glyphSet="geometric" />);
+    const element = render(<OntologyMapKindGlyph kind="element" />);
     const elementShape = element.container.querySelector("svg")?.innerHTML;
     element.unmount();
     for (const kind of ["document", "vault-readme", "not-a-kind", ""]) {
-      for (const set of ["geometric", "line"] as GlyphSet[]) {
-        const { container, unmount } = render(<OntologyMapKindGlyph kind={kind} glyphSet={set} size={12} />);
-        const svg = container.querySelector("svg")!;
-        expect(svg.getAttribute("data-kind-glyph")).toBe("document");
-        expect(svg.getAttribute("data-glyph-set")).toBe(set);
-        // No silhouette of the four map kinds (hex, chip, circle, via-pad) is drawn.
-        expect(svg.querySelector("polygon, rect, circle")).toBeNull();
-        expect(svg.innerHTML).not.toBe(elementShape);
-        expect(svg.getAttribute("width")).toBe("12");
-        unmount();
-      }
+      const { container, unmount } = render(<OntologyMapKindGlyph kind={kind} size={12} />);
+      const svg = container.querySelector("svg")!;
+      expect(svg.getAttribute("data-kind-glyph")).toBe("document");
+      // No silhouette of the four map kinds (hex, chip, circle, via-pad) is drawn.
+      expect(svg.querySelector("polygon, rect, circle")).toBeNull();
+      expect(svg.innerHTML).not.toBe(elementShape);
+      expect(svg.getAttribute("width")).toBe("12");
+      unmount();
     }
   });
 });

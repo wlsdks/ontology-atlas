@@ -1,7 +1,6 @@
 import { codedFailure } from "@/shared/lib/failures/failure-code";
 import { askRustForFlatLayout, type FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
 import type { HexPlacementRecord } from "@/shared/lib/open-vault/view-layout/hex-layout-wire";
-import type { ExpandStructure } from "@/shared/lib/preferences/expand-preferences";
 import type { MapLayoutMark, MapLayoutView } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { lastDialFrame } from "../dial/frame/frame";
 import { createMeasureText } from "../dial/fit";
@@ -211,7 +210,6 @@ function predictOntologyMapMarks({
   edges,
   host,
   tokens,
-  expandStructure,
   overviewFit,
   expandedParents,
   dialLabels,
@@ -222,7 +220,6 @@ function predictOntologyMapMarks({
   edges: readonly OntologyMapEdge[];
   host: HTMLCanvasElement;
   tokens: OntologyMapTokens;
-  expandStructure: ExpandStructure;
   overviewFit: "spine" | "full";
   expandedParents: ReadonlySet<string>;
   dialLabels?: DialLabels | null;
@@ -238,7 +235,7 @@ function predictOntologyMapMarks({
   const size = layoutSizeOf(host, box);
   const graphAreaPx = graphTokens ? overviewEntryArea(size.width, size.height, fitTokens, { padPx: { left: pad, right: pad, top: pad, bottom: pad } }) : null;
   const dialInput = dialTokens && graphTokens ? { folder: dataSourceKey, graph: graphTokens, graphAreaPx, labels: dialLabels ?? null, tokens: dialTokens, measureText: createMeasureText() } : null;
-  const steps = buildTopologyWorldSteps(nodes, edges, tokens, expandStructure, dialInput, null, settledFlatLayout);
+  const steps = buildTopologyWorldSteps(nodes, edges, tokens, dialInput, null, settledFlatLayout);
   return layOutPredictedWorld(steps, signal).then((world) => {
     const bounds = overviewBoundsFor(overviewFit, world, tokens, expandedParents, null);
     const target = computeOverviewCameraTarget(
@@ -270,7 +267,6 @@ export interface MapLayoutTargetInput {
   edges: readonly OntologyMapEdge[];
   hexPlacement: HexPlacementRecord | null;
   hexRelief?: boolean;
-  expandStructure: ExpandStructure;
   overviewFit: "spine" | "full";
   expandedParents: ReadonlySet<string>;
   dialLabels?: DialLabels | null;

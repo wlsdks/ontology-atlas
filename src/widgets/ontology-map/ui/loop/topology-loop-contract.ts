@@ -1,10 +1,5 @@
 import type { NeuralLabels } from "../frame-draw/neural/paint-neural";
-import type {
-  CanvasBackground,
-  GlyphSet,
-} from "@/shared/lib/preferences/canvas-appearance-preferences";
-import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
-import type { FootprintPreference } from "@/shared/lib/preferences/footprint-preferences";
+import type { CanvasBackground } from "@/shared/lib/preferences/canvas-appearance-preferences";
 import type { MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation-speed-preferences";
 import type { RefObject } from "react";
 import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
@@ -205,12 +200,6 @@ export interface UseTopologyLoopArgs {
    */
   tierReveal?: TierRevealConfig;
   /**
-   * Node body render style: `"geometric"` (default, filled) or `"line"`
-   * (stroke only). The kind→silhouette mapping is unchanged either way. Reads
-   * the same store as the DOM glyphs so both swap together.
-   */
-  glyphSet?: GlyphSet;
-  /**
    * Canvas background set — `"dot"` (default), `"web"` (relation mesh), or
    * `"depth"` (perspective grid). All remain restrained, non-particle fields.
    */
@@ -229,14 +218,6 @@ export interface UseTopologyLoopArgs {
   neuralLabels?: NeuralLabels | null;
   /** 3D reframe input: is the detail panel covering the viewport (`OntologyMap` JSDoc). */
   detailPanelVisible?: boolean;
-  /** Footprint appearance settings. Omitted or `null` draws no footprints. */
-  footprint?: FootprintPreference | null;
-  /**
-   * Expansion settings — the expand affordance, child placement, how many open
-   * at once, how many to attempt naming, and how many parents stay expanded
-   * together.
-   */
-  expand?: ExpandPreference;
   navigationSpeed?: MapNavigationSpeed;
   /** Ambient sleep delay — see `ambientSleepDelayMs` on `OntologyMap`. */
   ambientSleepDelayMs?: number;

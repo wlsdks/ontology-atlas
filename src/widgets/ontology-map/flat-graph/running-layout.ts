@@ -14,7 +14,6 @@ export interface LayoutPicture {
   folder: string | null;
   area: { width: number; height: number } | null;
   labels: object | null;
-  structure: string;
   attempt: number;
 }
 
@@ -42,7 +41,7 @@ export interface RunningLayouts {
 
 function samePicture(a: LayoutPicture, b: LayoutPicture): boolean {
   return a.folder === b.folder && a.area?.width === b.area?.width && a.area?.height === b.area?.height
-    && a.labels === b.labels && a.structure === b.structure && a.attempt === b.attempt;
+    && a.labels === b.labels && a.attempt === b.attempt;
 }
 
 interface Running {

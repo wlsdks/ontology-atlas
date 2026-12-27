@@ -1,4 +1,3 @@
-import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
 import { failureCodeOf } from "@/shared/lib/failures/failure-code";
 import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
 import type { FlatLayoutReply } from "@/shared/lib/open-vault/flat-layout-wire";
@@ -86,7 +85,6 @@ interface Dependencies {
   containerRef: RefObject<HTMLDivElement | null>;
   nodes: UseTopologyLoopArgs["nodes"];
   edges: UseTopologyLoopArgs["edges"];
-  expand: ExpandPreference;
   previousNodeIdsRef: RefObject<Set<string>>;
   appearRef: RefObject<Map<string, number>>;
   bornNodeIdsRef: RefObject<Set<string>>;
@@ -163,7 +161,6 @@ export interface ArrangeFailure {
 
 /** What decides a world beside its lists. */
 interface BuildInputs {
-  structure: ExpandPreference["structure"];
   labels: DialLabels | null;
   arrangeAttempt: number;
   source: string | null;
@@ -198,7 +195,6 @@ interface DrawnWorld {
   world: TopologyWorld;
   nodes: Dependencies["nodes"];
   edges: Dependencies["edges"];
-  structure: ExpandPreference["structure"];
   labels: DialLabels | null;
   arrangeAttempt: number;
   held: number;
@@ -234,7 +230,6 @@ export function useTopologyWorldLifecycle({
   containerRef,
   nodes,
   edges,
-  expand,
   previousNodeIdsRef,
   appearRef,
   bornNodeIdsRef,
@@ -523,7 +518,7 @@ export function useTopologyWorldLifecycle({
   const latest = useLatestRef({ nodes, edges, onGraphStatsChange, onVisibleCountChange, dataSourceKey, loadProgress, applySource, flatLayoutSource, mapModelSource, radialLayoutSource, onArrangeFailureChange });
   useEffect(() => {
     const live = latest.current;
-    const inputs: BuildInputs = { structure: expand.structure, labels: dialLabels, arrangeAttempt, source: dataSourceKey, arriving, placingTierRead };
+    const inputs: BuildInputs = { labels: dialLabels, arrangeAttempt, source: dataSourceKey, arriving, placingTierRead };
     const earlier = runningBuildRef.current;
     if (earlier && goesOn(earlier, inputs, { nodes, edges })) {
       earlier.newest = { nodes, edges };
@@ -578,7 +573,7 @@ export function useTopologyWorldLifecycle({
     // A read that ends on the graph the provisional map drew, with no ring held back, changes only
     // the placement: the drawn world settles where it stands instead of being built again.
     if (!arriving && drawn?.world === worldRef.current && drawn.world.dial && placementStateRef.current === "provisional" && drawn.held === 0
-      && drawn.outcome === "settled" && drawn.nodes === nodes && drawn.edges === edges && drawn.structure === expand.structure
+      && drawn.outcome === "settled" && drawn.nodes === nodes && drawn.edges === edges
       && drawn.labels === dialLabels && drawn.arrangeAttempt === arrangeAttempt) {
       placeDial(drawn.world.dial.model);
       placementStateRef.current = placed.state;
@@ -592,7 +587,7 @@ export function useTopologyWorldLifecycle({
     // stands, so nothing glides, the camera rests and a node in the hand stays in it. Whatever this
     // cannot prove, another folder, an open branch's names or a map not settled yet, is built whole.
     if (!arriving && !arrivingRef.current && drawn && drawn.world === worldRef.current && placementStateRef.current === "settled"
-      && drawn.held === 0 && drawn.outcome === "settled" && !drawn.unfitted && drawn.structure === expand.structure
+      && drawn.held === 0 && drawn.outcome === "settled" && !drawn.unfitted
       && drawn.labels === dialLabels && drawn.arrangeAttempt === arrangeAttempt && appliedKeyRef.current === dataSourceKey) {
       const patch = planWorldPatch(drawn.world, drawn, { nodes, edges });
       if (patch && !(patch.renamed && realmDataRef.current !== null)) {
@@ -627,7 +622,7 @@ export function useTopologyWorldLifecycle({
       const firstPlacement = world.dial != null && placementStateRef.current === "reading" && placed.state !== "reading";
       placementStateRef.current = placed.state;
       if (world.dial) applyPlacement(world.dial);
-      drawnRef.current = { world, ...drawnLists, structure: expand.structure, labels: dialLabels, arrangeAttempt, held: placed.held, outcome, unfitted: false };
+      drawnRef.current = { world, ...drawnLists, labels: dialLabels, arrangeAttempt, held: placed.held, outcome, unfitted: false };
       const crowdedOnTheWay = runningLayouts.drawn().filter((id) => world.nodeById.has(id));
       const previousWorld = worldRef.current;
       // The open folder's world is rebuilt as its files change, an agent's writes among them; a camera
@@ -825,9 +820,9 @@ export function useTopologyWorldLifecycle({
       dialInput.settling = settling;
       const shown = worldRef.current;
       if (shown?.dial?.scene.graph && !view3dRef.current && realmDataRef.current === null && !isTierAssembling(shown)) dialInput.shownNames = lastDrawnNameBoxes();
-      dialInput.runningLayout = runningLayouts.of({ folder: dataSourceKey, area: dialInput.graphAreaPx ?? null, labels: dialLabels, structure: expand.structure, attempt: arrangeAttempt });
+      dialInput.runningLayout = runningLayouts.of({ folder: dataSourceKey, area: dialInput.graphAreaPx ?? null, labels: dialLabels, attempt: arrangeAttempt });
     }
-    const steps = buildTopologyWorldSteps(live.nodes, live.edges, tokens, expand.structure, dialInput, placeDial, recordingSource, live.mapModelSource, live.radialLayoutSource);
+    const steps = buildTopologyWorldSteps(live.nodes, live.edges, tokens, dialInput, placeDial, recordingSource, live.mapModelSource, live.radialLayoutSource);
     const openBranch = () => {
       const rootId = openBranchRootRef.current;
       return rootId === null ? null : { rootId, look: { flat: !view3dRef.current, dial: readDialTokens(), map: tokens } };
@@ -836,7 +831,7 @@ export function useTopologyWorldLifecycle({
     // The next run of this effect cancels it, or lets it go on.
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Only graph and placement inputs and Arrange again rebuild the world; commands and progress have separate effects.
-    }, [nodes, edges, expand.structure, dialLabels, arriving, placingTierRead, arrangeAttempt, movedPast]);
+    }, [nodes, edges, dialLabels, arriving, placingTierRead, arrangeAttempt, movedPast]);
     useEffect(() => {
         const dial = worldRef.current?.dial;
         if (!dial || placementStateRef.current === "settled")

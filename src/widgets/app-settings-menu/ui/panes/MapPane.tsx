@@ -1,10 +1,9 @@
 import { useTranslations } from 'use-intl';
+import { walkedPathPreference } from '@/shared/lib/preferences/walked-path-preference';
 import { CanvasBackgroundPicker } from '../pane-settings/appearance-pickers';
-import { ExpandSettings } from '../pane-settings/ExpandSettings';
-import { FootprintSettings } from '../pane-settings/FootprintSettings';
 import { MapSpeedSettings } from '../pane-settings/MapSpeedSettings';
 import { MapViewSettings } from '../pane-settings/MapViewSettings';
-import { SegmentSwitch, SettingsGroup, SettingsGroupHeading, SettingsRow } from '../settings-primitives';
+import { SegmentSwitch, SettingsGroup, SettingsRow } from '../settings-primitives';
 
 export interface MapPaneScreenControls {
   indexCollapsed: boolean;
@@ -13,6 +12,8 @@ export interface MapPaneScreenControls {
 
 export function MapPane({ screenControls, onClose }: { screenControls?: MapPaneScreenControls; onClose: (returnFocus: boolean) => void }) {
   const t = useTranslations('nav.settingsMenu');
+  const gathered = useTranslations('settingsGathered');
+  const walkedPath = walkedPathPreference.use();
   return (
     <div className="grid min-w-0 gap-6">
     <MapViewSettings onClose={onClose} />
@@ -38,16 +39,25 @@ export function MapPane({ screenControls, onClose }: { screenControls?: MapPaneS
           }
         />
       ) : null}
+      <SettingsRow
+        settingId="walked-path"
+        testId="app-settings-walked-path"
+        label={t('walkedPathLabel')}
+        caption={t('walkedPathCaption')}
+        control={
+          <SegmentSwitch
+            ariaLabel={t('walkedPathLabel')}
+            testId="app-settings-walked-path-switch"
+            value={walkedPath}
+            onChange={walkedPathPreference.write}
+            options={[
+              { value: true, label: gathered('on') },
+              { value: false, label: gathered('off') },
+            ]}
+          />
+        }
+      />
     </SettingsGroup>
-    <section aria-label={t('mapGroups.expand')} className="grid min-w-0 gap-2">
-      <SettingsGroupHeading label={t('mapGroups.expand')} />
-      <ExpandSettings />
-    </section>
-    <section aria-label={t('mapGroups.footprint')} className="grid min-w-0 gap-2">
-      <SettingsGroupHeading label={t('mapGroups.footprint')} />
-      <p className="text-body text-[color:var(--color-text-tertiary)]">{t('mapGroups.footprintCaption')}</p>
-      <FootprintSettings />
-    </section>
     </div>
   );
 }

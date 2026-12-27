@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_EXPAND } from "@/shared/lib/preferences/expand-preferences";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import type { OntologyMapEdge, OntologyMapNode } from "../OntologyMap";
 import { clusterBatchShownCount, createClusterFrameStage } from "./topology-cluster-frame-stage";
@@ -9,13 +8,13 @@ import { buildTopologyWorld } from "../world/drained-world.fixture";
 
 describe("clusterBatchShownCount", () => {
   it("lets expand-all reveal every ranked child instead of leaving a remainder chip", () => {
-    expect(clusterBatchShownCount(26, "full", 1, 24)).toBe(26);
-    expect(clusterBatchShownCount(53, "full", 2, 24)).toBe(53);
+    expect(clusterBatchShownCount(26, "full", 1)).toBe(26);
+    expect(clusterBatchShownCount(53, "full", 2)).toBe(53);
   });
 
   it("keeps ordinary spine expansion bounded by the revealed batch count", () => {
-    expect(clusterBatchShownCount(26, "spine", undefined, 24)).toBe(24);
-    expect(clusterBatchShownCount(53, "spine", 2, 24)).toBe(48);
+    expect(clusterBatchShownCount(26, "spine", undefined)).toBe(24);
+    expect(clusterBatchShownCount(53, "spine", 2)).toBe(48);
   });
 });
 
@@ -45,14 +44,14 @@ function mapEdge(source: string, target: string, kind: "contains" | "depends"): 
   return { source, target, relationType, relationQuality: null, evidenceCount: 0, kind, declaredBySlug: null };
 }
 
-/** A project over three domains, each over 20 capabilities (a folded parent), one of them over 30 elements. */
+/** A project over three domains, each over 30 capabilities (more than one press opens), one of them over 30 elements. */
 function crowdedWorld() {
   const nodes = [mapNode("p", "project")];
   const edges: OntologyMapEdge[] = [];
   for (let d = 0; d < 3; d += 1) {
     nodes.push(mapNode(`d${d}`, "domain"));
     edges.push(mapEdge("p", `d${d}`, "contains"));
-    for (let c = 0; c < 20; c += 1) {
+    for (let c = 0; c < 30; c += 1) {
       nodes.push(mapNode(`d${d}c${c}`, "capability"));
       edges.push(mapEdge(`d${d}`, `d${d}c${c}`, "contains"));
       if (c > 0) edges.push(mapEdge(`d${d}c${c}`, `d${(d + 1) % 3}c${c - 1}`, "depends"));
@@ -72,7 +71,6 @@ function stageSources() {
     realmExpandChainRef: { current: null as { rootId: string; chain: ReadonlySet<string> } | null },
     realmDataRef: { current: null as RealmRuntimeData | null },
     focusedSlugRef: { current: null as string | null },
-    expandPrefRef: { current: { ...DEFAULT_EXPAND, batchSize: 8 } },
     egoRevealBatchesRef: { current: 1 },
     clusterRevealBatchesRef: { current: new Map<string, number>() },
     previousBatchVisibleRef: { current: new Set<string>() },
@@ -103,7 +101,7 @@ describe("cluster frame stage", () => {
     const kept = stageSources();
     const fresh = stageSources();
     const runKept = createClusterFrameStage(kept);
-    const realm = { rootId: "d1", memberIds: new Set(["d1", ...Array.from({ length: 20 }, (_, c) => `d1c${c}`)]) } as unknown as RealmRuntimeData;
+    const realm = { rootId: "d1", memberIds: new Set(["d1", ...Array.from({ length: 30 }, (_, c) => `d1c${c}`)]) } as unknown as RealmRuntimeData;
     const script: ((sources: Sources) => void)[] = [
       () => {},
       () => {},

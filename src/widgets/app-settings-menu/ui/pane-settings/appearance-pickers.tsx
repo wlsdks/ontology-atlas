@@ -3,16 +3,11 @@ import { cn } from '@/shared/lib/cn';
 import { useRovingRadioGroup } from '@/shared/lib/keyboard/use-roving-radio-group';
 import {
   CANVAS_BACKGROUNDS,
-  GLYPH_SETS,
   useCanvasBackground,
-  useGlyphSet,
   writeCanvasBackground,
-  writeGlyphSet,
   type CanvasBackground,
-  type GlyphSet,
 } from '@/shared/lib/preferences/canvas-appearance-preferences';
 import { controlClass } from '@/shared/ui/control-class';
-import { OntologyMapKindGlyph } from '@/shared/ui/ontology-node/map-kind-glyph';
 import type { SettingId } from '@/shared/lib/settings/settings-entry';
 import { SettingChangedMark, SettingResetButton } from '../settings-primitives';
 
@@ -38,10 +33,6 @@ function PickerHead({ label, settingId }: { label: string; settingId?: SettingId
 
 const PICKER_TILE_FRAME =
   'w-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
-
-
-
-const PREVIEW_KINDS = ['project', 'domain', 'capability', 'element'] as const;
 
 function CanvasBgSwatch({ variant }: { variant: CanvasBackground }) {
   const ink = 'rgba(var(--canvas-bg-particle-rgb), 0.5)';
@@ -137,49 +128,6 @@ export function CanvasBackgroundPicker({ settingId }: { settingId?: SettingId } 
                 className={cn('text-label', PICKER_LABEL_INK(active))}
               >
                 {t(`canvasBg.${variant}`)}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-export function GlyphSetPicker({ settingId }: { settingId?: SettingId } = {}) {
-  const t = useTranslations('nav.settingsMenu');
-  const value = useGlyphSet();
-  const group = useRovingRadioGroup({ value, values: GLYPH_SETS, onChange: writeGlyphSet });
-  return (
-    <div className="px-4 py-3" data-testid="app-settings-glyph-set" data-setting-id={settingId}>
-      <PickerHead label={t('glyphSetLabel')} settingId={settingId} />
-      <p className="mt-0.5 break-keep text-body text-[color:var(--color-text-tertiary)]">
-        {t('glyphSetCaption')}
-      </p>
-      <div {...group.groupProps} aria-label={t('glyphSetLabel')} className="mt-2 grid grid-cols-2 gap-2">
-        {GLYPH_SETS.map((set: GlyphSet, index) => {
-          const active = set === value;
-          return (
-            <button
-              key={set}
-              {...group.itemProps(index)}
-              type="button"
-              data-testid={`app-settings-glyph-set-${set}`}
-              className={controlClass({
-                shape: 'tile',
-                size: 'md',
-                className: cn(PICKER_TILE_FRAME, PICKER_TILE_INK(active)),
-              })}
-            >
-              <span className="flex items-center gap-1.5">
-                {PREVIEW_KINDS.map((kind) => (
-                  <OntologyMapKindGlyph key={kind} kind={kind} glyphSet={set} size={15} />
-                ))}
-              </span>
-              <span
-                className={cn('text-label', PICKER_LABEL_INK(active))}
-              >
-                {t(`glyphSet.${set}`)}
               </span>
             </button>
           );

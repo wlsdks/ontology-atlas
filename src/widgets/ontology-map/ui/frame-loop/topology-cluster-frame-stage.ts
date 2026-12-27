@@ -1,8 +1,8 @@
-import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
 import type { ClusterChip } from "../../model/layout/density-gate";
 import {
   clusterMoreChipId,
   EGO_NEIGHBOR_CHIP_ID,
+  EGO_NEIGHBOR_LIMIT,
   rankEgoNeighborsByDOI,
   scheduleRipple,
   selectiveEgoNeighbors,
@@ -37,7 +37,6 @@ export interface ClusterFrameStageSources {
   } | null>;
   realmDataRef: SourceRef<RealmRuntimeData | null>;
   focusedSlugRef: SourceRef<string | null>;
-  expandPrefRef: SourceRef<ExpandPreference>;
   egoRevealBatchesRef: SourceRef<number>;
   clusterRevealBatchesRef: SourceRef<Map<string, number>>;
   previousBatchVisibleRef: SourceRef<Set<string>>;
@@ -49,11 +48,10 @@ export function clusterBatchShownCount(
   rankedCount: number,
   overviewFit: "spine" | "full",
   revealedBatches: number | undefined,
-  batchSize: number,
 ): number {
   return overviewFit === "full"
     ? rankedCount
-    : Math.max(1, revealedBatches ?? 1) * batchSize;
+    : Math.max(1, revealedBatches ?? 1) * EGO_NEIGHBOR_LIMIT;
 }
 
 /** What the stage decides from the graph and its fold inputs; only chip anchors follow live positions. */
@@ -74,7 +72,6 @@ interface StructureInputs {
   expanded: ReadonlySet<string>;
   realm: RealmRuntimeData | null;
   focusId: string | null;
-  expandPref: ExpandPreference;
   egoRevealBatches: number;
   overviewFit: "spine" | "full";
   /** A copy: the "+N more" chip raises a count in place. */
@@ -94,7 +91,6 @@ export function createClusterFrameStage(sources: ClusterFrameStageSources) {
     realmExpandChainRef,
     realmDataRef,
     focusedSlugRef,
-    expandPrefRef,
     egoRevealBatchesRef,
     clusterRevealBatchesRef,
     previousBatchVisibleRef,
@@ -117,7 +113,6 @@ export function createClusterFrameStage(sources: ClusterFrameStageSources) {
     inputs.expanded === expandedParentsRef.current &&
     inputs.realm === realmDataRef.current &&
     inputs.focusId === focusedSlugRef.current &&
-    inputs.expandPref === expandPrefRef.current &&
     inputs.egoRevealBatches === egoRevealBatchesRef.current &&
     inputs.overviewFit === overviewFitRef.current &&
     sameCounts(inputs.clusterRevealBatches, clusterRevealBatchesRef.current);
@@ -198,7 +193,7 @@ export function createClusterFrameStage(sources: ClusterFrameStageSources) {
         frameClusteredIds = filtered;
       }
     }
-    if (focusId && neighbors && neighbors.size > expandPrefRef.current.batchSize) {
+    if (focusId && neighbors && neighbors.size > EGO_NEIGHBOR_LIMIT) {
       // DOI relation hierarchy: collect each neighbour's original
       // `WorldEdge.relationType` — before it is flattened to the binary
       // contains|depends. When a pair has several edges the stronger wins
@@ -227,11 +222,7 @@ export function createClusterFrameStage(sources: ClusterFrameStageSources) {
         });
       }
       const ranked = rankEgoNeighborsByDOI(entries);
-      const sel = selectiveEgoNeighbors(
-        ranked,
-        egoRevealBatchesRef.current,
-        expandPrefRef.current.batchSize,
-      );
+      const sel = selectiveEgoNeighbors(ranked, egoRevealBatchesRef.current);
       if (sel.hiddenCount > 0) {
         // Merge onto `frameClusteredIds`, which already carries the realm
         // un-collapse filter. Re-using the original `clusterState` would
@@ -282,7 +273,6 @@ export function createClusterFrameStage(sources: ClusterFrameStageSources) {
         ranked.length,
         overviewFitRef.current,
         clusterRevealBatchesRef.current.get(parentId),
-        expandPrefRef.current.batchSize,
       );
       const visibleOrdered = ranked.slice(0, shown);
       const hidden = ranked.slice(shown);
@@ -357,7 +347,6 @@ export function createClusterFrameStage(sources: ClusterFrameStageSources) {
         expanded: expandedParentsRef.current,
         realm: realmDataRef.current,
         focusId: focusedSlugRef.current,
-        expandPref: expandPrefRef.current,
         egoRevealBatches: egoRevealBatchesRef.current,
         overviewFit: overviewFitRef.current,
         clusterRevealBatches: new Map(clusterRevealBatchesRef.current),
