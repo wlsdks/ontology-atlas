@@ -37,6 +37,9 @@ function generatedVault(): Record<string, string> {
   return files;
 }
 
+/** 5x the designed spread (`FLAT_MOTION.impactSpreadMs`, 1.2 s). */
+const IMPACT_LANDS_WITHIN_MS = 6_000;
+
 interface ImpactSample { t: number; selected: string | null; impact: DialProbe["impact"]; indirect: { key: string }[] }
 type SampleWindow = Window & { __impactSamples: ImpactSample[] | null };
 
@@ -93,14 +96,21 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 test("selecting a capability lights what its change reaches, hop by hop, in the reach ink, and the key names it", async ({ page }) => {
   test.setTimeout(180_000);
+  await page.clock.install();
   await openVault(page);
   const chain0 = await nodeNamed(page, "capability", "chain-0");
   await page.mouse.move(chain0.x, chain0.y);
   await waitForMapStill(page);
+  // On the page's own clock every frame is 16 ms: a real one longer than a hop draws two hops at once.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
   const since = await startSampling(page);
   await page.mouse.click(chain0.x, chain0.y);
-  await page.waitForFunction((id) => window.__atlasMap!.selection().nodeId === id, chain0.id);
-  await expect.poll(async () => (await dialNow(page)).impact, { timeout: 10_000 }).toEqual({ focusId: chain0.id, countAt: [1, 1, 2, 1] });
+  await expect.poll(async () => {
+    await page.clock.runFor(16);
+    return (await dialNow(page)).impact;
+  }).toEqual({ focusId: chain0.id, countAt: [1, 1, 2, 1] });
+  await page.clock.runFor(IMPACT_LANDS_WITHIN_MS);
+  await page.clock.resume();
   await waitForMapStill(page);
 
   const dial = await dialNow(page);
@@ -124,8 +134,7 @@ test("selecting a capability lights what its change reaches, hop by hop, in the 
   expect(firstSeen.get("chain-3>chain-2")!).toBeLessThan(firstSeen.get("chain-4>chain-3")!);
   const clickedAt = frames.find((s) => s.selected === chain0.id)!.t;
   console.log(`[flat-impact] last hop began ${Math.round(firstSeen.get("chain-4>chain-3")! - clickedAt)} ms after the selection drew`);
-  // Hang bound, 5x the designed spread (`FLAT_MOTION.impactSpreadMs`, 1.2 s); the order above is the check.
-  expect(firstSeen.get("chain-4>chain-3")! - clickedAt).toBeLessThan(6_000);
+  expect(firstSeen.get("chain-4>chain-3")! - clickedAt).toBeLessThan(IMPACT_LANDS_WITHIN_MS);
 
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => window.__atlasMap!.selection().nodeId === null);
