@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -82,8 +82,10 @@ test("it runs from where Claude Code keeps its program, so Work takes it for one
   const { open, until } = walkerHome(context);
   const talk = open("--session-id", SESSION);
   await until("SessionStart");
-  const { stdout } = spawnSync("ps", ["-o", "comm=", "-p", String(talk.pid)], { encoding: "utf8" });
-  assert.match(stdout.trim(), process.platform === "linux" ? /^2\.1\.358$/ : /\/claude\/versions\/2\.1\.358$/);
+  const executable = process.platform === "linux"
+    ? readlinkSync(`/proc/${talk.pid}/exe`)
+    : spawnSync("ps", ["-o", "comm=", "-p", String(talk.pid)], { encoding: "utf8" }).stdout.trim();
+  assert.match(executable, /\/claude\/versions\/2\.1\.358$/);
   talk.end();
 });
 
