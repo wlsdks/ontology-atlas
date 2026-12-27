@@ -5,8 +5,8 @@ use atlas_contract::{Operation, Stream, wire};
 
 use crate::Desk;
 use crate::state::{
-    AppId, HandAsk, HandAskId, HandAtWork, HandConversation, HandRecord, HandRecordId, HandSwitch, HandTrouble,
-    PickRow,
+    AppId, HandAsk, HandAskId, HandAtWork, HandConversation, HandRecord, HandRecordId, HandSwitch,
+    HandTrouble, PickRow,
 };
 
 pub(crate) struct HandState;
