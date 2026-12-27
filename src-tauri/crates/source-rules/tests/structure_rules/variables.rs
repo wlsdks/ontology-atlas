@@ -52,6 +52,10 @@ pub const LISTED: [(&str, &str); 59] = [
         "whether a build offers the hand in other Mac apps, until its first delivery is whole",
     ),
     (
+        "GITHUB_ACTIONS",
+        "whether a workflow built the app, as every release, kept in the binary; such an app offers no hand unless it is signed for it",
+    ),
+    (
         "OPEN_FOLDER_ROWS_PRODUCER",
         "the code that made a kept row, kept in the binary",
     ),

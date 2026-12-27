@@ -1,5 +1,6 @@
 use std::fs;
 use std::path::Path;
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::sync_channel;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -13,7 +14,8 @@ use turn_door::{AnswersTurn as _, AskedBy, Turn};
 
 use super::*;
 use crate::planted::{
-    Does, PlantedDesk, PlantedHand, PlantedItem, acts, as_asked, changed, installed, picked, told,
+    Does, PlantedDesk, PlantedHand, PlantedItem, acts, as_asked, changed, installed, locked,
+    picked, told,
 };
 
 const LONG: Duration = Duration::from_secs(20);
@@ -59,7 +61,103 @@ fn holds_its_act() -> PlantedHand {
 }
 
 fn again_in(folder: &Path) -> bool {
-    Switch::as_left(Some(folder)).is_on()
+    Switch::as_left(Some(folder), None).is_on()
+}
+
+/// Of an Atlas whose keychain says Off too.
+fn signed_with(off: &PlantedItem) -> PlantedDesk {
+    let apps = APPS.map(|(id, name)| installed(id, name));
+    let item = PlantedItem::with([picked(&apps[0])]);
+    let folder = tempfile::tempdir().expect("a folder");
+    let hand = PlantedHand::that(as_asked);
+    PlantedDesk::signed_in(folder, &apps, item, off, hand, LONG)
+}
+
+/// What the next Atlas says: on, and whether that is kept.
+fn next(desk: &PlantedDesk, off: &PlantedItem) -> (bool, Option<bool>) {
+    let told = Switch::as_left(Some(&desk.records()), Some(off)).told();
+    (told.is_on, told.is_kept)
+}
+
+fn text(item: &PlantedItem) -> Option<String> {
+    locked(&item.text).clone()
+}
+
+/// The attack: the shell of the refused agent removes the file.
+#[test]
+fn whoever_removes_the_file_turns_nothing_on_while_the_item_says_off() {
+    let off = PlantedItem::default();
+    let desk = signed_with(&off);
+    assert_eq!(next(&desk, &off), (true, Some(true)));
+    turn_off(&desk);
+    assert_eq!(switch(&desk)["isKept"], true);
+    let file = Mark::TurnedOff.place_in(&desk.records());
+    fs::remove_file(&file).expect("the file stood");
+    assert_eq!(next(&desk, &off), (false, Some(true)));
+    assert_eq!(turn_on(&desk), Ok(json!(null)));
+    assert_eq!(next(&desk, &off), (true, Some(true)));
+}
+
+#[test]
+fn an_item_that_is_not_read_or_not_understood_counts_as_off() {
+    let off = PlantedItem::default();
+    let desk = signed_with(&off);
+    off.fails.store(u32::MAX, Ordering::SeqCst);
+    assert_eq!(next(&desk, &off), (false, Some(false)));
+    off.fails.store(0, Ordering::SeqCst);
+    assert!(next(&desk, &off).0);
+    for said in ["", "ON", r#"{"v":2}"#] {
+        *locked(&off.text) = Some(said.into());
+        assert_eq!(next(&desk, &off), (false, Some(false)), "{said:?}");
+    }
+}
+
+#[test]
+fn off_is_written_to_each_place_whatever_became_of_the_other() {
+    let off = PlantedItem::default();
+    let desk = signed_with(&off);
+    let turn = desk.turn(1);
+    let file = Mark::TurnedOff.place_in(&desk.records());
+    off.takes_nothing.store(true, Ordering::SeqCst);
+    turn_off(&desk);
+    assert!(file.exists());
+    // Whoever removes the file has it on again, so it is not said to be kept.
+    assert_eq!(switch(&desk)["isKept"], false);
+    assert_eq!(next(&desk, &off), (false, Some(false)));
+    assert!(desk.looks(&turn, "Mail").starts_with("turned_off\n"));
+
+    off.takes_nothing.store(false, Ordering::SeqCst);
+    fs::remove_file(&file).expect("it stood");
+    let full = FaultRun::under(&desk.records(), 0, Fault::DiskFull);
+    turn_off(&desk);
+    drop(full);
+    assert!(!file.exists());
+    assert_eq!(switch(&desk)["isKept"], true);
+    assert_eq!(next(&desk, &off), (false, Some(true)));
+}
+
+#[test]
+fn it_is_not_on_until_the_item_says_so_and_the_file_is_gone() {
+    let off = PlantedItem::default();
+    let desk = signed_with(&off);
+    turn_off(&desk);
+    let stays_off = |why: &str| {
+        let refused = turn_on(&desk).expect_err(why);
+        assert!(refused.contains("hand-on-not-kept"), "{refused}");
+        assert_eq!(switch(&desk)["isOn"], false, "{why}");
+        assert_eq!(text(&off).as_deref(), Some("off"), "{why}");
+        assert!(Mark::TurnedOff.place_in(&desk.records()).exists(), "{why}");
+    };
+    off.takes_nothing.store(true, Ordering::SeqCst);
+    stays_off("the item takes nothing");
+    off.takes_nothing.store(false, Ordering::SeqCst);
+    off.fails.store(1, Ordering::SeqCst);
+    stays_off("the item took it and does not say so");
+    let fails = FaultRun::under(&desk.records(), 0, Fault::Fails);
+    stays_off("the file stays");
+    drop(fails);
+    assert_eq!(turn_on(&desk), Ok(json!(null)));
+    assert_eq!(text(&off).as_deref(), Some("on"));
 }
 
 #[test]

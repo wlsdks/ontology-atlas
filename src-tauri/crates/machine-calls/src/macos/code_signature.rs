@@ -11,8 +11,9 @@ use objc2_core_foundation::{
 use objc2_security::{
     SecCSFlags, SecCertificate, SecCode, SecCodeStatus, SecRequirement, SecStaticCode,
     errSecSuccess, kSecCSDoNotValidateResources, kSecCSDynamicInformation,
-    kSecCSSigningInformation, kSecCodeInfoCertificates, kSecCodeInfoIdentifier, kSecCodeInfoStatus,
-    kSecGuestAttributeAudit, kSecGuestAttributePid,
+    kSecCSRequirementInformation, kSecCSSigningInformation, kSecCodeInfoCertificates,
+    kSecCodeInfoEntitlementsDict, kSecCodeInfoIdentifier, kSecCodeInfoStatus,
+    kSecCodeInfoTeamIdentifier, kSecGuestAttributeAudit, kSecGuestAttributePid,
 };
 
 use crate::macos::peer_token::AuditToken;
@@ -21,6 +22,8 @@ use crate::macos::peer_token::AuditToken;
 const HARDENED: u32 = 0x1_0000;
 /// `CS_GET_TASK_ALLOW`: another program may take over its memory.
 const LETS_OTHERS_IN: u32 = 0x4;
+/// The entitlement that names the groups; `Security` has no constant for it.
+const KEYCHAIN_GROUPS: &str = "keychain-access-groups";
 
 /// What a running program's signature says, after macOS found it unbroken.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -28,6 +31,11 @@ pub(crate) struct CodeSignature {
     pub(crate) identifier: String,
     /// The signing certificate itself. An ad hoc signature has none.
     pub(crate) certificate: Option<Vec<u8>>,
+    /// The team Apple gave that certificate to. One a person made on their own Mac names none.
+    pub(crate) team: Option<String>,
+    /// The groups of the data protection keychain it is let into. macOS starts no program that names one
+    /// without a provisioning profile that allows it.
+    pub(crate) keychain_groups: Vec<String>,
     pub(crate) is_closed_to_others: bool,
 }
 
@@ -120,20 +128,14 @@ fn signature(code: &SecCode) -> Option<CodeSignature> {
     // SAFETY: `SecCode.h` allows a `SecCodeRef` wherever a `SecStaticCodeRef` is asked for, and only
     // so does it answer for the running program. Both are opaque.
     let running: &SecStaticCode = unsafe { NonNull::from(code).cast().as_ref() };
-    let asked = SecCSFlags::from_bits_retain(kSecCSSigningInformation | kSecCSDynamicInformation);
-    let told: CFRetained<CFDictionary> = created(|told| {
-        // SAFETY: the object is live, and the call fills `told` with a dictionary the caller owns.
-        unsafe { SecCode::copy_signing_information(running, asked, told.cast()) }
-    })?;
-    // SAFETY: the keys of this answer are strings and its values are objects.
-    let told: CFRetained<CFDictionary<CFString, CFType>> =
-        unsafe { CFRetained::cast_unchecked(told) };
+    let told = signing_information(running)?;
     // SAFETY: constants of the framework, live for as long as the program.
-    let (identifier, status, certificates) = unsafe {
+    let (identifier, status, certificates, team) = unsafe {
         (
             kSecCodeInfoIdentifier,
             kSecCodeInfoStatus,
             kSecCodeInfoCertificates,
+            kSecCodeInfoTeamIdentifier,
         )
     };
     let status = entry::<CFNumber>(&told, status)?.as_i64()?;
@@ -142,8 +144,43 @@ fn signature(code: &SecCode) -> Option<CodeSignature> {
     Some(CodeSignature {
         identifier: entry::<CFString>(&told, identifier)?.to_string(),
         certificate: entry::<CFArray>(&told, certificates).and_then(|chain| first(&chain)),
+        team: entry::<CFString>(&told, team).map(|team| team.to_string()),
+        keychain_groups: keychain_groups(&told),
         is_closed_to_others: status & HARDENED != 0 && status & open == 0,
     })
+}
+
+fn signing_information(code: &SecStaticCode) -> Option<CFRetained<CFDictionary<CFString, CFType>>> {
+    // The entitlements come with the requirements.
+    let asked = SecCSFlags::from_bits_retain(
+        kSecCSSigningInformation | kSecCSDynamicInformation | kSecCSRequirementInformation,
+    );
+    let told: CFRetained<CFDictionary> = created(|told| {
+        // SAFETY: the object is live, and the call fills `told` with a dictionary the caller owns.
+        unsafe { SecCode::copy_signing_information(code, asked, told.cast()) }
+    })?;
+    // SAFETY: the keys of this answer are strings and its values are objects.
+    Some(unsafe { CFRetained::cast_unchecked(told) })
+}
+
+fn keychain_groups(told: &CFDictionary<CFString, CFType>) -> Vec<String> {
+    // SAFETY: a constant of the framework, live for as long as the program.
+    let entitlements = unsafe { kSecCodeInfoEntitlementsDict };
+    let groups = entry::<CFDictionary>(told, entitlements).and_then(|entitlements| {
+        // SAFETY: entitlements are a property list, whose keys are strings and whose values are objects.
+        let entitlements: CFRetained<CFDictionary<CFString, CFType>> =
+            unsafe { CFRetained::cast_unchecked(entitlements) };
+        entry::<CFArray>(&entitlements, &CFString::from_str(KEYCHAIN_GROUPS))
+    });
+    let Some(groups) = groups else {
+        return Vec::new();
+    };
+    // SAFETY: an array of a property list holds objects only.
+    let groups: CFRetained<CFArray<CFType>> = unsafe { CFRetained::cast_unchecked(groups) };
+    let texts = groups
+        .iter()
+        .filter_map(|group| group.downcast::<CFString>().ok());
+    texts.map(|group| group.to_string()).collect()
 }
 
 /// The first of a chain is the one that signed.
@@ -169,4 +206,21 @@ fn created<T: Type>(call: impl FnOnce(NonNull<*mut T>) -> i32) -> Option<CFRetai
     let made = NonNull::new(made).filter(|_| status == errSecSuccess)?;
     // SAFETY: the call succeeded, and what it copied is the caller's to release.
     Some(unsafe { CFRetained::from_raw(made) })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An app of macOS stands in for one with a profile, which no test can have.
+    #[test]
+    fn the_keychain_groups_of_an_app_are_read_from_its_signature() {
+        let notes = Path::new("/System/Applications/Notes.app");
+        let code = on_disk(notes).expect("its signature");
+        let groups = keychain_groups(&signing_information(&code).expect("told"));
+        assert!(groups.contains(&"com.apple.Notes".into()), "{groups:?}");
+
+        let own = own_signature().expect("a program macOS runs is signed");
+        assert_eq!((own.team, own.keychain_groups), (None, Vec::new()));
+    }
 }

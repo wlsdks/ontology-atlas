@@ -619,6 +619,16 @@ jobs:
           security default-keychain -s "$KEYCHAIN_PATH"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$APPLE_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
 
+      # For an app built with the hand alone, which cannot be signed without it: the signing below stops
+      # then. The profile is no secret by itself, it lies in every such app. Without the hand it is not used.
+      - name: Place the provisioning profile of the hand
+        env:
+          APPLE_HAND_PROFILE_BASE64: ${{ secrets.APPLE_HAND_PROFILE_BASE64 }}
+        run: |
+          [[ -n "$APPLE_HAND_PROFILE_BASE64" ]] || { echo "no profile is set; an app with the hand would not be signed"; exit 0; }
+          printf '%s' "$APPLE_HAND_PROFILE_BASE64" | base64 -D > "$RUNNER_TEMP/atlas-hand.provisionprofile"
+          echo "ATLAS_HAND_PROFILE=$RUNNER_TEMP/atlas-hand.provisionprofile" >> "$GITHUB_ENV"
+
       # The updater key signs the archive repacked from the signed app, and only that stage
       # receives it (scripts/desktop-release/build-macos-release-artifact.mjs).
       - name: Sign and notarize release artifact

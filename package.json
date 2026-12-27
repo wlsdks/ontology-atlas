@@ -38,6 +38,7 @@
     "desktop:verify-app": "node scripts/verify-macos/verify-macos-app-launch.mjs",
     "desktop:verify-agent-turn": "node scripts/verify-macos/verify-agent-turn-in-app.mjs",
     "desktop:verify-dmg": "node scripts/verify-macos/verify-macos-dmg.mjs",
+    "desktop:verify-hand": "node scripts/verify-macos/verify-hand-signing.mjs",
     "desktop:verify-install": "node scripts/verify-macos/verify-macos-install-smoke.mjs",
     "desktop:verify-release-dmg": "node scripts/verify-macos/verify-macos-dmg.mjs --require-signed --require-notarized",
     "desktop:verify-download": "node scripts/download/check-macos-download-release.mjs",

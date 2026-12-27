@@ -450,6 +450,13 @@ after the build; that job installs nothing and runs only this script.
 `sign-macos` runs it again on its own runner before the certificate is
 imported. The `.p8` is written to a `0600` temporary file only for notarization.
 
+`APPLE_HAND_PROFILE_BASE64` is needed only once a release is built with the hand
+(`ATLAS_MAC_HAND=1`): the base64 of a Developer ID provisioning profile for
+`dev.jinan.ontology-atlas`. The signing puts it into the app with the entitlement
+for its keychain group, and refuses an app with the hand where it is missing,
+expired or does not fit. For a build on your own Mac, `ATLAS_HAND_PROFILE` names
+the file. An app without the hand uses neither.
+
 In the workflow, `scripts/desktop/sign-macos-app.mjs` signs the helper Atlas Hand, the MCP
 program and then the `.app`, each with hardened runtime, and verifies with strict deep `codesign`, and with `--dmg`
 signs the DMG before notarization;

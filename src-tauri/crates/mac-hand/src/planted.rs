@@ -22,8 +22,8 @@ use crate::Desk;
 use crate::atlas_hand::{Asked, HEARD_OF_ONE, Hand, Heard, Life};
 use crate::desk::Parts;
 use crate::guide::Looks;
+use crate::kept_item::{KeptItem, NotWritten};
 use crate::picks::{NotRead, Picks};
-use crate::picks_item::{NotWritten, PicksItem};
 use crate::system_calls::Computer;
 use crate::system_calls::installed_apps::{InstalledApp, Signature};
 
@@ -161,7 +161,7 @@ impl PlantedItem {
     }
 }
 
-impl PicksItem for PlantedItem {
+impl KeptItem for PlantedItem {
     fn text(&self) -> Result<Option<String>, NotRead> {
         let _answered = locked(&self.asks);
         let one_less = |left: u32| left.checked_sub(1);
@@ -371,7 +371,21 @@ pub(crate) fn desk_over(
     hold: Duration,
     later: Option<Handle>,
 ) -> Desk {
+    desk_with(mac, item, None, hand, records, hold, later)
+}
+
+/// The same with an item that says Off, as in an Atlas that is signed for it.
+pub(crate) fn desk_with(
+    mac: PlantedMac,
+    item: PlantedItem,
+    off: Option<PlantedItem>,
+    hand: PlantedHand,
+    records: &Path,
+    hold: Duration,
+    later: Option<Handle>,
+) -> Desk {
     Desk::over(Parts {
+        off: off.map(|off| Box::new(off) as Box<dyn KeptItem>),
         is_offered: true,
         computer: Box::new(mac),
         item: Box::new(item),

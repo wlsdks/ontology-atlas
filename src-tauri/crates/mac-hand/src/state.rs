@@ -82,8 +82,8 @@ pub(crate) enum HandTrouble {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct HandSwitch {
     pub(crate) is_on: bool,
-    /// `false` where it is off and the disk did not take that: the next Atlas may begin with it on. `null`
-    /// until the disk has answered.
+    /// `false` where it is off and this Mac did not keep that: the next Atlas may begin with it on. `null`
+    /// until the disk, and the keychain where Atlas is signed for it, have answered.
     pub(crate) is_kept: Option<bool>,
     /// What acted last as it was turned off, until it is on again. Its steps are in `atWork`, and in the
     /// newest record of that conversation and app once the turn is over.

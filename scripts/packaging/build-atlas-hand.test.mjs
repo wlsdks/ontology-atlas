@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { appSigningCommands } from '../lib/macos-artifact/app-signing.mjs';
 import { HAND_BUNDLE, appFacts, handInside, handProgram, infoPlist, placeHand, placedHand } from './build-atlas-hand.mjs';
-import { appPrograms, askedForHand, askedForStandIn, shippedHandProblem, standInProblem } from './check-shipped-program.mjs';
+import { appPrograms, askedForStandIn, shippedHandProblem, standInProblem } from './check-shipped-program.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (file) => readFileSync(path.join(ROOT, file), 'utf8');
@@ -74,12 +74,6 @@ test('packaging refuses a helper that is missing, empty, of another app or of an
   placeHand(root, program);
   writeFileSync(handProgram(placedHand(root)), '');
   assert.match(shippedHandProblem(root, MAC), /has no program/);
-});
-
-test('what a workflow releases is built without the hand', () => {
-  assert.match(askedForHand({ GITHUB_ACTIONS: 'true', ATLAS_MAC_HAND: '1' }), /unset it/);
-  assert.equal(askedForHand({ GITHUB_ACTIONS: 'true' }), null);
-  assert.equal(askedForHand({ ATLAS_MAC_HAND: '1' }), null);
 });
 
 test('packaging refuses an app that would start the stand-in', (t) => {

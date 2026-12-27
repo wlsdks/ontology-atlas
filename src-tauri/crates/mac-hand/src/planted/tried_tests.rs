@@ -10,7 +10,7 @@ use test_acts::Acts;
 use tokio::runtime::{Builder, Handle};
 use turn_door::{AnswersTurn as _, AskedBy, Turn};
 
-use super::{PlantedHand, PlantedItem, PlantedMac, desk_over, locked, told, turn};
+use super::{PlantedHand, PlantedItem, PlantedMac, desk_with, locked, told, turn};
 use crate::Desk;
 use crate::atlas_hand::Heard;
 use crate::system_calls::installed_apps::InstalledApp;
@@ -45,7 +45,7 @@ impl PlantedDesk {
         hold: Duration,
     ) -> Self {
         let folder = tempfile::tempdir().expect("a folder");
-        Self::over(folder, apps, item, hand, hold, Some(later.clone()))
+        Self::over(folder, apps, item, None, hand, hold, Some(later.clone()))
     }
 
     pub(crate) fn tried_in(
@@ -55,13 +55,26 @@ impl PlantedDesk {
         hand: PlantedHand,
         hold: Duration,
     ) -> Self {
-        Self::over(folder, apps, item, hand, hold, None)
+        Self::over(folder, apps, item, None, hand, hold, None)
+    }
+
+    /// Of an Atlas whose keychain says Off too, in `off`.
+    pub(crate) fn signed_in(
+        folder: TempDir,
+        apps: &[InstalledApp],
+        item: PlantedItem,
+        off: &PlantedItem,
+        hand: PlantedHand,
+        hold: Duration,
+    ) -> Self {
+        Self::over(folder, apps, item, Some(off.clone()), hand, hold, None)
     }
 
     fn over(
         folder: TempDir,
         apps: &[InstalledApp],
         item: PlantedItem,
+        off: Option<PlantedItem>,
         hand: PlantedHand,
         hold: Duration,
         later: Option<Handle>,
@@ -69,7 +82,7 @@ impl PlantedDesk {
         let mac = PlantedMac::with(apps);
         let records = folder.path().join("hand");
         let (its_mac, its_item, its_hand) = (mac.clone(), item.clone(), hand.clone());
-        let desk = desk_over(its_mac, its_item, its_hand, &records, hold, later);
+        let desk = desk_with(its_mac, its_item, off, its_hand, &records, hold, later);
         Self {
             desk,
             mac,
