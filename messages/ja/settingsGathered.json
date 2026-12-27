@@ -117,6 +117,7 @@
     "underline": "下線",
     "blink": "カーソルの点滅",
     "scrollback": "スクロールバック",
+    "scrollbackNote": "上に戻って見られる行数",
     "scrollbackLines": "{lines}行",
     "shell": "シェル",
     "shellDefault": "既定のシェル（{shell}）",

@@ -907,7 +907,7 @@
     "askReport": "附加一句，请它在结束时报告没有做和没有检查的事",
     "keep": {
       "prefix": "在 {project} 中继续使用 {prefix}",
-      "done": "{project} 的新任务会继续使用 {what}。",
+      "done": "将在 {project} 中继续使用",
       "undo": "撤销",
       "open": "在设置中查看",
       "otherBranch": "其他分支",

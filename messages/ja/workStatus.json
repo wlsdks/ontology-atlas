@@ -907,7 +907,7 @@
     "askReport": "終わったら、やり残したことと確認していないことを報告するよう書き添える",
     "keep": {
       "prefix": "{project}で{prefix}を使い続ける",
-      "done": "{project}の新しい作業で{what}を使い続けます。",
+      "done": "{project}で使い続けます",
       "undo": "元に戻す",
       "open": "設定で見る",
       "otherBranch": "別のブランチ",

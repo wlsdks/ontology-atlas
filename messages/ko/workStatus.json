@@ -907,7 +907,7 @@
     "askReport": "끝나면 빼놓은 일과 확인 안 한 것을 보고해 달라고 덧붙이기",
     "keep": {
       "prefix": "{project}에 {prefix} 계속 쓰기",
-      "done": "{project}의 새 일에 {what} 계속 쓸게요.",
+      "done": "{project}에 계속 쓸게요",
       "undo": "되돌리기",
       "open": "설정에서 보기",
       "otherBranch": "다른 브랜치",

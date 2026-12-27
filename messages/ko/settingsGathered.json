@@ -117,6 +117,7 @@
     "underline": "밑줄",
     "blink": "커서 깜빡임",
     "scrollback": "스크롤백",
+    "scrollbackNote": "위로 올려 볼 수 있는 줄",
     "scrollbackLines": "{lines}줄",
     "shell": "셸",
     "shellDefault": "기본 셸 ({shell})",

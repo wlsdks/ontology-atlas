@@ -907,7 +907,7 @@
     "askReport": "Ask it to report what it left out and did not check",
     "keep": {
       "prefix": "Keep {prefix} for {project}",
-      "done": "New tasks in {project} will keep using {what}.",
+      "done": "New tasks in {project} will use it",
       "undo": "Undo",
       "open": "Open in Settings",
       "otherBranch": "Another branch",

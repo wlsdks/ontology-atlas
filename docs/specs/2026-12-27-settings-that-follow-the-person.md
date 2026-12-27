@@ -1,5 +1,5 @@
 ---
-title: "Settings: a choice is kept where it is made, obeyed everywhere, and found in one place"
+title: "Settings that keep what you correct"
 doc_type: spec
 status: draft
 area: desktop
@@ -7,7 +7,7 @@ date: 2026-12-27
 decisions: []
 ---
 
-# Settings: a choice is kept where it is made, obeyed everywhere, and found in one place
+# Settings that keep what you correct
 
 ## Decision
 
@@ -166,7 +166,7 @@ Exact words are in `messages/{en,ko}/workStatus.json` and `settingsGathered.json
 | Moment | Keys | English |
 |---|---|---|
 | ⌘+ in a terminal | `terminal.sizeHere`, `sizeEverywhere`, `sizeDone` | {size} px in this terminal only · Use in every terminal · Every terminal is {size} px now. |
-| Box, keeping | `keep.prefix`, `done`, `undo`, `open` | Keep {prefix} for {project} · New tasks in {project} will keep using {what}. · Undo · Open in Settings |
+| Box, keeping | `keep.prefix`, `done`, `undo`, `open` | Keep {prefix} for {project} · New tasks in {project} will use it · Undo · Open in Settings |
 | Gone | `keep.baseGone`, `keep.placeGone` | {branch} is no longer in this repository, so this task starts from {base}. · New folders cannot be made in {folder} now. Choose another folder, then start. |
 | Settings, both panes | `settingsGathered.newTask.*`, `settingsGathered.terminal.*` | Starting point · Branch prefix · Worktree location · Copy on select · Line spacing · Cursor shape · Cursor blinking · Scrollback · Shell, with their values and notes |
 

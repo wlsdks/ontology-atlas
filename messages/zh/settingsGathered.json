@@ -117,6 +117,7 @@
     "underline": "下划线",
     "blink": "光标闪烁",
     "scrollback": "回滚行数",
+    "scrollbackNote": "可以向上回看的行数",
     "scrollbackLines": "{lines} 行",
     "shell": "shell 程序",
     "shellDefault": "默认 shell（{shell}）",

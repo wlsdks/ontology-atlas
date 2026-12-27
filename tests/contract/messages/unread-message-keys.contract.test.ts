@@ -30,7 +30,7 @@ const SPECIFIED: Record<string, readonly string[]> = {
     'settingsGathered.terminal.copyOnSelect', 'settingsGathered.terminal.copyOnSelectNote', 'settingsGathered.terminal.more',
     'settingsGathered.terminal.lineSpacing', 'settingsGathered.terminal.tight', 'settingsGathered.terminal.normal', 'settingsGathered.terminal.wide',
     'settingsGathered.terminal.cursor', 'settingsGathered.terminal.cursorNote', 'settingsGathered.terminal.block', 'settingsGathered.terminal.bar',
-    'settingsGathered.terminal.underline', 'settingsGathered.terminal.blink', 'settingsGathered.terminal.scrollback',
+    'settingsGathered.terminal.underline', 'settingsGathered.terminal.blink', 'settingsGathered.terminal.scrollback', 'settingsGathered.terminal.scrollbackNote',
     'settingsGathered.terminal.scrollbackLines', 'settingsGathered.terminal.shell', 'settingsGathered.terminal.shellDefault',
     'settingsGathered.terminal.fromNext',
   ],

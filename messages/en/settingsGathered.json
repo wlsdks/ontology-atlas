@@ -117,6 +117,7 @@
     "underline": "Underline",
     "blink": "Cursor blinking",
     "scrollback": "Scrollback",
+    "scrollbackNote": "Lines you can scroll back to",
     "scrollbackLines": "{lines} lines",
     "shell": "Shell",
     "shellDefault": "Default shell ({shell})",
