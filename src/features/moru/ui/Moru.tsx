@@ -51,7 +51,7 @@ export function Moru({ spot, corner, talk, justHidden, isListedHere = false, onO
   const t = useTranslations('moru');
   const window = useWindowSize();
   const restMoves = moruRestMovesPreference.use();
-  const wasMoved = useKeptPlace() !== null;
+  const wasMoved = useKeptPlace(corner.place) !== null;
   const { feet, size } = spot;
   const { state, minutes } = useShownState(talk.facts);
   const [isMenuOpen, setMenuOpen] = useState(false);
@@ -117,7 +117,7 @@ export function Moru({ spot, corner, talk, justHidden, isListedHere = false, onO
         isMoving={isMoving}
         onMovingEnds={() => setMoving(false)}
         onPress={onOpenTalk}
-        onPlace={(dropped) => writeKeptPlace(placeOfDrop(dropped, corner, size, window))}
+        onPlace={(dropped) => writeKeptPlace(corner.place, placeOfDrop(dropped, corner, size, window))}
         onCarried={setCarried}
         onMenu={openMenu}
         onNotice={(next, by) => {
@@ -186,7 +186,7 @@ export function Moru({ spot, corner, talk, justHidden, isListedHere = false, onO
             focusHim();
           }}
           onFirstPlace={wasMoved ? () => {
-            writeKeptPlace(null);
+            writeKeptPlace(corner.place, null);
             focusHim();
           } : null}
           onOff={() => {

@@ -58,7 +58,7 @@ test('a report in the reader is one cited sentence in the chat, wherever the rea
   // Another tab and back: the chat is as short as it was left.
   await page.getByTestId('app-nav-rail-item-map').click();
   await page.getByTestId('app-nav-rail-item-library').click();
-  if (await dock(page).getAttribute('data-dock-state').catch(() => null) !== 'open') await page.getByTestId('library-open-conversation').click();
+  if (await dock(page).getAttribute('data-dock-state').catch(() => null) !== 'open') await page.getByTestId('moru').click();
   await shortened(page);
 
   await page.getByTestId('question-desk-file-report').click();
@@ -97,7 +97,7 @@ test('a new answer to a saved question is one sentence in the chat until the per
   await expect.poll(async () => (await harness.snapshot(page)).calls.map((call) => call.method)).toContain('asked');
   await harness.answer(page, shop.rewritten);
   await expect(page.getByTestId('answer-use-new')).toBeVisible();
-  await page.getByTestId('library-open-conversation').click();
+  await page.getByTestId('moru').click();
   await expect(place(page)).toHaveText('The new answer is on the left.');
   await expect(said(page)).not.toContainText('## Facts');
   const short = await said(page).innerText();

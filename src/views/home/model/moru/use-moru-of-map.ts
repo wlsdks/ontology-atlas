@@ -10,7 +10,7 @@ import type { useTopologyAgentOrchestration } from '../agent/use-topology-agent-
 import { followPanel } from './follow-panel';
 
 /** Under the notifications, his right edge and theirs in one line. A concept's panel starts on the line he stands on. */
-const UNDER_THE_ROW: MoruCorner = { right: 24, line: 106 };
+const UNDER_THE_ROW: MoruCorner = { right: 24, line: 106, place: 'map' };
 /** Where a concept's, a relation's or a form's panel starts at the map's right. */
 const RIGHT_PANEL_TOP_VAR = '--topology-node-popover-top';
 /** The largest of him stands this much lower, and the panel starts there. */

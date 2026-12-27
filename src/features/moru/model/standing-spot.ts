@@ -1,5 +1,5 @@
 import { MORU_BODY, type Box, type MoruSize, type Point, type WindowSize } from './body';
-import { placeInCorner, placeInWindow, type KeptPlace, type MoruCorner } from './kept-place';
+import { placeInCorner, placeInWindow, type KeptPlace, type CornerSpot } from './kept-place';
 
 const CONTROL_GAP = 4;
 
@@ -10,7 +10,7 @@ export interface MoruSpot {
 
 export interface Screen {
   window: WindowSize;
-  corner: MoruCorner;
+  corner: CornerSpot;
   controls: readonly Box[];
 }
 

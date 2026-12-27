@@ -24,7 +24,7 @@ async function openLibraryDock(page: Page) {
   await openFolderFromFirstRun(page, 'ko');
   await page.goto('/ko/library/?guides=off&e2e=1');
   await openWikiPlace(page);
-  await page.getByTestId('library-open-conversation').click();
+  await page.getByTestId('moru').click();
   await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
   return harness;
 }
@@ -59,7 +59,7 @@ test('the Library dock follows the same Escape rule and returns focus to its doo
   await composer(page).fill('');
   await composer(page).press('Escape');
   await expect(page.getByTestId('library-agent-dock-frame')).toHaveAttribute('data-dock-state', 'put-away');
-  await expect.poll(() => focused(page), { message: 'putting the dock away dropped focus' }).toBe('library-open-conversation');
+  await expect.poll(() => focused(page), { message: 'putting the dock away dropped focus' }).toBe('moru');
 });
 
 for (const dock of ['put-away', 'open'] as const) {

@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
-import { AcpChatPanel, AgentDockFrame } from "@/widgets/acp-chat-panel";
+import { AcpChatPanel, AgentDockFrame, useDockedConversation } from "@/widgets/acp-chat-panel";
 
 import type { ProjectAgentOpeningRequest, ProjectAgentRuntime } from "../lib/use-project-agent";
 
@@ -40,6 +40,8 @@ export function ProjectAgentDock({
     commitWidth: (width: number) => void;
   };
 }) {
+  const keepKey = `project:${vaultRoot}:${runtime.id}`;
+  const onSessionTold = useDockedConversation(keepKey, vaultRoot);
   return (
     <AgentDockFrame
       open={open}
@@ -55,7 +57,8 @@ export function ProjectAgentDock({
       {(sessionEnabled) => (
         <AcpChatPanel
           key={runtime.id}
-          keepKey={`project:${vaultRoot}:${runtime.id}`}
+          keepKey={keepKey}
+          onSessionTold={onSessionTold}
           runtimeId={runtime.id}
           runtimeLabel={runtime.label}
           runtimes={runtimes}

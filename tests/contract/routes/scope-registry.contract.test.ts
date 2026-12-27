@@ -146,7 +146,8 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   // The Library index: which of its two lists is drawn. This screen's shape on this machine,
   // like the chat width above — changing folder must not change how the column stands.
   { key: "atlas.talk.open", kind: "storage", scope: "global", note: "Whether the app's talk stands open: one choice for every folder and screen" },
-  { key: "atlas.moru.place", kind: "storage", scope: "global", note: "Where the person stood Moru, from the nearest corner; one place for every screen" },
+  { key: "atlas.moru.place", kind: "storage", scope: "global", note: "Where the person stood Moru, from the nearest corner; on the map" },
+  { key: "atlas.moru.place-on-pages", kind: "storage", scope: "global", note: "Where the person stood Moru on the pages beside the map; one place for all of them" },
   { key: "atlas.moru.size", kind: "storage", scope: "global", note: "Moru small, medium or large" },
   { key: "atlas.moru.shown", kind: "storage", scope: "global", note: "Whether Moru stands on the screen or only in the toolbar" },
   { key: "atlas.moru.rest-moves", kind: "storage", scope: "global", note: "Whether Moru moves now and then while he rests" },

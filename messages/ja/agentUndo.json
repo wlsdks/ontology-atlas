@@ -12,6 +12,7 @@
   "collapse": "折りたたむ",
   "earlier": "以前の依頼で変わったファイル{count}件",
   "allUndone": "すべて元に戻しました",
+  "earlierAllUndone": "以前の依頼の変更はすべて元に戻しました",
   "savedCount": "ファイル{count}件を保存済み",
   "reopen": "元に戻す…",
   "showFiles": "ファイルを表示",
