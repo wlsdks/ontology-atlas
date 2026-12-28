@@ -429,7 +429,8 @@ mod tests {
             json!({ "is": "done", "value": {
                 "accounts": [{
                     "id": "computer", "name": null, "folder": null, "address": null,
-                    "shellDecides": false, "folderIsThere": true, "opensNewTasks": true, "usedIn": [],
+                    "shellDecides": false, "isSignedOut": false, "folderIsThere": true,
+                    "opensNewTasks": true, "usedIn": [],
                     "usage": { "is": "afterAnswer" },
                 }],
                 "chosen": { "is": "account", "id": "computer", "isOwn": false },
