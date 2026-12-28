@@ -38,7 +38,7 @@ export function taskRow(name: string, doing: Doing, { mark = dot(), under = [] }
   };
 }
 
-export type TaskRow = ReturnType<typeof taskRow>;
+type TaskRow = ReturnType<typeof taskRow>;
 
 /** The row that opens the box for a new task. */
 export const newTaskRow = (label: string) => element('div', `${styles.row} ${styles.new}`, icons.plus(), element('span', styles.name, label));
