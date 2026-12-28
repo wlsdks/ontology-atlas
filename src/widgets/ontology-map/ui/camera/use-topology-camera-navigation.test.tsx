@@ -70,6 +70,7 @@ function navigation(selected: string | null) {
     domeFocusPendingRef: ref(null),
     reframeViewportRef: ref(null),
     selectionCameraRef: ref(null),
+    talkReachRef: ref(0),
     cameraGestureRevisionRef: ref(0),
   } as unknown as Parameters<typeof useTopologyCameraNavigation>[0];
   return { deps, dome };

@@ -105,11 +105,14 @@ export function useTopologyCameraState({
 
   const selectionCameraRef = useRef<SelectionCamera | null>(null);
 
+  /** How far in from the right the talk reached (`measureTalkReach`) when the camera was first set, or last made room for it. */
+  const talkReachRef = useRef(0);
+
   return {
     cameraRef, cameraTargetRef, userDrivenCameraRef, cameraGestureRevisionRef, cameraTweenRef, zoomEaseRef,
     dampingRef, cameraAngularFreqRef, overviewScaleRef, hasInitializedRef, fittedDataSourceKeyRef,
     drawnFarTRef, drawnPanBoundsRef, initialFitTokensRef, lastProcessedSpotlightFitTokenRef, pendingSpotlightFitRef,
     runSpotlightFitRef, reframeViewportRef, viewportCameraTrackedRef, initialRelayoutTokenRef, panelInsetsRef,
-    overviewFitRef, selectionCameraRef,
+    overviewFitRef, selectionCameraRef, talkReachRef,
   };
 }
