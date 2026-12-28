@@ -7,6 +7,7 @@
 //! - [`bounded_read`]: a read that ends at a number of bytes and at a deadline.
 //! - [`turn`] and [`running`]: whose turn it is to change a repository, and what was pressed there and
 //!   has not ended.
+//! - [`side_by_side`]: two reads at once, where neither needs the other.
 //! - [`changed`] and [`own_commit`]: a change Atlas makes by itself, and whether Git knows a name for it.
 //! - [`repo`], [`worktree_places`], [`code_sources`] and [`base_line`]: which repository a folder is in,
 //!   where its worktrees lie, where the code of a vault is and which branch work lands on.
@@ -45,11 +46,8 @@ pub mod repo;
 )]
 pub mod runner;
 pub mod running;
+pub mod side_by_side;
 pub mod source_run;
-#[cfg_attr(
-    not(all(unix, any(test, feature = "test-hooks"))),
-    expect(dead_code, reason = "only a test puts another Git in place")
-)]
 mod stand_in;
 #[cfg(any(test, feature = "test-hooks"))]
 pub mod test_git;

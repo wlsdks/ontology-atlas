@@ -199,24 +199,27 @@ impl Planted {
         press()
     }
 
-    /// What `press` ends with, and each question it asks Git on this thread, in order.
+    /// What `press` ends with, and each question it asks Git, in the order they were asked.
     #[cfg(unix)]
     pub(crate) fn asked<T>(&self, press: impl FnOnce() -> T) -> (T, Vec<String>) {
-        let folder = self.dir.join("listening");
-        fs::create_dir_all(&folder).unwrap();
-        let (asked, path) = (folder.join("asked"), std::env::var("PATH").unwrap());
+        let asked = self.dir.join("asked");
         fs::write(&asked, "").unwrap();
-        let listens = format!(
-            "PATH='{path}'\necho \"$*\" >> '{}'\nexec git \"$@\"",
-            asked.display()
-        );
-        test_git_settings::write_stand_in(&folder.join("git"), &listens);
-        let minute = std::time::Duration::from_mins(1);
-        let git = git_calls::test_git::stand_in::install(&folder, minute);
-        let ended = press();
-        drop(git);
+        let ended = self.before_each(&format!("echo \"$*\" >> '{}'", asked.display()), press);
         let asked = fs::read_to_string(asked).unwrap();
         (ended, asked.lines().map(str::to_string).collect())
+    }
+
+    /// Runs `press` with a `git` that does `body` at each run, and is else the real one.
+    #[cfg(unix)]
+    pub(crate) fn before_each<T>(&self, body: &str, press: impl FnOnce() -> T) -> T {
+        let folder = self.dir.join("listening");
+        fs::create_dir_all(&folder).unwrap();
+        let path = std::env::var("PATH").unwrap();
+        let listens = format!("PATH='{path}'\n{body}\nexec git \"$@\"");
+        test_git_settings::write_stand_in(&folder.join("git"), &listens);
+        let minute = std::time::Duration::from_mins(1);
+        let _git = git_calls::test_git::stand_in::install(&folder, minute);
+        press()
     }
 
     pub(crate) fn way(&self, to: Goal, changes: ChangesGo) -> Way {
