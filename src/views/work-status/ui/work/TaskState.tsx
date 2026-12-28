@@ -90,6 +90,7 @@ export function TaskState({ task, session, ask, chosen, isStopping, stayedListed
     if (waitsForPerson(session)) return <span className="text-[color:var(--color-text-primary)]">{question(session.agent.ask!)}</span>;
     const lost = task && (hasEnded(task) || isFolderAway(task)) ? lostPlaceOf(task) : null;
     if (task && lost) return placeWords(task, lost).short;
+    if (task?.isWithoutAgent && !elsewhere) return t('startWork.terminalOnly');
     if (task && hasEnded(task)) {
       // Its program runs on, so one that rests has not finished.
       if (elsewhere) return elsewhere.agent.state === 'working' ? <SessionLine session={elsewhere} ink={ink} nowMs={nowMs} /> : t('startWork.runs');

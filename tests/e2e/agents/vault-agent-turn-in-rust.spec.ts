@@ -215,7 +215,7 @@ test.describe("Work", () => {
       await expect(stage).toHaveAttribute("data-state", "idle");
       await expect(workRowOf(page, "Anthropic")).toContainText(locale === "en" ? "ended" : "끝남");
       await shot("work-stopped");
-      await page.getByTestId("work-new").click();
+      await page.keyboard.press("Escape");
       await expect(workRowOf(page, "Anthropic")).toHaveCount(0);
       await expect(stage).toHaveCount(0);
       expect((await agentTurnPlayerState(page)).cancelled).toBe(1);

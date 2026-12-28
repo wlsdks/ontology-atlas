@@ -104,10 +104,10 @@ export function wheelZoomProblems(zoom: GestureRecording, anchor: Point): string
 /** How far the wheel asked the zoom to go, in log scale. */
 export const askedZoom = (ticks: readonly number[]) => ticks.reduce((sum, tick) => sum + tick, 0) * wheelGains().scale!.perPx;
 
-/** A point of the page in the pixels the pose is measured in, from the middle of the canvas. */
+/** A point of the page in the pixels the pose is measured in, from the middle of the canvas. An event tells the page whole pixels. */
 export async function fromCanvasMiddle(page: Page, canvasSelector: string, at: Point): Promise<Point> {
   const box = (await page.locator(canvasSelector).boundingBox())!;
-  return { x: at.x - box.x - box.width / 2, y: at.y - box.y - box.height / 2 };
+  return { x: Math.floor(at.x) - box.x - box.width / 2, y: Math.floor(at.y) - box.y - box.height / 2 };
 }
 
 /** The ground of the Hex board a point of the page stands on, in the pixels its pose is measured in. */

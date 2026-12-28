@@ -12,8 +12,8 @@ use super::{
 };
 
 /// The parts of [`ROW`], each but the last ended by a NUL, which no name can hold.
-const PARTS: usize = 9;
-const ROW: &str = "--format=%(refname)%00%(HEAD)%00%(objecttype)%00%(objectname)%00%(creatordate:unix)%00%(*objecttype)%00%(*objectname)%00%(*committerdate:unix)%00%(upstream)";
+const PARTS: usize = 10;
+const ROW: &str = "--format=%(refname)%00%(HEAD)%00%(objecttype)%00%(objectname)%00%(creatordate:unix)%00%(*objecttype)%00%(*objectname)%00%(*committerdate:unix)%00%(upstream)%00%(contents:subject)";
 
 pub(super) struct Named {
     pub(super) branches: Vec<LocalBranch>,
@@ -75,6 +75,7 @@ pub(super) fn read(
                 remote.branches.push(RemoteBranch {
                     name: branch.to_string(),
                     hash: row.hash.to_string(),
+                    subject: row.subject.to_string(),
                     committed_at: row.made_at,
                 });
             }
@@ -128,6 +129,7 @@ struct Row<'a> {
     /// What a tag that is an object names, where that is a commit.
     tagged: Option<(&'a str, Option<Moment>)>,
     upstream: &'a str,
+    subject: &'a str,
 }
 
 impl<'a> Row<'a> {
@@ -143,6 +145,7 @@ impl<'a> Row<'a> {
             tagged_hash,
             tagged_at,
             upstream,
+            subject,
         ] = parts;
         Some(Self {
             full_name,
@@ -152,6 +155,7 @@ impl<'a> Row<'a> {
             made_at: moment_of(made_at),
             tagged: (tagged_kind == "commit").then(|| (tagged_hash, moment_of(tagged_at))),
             upstream,
+            subject,
         })
     }
 
@@ -164,6 +168,7 @@ impl<'a> Row<'a> {
         LocalBranch {
             name: name.to_string(),
             hash: self.hash.to_string(),
+            subject: self.subject.to_string(),
             committed_at: self.made_at,
             upstream: followed.upstream_of(self),
             is_current: self.is_current,

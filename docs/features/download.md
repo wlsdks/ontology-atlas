@@ -118,17 +118,16 @@ which one waits and where two of them overlap.*
   and a link to its Guide chapter; whether code leaves the computer and that Atlas
   is free (`#leaves`), and the file once more (`LastSection`).
 - **First screen**: the category spelled out above the claim, the claim, one
-  sentence of what sets Atlas apart, the visitor's own file (`OwnFile`, the same
-  button and choice as `/download`) with the way to every other one, and three
-  short facts on which agents take a task, a chat and the map today. Around and
-  under the words, four terminals stand on the floor of the example shop's map:
-  one task has reported what it left out, one asks to run a command, two work,
-  and each saved file lights the part it belongs to; two of them meet at
-  Payments. The whole of it, with its control, fits 1728x1085, 1920x1050,
-  1440x900, 1024x768 and 820x1180. `scenes/start/layout.ts` places it in one of
-  three shapes (`wide`, `flat`, `tall`) that the stylesheet chooses. On Windows
-  the line under the button says the beta is unsigned and which agents work; under
-  1600px it takes the place of the three facts.
+  sentence of what sets Atlas apart, and the visitor's own file (`OwnFile`, the
+  same button and choice as `/download`) with the way to every other one. Under
+  them, and nothing at their sides, four tasks lie as a pile of cards
+  (`scenes/start`): three show only a name and a state, and the open one in front
+  becomes the agent's report, the one light surface. Three things happen, one
+  after another, in 3.7 seconds: the tests pass, the report covers the terminal,
+  another task asks. Three short facts under the picture say which agents take a
+  task, a chat and the map today. The claim, the file and the pile fit
+  1728x1085, 1440x900, 1024x768 and 820x1180. On Windows a line under the button
+  says that the beta is unsigned and which agents work.
 - **The map** fills the window under its own words. It starts at the part both
   tasks changed and rises until every part that uses it is in sight; a card says
   what the app says in the second task's list. Pointing at another part, or

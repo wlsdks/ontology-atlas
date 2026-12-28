@@ -240,7 +240,6 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
     modifyFile: (path: string) => t("wiki.compileModifyFile", { path }),
   });
   useOpenWhereWaiting(agent.route === "agent" && agent.runtime ? nativeVaultRootPath : null, DESTINATION_ADDRESS.library, () => agent.setOpen(true), agent.open);
-  const stageAgentName = agent.runtime?.label ?? null;
   const answerReviews = useAnswerReviews(retainedAnswers.length > 0 ? model.asked : null);
   const answerRefreshLineOf = useCallback((question: string, asks: AnswerReview | null) => answerRefreshLine(question, asks, t), [t]);
   const answerPlace = useAnswerPlace(workVaultScope);
@@ -504,6 +503,9 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
   // Only an answered folder is counted: until then a replaced answer cannot be told from a page.
   const wikiCount = countHost && model.asked ? createPortal(format.number(model.wikiPages.length), countHost) : null;
 
+  const noteReader = {
+    docs, vaultSlugs: reader.vaultSlugs, getDocContent: reader.getDocContent, resolveImage: reader.resolveImage, openDocument: openConcept,
+  };
   if (libraryIsEmpty) {
     return (
       <main
@@ -516,8 +518,8 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
         <LibraryEmptyFolderStage
           key="empty-stage"
           t={t} handle={handle} nativeVaultRootPath={nativeVaultRootPath} busy={busy} openImport={openImport} onNoteVault={openNoteVault}
-          conversationDoor={conversationDoorOf(isEmptyDoorDrawn)} sources={sources}
-          agentName={stageAgentName} agentConnected={agent.route === "agent"} agentChecking={agent.route === "checking"}
+          conversationDoor={conversationDoorOf(isEmptyDoorDrawn)} toolsHost={toolsHost} sources={sources} reader={noteReader} folderStamp={manifest}
+          agentConnected={agent.route === "agent"} agentChecking={agent.route === "checking"}
         />
         {agentDock}
         {importDialog}
@@ -727,8 +729,8 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
               ) : (
                 <LibraryEmptyFolderStage
                   t={t} handle={handle} nativeVaultRootPath={nativeVaultRootPath} busy={busy} openImport={openImport} onNoteVault={openNoteVault}
-                  conversationDoor={null} sources={sources}
-                  agentName={stageAgentName} agentConnected={agent.route === "agent"} agentChecking={agent.route === "checking"} wikiOnly
+                  conversationDoor={null} toolsHost={null} sources={sources} reader={noteReader} folderStamp={manifest}
+                  agentConnected={agent.route === "agent"} agentChecking={agent.route === "checking"} wikiOnly
                 />
               )}
             </div>

@@ -6,6 +6,7 @@ export {
   analyzeAgentFiles,
   buildAgentFilesUiModel,
   manifestIncludesRepoRoot,
+  mcpServerNames,
   selectAgentFileDocs,
   AGENT_TOOL_LABELS,
   WEB_SCAN_ANALYZE_OPTIONS,

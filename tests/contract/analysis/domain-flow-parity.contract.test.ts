@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import { repositoryFolder } from "@/tests/helpers/ontology-through-rust";
 import { derivationToInsight } from "@/features/vault-ontology/model/use-ontology-insight";
-import { buildOntologyMapGraph } from "@/views/home/lib/map-canvas/map-adapter";
+import { buildOntologyMapGraph } from "@/widgets/ontology-map";
 import { resolveDialAttention } from "@/widgets/ontology-map/dial/dial-model";
 import type { DialModel } from "@/widgets/ontology-map/dial/dial-shapes";
 import { domainPartners } from "@/widgets/ontology-map/dial/domain-partners";

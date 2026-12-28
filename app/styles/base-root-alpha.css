@@ -137,6 +137,12 @@
     --icon-stroke: 1.5px;
     --dialog-w-sm: 420px;
     --dialog-w-md: 560px;
+    /*
+     * A form a person writes in, as wide as Work's own column, so it is the same form there. It hangs
+     * from a fixed line: a centred one moves its top, and with it the field, as the form grows.
+     */
+    --dialog-w-form: 720px;
+    --dialog-top-form: 17.5vh;
     --dialog-w-lg: 960px;
     /*
      * The settings sheet's ceiling. It grows with the window to these, a fixed margin short of the

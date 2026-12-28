@@ -329,7 +329,7 @@
     "tickAll": "全选",
     "partlyStagedTicked": "提交整个文件",
     "showAll": "显示全部",
-    "showLeftOut": "显示未包含的 {count, number} 个文件",
+    "showLeftOut": "未包含 {count, number} 个",
     "secretLeftOut": "未包含 · 可能含机密",
     "ownRepository": "独立的仓库",
     "removedKeptShort": "仅从 Git 移除",

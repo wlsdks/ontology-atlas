@@ -1,6 +1,7 @@
 //! The agent of a panel, which is of no task. It is in one of the same terminals, and on an account as a task
 //! is: a new conversation on the one that a new task of the project opens on, one that goes on on its own.
 
+use std::io;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -9,7 +10,7 @@ use agent_accounts::{Account, Refusal as AccountRefusal};
 use agent_talk::TurnLimit;
 use confined_files::epoch_milliseconds;
 use machine_calls::process_key::ProcessKey;
-use terminal_host::{HearsTalk, HeldFrom, Opening, Program, Refusal, RuledRun, Size};
+use terminal_host::{HearsTalk, HeldFrom, KeptPicture, Opening, Program, Refusal, RuledRun, Size};
 
 use super::StartedWork;
 use super::who_is_signed_in::OpensWith;
@@ -103,6 +104,11 @@ impl StartedWork {
     /// Holds the agent of the terminal to `limit` from here on. `None` where nothing does.
     pub fn hold(&self, terminal: &str, limit: TurnLimit) -> Option<HeldFrom> {
         self.host.hold(terminal, limit)
+    }
+
+    /// Keeps a picture where an agent can read it, until Atlas ends.
+    pub fn keep_picture(&self, picture: &[u8]) -> io::Result<KeptPicture> {
+        self.host.keep_picture(picture)
     }
 
     /// Ends all that runs in the terminal and waits for it, for a few seconds. Says whether nothing is left.

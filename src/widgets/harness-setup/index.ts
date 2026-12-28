@@ -1,4 +1,6 @@
 export { HarnessSectionView } from './ui/HarnessSectionView';
+export { HarnessOwnFiles } from './ui/HarnessOwnFiles';
+export { type MapAnswer } from './ui/AgentFileSheet';
 export { moveInPane } from './ui/HarnessItemList';
 export { HarnessScanProgressPanel } from './ui/HarnessScanProgressPanel';
 export { sectionArea, sectionProblemCount, useHarnessSetupModel, type HarnessSectionTab } from './ui/use-harness-setup-model';

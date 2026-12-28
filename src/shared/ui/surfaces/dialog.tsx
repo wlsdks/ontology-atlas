@@ -27,10 +27,10 @@ export interface DialogProps {
   open: boolean;
   onClose: () => void;
   /**
-   * Two fixed prompt widths; `lg`, a reading sheet whose column owns its scroll and that becomes
+   * Two fixed prompt widths; `form`, which hangs from a fixed line and grows downward; `lg`, a reading sheet whose column owns its scroll and that becomes
    * `viewport` once its width no longer fits; or a viewport work surface inside the chrome inset.
    */
-  size?: "sm" | "md" | "lg" | "viewport";
+  size?: "sm" | "md" | "form" | "lg" | "viewport";
   /**
    * Use `alertdialog` for confirming something irreversible, so assistive tech reads the body
    * at once. Only the role changes; the modal contract stays.
@@ -122,7 +122,8 @@ export function Dialog({
           transition={reducedMotion ? SCRIM_FADE_REDUCED : SCRIM_FADE}
           data-overlay-spring="true"
           className={cn(
-            "fixed inset-0 z-[var(--z-dialog)] flex items-center justify-center px-4",
+            "fixed inset-0 z-[var(--z-dialog)] flex justify-center px-4",
+            size === "form" ? "items-start pt-[var(--dialog-top-form)]" : "items-center",
             scrim === "light" ? "bg-[color:var(--overlay-scrim-light)]" : "bg-[color:var(--overlay-scrim)]",
           )}
           onClick={handleScrimClick}
@@ -148,6 +149,7 @@ export function Dialog({
               "relative rounded-panel border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] p-4 shadow-[var(--shadow-elevation-3)] focus:outline-none",
               size !== "viewport" && "w-[min(var(--dialog-w-sm),calc(100vw-2rem))]",
               size === "md" && "w-[min(var(--dialog-w-md),calc(100vw-2rem))]",
+              size === "form" && "w-[min(var(--dialog-w-form),calc(100vw-2rem))]",
               // 1008px is the 960px tier plus both chrome insets: below it the sheet fills the inset.
               size === "lg" &&
                 "flex max-h-[calc(100dvh-var(--chrome-inset)*2)] w-[min(var(--dialog-w-lg),calc(100vw-var(--chrome-inset)*2))] flex-col overflow-hidden max-[1008px]:h-[calc(100dvh-var(--chrome-inset)*2)]",

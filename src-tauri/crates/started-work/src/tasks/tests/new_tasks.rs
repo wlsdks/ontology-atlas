@@ -190,6 +190,7 @@ fn a_starting_point_that_is_gone_gives_way_and_says_which() {
         let own = ForThisTask {
             starts_from: Some(own),
             place: None,
+            ..ForThisTask::default()
         };
         let Preview::Would {
             from, base_gone, ..
@@ -252,6 +253,7 @@ fn a_kept_place_that_cannot_be_used_starts_nothing_and_says_which() {
     let own = ForThisTask {
         starts_from: None,
         place: Some(ChosenPlace::Beside {}),
+        ..ForThisTask::default()
     };
     let ask = Ask {
         own,
@@ -404,6 +406,7 @@ fn a_picked_folder_counts_for_its_project_alone() {
     let own = ForThisTask {
         starts_from: None,
         place: Some(to.clone()),
+        ..ForThisTask::default()
     };
     let why = Refusal::PlaceNotPicked;
     assert_eq!(desk.preview_of(&own), Preview::Refused { why: why.clone() });

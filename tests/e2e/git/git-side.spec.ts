@@ -23,7 +23,7 @@ const REFS = refsWith({
     ...Array.from({ length: 12 }, (_, i) => branchLike(`feat/part-${i}`, at(200 + i))),
     branchLike("docs/held", at(300), { openIn: "/work/held", openInWorktreeId: "held" }),
   ],
-  remotes: [{ name: "origin", branches: [{ name: "main", hash: at(2), committedAt: null }], leftOut: 0 }],
+  remotes: [{ name: "origin", branches: [{ name: "main", hash: at(2), subject: "a change", committedAt: null }], leftOut: 0 }],
   tags: Array.from({ length: 129 }, (_, i) => ({ name: `v2.${i}.0`, hash: at(400 + i), madeAt: null })),
   stashes: [{ hash: at(900), message: "keep the draft", isNamed: true, branch: "fix/one", madeAt: "2026-12-20T09:00:00.000Z" }],
   worktrees: [

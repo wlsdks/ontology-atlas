@@ -15,7 +15,7 @@ use agent_file_scan::{
 use tauri::ipc::Channel;
 
 use connected_code::harness_source::{
-    authorized_source_root, list_directory, opened_source_root, path_exists,
+    authorized_source_root, list_directory, opened_source_root, own_folder_root, path_exists,
     read_experiment_records, read_experiment_text, read_text,
 };
 
@@ -77,23 +77,46 @@ fn scan_repository(
         None => opened_source_root(vault_path),
     }
     .map_err(granted_vault::explain_refusal)?;
+    scan_root(root, vault_path, report)
+}
+
+/// Scans the folder at `vault_path` itself, for a map with no code folder recorded.
+fn scan_own_folder(
+    vault_path: &str,
+    report: impl FnMut(ScanProgress),
+) -> Result<AgentFileScan, String> {
+    let root = own_folder_root(vault_path).map_err(granted_vault::explain_refusal)?;
+    scan_root(root, vault_path, report)
+}
+
+fn scan_root(
+    root: PathBuf,
+    vault_path: &str,
+    report: impl FnMut(ScanProgress),
+) -> Result<AgentFileScan, String> {
     let excluded = folder_of_vault(&root, vault_path);
     let repository = Repository { root };
     scan(&repository, excluded.as_deref(), report).map_err(|refusal| refusal.0)
 }
 
-/// [`scan_repository`], each step sent to `progress` as it finishes.
+/// [`scan_own_folder`] or [`scan_repository`], each step sent to `progress` as it finishes.
 #[tauri::command(async)]
 pub fn scan_agent_files(
     vault_path: String,
     project_slug: Option<String>,
+    own_folder: bool,
     progress: Channel<ScanProgress>,
 ) -> Result<AgentFileScan, String> {
     actor_kit::blocking::in_place(|| {
-        scan_repository(&vault_path, project_slug.as_deref(), |step| {
+        let report = |step| {
             // A page that has gone has no use for the steps.
             let _ = progress.send(step);
-        })
+        };
+        if own_folder {
+            scan_own_folder(&vault_path, report)
+        } else {
+            scan_repository(&vault_path, project_slug.as_deref(), report)
+        }
     })
 }
 

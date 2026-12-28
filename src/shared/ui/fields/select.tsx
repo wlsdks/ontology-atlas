@@ -8,6 +8,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
@@ -99,6 +100,8 @@ export interface SelectProps {
    * wide as these words and in a quieter ink.
    */
   says?: string;
+  /** Stands before the value, as the mark of whose value it is. */
+  icon?: ReactNode;
   /** The list opens: what it names may be asked for now, and stands in it once it came. */
   onOpen?: () => void;
   className?: string;
@@ -193,6 +196,7 @@ export function Select({
   size = "lg",
   quiet = false,
   says,
+  icon,
   onOpen,
   className,
   id,
@@ -621,6 +625,7 @@ export function Select({
           size === "sm" && (quiet ? "gap-1 px-1.5" : "px-2"),
         )}
       >
+        {icon}
         <span
           className={cn(
             "min-w-0 flex-1 truncate",
