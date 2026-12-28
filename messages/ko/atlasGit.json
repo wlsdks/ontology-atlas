@@ -631,7 +631,23 @@
     "leftFacts": "<b>{commit}</b>, 떠나온 커밋",
     "askBringTitle": "커밋 안 한 파일 {count, number}개를 가져갈까요?",
     "willBring": "Switch하면 커밋 안 한 파일 {count, number}개도 가져가요",
-    "blockedCommitBody": "커밋 안 한 {count, plural, =1 {이 파일을} other {이 파일들을}} 덮어쓰게 돼요. 먼저 커밋한 뒤 다시 해 주세요."
+    "blockedCommitBody": "커밋 안 한 {count, plural, =1 {이 파일을} other {이 파일들을}} 덮어쓰게 돼요. 먼저 커밋한 뒤 다시 해 주세요.",
+    "mergeAsk": {
+      "looking": "충돌하는지 보고 있어요",
+      "counting": "커밋과 파일을 세고 있어요.",
+      "clean": "충돌 없이 Merge할 수 있어요",
+      "clash": "파일 {count, number}개가 충돌해요",
+      "clashBody": "Merge하면 {count, plural, =1 {이 파일} other {이 파일들}}에서 멈추고, Changes에서 고쳐 커밋하면 끝나요.",
+      "blocked": "지금은 Merge할 수 없어요",
+      "unknown": "충돌하는지 확인하지 못했어요",
+      "unknownBody": "충돌하면 아무것도 바꾸지 않고 멈춰요.",
+      "brings": "커밋 {commits, number}개, 파일 {files, number}개가 들어와요.",
+      "holds": "커밋 {commits, number}개, 파일 {files, number}개",
+      "here": "지금 브랜치",
+      "kept": "커밋 안 한 파일 {count, number}개는 그대로 있어요.",
+      "go": "Merge",
+      "goAndFix": "Merge하고 충돌 고치기"
+    }
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other { 외 #개}}",

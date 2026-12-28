@@ -631,7 +631,23 @@
     "leftFacts": "<b>{commit}</b>，你离开的提交",
     "askBringTitle": "要带上 {count, number} 个未提交的文件吗？",
     "willBring": "切换时会带上 {count, number} 个未提交的文件",
-    "blockedCommitBody": "{count, plural, =1 {这个} other {这些}}未提交的文件会被覆盖。请先提交，然后重试。"
+    "blockedCommitBody": "{count, plural, =1 {这个} other {这些}}未提交的文件会被覆盖。请先提交，然后重试。",
+    "mergeAsk": {
+      "looking": "正在检查是否有冲突",
+      "counting": "正在统计提交和文件。",
+      "clean": "可以 Merge，没有冲突",
+      "clash": "{count, number} 个文件有冲突",
+      "clashBody": "Merge 会停在{count, plural, =1 {这个文件} other {这些文件}}，在 Changes 中修改并提交后即可完成。",
+      "blocked": "现在无法 Merge",
+      "unknown": "无法确认是否有冲突",
+      "unknownBody": "如果有冲突，不会更改任何内容，并会停止。",
+      "brings": "将带入 {commits, number} 个提交、{files, number} 个文件。",
+      "holds": "{commits, number} 个提交、{files, number} 个文件",
+      "here": "当前分支",
+      "kept": "{count, number} 个未提交的文件保持不变。",
+      "go": "Merge",
+      "goAndFix": "Merge 并解决冲突"
+    }
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other {，另有 # 个}}",

@@ -631,7 +631,23 @@
     "leftFacts": "<b>{commit}</b>, the commit you left",
     "askBringTitle": "Bring your {count, plural, one {# uncommitted file} other {# uncommitted files}}?",
     "willBring": "Your {count, plural, one {# uncommitted file comes} other {# uncommitted files come}} along",
-    "blockedCommitBody": "This would overwrite {count, plural, one {this uncommitted file} other {these uncommitted files}}. Commit {count, plural, one {it} other {them}} first, then try again."
+    "blockedCommitBody": "This would overwrite {count, plural, one {this uncommitted file} other {these uncommitted files}}. Commit {count, plural, one {it} other {them}} first, then try again.",
+    "mergeAsk": {
+      "looking": "Checking for conflicts",
+      "counting": "Counting commits and files.",
+      "clean": "This merges without conflicts",
+      "clash": "{count, plural, one {# file conflicts} other {# files conflict}}",
+      "clashBody": "Merging stops at {count, plural, one {this file. Fix it} other {these files. Fix them}} in Changes and commit to finish.",
+      "blocked": "This merge can't be done now",
+      "unknown": "Could not check for conflicts",
+      "unknownBody": "If anything conflicts, nothing changes and the merge stops.",
+      "brings": "{commits, plural, one {# commit} other {# commits}} and {files, plural, one {# file} other {# files}} come in.",
+      "holds": "{commits, plural, one {# commit} other {# commits}}, {files, plural, one {# file} other {# files}}",
+      "here": "current branch",
+      "kept": "{count, plural, one {Your # uncommitted file stays as it is.} other {Your # uncommitted files stay as they are.}}",
+      "go": "Merge",
+      "goAndFix": "Merge and fix conflicts"
+    }
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other { and # more}}",
