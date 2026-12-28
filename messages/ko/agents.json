@@ -417,12 +417,12 @@
       "account": "계정",
       "fiveHour": "5시간 사용량",
       "weekly": "주간 사용량",
-      "newTasks": "새 일과 대화에 쓸 계정"
+      "newTasks": "새 작업과 대화에 쓸 계정"
     },
     "chatSentence": {
       "plain": "앱 안에서 {agent}와 대화해요."
     },
-    "signInEnded": "이 계정으로 새 일을 시작해 <command></command>을 입력하면 다시 로그인할 수 있어요",
+    "signInEnded": "이 계정으로 새 작업을 시작해 <command></command>을 입력하면 다시 로그인할 수 있어요",
     "askAgain": "다시 확인",
     "checkSignIn": "로그인 다시 확인",
     "signInChanged": "이 계정의 로그인이 바뀌었어요",

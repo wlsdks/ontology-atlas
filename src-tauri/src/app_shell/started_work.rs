@@ -5,10 +5,11 @@ use std::path::{Path, PathBuf};
 
 use act_door::Turns;
 use agent_accounts::{AccountId, Accounts};
+use atlas_contract::Text;
 use serde::Serialize;
 use started_work::{
-    Ask, ChosenPlace, ChosenStart, EndAnswer, ForThisTask, LostLine, Preview, Refusal, ReportAsked,
-    Size, StartAnswer, StartedTask, StartedWork,
+    Ask, ChosenPlace, ChosenStart, EndAnswer, ForThisTask, LostLine, Opens, Preview, Refusal,
+    ReportAsked, Size, StartAnswer, StartedTask, StartedWork,
 };
 use tauri::State;
 use uuid::Uuid;
@@ -42,12 +43,19 @@ pub(crate) async fn started_work_preview(
     asks_report: Option<bool>,
     starts_from: Option<ChosenStart>,
     place: Option<ChosenPlace>,
+    goes_on_with: Option<Text<1024>>,
+    opens_terminal_only: Option<bool>,
 ) -> Result<Preview, String> {
     let work = work.inner().clone();
     run_blocking(move || {
         let repository = Path::new(&repository_path);
         let report = report_asked(asks_report);
-        let own = ForThisTask { starts_from, place };
+        let own = ForThisTask {
+            starts_from,
+            place,
+            goes_on_with,
+            opens: opens(opens_terminal_only),
+        };
         Ok(work.preview(repository, &message, branch.as_deref(), &own, report))
     })
     .await
@@ -56,7 +64,7 @@ pub(crate) async fn started_work_preview(
 /// Answers once the agent's terminal is open, which is after the repository's own set-up. Meanwhile
 /// `started_work_list` holds a row for it. `task` is the id of the box it was typed in. Without an
 /// `account` the task opens on the project's. `asks_report` says that the box showed the preview's
-/// `reportRequest`.
+/// `reportRequest`. `goes_on_with` is a branch that is there, by its full name.
 #[tauri::command]
 #[expect(clippy::too_many_arguments, reason = "each is one the page names")]
 pub(crate) async fn started_work_start(
@@ -69,6 +77,8 @@ pub(crate) async fn started_work_start(
     account: Option<AccountId>,
     starts_from: Option<ChosenStart>,
     place: Option<ChosenPlace>,
+    goes_on_with: Option<Text<1024>>,
+    opens_terminal_only: Option<bool>,
     cols: u16,
     rows: u16,
 ) -> Result<StartAnswer, String> {
@@ -94,7 +104,12 @@ pub(crate) async fn started_work_start(
             repository,
             message,
             branch,
-            own: ForThisTask { starts_from, place },
+            own: ForThisTask {
+                starts_from,
+                place,
+                goes_on_with,
+                opens: opens(opens_terminal_only),
+            },
             report: report_asked(asks_report),
             account,
             size: Size { cols, rows },
@@ -102,6 +117,14 @@ pub(crate) async fn started_work_start(
         Ok(work.start(&Turns::of_the_app(), &ask))
     })
     .await
+}
+
+fn opens(terminal_only: Option<bool>) -> Opens {
+    if terminal_only == Some(true) {
+        Opens::Shell
+    } else {
+        Opens::Agent
+    }
 }
 
 fn report_asked(asks_report: Option<bool>) -> ReportAsked {

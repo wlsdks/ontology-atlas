@@ -32,21 +32,28 @@ The list stands on the left, the chosen task's agent in the middle and its other
 terminals on the right, under
 [the Start work spec](../specs/2026-12-24-start-work.md), which holds every state.
 
-- **Start.** One sentence and Enter: Atlas makes a branch and a worktree at
-  `<repository>-worktrees/<branch>`, opens a terminal there and starts Claude
+- **New worktree.** `⌘N` (`Ctrl+Shift+N` elsewhere) opens one window over any screen, and in Work the first row
+  of the list does; where nothing was started yet the same form is Work's page. One sentence and Enter: Atlas makes
+  a branch and a worktree at `<repository>-worktrees/<branch>`, opens a terminal there and starts Claude
   Code with the sentence. It copies and installs nothing. Where the person's
   shell finds no `claude`, nothing is made: the box says so with **Set up an agent**,
   the way to Agents, already before the press if the shell was asked before, and each
   press asks it anew. An alias or a function counts, and a shell that says nothing for
   five seconds holds no start back.
-- **For this task, or for good.** In the box's options the branch can be typed, and another starting point or
-  folder picked, for this task alone. Beside a changed value stands one offer: keep it for the project. A typed
-  `fix/cart-total` offers `fix/`. Nothing is kept without that press; after it the same place says so, with Undo
-  and the way to [Settings › New task](./cross-cutting/app-settings-menu.md), where the values are changed or put
-  back. The automatic branch and the folder beside the repository are in the same lists. The line under the box
-  says when a kept branch or folder is gone, or what was kept cannot be read.
+- **New branch, or one that is there.** A new branch gets a name from the sentence, which can be typed over, and
+  leaves from the base branch or another one picked for this worktree alone. Or the person picks a branch of this
+  computer or of a remote, with the subject and the time of its last commit beside it. Those with no worktree come first, then those whose
+  worktree is free, then those an agent works on; Fetch brings the list up to
+  date on a press. A branch that has a task leads to that task. One whose worktree has none goes on in it, after a
+  line that counts what is not committed there. A branch behind origin is not brought up to date, and the window
+  says so.
+- **Terminal only.** Chosen in the place of the agent, it opens the worktree and a plain terminal. The sentence
+  then only names the branch.
+- **For good.** The branch prefix, the starting point and the folder of every new worktree of a project are kept in
+  [Settings › New worktree](./cross-cutting/app-settings-menu.md) alone. The window
+  says when a kept branch or folder is gone, or what was kept cannot be read, with the way there.
 - **Several projects open together** (see [All projects](./all-projects.md)).
-  The box says in which project a task will start and lets the person choose another. Opened from All projects it has
+  The window says in which project a task will start and lets the person choose another. Opened from All projects it has
   none chosen, and Start waits until one is. The list puts each task under its project's name, one that waits before
   all others whichever project it is in. Over a terminal stand its project, the working copy its agent changes, and the
   project's folder. A notice names the project of the agent that waits.
@@ -129,8 +136,8 @@ terminals on the right, under
   bar while the panel is folded. The arrow puts the block away to one line and brings
   it back. A next end is unread again. Where the agent worked on without a new report, the
   report stays, and its first line and the row say how that later turn ended.
-- **Ask for a report.** Under the box a tick, on at first and kept for the next task, has
-  Start put one sentence behind the message, shown there word for word. An empty message
+- **Ask for a report.** A switch in Settings › New worktree, on at first, has
+  a start put one sentence behind the message, shown there word for word. An empty message
   and a command such as `/review` get none.
   In the conversation the message shows the person's own words; one folded line under them, *Atlas
   asked for a report*, opens to what Atlas put behind them.
@@ -237,7 +244,7 @@ it. From the top:
 
 | Row | What opens beside the list |
 |---|---|
-| **New task** | the box for a task, the repository it starts in, and what sessions in other terminals left not committed, newest first |
+| **New worktree** | the window for a new worktree, over what is open |
 | Each task, and each conversation in Atlas's own chat | its conversation or terminal, and its result |
 | **Terminals outside Atlas**: each agent the person started in a terminal of their own | [what it does now](#an-agent-in-another-terminal), to look at |
 
@@ -291,7 +298,7 @@ reads the repository the open folder lives in. With no folder open it reads the
 one the last work was started in, so a restart asks for no folder again. When the connected folder is not
 on the disk any more, that repository is offered instead of read
 ([the rule](map/node-datasheet.md)). **Choose another folder**, beside the
-repository's name in the pane of a new task, grants a read of
+repository's name in the window for a new worktree, grants a read of
 another repository for this launch and records nothing. Each open folder keeps its
 own choice, so the folder opened next is read by its own code. With no ontology folder
 open, **Open an ontology folder** stands before the page name on every screen
@@ -473,7 +480,7 @@ files not committed, the map concepts that cite them and its commits stand at th
 has room for both, else over its last steps; with neither, one line says so and no panel stands there. Nothing is sent to its program.
 
 One that ends while it is open stays, in its row and beside the list, and says when it ended until the person
-opens something else. Whatever empties the pane by itself, the box for a new task takes no typing focus.
+opens something else. Whatever empties the pane by itself, the form for a new worktree takes no typing focus.
 
 - **failed**: the session ended failed, or the newest step of it and its subagents
   failed and nothing followed for 60 seconds.
@@ -844,7 +851,7 @@ took 1.6 s on this Mac. Spec:
 | Git missing | `atlasGit.install.*` |
 | Unreadable or not granted | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.unreadableBody`, and Choose another folder; no native error text |
 | Reading | the bar says **Reading**, without a figure, until this computer is read once |
-| No agent at work | **New task**; this computer alone in its panel and the chart |
+| No agent at work | **New worktree**; this computer alone in its panel and the chart |
 | A load sample failed, or none came for 15 seconds | **Not read** in the bar once its own reading fails too; the panel keeps the last figures dim, with no Stop on an old port; the chart breaks its line; the return is spoken |
 | Build output: no amount yet · clearing · nothing left · none at all | **Measuring build cache** · **Clearing build cache** · **No build cache to clear** · **No Cargo build cache**, without a note |
 | A clear failed, or free space did not grow | `workStatus.disk.failed`, `workStatus.disk.partly` (something in a folder could not be deleted) or `workStatus.disk.noGain`, with **Clear**; when free space did not grow and only whole folders are left, their amount on the button and the note that the next build starts over |

@@ -1,7 +1,7 @@
 import { withPictureLines } from '@/shared/lib/agent-chat/chat-pictures';
-import type { ChosenPlace, ChosenStart } from '@/shared/contract/new-tasks';
+import type { ChosenStart } from '@/shared/contract/new-tasks';
 import { sleep } from '@/shared/lib/scheduling/sleep';
-import type { LostLine, StartedTask, StartedWorkLink, StartedWorkRefusal, StartPreview, StartRequest, TaskTerminal, TerminalSize, Told } from '@/shared/lib/started-work/started-work-link';
+import type { LostLine, StartedTask, StartedWorkLink, StartedWorkRefusal, StartPreview, PlannedStart, StartRequest, TaskTerminal, TerminalSize, Told } from '@/shared/lib/started-work/started-work-link';
 
 /** What the desk needs of a terminal's page side; the widget's own is one. */
 export interface DeskTerminal {
@@ -49,13 +49,14 @@ export interface StartBox {
   branch: string | null;
   /** Where this task alone begins; `null` takes what the project keeps. */
   startsFrom: ChosenStart | null;
-  /** Where this task's folder alone goes, and that folder where it was picked; `null` takes what the project keeps. */
-  place: { to: ChosenPlace; folder: string | null } | null;
-  areOptionsOpen: boolean;
+  /** The full name of the branch that is there to go on with; `null` makes a new one. */
+  goesOnWith: string | null;
+  /** No agent: the text names the branch and is given to nobody. */
+  opensTerminalOnly: boolean;
   /** What Start would do with `text` and `branch`; the last answer while a newer one is asked for. */
   preview: StartPreview | null;
-  /** The branch the text gives, while the folder it would go to takes none and `preview` cannot say. */
-  branchElsewhere: string | null;
+  /** What a new branch would be called and begin at, also while `preview` is about one that is there or was refused for its folder. */
+  newBranch: Pick<PlannedStart, 'branch' | 'from'> | null;
   /** Pressed, and no row shows it yet. */
   isStarting: boolean;
   /** Why the last press started nothing; it goes when the person writes on. */
@@ -130,8 +131,8 @@ export const runsAgent = (terminal: TaskTerminal): boolean =>
  * a program may still run in.
  */
 export function plainTerminalsOf(task: StartedTask): TaskTerminal[] {
-  const agent = agentTerminalOf(task);
-  const beside = task.terminals.filter((terminal) => terminal !== agent);
+  const stage = stageTerminalOf(task);
+  const beside = task.terminals.filter((terminal) => terminal !== stage);
   return [...beside.filter(({ kind }) => kind === 'claude'), ...beside.filter(({ kind }) => kind === 'shell')];
 }
 
@@ -153,9 +154,15 @@ export const programStateOf = ({ isRunning }: TaskTerminal): ProgramState => (is
 export const agentTerminalOf = ({ terminals }: StartedTask): TaskTerminal | null =>
   terminals.findLast(runsAgent) ?? terminals.findLast(({ kind }) => kind === 'claude') ?? null;
 
+/** The one that stands large beside the list: the agent's, or the person's own first where they asked for a terminal alone. */
+export const stageTerminalOf = (task: StartedTask): TaskTerminal | null => agentTerminalOf(task) ?? (task.isWithoutAgent ? (task.terminals[0] ?? null) : null);
+
+/** What an answer about the box was asked for: once one of them is another, it says nothing of the box. */
+const ASKED_PARTS = ['id', 'text', 'branch', 'startsFrom', 'project', 'goesOnWith', 'opensTerminalOnly'] as const;
+
 /** The box of a new task, or of a failed one with the sentence it was started with. */
 export function boxOf(boxes: DeskState['boxes'], key: string, task?: StartedTask): StartBox {
-  return boxes[key] ?? { id: key, text: task?.unsent ?? '', project: null, branch: null, startsFrom: null, place: null, areOptionsOpen: false, preview: null, branchElsewhere: null, isStarting: false, refusal: null };
+  return boxes[key] ?? { id: key, text: task?.unsent ?? '', project: null, branch: null, startsFrom: null, goesOnWith: null, opensTerminalOnly: false, preview: null, newBranch: null, isStarting: false, refusal: null };
 }
 
 /** Whether something of the task would end with it, so that End has something to do: also the question whose account opens. */
@@ -179,8 +186,8 @@ export function endsWithAtlas({ tasks, boxes, takenOffAtMs }: DeskState): { term
 /** The agent was started and none runs any more. */
 export const hasEnded = ({ phase, terminals }: StartedTask): boolean => phase.is === 'ready' && !terminals.some(runsAgent);
 
-/** Whether the task's own stage offers Continue: under what its agent last showed, or where it has no terminal. */
-export const stageContinues = (task: StartedTask): boolean => hasEnded(task) && task.canContinue;
+/** Whether a press goes on with its agent. Where the person asked for a terminal alone there is none to go on with. */
+export const canGoOn = (task: StartedTask): boolean => hasEnded(task) && task.canContinue && !task.isWithoutAgent;
 
 /**
  * The started tasks and their terminals as this page holds them. It lives beside the page, so leaving the
@@ -300,7 +307,9 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   /** Rust forgets the task; from here on nothing puts it back. It may refuse, and the task is listed again. */
   async function forget(id: string) {
     const told = await move(id, link.takeOff);
-    if (told.is === 'done') onForgotten?.(id);
+    if (told.is !== 'done') return;
+    emptyBox(id);
+    onForgotten?.(id);
   }
 
   async function closeTerminal(id: string) {
@@ -391,14 +400,22 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   }
 
   /** What was refused goes back to the box over the words written since; a row that holds its sentence keeps it. */
-  function takeBack({ id, text, project }: StartBox, refusal: Refusal | null) {
+  function takeBack({ id, text, project, goesOnWith, opensTerminalOnly }: StartBox, refusal: Refusal | null) {
     emptyBox(id);
     if (taskOf(id)) return;
     const written = boxOf(state.boxes, NEW_TASK).text;
-    editBox(NEW_TASK, { id, project, text: written.trim() === '' ? text : `${text}\n\n${written}`, refusal });
+    editBox(NEW_TASK, { id, project, goesOnWith, opensTerminalOnly, text: written.trim() === '' ? text : `${text}\n\n${written}`, refusal });
   }
 
-  const requestOf = ({ text, branch, startsFrom, place }: StartBox, repositoryPath: string): StartRequest => ({ repositoryPath, message: withPictureLines(text), branch, asksReport: asksReport(), startsFrom: startsFrom ?? undefined, place: place?.to });
+  const requestOf = ({ text, branch, startsFrom, goesOnWith, opensTerminalOnly }: StartBox, repositoryPath: string): StartRequest => ({
+    repositoryPath,
+    message: withPictureLines(text),
+    branch: goesOnWith === null ? branch : null,
+    asksReport: asksReport() && !opensTerminalOnly,
+    startsFrom: startsFrom ?? undefined,
+    goesOnWith: goesOnWith ?? undefined,
+    opensTerminalOnly: opensTerminalOnly || undefined,
+  });
 
   /** The repository each box was last asked about: an answer about another one is not for what the box says now. */
   const askedAbout = new Map<string, string>();
@@ -408,17 +425,19 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     const asked = boxOf(state.boxes, key, taskOf(key));
     const request = requestOf(asked, repositoryPath);
     const preview = await link.preview(request);
-    const elsewhere = preview.is === 'refused' && preview.why.is === 'placeUnusable' ? await link.preview({ ...request, place: { kind: 'beside' } }) : null;
+    const isPlaceAtFault = preview.is === 'refused' && preview.why.is === 'placeUnusable';
+    const ofNew = asked.goesOnWith !== null || isPlaceAtFault ? await link.preview({ ...request, goesOnWith: undefined, place: isPlaceAtFault ? { kind: 'beside' } : undefined }) : preview;
     const box = boxOf(state.boxes, key, taskOf(key));
-    if (askedAbout.get(key) === repositoryPath && box.id === asked.id && box.text === asked.text && box.branch === asked.branch && box.startsFrom === asked.startsFrom && box.place === asked.place && box.project === asked.project) editBox(key, { preview, branchElsewhere: elsewhere?.is === 'would' ? elsewhere.branch : null });
+    if (askedAbout.get(key) === repositoryPath && box.id === asked.id && ASKED_PARTS.every((part) => box[part] === asked[part])) editBox(key, { preview, newBranch: ofNew.is === 'would' ? { branch: ofNew.branch, from: ofNew.from } : null });
     return preview;
   }
 
   /**
    * Starts what the box says and answers with the task to go on to, or `null` where nothing was started.
-   * The branch is asked for once more, so the one that is made is the one the text on screen gives.
+   * The branch is asked for once more, so the one that is made is the one the text on screen gives. `onListed` hears
+   * of the task as its row comes, long before a large worktree is made.
    */
-  async function startBox(key: string, repositoryPath: string): Promise<string | null> {
+  async function startBox(key: string, repositoryPath: string, onListed?: (task: string) => void): Promise<string | null> {
     const box = boxOf(state.boxes, key, taskOf(key));
     if (box.isStarting) return null;
     editBox(key, { isStarting: true, refusal: null });
@@ -437,6 +456,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       const isInView = state.open === at() || state.open === box.id;
       emptyBox(at());
       if (isInView) set({ open: box.id, refusal: null });
+      onListed?.(box.id);
     };
     try {
       const preview = await previewBox(at(), repositoryPath);
@@ -444,7 +464,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       if (preview.problem) return stay(null);
       const request = requestOf(box, repositoryPath);
       // Only a sentence that stands in the box is sent.
-      const answering = link.start(box.id, { ...request, branch: preview.branch, asksReport: request.asksReport && preview.reportRequest !== null }, SIZE_BEFORE_SHOWN);
+      const answering = link.start(box.id, { ...request, branch: box.goesOnWith === null ? preview.branch : null, asksReport: request.asksReport && preview.reportRequest !== null }, SIZE_BEFORE_SHOWN);
       let isAnswered = false;
       const settle = () => void (isAnswered = true);
       answering.then(settle, settle);
@@ -463,6 +483,8 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
         return refused;
       }
       show();
+      // What was chosen is asked for again with the next press, not only the sentence Rust kept.
+      if (answer.task.phase.is === 'failed') set({ boxes: { ...state.boxes, [box.id]: { ...box, preview: null, isStarting: false, refusal: null } } });
       if (answer.is === 'withoutAgent' && answer.why.is !== 'ended') set({ refusal: { task: answer.task.id, why: answer.why } });
       return answer.task.id;
     } catch (error) {
@@ -582,8 +604,9 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     /** How the list last stood, for coming back before Monitor has read who waits. */
     lastLook: () => lastLook,
     keepLook(look: ListLook) {
-      // A name was typed for the branch of one project, where another may need or have a different one.
-      if (lastLook && lastLook.root !== look.root && boxOf(state.boxes, NEW_TASK).branch !== null) editBox(NEW_TASK, { branch: null });
+      const { branch, goesOnWith } = boxOf(state.boxes, NEW_TASK);
+      // A branch was named or chosen for one project, where another may need or have a different one.
+      if (lastLook && lastLook.root !== look.root && [branch, goesOnWith].some((name) => name !== null)) editBox(NEW_TASK, { branch: null, goesOnWith: null });
       lastLook = look;
     },
   };

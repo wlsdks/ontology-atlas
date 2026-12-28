@@ -7,3 +7,4 @@ export const FOLD_RESULT = onMac ? "Meta+Alt+KeyB" : "Control+Shift+Alt+KeyB";
 export const TURN_CONVERSATION = onMac ? "Meta+KeyJ" : "Control+Shift+KeyJ";
 export const LEAVE_TERMINAL = onMac ? "Meta+;" : "Control+Shift+Semicolon";
 export const LARGER_TERMINAL_TEXT = onMac ? "Meta+Equal" : "Control+Equal";
+export const NEW_WORKTREE = onMac ? "Meta+KeyN" : "Control+Shift+KeyN";

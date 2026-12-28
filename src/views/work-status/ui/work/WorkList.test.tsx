@@ -193,7 +193,7 @@ it('says where to answer a request nobody can name', () => {
 it.each(['working', 'finished'] as const)('says that the folder of an agent still %s is not in place', (state) => {
   const session = { ...sessionOf(1, { state }), group: 'working' } as ListRow;
   drawList([{ kind: 'task', key: startedTask.id, task: { ...startedTask, place: { is: 'gone', branchIsThere: true } }, session, here: [] }]);
-  expect(screen.getByTestId('work-task-state')).toHaveTextContent(/^Folder not in place$/);
+  expect(screen.getByTestId('work-task-state')).toHaveTextContent(/^Worktree not in place$/);
   expect(glyphs()).toEqual(['stopped']);
 });
 

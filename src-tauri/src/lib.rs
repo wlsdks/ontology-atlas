@@ -1340,6 +1340,7 @@ pub fn run() {
             git_history::commands::git_repository_commit,
             git_review::commands::git_pull,
             git_review::commands::git_fetch,
+            git_review::commands::git_fetch_code_folder,
             git_review::commands::git_restore_file,
             git_review::commands::git_document_diff,
             agent_setup::mcp_bundled_server,

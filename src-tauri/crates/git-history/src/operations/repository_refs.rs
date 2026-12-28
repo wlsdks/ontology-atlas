@@ -50,14 +50,20 @@ impl Fetches<RepositoryRefs> for Reads {
         let read = input.vault_path.granted().map_err(|_| ());
         let read = read.and_then(|vault| repository_refs(&vault, budget).map_err(|_| ()));
         budget.left()?;
-        Ok(match read {
-            Ok(Some(refs)) => RepositoryRefsRead::Read { refs },
-            Ok(None) => RepositoryRefsRead::Unread {
+        Ok(read.into())
+    }
+}
+
+impl From<Result<Option<ListedRefs>, ()>> for RepositoryRefsRead {
+    fn from(read: Result<Option<ListedRefs>, ()>) -> Self {
+        match read {
+            Ok(Some(refs)) => Self::Read { refs },
+            Ok(None) => Self::Unread {
                 why: UnreadWork::NoHistory,
             },
-            Err(()) => RepositoryRefsRead::Unread {
+            Err(()) => Self::Unread {
                 why: UnreadWork::Unreadable,
             },
-        })
+        }
     }
 }

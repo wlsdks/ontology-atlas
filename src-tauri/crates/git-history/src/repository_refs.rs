@@ -7,9 +7,10 @@ use std::time::Duration;
 
 use atlas_contract::coded_error::coded;
 use atlas_contract::{Budget, Count, Moment, wire};
-use granted_vault::GrantedVault;
 
-use super::repo::{checked_out_ref, find_repo_root, read_head};
+use granted_vault::GrantedSource;
+
+use super::repo::{checked_out_ref, find_repo_root, read_head, repository_of_code};
 use super::runner::{run_git_while, run_git_with_input};
 
 mod named;
@@ -60,6 +61,8 @@ pub(crate) enum HeadPlace {
 pub(crate) struct LocalBranch {
     name: String,
     hash: String,
+    /// The first line of its newest commit's message.
+    subject: String,
     committed_at: Option<Moment>,
     upstream: Option<Upstream>,
     is_current: bool,
@@ -112,6 +115,7 @@ pub(crate) struct RemoteBranch {
     /// Without the remote's.
     name: String,
     hash: String,
+    subject: String,
     committed_at: Option<Moment>,
 }
 
@@ -177,18 +181,37 @@ pub(crate) struct LeftOut {
 /// the names back with it: 500 old branches behind 30,000 commits took 1.1 s.
 pub(crate) const COUNTING_LIMIT: Duration = Duration::from_secs(2);
 
-/// `None` outside a repository.
+/// `granted` is a folder the person opened or connected. `None` outside a repository.
 pub(crate) fn repository_refs(
-    vault: &GrantedVault,
+    granted: &Path,
     budget: &Budget,
 ) -> Result<Option<ListedRefs>, String> {
-    let Some(repo_root) = find_repo_root(vault)? else {
+    find_repo_root(granted)?
+        .map(|repo_root| refs_in(&repo_root, budget))
+        .transpose()
+}
+
+/// [`repository_refs`] of a connected code folder, for a start of work: only of a repository that is the
+/// folder's own, and without a branch no start can take, as one that Git would read as an option.
+pub(crate) fn refs_of_code(
+    folder: &GrantedSource,
+    budget: &Budget,
+) -> Result<Option<ListedRefs>, String> {
+    let Some(repo_root) = repository_of_code(folder)? else {
         return Ok(None);
     };
-    let git = Asked {
-        repo_root: &repo_root,
-        budget,
-    };
+    let mut refs = refs_in(&repo_root, budget)?;
+    refs.branches.retain(|branch| !branch.name.starts_with('-'));
+    for remote in &mut refs.remotes {
+        remote
+            .branches
+            .retain(|branch| !branch.name.starts_with('-'));
+    }
+    Ok(Some(refs))
+}
+
+fn refs_in(repo_root: &Path, budget: &Budget) -> Result<ListedRefs, String> {
+    let git = Asked { repo_root, budget };
     let mut worktrees = worktrees::listed(&git)?;
     let named::Named {
         mut branches,
@@ -204,8 +227,8 @@ pub(crate) fn repository_refs(
         Vec::new()
     };
     let mut submodules = submodules::listed(&git)?;
-    Ok(Some(ListedRefs {
-        head: head_place(&repo_root, &branches)?,
+    Ok(ListedRefs {
+        head: head_place(repo_root, &branches)?,
         left_out: LeftOut {
             branches: cut_to(&mut branches, MOST_NAMED, broken_branches),
             remotes: cut_to(&mut remotes, MOST_BESIDE, 0),
@@ -220,7 +243,7 @@ pub(crate) fn repository_refs(
         stashes,
         worktrees,
         submodules,
-    }))
+    })
 }
 
 fn head_place(repo_root: &Path, branches: &[LocalBranch]) -> Result<HeadPlace, String> {

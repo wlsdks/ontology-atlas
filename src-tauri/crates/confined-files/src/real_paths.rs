@@ -105,6 +105,41 @@ pub fn is_repository_top_of(top: &Path, folder: &Path) -> bool {
             .is_ok_and(|real| real.ancestors().any(|above| is_same_folder(above, top)))
 }
 
+/// Whether the repository Git found for the checkout `top` knows it. The one line of a `.git` file, or
+/// one file and a few links in a `.git` folder, may name any repository on this computer. `own` is the
+/// Git folder of the checkout, `shared` the one all its worktrees share, and `named` the checkout that
+/// `core.worktree` names, as a submodule's does.
+pub fn is_checkout_of(top: &Path, own: &Path, shared: &Path, named: Option<&str>) -> bool {
+    let is_folder = |path: &Path| {
+        std::fs::symlink_metadata(literal_path(path)).is_ok_and(|there| there.is_dir())
+    };
+    // Where these are links, a new branch is written into the repository they lead to.
+    if !["objects", "refs"]
+        .iter()
+        .all(|part| is_folder(&shared.join(part)))
+    {
+        return false;
+    }
+    if is_same_folder(own, shared) {
+        return is_folder(&top.join(".git"))
+            || named.is_some_and(|named| is_same_folder(&shared.join(named), top));
+    }
+    let is_kept_there = own
+        .parent()
+        .is_some_and(|entries| is_same_folder(entries, &shared.join("worktrees")));
+    let entry = own.join("gitdir");
+    let entry = literal_path(&entry);
+    // A pipe there would hold the read for ever.
+    is_kept_there
+        && std::fs::symlink_metadata(&entry).is_ok_and(|there| there.is_file())
+        && std::fs::read_to_string(&entry).is_ok_and(|line| {
+            let checkout = own.join(line.trim_end());
+            checkout
+                .parent()
+                .is_some_and(|checkout| is_same_folder(checkout, top))
+        })
+}
+
 /// Removes `folder` where it is a folder that holds nothing. One that holds anything, and what is no
 /// folder, stays and is an error.
 pub fn remove_empty_folder(folder: &Path) -> io::Result<()> {

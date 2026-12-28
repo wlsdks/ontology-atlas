@@ -9,6 +9,7 @@ use confined_files::{is_same_folder, remove_empty_folder};
 use hardened_git::{GitOutput, GitRunError, PersonsWorktree, add_persons_worktree};
 
 use crate::answers::{Left, SetUp, SetUpEnd};
+use crate::destination::{Destination, Makes};
 use crate::git::{CREATED, Git, listed_folders};
 use crate::last_lines::LastLines;
 use crate::project::{Project, is_something_at};
@@ -21,9 +22,9 @@ const ENDED_WITHIN: Duration = Duration::from_secs(5);
 /// The checkout and the repository's own set-up together.
 pub(crate) const MOST_TIME: Duration = Duration::from_mins(2);
 
-/// What a start of `branch` changes: the repository, and the folder it goes on with alone.
-pub(crate) fn claims(project: &Project, branch: &str) -> [Claim; 2] {
-    let folder = Claim::file(&project.folder_of(branch));
+/// What a start changes: the repository, and the folder it goes on with alone.
+pub(crate) fn claims(project: &Project, destination: &Destination) -> [Claim; 2] {
+    let folder = Claim::file(&destination.folder);
     [Claim::repository(&project.top), folder]
 }
 
@@ -50,7 +51,7 @@ impl Made {
     }
 }
 
-/// Makes `branch` at the project's starting point and its folder. `should_stop` is asked while Git
+/// Makes the folder of `destination`, and its branch where that is new. `should_stop` is asked while Git
 /// and the hook run.
 ///
 /// An app that dies in here, or whose quit does not wait long enough, leaves what is made by then. The
@@ -61,43 +62,33 @@ impl Made {
 pub(crate) fn make(
     turn: Turn,
     project: &Project,
-    branch: &str,
+    destination: &Destination,
     most_time: Duration,
     settings: &Settings,
     should_stop: &dyn Fn() -> bool,
 ) -> Made {
     let git = Git::at(&project.top, (settings.environment)());
-    let folder = project.folder_of(branch);
+    let Destination { branch, folder, .. } = destination;
     let beside = folder.parent().unwrap_or(&project.top).to_path_buf();
     let beside_was_there = is_something_at(&beside);
-    let made = make_branch(&turn, &git, project, branch);
-    if !made.as_ref().is_some_and(GitOutput::success) {
-        // Without an answer the branch may be there, and may be this start's.
-        let is_unsure = made.is_none() && has_branch(&git, branch);
-        let mut said = LastLines::default();
-        said.hear(&made.map_or_else(Vec::new, |made| made.stderr));
-        return Made::NotMade {
-            ended: SetUpEnd::Failed,
-            said: said.lines(),
-            left: Left {
-                folder: None,
-                branch: is_unsure.then(|| branch.to_string()),
-            },
-        };
+    if destination.makes.a_branch()
+        && let Err(not_made) = make_branch(&turn, &git, destination)
+    {
+        return not_made;
     }
     let heard = Arc::new(Mutex::new(LastLines::default()));
     let listener = Arc::clone(&heard);
-    let turn = turn.keeping_only(&Claim::file(&folder));
+    let turn = turn.keeping_only(&Claim::file(folder));
     // It waited for its turn since the place was looked at.
     if !project.place_stands(settings) {
-        take_back(&turn, &git, project, branch);
-        let place = folder.parent().unwrap_or(&folder);
+        take_back(&turn, &git, destination);
+        let place = folder.parent().unwrap_or(folder);
         return Made::NotMade {
             ended: SetUpEnd::Failed,
             said: vec![format!("{} takes no new folder now", place.display())],
             left: Left {
                 folder: None,
-                branch: has_branch(&git, branch).then(|| branch.to_string()),
+                branch: left_branch(&git, destination),
             },
         };
     }
@@ -107,7 +98,7 @@ pub(crate) fn make(
         &turn,
         PersonsWorktree {
             repository: &project.top,
-            folder: &folder,
+            folder,
             branch,
             timeout: most_time,
             stop: should_stop,
@@ -145,7 +136,7 @@ pub(crate) fn make(
         Err(GitRunError::Stopped) => SetUpEnd::Stopped,
         _ => SetUpEnd::Failed,
     };
-    if let Some(folder) = finished_folder(&git, &folder) {
+    if let Some(folder) = finished_folder(&git, folder) {
         let ended_well = ended.as_ref().is_ok_and(GitOutput::success);
         let set_up = (!ended_well).then_some(SetUp { ended: how, said });
         return Made::Ready { folder, set_up };
@@ -155,7 +146,8 @@ pub(crate) fn make(
         Err(error) if said.is_empty() && how == SetUpEnd::Failed => vec![error.to_string()],
         _ => said,
     };
-    take_away(&turn, &git, project, branch, &folder);
+    let _ = remove_empty_folder(folder);
+    take_back(&turn, &git, destination);
     if !beside_was_there {
         let _ = remove_empty_folder(&beside);
     }
@@ -163,28 +155,56 @@ pub(crate) fn make(
         ended: how,
         said,
         left: Left {
-            folder: is_something_at(&folder).then_some(folder),
-            branch: has_branch(&git, branch).then(|| branch.to_string()),
+            folder: is_something_at(folder).then(|| folder.clone()),
+            branch: left_branch(&git, destination),
         },
     }
 }
 
 /// Git refuses the name when any branch has it by now, so the branch is this start's own from here
-/// on. It follows no other, so a push goes nowhere unasked.
-fn make_branch(turn: &Turn, git: &Git, project: &Project, branch: &str) -> Option<GitOutput> {
+/// on. A new one follows no other, so a push goes nowhere unasked; one of a remote follows that.
+fn make_branch(turn: &Turn, git: &Git, destination: &Destination) -> Result<(), Made> {
     const MUST_NOT_EXIST: &str = "";
-    let reason = format!("{CREATED}{}", project.from.name);
-    git.change(
+    let Destination { branch, from, .. } = destination;
+    let reason = format!("{CREATED}{}", from.name);
+    let reference = format!("refs/heads/{branch}");
+    let made = git.change(
         turn,
         &[
             "update-ref",
             "-m",
             &reason,
-            &format!("refs/heads/{branch}"),
-            &project.from.commit,
+            &reference,
+            &from.commit,
             MUST_NOT_EXIST,
         ],
-    )
+    );
+    let is_made = made.as_ref().is_some_and(GitOutput::success);
+    // Without an answer the branch may be there, and may be this start's.
+    let is_unsure = made.is_none() && has_branch(git, branch);
+    let (failed, left) = if !is_made {
+        (made, is_unsure.then(|| branch.clone()))
+    } else if destination.makes == Makes::FollowingBranchAndWorktree {
+        let follows = format!("--set-upstream-to=refs/remotes/{}", from.name);
+        let followed = git.change(turn, &["branch", "--quiet", &follows, "--", branch]);
+        if followed.as_ref().is_some_and(GitOutput::success) {
+            return Ok(());
+        }
+        take_back(turn, git, destination);
+        (followed, left_branch(git, destination))
+    } else {
+        return Ok(());
+    };
+    let mut said = LastLines::default();
+    said.hear(&failed.map_or_else(Vec::new, |failed| failed.stderr));
+    Err(Made::NotMade {
+        ended: SetUpEnd::Failed,
+        said: said.lines(),
+        left: Left {
+            folder: None,
+            branch: left,
+        },
+    })
 }
 
 /// Git lists the folder and has written its files. Its exit code says neither: a hook gives its own.
@@ -194,27 +214,41 @@ fn finished_folder(git: &Git, folder: &Path) -> Option<PathBuf> {
     Some(finished.next()?.path)
 }
 
-/// What Git left behind itself: its folder where that is empty, and the branch where it still stands
-/// at its first commit and no worktree has it. Nothing here removes a file.
-fn take_away(turn: &Turn, git: &Git, project: &Project, branch: &str, folder: &Path) {
-    let _ = remove_empty_folder(folder);
-    take_back(turn, git, project, branch);
+/// The branch this start made, where it still stands at its first commit and no worktree has it.
+fn take_back(turn: &Turn, git: &Git, destination: &Destination) {
+    let Destination { branch, from, .. } = destination;
+    if !destination.makes.a_branch() {
+        return;
+    }
+    let is_in_use = listed_folders(git).is_none_or(|listed| {
+        let mut listed = listed.iter();
+        listed.any(|one| one.branch.as_ref() == Some(branch))
+    });
+    if is_in_use {
+        return;
+    }
+    let reference = format!("refs/heads/{branch}");
+    let taken = git.change(turn, &["update-ref", "-d", &reference, &from.commit]);
+    if destination.makes == Makes::FollowingBranchAndWorktree
+        && taken.is_some_and(|taken| taken.success())
+    {
+        let by_default = git.line(&["config", "--get", "branch.autoSetupRebase"]);
+        let sets_rebase = by_default.is_some_and(|when| when == "always" || when == "remote");
+        // The person may have kept other settings for a branch of this name.
+        for own in ["remote", "merge"]
+            .into_iter()
+            .chain(sets_rebase.then_some("rebase"))
+        {
+            let setting = format!("branch.{branch}.{own}");
+            git.change(turn, &["config", "--local", "--unset-all", &setting]);
+        }
+    }
 }
 
-/// The branch alone, where nothing holds it.
-fn take_back(turn: &Turn, git: &Git, project: &Project, branch: &str) {
-    let is_in_use = listed_folders(git).is_none_or(|listed| {
-        listed
-            .iter()
-            .any(|one| one.branch.as_deref() == Some(branch))
-    });
-    if !is_in_use {
-        let reference = format!("refs/heads/{branch}");
-        git.change(
-            turn,
-            &["update-ref", "-d", &reference, &project.from.commit],
-        );
-    }
+/// The branch this start made and could not take back.
+fn left_branch(git: &Git, destination: &Destination) -> Option<String> {
+    let branch = &destination.branch;
+    (destination.makes.a_branch() && has_branch(git, branch)).then(|| branch.clone())
 }
 
 /// Any answer but a plain "no such branch" leaves it open, and what may be there is named.
