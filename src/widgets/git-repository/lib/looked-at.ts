@@ -7,6 +7,9 @@ export type LookedAt =
   | { kind: "commits"; name: string; start: string | null; branch: LocalBranch | null; worktree: ListedWorktree | null; upstream: { name: string; hash: string } | null }
   | { kind: "stash"; stash: Stash };
 
+/** A worktree's folder by its own name. */
+export const folderNameOf = (path: string): string => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+
 /** The remote's branch that a name such as `origin/feat/x` means. A remote's own name may hold a slash. */
 function remoteBranch(refs: ListedRefs, name: string) {
   for (const remote of refs.remotes) {

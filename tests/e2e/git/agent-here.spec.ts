@@ -146,7 +146,7 @@ test("a session in another folder marks that folder's branch, and never says tha
   await expect(sideRow(page, "branch:docs/held")).toContainText("Waiting for you");
   await expect(agents).toHaveCount(1);
   await sideRow(page, "branch:docs/held").click();
-  await expect(page.getByTestId("git-place-note")).toHaveText("An agent is waiting for you in the folder held");
+  await expect(page.getByTestId("git-place-agent")).toHaveText("An agent is waiting for you");
   await answerWith(page, { readSerial: 2, openWorktreeId: "main", sessions: [{ state: "working", worktreeId: "main" }] });
   await expect(line(page)).toHaveText("Claude Code is working here");
   await expect(sideRow(page, "branch:fix/walk-seams")).toContainText("Working");

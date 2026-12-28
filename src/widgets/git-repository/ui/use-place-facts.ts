@@ -4,14 +4,14 @@ import type { ListedRefs, RefFork, Stash } from "@/shared/contract/git-history";
 
 import type { AgentState } from "../lib/agents-on-branches";
 import { dayApart } from "../lib/day-apart";
-import type { LookedAt } from "../lib/looked-at";
+import { folderNameOf, type LookedAt } from "../lib/looked-at";
 
 /** Another worktree's folder that has the branch checked out, by its own name. */
 export function heldIn(refs: ListedRefs, looked: LookedAt | null): string | null {
   if (looked?.kind !== "commits") return null;
   const path = looked.branch?.openIn ?? (looked.worktree?.isThis === false ? looked.worktree.path : null);
   if (path === null) return null;
-  return refs.worktrees.find((worktree) => worktree.path === path)?.folderName ?? path.split(/[\\/]/).pop() ?? path;
+  return refs.worktrees.find((worktree) => worktree.path === path)?.folderName ?? folderNameOf(path);
 }
 
 /** What the head over the list says of a branch, a tag or a worktree under its name: how far it is from the default branch, and where it is open. */
@@ -26,12 +26,12 @@ export function useCommitsFacts() {
     if (count > 0 && fork.hash === null) return t("apart", { count, branch });
     return count > 0 && files !== null ? t("notHeldFiles", { count, files, branch }) : t("notHeld", { count, branch });
   };
-  const noteOf = (refs: ListedRefs | null, looked: LookedAt | null, agent: AgentState | null): string | null => {
+  const noteOf = (refs: ListedRefs | null, looked: LookedAt | null): string | null => {
     const folder = refs === null ? null : heldIn(refs, looked);
-    if (folder === null) return null;
-    return t(agent === "working" ? "agentWorks" : agent === "waiting" ? "agentWaits" : "openIn", { folder });
+    return folder === null ? null : t("openIn", { folder });
   };
-  return { factsOf, noteOf };
+  const agentOf = (agent: AgentState | null): string | null => (agent === "working" ? t("agentWorks") : agent === "waiting" ? t("agentWaits") : null);
+  return { factsOf, noteOf, agentOf };
 }
 
 /** When a stash was made, and on which branch. */

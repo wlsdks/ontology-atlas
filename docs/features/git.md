@@ -118,8 +118,8 @@ itself runs the person's driver once. The rules are in
   how many of its commits the default branch does not have (the one `origin/HEAD`
   names, else `main` or `master`); the names come first and keep their place when
   the numbers do. `5↓` after a name counts what the branch it follows has over it, as
-  of the last fetch. A branch open in another folder has a folder's mark in place
-  of the tick. On no branch, the commit that is checked out stands ticked over them.
+  of the last fetch. The hover text of a branch open in another folder names it.
+  On no branch, the commit that is checked out stands ticked over them.
 - **Agents.** A branch says when a Claude Code session Atlas can see works, waits for
   the person or is open in the folder that has the branch, of several the most
   pressing, and so does the folded folder over it. A branch that says nothing may

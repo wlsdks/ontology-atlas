@@ -517,12 +517,12 @@
   },
   "place": {
     "notHeld": "{count, plural, one {# commit} other {# commits}} not in {branch}",
-    "openIn": "Open in the folder {folder}",
+    "openIn": "Open in the worktree {folder}, so you can't switch to it here",
     "stashedAt": "{when}, from {branch}",
     "notHeldFiles": "{count, plural, one {# commit} other {# commits}}, {files, plural, one {# file} other {# files}} not in {branch}",
     "apart": "{count, plural, one {# commit} other {# commits}} with no link to {branch}",
-    "agentWorks": "An agent is working in the folder {folder}",
-    "agentWaits": "An agent is waiting for you in the folder {folder}",
+    "agentWorks": "An agent is working",
+    "agentWaits": "An agent is waiting for you",
     "alone": "On one commit, not on a branch",
     "aloneNote": "Commits made here need a branch to be kept."
   }

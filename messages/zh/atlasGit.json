@@ -517,12 +517,12 @@
   },
   "place": {
     "notHeld": "{count, number} 个提交不在 {branch} 中",
-    "openIn": "已在文件夹 {folder} 中打开",
+    "openIn": "已在工作树 {folder} 中打开，无法在这里切换",
     "stashedAt": "{when}，来自 {branch}",
     "notHeldFiles": "{count, number} 个提交、{files, number} 个文件不在 {branch} 中",
     "apart": "{count, number} 个提交与 {branch} 没有关联",
-    "agentWorks": "智能体正在文件夹 {folder} 中工作",
-    "agentWaits": "智能体在文件夹 {folder} 中等你回应",
+    "agentWorks": "智能体正在工作",
+    "agentWaits": "智能体在等你回应",
     "alone": "当前在一个提交上，不在分支上",
     "aloneNote": "要保留在这里创建的提交，需要一个分支。"
   }

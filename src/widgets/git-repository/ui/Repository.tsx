@@ -15,7 +15,7 @@ import { ChangesView } from "./ChangesView";
 import { CommitsView } from "./CommitsView";
 import { PlaceHead } from "./PlaceHead";
 import { StashView } from "./StashView";
-import { useCommitsFacts, useStashFacts } from "./use-place-facts";
+import { heldIn, useCommitsFacts, useStashFacts } from "./use-place-facts";
 
 export interface RepositoryHandle {
   /** Reads the files and the bar and shows both at once. `isAfterAct`: the bar did an act. */
@@ -75,7 +75,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
   };
 
   const looked = refs === null ? null : lookedAt(refs, place);
-  const { factsOf, noteOf } = useCommitsFacts();
+  const { factsOf, noteOf, agentOf } = useCommitsFacts();
   const stashFacts = useStashFacts();
   const id = placeId(place);
   const isHere = place.kind === "history";
@@ -116,7 +116,9 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
     if (alone !== null) return <PlaceHead kind="history" name={alone} facts={t("place.alone")} note={t("place.aloneNote")} />;
     if (isHere) return null;
     const name = commits?.worktree?.folderName ?? commits?.name ?? ("name" in place ? place.name : "");
-    return <PlaceHead kind={place.kind} name={name} facts={factsOf(commits, fork.read?.fork ?? null)} note={noteOf(refs, commits, (commits?.branch && agents.get(commits.branch.name)) ?? null)} />;
+    const isElsewhere = commits !== null && refs !== null && heldIn(refs, commits) !== null;
+    const state = (commits?.branch && agents.get(commits.branch.name)) ?? null;
+    return <PlaceHead kind={place.kind} name={name} facts={factsOf(commits, fork.read?.fork ?? null)} agent={isElsewhere ? { state, words: agentOf(state) } : undefined} note={noteOf(refs, commits)} />;
   };
   return (
     <CommitsView

@@ -86,9 +86,9 @@ test("a branch another folder has open, a tag, a stash, a worktree and a submodu
   await open(page);
   await sideRow(page, "branches/docs").click();
   await sideRow(page, "branch:docs/held").click();
-  await expect(head(page)).toContainText("Open in the folder held");
+  await expect(head(page)).toContainText("Open in the worktree held, so you can't switch to it here");
   await expect(head(page)).toContainText("3 commits with no link to main");
-  await expect(sideRow(page, "branch:docs/held").locator("[data-side-elsewhere]")).toBeVisible();
+  await expect(sideRow(page, "branch:docs/held").locator("[title]"), "the hover text names the worktree").toHaveAttribute("title", /^docs\/held\nOpen in the worktree held/);
 
   await sideRow(page, "branches").click();
   await sideRow(page, "tags").click();

@@ -517,12 +517,12 @@
   },
   "place": {
     "notHeld": "{branch}에 없는 커밋 {count, number}개",
-    "openIn": "{folder} 폴더에 열려 있어요",
+    "openIn": "Worktree {folder}에 열려 있어서 여기서 Switch할 수 없어요",
     "stashedAt": "{when}, {branch}에서",
     "notHeldFiles": "{branch}에 없는 커밋 {count, number}개, 파일 {files, number}개",
     "apart": "{branch}과(와) 이어지지 않는 커밋 {count, number}개",
-    "agentWorks": "{folder} 폴더에서 에이전트가 작업 중이에요",
-    "agentWaits": "{folder} 폴더에서 에이전트가 답을 기다려요",
+    "agentWorks": "에이전트가 작업 중이에요",
+    "agentWaits": "에이전트가 답을 기다려요",
     "alone": "브랜치가 아니라 커밋 하나에 있어요",
     "aloneNote": "여기서 만든 커밋을 남기려면 브랜치가 필요해요."
   }

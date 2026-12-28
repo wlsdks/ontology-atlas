@@ -517,12 +517,12 @@
   },
   "place": {
     "notHeld": "{branch}にないコミット{count, number}件",
-    "openIn": "{folder}フォルダで開いています",
+    "openIn": "ワークツリー{folder}で開いているため、ここでは切り替えられません",
     "stashedAt": "{when}、{branch} から",
     "notHeldFiles": "{branch}にないコミット{count, number}件、ファイル{files, number}件",
     "apart": "{branch}とつながらないコミット{count, number}件",
-    "agentWorks": "{folder}フォルダでエージェントが作業中です",
-    "agentWaits": "{folder}フォルダでエージェントが返答を待っています",
+    "agentWorks": "エージェントが作業中です",
+    "agentWaits": "エージェントが返答を待っています",
     "alone": "ブランチではなく1つのコミット上にあります",
     "aloneNote": "ここで作ったコミットを残すにはブランチが必要です。"
   }

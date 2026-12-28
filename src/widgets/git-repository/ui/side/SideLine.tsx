@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight, Folder } from "lucide-react";
+import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { useTranslations } from "use-intl";
 
 import type { PastDefault } from "@/shared/contract/git-history";
@@ -8,6 +8,7 @@ import { RowButton } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import { mostPressing, type AgentState } from "../../lib/agents-on-branches";
+import { folderNameOf } from "../../lib/looked-at";
 import { behindOf, type SideLevel, type SideRow } from "../../lib/side-rows";
 import { CutName } from "../CutName";
 import { ListLine } from "../ListLine";
@@ -78,6 +79,8 @@ export function SideLine({ row, index, top, height, isOpen, reading, past, agent
     }
   };
   const name = nameOf();
+  const wholeName = row.kind === "name" ? row.title : name;
+  const title = branch !== null && branch.openIn !== null ? `${wholeName}\n${t("place.openIn", { folder: folderNameOf(branch.openIn) })}` : wholeName;
 
   const Chevron = isFolding && row.isOpen ? ChevronDown : ChevronRight;
   const markOf = (): ReactNode => {
@@ -86,8 +89,7 @@ export function SideLine({ row, index, top, height, isOpen, reading, past, agent
       return <Glyph size={ICON_SIZE.md} />;
     }
     if (row.kind === "folder") return <Chevron size={ICON_SIZE.sm} />;
-    if (isCurrent) return <Check size={ICON_SIZE.md} />;
-    return branch !== null && branch.openIn !== null ? <Folder size={ICON_SIZE.sm} data-side-elsewhere="" /> : null;
+    return isCurrent ? <Check size={ICON_SIZE.md} /> : null;
   };
 
   const behind = behindOf(branch);
@@ -119,7 +121,7 @@ export function SideLine({ row, index, top, height, isOpen, reading, past, agent
     <>
       <span aria-hidden className={cn("flex shrink-0 justify-end", MARK_SEAT[level], isCurrent || isOpen ? INK.strong : INK.quiet)}>{markOf()}</span>
       <span className="flex min-w-0 flex-1 items-center">
-        <CutName name={name} title={row.kind === "name" ? row.title : name} wholeUpTo={WHOLE_UP_TO} keepEnd={KEPT_END} className={cn(row.kind === "head" && "font-mono text-label")} />
+        <CutName name={name} title={title} wholeUpTo={WHOLE_UP_TO} keepEnd={KEPT_END} className={cn(row.kind === "head" && "font-mono text-label")} />
         {row.kind === "section" ? <Chevron aria-hidden size={ICON_SIZE.sm} className={cn("ml-1.5 shrink-0", INK.quiet)} /> : null}
         {row.kind === "head" ? <span className={cn(BESIDE, "pl-2", INK.quiet)}>{t("bar.noBranch")}</span> : null}
         {behind > 0 ? (
