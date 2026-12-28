@@ -4,11 +4,13 @@
 
 use std::collections::BTreeSet;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, SystemTime};
 
 use super::classify::first_nonempty_line;
+use super::held_files::{folders_of, path_of, readable};
 use super::runner::{file_names, run_git, run_git_on_index};
 use atlas_contract::coded_error::coded;
 
@@ -21,6 +23,46 @@ use atlas_contract::coded_error::coded;
 /// it stores nothing, so no file that only the repository filters stops it.
 pub fn unseen_edits(repo_root: &Path, pathspec: &str) -> Result<Vec<Vec<u8>>, String> {
     unseen_among(repo_root, pathspec, &marked_names(repo_root, pathspec)?)
+}
+
+/// Where the texts of the [`unseen_edits`] lie that Git would take away by putting the committed files
+/// back. A folder in a file's place ends in `/`. Left out are one that is gone, and another repository,
+/// which Git leaves alone.
+pub fn unseen_texts(top: &Path) -> Result<Vec<Vec<u8>>, String> {
+    let mut texts = BTreeSet::new();
+    let mut folders = Vec::new();
+    for name in unseen_edits(top, ".")? {
+        match fs::symlink_metadata(top.join(path_of(&name))) {
+            Ok(stands) if stands.is_dir() => folders.push(name),
+            Ok(_) => {
+                texts.insert(name);
+            }
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            // A file stands where one of its folders was.
+            Err(error) if error.kind() == ErrorKind::NotADirectory => {
+                let is_file = |above: &&[u8]| {
+                    fs::symlink_metadata(top.join(path_of(above))).is_ok_and(|it| !it.is_dir())
+                };
+                texts.extend(folders_of(&name).find(is_file).map(<[u8]>::to_vec));
+            }
+            Err(error) => {
+                let name = readable(&name);
+                return Err(coded("git-command-failed", format!("{name}: {error}")));
+            }
+        }
+    }
+    if !folders.is_empty() {
+        // `<mode> <id> <stage>`, a tab, and the name.
+        let held = file_names(top, &["ls-files", "-s", "-z"])?;
+        let repositories: BTreeSet<_> = held
+            .iter()
+            .filter(|entry| entry.starts_with(b"160000 "))
+            .filter_map(|entry| entry.splitn(2, |byte| *byte == b'\t').nth(1))
+            .collect();
+        folders.retain(|name| !repositories.contains(&name[..]));
+        texts.extend(folders.iter().map(|name| [name, &b"/"[..]].concat()));
+    }
+    Ok(texts.into_iter().collect())
 }
 
 /// Each name of the index below `pathspec`, behind the letter Git marks it with and a space.

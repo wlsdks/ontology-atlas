@@ -205,17 +205,23 @@ export interface GitDiffResult {
 }
 
 /** Rust `GitPullResult`. */
-export type GitPullResult =
+export type GitPullResult = GitPullEnded & {
+  /**
+   * Texts of the person's that are not at their place `name` but in `heldBy`, a file in Git's folder,
+   * whichever way this pull ended. Every pull names them until somebody takes them away. `name` is empty
+   * where the list of names was lost.
+   */
+  kept?: { name: string; heldBy: string }[];
+  /** The commit of a stash that is on the list since this pull: Git set edits aside, and they are not all back. */
+  stash?: string;
+};
+
+type GitPullEnded =
   | {
       ok: true;
       upstream: string;
       /** Files the pull changed in the whole repository; null when that could not be counted. */
       changedFiles: number | null;
-      /**
-       * Texts of the person's that are not at their place `name` but in `heldBy`, a file in Git's folder.
-       * Every pull names them until somebody takes them away.
-       */
-      kept?: { name: string; heldBy: string }[];
     }
   | {
       /**
@@ -225,9 +231,12 @@ export type GitPullResult =
       ok: false;
       inWay: string[];
       changed?: undefined;
+      failed?: undefined;
     }
   /** Nothing was merged over `changed`, files with changes in no commit. All of them, from the same top. */
-  | { ok: false; inWay?: undefined; changed: string[] };
+  | { ok: false; inWay?: undefined; changed: string[]; failed?: undefined }
+  /** The error it failed with, given this way only where `kept` or `stash` has something to tell. */
+  | { ok: false; inWay?: undefined; changed?: undefined; failed: string };
 
 /** Rust `GitInitResult`. */
 export interface GitInitResult {

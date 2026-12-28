@@ -204,10 +204,9 @@ fn a_pull_says_how_many_files_it_changed() {
     push_from_another_computer(&scratch, "new.md", "new");
     scratch.commit("mine.md", "mine");
 
-    let changed = || match git_pull(scratch.vault()).expect("the pull merges") {
-        GitPullResult::Pulled { changed_files, .. } => changed_files,
-        GitPullResult::InWay { in_way: files, .. }
-        | GitPullResult::Changed { changed: files, .. } => panic!("in the way: {files:?}"),
+    let changed = || match git_pull(scratch.vault()).expect("the pull merges").ended {
+        PullEnded::Pulled { changed_files, .. } => changed_files,
+        other => panic!("{other:?}"),
     };
     assert_eq!(changed(), Some(1), "the other side's file, not mine");
     assert_eq!(changed(), Some(0), "nothing left to bring");
