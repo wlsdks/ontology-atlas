@@ -5,8 +5,8 @@ use granted_vault::AskedVault;
 
 use crate::act_failure::BranchActFailure;
 use crate::here::{HereAsShown, LONGEST_HASH, LONGEST_NAME};
-use crate::switching::{BranchSwitched, ChangesGo};
 use crate::refusal::BranchActOffer;
+use crate::switching::{BranchSwitched, ChangesGo};
 
 /// `crate::switching` performs it.
 pub(crate) struct BranchCreate;
