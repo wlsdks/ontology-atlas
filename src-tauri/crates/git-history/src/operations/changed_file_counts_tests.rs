@@ -11,7 +11,8 @@ fn asked(folder: &std::path::Path) -> serde_json::Value {
         "vaultPath": folder, "commits": ["a".repeat(40)],
     }))
     .unwrap();
-    let answer = Fetches::<ChangedFileCounts>::fetch(&Reads, input, &Budget::of(Duration::from_secs(30)));
+    let answer =
+        Fetches::<ChangedFileCounts>::fetch(&Reads, input, &Budget::of(Duration::from_secs(30)));
     serde_json::to_value(answer.unwrap()).unwrap()
 }
 

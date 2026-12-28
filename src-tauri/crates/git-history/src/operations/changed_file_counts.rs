@@ -55,9 +55,8 @@ impl Fetches<ChangedFileCounts> for Reads {
         let commits: Vec<&str> = input.commits.as_slice().iter().map(Text::as_str).collect();
         let limit = budget.left()?;
         let read = input.vault_path.granted().map_err(|_| ());
-        let read = read.and_then(|vault| {
-            changed_file_counts(&vault, &commits, limit).map_err(|_| ())
-        });
+        let read =
+            read.and_then(|vault| changed_file_counts(&vault, &commits, limit).map_err(|_| ()));
         budget.left()?;
         Ok(match read {
             Ok(Some(files)) => ChangedFileCountsRead::Read { files },
