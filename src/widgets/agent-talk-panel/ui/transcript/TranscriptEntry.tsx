@@ -339,7 +339,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
             <span
               data-testid="talk-tool-target"
               data-tool-target={fallbackTarget.kind}
-              className={CHAT_TOOL_TARGET_CLASS}
+              className={fallbackTarget.kind === 'path' ? CHAT_STEP_CODE_CLASS : CHAT_TOOL_TARGET_CLASS}
             >
               {`${fallbackTarget.frame ? `${fallbackTarget.frame}: ` : ''}${fallbackTarget.value}`}
             </span>

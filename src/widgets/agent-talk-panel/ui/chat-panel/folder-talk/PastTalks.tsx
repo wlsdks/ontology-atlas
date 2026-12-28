@@ -1,5 +1,6 @@
 import { titleWithoutRequest } from '@/shared/lib/agent-request/request-line';
 import { REST_LABEL_CLASS } from '@/shared/ui/agent-dock/first-words';
+import { ASK_ROWS_CLASS } from '@/shared/ui/agent-dock/ask-row';
 import { controlClass } from '@/shared/ui/control-class';
 
 import type { HistoryRow } from '../../../model/mapping-run-history';
@@ -22,7 +23,7 @@ export function PastTalks({ t, rows, marks, onPick, onPickRun }: {
   return (
     <div data-testid="talk-rest-past" className="flex flex-col">
       <p className={REST_LABEL_CLASS}>{t('history')}</p>
-      <ul className="flex flex-col divide-y divide-[color:var(--color-border-soft)]">
+      <ul className={ASK_ROWS_CLASS}>
         {rows.slice(0, SHOWN).map((row) => {
           const isRun = row.kind === 'run';
           const time = timeOf(isRun ? row.updatedAt : row.session.updatedAt);

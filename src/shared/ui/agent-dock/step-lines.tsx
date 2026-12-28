@@ -6,7 +6,8 @@ import type { ChangedLine } from '../changed-lines/changed-lines';
 import { linesBetween } from '../changed-lines/lines-between';
 
 /** Drawn at once inside a conversation; the file itself is a press away. */
-const MOST_LINES = 200;
+/** More lines than this are not drawn here. */
+export const MOST_LINES = 200;
 
 /** A step's own text on the ground of its body. */
 const STEP_LINES_CLASS = 'px-3 pb-2.5 font-mono text-code leading-code [font-variant-ligatures:none]';
@@ -59,12 +60,12 @@ function withMarks(lines: readonly ChangedLine[]): ChangedLine[] {
 }
 
 /** What a change took out and put in, the new lines in the brighter ink; only the words that differ carry colour. */
-export function StepChange({ before, after, labels, more }: {
+export function StepChange({ before, after, labels, more = () => null }: {
   before: string | null;
   after: string;
   labels: { added: string; removed: string };
   /** Says how many lines are left out. */
-  more: (count: number) => string;
+  more?: (count: number) => ReactNode;
 }) {
   const lines = useMemo(() => withMarks(linesBetween({ before, after })), [before, after]);
   const left = lines.length - MOST_LINES;

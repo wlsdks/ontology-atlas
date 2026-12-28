@@ -49,10 +49,12 @@ const HeadWordsContext = createContext<HTMLElement | null>(null);
 /** Where the head over this conversation takes its actions: null until it is drawn, undefined under no head. */
 export const useHeadSlot = () => useContext(HeadSlotContext);
 
-/** Says in the head how the talk stands, and for how long. */
-export function HeadWords({ words, time }: { words: string; time: string | null }) {
-  const slot = useContext(HeadWordsContext);
-  return slot === null ? null : createPortal(
+/** Where the head's words go, for `HeadWords`; null while there is no such place. */
+export const useHeadWordsSlot = () => useContext(HeadWordsContext);
+
+/** Says in the head how the talk stands, and for how long. A panel is kept outside its head's tree, so the place is handed in. */
+export function HeadWords({ slot, words, time }: { slot: HTMLElement; words: string; time: string | null }) {
+  return createPortal(
     <>
       <span data-testid="talk-head-words" className="min-w-0 truncate text-body-lg font-[var(--font-weight-emphasis)] leading-body-lg text-[color:var(--color-text-primary)]">{words}</span>
       {time === null ? null : <span className="ml-1.5 shrink-0 text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{time}</span>}

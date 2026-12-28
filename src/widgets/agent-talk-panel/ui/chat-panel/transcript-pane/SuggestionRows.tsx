@@ -119,7 +119,7 @@ export function SuggestionRows({
           data-testid="talk-next-steps-done"
           className={cn(
             controlClass({ shape: 'link', size: 'md', tone: 'default', hoverInk: 'strong' }),
-            'motion-stagger-fade self-start px-2',
+            'motion-stagger-fade px-2', isUnderAnswer ? 'h-8' : 'self-start',
           )}
           style={{ '--motion-stagger-index': choices.length * 2 } as CSSProperties}
           onFocus={() => setActiveIndex(choices.length)}

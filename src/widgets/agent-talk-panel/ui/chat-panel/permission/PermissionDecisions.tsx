@@ -65,7 +65,7 @@ export function PermissionDecisions({
   return (
     <div
       data-testid="talk-permission-decisions"
-      className={cn('grid shrink-0 gap-2', (taskBound || offer) && 'border-t border-[color:var(--color-divider)] pt-3')}
+      className={cn('grid shrink-0 gap-2', taskBound && 'border-t border-[color:var(--color-divider)] pt-3')}
     >
       {taskBound && meaningAuthority !== 'unknown' ? (
         <p data-testid="task-review-authority-meaning" className="flex items-center justify-between gap-2 text-label leading-label">

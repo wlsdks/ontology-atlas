@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslations } from 'use-intl';
 
 import { RowDisclosure } from '@/shared/ui';
-import { CHAT_TOOL_TARGET_CLASS, ChatToolFold } from '@/shared/ui/agent-dock/chat-tool-row';
+import { CHAT_STEP_CODE_CLASS, ChatToolFold } from '@/shared/ui/agent-dock/chat-tool-row';
 
 import type { FileStep } from '../file-step';
 import type { TranscriptToolRow } from '../group-events';
@@ -74,7 +74,7 @@ export function ReadsFold({ stretch, renderRow, keepPlace }: {
             onOpenChange={setOpened}
             label={t(`reads.${words}`, { count: paths.length })}
             target={
-              <span className={CHAT_TOOL_TARGET_CLASS} title={paths.join('\n')}>
+              <span className={CHAT_STEP_CODE_CLASS} title={paths.join('\n')}>
                 {rest > 0 ? t('reads.andMore', { path: paths[0] ?? '', count: rest }) : paths[0]}
               </span>
             }

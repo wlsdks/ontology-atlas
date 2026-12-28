@@ -76,7 +76,7 @@
     "toolTitle": "It wants to use a tool",
     "toolBody": "Nothing happens until you allow it. The tool can reach outside this folder: read below what it was given.",
     "commandTitle": "It wants to run a command",
-    "commandBody": "Nothing runs until you allow it. A command can reach outside this folder: read it below.",
+    "commandBody": "It can reach outside this folder. Nothing runs until you allow it.",
     "commandGoesOn": "The command goes on below. Scroll down to read all of it.",
     "changeGoesOn": "The change goes on below. Scroll down to read all of it.",
     "requestGoesOn": "The request goes on below. Scroll down to read all of it.",

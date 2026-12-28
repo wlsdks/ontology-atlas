@@ -93,6 +93,18 @@ For one question that has several answers and that a person settles. Used by Org
 | Rows | The quotes, oldest first, in the column of the answer they give, with the answer's own words marked. |
 | No room | Five answers, or a column under 200 px, stand as rows instead. |
 
+### A request and its work
+
+For a talk with an agent, where the work matters more than the talk. Used by the chat panel (`TranscriptRows.tsx`) and the talk of a task in Work (`TalkGroupRows.tsx`); the parts are in `src/shared/ui/agent-dock/`.
+
+| Part | Rule |
+|---|---|
+| Body | The request and the steps it set off, one `--radius-card` body as wide as the talk. The request is its head on `--color-frame`, the steps lie on `--color-canvas`. No bubble, and no side for each speaker. |
+| Step | 36px: the verb in a 44px column in tertiary ink, what it touched in mono, figures and the chevron at the right. How it ended is written only where it did not simply end. |
+| Opened step | Its lines under its row on the same ground, mono. Added lines take primary ink with the new words on `--color-success-a20`, removed ones tertiary. No bands of colour. |
+| Answer | Free under the body in primary ink, its text on the edge of the body's text, its code as wide as the body. |
+| Next steps | Small outlined buttons under an answer; the rows of one body at rest. |
+
 ## Surfaces and hierarchy
 
 - **Order.** Primary task, then graph evidence (counts, relations, warnings, health, query readiness), then the next graph action. A large explanatory panel is never the first read; prefer compact handoff strips naming a destination and why. Retired structures (Browse/Write/Query cards, tree/ego hub, ERD Builder rails, query cockpit) are not revived.

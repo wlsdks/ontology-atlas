@@ -213,6 +213,7 @@ export function AgentTalkPanelBody({
   onTurnToolActivityChange,
   onSessionTold,
   headSlot,
+  headWordsSlot,
   folderTalk = null,
   onTerminalToolObservation,
   onMapIntent,
@@ -1083,8 +1084,9 @@ export function AgentTalkPanelBody({
       aria-label={t('ariaLabel', { runtime: runtimeLabel })}
     >
       {headSlot && footSays === null ? createPortal(chatActions(), headSlot) : null}
-      {stands === null ? null : (
+      {stands === null || !headWordsSlot ? null : (
         <HeadWords
+          slot={headWordsSlot}
           words={t(`stands.${stands}`)}
           time={busy ? turnElapsedLabel : tail.kind === 'took' ? t('stands.took', { elapsed: tail.elapsed }) : null}
         />
@@ -1200,7 +1202,7 @@ export function AgentTalkPanelBody({
           }}
         />
         </StepReader>
-        {tailMounted ? (
+        {tailMounted && pending === null ? (
           <TurnTail state={tail.kind} live={tail.kind === 'live' ? tail.heading ?? t('work.thinking') : null}>
             {tail.kind === 'stopped' ? (
               <p data-testid="talk-turn-stopped" role="status" className={cn(TRANSCRIPT_STOP_CLASS, 'mr-1.5 min-w-0')}>

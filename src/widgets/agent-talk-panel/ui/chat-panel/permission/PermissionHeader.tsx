@@ -2,6 +2,7 @@ import type { Ref } from 'react';
 import { Eye, GitCompareArrows } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import type { permissionLocality } from '@/features/agent-talk';
 import { useRelationVocabulary, type OntologyChangeSet } from '@/entities/knowledge-graph';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -17,6 +18,8 @@ export function PermissionHeader({
   titleRef,
   titleText,
   bodyText,
+  isBodyQuiet,
+  locality,
   taskBound,
   ontologyWrite,
   changeSet,
@@ -29,6 +32,10 @@ export function PermissionHeader({
   titleRef: Ref<HTMLParagraphElement>;
   titleText: string;
   bodyText: string;
+  /** Read out and not shown. */
+  isBodyQuiet: boolean;
+  /** The warning dot stands only where the request can reach outside the project. */
+  locality: ReturnType<typeof permissionLocality>;
   taskBound: boolean;
   ontologyWrite: boolean;
   changeSet: OntologyChangeSet | null;
@@ -45,8 +52,8 @@ export function PermissionHeader({
     <GitCompareArrows size={ICON_SIZE.md} aria-hidden className="text-[color:var(--color-indigo-accent)]" />
   ) : taskBound ? (
     <Eye size={ICON_SIZE.md} aria-hidden className="text-[color:var(--color-text-tertiary)]" />
-  ) : (
-    <span aria-hidden className="size-2 rounded-full bg-[color:var(--color-status-warning)]" />
+  ) : locality !== 'elsewhere' ? null : (
+    <span aria-hidden data-testid="talk-permission-outside" className="size-2 rounded-full bg-[color:var(--color-status-warning)]" />
   );
   return (
     <header className="grid shrink-0 gap-2">
@@ -99,7 +106,7 @@ export function PermissionHeader({
       ) : null}
       <p
         id="talk-permission-body"
-        className={taskBound && !executionBlocked
+        className={isBodyQuiet || (taskBound && !executionBlocked)
           ? 'sr-only'
           : 'wrap-anywhere text-label leading-label text-[color:var(--color-text-secondary)]'}
       >

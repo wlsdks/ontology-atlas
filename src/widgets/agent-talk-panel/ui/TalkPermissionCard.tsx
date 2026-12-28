@@ -30,6 +30,11 @@ import { TaskReview } from './chat-panel/permission/task-review/TaskReview';
 import { useTaskReviewState } from './chat-panel/permission/task-review/use-task-review-state';
 import { usePermissionAnswer } from './chat-panel/permission/use-permission-answer';
 
+/** A path as it stands in the open folder; whole where a step up in it could lead out. */
+function withinFolder(path: string, folder: string | null): string {
+  return folder !== null && path.startsWith(`${folder}/`) && !path.split('/').includes('..') ? path.slice(folder.length + 1) : path;
+}
+
 export function TalkPermissionCard({
   pending,
   changeSet: providedChangeSet,
@@ -171,7 +176,10 @@ export function TalkPermissionCard({
             <PermissionHeader
               titleRef={titleRef}
               titleText={titleText}
+              locality={locality}
               bodyText={bodyText}
+              // The path and the two answers say all there is to say of a change inside this folder.
+              isBodyQuiet={intent === 'edit' && locality === 'inside-folder' && plan === null}
               taskBound={taskBound}
               ontologyWrite={ontologyWrite}
               changeSet={changeSet}
@@ -228,8 +236,8 @@ export function TalkPermissionCard({
                 <p
                   data-testid="talk-permission-intent"
                   data-intent={intent}
-                  // The title over a command says it already.
-                  className={intent === 'execute' && commandShown ? 'sr-only' : 'text-label leading-label text-[color:var(--color-text-primary)]'}
+                  // The title over a command, or over a change in this folder, says it already.
+                  className={(intent === 'execute' && commandShown) || (intent === 'edit' && locality === 'inside-folder') ? 'sr-only' : 'text-label leading-label text-[color:var(--color-text-primary)]'}
                 >
                   {t(`intent.${intent}`)}
                 </p>
@@ -243,9 +251,10 @@ export function TalkPermissionCard({
                     <p
                       key={path}
                       data-testid="talk-permission-path"
-                      className="break-all font-mono text-label leading-label text-[color:var(--color-text-primary)]"
+                      title={path}
+                      className="break-all font-mono text-code leading-code text-[color:var(--color-text-primary)]"
                     >
-                      {path}
+                      {locality === 'inside-folder' ? withinFolder(path, vaultPath ?? null) : path}
                     </p>
                   ))
                 ) : titleSaysMore || !commandShown ? (
