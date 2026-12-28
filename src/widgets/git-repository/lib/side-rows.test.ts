@@ -77,6 +77,13 @@ describe("sideRows", () => {
     expect(read({ refs: alone, folds: new Map([["stashes", true]]), hasOntology: false }).map(said)).toEqual(["changes", "history", "v branches 1", "v stashes 0", "noStashes"]);
   });
 
+  it("calls a stash by the person's words, else by its branch and not by the commit it was made on", () => {
+    const stash = { hash: at(9), message: "raise the price", isNamed: false, branch: "notes", madeAt: null };
+    const refs = refsWith({ stashes: [stash, { ...stash, hash: at(8), message: "half done", isNamed: true }, { ...stash, hash: at(7), branch: null }] });
+    const rows = read({ refs, folds: new Map([["stashes", true]]) }).map(said);
+    expect(rows.slice(rows.indexOf("v stashes 3") + 1)).toEqual(["  notes", "  half done", "  raise the price"]);
+  });
+
   it("while words are typed, lists what matches flat, out of every fold, and says where nothing does", () => {
     const folds = new Map([["remotes", true]]);
     const shown = (typed: string) => read({ typed, folds }).map(said).slice(3);
