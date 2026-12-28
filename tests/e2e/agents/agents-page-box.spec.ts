@@ -275,19 +275,34 @@ for (const [shape, accounts] of [["one without figures", [account("computer", "s
     await page.evaluate(() => {
       const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: unknown): Promise<unknown> } }).__TAURI_INTERNALS__;
       const below = internals.invoke.bind(internals);
-      internals.invoke = (command, args) => /^agent_(accounts_list|sign_in)$/.test(command) ? new Promise((resolve) => setTimeout(resolve, 300)).then(() => below(command, args)) : below(command, args);
+      const asked = { going: 0, lists: 0 };
+      Object.assign(window, { asked });
+      internals.invoke = async (command, args) => {
+        if (!/^agent_(accounts_list|sign_in)$/.test(command)) return below(command, args);
+        asked.going += 1;
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        asked.going -= 1;
+        if (command === "agent_accounts_list") asked.lists += 1;
+        return below(command, args);
+      };
     });
     const scroller = page.getByTestId("agents-chat");
-    const at = () => scroller.evaluate((one) => one.scrollTop);
+    const asked = () => page.evaluate(() => (window as unknown as { asked: { going: number; lists: number } }).asked);
     for (const back of ["Back", "rail"]) {
       await scroller.evaluate((one) => { one.scrollTop = 300; });
+      const { lists } = await asked();
       await page.getByTestId("app-nav-rail-item-git").click();
       await expect(scroller).toHaveCount(0);
       if (back === "Back") await page.goBack();
       else await page.getByTestId("app-nav-rail-item-agents").click();
       await expect(scroller).toBeVisible();
-      await page.waitForTimeout(1_200);
-      expect(await at(), back).toBe(300);
+      await expect.poll(async () => { const now = await asked(); return now.lists > lists && now.going === 0; }).toBe(true);
+      // Two frames after the last answer it is drawn.
+      const at = await scroller.evaluate(async (one) => {
+        for (let frame = 0; frame < 2; frame += 1) await new Promise(requestAnimationFrame);
+        return one.scrollTop;
+      });
+      expect(at, back).toBe(300);
     }
   });
 }
