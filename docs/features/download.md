@@ -125,9 +125,10 @@ out, which one waits and where two of them overlap.*
   `scenes/shared/` holds the pieces they share. A scene is fetched when its part
   comes near the window, plays once when it is seen, and has one control: pause,
   then play again.
-- **Two scenes answer**: *Allow once* and *Deny* in the waiting task are real
-  buttons that play what the app does next; the map lights up what uses the part
-  under the pointer.
+- **Three scenes answer**: *Allow once* and *Deny* in the waiting task, and
+  *Still right* and *No longer right* under the questioned description, are real
+  buttons that play what the app does next; the map lights up what uses the
+  domain under the pointer.
 - **The nine small scenes** begin when seen, at most three at once, in the page's
   order (`lib/scene/tile-play.ts`), with one control for all.
 - **Languages**: every word is in `messages/<locale>/overview.json`, the scenes'

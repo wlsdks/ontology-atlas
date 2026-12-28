@@ -13,7 +13,7 @@
       "head": "A task that needs you moves to the top.",
       "lead": "Read the command, then allow it once or deny it.",
       "tip": "Both buttons work here.",
-      "caption": "Your Claude Code settings decide when it asks."
+      "caption": "Moving to the top is Mac only; on Linux and Windows the task asks from its own place. Your Claude Code settings decide when it asks."
     },
     "again": {
       "head": "Send back what it left out.",
@@ -28,13 +28,13 @@
       "head": "Before you change Payments, see what uses it.",
       "lead": "The map is Markdown in your repository.",
       "caption": "The map of an example shop that comes with Atlas, laid out as the app lays it out.",
-      "tip": "Point at the other names too."
+      "tip": "Point at Orders or Customers too."
     },
     "review": {
       "when": "After the merge",
       "head": "When code changes, Atlas asks if its description is still right.",
       "lead": "The cited lines, then and now, side by side.",
-      "caption": "It finds only descriptions whose cited files changed. You choose the answer."
+      "caption": "It finds only descriptions whose cited files changed. Your answer becomes a commit, but never on the remote’s default branch."
     },
     "teach": {
       "head": "Teach the AI work that has no code.",
@@ -82,7 +82,7 @@
     },
     "wait": {
       "alt": "The refund email task asks to run a command. You can allow it once or deny it.",
-      "freeSays": "1 left out",
+      "freeSays": "1 left out, 2 not checked",
       "asks": "It wants to run a command",
       "before": "I’ll send one to the test inbox to see how it looks.",
       "purpose": "“Send one refund email to the test inbox”",
@@ -116,7 +116,7 @@
       "working": "Working"
     },
     "overlap": {
-      "alt": "The changed files of two tasks. Both changed total.mjs, which belongs to Payments.",
+      "alt": "The changed files of two tasks. One changed total.mjs and the other payer.mjs, and both belong to Payments.",
       "orders": "Orders",
       "folder": "src folder",
       "phone": "Find orders by phone",
@@ -245,8 +245,8 @@
       "name": "Needs you",
       "line": "Only what you must decide.",
       "heading": "Needs you",
-      "first": "Send a test email?",
-      "firstOf": "Add order no. to refund email",
+      "first": "It wants to run a command",
+      "firstOf": "Atlas conversation",
       "second": "Do partial refunds return points too?",
       "secondOf": "Refund Review, Customer Support",
       "third": "When are closed accounts’ orders erased?",
@@ -272,7 +272,7 @@
     },
     "chat": {
       "name": "Chat",
-      "line": "Undo the file changes a chat made.",
+      "line": "Undo most file edits a chat made.",
       "heading": "Changed this time",
       "undo": "Undo",
       "undone": "Undone",
@@ -324,7 +324,7 @@
     }
   },
   "end": {
-    "honest": "Atlas has no server that receives your code or your map. What the agent reads goes to its provider. Only the update check runs by itself, and you can turn it off.",
+    "honest": "Atlas has no server that receives your code or your map. What the agent reads goes to its provider. The only thing Atlas sends by itself is an update check. On a Mac it also adds itself to your login items. You can turn both off.",
     "more": "Read more in the Guide",
     "head": "Start in a repository you already have.",
     "free": "Free and open source."

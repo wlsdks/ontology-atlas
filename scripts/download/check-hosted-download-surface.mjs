@@ -203,6 +203,16 @@ function assertIncludes(text, label, needles) {
   }
 }
 
+function assertIncludesOneOf(text, label, needles) {
+  const unusable = needles.filter((needle) => typeof needle !== "string" || needle.length === 0);
+  if (unusable.length > 0) {
+    throw new Error(`${label} check is misconfigured: a release-state message is missing.`);
+  }
+  if (!needles.some((needle) => text.includes(needle))) {
+    throw new Error(`${label} offers no file and does not lead to the earlier ones.`);
+  }
+}
+
 function assertExcludes(text, label, needles) {
   const present = needles.filter((needle) => text.includes(needle));
   if (present.length > 0) {
@@ -271,8 +281,12 @@ export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEO
     koOverviewCopy.end?.head,
     // The honesty fact: where the code and the map stay, and what the agent's provider receives.
     koOverviewCopy.end?.honest,
-    // The visitor's own file is chosen in the browser; the way to every file stands in the HTML.
     koDownloadCopy.files?.otherFiles,
+  ]);
+  // The HTML holds the Mac's button, or, where a release has no files, the way to the earlier ones.
+  assertIncludesOneOf(overviewText, overviewPath, [
+    koDownloadCopy.files?.mac?.get,
+    koDownloadCopy.files?.missingEarlier?.replace(/<[^>]+>/g, ""),
   ]);
 
   // The headline and the lead render in both release states, so an empty files page fails.

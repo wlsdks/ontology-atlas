@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import en from '../../../../../../../messages/en/overview.json';
 import ja from '../../../../../../../messages/ja/overview.json';
@@ -7,6 +8,7 @@ import { PRESSED, project, shownAt, cameraAt } from './camera';
 import { crowdedOut, type NameBox } from './crowding';
 import { focusLight, litAt, SETTLED } from './lighting';
 import { readShop } from './places';
+import { USES } from './shop';
 
 const shop = readShop();
 const payment = shop.find('payment');
@@ -21,6 +23,19 @@ describe('the map of the example shop', () => {
       loyalty: ['points-redemption'],
       order: ['order-cancel', 'order-partial-cancel', 'order-placement'],
     });
+  });
+
+  it('draws exactly the dependencies the example declares between domains, and no looser relation', () => {
+    const folder = 'samples/storefront/capabilities';
+    const declared = readdirSync(folder).map((file) => {
+      const [, head] = readFileSync(`${folder}/${file}`, 'utf8').split('---\n');
+      const uses = /^dependencies: \[(.*)\]$/m.exec(head!)?.[1] ?? '';
+      return { id: file.slice(0, -3), domain: /^domain: (.+)$/m.exec(head!)![1], uses: [...uses.matchAll(/capabilities\/([a-z-]+)/g)].map(([, id]) => id!) };
+    });
+    const domainOf = new Map(declared.map(({ id, domain }) => [id, domain]));
+    const between = declared.flatMap(({ id, domain, uses }) => uses.filter((used) => domainOf.get(used) !== domain).map((used) => `${id} ${used}`));
+    expect(between.length).toBeGreaterThan(20);
+    expect(USES.map((pair) => pair.join(' ')).sort()).toEqual(between.sort());
   });
 
   it('has settled every domain it can light by the time it stops drawing', () => {

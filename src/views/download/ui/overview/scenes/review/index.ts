@@ -1,6 +1,6 @@
 import { between, easeInOut, easeOut, mix, pressed, smooth } from '../../../../lib/scene/easing';
 import type { MountScene } from '../../../../lib/scene/scene';
-import { element, show } from '../../../opening/scenes/element';
+import { element, say, show } from '../../../opening/scenes/element';
 import { icons } from '../shared/icons';
 import { actButton, asksMark, code, layOnStage, light } from '../shared/pieces';
 import shared from '../shared/shared.module.css';
@@ -21,7 +21,11 @@ export const mount: MountScene = (stage, { text }) => {
   const tabs = element('div', styles.tabs, element('b', undefined, text('tabReview'), count), element('span', undefined, text('tabUnverified')), element('span', undefined, text('tabMerged')));
 
   const question = element('p', styles.question, asksMark(), text('question'));
-  const answered = element('p', styles.answered, icons.yes(), text('answered'));
+  // Said aloud when an answer changes it.
+  const answered = element('p', styles.answered);
+  answered.setAttribute('role', 'status');
+  const answeredWords = element('span', undefined);
+  answered.append(icons.yes(), answeredWords);
   const stamp = element('i', styles.stamp);
   const why = element('p', styles.why, element('span', undefined, text('why')), element('span', undefined, text('when')), element('span', undefined, COMMIT));
   const claim = element('div', styles.claim, question, answered, element('p', styles.statement, text('statement'), stamp), why);
@@ -30,7 +34,7 @@ export const mount: MountScene = (stage, { text }) => {
   const no = actButton('no', icons.no(), text('no'));
   const answerLines = [yes, element('p', undefined, text('yesDoes')), no, element('p', undefined, text('noDoes'))];
   const answers = element('div', styles.answers, ...answerLines);
-  const choice = (key: string) => element('span', shared.button, text(key));
+  const choice = (key: string) => element('b', undefined, text(key));
   const choices = element('div', styles.choices, choice('byAgent'), choice('byHand'), element('p', undefined, text('stays')));
 
   const head = (key: string) => element('p', styles.codeHead, element('b', undefined, text(key)), code('src/total.mjs'));
@@ -68,6 +72,7 @@ export const mount: MountScene = (stage, { text }) => {
     const rest = mix(1, 0.55, smooth(between(t, 0.95, 1.3))) + 0.45 * smooth(between(t, 2.45, 3.15));
     for (const part of quieted) part.style.opacity = rest.toFixed(3);
     show(answered, 0);
+    say(answeredWords, '');
     show(choices, 0);
     stamp.style.transform = 'scaleX(0)';
   }
@@ -97,6 +102,7 @@ export const mount: MountScene = (stage, { text }) => {
           stamp.style.transform = `scaleX(${easeInOut(between(t, 0.4, 0.95)).toFixed(4)})`;
           const said = easeOut(between(t, 0.85, 1.25));
           show(answered, said, 6 * (1 - said));
+          if (t >= 0.85) say(answeredWords, text('answered'));
         },
       },
       no: {

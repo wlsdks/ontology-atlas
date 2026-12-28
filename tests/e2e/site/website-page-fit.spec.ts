@@ -62,6 +62,11 @@ test("the website's pages keep their text reachable at a browser text size of 20
       await waitForPageSettled(page);
       expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(`${ZOOMED_ROOT_PX}px`);
       expect.soft((await page.evaluate(eval(CUT_TEXT))) as string[], `${name}: text cut off with no way to see the rest`).toEqual([]);
+      if (url.includes("/overview/")) {
+        const claim = (await page.locator("h1").boundingBox())!;
+        const tabs = (await page.getByRole("navigation").first().boundingBox())!;
+        expect.soft(claim.y, `${name}: the claim stands below the site's tabs`).toBeGreaterThanOrEqual(tabs.y + tabs.height);
+      }
     }
   } finally {
     await browser.close();

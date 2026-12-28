@@ -26,8 +26,8 @@
       "choose": "Choose a Linux file"
     },
     "handheld": "Atlas is a desktop app, so it does not run on this device. Download it on your computer.",
-    "linuxArm": "There is no Arm Linux build yet. The files below run only on Apple Silicon Macs and x64 computers.",
-    "unknown": "We could not tell which computer this is. The files below run on Apple Silicon Macs and on x64 Windows and Linux.",
+    "linuxArm": "There is no Arm Linux build yet. Atlas runs on Apple Silicon Macs and on x64 Windows and Linux.",
+    "unknown": "We could not tell which computer this is. Atlas runs on Apple Silicon Macs and on x64 Windows and Linux.",
     "missing": "No {platform} file in this version",
     "missingEarlier": "Earlier files are in <releases>GitHub Releases</releases>.",
     "next": {

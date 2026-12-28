@@ -545,9 +545,7 @@ if (
   // The expected wording comes from the shipped message catalogue: copying it by hand makes the
   // gate go red on every copy change.
   hostedDownloadSurfaceScript.includes('readFileSync(path.join(REPO_ROOT, "messages", "ko", `${page}.json`)') &&
-  // The Overview tab holds the landing copy. In either release-facts state the visitor gets something
-  // to decide on (a file, or the source on GitHub), and the verifier treats both as one deployment contract.
-  // The hero trust line carries the Apple check; the no-backend fact is `leaves.rows.map.where`.
+  // The Overview says what leaves the computer and leads to a file, or to the earlier ones, in either release state.
   hostedDownloadSurfaceScript.includes("assertIncludes(overviewText, overviewPath") &&
   hostedDownloadSurfaceScript.includes("koOverviewCopy.end?.honest") &&
   hostedDownloadSurfaceScript.includes("koDownloadCopy.files?.otherFiles") &&
@@ -822,7 +820,7 @@ if (
   /Windows/.test(enMessages.download?.files?.windows?.get ?? "") &&
   /Windows/.test(koMessages.download?.files?.windows?.get ?? "") &&
   /unsigned/.test(enMessages.download?.files?.needs?.windows ?? "") &&
-  /서명/.test(koMessages.download?.files?.needs?.windows ?? "") &&
+  /서명되지 않은/.test(koMessages.download?.files?.needs?.windows ?? "") &&
   /SmartScreen/.test(enMessages.download?.files?.needs?.windows ?? "") &&
   /SmartScreen/.test(koMessages.download?.files?.needs?.windows ?? "") &&
   /unsigned/i.test(enMessages.download?.files?.windows?.note ?? "") &&
@@ -834,7 +832,7 @@ if (
   readText("docs/guide/trust.md").includes("Get-FileHash <file> -Algorithm SHA256") &&
   // Claiming signing requires the release asset chain to actually sign, notarise,
   // and verify.
-  (!/notarized|hecked by Apple|Apple checked/.test(JSON.stringify(enMessages.download?.files ?? {})) ||
+  (!/notarized|checked by Apple|Apple checked/i.test(JSON.stringify(enMessages.download?.files ?? {})) ||
     (pkg.scripts?.["desktop:release-artifact"] === RELEASE_ARTIFACT_COMMAND &&
       [
         'args: ["desktop:sign"]',

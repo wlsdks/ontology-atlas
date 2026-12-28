@@ -26,8 +26,8 @@
       "choose": "Linux用のファイルを選ぶ"
     },
     "handheld": "Atlasはコンピューターにインストールするアプリのため、この端末では動きません。ファイルはコンピューターでダウンロードしてください。",
-    "linuxArm": "Arm Linux用のファイルはまだありません。下のファイルはApple Silicon Macとx64のコンピューターでのみ動きます。",
-    "unknown": "お使いのコンピューターを判別できませんでした。下のファイルはApple Silicon Macと、x64のWindows・Linuxで動きます。",
+    "linuxArm": "Arm Linux用のファイルはまだありません。AtlasはApple Silicon Macと、x64のWindows・Linuxで動きます。",
+    "unknown": "お使いのコンピューターを判別できませんでした。AtlasはApple Silicon Macと、x64のWindows・Linuxで動きます。",
     "missing": "このバージョンに{platform}用のファイルはありません",
     "missingEarlier": "以前のファイルは<releases>GitHubリリース</releases>にあります。",
     "next": {

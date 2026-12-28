@@ -26,8 +26,8 @@
       "choose": "选择 Linux 文件"
     },
     "handheld": "Atlas 是安装在电脑上的应用，无法在这台设备上运行。请在电脑上下载文件。",
-    "linuxArm": "还没有适用于 Arm Linux 的文件。下面的文件只能在 Apple Silicon Mac 和 x64 电脑上运行。",
-    "unknown": "无法识别这台电脑。下面的文件可在 Apple Silicon Mac 以及 x64 的 Windows 和 Linux 上运行。",
+    "linuxArm": "还没有适用于 Arm Linux 的文件。Atlas 可在 Apple Silicon Mac 以及 x64 的 Windows 和 Linux 上运行。",
+    "unknown": "无法识别这台电脑。Atlas 可在 Apple Silicon Mac 以及 x64 的 Windows 和 Linux 上运行。",
     "missing": "这个版本没有 {platform} 文件",
     "missingEarlier": "以前的文件在 <releases>GitHub Releases</releases>。",
     "next": {

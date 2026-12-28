@@ -33,6 +33,8 @@ export const mount: MountScene = (stage, { text, textBottom }) => {
   const buttons = shop.domains.map((domain) => {
     const button = element('button', styles.domain);
     button.type = 'button';
+    // It answers, and has its place, only once the map rests.
+    button.style.visibility = 'hidden';
     return { domain, button };
   });
   const picture = element('div', undefined, canvas);
@@ -111,9 +113,11 @@ export const mount: MountScene = (stage, { text, textBottom }) => {
       cancelSharpen();
       sharp = false;
       budget.played(ms - time);
+      // Drawn again at rest, as for a new width, it keeps what the visitor pressed.
+      const kept = ms >= TOTAL_MS && time >= TOTAL_MS ? pointing.focused() : [];
       time = ms;
-      pointing.reset();
-      draw(ms / 1000, played(ms / 1000));
+      if (!kept.length) pointing.reset();
+      draw(ms / 1000, kept.length ? kept : played(ms / 1000));
       if (ms >= TOTAL_MS) sharpen();
     },
     destroy() {

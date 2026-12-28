@@ -43,7 +43,7 @@ export function SceneSection({ name, titleId, head, caption, tip, className, id 
       <div ref={stage} data-testid={`overview-stage-${name}`} className={cn(styles.stage, size.stage, size[name])} onClick={followPress} />
       <div className={FOOT_CLASS}>
         {!failed && (caption || (tip && state)) ? (
-          <p className="break-keep [text-wrap:balance]">
+          <p className="max-w-[44rem] break-keep [text-wrap:balance]">
             {caption}
             {tip && state ? `${gap}${tip}` : null}
           </p>

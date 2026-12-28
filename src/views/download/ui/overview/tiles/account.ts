@@ -19,7 +19,7 @@ function opensWith(text: SceneText, account: string): { before: string; rest: HT
   return { before, rest: element('span', undefined, element('b', undefined, account), after) };
 }
 
-/** One account is nearly used up, so the next task is given to the other. */
+/** The person picks which account the next task opens with. */
 export const account = tile('account', (text) => {
   const chosen = element('i', styles.chosen);
   const work = opensWith(text, text('work'));
@@ -29,7 +29,7 @@ export const account = tile('account', (text) => {
     content: [
       panel(
         element('p', styles.columns, quiet(text('account')), quiet(text('use')), quiet(text('next'))),
-        element('div', styles.rows, accountRow(text('work'), 'jin@shop.example', 82), accountRow(text('own'), 'jin@mail.example', 14), chosen),
+        element('div', styles.rows, accountRow(text('work'), 'jin@shop.example', 38), accountRow(text('own'), 'jin@mail.example', 14), chosen),
         element('p', styles.opens, work.before, swap(work.rest, own.rest)),
       ),
     ],

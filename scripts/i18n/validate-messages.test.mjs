@@ -98,8 +98,8 @@ describe('i18n message catalog', () => {
     const downloadCopy = { en: JSON.stringify(en.download), ko: JSON.stringify(ko.download) };
     assert.doesNotMatch(downloadCopy.en, /Not signed yet|Open Anyway|certificate pending/i);
     assert.doesNotMatch(downloadCopy.ko, /아직 서명되지 않음|확인 없이 열기|인증서 준비 중/);
-    assert.match(en.download.files.mac.note, /Apple/);
-    assert.match(ko.download.files.mac.note, /Apple/);
+    assert.match(en.download.files.mac.note, /Notarized by Apple/);
+    assert.match(ko.download.files.mac.note, /Apple 공증/);
 
     for (const gone of ['releaseNotesHeading', 'releaseNotesSource', 'releaseNotesCaption']) {
       assert.equal(en.download[gone], undefined, `download.${gone} must stay removed`);
@@ -112,7 +112,7 @@ describe('i18n message catalog', () => {
     assert.match(ko.download.files.windows.get, /Windows/);
     assert.match(en.download.files.needs.windows, /unsigned/i);
     assert.match(en.download.files.needs.windows, /SmartScreen/i);
-    assert.match(ko.download.files.needs.windows, /서명/);
+    assert.match(ko.download.files.needs.windows, /서명되지 않은/);
     assert.match(ko.download.files.needs.windows, /SmartScreen/i);
 
     // A domain that does not resolve must not be cited as fact.

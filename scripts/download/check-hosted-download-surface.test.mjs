@@ -88,6 +88,7 @@ const alignedOverview = `<!doctype html>
 <main>
   <h1><span>${start.head1}</span> <span>${start.head2}</span></h1>
 ${Object.values(parts).map(({ head }) => `  <h2>${head}</h2>`).join("\n")}
+  <a href="https://github.com/wlsdks/ontology-atlas/releases/download/v1/ontology-atlas_1_aarch64.dmg">${koDownloadCopy.files.mac.get}</a>
   <a href="/ko/download/#files">${koDownloadCopy.files.otherFiles}</a>
   <p>${koOverviewCopy.end.honest}</p>
   <h2>${koOverviewCopy.end.head}</h2>
@@ -167,6 +168,12 @@ test("hosted download surface check rejects a files page without the files headl
     }),
     /\/ko\/download\/ is missing expected text/,
   );
+});
+
+test("hosted download surface check takes an overview page with a file or the way to the earlier ones, and none with neither", async () => {
+  const { mac, missingEarlier } = koDownloadCopy.files;
+  await evaluateWith({ "/ko/overview/": { body: alignedOverview.replace(mac.get, missingEarlier.replace(/<[^>]+>/g, "")) } });
+  await assert.rejects(evaluateWith({ "/ko/overview/": { body: alignedOverview.replace(mac.get, "") } }), /\/ko\/overview\/ offers no file/);
 });
 
 test("hosted download surface check rejects an overview page that lost a section or the way to the files", async () => {

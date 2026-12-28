@@ -78,7 +78,8 @@ export function playTiles(tiles: readonly { scene: Scene; view: Element }[], { s
   return {
     press() {
       isStopped = state === 'playing';
-      if (left().length === 0) {
+      // Nothing in sight has a turn left, though one that never came into sight may: what is seen plays again.
+      if (!isStopped && turns().length === 0) {
         for (const play of plays) {
           play.at = 0;
           play.scene.draw(0);

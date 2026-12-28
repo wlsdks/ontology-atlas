@@ -126,8 +126,7 @@
   width: 290px;
 }
 
-.answers > button,
-.choices > span {
+.answers > button {
   width: 100%;
 }
 
@@ -145,8 +144,13 @@
   pointer-events: none;
 }
 
-.choices > span {
-  margin-bottom: 12px;
+.choices > b {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 17px;
+  font-weight: var(--font-weight-emphasis);
+  line-height: 26px;
+  color: var(--color-text-primary);
 }
 
 .codes {

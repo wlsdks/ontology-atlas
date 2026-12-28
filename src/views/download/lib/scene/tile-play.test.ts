@@ -85,6 +85,19 @@ describe('the small scenes of the website', () => {
     expect([at(0), at(2), states.at(-1)]).toEqual([200, 200, 'resting']);
   });
 
+  it('play again what is in sight when one out of sight never played', () => {
+    const { player, drawn, states, see, at } = start(3);
+    see(true, 1, 2);
+    vi.advanceTimersByTime(1000);
+    expect(states.at(-1)).toBe('ready');
+    drawn.length = 0;
+    player.press();
+    vi.advanceTimersByTime(100);
+    expect(at(1)).toBeLessThan(200);
+    vi.advanceTimersByTime(1000);
+    expect([at(0), at(1), at(2)]).toEqual([0, 200, 200]);
+  });
+
   it('show only their last frames under reduced motion', () => {
     const { drawn, states, see } = start(2, true);
     see(true, 0, 1);

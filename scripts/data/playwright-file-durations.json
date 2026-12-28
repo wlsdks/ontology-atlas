@@ -313,8 +313,8 @@
       "tests": 1
     },
     "gateway/overview-scenes.spec.ts": {
-      "seconds": 14.4,
-      "tests": 8
+      "seconds": 41.1,
+      "tests": 10
     },
     "gateway/public-surface-health.spec.ts": {
       "seconds": 4.523,

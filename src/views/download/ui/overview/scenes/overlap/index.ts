@@ -9,9 +9,9 @@ import styles from './overlap.module.css';
 type Changed = Pick<FileEdit, 'name' | 'added' | 'removed'>;
 
 const [COUPON, TOTAL, TOTAL_TEST] = EDITS as readonly [FileEdit, FileEdit, FileEdit];
-/** What the phone search changed: its own file, and then the one the other task changed too. */
+/** What the phone search changed: its own file, and then another file of the part the other task changed. The app names a shared file instead of its part. */
 const LIST: Changed = { name: 'list.mjs', added: 2, removed: 1 };
-const TOTAL_AGAIN: Changed = { name: TOTAL.name, added: 1, removed: 1 };
+const PAYER: Changed = { name: 'payer.mjs', added: 1, removed: 1 };
 
 /** The drawn width of one changed line, and how far apart the two tasks stand at first. */
 const LINE_PX = 15;
@@ -35,7 +35,7 @@ const part = (top: number, name: string, ...files: HTMLElement[]) => {
   return root;
 };
 
-/** Two tasks in two folders. The second writes `total.mjs`, and the two lists meet where they touch the same part. */
+/** Two tasks in two folders. The second writes `payer.mjs`, and the two lists meet where they touch the same part. */
 export const mount: MountScene = (stage, { text }) => {
   const payments = text('part');
   const also = (task: string) => element('div', styles.also, overlapMark(), element('p', undefined, ...emphasized(text('alsoChanged', { part: payments }), payments)), element('span', undefined, task));
@@ -48,7 +48,7 @@ export const mount: MountScene = (stage, { text }) => {
   const phoneName = element('p', styles.name, atWork, element('b', undefined, text('phone')));
   const phoneCount = element('p', styles.count, `${text('filesChanged')} `, count, added, removed);
   const orders = part(172, text('orders'), file(LIST).root);
-  const again = file(TOTAL_AGAIN);
+  const again = file(PAYER);
   const written = part(260, payments, again.root);
   const secondAlso = also(text('free'));
   const second = element('div', `${styles.task} ${styles.second}`, phoneName, phoneCount, secondAlso, orders, written);
@@ -84,7 +84,7 @@ export const mount: MountScene = (stage, { text }) => {
       first.style.borderTopRightRadius = corner;
       second.style.borderBottomLeftRadius = corner;
 
-      const files = t < WROTE ? [LIST] : [LIST, TOTAL_AGAIN];
+      const files = t < WROTE ? [LIST] : [LIST, PAYER];
       const total = (of: 'added' | 'removed') => files.reduce((sum, one) => sum + one[of], 0);
       say(count, String(files.length));
       say(added, `+${total('added')}`);
