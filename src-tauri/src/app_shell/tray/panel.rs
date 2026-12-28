@@ -46,11 +46,12 @@ use super::rows::{OfTask, Session, Shown};
 use super::words::Language;
 use crate::app_shell::asks_of_tasks::{Answer, Became, Words};
 use crate::app_shell::paint::wants_no_motion;
-use crate::app_shell::plan_use::{self, Plan};
+use crate::app_shell::plan_use;
 use crate::app_shell::system_calls::macos::panel::{
     Key, KeyPanel, LooksAway, PartView, Scrolled, Timer, Touch, announce,
 };
 use crate::app_shell::this_mac::{ThisMac, Watching};
+use agent_programs::plan_use::Plan;
 
 const BELOW_MENU_BAR: f64 = 6.0;
 const FROM_SCREEN_EDGE: f64 = 8.0;

@@ -9,7 +9,8 @@ use objc2::{class, msg_send};
 use objc2_foundation::{MainThreadMarker, NSDictionary, NSPoint, NSRect, NSSize, NSString};
 use tauri::AppHandle;
 
-use super::super::super::plan_use::{self, Lasts, Plan, PlanWindow, Used};
+use super::super::super::plan_use;
+use agent_programs::plan_use::{Lasts, Plan, PlanWindow, Used};
 use super::super::super::this_mac;
 use super::super::words::Language;
 use super::super::{DRAWN, answers_to, control_tower, language, to_tell};

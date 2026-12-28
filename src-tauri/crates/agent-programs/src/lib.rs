@@ -13,6 +13,7 @@ pub mod claude_calls;
 pub mod claude_run;
 mod codex;
 mod on_a_line;
+pub mod plan_use;
 mod shell_word;
 mod tool;
 

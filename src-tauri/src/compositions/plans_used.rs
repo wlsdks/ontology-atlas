@@ -12,7 +12,7 @@ use agent_programs::codex_plan_use::{Answers, PlanWindow as OfCodex, questions};
 use atlas_contract::Moment;
 use machine_calls::command_output::run_asked;
 
-use crate::app_shell::plan_use::{Lasts, Plan, PlanWindow, Plans, Used};
+use agent_programs::plan_use::{Lasts, Plan, PlanWindow, Plans, Used};
 
 /// The person's startup files and its own question to OpenAI take a second or three.
 const ANSWERS_WITHIN: Duration = Duration::from_secs(8);

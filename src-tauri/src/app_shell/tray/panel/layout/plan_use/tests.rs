@@ -1,7 +1,7 @@
 use super::super::tests::{nothing, said, session, setting};
 use super::super::{Cards, Layout, Moment, State, layout};
 use super::*;
-use crate::app_shell::plan_use::Lasts;
+use agent_programs::plan_use::Lasts;
 
 /// Ten thousand minutes on, as `setting` has it.
 fn minutes_ago(minutes: i64) -> Moment {

@@ -21,7 +21,7 @@ use super::moru::{self, Pose};
 use super::words::asked::Status;
 use super::words::{Length, Said, Waited, listed};
 use crate::app_shell::asks_of_tasks::Answer;
-use crate::app_shell::plan_use::Plan;
+use agent_programs::plan_use::Plan;
 
 pub(super) use self::card::RING_AROUND;
 pub(super) use crate::app_shell::paint::rect;

@@ -8,7 +8,7 @@ use super::{
     Bar, Ink, LABEL_LEFT, LINE, Length, Name, ONE_LINE, PADDING, Part, Press, ROW_WIDTH, Shape,
     Style, TEXT_RIGHT, Text, Writer, read_aloud, rect,
 };
-use crate::app_shell::plan_use::{Plan, PlanWindow, Used};
+use agent_programs::plan_use::{Plan, PlanWindow, Used};
 
 const ABOVE_ROWS: f64 = 6.0;
 const BELOW_ROWS: f64 = 4.0;

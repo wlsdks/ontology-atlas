@@ -2,7 +2,7 @@
 
 use super::super::super::words::Language;
 use super::{said_in, same};
-use crate::app_shell::plan_use::Lasts;
+use agent_programs::plan_use::Lasts;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in super::super) enum OfPlan<'a> {

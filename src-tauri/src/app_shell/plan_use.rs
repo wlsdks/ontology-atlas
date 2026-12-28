@@ -7,7 +7,7 @@ mod panel_reading;
 use tauri::AppHandle;
 
 #[cfg(target_os = "macos")]
-pub(crate) use self::panel_reading::{Lasts, Plan, PlanWindow, Plans, Used, stands_by};
+pub(crate) use self::panel_reading::stands_by;
 #[cfg(target_os = "macos")]
 pub(super) use self::panel_reading::{Watching, watches};
 
