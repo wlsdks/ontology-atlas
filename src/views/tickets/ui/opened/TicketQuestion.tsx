@@ -39,7 +39,7 @@ export function TicketQuestion({ row, question, words }: { row: TicketRow; quest
           {question.text ? <AuthoredText text={question.text} codeClassName="font-mono text-title" /> : t(`wants.${question.kind === 'choice' ? 'choice' : question.wants}`)}
         </h3>
         {row.waitingSinceAt ? <span className="flex-none text-body-lg leading-body-lg tabular-nums text-[color:var(--color-text-tertiary)]">{t('waiting', { time: words.span(row.waitingSinceAt) })}</span> : null}
-        {question.kind === 'choice' && !isWriting ? <Button size="xs" variant="ghost" className="ml-auto text-[color:var(--color-text-secondary)]" onClick={() => setWriting(true)}>{t('inWords')}</Button> : null}
+        {question.kind === 'choice' && !isWriting ? <Button size="sm" variant="ghost" className="ml-auto text-[color:var(--color-text-secondary)]" onClick={() => setWriting(true)}>{t('inWords')}</Button> : null}
       </div>
       {question.kind === 'in-work' ? (
         <p className="mt-3.5 pl-8 text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">

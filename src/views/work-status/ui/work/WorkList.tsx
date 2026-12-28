@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 
+import { useRowGlide } from '@/shared/lib/list-rows/use-row-glide';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 import type { RowStanding } from '../../model/talk/row-standing';
@@ -12,7 +13,6 @@ import type { Monitor } from '../../model/monitor-view';
 import type { DeskState } from '../../model/work/work-desk';
 import type { ListRow } from '../sessions/list-layout';
 import { useFrozen } from '../sessions/use-frozen';
-import { useRowGlide } from '../sessions/use-row-glide';
 import type { RowCame } from './came/what-came';
 import { TakenOffRow } from './TakenOffRow';
 import { lostPlaceOf } from './use-place-words';

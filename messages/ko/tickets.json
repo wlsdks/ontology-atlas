@@ -240,5 +240,7 @@
     "without": "티켓 없이 일한 브랜치가 {count}개 있어요.<see>보기</see>",
     "failed": "더하지 못했어요. {file} 파일은 그대로예요.",
     "file-changed": "방금 {file} 파일이 바뀌어서 더하지 않았어요. 위의 글은 새로 읽은 것이에요."
-  }
+  },
+  "yesterday": "어제 {time}",
+  "onDay": "{day} {time}"
 }

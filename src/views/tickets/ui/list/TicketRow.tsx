@@ -27,7 +27,6 @@ function Pressed({ number, title, isOpened, className, slip, onOpen, children }:
       <button
         type="button"
         data-row
-        data-glide={number}
         data-slip={slip}
         data-testid={`ticket-row-${number}`}
         aria-current={isOpened ? 'true' : undefined}
@@ -40,7 +39,7 @@ function Pressed({ number, title, isOpened, className, slip, onOpen, children }:
   );
 }
 
-const Number = ({ children, className }: { children: string; className?: string }) => <span className={cn('whitespace-nowrap pl-3.25 tabular-nums', className)}>{children}</span>;
+const RowNumber = ({ children, className }: { children: string; className?: string }) => <span className={cn('whitespace-nowrap pl-3.25 tabular-nums', className)}>{children}</span>;
 
 export interface TicketRowProps {
   read: RowRead;
@@ -101,7 +100,7 @@ function WholeRow({ number, title, isOpened, onOpen, isGone = false, time = null
   const end = isOpened ? 'pr-5.75' : 'pr-3.25';
   return (
     <Pressed number={number} title={title} isOpened={isOpened} slip={isGone ? 'gone' : 'whole'} onOpen={onOpen} className={cn('h-15 content-center rounded-card grid-rows-[var(--leading-body-lg)_var(--leading-body)]', isOpened ? 'w-[calc(100%-0.5rem)] rounded-r-none' : 'w-[calc(100%-1.125rem)]')}>
-      <Number className="leading-body-lg text-[color:var(--color-text-secondary)]">{number}</Number>
+      <RowNumber className="leading-body-lg text-[color:var(--color-text-secondary)]">{number}</RowNumber>
       <span data-row-title className={cn(TITLE, 'pl-3.5 text-[color:var(--color-text-primary)]', end, isOpened && 'font-[var(--font-weight-emphasis)]')}>{title}</span>
       <span className={cn('flex min-w-0 items-center gap-1.25 whitespace-nowrap pl-3.25 tabular-nums', isTimeLoud ? 'text-[color:var(--color-status-warning)]' : TERTIARY)}>
         {timeLead}
@@ -123,7 +122,7 @@ const flatClass = (isOpened: boolean) => (isOpened ? cn(pageRowClass(true, 'pr-5
 function StubRow({ row, isOpened, onOpen }: { row: Row; isOpened: boolean; onOpen: (number: string) => void }) {
   return (
     <Pressed number={row.number} title={row.title} isOpened={isOpened} onOpen={onOpen} className={cn('h-9 items-center', flatClass(isOpened))}>
-      <Number className="ticket-slip-stub flex h-7 items-center text-[color:var(--color-text-secondary)]">{row.number}</Number>
+      <RowNumber className="ticket-slip-stub flex h-7 items-center text-[color:var(--color-text-secondary)]">{row.number}</RowNumber>
       <span data-row-title className={cn(TITLE, 'pl-3.5', isOpened ? 'font-[var(--font-weight-emphasis)]' : 'text-[color:var(--color-text-secondary)]')}>{row.title}</span>
     </Pressed>
   );
@@ -134,7 +133,7 @@ function MergedRow({ row, isOpened, onOpen }: { row: Row; isOpened: boolean; onO
   const left = row.report.kind === 'closed' && row.report.left > 0 ? row.report.left : null;
   return (
     <Pressed number={row.number} title={row.title} isOpened={isOpened} onOpen={onOpen} className={cn('h-8.5 items-center grid-cols-[var(--ticket-slip-stub-w)_minmax(0,1fr)_auto]', flatClass(isOpened))}>
-      <Number className="text-[color:var(--color-text-quaternary)]">{row.number}</Number>
+      <RowNumber className="text-[color:var(--color-text-quaternary)]">{row.number}</RowNumber>
       <span data-row-title className={cn(TITLE, 'pl-3.5 pr-2.5', isOpened ? 'font-[var(--font-weight-emphasis)]' : 'text-[color:var(--color-text-secondary)]')}>{row.title}</span>
       <span className={cn('whitespace-nowrap tabular-nums', isOpened ? TERTIARY : 'text-[color:var(--color-text-quaternary)]')}>{left ? t('row.left', { count: left }) : null}</span>
     </Pressed>

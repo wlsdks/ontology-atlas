@@ -240,5 +240,7 @@
     "without": "{count, plural, one {# branch has} other {# branches have}} work without a ticket.<see>See the work</see>",
     "failed": "Nothing was added. {file} is as it was.",
     "file-changed": "{file} changed just now, so nothing was added. The text above is the new one."
-  }
+  },
+  "yesterday": "yesterday {time}",
+  "onDay": "{day}, {time}"
 }

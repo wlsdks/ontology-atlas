@@ -10,7 +10,7 @@
   --ticket-hole-gap: 10px;
   /* The paper's own shadow lies on the pair, not on a half: a mask cuts what its own box casts. */
   --ticket-shadow: drop-shadow(0 1px 0 var(--color-shadow-a18)) drop-shadow(0 10px 22px var(--color-shadow-a18));
-  --ticket-slip-stub-w: 76px;
+  --ticket-slip-stub-w: 84px;
   --ticket-slip-notch: 5px;
   --file-block-h: 13px;
   --file-block-gap: 4px;
@@ -18,7 +18,7 @@
 }
 /* "4분째" takes less room than "for 4 min". */
 :root:not(:lang(ko)) {
-  --ticket-slip-stub-w: 94px;
+  --ticket-slip-stub-w: 98px;
 }
 
 @layer components {
@@ -74,6 +74,18 @@
   }
   .paper-ticket[data-torn] .paper-ticket-half::after {
     background: radial-gradient(circle 3.5px at var(--seam) 5px, var(--color-elevated) 3px, transparent 3.5px) top / 4px var(--ticket-hole-gap) repeat-y;
+  }
+  /* Beside a half that is not there only the other one casts. */
+  .paper-ticket:has(> .paper-ticket-vacant) {
+    filter: none;
+  }
+  .paper-ticket-cast {
+    display: grid;
+    min-width: 0;
+    filter: var(--ticket-shadow);
+  }
+  .paper-ticket-cast > .paper-ticket-half {
+    grid-column: 1;
   }
   /* Where a half has nothing on it yet. */
   .paper-ticket-vacant {

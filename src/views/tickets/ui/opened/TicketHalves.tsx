@@ -61,7 +61,7 @@ export function TicketHalves({ ticket, isTearing, words }: { ticket: OpenedTicke
   /** `null`: what the scope holds cannot be told, so nothing may read as inside or outside of it. */
   const outsideCount: number | null = changes.kind === 'read' ? changes.outside : 0;
   const isCompared = outsideCount !== null;
-  const hasScope = row.places.length > 0;
+  const hasScope = places.length + widened.length > 0;
 
   const changed = (name: string, files: readonly TicketFile[] | null, isLoose = false) => {
     if (!files?.length) return <div className={cn(LINE, TERTIARY)}>{files ? t('noFile') : null}</div>;

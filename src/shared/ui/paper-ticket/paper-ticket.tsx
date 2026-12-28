@@ -33,7 +33,7 @@ export function PaperTicket({ lines, isTorn, isTearing = false, className, testI
 export function LoneStub({ stub, children, className, testId }: { stub: ReactNode; children: ReactNode; className?: string; testId?: string }) {
   return (
     <div data-testid={testId} data-torn className={cn('paper-ticket', className)}>
-      <div className="paper-ticket-half" data-half="promise"><div>{stub}</div></div>
+      <div className="paper-ticket-cast"><div className="paper-ticket-half" data-half="promise"><div>{stub}</div></div></div>
       <div className="paper-ticket-vacant flex min-w-0 flex-col items-start" data-half="result">{children}</div>
     </div>
   );
@@ -44,7 +44,7 @@ export function LoneBody({ vacant, children, className, testId }: { vacant: Reac
   return (
     <div data-testid={testId} data-torn className={cn('paper-ticket', className)}>
       <div className="paper-ticket-vacant grid content-center" data-half="promise">{vacant}</div>
-      <div className="paper-ticket-half" data-half="result"><div>{children}</div></div>
+      <div className="paper-ticket-cast"><div className="paper-ticket-half" data-half="result"><div>{children}</div></div></div>
     </div>
   );
 }

@@ -240,5 +240,7 @@
     "without": "チケットなしで進めたブランチが{count}本あります。<see>見る</see>",
     "failed": "加えられませんでした。{file}はそのままです。",
     "file-changed": "{file}がたった今変わったので、加えませんでした。上の文章は読み直したものです。"
-  }
+  },
+  "yesterday": "昨日 {time}",
+  "onDay": "{day} {time}"
 }

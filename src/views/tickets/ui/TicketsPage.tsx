@@ -19,7 +19,7 @@ import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault
 import { PageHeaderBar, WaitStage } from '@/shared/ui';
 import { PageListButton } from '@/shared/ui/layout/page-list-button';
 import { ReadFailedStage, type ReadFailedAction } from '@/shared/ui/status/read-failed-stage';
-import { PAGE_FRAME_FORM, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
+import { PAGE_FRAME, PAGE_FRAME_FORM, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
 import { questionOf } from '../model/task-asks';
 import { firstTicketOf, numberOfRead, ticketGroups } from '../model/ticket-groups';
@@ -72,13 +72,13 @@ const Frame = ({ children }: { children: ReactNode }) => (
 );
 
 /** The page while it has no list: one thing in the middle, under the page's name. */
-function Stage({ children }: { children: ReactNode }) {
+function Stage({ isWide = false, children }: { isWide?: boolean; children: ReactNode }) {
   const t = useTranslations('tickets');
   return (
     <Frame>
       <PageHeaderBar frame="panes" title={t('title')} />
       <div className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <div className={cn(PAGE_FRAME_FORM, PAGE_STAGE_FILL)}>{children}</div>
+        <div className={cn(isWide ? PAGE_FRAME : PAGE_FRAME_FORM, PAGE_STAGE_FILL)}>{children}</div>
       </div>
     </Frame>
   );
@@ -125,7 +125,7 @@ function Tickets({ root, list, isStale, map, search }: { root: string; list: Rea
   const backToTicket = () => open({ ticket: kept });
 
   if (list.rows.length === 0 && list.older === 0 && !view) {
-    return <Stage><FirstScreen root={root} withoutTicket={list.withoutTicket.length} onWrite={() => open({ view: 'new' })} onWithoutTicket={() => open({ view: 'without-ticket' })} /></Stage>;
+    return <Stage isWide><FirstScreen root={root} withoutTicket={list.withoutTicket.length} onWrite={() => open({ view: 'new' })} onWithoutTicket={() => open({ view: 'without-ticket' })} /></Stage>;
   }
   const page =
     view === 'new' ? <NewTicket root={root} draft={draft} onDraft={setDraft} onCancel={backToTicket} words={words} onMade={(number) => { setDraft(''); open({ ticket: number }); }} />
@@ -138,15 +138,13 @@ function Tickets({ root, list, isStale, map, search }: { root: string; list: Rea
     <TwoPanes
       hasPage={page !== null}
       count={list.rows.length}
-      head={view ? <PageName name={t(VIEW_NAMES[view])} /> : opened ? <PageName name={opened} branch={row?.branch ?? null} /> : null}
+      head={view === 'new' ? <PageName name={t('new')} /> : opened ? <PageName name={opened} branch={row?.branch ?? null} /> : null}
       side={<TicketsSide root={root} list={list} groups={groups} opened={opened} view={view} isStale={isStale} nowMs={nowMs} questionOf={(read) => questionTextOf(rowOf(read), asks)} words={words} onOpen={open} />}
     >
       {page}
     </TwoPanes>
   );
 }
-
-const VIEW_NAMES = { new: 'new', 'without-ticket': 'withoutTicket', 'left-again': 'leftAgain' } as const;
 
 function PageName({ name, branch }: { name: string; branch?: string | null }) {
   const t = useTranslations('tickets');

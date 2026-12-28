@@ -13,7 +13,7 @@ import { Input } from '@/shared/ui/fields/input';
 
 import { ticketGroups, type TicketGroup } from '../../model/ticket-groups';
 import type { TicketWords } from '../use-ticket-words';
-import { ListFoot, TicketList } from './TicketList';
+import { ListFoot, LiveTicketList, TicketList } from './TicketList';
 
 const SAYS = 'px-5.25 text-body leading-body text-[color:var(--color-text-tertiary)]';
 const NEW = 'flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-card px-3.25 text-left text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] outline-none transition-[background-color,translate] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
@@ -47,17 +47,17 @@ export function TicketsSide({ root, list, groups, opened, view, isStale, nowMs, 
     { testId: 'tickets-without', name: t('withoutTicket'), count: list.withoutTicket.length, isOpened: view === 'without-ticket', onOpen: () => onOpen({ view: 'without-ticket' }) },
     { testId: 'tickets-left-again', name: t('leftAgain'), count: list.keeps.groups.length, isOpened: view === 'left-again', onOpen: () => onOpen({ view: 'left-again' }) },
   ].filter(({ count, isOpened }) => count > 0 || isOpened);
-  const shown = isSearching ? found : groups;
+  const rows = { opened, questionOf, words, onOpen: (ticket: string) => onOpen({ ticket }) };
   return (
     <>
       <div className="flex flex-none gap-2 pb-1 pl-2 pr-2.5 pt-3">
         {text === null ? (
           <>
-            <button type="button" data-row data-testid="tickets-new" aria-current={view === 'new' || undefined} onClick={() => onOpen({ view: 'new' })} className={cn(NEW, view === 'new' ? 'bg-[color:var(--color-elevated)]' : 'bg-[color:var(--color-overlay-2)] shadow-[inset_0_1px_0_var(--color-overlay-2)] hover:bg-[color:var(--color-overlay-3)] active:translate-y-px motion-reduce:translate-none')}>
+            <button type="button" data-row data-testid="tickets-new" aria-current={view === 'new' || undefined} onClick={() => onOpen({ view: 'new' })} className={cn(NEW, view === 'new' ? '-mr-2.5 rounded-r-none bg-[color:var(--color-elevated)]' : 'bg-[color:var(--color-overlay-2)] shadow-[inset_0_1px_0_var(--color-overlay-2)] hover:bg-[color:var(--color-overlay-3)] active:translate-y-px motion-reduce:translate-none')}>
               <Plus aria-hidden size={16} />
               <span className="truncate">{t('new')}</span>
             </button>
-            <IconButton size="lg" label={t('find')} title={t('find')} data-testid="tickets-find" onClick={() => setText('')} className="size-10"><Search aria-hidden size={16} /></IconButton>
+            {view === 'new' ? null : <IconButton size="lg" label={t('find')} title={t('find')} data-testid="tickets-find" onClick={() => setText('')} className="size-10"><Search aria-hidden size={16} /></IconButton>}
           </>
         ) : (
           <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] pl-3 pr-1 focus-within:border-[color:var(--color-indigo-focus-ring)]">
@@ -82,9 +82,9 @@ export function TicketsSide({ root, list, groups, opened, view, isStale, nowMs, 
           </div>
         )}
       </div>
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-5 [mask-image:linear-gradient(#000_calc(100%-20px),transparent)] [scrollbar-width:none]">
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-pb-7 pb-5 [mask-image:linear-gradient(#000_calc(100%-20px),transparent)] [scrollbar-width:none]">
         {isStale ? <p role="status" data-testid="tickets-stale" className={cn(SAYS, 'pt-3')}>{t('stale')}</p> : null}
-        {shown ? <TicketList groups={shown} opened={opened} questionOf={questionOf} words={words} onOpen={(ticket) => onOpen({ ticket })} /> : null}
+        {!isSearching ? <LiveTicketList groups={groups} {...rows} /> : found ? <TicketList groups={found} {...rows} /> : null}
         {isSearching ? (
           <p role="status" data-testid="tickets-found" className={cn(SAYS, 'pt-4')}>
             {search.hasFailed ? t('findFailed') : search.rows?.length === 0 && !search.isStillReading ? t('findNone') : search.isStillReading ? t('findGoesOn') : null}

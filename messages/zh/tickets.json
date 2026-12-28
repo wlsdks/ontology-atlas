@@ -240,5 +240,7 @@
     "without": "有 {count} 个分支在没有工单的情况下开工。<see>查看</see>",
     "failed": "没有加入。{file} 保持原样。",
     "file-changed": "{file} 刚刚有变化，所以没有加入。上面是重新读取的文字。"
-  }
+  },
+  "yesterday": "昨天 {time}",
+  "onDay": "{day} {time}"
 }

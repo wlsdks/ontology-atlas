@@ -1,18 +1,36 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { RowRead } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
+import { useRowGlide } from '@/shared/lib/list-rows/use-row-glide';
 import { RowList } from '@/shared/ui/controls/row-list';
 
 import { numberOfRead, readsOf, type TicketGroup } from '../../model/ticket-groups';
 import type { TicketWords } from '../use-ticket-words';
 import { TicketRow } from './TicketRow';
 
+interface TicketListProps {
+  groups: readonly TicketGroup[];
+  opened: string | null;
+  questionOf: (read: RowRead) => string | null;
+  words: TicketWords;
+  onOpen: (number: string) => void;
+}
+
+/** The list as it goes on by itself: what moves in it is seen to move. */
+export function LiveTicketList(props: TicketListProps) {
+  const list = useRef<HTMLDivElement>(null);
+  useRowGlide(list, props.groups.map((group) => `${groupKey(group)}: ${readsOf(group).map(numberOfRead).join(' ')}`).join(', '));
+  return <div ref={list}><TicketList {...props} /></div>;
+}
+
+const groupKey = (group: TicketGroup) => ('day' in group ? `${group.kind} ${group.day}` : group.kind);
+
 /** Every ticket under what became of it. The arrow keys walk the rows of a group. */
-export function TicketList({ groups, opened, questionOf, words, onOpen }: { groups: readonly TicketGroup[]; opened: string | null; questionOf: (read: RowRead) => string | null; words: TicketWords; onOpen: (number: string) => void }) {
+export function TicketList({ groups, opened, questionOf, words, onOpen }: TicketListProps) {
   return groups.map((group) => {
-    const key = 'day' in group ? `${group.kind} ${group.day}` : group.kind;
+    const key = groupKey(group);
     const name = words.group(group);
     const reads = readsOf(group);
     const isWhole = group.kind === 'open' || group.kind === 'not-known';
@@ -21,7 +39,7 @@ export function TicketList({ groups, opened, questionOf, words, onOpen }: { grou
         <GroupHead glide={key} name={name}>{reads.length}</GroupHead>
         <RowList label={name} className={cn(isWhole && 'gap-1.5')}>
           {reads.map((read) => (
-            <li key={numberOfRead(read)} className="min-w-0">
+            <li key={numberOfRead(read)} data-glide={numberOfRead(read)} data-glide-group={group.kind} className="min-w-0">
               <TicketRow read={read} isOpened={numberOfRead(read) === opened} question={questionOf(read)} words={words} onOpen={onOpen} />
             </li>
           ))}

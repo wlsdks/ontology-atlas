@@ -4,7 +4,6 @@ import { useFormatter, useLocale, useTranslations } from 'use-intl';
 import { useLocalVaultState } from '@/entities/vault-session';
 import type { PlaceOf, TicketPlace } from '@/shared/contract/tickets';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
-import { useClockTime } from '@/shared/lib/locale-text/use-clock-time';
 
 import type { TicketGroup } from '../model/ticket-groups';
 
@@ -19,7 +18,16 @@ const UNITS = [
 export function useTicketWords(nowMs: number) {
   const t = useTranslations('tickets');
   const format = useFormatter();
-  const clock = useClockTime(nowMs);
+  const dayOf = (ms: number) => format.dateTime(ms, { year: 'numeric', month: 'numeric', day: 'numeric' });
+  /** A time today, "yesterday" and a time, or a date and a time: these stand in sentences, where a weekday of one letter is not read as one. */
+  const clock = (moment: string) => {
+    const atMs = Date.parse(moment);
+    const time = format.dateTime(atMs, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    if (dayOf(atMs) === dayOf(nowMs)) return time;
+    const yesterday = new Date(nowMs);
+    yesterday.setDate(yesterday.getDate() - 1);
+    return dayOf(atMs) === dayOf(yesterday.getTime()) ? t('yesterday', { time }) : t('onDay', { day: format.dateTime(atMs, { month: 'short', day: 'numeric' }), time });
+  };
   const locale = useLocale();
   const { manifest } = useLocalVaultState('manifest');
   const titles = useMemo(() => new Map(manifest?.docs.map(({ slug, title, frontmatter }) => [slug, resolveLocaleDisplayName(frontmatter, locale, title)])), [manifest, locale]);
@@ -43,7 +51,7 @@ export function useTicketWords(nowMs: number) {
     span,
     goingOnFor: (moment: string) => t('for', { time: span(moment) }),
     ago: (moment: string) => (nowMs - Date.parse(moment) < MINUTE_MS ? t('justNow') : t('ago', { time: span(moment) })),
-    clock: (moment: string) => clock(Date.parse(moment)),
+    clock,
     group: (group: TicketGroup) => {
       if (group.kind !== 'merged-on') return t(`group.${group.kind}`);
       if (group.day === null) return t('group.merged-undated');
