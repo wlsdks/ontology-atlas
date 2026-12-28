@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
+import { windowRoundMap } from "../../page-fit";
 import { waitForMapSettled } from "../../settle";
 import {
   everyValueFinite,
@@ -44,7 +45,7 @@ async function seedSpeeds(page: Page, speeds: { drag?: string; zoom?: string }) 
 
 async function openFlatMap(page: Page, reducedMotion: "reduce" | "no-preference" = "reduce") {
   await page.clock.install();
-  await page.setViewportSize({ width: 1400, height: 860 });
+  await page.setViewportSize(windowRoundMap({ width: 1400, height: 860 }));
   await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
   await page.emulateMedia({ reducedMotion });
   await openMapOnApp(page, "/ko/topology/?e2e=1&guides=off", { waitUntil: "domcontentloaded" });

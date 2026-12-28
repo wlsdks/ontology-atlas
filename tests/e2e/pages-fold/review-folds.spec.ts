@@ -4,6 +4,7 @@ import { installMapCheckBridge, PAY, recheckCommits, words } from "../automation
 import { fakeOperations } from "../fake-operations";
 import { navigateInApp } from "../navigate-in-app";
 import { openFolderFromFirstRun } from "../open-folder";
+import { SHEET_GAP } from "../page-fit";
 import { expectPressable, giveRoomBack, narrowPageTo, NARROWEST_PAGE, pastThePage } from "./narrow-page";
 
 /** Review beside the agent's panel: the claim, its code and its commits in one column, and the answers always at the page's foot. */
@@ -41,7 +42,7 @@ for (const [width, window] of [[NARROWEST_PAGE, { width: 1040, height: 720 }], [
       expect(await pastThePage(page)).toEqual([]);
 
       const bar = (await page.getByTestId("review-answers").boundingBox())!;
-      expect(Math.round(bar.y + bar.height), "the answers stand on the page's foot").toBe(window.height);
+      expect(Math.round(bar.y + bar.height), "the answers stand on the page's foot").toBe(window.height - SHEET_GAP);
       const tops = await page.evaluate(() => ["review-asked", "review-says", "review-code", "review-evidence"].map((id) => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top));
       expect(tops, "claim, code, commits").toEqual([...tops].sort((one, other) => one - other));
 

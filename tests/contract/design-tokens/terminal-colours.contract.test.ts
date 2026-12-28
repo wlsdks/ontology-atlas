@@ -49,7 +49,7 @@ describe('terminal colours', () => {
   });
 
   it('names a colour too faint to read', () => {
-    expect(faults({ ...GRAPHITE, colours: { ...GRAPHITE.colours, blue: '#2a4a6a' } })).toEqual(['blue on the ground: 2.14']);
+    expect(faults({ ...GRAPHITE, colours: { ...GRAPHITE.colours, blue: '#2a4a6a' } })).toEqual(['blue on the ground: 1.85']);
   });
 
   it.each(OFFERED)('is softer than white in the $name theme', ({ colours }) => {

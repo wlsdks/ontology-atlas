@@ -30,11 +30,11 @@ export interface ConnectWordsProps {
 export function ConnectWords({ folder, reserveFolderLine = false, title, body, action, link, note }: ConnectWordsProps) {
   const reduced = usePrefersReducedMotion();
   return <>
-    {folder ? <p data-preview-folder className={cn('mt-7 flex h-6 max-w-full min-w-0 items-center justify-center gap-2', reserveFolderLine && !reduced && 'preview-stage-rest-in')}>
+    {folder ? <p data-preview-folder className={cn('mt-6 flex h-6 max-w-full min-w-0 items-center justify-center gap-2', reserveFolderLine && !reduced && 'preview-stage-rest-in')}>
       <FolderGit2 size={ICON_SIZE.lg} aria-hidden className="shrink-0 text-[color:var(--color-text-secondary)]" />
       <span className="shrink-0 text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{folder.name}</span>
       <span data-testid={folder.testId} title={folder.path} className="min-w-0 truncate font-mono text-label leading-label text-[color:var(--color-text-secondary)]">{folder.path}</span>
-    </p> : reserveFolderLine && <p aria-hidden data-preview-folder="reserved" className="invisible mt-7 flex h-6 items-center justify-center gap-2">
+    </p> : reserveFolderLine && <p aria-hidden data-preview-folder="reserved" className="invisible mt-6 flex h-6 items-center justify-center gap-2">
       <FolderGit2 size={ICON_SIZE.lg} className="shrink-0" />
       <span className="text-body leading-body">&nbsp;</span>
     </p>}
