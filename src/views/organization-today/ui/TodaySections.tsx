@@ -69,7 +69,8 @@ export function NewSection({ today, words }: { today: OrganizationToday; words: 
                       data-row
                       data-testid="today-new-row"
                       data-step={answer.step}
-                      // The words on the row as they stand, after the document they are about.
+                      // The words on the row as they stand, after the document they are about. The spaces
+                      // between the columns are not drawn; they keep the row's own text the same words.
                       aria-label={`${group.document.title}, ${words.says(answer.says)} ${words.answer(answer.says, answer.answer)} ${words.t(`steps.${answer.step}`)} ${words.day(answer.arrived)}`}
                       className={cn(ROW, 'h-9 grid-cols-[minmax(0,1fr)_minmax(0,6rem)_minmax(0,4rem)] pl-5')}
                     >
@@ -77,9 +78,11 @@ export function NewSection({ today, words }: { today: OrganizationToday; words: 
                         <span className="text-[color:var(--color-text-tertiary)]">{words.says(answer.says)} </span>
                         <span className="text-[color:var(--color-text-primary)]">{words.answer(answer.says, answer.answer)}</span>
                       </span>
+                      {' '}
                       <span className={cn('truncate text-label leading-label', answer.step === 'differ' ? 'text-[color:var(--color-organization-tension)]' : 'text-[color:var(--color-text-tertiary)]')}>
                         {words.t(`steps.${answer.step}`)}
                       </span>
+                      {' '}
                       <span className="text-right text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{words.day(answer.arrived)}</span>
                     </Link>
                   </li>
