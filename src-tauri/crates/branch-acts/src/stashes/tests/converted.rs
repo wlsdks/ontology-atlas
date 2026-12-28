@@ -187,3 +187,41 @@ fn a_text_that_another_branch_writes_with_other_line_ends_is_named_as_it_comes_b
     assert_eq!(went, Became::Done(as_told));
     assert_eq!(repo.text(TEXT), "one\n");
 }
+
+/// Whichever setting or rule it comes from: Git is asked for the text itself.
+#[test]
+fn every_way_to_other_line_ends_is_named() {
+    let ends = "core.eol";
+    let auto = "core.autocrlf";
+    for (here, there, setting, value, is_rewritten) in [
+        ("# none", "*.txt text", ends, "crlf", true),
+        ("# none", "*.txt text=auto", ends, "crlf", true),
+        ("*.txt -text", "# none", auto, "yes", true),
+        ("*.txt -text", "# none", auto, "1", true),
+        ("*.txt -crlf", "# none", auto, "true", true),
+        ("*.txt binary", "*.txt eol=crlf", ends, "lf", true),
+        // The rule says it another way, and the text is the same.
+        ("*.txt -text", "# none", ends, "crlf", false),
+        ("*.txt text", "*.txt eol=lf", ends, "lf", false),
+    ] {
+        let repo = Planted::new("ends-ways", &[(".gitattributes", here), (TEXT, "a\n")]);
+        repo.branch_with(FEATURE, &[(".gitattributes", there)]);
+        repo.git(&["config", setting, value]);
+        repo.write("새 것.txt", "one\ntwo\n");
+        let stash = stashed_on_the_way(repo.switch(FEATURE, ChangesGo::Stash));
+        let went = repo.give_back(&stash);
+        let is_other = repo.text("새 것.txt") != "one\ntwo\n";
+        let say = format!("{here} to {there}, {setting}={value}: {went:?}");
+        assert_eq!(is_other, is_rewritten, "{say}");
+        let told = if is_other {
+            vec!["새 것.txt"]
+        } else {
+            Vec::new()
+        };
+        let as_told = StashReturned::Returned {
+            kept: None,
+            rewritten: Some(names(&told)),
+        };
+        assert_eq!(went, Became::Done(as_told), "{say}");
+    }
+}

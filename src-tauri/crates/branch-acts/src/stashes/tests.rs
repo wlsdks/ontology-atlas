@@ -14,11 +14,13 @@ use git_calls::test_git::a_turn;
 use super::returning::{StashKept, StashReturned};
 use super::*;
 use crate::refusal::NotStashable;
-use crate::test_repository::{Planted, names, returned, run_in, write_in};
+use crate::test_repository::{Planted, git_in, names, returned, run_in, write_in};
 
 #[cfg(unix)]
 mod at_random;
 mod converted;
+#[cfg(unix)]
+mod git_ended;
 mod left_aside;
 #[cfg(unix)]
 mod others_meanwhile;

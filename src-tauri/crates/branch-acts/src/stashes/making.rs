@@ -197,6 +197,40 @@ pub(super) fn make(
     })
 }
 
+/// Which files of each commit Git writes with other bytes by the rules here than by those of `rules`.
+pub(super) fn written_otherwise(
+    turn: &Turn,
+    top: &Path,
+    rules: &str,
+    files: &[(&str, &[Vec<u8>])],
+) -> Result<Vec<Vec<u8>>, String> {
+    let mut differ = Vec::new();
+    for (commit, names) in files.iter().filter(|(_, names)| !names.is_empty()) {
+        let apart = Apart::new().map_err(|error| coded("git-command-failed", error))?;
+        let git = OnIndexes {
+            turn,
+            top,
+            apart: &apart,
+        };
+        git.writes("its", &["read-tree", commit], &[])?;
+        git.lays_out("its", "there", names, Some(rules))?;
+        git.lays_out("its", "here", names, None)?;
+        let folders = ["there", "here"].map(|folder| apart.file(folder));
+        for name in *names {
+            let [there, here] = [&folders[0], &folders[1]].map(|folder| {
+                match Stands::at(&HeldFiles::of(folder).path(name)) {
+                    Ok(Stands::File(bytes)) => Ok(bytes),
+                    _ => Err(coded("git-command-failed", "git checkout-index")),
+                }
+            });
+            if there? != here? {
+                differ.push(name.clone());
+            }
+        }
+    }
+    Ok(differ)
+}
+
 /// Lines for `update-index --index-info` that give each name back what the last commit has.
 fn as_committed(staged: Vec<Differs>, on_disk: Vec<Differs>) -> Vec<u8> {
     let mut committed: BTreeMap<Vec<u8>, (String, String)> = BTreeMap::new();
@@ -399,7 +433,15 @@ impl OnIndexes<'_> {
         }
         self.writes("committed", &["read-tree", head], &[])?;
         let source = is_converting_otherwise.then_some(head);
-        self.lays_out("committed", "committed-files", names, source)
+        self.lays_out("committed", "committed-files", names, source)?;
+        // Without one of them the place would stay empty, as if the person had deleted the file.
+        let laid_out = self.apart.file("committed-files");
+        let laid_out = HeldFiles::of(&laid_out);
+        let missing = |name: &Vec<u8>| fs::symlink_metadata(laid_out.path(name)).is_err();
+        match names.iter().any(missing) {
+            true => Err(coded("git-command-failed", "git checkout-index")),
+            false => Ok(()),
+        }
     }
 
     /// The commits of the stash, as `git stash` builds and names them.

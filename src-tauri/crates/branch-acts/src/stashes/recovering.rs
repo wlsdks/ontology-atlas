@@ -28,8 +28,8 @@ pub(crate) struct FoundAside {
     /// Atlas's folder under these names, also from an earlier time. Where the list of a press cannot be
     /// read, its files have numbers for names.
     pub(crate) kept: Vec<String>,
-    /// Stashes on the list that hold changes of such a press. Where nothing is back or kept, only they
-    /// do.
+    /// Stashes on the list that hold the changes of such a press, whether or not they are in the folder
+    /// too. Where nothing is back, beside or kept, only they do.
     pub(crate) stashes: Vec<String>,
 }
 
@@ -43,12 +43,21 @@ pub(crate) fn recover(top: &Path) -> Result<Option<FoundAside>, BranchActFailure
     let mut found = FoundAside::default();
     let mut is_any_left = false;
     for press in alone.presses() {
+        let is_on_list = listed(top).map_err(failed)?.contains(&press.stash);
         if !press.has_something_left() {
+            // It was cut off before the first file moved, or once all of them were deleted.
             press.close();
+            // One whose list stays is told by the press itself, or each look would tell it again.
+            if is_on_list && !press.is_open() {
+                is_any_left = true;
+                found.stashes.push(press.stash.clone());
+                if !press.is_cleared {
+                    found.back.extend(all_readable(&press.all_as_before()));
+                }
+            }
             continue;
         }
         is_any_left = true;
-        let is_on_list = listed(top).map_err(failed)?.contains(&press.stash);
         if is_on_list {
             found.stashes.push(press.stash.clone());
         }
@@ -68,7 +77,7 @@ pub(crate) fn recover(top: &Path) -> Result<Option<FoundAside>, BranchActFailure
         press.close();
     }
     found.kept = all_readable(&alone.kept());
-    Ok(is_any_left.then_some(found))
+    Ok((is_any_left && found != FoundAside::default()).then_some(found))
 }
 
 /// The files that Atlas's folder keeps under their own names.
