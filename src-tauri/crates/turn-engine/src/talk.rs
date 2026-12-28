@@ -188,7 +188,8 @@ impl Talk {
             Said::HeldBack { step, why } => self.held_back(&step, why),
             Said::Noted { step, notes } => self.noted(&step, notes),
             Said::Undo { turn, undo } => self.undo_of(&turn, undo),
-            Said::TellsNothing => return self.tells_nothing(),
+            Said::TellsNothing => return self.stands_unheard(Hears::Nothing),
+            Said::AtItsLine => return self.stands_unheard(Hears::AtItsLine),
             Said::AsksFirst(asks) => return self.asks_first(asks),
             // Of the program behind it, and nothing of the conversation.
             Said::GoesOnAs { .. } => return,
@@ -635,11 +636,11 @@ impl Talk {
         }
     }
 
-    fn tells_nothing(&mut self) {
+    fn stands_unheard(&mut self, hears: Hears) {
         self.asks_first(None);
         if self.view().hears == Hears::NotYet {
             self.rows.show(TalkChange::Heard {
-                hears: Hears::Nothing,
+                hears,
                 last_heard_at: None,
             });
         }

@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 
+import { askForChosenAccount } from '@/widgets/agent-talk-panel';
 import { ModelConnections } from '@/widgets/app-settings-menu';
 import { useVaultConnectors } from '@/features/mcp-connectors';
 import { AGENT_CLIENTS } from '@/entities/vault-session';
@@ -40,6 +41,9 @@ import { McpTab } from './mcp/McpTab';
  */
 const WORK_FRAME = cn(PAGE_FRAME, 'pb-6 md:pt-5 lg:pb-12');
 
+/** The agent whose accounts stand beside its chat. */
+const CLAUDE = 'claude-acp';
+
 /** Agent setup: installing, signing in to and connecting the coding agents, and the models Atlas's own agent uses. */
 export function AgentsPage({ search }: { search: AgentsSearch }) {
   const t = useTranslations('agents');
@@ -47,6 +51,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
   const navigate = useNavigate({ from: '/$locale' });
   const openChat = useCallback(
     (runtimeId: string) => {
+      if (runtimeId === CLAUDE) askForChosenAccount();
       // Beside this page where its panel can stand; else on the map.
       if (requestAgentChat(runtimeId)) return;
       queueAgentChatIntent(runtimeId);

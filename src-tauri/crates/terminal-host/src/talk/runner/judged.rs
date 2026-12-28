@@ -40,6 +40,12 @@ impl Runner {
         }
     }
 
+    pub(in crate::talk) fn at_its_line(&mut self, at: SaidAt) {
+        if self.stands == Stands::NotHeard {
+            self.say(at, Said::AtItsLine);
+        }
+    }
+
     /// The agent runs, and no hook of it ever told a thing.
     pub(in crate::talk) fn tells_nothing(&mut self, at: SaidAt) {
         if self.stands == Stands::NotHeard {
