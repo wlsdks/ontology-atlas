@@ -8,10 +8,10 @@
 export const CELL_GAP = 'gap-x-6' as const;
 
 /**
- * Edit, Commit and Push: a name as wide as the widest up to 15rem, what it runs, and whether a pull
- * request's CI runs it too.
+ * Edit, Commit and Push: a name as wide as the widest up to 15rem, what it runs up to 48rem, and
+ * whether a pull request's CI runs it too, right after it: spare width stands at the row's end.
  */
-export const PAIR_GRID = `grid grid-cols-[fit-content(15rem)_minmax(0,1fr)_6rem] ${CELL_GAP}`;
+export const PAIR_GRID = `grid grid-cols-[fit-content(15rem)_fit-content(48rem)_minmax(6rem,1fr)] ${CELL_GAP}`;
 /** Pull request and After merge: a job or workflow, then its file. */
 export const END_GRID = `grid grid-cols-[minmax(0,24rem)_minmax(0,1fr)] ${CELL_GAP}`;
 /** A group, list or row inside the stage's grid. */

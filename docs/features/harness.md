@@ -122,8 +122,10 @@ under every filter because they run whichever agent worked, and their groups say
 (`harness.checks.everyTool`). A tool with nothing on a tab says so and offers every tool.
 
 **Each tab is two panes** (`HarnessPanes`): the list on the page gutter and
-an inspector docked to the window's right edge (`--harness-inspector-w`, 360 to 560px), both the
-window's full height under the toolbar and each scrolling on its own. The list stands where it was
+an inspector docked to the window's right edge, both the
+window's full height under the toolbar and each scrolling on its own. On Context and Guardrails, where a
+file is opened from the list, the list stops at 52.5rem and the inspector takes the rest, at least two fifths, its
+prose at most 40rem wide; on the other tabs the inspector is `--harness-inspector-w` (360 to 560px). The list stands where it was
 left when the person comes back to Harness. The inspector's head (what is
 selected) and foot (its decisions: Keep and Dismiss, Undo, Copy path, Ask an agent) stay in view
 while its body scrolls; a file preview fills the body and counts the lines it shows. Conflicts puts
@@ -207,7 +209,7 @@ five stages on one band, Edit, Commit and Push on this computer, a dashed bounda
 request and After merge in CI (`harness.checks.path.*`). Each stage shows its name and one count;
 Pull request adds its Only in CI count. Push is selected on arrival (else the first stage with
 something); arrow keys, Home and End move along the band. The selected stage's heading says when it
-runs and its list fills the list pane, on column tracks the stage's rows share: Edit is the hook list above; Commit lists commit-time Git
+runs and its list fills the list pane, on column tracks the stage's rows share (on this computer's stages a command takes its own width up to 48rem, so the CI mark stands right after it): Edit is the hook list above; Commit lists commit-time Git
 hooks, then those after a pull or a branch switch; Push, whose heading says that a push
 from Atlas skips them, lists `pre-push`, the checks it runs and the
 scripts it calls (a path inside a pattern is no call), each command marked Also in CI when a pull-request job's verdict names the same
