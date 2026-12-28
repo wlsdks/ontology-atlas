@@ -171,3 +171,123 @@ fn a_folder_with_a_link_in_it_is_not_atlas_s() {
         ("one.md", 2)
     );
 }
+
+/// A disk without hard links, as an exFAT one.
+#[test]
+fn a_lock_that_is_written_counts_as_one_that_is_linked() {
+    let (scratch, lock) = begun("index-lock-written", true);
+    let name = fs::read(lock.folder.join(LOCK)).unwrap();
+    let place = lock_of(&lock.index);
+    let error = write_lock(&lock.folder, &lock.index).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::AlreadyExists);
+    assert!(error.to_string().starts_with("index.lock"), "{error}");
+    assert!(!lock.folder.join(WRITING).exists());
+
+    fs::remove_file(&place).unwrap();
+    write_lock(&lock.folder, &lock.index).unwrap();
+    assert_eq!(fs::read(&place).unwrap(), name);
+    assert!(!lock.folder.join(WRITING).exists());
+    cut_off(lock);
+    assert_eq!(unfinished(&scratch.work), Ok(None));
+    assert_eq!(staged(&scratch), "b.md\none.md");
+    assert_eq!(left(&scratch), Vec::<String>::new());
+}
+
+/// The page would name a lock that nobody holds.
+#[test]
+fn a_lock_that_could_not_be_made_is_not_told_as_another_git_s() {
+    let (_scratch, lock) = begun("index-lock-unmade", false);
+    let nowhere = lock.folder.join("no folder/index");
+    let error = write_lock(&lock.folder, &nowhere).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::NotFound);
+    assert!(!error.to_string().contains("index.lock"), "{error}");
+}
+
+/// Atlas ended between making the lock and writing its name.
+#[test]
+fn an_empty_lock_is_taken_away_only_where_it_is_atlas_s_own() {
+    let old = SystemTime::now() - Duration::from_mins(1);
+    for (is_noted, written, goes) in [
+        (true, None, true),
+        (true, Some(old), false),
+        (false, None, false),
+    ] {
+        let (scratch, lock) = begun("index-lock-empty", true);
+        let place = lock_of(&lock.index);
+        fs::remove_file(&place).unwrap();
+        if is_noted {
+            fs::write(lock.folder.join(WRITING), "").unwrap();
+        }
+        let empty = File::create_new(&place).unwrap();
+        if let Some(written) = written {
+            empty.set_modified(written).unwrap();
+        }
+        drop(empty);
+        // Atlas is still there, and nobody ends what it does.
+        assert_eq!(unfinished(&scratch.work), Ok(None));
+        assert_eq!(left(&scratch).len(), 2);
+        cut_off(lock);
+        assert_eq!(unfinished(&scratch.work), Ok(None));
+        assert_eq!(!place.exists(), goes, "{is_noted} {written:?}");
+        assert_eq!(staged(&scratch) == "b.md\none.md", goes);
+    }
+}
+
+#[test]
+fn a_look_leaves_a_lock_that_is_being_made_alone() {
+    let scratch = Scratch::new("index-lock-looks");
+    let index = index_of(&scratch);
+    let is_over = std::sync::atomic::AtomicBool::new(false);
+    let failed: Vec<Error> = std::thread::scope(|scope| {
+        for _ in 0..4 {
+            scope.spawn(|| {
+                while !is_over.load(Ordering::Relaxed) {
+                    end_left(&scratch.work, &index);
+                }
+            });
+        }
+        let presses = (0..150).map(|_| IndexLock::with_copy(&index, LONGEST_READ).map(drop));
+        let failed = presses.filter_map(Result::err).collect();
+        is_over.store(true, Ordering::Relaxed);
+        failed
+    });
+    assert!(failed.is_empty(), "{failed:?}");
+    assert_eq!(left(&scratch), Vec::<String>::new());
+}
+
+#[test]
+fn a_step_whose_lock_is_gone_replaces_no_index_that_somebody_changed() {
+    for is_staged_since in [false, true] {
+        let (scratch, lock) = begun("index-lock-lost", true);
+        fs::remove_file(lock_of(&lock.index)).unwrap();
+        if is_staged_since {
+            scratch.git(&["add", "c.md"]);
+        }
+        assert_eq!(lock.becomes_index().is_err(), is_staged_since);
+        let names = if is_staged_since {
+            "c.md\none.md"
+        } else {
+            "b.md\none.md"
+        };
+        assert_eq!(staged(&scratch), names);
+        assert_eq!(left(&scratch), Vec::<String>::new());
+    }
+}
+
+/// The commit leaves the entries as the step found them.
+#[test]
+fn a_step_that_was_cut_off_replaces_no_index_after_a_commit() {
+    let scratch = Scratch::new("index-lock-commit");
+    write(&scratch, "c.md");
+    scratch.git(&["add", "c.md"]);
+    let lock = IndexLock::with_copy(&index_of(&scratch), LONGEST_READ).unwrap();
+    let turn = crate::test_git::a_turn();
+    let back = lock.change(&turn, &scratch.work, &["reset", "-q", "--merge", "HEAD"]);
+    assert!(back.unwrap().success());
+    cut_off(lock);
+    fs::remove_file(lock_of(&index_of(&scratch))).unwrap();
+    scratch.git(&["commit", "-qm", "by hand"]);
+    assert_eq!(unfinished(&scratch.work), Ok(None));
+    assert_eq!(staged(&scratch), "c.md\none.md");
+    assert_eq!(left(&scratch), Vec::<String>::new());
+}

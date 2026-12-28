@@ -3,8 +3,8 @@
 //! is staged can run on a copy, and deletes nothing that was not compared.
 //!
 //! Such a step may be done while the index does not say so yet, and Atlas may end just then. So the copy
-//! lies in a folder beside the index, and the lock is a second name of a file in it: [`end_left`] knows
-//! by them which lock is Atlas's own, whether its step was done, and ends what is left of it.
+//! lies in a folder beside the index, and the lock says the name of that folder: [`end_left`] knows by
+//! them which lock is Atlas's own, whether its step was done, and ends what is left of it.
 
 use std::fs::{self, File, Permissions};
 use std::io::{Error, ErrorKind, Result as IoResult, Write as _};
@@ -15,7 +15,7 @@ use std::time::{Duration, Instant, SystemTime};
 use act_door::Turn;
 use hardened_git::GitOutput;
 
-use crate::runner::{run_git_on_index, run_git_write_held};
+use crate::runner::{run_git, run_git_on_index, run_git_write_held};
 
 #[cfg(test)]
 mod tests;
@@ -26,8 +26,13 @@ const LONGEST_READ: Duration = Duration::from_secs(1);
 const PREFIX: &str = "atlas-index-lock-";
 /// Locked for as long as Atlas, or a Git it started for the step, is at work.
 const OWNER: &str = "owner";
-/// The very file that `index.lock` is, with the name of the folder in it.
+/// The very file that `index.lock` is, with the name of the folder in it. A folder without it is one that
+/// is being made, or gone but for its name.
 const LOCK: &str = "lock";
+/// Stands while Atlas writes `index.lock` itself, where the disk gives no file a second name.
+const WRITING: &str = "writing";
+/// The commit that was checked out then.
+const HEAD: &str = "head";
 /// The index as it was locked.
 const BEFORE: &str = "before";
 /// The copy that becomes the index. It has this name only while it is whole.
@@ -42,12 +47,10 @@ pub struct IndexLock {
 }
 
 impl IndexLock {
-    /// One without a copy yet. The error names `index.lock` where another Git has it.
+    /// One without a copy yet. The error names `index.lock` where another Git has it, and only there.
     pub fn take(index: &Path) -> IoResult<Self> {
-        let taken = |error: Error| Error::new(error.kind(), format!("index.lock: {error}"));
-        let lock = lock_of(index);
-        if fs::symlink_metadata(&lock).is_ok() {
-            return Err(taken(ErrorKind::AlreadyExists.into()));
+        if fs::symlink_metadata(lock_of(index)).is_ok() {
+            return Err(of_another());
         }
         let (folder, owner) = folder_beside(index)?;
         let name = folder.file_name().unwrap_or_default().to_string_lossy();
@@ -57,7 +60,10 @@ impl IndexLock {
             folder: folder.clone(),
         };
         fs::write(folder.join(LOCK), name.as_bytes())?;
-        fs::hard_link(folder.join(LOCK), lock).map_err(taken)?;
+        lock(&folder, index)?;
+        if let Some(head) = head(folder_of(index)) {
+            fs::write(folder.join(HEAD), head)?;
+        }
         fs::write(folder.join(BEFORE), fs::read(index)?)?;
         Ok(held)
     }
@@ -103,9 +109,9 @@ impl IndexLock {
         run_git_write_held(turn, cwd, args, &self.file(), &self.owner)
     }
 
-    /// The copy is the index from here on.
+    /// The copy is the index from here on, unless somebody took the lock away and staged or committed.
     pub fn becomes_index(self) -> IoResult<()> {
-        put_in_place(&self.file(), &self.index)
+        install(folder_of(&self.index), &self.folder, &self.index)
     }
 }
 
@@ -117,6 +123,59 @@ impl Drop for IndexLock {
 
 fn lock_of(index: &Path) -> PathBuf {
     index.with_extension("lock")
+}
+
+fn folder_of(index: &Path) -> &Path {
+    index.parent().unwrap_or(index)
+}
+
+fn of_another() -> Error {
+    let kind = ErrorKind::AlreadyExists;
+    Error::new(kind, format!("index.lock: {}", Error::from(kind)))
+}
+
+/// Makes `index.lock`, whole at once where the disk gives a file a second name. An exFAT disk and some
+/// network shares give none.
+fn lock(folder: &Path, index: &Path) -> IoResult<()> {
+    match fs::hard_link(folder.join(LOCK), lock_of(index)) {
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => Err(of_another()),
+        Err(_) => write_lock(folder, index),
+        Ok(()) => Ok(()),
+    }
+}
+
+fn write_lock(folder: &Path, index: &Path) -> IoResult<()> {
+    let (named, lock) = (folder.join(LOCK), lock_of(index));
+    let said = |error: Error| match error.kind() {
+        ErrorKind::AlreadyExists => of_another(),
+        kind => Error::new(kind, format!("no lock of the index: {error}")),
+    };
+    let writing = folder.join(WRITING);
+    fs::write(&writing, "")?;
+    let made = File::create_new(&lock);
+    if made.is_err() {
+        // First, so that nobody takes the empty lock of another Git for this one.
+        let _ = fs::remove_file(&writing);
+    }
+    let mut made = made.map_err(said)?;
+    if let Err(error) = fs::read(&named).and_then(|name| made.write_all(&name)) {
+        drop(made);
+        let _ = fs::remove_file(&lock);
+        return Err(said(error));
+    }
+    fs::remove_file(writing)
+}
+
+/// `None` where Git does not say it. Nothing before the first commit.
+fn head(at: &Path) -> Option<String> {
+    let said = run_git(at, &["rev-parse", "--verify", "--quiet", "HEAD"]).ok()?;
+    let is_said = said.success || said.stderr.trim().is_empty();
+    is_said.then(|| said.stdout.trim().to_string())
+}
+
+fn is_head_as_noted(at: &Path, folder: &Path) -> bool {
+    let noted = fs::read_to_string(folder.join(HEAD)).ok();
+    noted.is_some() && head(at) == noted
 }
 
 /// A new folder, whose owner this is.
@@ -132,7 +191,12 @@ fn folder_beside(index: &Path) -> IoResult<(PathBuf, File)> {
         }
     };
     let made = File::create_new(folder.join(OWNER));
-    match made.and_then(|owner| owner.lock().map(|()| owner)) {
+    // On a disk without locks nobody can say later that this run has ended, and the lock stays.
+    let held = |owner: File| match owner.lock() {
+        Err(error) if error.kind() != ErrorKind::Unsupported => Err(error),
+        _ => Ok(owner),
+    };
+    match made.and_then(held) {
         Ok(owner) => Ok((folder, owner)),
         Err(error) => {
             clear(&folder, index);
@@ -158,9 +222,37 @@ fn put_in_place(copy: &Path, index: &Path) -> IoResult<()> {
     Ok(())
 }
 
+/// The copy as the index. Where somebody took the lock away by hand the step still counts, but over no
+/// entry and no commit made since.
+fn install(at: &Path, folder: &Path, index: &Path) -> IoResult<()> {
+    if !is_own_lock(folder, index) {
+        lock(folder, index)?;
+        let is_as_it_was =
+            is_head_as_noted(at, folder) && entries(at, index) == entries(at, &folder.join(BEFORE));
+        if !is_as_it_was {
+            return Err(Error::other("somebody took the lock away and staged"));
+        }
+    }
+    put_in_place(&folder.join(COPY), index)
+}
+
 fn is_own_lock(folder: &Path, index: &Path) -> bool {
     let name = folder.file_name().unwrap_or_default().to_string_lossy();
-    fs::read(lock_of(index)).is_ok_and(|held| held == name.as_bytes())
+    let lock = lock_of(index);
+    fs::read(&lock).is_ok_and(|held| {
+        held == name.as_bytes() || held.is_empty() && was_being_written(folder, &lock)
+    })
+}
+
+/// Whether Atlas ended between making that empty lock and writing the name into it. Git's own is empty as
+/// well, so the two files must be of one moment, which a FAT disk tells to two seconds.
+fn was_being_written(folder: &Path, lock: &Path) -> bool {
+    let of = |file: &Path| fs::metadata(file).and_then(|it| it.modified()).ok();
+    let (Some(began), Some(made)) = (of(&folder.join(WRITING)), of(lock)) else {
+        return false;
+    };
+    let between = made.duration_since(began);
+    between.unwrap_or_else(|error| error.duration()) <= Duration::from_secs(2)
 }
 
 /// The copy first, so that whoever finds a folder cut off here finds nothing to end; then the lock, where
@@ -174,7 +266,7 @@ fn clear(folder: &Path, index: &Path) {
     if is_own_lock(folder, index) {
         let _ = fs::remove_file(lock_of(index));
     }
-    for name in [BEFORE, LOCK, OWNER] {
+    for name in [BEFORE, HEAD, WRITING, LOCK, OWNER] {
         let _ = fs::remove_file(folder.join(name));
     }
     let _ = fs::remove_dir(folder);
@@ -207,10 +299,12 @@ pub fn end_left(top: &Path, index: &Path) {
 /// A repository copied whole can bring one along: a link is not followed, and no pipe is waited for.
 fn is_as_made(folder: &Path) -> bool {
     let is_folder = fs::symlink_metadata(folder).is_ok_and(|it| it.is_dir());
-    let mut files = [OWNER, LOCK, BEFORE, COPY]
-        .map(|name| folder.join(name))
-        .into_iter();
-    is_folder && files.all(|it| fs::symlink_metadata(it).map_or(true, |it| it.is_file()))
+    let names = [OWNER, LOCK, WRITING, HEAD, BEFORE, COPY];
+    let mut files = names.map(|name| folder.join(name)).into_iter();
+    // The owner is locked before there is a lock, so without one nobody can tell whether he is there.
+    is_folder
+        && folder.join(LOCK).exists()
+        && files.all(|it| fs::symlink_metadata(it).map_or(true, |it| it.is_file()))
 }
 
 /// The file, where neither Atlas nor a Git it started has it any more.
@@ -233,17 +327,14 @@ fn end_one(top: &Path, folder: &Path, index: &Path) -> Result<(), String> {
     let (Ok(was), Ok(is)) = (fs::read(&before), fs::read(&copy)) else {
         return Ok(());
     };
-    if was == is || entries(top, &copy).is_none() {
+    if was == is || entries(top, &copy).is_none() || !is_head_as_noted(top, folder) {
         return Ok(());
     }
-    if !is_own_lock(folder, index) {
-        // Somebody took the lock away by hand. The step still counts where nothing was staged since.
-        fs::hard_link(folder.join(LOCK), lock_of(index)).map_err(|error| error.to_string())?;
-        if entries(top, index) != entries(top, &before) {
-            return Ok(());
-        }
+    match install(top, folder, index) {
+        // What somebody staged since stands.
+        Err(error) if error.kind() == ErrorKind::Other => Ok(()),
+        done => done.map_err(|error| error.to_string()),
     }
-    put_in_place(&copy, index).map_err(|error| error.to_string())
 }
 
 /// `None` where Git cannot read it.
