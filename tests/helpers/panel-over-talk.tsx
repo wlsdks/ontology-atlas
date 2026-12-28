@@ -49,7 +49,7 @@ vi.mock('use-intl', () => ({
     const t = (key: string, values?: Record<string, unknown>) => (values ? `${key}:${JSON.stringify(values)}` : key);
     return Object.assign(t, { has: () => false, rich: t });
   },
-  useFormatter: () => ({ dateTime: (value: Date) => value.toISOString(), number: (value: number) => String(value) }),
+  useFormatter: () => ({ dateTime: (value: Date | number) => new Date(value).toISOString(), number: (value: number) => String(value) }),
 }));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 vi.mock('@/shared/lib/agent-undo', async (original) => ({

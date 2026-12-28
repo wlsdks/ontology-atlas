@@ -202,10 +202,10 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
   }, [filePath, task, isTalkShown]);
   const focusTerminal = useCallback(() => terminal.focus(), [terminal]);
   const { of, talk, offer, choose } = agentTalk;
-  // A command that was sent opened the terminal, and the Enter that sent it is not to enter it too.
-  const isLeftToEnter = useRef(false);
-  const openToEnter = () => {
-    isLeftToEnter.current = true;
+  // A command that was sent opened the terminal, and the Enter that sent it is not to choose in its menu too.
+  const isSentThere = useRef(false);
+  const openForCommand = () => {
+    isSentThere.current = true;
     choose('terminal');
   };
   // Whoever turns to the terminal types in it. Where it came forward by itself, only a keyboard the conversation had goes with it.
@@ -213,8 +213,8 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
   useEffect(() => {
     const focused = document.activeElement;
     const isTurnedTo = offer === 'both' || offer === 'waits';
-    if (stood.current && !isTalkShown && (isTurnedTo || focused === document.body || focused?.closest('[data-work-talk]'))) terminal.focus({ isOnPurpose: isTurnedTo && !isLeftToEnter.current });
-    isLeftToEnter.current = false;
+    if (stood.current && !isTalkShown && (isTurnedTo || focused === document.body || focused?.closest('[data-work-talk]'))) terminal.focus({ isOnPurpose: isTurnedTo && !isSentThere.current });
+    isSentThere.current = false;
     stood.current = isTalkShown;
   }, [isTalkShown, offer, terminal]);
   return (
@@ -235,7 +235,7 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
           {/* The conversation's own ground, so the terminal never shows for the moment it loads in. */}
           {isTalkShown ? <div aria-hidden className="absolute inset-0 bg-[color:var(--color-canvas)]" /> : null}
           <SilentSuspense>
-            <TaskConversation of={of} folder={folder} talk={talk} name={name} isShown={isTalkShown} answer={answer} titleRef={titleRef} file={isTalkShown ? file?.(true) : null} focusFile={focusFile} onOpenTerminal={() => choose('terminal')} onLeftToEnter={openToEnter} nowMs={nowMs} />
+            <TaskConversation of={of} folder={folder} talk={talk} name={name} isShown={isTalkShown} answer={answer} titleRef={titleRef} file={isTalkShown ? file?.(true) : null} focusFile={focusFile} onOpenTerminal={() => choose('terminal')} onSentToTerminal={openForCommand} nowMs={nowMs} />
           </SilentSuspense>
         </>
       ) : null}

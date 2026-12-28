@@ -93,7 +93,6 @@ export function TranscriptOffers({
           t={t}
           heading={t('suggest.followUpHeading')}
           testId="talk-post-turn-suggestion-rows"
-          centered={false}
           items={postTurnSuggestionsHeld}
           canSend={canSend}
           onSelect={onChooseSuggestion}

@@ -12,22 +12,45 @@ afterEach(resetPanel);
 const type = (value: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value } });
 const notice = () => screen.queryByTestId('talk-commands-in-terminal');
 
-it('says that the commands stand in the terminal, and opens it once there is one', async () => {
+it('says where the answer to a command shows, and opens that place once there is one', async () => {
   const claude = newClaude();
   render(<AgentTalkPanel runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[]} resumeLatest={false} />);
   await waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready'));
   type('Look at a/b');
   expect(notice()).toBeNull();
   type('/');
-  expect(notice()).toHaveTextContent('talk.commands.later');
+  expect(notice()).toHaveTextContent('talk.commands');
   expect(within(notice()!).queryByRole('button')).toBeNull();
   type('Run the checks.');
   fireEvent.click(screen.getByTestId('talk-send'));
   await waitFor(() => expect(claude.asked).toHaveLength(1));
   await inTalk(() => claude.finish());
   type('/mo');
-  expect(notice()).toHaveTextContent('talk.commands.open');
+  expect(notice()).toHaveTextContent('talk.commands');
   fireEvent.click(within(notice()!).getByRole('button'));
   expect(await screen.findByTestId('standin-terminal')).toBeInTheDocument();
   expect(claude.talk.did.sent, 'nothing is typed for the person').toEqual([]);
+});
+
+it('shows the terminal at each command, and goes back to an open box', async () => {
+  const claude = newClaude();
+  render(<AgentTalkPanel runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[]} resumeLatest={false} />);
+  await waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready'));
+  type('Run the checks.');
+  fireEvent.click(screen.getByTestId('talk-send'));
+  await waitFor(() => expect(claude.asked).toHaveLength(1));
+  await inTalk(() => claude.finish());
+  for (const at of [0, 1]) {
+    claude.talk.next.send = { kind: 'command-entered' };
+    type('/model');
+    fireEvent.click(screen.getByTestId('talk-send'));
+    await waitFor(() => expect(claude.talk.did.sent).toHaveLength(at + 1));
+    const { id } = claude.talk.did.sent[at]!;
+    await inTalk(() => claude.talk.tell({ kind: 'sending', message: { id, text: '/model', state: { kind: 'command-entered' } } }));
+    expect(await screen.findByTestId('talk-terminal')).toHaveTextContent('talk.terminal.command');
+    fireEvent.click(screen.getByTestId('talk-terminal-back'));
+    expect(screen.queryByTestId('talk-terminal')).toBeNull();
+    expect(screen.queryByTestId('talk-needs-terminal')).toBeNull();
+    expect(screen.getByRole('textbox')).toHaveValue('');
+  }
 });

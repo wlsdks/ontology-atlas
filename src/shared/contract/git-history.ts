@@ -5,6 +5,10 @@ declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
     /** How many commits a commit's history holds that the checked-out one does not, merges included. */
     commits_not_in_head: { kind: 'fetch'; input: CommitsNotInHeadInput; output: CommitsNotInHeadRead; code: never };
+    /** How many commits each local branch holds that the default branch does not, along first parents. */
+    commits_past_default: { kind: 'fetch'; input: CommitsPastDefaultInput; output: CommitsPastDefaultRead; code: never };
+    /** Where a ref left the default branch, and how far the two are apart since. */
+    fork_of_ref: { kind: 'fetch'; input: ForkOfRefInput; output: ForkOfRefRead; code: never };
     /** The newest finished work that changed code in the repository a map stands for, with each code file it changed. */
     last_work: { kind: 'fetch'; input: LastWorkInput; output: LastWorkRead; code: never };
     /** The commits that a merge brought onto the branch, newest first, 200 at a time and without the merges among them. */
@@ -60,6 +64,15 @@ export type CommitsNotInHeadRead = { "kind": "read",
  */
 count: Count | null, } | { "kind": "unread", why: UnreadWork, };
 
+export type CommitsPastDefaultInput = { vaultPath: AskedVault, };
+
+export type CommitsPastDefaultRead = { "kind": "read",
+/**
+ * `null` in a repository without a default branch: the one `origin/HEAD` names, else `main`,
+ * else `master`.
+ */
+past: PastDefault | null, } | { "kind": "unread", why: UnreadWork, };
+
 /**
  * How many.
  */
@@ -97,6 +110,15 @@ filesLeftOut: Count,
  * Newer works that changed no code.
  */
 passedOver: Count, };
+
+export type ForkOfRefInput = { vaultPath: AskedVault, hash: string, };
+
+export type ForkOfRefRead = { "kind": "read",
+/**
+ * `null` in a repository without a default branch: the one `origin/HEAD` names, else `main`,
+ * else `master`.
+ */
+fork: RefFork | null, } | { "kind": "unread", why: UnreadWork, };
 
 export type GitPastCommit = { hash: string, shortHash: string, subject: string, author: string, isoTime: string, merge: boolean,
 /**
@@ -195,6 +217,36 @@ export type MergedSinceRead = { "kind": "read", since: MergedSinceLook, } | { "k
  * in `At`.
  */
 export type Moment = string;
+
+export type PastDefault = { defaultBranch: string,
+/**
+ * By the local branch's name: its commits along first parents that the default branch does not
+ * hold, merges included. `null` where Git took too long to count.
+ */
+commits: { [key in string]: Count } | null, };
+
+/**
+ * Every number is `null` where Git took too long to count.
+ */
+export type RefFork = { defaultBranch: string,
+/**
+ * The first commit along first parents that the default branch holds. `null` where it holds all of
+ * them or the two share none; `commits` is `null` too where Git took too long to look.
+ */
+hash: string | null,
+/**
+ * The commits before it, merges included.
+ */
+commits: Count | null,
+/**
+ * The commits of the default branch that the ref does not have.
+ */
+behind: Count | null,
+/**
+ * The files that differ from the newest commit both have, so that merging the default branch in
+ * adds none. `null` also where the two share no commit.
+ */
+changedFiles: Count | null, };
 
 export type RemoteBranch = {
 /**

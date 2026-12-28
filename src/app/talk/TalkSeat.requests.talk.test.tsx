@@ -152,18 +152,20 @@ const runs = async (asked = 1) => {
   await waitFor(() => expect(claude.asked).toHaveLength(asked));
   await waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'thinking'));
 };
+const folderIsHeld = () => screen.queryByTestId('talk-folder-busy') !== null;
 const pickCodex = () => act(async () => keptPanels.toolPicker('map:/vault:claude-acp')('codex-acp'));
 
-it('sends a pressed request again, once, from the tool the person picks while it runs', async () => {
+it('leaves a pressed request with the agent that works on it as the person picks another one', async () => {
   await openMap();
   await press('Survey the whole codebase.', 20, 'Build the first map');
   await connect();
   await runs();
   await pickCodex();
-  await connect();
-  await waitFor(() => expect(prompts()).toHaveLength(2));
-  expect(prompts()[1]).toContain('Survey the whole codebase.');
-  expect(toasts()).toEqual([]);
+  await waitFor(() => expect(folderIsHeld()).toBe(true));
+  expect([prompts().length, toasts()]).toEqual([1, []]);
+  await ends();
+  await waitFor(() => expect(folderIsHeld()).toBe(false));
+  expect([prompts().length, toasts()]).toEqual([1, []]);
 });
 
 /** "Fix the workaround." is pressed while the first request runs, and goes out as that one ends. */
@@ -176,14 +178,12 @@ async function runsAfterAnother(first: number) {
   await runs(2);
 }
 
-it('sends a request that had waited behind another one again from the tool the person picks', async () => {
+it('leaves a request that had waited behind another one with its agent too', async () => {
   await openMap();
   await runsAfterAnother(24);
   await pickCodex();
-  await connect();
-  await waitFor(() => expect(prompts()).toHaveLength(3));
-  expect(prompts()[2]).toContain('Fix the workaround.');
-  expect(toasts()).toEqual([]);
+  await waitFor(() => expect(folderIsHeld()).toBe(true));
+  expect([prompts().length, toasts()]).toEqual([2, []]);
 });
 
 it('says that a request that had waited behind another one did not finish as the map of another folder’s agent goes', async () => {

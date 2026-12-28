@@ -4,7 +4,8 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::not_in_head::{NotInHead, commits_not_in_head};
-use crate::operations::{CommitsNotInHead, RepositoryRefs};
+use super::past_default::{Measured, commits_past_default, ref_fork};
+use crate::operations::{CommitsNotInHead, CommitsPastDefault, ForkOfRef, RepositoryRefs};
 use crate::reads::Reads;
 use crate::repository_history::git_repository_history;
 use crate::repository_history::opened::git_repository_commit;
@@ -318,6 +319,117 @@ fn a_ref_says_how_many_commits_the_checked_out_one_does_not_have() {
     let budget = Budget::of(CommitsNotInHead::DEADLINE);
     let too_long = commits_not_in_head(&vault, &side, &budget, std::time::Duration::ZERO);
     assert_eq!(too_long, Ok(NotInHead::Uncounted));
+}
+
+fn past_default(folder: &Path) -> Value {
+    let input = serde_json::from_value(json!({ "vaultPath": folder })).unwrap();
+    let budget = Budget::of(CommitsPastDefault::DEADLINE);
+    let answer = Fetches::<CommitsPastDefault>::fetch(&Reads, input, &budget);
+    serde_json::to_value(answer.unwrap()).unwrap()
+}
+
+fn fork(folder: &Path, hash: &str) -> Value {
+    let input = json!({ "vaultPath": folder, "hash": hash });
+    let input = serde_json::from_value(input).unwrap();
+    let budget = Budget::of(ForkOfRef::DEADLINE);
+    let answer = Fetches::<ForkOfRef>::fetch(&Reads, input, &budget);
+    serde_json::to_value(answer.unwrap()).unwrap()
+}
+
+/// `fork`, `commits`, `behind` and `changedFiles`.
+fn apart(folder: &Path, hash: &str) -> [Value; 4] {
+    let answer = fork(folder, hash);
+    ["hash", "commits", "behind", "changedFiles"].map(|field| answer["fork"][field].clone())
+}
+
+/// `main` is at `first`, five commits behind `origin/main`, where `side` was cut, which merged a later
+/// `origin/main` and a part of its own.
+#[test]
+fn a_branch_says_where_it_left_the_default_branch_and_what_it_holds_since() {
+    let planted = Planted::new("refs-past-default");
+    let first = commit(&planted, "first");
+    planted.git(&["branch", "held"]);
+    planted.git(&["switch", "-q", "-c", "landing"]);
+    for number in 1..=5 {
+        write(&planted, &format!("landed-{number}.txt"), "landed\n");
+        commit(&planted, "landed");
+    }
+    let left_at = planted.git(&["rev-parse", "HEAD~1"]);
+    planted.git(&["update-ref", "refs/remotes/origin/main", "landing"]);
+    planted.git(&[
+        "symbolic-ref",
+        "refs/remotes/origin/HEAD",
+        "refs/remotes/origin/main",
+    ]);
+    planted.git(&["switch", "-q", "-c", "part", &left_at]);
+    write(&planted, "part.txt", "part\n");
+    commit(&planted, "part one");
+    commit(&planted, "part two");
+    planted.git(&["switch", "-q", "-c", "side", &left_at]);
+    write(&planted, "side.txt", "side\n");
+    commit(&planted, "side");
+    for merged in ["part", "landing"] {
+        let merge = ["merge", "-q", "--no-ff", "-m", "merge", merged];
+        by_mina(&planted, &planted.work, &merge);
+    }
+    let side = planted.git(&["rev-parse", "HEAD"]);
+    planted.git(&["switch", "-q", "--orphan", "alone"]);
+    let alone = commit(&planted, "alone");
+
+    let past = past_default(&planted.work);
+    assert_eq!(past["past"]["defaultBranch"], "main");
+    assert_eq!(
+        past["past"]["commits"],
+        json!({ "alone": 1, "held": 0, "landing": 0, "main": 0, "part": 2, "side": 3 })
+    );
+    assert_eq!(
+        apart(&planted.work, &side),
+        [json!(left_at), json!(3), json!(0), json!(2)],
+        "what it merged of main is not its own"
+    );
+    let two_ahead = planted.git(&["rev-parse", "part"]);
+    assert_eq!(
+        apart(&planted.work, &two_ahead),
+        [json!(left_at), json!(2), json!(1), json!(1)]
+    );
+    assert_eq!(
+        apart(&planted.work, &first),
+        [Value::Null, json!(0), json!(5), json!(0)]
+    );
+    assert_eq!(
+        apart(&planted.work, &alone),
+        [Value::Null, json!(1), json!(6), Value::Null]
+    );
+    let gone = fork(&planted.work, &"0".repeat(40));
+    assert_eq!(gone, json!({ "kind": "unread", "why": "unreadable" }));
+
+    let vault = GrantedVault::named_or_code(&planted.work.to_string_lossy()).unwrap();
+    let budget = Budget::of(ForkOfRef::DEADLINE);
+    let zero = std::time::Duration::ZERO;
+    let Measured::FromDefault(slow) = commits_past_default(&vault, &budget, zero).unwrap() else {
+        panic!("it has a default branch")
+    };
+    assert_eq!(serde_json::to_value(slow).unwrap()["commits"], Value::Null);
+    let Measured::FromDefault(slow) = ref_fork(&vault, &side, &budget, zero).unwrap() else {
+        panic!("it has a default branch")
+    };
+    let nothing = json!({ "defaultBranch": "main", "hash": null, "commits": null, "behind": null, "changedFiles": null });
+    assert_eq!(serde_json::to_value(slow).unwrap(), nothing);
+}
+
+#[test]
+fn without_a_default_branch_there_is_no_fork_and_no_number() {
+    let planted = Planted::new("refs-no-default");
+    let first = commit(&planted, "first");
+    planted.git(&["branch", "-m", "main", "work"]);
+    let none = |field: &str| json!({ "kind": "read", field: null });
+    assert_eq!(past_default(&planted.work), none("past"));
+    assert_eq!(fork(&planted.work, &first), none("fork"));
+    let outside = planted.top.join("outside");
+    fs::create_dir_all(&outside).unwrap();
+    let no_history = json!({ "kind": "unread", "why": "no-history" });
+    assert_eq!(past_default(&outside), no_history);
+    assert_eq!(fork(&outside, &first), no_history);
 }
 
 #[test]

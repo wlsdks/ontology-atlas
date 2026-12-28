@@ -22,7 +22,8 @@
     "failed": {
       "start": "{agent} did not start",
       "again": "Try again"
-    }
+    },
+    "asks": "Worth asking now"
   },
   "codeCopy": "Copy",
   "codeCopied": "Copied",
@@ -221,6 +222,7 @@
   },
   "close": "Close conversation",
   "composerPlaceholder": "Ask, or give it a task",
+  "composerPlaceholderQueues": "Write now and it is sent after this answer",
   "composerPlaceholderSubject": "Ask about {subject}, or give it a task",
   "startingSuggestions": "Good first requests",
   "composerHint": "Enter to send · ⇧Enter for a new line",
@@ -243,12 +245,26 @@
   "modeUnverified": "{name} · Not checked",
   "modeUnverifiedHint": "Not checked yet.",
   "runtimePicker": "Agent to chat with",
-  "runtimeGroup": {
-    "codingAgents": "Your coding agents",
-    "codingAgentsHint": "Runs in that program, with its tools and its account",
-    "directModel": "Direct to a model",
-    "directModelHint": "Atlas sends each request and writes it to the log",
-    "afterTurn": "{kind} · after this turn"
+  "answerer": {
+    "another": "Has its own chat",
+    "anotherEnds": "Picking one stops this answer",
+    "afterTurn": "Can change once this answer is done",
+    "unnamed": "Default model",
+    "default": "Default",
+    "direct": "Direct to a model",
+    "directHint": "Atlas sends each request and writes it to the log",
+    "effortOf": "{model} reasoning effort",
+    "effortHint": "Higher thinks longer",
+    "effortNone": "This model has no effort to choose",
+    "effortUntold": "{agent} has not listed its models yet",
+    "effort": {
+      "minimal": "Minimal",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "xhigh": "Higher",
+      "max": "Max"
+    }
   },
   "tool": {
     "connect": "Connect to the folder",
@@ -387,7 +403,8 @@
     },
     "model": {
       "title": "This account does not have this model",
-      "hint": "Choose another model beside the agent's name, then press \"Try again\". What an account has depends on its plan."
+      "hint": "Choose another model beside Send, then press \"Try again\". What an account has depends on its plan.",
+      "pick": "Pick a model this account has, then send again. Your settings file stays as it is."
     },
     "unknown": {
       "title": "Something went wrong",
@@ -427,6 +444,8 @@
   },
   "notice": {
     "turnFailed": "The answer failed before it finished. What you see is everything that arrived.",
+    "turnFailedBeforeAnswer": "There was no answer: the turn failed before it began.",
+    "turnWithoutModel": "This account does not have that model, so there was no answer.",
     "turnCutOff": "The answer was cut off before it finished. What you see is everything that arrived.",
     "modeMoved": "The agent moved this conversation {known, select, yes {from {from} to {mode}} other {into {mode}}}, a mode that accepts file edits without asking you first.",
     "autoRefused": "Denied without asking · {detail}. It is outside what this conversation may do.",
@@ -497,7 +516,7 @@
     }
   },
   "modeName": {
-    "the-persons": "Your settings",
+    "the-persons": "Your permissions",
     "default": "Ask first",
     "plan": "Plan only",
     "auto": "Auto",
@@ -526,10 +545,10 @@
     "seeReport": "See the report",
     "seeAnswer": "See the new answer"
   },
-  "folderBusy": "{known, select, yes {The conversation on {screen} is working in this folder.} other {Another conversation is working in this folder.}} What you send here waits until it finishes. Press Stop to end it now.",
-  "folderWaiting": "{known, select, yes {The conversation on {screen} is waiting for your answer.} other {Another conversation in this folder is waiting for your answer.}} What you send here waits until it finishes. Press Stop to end it now.",
-  "folderRunning": "{known, select, yes {A command that the conversation on {screen} started is still running.} other {A command that another conversation in this folder started is still running.}} What you send here waits until it ends. Press Stop to end it now.",
-  "folderPerhaps": "{known, select, yes {Atlas cannot tell whether a command that the conversation on {screen} started is still running.} other {Atlas cannot tell whether a command that another conversation in this folder started is still running.}} What you send here waits until you press Stop. Such a command stops with it.",
+  "folderBusy": "{known, select, agent {{agent} is still working in this folder.} yes {The conversation on {screen} is working in this folder.} other {Another conversation is working in this folder.}} What you send here waits until it finishes. Press Stop to end it now.",
+  "folderWaiting": "{known, select, agent {{agent} is waiting for your answer.} yes {The conversation on {screen} is waiting for your answer.} other {Another conversation in this folder is waiting for your answer.}} What you send here waits until it finishes. Press Stop to end it now.",
+  "folderRunning": "{known, select, agent {A command that {agent} started is still running.} yes {A command that the conversation on {screen} started is still running.} other {A command that another conversation in this folder started is still running.}} What you send here waits until it ends. Press Stop to end it now.",
+  "folderPerhaps": "{known, select, agent {Atlas cannot tell whether a command that {agent} started is still running.} yes {Atlas cannot tell whether a command that the conversation on {screen} started is still running.} other {Atlas cannot tell whether a command that another conversation in this folder started is still running.}} What you send here waits until you press Stop. Such a command stops with it.",
   "sendWhenFree": "Sent when the other conversation finishes",
   "commandLeft": "Command running",
   "mapRun": {
@@ -591,6 +610,7 @@
       "asks": "{program} has a question. Answer it in the terminal below. It waits until you do.",
       "unread": "This conversation shows only in the terminal.",
       "noMore": "Nothing more is heard from this terminal, so the conversation goes on only here.",
+      "command": "What the command shows is here. Go back once you are done.",
       "opened": "The same {program} in its terminal.",
       "back": "Back to the conversation",
       "label": "Terminal of {program}",
@@ -658,10 +678,7 @@
         "for-the-person-everywhere": "For you, in every folder"
       }
     },
-    "commands": {
-      "open": "{program} shows its list of commands only in its terminal.",
-      "later": "{program} shows its list of commands only in its terminal, which opens with your next message."
-    },
+    "commands": "Enter runs this {program} command. Its menu or result shows in the terminal.",
     "toolsLeftOut": "Not used in new conversations: {tools}. Changed since you allowed it; allow it again in Agents.",
     "wholeWords": "Codex sends its words once each message is finished. The terminal shows them as they are written."
   }
