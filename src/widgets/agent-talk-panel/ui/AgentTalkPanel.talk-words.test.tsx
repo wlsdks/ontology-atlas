@@ -429,8 +429,10 @@ describe('words given to one agent while another is picked', () => {
     view.rerender(app('claude-acp'));
     await waitFor(() => expect(shown('claude-acp').getByRole('textbox')).toHaveValue(''));
     expect(claude.asked).toEqual(['First']);
+    expect(shown('claude-acp').getByTestId('talk-awaited')).toHaveTextContent('awaitedBy');
     await inTalk(() => claude.finish());
     await waitFor(() => expect(claude.asked).toEqual(['First', 'For Codex']));
+    expect(shown('claude-acp').queryByTestId('talk-awaited')).toBeNull();
     expect(claude.talk.did.opened.at(-1)).toMatchObject({ program: 'codex' });
     expect(shown('claude-acp').getByRole('textbox')).toHaveValue('');
     view.rerender(app('codex-acp'));

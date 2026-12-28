@@ -30,10 +30,10 @@ export function NeedsTerminalNotice({ t, needs, onOpenTerminal }: { t: ChatT; ne
   return <NoticeRow testId="talk-needs-terminal" onOpenTerminal={onOpenTerminal}>{t(`talk.away.${lineKeyOf(needs, program)}`, { program: name })}</NoticeRow>;
 }
 
-/** Neither program tells Atlas which commands it has, so a `/` leads to no list here: it says where the answer shows. */
-export function CommandsNotice({ t, onOpenTerminal }: { t: ChatT; onOpenTerminal: (() => void) | null }) {
+/** For a command the list does not have: it runs all the same, and this says where its answer shows. */
+export function CommandsNotice({ t, isKnown, onOpenTerminal }: { t: ChatT; isKnown: boolean; onOpenTerminal: (() => void) | null }) {
   const { name } = useProgramOfPanel();
-  return <NoticeRow testId="talk-commands-in-terminal" onOpenTerminal={onOpenTerminal}>{t('talk.commands', { program: name })}</NoticeRow>;
+  return <NoticeRow testId="talk-commands-in-terminal" onOpenTerminal={onOpenTerminal}>{t(isKnown ? 'talk.commands' : 'talk.commandUnknown', { program: name })}</NoticeRow>;
 }
 
 /** Codex tells nothing of a message before it is finished, which may take minutes. */

@@ -5,13 +5,15 @@ import {
   CHAT_WIDTH_MIN,
   CHAT_WIDTH_STORAGE_KEY,
   MAP_MIN_WIDTH,
-  RAIL_WIDTH,
   clampChatWidth,
   defaultChatWidth,
   maxChatWidth,
   readStoredChatWidth,
   writeStoredChatWidth,
 } from './panel-width';
+
+/** The rail with names; without them it leaves 12px more. */
+const RAIL = 64;
 
 /**
  * The user decides the width, and **we protect the map's share.**
@@ -23,8 +25,8 @@ import {
 describe('chat panel width: the user drags it, the map is protected', () => {
   it('on a wide screen the cap is set by what the map needs', () => {
     // 1512 − 64 (rail) − 540 (map) = 908
-    expect(maxChatWidth(1512)).toBe(1512 - RAIL_WIDTH - MAP_MIN_WIDTH);
-    expect(clampChatWidth(2000, 1512)).toBe(908);
+    expect(maxChatWidth(1512, RAIL)).toBe(1512 - RAIL - MAP_MIN_WIDTH);
+    expect(clampChatWidth(2000, 1512, RAIL)).toBe(908);
   });
 
   it('on a narrow screen the floor wins, so the panel never becomes unreadable', () => {
@@ -32,21 +34,21 @@ describe('chat panel width: the user drags it, the map is protected', () => {
      * 800 − 64 − 540 = 196, below the lower bound of 320. Following the arithmetic
      * would turn the panel into vertical text, so a slightly narrower map wins.
      */
-    expect(maxChatWidth(800)).toBe(CHAT_WIDTH_MIN);
-    expect(clampChatWidth(600, 800)).toBe(CHAT_WIDTH_MIN);
+    expect(maxChatWidth(800, RAIL)).toBe(CHAT_WIDTH_MIN);
+    expect(clampChatWidth(600, 800, RAIL)).toBe(CHAT_WIDTH_MIN);
   });
 
   it('never goes below the floor', () => {
-    expect(clampChatWidth(100, 1512)).toBe(CHAT_WIDTH_MIN);
+    expect(clampChatWidth(100, 1512, RAIL)).toBe(CHAT_WIDTH_MIN);
   });
 
   it('an unmeasurable value falls back to the default, so there is no 0px panel', () => {
-    expect(clampChatWidth(Number.NaN, 1512)).toBe(CHAT_WIDTH_DEFAULT);
-    expect(maxChatWidth(Number.NaN)).toBe(CHAT_WIDTH_DEFAULT);
+    expect(clampChatWidth(Number.NaN, 1512, RAIL)).toBe(CHAT_WIDTH_DEFAULT);
+    expect(maxChatWidth(Number.NaN, RAIL)).toBe(CHAT_WIDTH_DEFAULT);
   });
 
   it('rounds to an integer, because a half-pixel width smears text', () => {
-    expect(clampChatWidth(420.4, 1512)).toBe(420);
+    expect(clampChatWidth(420.4, 1512, RAIL)).toBe(420);
   });
 
   /**
@@ -57,10 +59,10 @@ describe('chat panel width: the user drags it, the map is protected', () => {
    */
   it('the default width opens the dock in its whole shape, not its folded one', () => {
     expect(CHAT_WIDTH_DEFAULT).toBeGreaterThan(CHAT_WIDTH_MIN);
-    expect(CHAT_WIDTH_DEFAULT).toBeLessThanOrEqual(maxChatWidth(1512));
-    expect(defaultChatWidth(1512)).toBe(CHAT_WIDTH_DEFAULT);
+    expect(CHAT_WIDTH_DEFAULT).toBeLessThanOrEqual(maxChatWidth(1512, RAIL));
+    expect(defaultChatWidth(1512, RAIL)).toBe(CHAT_WIDTH_DEFAULT);
     // The default must survive the clamp unchanged — a default the clamp rewrites is not one.
-    expect(clampChatWidth(CHAT_WIDTH_DEFAULT, 1512)).toBe(CHAT_WIDTH_DEFAULT);
+    expect(clampChatWidth(CHAT_WIDTH_DEFAULT, 1512, RAIL)).toBe(CHAT_WIDTH_DEFAULT);
   });
 });
 
@@ -71,22 +73,27 @@ describe('chat panel width: the user drags it, the map is protected', () => {
  */
 describe('chat panel width: the page keeps the least it folds for', () => {
   it('leaves 540 at the app\u2019s smallest window, opened or dragged', () => {
-    expect(defaultChatWidth(1040)).toBe(436);
-    expect(clampChatWidth(900, 1040)).toBe(436);
+    expect(defaultChatWidth(1040, RAIL)).toBe(436);
+    expect(clampChatWidth(900, 1040, RAIL)).toBe(436);
+  });
+
+  it('gives the panel what a rail of icons alone leaves', () => {
+    expect(defaultChatWidth(1040, 52)).toBe(448);
+    expect(maxChatWidth(1512, 52)).toBe(maxChatWidth(1512, RAIL) + 12);
   });
 
   it('takes the whole ceiling once the screen can pay for it', () => {
-    expect(defaultChatWidth(1512)).toBe(CHAT_WIDTH_DEFAULT);
-    expect(defaultChatWidth(1920)).toBe(CHAT_WIDTH_DEFAULT);
+    expect(defaultChatWidth(1512, RAIL)).toBe(CHAT_WIDTH_DEFAULT);
+    expect(defaultChatWidth(1920, RAIL)).toBe(CHAT_WIDTH_DEFAULT);
     // The step where the ceiling starts to win: 520 + 64 + 540.
-    expect(defaultChatWidth(1124)).toBe(CHAT_WIDTH_DEFAULT);
-    expect(defaultChatWidth(1123)).toBe(519);
+    expect(defaultChatWidth(1124, RAIL)).toBe(CHAT_WIDTH_DEFAULT);
+    expect(defaultChatWidth(1123, RAIL)).toBe(519);
   });
 
   it('still refuses to make an unreadable panel, and still answers an unmeasurable screen', () => {
     // Below both promises the lower bound wins, exactly as it does for a dragged width.
-    expect(defaultChatWidth(800)).toBe(CHAT_WIDTH_MIN);
-    expect(defaultChatWidth(Number.NaN)).toBe(CHAT_WIDTH_DEFAULT);
+    expect(defaultChatWidth(800, RAIL)).toBe(CHAT_WIDTH_MIN);
+    expect(defaultChatWidth(Number.NaN, RAIL)).toBe(CHAT_WIDTH_DEFAULT);
   });
 });
 
