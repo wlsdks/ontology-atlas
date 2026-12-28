@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { plannedStart, scriptedStartedWork, startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask, StartedWorkLink, StartPreview, StartRequest, TaskTerminal, Told } from '@/shared/lib/started-work/started-work-link';
 
-import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, programStateOf, shownPlainOf, stageContinues, type AgentDoing } from './work-desk';
+import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, programStateOf, shownPlainOf, canGoOn, type AgentDoing } from './work-desk';
 
 const claude = startedTask.terminals[0]!;
 const shell: TaskTerminal = { id: 's1', kind: 'shell', isRunning: true, agent: null };
@@ -83,7 +83,7 @@ describe('the desk', () => {
 
   it('asks a terminal alone for no report, and words that come back stay with no agent', async () => {
     let refuse = (_: Awaited<ReturnType<StartedWorkLink['start']>>) => {};
-    const { desk, link } = deskOver([], { start: vi.fn(() => new Promise((answer) => { refuse = answer; })) });
+    const { desk, link } = deskOver([], { start: vi.fn(() => new Promise<Awaited<ReturnType<StartedWorkLink['start']>>>((answer) => { refuse = answer; })) });
     desk.openTask(NEW_TASK);
     desk.editBox(NEW_TASK, { text: 'look at login', opensTerminalOnly: true });
     const starting = desk.startBox(NEW_TASK, '/shop');
@@ -511,9 +511,9 @@ describe('ending and taking off', () => {
 
 it('leaves Continue to the stage where the agent ended, whatever plain terminal stands beside it', () => {
   const ended: StartedTask = { ...startedTask, canContinue: true, terminals: [{ ...claude, isRunning: false, agent: null }, shell] };
-  expect(stageContinues(ended)).toBe(true);
-  expect(stageContinues({ ...ended, terminals: [] })).toBe(true);
-  expect(stageContinues({ ...ended, canContinue: false })).toBe(false);
+  expect(canGoOn(ended)).toBe(true);
+  expect(canGoOn({ ...ended, terminals: [] })).toBe(true);
+  expect(canGoOn({ ...ended, canContinue: false })).toBe(false);
 });
 
 it('claims of a plain terminal only what is known: that it ended, never that a program runs in it', () => {

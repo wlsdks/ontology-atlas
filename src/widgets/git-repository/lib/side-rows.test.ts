@@ -10,7 +10,7 @@ const at = (n: number) => String(n).padStart(40, "0");
 const REFS = refsWith({
   head: { kind: "branch", name: "feat/list", hash: at(1) },
   branches: [branchLike("fix/map", at(3)), branchLike("feat/list", at(1), { isCurrent: true }), branchLike("notes", at(4)), branchLike("feat/chat", at(5)), branchLike("feat/plan", at(9)), branchLike("main", at(2))],
-  remotes: [{ name: "team/origin", branches: [{ name: "feat/chat", hash: at(6), committedAt: null }], leftOut: 0 }],
+  remotes: [{ name: "team/origin", branches: [{ name: "feat/chat", hash: at(6), subject: "a change", committedAt: null }], leftOut: 0 }],
   tags: [{ name: "v1", hash: at(7), madeAt: null }],
   worktrees: [
     { id: "main", path: "/work/here", folderName: "here", branch: "feat/list", hash: at(1), isThis: true, isMissing: false },

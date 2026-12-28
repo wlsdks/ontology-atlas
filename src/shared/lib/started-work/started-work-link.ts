@@ -109,8 +109,8 @@ export type StartPreview =
       /** Whether the new folder misses files Git ignores; `unknown` when Git took too long to say. */
       leftOut: 'ignoredFiles' | 'nothing' | 'unknown';
       /**
-       * The sentence `start` puts behind the message when `asksReport` is true. Show it as it is, and send
-       * `asksReport` only while it is shown. Null for an empty message and for a command such as `/review`.
+       * The sentence `start` puts behind the message when `asksReport` is true; Settings says so, and turns it off.
+       * Null for an empty message and for a command such as `/review`.
        */
       reportRequest: string | null;
       /** The person's shell found no Claude Code when it was asked last. Start asks anew, so it can still be pressed. */
@@ -118,6 +118,8 @@ export type StartPreview =
       problem: StartedWorkRefusal | null;
     }
   | { is: 'refused'; why: StartedWorkRefusal };
+
+export type PlannedStart = Extract<StartPreview, { is: 'would' }>;
 
 /** What a failed start made and could not clear away without force. Both null: nothing is left. */
 export interface LeftBehind {

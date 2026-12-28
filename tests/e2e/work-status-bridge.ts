@@ -15,7 +15,9 @@ import type { StartedWorkChangesOutput, StartedWorkFileOutput } from "../../src/
 import type { StartedTask } from "../../src/shared/lib/started-work/started-work-link";
 import type { CleanupPlan } from "../../src/shared/contract/work-status";
 import type { Became } from "../../src/shared/lib/atlas-client/act";
+import type { ListedRefs } from "../../src/shared/contract/git-history";
 import type { ActFakes, OperationFakes, StreamFakes } from "../helpers/fake-operations";
+import { refsWith } from "../helpers/repository-refs";
 import { answerWithoutMacHand } from "./no-mac-hand";
 
 import { agentsOf } from "./agent-talks";
@@ -174,6 +176,8 @@ export interface OpenOptions {
   talkBefore?: Record<string, EarlierLines>;
   /** By step, what `task_talk_step` answers. */
   talkSteps?: Record<string, KeptDetail>;
+  /** The branches a new worktree can be made of; `main` alone by default. */
+  refs?: ListedRefs;
   /** The repository's root, as `work_status_read` names it; `REPO_ROOT` by default. */
   root?: string;
   /** Answers for `work_status_command_line` by command; any other command is reduced by a small stand-in rule. */
@@ -214,6 +218,7 @@ interface InitArgs {
   talkBefore: Record<string, EarlierLines>;
   earlierTalks: Record<string, string>;
   talkSteps: Record<string, KeptDetail>;
+  refs: ListedRefs;
   root: string;
   commandLines: Record<string, CommandLineAnswer>;
   over: boolean;
@@ -255,13 +260,14 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     talkBefore: options.talkBefore ?? {},
     earlierTalks: options.earlierTalks ?? {},
     talkSteps: options.talkSteps ?? {},
+    refs: options.refs ?? refsWith(),
     root: options.root ?? REPO_ROOT,
     commandLines: options.commandLines ?? {},
     over: options.over ?? false,
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionsRead, tasks, changes, ends, files, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionsRead, tasks, changes, ends, files, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, refs, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown; unregisterCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: sessionsRead, pulse, load, buildOutput };
@@ -518,6 +524,14 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       task_earlier_talk: ({ task }) => ({ terminal: earlierTalks[task] ?? null }),
       task_talk_before: ({ line }) => structuredClone(talkBefore[line]) ?? notHeld("task-talk-before-not-held"),
       task_talk_step: ({ step }) => structuredClone(talkSteps[step]) ?? notHeld("task-talk-step-not-held"),
+      code_folder_refs: () => ({ kind: "read", refs: structuredClone(refs) }),
+      new_task_settings: ({ repositoryPath }) => ({
+        kind: "read",
+        settings: {
+          file: "read", unreadable: [], prefix: null, place: { kept: null, beside: `${repositoryPath}-worktrees` },
+          startingPoint: { kept: null, automatic: "origin/main", branches: refs.branches.map(({ name }) => ({ reference: `refs/heads/${name}`, name, isRemote: false })) },
+        },
+      }),
       build_output_read: () => structuredClone(state.buildOutput),
       build_output_rule_news: () => ({ isOn: false, shortFreeBytes: null, gainedBytes: 0 }),
       build_output_stop: () => {
@@ -588,17 +602,28 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       started_work_lost: () => ({ is: "done", value: [] }),
       started_work_changes: () => structuredClone(told.changes),
       started_work_file: ({ path }) => structuredClone(told.files[String(path)]) ?? new Promise(() => undefined),
-      started_work_preview: ({ branch, message }) => ({
-        is: "would", branch: branch ?? "new-task", folder: `${root}-worktrees/new-task`, leftOut: "nothing", problem: null, baseGone: null, settingsFile: "read", unreadable: [],
-        reportRequest: /^\s*(\/|$)/.test(String(message)) ? null : reportRequest,
-        agentMissing: false,
-        from: { name: "origin/main", isRemote: true, commit: "a".repeat(40), committedAt: Date.now() - 3_600_000, fetchedAt: Date.now() - 60_000 },
-      }),
+      started_work_preview: ({ branch, message, goesOnWith }) => {
+        const there = refs.branches.find(({ name }) => goesOnWith === `refs/heads/${name}`);
+        const isRemoteOnly = String(goesOnWith ?? "").startsWith("refs/remotes/");
+        const named = branch ?? (String(message).trim().toLowerCase().split(/\s+/).slice(0, 5).join("-") || "work-1");
+        const name = goesOnWith ? String(goesOnWith).replace(/^refs\/(heads|remotes\/[^/]+)\//, "") : String(named);
+        const isTaken = !goesOnWith && refs.branches.some((each) => each.name === name);
+        return {
+          is: "would", branch: name, folder: there?.openIn ?? `${root}-worktrees/${name.replaceAll("/", "-")}`, leftOut: "nothing", baseGone: null, settingsFile: "read", unreadable: [],
+          problem: isTaken ? { is: "nameTaken", name, free: `${name}-2` } : null,
+          makes: there?.openIn ? "nothing" : there ? "worktree" : isRemoteOnly ? "followingBranchAndWorktree" : "branchAndWorktree",
+          uncommitted: there?.openIn ? (Object.entries(state.activity).find(([id]) => id === there.openInWorktreeId)?.[1]?.uncommitted ?? null) : null,
+          reportRequest: /^\s*(\/|$)/.test(String(message)) ? null : reportRequest,
+          agentMissing: false,
+          from: { name: "origin/main", isRemote: true, commit: "a".repeat(40), committedAt: Date.now() - 3_600_000, fetchedAt: Date.now() - 60_000 },
+        };
+      },
       terminal_attach: ({ id, output: channel }) => {
         const wrote = output[String(id)];
         if (wrote !== undefined) (channel as { onmessage: (bytes: ArrayBuffer) => void }).onmessage(new TextEncoder().encode(wrote).buffer);
         return { attach: 1, cols: 100, rows: 30 };
       },
+      git_fetch_code_folder: () => true,
       terminal_write: () => null,
       terminal_detach: () => null,
       terminal_resize: () => null,

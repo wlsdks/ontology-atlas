@@ -1,0 +1,264 @@
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import { talkBoxes } from '@/features/talk-box';
+import type { ListedRefs } from '@/shared/contract/git-history';
+import { plannedStart, startedTask } from '@/shared/lib/started-work/started-work.fixture';
+import type { StartedTask, StartedWorkLink } from '@/shared/lib/started-work/started-work-link';
+import { branchLike, refsWith } from '@/tests/helpers/repository-refs';
+
+import en from '../../../../../../messages/en.json';
+import { NEW_TASK } from '../../../model/work/work-desk';
+import { workDesk } from '../desk';
+import { DeskForm, type DeskFormProps } from './DeskForm';
+
+const git = vi.hoisted(() => ({ refs: null as ListedRefs | null, fetches: 0, fetched: null as ListedRefs | null }));
+vi.mock('@/shared/lib/git/repository/refs', () => ({
+  codeFolderRefs: async () => git.refs,
+  fetchCodeFolder: async () => {
+    git.fetches += 1;
+    git.refs = git.fetched ?? git.refs;
+    return true;
+  },
+}));
+vi.mock('@/entities/vault-session', async (original) => ({ ...(await original<object>()), useLocalVaultState: () => ({ handle: null }) }));
+vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
+const link = vi.hoisted(() => ({ calls: {} as Partial<StartedWorkLink>, tasks: [] as StartedTask[] }));
+vi.mock('../desk', async () => {
+  const { createWorkDesk } = await import('../../../model/work/work-desk');
+  const { scriptedStartedWork: scripted } = await import('@/shared/lib/started-work/started-work.fixture');
+  const answers = scripted();
+  const calls = new Proxy(answers, { get: (of, name) => (name === 'list' ? async () => ({ is: 'done', value: link.tasks }) : ((link.calls as Record<string | symbol, unknown>)[name] ?? Reflect.get(of, name))) });
+  return { workDesk: createWorkDesk({ link: calls, open: () => ({ library: { cols: 1, rows: 1 }, focus: vi.fn(), close: vi.fn(), onEnter: vi.fn(), onResizedText: () => () => undefined, onKeyTyped: () => () => undefined, status: () => ({ hasEnded: false }), onStatus: vi.fn() }) as never, end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => `box-${Math.random()}`, asksReport: () => true }) };
+});
+
+const words = en.workStatus.startWork;
+const at = (n: number) => String(n).padStart(40, '0');
+const HELD = '/code/shop-worktrees/fix-login';
+
+let start = vi.fn<StartedWorkLink['start']>();
+
+beforeEach(async () => {
+  start = vi.fn(async (id) => {
+    const task = { ...startedTask, id };
+    link.tasks = [task];
+    return { is: 'started', task };
+  });
+  Object.assign(link, { calls: { start }, tasks: [] });
+  Object.assign(git, {
+    fetches: 0,
+    fetched: null,
+    refs: refsWith({
+      branches: [branchLike('main', at(1), { isCurrent: true }), branchLike('feat/list', at(2), { committedAt: '2026-12-27T00:00:00.000Z' }), branchLike('fix/login', at(3), { openIn: HELD, openInWorktreeId: 'login' })],
+      remotes: [{ name: 'origin', branches: [{ name: 'fix/theirs', hash: at(4), subject: 'from a teammate', committedAt: null }], leftOut: 0 }],
+    }),
+  });
+  await workDesk.refresh();
+  workDesk.editBox(NEW_TASK, { text: '', branch: null, goesOnWith: null, opensTerminalOnly: false, preview: null, refusal: null });
+});
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+
+async function draw(parts: Partial<DeskFormProps & { task: StartedTask; onClose: () => void }> = {}) {
+  const [onTask, onOutside, onClose] = [vi.fn(), vi.fn(), vi.fn()];
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <DeskForm repository="/code/shop" projects={null} waiting={new Set()} onTask={onTask} onOutside={onOutside} onClose={onClose} presses={1} nowMs={1_798_000_120_000} {...parts} />
+    </IntlProvider>,
+  );
+  await waitFor(() => expect(screen.getByRole('radio', { name: words.existingBranch })).toBeEnabled());
+  return { onTask, onOutside, onClose, field: screen.getByTestId('work-box-text') };
+}
+const write = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
+const button = () => screen.getByTestId('work-box-start');
+const requestOf = () => start.mock.calls[0]![1];
+const planned = async () => waitFor(() => expect(screen.getByTestId('work-box-branch-field')).toHaveValue(plannedStart.branch));
+
+it('starts at Enter once something is written, and not at Shift+Enter, a held key, or the Enter that finishes a syllable', async () => {
+  const { field, onClose } = await draw();
+  expect(field).toHaveFocus();
+  fireEvent.keyDown(field, { key: 'Enter' });
+  write(field, 'fix login');
+  await planned();
+  fireEvent.keyDown(field, { key: 'Enter', isComposing: true, keyCode: 229 });
+  fireEvent.keyDown(field, { key: 'Enter', shiftKey: true });
+  fireEvent.keyDown(field, { key: 'Enter', repeat: true });
+  expect(start).not.toHaveBeenCalled();
+  fireEvent.keyDown(field, { key: 'Enter' });
+  await waitFor(() => expect(start).toHaveBeenCalledOnce());
+  expect(requestOf()).toMatchObject({ message: 'fix login', branch: plannedStart.branch, goesOnWith: undefined, opensTerminalOnly: undefined });
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+});
+
+it('starts an empty one with the button alone', async () => {
+  await draw();
+  await planned();
+  fireEvent.click(button());
+  await waitFor(() => expect(start).toHaveBeenCalledOnce());
+});
+
+it('makes a worktree of a branch that is only on the remote, found by typing', async () => {
+  const { field } = await draw();
+  fireEvent.click(screen.getByTestId('new-worktree-there'));
+  fireEvent.click(await screen.findByTestId('new-worktree-choose'));
+  write(screen.getByTestId('new-worktree-find'), 'theirs');
+  expect(screen.getAllByTestId('new-worktree-branch-row')).toHaveLength(1);
+  fireEvent.keyDown(screen.getByTestId('new-worktree-find'), { key: 'Enter' });
+  expect(field).toHaveFocus();
+  expect(button()).toHaveTextContent(words.create);
+  fireEvent.click(button());
+  await waitFor(() => expect(requestOf()).toMatchObject({ goesOnWith: 'refs/remotes/origin/fix/theirs' }));
+});
+
+it('fetches where no branch is found, and makes a new one of the name', async () => {
+  await draw();
+  fireEvent.click(screen.getByTestId('new-worktree-there'));
+  fireEvent.click(await screen.findByTestId('new-worktree-choose'));
+  const find = screen.getByTestId('new-worktree-find');
+  git.fetched = { ...git.refs!, branches: [...git.refs!.branches, branchLike('fix/late', at(9))] };
+  write(find, 'late');
+  await act(async () => fireEvent.click(screen.getAllByTestId('new-worktree-branch-row')[1]!));
+  expect(git.fetches).toBe(1);
+  await waitFor(() => expect(screen.getAllByTestId('new-worktree-branch-row')).toHaveLength(1));
+  expect(screen.getByTestId('new-worktree-branch-row')).toHaveTextContent('fix/late');
+  write(find, 'brand-new');
+  fireEvent.keyDown(find, { key: 'Enter' });
+  expect(screen.getByTestId('work-box-branch-field')).toHaveValue('brand-new');
+});
+
+it('leads to the task that works on a branch, and moves the words to its message box unsent', async () => {
+  link.tasks = [{ ...startedTask, folder: HELD }];
+  await workDesk.refresh();
+  const { field, onTask, onClose } = await draw();
+  write(field, 'and the tests');
+  act(() => workDesk.editBox(NEW_TASK, { goesOnWith: 'refs/heads/fix/login' }));
+  expect(button()).toHaveTextContent(words.openIt);
+  expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(words.openItNote);
+  expect(screen.queryByTestId('new-worktree-agent')).toBeNull();
+  fireEvent.click(button());
+  expect(onTask).toHaveBeenCalledWith(startedTask.id);
+  expect(onClose).toHaveBeenCalled();
+  expect(talkBoxes.read(startedTask.id).draft).toBe('and the tests');
+  expect(workDesk.read().boxes[NEW_TASK]!.text).toBe('');
+  expect(start).not.toHaveBeenCalled();
+});
+
+it('starts in a worktree that is there and nobody works in', async () => {
+  await draw();
+  act(() => workDesk.editBox(NEW_TASK, { goesOnWith: 'refs/heads/fix/login' }));
+  expect(button()).toHaveTextContent(words.startHere);
+  act(() => workDesk.editBox(NEW_TASK, { opensTerminalOnly: true }));
+  expect(button()).toHaveTextContent(words.openTerminal);
+  fireEvent.click(button());
+  await waitFor(() => expect(requestOf()).toMatchObject({ goesOnWith: 'refs/heads/fix/login', opensTerminalOnly: true }));
+});
+
+it('says that a terminal alone reads no request', async () => {
+  const { field } = await draw();
+  write(field, 'fix login');
+  act(() => workDesk.editBox(NEW_TASK, { opensTerminalOnly: true }));
+  expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(words.terminalNames);
+  write(field, '');
+  expect(screen.getByTestId('new-worktree-note')).toBeEmptyDOMElement();
+});
+
+it('says of a name that is taken so under the name, and takes the free one at a press', async () => {
+  link.calls = { start, preview: vi.fn(async ({ branch }) => (branch === 'main-2' ? { ...plannedStart, branch } : { ...plannedStart, problem: { is: 'nameTaken' as const, free: 'main-2' } })) };
+  await draw();
+  write(screen.getByTestId('work-box-branch-field'), 'main');
+  expect(await screen.findByRole('alert')).toHaveTextContent(words.name.taken);
+  expect(button()).toBeDisabled();
+  fireEvent.click(screen.getByTestId('new-worktree-free-name'));
+  expect(screen.getByTestId('work-box-branch-field')).toHaveValue('main-2');
+  await waitFor(() => expect(button()).toBeEnabled());
+});
+
+it('keeps the sentence where nothing can start, and says why', async () => {
+  act(() => workDesk.editBox(NEW_TASK, { text: 'fix login' }));
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <DeskForm repository="/plain" projects={null} unusable="plain is not a Git repository" waiting={new Set()} onTask={vi.fn()} onOutside={vi.fn()} presses={1} nowMs={0} />
+    </IntlProvider>,
+  );
+  expect(screen.getByTestId('work-box-text')).toHaveValue('fix login');
+  expect(screen.getByRole('alert')).toHaveTextContent('plain is not a Git repository');
+  expect(button()).toBeDisabled();
+  fireEvent.keyDown(screen.getByTestId('work-box-text'), { key: 'Enter' });
+  expect(start).not.toHaveBeenCalled();
+});
+
+it('keeps the window, the words and the reason where the account let nothing start', async () => {
+  start = vi.fn(async () => ({ is: 'refused' as const, why: { is: 'account' as const, why: { is: 'folderGone' as const } } }));
+  link.calls = { start };
+  const { field, onClose } = await draw();
+  write(field, 'fix login');
+  await planned();
+  fireEvent.click(button());
+  expect(await screen.findByRole('alert')).toHaveTextContent(en.workStatus.taskAccount.folderGone);
+  expect(field).toHaveValue('fix login');
+  expect(screen.getByTestId('work-accounts')).toHaveAttribute('href', '/agents/');
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+it('says before a press that Claude Code is missing, with the way to set it up, and can still be pressed', async () => {
+  link.calls = { start, preview: vi.fn(async () => ({ ...plannedStart, agentMissing: true })) };
+  await draw();
+  await waitFor(() => expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(words.agentMissing));
+  expect(screen.getByTestId('work-set-up-agent')).toHaveAttribute('href', '/agents/?tab=agents');
+  expect(button()).toBeEnabled();
+});
+
+it('goes on with the task a failed start became, and starts that one again', async () => {
+  const failedAs = (id: string): StartedTask => ({ ...startedTask, title: 'fix login', unsent: 'fix login', phase: { is: 'failed', ended: 'failed', said: ['fatal: no space left on device'], left: { folder: null, branch: null } }, id });
+  start = vi.fn(async (id) => {
+    link.tasks = [failedAs(id)];
+    return { is: 'started', task: failedAs(id) };
+  });
+  link.calls = { start };
+  const { field, onClose } = await draw();
+  write(field, 'fix login');
+  await planned();
+  fireEvent.click(button());
+  expect(await screen.findByText('fatal: no space left on device', { exact: false })).toBeInTheDocument();
+  expect(field).toHaveValue('fix login');
+  expect(onClose).not.toHaveBeenCalled();
+  expect(button()).toHaveTextContent(words.createAgain);
+  await waitFor(() => expect(button()).not.toHaveAttribute('aria-busy'));
+  fireEvent.click(button());
+  await waitFor(() => expect(start).toHaveBeenCalledTimes(2));
+  expect(start.mock.calls[1]![0], 'the same task').toBe(start.mock.calls[0]![0]);
+});
+
+it('says where a pasted picture goes, and takes pasted text as text', async () => {
+  const { field } = await draw();
+  const paste = (text: string) => fireEvent(field, createEvent.paste(field, { clipboardData: { getData: () => text, items: [{ kind: 'file', type: 'image/png' }] } }));
+  paste('words');
+  expect(screen.queryByText(words.picture)).toBeNull();
+  paste('');
+  expect(screen.getByText(words.picture)).toBeInTheDocument();
+});
+
+it('lets the system rewrite nothing that is typed', async () => {
+  const { field } = await draw();
+  for (const [name, value] of [['spellcheck', 'false'], ['autocorrect', 'off'], ['autocapitalize', 'off']] as const) expect(field).toHaveAttribute(name, value);
+});
+
+it('makes nothing before a project is chosen', async () => {
+  const projects = { open: ['shop', 'blog'].map((name) => ({ name, path: `/dev/${name}` })), meant: null, nameOf: (path: string) => path };
+  act(() => workDesk.editBox(NEW_TASK, { text: 'fix login', project: null }));
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <DeskForm repository={null} projects={projects} waiting={new Set()} onTask={vi.fn()} onOutside={vi.fn()} presses={1} nowMs={0} />
+    </IntlProvider>,
+  );
+  expect(button()).toBeDisabled();
+  expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(words.pickProject);
+  fireEvent.keyDown(screen.getByTestId('work-box-text'), { key: 'Enter' });
+  fireEvent.click(screen.getAllByTestId('work-box-project')[1]!);
+  await waitFor(() => expect(button()).toBeEnabled());
+  fireEvent.click(button());
+  await waitFor(() => expect(requestOf()).toMatchObject({ repositoryPath: '/dev/blog' }));
+});
