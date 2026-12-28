@@ -89,7 +89,7 @@ fn a_hook_that_refuses_leaves_the_merge_open_with_its_last_words() {
         "echo '커밋할 수 없음' >&2; exit 1",
     );
     let went = merge(&repo, AtConflict::Refuse);
-    let Became::Done(BranchMerged::Stopped { because }) = went else {
+    let Became::Done(BranchMerged::Stopped { because, .. }) = went else {
         panic!("{went:?}");
     };
     let MergeStopped::NoCommit { said } = because else {

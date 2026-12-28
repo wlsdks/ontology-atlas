@@ -15,14 +15,14 @@ use git_calls::runner::run_git;
 use git_review::arriving::{ArrivesBy, Arriving};
 use granted_vault::AskedVault;
 
+use super::landing::not_written;
 use super::looking::require_clear;
+use super::taking_back::AsBefore;
 use crate::BranchActs;
 use crate::act_failure::BranchActFailure;
 use crate::branch_names::require_allowed;
 use crate::git_answers::{commit_of, is_made, require_unlocked};
-use crate::here::{
-    Here, Uncommitted, require_fetched, require_nothing_unfinished, require_unfiltered, top_of,
-};
+use crate::here::{Here, require_fetched, require_nothing_unfinished, require_unfiltered, top_of};
 use crate::operations::{MergeUndo, MergeUndoInput};
 use crate::refusal::{BranchRefusal, Halted, Seen, offered, seen};
 use crate::stashes::putting_aside::between_steps;
@@ -32,11 +32,20 @@ use crate::switching::claims_of;
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum MergeUndone {
-    /// The branch and the files are as before the merge.
-    Undone { here: Here },
-    /// The files are as before the merge, and the branch could not follow: `here` is what is checked
+    /// The branch is as before the merge, and the files but for `not_written`.
+    Undone {
+        here: Here,
+        /// Files of the merge that Git could not put back or take away, as in a folder it may not change.
+        /// They have its text still. `null` where the files could not be looked at.
+        not_written: Option<Vec<String>>,
+    },
+    /// The files are, but for `not_written`, and the branch could not follow: `here` is what is checked
     /// out, and the merge is still on the branch.
-    OnlyFiles { here: Here },
+    OnlyFiles {
+        here: Here,
+        /// As in `undone`.
+        not_written: Option<Vec<String>>,
+    },
     /// Nothing is changed.
     Refused { why: BranchRefusal },
 }
@@ -180,7 +189,7 @@ impl ToUndo {
         require_unfiltered(&top, &["HEAD", &self.before], &[])?;
         let arriving = Arriving::between(&top, "HEAD", &self.before, ArrivesBy::Switch)?;
         require_fetched(&top, &arriving)?;
-        require_clear(&top, &arriving)?;
+        require_clear(&top, &arriving, &[])?;
         Ok(Undoable { top, here })
     }
 
@@ -253,7 +262,10 @@ impl ToUndo {
         if let Err(why) = require_unlocked(top) {
             return refused(why);
         }
-        let before = Uncommitted::read(top);
+        let before = match AsBefore::read(top) {
+            Ok(before) => before,
+            Err(error) => return Became::NotDone(BranchActFailure::of(&error)),
+        };
         let go = ["switch", "--quiet", "--detach", "--no-overwrite-ignore"];
         let went = is_made(turn, top, &[&go[..], &[&self.before]].concat());
         let there = Here {
@@ -262,7 +274,7 @@ impl ToUndo {
         };
         let now = Here::read(top).ok();
         if now.as_ref() == Some(here) && went != Some(true) {
-            let is_untouched = before.is_ok() && before == Uncommitted::read(top);
+            let is_untouched = before.differing(top, false).is_ok_and(|it| it.is_empty());
             if !is_untouched {
                 return Became::Unknown;
             }
@@ -272,7 +284,7 @@ impl ToUndo {
                     .unwrap_or_else(|| BranchActFailure::GitStopped.into()),
             );
         }
-        if now != Some(there) {
+        if now.as_ref() != Some(&there) {
             return Became::Unknown;
         }
         between_steps(top);
@@ -282,14 +294,17 @@ impl ToUndo {
         let move_back = ["update-ref", "-m", says, &full, &self.before, &self.commit];
         let _ = is_made(turn, top, &move_back);
         between_steps(top);
-        if commit_of(top, &full) == Ok(Some(self.before.clone())) {
+        // Somebody may have gone on from there, and that is where they are.
+        let is_still_there = Here::read(top).ok().as_ref() == Some(&there);
+        if is_still_there && commit_of(top, &full) == Ok(Some(self.before.clone())) {
             let _ = is_made(turn, top, &["symbolic-ref", "-m", says, "HEAD", &full]);
         }
+        let not_written = not_written(top, &before.uncommitted, &self.commit, &self.before);
         match Here::read(top) {
             Ok(here) if here.branch.as_ref() == Some(&self.branch) => {
-                Became::Done(MergeUndone::Undone { here })
+                Became::Done(MergeUndone::Undone { here, not_written })
             }
-            Ok(here) => Became::Done(MergeUndone::OnlyFiles { here }),
+            Ok(here) => Became::Done(MergeUndone::OnlyFiles { here, not_written }),
             Err(_) => Became::Unknown,
         }
     }

@@ -100,7 +100,8 @@ the file that holds the older one. Only where the disk gives it no second name d
 it stop the Pull and is named. Edits Git can see are held in a commit for the
 same time. Where Git could not bring them all back, that commit is on the list of
 stashes and the answer names it, beside the reason Git gave. If Atlas was ended on
-the way, the next Pull or merge does that. It also names a stash that Git itself
+the way, the next Pull or merge does that; a note of that commit it can no longer
+read is named by its own place until somebody removes it. It also names a stash that Git itself
 left there because the edits did not fit what came. A text an earlier Pull kept is named
 however this one ends. The fetched commits stay, so the next Pull starts from them. A file another program writes between the look and the
 merge is not seen.

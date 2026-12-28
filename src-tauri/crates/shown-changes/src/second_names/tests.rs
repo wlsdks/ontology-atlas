@@ -98,7 +98,8 @@ fn the_next_press_clears_what_a_killed_one_left_and_names_what_is_nowhere_else()
         drop(held(scratch).folder);
         assert_eq!(left(scratch), 1);
     };
-    let next = |scratch: &Scratch| left_before(&scratch.work, |_| true).unwrap();
+    let next =
+        |scratch: &Scratch| left_before(&scratch.work, |_| NotedEdits::Found, |_| false).unwrap();
     // The file is as it was, or holds what was written into it since.
     for since in ["mine", "since"] {
         let scratch = with_a_hidden_edit("second-killed");
@@ -134,5 +135,45 @@ fn a_file_that_can_have_no_second_name_is_told_and_nothing_is_left() {
     let names = vec![NAME.into(), b"none".to_vec()];
     let held = SecondNames::of(&scratch.work, names, false).unwrap();
     assert_eq!(held.err(), Some(vec![b"none".to_vec()]));
+    assert_eq!(left(&scratch), 0);
+}
+
+/// Told by its own place each time, until somebody takes it away: a note nobody can follow is the only
+/// word there is of those edits.
+#[test]
+fn a_note_that_says_nothing_any_more_is_told() {
+    let scratch = with_a_hidden_edit("second-notes");
+    let asked = |where_are| {
+        let kept = left_before(&scratch.work, |_| where_are, |_| false).unwrap();
+        kept.into_iter()
+            .inspect(|it| assert!(it.is_note))
+            .map(|it| it.held_by)
+            .collect::<Vec<_>>()
+    };
+    let mut names = held(&scratch);
+    names.note_edits("0123").unwrap();
+    let folder = names.folder.as_ref().unwrap().path.clone();
+    drop(names);
+    assert_eq!(fs::read_to_string(folder.join(EDITS)).unwrap(), "0123");
+    assert!(!folder.join(UNNAMED).exists());
+    let note = folder.join(EDITS).display().to_string();
+    for _ in 0..2 {
+        assert_eq!(asked(NotedEdits::Unknown), [note.as_str()]);
+    }
+    assert_eq!(asked(NotedEdits::InCommit), Vec::<String>::new());
+    // One that cannot be read is asked about as an empty one.
+    fs::remove_file(&note).unwrap();
+    fs::create_dir(&note).unwrap();
+    let mut said = None;
+    let where_are = |commit: &str| {
+        said = Some(commit.to_string());
+        NotedEdits::Unknown
+    };
+    left_before(&scratch.work, where_are, |_| false).unwrap();
+    assert_eq!(said.as_deref(), Some(""));
+    fs::remove_dir(&note).unwrap();
+    // Cut off before it had its name, when Git had not begun.
+    fs::write(folder.join(UNNAMED), "01").unwrap();
+    assert_eq!(asked(NotedEdits::Unknown), Vec::<String>::new());
     assert_eq!(left(&scratch), 0);
 }

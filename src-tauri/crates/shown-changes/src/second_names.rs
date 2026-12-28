@@ -12,6 +12,7 @@ use std::fs::{self, File, Permissions, TryLockError};
 use std::io::{ErrorKind, Read as _, Result as IoResult, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
 
 use atlas_contract::coded_error::coded;
 use serde::Serialize;
@@ -27,11 +28,13 @@ mod tests;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KeptText {
-    /// Its file, from the top of the repository. Empty where the list of names was cut off with the press,
-    /// so that only the text itself tells.
+    /// Its file, from the top of the repository. Empty where only the file that holds it tells: the list of
+    /// names was cut off with the press, or it is a note of where edits are that nobody can follow.
     pub name: String,
     /// The file that holds it, in Git's folder.
     pub held_by: String,
+    /// `held_by` is such a note, and no text of a file.
+    pub is_note: bool,
 }
 
 pub struct SecondNames<'a> {
@@ -40,15 +43,54 @@ pub struct SecondNames<'a> {
     folder: Option<Folder>,
     /// Git puts the tracked files back also in a merge that goes well.
     pub sets_aside: bool,
+    /// The files are under their second names alone, so that Git writes over none.
+    are_moved: bool,
     /// The rights of each folder on the way to one, which Git may take away with the last file in it.
     rights: BTreeMap<Vec<u8>, Permissions>,
 }
 
 /// Clears away what presses that were cut off left and nobody needs, and tells of each text that is
-/// not at its place. `is_safe` answers for each [noted](SecondNames::note_edits) commit whether its
-/// edits are where the person finds them; the note stays until they are.
-pub fn left_before(top: &Path, is_safe: impl FnMut(&str) -> bool) -> Result<Vec<KeptText>, String> {
-    Ok(clear_earlier(top, &place_in_git(top)?, is_safe))
+/// not at its place. `where_are` answers for each [noted](SecondNames::note_edits) commit where its edits
+/// are; the note stays until the person finds them. One that says nothing any more is told like a text
+/// whose name is lost, by its own place, until somebody takes it away. `is_left` answers for the
+/// [noted](SecondNames::note_brought) trees of a merge whether a file of one still lies about.
+pub fn left_before(
+    top: &Path,
+    where_are: impl FnMut(&str) -> NotedEdits,
+    is_left: impl Fn(&[String]) -> bool,
+) -> Result<Vec<KeptText>, String> {
+    Ok(clear_earlier(top, &place_in_git(top)?, where_are, is_left))
+}
+
+/// What presses that were cut off noted, for a look that changes nothing.
+#[derive(Debug, Default)]
+pub struct Noted {
+    /// Commits with edits.
+    pub edits: Vec<String>,
+    /// The trees that merges were to bring.
+    pub brought: Vec<String>,
+}
+
+impl Noted {
+    pub fn read(top: &Path) -> Result<Self, String> {
+        let mut noted = Self::default();
+        for folder in folders_beside(&place_in_git(top)?).filter_map(Folder::open) {
+            noted.edits.extend(folder.noted(EDITS));
+            noted.brought.extend(folder.brought());
+        }
+        Ok(noted)
+    }
+}
+
+/// What came of the edits a note names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotedEdits {
+    /// In the folder or on the list of stashes.
+    Found,
+    /// In that commit alone.
+    InCommit,
+    /// The note names no commit, or one that is gone.
+    Unknown,
 }
 
 /// The start of each such folder's path, in Git's folder.
@@ -78,6 +120,7 @@ impl<'a> SecondNames<'a> {
             top,
             folder: None,
             sets_aside,
+            are_moved: false,
             rights: BTreeMap::new(),
         };
         let mut names = files_of(top, names).map_err(failed)?;
@@ -111,20 +154,65 @@ impl<'a> SecondNames<'a> {
         Ok(Err(without))
     }
 
+    /// Moves `names` under their second names, whatever is in them by then, and leaves their places free:
+    /// Git may then be told to write over nothing at all. However it ends, [`Self::put_back`] compares
+    /// each with what stands there.
+    pub fn taking(top: &'a Path, names: Vec<Vec<u8>>) -> Result<Self, String> {
+        let mut held = Self {
+            top,
+            folder: None,
+            sets_aside: false,
+            are_moved: true,
+            rights: BTreeMap::new(),
+        };
+        if names.is_empty() {
+            return Ok(held);
+        }
+        let folder = Folder::make(&place_in_git(top)?, names).map_err(failed)?;
+        let mut each = folder.names.iter().enumerate();
+        let moved =
+            each.try_for_each(|(at, name)| fs::rename(top.join(path_of(name)), folder.second(at)));
+        held.folder = Some(folder);
+        if let Err(error) = moved {
+            held.put_back(false);
+            held.close();
+            return Err(failed(error));
+        }
+        Ok(held)
+    }
+
     /// Notes, for whoever comes after a press that was cut off, that the edits Git can see are in `commit`,
     /// which nothing else names. The note goes with [`Self::close`].
     pub fn note_edits(&mut self, commit: &str) -> Result<(), String> {
+        self.note(EDITS, commit)
+    }
+
+    /// Notes the trees a merge is to bring, for whoever comes after it was cut off or given up: a file
+    /// Git leaves behind then is told from the person's by its text.
+    pub fn note_brought(&mut self, trees: &[&str]) -> Result<(), String> {
+        self.note(BROUGHT, &trees.join("\n"))
+    }
+
+    fn note(&mut self, name: &str, text: &str) -> Result<(), String> {
         if self.folder.is_none() {
             let folder = Folder::make(&place_in_git(self.top)?, Vec::new()).map_err(failed)?;
             self.folder = Some(folder);
         }
-        let noted = self.folder.as_ref().map(|it| it.path.join(EDITS));
-        noted.map_or(Ok(()), |note| fs::write(note, commit).map_err(failed))
+        let folder = self.folder.as_ref();
+        folder.map_or(Ok(()), |it| it.note(name, text).map_err(failed))
     }
 
     /// Takes away what nobody needs any more. Only once the noted edits are where the person finds them;
     /// one that is left open is told by the next press.
     pub fn close(self) {
+        if let Some(folder) = &self.folder {
+            let _ = fs::remove_file(folder.path.join(BROUGHT));
+        }
+        self.close_but_brought();
+    }
+
+    /// [`Self::close`] for a merge that left files behind: what it was to bring stays noted.
+    pub fn close_but_brought(self) {
         if let Some(folder) = self.folder {
             let _ = fs::remove_file(folder.path.join(EDITS));
             folder.close();
@@ -137,7 +225,7 @@ impl<'a> SecondNames<'a> {
         let Some(folder) = &self.folder else {
             return Vec::new();
         };
-        if went_well && !self.sets_aside {
+        if went_well && !self.sets_aside && !self.are_moved {
             // Git put nothing back. What changed meanwhile, the person's own programs did.
             return folder.let_go(|_, _| true);
         }
@@ -162,6 +250,10 @@ const PREFIX: &str = "atlas-second-names";
 const NAMES: &str = "names";
 /// The commit that holds the edits Git can see, for as long as nothing else names it.
 const EDITS: &str = "edits";
+/// The trees a merge was to bring, one a line.
+const BROUGHT: &str = "brought";
+/// A note until it is whole.
+const UNNAMED: &str = "note.new";
 
 /// Second names in Git's folder: the file `n` is the one of the name `n`.
 struct Folder {
@@ -218,8 +310,11 @@ impl Folder {
         let mut lock = File::open(path.join(NAMES)).ok();
         let mut all = Vec::new();
         if let Some(lock) = &mut lock {
-            if matches!(lock.try_lock(), Err(TryLockError::WouldBlock)) {
-                return None;
+            // A look has it for no longer than it reads.
+            let is_taken = || matches!(lock.try_lock(), Err(TryLockError::WouldBlock));
+            let mut waits = [5, 10, 20].into_iter();
+            while is_taken() {
+                std::thread::sleep(Duration::from_millis(waits.next()?));
             }
             let _ = lock.read_to_end(&mut all);
         }
@@ -243,8 +338,29 @@ impl Folder {
         self.path.join(at.to_string())
     }
 
-    fn noted_edits(&self) -> Option<String> {
-        fs::read_to_string(self.path.join(EDITS)).ok()
+    /// On the disk before Git begins, whole and under its name, also where the power goes.
+    fn note(&self, name: &str, text: &str) -> IoResult<()> {
+        let unnamed = self.path.join(UNNAMED);
+        let mut note = File::create(&unnamed)?;
+        note.write_all(text.as_bytes())?;
+        note.sync_all()?;
+        fs::rename(unnamed, self.path.join(name))?;
+        for folder in [Some(&*self.path), self.path.parent()] {
+            sync_folder(folder.unwrap_or(&self.path))?;
+        }
+        Ok(())
+    }
+
+    /// `None` where there is no note, and an empty one where it cannot be read.
+    fn noted(&self, name: &str) -> Option<String> {
+        let note = self.path.join(name);
+        fs::symlink_metadata(&note).ok()?;
+        Some(fs::read_to_string(note).unwrap_or_default())
+    }
+
+    fn brought(&self) -> Vec<String> {
+        let noted = self.noted(BROUGHT).unwrap_or_default();
+        noted.lines().map(String::from).collect()
     }
 
     /// Takes away each second name that `needs_none` says is not needed, and answers with the others.
@@ -265,6 +381,7 @@ impl Folder {
                 kept.push(KeptText {
                     name: name.map_or_default(|name| readable(name)),
                     held_by: second.display().to_string(),
+                    is_note: false,
                 });
             }
         }
@@ -274,14 +391,37 @@ impl Folder {
     /// Takes the folder away, unless a text or a note is in it.
     fn close(self) {
         let is_needed = |numbers: &Vec<_>| !numbers.is_empty();
-        if self.numbers().as_ref().map_or(true, is_needed) || self.noted_edits().is_some() {
+        let has_note = [EDITS, BROUGHT].iter().any(|it| self.noted(it).is_some());
+        if self.numbers().as_ref().map_or(true, is_needed) || has_note {
             return;
         }
         // Windows deletes no file that is open.
         drop(self.lock);
+        let _ = fs::remove_file(self.path.join(UNNAMED));
         let _ = fs::remove_file(self.path.join(NAMES));
         let _ = fs::remove_dir(&self.path);
     }
+}
+
+/// Windows opens no folder to flush it, and keeps a rename without.
+#[cfg_attr(
+    windows,
+    expect(clippy::unnecessary_wraps, reason = "Unix has an error")
+)]
+fn sync_folder(folder: &Path) -> IoResult<()> {
+    #[cfg(unix)]
+    File::open(folder)?.sync_all()?;
+    #[cfg(not(unix))]
+    let _ = folder;
+    Ok(())
+}
+
+/// The folders that presses left beside `in_git`, those at work now among them.
+fn folders_beside(in_git: &Path) -> impl Iterator<Item = PathBuf> {
+    let entries = in_git.parent().and_then(|folder| fs::read_dir(folder).ok());
+    let entries = entries.into_iter().flatten().flatten();
+    let ours = entries.filter(|it| it.file_name().to_string_lossy().starts_with(PREFIX));
+    ours.map(|it| it.path())
 }
 
 /// Takes away what presses that were cut off left beside `in_git`, where the file still stands with the
@@ -289,27 +429,39 @@ impl Folder {
 fn clear_earlier(
     top: &Path,
     in_git: &Path,
-    mut is_safe: impl FnMut(&str) -> bool,
+    mut where_are: impl FnMut(&str) -> NotedEdits,
+    is_left: impl Fn(&[String]) -> bool,
 ) -> Vec<KeptText> {
-    let entries = in_git.parent().and_then(|folder| fs::read_dir(folder).ok());
     let mut kept = Vec::new();
-    for entry in entries.into_iter().flatten().flatten() {
-        let name = entry.file_name();
-        if !name.to_string_lossy().starts_with(PREFIX) {
-            continue;
-        }
-        if let Some(folder) = Folder::open(entry.path()) {
-            let noted = folder.noted_edits();
+    for path in folders_beside(in_git) {
+        if let Some(folder) = Folder::open(path) {
+            let noted = folder.noted(EDITS);
+            let brought = folder.noted(BROUGHT).map(|_| folder.brought());
             let has_nothing = folder.numbers().is_ok_and(|numbers| numbers.is_empty());
-            if noted.is_none() && has_nothing && folder.names.is_empty() {
+            // Whoever writes a note holds the lock.
+            let is_cut = folder.path.join(UNNAMED).exists();
+            let is_noted = noted.is_some() || brought.is_some();
+            if !is_noted && has_nothing && folder.names.is_empty() && !is_cut {
                 // One that is being made.
                 continue;
             }
             let stands =
                 |name: &[u8], second: &Path| has_one_text(second, &top.join(path_of(name)));
             kept.extend(folder.let_go(stands));
-            if noted.is_some_and(|commit| is_safe(&commit)) {
-                let _ = fs::remove_file(folder.path.join(EDITS));
+            let note = folder.path.join(EDITS);
+            match noted.map(|commit| where_are(&commit)) {
+                Some(NotedEdits::Found) => {
+                    let _ = fs::remove_file(note);
+                }
+                Some(NotedEdits::Unknown) => kept.push(KeptText {
+                    name: String::new(),
+                    held_by: note.display().to_string(),
+                    is_note: true,
+                }),
+                Some(NotedEdits::InCommit) | None => {}
+            }
+            if !brought.is_some_and(|trees| is_left(&trees)) {
+                let _ = fs::remove_file(folder.path.join(BROUGHT));
             }
             folder.close();
         }

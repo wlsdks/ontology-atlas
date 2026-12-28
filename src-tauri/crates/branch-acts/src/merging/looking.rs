@@ -7,9 +7,13 @@ use std::time::{Duration, Instant};
 use atlas_contract::{Count, Text, wire};
 use git_calls::runner::run_git;
 use git_review::arriving::Arriving;
+use git_review::brought::left_of;
 use git_review::merging::{Merging, NotForeseen as Unforeseen, merging};
+use git_review::seen_edits::noted_aside;
 use granted_vault::AskedVault;
 use hardened_git::ending_by;
+use shown_changes::held_files::alike;
+use shown_changes::second_names::Noted;
 
 use crate::act_failure::BranchActFailure;
 use crate::branch_names::require_allowed;
@@ -135,8 +139,12 @@ pub(crate) struct Plan {
     pub(crate) top: PathBuf,
     pub(crate) here: Here,
     pub(crate) commit: String,
+    /// What the merge makes, as far as no program of the person's decides: a tree, or that commit.
+    pub(crate) tree: String,
     /// The branch only moves on.
     pub(crate) forwards: bool,
+    /// Ignored files that are what the merge writes. Nothing is lost by it, and they step aside for it.
+    pub(crate) there_already: Vec<String>,
     /// Where the merge would or may stop.
     pub(crate) may_stop_at: Vec<String>,
 }
@@ -210,7 +218,7 @@ impl Tried {
         here.branch.as_ref().ok_or(BranchRefusal::OnNoBranch)?;
         require_nothing_unfinished(top)?;
         let not_foreseen = |because| BranchRefusal::NotForeseen { because };
-        let (arriving, forwards, may_stop_at) = match merging.map_err(not_foreseen)? {
+        let (arriving, tree, may_stop_at) = match merging.map_err(not_foreseen)? {
             Merging::AlreadyIn => {
                 let branch = name.to_string();
                 return Err(BranchRefusal::AlreadyIn { branch }.into());
@@ -224,17 +232,19 @@ impl Tried {
                 }
                 .into());
             }
-            Merging::Forward(arriving) => (arriving, true, Vec::new()),
+            Merging::Forward(arriving) => (arriving, None, Vec::new()),
             Merging::Merge(sides) => {
                 let files = sides.merged_by_repository;
                 unless_empty(files, |files| BranchRefusal::OwnMerge { files })?;
                 let may_stop_at = [sides.conflicts, sides.undecided].concat();
-                (sides.arriving, false, may_stop_at)
+                (sides.arriving, Some(sides.tree), may_stop_at)
             }
         };
+        let forwards = tree.is_none();
         require_unfiltered(top, &["HEAD", &commit], &[])?;
         require_fetched(top, &arriving)?;
-        require_clear(top, &arriving)?;
+        let there_already = arriving.there_already(top)?;
+        require_clear(top, &arriving, &there_already)?;
         if !forwards {
             require_plain_index(top)?;
             require_identity(top)?;
@@ -242,8 +252,10 @@ impl Tried {
         Ok(Plan {
             top: top.to_path_buf(),
             here,
+            tree: tree.unwrap_or_else(|| commit.clone()),
             commit,
             forwards,
+            there_already,
             may_stop_at,
         })
     }
@@ -263,12 +275,29 @@ fn unforeseen(why: &Unforeseen) -> NotForeseen {
     }
 }
 
-/// Refuses for uncommitted files that would be written over.
-pub(super) fn require_clear(top: &Path, arriving: &Arriving) -> Result<(), Halted> {
-    let (new, ignored) = taken_by_a_stash(top, arriving.standing(top)?)?;
-    let changed = arriving.over_changes(top)?;
+/// Refuses for uncommitted files that would be written over, but for `there_already`. What an earlier
+/// merge left there is no work of the person's, and is told apart.
+pub(super) fn require_clear(
+    top: &Path,
+    arriving: &Arriving,
+    there_already: &[String],
+) -> Result<(), Halted> {
+    let mut standing = arriving.standing(top)?;
+    standing.retain(|name| !there_already.contains(name));
+    let (mut new, mut ignored) = taken_by_a_stash(top, standing)?;
+    let mut changed = arriving.over_changes(top)?;
     if changed.is_empty() && new.is_empty() && ignored.is_empty() {
         return Ok(());
+    }
+    let left = left_of(top, &Noted::read(top)?.brought)?;
+    // The disk may spell a name otherwise than Git.
+    let left: Vec<Vec<u8>> = left.iter().map(|name| alike(name.as_bytes())).collect();
+    let mut files = Vec::new();
+    for names in [&mut changed, &mut new, &mut ignored] {
+        files.extend(names.extract_if(.., |name| left.contains(&alike(name.as_bytes()))));
+    }
+    if changed.is_empty() && new.is_empty() && ignored.is_empty() {
+        return Err(BranchRefusal::LeftByMerge { files }.into());
     }
     Err(BranchRefusal::InWay {
         changed,
@@ -315,7 +344,12 @@ pub(crate) fn look(vault: &AskedVault, from: &MergeFrom) -> Result<MergeLooked, 
         let commits = incoming(&top, &here, &commit, LONGEST_TRIAL)?;
         let tried = Tried::new(&top, here.clone(), commit.clone(), LONGEST_TRIAL)?;
         let brings = tried.brings();
-        let against = match tried.plan(&top, &from.name()) {
+        // First what the press would do first.
+        let planned = unless_empty(noted_aside(&top)?, |commits| BranchRefusal::EditsAside {
+            commits,
+        });
+        let planned = planned.and_then(|()| tried.plan(&top, &from.name()));
+        let against = match planned {
             Ok(_) => None,
             Err(Halted::Refused(why)) => Some(why),
             Err(failed) => return Err(failed),

@@ -11,8 +11,9 @@ use act_door::Turn;
 use atlas_contract::coded_error::coded;
 use git_calls::repo::valid_hash;
 
-use shown_changes::second_names::{self, KeptText};
+use shown_changes::second_names::{self, KeptText, Noted, NotedEdits};
 
+use super::brought::left_of;
 use super::classify::{first_nonempty_line, git_error_text};
 use super::runner::{GitRun, file_names, run_git, run_git_write};
 
@@ -164,14 +165,13 @@ pub struct LeftBefore {
 /// Asked first by each act that holds edits, whose every answer carries what it finds.
 pub fn left_before(turn: &Turn, top: &Path) -> Result<LeftBefore, String> {
     let mut left = LeftBefore::default();
-    let is_safe = |commit: &str| {
+    let where_are = |commit: &str| {
         let commit = commit.trim();
         let object = format!("{commit}^{{commit}}");
         let is_there = |run: &GitRun| run.success;
         let asked = run_git(top, &["rev-parse", "--verify", "-q", &object]);
         if !valid_hash(commit) || !asked.as_ref().map_or(true, is_there) {
-            // A note cut short was written before Git began, and one of a commit that is gone says nothing.
-            return true;
+            return NotedEdits::Unknown;
         }
         let edits = SeenEdits {
             commit: commit.to_string(),
@@ -181,13 +181,33 @@ pub fn left_before(turn: &Turn, top: &Path) -> Result<LeftBefore, String> {
             Settled::Listed => left.stashes.push(edits.commit),
             Settled::InCommit => {
                 left.commits.push(edits.commit);
-                return false;
+                return NotedEdits::InCommit;
             }
         }
-        true
+        NotedEdits::Found
     };
-    left.kept = second_names::left_before(top, is_safe)?;
+    left.kept = second_names::left_before(top, where_are, |trees| {
+        // What cannot be looked at now is looked at next time.
+        left_of(top, trees).map_or(true, |left| !left.is_empty())
+    })?;
     Ok(left)
+}
+
+/// The noted commits whose edits are not in the folder. Nothing is changed: the next press puts them on
+/// the list of stashes.
+pub fn noted_aside(top: &Path) -> Result<Vec<String>, String> {
+    let mut aside = Vec::new();
+    for commit in Noted::read(top)?.edits {
+        let commit = commit.trim().to_string();
+        let object = format!("{commit}^{{commit}}");
+        if valid_hash(&commit) && run_git(top, &["rev-parse", "--verify", "-q", &object])?.success {
+            let edits = SeenEdits { commit };
+            if !edits.are_back(top)? {
+                aside.push(edits.commit);
+            }
+        }
+    }
+    Ok(aside)
 }
 
 /// The commits on the list of stashes, the newest first.

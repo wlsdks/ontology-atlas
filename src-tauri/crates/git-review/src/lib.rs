@@ -17,6 +17,7 @@
 #[cfg(test)]
 use test_git_settings as _;
 
+pub mod brought;
 pub mod commands;
 pub mod discard;
 mod document;

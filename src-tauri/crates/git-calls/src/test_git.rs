@@ -68,3 +68,8 @@ impl PlantedPipe {
 pub mod stand_in {
     pub use crate::stand_in::{Guard, install};
 }
+
+/// As the person's Stop does it.
+pub fn stop_commits(repo_root: &std::path::Path) -> bool {
+    crate::running::stop(repo_root)
+}

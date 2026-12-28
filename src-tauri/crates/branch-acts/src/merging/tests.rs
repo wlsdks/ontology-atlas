@@ -21,7 +21,13 @@ mod as_plain_git;
 mod cut_off;
 #[cfg(unix)]
 mod hooks;
+#[cfg(unix)]
+mod landing;
+#[cfg(unix)]
+mod left_over;
 mod refused;
+#[cfg(unix)]
+mod staged_meanwhile;
 #[cfg(unix)]
 mod stopped;
 mod taken_back;
@@ -83,7 +89,7 @@ fn to_merge(repo: &Planted, from: MergeFrom, at_conflict: AtConflict) -> ToMerge
 fn pressed(asked: &ToMerge) -> Ended {
     match asked.look() {
         Ok(Ok(plan)) => asked.merge(&a_turn(), &plan, &|_| true),
-        Ok(Err(why)) => Became::Done(BranchMerged::Refused { why }),
+        Ok(Err(why)) => asked.refused(&a_turn(), why),
         Err(failure) => Became::NotDone(failure),
     }
 }
@@ -159,6 +165,7 @@ fn a_merge_is_the_one_that_git_makes() {
                 before,
                 commit,
                 files,
+                elsewhere,
                 not_written,
                 kept,
             }) = went
@@ -168,7 +175,8 @@ fn a_merge_is_the_one_that_git_makes() {
             assert_eq!((how, &before), (MergeWay::Merge, &start));
             assert_eq!(commit, repo.head());
             assert_eq!(files, Some(Count::of(2)));
-            assert_eq!((not_written, kept), (Some(Vec::new()), Vec::new()));
+            assert_eq!((elsewhere, not_written), (None, Some(Vec::new())));
+            assert_eq!(kept, Vec::new());
             let ours = result(&repo);
             repo.git(&["reset", "-q", "--hard", &start]);
             repo.git(&["merge", "-q", "--no-edit", &name]);
@@ -196,6 +204,7 @@ fn a_branch_without_commits_of_its_own_only_moves_on() {
         before: repo.git(&["rev-parse", "HEAD@{1}"]),
         commit: theirs.clone(),
         files: Some(files),
+        elsewhere: None,
         not_written: Some(Vec::new()),
         kept: Vec::new(),
     };
@@ -235,7 +244,13 @@ fn a_look_names_the_files_a_merge_would_stop_at_and_the_merge_stops_there() {
 
     let because = MergeStopped::Conflicts { files };
     let went = merge(&repo, AtConflict::StopThere);
-    assert_eq!(went, Became::Done(BranchMerged::Stopped { because }));
+    assert_eq!(
+        went,
+        Became::Done(BranchMerged::Stopped {
+            because,
+            elsewhere: None
+        })
+    );
     assert_eq!(repo.text(NOTE), "mine\n");
     assert_eq!(repo.text("새 것.md"), "new\n");
     // What is left is what Git leaves, which the page of a stopped merge reads.

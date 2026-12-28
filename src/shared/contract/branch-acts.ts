@@ -59,23 +59,32 @@ commit: string, seen: HereAsShown, atConflict: AtConflict, };
 
 export type BranchMerged = { "kind": "merged", how: MergeWay,
 /**
- * Where the checked-out branch was, and where it is.
+ * Where the branch was as Git began, and where the merge brought it.
  */
 before: string, commit: string,
+/**
+ * The branch it landed on, where another program had gone there since the press. `null`: the one
+ * the person saw.
+ */
+elsewhere: Here | null,
 /**
  * How many files that changed. `null` where nobody could count them.
  */
 files: Count | null,
 /**
- * Files Git could not write, as in a folder it may not change. `null` where the files could
- * not be looked at.
+ * Files of the merge that Git could not write or take away, as in a folder it may not change.
+ * `null` where the files could not be looked at.
  */
 notWritten: Array<string> | null,
 /**
  * Texts of the person's that an earlier merge or Pull left in Git's folder when it was cut off.
  * Each merge that ends well names them until somebody takes them away.
  */
-kept: Array<TextAside>, } | { "kind": "stopped", because: MergeStopped, } | { "kind": "taken-back" } | { "kind": "only-stashed", stash: string,
+kept: Array<TextAside>, } | { "kind": "stopped", because: MergeStopped,
+/**
+ * As in `merged`.
+ */
+elsewhere: Here | null, } | { "kind": "taken-back" } | { "kind": "only-stashed", stash: string,
 /**
  * What is uncommitted in the folder.
  */
@@ -99,6 +108,11 @@ left: Array<string>,
  * merge lies in Git's folder.
  */
 kept: Array<TextAside>,
+/**
+ * Files that another program wrote or staged meanwhile, or of which nobody can say what Git did.
+ * They are as they were found, and may be somebody's work.
+ */
+changed: Array<string>,
 /**
  * The end of what Git wrote, which says why it gave up.
  */
@@ -124,7 +138,7 @@ new: Array<string>,
  * Files Git ignores, or of a repository of their own: no stash holds them, and Git may write
  * over them unasked.
  */
-ignored: Array<string>, } | { "kind": "clash", files: Array<string>, } | { "kind": "name-taken", branch: string, } | { "kind": "name-not-allowed", name: string, } | { "kind": "unfinished", operation: UnfinishedAct, } | { "kind": "unsettled", files: Array<string>, } | { "kind": "filtered", files: Array<string>, } | { "kind": "not-stashable", files: Array<string>, because: NotStashable, } | { "kind": "converted", files: Array<string>, } | { "kind": "being-written", files: Array<string>, } | { "kind": "marked", files: Array<string>, } | { "kind": "unmovable", files: Array<string>, } | { "kind": "found-aside", found: FoundAside, } | { "kind": "staged-here", files: Array<string>, } | { "kind": "not-fetched", files: Array<string>, } | { "kind": "branch-gone", branch: string, } | { "kind": "other-moved", branch: string, commit: string, } | { "kind": "already-in", branch: string, } | { "kind": "on-no-branch" } | { "kind": "conflicts", files: Array<string>, } | { "kind": "not-foreseen", because: NotForeseen, } | { "kind": "only-forward" } | { "kind": "unrelated" } | { "kind": "own-merge", files: Array<string>, } | { "kind": "no-identity" } | { "kind": "not-the-last" } | { "kind": "known-on-remote",
+ignored: Array<string>, } | { "kind": "left-by-merge", files: Array<string>, } | { "kind": "edits-aside", commits: Array<string>, } | { "kind": "clash", files: Array<string>, } | { "kind": "name-taken", branch: string, } | { "kind": "name-not-allowed", name: string, } | { "kind": "unfinished", operation: UnfinishedAct, } | { "kind": "unsettled", files: Array<string>, } | { "kind": "filtered", files: Array<string>, } | { "kind": "not-stashable", files: Array<string>, because: NotStashable, } | { "kind": "converted", files: Array<string>, } | { "kind": "being-written", files: Array<string>, } | { "kind": "marked", files: Array<string>, } | { "kind": "unmovable", files: Array<string>, } | { "kind": "found-aside", found: FoundAside, } | { "kind": "staged-here", files: Array<string>, } | { "kind": "not-fetched", files: Array<string>, } | { "kind": "branch-gone", branch: string, } | { "kind": "other-moved", branch: string, commit: string, } | { "kind": "already-in", branch: string, } | { "kind": "on-no-branch" } | { "kind": "conflicts", files: Array<string>, } | { "kind": "not-foreseen", because: NotForeseen, } | { "kind": "only-forward" } | { "kind": "unrelated" } | { "kind": "own-merge", files: Array<string>, } | { "kind": "no-identity" } | { "kind": "not-the-last" } | { "kind": "known-on-remote",
 /**
  * `<remote>/<branch>`.
  */
@@ -319,7 +333,16 @@ branch: string,
  */
 before: string, commit: string, };
 
-export type MergeUndone = { "kind": "undone", here: Here, } | { "kind": "only-files", here: Here, } | { "kind": "refused", why: BranchRefusal, };
+export type MergeUndone = { "kind": "undone", here: Here,
+/**
+ * Files of the merge that Git could not put back or take away, as in a folder it may not change.
+ * They have its text still. `null` where the files could not be looked at.
+ */
+notWritten: Array<string> | null, } | { "kind": "only-files", here: Here,
+/**
+ * As in `undone`.
+ */
+notWritten: Array<string> | null, } | { "kind": "refused", why: BranchRefusal, };
 
 export type MergeWay = "forward" | "merge";
 
@@ -398,12 +421,17 @@ export type SwitchTo = { "kind": "local", branch: string, } | { "kind": "remote"
  */
 export type TextAside = {
 /**
- * Its file, from the top of the repository.
+ * Its file, from the top of the repository. Empty also where the list of names was lost.
  */
 name: string,
 /**
  * The file that holds it, in full.
  */
-heldBy: string, };
+heldBy: string,
+/**
+ * `held_by` holds no text: it is Atlas's note of where an earlier Pull or merge left edits, and it is
+ * cut short, cannot be read, or names a commit that is gone. `name` is empty.
+ */
+isNote: boolean, };
 
 export type UnfinishedAct = "merge" | "cherry-pick" | "revert" | "rebase" | "patches" | "bisect";

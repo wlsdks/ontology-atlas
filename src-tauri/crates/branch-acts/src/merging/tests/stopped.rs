@@ -37,6 +37,7 @@ fn a_git_that_never_began_changed_nothing() {
     let nothing = BranchMerged::GivenUp {
         left: Vec::new(),
         kept: Vec::new(),
+        changed: Vec::new(),
         said: Vec::new(),
     };
     assert_eq!(went, Became::Done(nothing));
@@ -93,10 +94,17 @@ fn a_folder_that_takes_no_file_costs_no_text() {
     mode(0o755);
     assert_eq!(lost(&before, &repo), Vec::<String>::new(), "{went:?}");
     assert_eq!(mine(&repo), MINE, "{went:?}");
-    let Became::Done(BranchMerged::GivenUp { left, kept, said }) = &went else {
+    let Became::Done(BranchMerged::GivenUp {
+        left,
+        kept,
+        changed,
+        said,
+    }) = &went
+    else {
         panic!("{went:?}");
     };
-    assert_eq!((left, kept), (&names(&["c.md"]), &Vec::new()));
+    assert_eq!((left, changed), (&names(&["c.md"]), &Vec::new()));
+    assert_eq!(kept, &[]);
     assert!(
         said.iter().any(|it| it.contains("Permission denied")),
         "{said:?}"

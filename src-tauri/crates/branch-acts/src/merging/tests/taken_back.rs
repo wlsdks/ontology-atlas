@@ -8,7 +8,10 @@ fn undone_to(repo: &Planted, commit: &str) -> Became<MergeUndone, BranchActFailu
         head: Some(commit.into()),
     };
     assert_eq!(repo.here(), here);
-    Became::Done(MergeUndone::Undone { here })
+    Became::Done(MergeUndone::Undone {
+        here,
+        not_written: Some(Vec::new()),
+    })
 }
 
 fn why_not_back(repo: &Planted, undo: &ToUndo) -> BranchRefusal {
@@ -161,6 +164,30 @@ fn nothing_written_on_the_way_back_is_lost() {
         branch: None,
         head: Some(undo.before.clone()),
     };
-    assert_eq!(went, Became::Done(MergeUndone::OnlyFiles { here }));
+    assert_eq!(
+        went,
+        Became::Done(MergeUndone::OnlyFiles {
+            here,
+            not_written: Some(Vec::new())
+        })
+    );
     assert_eq!(git_in(&repo.work, &["rev-parse", "main"]), undo.commit);
+}
+
+/// Saved again between the look and a Git that does nothing: the same files are uncommitted, and one has
+/// another text, so nobody says that nothing changed.
+#[cfg(unix)]
+#[test]
+fn a_way_back_that_did_not_begin_says_so_only_where_each_text_is_as_before() {
+    for is_saved in [false, true] {
+        let repo = two_sides("undo-compared");
+        repo.write("b.md", "mine\n");
+        let undo = undo_of(&repo, &merge(&repo, AtConflict::Refuse));
+        let work = repo.work.display();
+        let save = if is_saved { "echo again" } else { ":" };
+        let body = format!("(cd '{work}'; [ '{save}' = : ] || {save} > b.md); exit 1");
+        let went = repo.beside("switch", &body, || undone(&undo));
+        assert_eq!(went == Became::Unknown, is_saved, "{went:?}");
+        assert_eq!(repo.head(), undo.commit);
+    }
 }
