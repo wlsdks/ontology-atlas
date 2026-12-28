@@ -16,7 +16,7 @@ routes: []
   layout reads `useRailWidth()`. An entry's press height is the same in both (`--app-nav-rail-entry-height`).
 - With icons alone, pointing at a tile for 200 ms, or moving to it with the keyboard, shows one label beside it
   (`RailTileLabel`): the name, its `G` keys, then the one-line meaning. The next tile's label follows at once; leaving the
-  tile, Escape or a press puts it away, and presses go through it to the page. Settings has the same label. A screen reader hears the
+  tile, Escape or a press puts it away, and presses go through it to the page. Settings has the same label, its name and key alone. A screen reader hears the
   tile's name as before and the meaning as its description.
 - A count stands on the top edge of its icon, over no stroke of it, up to `99+`.
 - Destinations of a codebase folder's rail, in `RAIL_ORDER` (`src/shared/config/destinations.ts`)

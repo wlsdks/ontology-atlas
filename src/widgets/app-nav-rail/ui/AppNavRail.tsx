@@ -224,6 +224,8 @@ export function AppNavRail({
             const run = workRuns.find((candidate) => candidate.destination === id) ?? null;
             const badgeCount = run?.state === "finished" ? run.count : badgeOf[id]?.count;
             const badgeSpoken = run ? undefined : badgeOf[id]?.spoken;
+            // One text with the name where both are only spoken, or a reader pauses between them.
+            const spokenCount = badgeCount ? `, ${badgeSpoken ?? badgeCount}` : null;
             const runName = run?.state === "running"
               ? run.fraction === undefined
                 ? tWork("railRunning", { destination: label })
@@ -332,8 +334,9 @@ export function AppNavRail({
                     )}
                   >
                     {label}
+                    {isNamed ? null : spokenCount}
                   </span>
-                  {badgeCount ? <span className="sr-only">{`, ${badgeSpoken ?? badgeCount}`}</span> : null}
+                  {isNamed && spokenCount ? <span className="sr-only">{spokenCount}</span> : null}
                 </Link>
             );
             const opensGroup = groupStarts.has(index);

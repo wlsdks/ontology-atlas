@@ -18,6 +18,8 @@ const WINDOWS = [
 
 const ANY_LABEL = ".atlas-tooltip";
 const tile = (page: Page, id: string) => page.getByTestId(`app-nav-rail-item-${id}`);
+/** Pages keep hidden triggers of their own. */
+const settingsTile = (page: Page) => page.getByTestId("app-nav-rail").getByTestId("app-settings-trigger");
 const label = (page: Page, id: string) => page.locator(ANY_LABEL).getByTestId(`app-nav-rail-hint-${id}`);
 
 /** Every box a hover must leave where it was. */
@@ -87,7 +89,7 @@ for (const viewport of WINDOWS) {
       await expect(page.locator(ANY_LABEL)).toHaveAttribute("data-state", "instant-open");
       await expect(page.locator(ANY_LABEL)).toHaveCount(1);
       await expect(label(page, "architecture")).toContainText("Harness");
-      await page.getByTestId("app-settings-trigger").hover();
+      await settingsTile(page).hover();
       await expect(page.locator(ANY_LABEL)).toHaveCount(1);
       await expect(page.locator(ANY_LABEL).getByTestId("app-settings-trigger-label")).toContainText("Settings");
       expect(await boxes(page)).toEqual(still);
@@ -118,7 +120,7 @@ for (const viewport of WINDOWS) {
       await expect(page.locator(ANY_LABEL)).toHaveCount(0);
       await expect(tile(page, "architecture")).toBeFocused();
 
-      const settings = page.getByTestId("app-settings-trigger");
+      const settings = settingsTile(page);
       await settings.focus();
       await expect(page.locator(ANY_LABEL)).toHaveCount(1);
       await page.keyboard.press("Enter");
@@ -133,7 +135,7 @@ for (const viewport of WINDOWS) {
     test("Settings keeps the names, at once and after a restart", async ({ page }) => {
       await installDesktopRailRuntime(page);
       await mountDesktopVault(page);
-      await page.getByTestId("app-settings-trigger").click();
+      await settingsTile(page).click();
       const choice = (value: RailNames) => page.getByTestId(`app-settings-rail-names-${value}`);
       await expect(choice("icons")).toHaveAttribute("aria-checked", "true");
       await choice("names").click();
@@ -147,7 +149,7 @@ for (const viewport of WINDOWS) {
       await page.reload();
       await expect(tile(page, "map")).toBeVisible();
       expect(await railWidth(page)).toBe(64);
-      await page.getByTestId("app-settings-trigger").click();
+      await settingsTile(page).click();
       await choice("icons").click();
       await expect.poll(() => railWidth(page)).toBe(52);
     });

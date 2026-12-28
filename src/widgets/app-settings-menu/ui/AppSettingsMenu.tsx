@@ -337,10 +337,12 @@ export function AppSettingsMenu({
       className={cn(
         'relative list-none transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset [&::-webkit-details-marker]:hidden',
         triggerVariant === 'rail-tile'
-          ? 'flex h-[var(--app-nav-rail-tile-height)] w-[var(--app-nav-rail-tile-width)] items-center justify-center rounded-card text-[color:var(--color-text-tertiary)] after:absolute after:inset-y-0 after:inset-x-[calc((var(--app-nav-rail-tile-width)-var(--app-nav-rail-width))/2)] transition-[color,background-color,transform] duration-[var(--motion-base)] ease-[var(--motion-ease)] hover:text-[color:var(--color-text-secondary)] active:translate-y-px active:bg-[color:var(--color-overlay-3)]'
+          ? 'flex h-[var(--app-nav-rail-tile-height)] w-[var(--app-nav-rail-tile-width)] items-center justify-center rounded-card text-[color:var(--color-text-tertiary)] transition-[color,background-color,transform] duration-[var(--motion-base)] ease-[var(--motion-ease)] hover:text-[color:var(--color-text-secondary)] active:translate-y-px active:bg-[color:var(--color-overlay-3)]'
           : triggerVariant === 'chrome-tile'
             ? 'flex size-[var(--chrome-tile-size)] items-center justify-center rounded-[var(--chrome-radius)] border border-[color:var(--chrome-border)] bg-[color:var(--chrome-surface)] text-[color:var(--color-text-tertiary)] shadow-[var(--chrome-shadow)] hover:border-[color:var(--color-border-strong)] hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]'
             : 'inline-flex h-8 items-center justify-center gap-1.5 rounded-chip border border-[color:var(--color-border-soft)] px-2 text-[color:var(--color-text-tertiary)] hover:border-[color:var(--color-border-strong)] hover:text-[color:var(--color-text-primary)]',
+        // As wide as the entries above it, so its label stands in line with theirs and it is no harder to hit.
+        isIconAlone && 'w-full active:bg-transparent',
       )}
     >
       <AtlasIcon
@@ -358,7 +360,7 @@ export function AppSettingsMenu({
         <span
           aria-hidden
           data-testid="app-settings-update-badge"
-          className="rail-status-dot-in pointer-events-none absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[color:var(--color-indigo-accent)]"
+          className={cn('rail-status-dot-in pointer-events-none absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[color:var(--color-indigo-accent)]', isIconAlone && 'right-3.5')}
         />
       ) : null}
       {triggerVariant === 'header-pill' ? (
@@ -373,7 +375,7 @@ export function AppSettingsMenu({
     <details
       ref={detailsRef}
       open={open}
-      className="group relative shrink-0"
+      className={cn('group relative shrink-0', isIconAlone && 'w-full')}
       onKeyDown={(event) => {
         const command = event.metaKey || event.ctrlKey;
         if (command && event.key.toLowerCase() === 'k') {
@@ -389,7 +391,6 @@ export function AppSettingsMenu({
       {isIconAlone ? (
         <RailTileLabel
           name={t('settingsLabel')}
-          hint={t('triggerTitle')}
           keys={[keyName('⌘'), ',']}
           testId="app-settings-trigger-label"
         >
