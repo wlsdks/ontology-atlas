@@ -143,8 +143,8 @@ fn words_of(ticket: &Ticket) -> Vec<&str> {
     parts.extend(ticket.must_not.iter().map(String::as_str));
     parts.extend(ticket.done_when.iter().map(|point| point.text.as_str()));
     parts.extend(ticket.found.iter().map(|line| line.text.as_str()));
-    parts.extend(ticket.did.iter().map(String::as_str));
-    parts.extend(ticket.decided.iter().map(String::as_str));
+    parts.extend(ticket.did.iter().map(|line| line.text.as_str()));
+    parts.extend(ticket.decided.iter().map(|line| line.text.as_str()));
     let left = ticket.left();
     parts.extend(left.flat_map(|line| [line.text.as_str(), line.about.as_str()]));
     let added = ticket.widened.iter();

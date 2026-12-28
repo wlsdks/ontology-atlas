@@ -7,7 +7,7 @@ use turn_engine::TalkStanding;
 use work_tickets::{AskedIs, NewTicket, Plan, TicketNumber, WrittenBy};
 
 use super::*;
-use crate::compositions::tickets::operations::TicketsStamp;
+use crate::compositions::tickets::operations::{TicketOpen, TicketsStamp};
 use crate::compositions::tickets::shop_tests::{Shop, held_map};
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
@@ -49,6 +49,9 @@ fn a_ticket_goes_from_written_to_merged_by_what_git_and_the_agents_say() {
     let shop = Shop::new();
     let written = asked_by_a_person(&shop, "pay by card");
     assert_eq!(state(&shop, written), "not-taken");
+    let unbegun = row(&listed(&shop), written);
+    assert_eq!(unbegun["beganAt"], json!(null));
+    assert!(unbegun["writtenAt"].is_string());
 
     shop.worktree("pay");
     let number = shop.begin("pay", &["src/pay/"]);
@@ -150,6 +153,24 @@ fn work_whose_branch_is_gone_or_is_used_again_is_gone_and_keeps_its_own_commit()
 }
 
 #[test]
+fn a_ticket_begun_on_main_follows_the_branch_its_agent_makes_after_it() {
+    let shop = Shop::new();
+    let number = shop.begin("shop", &["src/"]);
+    shop.look();
+    shop.git("shop", &["switch", "-qc", "pay"]);
+    let commit = shop.commit("shop", "src/a.ts", "a\n");
+    for _ in 0..2 {
+        shop.look();
+    }
+    let row = row(&listed(&shop), number);
+    assert_eq!(
+        (&row["branch"], &row["outside"]),
+        (&json!("pay"), &json!(0))
+    );
+    assert_eq!(shop.ticket(number).commit, Some(commit));
+}
+
+#[test]
 fn a_worktree_without_a_branch_is_followed_by_its_folder() {
     let shop = Shop::new();
     let folder = shop.at("free");
@@ -232,7 +253,7 @@ fn files_outside_are_counted_by_paths_and_by_the_concepts_of_the_map() {
 }
 
 #[test]
-fn open_tickets_name_each_other_by_a_place_both_have_and_by_a_file_both_changed() {
+fn open_tickets_name_each_other_by_a_place_both_have_also_through_the_map() {
     let shop = Shop::new();
     let begin = |name: &str, scope: &str| {
         shop.worktree(name);
@@ -240,20 +261,35 @@ fn open_tickets_name_each_other_by_a_place_both_have_and_by_a_file_both_changed(
     };
     let folder = begin("one", "src/pay/");
     let file = begin("two", "src/pay/card.ts");
-    let apart = begin("three", "docs/");
-    let far = begin("four", "lib/");
-    shop.commit("three", "tests/a.ts", "three\n");
-    shop.commit("four", "tests/a.ts", "four\n");
+    let concept = begin("three", "capabilities/pay");
+    let apart = begin("four", "docs/");
+    // What it did change is told as outside, and is no place it may change.
+    shop.commit("four", "src/pay/card.ts", "four\n");
     shop.look();
-    let list = listed(&shop);
-    let shares = |number| row(&list, number)["sharesWith"].clone();
-    assert_eq!(shares(folder), json!([file.to_string()]));
-    assert_eq!(shares(file), json!([folder.to_string()]));
-    assert_eq!(shares(apart), json!([far.to_string()]));
-    shop.git("shop", &["merge", "-q", "three"]);
+    let numbers = [folder, file, concept, apart];
+    let shares = |map: Value| {
+        let list = shop.told::<TicketsList>(json!({ "map": map }));
+        numbers.map(|number| row(&list, number)["sharesWith"].clone())
+    };
+    let none = json!([]);
+    let without_a_map = [json!(["T-2"]), json!(["T-1"]), none.clone(), none.clone()];
+    assert_eq!(shares(json!(null)), without_a_map);
+    let with_one = [
+        json!(["T-3", "T-2"]),
+        json!(["T-3", "T-1"]),
+        json!(["T-2", "T-1"]),
+        none.clone(),
+    ];
+    assert_eq!(shares(held_map()), with_one);
+    let opened = json!({ "number": "T-3", "map": held_map() });
+    let opened = shop.told::<TicketOpen>(opened);
+    assert_eq!(opened["ticket"]["row"]["sharesWith"], json!(["T-2", "T-1"]));
+
+    shop.commit("two", "src/pay/card.ts", "two\n");
+    shop.git("shop", &["merge", "-q", "two"]);
     shop.look();
-    let list = listed(&shop);
-    assert_eq!(row(&list, far)["sharesWith"], json!([]), "one is merged");
+    let one_merged = [json!(["T-3"]), none.clone(), json!(["T-1"]), none];
+    assert_eq!(shares(held_map()), one_merged);
 }
 
 #[test]

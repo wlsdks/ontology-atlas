@@ -47,6 +47,9 @@ pub struct Worktree {
     pub folder: PathBuf,
     /// The commit the branch was made at, where that is known.
     pub began_at: Option<String>,
+    /// The commit the changes are counted from, where that is known for sure. The log of a folder somebody
+    /// always works in does not tell where one work of many began.
+    pub counted_from: Option<String>,
 }
 
 pub struct Outcome {
@@ -196,24 +199,7 @@ impl Reading<'_> {
         refuse_in_the_middle(&own)?;
         let filters = Filters::named_in(git, folder)?;
         let listing = Listing::of(git, folder, &filters)?;
-        let main_tips = match main_tips {
-            Some(tips) => tips,
-            None => main_tips.insert(self.main_tips()?),
-        };
-        let key = BaseKey {
-            head: listing.head.clone().ok_or(NotRead::NoStart)?,
-            branch: listing.branch.clone(),
-            began_at: self.worktree.began_at.clone(),
-            main_tips: main_tips.clone(),
-        };
-        let bases = match &kept.bases {
-            Some((known, bases)) if *known == key => bases.clone(),
-            _ => {
-                let bases = key.bases(git, folder)?;
-                kept.bases = Some((key, bases.clone()));
-                bases
-            }
-        };
+        let bases = self.bases(kept, &listing, main_tips)?;
         if bases.commits.is_empty() {
             return Err(NotRead::NoStart);
         }
@@ -236,6 +222,39 @@ impl Reading<'_> {
             changes: Arc::clone(&changes),
         });
         Ok(changes)
+    }
+
+    fn bases(
+        &self,
+        kept: &mut KeptWorktree,
+        listing: &Listing,
+        main_tips: &mut Option<Vec<String>>,
+    ) -> Result<Bases, NotRead> {
+        if let Some(commit) = &self.worktree.counted_from {
+            return Ok(Bases {
+                commits: vec![commit.clone()],
+                may_hide_own_work: false,
+                landed: Landed::NotSeen,
+            });
+        }
+        let main_tips = match main_tips {
+            Some(tips) => tips,
+            None => main_tips.insert(self.main_tips()?),
+        };
+        let key = BaseKey {
+            head: listing.head.clone().ok_or(NotRead::NoStart)?,
+            branch: listing.branch.clone(),
+            began_at: self.worktree.began_at.clone(),
+            main_tips: main_tips.clone(),
+        };
+        if let Some((known, bases)) = &kept.bases
+            && *known == key
+        {
+            return Ok(bases.clone());
+        }
+        let bases = key.bases(self.git, &self.worktree.folder)?;
+        kept.bases = Some((key, bases.clone()));
+        Ok(bases)
     }
 
     /// The worktree's own Git folder. Git run in a folder that another repository took over would

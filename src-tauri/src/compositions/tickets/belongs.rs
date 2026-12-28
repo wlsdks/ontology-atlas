@@ -25,8 +25,17 @@ fn is_in(scope: &Scope, file: &Changed, belongs: Option<&Belonging>) -> bool {
     match scope {
         Scope::Path(_) => file.names.iter().any(|name| scope.covers(name)),
         Scope::Concept(concept) => {
-            belongs.is_some_and(|belongs| belongs.claimed_by.contains(concept))
+            belongs.is_some_and(|belongs| belongs.lies_near.contains(concept))
+                || is_surely_in(scope, file, belongs)
         }
+    }
+}
+
+/// [`is_in`] without the files that only lie near a concept's own: a likeness breaks no promise.
+fn is_surely_in(scope: &Scope, file: &Changed, belongs: Option<&Belonging>) -> bool {
+    match scope {
+        Scope::Path(_) => is_in(scope, file, belongs),
+        Scope::Concept(concept) => belongs.is_some_and(|it| it.lies_in.contains(concept)),
     }
 }
 
@@ -71,7 +80,7 @@ pub(super) fn count_in(
     }
     let in_it = files
         .iter()
-        .filter(|(_, file, belongs)| is_in(scope, file, belongs.as_ref()));
+        .filter(|(_, file, belongs)| is_surely_in(scope, file, belongs.as_ref()));
     Some(in_it.count())
 }
 
@@ -171,7 +180,7 @@ mod tests {
     fn file(
         names: &[&str],
         lines: u64,
-        claimed_by: &[&str],
+        lies_in: &[&str],
     ) -> (TicketFile, Changed, Option<Belonging>) {
         let changed = Changed {
             names: names.iter().map(ToString::to_string).collect(),
@@ -187,7 +196,8 @@ mod tests {
         };
         let belongs = Belonging {
             place: Placing::Nowhere,
-            claimed_by: claimed_by.iter().map(ToString::to_string).collect(),
+            lies_in: lies_in.iter().map(ToString::to_string).collect(),
+            lies_near: Vec::new(),
         };
         (told, changed, Some(belongs))
     }

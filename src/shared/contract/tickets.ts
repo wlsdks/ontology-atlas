@@ -460,7 +460,7 @@ older: Count,
  */
 isStillReading: boolean,
 /**
- * `not-asked` also where no file of theirs needs it.
+ * `not-asked` also where no ticket names a concept.
  */
 map: MapRead, stamp: TicketsStamp, } | { "kind": "unread", why: TicketsUnread, };
 

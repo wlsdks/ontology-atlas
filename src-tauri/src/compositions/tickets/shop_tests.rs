@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use act_door::{CatalogueBuilder, Door, Turns};
 use atlas_contract::{Budget, Fetch, Fetches};
-use folder_answers::evidence::{Belonging, Belongings, Placing};
+use folder_answers::evidence::{Belonging, Placing};
 use serde::Serialize;
 use serde_json::{Value, json};
 use task_changes::TaskId;
@@ -23,6 +23,7 @@ use super::held::Read;
 use super::operations::register;
 use super::reads::{Needs, Reads, Sessions};
 use super::repository::locked;
+use crate::open_vault::FilesAndCode;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 
@@ -35,6 +36,8 @@ pub(super) struct Played {
     pub(super) sessions: Option<Sessions>,
     pub(super) tasks: Vec<(TaskId, PathBuf)>,
     pub(super) talks: Vec<TalkNow>,
+    /// How many more files each concept of the map cites, none of them there.
+    pub(super) cites_more: usize,
 }
 
 pub(super) struct Shop {
@@ -44,16 +47,25 @@ pub(super) struct Shop {
     acts: OnceCell<Acts>,
 }
 
-fn needs(played: &Arc<Mutex<Played>>) -> Needs {
+fn needs(played: &Arc<Mutex<Played>>, shop: PathBuf) -> Needs {
+    let of_the_map = Arc::clone(played);
     Needs {
         is_granted: |folder| !folder.ends_with("not-granted"),
-        belongings: Box::new(|map, files, concepts| {
-            (map.revision == 3).then(|| Belongings {
+        belongings: Box::new(move |map, files, concepts| {
+            let has = |concept: &str| concepts.iter().any(|one| one == concept);
+            let cites_more = locked(&of_the_map).cites_more;
+            let code_in = |folder: &str| {
+                let more = (0..cites_more).map(|at| format!("{folder}more/{at}.ts"));
+                let code = std::iter::once(folder.to_string()).chain(more);
+                code.map(|path| shop.join(path).display().to_string())
+                    .collect()
+            };
+            (map.revision == 3).then(|| FilesAndCode {
                 files: files.iter().map(|names| belongs(names)).collect(),
-                missing: concepts
+                code_of: MAP
                     .iter()
-                    .filter(|concept| !MAP.iter().any(|(known, _)| known == concept))
-                    .cloned()
+                    .filter(|(concept, _)| has(concept))
+                    .map(|(concept, folder)| ((*concept).to_string(), code_in(folder)))
                     .collect(),
             })
         }),
@@ -92,7 +104,8 @@ fn belongs(names: &[String]) -> Belonging {
             },
             _ => Placing::Nowhere,
         },
-        claimed_by,
+        lies_in: claimed_by,
+        lies_near: Vec::new(),
     }
 }
 
@@ -112,7 +125,7 @@ impl Shop {
             sessions: Some(Vec::new()),
             ..Played::default()
         }));
-        let reads = Reads::of(needs(&played));
+        let reads = Reads::of(needs(&played, root.join("shop").canonicalize().unwrap()));
         Self {
             root,
             reads,

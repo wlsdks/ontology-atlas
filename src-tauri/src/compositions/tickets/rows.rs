@@ -1,14 +1,15 @@
 //! Tickets as the list shows them.
 
+use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use atlas_contract::Count;
-use work_tickets::{Ticket, TicketNumber, shared_places};
+use work_tickets::{GitSays, Ticket, TicketNumber, may_change_the_same};
 
 use super::belongs::place_of;
-use super::git_reads::Changed;
 use super::held::Read;
+use super::reads::OnTheMap;
 use super::repository::{ENDED_LISTED, Stands};
 use super::row::{Report, RowRead, TicketRow, TicketState};
 
@@ -36,8 +37,8 @@ pub(super) fn row_of(
         agent: ticket.agent.clone(),
         task: stands.at_work.task,
         branch: ticket.branch.clone(),
-        written_at: ticket.began,
-        began_at: ticket.is_taken().then_some(ticket.began),
+        written_at: ticket.written,
+        began_at: ticket.began,
         last_word_at: ticket.last_word(),
         waiting_since_at: stands.at_work.waiting_since,
         landed_at: ticket.landed.as_ref().and_then(|landed| landed.at),
@@ -73,51 +74,34 @@ pub(super) fn is_listed(ticket: &Ticket, state: TicketState, now_ms: i64) -> boo
     ended.is_none_or(|at| at.epoch_ms() >= now_ms - ENDED_LISTED)
 }
 
-/// For each of `open`, the others that may change a place it may change, or did change a file it did. It warns
-/// and locks nothing. O(tickets² × places + changed files).
-fn shares(open: &[(&Ticket, Option<Arc<Vec<Changed>>>)]) -> Vec<Vec<String>> {
-    let mut with: Vec<Vec<bool>> = vec![vec![false; open.len()]; open.len()];
-    let mut mark = |one: usize, other: usize| {
-        for (one, other) in [(one, other), (other, one)] {
-            if let Some(cell) = with.get_mut(one).and_then(|row| row.get_mut(other)) {
-                *cell = one != other;
-            }
+/// A ticket that is open, and what Git said of it.
+pub(super) type Open = (Arc<Ticket>, GitSays);
+
+/// The numbers of the others that may change a place each of `open` may change, by the rule an agent is told
+/// of them. O(tickets² × places², with the code of the concepts they name).
+pub(super) fn sharing(open: &[Open], map: &OnTheMap) -> HashMap<TicketNumber, Vec<String>> {
+    let mut pairs = Vec::new();
+    let mut rest = open;
+    // Each pair is asked once, since it holds for both.
+    while let Some(((ticket, _), others)) = rest.split_first() {
+        for other in sharing_with(ticket, others, map) {
+            pairs.push((ticket.number, other));
+            pairs.push((other, ticket.number));
         }
-    };
-    let scopes: Vec<_> = open.iter().map(|(ticket, _)| ticket.scope()).collect();
-    for (one, mine) in scopes.iter().enumerate() {
-        for (other, theirs) in scopes.iter().enumerate().skip(one + 1) {
-            if !shared_places(mine, theirs).is_empty() {
-                mark(one, other);
-            }
-        }
+        rest = others;
     }
-    let mut changed_by: HashMap<&str, Vec<usize>> = HashMap::new();
-    for (at, (_, files)) in open.iter().enumerate() {
-        let files = files.iter().flat_map(|files| files.iter());
-        for name in files.flat_map(|file| &file.names) {
-            let known = changed_by.entry(name).or_default();
-            for other in known.iter() {
-                mark(at, *other);
-            }
-            if known.last() != Some(&at) {
-                known.push(at);
-            }
-        }
+    pairs.sort_unstable_by_key(|(_, other)| Reverse(*other));
+    let mut shares: HashMap<TicketNumber, Vec<String>> = HashMap::new();
+    for (number, other) in pairs {
+        shares.entry(number).or_default().push(other.to_string());
     }
-    let told = with.iter().map(|row| {
-        let others = open.iter().zip(row).filter(|(_, shares)| **shares);
-        others
-            .map(|((ticket, _), _)| ticket.number.to_string())
-            .collect()
-    });
-    told.collect()
+    shares
 }
 
-/// [`shares`] by the number of each ticket.
-pub(super) fn sharing(
-    open: &[(&Ticket, Option<Arc<Vec<Changed>>>)],
-) -> HashMap<TicketNumber, Vec<String>> {
-    let numbers = open.iter().map(|(ticket, _)| ticket.number);
-    numbers.zip(shares(open)).collect()
+/// Those of `others`, in their order.
+pub(super) fn sharing_with(ticket: &Ticket, others: &[Open], map: &OnTheMap) -> Vec<TicketNumber> {
+    let tickets: Vec<&Ticket> = others.iter().map(|(other, _)| &**other).collect();
+    let says = |_: &[&Ticket]| others.iter().map(|(_, says)| *says).collect();
+    let shares = may_change_the_same(ticket, &tickets, |concept| map.paths_of(concept), says);
+    shares.iter().map(|other| other.ticket.number).collect()
 }

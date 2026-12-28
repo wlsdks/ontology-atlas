@@ -7,8 +7,8 @@ pub(super) use ticket_open::{ChangedIn, LinesChanged, PlaceChanged, TicketFile};
 pub(super) use tickets_list::{KeepsBeingLeft, LeftGroup, LeftLine};
 #[cfg(test)]
 pub(super) use {
-    tickets_list::TicketsList, tickets_rule::TicketsRule, tickets_search::TicketsSearch,
-    tickets_stamp::TicketsStamp,
+    ticket_open::TicketOpen, tickets_list::TicketsList, tickets_rule::TicketsRule,
+    tickets_search::TicketsSearch, tickets_stamp::TicketsStamp,
 };
 
 act_door::operations! {

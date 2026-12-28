@@ -85,7 +85,9 @@ impl Performs<TicketSettle> for Reads {
 
     fn offer(&self, input: TicketSettleInput, _: &Budget) -> OfferOf<TicketSettle, Self> {
         let asked = self.asked(input.repository_path.as_str());
-        let store = asked.map_err(|why| Halt::Refused(why.into()))?.store;
+        let store = asked
+            .map_err(|why| Halt::Refused(TicketActFailure::of_unread(why)))?
+            .store;
         let lines = lines_of(input.lines.as_slice()).map_err(Halt::Refused)?;
         if lines.is_empty() {
             return Err(Halt::Refused(TicketActFailure::Empty));

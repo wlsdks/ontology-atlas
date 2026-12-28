@@ -185,6 +185,7 @@ fn changed_files(
     let worktree = Worktree {
         folder: ticket.folder.clone()?,
         began_at: ticket.start.clone(),
+        counted_from: None,
     };
     let asked = [Asked {
         task: ticket.number.to_string(),

@@ -189,14 +189,14 @@ struct Pressed {
 #[derive(PartialEq, Serialize, Deserialize)]
 enum Stood {
     Nothing,
-    File(Vec<u8>),
+    File(String),
     Something,
 }
 
 impl Stood {
     fn at(place: &Path) -> Self {
         match fs::read(place) {
-            Ok(bytes) => Self::File(bytes),
+            Ok(bytes) => Self::File(String::from_utf8_lossy(&bytes).into_owned()),
             Err(_) if place.exists() => Self::Something,
             Err(_) => Self::Nothing,
         }

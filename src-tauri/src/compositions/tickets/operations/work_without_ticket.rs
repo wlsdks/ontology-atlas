@@ -93,17 +93,17 @@ impl Fetches<WorkWithoutTicket> for Reads {
                 let changed = changed_in(&of);
                 (of, changed)
             });
-            (top.to_path_buf(), work.collect::<Vec<_>>())
+            (present.tops(&asked.store), work.collect::<Vec<_>>())
         })?;
-        let (top, work) = match told {
+        let (tops, work) = match told {
             Ok(told) => told,
             Err(why) => return Ok(WorkWithoutTicketOutput::Unread { why }),
         };
         let files = work.iter().flat_map(|(_, changed)| changed);
         let files = files.flat_map(|files| files.iter().take(FILES_TOLD));
         let files: Vec<&[String]> = files.map(|file| file.names.as_slice()).collect();
-        let (told_of, map) = self.belongings(input.map.as_ref(), &top, &files, std::iter::empty());
-        let mut belongs = told_of.files.iter();
+        let map = self.on_the_map(input.map.as_ref(), &tops, &files, std::iter::empty());
+        let mut belongs = map.files.iter();
         let work = work.iter().map(|(of, changed)| WorkOfBranch {
             of: of.clone(),
             places: changed.as_ref().map(|files| {
@@ -113,7 +113,7 @@ impl Fetches<WorkWithoutTicket> for Reads {
         });
         Ok(WorkWithoutTicketOutput::Read {
             work: work.collect(),
-            map,
+            map: map.read,
         })
     }
 }

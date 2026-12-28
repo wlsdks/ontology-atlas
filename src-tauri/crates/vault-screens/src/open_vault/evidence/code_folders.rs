@@ -111,6 +111,14 @@ impl HeldCodeFolders {
         &self.choice
     }
 
+    /// The code folder of `source`; its worktrees are other folders of it.
+    pub(super) fn root_of(&self, source: usize) -> Option<PathBuf> {
+        let known = self.held.known();
+        let mut repositories = known.repositories.iter();
+        let of_it = repositories.find(|repository| repository.source == source)?;
+        Some(of_it.root.clone())
+    }
+
     /// What `ask` answers from the folders as they are now, asked once more when that `is_whole` not
     /// and a new read found other folders. Nothing is held while `ask` works.
     pub(super) fn with_current<T>(
