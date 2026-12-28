@@ -241,8 +241,8 @@ test("the history is what landed, and a merge opens in place to the commits it b
   const row = page.getByTestId("git-commit-row");
   await expect(row).toHaveCount(2);
   await expect(row.first()).toContainText("hold the stock");
-  await expect(row.first()).toContainText("#7");
   await expect(row.first()).toContainText("v1.2.0");
+  await expect(row.nth(1)).not.toContainText("fix");
   await expect(row.first()).not.toContainText("Merge pull request");
   // One commit is the same change under another hash, so nothing opens.
   await expect(row.nth(1).getByTestId("git-merge-toggle")).toHaveCount(0);
@@ -250,7 +250,9 @@ test("the history is what landed, and a merge opens in place to the commits it b
   const inside = page.getByTestId("git-merged-row");
   await row.first().getByTestId("git-merge-toggle").click();
   await expect(inside).toHaveCount(3);
-  await expect(page.getByTestId("git-commit-heading"), "opening it reads no other commit").toContainText("hold the stock");
+  const heading = page.getByTestId("git-commit-heading");
+  await expect(heading, "opening it reads no other commit").toContainText("hold the stock");
+  await expect(heading, "what left the row stands on the page").toContainText("#7");
   await inside.nth(1).getByRole("button").click();
   await expect(page.getByTestId("git-commit-heading")).toContainText("change 2");
 
@@ -289,8 +291,8 @@ test("a search opens what it found, and the history comes back to it", async ({ 
   await field.fill("refund");
   // The merge of one commit and that commit are the same change.
   await expect(row).toHaveCount(5);
-  await expect(row.filter({ hasText: "step 1 of the refund" }), "a commit names the pull request it came with").toContainText("#7");
-  await expect(row.first().getByTestId("git-merge-toggle")).toBeVisible();
+  await expect(row.first().getByTestId("git-merge-toggle")).toBeAttached();
+  await expect(page.getByTestId("git-history-place"), "the days stay over what was found").toContainText("5 commits");
   await field.fill("");
   await expect.poll(() => column.evaluate((el) => el.scrollTop)).toBe(900);
 
@@ -342,7 +344,7 @@ test("Back returns through the commits a person opened, and then to where they c
   await row("change 117").getByRole("button").first().click();
   await expect(heading).toContainText("change 117");
   const column = page.getByTestId("git-column");
-  await column.evaluate((el) => el.scrollTo(0, 3_000));
+  await column.evaluate((el) => el.scrollTo(0, 1_700));
   await row("change 60").getByRole("button").first().click();
   await expect(heading).toContainText("change 60");
 

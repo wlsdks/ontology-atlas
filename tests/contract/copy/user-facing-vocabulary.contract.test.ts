@@ -142,8 +142,6 @@ describe('words the user reads — one thing, one name', () => {
 describe('technical words stay as developers say them', () => {
   const { agentFacing } = (VOCABULARY as unknown as { developerWords: { agentFacing: RegExp } }).developerWords;
   const people = (catalog: unknown) => strings(catalog).filter((entry) => !agentFacing.test(entry.path));
-  /** The text outside `code spans`, where a command such as `git push` keeps its own spelling. */
-  const prose = (text: string) => text.replace(/`[^`]*`/g, ' ');
 
   it('Korean copy brings back none of the coined words for frontmatter, starter files and merge', () => {
     const { banned } = column('developerWords', 'ko');
@@ -164,18 +162,19 @@ describe('technical words stay as developers say them', () => {
     }
   });
 
-  it('Korean labels and prose spell commit, push and pull in Hangul outside code spans', () => {
-    const { gitVerb } = column('developerWords', 'ko');
-    expect(people(ko).filter((entry) => gitVerb.test(prose(entry.text))).map((entry) => entry.path)).toEqual([]);
+  it('Korean copy calls Fetch, Push, Pull and Stash by the names Git gives them', () => {
+    const { gitCommandInHangul, searchedWords } = column('developerWords', 'ko');
+    const shown = people(ko).filter((entry) => !searchedWords.test(entry.path));
+    expect(shown.filter((entry) => gitCommandInHangul.test(entry.text)).map((entry) => entry.path)).toEqual([]);
   });
 
   it('the checks catch the shapes they ban and let prompts and commands pass', () => {
-    const { statusLabel, gitVerb } = column('developerWords', 'ko');
+    const { statusLabel, gitCommandInHangul } = column('developerWords', 'ko');
     expect(statusLabel.test('자료 검토 필요')).toBe(true);
     expect(statusLabel.test('확인 필요')).toBe(true);
     expect(statusLabel.test('코드 다시 확인 필요')).toBe(false);
-    expect(gitVerb.test(prose('origin에 Push'))).toBe(true);
-    expect(gitVerb.test(prose('터미널에서 `git Push` 실행'))).toBe(false);
+    for (const text of ['푸시했어요.', '마지막 페치', '풀', '풀할 커밋', '풀 리퀘스트']) expect(gitCommandInHangul.test(text), text).toBe(true);
+    for (const text of ['Push했어요.', '문제가 풀렸어요', '풀어 보기', '묶음을 풀 수 있어요']) expect(gitCommandInHangul.test(text), text).toBe(false);
     expect(agentFacing.test('harness.checks.missed.prompt')).toBe(true);
     expect(agentFacing.test('vaultAgentPanel.quick.request')).toBe(true);
   });

@@ -29,9 +29,11 @@ import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWi
 import { toolRowPhase } from '@/shared/lib/agent-chat/working-ink';
 import { withRequestLine } from '@/shared/lib/agent-request/request-line';
 import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
+import { ChatCommandStrip } from '@/shared/ui/agent-dock/chat-command-strip';
 import { CHAT_TOOL_TARGET_CLASS, ChatToolRow } from '@/shared/ui/agent-dock/chat-tool-row';
 import { CHAT_MARKDOWN, WORK_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
-import { TRANSCRIPT_NOTICE_CLASS, TRANSCRIPT_STOP_CLASS } from './notice-class';
+import { TRANSCRIPT_NOTICE_CLASS, TRANSCRIPT_REASON_CLASS, TRANSCRIPT_STOP_CLASS } from './notice-class';
+import { elapsedLabel } from '../chat-panel/turn/elapsed-label';
 import { useProgramOfPanel } from '../chat-panel/talk/program-context';
 
 const STOPS: ReadonlySet<string> = new Set(['turn-stopped', 'turn-stopped-before-answer', 'turn-ended-on-refusal']);
@@ -209,41 +211,76 @@ export const TranscriptEntry = memo(function TranscriptEntry({
           event.toolKind,
         );
     const path = step?.path ?? null;
+    const marks = {
+      'data-talk-entry': 'tool',
+      'data-tool-kind': event.toolKind,
+      'data-tool-status': event.status,
+      'data-tool-label': label.kind,
+      'data-tool-outcome': outcome.kind === 'count' ? String(outcome.count) : outcome.status,
+      'data-tool-repeat': repeat > 1 ? repeat : undefined,
+      'data-tool-phase': phase,
+      'data-file-step': step ? `${step.act}-${step.object}` : undefined,
+    };
+    const words = step
+      ? t(stepWords(step))
+      : label.kind === 'known'
+        ? t(`tool.${label.text}`)
+        : label.kind === 'kind'
+          ? t(`toolKind.${label.text}`)
+          : label.text;
+    const times = repeat > 1 ? (
+      <span
+        data-testid="talk-tool-repeat"
+        aria-label={t('toolRepeat', { count: repeat })}
+        className="shrink-0 tabular-nums text-[color:var(--color-text-quaternary)]"
+      >
+        {`×${repeat}`}
+      </span>
+    ) : null;
+    const ended = outcome.kind === 'count' ? (
+      outcome.count === 0 ? (
+        t('toolOutcome.foundNone')
+      ) : (
+        <>
+          <span className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]">
+            {outcome.count}
+          </span>
+          {t('toolOutcome.foundUnit')}
+        </>
+      )
+    ) : phase === 'awaiting' ? (
+      t('status.awaiting')
+    ) : (
+      t(`toolOutcome.${outcome.status}`)
+    );
+    if (command) {
+      return (
+        <ChatCommandStrip
+          {...marks}
+          label={words}
+          command={command.target}
+          whole={readToolCommandArgument(event.rawInput) ?? command.target}
+          took={done && repeat === 1 && event.tookMs !== undefined && event.tookMs >= 1000 ? elapsedLabel(t, event.tookMs) : null}
+          repeat={times}
+          outcome={ended}
+          outcomeTestId="talk-tool-outcome"
+          isRunning={phase === 'running'}
+          isBroken={broke}
+          isQuiet={done || phase === 'running'}
+        />
+      );
+    }
     return (
       <ChatToolRow
-        data-talk-entry="tool"
-        data-tool-kind={event.toolKind}
-        data-tool-status={event.status}
-        data-tool-label={label.kind}
-        data-tool-outcome={outcome.kind === 'count' ? String(outcome.count) : outcome.status}
-        data-tool-repeat={repeat > 1 ? repeat : undefined}
-        data-tool-phase={phase}
-        running={running}
+        {...marks}
+        running={phase === 'running'}
         working={phase === 'running' && !still}
         broke={broke}
         stopped={wasStopped}
-        data-file-step={step ? `${step.act}-${step.object}` : undefined}
+        isQuiet={outcome.kind === 'status' && outcome.status === 'done'}
         outcomeTestId="talk-tool-outcome"
-        label={
-          step
-            ? t(stepWords(step))
-            : label.kind === 'known'
-              ? t(`tool.${label.text}`)
-              : label.kind === 'kind'
-                ? t(`toolKind.${label.text}`)
-                : label.text
-        }
-        repeat={
-          repeat > 1 ? (
-            <span
-              data-testid="talk-tool-repeat"
-              aria-label={t('toolRepeat', { count: repeat })}
-              className="shrink-0 tabular-nums text-[color:var(--color-text-quaternary)]"
-            >
-              {`×${repeat}`}
-            </span>
-          ) : null
-        }
+        label={words}
+        repeat={times}
         target={
           path && step?.object !== 'file' ? (
             <span data-testid="talk-tool-target" data-tool-target="path" className="flex min-w-0 flex-1">
@@ -275,32 +312,13 @@ export const TranscriptEntry = memo(function TranscriptEntry({
               data-tool-target={fallbackTarget.kind}
               className={CHAT_TOOL_TARGET_CLASS}
             >
-              {command
-                ? ` · ${command.target}`
-                : ` · ${fallbackTarget.frame ? `${fallbackTarget.frame}: ` : ''}${fallbackTarget.value}`}
+              {` · ${fallbackTarget.frame ? `${fallbackTarget.frame}: ` : ''}${fallbackTarget.value}`}
             </span>
           ) : path ? (
             <span data-testid="talk-tool-target" data-tool-target="path" className={CHAT_TOOL_TARGET_CLASS}>{` · ${path}`}</span>
           ) : null
         }
-        outcome={
-          outcome.kind === 'count' ? (
-            outcome.count === 0 ? (
-              t('toolOutcome.foundNone')
-            ) : (
-              <>
-                <span className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]">
-                  {outcome.count}
-                </span>
-                {t('toolOutcome.foundUnit')}
-              </>
-            )
-          ) : phase === 'awaiting' ? (
-            t('status.awaiting')
-          ) : (
-            t(`toolOutcome.${outcome.status}`)
-          )
-        }
+        outcome={ended}
       />
     );
   }
@@ -316,7 +334,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     <p
       data-talk-entry="notice"
       data-notice={event.text}
-      className={STOPS.has(event.text) ? TRANSCRIPT_STOP_CLASS : TRANSCRIPT_NOTICE_CLASS}
+      className={STOPS.has(event.text) ? TRANSCRIPT_STOP_CLASS : event.text === 'step-failed' ? TRANSCRIPT_REASON_CLASS : TRANSCRIPT_NOTICE_CLASS}
     >
       {event.text === 'mode-moved'
         ? t('notice.modeMoved', {
@@ -344,6 +362,10 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? t('stoppedBeforeAnswer')
               : event.text === 'turn-failed'
                 ? t('notice.turnFailed')
+              : event.text === 'turn-failed-before-answer'
+                ? t('notice.turnFailedBeforeAnswer')
+              : event.text === 'turn-without-model'
+                ? t('notice.turnWithoutModel')
               : event.text === 'turn-cut-off'
                 ? t('notice.turnCutOff')
               : event.text === 'talk-not-kept'

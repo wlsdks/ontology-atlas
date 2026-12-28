@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'use-intl';
 
@@ -6,7 +6,7 @@ import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { spelledOutInProse } from '@/shared/lib/agent-chat/spelled-out';
 import { ChangedThisConversation } from '@/features/agent-undo';
 import { undoneFiles } from '@/shared/lib/agent-undo';
-import { failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, isPlainStartFailure, readTalkTrouble, runningAnswerOf, runningResponder, slashQuery, talkProgramOf, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor } from '@/features/agent-talk';
+import { AnswererChoice, NO_MODEL_NAMED, failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, markOfRuntime, nextStepsBesideCodeToMap, pickAhead, readsOnly, isPlainStartFailure, readTalkTrouble, runningAnswerOf, runningResponder, slashQuery, talkProgramOf, VAULT_MCP_SERVER_NAME, usePickedAhead, type ChatSuggestion, type PickedOfAgent, type StaysFor } from '@/features/agent-talk';
 import { MacHandOff, MacHandRecord, MacHandSteps, MacHandStrip, usePublishHandTalk } from '@/features/mac-hand';
 import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
@@ -36,13 +36,12 @@ import {
 import { giveBack } from '@/shared/lib/agent-chat/message-box';
 import { useMessageBox } from '@/shared/lib/agent-chat/use-message-box';
 import { useTranscriptFollow } from '@/shared/lib/agent-chat/use-transcript-follow';
-import { answererPicker, directProviderOf } from '@/shared/ui/agent-dock/answerer-picker';
 import { turnRequestOf } from '../model/turn-request';
 import { askSummaryOf } from '../model/ask-summary';
 import { splitAppRequest } from './request-parts';
 import { turnActivity, type TurnActivity } from './turn-activity';
 import { ComposerInput } from './chat-panel/composer/ComposerInput';
-import { ChoicesRow, ComposerFooter } from './chat-panel/composer/ComposerFooter';
+import { ChatActions, ChoicesRow, ComposerFooter } from './chat-panel/composer/ComposerFooter';
 import { CommandLeftLine, SeatedDetailDisclosure, TurnProgressLine, TurnSilentNotice } from './chat-panel/composer/composer-notices';
 import { ErrorCard } from './chat-panel/ErrorCard';
 import { MacHandAskSlot } from './chat-panel/mac-hand/MacHandAskSlot';
@@ -54,7 +53,6 @@ import { isAllowOnceDisabled } from './chat-panel/permission/allow-once-gate';
 import { PresentationSurface } from './chat-panel/PresentationSurface';
 import { TranscriptOffers } from './chat-panel/transcript-pane/TranscriptOffers';
 import { ChatTranscriptPane, chatTranscriptMask } from '@/shared/ui/agent-dock/chat-transcript-pane';
-import { ComposerHint } from '@/shared/ui/agent-dock/chat-composer';
 import { CHAT_COMPOSER_CARD_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
 import { focusMessageField } from '@/shared/ui/agent-dock/focus-message-field';
 import { WordsAside } from '@/shared/ui/agent-dock/words-aside';
@@ -73,7 +71,6 @@ import type { AgentTalkPanelProps, TalkTurnRequest, HeldRequest } from './chat-p
 import { useHistoryMenu } from './chat-panel/composer/use-composer-menus';
 import { useComposerSizing } from '@/shared/lib/agent-chat/use-composer-sizing';
 import { filesInLine, planSubmit } from './chat-panel/composer/outgoing-request';
-import { toolPickerOptions, toolPickerValueOf } from './chat-panel/composer/tool-picker';
 import { useHeldRequest } from './chat-panel/composer/use-held-request';
 import { useOpeningRequest } from './chat-panel/composer/use-opening-request';
 import { usePermissionReview } from './chat-panel/permission/use-permission-review';
@@ -84,12 +81,12 @@ import { TalkTerminal } from './chat-panel/talk/TalkTerminal';
 import { useShownTerminal } from './chat-panel/talk/use-shown-terminal';
 import { useTalkUnderWay } from './chat-panel/talk/use-talk-under-way';
 import { TRANSCRIPT_STOP_CLASS } from './transcript/notice-class';
+import { PastTalks } from './chat-panel/folder-talk/PastTalks';
 import { StartFailedLine } from './chat-panel/folder-talk/StartFailedLine';
 import { useKeptTalk } from './chat-panel/folder-talk/use-kept-talk';
 import { useSeenStarting } from './chat-panel/folder-talk/use-seen-starting';
 import { cn } from '@/shared/lib/cn';
 import { TalkSentence } from '@/shared/ui/agent-dock/talk-head';
-import { Select } from '@/shared/ui/fields/select';
 import { FirstWords } from '@/shared/ui/agent-dock/first-words';
 import { usePresentation } from './chat-panel/use-presentation';
 import { useRelationPreview } from './chat-panel/permission/use-relation-preview';
@@ -125,7 +122,7 @@ export interface AgentTalkPanelBodyProps extends AgentTalkPanelProps {
   /** Its agent ended unasked, and a command that agent had started ended with it or, where that is not `known`, may have. */
   onWorkEnded?: (known: boolean) => void;
   /** Hears the agent program start and end, and why it stays once its screen was left at rest. */
-  onAgentUpChange?: (up: boolean, staysFor: StaysFor | null, isRejoining: boolean) => void;
+  onAgentUpChange?: (up: boolean, staysFor: StaysFor | null, isRejoining: boolean, leftNothing: boolean) => void;
   /** The opening request a failed or stopped start left unsent on screen; null once the agent is starting again. */
   onOpeningRequestStuck?: (nonce: number | null) => void;
   /** What the person typed while the agent starts, until it goes out or back to the composer; `takeBack` drops it. */
@@ -166,6 +163,7 @@ export function AgentTalkPanelBody({
   resumeFirst,
   job = null,
   putAway = false,
+  sendsLeftWords = false,
   leftAtRest,
   isFolderWanted,
   onWorkEnded,
@@ -205,7 +203,7 @@ export function AgentTalkPanelBody({
   onTurnActivityChange,
   onTurnToolActivityChange,
   onSessionTold,
-  answererSlot,
+  headSlot,
   folderTalk = null,
   onTerminalToolObservation,
   onMapIntent,
@@ -277,6 +275,7 @@ export function AgentTalkPanelBody({
     isUp,
     talk,
     staysFor,
+    leftNothing,
     events,
     activeTurnReadOnly,
     activeTurnOutlivesScreen,
@@ -291,9 +290,11 @@ export function AgentTalkPanelBody({
     reportedPlan,
     writesWithoutCard,
     chooseModel,
+    chooseEffort,
     chooseMode,
     start,
     readKeptTalk,
+    showKeptTalk,
     send,
     sendInvestigation,
     stopTurn: stopSessionTurn,
@@ -314,6 +315,7 @@ export function AgentTalkPanelBody({
     resumeFirst: resumeFirst?.sessionId ?? null,
     job,
     putAway,
+    sendsLeftWords,
     leftAtRest,
     isFolderWanted,
     onWorkEnded,
@@ -338,8 +340,8 @@ export function AgentTalkPanelBody({
   const agentUp = isUp && status !== 'starting';
   const isRejoining = talk.isRejoining;
   useEffect(() => {
-    onAgentUpChange?.(agentUp, staysFor, isRejoining);
-  }, [agentUp, isRejoining, onAgentUpChange, staysFor]);
+    onAgentUpChange?.(agentUp, staysFor, isRejoining, leftNothing);
+  }, [agentUp, isRejoining, leftNothing, onAgentUpChange, staysFor]);
 
   const [connectStopped, setConnectStopped] = useState(false);
   // Mirrored so the start effects see it without re-running, which would race New chat's own start.
@@ -558,6 +560,13 @@ export function AgentTalkPanelBody({
     if (arrivals > 0) requestComposerFocus();
   }, [arrivals, requestComposerFocus]);
 
+  /* Picked in another agent's chat: the person goes on writing here. */
+  const pickedAhead = usePickedAhead(putAway && !sendsLeftWords ? null : vaultRoot, runtimeId);
+  const isJustPicked = !putAway && pickedAhead.of !== null;
+  useEffect(() => {
+    if (isJustPicked) requestComposerFocus();
+  }, [isJustPicked, requestComposerFocus]);
+
   /** The program takes a message up after the turn that runs. */
   const queues = talk.terminal !== null && folderBusy === null && !turnStopping;
   const isBeforeTurn = status === 'thinking' && !(talk.view && isTurnOpen(talk.view));
@@ -593,42 +602,35 @@ export function AgentTalkPanelBody({
   }, [connecting, draft, goingRequest, holdRequest, doReturnedWordsWait, mustWait, pending, queues, seatedRequest, selectedConcept, sendRequest, sessionId, status, setBox, setDraft, t, talk]);
 
   const busy = status === 'thinking';
+  const lacksModel = trouble?.kind === 'model';
+  const { readModels } = talk;
+  useEffect(() => {
+    if (lacksModel) readModels();
+  }, [lacksModel, readModels]);
+  /** The one the account refused is none to offer again, also where the program took it by itself. */
+  const refusedModel = choices.currentModelId === NO_MODEL_NAMED ? choices.answers?.id : choices.currentModelId;
+  const otherModels = lacksModel ? choices.models.filter(({ id }) => id !== NO_MODEL_NAMED && id !== refusedModel) : [];
+  /** Another model mends the refusal wherever it is picked, on the card or beside Send. */
+  const pickModel = (id: string) => {
+    void chooseModel(id).then(() => {
+      if (lacksModel) tryAgain();
+    });
+  };
   const writesUnseen = talk.program === 'codex' && busy && pending === null && talk.terminal !== null && shownTerminal === null;
   useTellsOfSignIn({ runtimeId, isRefused: trouble?.kind === 'auth', busy, isAnswered: error === null && events.at(-1)?.kind === 'agent' });
-  const toolPickerValue = toolPickerValueOf({ runtimeId, models: choices.models, currentModelId: choices.currentModelId });
-  const toolPicker = answererPicker({
-    value: toolPickerValue,
-    codingAgents: toolPickerOptions({ runtimes: runtimes.map(({ id, label }) => ({ id, label: panelNameOf(id, label) })), runtimeId, runtimeLabel, models: choices.models, isModelHeld: busy }),
-    direct: onChooseDirect ? directAnswerers : [],
-    // A running turn keeps this dock; another tool keeps its own conversation, as before.
-    blocked: { codingAgents: false, direct: busy },
-    labels: {
-      codingAgents: t('runtimeGroup.codingAgents'),
-      codingAgentsHint: t('runtimeGroup.codingAgentsHint'),
-      direct: t('runtimeGroup.directModel'),
-      directHint: t('runtimeGroup.directModelHint'),
-      afterTurn: (kind) => t('runtimeGroup.afterTurn', { kind }),
-    },
-  });
-  const isUnderHead = answererSlot !== undefined;
-  // Codex names its models once the list is opened.
-  const toolIsPicker = canChooseAnotherTool || toolPicker.options.length > 1 || talk.program === 'codex';
-  const pickTool = (value: string) => {
-    const direct = directProviderOf(value);
-    if (direct) onChooseDirect?.(direct);
-    else if (value.startsWith('model:')) void chooseModel(value.slice('model:'.length));
-    else pickRuntime(value.slice('runtime:'.length));
-  };
-  const sessionButtonStandDown = busy || connecting ? 'hidden @min-[296px]/composer:inline-flex' : undefined;
-  const choicesRow = (
-    <ChoicesRow
+  const isUnderHead = headSlot !== undefined;
+  const chatActions = (className?: string) => (
+    <ChatActions
       t={t}
-      choices={choices}
-      busy={busy}
-      toolIsPicker={toolIsPicker}
-      onChooseMode={(value) => void chooseMode(value)}
+      hasHistory={sessions.length > 0 || sessionsUnreadable}
+      historyOpen={historyOpen}
+      onToggleHistory={() => setHistoryOpen((open) => !open)}
+      isStarting={connecting}
+      onNewChat={newChat}
+      className={className}
     />
   );
+  const choicesRow = <ChoicesRow t={t} choices={choices} busy={busy} onChooseMode={(value) => void chooseMode(value)} />;
 
   const lastUserEventId = lastUserEventIndex >= 0 ? (events[lastUserEventIndex]?.id ?? null) : null;
   const askBeforeEveryWrite = useAskBeforeEveryWrite();
@@ -767,10 +769,23 @@ export function AgentTalkPanelBody({
   });
   // One run reads as one conversation: its finished requests stand above the one on screen, and History groups them.
   const mappingSessions = useMappingSessions();
-  const requestOpenings = useRequestOpenings(historyOpen);
+  const requestOpenings = useRequestOpenings(historyOpen || events.length === 0);
+  /** The agent to go to for a chat of before; `null` for this panel's own. */
+  const agentOf = (session: { program?: string } | undefined) => (session?.program === undefined || session.program === talk.program
+    ? null : runtimes.find(({ id }) => talkProgramOf(id) === session.program)?.id ?? null);
+  /** Without those of an agent that cannot be picked here. */
+  const offeredSessions = useMemo(() => {
+    const programs = onRuntimeChange ? runtimes.map(({ id }) => talkProgramOf(id)) : [];
+    return sessions.filter(({ program }) => program === undefined || program === talk.program || programs.includes(program));
+  }, [onRuntimeChange, runtimes, sessions, talk.program]);
+  /** Told apart only where the list holds chats of more than one agent. */
+  const marks = useMemo(() => {
+    const listed = new Set(offeredSessions.map(({ program }) => program));
+    return listed.size < 2 ? null : new Map(runtimes.map(({ id }) => [talkProgramOf(id), markOfRuntime(id)]));
+  }, [offeredSessions, runtimes]);
   const historyRows = useMemo(
-    () => groupRunConversations(sessions, mappingSessions.map((entry) => entry.sessionIds), (title) => isRunRequestText(title, requestOpenings)),
-    [mappingSessions, requestOpenings, sessions],
+    () => groupRunConversations(offeredSessions, mappingSessions.map((entry) => entry.sessionIds), (title) => isRunRequestText(title, requestOpenings)),
+    [mappingSessions, offeredSessions, requestOpenings],
   );
   const liveRequestSession = mapping.run ? mappingSessions.find((entry) => entry.runId === mapping.run?.id)?.sessionIds.at(-1) ?? null : null;
   // A request opened from its line stays on screen until the run sends its next one.
@@ -781,31 +796,48 @@ export function AgentTalkPanelBody({
   const canOpenRequest = mayOpenRunRequest({ driving: mapping.driving, busy, folderBusy: folderBusy !== null, run: mapping.run });
   const turnUnderWay = pending !== null || awaitingAnswer ? 'waiting' : (busy && !turnStopping) || mapping.driving ? 'working' : null;
   const { leaveConversation, question, stay, leave } = useLeaveConversation({ work: turnUnderWay, leftRunning, putAway });
-  /** The chat on screen is already open, so picking it only closes the list it was picked from. */
+  /** Another tool is another conversation. A turn under way moves with the pick or is said to have ended. */
+  const pickRuntime = (picked: string, of: PickedOfAgent) => {
+    const goThere = () => {
+      if (vaultRoot) pickAhead(vaultRoot, picked, of);
+      onRuntimeChange?.(picked);
+    };
+    if (!agentUp || turnUnderWay !== null) {
+      goThere();
+      return;
+    }
+    void leaveConversation((asked) => {
+      if (asked) void stop(true);
+      goThere();
+    });
+  };
+  /** The chat on screen is already open, so picking it only closes the list it was picked from. Another agent's opens with that agent. */
   const openPastChat = (picked: string, onLeft?: () => void) => {
     setHistoryOpen(false);
     if (picked === (talk.shows ?? sessionId)) return;
+    const itsAgent = agentOf(offeredSessions.find((session) => session.sessionId === picked));
+    if (itsAgent !== null) {
+      pickRuntime(itsAgent, { talk: picked });
+      return;
+    }
     void leaveConversation((asked) => {
       onLeft?.();
       startOver();
       void switchSession(picked, asked);
     });
   };
+  const openPicked = useEffectEvent((picked: string) => {
+    pickedAhead.take();
+    openPastChat(picked);
+  });
+  /* A start begins with the chat that was picked; one that already stood, or worked out of sight, moves to it. */
+  const pickedTalk = status === 'ready' || status === 'thinking' || status === 'error' ? pickedAhead.of?.talk : undefined;
+  useEffect(() => {
+    if (pickedTalk !== undefined) openPicked(pickedTalk);
+  }, [pickedTalk]);
   const openRequest = (picked: string) => {
     setRequestList(null);
     openPastChat(picked, () => setOpenedRequest({ sessionId: picked, whileLive: liveRequestSession }));
-  };
-  /** Another tool is another conversation. A turn under way moves with the pick or is said to have ended. */
-  const pickRuntime = (picked: string) => {
-    if (picked === runtimeId) return;
-    if (!agentUp || turnUnderWay !== null) {
-      onRuntimeChange?.(picked);
-      return;
-    }
-    void leaveConversation((asked) => {
-      if (asked) void stop(true);
-      onRuntimeChange?.(picked);
-    });
   };
   const listRunRequests = (row: Extract<HistoryRow, { kind: 'run' }>) => {
     setHistoryOpen(false);
@@ -900,6 +932,10 @@ export function AgentTalkPanelBody({
   const isUnbegun = folderTalk !== null && events.length === 0;
   const isAsleep = isUnbegun && folderTalk.isAsleep && status === 'idle';
   const takesUpATalk = resumeLatest || Boolean(resumeFirst) || job !== null;
+  const showsWhileHeld = takesUpATalk && folderBusy !== null && events.length === 0 && status === 'idle' && !putAway && !connectStopped;
+  useEffect(() => {
+    if (showsWhileHeld) showKeptTalk?.();
+  }, [showKeptTalk, showsWhileHeld]);
   const isBeforeKeptTalk = useKeptTalk({
     folderTalk, readKeptTalk, beginsBlank: talk.beginsBlank, mayLook: takesUpATalk && events.length === 0 && !putAway && !folderBusy && !connectStopped, hasBegun: events.length > 0 || (status !== 'idle' && status !== 'starting'),
   });
@@ -940,6 +976,40 @@ export function AgentTalkPanelBody({
       : `${t('folderTalk.sentence', { agent: runtimeLabel })} ${tHand('noHand', { file: takenBy })}`;
   const whereItGoes = handNote ?? t('folderTalk.sentence', { agent: runtimeLabel });
 
+  const history = (
+    <HistoryPopover
+      t={t}
+      open={historyOpen}
+      isUnderHead={isUnderHead}
+      rows={historyRows}
+      marks={marks}
+      unreadable={sessionsUnreadable}
+      listRef={historyListRef}
+      edge={historyEdge}
+      mask={historyMask}
+      onMeasure={measureHistoryEdges}
+      onPick={openPastChat}
+      onPickRun={listRunRequests}
+    />
+  );
+  const answerer = fixId ? (
+    <span data-testid="talk-runtime-label" className="hidden min-w-0 truncate px-2 text-label leading-label text-[color:var(--color-text-tertiary)] @min-[286px]/composer:inline">{runtimeLabel}</span>
+  ) : (
+    <AnswererChoice
+      testId="talk-runtime"
+      folder={vaultRoot}
+      runtimes={onRuntimeChange ? runtimes : []}
+      talk={{ runtimeId, label: adapterLabel, choices, chooseModel: pickModel, chooseEffort: (effort) => void chooseEffort(effort) }}
+      isBusy={busy}
+      leaving={answerableAway ? 'goes-on' : 'ends'}
+      direct={onChooseDirect ? directAnswerers : []}
+      provider={null}
+      onPickAgent={(picked, model) => pickRuntime(picked, { model })}
+      onPickDirect={(provider) => onChooseDirect?.(provider)}
+      note={whereItGoes}
+    />
+  );
+
   return (
     <section
       ref={panelRef}
@@ -948,21 +1018,8 @@ export function AgentTalkPanelBody({
       className="relative flex h-full min-h-0 flex-1 flex-col gap-3"
       aria-label={t('ariaLabel', { runtime: runtimeLabel })}
     >
-      {answererSlot && !fixId ? createPortal(
-        <Select
-          ariaLabel={t('runtimePicker')}
-          size="sm"
-          quiet
-          value={toolPickerValue}
-          placeholder={runtimeLabel}
-          onChange={pickTool}
-          onOpen={talk.readModels}
-          options={toolPicker.options}
-          groups={toolPicker.groups}
-          note={whereItGoes}
-          data-testid="talk-runtime"
-          className="min-w-0 max-w-full"
-        />, answererSlot) : null}
+      {headSlot && footSays === null ? createPortal(chatActions(), headSlot) : null}
+      {isUnderHead ? history : null}
       <Surface open={openingScopeMismatch} role="status" className="text-caption text-[color:var(--color-text-secondary)]">
         {t('openingScopeChanged')}
       </Surface>
@@ -1019,13 +1076,14 @@ export function AgentTalkPanelBody({
           <>
             <FirstWords
               words={folderTalk.words}
+              past={historyRows.length > 0 ? <PastTalks t={t} rows={historyRows} marks={marks} onPick={openPastChat} onPickRun={listRunRequests} /> : null}
               onAsk={(question) => {
                 seat(question);
                 requestComposerFocus();
                 folderTalk.enter();
               }}
             />
-            {mappingOnStage && mappingRow ? <div data-testid="talk-stage-next-step" className="mt-auto pt-2">{mappingRow}</div> : null}
+            {mappingOnStage && mappingRow ? <div data-testid="talk-stage-next-step">{mappingRow}</div> : null}
           </>
         ) : emptyStage ? (
           <EmptyState
@@ -1115,7 +1173,7 @@ export function AgentTalkPanelBody({
           onEscapeSuggestions={() => inputRef.current?.focus()}
         />
       </ChatTranscriptPane>
-      {shownTerminal !== null ? <TalkTerminal t={t} terminal={shownTerminal} needs={talk.needs} isTurnedTo={isTurnedTo} onBack={() => { hideTerminal(); moveToComposer(); }} /> : null}
+      {shownTerminal !== null ? <TalkTerminal t={t} terminal={shownTerminal} needs={talk.needs} isCommand={talk.command !== null} isTurnedTo={isTurnedTo} onBack={() => { hideTerminal(); moveToComposer(); }} /> : null}
       </div>
 
       {isStartFailed ? (
@@ -1139,6 +1197,11 @@ export function AgentTalkPanelBody({
           onNewChat={newChat}
           onHereToo={talk.goOnHereToo}
           onOpenTerminal={talk.terminal === null ? null : showTerminal}
+          models={otherModels}
+          onChooseModel={(id) => {
+            pickModel(id);
+            requestComposerFocus();
+          }}
           retryDisabled={displayStatus === 'starting'}
           onRetry={() => {
             tryAgain();
@@ -1201,9 +1264,6 @@ export function AgentTalkPanelBody({
             onGoOn={macHand.onGoOn}
           />
         ) : macHand.isOffInTheWay ? <MacHandOff onTurnedOn={requestComposerFocus} /> : null}
-        {composerFocused && draft.length === 0 && macHand.work === null && !macHand.isOffInTheWay ? (
-          <ComposerHint testId="talk-hint">{busy && !queues ? t('composerWaits') : sendKey === 'enter' ? t('composerHint') : t('composerHintCommand', { key: commandKey() })}</ComposerHint>
-        ) : null}
         {composerFocused && busy && (!queues || doReturnedWordsWait) && draft.trim().length > 0 ? (
           <p role="status" data-testid="talk-send-waits" className="text-caption text-[color:var(--color-text-tertiary)]">{t('composerWaits')}</p>
         ) : null}
@@ -1224,12 +1284,12 @@ export function AgentTalkPanelBody({
           mirrorRef={mirrorRef}
           draft={draft}
           setDraft={setDraft}
-          composerFocused={composerFocused}
           setComposerFocused={(isFocused) => {
             setComposerFocused(isFocused);
             if (isFocused) folderTalk?.enter();
           }}
           composerSubject={composerSubject}
+          queues={busy && queues}
           canType={canType}
           submit={submit}
           strayKey={strayKey}
@@ -1246,29 +1306,17 @@ export function AgentTalkPanelBody({
         <ComposerFooter
           t={t}
           says={footSays}
-          isAtRest={isAsleep}
-          runtimeLabel={runtimeLabel}
           contextLabel={contextLabel}
-          toolPicker={toolPicker.options}
-          isPickerElsewhere={isUnderHead}
-          toolPickerGroups={toolPicker.groups}
-          toolIsPicker={toolIsPicker}
-          toolPickerValue={toolPickerValue}
-          onPickTool={pickTool}
-          onPickerOpen={talk.readModels}
+          answerer={answerer}
           choicesRow={choicesRow}
+          actions={isUnderHead ? null : chatActions(busy || connecting ? 'hidden @min-[296px]/composer:inline-flex' : undefined)}
           busy={busy}
           connecting={isStarting && !folderBusy?.work}
           // The strip says what runs and for how long; a second clock would run beside it.
           footerStatus={folderBusy?.work || macHand.work ? null : footerStatus}
           displayStatus={displayStatus}
           turnElapsedLabel={turnElapsedLabel}
-          hasHistory={sessions.length > 0 || sessionsUnreadable}
-          historyOpen={historyOpen}
           folderHeld={folderBusy !== null}
-          onToggleHistory={() => setHistoryOpen((open) => !open)}
-          sessionButtonStandDown={sessionButtonStandDown}
-          onNewChat={newChat}
           isStopAbove={macHand.work !== null}
           onStop={() => {
             stopTurn();
@@ -1285,20 +1333,10 @@ export function AgentTalkPanelBody({
           }}
           sendDisabled={(!canSend && !connecting && !(busy && queues && pending === null)) || (busy && !queues) || doReturnedWordsWait || goingRequest !== null || draft.trim().length === 0}
           onSend={submit}
+          sendKeys={sendKey === 'enter' ? t('composerHint') : t('composerHintCommand', { key: commandKey() })}
         />
 
-        <HistoryPopover
-          t={t}
-          open={historyOpen}
-          rows={historyRows}
-          unreadable={sessionsUnreadable}
-          listRef={historyListRef}
-          edge={historyEdge}
-          mask={historyMask}
-          onMeasure={measureHistoryEdges}
-          onPick={openPastChat}
-          onPickRun={listRunRequests}
-        />
+        {isUnderHead ? null : history}
         <MappingRunRequestsDialog items={requestList} canOpen={canOpenRequest} onOpen={openRequest} onClose={() => setRequestList(null)} />
         <LeaveConversationQuestion subject={question} commands={commands} onStay={stay} onLeave={leave} />
       </div>

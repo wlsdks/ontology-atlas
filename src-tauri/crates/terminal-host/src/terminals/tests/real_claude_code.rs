@@ -10,6 +10,7 @@ use std::net::{TcpListener, TcpStream};
 use serde_json::{Value, json};
 
 use super::*;
+use crate::{NotTyped, OwnMessage, Sent};
 
 /// What the model does at a message with this word in it.
 fn uses(word: &str) -> Option<Value> {
@@ -388,4 +389,29 @@ fn a_click_in_the_terminal_answers_there_and_here_no_more() {
     talk.desk.terminals.write(&talk.id, "\x1b[<0;8;9M").unwrap();
     let answered = talk.desk.terminals.answer(refuse(&ask, ""));
     assert_eq!(answered, Arrived::NotTaken);
+}
+
+#[test]
+#[ignore = "runs the installed Claude Code"]
+fn a_command_runs_as_where_it_is_typed_and_its_menu_is_left_to_the_person() {
+    let talk = Talk::begin_in("default", "HELLO", Questions::told);
+    talk.screen.wait_for("said");
+    thread::sleep(Duration::from_secs(2));
+    let send = |text: &str| {
+        let message = OwnMessage::new(Uuid::new_v4(), text).unwrap();
+        talk.desk.terminals.send(&talk.id, &message)
+    };
+    // Claude Code offers another mode for good here, which Escape declines.
+    assert_eq!(send("/model"), Err(NotTyped::MenuStands));
+    talk.desk.terminals.write(&talk.id, "\x1b").unwrap();
+    thread::sleep(Duration::from_secs(1));
+    assert_eq!(send("/model"), Ok(Sent::CommandEntered));
+    talk.screen.wait_for("Select model");
+    assert_eq!(send("HELLO"), Err(NotTyped::MenuStands));
+    talk.desk.terminals.write(&talk.id, "\x1b").unwrap();
+    thread::sleep(Duration::from_secs(1));
+    assert_eq!(send("/context"), Ok(Sent::CommandEntered));
+    talk.screen.wait_for("Free space");
+    thread::sleep(Duration::from_secs(1));
+    assert_eq!(send("HELLO"), Ok(Sent::Entered));
 }

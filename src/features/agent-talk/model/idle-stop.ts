@@ -19,9 +19,9 @@ export interface IdleStop {
   end: (running: boolean | null) => Promise<void>;
 }
 
-/** Ends an agent nobody looks at after ten minutes at rest, never while a command it started runs. */
-export function useIdleStop({ isIdle, leftAtRest, onlyLooks, whatRuns, wasTold, end }: IdleStop): { stays: 'running' | 'perhaps' | null; look: () => void } {
-  const [stays, setStays] = useState<'running' | 'perhaps' | null>(null);
+/** Ends an agent nobody looks at after ten minutes at rest, never while a command it started runs. `leftNothing`: one on show was looked at, and runs none. */
+export function useIdleStop({ isIdle, leftAtRest, onlyLooks, whatRuns, wasTold, end }: IdleStop): { stays: 'running' | 'perhaps' | null; leftNothing: boolean; look: () => void } {
+  const [stays, setStays] = useState<'running' | 'perhaps' | 'nothing' | null>(null);
   const lookRef = useRef<(() => Promise<void>) | null>(null);
   useEffect(() => {
     if (!isIdle) return undefined;
@@ -30,7 +30,7 @@ export function useIdleStop({ isIdle, leftAtRest, onlyLooks, whatRuns, wasTold, 
     if (onlyLooks) {
       const tellsWhatRuns = async () => {
         const running = await whatRuns();
-        if (current) setStays(running === null ? 'perhaps' : running ? 'running' : null);
+        if (current) setStays(running === null ? 'perhaps' : running ? 'running' : 'nothing');
       };
       lookRef.current = tellsWhatRuns;
       void tellsWhatRuns();
@@ -69,5 +69,5 @@ export function useIdleStop({ isIdle, leftAtRest, onlyLooks, whatRuns, wasTold, 
     };
   }, [isIdle, leftAtRest, onlyLooks, whatRuns, wasTold, end]);
   const [look] = useState(() => () => void lookRef.current?.());
-  return { stays, look };
+  return { stays: stays === 'nothing' ? null : stays, leftNothing: stays === 'nothing', look };
 }

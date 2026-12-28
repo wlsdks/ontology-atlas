@@ -30,12 +30,11 @@ const MESSAGE_BOX = '[data-message-box] textarea:not(:disabled)';
  * save state of a recorded turn. The dock is the conversation alone:
  * `docs/records/decisions/2026-12-02-map-dock-conversation-only-df5426f8-07cc-4e89-998f-5dd7ad910c3f.md`.
  */
-export function AnalysisWorkbench({ context, title, name, agent, open, conversation, onClose, capture, returnFocusSelector, takesFocusOnOpen = true, fold = null }: {
+export function AnalysisWorkbench({ context, title, name, open, conversation, onClose, capture, returnFocusSelector, takesFocusOnOpen = true, fold = null }: {
   context: Pick<AnalysisCaptureContext, 'handle' | 'writable'>;
   title: string;
   /** Who stands for the talk, or what it is about. */
   name: string | null;
-  agent: string | null;
   open: boolean;
   conversation?: ReactNode;
   capture?: { state: AnalysisSaveState | null; setState: (state: AnalysisSaveState) => void };
@@ -127,7 +126,7 @@ export function AnalysisWorkbench({ context, title, name, agent, open, conversat
   return <section ref={panelRef} data-testid="analysis-workbench" onKeyDown={(event) => {
     if (event.key === 'Escape' && !event.defaultPrevented && !isImeComposing(event)) { event.stopPropagation(); onClose(); }
   }} className={`flex min-h-0 flex-1 flex-col gap-3 break-keep text-body text-[color:var(--color-text-primary)] [&_summary]:content-center [@media(pointer:coarse)]:[&_summary]:min-h-[var(--touch-target-min)]`}>
-    <TalkUnderHead title={title} name={name} agent={agent} isMoruHere={fold !== null} closeLabel={fold?.label ?? t('closeConversation')} onClose={fold?.onFold ?? onClose} closeRef={closeRef} closeTestId="analysis-workbench-close">
+    <TalkUnderHead title={title} name={name} isMoruHere={fold !== null} closeLabel={fold?.label ?? t('closeConversation')} onClose={fold?.onFold ?? onClose} closeRef={closeRef} closeTestId="analysis-workbench-close">
     {error ? <div data-testid="analysis-workbench-error" className="flex flex-col gap-1">
       <InlineAlert>{error.sentence}</InlineAlert>
       <FailureDetails label={tFailure('details')} raw={error.detail} />
