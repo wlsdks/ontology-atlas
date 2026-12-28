@@ -23,6 +23,7 @@ Serves canonical read and write tools over JSON-RPC and reports the discovery in
 - Tool annotations that state what each tool does: every read is `readOnlyHint` and `idempotentHint`, and a write that can replace or remove existing text or a binding is `destructiveHint`.
 - Six retired names hidden from `tools/list` (`get_concept`, `add_concept`, `add_relation`, `find_path`, `find_neighbors`, `list_kinds`) still run their replacement and add a text block naming it; every other retired name runs nothing and answers `tool_retired`, naming the call that replaces it or the agent's own command.
 - The first-build survey, build-depth findings, paged whole-folder checks and build-write answers described under the constraints below.
+- `start_ticket` and `update_ticket` keep what an agent was asked, may change and left undone in a ticket in the shared Git folder, outside the vault. They change no project file and ask nobody; read-only mode hides them.
 - Write-result warnings naming containment entries that reclassification or merging could not move.
 - Graph query replies that list nodes and edges name each node once in `nodesBySlug` and stay within 48 KiB; a reply cut to fit says so in `narrowedToFit` with the narrower `nextCall`.
 
@@ -46,7 +47,7 @@ Serves canonical read and write tools over JSON-RPC and reports the discovery in
 - Automatic profile selection in the app or expansion of the internal local agent's source tools.
 
 ## Uncertainty
-- On 2026-10-03 the profile selection and annotation/list mapping were re-read in the JavaScript registry, and stdio integration checked default/full recovery, selected inventory, invalid startup and read-only direct-call rejection there. In the Rust server they are `tools_for_list` in `src-tauri/crates/mcp-server/src/surface.rs`, whose unit tests hold the full list at 24 tools and the construction profile at 15; on 2026-11-29 the built program advertised 15 tools under `OATLAS_TOOL_PROFILE=construction` and 13 under `OATLAS_READ_ONLY=1`.
+- On 2026-10-03 the profile selection and annotation/list mapping were re-read in the JavaScript registry, and stdio integration checked default/full recovery, selected inventory, invalid startup and read-only direct-call rejection there. In the Rust server they are `tools_for_list` in `src-tauri/crates/mcp-server/src/surface.rs`, whose unit tests hold the full list at 26 tools and the construction profile at 15; on 2026-11-29 the built program advertised 15 tools under `OATLAS_TOOL_PROFILE=construction` and 13 under `OATLAS_READ_ONLY=1`.
 - One unfamiliar-source ACP pair reduced advertised input bytes but lost a source-hidden answer and retained semantic/citation defects; general construction speed and quality improvement are unproven.
 - Checked 2026-11-20 by replaying the app's first-build request once each on three unfamiliar open-source repositories (Python, TypeScript, Java): every survey and validation answer arrived under 40,000 characters and finalizing succeeded on its first call. One run per repository; the permission card was replaced by an allow-list.
 - Installed-app profile wiring and rendered permission behavior were not measured in this change.

@@ -22,7 +22,7 @@ use super::git_reads::{self, Changed};
 use super::held::{Held, Read};
 use super::keeps_left::DAY_MS;
 use super::marks::{TicketMarks, git_mark};
-use super::reads::{Needs, now_ms};
+use super::reads::{Needs, Tops, now_ms};
 use super::row::{AgentNow, TicketState, TicketsStamp};
 
 /// How long one look may ask Git; the tickets it did not come to are first in the next one.
@@ -131,23 +131,47 @@ impl Present {
         tickets.map(AsRef::as_ref).collect()
     }
 
+    pub(super) fn tops(&self, store: &TicketStore) -> Tops {
+        let worktrees = self.git.iter().flat_map(|git| git.now.worktrees());
+        Tops::of(store.top(), worktrees.map(|place| place.folder.clone()))
+    }
+
+    pub(super) fn git_says(&self, ticket: &Ticket) -> GitSays {
+        let says = self.says.get(&ticket.number);
+        says.copied().unwrap_or(GitSays::NotKnown)
+    }
+
     /// The worktree the work stands in now.
     pub(super) fn worktree_of(&self, ticket: &Ticket) -> Option<&WorkPlace> {
         worktree_of(&self.git.as_ref()?.now, ticket)
     }
 
-    pub(super) fn stands(&self, ticket: &Ticket, talks: &[TalkNow]) -> Stands {
-        let says = self.says.get(&ticket.number);
-        let says = says.copied().unwrap_or(GitSays::NotKnown);
-        // Another ticket has the worktree by now, and its agent.
-        let is_its_own = matches!(
-            says,
+    /// [`Self::worktree_of`], unless another ticket has it by now, and its agent.
+    pub(super) fn own_worktree_of(&self, ticket: &Ticket) -> Option<&WorkPlace> {
+        let is_followed = matches!(
+            self.git_says(ticket),
             GitSays::Known {
                 is_followed: true,
                 ..
             }
         );
-        let folder = self.worktree_of(ticket).filter(|_| is_its_own);
+        self.worktree_of(ticket).filter(|_| is_followed)
+    }
+
+    /// The worktree whose files are the ticket's: the work is open, or goes on in the main branch itself,
+    /// which has each of its commits at once.
+    pub(super) fn goes_on_in(&self, ticket: &Ticket, stands: &Stands) -> Option<&WorkPlace> {
+        if stands.state.is_open() {
+            return self.worktree_of(ticket);
+        }
+        let place = self.own_worktree_of(ticket)?;
+        let is_at_its_commit = ticket.commit.is_some() && place.start == ticket.commit;
+        (ticket.closed.is_none() && is_at_its_commit).then_some(place)
+    }
+
+    pub(super) fn stands(&self, ticket: &Ticket, talks: &[TalkNow]) -> Stands {
+        let says = self.git_says(ticket);
+        let folder = self.own_worktree_of(ticket);
         let folder = folder.map(|place| place.folder.as_path());
         let mut at_work = self.agents.at_work(folder, talks);
         if self.git.is_none() {
@@ -395,17 +419,28 @@ impl Looking {
         tickets.sort_by_key(|ticket| looked.contains_key(&ticket.number));
         let mut between: Vec<Between> = Vec::new();
         for ticket in tickets {
+            // The next look follows the branch it went to.
+            if Instant::now() < until
+                && let Some(place) = store.moved_to(&git.now, ticket)
+            {
+                write(store, ticket, Addition::Place(place));
+                looked.remove(&ticket.number);
+                continue;
+            }
             let mut known = ticket.clone();
-            if ticket.landed.is_none() && Instant::now() < until {
+            // On a branch main has already, the main branch too, the work may go on.
+            let may_go_on = ticket.landed.is_none() || present.own_worktree_of(ticket).is_some();
+            if may_go_on && Instant::now() < until {
                 let before = looked.remove(&ticket.number).unwrap_or_default();
                 let (facts, now) = work_of(store, present, &git.now, ticket, before, now_ms);
                 if facts != GitFacts::default() {
                     known.base = facts.base.clone().or(known.base);
-                    known.commit = facts.commit.clone().or(known.commit);
-                    known.landed = facts.landed.clone().or(known.landed);
-                    if let Err(error) = store.add(ticket.number, &[Addition::Git(facts)]) {
-                        log::warn!("what Git said of a ticket was not written: {error}");
+                    if facts.commit.is_some() {
+                        known.commit.clone_from(&facts.commit);
+                        known.landed = None;
                     }
+                    known.landed = facts.landed.clone().or(known.landed);
+                    write(store, ticket, Addition::Git(facts));
                 }
                 looked.insert(ticket.number, now);
             }
@@ -428,6 +463,12 @@ impl Looking {
                 self.answered();
             }
         }
+    }
+}
+
+fn write(store: &TicketStore, ticket: &Ticket, seen: Addition) {
+    if let Err(error) = store.add(ticket.number, &[seen]) {
+        log::warn!("what Git said of a ticket was not written: {error}");
     }
 }
 
@@ -458,13 +499,13 @@ fn work_of(
 ) -> (GitFacts, Looked) {
     let mut facts = GitFacts::default();
     let mut known = ticket.clone();
-    let says = present.says.get(&ticket.number);
+    let says = present.git_says(ticket);
     let is_its_own = matches!(
         says,
-        Some(GitSays::Known {
+        GitSays::Known {
             is_followed: true,
             ..
-        })
+        }
     );
     let tip = worktree_of(now, ticket).and_then(|place| place.start.clone());
     // On a branch another ticket follows, the newest commits are that one's.
@@ -475,12 +516,13 @@ fn work_of(
             known.commit = made;
         }
     }
-    let Some(commit) = known.commit.clone() else {
+    let is_as_written = ticket.landed.is_some() && facts.commit.is_none();
+    let Some(commit) = known.commit.clone().filter(|_| !is_as_written) else {
         let looked = Looked { tip, ..before };
         return (facts, looked);
     };
     let is_new = before.commit.as_ref() != Some(&commit);
-    let is_there = matches!(says, Some(GitSays::Known { is_there: true, .. }));
+    let is_there = matches!(says, GitSays::Known { is_there: true, .. });
     let is_looked_for = is_there || ticket.last_word().epoch_ms() >= now_ms - LOOKED_FOR;
     if is_looked_for && (is_new || before.main_tips != now.main_tips()) {
         // Another commit was not looked for in the tips of before.
@@ -517,13 +559,13 @@ pub(super) fn base_of(
 ) -> Option<String> {
     match landed {
         Some(landed) => git_reads::base_before(top, ticket, landed),
-        None => git_reads::base_of(
-            top,
-            ticket.start.as_deref(),
-            ticket.commit.as_deref()?,
-            now.main_tips(),
-        ),
+        None => base_at(top, ticket, ticket.commit.as_deref()?, now),
     }
+}
+
+/// Where what the work of `ticket` changed up to `commit` is counted from, as long as main has it not.
+pub(super) fn base_at(top: &Path, ticket: &Ticket, commit: &str, now: &GitNow) -> Option<String> {
+    git_reads::base_of(top, ticket.start.as_deref(), commit, now.main_tips())
 }
 
 impl From<AgentNow> for work_tickets::AgentNow {

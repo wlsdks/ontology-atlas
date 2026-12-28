@@ -1,23 +1,22 @@
 use std::cmp::Reverse;
 use std::collections::HashSet;
 use std::convert::Infallible;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 use atlas_contract::{Budget, Count, Fetch, Fetches, Halt, Moment, Operation, Subject, Text, wire};
 use task_changes::TaskId;
-use work_tickets::{Scope, Ticket, TicketNumber};
+use work_tickets::{GitSays, Scope, Ticket, TicketNumber};
 
 use crate::compositions::tickets::agents::TalkNow;
 use crate::compositions::tickets::belongs::{asks_the_map, count_outside};
 use crate::compositions::tickets::git_reads::Changed;
 use crate::compositions::tickets::held::Read;
 use crate::compositions::tickets::keeps_left::keeps_being_left;
-use crate::compositions::tickets::reads::{Asked, Reads, now_ms};
+use crate::compositions::tickets::reads::{Asked, Reads, Tops, now_ms};
 use crate::compositions::tickets::repository::{Present, Stands};
 use crate::compositions::tickets::row::{LONGEST_PATH, RowRead, TicketsStamp, TicketsUnread};
-use crate::compositions::tickets::rows::{count, is_listed, row_of, sharing, told};
+use crate::compositions::tickets::rows::{Open, count, is_listed, row_of, sharing, told};
 use crate::compositions::work_changes::operations::{AskedMap, MapRead};
 
 pub(crate) struct TicketsList;
@@ -43,7 +42,7 @@ pub(crate) enum TicketsListOutput {
         /// Tickets past the newest 1,000 are read in the background, and an open one among them is not in
         /// `rows` yet. `stamp` changes once they are read.
         is_still_reading: bool,
-        /// `not-asked` also where no file of theirs needs it.
+        /// `not-asked` also where no ticket names a concept.
         map: MapRead,
         stamp: TicketsStamp,
     },
@@ -119,7 +118,7 @@ impl Fetches<TicketsList> for Reads {
 }
 
 struct Listed {
-    top: PathBuf,
+    tops: Tops,
     rows: Vec<(TicketNumber, Read, Option<OfRow>)>,
     keeps: KeepsBeingLeft,
     without_ticket: Vec<BranchWithoutTicket>,
@@ -130,8 +129,8 @@ struct Listed {
 
 struct OfRow {
     stands: Stands,
+    says: GitSays,
     changed: Option<Arc<Vec<Changed>>>,
-    shares_with: Vec<String>,
 }
 
 fn listed(asked: &Asked, present: &Present, talks: &[TalkNow]) -> Listed {
@@ -140,28 +139,16 @@ fn listed(asked: &Asked, present: &Present, talks: &[TalkNow]) -> Listed {
     for (number, read) in &present.read {
         let of_row = read.ticket().map(|ticket| OfRow {
             stands: present.stands(ticket, talks),
+            says: present.git_says(ticket),
             changed: asked.repository.committed_of(ticket),
-            shares_with: Vec::new(),
         });
         let is_in = read.ticket().zip(of_row.as_ref());
         if is_in.is_none_or(|(ticket, of)| is_listed(ticket, of.stands.state, now_ms)) {
             rows.push((*number, read.clone(), of_row));
         }
     }
-    let open = rows.iter().filter_map(|(_, read, of)| {
-        let (ticket, of) = read.ticket().zip(of.as_ref())?;
-        let is_open = ticket.is_taken() && of.stands.state.is_open();
-        is_open.then(|| (&**ticket, of.changed.clone()))
-    });
-    let open: Vec<(&Ticket, _)> = open.collect();
-    let mut shares = sharing(&open);
-    for (number, _, of) in &mut rows {
-        if let Some((of, shares)) = of.as_mut().zip(shares.remove(number)) {
-            of.shares_with = shares;
-        }
-    }
     Listed {
-        top: asked.store.top().to_path_buf(),
+        tops: present.tops(&asked.store),
         keeps: keeps_being_left(&present.tickets(), now_ms),
         without_ticket: without_ticket(present),
         older: present.numbers.len().saturating_sub(rows.len()),
@@ -215,10 +202,19 @@ impl Listed {
             files.filter(|file| asks_the_map(scopes, file))
         });
         let asks: Vec<&[String]> = asks.map(|file| file.names.as_slice()).collect();
-        let map = map.filter(|_| !asks.is_empty());
-        let scopes = changed.iter().flat_map(|(scopes, _)| scopes);
-        let (told_of, map) = reads.belongings(map, &self.top, &asks, scopes);
-        let mut belongs = told_of.files.iter();
+        let mut scopes = changed.iter().flat_map(|(scopes, _)| scopes);
+        let names_one = scopes
+            .clone()
+            .any(|scope| matches!(scope, Scope::Concept(_)));
+        let map = map.filter(|_| names_one);
+        let on_the_map = reads.on_the_map(map, &self.tops, &asks, &mut scopes);
+        let open = self.rows.iter().filter_map(|(_, read, of)| {
+            let (ticket, of) = read.ticket().zip(of.as_ref())?;
+            let is_open = ticket.is_taken() && of.stands.state.is_open();
+            is_open.then(|| (Arc::clone(ticket), of.says))
+        });
+        let mut shares = sharing(&open.collect::<Vec<Open>>(), &on_the_map);
+        let mut belongs = on_the_map.files.iter();
         let mut rows = Vec::new();
         for ((number, read, of), (scopes, files)) in self.rows.into_iter().zip(&changed) {
             let outside = files.as_ref().and_then(|files| {
@@ -226,13 +222,11 @@ impl Listed {
                     let is_asked = asks_the_map(scopes, file);
                     (file, is_asked.then(|| belongs.next()).flatten())
                 });
-                count_outside(scopes, &told_of.missing, files)
+                count_outside(scopes, &on_the_map.missing, files)
             });
             let row = |ticket: &Ticket| {
-                let (stands, shares) = match of {
-                    Some(of) => (of.stands, of.shares_with),
-                    None => (Stands::not_known(), Vec::new()),
-                };
+                let stands = of.map_or_else(Stands::not_known, |of| of.stands);
+                let shares = shares.remove(&number).unwrap_or_default();
                 row_of(ticket, stands, outside, shares)
             };
             rows.push(told(number, &read, row));
@@ -243,7 +237,7 @@ impl Listed {
             without_ticket: self.without_ticket,
             older: count(self.older),
             is_still_reading: self.is_still_reading,
-            map,
+            map: on_the_map.read,
             stamp: self.stamp,
         }
     }

@@ -1,16 +1,15 @@
 //! How long the list takes in a clone of this repository with 30 open tickets and 1,000 finished ones:
-//! `cargo test --release -p ontology-atlas --lib tickets::measure_tests -- --ignored --nocapture`.
+//! `ATLAS_MEASURED_REPOSITORY=<top> cargo test --release -p ontology-atlas --lib tickets::measure_tests -- --ignored --nocapture`.
 
-use std::path::Path;
 use std::time::{Duration, Instant};
 
-use serde_json::json;
+use serde_json::{Value, json};
 use work_tickets::TicketNumber;
 
 use super::operations::TicketsList;
 use super::operations::TicketsSearch;
 use super::operations::TicketsStamp;
-use super::shop_tests::{Shop, git};
+use super::shop_tests::{Shop, git, held_map};
 use crate::test_folder::TestFolder;
 
 const OPEN: usize = 30;
@@ -19,11 +18,10 @@ const TIMES: usize = 21;
 
 fn planted() -> Shop {
     let root = TestFolder::plain("tickets-measured");
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let source = source.to_str().unwrap();
+    let source = std::env::var("ATLAS_MEASURED_REPOSITORY").expect("a repository to clone");
     git(
         &root,
-        &["clone", "-q", "--shared", "--no-checkout", source, "shop"],
+        &["clone", "-q", "--shared", "--no-checkout", &source, "shop"],
     );
     let shop = Shop::over(root);
     for (key, value) in test_git_settings::TESTER {
@@ -44,7 +42,8 @@ fn planted() -> Shop {
         ];
         shop.git("shop", &new);
         shop.git(&name, &["reset", "-q"]);
-        let number = shop.begin(&name, &["src/", "docs/"]);
+        let concept = ["capabilities/pay", "domains/money"][at % 2];
+        let number = shop.begin(&name, &["src/api/", "docs/", concept]);
         let left = [("not seen in the dark", "dark mode"), ("one more", "names")];
         shop.close(number, &left);
         if at == 0 {
@@ -97,16 +96,19 @@ fn say(what: &str, mut ask: impl FnMut()) {
 #[ignore = "it measures; run it in a release build"]
 fn how_long_the_list_takes() {
     let shop = planted();
-    let list = || {
-        let told = shop.told::<TicketsList>(json!({ "map": null }));
+    shop.plays(|played| played.cites_more = 50);
+    let list_with = |map: Value| {
+        let told = shop.told::<TicketsList>(json!({ "map": map }));
         assert_eq!(told["rows"].as_array().map(Vec::len), Some(OPEN));
         assert_eq!(told["older"], FINISHED);
     };
+    let list = || list_with(json!(null));
     say("list before the look", list);
     let began = Instant::now();
     shop.look();
     println!("both looks: {:?}", began.elapsed());
     say("list", list);
+    say("list with a map", || list_with(held_map()));
     say("list after a commit", || {
         let name = format!("lib/{}.ts", uuid::Uuid::new_v4());
         shop.write("work1", &name, "one\n");

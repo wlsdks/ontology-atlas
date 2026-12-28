@@ -2,9 +2,9 @@
   "_generatedBy": "pnpm docs:surface:build",
   "_contract": "Derived from the MCP tool registry. Never hand-edit — run `pnpm docs:surface:build` and commit the diff.",
   "mcp": {
-    "toolCount": 24,
+    "toolCount": 26,
     "readToolCount": 13,
-    "writeToolCount": 11,
+    "writeToolCount": 13,
     "tools": [
       {
         "name": "absorb_document",
@@ -318,6 +318,39 @@
         ],
         "required": [
           "oldSlug"
+        ]
+      },
+      {
+        "name": "start_ticket",
+        "mode": "write",
+        "arguments": [
+          "asked",
+          "asked_is",
+          "done_when",
+          "folder",
+          "may_change",
+          "must_not",
+          "must_not_change",
+          "take",
+          "title"
+        ],
+        "required": [
+          "done_when",
+          "may_change"
+        ]
+      },
+      {
+        "name": "update_ticket",
+        "mode": "write",
+        "arguments": [
+          "close",
+          "folder",
+          "found",
+          "ticket",
+          "widen"
+        ],
+        "required": [
+          "ticket"
         ]
       },
       {

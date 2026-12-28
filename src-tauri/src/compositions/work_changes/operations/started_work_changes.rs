@@ -135,7 +135,11 @@ pub(super) fn asked_of(task: TaskFolder) -> Asked {
     Asked {
         task: task.id.to_string(),
         worktree: match task.stands {
-            Standing::At { folder, began_at } => Ok(Worktree { folder, began_at }),
+            Standing::At { folder, began_at } => Ok(Worktree {
+                folder,
+                began_at,
+                counted_from: None,
+            }),
             Standing::NotMade => Err(NotRead::NotMade),
             Standing::Gone => Err(NotRead::Gone),
             Standing::Unknown => Err(NotRead::Unreadable),

@@ -89,7 +89,7 @@ impl Performs<TicketsRuleAdd> for Reads {
 
     fn offer(&self, input: TicketsRuleAddInput, _: &Budget) -> OfferOf<TicketsRuleAdd, Self> {
         let asked = self.asked(input.repository_path.as_str());
-        let asked = asked.map_err(|why| Halt::Refused(why.into()))?;
+        let asked = asked.map_err(|why| Halt::Refused(TicketsRuleAddFailure::of_unread(why)))?;
         let top = asked.store.top().to_path_buf();
         let seen = file_to_add_to(&top).map_err(Halt::Refused)?.seen();
         if seen != input.seen.as_str() {
@@ -125,8 +125,8 @@ impl Performs<TicketsRuleAdd> for Reads {
     }
 }
 
-impl From<TicketsUnread> for TicketsRuleAddFailure {
-    fn from(why: TicketsUnread) -> Self {
+impl TicketsRuleAddFailure {
+    const fn of_unread(why: TicketsUnread) -> Self {
         match why {
             TicketsUnread::NotGranted => Self::NotGranted,
             TicketsUnread::NoRepository => Self::NoRepository,

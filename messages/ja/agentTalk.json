@@ -296,6 +296,8 @@
     "connectSource": "コードフォルダを接続",
     "disconnectSource": "コードフォルダの接続を解除",
     "judgeMeaning": "記録された意味を判定",
+    "startTicket": "作業チケットを作成",
+    "updateTicket": "作業チケットに追記",
     "findTools": "使うツールを探す",
     "askPerson": "あなたに質問",
     "showPlan": "計画を表示"

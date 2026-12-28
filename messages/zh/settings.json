@@ -222,7 +222,7 @@
   "wikiWriteModeAskCaption": "每个页面写入前都会请求许可。",
   "askBeforeEveryWriteLabel": "每次写入前询问",
   "askBeforeEveryWriteOffCaption": "Claude Code 和 Codex 会按你为它们各自做的设置询问。用 Atlas 的地图工具向地图添加内容时不询问，但绝不会不经询问就删除或合并概念。它们在此文件夹中改动的 Markdown 文件，以及用编辑工具修改的大多数其他文件，都可以撤销。",
-  "askBeforeEveryWriteOnCaption": "智能体每次写入都会等待你的回答，你自己或项目的智能体设置允许的命令除外。",
+  "askBeforeEveryWriteOnCaption": "智能体每次写入都会等待你的回答，工作工单，以及你自己或项目的智能体设置允许的命令除外。",
   "askBeforeEveryWriteOn": "开",
   "askBeforeEveryWriteOff": "关"
 }

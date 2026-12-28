@@ -91,7 +91,9 @@ impl Performs<TicketWrite> for Reads {
 
     fn offer(&self, input: TicketWriteInput, _: &Budget) -> OfferOf<TicketWrite, Self> {
         let asked = self.asked(input.repository_path.as_str());
-        let store = asked.map_err(|why| Halt::Refused(why.into()))?.store;
+        let store = asked
+            .map_err(|why| Halt::Refused(TicketActFailure::of_unread(why)))?
+            .store;
         let words = input.asked.as_str().trim();
         if words.is_empty() {
             return Err(Halt::Refused(TicketActFailure::Empty));
@@ -110,7 +112,8 @@ impl Performs<TicketWrite> for Reads {
     }
 
     fn look(&self, writing: &Writing) -> Result<Within, TicketActFailure> {
-        let now = TicketStore::of(writing.store.top())?;
+        let now = TicketStore::of(writing.store.top());
+        let now = now.map_err(|why| TicketActFailure::of_unwritten(&why))?;
         Ok(Within(now.shared().to_path_buf()))
     }
 
@@ -139,7 +142,7 @@ impl Performs<TicketWrite> for Reads {
                 number: begun.ticket().number.to_string(),
                 not_settled: not_settled.into_iter().map(Into::into).collect(),
             }),
-            Err(why) => Became::NotDone(why.into()),
+            Err(why) => Became::NotDone(TicketActFailure::of_unwritten(&why)),
         }
     }
 

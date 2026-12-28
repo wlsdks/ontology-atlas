@@ -1,4 +1,7 @@
 use atlas_contract::{FailureClass, FailureCode, lists_codes};
+use work_tickets::NotWritten;
+
+use super::row::TicketsUnread;
 
 /// Why a ticket stayed as it was.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,6 +42,32 @@ impl FailureCode for TicketActFailure {
             Self::Newer | Self::Damaged | Self::NotSaved => FailureClass::Outside,
             Self::Busy => FailureClass::NotNow,
             Self::Empty => FailureClass::Invalid,
+        }
+    }
+}
+
+impl TicketActFailure {
+    pub(super) const fn of_unread(why: TicketsUnread) -> Self {
+        match why {
+            TicketsUnread::NotGranted => Self::NotGranted,
+            TicketsUnread::NoRepository => Self::NoRepository,
+            TicketsUnread::Unreadable => Self::NotSaved,
+        }
+    }
+
+    pub(super) fn of_unwritten(why: &NotWritten) -> Self {
+        match why {
+            NotWritten::NoRepository | NotWritten::NotThisRepository => Self::NoRepository,
+            NotWritten::NoSuchTicket | NotWritten::NoSuchLine | NotWritten::NotItsPoints(_) => {
+                Self::NotThere
+            }
+            NotWritten::Newer => Self::Newer,
+            NotWritten::Damaged => Self::Damaged,
+            NotWritten::Busy => Self::Busy,
+            other => {
+                log::warn!("a ticket was not saved: {other}");
+                Self::NotSaved
+            }
         }
     }
 }

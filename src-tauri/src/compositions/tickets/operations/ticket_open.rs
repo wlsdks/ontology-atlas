@@ -1,6 +1,7 @@
 use std::convert::Infallible;
 use std::io::Read as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use atlas_contract::{Budget, Count, Fetch, Fetches, Halt, Moment, Operation, Subject, Text, wire};
@@ -15,12 +16,12 @@ use crate::compositions::tickets::belongs::{
 use crate::compositions::tickets::git_reads::{Changed, committed_at};
 use crate::compositions::tickets::held::Read;
 use crate::compositions::tickets::keeps_left::also_left_by;
-use crate::compositions::tickets::reads::{Asked, Reads, now_ms};
-use crate::compositions::tickets::repository::{Present, Stands, base_of, locked};
+use crate::compositions::tickets::reads::{Asked, Reads, Tops, now_ms};
+use crate::compositions::tickets::repository::{Present, Stands, base_at, base_of, locked};
 use crate::compositions::tickets::row::{
     LONGEST_NUMBER, LONGEST_PATH, TicketPlace, TicketRow, TicketsUnread,
 };
-use crate::compositions::tickets::rows::{count, row_of, sharing};
+use crate::compositions::tickets::rows::{Open, count, row_of, sharing_with};
 use crate::compositions::work_changes::operations::{AskedMap, MapRead};
 
 pub(crate) struct TicketOpen;
@@ -378,9 +379,10 @@ fn text_of(path: &Path, most: u64) -> Option<(String, bool)> {
 
 /// An opened ticket before the map was asked.
 struct Draft {
-    top: PathBuf,
+    tops: Tops,
     stands: Stands,
-    shares_with: Vec<String>,
+    /// The open ones it may meet, itself not among them.
+    others: Vec<Open>,
     also_left_by: Vec<usize>,
     from: Vec<WrittenFrom>,
     commits: TicketCommits,
@@ -397,12 +399,16 @@ impl Reads {
     ) -> Draft {
         let top = asked.store.top();
         let tickets = present.tickets();
-        let open = tickets
-            .iter()
-            .filter(|one| one.is_taken() && present.stands(one, talks).state.is_open());
-        let open: Vec<_> = open
-            .map(|one| (*one, asked.repository.committed_of(one)))
-            .collect();
+        let stands = present.stands(ticket, talks);
+        let others = present.read.iter().filter_map(|(_, read)| read.ticket());
+        let others = others.filter(|one| {
+            let is_open = one.is_taken() && present.stands(one, talks).state.is_open();
+            is_open && one.number != ticket.number
+        });
+        let others = others.map(|one| (Arc::clone(one), present.git_says(one)));
+        // Work that ended meets nobody any more.
+        let meets = ticket.is_taken() && stands.state.is_open();
+        let others = if meets { others.collect() } else { Vec::new() };
         let now_ms = now_ms();
         let also = |left: &Left| also_left_by(&tickets, ticket, &left.about, now_ms);
         let base = ticket.base.clone().or_else(|| {
@@ -416,13 +422,12 @@ impl Reads {
             base,
             newest,
         };
-        let stands = present.stands(ticket, talks);
         Draft {
             files: self.files_of(asked, present, ticket, &stands, &commits),
-            top: top.to_path_buf(),
-            shares_with: sharing(&open).remove(&ticket.number).unwrap_or_default(),
+            tops: present.tops(&asked.store),
+            others,
             also_left_by: ticket.left().map(also).collect(),
-            from: written_from(asked, present, &[]),
+            from: written_from(asked, present, &ticket.from),
             commits,
             stands,
         }
@@ -446,11 +451,15 @@ impl Reads {
             let repository = &asked.repository;
             repository.committed_between(asked.store.top(), base, commit)
         });
-        let worktree = present.worktree_of(ticket);
-        let worktree = worktree.filter(|_| stands.state.is_open());
+        let worktree = present.goes_on_in(ticket, stands);
         let on_disk = worktree.map(|place| {
-            let began_at = commits.base.clone().or_else(|| ticket.start.clone());
-            self.on_disk(asked, present, &place.folder, began_at)
+            // Before its first commit too, what main got meanwhile is none of the work.
+            let base = commits.base.clone().or_else(|| {
+                let now = &present.git.as_ref()?.now;
+                base_at(asked.store.top(), ticket, place.start.as_deref()?, now)
+            });
+            let base = base.or_else(|| ticket.start.clone());
+            self.on_disk(asked, present, &place.folder, base)
         });
         let on_disk = match (on_disk, &committed) {
             (Some(Some(files)), _) => files,
@@ -487,20 +496,21 @@ impl Reads {
         Ok(told.collect())
     }
 
-    /// Every file that differs from `began_at`, committed or not. `None` where that was not read.
+    /// Every file that differs from `base`, committed or not. `None` where that was not read.
     fn on_disk(
         &self,
         asked: &Asked,
         present: &Present,
         folder: &Path,
-        began_at: Option<String>,
+        base: Option<String>,
     ) -> Option<Vec<Changed>> {
         let left = hardened_git::last_moment()?.saturating_duration_since(Instant::now());
         let of_this = task_changes::Asked {
             task: folder.to_string_lossy().into_owned(),
             worktree: Ok(Worktree {
                 folder: folder.to_path_buf(),
-                began_at,
+                began_at: None,
+                counted_from: base,
             }),
         };
         let git = present.git.as_ref()?;
@@ -542,8 +552,12 @@ impl Draft {
         let read = self.files.as_ref().map_or_default(Vec::as_slice);
         let names: Vec<&[String]> = read.iter().map(|(_, file)| file.names.as_slice()).collect();
         let places = scopes.iter().chain(&ticket.must_not_change);
-        let (told_of, map) = reads.belongings(map, &self.top, &names, places);
-        let belongs = told_of.files.into_iter().map(Some);
+        let of_others: Vec<Scope> = self.others.iter().flat_map(|it| it.0.scope()).collect();
+        let places = places.chain(&of_others);
+        let mut map = reads.on_the_map(map, &self.tops, &names, places);
+        let shares = sharing_with(ticket, &self.others, &map);
+        let shares = shares.iter().map(ToString::to_string).collect();
+        let belongs = std::mem::take(&mut map.files).into_iter().map(Some);
         let mut belongs = belongs.chain(std::iter::repeat(None));
         let files = self.files.map(|files| {
             let files = files.into_iter();
@@ -561,7 +575,7 @@ impl Draft {
             }),
             files => files,
         };
-        let missing = told_of.missing;
+        let missing = map.missing;
         let must_not_changed = |scope: &Scope| count_in(scope, &missing, files.as_ref().ok()?);
         let must_not = ticket.must_not_change.iter().map(|scope| MustNot::Place {
             place: place_of(scope),
@@ -586,7 +600,7 @@ impl Draft {
             }
         };
         OpenedTicket {
-            row: row_of(ticket, self.stands, outside, self.shares_with),
+            row: row_of(ticket, self.stands, outside, shares),
             written_by: ticket.written_by.into(),
             asked: ticket.asked.clone(),
             asked_is: ticket.asked_is.into(),
@@ -600,12 +614,12 @@ impl Draft {
             must_not,
             done_when: ticket.done_when.iter().map(DoneWhen::of).collect(),
             found: ticket.found.iter().map(FoundLine::of).collect(),
-            did: ticket.did.iter().map(|line| Said::of(line)).collect(),
-            decided: ticket.decided.iter().map(|line| Said::of(line)).collect(),
+            did: ticket.did.iter().map(Said::of).collect(),
+            decided: ticket.decided.iter().map(Said::of).collect(),
             left: left_in(ticket, &self.also_left_by),
             commits: self.commits,
             changes,
-            map,
+            map: map.read,
             markdown,
             path,
         }
@@ -639,7 +653,7 @@ fn left_in(ticket: &Ticket, also_left_by: &[usize]) -> Vec<LeftInTicket> {
         LeftInTicket {
             line: left.line.to_string(),
             heading,
-            by: None,
+            by: left.by.clone(),
             about: left.about.clone(),
             text: left.text.clone(),
             settled_by: left.settled_by.map(Into::into),
@@ -663,7 +677,7 @@ impl PlacesAdded {
     fn of(more: &work_tickets::Widened) -> Self {
         Self {
             widened_at: more.at,
-            by: None,
+            by: more.by.clone(),
             places: more.may_change.iter().map(place_of).collect(),
             why: more.why.clone(),
         }
@@ -681,17 +695,17 @@ impl DoneWhen {
                 work_tickets::Met::NotChecked => PointStands::NotChecked,
             },
             how: check.and_then(|check| check.how.clone()),
-            by: None,
+            by: check.and_then(|check| check.by.clone()),
             checked_at: check.map(|check| check.at),
         }
     }
 }
 
 impl Said {
-    fn of(line: &str) -> Self {
+    fn of(line: &work_tickets::Said) -> Self {
         Self {
-            by: None,
-            text: line.to_string(),
+            by: line.by.clone(),
+            text: line.text.clone(),
         }
     }
 }
@@ -700,7 +714,7 @@ impl FoundLine {
     fn of(line: &work_tickets::Finding) -> Self {
         Self {
             found_at: line.at,
-            by: None,
+            by: line.by.clone(),
             text: line.text.clone(),
         }
     }

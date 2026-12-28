@@ -1,4 +1,5 @@
-use std::collections::HashMap;
+use std::cmp::Reverse;
+use std::collections::{BTreeSet, HashMap};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -6,21 +7,21 @@ use std::time::{Duration, Instant, SystemTime};
 
 use crate::agent_sessions::for_tickets::AgentStands;
 use atlas_contract::{Budget, Late};
-use folder_answers::evidence::Belongings;
+use folder_answers::evidence::Belonging;
 use hardened_git::ending_by;
 use task_changes::TaskId;
 use work_tickets::{NotWritten, Scope, TicketStore};
 
-use super::act_failure::TicketActFailure;
 use super::agents::TalkNow;
 use super::repository::{Present, Repository, locked};
 use super::row::TicketsUnread;
 use crate::compositions::work_changes::operations::{AskedMap, MapRead};
+use crate::open_vault::FilesAndCode;
 
-/// What each file belongs to on that map, by the absolute paths it has and had, and which of the named
-/// concepts it does not have; `None` when the folder is not held at that revision any more.
+/// What each file belongs to on that map, by the absolute paths it has and had, and where the
+/// code of the named concepts lies; `None` when the folder is not held at that revision any more.
 pub(crate) type FindBelongings =
-    dyn Fn(&AskedMap, &[Vec<String>], &[String]) -> Option<Belongings> + Send + Sync;
+    dyn Fn(&AskedMap, &[Vec<String>], &[String]) -> Option<FilesAndCode> + Send + Sync;
 
 /// Work for the background.
 pub(crate) type Later = Box<dyn FnOnce() + Send>;
@@ -145,59 +146,98 @@ impl Reads {
         }))
     }
 
-    /// What each file belongs to, and whether the map told.
-    pub(super) fn belongings<'a>(
+    /// Where `files` stand on the map, and where the code of the concepts of `scopes` lies.
+    pub(super) fn on_the_map<'a>(
         &self,
         map: Option<&AskedMap>,
-        top: &Path,
+        tops: &Tops,
         files: &[&[String]],
         scopes: impl Iterator<Item = &'a Scope>,
-    ) -> (Belongings, MapRead) {
+    ) -> OnTheMap {
         let Some(map) = map else {
-            return (Belongings::default(), MapRead::NotAsked);
+            return OnTheMap::default();
         };
-        let whole = |name: &String| format!("{}/{name}", top.display());
+        let whole = |name: &String| format!("{}/{name}", tops.own.display());
         let files: Vec<Vec<String>> = files
             .iter()
             .map(|names| names.iter().map(whole).collect())
             .collect();
-        let mut concepts: Vec<String> = scopes
-            .filter(|scope| matches!(scope, Scope::Concept(_)))
-            .map(|scope| scope.text().to_string())
-            .collect();
-        concepts.sort_unstable();
-        concepts.dedup();
-        match (self.needs.belongings)(map, &files, &concepts) {
-            Some(told) => (told, MapRead::Read),
-            None => (Belongings::default(), MapRead::Unread),
+        let concepts = scopes.filter(|scope| matches!(scope, Scope::Concept(_)));
+        let concepts: BTreeSet<String> = concepts.map(|scope| scope.text().to_string()).collect();
+        let concepts: Vec<String> = concepts.into_iter().collect();
+        let Some(told) = (self.needs.belongings)(map, &files, &concepts) else {
+            return OnTheMap {
+                read: MapRead::Unread,
+                ..OnTheMap::default()
+            };
+        };
+        let mut code_of = HashMap::new();
+        let mut missing = Vec::new();
+        for concept in concepts {
+            let paths = told.code_of.get(&concept);
+            let paths = paths.into_iter().flatten();
+            let places: Vec<Scope> = paths.filter_map(|path| tops.place_of(path)).collect();
+            if places.is_empty() {
+                missing.push(concept);
+            } else {
+                code_of.insert(concept, places);
+            }
+        }
+        OnTheMap {
+            files: told.files,
+            code_of,
+            missing,
+            read: MapRead::Read,
         }
     }
 }
 
-impl From<TicketsUnread> for TicketActFailure {
-    fn from(why: TicketsUnread) -> Self {
-        match why {
-            TicketsUnread::NotGranted => Self::NotGranted,
-            TicketsUnread::NoRepository => Self::NoRepository,
-            TicketsUnread::Unreadable => Self::NotSaved,
+/// What the map says, or nothing.
+pub(super) struct OnTheMap {
+    /// In the order of the files that were asked for; none where the map did not tell.
+    pub(super) files: Vec<Belonging>,
+    code_of: HashMap<String, Vec<Scope>>,
+    /// The concepts that are not on the map, or have no code in this repository.
+    pub(super) missing: Vec<String>,
+    pub(super) read: MapRead,
+}
+
+impl Default for OnTheMap {
+    fn default() -> Self {
+        Self {
+            files: Vec::new(),
+            code_of: HashMap::new(),
+            missing: Vec::new(),
+            read: MapRead::NotAsked,
         }
     }
 }
 
-impl From<NotWritten> for TicketActFailure {
-    fn from(why: NotWritten) -> Self {
-        match why {
-            NotWritten::NoRepository | NotWritten::NotThisRepository => Self::NoRepository,
-            NotWritten::NoSuchTicket | NotWritten::NoSuchLine | NotWritten::NotItsPoints(_) => {
-                Self::NotThere
-            }
-            NotWritten::Newer => Self::Newer,
-            NotWritten::Damaged => Self::Damaged,
-            NotWritten::Busy => Self::Busy,
-            other => {
-                log::warn!("a ticket was not saved: {other}");
-                Self::NotSaved
-            }
-        }
+impl OnTheMap {
+    pub(super) fn paths_of(&self, concept: &str) -> Vec<Scope> {
+        self.code_of.get(concept).cloned().unwrap_or_default()
+    }
+}
+
+/// The worktrees of one repository.
+pub(super) struct Tops {
+    /// The one that was asked from.
+    own: PathBuf,
+    all: Vec<PathBuf>,
+}
+
+impl Tops {
+    pub(super) fn of(own: &Path, worktrees: impl Iterator<Item = PathBuf>) -> Self {
+        let own = own.to_path_buf();
+        let mut all: Vec<PathBuf> = std::iter::once(own.clone()).chain(worktrees).collect();
+        // One may lie inside another.
+        all.sort_by_key(|top| Reverse(top.as_os_str().len()));
+        Self { own, all }
+    }
+
+    fn place_of(&self, whole: &str) -> Option<Scope> {
+        let mut tops = self.all.iter();
+        let below = tops.find_map(|top| Path::new(whole).strip_prefix(top).ok())?;
+        Scope::of(&below.to_string_lossy())
     }
 }

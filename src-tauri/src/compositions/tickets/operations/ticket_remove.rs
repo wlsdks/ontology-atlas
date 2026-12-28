@@ -65,7 +65,7 @@ impl Performs<TicketRemove> for Reads {
 
     fn offer(&self, input: TicketRemoveInput, _: &Budget) -> OfferOf<TicketRemove, Self> {
         let asked = self.asked(input.repository_path.as_str());
-        let asked = asked.map_err(|why| Halt::Refused(why.into()))?;
+        let asked = asked.map_err(|why| Halt::Refused(TicketActFailure::of_unread(why)))?;
         let not_there = Halt::Refused(TicketActFailure::NotThere);
         let Some(number) = TicketNumber::parse(input.number.as_str()) else {
             return Err(not_there);
@@ -124,7 +124,7 @@ impl Performs<TicketRemove> for Reads {
         };
         match done {
             Ok(()) => Became::Done(()),
-            Err(why) => Became::NotDone(why.into()),
+            Err(why) => Became::NotDone(TicketActFailure::of_unwritten(&why)),
         }
     }
 }

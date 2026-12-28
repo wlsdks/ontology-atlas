@@ -112,6 +112,72 @@ fn merged_work_shows_its_own_files_after_its_branch_is_gone() {
     assert!(ticket["commits"]["newestAt"].is_string());
 }
 
+/// A commit in the scope, one outside it and a file that waits, all in the project's own folder.
+fn works_in_the_one_folder(shop: &Shop, number: TicketNumber) -> Value {
+    shop.look();
+    shop.commit("shop", "src/a.ts", "a\n");
+    shop.look();
+    shop.commit("shop", "docs/b.md", "b\n");
+    shop.write("shop", "src/c.ts", "c\n");
+    shop.look();
+    opened(shop, number)
+}
+
+#[test]
+fn work_in_the_one_folder_of_a_project_has_its_files_and_counts() {
+    for branch in [None, Some("pay")] {
+        let shop = Shop::new();
+        shop.commit("shop", "src/before.ts", "before\n");
+        let number = shop.begin("shop", &["src/"]);
+        if let Some(branch) = branch {
+            shop.git("shop", &["switch", "-qc", branch]);
+        }
+        let ticket = works_in_the_one_folder(&shop, number);
+        assert_eq!(
+            groups(&ticket),
+            [
+                group("scope src/", &["src/a.ts", "src/c.ts*"]),
+                group("outside docs", &["docs/b.md"]),
+            ],
+            "{branch:?}"
+        );
+        let counts = (&ticket["changes"]["total"], &ticket["changes"]["outside"]);
+        assert_eq!(counts, (&json!(3), &json!(1)), "{branch:?}");
+        assert_eq!(ticket["row"]["outside"], 1, "{branch:?}");
+        let newest = shop.git("shop", &["rev-parse", "HEAD"]);
+        assert_eq!(ticket["commits"]["newest"], json!(newest), "{branch:?}");
+    }
+}
+
+#[test]
+fn the_next_ticket_of_a_branch_has_none_of_the_files_before_it() {
+    let shop = Shop::new();
+    shop.git("shop", &["switch", "-qc", "pay"]);
+    let first = shop.begin("shop", &["src/"]);
+    shop.commit("shop", "src/first.ts", "1\n");
+    shop.look();
+    shop.close(first, &[]);
+    let second = shop.begin("shop", &["src/"]);
+    assert_eq!(groups(&opened(&shop, second)), [group("scope src/", &[])]);
+    shop.commit("shop", "src/second.ts", "2\n");
+    shop.look();
+    let files = groups(&opened(&shop, second));
+    assert_eq!(files, [group("scope src/", &["src/second.ts"])]);
+}
+
+#[test]
+fn what_main_got_before_the_first_commit_is_none_of_the_work() {
+    let shop = Shop::new();
+    let number = shop.begin("shop", &["src/"]);
+    shop.worktree("other");
+    shop.commit("other", "src/theirs.ts", "1\n");
+    shop.git("shop", &["merge", "-q", "--ff-only", "other"]);
+    shop.write("shop", "src/mine.ts", "1\n");
+    shop.look();
+    let files = groups(&opened(&shop, number));
+    assert_eq!(files, [group("scope src/", &["src/mine.ts*"])]);
+}
+
 #[test]
 fn what_cannot_be_read_says_why() {
     let shop = Shop::new();
@@ -160,6 +226,9 @@ fn a_line_that_was_left_says_what_settled_it_and_who_else_left_it() {
     let from = json!([{ "ticket": pay.to_string(), "line": "L2" }]);
     let written = shop.press("ticket_write", json!({ "asked": "names", "from": from }));
     assert_eq!(written.unwrap()["kind"], "done");
+    let made = TicketNumber::new(3).unwrap();
+    let from = |text: Option<&str>| json!([{ "ticket": "T-1", "line": "L2", "text": text }]);
+    assert_eq!(opened(&shop, made)["from"], from(Some("names differ")));
     let left = opened(&shop, pay)["left"].take();
     assert_eq!(
         (&left[0]["alsoLeftBy"], &left[0]["settled"]),
@@ -171,4 +240,22 @@ fn a_line_that_was_left_says_what_settled_it_and_who_else_left_it() {
         (&settled["kind"], &settled["ticket"]),
         (&json!("by-ticket"), &json!("T-3"))
     );
+    shop.edit(pay, |_| "no ticket".into());
+    assert_eq!(opened(&shop, made)["from"], from(None));
+}
+
+#[test]
+fn a_line_of_another_agent_carries_its_name_and_one_of_the_tickets_own_none() {
+    let shop = Shop::new();
+    shop.worktree("pay");
+    let number = shop.begin("pay", &["src/"]);
+    let found = |by: &str, text: &str| {
+        let found = [Addition::Found(vec![text.into()])];
+        shop.store().add_as(number, Some(by), &found).unwrap();
+    };
+    found("claude-code", "one");
+    found("codex", "two");
+    let found = opened(&shop, number)["found"].take();
+    let by = [&found[0]["by"], &found[1]["by"]];
+    assert_eq!(by, [&json!(null), &json!("codex")], "{found}");
 }

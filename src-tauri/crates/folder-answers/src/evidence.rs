@@ -7,6 +7,7 @@
 //! `validate_vault` gives too.
 
 mod code_sources;
+mod concept_reach;
 mod concept_states;
 mod file_concepts;
 mod note_dates;
@@ -17,17 +18,18 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use answer_format::whitespace::trim;
-use open_folder::{ConceptRow, DocumentRow, OpenFolder};
+use open_folder::{ConceptRow, DocumentRow, OpenFolder, RelationRow, RelationType};
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
 use vault_validation::{CitedPaths, CodeBaselines, PathChange};
 
 pub use code_sources::{AROUND, SourceChoice};
+pub use concept_reach::ConceptReach;
 pub use concept_states::{CitingNotes, UnchangedPairs};
 pub use file_concepts::{
-    Belonging, Belongings, CodeFolders, FILE_PATH_BYTES_MAX, FILES_PER_QUESTION_MAX, FileAnswer, FileConcepts, FileMark,
-    FileReason, NotLookedAt, Placing,
+    Belonging, CodeFolders, FILE_PATH_BYTES_MAX, FILES_PER_QUESTION_MAX, FileAnswer, FileConcepts,
+    FileMark, FileReason, NotLookedAt, Placing,
 };
 pub use note_dates::doc_dates;
 
@@ -346,14 +348,21 @@ impl CodeFacts {
 pub struct EvidenceRows {
     notes: Vec<Arc<DocumentRow>>,
     concepts: Vec<Arc<ConceptRow>>,
+    contains: Vec<Arc<RelationRow>>,
 }
 
 impl EvidenceRows {
-    /// Copies pointers, no row. O(notes + concepts).
+    /// Copies pointers, no row. O(notes + concepts + relations).
     pub fn of(folder: &OpenFolder) -> Self {
         Self {
             notes: folder.notes().to_vec(),
             concepts: folder.concepts().to_vec(),
+            contains: folder
+                .relations()
+                .iter()
+                .filter(|relation| relation.relation_type == RelationType::Contains)
+                .cloned()
+                .collect(),
         }
     }
 
