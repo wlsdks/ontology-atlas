@@ -37,7 +37,7 @@ describe('startedWorkLink', () => {
     await startedWorkLink.list();
     await startedWorkLink.lost();
     await startedWorkLink.rename(startedTask.id, 'Login');
-    await startedWorkLink.continueTask(startedTask.id, size);
+    await startedWorkLink.continueTask(startedTask.id, 'And the tests', size);
     await startedWorkLink.openTerminal(startedTask.id, size);
     await startedWorkLink.end(startedTask.id);
     await startedWorkLink.repickAccount(startedTask.id, 'Choose');
@@ -51,7 +51,7 @@ describe('startedWorkLink', () => {
       ['started_work_list', {}],
       ['started_work_lost', {}],
       ['started_work_rename', { task, name: 'Login' }],
-      ['started_work_continue', { task, ...size }],
+      ['started_work_continue', { task, message: 'And the tests', ...size }],
       ['started_work_open_terminal', { task, ...size }],
       ['started_work_end', { task }],
       ['started_work_repick_account', { task, dialogTitle: 'Choose' }],

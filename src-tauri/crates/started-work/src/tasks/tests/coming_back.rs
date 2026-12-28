@@ -106,6 +106,50 @@ fn after_a_restart_continue_goes_on_with_the_conversation_and_sends_nothing() {
     );
 }
 
+#[test]
+fn a_message_to_go_on_with_goes_into_the_conversation_and_never_into_a_new_one() {
+    let mut desk = Desk::new();
+    let row = stopped(&mut desk, "fix login");
+    let next = || desk.said(&format!("next-{}", row.session));
+    let out_of_reach = desk.at(&format!("home/said/refused-{}", row.session));
+    fs::write(&out_of_reach, "").unwrap();
+    fs::remove_file(desk.at("home/said/calls")).unwrap();
+    desk.work
+        .continue_with(row.id, "and the tests", SIZE)
+        .unwrap();
+    desk.wait_for_agent(row.id, Agent::Ended { status: 1 });
+    let refused = format!("resume {}\n", row.session);
+    assert_eq!(desk.said("calls").unwrap(), refused, "nothing begins anew");
+    assert_eq!(next(), None);
+
+    fs::remove_file(&out_of_reach).unwrap();
+    let message = "and\0 the tests; $(id)";
+    desk.work.continue_with(row.id, message, SIZE).unwrap();
+    until(|| next().is_some(), || "it goes on".into());
+    assert_eq!(next().unwrap(), "and the tests; $(id)");
+    assert_eq!(desk.row(row.id).session, row.session);
+}
+
+#[test]
+fn no_words_to_go_on_with_are_as_continue_alone_and_too_many_open_nothing() {
+    let mut desk = Desk::new();
+    let row = stopped(&mut desk, "fix login");
+    let long = "x".repeat(LONGEST_MESSAGE + 1);
+    let refused = desk.work.continue_with(row.id, &long, SIZE);
+    assert!(
+        matches!(refused, Err(Refusal::TooLong { .. })),
+        "{refused:?}"
+    );
+    fs::remove_file(desk.at("home/said/calls")).unwrap();
+    desk.work.continue_with(row.id, " \n", SIZE).unwrap();
+    until(|| !desk.calls().is_empty(), || "it goes on".into());
+    assert_eq!(
+        desk.said("calls").unwrap(),
+        format!("resume {}\n", row.session)
+    );
+    assert_eq!(desk.said(&format!("next-{}", row.session)), None);
+}
+
 /// The message was never sent, and nobody can offer it any more.
 #[test]
 fn a_work_whose_agent_never_began_comes_back_without_its_message() {

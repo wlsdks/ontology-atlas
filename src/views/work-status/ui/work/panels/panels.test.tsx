@@ -4,14 +4,14 @@ import { bothStandFrom, FIRST_CHOICE, keepChoice, narrowed, openPanels, pressed,
 
 afterEach(() => localStorage.clear());
 
-it('gives both panels a window of 1288 at the usual letters, and a wider one to wider letters', () => {
-  expect(bothStandFrom(7)).toBe(1288);
-  expect(bothStandFrom(8)).toBe(1368);
+it('gives both panels a window of 1320 at the usual letters, and a wider one to wider letters', () => {
+  expect(bothStandFrom(7)).toBe(1320);
+  expect(bothStandFrom(8)).toBe(1400);
 });
 
 it('keeps 36 root letters for the middle: large text folds one panel, larger text both', () => {
   const at = (width: number, rem: number) => roomIn(width, { cell: 7, rem });
-  expect([at(1287, 16), at(1288, 16), at(1040, 16)]).toEqual(['one', 'both', 'one']);
+  expect([at(1319, 16), at(1320, 16), at(1040, 16)]).toEqual(['one', 'both', 'one']);
   expect([at(1512, 24), at(1512, 32)]).toEqual(['one', 'none']);
   expect(openPanels(FIRST_CHOICE, 'none')).toEqual({ list: false, result: false });
   expect(openPanels(FIRST_CHOICE, 'none', 'result')).toEqual({ list: false, result: true });

@@ -143,11 +143,12 @@ pub(crate) async fn started_work_rename(
 pub(crate) async fn started_work_continue(
     work: State<'_, StartedWork>,
     task: Uuid,
+    message: String,
     cols: u16,
     rows: u16,
 ) -> Result<Told<String>, String> {
     let work = work.inner().clone();
-    run_blocking(move || Ok(work.continue_task(task, Size { cols, rows }).into())).await
+    run_blocking(move || Ok(work.continue_with(task, &message, Size { cols, rows }).into())).await
 }
 
 #[tauri::command]

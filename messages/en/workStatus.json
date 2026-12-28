@@ -74,7 +74,7 @@
     "off": "Atlas does not watch for file changes. A worktree shows a change the next time Atlas reads Git."
   },
   "load": {
-    "status": "Every 5 seconds while Work or the panel in the menu bar is open, Atlas reads how much memory and CPU each agent, the commands it started and every other program of yours on this Mac are using, which of them listen on a port, and how busy this Mac's memory, CPU and GPU are. For a program that listens on a port, it also reads the folder it runs in and shows the folder's name. If that is a Node.js or Python program, macOS hands over its whole command line and environment variables; Atlas keeps the script's file name and erases the rest at once. The panel also reads how much of the disk is free, how hot this Mac is and how fast its fans turn. Atlas opens no program's files. Reading writes nothing and sends nothing. When you stop a server, Atlas adds one line to a log on this Mac: the time, the port, the kind of server and the result.",
+    "status": "Every 5 seconds while Work, the panel of this computer or the panel in the menu bar is open, Atlas reads how much memory and CPU each agent, the commands it started and every other program of yours on this Mac are using, which of them listen on a port, and how busy this Mac's memory, CPU and GPU are. For a program that listens on a port, it also reads the folder it runs in and shows the folder's name. If that is a Node.js or Python program, macOS hands over its whole command line and environment variables; Atlas keeps the script's file name and erases the rest at once. The panel also reads how much of the disk is free, how hot this Mac is and how fast its fans turn. For the figures in the bar at the foot of the window, Atlas reads the memory, the CPU and the number of open ports every 15 seconds on the other screens too, while the window is seen. Atlas opens no program's files. Reading writes nothing and sends nothing. When you stop a server, Atlas adds one line to a log on this Mac: the time, the port, the kind of server and the result.",
     "off": "Atlas does not read memory, CPU, GPU or ports.",
     "tool": {
       "agent": "Agent programs",
@@ -317,15 +317,9 @@
     "failed": "Failed"
   },
   "tab": {
-    "timeline": "Timeline",
-    "resources": "Resources",
     "worktrees": "Worktrees"
   },
   "bar": {
-    "cpu": "CPU <figure>{used}</figure> / {total} <unit>cores</unit>",
-    "memory": "Memory <figure>{used}</figure> / {total} GB",
-    "ports": "Ports",
-    "open": "Open Resources",
     "off": "{what} off",
     "unread": "{what} not read"
   },
@@ -349,6 +343,7 @@
     "uses": "{count, plural, one {# use} other {# uses}}",
     "wait": "Needs you",
     "recordedFrom": "Recorded from {time}",
+    "grows": "A new point comes every 5 seconds.",
     "first": "The first figure comes in about 5 seconds.",
     "running": "running",
     "peak": "High {value}",
@@ -360,9 +355,8 @@
     "command": "Running then"
   },
   "resources": {
-    "cpu": "CPU {total} cores",
-    "memory": "Memory {total} GB",
-    "free": "Free",
+    "cpu": "CPU",
+    "memory": "Memory",
     "ports": "Ports",
     "programs": "Programs",
     "cores": "Cores",
@@ -372,22 +366,23 @@
     "system": "macOS and everything else",
     "noPorts": "No port to show",
     "rest": "{count} more",
-    "small": "{count, plural, one {# small program} other {# small programs}}",
     "elsewhere": "Agents in other folders",
     "unnamedFolder": "Folder without a name",
     "outsidePrograms": "Programs outside sessions",
     "under": "under {value}",
     "outsideAgent": "Agent outside this repository",
-    "outsideAgentShort": "Outside this repository",
     "macos": "macOS",
     "openFor": "running {age}",
-    "openForShort": "{age}",
     "openDays": "over {days, plural, one {# day} other {# days}}",
     "morePorts": "+{count}",
-    "apps": "Apps and macOS"
+    "apps": "Apps and macOS",
+    "disk": "Disk",
+    "usedOf": "<figure>{used}</figure> / {total} {unit}",
+    "left": "{left} free",
+    "chart": "CPU and memory chart",
+    "needsFolder": "Choose a code folder to see here what uses the CPU, the memory and the ports."
   },
   "disk": {
-    "heading": "Disk {total} GB",
     "line": "About {size} GB of build cache to clear",
     "measuring": "Measuring build cache",
     "clear": "Clear",
@@ -431,7 +426,7 @@
     "uncommitted": "<figure>{count}</figure> not committed",
     "ahead": "{count, plural, one {# commit, not merged} other {# commits, not merged}}",
     "behind": "{count} behind {base}",
-    "lastCommit": "last commit {age}",
+    "committed": "committed {age}",
     "subagent": "{session}, subagent",
     "read": "read {age}",
     "onlyMain": "Only the main checkout is here",
@@ -544,6 +539,7 @@
     "new": "New task",
     "ask": "What should it do?",
     "start": "Start",
+    "say": "Write what to do",
     "startIn": "Start in <project>{name}</project>",
     "whichProject": "Which project?",
     "pickProject": "Pick a project",
@@ -585,6 +581,8 @@
       "more": "{count} more",
       "moreDeleted": "{count} more, {deleted} of them deleted",
       "noText": "This file's name says it may hold a secret, so Atlas does not read it.",
+      "hide": "Close the changes",
+      "see": "See the changes",
       "now": "just now",
       "deleted": "deleted",
       "none": "No file has changed yet",
@@ -728,10 +726,6 @@
     "readThere": "{count} characters, read in its terminal",
     "readInChat": "{count} characters, read in its chat",
     "answerThere": "Answer in its terminal",
-    "vitals": {
-      "unread": "CPU, memory not read",
-      "off": "CPU, memory off"
-    },
     "result": "Changed files and terminals",
     "stopped": "Stopped",
     "file": {
@@ -839,7 +833,8 @@
       "otherBranch": "Another branch"
     },
     "openElsewhere": "Open in a terminal outside Atlas",
-    "changedByOthers": "Files changed by other work"
+    "changedByOthers": "Files changed by other work",
+    "closePlace": "Close and go back to the task"
   },
   "conversation": {
     "view": {

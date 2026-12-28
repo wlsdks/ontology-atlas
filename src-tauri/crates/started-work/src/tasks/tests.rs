@@ -45,7 +45,8 @@ auth)
   exit 0 ;;
 --resume)
   echo "resume $2" >> calls
-  [ -e "$kept/began-$2" ] && [ ! -e "refused-$2" ] || exit 1 ;;
+  [ -e "$kept/began-$2" ] && [ ! -e "refused-$2" ] || exit 1
+  if [ "$3" = -- ]; then printf '%s' "$4" > "next-$2"; fi ;;
 --session-id)
   echo "begin $2" >> calls
   [ ! -e refuse ] && [ ! -e "$kept/began-$2" ] || exit 1
@@ -1309,7 +1310,7 @@ fn an_agent_on_its_way_is_ended_by_end_and_not_forgotten_by_take_off() {
         desk.work.end(&Turns::of_the_app(), task.id),
         Ok(EndAnswer::Stopping)
     );
-    let opened = desk.work.open_agent(task.id, SIZE);
+    let opened = desk.work.open_agent(task.id, None, SIZE);
     assert_eq!(opened, Err(UnopenedAgent::Ended));
     assert_eq!((desk.running(), desk.calls().len()), (0, 1));
 

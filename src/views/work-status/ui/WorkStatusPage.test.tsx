@@ -16,7 +16,9 @@ const env = vi.hoisted(() => ({
   status: 'git-missing',
   stage: null as { goneProject: string | null; ungrantedRoot?: string; newerGrants?: boolean } | null,
   /** The folder open in the window. */
-  vaultRoot: '/work/shop/atlas',
+  vaultRoot: '/work/shop/atlas' as string | null,
+  /** The repositories works were started in before, the first one first; `null` while nobody has answered. */
+  worked: [] as string[] | null,
   /** The page's one read has not ended in time. */
   isLate: false,
   /** What reads the agents ended, with a board still held. */
@@ -53,6 +55,11 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (imp
   ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime')>()),
   getTauriVaultRootPath: () => env.vaultRoot,
 }));
+vi.mock('@/shared/lib/started-work/tauri-started-work-link', async (importOriginal) => {
+  const { startedTask } = await import('@/shared/lib/started-work/started-work.fixture');
+  const list = () => (env.worked === null ? new Promise(() => undefined) : Promise.resolve({ is: 'done', value: env.worked.map((repository, at) => ({ ...startedTask, repository, startedAt: at + 1 })).reverse() }));
+  return { ...(await importOriginal<object>()), startedWorkLink: { list } };
+});
 vi.mock('@/shared/lib/work-status/tauri-work-status', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/work-status/tauri-work-status')>()),
   isWorkStatusAvailable: () => true,
@@ -103,7 +110,7 @@ const mount = (search: ComponentProps<typeof WorkStatusPage>['search'] = {}) => 
 
 describe('Monitor and the connected code folder', () => {
   beforeEach(() => {
-    Object.assign(env, { vaultRoot: '/work/shop/atlas', bindings: [], gone: [], root: undefined, status: 'git-missing', stage: null, isLate: false, isStopped: false, heldAtMs: null, loadTold: [], went: null, hasTasks: false, system: 'macos', compared: [] });
+    Object.assign(env, { vaultRoot: '/work/shop/atlas', worked: [], bindings: [], gone: [], root: undefined, status: 'git-missing', stage: null, isLate: false, isStopped: false, heldAtMs: null, loadTold: [], went: null, hasTasks: false, system: 'macos', compared: [] });
   });
 
   it('says a first read was late and offers to read again, not to choose the folder again', async () => {
@@ -225,6 +232,30 @@ describe('Monitor and the connected code folder', () => {
     mount();
     expect(await screen.findByTestId('stage')).toBeInTheDocument();
     expect(env.stage).toMatchObject({ ungrantedRoot: '/work/shop', newerGrants });
+  });
+
+  it('stands where the last work was started while no folder is open, and asks for one only where there was none', async () => {
+    Object.assign(env, { vaultRoot: null, worked: null });
+    const { unmount } = mount();
+    await act(async () => undefined);
+    expect([env.root, screen.queryByTestId('stage')], 'nothing is offered before that is known').toEqual([null, null]);
+    unmount();
+    env.worked = ['/work/blog', '/work/shop'];
+    mount();
+    await waitFor(() => expect(env.root).toBe('/work/shop'));
+  });
+
+  it('offers a folder where none is open and no work was ever started', async () => {
+    env.vaultRoot = null;
+    mount();
+    await screen.findByTestId('stage');
+    expect(env.root).toBeNull();
+  });
+
+  it('leaves an open folder where it is, whatever was worked on last', async () => {
+    env.worked = ['/work/blog'];
+    mount();
+    await waitFor(() => expect(env.root).toBe('/work/shop/atlas'));
   });
 
   it("still reads the open folder's own repository where nothing was ever connected", async () => {

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronRight, Minus, Pencil, Plus, type LucideIcon } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { useTranslations } from 'use-intl';
 
@@ -7,76 +7,74 @@ import type { ChangedFile, NotCounted, PlaceOf } from '@/shared/contract/work-ch
 import { cn } from '@/shared/lib/cn';
 import { plainFileName } from '@/shared/lib/code-line-pieces';
 
-import { linesOf, MOST_FILES_OF_PART, overlapsOf, sizeOf, splitParts, sumOf, type LineSum, type Part, type ReadChanges } from '../../../model/work/changed-parts';
+import { linesOf, MOST_FILES_OF_PART, overlapsOf, splitParts, sumOf, type LineSum, type Part, type ReadChanges } from '../../../model/work/changed-parts';
 import { lastNameOf, shortNamesOf } from '../../../model/work/file-names';
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import { ADDED_CLASS, REMOVED_CLASS, useLineFigures } from '../Lines';
 import { OverlapGlyph } from '../OverlapGlyph';
-import { FOCUS_CLASS } from '../work-classes';
+import { FOCUS_CLASS, RAISED_CLASS } from '../work-classes';
 import type { PanelOrder } from './use-panel-order';
 
 const JUST_NOW_MS = 60_000;
 const OVERLAPS_SHOWN = 2;
-const BAR_PX = 61;
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|heic|ico|bmp|tiff?|icns)$/i;
 
-const ROW_CLASS = 'grid w-full flex-none grid-cols-[minmax(0,1fr)_2.75rem_2.75rem_4.5rem] items-center gap-x-1 px-4 text-left text-label leading-label tabular-nums';
-const FILE_CLASS = 'min-w-0 truncate font-terminal text-code leading-code text-[color:var(--color-text-secondary)] [font-variant-ligatures:none]';
+const ROW_CLASS = 'grid w-full flex-none grid-cols-[minmax(0,1fr)_auto_2.25rem] items-center gap-x-1 rounded-chip px-2.5 text-left text-label leading-label tabular-nums';
+const FILE_CLASS = 'min-w-0 truncate text-body leading-body text-[color:var(--color-text-secondary)]';
 const WORD_CLASS = 'flex-none text-[color:var(--color-text-tertiary)]';
-const SAID_CLASS = 'flex min-h-10 flex-none items-center px-4 py-2.5 text-body leading-body text-[color:var(--color-text-secondary)]';
+const CARD_CLASS = cn('rounded-panel p-1.5', RAISED_CLASS);
+const SAID_CLASS = cn(CARD_CLASS, 'flex min-h-11 flex-none items-center px-4 text-body leading-body text-[color:var(--color-text-secondary)]');
 
-/** Added and removed on the one scale of the panel, `most` lines wide at its longest. */
-function Bar({ sum: { added, removed }, most }: { sum: LineSum; most: number }) {
-  if (added + removed === 0) return <span />;
-  const widthOf = (count: number) => (count === 0 ? 0 : Math.max(2, (count * BAR_PX) / most));
-  return (
-    <svg aria-hidden width="62" height="5" className="ml-2.5 overflow-visible">
-      {added > 0 ? <rect width={widthOf(added)} height="5" rx="1" className="fill-[var(--terminal-green)]" /> : null}
-      {removed > 0 ? <rect x={added > 0 ? widthOf(added) + 1 : 0} width={widthOf(removed)} height="5" rx="1" className="fill-[var(--terminal-red)]" /> : null}
-    </svg>
-  );
-}
-
-/** The two figure columns and the bar that every row ends in. */
-function Figures({ sum, most }: { sum: LineSum; most: number | null }) {
+/** The two figure columns that every row ends in. */
+function Figures({ sum }: { sum: LineSum }) {
   const { added, removed } = useLineFigures()(sum);
   return (
     <>
       <span className={cn('text-right', ADDED_CLASS)}>{added}</span>
       <span className={cn('text-right', REMOVED_CLASS)}>{removed}</span>
-      {most === null ? <span /> : <Bar sum={sum} most={most} />}
     </>
   );
 }
+
+const KIND_MARK: Record<ChangedFile['how']['kind'], { icon: LucideIcon; ink: string }> = {
+  new: { icon: Plus, ink: ADDED_CLASS },
+  deleted: { icon: Minus, ink: REMOVED_CLASS },
+  renamed: { icon: ArrowRight, ink: 'text-[color:var(--color-text-tertiary)]' },
+  edited: { icon: Pencil, ink: 'text-[color:var(--color-text-tertiary)]' },
+};
 
 /** Which file is open over the agent, which was last read, and the press that opens one. */
 export interface FilePresses {
   openPath: string | null;
   lastPath: string | null;
   press: (path: string) => void;
+  close: () => void;
 }
 
-function FileRow({ file, name, isNow, most, isInPart, presses }: { file: ChangedFile; name: string; isNow: boolean; most: number; isInPart?: boolean; presses: FilePresses }) {
+function FileRow({ file, name, isNow, isInPart, presses }: { file: ChangedFile; name: string; isNow: boolean; isInPart?: boolean; presses: FilePresses }) {
   const t = useTranslations('workStatus.startWork.pane');
   const words = useTranslations('workStatus.startWork.file');
   const { lines, how, path } = file;
+  const Icon = KIND_MARK[how.kind].icon;
   const [isOpen, isLast] = [path === presses.openPath, path === presses.lastPath];
   const uncounted = (why: NotCounted) => (why === 'secret-name' ? { word: t('notRead'), why: t('noText') } : { word: t('notCounted'), why: t('notCountedWhy') });
   const instead = lines.kind === 'counted' ? null : lines.kind === 'binary' ? { word: t(IMAGE.test(path) ? 'image' : 'binary'), why: undefined } : uncounted(lines.why);
-  const became = how.kind === 'deleted' ? t('deleted') : how.kind === 'new' ? words('new') : how.kind === 'renamed' ? words('renamed') : null;
+  const became = how.kind === 'deleted' ? t('deleted') : how.kind === 'renamed' ? words('renamed') : null;
   const [first, ...later] = [became, isLast ? words('lastRead') : null, isNow ? t('now') : null].filter((word) => word !== null);
   return (
     <li data-testid="work-file" data-path={path}>
-      <button type="button" aria-pressed={isOpen} onClick={() => presses.press(path)} className={cn(ROW_CLASS, 'h-6 transition-colors', isInPart && 'pl-8.5', isOpen ? 'bg-[color:var(--color-overlay-3)]' : 'hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
+      <button type="button" aria-pressed={isOpen} onClick={() => presses.press(path)} className={cn(ROW_CLASS, 'h-8 transition-colors', isInPart && 'pl-6', isOpen ? 'bg-[color:var(--color-overlay-3)]' : 'hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
         {/* One line high: a later word that does not fit wraps out of sight, before the name is cut for it. */}
-        <span className="flex h-4.5 min-w-0 flex-wrap gap-x-2 overflow-hidden" title={plainFileName(how.kind === 'renamed' ? `${how.before} → ${path}` : path)}>
-          <span className="flex min-w-0 max-w-full gap-2">
+        <span className="flex h-5 min-w-0 flex-wrap gap-x-2 overflow-hidden" title={plainFileName(how.kind === 'renamed' ? `${how.before} → ${path}` : path)}>
+          <span className="flex min-w-0 max-w-full items-center gap-2">
+            <Icon size={13} aria-hidden className={cn('flex-none', KIND_MARK[how.kind].ink)} />
+            {how.kind === 'new' ? <span className="sr-only">{words('new')}</span> : null}
             <span className={cn(FILE_CLASS, (isOpen || isLast) && 'text-[color:var(--color-text-primary)]')}>{plainFileName(name)}</span>
             {first ? <span data-testid="work-file-word" className={WORD_CLASS}>{first}</span> : null}
           </span>
           {later.map((word) => <span key={word} data-testid="work-file-word" className={WORD_CLASS}>{word}</span>)}
         </span>
-        {instead ? <span className="col-span-2 truncate text-right text-[color:var(--color-text-tertiary)]" title={instead.why}>{instead.word}</span> : <Figures sum={linesOf(file)} most={most} />}
+        {instead ? <span className="col-span-2 truncate text-right text-[color:var(--color-text-tertiary)]" title={instead.why}>{instead.word}</span> : <Figures sum={linesOf(file)} />}
       </button>
     </li>
   );
@@ -94,7 +92,7 @@ function usePlaceName(places: readonly PlaceOf[], titleOf: (note: string) => str
   return (of) => plainFileName(of.kind !== 'concept' && of.folder !== '' && count.get(plain(of))! > 1 ? of.folder : plain(of));
 }
 
-function PartRow({ part, name, most, isOpen, isWhole, isJustNow, onPress, onWhole, presses }: { part: Part; name: string; most: number; isOpen: boolean; isWhole: boolean; isJustNow: (file: ChangedFile) => boolean; onPress: () => void; onWhole: () => void; presses: FilePresses }) {
+function PartRow({ part, name, isOpen, isWhole, isJustNow, onPress, onWhole, presses }: { part: Part; name: string; isOpen: boolean; isWhole: boolean; isJustNow: (file: ChangedFile) => boolean; onPress: () => void; onWhole: () => void; presses: FilePresses }) {
   const t = useTranslations('workStatus.startWork.pane');
   const shownCount = isWhole ? part.files.length : MOST_FILES_OF_PART;
   const files = isOpen ? part.files.slice(0, shownCount) : [];
@@ -110,21 +108,21 @@ function PartRow({ part, name, most, isOpen, isWhole, isJustNow, onPress, onWhol
   };
   return (
     <li data-testid="work-part" data-part={part.key}>
-      <button type="button" aria-expanded={isOpen} title={name} onClick={onPress} className={cn(ROW_CLASS, 'h-7 text-body leading-body transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
+      <button type="button" aria-expanded={isOpen} title={name} onClick={onPress} className={cn(ROW_CLASS, 'h-8 text-body leading-body transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
         <span className="flex min-w-0 items-center gap-2">
           <Chevron size={10} strokeWidth={3} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" />
           <span className={cn('truncate', isOpen ? 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
         </span>
-        <Figures sum={part} most={most} />
+        <Figures sum={part} />
       </button>
       {isOpen ? (
         <ul ref={list}>
-          {files.map((file) => <FileRow key={file.path} file={file} name={fileName(file.path)} isNow={isJustNow(file)} most={most} isInPart presses={presses} />)}
+          {files.map((file) => <FileRow key={file.path} file={file} name={fileName(file.path)} isNow={isJustNow(file)} isInPart presses={presses} />)}
           {hidden.length > 0 ? (
             <li>
-              <button type="button" data-testid="work-files-more" onClick={showWhole} className={cn(ROW_CLASS, 'h-6 pl-8.5 text-[color:var(--color-text-tertiary)] transition-colors hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]', FOCUS_CLASS)}>
+              <button type="button" data-testid="work-files-more" onClick={showWhole} className={cn(ROW_CLASS, 'h-8 pl-6 text-[color:var(--color-text-tertiary)] transition-colors hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]', FOCUS_CLASS)}>
                 <span className="truncate">{deleted > 0 ? t('moreDeleted', { count: hidden.length, deleted }) : t('more', { count: hidden.length })}</span>
-                <Figures sum={sumOf(hidden.map(linesOf))} most={most} />
+                <Figures sum={sumOf(hidden.map(linesOf))} />
               </button>
             </li>
           ) : null}
@@ -146,7 +144,7 @@ function OverlapLines({ read, taskName, placeName }: { read: ReadChanges; taskNa
   const more = overlaps.length - OVERLAPS_SHOWN;
   if (overlaps.length === 0) return null;
   return (
-    <ul className="flex-none px-4 pb-2.5 text-body leading-body text-[color:var(--color-text-primary)]">
+    <ul className="flex-none px-2.5 pb-2.5 text-body leading-body text-[color:var(--color-text-primary)]">
       {overlaps.slice(0, OVERLAPS_SHOWN).map((overlap) => (
         <li key={overlap.task} data-testid="work-overlap" className="flex gap-2">
           <span className="mt-0.75"><OverlapGlyph /></span>
@@ -199,10 +197,11 @@ function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, isO
   const shown = isUnfolded ? parts : split.shown;
   const rest = isUnfolded ? [] : split.rest;
   const restSum = sumOf(rest);
-  const most = Math.max(1, ...(order.isLong ? [...parts, restSum] : read.files.map(linesOf)).map(sizeOf));
   const newest = read.files.find(({ changedAt }) => changedAt !== null) ?? null;
   // The arrows can open a file that is not in sight, so its row comes into sight with it.
   const { openPath } = presses;
+  /** What the button opens: the file read last, else the first of the list. */
+  const lastRead = read.files.some(({ path }) => path === presses.lastPath) ? presses.lastPath! : parts[0]!.files[0]!.path;
   const [seenPath, setSeenPath] = useState<string | null>(null);
   if (openPath !== seenPath) {
     setSeenPath(openPath);
@@ -222,31 +221,30 @@ function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, isO
   useLayoutEffect(() => {
     const [whole, content] = [section.current, list.current];
     if (!whole || !content) return undefined;
-    const sizes = new ResizeObserver(() => whole.style.setProperty('--files-need', `calc(${content.offsetHeight}px + 3.125rem)`));
+    const sizes = new ResizeObserver(() => whole.style.setProperty('--files-need', `calc(${content.offsetHeight}px + 6.5rem)`));
     sizes.observe(content);
     return () => sizes.disconnect();
   }, []);
   const isJustNow = (file: ChangedFile) => file === newest && nowMs - Date.parse(file.changedAt!) < JUST_NOW_MS;
   return (
-    <section data-testid="work-changes" aria-label={t('total', { count: total.files })} ref={section} className={cn('flex shrink-1000 flex-col', isOverTerminal ? 'min-h-[min(var(--files-need,8.5rem),8.5rem)]' : 'min-h-[min(var(--files-need,13.5rem),13.5rem)]')}>
+    <section data-testid="work-changes" aria-label={t('total', { count: total.files })} ref={section} className={cn('flex shrink-1000 flex-col', CARD_CLASS, isOverTerminal ? 'min-h-[min(var(--files-need,8.5rem),8.5rem)]' : 'min-h-[min(var(--files-need,13.5rem),13.5rem)]')}>
       <div data-testid="work-changes-total" className={cn(ROW_CLASS, 'h-10')}>
-        <span className="truncate text-body leading-body text-[color:var(--color-text-secondary)]">{t(total.extent === 'whole' ? 'total' : 'atLeast', { count: total.files })}</span>
-        <Figures sum={total} most={null} />
+        <span className="truncate text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t(total.extent === 'whole' ? 'total' : 'atLeast', { count: total.files })}</span>
+        <Figures sum={total} />
       </div>
-      <div ref={scroller} className="min-h-0 overflow-y-auto overscroll-contain pb-2.5">
+      <div ref={scroller} className="min-h-0 overflow-y-auto overscroll-contain">
         <div ref={list}>
-          {read.landed === 'not-seen' ? null : <p data-testid="work-landed" className="px-4 pb-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">{t(read.landed === 'whole' ? 'landed' : 'partlyLanded')}</p>}
+          {read.landed === 'not-seen' ? null : <p data-testid="work-landed" className="px-2.5 pb-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">{t(read.landed === 'whole' ? 'landed' : 'partlyLanded')}</p>}
           <OverlapLines read={read} taskName={taskName} placeName={placeName} />
           {order.isLong ? (
             <>
-              {newest ? <ul data-testid="work-newest" className="pb-1.5"><FileRow file={newest} name={lastNameOf(newest.path)} isNow={isJustNow(newest)} most={most} presses={presses} /></ul> : null}
+              {newest ? <ul data-testid="work-newest" className="pb-1.5"><FileRow file={newest} name={lastNameOf(newest.path)} isNow={isJustNow(newest)} presses={presses} /></ul> : null}
               <ul>
                 {shown.map((part) => (
                   <PartRow
                     key={part.key}
                     part={part}
                     name={placeName(part.of)}
-                    most={most}
                     isOpen={part.key === chosen}
                     isWhole={part.key === whole}
                     isJustNow={isJustNow}
@@ -261,9 +259,9 @@ function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, isO
                 ))}
               </ul>
               {rest.length > 0 ? (
-                <button type="button" data-testid="work-parts-rest" onClick={() => setIsUnfolded(true)} className={cn(ROW_CLASS, 'h-7 text-body leading-body transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
+                <button type="button" data-testid="work-parts-rest" onClick={() => setIsUnfolded(true)} className={cn(ROW_CLASS, 'h-8 text-body leading-body transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
                   <span className="truncate pl-4.5 text-[color:var(--color-text-secondary)]">{t('rest', { count: rest.length })}</span>
-                  <Figures sum={restSum} most={most} />
+                  <Figures sum={restSum} />
                 </button>
               ) : null}
             </>
@@ -273,8 +271,8 @@ function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, isO
                 const fileName = shortNamesOf(part.files.map(({ path }) => path));
                 return (
                   <li key={part.key} data-testid="work-part" data-part={part.key}>
-                    <p title={placeName(part.of)} className="truncate px-4 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{placeName(part.of)}</p>
-                    <ul>{part.files.map((file) => <FileRow key={file.path} file={file} name={fileName(file.path)} isNow={isJustNow(file)} most={most} presses={presses} />)}</ul>
+                    <p title={placeName(part.of)} className={cn('truncate px-2.5 pb-1 text-label leading-label text-[color:var(--color-text-tertiary)]', parts.length === 1 && 'sr-only')}>{placeName(part.of)}</p>
+                    <ul>{part.files.map((file) => <FileRow key={file.path} file={file} name={fileName(file.path)} isNow={isJustNow(file)} presses={presses} />)}</ul>
                   </li>
                 );
               })}
@@ -282,6 +280,8 @@ function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, isO
           )}
         </div>
       </div>
+      {/* One button in one place, so the card keeps its height as a file opens and closes. */}
+      <button type="button" data-testid="work-see-changes" onClick={openPath === null ? () => presses.press(lastRead) : presses.close} className={cn('m-1 mt-2 h-9 flex-none rounded-card text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] transition-colors hover:bg-[color:var(--color-overlay-3)]', RAISED_CLASS, FOCUS_CLASS)}>{t(openPath === null ? 'see' : 'hide')}</button>
     </section>
   );
 }

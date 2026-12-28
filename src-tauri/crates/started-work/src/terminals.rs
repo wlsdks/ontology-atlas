@@ -33,6 +33,8 @@ pub(crate) struct Told {
 pub(crate) enum Conversation {
     First,
     Continue,
+    /// The task's own conversation with the person's next message, and none in its place.
+    With,
     /// The task's own conversation, and where Claude Code refuses it the one under this id.
     OrSpare(Uuid),
 }
@@ -42,6 +44,7 @@ impl Conversation {
         match self {
             Self::First => TalkStart::First { session, message },
             Self::Continue => TalkStart::Continue { session, message },
+            Self::With => TalkStart::GoOnWith { session, message },
             Self::OrSpare(spare) => TalkStart::ContinueOrSpare { session, spare },
         }
     }

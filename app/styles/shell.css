@@ -165,7 +165,7 @@ body *::-webkit-scrollbar {
  */
 :root {
   --app-toast-dock-reserve: 0px;
-  --app-toast-bottom-reserve: 0px;
+  --app-toast-bottom-reserve: var(--app-status-bar-height, 0px);
 }
 
 @media (min-width: 1280px) {

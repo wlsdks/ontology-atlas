@@ -21,7 +21,7 @@ const line = (port: number, number: number, id: number): PortLine => ({ key: `${
 const LINES = [line(3000, 1, 11), line(5173, 2, 12)];
 const list = (lines = LINES, offersStand = true, begunAfterMs: number | null = null) => (
   <IntlProvider locale="en" messages={en}>
-    <PortList root={ROOT} lines={lines} begunAfterMs={begunAfterMs} notRead="" size="m" selected={null} offersStand={offersStand} dim={false} nowMs={FIXTURE_NOW_MS} />
+    <PortList root={ROOT} lines={lines} begunAfterMs={begunAfterMs} notRead="" selected={null} offersStand={offersStand} dim={false} nowMs={FIXTURE_NOW_MS} />
   </IntlProvider>
 );
 const buttons = () => screen.getAllByTestId('monitor-stop-server');
@@ -80,11 +80,11 @@ describe('a row', () => {
     expect(within(screen.getByRole('list', { name: 'Apps and macOS' })).getAllByTestId('monitor-port')).toHaveLength(2);
   });
 
-  it('names eight ports and counts the rest, all of them in its tooltip and its spoken name', () => {
+  it('names two ports and counts the rest, all of them in its tooltip and its spoken name', () => {
     render(list([outside(Array.from({ length: 11 }, (_, index) => 4000 + index), { script: 'serve.mjs' })]));
     const more = screen.getByTestId('monitor-more-ports');
-    expect(more.title).toBe('4008 4009 4010');
-    expect(more.textContent).toBe('+34008 4009 4010');
+    expect(more.title).toBe('4002 4003 4004 4005 4006 4007 4008 4009 4010');
+    expect(more.textContent).toBe('+94002 4003 4004 4005 4006 4007 4008 4009 4010');
   });
 });
 

@@ -267,3 +267,54 @@ it('says no more that the agent is gone once another one runs, in a new terminal
   anew.follow('b');
   expect(anew.now()).toMatchObject({ draft: 'Fix it', notice: null });
 });
+
+/** `Fix it`, with which an agent was started in terminal `b`. */
+async function startedScene(opens: string | null = 'b') {
+  const at = scene({ stands: 'ended' });
+  const left = at.follow();
+  at.write('Fix it');
+  await at.boxes.start('task', async () => opens);
+  return { ...at, left };
+}
+
+it('keeps what an agent was started with in sight until its conversation says it', async () => {
+  const at = await startedScene();
+  expect(at.now()).toMatchObject({ draft: '', outgoing: { text: 'Fix it', is: 'starts' } });
+  at.tell({ lines: [personLine('Fix it', -5_000)] });
+  expect(at.now().outgoing, 'the ended conversation tells nothing of it').not.toBeNull();
+  at.left();
+  at.tell({ stands: 'no-turn' });
+  at.follow('b');
+  expect(at.now().outgoing).not.toBeNull();
+  at.tell({ stands: 'works', lines: [personLine('Fix it', 3_000)] });
+  expect(at.now()).toMatchObject({ draft: '', outgoing: null });
+  at.tell({ stands: 'ended' });
+  expect(at.now().draft).toBe('');
+});
+
+it('has the words back where no agent opened, or where it left without them', async () => {
+  expect((await startedScene(null)).now()).toMatchObject({ draft: 'Fix it', outgoing: null });
+  const at = await startedScene();
+  at.left();
+  at.tell({ stands: 'no-turn' });
+  at.follow('b');
+  at.write('And the tests');
+  at.tell({ stands: 'ended' });
+  expect(at.now()).toMatchObject({ draft: 'Fix it\n\nAnd the tests', outgoing: null, notice: { is: 'returned', why: 'gone' } });
+  // Its terminal is gone, and the conversation is read again as it ended.
+  const later = await startedScene();
+  later.left();
+  later.follow('a');
+  expect(later.now().draft).toBe('Fix it');
+});
+
+it('starts with no words where the box has none, and only once', async () => {
+  const at = scene({ stands: 'ended' });
+  const start = vi.fn(async () => 'b');
+  await at.boxes.start('task', start);
+  expect([start.mock.calls, at.now().outgoing]).toEqual([[['']], null]);
+  at.write('Fix it');
+  const presses = [at.boxes.start('task', start), at.boxes.start('task', start)];
+  await Promise.all(presses);
+  expect(start.mock.calls).toEqual([[''], ['Fix it']]);
+});

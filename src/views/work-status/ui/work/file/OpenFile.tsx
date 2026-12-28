@@ -73,8 +73,8 @@ export function OpenFile({ view, isInTalk = false }: { view: OpenFileView; isInT
     if (!boxRef.current?.contains(document.activeElement)) textRef.current?.focus({ preventScroll: true });
   };
   return (
-    <div data-open-file onClick={holdKeyboard} onKeyDown={view.onKeyDown} className={cn('flex min-h-0 flex-none flex-col', isInTalk ? 'h-full' : terminal ? 'pointer-events-none absolute inset-x-0 top-0 z-1 bg-[color:var(--color-canvas)] pb-2.5' : 'max-h-[calc(100%-14.5rem)]')}>
-      <article ref={boxRef} data-testid="work-open-file" data-path={path} style={cover ? { height: cover.height } : undefined} className="pointer-events-auto flex min-h-0 flex-col bg-[color:var(--color-elevated)]">
+    <div data-open-file onClick={holdKeyboard} onKeyDown={view.onKeyDown} className={cn('flex min-h-0 flex-none flex-col', isInTalk ? 'pointer-events-none h-full py-4 px-4' : terminal ? 'pointer-events-none absolute inset-x-0 top-0 z-1 bg-[color:var(--color-canvas)] pb-2.5' : 'max-h-[calc(100%-14.5rem)]')}>
+      <article ref={boxRef} data-testid="work-open-file" data-path={path} style={cover ? { height: cover.height } : undefined} className={cn('pointer-events-auto flex min-h-0 flex-col', isInTalk ? 'overflow-hidden rounded-panel border border-[color:var(--color-border-strong)] bg-[color:var(--color-canvas)] shadow-[var(--shadow-elevation-1)]' : 'bg-[color:var(--color-elevated)]')}>
         <FileHead path={path} sum={sum} how={how} found={found} hasKeyboard={view.hasKeyboard} hasOthers={view.hasOthers} onAnswer={view.onAnswer} onShowNew={() => view.onReadAgain(topNow())} onClose={view.onClose} />
         <div
           ref={textRef}

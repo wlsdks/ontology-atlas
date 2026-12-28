@@ -317,9 +317,10 @@ export interface StartedWorkLink {
   rename(task: string, name: string): Promise<Told<null>>;
   /**
    * Claude Code in a new terminal: its conversation, else a new one, with the first message only where `holdsMessage`.
+   * A `message` that is not empty goes into that conversation as the next one, and into no new one.
    * The terminal's id. On an account of the list the row's `check` comes first.
    */
-  continueTask(task: string, size: TerminalSize): Promise<Told<string>>;
+  continueTask(task: string, message: string, size: TerminalSize): Promise<Told<string>>;
   /** The person's own shell in the task's folder. The terminal's id. */
   openTerminal(task: string, size: TerminalSize): Promise<Told<string>>;
   /**

@@ -42,6 +42,7 @@ export const LAYOUT_NAMESPACES = [
   'settingsScreen',
   'settingsSearch',
   'settingsSheet',
+  'statusBar',
   'talkBox',
   'terminal',
   'topology',
@@ -52,6 +53,9 @@ export const LAYOUT_NAMESPACES = [
 
 /** What the app's talk reads beyond the layout: its words come with its code, after the first screen (`src/app/talk/talk-piece.ts`). */
 export const TALK_NAMESPACES = ['agentSetup', 'analysisWorkbench', 'moru', 'saveTextFile', 'vaultAgentPanel'] as const;
+
+/** What the panel of this computer reads beyond the layout on a screen that is not Work, brought at its first press (`src/app/providers/StatusBarSeat.tsx`). */
+export const COMPUTER_NAMESPACES = ['codeFolder', 'workStatus'] as const;
 
 const MAP_NAMESPACES = [
   'analysisWorkbench',

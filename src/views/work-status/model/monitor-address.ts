@@ -7,7 +7,8 @@ export const PLAIN_ADDRESS: MonitorAddress = { tab: 'sessions', session: null, t
 
 /** What the query says; Timeline's own keys count on Timeline only. */
 export function addressOf(search: MonitorSearch): MonitorAddress {
-  const tab = search.view ?? 'sessions';
+  // `resources` names no screen: it opens the panel of this computer over the tasks.
+  const tab = search.view === undefined || search.view === 'resources' ? 'sessions' : search.view;
   const session = search.session ?? null;
   if (tab === 'sessions') return { ...PLAIN_ADDRESS, session, task: search.task ?? null };
   if (tab !== 'timeline') return { ...PLAIN_ADDRESS, tab, session };
