@@ -53,7 +53,7 @@ export function DiscardDock({
                 : t("discardConfirmBody", { added: lines.added, removed: lines.removed })}
           </p>
         )}
-        <p className="text-caption leading-label text-[color:var(--color-text-quaternary)]">
+        <p className="text-caption leading-label text-[color:var(--color-text-tertiary)]">
           {t("discardConfirmOthers", { count: others })}
         </p>
       </DocumentConfirmStep>

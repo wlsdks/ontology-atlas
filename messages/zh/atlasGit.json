@@ -180,9 +180,7 @@
     },
     "row": {
       "remoteNote": "拉取之后可以看到内容",
-      "outside": "只改了此文件夹外文件的 {count} 个提交",
-      "today": "今天",
-      "yesterday": "昨天 · {date}"
+      "outside": "只改了此文件夹外文件的 {count} 个提交"
     },
     "reader": {
       "stale": "代码在文档之后改动"
@@ -361,7 +359,10 @@
     "documentsOnly": "仅文档",
     "tickOnly": "只选这 {count, number} 个",
     "noMatch": "没有匹配的文件",
-    "noLines": "此文件没有可显示的行"
+    "noLines": "此文件没有可显示的行",
+    "find": "按文件名查找",
+    "previous": "上一个文件",
+    "next": "下一个文件"
   },
   "history": {
     "title": "提交历史",
@@ -373,7 +374,14 @@
     "nothingYet": "此仓库还没有提交。更改的文件会显示在这里。",
     "backToFiles": "返回未提交的更改",
     "parentNotFetched": "此仓库副本没有该提交之前的内容，因此无法显示更改。",
-    "takeBack": "要撤销此提交并保留其中的更改，请让智能体来做，或在终端中运行 {command}。仅限推送之前。"
+    "takeBack": "要撤销此提交并保留其中的更改，请让智能体来做，或在终端中运行 {command}。仅限推送之前。",
+    "find": "查找提交",
+    "today": "今天",
+    "yesterday": "昨天",
+    "upstreamHere": "{upstream} 所在的位置",
+    "brought": "{count, number} 个提交",
+    "fileCount": "{count, number} 个文件",
+    "broughtFailed": "无法读取。按下可重试。"
   },
   "stale": {
     "commits": "无法重新读取提交",
@@ -405,7 +413,8 @@
     "waiting": "正在等待提交 · {time}",
     "notAllowed": "未提交。无法在此提交的文件：{name}{more, plural, =0 {} other {，另有 # 个}}",
     "changedMeanwhile": "提交期间更改的 {count, number} 个文件",
-    "chosenFiles": "所选的 {count, number} 个文件"
+    "chosenFiles": "所选的 {count, number} 个文件",
+    "copyHash": "复制完整哈希"
   },
   "messageLabel": "提交标题",
   "confirmButton": "提交",

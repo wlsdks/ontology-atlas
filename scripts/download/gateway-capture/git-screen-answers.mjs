@@ -7,7 +7,7 @@ import path from "node:path";
 
 import { sha256, VAULT_PATH } from "./capture-context.mjs";
 
-const COMMIT_FORMAT = "%H%x00%h%x00%an%x00%ae%x00%cI%x00%P%x00%s%x00%b";
+const COMMIT_FORMAT = "%H%x00%h%x00%an%x00%ae%x00%cI%x00%P%x00%s%x00%b%x00%D";
 const CHANGES = { A: "added", M: "modified", D: "deleted" };
 
 const git = (repository, ...args) =>
@@ -190,16 +190,32 @@ function commits(repository, ...range) {
   const raw = git(repository, "log", "-z", `--format=${COMMIT_FORMAT}`, ...range).split("\0");
   const fields = COMMIT_FORMAT.split("%x00").length;
   return Array.from({ length: Math.floor(raw.length / fields) }, (_, index) => {
-    const [hash, shortHash, author, authorEmail, isoTime, parents, subject, body] = raw.slice(index * fields, (index + 1) * fields);
-    return { hash, shortHash, author, authorEmail, isoTime, merge: parents.includes(" "), subject, body: body.trim() };
+    const [hash, shortHash, author, authorEmail, isoTime, parents, subject, body, refs] = raw.slice(index * fields, (index + 1) * fields);
+    const merge = parents.includes(" ");
+    const tags = refs.split(", ").filter((name) => name.startsWith("tag: ")).map((name) => name.slice("tag: ".length));
+    return { hash, shortHash, author, authorEmail, isoTime, merge, brought: null, broughtBy: null, pullRequestTitle: null, tags, subject, body: body.trim() };
   });
 }
 
 /** Two hundred at a time, as Rust reads them; a picture searches nothing. */
 export function repositoryHistory(repository, { from, skip }) {
   const start = from ?? git(repository, "rev-parse", "HEAD").trim();
-  const read = commits(repository, "-201", `--skip=${skip ?? 0}`, start).map(({ authorEmail: _email, body: _body, ...row }) => row);
+  const read = commits(repository, "-201", "--first-parent", `--skip=${skip ?? 0}`, start).map(({ authorEmail: _email, body: _body, ...row }) => ({
+    ...row,
+    brought: row.merge ? Number(git(repository, "rev-list", "--count", "--no-merges", `${row.hash}^1..${row.hash}`)) : null,
+  }));
   return { commits: read.slice(0, 200), from: start, more: read.length > 200 };
+}
+
+export function mergedCommits(repository, { merge, skip }) {
+  const read = commits(repository, "-201", "--no-merges", `--skip=${skip ?? 0}`, `${merge}^1..${merge}`).map(({ authorEmail: _email, body: _body, ...row }) => row);
+  return { commits: read.slice(0, 200), more: read.length > 200 };
+}
+
+/** How many files each of `hashes` changed against its first parent. */
+export function changedFileCounts(repository, hashes) {
+  const filesOf = (hash) => git(repository, "show", "--first-parent", "--diff-merges=first-parent", "--format=", "--name-only", hash).split("\n").filter(Boolean);
+  return Object.fromEntries(hashes.map((hash) => [hash, filesOf(hash).length]));
 }
 
 export function repositoryCommit(repository, hash) {
@@ -220,6 +236,7 @@ export function branchFacts(repository) {
   const head = git(repository, "rev-parse", "HEAD").trim();
   return {
     ahead: aheadHashes.length,
+    upstreamHash: followed ? git(repository, "rev-parse", "origin/main").trim() : undefined,
     aheadHashes,
     aheadIdsCut: false,
     aheadInFolder: aheadHashes.length,

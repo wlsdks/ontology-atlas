@@ -11,13 +11,12 @@ use crate::PageIndexes;
 use crate::merge_stop::{ConflictSide, git_conflict_image, git_conflict_lines, git_stopped};
 use document_recheck::{RecheckDiffRequest, git_recheck_diffs};
 use git_history::commands::git_incoming;
-use git_history::commands::git_repository_commit;
-use git_history::commands::git_repository_history;
 use git_history::commands::git_status;
 use git_history::commands::{
     git_change_briefing, git_change_briefing_patch, git_source_briefing, git_source_briefing_patch,
 };
 use git_history::commands::{git_commit_diff, git_diff, git_history};
+use git_history::commands::{git_repository_commit, git_repository_history};
 use git_review::commands::git_document_diff;
 use git_review::held_text::git_held_text;
 use git_review::repository_changes::{

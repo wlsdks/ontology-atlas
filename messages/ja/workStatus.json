@@ -932,6 +932,7 @@
     "keptEnd": "最後の{count, number}行だけが残っています。",
     "keptEndCut": "最後の部分だけが残っています。",
     "allWords": "すべて表示",
+    "addedReport": "Atlasが報告の依頼を添えました",
     "past": {
       "earlier": "この会話の一部はここにありません。",
       "gap": "{from}から{to}までの会話はここにありません。",

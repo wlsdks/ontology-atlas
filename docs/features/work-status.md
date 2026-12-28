@@ -128,6 +128,8 @@ terminals on the right, under
 - **Ask for a report.** Under the box a tick, on at first and kept for the next task, has
   Start put one sentence behind the message, shown there word for word. An empty message
   and a command such as `/review` get none.
+  In the conversation the message shows the person's own words; one folded line under them, *Atlas
+  asked for a report*, opens to what Atlas put behind them.
 - **Changed files.** Above the terminals stand the files the task changed since
   its branch left the main one, under the map concept that cites them or their
   folder. Up to 16 files stand in full; more fold into five places, and every row

@@ -51,6 +51,13 @@
   --color-text-tertiary: #a4a29b;
   --color-text-quaternary: #86847e;
   /*
+   * Code by its syntax, quiet enough that a changed line still leads: on panel, on an added and on a
+   * removed line all are 8:1 and more. A comment wears tertiary, a marked word primary.
+   */
+  --color-code-keyword: #b7b4e8;
+  --color-code-string: #dcc08f;
+  --color-code-number: #96cad3;
+  /*
    * Foreground **above** filled indigo. All four lamp palettes are for dark backgrounds, so none can be used on filled controls — thus, all 9 filled indigo buttons in the repository were manually writing `text-white` literals, and this spot was missing from the eight `tone`s of `controlClass`, leaving two rounds (features 5 · widgets 6) entirely outside the value layer.
    * This is not a new hue (monochrome #fff). Contrast against `--color-indigo-brand`(#5e6ad2) is 4.71:1, passing WCAG AA(4.5:1) — it is an existing combination already on screen today.
    */
@@ -482,13 +489,6 @@
 
   /* One 520px task column: 45 to 55 characters at 12.5px. The harness draft and two captions wear it. */
   /*
-   * `clamp(min, ideal, max)`: the minimum keeps two columns at the 1040 window with one whole
-   * concept name per row, the ideal is a viewport ratio, the maximum is where extra width would
-   * become whitespace and belongs to the reader. Git wears the page box (`--page-max`), so at
-   * 1920 the timeline, a reader and the context column (400 + 620 + 500) fill its 1520px.
-   */
-  --git-timeline-w: clamp(330px, 24vw, 400px);
-  /*
    * The third column, built only where it fits in the page box beside the timeline and a 540px
    * reader (`GitWorkbench`): the concept's neighbours and the document's commits.
    */
@@ -496,12 +496,14 @@
   --git-setup-measure: 520px;
   /*
    * Repository: from the text edge of the list to the border of the lines beside it. Only Git sets a
-   * list against code, and the code matters most, so the list takes what its rows need: 428 of text at
-   * 1440, 328 below a 1100 window, 492 from 1700.
+   * list against code, and the code matters most, so the list takes what its rows need; `-narrow` below
+   * a 1100 window, `-wide` from 1700. `files`: the files of an opened commit, between the two.
    */
-  --git-list-w: 456px;
+  --git-list-w: 408px;
   --git-list-w-narrow: 348px;
-  --git-list-w-wide: 520px;
+  --git-list-w-wide: 440px;
+  --git-files-w: 264px;
+  --git-files-w-wide: 300px;
   /*
    * Changed lines. The gutter holds a line's number and its sign; `-narrow` below a 1100 window. The
    * measure keeps a commit's own words readable where the lines beside them run to the window's edge.

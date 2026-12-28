@@ -14,7 +14,7 @@ describe('the row of a line', () => {
   it.each<[string, LineBody, object | null]>([
     ['words', saidOf('Done.'), { kind: 'agent', text: 'Done.' }],
     ['no word yet', saidOf(''), null],
-    ['what a person typed', { kind: 'person', text: 'Go on', written: 'elsewhere' }, { kind: 'user', text: 'Go on', fromPerson: true }],
+    ['what a person typed', { kind: 'person', text: 'Go on', added: null, written: 'elsewhere' }, { kind: 'user', text: 'Go on', fromPerson: true }],
     ['a command', ran('pnpm test'), { kind: 'tool', toolKind: 'execute', title: 'pnpm test', status: 'completed', rawInput: { command: 'pnpm test' } }],
     ['a read', readOf('src/a.ts'), { kind: 'tool', toolKind: 'read', title: 'Read', rawInput: { file_path: '/work/lamps/src/a.ts' } }],
     ['a change', changed('src/a.ts', 2, 1), { kind: 'tool', toolKind: 'edit', title: 'Edit' }],

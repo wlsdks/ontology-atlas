@@ -46,7 +46,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   // The exported HTML knows no folder yet; saying "no folder" there would flash before the app's own.
   const hydrated = useHydrated();
   const { vaultPath, reading, documentNames, pickAnother } = useOpenFolder();
-  const { tab: addressed, selectTab, document: askedDocument, dropDocument } = useGitTab(search, vaultPath);
+  const { tab: addressed, selectTab, document: askedDocument, dropDocument, commit, nameCommit } = useGitTab(search, vaultPath);
   const { gitInstalled, probeGit } = useGitProbe(vaultPath);
   const { state, unreadable, readState, landed, isOnScreen } = useRepositoryState(vaultPath, failureLookup);
   const changedFiles = useKnownChangedFileCount(vaultPath);
@@ -197,7 +197,7 @@ export function GitPage({ search }: { search: GitSearch }) {
       className="@container/git flex h-full flex-col overflow-hidden bg-[color:var(--color-canvas)]"
     >
       <PageHeaderBar
-        frame="page"
+        frame="panes"
         title={t("title")}
         titleAs={stage === "ready" ? "h1" : "p"}
         list={stage === "ready" ? <span ref={setListSeat} className="contents" /> : null}
@@ -228,8 +228,10 @@ export function GitPage({ search }: { search: GitSearch }) {
         <div
           data-page-toolbar=""
           className={cn(
-            "flex h-[var(--page-toolbar-height)] shrink-0 items-stretch border-b border-[color:var(--color-divider)] bg-[color:var(--color-canvas)]",
-            PAGE_HEADER_FRAMES.page,
+            // The list and its page both begin under the title bar, so the tabs lie over the list's first row.
+            "z-1 -mb-(--page-toolbar-height) flex h-[var(--page-toolbar-height)] shrink-0 items-stretch self-start",
+            PAGE_HEADER_FRAMES.panes,
+            "md:pr-0",
           )}
         >
           <nav data-testid="git-tabs" className="flex min-w-0 items-center">
@@ -278,7 +280,7 @@ export function GitPage({ search }: { search: GitSearch }) {
               listSeat={listSeat}
             />
           ) : (
-            <RepositoryTab key={vaultPath} vaultPath={vaultPath} documentNames={documentNames} status={status} ref={repositoryTab} listSeat={listSeat} document={askedDocument} onDocumentRead={dropDocument} readBar={readState} onActed={onActedInFiles} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
+            <RepositoryTab key={vaultPath} vaultPath={vaultPath} documentNames={documentNames} status={status} ref={repositoryTab} listSeat={listSeat} hasTabs={reading !== null} document={askedDocument} onDocumentRead={dropDocument} commit={commit} nameCommit={nameCommit} readBar={readState} onActed={onActedInFiles} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
           )}
         </div>
       ) : (
