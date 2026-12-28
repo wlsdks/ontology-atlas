@@ -6,7 +6,6 @@ import { waitFrames } from "../settle";
 
 /** The page of the smallest window with the agent's panel beside it, and of a 1280 window with it. */
 export const NARROWEST_PAGE = 540;
-const RAIL = 64;
 const ROOMS = "the rooms of a narrow page";
 
 /**
@@ -16,7 +15,9 @@ const ROOMS = "the rooms of a narrow page";
 export async function narrowPageTo(page: Page, width: number, window: { width: number; height: number } = SMALLEST_WINDOW, endRoom = 0): Promise<void> {
   await page.setViewportSize(window);
   await giveRoomBack(page);
-  const rooms = `${PAGE_RIGHT_ROOM_VAR}: ${window.width - RAIL - width}px !important; ${TITLE_BAR_END_ROOM_VAR}: ${endRoom}px !important;`;
+  // The rail is wider while it shows its names.
+  const rail = await page.getByTestId("app-shell-body-slot").evaluate((pane) => pane.getBoundingClientRect().left);
+  const rooms = `${PAGE_RIGHT_ROOM_VAR}: ${window.width - rail - width}px !important; ${TITLE_BAR_END_ROOM_VAR}: ${endRoom}px !important;`;
   await page.addStyleTag({ content: `:root { ${rooms} } /* ${ROOMS} */` });
   await expect.poll(() => page.getByTestId("app-shell-body-slot").evaluate((pane) => pane.clientWidth)).toBe(Math.min(width, window.width - RAIL - SHEET_GAP));
 }

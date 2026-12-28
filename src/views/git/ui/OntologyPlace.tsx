@@ -11,6 +11,8 @@ export function OntologyPlace(props: {
   lastFetchMs: number | null;
   standing: string;
   onWritten: () => void;
+  /** Over the list. */
+  head: ReactNode;
   listSeat: HTMLElement | null;
   unreadable: (reason: string | null, retry: () => void) => ReactNode;
 }) {

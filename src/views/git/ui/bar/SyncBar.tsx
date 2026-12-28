@@ -141,8 +141,8 @@ export function SyncBar({
         ) : null}
       </ul>
       <div ref={newBranchRef} className="relative flex shrink-0 items-center gap-2">
-        <div role="group" aria-label={t(stash === null ? "act.newBranch" : "act.branchAndStash")} data-testid="git-branch-acts" className={cn("inline-flex shrink-0 items-center gap-1", ACTIONS_FOLDED.gone)}>
-          <ChromeSegment data-testid="git-new-branch" tone="secondary" active={newBranch.isOpen} aria-expanded={newBranch.isOpen} onClick={newBranch.onPress} className={stash === null ? undefined : ROOMY}>{t("act.newBranch")}</ChromeSegment>
+        <div role="group" aria-label={t(stash === null ? "act.newBranch" : "act.branchAndStash")} data-testid="git-branch-acts" className={cn(stash === null ? ROOMY : "inline-flex", "shrink-0 items-center gap-1", ACTIONS_FOLDED.gone)}>
+          <ChromeSegment data-testid="git-new-branch" tone="secondary" active={newBranch.isOpen} aria-expanded={newBranch.isOpen} onClick={newBranch.onPress} className={ROOMY}>{t("act.newBranch")}</ChromeSegment>
           {stash === null ? null : <ChromeSegment data-testid="git-stash-press" tone="secondary" waiting={stash.waits !== null} title={stash.waits ?? undefined} onClick={stash.onPress}>{t("act.stash")}</ChromeSegment>}
         </div>
         {newBranch.form}

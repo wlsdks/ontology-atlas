@@ -3,6 +3,7 @@ export { GitSidebar } from "./ui/side/GitSidebar";
 export { useSideFold, type SideFold } from "./ui/side/use-side-fold";
 export { CHANGES, HISTORY, ONTOLOGY, placeId, placeOfId, type GitPlace } from "./lib/git-place";
 export { agentsOnBranches, mostPressing, type AgentState } from "./lib/agents-on-branches";
+export { HeadLine, SideOpener, SideOpenerOver } from "./ui/HeadLine";
 export { CutName } from "./ui/CutName";
 export { folderNameOf, lookedAt } from "./lib/looked-at";
 export { keepOpenedCommit, type NameCommit, type OpenedCommit } from "./model/use-opened-commit";

@@ -208,7 +208,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
       let taken: string | null = null;
       await run("create", async () => {
         const answer = await createBranch(folder, { name, start: { kind: "here" }, seen });
-        if (answer.kind === "refused" && (answer.why.kind === "name-taken" || answer.why.kind === "name-not-allowed")) taken = wordsOf(answer.why);
+        if (answer.kind === "refused" && (answer.why.kind === "name-taken" || answer.why.kind === "name-not-allowed")) taken = wordsOf(answer.why, name);
         else await landSwitch(answer, { goal: null, from: seen, way: "bring", files: { files: [], total: files }, before: null });
       });
       return taken;
