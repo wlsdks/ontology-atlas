@@ -37,12 +37,12 @@ it('offers the whole clear after one that stopped partway was pressed again', as
   disk.before(({ command, path }) => {
     if (command === 'write_vault_text_file' && path.endsWith('notes/b.md')) throw new Error('disk full');
   });
-  await act(() => expect(result.current.clear()).rejects.toThrow('disk full'));
+  await act(() => expect(result.current.clear(NOTES)).rejects.toThrow('disk full'));
   disk.before(null);
   rerender();
 
   let cleared: ClearedConcepts | undefined;
-  await act(async () => { cleared = await result.current.clear(); });
+  await act(async () => { cleared = await result.current.clear(NOTES); });
   rerender();
 
   expect(cleared).toEqual({ stamp: '20261201-100000', moved: NOTES });
@@ -53,7 +53,7 @@ it('puts a clear back once when Undo is pressed twice, from two screens', async 
   const first = renderHook(() => useOntologyReset());
   const second = renderHook(() => useOntologyReset());
   let cleared: ClearedConcepts | undefined;
-  await act(async () => { cleared = await first.result.current.clear(); });
+  await act(async () => { cleared = await first.result.current.clear(NOTES); });
   expect(kept()).toHaveLength(3);
   await act(async () => {
     const running = first.result.current.undo(cleared!);
@@ -74,7 +74,7 @@ it('answers for each document before the folder can show it changed, and for non
     if (command === 'write_vault_text_file' && slug === 'notes/b') throw new Error('locked');
   });
   let cleared: ClearedConcepts | undefined;
-  await act(async () => { cleared = await result.current.clear(); });
+  await act(async () => { cleared = await result.current.clear(NOTES); });
   session.marked.clear();
   await act(async () => { await result.current.undo(cleared!); });
   expect(seen).toEqual([...NOTES, ...NOTES].map((path) => [path.replace('.md', ''), true]));
@@ -84,7 +84,7 @@ it('answers for each document before the folder can show it changed, and for non
 it('says how far a run is, and reads the copies again only at its end', async () => {
   const { result, rerender } = renderHook(() => useOntologyReset());
   let cleared: ClearedConcepts | undefined;
-  await act(async () => { cleared = await result.current.clear(); });
+  await act(async () => { cleared = await result.current.clear(NOTES); });
   expect(result.current.run).toBeNull();
   await act(() => new Promise((done) => setTimeout(done)));
   disk.calls.length = 0;
@@ -106,7 +106,26 @@ it('keeps the count standing until the folder has been read again', async () => 
   session.refresh = async () => { said.push(readResetRun(disk.folder)); readFolder(); };
   const { result } = renderHook(() => useOntologyReset());
   let cleared: ClearedConcepts | undefined;
-  await act(async () => { cleared = await result.current.clear(); });
+  await act(async () => { cleared = await result.current.clear(NOTES); });
   await act(async () => { await result.current.undo(cleared!); });
   expect(said).toEqual(['clear', 'undo'].map((ran) => ({ act: ran, done: 3, total: 3 })));
+});
+
+it('leaves a concept that was written after the person was asked', async () => {
+  const { result, rerender } = renderHook(() => useOntologyReset());
+  const asked = result.current.conceptPaths;
+  disk.write('notes/d.md', note('notes/d.md'));
+  readFolder();
+  rerender();
+  let cleared: ClearedConcepts | undefined;
+  await act(async () => { cleared = await result.current.clear(asked); });
+  expect(cleared!.moved).toEqual(NOTES);
+  expect(disk.text('notes/d.md')).toBe(note('notes/d.md'));
+});
+
+it('clears the rest when a concept left the folder after the person was asked', async () => {
+  const { result } = renderHook(() => useOntologyReset());
+  let cleared: ClearedConcepts | undefined;
+  await act(async () => { cleared = await result.current.clear(['notes/gone.md', ...NOTES]); });
+  expect(cleared!.moved).toEqual(NOTES);
 });
