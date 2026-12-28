@@ -19,6 +19,15 @@
   text-align: center;
 }
 
+/* These two write no spaces, so a line would break inside a word. Two classes win over `lang-cjk.css`. */
+.page.page:lang(ja) :is(h1, h2, p) {
+  word-break: auto-phrase;
+}
+
+.page.page:lang(zh) :is(h1, h2, p) {
+  word-break: keep-all;
+}
+
 /*
  * The first screen holds the claim, the file and the whole window with its control at 900px of height;
  * a taller screen gives the rest to the room around the words.
@@ -155,6 +164,10 @@
  */
 .page:lang(ja) :is(h1, h2, p) {
   word-break: auto-phrase;
+}
+
+.page.page:lang(zh) :is(h1, h2, p) {
+  word-break: keep-all;
 }
 
 .page:lang(zh) {

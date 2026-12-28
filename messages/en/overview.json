@@ -46,10 +46,6 @@
       "head": "What you use every day is here too."
     }
   },
-  "labels": {
-    "review": "무료 배송 설명이 지금 코드에도 맞는지 물어요. 근거로 적은 코드 6줄 중 1줄이 바뀌었어요.",
-    "teach": "단골 할인을 한 번 답하면, 같은 답을 기다리던 편지 세 통의 빈칸이 채워져요."
-  },
   "scenes": {
     "start": {
       "alt": "The Work screen of Atlas. Four tasks are listed, and the report of the one that finished first names one thing it left out. A line says another task also changed Payments.",
