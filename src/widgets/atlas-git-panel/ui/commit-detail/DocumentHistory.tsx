@@ -65,7 +65,7 @@ export function DocumentHistory({
   if (loaded && !changedHere && others.length === 0) return null;
   const { shown, hidden, showToggle, showOlderNote } = visibleDocumentHistory(others, expanded, older);
   return (
-    <section className="flex flex-col gap-1 pt-4" data-testid={loaded ? "atlas-git-document-history" : undefined}>
+    <section className="flex max-w-[var(--measure-doc-column)] flex-col gap-1 pt-4" data-testid={loaded ? "atlas-git-document-history" : undefined}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {loaded ? (
           <h3 className="text-label leading-label text-[color:var(--color-text-tertiary)]">

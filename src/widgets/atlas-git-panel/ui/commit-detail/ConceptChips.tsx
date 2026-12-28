@@ -41,7 +41,7 @@ export function ConceptChips({
   });
 
   return (
-    <div className="flex flex-none flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-4 pt-4">
+    <div className="flex flex-none flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-5 pt-4">
       <div {...conceptGroup.groupProps} aria-label={t("conceptChipsAria")} className="flex min-w-0 flex-col gap-3">
         {groups.map((group) => (
           <div key={group.kind || "all"} className="flex flex-col gap-1.5">

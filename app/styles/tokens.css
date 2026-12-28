@@ -489,13 +489,6 @@
 
   /* One 520px task column: 45 to 55 characters at 12.5px. The harness draft and two captions wear it. */
   /*
-   * `clamp(min, ideal, max)`: the minimum keeps two columns at the 1040 window with one whole
-   * concept name per row, the ideal is a viewport ratio, the maximum is where extra width would
-   * become whitespace and belongs to the reader. Git wears the page box (`--page-max`), so at
-   * 1920 the timeline, a reader and the context column (400 + 620 + 500) fill its 1520px.
-   */
-  --git-timeline-w: clamp(330px, 24vw, 400px);
-  /*
    * The third column, built only where it fits in the page box beside the timeline and a 540px
    * reader (`GitWorkbench`): the concept's neighbours and the document's commits.
    */

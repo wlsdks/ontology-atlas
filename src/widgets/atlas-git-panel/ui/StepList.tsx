@@ -6,6 +6,7 @@ import type { GitCommitInfo } from "@/shared/lib/git/tauri-git";
 import { controlClass } from "@/shared/ui";
 import { StateMark, type StateShape } from "@/shared/ui/marks/state-mark";
 import { cn } from "@/shared/lib/cn";
+import { pageRowClass } from "@/shared/ui/page-ground";
 import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
 import { humanizeStepSubject, stepFileNames, stripConventionalPrefix } from "../lib/step-title";
 import type { Translator } from "../lib/translator";
@@ -158,7 +159,7 @@ export function StepListScroller({
       data-edge-bottom={edge.bottom ? "true" : undefined}
       onScroll={readEdge}
       style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
-      className={cn("min-h-0 pb-3 flex-1 overflow-y-auto", className)}
+      className={cn("-ml-3 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3 [scrollbar-width:none]", className)}
     >
       {children}
     </div>
@@ -176,19 +177,20 @@ export interface PendingRow {
   stale: boolean;
 }
 
-/**
- * One row of the timeline. Its first column stays empty, so every name starts on the line the
- * section headings' words start on; the heading's mark says where the rows live.
- */
-const ROW =
-  "relative grid w-full min-h-12 grid-cols-[22px_minmax(0,1fr)_auto] items-start border-l-2 border-l-transparent py-[5px] pr-3.5 pl-1.5 text-left transition-colors hover:bg-[color:var(--color-overlay-1)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] aria-[current=true]:border-l-[color:var(--color-indigo-brand)] aria-[current=true]:bg-[color:var(--color-overlay-2)] aria-expanded:border-l-[color:var(--color-indigo-brand)] aria-expanded:bg-[color:var(--color-overlay-2)]";
+/** One row of the timeline: the open one takes the ground of the page beside it and touches it. */
+function rowClass(isOpen: boolean): string {
+  return cn(
+    "group relative grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-start rounded-card py-1.5 pl-3 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]",
+    pageRowClass(isOpen),
+    isOpen ? "w-full" : "pr-2.5 transition-colors hover:bg-[color:var(--color-overlay-1)]",
+  );
+}
 const ROW_NAME =
-  "col-start-2 row-start-1 flex min-w-0 items-baseline gap-[7px] text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]";
-/** Second lines and times step up one ink on a selected row's fill, to stay above 7:1. */
-const ROW_QUIET =
-  "text-label text-[color:var(--color-text-tertiary)] group-aria-[current=true]:text-[color:var(--color-text-secondary)] group-aria-expanded:text-[color:var(--color-text-secondary)]";
-const ROW_WHY = cn("col-start-2 row-start-2 truncate leading-label", ROW_QUIET);
-const ROW_END = cn("col-start-3 row-start-1 pl-2.5 leading-body-lg whitespace-nowrap tabular-nums", ROW_QUIET);
+  "col-start-1 row-start-1 flex min-w-0 items-baseline gap-[7px] text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]";
+const ROW_QUIET = "text-label text-[color:var(--color-text-tertiary)]";
+const ROW_WHY = cn("col-start-1 row-start-2 truncate leading-label", ROW_QUIET);
+const ROW_END = cn("col-start-2 row-start-1 pl-2.5 leading-body-lg whitespace-nowrap tabular-nums", ROW_QUIET);
+const HEADING = "text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]";
 
 const SECTION_SHAPE: Readonly<Record<TimelineSection, StateShape>> = {
   remote: "diamond",
@@ -285,14 +287,12 @@ export function StepList({
         key={`section-${section}`}
         data-testid="atlas-git-section"
         data-section={section}
-        className="grid h-[30px] grid-cols-[22px_minmax(0,1fr)] items-center pt-1.5 pr-3.5 pl-2"
+        className="flex min-w-0 items-center gap-2 pt-4 pr-5 pb-1.5 pl-3 first:pt-2"
       >
-        <span aria-hidden className="flex items-center">
+        <h3 className={cn("truncate", HEADING)}>{label}</h3>
+        <span aria-hidden className="flex shrink-0 items-center">
           <StateMark shape={SECTION_SHAPE[section]} />
         </span>
-        <h3 className="truncate text-label leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]">
-          {label}
-        </h3>
       </li>
     );
   };
@@ -320,13 +320,16 @@ export function StepList({
             <li
               key={`day-${item.bucket.key}`}
               aria-hidden
-              className="pt-2 pr-4 pb-0.5 pl-[30px] text-label leading-label text-[color:var(--color-text-tertiary)]"
+              className="flex gap-2 pt-3 pr-5 pb-1.5 pl-3 text-body leading-body text-[color:var(--color-text-tertiary)]"
             >
-              {item.bucket.relation === "today"
-                ? t("track.row.today")
-                : item.bucket.relation === "yesterday"
-                  ? t("track.row.yesterday", { date: item.bucket.date })
-                  : item.bucket.date}
+              {item.bucket.relation === "today" || item.bucket.relation === "yesterday" ? (
+                <>
+                  <span className={HEADING}>{t(`history.${item.bucket.relation}`)}</span>
+                  <span>{item.bucket.date}</span>
+                </>
+              ) : (
+                <span className={HEADING}>{item.bucket.date}</span>
+              )}
             </li>
           );
         }
@@ -341,9 +344,9 @@ export function StepList({
                 aria-label={t("track.pull.title", { count: item.behind })}
                 aria-current={selected ? "true" : undefined}
                 onClick={() => setSelection({ kind: "remote" })}
-                className={cn("group", ROW, "min-h-9 items-center")}
+                className={cn(rowClass(selected), "min-h-9 items-center")}
               >
-                <span className="col-start-2 truncate text-body leading-body text-[color:var(--color-text-secondary)]">
+                <span className="col-start-1 truncate text-body leading-body text-[color:var(--color-text-secondary)]">
                   {pullBusy ? t("track.pulling") : t("track.row.remoteNote")}
                 </span>
               </button>
@@ -356,10 +359,10 @@ export function StepList({
             <li
               key="outside-row"
               data-testid="atlas-git-outside-row"
-              className="grid min-h-9 grid-cols-[22px_minmax(0,1fr)] items-center border-l-2 border-l-transparent py-[5px] pr-3.5 pl-1.5"
+              className="flex min-h-9 items-center py-1.5 pr-5 pl-3"
             >
               {/* Wraps rather than cuts: the sentence is the whole fact. */}
-              <span className="col-start-2 min-w-0 text-body leading-body text-[color:var(--color-text-secondary)]">
+              <span className="min-w-0 text-body leading-body text-[color:var(--color-text-secondary)]">
                 {t("track.row.outside", { count: item.count })}
               </span>
             </li>
@@ -378,7 +381,7 @@ export function StepList({
                 title={row.path}
                 aria-current={selected ? "true" : undefined}
                 onClick={() => onSelectPending(row.path)}
-                className={cn("group", ROW)}
+                className={rowClass(selected)}
               >
                 <span className={ROW_NAME}>
                   {row.kind ? (
@@ -391,7 +394,7 @@ export function StepList({
                 <span className={ROW_WHY}>
                   {t(documentStatusKey(row.status, row.kind !== null))} · <span className="font-mono">{row.path}</span>
                 </span>
-                <span className="col-start-3 row-start-1 pl-2.5 leading-body-lg">
+                <span className="col-start-2 row-start-1 pl-2.5 leading-body-lg">
                   <LineDelta delta={row.delta} />
                 </span>
               </button>
@@ -423,7 +426,7 @@ export function StepList({
               aria-expanded={expanded}
               title={t("stepSelectHint")}
               onClick={() => setSelection({ kind: "commit", hash: commit.hash })}
-              className={cn("group", ROW)}
+              className={rowClass(expanded)}
             >
               <span className={ROW_NAME}>
                 {stepConcepts.length > 0 ? (
@@ -455,12 +458,12 @@ export function StepList({
         );
       })}
       {!hasCommits && history.length === 0 ? (
-        <li className="flex flex-col gap-1 px-4 py-3">
+        <li className="flex flex-col gap-1 py-3 pr-5 pl-3">
           <p className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t("historyEmpty")}</p>
           <p className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t("historyEmptyHint")}</p>
         </li>
       ) : hasMore ? (
-        <li className="py-2 pr-4 pl-[30px]">
+        <li className="py-2 pr-5 pl-3">
           <button
             type="button"
             data-testid="atlas-git-history-more"
@@ -482,7 +485,7 @@ export function StepList({
       ) : (
         <li
           data-testid="atlas-git-history-end"
-          className="py-3 pr-4 pl-[30px] text-label leading-label text-[color:var(--color-text-tertiary)]"
+          className="py-3 pr-5 pl-3 text-label leading-label text-[color:var(--color-text-tertiary)]"
         >
           {t("historyEnd")}
         </li>

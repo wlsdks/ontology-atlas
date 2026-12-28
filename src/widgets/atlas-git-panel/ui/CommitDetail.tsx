@@ -211,7 +211,7 @@ export function CommitDetail({
    */
   const notInStep =
     holding && follow ? (
-      <div className="flex flex-none flex-col gap-1 px-4 py-4">
+      <div className="flex flex-none flex-col gap-1 px-5 py-4">
         <p
           data-testid="atlas-git-doc-not-in-step"
           data-document-anchor
@@ -288,7 +288,7 @@ export function CommitDetail({
               {conceptReader}
               {focusedFile
                 ? inContext(
-                    <div className="px-4">
+                    <div className="px-5">
                       {/* Keyed by document, so a new document never shows the last one's rows while reading. */}
                       <DocumentHistory
                         key={focusedFile.path}
@@ -315,7 +315,7 @@ export function CommitDetail({
             </>
           ) : (
             <>
-              <p className="px-4 py-6 text-label leading-label text-[color:var(--color-text-tertiary)]">
+              <p className="px-5 py-6 text-label leading-label text-[color:var(--color-text-tertiary)]">
                 {t("stepNoConcepts")}
               </p>
               {notInStep}
@@ -351,7 +351,7 @@ export function CommitDetail({
               </div>
             ) : null}
             {activeEntry ? (
-              <div className="px-4 pb-4">
+              <div className="px-5 pb-4">
                 <DocumentHistory
                   key={activeEntry.path}
                   t={t}

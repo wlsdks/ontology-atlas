@@ -25,7 +25,7 @@ export function CommitLensTabs({
     <div
       role="tablist"
       aria-label={t("lensLabel")}
-      className="flex flex-none items-center gap-1 border-b border-[color:var(--color-divider)] pl-1.5 pr-4"
+      className="flex flex-none items-center gap-1 border-b border-[color:var(--color-divider)] pl-2.5 pr-5"
     >
       {LENSES.map((id) => {
         const count = id === "concepts" ? conceptCount : fileCount;

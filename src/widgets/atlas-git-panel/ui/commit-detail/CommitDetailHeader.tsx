@@ -40,7 +40,7 @@ export function CommitDetailHeader({
   }, [format, isoTime]);
 
   return (
-    <header className="flex flex-none flex-col gap-1.5 px-4 pt-5 pb-3">
+    <header className="flex flex-none flex-col gap-1.5 px-5 pt-5 pb-3">
       <h2
         data-testid="atlas-git-detail-headline"
         title={subject}
