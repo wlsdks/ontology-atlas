@@ -9,7 +9,7 @@ use work_tickets::TicketNumber;
 
 use super::operations::TicketsList;
 use super::operations::TicketsSearch;
-use super::operations::TicketsStampAsked;
+use super::operations::TicketsStamp;
 use super::shop_tests::{Shop, git};
 use crate::test_folder::TestFolder;
 
@@ -60,9 +60,9 @@ fn planted() -> Shop {
 /// Makes a thousand tickets of the first one, each merged long ago.
 fn finished(shop: &Shop, first: TicketNumber) {
     let commit = shop.git("shop", &["rev-parse", "HEAD"]);
-    let lands = format!("landed: {commit}\nlanded_at: 2026-01-01T00:00:00Z\n---\n\n#");
-    let text = shop.text(first).replacen("---\n\n#", &lands, 1);
-    assert!(text.contains(&commit), "{text}");
+    let lands = format!("landed: {commit}\nlanded_at: 2026-01-01T00:00:00Z\n---\n#");
+    let text = shop.text(first).replacen("---\n#", &lands, 1);
+    assert!(text.contains(&lands), "{text}");
     let folder = shop.store().folder().to_path_buf();
     for number in 1..=FINISHED {
         let text = text.replacen("number: 1\n", &format!("number: {number}\n"), 1);
@@ -70,17 +70,27 @@ fn finished(shop: &Shop, first: TicketNumber) {
     }
 }
 
+/// The runs of Git so far, where a `git` first on the path adds a byte for each to this file.
+fn runs_of_git() -> u64 {
+    let counted = std::env::var_os("ATLAS_RUNS_OF_GIT");
+    counted.map_or(0, |file| std::fs::metadata(file).unwrap().len())
+}
+
 fn say(what: &str, mut ask: impl FnMut()) {
-    let mut took: Vec<Duration> = (0..TIMES)
+    let mut took: Vec<(Duration, u64)> = (0..TIMES)
         .map(|_| {
-            let began = Instant::now();
+            let (began, runs) = (Instant::now(), runs_of_git());
             ask();
-            began.elapsed()
+            (began.elapsed(), runs_of_git() - runs)
         })
         .collect();
     let first = took[0];
     took.sort_unstable();
-    println!("{what}: first {first:?}, median {:?}", took[TIMES / 2]);
+    println!(
+        "{what}: first {first:?}, median {:?}, last {:?}",
+        took[TIMES / 2],
+        took[TIMES - 1]
+    );
 }
 
 #[test]
@@ -107,7 +117,7 @@ fn how_long_the_list_takes() {
         println!("  of that the list: {:?}", began.elapsed());
     });
     say("stamp", || {
-        shop.told::<TicketsStampAsked>(json!({}));
+        shop.told::<TicketsStamp>(json!({}));
     });
     say("search", || {
         shop.told::<TicketsSearch>(json!({ "text": "dark mode", "skip": 0 }));

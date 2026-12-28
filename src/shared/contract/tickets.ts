@@ -80,7 +80,7 @@ export type DoneWhen = { text: string,
 /**
  * The agent's word. While `checkedAt` is `null` nothing was said of it yet.
  */
-met: Met,
+met: PointStands,
 /**
  * How that was seen, in the agent's words.
  */
@@ -145,8 +145,6 @@ export type LinesChanged = { added: Count, removed: Count, };
 
 export type MapRead = "read" | "not-asked" | "unread";
 
-export type Met = "met" | "not-met" | "not-checked";
-
 /**
  * A moment, told as RFC 3339 in UTC to the millisecond, `2026-12-24T07:13:54.567Z`; its field ends
  * in `At`.
@@ -177,7 +175,7 @@ folder: string | null,
 /**
  * As it was set at the start; `row.places` has what was added too.
  */
-mayChange: Array<TicketPlace>, widened: Array<Widened>, mustNot: Array<MustNot>, doneWhen: Array<DoneWhen>, found: Array<FoundLine>, did: Array<Said>, decided: Array<Said>,
+mayChange: Array<TicketPlace>, widened: Array<PlacesAdded>, mustNot: Array<MustNot>, doneWhen: Array<DoneWhen>, found: Array<FoundLine>, did: Array<Said>, decided: Array<Said>,
 /**
  * First what was left out, then what was not checked.
  */
@@ -208,6 +206,14 @@ place: PlaceOf,
  * The one with the most changed lines first.
  */
 files: Array<TicketFile>, };
+
+export type PlacesAdded = { widenedAt: Moment,
+/**
+ * Another agent than the ticket's, where one did.
+ */
+by: string | null, places: Array<TicketPlace>, why: string, };
+
+export type PointStands = "met" | "not-met" | "not-checked";
 
 export type RemoveHow = "remove" | "put-back";
 
@@ -548,12 +554,6 @@ export type TicketsUnread = "not-granted" | "no-repository" | "unreadable";
 export type WhoSettles = "agent" | "person" | "another-computer";
 
 export type WhyNotSettled = "gone" | "already-settled" | "newer" | "damaged" | "not-saved";
-
-export type Widened = { widenedAt: Moment,
-/**
- * Another agent than the ticket's, where one did.
- */
-by: string | null, places: Array<TicketPlace>, why: string, };
 
 export type WorkOfBranch = { of: BranchWithoutTicket,
 /**

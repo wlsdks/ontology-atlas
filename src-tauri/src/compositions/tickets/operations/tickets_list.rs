@@ -196,9 +196,12 @@ pub(super) fn without_ticket(present: &Present) -> Vec<BranchWithoutTicket> {
     without
 }
 
+/// Its places, and what its commits changed where that was read.
+type OfTicket = (Vec<Scope>, Option<Arc<Vec<Changed>>>);
+
 impl Listed {
     fn told(self, reads: &Reads, map: Option<&AskedMap>) -> TicketsListOutput {
-        let changed: Vec<(Vec<Scope>, Option<Arc<Vec<Changed>>>)> = self
+        let changed: Vec<OfTicket> = self
             .rows
             .iter()
             .map(|(_, read, of)| {

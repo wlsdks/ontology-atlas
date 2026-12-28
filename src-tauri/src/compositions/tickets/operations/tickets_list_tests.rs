@@ -1,13 +1,13 @@
+use crate::agent_sessions::for_tickets::AgentStands;
 use atlas_contract::Moment;
 use confined_files::is_same_folder;
 use serde_json::{Value, json};
-use session_reading::agent_sessions::for_tickets::AgentStands;
 use task_changes::TaskId;
 use turn_engine::TalkStanding;
 use work_tickets::{AskedIs, NewTicket, Plan, TicketNumber, WrittenBy};
 
 use super::*;
-use crate::compositions::tickets::operations::TicketsStampAsked;
+use crate::compositions::tickets::operations::TicketsStamp;
 use crate::compositions::tickets::shop_tests::{Shop, held_map};
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
@@ -282,7 +282,7 @@ fn a_folder_without_git_and_one_nobody_opened_have_no_tickets_and_gain_none() {
         std::fs::create_dir(shop.at(folder)).unwrap();
         let told = shop.told_of::<TicketsList>(folder, json!({ "map": null }));
         assert_eq!(told, json!({ "kind": "unread", "why": why }));
-        let stamp = shop.told_of::<TicketsStampAsked>(folder, json!({}));
+        let stamp = shop.told_of::<TicketsStamp>(folder, json!({}));
         assert_eq!(stamp, json!({ "stamp": null }));
     }
     let made = std::fs::read_dir(shop.at("plain")).unwrap().count();
@@ -400,7 +400,7 @@ fn the_stamp_stays_while_nothing_moves_and_is_another_after_each_change() {
     shop.worktree("pay");
     let number = shop.begin("pay", &["src/"]);
     shop.look();
-    let stamp = || shop.told::<TicketsStampAsked>(json!({}))["stamp"].take();
+    let stamp = || shop.told::<TicketsStamp>(json!({}))["stamp"].take();
     let mut last = stamp();
     assert_eq!(listed(&shop)["stamp"], last, "the list tells the same one");
     assert_eq!(stamp(), last);

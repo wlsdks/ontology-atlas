@@ -8,7 +8,7 @@ pub(super) use tickets_list::{KeepsBeingLeft, LeftGroup, LeftLine};
 #[cfg(test)]
 pub(super) use {
     tickets_list::TicketsList, tickets_rule::TicketsRule, tickets_search::TicketsSearch,
-    tickets_stamp::TicketsStampAsked,
+    tickets_stamp::TicketsStamp,
 };
 
 act_door::operations! {
@@ -22,6 +22,6 @@ act_door::operations! {
     fetch tickets_list::TicketsList;
     fetch tickets_rule::TicketsRule;
     fetch tickets_search::TicketsSearch;
-    fetch tickets_stamp::TicketsStampAsked;
+    fetch tickets_stamp::TicketsStamp;
     fetch work_without_ticket::WorkWithoutTicket;
 }

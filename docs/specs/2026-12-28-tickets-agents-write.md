@@ -111,12 +111,14 @@ One Markdown file for each. Who fills a field is part of the form, because it de
 
 | Field | Filled by | Rule |
 |---|---|---|
-| `id`, `began`, `branch`, `agent` | Atlas | Never typed. The number is short, such as T-214 |
+| `id`, `written`, `began`, `branch`, `agent` | Atlas | Never typed. `began` stands once an agent works on it. The branch follows a new one made in the same folder. The number is short, such as T-214 |
 | `asked` | the person's own words, the agent's summary where Atlas did not hear them | At most 300 characters, secrets masked, and it says whose words they are |
+| `from` | Atlas | The left lines of other tickets this one was made of, such as `T-460 L1`; at most 200. They are written here before they are settled there, so a line a killed program left open is settled by the next write. The agent that takes the ticket is given their words |
 | `may_change` | agent, before | Concepts of the map, or folders and files where the map has none. It can be widened, with one line that says why; the first scope stays readable |
 | `must_not_change` | agent, before | Places, as in `may_change`: Git can tell whether they were touched |
 | `must_not` | agent, before | At most five in words, which only a reader can check; may be empty |
-| `done_when` | agent, before; whether each is met and how that was checked, at the end | One to five, each something that can be looked at |
+| `done_when` | agent, before; whether each is met and how that was checked, at the end | One to five of an agent; a ticket holds up to 20, as a person's or a numbered task's. Each something that can be looked at |
+| whose word a line is | Atlas | A line of another agent than the ticket's begins `(by codex)`; a text that itself begins so is written with a `\` before it, so none signs for another |
 | `found` | agent, during | Dated lines, added and never rewritten: a cause, a dead end, a surprise. Not a diary |
 | `decided`, `left_out`, `not_checked` | agent, at the end | The report's headings, as they are today. Each `not_checked` line says who can settle it: an agent, a person, or another computer |
 | changed files, commits, merged, collisions | Atlas, from Git | Shown beside the agent's words. Where the two disagree, both are said |
@@ -272,6 +274,17 @@ ticket unasked; merging or pushing from here; tickets in organization folders.
 
 Slices 1 and 2 land together, so that no screen stands empty and no record stands unseen.
 
+Slice 3 stands on the new start box (`feat/new-task-anywhere`), where a start may go on in a branch that is there, and may open a
+terminal with no agent:
+
+| Start | Ticket |
+|---|---|
+| A sentence, a new worktree, an agent | A new one, with the sentence as what was asked |
+| On a branch that has an open ticket | That ticket goes on; none is made |
+| On a branch whose ticket is merged or that has none | A new one |
+| A sentence, a terminal only | A new one, not begun; an agent begun there by hand is given it when it asks for a ticket on that branch |
+| No sentence, a terminal only | None; it shows as work without a ticket once files change |
+
 Slice 1 changes the public MCP contract, slice 2 adds a route and slice 4 changes what an agent may do. Each is a one-way change with its
 own decision record and review by places. The first record also answers `cab0d7e4`, and settles with `37f63e81` that **a task's
 numbered points are the ticket's `done_when`**, so that Moru and Tickets read one store.
@@ -332,6 +345,12 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
 - 2026-12-28: first draft. Trial 1 ran before it was handed in and failed, so what it carried was taken out.
 - 2026-12-28: trial 2, three days of tickets written with a script, was agreed, prepared and dropped the same day: the owner wants the
   screen built now, beginning with its design.
+- 2026-12-28: the store's place became the Git common folder, after six app folders were found on one Mac and the server knew none of
+  them. Each done-when line may say how it was checked, and a must-not item may name a place that Git can check: the first drawing
+  showed three bare "done" lines that gave a reader nothing to believe.
 - 2026-12-28: the store is built. The place is the shared Git folder and not the app's data; *Gone* says that nothing was seen in
   main; places that must not change stand apart from words; each `done_when` keeps how it was checked. Neither tool asks first
   (`4c537888`).
+- 2026-12-28: a review before the format shipped. The ticket follows its branch; a line names the agent that wrote it where that is
+  another; `written` stands beside `began`; a turn that only reads writes no ticket; a pattern is a place only where it means all of a
+  folder.

@@ -68,6 +68,29 @@ impl fmt::Display for LineId {
     }
 }
 
+/// A line that was left in a ticket, written as `T-460 L1`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct LeftLine {
+    pub ticket: TicketNumber,
+    pub line: LineId,
+}
+
+impl LeftLine {
+    pub fn parse(text: &str) -> Option<Self> {
+        let (ticket, line) = text.trim().split_once(' ')?;
+        Some(Self {
+            ticket: TicketNumber::parse(ticket)?,
+            line: LineId::parse(line.trim_start())?,
+        })
+    }
+}
+
+impl fmt::Display for LeftLine {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{} {}", self.ticket, self.line)
+    }
+}
+
 /// Who made the ticket.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WrittenBy {
@@ -103,6 +126,7 @@ pub enum SettledBy {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Check {
     pub at: Moment,
+    pub by: Option<String>,
     pub how: Option<String>,
 }
 
@@ -116,6 +140,7 @@ pub struct DoneWhen {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Widened {
     pub at: Moment,
+    pub by: Option<String>,
     pub may_change: Vec<Scope>,
     pub why: String,
 }
@@ -124,6 +149,15 @@ pub struct Widened {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Finding {
     pub at: Option<Moment>,
+    /// The agent whose word it is, where it is another than the ticket's; so of every line.
+    pub by: Option<String>,
+    pub text: String,
+}
+
+/// A line of `## Did` or `## Decided`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Said {
+    pub by: Option<String>,
     pub text: String,
 }
 
@@ -133,6 +167,7 @@ pub struct Left {
     /// Two or three words for the habit or the part, the same in every ticket.
     pub about: String,
     pub settled_by: Option<SettledBy>,
+    pub by: Option<String>,
     pub text: String,
 }
 
@@ -164,8 +199,9 @@ pub struct Ticket {
     pub number: TicketNumber,
     pub id: String,
     pub written_by: WrittenBy,
-    /// When its work began: with the ticket, or once an agent took it.
-    pub began: Moment,
+    pub written: Moment,
+    /// When its work began: with the ticket, or once an agent took it. None until then.
+    pub began: Option<Moment>,
     pub agent: Option<String>,
     /// Absent of a worktree with no branch checked out.
     pub branch: Option<String>,
@@ -181,6 +217,9 @@ pub struct Ticket {
     /// When it was last closed. No state: it says only that a report was given.
     pub closed: Option<Moment>,
     pub asked_is: AskedIs,
+    /// The left lines of other tickets it was made of. Each is settled with it, or with the next write
+    /// where the program ended between the two.
+    pub from: Vec<LeftLine>,
     /// As it was first written; [`Self::scope`] has what was added.
     pub may_change: Vec<Scope>,
     /// Places Git can check. What only a reader can is in [`Self::must_not`].
@@ -191,8 +230,8 @@ pub struct Ticket {
     pub done_when: Vec<DoneWhen>,
     pub widened: Vec<Widened>,
     pub found: Vec<Finding>,
-    pub did: Vec<String>,
-    pub decided: Vec<String>,
+    pub did: Vec<Said>,
+    pub decided: Vec<Said>,
     pub left_out: Vec<Left>,
     pub not_checked: Vec<Left>,
     pub settled: Vec<Settled>,
@@ -232,6 +271,11 @@ impl Ticket {
         let found = self.found.iter().filter_map(|found| found.at);
         let settled = self.settled.iter().map(|one| one.at);
         let words = widened.chain(found).chain(settled).chain(self.closed);
-        words.fold(self.began, Moment::max)
+        words.chain(self.began).fold(self.written, Moment::max)
+    }
+
+    /// By when the work began and not by the number: one a person wrote long ago may be taken today.
+    pub(crate) fn order(&self) -> (Option<Moment>, TicketNumber) {
+        (self.began, self.number)
     }
 }

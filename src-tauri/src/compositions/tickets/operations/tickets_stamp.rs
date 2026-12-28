@@ -4,9 +4,9 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
 
 use crate::compositions::tickets::reads::Reads;
-use crate::compositions::tickets::row::{LONGEST_PATH, TicketsStamp};
+use crate::compositions::tickets::row::{self, LONGEST_PATH};
 
-pub(crate) struct TicketsStampAsked;
+pub(crate) struct TicketsStamp;
 
 #[wire(input)]
 pub(crate) struct TicketsStampInput {
@@ -17,16 +17,16 @@ pub(crate) struct TicketsStampInput {
 #[wire(output)]
 pub(crate) struct TicketsStampOutput {
     /// `null` where `tickets_list` would answer `unread`.
-    stamp: Option<TicketsStamp>,
+    stamp: Option<row::TicketsStamp>,
 }
 
-impl Operation for TicketsStampAsked {
+impl Operation for TicketsStamp {
     const NAME: &'static str = "tickets_stamp";
     const SUMMARY: &'static str =
         "Whether the tickets of a repository, or where they stand, changed since they were listed.";
 }
 
-impl Fetch for TicketsStampAsked {
+impl Fetch for TicketsStamp {
     const DEADLINE: Duration = Duration::from_secs(5);
     type Input = TicketsStampInput;
     type Output = TicketsStampOutput;
@@ -37,7 +37,7 @@ impl Fetch for TicketsStampAsked {
     }
 }
 
-impl Fetches<TicketsStampAsked> for Reads {
+impl Fetches<TicketsStamp> for Reads {
     fn fetch(
         &self,
         input: TicketsStampInput,

@@ -9,13 +9,13 @@ mod git_reads;
 mod held;
 mod keeps_left;
 mod marks;
+#[cfg(test)]
+mod measure_tests;
 pub(crate) mod operations;
 pub(crate) mod reads;
 mod repository;
 pub(crate) mod row;
 mod rows;
 mod rule;
-#[cfg(test)]
-mod measure_tests;
 #[cfg(test)]
 pub(crate) mod shop_tests;

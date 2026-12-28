@@ -8,9 +8,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use crate::agent_sessions::for_tickets::AgentStands;
 use atlas_contract::Moment;
 use hardened_git::ending_by;
-use session_reading::agent_sessions::for_tickets::AgentStands;
 use task_changes::Kept;
 use work_tickets::{
     Addition, GitFacts, GitNow, GitSays, NEWEST, Removed, Ticket, TicketNumber, TicketStore,
@@ -37,11 +37,14 @@ const LOOKED_FOR: i64 = 30 * DAY_MS;
 pub(super) const ENDED_LISTED: i64 = 3 * DAY_MS;
 
 type Between = (String, String);
+type Says = Arc<HashMap<TicketNumber, GitSays>>;
 
 #[derive(Default)]
 pub(super) struct Repository {
     held: Mutex<Held>,
     git: Mutex<Option<Arc<GitRead>>>,
+    /// While the files of the tickets and of Git stand so.
+    says: Mutex<Option<(u64, Says)>>,
     /// What each work changed, by its two commits.
     committed: Mutex<HashMap<Between, Arc<Vec<Changed>>>>,
     seen: Mutex<Seen>,
@@ -94,7 +97,7 @@ pub(super) struct Present {
     /// The part of it that says whether a look finds something new.
     pub(super) of_files: u64,
     pub(super) is_still_reading: bool,
-    says: HashMap<TicketNumber, GitSays>,
+    says: Says,
 }
 
 /// Where one ticket stands.
@@ -232,15 +235,27 @@ impl Repository {
             stamp,
             of_files,
             is_still_reading,
-            says: HashMap::new(),
+            says: Says::default(),
         };
         if let Some(git) = &present.git {
-            let asked = asked_of_git(&present.tickets());
-            let says = git.now.says(&asked);
-            let says = asked.iter().map(|ticket| ticket.number).zip(says);
-            present.says = says.collect();
+            present.says = self.says_of(&git.now, &present.tickets(), of_files);
         }
         Ok(present)
+    }
+
+    fn says_of(&self, now: &GitNow, tickets: &[&Ticket], of_files: u64) -> Says {
+        let mut held = locked(&self.says);
+        if let Some((_, says)) = held.as_ref().filter(|(at, _)| *at == of_files) {
+            return Arc::clone(says);
+        }
+        let asked = asked_of_git(tickets);
+        let says = now.says(&asked);
+        let is_whole = !says.contains(&GitSays::NotKnown);
+        let says = asked.iter().map(|ticket| ticket.number).zip(says);
+        let says: Says = Arc::new(says.collect());
+        // Git that gave no answer in time is asked again.
+        *held = is_whole.then(|| (of_files, Arc::clone(&says)));
+        says
     }
 
     /// What Git said while its files stood as they do. Held for the read, so that two questions make one.

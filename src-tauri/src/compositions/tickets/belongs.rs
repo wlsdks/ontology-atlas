@@ -50,7 +50,8 @@ pub(super) fn count_outside<'a>(
     // Every file is gone through, since the caller deals out what the map told as it goes.
     for (file, belongs) in files {
         if !scopes.iter().any(|scope| is_in(scope, file, belongs)) {
-            is_known &= !names_missing && !(belongs.is_none() && asks_the_map(scopes, file));
+            let is_untold = belongs.is_none() && asks_the_map(scopes, file);
+            is_known &= !(names_missing || is_untold);
             outside += 1;
         }
     }

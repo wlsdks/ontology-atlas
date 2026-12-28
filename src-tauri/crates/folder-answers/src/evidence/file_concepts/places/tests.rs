@@ -115,7 +115,9 @@ fn a_file_is_claimed_by_all_that_cite_it_and_by_their_domains() {
     );
     assert_eq!(told.missing, ["capabilities/gone"]);
     let mut claimed: Vec<Vec<String>> = told.files.into_iter().map(|one| one.claimed_by).collect();
-    claimed.iter_mut().for_each(|notes| notes.sort());
+    for notes in &mut claimed {
+        notes.sort();
+    }
     assert_eq!(
         claimed[0],
         ["capabilities/pay", "domains/money", "elements/card"]
