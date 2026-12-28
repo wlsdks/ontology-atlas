@@ -6,7 +6,9 @@
     reason = "it makes and reads a repository with the plain Git"
 )]
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
+#[cfg(unix)]
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -151,6 +153,7 @@ impl Planted {
     }
 
     /// Every text a person can reach here: in a file, staged, or in a stash on the list.
+    #[cfg(unix)]
     pub(crate) fn texts(&self) -> BTreeSet<Vec<u8>> {
         let mut texts: BTreeSet<Vec<u8>> = self.everything().files.into_values().collect();
         let staged = self.git(&["ls-files", "-s"]);
