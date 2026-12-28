@@ -28,6 +28,7 @@ use std::time::{Duration, Instant, SystemTime};
 use ::build_output::{FreeBytes, KeepFree};
 use atlas_contract::{ByteSize, Moment};
 use confined_files::repository_folder;
+use machine_calls::disk::Volume;
 use tauri::{AppHandle, Manager, Runtime};
 use tokio::sync::Notify;
 
@@ -114,6 +115,29 @@ impl ClearedAlone {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DiskRoom {
+    pub total: ByteSize,
+    pub free: ByteSize,
+    pub is_low: bool,
+}
+
+const FULL_BELOW: u64 = 5_000_000_000;
+
+/// Under a tenth of the disk; with rules for it, only once one of them can clear no more or is no longer
+/// checked. Each rule comes as its last check, `None` before the first. A disk that is all but full is
+/// low whatever a rule does.
+fn is_low(disk: Volume, rules: &[Option<watch::Watched>]) -> bool {
+    let is_under_a_tenth = disk.free < disk.total / 10;
+    if rules.is_empty() || disk.free < FULL_BELOW {
+        return is_under_a_tenth || disk.free < FULL_BELOW;
+    }
+    let mut checked = rules.iter().flatten();
+    checked.any(|rule| {
+        rule.is_running_out || (is_under_a_tenth && (rule.has_failed || rule.is_missed()))
+    })
+}
+
 #[derive(Clone, Copy, Default)]
 struct OfRepository {
     figure: Option<BuildOutputFigure>,
@@ -177,7 +201,9 @@ impl BuildOutput {
             self.measure(root);
         }
         let rule = self.rule_told(&repository, volume.total);
+        let has_rule = rule.as_ref().is_some_and(|rule| rule.keeps_free.is_some());
         let now = self.now();
+        let rules = has_rule.then(|| now.watched.get(&repository).copied());
         let told = now
             .repositories
             .get(&repository)
@@ -186,6 +212,7 @@ impl BuildOutput {
         BuildOutputRead::Offered {
             disk_bytes: ByteSize::of(volume.total),
             free_bytes: ByteSize::of(volume.free),
+            is_low: is_low(volume, rules.as_slice()),
             figure: told.figure,
             is_measuring: now.measuring.as_ref().is_some_and(|(of, _)| of == root),
             clearing: now.clearing_in(&repository),
@@ -254,6 +281,26 @@ impl BuildOutput {
     /// `None` until a rule cleared something since Atlas started.
     pub fn cleared_alone(&self) -> Option<ClearedAlone> {
         self.now().cleared_alone
+    }
+
+    /// The room on the disk that holds `folder`, as Work judges it for every rule on that disk together.
+    /// `None` where it is no disk of this computer, or did not answer.
+    pub fn room_around(&self, folder: &Path) -> Option<DiskRoom> {
+        let computer = self.0.computer.as_ref()?;
+        let volume = computer.volume(folder).ok()?;
+        let rules = self.0.rules.all().unwrap_or_default();
+        let of_this_disk = rules.into_keys().filter(|of| {
+            let other = computer.volume(of);
+            other.is_ok_and(|other| other.device == volume.device)
+        });
+        let of_this_disk: Vec<_> = of_this_disk.collect();
+        let now = self.now();
+        let checks = of_this_disk.iter().map(|of| now.watched.get(of).copied());
+        Some(DiskRoom {
+            total: ByteSize::of(volume.total),
+            free: ByteSize::of(volume.free),
+            is_low: is_low(volume, &checks.collect::<Vec<_>>()),
+        })
     }
 
     /// The free space of the fullest disk on which a rule can clear no more.

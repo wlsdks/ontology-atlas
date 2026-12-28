@@ -8,7 +8,8 @@ use tauri::{AppHandle, Manager, Runtime};
 use act_door::Turns;
 use atlas_contract::{Budget, Late};
 use machine_calls::process_key::ProcessKey;
-use machine_facts::{HeldLoad, Known, MachineFacts, ProcessFacts, ProcessTable};
+pub use machine_facts::{HeldLoad, LoadReader};
+use machine_facts::{Known, MachineFacts, ProcessFacts, ProcessTable};
 use started_work::StartedWork;
 
 use git_calls::kept_indexes::PageIndexes;
@@ -84,8 +85,20 @@ impl Running {
     /// it is a blocking one.
     pub fn load(&self, budget: &Budget) -> Result<Option<Known<HeldLoad>>, Late> {
         Ok(tauri::async_runtime::block_on(
-            self.machine.load(budget.left()?),
+            self.machine.load(LoadReader::Work, budget.left()?),
         ))
+    }
+
+    /// The same for the menu bar's panel, which reads only while it stands open. `anew`: by a reading
+    /// that began after this ask.
+    pub async fn load_for_panel(&self, anew: bool, limit: Duration) -> Option<Known<HeldLoad>> {
+        if anew {
+            self.machine
+                .load_anew(LoadReader::MenuBarPanel, limit)
+                .await
+        } else {
+            self.machine.load(LoadReader::MenuBarPanel, limit).await
+        }
     }
 
     /// The agent programs of this computer, at work and gone. The caller's thread waits, so it is a
@@ -161,8 +174,8 @@ fn machine_of<R: Runtime>(app: &AppHandle<R>) -> MachineFacts {
 
 /// Off holds here, so no ask starts a read; it ends once a read in flight did and every figure is
 /// gone.
-pub async fn switch_load<R: Runtime>(app: &AppHandle<R>, on: bool) {
-    machine_of(app).switch_load(on).await;
+pub async fn switch_load<R: Runtime>(app: &AppHandle<R>, reader: LoadReader, on: bool) {
+    machine_of(app).switch_load(reader, on).await;
 }
 
 #[cfg(test)]
