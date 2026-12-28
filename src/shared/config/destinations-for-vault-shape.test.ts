@@ -100,7 +100,7 @@ describe('railDestinationsForVaultShape', () => {
 
   it('keeps the gap before My constellation where Agents stands alone, as without Atlas Hand', () => {
     const withoutHand = new Set([...railDestinationsForVaultShape(shape({ map: true }))].filter((id) => id !== 'atlasHand'));
-    expect(drawn(withoutHand)).toBe('map architecture library | forYou workStatus changes git | agents | myConstellation');
+    expect(drawn(withoutHand)).toBe('map architecture library | forYou workStatus tickets changes git | agents | myConstellation');
   });
 
   it('leaves Automations to its key: the destinations keep it while the rail drops it', () => {
