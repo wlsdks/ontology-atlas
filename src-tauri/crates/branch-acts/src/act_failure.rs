@@ -18,6 +18,8 @@ pub(crate) enum BranchActFailure {
     GitStopped,
     /// What it rests on changed since the look.
     Changed,
+    /// Another press is at work on this repository, perhaps of another Atlas.
+    Busy,
     /// The act log could not say which stash holds the changes, so none was put aside.
     NotRecorded,
 }
@@ -50,6 +52,7 @@ impl FailureCode for BranchActFailure {
             Self::NoGit => "git-not-runnable",
             Self::GitStopped => "git-command-failed",
             Self::Changed => "target-changed",
+            Self::Busy => "act-busy",
             Self::NotRecorded => "cannot-record",
         }
     }
@@ -66,6 +69,7 @@ impl FailureCode for BranchActFailure {
             | Self::GitStopped
             | Self::NotRecorded => FailureClass::Outside,
             Self::Changed => FailureClass::Superseded,
+            Self::Busy => FailureClass::NotNow,
         }
     }
 }

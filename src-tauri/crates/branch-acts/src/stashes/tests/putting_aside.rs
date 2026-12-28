@@ -171,7 +171,7 @@ fn an_atlas_that_dies_while_it_puts_aside() {
 #[test]
 fn an_atlas_that_dies_at_any_step_loses_nothing() {
     let status = |repo: &Planted| repo.git(&["status", "--porcelain", "-uall"]);
-    let mut steps = 0;
+    let (mut steps, mut stayed) = (0, 0);
     for at in 0.. {
         let repo = with_changes("aside-dies");
         let (before, was) = (repo.texts(), status(&repo));
@@ -198,11 +198,22 @@ fn an_atlas_that_dies_at_any_step_loses_nothing() {
             assert_eq!(stash, noted, "at {at}: {said}");
         }
 
-        // A later press, by which nothing is aside any more.
-        let _ = repo.one(&noted).listed();
-        let held = fs::read_dir(repo.work.join(ASIDE).join("held"));
-        let is_aside = held.is_ok_and(|mut held| held.next().is_some());
-        assert!(!is_aside, "at {at}: {said}");
+        // A later look, by which nothing is aside any more.
+        let is_clean = |repo: &Planted| status(repo).is_empty();
+        let was_cleared = is_clean(&repo);
+        let told = repo.one(&noted).listed();
+        let is_told = matches!(told, Err(Halted::Refused(BranchRefusal::FoundAside { .. })));
+        assert_eq!(
+            repo.one(&noted).top(),
+            Ok(repo.work.clone()),
+            "at {at}: {said}"
+        );
+        if was_cleared {
+            // Every file is in the stash. Nothing of it moves again without a word.
+            assert_eq!(is_clean(&repo), !is_told, "at {at}: {said}");
+            stayed += usize::from(!is_told);
+            assert_eq!(repo.stashes(), [noted.as_str()], "at {at}: {said}");
+        }
         assert_eq!(
             lost(&before, &repo),
             Vec::<String>::new(),
@@ -217,7 +228,7 @@ fn an_atlas_that_dies_at_any_step_loses_nothing() {
             assert!(!repo.work.join(ASIDE).exists(), "at {at}: {said}");
         }
     }
-    assert!(steps > 20, "{steps}");
+    assert!(steps > 20 && stayed > 3, "{steps}, {stayed}");
 }
 
 /// Measured by hand, with the numbers in the decision record:

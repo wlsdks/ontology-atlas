@@ -6,7 +6,6 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, SystemTime};
 
 use act_door::Turn;
@@ -16,6 +15,7 @@ use git_calls::runner::{
     file_names, run_git, run_git_on_index, run_git_write, run_git_write_on_index,
 };
 use shown_changes::held_files::{HeldFiles, alike, readable};
+use uuid::Uuid;
 
 use super::file_bytes::{FileBytes, Stands};
 use super::set_aside::{Place, private_folder};
@@ -158,7 +158,11 @@ pub(super) fn make(
         id,
         index: "new",
     }));
-    require_one_name_each(top, &held)?;
+    let gone: Vec<&Differs> = on_disk
+        .iter()
+        .filter(|it| !is_file(&it.now) && is_file(&it.committed))
+        .collect();
+    require_one_name_each(top, &held, &gone)?;
     let is_converting_otherwise = held.iter().any(|it| it.name.ends_with(ATTRIBUTES));
     let proved = git.proved(&held, is_converting_otherwise)?;
 
@@ -174,9 +178,6 @@ pub(super) fn make(
             committed: apart.committed(&it.name)?,
         });
     }
-    let gone = on_disk
-        .iter()
-        .filter(|it| !is_file(&it.now) && is_file(&it.committed));
     for it in gone {
         places.push(Place {
             name: it.name.clone(),
@@ -214,11 +215,14 @@ fn as_committed(staged: Vec<Differs>, on_disk: Vec<Differs>) -> Vec<u8> {
 }
 
 /// Refuses for a file that Git holds under one name and lists as new under another, as a Mac does for a
-/// name committed with its syllables apart: it would be taken twice.
-fn require_one_name_each(top: &Path, held: &[Held]) -> Result<(), Halted> {
+/// name committed with its syllables apart: it would be taken twice. And for a new name that differs
+/// from a committed one only as such a disk does not tell, by its case say: one place would be both
+/// cleared and filled.
+fn require_one_name_each(top: &Path, held: &[Held], gone: &[&Differs]) -> Result<(), Halted> {
     let mut alikes: BTreeMap<Vec<u8>, Vec<&[u8]>> = BTreeMap::new();
-    for it in held {
-        alikes.entry(alike(&it.name)).or_default().push(&it.name);
+    let gone = gone.iter().map(|it| &it.name);
+    for name in held.iter().map(|it| &it.name).chain(gone) {
+        alikes.entry(alike(name)).or_default().push(name);
     }
     let files = HeldFiles::of(top);
     let is_one_file = |names: &&Vec<&[u8]>| {
@@ -483,9 +487,8 @@ fn sweep(within: &Path, now: SystemTime) {
 
 impl Apart {
     fn new() -> std::io::Result<Self> {
-        static MADE: AtomicU32 = AtomicU32::new(0);
-        let made = MADE.fetch_add(1, Ordering::Relaxed);
-        let name = format!("{APART}{}-{made}", std::process::id());
+        // Nobody can have made it ready before.
+        let name = format!("{APART}{}", Uuid::new_v4());
         let within = confined_files::real_path(&std::env::temp_dir())?;
         sweep(&within, SystemTime::now());
         let folder = within.join(name);

@@ -21,10 +21,12 @@ use crate::operations::{
 use crate::refusal::{BranchRefusal, Halted, Seen, offered, seen};
 use crate::switching::claims_of;
 use putting_aside::{Notes, PutAside, put_aside};
+use set_aside::Alone;
 
 mod file_bytes;
 mod making;
 pub(crate) mod putting_aside;
+pub(crate) mod recovering;
 pub(crate) mod returning;
 pub(crate) mod set_aside;
 #[cfg(test)]
@@ -271,7 +273,11 @@ impl ToStash {
     ) -> Became<StashMade, BranchActFailure> {
         let Stashable { top, here } = stashable;
         let refused = |why| Became::Done(StashMade::Refused { why });
-        match put_aside(turn, top, here, self.message.as_deref(), notes) {
+        let alone = match Alone::for_press(top) {
+            Ok(alone) => alone,
+            Err(failure) => return Became::NotDone(failure),
+        };
+        match put_aside(turn, &alone, here, self.message.as_deref(), notes) {
             PutAside::Done(stash) => Became::Done(StashMade::Made {
                 stash,
                 left: Vec::new(),

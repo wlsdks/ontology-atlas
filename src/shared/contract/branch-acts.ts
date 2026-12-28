@@ -2,19 +2,23 @@
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p branch-acts --lib generated_types`.
 
 declare module '@/shared/lib/atlas-client/call' {
+  interface Operations {
+    /** Puts back what a stash press that was cut off had set aside, and tells where it is. */
+    set_aside_found: { kind: 'fetch'; input: SetAsideFoundInput; output: FoundAside; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+  }
   interface Acts {
     /** Makes a branch from here or from another commit, and goes to it. */
-    branch_create: { kind: 'act'; input: BranchCreateInput; shown: BranchActOffer; did: BranchSwitched; code: 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    branch_create: { kind: 'act'; input: BranchCreateInput; shown: BranchActOffer; did: BranchSwitched; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Goes to a local branch, or to one of a remote, made here under the same name. */
-    branch_switch: { kind: 'act'; input: BranchSwitchInput; shown: BranchActOffer; did: BranchSwitched; code: 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    branch_switch: { kind: 'act'; input: BranchSwitchInput; shown: BranchActOffer; did: BranchSwitched; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Takes one stash off the list; its commit can be stored again. */
-    stash_drop: { kind: 'act'; input: StashDropInput; shown: BranchActOffer; did: StashDropped; code: 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    stash_drop: { kind: 'act'; input: StashDropInput; shown: BranchActOffer; did: StashDropped; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Puts changed and new files aside in a stash, ignored ones not. */
-    stash_make: { kind: 'act'; input: StashMakeInput; shown: BranchActOffer; did: StashMade; code: 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    stash_make: { kind: 'act'; input: StashMakeInput; shown: BranchActOffer; did: StashMade; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Puts a stash that was taken off the list on it again. */
-    stash_restore: { kind: 'act'; input: StashRestoreInput; shown: BranchActOffer; did: StashRestored; code: 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    stash_restore: { kind: 'act'; input: StashRestoreInput; shown: BranchActOffer; did: StashRestored; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Brings the files of one stash back, and takes it off the list once all of it is there. */
-    stash_return: { kind: 'act'; input: StashReturnInput; shown: BranchActOffer; did: StashReturned; code: 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    stash_return: { kind: 'act'; input: StashReturnInput; shown: BranchActOffer; did: StashReturned; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   }
 }
 
@@ -52,7 +56,7 @@ new: Array<string>,
  * Files Git ignores, or of a repository of their own: no stash holds them, and Git may write
  * over them unasked.
  */
-ignored: Array<string>, } | { "kind": "clash", files: Array<string>, } | { "kind": "name-taken", branch: string, } | { "kind": "name-not-allowed", name: string, } | { "kind": "unfinished", operation: UnfinishedAct, } | { "kind": "unsettled", files: Array<string>, } | { "kind": "filtered", files: Array<string>, } | { "kind": "not-stashable", files: Array<string>, because: NotStashable, } | { "kind": "converted", files: Array<string>, } | { "kind": "being-written", files: Array<string>, } | { "kind": "marked", files: Array<string>, } | { "kind": "unmovable", files: Array<string>, } | { "kind": "left-beside", files: Array<string>, } | { "kind": "staged-here", files: Array<string>, } | { "kind": "not-fetched", files: Array<string>, } | { "kind": "branch-gone", branch: string, } | { "kind": "commit-gone", commit: string, } | { "kind": "stash-gone", stash: string, } | { "kind": "no-commit" } | { "kind": "nothing-to-stash" } | { "kind": "locked", file: string, };
+ignored: Array<string>, } | { "kind": "clash", files: Array<string>, } | { "kind": "name-taken", branch: string, } | { "kind": "name-not-allowed", name: string, } | { "kind": "unfinished", operation: UnfinishedAct, } | { "kind": "unsettled", files: Array<string>, } | { "kind": "filtered", files: Array<string>, } | { "kind": "not-stashable", files: Array<string>, because: NotStashable, } | { "kind": "converted", files: Array<string>, } | { "kind": "being-written", files: Array<string>, } | { "kind": "marked", files: Array<string>, } | { "kind": "unmovable", files: Array<string>, } | { "kind": "found-aside", found: FoundAside, } | { "kind": "staged-here", files: Array<string>, } | { "kind": "not-fetched", files: Array<string>, } | { "kind": "branch-gone", branch: string, } | { "kind": "commit-gone", commit: string, } | { "kind": "stash-gone", stash: string, } | { "kind": "no-commit" } | { "kind": "nothing-to-stash" } | { "kind": "locked", file: string, };
 
 export type BranchStart = { "kind": "here", } | { "kind": "at",
 /**
@@ -96,6 +100,30 @@ here: Here | null, } | { "kind": "refused", why: BranchRefusal, };
 export type ChangesGo = "bring" | "stash";
 
 /**
+ * What a press that was cut off had set aside, and where it is now. All files are named from the top
+ * of the repository.
+ */
+export type FoundAside = {
+/**
+ * These are as the person had them again; one that had been deleted is gone again.
+ */
+back: Array<string>,
+/**
+ * Something else had their places: they lie in the folder under these names.
+ */
+beside: Array<string>,
+/**
+ * Not put back, since another branch or commit is checked out or the disk refused: all that lie in
+ * Atlas's folder under these names, also from an earlier time.
+ */
+kept: Array<string>,
+/**
+ * Stashes on the list that hold changes of such a press. Where nothing is back or kept, only they
+ * do.
+ */
+stashes: Array<string>, };
+
+/**
  * What is checked out.
  */
 export type Here = {
@@ -127,6 +155,8 @@ export type NotStashable = "hidden-edit" | "only-announced" | "in-place-of-commi
  * What kept a switch from happening once the stash was made.
  */
 export type NotSwitched = { "kind": "locked", file: string, } | { "kind": "in-way", files: Array<string>, } | { "kind": "being-written", files: Array<string>, } | { "kind": "unwritable", files: Array<string>, } | { "kind": "disk-full" } | { "kind": "moved" } | { "kind": "not-known" };
+
+export type SetAsideFoundInput = { vaultPath: AskedVault, };
 
 export type StashDropInput = { vaultPath: AskedVault,
 /**

@@ -11,8 +11,8 @@ use git_calls::runner::{run_git_write, run_git_write_with_input};
 use shown_changes::held_files::readable;
 
 use super::making::{Made, make, staged_now};
-use super::set_aside::{SetAside, Trouble};
-use super::{TakenOff, drop_exactly, is_stored_as};
+use super::set_aside::{Alone, SetAside, Trouble};
+use super::{TakenOff, drop_exactly, is_stored_as, listed};
 use crate::act_failure::BranchActFailure;
 use crate::git_answers::require_unlocked;
 use crate::here::{Here, Uncommitted};
@@ -42,18 +42,22 @@ pub(crate) enum PutAside {
 /// this, nothing is begun: a page waits two minutes for the whole press.
 const LONGEST_PROOF: Duration = Duration::from_mins(1);
 
+/// How often a stash is made again that is on the list already.
+const MAKES: usize = 5;
+
 /// Tells the act log of the stash before it is on any list, and answers whether the line is there.
 pub(crate) type Notes<'a> = &'a dyn Fn(&str) -> bool;
 
 /// Puts the changed and new files of `here` aside.
 pub(crate) fn put_aside(
     turn: &Turn,
-    top: &Path,
+    alone: &Alone,
     here: &Here,
     message: Option<&str>,
     notes: Notes<'_>,
 ) -> PutAside {
-    match prepared(turn, top, here, message, notes) {
+    let top = alone.top();
+    match prepared(turn, alone, here, message, notes) {
         Ok(None) => PutAside::Nothing,
         Ok(Some((made, aside))) => clear(turn, top, here, &made, aside),
         Err(halted) => PutAside::Halted(halted),
@@ -63,22 +67,23 @@ pub(crate) fn put_aside(
 /// The stash on the list, and the folder ready to be cleared.
 fn prepared(
     turn: &Turn,
-    top: &Path,
+    alone: &Alone,
     here: &Here,
     message: Option<&str>,
     notes: Notes<'_>,
 ) -> Result<Option<(Made, SetAside)>, Halted> {
+    let top = alone.top();
     if !Uncommitted::read(top)?.is_any() {
         return Ok(None);
     }
     require_unlocked(top)?;
     let begun = Instant::now();
-    let mut made = make(turn, top, here, message)?;
+    let mut made = made_anew(turn, top, here, message)?;
     if begun.elapsed() > LONGEST_PROOF {
         return Err(BranchActFailure::Late.into());
     }
     let places = std::mem::take(&mut made.places);
-    let aside = SetAside::begin(top, places).map_err(|error| {
+    let aside = SetAside::begin(alone, here, &made.hash, places).map_err(|error| {
         log::warn!("no folder for set-aside files: {}", error.kind());
         BranchActFailure::GitStopped
     })?;
@@ -93,6 +98,20 @@ fn prepared(
     Err(why.into())
 }
 
+/// A stash that is not on the list yet. Two of the same changes in one second are one commit to Git, and
+/// only what this press made itself may it take off the list again.
+fn made_anew(turn: &Turn, top: &Path, here: &Here, message: Option<&str>) -> Result<Made, Halted> {
+    for _ in 0..MAKES {
+        let made = make(turn, top, here, message)?;
+        if !listed(top)?.contains(&made.hash) {
+            return Ok(made);
+        }
+        // Git counts in seconds.
+        std::thread::sleep(Duration::from_secs(1));
+    }
+    Err(BranchActFailure::Changed.into())
+}
+
 fn clear(turn: &Turn, top: &Path, here: &Here, made: &Made, mut aside: SetAside) -> PutAside {
     let stash = made.hash.clone();
     let is_here = Here::read(top).as_ref() == Ok(here);
@@ -105,7 +124,12 @@ fn clear(turn: &Turn, top: &Path, here: &Here, made: &Made, mut aside: SetAside)
         Ok(()) if !between_steps(top) => BranchActFailure::GitStopped.into(),
         Ok(()) => match unstaged(turn, top, made) {
             Changed::Done => {
-                aside.delete();
+                if let Err(aside) = aside.delete() {
+                    // What was staged is staged no more, so the stash stays.
+                    aside.put_back();
+                    let why = BranchActFailure::GitStopped.into();
+                    return kept(top, stash, why);
+                }
                 between_steps(top);
                 // The committed files are new to Git, and each look would read them.
                 let _ = run_git_write(turn, top, &["update-index", "-q", "--refresh"]);
@@ -141,6 +165,10 @@ fn clear(turn: &Turn, top: &Path, here: &Here, made: &Made, mut aside: SetAside)
     if aside.put_back() && drop_exactly(turn, top, &stash) == TakenOff::Dropped {
         return PutAside::Halted(why);
     }
+    kept(top, stash, why)
+}
+
+fn kept(top: &Path, stash: String, why: Halted) -> PutAside {
     match left(top) {
         Ok(left) => PutAside::Kept { stash, left, why },
         Err(_) => PutAside::Unclear(stash),

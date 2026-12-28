@@ -10,6 +10,7 @@ use git_calls::runner::{file_names, run_git, run_git_with_input};
 use git_review::arriving::{ArrivesBy, Arriving, staged, standing_at};
 use shown_changes::held_files::readable;
 
+use super::set_aside::Alone;
 use super::{OneStash, Stash, TakenOff, drop_exactly, listed, why_not};
 use crate::BranchActs;
 use crate::act_failure::BranchActFailure;
@@ -52,7 +53,10 @@ pub(crate) struct Returnable {
 
 impl OneStash {
     pub(crate) fn returnable(&self) -> Result<Returnable, Halted> {
-        let top = self.top()?;
+        self.returnable_at(self.top()?)
+    }
+
+    fn returnable_at(&self, top: PathBuf) -> Result<Returnable, Halted> {
         let here = Here::read(&top)?;
         require_nothing_unfinished(&top)?;
         let is_listed = listed(&top)?.contains(&self.hash);
@@ -223,6 +227,10 @@ impl OneStash {
         turn: &Turn,
         returnable: &Returnable,
     ) -> Became<StashReturned, BranchActFailure> {
+        let _alone = match Alone::for_press(&returnable.top) {
+            Ok(alone) => alone,
+            Err(failure) => return Became::NotDone(failure),
+        };
         if let Some(returned) = bring_back(turn, self, returnable) {
             return Became::Done(returned);
         }
@@ -240,7 +248,8 @@ impl OneStash {
 
     /// Whether everything is as the look found it, so that Git has changed nothing.
     fn is_untouched(&self, returnable: &Returnable) -> bool {
-        self.returnable().is_ok_and(|now| now == *returnable)
+        self.returnable_at(returnable.top.clone())
+            .is_ok_and(|now| now == *returnable)
     }
 }
 

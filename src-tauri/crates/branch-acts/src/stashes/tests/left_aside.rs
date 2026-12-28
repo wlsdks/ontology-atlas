@@ -1,44 +1,145 @@
-//! What a press left set aside comes back, also beside what was written since. A list that somebody sent
+//! What a press left set aside comes back, also beside what was written since, and is told. A list that somebody sent
 //! along with a repository reaches nothing outside its folder.
 
+use super::recovering::FoundAside;
 use super::*;
 
 const ASIDE: &str = ".atlas-set-aside";
 
-/// As a press leaves it that ends between two files.
-fn plant_list(repo: &Planted, lines: &[(&str, &str)], held: &[(usize, &str)]) {
-    let mut list = b"1\0".to_vec();
-    for (name, next) in lines {
-        list.extend(format!("{name}\0{next}\0").bytes());
-    }
-    for kind in ["held", "next"] {
-        fs::create_dir_all(repo.work.join(ASIDE).join(kind)).unwrap();
-    }
-    fs::write(repo.work.join(ASIDE).join("list"), list).unwrap();
-    for (at, text) in held {
-        repo.write(&format!("{ASIDE}/held/{at}"), text);
-    }
+fn mark(text: &str) -> String {
+    format!("f{}", confined_files::sha256_hex(text.as_bytes()))
 }
 
-#[test]
-fn a_file_whose_place_was_taken_since_stands_beside_and_is_named_once() {
-    let repo = Planted::new("aside-beside", &[("a.md", "a\n")]);
-    plant_list(
-        &repo,
-        &[("문서/새 것.md", ""), ("b.md", "")],
-        &[(0, "mine\n"), (1, "b\n")],
-    );
-    repo.write("문서/새 것.md", "newer\n");
+/// As a press leaves it that ends between two files: `held` are the files it had moved by then, each a
+/// name and its text.
+fn plant_press(repo: &Planted, stash: &str, held: &[(&str, &str)]) {
+    let here = repo.here();
+    let (branch, head) = (here.branch.unwrap(), here.head.unwrap());
+    let mut list = format!("2\0{branch}\0{head}\0{stash}\0");
+    let made = repo.work.join(ASIDE).join("1");
+    for kind in ["held", "next"] {
+        fs::create_dir_all(made.join(kind)).unwrap();
+    }
+    for (at, (name, text)) in held.iter().enumerate() {
+        list.push_str(&format!("{name}\0{}\0\0", mark(text)));
+        fs::write(made.join("held").join(at.to_string()), text).unwrap();
+    }
+    fs::write(made.join("list"), list).unwrap();
+    fs::write(repo.work.join(ASIDE).join(".gitignore"), "*\n").unwrap();
+}
+
+fn found(repo: &Planted) -> FoundAside {
     let Became::Done(StashMade::Refused { why }) = repo.stash_as(None) else {
         panic!("it was not refused");
     };
-    let files = names(&["문서/새 것.md.atlas-kept"]);
-    assert_eq!(why, BranchRefusal::LeftBeside { files });
+    let BranchRefusal::FoundAside { found } = why else {
+        panic!("{why:?}");
+    };
+    found
+}
+
+#[test]
+fn what_a_press_left_goes_back_or_beside_and_is_told_once() {
+    let repo = Planted::new("aside-beside", &[("a.md", "a\n")]);
+    plant_press(
+        &repo,
+        "",
+        &[
+            ("문서/새 것.md", "mine\n"),
+            ("b.md", "b\n"),
+            ("c.md", "same\n"),
+        ],
+    );
+    repo.write("문서/새 것.md", "newer\n");
+    repo.write("c.md", "same\n");
+    let as_told = FoundAside {
+        back: names(&["b.md"]),
+        beside: names(&["문서/새 것.md.atlas-kept"]),
+        ..FoundAside::default()
+    };
+    assert_eq!(found(&repo), as_told);
     assert_eq!(repo.text("문서/새 것.md"), "newer\n");
     assert_eq!(repo.text("문서/새 것.md.atlas-kept"), "mine\n");
     assert_eq!(repo.text("b.md"), "b\n");
     assert!(!repo.work.join(ASIDE).exists());
     repo.stash();
+}
+
+/// Where the ending does not fit behind a name, the folder of the file still says where it was.
+#[test]
+fn a_name_that_leaves_no_room_for_an_ending_still_gets_a_place() {
+    let long = "n".repeat(250);
+    let repo = Planted::new("aside-long-name", &[("a.md", "a\n")]);
+    plant_press(&repo, "", &[(&format!("문서/{long}"), "mine\n")]);
+    repo.write(&format!("문서/{long}"), "newer\n");
+    assert_eq!(found(&repo).beside, names(&["문서/atlas-kept"]));
+    assert_eq!(repo.text("문서/atlas-kept"), "mine\n");
+}
+
+#[test]
+fn on_another_branch_nothing_goes_into_the_folder() {
+    let repo = Planted::new("aside-moved", &[("a.md", "a\n")]);
+    plant_press(&repo, "", &[("문서/새 것.md", "mine\n")]);
+    repo.git(&["switch", "-q", "-c", "다른-가지"]);
+    let kept = names(&[".atlas-set-aside/1/kept/문서/새 것.md"]);
+    let as_told = FoundAside {
+        kept: kept.clone(),
+        ..FoundAside::default()
+    };
+    assert_eq!(found(&repo), as_told);
+    assert_eq!(repo.text(&kept[0]), "mine\n");
+    assert!(!repo.work.join("문서").exists());
+    assert_eq!(repo.git(&["status", "--porcelain"]), "");
+    // It stays there, and in nobody's way.
+    repo.write("a.md", "edited\n");
+    repo.stash();
+    assert_eq!(repo.text(&kept[0]), "mine\n");
+}
+
+#[test]
+fn on_another_branch_a_stash_that_holds_all_of_it_is_named_and_no_copy_stays() {
+    let repo = Planted::new("aside-moved-stash", &[("a.md", "a\n")]);
+    repo.write("a.md", "mine\n");
+    let stash = repo.stash();
+    plant_press(&repo, &stash, &[("a.md.new", "mine\n")]);
+    repo.commit(&[]);
+    let as_told = FoundAside {
+        stashes: vec![stash.clone()],
+        ..FoundAside::default()
+    };
+    assert_eq!(found(&repo), as_told);
+    assert!(!repo.work.join(ASIDE).exists());
+    assert_eq!(repo.stashes(), [stash]);
+}
+
+/// The Finder leaves files of its own in every folder it shows.
+#[test]
+fn a_file_of_another_program_in_atlas_folder_stops_nothing() {
+    let repo = Planted::new("aside-stray", &[("a.md", "a\n")]);
+    plant_press(&repo, "", &[("b.md", "b\n")]);
+    for stray in ["", "1/", "1/held/", "1/next/"] {
+        repo.write(&format!("{ASIDE}/{stray}.DS_Store"), "finder");
+    }
+    assert_eq!(found(&repo).back, names(&["b.md"]));
+    for _ in 0..2 {
+        repo.write("b.md", "again\n");
+        repo.stash();
+        assert_eq!(repo.git(&["status", "--porcelain"]), "");
+    }
+}
+
+/// Another press holds the lock, as one of a second Atlas does.
+#[test]
+fn a_look_waits_for_a_press_at_work_and_then_touches_nothing() {
+    let repo = Planted::new("aside-busy", &[("a.md", "a\n")]);
+    plant_press(&repo, "", &[("b.md", "b\n")]);
+    let before = repo.everything();
+    let alone = set_aside::Alone::enter(&repo.work).unwrap();
+    let went = repo.stash_as(None);
+    assert_eq!(went, Became::NotDone(BranchActFailure::Busy));
+    assert_eq!(repo.everything(), before);
+    drop(alone);
+    assert_eq!(found(&repo).back, names(&["b.md"]));
 }
 
 #[cfg(unix)]
@@ -58,8 +159,8 @@ fn a_list_that_came_with_a_repository_reaches_nothing_outside_or_in_gits_folder(
         ".GIT/config",
         "a/../../x",
     ] {
-        plant_list(&repo, &[(name, "")], &[(0, "sent\n")]);
-        let _ = repo.stash_as(None);
+        plant_press(&repo, "", &[(name, "sent\n")]);
+        let _ = repo.one("").top();
         assert_eq!(fs::read_dir(&outside).unwrap().count(), 0, "{name}");
         assert!(!repo.dir.join("x").exists(), "{name}");
         assert!(!repo.work.join(".git/hooks/x").exists(), "{name}");
@@ -68,24 +169,24 @@ fn a_list_that_came_with_a_repository_reaches_nothing_outside_or_in_gits_folder(
     }
 }
 
-/// The folder, or a part of it, is a link to somewhere else.
+/// The folder, or a part of it, or the lock is a link to somewhere else.
 #[cfg(unix)]
 #[test]
 fn a_link_for_atlas_own_folder_is_not_followed() {
     use std::os::unix::fs::symlink;
-    for linked in ["", "held", "next"] {
+    for linked in ["", "1", "1/held", "1/next"] {
         let repo = Planted::new("aside-link", &[("a.md", "a\n")]);
         let outside = repo.dir.join("outside");
         fs::create_dir_all(&outside).unwrap();
-        for name in ["0", "list", ".gitignore"] {
+        for name in ["0", "1", "list", ".gitignore"] {
             fs::write(outside.join(name), "theirs\n").unwrap();
         }
-        plant_list(&repo, &[("new.md", "")], &[]);
+        plant_press(&repo, "", &[("new.md", "")]);
+        fs::remove_file(repo.work.join(ASIDE).join("1/held/0")).unwrap();
         let folder = repo.work.join(ASIDE);
-        let place = if linked.is_empty() {
-            folder
-        } else {
-            folder.join(linked)
+        let place = match linked {
+            "" => folder,
+            part => folder.join(part),
         };
         fs::remove_dir_all(&place).unwrap();
         symlink(&outside, &place).unwrap();
@@ -93,12 +194,19 @@ fn a_link_for_atlas_own_folder_is_not_followed() {
         let _ = repo.stash_as(None);
         let is_whole = |name: &str| fs::read_to_string(outside.join(name)).unwrap() == "theirs\n";
         assert!(
-            ["0", "list", ".gitignore"].into_iter().all(is_whole),
+            ["0", "1", "list", ".gitignore"].into_iter().all(is_whole),
             "{linked:?}"
         );
         assert!(repo.texts().contains(&b"edited\n"[..]), "{linked:?}");
         assert!(!repo.work.join("new.md").exists(), "{linked:?}");
     }
+    let repo = Planted::new("aside-lock-link", &[("a.md", "a\n")]);
+    let outside = repo.dir.join("outside");
+    symlink(&outside, repo.work.join(".git/atlas-set-aside.lock")).unwrap();
+    repo.write("a.md", "edited\n");
+    let went = repo.stash_as(None);
+    assert_eq!(went, Became::NotDone(BranchActFailure::GitStopped));
+    assert!(!outside.exists());
 }
 
 #[cfg(unix)]
