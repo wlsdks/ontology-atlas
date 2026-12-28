@@ -1,7 +1,7 @@
 import { mix } from '../../../../lib/scene/easing';
 import type { SceneText } from '../../../../lib/scene/scene';
-import { element } from '../element';
-import { lineIcon, say } from './drawing';
+import { element, say } from '../element';
+import { lineIcon } from '../line-icon';
 import { AGENT, BRANCH } from './example';
 import type { Moment } from './timeline';
 import styles from './window.module.css';

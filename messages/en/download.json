@@ -1,72 +1,14 @@
 {
-  "back": "Back to the map",
-  "eyebrow": "Open source · MIT",
   "downloadSectionLabel": "Download",
-  "primaryCtaPublished": "Download for Apple Silicon",
-  "windowsDownloadCta": "Download Windows x64 beta",
-  "trustLine": "Free and open source (MIT), no sign-up. Apple checked the Mac app for malware.",
-  "trustLineWindows": "Free and open source (MIT), no sign-up. Tasks are new on Windows. This beta is unsigned, so SmartScreen may warn.",
-  "trustLineHandheld": "Free and open source (MIT), no sign-up.",
-  "trustLineLinux": "Free and open source (MIT), no sign-up. Checksummed and signed with the update key, not notarized.",
-  "heroWindowsCta": "Windows x64 beta",
-  "githubCta": "View the source on GitHub",
-  "windowsUnsignedShort": "unsigned",
-  "hero": {
-    "category": "A desktop app for work you hand to AI agents",
-    "titleLine1": "“Done,” says your agent.",
-    "titleLine2": "“Here’s what I left out.”",
-    "example": "An example we wrote, about a small online store.",
-    "lead": "Type a task and Atlas starts your own Claude Code in its own branch and folder. When it stops, the report Atlas asked for comes first, then the files it changed.",
-    "saidAlt": "The person asked: Orders over $50 still pay for shipping. Fix it. Claude Code changed 3 files, ran 2 commands, read 3 files, and ended with: Fixed. All 214 tests pass.",
-    "leftOutAlt": "Claude Code’s report, finished 4 minutes ago. Left out: the order history page still shows $3 for shipping on orders that ship free. Not checked: the real payment page, and orders paid before today."
-  },
-  "tasks": {
-    "label": "Four tasks in Atlas",
-    "ship": "Fix free shipping",
-    "refund": "Fix the refund mail",
-    "search": "Search orders by phone",
-    "stock": "Warn when stock runs low"
-  },
-  "answer": {
-    "waits": "One of four tasks is waiting for your answer.",
-    "allowed": "It is running. No agent waits for you.",
-    "denied": "It did not run. No agent waits for you.",
-    "allow": "Allow once",
-    "deny": "Deny",
-    "again": "Ask me again",
-    "tryIt": "Try it: Allow once and Deny work here.",
-    "waitsAlt": "It wants to run a command that sends one refund mail to the test mailbox. Allow once, Deny, or a field for what it should do instead.",
-    "allowedAlt": "The command is running.",
-    "refusedAlt": "Denied. The agent says it won’t send the mail and checks the change with the tests instead.",
-    "deniedAlt": "The tests are running."
-  },
-  "samePart": {
-    "title": "Two changed the same part.",
-    "body": "The map says which files belong to which part. It is Markdown in your repository: your own Claude Code or Codex writes it, you review and commit it. No map yet? Tasks work without one.",
-    "alt": "The changed files of the phone search stand under Orders and Payments. A line says another task also changed Payments: Fix free shipping.",
-    "mapAlt": "The same store’s Atlas map with Payments selected: its feature Refund Processing, and Orders, which uses it."
-  },
-  "quiet": {
-    "title": "The stock warning needs nothing from you.",
-    "body": "It is your own Claude Code with your own settings. On a Mac you can close the window: the menu bar says when an agent waits, and a command can be answered there.",
-    "alt": "The person asked: Tell the person in charge when stock drops below 5. The agent answers: First I’ll look at where the stock count goes down.",
-    "runsAlt": "It is running rg -n stock src."
-  },
-  "teach": {
-    "title": "Teach it the work of a customer’s organization.",
-    "body": "Describe a job in one sentence. The agent tries it on made-up cases and asks you what it does not know. Each answer is kept as a rule in a Markdown file, with who decided it.",
-    "alt": "Teach the AI: the agent asks how much regular customers get off, with a field for the answer and for who decided."
-  },
   "factUnpublished": "not published yet",
   "tabs": {
     "overview": "Overview",
     "download": "Download",
     "label": "Site pages"
   },
-  "heroLinuxCta": "Linux x64",
   "files": {
     "title": "Download Ontology Atlas",
-    "lead": "Atlas is a desktop app. Write a task and it starts Claude Code on a new branch. What the agent says it left out or did not check comes first.",
+    "lead": "Atlas is a desktop app. Write a task and it starts Claude Code in a new worktree.\nWhat the agent says it left out or did not check comes first.",
     "release": "{tag}, {date}",
     "changesLink": "What changed",
     "mac": {
@@ -84,8 +26,8 @@
       "choose": "Choose a Linux file"
     },
     "handheld": "Atlas is a desktop app, so it does not run on this device. Download it on your computer.",
-    "linuxArm": "There is no Arm Linux build yet. The files below run only on Apple Silicon Macs and x64 computers.",
-    "unknown": "We could not tell which computer this is. The files below run on Apple Silicon Macs and on x64 Windows and Linux.",
+    "linuxArm": "There is no Arm Linux build yet. Atlas runs on Apple Silicon Macs and on x64 Windows and Linux.",
+    "unknown": "We could not tell which computer this is. Atlas runs on Apple Silicon Macs and on x64 Windows and Linux.",
     "missing": "No {platform} file in this version",
     "missingEarlier": "Earlier files are in <releases>GitHub Releases</releases>.",
     "next": {
@@ -108,7 +50,7 @@
       },
       "task": {
         "title": "In Work, write a task and press Start",
-        "text": "Atlas starts Claude Code in a new branch and folder, and asks it to report what it left out. If Claude Code asks whether you trust the folder, choose Yes."
+        "text": "Atlas makes a new worktree and branch, starts Claude Code there, and asks it to report what it left out. If Claude Code asks whether you trust the folder, choose Yes."
       }
     },
     "differs": {
@@ -153,38 +95,9 @@
       "another": "Another scene",
       "shown": {
         "title": "Hand it over in one line. Check what was left out first.",
-        "lead": "The agent works on a new branch in a new folder, so your files stay as they are. When it finishes, the report it wrote comes first."
+        "lead": "The agent works in a new worktree, so the files in your folder stay as they are. When it finishes, the report it wrote comes first."
       }
     }
-  },
-  "leaves": {
-    "title": "What leaves your computer?",
-    "columns": {
-      "what": "What",
-      "where": "Where it goes"
-    },
-    "rows": {
-      "map": {
-        "what": "Your map",
-        "where": "Atlas does not upload it. It is saved as Markdown files in your repository."
-      },
-      "agent": {
-        "what": "What your agent reads",
-        "where": "It goes to the agent's own provider, as it does whenever you code with it. Atlas has no server that receives your code."
-      },
-      "update": {
-        "what": "Update check",
-        "where": "Atlas asks ontologyatlas.com automatically whether a newer version exists. You can turn this off in Settings."
-      },
-      "pressed": {
-        "what": "Downloads, AI model calls, Git push",
-        "where": "Only when you press them. An agent you start can also push where its own settings allow it."
-      }
-    },
-    "more": "<guide>Data, privacy and safety</guide> lists every path and what it sends."
-  },
-  "closing": {
-    "title": "Give it one task."
   },
   "openings": {
     "map": {
@@ -248,8 +161,8 @@
       "leftWhy": "The order history page is not fixed. Orders that shipped free still show a $3 fee:",
       "decided": "Decided",
       "decidedWhat": "Kept the $50 limit and changed only the total it checks",
-      "safe": "Works in a new folder. Your current files stay as they are.",
-      "ask": "Ask it to report what it left out and did not check",
+      "safe": "It works in a new worktree. The files in your current folder stay as they are.",
+      "ask": "Have it report what it left out or did not check",
       "map": "Map",
       "harness": "Harness",
       "wiki": "Wiki",
@@ -257,7 +170,7 @@
       "work": "Work",
       "review": "Review",
       "agents": "Agent setup",
-      "newJob": "New task",
+      "newJob": "New worktree",
       "read": "Read 3 files",
       "changedFiles": "Changed {count, plural, one {# file} other {# files}}",
       "edited": "Changed",

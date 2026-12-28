@@ -8,16 +8,10 @@ import { shopTalk, step, stepBody } from "../../../../tests/e2e/work-talk-fixtur
 
 import type { CaptureLocale, CaptureWords } from "./words";
 
-/** How far the answer to the waiting task has come. */
-export type Answer = "waits" | "allowed" | "denied";
-export const TASKS = ["ship", "refund", "search", "stock"] as const;
-/** The tasks a section of the Overview below its first screen is about, so the ones the list shows open. */
-export const OPEN_TASKS = ["refund", "search", "stock"] as const;
-export type ShopTask = (typeof TASKS)[number];
+type ShopTask = "ship" | "refund" | "search" | "stock";
 
 export const SHOP_ROOT = "/Users/dana/dev/shop";
 const MAIL_COMMAND = "node scripts/send-mail.mjs refund --to test@shop.example";
-const MAIL_TESTS = "pnpm vitest run src/mail";
 const SEARCH_TESTS = "pnpm vitest run src/orders";
 const STOCK_SEARCH = "rg -n stock src";
 const COMMIT = "a".repeat(40);
@@ -32,14 +26,14 @@ export interface ShopWork {
 type TalkLine = TalkView["lines"][number];
 
 /** Four tasks in a small online store: one finished with a report, one that waits for an answer, two that run. */
-export function shopWork(locale: CaptureLocale, words: CaptureWords["shop"], answer: Answer, now: number): ShopWork {
+export function shopWork(locale: CaptureLocale, words: CaptureWords["shop"], now: number): ShopWork {
   const ago = (seconds: number) => new Date(now - seconds * 1000).toISOString();
   const runs = (command: string, startedAgoS: number) => [{ words: command.split(" "), startedAgoS, endedAgoS: null }];
   const samples: SampleSession[] = [
     inAtlas({ branch: "fix/free-shipping", pid: 501, name: words.ship, state: "replied", steps: [{ words: ["pnpm", "test"], startedAgoS: 300, endedAgoS: 200 }] }),
     inAtlas({
-      branch: "feat/refund-order-number", pid: 502, name: words.refund, state: answer === "waits" ? "waitingApproval" : "working",
-      steps: answer === "denied" ? runs(MAIL_TESTS, 3) : runs(MAIL_COMMAND, answer === "waits" ? 100 : 3),
+      branch: "feat/refund-order-number", pid: 502, name: words.refund, state: "waitingApproval",
+      steps: runs(MAIL_COMMAND, 100),
     }),
     inAtlas({ branch: "feat/order-search", pid: 503, name: words.search, state: "working", steps: runs(SEARCH_TESTS, 38) }),
     inAtlas({ branch: "feat/low-stock", pid: 504, name: words.stock, state: "working", steps: runs(STOCK_SEARCH, 6) }),
@@ -53,11 +47,11 @@ export function shopWork(locale: CaptureLocale, words: CaptureWords["shop"], ans
   };
   const standings: AgentStanding[] = tasks.map((task, index) => ({
     task: task.id, terminal: `terminal-${501 + index}`, hears: "yes",
-    stands: task.id === ship ? "answered" : task.id === refund && answer === "waits" ? "asks" : "works",
+    stands: task.id === ship ? "answered" : task.id === refund ? "asks" : "works",
     turnEndedAt: task.id === ship ? ago(FINISHED_AGO_S) : null,
   }));
-  const talks = talksOf(locale, words, answer, now);
-  const refundTalk: TalkView = answer !== "waits" ? talks.refund : {
+  const talks = talksOf(locale, words, now);
+  const refundTalk: TalkView = {
     ...talks.refund,
     asks: [{ id: ask.id, askedAt: ask.askedAt, answerable: "here", step: null, helper: null, elsewhere: null, tool: "Bash", isAtlas: false, what: ask.what, offers: [] }],
   };
@@ -66,7 +60,7 @@ export function shopWork(locale: CaptureLocale, words: CaptureWords["shop"], ans
     activity: world.activity,
     options: {
       system: "macos", root: SHOP_ROOT, sessions: world.sessions, tasks, standings,
-      asks: answer === "waits" ? [ask] : [],
+      asks: [ask],
       ends: [endOf(ship, words, now)],
       changes: changesOfShop(ship, search, words),
       files: SHOP_TEXTS,
@@ -131,7 +125,7 @@ function changesOfShop(ship: string, search: string, words: CaptureWords["shop"]
   };
 }
 
-function talksOf(locale: CaptureLocale, words: CaptureWords["shop"], answer: Answer, now: number): Record<ShopTask, TalkView> {
+function talksOf(locale: CaptureLocale, words: CaptureWords["shop"], now: number): Record<ShopTask, TalkView> {
   const base = shopTalk(locale, now);
   const ago = (seconds: number) => new Date(now - seconds * 1000).toISOString();
   const line = (id: string, body: TalkLine["body"], agoS: number): TalkLine => ({ id, turn: "one", saidAt: ago(agoS), body });
@@ -149,17 +143,10 @@ function talksOf(locale: CaptureLocale, words: CaptureWords["shop"], answer: Ans
     asked(words.refundAsked, 400), said("w1", words.refundBegins, 380), did("s1", "Read", "read", "src/mail/refund.mjs", 370), did("s2", "Read", "read", "src/orders/order.mjs", 360),
     did("s3", "Edit", "change", "src/mail/refund.mjs", 340, { added: 1, removed: 1 }),
   ];
-  const answered = (given: { kind: "allowed" } | { kind: "refused"; reason: string }) =>
-    line("a1", { kind: "answer", step: null, helper: null, asked: { kind: "leave", step: step("Bash", "run", MAIL_COMMAND) }, answer: given }, 5);
-  const after: Record<Answer, TalkLine[]> = {
-    waits: [],
-    allowed: [answered({ kind: "allowed" }), running(MAIL_COMMAND)],
-    denied: [answered({ kind: "refused", reason: "" }), said("w2", words.refundRefused, 4), running(MAIL_TESTS)],
-  };
 
   return {
     ship: finishedShip(base, words, ago(FINISHED_AGO_S)),
-    refund: open([...refundLines, ...after[answer]], answer === "waits" ? "asks" : "works", 400, { files: 1, added: 1, removed: 1 }),
+    refund: open(refundLines, "asks", 400, { files: 1, added: 1, removed: 1 }),
     search: open([
       asked(words.searchAsked, 700), said("w1", words.searchBegins, 690), did("s1", "Read", "read", "src/orders/list.mjs", 680),
       did("s2", "Edit", "change", "src/orders/list.mjs", 600, { added: 2, removed: 1 }), did("s3", "Edit", "change", "src/total.mjs", 500, { added: 1, removed: 1 }), running(SEARCH_TESTS),

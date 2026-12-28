@@ -21,7 +21,6 @@ export const TYPE_RAMP_STEPS = [
   'display',
   'hero',
   'hero-lg',
-  'hero-xl',
   'site-claim',
   'site-heading',
 ] as const;
@@ -42,7 +41,6 @@ export const LEADING_RAMP_STEPS = [
   'display',
   'hero',
   'hero-lg',
-  'hero-xl',
   'site-claim',
   'site-heading',
   'display-tight',

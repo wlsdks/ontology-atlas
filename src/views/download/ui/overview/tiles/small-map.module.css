@@ -1,0 +1,37 @@
+.twig {
+  stroke: #4b4d56;
+}
+
+.piece {
+  fill: #6d707a;
+}
+
+.ring {
+  fill: var(--color-map-ground);
+  stroke: #8b8e98;
+  stroke-width: 1.3;
+}
+
+.core {
+  fill: #7b7e88;
+}
+
+.ring.middle {
+  stroke: #a9acb5;
+  stroke-width: 1.5;
+}
+
+.core.middle {
+  fill: #82858e;
+}
+
+.halo {
+  fill: none;
+  stroke: var(--color-status-warning);
+  stroke-width: 1.6;
+  transform-origin: 63px 63px;
+}
+
+.waiting {
+  fill: var(--color-status-warning);
+}

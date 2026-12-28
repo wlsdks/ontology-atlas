@@ -3,7 +3,7 @@ import { cn } from '@/shared/lib/cn';
 import { Link } from '@/shared/ui/routing/link';
 import { GatewayNav } from '@/widgets/gateway-chrome';
 import { filesFor, publishedDayUtc, RELEASE_FILES, type ReleaseFiles } from '../../lib/release/release-files';
-import { useVisitorDesktopPlatform, visitorCardPlatform } from '../../lib/release/visitor-platform';
+import { noFileReason, useVisitorDesktopPlatform, visitorCardPlatform } from '../../lib/release/visitor-platform';
 import { OpeningSection } from '../opening/OpeningSection';
 import { WindowSection } from '../opening/WindowSection';
 import { SiteFooter } from '../SiteFooter';
@@ -35,7 +35,7 @@ export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { re
   const t = useTranslations('download.files');
   const visitor = useVisitorDesktopPlatform();
   const thisComputer = visitorCardPlatform(visitor);
-  const noFile = visitor === 'handheld' ? 'handheld' : visitor === 'linux-arm' ? 'linuxArm' : visitor === 'unknown' ? 'unknown' : null;
+  const noFile = noFileReason(visitor);
   /** Whose first step is told: the visitor's system, or the Mac's when this release has no file for them. */
   const stepsFor = thisComputer && filesFor(release, thisComputer).length > 0 ? thisComputer : 'mac';
 
@@ -44,7 +44,7 @@ export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { re
       <GatewayNav overPicture />
       <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col">
         <OpeningSection>
-          <p className="mx-auto mt-3.5 max-w-[37.5rem] break-keep text-title leading-[1.625rem] text-[color:var(--color-text-secondary)] [text-wrap:balance]">{t('lead')}</p>
+          <p className="mx-auto mt-3.5 max-w-[40rem] whitespace-pre-line break-keep text-title leading-[1.625rem] text-[color:var(--color-text-secondary)] [text-wrap:balance]">{t('lead')}</p>
           <HeroDownload release={release} thisComputer={thisComputer} noFile={noFile} />
         </OpeningSection>
         <WindowSection />

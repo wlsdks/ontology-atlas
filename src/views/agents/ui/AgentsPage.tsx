@@ -15,6 +15,7 @@ import { withoutRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { useTabKeptOnMenuPress } from '@/shared/ui/routing/use-tab-kept-on-menu-press';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { queueAgentChatIntent, requestAgentChat } from '@/shared/lib/agent-chat/agent-chat-intent';
+import { CLAUDE_RUNTIME } from '@/shared/lib/agent-chat/agent-runtimes';
 import { controlClass } from '@/shared/ui/control-class';
 import { cn } from '@/shared/lib/cn';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -41,9 +42,6 @@ import { McpTab } from './mcp/McpTab';
  */
 const WORK_FRAME = cn(PAGE_FRAME, 'pb-6 md:pt-5 lg:pb-12');
 
-/** The agent whose accounts stand beside its chat. */
-const CLAUDE = 'claude-acp';
-
 /** Agent setup: installing, signing in to and connecting the coding agents, and the models Atlas's own agent uses. */
 export function AgentsPage({ search }: { search: AgentsSearch }) {
   const t = useTranslations('agents');
@@ -51,7 +49,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
   const navigate = useNavigate({ from: '/$locale' });
   const openChat = useCallback(
     (runtimeId: string) => {
-      if (runtimeId === CLAUDE) askForChosenAccount();
+      if (runtimeId === CLAUDE_RUNTIME) askForChosenAccount();
       // Beside this page where its panel can stand; else on the map.
       if (requestAgentChat(runtimeId)) return;
       queueAgentChatIntent(runtimeId);
