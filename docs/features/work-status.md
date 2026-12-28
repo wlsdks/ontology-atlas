@@ -247,7 +247,8 @@ marking a session, a unit or a span does not. The address holds the view, a
 key such as `k3` that the page counts itself, and on Timeline (`?view=timeline`) the unit, span and
 moment: never a process id, a name or an id of Claude Code's. A key from before a
 restart opens the view plain. The menu always opens the work, with the task or the
-session that was open when the person left.
+session that was open, also when it is pressed on Work itself. This computer opens as it was left: Resources
+or Timeline, with its unit, its span and the chart or its table. A task's agent has the task's name in all of them.
 
 Each session has a number. A session takes the lowest free one and keeps it; one
 to five have a colour, from six on the tile is neutral, and a number is free
@@ -431,13 +432,17 @@ iTerm**, and the folder, with no button.
 
 Every agent the person started outside Atlas is a row under **Terminals outside Atlas**, always in
 sight, by its session number, so no row changes place as they work. The row holds its name (the
-session's, else its branch), its state as a shape, the command it runs now, and for how long, or since when that uses no CPU. One that waits
+session's, else its branch), its state as a shape, the command it runs now, and for how long, or since when that uses no CPU. Where no list tells what its session
+does, the row says **Running**, as its program is, and never Working. One that waits
 stands among the tasks instead, and its request says where to answer.
 
 A press opens it beside the list: its state and branch, what it does **now** in full (a long command on two
 lines at most), its running subagents, its last steps with how long each took, and its background jobs. Its
 files not committed, the map concepts that cite them and its commits stand at the right where the window
-has room for both, else under the steps; with neither, one line says so and no panel stands there. Nothing is sent to its program.
+has room for both, else over its last steps; with neither, one line says so and no panel stands there. Nothing is sent to its program.
+
+One that ends while it is open stays, in its row and beside the list, and says when it ended until the person
+opens something else. Whatever empties the pane by itself, the box for a new task takes no typing focus.
 
 - **failed**: the session ended failed, or the newest step of it and its subagents
   failed and nothing followed for 60 seconds.
