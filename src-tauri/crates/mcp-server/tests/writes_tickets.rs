@@ -464,7 +464,11 @@ fn an_agent_takes_the_ticket_a_person_wrote_once() {
     );
     assert_eq!(taken["may_change"], json!(["src/hot.ts", "docs/"]));
     assert_eq!(taken["asked"], "say when it is hot");
-    assert_eq!(taken["written_by"], "person");
+    // The person's words, though the second point is the agent's.
+    assert_eq!(
+        (&taken["written_by"], &taken["agent"]),
+        (&json!("person"), &json!("claude-code"))
+    );
     assert_eq!(taken["branch"], "menu-bar");
     assert!(
         shop.ticket(2).contains("  - src/hot.ts\n  - docs/\n"),

@@ -37,7 +37,7 @@ struct Answer<'a> {
     taken: bool,
     /// The call that takes a ticket this one only read.
     next: Option<String>,
-    /// Whose words `asked` and `done_when` are.
+    /// Whose words `asked` is. The points and limits may be of the agent that took it.
     written_by: &'static str,
     /// The agent that works on it, by the name its program gives.
     agent: Option<&'a str>,
