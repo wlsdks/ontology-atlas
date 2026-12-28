@@ -23,6 +23,7 @@ pub(super) fn row_of(
     outside: Option<usize>,
     shares_with: Vec<String>,
 ) -> TicketRow {
+    let last_work = stands.last_work(ticket);
     TicketRow {
         number: ticket.number.to_string(),
         title: ticket.title.clone(),
@@ -39,7 +40,7 @@ pub(super) fn row_of(
         branch: ticket.branch.clone(),
         written_at: ticket.written,
         began_at: ticket.began,
-        last_word_at: ticket.last_word(),
+        last_word_at: last_work,
         waiting_since_at: stands.at_work.waiting_since,
         landed_at: ticket.landed.as_ref().and_then(|landed| landed.at),
         places: ticket.scope().iter().map(place_of).collect(),
@@ -64,11 +65,11 @@ pub(super) fn told(
     }
 }
 
-/// Whether the list has it: open, or ended in the last days. Work that is gone ended with its last word.
-pub(super) fn is_listed(ticket: &Ticket, state: TicketState, now_ms: i64) -> bool {
-    let ended = match state {
+/// Whether the list has it: open, or ended in the last days. Work that is gone ended when it was last seen.
+pub(super) fn is_listed(ticket: &Ticket, stands: &Stands, now_ms: i64) -> bool {
+    let ended = match stands.state {
         TicketState::Merged => ticket.landed.as_ref().and_then(|landed| landed.at),
-        TicketState::Gone => Some(ticket.last_word()),
+        TicketState::Gone => Some(stands.last_work(ticket)),
         _ => None,
     };
     ended.is_none_or(|at| at.epoch_ms() >= now_ms - ENDED_LISTED)

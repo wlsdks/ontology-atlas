@@ -368,7 +368,8 @@ branch: string | null, writtenAt: Moment,
  */
 beganAt: Moment | null,
 /**
- * When an agent or a person last wrote in it.
+ * When its agent last did something for it: wrote in it, committed, or was at work. What a person does
+ * with the ticket does not move it.
  */
 lastWordAt: Moment,
 /**

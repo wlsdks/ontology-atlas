@@ -21,8 +21,9 @@ use work_tickets::{
 use super::agents::TalkNow;
 use super::held::Read;
 use super::operations::register;
-use super::reads::{Needs, Reads, Sessions};
+use super::reads::{Needs, Reads};
 use super::repository::locked;
+use crate::agent_sessions::for_tickets::AgentSeen;
 use crate::open_vault::FilesAndCode;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
@@ -33,7 +34,7 @@ const MAP: [(&str, &str); 2] = [("capabilities/pay", "src/pay/"), ("domains/mone
 #[derive(Default)]
 pub(super) struct Played {
     /// `None` on a computer that does not tell.
-    pub(super) sessions: Option<Sessions>,
+    pub(super) sessions: Option<Vec<AgentSeen>>,
     pub(super) tasks: Vec<(TaskId, PathBuf)>,
     pub(super) talks: Vec<TalkNow>,
     /// How many more files each concept of the map cites, none of them there.

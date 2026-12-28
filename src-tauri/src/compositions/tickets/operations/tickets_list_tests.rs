@@ -1,4 +1,4 @@
-use crate::agent_sessions::for_tickets::AgentStands;
+use crate::agent_sessions::for_tickets::{AgentSeen, AgentStands};
 use atlas_contract::Moment;
 use confined_files::is_same_folder;
 use serde_json::{Value, json};
@@ -39,9 +39,17 @@ fn asked_by_a_person(shop: &Shop, asked: &str) -> TicketNumber {
     shop.store().begin(&new).unwrap().ticket().number
 }
 
+fn used_a_tool(shop: &Shop, folder: &str, stands: AgentStands, worked_at: Option<Moment>) {
+    let one = AgentSeen {
+        worktree: shop.at(folder),
+        stands,
+        worked_at,
+    };
+    shop.plays(|played| played.sessions = Some(vec![one]));
+}
+
 fn sits(shop: &Shop, folder: &str, stands: AgentStands) {
-    let folder = shop.at(folder);
-    shop.plays(|played| played.sessions = Some(vec![(folder, stands)]));
+    used_a_tool(shop, folder, stands, None);
 }
 
 #[test]
@@ -101,6 +109,110 @@ fn a_ticket_goes_from_written_to_merged_by_what_git_and_the_agents_say() {
     assert_eq!(landed["state"], "merged");
     assert!(landed["landedAt"].is_string(), "{landed}");
     assert_eq!(shop.ticket(number).landed.unwrap().commit, merge);
+}
+
+#[test]
+fn the_time_of_a_row_is_the_last_work_of_its_agent_and_never_a_press_of_the_person() {
+    const OLD: &str = "2026-01-02T03:04:00";
+    let shop = Shop::new();
+    shop.worktree("pay");
+    let number = shop.begin("pay", &["src/"]);
+    shop.write("pay", "src/a.ts", "a\n");
+    shop.git("pay", &["add", "-A"]);
+    let long_ago = |text: String| {
+        let lines = text.lines().map(|line| match line.split_once(": ") {
+            Some((key @ ("written" | "began" | "closed"), _)) => format!("{key}: {OLD}Z"),
+            _ => line.to_string(),
+        });
+        lines.collect::<Vec<_>>().join("\n") + "\n"
+    };
+    let last_work = || {
+        let at = row(&listed(&shop), number)["lastWordAt"].take();
+        Moment::parse(at.as_str().unwrap()).unwrap().epoch_ms()
+    };
+    shop.edit(number, long_ago);
+    let began = Moment::parse(&format!("{OLD}Z")).unwrap().epoch_ms();
+    assert_eq!(last_work(), began);
+
+    let committed_at = began + DAY_MS;
+    let commit = std::process::Command::new("git")
+        .args(["commit", "-qm", "a"])
+        .env(
+            "GIT_COMMITTER_DATE",
+            format!("@{} +0000", committed_at / 1000),
+        )
+        .current_dir(shop.at("pay"))
+        .status();
+    assert!(commit.unwrap().success());
+    let commit = shop.git("pay", &["rev-parse", "HEAD"]);
+    let facts = work_tickets::GitFacts {
+        commit: Some(commit),
+        ..Default::default()
+    };
+    let seen = work_tickets::Addition::Git(facts);
+    shop.store().add(number, &[seen]).unwrap();
+    assert_eq!(last_work(), committed_at);
+
+    let used_at = committed_at + DAY_MS;
+    let used = Moment::at_epoch_ms(used_at);
+    used_a_tool(&shop, "pay", AgentStands::Rests, used);
+    shop.look();
+    assert_eq!(last_work(), used_at);
+    shop.plays(|played| played.sessions = Some(Vec::new()));
+    shop.look();
+    assert_eq!(last_work(), used_at, "its program ended");
+
+    shop.close(number, &[("not seen", "dark mode")]);
+    shop.edit(number, long_ago);
+    assert_eq!(
+        last_work(),
+        committed_at,
+        "what came after the report is another's"
+    );
+    let line = json!({ "ticket": number.to_string(), "line": "L1" });
+    for how in ["not-needed", "undo"] {
+        let press = json!({ "lines": [line], "how": how });
+        assert_eq!(shop.press("ticket_settle", press).unwrap()["kind"], "done");
+        assert_eq!(last_work(), committed_at, "{how}");
+    }
+    let press = json!({ "asked": "see it in the dark", "from": [line] });
+    assert_eq!(shop.press("ticket_write", press).unwrap()["kind"], "done");
+    assert_eq!(last_work(), committed_at, "a ticket was made of its line");
+    for how in ["remove", "put-back"] {
+        let press = json!({ "number": number.to_string(), "how": how });
+        assert_eq!(shop.press("ticket_remove", press).unwrap()["kind"], "done");
+    }
+    assert_eq!(last_work(), committed_at, "it was removed and put back");
+}
+
+#[test]
+fn a_closed_ticket_that_main_does_not_have_is_told_from_one_at_rest() {
+    let shop = Shop::new();
+    let numbers = ["pay", "tax"].map(|name| {
+        shop.worktree(name);
+        let number = shop.begin(name, &["src/"]);
+        shop.commit(name, "src/a.ts", name);
+        number
+    });
+    shop.close(numbers[0], &[("not seen", "dark mode")]);
+    shop.look();
+    let [closed, at_rest] = numbers.map(|number| row(&listed(&shop), number));
+    assert_eq!(
+        (&closed["state"], &at_rest["state"]),
+        (&json!("at-rest"), &json!("at-rest"))
+    );
+    let report = &closed["report"];
+    assert_eq!(
+        (&report["kind"], &report["left"]),
+        (&json!("closed"), &json!(1))
+    );
+    assert!(report["closedAt"].is_string(), "{report}");
+    assert_eq!(at_rest["report"], json!({ "kind": "not-given" }));
+    for (number, row) in numbers.iter().zip([closed, at_rest]) {
+        let asked = json!({ "number": number.to_string(), "map": null });
+        let opened = shop.told::<TicketOpen>(asked);
+        assert_eq!(opened["row"]["report"], row["report"]);
+    }
 }
 
 #[test]

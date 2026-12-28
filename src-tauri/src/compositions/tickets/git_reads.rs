@@ -1,6 +1,7 @@
 //! What is asked of Git beside [`GitNow`]: what a work changed, what that is counted from, and the branches
 //! main does not have.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use atlas_contract::{Count, Moment};
@@ -14,9 +15,14 @@ const MOST_OUTPUT: usize = 64 * 1024 * 1024;
 
 /// What Git printed where it exited 0.
 fn printed(folder: &Path, args: &[&str]) -> Option<Vec<u8>> {
+    printed_for(folder, args, None)
+}
+
+fn printed_for(folder: &Path, args: &[&str], stdin: Option<&[u8]>) -> Option<Vec<u8>> {
     let args: Vec<String> = args.iter().map(ToString::to_string).collect();
     let mut invocation = GitInvocation::new(folder, &args);
     invocation.max_output = MOST_OUTPUT;
+    invocation.stdin = stdin;
     let output = run_git(invocation).ok()?;
     output.success().then_some(output.stdout)
 }
@@ -125,6 +131,24 @@ pub(super) fn base_before(folder: &Path, ticket: &Ticket, landed: &Landed) -> Op
 
 pub(super) fn committed_at(folder: &Path, commit: &str) -> Option<Moment> {
     moment(&line(folder, &["show", "-s", "--format=%ct", commit])?)
+}
+
+/// [`committed_at`] of many at once, without those Git has cleared away. `None` where it did not answer.
+pub(super) fn all_committed_at(folder: &Path, commits: &[&str]) -> Option<HashMap<String, Moment>> {
+    let args = [
+        "log",
+        "--no-walk=unsorted",
+        "--ignore-missing",
+        "--format=%H %ct",
+        "--stdin",
+    ];
+    let printed = printed_for(folder, &args, Some(commits.join("\n").as_bytes()))?;
+    let rows = String::from_utf8_lossy(&printed).into_owned();
+    let read = rows.lines().filter_map(|row| {
+        let (commit, at) = row.split_once(' ')?;
+        Some((commit.to_string(), moment(at)?))
+    });
+    Some(read.collect())
 }
 
 fn moment(seconds: &str) -> Option<Moment> {

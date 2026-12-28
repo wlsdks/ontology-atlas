@@ -265,12 +265,16 @@ impl Ticket {
             .filter(|left| self.settled_as(left.line).is_none())
     }
 
-    /// When something was last written in it by an agent or a person.
+    /// When its agent last wrote in it, or when it was written. What settles a line is no work on the ticket.
     pub fn last_word(&self) -> Moment {
         let widened = self.widened.iter().map(|more| more.at);
         let found = self.found.iter().filter_map(|found| found.at);
-        let settled = self.settled.iter().map(|one| one.at);
-        let words = widened.chain(found).chain(settled).chain(self.closed);
+        let checks = self
+            .done_when
+            .iter()
+            .filter_map(|point| point.check.as_ref());
+        let checked = checks.map(|check| check.at);
+        let words = widened.chain(found).chain(checked).chain(self.closed);
         words.chain(self.began).fold(self.written, Moment::max)
     }
 
