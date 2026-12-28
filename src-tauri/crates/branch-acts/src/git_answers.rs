@@ -55,10 +55,10 @@ pub(crate) fn has_checkout_hook(top: &Path) -> bool {
         let out = run_git(top, args).ok().filter(|out| out.success)?;
         Some(out.stdout)
     };
-    // Every run of Atlas has a setting of its own behind the person's.
+    // The last one is Atlas's own, which keeps every hook from its runs.
     let set = printed(&["config", "--type=path", "--get-all", "core.hooksPath"]);
     let set = set.unwrap_or_default();
-    let named = set.lines().rfind(|folder| *folder != "/dev/null");
+    let named = set.lines().rev().nth(1);
     let folder = match named {
         Some(folder) => Some(top.join(folder)),
         None => printed(&["rev-parse", "--git-common-dir"]).map(|common| {

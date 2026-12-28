@@ -2,6 +2,8 @@
 
 use std::os::unix::fs::PermissionsExt;
 
+use git_calls::test_git::a_turn;
+
 use super::*;
 
 /// A clash: `NOTE` is changed here and on the other branch.

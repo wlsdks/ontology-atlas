@@ -14,13 +14,14 @@ pub(super) fn require_not_open(top: &Path, branch: &str) -> Result<(), Halted> {
     let listing = worktree_listing(ask, LocalReadFailure::is_refusal)
         .map_err(|_| BranchActFailure::GitStopped)?;
     let checked_out = format!("branch refs/heads/{branch}");
+    let here = confined_files::real_path(top).map_err(|_| BranchActFailure::GitStopped)?;
     for worktree in listing.split("\0\0") {
         let mut lines = worktree.split('\0').filter(|line| !line.is_empty());
         let Some(folder) = lines.next().and_then(|line| line.strip_prefix("worktree ")) else {
             continue;
         };
         let folder = PathBuf::from(folder);
-        if confined_files::real_path(&folder).is_ok_and(|real| real == top) {
+        if confined_files::real_path(&folder).is_ok_and(|real| real == here) {
             continue;
         }
         let has_it = lines.any(|line| line == checked_out);

@@ -3,7 +3,6 @@
 use std::fs;
 
 use act_door::Became;
-use git_calls::test_git::a_turn;
 
 use super::*;
 use crate::planted::{
@@ -237,7 +236,8 @@ fn a_branch_open_in_another_worktree_is_refused_with_its_folder() {
     let why = || repo.no_way(Goal::Branch(FEATURE.into()), ChangesGo::Bring);
     let elsewhere = BranchRefusal::OpenElsewhere {
         branch: FEATURE.into(),
-        folder: folder.into(),
+        // Git spells a folder with these on every system.
+        folder: folder.replace('\\', "/"),
     };
     assert_eq!(why(), elsewhere);
 
