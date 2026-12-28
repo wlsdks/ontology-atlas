@@ -1,5 +1,6 @@
 {
   "label": "Claude Code에 메시지 보내기",
+  "goOn": "이어서 시킬 일을 적으세요",
   "hint": "Enter로 보내고 ⇧Enter로 줄바꿈",
   "hintCommand": "{key}Enter로 보내고 Enter로 줄바꿈",
   "send": "보내기",

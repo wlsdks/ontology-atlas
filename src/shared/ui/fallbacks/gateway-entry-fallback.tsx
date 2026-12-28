@@ -3,12 +3,13 @@ import { controlClass } from '@/shared/ui/control-class';
 
 /**
  * The server-rendered fallback for `/`: under static export it is the whole page for anything without
- * JS (link previews, crawlers), so it reuses the gateway's own sentences; new positioning copy is a
+ * JS (link previews, crawlers), so it reuses the Overview's own sentences; new positioning copy is a
  * one-way change under `AGENTS.md`. `MapEntryFallback` stays where the map description is true. Both
  * links are real destinations.
  */
 export function GatewayEntryFallback({ locale }: { locale: string }) {
-  const t = useTranslations('download');
+  const t = useTranslations('overview.sections.start');
+  const tDownload = useTranslations('download');
 
   return (
     <main
@@ -22,16 +23,13 @@ export function GatewayEntryFallback({ locale }: { locale: string }) {
     >
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
       <div>
-        <p className="font-mono text-label uppercase tracking-[var(--tracking-caps-16)] text-[color:var(--color-text-quaternary)]">
-          {t('eyebrow')}
-        </p>
-        <h1 className="mt-3 text-display leading-display font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] break-keep text-[color:var(--color-text-primary)]">
+        <h1 className="text-display leading-display font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] break-keep text-[color:var(--color-text-primary)]">
           {/* The same two lines as the real screen, one sentence per line. */}
-          <span className="block">{t('hero.titleLine1')}</span>
-          <span className="block">{t('hero.titleLine2')}</span>
+          <span className="block">{t('head1')}</span>
+          <span className="block">{t('head2')}</span>
         </h1>
         <p className="mt-3 max-w-xl break-keep text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
-          {t('hero.lead')}
+          {t('lead')}
         </p>
       </div>
 
@@ -41,7 +39,7 @@ export function GatewayEntryFallback({ locale }: { locale: string }) {
           className={controlClass({ shape: 'link', size: 'lg', tone: 'accent', className: 'touch-hit-expand' })}
           href={`/${locale}/download/`}
         >
-          {t('downloadSectionLabel')}
+          {tDownload('downloadSectionLabel')}
         </a>
       </p>
       </div>

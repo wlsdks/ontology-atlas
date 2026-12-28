@@ -74,7 +74,7 @@
     "off": "Atlasはファイルの変更を見守りません。ワークツリーの変更は、Atlasが次にGitを読んだときに表示されます。"
   },
   "load": {
-    "status": "作業画面かメニューバーのパネルを開いている間、Atlasは5秒ごとに、各エージェントとそれが起動したコマンド、そしてこのMacで動くあなたのほかのプログラムが使うメモリとCPU、開いているポート、このMacのメモリ、CPU、GPUの混み具合を読み取ります。ポートを開いているプログラムについては、実行中のフォルダーも読み取り、フォルダー名を表示します。それがNode.jsかPythonのプログラムなら、macOSはコマンドライン全体と環境変数をまとめて渡します。Atlasはスクリプトのファイル名だけを残し、残りはすぐに消去します。メニューバーのパネルは、ディスクの空き容量、温度、ファンの回転数も読み取ります。プログラムのファイルは開きません。読み取った内容は保存も送信もしません。サーバーを停止すると、時刻、ポート、サーバーの種類、結果をこのMacのログに1行残します。",
+    "status": "作業画面、このコンピュータのパネル、メニューバーのパネルのどれかを開いている間、Atlasは5秒ごとに、各エージェントとそれが起動したコマンド、そしてこのMacで動くあなたのほかのプログラムが使うメモリとCPU、開いているポート、このMacのメモリ、CPU、GPUの混み具合を読み取ります。ポートを開いているプログラムについては、実行中のフォルダーも読み取り、フォルダー名を表示します。それがNode.jsかPythonのプログラムなら、macOSはコマンドライン全体と環境変数をまとめて渡します。Atlasはスクリプトのファイル名だけを残し、残りはすぐに消去します。メニューバーのパネルは、ディスクの空き容量、温度、ファンの回転数も読み取ります。ウィンドウ下端のバーの数字のために、ほかの画面でもウィンドウが見えている間は15秒ごとにメモリ、CPU、開いているポートの数を読み取ります。プログラムのファイルは開きません。読み取った内容は保存も送信もしません。サーバーを停止すると、時刻、ポート、サーバーの種類、結果をこのMacのログに1行残します。",
     "off": "Atlasはメモリ、CPU、GPU、ポートを読み取りません。",
     "tool": {
       "agent": "エージェントプログラム",
@@ -318,15 +318,9 @@
     "failed": "失敗しました"
   },
   "tab": {
-    "timeline": "チャート",
-    "resources": "リソース",
     "worktrees": "ワークツリー"
   },
   "bar": {
-    "cpu": "CPU <figure>{used}</figure> / {total}<unit>コア</unit>",
-    "memory": "メモリ<figure>{used}</figure> / {total} GB",
-    "ports": "ポート",
-    "open": "リソースを開く",
     "off": "{what}オフ",
     "unread": "{what}未取得"
   },
@@ -350,6 +344,7 @@
     "uses": "{count}回",
     "wait": "確認待ち",
     "recordedFrom": "{time}から記録",
+    "grows": "5秒ごとに描き足します。",
     "first": "約5秒後に最初の数値が出ます。",
     "running": "実行中",
     "peak": "最高{value}",
@@ -361,9 +356,8 @@
     "command": "そのとき実行中"
   },
   "resources": {
-    "cpu": "CPU {total}コア",
-    "memory": "メモリ{total} GB",
-    "free": "空き",
+    "cpu": "CPU",
+    "memory": "メモリ",
     "ports": "ポート",
     "programs": "プログラム",
     "cores": "コア",
@@ -373,22 +367,23 @@
     "system": "macOSとその他すべて",
     "noPorts": "表示できるポートはありません",
     "rest": "ほか{count}個",
-    "small": "小さなプログラム{count}個",
     "elsewhere": "ほかのフォルダで動くエージェント",
     "unnamedFolder": "名前を表示できないフォルダ",
     "outsidePrograms": "セッション外のプログラム",
     "under": "{value}未満",
     "outsideAgent": "このリポジトリ外のエージェント",
-    "outsideAgentShort": "リポジトリ外",
     "macos": "macOS",
     "openFor": "{age}経過",
-    "openForShort": "{age}",
     "openDays": "{days}日以上",
     "morePorts": "ほか{count}個",
-    "apps": "アプリとmacOS"
+    "apps": "アプリとmacOS",
+    "disk": "ディスク",
+    "usedOf": "<figure>{used}</figure> / {total} {unit}",
+    "left": "残り{left}",
+    "chart": "CPU・メモリのチャート",
+    "needsFolder": "コードフォルダを選ぶと、CPU、メモリ、ポートを何が使っているかがここに表示されます。"
   },
   "disk": {
-    "heading": "ディスク{total} GB",
     "line": "削除できるビルドキャッシュ 約{size} GB",
     "measuring": "ビルドキャッシュを計測中",
     "clear": "削除",
@@ -432,7 +427,7 @@
     "uncommitted": "<figure>{count}</figure>未コミットのファイル",
     "ahead": "コミット{count}件、未マージ",
     "behind": "{base}より{count}件遅れ",
-    "lastCommit": "最後のコミット{age}",
+    "committed": "{age}にコミット",
     "subagent": "{session}、サブエージェント",
     "read": "{age}に読み取り",
     "onlyMain": "いまはメインのチェックアウトだけです",
@@ -546,6 +541,7 @@
     "new": "新しい仕事",
     "ask": "何をしますか？",
     "start": "開始",
+    "say": "やることを書いてください",
     "startIn": "<project>{name}</project>で開始",
     "whichProject": "どのプロジェクトで行いますか？",
     "pickProject": "プロジェクトを選んでください",
@@ -588,6 +584,8 @@
       "more": "あと{count}件",
       "moreDeleted": "あと{count}件、うち削除{deleted}件",
       "noText": "名前から秘密の情報を含む可能性があるため、Atlasは内容を読みません。",
+      "hide": "変更内容を閉じる",
+      "see": "変更内容を見る",
       "now": "たった今",
       "deleted": "削除",
       "none": "まだ変更されたファイルはありません",
@@ -731,10 +729,6 @@
     "readThere": "{count}文字、ターミナルで読めます",
     "readInChat": "{count}文字、会話で読めます",
     "answerThere": "ターミナルで答えてください",
-    "vitals": {
-      "unread": "CPU、メモリ未取得",
-      "off": "CPU、メモリオフ"
-    },
     "result": "変更したファイルとターミナル",
     "stopped": "停止中",
     "file": {
@@ -843,7 +837,8 @@
       "otherBranch": "別のブランチ"
     },
     "openElsewhere": "Atlas外のターミナルで開いています",
-    "changedByOthers": "ほかの作業で変わったファイル"
+    "changedByOthers": "ほかの作業で変わったファイル",
+    "closePlace": "閉じて作業に戻る"
   },
   "conversation": {
     "view": {

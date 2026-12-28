@@ -237,7 +237,7 @@ pub(super) fn draw(
     for (square, ground) in &part.squares {
         fill(*square, BAR_CORNER, ground_of(*ground, palette));
     }
-    if let Some(bar) = &part.bar {
+    for bar in &part.bars {
         draw_bar(bar, palette);
     }
     if let Some(alarm) = part.alarm {
@@ -289,7 +289,12 @@ fn draw_bar(bar: &Bar, palette: &Palette) {
     NSGraphicsContext::saveGraphicsState_class();
     rounded(bar.frame, BAR_CORNER).addClip();
     fill(bar.frame, 0.0, palette.track);
-    fill(share(0.0, named), 0.0, palette.named);
+    let ground = if bar.is_alarm {
+        palette.alarm
+    } else {
+        palette.named
+    };
+    fill(share(0.0, named), 0.0, ground);
     fill(share(named, used), 0.0, palette.others);
     for cell in 1..bar.cells {
         // On half a point, which is a whole pixel of a Mac's own screen.

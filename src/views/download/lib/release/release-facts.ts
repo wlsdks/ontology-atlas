@@ -14,3 +14,6 @@ export const RELEASE_MIN_MACOS = "macOS 14";
  * was verified: `trustLineWindows` carries the unverified SmartScreen warning.
  */
 export const RELEASE_MIN_WINDOWS = "Windows 10";
+
+/** The oldest system an installer runs on; Linux is told by its C library in the sentence itself. */
+export const oldestSystem = (platform: 'mac' | 'windows' | 'linux'): string => (platform === 'windows' ? RELEASE_MIN_WINDOWS : RELEASE_MIN_MACOS);

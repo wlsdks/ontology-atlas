@@ -9,6 +9,7 @@ import {
 } from '@/shared/lib/preferences/audience-preference';
 import { DEFAULT_RAIL_NAMES, readRailNames, resetRailNames, subscribeRailNames } from '@/shared/lib/preferences/rail-names';
 import { DEFAULT_TEXT_SIZE, readTextSize, resetTextSize, subscribeTextSize } from '@/shared/lib/preferences/text-size';
+import { planUsePreference } from '@/shared/lib/preferences/plan-use-preference';
 import { definedSettingPreference, settingPreference } from '@/shared/lib/settings/setting-preference';
 import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry';
 import { choiceName, switchName } from '@/shared/lib/settings/value-names';
@@ -36,6 +37,13 @@ export const SCREEN_CATALOG: readonly SettingsCatalogEntry[] = [
         section: 'screen',
         labelKey: 'settingsScreen.opensWithMacLabel',
         keywordsKey: 'settingsScreen.opensWithMacKeywords',
+      } satisfies SettingsCatalogEntry, {
+        id: 'plan-use',
+        section: 'screen',
+        labelKey: 'settingsScreen.planUseLabel',
+        keywordsKey: 'settingsScreen.planUseKeywords',
+        preference: definedSettingPreference(planUsePreference),
+        valueName: switchName('nav.settingsMenu.toggleOn', 'nav.settingsMenu.toggleOff'),
       } satisfies SettingsCatalogEntry]
     : []),
   {

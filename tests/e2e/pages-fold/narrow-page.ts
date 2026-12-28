@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import { PAGE_RIGHT_ROOM_VAR, TITLE_BAR_END_ROOM_VAR } from "../../../src/shared/lib/overlays/right-dock-reserve";
-import { SMALLEST_WINDOW } from "../page-fit";
+import { SHEET_GAP, SMALLEST_WINDOW } from "../page-fit";
 import { waitFrames } from "../settle";
 
 /** The page of the smallest window with the agent's panel beside it, and of a 1280 window with it. */
@@ -19,7 +19,7 @@ export async function narrowPageTo(page: Page, width: number, window: { width: n
   const rail = await page.getByTestId("app-shell-body-slot").evaluate((pane) => pane.getBoundingClientRect().left);
   const rooms = `${PAGE_RIGHT_ROOM_VAR}: ${window.width - rail - width}px !important; ${TITLE_BAR_END_ROOM_VAR}: ${endRoom}px !important;`;
   await page.addStyleTag({ content: `:root { ${rooms} } /* ${ROOMS} */` });
-  await expect.poll(() => page.getByTestId("app-shell-body-slot").evaluate((pane) => pane.clientWidth)).toBe(width);
+  await expect.poll(() => page.getByTestId("app-shell-body-slot").evaluate((pane) => pane.clientWidth)).toBe(Math.min(width, window.width - rail - SHEET_GAP));
 }
 
 /** As if the panel was hidden again. */

@@ -10,7 +10,7 @@ use atlas_contract::{Budget, Count, Moment, wire};
 use granted_vault::GrantedVault;
 
 use super::repo::{checked_out_ref, find_repo_root, read_head};
-use super::runner::run_git_while;
+use super::runner::{run_git_while, run_git_with_input};
 
 mod named;
 pub(crate) mod past_default;
@@ -102,6 +102,7 @@ pub(crate) struct RemoteBranches {
     name: String,
     /// Newest first.
     branches: Vec<RemoteBranch>,
+    /// Past the most that are listed, and those whose commit this computer lacks.
     left_out: Count,
 }
 
@@ -159,7 +160,8 @@ pub(crate) struct Submodule {
     hash: String,
 }
 
-/// How many of each are past the most that are listed.
+/// How many of each are past the most that are listed, with the branches and tags whose object this
+/// computer lacks.
 #[wire(output)]
 #[derive(Debug)]
 pub(crate) struct LeftOut {
@@ -193,6 +195,8 @@ pub(crate) fn repository_refs(
         mut remotes,
         mut tags,
         has_stash,
+        broken_branches,
+        broken_tags,
     } = named::read(&git, &worktrees, COUNTING_LIMIT)?;
     let mut stashes = if has_stash {
         stashes::listed(&git)?
@@ -203,12 +207,12 @@ pub(crate) fn repository_refs(
     Ok(Some(ListedRefs {
         head: head_place(&repo_root, &branches)?,
         left_out: LeftOut {
-            branches: cut_to(&mut branches, MOST_NAMED),
-            remotes: cut_to(&mut remotes, MOST_BESIDE),
-            tags: cut_to(&mut tags, MOST_NAMED),
-            stashes: cut_to(&mut stashes, MOST_BESIDE),
-            worktrees: cut_to(&mut worktrees, MOST_BESIDE),
-            submodules: cut_to(&mut submodules, MOST_BESIDE),
+            branches: cut_to(&mut branches, MOST_NAMED, broken_branches),
+            remotes: cut_to(&mut remotes, MOST_BESIDE, 0),
+            tags: cut_to(&mut tags, MOST_NAMED, broken_tags),
+            stashes: cut_to(&mut stashes, MOST_BESIDE, 0),
+            worktrees: cut_to(&mut worktrees, MOST_BESIDE, 0),
+            submodules: cut_to(&mut submodules, MOST_BESIDE, 0),
         },
         branches,
         remotes,
@@ -238,10 +242,11 @@ fn head_place(repo_root: &Path, branches: &[LocalBranch]) -> Result<HeadPlace, S
     }
 }
 
-fn cut_to<T>(rows: &mut Vec<T>, most: usize) -> Count {
+/// How many are left out, with `broken` that never came into `rows`.
+fn cut_to<T>(rows: &mut Vec<T>, most: usize, broken: usize) -> Count {
     let left_out = rows.len().saturating_sub(most);
     rows.truncate(most);
-    Count::of(left_out as u64)
+    Count::of((left_out + broken) as u64)
 }
 
 /// As `%(…date:unix)` and `%ct` print it.
@@ -297,6 +302,40 @@ impl Asked<'_> {
         self.answer(args, None)?.ok_or_else(|| refused(args))
     }
 
+    /// Each ref below `folders` as `options` print it. Git refuses them all for one that names an object
+    /// this computer lacks, so then those are left out.
+    fn names(&self, options: &[&str], folders: &[&str]) -> Result<ListedNames, String> {
+        let list = |left_out: &[&str]| {
+            let args = [&["for-each-ref"], options, left_out, folders].concat();
+            self.answer(&args, None)
+        };
+        if let Some(rows) = list(&[])? {
+            let broken = Vec::new();
+            return Ok(ListedNames { rows, broken });
+        }
+        let names = [
+            &["for-each-ref", "--format=%(objectname) %(refname)"],
+            folders,
+        ]
+        .concat();
+        let names = self.printed(&names)?;
+        let names: Vec<_> = names
+            .lines()
+            .filter_map(|row| row.split_once(' '))
+            .collect();
+        let hashes: String = names.iter().flat_map(|(hash, _)| [*hash, "\n"]).collect();
+        let is_here = ["cat-file", "--batch-check"];
+        let told = run_git_with_input(self.repo_root, &is_here, hashes.as_bytes())?;
+        let told = String::from_utf8_lossy(&told.stdout);
+        let broken = names.iter().zip(told.lines());
+        let broken = broken.filter(|(_, told)| told.ends_with(" missing"));
+        let broken: Vec<String> = broken.map(|((_, name), _)| (*name).to_string()).collect();
+        let left_out = excluding(broken.iter().map(String::as_str));
+        let left_out: Vec<&str> = left_out.iter().map(String::as_str).collect();
+        let rows = list(&left_out)?.ok_or_else(|| refused(&["for-each-ref"]))?;
+        Ok(ListedNames { rows, broken })
+    }
+
     fn is_shallow(&self) -> Result<bool, String> {
         let printed = self.printed(&["rev-parse", "--is-shallow-repository"])?;
         Ok(printed.trim() == "true")
@@ -311,6 +350,16 @@ impl Asked<'_> {
         let args = [&first[..], &["--end-of-options", &apart, "--"]].concat();
         !matches!(self.in_time(&args, limit), Ok(Some(found)) if found.is_empty())
     }
+}
+
+struct ListedNames {
+    rows: String,
+    /// The full names of those left out.
+    broken: Vec<String>,
+}
+
+fn excluding<'a>(names: impl Iterator<Item = &'a str>) -> Vec<String> {
+    names.map(|name| format!("--exclude={name}")).collect()
 }
 
 fn refused(args: &[&str]) -> String {

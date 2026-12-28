@@ -11,6 +11,8 @@ declare module '@/shared/lib/atlas-client/call' {
     talk_account: { kind: 'fetch'; input: TalkAccountInput; output: TalkAccountTold; code: never };
     /** The person's own commands of Claude Code, as it wrote them down in the newest conversation of the folder that tells them. */
     talk_commands: { kind: 'fetch'; input: TalksOf; output: TalkCommandsOutput; code: never };
+    /** The files and folders of a conversation's folder whose names fit what is typed, without those Git ignores or that keep secrets. */
+    talk_files: { kind: 'fetch'; input: TalkFilesInput; output: TalkFilesOutput; code: never };
     /** Which commands the agent of a panel started that still run and would end with its terminal. */
     talk_left_running: { kind: 'fetch'; input: TalkLeftRunningInput; output: LeftRunning; code: never };
     /** Which models the program of a conversation offers the account it is signed in with. */
@@ -71,7 +73,7 @@ export type Answerable = "here" | "elsewhere";
 /**
  * The account of Claude Code that answers.
  */
-export type AnsweringAccount = { "kind": "the-terminals", } | { "kind": "of-the-list", name: string, };
+export type AnsweringAccount = { "kind": "the-terminals", name: string | null, } | { "kind": "of-the-list", name: string, };
 
 export type AskedOption = { label: string, description: string, };
 
@@ -174,7 +176,7 @@ line: string, };
 /**
  * How long ago it was heard says nothing: an agent may think for minutes without a word.
  */
-export type Hears = "not-yet" | "yes" | "nothing" | "unreadable" | "no-more";
+export type Hears = "not-yet" | "at-its-line" | "yes" | "nothing" | "unreadable" | "no-more";
 
 /**
  * An agent that works for the one of the conversation.
@@ -507,6 +509,18 @@ shownIn?: string | null,
  */
 alsoElsewhere: boolean, };
 
+export type TalkFilesInput = { of: TalksOf,
+/**
+ * What stands behind the `@`. Empty for what is right in the folder.
+ */
+typed: string, };
+
+export type TalkFilesOutput = {
+/**
+ * From the folder the conversation runs in, the best first. A folder ends with `/`.
+ */
+names: Array<string>, };
+
 export type TalkGoesOn = "may-go-on" | "gone" | "only-read";
 
 export type TalkHeld = { "kind": "now", } | { "kind": "from-its-next-start",
@@ -582,7 +596,11 @@ folder: AskedVault, program: TalkProgram, run: TalkRun, conversation: TalkConver
 /**
  * Whose list it stands on from its first opening on.
  */
-panel: TalkPanel, message: string,
+panel: TalkPanel,
+/**
+ * `None` starts the agent at its input line, where the person or a later message goes on.
+ */
+message?: string | null,
 /**
  * What `message` lets the agent do. With a limit it is sent once the agent is heard, or not at all.
  */

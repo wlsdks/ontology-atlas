@@ -268,7 +268,7 @@ function AnswerForm({ row, subject, today, lastOpen, answer, onAnswerChange, blo
   return (
     <form
       data-testid="unknowns-answer-form"
-      className="mt-4 flex min-w-0 flex-col"
+      className="mt-3 flex min-w-0 flex-col"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -294,7 +294,7 @@ function AnswerForm({ row, subject, today, lastOpen, answer, onAnswerChange, blo
         onChange={onAnswerChange}
         onSend={submit}
       />
-      <div className="mt-3 flex flex-wrap items-center gap-3">
+      <div className="mt-2.5 flex flex-wrap items-center gap-3">
         {(blockedReason && unblock) || elsewhere ? null : (
           <Button
             type="submit"

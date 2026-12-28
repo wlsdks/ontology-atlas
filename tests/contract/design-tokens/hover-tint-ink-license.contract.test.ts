@@ -9,7 +9,7 @@ import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
 
 /**
  * Ink on alpha tint surfaces, including hover, must meet contrast; token values are read from
- * `app/globals.css`. Red only when it fails on all four opaque host surfaces.
+ * `app/globals.css`. Red only when it fails on all its opaque host surfaces.
  */
 
 const ROOT = process.cwd();
@@ -25,8 +25,8 @@ function cssToken(name: string): Rgba | null {
   return (parseColor(v) as Rgba) ?? null;
 }
 
-/** The app's four opaque host surfaces — an alpha surface sits on one of them. */
-const HOSTS = ["--color-canvas", "--color-panel", "--color-elevated", "--map-panel-surface"]
+/** The app's opaque host surfaces — an alpha surface sits on one of them. */
+const HOSTS = ["--color-canvas", "--color-panel", "--color-elevated", "--color-frame", "--map-panel-surface"]
   .map((n) => [n, cssToken(n)] as const)
   .filter((e): e is readonly [string, Rgba] => e[1] !== null);
 
@@ -195,8 +195,8 @@ describe("ink on hover tint faces — calculation judges", () => {
     const judge = (literal: string) => scan([["probe.tsx", `<b className="${literal}" />`]]).offenders.map((offender) => offender.face);
 
     expect(
-      judge("text-[color:var(--color-danger-text)] hover:bg-[color:var(--color-danger-a32)]"),
-      "does not catch the planted violation (the very pair that was fixed)",
+      judge("text-[color:var(--color-text-quaternary)] hover:bg-[color:var(--color-indigo-a50)]"),
+      "does not catch the planted violation",
     ).toHaveLength(1);
     expect(
       judge("text-[color:var(--color-danger-text)] hover:bg-[color:var(--color-danger-a12)]"),

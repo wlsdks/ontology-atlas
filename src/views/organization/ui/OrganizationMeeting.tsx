@@ -128,7 +128,7 @@ export function OrganizationMeeting({
     <div data-testid="organization-meeting" data-meeting-stage={stage} className="@container/meeting flex min-w-0 flex-1 flex-col">
       <div className="grid min-w-0 flex-1 gap-8 @[56rem]/meeting:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
         {/* Wide, the column stands still and only its seat list scrolls, so the find stays in reach. */}
-        <div className="flex min-w-0 flex-col gap-2 @[56rem]/meeting:sticky @[56rem]/meeting:top-19 @[56rem]/meeting:max-h-[calc(100dvh-6rem)] @[56rem]/meeting:self-start">
+        <div className="flex min-w-0 flex-col gap-2 @[56rem]/meeting:sticky @[56rem]/meeting:top-19 @[56rem]/meeting:max-h-[calc(100dvh-6rem-var(--app-status-bar-height,0px))] @[56rem]/meeting:self-start">
           <h2 id={SEAT_LIST_HEADING_ID} className="flex flex-none items-center gap-1.5 px-2 text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
             {t('meeting.seats')}
             <span className="tabular-nums text-[color:var(--color-text-secondary)]">{brief?.seats.length ?? ''}</span>

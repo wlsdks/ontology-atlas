@@ -64,6 +64,7 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
   const codexEntry = chatOf(CODEX);
   const accounts = useAgentAccounts({ codex: codexEntry !== null && codexEntry.runtime.cliPath !== null });
   const [adding, setAdding] = useState(false);
+  const [naming, setNaming] = useState<string | null>(null);
   const matching = new Set(matchingAgents([...chats, ...here, ...others], query, t.raw('board.shelf.alsoCalled') as Record<string, string>));
   const isHidden = (entry: ChatAgentEntry | null) => entry !== null && !matching.has(entry);
 
@@ -80,6 +81,8 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
         {t('accounts.add.action')}
       </TextPress>
     ) : null,
+    naming,
+    onName: setNaming,
     hidden: isHidden(chatOf(CLAUDE)),
     onOpenChat,
   });
@@ -143,7 +146,17 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
       {views.map((agent) => <Fragment key={agent.id}>{agent.questions}</Fragment>)}
       {sheet}
       {accounts ? (
-        <AddAccountDialog open={adding} accounts={accounts.list.is === 'read' ? accounts.list.accounts : []} nowMs={accounts.nowMs} onAdded={accounts.lookAgain} onClose={() => setAdding(false)} />
+        <AddAccountDialog
+          open={adding}
+          accounts={accounts.list.is === 'read' ? accounts.list.accounts : []}
+          nowMs={accounts.nowMs}
+          onAdded={(added) => {
+            setAdding(false);
+            setNaming(added);
+            accounts.lookAgain();
+          }}
+          onClose={() => setAdding(false)}
+        />
       ) : null}
     </div>
   );

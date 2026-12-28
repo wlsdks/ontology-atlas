@@ -1,0 +1,313 @@
+.glow {
+  top: -260px;
+  left: -200px;
+  width: 1160px;
+  height: 620px;
+}
+
+.sheet {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.sheet > * {
+  position: absolute;
+}
+
+.tabs {
+  top: 0;
+  right: 40px;
+  left: 40px;
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  height: 54px;
+}
+
+.tabs::after {
+  content: '';
+  position: absolute;
+  right: -40px;
+  bottom: 0;
+  left: -40px;
+  border-top: 1px solid var(--color-divider);
+}
+
+.tabs > b {
+  position: relative;
+  line-height: 54px;
+}
+
+.tabs > b::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--color-indigo-accent);
+}
+
+.count {
+  margin-left: 7px;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+.claim {
+  top: 82px;
+  right: 360px;
+  left: 40px;
+}
+
+.question,
+.answered {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 17px;
+  font-weight: var(--font-weight-emphasis);
+  line-height: 26px;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+}
+
+.answered {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.answered svg {
+  width: 21px;
+  height: 21px;
+  color: #8fc48a;
+}
+
+.statement {
+  position: relative;
+  width: fit-content;
+  margin-top: 12px;
+  font-size: 30px;
+  font-weight: var(--font-weight-emphasis);
+  line-height: 42px;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+}
+
+.stamp {
+  position: absolute;
+  right: 0;
+  bottom: -3px;
+  left: 0;
+  height: 2px;
+  background: #8fc48a;
+  transform-origin: 0 50%;
+}
+
+.why {
+  display: flex;
+  gap: 26px;
+  margin-top: 20px;
+  white-space: nowrap;
+}
+
+.why > :not(:first-child) {
+  color: var(--color-text-tertiary);
+}
+
+.answers,
+.choices {
+  top: 80px;
+  right: 40px;
+  width: 290px;
+}
+
+.answers > button {
+  width: 100%;
+}
+
+.answers p,
+.choices p {
+  color: var(--color-text-tertiary);
+}
+
+.answers p {
+  margin: 7px 0 13px;
+}
+
+/* What the app offers next. Only the two answers are played here. */
+.choices {
+  pointer-events: none;
+}
+
+.choices > b {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 17px;
+  font-weight: var(--font-weight-emphasis);
+  line-height: 26px;
+  color: var(--color-text-primary);
+}
+
+.codes {
+  --was-line: rgba(190, 60, 55, 0.2);
+  --was-word: rgba(190, 60, 55, 0.62);
+  --now-line: rgba(52, 150, 95, 0.2);
+  --now-word: rgba(40, 130, 84, 0.75);
+
+  right: 40px;
+  bottom: 34px;
+  left: 40px;
+  height: 248px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--scene-panel);
+  box-shadow: 0 0 0 1px var(--color-divider);
+}
+
+.pane {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background: var(--scene-panel);
+}
+
+.then {
+  left: 0;
+}
+
+.now {
+  left: 50%;
+}
+
+.divide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  border-left: 1px solid var(--color-divider);
+}
+
+.codeHead {
+  height: 46px;
+  padding-left: 24px;
+  border-bottom: 1px solid var(--color-divider);
+  line-height: 46px;
+  white-space: nowrap;
+}
+
+.codeHead span {
+  margin-left: 14px;
+  color: var(--color-text-tertiary);
+}
+
+.lines {
+  padding-top: 7px;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-variant-ligatures: none;
+  letter-spacing: 0;
+}
+
+.line {
+  position: relative;
+  height: 31px;
+  padding-left: 62px;
+  line-height: 31px;
+  white-space: pre;
+  color: var(--color-text-tertiary);
+}
+
+.line > i {
+  position: absolute;
+  left: 0;
+  width: 40px;
+  font-style: normal;
+  text-align: right;
+  color: var(--color-text-quaternary);
+}
+
+.line > span {
+  position: relative;
+}
+
+.changed {
+  color: var(--color-text-primary);
+}
+
+.lineMark {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+}
+
+.wordMark {
+  position: absolute;
+  z-index: -1;
+  inset: 4px -3px;
+  border-radius: 4px;
+}
+
+.then .lineMark {
+  background: var(--was-line);
+}
+
+.now .lineMark {
+  background: var(--now-line);
+}
+
+.then .wordMark {
+  background: var(--was-word);
+}
+
+.now .wordMark {
+  background: var(--now-word);
+}
+
+.word,
+.place {
+  position: relative;
+  z-index: 0;
+  display: inline-block;
+}
+
+.old {
+  position: absolute;
+  left: 0;
+}
+
+.rest {
+  display: inline-block;
+}
+
+@media (width <= 67.5rem) {
+  .claim {
+    right: 330px;
+  }
+
+  .answers,
+  .choices {
+    width: 270px;
+  }
+
+  .why > :last-child {
+    display: none;
+  }
+
+  .lines {
+    font-size: 14px;
+  }
+
+  .line {
+    padding-left: 44px;
+  }
+
+  .line > i {
+    width: 28px;
+  }
+}

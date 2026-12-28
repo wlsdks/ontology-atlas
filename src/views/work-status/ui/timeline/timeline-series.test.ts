@@ -37,7 +37,7 @@ describe('the record drawn', () => {
   it('splits each moment by session, in their order', () => {
     const { runs, unread } = recorded(history(read({ 1: 2, 2: 3 }), read({ 2: 1 })));
     expect(runs).toEqual([[{ atMs: NOW - 5 * S, value: 6, parts: [2, 3] }, { atMs: NOW, value: 2, parts: [0, 1] }]]);
-    expect(unread).toEqual([]);
+    expect(unread, 'the rest of the first minute').toEqual([{ fromMs: NOW - 60 * S, toMs: NOW - 5 * S, why: 'before' }]);
   });
 
   it('breaks the line at a failed sample', () => {
@@ -83,8 +83,8 @@ describe('the window', () => {
     expect(windowOf(long(recordedMin), NOW, null)).toEqual({ fromMs: NOW - shown * MIN, toMs: NOW, minutes, growing: shown < 15 });
   });
   it('begins at the first figure, not at the samples without one, and is never without a length', () => {
-    expect(windowOf(history(FAILED, read({}, null), read({}), read({})), NOW, null).fromMs).toBe(NOW - 5 * S);
-    expect(windowOf(history(read({})), NOW, null).fromMs).toBe(NOW - 5 * S);
+    expect(windowOf(history(...Array.from({ length: 20 }, () => FAILED), read({}, null), ...Array.from({ length: 19 }, () => read({}))), NOW, null).fromMs).toBe(NOW - 90 * S);
+    expect(windowOf(history(read({})), NOW, null).fromMs, 'its first points stand at the right of a whole minute').toBe(NOW - 60 * S);
   });
   it('is the whole span the person chose, with the time before the record told apart from a gap', () => {
     const held = long(2);

@@ -49,6 +49,14 @@ const ESCAPE: &str = "\x1b";
 /// Whether the input line is seen to hold nothing.
 pub(crate) type LineWatch = Box<dyn Fn() -> bool + Send>;
 
+/// Whether a turn of this run was heard of.
+#[derive(Default, PartialEq, Eq)]
+enum Turns {
+    #[default]
+    NoneYet,
+    Heard,
+}
+
 /// What whoever types from Atlas has to know of one terminal.
 #[derive(Default)]
 pub(super) struct Typing {
@@ -56,6 +64,7 @@ pub(super) struct Typing {
     keys: u64,
     last_key: Option<Instant>,
     stands: Stands,
+    turns: Turns,
     /// The turn that runs.
     running: Option<ItemKey>,
     /// A question may stand on the terminal that waits for nobody here.
@@ -361,6 +370,11 @@ impl HookDoor {
         locked(&self.door).typing.stands != Stands::NotHeard
     }
 
+    /// Whether a turn of this run was heard of.
+    pub(crate) fn has_worked(&self) -> bool {
+        locked(&self.door).typing.turns == Turns::Heard
+    }
+
     pub(crate) fn has_ended(&self) -> bool {
         locked(&self.door).end.is_some()
     }
@@ -368,6 +382,11 @@ impl HookDoor {
     /// Its input line stands there, and no hook told a thing.
     pub(crate) fn tells_nothing(&self) {
         self.tells_of_the_start(Told::Nothing);
+    }
+
+    /// Its input line stands there, and its program tells nothing before it works on a message.
+    pub(crate) fn stands_at_its_line(&self) {
+        self.tells_of_the_start(Told::AtItsLine);
     }
 
     pub(crate) fn asks_first(&self, asks: Option<FirstQuestion>) {
@@ -636,6 +655,9 @@ impl Listening {
             typing.stopped_at = None;
         }
         (typing.stands, typing.may_ask, typing.ask_comes) = (stands, may_ask, ask_comes);
+        if stands == Stands::Works {
+            typing.turns = Turns::Heard;
+        }
         if typing.running.as_ref() != self.runner.running() {
             typing.running = self.runner.running().cloned();
         }

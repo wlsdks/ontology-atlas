@@ -169,6 +169,12 @@ pub(crate) fn keep_resources<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()
     keep_address(app, "/work-status/?view=resources".to_string())
 }
 
+/// Has the page show Agents, where the accounts of an agent and the use of their plans stand.
+#[cfg(target_os = "macos")]
+pub(crate) fn keep_agents<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+    keep_address(app, "/agents/".to_string())
+}
+
 /// Has the page bring the person to the conversation in which an agent asks for an app of this Mac.
 #[cfg(target_os = "macos")]
 pub(crate) fn keep_hand_talk<R: Runtime>(

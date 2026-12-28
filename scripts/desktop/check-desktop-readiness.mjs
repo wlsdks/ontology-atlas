@@ -93,11 +93,9 @@ const cargoToml = readText("src-tauri/Cargo.toml");
 const rootReadme = readText("README.md");
 /** The Overview's parts and the files page's parts that own the claims this gate reads. */
 const downloadPage = [
-  "src/views/download/ui/DownloadPage.tsx",
-  "src/views/download/ui/overview/ReportSection.tsx",
-  "src/views/download/ui/ClosingSection.tsx",
-  "src/views/download/ui/release/DownloadActions.tsx",
-  "src/views/download/ui/release/TrustLine.tsx",
+  "src/views/download/ui/overview/OverviewPage.tsx",
+  "src/views/download/ui/overview/LastSection.tsx",
+  "src/views/download/ui/files/OwnFile.tsx",
   "src/views/download/ui/files/FileButtons.tsx",
   "src/views/download/ui/files/Differences.tsx",
 ]
@@ -546,16 +544,11 @@ if (
   hostedDownloadSurfaceScript.includes("https://github.com/wlsdks/ontology-atlas/releases") &&
   // The expected wording comes from the shipped message catalogue: copying it by hand makes the
   // gate go red on every copy change.
-  hostedDownloadSurfaceScript.includes('readFileSync(path.join(REPO_ROOT, "messages", "ko", "download.json")') &&
-  // The Overview tab holds the landing copy. In either release-facts state the visitor gets something
-  // to decide on (a file, or the source on GitHub), and the verifier treats both as one deployment contract.
-  // The hero trust line carries the Apple check; the no-backend fact is `leaves.rows.map.where`.
+  hostedDownloadSurfaceScript.includes('readFileSync(path.join(REPO_ROOT, "messages", "ko", `${page}.json`)') &&
+  // The Overview says what leaves the computer and leads to a file, or to the earlier ones, in either release state.
   hostedDownloadSurfaceScript.includes("assertIncludes(overviewText, overviewPath") &&
-  hostedDownloadSurfaceScript.includes("koDownloadCopy.trustLine") &&
-  hostedDownloadSurfaceScript.includes("koDownloadCopy.leaves?.rows?.map?.where") &&
-  hostedDownloadSurfaceScript.includes("assertIncludesOneOf(overviewText, overviewPath") &&
-  hostedDownloadSurfaceScript.includes("koDownloadCopy.primaryCtaPublished") &&
-  hostedDownloadSurfaceScript.includes("koDownloadCopy.githubCta") &&
+  hostedDownloadSurfaceScript.includes("koOverviewCopy.end?.honest") &&
+  hostedDownloadSurfaceScript.includes("koDownloadCopy.files?.otherFiles") &&
   // The Download tab is the files page: the served opening's title, the lead and the stable Releases link.
   hostedDownloadSurfaceScript.includes("assertIncludes(downloadText, downloadPath, [koDownloadCopy.openings?.map?.title, koDownloadCopy.files?.lead]") &&
   hostedDownloadSurfaceScript.includes("assertIncludes(download.body, downloadPath, [releasesUrl])") &&
@@ -563,10 +556,10 @@ if (
   hostedDownloadSurfaceScript.includes("deploy-pages.yml") &&
   hostedDownloadSurfaceScript.includes("gh workflow run deploy-pages.yml")
 ) {
-  pass("hosted website verifier sources expected copy from the message catalog, requires the overview's trust line plus both release-state CTAs, and the download tab's lead and Releases link");
+  pass("hosted website verifier sources expected copy from the message catalog, requires what the overview says leaves the computer and its way to every file, and the download tab's lead and Releases link");
 } else {
   fail(
-    "package.json must expose desktop:verify-hosted, test:desktop:check must cover it, and scripts/download/check-hosted-download-surface.mjs must read expected copy from messages/ko/download.json (not hand-copied strings), require the hosted /ko/overview/ route with the hero trust line and both release-state CTAs, require the hosted /ko/download/ files page with its lead and a stable GitHub Releases link, reject releases/latest, and print the deploy-pages recovery path",
+    "package.json must expose desktop:verify-hosted, test:desktop:check must cover it, and scripts/download/check-hosted-download-surface.mjs must read expected copy from messages/ko (not hand-copied strings), require the hosted /ko/overview/ route with what leaves the computer and the way to every file, require the hosted /ko/download/ files page with its lead and a stable GitHub Releases link, reject releases/latest, and print the deploy-pages recovery path",
   );
 }
 
@@ -805,13 +798,12 @@ const internalPipelineLeaks = [
 ];
 
 if (
-  downloadPage.includes("isMacosReleasePublished") &&
-  downloadPage.includes("macosAssetFor") &&
+  // Both pages offer the files of the generated release (`release-files.ts`), and the Overview says
+  // beside its Windows button what the visitor will meet.
+  downloadPage.includes("RELEASE_FILES") &&
+  downloadPage.includes("filesFor(release") &&
   downloadPage.includes("formatAssetSize") &&
-  // The page reads release facts from the generated module: the hero reads the Windows asset
-  // (`windowsAsset`).
-  downloadPage.includes("windowsAsset") &&
-  downloadPage.includes("gateway-hero-windows") &&
+  downloadPage.includes("overview-hero-needs") &&
   internalPipelineLeaks.every(
     (marker) => !downloadPage.includes(marker) && !downloadRoute.includes(marker),
   ) &&
@@ -825,12 +817,12 @@ if (
   !enMessages.download?.releaseStatusTitle &&
   !koMessages.download?.releaseStatusTitle &&
   // Windows is named, and its unsigned status is stated with the warning a visitor will meet.
-  /Windows/.test(enMessages.download?.heroWindowsCta ?? "") &&
-  /Windows/.test(koMessages.download?.heroWindowsCta ?? "") &&
-  /unsigned/.test(enMessages.download?.trustLineWindows ?? "") &&
-  /서명되지 않은/.test(koMessages.download?.trustLineWindows ?? "") &&
-  /SmartScreen/.test(enMessages.download?.trustLineWindows ?? "") &&
-  /SmartScreen/.test(koMessages.download?.trustLineWindows ?? "") &&
+  /Windows/.test(enMessages.download?.files?.windows?.get ?? "") &&
+  /Windows/.test(koMessages.download?.files?.windows?.get ?? "") &&
+  /unsigned/.test(enMessages.download?.files?.needs?.windows ?? "") &&
+  /서명되지 않은/.test(koMessages.download?.files?.needs?.windows ?? "") &&
+  /SmartScreen/.test(enMessages.download?.files?.needs?.windows ?? "") &&
+  /SmartScreen/.test(koMessages.download?.files?.needs?.windows ?? "") &&
   /unsigned/i.test(enMessages.download?.files?.windows?.note ?? "") &&
   /SmartScreen/.test(enMessages.download?.files?.windows?.note ?? "") &&
   /서명되지 않은/.test(koMessages.download?.files?.windows?.note ?? "") &&
@@ -840,7 +832,7 @@ if (
   readText("docs/guide/trust.md").includes("Get-FileHash <file> -Algorithm SHA256") &&
   // Claiming signing requires the release asset chain to actually sign, notarise,
   // and verify.
-  (!/notarized|Checked by Apple/.test(enMessages.download?.trustLine ?? "") ||
+  (!/notarized|checked by Apple|Apple checked/i.test(JSON.stringify(enMessages.download?.files ?? {})) ||
     (pkg.scripts?.["desktop:release-artifact"] === RELEASE_ARTIFACT_COMMAND &&
       [
         'args: ["desktop:sign"]',

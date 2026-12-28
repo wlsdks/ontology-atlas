@@ -388,6 +388,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   /** What the conversation was last asked, or given to ask, from a panel of the map. */
   const [questionBasis, setQuestionBasis] = useState<QuestionBasis | null>(null);
   const { chatWidth, agentRuntime } = agentRuntimeController;
+  /** What the panel takes of the page: the sheet ends the gap short of the window already. */
+  const talkRoom = `calc(${chatWidth.width}px - var(--page-sheet-gap))`;
   const changedSourceConcepts = useChangedSourceConcepts(topologyVaultReadModel.ontologyInsight?.nodes);
   const chatSuggestions = useChatSuggestions(projectSourceReadiness.state, changedSourceConcepts, talkDockFrameOpen || agentRuntimeController.chatMounted);
   const topologyAgentActivity = useTopologyAgentActivity({ topologyVaultReadModel, agentRuntimeController, questionBasis, topologyAuthoring });
@@ -595,7 +597,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       // `--agent-panel-width`; the two branches never open at once.
       style={
         agentDockOpen || runtimeChatOpen
-          ? ({ '--agent-panel-width': `${chatWidth.width}px`, '--agent-dock-reach': `${chatWidth.width}px` } as CSSProperties)
+          ? ({ '--agent-panel-width': talkRoom, '--agent-dock-reach': talkRoom } as CSSProperties)
           : undefined
       }
       className="relative flex h-full w-full overflow-hidden bg-[color:var(--color-canvas)]"
@@ -798,7 +800,10 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       {mapFeatures.panel}
       {/* The room the app's talk takes over this end of the map, there before the code that draws the
           talk has come. The map measures it as a panel, which it could not were it `aria-hidden`. */}
-      <div data-talk-room="" className="shrink-0" style={{ width: talkDockFrameOpen || topologyAgentOrchestration.keyChatOpen ? `${chatWidth.width}px` : 0 }} />
+      <div data-talk-room="" className="relative shrink-0" style={{ width: talkDockFrameOpen || topologyAgentOrchestration.keyChatOpen ? talkRoom : 0 }}>
+        {/* The frame the talk stands on, which the map's sheet ends before; it slides with the panel. */}
+        <div aria-hidden data-talk-ground="" className="beside-sheet absolute inset-y-0 left-0 z-20 w-[var(--talk-ground-width)]" style={{ '--talk-ground-width': talkRoom } as CSSProperties} />
+      </div>
     </main>
   );
 }

@@ -270,7 +270,7 @@ describe("shell column owns the viewport", () => {
     );
     const shell = container.querySelector(".h-dvh");
     expect(shell).not.toBeNull();
-    expect(shell?.className).toContain("overflow-hidden");
+    expect(shell?.className).toContain("overflow-clip");
   });
 
   it("keeps the body slot from shrinking its children so the scroll-end gap survives", () => {

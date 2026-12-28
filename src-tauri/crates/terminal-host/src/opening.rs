@@ -130,6 +130,9 @@ pub enum TalkStart {
     /// an empty one: the program refuses a conversation whose record was deleted as well, and an old
     /// request would run again.
     Continue { session: Uuid, message: String },
+    /// The conversation `session` with `message` as its next one. Where the program refuses the
+    /// conversation nothing begins: the message would stand there without what was said before it.
+    GoOnWith { session: Uuid, message: String },
     /// The conversation `session`, whose id the program neither went on with nor began anew. Where it
     /// refuses it once more, the conversation `spare`, which begins if it never did. There is no
     /// message: a refusal does not prove that `session` never got it. `session` comes first each
@@ -138,10 +141,12 @@ pub enum TalkStart {
 }
 
 impl TalkStart {
-    /// What the program is given to answer, if it begins the conversation.
+    /// What the program is given to answer, if it comes to that.
     pub(crate) fn message(&self) -> Option<&str> {
         match self {
-            Self::First { message, .. } | Self::Continue { message, .. } => Some(message.as_str()),
+            Self::First { message, .. }
+            | Self::Continue { message, .. }
+            | Self::GoOnWith { message, .. } => Some(message.as_str()),
             Self::ContinueOrSpare { .. } => None,
         }
         .filter(|message| !message.is_empty())
@@ -166,6 +171,7 @@ impl fmt::Debug for Program {
             Self::Shell => "Shell",
             Self::Talk(_, TalkStart::First { .. }) => "Talk(First)",
             Self::Talk(_, TalkStart::Continue { .. }) => "Talk(Continue)",
+            Self::Talk(_, TalkStart::GoOnWith { .. }) => "Talk(GoOnWith)",
             Self::Talk(_, TalkStart::ContinueOrSpare { .. }) => "Talk(ContinueOrSpare)",
             Self::Ruled(run) => return run.fmt(f),
         })
