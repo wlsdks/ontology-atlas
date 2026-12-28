@@ -78,7 +78,7 @@ function Said({ turn }: { turn: AnswerTurn }) {
 function Passage({ passage, row, code, isDated }: { passage: AnswerPassage; row: ForYouQuestionRow; code: string; isDated: boolean }) {
   return (
     <span data-testid="for-you-passage">
-      <WrittenLine text={addedWords(passage.text, row.asSent?.document ?? null, row.statement)} codeClassName={code} />{isDated ? <> <span className={STAMP}>{passage.stamp}</span></> : null}
+      <WrittenLine text={addedWords(passage, row.asSent?.document ?? null, row.statement)} codeClassName={code} />{isDated ? <> <span className={STAMP}>{passage.stamp}</span></> : null}
     </span>
   );
 }

@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { OPENED_FROM_REVIEW, docsVaultAddress } from '@/entities/docs-vault';
-import { AnswerField, answerSendKey } from '@/features/question-answer';
+import { AnswerField, answerSendKey, passageWords } from '@/features/question-answer';
 import { useOpenFolderRoot } from '@/features/vault-ontology';
 import { useWorkRunElapsed } from '@/features/work-run';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
@@ -100,10 +100,11 @@ function Sent({ turn, folder, fix, byHand, mustCommit }: { mustCommit: boolean; 
   const t = useTranslations('changeBriefing.review.fix');
   const undoStop = useUndoStopWords()(turn.undo);
   const isRunning = turn.phase !== 'settled';
-  const isShort = turn.passage === null || turn.passage.text.trim() !== turn.typed.trim();
+  const written = turn.passage ? passageWords(turn.passage) : null;
+  const isShort = written !== turn.typed.trim();
   return <>
     <Caption turn={turn} />
-    {turn.passage ? <p data-testid="review-fix-passage" className="max-w-[var(--measure-prose)] text-body-lg text-[color:var(--color-text-primary)] [overflow-wrap:anywhere] [word-break:keep-all]">{turn.passage.text}</p> : null}
+    {written !== null ? <p data-testid="review-fix-passage" className="max-w-[var(--measure-prose)] text-body-lg text-[color:var(--color-text-primary)] [overflow-wrap:anywhere] [word-break:keep-all]">{written}</p> : null}
     {isShort ? <p data-testid="review-fix-typed" className={cn('mt-1.5 whitespace-pre-wrap', LINE, QUIET)}><span className="mr-2 text-[color:var(--color-text-secondary)]">{t('yours')}</span>{turn.typed}</p> : null}
     {isRunning ? <LastStep steps={turn.steps} testId="review-fix-step" /> : null}
     <div className={FOOT}>

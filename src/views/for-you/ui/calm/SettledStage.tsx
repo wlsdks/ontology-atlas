@@ -23,7 +23,7 @@ export function SettledStage({ answer, settled }: { answer: SettledAnswer; settl
   const seat = useRef<HTMLDivElement>(null);
   const show = useCallback(() => {
     const opening = answer.text.replace(/[`*_]/g, '').slice(0, 24);
-    const stands = [...(seat.current?.querySelectorAll('[data-testid="settled-answer"]') ?? [])].find((block) => block.textContent.replace(/\s+/g, ' ').includes(opening));
+    const stands = [...(seat.current?.querySelectorAll('[data-testid="settled-answer"]') ?? [])].find((block) => block.textContent.replace(/[`*_]/g, '').replace(/\s+/g, ' ').includes(opening));
     stands?.scrollIntoView({ block: 'nearest' });
   }, [answer.text]);
   return (

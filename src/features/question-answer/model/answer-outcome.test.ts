@@ -8,7 +8,7 @@ const OTHER = 'Who signs the invoice?';
 const TODAY = "(a person's answer, 2026-12-22)";
 const EARLIER = "(a person's answer, 2026-12-01)";
 
-const passage = (text: string, extra: Partial<AnswerPassage> = {}): AnswerPassage => ({ line: 12, text, stamp: TODAY, under: null, ...extra });
+const passage = (text: string, extra: Partial<AnswerPassage> = {}): AnswerPassage => ({ line: 12, text, marks: [], stamp: TODAY, under: null, ...extra });
 const doc = (questions: string[], passages: AnswerPassage[] = []): DocumentAnswers => ({
   questions: questions.map((statement, index) => ({ line: 30 + index, statement })),
   passages,
