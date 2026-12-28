@@ -29,6 +29,13 @@ export function TalkProvider({ children }: { children: ReactNode }) {
       doors.setEnteredFolder(undefined);
     }
   }
+  // The chat's frame draws nothing without its agent, and the other panel holds the ways to connect one. Here and
+  // not in the screens, so it holds whichever of them is on show as the sign-in goes.
+  if (doors.talkDockFrameOpen && runtimes.agentRuntime === null) {
+    doors.setTalkDockFrameOpen(false);
+    doors.setTalkPanelOpen(false);
+    doors.setVaultAgentOpen(true);
+  }
   useLayoutEffect(() => screens.opened(folder), [folder, screens]);
   const talk = useMemo<AppTalk>(() => ({ folder, doors, runtimes, screens }), [folder, doors, runtimes, screens]);
   return <TalkContext.Provider value={talk}>{children}</TalkContext.Provider>;

@@ -21,6 +21,9 @@ export function stateInTerminal(answer: SignInAnswer): State {
   }
 }
 
+/** The programs that were signed out when last asked. Rust gives an answer again for a minute, and a sign-in takes less. */
+const signedOut = new Set<string>();
+
 /**
  * The account a new talk opens on tells the state of a program with a talk. `asks` puts the question to the shell; without it
  * only what stands on the disk is told.
@@ -33,7 +36,10 @@ export async function agentsOfTheTerminal<T extends Pick<AgentRuntimeStatus, 'id
     const program = AGENT_PROGRAMS.find(({ id }) => id === runtime.id);
     if (!program) return runtime;
     if (!asks) return { ...runtime, state: runtime.cliPath ? 'login-unknown' : 'cli-missing' };
-    const answer = await agentAccountsLink.whoIsSignedIn(program.command, undefined, { afresh: isAfresh });
-    return { ...runtime, state: answer === null || answer.is === 'refused' ? 'login-unknown' : stateInTerminal(answer) };
+    const answer = await agentAccountsLink.whoIsSignedIn(program.command, undefined, { afresh: isAfresh || signedOut.has(runtime.id) });
+    const state = answer === null || answer.is === 'refused' ? 'login-unknown' : stateInTerminal(answer);
+    if (state === 'login-needed') signedOut.add(runtime.id);
+    else signedOut.delete(runtime.id);
+    return { ...runtime, state };
   }));
 }

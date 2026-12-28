@@ -55,7 +55,12 @@ restarts; leaving for another screen, or the code reader taking the room, writes
 - Before anything starts, a line at the box's foot says that a press on the box starts the one named beside Send.
   Opening the choice there starts nothing. Picking another agent goes on to its box, and its program still
   starts at the first message only.
-- With nobody ready to answer, the ways to get somebody come when the person goes into the box.
+- With nobody ready to answer, the ways to get somebody come when the person goes into the box. They take the
+  open chat's place, with what is written in the box, as soon as Atlas finds its agent gone, or signed out with no
+  chat in this folder. A missing sign-in never takes a chat away that stands open or is kept in the folder
+  (`chats-here.ts`), nor its draft, though another agent could answer: the start of its next message finds whether it
+  can go on, and gives the words back where it cannot. Without one the chat comes back by itself after a sign-in in the terminal: Atlas asks again when its window is come back to and
+  on the next screen, and only while nobody answers, since each look opens a shell.
 - A request another screen hands over for any agent (Review's **Ask an agent**, **Ask an agent for a branch**, a
   harness fix, a map check's link, a first map from code) opens the panel with nobody ready too: it stands whole in
   the box beside those ways, unsent, also after leaving for another screen, until the person sends or removes it. An
@@ -359,6 +364,10 @@ agent while the conversation rests. An open question follows that work: once
 the answer has come and nothing runs, it says that leaving stops nothing. The
 open chat is listed with the past ones, and picking it only closes the list.
 
+Messages that still waited for the agent's turn go back to the box, as the person wrote them and above what
+stands there, wherever Atlas ends the agent: on leaving, and after a Stop it does not heed. Where nobody sees
+that box, a message names them, and they stand in the next box of the dock.
+
 When such a command ends, Claude Code goes on by itself and reports. That is a
 turn like any other, from the end of the command until the agent rests: the
 chat says that it answers, Stop stops it, a write it wants waits on its card,
@@ -518,7 +527,7 @@ holds here.
 - **Ask before every write (Settings → Agents, off by default, kept on this Mac).** Every write then asks, but for a command that the person's or the project's own settings of the program allow. A source-bound investigation asks before each write whatever the setting says. A stricter rule holds at once where the program confirms it; otherwise the program is started again under it, and Atlas says what that ended. What a turn wrote in the folder can be undone; a turn that Atlas could not keep says so once.
 - **The program's own mode.** The mode is the one the person's settings of the program name, or Plan. One line names both modes when the program moves into one that may write without asking while no stricter rule holds. The chat also closes a card whose question the program took back, and says of a write allowed just before a stop that it may have happened.
 - **A lasting allow is the program's.** Commands that the person's or the project's own settings of the program allow still run without a question, which the caption of Ask before every write says.
-- **The tool and model stay chosen (2026-11-16).** The tool picked in a folder, and the model and the thinking length picked for that tool in that folder, are kept in this Mac's app storage. The next conversation in that folder, on any of the four screens, opens on that tool and starts the program with that model. An entry that no longer names a usable tool or an offered model is ignored. A tool another entry asked for by name, or a conversation still running out of sight, keeps its own tool. Unattended Library rounds do not read the kept model. A conversation that goes on takes neither the kept model nor the kept length. Clearing recent folders under Settings → Privacy · data clears all of these as well.
+- **The tool and model stay chosen (2026-11-16).** The tool picked in a folder, and the model and the thinking length picked for that tool in that folder, are kept in this Mac's app storage. The next conversation in that folder, on any of the four screens, opens on that tool and starts the program with that model. An entry that no longer names a usable tool or an offered model is ignored. A tool another entry asked for by name, or a conversation still running out of sight, keeps its own tool. Unattended Library rounds do not read the kept model. A conversation that goes on takes neither of those, which may have been picked in another one: it goes on with the model and the length chosen in it, also from the past chats and after a restart of Atlas. They are kept by its id beside the folder's, for the last 500 conversations, because Claude Code keeps only the model as it resumes. One that was let go for another model picked in its terminal, or that its account is known to lack, is not named again, and the control then says the agent's name alone. Clearing recent folders under Settings → Privacy · data clears all of these as well.
 - Clicking the **「Agent」** button in the top toolbar opens a tall vertical panel on the right side of the map. When the panel opens, the map and node info areas shift together to adjust their width. The button is not rendered at all if it would do nothing.
 - The outer dock continues to yield space to the map width, but the actual conversation surface stands as a panel with 12px spacing on the top, bottom, and right sides. Its borders, radius, and shadows share existing panel tokens used by INDEX and node details, with agent and API-key conversations sharing the same form. The top and vertical map controls on the left side of the panel are attached 12px from each side of the seam, totaling a 24px gap, moving in sync with the dock's timing and curvature.
 - **No key and no agent.** The dock leads with one way in, the person's own Claude Code, whose press opens Claude's row on the Agents page. **Other ways to answer** folds **Add an API key** and **Use a local model**, both opening Agents › Models, and a sentence that Codex signs in from the terminal, with no press, over the account Codex needs and that what it reads goes to OpenAI (`src/widgets/vault-agent-panel/ui/AgentChooseConnection.tsx`).
