@@ -1,4 +1,5 @@
 import { createFrameLoop } from '@/shared/lib/scheduling/frame-loop';
+import { pointerAnswer } from './pointer-answer';
 import type { Scene } from './scene';
 
 /** `ready` waits or was stopped on the way, `resting` stands at its last frame. */
@@ -10,6 +11,8 @@ export interface ScenePlayer {
   /** Draws one instant and stays there. */
   hold(ms: number): void;
   redraw(): void;
+  /** The pointer's place over the stage, or null when it leaves. Only a resting scene answers it. */
+  point(place: { x: number; y: number } | null): void;
   destroy(): void;
 }
 
@@ -37,6 +40,7 @@ export function playScene(scene: Scene, { view, onState, still, share = 0 }: Sce
   /** Whether the play goes on when it is seen: true until a hand stops it or it has ended. */
   let wanted = !still;
   let seen = false;
+  const answer = pointerAnswer(scene.spring);
 
   const say = (next: PlayState) => {
     state = next;
@@ -51,8 +55,22 @@ export function playScene(scene: Scene, { view, onState, still, share = 0 }: Sce
     say('resting');
     return false;
   });
+  /** The answer to the pointer has its own frames, which end as soon as it has settled. */
+  let answeredAt: number | null = null;
+  const answers = createFrameLoop((now) => {
+    const moving = answer.step(answeredAt === null ? 0 : Math.min(LONGEST_STEP_MS, now - answeredAt)) || answeredAt === null;
+    answeredAt = moving ? now : null;
+    scene.draw(at, answer.read());
+    return moving;
+  });
+  const quiet = () => {
+    answers.cancel();
+    answeredAt = null;
+    answer.reset();
+  };
   const run = () => {
     if (state === 'playing') return;
+    quiet();
     if (at >= scene.total) at = 0;
     last = null;
     say('playing');
@@ -90,13 +108,20 @@ export function playScene(scene: Scene, { view, onState, still, share = 0 }: Sce
     hold(ms) {
       wanted = false;
       frames.cancel();
+      quiet();
       at = Math.min(scene.total, Math.max(0, ms));
       scene.draw(at);
       say(at >= scene.total ? 'resting' : 'ready');
     },
-    redraw: () => scene.draw(at),
+    redraw: () => scene.draw(at, answer.read()),
+    point(place) {
+      if (state !== 'resting' || still) return;
+      answer.set(place);
+      answers.request();
+    },
     destroy() {
       frames.stop();
+      answers.stop();
       watch.disconnect();
       document.removeEventListener('visibilitychange', follow);
       scene.destroy?.();

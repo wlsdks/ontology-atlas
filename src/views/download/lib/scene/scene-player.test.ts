@@ -120,4 +120,35 @@ describe('a website scene', () => {
     expect(destroy).toHaveBeenCalledOnce();
     expect(disconnect).toHaveBeenCalled();
   });
+
+  it('answers the pointer only at rest, eases it in and out, and then draws no more', () => {
+    const drawn: { ms: number; k: number | undefined }[] = [];
+    const player = playScene({ total: 100, draw: (ms, pointer) => drawn.push({ ms, k: pointer?.k }) }, { view: document.body, onState: () => {}, still: false });
+    show(IN_VIEW);
+    player.point({ x: 10, y: 10 });
+    vi.advanceTimersByTime(500);
+    expect(drawn.every(({ k }) => k === undefined)).toBe(true);
+
+    drawn.length = 0;
+    player.point({ x: 10, y: 10 });
+    vi.advanceTimersByTime(3000);
+    expect(drawn.at(-1)).toEqual({ ms: 100, k: 1 });
+    const steps = drawn.map(({ k }, frame) => Math.abs((k ?? 0) - (drawn[frame - 1]?.k ?? 0)));
+    expect(Math.max(...steps)).toBeLessThan(0.15);
+    expect(drawn.map(({ k }) => k ?? 0).filter((k) => k < 0 || k > 1.02)).toEqual([]);
+
+    player.point(null);
+    vi.advanceTimersByTime(3000);
+    expect(drawn.at(-1)).toEqual({ ms: 100, k: undefined });
+    const frames = drawn.length;
+    vi.advanceTimersByTime(3000);
+    expect(drawn).toHaveLength(frames);
+  });
+
+  it('does not answer the pointer under reduced motion', () => {
+    const { player, drawn } = start({ still: true });
+    player.point({ x: 1, y: 1 });
+    vi.advanceTimersByTime(500);
+    expect(drawn).toEqual([1000]);
+  });
 });
