@@ -5,13 +5,17 @@ import type { ChatLane } from './agent-paths';
 /** Where the chat with a program of the person's stands, which runs in a terminal and has no sign-in of its own. */
 export type ChatInTerminal = 'asking' | 'open' | 'signedOut' | 'unconfirmed' | 'toInstall';
 
-/** What its program just said of the terminal's account goes before what the list of agents found. Pure. */
-export function chatInTerminalOf(signIn: AccountState['signIn'] | null, lane: ChatLane): ChatInTerminal {
-  switch (signIn?.is) {
+/**
+ * What its program just said of `account`, the one a new chat opens on, goes before what the list of agents found. One
+ * that was added opens as itself alone, so not with another sign-in or a key. Pure.
+ */
+export function chatInTerminalOf(account: Pick<AccountState, 'signIn' | 'isComputer'> | null, lane: ChatLane): ChatInTerminal {
+  switch (account?.signIn.is) {
     case 'signedIn':
+      return 'open';
     case 'switched':
     case 'key':
-      return 'open';
+      return account!.isComputer ? 'open' : 'unconfirmed';
     case 'signedOut':
       return 'signedOut';
     case 'noProgram':

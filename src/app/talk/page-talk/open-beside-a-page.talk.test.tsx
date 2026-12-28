@@ -30,9 +30,10 @@ vi.mock('../use-talk-runtimes', async () => {
   };
 });
 
+import { requestAgentChat } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
 import { usePageTalk } from '@/views/home';
-import { AgentTalkPanelKeeper, useAppTalk, useTalkScreen, type AskedBeside } from '@/widgets/agent-talk-panel';
+import { AgentTalkPanelKeeper, talkOpenPreference, useAppTalk, useTalkScreen, type AskedBeside } from '@/widgets/agent-talk-panel';
 
 import { TalkProvider } from '../TalkProvider';
 import { TalkSeat } from '../TalkSeat';
@@ -92,6 +93,24 @@ it('starts nothing and takes no focus as it comes open, and starts one agent as 
   await act(async () => talk.screens.press('turns'));
   await act(async () => talk.screens.press('turns'));
   await waitFor(() => expect(stands()).toEqual(['ready', 0]));
+  await waitFor(() => expect(document.activeElement).toBe(box()));
+});
+
+it('takes a page’s press for one of its agents: comes open and gives the message box the keyboard', async () => {
+  await openPage('/vault');
+  await act(async () => talk.screens.press('turns'));
+  await act(async () => talk.screens.press('turns'));
+  await waitFor(() => expect(document.activeElement).toBe(box()));
+  await act(async () => talk.screens.press('turns'));
+  act(() => (document.activeElement as HTMLElement).blur());
+  expect(talkOpenPreference.read()).toBe(false);
+  let taken: boolean[] = [];
+  await act(async () => { taken = [requestAgentChat('claude-acp', 'Look at the map'), requestAgentChat('goose'), requestAgentChat(null)]; });
+  expect(taken, 'words, an agent it does not list, and any agent are the map’s').toEqual([false, false, false]);
+  expect(talkOpenPreference.read()).toBe(false);
+  await act(async () => { taken = [requestAgentChat('claude-acp')]; });
+  expect(taken).toEqual([true]);
+  expect(talkOpenPreference.read()).toBe(true);
   await waitFor(() => expect(document.activeElement).toBe(box()));
 });
 

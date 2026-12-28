@@ -42,3 +42,15 @@ it.each(['keydown', 'pointerdown'])('gives up at the person\'s next %s', async (
   await domChangesTold();
   expect(box).not.toHaveFocus();
 });
+
+it('lands again where the step that drew the box takes it out and puts it back', async () => {
+  const { panel, box, land } = panelWaitingForItsBox();
+  box.disabled = false;
+  panel.append(box);
+  focusWhenDrawn(panel, land);
+  document.body.append(box);
+  panel.append(box);
+  expect(box).not.toHaveFocus();
+  await domChangesTold();
+  expect(box).toHaveFocus();
+});

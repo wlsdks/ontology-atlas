@@ -25,7 +25,6 @@ const SPECIFIED: Record<string, readonly string[]> = {
     'agents.accounts.endsSoon', 'agents.accounts.signOut.action',
     'agents.accounts.signOut.ask', 'agents.accounts.signOut.body', 'agents.accounts.signOut.confirm',
     'agents.accounts.signOut.cancel', 'agents.accounts.signOut.failed',
-    'agents.accounts.add.shareWhat', 'agents.accounts.add.consoleWarn',
     'workStatus.taskAccount.startSwitched', 'workStatus.taskAccount.pickOne',
     'workStatus.taskAccount.usageFiveHour', 'workStatus.taskAccount.usageWeekly',
   ],

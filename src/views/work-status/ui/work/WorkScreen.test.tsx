@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 
@@ -720,8 +720,17 @@ it.each<[AccountRefusal, string]>([
   expect(stage).toHaveTextContent('nothing was started');
   expect(stage).toHaveTextContent(told.textKept);
   expect(screen.getByTestId('work-continue')).toHaveTextContent(told.tryAgain);
-  expect(screen.getByTestId('work-accounts')).toHaveAttribute('href', '/agents/');
+  const [door, address] = why.is === 'noProgram' ? ['work-set-up-agent', '/agents/?tab=agents'] : ['work-accounts', '/agents/'];
+  expect(screen.getByTestId(door)).toHaveAttribute('href', address);
   expect(screen.getAllByTestId('work-task-state')[0]).toHaveTextContent(words.notStarted);
+});
+
+it('leads to Agents where the terminal of a task found no Claude Code any more', async () => {
+  await drawAnew({ fromEarlierRun: null, canContinue: true, terminals: [{ ...startedTask.terminals[0]!, id: 't-gone', agent: { is: 'notFound' } }] });
+  const strip = screen.getByTestId('work-agent-missing');
+  expect(strip).toHaveTextContent(words.fail.agent);
+  expect(within(strip).getByTestId('work-continue')).toHaveTextContent(words.again);
+  expect(within(strip).getByTestId('work-set-up-agent')).toHaveAttribute('href', '/agents/?tab=agents');
 });
 
 it('says of a refused Continue, under its last terminal, only why: no text of the person waits', async () => {

@@ -87,9 +87,10 @@ export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label,
   );
 }
 
-export function ComposerStop({ label, testId, isDisabled = false, onStop }: { label: string; testId: string; isDisabled?: boolean; onStop: MouseEventHandler<HTMLButtonElement> }) {
+/** `hint` names the key that stops as well, where the message box takes one. */
+export function ComposerStop({ label, hint, testId, isDisabled = false, onStop }: { label: string; hint?: string; testId: string; isDisabled?: boolean; onStop: MouseEventHandler<HTMLButtonElement> }) {
   return (
-    <Chip size="md" tone="secondary" data-testid={testId} disabled={isDisabled} onClick={onStop}>
+    <Chip size="md" tone="secondary" title={hint} data-testid={testId} disabled={isDisabled} onClick={onStop}>
       <Square size={ICON_SIZE.sm} aria-hidden />
       {label}
     </Chip>
