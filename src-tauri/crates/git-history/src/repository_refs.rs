@@ -261,9 +261,9 @@ fn newest_first<T>(rows: &mut [T], at: impl Fn(&T) -> Option<Moment>) {
 }
 
 /// The repository as this answer's questions reach it, all within its time.
-struct Asked<'a> {
-    repo_root: &'a Path,
-    budget: &'a Budget,
+pub(crate) struct Asked<'a> {
+    pub(crate) repo_root: &'a Path,
+    pub(crate) budget: &'a Budget,
 }
 
 impl Asked<'_> {
@@ -284,7 +284,11 @@ impl Asked<'_> {
     }
 
     /// `None` where Git refused.
-    fn answer(&self, args: &[&str], limit: Option<Duration>) -> Result<Option<String>, String> {
+    pub(crate) fn answer(
+        &self,
+        args: &[&str],
+        limit: Option<Duration>,
+    ) -> Result<Option<String>, String> {
         let mut printed = Vec::new();
         let is_answered = self.stream(args, limit, |part| printed.extend_from_slice(part))?;
         Ok(is_answered.then(|| String::from_utf8_lossy(&printed).into_owned()))
@@ -298,13 +302,13 @@ impl Asked<'_> {
         }
     }
 
-    fn printed(&self, args: &[&str]) -> Result<String, String> {
+    pub(crate) fn printed(&self, args: &[&str]) -> Result<String, String> {
         self.answer(args, None)?.ok_or_else(|| refused(args))
     }
 
     /// Each ref below `folders` as `options` print it. Git refuses them all for one that names an object
     /// this computer lacks, so then those are left out.
-    fn names(&self, options: &[&str], folders: &[&str]) -> Result<ListedNames, String> {
+    pub(crate) fn names(&self, options: &[&str], folders: &[&str]) -> Result<ListedNames, String> {
         let list = |left_out: &[&str]| {
             let args = [&["for-each-ref"], options, left_out, folders].concat();
             self.answer(&args, None)
@@ -336,7 +340,7 @@ impl Asked<'_> {
         Ok(ListedNames { rows, broken })
     }
 
-    fn is_shallow(&self) -> Result<bool, String> {
+    pub(crate) fn is_shallow(&self) -> Result<bool, String> {
         let printed = self.printed(&["rev-parse", "--is-shallow-repository"])?;
         Ok(printed.trim() == "true")
     }
@@ -352,13 +356,13 @@ impl Asked<'_> {
     }
 }
 
-struct ListedNames {
+pub(crate) struct ListedNames {
     rows: String,
     /// The full names of those left out.
-    broken: Vec<String>,
+    pub(crate) broken: Vec<String>,
 }
 
-fn excluding<'a>(names: impl Iterator<Item = &'a str>) -> Vec<String> {
+pub(crate) fn excluding<'a>(names: impl Iterator<Item = &'a str>) -> Vec<String> {
     names.map(|name| format!("--exclude={name}")).collect()
 }
 

@@ -18,7 +18,6 @@
 #[cfg(test)]
 use test_git_settings as _;
 
-#[cfg(test)]
 mod branch_tree;
 mod briefing;
 pub mod commands;
