@@ -170,7 +170,8 @@ export function ClaudeAccounts({ accounts }: { accounts: AgentAccounts }) {
             />
           ) : many ? name : null
         }
-        address={address}
+        // One named by its address keeps one line while that is typed over.
+        address={address === name ? null : address}
         checking={checking}
         note={note ?? usedIn}
         figures={figures}

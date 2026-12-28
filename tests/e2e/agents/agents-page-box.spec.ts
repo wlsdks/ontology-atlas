@@ -264,6 +264,35 @@ for (const [width, height] of [[1728, 1085], [1920, 1050]] as const) {
   }
 }
 
+for (const [width, height, chat] of [[1728, 1085, false], [1920, 1050, false], [1040, 720, true]] as const) {
+  test(`an account is renamed in its own column, and nothing moves (${width}${chat ? " beside the chat" : ""})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openTheTab(page, "ko", [HOME, account("work", "sam@work.example", { name: "Work" }), account("side", "claude-side@example.com", NO_FIGURES)]);
+    await standChat(page, chat);
+    const places = (id: string) => page.evaluate((of) => {
+      const row = document.querySelector(`[data-account="${of}"]`)!;
+      const parts = [row.querySelector(".rounded-full"), ...row.children, ...row.children[1]!.children, ...row.querySelectorAll('[data-testid="agents-account-address"]')];
+      return [...parts, ...document.querySelectorAll("[data-account], [data-agent]")].map((one) => { const { x, y, width: w, height: h } = one!.getBoundingClientRect(); return [x, y, w, h].join(" "); });
+    }, id);
+    for (const id of ["work", "side"]) {
+      const before = await places(id);
+      await page.locator(`[data-account="${id}"]`).getByTestId("agents-account-menu").click();
+      await page.getByTestId("agents-account-rename").click();
+      const field = page.getByTestId("agents-account-name");
+      await expect(field).toBeFocused();
+      expect(await places(id), `${id}, as the field opens`).toEqual(before);
+      const over = await field.evaluate((one) => {
+        const column = one.closest("[data-account] > *")!.getBoundingClientRect();
+        return Math.round(one.getBoundingClientRect().right - column.right);
+      });
+      expect(over, "the field ends with its column").toBeLessThanOrEqual(0);
+      await page.keyboard.press("Escape");
+      await expect(field).toHaveCount(0);
+      expect(await places(id), `${id}, as it closes`).toEqual(before);
+    }
+  });
+}
+
 test("beside the figures' column an ordinary address reads whole, and a row without figures stays low", async ({ page }) => {
   await page.setViewportSize({ width: 1040, height: 720 });
   await openTheTab(page, "ko", [account("computer", "claude@example.com", NO_FIGURES), account("work", "claude-work@example.com", NO_FIGURES), account("team", "sam@team.example")]);

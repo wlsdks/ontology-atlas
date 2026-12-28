@@ -159,7 +159,7 @@ export function AccountRow({ id, chosen = false, radio, isDense, name, address =
   );
 }
 
-/** The name in its own place, typed over: Enter or leaving keeps it, Escape puts the old one back. */
+/** The name typed over on its own line, whose height the field does not change, a little above it to clear the address: Enter or leaving keeps it, Escape puts the old one back. */
 export function RenameField({ label, name, onDone }: { label: string; name: string; /** Null where nothing is to change. */ onDone: (name: string | null) => void }) {
   const [text, setText] = useState(name);
   const over = useRef(false);
@@ -169,26 +169,28 @@ export function RenameField({ label, name, onDone }: { label: string; name: stri
     onDone(next === null || next.trim() === name ? null : next);
   };
   return (
-    <Input
-      aria-label={label}
-      size="md"
-      autoFocus
-      autoComplete="off"
-      spellCheck={false}
-      value={text}
-      data-testid="agents-account-name"
-      onFocus={(event) => event.target.select()}
-      onChange={(event) => setText(event.target.value)}
-      onBlur={() => done(text)}
-      onKeyDown={(event) => {
-        if (isImeComposing(event)) return;
-        if (event.key === 'Enter') done(text);
-        else if (event.key === 'Escape') done(null);
-        else return;
-        event.preventDefault();
-        event.stopPropagation();
-      }}
-      className="-ml-2.75 w-[calc(100%+0.6875rem)]"
-    />
+    <div className="relative h-[var(--leading-body-lg)]">
+      <Input
+        aria-label={label}
+        size="sm"
+        autoFocus
+        autoComplete="off"
+        spellCheck={false}
+        value={text}
+        data-testid="agents-account-name"
+        onFocus={(event) => event.target.select()}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={() => done(text)}
+        onKeyDown={(event) => {
+          if (isImeComposing(event)) return;
+          if (event.key === 'Enter') done(text);
+          else if (event.key === 'Escape') done(null);
+          else return;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+        className="absolute -top-1 right-0 bottom-0 -left-2.25 justify-center"
+      />
+    </div>
   );
 }
