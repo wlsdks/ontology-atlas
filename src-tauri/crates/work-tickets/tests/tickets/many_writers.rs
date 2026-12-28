@@ -64,8 +64,8 @@ fn adds_its_lines() {
 fn eight_programs_add_eight_hundred_lines_and_none_is_lost() {
     let shop = Shop::new();
     let store = shop.store();
-    for _ in 0..PROGRAMS {
-        store.begin(&asked("a", &["src/"])).expect("written");
+    for of in 1..=PROGRAMS {
+        shop.of_nobody(u32::try_from(of).expect("small"));
     }
     at_once(&shop.main(), "adds_its_lines");
     let mut lines: Vec<String> = (1..=PROGRAMS)

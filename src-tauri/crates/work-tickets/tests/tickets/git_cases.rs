@@ -1,4 +1,4 @@
-//! Sixteen ways a piece of work goes, each with what a person would say is true of it at the end, and
+//! The ways a piece of work goes, each with what a person would say is true of it at the end, and
 //! what the store says. In two it is wrong, and they are planted as such.
 
 use std::path::Path;
@@ -9,12 +9,16 @@ use work_tickets::{
 
 use crate::shop::{Shop, commit, commit_with, git, ticket};
 
-/// What Atlas does each time it looks: the newest commit made in the work, and the commit of main that
+/// What Atlas does each time it looks: the branch the work moved to, the newest commit made in the work, and the commit of main that
 /// has it, go into the ticket.
 fn look(shop: &Shop, of: u32) {
     let store = shop.store();
     let now = GitNow::of(&store).expect("Git answers");
     let mut standing = ticket(&store, of);
+    if let Some(place) = store.moved_to(&now, &standing) {
+        let moved = store.add(standing.number, &[Addition::Place(place)]);
+        standing = moved.expect("written");
+    }
     let made = now.newest_made(&standing).expect("the log is read");
     if made.is_some() {
         standing.commit.clone_from(&made);
@@ -77,7 +81,7 @@ impl Work<'_> {
 
 type Case = (&'static str, u32, TicketState, fn(&Work<'_>));
 
-const CASES: [Case; 14] = [
+const CASES: [Case; 17] = [
     ("nothing made yet", 1, TicketState::NotBegun, |work| {
         work.shop.begin(work.till);
         look(work.shop, 1);
@@ -190,6 +194,43 @@ const CASES: [Case; 14] = [
         commit(work.main, "c", "1");
         look(work.shop, 1);
     }),
+    (
+        "branch made after the ticket",
+        1,
+        TicketState::AtRest,
+        |work| {
+            work.shop.begin(work.main);
+            git(work.main, &["switch", "-q", "-c", "heat"]);
+            commit(work.main, "c", "1");
+            look(work.shop, 1);
+        },
+    ),
+    (
+        "branch made after the ticket, merged",
+        1,
+        TicketState::Merged,
+        |work| {
+            work.shop.begin(work.main);
+            git(work.main, &["switch", "-q", "-c", "heat"]);
+            commit(work.main, "c", "1");
+            look(work.shop, 1);
+            git(work.main, &["switch", "-q", "main"]);
+            commit(work.main, "b", "2");
+            git(work.main, &["merge", "-q", "--no-ff", "--no-edit", "heat"]);
+        },
+    ),
+    (
+        "never looked at, and its branch used again",
+        1,
+        TicketState::Merged,
+        |work| {
+            work.shop.begin(work.till);
+            commit(work.till, "c", "1");
+            commit(work.main, "b", "2");
+            work.merge();
+            work.shop.begin(work.till);
+        },
+    ),
     (
         "on main, only pulled what was made here before",
         1,
@@ -375,4 +416,94 @@ fn an_open_ticket_of_the_branch_is_answered_and_not_doubled() {
     // Another branch has its own.
     let other = shop.worktree("other");
     assert_eq!(shop.begin(&other).number.get(), 2);
+}
+
+fn branch_of(shop: &Shop, of: u32) -> Option<String> {
+    ticket(&shop.store(), of).branch
+}
+
+#[test]
+fn a_ticket_goes_along_only_to_a_branch_that_has_its_work_and_no_other_ticket() {
+    let shop = Shop::new();
+    let (main, till) = (shop.main(), shop.till());
+    shop.begin(&till);
+    shop.began_long_ago(1);
+    commit(&till, "c", "1");
+    // In the middle of a rebase no branch is checked out.
+    git(&till, &["checkout", "-q", "--detach"]);
+    look(&shop, 1);
+    assert_eq!(branch_of(&shop, 1).as_deref(), Some("till"));
+    // It was made from main, and has nothing of this work.
+    git(&till, &["switch", "-q", "-c", "unrelated", "main"]);
+    look(&shop, 1);
+    assert_eq!(branch_of(&shop, 1).as_deref(), Some("till"));
+    git(&till, &["switch", "-q", "-c", "on-top", "till"]);
+    look(&shop, 1);
+    assert_eq!(branch_of(&shop, 1).as_deref(), Some("on-top"));
+    // The next work has a ticket of its own there.
+    git(&till, &["switch", "-q", "-c", "next"]);
+    assert_eq!(shop.begin(&till).number.get(), 2);
+    look(&shop, 1);
+    assert_eq!(branch_of(&shop, 1).as_deref(), Some("on-top"));
+    // Once main has the work, a new branch is the next work's.
+    git(&main, &["merge", "-q", "--no-ff", "--no-edit", "on-top"]);
+    git(&till, &["switch", "-q", "-c", "after", "main"]);
+    look(&shop, 1);
+    assert_eq!(branch_of(&shop, 1).as_deref(), Some("on-top"));
+    assert_eq!(stands(&shop, 1), TicketState::Merged);
+}
+
+/// The names of all objects the repository has.
+fn objects(shop: &Shop) -> String {
+    let all = ["cat-file", "--batch-all-objects", "--batch-check"];
+    git(&shop.main(), &all)
+}
+
+#[test]
+fn a_merge_that_is_only_tried_leaves_nothing_in_the_repository() {
+    let shop = Shop::new();
+    let (main, till) = (shop.main(), shop.till());
+    shop.begin(&till);
+    commit(&till, "c", "1");
+    look(&shop, 1);
+    // Main moved on beside the squash, so that the tree of the trial is a new one before it.
+    commit(&main, "c", "0");
+    git(&main, &["rm", "-q", "c"]);
+    git(&main, &["commit", "-qm", "gone"]);
+    commit(&main, "b", "2");
+    git(&main, &["merge", "-q", "--squash", "till"]);
+    git(&main, &["commit", "-qm", "squashed"]);
+    let before = objects(&shop);
+    look(&shop, 1);
+    assert!(ticket(&shop.store(), 1).landed.is_some(), "it was tried");
+    assert_eq!(objects(&shop), before);
+}
+
+#[test]
+fn a_file_only_main_changed_is_not_of_the_work() {
+    let shop = Shop::new();
+    let (main, till) = (shop.main(), shop.till());
+    shop.begin(&till);
+    shop.began_long_ago(1);
+    commit(&main, "theirs", "1");
+    git(&till, &["merge", "-q", "--no-edit", "main"]);
+    commit(&till, "mine", "1");
+    std::fs::write(till.join("new"), "1").expect("a file");
+    let store = shop.store();
+    let begun = ticket(&store, 1);
+    let sorted = |names: Option<std::collections::HashSet<String>>| {
+        let mut names: Vec<String> = names.expect("known").into_iter().collect();
+        names.sort();
+        names
+    };
+    let now = GitNow::of(&store).expect("Git answers");
+    let since = now.changed_since_start(&begun).expect("Git answers");
+    assert_eq!(sorted(since), ["mine", "new", "theirs"]);
+    let own = now.changed_beside_main(&begun).expect("Git answers");
+    assert_eq!(sorted(own), ["mine", "new"]);
+    // Main has it all now, and can take nothing away.
+    git(&main, &["merge", "-q", "--ff-only", "till"]);
+    let now = GitNow::of(&store).expect("Git answers");
+    let own = now.changed_beside_main(&begun).expect("Git answers");
+    assert_eq!(sorted(own), ["mine", "new", "theirs"]);
 }

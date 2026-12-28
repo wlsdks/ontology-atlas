@@ -262,3 +262,16 @@ fn a_folder_without_git_and_one_of_another_repository_have_no_ticket_here() {
         "{refused:?}"
     );
 }
+
+#[test]
+fn a_kind_of_writer_only_a_later_atlas_knows_is_read_as_an_agent() {
+    for writer in ["written_by: schedule\n", ""] {
+        let shop = Shop::new();
+        shop.write(1, &BY_HAND.replace("written_by: agent\n", writer));
+        let read = ticket(&shop.store(), 1);
+        assert_eq!(read.written_by, work_tickets::WrittenBy::Agent);
+        let found = Addition::Found(vec!["a".into()]);
+        shop.store().add(number(1), &[found]).expect("written");
+        assert!(shop.text(1).contains(writer));
+    }
+}

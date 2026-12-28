@@ -1,9 +1,10 @@
 //! The tickets of one repository on the disk: read without a lock, and written one change at a time by
 //! whichever program holds it.
 
+use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use confined_files::{
     InTurn, OwnLogRefused, ProbeFolder, StoredError, StoredRecord, lock_in_turn,
@@ -14,24 +15,23 @@ use serde::de::Error as _;
 use serde_json::Error as JsonError;
 use uuid::Uuid;
 
-use crate::additions::{Addition, WorkPlace};
-use crate::form::{self, Found, NewTicket, Plan, Taker, Unfit};
+use crate::additions::{Addition, GitFacts, WorkPlace};
+use crate::form::{self, Found, MOST_POINTS, NewTicket, Plan, Taker, Unfit};
 use crate::git_now::GitNow;
 use crate::kept_text::now;
 use crate::page::Page;
-use crate::place;
-use crate::ticket::{LineId, SettledAs, Ticket, TicketNumber};
+use crate::place::{self, Asking};
+use crate::ticket::{LeftLine, SettledAs, Ticket, TicketNumber};
 
 /// Longer, the agent goes on without its ticket.
 const LONGEST_WAIT: Duration = Duration::from_secs(2);
 /// The tickets looked through for one of the same branch and for those that share a place.
 pub const NEWEST: usize = 1000;
 const MOST_FOUND: usize = 100;
-/// Past it nothing new is found and widened, so that a report still fits.
-const MOST_BEFORE_THE_END: usize = 48 * 1024;
-const MOST_BYTES: usize = 64 * 1024;
-/// A person may write on by hand.
-const MOST_READ: u64 = 256 * 1024;
+/// Past it nothing new is found and widened.
+const MOST_BEFORE_THE_END: usize = 64 * 1024;
+/// The most that is read, all of it there for a report, what settles its lines and what Git says.
+const MOST_BYTES: usize = 256 * 1024;
 /// So many lines are settled by one ticket.
 pub const MOST_LINES_SETTLED: usize = 200;
 const TRIES: usize = 3;
@@ -52,6 +52,13 @@ pub enum NotWritten {
     NoSuchLine,
     #[error("the ticket has {0} points in `done_when`, and another number was answered")]
     NotItsPoints(usize),
+    #[error(
+        "the ticket would have more than {} points in `done_when`",
+        MOST_POINTS
+    )]
+    TooManyPoints,
+    #[error("no agent has taken the ticket")]
+    NotTaken,
     #[error("a newer Atlas wrote the ticket")]
     Newer,
     #[error("the ticket's file is damaged")]
@@ -101,7 +108,7 @@ impl From<Unfit> for NotWritten {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Begun {
     New(Ticket),
-    /// Its branch had one, or another agent had taken it. Nothing was written.
+    /// The branch had one, or another agent had taken it. No ticket was written.
     AlreadyOpen(Ticket),
 }
 
@@ -110,13 +117,6 @@ impl Begun {
         let (Self::New(ticket) | Self::AlreadyOpen(ticket)) = self;
         ticket
     }
-}
-
-/// A line that was left in a ticket.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct LeftLine {
-    pub ticket: TicketNumber,
-    pub line: LineId,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -147,6 +147,7 @@ pub struct Removed {
 
 #[derive(Debug, Clone)]
 pub struct TicketStore {
+    git: Asking,
     top: PathBuf,
     shared: PathBuf,
     tickets: PathBuf,
@@ -155,8 +156,31 @@ pub struct TicketStore {
 impl TicketStore {
     /// The store of the repository `folder` is in. Nothing is written yet.
     pub fn of(folder: &Path) -> Result<Self, NotWritten> {
-        let repository = place::repository_of(folder)?;
+        Self::asking(Asking::default(), folder)
+    }
+
+    /// [`Self::of`], for one who waits: past `deadline` Git is not asked any more, and what it would have
+    /// said is not known. A ticket is written all the same.
+    pub fn of_until(folder: &Path, deadline: Instant) -> Result<Self, NotWritten> {
+        let until = Some(deadline);
+        Self::asking(Asking { until }, folder)
+    }
+
+    /// The same store with another deadline.
+    #[must_use]
+    pub fn until(mut self, deadline: Instant) -> Self {
+        self.git.until = Some(deadline);
+        self
+    }
+
+    pub(crate) fn git(&self) -> Asking {
+        self.git
+    }
+
+    fn asking(git: Asking, folder: &Path) -> Result<Self, NotWritten> {
+        let repository = place::repository_of(git, folder)?;
         Ok(Self {
+            git,
             tickets: place::tickets_in(&repository.shared),
             top: repository.top,
             shared: repository.shared,
@@ -184,7 +208,7 @@ impl TicketStore {
 
     /// The worktree of this repository that `folder` is in, as it stands now.
     pub fn place_of(&self, folder: &Path) -> Result<WorkPlace, NotWritten> {
-        let repository = place::repository_of(folder).map_err(|error| match error {
+        let repository = place::repository_of(self.git, folder).map_err(|error| match error {
             NotWritten::NoRepository => NotWritten::NotThisRepository,
             other => other,
         })?;
@@ -192,7 +216,7 @@ impl TicketStore {
             return Err(NotWritten::NotThisRepository);
         }
         // A folder can say of itself that it belongs here.
-        let listed = place::worktrees(&self.top)?;
+        let listed = place::worktrees(self.git, &self.top, &self.shared)?;
         place::listed_as(listed, &repository.top).ok_or(NotWritten::NotThisRepository)
     }
 
@@ -202,7 +226,9 @@ impl TicketStore {
     }
 
     /// [`Self::begin`], and settles `lines` of other tickets by the one it answers with, under one lock.
-    /// A line that cannot be settled stops nothing and is named.
+    /// The ticket names them as `from` before any of them is settled: where a program ends between the two,
+    /// the next write of the ticket settles the rest. A line that cannot be settled stops nothing and is
+    /// named.
     pub fn begin_from(
         &self,
         new: &NewTicket,
@@ -216,80 +242,162 @@ impl TicketStore {
         };
         let turn = self.turn()?;
         let open = match place {
-            Some(place) => self.newest_at(place)?,
+            Some(place) => self.open_at(place, finished.as_ref())?,
             None => None,
         };
+        let room = open.as_ref().map_or(0, |open| open.from.len());
+        let (from, mut refused) = turn.sorted(lines, MOST_LINES_SETTLED.saturating_sub(room));
         let begun = match open {
-            Some(open) if finished != Some(open.number) => Begun::AlreadyOpen(open),
-            _ => Begun::New(turn.create(new)?),
+            Some(open) => {
+                let naming = turn.change(open.number, |page, _| {
+                    form::add_from(page, &from);
+                    Ok(())
+                });
+                let Ok(ticket) = naming else {
+                    let why = WhyNotSettled::NotSaved;
+                    refused.extend(from.into_iter().map(|line| NotSettled { line, why }));
+                    return Ok((Begun::AlreadyOpen(open), refused));
+                };
+                Begun::AlreadyOpen(ticket)
+            }
+            None => Begun::New(turn.create(new, &from)?),
         };
-        let not_settled = turn.settle_by(begun.ticket().number, lines);
-        Ok((begun, not_settled))
+        turn.keep(finished);
+        let not_saved = turn.settle_from(begun.ticket());
+        refused.extend(not_saved.into_iter().filter(|it| from.contains(&it.line)));
+        Ok((begun, refused))
     }
 
-    /// The newest ticket of the branch that was not closed.
-    fn newest_at(&self, place: &WorkPlace) -> io::Result<Option<Ticket>> {
+    /// The ticket the work at `place` belongs to: of those that stand there, the one begun last.
+    fn last_at(&self, place: &WorkPlace) -> io::Result<Option<Ticket>> {
         let is_here = |ticket: &Ticket| match (&ticket.branch, &place.branch) {
             (Some(one), Some(other)) => one == other,
             (None, None) => form::is_folder_of(ticket, &place.folder),
             _ => false,
         };
-        let newest = self.newest(NEWEST)?.into_iter().find_map(|(_, found)| {
-            let Found::Ticket(ticket) = found else {
-                return None;
-            };
-            (ticket.is_taken() && is_here(&ticket)).then_some(*ticket)
+        let all = self.newest(NEWEST)?.into_iter();
+        let here = all.filter_map(|(_, found)| match found {
+            Found::Ticket(ticket) if ticket.is_taken() && is_here(&ticket) => Some(*ticket),
+            _ => None,
         });
-        Ok(newest.filter(|ticket| ticket.closed.is_none()))
+        Ok(here.max_by_key(Ticket::order))
     }
 
-    /// The ticket [`Self::newest_at`] names, where main has its work already.
-    fn finished_at(&self, place: &WorkPlace) -> Result<Option<TicketNumber>, NotWritten> {
-        let Some(ticket) = self.newest_at(place)? else {
+    /// The one at `place` that nobody closed and that is not `finished`.
+    fn open_at(
+        &self,
+        place: &WorkPlace,
+        finished: Option<&Finished>,
+    ) -> io::Result<Option<Ticket>> {
+        let last = self.last_at(place)?;
+        Ok(last.filter(|ticket| {
+            ticket.closed.is_none() && finished.is_none_or(|it| it.number != ticket.number)
+        }))
+    }
+
+    /// The open ticket at `place`, where main has its work already.
+    fn finished_at(&self, place: &WorkPlace) -> Result<Option<Finished>, NotWritten> {
+        let Some(ticket) = self.open_at(place, None)? else {
             return Ok(None);
         };
-        if ticket.landed.is_some() {
-            return Ok(Some(ticket.number));
-        }
-        // Where Git does not answer, the ticket stays open.
-        let is_finished = GitNow::of(self).is_ok_and(|now| now.has_landed(&ticket));
-        Ok(is_finished.then_some(ticket.number))
+        let seen = if ticket.landed.is_some() {
+            Some(GitFacts::default())
+        } else {
+            // Where Git does not answer, the ticket stays open.
+            let now = GitNow::of(self).ok();
+            now.and_then(|now| now.landed_now(&ticket).ok()).flatten()
+        };
+        Ok(seen.map(|seen| Finished {
+            number: ticket.number,
+            seen,
+        }))
     }
 
-    /// Gives a ticket nobody works on to `by`, with what its plan adds.
+    /// Gives a ticket nobody works on to `by`, with what its plan adds. Where one stands open at the place of
+    /// `by`, it answers with that one.
     pub fn take(&self, number: TicketNumber, by: &Taker, plan: &Plan) -> Result<Begun, NotWritten> {
+        let finished = self.finished_at(&by.place)?;
         let turn = self.turn()?;
-        let mut was_taken = false;
+        let open = self.open_at(&by.place, finished.as_ref())?;
+        let open = open.filter(|open| open.number != number);
+        let mut is_new = false;
         let ticket = turn.change(number, |page, ticket| {
-            was_taken = ticket.is_taken();
-            if !was_taken {
+            is_new = !ticket.is_taken() && open.is_none();
+            if is_new {
                 form::take(page, by, now());
                 form::add_plan(page, plan);
             }
             Ok(())
         })?;
-        Ok(if was_taken {
-            Begun::AlreadyOpen(ticket)
-        } else {
-            Begun::New(ticket)
-        })
+        if is_new {
+            turn.keep(finished);
+            return Ok(Begun::New(ticket));
+        }
+        let is_taken = ticket.is_taken();
+        Ok(Begun::AlreadyOpen(match open {
+            Some(open) if !is_taken => open,
+            _ => ticket,
+        }))
     }
 
-    /// Writes all of `more` or nothing of it.
+    /// The branch the work of `ticket` moved to in its own folder, as when an agent makes its branch after
+    /// its ticket; to be written as [`Addition::Place`]. None where that branch has a newer ticket.
+    pub fn moved_to(&self, now: &GitNow, ticket: &Ticket) -> Option<WorkPlace> {
+        if ticket.closed.is_some() || ticket.landed.is_some() {
+            return None;
+        }
+        let place = now.went_on_in(ticket).ok()??;
+        let last = self.last_at(place).ok()?;
+        let is_free = last.is_none_or(|last| last.order() < ticket.order());
+        is_free.then(|| place.clone())
+    }
+
+    /// Writes all of `more` or nothing of it, as the words of the ticket's own agent.
     pub fn add(&self, number: TicketNumber, more: &[Addition]) -> Result<Ticket, NotWritten> {
-        self.turn()?.change(number, |page, ticket| {
-            for addition in more {
-                form::add(page, ticket, addition, now())?;
+        self.add_signed(number, more, |_| None)
+    }
+
+    /// [`Self::add`] of the agent `by`, whose name each line gets where the ticket is another's.
+    pub fn add_as(
+        &self,
+        number: TicketNumber,
+        by: Option<&str>,
+        more: &[Addition],
+    ) -> Result<Ticket, NotWritten> {
+        self.add_signed(number, more, |ticket| form::signature_of(ticket, by))
+    }
+
+    fn add_signed(
+        &self,
+        number: TicketNumber,
+        more: &[Addition],
+        signature: impl Fn(&Ticket) -> Option<String>,
+    ) -> Result<Ticket, NotWritten> {
+        let brings_new_lines =
+            |one: &Addition| matches!(one, Addition::Found(_) | Addition::Widen { .. });
+        let turn = self.turn()?;
+        let ticket = turn.change(number, |page, ticket| {
+            // A person may settle a line of any.
+            let settles = |one: &Addition| matches!(one, Addition::Settle { .. });
+            if !ticket.is_taken() && !more.iter().all(settles) {
+                return Err(NotWritten::NotTaken);
             }
-            let brings_new_lines =
-                |one: &Addition| matches!(one, Addition::Found(_) | Addition::Widen { .. });
-            let is_full =
-                page.text().len() > MOST_BEFORE_THE_END || page.bullets("Found").len() > MOST_FOUND;
-            if is_full && more.iter().any(brings_new_lines) {
+            let by = signature(ticket);
+            let mut is_full = false;
+            for addition in more {
+                form::add(page, ticket, addition, by.as_deref(), now())?;
+                // Looked at here, and not after a report that came in the same call.
+                is_full |= brings_new_lines(addition)
+                    && (page.text().len() > MOST_BEFORE_THE_END
+                        || page.bullets("Found").len() > MOST_FOUND);
+            }
+            if is_full {
                 return Err(NotWritten::Full);
             }
             Ok(())
-        })
+        })?;
+        let _still_open = turn.settle_from(&ticket);
+        Ok(ticket)
     }
 
     pub fn read(&self, number: TicketNumber) -> Result<Found, NotWritten> {
@@ -364,7 +472,8 @@ impl TicketStore {
     }
 
     fn stored(&self, number: TicketNumber) -> io::Result<StoredRecord<(Found, Option<Page>)>> {
-        read_stored_within(&self.file_of(number), "format", 0, MOST_READ, |bytes| {
+        let most = u64::try_from(MOST_BYTES).unwrap_or(u64::MAX);
+        read_stored_within(&self.file_of(number), "format", 0, most, |bytes| {
             Ok(form::read(number, bytes))
         })
     }
@@ -377,6 +486,13 @@ impl TicketStore {
             _held: held,
         })
     }
+}
+
+/// A ticket whose work main has, though nobody closed it.
+struct Finished {
+    number: TicketNumber,
+    /// What was seen of it that its file does not say yet.
+    seen: GitFacts,
 }
 
 /// The lock, held: only through it a ticket is made or changed.
@@ -401,11 +517,15 @@ impl Turn<'_> {
         Ok(next)
     }
 
-    fn create(&self, new: &NewTicket) -> Result<Ticket, NotWritten> {
+    fn create(&self, new: &NewTicket, from: &[LeftLine]) -> Result<Ticket, NotWritten> {
+        if new.plan.done_when.len() > MOST_POINTS {
+            return Err(NotWritten::TooManyPoints);
+        }
         let number = self.next_number()?;
-        let page = form::written(number, &Uuid::new_v4().to_string(), new, now());
+        let mut page = form::written(number, &Uuid::new_v4().to_string(), new, now());
+        form::add_from(&mut page, from);
         let text = page.text();
-        if text.len() > MOST_BYTES {
+        if text.len() > MOST_BEFORE_THE_END {
             return Err(NotWritten::Full);
         }
         let (Found::Ticket(ticket), _) = form::read(number, text.as_bytes()) else {
@@ -455,58 +575,79 @@ impl Turn<'_> {
         Err(NotWritten::Busy)
     }
 
-    /// Each ticket is written once, however many of its lines are settled.
-    fn settle_by(&self, by: TicketNumber, lines: &[LeftLine]) -> Vec<NotSettled> {
+    /// Those of `lines` that stand open, each once and at most `room`, and why each other does not count.
+    fn sorted(&self, lines: &[LeftLine], room: usize) -> (Vec<LeftLine>, Vec<NotSettled>) {
+        let mut read: HashMap<TicketNumber, Result<Ticket, WhyNotSettled>> = HashMap::new();
+        let mut open: Vec<LeftLine> = Vec::new();
         let mut refused = Vec::new();
-        let (lines, too_many) = lines.split_at(lines.len().min(MOST_LINES_SETTLED));
-        let mut tickets: Vec<TicketNumber> = lines.iter().map(|line| line.ticket).collect();
+        for line in lines.iter().copied() {
+            if open.contains(&line) {
+                continue;
+            }
+            let ticket =
+                read.entry(line.ticket)
+                    .or_insert_with(|| match self.store.read(line.ticket) {
+                        Ok(Found::Ticket(ticket)) => Ok(*ticket),
+                        Ok(Found::Newer) => Err(WhyNotSettled::Newer),
+                        Err(NotWritten::NoSuchTicket) => Err(WhyNotSettled::Gone),
+                        Ok(Found::Damaged) | Err(_) => Err(WhyNotSettled::Damaged),
+                    });
+            let why = match ticket {
+                Err(why) => *why,
+                Ok(ticket) if !ticket.left().any(|left| left.line == line.line) => {
+                    WhyNotSettled::Gone
+                }
+                Ok(ticket) if ticket.settled_as(line.line).is_some() => {
+                    WhyNotSettled::AlreadySettled
+                }
+                Ok(_) if open.len() >= room => WhyNotSettled::TooMany,
+                Ok(_) => {
+                    open.push(line);
+                    continue;
+                }
+            };
+            refused.push(NotSettled { line, why });
+        }
+        (open, refused)
+    }
+
+    /// Settles each line `by` names as its `from` and never settled, and answers with those it could not.
+    /// One that was opened again since stays open.
+    fn settle_from(&self, by: &Ticket) -> Vec<NotSettled> {
+        let mut tickets: Vec<TicketNumber> = by.from.iter().map(|line| line.ticket).collect();
         tickets.sort_unstable();
         tickets.dedup();
+        let how = SettledAs::Ticket(by.number);
+        let mut refused = Vec::new();
         for number in tickets {
-            let mut here: Vec<LeftLine> = lines.to_vec();
-            here.retain(|line| line.ticket == number);
-            let mut not_here = Vec::new();
+            let here = by.from.iter().filter(|line| line.ticket == number);
             let written = self.change(number, |page, ticket| {
-                not_here.clear();
-                for (at, line) in here.iter().enumerate() {
-                    let is_twice = here.iter().take(at).any(|before| before == line);
-                    let is_left = ticket.left().any(|left| left.line == line.line);
-                    let why = if !is_left {
-                        WhyNotSettled::Gone
-                    } else if ticket.settled_as(line.line).is_some() {
-                        WhyNotSettled::AlreadySettled
-                    } else {
-                        if !is_twice {
-                            let settle = Addition::Settle {
-                                line: line.line,
-                                how: SettledAs::Ticket(by),
-                            };
-                            form::add(page, ticket, &settle, now())?;
-                        }
-                        continue;
-                    };
-                    not_here.push(NotSettled { line: *line, why });
+                for line in here.clone().map(|line| line.line) {
+                    let was_settled = ticket
+                        .settled
+                        .iter()
+                        .any(|one| one.line == line && one.how == how);
+                    if !was_settled && ticket.open_lines().any(|left| left.line == line) {
+                        form::add(page, ticket, &Addition::Settle { line, how }, None, now())?;
+                    }
                 }
                 Ok(())
             });
-            match written {
-                Ok(_) => refused.append(&mut not_here),
-                Err(error) => {
-                    let why = match error {
-                        NotWritten::NoSuchTicket => WhyNotSettled::Gone,
-                        NotWritten::Newer => WhyNotSettled::Newer,
-                        NotWritten::Damaged => WhyNotSettled::Damaged,
-                        _ => WhyNotSettled::NotSaved,
-                    };
-                    refused.extend(here.iter().map(|line| NotSettled { line: *line, why }));
-                }
+            if written.is_err() {
+                let why = WhyNotSettled::NotSaved;
+                refused.extend(here.map(|line| NotSettled { line: *line, why }));
             }
         }
-        let too_many = too_many.iter().map(|line| NotSettled {
-            line: *line,
-            why: WhyNotSettled::TooMany,
-        });
-        refused.extend(too_many);
         refused
+    }
+
+    /// Writes down what was seen of a ticket's work; where it cannot, somebody looks again.
+    fn keep(&self, finished: Option<Finished>) {
+        if let Some(Finished { number, seen }) = finished {
+            let _not_kept = self.change(number, |page, ticket| {
+                form::add(page, ticket, &Addition::Git(seen.clone()), None, now())?;
+                Ok(())
+            });
+        }
     }
 }

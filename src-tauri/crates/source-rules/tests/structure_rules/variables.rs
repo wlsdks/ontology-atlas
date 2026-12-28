@@ -2,7 +2,7 @@
 //! the product does for a person who set nothing. A module stands here when the variable it reads
 //! is known only as it runs, or when it reads all of them.
 
-pub const LISTED: [(&str, &str); 63] = [
+pub const LISTED: [(&str, &str); 64] = [
     // Where the system and other programs keep things.
     (
         "APPDATA",
@@ -168,6 +168,10 @@ pub const LISTED: [(&str, &str); 63] = [
     (
         "mcp_server::runtime",
         "the `OATLAS_…` variables above, through one lookup",
+    ),
+    (
+        "work_tickets::trial",
+        "the environment Git runs with, for a merge that is only tried in a folder of its own",
     ),
     (
         "agent_setup::program_environment",
