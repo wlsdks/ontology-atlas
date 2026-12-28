@@ -54,26 +54,31 @@ describe("buildFullDetailGroups", () => {
     expect(groups.dependsOn.rows.map((row) => row.id)).toEqual(["capability:user"]);
   });
 
-  it('puts outgoing containment in contains with the grandchild count as childCount', () => {
-    const groups = buildFullDetailGroups("domain:a", nodes, edges);
-    expect(groups.contains.total).toBe(2);
-    const child1 = groups.contains.rows.find((r) => r.id === "capability:child-1");
-    expect(child1?.childCount).toBe(1); // grandchild
-    const child2 = groups.contains.rows.find((r) => r.id === "element:child-2");
-    expect(child2?.childCount).toBe(0);
+  it('says beside a contained concept what the concept list says it holds, and nothing before the list is answered', () => {
+    const counted = (groups: ReturnType<typeof buildFullDetailGroups>) => groups.contains.rows.map((row) => [row.id, row.heldCount]);
+    const heldCounts = new Map([["domain:a", 4]]);
+    expect(counted(buildFullDetailGroups("project:root", nodes, edges, { heldCounts }))).toEqual([["domain:a", 4]]);
+    expect(counted(buildFullDetailGroups("project:root", nodes, edges))).toEqual([["domain:a", 0]]);
   });
 
-  it('puts incoming containment in belongsTo with the parent\'s child count as childCount', () => {
-    const groups = buildFullDetailGroups("domain:a", nodes, edges);
-    expect(groups.belongsTo.total).toBe(1);
-    expect(groups.belongsTo.rows[0].id).toBe("project:root");
-    expect(groups.belongsTo.rows[0].childCount).toBe(1);
+  it('puts incoming containment in belongsTo', () => {
+    expect(buildFullDetailGroups("domain:a", nodes, edges).belongsTo.rows.map((row) => row.id)).toEqual(["project:root"]);
   });
 
   it('puts incoming non-containment in usedBy', () => {
     const groups = buildFullDetailGroups("domain:a", nodes, edges);
     expect(groups.usedBy.total).toBe(1);
     expect(groups.usedBy.rows[0].id).toBe("capability:user");
+  });
+
+  it('leaves out what only lists a concept, at both ends, as the list and the map do', () => {
+    const shared = [
+      { from: "capability:child-1", to: "element:grandchild", type: "contains" },
+      { from: "capability:user", to: "element:grandchild", type: "contains", listedOnly: true as const },
+    ];
+    expect(buildFullDetailGroups("capability:child-1", nodes, shared).contains.rows.map((row) => row.id)).toEqual(["element:grandchild"]);
+    expect(buildFullDetailGroups("capability:user", nodes, shared).contains.total).toBe(0);
+    expect(buildFullDetailGroups("element:grandchild", nodes, shared).belongsTo.rows.map((row) => row.id)).toEqual(["capability:child-1"]);
   });
 
   it('puts outgoing non-containment in dependsOn', () => {
@@ -136,30 +141,11 @@ describe("buildFullDetailGroups", () => {
       "domain:a",
       nodes,
       edges,
-      new Set(["capability:child-1"]),
+      { changedIds: new Set(["capability:child-1"]) },
     );
     const row = groups.contains.rows.find((r) => r.id === "capability:child-1");
     expect(row?.fresh).toBe(true);
     const other = groups.contains.rows.find((r) => r.id === "element:child-2");
     expect(other?.fresh).toBe(false);
-  });
-
-  it('counts authored containment edges in either direction, including duplicates and unresolved children', () => {
-    const mixed = [
-      { from: "domain:a", to: "capability:child-1", type: "contains" },
-      { from: "capability:child-1", to: "element:grandchild", type: "contains" },
-      { from: "capability:child-1", to: "element:grandchild", type: "contains" },
-      { from: "element:grandchild", to: "capability:child-1", type: "belongs_to" },
-      { from: "capability:child-1", to: "element:missing", type: "contains" },
-      { from: "capability:child-1", to: "capability:child-1", type: "contains" },
-      { from: "capability:child-1", to: "domain:a", type: "depends_on" },
-    ];
-    const groups = buildFullDetailGroups("domain:a", nodes, mixed);
-    expect(groups.contains.rows).toEqual([{
-      id: "capability:child-1", title: "Child One", kind: "capability",
-      childCount: 5, fresh: false,
-    }]);
-    expect(groups.usedBy.rows[0]?.childCount).toBe(5);
-    expect(buildFullDetailGroups("domain:a", nodes, []).contains.rows).toEqual([]);
   });
 });

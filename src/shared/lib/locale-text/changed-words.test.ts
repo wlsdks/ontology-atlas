@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { changedWords, latestChangeMs } from "./updated-date";
+import { changedWords } from "./changed-words";
 
 const NOW = new Date(2026, 11, 9, 12).getTime();
 const ago = (days: number) => `${days} ago`;
@@ -16,12 +16,5 @@ describe("changedWords", () => {
 
   it("adds the year to a day from another year", () => {
     expect(changedWords(at(2025, 1, 3), "en", NOW, ago)).toBe("Jan 3, 2025");
-  });
-});
-
-describe("latestChangeMs", () => {
-  it("takes the newest readable time, and none when there is none", () => {
-    expect(latestChangeMs(["2026-11-13T00:00:00Z", undefined, "2026-12-09T00:00:00Z", "not a date"])).toBe(Date.parse("2026-12-09T00:00:00Z"));
-    expect(latestChangeMs([null, "x"])).toBeNull();
   });
 });

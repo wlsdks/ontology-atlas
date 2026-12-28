@@ -1,17 +1,7 @@
-import { calendarDaysBetween } from "@/shared/lib/locale-text/calendar-days";
+import { calendarDaysBetween } from "./calendar-days";
 
 /** Days a change is told by how long ago it was; past them its date says more. */
 const AGO_DAYS = 7;
-
-/** The newest of the times given, `null` when none is readable. O(n). */
-export function latestChangeMs(times: Iterable<string | Date | null | undefined>): number | null {
-  let latest: number | null = null;
-  for (const time of times) {
-    const at = time ? new Date(time).getTime() : Number.NaN;
-    if (!Number.isNaN(at) && (latest === null || at > latest)) latest = at;
-  }
-  return latest;
-}
 
 /**
  * When something last changed, in words: `ageOf` for the last week, then the day ("Dec 9"),

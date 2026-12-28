@@ -5,6 +5,12 @@ import { axisPercent, daysAgo, driftMarks } from "./drift-track";
 const NOW = Date.parse("2026-12-09T12:00:00Z");
 
 describe("daysAgo", () => {
+  it("counts the calendar's days, so a change at 23:00 is yesterday's at 09:00 the next morning", () => {
+    const morning = new Date(2026, 11, 9, 9).getTime();
+    expect(daysAgo(new Date(2026, 11, 8, 23).toISOString(), morning)).toBe(1);
+    expect(daysAgo(new Date(2026, 11, 9, 0, 5).toISOString(), morning)).toBe(0);
+  });
+
   it("counts whole days back from now, today as 0, and keeps an unknown time unknown", () => {
     expect(daysAgo("2026-12-09T01:00:00Z", NOW)).toBe(0);
     expect(daysAgo("2026-12-08T11:00:00Z", NOW)).toBe(1);

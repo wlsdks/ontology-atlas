@@ -5,8 +5,8 @@ import { useGitAnswer, useOpenFolderRoot, type GitQuestion } from './git-answers
 
 interface RecentChanges {
   recentNodeIds: ReadonlySet<string>;
-  /** The newest first; `agoDays` 0 is today. */
-  rows: readonly { id: string; agoDays: number }[];
+  /** The newest first. */
+  rows: readonly { id: string; changedAtMs: number }[];
   windowDays: number;
 }
 
@@ -26,16 +26,16 @@ function recentQuestion(days: number | null): GitQuestion<RecentChanges> {
       const reply = await recentConceptsOfOpenVault(at, look, Date.now(), days);
       if (reply.answer === 'history-moving') return 'moving';
       const { nodes } = folder.ontology;
-      const rows = reply.concepts.flatMap(({ concept, agoDays }) => {
+      const rows = reply.concepts.flatMap(({ concept, changedAtMs }) => {
         const id = nodes[concept]?.id;
-        return id === undefined ? [] : [{ id, agoDays }];
+        return id === undefined ? [] : [{ id, changedAtMs }];
       });
       return { value: { recentNodeIds: new Set(rows.map((row) => row.id)), rows, windowDays: reply.windowDays } };
     },
     isSame: (shown, next) =>
       shown.windowDays === next.windowDays &&
       shown.rows.length === next.rows.length &&
-      shown.rows.every((row, at) => row.id === next.rows[at]!.id && row.agoDays === next.rows[at]!.agoDays),
+      shown.rows.every((row, at) => row.id === next.rows[at]!.id && row.changedAtMs === next.rows[at]!.changedAtMs),
   };
 }
 

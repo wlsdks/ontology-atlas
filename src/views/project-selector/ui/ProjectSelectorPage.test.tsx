@@ -44,12 +44,26 @@ describe('the day a project card shows', () => {
   afterEach(() => resetGitAnswers());
 
   it('is the last commit of its document, as Documents says it, not the day the file was written', async () => {
-    const committedAt = new Date(Date.now() - 40 * DAY_MS).toISOString();
+    const committedAt = new Date(Date.now() - 5 * DAY_MS).toISOString();
     api.invoke.mockImplementation(bridgeWithHistory(folder, () => ({
       documents: { 'project.md': { exists: true, lastChangedAt: committedAt, lastCommit: 'a'.repeat(40) } },
     })));
     await open();
-    await waitFor(() => expect(card()).toHaveTextContent('40d ago'));
+    await waitFor(() => expect(card()).toHaveTextContent('5d ago'));
+  });
+
+  it('is the newest change to anything the project holds, as its own page says it', async () => {
+    folder = await heldVaultThroughRust({
+      'project.md': '---\nkind: project\ntitle: Shop\ncontains: [domains/orders]\n---\n',
+      'domains/orders.md': '---\nkind: domain\ntitle: Orders\ncapabilities: [capabilities/pay]\n---\n',
+      'capabilities/pay.md': '---\nkind: capability\ntitle: Pay\n---\n',
+    });
+    const committed = (days: number) => ({ exists: true, lastChangedAt: new Date(Date.now() - days * DAY_MS).toISOString(), lastCommit: 'a'.repeat(40) });
+    api.invoke.mockImplementation(bridgeWithHistory(folder, () => ({
+      documents: { 'project.md': committed(40), 'domains/orders.md': committed(20), 'capabilities/pay.md': committed(3) },
+    })));
+    await open();
+    await waitFor(() => expect(card()).toHaveTextContent('3d ago'));
   });
 
   it('is left out while Git is asked, and is the file’s day when Git cannot say', async () => {

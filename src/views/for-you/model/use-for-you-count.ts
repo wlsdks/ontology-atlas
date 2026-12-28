@@ -6,6 +6,7 @@ import { readForYouRowCount } from '@/shared/lib/vault-folder/native-vault/tauri
 import type { AnswerTurn } from '@/widgets/agent-talk-panel';
 
 import { answerStageOf, isQuestionGone, isUnderWay } from './answer-turn';
+import { useListedSessionCount } from './listed-sessions';
 import { useFolderAnswers } from './sent-answers';
 import { useAskRows, useCutOffActs } from './use-for-you-sources';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
@@ -24,12 +25,13 @@ export function answeredSince(turns: Iterable<AnswerTurn>, readAt: number): numb
  * questions whose answer is being written. The read runs in an effect, after the first paint, and
  * again only when `folderStamp` (the folder's fingerprint) changes, one of the folder's Unverified
  * turns ends, or an answer settled or was undone; never while an answer is being written, when the
- * document may already have lost the question the count takes away. Claude Code sessions are left
- * out: their list is read only while For you is visible.
+ * document may already have lost the question the count takes away. Claude Code sessions count while
+ * the page lists them: their list may be read for a visible page alone, and the rail's hint says so.
  */
 export function useForYouCount(rootPath: string | null, folderStamp: unknown): number {
   const asks = useAskRows(rootPath).length;
   const acts = useCutOffActs();
+  const sessions = useListedSessionCount();
   const cutOff = rootPath && acts.status === 'ready' ? acts.rows.length : 0;
   const folder = useVaultSessionIdentityScope();
   const snapshot = useWorkRunSnapshot();
@@ -61,5 +63,5 @@ export function useForYouCount(rootPath: string | null, folderStamp: unknown): n
       current = false;
     };
   }, [rootPath, folderStamp, turnEnds, stamp, answering]);
-  return asks + cutOff + (count && count.rootPath === rootPath ? Math.max(0, count.value - answeredSince(turns.values(), count.readAt)) : 0);
+  return asks + cutOff + sessions + (count && count.rootPath === rootPath ? Math.max(0, count.value - answeredSince(turns.values(), count.readAt)) : 0);
 }

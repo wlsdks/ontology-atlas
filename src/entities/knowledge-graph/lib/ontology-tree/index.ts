@@ -9,6 +9,7 @@ export {
   filterTreeByNodeIds,
   filterTreeExcludeKind,
 } from "./filter-tree";
+export { heldCount } from "./held-count";
 export { domainAround, holderByConcept, isContainmentRelation } from "./relations";
 export { formatAgentPostChangeSyncPacket } from "./agent-readiness";
 export {

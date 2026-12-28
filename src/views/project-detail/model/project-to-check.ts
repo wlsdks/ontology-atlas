@@ -1,4 +1,4 @@
-import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
+import { isProjectConcept, type KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import type { ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
 import { nameOrder } from "@/shared/lib/locale-text/text-order";
 
@@ -57,10 +57,6 @@ export interface ProjectToCheck {
   untold: number;
   /** How many concepts Review lists in the whole folder, this project's among them. */
   folderReviewCount: number;
-}
-
-export function isProjectConcept(node: Pick<KnowledgeGraphNode, "id" | "projectIds">, projectSlug: string): boolean {
-  return node.projectIds.includes(projectSlug) || node.id === `project:${projectSlug}`;
 }
 
 const nameOf = (node: KnowledgeGraphNode) => node.display ?? node.title;

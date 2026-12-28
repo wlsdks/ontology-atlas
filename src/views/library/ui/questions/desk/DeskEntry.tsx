@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import { formatSourceBytes, type LibrarySourceRow, type VaultDoc } from '@/entities/docs-vault';
+import { awaitsFirstPage, formatSourceBytes, type LibrarySourceRow, type VaultDoc } from '@/entities/docs-vault';
 import { recentDeskPages } from '@/features/library';
 import { controlClass } from '@/shared/ui/control-class';
 import { wikiDayText } from '../../../model/index-column/wiki-day-text';
@@ -12,7 +12,7 @@ const UNWRITTEN_ROWS = 3;
 
 const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
-/** Before a search: the pages written most recently, in their own words, then the sources no page was written from. */
+/** Before a search: the pages written most recently, in their own words, then the sources that wait for a page. */
 export function DeskEntry({ docs, listingVersion, sources, onOpenWiki, onOpenSource, onShowSources }: {
   docs: readonly VaultDoc[];
   /** Changes whenever a page or source is added, removed or rewritten; the lists recompute only then. */
@@ -27,7 +27,7 @@ export function DeskEntry({ docs, listingVersion, sources, onOpenWiki, onOpenSou
   const [nowMs] = useState(() => Date.now());
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `listingVersion` stands for `docs`: a new array of the same files must not re-scan a large wiki.
   const recent = useMemo(() => recentDeskPages(docs, RECENT_ROWS), [listingVersion]);
-  const unwritten = useMemo(() => sources.filter((source) => source.state === 'not-compiled'), [sources]);
+  const unwritten = useMemo(() => sources.filter(awaitsFirstPage), [sources]);
 
   return <div data-testid="question-desk-entry" className="flex flex-col gap-10">
     {recent.length > 0 ? <section aria-labelledby="question-desk-recent-title" data-testid="question-desk-recent">

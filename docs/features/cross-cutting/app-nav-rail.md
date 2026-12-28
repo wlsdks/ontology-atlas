@@ -37,8 +37,8 @@ routes: []
   a tool group of one tile joins the next, so no tile stands alone between two gaps, but for My constellation, whose own
   gap stays after a lone Agents. Each of these
   tiles has a one-line meaning (`navRail.hints.<id>`), shown to its right on hover and keyboard focus where the
-  rail draws names, and only spoken where it does not; leaving or Escape puts it away. With proposals waiting in Harness › Improve, the Harness tile counts
-  them and names the count "N proposals waiting in Improve". MCP is a tab of Agents; `/mcp` redirects
+  rail draws names, and only spoken where it does not; leaving or Escape puts it away. Proposals waiting in Harness › Improve
+  count on the Needs you tile, with the rest of what waits for the person. MCP is a tab of Agents; `/mcp` redirects
   there and has no tile. Automations (`/automations`, `g u`) has no tile on this rail while no run
   is going or unread: it opens by address, its `G` key, Settings › Folder › Automations and a
   run's doors, and on its page no tile is active. While a run is going or its result is unread its

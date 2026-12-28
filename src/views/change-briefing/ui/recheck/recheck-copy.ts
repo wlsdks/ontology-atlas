@@ -1,8 +1,8 @@
 import { useLocale, useNow, useTranslations } from 'use-intl';
 import type { RecheckRow } from '../../model/recheck';
 import { isWholeReading, type RecheckReading } from '../../model/use-recheck';
+import { calendarDaysBetween } from '@/shared/lib/locale-text/calendar-days';
 
-const DAY_MS = 86_400_000;
 /** Within a week a change reads as a day count ("3 days ago"); older, as its date. */
 const RELATIVE_DAYS = 7;
 
@@ -15,14 +15,10 @@ export function useWhen(): (iso: string | null | undefined) => string {
   return (iso) => {
     if (!iso) return '';
     const at = new Date(iso);
-    const days = Math.floor((startOfDay(now) - startOfDay(at)) / DAY_MS);
+    const days = calendarDaysBetween(at.getTime(), now.getTime());
     if (days >= 0 && days < RELATIVE_DAYS) return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-days, 'day');
     return shortDate(locale, at);
   };
-}
-
-function startOfDay(at: Date): number {
-  return new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
 }
 
 export function shortDate(locale: string, at: Date): string {

@@ -1,3 +1,4 @@
+import { calendarDaysBetween } from "@/shared/lib/locale-text/calendar-days";
 import type { WikiRow, WikiRowGroup } from "@/shared/lib/open-vault/library-protocol";
 
 /**
@@ -29,16 +30,11 @@ export type WikiIndexDay =
 const NOW_WINDOW_MS = 5 * 60_000;
 const AGO_DAYS_UNDER = 7;
 
-function localDayIndex(ms: number): number {
-  const date = new Date(ms);
-  return Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
-}
-
 /** The row's date, by local calendar days; null when the page has none to show. */
 export function wikiIndexDay(writtenAtMs: number | null, nowMs: number): WikiIndexDay | null {
   if (writtenAtMs === null) return null;
   if (nowMs - writtenAtMs < NOW_WINDOW_MS) return { kind: "now" };
-  const days = localDayIndex(nowMs) - localDayIndex(writtenAtMs);
+  const days = calendarDaysBetween(writtenAtMs, nowMs);
   if (days <= 0) return { kind: "today" };
   if (days === 1) return { kind: "yesterday" };
   if (days < AGO_DAYS_UNDER) return { kind: "ago", days };

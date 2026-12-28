@@ -40,13 +40,13 @@ function Row({
   row,
   onSelectNode,
   freshDotTitle,
-  showChildCount,
+  showHeldCount,
 }: {
   row: FullDetailConnectionRow;
   onSelectNode: (id: string) => void;
   freshDotTitle: string;
-  /** Only the contains group counts children, so a number beside a partner always means its links. */
-  showChildCount: boolean;
+  /** Only the contains group counts what a row holds, so a number beside a partner always means its links. */
+  showHeldCount: boolean;
 }) {
   return (
     <button type="button" onClick={() => onSelectNode(row.id)} data-fulldetail-row={row.id} className={ROW_CLASS}>
@@ -60,7 +60,7 @@ function Row({
           style={{ backgroundColor: "var(--map-panel-power-on)" }}
         />
       ) : null}
-      {showChildCount && row.childCount > 0 ? <span className={COUNT_CLASS}>{row.childCount}</span> : null}
+      {showHeldCount && row.heldCount > 0 ? <span className={COUNT_CLASS}>{row.heldCount}</span> : null}
     </button>
   );
 }
@@ -116,7 +116,7 @@ function Group({
         ]
       : []),
     ...view.rows.map((row) => (
-      <Row key={row.id} row={row} onSelectNode={onSelectNode} freshDotTitle={labels.freshDotTitle} showChildCount={dataGroup === "contains"} />
+      <Row key={row.id} row={row} onSelectNode={onSelectNode} freshDotTitle={labels.freshDotTitle} showHeldCount={dataGroup === "contains"} />
     )),
   ];
   // One row more is shown rather than hidden behind a press.

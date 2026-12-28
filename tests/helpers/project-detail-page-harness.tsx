@@ -119,7 +119,7 @@ const hoistedMocks = vi.hoisted(() => ({
     stalePaths: new Map<string, { path: string; gone: boolean; changedAt: string | null; documentChangedAt: string | null }>(),
     untold: new Map<string, unknown>(),
   },
-  recent: { reading: false, windowDays: 7, rows: [] as { id: string; agoDays: number }[], recentNodeIds: new Set<string>() },
+  recent: { reading: false, windowDays: 7, rows: [] as { id: string; changedAtMs: number }[], recentNodeIds: new Set<string>() },
   docDates: { reading: false, index: new Map<string, string>() },
   reviewRows: [] as ReviewQueueRow[],
   conceptGaps: { documents: new Set<string>(), definition: new Set<string>(), domain: new Set<string>() },

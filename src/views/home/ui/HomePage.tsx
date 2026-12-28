@@ -427,7 +427,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     }
   }, [renderedIndexState, neural, talkDockFrameOpen, selectedSlugRef]);
   const topologyInspectorState = useTopologyInspectorState({
-    setExpandAllActive, setRouteState, nodeFocus, datasheetModel, mapModel, analysisMode, selectedSlug,
+    setExpandAllActive, setRouteState, nodeFocus, datasheetModel, conceptIndex, mapModel, analysisMode, selectedSlug,
     topologyCanvasFocus, topologyVaultReadModel, topologyAuthoring, homeWorkbenchController,
     topologyIndexPresentation
   });

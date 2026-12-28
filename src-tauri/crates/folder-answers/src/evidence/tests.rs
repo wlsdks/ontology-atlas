@@ -438,8 +438,26 @@ fn recent(ages: &[i64], days: Option<u32>) -> (u32, Vec<u32>) {
     else {
         panic!("recent concepts");
     };
-    let ages = concepts.iter().map(|recent| recent.ago_days).collect();
+    let ages = concepts
+        .iter()
+        .map(|recent| u32::try_from((NOW - recent.changed_at_ms) / DAY_MS).expect("a past day"))
+        .collect();
     (window_days, ages)
+}
+
+#[test]
+fn a_recent_concept_says_when_it_changed_and_leaves_the_day_to_the_reader() {
+    let (rows, facts) = aged(&[0, 1]);
+    let ten_hours_on = NOW + 10 * 60 * 60 * 1000;
+    let question = DocDatesQuestion::Recent {
+        now_ms: ten_hours_on,
+        days: Some(7),
+    };
+    let DocDatesReply::Recent { concepts, .. } = doc_dates(&rows, Some(&facts), &question) else {
+        panic!("recent concepts");
+    };
+    let changed: Vec<i64> = concepts.iter().map(|recent| recent.changed_at_ms).collect();
+    assert_eq!(changed, vec![NOW, NOW - DAY_MS]);
 }
 
 #[test]

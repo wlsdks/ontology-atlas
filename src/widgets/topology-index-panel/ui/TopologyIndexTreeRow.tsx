@@ -3,7 +3,7 @@ import { useLatinEyebrow } from "@/shared/lib/locale-text/latin-eyebrow";
 import { useRowDisclosure } from "@/shared/lib/list-rows/use-row-disclosure";
 import { ChevronRight } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import type { DomainCensusRow, OntologyTreeNode } from "@/entities/knowledge-graph";
+import { heldCount, type DomainCensusRow, type OntologyTreeNode } from "@/entities/knowledge-graph";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 import { HighlightedText } from "@/shared/ui";
 import { ADD_KINDS_BY_GROUP, type IndexAddConcept, type IndexAddKind, TopologyIndexAddRow } from "./TopologyIndexAddRow";
@@ -60,9 +60,6 @@ export interface TopologyIndexTreeRowProps {
 }
 
 /** One rule for every row's number: the concepts inside it through any number of steps, itself left out. */
-const conceptsInside = (entry: OntologyTreeNode): number =>
-  entry.children.reduce((count, child) => count + 1 + conceptsInside(child), 0);
-
 export function TopologyIndexTreeRow({
   entry,
   depth,
@@ -96,7 +93,7 @@ export function TopologyIndexTreeRow({
   const eyebrow = useLatinEyebrow("tracking-[var(--tracking-caps-08)]");
   const isDomain = node.kind === "domain";
   const censusRow = domainCensus?.get(node.id) ?? null;
-  const count = censusRow ? censusRow.total : hasChildren ? conceptsInside(entry) : null;
+  const count = heldCount(entry, domainCensus);
   const {
     mounted: branchMounted,
     open: branchOpen,

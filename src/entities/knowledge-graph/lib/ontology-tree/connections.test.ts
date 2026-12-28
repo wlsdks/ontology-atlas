@@ -13,13 +13,43 @@ describe("buildConnections", () => {
     const rows = buildConnections("capability:checkout", nodes, [
       { from: "capability:checkout", to: "capability:payment", type: "depends_on", label: "  Payment must clear before an order exists.  " },
       { from: "capability:cart", to: "capability:checkout", type: "depends_on" },
-      { from: "document:adr-2", to: "capability:checkout", type: "describes", label: "   " },
+      { from: "capability:cart", to: "capability:checkout", type: "relates", label: "   " },
     ]);
     expect(rows.map((row) => [row.id, row.direction, row.reason])).toEqual([
       ["capability:payment", "outgoing", "Payment must clear before an order exists."],
       ["capability:cart", "incoming", null],
-      ["document:adr-2", "incoming", null],
+      ["capability:cart", "incoming", null],
     ]);
+  });
+});
+
+describe("what a concept is connected to", () => {
+  const shared = [
+    ...nodes,
+    { id: "element:cart", title: "Cart", kind: "element" },
+    { id: "document:guide", title: "Guide", kind: "document" },
+  ];
+  const rolesOf = (id: string, edges: Parameters<typeof buildConnections>[2]) => {
+    const roles = groupConnectionsByRole(buildConnections(id, shared, edges));
+    return Object.fromEntries(Object.entries<{ id: string }[]>({ ...roles }).map(([role, rows]) => [role, rows.map((row) => row.id)]).filter(([, ids]) => ids.length > 0));
+  };
+
+  it("is not what only lists it, nor what it only lists", () => {
+    const edges = [
+      { from: nodes[0]!.id, to: "element:cart", type: "contains" },
+      { from: nodes[1]!.id, to: "element:cart", type: "contains", listedOnly: true as const },
+    ];
+    expect(rolesOf(nodes[0]!.id, edges)).toEqual({ contains: ["element:cart"] });
+    expect(rolesOf(nodes[1]!.id, edges)).toEqual({});
+    expect(rolesOf("element:cart", edges)).toEqual({ belongsTo: [nodes[0]!.id] });
+  });
+
+  it("is not used by a document about it, which the map does not draw", () => {
+    const edges = [
+      { from: "document:guide", to: nodes[0]!.id, type: "describes" },
+      { from: nodes[1]!.id, to: nodes[0]!.id, type: "depends_on" },
+    ];
+    expect(rolesOf(nodes[0]!.id, edges)).toEqual({ usedBy: [nodes[1]!.id] });
   });
 });
 

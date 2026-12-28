@@ -40,7 +40,7 @@ import {
 } from "@/features/project-data-source";
 import { docsVaultAddress, openedFromProject, noteOfProject, type FolderProject } from "@/entities/docs-vault";
 import { VaultConflictError, useLocalVaultState } from "@/entities/vault-session";
-import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
+import { isProjectConcept, projectChangedAtMs, resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import type { OpenVaultIdentity } from "@/shared/lib/open-vault/open-vault-protocol";
 import { projectOfOpenVault } from "@/shared/lib/open-vault/tauri-open-vault-tree-facts";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
@@ -49,6 +49,7 @@ import { ConversationDoor, useChatWidth, useLendsItsDock } from "@/widgets/agent
 import { useProjectAgent } from "../lib/use-project-agent";
 import { ProjectAgentDock } from "./ProjectAgentDock";
 import { useFolderAnswer, useOntologyInsight, type StaleEvidencePath } from "@/features/vault-ontology";
+import { changedWords } from "@/shared/lib/locale-text/changed-words";
 import { useDocumentTitle } from "@/shared/lib/public-pages/use-document-title";
 import { useViewportBelow } from "@/shared/lib/use-viewport-below";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
@@ -61,9 +62,8 @@ import { buildConnectedProjects, findRelatesGraphProjectSlugs } from "../model/c
 import { buildAgentHandoffSnippet } from "../model/agent-handoff-snippet";
 import { splitProjectBrief } from "../model/project-brief";
 import { resolveProjectLead } from "../model/project-lead";
-import { buildProjectToCheck, isProjectConcept } from "../model/project-to-check";
+import { buildProjectToCheck } from "../model/project-to-check";
 import { buildProjectChanged } from "../model/project-changed";
-import { changedWords, latestChangeMs } from "../model/updated-date";
 import { useAgeWords } from "./now/now-parts";
 import { ProjectNowFactsReader, type ProjectNowFacts } from "./now/ProjectNowFactsReader";
 import { ProjectActions } from "./ProjectActions";
@@ -333,20 +333,9 @@ export function ProjectDetailPage({
       domainNameById,
       locale,
     });
-    const changed = buildProjectChanged(recentChanges.reading ? [] : recentChanges.rows, insightNodes, project.slug, locale);
-    // The project changed when any document it holds did, not only its own file.
-    const newestAgo = changed.rows[0]?.agoDays;
-    const changedAtMs =
-      docDates.reading || recentChanges.reading
-        ? null
-        : latestChangeMs([
-            docDates.index.get(project.noteSlug) ?? project.updatedAt,
-            ...composition.flatMap((domain) => domain.capabilities.flatMap((capability) => [capability, ...capability.elements]).concat(domain.looseElements)).map((held) => (held.docSlug ? docDates.index.get(held.docSlug) : null)),
-          ]);
-    const updated =
-      newestAgo !== undefined && !docDates.reading
-        ? ageOf(newestAgo)
-        : changedAtMs === null ? null : changedWords(changedAtMs, locale, nowMs, ageOf);
+    const changed = buildProjectChanged(recentChanges.reading ? [] : recentChanges.rows, insightNodes, project.slug, locale, nowMs);
+    const changedAtMs = docDates.reading ? null : projectChangedAtMs(project, insightNodes, docDates.index);
+    const updated = changedAtMs === null ? null : changedWords(changedAtMs, locale, nowMs, ageOf);
     const relatesGraphSlugs = findRelatesGraphProjectSlugs(insightNodes, insightEdges, project.slug);
     const connectedProjects = buildConnectedProjects(project, related, relatesGraphSlugs);
 
