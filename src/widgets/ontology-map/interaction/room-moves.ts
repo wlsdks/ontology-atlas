@@ -5,8 +5,6 @@
  */
 export interface MapRoomMove {
   durationMs: number;
-  /** How much of the map's right side the panel takes from now, less what it took before. */
-  takesFromRight: number;
 }
 
 const listeners = new Set<(move: MapRoomMove) => void>();

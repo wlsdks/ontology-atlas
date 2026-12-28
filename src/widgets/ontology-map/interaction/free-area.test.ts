@@ -272,15 +272,16 @@ describe("measureCanvasInsets", () => {
 });
 
 describe("measureTalkReach", () => {
-  it("counts the open talk panel's column and neither a hidden one nor a concept's panel", () => {
+  it("counts the room held for the talk before its panel is drawn, and neither an empty room nor a concept's panel", () => {
+    let talk = 520;
     const at = (x: number, width: number) => ({ left: x, right: x + width, top: 0, bottom: 800, x, y: 0, width, height: 800, toJSON: () => null }) as DOMRect;
-    document.body.innerHTML = '<canvas></canvas><aside data-topology-camera-obstacle="side-panel"></aside><div data-dock-frame="open"></div>';
-    const [canvas, inspector, dock] = [...document.body.children] as [Element, Element, Element];
+    document.body.innerHTML = '<canvas></canvas><aside data-topology-camera-obstacle="side-panel"></aside><div data-talk-room=""></div>';
+    const [canvas, inspector, room] = [...document.body.children] as [Element, Element, Element];
     canvas.getBoundingClientRect = () => at(64, 1346);
     inspector.getBoundingClientRect = () => at(500, 352);
-    dock.getBoundingClientRect = () => at(890, 520);
+    room.getBoundingClientRect = () => at(1410 - talk, talk);
     expect(measureTalkReach(canvas)).toBe(520);
-    dock.setAttribute("data-dock-frame", "closed");
+    talk = 0;
     expect(measureTalkReach(canvas)).toBe(0);
   });
 });

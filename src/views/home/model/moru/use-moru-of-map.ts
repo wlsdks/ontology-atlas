@@ -5,6 +5,7 @@ import { hideSeatedFix } from '@/features/workarounds-fix';
 import { modalStands } from '@/shared/lib/overlays/escape-layers';
 import { isTauriVaultRuntime } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useAppTalk, useIsTalkPieceHere, useTalkTold, type PanelMove } from '@/widgets/agent-talk-panel';
+import { tellMapRoomMoves } from '@/widgets/ontology-map';
 
 import type { useTopologyAgentOrchestration } from '../agent/use-topology-agent-orchestration';
 import { followPanel } from './follow-panel';
@@ -49,6 +50,10 @@ export function useMoruOfMap({ isPanelOpen, restoreKnown, vaultStatus, agentDock
   const onPanelMoves = useCallback((move: PanelMove) => {
     if (pageRef.current) followPanel(pageRef.current, move);
   }, []);
+  // The panel tells its own movement. Hidden or opened before its code has come, it cannot yet.
+  useLayoutEffect(() => {
+    if (!isPieceHere) tellMapRoomMoves({ durationMs: 0 });
+  }, [isPanelOpen, isPieceHere]);
 
   const isLarge = moruSizePreference.use() === 'large';
   const rightPanelTop = isInApp ? (isShown && isLarge ? LARGE_STANDS_AT : UNDER_THE_ROW.line) : null;
