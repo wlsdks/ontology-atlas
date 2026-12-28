@@ -5,6 +5,7 @@ use std::sync::LazyLock;
 
 use act_door::{CatalogueBuilder, Door, PageMint, Turns};
 use serde_json::{Value, json};
+use shown_changes::second_names::SecondNames;
 use test_acts::Acts;
 use tokio::runtime::Builder;
 
@@ -62,4 +63,39 @@ fn the_log_holds_the_hash_of_a_stash_and_not_its_name() {
     assert_eq!(repo.stashes(), [stash]);
     let log = fs::read_to_string(repo.dir.join("atlas/acts.log")).unwrap();
     assert!(log.contains(stash) && !log.contains("비밀"), "{log}");
+}
+
+/// Edits that a press which was cut off left in a commit alone are offered first, beside a file in the way.
+#[test]
+fn a_press_of_merge_lists_the_edits_that_an_earlier_one_left_before_anything_stands_against_it() {
+    let repo = Planted::new("door-edits-aside", &[("a 가.md", "a\n"), ("b.md", "b\n")]);
+    repo.branch_with("기능", &[("c.md", "theirs\n")]);
+    repo.write("a 가.md", "mine\n");
+    let edits = repo.git(&["stash", "create"]);
+    let mut note = SecondNames::of(&repo.work, Vec::new(), false)
+        .unwrap()
+        .unwrap();
+    note.note_edits(&edits).unwrap();
+    drop(note);
+    repo.git(&["checkout", "-q", "--", "a 가.md"]);
+    repo.write("c.md", "in the way\n");
+    let atlas = atlas(&repo);
+    let here = repo.here();
+    let asked = json!({
+        "vaultPath": repo.work,
+        "from": { "kind": "local", "branch": "기능" },
+        "commit": repo.git(&["rev-parse", "기능"]),
+        "seen": { "branch": here.branch, "head": here.head },
+        "atConflict": "refuse",
+    });
+    let offer = atlas.offer("branch_merge", &asked).unwrap();
+    assert_eq!(offer["shown"], json!({ "kind": "ready" }));
+    let ended = atlas.pressed(&offer).unwrap();
+    let did = &ended[0]["did"];
+    assert_eq!(did["why"]["kind"], "found-aside", "{ended}");
+    assert_eq!(did["why"]["found"]["stashes"], json!([edits]), "{ended}");
+    assert_eq!(repo.stashes(), [edits]);
+    let offer = atlas.offer("branch_merge", &asked).unwrap();
+    let why = json!({ "kind": "in-way", "changed": [], "new": ["c.md"], "ignored": [] });
+    assert_eq!(offer["shown"], json!({ "kind": "refused", "why": why }));
 }

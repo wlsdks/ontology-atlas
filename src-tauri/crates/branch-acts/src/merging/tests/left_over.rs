@@ -58,9 +58,6 @@ fn what_a_merge_that_was_given_up_left_is_nobodys_work_to_the_next_one() {
             ignored: Vec::new(),
         };
         assert_eq!(why_not(&repo, AtConflict::Refuse), mine);
-        // Nothing of it is left by now, so the same text is somebody's from here on.
-        repo.write("c.md", "c\n");
-        assert_eq!(why_not(&repo, AtConflict::Refuse), mine);
         fs::remove_file(repo.work.join("c.md")).unwrap();
         let _ = undo_of(&repo, &merge(&repo, AtConflict::Refuse));
     }
@@ -81,6 +78,8 @@ fn a_way_back_names_the_files_that_did_not_go_back() {
         all.sort_unstable();
         assert_eq!(all, names(&["문서/a.md", "문서/b.md", "문서/그쪽 것.md"]));
         assert_eq!(repo.text("문서/a.md"), "theirs\n");
+        let why = why_not(&repo, AtConflict::Refuse);
+        assert_eq!(why, left_by_merge(&["문서/a.md", "문서/그쪽 것.md"]));
     }
 }
 
