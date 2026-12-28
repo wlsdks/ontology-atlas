@@ -225,7 +225,11 @@
     "pulled": "プルしました",
     "aside": "コミットしていない変更を別に保管しました",
     "inStash": "コミットしていない変更はStashesにあります。",
+    "inStashOverlapped": "コミットしていない変更が新しい内容と重なりました。元の変更はStashesにあります。",
     "inCommit": "コミットしていない変更はこのコミットにだけあります：{commit}",
+    "earlierToo": "以前に途中で切れたプルの変更もStashesにあります。",
+    "earlierAlone": "以前に途中で切れたプルの変更はStashesにあります。",
+    "earlierInCommit": "以前に途中で切れたプルの変更は、このコミットにだけあります：{commit}",
     "copy": "コミットハッシュをコピー",
     "kept": "元の場所に戻せなかった内容はここにあります",
     "more": "他{count, number}件"

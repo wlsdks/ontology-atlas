@@ -7,6 +7,8 @@ import { folderMemory } from "@/widgets/git-repository";
 interface HeldEdits {
   in: "stash" | "commit";
   hash: string;
+  /** Of the last Pull, of one that was cut off and that a later one found, or told by a Pull before the last. */
+  from: "now" | "cut-off" | "before";
   /** The names of the repository as they were on the screen before the Pull: they tell nothing of this stash. */
   refsBefore: ListedRefs | null;
 }
@@ -30,17 +32,17 @@ export const pullNotices = folderMemory<PullNotice>("git-pull-notice", { pull: 0
 
 /** Keeps what a Pull says of the person's work, with why it failed, so that one notice tells all of it. */
 export function tellOfPull(top: string, answer: GitPullResult, refsBefore: ListedRefs | null): void {
-  // The newest last: those of a Pull that was cut off come before those of this one.
-  const heldIn = (kind: HeldEdits["in"], hashes: readonly string[] = []) => hashes.toReversed().map((hash) => ({ in: kind, hash, refsBefore }));
-  const edits = [...heldIn("stash", answer.stashes), ...heldIn("commit", answer.commits)];
+  const heldIn = (kind: HeldEdits["in"], from: HeldEdits["from"], hashes: readonly string[] = []) => hashes.toReversed().map((hash) => ({ in: kind, hash, from, refsBefore }));
+  const own = [...heldIn("stash", "now", answer.stashes), ...heldIn("commit", "now", answer.commits)];
+  const edits = [...own, ...heldIn("stash", "cut-off", answer.earlierStashes), ...heldIn("commit", "cut-off", answer.earlierCommits)];
   const before = pullNotices.of(top);
   const reason = answer.ok ? null : (answer.failed ?? null);
   pullNotices.change(top, {
     pull: before.pull + 1,
     // A merge that stopped at a conflict is open, so that Pull did not simply fail.
-    ending: answer.ok ? (edits.length > 0 ? "pulled" : null) : reason === null || parseNativeError(reason).code === "pull-conflict" ? null : "failed",
+    ending: answer.ok ? (own.length > 0 ? "pulled" : null) : reason === null || parseNativeError(reason).code === "pull-conflict" ? null : "failed",
     reason,
-    edits: [...edits, ...before.edits.filter(({ hash }) => !edits.some((each) => each.hash === hash))],
+    edits: [...edits, ...before.edits.filter(({ hash }) => !edits.some((each) => each.hash === hash)).map((each) => (each.from === "now" ? { ...each, from: "before" as const } : each))],
     kept: answer.kept ?? [],
   });
 }

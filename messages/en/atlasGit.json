@@ -225,7 +225,11 @@
     "pulled": "Pulled",
     "aside": "Your uncommitted changes were set aside",
     "inStash": "Your uncommitted changes are in Stashes.",
+    "inStashOverlapped": "Your uncommitted changes overlap with what came in. The originals are in Stashes.",
     "inCommit": "Your uncommitted changes are only in this commit: {commit}",
+    "earlierToo": "Edits from an earlier Pull that was cut off are in Stashes too.",
+    "earlierAlone": "Edits from an earlier Pull that was cut off are in Stashes.",
+    "earlierInCommit": "Edits from an earlier Pull that was cut off are only in this commit: {commit}",
     "copy": "Copy commit hash",
     "kept": "What could not go back to its place is here",
     "more": "{count, number} more"

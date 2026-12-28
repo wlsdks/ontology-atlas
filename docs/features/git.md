@@ -107,7 +107,7 @@ merge is not seen.
 
 A notice under the title bar, the one a stash cut short uses, says whether the Pull
 went through, why where it did not, and where the person's uncommitted work is: in
-Stashes, with *Show the stash*; in one commit, with a press that copies its hash; or in a file in Git's
+Stashes, with *Show the stash*, and whether it overlapped with what came; in one commit, with a press that copies its hash; or in a file in Git's
 folder, named with the file it belongs to. It stays through a change of screen. It
 goes when the person closes it, when its stash leaves the list, and for a file in
 Git's folder when a later Pull no longer names it. A commit is named by no later

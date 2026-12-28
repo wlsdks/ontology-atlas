@@ -332,17 +332,26 @@ describe("the bar over every place", () => {
     const reason = (card: HTMLElement) => card.querySelector('[data-part="reason"]')?.textContent;
 
     it("says in one notice that it failed, why, and that the edits are in Stashes, and opens the newest", async () => {
-      pullEnds({ ok: false, failed: "local-changes", stashes: [OLDER, HASH] }, HASH, OLDER);
+      pullEnds({ ok: false, failed: "local-changes", stashes: [HASH], earlierStashes: [OLDER] }, HASH, OLDER);
       await openPage();
       await press("pull");
       const card = await notice();
       expect(within(card).getByRole("heading")).toHaveTextContent(words.failed);
       expect(reason(card)).toBe(koMessages.failures["local-changes"]);
-      expect(lines(card)).toEqual([words.inStash]);
+      expect(lines(card)).toEqual([words.inStash, words.earlierToo]);
       expect(screen.queryByTestId("git-answer")).toBeNull();
       await waitFor(() => expect(told()).toBeEmptyDOMElement());
       fireEvent.click(within(card).getByRole("button", { name: koMessages.atlasGit.act.found.show }));
       await waitFor(() => expect(window.location.search).toContain(HASH));
+    });
+
+    it("claims no overlap where only an earlier Pull left edits", async () => {
+      pullEnds({ ok: true, upstream: "origin/main", changedFiles: 1, earlierStashes: [HASH], earlierCommits: [OLDER] }, HASH);
+      await openPage();
+      await press("pull");
+      const card = await notice();
+      expect(within(card).getByRole("heading")).toHaveTextContent(words.aside);
+      expect(lines(card)).toEqual([words.earlierAlone, words.earlierInCommit.replace("{commit}", OLDER.slice(0, 10))]);
     });
 
     it("names the one commit that holds the edits and copies its whole hash", async () => {
@@ -362,13 +371,13 @@ describe("the bar over every place", () => {
       }
     });
 
-    it("says it went well and that edits are in Stashes", async () => {
+    it("says it went well and that the edits overlap where a stash of this Pull holds them", async () => {
       pullEnds({ ok: true, upstream: "origin/main", changedFiles: 1, stashes: [HASH] }, HASH);
       await openPage();
       await press("pull");
       const card = await notice();
       expect(within(card).getByRole("heading")).toHaveTextContent(words.pulled);
-      expect(lines(card)).toEqual([words.inStash]);
+      expect(lines(card)).toEqual([words.inStashOverlapped]);
       await waitFor(() => expect(told()).toHaveTextContent("저장소에서 파일 1개가 바뀌었어요"));
     });
 

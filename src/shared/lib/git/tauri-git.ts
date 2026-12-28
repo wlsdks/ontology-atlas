@@ -224,7 +224,7 @@ export type GitPullResult = (
     }
   /** Nothing was merged over `changed`, files with changes in no commit. All of them, from the same top. */
   | { ok: false; inWay?: undefined; changed: string[]; failed?: undefined }
-  /** The error it failed with, given this way only where `kept`, `stashes` or `commits` has something to tell. */
+  /** The error it failed with, given this way only where one of the lists has something to tell. */
   | { ok: false; inWay?: undefined; changed?: undefined; failed: string }
 ) & {
   /**
@@ -233,10 +233,13 @@ export type GitPullResult = (
    * where the list of names was lost.
    */
   kept?: { name: string; heldBy: string }[];
-  /** Stashes that hold edits of the person's which are not in the folder, put on the list by this pull or for one that was cut off. */
+  /** Stashes this pull made of edits that are not in the folder; after `ok: true` they did not fit what came. */
   stashes?: string[];
   /** Commits that hold such edits, where they could not be put on that list. */
   commits?: string[];
+  /** The same of an earlier pull or merge that was cut off, found by this one. */
+  earlierStashes?: string[];
+  earlierCommits?: string[];
 };
 
 /** Rust `GitInitResult`. */

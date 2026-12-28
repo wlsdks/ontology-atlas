@@ -225,7 +225,11 @@
     "pulled": "Pull했어요",
     "aside": "커밋 안 한 변경을 따로 두었어요",
     "inStash": "커밋 안 한 변경은 Stashes에 있어요.",
+    "inStashOverlapped": "커밋 안 한 변경이 새 내용과 겹쳤어요. 원래 변경은 Stashes에 있어요.",
     "inCommit": "커밋 안 한 변경은 이 커밋에만 있어요: {commit}",
+    "earlierToo": "전에 끝나지 않은 Pull의 변경도 Stashes에 있어요.",
+    "earlierAlone": "전에 끝나지 않은 Pull의 변경이 Stashes에 있어요.",
+    "earlierInCommit": "전에 끝나지 않은 Pull의 변경은 이 커밋에만 있어요: {commit}",
     "copy": "커밋 해시 복사",
     "kept": "제자리에 두지 못한 내용은 여기에 있어요",
     "more": "외 {count, number}개"

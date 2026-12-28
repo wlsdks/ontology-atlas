@@ -14,7 +14,9 @@ const HASH_SHOWN = 10;
 export function PullNoticeCard({ notice: { pull, ending, reason, edits, kept }, failureLookup, takesFocus, onOpenStash, onClose }: { notice: PullNotice; failureLookup: FailureLookup; takesFocus: boolean; onOpenStash: (hash: string) => void; onClose: () => void }) {
   const t = useTranslations("atlasGit");
   const { state: copied, copy } = useCopyFeedback();
-  const stash = edits.find((each) => each.in === "stash");
+  const stashes = edits.filter((each) => each.in === "stash");
+  const [stash] = stashes;
+  const told = stashes.filter(({ from }) => from !== "cut-off");
   const commits = edits.filter((each) => each.in === "commit");
   const keptWords = t("pullNotice.kept");
   const hasEdits = edits.length > 0;
@@ -40,8 +42,9 @@ export function PullNoticeCard({ notice: { pull, ending, reason, edits, kept }, 
       {reason === null ? null : <p data-part="reason" className="wrap-anywhere text-pretty text-[color:var(--color-text-primary)]">{gitErrorMessage(reason, failureLookup)}</p>}
       {hasEdits ? (
         <ul className={NOTICE_LINES}>
-          {stash === undefined ? null : <li data-part="stash" className="text-pretty">{t("pullNotice.inStash")}</li>}
-          {commits.map(({ hash }) => <li key={hash} data-part="commit" className="wrap-anywhere text-pretty">{t("pullNotice.inCommit", { commit: hash.slice(0, HASH_SHOWN) })}</li>)}
+          {told.length === 0 ? null : <li data-part="stash" className="text-pretty">{t(ending === "pulled" && told.some(({ from }) => from === "now") ? "pullNotice.inStashOverlapped" : "pullNotice.inStash")}</li>}
+          {told.length === stashes.length ? null : <li data-part="stash" className="text-pretty">{t(told.length === 0 ? "pullNotice.earlierAlone" : "pullNotice.earlierToo")}</li>}
+          {commits.map(({ hash, from }) => <li key={hash} data-part="commit" className="wrap-anywhere text-pretty">{t(from === "cut-off" ? "pullNotice.earlierInCommit" : "pullNotice.inCommit", { commit: hash.slice(0, HASH_SHOWN) })}</li>)}
         </ul>
       ) : null}
       {kept.length === 0 ? null : (
