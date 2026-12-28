@@ -193,7 +193,7 @@ pub(crate) async fn agent_accounts_add(
 
 #[tauri::command]
 pub(crate) async fn agent_accounts_rename(
-    account: Uuid,
+    account: AccountId,
     name: String,
 ) -> Result<Answer<()>, String> {
     run_blocking(move || Ok(Accounts::of_the_app().rename(account, &name).into())).await
