@@ -344,7 +344,7 @@ test("Back returns through the commits a person opened, and then to where they c
   await row("change 117").getByRole("button").first().click();
   await expect(heading).toContainText("change 117");
   const column = page.getByTestId("git-column");
-  await column.evaluate((el) => el.scrollTo(0, 3_000));
+  await column.evaluate((el) => el.scrollTo(0, 1_700));
   await row("change 60").getByRole("button").first().click();
   await expect(heading).toContainText("change 60");
 
