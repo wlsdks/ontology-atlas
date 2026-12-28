@@ -115,6 +115,7 @@ export const HARNESS_EDITS = [
   edit("src-tauri/src/app_shell/tray.rs", "mod moru_out;\n", "pub(crate) mod moru_out;\n"),
   edit("src-tauri/src/app_shell/tray/moru_out.rs", "mod card;\n", "mod card;\npub(crate) mod walk_moru;\n"),
   edit("src-tauri/src/app_shell/tray/moru_out.rs", "    let (Some(mtm), Some(_)) = (MainThreadMarker::new(), app.tray_by_id(NATIVE_TRAY_ID)) else {\n", "    let Some(mtm) = MainThreadMarker::new() else {\n"),
+  edit("src-tauri/src/app_shell/tray/moru_out/card.rs", "    window: Retained<KeyPanel>,\n", "    pub(super) window: Retained<KeyPanel>,\n"),
   edit("src-tauri/src/app_shell/tray/moru_out.rs", "    window.orderFrontRegardless();\n", "    window.displayIfNeeded();\n"),
   edit("src-tauri/src/app_shell/tray/moru_out.rs", "out.is_some_and(|out| out.window.isOnActiveSpace())", "out.is_some()"),
   // A walk keeps what its page said, in a home of its own, and a start at login has to find it.
