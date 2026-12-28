@@ -45,6 +45,8 @@ export interface DialogProps {
    */
   initialFocus?: "container" | "first" | "none";
   testId?: string;
+  /** `light` for a question about what the page behind it shows, which stays readable. */
+  scrim?: "full" | "light";
   /** Runs once the closing motion has left the screen, for a close that leads somewhere else. */
   onExited?: () => void;
   className?: string;
@@ -81,6 +83,7 @@ export function Dialog({
   "aria-label": ariaLabel,
   initialFocus = "first",
   testId,
+  scrim = "full",
   onExited,
   className,
   children,
@@ -118,7 +121,10 @@ export function Dialog({
           exit={{ opacity: 0, transition: EXIT_TRANSITION }}
           transition={reducedMotion ? SCRIM_FADE_REDUCED : SCRIM_FADE}
           data-overlay-spring="true"
-          className="fixed inset-0 z-[var(--z-dialog)] flex items-center justify-center bg-[color:var(--overlay-scrim)] px-4"
+          className={cn(
+            "fixed inset-0 z-[var(--z-dialog)] flex items-center justify-center px-4",
+            scrim === "light" ? "bg-[color:var(--overlay-scrim-light)]" : "bg-[color:var(--overlay-scrim)]",
+          )}
           onClick={handleScrimClick}
         >
           <motion.div

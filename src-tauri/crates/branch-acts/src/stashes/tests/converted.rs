@@ -5,6 +5,7 @@ use std::process::Command;
 
 use super::*;
 use crate::switching::{ChangesGo, Goal};
+use crate::test_repository::stashed_on_the_way;
 
 const FEATURE: &str = "기능/결제";
 const TEXT: &str = "새 글 a.txt";
@@ -95,7 +96,11 @@ fn a_rule_that_goes_along_vouches_for_no_text() {
     repo.write(TEXT, "a\nmine\n");
     let stash = repo.stash();
     assert_eq!(repo.git(&["show", &format!("{stash}:{TEXT}")]), "a\nmine");
-    assert_eq!(repo.give_back(&stash), returned());
+    let as_told = StashReturned::Returned {
+        kept: None,
+        rewritten: None,
+    };
+    assert_eq!(repo.give_back(&stash), Became::Done(as_told));
 
     // A changed one: the committed files take their places by the committed rule.
     let repo = Planted::new(
@@ -163,4 +168,60 @@ fn with_a_filter_of_the_persons_own() {
     assert_eq!(repo.text("b.up"), "stored:one\n");
     assert_eq!(repo.give_back(&stash), returned());
     assert_eq!(repo.everything(), before);
+}
+
+/// Git writes a text by the rules it finds, and this branch has none for it.
+#[test]
+fn a_text_that_another_branch_writes_with_other_line_ends_is_named_as_it_comes_back() {
+    let rule = "*.txt text eol=crlf\n";
+    let repo = Planted::new("ends-elsewhere", &[(".gitattributes", rule)]);
+    repo.branch_with(FEATURE, &[(".gitattributes", "# none\n")]);
+    repo.write(TEXT, "one\r\n");
+    repo.write("plain.md", "one\n");
+    let stash = stashed_on_the_way(repo.switch(FEATURE, ChangesGo::Stash));
+    let went = repo.give_back(&stash);
+    let as_told = StashReturned::Returned {
+        kept: None,
+        rewritten: Some(names(&[TEXT])),
+    };
+    assert_eq!(went, Became::Done(as_told));
+    assert_eq!(repo.text(TEXT), "one\n");
+}
+
+/// Whichever setting or rule it comes from: Git is asked for the text itself.
+#[test]
+fn every_way_to_other_line_ends_is_named() {
+    let ends = "core.eol";
+    let auto = "core.autocrlf";
+    for (here, there, setting, value, is_rewritten) in [
+        ("# none", "*.txt text", ends, "crlf", true),
+        ("# none", "*.txt text=auto", ends, "crlf", true),
+        ("*.txt -text", "# none", auto, "yes", true),
+        ("*.txt -text", "# none", auto, "1", true),
+        ("*.txt -crlf", "# none", auto, "true", true),
+        ("*.txt binary", "*.txt eol=crlf", ends, "lf", true),
+        // The rule says it another way, and the text is the same.
+        ("*.txt -text", "# none", ends, "crlf", false),
+        ("*.txt text", "*.txt eol=lf", ends, "lf", false),
+    ] {
+        let repo = Planted::new("ends-ways", &[(".gitattributes", here), (TEXT, "a\n")]);
+        repo.branch_with(FEATURE, &[(".gitattributes", there)]);
+        repo.git(&["config", setting, value]);
+        repo.write("새 것.txt", "one\ntwo\n");
+        let stash = stashed_on_the_way(repo.switch(FEATURE, ChangesGo::Stash));
+        let went = repo.give_back(&stash);
+        let is_other = repo.text("새 것.txt") != "one\ntwo\n";
+        let say = format!("{here} to {there}, {setting}={value}: {went:?}");
+        assert_eq!(is_other, is_rewritten, "{say}");
+        let told = if is_other {
+            vec!["새 것.txt"]
+        } else {
+            Vec::new()
+        };
+        let as_told = StashReturned::Returned {
+            kept: None,
+            rewritten: Some(names(&told)),
+        };
+        assert_eq!(went, Became::Done(as_told), "{say}");
+    }
 }

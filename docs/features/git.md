@@ -161,25 +161,21 @@ to stand in the row.
 
 ## Branches and stashes
 
-No press makes a stash for now (`CAN_SET_ASIDE`,
-`src/widgets/git-repository/model/set-aside.ts`): making one can lose text when the
-app is killed during the press or runs twice. Until that is repaired, Stash and
-*Stash again* are not there, and a switch brings the uncommitted files or names
-those to commit first. Pop, Delete and *Put back* work. What follows describes the
-screen with stashes made again.
-
 - **The list under the branch's name** holds a field, the checked-out branch, the
   others with those used last first, and under *Branches used in other folders*
   those another worktree has open. Typing narrows it; Enter switches to the marked
   one, or opens to read the checked-out one or one that is open elsewhere, and Escape
   returns to the name.
 - **Switch** stands in the head over a branch's commits. With nothing uncommitted
-  it goes at once. Otherwise it asks once, over the list of those files:
+  it goes at once. Otherwise it asks once, in the middle of the window, with those
+  files, their folders and the lines changed in each, and the branch left and the one
+  gone to; the page behind stays readable. More than eight files scroll, by the keyboard too.
   *Bring them* leaves them as they are, uncommitted, and *Stash* puts them aside
   first, and *Go back* takes them out again. A remote's branch is made in this folder under its own name.
 - **A file in the way.** Where the other branch would write over uncommitted files
   they are named and only Stash is offered. Where no stash would keep them as they
-  are, because Git ignores them for example, nothing is offered and nothing changes.
+  are, because Git ignores them for example, nothing is offered and nothing changes; a
+  press on a file it names opens that file in Changes, unless Git ignores it.
   Where only a stash would change them, only bringing them is offered. Files that
   another program saves during the press stop it: they are named, with *See the
   files* and *Switch again*, which asks anew.
@@ -189,7 +185,18 @@ screen with stashes made again.
 - **Stash** puts every uncommitted file aside, new ones included and ignored ones
   not, under the branch's name. **Pop** brings them back. **Delete** asks first; a
   deleted stash stays in its section, in a quieter ink, and can be put back until
-  Atlas closes.
+  Atlas closes. A Pop names the files that may have other bytes than before, where
+  the rules for line ends or filters changed, and says why a stash is still on the
+  list. It never says that all is as it was: nobody can prove that.
+- **A stash that was cut off**, by a crash for example. Atlas looks once for each
+  repository after a start, when this page first has it open
+  (`src/widgets/git-repository/model/found-aside.ts`), and each of these acts looks
+  for itself. What it finds goes back, and a notice under the title bar names the
+  files in their places, those beside another file, those still kept in
+  `.atlas-set-aside/` and the stash that holds the changes. It stays until it is
+  closed. An act that found something did nothing else; the same press goes on.
+- **Another Atlas at work** in the repository, or a lock file that cannot be used, is
+  said on the line under the bar, and nothing has changed.
 - **What it came to** stands in the head of what the act opened, with the way back:
   *Go back* returns to the branch before and to its files, *Stash again* undoes a Pop.
   A Pop is told in the row over the files. The answer stands until Git does

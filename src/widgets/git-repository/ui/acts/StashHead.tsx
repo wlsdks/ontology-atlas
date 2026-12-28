@@ -7,6 +7,7 @@ import { Button } from "@/shared/ui";
 
 import type { StashEnd } from "../../model/branch-acts";
 import type { BranchActs } from "../../model/use-branch-acts";
+import { useNamedFiles } from "../../model/use-refusal-words";
 import { PlaceHead } from "../PlaceHead";
 import { useStashTime } from "../use-place-facts";
 import { AnswerPress } from "./AnswerPress";
@@ -18,8 +19,7 @@ const mono = (words: ReactNode) => <span className="font-mono text-label">{words
 /** What became of the switch or the stash that made this one, one fact to a line, and only what is known. */
 function useEndWords(): (ended: StashEnd, onBranch: string | null) => ReactNode[] {
   const t = useTranslations("atlasGit.act");
-  const refused = useTranslations("atlasGit.refused");
-  const named = (files: readonly string[]) => refused("files", { name: files.slice(0, FILES_NAMED).join(", "), more: Math.max(0, files.length - FILES_NAMED) });
+  const named = useNamedFiles(FILES_NAMED);
   const alsoInFolder = (left: readonly string[]) => (left.length === 0 ? [] : [t("alsoInFolder", { files: named(left) })]);
   return (ended, onBranch) => {
     switch (ended.kind) {
@@ -31,8 +31,7 @@ function useEndWords(): (ended: StashEnd, onBranch: string | null) => ReactNode[
         return [
           t("notSwitched"),
           ...(onBranch === null ? [] : [t.rich("stillOn", { branch: onBranch, b: mono })]),
-          // Files that were saved meanwhile and still stand in the folder are the reason too, said once.
-          ...(because.kind === "not-known" || (because.kind === "being-written" && ended.left.length > 0) ? [] : [t(`because.${because.kind}`, { files: files.length === 0 ? "none" : named(files) })]),
+          ...(because.kind === "not-known" ? [] : [t(`because.${because.kind}`, { files: files.length === 0 ? "none" : named(files) })]),
           ...alsoInFolder(ended.left),
           t("popNote"),
         ];

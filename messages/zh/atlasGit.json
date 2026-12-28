@@ -554,7 +554,6 @@
     "remoteNote": "切换会在这个文件夹中创建同名分支",
     "tagNote": "新分支从这个提交开始",
     "askTitle": "要如何处理 {count, number} 个未提交的文件？",
-    "askBody": "将切换到 <b>{branch}</b>。",
     "askOpenTitle": "切换到 {branch}？",
     "askOpenAgent": "这个文件夹中打开着一个智能体。它接下来写的内容会留在 {branch}。",
     "moreFiles": "另有 {count, number} 个",
@@ -563,7 +562,7 @@
       "note": "内容不变，仍未提交。"
     },
     "inWayTitle": "{count, number} 个文件有重叠，无法带上",
-    "inWayBody": "该文件在那个分支中也不同。贮藏后即可安全切换。",
+    "inWayBody": "该文件在那个分支中也不同。贮藏后即可切换。",
     "blockedTitle": "现在无法切换",
     "blockedBody": "另一个分支的文件会覆盖这个被 Git 忽略的文件。请移走或重命名后重试。",
     "cancel": "取消",
@@ -582,8 +581,8 @@
     "popped": "{count, plural, =0 {文件已恢复。} other {# 个文件已恢复。}}",
     "stashAgain": "再次贮藏",
     "kept": {
-      "staging-not-restored": "内容已全部恢复，但暂存状态没有恢复。贮藏仍在 Stashes 中。",
-      "not-dropped": "已全部恢复。无法从列表中移除该贮藏，它仍在 Stashes 中。"
+      "staging-not-restored": "文件已全部恢复，但暂存状态没有恢复。贮藏仍在 Stashes 中。",
+      "not-dropped": "文件已全部恢复。无法从列表中移除该贮藏，它仍在 Stashes 中。"
     },
     "dropAsk": "{count, plural, =0 {要删除这个贮藏吗？} other {要删除这个包含 # 个文件的贮藏吗？}}",
     "dropAskNote": "关闭 Atlas 之前都可以放回。",
@@ -619,7 +618,7 @@
     "nowOn": "分支已变为 <b>{branch}</b>。",
     "unclearEnd": "无法确认切换是否完整结束。",
     "unclearStash": "无法确认文件是否都已移出文件夹。",
-    "alsoInFolder": "期间保存过，因此文件夹中也还有：{files}",
+    "alsoInFolder": "仍在文件夹中的文件：{files}",
     "because": {
       "locked": "另一个 Git 正在写入：{files}",
       "in-way": "这些文件会被覆盖：{files}",
@@ -636,9 +635,18 @@
     "leftNewBranch": "从该提交新建分支…",
     "newBranchAsks": "新建分支…",
     "leftFacts": "<b>{commit}</b>，你离开的提交",
-    "askBringTitle": "要带上 {count, number} 个未提交的文件吗？",
-    "willBring": "切换时会带上 {count, number} 个未提交的文件",
-    "blockedCommitBody": "另一个分支会覆盖这些文件。没有任何更改。请先提交，然后重试。"
+    "backPopped": "{count, plural, =0 {已返回。} other {已返回，# 个文件也已恢复。}}",
+    "rewritten": "换行符或过滤器的规则已改变，因此这些文件保存的内容可能与之前不同：{files}",
+    "found": {
+      "title": "发现一个中断的贮藏",
+      "back": "已回到原位的文件：{files}",
+      "beside": "原位已有其他文件，因此以这些名称放在旁边：{files}",
+      "kept": "尚未放回，保存在这里：{files}",
+      "stashesToo": "这些更改也在 Stashes 中。",
+      "stashesAll": "所有更改都在 Stashes 中。",
+      "again": "再按一次即可继续。",
+      "show": "查看贮藏"
+    }
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other {，另有 # 个}}",
@@ -678,8 +686,7 @@
     "beingWritten": "没有任何更改。编辑器等其他程序期间保存了这些文件：{files}。请查看后再按一次。",
     "marked": "未贮藏。Git 被设为忽略这些文件的更改：{files}。请先在终端中取消该标记。",
     "unmovable": "没有任何更改。文件夹的权限不允许移动这些文件：{files}。请更改权限后重试。",
-    "leftBeside": "已找回之前中断的贮藏中的文件，并以这些名称放在旁边：{files}。再按一次即可继续。",
-    "inWayCommit": "没有任何更改。这些文件会被覆盖：{files}。请先提交或移走。"
+    "busy": "另一个贮藏或切换正在处理此仓库。没有任何更改。请等它结束后重试。"
   },
   "finder": {
     "find": "查找分支",

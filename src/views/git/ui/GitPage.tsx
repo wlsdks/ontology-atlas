@@ -16,7 +16,7 @@ import { usePageFolds } from "@/shared/lib/navigation/use-page-folds";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { describeRemoteState, useFollowVaultChanges, type RemoteAction } from "@/widgets/atlas-git-panel";
 import { pressedSession } from "@/shared/lib/navigation/session-arrival";
-import { agentsOnBranches, CHANGES, GitSidebar, HeadLine, SideOpener, SideOpenerOver, pushHeldBy, refreshChangedFileCount, Repository, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useSideFold, placeId, SwitchQuestion, branchActs as actsOf, placeOfSaid, type RepositoryHandle } from "@/widgets/git-repository";
+import { agentsOnBranches, CHANGES, GitSidebar, HeadLine, SideOpener, SideOpenerOver, pushHeldBy, refreshChangedFileCount, Repository, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useSideFold, placeId, SwitchQuestion, FoundAsideNotice, standingOfFound, useFoundAside, branchActs as actsOf, placeOfSaid, type RepositoryHandle } from "@/widgets/git-repository";
 
 import { readSyncBar, type WaitReason } from "../model/sync-bar";
 import { useConnectRemote } from "../model/use-connect-remote";
@@ -138,6 +138,8 @@ export function GitPage({ search }: { search: GitSearch }) {
     onBegin: forget,
     failureLookup,
   });
+  const found = useFoundAside({ vaultPath, top: status?.initialized ? status.repoRoot : null, readAgain: () => refreshAll(true) });
+  const standingFound = found === null ? null : standingOfFound(found, refs);
   /** The way back from an act ends with the next one that moves files or commits here. */
   const { forget: forgetBranchAct } = branchActs;
   const page = useRef<HTMLElement>(null);
@@ -311,13 +313,14 @@ export function GitPage({ search }: { search: GitSearch }) {
                   />
                 ) : null,
               }}
-              stash={makeStash === null ? null : { waits: stashWaits, onPress: () => (stashWaits === null ? void makeStash() : tell({ tone: "said", place: "bar", text: stashWaits })) }}
+              stash={{ waits: stashWaits, onPress: () => (stashWaits === null ? void makeStash() : tell({ tone: "said", place: "bar", text: stashWaits })) }}
             />
           ) : null
         }
       />
       {turnWait ? <SyncAnswer message={{ tone: "said", place: "line", text: t("turnWait", { behind: turnWait.behind }) }} takesFocus={false} /> : null}
       {message && answersOnLine ? <SyncAnswer message={message} takesFocus={pressed} /> : null}
+      {stage === "ready" && standingFound !== null ? <FoundAsideNotice notice={standingFound} onOpenStash={(hash) => goTo({ kind: "stash", hash })} onClose={branchActs.closeFound} /> : null}
       {bar && !bar.presses && remote.open ? (
         <ConnectRemote
           url={remote.url}

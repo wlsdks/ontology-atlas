@@ -8,11 +8,11 @@ import { Button } from "@/shared/ui";
 import type { AgentState } from "../../lib/agents-on-branches";
 import type { GitPlace } from "../../lib/git-place";
 import type { LookedAt } from "../../lib/looked-at";
-import { WAYS } from "../../model/branch-acts";
 import type { BranchActs } from "../../model/use-branch-acts";
 import { PlaceHead } from "../PlaceHead";
 import { heldIn, useCommitsFacts } from "../use-place-facts";
 import { AnswerPress } from "./AnswerPress";
+import { useReturnedWords } from "./returned-words";
 
 /** The local branch or the remote's that Switch goes to. A remote's branch that stands here at the same commit is that one. */
 function goalOf(refs: ListedRefs, place: GitPlace): SwitchTo | null {
@@ -46,6 +46,7 @@ export function CommitsHead({ place, looked, refs, fork, agent, files, acts, onN
   const t = useTranslations("atlasGit.act");
   const says = useTranslations("atlasGit.place");
   const { factsOf, agentOf } = useCommitsFacts();
+  const returnedWords = useReturnedWords();
   const name = looked?.worktree?.folderName ?? looked?.name ?? ("name" in place ? place.name : "");
   const head = (more: { kept?: 1 | 3; facts?: ReactNode; answer?: object; agent?: ReturnType<typeof agentOf>; note?: ReactNode; press?: ReactNode }) => (
     <PlaceHead kind={place.kind} name={name} facts={factsOf(looked, fork)} {...more} />
@@ -55,7 +56,14 @@ export function CommitsHead({ place, looked, refs, fork, agent, files, acts, onN
   const isCurrent = looked.branch?.isCurrent === true;
   const { said } = acts;
   if (isCurrent && place.kind === "branch" && said !== null && "branch" in said && said.branch === place.name) {
-    if (said.kind === "back") return head({ answer: said, facts: t("back", { count: said.files }) });
+    if (said.kind === "back") {
+      const lines = said.returned === null ? [] : returnedWords(said.returned);
+      return head({
+        answer: said,
+        facts: t(said.returned === null ? "back" : "backPopped", { count: said.files }),
+        note: lines.length === 0 ? null : lines.map((words) => <p key={words}>{words}</p>),
+      });
+    }
     const { leftCommit, from } = said;
     const lines: ReactNode[] = [
       ...(from === null ? [] : [t.rich("from", { branch: from, b: (words) => <span className="font-mono text-label">{words}</span> })]),
@@ -95,7 +103,7 @@ export function CommitsHead({ place, looked, refs, fork, agent, files, acts, onN
   if (goal === null) return head({});
   return head({
     kept: 1,
-    note: acts.waits ? t(`waits.${acts.waits}`) : files > 0 ? t(WAYS.length > 1 ? "willAsk" : "willBring", { count: files }) : goal.kind === "remote" ? t("remoteNote") : null,
+    note: acts.waits ? t(`waits.${acts.waits}`) : files > 0 ? t("willAsk", { count: files }) : goal.kind === "remote" ? t("remoteNote") : null,
     press: (
       <Button size="sm" data-testid="git-switch" waiting={acts.waits !== null} busy={acts.running === "switch"} onClick={() => void acts.want({ kind: "switch", to: goal })}>
         {t("switch")}

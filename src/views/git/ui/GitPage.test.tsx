@@ -15,7 +15,6 @@ import { branchLike, forkLike, refsWith } from "@/tests/helpers/repository-refs"
 import { gitSearch } from "@/shared/lib/navigation/screen-searches";
 import { lookAtGitAgain } from "@/shared/lib/open-vault/git-look";
 import { refreshChangedFileCount } from "@/widgets/git-repository";
-import { CAN_SET_ASIDE } from "@/widgets/git-repository/model/set-aside";
 import { GitPage } from "./GitPage";
 
 const native = vi.hoisted(() => ({ available: true, invoke: vi.fn(), watchers: [] as Array<(event: { payload: unknown }) => void> }));
@@ -54,6 +53,7 @@ const NEVER_SENT = { ...TRACKING, branch: "feature-x", upstream: null, ahead: nu
 const NO_REMOTE = { ...NEVER_SENT, hasOrigin: false };
 /** What Rust answers of the names of a repository: `main`, checked out, and one branch more. */
 const REFS = refsWith({ branches: [branchLike("main", "f".repeat(40), { isCurrent: true }), branchLike("feat/other", "a".repeat(40)), branchLike("feat/plan", "b".repeat(40))] });
+const NOTHING_ASIDE = { back: [], beside: [], kept: [], stashes: [] };
 /** Rust's own answer for a repository with nothing uncommitted. */
 const CHANGES = recordedChanges.find((each) => each.state === "nothing changed")!.answer!;
 const OUTSIDE = { initialized: false, repoRoot: null, branch: null, upstream: null, changedCount: 0, stagedOutsideVault: [], ahead: null, behind: null };
@@ -72,7 +72,7 @@ function answerWith(answers: Record<string, Answer> = {}, fakes: OperationFakes 
     git_history: [],
     ...answers,
   };
-  native.invoke.mockImplementation(invokeOf({ repository_refs: () => ({ kind: "read", refs: REFS }), commits_past_default: () => ({ kind: "read", past: null }), fork_of_ref: () => ({ kind: "read", fork: null }), branch_tree: () => ({ kind: "read", tree: treeWith({}) }), ...fakes }, async (command, input) => {
+  native.invoke.mockImplementation(invokeOf({ set_aside_found: () => NOTHING_ASIDE, repository_refs: () => ({ kind: "read", refs: REFS }), commits_past_default: () => ({ kind: "read", past: null }), fork_of_ref: () => ({ kind: "read", fork: null }), branch_tree: () => ({ kind: "read", tree: treeWith({}) }), ...fakes }, async (command, input) => {
     if (!(command in all)) return null;
     const answer = all[command];
     return typeof answer === "function" ? answer(input as Record<string, unknown>) : answer;
@@ -99,6 +99,8 @@ const READS = [
   // One commit as it was made, for the page beside the list.
   "git_repository_commit",
   "git_agents_here",
+  // Once for a repository: returns files that a stash cut short by a crash had left aside.
+  "set_aside_found",
   // Lists the texts that can be put back, and returns a file that an act cut short had left aside.
   "git_held_texts",
   // Whether Atlas may look which agents run here, for `git_agents_here`.
@@ -176,11 +178,29 @@ describe("the bar over every place", () => {
     expect(screen.queryByTestId("git-agent-here")).toBeNull();
   });
 
-  it.skipIf(CAN_SET_ASIDE)("has no Stash in the bar while none can be made", async () => {
+  it.each([
+    ["nothing", () => NOTHING_ASIDE],
+    ["another press at work", () => ({ refused: { code: "act-busy", class: "not-now", retry: { kind: "never" } } }) as const],
+    ["a lock it cannot use", () => ({ refused: { code: "set-aside-lock-unusable", class: "outside", retry: { kind: "never" } } }) as const],
+  ])("after a look for a stash that was cut off that comes to %s says nothing, and looks no second time", async (_, answer) => {
+    const look = vi.fn(answer);
+    answerWith({}, { set_aside_found: look });
+    const first = await openPage();
+    await waitFor(() => expect(look).toHaveBeenCalledOnce());
+    await act(async () => void window.dispatchEvent(new Event("focus")));
+    first.unmount();
+    await openPage();
+    await screen.findByTestId("git-sync");
+    expect(look).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId("git-found-aside")).toBeNull();
+    expect(screen.queryByTestId("git-answer")).toBeNull();
+  });
+
+  it("has Stash in the bar beside New branch", async () => {
     answerWith({ git_changed_file_count: 9, git_repository_changes: recordedChanges.find((each) => each.state === "every kind")!.answer! });
     await openPage();
     expect(await screen.findByTestId("git-new-branch")).toBeInTheDocument();
-    expect(screen.queryByTestId("git-stash-press")).toBeNull();
+    expect(screen.getByTestId("git-stash-press")).toBeInTheDocument();
   });
 
   it("lets the time since the last fetch go on while no read answers", async () => {

@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import type { Acts } from "../../../src/shared/lib/atlas-client/call";
-import type { BranchRefusal, BranchSwitched, Here } from "../../../src/shared/contract/branch-acts";
+import type { BranchRefusal, BranchSwitched, FoundAside, Here, StashReturned } from "../../../src/shared/contract/branch-acts";
 import type { ListedRefs, Stash } from "../../../src/shared/contract/git-history";
 import { fakeOperations } from "../fake-operations";
 import { installGitBridge, type GitAnswers } from "./git-bridge";
@@ -18,6 +18,10 @@ export interface ActingRepository {
   pressed: Pressed[];
   /** Refuses the next look at an act. */
   refuse: (act: BranchAct, why: BranchRefusal) => void;
+  /** Fails the next look at an act, about no file or branch. */
+  fail: (act: BranchAct, code: Acts[BranchAct]["code"]) => void;
+  /** What the next Pop says beside the files being back. */
+  endPop: (as: Partial<Extract<StashReturned, { kind: "returned" }>>) => void;
   /** Ends the next switch in another way than *switched*. */
   endSwitch: (as: (stash: string | null) => BranchSwitched) => void;
   /** The sessions Rust sees from now on. */
@@ -27,12 +31,14 @@ export interface ActingRepository {
 }
 
 /** A repository whose branches, stashes and uncommitted files move with the six branch acts, in place of Rust and Git. */
-export async function actingRepository(page: Page, { refs, rows = [], git = {}, ...answers }: Partial<RepositoryAnswers> & { refs: ListedRefs; rows?: Rows; git?: GitAnswers }): Promise<ActingRepository> {
+export async function actingRepository(page: Page, { refs, rows = [], git = {}, aside, ...answers }: Partial<RepositoryAnswers> & { refs: ListedRefs; aside?: () => FoundAside; rows?: Rows; git?: GitAnswers }): Promise<ActingRepository> {
   const headHash = refs.head.hash;
   let now = { rows, head: headHash };
   const put = new Map<string, Rows>();
   const dropped = new Map<string, Stash>();
   const refusals = new Map<BranchAct, BranchRefusal>();
+  const failures = new Map<BranchAct, Acts[BranchAct]["code"]>();
+  let popEnd: Partial<Extract<StashReturned, { kind: "returned" }>> = {};
   let ending: ((stash: string | null) => BranchSwitched) | null = null;
   const pressed: Pressed[] = [];
   let made = 0;
@@ -92,6 +98,9 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
     return {
       offer: (input: Acts[Name]["input"]) => {
         asked = input;
+        const code = failures.get(act);
+        failures.delete(act);
+        if (code) return { refused: { code, class: "outside" as const, retry: { kind: "never" as const } } };
         const why = refusals.get(act);
         refusals.delete(act);
         return { shown: why ? { kind: "refused" as const, why } : { kind: "ready" as const } };
@@ -104,6 +113,7 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
   };
   const hashOf = (name: string) => refs.branches.find((branch) => branch.name === name)?.hash;
   await fakeOperations(page, {
+    ...(aside ? { set_aside_found: aside } : {}),
     branch_switch: fake("branch_switch", ({ to, changes: way }) =>
       switched(to.branch, hashOf(to.branch) ?? refs.remotes.flatMap((remote) => remote.branches).find((branch) => branch.name === to.branch)!.hash, way)),
     branch_create: fake("branch_create", ({ name, start }) => (start.kind === "here" ? switched(name, now.head!, "bring") : switched(name, start.commit, start.changes))),
@@ -116,7 +126,9 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
       now = { ...now, rows: put.get(stash) ?? [] };
       refs.stashes = refs.stashes.filter((each) => each.hash !== stash);
       await moved();
-      return { kind: "returned", kept: null };
+      const said = popEnd;
+      popEnd = {};
+      return { kind: "returned", kept: null, rewritten: [], ...said };
     }),
     stash_drop: fake("stash_drop", async ({ stash }) => {
       dropped.set(stash, refs.stashes.find((each) => each.hash === stash)!);
@@ -131,6 +143,10 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
   return {
     pressed,
     refuse: (act, why) => void refusals.set(act, why),
+    fail: (act, code) => void failures.set(act, code),
+    endPop: (as) => {
+      popEnd = as;
+    },
     endSwitch: (as) => {
       ending = as;
     },

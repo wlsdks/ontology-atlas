@@ -73,8 +73,8 @@ export function SyncBar({
   /** `form` stands under the press while it is asked for a name. */
   newBranch: { isOpen: boolean; onPress: () => void; form: ReactNode };
   newBranchRef: Ref<HTMLDivElement>;
-  /** `waits` says why there is nothing to do now; `null` where no stash can be made, and then the press is not there. */
-  stash: { waits: string | null; onPress: () => void } | null;
+  /** `waits` says why there is nothing to do now. */
+  stash: { waits: string | null; onPress: () => void };
 }) {
   const t = useTranslations("atlasGit");
   const words =
@@ -141,9 +141,9 @@ export function SyncBar({
         ) : null}
       </ul>
       <div ref={newBranchRef} className="relative flex shrink-0 items-center gap-2">
-        <div role="group" aria-label={t(stash === null ? "act.newBranch" : "act.branchAndStash")} data-testid="git-branch-acts" className={cn(stash === null ? ROOMY : "inline-flex", "shrink-0 items-center gap-1", ACTIONS_FOLDED.gone)}>
+        <div role="group" aria-label={t("act.branchAndStash")} data-testid="git-branch-acts" className={cn("inline-flex shrink-0 items-center gap-1", ACTIONS_FOLDED.gone)}>
           <ChromeSegment data-testid="git-new-branch" tone="secondary" active={newBranch.isOpen} aria-expanded={newBranch.isOpen} onClick={newBranch.onPress} className={ROOMY}>{t("act.newBranch")}</ChromeSegment>
-          {stash === null ? null : <ChromeSegment data-testid="git-stash-press" tone="secondary" waiting={stash.waits !== null} title={stash.waits ?? undefined} onClick={stash.onPress}>{t("act.stash")}</ChromeSegment>}
+          <ChromeSegment data-testid="git-stash-press" tone="secondary" waiting={stash.waits !== null} title={stash.waits ?? undefined} onClick={stash.onPress}>{t("act.stash")}</ChromeSegment>
         </div>
         {newBranch.form}
         <SyncMenu
@@ -153,7 +153,7 @@ export function SyncBar({
           words={words}
           items={[
             { kind: "newBranch", label: t("act.newBranch"), press: { calls: false, isWaiting: false }, notes: [], onPress: newBranch.onPress },
-            ...(stash === null ? [] : [{ kind: "stash" as const, label: t("act.stash"), press: { calls: false, isWaiting: stash.waits !== null }, notes: stash.waits === null ? [] : [stash.waits], onPress: stash.onPress }]),
+            { kind: "stash", label: t("act.stash"), press: { calls: false, isWaiting: stash.waits !== null }, notes: stash.waits === null ? [] : [stash.waits], onPress: stash.onPress },
             ...inMenu("fetch", t("remoteFetch"), [lastFetchMs !== null ? <LastFetch key="last-fetch" atMs={lastFetchMs} /> : neverFetched && t("bar.noFetch")]),
             ...inMenu("pull", t("track.pullLabel"), [toPull > 0 && t("bar.toPull", { count: toPull })]),
             ...inMenu("push", t("remotePush"), [toPush > 0 && t("bar.toPush", { count: toPush }), pushHint]),
@@ -162,7 +162,7 @@ export function SyncBar({
       </div>
       {presses ? (
           <div role="group" aria-label={t("track.remoteBare")} data-testid="git-sync" className={cn("inline-flex shrink-0 items-center gap-1", ACTIONS_FOLDED.gone)}>
-            <ChromeDivider className={cn("mr-2 ml-0", stash === null && ROOMY)} />
+            <ChromeDivider className="mr-2 ml-0" />
             {press("fetch", t("remoteFetch"), undefined, fetched && <span aria-hidden data-fact="last-fetch" className={cn(ROOMY, "text-label text-[color:var(--color-text-tertiary)] tabular-nums")}>{fetched.age}</span>)}
             {press("pull", t("track.pullLabel"))}
             {press("push", t("remotePush"), pushHint)}

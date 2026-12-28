@@ -1,11 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { AgentHere } from "@/shared/lib/git/use-agents-here";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 
 import { actWaitOf, offerOver, offerWithoutStash } from "./branch-acts";
-
-vi.mock("./set-aside", () => ({ CAN_SET_ASIDE: true }));
 
 const session = (state: AgentHere["state"]): AgentHere => ({ state, worktreeId: "main" }) as AgentHere;
 const status = (operation: string | null) => ({ operation }) as unknown as GitStatusResult;
