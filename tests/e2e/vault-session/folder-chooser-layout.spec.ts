@@ -85,6 +85,30 @@ test('the door holds still while its pane scrolls, and every action remains reac
   expect(measurements.some(row => row.paneScrollHeight > row.paneHeight + 1), 'the fixture must exercise the pane scrolling').toBe(true);
 });
 
+test('a first run shows Browse whole in the smallest window, at every text size and language', async ({ browser }) => {
+  const seen = await Promise.all(['normal', 'large', 'larger'].map(async (textSize) => {
+    const context = await browser.newContext({ baseURL: String(test.info().project.use.baseURL), reducedMotion: 'reduce', viewport: { width: 1040, height: 720 } });
+    const page = await context.newPage();
+    await page.addInitScript((size) => window.localStorage.setItem('atlas.appearance.text-size', size), textSize);
+    await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, folders: {} });
+    const covered: string[] = [];
+    for (const locale of ['en', 'ko', 'ja', 'zh']) {
+      await page.goto(`/${locale}/?guides=off`);
+      const browse = page.getByTestId('first-run-open');
+      await expect(browse).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const whole = await browse.evaluate((button) => {
+        const { left, right, top, bottom } = button.getBoundingClientRect();
+        return [top + 2, bottom - 2].every((y) => button.contains(document.elementFromPoint((left + right) / 2, y)));
+      });
+      if (!whole) covered.push(`${locale} ${textSize}`);
+    }
+    await context.close();
+    return covered;
+  }));
+  expect(seen.flat()).toEqual([]);
+});
+
 test('Show all scrolls inside the list, and nothing under it moves', async ({ browser }) => {
   for (const total of [7, 20]) {
     const context = await browser.newContext({ baseURL: String(test.info().project.use.baseURL), reducedMotion: 'reduce', viewport: { width: 1040, height: 720 } });
