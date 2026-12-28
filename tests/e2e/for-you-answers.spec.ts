@@ -151,7 +151,6 @@ async function askOnMap(page: Page, { harness }: Opened, text: string) {
   await page.getByTestId(MAP_CHAT_DOOR).click();
   const chat = page.getByTestId('agent-talk-panel').filter({ visible: true });
   await expect(chat).toHaveAttribute('data-talk-status', 'ready');
-  // The panel's head holds it, over the talk.
   await page.getByTestId('talk-new').filter({ visible: true }).click();
   await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   await chat.getByRole('textbox').fill(text);
@@ -641,7 +640,7 @@ test.describe('a question answered where it is read', () => {
     await expect(runCard(page).getByTestId('work-run-title')).toHaveText('1 file written');
     await expect(runCard(page).getByTestId('work-run-detail')).toContainText('organization-folder');
     await runCard(page).getByTestId('work-run-open-conversation').click();
-    await expect(page.getByTestId('agent-talk-panel')).toContainText(`Edit a concept${LONG.slug}`);
+    await expect(page.getByTestId('agent-talk-panel')).toContainText(`Edit a concept · ${LONG.slug}`);
   });
 
   test('See the conversation opens it while it is written, once it is, and after an undo', async ({ page }) => {
@@ -658,10 +657,10 @@ test.describe('a question answered where it is read', () => {
     await seeIt(LONG.typed);
     await finish(page, opened, LONG);
     await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
-    await seeIt(`Edit a concept${LONG.slug}`);
+    await seeIt(`Edit a concept · ${LONG.slug}`);
     await stageOf(page).getByTestId('for-you-undo').click();
     await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'undone');
-    await seeIt(`Edit a concept${LONG.slug}`);
+    await seeIt(`Edit a concept · ${LONG.slug}`);
   });
 
   test("See the conversation opens the answer's own, though a later one was begun on the map", async ({ page }) => {
@@ -677,7 +676,7 @@ test.describe('a question answered where it is read', () => {
     await page.getByTestId('app-nav-rail-item-forYou').click();
     await stageOf(page).getByTestId('for-you-see-conversation').click();
     const dock = page.getByTestId('unknowns-agent-dock').getByTestId('agent-talk-panel');
-    await expect(dock).toContainText(`Edit a concept${LONG.slug}`);
+    await expect(dock).toContainText(`Edit a concept · ${LONG.slug}`);
     await expect(dock).not.toContainText('What is a launch?');
   });
 
@@ -697,7 +696,7 @@ test.describe('a question answered where it is read', () => {
     await expect(link).toBeVisible();
     expect((await opened.harness.snapshot(page)).calls.filter((call) => call.method === 'stopped')).toEqual([]);
     await link.click();
-    await expect(page.getByTestId('unknowns-agent-dock').getByTestId('agent-talk-panel')).toContainText(`Edit a concept${LONG.slug}`);
+    await expect(page.getByTestId('unknowns-agent-dock').getByTestId('agent-talk-panel')).toContainText(`Edit a concept · ${LONG.slug}`);
   });
 
   test("See the conversation opens the answers' own, and none of the talk in the panel", async ({ page }) => {
@@ -720,7 +719,7 @@ test.describe('a question answered where it is read', () => {
     await rowOf(page, LONG).click();
     await stageOf(page).getByTestId('for-you-see-conversation').click();
     const dock = page.getByTestId('unknowns-agent-dock').getByTestId('agent-talk-panel');
-    await expect(dock).toContainText(`Edit a concept${LONG.slug}`);
+    await expect(dock).toContainText(`Edit a concept · ${LONG.slug}`);
     await expect(dock).not.toContainText('What is a launch?');
   });
 
