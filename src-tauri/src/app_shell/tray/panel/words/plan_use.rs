@@ -24,7 +24,7 @@ impl OfPlan<'_> {
     fn words(self) -> [String; 4] {
         match self {
             Self::Window(Lasts::Hours(count)) => [
-                format!("{count} hours"),
+                format!("{count} {}", if count == 1 { "hour" } else { "hours" }),
                 format!("{count}시간"),
                 format!("{count}時間"),
                 format!("{count} 小时"),

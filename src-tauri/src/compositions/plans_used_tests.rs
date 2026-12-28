@@ -1,9 +1,7 @@
 use std::path::PathBuf;
 
-use agent_accounts::{AccountId, Limit};
-use agent_programs::codex_plan_use::PlanWindow as OfCodex;
-
 use super::*;
+use agent_accounts::{AccountId, Limit};
 
 const HOUR_MS: i64 = 60 * 60 * 1_000;
 
@@ -51,6 +49,19 @@ fn only_the_accounts_that_told_their_figures_have_a_line_each() {
     ]);
     assert_eq!(none.len(), 1, "one line for them all");
     assert_eq!((&none[0].account, &none[0].used), (&None, &None));
+
+    let by_key = of_claude(&[row(None, Usage::NotGiven)]);
+    assert_eq!(by_key, [], "nothing is promised of a key");
+}
+
+#[test]
+fn what_a_running_task_told_last_is_heard_before_the_figures_are_read() {
+    let times = Arc::new(Mutex::new(0));
+    let counted = Arc::clone(&times);
+    let hears = move || *counted.lock().unwrap() += 1;
+    let plans = plans(Accounts::of_the_app(), hears, Box::new(|_, _| None));
+    (plans.known)();
+    assert_eq!(*times.lock().unwrap(), 1);
 }
 
 /// A stand-in for Codex that prints `answers`, one a run, and counts its runs in `asked`.
@@ -96,12 +107,12 @@ fn codex_is_asked_once_a_minute_and_what_it_said_outlives_a_cut_network() {
     let no_network = r#"{"id":2,"error":{"code":-32603,"message":"no"}}"#;
     let signed_out = r#"{"id":2,"error":{"code":-32600,"message":"no"}}"#;
     let codex = codex(folder.path(), &[&told, no_network, signed_out]);
-    assert_eq!(codex.known(now()), None, "nobody asked it yet");
+    assert_eq!(codex.known(), None, "nobody asked it yet");
 
     codex.asks();
     codex.asks();
     assert_eq!(runs(folder.path()), 1);
-    let first = codex.known(now()).unwrap();
+    let first = codex.known().unwrap();
     let used = first.used.as_ref().unwrap();
     assert_eq!(
         (used.windows[0].percent, used.windows[0].lasts),
@@ -109,26 +120,8 @@ fn codex_is_asked_once_a_minute_and_what_it_said_outlives_a_cut_network() {
     );
 
     asks_again(&codex);
-    assert_eq!(codex.known(now()), Some(first), "with the time it was read");
+    assert_eq!(codex.known(), Some(first), "with the time it was read");
     asks_again(&codex);
-    assert_eq!(codex.known(now()), None);
+    assert_eq!(codex.known(), None);
     assert_eq!(runs(folder.path()), 3);
-}
-
-#[test]
-fn a_limit_that_started_anew_is_not_shown_as_it_was_before() {
-    let codex = OfCodexPlan::by(Box::new(|_, _| None));
-    let window = |hours: i64| OfCodex {
-        used_percent: 90,
-        lasts_minutes: Some(300),
-        resets_at_ms: Some(hours * HOUR_MS),
-    };
-    let at = |hours: i64| Moment::at_epoch_ms(hours * HOUR_MS).unwrap();
-    *codex.told.lock().unwrap() = Some((vec![window(5), window(9)], at(1)));
-    let shown = |hours| {
-        codex
-            .known(at(hours))
-            .map(|plan| plan.used.unwrap().windows.len())
-    };
-    assert_eq!([shown(4), shown(5), shown(9)], [Some(2), Some(1), None]);
 }

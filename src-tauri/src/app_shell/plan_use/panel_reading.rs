@@ -1,8 +1,8 @@
 use std::convert::Infallible;
 use std::path::Path;
 use std::pin::pin;
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, SystemTime};
 
 use atlas_contract::Moment;
 use confined_files::{KeptChoice, ReadChoice};
@@ -13,7 +13,6 @@ use tokio::time::sleep;
 
 const EACH: Duration = Duration::from_secs(10);
 const DAY_MIN: i64 = 24 * 60;
-const WEEK_MIN: i64 = 7 * DAY_MIN;
 
 /// What one account of an agent has used of its plan.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,13 +51,16 @@ pub(crate) enum Lasts {
 
 impl Lasts {
     pub(crate) fn of_minutes(minutes: Option<i64>) -> Self {
-        match minutes {
-            Some(WEEK_MIN) => Self::Week,
-            Some(minutes) if minutes > DAY_MIN && minutes % DAY_MIN == 0 => {
-                Self::Days(minutes / DAY_MIN)
-            }
-            Some(minutes) if minutes >= 60 => Self::Hours(minutes / 60),
-            Some(_) | None => Self::Untold,
+        let Some(minutes) = minutes.filter(|minutes| *minutes > 0) else {
+            return Self::Untold;
+        };
+        // A maker may tell a minute more or less than it means.
+        let days = (minutes + DAY_MIN / 2) / DAY_MIN;
+        let is_whole_days = (minutes - days * DAY_MIN).abs() < 30;
+        match days {
+            7 if is_whole_days => Self::Week,
+            2.. if is_whole_days => Self::Days(days),
+            _ => Self::Hours(((minutes + 30) / 60).max(1)),
         }
     }
 }
@@ -69,13 +71,17 @@ type Asks = dyn Fn() + Send + Sync;
 /// Who knows what the agents told, which the app names.
 #[derive(Clone)]
 pub(crate) struct Plans {
-    /// What is known by now. It waits for nobody.
+    /// What is known by now. It waits for no agent, and looks at files.
     pub(crate) known: Arc<Knows>,
     /// Asks the agents that answer when they are asked, unless one did lately, and waits for them.
     pub(crate) asks: Arc<Asks>,
 }
 
 struct Choice(KeptChoice);
+
+/// What was read last, for a panel that opens and may not wait for a disk.
+#[derive(Default)]
+struct Last(Mutex<Vec<Plan>>);
 
 /// The reading ends when this is dropped.
 pub(crate) struct Watching {
@@ -84,7 +90,12 @@ pub(crate) struct Watching {
 
 pub(crate) fn stands_by(app: &AppHandle, app_data: &Path, plans: Plans) {
     app.manage(Choice(KeptChoice::inside(app_data, ReadChoice::PlanUse)));
-    app.manage(plans);
+    app.manage(Last::default());
+    app.manage(plans.clone());
+    if is_allowed(app) {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move { read(&app, move || (plans.known)()).await });
+    }
 }
 
 pub(super) fn keeps(app: &AppHandle, is_on: bool) {
@@ -107,7 +118,7 @@ pub(crate) fn watches(
 ) -> Option<(Vec<Plan>, Watching)> {
     let plans = app.try_state::<Plans>().filter(|_| is_allowed(app))?;
     let plans = plans.inner().clone();
-    let now = (plans.known)();
+    let now = still_running(last(app).clone(), now());
     let (ends, ended) = oneshot::channel::<Infallible>();
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -122,17 +133,61 @@ async fn reads(app: &AppHandle, plans: Plans, tells: impl Fn(Option<Vec<Plan>>))
         if !is_allowed(app) {
             return tells(None);
         }
+        let known = Arc::clone(&plans.known);
+        let Some(now) = read(app, move || known()).await else {
+            return;
+        };
+        tells(Some(now));
         let asked = plans.clone();
-        let read = tauri::async_runtime::spawn_blocking(move || {
+        let asks = move || {
             (asked.asks)();
             (asked.known)()
-        });
-        match read.await {
-            Ok(plans) => tells(Some(plans)),
-            Err(error) => return log::error!("the use of the plans was not read: {error}"),
-        }
+        };
+        let Some(now) = read(app, asks).await else {
+            return;
+        };
+        tells(Some(now));
         sleep(EACH).await;
     }
+}
+
+async fn read(
+    app: &AppHandle,
+    how: impl FnOnce() -> Vec<Plan> + Send + 'static,
+) -> Option<Vec<Plan>> {
+    match tauri::async_runtime::spawn_blocking(how).await {
+        Ok(plans) => {
+            let plans = still_running(plans, now());
+            last(app).clone_from(&plans);
+            Some(plans)
+        }
+        Err(error) => {
+            log::error!("the use of the plans was not read: {error}");
+            None
+        }
+    }
+}
+
+fn last(app: &AppHandle) -> MutexGuard<'_, Vec<Plan>> {
+    let last = app.state::<Last>().inner();
+    last.0.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Without the limits that began anew since: the figure is of the one before.
+fn still_running(mut plans: Vec<Plan>, now: Moment) -> Vec<Plan> {
+    let runs = |window: &PlanWindow| window.resets_at.is_none_or(|at| at > now);
+    plans.retain_mut(|plan| {
+        plan.used.as_mut().is_none_or(|used| {
+            used.windows.retain(runs);
+            !used.windows.is_empty()
+        })
+    });
+    plans
+}
+
+fn now() -> Moment {
+    let now = confined_files::epoch_milliseconds(SystemTime::now());
+    Moment::at_epoch_ms(now).expect("the clock is between the years 0 and 9999")
 }
 
 #[cfg(test)]
@@ -143,6 +198,9 @@ mod tests {
     fn a_limit_is_called_by_how_long_it_lasts() {
         for (minutes, lasts) in [
             (Some(300), Lasts::Hours(5)),
+            (Some(299), Lasts::Hours(5)),
+            (Some(10_079), Lasts::Week),
+            (Some(2_160), Lasts::Hours(36)),
             (Some(1_440), Lasts::Hours(24)),
             (Some(10_080), Lasts::Week),
             (Some(43_200), Lasts::Days(30)),
@@ -151,5 +209,30 @@ mod tests {
         ] {
             assert_eq!(Lasts::of_minutes(minutes), lasts, "{minutes:?}");
         }
+    }
+
+    #[test]
+    fn a_limit_that_began_anew_is_not_shown_as_it_was_before() {
+        let at = |hours: i64| Moment::at_epoch_ms(hours * 3_600_000).expect("a moment");
+        let window = |hours| PlanWindow {
+            percent: 90,
+            lasts: Lasts::Hours(5),
+            resets_at: Some(at(hours)),
+        };
+        let plan = Plan {
+            agent: "Codex",
+            account: None,
+            used: Some(Used {
+                windows: vec![window(5), window(9)],
+                read_at: at(1),
+            }),
+        };
+        let left = |hours| {
+            let plans = still_running(vec![plan.clone()], at(hours));
+            plans
+                .first()
+                .map(|plan| plan.used.as_ref().map_or(0, |used| used.windows.len()))
+        };
+        assert_eq!([left(4), left(5), left(9)], [Some(2), Some(1), None]);
     }
 }

@@ -891,8 +891,10 @@ pub fn run() {
                     app.manage(work_status::LoadChoice::inside(&store));
                     app_shell::this_mac::stands_by(app.handle());
                     let asks = app.handle().clone();
+                    let work = app.state::<started_work::StartedWork>().inner().clone();
                     let plans = compositions::plans_used::plans(
                         agent_accounts::Accounts::of_the_app(),
+                        move || work.hear_usage(),
                         Box::new(move |asked_by, folder| codex_to_ask(&asks, asked_by, folder)),
                     );
                     app_shell::plan_use::stands_by(app.handle(), &store, plans);

@@ -106,13 +106,14 @@ Codex the limits its plan has. Beside each stand the share used and when it star
 
 | Agent | Where the figures come from |
 |---|---|
-| **Claude** | Claude Code tells them to Atlas in a task's terminal, with each answer. An account that told none has no row; where none did and a session is listed, one line says that they show once a task in Atlas answers |
+| **Claude** | Claude Code tells them to Atlas in a task's terminal, with each answer. An account that told none has no row, nor has one that is signed out or whose folder is gone. Where none told any and a session is listed, one line says that they show once a task in Atlas answers |
 | **Codex** | Atlas runs `codex app-server` in your own shell as the panel opens and asks it, once a minute at most while the panel stays open. Codex asks OpenAI with its own sign-in; no message is sent to a model, and Atlas reads no sign-in. Where it is not installed, or not signed in with ChatGPT, there is no row |
 
 - **Amber from 85%**, as in Agents, with a triangle beside the name.
 - **A figure says its age** once it is five minutes old. Where Codex cannot reach OpenAI, its last figures stay, with
   their age. A limit that started anew since is left out, as its figure is of the one before.
-- **Only while the panel is open.** Nothing is asked once it closes, and Codex's figures are kept in memory alone.
+- **Only as the panel is open.** No question begins once it closed; one that began ends by itself, after 8 seconds at
+  most, and its answer stands there at the next opening. Codex's figures are kept in memory alone.
 - **Settings › General › Plan use in the menu bar** turns it off. Then Codex is not asked and no row shows. Before
   Atlas's window was opened once after this came, neither.
 - **Other agents** do not show. Atlas lists no figure that an agent's maker gives no way to ask for, and three that

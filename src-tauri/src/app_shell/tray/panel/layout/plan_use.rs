@@ -46,13 +46,15 @@ impl Writer<'_> {
     pub(super) fn plans(&self, plans: &[Plan], top: f64) -> Option<Plans> {
         let mut parts = vec![];
         let mut below = top + ABOVE_ROWS;
-        for plan in plans {
+        for (place, plan) in plans.iter().enumerate() {
             let mut row = match &plan.used {
                 Some(used) => self.plan(plan, used),
                 // Nobody who works with another agent alone has to read of this one.
                 None if self.every_session().next().is_none() => continue,
                 None => self.plan_not_told(plan),
             };
+            // Two accounts may have one name.
+            row.name = Name::Plan(place);
             row.frame.origin.y = below;
             below += row.frame.size.height;
             parts.push(row);
@@ -185,7 +187,7 @@ impl Writer<'_> {
             spoken,
             press: Some(Press::Agents),
             ..Part::at(
-                Name::Plan(plan.agent, account),
+                Name::Plan(0),
                 rect(PADDING, 0.0, ROW_WIDTH, high),
                 Shape::Sunk,
             )

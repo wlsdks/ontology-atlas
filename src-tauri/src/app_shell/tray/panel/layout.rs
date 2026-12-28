@@ -84,8 +84,8 @@ pub(super) enum Name {
     ByItself,
     /// What the figures of this Mac stand on.
     Well,
-    /// Of an agent, by the name of the account.
-    Plan(&'static str, String),
+    /// By its place among them.
+    Plan(usize),
     PlansWell,
     Figure(Figure),
     Hairline,

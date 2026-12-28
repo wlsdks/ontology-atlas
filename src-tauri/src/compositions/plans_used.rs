@@ -16,27 +16,35 @@ use crate::app_shell::plan_use::{Lasts, Plan, PlanWindow, Plans, Used};
 
 /// The person's startup files and its own question to OpenAI take a second or three.
 const ANSWERS_WITHIN: Duration = Duration::from_secs(8);
-/// Codex's own screen asks no oftener.
+/// As often as Codex's own screen asks, until most of a limit is used.
 const ASKED_AGAIN_AFTER: Duration = Duration::from_mins(1);
 
 type FindCodex = dyn Fn(&str, &Path) -> Option<Command> + Send + Sync;
 
-/// Codex is run by `codex`, which gives what runs a line in a folder.
-pub(crate) fn plans(accounts: Accounts, codex: Box<FindCodex>) -> Plans {
+/// The agents of the tasks that run tell `accounts` their figures as `hears` asks them to. Codex is run by
+/// `codex`, which gives what runs a line in a folder.
+pub(crate) fn plans(
+    accounts: Accounts,
+    hears: impl Fn() + Send + Sync + 'static,
+    codex: Box<FindCodex>,
+) -> Plans {
     let codex = Arc::new(OfCodexPlan::by(codex));
     let known = Arc::clone(&codex);
     Plans {
         known: Arc::new(move || {
-            let accounts = accounts.list(None).map(|listed| listed.accounts);
-            let mut plans = of_claude(&accounts.unwrap_or_default());
-            plans.extend(known.known(now()));
+            hears();
+            let listed = accounts.list(None).map(|listed| listed.accounts);
+            let mut listed = listed.unwrap_or_default();
+            listed.retain(|row| row.folder_is_there && !accounts.is_signed_out(row.id));
+            let mut plans = of_claude(&listed);
+            plans.extend(known.known());
             plans
         }),
         asks: Arc::new(move || codex.asks()),
     }
 }
 
-/// Each account that told its figures. Where none did, one line that says so.
+/// Each account that told its figures. Where none did, one line that says so, but for accounts that tell none.
 fn of_claude(accounts: &[AccountRow]) -> Vec<Plan> {
     let plan = |account: Option<String>, used| Plan {
         agent: "Claude",
@@ -48,7 +56,8 @@ fn of_claude(accounts: &[AccountRow]) -> Vec<Plan> {
         Usage::AfterAnswer | Usage::NotGiven => None,
     });
     let told: Vec<_> = told.collect();
-    if told.is_empty() {
+    let may_tell = |row: &AccountRow| matches!(row.usage, Usage::AfterAnswer) && !row.shell_decides;
+    if told.is_empty() && accounts.iter().any(may_tell) {
         return vec![plan(None, None)];
     }
     told
@@ -104,13 +113,11 @@ impl OfCodexPlan {
         }
     }
 
-    /// Without a limit that started anew since: its figure is of the one before. `None` where Codex is not
-    /// here, or is signed in with no plan.
-    fn known(&self, now: Moment) -> Option<Plan> {
+    /// `None` where Codex is not here, or is signed in with no plan.
+    fn known(&self) -> Option<Plan> {
         let told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
         let (windows, read_at) = told.as_ref()?;
-        let is_on = |window: &&OfCodex| window.resets_at_ms.is_none_or(|at| at > now.epoch_ms());
-        let windows = windows.iter().filter(is_on).map(|window| PlanWindow {
+        let windows = windows.iter().map(|window| PlanWindow {
             percent: u32::try_from(window.used_percent).unwrap_or_default(),
             lasts: Lasts::of_minutes(window.lasts_minutes),
             resets_at: window.resets_at_ms.and_then(Moment::at_epoch_ms),

@@ -18,7 +18,7 @@
     "automatic": "自動",
     "press": "押したとき",
     "agent-use": "エージェントが使うとき",
-    "menu-bar": "Macのメニューバーを開いたとき"
+    "menu-bar": "Macのメニューバーのパネルを開いたとき"
   },
   "destinations": {
     "your-runner-address": "入力したローカルモデルサーバのアドレス",

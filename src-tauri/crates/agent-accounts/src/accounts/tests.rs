@@ -648,3 +648,22 @@ fn a_newer_usage_file_is_kept_as_it_is() {
         .told_usage(AccountId::Terminal, AFTER, Some(told));
     assert_eq!(desk.usage(AccountId::Terminal), Usage::Figures(told));
 }
+
+#[test]
+fn an_account_is_signed_out_until_it_answers_or_says_who_is_there() {
+    let desk = Desk::new();
+    let accounts = &desk.accounts;
+    let id = AccountId::Terminal;
+    assert!(!accounts.is_signed_out(id));
+    accounts.told(id, &SignedIn::Nobody).unwrap();
+    accounts.told(id, &SignedIn::Unknown).unwrap();
+    // A terminal that still runs tells again what it heard before.
+    accounts.told_usage(id, now(), Some(figures(20.0, now() - HOUR)));
+    assert!(accounts.is_signed_out(id));
+    accounts.told_usage(id, now(), Some(figures(20.0, now() + 1)));
+    assert!(!accounts.is_signed_out(id));
+
+    accounts.told(id, &SignedIn::Nobody).unwrap();
+    accounts.told(id, &signed_in("old@x")).unwrap();
+    assert!(!accounts.is_signed_out(id));
+}

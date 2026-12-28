@@ -18,7 +18,7 @@
     "automatic": "자동",
     "press": "누를 때",
     "agent-use": "에이전트가 쓸 때",
-    "menu-bar": "Mac 메뉴 막대를 열 때"
+    "menu-bar": "Mac 메뉴 막대의 창을 열 때"
   },
   "destinations": {
     "your-runner-address": "입력한 로컬 모델 서버 주소",
