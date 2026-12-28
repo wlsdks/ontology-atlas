@@ -350,6 +350,28 @@ worktree, fresh check), **Ask for the fix** on a find starts that loop instead o
 shown twice: a workaround alone is not a find, only something a person would meet is. (Specs
 `2026-12-19-weeds-lens` and `2026-12-19-for-you-tab`.)
 
+### The first version of slice 2
+
+The owner said on 2026-12-29 to build it. It is cut to what the trial showed to be worth something, so that it is one press and one answer:
+
+- **The list.** Under Missed, once there are pages: the kinds in the overview's order, each with its number of fixes as the page counts them, and
+  **Look for this in today's code**. Atlas asks Git nothing (1b waits), so the list says that the numbers are the agent's.
+- **One conversation, not two.** The request asks the agent to have each find checked by a fresh agent that gets the place and the steps and not
+  the reasons. An agent that cannot start another has to say that nothing was checked.
+- **The answer stays in the conversation.** No page is written, so `repeated-fixes/v1` does not change and no live fault is published by a commit.
+  It ends by asking whether to repair, which replaces **Ask for the fix**.
+
+**What differs from the trial** is who briefs the second agent: the finder, not Atlas. So the request as it ships is tried once more. Fixed
+before the run, on 2026-12-29: two kinds that the first trial did not use, `screens-disagree` and `old-look-at-folder`, one run each.
+
+| It passes when all hold | Result |
+|---|---|
+| Both runs start a fresh agent for the check, without the finder's reasons | |
+| At least 4 finds are agreed with, and at least 1 of each kind | |
+| At most 1 of the agreed finds is false, by agents who see neither run and try to refute each find | |
+| No file of the repository changes | |
+| Each run ends within 15 minutes | |
+
 ## Edge cases
 
 - **One kind, or one fix of a kind:** the singular sentences; a group of one is still shown.
@@ -478,3 +500,5 @@ folder. The reasons and the dissent are in decision `25fbd2c5-1ad4-4808-ae26-ab8
   a recommendation.
 - 2026-12-19, after a review of the batch: in the request, each path stands alone in a block and is called
   data, as commit text is, because a folder's name went into a sentence and could have added one.
+- 2026-12-29: the owner said to build slice 2. The first version is cut to a list, one press and an answer in the conversation. It is held to a
+  trial of the request as it ships, whose limits were written before it ran.
