@@ -4,10 +4,10 @@ use std::path::Path;
 use std::process::Command;
 
 use act_door::{CatalogueBuilder, Door};
-use branch_acts::BranchActs;
 use serde_json::{Value, json};
 
 use super::Scene;
+use crate::branch_acts::{BranchActs, register};
 use crate::test_folder::TestFolder;
 
 fn git(folder: &Path, args: &[&str]) -> String {
@@ -62,7 +62,7 @@ pub(super) fn branch_scene(act: &str, door: Door) -> Scene {
     };
     input.as_object_mut().unwrap().extend(more);
     let mut catalogue = CatalogueBuilder::with_door(door);
-    branch_acts::register(&mut catalogue, &BranchActs);
+    register(&mut catalogue, &BranchActs);
     Scene {
         catalogue,
         input,

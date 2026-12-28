@@ -35,12 +35,6 @@ impl BranchActFailure {
     }
 }
 
-impl From<String> for BranchActFailure {
-    fn from(error: String) -> Self {
-        Self::of(&error)
-    }
-}
-
 #[lists_codes]
 impl FailureCode for BranchActFailure {
     fn code(&self) -> &'static str {

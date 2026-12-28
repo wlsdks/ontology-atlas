@@ -1,5 +1,11 @@
 //! A repository of a test, the acts on it as a press makes them, and what a person would find after.
 
+#![expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "it makes and reads a repository with the plain Git"
+)]
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};

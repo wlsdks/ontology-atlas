@@ -5,8 +5,8 @@ use granted_vault::AskedVault;
 
 use crate::act_failure::BranchActFailure;
 use crate::here::LONGEST_HASH;
-use crate::stashes::returning::StashReturned;
 use crate::refusal::BranchActOffer;
+use crate::stashes::returning::StashReturned;
 
 /// `crate::stashes::returning` performs it.
 pub(crate) struct StashReturn;

@@ -38,10 +38,6 @@ impl Arriving {
         Ok(Self { files, by })
     }
 
-    pub fn names(&self) -> impl Iterator<Item = String> {
-        self.files.keys().map(|name| readable(name))
-    }
-
     /// The files with uncommitted changes that would be written over, an edit Git was told not to show
     /// among them.
     pub fn over_changes(&self, repo_root: &Path) -> Result<Vec<String>, String> {

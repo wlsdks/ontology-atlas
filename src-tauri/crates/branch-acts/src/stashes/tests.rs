@@ -1,5 +1,11 @@
 //! Changes put aside and brought back, over real repositories.
 
+#![expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "it makes and reads a repository with the plain Git"
+)]
+
 use std::fs;
 
 use act_door::Became;
@@ -7,8 +13,8 @@ use git_calls::test_git::a_turn;
 
 use super::returning::{StashKept, StashReturned};
 use super::*;
-use crate::planted::{Planted, names, returned, run_in, write_in};
 use crate::refusal::NotStashable;
+use crate::test_repository::{Planted, names, returned, run_in, write_in};
 
 #[cfg(unix)]
 mod others_meanwhile;
@@ -422,8 +428,8 @@ fn a_stash_is_brought_back_into_another_worktree() {
 /// Somebody new to Git has told it no name. The runs of a test have none to fall back on either.
 #[test]
 fn a_person_git_knows_no_name_of_can_do_all_of_it() {
-    use crate::planted::{stashed_on_the_way, switched};
     use crate::switching::{ChangesGo, Goal};
+    use crate::test_repository::{stashed_on_the_way, switched};
 
     let repo = with_changes("nameless");
     repo.git(&["branch", "other"]);

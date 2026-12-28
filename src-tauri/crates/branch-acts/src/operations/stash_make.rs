@@ -4,8 +4,8 @@ use atlas_contract::{Act, Operation, Text, wire};
 use granted_vault::AskedVault;
 
 use crate::act_failure::BranchActFailure;
-use crate::stashes::StashMade;
 use crate::refusal::BranchActOffer;
+use crate::stashes::StashMade;
 
 /// `crate::stashes` performs it.
 pub(crate) struct StashMake;
@@ -21,8 +21,7 @@ pub(crate) struct StashMakeInput {
 
 impl Operation for StashMake {
     const NAME: &'static str = "stash_make";
-    const SUMMARY: &'static str =
-        "Puts changed and new files aside in a stash, ignored ones not.";
+    const SUMMARY: &'static str = "Puts changed and new files aside in a stash, ignored ones not.";
 }
 
 impl Act for StashMake {

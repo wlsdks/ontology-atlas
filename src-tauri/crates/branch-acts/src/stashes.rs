@@ -24,11 +24,6 @@ use crate::switching::claims_of;
 
 pub(crate) mod returning;
 #[cfg(test)]
-#[expect(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "it makes and reads a repository with the plain Git"
-)]
 mod tests;
 
 #[wire(output)]

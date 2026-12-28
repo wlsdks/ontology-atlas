@@ -5,8 +5,8 @@ use granted_vault::AskedVault;
 
 use crate::act_failure::BranchActFailure;
 use crate::here::LONGEST_HASH;
-use crate::stashes::StashRestored;
 use crate::refusal::BranchActOffer;
+use crate::stashes::StashRestored;
 
 /// `crate::stashes` performs it.
 pub(crate) struct StashRestore;
@@ -20,8 +20,7 @@ pub(crate) struct StashRestoreInput {
 
 impl Operation for StashRestore {
     const NAME: &'static str = "stash_restore";
-    const SUMMARY: &'static str =
-        "Puts a stash that was taken off the list on it again.";
+    const SUMMARY: &'static str = "Puts a stash that was taken off the list on it again.";
 }
 
 impl Act for StashRestore {
