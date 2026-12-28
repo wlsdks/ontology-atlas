@@ -25,11 +25,8 @@ board of running sessions is another tile, [Work](./work-status.md).
 The page's tabs are Agents, MCP and Models, in the order of
 `src/views/agents/lib/agents-tab-state.ts`. `?tab=mcp` (or the old `?mcp=connectors` and
 `?install=` addresses) selects MCP, `?tab=models` selects Models, `?tab=agents` selects
-Agents. Without `?tab=` the page opens on its landing tab (`landingTabOf`): MCP for an open folder
-whose agents read nothing yet (neither `.mcp.json` nor `.codex/config.toml` connects it), since one
-Connect there lets a coding agent read the map before it works; otherwise, with no folder, for a map
-connected by a command (below), and
-before the folder's config files are read, Agents. Doors that ask for a chat agent (the map
+Agents. Without `?tab=` the page opens on the tab the person chose last for this folder in this run,
+else on Agents (`useAgentsLanding`). Doors that ask for a chat agent (the map
 dock, a chat that failed to launch, Review's Unverified check) name `?tab=agents`
 (`AGENTS_CHAT_ADDRESS` in `src/shared/config/destinations.ts`). A tab a link opened is remembered as a
 chosen one is, and pressing the rail on this screen keeps the tab on show.

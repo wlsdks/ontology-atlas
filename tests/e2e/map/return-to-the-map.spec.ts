@@ -33,7 +33,7 @@ async function openMap(page: Page) {
 async function openReview(page: Page) {
   await page.getByTestId("app-nav-rail-item-changes").click();
   await expect(page).toHaveURL(/\/changes\//);
-  await expect(page.getByTestId("ontology-map-canvas")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.locator(`[data-testid="ontology-map-canvas"]:not([data-testid="review-map"] *)`), "the Map page's own canvas").toHaveCount(0, { timeout: 15_000 });
 }
 
 const DOORS: readonly [string, (page: Page) => Promise<unknown>][] = [

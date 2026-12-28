@@ -28,7 +28,7 @@ for (const locale of FIT_LOCALES) {
 
     const question = page.getByTestId("review-question");
     await expect(page.getByTestId("review-asked")).toHaveText(review("asks", { concept: "Pay an invoice" }));
-    await expect(page.getByTestId("review-says")).toHaveText("Charges a card.");
+    await expect(page.getByTestId("review-document")).toContainText("Pay an invoice.");
     await expect(question.getByTestId("recheck-commit")).toContainText("charge a card in two steps");
     await expect(question.getByTestId("recheck-changed-path")).toHaveText(PAY.path);
     await expect(question.getByTestId("recheck-lines")).toContainText("reserve();");
@@ -118,9 +118,6 @@ async function installNamelessGit(page: Page) {
   });
 }
 
-/** Twelve lines of code under their heading: enough to judge a sentence by. */
-const READABLE = 280;
-
 for (const size of [{ width: 1440, height: 900 }, SMALLEST_WINDOW]) {
   test(`what opens beside the question never takes the code's height, at ${size.width}`, async ({ page }) => {
     await page.setViewportSize(size);
@@ -130,24 +127,22 @@ for (const size of [{ width: 1440, height: 900 }, SMALLEST_WINDOW]) {
     const code = page.getByTestId("review-code");
     await expect(code.locator('[data-side="removed"]')).toContainText("charge();", { timeout: 30_000 });
     const height = async () => (await code.boundingBox())!.height;
-    expect(await height()).toBeGreaterThanOrEqual(READABLE);
+    const whole = await height();
+    expect(whole, "all of the code is in view").toBeGreaterThanOrEqual(await code.getByRole("region").evaluate((region) => region.scrollHeight));
 
     await page.getByTestId("review-still-right").click();
     await expect(page.getByTestId("recheck-name").getByRole("textbox")).toHaveCount(2);
-    expect(await height(), "with the Git name asked for").toBeGreaterThanOrEqual(READABLE);
+    expect(await height(), "with the Git name asked for").toBe(whole);
     await page.getByTestId("review-wrong").click();
     await expect(page.getByTestId("review-fix")).toBeVisible();
-    expect(await height(), "with both answers open").toBeGreaterThanOrEqual(READABLE);
+    expect(await height(), "with both answers open").toBe(whole);
     await expectToFit(page, '[data-testid="recheck-section"]', `a question with its answers open at ${size.width}`);
 
-    // The page scrolls to all of it, and nothing stands on it.
-    await page.getByRole("main").evaluate((main) => main.scrollTo({ top: main.scrollHeight }));
+    // The question scrolls to all of it, and nothing stands on it.
+    await code.scrollIntoViewIfNeeded();
     await expect(code).toBeInViewport({ ratio: 1 });
-    const { bottom, next } = await page.getByTestId("review-question").evaluate((question) => ({
-      bottom: question.querySelector('[data-testid="review-code"]')!.getBoundingClientRect().bottom,
-      next: question.nextElementSibling?.getBoundingClientRect().top ?? Infinity,
-    }));
-    expect(bottom, "the code ends before what follows the question").toBeLessThanOrEqual(next);
+    const bottom = await code.evaluate((box) => box.getBoundingClientRect().bottom);
+    expect(bottom, "the code ends before the document").toBeLessThanOrEqual((await page.getByTestId("review-document").boundingBox())!.y);
     await code.locator('[data-side="added"]').last().scrollIntoViewIfNeeded();
     await expect(code.locator('[data-side="added"]').last()).toBeInViewport({ ratio: 1 });
   });

@@ -246,9 +246,9 @@ test.describe("the Library destination", () => {
         'inbox/Requirements.pdf': '%PDF-1.7 requirements\n%% discovery proposes only files of at least sixty-four bytes\n',
       } : VAULT, "sources");
       // The menu is gone once a way is pressed, so its row is the opener.
-      const opener = page.getByTestId(empty ? 'library-found-choose' : 'library-add-sources');
-      // Sources adds through a menu, so its row opens the ways and one of them opens the dialog.
-      const choose = async () => { if (!empty) await page.getByTestId('library-find-documents').click(); };
+      const opener = page.getByTestId(empty ? 'library-guide-open' : 'library-add-sources');
+      // Both open the ways first, and one of them opens the dialog.
+      const choose = () => page.getByTestId(empty ? 'library-start-find-documents' : 'library-find-documents').click();
       await opener.evaluate((button) => {
         (document.activeElement as HTMLElement)?.blur();
         button.addEventListener('mousedown', (event) => event.preventDefault(), { once: true });
@@ -339,30 +339,35 @@ test.describe("the Library pane", () => {
       "library-index",
       "sources-overview",
       "library-reader-landing",
-      "library-doors",
     ]) {
       await expect(page.getByTestId(gone), `${gone} still draws over an empty folder`).toHaveCount(
         0,
       );
     }
 
-    // The drop area with Add files, the line naming the one folder sources live in, and the doors.
-    await expect(stage.getByTestId("library-start-drop").getByTestId("library-start-add-files")).toBeVisible();
-    await expect(stage.getByTestId("library-start-where")).toContainText("the sources folder inside");
-    await expect(stage.getByTestId("library-start-find-documents")).toBeVisible();
+    await expect(stage.getByTestId("library-start-add-files")).toBeVisible();
     await expect(stage.getByTestId("library-start-import")).toBeVisible();
-    await expect(stage.getByTestId("library-found-in-folder")).toHaveCount(0);
+    await expect(page.getByTestId("library-found-documents")).toHaveCount(0);
 
-    /*
-     * Centred in its pane, the space beside the rail, and wide enough there for two columns: the drop
-     * area stands beside the title rather than under it.
-     */
+    // The drawing leads, whole and centred, and the act stands under it, both in view.
     const box = (await stage.boundingBox())!;
     const pane = (await stage.locator("xpath=..").boundingBox())!;
     expect(Math.abs(box.x + box.width / 2 - (pane.x + pane.width / 2))).toBeLessThan(2);
-    const title = (await stage.getByRole("heading", { level: 1 }).boundingBox())!;
-    const drop = (await stage.getByTestId("library-start-drop").boundingBox())!;
-    expect(drop.x, "the drop area is under the title, not beside it").toBeGreaterThan(title.x + title.width / 2);
+    const drawing = (await stage.getByTestId("library-constellation").boundingBox())!;
+    const add = (await stage.getByTestId("library-start-add-files").boundingBox())!;
+    expect(drawing.y).toBeGreaterThanOrEqual(pane.y);
+    expect(drawing.y + drawing.height).toBeLessThan(add.y);
+    expect(add.y + add.height).toBeLessThan(pane.y + pane.height);
+
+    // Where the files live, what leaves and the other ways in are one press away.
+    await page.getByTestId("library-guide-open").click();
+    const usage = page.getByTestId("library-guide-popover");
+    await expect(usage).toContainText("the sources folder inside");
+    await expect(usage).toContainText("Atlas sends your sources nowhere");
+    await expect(usage.getByTestId("library-start-reveal")).toBeVisible();
+    await expect(usage.getByTestId("library-start-find-documents")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(usage).toHaveCount(0);
 
     // Exactly one title. A tie between two headings is what the hierarchy gate reads as
     // two, and this stage's own name is on the rail.
@@ -376,19 +381,57 @@ test.describe("the Library pane", () => {
       "inbox/Schedule.pdf": "%PDF-1.7 schedule\n%% discovery proposes only files of at least sixty-four bytes\n",
     });
     const stage = page.getByTestId("library-start-stage");
-    const found = stage.getByTestId("library-found-in-folder");
-    await expect(found).toHaveAttribute("data-found-count", "2");
+    await expect(stage.getByTestId("library-found-documents").getByRole("listitem")).toHaveCount(2);
     const library = createTranslator({ locale: "en", messages: en, namespace: "library" });
-    await expect(found.getByRole("heading")).toHaveText(library("found.title", { count: 2 }));
-    await expect(found.getByTestId("library-found-folder")).toHaveText(["inbox 2"]);
-    const order = await stage.locator("[data-testid='library-found-in-folder'], [data-testid='library-start-drop']").evaluateAll(
-      (blocks) => blocks.map((block) => block.getAttribute("data-testid")),
-    );
-    expect(order, "the found documents do not lead the drop area").toEqual(["library-found-in-folder", "library-start-drop"]);
+    await expect(stage.getByRole("heading", { name: library("found.pick.ask", { count: 2 }) })).toBeVisible();
+    // The drawing is for a folder that holds nothing: its code is not even loaded here.
+    await expect(page.getByTestId("library-constellation")).toHaveCount(0);
 
-    await found.getByTestId("library-found-choose").click();
-    await expect(page.getByTestId("find-documents-candidate-inbox/Requirements.pdf")).toBeVisible();
-    await expect(page.getByTestId("find-documents-candidate-inbox/Schedule.pdf")).toBeVisible();
+    await stage.locator('[data-row$="Schedule.pdf"]').press("Space");
+    await expect(stage.getByRole("heading", { name: library("found.pick.ask", { count: 1 }) })).toBeVisible();
+    await expect(stage.getByTestId("library-found-facts")).toContainText("Requirements.pdf");
+    await stage.getByTestId("library-found-copy-all").click();
+    await expect(page.getByTestId("library-page")).not.toHaveAttribute("data-library-state", "empty-folder", { timeout: 20_000 });
+    await expect(page.getByTestId("library-source-list")).toContainText("Requirements.pdf");
+    await expect(page.getByTestId("library-source-list")).not.toContainText("Schedule.pdf");
+  });
+
+  test("an empty Library leads with what the folder's documents say they do not know, and keeps the place", async ({ page }) => {
+    const domain = (name: string) => `---\nkind: domain\ntitle: ${name}\n---\n# ${name}\n\n## Uncertainty\n\nNobody has agreed on ${name}.\n`;
+    const concept = (of: string, index: number) => `---\nkind: capability\ntitle: ${of} ${index}\ndomain: domains/${of}\n---\n# ${of} ${index}\n\n${"What it covers.\n\n".repeat(40)}## Uncertainty\n\nHow long ${of} ${index} takes is not known.\n\n- [ ] Run it.\n`;
+    const files: Record<string, string> = { "project.md": VAULT["project.md"]!, "domains/billing.md": domain("billing"), "domains/stock.md": domain("stock") };
+    for (let index = 0; index < 70; index += 1) files[`capabilities/billing-${index}.md`] = concept("billing", index);
+    for (let index = 0; index < 20; index += 1) files[`capabilities/stock-${index}.md`] = concept("stock", index);
+    await openLibrary(page, files, "sources");
+    const library = createTranslator({ locale: "en", messages: en, namespace: "library" });
+    const domains = page.getByTestId("library-open-domains").getByRole("button");
+    await expect(domains).toHaveText(["billing71", "stock21"]);
+    await expect(page.getByTestId("library-constellation")).toHaveCount(0);
+    const lines = page.getByTestId("library-open-lines").getByRole("listitem");
+    await expect(lines.first()).toContainText("Nobody has agreed on billing.");
+    expect(await lines.count()).toBeLessThan(92);
+
+    // Read down past the next domain's name: more lines come, and the list follows.
+    const text = page.getByTestId("library-start-text");
+    await expect(async () => {
+      await text.evaluate((node) => { node.scrollTop = node.scrollHeight; });
+      await expect(lines).toHaveCount(92, { timeout: 500 });
+    }).toPass();
+    await text.evaluate((node) => { node.scrollTop = node.scrollHeight; });
+    await expect(page.getByTestId("library-open-reading")).toHaveText("stock");
+    await expect(domains.nth(1)).toHaveAttribute("aria-current", "true");
+
+    await domains.nth(1).click();
+    await expect(page.getByRole("heading", { name: library("openLines.heading", { domain: "stock" }) })).toBeVisible();
+    await expect(lines).toHaveCount(21);
+    expect(await text.evaluate((node) => node.scrollTop)).toBe(0);
+
+    // A line opens its document where the words stand, and the way back leads here.
+    await lines.nth(9).getByRole("link").click();
+    await expect(page.getByRole("heading", { name: "Uncertainty" })).toBeInViewport();
+    await page.getByTestId("map-documents-back").click();
+    await expect(page.getByTestId("library-open-reading")).toHaveText("stock");
+    await expect(lines.nth(9)).toBeInViewport();
   });
 
   /**

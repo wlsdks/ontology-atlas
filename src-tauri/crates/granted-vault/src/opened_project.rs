@@ -32,14 +32,17 @@ pub fn project_root(vault: &Path) -> Option<PathBuf> {
 /// The code a map with no connection yet stands for: the project around it (`project_root`), or the
 /// opened folder when it is code itself, as "Open as is" leaves it.
 pub fn opened_code(vault: &Path) -> Option<PathBuf> {
-    project_root(vault).or_else(|| {
-        (!is_the_apps_container(vault)
-            && vault_root_rejection(vault).is_none()
-            && !::project_source::is_too_wide_to_infer(vault)
-            && !bound_inside_a_hidden_folder(vault)
-            && is_code_itself(vault))
-        .then(|| vault.to_path_buf())
-    })
+    project_root(vault).or_else(|| own_folder(vault).filter(|folder| is_code_itself(folder)))
+}
+
+/// The opened folder as one whose own agent files may be read: never home or a folder holding it, a
+/// system folder, the folder the app makes maps in, nor one below a dot or secret-named folder.
+pub fn own_folder(vault: &Path) -> Option<PathBuf> {
+    (!is_the_apps_container(vault)
+        && vault_root_rejection(vault).is_none()
+        && !::project_source::is_too_wide_to_infer(vault)
+        && !bound_inside_a_hidden_folder(vault))
+    .then(|| vault.to_path_buf())
 }
 
 fn is_the_apps_container(folder: &Path) -> bool {

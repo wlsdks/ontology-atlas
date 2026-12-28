@@ -47,7 +47,7 @@ function Section({
 }) {
   const model = useHarnessSetupModel(report, null, null);
   return (
-    <HarnessSectionView tab={tab} model={model} report={report} filter={null} scopes={scopes} onResetFilter={() => undefined} onAskAgent={onAskAgent} scrollScope={scrollScope} />
+    <HarnessSectionView tab={tab} model={model} report={report} filter={null} scopes={scopes} renderDocument={() => null} onResetFilter={() => undefined} onAskAgent={onAskAgent} scrollScope={scrollScope} />
   );
 }
 

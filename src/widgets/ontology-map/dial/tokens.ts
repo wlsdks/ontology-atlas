@@ -1,3 +1,4 @@
+import { tokenStand, tokenTurn } from "../tokens/token-stand";
 import type { DialTokens } from "./dial-shapes";
 
 type InkKey = "fillDomain" | "fillCapability" | "strokeDomain" | "strokeCapability" | "strokeElement";
@@ -82,7 +83,7 @@ export function resolveDialTokens(get: (cssVar: string) => string): DialTokens {
   return out as unknown as DialTokens;
 }
 
-let cached: { doc: Document; theme: string; tokens: DialTokens } | null = null;
+let cached: { doc: Document; turn: number; theme: string; tokens: DialTokens } | null = null;
 let darkQuery: MediaQueryList | null = null;
 
 function themeKey(): string {
@@ -92,9 +93,9 @@ function themeKey(): string {
 
 export function readDialTokens(): DialTokens {
   const theme = themeKey();
-  if (cached && cached.doc === document && cached.theme === theme) return cached.tokens;
-  const style = getComputedStyle(document.documentElement);
+  if (cached && cached.doc === document && cached.turn === tokenTurn() && cached.theme === theme) return cached.tokens;
+  const style = getComputedStyle(tokenStand());
   const tokens = resolveDialTokens((v) => style.getPropertyValue(v));
-  cached = { doc: document, theme, tokens };
+  cached = { doc: document, turn: tokenTurn(), theme, tokens };
   return tokens;
 }

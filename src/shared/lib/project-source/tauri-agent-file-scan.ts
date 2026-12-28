@@ -16,10 +16,25 @@ export async function scanAgentFiles(
   projectSlug: string | null,
   onProgress: (progress: ScanProgress) => void,
 ): Promise<AgentFileScan> {
+  return scan({ vaultPath, projectSlug, ownFolder: false }, onProgress);
+}
+
+/**
+ * The same pass over the opened folder itself, for a map with no code folder recorded. The app
+ * refuses it with `harness-no-opened-project` beside any connection record.
+ */
+export async function scanOwnAgentFiles(vaultPath: string, onProgress: (progress: ScanProgress) => void): Promise<AgentFileScan> {
+  return scan({ vaultPath, projectSlug: null, ownFolder: true }, onProgress);
+}
+
+async function scan(
+  source: { vaultPath: string; projectSlug: string | null; ownFolder: boolean },
+  onProgress: (progress: ScanProgress) => void,
+): Promise<AgentFileScan> {
   if (!isTauri()) throw codedFailure('harness-bridge-unavailable');
   const progress = new Channel<ScanProgress>(onProgress);
   try {
-    return await invoke<AgentFileScan>('scan_agent_files', { vaultPath, projectSlug, progress });
+    return await invoke<AgentFileScan>('scan_agent_files', { ...source, progress });
   } catch (error) {
     const { code, detail, raw } = parseNativeError(error);
     throw codedFailure(code ?? 'harness-read-failed', (code ? detail : raw) || null);

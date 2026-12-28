@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 
-import { adoptBodyLabelFont, bodyLabelFontAdopted, bodyLabelFontSettled, type DialLabels, type OntologyMapNode } from "@/widgets/ontology-map";
+import type { DialLabels } from "../dial/dial-shapes";
+import { adoptBodyLabelFont, bodyLabelFontAdopted, bodyLabelFontSettled } from "../render/labels";
+import type { OntologyMapNode } from "./OntologyMap";
 import { deadline } from "@/shared/lib/scheduling/delays";
 
 export const LABEL_FONT_WAIT_MS = 1_000;

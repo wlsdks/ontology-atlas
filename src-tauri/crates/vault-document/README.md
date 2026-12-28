@@ -23,7 +23,7 @@ Every module of `src/` is named here once.
 | Every file read for one call | `loaded_vault.rs` |
 | How are many files read? | `reader_threads.rs` (`read_on_reader_threads`: three threads read, `READER_THREADS` says why three, and the pool parses what was read) |
 | Which documents mention a title? | `evidence_search.rs` (`search_evidence`: substring in the title, the references or the body, scored; bodies read on a few threads and searched on every core), `search_text.rs` (lower case and one Unicode form), `search_needle.rs` (the folded text with its runs hashed once and the number each document's memo of its last answer is kept under), `body_signature.rs` (a bit fingerprint a first read leaves, so a search for text a body lacks opens no file) |
-| What do the documents record that they do not know? | `uncertainty_items.rs` (the open items of a node's uncertainty section, found by the validator's own heading, fence and placeholder rules; `section_items.rs` reads any section's list; `is_not_mapped_line`, the coverage lines Atlas keeps there), `recorded_unknowns.rs` (every concept document's items and reservations, for the Unknowns screen) |
+| What do the documents record that they do not know? | `uncertainty_items.rs` (the open items of a node's uncertainty section, found by the validator's own heading, fence and placeholder rules; `section_items.rs` reads any section's list; `is_not_mapped_line`, the coverage lines Atlas keeps there), `recorded_unknowns.rs` (every concept document's items and reservations, for the Unknowns screen), `open_lines.rs` (the section's paragraphs and open questions by domain, for a Wiki without a source) |
 | What waits for a person, and what does its document already say? | `for_you.rs` (kept documents and open questions, each concept named; the rail's count alone), `row_document.rs` (the definition, the covers and leaves-out lists, the other open lines and the code path of each document with a row) |
 | What does one document still ask, and where did a person's answer go? | `document_answers.rs` (its open questions and every passage with a dated answer), `answer_stamp.rs` (the mark itself, which also ends a question's own text in `uncertainty_items.rs`) |
 | The six plain reads | `kind_census.rs`, `backlinks.rs`, `matched_nodes.rs`, `query_filter.rs`, `review.rs`, `body_delivery.rs`, `read_hints.rs` |
@@ -42,8 +42,8 @@ Every module of `src/` is named here once.
 - **A file that cannot be read fails the call.** Only a file that is not there any more (or is not
   a regular file) is left out. `get_concepts` and the link-checking reads would otherwise report a
   rename safe because they could not see a file that links to the name.
-  `recorded_unknowns` alone counts such a file instead: it lists what documents say they do not
-  know and decides nothing a missing file could make wrong.
+  `recorded_unknowns` and `open_lines` count such a file instead: they list what documents say they
+  do not know and decide nothing a missing file could make wrong.
 - **Filters are bounded.** A filter nested deeper than 32 levels or holding more than 256 clauses is
   refused before it is evaluated (`query_filter.rs`; declared change 14 in the specification).
 

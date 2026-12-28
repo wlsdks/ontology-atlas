@@ -1,3 +1,5 @@
+import { tokenStand, tokenTurn } from "./token-stand";
+
 /**
  * The `--map-*` token reader (`docs/design/ontology-map.md` section 2). Canvas 2D cannot read CSS
  * variables, so they are resolved once and cached. A token resolving to an empty string throws
@@ -456,14 +458,17 @@ function readFromElement(element: Element): OntologyMapTokens {
     return resolveOntologyMapTokens((name) => styles.getPropertyValue(name));
 }
 let cached: OntologyMapTokens | null = null;
+let cachedTurn = 0;
 /**
  * Cached token reads: `getComputedStyle` is called once and the cache is returned thereafter.
- * `refreshIndexDependentTokens` re-reads the tokens INDEX changes; nothing else invalidates it.
+ * `refreshIndexDependentTokens` re-reads the tokens INDEX changes, and a map that stands elsewhere
+ * reads its own (`token-stand.ts`); nothing else invalidates it.
  */
 export function readOntologyMapTokens(element?: Element): OntologyMapTokens {
-    if (cached)
+    if (cached && cachedTurn === tokenTurn())
         return cached;
-    cached = readFromElement(element ?? document.documentElement);
+    cached = readFromElement(element ?? tokenStand());
+    cachedTurn = tokenTurn();
     return cached;
 }
 export function clearOntologyMapTokensCache(): void {
@@ -478,11 +483,11 @@ const INDEX_DEPENDENT_TOKEN_KEYS = ["safeInsetLeft", "safeInsetRight", "safeInse
  * full cache clear would redo 115 reads and force a style recalculation. No-op without a cache.
  */
 export function refreshIndexDependentTokens(element?: Element): void {
-    if (!cached)
+    if (!cached || cachedTurn !== tokenTurn())
         return;
     if (typeof document === "undefined")
         return;
-    const styles = getComputedStyle(element ?? document.documentElement);
+    const styles = getComputedStyle(element ?? tokenStand());
     const patch: Record<string, string | number> = {};
     for (const key of INDEX_DEPENDENT_TOKEN_KEYS) {
         const spec = TOKEN_SPECS.find((s) => s.key === key);

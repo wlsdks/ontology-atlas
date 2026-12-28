@@ -5,22 +5,23 @@ import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import type { RecheckRow } from './recheck';
 import type { RecheckBoard } from './use-recheck-board';
 import { useCitedCounts } from './use-cited-code';
-import { isAnswered, openingQuestion, questionAfter, reviewHeaps, type CitedByDocument, type Heap, type HeapName, type Question } from './review-queue';
+import { isAnswered, openingQuestion, questionAfter, reviewHeaps, type CitedByDocument, type Heap, type Question } from './review-queue';
 
 export interface ReviewQueue {
   heaps: readonly Heap[];
+  /** Every question, heap after heap, as the list shows them. */
+  listed: readonly Question[];
   heap: Heap | null;
   /** The question on screen; `null` when none is left. */
   question: Question | null;
-  /** Its place in the heap, from 0. */
+  /** Its place in `listed`, from 0. */
   at: number;
   cited: CitedByDocument;
   /** A question may be drawn: the order it was taken from is known, or it was on screen before. */
   isReady: boolean;
   choose: (key: string) => void;
-  openHeap: (name: HeapName) => void;
-  /** The question `step` places on, round the end of the heap. */
-  move: (step: 1 | -1) => void;
+  /** The question `step` places on in the list, round its end; `null` when it is the only one. */
+  beside: (step: 1 | -1) => Question | null;
 }
 
 const questionsOf = (heaps: readonly Heap[]) => heaps.flatMap((heap) => heap.questions);
@@ -37,7 +38,7 @@ export function useReviewQueue(board: RecheckBoard, isListRead: boolean): Review
   const heaps = useMemo(() => reviewHeaps(triage, cited), [triage, cited]);
   const [chosen, setChosen] = useArrivalMemory<string | null>(`${useVaultSessionIdentityScope()}:recheck-chosen`, null);
   const [stood, setStood] = useState<{ heaps: readonly Heap[]; key: string | null }>({ heaps, key: null });
-  const listed = questionsOf(heaps);
+  const listed = useMemo(() => questionsOf(heaps), [heaps]);
   const kept = listed.find(({ key }) => key === chosen);
   const isLeft = stood.key !== null && isAnswered(stood.key, questionsOf(stood.heaps), listed);
   const next = isLeft && (kept === undefined || kept.key === stood.key) ? questionAfter(stood.key!, stood.heaps, heaps) : undefined;
@@ -50,13 +51,7 @@ export function useReviewQueue(board: RecheckBoard, isListRead: boolean): Review
   // Until the next question is the chosen one, the heaps as they stood say which it is.
   if (nextKey === undefined && (stood.heaps !== heaps || stood.key !== (question?.key ?? null))) setStood({ heaps, key: question?.key ?? null });
   const heap = heaps.find(({ questions }) => questions.some(({ key }) => key === question?.key)) ?? null;
-  const at = heap === null ? 0 : heap.questions.findIndex(({ key }) => key === question?.key);
-  const openHeap = useCallback((name: HeapName) => {
-    const first = heaps.find((candidate) => candidate.name === name)?.questions[0];
-    if (first) setChosen(first.key);
-  }, [heaps, setChosen]);
-  const move = useCallback((step: 1 | -1) => {
-    if (heap) setChosen(heap.questions[(at + step + heap.questions.length) % heap.questions.length]!.key);
-  }, [at, heap, setChosen]);
-  return { heaps, heap, question, at, cited, isReady: isRead && (question !== null || isListRead), choose: setChosen, openHeap, move };
+  const at = Math.max(0, listed.findIndex(({ key }) => key === question?.key));
+  const beside = useCallback((step: 1 | -1) => (listed.length > 1 ? listed.at((at + step) % listed.length)! : null), [at, listed]);
+  return { heaps, listed, heap, question, at, cited, isReady: isRead && (question !== null || isListRead), choose: setChosen, beside };
 }

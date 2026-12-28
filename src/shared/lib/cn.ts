@@ -17,6 +17,7 @@ export const TYPE_RAMP_STEPS = [
   // Authored document body: 16px paired with `leading-prose`, the size `--measure-doc-column` is
   // derived at.
   'reading',
+  'question',
   'display',
   'hero',
   'hero-lg',
@@ -36,6 +37,7 @@ export const LEADING_RAMP_STEPS = [
   'body',
   'body-lg',
   'title',
+  'question',
   'display',
   'hero',
   'hero-lg',

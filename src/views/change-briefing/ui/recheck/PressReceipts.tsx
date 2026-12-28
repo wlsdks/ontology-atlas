@@ -22,7 +22,7 @@ export function PressReceipts({ board, onUndone, askedAbove }: {
   const edited = new Set(notices.flatMap(([, notice]) => (notice.kind === 'edited' ? notice.keys : [])));
   const editedNames = rows.filter((row) => edited.has(rowKey(row))).map((row) => row.name).join(', ');
   if (!last && notices.length === 0) return null;
-  return <div data-testid="review-receipts" data-opened="receipts" className={cn('space-y-1.5', askedAbove !== undefined && FOLDED_QUESTION.opened, askedAbove !== undefined && YIELDS.receipts)}>
+  return <div data-testid="review-receipts" data-opened="receipts" className={cn('col-span-full space-y-1.5', askedAbove !== undefined && FOLDED_QUESTION.opened, askedAbove !== undefined && YIELDS.receipts)}>
     {last ? <LastAnswer names={last[1].names} isBusy={board.busy.has(last[0])} onUndo={() => {
       board.undo(last[0]);
       onUndone(last[1].rows[0]!.key);

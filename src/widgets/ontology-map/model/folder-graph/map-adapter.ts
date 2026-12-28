@@ -5,7 +5,7 @@ import {
   isMapConcept,
 } from "@/entities/knowledge-graph";
 import { keepEqualItems } from "@/shared/lib/identity/keep-if-equal";
-import type { OntologyMapEdge, OntologyMapNode } from "@/widgets/ontology-map";
+import type { OntologyMapEdge, OntologyMapNode } from "../../ui/OntologyMap";
 import { computeSubtreeWeights } from "./subtree-weights";
 
 type RenderableKind = OntologyMapNode["kind"];

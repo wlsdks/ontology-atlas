@@ -29,27 +29,35 @@ const NOTE = 'mt-1.5 text-label text-[color:var(--color-text-tertiary)] [word-br
 const WIDE = 'w-full gap-2';
 
 /** The two answers to one question, each with what it does under it. */
-export function AnswerColumn({ question: { key, row }, heap, board, code, isReading, onSkip, onUndone }: {
+export function AnswerColumn({ question: { key, row }, heap, board, code, isReading, onSkip, onUndone, isInText = false }: {
   question: Question;
   heap: Heap;
   board: RecheckBoard;
   code: CitedCode | null;
   isReading: boolean;
-  /** `null` when no other question is left in the heap. */
+  /** `null` when no other question waits. */
   onSkip: (() => void) | null;
   /** An answer to the question `key` is taken back. */
   onUndone: (key: string) => void;
+  /** Inside a document's text, where the two answers stand beside each other. */
+  isInText?: boolean;
 }) {
   const t = useTranslations('changeBriefing.review');
   const recheck = useTranslations('changeBriefing.recheck');
   const [wrong, setWrong] = useState<string | null>(null);
   const isWrong = wrong === key;
-  if (row.reason === 'raised' && row.docSlug !== null) return <div className={FOLDED_QUESTION.answers}><div className="min-w-0">
+  const skip = onSkip === null ? null : <button type="button" data-testid="review-skip" onClick={onSkip} className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong', className: cn('justify-self-start', FOLDED_AWAY) })}>{t('notSure')}</button>;
+  const receipts = isWrong ? null : <PressReceipts board={board} onUndone={onUndone} askedAbove={rowScope(row)} />;
+  if (row.reason === 'raised' && row.docSlug !== null) return <div className="mt-4 space-y-3.5">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
     <Link {...docsVaultAddress({ slug: row.docSlug, via: OPENED_FROM_REVIEW })} data-testid="review-decide" aria-label={recheck('decideLabel', { concept: row.name })}
-      className={cn(buttonVariants({ variant: 'primary', size: 'md' }), 'w-full')}>{recheck('decide')}</Link>
-    <p className={NOTE}>{recheck('decideNote')}</p>
-  </div></div>;
-  return <div data-testid="review-answers" className={cn('group/answers space-y-3.5', FOLDED_QUESTION.answers)}>
+      className={cn(buttonVariants({ variant: 'primary', size: 'md' }), 'flex-none')}>{recheck('decide')}</Link>
+    <p className="min-w-0 flex-1 basis-56 text-body text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{recheck('decideNote')}</p>
+    {skip}
+    </div>
+    {receipts}
+  </div>;
+  return <div data-testid="review-answers" className={cn('group/answers', isInText ? 'mt-4 grid grid-cols-2 gap-x-4 gap-y-3.5 @max-[36rem]/pane:grid-cols-1' : cn('space-y-3.5 @min-[64rem]/code:grid @min-[64rem]/code:grid-cols-2 @min-[64rem]/code:gap-x-3 @min-[64rem]/code:gap-y-3.5 @min-[64rem]/code:space-y-0', FOLDED_QUESTION.answers))}>
     <StillRight row={row} heap={heap} board={board} isReading={isReading} />
     {row.docSlug === null ? null : <div className="min-w-0">
       <Button variant="outline" size="md" data-testid="review-wrong" aria-expanded={isWrong} aria-label={t('noLabel', { concept: row.name })} className={cn(WIDE, isWrong && 'border-[color:var(--color-text-primary)]')} onClick={() => setWrong(isWrong ? null : key)}>
@@ -58,8 +66,8 @@ export function AnswerColumn({ question: { key, row }, heap, board, code, isRead
       {isWrong ? <FixChoices row={row} docSlug={row.docSlug} code={code} /> : null}
       <p className={cn(NOTE, isWrong && FOLDED_ONLY)}>{t('noNote')}</p>
     </div>}
-    {onSkip === null ? null : <button type="button" data-testid="review-skip" onClick={onSkip} className={controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong', className: FOLDED_AWAY })}>{t('notSure')}</button>}
-    {isWrong ? null : <PressReceipts board={board} onUndone={onUndone} askedAbove={rowScope(row)} />}
+    {skip}
+    {receipts}
   </div>;
 }
 
@@ -98,17 +106,18 @@ function StillRight({ row, heap, board, isReading }: { row: RecheckRow; heap: He
     if (isMark) board.settle(scope, [row], place);
     else board.check(row, isGone ? recheck('checkedGone') : undefined);
   };
+  const says = t(isGone ? 'yesWithoutFile' : 'yes');
   const press = () => (wantsName ? setNaming(rowKey(row)) : answer());
   const tidied = heap.name === 'tidy' && board.hold === null ? heap.questions.map((question) => question.row).filter((tidy) => canMarkStillTrue(tidy) && !board.uncommitted.has(tidy.docSlug!)) : [];
   return <div className="min-w-0">
     <Button variant="outline" size="md" data-testid="review-still-right" className={WIDE} busy={isMark ? board.busy.has(scope) : board.checking} busyLabel={saving} waiting={waits && !isHeld && !wantsName} disabled={isHeld}
-      aria-expanded={wantsName ? isNaming : undefined} aria-label={recheck('stillTrueLabel', { concept: row.name })} onClick={press}>
-      <Check size={ICON_SIZE.md} aria-hidden />{t(isGone ? 'yesWithoutFile' : 'yes')}
+      aria-expanded={wantsName ? isNaming : undefined} aria-label={recheck('stillTrueLabel', { concept: row.name, answer: says })} onClick={press}>
+      <Check size={ICON_SIZE.md} aria-hidden />{says}
     </Button>
     {isNaming ? <NameForAnswer key={scope} vaultPath={vaultPath!} onNamed={answer} onCancel={() => setNaming(null)} /> : isHeld ? <HoldNote hold={board.hold!} /> : null}
     <p className={cn(NOTE, (isNaming || isHeld) && FOLDED_ONLY)}>{isMark ? t('yesNote') : recheck(isGone ? 'goneNote' : 'checkNote')}</p>
     {tidied.length > 1 ? <div className={cn(FOLDED_QUESTION.opened, YIELDS.tidied)}><button type="button" data-testid="recheck-all-still-true" disabled={board.busy.has(heap.name) || !board.steady} onClick={() => board.settle(heap.name, tidied, place)}
-      className={controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong', className: 'mt-1.5 @max-fold/page:mt-0 @max-fold/page:h-6' })}>{t('allTidied', { count: tidied.length })}</button></div> : null}
+      className={controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong', className: 'mt-1.5 @max-[44rem]/code:mt-0 @max-[44rem]/code:h-6' })}>{t('allTidied', { count: tidied.length })}</button></div> : null}
   </div>;
 }
 

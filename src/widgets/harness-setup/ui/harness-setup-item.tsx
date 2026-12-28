@@ -9,7 +9,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { cn } from '@/shared/lib/cn';
 import { quotedLine } from '@/shared/lib/agent-request/data-block';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
-import { Button, Disclosure } from '@/shared/ui';
+import { Button } from '@/shared/ui';
 
 import { causeChain } from '../lib/cause-chain';
 import type { ContextFile, TestedSubject } from '../lib/context-files-named';
@@ -21,6 +21,7 @@ import type { ClaudeAgentsRead, SetupItem, SetupProblem } from '../model/harness
 import { HarnessCauseChain } from './HarnessCauseChain';
 import { Breakable, BREAKABLE } from './Breakable';
 import { HarnessConfigPreview } from './HarnessConfigPreview';
+import { FileSheet, type RenderDocument } from './FileSheet';
 import { InspectorLayout } from './harness-panes';
 import { formatBytes } from './harness-setup-format';
 
@@ -245,6 +246,15 @@ function fixRequestText(request: FixRequest, t: TranslateFn): string {
     : t('loop.askAgentCodexCap', { path: quotedLine(request.path), size: formatBytes(request.bytes) });
 }
 
+export function AskForFix({ fix, onAskAgent, t }: { fix: FixRequest | null; onAskAgent: ((prompt: string) => void) | null; t: TranslateFn }) {
+  if (fix === null || onAskAgent === null) return null;
+  return (
+    <Button variant="outline" size="sm" data-testid="harness-ask-agent" onClick={() => onAskAgent(fixRequestText(fix, t))}>
+      {t('loop.askAgent')}
+    </Button>
+  );
+}
+
 /** The fix request leads when there is one; copying the path then steps back to a quiet button. */
 function DetailActions({
   path,
@@ -265,11 +275,7 @@ function DetailActions({
   const asks = fix !== null && onAskAgent !== null;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      {asks ? (
-        <Button variant="outline" size="sm" data-testid="harness-ask-agent" onClick={() => onAskAgent(fixRequestText(fix, t))}>
-          {t('loop.askAgent')}
-        </Button>
-      ) : null}
+      <AskForFix fix={fix} onAskAgent={onAskAgent} t={t} />
       <Button variant={asks ? 'ghost' : 'outline'} size="sm" data-testid="harness-copy-path" onClick={() => void copy(path)}>
         {state === 'copied' ? t('loop.copied') : state === 'failed' ? t('loop.copyFailed') : label}
       </Button>
@@ -282,7 +288,7 @@ function DetailActions({
   );
 }
 
-function consequenceOf(problem: SetupProblem | null, t: TranslateFn): string | null {
+export function consequenceOf(problem: SetupProblem | null, t: TranslateFn): string | null {
   if (!problem) return null;
   return problem.kind === 'hook-missing'
     ? t('loop.consequenceMissing')
@@ -336,7 +342,8 @@ const SAID_ELSEWHERE: ReadonlySet<StatusTag['key']> = new Set(['always', 'path',
 /**
  * The selected item's evidence. A hook reads as its cause chain (when, called by, the file it calls)
  * above the config with the calling line marked. Any other file reads as who reads it and when, how
- * large it is, and what differs from the other tool's copy, above its content.
+ * large it is, and what differs from the other tool's copy, above its content; a Markdown file reads as
+ * a document, those facts after it.
  */
 export function SetupItemDetail({
   item,
@@ -348,12 +355,17 @@ export function SetupItemDetail({
   showVendorMarks = true,
   onAskAgent = null,
   experiments = null,
+  renderDocument = null,
+  scrollScope = null,
   t,
 }: {
   item: SetupItem;
   report: HarnessReport;
   problem: SetupProblem | null;
   current: boolean;
+  /** Reads a Markdown file as a document; without it, its lines are shown. */
+  renderDocument?: RenderDocument | null;
+  scrollScope?: string | null;
   /** Context's links to the records that tested this file; null elsewhere, which draws none. */
   experiments?: ExperimentLinks | null;
   /** The group's name when this file is the largest in it. */
@@ -386,6 +398,8 @@ export function SetupItemDetail({
         showVendorMarks={showVendorMarks}
         onAskAgent={onAskAgent}
         experiments={experiments}
+        renderDocument={renderDocument}
+        scrollScope={scrollScope}
         t={t}
       />
     );
@@ -436,12 +450,13 @@ export function SetupItemDetail({
 }
 
 /** A file's text, or for a file Atlas reads only part of, that part on lines under a line saying so. */
-function ShownFile({
+export function ShownFile({
   path,
   text,
   current,
   showVendorMarks,
   fill = false,
+  whole = false,
   named = false,
   t,
 }: {
@@ -451,6 +466,8 @@ function ShownFile({
   showVendorMarks: boolean;
   /** Fills the inspector's remaining height with the file's lines. */
   fill?: boolean;
+  /** Every line, on a sheet that scrolls. */
+  whole?: boolean;
   /** The head's title is this path. */
   named?: boolean;
   t: TranslateFn;
@@ -463,6 +480,7 @@ function ShownFile({
       current={current}
       showVendorMarks={showVendorMarks}
       fill={fill}
+      whole={whole}
       named={named}
       t={t}
     />
@@ -489,6 +507,8 @@ function FileDetail({
   showVendorMarks,
   onAskAgent,
   experiments,
+  renderDocument,
+  scrollScope,
   t,
 }: {
   item: SetupItem;
@@ -501,6 +521,8 @@ function FileDetail({
   showVendorMarks: boolean;
   onAskAgent: ((prompt: string) => void) | null;
   experiments: ExperimentLinks | null;
+  renderDocument: RenderDocument | null;
+  scrollScope: string | null;
   t: TranslateFn;
 }) {
   const capped = item.ruleId === 'agents-md' || item.ruleId === 'nested-agents-md';
@@ -515,39 +537,8 @@ function FileDetail({
   const previewNamesPath = shown === item.path && !twin && !skill;
   /* No record names the file: no row, not a zero. */
   const tested = experiments ? experiments.subjectsOf(item) : [];
-  return (
-    <InspectorLayout
-      data-testid={current ? 'harness-item-detail' : undefined}
-      data-harness-item={item.key}
-      head={
-        <div data-detail-head className="flex flex-col gap-1">
-          <h2 id={headingId} className={cn('font-mono text-body-lg text-[color:var(--color-text-primary)]', BREAKABLE)}>
-            <Breakable text={title} />
-          </h2>
-          {title !== item.path && !previewNamesPath ? (
-            <p data-harness-detail-path className={cn('font-mono text-label text-[color:var(--color-text-tertiary)]', BREAKABLE)}>
-              <Breakable text={item.path} />
-            </p>
-          ) : null}
-          <ItemStatus item={item} warnings={!consequence} omit={omit} t={t} />
-        </div>
-      }
-      foot={
-        <DetailActions
-          path={copyTarget(item.path)}
-          label={t('loop.copyPath')}
-          tools={[]}
-          fix={fixRequestOf(item, problem, null)}
-          onAskAgent={onAskAgent}
-          t={t}
-        />
-      }
-    >
-      {consequence ? (
-        <p data-harness-consequence className="text-pretty text-body text-[color:var(--color-amber-source-text-a95)]">
-          {consequence}
-        </p>
-      ) : null}
+  const facts = (
+    <>
       {when ? (
         <p data-harness-read-when={when} className="text-pretty text-body text-[color:var(--color-text-primary)]">
           {t(`readWhen.${when}`, { tools: item.tools.map((tool) => AGENT_TOOL_LABELS[tool]).join(', ') })}
@@ -582,6 +573,62 @@ function FileDetail({
           </Fact>
         ) : null}
       </dl>
+    </>
+  );
+  if (renderDocument && shown === item.path && shown.endsWith('.md') && !twin) {
+    return (
+      <FileSheet
+        path={item.path}
+        itemKey={item.key}
+        headingId={headingId}
+        scrollKey={scrollScope && `${scrollScope}:harness-file:${item.key}`}
+        action={<AskForFix fix={fixRequestOf(item, problem, null)} onAskAgent={onAskAgent} t={t} />}
+        consequence={consequence}
+        text={renderDocument({ path: shown, text: report.contents.get(shown) ?? '' })}
+        facts={
+          <div className="flex flex-col gap-4">
+            <ItemStatus item={item} warnings={!consequence} omit={omit} t={t} />
+            {facts}
+          </div>
+        }
+        t={t}
+      />
+    );
+  }
+  return (
+    <InspectorLayout
+      data-testid={current ? 'harness-item-detail' : undefined}
+      data-harness-item={item.key}
+      head={
+        <div data-detail-head className="flex flex-col gap-1">
+          <h2 id={headingId} className={cn('font-mono text-body-lg text-[color:var(--color-text-primary)]', BREAKABLE)}>
+            <Breakable text={title} />
+          </h2>
+          {title !== item.path && !previewNamesPath ? (
+            <p data-harness-detail-path className={cn('font-mono text-label text-[color:var(--color-text-tertiary)]', BREAKABLE)}>
+              <Breakable text={item.path} />
+            </p>
+          ) : null}
+          <ItemStatus item={item} warnings={!consequence} omit={omit} t={t} />
+        </div>
+      }
+      foot={
+        <DetailActions
+          path={copyTarget(item.path)}
+          label={t('loop.copyPath')}
+          tools={[]}
+          fix={fixRequestOf(item, problem, null)}
+          onAskAgent={onAskAgent}
+          t={t}
+        />
+      }
+    >
+      {consequence ? (
+        <p data-harness-consequence className="text-pretty text-body text-[color:var(--color-amber-source-text-a95)]">
+          {consequence}
+        </p>
+      ) : null}
+      {facts}
       {twin ? (
         <HarnessDriftSummary
           paths={twin}
@@ -591,10 +638,6 @@ function FileDetail({
           showVendorMarks={showVendorMarks}
           t={t}
         />
-      ) : shown && skill ? (
-        <Disclosure summary={t('fileRaw')} summaryTestId="harness-file-raw">
-          <ShownFile path={shown} text={report.contents.get(shown) ?? ''} current={current} showVendorMarks={showVendorMarks} t={t} />
-        </Disclosure>
       ) : shown ? (
         <ShownFile path={shown} text={report.contents.get(shown) ?? ''} current={current} showVendorMarks={showVendorMarks} fill named={title === shown} t={t} />
       ) : null}
