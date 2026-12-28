@@ -25,6 +25,9 @@ use super::{
 /// Mac low on memory and disk and too hot, and one of three plans used up, until the next reading. What stands there then is written to `into`.
 pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
     let (what, with) = act.split_once(':').unwrap_or((act, ""));
+    if what == "moru" {
+        return super::super::moru_out::walk_moru::walks(app, with, into);
+    }
     match what {
         "open" if is_open() => closes(),
         "open" => stands(app),
@@ -58,6 +61,18 @@ pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
             // As a pointer does it, so a press that comes too soon is refused here too.
             touched(&pressed, Touch::Began);
             touched(&pressed, Touch::Pressed);
+        }
+        "poke" => {
+            let moru = OPEN.with_borrow(|open| {
+                let stops = &open.as_ref()?.placed;
+                stops.iter().find(|(_, placed)| placed.look.borrow().part.moru.is_some()).map(|(name, _)| name.clone())
+            });
+            for _ in 0..with.parse().unwrap_or(5) {
+                if let Some(name) = &moru {
+                    touched(name, Touch::Began);
+                    touched(name, Touch::Pressed);
+                }
+            }
         }
         "shot" => shoots(with),
         "look" => OPEN.with_borrow_mut(|open| {

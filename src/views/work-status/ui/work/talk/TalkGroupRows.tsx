@@ -5,6 +5,8 @@ import { useTranslations } from 'use-intl';
 
 import { spelledOut, spelledOutInProse } from '@/features/agent-talk';
 import { QueuedMark } from '@/features/talk-box';
+import { withoutPictureLines } from '@/shared/lib/agent-chat/chat-pictures';
+import { MessagePictures } from '@/shared/ui/agent-dock/message-pictures';
 import { cn } from '@/shared/lib/cn';
 import { isExternalHttpUrl } from '@/shared/lib/desktop-shell/tauri-external-link';
 import { useClockTime } from '@/shared/lib/locale-text/use-clock-time';
@@ -50,11 +52,14 @@ const Said = memo(function Said({ text, added }: { text: string; added: string |
     return () => observer.disconnect();
   }, [isWhole, text]);
   return (
+    <>
+    <MessagePictures text={text} className="max-w-[85%] justify-end self-end" />
     <ChatUserBubble data-testid="talk-person">
-      <span ref={words} className={cn('block wrap-anywhere', !isWhole && 'line-clamp-12')}>{spelledOutInProse(text)}</span>
+      <span ref={words} className={cn('block wrap-anywhere', !isWhole && 'line-clamp-12')}>{spelledOutInProse(withoutPictureLines(text))}</span>
       {isCut && !isWhole ? <Button size="xs" variant="outline" data-testid="talk-all-words" className="mt-2" onClick={() => setIsWhole(true)}>{t('allWords')}</Button> : null}
       {added === null ? null : <Added text={added} />}
     </ChatUserBubble>
+    </>
   );
 });
 

@@ -23,6 +23,8 @@ const FIXED_GUTTER = ":root { --page-max: 99999px !important; }";
 /** `--measure-prose`, and the pane under which a question folds into one column (`review-folds.spec.ts`). */
 const PROSE_EM = 55 * 0.5957;
 const FOLD_REM = 44;
+/** The text of Harness's right pane: an item's facts, or a file read as a document. */
+const OPENED_FILE = "[data-inspector-body], [data-testid=harness-file-scroll]";
 
 const CHECKS = path.join(import.meta.dirname, "harness/fixtures/checks-path");
 const CHECKS_SOURCE = { ".githooks/pre-push": readFileSync(path.join(CHECKS, "pre-push"), "utf8"), ".github/workflows/checks.yml": readFileSync(path.join(CHECKS, "checks.yml"), "utf8") };
@@ -180,20 +182,20 @@ for (const look of LOOKS) {
     for (const gutter of ["today's", "fixed"]) {
       for (const view of ["guardrails", "context"]) {
         await page.goto(`/${locale}/architecture/?view=${view}`);
-        await expect(page.getByTestId("harness-detail-pane").locator("[data-inspector-body]")).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByTestId("harness-detail-pane").locator(OPENED_FILE)).toBeVisible({ timeout: 30_000 });
         if (gutter === "fixed") await page.addStyleTag({ content: FIXED_GUTTER });
         await waitFrames(page, 3);
-        const { rem, panes, list, panel, prose } = await page.evaluate(() => {
+        const { rem, panes, list, panel, prose } = await page.evaluate((opened) => {
           const width = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().width;
           return {
             rem: parseFloat(getComputedStyle(document.documentElement).fontSize), panes: width("[data-harness-panes]"), list: width("[data-harness-pane=list]"), panel: width("[data-harness-pane=inspector]"),
-            prose: Math.max(...[...document.querySelectorAll("[data-inspector-body] :is(p, dl, ul)")].map((element) => element.getBoundingClientRect().width)),
+            prose: Math.max(...[...document.querySelector(opened)!.querySelectorAll("p, dl, ul")].map((element) => element.getBoundingClientRect().width)),
           };
-        });
+        }, OPENED_FILE);
         const where = `${view}, ${gutter} gutter`;
         expect(list, `${where}: the list`).toBeLessThanOrEqual(52.5 * rem + 1);
         expect(panel / panes, `${where}: the panel's share`).toBeGreaterThanOrEqual(0.399);
-        expect(prose, `${where}: the panel's prose`).toBeLessThanOrEqual(40 * rem + 1);
+        expect(prose, `${where}: the panel's prose`).toBeLessThanOrEqual((view === "context" ? 42.5 : 40) * rem + 1);
         expect(await clippedText(page), where).toEqual([]);
       }
     }

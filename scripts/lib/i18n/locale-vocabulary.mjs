@@ -89,6 +89,8 @@ export const VOCABULARY = {
         'atlasGit.finder.new': "a Git term kept as developers say it",
         'footer.license': "the licence's own name",
         'footer.stack': "technology names",
+        'overview.sections.start.today.tasksWith': 'product names',
+        'overview.sections.start.today.chatWith': 'product names',
         'overview.tiles.menubar.only': 'system names',
         'overview.tiles.account.only': 'system names',
         'overview.tiles.harness.only': 'system names',

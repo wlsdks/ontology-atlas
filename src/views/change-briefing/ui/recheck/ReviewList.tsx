@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { CircleHelp, FilePen, FileX } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
+import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { listboxOptionId } from '@/shared/lib/list-rows/listbox-option-id';
 import { useWindowedRows } from '@/shared/lib/list-rows/use-windowed-rows';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -58,6 +59,7 @@ export function ReviewList({ queue, areaOf, heightsKey, onEnter }: {
     aria-activedescendant={chosen !== null && isChosenDrawn ? optionId(chosen) : undefined}
     data-testid="review-list"
     onKeyDown={(event) => {
+      if (isImeComposing(event)) return;
       const to = step(event.key);
       if (to === null && event.key !== 'Enter') return;
       event.preventDefault();

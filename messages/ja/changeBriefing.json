@@ -135,7 +135,7 @@
   },
   "review": {
     "backToAsked": "「{concept}」の文書に戻る",
-    "mapShows": "地図:「{concept}」と近くの概念{count, number}件。文書の末尾の関係からも開けます。",
+    "mapShows": "地図：「{concept}」と近くの概念{count, number}件。文書の末尾の関係からも開けます。",
     "asks": "「{concept}」の説明は今のコードでも正しいですか？",
     "asksRaised": "「{concept}」に決めることが残っています",
     "asksEdited": "確認後に変わった「{concept}」の文書は、今の内容で正しいですか？",

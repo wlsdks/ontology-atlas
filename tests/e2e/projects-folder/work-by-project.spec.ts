@@ -57,19 +57,19 @@ test('starts nothing from all projects before one is chosen, and then in that on
   expect(await starts(page)).toEqual([]);
 
   await page.getByTestId('work-box-projects').getByRole('button', { name: 'blog' }).click();
-  await expect(start(page)).toHaveText('Start in blog');
+  await expect(page.getByTestId('work-box-project')).toContainText('blog');
   await start(page).click();
   await expect.poll(() => starts(page)).toEqual([`${DEV}/blog`]);
   // What was refused goes back to the box, for the same project.
   await expect(page.getByTestId('work-box-text')).toHaveValue('Fix the sign-in');
-  await expect(start(page)).toHaveText('Start in blog');
+  await expect(page.getByTestId('work-box-project')).toContainText('blog');
 });
 
 test('means the project the person comes from', async ({ page }) => {
   await threeOpen(page);
   await toWork(page);
   await page.getByTestId('work-new').click();
-  await expect(start(page)).toHaveText(`Start in ${project(DESKTOP_VAULT_ROOT).name}`);
+  await expect(page.getByTestId('work-box-project')).toContainText(project(DESKTOP_VAULT_ROOT).name);
 });
 
 test('puts each task under its project, and the project over its terminal', async ({ page }) => {

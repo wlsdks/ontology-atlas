@@ -1,13 +1,15 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { SquareTerminal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { asksSinceDone, type RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
 import { isAnsweredUnseen } from '../../model/work/task-asks';
-import { hasEnded } from '../../model/work/work-desk';
+import { canGoOn, hasEnded } from '../../model/work/work-desk';
 import { useAskQuestion } from '../ask/ask-words';
 import type { ListRow } from '../sessions/list-layout';
 import { useAge, useRoundAge } from '../sessions/use-age';
@@ -63,7 +65,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
   const isWaitListed = waitsForPerson(session);
   const stands = asksSinceDone(heard, isWaitListed, sessionsReadAtMs, nowMs) ? null : heard;
   const waits = stands ? stands.is === 'waits' : isWaitListed || ask !== null;
-  const canGoOn = task !== null && !waits && !continuesThere && hasEnded(task) && task.canContinue && !runsElsewhere(task, session);
+  const offersGoOn = task !== null && !waits && !continuesThere && canGoOn(task) && !runsElsewhere(task, session);
   const cameWords = useRowWords(came?.says ?? null, nowMs);
   const isUnread = came?.isUnread === true;
   const isUnseen = came ? isUnread : task !== null && !hasEnded(task) && spell.doing === 'rests' && !spell.isReopened && session?.agent.state === 'finished';
@@ -100,17 +102,17 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
         <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} isQuiet={came?.isUnread === false} /> : null}</span>
         <span className={cn('truncate text-body-lg leading-body-lg', (chosen || waits || isUnread) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
         <span className={cn('max-w-30 truncate text-label leading-label tabular-nums', waits ? 'text-[color:var(--color-status-warning)]' : 'text-[color:var(--color-text-tertiary)]')}>{askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : came?.ageOfMs != null ? <RowAge sinceMs={came.ageOfMs} nowMs={nowMs} /> : row.kind === 'session' ? <StepAge session={row.session} nowMs={nowMs} /> : repository}</span>
-        <span className={cn('col-start-2 -col-end-1 min-w-0', canGoOn && 'pr-14')}>
+        <span className={cn('col-start-2 -col-end-1 min-w-0', offersGoOn && 'pr-14')}>
           {isAskedInFull && waits ? <Asked session={session!} /> : (
             <span className="flex items-center gap-1.5">
-              <AgentMark tool={session?.agent.tool ?? 'claudeCode'} />
+              {task?.isWithoutAgent && !runsElsewhere(task, session) ? <SquareTerminal size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" /> : <AgentMark tool={session?.agent.tool ?? 'claudeCode'} />}
               <span className="min-w-0 flex-1">{cameWords !== null ? <CameState says={cameWords} isRed={came?.says?.is === 'failed' || came?.says?.is === 'failed-at'} isStrong={chosen || isUnread} /> : <TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} />}</span>
               {(glyph === 'done' || glyph === 'idle') && changes?.kind === 'read' && !(isUnread && cameWords !== null) ? <Lines sum={changes.total} /> : null}
             </span>
           )}
         </span>
       </button>
-      {canGoOn ? (
+      {offersGoOn ? (
         <button type="button" data-testid="work-row-continue" onClick={onContinue} className={cn('absolute bottom-1.25 right-1.25 h-6 rounded-chip px-2 text-label leading-label text-[color:var(--color-text-primary)] transition-colors hover:bg-[color:var(--color-overlay-3)]', FOCUS_CLASS)}>{t('continue')}</button>
       ) : null}
     </li>

@@ -19,7 +19,7 @@ export function HeroDownload({ release, thisComputer, noFile }: Pick<OwnFileProp
       <div className="mt-6">
         <OwnFile release={release} thisComputer={thisComputer} noFile={noFile} testId="download-hero" needsId={NEEDS_ID} onFilesPage />
       </div>
-      <p id={NEEDS_ID} className={cn(NOTE_CLASS, 'mx-auto mt-3 max-w-[46rem] [text-wrap:balance]')}>
+      <p id={NEEDS_ID} className={cn(NOTE_CLASS, 'mx-auto mt-3 max-w-[56rem] [text-wrap:balance]')}>
         {release.published ? t('free') : t.rich('missingEarlier', SENTENCE_LINKS)}
         {file ? <span className={cn('block', guessed)}>{t(`needs.${file.platform}`, { min: oldestSystem(file.platform) })}</span> : null}
       </p>

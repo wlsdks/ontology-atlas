@@ -19,6 +19,7 @@ use serde_json::{Map, Value};
 
 use crate::opening::{Limit, StatusLine, Tell, Usage};
 use crate::own_folder::{OwnFolder, new_file, open_as_it_stands};
+use crate::pictures;
 use crate::ruled_run::RuledRun;
 use crate::talk::HookDoor;
 
@@ -29,7 +30,7 @@ const EARLIER_PREFIX: &str = "atlas-status-line-";
 pub(crate) const SETTINGS_FILE: &str = "settings.json";
 /// Is locked for as long as this Atlas runs, so [`clear_left`] knows the folder for one in use. What Windows
 /// locks no other program can read, so there it is a file of its own.
-const IN_USE: &str = if cfg!(windows) {
+pub(crate) const IN_USE: &str = if cfg!(windows) {
     "in-use"
 } else {
     SETTINGS_FILE
@@ -231,7 +232,7 @@ pub(crate) fn clear_left(temporary: &Path) {
     let entries = fs::read_dir(temporary).into_iter().flatten().flatten();
     let ours = entries.filter(|entry| {
         let name = entry.file_name();
-        let mut prefixes = [FOLDER_PREFIX, EARLIER_PREFIX].into_iter();
+        let mut prefixes = [FOLDER_PREFIX, EARLIER_PREFIX, pictures::FOLDER_PREFIX].into_iter();
         let is_named_so =
             prefixes.any(|prefix| name.as_encoded_bytes().starts_with(prefix.as_bytes()));
         // The entry itself, so no link is followed.

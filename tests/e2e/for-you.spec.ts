@@ -490,9 +490,10 @@ test.describe('the two panes fill the page', () => {
     test(`at ${size.width}: both reach the foot, every headline stands in one place, and nothing runs wide`, async ({ page }) => {
       await page.setViewportSize(size);
       await openScene(page, 'question', 'en');
+      const bar = (await page.getByTestId('status-bar').boundingBox())!;
       for (const pane of ['for-you-queue', 'for-you-stage']) {
         const box = (await page.getByTestId(pane).boundingBox())!;
-        expect(Math.abs(box.y + box.height - (size.height - SHEET_GAP)), pane).toBeLessThanOrEqual(1);
+        expect(Math.abs(box.y + box.height - (bar.y - SHEET_GAP)), pane).toBeLessThanOrEqual(1);
       }
       const stageBox = (await page.getByTestId('for-you-stage').boundingBox())!;
       expect(Math.abs(stageBox.x + stageBox.width - (size.width - SHEET_GAP))).toBeLessThanOrEqual(1);

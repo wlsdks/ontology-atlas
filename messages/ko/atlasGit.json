@@ -329,7 +329,7 @@
     "tickAll": "모두 고르기",
     "partlyStagedTicked": "파일 전체를 커밋해요",
     "showAll": "모두 보기",
-    "showLeftOut": "제외된 파일 {count, number}개 보기",
+    "showLeftOut": "제외 {count, number}개 보기",
     "secretLeftOut": "제외 · 비밀 값 의심",
     "ownRepository": "별도 저장소",
     "removedKeptShort": "Git에서만 뺌",

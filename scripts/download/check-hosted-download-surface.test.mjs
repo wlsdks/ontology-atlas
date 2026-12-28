@@ -177,7 +177,7 @@ test("hosted download surface check takes an overview page with a file or the wa
 });
 
 test("hosted download surface check rejects an overview page that lost a section or the way to the files", async () => {
-  for (const gone of [koOverviewCopy.sections.overlap.head, koOverviewCopy.end.honest, koDownloadCopy.files.otherFiles]) {
+  for (const gone of [koOverviewCopy.sections.git.head, koOverviewCopy.end.honest, koDownloadCopy.files.otherFiles]) {
     const body = alignedOverview.replace(gone, "");
     await assert.rejects(evaluateWith({ "/ko/overview/": { body } }), /\/ko\/overview\/ is missing expected text/, gone);
   }

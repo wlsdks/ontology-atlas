@@ -436,8 +436,8 @@ function verbOf(event: KeyboardEvent): 'next' | 'previous' | 'open' | 'notNow' |
 const PANE_SIZES = cn(
   '[--for-you-gutter:max(2.5rem,min(4.5rem,calc((100cqw_-_var(--page-max))/2_+_2.5rem)))]',
   '[--for-you-queue:18.75rem] [--for-you-pad:2rem]',
-  // Read inside an item, whose height `cqh` measures: 40px in the smallest window, 125px at 1084.
-  '[--for-you-top:clamp(2.5rem,calc(23.35cqh_-_7.4rem),8rem)]',
+  // Read inside an item, whose height `cqh` measures: 30px in the smallest window, 125px at 1084.
+  '[--for-you-top:clamp(1.75rem,calc(23.35cqh_-_7.4rem),8rem)]',
   '@min-[1101px]/for-you:[--for-you-queue:21.25rem] @min-[1101px]/for-you:[--for-you-pad:2.5rem]',
   '@min-[1421px]/for-you:[--for-you-queue:25rem] @min-[1421px]/for-you:[--for-you-pad:3rem]',
   '@min-[2000px]/for-you:[--for-you-queue:30rem] @min-[2000px]/for-you:[--for-you-pad:3.5rem]',

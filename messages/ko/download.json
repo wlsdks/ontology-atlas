@@ -8,7 +8,7 @@
   },
   "files": {
     "title": "Ontology Atlas 받기",
-    "lead": "Atlas는 Claude Code에게 일을 맡기는 데스크톱 앱이에요.\n에이전트가 적은 빼놓은 일과 확인 안 한 것을 맨 위에 보여 줘요.",
+    "lead": "Atlas는 AI 에이전트에게 일을 맡기는 데스크톱 앱이에요.\n에이전트가 적은 빼놓은 일과 확인 안 한 것을 맨 위에 보여 줘요.",
     "release": "{tag}, {date}",
     "changesLink": "변경 내역",
     "mac": {
@@ -83,9 +83,9 @@
     "otherFiles": "다른 컴퓨터용 파일",
     "free": "무료 오픈소스예요. Atlas에는 코드나 지도를 받는 서버가 없어요. 에이전트는 평소처럼 자기 회사 서버와 통신해요.",
     "needs": {
-      "mac": "{min} 이상, Git 저장소와 로그인된 Claude Code가 필요해요.",
-      "windows": "{min} 이상, Git 저장소와 로그인된 Claude Code가 필요해요. 서명되지 않은 베타라 SmartScreen 경고가 뜰 수 있어요. 일 맡기기는 Windows에서 실제 에이전트로 아직 시험하지 못했어요.",
-      "linux": "glibc 2.35 이상, Git 저장소와 로그인된 Claude Code가 필요해요."
+      "mac": "{min} 이상과 Git 저장소가 필요해요. 지금 일 맡기기는 로그인된 Claude Code로, 대화는 Codex로도 돼요.",
+      "windows": "{min} 이상과 Git 저장소가 필요해요. 지금 일 맡기기는 로그인된 Claude Code로, 대화는 Codex로도 돼요. 서명되지 않은 베타라 SmartScreen 경고가 뜰 수 있어요. 일 맡기기와 대화는 Windows에서 실제 에이전트로 아직 시험하지 못했어요.",
+      "linux": "glibc 2.35 이상과 Git 저장소가 필요해요. 지금 일 맡기기는 로그인된 Claude Code로, 대화는 Codex로도 돼요."
     },
     "filesTitle": "내 컴퓨터에 맞는 파일",
     "opening": {

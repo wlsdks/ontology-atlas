@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 /**
  * The Overview tells its story in scenes: each plays when the visitor comes to it, the question of the
- * waiting task answers a press, and the small ones at the end take turns.
+ * waiting task, the parts of the map and the Git screen's ticks answer, and the small ones take turns.
  */
 
 const LOCALES = ["en", "ko", "ja", "zh"];
@@ -20,12 +20,12 @@ const comeTo = (page: Page, testId: string) => page.getByTestId(testId).evaluate
 test("a scene is fetched only as the visitor nears it, and then plays to its end by itself", async ({ page }) => {
   await open(page, "/en/overview/");
   await expect(page.getByTestId("overview-play-start")).toHaveText("Play again", { timeout: 15_000 });
-  const overlap = page.getByTestId("overview-stage-overlap");
-  await expect(overlap).toBeEmpty();
-  await comeTo(page, "overview-stage-overlap");
-  await expect(overlap).not.toBeEmpty();
-  await expect(page.getByTestId("overview-play-overlap")).toHaveText("Play again", { timeout: 15_000 });
-  await expect(overlap).toHaveAttribute("aria-label", /\S/);
+  const git = page.getByTestId("overview-stage-git");
+  await expect(git).toBeEmpty();
+  await comeTo(page, "overview-stage-git");
+  await expect(git).not.toBeEmpty();
+  await expect(page.getByTestId("overview-play-git")).toHaveText("Play again", { timeout: 15_000 });
+  await expect(git).toHaveAttribute("aria-label", /\S/);
 });
 
 test("the waiting question answers a press and a key, and can be asked again", async ({ page }) => {
@@ -46,6 +46,31 @@ test("the waiting question answers a press and a key, and can be asked again", a
   await stage.locator('[data-act="deny"]').focus();
   await page.keyboard.press("Enter");
   await expect(stage.getByText("Denied", { exact: true })).toBeVisible();
+});
+
+test("a part of the map answers a key with everything that uses it", async ({ page }) => {
+  await open(page, "/en/overview/");
+  await comeTo(page, "overview-stage-map");
+  await expect(page.getByTestId("overview-play-map")).toHaveText("Play again", { timeout: 15_000 });
+  const stage = page.getByTestId("overview-stage-map");
+  await stage.getByRole("button", { name: /^Orders\. / }).focus();
+  // The catalog stands outside the picture, so the card names it.
+  await expect(stage.getByText("Product Reviews")).toBeVisible();
+  await expect(stage.getByText("Another task also changed Payments")).toBeHidden();
+  await stage.getByRole("button", { name: /^Payments\. / }).focus();
+  await expect(stage.getByText("Another task also changed Payments")).toBeVisible();
+});
+
+test("the Git scene commits only what is ticked", async ({ page }) => {
+  await open(page, "/en/overview/");
+  await comeTo(page, "overview-stage-git");
+  await expect(page.getByTestId("overview-play-git")).toHaveText("Play again", { timeout: 15_000 });
+  const stage = page.getByTestId("overview-stage-git");
+  await stage.getByRole("checkbox", { name: /shipping-fee\.md/ }).press("Space");
+  await stage.getByRole("button", { name: "Commit 2 files" }).press("Enter");
+  await expect(stage.getByText("2 unpushed commits")).toBeVisible();
+  await expect(stage.getByRole("checkbox")).toHaveCount(2);
+  await expect(page.getByTestId("overview-play-git")).toBeFocused();
 });
 
 test("of the nine small scenes at most three move at once, and all of them reach their end", async ({ page }) => {
@@ -71,13 +96,13 @@ test("of the nine small scenes at most three move at once, and all of them reach
   await comeTo(page, "overview-tiles");
   await expect(page.getByTestId("overview-tiles").locator("li")).toHaveCount(9);
   const all = page.getByTestId("overview-play-tiles");
-  await expect(all).toHaveText("Play all again", { timeout: 60_000 });
+  await expect(all).toHaveText("Play again", { timeout: 60_000 });
   await page.evaluate(() => { (window as unknown as { __mostMoving: { now: number } }).__mostMoving.now = 0; });
   await all.click();
-  await expect(all).not.toHaveText("Play all again");
+  await expect(all).not.toHaveText("Play again");
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await page.evaluate(() => { (window as unknown as { __mostMoving: { now: number } }).__mostMoving.now = 0; });
-  await expect(all).toHaveText("Play all again", { timeout: 60_000 });
+  await expect(all).toHaveText("Play again", { timeout: 60_000 });
   const most = await page.evaluate(() => (window as unknown as { __mostMoving: { now: number } }).__mostMoving.now);
   expect(most).toBeGreaterThan(0);
   expect(most).toBeLessThanOrEqual(3);
@@ -96,6 +121,8 @@ test("an old link to a removed section lands on the section that holds it now", 
   for (const [from, to, section] of [
     ["/en/download/#faq", /\/en\/overview\/#leaves$/, "overview-leaves"],
     ["/en/overview/#refund", /\/en\/overview\/#wait$/, "overview-wait"],
+    ["/en/overview/#overlap", /\/en\/overview\/#map$/, "overview-map"],
+    ["/en/overview/#teach", /\/en\/overview\/#teach$/, "overview-tile-teach"],
     ["/en/overview/#steps", /\/en\/overview\/#map$/, "overview-map"],
   ] as const) {
     await page.goto("about:blank");
@@ -107,12 +134,12 @@ test("an old link to a removed section lands on the section that holds it now", 
 
 test("a scene that cannot come takes its place away and leaves its words", async ({ page }) => {
   // The page's own file is let through; every scene is a file the page asks for later.
-  await page.route(/\/assets\/overlap-.*\.js$/, (route) => route.abort());
+  await page.route(/\/assets\/review-.*\.js$/, (route) => route.abort());
   await open(page, "/en/overview/");
-  await comeTo(page, "overview-overlap");
-  await expect(page.getByTestId("overview-stage-overlap")).toBeHidden();
-  await expect(page.getByTestId("overview-overlap").locator("h2")).toBeVisible();
-  await expect(page.getByTestId("overview-play-overlap")).toHaveCount(0);
+  await comeTo(page, "overview-review");
+  await expect(page.getByTestId("overview-stage-review")).toBeHidden();
+  await expect(page.getByTestId("overview-review").locator("h2")).toBeVisible();
+  await expect(page.getByTestId("overview-play-review")).toHaveCount(0);
 });
 
 test("shows no Windows visitor the Mac's file before the page's code comes", async ({ browser }) => {

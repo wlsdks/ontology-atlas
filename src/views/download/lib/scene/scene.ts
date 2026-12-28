@@ -41,6 +41,8 @@ export interface SceneSurroundings {
   text: SceneText;
   /** Where the page's own text over the stage ends, in pixels from the stage's top. */
   textBottom(): number;
+  /** Where that text ends to the right, for a scene whose words stand beside its picture. */
+  textRight?(): number;
 }
 
 /** Fills an empty stage and hands over what draws on it. */

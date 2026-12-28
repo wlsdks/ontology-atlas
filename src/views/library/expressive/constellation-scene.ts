@@ -93,7 +93,7 @@ export function mountLibraryConstellation(
   const inkPage = cssColor(tokenEl, "--color-text-primary", "#eceae3");
   const accent = cssColor(tokenEl, "--color-indigo-accent", "#98b8ee");
   const line = cssColor(tokenEl, "--color-indigo-brand", "#e9e7e0");
-  const ground = cssColor(tokenEl, "--sheet-canvas", "#292826");
+  const ground = cssColor(tokenEl, "--sheet-canvas", "#292827");
 
   renderer.setClearColor(0x000000, 0);
   // 1.5 is where an edge stops showing steps on a Retina display; 2 doubles the fill cost.

@@ -92,7 +92,7 @@ reduced motion, shows the new page at once.
 - **Old links**: the head boot script forwards a removed section's anchor,
   on `/download` or `/overview`, to the section that holds it now before the
   page paints: `#faq` to `#leaves`; `#open`, `#build`, `#start`, `#loop` and `#steps`
-  to `#map`; `#refund` to `#wait`; `#search` to `#overlap`; `#stock` to
+  to `#map`; `#refund` to `#wait`; `#search` and `#overlap` to `#map`; `#stock` to
   `#every-day`; `#screens`, `#demo`, `#ship` and `#source` to the top of
   `/overview`.
 - **Linux files**: the release facts generator reads the `.deb`, `.rpm` and
@@ -105,30 +105,52 @@ reduced motion, shows the new page at once.
 ### `/overview` — several tasks, told in moving scenes (remade 2026-12-28)
 
 **This screen's job, in one sentence**: *a developer who hands several tasks to
-Claude Code understands by scrolling alone that Atlas shows what each task left
-out, which one waits and where two of them overlap.*
+AI agents understands from the first screen that Atlas is an agentic development
+environment (ADE), and by scrolling alone that it shows what each task left out,
+which one waits and where two of them overlap.*
 
 - **One axis**: every part is a headline, one line and one scene on the page's
-  middle (`OverviewPage`, `SceneSection`). In order: four tasks at once with a
-  report and an overlap; the waiting task (`#wait`); sending the left-out work
-  back (`#again`); two tasks that changed the same part (`#overlap`); the map
-  (`#map`); a description whose code changed (`#review`); teaching work that has
-  no code (`#teach`); nine small scenes for every day (`#every-day`); what leaves
-  the computer (`#leaves`) and the file once more (`LastSection`).
-- **First screen**: the claim, one sentence of what Atlas is, the visitor's own
-  file (`OwnFile`, the same button and choice as `/download`) with the way to
-  every other one, and the whole first scene with its control, at 1440x900. On
-  Windows the line under the button says the beta is unsigned.
+  middle (`OverviewPage`, `SceneSection`). In order: the first screen; the waiting
+  task's terminal (`#wait`); sending the left-out work back (`#again`); the map of
+  the shop, where two tasks changed the same part and three others use it (`#map`); choosing what to commit (`#git`); a
+  description whose code changed (`#review`); nine small scenes for every day
+  (`#every-day`), of which teaching work without code keeps the address `#teach`
+  and a link to its Guide chapter; whether code leaves the computer and that Atlas
+  is free (`#leaves`), and the file once more (`LastSection`).
+- **First screen**: the category spelled out above the claim, the claim, one
+  sentence of what sets Atlas apart, the visitor's own file (`OwnFile`, the same
+  button and choice as `/download`) with the way to every other one, and three
+  short facts on which agents take a task, a chat and the map today. Around and
+  under the words, four terminals stand on the floor of the example shop's map:
+  one task has reported what it left out, one asks to run a command, two work,
+  and each saved file lights the part it belongs to; two of them meet at
+  Payments. The whole of it, with its control, fits 1728x1085, 1920x1050,
+  1440x900, 1024x768 and 820x1180. `scenes/start/layout.ts` places it in one of
+  three shapes (`wide`, `flat`, `tall`) that the stylesheet chooses. On Windows
+  the line under the button says the beta is unsigned and which agents work; under
+  1600px it takes the place of the three facts.
+- **The map** fills the window under its own words. It starts at the part both
+  tasks changed and rises until every part that uses it is in sight; a card says
+  what the app says in the second task's list. Pointing at another part, or
+  reaching it by keyboard, lights what uses it, and a card names every user and
+  which of its concepts do, also those outside the picture. A part that the
+  words, the card or the edge would cut is not drawn and cannot be pressed.
+- **The Git scene** is the released Git screen with its own example repository:
+  every file starts ticked, the version file is left out, and the visitor may
+  change the ticks and commit. It is laid out again for each width instead of
+  drawn smaller.
 - **A scene** is drawn by code (`ui/overview/scenes/<name>/`), never filmed or
-  captured: `mount(stage, surroundings)` builds it once at its own size and
-  `draw(ms)` moves only transform and opacity, so it stays sharp at every width.
+  captured: `mount(stage, surroundings)` builds it once and `draw(ms)` is a pure
+  function of time, so any instant can be drawn again. The first scene and the map
+  take the page's whole width; the others are built at their own size and scaled.
   `scenes/shared/` holds the pieces they share. A scene is fetched when its part
   comes near the window, plays once when it is seen, and has one control: pause,
   then play again.
-- **Three scenes answer**: *Allow once* and *Deny* in the waiting task, and
+- **Four scenes answer**: *Allow once* and *Deny* in the waiting task, and
   *Still right* and *No longer right* under the questioned description, are real
-  buttons that play what the app does next; the map lights up what uses the
-  domain under the pointer.
+  buttons that play what the app does next, as are the ticks and the *Commit*
+  button of the Git scene; the map lights up what uses the part under the
+  pointer or the keyboard.
 - **The nine small scenes** begin when seen, at most three at once, in the page's
   order (`lib/scene/tile-play.ts`), with one control for all.
 - **Languages**: every word is in `messages/<locale>/overview.json`, the scenes'
