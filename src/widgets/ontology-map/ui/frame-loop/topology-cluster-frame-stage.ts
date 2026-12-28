@@ -12,7 +12,6 @@ import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { computeTopologyClusterState, placeClusterChips } from "../world/cluster/topology-cluster-state";
 import type { RealmRuntimeData } from "../world/realm/topology-realm-runtime";
 import { radiusForKind } from "../world/geometry/node-radius";
-import type { OverviewFit } from "../camera/topology-overview-fit";
 import { type TopologyWorld } from "../world/topology-world";
 
 type SourceRef<T> = { current: T; };
@@ -31,7 +30,7 @@ export interface ClusterFrameResult {
 
 export interface ClusterFrameStageSources {
   expandedParentsRef: SourceRef<ReadonlySet<string>>;
-  overviewFitRef: SourceRef<OverviewFit>;
+  overviewFitRef: SourceRef<"spine" | "full">;
   realmExpandChainRef: SourceRef<{
     rootId: string;
     chain: ReadonlySet<string>;
@@ -47,10 +46,10 @@ export interface ClusterFrameStageSources {
 
 export function clusterBatchShownCount(
   rankedCount: number,
-  overviewFit: OverviewFit,
+  overviewFit: "spine" | "full",
   revealedBatches: number | undefined,
 ): number {
-  return overviewFit !== "spine"
+  return overviewFit === "full"
     ? rankedCount
     : Math.max(1, revealedBatches ?? 1) * EGO_NEIGHBOR_LIMIT;
 }
@@ -74,7 +73,7 @@ interface StructureInputs {
   realm: RealmRuntimeData | null;
   focusId: string | null;
   egoRevealBatches: number;
-  overviewFit: OverviewFit;
+  overviewFit: "spine" | "full";
   /** A copy: the "+N more" chip raises a count in place. */
   clusterRevealBatches: ReadonlyMap<string, number>;
 }

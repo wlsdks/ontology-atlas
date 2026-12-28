@@ -26,7 +26,7 @@ import { domainSelectionZoom, elementSelectionZoom, graphSelectionZoom } from ".
 const staleBounds = new WeakMap<DialModel, ReadonlyMap<string, number>>();
 
 /** Every member stale: the widest caption a domain block can draw, whatever the evidence says. */
-function staleBound(model: DialModel): ReadonlyMap<string, number> {
+export function staleBound(model: DialModel): ReadonlyMap<string, number> {
   let bound = staleBounds.get(model);
   if (!bound) staleBounds.set(model, (bound = new Map(model.domains.map((d) => [d.id, d.capabilityCount + d.elementCount]))));
   return bound;

@@ -14,7 +14,8 @@ import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { computeOverviewCameraTarget, computeOverviewFitScale } from "./target/fit-targets";
 import {
   overviewBoundsFor,
-  overviewFitTokens, type OverviewFit } from "./topology-overview-fit";
+  overviewFitTokens
+} from "./topology-overview-fit";
 import { readOntologyMapTokensOrNull } from "../../tokens/topology-read-tokens";
 import { realmCameraTarget, realmVisibleBounds, type RealmRuntimeData } from "../world/realm/topology-realm-runtime";
 import { dialOverviewFit } from "../world/framing/dial-world-framing";
@@ -37,7 +38,7 @@ interface Dependencies {
   domeRuntimeRef: RefObject<DomeRuntime | null>;
   domeFitTarget: (model: DomeModel, yaw: number, pitch: number, width: number, height: number, tokens: OntologyMapTokens) => CameraTarget | null;
   lastActiveMsRef: RefObject<number>;
-  overviewFitRef: RefObject<OverviewFit>;
+  overviewFitRef: RefObject<"full" | "spine">;
   spotlightIdsRef: RefObject<ReadonlySet<string> | null>;
   runSpotlightFitRef: RefObject<(() => boolean) | null>;
     clusteredIdsRef: RefObject<ReadonlySet<string>>;
@@ -143,7 +144,7 @@ export function useTopologyOverviewNavigation({
     // Expand-all is a lens and its frame is the lens fit: the overview fit reserves the tool lane,
     // docking chips and readout, which would shrink and move the expanded map on "fit" or
     // "auto-arrange". One lens, one frame.
-    if (overviewFitRef.current !== "spine" && spotlightIdsRef.current !== null && runSpotlightFitRef.current?.()) {
+    if (overviewFitRef.current === "full" && spotlightIdsRef.current !== null && runSpotlightFitRef.current?.()) {
       return;
     }
     // Panel-aware: spring back to the overview centered in the VISIBLE area, not

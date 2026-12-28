@@ -1,4 +1,5 @@
 import { branchFocusTarget, branchTargetLeash } from "./branch-frame/target";
+import { holdNamedExtent } from "./branch-frame/named-extent";
 import { selectionSlideTarget } from "./branch-frame/selection-margin";
 
 import {
@@ -31,7 +32,8 @@ import { type FocusLeashPx } from "./target/pan-leash";
 import {
   foldedPanelTokens,
   overviewBoundsFor,
-  overviewFitTokens, type OverviewFit } from "./topology-overview-fit";
+  overviewFitTokens
+} from "./topology-overview-fit";
 import { readOntologyMapTokensOrNull } from "../../tokens/topology-read-tokens";
 import { realmCameraTarget, realmVisibleBounds, type RealmRuntimeData } from "../world/realm/topology-realm-runtime";
 import { computeDrawnSpineBounds, computePathPickBounds } from "../world/framing/world-bounds";
@@ -59,7 +61,7 @@ interface Dependencies {
   domeRuntimeRef: RefObject<DomeRuntime | null>;
   domeFitTarget: (model: DomeModel, yaw: number, pitch: number, width: number, height: number, tokens: OntologyMapTokens) => CameraTarget | null;
   lastActiveMsRef: RefObject<number>;
-  overviewFitRef: RefObject<OverviewFit>;
+  overviewFitRef: RefObject<"full" | "spine">;
   spotlightIdsRef: RefObject<ReadonlySet<string> | null>;
   /** While a lens with ranked concepts is open, the concepts the spotlight fit frames instead of the spotlight. */
   lensFitIdsRef: RefObject<ReadonlySet<string> | null>;
@@ -276,6 +278,7 @@ export function useTopologyCameraNavigation({
     // Put the actual DOM width of INDEX/selection inspector into the same safe inset syntax.
     const tokens = cameraTokens(rawTokens);
     const fitTokens = overviewFitTokens(tokens);
+        if (overviewFitRef.current === "full") holdNamedExtent(world, focusedSlugRef.current, { width, height }, fitTokens);
         const overviewBounds = overviewBoundsFor(overviewFitRef.current, world, tokens, expandedParentsRef.current, clusteredIdsRef.current);
     const dialFit = dialOverviewFit(world);
     // The overview a deselect lands on: a concept's panel, open or folding behind a deselect in flight, does not count.

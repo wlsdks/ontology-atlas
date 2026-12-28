@@ -49,7 +49,6 @@ import { stepTopologyPhysics } from "../frame-loop/topology-physics-step";
 import { armTierAssembly, FLAT_TIER_TIMING, stepTierAssembly } from "../../morph/tier-assembly";
 import { useTopologyFocusNavigation } from "./use-topology-focus-navigation";
 import * as branchFrame from "./branch-frame/target";
-import type { OverviewFit } from "./topology-overview-fit";
 import * as selectionMargin from "./branch-frame/selection-margin";
 
 type Kind = "project" | "domain" | "capability";
@@ -146,7 +145,7 @@ describe("useTopologyFocusNavigation", () => {
       expandedParentsRef: ref<ReadonlySet<string>>(new Set()),
       cameraTokens: <T,>(t: T) => t,
       focusLeashPxRef: ref<FocusLeashPx | null>(null),
-      overviewFitRef: ref<OverviewFit>("spine"),
+      overviewFitRef: ref<"full" | "spine">("spine"),
       clusteredIdsRef: ref<ReadonlySet<string>>(new Set()),
       mapLensKindRef: ref("recent"),
       heldCamera: { target: () => null, neural: () => null, letGo: () => {}, left: () => null, forgetLeft: () => {} },
@@ -533,7 +532,7 @@ describe("useTopologyFocusNavigation", () => {
       expandedParentsRef: ref<ReadonlySet<string>>(new Set()),
       cameraTokens: <T,>(t: T) => t,
       focusLeashPxRef,
-      overviewFitRef: ref<OverviewFit>("spine"),
+      overviewFitRef: ref<"full" | "spine">("spine"),
       clusteredIdsRef: ref<ReadonlySet<string>>(new Set()),
       mapLensKindRef: ref("recent"),
       heldCamera: { target: () => null, neural: () => null, letGo: () => {}, left: () => null, forgetLeft: () => {} },

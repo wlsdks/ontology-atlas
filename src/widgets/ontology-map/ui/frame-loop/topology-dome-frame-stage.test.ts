@@ -18,7 +18,7 @@ import { createDomeFrameStage, type DomeFrameStageSources } from "./topology-dom
 import { buildTopologyWorld } from "../world/drained-world.fixture";
 import type { TopologyWorld } from "../world/topology-world";
 import { computeOverviewCameraTarget, computeOverviewFitScale } from "../camera/target/fit-targets";
-import { overviewBoundsFor, type OverviewFit } from "../camera/topology-overview-fit";
+import { overviewBoundsFor } from "../camera/topology-overview-fit";
 import { projectDomeCoord } from "../../model/dome-view/camera/projection";
 
 const requestOpenVaultLayout = vi.hoisted(() => vi.fn<(body: Uint8Array) => Promise<Uint8Array>>());
@@ -95,7 +95,7 @@ function stageSources(reducedMotion = false) {
     cameraAngularFreqRef: { current: null as number | null },
     userDrivenCameraRef: { current: false },
     overviewScaleRef: { current: 1 },
-    overviewFitRef: { current: "spine" as OverviewFit },
+    overviewFitRef: { current: "spine" as "spine" | "full" },
     expandedParentsRef: { current: new Set<string>() as ReadonlySet<string> },
     clusteredIdsRef: { current: new Set<string>() as ReadonlySet<string> },
     pointerMachineRef: { current: { phase: "idle", downPoint: null, pressedNodeId: null } as PointerMachineState },

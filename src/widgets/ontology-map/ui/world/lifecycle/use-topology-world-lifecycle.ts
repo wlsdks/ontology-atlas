@@ -20,6 +20,7 @@ import { createForceSimulation, type ForceSimulation } from "../../../interactio
 import { createHomeGlide, createHomeSpring, type HomeSpringState } from "../../../model/layout/relayout-home";
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { sameCameraTarget, type SelectionCamera } from "../../../model/camera/flat-selection-camera";
+import { holdNamedExtent } from "../../camera/branch-frame/named-extent";
 import { hasAnyNodeOnScreen } from "../../camera/topology-camera-math";
 import { computeOverviewCameraTarget, computeOverviewFitScale, overviewEntryArea, overviewStaysInView } from "../../camera/target/fit-targets";
 import { layoutSizeOf } from "../../camera/use-topology-viewport-lifecycle";
@@ -27,7 +28,8 @@ import type { UseTopologyLoopArgs } from "../../loop/topology-loop-contract";
 import {
   overviewBoundsFor,
   foldedPanelTokens,
-  overviewFitTokens, type OverviewFit } from "../../camera/topology-overview-fit";
+  overviewFitTokens
+} from "../../camera/topology-overview-fit";
 import type { NodeDragState } from "../../input/topology-pointer-types";
 import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import { applyWorldPatch, carryNames, differsInMarksOnly, forgetDrawnNames, planWorldPatch } from "../assembly/patch-world";
@@ -70,7 +72,8 @@ interface Dependencies {
   worldRef: RefObject<TopologyWorld | null>;
   viewportRef: RefObject<{ width: number; height: number; dpr: number; }>;
   cameraRef: RefObject<CameraAxes>;
-    overviewFitRef: RefObject<OverviewFit>;
+    overviewFitRef: RefObject<"full" | "spine">;
+  focusedSlugRef: RefObject<string | null>;
   expandedParentsRef: RefObject<ReadonlySet<string>>;
   clusteredIdsRef: RefObject<ReadonlySet<string>>;
   cameraTokens: <T extends { safeInsetLeft: number; safeInsetRight: number; }>(tokens: T) => T;
@@ -220,7 +223,7 @@ function dialWorldInput(folder: string | null, labels: DialLabels | null, areaOf
 export function useTopologyWorldLifecycle({
   worldRef,
   viewportRef,
-  cameraRef, overviewFitRef,
+  cameraRef, overviewFitRef, focusedSlugRef,
   expandedParentsRef,
   clusteredIdsRef,
   cameraTokens,
@@ -339,6 +342,11 @@ export function useTopologyWorldLifecycle({
     userDrivenCameraRef.current = false;
   }, [cameraRef, cameraTargetRef, cameraTokens, clusteredIdsRef, domeRuntimeRef, expandedParentsRef, heldCamera, overviewFitRef, userDrivenCameraRef, view3dRef, viewportRef, worldRef]);
 
+  /** A map that shows all it holds opens with room for its names; one that opens on its main lines keeps its own room for them. */
+  const makeRoomForNames = useCallback((world: TopologyWorld, tokens: OntologyMapTokens) => {
+    if (overviewFitRef.current === "full") holdNamedExtent(world, focusedSlugRef.current, viewportRef.current, overviewFitTokens(cameraTokens(tokens)));
+  }, [cameraTokens, focusedSlugRef, overviewFitRef, viewportRef]);
+
   const trySnapInitialCamera = useCallback((tokens: OntologyMapTokens) => {
     if (hasInitializedRef.current) return;
     const world = worldRef.current;
@@ -346,6 +354,7 @@ export function useTopologyWorldLifecycle({
     if (!world || width <= 0 || height <= 0) return;
     const talk = canvasRef.current ? measureTalkReach(canvasRef.current) : 0;
     talkReachRef.current = talk;
+    makeRoomForNames(world, tokens);
     // An active dome has fitted the camera itself and keeps the structure where it stands across a
     // rebuilt world; a flat fit here would land the 3D entry on the flat overview.
     if (domeRuntimeRef.current?.active) {
@@ -389,7 +398,7 @@ export function useTopologyWorldLifecycle({
     if (pendingSpotlightFitRef.current && runSpotlightFitRef.current?.()) {
       pendingSpotlightFitRef.current = false;
     }
-  }, [cameraAngularFreqRef, cameraGestureRevisionRef, cameraRef, canvasRef, cameraTargetRef, cameraTokens, clusteredIdsRef, expandedParentsRef, domeRuntimeRef, focusLeashPxRef, hasInitializedRef, heldCamera, heldThatShows, selectionCameraRef, overviewFitRef, overviewScaleRef, pendingSpotlightFitRef, runSpotlightFitRef, talkReachRef, userDrivenCameraRef, viewportRef, worldRef]);
+  }, [cameraAngularFreqRef, cameraGestureRevisionRef, cameraRef, canvasRef, cameraTargetRef, cameraTokens, clusteredIdsRef, expandedParentsRef, domeRuntimeRef, focusLeashPxRef, hasInitializedRef, heldCamera, heldThatShows, makeRoomForNames, selectionCameraRef, overviewFitRef, overviewScaleRef, pendingSpotlightFitRef, runSpotlightFitRef, talkReachRef, userDrivenCameraRef, viewportRef, worldRef]);
 
   /** The camera target that fits `world`'s overview in the free map, and the scale that anchors zoom there. */
   const overviewFitOf = useCallback((world: TopologyWorld, tokens: OntologyMapTokens, width: number, height: number) => {
@@ -639,6 +648,7 @@ export function useTopologyWorldLifecycle({
       // still on the old overview follows to the new one once a grown map would spill past the free map.
       const overviewHeld = previousWorld !== null && hasInitializedRef.current && restsOnOverviewOf(previousWorld, tokens);
       worldRef.current = world;
+      makeRoomForNames(world, tokens);
       const drawnMarks = lastDrawnMarks();
       let armAssembly = previousNodeIdsRef.current.size === 0 && dataSourceKey === null;
       let conceptsReplaced = false;

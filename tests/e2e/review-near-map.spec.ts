@@ -94,20 +94,29 @@ async function openNeedsYou(page: Page, size: { width: number; height: number })
   await page.getByTestId("for-you-row").filter({ hasText: "How large is a small amount?" }).click({ timeout: 30_000 });
 }
 
-for (const size of [{ width: 1728, height: 1085 }, { width: 1920, height: 1050 }]) for (const [screen, open, asked] of [["Review", openReview, "capability:refund"], ["Needs you", openNeedsYou, "capability:refund-review"]] as const) {
-  test(`the asked concept stands near the middle of its map on ${screen}, its name clear of the edge, at ${size.width}`, async ({ page }) => {
+/** The room left on each side of everything the map draws, its concepts and their names, and of the names alone. */
+async function roomAround(page: Page) {
+  const { labels, camera, nodes } = await probed(page, (map) => ({ labels: map.labels(), camera: map.camera(), nodes: map.nodes() }));
+  const boxes = nodes.filter((node) => !node.hidden).map(({ x, y }) => ({ minX: x, maxX: x, minY: y, maxY: y }));
+  const room = (all: { minX: number; maxX: number; minY: number; maxY: number }[]) => ({
+    left: Math.min(...all.map((box) => box.minX)), right: camera.width - Math.max(...all.map((box) => box.maxX)),
+    top: Math.min(...all.map((box) => box.minY)), bottom: camera.height - Math.max(...all.map((box) => box.maxY)),
+  });
+  return { camera, drawing: room([...boxes, ...labels]), names: room(labels) };
+}
+
+for (const size of [{ width: 1728, height: 1085 }, { width: 1920, height: 1050 }]) for (const [screen, open] of [["Review", openReview], ["Needs you", openNeedsYou]] as const) {
+  test(`the whole drawing, names included, fills the map's area and stands in its middle on ${screen} at ${size.width}`, async ({ page }) => {
     await open(page, size);
     await expect(page.getByTestId("review-map")).toBeVisible();
     await waitForMapSettled(page);
-    const { labels, camera, nodes } = await probed(page, (map) => ({ labels: map.labels(), camera: map.camera(), nodes: map.nodes() }));
-    const at = nodes.find((node) => node.id === asked)!;
-    for (const share of [at.x / camera.width, at.y / camera.height]) {
-      expect(share).toBeGreaterThan(0.35);
-      expect(share).toBeLessThan(0.65);
-    }
-    const name = labels.find((label) => label.nodeId === asked)!;
-    expect(name.minX).toBeGreaterThanOrEqual(24);
-    expect(name.maxX).toBeLessThanOrEqual(camera.width - 24);
+    const { camera, drawing, names } = await roomAround(page);
+    const wide = 1 - (drawing.left + drawing.right) / camera.width;
+    const high = 1 - (drawing.top + drawing.bottom) / camera.height;
+    expect(Math.max(wide, high), "the share of the area it fills").toBeGreaterThan(0.75);
+    expect(Math.abs(drawing.left - drawing.right), "in the middle across").toBeLessThanOrEqual(24);
+    expect(Math.abs(drawing.top - drawing.bottom), "in the middle down").toBeLessThanOrEqual(24);
+    for (const [side, px] of Object.entries(names)) expect(px, `a name to the ${side} edge`).toBeGreaterThanOrEqual(24);
   });
 }
 

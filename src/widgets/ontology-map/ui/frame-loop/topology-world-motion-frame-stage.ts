@@ -45,7 +45,7 @@ import { relaxNodeSeparation, type SeparationNode } from "../../model/layout/sep
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { computeOverviewFitScale } from "../camera/target/fit-targets";
 import { dialReleaseHoming, simulationAt } from "./topology-dial-release";
-import { overviewBoundsFor, type OverviewFit } from "../camera/topology-overview-fit";
+import { overviewBoundsFor } from "../camera/topology-overview-fit";
 import type { NodeDragState } from "../input/topology-pointer-types";
 import type { RealmRuntimeData } from "../world/realm/topology-realm-runtime";
 import { fallbackAngleFor } from "../world/realm/topology-realm-runtime";
@@ -157,7 +157,7 @@ export interface WorldMotionFrameStageSources {
   dampingRef: SourceRef<number>;
   userDrivenCameraRef: SourceRef<boolean>;
   overviewScaleRef: SourceRef<number>;
-  overviewFitRef: SourceRef<OverviewFit>;
+  overviewFitRef: SourceRef<"spine" | "full">;
   beginCameraTween: (target: CameraTarget, durationOverrideMs?: number, ease?: "out", altitude?: CameraTweenAltitude) => void;
 }
 

@@ -46,7 +46,6 @@ import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 import { holdFor, type CancelDelay } from "@/shared/lib/scheduling/delays";
 import { whenChromeSettles } from "@/shared/lib/map-canvas/chrome-settled";
 import type { FlatCamera, NeuralCamera } from "@/shared/lib/navigation/last-place";
-import type { OverviewFit } from "./camera/topology-overview-fit";
 import type { HeldMapCamera } from "./camera/held-camera";
 
 export interface OntologyMapNode {
@@ -341,9 +340,9 @@ export interface OntologyMapProps {
   /**
    * Bbox the overview camera fits: "spine" (default) is project/domain/hub, "full" is every node.
    * Pass "full" only when every tier draws on entry; fitting the spine bbox then seats the graph low
-   * in the frame. `{ around }` is every node with that concept near the middle, for a map about one.
+   * in the frame.
    */
-  overviewFit?: OverviewFit;
+  overviewFit?: "spine" | "full";
   /**
    * While a DOM overlay is open the canvas is excluded from the keyboard and screen-reader tree;
    * INDEX and the datasheet remain the accessible alternatives.

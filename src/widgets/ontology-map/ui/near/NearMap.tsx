@@ -53,11 +53,10 @@ export function NearMap({ near, asked, read, onRead }: { near: NearConcepts; ask
   const seat = useRef<HTMLElement>(null);
   const above = useHeightAbove(seat);
   const focus = useMemo(() => ({ selectedSlug: read }), [read]);
-  const fit = useMemo(() => ({ around: asked }), [asked]);
   return <figure ref={seat} data-testid="review-map" className="map-beside-text relative min-w-0 flex-1">
     <figcaption className="sr-only">{t('mapShows', { concept: nameOf(asked), count: nodes.length - 1 })}</figcaption>
     <div aria-hidden className="sticky" style={{ top: above / 2, height: `max(${LEAST_REM}rem, calc(100cqh - ${above}px))` }}>
-      {ready ? <OntologyMap key={asked} isAside nodes={nodes} edges={edges} focus={focus} evidenceStates={marked} overviewFit={fit} fitViewToken={0} relayoutToken={0} onSelect={onRead} /> : null}
+      {ready ? <OntologyMap isAside nodes={nodes} edges={edges} focus={focus} evidenceStates={marked} overviewFit="full" fitViewToken={0} relayoutToken={0} onSelect={onRead} /> : null}
     </div>
   </figure>;
 }
