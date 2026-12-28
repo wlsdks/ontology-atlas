@@ -7,7 +7,7 @@
 //! file in its place has that place, and the older text is never put over it.
 
 use std::fs::{self, File};
-use std::io::{Read as _, Result as IoResult, Write as _};
+use std::io::{ErrorKind, Read as _, Result as IoResult, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -167,7 +167,12 @@ impl Folder {
             if fs::symlink_metadata(&second).is_err() {
                 continue;
             }
-            if !needs_none(name, &second) || fs::remove_file(&second).is_err() {
+            // One that was put back by a rename is gone already.
+            let is_gone = || match fs::remove_file(&second) {
+                Err(error) => error.kind() == ErrorKind::NotFound,
+                Ok(()) => true,
+            };
+            if !needs_none(name, &second) || !is_gone() {
                 kept.push(KeptText {
                     name: readable(name),
                     held_by: second.display().to_string(),
