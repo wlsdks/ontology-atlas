@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import enMessages from '../../../../../messages/en.json';
@@ -23,6 +23,8 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
 });
 afterEach(() => {
+  // First, or a page still mounted reads the opening once more and asks for another scene.
+  cleanup();
   delete root.dataset.opening;
   destroyed.length = 0;
   heard.length = 0;
