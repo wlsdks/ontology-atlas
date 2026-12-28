@@ -53,6 +53,14 @@ pub trait AgentProgram: Send + Sync {
     fn who_it_named(&self, said: &SignInSaid<'_>) -> SignIn;
 }
 
+/// The model that answered last in a conversation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LastModel {
+    pub model: String,
+    /// Not of the program's own maker, whose list of models says nothing of it.
+    pub is_of_another_maker: bool,
+}
+
 /// A program whose conversation is heard and answered beside its terminal.
 pub trait TalkProgram: AgentProgram {
     /// A test of a shell that holds where what `called` starts is the program itself, and no script, alias
@@ -119,6 +127,9 @@ pub trait TalkProgram: AgentProgram {
 
     /// The version that wrote last, from how a conversation's file ends. `None` where it does not say.
     fn ran_last(&self, end: &[u8]) -> Option<String>;
+
+    /// The model that answered last, from how a conversation's file ends. `None` as well where nobody asks for it.
+    fn model_last(&self, end: &[u8]) -> Option<LastModel>;
 
     /// All that is known of what was said before, in the words of a conversation. It begins with
     /// [`Said::Open`](crate::Said::Open), which says whether that is all.

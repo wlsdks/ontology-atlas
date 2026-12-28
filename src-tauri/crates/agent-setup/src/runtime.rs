@@ -27,6 +27,28 @@ pub fn acp_detect_runtimes(
     })
 }
 
+/// The person's own program `command`, to be run once: with the folders it was found among, as the PATH of an
+/// app that was opened from the Dock has none of them. `None` where it is not here.
+pub fn program_here(app: &tauri::AppHandle<impl tauri::Runtime>, command: &str) -> Option<Command> {
+    let app_data = app.path().app_data_dir().ok()?;
+    let managed_node_bin = crate::install::node::managed_node_bin_dir(&app_data);
+    let (program, path) = with_programs_here(&app_data, |search| {
+        let dirs = candidate_bin_dirs(
+            search.home,
+            search.path_env,
+            search.disk,
+            Some(&crate::install::cli::managed_cli_bin_dir(&app_data)),
+            managed_node_bin.as_deref(),
+        );
+        let program = resolve_command(command, &dirs, search.disk);
+        (program, std::env::join_paths(&dirs).unwrap_or_default())
+    });
+    let mut command = Command::new(program?);
+    machine_calls::no_console::hide_console(&mut command);
+    command.env("PATH", path);
+    Some(command)
+}
+
 /// Only known values are sent: `received`/`total` for the Node download, npm's last
 /// actual line as `note`, never an invented percentage.
 #[derive(Debug, Clone, serde::Serialize)]

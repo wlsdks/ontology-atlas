@@ -57,7 +57,7 @@ export function claudeInTalk({ onAsked = () => {}, onAnswered = () => {}, refuse
       const why = mayStart ? refuses?.() : 'talk-open-did-not-start';
       terminals += 1;
       const terminal = `terminal-${terminals}`;
-      talk.next.open ??= why === undefined ? { kind: 'opened', terminal, fixCommands: null, hand: { kind: 'none' } } : { kind: 'refused', why };
+      talk.next.open ??= why === undefined ? { kind: 'opened', terminal, fixCommands: null, hand: { kind: 'none' }, standsIn: null } : { kind: 'refused', why };
       const opened = await talk.wire.open(asked);
       if (opened.kind === 'opened') opening.set(opened.terminal, asked.message);
       return opened;

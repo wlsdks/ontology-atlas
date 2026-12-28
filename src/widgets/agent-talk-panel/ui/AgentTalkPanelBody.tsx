@@ -611,7 +611,8 @@ export function AgentTalkPanelBody({
     },
   });
   const isUnderHead = answererSlot !== undefined;
-  const toolIsPicker = canChooseAnotherTool || toolPicker.options.length > 1;
+  // Codex names its models once the list is opened.
+  const toolIsPicker = canChooseAnotherTool || toolPicker.options.length > 1 || talk.program === 'codex';
   const pickTool = (value: string) => {
     const direct = directProviderOf(value);
     if (direct) onChooseDirect?.(direct);
@@ -955,6 +956,7 @@ export function AgentTalkPanelBody({
           value={toolPickerValue}
           placeholder={runtimeLabel}
           onChange={pickTool}
+          onOpen={talk.readModels}
           options={toolPicker.options}
           groups={toolPicker.groups}
           note={whereItGoes}
@@ -1253,6 +1255,7 @@ export function AgentTalkPanelBody({
           toolIsPicker={toolIsPicker}
           toolPickerValue={toolPickerValue}
           onPickTool={pickTool}
+          onPickerOpen={talk.readModels}
           choicesRow={choicesRow}
           busy={busy}
           connecting={isStarting && !folderBusy?.work}

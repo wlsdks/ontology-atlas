@@ -197,7 +197,7 @@ export function AppNavRail({
          * Every label stays on the rail at the smallest window: larger text and the usage tile take
          * their room from the air around the tiles, never from the last entries.
          */}
-        <ul ref={containerRef} className="relative flex max-h-full w-full flex-col gap-0.5">
+        <ul ref={containerRef} className="relative flex max-h-full w-full flex-col gap-[var(--app-nav-rail-entry-gap)]">
           <span
             aria-hidden
             data-testid="app-nav-rail-active-indicator"
@@ -265,7 +265,7 @@ export function AppNavRail({
                    * `border-0`: this borrows `card` only for the focus ring geometry, not its
                    * hairline.
                    */
-                  className={controlClass({ shape: "card", className: "group relative h-auto min-h-fit w-full flex-1 flex-col justify-center gap-1 border-0 px-0 py-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]" })}
+                  className={controlClass({ shape: "card", className: "group relative h-auto min-h-fit w-full flex-1 flex-col justify-center gap-[var(--app-nav-rail-label-gap)] border-0 px-0 py-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]" })}
                 >
                   <span
                     ref={itemRef(id)}
