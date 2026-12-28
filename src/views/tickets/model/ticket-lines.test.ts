@@ -6,12 +6,12 @@ import { ticketLines } from './ticket-lines';
 import { conceptPlace, fileAt, openedOf, outsideAt } from './ticket.fixture';
 
 const paths = (files: readonly { path: string }[] | null) => files?.map(({ path }) => path) ?? null;
-const done = (text: string, patch: Partial<DoneWhen> = {}): DoneWhen => ({ text, met: 'not-checked', how: null, checkedAt: null, ...patch });
+const done = (text: string, patch: Partial<DoneWhen> = {}): DoneWhen => ({ text, met: 'not-checked', how: null, by: null, checkedAt: null, ...patch });
 
 describe('ticketLines', () => {
   const ticket = openedOf({
     mayChange: [conceptPlace('menu'), conceptPlace('settings')],
-    widened: [{ widenedAt: '2026-12-28T14:05:00.000Z', why: 'counts the menu width too', places: [conceptPlace('chat')] }],
+    widened: [{ by: null, widenedAt: '2026-12-28T14:05:00.000Z', why: 'counts the menu width too', places: [conceptPlace('chat')] }],
     changes: {
       kind: 'read',
       total: 4,
@@ -30,6 +30,16 @@ describe('ticketLines', () => {
     expect(places.map(({ files }) => paths(files))).toEqual([['menu/a.ts', 'menu/b.ts'], []]);
     expect(widened.map(({ why, places: added }) => [why, added.map(({ files }) => paths(files))])).toEqual([['counts the menu width too', [['chat/a.ts']]]]);
     expect(outside.map(({ place, files }) => [place, paths(files)])).toEqual([[outsideAt('map'), ['map/a.ts']]]);
+  });
+
+  it('gives every changed file one line, whatever its place is called and however often it was named', () => {
+    const { changes } = ticket;
+    if (changes.kind !== 'read') throw new Error('planted as read');
+    for (const patch of [{}, { mayChange: [] }, { mayChange: [], widened: [] }, { mayChange: [conceptPlace('menu'), conceptPlace('menu'), conceptPlace('chat')] }, { changes: { ...changes, outside: null } }]) {
+      const { places, widened, outside } = ticketLines({ ...ticket, ...patch });
+      const drawn = [...places, ...widened.flatMap((added) => added.places), ...outside].flatMap(({ files }) => paths(files) ?? []);
+      expect(drawn.toSorted()).toEqual(['chat/a.ts', 'map/a.ts', 'menu/a.ts', 'menu/b.ts']);
+    }
   });
 
   it('says nothing of the changes where Git could not', () => {

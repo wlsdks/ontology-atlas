@@ -57,7 +57,12 @@ stand apart, and a ticket that is open when that happens tears once.
   press makes a ticket of a line or says it is not needed; both show under the
   list, and the second can be undone. A line that three tickets or more left
   leads to all of them.
-- **Why it was done this way** has what the agent decided and found.
+- **Why it was done this way** has what the agent decided and found. Where it also
+  wrote what it did, those lines come first and the part is called **What and why**.
+- **What T-460 wrote** has the lines of other tickets this one was made of, each with the way to its ticket. The head
+  names those tickets where it would name whose words the ticket was asked in.
+- A line another agent than the ticket's own wrote names it quietly at its end,
+  *by Codex*. The ticket's own agent is not named on a line.
 - The one press at the top right opens the task in Work while it waits or works,
   and the changes in Git once it is merged.
 

@@ -1,5 +1,5 @@
 import type { TaskAsk, TaskAsksItem } from "../../../src/shared/contract/task-asks";
-import type { AskedLine, NotSettledLine, OpenedTicket, RowRead, Settled, TicketOpenOutput, TicketsListOutput, TicketsRuleOutput, WorkWithoutTicketOutput } from "../../../src/shared/contract/tickets";
+import type { AskedLine, NotSettledLine, OpenedTicket, RowRead, Settled, TicketOpenOutput, TicketPlace, TicketRow, TicketsListOutput, TicketsRuleOutput, WorkWithoutTicketOutput } from "../../../src/shared/contract/tickets";
 import type { PageFakes } from "../fake-operations";
 
 /** What a repository's tickets answer: plain data, so that it can also be read from a file. */
@@ -9,6 +9,26 @@ export interface PlantedTickets {
   without: WorkWithoutTicketOutput;
   rule: TicketsRuleOutput;
   asks: TaskAsk[];
+}
+
+/**
+ * Leaves nothing counted that the app could not count over `files`, a folder's Markdown by path: what lies outside
+ * of a scope that names no place, or one the map does not have, and what changed in such a place.
+ */
+export function countedOver(planted: PlantedTickets, files: Readonly<Record<string, string>>): PlantedTickets {
+  const isKnown = (place: TicketPlace) => place.kind === "path" || `${place.concept}.md` in files;
+  const isCounted = ({ places }: TicketRow) => places.length > 0 && places.every(isKnown);
+  if (planted.list.kind === "read") for (const read of planted.list.rows) if (read.kind === "ticket" && !isCounted(read.row)) read.row.outside = null;
+  for (const read of Object.values(planted.opened)) {
+    if (read.kind !== "open") continue;
+    const { row, changes, mustNot } = read.ticket;
+    if (!isCounted(row)) {
+      row.outside = null;
+      if (changes.kind === "read") changes.outside = null;
+    }
+    for (const each of mustNot) if (each.kind === "place" && !isKnown(each.place)) each.changed = null;
+  }
+  return planted;
 }
 
 const numberOf = (read: RowRead) => (read.kind === "ticket" ? read.row.number : read.number);
@@ -75,13 +95,14 @@ export function ticketFakes(planted: PlantedTickets): { fakes: PageFakes; plante
         const at = now();
         const row: OpenedTicket["row"] = {
           number, title: asked.split("\n", 1)[0]!, state: "not-taken", agentNow: "not-known", report: { kind: "not-given" }, agent: null, task: null, branch: null,
-          beganAt: at, lastWordAt: at, waitingSinceAt: null, landedAt: null, places: [], outside: null, sharesWith: [],
+          writtenAt: at, beganAt: null, lastWordAt: at, waitingSinceAt: null, landedAt: null, places: [], outside: null, sharesWith: [],
         };
         planted.list.rows.unshift({ kind: "ticket", row });
         planted.opened[number] = {
           kind: "open",
           ticket: {
             row, writtenBy: "person", asked, askedIs: "their-words", folder: null, mayChange: [], widened: [], mustNot: [], doneWhen: [], found: [], did: [], decided: [], left: [],
+            from: from.map((of) => ({ ...of, text: openOf(of.ticket)?.left.find(({ line }) => line === of.line)?.text ?? null })),
             commits: { base: null, newest: null, newestAt: null, landed: null }, changes: { kind: "not-taken" }, map: "read", markdown: asked, path: `/tickets/${number}.md`,
           },
         };

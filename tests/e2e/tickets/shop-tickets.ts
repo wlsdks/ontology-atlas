@@ -4,20 +4,20 @@ import type { PlantedTickets } from "./ticket-fakes";
 const concept = (slug: string): TicketPlace => ({ kind: "concept", concept: slug });
 const owned = (slug: string, title: string): PlaceOf => ({ kind: "concept", concept: title, note: `${slug}.md` });
 const file = (path: string, added: number, removed = 0): TicketFile => ({ path, lines: { added, removed }, isCommitted: true });
-const left = (line: string, text: string, patch: Partial<LeftInTicket> = {}): LeftInTicket => ({ line, heading: "not-checked", about: text, text, settledBy: "agent", settled: null, alsoLeftBy: 0, ...patch });
+const left = (line: string, text: string, patch: Partial<LeftInTicket> = {}): LeftInTicket => ({ line, heading: "not-checked", by: null, about: text, text, settledBy: "agent", settled: null, alsoLeftBy: 0, ...patch });
 
 /** A few days of tickets in the sample shop: one of each state, and one of them opened whole. */
 export function shopTickets(nowMs: number): PlantedTickets {
   const ago = (minutes: number) => new Date(nowMs - minutes * 60_000).toISOString();
   const row = (number: number, title: string, patch: Partial<TicketRow> = {}): TicketRow => ({
     number: `T-${number}`, title, state: "working", agentNow: "works", report: { kind: "not-given" }, agent: "claude-code", task: null, branch: `feat/shop-${number}`,
-    beganAt: ago(70), lastWordAt: ago(5), waitingSinceAt: null, landedAt: null, places: [], outside: 0, sharesWith: [], ...patch,
+    writtenAt: ago(70), beganAt: ago(70), lastWordAt: ago(5), waitingSinceAt: null, landedAt: null, places: [], outside: 0, sharesWith: [], ...patch,
   });
   const merged = (number: number, title: string, minutes: number, stillLeft: number) => row(number, title, { state: "merged", agentNow: "nobody-seen", beganAt: ago(minutes + 90), landedAt: ago(minutes), report: { kind: "closed", closedAt: ago(minutes + 4), left: stillLeft } });
   const open = (of: TicketRow, patch: Partial<OpenedTicket> = {}) => ({
     kind: "open" as const,
     ticket: {
-      row: of, writtenBy: "agent" as const, asked: of.title, askedIs: "their-words" as const, folder: "/shop", mayChange: of.places, widened: [], mustNot: [], doneWhen: [], found: [], did: [], decided: [], left: [],
+      row: of, writtenBy: "agent" as const, asked: of.title, askedIs: "their-words" as const, folder: "/shop", mayChange: of.places, widened: [], mustNot: [], doneWhen: [], found: [], did: [], decided: [], from: [], left: [],
       commits: { base: null, newest: null, newestAt: null, landed: null },
       changes: { kind: "read" as const, total: 0, outside: 0, places: of.places.map((place) => ({ of: { kind: "scope" as const, place }, files: [] })) },
       map: "read" as const, markdown: "", path: `/shop/.git/ontology-atlas/tickets/${of.number}.md`, ...patch,
@@ -27,7 +27,7 @@ export function shopTickets(nowMs: number): PlantedTickets {
   const waiting = row(24, "Give the points back when an order is cancelled in part", { state: "waits-for-you", agentNow: "waits-for-you", task: "task-24", waitingSinceAt: ago(4), places: [concept("capabilities/order-partial-cancel"), concept("capabilities/points-redemption")], outside: 1 });
   const working = row(23, "Hold a reservation for ten minutes at checkout", { beganAt: ago(52), places: [concept("capabilities/checkout")] });
   const resting = row(22, "Say why a coupon does not apply", { state: "at-rest", agentNow: "nobody-seen", agent: "codex", lastWordAt: ago(35), places: [concept("capabilities/coupon-redeem")], sharesWith: ["T-24"] });
-  const untaken = row(21, "Show the refund date in the order list", { state: "not-taken", agentNow: "not-known", agent: null, branch: null, beganAt: ago(200) });
+  const untaken = row(21, "Show the refund date in the order list", { state: "not-taken", agentNow: "not-known", agent: null, branch: null, writtenAt: ago(200), beganAt: null });
   const gone = row(16, "Sort the reviews by the newest", { state: "gone", agentNow: "nobody-seen", branch: "feat/newest-reviews-first", beganAt: ago(2_000), lastWordAt: ago(1_800) });
   const done = merged(20, "Ask for a reason when an order is cancelled", 130, 3);
   done.places = [concept("capabilities/order-cancel"), concept("capabilities/customer-messaging")];
@@ -42,8 +42,7 @@ export function shopTickets(nowMs: number): PlantedTickets {
       kind: "read",
       rows: [...rows.map((of) => ({ kind: "ticket" as const, row: of })), { kind: "damaged" as const, number: "T-15" }],
       keeps: {
-        groups: [{ about: "Not tried in the shop itself", tickets: 3, leftBy: [true, false, true, true], lines: [{ ticket: "T-20", line: "L1", text: "Not tried with a real order" }, { ticket: "T-19", line: "L1", text: "Not tried signed out on a phone" }, { ticket: "T-17", line: "L2", text: "Not tried with a real card" }] }],
-        lastClosed: ["T-17", "T-18", "T-19", "T-20"],
+        groups: [{ about: "Not tried in the shop itself", tickets: 3, lines: [{ ticket: "T-20", line: "L1", text: "Not tried with a real order" }, { ticket: "T-19", line: "L1", text: "Not tried signed out on a phone" }, { ticket: "T-17", line: "L2", text: "Not tried with a real card" }] }],
       },
       withoutTicket: [without],
       older: 12,
@@ -56,23 +55,24 @@ export function shopTickets(nowMs: number): PlantedTickets {
       "T-24": open(waiting, {
         asked: "When I cancel one thing from an order, the points I used for it are gone.",
         mustNot: [{ kind: "words", words: "How many points an order earns" }],
-        doneWhen: [{ text: "Cancelling one of three lines gives back its share of the points", met: "not-checked", how: null, checkedAt: null }],
-        found: [{ foundAt: ago(30), text: "Points are kept for the order, not for each line." }],
+        doneWhen: [{ text: "Cancelling one of three lines gives back its share of the points", met: "not-checked", how: null, by: null, checkedAt: null }],
+        found: [{ foundAt: ago(30), by: null, text: "Points are kept for the order, not for each line." }],
         changes: { kind: "read", total: 6, outside: 1, places: [{ of: { kind: "scope", place: waiting.places[0]! }, files: partial }, { of: { kind: "scope", place: waiting.places[1]! }, files: points }, { of: { kind: "outside", place: owned("capabilities/order-lookup", "Order Lookup") }, files: [file("src/orders/order-row.tsx", 6, 2)] }] },
       }),
       "T-20": open(done, {
         asked: "I want to know why people cancel.",
         mayChange: [done.places[0]!],
-        widened: [{ widenedAt: ago(160), places: [done.places[1]!], why: "The mail that confirms the cancellation says the reason too." }],
+        widened: [{ widenedAt: ago(160), by: "codex", places: [done.places[1]!], why: "The mail that confirms the cancellation says the reason too." }],
         mustNot: [{ kind: "place", place: concept("capabilities/payment-cancel"), changed: 0 }],
         doneWhen: [
-          { text: "The reason is asked before the order is cancelled", met: "met", how: "`cancel.test.ts` passes", checkedAt: ago(134) },
-          { text: "An order can be cancelled without one", met: "met", how: null, checkedAt: ago(134) },
-          { text: "The support team sees the reason", met: "not-checked", how: null, checkedAt: ago(134) },
+          { text: "The reason is asked before the order is cancelled", met: "met", how: "`cancel.test.ts` passes", by: null, checkedAt: ago(134) },
+          { text: "An order can be cancelled without one", met: "met", how: null, by: null, checkedAt: ago(134) },
+          { text: "The support team sees the reason", met: "not-checked", how: null, by: "codex", checkedAt: ago(134) },
         ],
-        decided: ["Five reasons and a free line, because the support team sorts by them."],
-        found: [{ foundAt: ago(170), text: "Old orders have no reason and are shown without one." }],
-        left: [left("L1", "Not tried with a real order", { about: "Not tried in the shop itself", settledBy: "person", alsoLeftBy: 2 }), left("L2", "The reason is not in the export yet", { heading: "left-out" }), left("L3", "Not read aloud by a screen reader", { settledBy: "person" })],
+        did: [{ by: null, text: "The cancel page asks for a reason and keeps it with the order." }],
+        decided: [{ by: null, text: "Five reasons and a free line, because the support team sorts by them." }],
+        found: [{ foundAt: ago(170), by: "codex", text: "Old orders have no reason and are shown without one." }],
+        left: [left("L1", "Not tried with a real order", { about: "Not tried in the shop itself", settledBy: "person", alsoLeftBy: 2 }), left("L2", "The reason is not in the export yet", { heading: "left-out", by: "codex" }), left("L3", "Not read aloud by a screen reader", { settledBy: "person" })],
         commits: { base: "11aa22bb", newest: "33cc44dd", newestAt: ago(140), landed: "55ee66ff" },
         changes: { kind: "read", total: 4, outside: 0, places: [{ of: { kind: "scope", place: done.places[0]! }, files: cancel }, { of: { kind: "scope", place: done.places[1]! }, files: [file("src/mail/order-cancelled.tsx", 11, 2)] }] },
       }),

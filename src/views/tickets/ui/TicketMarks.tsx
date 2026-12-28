@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
+import { AGENT_CLIENTS } from '@/entities/vault-session';
 
 import type { Condition } from '../model/ticket-lines';
 
@@ -37,3 +40,10 @@ export const WorksArc = () => (
     <path d="M7 1.4a5.6 5.6 0 0 1 5.6 5.6" strokeWidth="1.8" className="stroke-[color:var(--terminal-blue)]" />
   </svg>
 );
+
+/** Who wrote the line it ends, where that was another agent than the ticket's own. */
+export function ByAgent({ agent }: { agent: string | null }) {
+  const t = useTranslations('tickets');
+  if (agent === null) return null;
+  return <>{' '}<span className="ml-1 whitespace-nowrap text-body font-normal text-[color:var(--color-text-tertiary)]">{t('byAgent', { agent: AGENT_CLIENTS.find(({ id }) => id === agent)?.name ?? agent })}</span></>;
+}

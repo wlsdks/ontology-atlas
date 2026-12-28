@@ -18,7 +18,7 @@
   "row": {
     "outside": "{count, plural, one {# file outside} other {# files outside}}",
     "left": "{count} left",
-    "sharesWith": "Same files as {tickets}",
+    "sharesWith": "same files as {tickets}",
     "gone": "The branch is gone",
     "notKnown": "Its state is not known",
     "offMap": "{count} not on the map",
@@ -112,6 +112,9 @@
   "leftPartly": "{count, plural, one {# line} other {# lines}} could not be changed and still {count, plural, one {stands} other {stand}} here.",
   "writtenOnly": "{ticket} was written, but this line still stands here.",
   "why": "Why it was done this way",
+  "byAgent": "by {agent}",
+  "didAndWhy": "What and why",
+  "did": "Did",
   "decided": "Decided",
   "found": "Found",
   "whyMore": "{count, plural, one {Show # more} other {Show # more}}",

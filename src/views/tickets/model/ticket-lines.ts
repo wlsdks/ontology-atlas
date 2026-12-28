@@ -6,13 +6,13 @@ export interface SetPlace {
   files: TicketFile[] | null;
 }
 
-export type Condition = { text: string; result: 'open' | 'met' | 'said-met' | 'not-met' | 'not-checked'; how: string | null };
+export type Condition = { text: string; result: 'open' | 'met' | 'said-met' | 'not-met' | 'not-checked'; how: string | null; by: string | null };
 
 /** A ticket's two halves line by line: what was set, and what stands opposite it. */
 export interface TicketLines {
   places: SetPlace[];
   /** Places added at one moment for one reason. */
-  widened: { widenedAt: string; why: string; places: SetPlace[] }[];
+  widened: { widenedAt: string; by: string | null; why: string; places: SetPlace[] }[];
   outside: { place: PlaceOf; files: TicketFile[] }[];
   mustNot: MustNot[];
   conditions: Condition[];
@@ -53,7 +53,7 @@ export function ticketLines({ mayChange, widened, mustNot, doneWhen, changes }: 
     widened: later,
     outside: places?.flatMap(({ of, files }) => (isOutside(of) ? [{ place: of.place, files }] : [])) ?? [],
     mustNot,
-    conditions: doneWhen.map((condition) => ({ text: condition.text, how: condition.how, result: resultOf(condition) })),
+    conditions: doneWhen.map((condition) => ({ text: condition.text, how: condition.how, by: condition.by, result: resultOf(condition) })),
     resultsAt: doneWhen.flatMap(({ checkedAt }) => checkedAt ?? []).toSorted().at(-1) ?? null,
   };
 }

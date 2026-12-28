@@ -8,7 +8,7 @@ import { Link } from '@/shared/ui/routing/link';
 
 import type { Question } from '../../model/task-asks';
 import type { TicketWords } from '../use-ticket-words';
-import { OpenedHead } from './OpenedHead';
+import { TicketHead } from './OpenedHead';
 import { TicketHalves } from './TicketHalves';
 import { TicketQuestion } from './TicketQuestion';
 
@@ -26,7 +26,7 @@ function useTears(state: TicketState): boolean {
 /** One ticket that somebody took: the question its agent waits with, and its two halves. */
 export function OpenedTicket({ ticket, question, words }: { ticket: Ticket; question: Question | null; words: TicketWords }) {
   const t = useTranslations('tickets');
-  const { row, asked, askedIs, commits } = ticket;
+  const { row, commits } = ticket;
   const isTearing = useTears(row.state);
   // Merged: the bare classes hold the transparent edge of every button too, and that one wins.
   const link = cn(buttonVariants({ variant: 'outline', size: 'sm' }));
@@ -36,7 +36,7 @@ export function OpenedTicket({ ticket, question, words }: { ticket: Ticket; ques
     : null;
   return (
     <>
-      <OpenedHead title={row.title} asked={asked} whose={t(`whose.${askedIs}`)} action={action} />
+      <TicketHead ticket={ticket} action={action} />
       {question ? <TicketQuestion key={question.ask} row={row} question={question} words={words} /> : null}
       <TicketHalves ticket={ticket} isTearing={isTearing} words={words} />
     </>

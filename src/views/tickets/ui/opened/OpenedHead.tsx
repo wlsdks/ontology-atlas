@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import type { OpenedTicket } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
 import { PAGE_TITLE } from '@/shared/ui/tokens/page-frame';
 
@@ -23,4 +24,13 @@ export function OpenedHead({ title, asked, whose, lede, action }: { title: strin
       {action ? <div className="flex flex-none gap-2">{action}</div> : null}
     </header>
   );
+}
+
+/** The head of a ticket: whose words it was asked in, or the tickets it was left over from. */
+export function TicketHead({ ticket: { row, asked, askedIs, from }, action }: { ticket: OpenedTicket; action?: ReactNode }) {
+  const t = useTranslations('tickets');
+  const origins = new Set(from.map(({ ticket }) => ticket));
+  const [first] = origins;
+  const whose = first === undefined ? t(`whose.${askedIs}`) : origins.size > 1 ? t('from.leftBySeveral', { count: origins.size }) : t('from.left', { ticket: first });
+  return <OpenedHead title={row.title} asked={asked} whose={whose} action={action} />;
 }

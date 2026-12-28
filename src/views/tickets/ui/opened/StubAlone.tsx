@@ -9,7 +9,7 @@ import { useToast } from '@/shared/ui/toast/toast';
 
 import { CopyLine } from '../CopyLine';
 import type { TicketWords } from '../use-ticket-words';
-import { OpenedHead } from './OpenedHead';
+import { TicketHead } from './OpenedHead';
 import { SetOnStub } from './SetOnStub';
 
 const VACANT = 'px-7 py-6';
@@ -50,16 +50,16 @@ export function NotTaken(props: AloneProps) {
   const { ticket, words } = props;
   const t = useTranslations('tickets');
   const { isRemoving, remove } = useRemoving(props);
-  const { row, asked, askedIs } = ticket;
+  const { row } = ticket;
   return (
     <>
-      <OpenedHead title={row.title} asked={asked} whose={t(`whose.${askedIs}`)} action={<Button size="sm" variant="ghost" data-testid="ticket-remove" busy={isRemoving} busyLabel={t('remove.doing')} onClick={remove} className="text-[color:var(--color-text-secondary)]">{t('remove.press')}</Button>} />
+      <TicketHead ticket={ticket} action={<Button size="sm" variant="ghost" data-testid="ticket-remove" busy={isRemoving} busyLabel={t('remove.doing')} onClick={remove} className="text-[color:var(--color-text-secondary)]">{t('remove.press')}</Button>} />
       <LoneStub
         testId="ticket-not-taken"
         className="mt-4.5"
         stub={
           <div className="px-6 pb-5.5 pt-4.5">
-            <h3 className="flex items-baseline gap-2 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]">{t('writtenDown')}<span className="text-body font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{words.clock(row.beganAt)}</span></h3>
+            <h3 className="flex items-baseline gap-2 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]">{t('writtenDown')}<span className="text-body font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{words.clock(row.writtenAt)}</span></h3>
             <SetOnStub ticket={ticket} words={words} />
             <p className="mt-3 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('writtenLater')}</p>
           </div>
@@ -80,17 +80,17 @@ export function Gone({ onAgain, ...props }: AloneProps & { onAgain: (asked: stri
   const { ticket, words } = props;
   const t = useTranslations('tickets');
   const { isRemoving, remove } = useRemoving(props);
-  const { row, asked, askedIs, commits } = ticket;
+  const { row, asked, commits } = ticket;
   const branch = row.branch;
   return (
     <>
-      <OpenedHead title={row.title} asked={asked} whose={t(`whose.${askedIs}`)} />
+      <TicketHead ticket={ticket} />
       <LoneStub
         testId="ticket-gone"
         className="mt-4.5"
         stub={
           <div className="px-6 pb-5.5 pt-4.5">
-            <h3 className="flex items-baseline gap-2 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]">{t('set')}<span className="text-body font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{words.clock(row.beganAt)}</span></h3>
+            <h3 className="flex items-baseline gap-2 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]">{t('set')}<span className="text-body font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{row.beganAt && words.clock(row.beganAt)}</span></h3>
             <SetOnStub ticket={ticket} words={words} />
           </div>
         }

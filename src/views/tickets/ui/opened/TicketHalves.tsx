@@ -9,7 +9,7 @@ import { PaperTicket, type TicketLine } from '@/shared/ui/paper-ticket/paper-tic
 
 import { placeKey, ticketLines, type Condition, type SetPlace } from '../../model/ticket-lines';
 import { ChangedFiles, linesOf } from '../ChangedFiles';
-import { ResultMark } from '../TicketMarks';
+import { ByAgent, ResultMark } from '../TicketMarks';
 import type { TicketWords } from '../use-ticket-words';
 
 const LINE = 'py-0.75 text-body-lg leading-body-lg break-words';
@@ -36,15 +36,16 @@ function Marked({ result, children, className }: { result: Condition['result']; 
   );
 }
 
-function ConditionResult({ condition: { result, how } }: { condition: Condition }) {
+function ConditionResult({ condition: { result, how, by } }: { condition: Condition }) {
   const t = useTranslations('tickets.result');
   if (result === 'open') return <Marked result="open"><span className="sr-only">{t('open')}</span></Marked>;
   const said = how && <AuthoredText text={how} codeClassName="font-mono text-body" />;
-  if (result === 'met') return <Marked result="met"><span className="sr-only">{t('met')}. </span>{said}</Marked>;
+  if (result === 'met') return <Marked result="met"><span className="sr-only">{t('met')}. </span>{said}<ByAgent agent={by} /></Marked>;
   return (
     <Marked result={result} className={cn(result === 'not-checked' && 'font-[var(--font-weight-emphasis)]', result === 'said-met' && TERTIARY)}>
       {t(result)}
       {said ? <span className="font-normal text-[color:var(--color-text-secondary)]"> {said}</span> : null}
+      <ByAgent agent={by} />
     </Marked>
   );
 }
@@ -94,7 +95,7 @@ export function TicketHalves({ ticket, isTearing, words }: { ticket: OpenedTicke
     {
       key: 'head',
       starts: 'ticket',
-      promise: <Head name={t('set')} time={words.clock(row.beganAt)} />,
+      promise: <Head name={t('set')} time={row.beganAt && words.clock(row.beganAt)} />,
       result: <Head name={t(isMerged ? 'done' : 'soFar')} time={isMerged ? row.landedAt && t('mergedAt', { time: words.clock(row.landedAt) }) : words.clock(row.lastWordAt)}>{summary}</Head>,
     },
     ...lastOf(
@@ -102,8 +103,8 @@ export function TicketHalves({ ticket, isTearing, words }: { ticket: OpenedTicke
         { key: 'scope', promise: <h4 className={LABEL}>{t('scope')}</h4>, result: changes.kind === 'read' && changes.total > 0 ? <p className={LABEL}>{t(scale.sharePercent > 0 ? 'blocksLong' : 'blocks')}</p> : null },
         ...(hasScope || !isTaken ? [] : [{ key: 'no-scope', promise: <div className={cn(LINE, TERTIARY)}>{t('noScope')}</div> }]),
         ...setLines(places, 'set'),
-        ...widened.flatMap(({ widenedAt, why, places: added }): TicketLine[] => [
-          { key: `widened ${widenedAt} ${why}`, starts: 'part', promise: <h4 className={LABEL}>{t('widenedAt', { time: words.clock(widenedAt) })}</h4>, result: <p className="min-h-6 pt-0.5 text-body leading-body text-[color:var(--color-text-secondary)]">{why}</p> },
+        ...widened.flatMap(({ widenedAt, by, why, places: added }): TicketLine[] => [
+          { key: `widened ${widenedAt} ${why}`, starts: 'part', promise: <h4 className={LABEL}>{t('widenedAt', { time: words.clock(widenedAt) })}</h4>, result: <p className="min-h-6 pt-0.5 text-body leading-body text-[color:var(--color-text-secondary)]">{why}<ByAgent agent={by} /></p> },
           ...setLines(added, `widened ${widenedAt}`),
         ]),
         ...(outside.length > 0 ? [{ key: 'outside', starts: 'part' as const, promise: <h4 className={LABEL}>{t(isCompared ? 'outside' : 'notCompared')}</h4>, result: isCompared ? <p className={LABEL}>{t('outsideWhy')}</p> : null }] : []),

@@ -10,7 +10,7 @@ const invoke = vi.hoisted(() => ({ now: (_command: string, _input?: unknown): Pr
 vi.mock('@tauri-apps/api/core', async (original) => ({ ...(await original<object>()), invoke: (command: string, input?: unknown) => invoke.now(command, input) }));
 
 const REPOSITORY = '/shop';
-const listed = (stamp: string): TicketsListOutput => ({ kind: 'read', rows: [], keeps: { groups: [], lastClosed: [] }, withoutTicket: [], older: 0, isStillReading: false, map: 'not-asked', stamp });
+const listed = (stamp: string): TicketsListOutput => ({ kind: 'read', rows: [], keeps: { groups: [] }, withoutTicket: [], older: 0, isStillReading: false, map: 'not-asked', stamp });
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const show = (state: DocumentVisibilityState) =>
   act(async () => {

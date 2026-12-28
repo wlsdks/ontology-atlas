@@ -10,6 +10,7 @@ import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
 import { TextPress } from '@/shared/ui/controls/text-press';
 
 import { leftLines, type OpenLeft } from '../../model/left-lines';
+import { ByAgent } from '../TicketMarks';
 import type { TicketWords } from '../use-ticket-words';
 
 const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
@@ -28,7 +29,7 @@ function Part({ id, title, count, children }: { id: string; title: string; count
   );
 }
 
-/** What the ticket left, each line with what the person can make of it, and why its work was done as it was. */
+/** What the ticket left, each line with what the person can make of it, and what was done and why. */
 export function BelowTicket({ ticket, keeps, root, words, onSeeAll, onOpen }: { ticket: OpenedTicket; keeps: KeepsBeingLeft; root: string; words: TicketWords; onSeeAll: (about: string) => void; onOpen: (number: string) => void }) {
   const t = useTranslations('tickets');
   const focus = useFocusIntent();
@@ -36,8 +37,8 @@ export function BelowTicket({ ticket, keeps, root, words, onSeeAll, onOpen }: { 
   const follow = (key: string) => focus.focus(key);
   const { open, settled } = leftLines(ticket.row.number, ticket.left, keeps.groups);
   const hasLeft = open.length + settled.length > 0;
-  const hasWhy = ticket.decided.length + ticket.found.length > 0;
-  if (!hasLeft && !hasWhy) return null;
+  const hasWhy = ticket.did.length + ticket.decided.length + ticket.found.length > 0;
+  if (!hasLeft && !hasWhy && ticket.from.length === 0) return null;
   return (
     <div className={cn('mt-6 grid gap-x-14 gap-y-6', hasLeft && hasWhy && '@min-[1120px]/ticket:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)]')}>
       {hasLeft ? (
@@ -49,6 +50,7 @@ export function BelowTicket({ ticket, keeps, root, words, onSeeAll, onOpen }: { 
         </Part>
       ) : null}
       {hasWhy ? <Why ticket={ticket} words={words} /> : null}
+      {ticket.from.length > 0 ? <div className="col-span-full"><WrittenFrom ticket={ticket} onOpen={onOpen} /></div> : null}
     </div>
   );
 }
@@ -76,7 +78,7 @@ function OpenLine({ ticket, line, root, onSeeAll, pressRef, onSettled }: { ticke
   return (
     <li data-testid={`ticket-left-${line.line}`} className={cn('flex min-h-11.5 flex-wrap items-center gap-x-3.5 gap-y-1 py-1.75 text-body-lg leading-body-lg', RULE)}>
       <div className="min-w-0 flex-1 basis-60 break-words">
-        <Authored text={line.text} />
+        <Authored text={line.text} /><ByAgent agent={line.by} />
         {line.alsoLeftBy > 0 ? <span className={cn('block text-body leading-body', TERTIARY)}>{t('alsoLeftBy', { count: line.alsoLeftBy })}</span> : null}
         {failure ? <span role="alert" className="block text-body leading-body text-[color:var(--color-danger-text)]">{failure}</span> : null}
       </div>
@@ -107,37 +109,68 @@ function SettledLine({ ticket, line, root, onOpen, pressRef, onTakenBack }: { ti
   return (
     <li data-testid={`ticket-settled-${line.line}`} className={cn('flex items-baseline gap-3.5 py-2.5 text-body leading-body', TERTIARY, RULE)}>
       {settled?.kind === 'by-ticket' ? <TextPress ref={pressRef} onClick={() => onOpen(settled.ticket)}>{t('became', { ticket: settled.ticket })}</TextPress> : <span className="flex-none">{t('saidNotNeeded')}</span>}
-      <span className="min-w-0 flex-1 break-words"><Authored text={line.text} /></span>
+      <span className="min-w-0 flex-1 break-words"><Authored text={line.text} /><ByAgent agent={line.by} /></span>
       {settled?.kind === 'not-needed' ? <TextPress ref={pressRef} busy={isUndoing} onClick={() => void undo()}>{t('undo')}</TextPress> : null}
     </li>
   );
 }
 
 /** Past this many the rest wait for a press. */
-const WHY_AT_FIRST = 4;
+const LINES_AT_FIRST = 4;
 
-function Why({ ticket: { row, decided, found }, words }: { ticket: OpenedTicket; words: TicketWords }) {
+function Why({ ticket: { row, did, decided, found }, words }: { ticket: OpenedTicket; words: TicketWords }) {
   const t = useTranslations('tickets');
   const [shownOf, setShownOf] = useState<string | null>(null);
   const isWhole = shownOf === row.number;
-  const lines = [...decided.map((text) => ({ kind: 'decided' as const, text, at: null })), ...found.map(({ text, foundAt }) => ({ kind: 'found' as const, text, at: foundAt }))];
-  const hidden = lines.length - WHY_AT_FIRST;
+  const lines = [
+    ...did.map(({ by, text }) => ({ kind: 'did' as const, by, text, at: null })),
+    ...decided.map(({ by, text }) => ({ kind: 'decided' as const, by, text, at: null })),
+    ...found.map(({ by, text, foundAt }) => ({ kind: 'found' as const, by, text, at: foundAt })),
+  ];
   return (
-    <Part id="ticket-why" title={t('why')}>
+    <Part id="ticket-why" title={t(did.length > 0 ? 'didAndWhy' : 'why')}>
       <ul data-testid="ticket-why">
-        {(isWhole ? lines : lines.slice(0, WHY_AT_FIRST)).map(({ kind, text, at }, index) => (
+        {(isWhole ? lines : lines.slice(0, LINES_AT_FIRST)).map(({ kind, by, text, at }, index) => (
           <li key={`${index} ${text}`} className={cn('grid grid-cols-[3.75rem_minmax(0,1fr)_auto] gap-x-1 pb-3 pt-2.75 text-body-lg leading-body-lg', RULE)}>
             <span className={cn('text-body', TERTIARY)}>{t(kind)}</span>
-            <span className="break-words"><Authored text={text} /></span>
+            <span className="break-words"><Authored text={text} /><ByAgent agent={by} /></span>
             <span className={cn('pl-3 text-body tabular-nums', TERTIARY)}>{at ? words.clock(at) : null}</span>
           </li>
         ))}
       </ul>
-      {hidden > 0 ? (
-        <div className={cn('pt-2.5', RULE)}>
-          <TextPress aria-expanded={isWhole} aria-controls="ticket-why" onClick={() => setShownOf(isWhole ? null : row.number)}>{isWhole ? t('whyLess') : t('whyMore', { count: hidden })}</TextPress>
-        </div>
-      ) : null}
+      <Rest of={lines} isWhole={isWhole} onPress={() => setShownOf(isWhole ? null : row.number)} />
+    </Part>
+  );
+}
+
+/** The press for the lines past the first ones, where there are any. */
+function Rest({ of: { length }, isWhole, onPress }: { of: readonly unknown[]; isWhole: boolean; onPress: () => void }) {
+  const t = useTranslations('tickets');
+  const hidden = length - LINES_AT_FIRST;
+  return hidden > 0 ? (
+    <div className={cn('pt-2.5', RULE)}>
+      <TextPress aria-expanded={isWhole} onClick={onPress}>{isWhole ? t('whyLess') : t('whyMore', { count: hidden })}</TextPress>
+    </div>
+  ) : null;
+}
+
+/** The lines other tickets left that this one was made of, as they were written there. */
+function WrittenFrom({ ticket: { row, from }, onOpen }: { ticket: OpenedTicket; onOpen: (number: string) => void }) {
+  const t = useTranslations('tickets.from');
+  const [shownOf, setShownOf] = useState<string | null>(null);
+  const isWhole = shownOf === row.number;
+  const count = new Set(from.map(({ ticket }) => ticket)).size;
+  return (
+    <Part id="ticket-from" title={count > 1 ? t('wroteBySeveral', { count }) : t('wrote', { ticket: from[0]!.ticket })}>
+      <ul data-testid="ticket-from">
+        {(isWhole ? from : from.slice(0, LINES_AT_FIRST)).map(({ ticket, line, text }) => (
+          <li key={`${ticket} ${line}`} className={cn('grid grid-cols-[3.75rem_minmax(0,1fr)] gap-x-1 pb-3 pt-2.75 text-body-lg leading-body-lg', RULE)}>
+            <TextPress className="justify-self-start text-body tabular-nums" onClick={() => onOpen(ticket)}>{ticket}</TextPress>
+            {text === null ? <span className={TERTIARY}>{t('gone')}</span> : <span className="break-words"><Authored text={text} /></span>}
+          </li>
+        ))}
+      </ul>
+      <Rest of={from} isWhole={isWhole} onPress={() => setShownOf(isWhole ? null : row.number)} />
     </Part>
   );
 }

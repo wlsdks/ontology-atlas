@@ -70,7 +70,7 @@ function OpenRow({ row, isOpened, question, words, onOpen }: { row: Row } & Omit
   const t = useTranslations('tickets');
   const waits = row.state === 'waits-for-you';
   const works = !waits && (row.state === 'working' || row.agentNow === 'works');
-  const time = waits ? row.waitingSinceAt && words.goingOnFor(row.waitingSinceAt) : works ? words.goingOnFor(row.beganAt) : words.ago(row.lastWordAt);
+  const time = waits ? row.waitingSinceAt && words.goingOnFor(row.waitingSinceAt) : works && row.beganAt ? words.goingOnFor(row.beganAt) : words.ago(row.lastWordAt);
   const known = row.places.filter(words.isOnMap);
   const offMap = row.places.length - known.length;
   const stands = [...known.map(words.place), ...(offMap > 0 ? [t('row.offMap', { count: offMap })] : []), ...(row.sharesWith.length > 0 ? [t('row.sharesWith', { tickets: row.sharesWith.join(', ') })] : [])].join(', ');

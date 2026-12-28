@@ -4,7 +4,7 @@ import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime, storefrontSampleFiles } 
 import { fakeOperations } from "../fake-operations";
 import { openMapOnApp } from "../map/open-map-on-app";
 import { shopTickets } from "./shop-tickets";
-import { ticketFakes, type PlantedTickets } from "./ticket-fakes";
+import { countedOver, ticketFakes, type PlantedTickets } from "./ticket-fakes";
 
 /** Tickets as a person uses it: what waits comes first, a press writes, and what moves is seen to move. */
 
@@ -13,7 +13,7 @@ async function openTickets(page: Page, search = "", change: (planted: PlantedTic
   await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, vaultPick: DESKTOP_VAULT_ROOT, folders: { [DESKTOP_VAULT_ROOT]: storefrontSampleFiles() } });
   const planted = shopTickets(Date.now());
   change(planted);
-  const tickets = ticketFakes(planted);
+  const tickets = ticketFakes(countedOver(planted, storefrontSampleFiles()));
   await fakeOperations(page, tickets.fakes);
   await openMapOnApp(page, "/en/topology/?guides=off");
   await page.goto(`/en/tickets/${search}`);
@@ -72,6 +72,18 @@ test("what a finished ticket left becomes a ticket, or is said not to be needed 
   // The line several tickets left leads to all of them.
   await left.getByTestId("ticket-left-L1").getByRole("button", { name: "See all 3" }).click();
   await expect(page.getByTestId("tickets-left-again-ends")).toContainText("Not tried with a real card");
+});
+
+test("a ticket made from a line that was left says where it came from, and leads back there", async ({ page }) => {
+  await openTickets(page, "?ticket=T-20");
+  await page.getByTestId("ticket-left-L2").getByRole("button", { name: "Make a ticket" }).click();
+  await row(page, "T-25").click();
+  await expect(opened(page)).toHaveAttribute("data-ticket", "T-25");
+  await expect(opened(page)).toContainText("What T-20 wrote");
+  const from = page.getByTestId("ticket-from");
+  await expect(from).toContainText("The reason is not in the export yet");
+  await from.getByRole("button", { name: "T-20" }).click();
+  await expect(opened(page)).toHaveAttribute("data-ticket", "T-20");
 });
 
 test("a ticket tears once, as its work is merged before the person's eyes, and not a line of it moves", async ({ page }) => {
@@ -139,4 +151,51 @@ test("a narrow window shows the ticket or the list, and a removed ticket can be 
   await page.getByRole("button", { name: "Put back" }).click();
   await row(page, "T-21").click();
   await expect(page.getByTestId("ticket-not-taken")).toBeVisible();
+});
+
+test("an answer is read whole before it is chosen, however long it is", async ({ page }) => {
+  const long = "After the refund, together with the money, because the payment company gives the money back first and the points would otherwise be spent twice";
+  await openTickets(page, "", (planted) => {
+    for (const ask of planted.asks) if (ask.what.kind === "choice") ask.what.questions[0]!.options = [{ label: long, description: "They come back together with the money." }, { label: "At_once_and_without_any_space_in_the_words_of_the_answer_that_an_agent_may_send_too", description: "" }];
+  });
+  for (const width of [1440, 1040, 820]) {
+    await page.setViewportSize({ width, height: 900 });
+    const answer = page.getByTestId("ticket-question").getByRole("button", { name: long });
+    await expect(answer).toBeVisible();
+    const cut = await page.getByTestId("ticket-question").locator("li").evaluateAll((tiles) => tiles.flatMap((tile) => [tile, ...tile.querySelectorAll("button, span")]).filter((each) => each.scrollWidth > each.clientWidth + 1 && getComputedStyle(each).display !== "inline").length);
+    expect(cut).toBe(0);
+  }
+});
+
+test("every changed file is drawn, also where the map does not have the places of the scope", async ({ page }) => {
+  await openTickets(page, "", (planted) => {
+    const waiting = planted.opened["T-24"]!;
+    if (waiting.kind !== "open" || waiting.ticket.changes.kind !== "read") throw new Error("T-24 is planted open");
+    const gone = { kind: "concept", concept: "capabilities/left-the-map" } as const;
+    waiting.ticket.mayChange[0] = gone;
+    waiting.ticket.row.places[0] = gone;
+    waiting.ticket.changes.places[0]!.of = { kind: "scope", place: gone };
+  });
+  const paper = page.getByTestId("ticket-paper");
+  await expect(paper).toContainText("6 files changed. Outside the scope cannot be counted");
+  await expect(paper).toContainText("Not on the map");
+  await expect(paper.locator(".file-block")).toHaveCount(6);
+  await expect(paper).toContainText("Files not compared with the scope");
+});
+
+test("a line another agent wrote names it, and a line of the ticket's own agent names nobody", async ({ page }) => {
+  await openTickets(page, "?ticket=T-20");
+  const named = opened(page).getByText("by Codex", { exact: true });
+  await expect(named).toHaveCount(4);
+  const why = page.getByTestId("ticket-why").getByRole("listitem");
+  await expect(why.filter({ hasText: "Found" })).toContainText("by Codex");
+  await expect(why.filter({ hasText: "Decided" })).not.toContainText("by Codex");
+});
+
+test("what the agent did stands first beside why, and a ticket without such a line keeps the plain title", async ({ page }) => {
+  await openTickets(page, "?ticket=T-20");
+  await expect(opened(page).getByRole("heading", { name: "What and why" })).toBeVisible();
+  await expect(page.getByTestId("ticket-why").getByRole("listitem").first()).toContainText("The cancel page asks for a reason");
+  await row(page, "T-24").click();
+  await expect(opened(page).getByRole("heading", { name: "Why it was done this way" })).toBeVisible();
 });
