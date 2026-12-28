@@ -127,11 +127,24 @@ describe('the Wiki that work writes', () => {
     expect((await screen.findByTestId('wiki-trouble')).textContent).toContain('This folder has no Git history');
   });
 
+  it('returns to the first screen with Back, and gives that one back too', async () => {
+    git(() => TWO);
+    const { unmount } = await show();
+    fireEvent.click((await screen.findAllByTestId('wiki-recent-change'))[0]!);
+    await screen.findByTestId('wiki-part');
+    await act(async () => { window.history.back(); });
+    await screen.findByTestId('wiki-recent');
+    unmount();
+    await show();
+    await screen.findByTestId('wiki-recent');
+  });
+
   it('leads to the pages and back, and gives back what was open when the person returns', async () => {
     git(() => TWO);
-    const { router } = await show('/en/library/?part=src%2Fpay');
+    const { unmount } = await show('/en/library/?part=src%2Fpay');
     await screen.findByTestId('wiki-part');
-    await act(() => router.navigate({ to: './', search: () => ({}) }));
+    unmount();
+    const { router } = await show();
     await waitFor(() => expect(router.state.location.search).toMatchObject({ part: 'src/pay' }));
     await act(async () => { fireEvent.click(screen.getByTestId('wiki-row-pages')); });
     await screen.findByTestId('documents');
