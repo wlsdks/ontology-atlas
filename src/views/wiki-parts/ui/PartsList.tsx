@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Search } from 'lucide-react';
+import { useRouter } from '@tanstack/react-router';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import type { AskedMap, RecentChange } from '@/shared/contract/wiki';
@@ -53,9 +54,17 @@ export function PartsList({ parts, recent, documents, root, map, opened }: Parts
   const scroller = useRef<HTMLDivElement>(null);
   const edges = useScrollEdges(scroller);
   // The opened row is brought to where it is seen once, not each time the list is read again.
+  const router = useRouter();
   useEffect(() => {
-    scroller.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' });
-  }, [opened, isFinding]);
+    const show = () => scroller.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' });
+    show();
+    // The router then puts each scroller back to where it stood before the press.
+    const stop = router.subscribe('onRendered', () => {
+      stop();
+      show();
+    });
+    return stop;
+  }, [opened, isFinding, router]);
 
   return (
     <>

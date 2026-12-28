@@ -95,7 +95,7 @@ export type WikiPartOutput = { "kind": "read",
  */
 lines: Count,
 /**
- * Files of code that were not read, as too many or too long.
+ * Files of code that were not read: too many, too long, or refused by Git.
  */
 filesUnread: Count,
 /**
@@ -110,7 +110,11 @@ repairs: Array<WikiChange>,
 /**
  * Every other change, up to a limit.
  */
-rest: Array<WikiChange>, restCount: Count, } | { "kind": "map-moved" } | { "kind": "unread", why: WikiUnread, };
+rest: Array<WikiChange>, restCount: Count,
+/**
+ * Lines are older than the history that was cloned, so nothing says who wrote them.
+ */
+isCut: boolean, } | { "kind": "map-moved" } | { "kind": "unread", why: WikiUnread, };
 
 export type WikiPlace = { "kind": "concept", slug: string, } | { "kind": "folder", path: string, };
 
@@ -141,6 +145,10 @@ recent: Array<RecentChange>,
 /**
  * Every folder that holds code itself, where the call named no concept.
  */
-folders: Array<string>, } | { "kind": "map-moved" } | { "kind": "unread", why: WikiUnread, };
+folders: Array<string>,
+/**
+ * The clone holds the newest history alone.
+ */
+isCut: boolean, } | { "kind": "map-moved" } | { "kind": "unread", why: WikiUnread, };
 
 export type WikiUnread = "not-granted" | "no-repository" | "no-commit" | "unreadable";

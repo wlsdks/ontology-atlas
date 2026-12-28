@@ -29,6 +29,14 @@ function placeOf({ tab, part, page, source, view }: LibrarySearch): 'parts' | 'd
   return tab || page || source || view ? 'documents' : null;
 }
 
+interface Arrival {
+  root: string | null;
+  /** What this folder had open last, until the address names a place. */
+  last: Pick<LibrarySearch, 'part' | 'change'> | 'documents' | null;
+  /** The place a bare address opens, once it is known. */
+  opensOn: 'parts' | 'documents' | null;
+}
+
 const NO_FILES: never[] = [];
 
 /** The Wiki: the reasons behind the code of the open folder, and behind them its written pages and its sources. */
@@ -38,9 +46,9 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const [last, keepLast] = useArrivalMemory<Pick<LibrarySearch, 'part' | 'change'> | 'documents' | null>(root && `wiki:last:${root}`, null);
   const asked = placeOf(search);
   // What a bare address opens is settled as the person arrives: Back to one returns to the first screen, not to the part just left.
-  const [arrival, setArrival] = useState({ root, last });
-  if (arrival.root !== root) setArrival({ root, last });
-  else if (asked !== null && arrival.last !== null && arrival.last !== 'documents') setArrival({ root, last: null });
+  const [arrival, setArrival] = useState<Arrival>({ root, last, opensOn: null });
+  if (arrival.root !== root) setArrival({ root, last, opensOn: null });
+  else if (asked !== null && arrival.last !== null && arrival.last !== 'documents') setArrival({ ...arrival, last: null });
   const read = useWikiParts(root !== null && asked !== 'documents');
   const documents = useMemo(() => ({
     pages: (manifest?.docs ?? NO_FILES).filter(isListedWikiPage).map(({ slug, title }) => ({ slug, title })),
@@ -50,18 +58,26 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   // Without Git there is no reason to read and there are files to add; where Git has nothing to tell, a folder's own pages or sources come first.
   const hasNoGit = read.recent?.kind === 'unread' && read.recent.why === 'no-repository';
   const saysNothing = read.recent?.kind === 'unread' || read.hasFailed || read.isBare || read.repository.goneProject !== null;
-  const opensOnDocuments = arrival.last === 'documents' || hasNoGit || (saysNothing && hasDocuments);
-  const place = root === null ? 'documents' : (asked ?? (opensOnDocuments ? 'documents' : 'parts'));
+  const isKnown = manifest !== null && (arrival.last === 'documents' || read.recent !== undefined || read.hasFailed || read.repository.goneProject !== null);
+  const opensOn = arrival.opensOn ?? (arrival.last === 'documents' || hasNoGit || (saysNothing && hasDocuments) ? 'documents' : 'parts');
+  // A commit made meanwhile, or a read that fails later, changes no screen under the person.
+  if (arrival.root === root && root !== null && asked === null && arrival.opensOn === null && isKnown) setArrival({ ...arrival, opensOn });
+  const place = root === null ? 'documents' : (asked ?? opensOn);
   const { part, change } = search;
   const replaceSearch = useReplaceSearch<LibrarySearch>();
   const back = asked === null && place === 'parts' && arrival.last !== 'documents' ? arrival.last : null;
+  const shownRoot = useRef<string | null>(null);
   useEffect(() => {
-    if (asked === 'documents') keepLast('documents');
+    const before = shownRoot.current;
+    if (root !== null) shownRoot.current = root;
+    // A part is of one folder: the address of the folder before says nothing of this one.
+    if (root !== null && before !== null && before !== root && asked === 'parts') void replaceSearch(({ tab: _tab, part: _part, change: _change, ...rest }) => rest);
+    else if (asked === 'documents') keepLast('documents');
     else if (asked === 'parts') keepLast({ part, change });
     // The rail names no place, so the address takes the one that was open.
     else if (back?.part) void replaceSearch((previous) => ({ ...previous, ...back }));
     else if (place === 'parts') keepLast(null);
-  }, [asked, part, change, back, place, keepLast, replaceSearch]);
+  }, [root, asked, part, change, back, place, keepLast, replaceSearch]);
 
   if (place === 'parts') return <WikiParts read={read} search={back ? { ...search, ...back } : search} documents={documents} />;
   return <Documents search={search} canGoBack={root !== null} />;

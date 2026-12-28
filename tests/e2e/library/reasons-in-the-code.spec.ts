@@ -33,8 +33,8 @@ async function openWiki(page: Page, width = 1440) {
   const recent: RecentChange[] = [{ part, change: LAST }];
   await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, vaultPick: DESKTOP_VAULT_ROOT, folders: { [DESKTOP_VAULT_ROOT]: files } });
   await fakeOperations(page, {
-    wiki_recent: () => ({ kind: "read", recent, folders: [] }),
-    wiki_part: () => ({ kind: "read", lines: 940, filesUnread: 0, reasons: REASONS, repairs: REPAIRS, rest: REST, restCount: REST.length }),
+    wiki_recent: () => ({ kind: "read", recent, folders: [], isCut: false }),
+    wiki_part: () => ({ kind: "read", lines: 940, filesUnread: 0, reasons: REASONS, repairs: REPAIRS, rest: REST, restCount: REST.length, isCut: false }),
     wiki_find: ({ words }) => ({ kind: "read", found: words === "coupon" ? [{ part, change: REPAIRS[0]! }] : [] }),
   });
   await openMapOnApp(page, "/en/topology/?guides=off");

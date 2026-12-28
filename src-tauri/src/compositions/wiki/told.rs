@@ -48,7 +48,7 @@ impl Reads {
             None => folders_of(reasons),
         };
         let stands = stands_at(reasons, &parts);
-        let left = left_of(&asked.repository, &asked.at, &asks_of(reasons, &stands))?;
+        let left = left_of(&asked.at, &asks_of(reasons, &stands))?;
         let told = stands.into_iter().zip(&left);
         let told = told.filter(|(_, left)| left.lines > 0);
         let told = told.filter_map(|(stands, left)| {

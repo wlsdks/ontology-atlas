@@ -10,7 +10,8 @@ use std::process::Command;
 
 use hardened_git::{CommitId, RepoPath, Repository};
 use standing_reasons::{
-    Left, LineShape, Part, Purpose, Standing, folders_of_code, left_of, recent_reasons, standing_at,
+    At, Left, LineShape, Part, Purpose, Standing, folders_of_code, left_of, reasons_saying,
+    recent_reasons, standing_at,
 };
 
 fn git(folder: &Path, args: &[&str]) -> String {
@@ -36,11 +37,15 @@ fn commit(folder: &Path, files: &[(&str, &str)], message: &str) -> String {
     git(folder, &["rev-parse", "HEAD"])
 }
 
-fn read(folder: &Path, places: &[&str]) -> Standing {
+fn head(folder: &Path) -> At {
     let at = CommitId::new(&git(folder, &["rev-parse", "HEAD"])).expect("a commit");
+    At::of(Repository::at(folder), at).expect("the repository")
+}
+
+fn read(folder: &Path, places: &[&str]) -> Standing {
     let places: Vec<RepoPath> = places.iter().filter_map(|at| RepoPath::new(at)).collect();
     let part = Part::Below(places);
-    standing_at(&Repository::at(folder), &at, &part).expect("the reasons")
+    standing_at(&head(folder), &part).expect("the reasons")
 }
 
 fn stands(read: &Standing) -> Vec<(&str, u64)> {
@@ -136,6 +141,67 @@ fn a_reason_goes_with_its_last_words_though_a_bracket_stays() {
 }
 
 #[test]
+fn where_a_shallow_clone_cuts_the_history_no_commit_is_given_as_the_reason() {
+    let folder = repository();
+    let at = folder.path();
+    commit(at, &[("src/a.ts", &lines("old", 6))], ONE_DOOR);
+    commit(
+        at,
+        &[("src/b.ts", &lines("cut", 4))],
+        "feat: b\n\nThe second door was asked for by the kitchen every single day.",
+    );
+    let known = commit(at, &[("src/b.ts", &lines("new", 4))], ONE_DOOR);
+    let whole = read(at, &["src"]);
+    assert!(!whole.is_cut);
+
+    let shallow = tempfile::tempdir().expect("a folder");
+    let from = format!("file://{}", at.display());
+    let to = shallow.path().join("clone");
+    let named = to.to_string_lossy().into_owned();
+    git(at, &["clone", "-q", "--depth", "2", &from, &named]);
+    let left = read(&to, &["src"]);
+    assert_eq!(stands(&left), [(known.as_str(), 4)]);
+    assert_eq!((left.lines, left.is_cut), (10, true));
+    let recent = recent_reasons(&head(&to), 9).expect("the reasons");
+    let recent: Vec<&str> = recent.iter().map(|one| one.commit.as_str()).collect();
+    assert_eq!(recent, [known.as_str()]);
+}
+
+#[test]
+fn a_search_finds_words_that_stand_on_two_lines() {
+    let folder = repository();
+    let at = folder.path();
+    let said = "fix: a\n\nThe page was read again at each press, which froze the\nwindow until the read had ended.";
+    commit(at, &[("src/a.ts", &lines("a", 2))], said);
+    let found = |words: &str| {
+        reasons_saying(&head(at), words, 9)
+            .expect("the reasons")
+            .len()
+    };
+    assert_eq!(found("froze the window"), 1);
+    assert_eq!(found("FROZE"), 1);
+    assert_eq!(found("window froze"), 0);
+    assert_eq!(found(" "), 0);
+}
+
+#[test]
+fn what_git_cannot_read_is_a_failure_and_no_empty_answer() {
+    let folder = repository();
+    let at = folder.path();
+    commit(at, &[("src/a.ts", &lines("old", 6))], ONE_DOOR);
+    let old = git(at, &["rev-parse", "HEAD:src/a.ts"]);
+    commit(at, &[("src/a.ts", &lines("new", 6))], ONE_DOOR);
+    let (folder_of_it, name) = old.split_at(2);
+    std::fs::remove_file(at.join(".git/objects").join(folder_of_it).join(name)).expect("it goes");
+    let part = Part::Below(vec![RepoPath::root()]);
+    assert!(standing_at(&head(at), &part).is_err());
+
+    std::fs::create_dir(at.join(".mailmap")).expect("a folder in the place of a file");
+    let commit = CommitId::new(&git(at, &["rev-parse", "HEAD"])).expect("a commit");
+    assert!(At::of(Repository::at(at), commit).is_err());
+}
+
+#[test]
 fn only_written_code_below_the_places_is_read() {
     let folder = repository();
     let at = folder.path();
@@ -154,11 +220,11 @@ fn only_written_code_below_the_places_is_read() {
     assert_eq!((here.files, here.files_unread, here.lines), (1, 0, 3));
     assert_eq!(here.changes[0].left.files[0].path, "src/a b\u{e9}.ts");
     assert_eq!(read(at, &["."]).lines, 40);
-    let head = CommitId::new(&git(at, &["rev-parse", "HEAD"])).expect("a commit");
-    let folders = folders_of_code(&Repository::at(at), &head).expect("the folders");
+    let head = head(at);
+    let folders = folders_of_code(&head).expect("the folders");
     assert_eq!(folders, ["other", "other/below", "src"]);
     let other = Part::Folder(RepoPath::new("other").expect("a folder"));
-    let itself = standing_at(&Repository::at(at), &head, &other).expect("the reasons");
+    let itself = standing_at(&head, &other).expect("the reasons");
     assert_eq!(itself.lines, 30);
     assert_eq!(read(at, &[]), Standing::default());
     assert_eq!(read(at, &["gone"]).changes, []);
@@ -190,16 +256,15 @@ fn a_recent_reason_tells_what_is_left_of_it() {
         "fix: a\n\nThe door stayed open after the last guest had gone home.",
     );
 
-    let repository = Repository::at(at);
-    let head = CommitId::new(&new).expect("a commit");
-    let recent = recent_reasons(&repository, &head, 9).expect("the reasons");
+    let head = head(at);
+    let recent = recent_reasons(&head, 9).expect("the reasons");
     let named: Vec<&str> = recent.iter().map(|one| one.commit.as_str()).collect();
     assert_eq!(named, [new.as_str(), old.as_str()]);
     let asked: Vec<_> = recent
         .into_iter()
         .map(|one| (one.commit, one.files))
         .collect();
-    let left = left_of(&repository, &head, &asked).expect("what is left");
+    let left = left_of(&head, &asked).expect("what is left");
     let counted: Vec<(u64, usize)> = left
         .iter()
         .map(|one| (one.lines, one.shapes.len()))
@@ -209,8 +274,5 @@ fn a_recent_reason_tells_what_is_left_of_it() {
         asked[1].0.clone(),
         vec![RepoPath::new("src/b.ts").expect("a path")],
     )];
-    assert_eq!(
-        left_of(&repository, &head, &gone).expect("nothing"),
-        [Left::default()]
-    );
+    assert_eq!(left_of(&head, &gone).expect("nothing"), [Left::default()]);
 }

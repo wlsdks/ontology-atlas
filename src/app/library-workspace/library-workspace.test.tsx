@@ -29,14 +29,14 @@ const recentOf = (path: string, one: WikiChange): RecentChange => ({ part: { kin
 const FOLDERS = ['src/pay', 'src/door'];
 const PART: WikiPartOutput = {
   kind: 'read', lines: 60, filesUnread: 0,
-  reasons: [change('a', 'Count the till')], repairs: [change('b', 'Take a coin')], rest: [change('c', 'Tidy', { lead: '', paragraphs: [] })], restCount: 1,
+  reasons: [change('a', 'Count the till')], repairs: [change('b', 'Take a coin')], rest: [change('c', 'Tidy', { lead: '', paragraphs: [] })], restCount: 1, isCut: false,
 };
 
 function git(recent: () => WikiRecentOutput, part: () => WikiPartOutput = () => PART) {
   const wiki_find = (): WikiFindOutput => ({ kind: 'read', found: [recentOf('src/door', change('e', 'Oil the hinge'))] });
   invoke.now = invokeOf({ wiki_recent: () => recent(), wiki_part: () => part(), wiki_find });
 }
-const TWO: WikiRecentOutput = { kind: 'read', recent: [recentOf('src/pay', change('a', 'Count the till')), recentOf('src/door', change('d', 'Hang a door'))], folders: FOLDERS };
+const TWO: WikiRecentOutput = { kind: 'read', recent: [recentOf('src/pay', change('a', 'Count the till')), recentOf('src/door', change('d', 'Hang a door'))], folders: FOLDERS, isCut: false };
 
 const page = { slug: 'wiki/pay', path: 'wiki/pay.md', title: 'Paying', tags: [], frontmatter: {} };
 const folder = (docs: object[] = []): FixedVault => ({ status: 'loaded', partialTotal: 0, handle: { name: 'shop', rootPath: '/shop' } as unknown as FileSystemDirectoryHandle, manifest: { docs, sources: [] } as unknown as FixedVault['manifest'] });
@@ -136,6 +136,36 @@ describe('the Wiki that work writes', () => {
     await screen.findByTestId('wiki-recent');
     unmount();
     await show();
+    await screen.findByTestId('wiki-recent');
+  });
+
+  it('says what is missing where there are no lines, unread files or a cut history', async () => {
+    const none = { ...PART, reasons: [], repairs: [], rest: [], restCount: 0 };
+    let part: WikiPartOutput = { ...none, lines: 0 };
+    git(() => TWO, () => part);
+    const say = async () => {
+      clearArrivalMemory();
+      const { unmount } = await show('/en/library/?part=src%2Fpay');
+      const said = await waitFor(() => screen.queryByTestId('wiki-part-gone') ?? screen.getByTestId('wiki-history-cut'));
+      const text = said.textContent;
+      unmount();
+      return text;
+    };
+    expect(await say()).toContain('holds no code of this part');
+    part = { ...none, lines: 0, filesUnread: 2 };
+    expect(await say()).toContain('2 files could not be read');
+    part = { ...none, isCut: true };
+    expect(await say()).toContain('git fetch --unshallow');
+  });
+
+  it('opens another folder on its own first screen, not on the part of the one before', async () => {
+    git(() => TWO);
+    const at = folder();
+    const { router, rerender } = await show('/en/library/?part=src%2Fpay', at);
+    await screen.findByTestId('wiki-part');
+    at.handle = { name: 'cafe', rootPath: '/cafe' } as unknown as FileSystemDirectoryHandle;
+    await rerender();
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
     await screen.findByTestId('wiki-recent');
   });
 

@@ -15,7 +15,7 @@ relation_notes: { capabilities/ontology-map: Which part a file belongs to comes 
 
 Shows, for each part of the code, the reasons its commits gave, for as long as the lines they wrote stand. Nobody writes these pages.
 
-Git names the commit behind every line at HEAD (`src-tauri/crates/standing-reasons/src/standing.rs:L87-L99`); a commit whose body holds no words gives no reason (`src-tauri/crates/standing-reasons/src/said.rs:L48-L50`).
+Git names the commit behind every line at HEAD; one where a shallow clone cuts the history is the reason of none (`src-tauri/crates/standing-reasons/src/standing.rs:L92-L108`). A commit whose body holds no words gives no reason (`src-tauri/crates/standing-reasons/src/said.rs:L48-L50`).
 
 ## Includes
 - The newest reasons by day, each part once.
@@ -27,4 +27,4 @@ Git names the commit behind every line at HEAD (`src-tauri/crates/standing-reaso
 - Changing or committing code: `capabilities/repository-source-control`.
 
 ## Uncertainty
-- Read and used on macOS alone.
+- Read and used on macOS alone, and in no repository with a very long history.

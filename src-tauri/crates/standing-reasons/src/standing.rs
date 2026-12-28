@@ -2,21 +2,23 @@
 
 use std::cmp::Reverse;
 use std::collections::HashMap;
+use std::sync::{Mutex, PoisonError};
 
 use hardened_git::{
-    BlobAt, CommitId, FileAt, GitReadError, RepoPath, Repository, StandingLines, WrittenCommit,
+    BlobAt, CommitId, FileAt, GitReadError, GitRunError, RepoPath, StandingLines, WrittenCommit,
     ending_by, last_moment,
 };
 use rayon::prelude::*;
 use repository_survey::names_written_code;
 
+use crate::at::At;
 use crate::said::Said;
 use crate::shape::{LineShape, shapes_of};
 
 /// Files of one part that are read, the largest first.
 pub const MOST_FILES: usize = 200;
 /// A longer file is made by a program or is data.
-const LONGEST_FILE: u64 = 1024 * 1024;
+pub(crate) const LONGEST_FILE: u64 = 1024 * 1024;
 /// Commits of one part whose messages are read, those with the most lines first.
 const MOST_COMMITS: usize = 400;
 
@@ -30,7 +32,8 @@ pub enum Part {
 }
 
 impl Part {
-    fn files(&self, repository: &Repository, at: &CommitId) -> Result<Vec<FileAt>, GitReadError> {
+    fn files(&self, at: &At) -> Result<Vec<FileAt>, GitReadError> {
+        let (repository, at) = (&at.repository, &at.commit);
         match self {
             Self::Below(places) if places.is_empty() => Ok(Vec::new()),
             Self::Below(places) => repository.files_at(at, places),
@@ -54,6 +57,8 @@ pub struct Standing {
     pub lines: u64,
     /// Every commit that wrote one of them, up to a limit; the one with the most lines first.
     pub changes: Vec<Change>,
+    /// Lines are older than the history that was cloned, so nothing says who wrote them.
+    pub is_cut: bool,
 }
 
 /// A commit whose lines still stand, and what it said.
@@ -84,15 +89,11 @@ pub struct LinesIn {
 
 /// The commits behind the code of `part` as it was at `at`. Each run of Git ends by the moment its caller
 /// set ([`ending_by`]). O(files × their history), and one read of the messages.
-pub fn standing_at(
-    repository: &Repository,
-    at: &CommitId,
-    part: &Part,
-) -> Result<Standing, GitReadError> {
-    let mut files = part.files(repository, at)?;
+pub fn standing_at(at: &At, part: &Part) -> Result<Standing, GitReadError> {
+    let mut files = part.files(at)?;
     files.retain(|file| names_written_code(&file.path));
     let all = files.len();
-    let read = ReadFiles::of(repository, at, chosen(files))?;
+    let read = ReadFiles::of(at, chosen(files))?;
     let mut runs_by: HashMap<CommitId, Vec<Run>> = HashMap::new();
     for (commit, run) in read.runs() {
         runs_by.entry(commit.clone()).or_default().push(run);
@@ -103,9 +104,12 @@ pub fn standing_at(
         .collect();
     commits.sort_by_cached_key(|(commit, lines)| (Reverse(*lines), commit.as_str().to_string()));
     let lines = commits.iter().map(|(_, lines)| lines).sum();
+    let known = commits.len();
+    commits.retain(|(commit, _)| !at.is_cut(commit));
+    let is_cut = commits.len() < known;
     commits.truncate(MOST_COMMITS);
     let named: Vec<CommitId> = commits.into_iter().map(|(commit, _)| commit).collect();
-    let written = repository.written_commits(&named)?;
+    let written = at.repository.written_commits(&named)?;
     let changes = written.into_iter().filter_map(|commit| {
         let left = read.left(runs_by.remove(&commit.commit)?);
         (left.lines > 0).then(|| Change::of(commit, left))
@@ -115,15 +119,13 @@ pub fn standing_at(
         files_unread: all - read.files.len(),
         lines,
         changes: changes.collect(),
+        is_cut,
     })
 }
 
 /// Every folder that holds a file of code itself, by name.
-pub fn folders_of_code(
-    repository: &Repository,
-    at: &CommitId,
-) -> Result<Vec<String>, GitReadError> {
-    let files = repository.files_at(at, &[RepoPath::root()])?;
+pub fn folders_of_code(at: &At) -> Result<Vec<String>, GitReadError> {
+    let files = at.repository.files_at(&at.commit, &[RepoPath::root()])?;
     let code = files.iter().filter(|file| names_written_code(&file.path));
     let mut folders: Vec<String> = code.map(|file| folder_of(&file.path).to_string()).collect();
     folders.sort_unstable();
@@ -189,25 +191,31 @@ pub(crate) struct ReadFiles {
 }
 
 impl ReadFiles {
-    /// Of each file that Git answers for: one that is gone at `at` is left out, and a run that was ended for its
-    /// time ends the whole read.
-    pub(crate) fn of(
-        repository: &Repository,
-        at: &CommitId,
-        files: Vec<RepoPath>,
-    ) -> Result<Self, GitReadError> {
+    /// Of each file that Git answers for, all of which stand at `at`. It fails where Git refuses every one, as in
+    /// a clone that holds no older contents, and where a run was ended for its time.
+    pub(crate) fn of(at: &At, files: Vec<RepoPath>) -> Result<Self, GitReadError> {
+        let (repository, at) = (&at.repository, &at.commit);
         let until = last_moment();
+        let refused: Mutex<Option<GitReadError>> = Mutex::new(None);
         let read: Vec<Option<(RepoPath, Vec<StandingLines>)>> = files
             .into_par_iter()
             .map(|file| {
                 ending_by(until, || match repository.standing_lines(at, &file) {
                     Ok(runs) => Ok(Some((file, runs))),
-                    Err(GitReadError::Failed { .. }) => Ok(None),
+                    Err(GitReadError::Run(GitRunError::OutputTooLarge)) => Ok(None),
+                    Err(error @ GitReadError::Failed { .. }) => {
+                        *refused.lock().unwrap_or_else(PoisonError::into_inner) = Some(error);
+                        Ok(None)
+                    }
                     Err(ended) => Err(ended),
                 })
             })
             .collect::<Result<_, _>>()?;
         let files: Vec<(RepoPath, Vec<StandingLines>)> = read.into_iter().flatten().collect();
+        let refused = refused.into_inner().unwrap_or_else(PoisonError::into_inner);
+        if let Some(error) = refused.filter(|_| files.is_empty()) {
+            return Err(error);
+        }
         let named: Vec<BlobAt> = files
             .iter()
             .map(|(path, _)| BlobAt {

@@ -65,7 +65,7 @@ export function WikiParts({ read, search, documents }: { read: WikiPartsRead; se
               {opened !== null && repository.root !== null ? (
                 part ? <OpenedPart key={part.key} part={part} root={repository.root} map={map} attempt={repository.attempt} change={search.change} scrollKey={scrollKey ?? ''} words={words} />
                 : recent === undefined ? <Reading /> : <Unknown />
-              ) : recent?.kind === 'read' ? <RecentPage recent={changes} parts={byKey} nowMs={nowMs} words={words} /> : <Reading />}
+              ) : recent?.kind === 'read' ? <RecentPage recent={changes} isCut={recent.isCut} parts={byKey} nowMs={nowMs} words={words} /> : <Reading />}
             </div>
           )}
         </div>

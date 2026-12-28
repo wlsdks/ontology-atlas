@@ -8,6 +8,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { lineForms, strokesPath } from '../model/code-strokes';
 import { keyOfPlace, type WikiPart } from '../model/parts';
 import { recentDays, type RecentDay } from '../model/recent-days';
+import { HistoryIsCut } from './HistoryIsCut';
 import { Words } from './Words';
 import { wrapOf, type WikiWords } from './use-wiki-words';
 
@@ -16,14 +17,14 @@ const NEWEST_DAY_ROWS = 4;
 const DAY_ROWS = 3;
 
 /** The first screen: the newest changes that said why, each with the code it wrote. */
-export function RecentPage({ recent, parts, nowMs, words }: { recent: readonly RecentChange[]; parts: ReadonlyMap<string, WikiPart>; nowMs: number; words: WikiWords }) {
+export function RecentPage({ recent, isCut, parts, nowMs, words }: { recent: readonly RecentChange[]; isCut: boolean; parts: ReadonlyMap<string, WikiPart>; nowMs: number; words: WikiWords }) {
   const t = useTranslations('wikiParts.first');
   const days = useMemo(() => recentDays(recent, nowMs), [recent, nowMs]);
   return (
     <article data-testid="wiki-recent">
       <h1 className="text-balance text-display leading-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('title')}</h1>
       <p className="mt-1.5 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{t('lede')}</p>
-      {days.length === 0 ? <p data-testid="wiki-recent-quiet" className="mt-7 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-tertiary)]">{t('quiet')}</p> : null}
+      {days.length === 0 && isCut ? <HistoryIsCut className="mt-7 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-tertiary)]" /> : days.length === 0 ? <p data-testid="wiki-recent-quiet" className="mt-7 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-tertiary)]">{t('quiet')}</p> : null}
       {days.map((day, at) => (
         <Day key={day.ago} day={day} isNewest={at === 0} parts={parts} words={words} />
       ))}

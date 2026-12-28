@@ -39,6 +39,8 @@ pub(crate) enum WikiRecentOutput {
         recent: Vec<RecentChange>,
         /// Every folder that holds code itself, where the call named no concept.
         folders: Vec<String>,
+        /// The clone holds the newest history alone.
+        is_cut: bool,
     },
     /// The folder is held at another revision by now, so the page asks again.
     MapMoved,
@@ -79,8 +81,7 @@ impl Fetches<WikiRecent> for Reads {
         let map = input.map.as_ref().filter(|_| !concepts.is_empty());
         let read = self.with_repository(input.repository_path.as_str(), budget, |asked| {
             let same = RecentAsked {
-                top: asked.top.clone(),
-                at: asked.at.clone(),
+                held: asked.held(),
                 map: map.map(|map| [map.open_id, map.revision, map.look]),
                 concepts: concepts.clone(),
                 minutes_east: input.minutes_east,
@@ -101,14 +102,14 @@ impl Reads {
         concepts: &[String],
         minutes_east: i32,
     ) -> Result<WikiRecentOutput, GitReadError> {
-        let mut reasons = recent_reasons(&asked.repository, &asked.at, COMMITS)?;
+        let mut reasons = recent_reasons(&asked.at, COMMITS)?;
         reasons.truncate(REASONS);
         let Some(told) = self.told_at_parts(asked, map, concepts, &reasons)? else {
             return Ok(WikiRecentOutput::MapMoved);
         };
         let folders = match map {
             Some(_) => Vec::new(),
-            None => folders_of_code(&asked.repository, &asked.at)?,
+            None => folders_of_code(&asked.at)?,
         };
         let day_at = |reason: usize| {
             let committed_at = &reasons.get(reason)?.committed_at;
@@ -117,6 +118,7 @@ impl Reads {
         Ok(WikiRecentOutput::Read {
             recent: once_for_each_part(told, day_at),
             folders,
+            is_cut: !asked.at.cut().is_empty(),
         })
     }
 }

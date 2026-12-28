@@ -55,8 +55,14 @@ commit's title and reason. A reason is found only while its code stands. At most
   so and shows the titles.
 - No commit yet, no Git, a folder Atlas may not read, or Git that fails: one
   sentence each, with the way out where there is one.
-- A file over 1 MB, and the files past the first 200 of a part, are not read;
-  the page says how many were left out.
+- A file over 1 MB, the files past the first 200 of a part, and one Git cannot
+  read are left out; the page says how many.
+- A shallow clone (`git clone --depth`) names its oldest commit for every older
+  line. Atlas gives that commit as the reason of none, and says how to fetch the
+  rest.
+- A line of brackets alone keeps no reason.
+- Search finds a commit by the names its files had then: a reason from before a
+  file moved stands on the page of its part, and search does not find it.
 
 Nothing is stored. The answer is worked out from Git and kept in memory while no
 commit is made, so a new commit shows by itself within seconds. Nothing leaves

@@ -1,11 +1,12 @@
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use atlas_contract::{Budget, Late};
 
-use hardened_git::{CommitId, GitReadError, RepoPath, Repository, ending_by};
-use standing_reasons::{Part, Standing, standing_at};
+use hardened_git::{CommitId, GitReadError, RepoPath, ending_by};
+use standing_reasons::{At, Part, Standing, standing_at};
 
 use super::operations::WikiRecentOutput;
 use super::row::WikiUnread;
@@ -39,8 +40,7 @@ struct Kept {
 /// All that the answer of the first screen follows from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct RecentAsked {
-    pub(super) top: PathBuf,
-    pub(super) at: CommitId,
+    pub(super) held: Held,
     /// The folder the window holds, by its three numbers.
     pub(super) map: Option<[u32; 3]>,
     pub(super) concepts: Vec<String>,
@@ -49,19 +49,33 @@ pub(super) struct RecentAsked {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct PartAsked {
-    top: PathBuf,
-    at: CommitId,
+    held: Held,
     part: Part,
+}
+
+/// The history an answer was read from: the rest of a shallow clone may be fetched while `HEAD` stays.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Held {
+    top: PathBuf,
+    commit: CommitId,
+    cut: HashSet<CommitId>,
 }
 
 /// The repository a call is about, as it stood when the call came.
 pub(super) struct Asked {
     pub(super) top: PathBuf,
-    pub(super) repository: Repository,
-    pub(super) at: CommitId,
+    pub(super) at: At,
 }
 
 impl Asked {
+    pub(super) fn held(&self) -> Held {
+        Held {
+            top: self.top.clone(),
+            commit: self.at.commit().clone(),
+            cut: self.at.cut().clone(),
+        }
+    }
+
     /// A path of the whole computer as this repository names it.
     pub(super) fn place_of(&self, whole: &Path) -> Option<RepoPath> {
         let below = whole.strip_prefix(&self.top).ok()?;
@@ -116,11 +130,11 @@ impl Reads {
             return Err(WikiUnread::NotGranted);
         }
         let repository = hardened_repository(&top);
-        let at = repository.head().map_err(unread)?;
+        let commit = repository.head().map_err(unread)?;
+        let commit = commit.ok_or(WikiUnread::NoCommit)?;
         Ok(Asked {
-            at: at.ok_or(WikiUnread::NoCommit)?,
             top,
-            repository,
+            at: At::of(repository, commit).map_err(unread)?,
         })
     }
 
@@ -131,18 +145,17 @@ impl Reads {
         part: Part,
     ) -> Result<Arc<Standing>, GitReadError> {
         let part = PartAsked {
-            top: asked.top.clone(),
-            at: asked.at.clone(),
+            held: asked.held(),
             part,
         };
         let held = || self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some((_, known)) = held().parts.iter().find(|(one, _)| *one == part) {
             return Ok(Arc::clone(known));
         }
-        let standing = Arc::new(standing_at(&asked.repository, &asked.at, &part.part)?);
+        let standing = Arc::new(standing_at(&asked.at, &part.part)?);
         let mut kept = held();
         kept.parts
-            .retain(|(one, _)| one.top != part.top || one.at == part.at);
+            .retain(|(one, _)| one.held.top != part.held.top || one.held == part.held);
         if kept.parts.len() >= MOST_KEPT {
             kept.parts.remove(0);
         }

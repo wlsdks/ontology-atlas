@@ -68,7 +68,7 @@ impl Fetches<WikiFind> for Reads {
         let concepts: Vec<String> = concepts.map(|slug| slug.as_str().to_string()).collect();
         let map = input.map.as_ref().filter(|_| !concepts.is_empty());
         let read = self.with_repository(input.repository_path.as_str(), budget, |asked| {
-            let mut reasons = reasons_saying(&asked.repository, &asked.at, words, COMMITS)?;
+            let mut reasons = reasons_saying(&asked.at, words, COMMITS)?;
             reasons.truncate(REASONS);
             let told = self.told_at_parts(asked, map, &concepts, &reasons)?;
             Ok(match told {

@@ -41,7 +41,7 @@ pub(crate) enum WikiPartOutput {
     Read {
         /// Lines of code that were read; none where the part has no code in this repository.
         lines: Count,
-        /// Files of code that were not read, as too many or too long.
+        /// Files of code that were not read: too many, too long, or refused by Git.
         files_unread: Count,
         /// Why it is this way: the change with the most lines first. Without a reason in words anywhere, the
         /// changes with a title alone.
@@ -51,6 +51,8 @@ pub(crate) enum WikiPartOutput {
         /// Every other change, up to a limit.
         rest: Vec<WikiChange>,
         rest_count: Count,
+        /// Lines are older than the history that was cloned, so nothing says who wrote them.
+        is_cut: bool,
     },
     /// The folder is held at another revision by now, so the page asks again.
     MapMoved,
@@ -138,5 +140,6 @@ fn told(standing: &Standing) -> WikiPartOutput {
         repairs,
         rest,
         rest_count: count(standing.changes.len() - shown),
+        is_cut: standing.is_cut,
     }
 }

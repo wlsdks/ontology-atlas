@@ -2,7 +2,7 @@
 
 use crate::commit_message::MessageBody;
 use crate::repo_path::RepoPath;
-use crate::repository::{CommitId, GitReadError, Repository};
+use crate::repository::{CommitId, GitReadError, MAX_BATCH_OUTPUT, READ_TIMEOUT, Repository};
 
 /// A file of a commit's tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,7 +37,26 @@ const RECORD_START: char = '\u{1e}';
 const FIELD: char = '\u{1f}';
 const COMMIT_FORMAT: &str = "--format=%x1e%H%x1f%cI%x1f%an%x1f%s%x1f%b";
 
+/// Git reads the names file of the working tree whole before it tells who wrote a line.
+const LONGEST_NAMES: u64 = 1024 * 1024;
+
 impl Repository {
+    /// Fails where [`Self::standing_lines`] would not end or fill the memory: `.mailmap` is a pipe, or endless. A
+    /// link in its place is not followed by Git.
+    pub fn can_tell_writers(&self) -> Result<(), GitReadError> {
+        let is_endless =
+            std::fs::symlink_metadata(self.folder().join(".mailmap")).is_ok_and(|names| {
+                !names.is_symlink() && (!names.is_file() || names.len() > LONGEST_NAMES)
+            });
+        if !is_endless {
+            return Ok(());
+        }
+        Err(GitReadError::Failed {
+            subcommand: "blame".to_string(),
+            message: "the .mailmap here is no file that Git could end reading".to_string(),
+        })
+    }
+
     /// The files below `places` in the tree of `at`; links and nested repositories are left out.
     pub fn files_at(
         &self,
@@ -57,7 +76,9 @@ impl Repository {
         if !places.contains(&RepoPath::root()) {
             args.extend(places.iter().map(RepoPath::as_str));
         }
-        Ok(parse_tree(&self.succeeded_read(&args)?.stdout_text()))
+        let args: Vec<String> = args.into_iter().map(str::to_string).collect();
+        let told = self.succeeded_within(&args, MAX_BATCH_OUTPUT, READ_TIMEOUT)?;
+        Ok(parse_tree(&told.stdout_text()))
     }
 
     /// Who wrote each line of `path` as it stands at `at`, a change of blanks alone not counted: every
@@ -111,17 +132,21 @@ impl Repository {
         self.commits_before(from, limit, &[])
     }
 
-    /// The same of those whose message has `words` in it, in small or capital letters.
+    /// The same of those whose message has every one of `words` in it, in small or capital letters. Git looks
+    /// through a message line by line, so words that follow each other may stand on two lines.
     pub fn newest_commits_saying(
         &self,
         from: &CommitId,
-        words: &str,
+        words: &[&str],
         limit: usize,
     ) -> Result<Vec<WrittenCommit>, GitReadError> {
-        // Git reads each line of a pattern as a pattern of its own, and an empty one finds everything.
-        let words = words.replace(char::is_control, " ");
-        let words = format!("--grep={}", words.trim());
-        let looked_for = ["--regexp-ignore-case", "--fixed-strings", words.as_str()];
+        // Git reads each line of a pattern as a pattern of its own.
+        let patterns: Vec<String> = words
+            .iter()
+            .map(|word| format!("--grep={}", word.replace(char::is_control, " ")))
+            .collect();
+        let mut looked_for = vec!["--regexp-ignore-case", "--fixed-strings", "--all-match"];
+        looked_for.extend(patterns.iter().map(String::as_str));
         self.commits_before(from, limit, &looked_for)
     }
 

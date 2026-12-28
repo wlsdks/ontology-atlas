@@ -83,3 +83,8 @@ Not in it: a model, a summary, a new file, a new tool for agents, text from pull
   - A folder without Git opens on its pages and sources, where there are files to add.
   - Moru stands on the first screen and on a part, as on every page without a talk of its own.
   - A change pressed on the first screen is brought into sight in its part, also when it tells no reason.
+  - After one review of the code and one of the screen: a shallow clone's oldest commit is no reason, a line
+    of brackets keeps none, the listing of a large repository is read whole, and Git that refuses every file
+    is a failure instead of an empty page. One large change takes at most one and a half times its row.
+  - Not done: search does not follow a file that moved, and a part that Git cannot read in 60 seconds starts
+    anew at the next look. No repository with a very long history was tried.

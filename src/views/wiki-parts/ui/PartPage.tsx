@@ -13,6 +13,7 @@ import type { WikiPart } from '../model/parts';
 import type { WikiPartRead } from '../model/use-wiki';
 import { ChangeRow } from './ChangeRow';
 import { CodeBesideWords, type CodePiece } from './CodeBesideWords';
+import { HistoryIsCut } from './HistoryIsCut';
 import { wrapOf, type WikiWords } from './use-wiki-words';
 
 const HEADING = 'text-title leading-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
@@ -34,7 +35,9 @@ export function PartPage({ part, read, hasFailed, openedAt, isReturn, words }: {
       ) : read === undefined ? (
         <p role="status" className={cn('route-loading-in mt-7', QUIET)}>{t('reading')}</p>
       ) : read.lines === 0 ? (
-        <p data-testid="wiki-part-gone" className="mt-7 text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{t('gone')}</p>
+        <p data-testid="wiki-part-gone" className="mt-7 text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{read.filesUnread > 0 ? t('unread', { count: read.filesUnread }) : t('gone')}</p>
+      ) : read.isCut && read.reasons.length + read.repairs.length + read.rest.length === 0 ? (
+        <HistoryIsCut className="mt-7 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]" />
       ) : (
         <Reasons read={read} openedAt={openedAt} isReturn={isReturn} words={words} />
       )}
@@ -150,6 +153,7 @@ function Reasons({ read, openedAt, isReturn, words }: { read: Read; openedAt: st
           ) : null}
         </div>
       </CodeBesideWords>
+      {read.isCut ? <HistoryIsCut className={cn('mt-4 max-w-160 text-pretty', QUIET)} /> : null}
       {read.filesUnread > 0 ? <p data-testid="wiki-files-unread" className={cn('mt-4', QUIET)}>{t('unread', { count: read.filesUnread })}</p> : null}
     </>
   );
