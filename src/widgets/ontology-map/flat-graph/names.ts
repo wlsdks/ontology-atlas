@@ -43,15 +43,15 @@ export function nameBlockDraws(names: readonly PlacedName[], from: number, to: n
 /** The steps admitted at one element-name visibility. */
 interface NameSteps {
   rest: Map<number, NameAdmission>;
-  /** Per attention (what is lit, the agent's focus, the open star), its admitted steps. */
-  focus: Map<string, Map<number, LitStep>>;
+  /** Per attention (what is lit, the agent's focus, the open star), its admitted steps, each with its last `ANSWERS_PER_STEP` answers, the latest first. */
+  focus: Map<string, Map<number, LitAnswer[]>>;
 }
-/** A step admitted under attention, and the sides its names were asked to keep, null where none was shown before it. */
-interface LitStep { made: NameAdmission; from: ReadonlyMap<string, number> | null }
+/** A step's answer under attention, and the sides its names were asked to keep, null where none was shown before it. */
+interface LitAnswer { made: NameAdmission; from: ReadonlyMap<string, number> | null }
 /**
  * Admissions for one layout, held per element-name visibility, which flips with the live scale; one
  * shared cache would drop at every crossing. Only the threshold's step is held twice; `focus` keeps at
- * most `FOCUS_CACHE_MAX` per visibility.
+ * most `FOCUS_CACHE_MAX` steps per visibility, each with at most `ANSWERS_PER_STEP` answers.
  */
 interface NameCache {
   font: string;
@@ -65,6 +65,13 @@ interface NameCache {
   shown: Map<string, NameAdmission>;
 }
 export const FOCUS_CACHE_MAX = 32;
+/**
+ * A step met zooming in and met zooming out follows names that may stand on other sides, so it has an
+ * answer for each way: with one kept, the two overwrite each other and every trip is placed again.
+ * With two, every concept of the frozen vault, and of a vault of 600, places nothing new from the
+ * fourth trip on.
+ */
+const ANSWERS_PER_STEP = 2;
 /** The attention drawn and the one it follows, which a frame draws fading. */
 const SHOWN_KEPT = 2;
 const caches = new WeakMap<FlatGraphLayout, NameCache>();
@@ -135,26 +142,36 @@ function sameSides(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number
   return true;
 }
 
+/**
+ * The answer held for a step whose names stand where those now shown do, else the one made from these
+ * same sides, which had to move some: any other would swing a name to where another zoom had left it.
+ * Null when the step has to be made again. O(answers × sides).
+ */
+function answerFor(answers: readonly LitAnswer[], shown: NameAdmission | null): NameAdmission | null {
+  if (shown === null) return answers[0]?.made ?? null;
+  for (const { made } of answers) if (made === shown) return made;
+  for (const { made } of answers) if (sameSides(made.sides, shown.sides)) return made;
+  for (const { made, from } of answers) if (from !== null && sameSides(from, shown.sides)) return made;
+  return null;
+}
+
 /** The step held under `attention`, or `make`'s; at most `FOCUS_CACHE_MAX` steps are kept. */
 function admittedUnder(focus: NameSteps["focus"], attention: string, step: number, shown: NameAdmission | null, make: () => NameAdmission): NameAdmission {
   let steps = focus.get(attention);
-  const hit = steps?.get(step);
-  // A step met before is answered again where the names now shown stand where it put them, or where it
-  // was made from these same sides and so had to move some: else it is made again, so a name never
-  // swings to where another zoom had left it. Zooming back and forth settles after one such pass.
-  if (hit && (shown === null || shown === hit.made || sameSides(hit.made.sides, shown.sides) || (hit.from !== null && sameSides(hit.from, shown.sides)))) return hit.made;
+  let answers = steps?.get(step);
+  const held = answers && answerFor(answers, shown);
+  if (held) return held;
   let admitted = 0;
   for (const kept of focus.values()) admitted += kept.size;
-  if (!hit && admitted >= FOCUS_CACHE_MAX) {
+  if (!answers && admitted >= FOCUS_CACHE_MAX) {
     focus.clear();
     steps = undefined;
   }
-  if (!steps) {
-    steps = new Map();
-    focus.set(attention, steps);
-  }
+  if (!steps) focus.set(attention, (steps = new Map()));
+  if (!answers) steps.set(step, (answers = []));
   const made = make();
-  steps.set(step, { made, from: shown?.sides ?? null });
+  answers.unshift({ made, from: shown?.sides ?? null });
+  if (answers.length > ANSWERS_PER_STEP) answers.pop();
   return made;
 }
 

@@ -130,21 +130,34 @@ describe.each([
     expect(shared).toBeGreaterThan(10);
     expect(swung).toEqual([]);
   });
+});
 
-  it("settles after the first zoom in and back: each later one is answered from what is held", () => {
-    const attention = attentionOf();
+/** Which of `trips` zooms from the overview to 8 times it and back place a name again, for each concept on a layout of its own. */
+function placedAgain(trips: number, ids: readonly string[], attentionOf: (id: string) => Attention): number[] {
+  const scales = sweep(1, 8, 1);
+  const made = Array.from({ length: trips }, () => 0);
+  for (const id of ids) {
+    const attention = attentionOf(id);
     const on = { ...layout };
-    const trip = CROSSING.length / TRIPS;
     const met = new Set<NameAdmission>();
-    const made = Array.from({ length: TRIPS }, () => 0);
-    for (const [i, scale] of CROSSING.entries()) {
-      const now = namesAt(on, scale, attention);
-      if (!met.has(now)) made[Math.floor(i / trip)]! += 1;
-      met.add(now);
+    for (let trip = 0; trip < trips; trip += 1) {
+      const held = met.size;
+      for (const scale of scales) met.add(namesAt(on, scale, attention));
+      if (met.size > held) made[trip]! += 1;
     }
-    console.log(`[name cache] admissions made on each zoom in and back: ${made.join(", ")}`);
-    expect(made.slice(2)).toEqual([0, 0]);
-  });
+  }
+  return made;
+}
+
+it.each([
+  ["domain's star open", () => model.domains.map((d) => d.id), openStar],
+  ["capability selected", () => [...model.capabilityById.keys()], selected],
+] as const)("settles by the fourth zoom in and back with any %s: each later one is answered from what is held", (_, idsOf, attentionOf) => {
+  const ids = idsOf();
+  expect(ids.length).toBeGreaterThan(3);
+  const made = placedAgain(6, ids, attentionOf);
+  expect(made[0]).toBe(ids.length);
+  expect(made.slice(3)).toEqual([0, 0, 0]);
 });
 
 describe("a path the person asked for", () => {
