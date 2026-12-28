@@ -14,7 +14,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { withoutRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { useTabKeptOnMenuPress } from '@/shared/ui/routing/use-tab-kept-on-menu-press';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
-import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
+import { queueAgentChatIntent, requestAgentChat } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { controlClass } from '@/shared/ui/control-class';
 import { cn } from '@/shared/lib/cn';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -46,8 +46,10 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
   const t = useTranslations('agents');
   const tBriefing = useTranslations('gitBriefing');
   const navigate = useNavigate({ from: '/$locale' });
-  const openChatOnMap = useCallback(
+  const openChat = useCallback(
     (runtimeId: string) => {
+      // Beside this page where its panel can stand; else on the map.
+      if (requestAgentChat(runtimeId)) return;
       queueAgentChatIntent(runtimeId);
       void navigate(DESTINATION_ADDRESS.map);
     },
@@ -163,7 +165,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
           </section>
         </>
       ) : (
-        <AgentTabs listSeat={listSeat} tab={tab} back={back} search={current} runtimes={runtimes} query={query} onOpenChat={openChatOnMap} />
+        <AgentTabs listSeat={listSeat} tab={tab} back={back} search={current} runtimes={runtimes} query={query} onOpenChat={openChat} />
       )}
     </div>
   );

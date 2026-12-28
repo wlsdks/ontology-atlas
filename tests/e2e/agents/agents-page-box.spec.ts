@@ -134,3 +134,14 @@ for (const locale of ["en", "ko"]) {
     });
   }
 }
+
+test("a chat opens beside the page, ready to write in", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await openTheTab(page);
+  await page.getByTestId("app-settings-runtime-chat-codex-acp").click();
+  const panel = page.getByTestId("agent-talk-panel");
+  await expect(panel.getByRole("textbox")).toBeFocused();
+  await expect(panel).toContainText("Codex");
+  await expect(page).toHaveURL(/\/agents\//);
+  await expect(page.getByTestId("agents-plate-codex-acp")).toBeVisible();
+});
