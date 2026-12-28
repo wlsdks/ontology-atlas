@@ -6,10 +6,11 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::opened::git_repository_commit;
-use super::{
-    GitMergedCommits, GitPastCommit, GitRepositoryHistory, git_merged_commits,
-    git_repository_history,
-};
+use super::{GitPastCommit, GitRepositoryHistory, git_repository_history, merged_commits};
+use crate::operations::{ChangedFileCounts, MergedCommits};
+use crate::reads::Reads;
+use atlas_contract::{Budget, Count, Fetch, Fetches};
+use granted_vault::GrantedVault;
 use shown_changes::test_support::of_a_person::{self, assert_recorded, call};
 
 const MINA: [&str; 4] = ["-c", "user.name=Mina", "-c", "user.email=mina@x.example"];
@@ -41,9 +42,24 @@ impl Planted {
         answer.unwrap().expect("a repository")
     }
 
-    fn merged(&self, merge: &str, skip: u32) -> GitMergedCommits {
-        let answer = git_merged_commits(self.vault(), merge.to_string(), skip);
+    fn merged(&self, merge: &str, skip: u32) -> (Vec<GitPastCommit>, bool) {
+        let vault = GrantedVault::named_or_code(&self.vault()).unwrap();
+        let answer = merged_commits(&vault, merge, skip, std::time::Duration::from_secs(30));
         answer.unwrap().expect("a repository")
+    }
+
+    /// What the page is answered with when it asks `Asked` of this folder.
+    fn asked<Asked: Fetch>(&self, mut input: Value) -> Value
+    where
+        Reads: Fetches<Asked>,
+    {
+        input["vaultPath"] = json!(self.vault());
+        let input = serde_json::from_value(input).unwrap();
+        let Ok(answer) = Fetches::<Asked>::fetch(&Reads, input, &Budget::of(Asked::DEADLINE))
+        else {
+            panic!("{} is not answered", Asked::NAME)
+        };
+        serde_json::to_value(answer).unwrap()
     }
 
     fn merge_by(&self, person: [&str; 4], branch: &str, message: &str) -> String {
@@ -331,7 +347,7 @@ fn the_history_lists_what_came_onto_the_branch_and_a_merge_what_it_brought() {
         ]
     );
     let brought: Vec<_> = page.commits.iter().map(|commit| commit.brought).collect();
-    assert_eq!(brought, [None, Some(3), None, None]);
+    assert_eq!(brought, [None, Some(Count::of(3)), None, None]);
     let merge = &page.commits[1];
     assert_eq!(
         merge.pull_request_title.as_deref(),
@@ -341,12 +357,124 @@ fn the_history_lists_what_came_onto_the_branch_and_a_merge_what_it_brought() {
     tags.sort();
     assert_eq!(tags, ["ready,set", "v1.0.0"]);
 
-    let mut merged: Vec<String> = subjects_of(&planted.merged(&landed, 0).commits);
+    let mut merged: Vec<String> = subjects_of(&planted.merged(&landed, 0).0);
     merged.sort();
     assert_eq!(merged, ["part one", "part two", "whole one"]);
-    assert_eq!(planted.merged(&landed, 2).commits.len(), 1);
-    assert!(!planted.merged(&landed, 0).more);
-    assert_eq!(planted.found("part one"), ["part one"]);
+    assert_eq!(planted.merged(&landed, 2).0.len(), 1);
+    assert!(!planted.merged(&landed, 0).1);
+    let found = planted.page(None, 0, Some("part one")).commits;
+    assert_eq!(subjects_of(&found), ["part one"]);
+    let by = found[0].brought_by.as_ref().unwrap();
+    assert_eq!((&by.hash, by.brought), (&landed, Count::of(3)));
+    assert_eq!(by.subject, "Merge pull request #7 from jun/whole");
+    let found = planted.page(None, 0, Some("sell the whole")).commits;
+    assert_eq!((found.len(), found[0].brought), (1, Some(Count::of(3))));
+    assert_eq!(found[0].brought_by, None);
+    let found = planted.page(None, 0, Some("on main")).commits;
+    assert_eq!((&found[0].brought_by, found[0].brought), (&None, None));
+}
+
+#[test]
+fn a_merge_says_what_its_one_commit_said_and_no_subject_twice() {
+    let planted = Planted::new("history-said-once");
+    let first = planted.commit_by(MINA, "first");
+    let bring = |branch: &str, commits: &[&str], message: &str| {
+        planted.git(&["switch", "-q", "-c", branch, &first]);
+        for commit in commits {
+            planted.commit_by(JUN, commit);
+        }
+        planted.git(&["switch", "-q", "main"]);
+        let merge = planted.merge_by(MINA, branch, message);
+        planted.opened(&merge)["body"].clone()
+    };
+    let one = ["fix: hold the stock\n\nTwo customers bought one item."];
+    let two = ["one\n\nFirst reason.", "two\n\nSecond reason."];
+    let repeated = "fix: hold the stock (#7)\n\nfix: hold the stock";
+    assert_eq!(bring("a", &one, repeated), "Two customers bought one item.");
+    assert_eq!(bring("b", &two, repeated), "");
+    let github = "Merge pull request #9 from jun/d\n\nfix: hold the stock";
+    assert_eq!(bring("d", &one, github), "Two customers bought one item.");
+    let said_twice = ["it\n\nit\n\nWhy it matters."];
+    assert_eq!(bring("e", &said_twice, repeated), "Why it matters.");
+    let own = "fix: hold the stock (#8)\n\nfix: hold the stock\n\nIts own words.";
+    assert_eq!(bring("c", &one, own), "Its own words.");
+    let plain = planted.commit_by(MINA, "say it\n\nsay it again");
+    assert_eq!(planted.opened(&plain)["body"], "say it again");
+}
+
+#[test]
+fn the_files_of_a_page_are_counted_as_an_opened_commit_lists_them() {
+    let planted = Planted::new("history-file-counts");
+    planted.write("old.txt", "1\n2\n3\n4\n5\n");
+    planted.write("그림/한 장.txt", "x\n");
+    let first = planted.commit_by(MINA, "first");
+    planted.git(&["switch", "-q", "-c", "side"]);
+    planted.git(&["mv", "old.txt", "new.txt"]);
+    planted.write("side.txt", "side\n");
+    planted.commit_by(JUN, "side");
+    planted.git(&["switch", "-q", "main"]);
+    let merge = planted.merge_by(MINA, "side", "Merge side");
+    let empty = planted.commit_by(MINA, "empty");
+    let asked = vec![empty.clone(), merge.clone(), first.clone()];
+    let read = planted.asked::<ChangedFileCounts>(json!({ "commits": asked }));
+    for commit in &asked {
+        let opened = rows(&planted.opened(commit)).len();
+        assert_eq!(read["files"][commit], json!(opened), "{commit}");
+    }
+    let counts = [&empty, &merge, &first].map(|commit| read["files"][commit].clone());
+    assert_eq!(counts, [0, 2, 2].map(|count| json!(count)));
+    let none = planted.asked::<ChangedFileCounts>(json!({ "commits": [] }));
+    assert_eq!(none, json!({ "kind": "read", "files": {} }));
+}
+
+#[test]
+fn a_merge_that_says_only_who_helped_keeps_their_names() {
+    let planted = Planted::new("history-co-authors");
+    planted.commit_by(MINA, "first");
+    planted.git(&["switch", "-q", "-c", "side"]);
+    planted.commit_by(JUN, "one\n\nWhy.\n\nCo-authored-by: Ara <ara@x.example>");
+    planted.git(&["switch", "-q", "main"]);
+    let message = "Merge side\n\nCo-authored-by: Bo <bo@x.example>";
+    let opened = planted.opened(&planted.merge_by(MINA, "side", message));
+    assert_eq!(opened["body"], "Why.");
+    assert_eq!(opened["coAuthors"], json!(["Bo", "Ara"]));
+}
+
+#[test]
+fn a_partial_clone_without_the_texts_still_counts_the_files() {
+    let planted = Planted::new("history-partial");
+    planted.write("old.txt", "1\n2\n3\n4\n5\n6\n7\n8\n");
+    planted.commit_by(MINA, "first");
+    planted.git(&["mv", "old.txt", "new.txt"]);
+    planted.write("new.txt", "1\n2\n3\n4\n5\n6\n7\nnine\n");
+    let renamed = planted.commit_by(MINA, "renamed and edited");
+    planted.git(&["config", "uploadpack.allowFilter", "true"]);
+    let partial = planted.top.join("partial");
+    let origin = format!("file://{}", slashed(&planted.work));
+    let clone = ["clone", "-q", "--no-checkout", "--filter=blob:none"];
+    let ends = [origin.as_str(), &partial.to_string_lossy()];
+    planted.git_in(&planted.top, &[&clone[..], &ends].concat());
+    let vault = GrantedVault::named_or_code(&partial.to_string_lossy()).unwrap();
+    let limit = std::time::Duration::from_secs(30);
+    let counts = super::file_counts::changed_file_counts(&vault, &[&renamed], limit);
+    assert_eq!(counts.unwrap().unwrap()[&renamed], Count::of(2));
+}
+
+#[test]
+fn what_is_no_commit_and_what_is_no_repository_are_told_apart() {
+    let planted = Planted::new("history-no-commit");
+    planted.commit_by(MINA, "first");
+    let unread = |why: &str| json!({ "kind": "unread", "why": why });
+    for not_one in ["--all", "HEAD", &"0".repeat(40)] {
+        let counts = planted.asked::<ChangedFileCounts>(json!({ "commits": [not_one] }));
+        let merged = planted.asked::<MergedCommits>(json!({ "merge": not_one, "skip": 0 }));
+        assert_eq!([counts, merged], [(); 2].map(|()| unread("unreadable")));
+    }
+    fs::remove_dir_all(planted.work.join(".git")).unwrap();
+    let hash = "a".repeat(40);
+    let counts = planted.asked::<ChangedFileCounts>(json!({ "commits": [hash] }));
+    let merged = planted.asked::<MergedCommits>(json!({ "merge": hash, "skip": 0 }));
+    assert_eq!([counts, merged], [(); 2].map(|()| unread("no-history")));
 }
 
 #[test]
@@ -363,7 +491,7 @@ fn a_merge_at_the_end_of_a_page_still_says_what_it_brought() {
     let last = page.commits.last().unwrap();
     assert_eq!(
         (last.subject.as_str(), last.brought),
-        ("Merge side", Some(2))
+        ("Merge side", Some(Count::of(2)))
     );
     assert!(page.more);
 }
@@ -519,13 +647,22 @@ fn the_git_screens_stubs_serve_the_history_rust_answers() {
     let from = planted.git(&["rev-parse", "HEAD"]);
     merged.push(call(
         json!({ "merge": from, "skip": 0 }),
-        planted.steady(planted.merged(&from, 0)),
+        planted.steady(planted.asked::<MergedCommits>(json!({ "merge": from, "skip": 0 }))),
     ));
     pages.push(page(None, 0, None));
     pages.push(page(Some(&from), 3, None));
     pages.push(page(None, 0, Some("customers")));
     pages.push(page(None, 0, Some("nothing like it")));
-    let side = planted.merged(&from, 0).commits;
+    let side = planted.merged(&from, 0).0;
+    let hashes: Vec<String> = planted
+        .page(None, 0, None)
+        .commits
+        .into_iter()
+        .map(|commit| commit.hash)
+        .collect();
+    let asked = json!({ "commits": hashes });
+    let counts = planted.asked::<ChangedFileCounts>(asked.clone());
+    assert_recorded("changed_file_counts", &[call(asked, counts)]);
     for commit in planted.page(None, 0, None).commits.iter().chain(&side) {
         let answer = planted.steady(planted.opened(&commit.hash));
         opened.push(call(json!({ "commit": commit.hash }), answer));
@@ -556,7 +693,7 @@ fn the_git_screens_stubs_serve_the_history_rust_answers() {
     ));
     opened.push(call(json!({ "commit": from }), Value::Null));
     assert_recorded("git_repository_history", &pages);
-    assert_recorded("git_merged_commits", &merged);
+    assert_recorded("merged_commits", &merged);
     assert_recorded("git_repository_commit", &opened);
 }
 

@@ -24,7 +24,8 @@ pub struct GitOpenedCommit {
     #[serde(flatten)]
     commit: GitPastCommit,
     author_email: String,
-    /// The message below its subject, without its trailers.
+    /// The message below its subject, without its trailers. Of a merge that says nothing itself and
+    /// brought one commit, that commit's.
     body: String,
     /// The body was longer than one answer holds.
     body_cut: bool,
@@ -94,6 +95,7 @@ fn open_commit(repo_root: &Path, hash: &str) -> Result<GitOpenedCommit, String> 
             &commit,
             "--",
         ],
+        None,
         |read| {
             record = read.to_vec();
             true
@@ -105,7 +107,17 @@ fn open_commit(repo_root: &Path, hash: &str) -> Result<GitOpenedCommit, String> 
         email,
         body,
     } = GitPastCommit::read(&record).ok_or_else(|| coded("git-command-failed", "not a commit"))?;
-    let message = MessageBody::read(body, &commit.author);
+    let mut message = MessageBody::read(body, &commit.author);
+    message.text = without_subject(&message.text, &commit).to_string();
+    if commit.merge && message.text.is_empty() {
+        let merged = only_message_merged(repo_root, &commit)?;
+        (message.text, message.cut) = (merged.text, merged.cut);
+        for name in merged.co_authors {
+            if !message.co_authors.contains(&name) {
+                message.co_authors.push(name);
+            }
+        }
+    }
     let named = NamedCommit::new(&commit.hash, parents);
     let parent_not_fetched = named.first_parent.is_none() && names_a_parent(repo_root, &named)?;
     let paths = if parent_not_fetched {
@@ -121,6 +133,48 @@ fn open_commit(repo_root: &Path, hash: &str) -> Result<GitOpenedCommit, String> 
         parent_not_fetched,
         paths,
         commit,
+    })
+}
+
+/// The body without a first line that only says the commit's title again, as GitHub writes both from one.
+fn without_subject<'a>(body: &'a str, commit: &GitPastCommit) -> &'a str {
+    let (first, rest) = body.split_once('\n').unwrap_or((body, ""));
+    let subject = commit.subject.as_str();
+    let title = subject
+        .rsplit_once(" (#")
+        .map_or(subject, |(title, _)| title);
+    let first = first.trim_end();
+    if first == subject || first == title || Some(first) == commit.pull_request_title.as_deref() {
+        rest.trim_start_matches('\n')
+    } else {
+        body
+    }
+}
+
+/// What the one commit a merge brought says, where the merge itself says nothing: they are one change.
+fn only_message_merged(repo_root: &Path, merge: &GitPastCommit) -> Result<MessageBody, String> {
+    let before = format!("^{}^1", merge.hash);
+    let options = ["log", "--encoding=UTF-8", COMMIT_FORMAT, "--no-merges"];
+    let range = [
+        "--max-count=2",
+        "--end-of-options",
+        &before,
+        &merge.hash,
+        "--",
+    ];
+    let mut messages = Vec::new();
+    let args = [&options[..], &range].concat();
+    read_records(repo_root, &args, None, |record| {
+        messages.extend(GitPastCommit::read(record).map(|read| {
+            let mut message = MessageBody::read(read.body, &merge.author);
+            message.text = without_subject(&message.text, &read.commit).to_string();
+            message
+        }));
+        true
+    })?;
+    Ok(match messages.len() {
+        1 => messages.remove(0),
+        _ => MessageBody::default(),
     })
 }
 

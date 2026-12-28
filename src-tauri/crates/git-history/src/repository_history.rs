@@ -5,23 +5,29 @@
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
 )]
+use std::collections::HashMap;
 use std::path::Path;
+use std::time::Duration;
 
-use brought::brought_by_merges;
+use brought::{brought_by_merges, place_found};
 use name_match::{NameQuery, normalize_for_match};
 use serde::Serialize;
 
 use super::repo::{find_repo_root, read_head, valid_hash};
-use super::runner::run_git_while;
+use super::runner::run_git_while_within;
 use atlas_contract::coded_error::coded;
+use atlas_contract::{Count, wire};
 use granted_vault::GrantedVault;
 
 mod brought;
+pub(crate) mod file_counts;
 pub(super) mod opened;
 #[cfg(test)]
 mod tests;
 
-const PAGE: usize = 200;
+pub(crate) const PAGE: usize = 200;
+/// The letters of a commit's name, where Git names by SHA-256.
+pub(crate) const LONGEST_HASH: usize = 64;
 
 /// The shortest start of a hash that a search looks for: Git's own shortest. Many words of two and
 /// three letters are the start of some hash.
@@ -37,8 +43,8 @@ pub struct GitRepositoryHistory {
     more: bool,
 }
 
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[wire(output)]
+#[derive(Debug)]
 pub struct GitPastCommit {
     hash: String,
     short_hash: String,
@@ -48,10 +54,21 @@ pub struct GitPastCommit {
     merge: bool,
     /// How many commits, merges aside, a merge brought onto the branch. `None` for any other commit,
     /// and where that is not asked.
-    brought: Option<usize>,
+    brought: Option<Count>,
+    /// The merge that brought it, for a commit a search found that was not made on the branch itself.
+    brought_by: Option<BroughtBy>,
     /// The title of the pull request, where GitHub's own subject only names its number and branch.
     pull_request_title: Option<String>,
     tags: Vec<String>,
+}
+
+#[wire(output)]
+#[derive(Debug, PartialEq, Eq)]
+pub struct BroughtBy {
+    hash: String,
+    subject: String,
+    /// How many commits it brought, merges aside.
+    brought: Count,
 }
 
 /// The fields of [`GitPastCommit::read`], each ended by a NUL, which no message can hold.
@@ -92,6 +109,7 @@ impl GitPastCommit {
             iso_time: iso_time.clone(),
             merge: parents.split_whitespace().count() > 1,
             brought: None,
+            brought_by: None,
             pull_request_title: pull_request_title(subject, body),
             // No name of a reference holds a space.
             tags: refs
@@ -187,33 +205,24 @@ impl Query {
     }
 }
 
-/// The commits that a merge brought onto the branch, newest first, 200 at a time after `skip`, without
-/// the merges among them. `null` outside a repository.
-#[tauri::command(async)]
-pub fn git_merged_commits(
-    vault_path: String,
-    merge: String,
+/// The commits that `merge` brought onto the branch after `skip`, and whether there are more; `None`
+/// outside a repository.
+pub(crate) fn merged_commits(
+    vault: &GrantedVault,
+    merge: &str,
     skip: u32,
-) -> Result<Option<GitMergedCommits>, String> {
-    actor_kit::blocking::in_place(|| {
-        let Some(repo_root) = find_repo_root(&GrantedVault::named_or_code(&vault_path)?)? else {
-            return Ok(None);
-        };
-        if !valid_hash(&merge) {
-            return Err(coded("git-command-failed", "not a commit"));
-        }
-        let skip = usize::try_from(skip).unwrap_or(usize::MAX);
-        let before = format!("^{merge}^1");
-        let (commits, more) = read_bounded(&repo_root, "--no-merges", skip, &[&before, &merge])?;
-        Ok(Some(GitMergedCommits { commits, more }))
-    })
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct GitMergedCommits {
-    commits: Vec<GitPastCommit>,
-    more: bool,
+    limit: Duration,
+) -> Result<Option<(Vec<GitPastCommit>, bool)>, String> {
+    let Some(repo_root) = find_repo_root(vault)? else {
+        return Ok(None);
+    };
+    if !valid_hash(merge) {
+        return Err(coded("git-command-failed", "not a commit"));
+    }
+    let skip = usize::try_from(skip).unwrap_or(usize::MAX);
+    let before = format!("^{merge}^1");
+    let revisions = [before.as_str(), merge];
+    read_bounded(&repo_root, "--no-merges", skip, &revisions, Some(limit)).map(Some)
 }
 
 /// The page after `skip`, and whether there is another.
@@ -226,8 +235,8 @@ fn read_page(
     if let Some(query) = query {
         return search(repo_root, from, skip, query);
     }
-    let (mut commits, more) = read_bounded(repo_root, "--first-parent", skip, &[from])?;
-    brought_by_merges(repo_root, &mut commits)?;
+    let (mut commits, more) = read_bounded(repo_root, "--first-parent", skip, &[from], None)?;
+    brought_by_merges(repo_root, &mut commits);
     Ok((commits, more))
 }
 
@@ -237,6 +246,7 @@ fn read_bounded(
     pick: &str,
     skip: usize,
     revisions: &[&str],
+    limit: Option<Duration>,
 ) -> Result<(Vec<GitPastCommit>, bool), String> {
     let skip = format!("--skip={skip}");
     let count = format!("--max-count={}", PAGE + 1);
@@ -253,6 +263,7 @@ fn read_bounded(
     read_records(
         repo_root,
         &[&options, revisions, &["--"]].concat(),
+        limit,
         |record| {
             commits.extend(GitPastCommit::read(record).map(|read| read.commit));
             true
@@ -278,10 +289,18 @@ fn search(
     ];
     let mut left_to_skip = skip;
     let mut commits = Vec::new();
-    read_records(repo_root, &args, |record| {
-        let Some(read) = GitPastCommit::read(record).filter(|read| query.finds(read)) else {
+    let mut merges = HashMap::new();
+    read_records(repo_root, &args, None, |record| {
+        let Some(read) = GitPastCommit::read(record) else {
             return true;
         };
+        if read.commit.merge {
+            let GitPastCommit { hash, subject, .. } = &read.commit;
+            merges.insert(hash.clone(), subject.clone());
+        }
+        if !query.finds(&read) {
+            return true;
+        }
         if left_to_skip > 0 {
             left_to_skip -= 1;
             return true;
@@ -289,7 +308,9 @@ fn search(
         commits.push(read.commit);
         commits.len() <= PAGE
     })?;
-    Ok(cut_to_a_page(commits))
+    let (mut commits, more) = cut_to_a_page(commits);
+    place_found(repo_root, from, &mut commits, &merges);
+    Ok((commits, more))
 }
 
 fn cut_to_a_page(mut commits: Vec<GitPastCommit>) -> (Vec<GitPastCommit>, bool) {
@@ -303,11 +324,12 @@ fn cut_to_a_page(mut commits: Vec<GitPastCommit>) -> (Vec<GitPastCommit>, bool) 
 fn read_records(
     repo_root: &Path,
     args: &[&str],
+    limit: Option<Duration>,
     mut read: impl FnMut(&[String]) -> bool,
 ) -> Result<(), String> {
     let mut record: Vec<String> = Vec::with_capacity(COMMIT_FIELDS);
     let mut field = Vec::new();
-    let is_read = run_git_while(repo_root, args, |printed| {
+    let is_read = run_git_while_within(repo_root, args, limit, |printed| {
         for part in printed.split_inclusive(|byte| *byte == 0) {
             field.extend_from_slice(part);
             // The rest of the field comes with the next part, and after the last record a line feed.

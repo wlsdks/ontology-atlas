@@ -1048,8 +1048,19 @@ pub fn run_git_while(
     args: &[&str],
     take: impl FnMut(&[u8]) -> bool,
 ) -> Result<bool, String> {
+    run_git_while_within(cwd, args, None, take)
+}
+
+/// [`run_git_while`] for a caller that has only `limit` left for its answer.
+pub fn run_git_while_within(
+    cwd: &Path,
+    args: &[&str],
+    limit: Option<Duration>,
+    take: impl FnMut(&[u8]) -> bool,
+) -> Result<bool, String> {
+    let limit = limit.unwrap_or_else(|| LocalRun::Read.deadline());
     let command = git_command(cwd, args)?;
-    let ended = command_output::run_while(command, LocalRun::Read.deadline(), take);
+    let ended = command_output::run_while(command, limit, take);
     let status = ended.map_err(not_captured)?;
     Ok(status.is_none_or(|status| status.success()))
 }

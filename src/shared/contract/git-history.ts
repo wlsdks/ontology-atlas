@@ -3,8 +3,12 @@
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
+    /** How many files each of a page of commits changed against its first parent. */
+    changed_file_counts: { kind: 'fetch'; input: ChangedFileCountsInput; output: ChangedFileCountsRead; code: never };
     /** The newest finished work that changed code in the repository a map stands for, with each code file it changed. */
     last_work: { kind: 'fetch'; input: LastWorkInput; output: LastWorkRead; code: never };
+    /** The commits that a merge brought onto the branch, newest first, 200 at a time and without the merges among them. */
+    merged_commits: { kind: 'fetch'; input: MergedCommitsInput; output: MergedCommitsRead; code: never };
     /** Where the list of changes merged since the person last looked starts, and when the remote was last asked. */
     merged_since: { kind: 'fetch'; input: MergedSinceInput; output: MergedSinceRead; code: never };
   }
@@ -17,11 +21,25 @@ declare module '@/shared/lib/atlas-client/call' {
  */
 export type AskedVault = string;
 
+export type BroughtBy = { hash: string, subject: string,
+/**
+ * How many commits it brought, merges aside.
+ */
+brought: Count, };
+
 export type ChangedCode = { path: string,
 /**
  * `null` for a file Git counts no lines of.
  */
 lines: ChangedLines | null, };
+
+export type ChangedFileCountsInput = { vaultPath: AskedVault, commits: Array<string>, };
+
+export type ChangedFileCountsRead = { "kind": "read",
+/**
+ * By the commit's hash.
+ */
+files: { [key in string]: Count }, } | { "kind": "unread", why: UnreadWork, };
 
 export type ChangedLines = { added: number, removed: number, };
 
@@ -63,11 +81,34 @@ filesLeftOut: Count,
  */
 passedOver: Count, };
 
+export type GitPastCommit = { hash: string, shortHash: string, subject: string, author: string, isoTime: string, merge: boolean,
+/**
+ * How many commits, merges aside, a merge brought onto the branch. `None` for any other commit,
+ * and where that is not asked.
+ */
+brought: Count | null,
+/**
+ * The merge that brought it, for a commit a search found that was not made on the branch itself.
+ */
+broughtBy: BroughtBy | null,
+/**
+ * The title of the pull request, where GitHub's own subject only names its number and branch.
+ */
+pullRequestTitle: string | null, tags: Array<string>, };
+
 export type LastWorkInput = { vaultPath: AskedVault, };
 
 export type LastWorkRead = { "kind": "found", work: FinishedWork, } | { "kind": "no-code", passedOver: Count, } | { "kind": "unread", why: UnreadWork, };
 
 export type LookStart = { "kind": "first" } | { "kind": "kept", at: Moment, snapshot: string, base: string, } | { "kind": "gone", at: Moment, } | { "kind": "cut", at: Moment, };
+
+export type MergedCommitsInput = { vaultPath: AskedVault, merge: string, skip: number, };
+
+export type MergedCommitsRead = { "kind": "read", commits: Array<GitPastCommit>,
+/**
+ * Whether there is another page.
+ */
+more: boolean, } | { "kind": "unread", why: UnreadWork, };
 
 export type MergedSinceInput = { vaultPath: AskedVault,
 /**

@@ -1278,7 +1278,6 @@ pub fn run() {
             git_review::commands::git_identity_set,
             git_review::commands::git_identity_undo,
             git_history::commands::git_repository_history,
-            git_history::commands::git_merged_commits,
             git_history::commands::git_repository_commit,
             git_review::commands::git_pull,
             git_review::commands::git_fetch,

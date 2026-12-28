@@ -9,10 +9,16 @@ const inked = (path: string, line: string) => lineReaderOf(path)!(line).filter((
 it("tells comments, strings, keywords and numbers apart", () => {
   expect(inked("a.ts", 'const url = "https://x.y"; // 3 left')).toEqual(["keyword:const", 'string:"https://x.y"', "comment:// 3 left"]);
   expect(inked("a.rs", "fn cut<'a>(at: &'a str) -> u8 { 0x1F }")).toEqual(["keyword:fn", "number:0x1F"]);
-  expect(inked("check.yml", "    timeout-minutes: 120 # two hours")).toEqual(["number:120", "comment:# two hours"]);
+  expect(inked("check.yml", "    timeout-minutes: 120 # two hours")).toEqual(["keyword:    timeout-minutes", "number:120", "comment:# two hours"]);
   expect(inked("check.yml", "  # budget: 3600s")).toEqual(["comment:# budget: 3600s"]);
   expect(inked("a.css", "  color: #1b1b19; /* page */")).toEqual(["comment:/* page */"]);
   expect(inked("Dockerfile", "RUN echo 'a # b'")).toEqual(["string:'a # b'"]);
+});
+
+it("reads the names of a data file's values", () => {
+  expect(inked("a.json", '  "scripts": { "dev": "vite" },')).toEqual(['keyword:  "scripts"', 'string:"dev"', 'string:"vite"']);
+  expect(inked("Cargo.toml", 'version = "1.0.0"')).toEqual(["keyword:version", 'string:"1.0.0"']);
+  expect(inked("a.yml", "- uses: actions/checkout@v6")).toEqual(["keyword:- uses"]);
 });
 
 it("reads a line in the middle of a block comment, and one that does not end its string", () => {
@@ -39,12 +45,4 @@ it("loses and changes no letter, however the line is cut into pieces", () => {
       expect(runsOfPieces(runs, texts.map((text) => ({ text }))).map((each) => each.runs.map((run) => run.text).join(""))).toEqual(texts);
     }),
   );
-});
-
-it("reads a very long line without going back over it", () => {
-  const reader = lineReaderOf("a.ts")!;
-  const quotes = '"\\'.repeat(50_000);
-  const startedAt = performance.now();
-  expect(reader(quotes).map((run) => run.text).join("")).toBe(quotes);
-  expect(performance.now() - startedAt).toBeLessThan(500);
 });

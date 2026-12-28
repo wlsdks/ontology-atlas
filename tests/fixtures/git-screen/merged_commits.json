@@ -5,6 +5,7 @@
         {
           "author": "Jun",
           "brought": null,
+          "broughtBy": null,
           "hash": "b1c3a94e2735e1d8e8528db9084950840e6ea450",
           "isoTime": "2026-12-20T09:12:00+09:00",
           "merge": false,
@@ -14,6 +15,7 @@
           "tags": []
         }
       ],
+      "kind": "read",
       "more": false
     },
     "args": {

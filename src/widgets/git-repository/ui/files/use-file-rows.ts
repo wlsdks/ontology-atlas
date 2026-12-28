@@ -32,7 +32,7 @@ export function useFileRows({ ref, paths, items, scrollRef, floor, onOpen, onRea
   }, [items]);
   /** The row that has the keyboard's focus now, which stays drawn while the list scrolls away from it. */
   const [focused, setFocused] = useState<number | null>(null);
-  const { listRef, height, drawn, rendered, showItem } = useListWindow(items, scrollRef, focused === null ? null : (itemOfRow[focused] ?? null), floor);
+  const { listRef, height, drawn, rendered, showItem } = useListWindow(items, scrollRef, focused === null ? null : (itemOfRow[focused] ?? null), { floor });
   const showRow = useCallback((index: number) => showItem(itemOfRow[index] ?? 0), [showItem, itemOfRow]);
   const { onKeyDown, onRowFocus, tabIndexOf } = useRovingRows({ count: paths.length, listRef, scrollToRow: showRow, rendered });
   const movedByKey = useRef(false);

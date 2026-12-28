@@ -82,8 +82,10 @@ export interface RepositoryAnswers {
   changes: (GitRepositoryChanges | string)[];
   /** How long the list takes to read. The count alone is quicker, as in Git. */
   readMs?: number;
-  /** The whole history, newest first; the bridge pages and searches it as Rust does. */
+  /** What came onto the branch, newest first; the bridge pages and searches it as Rust does. */
   commits?: GitPastCommit[];
+  /** What each merge brought, by its hash; a search finds these commits too. */
+  merged?: Record<string, GitPastCommit[]>;
   ownName?: string | null;
   /** Lines by path; every other file answers those recorded for it, or for one that changed the same way. */
   lines?: GitFileLines[];
@@ -95,7 +97,7 @@ export interface RepositoryAnswers {
 export async function answerRepository(page: Page, answers: RepositoryAnswers): Promise<void> {
   const history = answers.commits ?? (recorded("git_repository_history")[1]!.answer as { commits: GitPastCommit[] }).commits;
   await page.addInitScript(
-    ({ changes, readMs, commits, ownName, lines, opened, recordedLines, linesOfChange, plainCommit }) => {
+    ({ changes, readMs, commits, merged, ownName, lines, opened, recordedLines, linesOfChange, plainCommit }) => {
       const held = window as unknown as {
         __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
         __repository: { changes: unknown[]; commits: typeof commits; lines: typeof lines; calls: { command: string; args: unknown }[] };
@@ -106,7 +108,7 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
       held.__repository = repository;
       const nowChanges = () => repository.changes[0] as { rows: unknown[]; total: number } | string;
       internals.invoke = async (command, args = {}) => {
-        if (!/^git_(repository|identity|changed_file_count|file_lines|open_in_editor)/.test(command)) return fallback(command, args);
+        if (!/^(git_(repository|identity|changed_file_count|file_lines|open_in_editor)|merged_commits|changed_file_counts)/.test(command)) return fallback(command, args);
         repository.calls.push({ command, args });
         switch (command) {
           case "git_repository_changes": {
@@ -124,10 +126,19 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
             const { commits } = repository;
             const query = typeof args.query === "string" ? args.query.toLowerCase() : null;
             const found = query
-              ? commits.filter((each) => `${each.subject}\n${each.author}\n${each.hash}`.toLowerCase().includes(query))
+              ? commits.flatMap((each) => [each, ...(merged[each.hash] ?? []).map((one) => ({ ...one, broughtBy: { hash: each.hash, subject: each.subject, brought: each.brought ?? 0 } }))]).filter((each) => `${each.subject}\n${each.pullRequestTitle ?? ""}\n${each.author}\n${each.hash}`.toLowerCase().includes(query))
               : commits;
             const skip = Number(args.skip);
             return { from: commits[0]?.hash ?? "", commits: found.slice(skip, skip + 200), more: found.length > skip + 200 };
+          }
+          case "merged_commits": {
+            const brought = merged[String(args.merge)] ?? [];
+            const skip = Number(args.skip);
+            return { kind: "read", commits: brought.slice(skip, skip + 200), more: brought.length > skip + 200 };
+          }
+          case "changed_file_counts": {
+            const counted = (hash: string) => (opened.find((each) => each.hash === hash) ?? plainCommit).paths.length;
+            return { kind: "read", files: Object.fromEntries((args.commits as string[]).map((hash) => [hash, counted(hash)])) };
           }
           case "git_file_lines": {
             const asked = (args.files as { path: string }[]).map((file) => file.path);
@@ -158,7 +169,7 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
           }
           case "git_repository_commit": {
             const own = opened.find((each) => each.hash === args.commit);
-            const past = repository.commits.find((each) => each.hash === args.commit);
+            const past = [...repository.commits, ...Object.values(merged).flat()].find((each) => each.hash === args.commit);
             return own ?? (past ? { ...plainCommit, ...past } : null);
           }
           case "git_open_in_editor":
@@ -170,7 +181,7 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
         }
       };
     },
-    { changes: answers.changes, readMs: answers.readMs ?? 0, commits: history, ownName: answers.ownName ?? history[0]?.author ?? null,
+    { changes: answers.changes, readMs: answers.readMs ?? 0, commits: history, merged: answers.merged ?? {}, ownName: answers.ownName ?? history[0]?.author ?? null,
       lines: answers.lines ?? [], opened: answers.opened ?? [], recordedLines: [...linesByPath.values()], linesOfChange: LINES_OF_CHANGE, plainCommit: commitLike("") },
   );
 }

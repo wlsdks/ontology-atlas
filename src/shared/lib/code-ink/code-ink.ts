@@ -16,6 +16,8 @@ interface Language {
   block?: { open: string; close: string; inside: string };
   quotes: string;
   keywords: string;
+  /** What a line of data starts with, named before its value: drawn as a keyword is. */
+  key?: string;
 }
 
 const SLASHES = { comment: "//", block: { open: "/*", close: "*/", inside: "* " } } as const;
@@ -44,8 +46,8 @@ const HASHED: Language = {
   keywords:
     "alias and as assert async await begin break case class continue def del do done elif else elsif end ensure esac except export False false fi finally for from function global if import in is lambda local module next nil None nonlocal not null or pass raise require rescue return self set then True true try unless until when while with yield",
 };
-const DATA: Language = { comment: "#", quotes: "\"'", keywords: "true false null on off yes no" };
-const JSON_LIKE: Language = { ...SLASHES, quotes: '"', keywords: "true false null" };
+const DATA: Language = { comment: "#", quotes: "\"'", keywords: "true false null on off yes no", key: String.raw`^\s*(?:- )?["']?[\w./-]+["']?(?=\s*[:=](?:\s|$))` };
+const JSON_LIKE: Language = { ...SLASHES, quotes: '"', keywords: "true false null", key: String.raw`^\s*"(?:\\.|[^\\"])*"(?=\s*:)` };
 const STYLES: Language = { comment: null, block: SLASHES.block, quotes: "\"'", keywords: "" };
 const QUERY: Language = {
   comment: "--",
@@ -74,16 +76,17 @@ function of(names: string, language: Language): [string, Language][] {
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
 
 /** One pass over a line: whatever comes first is taken whole, so a `//` in a string starts no comment. */
-function readerOf({ comment, block, quotes, keywords }: Language): LineReader {
+function readerOf({ comment, block, quotes, keywords, key }: Language): LineReader {
   const strings = [...quotes].map((quote) => `${quote}(?:\\\\.?|[^\\\\${quote}])*(?:${quote}|$)`).join("|");
   const comments = [
     // `#` in the middle of a word, as in `a#b`, is a letter of it.
     comment === null ? null : `${comment === "#" ? "(?<![^\\s;])" : ""}${escaped(comment)}.*`,
     block ? `${escaped(block.open)}.*?(?:${escaped(block.close)}|$)` : null,
   ].filter((each) => each !== null);
-  const word = keywords === "" ? "(?!)" : `(?<![\\w$.-])(?:${keywords.split(" ").join("|")})(?![\\w$-])`;
+  const listed = keywords === "" ? "(?!)" : `(?<![\\w$.-])(?:${keywords.split(" ").join("|")})(?![\\w$-])`;
+  const word = key ? `${key}|${listed}` : listed;
   const number = "(?<![\\w$.#-])-?(?:0[xX][\\da-fA-F_]+|\\d[\\d_]*(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)(?![\\w$-])";
-  const pattern = new RegExp(`(?<comment>${comments.join("|")})|(?<string>${strings})|(?<keyword>${word})|(?<number>${number})`, "g");
+  const pattern = new RegExp(`(?<comment>${comments.join("|")})|(?<keyword>${word})|(?<string>${strings})|(?<number>${number})`, "g");
   return (line) => {
     if (block && line.trimStart().concat(" ").startsWith(block.inside)) return [{ text: line, ink: "comment" }];
     const runs: InkedRun[] = [];

@@ -8,11 +8,15 @@ import { fileOfCommit, type PaneFile } from "../../model/pane-file";
 import { useFileLines } from "../../model/use-file-lines";
 import { NO_WORDS, type RowWords } from "../files/use-row-words";
 import { ListNotice } from "../files/ListNotice";
+import { fileTree, filesInOrder } from "../../lib/file-tree";
+import { CommitFiles } from "./CommitFiles";
 import { CommitHeading } from "./CommitHeading";
 import { LinesPane, type PaneHandle } from "./LinesPane";
 
+const NOTHING_READ = "min-w-0 flex-1 rounded-tl-card bg-[color:var(--color-elevated)] @max-fold/page:rounded-none";
+
 /** One past commit: its words, its files and their lines. The one before stays until this one is read. */
-export function CommitPane({ ref, vaultPath, hash, changedMeanwhile, takesBack, onEscape, onGone }: {
+export function CommitPane({ ref, vaultPath, hash, changedMeanwhile, takesBack, onOpen, onEscape, onGone }: {
   ref?: Ref<PaneHandle>;
   vaultPath: string;
   hash: string;
@@ -20,6 +24,7 @@ export function CommitPane({ ref, vaultPath, hash, changedMeanwhile, takesBack, 
   changedMeanwhile: readonly string[];
   /** One command takes this commit back, and nothing else: its heading says which. */
   takesBack: boolean;
+  onOpen: (hash: string) => void;
   onEscape: () => void;
   /** This repository no longer holds the commit. */
   onGone: () => void;
@@ -51,28 +56,29 @@ export function CommitPane({ ref, vaultPath, hash, changedMeanwhile, takesBack, 
 
   if (failedOn === hash) {
     return (
-      <div className="min-w-0 flex-1 border-l border-[color:var(--color-border-soft)] @max-fold/page:border-l-0 bg-[color:var(--color-panel)]">
+      <div className={NOTHING_READ}>
         <ListNotice live onAgain={() => setTries(tries + 1)}>
           {t("stale.commits")}
         </ListNotice>
       </div>
     );
   }
-  if (!commit) return <div className="min-w-0 flex-1 border-l border-[color:var(--color-border-soft)] @max-fold/page:border-l-0 bg-[color:var(--color-panel)]" />;
+  if (!commit) return <div className={NOTHING_READ} />;
   // While the next commit is read the one before stands here, and what is known of `hash` is not true of it.
-  return <CommitRead key={commit.hash} ref={ref} vaultPath={vaultPath} commit={commit} changedMeanwhile={changedMeanwhile} takesBack={takesBack && commit.hash === hash} onEscape={onEscape} />;
+  return <CommitRead key={commit.hash} ref={ref} vaultPath={vaultPath} commit={commit} changedMeanwhile={changedMeanwhile} takesBack={takesBack && commit.hash === hash} onOpen={onOpen} onEscape={onEscape} />;
 }
 
-function CommitRead({ ref, vaultPath, commit, changedMeanwhile, takesBack, onEscape }: {
+function CommitRead({ ref, vaultPath, commit, changedMeanwhile, takesBack, onOpen, onEscape }: {
   ref?: Ref<PaneHandle>;
   vaultPath: string;
   commit: GitRepositoryCommit;
   changedMeanwhile: readonly string[];
   takesBack: boolean;
+  onOpen: (hash: string) => void;
   onEscape: () => void;
 }) {
   const t = useTranslations("atlasGit");
-  const { files, titles } = useMemo(() => {
+  const { files, titles, tree } = useMemo(() => {
     const all = commit.paths.map(fileOfCommit);
     const isFirst = new Set(changedMeanwhile);
     const first = all.filter((file) => isFirst.has(file.path));
@@ -82,10 +88,13 @@ function CommitRead({ ref, vaultPath, commit, changedMeanwhile, takesBack, onEsc
       over.set(first[0]!.path, t("commit.changedMeanwhile", { count: first.length }));
       if (chosen.length > 0) over.set(chosen[0]!.path, t("commit.chosenFiles", { count: chosen.length }));
     }
-    return { files: [...first, ...chosen], titles: over };
+    // Read in the order they are listed in, folder by folder, unless what changed meanwhile comes first.
+    const tree = first.length === 0 && all.length > 1 ? fileTree(all) : null;
+    return { files: tree ? filesInOrder(tree) : [...first, ...chosen], titles: over, tree };
   }, [commit, changedMeanwhile, t]);
   const lines = useFileLines(vaultPath, commit.hash, 0);
   const paneRef = useRef<PaneHandle | null>(null);
+  const [inView, setInView] = useState<string | null>(files[0]?.path ?? null);
   const wordsOf = (file: PaneFile): RowWords => {
     const happened = { added: t("docReaderFileNew"), deleted: t("docReaderFileDeleted"), renamed: t("docReaderFileRenamed"), modified: null, conflict: null };
     return { ...NO_WORDS, happened: happened[file.change] };
@@ -102,12 +111,13 @@ function CommitRead({ ref, vaultPath, commit, changedMeanwhile, takesBack, onEsc
       label={commit.subject}
       files={files}
       lines={lines}
-      top={<CommitHeading commit={commit} listsFiles={titles.size === 0} takesBack={takesBack} onFile={(path) => paneRef.current?.focusHeading(path)} />}
+      top={<CommitHeading vaultPath={vaultPath} commit={commit} takesBack={takesBack} onOpen={onOpen} />}
+      chooser={tree ? (isBeside) => <CommitFiles tree={tree} inView={inView} isBeside={isBeside} onFile={(path) => paneRef.current?.focusHeading(path)} /> : undefined}
       titleOver={(path) => titles.get(path) ?? null}
       startAt={null}
       tickOf={() => null}
       wordsOf={wordsOf}
-      onInView={() => {}}
+      onInView={setInView}
       onEditor={() => {}}
       onEscape={onEscape}
     />

@@ -1,114 +1,174 @@
-import { memo, useLayoutEffect, useRef, useState } from "react";
+import { memo, useId, type ReactNode } from "react";
+import { ChevronDown, Tag } from "lucide-react";
+import { useTranslations } from "use-intl";
 
 import type { GitPastCommit } from "@/shared/lib/git/repository/history";
 import { cn } from "@/shared/lib/cn";
-import { splitHighlightSegments } from "@/shared/lib/search-match/highlight-match";
-import { RowButton } from "@/shared/ui";
+import { controlClass, RowButton } from "@/shared/ui";
+import { badgeClass } from "@/shared/ui/badge-class";
+import { pageRowClass } from "@/shared/ui/page-ground";
+import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
-import { cutFrontAt } from "../../lib/cut-front";
+import { canOpen, type LandedRow } from "../../lib/landed-rows";
+import { readSubject } from "../../lib/read-subject";
 import { ListLine } from "../ListLine";
+import { Found, Subject } from "./Subject";
 
-/** `text` with the words a search found on a ground of their own. */
-function Found({ text, found }: { text: string; found: string | null }) {
-  const segments = found ? splitHighlightSegments(text, found) : null;
-  if (!segments) return text;
-  return segments.map((segment, index) =>
-    segment.match ? (
-      <mark key={index} className="rounded-micro bg-[color:var(--color-overlay-3)] text-[color:var(--color-text-primary)]">
-        {segment.text}
-      </mark>
-    ) : (
-      segment.text
-    ),
-  );
+/** What a row hears and says in either of its forms. */
+interface RowPlace {
+  index: number;
+  top: number;
+  height: number;
+  isOpen: boolean;
+  tabIndex: number;
+  /** The column's width: a change of it fits the subject again. */
+  room: number;
+  found: string | null;
+  onOpen: (hash: string) => void;
+  onFocus: (index: number) => void;
 }
 
-/** About how many letters of `text` the box holds: a tenth fewer, since they differ in width. */
-const roomIn = (box: HTMLElement, text: string) => Math.floor((0.9 * box.clientWidth * text.length) / box.scrollWidth);
+const HOVER = "hover:bg-[color:var(--color-overlay-1)]";
+const TERTIARY = "text-[color:var(--color-text-tertiary)]";
+const SECONDARY = "text-[color:var(--color-text-secondary)]";
 
-/** A subject on one line. Where a found word falls past its cut, the front is cut instead, so the word stays in sight. */
-function Subject({ text, found, room, className }: { text: string; found: string | null; room: number; className: string }) {
-  const boxRef = useRef<HTMLSpanElement | null>(null);
-  const fits = `${text}|${found}|${room}`;
-  const [cut, setCut] = useState({ fits, from: 0 });
-  if (cut.fits !== fits) setCut({ fits, from: 0 });
-  // Where the word falls is known only once it is laid out; the answer is drawn before anything is painted.
-  useLayoutEffect(() => {
-    const box = boxRef.current;
-    const mark = box?.querySelector("mark");
-    if (!box || !mark || cut.from > 0) return;
-    if (mark.getBoundingClientRect().right <= box.getBoundingClientRect().right) return;
-    const first = splitHighlightSegments(text, found ?? "")?.[0];
-    if (first && !first.match) setCut({ fits, from: cutFrontAt(text, first.text.length, roomIn(box, text)) });
-  }, [fits, cut.from, text, found]);
+/** The type a commit names first, and what of the project it touches. */
+function CommitKindName({ kind, scope, found }: { kind: string | null; scope: string | null; found: string | null }) {
+  if (kind === null) return null;
   return (
-    <span ref={boxRef} title={text} className={cn("min-w-0 flex-1 truncate text-body", className)}>
-      {cut.from > 0 ? (
-        <>
-          <span className="sr-only">{text.slice(0, cut.from)}</span>
-          <span aria-hidden>…</span>
-        </>
-      ) : null}
-      <Found text={text.slice(cut.from)} found={found} />
+    <span className="min-w-0 truncate">
+      <span className={SECONDARY}><Found text={kind} found={found} /></span>
+      {scope === null ? null : <>(<Found text={scope} found={found} />)</>}
     </span>
   );
 }
 
-/** One past commit: its subject, its author where it is another person, and when it was made. */
-export const CommitRow = memo(function CommitRow({ commit, index, top, height, when, author, found, room, isOpen, tabIndex, onOpen, onFocus }: {
-  commit: GitPastCommit;
-  index: number;
-  top: number;
-  height: number;
-  when: string;
-  author: string | null;
-  found: string | null;
-  /** The column's width: a change of it fits the subject again. */
-  room: number;
-  isOpen: boolean;
-  tabIndex: number;
-  onOpen: (hash: string) => void;
-  onFocus: (index: number) => void;
-}) {
+/** Where a remote's branch stands, or a tag. */
+function Mark({ children, label }: { children: ReactNode; label: string }) {
   return (
-    <ListLine
-      top={top}
-      height={height}
-      data-testid="git-commit-row"
-      data-commit={commit.hash}
-      className={cn(
-        "-inset-x-3 rounded-chip hover:bg-[color:var(--color-overlay-1)]",
-        isOpen && "bg-[color:var(--color-elevated)] hover:bg-[color:var(--color-elevated)]",
-      )}
-    >
-      <RowButton
-        size="sm"
-        data-row-index={index}
-        tabIndex={tabIndex}
-        aria-current={isOpen ? "true" : undefined}
-        onFocus={() => onFocus(index)}
-        onClick={() => onOpen(commit.hash)}
-        className="h-7 min-w-0 gap-4 px-3 py-0"
-      >
-        <Subject
-          text={commit.subject}
-          found={found}
-          room={room}
-          className={
-            isOpen
-              ? "text-[color:var(--color-text-primary)]"
-              : commit.merge
-                ? "text-[color:var(--color-text-quaternary)]"
-                : "text-[color:var(--color-text-secondary)]"
-          }
+    <span title={label} className={badgeClass({ className: cn("max-w-32 gap-1.5 border border-[color:var(--color-border-strong)] font-mono", SECONDARY) })}>
+      {children}
+    </span>
+  );
+}
+
+/**
+ * One commit of the branch: what it did, and under that its type, its pull request, its author where it is
+ * another person, and how much it changed. A merge opens in place to the commits it brought.
+ */
+export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, top, height, isOpen, tabIndex, room, found, author, date, files, upstream, isUnfolded, onOpen, onFocus, onToggle }: RowPlace & {
+  commit: GitPastCommit;
+  author: string | null;
+  /** Said of what a search found; the day's heading says it otherwise. */
+  date: string | null;
+  /** `undefined` until they are counted. */
+  files: number | undefined;
+  /** The remote's branch, on the commit it stands on. */
+  upstream: string | null;
+  /** The commits it brought stand under it. */
+  isUnfolded: boolean;
+  onToggle: (merge: string, isOpen: boolean) => void;
+}) {
+  const t = useTranslations("atlasGit");
+  const id = useId();
+  const { kind, scope, title, pullRequest } = readSubject(commit);
+  const number = pullRequest ?? (commit.broughtBy ? readSubject({ subject: commit.broughtBy.subject, pullRequestTitle: "" }).pullRequest : null);
+  const tag = commit.tags[0];
+  return (
+    <ListLine top={top} height={height} data-testid="git-commit-row" data-commit={commit.hash} className="-left-3 right-0">
+      <div className={cn("relative h-full w-full min-w-0 rounded-card", pageRowClass(isOpen), !isOpen && cn("pr-2.5", HOVER), "py-1.5 pl-3")}>
+        <RowButton
+          data-row-index={index}
+          tabIndex={tabIndex}
+          aria-current={isOpen ? "true" : undefined}
+          aria-labelledby={`${id}-title`}
+          aria-describedby={`${id}-facts`}
+          onFocus={() => onFocus(index)}
+          onClick={() => onOpen(commit.hash)}
+          className="absolute inset-0 rounded-[inherit]"
         />
-        {author !== null ? (
-          <span className="max-w-32 shrink-0 truncate text-label text-[color:var(--color-text-tertiary)]">
-            <Found text={author} found={found} />
-          </span>
-        ) : null}
-        <span className="shrink-0 text-label whitespace-nowrap text-[color:var(--color-text-tertiary)] tabular-nums">{when}</span>
-      </RowButton>
+        <div className="pointer-events-none relative">
+          <div className="flex h-5 items-center">
+            <Subject id={`${id}-title`} text={title} found={found} room={room} className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]" />
+          </div>
+          <div className={cn("flex h-5 items-center gap-2.5 text-body whitespace-nowrap", TERTIARY)}>
+            <span id={`${id}-facts`} className="flex min-w-0 flex-1 items-center gap-2.5">
+              <CommitKindName kind={kind} scope={scope} found={found} />
+              {number === null ? null : <span className="shrink-0 tabular-nums">#{number}</span>}
+              {upstream === null ? null : <Mark label={t("history.upstreamHere", { upstream })}><span className="truncate">{upstream}</span></Mark>}
+              {tag === undefined ? null : (
+                <Mark label={commit.tags.join(", ")}>
+                  <Tag aria-hidden size={ICON_SIZE.sm} className="shrink-0" />
+                  <span className="truncate">{tag}</span>
+                </Mark>
+              )}
+              {author === null ? null : <span className="max-w-32 min-w-0 truncate"><Found text={author} found={found} /></span>}
+            </span>
+            {date === null ? null : <span className="shrink-0 tabular-nums">{date}</span>}
+            {canOpen(commit) ? (
+              <button
+                type="button"
+                data-testid="git-merge-toggle"
+                aria-expanded={isUnfolded}
+                tabIndex={tabIndex}
+                onFocus={() => onFocus(index)}
+                onClick={() => onToggle(commit.hash, !isUnfolded)}
+                className={controlClass({ shape: "link", tone: "secondary", hoverInk: "strong", className: "pointer-events-auto relative shrink-0 gap-0.5 text-body leading-body tabular-nums" })}
+              >
+                {t("history.brought", { count: commit.brought ?? 0 })}
+                <ChevronDown aria-hidden size={ICON_SIZE.sm} className={cn("transition-transform", isUnfolded && "-rotate-180")} />
+              </button>
+            ) : null}
+            {files === undefined ? null : <span className="min-w-16 shrink-0 text-right tabular-nums">{t("history.fileCount", { count: files })}</span>}
+          </div>
+        </div>
+      </div>
     </ListLine>
   );
 });
+
+/** What stands under an opened merge, on one ground of its own. */
+const INSET = "mr-2.5 min-w-0 flex-1 bg-[color:var(--color-panel)]";
+
+/** One commit that a merge brought. */
+export const MergedCommitRow = memo(function MergedCommitRow({ row, index, top, height, isOpen, tabIndex, room, found, onOpen, onFocus }: RowPlace & { row: LandedRow & { kind: "merged" } }) {
+  const { commit, isFirst, isLast } = row;
+  const { kind, scope, title } = readSubject(commit);
+  return (
+    <ListLine top={top} height={height} data-testid="git-merged-row" data-commit={commit.hash}>
+      <div className={cn(INSET, isFirst && "rounded-t-card", isLast && "rounded-b-card", isOpen && "mr-0 rounded-r-none")}>
+        <RowButton
+          size="sm"
+          data-row-index={index}
+          tabIndex={tabIndex}
+          aria-current={isOpen ? "true" : undefined}
+          onFocus={() => onFocus(index)}
+          onClick={() => onOpen(commit.hash)}
+          className={cn("h-7 min-w-0 gap-3.5 py-0 pl-3.5 text-body", isOpen ? cn(pageRowClass(true), "rounded-l-chip") : cn("rounded-chip pr-2.5", HOVER))}
+        >
+          <Subject text={title} found={found} room={room} className={isOpen ? "text-[color:var(--color-text-primary)]" : SECONDARY} />
+          <span className={cn("flex max-w-2/5 shrink-0", TERTIARY)}><CommitKindName kind={kind} scope={scope} found={found} /></span>
+        </RowButton>
+      </div>
+    </ListLine>
+  );
+});
+
+/** The rest of what a merge brought, read on a press; while the first are read it says so. */
+export function RestRow({ index, top, height, tabIndex, count, hasFailed, isFirst, onPress, onFocus }: Pick<RowPlace, "index" | "top" | "height" | "tabIndex" | "onFocus"> & {
+  count: number | null;
+  hasFailed: boolean;
+  isFirst: boolean;
+  onPress: () => void;
+}) {
+  const t = useTranslations("atlasGit");
+  return (
+    <ListLine top={top} height={height} data-testid="git-merged-rest">
+      <div className={cn(INSET, "rounded-b-card", isFirst && "rounded-t-card")}>
+        <RowButton size="sm" data-row-index={index} tabIndex={tabIndex} onFocus={() => onFocus(index)} onClick={onPress} className={cn("h-7 rounded-chip py-0 pr-2.5 pl-3.5 text-body", TERTIARY, HOVER)}>
+          <span role="status">{hasFailed ? t("history.broughtFailed") : count === null ? t("historyMoreBusy") : t("docHistoryMore", { count })}</span>
+        </RowButton>
+      </div>
+    </ListLine>
+  );
+}
