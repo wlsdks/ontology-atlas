@@ -98,13 +98,26 @@ newer_case = "a_newer_usage_file_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "session-list.json"
-owner = "session_reading::agent_sessions::list_choice"
-written_by = ["ListChoice::write"]
+owner = "confined_files::kept_choice"
+written_by = ["KeptChoice::write"]
 kind = "record"
 consent = true
 format = 1
 cap = "one, a yes or a no"
-newer_case = "a_newer_session_list_choice_is_kept_as_it_is"
+newer_case = "a_newer_yes_or_no_is_kept_as_it_is"
+told_apart_by = "confined_files::kept_choice"
+
+[[file]]
+place = "app-data"
+path = "load-read.json"
+owner = "confined_files::kept_choice"
+written_by = ["KeptChoice::write"]
+kind = "record"
+consent = true
+format = 1
+cap = "one, a yes or a no"
+newer_case = "a_newer_yes_or_no_is_kept_as_it_is"
+told_apart_by = "confined_files::kept_choice"
 
 [[file]]
 place = "app-data"

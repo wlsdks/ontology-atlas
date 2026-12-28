@@ -44,7 +44,10 @@ fn measured() -> (ScriptedProcesses, MachineFacts) {
 
 /// Whether the reading has rates, or why there is none.
 async fn rated(facts: &MachineFacts) -> Known<bool> {
-    let load = facts.load(LIMIT).await.expect("switched on");
+    let load = facts
+        .load(LoadReader::Work, LIMIT)
+        .await
+        .expect("switched on");
     load.map(|load| load.has_rates)
 }
 
@@ -69,18 +72,18 @@ fn until_the_switch_is_sent_and_while_it_is_off_nothing_is_read() {
     on_a_paused_clock(async {
         let (source, facts) = measured();
         for _ in 0..2 {
-            assert!(facts.load(LIMIT).await.is_none());
-            facts.switch_load(false).await;
+            assert!(facts.load(LoadReader::Work, LIMIT).await.is_none());
+            facts.switch_load(LoadReader::Work, false).await;
         }
         assert_eq!(
             source.reads(),
             Reads::default(),
             "[R-FACT-7] load was read with its switch unread or off"
         );
-        facts.switch_load(true).await;
+        facts.switch_load(LoadReader::Work, true).await;
         assert_eq!(rated(&facts).await, Known::Yes(false));
-        facts.switch_load(false).await;
-        assert!(facts.load(LIMIT).await.is_none());
+        facts.switch_load(LoadReader::Work, false).await;
+        assert!(facts.load(LoadReader::Work, LIMIT).await.is_none());
         assert_eq!(source.reads().computers, 1);
     });
 }
@@ -89,10 +92,10 @@ fn until_the_switch_is_sent_and_while_it_is_off_nothing_is_read() {
 fn two_asks_at_once_are_both_answered_with_one_reading() {
     on_a_paused_clock(async {
         let (source, facts) = measured();
-        facts.switch_load(true).await;
+        facts.switch_load(LoadReader::Work, true).await;
         let ask = || {
             let facts = facts.clone();
-            tokio::spawn(async move { facts.load(LIMIT).await })
+            tokio::spawn(async move { facts.load(LoadReader::Work, LIMIT).await })
         };
         let (one, other) = (ask(), ask());
         let (one, other) = (one.await.expect("told"), other.await.expect("told"));
@@ -108,11 +111,11 @@ fn two_asks_at_once_are_both_answered_with_one_reading() {
 fn a_reading_is_shared_for_four_seconds_and_on_again_changes_nothing() {
     on_a_paused_clock(async {
         let (source, facts) = measured();
-        facts.switch_load(true).await;
+        facts.switch_load(LoadReader::Work, true).await;
         rated(&facts).await;
         for _ in 0..3 {
             advance(SECOND).await;
-            facts.switch_load(true).await;
+            facts.switch_load(LoadReader::Work, true).await;
             assert_eq!(rated(&facts).await, Known::Yes(false));
         }
         assert_eq!(source.reads().computers, 1);
@@ -127,7 +130,7 @@ fn a_board_ask_with_load_lists_once_whichever_comes_first() {
     on_a_paused_clock(async {
         for load_first in [false, true] {
             let (source, facts) = measured();
-            facts.switch_load(true).await;
+            facts.switch_load(LoadReader::Work, true).await;
             if load_first {
                 rated(&facts).await;
             }
@@ -146,7 +149,7 @@ fn a_board_ask_with_load_lists_once_whichever_comes_first() {
 fn a_graphics_read_that_hangs_leaves_the_process_rows_fresh() {
     on_a_paused_clock(async {
         let (source, facts) = measured();
-        facts.switch_load(true).await;
+        facts.switch_load(LoadReader::Work, true).await;
         rated(&facts).await;
         let ends = source.hold_the_computer();
         advance(LOAD_SHARED_FOR).await;
@@ -178,7 +181,7 @@ fn a_graphics_read_that_hangs_leaves_the_process_rows_fresh() {
 fn a_refused_list_leaves_load_unknown_and_a_table_from_before_makes_no_figures() {
     on_a_paused_clock(async {
         let (source, facts) = measured();
-        facts.switch_load(true).await;
+        facts.switch_load(LoadReader::Work, true).await;
         facts.processes(LIMIT).await;
         advance(SHARED_FOR).await;
         source.refuse();
@@ -191,21 +194,24 @@ fn a_refused_list_leaves_load_unknown_and_a_table_from_before_makes_no_figures()
 fn switching_off_waits_out_a_read_in_flight_and_drops_every_reading() {
     on_a_paused_clock(async {
         let (source, facts) = measured();
-        facts.switch_load(true).await;
+        facts.switch_load(LoadReader::Work, true).await;
         let last = held(&facts).await;
         let ends = source.hold_the_computer();
         advance(LOAD_SHARED_FOR).await;
         let asking = tokio::spawn({
             let facts = facts.clone();
-            async move { facts.load(SECOND).await.is_some() }
+            async move { facts.load(LoadReader::Work, SECOND).await.is_some() }
         });
         until("the read begins", || source.reads().usages == 4).await;
         let off = tokio::spawn({
             let facts = facts.clone();
-            async move { facts.switch_load(false).await }
+            async move { facts.switch_load(LoadReader::Work, false).await }
         });
         yield_now().await;
-        assert!(facts.load(LIMIT).await.is_none(), "off counts at once");
+        assert!(
+            facts.load(LoadReader::Work, LIMIT).await.is_none(),
+            "off counts at once"
+        );
         assert!(!off.is_finished(), "[R-FACT-7] a read outlived the switch");
         drop(ends);
         off.await.expect("off");
@@ -219,25 +225,26 @@ fn switching_off_waits_out_a_read_in_flight_and_drops_every_reading() {
 fn switching_off_waits_for_who_still_reads_the_figures_but_not_for_a_read_that_hangs() {
     on_a_paused_clock(async {
         let (source, facts) = measured();
-        facts.switch_load(true).await;
-        let Some(Known::Yes(being_joined)) = facts.load(LIMIT).await else {
+        facts.switch_load(LoadReader::Work, true).await;
+        let Some(Known::Yes(being_joined)) = facts.load(LoadReader::Work, LIMIT).await else {
             panic!("a reading");
         };
         let off = tokio::spawn({
             let facts = facts.clone();
-            async move { facts.switch_load(false).await }
+            async move { facts.switch_load(LoadReader::Work, false).await }
         });
         advance(SECOND).await;
         assert!(!off.is_finished());
         drop(being_joined);
         off.await.expect("off");
 
-        facts.switch_load(true).await;
+        facts.switch_load(LoadReader::Work, true).await;
         let ends = source.hold_the_computer();
         let asked = facts.clone();
-        let asking = tokio::spawn(async move { asked.load(SECOND).await.is_some() });
+        let asking =
+            tokio::spawn(async move { asked.load(LoadReader::Work, SECOND).await.is_some() });
         until("the read begins", || source.reads().usages == 4).await;
-        let off = tokio::spawn(async move { facts.switch_load(false).await });
+        let off = tokio::spawn(async move { facts.switch_load(LoadReader::Work, false).await });
         yield_now().await;
         advance(LOAD_READ_DEADLINE).await;
         off.await.expect("off, though the read still hangs");
@@ -251,21 +258,22 @@ fn switching_off_waits_for_who_still_reads_the_figures_but_not_for_a_read_that_h
 fn off_and_on_again_during_a_read_that_hangs_begins_no_other() {
     on_a_paused_clock(async {
         let (source, facts) = measured();
-        facts.switch_load(true).await;
+        facts.switch_load(LoadReader::Work, true).await;
         let ends = source.hold_the_computer();
         let asked = facts.clone();
-        let asking = tokio::spawn(async move { asked.load(SECOND).await.is_some() });
+        let asking =
+            tokio::spawn(async move { asked.load(LoadReader::Work, SECOND).await.is_some() });
         until("the read begins", || source.reads().usages == 2).await;
         for _ in 0..2 {
             let off = tokio::spawn({
                 let facts = facts.clone();
-                async move { facts.switch_load(false).await }
+                async move { facts.switch_load(LoadReader::Work, false).await }
             });
             yield_now().await;
             advance(LOAD_READ_DEADLINE).await;
             off.await.expect("off");
-            assert!(facts.load(LIMIT).await.is_none());
-            facts.switch_load(true).await;
+            assert!(facts.load(LoadReader::Work, LIMIT).await.is_none());
+            facts.switch_load(LoadReader::Work, true).await;
             assert_eq!(rated(&facts).await, Known::Unknown(Why::Late));
         }
         assert!(asking.await.expect("an answer"));
@@ -294,7 +302,7 @@ fn a_rate_covers_the_time_between_its_reads_and_not_the_wait_for_a_table() {
             ..ScriptedUse::default()
         };
         source.uses(40, busy_for(Duration::ZERO));
-        facts.switch_load(true).await;
+        facts.switch_load(LoadReader::Work, true).await;
         rated(&facts).await;
 
         let waits = Arc::new([AtomicBool::new(false), AtomicBool::new(false)]);
@@ -312,7 +320,7 @@ fn a_rate_covers_the_time_between_its_reads_and_not_the_wait_for_a_table() {
         advance(LOAD_SHARED_FOR).await;
         let asking = tokio::spawn({
             let facts = facts.clone();
-            async move { facts.load(LIMIT).await }
+            async move { facts.load(LoadReader::Work, LIMIT).await }
         });
         until("the listing begins", || has_begun.load(SeqCst)).await;
         let wait = Duration::from_millis(1500);
@@ -333,7 +341,7 @@ fn a_rate_covers_the_time_between_its_reads_and_not_the_wait_for_a_table() {
 fn load_is_read_again_as_soon_as_there_is_a_table() {
     on_a_paused_clock(async {
         let (source, facts) = measured();
-        facts.switch_load(true).await;
+        facts.switch_load(LoadReader::Work, true).await;
         source.refuse();
         let refused = facts.processes(LIMIT).await;
         assert!(matches!(refused, Known::Unknown(Why::Refused)));
@@ -352,7 +360,7 @@ fn load_is_read_again_as_soon_as_there_is_a_table() {
 fn ten_seconds_after_the_last_ask_no_reading_is_held() {
     on_a_paused_clock(async {
         let (_, facts) = measured();
-        facts.switch_load(true).await;
+        facts.switch_load(LoadReader::Work, true).await;
         let last = held(&facts).await;
         tokio::time::sleep(SECOND * 9).await;
         assert!(last.upgrade().is_some());
@@ -362,8 +370,39 @@ fn ten_seconds_after_the_last_ask_no_reading_is_held() {
     });
 }
 
+/// Work goes out of sight while the panel stands open, and the other way round.
+#[test]
+fn who_looks_no_more_takes_no_figures_from_another_who_does() {
+    on_a_paused_clock(async {
+        let (source, facts) = measured();
+        for (one, other) in [
+            (LoadReader::Work, LoadReader::MenuBarPanel),
+            (LoadReader::MenuBarPanel, LoadReader::Work),
+        ] {
+            facts.switch_load(one, true).await;
+            assert!(facts.load(other, LIMIT).await.is_none(), "not asked for");
+            facts.switch_load(other, true).await;
+            let before = source.reads().computers;
+            assert!(facts.load(one, LIMIT).await.is_some());
+            assert!(facts.load(other, LIMIT).await.is_some());
+            assert_eq!(source.reads().computers, before + 1, "one reading for both");
+            facts.switch_load(one, false).await;
+            assert!(facts.load(one, LIMIT).await.is_none());
+            advance(SECOND).await;
+            let Some(Known::Yes(anew)) = facts.load_anew(other, LIMIT).await else {
+                panic!("a reading");
+            };
+            assert!(anew.has_rates, "the reading before was dropped");
+            assert_eq!(source.reads().computers, before + 2);
+            drop(anew);
+            facts.switch_load(other, false).await;
+            assert!(facts.load(other, LIMIT).await.is_none());
+        }
+    });
+}
+
 async fn held(facts: &MachineFacts) -> Weak<Load> {
-    let Some(Known::Yes(load)) = facts.load(LIMIT).await else {
+    let Some(Known::Yes(load)) = facts.load(LoadReader::Work, LIMIT).await else {
         panic!("a reading");
     };
     Arc::downgrade(&load.load)

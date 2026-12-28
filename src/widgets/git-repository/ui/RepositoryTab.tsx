@@ -568,7 +568,7 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
           ref={keptScroll}
           data-testid="git-column"
           onScroll={(event) => setCommitsUp(event.currentTarget.scrollTop >= commitsTop() - 1)}
-          className={cn("relative -ml-3 min-h-0 flex-1 overflow-y-auto overscroll-contain pl-3 [scrollbar-width:none]", away, isAbortAsked && STEPS_BACK)}
+          className={cn("relative -ml-4 min-h-0 flex-1 overflow-y-auto overscroll-contain pl-4 [scrollbar-width:none]", away, isAbortAsked && STEPS_BACK)}
         >
           <div className={cn("pr-5", PLACE_FOLDED)}>
             {isReading ? <ListNotice live>{t("loading")}</ListNotice> : null}

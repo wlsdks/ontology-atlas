@@ -700,7 +700,7 @@ The macOS shell also owns one Rust-native menu-bar item. It shows who waits, fro
 crate `tower-watch` ([`features/menu-bar.md`](features/menu-bar.md)), and opens the existing main
 window at a session in Work, or quits. Its panel (`src-tauri/src/app_shell/tray/panel.rs`) is made of
 AppKit views on each opening and dropped on closing: a second page would cost WebKit's helpers while the
-window is closed. It creates no webview, background service, webview
+window is closed. What this Mac spends is read for it by `src-tauri/src/app_shell/this_mac.rs`, only while it is open. It creates no webview, background service, webview
 tray permission, or website equivalent. A row's press reaches the page as a pressed install link
 does, by the address Rust keeps until the page takes it; no link from outside names such an address.
 

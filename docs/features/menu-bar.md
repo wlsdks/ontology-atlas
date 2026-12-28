@@ -38,8 +38,9 @@ chosen in Atlas, and stands on the Mac's own translucent material.
 | Those that wait | a raised row each, first those that waited before Atlas looked, then the longest wait: the project, the worktree beside it, what is awaited and for how long, and **Open**. A task that asks to run a command is a card, on which you [answer](#answer-a-task) |
 | What Atlas can say | nothing needs you; or it cannot tell who waits, since when, with **Read again**; or no folder is open, or session status is off, with a button that opens the place to change it |
 | Those to look at | sessions that waited when their list was last read, that may wait, or that failed |
-| Working, Idle | one line each with the number and the projects; a press unfolds the sessions in place of the names, and keeps the name of a project all of them share. **Idle** is unfolded at each opening, the last to stop on top, each with how long it has been idle. One session alone stands in the line itself. Atlas cannot tell a finished session from an idle one |
+| Working, Idle | one line each with the number and the projects, or, where all of them share one project, that project and their worktrees; a press unfolds the sessions in place of the names, and keeps that project's name. **Idle** is unfolded at each opening, the last to stop on top, each with how long it has been idle. One session alone stands in the line itself. Atlas cannot tell a finished session from an idle one |
 | What Atlas did by itself | build cache it cleared under [the amount you set](work-status.md): how many GB more are free, and how long ago. A press opens Resources in Work. Nothing stands here otherwise |
+| This Mac | on a darker ground: how much of the processor and the memory is used and who takes the most, how much of the disk is left, how hot it is, how fast its fans turn, and which programs listen on a port. See [This Mac](#this-mac) |
 | The foot | **Open Atlas** and **Quit**; above them, once Atlas is to quit when agents finish, that sentence and **Cancel** |
 
 - **Moru** stands in the first row and shows what it says: he calls while somebody waits for you, has crosses
@@ -68,6 +69,33 @@ chosen in Atlas, and stands on the Mac's own translucent material.
 - **Keys and VoiceOver.** The arrows move between the rows, Tab also goes through the buttons of a card,
   Return and Space press, Right and Left unfold and fold. Each row is read as one sentence. With Reduce Motion nothing slides; Reduce Transparency
   and Increase Contrast are followed.
+
+## This Mac
+
+It shows at every opening and stands in its place from the first moment; the processor's figure comes after about
+a second. A press on a row opens Resources in Work, which says more.
+
+| Row | Says |
+|---|---|
+| **CPU** | the cores in use of those the Mac has, as a bar with one cell a core. The light part and the name beside it are the session or program that takes the most; **other** is everything else |
+| **Memory** | the same in GB, with a cell for every 4 GB, or 16 cells above 64 GB. **Running low** or **Not enough** stands there when macOS says that pressure on memory is high or critical, and not because much is used |
+| **Disk** | the GB left on the disk of your home folder, and its size |
+| **Heat** | what the hottest of the Mac's own sensors reads, what macOS makes of the heat, and the turns of its fastest fan. **Normal**, **Slightly high** and **Mac may slow down** are macOS's judgement, not one of the degrees: 100°C is normal under load. A Mac that tells neither has no such row, and one without fans has no fan |
+| **Ports** | how many are open, and the first of them with the session or folder they run for, or else their program. A press unfolds them: the port, the program, and the session, the folder or macOS it runs for |
+
+- **What is wrong is told apart** by an amber triangle and an amber, bold figure: little memory, little disk
+  left, or heat that slows the Mac. A busy processor alone is nothing wrong. Little disk is less than a tenth, or, with
+  [an amount to keep free](work-status.md) set, when clearing cannot keep it.
+- **The name stays** until another session or program takes a core or a GB more, so two alike do not take turns.
+- **It is read every five seconds while the panel is open**, and not at all once it closes. Nothing of it is
+  kept or sent. With **Settings › Work › Memory, CPU, GPU, ports** switched off, none of it is read or shown, and before Atlas's window was opened
+  once after this came, neither.
+- **No port is stopped here.** Resources does that.
+- **Not known is said.** What macOS does not tell reads *Could not be read*; one reading that fails keeps the
+  figures before it.
+
+[The decision](../records/decisions/2026-12-28-this-mac-in-the-menu-bar-panel-89b8db28-c9ed-4e17-86f6-4ebdf6feb19f.md)
+holds the reasons.
 
 ## Answer a task
 

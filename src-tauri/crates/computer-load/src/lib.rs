@@ -1,6 +1,7 @@
 //! What this computer spends on each agent session, by tool and by port, and the one act on it.
 //!
 //! - [`load`]: the memory and CPU of each session and the ports its programs listen on.
+//! - [`load_choice`]: whether the person lets any of it be read.
 //! - [`process_signal`]: which dev server may be stopped, and the one signal a stop sends.
 //! - `dev_server_stop`: the act itself.
 #![deny(unsafe_code)]
@@ -25,6 +26,8 @@ use test_git_settings as test_program;
 mod contract_samples;
 mod dev_server_stop;
 pub mod load;
+#[cfg(target_os = "macos")]
+pub mod load_choice;
 pub mod operations;
 pub mod process_signal;
 pub mod this_computer;
