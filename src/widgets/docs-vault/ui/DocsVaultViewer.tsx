@@ -67,6 +67,11 @@ interface Props {
    */
   onCitationPress?: (citation: ViewerCitation, button: HTMLButtonElement) => void;
   markSourceLines?: boolean;
+  /**
+   * A file an agent reads rather than a document of the map, on ground its host lays out: its headings
+   * stay as written, and links, pictures, code words and tables are text alone, with nothing to press.
+   */
+  isPlainText?: boolean;
 }
 
 export function DocsVaultViewer({
@@ -88,6 +93,7 @@ export function DocsVaultViewer({
   onConceptNavigate,
   onCitationPress,
   markSourceLines = false,
+  isPlainText = false,
 }: Props) {
   const t = useTranslations('vaultWidgets.viewer');
   const libraryT = useTranslations('library');
@@ -202,9 +208,10 @@ export function DocsVaultViewer({
       highlightChildren,
       markSourceLines,
       resolveImage,
+      isPlainText,
     }),
     [
-      doc.slug, getDocAddress, getProjectAddress, highlightChildren, libraryT, linkTargets,
+      doc.slug, getDocAddress, getProjectAddress, highlightChildren, isPlainText, libraryT, linkTargets,
       markSourceLines, normalizedOriginalPaths, normalizedVaultSlugs, onCitationPress,
       onConceptNavigate, onNavigate, onSourceNavigate, resolveImage, scrollToAnchor, t,
       vaultSlugs,
@@ -223,12 +230,12 @@ export function DocsVaultViewer({
       remarkGfm,
       remarkHeadingAnchors,
       ...(isLibraryReader ? [() => readerTree((counts) => { drawnCitations.current = counts; }, sectionWords)] : []),
-      () => remarkSectionHeadings(sectionHeading),
+      ...(isPlainText ? [] : [() => remarkSectionHeadings(sectionHeading)]),
       // The anchors are counted before the title goes, so the other headings keep theirs.
       ...(titleDrawnAbove ? [[remarkWithoutTitle, isLibraryReader ? doc.title : undefined] as [typeof remarkWithoutTitle, string | undefined]] : []),
       () => sourceCitations({ ownSource, keepsWithWord: !highlightQuery, t: libraryT }),
     ],
-    [doc.title, highlightQuery, isLibraryReader, libraryT, ownSource, sectionHeading, sectionWords, titleDrawnAbove],
+    [doc.title, highlightQuery, isLibraryReader, isPlainText, libraryT, ownSource, sectionHeading, sectionWords, titleDrawnAbove],
   );
   const rendered = useMemo(
     () => (raw === null ? null : (
@@ -239,7 +246,7 @@ export function DocsVaultViewer({
     [components, raw, remarkPlugins],
   );
 
-  const columnClass = titleDrawnAbove
+  const columnClass = isPlainText ? "[--measure-prose:none] [&>:first-child]:mt-0" : titleDrawnAbove
     ? "mx-auto max-w-[var(--measure-doc-column)] px-10 pt-3"
     : "mx-auto max-w-[var(--measure-doc-column)] px-10 py-10";
 

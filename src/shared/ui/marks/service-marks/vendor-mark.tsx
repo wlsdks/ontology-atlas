@@ -8,7 +8,8 @@ import { cn } from '@/shared/lib/cn';
  */
 const BUNDLED_MARK = /^\/acp-icons\/[a-z0-9-]+\.svg$/;
 
-function maskOf(src: string, ink: string): CSSProperties {
+/** `src` is a bundled mark's path, never text from outside. */
+export function maskOf(src: string, ink: string): CSSProperties {
   const image = `url("${src}")`;
   return {
     backgroundColor: ink,

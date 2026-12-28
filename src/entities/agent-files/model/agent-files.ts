@@ -60,6 +60,23 @@ const MCP_TOOL_RE = /\bmcp__([a-z0-9][a-z0-9_-]*)__[a-z0-9_]+/gi;
 const TOML_MCP_SECTION_RE =
   /^[ \t]*\[[ \t]*(?:mcp_servers|"mcp_servers"|'mcp_servers')[ \t]*\.[ \t]*(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_-]+))/gm;
 
+const MCP_JSON_PATH = '.mcp.json';
+const CODEX_CONFIG_PATH = '.codex/config.toml';
+
+/** The MCP servers a config file names, in its order; none for any other file and for one that cannot be parsed. O(text). */
+export function mcpServerNames(path: string, text: string): string[] {
+  if (path === CODEX_CONFIG_PATH) {
+    return [...new Set([...text.matchAll(TOML_MCP_SECTION_RE)].map((match) => (match[1] ?? match[2] ?? match[3])!))];
+  }
+  if (path !== MCP_JSON_PATH) return [];
+  try {
+    const servers = (JSON.parse(text) as { mcpServers?: unknown } | null)?.mcpServers;
+    return servers && typeof servers === 'object' ? Object.keys(servers) : [];
+  } catch {
+    return [];
+  }
+}
+
 const NON_ENGLISH_SCRIPT_RE =
   /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]/gu;
 
@@ -548,25 +565,8 @@ function checkMcpGrants(
   drift: AgentDriftFinding[],
 ) {
   const sources = [
-    {
-      prefix: '.claude/agents/',
-      configPath: '.mcp.json',
-      read: (text: string): Set<string> => {
-        const servers = (JSON.parse(text) as { mcpServers?: unknown })?.mcpServers;
-        return new Set(servers && typeof servers === 'object' ? Object.keys(servers) : []);
-      },
-    },
-    {
-      prefix: '.agents/agents/',
-      configPath: '.codex/config.toml',
-      read: (text: string): Set<string> => {
-        const found = new Set<string>();
-        for (const match of text.matchAll(TOML_MCP_SECTION_RE)) {
-          found.add((match[1] ?? match[2] ?? match[3]) as string);
-        }
-        return found;
-      },
-    },
+    { prefix: '.claude/agents/', configPath: MCP_JSON_PATH },
+    { prefix: '.agents/agents/', configPath: CODEX_CONFIG_PATH },
   ];
 
   const undeclared = new Set<string>();
@@ -585,12 +585,7 @@ function checkMcpGrants(
     anyConfig = true;
     briefsChecked += briefs.length;
 
-    let declared = new Set<string>();
-    try {
-      declared = source.read(configRecord.entry.content);
-    } catch {
-      declared = new Set();
-    }
+    const declared = new Set(mcpServerNames(source.configPath, configRecord.entry.content));
     if (declared.size === 0) {
       unparseableConfigs.push(source.configPath);
       drift.push({
