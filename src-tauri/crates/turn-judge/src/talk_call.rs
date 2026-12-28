@@ -61,7 +61,7 @@ pub enum TalkRuling {
 }
 
 /// The tools of Atlas's server that a run of its own may use unasked whatever they are given.
-const OPEN_WHATEVER_THEY_ARE_GIVEN: [&str; 15] = [
+const OPEN_WHATEVER_THEY_ARE_GIVEN: [&str; 17] = [
     "compile_ontology",
     "connection_info",
     "find_backlinks",
@@ -78,6 +78,9 @@ const OPEN_WHATEVER_THEY_ARE_GIVEN: [&str; 15] = [
     "add_concepts",
     "add_relation",
     "add_relations",
+    // The agent's own notes of its work.
+    "start_ticket",
+    "update_ticket",
 ];
 /// Those that go unasked only where what they are given stays in the opened folders, or keeps every body.
 const OPEN_BY_WHAT_THEY_ARE_GIVEN: [&str; 9] = [
@@ -121,7 +124,7 @@ impl TalkCall<'_> {
     pub fn does(&self) -> CallDoes {
         match self.of_atlas().map(rule_of) {
             None => self.does,
-            Some(Some(ToolRule::Reads)) => CallDoes::Reads,
+            Some(Some(ToolRule::Reads | ToolRule::OwnNotes)) => CallDoes::Reads,
             Some(_) => CallDoes::Writes,
         }
     }
@@ -134,6 +137,12 @@ impl TalkCall<'_> {
                 ServerFrom::Elsewhere => return TalkRuling::HeldBack(WhyHeldBack::NotOfAtlas),
                 ServerFrom::NotKnown => return self.asks(limit),
             }
+        }
+        if of_atlas.is_some_and(|tool| matches!(rule_of(tool), Some(ToolRule::OwnNotes))) {
+            return match limit {
+                TurnLimit::ReadsOnly => TalkRuling::HeldBack(WhyHeldBack::ReadsOnly),
+                TurnLimit::Follows | TurnLimit::AsksEachWrite => TalkRuling::Goes,
+            };
         }
         match (limit, self.does()) {
             (TurnLimit::ReadsOnly, CallDoes::Writes) => {
@@ -172,6 +181,7 @@ impl TalkCall<'_> {
                     Unasked::When(is_so) => is_so(self.arguments, opened),
                     Unasked::WithinBudget { .. } | Unasked::Never => false,
                 },
+                Some(ToolRule::OwnNotes) => true,
                 None => false,
             };
         if goes {

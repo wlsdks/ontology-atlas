@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Added — tickets of an agent's work (2026-12-28)
+
+- `start_ticket` and `update_ticket` write what a piece of work was asked, may
+  change and left, one Markdown file each in the Git folder all worktrees of the
+  repository share. They are listed under the full profile only, 26 tools
+  (13 read, 13 write), and hidden and refused under `OATLAS_READ_ONLY`.
+- A ticket stands for its branch and follows a new one made in its folder. A line
+  that another agent adds carries that agent's name.
+- They ask nobody, also under `OATLAS_WRITE_CONSENT`: they change no file of the
+  project, the vault, the index or a branch.
+- New error codes, of these two tools alone: `no_repository`,
+  `not_this_repository`, `no_such_ticket`, `written_by_newer`, `damaged`, `busy`,
+  `full`, `not_written`.
+
 ### Fixed — scan boundary: default root too wide (2026-12-24)
 
 - With `OATLAS_REPO_ROOT` unset and no Git repository around the vault or the

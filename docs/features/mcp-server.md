@@ -31,6 +31,18 @@ landed, the app could say "no code folder is connected" and name
 `connect_source` as the next action while nothing outside the macOS folder
 picker could perform it.
 
+**Tickets of an agent's work (2026-12-28).** `start_ticket` writes what a piece of
+work was asked, may change and is done by, before its first change;
+`update_ticket` adds what was found on the way and closes it with what was
+decided, left out and not checked. Each is one Markdown file in
+`ontology-atlas/tickets/` of the Git folder that all worktrees of the
+repository share, so an agent in another worktree is told at its start which
+open tickets may change the same places. Nobody types where a ticket stands:
+Atlas works it out from Git, and a folder without Git has none. The two tools
+change no file of the project or the map, so they never ask first, and
+`OATLAS_READ_ONLY` hides them ([decision](../records/decisions/2026-12-28-agents-write-tickets-without-asking-4c537888-dc53-4753-b7e6-ebeb38c5135e.md),
+[contract](../../mcp/README.md#tickets)).
+
 **Workflow automation** (Claude Code + Codex):
 
 | Trigger | What | Where |

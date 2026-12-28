@@ -50,6 +50,9 @@ const VAULT_TOOL_KEYS: Readonly<Record<string, string>> = {
   connect_project_source: 'connectSource',
   disconnect_project_source: 'disconnectSource',
   finalize_project_meaning: 'judgeMeaning',
+
+  start_ticket: 'startTicket',
+  update_ticket: 'updateTicket',
 };
 
 /** Two calls read as another when one argument says so (see `atlasCallIntent`). */

@@ -159,6 +159,28 @@ fn a_tool_of_atlas_goes_only_where_it_stays_in_the_opened_folders() {
 }
 
 #[test]
+fn a_ticket_never_asks_and_is_held_back_where_a_turn_only_reads_or_the_server_is_not_atlas_s() {
+    let goes = || TalkRuling::Goes;
+    let held = || TalkRuling::HeldBack(WhyHeldBack::ReadsOnly);
+    for tool in ["start_ticket", "update_ticket"] {
+        for (limit, rules) in [
+            (TurnLimit::Follows, goes()),
+            (TurnLimit::AsksEachWrite, goes()),
+            (TurnLimit::ReadsOnly, held()),
+        ] {
+            for asking in [AgentAsks::ThePerson, AgentAsks::Nobody] {
+                let ruling = ruled(&atlas(tool), CallDoes::NotKnown, limit, asking);
+                assert_eq!(ruling, rules, "{tool} under {limit:?}");
+            }
+        }
+        let from = |place| unlimited(tool, json!({}), place);
+        assert_eq!(from(ServerFrom::NotKnown), TalkRuling::Asks);
+        let held = TalkRuling::HeldBack(WhyHeldBack::NotOfAtlas);
+        assert_eq!(from(ServerFrom::Elsewhere), held);
+    }
+}
+
+#[test]
 fn what_takes_a_text_or_a_concept_away_asks() {
     let ruling = |tool: &str, given: Value| unlimited(tool, given, ServerFrom::TheRun);
     let patch = |body: &str| ruling("patch_concept", json!({ "slug": "a", "body": body }));
@@ -204,7 +226,9 @@ fn every_tool_the_server_lists_is_of_one_kind_here_and_a_path_is_looked_at() {
     for tool in listed.as_array().expect("tools") {
         let name = tool["name"].as_str().expect("a name");
         let reads = tool["annotations"]["readOnlyHint"] == true;
-        assert_eq!(!reads, WRITES_IN_A_TALK.contains(&name), "{name}");
+        let notes_of_its_own = ["start_ticket", "update_ticket"].contains(&name);
+        let writes = WRITES_IN_A_TALK.contains(&name);
+        assert_eq!(!reads, writes || notes_of_its_own, "{name}");
         let given = tool["inputSchema"]["properties"].as_object();
         let takes_a_folder = given.is_some_and(|given| {
             given

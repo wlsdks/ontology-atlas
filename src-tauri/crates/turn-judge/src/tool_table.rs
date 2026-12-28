@@ -8,7 +8,13 @@ pub type Arguments = Map<String, Value>;
 
 pub(crate) enum ToolRule {
     Reads,
-    Writes { unasked: Unasked, files: FilesOf },
+    /// It writes the agent's own note of its work beside the project, as a to-do list of its program is,
+    /// and changes no file of the project or the map.
+    OwnNotes,
+    Writes {
+        unasked: Unasked,
+        files: FilesOf,
+    },
 }
 
 /// The files a write touches, below the vault; `None` when its arguments do not name them all.
@@ -49,6 +55,7 @@ pub(crate) fn rule_of(tool: &str) -> Option<ToolRule> {
         | "read_source"
         | "validate_vault"
         | "validate_wiki" => return Some(ToolRule::Reads),
+        "start_ticket" | "update_ticket" => return Some(ToolRule::OwnNotes),
         "add_concept" | "add_relation" | "disconnect_project_source" | "remove_relation" => {
             (Always, written_files::unnamed)
         }

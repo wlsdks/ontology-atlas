@@ -219,7 +219,7 @@ describe('package contract helpers', () => {
   it('keeps the tools/list annotation census on its published contract', () => {
     assert.equal(
       expectedToolsListAnnotationSummary(),
-      '24/24 titled; 13/13 read; 11/11 write; 9/9 destructive; 15/15 idempotent; 24/24 local-only',
+      '26/26 titled; 13/13 read; 13/13 write; 9/9 destructive; 15/15 idempotent; 26/26 local-only',
     );
   });
 
