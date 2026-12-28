@@ -119,7 +119,7 @@ it('wakes at a pressed question, which waits in the box to be sent', async () =>
 });
 
 describe('where the folder has a talk of before', () => {
-  const said = { stands: 'answered', turns: [turnOf('turn-1')], lines: [lineOf('person-1', { kind: 'person', text: 'What is a launch?', written: 'here' }, 'turn-1'), lineOf('w1', saidOf('A day.'), 'turn-1')] } satisfies Parameters<typeof claude.talk.keep>[1];
+  const said = { stands: 'answered', turns: [turnOf('turn-1')], lines: [lineOf('person-1', { kind: 'person', text: 'What is a launch?', added: null, written: 'here' }, 'turn-1'), lineOf('w1', saidOf('A day.'), 'turn-1')] } satisfies Parameters<typeof claude.talk.keep>[1];
 
   it('shows it at once, without the first words before it, and starts nothing for it', async () => {
     claude.talk.keep('c-1', said);

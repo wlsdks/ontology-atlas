@@ -153,6 +153,8 @@ pub enum LineBody {
     /// Of no turn while it waits for the agent.
     Person {
         text: String,
+        /// The request for a report that Atlas added, with which `text` ends.
+        added: Option<String>,
         written: Written,
     },
     Words {
@@ -519,7 +521,7 @@ impl TalkLine {
     pub(super) fn bytes(&self) -> usize {
         const NAMES_AND_TIMES: usize = 300;
         let texts = match &self.body {
-            LineBody::Person { text, .. } => text.len(),
+            LineBody::Person { text, added, .. } => text.len() + added.as_ref().map_or(0, String::len),
             LineBody::Words { text, heard } => {
                 let behind = match heard {
                     HowHeard::NotWhole { behind } => behind.iter().map(String::len).sum(),
