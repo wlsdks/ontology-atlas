@@ -4,8 +4,10 @@
   /* The surfaces of the app's window, each a step nearer than the one before. */
   --scene-ground: #141412;
   --scene-panel: var(--color-elevated);
-  --scene-pane: #1f1f1d;
   --scene-raised: #262623;
+  /* A terminal, and the line around it. */
+  --scene-terminal: #0f0f0e;
+  --scene-ring: rgba(255, 255, 255, 0.13);
   /* The light of what was left out or asks, and of what overlaps. */
   --amber-heart: rgba(244, 183, 49, 0.26);
   --amber-middle: rgba(244, 183, 49, 0.09);
@@ -67,16 +69,6 @@
   background: radial-gradient(closest-side, var(--lilac-heart), var(--lilac-middle) 48%, transparent);
 }
 
-/* A window, or a piece of one. */
-.surface {
-  border-radius: 14px;
-  background: linear-gradient(#1b1b19, #151513);
-  box-shadow:
-    0 0 0 1px var(--color-border-strong),
-    inset 0 1px 0 var(--scene-sheen),
-    0 50px 100px -30px #000;
-}
-
 .code {
   font-family: var(--font-mono);
   font-size: 0.96em;
@@ -113,12 +105,6 @@
   line-height: 20px;
   text-align: center;
   color: var(--color-text-on-accent);
-}
-
-.overlap {
-  width: 24px;
-  height: 17px;
-  color: #b9beff;
 }
 
 .button {
@@ -180,26 +166,4 @@
   white-space: nowrap;
   color: var(--color-text-primary);
   pointer-events: none;
-}
-
-.hand {
-  position: absolute;
-  z-index: 8;
-  top: 0;
-  left: 0;
-  width: 20px;
-  height: 24px;
-  pointer-events: none;
-}
-
-.hand svg {
-  display: block;
-  width: 20px;
-  height: 24px;
-  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.6));
-}
-
-.hand path {
-  fill: #fff;
-  stroke: #0b0b0a;
 }
