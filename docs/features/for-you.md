@@ -211,7 +211,8 @@ Needs input), and the waiting count stays on its tile.
   Improve's own condition (`improveOffersKeep`). The quoted note is Improve's
   `rules.<key>.body`, the text Keep writes (a Rust test holds the two equal).
 - The rail: `AppNavRail` draws one count on For you's tile, the open asks and
-  documents' rows less the answered questions (`useForYouCount`) plus Improve's proposals. Review and
+  documents' rows less the answered questions (`useForYouCount`) plus Improve's proposals, and while
+  For you is open the Claude Code sessions it lists (`useListedSessionCount`). Review and
   Harness draw none; Harness still opens Improve while proposals wait.
 
 ## Limits
@@ -224,8 +225,10 @@ Needs input), and the waiting count stays on its tile.
   and that clock is For you's own: Work's wait clock
   does not continue across the two pages. Atlas never reads what the session
   asks.
-- The rail's count leaves Claude Code sessions out, since their list is read
-  only while For you or Monitor is visible; the page's head counts them.
+- While For you is closed, the rail's count leaves Claude Code sessions outside
+  Atlas out, since their list is read only for a visible page (`37ad7ca2`); the
+  tile's hint says so. While it is open, the rail and the page's head count the
+  same rows.
 - Sessions open Work without pointing at the row: Work takes no
   address for one yet. See the conversation opens Review's Unverified tab at the question's line
   (`/changes?view=unverified&line=<slug>:<line>`, see [unknowns.md](unknowns.md)). The link is absent
