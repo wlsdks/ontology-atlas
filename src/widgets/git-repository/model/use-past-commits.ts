@@ -102,24 +102,26 @@ export function usePastCommits(vaultPath: string, { id, head }: CommitsOf, typed
     [vaultPath, id, head, setPlain, latest],
   );
 
+  /** No search, and somebody else shows the history: a search that ended leaves nothing behind. */
+  const isIdle = query === null && !readsPlain;
+  if (isIdle && found !== null) setFound(null);
+  if (isIdle && failed) setFailed(false);
   const shown = found ?? plain;
   const isCurrent = shown !== null && shown.query === query && shown.head === (head ?? null);
   const loaded = plain?.commits.length ?? 0;
   const retry = () => readDownTo(query === null ? Math.max(1, loaded) : 1, query, null);
   const readAfter = useRef(acts);
   const readIfOld = useEffectEvent(() => {
-    // Which commit the branch stands on comes with the changed files; until then nothing is asked twice.
-    if (query === null && !readsPlain) {
+    if (isIdle) {
       asked.current += 1;
-      setFound(null);
-      setFailed(false);
       return;
     }
+    // Which commit the branch stands on comes with the changed files; until then nothing is asked twice.
     if (head === undefined || (isCurrent && readAfter.current === acts)) return;
     readAfter.current = acts;
     retry();
   });
-  useEffect(() => readIfOld(), [vaultPath, id, head, query, acts, readsPlain]);
+  useEffect(() => readIfOld(), [vaultPath, id, head, query, acts, isIdle]);
 
   const readMore = useCallback(() => {
     if (shown?.more && isCurrent) readDownTo(shown.commits.length + 1, shown.query, shown);

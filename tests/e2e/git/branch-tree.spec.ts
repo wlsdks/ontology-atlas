@@ -198,15 +198,19 @@ for (const [name, width, height] of [["wide", 1728, 1085], ["tablet", 1040, 720]
     await open(page);
     await expectApart(page);
     await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    // The page takes the whole width by then, and the list stands behind its button.
+    await page.getByTestId("page-list-button").click();
     await expectApart(page);
   });
 }
 
 async function expectApart(page: Page) {
+  const more = page.getByTestId("git-tree-more").first();
+  expect((await more.getByRole("button").boundingBox())!.height).toBeLessThanOrEqual((await more.boundingBox())!.height);
   await expect.poll(() =>
     page.locator('[data-testid="git-tree-row"][data-branch]').evaluateAll((rows) => {
       const end = document.querySelector('[data-testid="git-column"]')!.getBoundingClientRect().right;
-      return rows.every((row) => {
+      return rows.length > 3 && rows.every((row) => {
         const [title, name] = [row.querySelector('[id$="-title"]')!, row.querySelector("[title][aria-hidden]")!].map((el) => el.getBoundingClientRect());
         return title!.width > 40 && title!.right <= name!.left && name!.right <= end && name!.height <= row.getBoundingClientRect().height;
       });

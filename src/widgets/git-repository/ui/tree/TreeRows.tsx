@@ -122,7 +122,7 @@ export const TreeCommitRow = memo(function TreeCommitRow({ kind, commit, index, 
 export function TreeMoreRow({ index, top, height, tabIndex, words, onPress, onFocus }: RowPlace & { words: string; onPress: () => void }) {
   return (
     <ListLine top={top} height={height} data-testid="git-tree-more" className="-left-3.5 right-0">
-      <RowButton size="sm" data-row-index={index} tabIndex={tabIndex} onFocus={() => onFocus(index)} onClick={onPress} className={cn("mr-2.5 h-full rounded-card py-0 pr-2.5 text-body", TITLE_IN_ROW, TERTIARY, HOVER)}>
+      <RowButton size="sm" data-row-index={index} tabIndex={tabIndex} onFocus={() => onFocus(index)} onClick={onPress} className={cn("mr-2.5 h-full min-h-0 rounded-card py-0 pr-2.5 text-body", TITLE_IN_ROW, TERTIARY, HOVER)}>
         {/* No role: what a status says is left out of its button's name. */}
         <span aria-live="polite">{words}</span>
       </RowButton>
@@ -137,7 +137,7 @@ export interface HeadingWords {
 }
 
 /** The words of a heading: 20 high, 6 over its first row. */
-const HEADING = "items-end gap-2 pb-1.5 text-body";
+const HEADING = "items-end gap-2 pb-[6px] text-body";
 const KEPT_END = 12;
 
 export function HeadingLine({ name, beside }: HeadingWords) {

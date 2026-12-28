@@ -34,3 +34,13 @@ it("waits no longer once the person types on, also when they come back to the sa
   await waitFor(() => expect(result.current.shown?.query).toBe("fix"));
   expect(tell).not.toHaveBeenCalled();
 });
+
+it("asks for no history while another list shows it, and forgets a search once it is cleared", async () => {
+  const { result, rerender } = renderHook(({ typed }) => usePastCommits("/idle", { id: null, head: "head" }, typed, 0, false, () => {}), { initialProps: { typed: "" } });
+  expect(gitRepositoryHistory).not.toHaveBeenCalled();
+  rerender({ typed: "fix" });
+  await waitFor(() => expect(result.current.shown?.query).toBe("fix"));
+  rerender({ typed: "" });
+  await waitFor(() => expect(result.current.shown).toBeNull());
+  expect(gitRepositoryHistory).toHaveBeenCalledTimes(1);
+});
