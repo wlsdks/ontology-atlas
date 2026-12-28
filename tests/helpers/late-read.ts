@@ -1,6 +1,5 @@
 import type { OperationFailure } from '@/shared/contract/failure';
 import type * as WorkStatus from '@/shared/lib/work-status/tauri-work-status';
-import type * as WorkStatusField from '@/shared/lib/work-status/tauri-work-status-field';
 import { type Operations, replyOf } from '@/shared/lib/atlas-client/call';
 
 /** What the app rejects a read with whose deadline passed; `afterMs` is the pause that read asks for. */
@@ -16,7 +15,7 @@ export const lateAfter = (ms: number, afterMs?: number) => () => new Promise<nev
 export type ReadOf<Name extends keyof Operations> = (...args: any[]) => Promise<Operations[Name]['output']>;
 
 type Fakes = Record<string, (...args: never[]) => unknown>;
-type Wrappers = typeof WorkStatus & typeof WorkStatusField;
+type Wrappers = typeof WorkStatus;
 type ValueOf<Name extends keyof Wrappers> = Wrappers[Name] extends (...args: never[]) => Promise<infer Answer> ? Extract<Answer, { kind: 'ok' }> extends { value: infer Value } ? Value : never : never;
 
 /** Each `read` answers what its wrapper can; a bare `vi.fn()` could answer anything, so it does not fit. */

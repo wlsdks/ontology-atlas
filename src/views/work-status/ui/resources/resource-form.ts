@@ -27,6 +27,9 @@ export const RESOURCE_FORM: Record<ResourceSize, ResourceForm> = {
   w: { bar: 168, ports: 728, portPlate: 176, serverBar: 52, appCells: 4, name: 340, sessionRow: 60, denseSessionRow: 60, outsideRow: 44, kinds: 3, outsidePrograms: 5 },
 };
 
+/** Programs over the ports, at the page's full width: the rows stay low, and names and kinds have the room they have in `m`. */
+export const STACKED_PROGRAMS: ResourceForm = { ...RESOURCE_FORM.s, name: RESOURCE_FORM.m.name, kinds: RESOURCE_FORM.m.kinds };
+
 /** The ground of a bar, where nothing is used. */
 export const EMPTY_GROUND = 'linear-gradient(var(--color-overlay-2), var(--color-overlay-2)), var(--color-elevated)';
 

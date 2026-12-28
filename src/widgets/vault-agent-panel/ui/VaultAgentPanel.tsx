@@ -6,6 +6,7 @@ import { useTranslations } from 'use-intl';
 import type { VaultManifest } from '@/entities/docs-vault';
 import type { KnowledgeProjectInsight } from '@/entities/knowledge-graph';
 import { buildFirstWords, type ScreenContextSnapshot } from '@/features/vault-agent';
+import { AnswererChoice, pickAhead } from '@/features/agent-talk';
 import { useVaultConceptGaps } from '@/features/vault-ontology';
 import { VAULT_AGENT_PANEL_ID } from '@/shared/config/agent/agent-panel';
 import { AGENTS_MODELS_ADDRESS } from '@/shared/config/destinations';
@@ -25,7 +26,7 @@ import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
 import { useTranscriptFollow } from '@/shared/lib/agent-chat/use-transcript-follow';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { AGENT_DOCK_INSET_SURFACE_CLASS, IconButton } from '@/shared/ui';
-import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
+import { directAnswererValue, type DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { conceptNamesOf } from '../model/concept-names';
@@ -39,7 +40,6 @@ import { usePanelDismissal } from '../model/use-panel-dismissal';
 import { useRecentChanges } from '../model/use-recent-changes';
 import { useVaultAgent } from '../model/use-vault-agent';
 import type { PreparedRequest } from '@/shared/lib/agent-chat/message-box';
-import { AgentAnswererSelect } from './AgentAnswererSelect';
 import { SentLogDoor, SentToSentence, useSentLog, useSentTo } from './SentTo';
 import { AgentStageBody } from './AgentStageBody';
 import { AgentComposer } from './composer/AgentComposer';
@@ -254,23 +254,30 @@ export function VaultAgentPanel({
 
   const destinationName =
     connection.kind === 'key' ? t(`provider.${connection.provider}`) : connection.kind === 'local' ? connection.host : '';
-  const seat = connection.kind === 'local' ? connection.model || connection.host : destinationName;
   const lastTurn = agent.turns.at(-1);
   const auditTotal = agent.turns.reduce((sum, turn) => sum + turn.auditCount, 0);
   const sentLog = useSentLog(readableVaultPath, auditTotal);
   const sentTo = useSentTo(connection);
   const status = agent.running ? 'thinking' : lastTurn?.status === 'aborted' ? 'stopped' : null;
-  const answererSelect =
-    answerers && provider ? (
-      <AgentAnswererSelect
-        note={sentTo}
-        provider={provider}
-        codingAgents={answerers.codingAgents}
-        direct={answerers.direct}
-        busy={agent.running || applying}
-        onChoose={answerers.onChoose}
-      />
-    ) : null;
+  const answerer = answerers && provider ? (
+    <AnswererChoice
+      testId="vault-agent-answerer"
+      folder={vaultPath}
+      runtimes={answerers.codingAgents}
+      talk={null}
+      isBusy={agent.running || applying}
+      // One conversation runs at a time, and this one ends with its dock.
+      leaving="waits"
+      direct={answerers.direct}
+      provider={provider}
+      onPickAgent={(runtimeId, model) => {
+        if (vaultPath) pickAhead(vaultPath, runtimeId, { model });
+        answerers.onChoose(`runtime:${runtimeId}`);
+      }}
+      onPickDirect={(picked) => answerers.onChoose(directAnswererValue(picked))}
+      note={sentTo}
+    />
+  ) : null;
 
   function submit() {
     // Enter with nobody to answer goes to the press that makes somebody ready.
@@ -310,8 +317,6 @@ export function VaultAgentPanel({
         <TalkHead
           title={tChat('folderTalk.title')}
           name={host?.name ?? null}
-          agent={seat || null}
-          answerer={answererSelect}
           isMoruHere={host !== null}
           closeLabel={host?.foldLabel ?? t('close')}
           onClose={host?.onFold ?? onClose}
@@ -423,6 +428,7 @@ export function VaultAgentPanel({
               subject={subjectTitle}
               onEnter={folderTalk.enter}
               seat={saysFirstWords ? folderTalk.isLooking ? '' : tChat('folderTalk.foot.nobody') : waitsForAnswerer ? t('locked.draftWaits') : ''}
+              answerer={answerer}
               status={status}
               elapsedSeconds={agent.elapsedSeconds}
               running={agent.running}
@@ -434,6 +440,9 @@ export function VaultAgentPanel({
               }}
             />
             </>
+          ) : answerer ? (
+            // No box stands here yet, and another one can still be chosen to answer.
+            <div className="@container/composer relative flex shrink-0 justify-end">{answerer}</div>
           ) : null}
         </div>
       </div>

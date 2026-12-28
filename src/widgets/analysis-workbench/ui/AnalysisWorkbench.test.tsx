@@ -17,7 +17,7 @@ import { toast as sonnerToast } from 'sonner';
 import { AnalysisWorkbench } from './AnalysisWorkbench';
 
 const handle = {} as FileSystemDirectoryHandle;
-const HEAD = { title: 'Folder chat', name: 'Moru', agent: 'Claude Code' };
+const HEAD = { title: 'Folder chat', name: 'Moru' };
 const context = { handle, writable: true };
 const record = {
   schema: 'atlas-analysis/v1', recordType: 'run', id: '95f4ba81-41f7-483b-a617-2a4be815be32', createdAt: '2026-09-05T08:00:00.000Z', mode: 'meaning',
@@ -69,7 +69,6 @@ describe('map dock conversation frame', () => {
     expect(screen.getByText('Live conversation')).toBeVisible();
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(HEAD.title);
     expect(screen.getByTestId('talk-head-name')).toHaveTextContent(HEAD.name);
-    expect(screen.getByTestId('talk-head-agent')).toHaveTextContent(HEAD.agent);
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
     expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument();
   });

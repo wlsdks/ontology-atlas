@@ -498,7 +498,7 @@ describe('Review', () => {
       cited.lines.mockReturnValue({ code: code('capabilities/p0', places, 'Sends one receipt.'), isRead: true, isUnread: false });
       const { page } = parts(1);
       render(page([], { changesOf: () => changes }));
-      return screen.getByTestId('review-code');
+      return within(screen.getByTestId('review-code')).getByRole('region');
     };
     const commits = (count: number) => Array.from({ length: count }, (_, at) => ({ commit: String(at).padStart(40, '0'), subject: `fix: step ${at}`, committedAt: '2026-12-16T05:02:00Z', breaking: false, reverts: false }));
     const changed = (extra: Partial<RowChanges> = {}): RowChanges => ({ commits: commits(7), areCommitsRead: true, files: [{ path: 'src/refund.ts', earlierNames: [] }], areFilesRead: true, comparedFrom: 'a'.repeat(40), source: null, key: 'k', ...extra });

@@ -9,7 +9,7 @@ const LEGEND = '[data-testid="map-legend"]';
 
 /** The map's part of the panel's movement: its camera by the map's own way, its controls by `transform`. */
 export function followPanel(page: HTMLElement, { kind, takesFromRight, durationMs, isSeen }: PanelMove): void {
-  tellMapRoomMoves({ durationMs, takesFromRight });
+  tellMapRoomMoves({ durationMs });
   if (!isSeen) return;
   const inset = Number.parseFloat(getComputedStyle(page).getPropertyValue('--chrome-inset')) / 2 || 0;
   const follow = (element: HTMLElement, reach: number) => {

@@ -26,7 +26,6 @@ export function AgentDockFrame({
   rightDock,
   requestKind,
   about,
-  agent,
   children,
 }: {
   open: boolean;
@@ -43,7 +42,6 @@ export function AgentDockFrame({
   requestKind?: string;
   /** What the talk is about, named in its head. */
   about: string;
-  agent: string;
   /** The conversation, told whether its session may start. */
   children: (sessionEnabled: boolean) => ReactNode;
 }) {
@@ -144,7 +142,7 @@ export function AgentDockFrame({
               onCommit={chatWidth.commitWidth}
             />
           </div>
-          <TalkUnderHead title={tChat("dockTitle")} name={about} agent={agent} isMoruHere={host !== null} closeLabel={host?.foldLabel ?? tChat("close")} onClose={host?.onFold ?? onClose} closeTestId="talk-dock-close">
+          <TalkUnderHead title={tChat("dockTitle")} name={about} isMoruHere={host !== null} closeLabel={host?.foldLabel ?? tChat("close")} onClose={host?.onFold ?? onClose} closeTestId="talk-dock-close">
             {children(open && settled)}
           </TalkUnderHead>
         </Surface>

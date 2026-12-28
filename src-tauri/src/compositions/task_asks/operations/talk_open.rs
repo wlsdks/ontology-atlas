@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
 use agent_programs::codex_models::OfferedModels;
-use agent_talk::program::{Mode, ModelName};
+use agent_talk::program::{Effort, Mode, ModelName};
 use agent_talk::{SessionName, TurnLimit, WrittenBy};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, List, Operation, Text, lists_codes, wire,
@@ -76,6 +76,8 @@ pub(crate) struct TalkOpenInput {
     pub(crate) mode: TalkMode,
     /// `None` for the one the person's own settings name.
     pub(crate) model: Option<Text<LONGEST_ID>>,
+    /// `None` for the one the person's own settings name, or the model takes by itself.
+    pub(crate) effort: Option<Text<LONGEST_ID>>,
 }
 
 #[wire(input)]
@@ -274,7 +276,7 @@ pub(crate) enum TalkOpenFailure {
     NoFolder,
     NoMessage,
     TooLong,
-    /// The model's name holds what no name of one does.
+    /// The name of the model, or of how long it is to think, holds what no such name does.
     NoSuchModel,
     /// Two connectors have one name, or one takes a name that Atlas's server may have.
     ConnectorNameTaken,
@@ -582,6 +584,23 @@ impl Reads {
         Some(model)
     }
 
+    /// Codex would refuse every message of a model that cannot think for as long as was asked of another one.
+    fn thinks_as_its_model_can(&self, run: &mut RuledRun, program: TalkProgram, folder: &Path) {
+        let Some(effort) = run.effort.as_ref().map(Effort::as_str) else {
+            return;
+        };
+        let Some(offered) = self.app.models_of(program, folder, Wants::Lately) else {
+            return;
+        };
+        let named = run.model.as_ref().map(ModelName::as_str);
+        if named
+            .or(offered.named.as_deref())
+            .is_some_and(|model| !offered.takes(model, effort))
+        {
+            run.effort = None;
+        }
+    }
+
     /// Two agents would write into one conversation, which only the person can want.
     fn is_not_elsewhere(
         &self,
@@ -639,6 +658,7 @@ impl Reads {
         }
         // Codex may take a second or two to say, and the agent that runs is ended after that.
         let stands_in = self.names_a_model_it_has(&mut run, asked, earlier.as_deref(), &place);
+        self.thinks_as_its_model_can(&mut run, asked.program, place.folder());
         let before = earlier.as_ref().and_then(|talk| talk.terminal());
         if let (Some(talk), Some(terminal)) = (&earlier, &before) {
             if !self.ends_agent(terminal) {

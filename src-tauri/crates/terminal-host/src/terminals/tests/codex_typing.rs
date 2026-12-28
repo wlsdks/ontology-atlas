@@ -1,7 +1,7 @@
 //! A message and a stop from Atlas in Codex's own terminal, against the stand-in for it.
 
 use agent_talk::{Ended, TurnLimit};
-use serde_json::json;
+use serde_json::{Value, json};
 use turn_engine::{LineBody, SentState, StopState, TalkStanding, TalkView};
 
 use super::codex::{of_codex, panel, reported};
@@ -21,22 +21,29 @@ impl Scene {
     }
 
     fn of(asked: RuledRun) -> Self {
+        let first = json!({ "turn_id": "t0", "prompt": "look" });
+        let over = json!({ "turn_id": "t0", "last_assistant_message": "" });
+        let scene = Self::opened(
+            asked,
+            &[
+                reported("SessionStart", &json!({ "source": "startup" })),
+                reported("UserPromptSubmit", &first),
+                reported("Stop", &over),
+            ],
+        );
+        scene.until("rest", |talk| talk.stands == TalkStanding::Answered);
+        scene
+    }
+
+    fn opened(asked: RuledRun, reports: &[Value]) -> Self {
         let panel = panel("/bin/zsh");
         fs::write(panel.home().join("answers"), "trust").unwrap();
         fs::write(panel.home().join("draws"), "").unwrap();
-        let first = json!({ "turn_id": "t0", "prompt": "look" });
-        let over = json!({ "turn_id": "t0", "last_assistant_message": "" });
-        panel.reports(&[
-            reported("SessionStart", &json!({ "source": "startup" })),
-            reported("UserPromptSubmit", &first),
-            reported("Stop", &over),
-        ]);
+        panel.reports(reports);
         let id = panel.open(asked);
         let screen = panel.desk.watch(&id);
         panel.told("draws-now");
-        let scene = Self { panel, id, screen };
-        scene.until("rest", |talk| talk.stands == TalkStanding::Answered);
-        scene
+        Self { panel, id, screen }
     }
 
     fn working() -> Self {
@@ -111,6 +118,22 @@ fn a_message_goes_into_codex_s_line_and_is_entered_and_said_back_once() {
     assert_eq!(send(), Ok(Sent::Known));
     scene.is_said_back("one\n두 번째");
     assert_eq!(scene.did(), ["entered one", "두 번째"]);
+}
+
+/// In its call Codex would hand it to the model as words, and it tells nothing before its first turn.
+#[test]
+fn a_command_that_opens_codex_is_typed_and_a_message_goes_in_behind_it() {
+    let scene = Scene::opened(of_codex("/status"), &[]);
+    let is_entered = |talk: &TalkView| {
+        let sent = talk.sending.as_ref();
+        sent.is_some_and(|sent| sent.state == SentState::CommandEntered)
+    };
+    scene.until("a command", is_entered);
+    let args = &scene.panel.seen()["args"];
+    assert!(!args.as_array().unwrap().contains(&json!("/status")));
+    assert_eq!(scene.did(), ["entered /status"]);
+    assert_eq!(scene.send("one"), Ok(Sent::Entered));
+    scene.is_said_back("one");
 }
 
 /// Codex offers skills and files above the line, and Return would take the one that is chosen there.

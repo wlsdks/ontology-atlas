@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TalkTurnStart } from '@/features/agent-talk';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 
-import { awayProps, drawnProps, heldProps, keptAwayRuntimeId, keptHolder, keptPanels, leftAtRest } from './kept-panels';
+import { awayProps, drawnProps, folderBusyFor, heldProps, keptAwayRuntimeId, keptHolder, keptPanels, leftAtRest } from './kept-panels';
 import { openingLedger } from './opening-ledger';
 import type { AgentTalkPanelProps } from '../ui/chat-panel/chat-panel-props';
 
@@ -428,24 +428,28 @@ describe('a request whose turn the switch to another tool ends', () => {
   };
   const toSend = () => keptPanels.read().find((panel) => panel.key === codex)?.props.openingRequest?.nonce ?? null;
 
-  it.each([['a Library question', {}], ['a turn of a dock that parks any', { parksTurns: 'any' }]] as const)(
-    'goes to that tool, once: %s', (_what, extra) => {
-      const screen = asked(extra);
-      pickCodex(screen);
-      expect(keys()).toEqual([codex]);
-      expect(toSend()).toBe(nonce);
-      starts(codex, 'why');
-      keptPanels.sentReporter(codex)(nonce);
-      keptPanels.update(codex, { ...screen, runtimeId: 'codex' });
-      expect(toSend()).toBeNull();
-    });
-
-  it('goes to that tool once its dock starts the session, when the switch came before', () => {
-    const screen = asked({ parksTurns: 'any' });
-    pickCodex({ ...screen, sessionEnabled: false });
-    expect(toSend()).toBeNull();
-    keptPanels.update(codex, { ...screen, runtimeId: 'codex' });
+  it('goes to that tool, once, where the turn ends with its screen', () => {
+    const screen = asked();
+    pickCodex(screen);
+    expect(keys()).toEqual([codex]);
     expect(toSend()).toBe(nonce);
+    starts(codex, 'why');
+    keptPanels.sentReporter(codex)(nonce);
+    keptPanels.update(codex, { ...screen, runtimeId: 'codex' });
+    expect(toSend()).toBeNull();
+  });
+
+  it('stays with the first tool, which goes on out of sight while the picked one waits for the folder', () => {
+    const say = listen();
+    const screen = asked({ parksTurns: 'any', runtimeId: 'claude', runtimeLabel: 'Claude' });
+    keptPanels.busyReporter(claude)(true, false, false, vi.fn());
+    pickCodex(screen);
+    expect(keys()).toEqual([claude, codex]);
+    expect(toSend()).toBeNull();
+    expect(folderBusyFor(codex, '/a')).toMatchObject({ work: 'working', agent: 'Claude' });
+    expect(say).not.toHaveBeenCalled();
+    keptPanels.busyReporter(claude)(false);
+    expect(folderBusyFor(codex, '/a')?.work ?? null).toBeNull();
   });
 
   it('keeps the name a message calls it by', () => {
@@ -479,7 +483,7 @@ describe('a request whose turn the switch to another tool ends', () => {
     ['has another one waiting', { text: 'then this', nonce: 900 }],
   ] as const)('is said once not to have finished when its screen %s', (_what, openingRequest) => {
     const say = listen();
-    pickCodex({ ...asked({ parksTurns: 'any' }), openingRequest });
+    pickCodex({ ...asked(), openingRequest });
     expect(keys()).toEqual([codex]);
     expect(toSend()).toBe(openingRequest?.nonce ?? null);
     expect(say.mock.calls).toEqual([['why', 'cutOff']]);
@@ -543,7 +547,7 @@ describe('a turn the app ends before its answer', () => {
   const host = () => ({ withdraw: vi.fn(), started: vi.fn(), taken: vi.fn(), unsent: vi.fn() });
 
   it.each([
-    ['the tool the person picks, which is not sent typed words', {}, () => { keptPanels.toolPicker(mine)('codex'); keptPanels.leave(mine); show(tool); }, 'cutOff'],
+    ['the tool the person picks, which is not sent typed words', { parksTurns: 'chosen' }, () => { keptPanels.toolPicker(mine)('codex'); keptPanels.leave(mine); show(tool); }, 'cutOff'],
     ['its own screen going', { parksTurns: 'chosen' }, () => { leave(); show(elsewhere); }, 'closed'],
     ['its own screen going for another conversation at once', { parksTurns: 'chosen' }, () => { keptPanels.leave(mine); show(elsewhere); }, 'closed'],
   ] as const)('is said once to have ended for %s', (_by, extra, end, reason) => {

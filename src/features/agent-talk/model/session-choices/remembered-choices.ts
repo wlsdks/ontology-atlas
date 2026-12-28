@@ -1,7 +1,7 @@
 import { readStoredJson, removeStoredText, writeStoredJson } from "@/shared/lib/preferences/preference-storage/browser-storage";
 
 /**
- * The chat tool and model a person last chose, per absolute folder path on this Mac. A convenience only: an entry
+ * The chat tool, model and thinking length a person last chose, per absolute folder path on this Mac. A convenience only: an entry
  * that names no tool or model offered now is ignored, never applied.
  */
 
@@ -14,24 +14,28 @@ type ModelEntry = readonly [string, string, string];
 interface Remembered {
   tools: Map<string, ToolEntry>;
   models: Map<string, ModelEntry>;
+  efforts: Map<string, ModelEntry>;
 }
 
 const modelKey = (folder: string, toolId: string) => `${folder}\u0000${toolId}`;
 const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 
 function parse(value: unknown): Remembered {
-  const remembered: Remembered = { tools: new Map(), models: new Map() };
+  const remembered: Remembered = { tools: new Map(), models: new Map(), efforts: new Map() };
   if (!value || typeof value !== 'object') return remembered;
-  const record = value as { v?: unknown; tools?: unknown; models?: unknown };
+  const record = value as { v?: unknown; tools?: unknown; models?: unknown; efforts?: unknown };
   if (record.v !== VERSION) return remembered;
   for (const item of Array.isArray(record.tools) ? record.tools : []) {
     if (Array.isArray(item) && item.length === 2 && item.every(isText)) {
       remembered.tools.set(item[0], [item[0], item[1]]);
     }
   }
-  for (const item of Array.isArray(record.models) ? record.models : []) {
-    if (Array.isArray(item) && item.length === 3 && item.every(isText)) {
-      remembered.models.set(modelKey(item[0], item[1]), [item[0], item[1], item[2]]);
+  for (const kind of ['models', 'efforts'] as const) {
+    const items = record[kind];
+    for (const item of Array.isArray(items) ? items : []) {
+      if (Array.isArray(item) && item.length === 3 && item.every(isText)) {
+        remembered[kind].set(modelKey(item[0], item[1]), [item[0], item[1], item[2]]);
+      }
     }
   }
   return remembered;
@@ -49,6 +53,7 @@ function write(change: (remembered: Remembered) => void): void {
     v: VERSION,
     tools: [...remembered.tools.values()],
     models: [...remembered.models.values()],
+    efforts: [...remembered.efforts.values()],
   });
 }
 
@@ -73,4 +78,15 @@ export function rememberedModel(folder: string | null, toolId: string): string |
 export function rememberModel(folder: string | null, toolId: string, modelId: string): void {
   if (!folder || !toolId || !modelId) return;
   write((remembered) => remembered.models.set(modelKey(folder, toolId), [folder, toolId, modelId]));
+}
+
+export function rememberedEffort(folder: string | null, toolId: string): string | null {
+  return folder ? (read().efforts.get(modelKey(folder, toolId))?.[2] ?? null) : null;
+}
+
+/** `null` leaves it to the person's own settings again. */
+export function rememberEffort(folder: string | null, toolId: string, effort: string | null): void {
+  if (!folder || !toolId) return;
+  const key = modelKey(folder, toolId);
+  write(({ efforts }) => (effort === null ? efforts.delete(key) : efforts.set(key, [folder, toolId, effort])));
 }

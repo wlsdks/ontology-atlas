@@ -1,7 +1,7 @@
 /**
  * The chat panel's width: pure arithmetic plus where it is stored. The user drags; this decides only
  * the lines a drag must not cross. The panel never covers the map, so the upper bound is what is left
- * after the rail and `MAP_MIN_WIDTH`; the lower bound is the width at which one line is readable.
+ * after the rail (`rail-names.ts`) and `MAP_MIN_WIDTH`; the lower bound is the width at which one line is readable.
  */
 
 export const CHAT_WIDTH_MIN = 320;
@@ -15,24 +15,23 @@ export const CHAT_WIDTH_DEFAULT = 520;
  * map needs in a 1040 window. Neither a drag nor a default crosses it.
  */
 export const MAP_MIN_WIDTH = 540;
-export const RAIL_WIDTH = 64;
 export const CHAT_WIDTH_STEP = 16;
 
-export function maxChatWidth(viewportWidth: number): number {
+export function maxChatWidth(viewportWidth: number, railWidth: number): number {
   if (!Number.isFinite(viewportWidth)) return CHAT_WIDTH_DEFAULT;
   // On a very narrow screen the computed result falls below the lower bound. The
   // lower bound wins then — "a slightly narrow map" beats "an unreadable panel".
-  return Math.max(CHAT_WIDTH_MIN, viewportWidth - RAIL_WIDTH - MAP_MIN_WIDTH);
+  return Math.max(CHAT_WIDTH_MIN, viewportWidth - railWidth - MAP_MIN_WIDTH);
 }
 
-export function clampChatWidth(width: number, viewportWidth: number): number {
+export function clampChatWidth(width: number, viewportWidth: number, railWidth: number): number {
   if (!Number.isFinite(width)) return CHAT_WIDTH_DEFAULT;
-  return Math.round(Math.min(Math.max(width, CHAT_WIDTH_MIN), maxChatWidth(viewportWidth)));
+  return Math.round(Math.min(Math.max(width, CHAT_WIDTH_MIN), maxChatWidth(viewportWidth, railWidth)));
 }
 
 /** The width to open at when nobody has chosen one: `CHAT_WIDTH_DEFAULT` while the page keeps `MAP_MIN_WIDTH`, else what remains. */
-export function defaultChatWidth(viewportWidth: number): number {
-  return clampChatWidth(CHAT_WIDTH_DEFAULT, viewportWidth);
+export function defaultChatWidth(viewportWidth: number, railWidth: number): number {
+  return clampChatWidth(CHAT_WIDTH_DEFAULT, viewportWidth, railWidth);
 }
 
 /**

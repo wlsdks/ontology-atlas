@@ -19,9 +19,9 @@ const ROOT = '/sample/repo';
 const server = (pid: number) => ({ pid, startSecond: 41, ports: [3000], sessionPid: 7 });
 const line = (port: number, number: number, id: number): PortLine => ({ key: `${port}:k${number}`, ports: [port], session: sessionOf(number), holder: 'session', tool: 'node', name: null, script: null, folder: `sample-${number}`, startedAtMs: FIXTURE_NOW_MS - 41 * 60_000, memoryBytes: 0.4 * 1024 ** 3, server: server(id) });
 const LINES = [line(3000, 1, 11), line(5173, 2, 12)];
-const list = (lines = LINES, offersStand = true, focusPort: { port: number } | null = null, begunAfterMs: number | null = null) => (
+const list = (lines = LINES, offersStand = true, begunAfterMs: number | null = null) => (
   <IntlProvider locale="en" messages={en}>
-    <PortList root={ROOT} lines={lines} begunAfterMs={begunAfterMs} notRead="" size="m" selected={null} focusPort={focusPort} offersStand={offersStand} dim={false} nowMs={FIXTURE_NOW_MS} />
+    <PortList root={ROOT} lines={lines} begunAfterMs={begunAfterMs} notRead="" size="m" selected={null} offersStand={offersStand} dim={false} nowMs={FIXTURE_NOW_MS} />
   </IntlProvider>
 );
 const buttons = () => screen.getAllByTestId('monitor-stop-server');
@@ -105,28 +105,9 @@ describe('a server on several ports', () => {
     expect(row.textContent).toMatch(/^440024678sample-1Node\.jsrunning 41 min1Sample session 1/);
     expect(row.contains(question())).toBe(true);
   });
-
-  it('is found by any of them from the toolbar', () => {
-    render(list([line(3000, 2, 12), vite], true, { port: 24678 }));
-    expect(document.activeElement).toBe(screen.getAllByTestId('monitor-port')[0]);
-  });
 });
 
 describe('a port pressed in the toolbar', () => {
-  it('takes focus on every press, the second of the same port too, and on no read between', () => {
-    const first = { port: 5173 };
-    const { rerender } = render(list(LINES, true, first));
-    const row = screen.getAllByTestId('monitor-port')[1]!;
-    expect(document.activeElement).toBe(row);
-    row.blur();
-    rerender(list([...LINES], true, first));
-    expect(document.activeElement).toBe(document.body);
-    rerender(list(LINES, true, { port: 5173 }));
-    expect(document.activeElement).toBe(row);
-  });
-});
-
-describe('a yes to a stop', () => {
   it('is not the second press of the hand that asked', () => {
     render(list());
     press(buttons()[0]!);
@@ -227,7 +208,7 @@ describe('what a stop answered', () => {
     vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
     await answers({ kind: 'port-closed', memoryBytes: 0.4 * GB });
     expect(buttons(), 'a stop of a server without a port is refused').toHaveLength(1);
-    view.rerender(list([LINES[1]!], true, null, Date.now()));
+    view.rerender(list([LINES[1]!], true, Date.now()));
     expect(screen.getByTestId('monitor-stop-outcome').textContent).toContain('0.4 GB');
     expect(buttons()).toHaveLength(1);
   });
@@ -250,7 +231,7 @@ describe('a stop whose port could not be checked', () => {
     await answers({ kind: 'unknown' });
     expect(screen.getByTestId('monitor-stop-outcome').textContent).toBe(en.workStatus.act.devServer.sentUnchecked.replace('{port}', '3000'));
     expect(buttons()).toHaveLength(2);
-    view.rerender(list(LINES, true, null, Date.now()));
+    view.rerender(list(LINES, true, Date.now()));
     expect(screen.queryByTestId('monitor-stop-outcome')).toBeNull();
   });
 });

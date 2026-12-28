@@ -59,6 +59,10 @@ export const pageTalkWire: TalkWire = {
     const reply = await call('talk_models', { program, folder });
     return reply.kind === 'ok' ? reply.value : 'not-told';
   },
+  commands: async (of) => {
+    const reply = await call('talk_commands', of);
+    return reply.kind === 'ok' ? reply.value.commands : [];
+  },
   list: async (of) => {
     const reply = await call('panel_talks', of);
     return reply.kind === 'ok' ? { talks: reply.value.talks, isWhole: reply.value.unreadable === 0 } : { talks: [], isWhole: false };

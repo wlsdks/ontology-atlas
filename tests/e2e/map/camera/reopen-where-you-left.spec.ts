@@ -348,7 +348,8 @@ test("a stored selection opens framed, Escape returns to the stored free camera,
   await page.goto(BARE);
   await expect.poll(() => search(page).get("p"), { timeout: 60_000 }).toBe(chosen);
   await expect(page.getByTestId("map-detail-panel")).toBeVisible({ timeout: 30_000 });
-  await waitForMapStill(page, { what: "camera" });
+  // The panel can stand before the map is laid out.
+  await mapAtRest(page, "flat");
   await page.locator(MAP_CANVAS).focus();
   await page.keyboard.press("Escape");
   await expect.poll(() => search(page).get("p"), { timeout: 10_000 }).toBeNull();

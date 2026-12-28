@@ -122,8 +122,12 @@ export function withKindFallback(
 /** A file tool's name as an agent titles its call before or beside the file it names. */
 const BARE_FILE_ACT = /^(?:read|write|edit|delete|move)(?: files?)?$/i;
 
+/** The names Claude Code's own search tools have, which are commands of a shell to whoever knows them. */
+const BARE_SEARCH = /^(?:grep|glob)$/i;
+
 /** A title that says only what the protocol's `kind` already says reads as that kind, in the app's language. */
 export function withActInWords(label: ToolLabel, toolKind: string | null | undefined): ToolLabel {
+  if (label.kind === 'raw' && BARE_SEARCH.test(label.text.trim())) return { kind: 'kind', text: 'search' };
   if (label.kind !== 'raw' || !BARE_FILE_ACT.test(label.text.trim())) return label;
   const kind = TALK_TOOL_KIND_WORDS.find((word) => word === toolKind);
   return kind ? { kind: 'kind', text: kind } : label;

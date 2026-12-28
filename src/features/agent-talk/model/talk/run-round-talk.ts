@@ -58,7 +58,7 @@ export async function runRoundTalk(
 ): Promise<RoundTalkEnd> {
   const opening: TalkOpening = {
     id: crypto.randomUUID(), folder, program: 'claude-code', message: brief, conversation: { kind: 'new' }, run: { kind: 'of-a-round', mayChange }, panel: { kind: 'of-the-folder' },
-    instructions: sessionSystemPrompt(hasVaultMcpServer(servers), locale, null, 'by-owner'), servers, mode: 'the-persons', model: null, limit: 'follows', limitOfTalk: 'follows', keepsAsking: false, mayHaveHand: false, handFor: null,
+    instructions: sessionSystemPrompt(hasVaultMcpServer(servers), locale, null, 'by-owner'), servers, mode: 'the-persons', model: null, effort: null, limit: 'follows', limitOfTalk: 'follows', keepsAsking: false, mayHaveHand: false, handFor: null,
   };
   const told = new Set<string>();
   const wanted: string[] = [];

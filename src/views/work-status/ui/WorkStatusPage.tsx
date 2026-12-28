@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { FolderGit2, RefreshCw } from 'lucide-react';
 
@@ -9,52 +9,35 @@ import { cn } from '@/shared/lib/cn';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
-import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isUngranted, isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-status';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
-import { Button, PageHeaderBar, RouteLoadingFallback, TabBar } from '@/shared/ui';
+import { Button, PageHeaderBar, RouteLoadingFallback } from '@/shared/ui';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME_FORM, PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
 
-import { closeCleanupDialog, confirmCleanup, hideCleanup, putBackRemoved, useCleanup } from '../model/cleanup-run';
 import { PLAIN_ADDRESS, searchWith } from '../model/monitor-address';
-import type { Monitor, MonitorTab } from '../model/monitor-view';
 import { useArrivingSession } from '../model/use-arriving-session';
 import { sessionListLine } from '../model/session-list-line';
-import { useKeptTab } from '../model/use-kept-tab';
+import { useKeptSession } from '../model/use-kept-session';
 import { useMonitor, type MonitorRead } from '../model/use-monitor';
 import { useWorkStatus } from '../model/use-work-status';
-import { MonitorSpeech } from './bar/MonitorSpeech';
-import { Vitals } from './bar/Vitals';
-import { WaitingPill } from './bar/WaitingPill';
-import { CleanupDialog, type CleanupDialogActions } from './CleanupDialog';
-import { ResourcesTab } from './resources/ResourcesTab';
 import { forgetPorts } from './resources/stop-run';
-import { SessionsTab } from './sessions/SessionsTab';
 import { useAge } from './sessions/use-age';
-import { TimelineTab } from './timeline/TimelineTab';
-import { FOOT_CLASS } from './work/work-classes';
 import { WorkshopPreviewStage } from './WorkshopPreviewStage';
-import { WorkStatusReads } from './WorkStatusReads';
 import { WorkStatusStage } from './WorkStatusStage';
 import type { UnusableFolder } from './work/WorkScreen';
-import { WorktreesTab } from './worktrees/WorktreesTab';
 
 const subscribe = () => () => {};
 const serverSnapshot = () => false;
 const MAIN_CLASS = 'flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]';
-const CLEANUP_ACTIONS: CleanupDialogActions = { onConfirm: confirmCleanup, onHide: hideCleanup, onPutBack: putBackRemoved, onClose: closeCleanupDialog };
-/** In place of the Sessions tab on a Mac. Loaded when it is first shown, since it brings the terminal with it. */
+/** Loaded when it is first shown, since it brings the terminal with it. */
 const WorkScreen = lazy(() => import('./work/WorkScreen'));
-const TABS: readonly MonitorTab[] = ['sessions', 'timeline', 'resources', 'worktrees'];
-/** On a Mac the sessions are on Work, which these tabs lead back to. */
-const COMPUTER_TABS = TABS.filter(tab => tab !== 'sessions');
 
-/** Monitor: the agents at work in the chosen repository, and what this computer does under them, on four tabs. */
-export function WorkStatusPage({ search: addressed }: { search: MonitorSearch }) {
+/** Work: the tasks and agents of the chosen repository, and what this computer does under them, beside one list. */
+export function WorkStatusPage({ search }: { search: MonitorSearch }) {
   const t = useTranslations('workStatus');
   const git = useTranslations('atlasGit');
   const connect = useTranslations('codeFolder');
@@ -62,7 +45,6 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   const vault = useLocalVaultState('handle', 'restoreAttempted');
   const vaultRoot = native && vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const [chosen, setChosen] = useArrivalMemory<string | null>(`work-status:repository:${vaultRoot ?? ''}`, null);
-  const search = useKeptTab(addressed, vaultRoot);
   const [readAttempt, setReadAttempt] = useState(0);
   // A folder picked here, then the project's connected code folder, then the open folder's own
   // repository; that one is offered, never read, in place of a connected folder that is gone.
@@ -126,8 +108,8 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   );
 
   /** A folder that cannot be read takes the place of a new task alone: the tasks started before stay in reach. */
-  const beside = (page: ReactNode, says: string) =>
-    search.view === undefined ? <StartedTasks isWhereArrived={isWhereArrived} root={root ?? ''} vaultRoot={vaultRoot} search={search} onChooseFolder={() => void chooseRepository()} unusable={{ says, withoutTasks: page, unknown: stagePage(null) }} /> : page;
+  const beside = (page: ReactNode, says: string, isGranted = true) =>
+    search.view === undefined || (isGranted && search.view !== 'worktrees') ? <StartedTasks isWhereArrived={isWhereArrived} isGranted={isGranted} root={root ?? ''} vaultRoot={vaultRoot} search={search} onChooseFolder={() => void chooseRepository()} unusable={{ says, withoutTasks: page, unknown: stagePage(null) }} /> : page;
 
   // The exported page and the first client frame hold the header alone; the bridge answers after hydration.
   if (!native || !rootKnown) return stagePage(null);
@@ -138,6 +120,7 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
     return beside(
       stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} ungrantedRoot={root && isUngranted(status) ? snapshot?.root || root : undefined} newerGrants={status === 'ungranted-newer'} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />),
       root ? t('startWork.cannot.ungranted', { folder: folderName(snapshot?.root || root) }) : t('startWork.cannot.none'),
+      false,
     );
   }
   const folder = folderName(snapshot?.root || root);
@@ -174,29 +157,19 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
       readAtMs={readAtMs}
       heldSinceMs={failure === 'late' || failure === 'stopped' ? readAtMs : null}
       isStopped={failure === 'stopped'}
-      isChosenHere={chosen !== null}
       isWhereArrived={isWhereArrived}
-      chooseButton={chooseButton}
       onChooseFolder={choose}
     />
   );
 }
 
-/** Work's own way to another folder, a line at its list's foot. */
-function ChooseLine({ hasFolder, onChoose }: { hasFolder: boolean; onChoose: () => void }) {
-  const t = useTranslations('codeFolder');
-  return <button type="button" data-testid="work-status-choose" onClick={onChoose} className={FOOT_CLASS}>{t(hasFolder ? 'chooseOtherCode' : 'pickerTitle')}</button>;
-}
-
-/** The tasks Atlas started, where no repository can be read. Nothing else is read, and none of the folder's name is said of them. */
-function StartedTasks({ unusable, isWhereArrived, onChooseFolder, ...read }: Pick<MonitorRead, 'root' | 'vaultRoot' | 'search'> & { unusable: UnusableFolder; isWhereArrived: boolean; onChooseFolder: () => void }) {
-  const monitor = useMonitor({ ...read, snapshot: null, codeFolder: null, isUsable: false });
-  return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={null} chooseRepository={<ChooseLine hasFolder={read.root !== ''} onChoose={onChooseFolder} />} onChooseFolder={onChooseFolder} unusable={unusable} isWhereArrived={isWhereArrived} /></Suspense>;
-}
-
-/** The system whose missing reads leave this tab with nothing to draw but that fact. */
-function unreadHere({ platform, address: { tab } }: Monitor): 'windows' | 'linux' | null {
-  return platform !== 'macos' && (tab === 'timeline' || tab === 'resources') ? platform : null;
+/** The tasks Atlas started, where no repository can be read, and beside them this computer where the folder itself is granted. None of the folder's name is said of them. */
+function StartedTasks({ unusable, isWhereArrived, isGranted, onChooseFolder, ...read }: Pick<MonitorRead, 'root' | 'vaultRoot' | 'search'> & { unusable: UnusableFolder; isWhereArrived: boolean; isGranted: boolean; onChooseFolder: () => void }) {
+  // Nothing is sampled for a list that does not stand.
+  const [isListed, setIsListed] = useState(false);
+  const computer = useMemo(() => (isGranted ? { onListed: setIsListed } : undefined), [isGranted]);
+  const monitor = useMonitor({ ...read, snapshot: null, codeFolder: null, isUsable: false, computerRoot: isGranted && isListed ? read.root : null });
+  return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={null} onChooseFolder={onChooseFolder} unusable={{ ...unusable, computer }} isWhereArrived={isWhereArrived} /></Suspense>;
 }
 
 /** How old the board is, said while later reads of it are late or come without the processes. */
@@ -206,96 +179,28 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
   return <span data-testid="work-status-board-age" className="ml-2 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('trees.read', { age: t('age.ago', { age: words }) })}</span>;
 }
 
-/** One repository: Work where Atlas runs terminals, and the tabs under one toolbar. */
-function MonitorScreen({ comparedRoot, readAtMs, isStopped, isChosenHere, isWhereArrived, chooseButton, onChooseFolder, ...read }: MonitorRead & { isWhereArrived: boolean; comparedRoot: string | null; readAtMs: number; isStopped: boolean; isChosenHere: boolean; chooseButton: ReactNode; onChooseFolder: () => void }) {
+/** One repository: its tasks and sessions in the list, and what was chosen of them, or this computer, beside it. */
+function MonitorScreen({ comparedRoot, readAtMs, isStopped, isWhereArrived, onChooseFolder, ...read }: MonitorRead & { isWhereArrived: boolean; comparedRoot: string | null; readAtMs: number; isStopped: boolean; onChooseFolder: () => void }) {
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
-  const monitor = useMonitor(read);
-  const cleanup = useCleanup();
-  useScreenEscape(monitor.selected !== null, () => monitor.go.select(null));
+  const monitor = useMonitor({ ...read, search: useKeptSession(read.search, read.root) });
   const { address: { tab }, switches, load: { namesGone } } = monitor;
   useEffect(() => {
     if (namesGone || !switches.list || !switches.names || !switches.steps) forgetPorts();
   }, [namesGone, switches.list, switches.names, switches.steps]);
   useEffect(() => forgetPorts, []);
-  const unread = unreadHere(monitor);
-  const isWork: boolean = tab === 'sessions';
-  // Only the repository Harness reads has a Conflicts tab to open, and only the tabs say what collides: Work
-  // shows none of it, and comparing runs Git in every changed worktree. This screen's own watch says when again.
-  const conflicts = useHarnessConflicts(isWork ? null : comparedRoot, readAtMs).count ?? 0;
-  if (isWork) {
-    const notice = isStopped || heldSinceMs !== null ? (
-      <div className="px-4 pb-2 text-label leading-label text-[color:var(--color-text-tertiary)]">
-        {isStopped ? <p role="status" data-testid="work-status-stopped">{t('idle.stoppedBody')}</p> : null}
-        {heldSinceMs === null ? null : <BoardAge sinceMs={heldSinceMs} nowMs={monitor.nowMs} />}
-      </div>
-    ) : null;
-    return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={notice} chooseRepository={isChosenHere ? <ChooseLine hasFolder onChoose={onChooseFolder} /> : null} onChooseFolder={onChooseFolder} isWhereArrived={isWhereArrived} /></Suspense>;
-  }
+  // Only the repository Harness reads has a Conflicts tab to open, and only Worktrees says what collides:
+  // comparing runs Git in every changed worktree. This screen's own watch says when again.
+  const conflicts = useHarnessConflicts(tab === 'worktrees' ? comparedRoot : null, readAtMs).count ?? 0;
+  const notice = isStopped || heldSinceMs !== null ? (
+    <div className="px-4 pb-2 text-label leading-label text-[color:var(--color-text-tertiary)]">
+      {isStopped ? <p role="status" data-testid="work-status-stopped">{t('idle.stoppedBody')}</p> : null}
+      {heldSinceMs === null ? null : <BoardAge sinceMs={heldSinceMs} nowMs={monitor.nowMs} />}
+    </div>
+  ) : null;
   return (
-    <main
-      key="monitor"
-      id="main"
-      data-work-status-surface
-      aria-busy={monitor.reading}
-      className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-panel)] [&>[data-page-toolbar]]:pr-5 text-[color:var(--color-text-primary)]"
-    >
-      <PageHeaderBar
-        frame="panes"
-        title={t('startWork.computer')}
-        parent={{ label: t('startWork.screen'), testId: 'monitor-to-work', onOpen: () => monitor.go.openTab('sessions') }}
-        meta={heldSinceMs === null ? chooseButton : <>{chooseButton}<BoardAge sinceMs={heldSinceMs} nowMs={monitor.nowMs} /></>}
-        tabsTestId="monitor-tabs"
-        tabs={(
-          <>
-            <TabBar
-              ariaLabel={t('tab.label')}
-              placement="toolbar"
-              idPrefix="monitor"
-              activeKey={tab}
-              onSelect={key => {
-                const next = TABS.find(candidate => candidate === key);
-                if (next) monitor.go.openTab(next);
-              }}
-              items={COMPUTER_TABS.map(key => ({
-                key,
-                label: t(`tab.${key}`),
-                testId: `monitor-tab-${key}`,
-                ...(key === 'worktrees' && conflicts > 0 ? { warning: true, ariaLabel: `${t('tab.worktrees')}, ${t('header.conflicts', { count: conflicts })}` } : null),
-              }))}
-            />
-            {tab === 'sessions' ? null : <WaitingPill monitor={monitor} />}
-          </>
-        )}
-        actions={(
-          <>
-            <Vitals monitor={monitor} />
-            <WorkStatusReads line={sessionListLine(monitor.sessionList, isStopped || monitor.processesUnread === 'stopped')} choices={switches} />
-          </>
-        )}
-      />
-      {/* Apart from the board's age, which shares one line with the toolbar and has no room for it. */}
-      {isStopped ? <p role="status" data-testid="work-status-stopped" className="max-w-prose px-5 pt-3 text-body leading-body text-[color:var(--color-text-secondary)] md:px-10 min-[1800.02px]:px-16.5">{t('idle.stoppedBody')}</p> : null}
-      <div
-        role="tabpanel"
-        id={`monitor-tabpanel-${tab}`}
-        aria-labelledby={`monitor-tab-${tab}`}
-        data-testid="agents-working"
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        {unread ? (
-          <p data-testid="monitor-platform" className="max-w-prose px-5 pt-6 text-body leading-body text-[color:var(--color-text-secondary)] md:px-10 min-[1800.02px]:px-16.5">{t(`platform.${unread}`)}</p>
-        ) : (
-          <>
-            {tab === 'sessions' ? <SessionsTab monitor={monitor} /> : null}
-            {tab === 'timeline' ? <TimelineTab monitor={monitor} /> : null}
-            {tab === 'resources' ? <ResourcesTab monitor={monitor} /> : null}
-            {tab === 'worktrees' ? <WorktreesTab monitor={monitor} conflicts={conflicts} /> : null}
-          </>
-        )}
-      </div>
-      <MonitorSpeech monitor={monitor} />
-      {cleanup.phase !== 'idle' ? <CleanupDialog state={cleanup} actions={CLEANUP_ACTIONS} /> : null}
-    </main>
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <WorkScreen monitor={monitor} notice={notice} conflicts={conflicts} readsLine={sessionListLine(monitor.sessionList, isStopped || monitor.processesUnread === 'stopped')} onChooseFolder={onChooseFolder} isWhereArrived={isWhereArrived} />
+    </Suspense>
   );
 }

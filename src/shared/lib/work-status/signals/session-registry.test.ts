@@ -49,6 +49,22 @@ describe('registerSessions', () => {
     expect(registry.sessions).toMatchObject([{ key: 'k1', number: 1, endedAtMs: AT }]);
   });
 
+  it('keeps an ended session for as long as it is on show', () => {
+    const left = registerSessions(registerSessions(EMPTY_SESSION_REGISTRY, [agent(1), agent(2)], AT), [], AT);
+    const later = (openKey: string | null) => registerSessions(left, [], AT + 2 * NUMBER_KEPT_MS, undefined, openKey).sessions.map(({ key }) => key);
+    expect([later('k2'), later(null)]).toEqual([['k2'], []]);
+  });
+
+  it('calls a program the list dropped by the name it had, until names go off, and a branch by itself', () => {
+    const named = registerSessions(EMPTY_SESSION_REGISTRY, [agent(1, { isListed: true, branch: 'feat/a' })], AT);
+    const unlisted = agent(1, { isListed: false, name: null, branch: 'feat/a' });
+    const dropped = registerSessions(registerSessions(named, [unlisted], AT + 1000), [{ ...unlisted }], AT + 2000);
+    expect(dropped.sessions.map(({ name }) => name)).toEqual(['Sample 1']);
+    expect(withoutSessionNames(dropped).sessions.map(({ name }) => name)).toEqual(['feat/a']);
+    const never = registerSessions(EMPTY_SESSION_REGISTRY, [unlisted], AT);
+    expect(registerSessions(never, [{ ...unlisted, branch: 'feat/b' }], AT).sessions.map(({ name }) => name)).toEqual(['feat/b']);
+  });
+
   it('ends a session when it was last at work, not when that was read, and by no other program of its pid', () => {
     const working = registerSessions(EMPTY_SESSION_REGISTRY, [agent(1)], AT);
     const last = (startedAtMs: number) => new Map([['agent:1', { agent: { lastHereMs: AT + 5000 }, startedAtMs, worktrees: [] } as unknown as LastLeft]]);

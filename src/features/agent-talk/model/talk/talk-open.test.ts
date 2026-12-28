@@ -22,7 +22,7 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
 const TRACKER = { folder: '/map', name: 'tracker', line: 'digest' };
 const opening = (servers: unknown[]): TalkOpening => ({
   id: 't-1', folder: '/map', program: 'claude-code', conversation: { kind: 'new' }, message: 'Hello', instructions: '',
-  servers, mode: 'the-persons', model: null, limit: 'follows', limitOfTalk: 'follows', keepsAsking: false, mayHaveHand: false, handFor: null,
+  servers, mode: 'the-persons', model: null, effort: null, limit: 'follows', limitOfTalk: 'follows', keepsAsking: false, mayHaveHand: false, handFor: null,
   panel: { kind: 'of-the-folder' }, run: { kind: 'in-the-folder' },
 });
 

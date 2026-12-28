@@ -7,6 +7,8 @@ declare module '@/shared/lib/atlas-client/call' {
     panel_talk: { kind: 'fetch'; input: PanelTalkInput; output: PanelTalkOutput; code: 'panel-talk-not-kept' };
     /** The conversations of a folder's panels, also those of before Atlas was closed. */
     panel_talks: { kind: 'fetch'; input: TalksOf; output: PanelTalksOutput; code: never };
+    /** The person's own commands of Claude Code, as it wrote them down in the newest conversation of the folder that tells them. */
+    talk_commands: { kind: 'fetch'; input: TalksOf; output: TalkCommandsOutput; code: never };
     /** Which commands the agent of a panel started that still run and would end with its terminal. */
     talk_left_running: { kind: 'fetch'; input: TalkLeftRunningInput; output: LeftRunning; code: never };
     /** Which models the program of a conversation offers the account it is signed in with. */
@@ -398,7 +400,7 @@ id: ItemKey,
  */
 text: string, state: SentState, };
 
-export type SentState = { "kind": "typing" } | { "kind": "entered" } | { "kind": "sent" } | { "kind": "not-entered", why: WhyNotEntered, } | { "kind": "not-told" };
+export type SentState = { "kind": "typing" } | { "kind": "entered" } | { "kind": "command-entered" } | { "kind": "sent" } | { "kind": "not-entered", why: WhyNotEntered, } | { "kind": "not-told" };
 
 /**
  * What the person did with it. It never goes back.
@@ -459,6 +461,18 @@ export type StopState = "asked" | "not-told";
 
 export type TalkChange = { "kind": "added", before: ItemKey | null, line: TalkLine, } | { "kind": "grew", id: ItemKey, text: string, } | { "kind": "became", line: TalkLine, } | { "kind": "step-became", id: ItemKey, state: StepState, startedAt: Moment | null, endedAt: Moment | null, returned: Returned, } | { "kind": "step-judged", id: ItemKey, heldBack: WhyHeldBack | null, notes: Array<WriteNote>, } | { "kind": "let-go", many: Count, } | { "kind": "turned", turn: TalkTurn, } | { "kind": "asked", ask: OpenAsk, } | { "kind": "ask-over", id: ItemKey, } | { "kind": "stands", stands: TalkStanding, } | { "kind": "heard", hears: Hears, lastHeardAt: Moment | null, } | { "kind": "asks-first", asks: FirstQuestion | null, } | { "kind": "has-unheard-past" } | { "kind": "runs-with", runsWith: RunsWith, } | { "kind": "not-begun", why: WhyNotBegun, } | { "kind": "sending", message: SentMessage | null, } | { "kind": "sending-became", state: SentState, } | { "kind": "stopping", stopping: StopState | null, };
 
+export type TalkCommand = {
+/**
+ * Typed after a `/`.
+ */
+name: string,
+/**
+ * What it is for, in its writer's words. Empty where nothing is said.
+ */
+what: string, };
+
+export type TalkCommandsOutput = { commands: Array<TalkCommand>, };
+
 export type TalkConversation = { "kind": "new", } | { "kind": "goes-on",
 /**
  * The id of the conversation: that of its first opening, now or before Atlas was closed.
@@ -508,7 +522,11 @@ turn: ItemKey | null, saidAt: Moment | null, body: LineBody, };
 
 export type TalkMode = "the-persons" | "asks" | "accepts-edits" | "plans" | "auto";
 
-export type TalkModel = { id: ModelId, name: string, };
+export type TalkModel = { id: ModelId, name: string,
+/**
+ * How long it can think, by the program's own words, the shortest first. Empty where it told none.
+ */
+efforts: Array<string>, };
 
 export type TalkModelsInput = { program: TalkProgram,
 /**
@@ -577,7 +595,11 @@ connectors: Array<HandedConnector>, mode: TalkMode,
 /**
  * `None` for the one the person's own settings name.
  */
-model?: string | null, };
+model?: string | null,
+/**
+ * `None` for the one the person's own settings name, or the model takes by itself.
+ */
+effort?: string | null, };
 
 /**
  * The conversation is read as that of any terminal, with no task.
@@ -627,7 +649,7 @@ handFor?: WrittenBy | null, };
 /**
  * What became of the message in the terminal. The conversation goes on telling it.
  */
-export type TalkSent = { "kind": "entered" } | { "kind": "typed-only" } | { "kind": "known" } | { "kind": "needs-new-start" } | { "kind": "not-entered", why: WhyNotEntered, };
+export type TalkSent = { "kind": "entered" } | { "kind": "command-entered" } | { "kind": "typed-only" } | { "kind": "known" } | { "kind": "needs-new-start" } | { "kind": "not-entered", why: WhyNotEntered, };
 
 export type TalkStanding = "no-turn" | "works" | "asks" | "asks-elsewhere" | "answered" | "stopped" | "failed" | "unknown" | "ended";
 

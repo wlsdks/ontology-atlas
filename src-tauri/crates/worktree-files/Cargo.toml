@@ -1,7 +1,7 @@
 [package]
 name = "worktree-files"
 version = "0.1.0"
-description = "The files of the worktrees of a repository: what each changed and left uncommitted, the field they are drawn in, and the count of what changes now"
+description = "The files of the worktrees of a repository: what each changed and left uncommitted, and the count of what changes now"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"
@@ -22,13 +22,11 @@ typescript = ["dep:ts-rs", "agents-at-work/typescript", "atlas-contract/typescri
 [dependencies]
 act-door = { path = "../act-door" }
 agents-at-work = { path = "../agents-at-work" }
-answer-format = { path = "../answer-format" }
 atlas-contract = { path = "../atlas-contract" }
 confined-files = { path = "../confined-files" }
 git-calls = { path = "../git-calls" }
 granted-vault = { path = "../granted-vault" }
 machine-calls = { path = "../machine-calls" }
-base64 = "0.23"
 notify-debouncer-full = "0.8"
 serde = { version = "1", features = ["derive"] }
 sha2 = { version = "0.11.1", default-features = false }
