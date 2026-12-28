@@ -1,0 +1,30 @@
+---
+uid: a6fa92e5-f76c-4adf-92e4-2ca59055895b
+slug: capabilities/work-tickets
+kind: capability
+title: Work tickets
+display_en: Tickets
+display_ko: 티켓
+domain: domains/human-workbench
+elements: []
+path: src/views/tickets/ui/TicketsPage.tsx
+created_by: "agent:ontology-atlas-scripts"
+---
+
+Shows the tickets agents write for their work in a repository: what each set out to do, beside what it changed, checked and left.
+
+Nobody types a state. The page puts a ticket under what Git and the running agents say of it (`src/views/tickets/model/ticket-groups.ts:L43-L52`), and of the open ones the one whose agent waits longest for the person comes first (`src/views/tickets/model/ticket-groups.ts:L25-L30`).
+
+## Includes
+- Writing a ticket in one sentence, and answering the question of an agent that waits.
+- The changed files compared with the scope that was set.
+- Making a ticket of what was left, or saying it is not needed.
+- Branches with commits that no ticket names, and what several tickets keep leaving.
+
+## Excludes
+- Starting an agent and its terminal: `capabilities/agent-session-monitor`.
+- Reading and committing the changes themselves: `capabilities/repository-source-control`.
+- Priorities, assignees and estimates.
+
+## Uncertainty
+- Only the page and what it is told (`src/shared/contract/tickets.ts`) were read. How a state is worked out from Git, and the tools agents write with, were not.

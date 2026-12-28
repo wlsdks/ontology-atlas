@@ -1,0 +1,89 @@
+---
+title: Tickets
+doc_type: feature
+status: current
+area: agents
+routes: [/tickets]
+---
+
+# Tickets
+
+**Tickets** shows, for one Git repository in the installed app, what each agent
+set out to do, what it did, and what it left. Agents write the tickets; a person
+may write one in a sentence for an agent to take. Nobody types a state: Atlas
+works it out from Git and from what runs. The plan, and why it is so, is
+[the Tickets spec](../specs/2026-12-28-tickets-agents-write.md).
+
+It is on a codebase folder's rail after Work (`g k`), with a list on the left and
+the opened ticket beside it. No chat panel opens beside it.
+
+## The list
+
+What needs the person comes first: **Open tickets**, those whose agent waits
+before those at work and those at rest; then **Not taken yet**, then **State not
+known** (the branch is gone, or the file cannot be read, with the reason at the
+end of its row), then what was merged, by day. An open ticket is a whole slip
+with its number, how long it waits or works, its places or the question, and how
+many changed files lie outside its scope; the others take one line. A row whose
+ticket shares files or places with another open one names it.
+
+- **It goes on by itself.** While the page is visible it asks every 1.5 seconds
+  whether anything changed and reads again only then. A row that moves is seen to
+  move; the ticket that is open stays open wherever it goes.
+- **Find** searches every ticket of the repository, old ones too, by its words.
+- At its foot stand **Work without a ticket** and **Left again and again**, each
+  with its number, and neither where there is nothing.
+- `↑` and `↓` walk the rows, `Enter` opens one, `Esc` ends the search.
+
+## An opened ticket
+
+One paper with two halves on the same lines: what was set at the start, and what
+was done. While the work is open a seam joins them; once it is merged the halves
+stand apart, and a ticket that is open when that happens tears once.
+
+- **Scope.** Each place the agent said it may change, and opposite it the files
+  that changed there, a block each, longer the more lines changed. Where the scope
+  was widened, the time and the reason stand over the added places. Files outside
+  stand below in amber with the place they belong to. Where the scope names
+  nothing, or names a concept the map does not have, nothing is called outside:
+  the files stand under *Files not compared with the scope* in the ordinary ink.
+- **Not to change** is compared with Git where it is a place, and says so where
+  it is not. **Done when** has the agent's result for each condition, and tells
+  one it looked at from one it only calls done.
+- **What waits** stands over the paper: the question of a task started in Atlas,
+  answered in place by a press or in words. A question with several parts, or one
+  Atlas does not know, is answered in Work.
+- **Left** lists what the agent did not do or check, and who can settle it. A
+  press makes a ticket of a line or says it is not needed; both show under the
+  list, and the second can be undone. A line that three tickets or more left
+  leads to all of them.
+- **Why it was done this way** has what the agent decided and found.
+- The one press at the top right opens the task in Work while it waits or works,
+  and the changes in Git once it is merged.
+
+A ticket nobody took has the words to say to an agent, with Copy. One whose branch
+is gone says so, and shows the command that brings back its last commit. One that cannot be
+read shows its text as it is and the way to its file. Removing a ticket offers
+Undo.
+
+## The other pages
+
+- **New ticket**: one sentence, at most 300 characters. What is half written
+  stays while the person is on another screen, until Atlas quits.
+- **Work without a ticket**: branches with commits that no ticket names, and what
+  to say to their agents.
+- **Left again and again**: what three tickets or more left in the last 30 days,
+  under one name each, and one ticket that settles all of it.
+- **The first screen**, while there is no ticket: the rule that asks agents for
+  one, word for word, and the press that adds it to `AGENTS.md`.
+
+In a window where list and ticket do not both fit (a page under 1208 px) the page
+shows one of them, and a button in the title bar brings the list.
+
+## Where it is
+
+`src/views/tickets/` is the page, `src/shared/lib/tickets/` its reads and writes,
+`src/shared/ui/paper-ticket/` the paper. Tickets are files in the repository's Git
+folder; Rust reads, writes and judges them (`src/shared/contract/tickets.ts` is what
+it tells the page), and the page keeps only which ticket was open and the
+half-written sentence, in memory.
