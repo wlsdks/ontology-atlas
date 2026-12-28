@@ -36,8 +36,8 @@ export function usePlanUsage(): { accounts: PlanUsage[]; nowMs: number } {
   useEffect(() => onAgentRuntimesChanged(() => void read()), [read]);
   const accounts = rows
     .toSorted((a, b) => Number(b.opensNewTasks) - Number(a.opensNewTasks))
-    .flatMap(({ id, name, usage, shellDecides, folderIsThere }): PlanUsage[] => {
-      const shown = shellDecides || !folderIsThere ? null : usageOf(usage, nowMs);
+    .flatMap(({ id, name, usage, shellDecides, isSignedOut, folderIsThere }): PlanUsage[] => {
+      const shown = shellDecides || isSignedOut || !folderIsThere ? null : usageOf(usage, nowMs);
       return shown?.is === 'figures' ? [{ id, name, usage: shown }] : [];
     });
   return { accounts, nowMs };

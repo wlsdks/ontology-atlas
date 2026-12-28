@@ -58,6 +58,8 @@ pub struct AccountRow {
     pub address: Option<String>,
     /// The person's shell decided the account when the tool was asked last, so the address is not told.
     pub shell_decides: bool,
+    /// The tool said last that nobody is signed in, so the figures belong to nobody who is here.
+    pub is_signed_out: bool,
     pub folder_is_there: bool,
     pub opens_new_tasks: bool,
     /// The projects that are still on the disk and have this account for their own.
@@ -311,6 +313,7 @@ impl Accounts {
         let row = |id: AccountId, account: Option<&Account>| AccountRow {
             id,
             shell_decides: of_the_shell.contains(&id),
+            is_signed_out: self.is_signed_out(id),
             name: account.map(|account| account.name.clone()),
             folder: account.map(|account| account.folder.clone()),
             address: account
@@ -550,8 +553,7 @@ impl Accounts {
         Ok(Some(folder))
     }
 
-    /// Whether the tool said so last. The figures of the account then belong to nobody who is here.
-    pub fn is_signed_out(&self, id: AccountId) -> bool {
+    fn is_signed_out(&self, id: AccountId) -> bool {
         let memory = self.memory();
         memory.signed_out.iter().any(|(one, _)| *one == id)
     }

@@ -394,7 +394,7 @@
       "afterAnswer": "Start a task with this account in Work to see its usage",
       "none": "The last answer brought no usage. Atlas looks again at the next answer in Work",
       "codex": "Codex usage can't be shown yet",
-      "codexInMenuBar": "Its usage shows in the menu bar's panel",
+      "codexInMenuBar": "See its usage in the menu bar",
       "resetsIn": {
         "days": "resets in {days} d{hours, plural, =0 {} other { # h}}",
         "hours": "resets in {hours} h{minutes, plural, =0 {} other { # min}}",

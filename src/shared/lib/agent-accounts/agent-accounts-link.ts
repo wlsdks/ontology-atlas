@@ -102,6 +102,8 @@ export interface AccountRow {
   address: string | null;
   /** What the last `whoIsSignedIn` of this account said. False before one. */
   shellDecides: boolean;
+  /** The tool said last that nobody is signed in, so the figures belong to nobody who is here. */
+  isSignedOut: boolean;
   folderIsThere: boolean;
   opensNewTasks: boolean;
   /** The folders of the projects that have this account for their own. */
