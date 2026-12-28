@@ -1,0 +1,79 @@
+import type { RowRead, TicketRow } from '@/shared/contract/tickets';
+
+import { groupedBy } from './grouped-by';
+
+/** The day something was merged on, by this computer's clock: `2026-12-28`. */
+export type Day = string;
+
+export type TicketGroup =
+  | { kind: 'open' | 'not-taken' | 'merged-today' | 'merged-yesterday'; tickets: TicketRow[] }
+  /** `day` is null where nobody can say when it was merged. */
+  | { kind: 'merged-on'; day: Day | null; tickets: TicketRow[] }
+  /** Work that is gone without having been seen in main, and tickets whose state cannot be told. */
+  | { kind: 'not-known'; rows: RowRead[] };
+
+const numberOf = (number: string) => Number(number.slice('T-'.length));
+const newestFirst = (a: { number: string }, b: { number: string }) => numberOf(b.number) - numberOf(a.number);
+const atMs = (moment: string | null, otherwise: number) => (moment === null ? otherwise : Date.parse(moment));
+
+const lastMergedFirst = (a: TicketRow, b: TicketRow) => atMs(b.landedAt, -Infinity) - atMs(a.landedAt, -Infinity) || newestFirst(a, b);
+
+/** Waits for the person, is worked on, or rests before its merge. One nobody began is worked on only while its agent works. */
+const standing = ({ state, agentNow }: TicketRow): number => (state === 'waits-for-you' ? 0 : state === 'working' || agentNow === 'works' ? 1 : 2);
+
+/** Who has waited longest first, then the newest that is worked on, then the last word of those at rest. */
+function mostPressingFirst(a: TicketRow, b: TicketRow): number {
+  const [left, right] = [standing(a), standing(b)];
+  if (left !== right) return left - right;
+  if (left === 0) return atMs(a.waitingSinceAt, Number.MAX_VALUE) - atMs(b.waitingSinceAt, Number.MAX_VALUE) || newestFirst(a, b);
+  return left === 1 ? newestFirst(a, b) : Date.parse(b.lastWordAt) - Date.parse(a.lastWordAt) || newestFirst(a, b);
+}
+
+const twoDigits = (value: number) => String(value).padStart(2, '0');
+const dayOf = (date: Date): Day => `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`;
+
+function mergedGroups(merged: TicketRow[], nowMs: number): TicketGroup[] {
+  const now = new Date(nowMs);
+  const today = dayOf(now);
+  const yesterday = dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const byDay = groupedBy(merged.toSorted(lastMergedFirst), ({ landedAt }) => (landedAt === null ? null : dayOf(new Date(landedAt))));
+  return [...byDay].map(([day, tickets]) => (day === today ? { kind: 'merged-today', tickets } : day === yesterday ? { kind: 'merged-yesterday', tickets } : { kind: 'merged-on', day, tickets }));
+}
+
+const GROUP_OF = {
+  'waits-for-you': 'open',
+  working: 'open',
+  'not-begun': 'open',
+  'at-rest': 'open',
+  'not-taken': 'not-taken',
+  merged: 'merged',
+  gone: 'not-known',
+  'not-known': 'not-known',
+} as const satisfies Record<TicketRow['state'], string>;
+
+/**
+ * The list's groups from what needs the person to what is long done; one that holds nothing is left out.
+ * O(n log n) in the tickets.
+ */
+export function ticketGroups(rows: readonly RowRead[], nowMs: number): TicketGroup[] {
+  const tickets = groupedBy(rows.flatMap((read) => (read.kind === 'ticket' ? [read.row] : [])), ({ state }) => GROUP_OF[state]);
+  const of = (group: (typeof GROUP_OF)[TicketRow['state']]) => tickets.get(group) ?? [];
+  const lost: RowRead[] = [...of('not-known').map((row) => ({ kind: 'ticket' as const, row })), ...rows.filter((read) => read.kind !== 'ticket')];
+  const groups: TicketGroup[] = [
+    { kind: 'open', tickets: of('open').toSorted(mostPressingFirst) },
+    { kind: 'not-known', rows: lost.toSorted((a, b) => newestFirst({ number: numberOfRead(a) }, { number: numberOfRead(b) })) },
+    { kind: 'not-taken', tickets: of('not-taken').toSorted(newestFirst) },
+    ...mergedGroups(of('merged'), nowMs),
+  ];
+  return groups.filter((group) => readsOf(group).length > 0);
+}
+
+export const readsOf = (group: TicketGroup): RowRead[] => ('rows' in group ? group.rows : group.tickets.map((row) => ({ kind: 'ticket', row })));
+
+export const numberOfRead = (read: RowRead): string => (read.kind === 'ticket' ? read.row.number : read.number);
+
+/** The ticket the page opens on by itself: the first the list shows, or none. */
+export function firstTicketOf(groups: readonly TicketGroup[], besides: string | null = null): string | null {
+  for (const read of groups.flatMap(readsOf)) if (numberOfRead(read) !== besides) return numberOfRead(read);
+  return null;
+}
