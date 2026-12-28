@@ -1,19 +1,18 @@
-import { Plug } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useNow } from 'use-intl';
 
 import type { VaultDoc } from '@/entities/docs-vault';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
-import { cn } from '@/shared/lib/cn';
-import { Button, controlClass, RowDisclosure } from '@/shared/ui';
+import { Button } from '@/shared/ui';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
-import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { lastLook, lookSince, REPEATED_FIXES_FOLDER } from '../../model/checks-path/repeated-fixes-look';
 import { useNamedAgent } from '../../model/use-named-agent';
+import { ConnectAgent } from './ConnectAgent';
 import { missedRequest } from './missed-request';
+import { RequestText } from './RequestText';
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
 
@@ -32,13 +31,10 @@ const NOTE = 'text-pretty text-body text-[color:var(--color-text-tertiary)]';
  * where that goes, what it writes, and that it is told to leave the code alone; the exact text opens
  * below them. The press is the consent: nothing is sent before it, and it goes to the named agent.
  */
-export function MissedPress({ place, say }: { place: MissedPlace; say: Say }) {
+export function FindMissed({ place, beside = false, say }: { place: MissedPlace; beside?: boolean; say: Say }) {
   const { agent, send } = useNamedAgent(place.vaultRoot);
   const navigate = useNavigate({ from: '/$locale' });
   const today = useNow({ updateInterval: MINUTE_MS });
-  const [open, setOpen] = useState(false);
-  const requestId = useId();
-  const headingId = useId();
   const last = useMemo(() => lastLook(place.docs, today), [place.docs, today]);
   const since = lookSince(last, today);
   const words = { agent: agent?.label ?? '', folder: REPEATED_FIXES_FOLDER, since };
@@ -50,32 +46,19 @@ export function MissedPress({ place, say }: { place: MissedPlace; say: Say }) {
   };
 
   return (
-    <section aria-labelledby={headingId} data-testid="checks-missed" className="flex min-w-0 flex-col border-b border-[color:var(--color-border-strong)] px-2.5 pt-3 pb-5">
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
-        <h4 id={headingId} className="text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{say('checks.missed.name')}</h4>
-        <span className={NOTE}>{say('checks.missed.when')}</span>
-      </div>
-      <p className="mt-4 text-pretty text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{say('checks.missed.before.title')}</p>
-      <p className={cn(NOTE, 'mt-1')}>{say('checks.missed.before.body', words)}</p>
+    <>
+      <p className={NOTE}>{say('checks.missed.before.body', words)}</p>
       {agent === null ? (
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <Link
-            {...DESTINATION_ADDRESS.agents}
-            data-testid="checks-missed-connect"
-            className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent', hoverInk: 'strong' }), 'gap-1.5')}
-          >
-            <Plug size={ICON_SIZE.sm} aria-hidden />
-            {say('checks.missed.connect')}
-          </Link>
-          <span className="text-label text-[color:var(--color-text-tertiary)]">{say('checks.missed.connectReach')}</span>
+        <div className="mt-3">
+          <ConnectAgent say={say} testId="checks-missed-connect" />
         </div>
       ) : null}
-      {agent && request ? (
+      {request !== null ? (
         <>
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <Button variant="primary" size="sm" data-testid="checks-missed-send" onClick={() => void press()}>
+            <Button variant={beside ? 'outline' : 'primary'} size="sm" data-testid="checks-missed-send" onClick={() => void press()}>
               <AtlasIcon name="agents" size={ICON_SIZE.md} />
-              {say(last === null ? 'checks.missed.find' : 'checks.missed.again')}
+              {say(last === null || beside ? 'checks.missed.find' : 'checks.missed.again')}
             </Button>
             <span className="text-pretty text-label text-[color:var(--color-text-tertiary)]">{say('checks.missed.findCost', words)}</span>
           </div>
@@ -87,24 +70,24 @@ export function MissedPress({ place, say }: { place: MissedPlace; say: Say }) {
               </div>
             ))}
           </dl>
-          <div className="mt-3">
-            <Button variant="outline" size="sm" data-testid="checks-missed-show" aria-expanded={open} aria-controls={requestId} onClick={() => setOpen(!open)}>
-              {say('checks.missed.send.show')}
-            </Button>
-          </div>
-          <RowDisclosure open={open} id={requestId} className="pt-3">
-            <pre
-              data-testid="checks-missed-request"
-              tabIndex={0}
-              role="region"
-              aria-label={say('checks.missed.send.show')}
-              className="max-h-96 overflow-y-auto rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-recessed)] px-3 py-2.5 font-mono text-label whitespace-pre-wrap text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]"
-            >
-              {request}
-            </pre>
-          </RowDisclosure>
+          <RequestText className="mt-3" request={request} label={say('checks.missed.send.show')} testId="checks-missed" />
         </>
       ) : null}
+    </>
+  );
+}
+
+/** What stands under After merge while no page tells of a kind: the question, and the press that answers it. */
+export function MissedPress({ place, say }: { place: MissedPlace; say: Say }) {
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId} data-testid="checks-missed" className="flex min-w-0 flex-col border-b border-[color:var(--color-border-strong)] px-2.5 pt-3 pb-5">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+        <h4 id={headingId} className="text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{say('checks.missed.name')}</h4>
+        <span className={NOTE}>{say('checks.missed.when')}</span>
+      </div>
+      <p className="mt-4 mb-1 text-pretty text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{say('checks.missed.before.title')}</p>
+      <FindMissed place={place} say={say} />
     </section>
   );
 }

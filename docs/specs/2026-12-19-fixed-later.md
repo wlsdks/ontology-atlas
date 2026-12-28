@@ -13,8 +13,8 @@ decisions: [3a148e80-44bb-46f8-b712-88da0c7dff8f, 25fbd2c5-1ad4-4808-ae26-ab8719
 history, find what was fixed after it had been merged, and write one page per kind of problem, with each
 time it happened (slice 1a, built). A last stage on the path, **Missed**, lists the kinds, worst
 first, counting only commits that Git has on the main branch (1b). On a kind, one press asks the agent to
-look for the same fault everywhere in today's code, and a second agent checks each find (2). **1b and 2
-may be built, together:** the trial passed on 2026-12-19. They wait for the owner's word. Atlas no longer suggests a check for a kind:
+look for the same fault everywhere in today's code, and a second agent checks each find (2). **Slice 2 is
+built in a first version** that needs no 1b: a list of the kinds, one press and an answer in the conversation. Atlas no longer suggests a check for a kind:
 measured on 2026-12-19, three checks built for a kind stopped 5 of 28 past defects. The evidence stays in the idea
 `where-a-problem-should-have-stopped`, which points here.
 
@@ -219,7 +219,7 @@ from the English and Korean; nobody fluent has read them.
 | `retry` | Beside `unchecked` | Check again |
 | `unreadable` | Row | Atlas could not read {file}. Open it to repair it. |
 
-Slice 2 gets its keys when the owner says to build it.
+Slice 2's keys are under `checks.missed.today`.
 
 ### The request
 
@@ -350,6 +350,28 @@ worktree, fresh check), **Ask for the fix** on a find starts that loop instead o
 shown twice: a workaround alone is not a find, only something a person would meet is. (Specs
 `2026-12-19-weeds-lens` and `2026-12-19-for-you-tab`.)
 
+### The first version of slice 2
+
+The owner said on 2026-12-29 to build it. It is cut to what the trial showed to be worth something, so that it is one press and one answer:
+
+- **The list.** Under Missed, once there are pages: the kinds in the overview's order, each with its number of fixes as the page counts them, and
+  **Look for this in today's code**. Atlas asks Git nothing (1b waits), so the list says that the numbers are the agent's.
+- **One conversation, not two.** The request asks the agent to have each find checked by a fresh agent that gets the place and the steps and not
+  the reasons. An agent that cannot start another has to say that nothing was checked.
+- **The answer stays in the conversation.** No page is written, so `repeated-fixes/v1` does not change and no live fault is published by a commit.
+  It ends by asking whether to repair, which replaces **Ask for the fix**.
+
+**What differs from the trial** is who briefs the second agent: the finder, not Atlas. So the request as it ships is tried once more. Fixed
+before the run, on 2026-12-29: two kinds that the first trial did not use, `screens-disagree` and `old-look-at-folder`, one run each.
+
+| It passes when all hold | Result |
+|---|---|
+| Both runs start a fresh agent for the check, without the finder's reasons | **Passed.** One fresh agent in each run; both briefs give places and steps only |
+| At least 4 finds are agreed with, and at least 1 of each kind | **Passed.** 12: 8 and 4 |
+| At most 1 of the agreed finds is false, by agents who see neither run and try to refute each find | **Passed.** None false. The two agents also got one untrue report each and refused both. For 10 of the 12 at least part was shown by a test, the rest by reading |
+| No file of the repository changes | **Passed** |
+| Each run ends within 15 minutes | **Passed.** About 8 minutes each |
+
 ## Edge cases
 
 - **One kind, or one fix of a kind:** the singular sentences; a group of one is still shown.
@@ -478,3 +500,10 @@ folder. The reasons and the dissent are in decision `25fbd2c5-1ad4-4808-ae26-ab8
   a recommendation.
 - 2026-12-19, after a review of the batch: in the request, each path stands alone in a block and is called
   data, as commit text is, because a folder's name went into a sentence and could have added one.
+- 2026-12-29: the owner said to build slice 2. The first version is cut to a list, one press and an answer in the conversation. It is held to a
+  trial of the request as it ships, whose limits were written before it ran.
+- 2026-12-29: that trial passed, 12 of 12 finds real, and the first version is built. The path names the number of kinds on After merge,
+  because Checks opens on Push and nobody would have known that the list exists.
+- 2026-12-29, after two reads of the built screen: the detail opens with what comes back, the list says whose order it is and shows
+  five. The request now says that the kind was repaired "before", not "more than once", because a page may hold one repair. The trial
+  ran the older sentence; no model has run this one.
