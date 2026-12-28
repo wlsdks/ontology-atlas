@@ -51,7 +51,7 @@ export function HeroDownload({ release, thisComputer, noFile }: HeroDownloadProp
           {t('otherFiles')}
         </a>
       </div>
-      <p id="download-needs" className={cn(NOTE_CLASS, 'mx-auto mt-3 max-w-[38.75rem] [text-wrap:balance] [&:lang(ja)]:[word-break:auto-phrase]')}>
+      <p id="download-needs" className={cn(NOTE_CLASS, 'mx-auto mt-3 max-w-[38.75rem] [text-wrap:balance]')}>
         {release.published ? t('free') : t.rich('missingEarlier', SENTENCE_LINKS)}
         {file ? <span className="block">{t(`needs.${file.platform}`, { min: file.platform === 'windows' ? RELEASE_MIN_WINDOWS : RELEASE_MIN_MACOS })}</span> : null}
       </p>
