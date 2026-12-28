@@ -461,8 +461,10 @@ const keepsQueued = ({ key, props: { vaultRoot } }: KeptPanel): boolean => folde
   || panels.some((other) => other.key !== key && other.seated && other.props.vaultRoot === vaultRoot && goesOn(other));
 
 /** The agent whose words wait out of sight until this conversation lets go of the folder. */
-function agentThatAwaits({ key, props: { vaultRoot } }: KeptPanel): string | null {
-  const queued = panels.find((other) => other.key !== key && other.queued && other.props.vaultRoot === vaultRoot && keepsQueued(other));
+function agentThatAwaits(panel: KeptPanel): string | null {
+  if (!goesOn(panel)) return null;
+  const { key, props: { vaultRoot } } = panel;
+  const queued = panels.find((other) => other.key !== key && other.queued && other.props.vaultRoot === vaultRoot);
   return queued ? agentNameOf(queued.props) : null;
 }
 

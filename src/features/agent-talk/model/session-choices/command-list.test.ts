@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { commandsFor, EVERYDAY_COMMANDS, firstToRun } from './command-list';
+import { commandsFor, EVERYDAY_COMMANDS, firstBegunBy, firstToRun } from './command-list';
 
 const listed = [
   { name: 'context', what: 'See how full it is' },
@@ -41,9 +41,16 @@ describe('what Enter runs before the person moves', () => {
     expect(first('room')).toBeNull();
   });
 
-  it('is never a longer name in the place of a whole command that the list does not show', () => {
+  it('is never one of their own that is only begun, as what is typed may be a command by itself', () => {
     expect(first('review')).toBeNull();
-    expect(first('review-')).toBe('review-pr');
+    expect(first('review-pr')).toBe('review-pr');
+    expect(firstBegunBy(commandsFor(listed, 'rev'), 'rev')).toBe('review-pr');
+  });
+
+  it('holds for every everyday command: none of them begins another', () => {
+    for (const names of Object.values(EVERYDAY_COMMANDS)) {
+      for (const name of names) expect(names.filter((other) => other.startsWith(name))).toEqual([name]);
+    }
   });
 });
 

@@ -14,12 +14,6 @@ export const EVERYDAY_COMMANDS: Readonly<Record<TalkProgramId, readonly Everyday
   codex: ['status', 'usage', 'diff', 'compact', 'new', 'review', 'plan', 'goal', 'permissions', 'mcp', 'skills', 'init'],
 };
 
-/** Other whole names, which the list must not take for the beginning of one that it shows. */
-const ALSO_COMMANDS: Readonly<Record<TalkProgramId, ReadonlySet<string>>> = {
-  'claude-code': new Set(['agents', 'bug', 'cd', 'color', 'config', 'copy', 'cost', 'doctor', 'effort', 'exit', 'export', 'fast', 'focus', 'fork', 'goal', 'hooks', 'ide', 'login', 'logout', 'model', 'plan', 'plugin', 'recap', 'rename', 'restart', 'resume', 'review', 'run', 'sandbox', 'skills', 'stats', 'stop', 'tasks', 'theme', 'tui', 'voice']),
-  codex: new Set(['agents', 'app', 'apps', 'archive', 'btw', 'cd', 'clear', 'config', 'copy', 'exit', 'export', 'fork', 'hooks', 'ide', 'model', 'plugins', 'ps', 'pwd', 'quit', 'raw', 'rc', 'recap', 'rename', 'resume', 'side', 'stop', 'theme', 'tui', 'vim', 'voice']),
-};
-
 export interface ListedCommand {
   name: string;
   what: string;
@@ -48,11 +42,17 @@ export function commandsFor(commands: readonly ListedCommand[], typed: string): 
   return fitting.sort((one, other) => one.fit - other.fit).map(({ command }) => command);
 }
 
-/** The one Enter runs before the person moves to another: only where what is typed begins its name, and is no other command. */
+/** The first of those whose name begins with what is typed, as the list has them. */
+export const firstBegunBy = (shown: readonly ListedCommand[], typed: string): string | null =>
+  shown.find(({ name }) => name.toLowerCase().startsWith(typed.toLowerCase()))?.name ?? null;
+
+/**
+ * The one Enter runs before the person moves to another: an everyday one that is begun, or one typed whole.
+ * What only begins one of their own goes out as typed, since it may be a command that this list does not know.
+ */
 export function firstToRun(program: TalkProgramId, shown: readonly ListedCommand[], typed: string): string | null {
-  const [first] = shown;
-  const query = typed.toLowerCase();
-  if (first === undefined || !first.name.toLowerCase().startsWith(query)) return null;
-  const isAnother = first.name.toLowerCase() !== query && ALSO_COMMANDS[program].has(query);
-  return isAnother ? null : first.name;
+  const first = shown[0]?.name;
+  if (first === undefined || first !== firstBegunBy(shown, typed)) return null;
+  const isEveryday = (EVERYDAY_COMMANDS[program] as readonly string[]).includes(first);
+  return isEveryday || first.toLowerCase() === typed.toLowerCase() ? first : null;
 }

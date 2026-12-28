@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type KeyboardEvent } from 'react';
 
-import { commandsFor, EVERYDAY_COMMANDS, firstToRun, slashQuery, useOwnCommands, type ListedCommand } from '@/features/agent-talk';
+import { commandsFor, EVERYDAY_COMMANDS, firstBegunBy, firstToRun, slashQuery, useOwnCommands, type ListedCommand } from '@/features/agent-talk';
 import type { TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { commandRowId, type CommandSheetProps } from '@/shared/ui/agent-dock/command-sheet';
@@ -73,12 +73,13 @@ export function useCommandList({ t, program, runtimeId, folder, fixId, draft, ca
       setMoved({ typed, name: shown[to]!.name });
       return takes();
     }
-    if (active === null) return false;
     if (key === 'Tab') {
-      setDraft(`/${active} `);
+      const begun = active ?? firstBegunBy(shown, typed);
+      if (begun === null) return false;
+      setDraft(`/${begun} `);
       return takes();
     }
-    if (key !== 'Enter') return false;
+    if (key !== 'Enter' || active === null) return false;
     if (!event.repeat) run(`/${active}`);
     return takes();
   };

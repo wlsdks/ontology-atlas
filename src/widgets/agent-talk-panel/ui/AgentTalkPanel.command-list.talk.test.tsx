@@ -77,3 +77,16 @@ it("lists the person's own after the everyday ones, and a press runs one", async
   fireEvent.click(merge);
   await waitFor(() => expect(claude.asked).toEqual(['/merge']));
 });
+
+it('sends what is typed where it only begins one of their own, which Tab writes whole', async () => {
+  const claude = newClaude();
+  claude.talk.next.commands = [{ name: 'new-post', what: 'Write a post.' }];
+  await typing('/new', claude);
+  await waitFor(() => expect(rows()).toEqual(['/new-post']));
+  expect(active()).toEqual([]);
+  key('Tab');
+  expect(box().value).toBe('/new-post ');
+  write('/new');
+  key('Enter');
+  await waitFor(() => expect(claude.asked).toEqual(['/new']));
+});
