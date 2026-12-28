@@ -475,6 +475,7 @@
     "tryAgain": "もう一度試す",
     "goneKept": "この仕事のフォルダとブランチはそのままです。",
     "manage": "アカウントを管理",
+    "setUp": "エージェントを準備",
     "usageFiveHour": "5時間{percent, number}%",
     "usageWeekly": "週間{percent, number}%",
     "folderGone": "アカウントのフォルダがないため、開始しませんでした。",

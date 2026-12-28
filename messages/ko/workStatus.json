@@ -475,6 +475,7 @@
     "tryAgain": "다시 시도",
     "goneKept": "이 일의 폴더와 브랜치는 그대로 있어요.",
     "manage": "계정 관리",
+    "setUp": "에이전트 준비하기",
     "usageFiveHour": "5시간 {percent, number}%",
     "usageWeekly": "주간 {percent, number}%",
     "folderGone": "계정의 폴더가 없어서 시작하지 않았어요.",

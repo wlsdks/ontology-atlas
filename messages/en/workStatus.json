@@ -475,6 +475,7 @@
     "tryAgain": "Try again",
     "goneKept": "This task's folder and branch are still here.",
     "manage": "Manage accounts",
+    "setUp": "Set up an agent",
     "usageFiveHour": "5h {percent, number}%",
     "usageWeekly": "Week {percent, number}%",
     "folderGone": "The account's folder is not there, so nothing was started.",

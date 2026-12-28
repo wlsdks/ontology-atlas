@@ -226,7 +226,7 @@ Website: none. Linux: as macOS, without what the session list tells. Windows: `n
 | Kept lines that cannot be read | `lost`, under the list | clear the damaged ones |
 | No commit; Git refused | `fail.noCommit`; `fail.folder`, or `fail.leftover` naming what is left. The text stays | try again |
 | Setup hook failed | `fail.setup`; the agent starts all the same | read the lines |
-| Claude Code missing at the press | `taskAccount.noProgram` in the box; nothing is made | `noAgentHere.action` |
+| Claude Code missing at the press | `taskAccount.noProgram` in the box; nothing is made | `taskAccount.setUp` |
 | Claude Code gone since, or shell missing | `fail.agent`, `fail.shell`; the folder stays | `again` |
 | Twelve terminals open | `fail.limit` | end one |
 | Quit with terminals open | `leaveQuestion.{terminals,chats,staysOnDisk}`; Return keeps working (`leaveQuestion.keepWorking`) | stay or quit |

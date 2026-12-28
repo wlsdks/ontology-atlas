@@ -475,6 +475,7 @@
     "tryAgain": "重试",
     "goneKept": "此任务的文件夹和分支仍然保留。",
     "manage": "管理账户",
+    "setUp": "准备智能体",
     "usageFiveHour": "5 小时 {percent, number}%",
     "usageWeekly": "每周 {percent, number}%",
     "folderGone": "账户的文件夹不存在，因此没有开始。",
