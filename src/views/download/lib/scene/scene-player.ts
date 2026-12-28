@@ -115,7 +115,7 @@ export function playScene(scene: Scene, { view, onState, still, share = 0 }: Sce
     },
     redraw: () => scene.draw(at, answer.read()),
     point(place) {
-      if (state !== 'resting' || still) return;
+      if (state !== 'resting' || still || scene.ignoresPointer) return;
       answer.set(place);
       answers.request();
     },

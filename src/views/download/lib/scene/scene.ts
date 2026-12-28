@@ -16,17 +16,24 @@ export interface Scene {
   /** The length of the play in milliseconds; `draw(total)` is the picture at rest. */
   readonly total: number;
   draw(ms: number, pointer?: ScenePointer): void;
+  /** The scene has controls of its own and does not answer the pointer. */
+  readonly ignoresPointer?: true;
   /** How the answer to the pointer comes and goes, for a scene whose object has weight. */
   readonly spring?: Spring;
   /** Frees what the scene holds beyond its stage, whose content the caller clears. */
   destroy?(): void;
 }
 
-/** What a scene is given besides its stage. `Text` is every string it shows or speaks. */
-export interface SceneSurroundings<Text> {
-  text: Text;
+/** One string of a scene by its key, in the reader's language; `values` fill its blanks. */
+export type SceneText = (key: string, values?: Record<string, string | number>) => string;
+
+/** What a scene is given besides its stage. */
+export interface SceneSurroundings {
+  /** Every string the scene shows or speaks. The code and file names of its invented example are its own. */
+  text: SceneText;
   /** Where the page's own text over the stage ends, in pixels from the stage's top. */
   textBottom(): number;
 }
 
-export type MountScene<Text> = (stage: HTMLElement, surroundings: SceneSurroundings<Text>) => Scene;
+/** Fills an empty stage and hands over what draws on it. */
+export type MountScene = (stage: HTMLElement, surroundings: SceneSurroundings) => Scene;
