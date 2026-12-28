@@ -128,10 +128,10 @@ fn with_a_file_above(name: &str) -> Pair {
     pair
 }
 
-/// What a driver makes of the text is not known before it ran, so the file counts as written. A driver
-/// that keeps this side's writes none, and the file above goes all the same where the merge then fails.
+/// What a driver makes of the text is not known before it ran, so the file counts as written, unless
+/// the driver is the word for keeping this side's.
 #[test]
-fn a_file_above_one_with_a_driver_stops_the_pull_whatever_the_driver_does() {
+fn a_file_with_a_driver_counts_as_written_unless_the_driver_keeps_ours() {
     for driver in ["cat %B > %A", "echo merged > %A; exit 1"] {
         let name = format!("in-way-driver-writes-{}", driver.ends_with('1'));
         let pair = with_a_file_above(&name);
@@ -140,7 +140,7 @@ fn a_file_above_one_with_a_driver_stops_the_pull_whatever_the_driver_does() {
     }
     let pair = with_a_file_above("in-way-driver-keeps");
     let _own = pair.with_own_driver("true");
-    pair.stops_for(&["conf"]);
+    pair.brings_beside(&["conf"], 1);
 }
 
 /// The two sides merged each other, which Git first makes one common text of. The file was moved here

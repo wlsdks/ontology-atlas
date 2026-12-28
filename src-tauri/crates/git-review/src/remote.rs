@@ -6,7 +6,7 @@ use serde::Serialize;
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
 use super::repo::{
     divergence_counts, get_current_branch, get_remote_url, get_upstream_ref, read_head,
-    require_repo_root, valid_hash,
+    require_repo_root, unfinished, valid_hash,
 };
 use super::runner::{
     GitRun, refuse_named_program, replaces_a_filter, run_git, run_git_with_input, run_git_write,
@@ -17,6 +17,7 @@ use super::turn::{in_turn_on, with_turn};
 use atlas_contract::coded_error::coded;
 use granted_vault::GrantedVault;
 use granted_vault::blocking::run_blocking;
+use shown_changes::second_names::{KeptText, SecondNames};
 
 mod already_there;
 mod in_way;
@@ -33,6 +34,10 @@ pub enum GitPullResult {
         upstream: String,
         /// Files the pull changed in the whole repository; `None` when that could not be counted.
         changed_files: Option<usize>,
+        /// Texts of the person's that are in no place of theirs but in Git's folder: another program
+        /// wrote there while Git gave a merge up, or Atlas was ended in one.
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        kept: Vec<KeptText>,
     },
     /// `ok` is false: nothing was pulled, because the merge would write over these files, which are
     /// ignored or untracked and so in no commit. Names from the top of the repository, all of them;
@@ -61,24 +66,30 @@ fn files_changed_since(repo_root: &Path, before: Option<String>) -> Option<usize
 
 /// How a pull ended.
 enum Pull {
-    Ran(GitRun),
+    Ran(Ran),
     /// Nothing was merged: these files stand where the merge would write.
     InWay(Vec<String>),
     /// Git merged nothing over these files, which the person changed.
     Changed(Vec<String>),
 }
 
+struct Ran {
+    run: GitRun,
+    /// Texts of the person's that are not at their places.
+    kept: Vec<KeptText>,
+}
+
 impl Pull {
     /// How the merge of `heads` ended.
-    fn of_merge(repo_root: &Path, heads: &[String], run: GitRun) -> Self {
-        if !run.success && refusal(&run) == OVER_CHANGES {
+    fn of_merge(repo_root: &Path, heads: &[String], ran: Ran) -> Self {
+        if !ran.run.success && refusal(&ran.run) == OVER_CHANGES {
             // Which they are cannot always be told; that they are there is.
             let changed = in_way::changed_files(repo_root, heads).unwrap_or_default();
             if !changed.is_empty() {
                 return Self::Changed(changed);
             }
         }
-        Self::Ran(run)
+        Self::Ran(ran)
     }
 }
 
@@ -149,11 +160,12 @@ fn run_merge(turn: &Turn, repo_root: &Path, fetched: &Fetched) -> Result<Pull, S
     refuse_named_program(repo_root, &PULL)?;
     if has_commit && !is_filtered {
         let heads = &fetched.commits;
-        let in_way = in_way::files_in_the_way(repo_root, heads)?;
-        if !in_way.is_empty() {
-            return Ok(Pull::InWay(in_way));
-        }
-        let run = fetched.merge(turn, repo_root)?;
+        let second_names = match in_way::files_in_the_way(repo_root, heads)? {
+            Ok(second_names) => second_names,
+            Err(in_way) => return Ok(Pull::InWay(in_way)),
+        };
+        let run = fetched.merge(turn, repo_root);
+        let run = after_a_merge(repo_root, second_names, run)?;
         return Ok(Pull::of_merge(repo_root, heads, run));
     }
     // From this repository's own ref: `hardened-git` knows this form, and looks at the documents it
@@ -162,18 +174,49 @@ fn run_merge(turn: &Turn, repo_root: &Path, fetched: &Fetched) -> Result<Pull, S
     let args = ["rev-parse", "--symbolic-full-name", "@{upstream}"];
     let followed = run_git(repo_root, &args)?;
     if !followed.success {
-        return Ok(Pull::Ran(followed));
+        return Ok(Pull::Ran(Ran {
+            run: followed,
+            kept: Vec::new(),
+        }));
     }
     let followed = followed.stdout.trim().to_string();
+    let mut second_names = None;
     if has_commit {
-        let in_way = in_way::files_in_the_way(repo_root, std::slice::from_ref(&followed))?;
-        if !in_way.is_empty() {
-            return Ok(Pull::InWay(in_way));
+        match in_way::files_in_the_way(repo_root, std::slice::from_ref(&followed))? {
+            Ok(names) => second_names = Some(names),
+            Err(in_way) => return Ok(Pull::InWay(in_way)),
         }
     }
     let run = run_network_git(turn, repo_root, &[PULL[0], PULL[1], ".", &followed]);
     fetched.note_again();
-    Ok(Pull::of_merge(repo_root, &[followed], run?))
+    let ran = match second_names {
+        Some(second_names) => after_a_merge(repo_root, second_names, run)?,
+        None => Ran {
+            run: run?,
+            kept: Vec::new(),
+        },
+    };
+    Ok(Pull::of_merge(repo_root, &[followed], ran))
+}
+
+/// Puts back what the merge took away, however it ended.
+fn after_a_merge(
+    repo_root: &Path,
+    mut second_names: SecondNames<'_>,
+    run: Result<GitRun, String>,
+) -> Result<Ran, String> {
+    let mut kept = std::mem::take(&mut second_names.earlier);
+    // One that stopped at a conflict put nothing back either.
+    let went_well =
+        run.as_ref().is_ok_and(|run| run.success) || matches!(unfinished(repo_root), Ok(Some(_)));
+    let of_this = second_names.put_back(went_well);
+    if !went_well && !of_this.is_empty() {
+        let where_it_is = |it: &KeptText| format!("{} ({})", it.name, it.lies_at);
+        let all: Vec<_> = of_this.iter().map(where_it_is).collect();
+        return Err(coded("pull-text-kept", all.join(", ")));
+    }
+    kept.extend(of_this);
+    Ok(Ran { run: run?, kept })
 }
 
 /// What a fetch brought for the branch to merge.
@@ -295,7 +338,7 @@ pub(super) fn merge_received(
         return Err(coded("pull-branch-changed", ""));
     }
     let before = read_head(&repo_root)?;
-    let out = match run_merge(turn, &repo_root, &received.fetched)? {
+    let Ran { run: out, kept } = match run_merge(turn, &repo_root, &received.fetched)? {
         Pull::Ran(out) => out,
         Pull::InWay(in_way) => return Ok(GitPullResult::InWay { ok: false, in_way }),
         Pull::Changed(changed) => return Ok(GitPullResult::Changed { ok: false, changed }),
@@ -307,6 +350,7 @@ pub(super) fn merge_received(
         ok: true,
         upstream: received.upstream.clone(),
         changed_files: files_changed_since(&repo_root, before),
+        kept,
     })
 }
 

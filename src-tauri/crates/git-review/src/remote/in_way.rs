@@ -15,6 +15,7 @@ use crate::remote::merge_terms::{MergeTerms, not_foreseeable};
 use crate::runner::{NetworkQuestion, ask_with_network, run_git, run_git_with_input};
 use atlas_contract::coded_error::coded;
 use shown_changes::held_files::{HeldFiles, bytes_of, readable};
+use shown_changes::second_names::SecondNames;
 use shown_changes::unseen_edits::unseen_edits;
 
 /// What stands on disk where merging `heads` into `HEAD` would write a file, and is ignored or
@@ -23,10 +24,16 @@ use shown_changes::unseen_edits::unseen_edits;
 /// ignored file that is what the merge writes ([`already_there`]), and one the sparse patterns keep
 /// off the disk.
 ///
+/// Without one, the files Git would take away only if it gives the merge up have a second name, and get
+/// back what they had by [`SecondNames::put_back`]. A file that can have none is in the way.
+///
 /// Refuses when the merge cannot be told beforehand ([`not_foreseeable`]).
-pub(super) fn files_in_the_way(repo_root: &Path, heads: &[String]) -> Result<Vec<String>, String> {
+pub(super) fn files_in_the_way<'a>(
+    repo_root: &'a Path,
+    heads: &[String],
+) -> Result<Result<SecondNames<'a>, Vec<String>>, String> {
     let Some(incoming) = Incoming::of(repo_root, heads)? else {
-        return Ok(Vec::new());
+        return second_names(repo_root, Vec::new(), false);
     };
     let Incoming {
         coming,
@@ -58,10 +65,25 @@ pub(super) fn files_in_the_way(repo_root: &Path, heads: &[String]) -> Result<Vec
     let same = already_there(repo_root, &held, &met);
     let met = met.iter().filter(|it| !same.contains(it.name));
     found.extend(met.map(|it| held.on_disk(it.name)));
+    let mut may_go = BTreeSet::new();
     if !forwards || terms.sets_aside {
-        found.extend(taken_by_a_reset(repo_root, &held, forwards)?);
+        let taken = taken_by_a_reset(repo_root, &held, &coming, forwards, &terms)?;
+        found.extend(taken.surely);
+        may_go = taken.perhaps;
     }
-    Ok(found.iter().map(|name| readable(name)).collect())
+    if found.is_empty() {
+        return second_names(repo_root, may_go.into_iter().collect(), terms.sets_aside);
+    }
+    Ok(Err(found.iter().map(|name| readable(name)).collect()))
+}
+
+fn second_names(
+    repo_root: &Path,
+    names: Vec<Vec<u8>>,
+    sets_aside: bool,
+) -> Result<Result<SecondNames<'_>, Vec<String>>, String> {
+    let made = SecondNames::of(repo_root, names, sets_aside)?;
+    Ok(made.map_err(|without| without.iter().map(|name| readable(name)).collect()))
 }
 
 /// The files with changes of the person's own over which Git refuses to merge `heads` into `HEAD`. In
@@ -292,35 +314,62 @@ fn refusal(run: GitOutput) -> String {
     classified_error_string(&classify_git_error(&git_error_text(&run.into()), "pull"))
 }
 
-/// What `git` would lose by putting every tracked file back as the last commit has it. It does so
-/// before a merge that sets edits aside, and when it gives a merge of two sides up: over edits, and
-/// also where a folder or a full disk takes no file, which nobody can tell beforehand. The edits it can
-/// see come back after; what stands in a tracked file's place, and an edit it was told not to show, do
-/// not.
+/// What `git` would lose by putting every tracked file back as the last commit has it.
+#[derive(Default)]
+struct Taken {
+    /// Known beforehand.
+    surely: BTreeSet<Vec<u8>>,
+    /// If it gives the merge up for what nobody can tell, such as a folder or a full disk that takes no
+    /// file.
+    perhaps: BTreeSet<Vec<u8>>,
+}
+
+/// Git puts every tracked file back before a merge that sets edits aside, and when it gives a merge of
+/// two sides up. The edits it can see come back after; what stands in a tracked file's place, and an
+/// edit it was told not to show, do not.
 fn taken_by_a_reset(
     repo_root: &Path,
     held: &HeldFiles<'_>,
+    coming: &Changes,
     forwards: bool,
-) -> Result<BTreeSet<Vec<u8>>, String> {
-    let mut found = BTreeSet::new();
+    terms: &MergeTerms,
+) -> Result<Taken, String> {
     let on_disk = changes(repo_root, &["--ignore-submodules=all", "HEAD"])?;
-    let is_staged = || Ok::<_, String>(!changes(repo_root, &["--cached", "HEAD"])?.is_empty());
-    if !forwards || !on_disk.is_empty() || is_staged()? {
+    let is_staged = !changes(repo_root, &["--cached", "HEAD"])?.is_empty();
+    let mut unseen = BTreeSet::new();
+    for name in unseen_edits(repo_root, ".")? {
+        // One that is gone has no text to lose, and to move it away is what the person was told.
+        if stands_at(held, &name)?.is_some() {
+            unseen.insert(name);
+        }
+    }
+    let collides = |(name, change): (&Vec<u8>, &Change)| {
+        // A file that is only missing is written again.
+        change.kind != Kind::Gone && coming.contains_key(name)
+    };
+    let sets_aside = terms.sets_aside && (is_staged || !on_disk.is_empty());
+    let gives_up = !forwards
+        && (unseen.iter().any(|name| coming.contains_key(name))
+            || (!terms.sets_aside && (is_staged || on_disk.iter().any(collides))));
+    let mut in_place = BTreeSet::new();
+    if sets_aside || !forwards {
         for (name, _) in on_disk.iter().filter(|(_, it)| it.kind != Kind::Edited) {
-            if look_at(held, name, false, &mut found)?.is_some() {
-                found.insert(held.on_disk(name));
+            if look_at(held, name, false, &mut in_place)?.is_some() {
+                in_place.insert(held.on_disk(name));
             }
         }
+    }
+    let mut taken = Taken::default();
+    if sets_aside || gives_up {
+        taken.surely.append(&mut in_place);
+    }
+    if gives_up {
+        taken.surely.append(&mut unseen);
     }
     if !forwards {
-        for name in unseen_edits(repo_root, ".")? {
-            // One that is gone has no text to lose, and to move it away is what the person was told.
-            if stands_at(held, &name)?.is_some() {
-                found.insert(name);
-            }
-        }
+        taken.perhaps = in_place.into_iter().chain(unseen).collect();
     }
-    Ok(found)
+    Ok(taken)
 }
 
 /// Adds to `found` the file or link that stands for one of the folders of `name`, which the merge
