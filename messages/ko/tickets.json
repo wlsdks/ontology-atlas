@@ -72,7 +72,7 @@
   "blocks": "조각 하나가 파일 하나예요.",
   "blocksLong": "조각 하나가 파일 하나예요. 길수록 많이 바뀌었어요.",
   "filesOf": "{place}에서 바뀐 파일",
-  "moreFiles": "<name></name> 등 {total}개",
+  "moreFiles": "<name></name> 외 {more}개",
   "noFile": "바뀐 파일 없음",
   "topFolder": "맨 위 폴더",
   "lines": "+{added} −{removed}",

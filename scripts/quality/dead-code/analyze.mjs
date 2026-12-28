@@ -32,7 +32,7 @@ export async function materializeConfig(root, scopeName, lane) {
 
 export function matchedEntries(root, cwd, patterns, tracked) {
   const prefix = cwd === '.' ? '' : `${cwd.replace(/\/$/, '')}/`;
-  const files = tracked ?? execFileSync('git', ['-C', root, 'ls-files'], { encoding: 'utf8' }).split('\n').filter(Boolean);
+  const files = tracked ?? execFileSync('git', ['-C', root, 'ls-files'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n').filter(Boolean);
   return files
     .filter(file => !prefix || file.startsWith(prefix))
     .map(file => prefix ? file.slice(prefix.length) : file)

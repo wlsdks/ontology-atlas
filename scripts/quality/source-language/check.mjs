@@ -158,7 +158,7 @@ function repositorySourceEntries(root) {
   const output = execFileSync(
     'git',
     ['-C', root, 'ls-files', '--cached', '--others', '--exclude-standard'],
-    { encoding: 'utf8' },
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   );
   return [...new Set(output.split('\n').filter(Boolean))]
     .sort()

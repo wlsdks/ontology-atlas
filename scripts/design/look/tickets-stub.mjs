@@ -7,7 +7,7 @@ import { loadDesktopHarness } from "../../lib/desktop-app/open-folder-in-app.mjs
 
 const E2E = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../tests/e2e");
 /** A JSON file of `PlantedTickets` to show instead of the shop's own. */
-export const TICKETS_ENV = "UI_LOOK_TICKETS";
+const TICKETS_ENV = "UI_LOOK_TICKETS";
 
 const load = (relative) => import(pathToFileURL(path.join(E2E, relative)).href);
 

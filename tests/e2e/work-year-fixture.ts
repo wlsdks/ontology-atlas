@@ -91,13 +91,12 @@ export const WORK_YEARS = {
 } satisfies Record<string, WorkYear>;
 
 export type WorkYearName = keyof typeof WORK_YEARS;
-export const WORK_YEAR_ENV = "UI_LOOK_WORK_YEAR";
 
 /** The year `UI_LOOK_WORK_YEAR` names, else a full one; `failed` and `reading` are the reads that tell none. */
 export function answerWorkYear() {
-  const name = process.env[WORK_YEAR_ENV] || "full";
+  const name = process.env.UI_LOOK_WORK_YEAR || "full";
   if (name === "failed") return { refused: { code: "vault-unreadable", class: "outside", retry: { kind: "ask" } } } as const;
   if (name === "reading") return new Promise<WorkYear>(() => {});
-  if (!Object.hasOwn(WORK_YEARS, name)) throw new Error(`${WORK_YEAR_ENV}=${name}: use ${Object.keys(WORK_YEARS).join(", ")}, failed or reading`);
+  if (!Object.hasOwn(WORK_YEARS, name)) throw new Error(`UI_LOOK_WORK_YEAR=${name}: use ${Object.keys(WORK_YEARS).join(", ")}, failed or reading`);
   return WORK_YEARS[name as WorkYearName];
 }

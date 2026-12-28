@@ -619,7 +619,7 @@ test('a dependency, its lock or a patch of one runs every exhaustive lane', () =
 });
 
 test('every currently tracked path belongs to a known impact namespace', () => {
-  const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
+  const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
     .split('\0')
     .filter(Boolean);
   assert.ok(files.length > 0, 'tracked-path inventory is unexpectedly empty');

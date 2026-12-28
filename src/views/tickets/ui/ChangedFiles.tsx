@@ -33,7 +33,7 @@ export function ChangedFiles({ name, files, scale, isLoud = false, lead }: { nam
       />
       <span className="flex min-w-0 whitespace-pre text-body leading-body-lg text-[color:var(--color-text-tertiary)]">
         {lead}
-        {files.length > 1 ? t.rich('moreFiles', { name: fileName, more: files.length - 1, total: files.length }) : fileName()}
+        {files.length > 1 ? t.rich('moreFiles', { name: fileName, more: files.length - 1 }) : fileName()}
       </span>
     </div>
   );
