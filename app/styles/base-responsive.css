@@ -15,7 +15,8 @@
     :root {
       --stage-art-zoom: 0.75;
       --stage-title-gap: 1.5rem;
-      /* The fullest rail, ten entries, keeps its last label at the smallest window. */
+      /* The fullest rail, eleven entries, keeps its last label at the smallest window, an app at work on it too. */
+      --app-nav-rail-tile-height: calc(28px * var(--topology-ui-scale-factor));
       --app-nav-rail-entry-gap: 0px;
       --app-nav-rail-label-gap: 2px;
     }

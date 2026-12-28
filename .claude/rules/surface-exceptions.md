@@ -290,7 +290,7 @@ the build switch `ATLAS_MAC_HAND`:
 | | |
 |---|---|
 | Read | names, identifiers, icons and declared kinds of the app bundles in `/Applications`, `/System/Applications` and `~/Applications`, two folders deep, and of the apps that run in the Dock |
-| When | the Atlas Hand screen or a chat panel shows, or an agent names an app |
+| When | the Atlas Hand screen, Settings › Agents or a chat panel shows, or an agent names an app |
 | Keep | the picks, of this Mac, with each app's identifier, place and signing requirement, which the running app has to meet before each look and act, and whether every app is allowed; without that word it is not: one item of the data protection keychain, in a group only an app with Atlas's signature is let into; in a trial or a walk, which is not signed for it, of the login Keychain |
 | Never | an app's own files or data; a list of apps given to an agent; a pick, or the yes for every app, through a tool an agent has; a Keychain item of another program |
 | Limit | in a trial or a walk another program of the person, an agent's shell too, can write over the item, and Atlas cannot always tell. So a workflow's build that is not signed for the group offers no hand, and the release does not sign one. Not tried yet with a real profile, nor checked whether macOS guards the keychain's own file against a delete or an older copy |

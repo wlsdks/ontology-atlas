@@ -655,10 +655,10 @@ for (const textSize of ["default", "larger"]) {
     const goes = page.getByTestId("app-nav-rail-item-atlasHand");
     await expect(goes).toHaveCount(0);
     await fakeOperations(page, { hand_is_offered: () => true });
-    await page.reload();
+    await page.goto("/ko/today/?guides=off");
     await expect(goes).toBeVisible();
     const rail = goes.locator("xpath=ancestor::nav");
     await expect.poll(() => rail.evaluate((nav) => nav.scrollHeight - nav.clientHeight)).toBeLessThanOrEqual(0);
-    expect(await goes.locator("span").last().evaluate((label) => label.getClientRects().length), "its name stays on one line").toBe(1);
+    expect(await goes.locator("span").last().evaluate((label) => Math.round(label.getBoundingClientRect().height / parseFloat(getComputedStyle(label).lineHeight))), "its name stays on one line").toBe(1);
   });
 }
