@@ -60,10 +60,20 @@ fn atlas_ends(planted: &Planted, act: &str, when: &str, step: &str) {
 }
 
 fn another_atlas(planted: &Planted, act: &str, when: &str, step: &str) -> Command {
+    let program = std::env::current_exe().unwrap();
+    another_atlas_of(Command::new(program), planted, act, when, step)
+}
+
+fn another_atlas_of(
+    mut run: Command,
+    planted: &Planted,
+    act: &str,
+    when: &str,
+    step: &str,
+) -> Command {
     // Without the name of the crate, as the test program lists it.
     let (_, module) = module_path!().split_once("::").unwrap();
     let test = format!("{module}::ends_in_the_middle");
-    let mut run = Command::new(std::env::current_exe().unwrap());
     run.args([test.as_str(), "--exact", "--nocapture"]);
     run.env("ATLAS_TEST_WORK", &planted.work);
     run.env(PLANTED, format!("{}|{act}|{step}|{when}", planted.vault()));
@@ -100,10 +110,19 @@ fn is_lock(name: &str) -> bool {
     name == "index.lock" || name.starts_with("atlas-index-lock")
 }
 
-fn is_locked(planted: &Planted) -> bool {
+fn is_begun(planted: &Planted) -> bool {
     let entries = fs::read_dir(planted.work.join(".git")).unwrap().flatten();
     let mut names = entries.map(|entry| entry.file_name().to_string_lossy().into_owned());
     names.any(|name| is_lock(&name))
+}
+
+/// A folder killed before it had its lock, or as it went, holds nobody off and can stay.
+fn is_locked(planted: &Planted) -> bool {
+    let mut entries = fs::read_dir(planted.work.join(".git")).unwrap().flatten();
+    entries.any(|entry| {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        name == "index.lock" || is_lock(&name) && entry.path().join("lock").exists()
+    })
 }
 
 /// What the page asks once Atlas is there again finds the stopped merge as it was or a finished abort, and
@@ -114,12 +133,12 @@ fn is_whole_at_the_next_look(planted: &Planted, was: &Whole) -> bool {
     planted.tries(&["add", "late.txt"]);
     let begun = std::time::Instant::now();
     let open = loop {
-        let open = stopped(planted);
-        if !is_locked(planted) {
-            break open;
+        let open = git_stopped(planted.vault());
+        if let (Ok(open), false) = (&open, is_locked(planted)) {
+            break json!(open);
         }
-        // Git goes on without Atlas, and is let.
-        assert!(begun.elapsed().as_secs() < 10, "it stays locked");
+        // Git goes on without Atlas, and is let. It can take `MERGE_HEAD` away in the middle of a look.
+        assert!(begun.elapsed().as_secs() < 10, "{open:?}");
     };
     held(planted);
     assert_eq!(texts_aside(planted), Vec::<std::path::PathBuf>::new());
@@ -327,15 +346,52 @@ fn an_abort_that_ends_with_the_index_locked_is_whole_at_the_next_look() {
 /// `ATLAS_KILLS=400 cargo test -p stopped-merge killed_at_any_moment -- --nocapture`.
 #[test]
 fn an_abort_killed_at_any_moment_is_whole_at_the_next_look() {
+    killed_at_any_moment(Command::new);
+}
+
+/// As on an exFAT disk.
+#[cfg(target_os = "macos")]
+#[test]
+fn an_abort_without_hard_links_is_done_and_whole_when_killed_at_any_moment() {
+    use test_git_settings::without_hard_links;
+    let program = std::env::current_exe().unwrap();
+    let planted = usual("no-hard-links");
+    planted.write("n.txt", "staged after\n");
+    planted.git(&["add", "n.txt"]);
+    let linked = planted.work.with_file_name("linked");
+    let links = without_hard_links("/bin/ln".as_ref())
+        .arg(planted.work.join("n.txt"))
+        .arg(&linked)
+        .output();
+    assert!(!links.unwrap().status.success(), "a link was made");
+    let atlas = another_atlas_of(
+        without_hard_links(&program),
+        &planted,
+        "abort",
+        "whole",
+        "none",
+    )
+    .output()
+    .unwrap();
+    assert!(atlas.status.success(), "{atlas:?}");
+    assert_eq!(planted.git(&["status", "--porcelain"]), "?? n.txt");
+    assert!(!planted.work.join(".git/MERGE_HEAD").exists());
+    assert!(!is_locked(&planted));
+
+    killed_at_any_moment(|program: std::path::PathBuf| without_hard_links(&program));
+}
+
+fn killed_at_any_moment(run: impl Fn(std::path::PathBuf) -> Command) {
     let kills: u32 = std::env::var("ATLAS_KILLS").map_or(16, |it| it.parse().unwrap());
     let (mut open, mut done, mut late) = (0, 0, 0);
     for at in 0..kills {
         let planted = usual("ends-any-moment");
         let was = Whole::of(&planted);
-        let mut atlas = another_atlas(&planted, "abort", "whole", "none");
+        let run = run(std::env::current_exe().unwrap());
+        let mut atlas = another_atlas_of(run, &planted, "abort", "whole", "none");
         let atlas = atlas.stdout(std::process::Stdio::null());
         let mut atlas = atlas.stderr(std::process::Stdio::null()).spawn().unwrap();
-        while !is_locked(&planted) && atlas.try_wait().unwrap().is_none() {
+        while !is_begun(&planted) && atlas.try_wait().unwrap().is_none() {
             std::hint::spin_loop();
         }
         std::thread::sleep(std::time::Duration::from_millis(60) * at / kills);

@@ -13,6 +13,13 @@ const BODY: &str = "ATLAS_KILLED_BODY";
 
 /// The other side also deletes a file. This one has an edit, a hidden edit and a new file.
 fn that_a_hook_ends() -> Planted {
+    let repo = with_an_edit();
+    repo.git(&["update-index", "--assume-unchanged", "d.md"]);
+    repo.write("d.md", "hidden\n");
+    repo
+}
+
+fn with_an_edit() -> Planted {
     let files = [("b.md", "b\n"), ("d.md", "d\n"), ("gone.md", "gone\n")];
     let repo = Planted::new("merge-killed", &files);
     repo.git(&["switch", "-q", "-c", FEATURE]);
@@ -22,8 +29,6 @@ fn that_a_hook_ends() -> Planted {
     repo.commit(&[("e.md", "e\n")]);
     repo.write("b.md", "mine\n");
     repo.write("새 것.md", "new\n");
-    repo.git(&["update-index", "--assume-unchanged", "d.md"]);
-    repo.write("d.md", "hidden\n");
     hook(&repo, "pre-merge-commit", "kill -9 $PPID");
     repo
 }
@@ -41,7 +46,10 @@ fn another_atlas_at_work() {
 }
 
 fn another_atlas(repo: &Planted) -> Command {
-    let mut atlas = Command::new(std::env::current_exe().unwrap());
+    another_atlas_of(Command::new(std::env::current_exe().unwrap()), repo)
+}
+
+fn another_atlas_of(mut atlas: Command, repo: &Planted) -> Command {
     atlas
         .args(["merging::tests::killed::another_atlas_at_work"])
         .args(["--ignored", "--exact"])
@@ -51,13 +59,21 @@ fn another_atlas(repo: &Planted) -> Command {
     atlas
 }
 
+/// A folder killed before it had its lock, or as it went, holds nobody off and can stay.
 fn is_locked(repo: &Planted) -> bool {
-    let mut all = fs::read_dir(repo.work.join(".git")).unwrap();
-    all.any(|it| {
-        let name = it.unwrap().file_name();
-        let name = name.to_string_lossy();
-        name == "index.lock" || name.starts_with("atlas-index-lock")
+    has_in_git(repo, |name, entry| {
+        name == "index.lock"
+            || name.starts_with("atlas-index-lock") && entry.path().join("lock").exists()
     })
+}
+
+fn is_begun(repo: &Planted) -> bool {
+    has_in_git(repo, |name, _| name.starts_with("atlas-index-lock"))
+}
+
+fn has_in_git(repo: &Planted, is_it: impl Fn(&str, &fs::DirEntry) -> bool) -> bool {
+    let mut all = fs::read_dir(repo.work.join(".git")).unwrap().flatten();
+    all.any(|entry| is_it(&entry.file_name().to_string_lossy(), &entry))
 }
 
 /// Answers whether the merge was taken back.
@@ -74,11 +90,9 @@ fn is_whole_at_the_next_look(repo: &Planted) -> bool {
         assert!(begun.elapsed().as_secs() < 10, "it stays locked");
     };
     repo.git(&["add", "늦은 것.md"]);
-    let texts = [
-        ("b.md", "mine\n"),
-        ("d.md", "hidden\n"),
-        ("새 것.md", "new\n"),
-    ];
+    let is_hidden = repo.git(&["ls-files", "-v", "d.md"]).starts_with('h');
+    let d = if is_hidden { "hidden\n" } else { "d\n" };
+    let texts = [("b.md", "mine\n"), ("d.md", d), ("새 것.md", "new\n")];
     for (name, text) in texts.into_iter().chain([("늦은 것.md", "late\n")]) {
         assert_eq!(repo.text(name), text, "{against:?}");
     }
@@ -120,12 +134,26 @@ fn a_way_back_that_ends_before_or_after_git_did_it_is_whole_at_the_next_look() {
 /// `ATLAS_KILLS=400 cargo test -p branch-acts killed_at_any_moment -- --nocapture`.
 #[test]
 fn a_way_back_killed_at_any_moment_is_whole_at_the_next_look() {
+    killed_at_any_moment(that_a_hook_ends, Command::new);
+}
+
+/// As on an exFAT disk, where a hidden edit stands against the merge.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_way_back_without_hard_links_killed_at_any_moment_is_whole_at_the_next_look() {
+    killed_at_any_moment(with_an_edit, |program: PathBuf| {
+        test_git_settings::without_hard_links(&program)
+    });
+}
+
+fn killed_at_any_moment(scene: fn() -> Planted, run: impl Fn(PathBuf) -> Command) {
     let kills: u32 = std::env::var("ATLAS_KILLS").map_or(16, |it| it.parse().unwrap());
     let (mut open, mut back, mut late) = (0, 0, 0);
     for at in 0..kills {
-        let repo = that_a_hook_ends();
-        let mut atlas = another_atlas(&repo).spawn().unwrap();
-        while !is_locked(&repo) && atlas.try_wait().unwrap().is_none() {
+        let repo = scene();
+        let run = run(std::env::current_exe().unwrap());
+        let mut atlas = another_atlas_of(run, &repo).spawn().unwrap();
+        while !is_begun(&repo) && atlas.try_wait().unwrap().is_none() {
             std::hint::spin_loop();
         }
         std::thread::sleep(Duration::from_millis(100) * at / kills);

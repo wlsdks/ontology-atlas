@@ -99,7 +99,7 @@ pub const PASSES_ON: [&str; 91] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 73] = [
+pub const NO_APP_FILE: [(&str, &str); 74] = [
     (
         "hook_relay::windows::connect",
         "the pipe of a run, which it only opens; no file lies there",
@@ -270,7 +270,7 @@ pub const NO_APP_FILE: [(&str, &str); 73] = [
     ),
     (
         "git_calls::index_lock::IndexLock::take",
-        "Git's own lock of that index, a link that goes with the step",
+        "in the folder of that lock, what it says, the commit checked out and the index as it was",
     ),
     (
         "git_calls::index_lock::IndexLock::write",
@@ -285,8 +285,12 @@ pub const NO_APP_FILE: [(&str, &str); 73] = [
         "Git's index of the person's repository, whole in one move",
     ),
     (
-        "git_calls::index_lock::end_one",
-        "that lock again, where somebody took it from a step that was cut off",
+        "git_calls::index_lock::lock",
+        "Git's own lock of that index, a link that goes with the step",
+    ),
+    (
+        "git_calls::index_lock::write_lock",
+        "the same lock as a file, on a disk without hard links, and a note beside it meanwhile",
     ),
     (
         "shown_changes::second_names::GivesBack::give_back",
@@ -389,7 +393,12 @@ pub const NO_APP_FILE: [(&str, &str); 73] = [
 ];
 
 /// A writer, a file name it spells, and what it does with that file in place of writing it.
-pub const NAMED_ONLY: [(&str, &str, &str); 13] = [
+pub const NAMED_ONLY: [(&str, &str, &str); 14] = [
+    (
+        "git_calls::index_lock::IndexLock::take",
+        "head",
+        "writes it into its folder beside Git's index, in no place of the app's own",
+    ),
     (
         "git_calls::index_lock::folder_beside",
         "owner",
