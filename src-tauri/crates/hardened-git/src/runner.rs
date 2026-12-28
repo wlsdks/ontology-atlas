@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 use crate::HardeningError;
-use crate::argv::{hardened_git_argv, is_persons_commit};
+use crate::argv::{hardened_git_argv, starts_hooks};
 use crate::environment::{git_env, show_nesting, with_optional_locks, without_optional_locks};
 use crate::index_copy::IndexCopy;
 use crate::kept_index::{KeptIndexes, Verdict};
@@ -288,7 +288,8 @@ fn prepare_tree(
 /// The one way to start a hardened `git`: the argument list of [`hardened_git_argv`] and the
 /// environment of [`git_env`], with nothing inherited past them and no console window. `args` is
 /// the subcommand and its arguments; `environment` is the one to start from (`None` is this
-/// process's). Of its runs only a person's `commit` runs their hooks, and only it and a `network`
+/// process's). Of its runs only a person's `commit`, and a merge marked as theirs
+/// ([`as_persons_merge`](crate::as_persons_merge)), run their hooks, and only those and a `network`
 /// run keep transports; [`add_persons_worktree`](crate::add_persons_worktree) does not come through
 /// here. The caller adds standard streams, a process group or a deadline; an extra environment
 /// setting it adds can only narrow what `git` does (`LC_ALL`, `GIT_NO_REPLACE_OBJECTS`).
@@ -328,7 +329,7 @@ fn command_of<S: AsRef<str>>(
 ) -> Result<Command, HardeningError> {
     let base = environment.unwrap_or_else(|| std::env::vars_os().collect());
     let (command_line, shows_nesting) = hardened_git_argv(cwd, args, index, network, &base)?;
-    let runs_hooks = is_persons_commit(args);
+    let runs_hooks = starts_hooks(args);
     let mut environment = git_env(base, network || runs_hooks);
     if let Index::Kept(_) = index {
         with_optional_locks(&mut environment);

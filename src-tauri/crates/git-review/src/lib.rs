@@ -60,6 +60,8 @@ pub use repository_changes::is_picture;
 
 /// What a switch of branches or a returning stash writes, and what stands in its way.
 pub use remote::in_way::arriving;
+/// What merging a commit into the checked-out branch would bring, and in which files it would stop.
+pub use remote::in_way::merging;
 
 // How many files wait to be committed?
 

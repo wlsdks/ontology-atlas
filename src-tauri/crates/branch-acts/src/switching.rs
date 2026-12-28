@@ -333,7 +333,7 @@ impl Way {
     }
 }
 
-fn remote_ref(remote: &str, branch: &str) -> String {
+pub(crate) fn remote_ref(remote: &str, branch: &str) -> String {
     format!("refs/remotes/{remote}/{branch}")
 }
 
@@ -477,7 +477,7 @@ fn left_commit(top: &Path, left: &Here) -> Option<String> {
 }
 
 /// Git ends well also where it could not write a file, which then looks like a change of the person's.
-fn not_written(top: &Path, before: Result<Uncommitted, String>) -> Option<Vec<String>> {
+pub(crate) fn not_written(top: &Path, before: Result<Uncommitted, String>) -> Option<Vec<String>> {
     let (before, now) = (before.ok()?, Uncommitted::read(top).ok()?);
     let is_brought = |name: &String| before.changed.contains(name);
     let changed = now.changed.into_iter();

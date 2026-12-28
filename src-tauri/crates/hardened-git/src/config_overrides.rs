@@ -25,7 +25,8 @@ use crate::replaced_filters::ReplacedFilters;
 pub(crate) struct ConfigOverrides {
     /// Carried by every run.
     pub(crate) every_verb: Vec<String>,
-    /// Carried by every run but a person's commit, which runs their hooks and signs as they set.
+    /// Carried by every run but a person's commit and a merge marked as theirs, which run their hooks
+    /// and sign as they set.
     pub(crate) hooks_off: Vec<String>,
     /// The filters that run in the person's own terminal and not here.
     pub(crate) replaced: ReplacedFilters,

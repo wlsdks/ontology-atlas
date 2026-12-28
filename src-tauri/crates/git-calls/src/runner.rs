@@ -193,7 +193,7 @@ pub fn refuse_filtered(documents: &[String]) -> Result<(), String> {
 
 /// Every app `git` starts here: `hardened-git`'s one table of arguments, environment and config
 /// pre-read, from the app's search path. Hooks stay off for every run but a person's `commit`, which
-/// runs their pre-commit hook (see `classify_git_error`) and never starts from [`run_local`]; a
+/// runs their pre-commit hook (see `classify_git_error`), and a merge marked as theirs, and neither starts from [`run_local`]; a
 /// local read cannot fetch.
 /// A translations folder that cannot exist: Git finds none there and speaks English, while every
 /// other program keeps the person's locale.
@@ -203,11 +203,11 @@ pub(crate) const NO_TRANSLATIONS: &str = "/dev/null/no-translations";
 pub(crate) const NO_TRANSLATIONS: &str = r"C:\Windows\NUL\no-translations";
 
 /// The setting that keeps Git's own words English, the only words `classify_git_error` reads.
-/// Hooks run only for `commit` (`hardened-git`'s argument table), and a hook runs in the person's
-/// own locale as in their terminal, so a commit points Git alone away from its translations; any
+/// Hooks run only for a person's commit or merge (`hardened-git`'s argument table), and a hook runs in the person's
+/// own locale as in their terminal, so such a run points Git alone away from its translations; any
 /// other run reads in the C locale.
 fn untranslated(args: &[&str]) -> (&'static str, &'static str) {
-    if hardened_git::subcommand_of(args) == Some("commit") {
+    if hardened_git::subcommand_of(args) == Some("commit") || hardened_git::starts_hooks(args) {
         ("GIT_TEXTDOMAINDIR", NO_TRANSLATIONS)
     } else {
         ("LC_ALL", "C")
@@ -585,7 +585,8 @@ pub enum StoppableRun {
     Stopped,
 }
 
-/// The one run no clock ends: a commit, whose hooks and signing may take as long as they need while
+/// The one run no clock ends: a person's commit, or a merge `hardened_git::as_persons_merge` marked,
+/// whose hooks and signing may take as long as they need while
 /// the page says that they run and offers Stop. Once `stop` answers true, its group is ended as an
 /// expired run's is and the caller has its answer within [`ENDING`], also when the system holds the
 /// start or the end of `git`. One that is stopped before it began starts nothing.

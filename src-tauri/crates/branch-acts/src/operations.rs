@@ -6,7 +6,9 @@ mod generated_types_tests;
 mod through_the_door_tests;
 
 pub(crate) use branch_create::{BranchCreate, BranchCreateInput, BranchStart};
+pub(crate) use branch_merge::{BranchMerge, BranchMergeInput};
 pub(crate) use branch_switch::{BranchSwitch, BranchSwitchInput, SwitchTo};
+pub(crate) use merge_undo::{MergeUndo, MergeUndoInput};
 pub(crate) use set_aside_found::{SetAsideFound, SetAsideFoundInput};
 pub(crate) use stash_drop::{StashDrop, StashDropInput};
 pub(crate) use stash_make::{StashMake, StashMakeInput};
@@ -16,7 +18,12 @@ pub(crate) use stash_return::{StashReturn, StashReturnInput};
 act_door::operations! {
     pub register for BranchActs;
     act branch_create::BranchCreate;
+    act branch_merge::BranchMerge;
     act branch_switch::BranchSwitch;
+    fetch merge_count::MergeCount;
+    fetch merge_last::MergeLast;
+    fetch merge_look::MergeLook;
+    act merge_undo::MergeUndo;
     fetch set_aside_found::SetAsideFound;
     act stash_drop::StashDrop;
     act stash_make::StashMake;

@@ -151,6 +151,23 @@ impl Uncommitted {
         names.collect::<BTreeSet<_>>().into_iter().collect()
     }
 
+    pub(crate) fn has_staged(&self) -> bool {
+        !self.staged.is_empty()
+    }
+
+    /// What was committed or not there `before`, each file once.
+    pub(crate) fn not_in(&self, before: &Self) -> Vec<String> {
+        let had: BTreeSet<_> = [&before.new, &before.staged, &before.changed]
+            .into_iter()
+            .flatten()
+            .collect();
+        let now: BTreeSet<_> = [&self.new, &self.staged, &self.changed]
+            .into_iter()
+            .flatten()
+            .collect();
+        now.difference(&had).map(|name| (*name).clone()).collect()
+    }
+
     pub(crate) fn is_any(&self) -> bool {
         !(self.new.is_empty() && self.staged.is_empty() && self.changed.is_empty())
     }
@@ -158,18 +175,10 @@ impl Uncommitted {
 
 /// Refuses for what a stash would lose or could never return.
 pub(crate) fn require_stashable(top: &Path) -> Result<(), Halted> {
-    // The index gets new entries of what a stash takes, and those have no mark.
-    let passed_over = passed_over(top)?;
-    let mut marked = Vec::new();
-    if !passed_over.is_empty() {
-        marked = Uncommitted::read(top)?.into_names();
-        marked.retain(|name| passed_over.contains(name));
-    }
     let hidden = unseen_edits(top, ".")?;
     let hidden = hidden.iter().map(|name| readable(name)).collect();
     for (because, files) in [
         (NotStashable::HiddenEdit, hidden),
-        (NotStashable::OnlyAnnounced, announced(top)?),
         (
             NotStashable::InPlaceOfCommitted,
             in_place_of_committed(top)?,
@@ -180,6 +189,23 @@ pub(crate) fn require_stashable(top: &Path) -> Result<(), Halted> {
             because,
         })?;
     }
+    require_plain_index(top)
+}
+
+/// Refuses for what the index alone says of a file: Git forgets it wherever it puts changes aside, as a
+/// merge of two sides does that it gives up.
+pub(crate) fn require_plain_index(top: &Path) -> Result<(), Halted> {
+    // The index gets new entries of what a stash takes, and those have no mark.
+    let passed_over = passed_over(top)?;
+    let mut marked = Vec::new();
+    if !passed_over.is_empty() {
+        marked = Uncommitted::read(top)?.into_names();
+        marked.retain(|name| passed_over.contains(name));
+    }
+    unless_empty(announced(top)?, |files| BranchRefusal::NotStashable {
+        files,
+        because: NotStashable::OnlyAnnounced,
+    })?;
     unless_empty(marked, |files| BranchRefusal::Marked { files })
 }
 
