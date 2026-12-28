@@ -382,7 +382,8 @@
       "weekly": "Weekly",
       "afterAnswer": "No usage received yet",
       "none": "No usage came for this account",
-      "codex": "Codex usage can't be shown yet"
+      "codex": "Codex usage can't be shown yet",
+      "codexInMenuBar": "Its usage shows in the menu bar's panel"
     },
     "refused": {
       "otherAccount": "This folder belongs to another account.",

@@ -3,6 +3,8 @@ import { useTranslations } from 'use-intl';
 import type { SignInWords } from '@/features/agent-accounts';
 import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
 import { cn } from '@/shared/lib/cn';
+import { staysAfterClosing } from '@/shared/lib/desktop-shell/stays-after-closing';
+import { planUsePreference } from '@/shared/lib/preferences/plan-use-preference';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { TextPress, textPressClass } from '@/shared/ui/controls/text-press';
 
@@ -31,6 +33,7 @@ export function GuidePlate({ entry, signIn, account, isRefused, onAskAgain, onOp
 }) {
   const t = useTranslations('agents');
   const { runtime, lane } = entry;
+  const isInMenuBar = planUsePreference.use() && staysAfterClosing();
   useListCatchesUp(entry, account);
   const plate = { runtime, name: entry.label, height: 'short', 'data-testid': `agents-plate-${runtime.id}`, 'data-runtime-row-state': runtime.state } as const;
 
@@ -75,7 +78,7 @@ export function GuidePlate({ entry, signIn, account, isRefused, onAskAgain, onOp
             ? t.rich('chat.signInByCommand', { command: () => <Code>{command}</Code> })
             : isRefused
             ? t.rich('chat.signInAgainByCommand', { command: () => <Code>{command}</Code> })
-            : t('accounts.usage.codex')
+            : t(isInMenuBar ? 'accounts.usage.codexInMenuBar' : 'accounts.usage.codex')
         }
         press={
           signedOut || isRefused ? <CopyCommand command={command} /> : null

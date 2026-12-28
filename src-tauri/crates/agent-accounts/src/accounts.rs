@@ -195,6 +195,8 @@ struct Memory {
     seen: Vec<(AccountId, String)>,
     /// Where the shell decided when the tool was asked last.
     of_the_shell: Vec<AccountId>,
+    /// Where the tool last said that nobody is signed in, and when.
+    signed_out: Vec<(AccountId, i64)>,
     /// The folders tasks run on, which may be of accounts that left the list.
     of_tasks: Vec<String>,
     /// The accounts whose last answer brought no figure.
@@ -382,7 +384,15 @@ impl Accounts {
     /// now is written at the next look, and dropped where there is none.
     pub fn told_usage(&self, id: AccountId, opened_at: i64, figures: Option<Figures>) {
         {
-            let told = &mut self.memory().told;
+            let mut memory = self.memory();
+            // Only who signed in since gets an answer.
+            if let Some(figures) = &figures {
+                let is_older = |at: i64| figures.read_at <= at;
+                memory
+                    .signed_out
+                    .retain(|(one, at)| *one != id || is_older(*at));
+            }
+            let told = &mut memory.told;
             told.retain(|one| (one.id, one.opened_at) != (id, opened_at));
             told.push(Told {
                 id,
@@ -521,6 +531,12 @@ impl Accounts {
         Ok(Some(folder))
     }
 
+    /// Whether the tool said so last. The figures of the account then belong to nobody who is here.
+    pub fn is_signed_out(&self, id: AccountId) -> bool {
+        let memory = self.memory();
+        memory.signed_out.iter().any(|(one, _)| *one == id)
+    }
+
     /// Notes what the tool said of `id`. The first address is taken for the person's; another one
     /// later waits for [`Self::accept`], and the address before it is the answer. An address is noted only
     /// once the figures of the one before are gone, so what fails is tried again with the next answer.
@@ -535,6 +551,19 @@ impl Accounts {
             }
             SignedIn::As(_) | SignedIn::Nobody => {
                 self.memory().of_the_shell.retain(|one| *one != id);
+            }
+            SignedIn::Unknown => {}
+        }
+        match signed_in {
+            SignedIn::Nobody => {
+                let mut memory = self.memory();
+                memory.signed_out.retain(|(one, _)| *one != id);
+                memory
+                    .signed_out
+                    .push((id, epoch_milliseconds(SystemTime::now())));
+            }
+            SignedIn::As(_) | SignedIn::AsTheShellDecides => {
+                self.memory().signed_out.retain(|(one, _)| *one != id);
             }
             SignedIn::Unknown => {}
         }

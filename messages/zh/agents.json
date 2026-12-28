@@ -382,7 +382,8 @@
       "weekly": "每周",
       "afterAnswer": "尚未收到用量",
       "none": "未收到此账户的用量",
-      "codex": "暂时无法查看 Codex 用量"
+      "codex": "暂时无法查看 Codex 用量",
+      "codexInMenuBar": "用量显示在菜单栏面板中"
     },
     "refused": {
       "otherAccount": "这个文件夹属于另一个账户。",

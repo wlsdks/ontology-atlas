@@ -343,6 +343,7 @@ shell_commands = [
   "new_task_settings_show_file",
   "open_external_url",
   "opens_with_mac_set",
+  "plan_use_set_read",
   "projects_folder_add",
   "projects_folder_find",
   "projects_folder_pick",

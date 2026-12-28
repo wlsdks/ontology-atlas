@@ -382,7 +382,8 @@
       "weekly": "주간",
       "afterAnswer": "아직 받은 사용량이 없어요",
       "none": "이 계정의 사용량은 받지 못했어요",
-      "codex": "Codex 사용량은 아직 볼 수 없어요"
+      "codex": "Codex 사용량은 아직 볼 수 없어요",
+      "codexInMenuBar": "사용량은 메뉴 막대의 창에 나와요"
     },
     "refused": {
       "otherAccount": "다른 계정의 폴더예요.",
