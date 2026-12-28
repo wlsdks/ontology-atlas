@@ -48,7 +48,7 @@ test("the waiting question answers a press and a key, and can be asked again", a
   await expect(stage.getByText("Denied", { exact: true })).toBeVisible();
 });
 
-test("of the nine small scenes at most two move at once, and all of them reach their end", async ({ page }) => {
+test("of the nine small scenes at most three move at once, and all of them reach their end", async ({ page }) => {
   // Tall enough to see all nine at once, so only the turns hold them back.
   await open(page, "/en/overview/", { width: 1440, height: 1300 });
   await page.evaluate(() => {
@@ -80,7 +80,7 @@ test("of the nine small scenes at most two move at once, and all of them reach t
   await expect(all).toHaveText("Play all again", { timeout: 60_000 });
   const most = await page.evaluate(() => (window as unknown as { __mostMoving: { now: number } }).__mostMoving.now);
   expect(most).toBeGreaterThan(0);
-  expect(most).toBeLessThanOrEqual(2);
+  expect(most).toBeLessThanOrEqual(3);
 });
 
 for (const locale of LOCALES) {

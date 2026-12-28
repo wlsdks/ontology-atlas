@@ -44,7 +44,7 @@ export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { re
       <GatewayNav overPicture />
       <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col">
         <OpeningSection>
-          <p className="mx-auto mt-3.5 max-w-[37.5rem] break-keep text-title leading-[1.625rem] text-[color:var(--color-text-secondary)] [text-wrap:balance]">{t('lead')}</p>
+          <p className="mx-auto mt-3.5 max-w-[40rem] whitespace-pre-line break-keep text-title leading-[1.625rem] text-[color:var(--color-text-secondary)] [text-wrap:balance]">{t('lead')}</p>
           <HeroDownload release={release} thisComputer={thisComputer} noFile={noFile} />
         </OpeningSection>
         <WindowSection />

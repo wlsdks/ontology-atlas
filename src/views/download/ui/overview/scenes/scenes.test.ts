@@ -98,8 +98,8 @@ describe('the answers of the review scene', () => {
 });
 
 it('parts a sentence at its blank in the order of each language', () => {
-  expect(aroundBlank(textOf('ko', 'tiles.account'), 'opens', 'account')).toEqual(['다음 새 일은 ', ' 계정으로 열려요']);
-  expect(aroundBlank(textOf('en', 'tiles.account'), 'opens', 'account')).toEqual(['The next task opens with ', '']);
+  expect(aroundBlank(textOf('ko', 'tiles.account'), 'opens', 'account')).toEqual(['다음 워크트리는 ', ' 계정으로 열려요']);
+  expect(aroundBlank(textOf('en', 'tiles.account'), 'opens', 'account')).toEqual(['The next worktree opens with ', '']);
 });
 
 it.each(Object.entries(MESSAGES))('begins both sentences with the words that travel between them, in %s', (_, { scenes: { again: words } }) => {

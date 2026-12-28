@@ -8,7 +8,7 @@
   },
   "files": {
     "title": "Download Ontology Atlas",
-    "lead": "Atlas is a desktop app. Write a task and it starts Claude Code on a new branch. What the agent says it left out or did not check comes first.",
+    "lead": "Atlas is a desktop app. Write a task and it starts Claude Code in a new worktree.\nWhat the agent says it left out or did not check comes first.",
     "release": "{tag}, {date}",
     "changesLink": "What changed",
     "mac": {
@@ -50,7 +50,7 @@
       },
       "task": {
         "title": "In Work, write a task and press Start",
-        "text": "Atlas starts Claude Code in a new branch and folder, and asks it to report what it left out. If Claude Code asks whether you trust the folder, choose Yes."
+        "text": "Atlas makes a new worktree and branch, starts Claude Code there, and asks it to report what it left out. If Claude Code asks whether you trust the folder, choose Yes."
       }
     },
     "differs": {
@@ -95,7 +95,7 @@
       "another": "Another scene",
       "shown": {
         "title": "Hand it over in one line. Check what was left out first.",
-        "lead": "The agent works on a new branch in a new folder, so your files stay as they are. When it finishes, the report it wrote comes first."
+        "lead": "The agent works in a new worktree, so the files in your folder stay as they are. When it finishes, the report it wrote comes first."
       }
     }
   },
@@ -161,8 +161,8 @@
       "leftWhy": "The order history page is not fixed. Orders that shipped free still show a $3 fee:",
       "decided": "Decided",
       "decidedWhat": "Kept the $50 limit and changed only the total it checks",
-      "safe": "Works in a new folder. Your current files stay as they are.",
-      "ask": "Ask it to report what it left out and did not check",
+      "safe": "It works in a new worktree. The files in your current folder stay as they are.",
+      "ask": "Have it report what it left out or did not check",
       "map": "Map",
       "harness": "Harness",
       "wiki": "Wiki",
@@ -170,7 +170,7 @@
       "work": "Work",
       "review": "Review",
       "agents": "Agent setup",
-      "newJob": "New task",
+      "newJob": "New worktree",
       "read": "Read 3 files",
       "changedFiles": "Changed {count, plural, one {# file} other {# files}}",
       "edited": "Changed",

@@ -122,7 +122,7 @@
 }
 
 .last {
-  padding: var(--between) 32px 0;
+  padding: calc(0.55 * var(--between)) 32px 0;
   text-align: center;
 }
 

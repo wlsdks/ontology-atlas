@@ -6,7 +6,7 @@
     "start": {
       "head1": "任务交得再多，",
       "head2": "没做的和重叠的都看得见。",
-      "lead": "Atlas 是一款桌面应用，在一个窗口里查看交给 Claude Code 的任务。没做的事由智能体写明，重叠的地方由 Atlas 比对更改的文件找出。",
+      "lead": "Atlas 是一款桌面应用，在一个窗口里查看交给 Claude Code 的任务。\n没做的事由智能体写明，重叠的地方由 Atlas 比对更改的文件找出。",
       "caption": "这是虚构的示例网店。"
     },
     "wait": {
@@ -69,7 +69,7 @@
       "phone": "按手机号查订单",
       "refund": "退款邮件加上订单号",
       "free": "修复免运费问题",
-      "newTask": "新任务",
+      "newTask": "新工作树",
       "working": "工作中",
       "part": "支付",
       "alsoChanged": "另一个任务也更改了 {part}",
@@ -86,7 +86,7 @@
       "asks": "它想运行一条命令",
       "before": "我先往测试邮箱发一封，看看效果。",
       "purpose": "“向测试邮箱发送一封退款邮件”",
-      "startsHere": "在此任务的文件夹中开始",
+      "startsHere": "在此工作树中开始",
       "instead": "应该改为怎么做？",
       "allowPress": "仅允许一次",
       "allowSaid": "已允许一次",
@@ -98,7 +98,7 @@
       "phone": "按手机号查订单",
       "refund": "退款邮件加上订单号",
       "free": "修复免运费问题",
-      "newTask": "新任务",
+      "newTask": "新工作树",
       "working": "工作中"
     },
     "again": {
@@ -255,14 +255,14 @@
     },
     "account": {
       "name": "账户",
-      "line": "选择用哪个账户打开新任务。",
+      "line": "选择用哪个账户打开新工作树。",
       "only": "Mac, Linux",
       "account": "账户",
       "use": "5 小时用量",
-      "next": "新任务",
+      "next": "下一个",
       "work": "公司",
       "own": "个人",
-      "opens": "下一个新任务的账户：{account}"
+      "opens": "下一个工作树的账户：{account}"
     },
     "git": {
       "name": "Git",

@@ -196,7 +196,8 @@ function assertIncludes(text, label, needles) {
         `(a renamed or deleted message key). Point the check at the current keys.`,
     );
   }
-  const missing = needles.filter((needle) => !text.includes(needle));
+  // The rendered text has one space where a message breaks its line.
+  const missing = needles.filter((needle) => !text.includes(needle.replace(/\s+/g, " ")));
   if (missing.length > 0) {
     throw new Error(`${label} is missing expected text: ${missing.join(", ")}`);
   }

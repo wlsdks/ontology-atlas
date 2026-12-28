@@ -2,9 +2,9 @@ import { between, clamp, easeOut } from '../../../../lib/scene/easing';
 import type { SceneText } from '../../../../lib/scene/scene';
 import { FOOT, PRESSED, type Point, type Stage } from './camera';
 import { GROUND } from './colors';
-import { crowdedOut, markBoxes, type NameBox } from './crowding';
+import { crowdedOut, markBoxes, meet, type NameBox } from './crowding';
 import { frameAt, type Frame } from './frame';
-import { COUNT_SAID, restingAt } from './lighting';
+import { COUNT_SAID, focusLight, restingAt, SETTLED } from './lighting';
 import type { Place, ShopMap } from './places';
 
 /** The names on the map, each on a dark edge of its own so no line runs through a letter. */
@@ -27,6 +27,9 @@ interface Named {
 
 const DOMAIN_WEIGHT = 640;
 const REST_WEIGHT = 460;
+/** A concept that uses the pressed domain is named larger and heavier. */
+const USER_SIZE = 15;
+const USER_WEIGHT = 560;
 const LINE_HEIGHT = 1.15;
 /** The size every name is laid out at, in pixels. */
 const SET_SIZE = 20;
@@ -112,19 +115,30 @@ export function makeNames(paint: CanvasRenderingContext2D, shop: ShopMap, text: 
     return crowdedOut(boxes, markBoxes(frame), stage.width);
   }
 
+  /** The domains whose stepped-back names lie under the name of a concept the play lights. */
+  function underLitNames(stage: Stage): ReadonlySet<number> {
+    const frame = frameAt(lasts, stage, shop, pressed, [focusLight({ domain: pressed.index, since: SETTLED, strength: 1 }, shop)]);
+    const placed = named.flatMap((one) => {
+      const point = frame.at[one.place.index];
+      return point ? [{ one, point, as: frame.lit[one.place.index]!.as }] : [];
+    });
+    const litNames = placed.filter(({ one, as }) => as === 'user' && one.place.kind === 'concept').map(({ one, point }) => boxOf(one, conceptLine(frame, one, point, USER_SIZE, USER_WEIGHT)));
+    return new Set(placed.filter(({ one, point, as }) => !as && one.place.kind !== 'concept' && litNames.some((name) => meet(name, boxOf(one, domainLine(frame, one, point))))).map(({ one }) => one.place.index));
+  }
+
   let laidFor: Stage | null = null;
-  let crowded: { above: ReadonlySet<number>; lit: ReadonlySet<number> } = { above: new Set(), lit: new Set() };
+  let crowded: { above: ReadonlySet<number>; lit: ReadonlySet<number>; under: ReadonlySet<number> } = { above: new Set(), lit: new Set(), under: new Set() };
   /** Decided once for a stage, at the two instants the view stands still, so no name comes and goes on the way. */
   function makeRoom(stage: Stage) {
     if (laidFor && laidFor.width === stage.width && laidFor.height === stage.height && laidFor.textBottom === stage.textBottom) return;
     laidFor = stage;
-    crowded = { above: crowdedAt(PRESSED, stage), lit: crowdedAt(lasts, stage) };
+    crowded = { above: crowdedAt(PRESSED, stage), lit: crowdedAt(lasts, stage), under: underLitNames(stage) };
   }
 
   function drawDomain(frame: Frame, one: Named, point: Point) {
     const { awake, lit, seen, back, lights, camera, stage } = frame;
     const { index } = one.place;
-    write(domainLine(frame, one, point), '#f5f4f0', Math.max(restingAt(0.42, 1, awake[index]!, back, 0.26), lit[index]!.share) * seen[index]!);
+    write(domainLine(frame, one, point), '#f5f4f0', Math.max(restingAt(0.42, 1, awake[index]!, back, crowded.under.has(index) ? 0 : 0.26), lit[index]!.share) * seen[index]!);
     const focus = lights.find(({ domain }) => domain === index);
     if (!focus) return;
     const count = focus.users.length;
@@ -145,7 +159,7 @@ export function makeNames(paint: CanvasRenderingContext2D, shop: ShopMap, text: 
     const litShown = as === 'own' ? ownShown : user ? 1 : 0;
     const resting = place.quiet || crowded.above.has(place.index) ? 0 : 0.82 * awake[place.index]! * (1 - back);
     const strength = Math.max(resting, litShown * share) * seen[place.index]!;
-    write(user ? conceptLine(frame, one, point, 15, 560) : conceptLine(frame, one, point, 13.5, REST_WEIGHT), user ? '#ffe9dc' : '#c9c9ca', strength);
+    write(user ? conceptLine(frame, one, point, USER_SIZE, USER_WEIGHT) : conceptLine(frame, one, point, 13.5, REST_WEIGHT), user ? '#ffe9dc' : '#c9c9ca', strength);
   }
 
   return {

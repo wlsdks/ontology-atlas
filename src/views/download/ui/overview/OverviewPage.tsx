@@ -57,7 +57,7 @@ export function OverviewPage({ release = RELEASE_FILES }: { release?: ReleaseFil
               <h1 id={titleId('start')} className={CLAIM_CLASS}>
                 <span className="block">{t('start.head1')}</span> <span className="block">{t('start.head2')}</span>
               </h1>
-              <p className={`mt-3.5 mb-5 ${LEAD_CLASS}`}>{t('start.lead')}</p>
+              <p className={`mt-3.5 mb-5 whitespace-pre-line ${LEAD_CLASS}`}>{t('start.lead')}</p>
               <OwnFile {...download} testId="overview-hero" needsId={file === 'windows' ? 'overview-hero-needs' : undefined} />
               {file === 'windows' ? (
                 <p id="overview-hero-needs" data-testid="overview-hero-needs" className="mx-auto mt-3 max-w-[40rem] break-keep text-title leading-title text-[color:var(--color-text-tertiary)] [text-wrap:balance]">

@@ -6,7 +6,7 @@
     "start": {
       "head1": "Hand off several tasks at once.",
       "head2": "See what was left out and what overlaps.",
-      "lead": "Atlas is a desktop app that shows your Claude Code tasks in one window. The agent reports what it left out. Atlas compares changed files to find overlaps.",
+      "lead": "Atlas is a desktop app that shows your Claude Code tasks in one window.\nThe agent reports what it left out. Atlas compares changed files to find overlaps.",
       "caption": "A made-up example shop."
     },
     "wait": {
@@ -69,7 +69,7 @@
       "phone": "Find orders by phone",
       "refund": "Add order no. to refund email",
       "free": "Fix free shipping",
-      "newTask": "New task",
+      "newTask": "New worktree",
       "working": "Working",
       "part": "Payments",
       "alsoChanged": "Another task also changed {part}",
@@ -86,7 +86,7 @@
       "asks": "It wants to run a command",
       "before": "I’ll send one to the test inbox to see how it looks.",
       "purpose": "“Send one refund email to the test inbox”",
-      "startsHere": "Starts in this task’s folder",
+      "startsHere": "Starts in this worktree",
       "instead": "What should it do instead?",
       "allowPress": "Allow once",
       "allowSaid": "Allowed once",
@@ -98,7 +98,7 @@
       "phone": "Find orders by phone",
       "refund": "Add order no. to refund email",
       "free": "Fix free shipping",
-      "newTask": "New task",
+      "newTask": "New worktree",
       "working": "Working"
     },
     "again": {
@@ -218,7 +218,7 @@
       "madeUp": "Made-up case",
       "rewriting": "Rewriting",
       "by": "The AI’s answer",
-      "got": "200 more business cards, please.\nSame discount as last time?",
+      "got": "200 more cards, please.\nSame discount as last time?",
       "gap": "discount",
       "answer": "10%",
       "question": "How much do regulars get off?",
@@ -255,14 +255,14 @@
     },
     "account": {
       "name": "Accounts",
-      "line": "Pick the account for new tasks.",
+      "line": "Pick the account for new worktrees.",
       "only": "Mac, Linux",
       "account": "Account",
       "use": "5-hour usage",
       "next": "Next",
       "work": "Work",
       "own": "Personal",
-      "opens": "The next task opens with {account}"
+      "opens": "The next worktree opens with {account}"
     },
     "git": {
       "name": "Git",
