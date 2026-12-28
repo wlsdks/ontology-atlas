@@ -1,7 +1,9 @@
 //! Every drawing here is MADE UP, from what the manual of Claude Code says and how it is remembered. None
 //! was recorded, so these tests say that the reader is careful and not that it knows the real line.
 
-use agent_programs::ClaudeCode;
+use std::time::Instant;
+
+use agent_programs::{ClaudeCode, Codex};
 use proptest::prelude::*;
 
 use super::*;
@@ -181,7 +183,7 @@ fn wide_letters_keep_their_place_where_they_wrap_and_where_they_are_drawn_over()
 
 /// Reads the raw bytes a terminal of Claude Code wrote, from the file `ATLAS_TERMINAL_BYTES` names, as
 /// `script -q <file> claude` writes them, at `ATLAS_TERMINAL_SIZE` (`80x24` where none is given). It prints
-/// what the reader decides and never a word of what is drawn.
+/// what the reader decides and never a word of what is drawn. `ATLAS_TERMINAL_OF=codex` for one of Codex.
 ///
 /// `cargo test --manifest-path src-tauri/Cargo.toml -p terminal-host --lib recorded -- --ignored --nocapture`
 #[test]
@@ -194,8 +196,10 @@ fn what_the_reader_decides_of_a_recorded_terminal() {
     let mut history = History::default();
     let bytes = std::fs::read(file).unwrap();
     let mut decided = None;
-    let mut drawn = Drawn::of(&history, Size { cols, rows });
-    println!("at byte: input line, what it holds, takes a paste");
+    let is_codex = std::env::var_os("ATLAS_TERMINAL_OF").is_some_and(|of| of == "codex");
+    let program: &'static dyn TalkProgram = if is_codex { &Codex } else { &ClaudeCode };
+    let mut drawn = Drawn::by(Instant::now, Some(program), &history, Size { cols, rows });
+    println!("at byte: input line, what it holds, takes a paste, rows of a list below");
     for (nth, piece) in bytes.chunks(256).enumerate() {
         history.add(piece);
         drawn.take(&history, Size { cols, rows });
@@ -206,9 +210,9 @@ fn what_the_reader_decides_of_a_recorded_terminal() {
             Look::Menu => "not found, a menu stands",
             Look::NotFound => "not found",
         };
-        let now = (look, drawn.takes_pastes());
+        let now = (look, drawn.takes_pastes(), drawn.listed());
         if decided != Some(now) {
-            println!("{}: {}, {}", nth * 256, now.0, now.1);
+            println!("{}: {}, {}, {:?}", nth * 256, now.0, now.1, now.2);
             decided = Some(now);
         }
     }

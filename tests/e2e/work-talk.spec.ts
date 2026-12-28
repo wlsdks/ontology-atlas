@@ -395,38 +395,40 @@ test("gives words back that never left the page, and none that may have arrived"
   await expect(box(page)).toHaveValue("");
 });
 
-test("leaves a command to the terminal, where it stands to be entered", async ({ page }) => {
-  await openTalk(page, { talk: answeredTalk("en") });
-  await talkEnds(page, { send: { kind: "done", did: { kind: "typed-only" } } });
-  await box(page).fill("/model");
-  await box(page).press("Enter");
-  await expect(talk(page)).toBeHidden();
-  await expect(terminal(page)).toBeFocused();
-  await page.keyboard.press(TURN_CONVERSATION);
-  await expect(box(page)).toHaveValue("");
-  await expect(underWay(page)).toHaveCount(0);
-});
+for (const { kind, text } of [{ kind: "command-entered", text: "/model" }, { kind: "typed-only", text: "!ls" }] as const) {
+  test(`shows the terminal for ${text}, which is ${kind}`, async ({ page }) => {
+    await openTalk(page, { talk: answeredTalk("en") });
+    await talkEnds(page, { send: { kind: "done", did: { kind } } });
+    await box(page).fill(text);
+    await box(page).press("Enter");
+    await expect(talk(page)).toBeHidden();
+    await expect(terminal(page)).toBeFocused();
+    await page.keyboard.press(TURN_CONVERSATION);
+    await expect(box(page)).toHaveValue("");
+    await expect(underWay(page)).toHaveCount(0);
+  });
 
-test("runs no command left in the terminal by the Enter that sent it, and does by the next one", async ({ page }) => {
-  await openTalk(page, { talk: answeredTalk("en") });
-  await talkEnds(page, { send: { kind: "done", did: { kind: "typed-only" } } });
-  await box(page).fill("/model");
-  await tapOnFocus(terminal(page), { Enter: 13 });
-  await page.keyboard.down("Enter");
-  await expect(terminal(page)).toBeFocused();
-  await stood(page);
-  await page.keyboard.down("Enter");
-  await page.keyboard.up("Enter");
-  expect(await calls(page, "terminal_write"), "a second tap and a held key").toBe(0);
-  await page.keyboard.press("Enter");
-  await expect.poll(() => calls(page, "terminal_write")).toBe(1);
-  await page.keyboard.press(TURN_CONVERSATION);
-  await expect(box(page)).toBeFocused();
-  await page.keyboard.press(TURN_CONVERSATION);
-  await expect(terminal(page)).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect.poll(() => calls(page, "terminal_write"), "whoever turned to it means it at once").toBe(2);
-});
+  test(`gives the Enter that sent ${text} to nothing in the terminal, and the next one to it`, async ({ page }) => {
+    await openTalk(page, { talk: answeredTalk("en") });
+    await talkEnds(page, { send: { kind: "done", did: { kind } } });
+    await box(page).fill(text);
+    await tapOnFocus(terminal(page), { Enter: 13 });
+    await page.keyboard.down("Enter");
+    await expect(terminal(page)).toBeFocused();
+    await stood(page);
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    expect(await calls(page, "terminal_write"), "a second tap and a held key").toBe(0);
+    await page.keyboard.press("Enter");
+    await expect.poll(() => calls(page, "terminal_write")).toBe(1);
+    await page.keyboard.press(TURN_CONVERSATION);
+    await expect(box(page)).toBeFocused();
+    await page.keyboard.press(TURN_CONVERSATION);
+    await expect(terminal(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => calls(page, "terminal_write"), "whoever turned to it means it at once").toBe(2);
+  });
+}
 
 test("sends no draft and stops no turn by a second tap of the key that answered", async ({ page }) => {
   const now = shopTalk("en");

@@ -16,6 +16,6 @@ export function useFirstWords(counts: FolderCounts | null, concept: string | nul
       ...(counts.changedLately > 0 ? [t('ask.changed', { count: counts.changedLately, days: counts.latelyDays })] : []),
       t('ask.oddest'),
     ]);
-    return { title: t('begin'), more: isNew ? t('beginNew') : null, questions };
+    return { title: t('begin'), more: isNew ? t('beginNew') : null, asks: t('asks'), questions };
   }, [concept, counts, t, tSuggest]);
 }

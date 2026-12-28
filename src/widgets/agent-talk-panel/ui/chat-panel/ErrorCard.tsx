@@ -27,6 +27,9 @@ const MENDED_IN_AGENTS = new Map([
   ['talk-open-connector-needs-claude-code', MCP_CONNECTORS_ADDRESS],
 ]);
 
+/** Nothing broke: the person can put these right. */
+const MENDABLE: ReadonlySet<string> = new Set(['auth', 'limit', 'model', 'talkElsewhere']);
+
 interface ErrorCardProps {
   t: ChatT;
   error: string;
@@ -38,6 +41,9 @@ interface ErrorCardProps {
   onNewChat: () => void;
   onHereToo: () => void;
   onOpenTerminal: (() => void) | null;
+  /** The account's other models, once its program told them. */
+  models: readonly { id: string; name: string }[];
+  onChooseModel: (id: string) => void;
   retryDisabled: boolean;
   onRetry: () => void;
 }
@@ -53,12 +59,15 @@ export function ErrorCard({
   onNewChat,
   onHereToo,
   onOpenTerminal,
+  models,
+  onChooseModel,
   retryDisabled,
   onRetry,
 }: ErrorCardProps) {
   const sentenceOf = useFailureSentence();
   const { program, name: programName } = useProgramOfPanel();
-  const hintKeys = troubleHintKeysOf({ trouble, canChooseAnotherTool, program, failedAgain, begun, areWordsBack });
+  const picksModel = trouble?.kind === 'model' && models.length > 0;
+  const hintKeys = picksModel ? ['trouble.model.pick'] : troubleHintKeysOf({ trouble, canChooseAnotherTool, program, failedAgain, begun, areWordsBack });
   const refusal = trouble?.kind === 'talkOpen' ? openRefusalOf(error) : null;
   const agentsDoor = refusal ? MENDED_IN_AGENTS.get(refusal.is === 'refused' ? refusal.code : refusal.why) : undefined;
   const refusalText = refusal === null ? null : refusal.is === 'refused' ? wordsAbout(program, sentenceOf(refusal.code, '').sentence) : t(`talk.notBegun.${refusal.why}`, { program: programName });
@@ -80,6 +89,7 @@ export function ErrorCard({
     <ChatErrorCard
       testId="talk-error"
       data-trouble={trouble?.kind}
+      isMendable={trouble !== null && MENDABLE.has(trouble.kind)}
       title={t(troubleTitleKeyOf({ trouble, program }), { program: programName })}
       hint={[refusalText, ...hintKeys.map((key) => t(key))].filter(Boolean).join(' ')}
     >
@@ -88,7 +98,9 @@ export function ErrorCard({
           <Chip key="new" size="lg" tone="accent" data-testid="talk-error-new" onClick={onNewChat} className={RETRY_CHIP_CLASS}>{t('newChat')}</Chip>
         ) : trouble?.kind === 'talkElsewhere' ? (
           <Chip key="here-too" size="lg" tone="accent" data-testid="talk-error-here-too" disabled={retryDisabled} onClick={() => { onHereToo(); onRetry(); }} className={RETRY_CHIP_CLASS}>{t('trouble.talkElsewhere.goOn')}</Chip>
-        ) : retryChip}
+        ) : picksModel ? models.map(({ id, name }) => (
+          <Chip key={id} size="lg" tone="strong" data-testid="talk-error-model" disabled={retryDisabled} onClick={() => onChooseModel(id)}>{name}</Chip>
+        )) : retryChip}
 
         {agentsDoor ? <Link {...agentsDoor} data-testid="talk-error-agents" className={DOOR_CLASS}>{t('trouble.talkOpen.door')}</Link> : null}
         {trouble?.kind === 'auth' && onOpenTerminal ? <OpenTerminal onPress={onOpenTerminal} /> : null}

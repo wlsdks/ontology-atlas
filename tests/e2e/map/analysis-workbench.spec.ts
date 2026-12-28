@@ -89,6 +89,8 @@ test.describe('the dock conversation by keyboard at the app minimum window', () 
   test('the conversation takes visible focus, restores its opener, and answers Escape before its focus handoff finishes', async ({ page }) => {
     await test.step('the conversation takes visible focus and restores its opener', async () => {
       await openOnApp(page, '/en/topology/?e2e=1&guides=off&index=collapsed');
+      // Moru finds a place as the map settles, and a button that is drawn anew keeps no focus.
+      await waitForMapSettled(page);
       const opener = page.getByTestId(MAP_CHAT_DOOR);
       await expect(opener).toBeVisible();
       await opener.focus();

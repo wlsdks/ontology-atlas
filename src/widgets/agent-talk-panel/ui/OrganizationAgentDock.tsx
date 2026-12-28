@@ -67,7 +67,6 @@ export function OrganizationAgentDock({
       rightDock="organization-agent"
       requestKind={openingRequest?.kind}
       about={label ?? t('title')}
-      agent={runtime.label}
     >
       {(sessionEnabled) => (
         <div data-organization-sent={sentSources.join('\n')} className="contents">

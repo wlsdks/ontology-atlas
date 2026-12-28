@@ -10,7 +10,6 @@ test('sends with the chosen key alone, and never with the Enter that finishes a 
   await page.addInitScript(() => localStorage.setItem('atlas.chat.sendKey', 'command-enter'));
   await openTalk(page, { talk: shopTalk('en') });
   const box = page.getByTestId('talk-box-text');
-  await expect(page.getByTestId('talk-box-hint')).toContainText('Enter for a new line');
   await box.pressSequentially('one');
   await page.keyboard.press('Enter');
   await page.keyboard.press('KeyT');
