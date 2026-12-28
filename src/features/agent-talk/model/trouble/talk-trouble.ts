@@ -2,7 +2,7 @@ import { CANNOT_GO_ON, RUNS_ELSEWHERE } from '../talk/talk-contract';
 
 /** Translates what a program or Atlas said into one sentence plus a next step. Only known shapes are translated: a plausible mistranslation is worse than the searchable original, which stays folded away. */
 
-type TalkTroubleKind = 'limit' | 'auth' | 'exited' | 'talkGone' | 'talkElsewhere' | 'talkOpen' | 'talkLost' | 'unknown';
+type TalkTroubleKind = 'limit' | 'auth' | 'model' | 'exited' | 'talkGone' | 'talkElsewhere' | 'talkOpen' | 'talkLost' | 'unknown';
 
 /** The error of a session whose process ended in the middle of an answer. */
 export const AGENT_EXITED = 'agent-exited';
@@ -39,6 +39,7 @@ export interface TalkTrouble {
 const LIMIT = /rate[_ ]?limit|session limit|usage limit|quota|too many requests|429/i;
 // Each program words it its own way.
 const AUTH = /authentication[_ ]?(failed|required)|oauth|not logged ?in|unauthorized|401/i;
+const MODEL = /model does not exist|model[_ ]not[_ ]found|model is not supported/i;
 
 export function readTalkTrouble(raw: string): TalkTrouble {
   const detail = raw.trim();
@@ -56,6 +57,8 @@ export function readTalkTrouble(raw: string): TalkTrouble {
     ? 'limit'
     : AUTH.test(detail)
     ? 'auth'
+    : MODEL.test(detail)
+    ? 'model'
     : 'unknown';
   return { kind, detail };
 }

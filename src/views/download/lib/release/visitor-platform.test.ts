@@ -12,15 +12,19 @@ describe('detectVisitorDesktopPlatform', () => {
     }
   });
 
-  it('defaults a Mac, iPadOS and an empty UA to mac', () => {
+  it('defaults a Mac and an empty UA to mac', () => {
     for (const ua of [
       'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
-      // iPadOS Safari asks for the desktop site and reports a Mac UA; it is treated as one.
-      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
       '',
     ]) {
       expect(detectVisitorDesktopPlatform(ua)).toBe('mac');
     }
+  });
+
+  it('tells an iPad, whose browser says it is a Mac, by its touch points', () => {
+    const ua = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15';
+    expect(detectVisitorDesktopPlatform(ua, 5)).toBe('handheld');
+    expect(detectVisitorDesktopPlatform(ua, 0)).toBe('mac');
   });
 
   it('tells Linux x64 from Arm Linux', () => {

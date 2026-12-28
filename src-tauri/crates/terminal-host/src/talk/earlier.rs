@@ -6,7 +6,7 @@ use std::io::{self, Read as _, Seek as _, SeekFrom};
 use std::path::Path;
 use std::time::SystemTime;
 
-use agent_talk::program::{Record, TalkProgram};
+use agent_talk::program::{LastModel, Record, TalkProgram};
 use agent_talk::{Heard, SaidAt, SessionName};
 use confined_files::ProbeFolder;
 
@@ -79,6 +79,12 @@ impl EarlierTalk<'_> {
     pub fn ran_last(&self) -> Option<String> {
         let (bytes, _) = end_of(self.open()?, ENDS_WITHIN).ok()?;
         self.program.ran_last(&bytes)
+    }
+
+    /// The model that answered last. `None` where its end does not say.
+    pub fn model_last(&self) -> Option<LastModel> {
+        let (bytes, _) = end_of(self.open()?, ENDS_WITHIN).ok()?;
+        self.program.model_last(&bytes)
     }
 
     /// All of it that is known, in the words of a conversation, or that something was said which is not.

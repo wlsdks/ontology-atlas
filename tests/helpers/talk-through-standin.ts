@@ -4,11 +4,12 @@ import type { Acts } from '@/shared/lib/atlas-client/call';
 
 import type { ActFakes } from './fake-operations';
 
-const ACTS = ['open', 'read', 'send', 'stop', 'answer', 'step', 'hold', 'leftRunning', 'end', 'list', 'show', 'before'] as const satisfies readonly (keyof TalkWire)[];
+/** Every one of them: a call the stand-in lacks fails only where nobody waits for it. */
+const ACTS: Readonly<Record<keyof TalkWire, true>> = { open: true, read: true, send: true, stop: true, answer: true, step: true, hold: true, leftRunning: true, end: true, models: true, list: true, show: true, before: true };
 
 /** The page's way to a conversation, which reaches the stand-in of the test that runs at that moment. */
 export const wireTo = (now: () => TalkWire): TalkWire =>
-  Object.fromEntries(ACTS.map((act) => [act, (...given: never[]) => (now()[act] as (...all: never[]) => unknown)(...given)])) as unknown as TalkWire;
+  Object.fromEntries((Object.keys(ACTS) as (keyof TalkWire)[]).map((act) => [act, (...given: never[]) => (now()[act] as (...all: never[]) => unknown)(...given)])) as unknown as TalkWire;
 
 const refusal = <Code extends string>(code: Code) => ({ code, class: 'changed', retry: { kind: 'never' } }) as const;
 
