@@ -121,5 +121,3 @@ export function terminal(id: TaskId, task: Task, text: SceneText) {
     },
   };
 }
-
-export type Terminal = ReturnType<typeof terminal>;
