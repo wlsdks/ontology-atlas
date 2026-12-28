@@ -124,7 +124,10 @@ pub(crate) fn open_agent(
     )
 }
 
-fn account_folder(program: &'static dyn AgentProgram, place: At<'_>) -> Option<AccountFolder> {
+pub(crate) fn account_folder(
+    program: &'static dyn AgentProgram,
+    place: At<'_>,
+) -> Option<AccountFolder> {
     let account = place.account?;
     Some(AccountFolder {
         of: program,

@@ -39,10 +39,11 @@ vi.mock('@/features/agent-install', () => ({
 
 vi.mock('@/features/docs-vault-local', () => ({ OpenVaultCta: () => <button type="button">open</button> }));
 
-const detection = vi.hoisted(() => ({ list: [] as AgentRuntimeStatus[], calls: 0 }));
+const detection = vi.hoisted(() => ({ list: [] as AgentRuntimeStatus[], calls: 0, probes: 0 }));
 vi.mock('@/shared/lib/agent-chat/agent-runtimes', () => ({
-  detectAgentRuntimes: () => {
+  detectAgentRuntimes: (how?: { probeLogin?: boolean }) => {
     detection.calls += 1;
+    if (how?.probeLogin) detection.probes += 1;
     return Promise.resolve(detection.list);
   },
 }));
@@ -120,7 +121,42 @@ beforeEach(() => {
   folder.readAgain.mockClear();
   landing.tab = 'agents';
   detection.calls = 0;
+  detection.probes = 0;
   Element.prototype.scrollIntoView = vi.fn();
+});
+
+it('finds a program installed meanwhile as the person comes back, with no word of a wait and no sign-in asked for nothing', async () => {
+  detection.list = [runtime('claude-acp', 'Claude Agent', 'cli-missing'), runtime('codex-acp', 'Codex', 'ready')];
+  await renderPage();
+  expect(await plateOf('claude-acp')).toHaveTextContent(ko.agents.chat.next.installGuide.body);
+  const comeBack = () => act(async () => { window.dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange')); });
+  await waitFor(() => expect(detection.probes).toBe(1));
+  const asked = () => [detection.calls, detection.probes];
+  const now = vi.spyOn(Date, 'now');
+  const start = Date.now();
+  try {
+    await comeBack();
+    expect(asked(), 'one look at the disk, for both events').toEqual([3, 1]);
+    now.mockReturnValue(start + 5_000);
+    await comeBack();
+    expect(asked(), 'within ten seconds').toEqual([3, 1]);
+    detection.list = [runtime('claude-acp', 'Claude Agent', 'ready'), runtime('codex-acp', 'Codex', 'ready')];
+    now.mockReturnValue(start + 11_000);
+    const words = new Set<boolean>();
+    const find = screen.getByTestId('agents-find-again');
+    const watch = new MutationObserver(() => words.add(find.getAttribute('aria-busy') === 'true'));
+    watch.observe(find, { attributes: true, subtree: true });
+    await comeBack();
+    await waitFor(async () => expect(await plateOf('claude-acp')).not.toHaveTextContent(ko.agents.chat.next.installGuide.body));
+    watch.disconnect();
+    expect(asked()).toEqual([5, 2]);
+    expect(words.has(true), 'nobody pressed').toBe(false);
+    now.mockReturnValue(start + 60_000);
+    await comeBack();
+    expect(asked(), 'none is missing').toEqual([5, 2]);
+  } finally {
+    now.mockRestore();
+  }
 });
 
 const plateOf = (id: string) => screen.findByTestId(`agents-plate-${id}`);
@@ -149,7 +185,7 @@ it('opens the tab the plain address means while the rail press is still in the a
 });
 
 describe('chat agents tab', () => {
-  it('gives each agent a chat opens for a plate, the ones on this computer first, and lists every other one without a press', async () => {
+  it('gives each agent a chat opens for a place of its own, and lists every other one without a press', async () => {
     await renderPage();
     await plateOf('claude-acp');
     const plates = () => screen.getAllByTestId(/^agents-plate-/).map((plate) => plate.getAttribute('data-testid'));
@@ -166,7 +202,7 @@ describe('chat agents tab', () => {
     expect(await screen.findByTestId('agents-chat-empty')).toHaveTextContent(ko.agents.chat.empty.title);
     expect(screen.getByTestId('agents-install-claude')).toBeInTheDocument();
     expect(screen.queryByTestId('agents-chat-state'), 'a chat comes with the program').toBeNull();
-    expect(within(screen.getByTestId('agents-here')).getByText(ko.agents.chat.here)).toBeInTheDocument();
+    expect(within(screen.getByTestId('agents-here')).getByText(ko.agents.chat.terminalOnly)).toBeInTheDocument();
   });
 
   it('narrows every agent to a name typed, and says when none has it', async () => {

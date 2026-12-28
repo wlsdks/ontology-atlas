@@ -263,7 +263,7 @@ describe('a finished request while the run still sends', () => {
     render(
       <IntlProvider locale="en" messages={en}>
         <MappingRunRequests finished={[{ gained: 24, durationMs: 60_000, sessionId: 's-1' }]} shownSession={null} canOpen={false} onOpen={onOpen} onOpenAll={() => {}} />
-        <MappingRunRequestsDialog items={[{ key: 's-1', label: 'Request 1', detail: null, sessionId: 's-1' }]} canOpen={false} onOpen={onOpen} onClose={() => {}} />
+        <MappingRunRequestsDialog items={[{ key: 's-1', label: 'Request 1', at: null, sessionId: 's-1' }]} canOpen={false} onOpen={onOpen} onClose={() => {}} />
       </IntlProvider>,
     );
     fireEvent.click(screen.getByTestId('mapping-run-request'));

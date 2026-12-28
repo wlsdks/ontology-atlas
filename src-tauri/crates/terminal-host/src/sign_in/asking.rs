@@ -211,6 +211,17 @@ impl SignIns {
         shared.changed.notify_all();
     }
 
+    /// The last answer to `question`, however old. None while it is asked anew.
+    pub fn said_last(&self, question: &Question) -> Option<Answered> {
+        let Self(shared) = self;
+        let held = shared.held();
+        let mut questions = held.questions.iter();
+        match questions.find(|(asked, _)| asked == question)? {
+            (_, Stands::Answered(answer, _)) => Some(answer.clone()),
+            (_, Stands::Asked(_)) => None,
+        }
+    }
+
     /// Drops an answer from before. One that runs is waited for: it began only now, and a second would
     /// come after it.
     pub fn forget_answered(&self, question: &Question) {

@@ -7,6 +7,7 @@ import { TextPress } from '@/shared/ui/controls/text-press';
 
 import { useKeptRowFocus } from '../../lib/use-kept-row-focus';
 import { AgentDialog } from './AgentDialogs';
+import { CommandLine } from './CommandLine';
 
 /** The Claude accounts already signed in on this computer, each a press away from the list. */
 export function AddAccountDialog({ open, accounts, nowMs, onAdded, onClose }: {
@@ -20,6 +21,7 @@ export function AddAccountDialog({ open, accounts, nowMs, onAdded, onClose }: {
   const words = useAccountWords(nowMs);
   const search = useAccountSearch({
     open,
+    listed: accounts.map((account) => account.folder),
     onAdded: (added) => {
       onAdded();
       if (!search.looking && search.found.every((account) => account.id === added)) onClose();
@@ -60,6 +62,10 @@ export function AddAccountDialog({ open, accounts, nowMs, onAdded, onClose }: {
               {words.refusal(refusal.why, accounts, 'Claude')} {refusal.folder === null ? null : <Folder>{refusal.folder}</Folder>}
             </p>
           ) : null}
+        </div>
+        <div className="mt-4 grid gap-2 border-t border-[color:var(--color-divider)] pt-4 text-body leading-body break-keep text-[color:var(--color-text-secondary)]">
+          <p>{t('signInElsewhere')}</p>
+          <CommandLine inRow command={`CLAUDE_CONFIG_DIR=~/${search.nextFolder} claude`} />
         </div>
         <div className="mt-3 flex min-h-12 items-center border-t border-[color:var(--color-divider)] pt-2">
           <TextPress data-testid="agents-add-choose-folder" busy={adding !== null} onClick={() => search.chooseFolder(t('chooseFolder'))}>{t('chooseFolder')}</TextPress>

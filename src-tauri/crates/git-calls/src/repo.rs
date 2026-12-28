@@ -7,6 +7,7 @@ use source_scan::{FolderPlacementError, place_folder};
 
 use super::classify::first_nonempty_line;
 use super::runner::{GitRun, hardened_repository, run_git};
+use super::worktree_places::{common_dir, main_folder};
 use atlas_contract::coded_error::coded;
 use granted_vault::{BoundSource, GrantedVault};
 
@@ -72,6 +73,17 @@ pub fn text_of(root: &Path) -> Result<&str, String> {
 /// folder kept in Git, is that too: every plain folder below it answers so.
 pub fn find_repo_root_or_refusal(vault_dir: &Path) -> Result<Option<PathBuf>, String> {
     Ok(top_or_refusal(vault_dir)?.map(RepositoryTop::into_path))
+}
+
+/// The folder that stands for the project `folder` is of: the main checkout of its repository, as a worktree is
+/// work of that project, and `folder` itself where there is none. An error is no answer to that.
+pub fn project_around(folder: &Path) -> Result<PathBuf, String> {
+    if has_no_git_entry(folder) {
+        return Ok(folder.to_path_buf());
+    }
+    let top = find_repo_root_or_refusal(folder)?.unwrap_or_else(|| folder.to_path_buf());
+    let main = common_dir(&top).and_then(|common| main_folder(&common));
+    Ok(main.unwrap_or(top))
 }
 
 fn top_or_refusal(vault_dir: &Path) -> Result<Option<RepositoryTop>, String> {

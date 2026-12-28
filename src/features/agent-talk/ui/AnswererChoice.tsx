@@ -6,6 +6,7 @@ import { directAnswererValue, type DirectAnswerer } from '@/shared/ui/agent-dock
 import { AnswererPicker, type AnswererEffort, type AnswererGroup } from '@/shared/ui/agent-dock/answerer-sheet';
 
 import { answersOfRuntime, answersOfTalk, useModelsTold, type OfferedAnswer } from '../model/session-choices/answerer-groups';
+import { useAnsweringAccount } from '../model/session-choices/use-answering-account';
 import { markOfRuntime } from '../model/session-choices/agent-mark';
 import type { TalkSessionChoices } from '../model/session-choices/talk-session-choices';
 import { talkProgramOf } from '../model/talk/program-of-talk';
@@ -28,6 +29,8 @@ interface AnswererChoiceProps {
   talk: {
     runtimeId: string;
     label: string;
+    /** The conversation on the screen, by its id. */
+    opened: string | null;
     choices: TalkSessionChoices;
     chooseModel: (id: string) => void;
     chooseEffort: (effort: string | null) => void;
@@ -51,6 +54,7 @@ export function AnswererChoice({ testId, folder, runtimes, talk, isBusy, leaving
   const t = useTranslations('agentTalk');
   const agents = runtimes.length > 0 || talk === null ? runtimes : [{ id: talk.runtimeId, label: talk.label }];
   const { ask, isKnown } = useModelsTold(folder, agents.map(({ id }) => id));
+  const { name: account, ask: askAccount } = useAnsweringAccount();
   const nameOf = (id: string, label: string) => {
     const program = talkProgramOf(id);
     return program === null ? label : nameOfProgram(program);
@@ -71,11 +75,12 @@ export function AnswererChoice({ testId, folder, runtimes, talk, isBusy, leaving
   const groups: AnswererGroup<Pick>[] = agents.map(({ id: runtimeId, label }) => {
     const isCurrent = runtimeId === talk?.runtimeId;
     const isHeld = isBusy && (isCurrent || leaving === 'waits');
+    const note = isHeld ? t('answerer.afterTurn') : isCurrent ? null : t(isBusy && leaving === 'ends' ? 'answerer.anotherEnds' : 'answerer.another');
     return {
       key: runtimeId,
       name: nameOf(runtimeId, label),
       icon: markOfRuntime(runtimeId),
-      note: isHeld ? t('answerer.afterTurn') : isCurrent ? undefined : t(isBusy && leaving === 'ends' ? 'answerer.anotherEnds' : 'answerer.another'),
+      note: [talkProgramOf(runtimeId) === 'claude-code' ? account : null, note].filter(Boolean).join(' · ') || undefined,
       isHeld,
       rows: isCurrent
         ? rowsOf(runtimeId, answers!.rows, (id) => ({ kind: 'model', id: id ?? NO_MODEL_NAMED }))
@@ -118,7 +123,10 @@ export function AnswererChoice({ testId, folder, runtimes, talk, isBusy, leaving
       value={talk ? (answers?.current ? keyOf(talk.runtimeId, answers.current.id) : null) : provider && directAnswererValue(provider)}
       effort={effort}
       note={note}
-      onOpen={ask}
+      onOpen={() => {
+        ask();
+        if (folder !== null) askAccount({ folder, fix: null }, talk?.opened ?? null);
+      }}
       onPick={(pick) => {
         if (pick.kind === 'model') {
           talk?.chooseModel(pick.id);

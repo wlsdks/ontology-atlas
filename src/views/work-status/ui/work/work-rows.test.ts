@@ -34,6 +34,21 @@ describe('workRowsOf', () => {
     expect(elsewhere.map(({ key }) => key)).toEqual(['k5']);
   });
 
+  it('calls no agent of Atlas\u2019s own chat one of the other terminals, yet shows it while it waits', () => {
+    const { rows, elsewhere } = workRowsOf([], read([sessionOf(1, { terminal: 'atlas' }), sessionOf(2, { terminal: 'ghostty' }), sessionOf(3), sessionOf(4, { ...asks(1000), terminal: 'atlas' })]), {});
+    expect(elsewhere.map(({ key }) => key)).toEqual(['k2', 'k3']);
+    expect(rows.map(({ key }) => key)).toEqual(['k4']);
+  });
+
+  it('shows one question of the chat once, by the row that can answer it', () => {
+    const here = { worktreeId: 'main', folder: '/sample/repo' };
+    const inChat = sessionOf(1, { ...asks(1000), ...here, tool: 'atlas', pid: null, key: 'chat:s' });
+    const itsAgent = sessionOf(2, { ...asks(1000), ...here, terminal: 'atlas' });
+    const another = sessionOf(3, { ...asks(1000), terminal: 'atlas' });
+    const outside = sessionOf(4, { ...asks(1000), ...here });
+    expect(workRowsOf([], read([inChat, itsAgent, another, outside]), {}).rows.map(({ key }) => key)).toEqual(['k1', 'k3', 'k4']);
+  });
+
   it('puts a wait of unknown age after those with a time, however long ago its agent last gave a sign', () => {
     const unknown = sessionOf(1, { ...asks(null), lastSignAtMs: FIXTURE_NOW_MS - 600_000 });
     expect(workRowsOf([], read([unknown, sessionOf(2, asks(1000))]), {}).rows.map(({ key }) => key)).toEqual(['k2', 'k1']);
