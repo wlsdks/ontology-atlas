@@ -112,6 +112,8 @@ pub fn admin_ids_by_worktree(common_dir: &Path) -> HashMap<PathBuf, String> {
     };
     entries
         .flatten()
+        // Git makes a folder; a link could lead to another repository's record.
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
         .filter_map(|entry| {
             let id = linked_id(entry.file_name().to_string_lossy().into_owned());
             let gitdir = read_admin_file(&entry.path().join("gitdir"))?;

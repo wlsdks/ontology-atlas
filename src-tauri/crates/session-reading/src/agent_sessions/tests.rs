@@ -1720,6 +1720,22 @@ mod for_git {
         }
     }
 
+    #[test]
+    fn a_record_that_is_a_link_brings_no_other_repositorys_session() {
+        let mut planted = Planted::new("linked-record");
+        let repo = planted.repo.clone();
+        let (other, private) = (planted.base.join("other"), planted.base.join("private"));
+        test_git_settings::repository(&other, &[]);
+        let (at, to) = (other.to_string_lossy(), private.to_string_lossy());
+        planted.git(&["-C", &at, "commit", "-q", "--allow-empty", "-m", "first"]);
+        planted.git(&["-C", &at, "worktree", "add", "-q", "--detach", &to]);
+        let record = Path::new("worktrees").join("private");
+        let link = repo.join(".git").join(&record);
+        std::os::unix::fs::symlink(other.join(".git").join(&record), link).expect("a link");
+        planted.listed(&[(&private, working())]);
+        assert_eq!(planted.states(&repo), json!([]));
+    }
+
     /// Its folder lay inside the main worktree, so by its path alone it would count for that one.
     #[test]
     fn an_agent_whose_worktree_was_removed_counts_for_no_other() {
