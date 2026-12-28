@@ -62,6 +62,18 @@ pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
             touched(&pressed, Touch::Began);
             touched(&pressed, Touch::Pressed);
         }
+        "poke" => {
+            let moru = OPEN.with_borrow(|open| {
+                let stops = &open.as_ref()?.placed;
+                stops.iter().find(|(_, placed)| placed.look.borrow().part.moru.is_some()).map(|(name, _)| name.clone())
+            });
+            for _ in 0..with.parse().unwrap_or(5) {
+                if let Some(name) = &moru {
+                    touched(name, Touch::Began);
+                    touched(name, Touch::Pressed);
+                }
+            }
+        }
         "shot" => shoots(with),
         "look" => OPEN.with_borrow_mut(|open| {
             if let Some(panel) = open {
