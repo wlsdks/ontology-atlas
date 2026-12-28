@@ -75,7 +75,7 @@ macro_rules! misuse {
 
 misuse!(
     ProofMadeByHand is "E0451" after an_act text performer_but_look look:
-    "fn effect(place: &Place, text: &Text) { write(Cleared { target: place, seen: text, press: panic!(), turn: panic!(), line: panic!() }); }",
+    "fn effect(place: &Place, text: &Text) { write(Cleared { target: place, seen: text, press: panic!(), turn: panic!(), line: panic!(), door: panic!(), change: panic!() }); }",
     not "fn effect(cleared: Cleared<'_, Place, Text>) { write(cleared); }"
 );
 
