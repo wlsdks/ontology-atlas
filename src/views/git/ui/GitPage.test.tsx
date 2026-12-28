@@ -9,9 +9,11 @@ import type { Doing } from "@/shared/contract/git";
 import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 import { addressOf, renderScreenInRouter } from "@/tests/helpers/app-router";
 import { invokeOf, type OperationFakes } from "@/tests/helpers/fake-operations";
+import { branchLike, forkLike, refsWith } from "@/tests/helpers/repository-refs";
 
 import { gitSearch } from "@/shared/lib/navigation/screen-searches";
 import { lookAtGitAgain } from "@/shared/lib/open-vault/git-look";
+import { refreshChangedFileCount } from "@/widgets/git-repository";
 import { GitPage } from "./GitPage";
 
 const native = vi.hoisted(() => ({ available: true, invoke: vi.fn(), watchers: [] as Array<(event: { payload: unknown }) => void> }));
@@ -48,6 +50,8 @@ const TRACKING = {
 };
 const NEVER_SENT = { ...TRACKING, branch: "feature-x", upstream: null, ahead: null, behind: null };
 const NO_REMOTE = { ...NEVER_SENT, hasOrigin: false };
+/** What Rust answers of the names of a repository: `main`, checked out, and one branch more. */
+const REFS = refsWith({ branches: [branchLike("main", "f".repeat(40), { isCurrent: true }), branchLike("feat/other", "a".repeat(40)), branchLike("feat/plan", "b".repeat(40))] });
 /** Rust's own answer for a repository with nothing uncommitted. */
 const CHANGES = recordedChanges.find((each) => each.state === "nothing changed")!.answer!;
 const OUTSIDE = { initialized: false, repoRoot: null, branch: null, upstream: null, changedCount: 0, stagedOutsideVault: [], ahead: null, behind: null };
@@ -66,7 +70,7 @@ function answerWith(answers: Record<string, Answer> = {}, fakes: OperationFakes 
     git_history: [],
     ...answers,
   };
-  native.invoke.mockImplementation(invokeOf(fakes, async (command, input) => {
+  native.invoke.mockImplementation(invokeOf({ repository_refs: () => ({ kind: "read", refs: REFS }), commits_past_default: () => ({ kind: "read", past: null }), fork_of_ref: () => ({ kind: "read", fork: null }), ...fakes }, async (command, input) => {
     if (!(command in all)) return null;
     const answer = all[command];
     return typeof answer === "function" ? answer(input as Record<string, unknown>) : answer;
@@ -83,6 +87,11 @@ const READS = [
   "git_repository_changes",
   "git_changed_file_count",
   "git_repository_history",
+  // Every branch, tag, stash and worktree by name, for the sidebar.
+  "repository_refs",
+  // How far each branch, and the open one, is from the default branch.
+  "commits_past_default",
+  "fork_of_ref",
   "git_agents_here",
   // Lists the texts that can be put back, and returns a file that an act cut short had left aside.
   "git_held_texts",
@@ -108,7 +117,7 @@ async function openPage(address = "/ko/git/") {
   );
 }
 
-const facts = async () => (await screen.findByTestId("git-bar-facts")).textContent;
+const facts = async () => (await screen.findByTestId("git-bar")).textContent;
 const press = async (kind: "fetch" | "pull" | "push") => fireEvent.click(await screen.findByTestId(`git-${kind}`));
 const told = () => screen.getByTestId("git-bar-told");
 
@@ -128,7 +137,7 @@ afterEach(() => {
   clearArrivalMemory();
 });
 
-describe("the bar over both tabs", () => {
+describe("the bar over every place", () => {
   it("writes nothing on arrival", async () => {
     await openPage();
     await screen.findByTestId("git-sync");
@@ -617,17 +626,17 @@ describe("the bar and the files", () => {
       git_repository_changes: () => (isSlow ? new Promise((resolve) => waiting.push(() => resolve(CHANGES))) : CHANGES),
     });
     await openPage();
-    await waitFor(() => expect(screen.getByTestId("git-bar-facts")).toHaveTextContent("1개"));
+    await waitFor(() => expect(screen.getByTestId("git-bar")).toHaveTextContent("1개"));
     await waitFor(() => expect(called("git_repository_changes").length).toBeGreaterThan(0));
     isSlow = true;
     for (ahead = 2; ahead < 5; ahead += 1) await comeBack();
     expect(waiting).toHaveLength(1);
     await act(async () => waiting.shift()!());
-    expect(screen.getByTestId("git-bar-facts")).toHaveTextContent("2개");
+    expect(screen.getByTestId("git-bar")).toHaveTextContent("2개");
     // One more for all that happened meanwhile.
     expect(waiting).toHaveLength(1);
     await act(async () => waiting.shift()!());
-    expect(screen.getByTestId("git-bar-facts")).toHaveTextContent("5개");
+    expect(screen.getByTestId("git-bar")).toHaveTextContent("5개");
     expect(waiting).toHaveLength(0);
   });
 
@@ -746,61 +755,104 @@ describe("the bar and the files", () => {
   });
 });
 
-describe("the two tabs", () => {
-  it("opens on Repository, names the other tab in the address and returns to it", async () => {
-    const first = await openPage();
-    expect(await screen.findByTestId("git-repository")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("git-tab-ontology"));
+describe("the places of the sidebar", () => {
+  const place = (key: string) => within(document.querySelector<HTMLElement>(`[data-side="${key}"]`)!).getByRole("button");
+  const EVERY_KIND = { git_changed_file_count: 9, git_repository_changes: recordedChanges.find((each) => each.state === "every kind")!.answer! };
+  const NOTHING = { git_changed_file_count: 0 };
+  /** The rail counts the files of the open folder; this page only reads that number. */
+  const arrive = async (address?: string) => {
+    const page = await openPage(address);
+    await act(() => refreshChangedFileCount(folder.vaultPath!));
+    return page;
+  };
+  let nth = 0;
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+    // A folder of its own: the count of its files is kept for as long as the app runs.
+    folder.vaultPath = `/repo-${(nth += 1)}/map`;
+  });
+
+  it("opens on History with nothing uncommitted, names another place in the address and returns to it", async () => {
+    answerWith(NOTHING);
+    const first = await arrive();
+    await waitFor(() => expect(addressOf(first.router)).toBe("/ko/git/?tab=history"));
+    fireEvent.click(place("ontology"));
     expect(await screen.findByTestId("atlas-git-panel")).toBeInTheDocument();
     expect(screen.queryByTestId("git-repository")).toBeNull();
     await waitFor(() => expect(addressOf(first.router)).toBe("/ko/git/?tab=ontology"));
     first.unmount();
 
-    // The rail links to the plain address: the tab left open is the one that opens.
-    const again = await openPage();
+    // The rail links to the plain address: the place left open is the one that opens.
+    const again = await arrive();
     expect(await screen.findByTestId("atlas-git-panel")).toBeInTheDocument();
     await waitFor(() => expect(addressOf(again.router)).toBe("/ko/git/?tab=ontology"));
-    fireEvent.click(screen.getByTestId("git-tab-repository"));
-    await waitFor(() => expect(addressOf(again.router)).toBe("/ko/git/"));
+    fireEvent.click(place("changes"));
+    await waitFor(() => expect(addressOf(again.router)).toBe("/ko/git/?tab=changes"));
     expect(screen.getByTestId("git-repository")).toBeInTheDocument();
+    // Back is the place before, not the page before.
+    await act(async () => again.router.history.back());
+    await waitFor(() => expect(addressOf(again.router)).toBe("/ko/git/?tab=ontology"));
   });
 
-  it("opens the document an address names over the tab left open, though the list kept from before lacks it, and drops the name", async () => {
-    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(800);
-    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
-    folder.vaultPath = "/repo/map";
-    const clean = await openPage();
+  it("opens on Changes with something uncommitted, and chooses again on the next arrival", async () => {
+    answerWith(EVERY_KIND);
+    const first = await arrive();
+    await waitFor(() => expect(addressOf(first.router)).toBe("/ko/git/?tab=changes"));
+    // The last file was committed on the page: it stays, for its answer stands there.
+    answerWith(NOTHING);
+    await act(() => refreshChangedFileCount(folder.vaultPath!));
+    expect(addressOf(first.router)).toBe("/ko/git/?tab=changes");
+    first.unmount();
+    const again = await arrive();
+    await waitFor(() => expect(addressOf(again.router)).toBe("/ko/git/?tab=history"));
+  });
+
+  it("reads another branch from a press on it, and asks Git to change nothing", async () => {
+    answerWith(NOTHING, { fork_of_ref: () => ({ kind: "read", fork: forkLike({ commits: 19, changedFiles: 4 }) }) });
+    const { router } = await arrive();
+    await waitFor(() => expect(document.querySelector('[data-side="branches/feat"]')).not.toBeNull());
+    fireEvent.click(place("branches/feat"));
+    fireEvent.click(place("branch:feat/other"));
+    await waitFor(() => expect(addressOf(router)).toBe("/ko/git/?at=branch%3Afeat%2Fother"));
+    expect(await screen.findByTestId("git-place-head")).toHaveTextContent("feat/other");
+    await waitFor(() => expect(screen.getByTestId("git-place-facts")).toHaveTextContent("main에 없는 커밋 19개"));
+    await waitFor(() => expect(called("git_repository_history")).toContainEqual(expect.objectContaining({ from: "a".repeat(40) })));
+    expect(beyondReads()).toEqual([]);
+  });
+
+  it("falls back where the address names a branch that is gone", async () => {
+    answerWith(EVERY_KIND);
+    const { router } = await arrive("/ko/git/?at=branch%3Agone");
+    await waitFor(() => expect(addressOf(router)).toBe("/ko/git/?tab=changes"));
+  });
+
+  it("opens the document an address names over the place left open, though the list kept from before lacks it, and drops the name", async () => {
+    const clean = await arrive("/ko/git/?tab=changes");
     await screen.findByTestId("git-repository");
     await waitFor(() => expect(called("git_repository_changes")).not.toHaveLength(0));
-    fireEvent.click(screen.getByTestId("git-tab-ontology"));
+    fireEvent.click(place("ontology"));
     await waitFor(() => expect(addressOf(clean.router)).toBe("/ko/git/?tab=ontology"));
     clean.unmount();
 
-    answerWith({ git_repository_changes: recordedChanges.find((each) => each.state === "every kind")!.answer! });
-    const { router } = await openPage("/ko/git/?document=orders");
+    answerWith(EVERY_KIND);
+    const { router } = await arrive("/ko/git/?document=orders");
     const files = await screen.findByTestId("git-files");
     expect(await within(files).findByRole("button", { current: true })).toHaveTextContent("map/orders.md");
-    await waitFor(() => expect(addressOf(router)).toBe("/ko/git/"));
+    await waitFor(() => expect(addressOf(router)).toBe("/ko/git/?tab=changes"));
   });
 
-  it("ties each panel to its tab", async () => {
-    await openPage("/ko/git/?tab=ontology");
-    await screen.findByTestId("git-sync");
-    const panel = screen.getByRole("tabpanel");
-    expect(panel).toHaveAccessibleName("온톨로지");
-    expect(screen.getByRole("tab", { selected: true })).toHaveAttribute("aria-controls", panel.id);
-  });
-
-  it("calls the second tab Documents for a folder without a map, and has no tabs for an empty one", async () => {
+  it("calls the ontology Documents for a folder without a map, and leaves it out for an empty one", async () => {
     folder.reading = "documents";
-    const documents = await openPage();
-    expect(await screen.findByTestId("git-tab-ontology")).toHaveTextContent("문서");
+    const documents = await arrive();
+    await screen.findByTestId("git-side");
+    expect(place("ontology")).toHaveTextContent("문서");
     documents.unmount();
 
     folder.reading = null;
     await openPage("/ko/git/?tab=ontology");
     expect(await screen.findByTestId("git-repository")).toBeInTheDocument();
-    expect(screen.queryByRole("tab")).toBeNull();
+    expect(document.querySelector('[data-side="ontology"]')).toBeNull();
   });
 });
 

@@ -233,7 +233,7 @@ export function AtlasGitPanel({
         "relative flex w-full min-h-0 flex-col",
         stage === "workbench"
           ? "overflow-hidden"
-          : cn("mt-(--page-toolbar-height) overflow-y-auto", PAGE_HEADER_FRAMES.panes, PAGE_STAGE_FILL),
+          : cn("overflow-y-auto", PAGE_HEADER_FRAMES.panes, PAGE_STAGE_FILL),
         className,
       )}
     >

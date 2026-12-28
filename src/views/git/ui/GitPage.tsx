@@ -1,32 +1,38 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 
 import { useTurnWait } from "@/shared/lib/git/repository/turn-wait";
+import { useAgentsHere } from "@/shared/lib/git/use-agents-here";
 import { cn } from "@/shared/lib/cn";
+import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
 import type { GitSearch } from "@/shared/lib/navigation/screen-searches";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
+import { useDismissibleMenu } from "@/shared/lib/overlays/use-dismissible-menu";
 import { useGitLook } from "@/shared/lib/open-vault/git-look";
-import { PageHeaderBar, TabBar, WaitStage } from "@/shared/ui";
+import { PageHeaderBar, WaitStage } from "@/shared/ui";
 import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { usePageFolds } from "@/shared/lib/navigation/use-page-folds";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { describeRemoteState, useFollowVaultChanges, type RemoteAction } from "@/widgets/atlas-git-panel";
-import { pushHeldBy, refreshChangedFileCount, RepositoryTab, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, type RepositoryTabHandle } from "@/widgets/git-repository";
+import { pressedSession } from "@/shared/lib/navigation/session-arrival";
+import { agentsOnBranches, CHANGES, GitSidebar, pushHeldBy, refreshChangedFileCount, Repository, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useSideFold, placeId, SwitchQuestion, branchActs as actsOf, placeOfSaid, type RepositoryHandle } from "@/widgets/git-repository";
 
 import { readSyncBar, type WaitReason } from "../model/sync-bar";
 import { useConnectRemote } from "../model/use-connect-remote";
 import { useGitInit } from "../model/use-git-init";
 import { useGitProbe } from "../model/use-git-probe";
-import { useGitTab, type GitTab } from "../model/use-git-tab";
+import { useGitPlace } from "../model/use-git-place";
 import { useOpenFolder } from "../model/use-open-folder";
-import { usePushSkipsHook, useRepositoryState } from "../model/use-repository-state";
+import { usePastDefault, usePushSkipsHook, useRepositoryState } from "../model/use-repository-state";
 import { standingOf, useSyncActs } from "../model/use-sync-acts";
 import { BranchLine } from "./bar/BranchLine";
 import { ConnectRemote } from "./bar/ConnectRemote";
 import { SyncAnswer } from "./bar/SyncAnswer";
+import { SideOpener } from "./bar/SideOpener";
+import { NewBranchForm, type NewBranch } from "./bar/NewBranchForm";
 import { SyncBar } from "./bar/SyncBar";
-import { OntologyTab } from "./OntologyTab";
+import { OntologyPlace } from "./OntologyPlace";
 import { GitDataFolder, NotInitialized, NotInstalled, Unreadable } from "./setup/SetupStage";
 import { NoVaultSetup } from "./setup/setup-panels";
 
@@ -36,8 +42,8 @@ type GitStage = "no-vault" | "loading" | "not-installed" | "error" | "git-data" 
 const SAME_RETURN_MS = 500;
 
 /**
- * Git: one bar to sync from and two tabs under it, the whole repository first and the folder's
- * documents second. A folder that cannot be recorded yet shows what is missing instead. Every read on
+ * Git: one bar to sync from, and under it a sidebar of everything the repository names, the list of what
+ * is open there and the page of what is open in that. A folder that cannot be recorded yet shows what is missing instead. Every read on
  * arrival changes nothing; each write runs from its own press.
  */
 export function GitPage({ search }: { search: GitSearch }) {
@@ -46,14 +52,20 @@ export function GitPage({ search }: { search: GitSearch }) {
   // The exported HTML knows no folder yet; saying "no folder" there would flash before the app's own.
   const hydrated = useHydrated();
   const { vaultPath, reading, documentNames, pickAnother } = useOpenFolder();
-  const { tab: addressed, selectTab, document: askedDocument, dropDocument, commit, nameCommit } = useGitTab(search, vaultPath);
   const { gitInstalled, probeGit } = useGitProbe(vaultPath);
-  const { state, unreadable, readState, landed, isOnScreen } = useRepositoryState(vaultPath, failureLookup);
+  const { state, refs, freshRefs, unreadable, readState, landed, isOnScreen } = useRepositoryState(vaultPath, failureLookup);
+  const past = usePastDefault(vaultPath, freshRefs);
+  const { here, everywhere } = useAgentsHere(vaultPath);
+  const agents = useMemo(() => agentsOnBranches(refs, everywhere), [refs, everywhere]);
   const changedFiles = useKnownChangedFileCount(vaultPath);
+  const [heldActs] = actsOf.use(vaultPath ?? "");
+  const standsAnyway = (id: string) =>
+    heldActs.dropped.some(({ stash }) => id === placeId({ kind: "stash", hash: stash.hash })) || (heldActs.said !== null && id === placeId(placeOfSaid(heldActs.said))) || heldActs.left.some(({ hash }) => id === placeId({ kind: "left", hash }));
+  const { place, goTo, document: askedDocument, dropDocument, commit, nameCommit, openInHistory } = useGitPlace(search, vaultPath, { changedFiles, refs: freshRefs, hasOntology: reading !== null, standsAnyway });
 
   const status = state?.status ?? null;
   const remoteState = describeRemoteState(status);
-  const repositoryTab = useRef<RepositoryTabHandle | null>(null);
+  const repository = useRef<RepositoryHandle | null>(null);
   /**
    * Every read of this page: the bar and, where they are on the screen, the files, shown together. By
    * the end of an act another folder may be open, which it did not touch.
@@ -61,7 +73,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   const readAll = useCallback(
     async (isAfterAct = false) => {
       if (!isOnScreen()) return null;
-      if (repositoryTab.current) await repositoryTab.current.readAll(isAfterAct);
+      if (repository.current) await repository.current.readAll(isAfterAct);
       else (await readState()).land();
       return landed.current;
     },
@@ -78,9 +90,15 @@ export function GitPage({ search }: { search: GitSearch }) {
     },
     [count, readAll],
   );
-  const refreshAfterAct = useCallback(() => refreshAll(true), [refreshAll]);
+  /** A Pull that stops halfway is settled among the changes, so it leads there. */
+  const refreshAfterAct = useCallback(async () => {
+    const wasStopped = Boolean(landed.current?.status.operation);
+    const now = await refreshAll(true);
+    if (now?.status.operation && !wasStopped) goTo(CHANGES);
+    return now;
+  }, [refreshAll, landed, goTo]);
   const readOnArrival = useEffectEvent(() => void readAll());
-  // Before the tab's own effects, so the files are not read once for the tab and once for the page.
+  // Before the effects of what stands under the bar, so the files are not read once for that and once for the page.
   const returnedAt = useRef(0);
   useLayoutEffect(() => {
     readOnArrival();
@@ -108,14 +126,46 @@ export function GitPage({ search }: { search: GitSearch }) {
     isOnScreen,
     failureLookup,
   });
-  const onActedInTab = useCallback(() => {
+  const branchActs = useBranchActs({
+    vaultPath,
+    status,
+    here,
+    isBusy: running !== null,
+    refresh: () => refreshAll(true),
+    isOnScreen,
+    onOpen: goTo,
+    onRefused: (text) => tell({ tone: "failed", place: "line", text }, landed.current),
+    onBegin: forget,
+    failureLookup,
+  });
+  /** The way back from an act ends with the next one that moves files or commits here. */
+  const { forget: forgetBranchAct } = branchActs;
+  const page = useRef<HTMLElement>(null);
+  const intent = useFocusIntent();
+  const onSeeChanges = () => {
+    goTo(CHANGES);
+    intent.focus(() => page.current?.querySelector<HTMLElement>('[data-side="changes"] [data-row-index]'));
+  };
+  const onActedInDocuments = useCallback(() => {
     forget();
+    forgetBranchAct();
     return refreshAll();
-  }, [forget, refreshAll]);
+  }, [forget, forgetBranchAct, refreshAll]);
   const onActedInFiles = () => {
     forget();
+    forgetBranchAct();
     count();
   };
+  const form = useDismissibleMenu();
+  const [newBranch, setNewBranch] = useState<NewBranch>({ name: "", start: null });
+  const askNewBranch = (asked: NewBranch) => {
+    setNewBranch(asked);
+    form.setOpen(true);
+  };
+  const openWork = (worktree: string) => {
+    if (vaultPath) pressedSession.write({ worktree, repository: vaultPath, folders: [vaultPath], others: [] });
+  };
+  const stashWaits = branchActs.waits ? t(`act.waits.${branchActs.waits}`) : status?.headHash ? (changedFiles === 0 ? t("refused.nothingToStash") : null) : t("refused.noCommit");
   /** A press was made since the person arrived, so its answer may take the focus the press leaves behind. */
   const [pressed, setPressed] = useState(false);
   const connectPress = useRef<HTMLButtonElement>(null);
@@ -126,7 +176,7 @@ export function GitPage({ search }: { search: GitSearch }) {
     onConnected: (text, now) => tell({ tone: "said", place: "line", text }, now),
   });
   const init = useGitInit({ vaultPath, refresh: refreshAll, failureLookup });
-  useFollowVaultChanges({ vaultPath, refresh: refreshAll, followBusy: running !== null || remote.running || init.initRunning });
+  useFollowVaultChanges({ vaultPath, refresh: refreshAll, followBusy: running !== null || branchActs.running !== null || remote.running || init.initRunning });
 
   const stage: GitStage = !hydrated
     ? "loading"
@@ -147,7 +197,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   const [nextCommit] = useNextCommit(vaultPath ?? "");
   const turnWait = useTurnWait(vaultPath);
   const bar =
-    stage === "ready" && status ? readSyncBar({ status, remoteState, changedFiles, lastFetchMs: state?.lastFetchMs, running, remoteAhead, commit: pushHeldBy(nextCommit) }) : null;
+    stage === "ready" && status ? readSyncBar({ status, remoteState, lastFetchMs: state?.lastFetchMs, running, remoteAhead, commit: pushHeldBy(nextCommit) }) : null;
   const skipsHook = usePushSkipsHook(vaultPath, bar?.presses != null && bar.presses.push.waits === null);
 
   const lastFetchMs = state?.lastFetchMs ?? null;
@@ -177,19 +227,23 @@ export function GitPage({ search }: { search: GitSearch }) {
   };
   const press = (kind: RemoteAction, waits: WaitReason | null) => {
     setPressed(true);
-    if (waits === null) void run(kind);
+    if (waits === null) {
+      if (kind === "pull") forgetBranchAct();
+      void run(kind);
+    }
     else tell({ tone: "said", place: "bar", text: whyItWaits(waits) });
   };
 
-  /** A narrow title bar has no room for an answer: it goes on the line under the tabs. */
+  /** A narrow title bar has no room for an answer: it goes on the line under it. */
   const answersOnLine = usePageFolds() || message?.place === "line" || stage === "error";
-  /** Where the open tab puts the press that brings its list. */
+  /** Where the open place puts the press that brings its list. */
   const [listSeat, setListSeat] = useState<HTMLElement | null>(null);
-  const tab: GitTab = reading ? addressed : "repository";
+  const { side, sideRef, openerRef } = useSideFold(page);
   const unreadableStage = (reason: string | null, retry: () => void) => <Unreadable reason={reason} onRetry={retry} />;
 
   return (
     <main
+      ref={page}
       id="main"
       data-testid="git-page"
       data-stage={stage}
@@ -200,9 +254,16 @@ export function GitPage({ search }: { search: GitSearch }) {
         frame="panes"
         title={t("title")}
         titleAs={stage === "ready" ? "h1" : "p"}
-        list={stage === "ready" ? <span ref={setListSeat} className="contents" /> : null}
+        list={
+          stage === "ready" ? (
+            <>
+              <SideOpener ref={openerRef} fold={side} place={place} refs={refs} reading={reading} />
+              <span ref={setListSeat} className="contents" />
+            </>
+          ) : null
+        }
         hasFoldedActions
-        meta={stage === "ready" && status && vaultPath ? <BranchLine status={status} vaultPath={vaultPath} /> : null}
+        meta={stage === "ready" && status && vaultPath ? <BranchLine status={status} sessions={here} refs={refs} onSwitch={(branch) => void branchActs.want({ kind: "switch", to: { kind: "local", branch } })} onRead={(name) => goTo({ kind: "branch", name })} onNew={(name) => askNewBranch({ name, start: null })} /> : null}
         actions={
           bar ? (
             <SyncBar
@@ -220,35 +281,32 @@ export function GitPage({ search }: { search: GitSearch }) {
                 setPressed(true);
                 remote.setOpen(!remote.open);
               }}
+              newBranchRef={form.ref}
+              newBranch={{
+                isOpen: form.open,
+                onPress: () => (form.open ? form.setOpen(false) : askNewBranch({ name: "", start: null })),
+                form: form.open && status ? (
+                  <NewBranchForm
+                    asked={newBranch}
+                    from={newBranch.start?.name ?? (status.detached ? (status.headShortHash ?? "") : (status.branch ?? ""))}
+                    files={changedFiles ?? 0}
+                    isBusy={branchActs.running !== null}
+                    waits={branchActs.waits ? t(`act.waits.${branchActs.waits}`) : null}
+                    onCancel={() => form.setOpen(false)}
+                    onCreate={async (name) => {
+                      const { start } = newBranch;
+                      const taken = start === null ? await branchActs.create(name, changedFiles ?? 0) : (await branchActs.want({ kind: "create", name, commit: start.commit }), null);
+                      if (taken === null) form.setOpen(false);
+                      return taken;
+                    }}
+                  />
+                ) : null,
+              }}
+              stash={{ waits: stashWaits, onPress: () => (stashWaits === null ? void branchActs.stash() : tell({ tone: "said", place: "bar", text: stashWaits })) }}
             />
           ) : null
         }
       />
-      {bar && reading ? (
-        <div
-          data-page-toolbar=""
-          className={cn(
-            // The list and its page both begin under the title bar, so the tabs lie over the list's first row.
-            "z-1 -mb-(--page-toolbar-height) flex h-[var(--page-toolbar-height)] shrink-0 items-stretch self-start",
-            PAGE_HEADER_FRAMES.panes,
-            "md:pr-0",
-          )}
-        >
-          <nav data-testid="git-tabs" className="flex min-w-0 items-center">
-            <TabBar
-              placement="toolbar"
-              idPrefix="git"
-              ariaLabel={t("title")}
-              activeKey={tab}
-              onSelect={(key) => selectTab(key === "ontology" ? "ontology" : "repository")}
-              items={[
-                { key: "repository", label: t("tabs.repository"), testId: "git-tab-repository" },
-                { key: "ontology", label: t(`tabs.${reading}`), testId: "git-tab-ontology" },
-              ]}
-            />
-          </nav>
-        </div>
-      ) : null}
       {turnWait ? <SyncAnswer message={{ tone: "said", place: "line", text: t("turnWait", { behind: turnWait.behind }) }} takesFocus={false} /> : null}
       {message && answersOnLine ? <SyncAnswer message={message} takesFocus={pressed} /> : null}
       {bar && !bar.presses && remote.open ? (
@@ -265,23 +323,46 @@ export function GitPage({ search }: { search: GitSearch }) {
         />
       ) : null}
       {stage === "ready" && vaultPath && status ? (
-        <div
-          {...(reading ? { id: `git-tabpanel-${tab}`, role: "tabpanel", "aria-labelledby": `git-tab-${tab}` } : {})}
-          className="flex min-h-0 flex-1 flex-col"
-        >
-          {tab === "ontology" ? (
-            <OntologyTab
-              vaultPath={vaultPath}
-              remoteBusy={running}
-              lastFetchMs={lastFetchMs}
-              standing={standingOf(state)}
-              onWritten={() => void onActedInTab()}
-              unreadable={unreadableStage}
-              listSeat={listSeat}
-            />
-          ) : (
-            <RepositoryTab key={vaultPath} vaultPath={vaultPath} documentNames={documentNames} status={status} ref={repositoryTab} listSeat={listSeat} hasTabs={reading !== null} document={askedDocument} onDocumentRead={dropDocument} commit={commit} nameCommit={nameCommit} readBar={readState} onActed={onActedInFiles} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
-          )}
+        <div className="relative flex min-h-0 flex-1">
+          {side.isShown ? <GitSidebar ref={sideRef} key={vaultPath} vaultPath={vaultPath} refs={refs} past={past} agents={agents} dropped={branchActs.dropped} left={branchActs.left} changes={changedFiles} reading={reading} place={place} fold={side} onOpen={goTo} /> : null}
+          {side.isOver ? <div aria-hidden data-testid="git-side-outside" onPointerDown={side.close} className="absolute inset-0 z-9" /> : null}
+          <div inert={side.isOver} className={cn("flex min-h-0 min-w-0 flex-1 flex-col", side.isOver && "opacity-(--opacity-stepped-back)")}>
+            {place.kind === "ontology" ? (
+              <OntologyPlace
+                vaultPath={vaultPath}
+                remoteBusy={running}
+                lastFetchMs={lastFetchMs}
+                standing={standingOf(state)}
+                onWritten={() => void onActedInDocuments()}
+                unreadable={unreadableStage}
+                listSeat={listSeat}
+              />
+            ) : (
+              <Repository
+                key={vaultPath}
+                ref={repository}
+                vaultPath={vaultPath}
+                place={place}
+                refs={refs}
+                agents={agents}
+                documentNames={documentNames}
+                status={status}
+                document={askedDocument}
+                onDocumentRead={dropDocument}
+                commit={commit}
+                nameCommit={nameCommit}
+                onOpenInHistory={openInHistory}
+                readBar={readState}
+                onActed={onActedInFiles}
+                onPull={() => press("pull", bar?.presses?.pull.waits ?? null)}
+                branchActs={branchActs}
+                onNewBranch={(start) => askNewBranch({ name: "", start })}
+                onOpenWork={openWork}
+                onSeeChanges={onSeeChanges}
+                listSeat={listSeat}
+              />
+            )}
+          </div>
         </div>
       ) : (
         <div className={cn("relative flex min-h-0 flex-1 flex-col overflow-y-auto", PAGE_HEADER_FRAMES.page, PAGE_STAGE_FILL)}>
@@ -317,6 +398,7 @@ export function GitPage({ search }: { search: GitSearch }) {
           )}
         </div>
       )}
+      <SwitchQuestion asked={branchActs.asked} onGo={(way) => void branchActs.go(way)} onCancel={branchActs.cancel} onAgain={(goal) => void branchActs.want(goal)} onSee={branchActs.see} />
     </main>
   );
 }

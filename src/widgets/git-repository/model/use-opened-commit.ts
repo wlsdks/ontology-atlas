@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useRouter } from "@tanstack/react-router";
 
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
+import { writeArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 
 /** The commit beside the list. `changedMeanwhile` is said of one opened from *See the lines*. */
@@ -14,14 +15,19 @@ export const NONE_MEANWHILE: readonly string[] = [];
 /** Names the commit in the address, or none. Without `replace` it is a step Back returns from. */
 export type NameCommit = (hash: string | null, options: { replace: boolean }) => Promise<unknown>;
 
+const keyOf = (vaultPath: string, id: string | null) => `${vaultPath}:git-opened-commit${id === null ? "" : `:${id}`}`;
+
+/** For a screen that sends the person to the history of what is checked out, with this commit open there. */
+export const keepOpenedCommit = (vaultPath: string, opened: OpenedCommit): void => writeArrivalMemory(keyOf(vaultPath, null), opened);
+
 /**
  * The past commit a person opened, and the address that names it: each one opened is a step Back
- * returns from. A plain arrival, as the rail makes, gives back what this folder had open last.
+ * returns from. A plain arrival, as the rail makes, gives back what was open last among the commits of `id` (`CommitsOf`).
  * `onStep` hears of what a step back or forward opened, and again once the router has put the scrollers
  * back as that step left them.
  */
-export function useOpenedCommit(vaultPath: string, named: string | null, nameCommit: NameCommit, onStep: (hash: string | null) => void) {
-  const [opened, keep] = useArrivalMemory<OpenedCommit | null>(`${vaultPath}:git-opened-commit`, null);
+export function useOpenedCommit(vaultPath: string, id: string | null, named: string | null, nameCommit: NameCommit, onStep: (hash: string | null) => void) {
+  const [opened, keep] = useArrivalMemory<OpenedCommit | null>(keyOf(vaultPath, id), null);
   const latest = useRef(opened);
   const heard = useLatestRef(onStep);
   /** The address asked for and not seen yet: an older one on its way is no step back. */

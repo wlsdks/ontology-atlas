@@ -34,6 +34,10 @@ use crate::work_screen_tests::scenes::{put_back_scene, removal_scene, stop_scene
 use crate::workarounds::fix_worktree::deletion::Fixes;
 use crate::workarounds::fix_worktree::{FixStarts, start_in};
 
+mod branch_scenes;
+
+use branch_scenes::branch_scene;
+
 /// One thing an act can change, ready to be offered.
 pub(crate) struct Scene {
     pub(crate) catalogue: CatalogueBuilder,
@@ -49,6 +53,8 @@ type SceneBehind = fn(Door) -> Scene;
 /// Where each act has something to change. No suite can guess that, so an act that the app registers
 /// and that has no scene fails [`every_act_tells_the_truth_after_a_crash_at_each_step`] by its name.
 const SCENES: &[(&str, SceneBehind)] = &[
+    ("branch_create", |door| branch_scene("branch_create", door)),
+    ("branch_switch", |door| branch_scene("branch_switch", door)),
     #[cfg(target_os = "macos")]
     ("build_output_clear", clearing_scene),
     #[cfg(target_os = "macos")]
@@ -78,6 +84,10 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("new_task_settings_start_over", start_over_scene),
     ("projects_folder_change", change_scene),
     ("server_stop", stop_scene),
+    ("stash_drop", |door| branch_scene("stash_drop", door)),
+    ("stash_make", |door| branch_scene("stash_make", door)),
+    ("stash_restore", |door| branch_scene("stash_restore", door)),
+    ("stash_return", |door| branch_scene("stash_return", door)),
     #[cfg(target_os = "macos")]
     ("talk_hold", talk_hold_scene),
     #[cfg(target_os = "macos")]

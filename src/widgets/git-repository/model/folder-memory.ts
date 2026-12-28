@@ -3,7 +3,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import { readArrivalMemory, writeArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 
 /**
- * What the tab keeps of each folder for as long as the app runs. An act writes to it whatever screen
+ * What the page keeps of each folder for as long as the app runs. An act writes to it whatever screen
  * the person is on by then, and every screen that shows it draws again.
  */
 export function folderMemory<T extends object>(name: string, nothing: T, holdsWords: (value: T) => boolean = () => false) {

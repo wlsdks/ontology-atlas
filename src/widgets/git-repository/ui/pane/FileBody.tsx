@@ -73,7 +73,7 @@ export function FileBody({ file, state, stale, ticked, columns, onOpen, onRenew,
       {lines.length === 0 ? (
         file.oldPath !== null ? <PaneSentence>{t("files.onlyRenamed", { path: file.oldPath })}</PaneSentence> : null
       ) : (
-        <div className={cn(stale && "opacity-(--opacity-stale)")}>
+        <div className={cn("pl-(--git-code-inset)", stale && "opacity-(--opacity-stale)")}>
           <ChangedLines
             lines={lines}
             path={file.path}

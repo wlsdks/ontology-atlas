@@ -1,0 +1,23 @@
+import { Pause, Play, RotateCcw } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+import { Button } from '@/shared/ui';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import type { PlayState } from '../../lib/scene/scene-player';
+
+const CONTROL = {
+  ready: { icon: Play, label: 'play' },
+  playing: { icon: Pause, label: 'pause' },
+  resting: { icon: RotateCcw, label: 'replay' },
+} as const satisfies Record<PlayState, unknown>;
+
+/** The one control of a moving picture: it stops it, goes on, or plays it again. */
+export function PlayControl({ state, onPress, testId, disabled }: { state: PlayState; onPress: () => void; testId: string; disabled?: boolean }) {
+  const t = useTranslations('download.files.opening');
+  const { icon: Icon, label } = CONTROL[state];
+  return (
+    <Button variant="ghost" size="sm" data-testid={testId} disabled={disabled} onClick={onPress}>
+      <Icon size={ICON_SIZE.sm} aria-hidden />
+      {t(label)}
+    </Button>
+  );
+}

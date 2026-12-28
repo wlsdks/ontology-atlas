@@ -1,9 +1,17 @@
-import { useLayoutEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
+import { ChevronDown, GitBranch } from "lucide-react";
 import { useTranslations } from "use-intl";
 
 import { usePageFolds } from "@/shared/lib/navigation/use-page-folds";
+import type { ListedRefs } from "@/shared/contract/git-history";
+import { useDismissibleMenu } from "@/shared/lib/overlays/use-dismissible-menu";
+import { cn } from "@/shared/lib/cn";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
+import { controlClass } from "@/shared/ui";
 import { Tooltip } from "@/shared/ui/hints/tooltip";
+import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
+
+import { BranchFinder } from "./BranchFinder";
 
 /** Characters of a long branch name's end that never give way, as the file list keeps them. */
 const NAME_END = 14;
@@ -52,6 +60,9 @@ function roomIn(row: HTMLElement, name: HTMLElement, folds: boolean): number | n
   return row.clientWidth - from - widthBeside(name) - gap - actions.scrollWidth - cut - edge;
 }
 
+/** What stands in the press beside the name's letters: its insets, the glyph, the chevron and their gaps. */
+const PRESS_PX = 54;
+
 /** Of `room`, what the kept end and whole characters of the start fill: a cut inside one would leave a gap. */
 function wholeCharacters(name: HTMLElement, room: number): number {
   const end = name.querySelector<HTMLElement>("[data-name-end]");
@@ -67,7 +78,7 @@ function fit(name: HTMLElement | null, folds: boolean) {
   const room = roomIn(row, name, folds);
   if (folds) {
     const kept = name.querySelector("[data-name-end]")?.getBoundingClientRect().width ?? 0;
-    name.style.maxWidth = room === null ? "" : `${Math.max(Math.ceil(kept), wholeCharacters(name, room))}px`;
+    name.style.maxWidth = room === null ? "" : `${Math.max(Math.ceil(kept), wholeCharacters(name, room - PRESS_PX)) + PRESS_PX}px`;
     return;
   }
   const least = name.nextElementSibling ? LEAST_BESIDE_AN_AGENT_PX : LEAST_SHOWN_PX;
@@ -75,14 +86,22 @@ function fit(name: HTMLElement | null, folds: boolean) {
 }
 
 /**
- * The branch in the title bar; its hint names its remote branch and says how to switch, which Atlas
- * does not do. When the bar is short the middle of the name gives way, measured before paint, so no
+ * The branch in the title bar, whose press opens the list of branches; its hint names its remote branch. When the bar is short the middle of the name gives way, measured before paint, so no
  * number in the bar ever does; the hint and what is spoken keep it whole. On no branch it says the
  * commit instead, and the notice below the bar says how to get a branch.
  */
-export function BranchName({ status }: { status: GitStatusResult }) {
+export function BranchName({ status, refs, onSwitch, onRead, onNew }: {
+  status: GitStatusResult;
+  /** `null` until the names are read. */
+  refs: ListedRefs | null;
+  onSwitch: (branch: string) => void;
+  onRead: (branch: string) => void;
+  onNew: (name: string) => void;
+}) {
   const t = useTranslations("atlasGit");
   const ref = useRef<HTMLSpanElement>(null);
+  const listId = useId();
+  const { open, setOpen, ref: around } = useDismissibleMenu({ closeOnFocusAway: true });
   const folds = usePageFolds();
   const detached = status.detached === true;
   const name = detached ? (status.headShortHash ?? "") : (status.branch ?? "");
@@ -103,31 +122,45 @@ export function BranchName({ status }: { status: GitStatusResult }) {
 
   if (!name) return null;
   const [start, end] = piecesOf(name, folds ? NAME_END_FOLDED : NAME_END);
-  return (
-    <Tooltip
-      side="bottom"
-      align="start"
-      // It lies over the tabs, which stay in reach of a press.
-      panelClassName="pointer-events-none max-w-[min(20rem,calc(100vw-2rem))] px-3 py-2"
-      content={
-        <div data-testid="git-branch-hint" className="flex flex-col gap-1 break-words">
-          <p>{status.upstream && !detached ? `${name} → ${status.upstream}` : name}</p>
-          {detached ? null : <p className="text-[color:var(--color-text-secondary)]">{t("bar.switchHint")}</p>}
-        </div>
-      }
+  const goOn = <Args extends unknown[]>(then: (...args: Args) => void) => (...args: Args) => {
+    setOpen(false);
+    then(...args);
+  };
+  const label = (
+    <button
+      type="button"
+      data-testid="git-branch-press"
+      aria-haspopup="listbox"
+      aria-expanded={open}
+      aria-controls={open ? listId : undefined}
+      aria-disabled={refs === null || undefined}
+      onClick={() => refs !== null && setOpen(!open)}
+      className={controlClass({ shape: "row", active: open, className: "h-8 min-h-0 w-auto min-w-0 max-w-full gap-1.5 px-2 py-0" })}
     >
-      <span
-        ref={ref}
-        data-testid="git-branch"
-        className="inline-flex min-w-0 items-baseline gap-2 @max-fold/page:overflow-hidden text-[color:var(--color-text-tertiary)]"
-      >
-        {end ? <span className="sr-only">{name}</span> : null}
-        <span aria-hidden={end ? true : undefined} className={detached ? "font-mono text-label leading-label text-[color:var(--color-text-primary)]" : "flex min-w-0 font-mono text-label leading-label"}>
-          <span data-gives-way="" className="min-w-0 truncate">{start}</span>
-          {end ? <span data-name-end="" className="flex-none whitespace-pre">{end}</span> : null}
-        </span>
-        {detached ? <span className="flex-none text-body leading-body">{t("bar.noBranch")}</span> : null}
+      <GitBranch aria-hidden size={ICON_SIZE.sm} className="shrink-0 text-[color:var(--color-text-tertiary)]" />
+      {end ? <span className="sr-only">{name}</span> : null}
+      <span aria-hidden={end ? true : undefined} className={cn("flex min-w-0 text-[color:var(--color-text-primary)]", detached ? "font-mono text-label leading-label" : "text-body leading-body")}>
+        <span data-gives-way="" className="min-w-0 truncate">{start}</span>
+        {end ? <span data-name-end="" className="flex-none whitespace-pre">{end}</span> : null}
       </span>
-    </Tooltip>
+      {detached ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{t("bar.noBranch")}</span> : null}
+      <ChevronDown aria-hidden size={ICON_SIZE.sm} className="shrink-0 text-[color:var(--color-text-tertiary)]" />
+    </button>
+  );
+  return (
+    <span ref={ref} data-testid="git-branch" className={cn("-ml-2 inline-flex min-w-0 self-center")}>
+      <span ref={around} className="relative inline-flex min-w-0 max-w-full">
+        <Tooltip
+          side="bottom"
+          align="start"
+          // It lies over the lists, which stay in reach of a press.
+          panelClassName="pointer-events-none max-w-[min(20rem,calc(100vw-2rem))] px-3 py-2"
+          content={<p data-testid="git-branch-hint" className="break-words">{status.upstream && !detached ? `${name} → ${status.upstream}` : name}</p>}
+        >
+          {label}
+        </Tooltip>
+        {open && refs !== null ? <BranchFinder id={listId} refs={refs} onSwitch={goOn(onSwitch)} onRead={goOn(onRead)} onNew={goOn(onNew)} /> : null}
+      </span>
+    </span>
   );
 }

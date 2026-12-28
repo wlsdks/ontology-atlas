@@ -1,0 +1,179 @@
+// Generated from the Rust types; do not edit. Regenerate with
+// `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p branch-acts --lib generated_types`.
+
+declare module '@/shared/lib/atlas-client/call' {
+  interface Acts {
+    /** Makes a branch from here or from another commit, and goes to it. */
+    branch_create: { kind: 'act'; input: BranchCreateInput; shown: BranchActOffer; did: BranchSwitched; code: 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** Goes to a local branch, or to one of a remote, made here under the same name. */
+    branch_switch: { kind: 'act'; input: BranchSwitchInput; shown: BranchActOffer; did: BranchSwitched; code: 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** Takes one stash off the list; its commit can be stored again. */
+    stash_drop: { kind: 'act'; input: StashDropInput; shown: BranchActOffer; did: StashDropped; code: 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** Puts changed and new files aside in a stash, ignored ones not. */
+    stash_make: { kind: 'act'; input: StashMakeInput; shown: BranchActOffer; did: StashMade; code: 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** Puts a stash that was taken off the list on it again. */
+    stash_restore: { kind: 'act'; input: StashRestoreInput; shown: BranchActOffer; did: StashRestored; code: 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** Brings the files of one stash back, and takes it off the list once all of it is there. */
+    stash_return: { kind: 'act'; input: StashReturnInput; shown: BranchActOffer; did: StashReturned; code: 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+  }
+}
+
+/**
+ * The vault a caller names. It is opened only once it is granted, which is asked when a read runs and
+ * never while the input decodes: decoding runs on the main thread, where a folder on a drive that
+ * does not answer would freeze the window.
+ */
+export type AskedVault = string;
+
+/**
+ * What a person is told before the press. Refused, there is nothing to press.
+ */
+export type BranchActOffer = { "kind": "ready" } | { "kind": "refused", why: BranchRefusal, };
+
+export type BranchCreateInput = { vaultPath: AskedVault, name: string, start: BranchStart, seen: HereAsShown, };
+
+/**
+ * Files are named from the top of the repository, all of them; one that ends in `/` is a folder.
+ */
+export type BranchRefusal = { "kind": "moved", now: Here, } | { "kind": "already-here", branch: string, } | { "kind": "open-elsewhere", branch: string,
+/**
+ * That worktree's folder, in full.
+ */
+folder: string, } | { "kind": "in-way",
+/**
+ * Uncommitted changes that would be written over.
+ */
+changed: Array<string>,
+/**
+ * Files in no commit. A stash takes them along.
+ */
+new: Array<string>,
+/**
+ * Files Git ignores, or of a repository of their own: no stash holds them, and Git may write
+ * over them unasked.
+ */
+ignored: Array<string>, } | { "kind": "clash", files: Array<string>, } | { "kind": "name-taken", branch: string, } | { "kind": "name-not-allowed", name: string, } | { "kind": "unfinished", operation: UnfinishedAct, } | { "kind": "unsettled", files: Array<string>, } | { "kind": "filtered", files: Array<string>, } | { "kind": "not-stashable", files: Array<string>, because: NotStashable, } | { "kind": "converted", files: Array<string>, } | { "kind": "being-written", files: Array<string>, } | { "kind": "marked", files: Array<string>, } | { "kind": "unmovable", files: Array<string>, } | { "kind": "left-beside", files: Array<string>, } | { "kind": "staged-here", files: Array<string>, } | { "kind": "not-fetched", files: Array<string>, } | { "kind": "branch-gone", branch: string, } | { "kind": "commit-gone", commit: string, } | { "kind": "stash-gone", stash: string, } | { "kind": "no-commit" } | { "kind": "nothing-to-stash" } | { "kind": "locked", file: string, };
+
+export type BranchStart = { "kind": "here", } | { "kind": "at",
+/**
+ * Its full hash.
+ */
+commit: string, changes: ChangesGo, };
+
+export type BranchSwitchInput = { vaultPath: AskedVault, to: SwitchTo, changes: ChangesGo, seen: HereAsShown, };
+
+export type BranchSwitched = { "kind": "switched", branch: string,
+/**
+ * The commit of the stash the changes went into; `null` where none was made.
+ */
+stash: string | null,
+/**
+ * The repository has a `post-checkout` hook, and Atlas did not run it.
+ */
+isHookLeftOut: boolean,
+/**
+ * The commit that was checked out alone, where no branch, remote or tag has it: Git clears it
+ * away one day, with the work in it, unless a branch is made at it.
+ */
+leftCommit: string | null,
+/**
+ * Files Git could not write, as in a folder it may not change: they still have the text of
+ * the branch before. `null` where the files could not be looked at after the switch.
+ */
+notWritten: Array<string> | null, } | { "kind": "only-stashed", stash: string,
+/**
+ * What is uncommitted in the folder all the same: another program wrote it meanwhile.
+ */
+left: Array<string>, because: NotSwitched, } | { "kind": "unclear", stash: string,
+/**
+ * What is checked out after it; `null` where that cannot be read either.
+ */
+here: Here | null, } | { "kind": "refused", why: BranchRefusal, };
+
+/**
+ * What becomes of uncommitted changes on the way to another commit.
+ */
+export type ChangesGo = "bring" | "stash";
+
+/**
+ * What is checked out.
+ */
+export type Here = {
+/**
+ * `null` where a commit is checked out alone.
+ */
+branch: string | null,
+/**
+ * `null` before the first commit.
+ */
+head: string | null, };
+
+/**
+ * What the page showed as the person pressed.
+ */
+export type HereAsShown = {
+/**
+ * `null` where a commit is checked out alone.
+ */
+branch?: string | null,
+/**
+ * `null` before the first commit.
+ */
+head?: string | null, };
+
+export type NotStashable = "hidden-edit" | "only-announced" | "in-place-of-committed";
+
+/**
+ * What kept a switch from happening once the stash was made.
+ */
+export type NotSwitched = { "kind": "locked", file: string, } | { "kind": "in-way", files: Array<string>, } | { "kind": "being-written", files: Array<string>, } | { "kind": "unwritable", files: Array<string>, } | { "kind": "disk-full" } | { "kind": "moved" } | { "kind": "not-known" };
+
+export type StashDropInput = { vaultPath: AskedVault,
+/**
+ * The full hash of its commit.
+ */
+stash: string, };
+
+export type StashDropped = { "kind": "dropped", stash: string, } | { "kind": "refused", why: BranchRefusal, };
+
+export type StashKept = "staging-not-restored" | "not-dropped";
+
+export type StashMade = { "kind": "made",
+/**
+ * Its commit.
+ */
+stash: string,
+/**
+ * What is uncommitted in the folder all the same: another program wrote it meanwhile.
+ */
+left: Array<string>, } | { "kind": "unclear", stash: string, } | { "kind": "refused", why: BranchRefusal, };
+
+export type StashMakeInput = { vaultPath: AskedVault,
+/**
+ * The name of the stash; `null` for the one Git gives it, after its branch and commit.
+ */
+message?: string | null, };
+
+export type StashRestoreInput = { vaultPath: AskedVault,
+/**
+ * The full hash of its commit.
+ */
+stash: string, };
+
+export type StashRestored = { "kind": "restored", stash: string, } | { "kind": "refused", why: BranchRefusal, };
+
+export type StashReturnInput = { vaultPath: AskedVault,
+/**
+ * The full hash of its commit.
+ */
+stash: string, };
+
+export type StashReturned = { "kind": "returned",
+/**
+ * Why the stash is still on the list; `null` once it is off, with all of it staged as it was.
+ */
+kept: StashKept | null, } | { "kind": "refused", why: BranchRefusal, };
+
+export type SwitchTo = { "kind": "local", branch: string, } | { "kind": "remote", remote: string, branch: string, };
+
+export type UnfinishedAct = "merge" | "cherry-pick" | "revert" | "rebase" | "patches" | "bisect";

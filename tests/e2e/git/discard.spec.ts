@@ -6,7 +6,7 @@ import type { GitPastCommit } from "@/shared/lib/git/repository/history";
 import { mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { answerCommits, commitAnswer } from "./commit-answers";
 import { answerDiscards, discardAsks, discardComesTo, putBackComesTo, recordedHeld, type DiscardAnswers } from "./discard-answers";
-import { gitActs, installGitBridge } from "./git-bridge";
+import { goToPlace, gitActs, installGitBridge } from "./git-bridge";
 import { answerRepository, changesWith, linesLike, recordedChanges, repositoryCalls, rowLike } from "./repository-answers";
 
 /** Discard asks first, says what came of it where the file stood, and gives the text back until the app closes. */
@@ -32,6 +32,7 @@ async function openTab(page: Page, answers: Partial<DiscardAnswers> = {}, change
   });
   await mountDesktopVault(page);
   await page.getByTestId("app-nav-rail-item-git").click();
+  await goToPlace(page, "changes");
   await expect(page.getByTestId("git-commit-place").or(page.getByTestId("git-held-line")).first()).toBeVisible();
   await page.waitForFunction(() => !document.documentElement.classList.contains("route-crossfade"));
 }
@@ -212,28 +213,27 @@ const boxOf = (locator: ReturnType<Page["locator"]>) => locator.evaluate((elemen
   return { top, bottom };
 });
 
-test("with nothing uncommitted a rule parts the held files from the commits", async ({ page }) => {
+test("with nothing uncommitted the files that can be put back still stand in Changes", async ({ page }) => {
   await openTab(page, { held: recordedHeld() }, recordedChanges("nothing changed"), past);
-  await expect(page.getByTestId("git-commit-row").first()).toBeVisible();
-  const rule = held(page).locator("xpath=..");
-  expect(await rule.evaluate((element) => getComputedStyle(element).borderBottomWidth)).toBe("1px");
-  expect((await boxOf(rule)).bottom).toBeLessThanOrEqual((await boxOf(page.getByTestId("git-commits"))).top);
+  await heldLine(page).getByRole("button").click();
+  await expect(held(page).getByRole("button", { name: "Put back orders.md" })).toBeInViewport();
 });
 
 test("the way back keeps to the floor under a long list, and its press brings the held files up", async ({ page }) => {
   await openTab(page, { held: recordedHeld() }, changesWith(many, { branch: "main" }), past);
   const column = page.getByTestId("git-column");
   const floor = (await boxOf(column)).bottom;
-  expect((await boxOf(heldLine(page))).bottom).toBeCloseTo(floor - 44, 0);
+  expect((await boxOf(heldLine(page))).bottom).toBeCloseTo(floor, 0);
   // The keys keep a row clear of all that stands at the foot.
   await fileRow(page, "src/file-00.ts").getByRole("button").focus();
   for (let index = 1; index < 24; index += 1) {
     await page.keyboard.press("ArrowDown");
-    await expect.poll(async () => (await boxOf(page.locator("[data-row-index]:focus"))).bottom).toBeLessThanOrEqual(floor - 80);
+    await expect.poll(async () => (await boxOf(page.locator("[data-row-index]:focus"))).bottom).toBeLessThanOrEqual(floor - 36);
   }
   const toggle = heldLine(page).getByRole("button", { name: "4 files you can put back" });
   await toggle.click();
-  await expect.poll(async () => Math.round((await boxOf(heldLine(page))).top - (await boxOf(column)).top)).toBeLessThanOrEqual(1);
+  // Each of them stands in view, with nothing under them to scroll to.
+  await expect(held(page).getByRole("button", { name: /^Put back / }).last()).toBeInViewport({ ratio: 1 });
   await expect(held(page).getByRole("button", { name: "Put back orders.md" })).toBeInViewport();
 
   // Out of sight again, it is brought back rather than closed.
@@ -250,16 +250,16 @@ test("a refused Put back is read whole over the foot, wherever its row stood", a
   await heldLine(page).getByRole("button").click();
   const press = held(page).getByRole("button", { name: "Put back .env" });
   await expect(press).toBeInViewport();
-  // The row at the very floor, over the heading of the past.
+  // The row at the very floor.
   await column.evaluate((element) => {
     const row = element.querySelector('[aria-label="Put back .env"]')!.closest("li")!;
-    element.scrollBy(0, row.getBoundingClientRect().bottom - (element.getBoundingClientRect().bottom - 44));
+    element.scrollBy(0, row.getBoundingClientRect().bottom - element.getBoundingClientRect().bottom);
   });
   await press.click();
   const words = held(page).getByRole("alert").locator("p");
   await expect(words).toContainText("Move that file somewhere else");
   const { bottom } = await boxOf(column);
-  await expect.poll(async () => Math.round(bottom - 44 - (await boxOf(words)).bottom)).toBe(8);
+  await expect.poll(async () => Math.round(bottom - (await boxOf(words)).bottom)).toBe(8);
 });
 
 test("Discard waits where Git holds another text than the file, and its press says why", async ({ page }) => {

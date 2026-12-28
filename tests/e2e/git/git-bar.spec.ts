@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { mountDesktopVault } from "../desktop-rail-arrival-harness";
-import { gitActs, installGitBridge, openGit, ORDER_EDITED } from "./git-bridge";
+import { gitActs, goToPlace, installGitBridge, openGit, ORDER_EDITED, sideRow } from "./git-bridge";
 
 /**
- * The one place to sync, over both tabs: it stands still when the tab changes, holds every fact from
+ * The one place to sync, over every place: it stands still from one to the next, holds every fact from
  * the smallest window to a wide one without one covering another, names what a push leaves out and
  * what stops a pull, and lets a person leave and come back to what they were reading.
  */
@@ -41,7 +41,7 @@ const commit = (shortHash: string, subject: string) => ({
   files: [{ path: "domains/order.md", status: "modified", kind: "domain", slug: "domains/order", renamedFrom: null }],
 });
 
-/** Where the frame stands. A tab's label is wider while it is open (`TabBar`), so the tabs are held by their start. */
+/** Where the frame stands. */
 const places = (page: Page) =>
   page.evaluate(() => {
     const edges = (el: Element, held: readonly ("left" | "top" | "right" | "bottom")[] = ["left", "top", "right", "bottom"]) => {
@@ -53,28 +53,25 @@ const places = (page: Page) =>
       branch: edges(one("git-branch")),
       facts: [...one("git-bar-facts").children].flatMap((fact) => edges(fact)),
       presses: [...one("git-sync").children].flatMap((press) => edges(press)),
-      tabs: edges(one("git-tab-repository"), ["left", "top", "bottom"]),
-      // Over the repository it ends with the tabs: the page beside its list begins under the title bar.
-      tabsRow: edges(document.querySelector("[data-page-toolbar]")!, ["left", "top", "bottom"]),
       rail: [...document.querySelectorAll('[data-testid^="app-nav-rail-item-"]')].flatMap((tile) => edges(tile)),
     };
   });
 
 for (const [width, height] of WIDTHS) {
-  test(`the bar and the tabs keep their places when the tab changes (${width})`, async ({ page }) => {
+  test(`the bar keeps its place from one entry of the sidebar to the next (${width})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await installGitBridge(page, { status: { branch: "fix/walk-seams", ahead: 99, changedCount: 1, changes: ORDER_EDITED }, changedFiles: 30 });
     await openGit(page);
     await expect(page.getByTestId("git-repository")).toBeAttached();
-    const onRepository = await places(page);
-    await page.getByTestId("git-tab-ontology").click();
+    const onChanges = await places(page);
+    await goToPlace(page, "ontology");
     await expect(page.getByTestId("atlas-git-workbench")).toBeVisible();
     const onOntology = await places(page);
-    for (const [part, before] of Object.entries(onRepository)) {
+    for (const [part, before] of Object.entries(onChanges)) {
       const after = onOntology[part as keyof typeof onOntology];
-      expect(after, `${part} is drawn on both tabs alike`).toHaveLength(before.length);
+      expect(after, `${part} is drawn on both alike`).toHaveLength(before.length);
       const moved = Math.max(...before.map((edge, index) => Math.abs(edge - after[index]!)));
-      expect(moved, `${part} moved with the tab`).toBeLessThanOrEqual(0.1);
+      expect(moved, `${part} moved with the entry`).toBeLessThanOrEqual(0.1);
     }
   });
 
@@ -84,7 +81,7 @@ for (const [width, height] of WIDTHS) {
     await openGit(page);
     const facts = page.getByTestId("git-bar-facts");
     await expect(facts).toContainText("Skips the pre-push hook");
-    await expect(facts).toContainText("104 unpushed commits");
+    await expect(page.getByTestId("git-push")).toContainText("104");
     await expect(page.getByTestId("git-branch")).toContainText("2026-12-22");
     const read = await page.evaluate((labelPx) => {
       const shown = (el: Element) => el.getClientRects().length > 0;
@@ -93,7 +90,7 @@ for (const [width, height] of WIDTHS) {
         document.querySelector('[data-testid="git-branch"]')!,
         ...document.querySelectorAll('[data-testid="git-bar-facts"] > li'),
         document.querySelector('[data-testid="git-sync"]')!,
-        ...document.querySelectorAll('[data-testid="git-tabs"] [role="tab"]'),
+        ...document.querySelectorAll('[data-testid="git-side-open"]'),
       ].filter(shown);
       const boxes = parts.map((el) => el.getBoundingClientRect());
       const covered: string[] = [];
@@ -123,16 +120,9 @@ for (const [width, height] of WIDTHS) {
 /** The hint as it is drawn; its panel holds the same words once more for a screen reader. */
 const branchHint = (page: Page) => page.locator('.atlas-tooltip > [data-testid="git-branch-hint"]');
 
-const SWITCH_WORDS = {
-  en: ["ask your agent or run git switch", ".env can be overwritten."],
-  ko: ["에이전트에게 시키거나 터미널에서 git switch", "덮어쓸 수 있어요."],
-  ja: ["エージェントに頼むか、ターミナルでgit switch", "上書きされることがあります。"],
-  zh: ["请让智能体来做，或在终端中运行 git switch", "可能会被覆盖。"],
-} as const;
-
 for (const [width, height] of WIDTHS.slice(0, 2))
-  for (const [locale, words] of Object.entries(SWITCH_WORDS))
-    test(`the branch says where it goes and how to switch, clear of the presses (${width}, ${locale})`, async ({ page }) => {
+  for (const locale of ["en", "ko", "ja", "zh"])
+    test(`the branch says where it goes, clear of the presses (${width}, ${locale})`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await installGitBridge(page, { status: { branch: LONG_BRANCH, upstream: `origin/${LONG_BRANCH}`, ahead: 2 } });
       await mountDesktopVault(page, locale);
@@ -142,7 +132,7 @@ for (const [width, height] of WIDTHS.slice(0, 2))
       await page.getByTestId("git-branch").hover();
       const hint = branchHint(page);
       await expect(hint).toBeVisible();
-      await expect(hint.locator("p")).toHaveText([`${LONG_BRANCH} → origin/${LONG_BRANCH}`, new RegExp(words.map((part) => part.replaceAll(".", "\\.")).join(".*"))]);
+      await expect(hint).toHaveText([`${LONG_BRANCH} → origin/${LONG_BRANCH}`]);
       const box = await hint.evaluate(async (text) => {
         const panel = text.closest<HTMLElement>(".atlas-tooltip")!;
         await Promise.all(panel.getAnimations().map((each) => each.finished));
@@ -161,19 +151,19 @@ for (const [width, height] of WIDTHS.slice(0, 2))
       expect(box.covered, "the hint lies over a part of the bar").toEqual([]);
     });
 
-test("the tab under the branch's hint takes a press all the same", async ({ page }) => {
+test("what lies under the branch's hint takes a press all the same", async ({ page }) => {
   await page.setViewportSize({ width: 1040, height: 720 });
   await installGitBridge(page, { status: { branch: "main" } });
   await openGit(page);
   await page.getByTestId("git-branch").hover();
   const hint = (await branchHint(page).boundingBox())!;
-  const tab = page.getByTestId("git-tab-ontology");
-  const under = (await tab.boundingBox())!;
-  expect(hint.x, "the hint is not over the tab any more").toBeLessThan(under.x + under.width);
+  const field = page.getByTestId("git-commit-search").or(page.getByTestId("git-commit-title")).first();
+  const under = (await field.boundingBox())!;
+  expect(hint.x, "the hint is not over the field any more").toBeLessThan(under.x + under.width);
   await page.mouse.move(under.x + under.width - 6, under.y + under.height / 2, { steps: 12 });
   await page.mouse.down();
   await page.mouse.up();
-  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await expect(field).toBeFocused();
   await expect(branchHint(page)).toHaveCount(0);
 });
 
@@ -182,7 +172,7 @@ test("on no branch the hint keeps to the commit, whose own notice says how to ge
   await installGitBridge(page, { status: { branch: "HEAD", detached: true, upstream: null, ahead: null, behind: null, headShortHash: "f3e793f" } });
   await openGit(page);
   await page.getByTestId("git-branch").hover();
-  await expect(branchHint(page).locator("p")).toHaveText(["f3e793f"]);
+  await expect(branchHint(page)).toHaveText(["f3e793f"]);
 });
 
 test("the bar says that Push skips the pre-push hook, and the press says it whole to the keyboard", async ({ page }) => {
@@ -232,11 +222,11 @@ test("a press that cannot act keeps the focus and says why, and starts nothing",
   expect(await gitActs(page)).toEqual([]);
 });
 
-test("leaving Git and coming back finds the tab, the open commit and its place", async ({ page }) => {
+test("leaving Git and coming back finds the entry, the open commit and its place", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await installGitBridge(page, {}, { commits: [commit("c0ffee1", "Say when an order ships"), commit("c0ffee2", "Explain a declined payment")], documentDiffs: { "domains/order.md": LONG_DIFF } });
   await openGit(page);
-  await page.getByTestId("git-tab-ontology").click();
+  await goToPlace(page, "ontology");
   const commits = page.getByTestId("atlas-git-history-item");
   await commits.nth(1).click();
   await expect(commits.nth(1)).toHaveAttribute("aria-expanded", "true");
@@ -256,7 +246,7 @@ test("leaving Git and coming back finds the tab, the open commit and its place",
   await page.getByTestId("app-nav-rail-item-git").click();
 
   await expect(page).toHaveURL(/[?&]tab=ontology/);
-  await expect(page.getByTestId("git-tab-ontology")).toHaveAttribute("aria-selected", "true");
+  await expect(sideRow(page, "ontology")).toHaveAttribute("aria-current", "true");
   await expect(commits.nth(1)).toHaveAttribute("aria-expanded", "true");
   await expect
     .poll(() => reader.evaluate((el) => Math.max(...[el, ...el.querySelectorAll("*")].map((part) => part.scrollTop))))

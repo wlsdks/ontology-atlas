@@ -6,7 +6,7 @@ use std::path::Path;
 
 /// Renames `from` to `to`, or answers `AlreadyExists` and leaves both as they were.
 #[cfg(unix)]
-pub(crate) fn rename_to_free_name(from: &Path, to: &Path) -> io::Result<()> {
+pub fn rename_to_free_name(from: &Path, to: &Path) -> io::Result<()> {
     use std::ffi::CString;
     use std::os::unix::ffi::OsStrExt;
 
@@ -17,7 +17,7 @@ pub(crate) fn rename_to_free_name(from: &Path, to: &Path) -> io::Result<()> {
 
 /// Renames `from` to `to`, or answers `AlreadyExists` and leaves both as they were.
 #[cfg(windows)]
-pub(crate) fn rename_to_free_name(from: &Path, to: &Path) -> io::Result<()> {
+pub fn rename_to_free_name(from: &Path, to: &Path) -> io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
 
     use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
