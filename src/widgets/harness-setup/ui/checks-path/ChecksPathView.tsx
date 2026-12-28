@@ -16,6 +16,7 @@ import { alsoInCi } from '../../model/checks-path/also-in-ci';
 import { buildChecksPath } from '../../model/checks-path/build-checks-path';
 import { checksPathInput } from '../../model/checks-path/checks-path-input';
 import type { JobRow, PathStageId } from '../../model/checks-path/checks-path-types';
+import { missedKinds } from '../../model/checks-path/repeated-fixes-kinds';
 import { pushTimesState, withPushRecord } from '../../model/checks-path/push-times';
 import { moveInPane } from '../HarnessItemList';
 import { HARNESS_ROWS, HarnessInspector, HarnessListPane, HarnessPanes } from '../harness-panes';
@@ -24,6 +25,8 @@ import { ChecksDetail } from './ChecksDetail';
 import { ChecksPushTimes } from './ChecksPushTimes';
 import { ChecksPathBand, STAGE_PANEL_ID, stageTabId } from './ChecksPathBand';
 import { ChecksStageList } from './ChecksStageList';
+import { MissedKindDetail } from './MissedKindDetail';
+import { kindKey, MissedKinds } from './MissedKinds';
 import { MissedPress, type MissedPlace } from './MissedPress';
 import { drawnRows } from './stage-rows';
 
@@ -132,7 +135,13 @@ export function ChecksPathView({
   const ciMarks = useMemo(() => alsoInCi(path), [path]);
 
   const rows = drawnRows(current);
-  const row = rows.find((entry) => entry.id === chosenRow) ?? rows[0] ?? null;
+  const missedDocs = missedPlace?.docs;
+  const kinds = useMemo(() => missedKinds(missedDocs ?? []), [missedDocs]);
+  const drawnKinds = selected === 'merged' ? kinds : [];
+  const chosen = rows.find((entry) => entry.id === chosenRow) ?? null;
+  const kind = chosen ? null : (drawnKinds.find((entry) => kindKey(entry) === chosenRow) ?? drawnKinds[0] ?? null);
+  const row = chosen ?? (kind ? null : (rows[0] ?? null));
+  const focusId = kind ? kindKey(kind) : (row?.id ?? null);
   const selectStage = (id: PathStageId) => {
     if (id === selected) return;
     capture();
@@ -140,7 +149,7 @@ export function ChecksPathView({
     onStage(id);
   };
   const nothing = path.stages.every((entry) => entry.empty);
-  const folded = useFoldedList(selected === 'edit' || row !== null, HARNESS_ROWS);
+  const folded = useFoldedList(selected === 'edit' || focusId !== null, HARNESS_ROWS);
   const listId = useId();
 
   const askPrompt = row?.kind === 'job' ? askJobPrompt(row as JobRow, say) : null;
@@ -185,6 +194,8 @@ export function ChecksPathView({
           {close}
         </div>
       )
+    ) : kind && missedPlace ? (
+      <MissedKindDetail key={kind.path} kind={kind} place={missedPlace} headingId={DETAIL_HEADING_ID} close={close} say={say} />
     ) : row ? (
       <ChecksDetail
         key={row.id}
@@ -222,7 +233,7 @@ export function ChecksPathView({
       <div key={selected} className="motion-swap-in">
         <ChecksStageList
           stage={current}
-          focusId={row?.id ?? null}
+          focusId={focusId}
           onSelect={setChosenRow}
           edit={edit}
           everyTool={everyTool}
@@ -230,7 +241,11 @@ export function ChecksPathView({
           programs={path.programs}
           onAskPush={askInFoot ? null : pushAsk}
           pushTimes={selected === 'push' ? <ChecksPushTimes state={pushTimes} hookPath={hookPath} onAskRecord={askRecord} say={say} /> : null}
-          missedPress={selected === 'merged' && missedPlace ? <MissedPress place={missedPlace} say={say} /> : null}
+          missed={
+            selected !== 'merged' || !missedPlace ? null
+            : kinds.length > 0 ? <MissedKinds kinds={kinds} place={missedPlace} focusId={focusId} docked={docked} onSelect={setChosenRow} say={say} />
+            : <MissedPress place={missedPlace} say={say} />
+          }
           docked={docked}
           ciMarks={selected === 'push' ? ciMarks : null}
           say={say}
@@ -253,7 +268,7 @@ export function ChecksPathView({
           {prelude}
           {header}
           {notices}
-          <ChecksPathBand stages={path.stages} selected={selected} onSelect={selectStage} say={say} />
+          <ChecksPathBand stages={path.stages} missedCount={kinds.length} selected={selected} onSelect={selectStage} say={say} />
           {list}
         </HarnessListPane>
         {docked && !nothing ? (

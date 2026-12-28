@@ -14,6 +14,8 @@ export const CELL_GAP = 'gap-x-6' as const;
 export const PAIR_GRID = `grid grid-cols-[fit-content(15rem)_fit-content(48rem)_minmax(6rem,1fr)] ${CELL_GAP}`;
 /** Pull request and After merge: a job or workflow, then its file. */
 export const END_GRID = `grid grid-cols-[minmax(0,24rem)_minmax(0,1fr)] ${CELL_GAP}`;
+/** What the checks missed: the kind in words, wrapped, then how often it was fixed. */
+export const KIND_GRID = `grid grid-cols-[minmax(0,40rem)_minmax(6rem,1fr)] ${CELL_GAP}`;
 /** A group, list or row inside the stage's grid. */
 export const SUBGRID = 'col-span-full grid grid-cols-subgrid';
 /** Push times after its name, across the command and CI tracks: last push, range in words, range as a mark. */

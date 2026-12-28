@@ -243,7 +243,15 @@ it writes and that it is told not to change code, the agent named; Show the requ
 itself. A press opens the map's conversation with that agent and sends the request as the person's
 turn. Nothing is sent before it, and a named agent that is gone at the press changes the button instead
 of sending the request to another. With no agent ready, a link to Agents stands in the button's place.
-Atlas reads no commit and writes no page; no screen lists the pages yet.
+Atlas reads no commit and writes no page.
+
+Once there are pages, their kinds stand there instead, in the overview's order, each with the number of
+fixes its page names, which Atlas has not checked; the path names their count on After merge, and Look
+again folds the request above under the list. The chosen kind's detail shows how its document begins and one press, **Look for this
+in today's code** (`harness.checks.missed.today.*`). It sends the named agent a request to search today's
+code for the same fault, to have a fresh agent that has not seen the search check each place, to answer in
+the conversation and to change no file. An agent that cannot start another is told to say that nothing
+was checked. Atlas checks none of this itself and keeps no result.
 
 **Push times** (`docs/specs/2026-12-15-checks-push-lane-times.md`, `harness.checks.push.*`) sits
 after the `pre-push` row, on the command rows' columns: one heading row (Push times, the last push's

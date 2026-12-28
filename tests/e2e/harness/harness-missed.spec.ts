@@ -9,12 +9,15 @@ import { waitForAnimationsDone } from "../settle";
 /**
  * Harness › Checks › After merge offers one request: find what the checks missed. Nothing is sent
  * before the press, and the press starts the agent the button names and no other. That the sent text is
- * the one shown is `MissedPress.test.tsx`'s.
+ * the one shown is `MissedPress.test.tsx`'s. Once there are pages, their kinds are listed, and the one
+ * chosen has a press that looks for it in today's code.
  */
 
 const FIXTURE = path.join(import.meta.dirname, "fixtures/checks-path");
 const PAGES = path.join(import.meta.dirname, "../../fixtures/repeated-fixes");
 const SHOTS = process.env.MISSED_SHOTS;
+/** What the checks missed: two kinds, and the overview that orders them. */
+const LOOKED = Object.fromEntries(readdirSync(PAGES).map((name) => [`repeated-fixes/${name}`, readFileSync(path.join(PAGES, name), "utf8")]));
 
 const runtime = (id: string, label: string, state: string) => ({
   id, label, state, verified: true, icon: null, brandInk: null, description: "", website: null, license: null,
@@ -66,8 +69,7 @@ test.describe("harness checks, the request for what they missed", () => {
 
   test("starts the agent the button names on the press, and none before it", async ({ page }) => {
     await page.setViewportSize({ width: 1512, height: 900 });
-    const pages = Object.fromEntries(readdirSync(PAGES).map((name) => [`repeated-fixes/${name}`, readFileSync(path.join(PAGES, name), "utf8")]));
-    const agents = await install(page, BOTH, { vaultOverrides: pages });
+    const agents = await install(page, BOTH, { vaultOverrides: LOOKED });
     // The person's own default, and the second tool on the computer: the first one must not take it.
     await page.addInitScript(() =>
       localStorage.setItem("ontology-atlas:agent-defaults:v1", JSON.stringify({ conversation: { runtime: "codex-acp", model: "automatic" }, automations: { runtime: "automatic" } })),
@@ -75,18 +77,20 @@ test.describe("harness checks, the request for what they missed", () => {
     await mountHarnessVault(page);
     await openAfterMerge(page);
     const button = page.getByTestId("checks-missed-send");
-    await expect(button).toHaveText("다시 찾아보기");
-    await expect(missed(page)).toContainText("Codex");
-    await expect(missed(page)).not.toContainText("Claude");
+    const again = page.getByTestId("checks-missed-again");
+    await expect(button).toBeHidden();
 
-    await test.step("the path, then the button, the request and the rows, by keyboard alone", async () => {
+    await test.step("the path, the rows, then the folded request, by keyboard alone", async () => {
       await stage(page, "merged").focus();
+      await page.keyboard.press("Tab");
+      await expect(page.locator("[role=tabpanel] [data-option-key]").first()).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(again).toBeFocused();
+      await page.keyboard.press("Enter");
       await page.keyboard.press("Tab");
       await expect(button).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(page.getByTestId("checks-missed-show")).toBeFocused();
-      await page.keyboard.press("Tab");
-      await expect(page.locator("[role=tabpanel] [data-option-key]").first()).toBeFocused();
     });
 
     await page.getByTestId("checks-missed-show").press("Enter");
@@ -101,11 +105,57 @@ test.describe("harness checks, the request for what they missed", () => {
     await openAfterMerge(page);
     expect(agents.calls, "a reload starts none either").toEqual([]);
 
+    await again.click();
     await button.press("Enter");
     const panel = page.getByTestId("agent-talk-panel");
     await expect(panel).toHaveAttribute("aria-label", /Codex/, { timeout: 30_000 });
     await expect.poll(() => agents.asked, "the request goes out").toHaveLength(1);
     expect(agents.talks.map(({ opening }) => opening.program), "no other agent is started").toEqual(["codex"]);
+  });
+
+  test("lists the kinds and asks the named agent about the one chosen, and nobody before the press", async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 900 });
+    const agents = await install(page, BOTH, { vaultOverrides: LOOKED });
+    await mountHarnessVault(page);
+    await page.goto("/ko/architecture/?view=checks");
+    await expect(page.locator("[data-checks-missed-count]"), "the path says so before the stage is opened").toHaveText("놓친 문제 2가지", { timeout: 30_000 });
+    await openAfterMerge(page);
+
+    const rows = missed(page).locator("[data-option-key]");
+    await expect(rows).toHaveText([/The same thing is counted differently.*3$/, /Controls overlap.*2$/]);
+    const detail = page.getByTestId("checks-inspector");
+    await expect(detail).toContainText("One folder of 99 notes showed as");
+    await rows.first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(detail).toContainText("When a panel was open, the window was narrow");
+    await expect(detail).not.toContainText("One folder of 99 notes");
+
+    await page.keyboard.press("End");
+    await expect(detail.locator("[data-checks-detail=missed]"), "arrows go on into the workflows").toHaveCount(0);
+    await rows.last().click();
+    await page.getByTestId("checks-look-today-show").click();
+    const request = await page.getByTestId("checks-look-today-request").textContent();
+    expect(request).toContain(`${HARNESS_VAULT_ROOT}/repeated-fixes/controls-collide-when-space-is-short.md`);
+    expect(request).toContain(HARNESS_SOURCE_ROOT);
+    expect(agents.calls, "choosing and reading the request starts no agent").toEqual([]);
+
+    await page.getByTestId("checks-look-today").click();
+    await expect(page.getByTestId("agent-talk-panel")).toHaveAttribute("aria-label", /Claude Code/, { timeout: 30_000 });
+    await expect.poll(() => agents.asked, "the request goes out once").toHaveLength(1);
+    expect(JSON.stringify(agents.asked[0]), "about the kind chosen").toContain("controls-collide-when-space-is-short.md");
+  });
+
+  test("opens a kind in a dialog where no detail is docked", async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 720 });
+    await install(page, BOTH, { vaultOverrides: LOOKED });
+    await mountHarnessVault(page);
+    await openAfterMerge(page);
+    const row = missed(page).locator("[data-option-key]").last();
+    await row.click();
+    const dialog = page.getByTestId("checks-detail-dialog");
+    await expect(dialog.getByTestId("checks-look-today")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(row).toBeFocused();
   });
 
   test("names the agent that is left when the named one is gone, and sends nothing to it", async ({ page }) => {
@@ -128,6 +178,28 @@ test.describe("harness checks, the request for what they missed", () => {
   });
 
   for (const locale of ["ko", "en"] as const) {
+    for (const [state, runtimes] of [["looked", BOTH], ["looked-no-agent", []]] as const) {
+      test(`${state} fits at 1040, 1512 and 1920 in ${locale}`, async ({ page }) => {
+        await install(page, [...runtimes], { vaultOverrides: LOOKED });
+        await mountHarnessVault(page);
+        for (const [width, height] of [[1040, 720], [1512, 900], [1920, 1080]] as const) {
+          await page.setViewportSize({ width, height });
+          await openAfterMerge(page, locale);
+          await expect(page.getByTestId(state === "looked" ? "checks-look-today" : "checks-look-today-connect")).toBeVisible();
+          await expect(page.getByTestId(state === "looked" ? "checks-look-today-connect" : "checks-look-today")).toHaveCount(0);
+          await waitForAnimationsDone(page.locator("body"));
+          if (SHOTS) await page.screenshot({ path: `${SHOTS}/${locale}-${state}-${width}.png` });
+          for (const part of [missed(page), page.getByTestId("checks-inspector"), page.getByTestId("checks-path-band")]) {
+            const cut = await part.evaluate((node) =>
+              [node, ...node.querySelectorAll("*")]
+                .filter((each) => each.scrollWidth > each.clientWidth + 1 && getComputedStyle(each).display !== "inline" && !each.classList.contains("sr-only"))
+                .map((each) => each.textContent),
+            );
+            expect(cut, `${state} ${width}`).toEqual([]);
+          }
+        }
+      });
+    }
     for (const [state, runtimes] of [["ready", BOTH], ["no-agent", []]] as const) {
       test(`${state} fits at 1040, 1512 and 1920 in ${locale}`, async ({ page }) => {
         await install(page, [...runtimes]);

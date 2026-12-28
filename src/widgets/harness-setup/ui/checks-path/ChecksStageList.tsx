@@ -193,7 +193,7 @@ export function ChecksStageList({
   programs,
   onAskPush,
   pushTimes,
-  missedPress = null,
+  missed = null,
   docked = false,
   ciMarks = null,
   say,
@@ -212,8 +212,8 @@ export function ChecksStageList({
   onAskPush: (() => void) | null;
   /** Push's Push times group, drawn after the pre-push row; null draws none. */
   pushTimes: ReactNode;
-  /** After merge's request for what the checks missed, above its workflows; null draws none. */
-  missedPress?: ReactNode;
+  /** What the checks missed, or the request that finds it, above After merge's workflows; null draws none. */
+  missed?: ReactNode;
   say: Say;
 }) {
   const headingId = useId();
@@ -238,7 +238,7 @@ export function ChecksStageList({
           </Button>
         ) : null}
       </div>
-      {missedPress}
+      {missed}
       {programs.state === 'unreadable' && (stage.id === 'push' || stage.id === 'pullRequest')
         ? note(say('checks.path.programsUnreadable', { file: programs.path }))
         : null}
