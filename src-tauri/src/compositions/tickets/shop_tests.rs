@@ -49,7 +49,7 @@ fn needs(played: &Arc<Mutex<Played>>) -> Needs {
         is_granted: |folder| !folder.ends_with("not-granted"),
         belongings: Box::new(|map, files, concepts| {
             (map.revision == 3).then(|| Belongings {
-                files: files.iter().map(belongs).collect(),
+                files: files.iter().map(|names| belongs(names)).collect(),
                 missing: concepts
                     .iter()
                     .filter(|concept| !MAP.iter().any(|(known, _)| known == concept))
@@ -76,7 +76,7 @@ fn needs(played: &Arc<Mutex<Played>>) -> Needs {
     }
 }
 
-fn belongs(names: &Vec<String>) -> Belonging {
+fn belongs(names: &[String]) -> Belonging {
     let is_in = |folder: &str| {
         names
             .iter()

@@ -72,7 +72,7 @@ pub(crate) struct OpenedTicket {
     pub(crate) folder: Option<String>,
     /// As it was set at the start; `row.places` has what was added too.
     pub(crate) may_change: Vec<TicketPlace>,
-    pub(crate) widened: Vec<Widened>,
+    pub(crate) widened: Vec<PlacesAdded>,
     pub(crate) must_not: Vec<MustNot>,
     pub(crate) done_when: Vec<DoneWhen>,
     pub(crate) found: Vec<FoundLine>,
@@ -118,7 +118,7 @@ pub(crate) enum AskedIs {
 
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Widened {
+pub(crate) struct PlacesAdded {
     pub(crate) widened_at: Moment,
     /// Another agent than the ticket's, where one did.
     pub(crate) by: Option<String>,
@@ -145,7 +145,7 @@ pub(crate) enum MustNot {
 pub(crate) struct DoneWhen {
     pub(crate) text: String,
     /// The agent's word. While `checkedAt` is `null` nothing was said of it yet.
-    pub(crate) met: Met,
+    pub(crate) met: PointStands,
     /// How that was seen, in the agent's words.
     pub(crate) how: Option<String>,
     /// Another agent than the ticket's, where one said it.
@@ -155,7 +155,7 @@ pub(crate) struct DoneWhen {
 
 #[wire(output)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Met {
+pub(crate) enum PointStands {
     Met,
     NotMet,
     NotChecked,
@@ -541,8 +541,8 @@ impl Draft {
         let scopes = ticket.scope();
         let read = self.files.as_ref().map_or_default(Vec::as_slice);
         let names: Vec<&[String]> = read.iter().map(|(_, file)| file.names.as_slice()).collect();
-        let named = scopes.iter().chain(&ticket.must_not_change);
-        let (told_of, map) = reads.belongings(map, &self.top, &names, named);
+        let places = scopes.iter().chain(&ticket.must_not_change);
+        let (told_of, map) = reads.belongings(map, &self.top, &names, places);
         let belongs = told_of.files.into_iter().map(Some);
         let mut belongs = belongs.chain(std::iter::repeat(None));
         let files = self.files.map(|files| {
@@ -596,12 +596,12 @@ impl Draft {
                 .as_ref()
                 .map(|folder| folder.to_string_lossy().into_owned()),
             may_change: ticket.may_change.iter().map(place_of).collect(),
-            widened: ticket.widened.iter().map(Widened::of).collect(),
+            widened: ticket.widened.iter().map(PlacesAdded::of).collect(),
             must_not,
             done_when: ticket.done_when.iter().map(DoneWhen::of).collect(),
             found: ticket.found.iter().map(FoundLine::of).collect(),
-            did: ticket.did.iter().map(Said::of).collect(),
-            decided: ticket.decided.iter().map(Said::of).collect(),
+            did: ticket.did.iter().map(|line| Said::of(line)).collect(),
+            decided: ticket.decided.iter().map(|line| Said::of(line)).collect(),
             left: left_in(ticket, &self.also_left_by),
             commits: self.commits,
             changes,
@@ -659,7 +659,7 @@ fn left_in(ticket: &Ticket, also_left_by: &[usize]) -> Vec<LeftInTicket> {
     told.collect()
 }
 
-impl Widened {
+impl PlacesAdded {
     fn of(more: &work_tickets::Widened) -> Self {
         Self {
             widened_at: more.at,
@@ -676,9 +676,9 @@ impl DoneWhen {
         Self {
             text: point.text.clone(),
             met: match point.met {
-                work_tickets::Met::Met => Met::Met,
-                work_tickets::Met::NotMet => Met::NotMet,
-                work_tickets::Met::NotChecked => Met::NotChecked,
+                work_tickets::Met::Met => PointStands::Met,
+                work_tickets::Met::NotMet => PointStands::NotMet,
+                work_tickets::Met::NotChecked => PointStands::NotChecked,
             },
             how: check.and_then(|check| check.how.clone()),
             by: None,
@@ -688,10 +688,10 @@ impl DoneWhen {
 }
 
 impl Said {
-    fn of(line: &String) -> Self {
+    fn of(line: &str) -> Self {
         Self {
             by: None,
-            text: line.clone(),
+            text: line.to_string(),
         }
     }
 }

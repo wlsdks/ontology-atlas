@@ -7,7 +7,9 @@ fn found(shop: &Shop, text: &str, skip: u32) -> (Vec<String>, bool) {
     let told = shop.told::<TicketsSearch>(json!({ "text": text, "skip": skip }));
     let rows = told["rows"].as_array().unwrap().iter();
     let number = |row: &Value| {
-        let number = row["row"]["number"].as_str().or(row["number"].as_str());
+        let number = row["row"]["number"]
+            .as_str()
+            .or_else(|| row["number"].as_str());
         number.unwrap().to_string()
     };
     (rows.map(number).collect(), told["hasMore"] == true)

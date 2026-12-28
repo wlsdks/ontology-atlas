@@ -28,15 +28,18 @@ pub(crate) type Later = Box<dyn FnOnce() + Send>;
 /// Each worktree an agent stands in.
 pub(crate) type Sessions = Vec<(PathBuf, AgentStands)>;
 
+type FindSessions = dyn Fn(&Path) -> Option<Sessions> + Send + Sync;
+type FindTasks = dyn Fn(&Path) -> Vec<(TaskId, PathBuf)> + Send + Sync;
+
 /// What the tickets ask of the rest of the app.
 pub(crate) struct Needs {
     pub(crate) is_granted: fn(&Path) -> bool,
     pub(crate) belongings: Box<FindBelongings>,
     /// The agents in the worktrees of the repository. `None` where this computer does not tell. It may take
     /// seconds, so only the background asks.
-    pub(crate) sessions: Box<dyn Fn(&Path) -> Option<Sessions> + Send + Sync>,
+    pub(crate) sessions: Box<FindSessions>,
     /// The started tasks of the repository whose worktrees are there. It runs Git.
-    pub(crate) tasks: Box<dyn Fn(&Path) -> Vec<(TaskId, PathBuf)> + Send + Sync>,
+    pub(crate) tasks: Box<FindTasks>,
     /// How the agent of each started task stands, from memory.
     pub(crate) talks: Box<dyn Fn() -> Vec<TalkNow> + Send + Sync>,
     pub(crate) holds_secret: &'static (dyn Fn(&str) -> bool + Sync),
