@@ -211,7 +211,7 @@ fn after_a_merge(
         run.as_ref().is_ok_and(|run| run.success) || matches!(unfinished(repo_root), Ok(Some(_)));
     let of_this = second_names.put_back(went_well);
     if !went_well && !of_this.is_empty() {
-        let where_it_is = |it: &KeptText| format!("{} ({})", it.name, it.lies_at);
+        let where_it_is = |it: &KeptText| format!("{} ({})", it.name, it.held_by);
         let all: Vec<_> = of_this.iter().map(where_it_is).collect();
         return Err(coded("pull-text-kept", all.join(", ")));
     }

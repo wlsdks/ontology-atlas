@@ -28,7 +28,7 @@ pub struct KeptText {
     /// Its file, from the top of the repository.
     pub name: String,
     /// The file that holds it, in Git's folder.
-    pub lies_at: String,
+    pub held_by: String,
 }
 
 pub struct SecondNames<'a> {
@@ -170,7 +170,7 @@ impl Folder {
             if !needs_none(name, &second) || fs::remove_file(&second).is_err() {
                 kept.push(KeptText {
                     name: readable(name),
-                    lies_at: second.display().to_string(),
+                    held_by: second.display().to_string(),
                 });
             }
         }

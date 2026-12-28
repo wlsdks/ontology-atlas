@@ -46,7 +46,8 @@ fn what_git_takes_away_in_a_merge_that_fails_is_back_after_the_pull() {
     for autostash in [false, true] {
         let pair = beside_a_closed_folder("--assume-unchanged", true);
         if autostash {
-            pair.scratch.git(&["config", "merge.autostash", "true"]);
+            pair.scratch
+                .git(&["config", "branch.main.mergeOptions", "--autostash"]);
         } else {
             // A file in the place of a committed folder, and a folder in the place of a file.
             pair.ignore("conf\nkeep/\n");

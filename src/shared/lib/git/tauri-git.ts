@@ -212,10 +212,10 @@ export type GitPullResult =
       /** Files the pull changed in the whole repository; null when that could not be counted. */
       changedFiles: number | null;
       /**
-       * Texts of the person's that are not at their place `name` but in `liesAt`, a file in Git's folder.
+       * Texts of the person's that are not at their place `name` but in `heldBy`, a file in Git's folder.
        * Every pull names them until somebody takes them away.
        */
-      kept?: { name: string; liesAt: string }[];
+      kept?: { name: string; heldBy: string }[];
     }
   | {
       /**
