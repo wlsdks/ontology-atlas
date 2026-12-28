@@ -170,8 +170,8 @@ test('a document opened from Changes reads as the example and keeps no edit, tab
   const before = await openExampleAfterReading(page);
 
   await navigateInApp(page, '/en/changes/?guides=off');
-  await expect(page.getByTestId('review-asked')).toContainText('Account Closure');
-  await page.getByTestId('review-question').getByRole('link', { name: 'Decide Account Closure in its document' }).click();
+  await expect(page.getByTestId('review-asked')).toContainText('Refund Processing');
+  await page.getByTestId('review-question').getByRole('link', { name: 'Open the document of Refund Processing' }).click();
   await expect(page.getByTestId('docs-example-label')).toHaveText('Example · read only');
   await expect(page.getByTestId('docs-example-label')).toHaveAttribute('title', /The example is read only\./);
   await expect(page.getByTestId('docs-example-open-mine')).toHaveText('Open my folder');
