@@ -9,7 +9,10 @@
   repository share. They are listed under the full profile only, 26 tools
   (13 read, 13 write), and hidden and refused under `OATLAS_READ_ONLY`.
 - A ticket stands for its branch and follows a new one made in its folder. A line
-  that another agent adds carries that agent's name.
+  that another agent adds carries that agent's name. A line that stands there
+  already is not added again.
+- `start_ticket` with `take` alone reads the ticket a person wrote and writes
+  nothing.
 - They ask nobody, also under `OATLAS_WRITE_CONSENT`: they change no file of the
   project, the vault, the index or a branch.
 - New error codes, of these two tools alone: `no_repository`,

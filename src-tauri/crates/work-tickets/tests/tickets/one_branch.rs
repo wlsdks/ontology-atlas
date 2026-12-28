@@ -144,28 +144,35 @@ fn a_report_in_hangul_fits_in_a_ticket_that_takes_nothing_new() {
         .collect();
     new.taker = Some(taker(&store, &shop.till()));
     store.begin(&new).expect("written");
-    let line = "가".repeat(300);
-    let found = Addition::Found(vec![line.clone()]);
-    let refused = loop {
-        match store.add(number(1), std::slice::from_ref(&found)) {
-            Ok(_) => {}
-            Err(refused) => break refused,
-        }
+    // Each its own, for a line that stands there already is not added again.
+    let lines = |of: &str| -> Vec<String> {
+        (0..20)
+            .map(|at| format!("{of}{at:02}{}", "가".repeat(297)))
+            .collect()
     };
-    assert!(matches!(refused, NotWritten::Full));
+    let refused = (0..100).find_map(|at| {
+        let found = Addition::Found(vec![format!("{at:02}{}", "가".repeat(298))]);
+        store.add(number(1), &[found]).err()
+    });
+    assert!(matches!(refused, Some(NotWritten::Full)), "{refused:?}");
     let found = ticket(&store, 1).found.len();
     assert!(found < 100, "its bytes ran out, and not its lines: {found}");
     let how = "나".repeat(120);
+    let lefts = |of: &str| {
+        let label = "다".repeat(40);
+        lines(of).iter().map(|line| left(line, &label)).collect()
+    };
     let close = Close {
         done_when: vec![checked(Met::Met, Some(&how)); MOST_POINTS],
-        did: vec![line.clone(); 20],
-        decided: vec![line.clone(); 20],
-        left_out: vec![left(&line, &"다".repeat(40)); 20],
-        not_checked: vec![left(&line, &"다".repeat(40)); 20],
+        did: lines("a"),
+        decided: lines("b"),
+        left_out: lefts("c"),
+        not_checked: lefts("d"),
     };
     let closed = store.add(number(1), &[Addition::Close(close)]);
     let closed = closed.expect("it is closed");
-    assert_eq!(closed.did[19].text, line);
+    assert_eq!(closed.did.len(), 20);
+    assert_eq!(closed.did[19].text.chars().count(), 300);
     assert_eq!(closed.left().count(), 40);
     assert!(shop.text(1).len() > 64 * 1024);
 }

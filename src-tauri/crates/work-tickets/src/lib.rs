@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 mod additions;
+mod agent_name;
 mod form;
 mod git_now;
 mod kept_text;
