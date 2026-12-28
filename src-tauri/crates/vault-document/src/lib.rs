@@ -18,6 +18,7 @@
 )]
 mod answer_stamp;
 mod backlinks;
+mod bare_address;
 mod body_delivery;
 mod body_findings;
 mod body_links;
@@ -64,6 +65,7 @@ mod walk_notice;
 pub use backlinks::{
     AmbiguousReferences, Backlink, BacklinkError, ReferrerTable, names_a_document,
 };
+pub use bare_address::bare_address_end;
 pub use body_delivery::{
     BodyDelivery, BodyInfo, BodyMode, EXCERPT_MAX_CHARS, FULL_BODY_MAX_CHARS,
     FULL_BODY_MAX_DOCUMENTS, SUMMARY_MAX_CHARS, describe_body_delivery, summary_excerpt,

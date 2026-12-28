@@ -12,6 +12,7 @@ import { heldVaultThroughRust, type HeldVaultThroughRust } from '@/tests/helpers
 import { askTextCommand, TEXT_COMMANDS } from '@/tests/helpers/text-commands';
 
 import type { ForYouKeptRow } from './for-you-row';
+import { keptAnswers } from './kept-answers-store';
 import { landedPassage, useKeptAnswers } from './use-kept-answers';
 
 const api = vi.hoisted(() => ({ invoke: vi.fn(), show: vi.fn(), dismiss: vi.fn(), read: vi.fn() }));
@@ -24,7 +25,7 @@ const PATH = `${SLUG}.md`;
 const ASKS = 'Who approves a refund?';
 const NOTE = `\uFEFF---\nkind: capability\nreview_state: human_decides\ntitle: "Refund"\n---\n\nPays back.\n\n## Uncertainty\n\n- ${ASKS}\n`;
 const row: ForYouKeptRow = { kind: 'kept', slug: SLUG, note: null, questions: [{ line: 11, statement: ASKS }], name: 'Refund', domain: null, document: null };
-const passage = (text: string) => ({ line: 9, text, stamp: "(a person's answer, 2026-12-28)", under: null });
+const passage = (text: string) => ({ line: 9, text, marks: [], stamp: "(a person's answer, 2026-12-28)", under: null });
 
 describe('an answer to a document kept for the person', () => {
   let folder: HeldVaultThroughRust;
@@ -44,12 +45,14 @@ describe('an answer to a document kept for the person', () => {
     const saveDoc = async (_slug: string, text: string, { expectedText }: { expectedText: string }) => {
       if (withoutByteOrderMark(disk) !== withoutByteOrderMark(expectedText)) throw new VaultConflictError(SLUG, 1, 2);
       disk = text;
+      await folder.save({ [PATH]: text });
       return withoutByteOrderMark(disk);
     };
     vault = { ...folder.vault(), saveDoc: saveDoc as never };
   });
 
-  const open = () => renderHook(() => useKeptAnswers('/v'), {
+  const open = (rootPath = '/v') => renderHook((root: string) => useKeptAnswers(root), {
+    initialProps: rootPath,
     wrapper: ({ children }: { children: ReactNode }) => <FixedLocalVault vault={vault}><IntlProvider locale="en" messages={en}>{children}</IntlProvider></FixedLocalVault>,
   });
   const press = async (hook: ReturnType<typeof open>, act_: 'onWrite' | 'onUndo') => {
@@ -120,25 +123,51 @@ describe('an answer to a document kept for the person', () => {
 
     await folder.save({ [PATH]: NOTE.replace('human_decides', 'confirmed') });
     Object.assign(vault, { ...folder.vault() });
-    hook.rerender();
+    hook.rerender('/v');
     await press(hook, 'onWrite');
     expect(hook.result.current.refusedOf(row)).toBe('changed');
     expect(disk).toBe(NOTE);
   });
 
-  it('lets a written answer go once the document is no longer kept', async () => {
-    const hook = open();
-    act(() => hook.result.current.onDraft(row, 'The lead.'));
-    await press(hook, 'onWrite');
-    expect(hook.result.current.landedOf(row)).not.toBeNull();
-    await folder.save({ [PATH]: disk.replace('review_state: human_decides\n', '') });
-    Object.assign(vault, { ...folder.vault() });
-    hook.rerender();
-    await vi.waitFor(() => expect(hook.result.current.landedOf(row)).toBeNull());
-    await folder.save({ [PATH]: disk });
-    Object.assign(vault, { ...folder.vault() });
-    hook.rerender();
-    expect(hook.result.current.landedOf(row), 'a later decision is asked afresh').toBeNull();
+  describe('after an answer landed', () => {
+    const landed = async () => {
+      const hook = open();
+      act(() => hook.result.current.onDraft(row, 'The lead.'));
+      await press(hook, 'onWrite');
+      const show = async (text: string) => {
+        await folder.save({ [PATH]: text });
+        Object.assign(vault, { ...folder.vault() });
+        hook.rerender('/v');
+        await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 30); }); });
+      };
+      await show(disk);
+      expect(hook.result.current.landedOf(row)).not.toBeNull();
+      return { hook, show, written: disk, decided: disk.replace('review_state: human_decides\n', '') };
+    };
+
+    it('undoing Mark as decided brings the answer back with its Undo', async () => {
+      const { hook, show, written, decided } = await landed();
+      await show(decided);
+      await show(written);
+      expect(hook.result.current.landedOf(row)?.typed).toBe('The lead.');
+      await press(hook, 'onUndo');
+      expect(disk).toBe(NOTE);
+    });
+
+    it('lets it go once the document waits with another text', async () => {
+      const { hook, show, written, decided } = await landed();
+      await show(decided);
+      await show(`${written}\nMore.\n`);
+      await vi.waitFor(() => expect(hook.result.current.landedOf(row)).toBeNull());
+    });
+
+    it('keeps it while another folder is open', async () => {
+      const { hook } = await landed();
+      hook.rerender('/other');
+      expect(hook.result.current.landedOf(row)).toBeNull();
+      hook.rerender('/v');
+      expect(hook.result.current.landedOf(row)?.typed).toBe('The lead.');
+    });
   });
 
   describe('while a save takes its time', () => {
@@ -153,6 +182,7 @@ describe('an answer to a document kept for the person', () => {
       vault = { ...both.vault(), saveDoc: (async (slug: string, text: string) => {
         await new Promise<void>((resolve) => { saves[slug] = resolve; });
         files[slug] = text;
+        await both.save({ [`${slug}.md`]: text });
         return withoutByteOrderMark(text);
       }) as never };
     });
@@ -198,4 +228,14 @@ it('finds the passage a save brought, beside an equal one of the same day', () =
   expect(landedPassage({ questions: [{ line: 1, statement: 'Q?' }], passages: [] }, { questions: [{ line: 1, statement: 'Q?' }], passages: [same] }, 'Q?')).toBeNull();
   const twice = [1, 2].map((line) => ({ line, statement: 'Q?' }));
   expect(landedPassage({ questions: twice, passages: [] }, { questions: twice.slice(1), passages: [same] }, 'Q?'), 'one of two copies answered').toEqual(same);
+});
+
+it('holds the texts of a bounded number of answers over all folders, the newest ones', () => {
+  clearArrivalMemory();
+  const answer = { before: '', after: '', typed: '', question: null, passage: null };
+  for (let at = 0; at < 25; at += 1) keptAnswers.land(at % 2 ? '/a' : '/b', `n${at}`, answer);
+  const slugs = ['/a', '/b'].flatMap((folder) => Object.keys(keptAnswers.read(folder).landed));
+  expect(slugs).toHaveLength(20);
+  expect(slugs).not.toContain('n4');
+  expect(slugs).toContain('n5');
 });

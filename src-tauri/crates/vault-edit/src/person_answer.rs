@@ -2,7 +2,7 @@
 //! `document_answers` reads, and the question they answer ticked off. Every other byte stays.
 
 use answer_format::whitespace::trim;
-use vault_document::{Document, lead_paragraph, question_lines, recorded_titles};
+use vault_document::{Document, bare_address_end, lead_paragraph, question_lines, recorded_titles};
 
 /// `raw` with `answer`, given on `date` (`YYYY-MM-DD`), beneath `question`, which becomes a done
 /// item and is asked no more; without one, as a paragraph under the document's first. `None` when
@@ -78,6 +78,10 @@ fn as_typed(answer: &str) -> Vec<String> {
         .map(|(at, line)| {
             let mut words = as_words(line);
             if at < last {
+                // Against an address the backslash would be a letter of it.
+                if ends_in_address(line) {
+                    words.push(' ');
+                }
                 words.push('\\');
             }
             words
@@ -85,24 +89,41 @@ fn as_typed(answer: &str) -> Vec<String> {
         .collect()
 }
 
-/// One typed line with a backslash before each character Markdown would read as a mark.
+fn ends_in_address(line: &str) -> bool {
+    let last_word = line.rfind(char::is_whitespace).unwrap_or(0);
+    line.char_indices()
+        .skip_while(|(at, _)| *at < last_word)
+        .any(|(at, _)| bare_address_end(line, at) == Some(line.len()))
+}
+
+/// One typed line with a backslash before each character Markdown would read as a mark. A bare web
+/// address stays as typed: Markdown takes it whole, and a backslash with it.
 fn as_words(line: &str) -> String {
-    let characters: Vec<char> = line.chars().collect();
     let mut words = String::with_capacity(line.len() + 8);
     let opening = opening_mark(line);
-    for (at, &character) in characters.iter().enumerate() {
-        let before = at.checked_sub(1).and_then(|at| characters.get(at)).copied();
-        let after = characters.get(at + 1).copied();
+    let mut address_to = 0;
+    for (at, character) in line.char_indices() {
+        if at >= address_to && matches!(character, 'h' | 'H' | 'w' | 'W') {
+            address_to = bare_address_end(line, at).unwrap_or(at);
+        }
+        // A tag typed right behind an address cannot be told from it by a backslash either.
+        if at < address_to || (at == address_to && at > 0 && character == '<') {
+            words.push(character);
+            continue;
+        }
+        let before = line.get(..at).and_then(|text| text.chars().next_back());
+        let after = line
+            .get(at + character.len_utf8()..)
+            .and_then(|text| text.chars().next());
         let is_mark = Some(at) == opening
             || match character {
-                '*' | '`' | '[' => true,
+                '*' | '`' | '[' | '~' => true,
                 '\\' => after.is_none_or(|next| next.is_ascii_punctuation()),
                 // Inside a word (`due_date`) it is a letter.
                 '_' => {
                     !(before.is_some_and(char::is_alphanumeric)
                         && after.is_some_and(char::is_alphanumeric))
                 }
-                '~' => before == Some('~') || after == Some('~'),
                 '&' => after.is_some_and(|next| next == '#' || next.is_ascii_alphabetic()),
                 '<' => after.is_some_and(|next| next.is_ascii_alphabetic()),
                 // `<!--` and `</div>` are broken after the bracket, so a reader that only looks for
@@ -170,7 +191,8 @@ fn ticked(line: &str) -> Option<(String, String)> {
 #[cfg(test)]
 mod tests {
     use super::{as_typed, with_person_answer};
-    use vault_document::document_answers_in;
+    use proptest::prelude::*;
+    use vault_document::{AnswerPassage, document_answers_in};
 
     const HEAD: &str = "---\nkind: capability\ntitle: Refund\nreview_state: human_decides\n---\n";
 
@@ -243,6 +265,7 @@ mod tests {
             ("> x", "\\> x"),
             ("```", "\\`\\`\\`"),
             ("~~~", "\\~\\~\\~"),
+            ("3~5일, 4~6일", "3\\~5일, 4\\~6일"),
             ("| a |", "\\| a |"),
             ("--- | ---", "\\--- | ---"),
             ("[a]: b", "\\[a]: b"),
@@ -254,10 +277,17 @@ mod tests {
             ),
             // What reads as typed already is left alone.
             ("1.5 to 2, a-b, due_date", "1.5 to 2, a-b, due_date"),
-            ("3 < 5 & 6 > 2 ~ 1", "3 < 5 & 6 > 2 ~ 1"),
+            ("3 < 5 & 6 > 2", "3 < 5 & 6 > 2"),
             ("-5 or +5 (max)", "-5 or +5 (max)"),
             ("C:\\new", "C:\\new"),
             ("다섯 해. 100%!", "다섯 해. 100%!"),
+            ("a_b.c@x-y.com", "a_b.c@x-y.com"),
+            ("https://a.com/s?q=1&b=2", "https://a.com/s?q=1&b=2"),
+            (
+                "*a* https://a.com/_next/*~x* www.a.com/_b_ *c*",
+                "\\*a\\* https://a.com/_next/*~x* www.a.com/_b_ \\*c\\*",
+            ),
+            ("https://a.com<b> _c", "https://a.com<b> \\_c"),
         ] {
             assert_eq!(as_typed(typed), vec![written.to_string()], "{typed}");
         }
@@ -268,6 +298,10 @@ mod tests {
         for (typed, read) in [
             ("1. one\n2. two\n3. three", "1. one 2. two 3. three"),
             ("- a\r\n- b", "- a - b"),
+            (
+                "see https://a.com/_x\nhttps://b.com/y\\\nz",
+                "see https://a.com/_x https://b.com/y\\ z",
+            ),
             (
                 "First para.\n\nSecond\\\npara.",
                 "First para. Second\\ para.",
@@ -281,7 +315,8 @@ mod tests {
                 let body = "# R\n\nLead.\n\n## Uncertainty\n\n- Who?\n- Why?\n";
                 let after = answered(body, question, typed).expect("asked");
                 let answers = document_answers_in(&format!("{HEAD}{after}")).expect("a concept");
-                let texts: Vec<&str> = answers.passages.iter().map(|it| it.text.as_str()).collect();
+                let texts: Vec<String> =
+                    answers.passages.iter().map(AnswerPassage::words).collect();
                 assert_eq!(texts, vec![read], "{after}");
                 assert_eq!(
                     answers.questions.len(),
@@ -289,6 +324,28 @@ mod tests {
                     "{after}"
                 );
             }
+        }
+    }
+
+    proptest! {
+        /// Whatever is typed is read back as the words typed, each space or line break as one space.
+        #[test]
+        fn any_answer_reads_back_as_typed(
+            pieces in proptest::collection::vec(
+                prop::sample::select(vec![
+                    "a", "가", " ", "\n", "\\", "`", "``", "*", "_", "~", "&", "&lt;", "<", "<!--", ">", "[", "]",
+                    "(", ")", "#", "-", "1.", "|", ".", "https://a.com/_x", "www.b.com", "C:\\.git", "me@x.com",
+                ]),
+                1..24,
+            ),
+        ) {
+            let typed = format!("x{}x", pieces.concat());
+            let words = typed.split_whitespace().collect::<Vec<_>>().join(" ");
+            let after = answered("# R\n\nLead.\n", None, &typed).expect("written");
+            let answers = document_answers_in(&format!("{HEAD}{after}")).expect("a concept");
+            prop_assert_eq!(answers.passages.len(), 1);
+            let read = answers.passages[0].words();
+            prop_assert_eq!(read.split_whitespace().collect::<Vec<_>>().join(" "), words, "{}", after);
         }
     }
 

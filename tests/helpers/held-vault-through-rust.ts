@@ -27,7 +27,7 @@ export async function heldVaultThroughRust(files: Readonly<Record<string, string
     {
       name: 'vault',
       start: (onMessage: (message: FolderMessage) => void) => bridge.invoke('open_vault_start', { messages: { onmessage: onMessage } }) as Promise<OpenVaultIdentity>,
-      fileAt: (path) => ({ getFile: async () => new File([carried.get(path)!.bytes as BlobPart], path) }) as unknown as FileSystemFileHandle,
+      fileAt: (path) => ({ getFile: async () => new File([carried.get(path)!.bytes as BlobPart], path, { lastModified: carried.get(path)!.mtimeMs }) }) as unknown as FileSystemFileHandle,
     },
     {
       progress: () => undefined,

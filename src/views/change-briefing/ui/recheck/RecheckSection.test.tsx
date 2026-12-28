@@ -561,7 +561,7 @@ describe('Review', () => {
       again();
       return screen.getByTestId('review-fix-turn');
     };
-    const passage = { line: 9, text: 'It reserves, then charges.', stamp: "(a person's answer, 2026-12-28)", under: null };
+    const passage = { line: 9, text: 'It reserves, then charges.', marks: [], stamp: "(a person's answer, 2026-12-28)", under: null };
 
     it('says written only when the document holds the passage, and Undo is one press', () => {
       const turn = turnIn(openFix());

@@ -80,7 +80,7 @@ const keeperListeners = new Set<() => void>();
 const released: string[] = [];
 
 const question = (statement: string) => ({ line: 1, statement });
-const passage = (text: string, under: string | null = null) => ({ line: 9, text, stamp: "(a person's answer, 2026-12-22)", under });
+const passage = (text: string, under: string | null = null) => ({ line: 9, text, marks: [] as number[], stamp: "(a person's answer, 2026-12-22)", under });
 
 const read = vi.fn(async (_root: string, slug: string) => disk.get(slug) ?? null);
 const buildRequest: QuestionAnswer['buildRequest'] = (input) => `Record: ${input.answer} for ${input.question}`;

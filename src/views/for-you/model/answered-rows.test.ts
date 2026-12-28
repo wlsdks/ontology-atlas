@@ -133,11 +133,14 @@ describe('answered questions', () => {
     expect(answerStageOf(turn({ outcome: null }))).toBe('unread');
   });
 
+  const passageOf = (text: string, marks: number[] = []) => ({ line: 1, text, marks, stamp: '', under: null });
   it('shows only what the turn added to a paragraph that already stood there', () => {
-    expect(addedWords('What it is. Yes, shared.', document('What it is.'), 'Shared?')).toBe('Yes, shared.');
-    expect(addedWords('Yes, shared.', document('What it is.'), 'Shared?')).toBe('Yes, shared.');
-    expect(addedWords('What it is.', document('What it is.'), 'Shared?')).toBe('What it is.');
-    expect(addedWords('Yes, shared.', null, 'Shared?')).toBe('Yes, shared.');
-    expect(addedWords('Shared? Yes, shared.', document('What it is.'), 'Shared?')).toBe('Yes, shared.');
+    expect(addedWords(passageOf('What it is. Yes, shared.'), document('What it is.'), 'Shared?')).toBe('Yes, shared.');
+    expect(addedWords(passageOf('Yes, shared.'), document('What it is.'), 'Shared?')).toBe('Yes, shared.');
+    expect(addedWords(passageOf('What it is.'), document('What it is.'), 'Shared?')).toBe('What it is.');
+    expect(addedWords(passageOf('Yes, shared.'), null, 'Shared?')).toBe('Yes, shared.');
+    expect(addedWords(passageOf('Shared? Yes, shared.'), document('What it is.'), 'Shared?')).toBe('Yes, shared.');
+    // What stood before is told by the document's own text, and what is left is shown without its backslashes.
+    expect(addedWords(passageOf('Is a\\_b shared? \\*Yes\\*.', [4, 16, 21]), null, 'Is a\\_b shared?')).toBe('*Yes*.');
   });
 });

@@ -333,8 +333,8 @@ describe('For you', () => {
     fireEvent.keyDown(field, { key: 'Enter', metaKey: true, ctrlKey: true });
     fireEvent.click(within(stage()).getByTestId('for-you-record'));
     expect(kept.onWrite).toHaveBeenCalledWith(expect.objectContaining({ slug: 'capabilities/billing' }));
-    const landed = (passage: { line: number; text: string; stamp: string; under: null } | null) => keptAnswers({ landedOf: () => ({ before: 'a', after: 'b', typed: 'The lead.', question: 'Who owns refunds?', passage }), onUndo: kept.onUndo, onDecided: kept.onDecided });
-    update(reads, answersOf({ kept: landed({ line: 9, text: 'The lead.', stamp: "(a person's answer, 2026-12-28)", under: null }) }));
+    const landed = (passage: { line: number; text: string; marks: number[]; stamp: string; under: null } | null) => keptAnswers({ landedOf: () => ({ before: 'a', after: 'b', typed: 'The lead.', question: 'Who owns refunds?', passage }), onUndo: kept.onUndo, onDecided: kept.onDecided });
+    update(reads, answersOf({ kept: landed({ line: 9, text: 'The lead.', marks: [], stamp: "(a person's answer, 2026-12-28)", under: null }) }));
     expect(within(stage()).getByTestId('for-you-landed')).toHaveTextContent(enMessages.forYou.turn.written);
     fireEvent.click(within(stage()).getByTestId('for-you-undo'));
     fireEvent.click(within(stage()).getByTestId('for-you-decided'));
@@ -1095,7 +1095,7 @@ describe('Answering a question', () => {
   });
 
   it('sets the written passage over the words as typed, and goes on only when asked', () => {
-    const passage = { line: 5, text: 'One cache serves every reader.', stamp: "(a person's answer, 1970-01-31)", under: null };
+    const passage = { line: 5, text: 'One cache serves every reader.', marks: [], stamp: "(a person's answer, 1970-01-31)", under: null };
     const written = { ...asked, asSent: asked, left: true, document: { ...cacheDocument, definition: `${cacheDocument.definition} ${passage.text} ${passage.stamp}` } };
     const onUndo = vi.fn();
     const answers = withTurn({ outcome: 'written', passage: { ...passage, text: `${cacheDocument.definition} ${passage.text}` }, undo: 'ready' }, { onUndo });
@@ -1128,7 +1128,7 @@ describe('Answering a question', () => {
   });
 
   it('names the list a line went into beside the result, in the words over that list, and nothing where it is unknown', () => {
-    const passage = { line: 12, text: 'A judge of its own.', stamp: "(a person's answer, 1970-01-31)", under: null };
+    const passage = { line: 12, text: 'A judge of its own.', marks: [], stamp: "(a person's answer, 1970-01-31)", under: null };
     const { document: heading, turn: says } = enMessages.forYou;
     const holding = (next: Partial<RowDocument>) => ({ ...asked, asSent: asked, left: true, document: { ...cacheDocument, ...next } });
     const line = `${passage.text} ${passage.stamp}`;
@@ -1275,7 +1275,7 @@ describe('Answering a question', () => {
   });
 
   it('keeps a contradicted question waiting, its answer under it and the agent quoted', () => {
-    const passage = { line: 4, text: 'One cache.', stamp: "(a person's answer, 1970-01-31)", under: asked.statement };
+    const passage = { line: 4, text: 'One cache.', marks: [], stamp: "(a person's answer, 1970-01-31)", under: asked.statement };
     renderView(reads(asked), { answers: withTurn({ outcome: 'keptOpen', passage, said: 'The code holds two caches.', undo: 'ready' }) });
     expect(screen.getByTestId('for-you-head')).toHaveTextContent('1 question waiting');
     expect(within(row()).getByTestId('for-you-mark')).toHaveTextContent(enMessages.forYou.mark.keptOpen);

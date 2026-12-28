@@ -21,7 +21,7 @@ export interface LandedAnswer {
  */
 export type KeptRefusal = 'gone' | 'changed' | 'failed' | 'undoChanged' | 'undoFailed';
 
-/** One folder's answers, by document. */
+/** One folder's answers, by document. A folder is told by its path, so leaving it and coming back keeps them. */
 export interface KeptState {
   landed: Readonly<Record<string, LandedAnswer>>;
   /** The documents being written: one press at a time for each. */
@@ -31,18 +31,45 @@ export interface KeptState {
 
 const NOTHING: KeptState = { landed: {}, busy: new Set(), refused: {} };
 const listeners = new Set<() => void>();
-const memoryOf = (folder: string) => `for-you:kept-answers:${folder}`;
+const MEMORY = 'for-you:kept-answers';
+/** An answer holds its file twice over, so no more than these keep their Undo, the oldest let go first. */
+const LANDED_MAX = 20;
+
+interface Kept {
+  folders: Readonly<Record<string, KeptState>>;
+  /** Every landed answer, the oldest first. */
+  order: readonly { folder: string; slug: string }[];
+}
+const EMPTY: Kept = { folders: {}, order: [] };
+const held = () => readArrivalMemory<Kept>(MEMORY) ?? EMPTY;
+
+export const without = <Value,>(from: Readonly<Record<string, Value>>, slug: string) => Object.fromEntries(Object.entries(from).filter(([key]) => key !== slug)) as Record<string, Value>;
+
+function hold(next: Kept): void {
+  writeArrivalMemory(MEMORY, next);
+  for (const listener of [...listeners]) listener();
+}
 
 /**
  * Held outside any screen, and changed from its newest value alone: a save outlives the screen that
  * began it, and two of them run side by side.
  */
 export const keptAnswers = {
-  read: (folder: string): KeptState => readArrivalMemory<KeptState>(memoryOf(folder)) ?? NOTHING,
+  read: (folder: string): KeptState => held().folders[folder] ?? NOTHING,
   change(folder: string, next: (now: KeptState) => Partial<KeptState>): void {
     const now = keptAnswers.read(folder);
-    writeArrivalMemory(memoryOf(folder), { ...now, ...next(now) });
-    for (const listener of [...listeners]) listener();
+    hold({ ...held(), folders: { ...held().folders, [folder]: { ...now, ...next(now) } } });
+  },
+  /** Holds `answer` as the newest one of all folders. */
+  land(folder: string, slug: string, answer: LandedAnswer): void {
+    const now = keptAnswers.read(folder);
+    const folders = { ...held().folders, [folder]: { ...now, landed: { ...now.landed, [slug]: answer } } };
+    const order = [...held().order.filter((each) => (each.folder !== folder || each.slug !== slug) && folders[each.folder]?.landed[each.slug]), { folder, slug }];
+    for (const old of order.splice(0, order.length - LANDED_MAX)) {
+      const state = folders[old.folder]!;
+      folders[old.folder] = { ...state, landed: without(state.landed, old.slug) };
+    }
+    hold({ folders, order });
   },
 };
 

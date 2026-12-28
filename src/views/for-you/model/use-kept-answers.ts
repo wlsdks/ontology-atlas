@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react';
 
-import { useLocalVaultActions, useLocalVaultState, useReviewMark, useVaultSessionIdentityScope, VaultConflictError } from '@/entities/vault-session';
+import { useLocalVaultActions, useLocalVaultState, useReviewMark, VaultConflictError } from '@/entities/vault-session';
 import { ownDraftKey, useAnswerDrafts, type AnswerPassage, type DocumentAnswers } from '@/features/question-answer';
 import { call } from '@/shared/lib/atlas-client/call';
 import { CodedFailure } from '@/shared/lib/failures/failure-code';
@@ -10,7 +10,7 @@ import { readDocumentAnswers } from '@/shared/lib/vault-folder/native-vault/taur
 import { withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
 
 import type { ForYouKeptRow } from './for-you-row';
-import { keptAnswers, useKeptState, type KeptRefusal, type LandedAnswer } from './kept-answers-store';
+import { keptAnswers, useKeptState, without, type KeptRefusal, type LandedAnswer } from './kept-answers-store';
 
 export interface KeptAnswers {
   draftOf: (row: ForYouKeptRow) => string;
@@ -43,38 +43,44 @@ export function landedPassage(before: DocumentAnswers, after: DocumentAnswers, q
   return fresh[0] ?? null;
 }
 
-const without = <Value,>(held: Readonly<Record<string, Value>>, slug: string) => Object.fromEntries(Object.entries(held).filter(([key]) => key !== slug)) as Record<string, Value>;
-
 /**
  * A person's answer in a document kept for them. No agent may write there (`write_gates`), so Atlas
  * puts the words in as typed, with the dated mark every answer carries, and nothing leaves the Mac.
  * The document is read again before it is called written, and stays kept until the person marks it decided.
  */
 export function useKeptAnswers(rootPath: string | null): KeptAnswers {
-  const identity = useVaultSessionIdentityScope();
   const { fileHandles, manifest } = useLocalVaultState('fileHandles', 'manifest');
   const { saveDoc } = useLocalVaultActions();
   const reviews = useReviewMark();
   const [drafts, changeDrafts] = useAnswerDrafts();
-  const folder = identity ?? '';
+  const folder = rootPath ?? '';
   const { landed, busy, refused } = useKeptState(folder);
   const isReserved = useCallback((slug: string) => manifest?.docs.find((doc) => doc.slug === slug)?.frontmatter.review_state === 'human_decides', [manifest]);
 
-  // The answer was to a decision still open: once the document is no longer kept, no later one shows it.
-  useEffect(() => {
-    if (!manifest) return;
-    const over = Object.keys(landed).filter((slug) => !busy.has(slug) && !isReserved(slug));
-    if (over.length > 0) keptAnswers.change(folder, (now) => ({ landed: over.reduce(without, now.landed) }));
-  }, [busy, folder, isReserved, landed, manifest]);
-
   const keyOf = (row: ForYouKeptRow) => ownDraftKey('kept', rootPath, row.slug, keptQuestionOf(row));
-  const textOf = useCallback(async (slug: string) => {
+  const readOf = useCallback(async (slug: string) => {
     const file = await fileHandles.get(slug)?.getFile();
     if (!file) throw new Error(`no file handle for "${slug}"`);
     const seen = await versionOf(file);
     if (!('text' in seen)) throw new CodedFailure('not-utf8', `${slug}.md`);
-    return seen.text;
+    return { text: seen.text, mtime: file.lastModified };
   }, [fileHandles]);
+
+  // A document that waits again with another text holds another decision. While it does not wait its
+  // answer stays: Undo of the mark that decided it puts the written text back, and the answer with it.
+  useEffect(() => {
+    let isOver = false;
+    for (const [slug, { after }] of Object.entries(landed)) {
+      if (busy.has(slug) || !isReserved(slug)) continue;
+      const listed = manifest?.docs.find((doc) => doc.slug === slug)?.mtime;
+      void readOf(slug).then(({ text, mtime }) => {
+        // A file newer than the list is judged once the list has it.
+        if (isOver || mtime !== listed || withoutByteOrderMark(text) === withoutByteOrderMark(after)) return;
+        keptAnswers.change(folder, (now) => (now.landed[slug]?.after === after ? { landed: without(now.landed, slug) } : {}));
+      }).catch((error: unknown) => console.error('[kept-answer] read failed', error));
+    }
+    return () => { isOver = true; };
+  }, [busy, folder, isReserved, landed, manifest, readOf]);
 
   const pressing = async (slug: string, work: () => Promise<KeptRefusal | null>, isUndo = false) => {
     if (keptAnswers.read(folder).busy.has(slug)) return;
@@ -100,7 +106,7 @@ export function useKeptAnswers(rootPath: string | null): KeptAnswers {
     const shown = manifest?.docs.find((doc) => doc.slug === slug);
     if (!shown || !isReserved(slug)) return 'changed';
     const asked = await readDocumentAnswers(rootPath, slug);
-    const before = await textOf(slug);
+    const { text: before } = await readOf(slug);
     const text = withoutByteOrderMark(before);
     if (asked === null) return 'gone';
     const edited = await call('vault_answered_text', { text, question, answer: typed, date: todayStamp() });
@@ -110,7 +116,7 @@ export function useKeptAnswers(rootPath: string | null): KeptAnswers {
     // eslint-disable-next-line no-restricted-syntax -- an unread document has no passage, which the card says in words
     const now = await readDocumentAnswers(rootPath, slug).catch(() => null);
     const passage = now === null ? null : landedPassage(asked, now, question);
-    keptAnswers.change(folder, (now) => ({ landed: { ...now.landed, [slug]: { before, after, typed, question, passage } } }));
+    keptAnswers.land(folder, slug, { before, after, typed, question, passage });
     if (passage !== null) changeDrafts((held) => ({ ...held, [key]: held[key] === typed ? '' : (held[key] ?? '') }));
     return null;
   };

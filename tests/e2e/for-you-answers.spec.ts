@@ -796,6 +796,13 @@ test('a document kept for the person takes their words as typed, asks no agent, 
   await stageOf(page).getByTestId('for-you-decided').click();
   await expect(keptRow(page)).toHaveCount(0);
   expect(documents.texts.get(RESERVED.slug)).not.toContain('human_decides');
+
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await keptRow(page).click();
+  await expect(stageOf(page).getByTestId('for-you-typed'), 'undoing the mark brings the answer back').toHaveText(RESERVED.typed);
+  await stageOf(page).getByTestId('for-you-undo').click();
+  await expect(field(page)).toHaveValue(RESERVED.typed);
+  expect(documents.texts.get(RESERVED.slug), 'and its own Undo with it').toBe(RESERVED.text);
 });
 
 test('two kept documents answered while the first is still being saved, and the page left meanwhile, both keep their answer', async ({ page }) => {
