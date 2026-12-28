@@ -68,6 +68,7 @@ export function ComputerPanel({ monitor, readsLine, onTimeline, onChooseFolder, 
         aria-label={t('startWork.computer')}
         tabIndex={-1}
         data-testid="monitor-resources"
+        data-over-sheet=""
         {...transientSurface('anchored')}
         className="topology-ui-scale fixed bottom-[calc(var(--app-status-bar-height,0px)+8px)] right-2 z-[var(--z-dialog)] flex max-h-[calc(100dvh-var(--app-status-bar-height,0px)-64px)] w-[min(57.5rem,calc(100vw-1rem))] flex-col rounded-panel border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] text-[color:var(--color-text-primary)] shadow-[var(--shadow-elevation-3)] outline-hidden"
       >

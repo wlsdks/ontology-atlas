@@ -17,9 +17,9 @@
     --sheet-frame: var(--color-raised);
   }
 
-  /* A menu or a dialog hangs on the body and a toast on the shell, over the sheet: each takes its steps too. */
+  /* A menu or a dialog hangs on the body and a toast or the panel of this computer on the shell, over the sheet: each takes its steps too. */
   [data-page-sheet],
-  html[data-shell="desktop"] :is(body > :not(#root, #boot), .app-toast) {
+  html[data-shell="desktop"] :is(body > :not(#root, #boot), .app-toast, [data-over-sheet]) {
     --color-canvas: var(--sheet-canvas);
     --color-panel: var(--sheet-panel);
     --color-elevated: var(--sheet-elevated);

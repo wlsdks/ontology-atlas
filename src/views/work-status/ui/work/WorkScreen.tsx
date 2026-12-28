@@ -68,7 +68,7 @@ import { agentDoingOf, inHeldOrder, runsElsewhere, seenDoing, waitsForPerson, wo
 /** From the conversation to its terminal and back; with Control alone the letter belongs to the program. */
 const placeKey = () => (isApplePlatform() ? { key: 'j', meta: true, withoutShift: true, withoutControl: true, alt: false } : { key: 'j', meta: true, shift: true, alt: false });
 
-/** From the page's left edge, 64px right of the window's: the list's button over the list's right end, then the name. */
+/** From the page's left edge: the list's button over the list's right end, then the name. */
 const LIST_BUTTON_X = 244;
 const HEAD_X = 291;
 

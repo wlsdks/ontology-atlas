@@ -43,7 +43,7 @@ export function StatusBar({ isComputerOpen, isOnTrees, onComputer, onTrees, onUs
     return () => void style.removeProperty(HEIGHT_VAR);
   }, []);
   return (
-    <section aria-label={t('label')} data-testid="status-bar" className="z-10 flex flex-none items-center justify-between gap-4 border-t border-[color:var(--color-divider)] bg-[color:var(--color-canvas)] px-2 text-label leading-label text-[color:var(--color-text-tertiary)]" style={{ height: HEIGHT_PX }}>
+    <section aria-label={t('label')} data-testid="status-bar" className="z-10 flex flex-none items-center justify-between gap-4 bg-[color:var(--color-canvas)] px-2 text-label leading-label text-[color:var(--color-text-tertiary)]" style={{ height: HEIGHT_PX }}>
       <PlanUsageLine onOpen={onUsage} />
       <span className="ml-auto flex flex-none items-center gap-1">
         {/* First, so that what stands always keeps its place when this comes and goes. */}

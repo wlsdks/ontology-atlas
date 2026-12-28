@@ -53,7 +53,7 @@ terminals on the right, under
   open map is connected to. A session that ended meanwhile leaves Work as it opens by itself.
 - **Fold.** `⌘B` folds the list and `⌥⌘B` the right panel (`Ctrl+Shift+B` and
   `Ctrl+Shift+Alt+B` on Linux), as do their two
-  buttons in the title bar. In a window under 1320 px one of them stands at a
+  buttons in the title bar. In a window under 1316 px one of them stands at a
   time, and with large text neither stands by itself where it would leave the middle too narrow to read. Folded, the title bar still names who waits longest and what ended in a
   terminal. A panel never opens by itself.
 - **Text size.** `⌘+` and `⌘−` (`Ctrl` on Linux) change the terminal that has the keyboard, and `⌘0` puts it back. The title

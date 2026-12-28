@@ -176,7 +176,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
       footer={
         /* Owned by the shell so every screen surfaces an update and a long run. */
         <>
-          <StatusBarSeat pathname={pathname} />
+          {railHidden ? null : <StatusBarSeat pathname={pathname} />}
           <FolderGoneNotice />
           <WaitingDraftNotice />
           <MeaningRunSeat />
