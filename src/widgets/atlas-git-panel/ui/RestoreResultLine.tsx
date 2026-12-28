@@ -57,7 +57,7 @@ export function RestoreResultLine({ vaultPath, said, busy, onPutBack }: {
           "git-fade-in max-w-full min-w-0 text-label leading-label focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]",
           // An error ends with what to fix and a promise with its end, so both wrap; any other notice stays one line.
           isError
-            ? "wrap-anywhere text-pretty text-[color:var(--color-danger-text)]"
+            ? "wrap-anywhere text-pretty text-[color:var(--color-danger-text-strong)]"
             : cn(press ? "wrap-anywhere text-pretty" : "truncate", "text-[color:var(--color-text-tertiary)]"),
         )}
       >

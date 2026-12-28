@@ -34,7 +34,7 @@ afterEach(() => {
 it('spells out a character that would turn a name or a command round, wherever one is shown', () => {
   const hidden = `photo${TURNED}gpj.exe`;
   const { container } = show(
-    { kind: 'person', text: hidden, written: 'elsewhere' },
+    { kind: 'person', text: hidden, added: null, written: 'elsewhere' },
     saidOf(`I ran **${hidden}** and \`${hidden}\``),
     did({ tool: 'Edit', does: 'change', files: [hidden] }),
     ran(`open ${hidden}`),
@@ -47,6 +47,18 @@ it('spells out a character that would turn a name or a command round, wherever o
   expect(container.textContent!.split(SPELLED).length, 'each place shows the character').toBeGreaterThan(10);
   expect(screen.getByTestId('talk-running').textContent).toBe(`open photo${SPELLED}gpj.exe`);
   expect(document.body.innerHTML).not.toContain(TURNED);
+});
+
+it('shows the person their own words, and what Atlas put behind them only when it is opened', () => {
+  const added = 'When the work is over, say what you left out.';
+  show({ kind: 'person', text: `Fix the login.\n\n${added}\n`, added, written: 'at-the-start' }, saidOf('Fixed.'));
+  const said = screen.getByTestId('talk-person');
+  const press = screen.getByRole('button', { name: 'Atlas asked for a report', expanded: false });
+  expect(said.textContent).toBe('Fix the login.Atlas asked for a report');
+  fireEvent.click(press);
+  expect(screen.getByTestId('talk-added-text').textContent).toBe(added);
+  fireEvent.click(press);
+  expect(screen.queryByTestId('talk-added-text')).toBeNull();
 });
 
 const commandOf = (command: string): KeptDetail['given'] => ({ kind: 'command', command, description: null, inBackground: false, limitMs: null, others: [] });

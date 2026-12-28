@@ -24,6 +24,8 @@ import { buildTimeline, type CommitSplit } from "../model/timeline-model";
 import type { RestoreSaid, UnheldQuestion } from "../model/restore-said";
 import type { RestoreDocument } from "../model/use-git-restore";
 import type { WorkbenchSelection } from "../model/use-workbench-selection";
+import { PAGE_GROUND } from "@/shared/ui/page-ground";
+import { GIT_EDGE, GIT_LIST_COLUMN } from "@/shared/ui/tokens/git-frame";
 import { PageListButton } from "@/shared/ui/layout/page-list-button";
 import { describeSnapshotSubject } from "@/shared/lib/git/atlas-git-record";
 import type { UncommittedLines } from "./commit-detail/RestoreDock";
@@ -313,30 +315,17 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         <PageListButton list={list} controls={timelineId} name="commits" count={historyHasMore ? `${history.length}+` : history.length} />,
         props.listSeat,
       ) : null}
-      <div className="flex flex-none flex-col gap-1 border-b border-[color:var(--color-divider)] py-3 empty:hidden">
-        <RestoreResultLine vaultPath={vaultPath} said={props.restoreSaid} busy={writeBusy} onPutBack={props.onPutBack} />
-        {uncompared.length > 0 ? (
-          <p data-testid="atlas-git-uncompared" className="wrap-anywhere text-pretty text-label leading-label text-[color:var(--color-text-tertiary)]">
-            {t("uncomparedNotice", { count: uncompared.length, paths: namedPaths(uncompared) })}
-          </p>
-        ) : null}
-        <MergedWorktreesDoor t={t} vaultPath={vaultPath} />
-      </div>
-
       <div
         ref={columnsRef}
-        className={cn(
-          "grid flex-1 grid-cols-1 min-h-0",
-          "grid-cols-[var(--git-timeline-w)_minmax(0,1fr)] @max-fold/page:grid-cols-1",
-          wide && "grid-cols-[var(--git-timeline-w)_minmax(0,1fr)_var(--git-context-w)]",
-        )}
+        className={cn("flex min-h-0 flex-1 @max-fold/page:flex-col @max-fold/page:pt-(--page-toolbar-height)", GIT_EDGE)}
       >
         <div
           ref={timelineRef}
           id={timelineId}
           onClickCapture={list.onClickCapture}
-          className={cn("flex min-w-0 flex-col min-h-0 border-r border-[color:var(--color-divider)] @max-fold/page:border-r-0", !list.isShown && FOLDED_AWAY)}
+          className={cn(GIT_LIST_COLUMN, "min-h-0 @fold/page:pt-(--page-toolbar-height) @max-fold/page:flex-1", !list.isShown && FOLDED_AWAY)}
         >
+          <MergedWorktreesDoor t={t} vaultPath={vaultPath} />
           <StepListScroller
             scrollKey={`${vaultPath}:git:steps`}
             hasMore={historyHasMore}
@@ -366,116 +355,135 @@ export function GitWorkbench(props: GitWorkbenchProps) {
           </StepListScroller>
         </div>
 
+        {/* What the last act came to stands over the list too, where only one of the two has room. */}
         <div
-          ref={evidence}
-          data-testid="atlas-git-evidence"
-          className={cn("flex min-w-0 flex-col min-h-0 overflow-y-auto", list.isShown && FOLDED_AWAY)}
+          className={cn(
+            "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-tl-card @max-fold/page:rounded-none @max-fold/page:px-5",
+            PAGE_GROUND,
+            list.isShown && "@max-fold/page:order-first @max-fold/page:flex-none",
+          )}
         >
-          {selection.kind === "pending" ? (
-            <PendingDocumentPane
-              key={shownPath ?? ""}
-              t={t}
-              vaultPath={vaultPath}
-              document={shownDocument}
-              kindLabel={props.kindLabel}
-              codeState={shownDocument ? codeStateOf(shownDocument) : null}
-              hunks={diffFiles}
-              hunksTooLarge={diffTooLarge}
-              stagedOutsideCount={status.stagedOutsideVault.length}
-              discard={(document) =>
-                document.entry.status !== "added" && document.entry.status !== "renamed" ? (
-                  <DiscardDock
-                    t={t}
-                    path={document.entry.path}
-                    onDisk={document.entry.readAt !== null}
-                    lines={uncommitted.get(document.entry.path) ?? "uncounted"}
-                    others={Math.max(0, statusCounts.total - 1)}
-                    unheld={unheldAt(document.entry.path, "HEAD")}
-                    busy={writeBusy}
-                    onDiscard={(path, others) => props.onRestoreDocument(path, "HEAD", others, shownState(path))}
-                  />
-                ) : null
-              }
-            />
-          ) : selection.kind === "remote" ? (
-            <PullScopePane
-              t={t}
-              upstream={upstream ?? ""}
-              behind={behind ?? 0}
-              pulling={remoteBusy === "pull"}
-              lastFetchMs={props.lastFetchMs}
-              folderLabel={folderLabel}
-              outsideFolder={inSubfolder}
-              documents={allDocuments.map((document) => ({ path: document.entry.path, label: document.label, kind: document.kind }))}
-              pendingCount={changeCount}
-              ahead={ahead ?? 0}
-            />
-          ) : (
-            (() => {
-              const picked = history.find((c) => c.hash === selection.hash);
-              if (!picked) return null;
-              return (
-                <CommitDetail
-                  key={`${vaultPath}:${picked.hash}:${(concepts.get(picked.hash) ?? []).length}`}
+          <div className="flex flex-none flex-col gap-1 bg-[color:var(--color-overlay-2)] px-5 py-3 empty:hidden">
+            <RestoreResultLine vaultPath={vaultPath} said={props.restoreSaid} busy={writeBusy} onPutBack={props.onPutBack} />
+            {uncompared.length > 0 ? (
+              <p data-testid="atlas-git-uncompared" className="wrap-anywhere text-pretty text-label leading-label text-[color:var(--color-text-tertiary)]">
+                {t("uncomparedNotice", { count: uncompared.length, paths: namedPaths(uncompared) })}
+              </p>
+            ) : null}
+          </div>
+          <div className={cn("flex min-h-0 flex-1", list.isShown && FOLDED_AWAY)}>
+            <div
+              ref={evidence}
+              data-testid="atlas-git-evidence"
+              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
+            >
+              {selection.kind === "pending" ? (
+                <PendingDocumentPane
+                  key={shownPath ?? ""}
                   t={t}
                   vaultPath={vaultPath}
-                  hash={picked.hash}
-                  isoTime={picked.isoTime}
-                  relativeTime={picked.relativeTime}
-                  subject={picked.subject}
-                  headline={humanizeStepSubject(t, picked.subject)}
-                  concepts={concepts.get(picked.hash) ?? []}
-                  files={picked.files ?? []}
-                  uncommitted={uncommitted}
-                  onRestore={(path, others) => props.onRestoreDocument(path, picked.hash, others, shownState(path))}
-                  unheldOf={(path) => unheldAt(path, picked.hash)}
-                  restoreBusy={writeBusy}
-                  onJumpToCommit={props.onJumpToCommit}
-                  follow={props.followed?.hash === picked.hash ? props.followed : null}
-                  whenOf={props.whenOf}
-                  stepTitleOf={stepTitleOf}
-                  stretchLabel={
-                    scope.stretchOf(picked.hash) === "unpushed"
-                      ? t("track.unpushedState")
-                      : scope.stretchOf(picked.hash) === "shared" && tracking
-                        ? t("track.section.shared", { upstream: upstream ?? "" })
-                        : null
+                  document={shownDocument}
+                  kindLabel={props.kindLabel}
+                  codeState={shownDocument ? codeStateOf(shownDocument) : null}
+                  hunks={diffFiles}
+                  hunksTooLarge={diffTooLarge}
+                  stagedOutsideCount={status.stagedOutsideVault.length}
+                  discard={(document) =>
+                    document.entry.status !== "added" && document.entry.status !== "renamed" ? (
+                      <DiscardDock
+                        t={t}
+                        path={document.entry.path}
+                        onDisk={document.entry.readAt !== null}
+                        lines={uncommitted.get(document.entry.path) ?? "uncounted"}
+                        others={Math.max(0, statusCounts.total - 1)}
+                        unheld={unheldAt(document.entry.path, "HEAD")}
+                        busy={writeBusy}
+                        onDiscard={(path, others) => props.onRestoreDocument(path, "HEAD", others, shownState(path))}
+                      />
+                    ) : null
                   }
-                  focusedConceptId={props.focusedConceptId}
-                  setFocusedConceptId={props.setFocusedConceptId}
-                  egoFor={props.egoFor}
-                  contextHost={wide ? contextHost : null}
                 />
-              );
-            })()
-          )}
-        </div>
+              ) : selection.kind === "remote" ? (
+                <PullScopePane
+                  t={t}
+                  upstream={upstream ?? ""}
+                  behind={behind ?? 0}
+                  pulling={remoteBusy === "pull"}
+                  lastFetchMs={props.lastFetchMs}
+                  folderLabel={folderLabel}
+                  outsideFolder={inSubfolder}
+                  documents={allDocuments.map((document) => ({ path: document.entry.path, label: document.label, kind: document.kind }))}
+                  pendingCount={changeCount}
+                  ahead={ahead ?? 0}
+                />
+              ) : (
+                (() => {
+                  const picked = history.find((c) => c.hash === selection.hash);
+                  if (!picked) return null;
+                  return (
+                    <CommitDetail
+                      key={`${vaultPath}:${picked.hash}:${(concepts.get(picked.hash) ?? []).length}`}
+                      t={t}
+                      vaultPath={vaultPath}
+                      hash={picked.hash}
+                      isoTime={picked.isoTime}
+                      relativeTime={picked.relativeTime}
+                      subject={picked.subject}
+                      headline={humanizeStepSubject(t, picked.subject)}
+                      concepts={concepts.get(picked.hash) ?? []}
+                      files={picked.files ?? []}
+                      uncommitted={uncommitted}
+                      onRestore={(path, others) => props.onRestoreDocument(path, picked.hash, others, shownState(path))}
+                      unheldOf={(path) => unheldAt(path, picked.hash)}
+                      restoreBusy={writeBusy}
+                      onJumpToCommit={props.onJumpToCommit}
+                      follow={props.followed?.hash === picked.hash ? props.followed : null}
+                      whenOf={props.whenOf}
+                      stepTitleOf={stepTitleOf}
+                      stretchLabel={
+                        scope.stretchOf(picked.hash) === "unpushed"
+                          ? t("track.unpushedState")
+                          : scope.stretchOf(picked.hash) === "shared" && tracking
+                            ? t("track.section.shared", { upstream: upstream ?? "" })
+                            : null
+                      }
+                      focusedConceptId={props.focusedConceptId}
+                      setFocusedConceptId={props.setFocusedConceptId}
+                      egoFor={props.egoFor}
+                      contextHost={wide ? contextHost : null}
+                    />
+                  );
+                })()
+              )}
+            </div>
 
-        {wide ? (
-          <aside
-            ref={setContextHost}
-            data-testid="atlas-git-context"
-            className="flex min-w-0 flex-col overflow-y-auto border-l border-[color:var(--color-divider)] px-2 pt-1 pb-3 min-h-0"
-          >
-            {selection.kind === "pending" && shownDocument ? (
-              <>
-                {shownDocument.id ? (
-                  <DetailSection label={t("track.context.ego")}>
-                    <ConceptFacts ego={props.egoFor(shownDocument.id)} t={t} />
+            {wide ? (
+              <aside
+                ref={setContextHost}
+                data-testid="atlas-git-context"
+                className="flex min-h-0 w-(--git-context-w) shrink-0 flex-col overflow-y-auto empty:hidden pt-1 pb-3"
+              >
+                {selection.kind === "pending" && shownDocument ? (
+                  <>
+                    {shownDocument.id ? (
+                      <DetailSection label={t("track.context.ego")}>
+                        <ConceptFacts ego={props.egoFor(shownDocument.id)} t={t} />
+                      </DetailSection>
+                    ) : null}
+                    <div className="px-5 pb-4">{pendingHistory(shownDocument)}</div>
+                  </>
+                ) : selection.kind === "remote" ? (
+                  <DetailSection label={t("track.pull.whole")}>
+                    <p className="flex flex-col gap-1.5 text-body text-[color:var(--color-text-secondary)]">
+                      {repoRoot ? <span className="truncate font-mono">{repoRoot}</span> : null}
+                      <span className="truncate font-mono text-[color:var(--color-text-tertiary)]">{vaultPath}</span>
+                    </p>
                   </DetailSection>
                 ) : null}
-                <div className="px-4 pb-4">{pendingHistory(shownDocument)}</div>
-              </>
-            ) : selection.kind === "remote" ? (
-              <DetailSection label={t("track.pull.whole")}>
-                <p className="flex flex-col gap-1.5 text-body text-[color:var(--color-text-secondary)]">
-                  {repoRoot ? <span className="truncate font-mono">{repoRoot}</span> : null}
-                  <span className="truncate font-mono text-[color:var(--color-text-tertiary)]">{vaultPath}</span>
-                </p>
-              </DetailSection>
+              </aside>
             ) : null}
-          </aside>
-        ) : null}
+          </div>
+        </div>
       </div>
     </div>
   );

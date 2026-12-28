@@ -180,9 +180,7 @@
     },
     "row": {
       "remoteNote": "拉取之后可以看到内容",
-      "outside": "只改了此文件夹外文件的 {count} 个提交",
-      "today": "今天",
-      "yesterday": "昨天 · {date}"
+      "outside": "只改了此文件夹外文件的 {count} 个提交"
     },
     "reader": {
       "stale": "代码在文档之后改动"

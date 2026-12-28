@@ -880,6 +880,7 @@
     "keptEnd": "只保留了最后 {count, number} 行。",
     "keptEndCut": "只保留了结尾部分。",
     "allWords": "显示全部",
+    "addedReport": "Atlas 附上了写报告的请求",
     "past": {
       "earlier": "这段对话有一部分不在这里。",
       "gap": "{from} 到 {to} 的对话不在这里。",

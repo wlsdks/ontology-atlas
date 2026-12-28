@@ -67,7 +67,7 @@ describe("buildTimeline", () => {
     const items = shape(timeline);
     expect(items).not.toContain("section:unpushed");
     expect(items).not.toContain("section:shared");
-    expect(items.slice(0, 3)).toEqual(["section:commits", "day:2026-12-08", "commits:0"]);
+    expect(items.slice(0, 2)).toEqual(["day:2026-12-08", "commits:0"]);
     for (const item of timeline) if (item.type === "commit-row") expect(item.stretch).toBe("commits");
   });
 
