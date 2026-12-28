@@ -69,6 +69,12 @@ test.describe("Moving about in Work", () => {
       await expect(openRow(page), way).toHaveText(opens);
       expect(new URLSearchParams(query(page)).get("view"), way).toBeNull();
     }
+    // A session that was open is open again after one Escape, not lost behind a second one.
+    await elsewhereRowOf(page, "Export as CSV").click();
+    await computer(page).click();
+    await expect(tab(page, "resources")).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Escape");
+    await expect(openRow(page)).toHaveText(/^Export as CSV/);
   });
 
   test("holds the list, the words in it and the name over the pane in one place whatever is opened", async ({ page }) => {
@@ -119,7 +125,7 @@ test.describe("Moving about in Work", () => {
     await page.goBack();
     await expect(line(page, "feat-export-csv")).toHaveAttribute("data-marked", "true");
 
-    // Pressed again, or Escape: nothing is selected, and the place stays.
+    // Pressed again: nothing is selected, and the place stays. Escape goes back to the work, with the session open.
     await sessionButton(page, "feat-export-csv").click();
     await expect(page.locator("[data-marked]")).toHaveCount(0);
     expect(query(page)).toBe("?view=worktrees");
@@ -130,8 +136,8 @@ test.describe("Moving about in Work", () => {
     await expect(page.getByTestId("work-status-session-list-panel")).toHaveCount(0);
     await expect(page.locator("[data-marked]"), "the open panel takes the first Escape").toHaveCount(1);
     await page.keyboard.press("Escape");
-    await expect(page.locator("[data-marked]")).toHaveCount(0);
-    expect(query(page)).toBe("?view=worktrees");
+    await expect(page.getByTestId("work-place")).toHaveCount(0);
+    await expect(openRow(page)).toHaveText(/^Export as CSV/);
   });
 
   test("shows who waits first in the list beside every place, says it once, and opens it with a press", async ({ page }) => {

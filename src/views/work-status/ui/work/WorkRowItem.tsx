@@ -98,7 +98,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
       >
         <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} isQuiet={came?.isUnread === false} /> : null}</span>
         <span className={cn('truncate text-body-lg leading-body-lg', (chosen || waits || isUnread) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
-        <span className="max-w-22 truncate text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : came?.ageOfMs != null ? <RowAge sinceMs={came.ageOfMs} nowMs={nowMs} /> : row.kind === 'session' ? <StepAge session={row.session} nowMs={nowMs} /> : repository}</span>
+        <span className="max-w-30 truncate text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : came?.ageOfMs != null ? <RowAge sinceMs={came.ageOfMs} nowMs={nowMs} /> : row.kind === 'session' ? <StepAge session={row.session} nowMs={nowMs} /> : repository}</span>
         <span className={cn('col-start-2 -col-end-1 min-w-0', canGoOn && 'pr-14')}>
           {isAskedInFull && waits ? <Asked session={session!} /> : (
             <span className="flex items-center gap-2">
@@ -122,11 +122,19 @@ function RowAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
 /** From here on a step's age says something: under it every row would count seconds. */
 const OLD_STEP_MS = 60_000;
 
-/** Of an agent at work: how long its step runs, or since when it began none. */
+/** Of an agent at work: how long its step runs, since when it uses no CPU, or since when it began none. */
 function StepAge({ session: { agent }, nowMs }: { session: ListRow; nowMs: number }) {
+  const stillSinceMs = agent.state === 'working' && agent.line.kind === 'step' ? agent.line.noCpuSinceMs : null;
   const step = agent.state === 'working' ? newestStepOf(agent)?.step : null;
   const sinceMs = step ? (step.endedAtMs ?? step.startedAtMs) : null;
+  if (stillSinceMs !== null) return <StillWords sinceMs={stillSinceMs} nowMs={nowMs} />;
   return sinceMs === null || nowMs - sinceMs < OLD_STEP_MS ? null : <StepAgeWords sinceMs={sinceMs} isRunning={step!.endedAtMs === null} nowMs={nowMs} />;
+}
+
+/** It may be stuck: said where its step's age stands, and brighter. */
+function StillWords({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
+  const t = useTranslations('workStatus.row');
+  return <span className="text-[color:var(--color-text-secondary)]">{t('noCpu', { age: useAge(sinceMs, nowMs).words })}</span>;
 }
 
 function StepAgeWords({ sinceMs, isRunning, nowMs }: { sinceMs: number; isRunning: boolean; nowMs: number }) {

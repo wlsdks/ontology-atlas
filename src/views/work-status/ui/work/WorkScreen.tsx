@@ -27,6 +27,7 @@ import { PlaceStage } from './computer/PlaceStage';
 import { DiskShortLine } from './DiskShortLine';
 import { ElsewhereChanged } from './elsewhere/ElsewhereChanged';
 import { ElsewhereStage } from './elsewhere/ElsewhereStage';
+import { hasChanges } from './elsewhere/has-changes';
 import { OpenFile } from './file/OpenFile';
 import { useOpenFile } from './file/use-open-file';
 import { keepLastTask, lastTaskOf, readLastTask } from './last-task';
@@ -149,8 +150,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const shown = elsewhere || place ? null : (work.rows.find((row) => row.kind === 'task' && row.key === openTask) ?? null);
   const chosen = elsewhere?.key ?? shown?.key ?? null;
 
-  // What ended in the terminal the person is looking at is seen. Asked again on Monitor's clock, for the window that comes back to the front.
-  const inView = shown?.kind === 'task' ? shown.session : null;
+  // What ended in the conversation the person is looking at is seen, in a task or in another terminal. Asked again on Monitor's clock, for the window that comes back to the front.
+  const inView = elsewhere ?? (shown?.kind === 'task' ? shown.session : null);
   const unseenKey = inView?.agent.state === 'finished' ? inView.agent.seenKey : null;
   const { onSeen } = monitor.actions;
   useEffect(() => {
@@ -199,10 +200,13 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     const row = work.rows.find((each) => each.kind === 'task' && each.task.folder === path);
     return row ? { id: row.key, name: nameOf(row) } : null;
   };
-  // Only in a worktree of the repository is it known what it changed.
-  const changesThere = elsewhere !== null && monitor.worktrees.some(({ id }) => id === elsewhere.agent.worktreeId);
+  // Only in a worktree of the repository is it known what it changed, and only a change gets a panel.
+  const changedThere = elsewhere === null ? undefined : monitor.activity.get(elsewhere.agent.worktreeId ?? '');
+  const changesThere = changedThere !== undefined && hasChanges(changedThere) && monitor.worktrees.some(({ id }) => id === elsewhere?.agent.worktreeId);
   const { room, open: stands, press: fold, listRef, resultRef, listButtonRef, resultButtonRef } = usePanels(task !== null || (changesThere && 'both'));
-  const [commitsAsked, setCommitsAsked] = useState(0);
+  // Asked for on one session: another one opened later is not scrolled to its commits.
+  const [commitsAskedOf, setCommitsAskedOf] = useState({ key: '', times: 0 });
+  const commitsAsked = commitsAskedOf.key === elsewhere?.key ? commitsAskedOf.times : 0;
   const hasResultBeside = task !== null || (changesThere && room === 'both');
   const plainInSight = task && stands.result ? shownPlainOf(task, state.shown)?.id : null;
   const ends = task ? plainTerminalsOf(task).filter(({ id }) => id !== plainInSight && !state.seenEnds.has(id)).map(programStateOf) : [];
@@ -383,7 +387,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
                 changed={changesThere && room !== 'both' ? <ElsewhereChanged monitor={monitor} session={elsewhere} form="under" commitsAsked={commitsAsked} /> : null}
                 onSeeCommits={() => {
                   if (room === 'both' && !stands.result) fold('result');
-                  setCommitsAsked(commitsAsked + 1);
+                  setCommitsAskedOf({ key: elsewhere.key, times: commitsAsked + 1 });
                 }}
               />
             ) : task && shown ? (

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { Opened } from '@/shared/contract/projects-folder';
@@ -9,6 +9,7 @@ import type { AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-
 import type { LostLine, StartedTask, TaskAccount } from '@/shared/lib/started-work/started-work-link';
 import { arrivingSession } from '@/shared/lib/navigation/session-arrival';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
+import type { WorktreeActivity, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 
 import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
 
@@ -86,6 +87,49 @@ it.each([[true, 1], [false, 0]])('marks what ended in the shown terminal as seen
   );
   await screen.findByTestId('work-task');
   expect(onSeen).toHaveBeenCalledTimes(times);
+});
+
+/** The session of another terminal that is open, in a worktree with a commit of its own. */
+function elsewhereIn(pid: number, agent: Partial<RunningAgent> = {}, patch: Partial<Monitor> = {}): Monitor {
+  const session = sessionOf(pid, agent);
+  const id = session.agent.worktreeId!;
+  const activity = { uncommitted: 0, files: [], commits: [{ hash: '0a1b2c3d4e', subject: 'fix: pay' }], onBase: false } as unknown as WorktreeActivity;
+  return monitorOf({ sessions: [session], selected: session, activity: new Map([[id, activity]]), worktrees: [{ id, path: `/sample/${pid}`, branch: 'fix/pay' } as WorktreeRow], board: { groups: [{ key: agent.ask ? 'needsYou' : 'working', agents: [session.agent] }], counts: { agents: 1, subagents: 0, worktrees: 1 } }, ...patch });
+}
+
+it('marks what ended in another terminal as seen while it is open', async () => {
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+  await workDesk.refresh();
+  const monitor = elsewhereIn(1, { state: 'finished', seenKey: 'end-1' });
+  const onSeen = vi.fn();
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen isWhereArrived monitor={{ ...monitor, actions: { ...monitor.actions, onSeen } }} notice={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>,
+  );
+  await screen.findByTestId('work-elsewhere-stage');
+  expect(onSeen).toHaveBeenCalledWith('end-1');
+});
+
+it('goes to the commits of the session they were asked for on, not of the one opened next', async () => {
+  // jsdom has none.
+  const scroll = vi.fn();
+  Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scroll });
+  onTestFinished(() => void Reflect.deleteProperty(Element.prototype, 'scrollIntoView'));
+  await workDesk.refresh();
+  const drawn = (monitor: Monitor) => (
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen isWhereArrived monitor={monitor} notice={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>
+  );
+  const ask = { kind: 'atlas', waitKey: 's:1', question: { kind: 'push', count: 1, remote: 'origin' }, line: { words: ['ls'], full: 'ls', description: null, scriptLines: null, kind: null }, command: 'ls', path: null, notCommitted: null, choices: ['allow_once', 'reject_once'], openThere: true, folder: null, sinceMs: 0 } as RunningAgent['ask'];
+  const { rerender } = render(drawn(elsewhereIn(1, { state: 'asks', ask })));
+  const toCommits = () => scroll.mock.contexts.filter((element) => (element as HTMLElement).dataset.testid === 'monitor-commits').length;
+  fireEvent.click(await screen.findByTestId('monitor-see-commits'));
+  expect(toCommits()).toBe(1);
+  rerender(drawn(elsewhereIn(2)));
+  expect(screen.getByTestId('monitor-commits')).toBeInTheDocument();
+  expect(toCommits()).toBe(1);
 });
 
 it('follows a session chosen elsewhere to its task, and moves no view when that session is later read in another folder', async () => {

@@ -60,8 +60,8 @@
     "turnOn": "Turn on",
     "files": {
       "label": "File names",
-      "caption": "Draws one dot for each file of this repository.",
-      "status": "While Work is open, Atlas asks Git for the names of the files it tracks in this repository. It opens none of them, keeps the names in memory only and sends nothing."
+      "caption": "Shows which files each worktree changed.",
+      "status": "While Work is open, Atlas keeps the names of changed files from the Git read that counts them: up to 500 not committed and 60 committed in each worktree. It opens none of them, keeps the names in memory only and sends nothing."
     }
   },
   "names": {
@@ -116,7 +116,7 @@
       "unread": "Not read"
     },
     "cause": {
-      "queue": "{times} times more work than cores over the last minute",
+      "queue": "Work for {times} times its cores over the last minute",
       "cores": "{used} of {total} cores in use",
       "pressureHigh": "Memory pressure is high",
       "pressureCritical": "Memory pressure is critical",

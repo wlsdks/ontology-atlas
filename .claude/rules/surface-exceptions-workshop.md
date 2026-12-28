@@ -221,7 +221,7 @@ The twentieth, `monitor-file-names`, for the page at `/work-status`
 | Read | the uncommitted and committed names the activity read already gets from Git; it starts no process of its own |
 | When | only for an ask of that page while it is visible |
 | Kept in Rust | up to 60 committed file names a branch for as long as its commits stand, a hide included |
-| Returned | in the activity answer, at most 500 uncommitted names a worktree |
+| Returned | in the activity answer, at most 500 uncommitted and 60 committed names a worktree |
 | Never | a file opened; a path outside the listed worktrees; a name in a log, file, storage, URL or the network |
 | Said on screen | under What this screen reads; no switch, since it is a Git read like the worktree list |
 | Platforms | macOS and Linux; Windows reads none |

@@ -10,7 +10,8 @@ import { BranchName } from '../../BranchName';
 import type { ListRow } from '../../sessions/list-layout';
 import { StateWord, WaitWord } from '../../sessions/StateWord';
 import { BackgroundSteps, LastSteps } from './LastSteps';
-import { DoingNow, Subagents } from './DoingNow';
+import { DoingNow, Subagents, stepNowOf } from './DoingNow';
+import { hasChanges } from './has-changes';
 import { useLettersAcross } from './use-letters-across';
 import { PROBE } from '../../sessions/use-code-advance';
 
@@ -58,11 +59,12 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: Else
     agent.model,
     agent.contextTokens !== null ? t('side.context', { tokens: agent.contextTokens }) : null,
     agent.pid !== null ? `pid ${agent.pid}` : null,
+    own !== null && !hasChanges(own) ? t(own.uncommitted === null ? 'computer.verdict.unread' : 'startWork.pane.none') : null,
   ].filter((each) => each !== null);
   return (
     <section aria-label={session.name} data-testid="work-elsewhere-stage" data-state={agent.state} data-group={session.group} onScroll={(event) => setIsScrolled(event.currentTarget.scrollTop > 0)} className="motion-swap-in min-h-0 min-w-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)] motion-reduce:[animation:none]">
       <div className="px-5 py-6">
-        <div ref={box} data-testid="monitor-opened" className="relative mx-auto max-w-220">
+        <div ref={box} data-testid="monitor-opened" className="relative max-w-220">
           <span ref={probe} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 whitespace-pre font-terminal text-code">{PROBE}</span>
           {isAsking ? (
             <div data-testid="work-elsewhere-ask" className="motion-swap-in rounded-panel bg-[color:var(--color-amber-source-a12)] px-1 pt-3 shadow-[inset_0_0_0_1px_var(--color-amber-source-a42)] motion-reduce:[animation:none]">
@@ -87,7 +89,7 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: Else
             </>
           )}
           <Subagents subagents={agent.allSubagents} nowMs={nowMs} letters={letters} />
-          <LastSteps key={trail.status} row={session} trail={trail} nowMs={nowMs} isScrolled={isScrolled} isNewestAbove={!isAsking} letters={letters} />
+          <LastSteps key={trail.status} row={session} trail={trail} nowMs={nowMs} isScrolled={isScrolled} above={isAsking ? null : stepNowOf(agent, nowMs)} letters={letters} />
           <BackgroundSteps steps={agent.background.map(({ step }) => step)} letters={letters} />
           <p className="flex flex-wrap gap-x-4 pt-6 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{about.map((each) => <span key={each}>{each}</span>)}</p>
           {sharedWith.length > 0 ? <p className="pt-1 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('row.shares', { who: sharedWith.join(', ') })}</p> : null}

@@ -48,9 +48,11 @@ export function ChangedElsewhere({ monitor, taskIn, onOpenTask }: { monitor: Mon
   );
 }
 
-function ChangedRow({ work: { worktree, uncommitted, latest }, name, nowMs, onPress }: { work: ChangedWork; name: string | null; nowMs: number; onPress: () => void }) {
+function ChangedRow({ work: { worktree, uncommitted, latest }, name: given, nowMs, onPress }: { work: ChangedWork; name: string | null; nowMs: number; onPress: () => void }) {
   const t = useTranslations('workStatus');
   const branch = worktree.branch ?? worktree.path.split('/').at(-1) ?? '';
+  // A session without a name goes by its branch, which stands here already.
+  const name = given === branch ? null : given;
   return (
     <button type="button" onClick={onPress} className={cn('-mx-3 grid h-14 w-[calc(100%+1.5rem)] grid-cols-[15rem_minmax(0,1fr)_4.5rem] content-center gap-x-4 rounded-card px-3 text-left transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
       <span className="min-w-0">

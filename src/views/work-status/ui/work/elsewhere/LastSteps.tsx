@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import type { AgentStep } from '@/shared/lib/work-status/tauri-work-status';
 import { RUN_CLOCK_SPAN_S, stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 
 import type { StepTrailState } from '../../../model/monitor-view';
@@ -41,11 +42,10 @@ function StepRow({ step, letters, children }: { step: StepOnLine; letters: numbe
 }
 
 /** What it did before what it does now, the newest first. While the person has scrolled, new ones wait for a press. */
-export function LastSteps({ row, trail, nowMs, isScrolled, isNewestAbove, letters }: { row: ListRow; trail: StepTrailState; nowMs: number; isScrolled: boolean; /** The newest stands over the list already. */ isNewestAbove: boolean; letters: number }) {
+export function LastSteps({ row, trail, nowMs, isScrolled, above, letters }: { row: ListRow; trail: StepTrailState; nowMs: number; isScrolled: boolean; /** The one that stands over the list already. */ above: AgentStep | null; letters: number }) {
   const t = useTranslations('workStatus');
   const words = useAgeWords();
   const [all, setAll] = useState(false);
-  const above = isNewestAbove ? row.agent.recent.at(-1) : undefined;
   const latest = openedSteps(row.agent, trail).filter(({ step }) => step.startedAtMs !== above?.startedAtMs || step.tool !== above.tool);
   const [kept, take] = useFrozen(latest, isScrolled);
   const steps = heldInPlace<OpenedStep>(kept, latest);

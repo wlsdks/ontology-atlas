@@ -242,7 +242,7 @@ overloaded, by the rule under Load.
 
 In Worktrees, Resources and Timeline one session can be marked: its worktrees, its programs and ports,
 its own chart. The mark stays from one of them to the next.
-A press on it again, or Escape, lets it go. Opening a row adds a step to Back;
+A press on it again lets it go; Escape goes back to the work, where that session is then open. Opening a row adds a step to Back;
 marking a session, a unit or a span does not. The address holds the view, a
 key such as `k3` that the page counts itself, and on Timeline (`?view=timeline`) the unit, span and
 moment: never a process id, a name or an id of Claude Code's. A key from before a
@@ -430,13 +430,13 @@ iTerm**, and the folder, with no button.
 
 Every agent the person started outside Atlas is a row under **Terminals outside Atlas**, always in
 sight, by its session number, so no row changes place as they work. The row holds its name (the
-session's, else its branch), its state as a shape, the command it runs now, and for how long. One that waits
+session's, else its branch), its state as a shape, the command it runs now, and for how long, or since when that uses no CPU. One that waits
 stands among the tasks instead, and its request says where to answer.
 
 A press opens it beside the list: its state and branch, what it does **now** in full (a long command on two
 lines at most), its running subagents, its last steps with how long each took, and its background jobs. Its
 files not committed, the map concepts that cite them and its commits stand at the right where the window
-has room for both, else under the steps. Nothing is sent to its program.
+has room for both, else under the steps; with neither, one line says so and no panel stands there. Nothing is sent to its program.
 
 - **failed**: the session ended failed, or the newest step of it and its subagents
   failed and nothing followed for 60 seconds.

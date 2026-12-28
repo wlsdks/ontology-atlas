@@ -68,14 +68,9 @@ it('lists twelve files not committed and the rest at a press, the newest first a
   expect(screen.queryByTestId('monitor-more-files')).toBeNull();
 });
 
-it('tells a folder still being read, one Git did not answer for, and one with nothing changed apart', () => {
-  const { rerender } = render(changed(null));
-  const panel = () => screen.getByTestId('work-elsewhere-changed').textContent;
-  expect(panel()).toBe(en.workStatus.computer.verdict.first);
-  rerender(changed(activityOf([], { uncommitted: null })));
-  expect(panel()).toBe(en.workStatus.computer.verdict.unread);
-  rerender(changed(activityOf([], { onBase: false, commits: [{ hash: '0a1b2c3d4e', subject: 'fix: pay' }] as WorktreeActivity['commits'] })));
-  expect(panel()).toContain(en.workStatus.startWork.pane.none);
+it('lists the commits of a session with every file committed', () => {
+  render(changed(activityOf([], { onBase: false, commits: [{ hash: '0a1b2c3d4e', subject: 'fix: pay' }] as WorktreeActivity['commits'] })));
+  expect(screen.getByTestId('work-elsewhere-changed')).toHaveTextContent(en.workStatus.startWork.pane.none);
   expect(screen.getByTestId('monitor-commits')).toHaveTextContent('0a1b2c3fix: pay');
 });
 
@@ -86,10 +81,40 @@ it('names the concepts that cite the uncommitted files of the session, read from
   expect(screen.getByTestId('monitor-opened-concepts')).toHaveTextContent('Pay1 file not committed');
 });
 
+const step = (name: string, agoMs: number) => ({ tool: 'Bash', line: { words: [name], full: name, description: null, scriptLines: null, kind: null }, startedAtMs: FIXTURE_NOW_MS - agoMs, endedAtMs: FIXTURE_NOW_MS - agoMs + 10, failed: false });
+const recent = [step('first', 3000), step('second', 2000), step('third', 1000)] as unknown as RunningAgent['recent'];
+const staged = (agent: Partial<RunningAgent>, activity?: WorktreeActivity) => (
+  <IntlProvider locale="en" messages={en}>
+    <ElsewhereStage monitor={monitorOf({ activity: new Map(activity ? [[goesOn.agent.worktreeId!, activity]] : []) })} session={{ ...goesOn, agent: { ...goesOn.agent, recent, ...agent } }} changed={null} onSeeCommits={vi.fn()} />
+  </IntlProvider>
+);
+const listed = () => screen.getAllByTestId('monitor-opened-step').map((row) => row.textContent!.replace(/^[\d:]+/, ''));
+
 it('writes the newest step once, over the ones before it', () => {
-  const step = (name: string, agoMs: number) => ({ tool: 'Bash', line: { words: [name], full: name, description: null, scriptLines: null, kind: null }, startedAtMs: FIXTURE_NOW_MS - agoMs, endedAtMs: FIXTURE_NOW_MS - agoMs + 10, failed: false });
-  const session = { ...goesOn, agent: { ...goesOn.agent, recent: [step('first', 3000), step('second', 2000), step('third', 1000)] as unknown as RunningAgent['recent'] } };
-  render(<IntlProvider locale="en" messages={en}><ElsewhereStage monitor={monitorOf()} session={session} changed={null} onSeeCommits={vi.fn()} /></IntlProvider>);
+  render(staged({}));
   expect(screen.getByTestId('work-doing-now')).toHaveTextContent('third');
-  expect(screen.getAllByTestId('monitor-opened-step').map((row) => row.textContent!.replace(/^[\d:]+/, ''))).toEqual(['second', 'first']);
+  expect(listed()).toEqual(['second', 'first']);
+});
+
+it.each([
+  ['finished', { kind: 'finished', atMs: FIXTURE_NOW_MS }],
+  ['waiting for its subagents', { kind: 'waitsForSubagents' }],
+  ['at programs of its own', { kind: 'programs', programs: [] }],
+])('keeps the last step in the list where nothing writes it above: %s', (_, line) => {
+  render(staged({ line: line as unknown as RunningAgent['line'] }));
+  expect(screen.queryByTestId('work-doing-now')).toBeNull();
+  expect(listed()).toEqual(['third', 'second', 'first']);
+});
+
+it('says in a line that nothing changed or that Git did not answer, and nothing while it is read', () => {
+  const { none } = en.workStatus.startWork.pane;
+  const { unread } = en.workStatus.computer.verdict;
+  const { rerender } = render(staged({}));
+  expect(screen.queryByText(none)).toBeNull();
+  rerender(staged({}, activityOf([])));
+  expect(screen.getByText(none)).toBeVisible();
+  rerender(staged({}, activityOf([], { uncommitted: null })));
+  expect(screen.getByText(unread)).toBeVisible();
+  rerender(staged({}, activityOf(['a.ts'])));
+  expect(screen.queryByText(none)).toBeNull();
 });

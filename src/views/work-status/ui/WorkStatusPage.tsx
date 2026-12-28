@@ -181,8 +181,8 @@ function MonitorScreen({ comparedRoot, readAtMs, isStopped, isWhereArrived, onCh
   const { heldSinceMs = null } = read;
   const monitor = useMonitor(read);
   const { address: { tab }, selected, go, switches, load: { namesGone } } = monitor;
-  // Of this computer the session marked on it is let go first, then the computer itself.
-  useScreenEscape(selected !== null || tab !== 'sessions', () => (selected === null ? go.openTab('sessions') : go.select(null)));
+  // The place first, as its own row does: a session open before it, or marked on it, is then in the pane.
+  useScreenEscape(selected !== null || tab !== 'sessions', () => (tab === 'sessions' ? go.select(null) : go.openTab('sessions')));
   useEffect(() => {
     if (namesGone || !switches.list || !switches.names || !switches.steps) forgetPorts();
   }, [namesGone, switches.list, switches.names, switches.steps]);

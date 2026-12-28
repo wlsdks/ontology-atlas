@@ -276,7 +276,7 @@ test.describe("Monitor's states", () => {
     const calm = await inkOf(page.getByTestId("monitor-cause"));
     await setLoad(page, { ...LOADED, mac: { ...LOADED.mac!, cpuCores: 17.8, loadAverage1: 58} });
     await expect(share(99)).toBeVisible({ timeout: 40_000 });
-    await expect(page.getByTestId("monitor-cause")).toHaveText("3.2 times more work than cores over the last minute", { timeout: 40_000 });
+    await expect(page.getByTestId("monitor-cause")).toHaveText("Work for 3.2 times its cores over the last minute", { timeout: 40_000 });
     await expect.poll(() => inkOf(page.getByTestId("monitor-cause")), { timeout: 40_000 }).not.toBe(calm);
     await expect.poll(() => inkOf(share(99)), { timeout: 40_000 }).not.toBe(rowInk);
   });
