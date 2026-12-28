@@ -11,7 +11,7 @@ use crate::claude_run::{
 };
 use agent_programs::codex_models::OfferedModels;
 use agent_talk::{SessionName, TurnLimit};
-use atlas_contract::Text;
+use atlas_contract::{Budget, Late, Text};
 use confined_files::verbatim;
 use machine_calls::process_key::ProcessKey;
 use serde_json::{Map, Value, json};
@@ -56,6 +56,7 @@ type FindOwnMode = dyn Fn(&Path, &Path, Option<&str>) -> Mode + Send + Sync;
 type LooksUnder = dyn Fn(ProcessKey) -> LeftRunning + Send + Sync;
 type FindServer = dyn Fn(&str, &Path, Option<&Path>) -> Option<PathBuf> + Send + Sync;
 type FindModels = dyn Fn(&Path) -> Option<OfferedModels> + Send + Sync;
+type FindFiles = dyn Fn(&Path, &str, &Budget) -> Result<Vec<String>, Late> + Send + Sync;
 type FindProject = dyn Fn(&Path) -> Option<PathBuf> + Send + Sync;
 type FindFix = dyn Fn(&str, &str) -> Result<PlaceOfFix, NoFolderOfFix> + Send + Sync;
 
@@ -90,6 +91,8 @@ pub(crate) struct OfTheApp {
     pub(crate) file_naming: Box<FindServer>,
     /// What Codex says of its models, for a conversation in a folder. It waits for the answer.
     pub(crate) codex_models: Box<FindModels>,
+    /// The files and folders below a folder whose names fit what is typed, the best first. It waits for them.
+    pub(crate) files_named: Box<FindFiles>,
 }
 
 pub(crate) fn kind_of(run: &TalkRun) -> RunKind {

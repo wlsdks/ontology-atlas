@@ -711,5 +711,10 @@
       "usage": "How much was used"
     }
   },
+  "fileList": {
+    "label": "Files",
+    "foot": "Enter or Tab writes the name. Esc closes the list.",
+    "footInFolder": "Enter or Tab writes the marked name. Space keeps this folder."
+  },
   "awaitedBy": "A request to {agent} is waiting for this answer"
 }

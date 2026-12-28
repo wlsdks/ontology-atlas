@@ -285,6 +285,11 @@ fn what_panels_ask_of<R: tauri::Runtime>(
             let app = app.clone();
             move |folder| models_of(|asked_by, at| codex_to_ask(&app, asked_by, at), folder)
         }),
+        files_named: Box::new({
+            let on = tauri::async_runtime::handle();
+            let files = worktree_files::named_files::NamedFiles::read_on(on.inner());
+            move |folder, typed, budget| files.that_fit(folder, typed, budget)
+        }),
     }
 }
 

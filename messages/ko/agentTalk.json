@@ -711,5 +711,10 @@
       "usage": "사용량 보기"
     }
   },
+  "fileList": {
+    "label": "파일",
+    "foot": "Enter나 Tab으로 이름을 넣어요. Esc로 목록을 닫아요.",
+    "footInFolder": "Enter나 Tab으로 고른 이름을 넣어요. 이 폴더만 쓰려면 스페이스를 눌러요."
+  },
   "awaitedBy": "{agent}에 보낸 요청이 이 답을 기다려요"
 }

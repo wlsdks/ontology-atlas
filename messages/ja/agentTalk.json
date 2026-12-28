@@ -711,5 +711,10 @@
       "usage": "使用量を見る"
     }
   },
+  "fileList": {
+    "label": "ファイル",
+    "foot": "EnterかTabで名前を入れます。Escで一覧を閉じます。",
+    "footInFolder": "EnterかTabで選んだ名前を入れます。このフォルダだけならスペースを押します。"
+  },
   "awaitedBy": "{agent}への依頼がこの回答を待っています"
 }

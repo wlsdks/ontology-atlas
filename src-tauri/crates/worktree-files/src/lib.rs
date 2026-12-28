@@ -3,6 +3,7 @@
 //! - `activity`: what a worktree committed and left uncommitted.
 //! - `field` and `tracked_files`: every tracked file as a dot, and which dots are lit.
 //! - [`file_pulse`]: how many files change now, while the page looks.
+//! - [`named_files`]: the files a person can name in a message, found by what they typed.
 #![deny(unsafe_code)]
 #![cfg_attr(
     test,
@@ -26,5 +27,6 @@ mod activity;
 mod contract_samples;
 mod field;
 pub mod file_pulse;
+pub mod named_files;
 pub mod operations;
 mod tracked_files;

@@ -24,6 +24,8 @@ export function standinTalk() {
     models: 'not-told' as TalkModelsOffered | 'not-told',
     /** The person's own, as Claude Code wrote them down. */
     commands: [] as TalkCommand[],
+    /** What Rust finds for what is typed behind an `@`. */
+    files: (_typed: string): string[] | Promise<string[]> => [],
     /** Holds back what a conversation of before says until it is let go. */
     show: null as Promise<void> | null,
     /** What the next terminal begins with. */
@@ -74,6 +76,7 @@ export function standinTalk() {
     },
     models: async () => next.models,
     commands: async () => next.commands,
+    files: async (_of, typed) => next.files(typed),
     account: async () => null,
     leftRunning: async () => next.leftRunning,
     step: async (_terminal, step) => next.step.get(step) ?? 'unread',

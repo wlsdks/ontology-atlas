@@ -11,6 +11,8 @@ declare module '@/shared/lib/atlas-client/call' {
     talk_account: { kind: 'fetch'; input: TalkAccountInput; output: TalkAccountTold; code: never };
     /** The person's own commands of Claude Code, as it wrote them down in the newest conversation of the folder that tells them. */
     talk_commands: { kind: 'fetch'; input: TalksOf; output: TalkCommandsOutput; code: never };
+    /** The files and folders of a conversation's folder whose names fit what is typed, without those Git ignores or that keep secrets. */
+    talk_files: { kind: 'fetch'; input: TalkFilesInput; output: TalkFilesOutput; code: never };
     /** Which commands the agent of a panel started that still run and would end with its terminal. */
     talk_left_running: { kind: 'fetch'; input: TalkLeftRunningInput; output: LeftRunning; code: never };
     /** Which models the program of a conversation offers the account it is signed in with. */
@@ -506,6 +508,18 @@ shownIn?: string | null,
  * The person was told that it runs in another terminal now, and wants it here as well.
  */
 alsoElsewhere: boolean, };
+
+export type TalkFilesInput = { of: TalksOf,
+/**
+ * What stands behind the `@`. Empty for what is right in the folder.
+ */
+typed: string, };
+
+export type TalkFilesOutput = {
+/**
+ * From the folder the conversation runs in, the best first. A folder ends with `/`.
+ */
+names: Array<string>, };
 
 export type TalkGoesOn = "may-go-on" | "gone" | "only-read";
 

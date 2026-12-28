@@ -76,8 +76,10 @@ import { usePermissionReview } from './chat-panel/permission/use-permission-revi
 import { panelNameOf } from '../model/panel-name';
 import { usePanelTalk } from '../model/use-panel-talk';
 import { CommandSheet } from '@/shared/ui/agent-dock/command-sheet';
+import { FileSheet } from '@/shared/ui/agent-dock/file-sheet';
 import { useBoxKeys } from './chat-panel/composer/use-box-keys';
 import { useCommandList } from './chat-panel/composer/use-command-list';
+import { useFileList } from './chat-panel/composer/use-file-list';
 import { CommandsNotice, NeedsTerminalNotice, TalkNotice, ToolsLeftOutNotice, WholeWordsNotice } from './chat-panel/talk/TalkNotice';
 import { TalkTerminal } from './chat-panel/talk/TalkTerminal';
 import { useShownTerminal } from './chat-panel/talk/use-shown-terminal';
@@ -636,10 +638,11 @@ export function AgentTalkPanelBody({
 
   const canType = status !== 'exited';
   const submit = useCallback(() => submitText(draft), [draft, submitText]);
+  const canList = composerFocused && canType && shownTerminal === null && pending === null;
   const commandList = useCommandList({
-    t, program: talk.program, agent: runtimeLabel, runtimeId, folder: vaultRoot, fixId, draft, setDraft, run: submitText,
-    canShow: composerFocused && canType && shownTerminal === null && pending === null,
+    t, program: talk.program, agent: runtimeLabel, runtimeId, folder: vaultRoot, fixId, draft, setDraft, run: submitText, canShow: canList,
   });
+  const fileList = useFileList({ t, program: talk.program, folder: vaultRoot, fixId, draft, setDraft, inputRef, canShow: canList });
 
   const busy = status === 'thinking';
   const lacksModel = trouble?.kind === 'model';
@@ -1350,9 +1353,11 @@ export function AgentTalkPanelBody({
           submit={submit}
           strayKey={strayKey}
           commands={commandList}
+          files={fileList}
           takesBoxKey={takesBoxKey}
         />
         <CommandSheet {...commandList.sheet} />
+        <FileSheet {...fileList.sheet} />
 
         {shownTerminal === null && !commandList.sheet.open && slashQuery(draft) !== null && !saysNothing(draft) ? <CommandsNotice t={t} isKnown={commandList.isKnown} onOpenTerminal={talk.terminal === null ? null : showTerminal} /> : null}
         {awayNeeds ? <NeedsTerminalNotice t={t} needs={awayNeeds} onOpenTerminal={underWay.openTerminal} /> : null}

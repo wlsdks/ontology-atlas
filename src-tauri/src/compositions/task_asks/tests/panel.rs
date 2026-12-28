@@ -126,6 +126,7 @@ pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
         hand: Arc::new(|| None),
         file_naming: Box::new(|_, _, _| None),
         codex_models: Box::new(|_| None),
+        files_named: Box::new(|_, _, _| Ok(Vec::new())),
     }
 }
 
@@ -264,6 +265,9 @@ impl PanelDesk {
                     answers.take(&fs::read(&told).ok()?);
                     answers.offered()
                 }
+            }),
+            files_named: Box::new(|folder, typed, _| {
+                Ok(vec![folder.join(typed).to_string_lossy().into_owned()])
             }),
         };
         let mut reads = Reads::of(work, app);

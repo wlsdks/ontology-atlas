@@ -15,7 +15,7 @@ use turn_engine::{LineBody, TalkStanding, TalkView};
 use uuid::Uuid;
 
 use super::kept_talks::{KeptPanel, KeptTalk, folder_of_lines};
-use super::operations::{PanelTalk, PanelTalks, TalkCommands};
+use super::operations::{PanelTalk, PanelTalks, TalkCommands, TalkFiles};
 use super::panels::{LineStands, LinesFor, PanelTalk as TalkOfPanel, RunKind};
 use super::tests::panel::PanelDesk;
 use super::tests::{act, until};
@@ -61,6 +61,14 @@ impl PanelDesk {
         let budget = Budget::of(std::time::Duration::from_secs(5));
         let told = Fetches::<TalkCommands>::fetch(&self.reads, of, &budget).unwrap();
         serde_json::to_value(told).unwrap()["commands"].clone()
+    }
+
+    fn files(&self, of: &Value, typed: &str) -> Value {
+        let input = json!({ "of": of, "typed": typed });
+        let input = serde_json::from_value(input).unwrap();
+        let budget = Budget::of(std::time::Duration::from_secs(5));
+        let told = Fetches::<TalkFiles>::fetch(&self.reads, input, &budget).unwrap();
+        serde_json::to_value(told).unwrap()["names"].clone()
     }
 
     fn kept_file(&self) -> PathBuf {
@@ -580,4 +588,16 @@ fn the_persons_own_commands_are_told_from_the_newest_conversation_that_has_them(
     let merge = json!([{ "name": "merge", "what": "Land a branch." }]);
     assert_eq!(desk.commands(&of), merge);
     assert_eq!(desk.commands(&desk.of(Some("another"))), json!([]));
+}
+
+#[test]
+fn the_files_are_those_of_the_folder_the_conversation_runs_in() {
+    let desk = PanelDesk::new();
+    let there = json!([desk.vault().join("note")]);
+    // The worktree of this fix is the same folder here.
+    for of in [desk.of(None), desk.of(Some("f1"))] {
+        assert_eq!(desk.files(&of, "note"), there);
+    }
+    let of_none = desk.of(Some("another"));
+    assert_eq!(desk.files(&of_none, "note"), json!([]));
 }
