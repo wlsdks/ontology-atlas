@@ -16,7 +16,11 @@ export const NATIVE_ROWS = {
 /** The clips the standing figure and his flight play, each at both sizes he can stand in. */
 const FIGURE_CLIPS = [
   'blink', 'desk-type', 'heads-up', 'await-permission', 'reply-ready', 'cut-off', 'picked-up', 'monitor-read', 'nod-off', 'glide', 'galumph-left',
-  'drop-in', 'call-out', 'call-dance', 'plead', 'sulk', 'tearful', 'proud', 'thanks', 'hop-out',
+];
+/** What he does on the Mac's screen. The app takes the sheets themselves from the catalogue. */
+const SCREEN_CLIPS = [
+  'picked-up', 'galumph-left', 'call-out', 'knock', 'plead', 'angry', 'sulk', 'tearful', 'proud', 'thanks', 'hop-out',
+  'look-at-me', 'somersault', 'sing', 'magic-fish', 'hat-tip', 'star-sneeze', 'bubble-chase', 'pup-peek', 'nose-balance',
 ];
 const FIGURE_FACES = ['portrait', 'working', 'waiting', 'done', 'failed'];
 
@@ -30,6 +34,8 @@ export async function buildMoruCompanion() {
     await writeFile(`public/brand/mascot-${state}-row-128.png`, await readFile(`${root}/${catalogue.clips[id].sprite}`));
   }
   await exportFigure(catalogue, root);
+  const times = Object.fromEntries(SCREEN_CLIPS.map(id => [id, catalogue.clips[id].durationsMs]));
+  await writeFile('src-tauri/src/app_shell/tray/moru_out/clip-times.json', JSON.stringify(times, null, 2) + '\n');
 }
 
 async function exportFigure(catalogue, root) {

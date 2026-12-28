@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-/// How long each cell shows, the same times as on the page.
-const TIMES: &str = include_str!("../../../../../src/features/moru/model/figure-clips.json");
+/// How long each cell shows, from the brand catalogue.
+const TIMES: &str = include_str!("clip-times.json");
 
 /// A cell of a sheet, in points. He stands on its floor and in its middle.
 pub(super) const CELL: f64 = 128.0;
@@ -35,7 +35,7 @@ macro_rules! clips {
             pub(super) const fn sheet(self) -> &'static [u8] {
                 match self {
                     $(Self::$clip => include_bytes!(concat!(
-                        "../../../../../public/brand/moru-figure/", $name, "-128.png"
+                        "../../../../../assets/brand/moru/sprites/128/authored/moru-", $name, ".png"
                     ))),*
                 }
             }
@@ -49,9 +49,19 @@ macro_rules! clips {
 }
 
 clips! {
-    DropIn "drop-in" 64.0,
+    PickedUp "picked-up" 64.0,
     CallOut "call-out" 64.0,
-    CallDance "call-dance" 64.0,
+    Knock "knock" 64.0,
+    Angry "angry" 64.0,
+    LookAtMe "look-at-me" 64.0,
+    Somersault "somersault" 64.0,
+    Sing "sing" 64.0,
+    MagicFish "magic-fish" 64.0,
+    HatTip "hat-tip" 64.0,
+    StarSneeze "star-sneeze" 64.0,
+    BubbleChase "bubble-chase" 64.0,
+    PupPeek "pup-peek" 64.0,
+    NoseBalance "nose-balance" 64.0,
     Plead "plead" 64.0,
     Sulk "sulk" 64.0,
     Tearful "tearful" 64.0,
@@ -60,6 +70,31 @@ clips! {
     HopOut "hop-out" 64.0,
     Galumph "galumph-left" 73.0,
 }
+
+/// To be looked at he does one of these, another each time. The cells leave out the still pose at both ends.
+const TRICKS: [(Clip, u8, u8); 9] = [
+    (Clip::LookAtMe, 1, 19),
+    (Clip::Somersault, 1, 22),
+    (Clip::MagicFish, 1, 30),
+    (Clip::Sing, 1, 22),
+    (Clip::HatTip, 1, 30),
+    (Clip::BubbleChase, 1, 30),
+    (Clip::StarSneeze, 1, 30),
+    (Clip::PupPeek, 1, 30),
+    (Clip::NoseBalance, 1, 30),
+];
+/// Small things he does while he stands and waits on.
+const FIDGETS: [(Clip, u8, u8); 4] = [
+    (Clip::Plead, 13, 18),
+    (Clip::Knock, 2, 9),
+    (Clip::Plead, 6, 13),
+    (Clip::Knock, 10, 18),
+];
+const CROSS_FIDGETS: [(Clip, u8, u8); 3] = [
+    (Clip::Sulk, 12, 16),
+    (Clip::Sulk, 4, 10),
+    (Clip::Angry, 13, 28),
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Feeling {
@@ -170,9 +205,9 @@ pub(super) struct Story {
 fn comes(times: &Times, places: &Places) -> Vec<Act> {
     let falls = Act {
         lasts: Duration::from_millis(FALLS_MS),
-        ..times.act(Clip::DropIn, (3, 6), Way::Falls)
+        ..times.act(Clip::PickedUp, (6, 11), Way::Falls)
     };
-    let mut acts = vec![falls, times.act(Clip::DropIn, (7, 20), Way::Lands)];
+    let mut acts = vec![falls, times.act(Clip::PickedUp, (18, 22), Way::Lands)];
     let far = places.lands - places.stays;
     if far > 0.0 {
         acts.push(times.act(Clip::Galumph, (3, 5), Way::Lands));
@@ -187,19 +222,30 @@ fn comes(times: &Times, places: &Places) -> Vec<Act> {
 }
 
 impl Story {
-    /// `is_out`: he stands there already, for something else.
-    pub(super) fn of(feeling: Feeling, times: &Times, places: &Places, is_out: bool) -> Self {
+    /// `is_out`: he stands there already, for something else. `turn`: how often he came before.
+    pub(super) fn of(
+        feeling: Feeling,
+        times: &Times,
+        places: &Places,
+        is_out: bool,
+        turn: usize,
+    ) -> Self {
         let mut acts = if is_out { vec![] } else { comes(times, places) };
         let stays = |clip, first, last| times.act(clip, (first, last), Way::Stays);
+        let trick = |turn: usize| {
+            let (clip, first, last) = TRICKS[turn % TRICKS.len()];
+            stays(clip, first, last)
+        };
         let holds = match feeling {
             Feeling::Calls => {
                 acts.push(stays(Clip::CallOut, 2, 18));
-                acts.push(stays(Clip::CallDance, 3, 20));
+                acts.push(trick(turn));
+                acts.push(stays(Clip::Knock, 2, 18));
                 acts.push(stays(Clip::Plead, 4, 17));
-                acts.push(stays(Clip::Plead, 6, 17));
                 (Clip::Plead, 5)
             }
             Feeling::Sulks => {
+                acts.push(stays(Clip::Angry, 1, 28));
                 acts.push(stays(Clip::Sulk, 2, 17));
                 (Clip::Sulk, 12)
             }
@@ -210,6 +256,7 @@ impl Story {
             }
             Feeling::IsProud => {
                 acts.push(stays(Clip::Proud, 2, 15));
+                acts.push(trick(turn));
                 acts.push(stays(Clip::Proud, 4, 15));
                 (Clip::Proud, 13)
             }
@@ -220,13 +267,27 @@ impl Story {
         }
     }
 
+    /// A small thing while he stands, after which he holds what he held.
+    pub(super) fn fidgets(times: &Times, is_cross: bool, turn: usize) -> Self {
+        let (from, holds) = if is_cross {
+            (&CROSS_FIDGETS[..], (Clip::Sulk, 12))
+        } else {
+            (&FIDGETS[..], (Clip::Plead, 5))
+        };
+        let (clip, first, last) = from[turn % from.len()];
+        Self {
+            acts: vec![times.act(clip, (first, last), Way::Stays)],
+            holds: Some(holds),
+        }
+    }
+
     /// Back into the item, with thanks to whoever answered.
     pub(super) fn leaves(times: &Times, says_thanks: bool) -> Self {
         let mut acts = vec![];
         if says_thanks {
-            acts.push(times.act(Clip::Thanks, (2, 20), Way::Stays));
+            acts.push(times.act(Clip::Thanks, (1, 20), Way::Stays));
         }
-        acts.push(times.act(Clip::HopOut, (2, 4), Way::Stays));
+        acts.push(times.act(Clip::HopOut, (1, 4), Way::Stays));
         acts.push(Act {
             lasts: Duration::from_millis(RISES_MS),
             ..times.act(Clip::HopOut, (5, 8), Way::Rises)
@@ -332,6 +393,12 @@ mod tests {
         Feeling::IsProud,
     ];
 
+    fn each_time() -> impl Iterator<Item = (Feeling, usize)> {
+        FEELINGS
+            .into_iter()
+            .flat_map(|feeling| (0..TRICKS.len()).map(move |turn| (feeling, turn)))
+    }
+
     const fn places() -> Places {
         Places {
             door: (1300.0, 16.0),
@@ -354,8 +421,8 @@ mod tests {
     #[test]
     fn he_never_jumps_from_one_frame_to_the_next() {
         let times = Times::read();
-        for feeling in FEELINGS {
-            let shots = shots(&Story::of(feeling, &times, &places(), false), &times);
+        for (feeling, turn) in each_time() {
+            let shots = shots(&Story::of(feeling, &times, &places(), false, turn), &times);
             for pair in shots.windows(2) {
                 let (dx, dy) = (pair[1].x - pair[0].x, pair[1].y - pair[0].y);
                 assert!(dx.hypot(dy) < 60.0, "{feeling:?} {pair:?}");
@@ -386,8 +453,14 @@ mod tests {
             assert_eq!(usize::try_from(wide).unwrap(), cells * 128, "{clip:?}");
         }
         let leaves = [true, false].map(|thanks| Story::leaves(&times, thanks));
-        let feels = FEELINGS.map(|feeling| Story::of(feeling, &times, &places(), false));
-        for act in leaves.iter().chain(&feels).flat_map(|story| &story.acts) {
+        let feels =
+            each_time().map(|(feeling, turn)| Story::of(feeling, &times, &places(), false, turn));
+        let fidgets = [true, false]
+            .into_iter()
+            .flat_map(|is_cross| (0..4).map(move |turn| (is_cross, turn)))
+            .map(|(is_cross, turn)| Story::fidgets(&times, is_cross, turn));
+        let all: Vec<Story> = leaves.into_iter().chain(feels).chain(fidgets).collect();
+        for act in all.iter().flat_map(|story| &story.acts) {
             let named = usize::from(act.last - act.first) + 1;
             assert_eq!(
                 times.of(act.clip, act.first, act.last).len(),
@@ -400,14 +473,14 @@ mod tests {
     #[test]
     fn he_has_said_what_it_is_within_seven_seconds_and_stands_still_within_twenty() {
         let times = Times::read();
-        for feeling in FEELINGS {
-            let story = Story::of(feeling, &times, &places(), false);
+        for (feeling, turn) in each_time() {
+            let story = Story::of(feeling, &times, &places(), false, turn);
             assert!(
                 story.arrives_after() < Duration::from_secs(7),
                 "{feeling:?}"
             );
             assert!(story.is_over(Duration::from_secs(25)), "{feeling:?}");
-            let still = Story::of(feeling, &times, &places(), false).still();
+            let still = Story::of(feeling, &times, &places(), false, turn).still();
             assert!(still.is_over(Duration::ZERO));
         }
     }

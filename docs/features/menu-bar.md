@@ -187,8 +187,12 @@ waits, for what, and how many more do.
 - **What you can do.** Press him or **Open** to go to the session. **Later** sends him away, and he does not come
   for that wait again. He leaves by himself, with thanks, once the session has its answer, and without them once
   you open Atlas. The card folds after 20 seconds; pointing at him brings it back.
-- **His feelings.** He calls and dances, pleads, and sulks from the fifth minute on. For a session that failed he
-  has tears; for long work that ended he is proud. Those two ask for nothing, and he goes after 14 seconds.
+- **His feelings.** He waves, does a trick, raps on the glass and pleads. The trick is another one each time: a dance,
+  a somersault, a song, a fish out of a wand. From the fifth minute on he stamps, raps hard and then sulks. For a
+  session that failed he has tears; for long work that ended he is proud and does a trick. Those two ask for nothing,
+  and he goes after 14 seconds.
+- **While he waits on** he stands, and every 9 seconds does something small, such as a rap or a glance back; after two
+  minutes only every 45 seconds. He makes no sound.
 - **Long work** is what **Settings › Notifications › Finished** says, or 15 minutes where any length is chosen.
 - **What he leaves alone.** Your keyboard, the program in front, and an app in full screen. With Reduce Motion he
   appears in his place and stands still. While he stands before you, no notice says the same.

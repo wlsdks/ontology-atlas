@@ -67,6 +67,32 @@ const EYES = {
   ] },
 };
 
+/** Brows, one work pixel per character: the one over the eye at the tail's side, mirrored for the other; `above` is how far over the open eye's centre it sits. */
+const BROWS = {
+  cross: { above: 17, rows: [
+    '####            ',
+    '######          ',
+    '########        ',
+    '##########      ',
+    '  ##########    ',
+    '    ##########  ',
+    '      ##########',
+    '        ########',
+    '          ######',
+    '            ####',
+  ] },
+  sad: { above: 20, rows: [
+    '          ####',
+    '        ######',
+    '      ########',
+    '    ########  ',
+    '  ########    ',
+    '########      ',
+    '######        ',
+    '####          ',
+  ] },
+};
+
 /** A small open mouth under the nose, one work pixel per character. */
 const MOUTHS = {
   open: [
@@ -82,6 +108,14 @@ const MOUTHS = {
     ' ####### ',
     '  #####  ',
   ],
+  sorry: [
+    '    #####    ',
+    '  #########  ',
+    ' ########### ',
+    '#####   #####',
+    '####     ####',
+    '####     ####',
+  ],
 };
 
 /** A flipper off the floor, one drawn pixel per character: round, shaded low on the tail side as the catalogue's is. */
@@ -93,6 +127,17 @@ const PAW = [
   ' mmiii ',
 ];
 
+/** A flipper that raps on the glass of the screen: nearer to the viewer, so larger, and flattened where it hits. */
+const RAP = [
+  '  iiiii  ',
+  ' iiiiiii ',
+  'iiiiiiiii',
+  'iiiiiiiii',
+  'miiiiiiii',
+  'mmiiiiiii',
+  ' mmmiiii ',
+  '  mmmii  ',
+];
 /** A flipper swept back along the flank, one drawn pixel per character: its root is forward and high, its tip trails low toward the tail. */
 const SWEPT = [
   '   iiii',
@@ -148,6 +193,31 @@ const PUFF = {
   small: [' # ', '###', ' # '],
   large: [' ## ', '####', '####', ' ## '],
 };
+/** A tear as it wells up, and as it rolls. */
+const TEAR = {
+  small: [' ## ', '####', '####', ' ## '],
+  large: ['   #   ', '  ###  ', '  ###  ', ' ##### ', '#######', '#######', '#######', ' ##### '],
+};
+const HEART = {
+  small: ['# #', '###', ' # '],
+  large: [' ## ## ', '#..#..#', '#.....#', ' #...# ', '  #.#  ', '   #   '],
+};
+/** Short strokes round a flipper as it hits the glass, one at each corner. */
+const HIT = [
+  '#           #',
+  ' #         # ',
+  '  #       #  ',
+  '             ',
+  '             ',
+  '             ',
+  '             ',
+  '             ',
+  '             ',
+  '             ',
+  '  #       #  ',
+  ' #         # ',
+  '#           #',
+];
 /** Three strokes over the head when something catches Moru's attention. */
 const NOTICE = {
   small: [
@@ -244,8 +314,9 @@ function art({ pixelMap, stamp, snap, rig, INK, MUTED, INDIGO, STONE, IVORY }) {
   return {
     stamp, snap, rig,
     eyes: Object.fromEntries(Object.entries(EYES).map(([name, eye]) => [name, { ...pixelMap(eye.rows, { '#': INK }, 1), drop: eye.drop }])),
+    brows: Object.fromEntries(Object.entries(BROWS).map(([name, { above, rows }]) => [name, [rows, rows.map(row => [...row].reverse().join(''))].map(side => ({ ...pixelMap(side, { '#': INK }, 1), above }))])),
     mouths: maps(MOUTHS, { '#': INK }, 1),
-    flippers: maps({ raised: PAW, swept: SWEPT, hung: HUNG }, { i: INDIGO, m: MUTED }, 5, 5),
+    flippers: maps({ raised: PAW, swept: SWEPT, hung: HUNG, rap: RAP }, { i: INDIGO, m: MUTED }, 5, 5),
     crate: pixelMap(CRATE, { '.': IVORY, i: INDIGO, m: MUTED }, UNIT, RING),
     laptop: pixelMap(LAPTOP, { m: MUTED, '.': IVORY }, UNIT, RING),
     notepad: pixelMap(NOTEPAD, { m: MUTED, '.': IVORY }, UNIT, RING),
@@ -257,6 +328,10 @@ function art({ pixelMap, stamp, snap, rig, INK, MUTED, INDIGO, STONE, IVORY }) {
     snore: maps(SNORE, { z: INDIGO }, UNIT),
     spark: maps(SPARK, { '#': INDIGO }, UNIT),
     puff: maps(PUFF, { '#': INDIGO }, UNIT),
+    tear: maps(TEAR, { '#': INDIGO }, UNIT / 2),
+    steam: maps(PUFF, { '#': INDIGO }, UNIT + 2),
+    hit: pixelMap(HIT, { '#': INDIGO }, UNIT + 2),
+    heart: maps(HEART, { '#': INDIGO, '.': IVORY }, UNIT),
     notice: maps(NOTICE, { '#': INDIGO }, UNIT),
     lever,
     slot: squares => pixelMap(['#'.repeat(squares)], { '#': INDIGO }, UNIT),
@@ -418,12 +493,12 @@ const MERGE_CHEER = {
   }],
 };
 
-const REACH = { tall: 0.88, wide: 1.13, lean: 10, faceX: 6, faceY: 2, leftX: 6, rightX: 14, tail: -8 };
+const REACH = { tall: 0.92, wide: 1.08, lean: 8, faceX: 6, faceY: 2, leftX: 6, rightX: 14, tail: -8 };
 const GALUMPH_PHRASE = [
   { at: 1, pose: { tall: 0.95, wide: 1.04, faceY: 1, tail: -2 }, ease: 'out' },
   { at: 3, pose: REACH, ease: 'out' },
-  { at: 4, pose: { ...REACH, tall: 0.9, wide: 1.11, lean: 8 } },
-  { at: 6, pose: { tall: 1.1, wide: 0.91, lean: -3, faceX: 2, faceY: -4, leftX: -2, rightX: -4, tail: 14 } },
+  { at: 4, pose: { ...REACH, tall: 0.94, wide: 1.06, lean: 6 } },
+  { at: 6, pose: { tall: 1.05, wide: 0.97, lean: -3, faceX: 2, faceY: -4, leftX: -2, rightX: -4, tail: 14 } },
   { at: 8, pose: { tall: 0.96, wide: 1.04, faceY: 2, tail: -4 }, ease: 'in' },
   { at: 10, pose: { tail: 2 } },
 ];
@@ -442,13 +517,13 @@ const GALUMPH = {
 const turned = keys => keys.map(key => ({ ...key, shapes: { ...key.shapes, mirror: true } }));
 const TURN_PHRASE = [
   { at: 2, pose: REACH, ease: 'out' },
-  { at: 3, pose: { ...REACH, tall: 0.9, wide: 1.11, lean: 8 } },
-  { at: 5, pose: { tall: 1.1, wide: 0.91, lean: -3, faceX: 2, faceY: -4, leftX: -2, rightX: -4, tail: 14 } },
+  { at: 3, pose: { ...REACH, tall: 0.94, wide: 1.06, lean: 6 } },
+  { at: 5, pose: { tall: 1.05, wide: 0.97, lean: -3, faceX: 2, faceY: -4, leftX: -2, rightX: -4, tail: 14 } },
   { at: 6, pose: { tall: 0.96, wide: 1.04, faceY: 2, tail: -4 }, ease: 'in' },
 ];
-const SQUEEZED = { tall: 1.03, wide: 0.8, faceX: -10, tail: 8 };
+const SQUEEZED = { tall: 1.02, wide: 0.88, faceX: -10, tail: 8 };
 /** Facing the viewer between the two sides: the tail is behind and the face sits in the middle of the body. */
-const FRONT = { pose: { tall: 1.05, wide: 0.74, slide: -19, faceX: -20 }, shapes: { front: true } };
+const FRONT = { pose: { tall: 1.03, wide: 0.82, slide: -19, faceX: -20 }, shapes: { front: true } };
 const TURNED_REST = { tall: 0.98, wide: 0.96, slide: -4, tail: 2 };
 const GALUMPH_LEFT = {
   id: 'galumph-left',
@@ -939,7 +1014,7 @@ const GLIDE = {
 };
 
 /** Held by the back: the head drawn up, the weight sunk to the belly, nothing under the flippers. */
-const DANGLE = { tall: 1.2, wide: 0.82, bulge: 0.12, lift: 18, faceY: -2, tail: -14, leftX: 8, leftY: 12, rightX: -8, rightY: 12 };
+const DANGLE = { tall: 1.09, wide: 0.93, bulge: 0.03, lift: 18, faceY: -2, tail: -14, leftX: 8, leftY: 12, rightX: -8, rightY: 12 };
 const HANGING = { left: 'hung', right: 'hung', mouth: 'open' };
 const PICKED_UP = {
   id: 'picked-up',
@@ -950,7 +1025,7 @@ const PICKED_UP = {
   durationsMs: [420, 80, 70, 70, 80, 90, 260, 130, 130, 160, 130, 130, 160, 130, 130, 160, 130, 90, 60, 80, 100, 110, 120, 600],
   keys: [
     { at: 1, pose: { ...CROUCH, tail: -2 }, ease: 'out' },
-    { at: 3, pose: { tall: 1.12, wide: 0.9, bulge: 0.04, lift: 8, faceY: -4, tail: -4 }, shapes: { mouth: 'open' }, ease: 'out' },
+    { at: 3, pose: { tall: 1.06, wide: 0.95, bulge: 0.02, lift: 8, faceY: -4, tail: -4 }, shapes: { mouth: 'open' }, ease: 'out' },
     { at: 6, pose: DANGLE, shapes: HANGING, ease: 'out' },
     { at: 9, pose: { ...DANGLE, bend: 6, leftX: 4, rightX: -12, tail: -10 }, shapes: HANGING },
     { at: 12, pose: { ...DANGLE, bend: -4, leftX: 12, rightX: -4, tail: -18 }, shapes: HANGING },
@@ -984,4 +1059,286 @@ const CUT_OFF = {
     { at: 22, pose: { tail: 2 }, shapes: BLINK },
   ],
 };
-export const WORK_CLIPS = { art, clips: [MONITOR_READ, DESK_TYPE, NOD_OFF, HEADS_UP, SIGH, CRATE_SEND, LEVER_PULL, MERGE_CHEER, GALUMPH, SETTLE_IN, GALUMPH_LEFT, NOTEPAD_JOT, TWO_SHEETS, PIN_NOTE, BOARD_POINT, GLIDE, PICKED_UP, CUT_OFF] };
+/** The flipper on the face's side held up beside the head, the body leant the other way to make room for it. */
+const HAND_UP = { lean: -8, faceX: -16, faceY: -5, tall: 1.05, wide: 0.97, slide: -12 };
+const WAVE_OUT = { ...HAND_UP, rightX: 12, rightY: -46, tail: 10 }, WAVE_IN = { ...HAND_UP, rightX: 6, rightY: -66, tail: 2 };
+const CALLS = { mouth: 'open', right: 'raised', flank: 'round' };
+const CALL_OUT = {
+  id: 'call-out',
+  label: 'Call out',
+  context: 'On the screen, over other apps: an answer is awaited. Moru hops for attention, then waves a flipper held high.',
+  frames: 24,
+  airborne: true,
+  durationsMs: [420, 90, 100, 70, 70, 90, 70, 70, 100, 100, 130, 110, 130, 110, 130, 110, 130, 110, 130, 110, 160, 120, 130, 600],
+  keys: [
+    { at: 1, pose: { ...CROUCH, tail: -4 }, ease: 'out' },
+    { at: 2, pose: { tall: 1.08, wide: 0.95, faceY: -6, tail: 10 }, shapes: { mouth: 'open' } },
+    ...hop(3, SMALL_HOP, { faceY: -5 }, { mouth: 'open' }),
+    { at: 9, pose: { ...HAND_UP, rightY: -30, tail: 6 }, shapes: CALLS },
+    ...[10, 12, 14, 16, 18].flatMap(at => [{ at, pose: WAVE_OUT, shapes: CALLS }, { at: at + 1, pose: WAVE_IN, shapes: CALLS }]),
+    { at: 20, pose: { ...HAND_UP, slide: -6, rightY: -24, tail: 6 }, shapes: { ...GLAD, right: 'raised', flank: 'round' } },
+    { at: 21, pose: { tall: 0.98, wide: 1.02, faceY: 1, tail: -2 }, shapes: GLAD },
+    { at: 22, pose: { tail: 2 } },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index < 2 || index > 8) return [];
+    const mark = art.notice[index % 3 ? 'small' : 'large'], crown = crownOf(pose, art);
+    return [placed(art, mark, crown.x - mark.w / 2, crown.y - 14 - mark.h)];
+  }],
+};
+
+/** Both paws brought together before the chest, the eyes turned up. */
+const BEG = { leftX: 28, rightX: -28, leftY: -14, rightY: -14, faceX: -4, faceY: -3, tall: 1.04, wide: 0.98 };
+const BEGS = { brows: 'sad', left: 'raised', right: 'raised', flank: 'round' };
+const PLEAD = {
+  id: 'plead',
+  label: 'Plead',
+  context: 'On the screen, over other apps: an answer is awaited. Moru asks with both paws together; pose 6 is held while it waits.',
+  frames: 24,
+  durationsMs: [420, 100, 110, 120, 140, 300, 110, 110, 110, 160, 110, 110, 110, 260, 110, 110, 110, 160, 110, 160, 130, 120, 130, 600],
+  keys: [
+    { at: 1, pose: { tall: 0.98, wide: 1.01, faceY: 2 }, ease: 'out' },
+    { at: 3, pose: { ...BEG, leftY: -6, rightY: -6, leftX: 18, rightX: -18 }, shapes: BEGS },
+    { at: 5, pose: BEG, shapes: BEGS },
+    { at: 7, pose: { ...BEG, leftY: -22, rightY: -22, bend: -8, cant: -4, tail: 8 }, shapes: BEGS },
+    { at: 9, pose: { ...BEG, bend: -8, cant: -4 }, shapes: BEGS },
+    { at: 11, pose: { ...BEG, leftY: -22, rightY: -22, bend: 8, cant: 4, tail: 8 }, shapes: BEGS },
+    { at: 13, pose: { ...BEG, bend: 8, cant: 4 }, shapes: BEGS },
+    { at: 14, pose: { ...BEG, bend: 4, cant: 2 }, shapes: { ...BEGS, ...BLINK } },
+    { at: 15, pose: { ...BEG, leftY: -22, rightY: -22, tail: 8 }, shapes: BEGS },
+    { at: 17, pose: BEG, shapes: BEGS },
+    { at: 19, pose: { ...BEG, tail: 4 }, shapes: BEGS },
+    { at: 21, pose: { leftX: 10, rightX: -10, faceY: -2, tall: 1.01 }, shapes: { left: 'raised', right: 'raised' } },
+    { at: 22, pose: { tall: 0.99 } },
+  ],
+};
+
+/** Turned away from the person with the cheeks blown out. */
+const HUFF = { faceX: -14, faceY: 2, tall: 0.96, wide: 1.04, bulge: 0.08, tail: -6 };
+const CROSS = { eyes: 'half', brows: 'cross', mouth: 'sorry' };
+const SULK = {
+  id: 'sulk',
+  label: 'Sulk',
+  context: 'On the screen, over other apps: an answer has been awaited for long. Moru turns away, slaps the floor with a flipper and looks back; pose 13 is held.',
+  frames: 24,
+  durationsMs: [420, 100, 110, 130, 260, 80, 90, 80, 90, 80, 220, 160, 420, 160, 160, 260, 140, 160, 200, 140, 130, 120, 130, 600],
+  keys: [
+    { at: 1, pose: { tall: 1.02, faceY: -2 }, ease: 'out' },
+    { at: 3, pose: { ...HUFF, tall: 1, wide: 1.01 }, shapes: CROSS },
+    { at: 4, pose: HUFF, shapes: CROSS },
+    ...[5, 7].flatMap(at => [{ at, pose: { ...HUFF, rightY: -16, rightX: 2, tail: 8 }, shapes: { ...CROSS, right: 'raised', flank: 'round' } }, { at: at + 1, pose: { ...HUFF, tail: -8 }, shapes: CROSS }]),
+    { at: 9, pose: { ...HUFF, rightY: -16, rightX: 2, tail: 8 }, shapes: { ...CROSS, right: 'raised', flank: 'round' } },
+    { at: 10, pose: HUFF, shapes: CROSS },
+    { at: 12, pose: { ...HUFF, tail: 0 }, shapes: CROSS },
+    { at: 14, pose: { ...HUFF, gazeX: 10, tail: 2 }, shapes: { ...CROSS, eyes: undefined } },
+    { at: 15, pose: { ...HUFF, gazeX: 10, tail: 4 }, shapes: { ...CROSS, eyes: undefined } },
+    { at: 17, pose: HUFF, shapes: CROSS },
+    { at: 19, pose: { ...HUFF, faceX: -6, tall: 0.98 }, shapes: { eyes: 'half' } },
+    { at: 21, pose: { tall: 1.01, tail: 4 } },
+    { at: 22, pose: { tall: 0.99 } },
+  ],
+  // Two breaths blown out hard past the cheek he turned away.
+  props: [(pose, shapes, index, art) => [10, 17].flatMap(start => {
+    const age = index - start;
+    if (age < 0 || age > 2) return [];
+    return [placed(art, art.puff[age === 1 ? 'large' : 'small'], 70 - age * 10, 74 - age * 8)];
+  })],
+};
+
+const WEEP = { faceX: -4, tall: 0.95, wide: 1.03, bulge: 0.08, faceY: 6, tail: -12, leftX: -2, rightX: 2 };
+const WEEPS = { eyes: 'asleep', brows: 'sad', mouth: 'sorry' };
+const TEARFUL = {
+  id: 'tearful',
+  label: 'Tearful',
+  context: 'On the screen, over other apps: work stopped by an error. Moru sobs and looks up through tears; pose 17 is held. It never plays for a stop the person asked for.',
+  frames: 24,
+  durationsMs: [420, 110, 130, 150, 240, 110, 110, 110, 110, 110, 110, 110, 110, 200, 160, 200, 420, 160, 160, 160, 140, 120, 130, 600],
+  keys: [
+    { at: 1, pose: { faceY: 2, tall: 0.99 }, shapes: { brows: 'sad' }, ease: 'out' },
+    { at: 4, pose: { ...WEEP, tall: 0.97 }, shapes: { brows: 'sad', mouth: 'sorry' } },
+    ...[5, 7, 9, 11].flatMap(at => [{ at, pose: { ...WEEP, tall: 0.98, faceY: 3, tail: -6 }, shapes: WEEPS }, { at: at + 1, pose: { ...WEEP, tall: 0.95 }, shapes: WEEPS }]),
+    { at: 14, pose: { ...WEEP, faceY: 3 }, shapes: { brows: 'sad', mouth: 'sorry' } },
+    { at: 16, pose: { ...WEEP, faceY: 3, tail: -8 }, shapes: { brows: 'sad', mouth: 'sorry' } },
+    { at: 18, pose: { ...WEEP, faceY: 4 }, shapes: WEEPS },
+    { at: 20, pose: { tall: 0.98, faceY: 2, tail: -2 }, shapes: { eyes: 'half' } },
+    { at: 22, pose: { tail: 2 } },
+  ],
+  // From each eye tears roll down the cheek one after another, on the outer side and clear of the mouth.
+  props: [(pose, shapes, index, art) => {
+    if (index < 5 || index > 18) return [];
+    return art.rig.eyes.flatMap((eye, side) => {
+      const age = (index + side * 2) % 4, size = age ? 'large' : 'small', tear = art.tear[size];
+      return [placed(art, tear, eye.x + pose.faceX - tear.w / 2, eye.y + pose.faceY + 18 + age * 7, { underPaws: true })];
+    });
+  }],
+};
+
+/** The chest out and the chin up. */
+const PROUD_CHEST = { tall: 1.1, wide: 0.97, bulge: -0.06, faceY: -12, lean: 2, tail: 12, leftX: 4, rightX: -4 };
+const SMUG = { ...GLAD, flank: 'round' };
+const PROUD = {
+  id: 'proud',
+  label: 'Proud',
+  context: 'On the screen, over other apps: a turn the person waited long for has ended. Moru puts its chest out; it does not say that the work is right. Pose 14 is held.',
+  frames: 24,
+  durationsMs: [420, 100, 110, 130, 220, 130, 110, 130, 110, 130, 110, 130, 180, 420, 160, 160, 160, 160, 160, 140, 130, 120, 130, 600],
+  keys: [
+    { at: 1, pose: { ...CROUCH, tail: -4 }, ease: 'out' },
+    { at: 4, pose: PROUD_CHEST, shapes: SMUG },
+    ...[6, 8, 10].flatMap(at => [{ at: at - 1, pose: { ...PROUD_CHEST, lean: -4, faceX: -4, tail: 4 }, shapes: { ...SMUG, mouth: 'open' } }, { at, pose: { ...PROUD_CHEST, lean: 6, faceX: 2 }, shapes: { ...SMUG, mouth: 'open' } }]),
+    { at: 13, pose: PROUD_CHEST, shapes: SMUG },
+    { at: 15, pose: { ...PROUD_CHEST, tail: 4 }, shapes: SMUG },
+    { at: 17, pose: PROUD_CHEST, shapes: SMUG },
+    { at: 19, pose: { tall: 1.03, faceY: -4, tail: 6 }, shapes: SMUG },
+    { at: 21, pose: { tall: 0.99, tail: 2 } },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index < 4 || index > 17) return [];
+    const small = index % 4 < 2, spark = art.spark[small ? 'small' : 'large'], other = art.spark[small ? 'large' : 'small'];
+    return [placed(art, spark, 58 - spark.w / 2, 64 - spark.h / 2), placed(art, other, 226 - other.w / 2, 58 - other.h / 2)];
+  }],
+};
+
+/** A sway to one side with the flipper of the other flung up, and a beat low between two sways. */
+const SWAY_LEFT = { lean: -12, cant: -6, faceX: -10, faceY: -5, tall: 1.04, wide: 0.98, slide: -10, rightX: 12, rightY: -50, tail: 14 };
+const SWAY_RIGHT = { lean: 12, cant: 6, faceX: 4, faceY: -5, tall: 1.04, wide: 0.98, slide: -4, leftX: -10, leftY: -44, tail: -8 };
+const BEAT = { tall: 0.95, wide: 1.03, faceX: -4, faceY: 2, slide: -6 };
+const FLUNG_RIGHT = { ...GLAD, mouth: 'open', right: 'raised', flank: 'round' }, FLUNG_LEFT = { ...GLAD, mouth: 'open', left: 'raised', flank: 'round' };
+const LOOK_AT_ME = {
+  id: 'look-at-me',
+  label: 'Look at me',
+  context: 'On the screen, over other apps: an answer is awaited. Moru dances from side to side, a flipper flung up at each sway, to be looked at.',
+  frames: 24,
+  airborne: true,
+  durationsMs: [420, 100, 110, 130, 100, 110, 130, 100, 110, 130, 100, 110, 130, 100, 90, 80, 90, 100, 110, 130, 110, 120, 120, 600],
+  keys: [
+    { at: 1, pose: BEAT, shapes: GLAD, ease: 'out' },
+    ...[2, 8].flatMap(at => [
+      { at, pose: { ...SWAY_LEFT, rightY: -30 }, shapes: FLUNG_RIGHT }, { at: at + 1, pose: SWAY_LEFT, shapes: FLUNG_RIGHT }, { at: at + 2, pose: BEAT, shapes: GLAD },
+      { at: at + 3, pose: { ...SWAY_RIGHT, leftY: -26 }, shapes: FLUNG_LEFT }, { at: at + 4, pose: SWAY_RIGHT, shapes: FLUNG_LEFT }, { at: at + 5, pose: BEAT, shapes: GLAD },
+    ]),
+    { at: 14, pose: { tall: 1.05, wide: 0.97, lift: 10, faceY: -5, tail: 8 }, shapes: FLAPPING },
+    { at: 15, pose: { lift: 18, faceY: -5, bulge: -0.05, tail: 12, ...FLAP_UP }, shapes: FLAPPING },
+    { at: 16, pose: { tall: 1.03, wide: 0.98, lift: 10, faceY: -5, tail: 6 }, shapes: FLAPPING },
+    { at: 17, pose: { ...CROUCH, tail: -6 }, shapes: GLAD },
+    { at: 19, pose: { tall: 1.03, wide: 0.98, faceY: -3, tail: 10 }, shapes: { ...GLAD, mouth: 'open' } },
+    { at: 21, pose: { tall: 0.99, tail: 2 }, shapes: GLAD },
+    { at: 22, pose: {} },
+  ],
+};
+
+/** The head bowed low over the front flippers. */
+const BOWED = { tall: 0.92, wide: 1.03, bulge: 0.06, bend: 8, cant: 5, faceX: 2, faceY: 8, leftX: 6, rightX: -6, tail: 8 };
+const THANKS = {
+  id: 'thanks',
+  label: 'Thanks',
+  context: 'On the screen, over other apps: the awaited answer came. Moru bows and sends two hearts up.',
+  frames: 24,
+  durationsMs: [420, 100, 110, 130, 130, 220, 260, 130, 110, 110, 120, 120, 120, 120, 120, 120, 120, 120, 120, 110, 110, 110, 120, 600],
+  keys: [
+    { at: 1, pose: { tall: 1.02, faceY: -2 }, ease: 'out' },
+    { at: 4, pose: BOWED, shapes: GLAD },
+    { at: 6, pose: BOWED, shapes: GLAD },
+    { at: 9, pose: { tall: 1.05, wide: 0.97, faceY: -6, tail: 12 }, shapes: { ...GLAD, mouth: 'open' } },
+    { at: 12, pose: { tall: 1.04, wide: 0.98, faceY: -5, bend: -6, cant: -3, tail: 4 }, shapes: { ...GLAD, mouth: 'open' } },
+    { at: 15, pose: { tall: 1.04, wide: 0.98, faceY: -5, bend: 6, cant: 3, tail: 12 }, shapes: { ...GLAD, mouth: 'open' } },
+    { at: 18, pose: { tall: 1.02, faceY: -3, tail: 6 }, shapes: GLAD },
+    { at: 21, pose: { tall: 0.99, tail: 2 }, shapes: GLAD },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => [9, 13].flatMap((start, second) => {
+    const age = index - start;
+    if (age < 0 || age > 6) return [];
+    const heart = art.heart[age && age < 6 ? 'large' : 'small'];
+    return [placed(art, heart, (second ? 72 : 222) + (age % 2 ? 2 : -2) - heart.w / 2, 82 - age * 7 - heart.h / 2)];
+  })],
+};
+
+const HOP_OUT = {
+  id: 'hop-out',
+  label: 'Hop out',
+  context: 'On the screen, over other apps: Moru leaves. Poses 6 to 9 are held off the floor while the window carries it up to the menu bar.',
+  frames: 12,
+  airborne: true,
+  durationsMs: [420, 80, 110, 90, 60, 120, 120, 120, 120, 90, 110, 600],
+  keys: [
+    { at: 1, pose: { ...CROUCH, tail: -4 }, ease: 'out' },
+    { at: 2, pose: { tall: 0.9, wide: 1.05, bulge: 0.08, faceY: 2, tail: -8 }, shapes: BLINK },
+    { at: 3, pose: { ...CROUCH, tail: 2 }, shapes: GLAD },
+    { at: 4, pose: { tall: 1.06, wide: 0.96, lift: 8, faceY: -5, tail: -6 }, shapes: GLAD },
+    ...[5, 7].flatMap(at => [{ at, pose: { tall: 1.04, wide: 0.97, lift: 16, faceY: -6, tail: -10, ...FLAP_UP }, shapes: FLAPPING }, { at: at + 1, pose: { tall: 1.04, wide: 0.97, lift: 16, faceY: -6, tail: -4, ...FLAP_DOWN }, shapes: FLAPPING }]),
+    { at: 9, pose: { tall: 1.02, lift: 6, faceY: -2 }, shapes: GLAD },
+    { at: 10, pose: { ...CROUCH }, shapes: GLAD },
+  ],
+};
+
+/** Close to the glass with a flipper drawn back, and the flipper on the glass. */
+const DRAWN_BACK = { lean: -6, faceX: -20, faceY: -3, tall: 1.04, slide: -22, rightX: 8, rightY: -34, tail: 6 };
+const ON_GLASS = { ...DRAWN_BACK, tall: 1.05, wide: 1.02, faceX: -18, rightX: 2, rightY: -30, tail: -2 };
+const RAPS = { right: 'rap', flank: 'round' }, READY = { right: 'raised', flank: 'round' };
+/** Two raps, the second right after the first. */
+const RAP_TWICE = (at, face) => [0, 2].flatMap(by => [{ at: at + by, pose: ON_GLASS, shapes: { ...face, ...RAPS } }, { at: at + by + 1, pose: DRAWN_BACK, shapes: { ...face, ...READY } }]);
+/** The strokes that show while a flipper is on the glass. */
+const hits = (pose, shapes, index, art) => {
+  if (shapes.right !== 'rap') return [];
+  return [placed(art, art.hit, 226 + pose.slide + pose.rightX - art.hit.w / 2, art.rig.ground - 24 + pose.rightY - art.hit.h / 2)];
+};
+const KNOCK = {
+  id: 'knock',
+  label: 'Knock',
+  context: 'On the screen, over other apps: an answer is awaited. Moru raps twice on the glass, listens, and raps twice more.',
+  frames: 24,
+  durationsMs: [420, 90, 100, 100, 90, 110, 90, 130, 260, 260, 150, 110, 90, 110, 90, 130, 260, 220, 130, 120, 110, 110, 120, 600],
+  keys: [
+    { at: 1, pose: { faceX: -8, slide: -8, tall: 1.01 }, ease: 'out' },
+    { at: 2, pose: { ...DRAWN_BACK, faceX: -14, slide: -16, rightY: -24 }, shapes: READY },
+    { at: 3, pose: DRAWN_BACK, shapes: READY },
+    ...RAP_TWICE(4, {}),
+    { at: 8, pose: { ...DRAWN_BACK, bend: 8, cant: 4, gazeY: -2 }, shapes: READY },
+    { at: 9, pose: { ...DRAWN_BACK, bend: 8, cant: 4 }, shapes: { ...READY, ...BLINK } },
+    { at: 10, pose: DRAWN_BACK, shapes: { ...READY, mouth: 'open' } },
+    ...RAP_TWICE(11, { mouth: 'open' }),
+    { at: 15, pose: { ...DRAWN_BACK, bend: -6, cant: -3 }, shapes: { ...READY, brows: 'sad' } },
+    { at: 17, pose: { ...DRAWN_BACK, bend: -6, cant: -3 }, shapes: { ...READY, brows: 'sad' } },
+    { at: 19, pose: { faceX: -10, slide: -10, rightY: -10, tall: 1.01 }, shapes: READY },
+    { at: 21, pose: { tall: 0.99, tail: 2 } },
+    { at: 22, pose: {} },
+  ],
+  props: [hits],
+};
+
+/** Both cheeks hot: the body low and wide, the face pushed forward. */
+const FUMING = { tall: 0.98, wide: 1.03, bulge: 0.05, faceX: -6, faceY: 1, slide: -8 };
+const SHOUTS = { brows: 'cross', mouth: 'open' };
+const ANGRY = {
+  id: 'angry',
+  label: 'Angry',
+  context: 'On the screen, over other apps: an answer has been awaited for long. Moru stamps, lets off steam and raps hard on the glass. It never plays for an error.',
+  frames: 32,
+  durationsMs: [420, 100, 110, 80, 80, 80, 80, 80, 80, 80, 80, 80, 180, 110, 80, 70, 80, 70, 80, 110, 160, 100, 80, 70, 80, 70, 80, 160, 220, 140, 120, 600],
+  keys: [
+    { at: 1, pose: { tall: 0.97, wide: 1.03, faceY: 2 }, shapes: { brows: 'cross' }, ease: 'out' },
+    { at: 2, pose: FUMING, shapes: { brows: 'cross', mouth: 'sorry' } },
+    ...[3, 7].flatMap(at => [
+      { at, pose: { ...FUMING, slide: -12, leftX: -4, leftY: -18, tail: 12 }, shapes: { ...SHOUTS, left: 'raised' } }, { at: at + 1, pose: { ...FUMING, tail: -6 }, shapes: SHOUTS },
+      { at: at + 2, pose: { ...FUMING, slide: -4, rightX: -2, rightY: -18, tail: 12 }, shapes: { ...SHOUTS, right: 'raised', flank: 'round' } }, { at: at + 3, pose: { ...FUMING, tail: -6 }, shapes: SHOUTS },
+    ]),
+    { at: 12, pose: { ...FUMING, tall: 1.01 }, shapes: CROSS },
+    { at: 13, pose: DRAWN_BACK, shapes: { ...SHOUTS, ...READY } },
+    ...RAP_TWICE(14, SHOUTS), { at: 18, pose: ON_GLASS, shapes: { ...SHOUTS, ...RAPS } },
+    { at: 20, pose: DRAWN_BACK, shapes: { ...CROSS, ...READY } },
+    { at: 21, pose: DRAWN_BACK, shapes: { ...SHOUTS, ...READY } },
+    ...RAP_TWICE(22, SHOUTS), { at: 26, pose: ON_GLASS, shapes: { ...SHOUTS, ...RAPS } },
+    { at: 28, pose: { ...FUMING, faceX: -10 }, shapes: CROSS },
+    { at: 30, pose: { tall: 0.99, wide: 1.01, faceX: -4 }, shapes: { eyes: 'half', brows: 'cross' } },
+  ],
+  // Steam leaves the head on both sides while he stamps, and goes on over the raps.
+  props: [hits, (pose, shapes, index, art) => {
+    if (index < 3 || index > 27) return [];
+    const crown = crownOf(pose, art), age = index % 3, puff = art.steam[age === 1 ? 'large' : 'small'];
+    return [-1, 1].map(side => placed(art, puff, crown.x + side * (40 + age * 9) - puff.w / 2, crown.y - 4 - age * 10 - puff.h / 2));
+  }],
+};
+
+export const WORK_CLIPS = { art, clips: [MONITOR_READ, DESK_TYPE, NOD_OFF, HEADS_UP, SIGH, CRATE_SEND, LEVER_PULL, MERGE_CHEER, GALUMPH, SETTLE_IN, GALUMPH_LEFT, NOTEPAD_JOT, TWO_SHEETS, PIN_NOTE, BOARD_POINT, GLIDE, PICKED_UP, CUT_OFF, CALL_OUT, PLEAD, SULK, TEARFUL, PROUD, LOOK_AT_ME, THANKS, HOP_OUT, KNOCK, ANGRY] };

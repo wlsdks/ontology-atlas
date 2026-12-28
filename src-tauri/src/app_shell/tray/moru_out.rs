@@ -10,7 +10,7 @@ mod card;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use objc2::rc::Retained;
 use objc2_app_kit::{NSApplication, NSGraphicsContext, NSImage, NSImageInterpolation, NSScreen};
@@ -31,6 +31,12 @@ use crate::app_shell::system_calls::macos::panel::{
 };
 
 const FRAME_S: f64 = 1.0 / 60.0;
+/// Of a fidget, in which nothing moves across the screen.
+const FIDGET_FRAME_S: f64 = 1.0 / 20.0;
+/// He fidgets often at first, then seldom, as he may stand there for hours.
+const FIDGETS_EVERY: Duration = Duration::from_secs(9);
+const FIDGETS_LATER: Duration = Duration::from_secs(45);
+const LIVELY: Duration = Duration::from_secs(120);
 /// The floor of a cell below its top. The rest is empty.
 const FEET: f64 = 100.0;
 /// His head stands this high over the floor, and the tip of the card over that.
@@ -60,6 +66,8 @@ struct Moru {
     calls: Calls,
     times: Times,
     out: Option<Out>,
+    /// How often he came, so that he does another trick each time.
+    turn: usize,
     /// Until there is something else to do.
     next: Option<Timer>,
 }
@@ -71,6 +79,9 @@ struct Out {
     is_long: bool,
     story: Story,
     began: Instant,
+    came: Instant,
+    fidget_at: Option<Instant>,
+    fidgets: usize,
     places: Places,
     screen: NSRect,
     window: Retained<KeyPanel>,
@@ -108,6 +119,8 @@ pub(super) fn follows(app: &AppHandle, shown: &Shown) {
             calls: Calls::default(),
             times: Times::read(),
             out: None,
+            // So that he does not begin with the same trick each time Atlas starts.
+            turn: usize::try_from(seconds_now()).unwrap_or_default(),
             next: None,
         });
         moru.shown = shown.clone();
@@ -152,6 +165,12 @@ pub(super) fn calls_now() -> bool {
 }
 
 /// Free, as it may be told while he moves his own window.
+fn seconds_now() -> u64 {
+    SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
 fn with_moru<Answer>(does: impl FnOnce(&mut Moru) -> Answer) -> Option<Answer> {
     MORU.with(|moru| {
         let mut moru = moru.try_borrow_mut().ok()?;
@@ -229,7 +248,8 @@ impl Moru {
     }
 
     fn comes(&mut self, call: Call, feeling: Feeling) {
-        self.out = Out::new(self.mtm, &self.app, &self.times, call, feeling);
+        self.turn += 1;
+        self.out = Out::new(self.mtm, &self.app, &self.times, call, (feeling, self.turn));
         self.moves();
     }
 
@@ -276,6 +296,8 @@ impl Moru {
                     again.extend(long_at.filter(|at| *at > now));
                 }
                 out.folds_the_card(now);
+                out.fidgets(now, &self.times);
+                again.extend(out.fidget_at);
                 again.extend(out.card_until.filter(|until| *until > now));
             }
         }
@@ -316,7 +338,7 @@ impl Out {
         app: &AppHandle,
         times: &Times,
         call: Call,
-        feeling: Feeling,
+        (feeling, turn): (Feeling, usize),
     ) -> Option<Self> {
         let (screen, places) = places(mtm, app)?;
         let window = floating_window(mtm);
@@ -344,13 +366,16 @@ impl Out {
         window.setFrame_display(whole, false);
         window.setContentView(Some(&view));
         window.setAlphaValue(1.0);
-        let story = in_motion(Story::of(feeling, times, &places, false));
+        let story = in_motion(Story::of(feeling, times, &places, false, turn));
         let mut out = Self {
             mtm,
             call,
             is_long: false,
             story,
             began: Instant::now(),
+            came: Instant::now(),
+            fidget_at: None,
+            fidgets: 0,
             places,
             screen,
             window,
@@ -399,8 +424,27 @@ impl Out {
         }
         if self.story.is_over(since) && self.leaves.is_none() {
             self.frames = None;
+            let is_lively = self.came.elapsed() < LIVELY;
+            let after = if is_lively {
+                FIDGETS_EVERY
+            } else {
+                FIDGETS_LATER
+            };
+            let waits_on = matches!(self.call.why, Why::Waits(_)) && !wants_no_motion();
+            self.fidget_at = waits_on.then(|| Instant::now() + after);
         }
         false
+    }
+
+    fn fidgets(&mut self, now: Instant, times: &Times) {
+        if self.frames.is_some() || self.fidget_at.is_none_or(|at| at > now) {
+            return;
+        }
+        self.fidget_at = None;
+        self.story = Story::fidgets(times, self.is_long, self.fidgets);
+        self.fidgets += 1;
+        self.began = now;
+        self.frames = Some(Timer::every(self.mtm, FIDGET_FRAME_S, frame_passes));
     }
 
     fn stands_at(&self, shot: Shot) {
@@ -469,8 +513,9 @@ impl Out {
         self.call = call;
         self.is_long = is_long;
         if gets_long {
-            self.story = in_motion(Story::of(Feeling::Sulks, times, &self.places, true));
-            self.began = Instant::now();
+            self.story = in_motion(Story::of(Feeling::Sulks, times, &self.places, true, 0));
+            (self.came, self.began) = (Instant::now(), Instant::now());
+            (self.fidget_at, self.fidgets) = (None, 0);
             self.frames = Some(Timer::every(self.mtm, FRAME_S, frame_passes));
         }
         if self.card_until.is_some() && (is_another || gets_long) {
