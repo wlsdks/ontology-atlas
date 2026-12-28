@@ -19,9 +19,11 @@ function UnkeptPanel({ dockKey, ...props }: AgentTalkPanelProps & { dockKey: str
   /** What its running turn answers; null once the person stops it. */
   const answering = useRef<string | null>(null);
   const switched = useRef(false);
+  const isGone = useRef(false);
   const sayNotSent = useSayNotSent();
   const sayWorkEnded = useSayWorkEnded();
   useLeaving(null, () => {
+    isGone.current = true;
     if (answering.current !== null) sayNotSent(answering.current, switched.current ? 'cutOff' : 'closed');
     if (stopped.current !== null) keptPanels.settleRequest(stopped.current);
     if (!typed.current) return;
@@ -59,6 +61,12 @@ function UnkeptPanel({ dockKey, ...props }: AgentTalkPanelProps & { dockKey: str
       openingRequest={spent ? null : props.openingRequest}
       onTurnStarted={turnStarted}
       onWorkEnded={sayWorkEnded}
+      onWordsUnsent={(held) => {
+        if (isGone.current) return keptPanels.giveWordsBack(dockKey, held);
+        if (!props.isBoxElsewhere) return false;
+        keptPanels.keepWords(dockKey, held);
+        return true;
+      }}
       onBusyChange={busyChanged}
       onRuntimeChange={onRuntimeChange && ((picked) => {
         switched.current = picked !== props.runtimeId;

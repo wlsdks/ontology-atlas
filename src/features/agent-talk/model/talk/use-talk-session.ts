@@ -50,7 +50,7 @@ import { needsTerminalOf, openFailure } from './standing-of-talk';
 import { createTalkLink, type TalkLink } from './talk-link';
 import { CANNOT_GO_ON, type TalkOpened, type TalkOpening, type TalksHere, type TalkWire } from './talk-contract';
 import { followUndo, type UndoFollowed } from './undo-of-talk';
-import { commandEntered, heardInTalk, heldBecame, heldFor, inNoTerminal, isOfHeldTurn, NO_TURNS, openingNotEntered, released, rowOfSaid, type Said, type Sent, type TurnBook, waitingIn, withoutSent, withSent } from './whose-turn';
+import { commandEntered, heardInTalk, heldBecame, heldFor, inNoTerminal, isOfHeldTurn, NO_TURNS, openingNotEntered, released, rowOfSaid, type Said, type Sent, type TurnBook, unsentAtTheEnd, waitingIn, withoutSent, withSent } from './whose-turn';
 
 /** After this long without a word, Claude Code most likely asks its first question, which only its terminal shows. */
 export const LONG_UNHEARD_MS = 6_000;
@@ -110,12 +110,12 @@ const choicesOf = (offered: ModelsOffer, currentModeId: string, { chosen, isFixe
 export function useTalkSession({
   runtimeId, vaultRoot, mcpServers, readMoreServers, approvalSettleMs = 0, onWorkReceipt, onTurnStarted, captureTaskBaseline, undoableTurns = false,
   asksEachWrite = false, turnAsksEachWrite, isOutsidePlace, turnReadOnly, turnOutlivesScreen, onToolSettled, systemPromptAppendix = null, rememberChoices = false, resumeLatest = false, resumeFirst = null, job = null,
-  putAway = false, sendsLeftWords = false, leftAtRest = false, isFolderWanted = false, onWorkEnded, fixId = null, mayHaveHand = false, isHandWithheld, folderHeld = false,
+  putAway = false, sendsLeftWords = false, leftAtRest = false, isFolderWanted = false, onWorkEnded, onWaitingUnsent, fixId = null, mayHaveHand = false, isHandWithheld, folderHeld = false,
 }: UseTalkSessionOptions, wire: TalkWire): ReturnType<UseSession> & { talk: SessionTalk } {
   const locale = useLocale();
   const program = talkProgramOf(runtimeId) ?? 'claude-code';
   const askBeforeEveryWrite = useAskBeforeEveryWrite();
-  const latest = useLatestRef({ asksEachWrite, turnAsksEachWrite, isOutsidePlace, turnReadOnly, turnOutlivesScreen, onToolSettled, onWorkReceipt, onWorkEnded, readMoreServers, resumeLatest, resumeFirst, job, folderHeld, systemPromptAppendix, mcpServers, mayHaveHand, isHandWithheld, putAway, locale });
+  const latest = useLatestRef({ asksEachWrite, turnAsksEachWrite, isOutsidePlace, turnReadOnly, turnOutlivesScreen, onToolSettled, onWorkReceipt, onWorkEnded, onWaitingUnsent, readMoreServers, resumeLatest, resumeFirst, job, folderHeld, systemPromptAppendix, mcpServers, mayHaveHand, isHandWithheld, putAway, locale });
   const currentTurnScopeRef = useRef({ runtimeId, vaultRoot });
   useLayoutEffect(() => {
     currentTurnScopeRef.current = { runtimeId, vaultRoot };
@@ -334,6 +334,7 @@ export function useTalkSession({
     refuseOpenAsk({ permissionDecisionTimerRef, pendingResolverRef, setPending });
     // Refused before its terminal ends, so that nothing takes the end of it for an answer.
     await Promise.allSettled(answeringRef.current);
+    const unsent = unsentAtTheEnd(bookRef.current, link().view());
     const ending = link().end().catch((failure: unknown) => reportWebviewError('unhandledrejection', failure));
     setTerminal(null);
     setTalkView(null);
@@ -342,11 +343,12 @@ export function useTalkSession({
     heldLimitRef.current = null;
     bookRef.current = inNoTerminal(bookRef.current);
     setWaiting([]);
+    if (unsent.length > 0) latest.current.onWaitingUnsent?.(unsent);
     setCommands(NO_COMMANDS);
     questionsRef.current.clear();
     detailsRef.current.clear();
     await ending;
-  }, [link]);
+  }, [latest, link]);
 
   const restingMode = useCallback(() => setChoices(choicesOf(offered(), modeRef.current, modelRef.current)), [offered, setChoices]);
 
@@ -1127,10 +1129,11 @@ export function useTalkSession({
     };
     showWaiting();
     const became = await wire.send({ terminal: at, id, text, says: text, limit: 'follows', handFor: handOf('person') });
-    const isLeft = became.kind === 'refused' || became.kind === 'needs-new-start';
+    // The end of its terminal, where that came first, gave it back already.
+    const isLeft = (became.kind === 'refused' || became.kind === 'needs-new-start') && link().terminal() === at;
     if (isLeft || became.kind === 'not-entered') bookRef.current = withoutSent(bookRef.current, id);
     if (became.kind === 'typed-only' || became.kind === 'command-entered') {
-      bookRef.current = { ...bookRef.current, unheard: bookRef.current.unheard.map((one) => (one.id === id ? { ...one, isInTerminal: true } : one)) };
+      bookRef.current = { ...bookRef.current, unheard: bookRef.current.unheard.map((one) => (one.id === id ? { ...one, isInTerminal: became.kind === 'typed-only' ? 'typed' : 'entered' } : one)) };
       setIsTypedOnly(became.kind === 'typed-only');
     }
     showWaiting();

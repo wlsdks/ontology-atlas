@@ -360,6 +360,10 @@ agent while the conversation rests. An open question follows that work: once
 the answer has come and nothing runs, it says that leaving stops nothing. The
 open chat is listed with the past ones, and picking it only closes the list.
 
+Messages that still waited for the agent's turn go back to the box, as the person wrote them and above what
+stands there, wherever Atlas ends the agent: on leaving, and after a Stop it does not heed. Where nobody sees
+that box, a message names them, and they stand in the next box of the dock.
+
 When such a command ends, Claude Code goes on by itself and reports. That is a
 turn like any other, from the end of the command until the agent rests: the
 chat says that it answers, Stop stops it, a write it wants waits on its card,
