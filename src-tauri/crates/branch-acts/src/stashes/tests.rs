@@ -14,7 +14,9 @@ use git_calls::test_git::a_turn;
 use super::returning::{StashKept, StashReturned};
 use super::*;
 use crate::refusal::NotStashable;
-use crate::test_repository::{Planted, git_in, names, returned, run_in, write_in};
+#[cfg(unix)]
+use crate::test_support::git_in;
+use crate::test_support::{Planted, names, returned, run_in, write_in};
 
 #[cfg(unix)]
 mod at_random;
@@ -440,7 +442,7 @@ fn a_stash_is_brought_back_into_another_worktree() {
 #[test]
 fn a_person_git_knows_no_name_of_can_do_all_of_it() {
     use crate::switching::{ChangesGo, Goal};
-    use crate::test_repository::{stashed_on_the_way, switched};
+    use crate::test_support::{stashed_on_the_way, switched};
 
     let repo = with_changes("nameless");
     repo.git(&["branch", "other"]);

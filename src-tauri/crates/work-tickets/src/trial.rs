@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use hardened_git::GitRunError;
 use uuid::Uuid;
 
-use crate::place::Asking;
+use crate::place::{Asking, for_the_person_alone};
 
 const ALTERNATES: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
 const OBJECTS: &str = "GIT_OBJECT_DIRECTORY";
@@ -56,10 +56,7 @@ impl Trial {
 
 fn own_folder() -> io::Result<PathBuf> {
     let folder = std::env::temp_dir().join(format!("ontology-atlas-trial-{}", Uuid::new_v4()));
-    let mut builder = std::fs::DirBuilder::new();
-    #[cfg(unix)]
-    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-    builder.create(&folder)?;
+    for_the_person_alone().create(&folder)?;
     Ok(folder)
 }
 

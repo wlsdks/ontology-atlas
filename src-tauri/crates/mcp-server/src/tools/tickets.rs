@@ -215,6 +215,6 @@ fn below_top(text: &str, top: &Path) -> Option<String> {
     }
     let real = confined_files::where_it_leads(whole)?;
     let below = real.strip_prefix(top).ok()?.to_str()?;
-    let is_folder = text.ends_with('/') || below.is_empty();
+    let is_folder = text.ends_with(['/', '\\']) || below.is_empty();
     Some(format!("{below}{}", if is_folder { "/" } else { "" }))
 }

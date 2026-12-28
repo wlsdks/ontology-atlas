@@ -232,9 +232,9 @@ impl Tops {
         Self { own, all }
     }
 
-    fn place_of(&self, whole: &str) -> Option<Scope> {
+    fn place_of(&self, whole: &Path) -> Option<Scope> {
         let mut tops = self.all.iter();
-        let below = tops.find_map(|top| Path::new(whole).strip_prefix(top).ok())?;
+        let below = tops.find_map(|top| whole.strip_prefix(top).ok())?;
         Scope::of(&below.to_string_lossy())
     }
 }

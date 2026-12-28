@@ -139,9 +139,11 @@ mod tests {
 
     #[test]
     fn each_agent_is_told_by_the_worktree_it_stands_in() {
+        // As `worktree_folders` spells them.
+        let [shop, pay] = ["/code/shop", "/code/shop/wt/pay"].map(normalize);
         let worktrees = [
-            (PathBuf::from("/code/shop"), "main".to_string()),
-            (PathBuf::from("/code/shop/wt/pay"), "pay".to_string()),
+            (shop.clone(), "main".to_string()),
+            (pay.clone(), "pay".to_string()),
         ];
         let mut works = row("main", Some(SessionState::Working), false);
         let used = |at_ms| ToolUseStep { at_ms, count: 1 };
@@ -158,16 +160,16 @@ mod tests {
             .iter()
             .map(|one| {
                 let worked_at = one.worked_at.map(Moment::epoch_ms);
-                (one.worktree.to_str().unwrap(), one.stands, worked_at)
+                (&one.worktree, one.stands, worked_at)
             })
             .collect();
         assert_eq!(
             told,
             [
-                ("/code/shop", AgentStands::Works, Some(60_000)),
-                ("/code/shop/wt/pay", AgentStands::WaitsForThePerson, None),
-                ("/code/shop", AgentStands::NotTold, None),
-                ("/code/shop/wt/pay", AgentStands::NotTold, None),
+                (&shop, AgentStands::Works, Some(60_000)),
+                (&pay, AgentStands::WaitsForThePerson, None),
+                (&shop, AgentStands::NotTold, None),
+                (&pay, AgentStands::NotTold, None),
             ]
         );
     }

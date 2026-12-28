@@ -38,7 +38,7 @@ impl Scope {
             .iter()
             .any(|end| written.ends_with(end))
             || ["*", "**", "."].contains(&written.as_str());
-        if written.starts_with('/') && written != "/" {
+        if written.starts_with('/') && written != "/" || begins_with_a_drive(&written) {
             return None;
         }
         let mut parts: Vec<&str> = written
@@ -108,6 +108,14 @@ impl Scope {
     }
 }
 
+/// `C:` or `C:/…`, a whole path of Windows. It is none on any system, so that a ticket reads the same on each.
+fn begins_with_a_drive(written: &str) -> bool {
+    match written.as_bytes() {
+        [letter, b':'] | [letter, b':', b'/', ..] => letter.is_ascii_alphabetic(),
+        _ => false,
+    }
+}
+
 /// The places that `one` and `other` both name, each once and in the order of `one`; as many
 /// comparisons as the one has places times the other's.
 pub fn shared_places(one: &[Scope], other: &[Scope]) -> Vec<String> {
@@ -158,6 +166,13 @@ mod tests {
             ("src/a?.ts", None),
             ("app/[id]/page.tsx", path("app/[id]/page.tsx")),
             ("/Users/x/shop/src", None),
+            ("D:\\shop\\src\\a.ts", None),
+            ("d:/shop/src/", None),
+            ("C:\\", None),
+            ("C:", None),
+            ("\\\\?\\D:\\shop\\src", None),
+            ("\\\\server\\shop\\src", None),
+            ("src/a:/b.ts", path("src/a:/b.ts")),
             ("a`b", None),
             ("a\nb", None),
         ] {

@@ -30,6 +30,7 @@ import { verifyMcpBinary, verifyMcpExactCase } from './verify-mcp-binary.mjs';
 import {
   CARGO_PACKAGE,
   PROGRAM_TARGET_TRIPLES,
+  RELEASE_SIZE_CONFIG,
   cargoProgramPath,
   hostProgramTriple,
   programRunsOnHost,
@@ -100,7 +101,7 @@ if (storeKey && restoreProgram(root, { key: storeKey }) === 'restored') {
 }
 const cargoArgs = [
   'build',
-  ...(local ? ['--profile', 'local'] : ['--release']),
+  ...(local ? ['--profile', 'local'] : ['--release', '--config', path.join(root, RELEASE_SIZE_CONFIG)]),
   '--locked',
   '-p',
   CARGO_PACKAGE,

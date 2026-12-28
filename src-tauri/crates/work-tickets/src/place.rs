@@ -1,5 +1,6 @@
 //! Where a repository keeps its tickets, and the worktrees they are about.
 
+use std::fs::DirBuilder;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -120,14 +121,24 @@ pub(crate) fn is_there(tickets: &Path) -> io::Result<bool> {
     Ok(true)
 }
 
+/// Makes folders no other account of the computer may open. Windows keeps to the folder above.
+pub(crate) fn for_the_person_alone() -> DirBuilder {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        let mut builder = DirBuilder::new();
+        builder.mode(0o700);
+        builder
+    }
+    #[cfg(not(unix))]
+    DirBuilder::new()
+}
+
 /// Makes the folder of the tickets, for the person alone.
 pub(crate) fn make(tickets: &Path) -> io::Result<()> {
     let ours = tickets.parent().unwrap_or(tickets);
     for folder in [ours, tickets] {
-        let mut builder = std::fs::DirBuilder::new();
-        #[cfg(unix)]
-        std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-        match builder.create(folder) {
+        match for_the_person_alone().create(folder) {
             Err(error) if error.kind() != io::ErrorKind::AlreadyExists => return Err(error),
             _ => refuse_link(folder)?,
         }

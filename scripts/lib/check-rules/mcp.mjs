@@ -32,13 +32,14 @@ export const rules = [
     // the lockfile selects it: a dependency can add megabytes. A crate's source does not: it adds
     // kilobytes, and the system nearest the ceiling is Linux, which the full set measures for a release
     // (`docs/improvements/checks/the-program-is-weighed-when-its-dependencies-change.md`).
-    command: 'cargo build --release --locked -p mcp-server --manifest-path src-tauri/Cargo.toml && pnpm mcp:program-size:check',
+    command: 'cargo build --release --locked -p mcp-server --manifest-path src-tauri/Cargo.toml --config src-tauri/crates/mcp-server/release-size.toml && pnpm mcp:program-size:check',
     reason: 'the Rust MCP program or its program-size gate changed; the release program must stay within its ceiling',
     matches: [
       /^scripts\/mcp\/program-size\//,
       /^scripts\/lib\/packaging\/mcp-binary\.mjs$/,
       /^src-tauri\/crates\/[^/]+\/(?:Cargo\.toml|build\.rs)$/,
       /^src-tauri\/Cargo\.(?:toml|lock)$/,
+      /^src-tauri\/crates\/mcp-server\/release-size\.toml$/,
     ],
   },
   {

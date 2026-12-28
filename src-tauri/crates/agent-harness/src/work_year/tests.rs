@@ -323,10 +323,12 @@ fn two_worktrees_of_one_repository_tell_each_commit_and_session_once() {
     let project = Project::new("work-year-worktrees");
     let by_agent = format!("work\n\n{CLAUDE}");
     project.commit(MINE, NOW, &by_agent, &["src/a/b/one.ts"]);
-    let places = test_folder::TestFolder::canonical("work-year-second");
+    // As Git for Windows takes it, and then as the other folders here are spelled.
+    let given = test_folder::TestFolder::plain("work-year-second");
+    let place = given.join("second").to_string_lossy().into_owned();
+    project.git_as(MINE, NOW, &["worktree", "add", "-q", "-b", "two", &place]);
+    let places = confined_files::verbatim::canonicalize(&*given).expect("a folder");
     let second = places.join("second");
-    let place = second.to_str().expect("a plain path");
-    project.git_as(MINE, NOW, &["worktree", "add", "-q", "-b", "two", place]);
     let map = places.join("map");
     std::fs::create_dir_all(&map).expect("made");
     connect(&map, &[("app", &project.0), ("server", &second)]);
@@ -465,8 +467,8 @@ fn a_shallow_clone_tells_nothing_of_the_weeks_it_left_out() {
     let by_agent = format!("work\n\n{CLAUDE}");
     project.commit(MINE, NOW - 30 * DAY, &by_agent, &["src/a/b/one.ts"]);
     project.commit(MINE, NOW - 8 * DAY, &by_agent, &["src/a/c/two.ts"]);
-    let whole = format!("file://{}", project.0.display());
-    project.git_as(MINE, NOW, &["clone", "-q", "--depth=1", &whole, "cut"]);
+    let shallow = ["clone", "-q", "--no-local", "--depth=1", ".", "cut"];
+    project.git_as(MINE, NOW, &shallow);
     let cut = project.0.join("cut");
     test_git_settings::set(&cut, &[("user.email", MINE)]);
     let year = year_of(&cut, "atlas", &[]);

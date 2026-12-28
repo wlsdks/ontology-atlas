@@ -1,13 +1,13 @@
 ---
-title: "One crate of the agents' program is built for size, and nothing got slower"
+title: "The agents' program is built for size where speed does not suffer"
 doc_type: improvement
 status: current
 area: release
 date: 2026-12-24
-result: "19,182,896 bytes to 18,605,520 on macOS arm64; processor time per call the same within the noise"
+result: "19,182,896 bytes to 18,605,520 on macOS arm64; on 29 December 19.6 MiB to 18.1, the first answer of a session 35 ms later"
 ---
 
-# One crate of the agents' program is built for size, and nothing got slower
+# The agents' program is built for size where speed does not suffer
 
 ## The problem
 
@@ -36,6 +36,27 @@ run (10 for the last row):
 | `validate_vault` | 48.6 ms | 47.8 ms |
 
 Runs of one program differ by more than these pairs do. The size on Linux was not measured here.
+
+## 29 December: the crates behind it as well
+
+The first program that carries tickets was 21.3 MiB on Linux and held a release. It had grown from 18.2
+to 19.6 MiB on a Mac, because a ticket that names a concept reads the map the way the app does: 24
+libraries came in, and our own new crates are a third of the growth.
+
+The shipping build of this program now reads `src-tauri/crates/mcp-server/release-size.toml`, which
+builds 21 of our crates for size. The app shares most of them and keeps them built for speed, since only
+this build is given the file. On the same Mac the program is 18.1 MiB, below where it began. Processor time in a folder
+of 10,000 made-up files, two runs of each by turns, read in steps of 10 ms:
+
+| Call | Before | After |
+|---|---|---|
+| `get_concepts`, the first of a session | 560, 570 ms | 600, 600 ms |
+| `get_concepts`, again | 20, 10 ms | 10, 20 ms |
+| `find_backlinks` | 20, 20 ms | 20, 20 ms |
+| Search for a phrase | 400, 380 ms | 390, 440 ms |
+
+So the first answer of a session comes about 35 ms later. The better answer is to read less: a ticket
+needs which files a concept names, and `folder-answers` brings all of what the app shows of a folder.
 
 ## What we compared it with
 

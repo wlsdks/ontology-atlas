@@ -58,8 +58,7 @@ fn needs(played: &Arc<Mutex<Played>>, shop: PathBuf) -> Needs {
             let code_in = |folder: &str| {
                 let more = (0..cites_more).map(|at| format!("{folder}more/{at}.ts"));
                 let code = std::iter::once(folder.to_string()).chain(more);
-                code.map(|path| shop.join(path).display().to_string())
-                    .collect()
+                code.map(|path| shop.join(path)).collect()
             };
             (map.revision == 3).then(|| FilesAndCode {
                 files: files.iter().map(|names| belongs(names)).collect(),
@@ -126,7 +125,9 @@ impl Shop {
             sessions: Some(Vec::new()),
             ..Played::default()
         }));
-        let reads = Reads::of(needs(&played, root.join("shop").canonicalize().unwrap()));
+        // The map tells of its code folder in this spelling.
+        let shop = confined_files::real_path(&root.join("shop")).unwrap();
+        let reads = Reads::of(needs(&played, shop));
         Self {
             root,
             reads,

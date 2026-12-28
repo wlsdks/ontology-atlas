@@ -4,6 +4,7 @@
 mod tests;
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use folder_answers::evidence::{Belonging, Placing};
@@ -41,8 +42,9 @@ pub struct FilesAndCode {
     /// In the order of the files that were asked for.
     pub files: Vec<Belonging>,
     /// By the slug of each concept that was asked for and is on the map: the whole paths of its files and
-    /// folders and of those of all it contains, in the code folder and not in its worktrees.
-    pub code_of: HashMap<String, Vec<String>>,
+    /// folders and of those of all it contains, in the code folder and not in its worktrees. The code folder
+    /// is spelled as [`confined_files::real_path`] gives it.
+    pub code_of: HashMap<String, Vec<PathBuf>>,
 }
 
 /// [`places_of_files`] with those of `concepts` that have each file, and where the code of each lies.
@@ -72,14 +74,13 @@ fn files_and_code(
         },
         |told| !told.iter().any(|one| one.place == Placing::OutsideCode),
     );
-    let mut roots: HashMap<usize, Option<String>> = HashMap::new();
+    let mut roots: HashMap<usize, Option<PathBuf>> = HashMap::new();
     let mut whole = |(source, path): (usize, String)| {
         let root = roots.entry(source).or_insert_with(|| {
             let root = held.folders.root_of(source)?;
-            let root = confined_files::real_path(&root).unwrap_or(root);
-            Some(root.to_string_lossy().into_owned())
+            Some(confined_files::real_path(&root).unwrap_or(root))
         });
-        Some(format!("{}/{path}", root.as_ref()?))
+        Some(root.as_ref()?.join(path))
     };
     let code_of = reach.into_iter().map(|(slug, reach)| {
         let paths = reach.paths.into_iter().filter_map(&mut whole);

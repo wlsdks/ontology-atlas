@@ -867,7 +867,8 @@ fn list_below(top: &Path, folder: &Path, files: &mut Vec<Vec<u8>>) {
 
 fn name_below(top: &Path, path: &Path) -> Option<Vec<u8>> {
     let name = path.strip_prefix(top).ok()?;
-    Some(bytes_of(name.as_os_str()))
+    let parts: Vec<_> = name.iter().map(bytes_of).collect();
+    Some(parts.join(&b'/'))
 }
 
 /// The folders of all presses, by their numbers.

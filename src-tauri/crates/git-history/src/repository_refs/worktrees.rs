@@ -23,6 +23,7 @@ pub(super) fn listed(git: &Asked<'_>) -> Result<Vec<ListedWorktree>, String> {
 fn worktrees_of(listing: &str, repo_root: &Path) -> Vec<ListedWorktree> {
     let mut listed: Vec<ListedWorktree> = Vec::new();
     let git_folder = git_folder_elsewhere(repo_root);
+    let own = confined_files::real_path(repo_root).unwrap_or_else(|_| repo_root.to_path_buf());
     let ids: HashMap<PathBuf, String> = worktree_folders(repo_root).into_iter().collect();
     for record in listing.split("\0\0") {
         let field = |key: &str| {
@@ -37,7 +38,10 @@ fn worktrees_of(listing: &str, repo_root: &Path) -> Vec<ListedWorktree> {
         };
         let place = resolve_as_far_as_it_exists(path);
         let is_this = place == repo_root || Some(place) == git_folder;
-        let folder = if is_this { repo_root } else { Path::new(path) };
+        // Git writes `/` on Windows too.
+        let folder: PathBuf = if is_this { &own } else { Path::new(path) }
+            .components()
+            .collect();
         let name = folder.file_name().unwrap_or(folder.as_os_str());
         listed.push(ListedWorktree {
             id: ids

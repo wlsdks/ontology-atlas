@@ -6,7 +6,7 @@ use act_door::Became;
 
 use super::*;
 use crate::refusal::{NotStashable, UnfinishedAct};
-use crate::test_repository::{
+use crate::test_support::{
     Ended, Planted, git_in, go_way, names, run_in, stashed_on_the_way, switched, write_in,
 };
 

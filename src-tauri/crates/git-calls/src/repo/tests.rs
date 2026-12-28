@@ -168,7 +168,7 @@ fn a_project_is_the_main_checkout_and_a_folder_without_a_repository_is_its_own()
     let scratch = Scratch::new("project-around");
     let work = confined_files::verbatim::canonicalize(&scratch.work).unwrap();
     let beside = work.with_file_name("beside");
-    scratch.git(&["worktree", "add", "-q", beside.to_str().unwrap()]);
+    scratch.git(&["worktree", "add", "-q", "../beside"]);
     let within = beside.join("notes");
     fs::create_dir(&within).unwrap();
     assert_eq!(project_around(&within), Ok(work));
