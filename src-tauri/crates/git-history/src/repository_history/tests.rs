@@ -333,7 +333,8 @@ fn the_history_lists_what_came_onto_the_branch_and_a_merge_what_it_brought() {
         "Merge pull request #7 from jun/whole\n\nSell the whole shop\n\nMore words.",
     );
     planted.git(&["tag", "v1.0.0"]);
-    planted.git(&["tag", "-a", "-m", "signed off", "ready,set"]);
+    let signed = ["tag", "-a", "-m", "signed off", "ready,set"];
+    planted.git(&[&MINA[..], &signed].concat());
     planted.commit_by(MINA, "last");
 
     let page = planted.page(None, 0, None);
