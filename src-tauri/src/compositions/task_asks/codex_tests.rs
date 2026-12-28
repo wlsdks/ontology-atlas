@@ -56,6 +56,53 @@ fn a_talk_with_codex_is_listed_and_gone_on_with_as_its_own() {
 }
 
 #[test]
+fn a_model_the_account_lacks_is_never_what_a_talk_begins_or_goes_on_with() {
+    let (desk, asked) = PanelDesk::of_codex("look");
+    let model_of = |desk: &PanelDesk| {
+        let called = desk.codex_was_called_with().unwrap();
+        let named = called.iter().position(|word| word == "--model");
+        named.map(|at| called[at + 1].clone())
+    };
+    let stands_in = json!({ "wanted": "astra", "id": "luna", "name": "LUNA" });
+    desk.codex_settings_name("astra");
+    let opened = desk.opens(&asked).unwrap();
+    assert_eq!(opened["standsIn"], stands_in);
+    desk.waits("its answer", &opened["terminal"], |view| {
+        view.stands == TalkStanding::Answered
+    });
+    assert_eq!(model_of(&desk).as_deref(), Some("luna"));
+
+    // It would go on with the model it ran on, whatever the settings name by now.
+    desk.codex_settings_name("small");
+    desk.codex_answers("t1", "two");
+    let again = desk.opens(&desk.going_on_with_codex(&asked)).unwrap();
+    assert_eq!(again["standsIn"]["wanted"], "gpt-5.6");
+    desk.answers_again(&again["terminal"], 2);
+    assert_eq!(model_of(&desk).as_deref(), Some("luna"));
+    desk.codex_answers("t2", "look");
+
+    // One the account has is the person's to pick, and is left to their settings where they picked none. One
+    // picked for another account gives way as well.
+    let of_another = json!({ "wanted": "terra", "id": "luna", "name": "LUNA" });
+    for (picked, named, is_called, stands_in) in [
+        (json!("small"), "astra", Some("small"), Value::Null),
+        (Value::Null, "small", None, Value::Null),
+        (json!("terra"), "small", Some("luna"), of_another),
+    ] {
+        desk.codex_settings_name(named);
+        let mut another = asked.clone();
+        another["id"] = json!(Uuid::new_v4());
+        another["model"] = picked;
+        let opened = desk.opens(&another).unwrap();
+        assert_eq!(opened["standsIn"], stands_in);
+        desk.waits("its answer", &opened["terminal"], |view| {
+            view.stands == TalkStanding::Answered
+        });
+        assert_eq!(model_of(&desk).as_deref(), is_called);
+    }
+}
+
+#[test]
 fn what_codex_cannot_be_held_to_starts_nothing_and_is_named() {
     let (desk, asked) = PanelDesk::of_codex("look");
     let with = |field: &str, is: Value| {

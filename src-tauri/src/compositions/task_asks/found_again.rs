@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError};
 
+use agent_talk::program::LastModel;
 use agent_talk::{Earlier, Heard, KeptSession, Said, SaidAt, SessionName};
 use started_work::kept_words;
 use terminal_host::{EarlierTalk, FileState};
@@ -90,6 +91,13 @@ impl OfTheApp {
         let session = talk.session()?;
         self.earlier(talk.program, &session, &talk.folder, "")?
             .ran_last()
+    }
+
+    /// The model that answered in this conversation last, as its file says.
+    pub(crate) fn model_last(&self, talk: &PanelTalk) -> Option<LastModel> {
+        let session = talk.session()?;
+        self.earlier(talk.program, &session, &talk.folder, "")?
+            .model_last()
     }
 
     pub(crate) fn state_of_file(&self, talk: &PanelTalk) -> Option<FileState> {

@@ -1,8 +1,8 @@
 import { useTranslations } from 'use-intl';
-import { Hand, KeyRound, Plug } from 'lucide-react';
+import { KeyRound, Plug } from 'lucide-react';
 import { DESTINATION_ICON } from '@/shared/config/destinations';
 import { handStandingOf, useHandState } from '@/features/mac-hand';
-import { AGENTS_HAND_ADDRESS, AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { useAiConnection } from '../../model/use-ai-connection';
 import { AgentDefaultsSettings } from '../pane-settings/AgentDefaultsSettings';
 import { AskBeforeEveryWriteSettings } from '../pane-settings/AskBeforeEveryWriteSettings';
@@ -39,8 +39,8 @@ function HandDoor({ onLeave }: { onLeave: () => void }) {
       testId="app-settings-door-atlas-hand"
       label={t('handLabel')}
       caption={t('handCaption', { state: t(`handState.${handStandingOf(hand)}`) })}
-      icon={Hand}
-      address={AGENTS_HAND_ADDRESS}
+      icon={DESTINATION_ICON.atlasHand}
+      address={DESTINATION_ADDRESS.atlasHand}
       onLeave={onLeave}
     />
   );

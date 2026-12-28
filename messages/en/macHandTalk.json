@@ -12,8 +12,8 @@
     "real": "Every press is real. Pressing Send sends at once, and you are not asked before each press.",
     "realAsked": "Every press is real. Pressing Send sends at once, so you are asked before each press.",
     "sends": "What the agent reads goes to the company that makes {maker}.",
-    "takeOff": "You can remove an always-allowed app any time in Agents › Atlas Hand.",
-    "takeOffOrAllowAll": "You can remove an always-allowed app any time in Agents › Atlas Hand. To stop being asked for each app, turn on “Allow every app” there.",
+    "takeOff": "You can remove an always-allowed app any time in Atlas Hand.",
+    "takeOffOrAllowAll": "You can remove an always-allowed app any time in Atlas Hand. To stop being asked for each app, turn on “Allow every app” there.",
     "also": {
       "title": "Let it use {app} as well?",
       "who": "{agent} has read {read} and now wants to press in {app}.",

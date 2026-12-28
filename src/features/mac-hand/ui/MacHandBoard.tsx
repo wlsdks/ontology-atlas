@@ -32,7 +32,7 @@ const NOTES = ['shut', 'real', 'words'] as const;
 type Press = ReturnType<typeof useHandPress>;
 
 /** The hand of the agents on this Mac: its one step in macOS first, then which apps they may use, all of them or those picked here. */
-export function MacHandTab() {
+export function MacHandBoard() {
   const t = useTranslations('macHand');
   const state = useHandState();
   const hand = useHandPress();
@@ -43,7 +43,7 @@ export function MacHandTab() {
   const idle = picks.length - counting.length;
   const used = everyApp.isAllowed ? usedAppsOf(state).filter(({ app }) => !counting.some(({ id }) => id === app.id)) : [];
   return (
-    <div data-testid="mac-hand-tab" className={cn(PAGE_FRAME, 'flex flex-col gap-8 pb-12 md:pt-10')}>
+    <div data-testid="mac-hand-board" className={cn(PAGE_FRAME, 'flex flex-col gap-8 pb-12 md:pt-10')}>
       <header>
         <h2 className="break-keep text-hero leading-hero font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]">{t('title')}</h2>
         <p className={cn('mt-2', PAGE_LEDE)}>{t('lede')}</p>

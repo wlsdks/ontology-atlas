@@ -86,6 +86,14 @@ export const ATLAS_GLYPHS = {
       { cx: 11.75, cy: 6.75, r: 1 },
     ],
   },
+  hand: {
+    metaphor: "a pointer pressing inside an app's window",
+    strokes: [
+      { d: "M17.25 8.25v-2.5a2.5 2.5 0 0 0-2.5-2.5h-9.5a2.5 2.5 0 0 0-2.5 2.5v7.5a2.5 2.5 0 0 0 2.5 2.5h2.5" },
+      { d: "M9.75 8.75l7.5 2.9-3.2 1.45-1.45 3.2z" },
+    ],
+    points: [{ cx: 6, cy: 6.5, r: 1 }],
+  },
   merged: {
     metaphor: "two lines joining into one",
     strokes: [

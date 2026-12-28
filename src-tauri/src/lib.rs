@@ -273,7 +273,36 @@ fn what_panels_ask_of<R: tauri::Runtime>(
             let own: Vec<_> = folders.map(|one| one.join(".claude.json")).collect();
             connectors::same_name::file_naming(name, folder, &own)
         }),
+        codex_models: Box::new({
+            let app = app.clone();
+            let models = compositions::task_asks::codex_models::CodexModels::by(Box::new(
+                move |asked_by, folder| codex_to_ask(&app, asked_by, folder),
+            ));
+            move |folder, wants| models.of(folder, wants)
+        }),
     }
+}
+
+/// The Codex that would run in a terminal of Atlas's, with the account and the settings it would have there.
+#[cfg(unix)]
+fn codex_to_ask(
+    _: &tauri::AppHandle<impl tauri::Runtime>,
+    asked_by: &str,
+    folder: &std::path::Path,
+) -> Option<std::process::Command> {
+    terminal_host::in_own_shell(&format!("codex {asked_by}"), folder)
+}
+
+/// No shell reads startup files here, so the program is looked for as it is for a terminal.
+#[cfg(not(unix))]
+fn codex_to_ask(
+    app: &tauri::AppHandle<impl tauri::Runtime>,
+    asked_by: &str,
+    folder: &std::path::Path,
+) -> Option<std::process::Command> {
+    let mut codex = runtime::program_here(app, "codex")?;
+    codex.arg(asked_by).current_dir(folder);
+    Some(codex)
 }
 
 /// The conversations of the tasks' agents and of the panels, one set for the app.

@@ -19,6 +19,7 @@ act_door::operations! {
     act hand_every_app_off::HandEveryAppOff;
     act hand_every_app_on::HandEveryAppOn;
     act hand_go_on::HandGoOn;
+    fetch hand_is_offered::HandIsOffered;
     act hand_permission_ask::HandPermissionAsk;
     act hand_pick::HandPick;
     stream hand_state::HandState;

@@ -18,6 +18,7 @@ import { Route as LocaleAppSplatRouteImport } from './routes/$locale/_app/$';
 import { Route as LocaleAppAgentsRouteImport } from './routes/$locale/_app/agents';
 import { Route as LocaleAppAllProjectsRouteImport } from './routes/$locale/_app/all-projects';
 import { Route as LocaleAppArchitectureRouteImport } from './routes/$locale/_app/architecture';
+import { Route as LocaleAppAtlasHandRouteImport } from './routes/$locale/_app/atlas-hand';
 import { Route as LocaleAppAutomationsRouteImport } from './routes/$locale/_app/automations';
 import { Route as LocaleAppChangesRouteImport } from './routes/$locale/_app/changes';
 import { Route as LocaleAppDeliverablesRouteImport } from './routes/$locale/_app/deliverables';
@@ -87,6 +88,11 @@ const LocaleAppAllProjectsRoute = LocaleAppAllProjectsRouteImport.update({
 const LocaleAppArchitectureRoute = LocaleAppArchitectureRouteImport.update({
   id: '/architecture',
   path: '/architecture',
+  getParentRoute: () => LocaleAppRouteRoute,
+} as any);
+const LocaleAppAtlasHandRoute = LocaleAppAtlasHandRouteImport.update({
+  id: '/atlas-hand',
+  path: '/atlas-hand',
   getParentRoute: () => LocaleAppRouteRoute,
 } as any);
 const LocaleAppAutomationsRoute = LocaleAppAutomationsRouteImport.update({
@@ -235,6 +241,7 @@ export interface FileRoutesByFullPath {
   '/$locale/agents': typeof LocaleAppAgentsRoute;
   '/$locale/all-projects': typeof LocaleAppAllProjectsRoute;
   '/$locale/architecture': typeof LocaleAppArchitectureRoute;
+  '/$locale/atlas-hand': typeof LocaleAppAtlasHandRoute;
   '/$locale/automations': typeof LocaleAppAutomationsRoute;
   '/$locale/changes': typeof LocaleAppChangesRoute;
   '/$locale/deliverables': typeof LocaleAppDeliverablesRoute;
@@ -271,6 +278,7 @@ export interface FileRoutesByTo {
   '/$locale/agents': typeof LocaleAppAgentsRoute;
   '/$locale/all-projects': typeof LocaleAppAllProjectsRoute;
   '/$locale/architecture': typeof LocaleAppArchitectureRoute;
+  '/$locale/atlas-hand': typeof LocaleAppAtlasHandRoute;
   '/$locale/automations': typeof LocaleAppAutomationsRoute;
   '/$locale/changes': typeof LocaleAppChangesRoute;
   '/$locale/deliverables': typeof LocaleAppDeliverablesRoute;
@@ -309,6 +317,7 @@ export interface FileRoutesById {
   '/$locale/_app/agents': typeof LocaleAppAgentsRoute;
   '/$locale/_app/all-projects': typeof LocaleAppAllProjectsRoute;
   '/$locale/_app/architecture': typeof LocaleAppArchitectureRoute;
+  '/$locale/_app/atlas-hand': typeof LocaleAppAtlasHandRoute;
   '/$locale/_app/automations': typeof LocaleAppAutomationsRoute;
   '/$locale/_app/changes': typeof LocaleAppChangesRoute;
   '/$locale/_app/deliverables': typeof LocaleAppDeliverablesRoute;
@@ -347,6 +356,7 @@ export interface FileRouteTypes {
     | '/$locale/agents'
     | '/$locale/all-projects'
     | '/$locale/architecture'
+    | '/$locale/atlas-hand'
     | '/$locale/automations'
     | '/$locale/changes'
     | '/$locale/deliverables'
@@ -383,6 +393,7 @@ export interface FileRouteTypes {
     | '/$locale/agents'
     | '/$locale/all-projects'
     | '/$locale/architecture'
+    | '/$locale/atlas-hand'
     | '/$locale/automations'
     | '/$locale/changes'
     | '/$locale/deliverables'
@@ -420,6 +431,7 @@ export interface FileRouteTypes {
     | '/$locale/_app/agents'
     | '/$locale/_app/all-projects'
     | '/$locale/_app/architecture'
+    | '/$locale/_app/atlas-hand'
     | '/$locale/_app/automations'
     | '/$locale/_app/changes'
     | '/$locale/_app/deliverables'
@@ -518,6 +530,13 @@ declare module '@tanstack/react-router' {
       path: '/architecture';
       fullPath: '/$locale/architecture';
       preLoaderRoute: typeof LocaleAppArchitectureRouteImport;
+      parentRoute: typeof LocaleAppRouteRoute;
+    };
+    '/$locale/_app/atlas-hand': {
+      id: '/$locale/_app/atlas-hand';
+      path: '/atlas-hand';
+      fullPath: '/$locale/atlas-hand';
+      preLoaderRoute: typeof LocaleAppAtlasHandRouteImport;
       parentRoute: typeof LocaleAppRouteRoute;
     };
     '/$locale/_app/automations': {
@@ -717,6 +736,7 @@ interface LocaleAppRouteRouteChildren {
   LocaleAppAgentsRoute: typeof LocaleAppAgentsRoute;
   LocaleAppAllProjectsRoute: typeof LocaleAppAllProjectsRoute;
   LocaleAppArchitectureRoute: typeof LocaleAppArchitectureRoute;
+  LocaleAppAtlasHandRoute: typeof LocaleAppAtlasHandRoute;
   LocaleAppAutomationsRoute: typeof LocaleAppAutomationsRoute;
   LocaleAppChangesRoute: typeof LocaleAppChangesRoute;
   LocaleAppDeliverablesRoute: typeof LocaleAppDeliverablesRoute;
@@ -749,6 +769,7 @@ const LocaleAppRouteRouteChildren: LocaleAppRouteRouteChildren = {
   LocaleAppAgentsRoute: LocaleAppAgentsRoute,
   LocaleAppAllProjectsRoute: LocaleAppAllProjectsRoute,
   LocaleAppArchitectureRoute: LocaleAppArchitectureRoute,
+  LocaleAppAtlasHandRoute: LocaleAppAtlasHandRoute,
   LocaleAppAutomationsRoute: LocaleAppAutomationsRoute,
   LocaleAppChangesRoute: LocaleAppChangesRoute,
   LocaleAppDeliverablesRoute: LocaleAppDeliverablesRoute,

@@ -3,24 +3,26 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
-use agent_talk::program::Mode;
-use agent_talk::{TurnLimit, WrittenBy};
+use agent_programs::codex_models::OfferedModels;
+use agent_talk::program::{Mode, ModelName};
+use agent_talk::{SessionName, TurnLimit, WrittenBy};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, List, Operation, Text, lists_codes, wire,
 };
 use started_work::kept_words;
-use terminal_host::{Refusal, RuledStart, Size};
+use terminal_host::{Refusal, RuledRun, RuledStart, Size};
 use uuid::Uuid;
 
 use super::LeftRunning;
+use crate::compositions::task_asks::codex_models::Wants;
 use crate::compositions::task_asks::kept_talks::{KeptPanel, KeptTalk};
 use crate::compositions::task_asks::panel_run::{
-    OfOpening, Prepared, check, kind_of, name_of_atlas_server, prepare,
+    OfOpening, PlaceOfRun, Prepared, check, kind_of, name_of_atlas_server, prepare,
 };
 use crate::compositions::task_asks::panels::{PanelTalk, RunKind};
 use crate::compositions::task_asks::program_of_talk::ProgramOfTalk;
 use crate::compositions::task_asks::reads::Reads;
-use crate::compositions::task_asks::talks::{Ceiling, Ends, OfPanel, Whose};
+use crate::compositions::task_asks::talks::{Ceiling, Ends, OfPanel, OfTalk, Whose};
 use crate::compositions::task_asks::unseen::end_unseen;
 use crate::vault::AskedVault;
 use crate::workarounds::CommandsHere;
@@ -195,6 +197,33 @@ pub(crate) struct TalkOpened {
     /// How a fix runs its commands here. `None` for any other conversation.
     fix_commands: Option<FixCommands>,
     hand: HandOfTalk,
+    /// Where another model answers than the one that was picked, or that the person's settings name.
+    stands_in: Option<StandInModel>,
+}
+
+/// The name a program takes one of its models by.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ModelId(pub(crate) String);
+
+/// The model that answers in the place of one the account does not have.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct StandInModel {
+    pub(crate) wanted: ModelId,
+    pub(crate) id: ModelId,
+    pub(crate) name: String,
+}
+
+impl StandInModel {
+    /// `None` where the account has `wanted`.
+    pub(crate) fn of(offered: &OfferedModels, wanted: &str) -> Option<Self> {
+        offered.in_place_of(wanted).map(|model| Self {
+            wanted: ModelId(wanted.to_owned()),
+            id: ModelId(model.id.clone()),
+            name: model.name.clone(),
+        })
+    }
 }
 
 /// Whether the agent of a conversation can look at the apps of this Mac and press in them.
@@ -446,6 +475,11 @@ fn account_of(talk: &PanelTalk) -> Option<PathBuf> {
     account.map(Path::to_path_buf)
 }
 
+fn session_of(talk: &PanelTalk) -> Result<SessionName, TalkOpenFailure> {
+    let session = talk.session().ok_or(TalkOpenFailure::CannotGoOn)?;
+    Ok(session.name)
+}
+
 impl Reads {
     /// `None` for one that begins.
     fn earlier(&self, asked: &TalkOpenInput) -> Result<Option<Arc<PanelTalk>>, TalkOpenFailure> {
@@ -508,30 +542,78 @@ impl Reads {
         })
     }
 
+    /// Where the account lacks the model that would answer, as every message would fail.
+    fn model_that_stands_in(
+        &self,
+        program: TalkProgram,
+        picked: Option<&str>,
+        earlier: Option<&PanelTalk>,
+        folder: &Path,
+    ) -> Option<StandInModel> {
+        let offered = self.app.models_of(program, folder, Wants::Lately)?;
+        let runs_with = |talk: &PanelTalk| {
+            let of = OfTalk::new(Whose::Panel, &talk.terminal()?);
+            self.talks
+                .of(&of, |talk| talk.view().runs_with.model.clone())
+        };
+        let ran = earlier.and_then(runs_with);
+        let wanted = match picked.map(str::to_owned).or(ran) {
+            Some(wanted) => wanted,
+            // Codex goes on with the model that answered last, whatever the settings name by now.
+            None => match earlier.and_then(|talk| self.app.model_last(talk)) {
+                Some(last) if last.is_of_another_maker => return None,
+                Some(last) => last.model,
+                None => offered.named.clone()?,
+            },
+        };
+        StandInModel::of(&offered, &wanted)
+    }
+
+    fn names_a_model_it_has(
+        &self,
+        run: &mut RuledRun,
+        asked: &TalkOpenInput,
+        earlier: Option<&PanelTalk>,
+        place: &PlaceOfRun,
+    ) -> Option<StandInModel> {
+        let picked = run.model.as_ref().map(ModelName::as_str);
+        let model = self.model_that_stands_in(asked.program, picked, earlier, place.folder())?;
+        run.model = Some(ModelName::read(&model.id.0)?);
+        Some(model)
+    }
+
+    /// Two agents would write into one conversation, which only the person can want.
+    fn is_not_elsewhere(
+        &self,
+        talk: &PanelTalk,
+        conversation: &TalkConversation,
+    ) -> Result<(), TalkOpenFailure> {
+        let is_wanted_here = matches!(
+            conversation,
+            TalkConversation::GoesOn {
+                also_elsewhere: true,
+                ..
+            }
+        );
+        let is_elsewhere = !is_wanted_here
+            && talk.program == ProgramOfTalk::ClaudeCode
+            && !self.runs_here(talk)
+            && (self.app.runs_now)(&session_of(talk)?);
+        (!is_elsewhere)
+            .then_some(())
+            .ok_or(TalkOpenFailure::RunsElsewhere)
+    }
+
     fn open(&self, target: &TalkOpenTarget, folder: &Path) -> Result<TalkOpened, TalkOpenFailure> {
         let TalkOpenTarget { id, asked } = target;
         let pages_gone = self.pages.gone();
         let earlier = self.earlier(asked)?;
-        let named = |talk: &PanelTalk| {
-            let session = talk.session().ok_or(TalkOpenFailure::CannotGoOn)?;
-            Ok(session.name)
-        };
         let start = match &earlier {
             None => RuledStart::Anew(Uuid::new_v4()),
-            Some(talk) => RuledStart::GoesOn(named(talk)?),
+            Some(talk) => RuledStart::GoesOn(session_of(talk)?),
         };
-        if let (
-            Some(talk),
-            TalkConversation::GoesOn {
-                also_elsewhere: false,
-                ..
-            },
-        ) = (&earlier, &asked.conversation)
-            && talk.program == ProgramOfTalk::ClaudeCode
-            && !self.runs_here(talk)
-            && (self.app.runs_now)(&named(talk)?)
-        {
-            return Err(TalkOpenFailure::RunsElsewhere);
+        if let Some(talk) = &earlier {
+            self.is_not_elsewhere(talk, &asked.conversation)?;
         }
         // All that can be refused is, before the agent that runs is ended.
         let name = earlier
@@ -555,13 +637,15 @@ impl Reads {
         if let Some(talk) = &earlier {
             self.bring_up_to_date(talk);
         }
+        // Codex may take a second or two to say, and the agent that runs is ended after that.
+        let stands_in = self.names_a_model_it_has(&mut run, asked, earlier.as_deref(), &place);
         let before = earlier.as_ref().and_then(|talk| talk.terminal());
         if let (Some(talk), Some(terminal)) = (&earlier, &before) {
             if !self.ends_agent(terminal) {
                 return Err(TalkOpenFailure::DidNotStart);
             }
             // It may have been cleared in the meantime.
-            run.start = RuledStart::GoesOn(named(talk)?);
+            run.start = RuledStart::GoesOn(session_of(talk)?);
         }
         run.mode = self.mode_on_the_line(run.mode, earlier.as_deref(), folder);
         let talk = earlier.unwrap_or_else(|| {
@@ -607,6 +691,7 @@ impl Reads {
             atlas_server,
             fix_commands: place.fix().map(commands_of),
             hand,
+            stands_in,
         };
         let is_held = |terminal: &str| self.talks.holds(terminal);
         self.panels.opened(&talk, *id, told.clone(), is_held);

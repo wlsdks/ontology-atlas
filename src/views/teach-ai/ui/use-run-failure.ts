@@ -31,6 +31,7 @@ export function useRunFailure(): (failed: { refusal: unknown; noAnswer: NoAnswer
     switch (kind) {
       case 'limit': return { sentence: t('limit.title'), repair: null, raw };
       case 'auth': return { sentence: t('auth.titleClaude'), repair: { runtimeId }, raw };
+      case 'model': return { sentence: t('model.title'), repair: null, raw };
       case 'talkOpen': {
         const refusal = openRefusalOf(error);
         return { sentence: refusal.is === 'refused' ? knownFailure({ code: refusal.code }) ?? otherwise : tNotBegun(refusal.why as WhyNotBegun | 'not-heard', { program: nameOfProgram('claude-code') }), repair: null, raw: lines.join('\n') || null };

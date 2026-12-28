@@ -77,6 +77,8 @@ stays in this file.
 │ │                          worktrees                   │
 │ ├─ /agents                 Agent setup: chat · MCP ·   │
 │ │                          models tabs                 │
+│ ├─ /atlas-hand             the apps of this Mac an     │
+│ │                          agent may use (macOS)       │
 │ ├─ /mcp                    compatibility → /agents      │
 │ ├─ /projects               Domains: project list       │
 │ ├─ /project/fallback       project detail + editor     │
@@ -1373,6 +1375,10 @@ in a test browser that installs the faked app runtime). The bundled
                            Since 2026-12-21 (decision "Agent setup returns to Agents")
                            it is Agent setup on every folder, and the Agents tile of every
                            rail but the example's opens it and nothing else
+/atlas-hand                Atlas Hand: which apps of this Mac an agent may use, the one macOS
+                           permission and Off for all of it. Its tile, key and search row show
+                           only on macOS in a build with the hand; elsewhere the address opens
+                           /agents. A tab of Agents until 2026-12-28, in no release
 /mcp                       compatibility redirect → /agents/?tab=mcp (2026-09-17). Its own
                            section rides along as ?mcp=share|connectors, and every other
                            parameter travels unchanged, which is what keeps the installed
@@ -1555,7 +1561,7 @@ for observed read/completion events; it adds no polling or idle simulation.
 **One piece of code decides which nav item is active; each screen size shows a
 different list of buttons.** A codebase folder's desktop rail shows Map, Harness,
 Domains and Wiki, then after a gap Needs you (`/for-you`), Work (`/work-status`), Review and Git, then
-after another gap Agents (`/agents`, agent setup) (`DESTINATIONS`, whose `rail` gives each its group and place); each tile names its job in a one-line hint on hover and focus
+after another gap Agents (`/agents`, agent setup) and, where the build has it, Atlas Hand (`/atlas-hand`) (`DESTINATIONS`, whose `rail` gives each its group and place); each tile names its job in a one-line hint on hover and focus
 (`navRail.hints`). The Agents page carries three body
 tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
 bar shows Map, Architecture, Wiki and Projects. The Wiki holds Sources and the pages;

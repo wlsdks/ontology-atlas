@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { wordsOfFailure } from '../talk/standing-of-talk';
 import { readTalkTrouble } from './talk-trouble';
 
 /**
@@ -18,6 +19,11 @@ describe('translating errors: translates only what is known and folds the origin
   it('reads a different sentence from another tool into the same branch', () => {
     expect(readTalkTrouble('Authentication required').kind).toBe('auth');
     expect(readTalkTrouble('Error: unauthorized (401)').kind).toBe('auth');
+  });
+
+  it('names a model the account lacks, as Atlas and as Codex word it', () => {
+    expect(readTalkTrouble(wordsOfFailure('no-such-model')).kind).toBe('model');
+    expect(readTalkTrouble("The 'gpt-6-astra' model is not supported when using Codex with a ChatGPT account.").kind).toBe('model');
   });
 
   it('**invents nothing** for what it could not recognize', () => {
