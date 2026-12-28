@@ -211,7 +211,7 @@ describe('what is said of where a message goes', () => {
   it('names what Atlas keeps of Mac apps, over the box and in the menu of who answers', async () => {
     newClaude();
     render(
-      <TalkUnderHead title="Folder chat" name="Moru" agent="Claude Code" closeLabel="Close" closeTestId="close" onClose={() => {}}>
+      <TalkUnderHead title="Folder chat" name="Moru" closeLabel="Close" closeTestId="close" onClose={() => {}}>
         <AgentTalkPanel {...PANEL} />
       </TalkUnderHead>,
     );

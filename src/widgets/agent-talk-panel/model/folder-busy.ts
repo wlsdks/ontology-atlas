@@ -1,6 +1,8 @@
 import { useTranslations } from 'use-intl';
 
+import { talkProgramOf } from '@/features/agent-talk';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { nameOfProgram } from '@/shared/lib/agent-chat/talk/talk-program';
 import { screenPathOf, type AppAddress } from '@/shared/lib/navigation/app-address';
 
 import type { WorkUnderWay } from './use-leave-conversation';
@@ -29,6 +31,8 @@ export interface FolderBusy {
   commands: readonly string[];
   /** The screen that conversation belongs to. */
   screen: ChatScreen | null;
+  /** Who it is with, where the person picked another agent in the same chat and knows it by that. */
+  agent?: string | null;
   stop: () => void;
   /** Asks again whether a command left there still runs. */
   look?: () => void;
@@ -38,6 +42,12 @@ export interface FolderBusy {
 export function chatScreenOf({ sentFrom, askDoor }: { sentFrom?: AppAddress; askDoor?: AppAddress }): ChatScreen | null {
   const door = sentFrom ?? askDoor;
   return door ? CHAT_SCREENS.get(screenPathOf(door)) ?? null : null;
+}
+
+/** The agent as the picker beside Send names it. */
+export function agentNameOf({ runtimeId, runtimeLabel }: { runtimeId: string; runtimeLabel: string }): string {
+  const program = talkProgramOf(runtimeId);
+  return program === null ? runtimeLabel : nameOfProgram(program);
 }
 
 /** For a sentence about that conversation: `known` picks the one that names its screen. */

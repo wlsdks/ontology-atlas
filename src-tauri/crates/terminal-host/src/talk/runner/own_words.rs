@@ -5,7 +5,7 @@ use agent_talk::program::TalkProgram;
 use agent_talk::{ItemKey, Said, SaidAt, Sending};
 
 use super::Runner;
-use crate::sending::squeezed;
+use crate::sending::{is_the_command, squeezed};
 use crate::talk::drawn_line::reads_as;
 
 /// The newest message that was sent from Atlas, until the agent says it back.
@@ -17,7 +17,7 @@ pub(super) struct OwnWords {
 
 impl OwnWords {
     pub(super) fn reads(&self, program: &dyn TalkProgram, prompt: &str) -> bool {
-        reads_as(program, &squeezed(prompt), &self.text)
+        reads_as(program, &squeezed(prompt), &self.text) || is_the_command(prompt, &self.text)
     }
 }
 

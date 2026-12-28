@@ -80,3 +80,7 @@ export {
   type ToolLabel,
 } from './model/tool-calls/tool-label';
 export { modelsOfRuntime } from "./model/talk/models-of-talk";
+export { NO_MODEL_NAMED } from './model/talk/models-of-talk';
+export { AnswererChoice } from "./ui/AnswererChoice";
+export { markOfRuntime } from "./model/session-choices/agent-mark";
+export { pickAhead, usePickedAhead, type PickedOfAgent } from "./model/session-choices/picked-ahead";

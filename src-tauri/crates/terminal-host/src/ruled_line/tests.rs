@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use agent_programs::ClaudeCode;
-use agent_talk::program::{Attaches, Mode, ModelName, Settings, Tools};
+use agent_talk::program::{Attaches, Effort, Mode, ModelName, Settings, Tools};
 use agent_talk::{SessionName, TurnLimit};
 use uuid::Uuid;
 
@@ -23,6 +23,7 @@ fn run() -> RuledRun {
         attaches: Attaches::WhatIsNamed,
         mode: Mode::Asks,
         model: None,
+        effort: None,
         atlas_server: None,
         limit: TurnLimit::Follows,
         message_id: Uuid::nil(),
@@ -97,12 +98,13 @@ fn each_choice_is_one_option_and_only_where_it_was_made() {
     let mut chosen = run();
     chosen.start = RuledStart::GoesOn(SessionName::read("a-1").unwrap());
     chosen.model = ModelName::read("opus[1m]");
+    chosen.effort = Effort::read("xhigh");
     chosen.tools = Tools::None;
     chosen.instructions = Some("x".into());
     let shown = line(&chosen);
     for option in [
         " --resume a-1 ",
-        " --model 'opus[1m]' ",
+        " --model 'opus[1m]' --effort 'xhigh' ",
         r#" --tools "" --strict-mcp-config --disable-slash-commands --disallowedTools "mcp__*" "#,
         r#" --append-system-prompt-file "$atlas_run/instructions.txt" "#,
     ] {

@@ -22,7 +22,8 @@
     "failed": {
       "start": "{agent}를 시작하지 못했어요",
       "again": "다시 시도"
-    }
+    },
+    "asks": "지금 해 볼 만한 요청"
   },
   "codeCopy": "복사",
   "codeCopied": "복사했어요",
@@ -221,6 +222,7 @@
   },
   "close": "대화 닫기",
   "composerPlaceholder": "물어보거나 일을 시켜요",
+  "composerPlaceholderQueues": "지금 써 두면 답이 끝난 뒤에 보내요",
   "composerPlaceholderSubject": "{subject}에 대해 물어보거나 시켜요",
   "startingSuggestions": "처음 해 볼 만한 요청",
   "composerHint": "Enter로 보내고 ⇧Enter로 줄바꿈",
@@ -243,12 +245,26 @@
   "modeUnverified": "{name} · 확인 안 됨",
   "modeUnverifiedHint": "이 방식은 아직 확인 안 했어요.",
   "runtimePicker": "대화할 에이전트",
-  "runtimeGroup": {
-    "codingAgents": "내 코딩 에이전트",
-    "codingAgentsHint": "그 프로그램에서, 그 도구와 계정으로 돌아가요",
-    "directModel": "모델에 직접",
-    "directModelHint": "Atlas가 요청을 하나씩 보내고 기록에 남겨요",
-    "afterTurn": "{kind} · 이 답이 끝난 뒤"
+  "answerer": {
+    "another": "따로 대화해요",
+    "anotherEnds": "고르면 지금 답을 멈춰요",
+    "afterTurn": "답이 끝나면 바꿀 수 있어요",
+    "unnamed": "기본 모델",
+    "default": "기본",
+    "direct": "모델에 직접",
+    "directHint": "Atlas가 요청을 하나씩 보내고 기록에 남겨요",
+    "effortOf": "{model} 추론 강도",
+    "effortHint": "높을수록 더 오래 생각해요",
+    "effortNone": "이 모델은 강도를 따로 고르지 않아요",
+    "effortUntold": "{agent}가 쓸 수 있는 모델을 아직 알려 주지 않았어요",
+    "effort": {
+      "minimal": "최소",
+      "low": "낮음",
+      "medium": "보통",
+      "high": "높음",
+      "xhigh": "더 높음",
+      "max": "최대"
+    }
   },
   "tool": {
     "connect": "폴더 연결",
@@ -387,7 +403,8 @@
     },
     "model": {
       "title": "이 계정에 없는 모델이에요",
-      "hint": "에이전트 이름을 눌러 다른 모델을 고른 뒤 「다시 시도」를 누르세요. 쓸 수 있는 모델은 요금제에 따라 달라요."
+      "hint": "보내기 옆에서 다른 모델을 고른 뒤 「다시 시도」를 누르세요. 쓸 수 있는 모델은 요금제에 따라 달라요.",
+      "pick": "이 계정에 있는 모델을 고르고 다시 보내 주세요. 설정 파일은 바뀌지 않아요."
     },
     "unknown": {
       "title": "문제가 생겼어요",
@@ -427,6 +444,8 @@
   },
   "notice": {
     "turnFailed": "답이 끝나기 전에 실패했어요. 여기까지가 받은 전부예요.",
+    "turnFailedBeforeAnswer": "답이 시작되기 전에 실패해서 받은 내용이 없어요.",
+    "turnWithoutModel": "이 계정에 없는 모델이라 답하지 못했어요.",
     "turnCutOff": "답이 끝나기 전에 끊겼어요. 여기까지가 받은 전부예요.",
     "modeMoved": "에이전트가 이 대화를 {known, select, yes {{from} 방식에서 } other {}}{mode} 방식으로 옮겼어요. 이 방식은 파일 수정을 먼저 묻지 않고 받아들여요.",
     "autoRefused": "묻지 않고 거절했어요 · {detail}. 이 대화에 허용된 범위 밖이라서요.",
@@ -497,7 +516,7 @@
     }
   },
   "modeName": {
-    "the-persons": "내 설정대로",
+    "the-persons": "내 권한 설정",
     "default": "물어보고 진행",
     "plan": "계획만 세우기",
     "auto": "자동",
@@ -526,10 +545,10 @@
     "seeReport": "보고서 보기",
     "seeAnswer": "새 답 보기"
   },
-  "folderBusy": "{known, select, yes {「{screen}」 화면의 대화가 이 폴더에서 작업 중이에요.} other {다른 대화가 이 폴더에서 작업 중이에요.}} 여기에 쓴 요청은 그 대화가 끝나는 대로 보내요. 지금 끝내려면 「중지」를 누르세요.",
-  "folderWaiting": "{known, select, yes {「{screen}」 화면의 대화가 답을 기다리고 있어요.} other {이 폴더의 다른 대화가 답을 기다리고 있어요.}} 여기에 쓴 요청은 그 대화가 끝나는 대로 보내요. 지금 끝내려면 「중지」를 누르세요.",
-  "folderRunning": "{known, select, yes {「{screen}」 화면의 대화가 시작한 명령이 아직 실행 중이에요.} other {이 폴더의 다른 대화가 시작한 명령이 아직 실행 중이에요.}} 여기에 쓴 요청은 명령이 끝나는 대로 보내요. 지금 끝내려면 「중지」를 누르세요.",
-  "folderPerhaps": "{known, select, yes {「{screen}」 화면의 대화가 시작한 명령이 아직 실행 중인지 Atlas가 알 수 없어요.} other {이 폴더의 다른 대화가 시작한 명령이 아직 실행 중인지 Atlas가 알 수 없어요.}} 여기에 쓴 요청은 「중지」를 누르면 보내요. 실행 중이던 명령도 함께 멈춰요.",
+  "folderBusy": "{known, select, agent {「{agent}」 대화가 이 폴더에서 작업 중이에요.} yes {「{screen}」 화면의 대화가 이 폴더에서 작업 중이에요.} other {다른 대화가 이 폴더에서 작업 중이에요.}} 여기에 쓴 요청은 그 대화가 끝나는 대로 보내요. 지금 끝내려면 「중지」를 누르세요.",
+  "folderWaiting": "{known, select, agent {「{agent}」 대화가 답을 기다리고 있어요.} yes {「{screen}」 화면의 대화가 답을 기다리고 있어요.} other {이 폴더의 다른 대화가 답을 기다리고 있어요.}} 여기에 쓴 요청은 그 대화가 끝나는 대로 보내요. 지금 끝내려면 「중지」를 누르세요.",
+  "folderRunning": "{known, select, agent {「{agent}」 대화가 시작한 명령이 아직 실행 중이에요.} yes {「{screen}」 화면의 대화가 시작한 명령이 아직 실행 중이에요.} other {이 폴더의 다른 대화가 시작한 명령이 아직 실행 중이에요.}} 여기에 쓴 요청은 명령이 끝나는 대로 보내요. 지금 끝내려면 「중지」를 누르세요.",
+  "folderPerhaps": "{known, select, agent {「{agent}」 대화가 시작한 명령이 아직 실행 중인지 Atlas가 알 수 없어요.} yes {「{screen}」 화면의 대화가 시작한 명령이 아직 실행 중인지 Atlas가 알 수 없어요.} other {이 폴더의 다른 대화가 시작한 명령이 아직 실행 중인지 Atlas가 알 수 없어요.}} 여기에 쓴 요청은 「중지」를 누르면 보내요. 실행 중이던 명령도 함께 멈춰요.",
   "sendWhenFree": "다른 대화가 끝나면 보내요",
   "commandLeft": "명령 실행 중",
   "mapRun": {
@@ -591,6 +610,7 @@
       "asks": "{program}가 묻고 있어요. 아래 터미널에서 답해 주세요. 답할 때까지 기다려요.",
       "unread": "이 대화는 터미널에서만 볼 수 있어요.",
       "noMore": "이 터미널에서 더는 소식을 받을 수 없어요. 대화는 여기서만 이어져요.",
+      "command": "명령의 메뉴나 결과가 여기 보여요. 다 봤으면 대화로 돌아가세요.",
       "opened": "같은 {program}를 터미널로 보고 있어요.",
       "back": "대화로 돌아가기",
       "label": "{program} 터미널",
@@ -658,10 +678,7 @@
         "for-the-person-everywhere": "모든 폴더에서 나에게"
       }
     },
-    "commands": {
-      "open": "{program}의 명령 목록은 터미널에서만 볼 수 있어요.",
-      "later": "{program}의 명령 목록은 터미널에서만 볼 수 있어요. 터미널은 다음 메시지를 보내면 열려요."
-    },
+    "commands": "Enter를 누르면 {program} 명령을 바로 실행해요. 메뉴나 결과는 터미널에 보여요.",
     "toolsLeftOut": "새 대화에서 쓰지 않는 도구: {tools}. 허용한 뒤에 바뀌었어요. 에이전트 화면에서 다시 허용하면 써요.",
     "wholeWords": "Codex는 메시지를 다 쓴 뒤에 보내 줘요. 쓰는 중인 글은 터미널에서 볼 수 있어요."
   }

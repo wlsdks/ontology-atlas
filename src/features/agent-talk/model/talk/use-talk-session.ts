@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'use-intl';
 
-import { wordsAbout, type TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
+import { wordsAbout } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { GivenAnswer, HandOfTalk, OpenAsk, TalkChange, TalkLine, TalkPanel, TalkView, TurnLimit, WrittenBy } from '@/shared/contract/task-asks';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import type { AgentWorkReceipt } from '@/shared/lib/meaning-transition/agent-work-receipt';
@@ -24,7 +24,9 @@ import { sessionSystemPrompt } from '../runtime-wiring/vault-handoff-prompt';
 import { hasVaultMcpServer } from '../runtime-wiring/vault-mcp-server';
 import type { TalkSessionChoices } from '../session-choices/talk-session-choices';
 import { modeKeepsGate } from '../session-choices/mode-safety';
-import { rememberedModel, rememberModel } from '../session-choices/remembered-choices';
+import { pickAhead, talkPickedAhead, usePickedAhead } from '../session-choices/picked-ahead';
+import { readTalkTrouble } from '../trouble/talk-trouble';
+import { rememberedEffort, rememberedModel, rememberEffort, rememberModel } from '../session-choices/remembered-choices';
 import { withoutErrorEcho } from '../trouble/error-echo';
 import { isSameTrouble } from '../trouble/talk-trouble';
 import { turnEventsSnapshot, type TalkTurnCompletion, type TalkTurnStart, type ActiveTurn, type PastTurn } from '../turns/talk-turn';
@@ -37,9 +39,10 @@ import type { KeptTalk, StaysFor, UseTalkSessionOptions, UseSession } from '../h
 import { endedReceipt, workReceipt } from '../work-receipts/work-receipt';
 import { requestOf } from './ask-of-talk';
 import { askThePerson, type Pressed } from './ask-the-person';
-import { MODELS_OF_TALK, modelsOffered, tellsItsModels } from './models-of-talk';
+import { NO_MODEL_NAMED, type ModelsOffer } from './models-of-talk';
+import { modelsTold } from './models-told';
 import { offerShownOf } from './offer-shown';
-import { forPanelOf, latestOf, openTalks, summariesOf, unseenOf } from './past-talks';
+import { forPanelOf, latestOf, listedIn, openTalks, summariesOf, unseenOf } from './past-talks';
 import { canOpenWith, instructionsFor, NEEDS_CLAUDE_CODE, talkProgramOf } from './program-of-talk';
 import { beganAgain, failureOfStep, FIX_COMMANDS_ASK, isPlanStep, modelStandsIn, noticesOfStep, NOT_KEPT, NOTHING_TOLD, planEntriesOf, readsDetail, rowOf, UNHEARD_PAST, withNotices, withRow } from './rows-of-talk';
 import type { SessionTalk } from './session-talk';
@@ -47,10 +50,7 @@ import { needsTerminalOf, openFailure } from './standing-of-talk';
 import { createTalkLink, type TalkLink } from './talk-link';
 import { CANNOT_GO_ON, type TalkOpened, type TalkOpening, type TalksHere, type TalkWire } from './talk-contract';
 import { followUndo, type UndoFollowed } from './undo-of-talk';
-import {
-  heardInTalk, heldBecame, heldFor, inNoTerminal, isOfHeldTurn, NO_TURNS, openingNotEntered, released, rowOfSaid, waitingIn, withoutSent, withSent,
-  type Said, type Sent, type TurnBook,
-} from './whose-turn';
+import { commandEntered, heardInTalk, heldBecame, heldFor, inNoTerminal, isOfHeldTurn, NO_TURNS, openingNotEntered, released, rowOfSaid, type Said, type Sent, type TurnBook, waitingIn, withoutSent, withSent } from './whose-turn';
 
 /** After this long without a word, Claude Code most likely asks its first question, which only its terminal shows. */
 export const LONG_UNHEARD_MS = 6_000;
@@ -78,21 +78,27 @@ const stricter = (one: TurnLimit, other: TurnLimit): TurnLimit => (STRICTNESS.in
 const panelOf = (job: string | null): TalkPanel => (job === null ? { kind: 'of-the-folder' } : { kind: 'of-a-job', job });
 const REFUSED = { kind: 'refuse', reason: '' } as const satisfies GivenAnswer;
 
-/** No model is named, so the picker names the agent alone. */
-const NO_MODEL_NAMED = 'the-persons';
-type OfferedModels = TalkSessionChoices['models'];
-const knownModel = (offered: OfferedModels, id: string | null): string | null => (offered.some((model) => model.id === id) ? id : null);
+const knownModel = ({ models, answers }: ModelsOffer, id: string | null): string | null => (answers?.id === id || models.some((model) => model.id === id) ? id : null);
+const effortsOf = ({ models, answers, efforts }: ModelsOffer, id: string | null): readonly string[] =>
+  (id === null ? efforts : [...models, ...(answers ? [answers] : [])].find((model) => model.id === id)?.efforts ?? []);
 
 interface ModelOfTalk {
   chosen: string | null;
   /** It ran with a chosen one, which it keeps as it goes on: the person's own setting no longer reaches it. */
   isFixed: boolean;
+  effort: string | null;
 }
-const NO_MODEL: ModelOfTalk = { chosen: null, isFixed: false };
+const NO_MODEL: ModelOfTalk = { chosen: null, isFixed: false, effort: null };
 
-const choicesOf = (offered: OfferedModels, currentModeId: string, { chosen, isFixed }: ModelOfTalk): TalkSessionChoices => ({
-  models: [...(chosen === null || !isFixed ? [{ id: NO_MODEL_NAMED, name: '', description: null }] : []), ...offered],
-  currentModelId: chosen ?? NO_MODEL_NAMED, modes: MODES, currentModeId, unverifiedModeIds: [], droppedModeCount: 0,
+/** One that `chosen` cannot think for is let go of; what a model takes is not known before its program was asked. */
+const withItsEffort = (offered: ModelsOffer, model: ModelOfTalk): ModelOfTalk => {
+  const efforts = effortsOf(offered, model.chosen);
+  return model.effort === null || efforts.length === 0 || efforts.includes(model.effort) ? model : { ...model, effort: null };
+};
+
+const choicesOf = (offered: ModelsOffer, currentModeId: string, { chosen, isFixed, effort }: ModelOfTalk): TalkSessionChoices => ({
+  models: [...(chosen === null || !isFixed ? [{ id: NO_MODEL_NAMED, name: '', description: null }] : []), ...offered.models],
+  currentModelId: chosen ?? NO_MODEL_NAMED, answers: offered.answers, efforts: effortsOf(offered, chosen), currentEffort: effort, modes: MODES, currentModeId, unverifiedModeIds: [], droppedModeCount: 0,
 });
 
 /**
@@ -104,7 +110,7 @@ const choicesOf = (offered: OfferedModels, currentModeId: string, { chosen, isFi
 export function useTalkSession({
   runtimeId, vaultRoot, mcpServers, readMoreServers, approvalSettleMs = 0, onWorkReceipt, onTurnStarted, captureTaskBaseline, undoableTurns = false,
   asksEachWrite = false, turnAsksEachWrite, isOutsidePlace, turnReadOnly, turnOutlivesScreen, onToolSettled, systemPromptAppendix = null, rememberChoices = false, resumeLatest = false, resumeFirst = null, job = null,
-  putAway = false, leftAtRest = false, isFolderWanted = false, onWorkEnded, fixId = null, mayHaveHand = false, isHandWithheld, folderHeld = false,
+  putAway = false, sendsLeftWords = false, leftAtRest = false, isFolderWanted = false, onWorkEnded, fixId = null, mayHaveHand = false, isHandWithheld, folderHeld = false,
 }: UseTalkSessionOptions, wire: TalkWire): ReturnType<UseSession> & { talk: SessionTalk } {
   const locale = useLocale();
   const program = talkProgramOf(runtimeId) ?? 'claude-code';
@@ -129,10 +135,9 @@ export function useTalkSession({
   const [activeTurnOutlivesScreen, setActiveTurnOutlivesScreen] = useState(false);
   const [turnStopping, setTurnStopping] = useState(false);
   const [reportedPlan, setReportedPlan] = useState<ReportedPlan | null>(null);
-  const offeredRef = useRef<{ program: TalkProgramId; models: OfferedModels }>({ program, models: MODELS_OF_TALK[program] });
-  /** Of another program nothing is known until it says so. */
-  const offered = useCallback((): OfferedModels => (offeredRef.current.program === program ? offeredRef.current.models : MODELS_OF_TALK[program]), [program]);
-  const [choices, setChoicesState] = useState(() => choicesOf(MODELS_OF_TALK[program], 'the-persons', NO_MODEL));
+  /** Of a program that was not asked nothing is known until it says so. */
+  const offered = useCallback((): ModelsOffer => modelsTold.read(program, vaultRoot), [program, vaultRoot]);
+  const [choices, setChoicesState] = useState(() => choicesOf(offered(), 'the-persons', NO_MODEL));
   const choicesRef = useRef(choices);
   const [terminal, setTerminal] = useState<string | null>(null);
   const [isRejoining, setIsRejoining] = useState(false);
@@ -143,6 +148,7 @@ export function useTalkSession({
   const [waiting, setWaiting] = useState<SessionTalk['waiting']>([]);
   const [isLongUnheard, setIsLongUnheard] = useState(false);
   const [isTypedOnly, setIsTypedOnly] = useState(false);
+  /** Of every agent, for the person to pick from. */
   const [past, setPast] = useState<TalksHere>(NO_TALKS);
 
   const listenersRef = useRef(new Set<() => void>());
@@ -152,6 +158,12 @@ export function useTalkSession({
   const generationRef = useRef(0);
   const disposedRef = useRef(false);
   const changingModeRef = useRef(0);
+  /** The end of the terminal that a choice waits for: a message prompted before it is over would be wiped with it. */
+  const choosingRef = useRef<Promise<void> | null>(null);
+  /** The person chose before a conversation stood, which a chat of before then goes on with. */
+  const hasChosenRef = useRef(false);
+  /** The rows of before stand, and no start has looked at the agents of the folder yet. */
+  const isOnlyShownRef = useRef(false);
   const openAsksRef = useRef(0);
   const askChainRef = useRef<Promise<unknown>>(Promise.resolve());
   const sessionConsentRef = useRef(false);
@@ -209,6 +221,7 @@ export function useTalkSession({
   /** Takes the first message back while no word of its program came; `false` once one did. */
   const takeBackUnheardRef = useRef<(() => boolean) | null>(null);
   const stoppingRef = useRef<Promise<void> | null>(null);
+  const showingRef = useRef<Promise<void> | null>(null);
   const reopenRef = useRef<(() => Promise<void>) | null>(null);
   const askRef = useRef<(view: TalkView, ask: OpenAsk, lostAnswers: number) => void>(NOTHING);
   const promptRef = useRef<TurnClient['prompt'] | null>(null);
@@ -255,7 +268,7 @@ export function useTalkSession({
     const shown = sessionIdRef.current;
     const all = await wire.list({ folder: vaultRoot, fix: fixId });
     const read = forPanelOf(program, latest.current.job, all);
-    setPast(read);
+    setPast(listedIn(program, latest.current.job, all));
     if (shown === null || sessionIdRef.current !== shown) return { here: read, all };
     const there = shownInRef.current === null ? undefined : read.talks.find(({ terminal: at }) => at === shownInRef.current);
     const now = there ?? read.talks.find(({ id }) => id === (clearedIntoRef.current ?? shown));
@@ -269,7 +282,7 @@ export function useTalkSession({
     return { here: read, all };
   }, [fixId, latest, program, updateEvents, vaultRoot, wire]);
 
-  const finishTurn = useCallback((outcome: TalkTurnCompletion['outcome'], stopReason: string | null) => {
+  const finishTurn = useCallback((outcome: TalkTurnCompletion['outcome'], stopReason: string | null, failure: string | null = null) => {
     const active = activeTurnRef.current;
     if (!active) return;
     activeTurnRef.current = null;
@@ -278,7 +291,7 @@ export function useTalkSession({
     const isCutShort = active.cancelRequested || stopReason === 'session_closed';
     // One stopped in the terminal: nothing here told the person so.
     const isStoppedThere = !isCutShort && stopReason === 'cancelled';
-    const endedEarly = stopReason === 'not_sent' || stopReason === 'not_started' || stopReason === 'not_told' ? null : isCutShort || isStoppedThere ? 'stopped' : outcome === 'failed' ? 'failed' : null;
+    const endedEarly = stopReason === 'not_sent' || stopReason === 'not_started' || stopReason === 'not_told' ? null : isCutShort || isStoppedThere ? 'stopped' : outcome === 'failed' ? (failure !== null && readTalkTrouble(failure).kind === 'model' ? 'no-model' : 'failed') : null;
     if (endedEarly) earlyEnds.note(active.start.sessionId, eventsRef.current, active.start.userEventId, endedEarly);
     if (isStoppedThere) markEndedEarly(active.start.sessionId);
     if (outcome === 'completed') setRetriedError(null);
@@ -436,7 +449,7 @@ export function useTalkSession({
     sessionConsentRef, gateOffRef, turnReadOnlyRef, turnOutlivesScreenRef, currentTurnScopeRef, latestUserRequestRef,
     setActiveTurnReadOnly, setActiveTurnOutlivesScreen, setReportedPlan, setLastTurnUpdateAt: noteTurnUpdate, failTurn, keepDiagnostic: NOTHING, push,
     takeBackRequest: (id) => updateEvents((previous) => previous.filter((event) => event.id !== id)),
-    markEndedEarly, finishTurn, untilAtRest: () => Promise.resolve(), holdAskingMode: holdLimit, untilModeChosen: () => null,
+    markEndedEarly, finishTurn, untilAtRest: () => Promise.resolve(), holdAskingMode: holdLimit, untilModeChosen: () => choosingRef.current,
     isAskingNow: () => true, modeFailure: () => '', investigationHolds: () => limitOfTalk() !== 'follows', onPrompted: NOTHING,
     setStatusTracked, setApprovedOntologyWriteTracked,
   }), [captureTaskBaseline, failTurn, finishTurn, holdLimit, limitOfTalk, markEndedEarly, noteTurnUpdate, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, updateEvents, vaultRoot]);
@@ -612,7 +625,7 @@ export function useTalkSession({
     const cutOff = stands === 'ended' ? turns.at(-1)?.id : undefined;
     for (const { id, ended } of turns) {
       const asked = lines.find((line) => line.turn === id && line.body.kind === 'person');
-      const how = ended?.kind === 'stopped' || ended?.kind === 'failed' ? ended.kind : id === cutOff && ended?.kind === 'not-told' ? 'cut-off' : null;
+      const how = ended?.kind === 'failed' ? (ended.by === 'no-such-model' ? 'no-model' : 'failed') : ended?.kind === 'stopped' ? 'stopped' : id === cutOff && ended?.kind === 'not-told' ? 'cut-off' : null;
       if (asked && how) earlyEnds.note(session, eventsRef.current, asked.id, how);
     }
     markEndedEarly(session);
@@ -688,7 +701,7 @@ export function useTalkSession({
         if (became.kind === 'over' && became.stopReason === 'end_turn') endOwnTurn(turnSession);
         else {
           const error = became.kind === 'over' ? null : became.error;
-          finishTurn(error === null ? 'cancelled' : 'failed', became.kind === 'over' ? became.stopReason : null);
+          finishTurn(error === null ? 'cancelled' : 'failed', became.kind === 'over' ? became.stopReason : null, error);
           noteTurnUpdate(null);
           if (error !== null) failTurn(error);
           setStatusTracked(error === null ? 'ready' : 'error');
@@ -720,7 +733,7 @@ export function useTalkSession({
     const opening: TalkOpening = {
       id, folder: vaultRoot!, program, conversation: goesOn === null ? { kind: 'new' } : { kind: 'goes-on', opened: goesOn, shownIn: shownInRef.current, alsoElsewhere: isWantedHereTooRef.current }, message: text,
       instructions: instructionsFor(program, sessionSystemPrompt(hasVaultMcp, language, appendix, 'by-owner')), servers: [...(servers ?? []), ...(more ?? [])],
-      mode: modeRef.current, model: modelRef.current.chosen, limit, limitOfTalk: limitOfTalk(), keepsAsking: investigatesRef.current,
+      mode: modeRef.current, model: modelRef.current.chosen, effort: modelRef.current.effort, limit, limitOfTalk: limitOfTalk(), keepsAsking: investigatesRef.current,
       mayHaveHand: latest.current.mayHaveHand, handFor,
       panel: panelOf(latest.current.job), run: fixId === null ? { kind: 'in-the-folder' } : { kind: 'on-a-fix', fix: fixId },
     };
@@ -738,7 +751,7 @@ export function useTalkSession({
     shownInRef.current = opened.terminal;
     const runsOn = opened.standsIn?.id ?? opening.model;
     if (runsOn !== null) {
-      modelRef.current = { chosen: runsOn, isFixed: true };
+      modelRef.current = withItsEffort(offered(), { ...modelRef.current, chosen: runsOn, isFixed: true });
       setChoices(choicesOf(offered(), choicesRef.current.currentModeId ?? modeRef.current, modelRef.current));
     }
     isWantedHereTooRef.current = false;
@@ -777,7 +790,9 @@ export function useTalkSession({
         areWordsBackRef.current = became.kind === 'refused';
         throw new NotSent();
       }
-      if (became.kind === 'typed-only') setIsTypedOnly(true);
+      // The person may enter it later or never, and what comes of it is heard of as if they typed it there.
+      setIsTypedOnly(became.kind === 'typed-only');
+      if (became.kind === 'typed-only') return { stopReason: 'command' };
       if (became.kind === 'needs-new-start') {
         await endForNewStart();
         if (generationRef.current !== generation) return { stopReason: 'cancelled' };
@@ -820,7 +835,7 @@ export function useTalkSession({
     });
     const became = await Promise.race([
       takenBack,
-      link().untilOver((view) => (isOpening ? openingNotEntered(bookRef.current, view, isLimited) : null) ?? heldBecame(bookRef.current, view)),
+      link().untilOver((view) => commandEntered(bookRef.current, view, isOpening) ?? (isOpening ? openingNotEntered(bookRef.current, view, isLimited) : null) ?? heldBecame(bookRef.current, view)),
     ]).finally(() => { takeBackUnheardRef.current = null; });
     if (became === 'taken-back') {
       await endTerminal();
@@ -891,27 +906,28 @@ export function useTalkSession({
     return true;
   }, [fixId, holdLimit, latest, link, updateEvents, vaultRoot, wire]);
 
-  /** Asks the program once the person looks for a model: a panel that is only looked at starts nothing. */
   const readModels = useCallback(async () => {
-    const generation = generationRef.current;
-    if (vaultRoot === null || !tellsItsModels(program)) return;
-    const told = await wire.models(program, vaultRoot);
-    if (told === 'not-told' || generationRef.current !== generation || disposedRef.current) return;
-    offeredRef.current = { program, models: modelsOffered(told) };
+    if (vaultRoot !== null) await modelsTold.ask(wire, program, vaultRoot);
+  }, [program, vaultRoot, wire]);
+  useEffect(() => modelsTold.subscribe(() => {
+    if (disposedRef.current) return;
     const { chosen, isFixed } = modelRef.current;
-    if (!isFixed && knownModel(offered(), chosen) === null) modelRef.current = NO_MODEL;
+    if (!isFixed && knownModel(offered(), chosen) === null) modelRef.current = { ...modelRef.current, chosen: null };
+    modelRef.current = withItsEffort(offered(), modelRef.current);
     setChoices(choicesOf(offered(), choicesRef.current.currentModeId ?? modeRef.current, modelRef.current));
-  }, [offered, program, setChoices, vaultRoot, wire]);
+  }), [offered, setChoices]);
   const preferredModel = useCallback((): string | null => {
     const id = preferredConversationModel(rememberedModel(vaultRoot, runtimeId), runtimeId, readAgentDefaults().conversation);
     // Atlas starts no program with a model it lacks, so a name goes on while the program was not heard yet.
-    return offered().length === 0 && tellsItsModels(program) && id !== NO_MODEL_NAMED ? id : knownModel(offered(), id);
+    return vaultRoot !== null && !modelsTold.isKnown(program, vaultRoot) && id !== NO_MODEL_NAMED ? id : knownModel(offered(), id);
   }, [offered, program, runtimeId, vaultRoot]);
-  const startNow = useCallback(async (generation: number) => {
+  /** `onlyShows`: another conversation holds the folder, so the rows of before stand and nothing starts or ends. */
+  const startNow = useCallback(async (generation: number, onlyShows = false) => {
     // A panel put back at once would else be set to rest by the end of the last one.
     await stoppingRef.current;
+    if (!onlyShows) await showingRef.current;
     // One that an end overtook leaves the folder to the start after that.
-    if (generationRef.current !== generation || vaultRoot === null || disposedRef.current || latest.current.folderHeld || statusRef.current !== 'idle') return;
+    if (generationRef.current !== generation || vaultRoot === null || disposedRef.current || latest.current.folderHeld !== onlyShows || statusRef.current !== 'idle' || (onlyShows && sessionIdRef.current !== null)) return;
     setError(null);
     // One whose start was cut off by an end is begun over.
     if (takingUpRef.current !== null && takingUpRef.current === sessionIdRef.current) {
@@ -922,14 +938,16 @@ export function useTalkSession({
     takingUpRef.current = null;
     if (sessionIdRef.current === null) {
       const { resumeFirst: first, resumeLatest: wantsLatest, job: ofJob } = latest.current;
-      setIsRejoining(nextRef.current != null || first !== null || wantsLatest || ofJob !== null);
+      setIsRejoining(!onlyShows && (nextRef.current != null || first !== null || wantsLatest || ofJob !== null));
       const { here, all } = await readPast();
       // Another start, or an end, came meanwhile.
       if (generationRef.current !== generation || disposedRef.current || statusRef.current !== 'idle' || sessionIdRef.current !== null) return;
-      const wished = nextRef.current !== undefined ? nextRef.current : here.talks.some(({ id }) => id === first) ? first : wantsLatest || ofJob !== null ? latestOf(here, ofJob, openTalks.isOpen) : null;
-      nextRef.current = undefined;
+      const ahead = talkPickedAhead(vaultRoot, runtimeId);
+      const wished = nextRef.current !== undefined ? nextRef.current : here.talks.some(({ id }) => id === ahead) ? ahead! : here.talks.some(({ id }) => id === first) ? first : wantsLatest || ofJob !== null ? latestOf(here, ofJob, openTalks.isOpen) : null;
       const row = wished === null || openTalks.isOpen(wished) ? undefined : here.talks.find(({ id }) => id === wished);
       const unseen = unseenOf(all, row?.id ?? null, openTalks.isOpen);
+      if (onlyShows && (row === undefined || row.runs || unseen.length > 0)) return;
+      nextRef.current = undefined;
       setIsRejoining(row?.runs ?? false);
       setBeginsBlank(row === undefined);
       const id = row?.id ?? crypto.randomUUID();
@@ -937,7 +955,9 @@ export function useTalkSession({
       sessionIdRef.current = id;
       goesOnRef.current = row?.id ?? null;
       investigatesRef.current = row?.keepsAsking ?? false;
-      modelRef.current = { chosen: row || !rememberChoices ? null : preferredModel(), isFixed: false };
+      const keepsChosen = hasChosenRef.current && row?.runs === false;
+      hasChosenRef.current = false;
+      if (!keepsChosen) modelRef.current = row || !rememberChoices ? NO_MODEL : withItsEffort(offered(), { chosen: preferredModel(), isFixed: false, effort: rememberedEffort(vaultRoot, runtimeId) });
       restingMode();
       bookRef.current = NO_TURNS;
       link().takesUp(null);
@@ -954,9 +974,21 @@ export function useTalkSession({
       } else if (first !== null && !wantsLatest) push({ kind: 'notice', id: nextEventId(), text: 'not-reopened' });
       for (const { id: ended, words } of endedUnseen) push({ kind: 'notice', id: `unseen-${ended}`, text: 'talk-unseen-ended', detail: words });
     }
+    if (onlyShows) {
+      isOnlyShownRef.current = true;
+      return;
+    }
+    if (isOnlyShownRef.current) {
+      isOnlyShownRef.current = false;
+      const { all } = await readPast();
+      if (generationRef.current !== generation || disposedRef.current) return;
+      const ended = await endUnseen(unseenOf(all, sessionIdRef.current, openTalks.isOpen));
+      if (generationRef.current !== generation || disposedRef.current) return;
+      for (const { id, words } of ended) push({ kind: 'notice', id: `unseen-${id}`, text: 'talk-unseen-ended', detail: words });
+    }
     setIsRejoining(false);
     if (statusRef.current === 'idle') setStatusTracked('ready');
-  }, [endUnseen, latest, link, preferredModel, push, readPast, rememberChoices, restingMode, setStatusTracked, takeUp, vaultRoot]);
+  }, [endUnseen, latest, link, offered, preferredModel, push, readPast, rememberChoices, restingMode, runtimeId, setStatusTracked, takeUp, vaultRoot]);
   const start = useCallback((): Promise<void> => {
     const generation = generationRef.current;
     if (startingRef.current?.runtimeId === runtimeId && startingRef.current.generation === generation) return startingRef.current.starts;
@@ -964,6 +996,9 @@ export function useTalkSession({
     startingRef.current = { runtimeId, generation, starts };
     return starts;
   }, [runtimeId, startNow]);
+  const showKeptTalk = useCallback((): void => {
+    showingRef.current = startNow(generationRef.current, true).catch(NOTHING);
+  }, [startNow]);
 
   const readKeptTalk = useCallback(async (): Promise<KeptTalk> => {
     if (vaultRoot === null) return 'none';
@@ -1094,51 +1129,71 @@ export function useTalkSession({
     const became = await wire.send({ terminal: at, id, text, says: text, limit: 'follows', handFor: handOf('person') });
     const isLeft = became.kind === 'refused' || became.kind === 'needs-new-start';
     if (isLeft || became.kind === 'not-entered') bookRef.current = withoutSent(bookRef.current, id);
-    if (became.kind === 'typed-only') {
-      bookRef.current = { ...bookRef.current, unheard: bookRef.current.unheard.map((one) => (one.id === id ? { ...one, isLeftToEnter: true } : one)) };
-      setIsTypedOnly(true);
+    if (became.kind === 'typed-only' || became.kind === 'command-entered') {
+      bookRef.current = { ...bookRef.current, unheard: bookRef.current.unheard.map((one) => (one.id === id ? { ...one, isInTerminal: true } : one)) };
+      setIsTypedOnly(became.kind === 'typed-only');
     }
     showWaiting();
     return !isLeft;
   }, [handOf, link, wire]);
 
+  const restsToChange = useCallback((shows: () => void): Promise<void> => {
+    changingModeRef.current += 1;
+    const changing = endTerminal().then(shows).finally(() => {
+      changingModeRef.current -= 1;
+      if (choosingRef.current === changing) choosingRef.current = null;
+    });
+    choosingRef.current = changing;
+    return changing;
+  }, [endTerminal]);
   /** Claude Code takes another mode from its start only, so at rest it ends, and goes on in that one at the next message. */
   const chooseMode = useCallback(async (mode: string) => {
     if (!isOpenMode(mode) || activeTurnRef.current || mode === choicesRef.current.currentModeId) return;
-    changingModeRef.current += 1;
-    try {
-      modeRef.current = mode;
-      await endTerminal();
-      setChoices(choicesOf(offered(), mode, modelRef.current));
-    } finally {
-      changingModeRef.current -= 1;
-    }
-  }, [endTerminal, offered, setChoices]);
+    modeRef.current = mode;
+    await restsToChange(() => setChoices(choicesOf(offered(), mode, modelRef.current)));
+  }, [offered, restsToChange, setChoices]);
 
   /**
-   * By `--model` at its next start, which holds for this conversation alone: the program's own `/model` would
+   * By the call of its next start, which holds for this conversation alone: the program's own `/model` would
    * write the person's settings.
    */
+  const chooseAnswer = useCallback(async (next: ModelOfTalk) => {
+    modelRef.current = withItsEffort(offered(), next);
+    hasChosenRef.current = sessionIdRef.current === null;
+    await restsToChange(restingMode);
+  }, [offered, restingMode, restsToChange]);
+  const takeModel = useCallback(async (id: string) => {
+    const chosen = knownModel(offered(), id);
+    if (activeTurnRef.current || id === choicesRef.current.currentModelId || (id !== NO_MODEL_NAMED && chosen === null)) return;
+    if (rememberChoices && vaultRoot !== null) rememberModel(vaultRoot, runtimeId, chosen ?? NO_MODEL_NAMED);
+    await chooseAnswer({ ...modelRef.current, chosen });
+  }, [chooseAnswer, offered, rememberChoices, runtimeId, vaultRoot]);
+  const ahead = usePickedAhead(putAway && !sendsLeftWords ? null : vaultRoot, runtimeId);
+  const aheadModel = ahead.of?.model;
+  /** While a pick still waits for this conversation, as when its folder is held, the next one takes its place. */
   const chooseModel = useCallback(async (id: string) => {
-    if (activeTurnRef.current || id === choicesRef.current.currentModelId || (id !== NO_MODEL_NAMED && knownModel(offered(), id) === null)) return;
-    changingModeRef.current += 1;
-    try {
-      modelRef.current = { ...modelRef.current, chosen: knownModel(offered(), id) };
-      if (rememberChoices && vaultRoot !== null) rememberModel(vaultRoot, runtimeId, id);
-      await endTerminal();
-      restingMode();
-    } finally {
-      changingModeRef.current -= 1;
-    }
-  }, [endTerminal, offered, rememberChoices, restingMode, runtimeId, vaultRoot]);
+    if (aheadModel !== undefined && vaultRoot !== null) pickAhead(vaultRoot, runtimeId, { ...ahead.of, model: id === NO_MODEL_NAMED ? null : id });
+    else await takeModel(id);
+  }, [ahead.of, aheadModel, runtimeId, takeModel, vaultRoot]);
+  const chooseEffort = useCallback(async (effort: string | null) => {
+    if (activeTurnRef.current || effort === modelRef.current.effort || (effort !== null && !choicesRef.current.efforts.includes(effort))) return;
+    if (rememberChoices && vaultRoot !== null) rememberEffort(vaultRoot, runtimeId, effort);
+    await chooseAnswer({ ...modelRef.current, effort });
+  }, [chooseAnswer, rememberChoices, runtimeId, vaultRoot]);
+  useEffect(() => {
+    if (ahead.of === null || status !== 'ready') return;
+    ahead.take();
+    // One that runs with a chosen model keeps it as it goes on.
+    if (aheadModel !== undefined && (aheadModel !== null || !modelRef.current.isFixed)) void takeModel(aheadModel ?? NO_MODEL_NAMED);
+  }, [ahead, aheadModel, status, takeModel]);
 
   const rest = useCallback(async () => {
     if (activeTurnRef.current || openAsksRef.current > 0) return;
     await endTerminal();
     restingMode();
   }, [endTerminal, restingMode]);
-  const { stays, look } = useIdleStop({
-    isIdle: (putAway || isFolderWanted) && terminal !== null && (status === 'ready' || status === 'error') && pending === null, leftAtRest, onlyLooks: !putAway, whatRuns: leftRunning, wasTold: isToldOfCommands, end: rest,
+  const { stays, leftNothing, look } = useIdleStop({
+    isIdle: (putAway || isFolderWanted) && terminal !== null && (status === 'ready' || status === 'error') && pending === null && waiting.length === 0, leftAtRest, onlyLooks: !putAway, whatRuns: leftRunning, wasTold: isToldOfCommands, end: rest,
   });
   const staysFor = useMemo<StaysFor | null>(() => stays && { work: stays, commands, end: () => void (putAway ? stop(true) : rest()), look }, [commands, look, putAway, rest, stays, stop]);
 
@@ -1192,18 +1247,21 @@ export function useTalkSession({
   const talk = useMemo<SessionTalk>(() => ({
     program, terminal, isRejoining, beginsBlank, hand: handGiven !== null && handGiven.session === sessionId ? handGiven.hand : null,
     needs: terminal === null ? null : talkView === null ? (isLongUnheard ? 'unheard' : null) : needsTerminalOf(talkView, isLongUnheard) ?? (isTypedOnly && talkView.stands !== 'ended' ? 'typed' : null),
+    command: talkView?.sending?.state.kind === 'command-entered' ? talkView.sending.id : null,
     view: talkView, turnMessage, waiting, heard, queue,
     shows: clearedInto ?? sessionId, goOnHereToo: () => void (isWantedHereTooRef.current = true), readModels: () => void readModels(),
   }), [beginsBlank, clearedInto, handGiven, heard, isLongUnheard, isRejoining, isTypedOnly, program, queue, readModels, sessionId, talkView, terminal, turnMessage, waiting]);
   const sessions = useMemo(() => summariesOf(past, vaultRoot ?? ''), [past, vaultRoot]);
-  const shownChoices = useMemo(() => withCurrent(choices), [choices]);
+  const shownChoices = useMemo(() => withCurrent(aheadModel === undefined ? choices : choicesOf(
+    offered(), choices.currentModeId ?? 'the-persons', withItsEffort(offered(), { chosen: knownModel(offered(), aheadModel ?? NO_MODEL_NAMED), isFixed: false, effort: choices.currentEffort }),
+  )), [aheadModel, choices, offered]);
 
   return {
-    status, sessionId, isUp: terminal !== null, staysFor, lastTurnUpdateAt, events, activeTurnReadOnly, activeTurnOutlivesScreen, turnStopping, error,
+    status, sessionId, isUp: terminal !== null, staysFor, leftNothing, lastTurnUpdateAt, events, activeTurnReadOnly, activeTurnOutlivesScreen, turnStopping, error,
     failedAgain: error !== null && retriedError !== null && isSameTrouble(retriedError, error),
     pending, approvedOntologyWrite, sessions, sessionsUnreadable: !past.isWhole, choices: shownChoices, reportedPlan,
     writesWithoutCard: askBeforeEveryWrite ? false : null,
-    chooseModel, chooseMode, start, readKeptTalk, send, sendInvestigation, cancel: stopTurn, stopTurn, stop, leftRunning,
+    chooseModel, chooseEffort, chooseMode, start, readKeptTalk, showKeptTalk, send, sendInvestigation, cancel: stopTurn, stopTurn, stop, leftRunning,
     commandRuns, commands, switchSession, reopen, retry, restOn, talk,
   };
 }

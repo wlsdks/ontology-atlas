@@ -237,7 +237,7 @@ fn ruled_call(
     };
     let arguments = call.arguments(folder, &reads);
     let mut arguments = arguments.map_err(Refusal::NotStarted)?;
-    if !run.waits_to_be_heard() {
+    if !run.is_typed_later() {
         arguments.extend(message_behind_a_mark(&run.message));
     }
     let line = starts.with(&arguments)?;

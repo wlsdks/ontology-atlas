@@ -54,6 +54,12 @@ pub(super) fn ruled_call(run: &RuledWords<'_>) -> Option<RuledCall> {
         let model = TextOfWord::Quoted(model.as_str().to_owned());
         words.extend([Word::plain("--model"), Word::of("", model)]);
     }
+    if let Some(effort) = run.effort {
+        words.push(config(format!(
+            r#"model_reasoning_effort="{}""#,
+            effort.as_str()
+        )));
+    }
     let handed = [settings, servers].map(TextOfWord::WhatStandsIn);
     words.extend(handed.map(|text| Word::of("--config=", text)));
     // Its sandbox holds no server, so the tools of ours that write ask as well. It stands behind the servers,
