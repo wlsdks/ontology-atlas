@@ -68,9 +68,14 @@
 }
 
 .leftOut {
+  --map-word-shade: rgba(20, 12, 3, 0.9);
+  --map-word-shade-near: rgba(20, 12, 3, 0.8);
+  --map-words-dark: rgba(18, 10, 2, 0.62);
+  --map-words-dark-edge: rgba(18, 10, 2, 0.4);
+
   text-shadow:
-    0 0 14px rgba(20, 12, 3, 0.9),
-    0 0 5px rgba(20, 12, 3, 0.8);
+    0 0 14px var(--map-word-shade),
+    0 0 5px var(--map-word-shade-near);
 }
 
 /* A darker place in the eclipse's light, so the words on it stay easy to read. */
@@ -79,7 +84,7 @@
   position: absolute;
   z-index: -1;
   inset: 34px -34px -22px -26px;
-  background: radial-gradient(closest-side, rgba(18, 10, 2, 0.62), rgba(18, 10, 2, 0.4) 55%, transparent);
+  background: radial-gradient(closest-side, var(--map-words-dark), var(--map-words-dark-edge) 55%, transparent);
 }
 
 .leftOut b {

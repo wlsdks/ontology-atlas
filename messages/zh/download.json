@@ -27,6 +27,7 @@
     },
     "handheld": "Atlas 是安装在电脑上的应用，无法在这台设备上运行。请在电脑上下载文件。",
     "linuxArm": "还没有适用于 Arm Linux 的文件。下面的文件只能在 Apple Silicon Mac 和 x64 电脑上运行。",
+    "unknown": "无法识别这台电脑。下面的文件可在 Apple Silicon Mac 以及 x64 的 Windows 和 Linux 上运行。",
     "missing": "这个版本没有 {platform} 文件",
     "missingEarlier": "以前的文件在 <releases>GitHub Releases</releases>。",
     "next": {
@@ -76,14 +77,14 @@
         "mac": "终端",
         "linux": "终端"
       },
-      "recordStep": "如果有 GitHub CLI，也请运行这条命令。它会显示构建该文件的工作流运行和提交；如果文件在构建后被改动，它会失败。",
+      "recordStep": "如果有 GitHub CLI，也请运行这条命令。它会显示构建该文件的仓库和工作流；如果文件在构建后被改动，它会失败。",
       "recordMissing": "{tag} 发布时还没有为每个文件保留构建记录，因此只能核对校验和。"
     },
     "otherFiles": "其他平台的文件",
-    "free": "免费开源。Atlas 不会上传你的代码和地图。智能体照常与它自己的服务商通信。",
+    "free": "免费开源。Atlas 没有接收你的代码或地图的服务器。智能体照常与它自己的服务商通信。",
     "needs": {
       "mac": "需要 {min} 或更高版本、Git 仓库和已登录的 Claude Code。",
-      "windows": "这是未签名的测试版，SmartScreen 可能会发出警告。在 Windows 上，还没有试过把任务交给真实的智能体。",
+      "windows": "需要 {min} 或更高版本、Git 仓库和已登录的 Claude Code。这是未签名的测试版，SmartScreen 可能会发出警告。在 Windows 上，还没有试过把任务交给真实的智能体。",
       "linux": "需要 glibc 2.35 或更高版本、Git 仓库和已登录的 Claude Code。"
     },
     "filesTitle": "适合你电脑的文件",
@@ -101,7 +102,7 @@
   "openings": {
     "map": {
       "title": "交给 AI 智能体，先看它漏了什么。",
-      "legend": "示例。每个点是商店仓库里的一个文件。",
+      "legend": "示例。每个点是一个文件。报告由智能体写，Atlas 不检查对错。",
       "given": "任务",
       "task": "满 200 元还收运费，修一下。",
       "left": "遗漏",
@@ -186,7 +187,7 @@
     },
     "compass": {
       "title": "指针指向 AI 智能体漏掉的事。",
-      "legend": "示例。圆环是智能体修改的文件，指针指向它漏掉的事。",
+      "legend": "示例。指针指向智能体报告没做的事，Atlas 不检查对错。",
       "left": "遗漏",
       "leftWhat": "订单记录页面",
       "leftWhy1": "已免运费的订单",

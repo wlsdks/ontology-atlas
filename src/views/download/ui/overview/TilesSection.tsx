@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { cn } from '@/shared/lib/cn';
 import { fetchStaged } from '../../lib/scene/fetch-scene';
+import { watchPixelDensity } from '../../lib/scene/pixel-density';
 import type { SceneText } from '../../lib/scene/scene';
 import type { PlayState } from '../../lib/scene/scene-player';
 import { playTiles, type TilePlayer } from '../../lib/scene/tile-play';
@@ -20,9 +21,9 @@ const TITLE_ID = 'overview-tiles-title';
 export function TilesSection() {
   const t = useTranslations('overview');
   const grid = useRef<HTMLUListElement>(null);
-  const { state, press } = useTiles(grid);
+  const { state, failed, press } = useTiles(grid);
   return (
-    <section id="every-day" aria-labelledby={TITLE_ID} data-testid="overview-tiles" className={styles.part}>
+    <section id="every-day" aria-labelledby={TITLE_ID} data-testid="overview-tiles" data-failed={failed || undefined} className={styles.part}>
       <div className={styles.head}>
         <h2 id={TITLE_ID} className={HEADING_CLASS}>
           {t('sections.tiles.head')}
@@ -64,6 +65,7 @@ function useTiles(grid: RefObject<HTMLElement | null>) {
   const near = useNear(grid);
   const player = useRef<TilePlayer | null>(null);
   const [state, setState] = useState<PlayState | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const host = grid.current;
@@ -71,6 +73,7 @@ function useTiles(grid: RefObject<HTMLElement | null>) {
     let left = false;
     const stages = new Map([...host.querySelectorAll<HTMLElement>('[data-tile]')].map((stage) => [stage.dataset.tile, stage]));
     const resized = new ResizeObserver(() => player.current?.redraw());
+    const stopWatchingDensity = watchPixelDensity(() => player.current?.redraw());
     const load = async () => {
       const { tiles } = await fetchTiles();
       const staged = await Promise.all(
@@ -86,17 +89,24 @@ function useTiles(grid: RefObject<HTMLElement | null>) {
       });
       player.current = playTiles(drawn, { still, onState: setState });
       resized.observe(host);
+      setFailed(false);
     };
     // The names and lines say it without the pictures.
-    load().catch(() => setState(null));
+    load().catch(() => {
+      if (left) return;
+      for (const stage of stages.values()) stage.replaceChildren();
+      setState(null);
+      setFailed(true);
+    });
     return () => {
       left = true;
       resized.disconnect();
+      stopWatchingDensity();
       player.current?.destroy();
       player.current = null;
       for (const stage of stages.values()) stage.replaceChildren();
     };
   }, [grid, near, still, t]);
 
-  return { state, press: () => player.current?.press() };
+  return { state, failed, press: () => player.current?.press() };
 }

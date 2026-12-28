@@ -98,7 +98,7 @@ export const paintPlot = ({ frame, window, load, hues, single, waitSinceMs, band
         area(run, held, moment => Math.max(moment.value, held(moment)), ink('--work-unheld'), OUTSIDE_ALPHA);
         hues.forEach((hue, index) => {
           area(run, upTo(index), upTo(index + 1), ink(hueToken(hue)), 1);
-          g.strokeStyle = ink('--color-panel');
+          g.strokeStyle = ink('--color-canvas');
           g.lineWidth = 1;
           g.beginPath();
           trace(run, upTo(index + 1));

@@ -21,7 +21,7 @@ pub fn assert_answers_and_hides_names(sample: &str, answer: &(impl Serialize + D
     }
 }
 
-pub fn assert_answers(sample: &str, answer: &impl Serialize) {
+fn assert_answers(sample: &str, answer: &impl Serialize) {
     let sample: Value = serde_json::from_str(sample).expect("a sample is JSON");
     let answer = serde_json::to_value(answer).expect("an answer serializes");
     assert_eq!(answer, sample, "\n{answer:#}");

@@ -460,9 +460,17 @@ const goesOn = (panel: KeptPanel): boolean => panel.busy || (panel.agentUp && !p
 const keepsQueued = ({ key, props: { vaultRoot } }: KeptPanel): boolean => folderBusyFor(key, vaultRoot) !== null
   || panels.some((other) => other.key !== key && other.seated && other.props.vaultRoot === vaultRoot && goesOn(other));
 
+/** The agent whose words wait out of sight until this conversation lets go of the folder. */
+function agentThatAwaits(panel: KeptPanel): string | null {
+  if (!goesOn(panel)) return null;
+  const { key, props: { vaultRoot } } = panel;
+  const queued = panels.find((other) => other.key !== key && other.queued && other.props.vaultRoot === vaultRoot);
+  return queued ? agentNameOf(queued.props) : null;
+}
+
 /** What the panel draws from: its screen's props as the folder now stands, or those left of them once the screen is away. */
 export function drawnProps(panel: KeptPanel): AgentTalkPanelProps {
-  if (panel.seated) return heldProps(panel.key, panel.props);
+  if (panel.seated) return { ...heldProps(panel.key, panel.props), awaitedBy: agentThatAwaits(panel) };
   const away = awayProps(panel.props);
   if (onlyRejoins(panel)) return { ...away, openingRequest: null };
   if (panel.queued) return keepsQueued(panel) ? { ...away, sessionEnabled: false } : { ...away, sessionEnabled: true, sendsLeftWords: true };

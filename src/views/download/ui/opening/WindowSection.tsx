@@ -10,15 +10,15 @@ import { useStagedOpening } from './use-staged-opening';
 
 const TITLE_ID = 'download-shown-title';
 
-/** The app's own window at work, under an opening that is a picture. Under the window opening it would only repeat it. */
+/** The app's own window at work, under an opening that is a picture. Under the window opening it would only repeat it; without its scene it would head an empty room. */
 export function WindowSection() {
   const t = useTranslations('download');
   const stage = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
   const opening = useSyncExternalStore(watchOpening, currentOpening, () => SERVED_OPENING);
-  const { state, press } = useScene(stage, useStagedOpening(hydrated && opening !== 'window' ? 'window' : null), 0.5);
+  const { state, waiting, failed, press } = useScene(stage, useStagedOpening(hydrated && opening !== 'window' ? 'window' : null), 0.5);
   return (
-    <section aria-labelledby={TITLE_ID} data-testid="download-shown" className={cn(styles.besideWindow, 'overflow-x-clip px-6 pt-24 text-center')}>
+    <section aria-labelledby={TITLE_ID} hidden={failed && !waiting} data-testid="download-shown" className={cn(styles.besideWindow, 'overflow-x-clip px-6 pt-24 text-center')}>
       <h2 id={TITLE_ID} className="text-site-heading leading-site-heading font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)] [text-wrap:balance]">
         {t('files.opening.shown.title')}
       </h2>

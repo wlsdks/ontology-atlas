@@ -9,7 +9,7 @@ import { CODE_CONCEPTS, installCodeReaderRuntime, openConceptOnMap } from "../co
 import { HARNESS_VAULT_ROOT } from "../harness-tab-fixture";
 import { waitForAnimationsDone } from "../settle";
 import { FIVE, monitorWorld } from "../monitor-sessions-fixture";
-import { elsewhereRowOf, workRowOf } from "../work-screen-fixture";
+import { workRowOf } from "../work-screen-fixture";
 import { installWorkStatusBridge } from "../work-status-bridge";
 
 /*
@@ -202,18 +202,21 @@ test.describe("Work", () => {
         await input.press("Enter");
       };
       const shot = (name: string) => page.screenshot({ path: test.info().outputPath(`${name}-${locale}.png`), animations: "disabled" });
-      const elsewhere = page.getByTestId("work-elsewhere");
       const stage = page.getByTestId("work-elsewhere-stage");
       await ask();
       await expect.poll(async () => (await agentTurnPlayerState(page)).holding).toBe(true);
       await page.getByTestId("app-nav-rail-item-workStatus").click();
-      await expect(elsewhere).toHaveText(/3$/);
-      await elsewhere.click();
-      await elsewhereRowOf(page, "Anthropic").click();
-      await expect(stage.getByTestId("monitor-row")).toHaveAttribute("data-state", "working");
+      await workRowOf(page, "Anthropic").getByRole("button").first().click();
+      await expect(stage).toHaveAttribute("data-state", "working");
       await shot("work-running");
       await stage.getByTestId("monitor-stop").click();
-      await expect(elsewhereRowOf(page, "Anthropic")).toHaveCount(0);
+      // What is open stays when it ends, and its row goes once something else is opened.
+      await expect(page.getByTestId("monitor-stop")).toHaveCount(0);
+      await expect(stage).toHaveAttribute("data-state", "idle");
+      await expect(workRowOf(page, "Anthropic")).toContainText(locale === "en" ? "ended" : "끝남");
+      await shot("work-stopped");
+      await page.getByTestId("work-new").click();
+      await expect(workRowOf(page, "Anthropic")).toHaveCount(0);
       await expect(stage).toHaveCount(0);
       expect((await agentTurnPlayerState(page)).cancelled).toBe(1);
 

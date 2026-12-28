@@ -5,7 +5,9 @@ import { buttonVariants } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { filesFor, type ReleaseFiles, type SitePlatform } from '../../lib/release/release-files';
+import type { NoFileReason } from '../../lib/release/visitor-platform';
 import { formatAssetSize } from '../../lib/release/release-state';
+import { useServedForMac } from './served-for-mac';
 import { INLINE_LINK_CLASS } from './way-in-links';
 
 const BIG_BUTTON = cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'touch-hit-expand h-auto min-h-11.5 max-w-full py-2');
@@ -14,7 +16,7 @@ export interface OwnFileProps {
   release: ReleaseFiles;
   thisComputer: SitePlatform | null;
   /** Why this device gets no file of its own, when it gets none. */
-  noFile: 'handheld' | 'linuxArm' | null;
+  noFile: NoFileReason | null;
   /** Names the two links for the tests: `<testId>-file` and `<testId>-others`. */
   testId: string;
   /** The element that says what the file needs, for a screen reader. */
@@ -30,6 +32,7 @@ export interface OwnFileProps {
 export function OwnFile({ release, thisComputer, noFile, testId, needsId, onFilesPage = false }: OwnFileProps) {
   const t = useTranslations('download.files');
   const [file] = thisComputer ? filesFor(release, thisComputer) : [];
+  const guessed = useServedForMac();
   const others = cn(INLINE_LINK_CLASS, 'text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] decoration-[color:var(--color-border-strong)]');
   const chooseLinux = (
     <>
@@ -55,7 +58,7 @@ export function OwnFile({ release, thisComputer, noFile, testId, needsId, onFile
         </Link>
       ) : null}
       {file && file.platform !== 'linux' ? (
-        <a href={file.downloadUrl} data-testid={`${testId}-file`} aria-describedby={needsId} className={BIG_BUTTON}>
+        <a href={file.downloadUrl} data-testid={`${testId}-file`} aria-describedby={needsId} className={cn(BIG_BUTTON, guessed)}>
           <Download size={ICON_SIZE.lg} aria-hidden />
           {t(`${file.platform}.get`)}
           {onFilesPage ? <span className="ml-1 text-body leading-body font-normal tabular-nums">{formatAssetSize(file.sizeBytes)}</span> : null}

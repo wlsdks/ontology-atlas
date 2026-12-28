@@ -15,6 +15,8 @@ interface PlayControlProps {
   state: PlayState;
   onPress: () => void;
   testId: string;
+  /** The scene it controls is on its way out. */
+  disabled?: boolean;
   /** What it says when it plays several pictures again. */
   again?: string;
   className?: string;
@@ -22,11 +24,11 @@ interface PlayControlProps {
 }
 
 /** The one control of a moving picture: it stops it, goes on, or plays it again. */
-export function PlayControl({ state, onPress, testId, again, className, ref }: PlayControlProps) {
+export function PlayControl({ state, onPress, testId, disabled, again, className, ref }: PlayControlProps) {
   const t = useTranslations('download.files.opening');
   const { icon: Icon, label } = CONTROL[state];
   return (
-    <Button ref={ref} variant="ghost" size="sm" className={className} data-testid={testId} onClick={onPress}>
+    <Button ref={ref} variant="ghost" size="sm" className={className} data-testid={testId} disabled={disabled} onClick={onPress}>
       <Icon size={ICON_SIZE.sm} aria-hidden />
       {state === 'resting' && again ? again : t(label)}
     </Button>

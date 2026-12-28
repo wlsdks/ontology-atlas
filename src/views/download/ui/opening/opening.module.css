@@ -20,10 +20,11 @@
   display: none;
 }
 
-/* As tall as the window it opens in, within what the scenes were drawn for. */
+/* Drawn up under the site's bar, which keeps its place in the page: a move between two tabs then finds both pages at the same height. As tall as the window it opens in, within what the scenes were drawn for. */
 .opening {
   position: relative;
   overflow: hidden;
+  margin-top: calc(-6.25rem - 2px);
   min-height: 50rem;
   height: min(100svh, 65rem);
 }
@@ -33,7 +34,18 @@
 }
 
 .words {
-  padding-top: clamp(6rem, 13.2vh, 8.75rem);
+  padding-top: clamp(7.5rem, 13.2vh, 8.75rem);
+}
+
+/* The bar is one row from here on. */
+@media (width >= 48rem) {
+  .opening {
+    margin-top: calc(-4rem - 1px);
+  }
+
+  .words {
+    padding-top: clamp(6rem, 13.2vh, 8.75rem);
+  }
 }
 
 /* The window scene keeps 22px above itself and 50px below. */

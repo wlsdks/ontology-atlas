@@ -45,8 +45,15 @@ reduced motion, shows the new page at once.
   is fetched. It plays once, rests on its last frame and then answers the
   pointer; one button stops, goes on or replays it and another shows the next.
   It stops out of sight and in a hidden tab. Under reduced motion it stands on
-  its last frame. With scripts off, or when it cannot be fetched, the headline
-  and the file stand alone.
+  its last frame. With scripts off the headline and the file stand
+  alone; a picture that cannot be fetched leaves them and the way to another, and
+  the app's window below is then left out. The same page in another language keeps
+  the picture.
+- **Whose file** is settled in the browser. The served page holds the Mac's; a
+  script marks the visitor's system before the first paint, so on any other
+  computer the button's place stays empty until its own file stands there. A
+  phone or tablet, Arm Linux and a system the page does not know (ChromeOS, a
+  BSD) get a sentence instead of a file.
 - **The app's window** (`WindowSection.tsx`) is the window opening again, played
   when half of it is on the screen, and left out when the page opened on it.
 - **Every file is a button, in one order** (`FileButtons.tsx`): Mac, Windows,
@@ -129,11 +136,13 @@ out, which one waits and where two of them overlap.*
 - **Reduced motion**: every scene stands on its last picture. **Without
   scripts** the headlines, lines and the way to the files stand, and no empty
   stage keeps a place.
-- **A phone or an ARM Linux computer** reads why there is no file for it, beside
-  the way to every file.
-- **One filled indigo button per release state, and it is the one that works.** Generated GitHub Release facts select the CTA: published assets show their real platform/architecture download (its size is on `/download`); an unavailable asset gets honest pending copy instead of a dead release button. The releases link stays at lower weight.
+- **A phone, an ARM Linux computer or a system the page does not know** reads why
+  there is no file for it, beside the way to every file. The Mac's file, which
+  the served page holds, is never shown on another computer.
+- **A scene that cannot be fetched** takes its stage and what is said of it away;
+  its headline and line stay.
+- **One primary button per release state, and it is the one that works.** Generated GitHub Release facts select the CTA: published assets show their real platform/architecture download (its size is on `/download`); an unavailable asset gets honest pending copy instead of a dead release button. The releases link stays at lower weight.
 - **Apple Silicon only**: the Mac control is one direct link to the Apple Silicon DMG, and the Requires fact names Apple Silicon. v1.5.0 is the last Intel build and stays on its GitHub Release (decision `apple-silicon-only-macos`).
 - **One release-state source**: everything the page may claim about a build comes from `src/views/download/model/macos-release.generated.ts`, and whether Linux shipped from `src/shared/config/site/release-platforms.generated.ts` (`LINUX_SHIPPED`, which the app-only page reads without the download view); `pnpm download:release-facts` writes both out of the real GitHub Release and `--check` compares both. Published macOS → the Apple Silicon DMG; published Windows → the x64 NSIS installer; published Linux → the `.deb`, `.rpm` and AppImage; each carries real byte size, filename, direct URL, and copyable SHA-256. Unpublished → plain pending copy instead of placeholder facts. There is no state where the page shows a size or checksum that does not exist. The page names stable releases only: a beta release (`vX.Y.Z-beta.N`, a GitHub pre-release) is never written into the facts, because `download:release-facts` refuses a beta tag or a pre-release and `--check` compares with the newest stable release (`docs/DESKTOP-MACOS.md`, "Release versions").
-- **Computers with no app**: under the download buttons one sentence says the app runs on Apple Silicon Macs and, as a beta, on Windows x64, and sends an Intel Mac or Linux visitor to the guide's "Connect from a source checkout" (`download.otherComputers`); once the release carries Linux files the sentence names Linux among the supported computers instead (`LINUX_SHIPPED`). A user agent cannot tell Apple Silicon from Intel, so every visitor sees it.
 - **Live deploy verification**: `pnpm desktop:verify-hosted` checks the deployed `ontologyatlas.com` root/download pages, and that `/en/` and `/en/download/` both canonicalize to `/en/download/` with the hreflang set the live sitemap declares, after the Pages workflow deploys; on a published release it also runs `pnpm desktop:verify-download` for that tag. It asserts only **server-rendered** text: a loaded-vault map hydrates client-side, so its in-app CTAs never reach the static HTML — expecting them is what kept this gate failing on every Pages deploy while the site itself was fine (5/5 runs red, 2026-07-26~27). Expected download copy is read from `messages/ko.json` instead of duplicated in the checker, so the contract is "the page renders its own copy" and cannot drift: title, source-code CTA, both platform headings, the Windows beta trust state, the hosted-site scope note, a stable GitHub Releases href, and no `/releases/latest` dependency.
 - **Footer**: a colophon on the closing's grid: the Atlas symbol and name with the trademark notice under it on the left; in the map's column the license and third-party licenses (`/third-party-licenses.txt`, generated by `pnpm notice:build`), the *Code signing policy* (`/guide/code-signing`) and *Privacy* (`/guide/trust`) links and the stack line. Below `sm` the guide and changelog links lead it

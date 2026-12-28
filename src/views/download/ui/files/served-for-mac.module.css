@@ -1,0 +1,7 @@
+/*
+ * The served page holds the Mac's file. Until the page's code puts the visitor's own there, its place
+ * stays empty for anyone else.
+ */
+:global(html[data-visitor]:not([data-visitor='mac'])) .file {
+  visibility: hidden;
+}

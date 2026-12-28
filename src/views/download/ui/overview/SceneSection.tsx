@@ -29,25 +29,26 @@ export function SceneSection({ name, titleId, head, caption, tip, className, id 
   const stage = useRef<HTMLDivElement>(null);
   const control = useRef<HTMLButtonElement>(null);
   const gap = useSentenceGap();
-  const { state, press } = useOverviewScene(name, stage, words);
+  const { state, waiting, failed: missing, press } = useOverviewScene(name, stage, words);
+  const failed = missing && !waiting;
   /** An answered question takes its buttons away, so the focus goes to what can be pressed next. */
   const followPress = ({ target }: MouseEvent) => {
     if (target instanceof Element && target.closest('[data-act]')) control.current?.focus({ preventScroll: true });
   };
   return (
-    <section id={id} aria-labelledby={titleId} data-testid={`overview-${name}`} className={cn(styles.part, className)}>
+    <section id={id} aria-labelledby={titleId} data-testid={`overview-${name}`} data-failed={failed || undefined} className={cn(styles.part, className)}>
       <div ref={words} className={styles.head}>
         {head}
       </div>
       <div ref={stage} data-testid={`overview-stage-${name}`} className={cn(styles.stage, size.stage, size[name])} onClick={followPress} />
       <div className={FOOT_CLASS}>
-        {caption || (tip && state) ? (
+        {!failed && (caption || (tip && state)) ? (
           <p className="break-keep [text-wrap:balance]">
             {caption}
             {tip && state ? `${gap}${tip}` : null}
           </p>
         ) : null}
-        {state ? <PlayControl ref={control} state={state} onPress={press} testId={`overview-play-${name}`} className={PLAY_CLASS} /> : null}
+        {state ? <PlayControl ref={control} state={state} disabled={waiting} onPress={press} testId={`overview-play-${name}`} className={PLAY_CLASS} /> : null}
       </div>
     </section>
   );

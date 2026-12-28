@@ -1475,10 +1475,11 @@ in a test browser that installs the faked app runtime). The bundled
                            the folder. With no folder it is Merged alone
 /work-status               Work (formerly Monitor, Workshop, Agents, Running; tile and `g w`): the
                            tasks handed to agents, each in its own terminal; the sessions at
-                           work in the repository, the files they work in, this computer's
-                           load and ports, and every worktree
+                           work in the repository's other terminals; and at the foot of
+                           that one list, which never leaves, every worktree and this
+                           computer's load and ports
                            (docs/specs/2026-12-24-start-work.md, 2026-12-22-work-monitor.md). `?view=` opens Timeline,
-                           Resources or Worktrees, none Sessions; `session=` is the page's own
+                           Resources or Worktrees beside the list, none the work; `session=` is the page's own
                            key of the chosen session, never a pid, name or id; `unit=`, `span=`
                            and `at=` hold Timeline's picture. A key from before a restart is
                            dropped. The Git screen links to `?view=worktrees`
@@ -1560,7 +1561,7 @@ for observed read/completion events; it adds no polling or idle simulation.
 **One piece of code decides which nav item is active; each screen size shows a
 different list of buttons.** A codebase folder's desktop rail shows Map, Harness,
 Domains and Wiki, then after a gap Needs you (`/for-you`), Work (`/work-status`), Review and Git, then
-after another gap Agents (`/agents`, agent setup) and, where the build has it, Atlas Hand (`/atlas-hand`) (`DESTINATIONS`, whose `rail` gives each its group and place); each tile names its job in a one-line hint on hover and focus
+after another gap Agents (`/agents`, agent setup) and, where the build has it, Atlas Hand (`/atlas-hand`) (`DESTINATIONS`, whose `rail` gives each its group and place); each tile shows one label on hover and focus: its job, or its own name where the rail draws icons alone
 (`navRail.hints`). The Agents page carries three body
 tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
 bar shows Map, Architecture, Wiki and Projects. The Wiki holds Sources and the pages;

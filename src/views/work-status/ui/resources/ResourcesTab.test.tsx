@@ -19,7 +19,7 @@ const SAMPLE: LoadRead = {
 };
 const tab = (load: Partial<WorktreeLoadState>, more: Partial<Monitor> = {}) => (
   <IntlProvider locale="en" messages={en}>
-    <ResourcesTab monitor={monitorOf({ load: { ...LOAD_PENDING, ...load }, ...more })} />
+    <ResourcesTab monitor={monitorOf({ load: { ...LOAD_PENDING, ...load }, ...more })} listWidth={0} />
   </IntlProvider>
 );
 afterEach(cleanup);
@@ -59,4 +59,16 @@ it('names each agent of another folder with what it runs, offers nothing on it, 
   expect(rows[0]!.querySelector('button')).toBeNull();
   rerender(tab({ status: 'failed', sample: null, namesGone: true }));
   expect(screen.queryByTestId('monitor-programs-elsewhere')).toBeNull();
+});
+
+it('says in each bar\'s heading what is used of the whole, the word where it is too much, and the size alone until a figure is read', () => {
+  const pressed: LoadRead = { ...SAMPLE, mac: { ...SAMPLE.mac!, memoryUsedBytes: 61 * GB, cpuCores: null } };
+  const judgement = { ...LOAD_PENDING.judgement, verdict: 'over' as const, cause: 'pressureCritical' as const };
+  const { rerender } = render(tab({ status: 'read', sample: pressed, judgement }));
+  const heading = (id: string) => screen.getByTestId(`monitor-bar-${id}`).querySelector('h2')!;
+  expect(heading('memory')).toHaveTextContent(/^Memory 61\s?Over.*\/ 64 GB$/);
+  expect(heading('cpu')).toHaveTextContent(/^CPU 18 cores$/);
+  rerender(tab({ status: 'read', sample: SAMPLE }));
+  expect(heading('memory')).toHaveTextContent(/^Memory 31 \/ 64 GB$/);
+  expect(heading('cpu')).toHaveTextContent(/^CPU 9.0 \/ 18 cores$/);
 });

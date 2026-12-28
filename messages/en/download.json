@@ -27,6 +27,7 @@
     },
     "handheld": "Atlas is a desktop app, so it does not run on this device. Download it on your computer.",
     "linuxArm": "There is no Arm Linux build yet. The files below run only on Apple Silicon Macs and x64 computers.",
+    "unknown": "We could not tell which computer this is. The files below run on Apple Silicon Macs and on x64 Windows and Linux.",
     "missing": "No {platform} file in this version",
     "missingEarlier": "Earlier files are in <releases>GitHub Releases</releases>.",
     "next": {
@@ -76,14 +77,14 @@
         "mac": "Terminal",
         "linux": "a terminal"
       },
-      "recordStep": "If you have the GitHub CLI, run this as well. It names the workflow run and the commit that built the file, and fails if the file was changed after the build.",
+      "recordStep": "If you have the GitHub CLI, run this as well. It names the repository and the workflow that built the file, and fails if the file was changed after the build.",
       "recordMissing": "{tag} was published before each file got a build record, so only the checksum applies to it."
     },
     "otherFiles": "Downloads for other platforms",
-    "free": "Free and open source. Atlas uploads neither your code nor your map. Your agent talks to its own provider.",
+    "free": "Free and open source. Atlas has no server that receives your code or your map. Your agent talks to its own provider.",
     "needs": {
       "mac": "Needs {min} or later, a Git repository, and Claude Code, signed in.",
-      "windows": "This beta is unsigned, so SmartScreen may warn you. Handing tasks to a real agent has not been tried on Windows yet.",
+      "windows": "Needs {min} or later, a Git repository, and Claude Code, signed in. This beta is unsigned, so SmartScreen may warn you. Handing tasks to a real agent has not been tried on Windows yet.",
       "linux": "Needs glibc 2.35 or later, a Git repository, and Claude Code, signed in."
     },
     "filesTitle": "Pick the file for your computer",
@@ -101,7 +102,7 @@
   "openings": {
     "map": {
       "title": "Hand it to an AI agent. See what it left out.",
-      "legend": "An example. Each dot is one file in a shop’s repository.",
+      "legend": "An example. Each dot is one file. The agent writes the report; Atlas does not check it.",
       "given": "Job",
       "task": "Orders over $50 still pay shipping. Fix it.",
       "left": "Left out",
@@ -158,7 +159,7 @@
       "ended": "Just finished",
       "report": "Claude Code’s report",
       "leftWhy": "The order history page is not fixed. Orders that shipped free still show a $3 fee:",
-      "decided": "Decided on its own",
+      "decided": "Decided",
       "decidedWhat": "Kept the $50 limit and changed only the total it checks",
       "safe": "Works in a new folder. Your current files stay as they are.",
       "ask": "Ask it to report what it left out and did not check",
@@ -186,7 +187,7 @@
     },
     "compass": {
       "title": "Atlas points to what your AI agent left out.",
-      "legend": "An example. The ring is what the agent changed; the needle points to what it left out.",
+      "legend": "An example. The needle points to what the agent wrote that it left out; Atlas does not check it.",
       "left": "Left out",
       "leftWhat": "Order history page",
       "leftWhy1": "Orders that shipped free",

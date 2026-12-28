@@ -1,7 +1,7 @@
 /**
  * The script `index.html` runs before first paint: it picks the language of the window from the path,
  * else the stored choice, else the system list (the order `detectLocale` answers in), marks the
- * installed app and the text size, and sends a plain browser at a language's root on to the overview
+ * installed app, the text size and a rail with names, and sends a plain browser at a language's root on to the overview
  * page, and an old `/download#section` or `/overview#section` link on to the overview section that now holds it. It is written as text because it must run before any bundle loads, and the document's policy
  * allows it inline by its hash (`script-src 'self'` plus the hash the build computes from this text,
  * `web-content-security-policy.ts`): the root's redirect script is the only other inline script.
@@ -48,7 +48,7 @@ export function buildBootScript({ htmlLang, defaultLocale, storageKey }: BootScr
     'if(h==="zh"){var hant=false;for(var k=1;k<p.length;k++){if(p[k]==="hant"||p[k]==="tw"||p[k]==="hk"||p[k]==="mo")hant=true;}if(!hant&&has("zh"))c="zh";}',
     'else if(has(h))c=h;}}',
     `d.lang=m[c===null?${JSON.stringify(defaultLocale)}:c];`,
-    'try{var z=localStorage.getItem("atlas.appearance.text-size");if(z==="large"||z==="larger")d.setAttribute("data-text-size",z);}catch(e){}',
+    'try{var z=localStorage.getItem("atlas.appearance.text-size");if(z==="large"||z==="larger")d.setAttribute("data-text-size",z);if(localStorage.getItem("atlas.appearance.rail-names")==="names")d.setAttribute("data-rail-names","names");}catch(e){}',
     'if(window.isTauri){d.setAttribute("data-shell","desktop");}',
     `else{var r=/\\/(${codes.join('|')})(\\/download|\\/overview)?\\/?$/.exec(location.pathname),f=String(location.hash||"").slice(1);`,
     `var x=${JSON.stringify(OLD_OVERVIEW_SECTIONS)},g=Object.prototype.hasOwnProperty.call(x,f)?x[f]:null;`,

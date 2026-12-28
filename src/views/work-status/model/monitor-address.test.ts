@@ -16,7 +16,7 @@ describe("Monitor's address", () => {
 
   it('reads and writes every key Timeline holds', () => {
     const query = '?view=timeline&session=k12&unit=memory&span=5&at=1766400000000';
-    expect(read(query)).toEqual({ tab: 'timeline', session: 'k12', unit: 'memory', span: 5, at: 1_766_400_000_000 });
+    expect(read(query)).toEqual({ tab: 'timeline', session: 'k12', task: null, unit: 'memory', span: 5, at: 1_766_400_000_000 });
     expect(written('', read(query))).toBe(query);
   });
 
@@ -27,7 +27,15 @@ describe("Monitor's address", () => {
 
   it('keeps unit, span and moment to Timeline', () => {
     expect(read('?view=resources&session=k2&unit=memory&span=5&at=1')).toEqual({ ...PLAIN_ADDRESS, tab: 'resources', session: 'k2' });
-    expect(written('', { tab: 'worktrees', session: 'k2', unit: 'memory', span: 15, at: 9 })).toBe('?view=worktrees&session=k2');
+    expect(written('', { tab: 'worktrees', session: 'k2', task: null, unit: 'memory', span: 15, at: 9 })).toBe('?view=worktrees&session=k2');
+  });
+
+  it('names the open task beside no place, and only as it was written', () => {
+    expect(read('?session=k2&task=a-1')).toEqual({ ...PLAIN_ADDRESS, session: 'k2', task: 'a-1' });
+    expect(read('?view=worktrees&task=a-1').task).toBeNull();
+    expect(read('?task=../a').task).toBeNull();
+    expect(written('?task=a-1', { ...PLAIN_ADDRESS, session: 'k3', task: 'old' })).toBe('?task=a-1&session=k3');
+    expect(written('?task=a-1', { ...PLAIN_ADDRESS, tab: 'resources' })).toBe('?view=resources');
   });
 
   it('leaves a key of another screen where it is', () => {

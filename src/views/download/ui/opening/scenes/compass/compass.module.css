@@ -1,7 +1,9 @@
 .ground {
+  --compass-ground-gone: rgba(11, 11, 10, 0);
+
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle var(--compass-glow) at var(--compass-x) var(--compass-y), #1b1b1a, #111110 50%, rgba(11, 11, 10, 0));
+  background: radial-gradient(circle var(--compass-glow) at var(--compass-x) var(--compass-y), #1b1b1a, #111110 50%, var(--compass-ground-gone));
 }
 
 .canvas {

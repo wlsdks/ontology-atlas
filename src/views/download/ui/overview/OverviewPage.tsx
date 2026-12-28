@@ -2,8 +2,9 @@ import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { Link } from '@/shared/ui/routing/link';
 import { GatewayNav } from '@/widgets/gateway-chrome';
+import { oldestSystem } from '../../lib/release/release-facts';
 import { filesFor, RELEASE_FILES, type ReleaseFiles } from '../../lib/release/release-files';
-import { useVisitorDesktopPlatform, visitorCardPlatform } from '../../lib/release/visitor-platform';
+import { noFileReason, useVisitorDesktopPlatform, visitorCardPlatform } from '../../lib/release/visitor-platform';
 import { OwnFile } from '../files/OwnFile';
 import { SiteFooter } from '../SiteFooter';
 import { LastSection } from './LastSection';
@@ -39,7 +40,7 @@ export function OverviewPage({ release = RELEASE_FILES }: { release?: ReleaseFil
   const tFiles = useTranslations('download.files');
   const visitor = useVisitorDesktopPlatform();
   const thisComputer = visitorCardPlatform(visitor);
-  const noFile = visitor === 'handheld' ? 'handheld' : visitor === 'linux-arm' ? 'linuxArm' : null;
+  const noFile = noFileReason(visitor);
   const file = thisComputer && filesFor(release, thisComputer).length > 0 ? thisComputer : null;
   const download = { release, thisComputer, noFile } as const;
 
@@ -60,7 +61,7 @@ export function OverviewPage({ release = RELEASE_FILES }: { release?: ReleaseFil
               <OwnFile {...download} testId="overview-hero" needsId={file === 'windows' ? 'overview-hero-needs' : undefined} />
               {file === 'windows' ? (
                 <p id="overview-hero-needs" data-testid="overview-hero-needs" className="mx-auto mt-3 max-w-[40rem] break-keep text-title leading-title text-[color:var(--color-text-tertiary)] [text-wrap:balance]">
-                  {tFiles('needs.windows')}
+                  {tFiles('needs.windows', { min: oldestSystem('windows') })}
                 </p>
               ) : null}
             </>

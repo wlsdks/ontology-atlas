@@ -72,7 +72,7 @@
       "newTask": "新任务",
       "working": "工作中",
       "part": "支付",
-      "alsoChanged": "另一个任务也更改了{part}",
+      "alsoChanged": "另一个任务也更改了“{part}”",
       "filesChanged": "更改的文件",
       "leftOut": "没有做的事",
       "ended": "4 分钟前完成",
@@ -105,8 +105,8 @@
       "alt": "把报告里没有做的事，也就是订单记录页面，在同一个对话里再交给它。",
       "went": "之后它继续工作，但没有新的报告。",
       "taken": "订单记录页面",
-      "leftOutWhat": "{taken}没有改。",
-      "request": "{taken}也改一下",
+      "leftOutWhat": "{taken}：没有改。",
+      "request": "{taken}，也改一下",
       "more": "已免运费的订单仍显示 12 元运费：",
       "leftOut": "没有做的事",
       "ended": "4 分钟前完成",
@@ -122,7 +122,7 @@
       "phone": "按手机号查订单",
       "free": "修复免运费问题",
       "part": "支付",
-      "alsoChanged": "另一个任务也更改了{part}",
+      "alsoChanged": "另一个任务也更改了“{part}”",
       "filesChanged": "更改的文件"
     },
     "map": {

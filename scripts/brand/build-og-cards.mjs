@@ -4,7 +4,7 @@
  * `public/og/<locale>.png`, and the English one into `public/og-image.png` too. The card is the
  * download page's own first screen, on the opening whose words are large enough to read in a chat:
  * the claim, the scene at its last frame and the product's name, with everything a card cannot use
- * left out. So whoever follows a link lands on the picture the link showed. Japanese and Chinese
+ * left out. Japanese and Chinese
  * use the operating system's faces, so run it on macOS.
  *
  * Usage: pnpm build:site
@@ -34,7 +34,8 @@ const { values: options } = parseArgs({
 
 /** The page's first screen as a card: its claim larger, its controls and the file gone, the name in their place. */
 const asACard = (claimSize) => `
-  [data-testid=download-gnb], [data-testid=download-opening] h1 ~ *, [data-testid=download-stage-play], [data-testid=download-stage-another], [data-testid=download-opening] canvas ~ p, [data-testid=download-opening] p > span { display: none !important; }
+  [data-testid=download-gnb] { visibility: hidden !important; }
+  [data-testid=download-opening] h1 ~ *, [data-testid=download-stage-play], [data-testid=download-stage-another], [data-testid=download-opening] canvas ~ p, [data-testid=download-opening] p > span { display: none !important; }
   [data-testid=download-opening] { height: ${CARD.height}px !important; min-height: 0 !important; }
   [data-testid=download-opening] h1 { font-size: ${claimSize}px !important; }
   [data-testid=download-opening] > div:has(h1) { padding-top: 40px !important; }

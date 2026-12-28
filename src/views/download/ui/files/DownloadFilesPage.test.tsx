@@ -20,6 +20,7 @@ const USER_AGENTS = {
   windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
   linux: 'Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0',
   linuxArm: 'Mozilla/5.0 (X11; Linux aarch64; rv:127.0) Gecko/20100101 Firefox/127.0',
+  unknown: 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
   phone: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36',
 } as const;
 
@@ -40,6 +41,7 @@ describe('DownloadFilesPage', () => {
     ['windows', ['exe'], 'On Windows, run the installer'],
     ['linux', ['deb', 'rpm', 'appimage'], 'On Linux, install or run the file'],
     ['linuxArm', [], 'On a Mac, move it to Applications'],
+    ['unknown', [], 'On a Mac, move it to Applications'],
     ['phone', [], 'On a Mac, move it to Applications'],
   ] as const)('on %s, fills the files that run there and tells the first step that fits', (agent, filled, step) => {
     renderAs(agent, releaseFilesOf(LINUX_RELEASE_SOURCES));

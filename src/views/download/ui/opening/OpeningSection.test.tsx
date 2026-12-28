@@ -71,10 +71,36 @@ describe('OpeningSection', () => {
     expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
   });
 
-  it('keeps the file and shows no control when the scene cannot be fetched', async () => {
-    vi.mocked(fetchScene).mockRejectedValue(new Error('offline'));
+  it('keeps the file and the way to another scene when this one cannot be fetched', async () => {
+    vi.mocked(fetchScene).mockRejectedValueOnce(new Error('offline'));
     await open();
     expect(screen.getByRole('link', { name: 'The file' })).toBeInTheDocument();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'Another scene' })]);
+    await act(async () => fireEvent.click(screen.getByRole('button')));
+    expect(screen.getByTestId('download-stage').textContent).toBe('map');
+    expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled();
+  });
+
+  it('clears what a scene that breaks on the stage left there', async () => {
+    vi.mocked(fetchScene).mockResolvedValueOnce((stage) => {
+      stage.append('half');
+      throw new Error('no such canvas call');
+    });
+    await open();
+    expect(screen.getByTestId('download-stage')).toBeEmptyDOMElement();
+    expect(screen.getByRole('button', { name: 'Another scene' })).toBeInTheDocument();
+  });
+
+  it('answers no press while the next scene is on its way, and ignores one that fails after it was left', async () => {
+    await open();
+    let fail = () => {};
+    vi.mocked(fetchScene).mockImplementationOnce(() => new Promise((_, reject) => (fail = () => reject(new Error('late')))));
+    const another = screen.getByRole('button', { name: 'Another scene' });
+    await act(async () => fireEvent.click(another));
+    expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
+    await act(async () => fireEvent.click(another));
+    await act(async () => fail());
+    expect(screen.getByTestId('download-stage').textContent).toBe('receipt');
+    expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled();
   });
 });

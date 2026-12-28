@@ -35,8 +35,17 @@
 .first {
   --spare: clamp(0px, 100svh - 900px, 200px);
 
-  padding-top: calc(74px + 0.3 * var(--spare));
+  /* Drawn up under the site's bar, which is two rows until 48rem and one from there. */
+  margin-top: calc(-6.25rem - 2px);
+  padding-top: calc(118px + 0.3 * var(--spare));
   overflow: clip;
+}
+
+@media (width >= 48rem) {
+  .first {
+    margin-top: calc(-4rem - 1px);
+    padding-top: calc(74px + 0.3 * var(--spare));
+  }
 }
 
 .first .head {
@@ -117,6 +126,10 @@
   text-align: center;
 }
 
+.lastHead {
+  margin: calc(var(--between) * 0.8) 0 28px;
+}
+
 @media (width <= 62.5rem) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -142,6 +155,20 @@
   :is(.stage, .picture) *::after {
     transition-property: none;
   }
+}
+
+/* A scene that could not be fetched keeps no place either. */
+.part[data-failed] :is(.stage, .picture) {
+  display: none;
+}
+
+.part[data-failed] .head {
+  position: static;
+  margin-bottom: 0;
+}
+
+.map[data-failed] {
+  background: none;
 }
 
 /* Without scripts nothing would ever stand on a stage, so none keeps a place for one. */

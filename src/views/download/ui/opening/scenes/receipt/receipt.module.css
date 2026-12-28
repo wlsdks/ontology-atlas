@@ -28,13 +28,17 @@
 
 /* What the burning line throws on it. */
 .machine::after {
+  --receipt-slot-light: rgba(255, 190, 84, 0.34);
+  --receipt-slot-light-edge: rgba(214, 126, 38, 0.12);
+  --receipt-slot-rim: rgba(255, 210, 124, 0.75);
+
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
   opacity: var(--receipt-burn, 0);
-  background: radial-gradient(ellipse 300px 74px at 50% 0, rgba(255, 190, 84, 0.34), rgba(214, 126, 38, 0.12) 55%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 210, 124, 0.75);
+  background: radial-gradient(ellipse 300px 74px at 50% 0, var(--receipt-slot-light), var(--receipt-slot-light-edge) 55%, transparent);
+  box-shadow: inset 0 1px 0 var(--receipt-slot-rim);
   pointer-events: none;
 }
 

@@ -20,6 +20,16 @@ export interface StepOnLine {
 
 export type StepInk = 'primary' | 'secondary';
 
+export interface StepLineProps {
+  step: StepOnLine;
+  /** In characters. */
+  room: number;
+  ink: StepInk;
+  className?: string;
+  /** The face of the command itself. */
+  codeClass?: string;
+}
+
 const keyOf = (step: StepOnLine) => `${step.startedAtMs}:${step.tool}`;
 
 /** `step`, or the one before it until that was shown for `LINE_HOLD_MS` and the pointer is off the line. */
@@ -35,7 +45,7 @@ function useHeldStep(step: StepOnLine, pointed: boolean): StepOnLine {
  * before its file, or the agent's own words for a script that says nothing by itself. A failed step
  * is red. The whole text is its tooltip.
  */
-export function StepLine({ step, room, ink, className }: { step: StepOnLine; room: number; ink: StepInk; className?: string }) {
+export function StepLine({ step, room, ink, className, codeClass = 'font-mono' }: StepLineProps) {
   const t = useTranslations('workStatus.row');
   const { line, tool, failed } = step;
   const script = line.scriptLines !== null;
@@ -49,7 +59,7 @@ export function StepLine({ step, room, ink, className }: { step: StepOnLine; roo
       title={line.full ?? (words.join(' ') || said) ?? undefined}
       className={cn('block truncate', failed ? 'text-[color:var(--workshop-act-text)]' : ink === 'primary' ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]', className)}
     >
-      {code ? <code className="font-mono [font-variant-ligatures:none]">{code}</code> : null}
+      {code ? <code className={cn('[font-variant-ligatures:none]', codeClass)}>{code}</code> : null}
       {code && said ? ' ' : null}
       {said}
       {failed ? <span className="sr-only"> {t('stepFailed')}</span> : null}
@@ -58,7 +68,7 @@ export function StepLine({ step, room, ink, className }: { step: StepOnLine; roo
 }
 
 /** A `StepLine` that changes at most every two seconds, and never under the pointer. */
-export function LiveStepLine({ step, ...rest }: { step: StepOnLine; room: number; ink: StepInk; className?: string }) {
+export function LiveStepLine({ step, ...rest }: StepLineProps) {
   const [pointed, setPointed] = useState(false);
   const shown = useHeldStep(step, pointed);
   return (
