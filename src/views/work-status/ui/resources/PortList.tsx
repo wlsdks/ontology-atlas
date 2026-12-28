@@ -6,12 +6,12 @@ import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import type { ServerStop } from '@/shared/lib/work-status/tauri-work-status';
 import { Button, buttonVariants, LiveAnnouncer } from '@/shared/ui';
 
-import type { Monitor, MonitorSession } from '../../model/monitor-view';
+import type { MonitorSession } from '../../model/monitor-view';
 import { useFrozen } from '../sessions/use-frozen';
 import { AppCells } from './AppCells';
 import { JOINED_BLOCK_CLASS, PART_FOCUS_CLASS } from './joined-block';
 import { appPortsOf, isServer, portsText, withKeptLines, type PortLine } from './port-lines';
-import { EMPTY_GROUND, memoryText, RESOURCE_FORM, type ResourceSize } from './resource-form';
+import { EMPTY_GROUND, memoryText, type ResourceSize } from './resource-form';
 import { runningCommandOf } from './running-command';
 import { ServerBar, type SaidOfServer } from './ServerBar';
 import { SMALL_BUTTON_CLASS } from './small-button';
@@ -49,7 +49,7 @@ const saidOf = ({ outcome: { kind }, words }: Outcome): SaidOfServer => ({
 const MARKED_GROUND = 'linear-gradient(var(--color-overlay-3), var(--color-overlay-3)), var(--color-elevated)';
 
 /** Which programs listen on ports, a session's first; the one place of Monitor that ends something. */
-export function PortList({ root, lines, begunAfterMs, notRead, size, selected, focusPort, offersStand, dim, nowMs }: {
+export function PortList({ root, lines, begunAfterMs, notRead, size, selected, offersStand, dim, nowMs }: {
   root: string;
   /** `null`: no list in this sample, which `notRead` says. */
   lines: readonly PortLine[] | null;
@@ -58,7 +58,6 @@ export function PortList({ root, lines, begunAfterMs, notRead, size, selected, f
   notRead: string;
   size: ResourceSize;
   selected: MonitorSession | null;
-  focusPort: Monitor['focusPort'];
   /** The offers in `lines` can still be taken up. */
   offersStand: boolean;
   /** The rows are from an earlier sample; a stop still answers for the server as it is now. */
@@ -111,19 +110,6 @@ export function PortList({ root, lines, begunAfterMs, notRead, size, selected, f
     if (personMovedOn || button || offersStand) returnTo.current = null;
   });
 
-  const arrivedAt = useRef<Monitor['focusPort']>(null);
-  const arrives = [...servers, ...apps].find(({ ports }) => focusPort !== null && ports.includes(focusPort.port))?.key ?? null;
-  useLayoutEffect(() => {
-    if (arrives === null || arrivedAt.current === focusPort) return;
-    arrivedAt.current = focusPort;
-    const row = rowOf(arrives);
-    if (!row) return;
-    row.scrollIntoView({ block: 'nearest' });
-    row.focus({ preventScroll: true });
-    row.dataset.arrived = '';
-    row.addEventListener('blur', () => delete row.dataset.arrived, { once: true });
-  });
-
   // The pressed button is gone while the server stops, so its row keeps the keyboard; what the answer
   // was decides where it goes next, unless the person has moved on.
   const stoppingKey = run.stopping?.line.key ?? null;
@@ -148,7 +134,7 @@ export function PortList({ root, lines, begunAfterMs, notRead, size, selected, f
 
   const stopLabel = t('act.devServer.button');
   return (
-    <section ref={list} data-testid="monitor-ports" aria-label={t('resources.ports')} className="flex-none self-start text-body leading-body peer-empty:pt-3.5" style={{ width: RESOURCE_FORM[size].ports }}>
+    <section ref={list} data-testid="monitor-ports" aria-label={t('resources.ports')} className="flex-none text-body leading-body peer-empty:pt-3.5">
       <h2 tabIndex={-1} className="mb-2 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]">
         {t('resources.ports')}
         {shown ? <span className="ml-2 text-body font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{portCount}</span> : null}

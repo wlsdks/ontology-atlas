@@ -479,3 +479,6 @@ place of the picture's "can be removed", and one number from which colour stops 
 - 2026-12-24: a person at work saw 42 files here and 50 on Git's badge at one moment. The activity read now lists each new
   file by itself, a rename as one file and a changed submodule, as the badge does. A folder of 50,000 new files costs one
   read 116 ms in place of 17, and 50 submodules 540 ms in place of 80; a worktree is read every 10 seconds at most.
+- 2026-12-28: the frame of tabs is gone: `docs/specs/2026-12-24-start-work.md` › Revisions, that day. R4 and R5, the field
+  and its lights, had no screen since Work took the place of Sessions, so their commands, their Git read and the page's
+  drawing are deleted.

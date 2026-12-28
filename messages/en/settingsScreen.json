@@ -11,6 +11,13 @@
     "large": "Large",
     "larger": "Larger"
   },
+  "railNamesLabel": "Left menu",
+  "railNamesCaption": "Icons alone show a name when you point at one, or move to one with the keyboard.",
+  "railNames": {
+    "icons": "Icons only",
+    "names": "Icons and names"
+  },
+  "railNamesKeywords": "sidebar, rail, navigation, tabs, labels, width, narrow",
   "motionLabel": "Motion",
   "motionReduced": "Follows system · reduced",
   "motionFull": "Follows system · not reduced",

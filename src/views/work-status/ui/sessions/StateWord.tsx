@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
 
 import type { SessionHue } from '../../model/monitor-view';
-import type { ListRow } from './list-layout';
+import { isOnlyRunning, type ListRow } from './list-layout';
 import { sessionColour } from '../bar/session-colour';
 import { useAge, type Age } from './use-age';
 
@@ -42,6 +42,14 @@ export function StateWord({ row, nowMs }: { row: ListRow; nowMs: number }) {
   const failed = ({ words }: Age) => t('row.failed', { age: words });
   const running = (sinceMs: number) => <RunningChip hue={hue} sinceMs={sinceMs} nowMs={nowMs} />;
 
+  // Also of one the board tells of no more.
+  if (agent.line.kind === 'ended') {
+    return (
+      <Since sinceMs={agent.line.endedAtMs} nowMs={nowMs}>
+        {age => <span className={cn(CHIP_CLASS, 'bg-[color:var(--color-overlay-3)] text-[color:var(--color-text-primary)]')}>{t('row.subagent.ended', { age: age.words })}</span>}
+      </Since>
+    );
+  }
   switch (agent.state) {
     case 'failed': {
       const sinceMs = newest?.endedAtMs ?? agent.lastSignAtMs;
@@ -52,12 +60,6 @@ export function StateWord({ row, nowMs }: { row: ListRow; nowMs: number }) {
       return agent.lastSignAtMs === null ? null : (
         <Since sinceMs={agent.lastSignAtMs} nowMs={nowMs}>
           {age => <span className={cn(CHIP_CLASS, 'bg-[color:var(--color-overlay-3)] text-[color:var(--color-text-primary)]')}>{t('row.subagent.quiet', { age: age.words })}</span>}
-        </Since>
-      );
-    case 'endedWithWork':
-      return agent.line.kind !== 'ended' ? null : (
-        <Since sinceMs={agent.line.endedAtMs} nowMs={nowMs}>
-          {age => <span className={cn(CHIP_CLASS, 'bg-[color:var(--color-overlay-3)] text-[color:var(--color-text-primary)]')}>{t('row.subagent.ended', { age: age.words })}</span>}
         </Since>
       );
     case 'finished': {
@@ -71,7 +73,10 @@ export function StateWord({ row, nowMs }: { row: ListRow; nowMs: number }) {
       return endedAtMs === null ? word('') : <Since sinceMs={endedAtMs} nowMs={nowMs}>{age => word(age.words)}</Since>;
     }
     case 'working':
-      if (newest === null) return agent.line.kind === 'waitsForSubagents' || agent.line.kind === 'turn' ? running(agent.line.sinceMs) : null;
+      if (newest === null) {
+        if (agent.line.kind === 'waitsForSubagents' || agent.line.kind === 'turn') return running(agent.line.sinceMs);
+        return <span className={cn(WORD_CLASS, 'text-[color:var(--color-text-secondary)]')}>{t(isOnlyRunning(agent) ? 'startWork.runs' : 'group.working')}</span>;
+      }
       if (newest.endedAtMs === null) return running(newest.startedAtMs);
       return (
         <Since sinceMs={newest.endedAtMs} nowMs={nowMs}>

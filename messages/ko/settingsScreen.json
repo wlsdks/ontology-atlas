@@ -11,6 +11,13 @@
     "large": "크게",
     "larger": "더 크게"
   },
+  "railNamesLabel": "왼쪽 메뉴",
+  "railNamesCaption": "아이콘만 두면 가리키거나 키보드로 옮겨 갔을 때 그 이름이 옆에 나와요.",
+  "railNames": {
+    "icons": "아이콘만",
+    "names": "아이콘과 이름"
+  },
+  "railNamesKeywords": "사이드바, 탭 이름, 메뉴 이름, 라벨, 너비, 좁게",
   "motionLabel": "움직임",
   "motionReduced": "시스템 설정 따름 · 줄임",
   "motionFull": "시스템 설정 따름 · 줄이지 않음",

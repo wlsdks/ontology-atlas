@@ -47,6 +47,7 @@ import {
   writeHexRelief,
   writeMapView,
 } from "./map-view-preferences";
+import { useRailNames, writeRailNames } from "./rail-names";
 import {
   terminalCopyOnSelect,
   terminalCursor,
@@ -245,6 +246,16 @@ const storedPreferences: StoredPreference[] = [
     read: readMutedKinds,
     write: () => writeMutedAgentNotificationKinds(new Set(["write", "edit"])),
     writtenRaw: '["edit","write"]',
+  },
+  {
+    name: "names on the left rail",
+    key: "atlas.appearance.rail-names",
+    defaultValue: "icons",
+    savedRaw: "names",
+    savedValue: "names",
+    read: readHook(useRailNames),
+    write: () => writeRailNames("names"),
+    writtenRaw: "names",
   },
   {
     name: "walked path",

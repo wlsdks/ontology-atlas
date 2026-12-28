@@ -11,6 +11,13 @@
     "large": "大",
     "larger": "更大"
   },
+  "railNamesLabel": "左侧菜单",
+  "railNamesCaption": "只显示图标时，指向某个图标或用键盘移到它，旁边会显示名称。",
+  "railNames": {
+    "icons": "仅图标",
+    "names": "图标和名称"
+  },
+  "railNamesKeywords": "侧边栏 导航 标签名称 宽度　sidebar rail navigation labels width",
   "motionLabel": "动效",
   "motionReduced": "跟随系统 · 减少",
   "motionFull": "跟随系统 · 不减少",
