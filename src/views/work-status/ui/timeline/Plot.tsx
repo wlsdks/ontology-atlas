@@ -148,8 +148,11 @@ export function Plot({ box, size, window, load, sessions, single, steps, usesRea
         if (load.recordedFromMs === null) return null;
         return (
           <p key={fromMs} className={cn(WORDS_CLASS, 'whitespace-normal text-center')} style={{ left: from + 8, width: room - 16, top: (frame.top + frame.foot) / 2 - 16 }}>
-            {t('timeline.recordedFrom', { time: clockMinute(load.recordedFromMs) })}
-            {window.toMs - load.recordedFromMs < GROWS_SOON_MS ? <span className="block">{t('timeline.grows')}</span> : null}
+            {/* On the ground of the plot, so no line of the scale runs through the words. */}
+            <span className="inline-block bg-[color:var(--color-elevated)] px-3 py-1">
+              {t('timeline.recordedFrom', { time: clockMinute(load.recordedFromMs) })}
+              {window.toMs - load.recordedFromMs < GROWS_SOON_MS ? <span className="block">{t('timeline.grows')}</span> : null}
+            </span>
           </p>
         );
       })}

@@ -416,7 +416,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col bg-[color:var(--color-elevated)]">
           {task && projects ? <ProjectLine task={task} project={projects.nameOf(task.repository)} /> : null}
-          <div className="flex min-h-0 flex-1">
+          <div data-result-beside={(task && stands.result) || undefined} className="group/stage flex min-h-0 flex-1">
             {place ? (
               <PlaceStage monitor={renamed} place={place} conflicts={conflicts} listWidth={stands.list ? LIST_WIDTH : 0} notice={stands.list ? null : notice} />
             ) : elsewhere ? (
