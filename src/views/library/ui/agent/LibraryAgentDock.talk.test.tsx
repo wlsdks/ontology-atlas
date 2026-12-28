@@ -182,7 +182,6 @@ describe("a dock another screen opens on its own frame", () => {
           surfaceTestId="dock-surface"
           rightDock="test"
           about="Test"
-          agent={RUNTIME.label}
         >
           {(sessionEnabled) => (
             <div data-message-box>

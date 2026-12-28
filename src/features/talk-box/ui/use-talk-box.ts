@@ -11,8 +11,8 @@ export interface TalkBoxParts {
   terminal: string;
   talk: { subscribe: (listener: () => void) => () => void; read: () => { talk: TalkView | null } };
   onOpenTerminal: () => void;
-  /** The message is a command: it stands in the terminal, for the person to enter there. */
-  onLeftToEnter: () => void;
+  /** The message shows in the terminal: a command, or a line for the shell that waits there for Enter. */
+  onSentToTerminal: () => void;
 }
 
 export interface TalkBoxHandle {
@@ -24,7 +24,7 @@ export interface TalkBoxHandle {
 }
 
 /** The box of one conversation, which it follows for as long as this is mounted. */
-export function useTalkBox({ boxKey, terminal, talk, onOpenTerminal, onLeftToEnter }: TalkBoxParts): TalkBoxHandle {
+export function useTalkBox({ boxKey, terminal, talk, onOpenTerminal, onSentToTerminal }: TalkBoxParts): TalkBoxHandle {
   const state = useSyncExternalStore(talkBoxes.subscribe, () => talkBoxes.read(boxKey));
   useEffect(() => talkBoxes.follow(boxKey, terminal, talk), [boxKey, terminal, talk]);
   const openTerminal = useCallback(() => {
@@ -34,8 +34,8 @@ export function useTalkBox({ boxKey, terminal, talk, onOpenTerminal, onLeftToEnt
   return useMemo(() => ({
     state,
     write: (text) => talkBoxes.write(boxKey, text),
-    send: () => void talkBoxes.send(boxKey, terminal).then((became) => { if (became === 'typed-only') onLeftToEnter(); }),
+    send: () => void talkBoxes.send(boxKey, terminal).then((became) => { if (became === 'typed-only' || became === 'command-entered') onSentToTerminal(); }),
     stop: () => void talkBoxes.stop(boxKey, terminal),
     openTerminal,
-  }), [state, boxKey, terminal, openTerminal, onLeftToEnter]);
+  }), [state, boxKey, terminal, openTerminal, onSentToTerminal]);
 }

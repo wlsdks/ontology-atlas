@@ -37,6 +37,7 @@ export function ChatToolRow({
   working,
   broke,
   stopped = false,
+  isQuiet = false,
   className,
   ...props
 }: Omit<HTMLAttributes<HTMLParagraphElement>, 'children'> & {
@@ -49,8 +50,10 @@ export function ChatToolRow({
   working: boolean;
   broke: boolean;
   stopped?: boolean;
+  /** It ended as it should, which its line says by itself. */
+  isQuiet?: boolean;
 }) {
-  const outcomeClass = cn(
+  const outcomeClass = isQuiet ? 'sr-only' : cn(
     'ml-auto shrink-0 tabular-nums',
     broke && 'font-[var(--font-weight-emphasis)] text-[color:var(--color-danger-text)]',
     stopped && 'text-[color:var(--color-text-secondary)]',
@@ -83,6 +86,7 @@ export function ChatToolFold({ open, onOpenChange, label, target, outcome, ...pr
   onOpenChange: (open: boolean) => void;
   label: ReactNode;
   target: ReactNode;
+  /** For whoever hears it: only rows that ended as they should fold. */
   outcome: ReactNode;
 }) {
   return (
@@ -102,7 +106,7 @@ export function ChatToolFold({ open, onOpenChange, label, target, outcome, ...pr
       <ChevronRight aria-hidden size={ICON_SIZE.sm} className={cn('shrink-0 transition-transform duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none', open && 'rotate-90')} />
       <span data-tool-label-text className="min-w-0 max-w-[45%] shrink truncate">{label}</span>
       {target}
-      <span className="ml-auto shrink-0">{outcome}</span>
+      <span className="sr-only">{outcome}</span>
     </button>
   );
 }

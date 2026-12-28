@@ -10,7 +10,7 @@ import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import type { StrayKey } from '@/shared/lib/keyboard/stray-key';
 import { chatSendKey } from '@/shared/lib/preferences/agent-default-preferences';
 import { CHAT_COMPOSER_CARD_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
-import { ComposerHint, ComposerSend, ComposerStop, ComposerText } from '@/shared/ui/agent-dock/chat-composer';
+import { ComposerSend, ComposerStop, ComposerText } from '@/shared/ui/agent-dock/chat-composer';
 
 import type { BoxNotice } from '../model/talk-boxes';
 import { OpenTerminal } from './OpenTerminal';
@@ -56,7 +56,6 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
   const t = useTranslations('talkBox');
   const wordsOf = useNoticeWords();
   const mirrorRef = useRef<HTMLTextAreaElement>(null);
-  const [isFocused, setIsFocused] = useState(false);
   const { draft, isStopping: isStopSent, notice: ownNotice } = box.state;
   useComposerSizing({ draft, inputRef, mirrorRef, panelRef, composerFocusRequest: 0 });
 
@@ -97,7 +96,6 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
 
   return (
     <div data-testid="talk-box" className={CHAT_COMPOSER_CARD_CLASS}>
-      {isFocused && draft === '' ? <ComposerHint testId="talk-box-hint">{sendKey === 'enter' ? t('hint') : t('hintCommand', { key: commandKey() })}</ComposerHint> : null}
       <ComposerText
         inputRef={inputRef}
         mirrorRef={mirrorRef}
@@ -107,8 +105,6 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
         placeholder={t('label')}
         text={draft}
         onWrite={box.write}
-        isFocused={isFocused}
-        onFocusChange={setIsFocused}
         takesKey={takesKey}
         onSubmit={send}
       />
@@ -120,7 +116,7 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
         <span className="flex flex-none items-center gap-1">
           {isWorking ? <ComposerStop label={t(isStopping ? 'stopping' : 'stop')} testId="talk-box-stop" isDisabled={isStopping || isHeld} onStop={stop} /> : null}
           {/* It stands also while there is nothing to send, so a second click after sending is never on Stop. */}
-          <ComposerSend label={t('send')} hint={t(isHeld ? 'sendWhenAnswered' : 'send')} testId="talk-box-send" isDisabled={isEmpty || isHeld} onSend={send} />
+          <ComposerSend label={t('send')} hint={isHeld ? t('sendWhenAnswered') : sendKey === 'enter' ? t('hint') : t('hintCommand', { key: commandKey() })} testId="talk-box-send" isDisabled={isEmpty || isHeld} onSend={send} />
         </span>
       </div>
     </div>

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 
 import { turnLiveness } from '@/features/agent-talk';
-import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
 
 import type { ChatT, SessionState } from '../chat-panel-props';
+import { elapsedLabel } from './elapsed-label';
 
 /**
  * The running turn's elapsed time, and `took`: the last figure it showed for a turn that finished
@@ -31,14 +31,8 @@ export function useTurnClock({ clockPhase, turnId, finished, t }: {
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
   }, [clockPhase]);
-  const elapsedLabel = (elapsedMs: number) => {
-    const { hours, minutes, seconds } = elapsedParts(elapsedMs);
-    if (hours > 0) return t('elapsedHours', { hours, minutes });
-    if (minutes > 0) return t('elapsedMinutes', { minutes, seconds });
-    return t('elapsedSeconds', { seconds });
-  };
-  const turnElapsedLabel = clockPhase && turnClock ? elapsedLabel(turnClock.nowMs - turnClock.startedAt) : null;
-  const turnTookLabel = took !== null && took.turnId === turnId ? elapsedLabel(took.elapsedMs) : null;
+  const turnElapsedLabel = clockPhase && turnClock ? elapsedLabel(t, turnClock.nowMs - turnClock.startedAt) : null;
+  const turnTookLabel = took !== null && took.turnId === turnId ? elapsedLabel(t, took.elapsedMs) : null;
   return { turnElapsedLabel, turnTookLabel, turnNowMs: clockPhase && turnClock ? turnClock.nowMs : null };
 }
 

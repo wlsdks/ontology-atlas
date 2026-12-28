@@ -10,6 +10,7 @@ use serde_json::{Map, Value};
 use crate::TurnLimit;
 
 const LONGEST_MODEL_NAME: usize = 128;
+const LONGEST_EFFORT: usize = 16;
 
 /// In the line of a ruled run, the folder with what it is handed.
 pub const RULED_FOLDER: &str = "atlas_run";
@@ -65,12 +66,29 @@ impl ModelName {
     }
 }
 
+/// How long a model thinks before it answers, by the program's own word for it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Effort(String);
+
+impl Effort {
+    pub fn read(word: &str) -> Option<Self> {
+        let is_word = !word.is_empty() && word.len() <= LONGEST_EFFORT;
+        (is_word && word.bytes().all(|letter| letter.is_ascii_lowercase()))
+            .then(|| Self(word.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 /// What of a ruled run stands in its call.
 pub struct RuledWords<'a> {
     /// What [`TalkProgram::begins`](super::TalkProgram::begins) or `goes_on` said.
     pub starts: &'a str,
     pub mode: Mode,
     pub model: Option<&'a ModelName>,
+    pub effort: Option<&'a Effort>,
     pub settings: Settings,
     pub tools: Tools,
     /// What it is held to beside its rules.

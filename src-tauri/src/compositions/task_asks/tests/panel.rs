@@ -323,7 +323,7 @@ impl PanelDesk {
 
     /// The account has the models `luna`, which it takes by itself, and `small`; the settings name `named`.
     pub(in crate::compositions::task_asks) fn codex_settings_name(&self, named: &str) {
-        let model = |id: &str, is_default: bool, hidden: bool| json!({ "model": id, "displayName": id.to_uppercase(), "isDefault": is_default, "hidden": hidden });
+        let model = |id: &str, is_default: bool, hidden: bool| json!({ "model": id, "displayName": id.to_uppercase(), "isDefault": is_default, "hidden": hidden, "supportedReasoningEfforts": [{ "reasoningEffort": "low", "description": "" }, { "reasoningEffort": "high", "description": "" }] });
         let models = [
             model("review", false, true),
             model("luna", true, false),

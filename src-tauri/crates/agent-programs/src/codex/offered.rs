@@ -28,6 +28,8 @@ pub struct OfferedModel {
     pub is_default: bool,
     /// It answers by this name and is on no list a person picks from.
     pub is_unlisted: bool,
+    /// How long it can think, by the words its settings take, the shortest first.
+    pub efforts: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +43,14 @@ pub struct OfferedModels {
 }
 
 impl OfferedModels {
+    /// Whether `model` can think for as long as `effort`, as far as was told of it.
+    pub fn takes(&self, model: &str, effort: &str) -> bool {
+        let known = self.models.iter().find(|known| known.id == model);
+        known.is_none_or(|known| {
+            known.efforts.is_empty() || known.efforts.iter().any(|word| word == effort)
+        })
+    }
+
     /// The model that answers in the place of `wanted`, which this account does not have. `None` where it has it,
     /// and where nobody can say what would answer.
     pub fn in_place_of(&self, wanted: &str) -> Option<&OfferedModel> {
@@ -145,7 +155,17 @@ fn model(told: &Value) -> Option<OfferedModel> {
             .to_owned(),
         is_default: is("isDefault"),
         is_unlisted: is("hidden"),
+        efforts: efforts(told),
     })
+}
+
+fn efforts(told: &Value) -> Vec<String> {
+    let efforts = told
+        .get("supportedReasoningEfforts")
+        .and_then(Value::as_array);
+    let words = efforts.into_iter().flatten();
+    let words = words.filter_map(|effort| effort.get("reasoningEffort")?.as_str());
+    words.map(str::to_owned).collect()
 }
 
 #[cfg(test)]

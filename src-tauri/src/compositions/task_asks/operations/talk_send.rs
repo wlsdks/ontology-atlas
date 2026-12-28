@@ -45,7 +45,9 @@ pub(crate) struct TalkSeen {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TalkSent {
     Entered,
-    /// It begins as a command does: it stands in the input line, and the person enters it there.
+    /// A command. What came of it stands in the terminal, and the conversation need not tell it.
+    CommandEntered,
+    /// A line for the shell: it stands in the input line, and the person enters it there.
     TypedOnly,
     /// This message was given before.
     Known,
@@ -214,6 +216,7 @@ impl Performs<TalkSend> for Reads {
         self.talks.takes_message(terminal, *limit);
         match self.work.send(terminal, message) {
             Ok(Sent::Entered) => Became::Done(TalkSent::Entered),
+            Ok(Sent::CommandEntered) => Became::Done(TalkSent::CommandEntered),
             Ok(Sent::TypedOnly) => Became::Done(TalkSent::TypedOnly),
             Ok(Sent::Known) => Became::Done(TalkSent::Known),
             Ok(Sent::NeedsNewStart) => Became::Done(TalkSent::NeedsNewStart),
@@ -225,6 +228,7 @@ impl Performs<TalkSend> for Reads {
     fn word(did: &TalkSent) -> &'static str {
         match did {
             TalkSent::Entered => "done",
+            TalkSent::CommandEntered => "command",
             TalkSent::TypedOnly => "typed",
             TalkSent::Known => "known",
             TalkSent::NeedsNewStart => "needs-new-start",
