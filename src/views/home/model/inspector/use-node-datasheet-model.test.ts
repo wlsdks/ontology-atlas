@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { textOfAddress, type AppAddress } from "@/shared/lib/navigation/app-address";
 import { NO_HEARTBEAT } from "@/tests/helpers/agent-heartbeat";
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { buildOntologyMapGraph } from "../../lib/map-canvas/map-adapter";
+import { buildOntologyMapGraph } from "@/widgets/ontology-map";
 import {
   composeConceptReview,
   NO_CONCEPT_REVIEW,

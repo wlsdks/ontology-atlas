@@ -6,7 +6,7 @@ import { CALM, LOADED, TWELVE_LOADED, openResources } from "./monitor-resources-
 import { FIVE, TWELVE, monitorWorld, sessionOf, waitingSample, withSample, type SampleSession } from "./monitor-sessions-fixture";
 import { failedLoad, loadAt, openTimeline, passTime } from "./monitor-timeline-fixture";
 import { elsewhereRowOf, elsewhereRows, inAtlas, openElsewhere, stoppedTaskOf, workRows } from "./work-screen-fixture";
-import { REPO_ROOT, bridgeCalls, failOnConsoleNoise, installWorkStatusBridge, main, monitorFour, openView, openWorkStatus, setHidden, setLoad, setSessions, setTrail, type OpenOptions } from "./work-status-bridge";
+import { REPO_ROOT, bridgeCalls, chooseOtherFolder, failOnConsoleNoise, installWorkStatusBridge, main, monitorFour, openView, openWorkStatus, setHidden, setLoad, setSessions, setTrail, type OpenOptions } from "./work-status-bridge";
 
 /**
  * Every state of Work (`docs/specs/2026-12-22-work-monitor.md`, States), with the bridge
@@ -94,7 +94,7 @@ test.describe("Monitor's states", () => {
         return /^work_status_(read|load)$/.test(command) ? new Promise(() => {}) : invoke(command, args);
       };
     }, `${REPO_ROOT}-two`);
-    await page.getByTestId("work-status-choose").click();
+    await chooseOtherFolder(page);
     await expect(page.locator("main#main")).toHaveAttribute("aria-busy", "true");
     await expect(computer(page)).toContainText(A_FIGURE);
     await openView(page, "worktrees");

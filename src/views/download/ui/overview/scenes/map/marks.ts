@@ -1,111 +1,166 @@
-import { between, clamp, easeOut, easeOutLong, mix } from '../../../../lib/scene/easing';
-import { circle } from '../../../opening/scenes/map/glow';
-import { PRESSED, type Point } from './camera';
-import { COPPER, GROUND, LILAC } from './colors';
-import type { Frame } from './frame';
-import { restingAt } from './lighting';
-import type { Place } from './places';
+import { mix } from '../../../../lib/scene/easing';
+import { circle, drawGlow } from '../../../opening/scenes/map/glow';
+import { project, type Camera, type Point } from './camera';
+import { COPPER, GROUND, LILAC, type Glows } from './colors';
+import { HALO, RING } from './layout';
+import type { FocusLight, Lit } from './lighting';
+import type { ShopMap } from './places';
 
-/** The marks themselves and the twigs that hold a domain's concepts to it. */
+/** One instant of the map, worked out once and read by everything that paints it. */
+export interface Frame {
+  readonly shop: ShopMap;
+  readonly camera: Camera;
+  /** How far the view has risen, 0..1. */
+  readonly rise: number;
+  readonly lights: readonly FocusLight[];
+  /* By the place's index from here on. */
+  readonly at: readonly (Point | null)[];
+  /** How far a place shows: less at the stage's edge, and not at all under a word. */
+  readonly seen: readonly number[];
+  readonly lit: readonly Lit[];
+}
 
-const LIT_TWIG = { own: 0.62, user: 0.95, beside: 0.3 } as const;
+const INK = { own: LILAC, user: COPPER } as const;
+const inkOf = ({ as, share }: Lit) => (as && share > 0.3 ? `rgb(${INK[as]})` : null);
 
-export function drawTwigs(paint: CanvasRenderingContext2D, { shop, at, seen, awake, lit, back }: Frame) {
+const GRID_STEP = 150;
+
+export function drawGrid(paint: CanvasRenderingContext2D, camera: Camera) {
+  const line = (fromX: number, fromY: number, toX: number, toY: number) => {
+    const from = project(camera, fromX, fromY);
+    const to = project(camera, toX, toY);
+    if (!from || !to) return;
+    paint.moveTo(from.x, from.y);
+    paint.lineTo(to.x, to.y);
+  };
+  paint.globalAlpha = 0.045;
+  paint.strokeStyle = '#e2e0d6';
+  paint.lineWidth = 1;
+  paint.beginPath();
+  for (let step = -10; step <= 10; step += 1) {
+    line(step * GRID_STEP - GRID_STEP, -900, step * GRID_STEP - GRID_STEP, 900);
+    line(-1300, step * GRID_STEP, 1400, step * GRID_STEP);
+  }
+  paint.stroke();
+  paint.globalAlpha = 1;
+}
+
+/** The soft light on the ground, on a small canvas of its own: it has no edge that would need more pixels. */
+export function drawLight(paint: CanvasRenderingContext2D, glows: Glows, { shop, at, seen, lit, rise }: Frame) {
+  paint.globalCompositeOperation = 'lighter';
+  const flat = mix(0.62, 1, rise);
+  for (const { index } of shop.domains) {
+    const { x, y, k } = at[index]!;
+    drawGlow(paint, glows.grey, x, y, 230 * k, 0.12 * seen[index]!, flat);
+    const { as, share } = lit[index]!;
+    if (as === 'own') drawGlow(paint, glows.lilac, x, y, mix(500, 420, rise) * k, share, flat);
+    if (as === 'user') drawGlow(paint, glows.copper, x, y, 330 * k, 0.62 * share * seen[index]!, flat);
+  }
+  paint.globalCompositeOperation = 'source-over';
+}
+
+export function drawMarks(paint: CanvasRenderingContext2D, frame: Frame) {
+  const { shop, at, seen, lit, rise } = frame;
+  const resting = mix(0.62, 0.72, rise);
   for (const { index, parent, kind } of shop.places) {
     if (parent < 0) continue;
-    const from = at[parent];
-    const to = at[index];
-    const shown = Math.min(seen[index]!, seen[parent]!);
-    if (!from || !to || shown <= 0) continue;
-    const { share, as } = lit[index]!;
-    const resting = restingAt(0.12, kind === 'piece' ? 0.26 : 0.44, awake[index]!, back);
-    paint.globalAlpha = Math.max(resting, as ? LIT_TWIG[as] * share : 0) * shown;
-    paint.strokeStyle = as === 'own' ? `rgb(${LILAC})` : as === 'user' ? `rgb(${COPPER})` : '#8e919b';
-    paint.lineWidth = (as === 'user' ? 1.9 : 1.05) * to.k * (kind === 'piece' ? 0.7 : 1);
+    const from = at[parent]!;
+    const to = at[index]!;
+    const shown = Math.min(seen[index]!, shop.places[parent]!.kind === 'domain' ? 1 : seen[parent]!);
+    if (shown < 0.02) continue;
+    const { share } = lit[index]!;
+    paint.globalAlpha = mix(0.3 * resting, 0.55, share) * shown;
+    paint.strokeStyle = inkOf(lit[index]!) ?? '#8e919b';
+    paint.lineWidth = (kind === 'piece' ? 0.7 : 1.1) * to.k;
     paint.beginPath();
     paint.moveTo(from.x, from.y);
     paint.lineTo(to.x, to.y);
     paint.stroke();
   }
-}
-
-interface Ink {
-  ring: string;
-  core: string;
-}
-
-function inkOf(place: Place, { lit }: Frame): Ink {
-  const { share, as } = lit[place.index]!;
-  const shows = share > 0.1 ? as : null;
-  if (place.kind === 'concept') {
-    if (shows === 'own') return { ring: '#aeb4ff', core: '#8a90ee' };
-    if (shows === 'user') return { ring: `rgb(${COPPER})`, core: '#f3d9c8' };
-    return { ring: '#9c9fa9', core: '#82858e' };
-  }
-  if (shows === 'own') return { ring: '#aeb4ff', core: '#9aa2ff' };
-  if (shows === 'user') return { ring: '#fbe3d3', core: '#d9dbe2' };
-  return { ring: '#a9acb5', core: '#82858e' };
-}
-
-/** `heavy` is the one concept drawn a little larger, for the pieces crowded around it. */
-export function drawMarks(paint: CanvasRenderingContext2D, frame: Frame, heavy: Place) {
-  const { shop, at, seen, awake, lit, back, lights } = frame;
-  const farFirst = [...shop.places].sort((a, b) => (at[b.index]?.far ?? 0) - (at[a.index]?.far ?? 0));
-  for (const place of farFirst) {
-    const point = at[place.index];
+  for (const place of shop.places) {
+    const point = at[place.index]!;
     const shown = seen[place.index]!;
-    if (!point || shown < 0.02) continue;
-    const { share, as } = lit[place.index]!;
-    const strength = Math.max(restingAt(0.3, 0.95, awake[place.index]!, back), share * (as === 'beside' ? 0.8 : 1)) * shown;
+    if (shown < 0.02) continue;
+    const { as, share } = lit[place.index]!;
+    const ink = inkOf(lit[place.index]!);
     if (place.kind === 'piece') {
-      const own = as === 'own' && share > 0.1;
-      paint.globalAlpha = strength * 0.85;
-      paint.fillStyle = own ? '#868cf0' : '#8d909b';
-      circle(paint, point.x, point.y, (own ? 4.2 : 2.6) * point.k);
+      paint.globalAlpha = mix(0.5 * resting, 0.8, share) * shown;
+      paint.fillStyle = ink ?? '#8d909b';
+      circle(paint, point.x, point.y, 2.8 * point.k);
       paint.fill();
       continue;
     }
-    if (place.kind === 'concept') {
-      drawDisc(paint, point, (place === heavy ? 9.5 : 7.5) * point.k, inkOf(place, frame), strength, 1.6, 0.58);
-      continue;
-    }
-    const arrived = lights.flatMap(({ users }) => users).find(({ domain }) => domain === place.index)?.arrived ?? 0;
-    const swell = as === 'user' ? 1 + 0.22 * Math.sin(Math.PI * clamp(arrived / 0.45)) : 1;
-    const radius = 17 * point.k;
-    drawDisc(paint, point, radius * swell, inkOf(place, frame), strength, 2.7, 0.6);
-    const focus = lights.find(({ domain }) => domain === place.index);
-    if (!focus) continue;
-    paint.globalAlpha = focus.own;
-    paint.strokeStyle = '#aeb4ff';
+    const isDomain = place.kind === 'domain';
+    drawDisc(paint, point, isDomain ? RING : 7.5, isDomain ? 2.7 : 1.6, ink ?? (isDomain ? '#a9acb5' : '#9c9fa9'), ink ?? '#82858e', mix(resting * (isDomain ? 1 : 0.8), 1, share) * shown);
+    if (!isDomain || as !== 'own') continue;
+    paint.globalAlpha = share;
+    paint.strokeStyle = `rgb(${LILAC})`;
     paint.lineWidth = 2 * point.k;
-    circle(paint, point.x, point.y, radius * mix(2.1, 1.42, easeOutLong(between(focus.since, 0, 0.4))));
+    circle(paint, point.x, point.y, HALO * point.k);
     paint.stroke();
   }
+  paint.globalAlpha = 1;
 }
 
 /** A ring and its core on a small plate of ground, so no line runs through a mark. */
-function drawDisc(paint: CanvasRenderingContext2D, { x, y, k }: Point, radius: number, { ring, core }: Ink, strength: number, width: number, coreShare: number) {
+function drawDisc(paint: CanvasRenderingContext2D, { x, y, k }: Point, radius: number, width: number, ring: string, core: string, strength: number) {
   paint.globalAlpha = strength;
   paint.fillStyle = GROUND;
-  circle(paint, x, y, radius + 1.4 * k);
+  circle(paint, x, y, (radius + 1.5) * k);
   paint.fill();
   paint.strokeStyle = ring;
   paint.lineWidth = width * k;
-  circle(paint, x, y, radius);
+  circle(paint, x, y, radius * k);
   paint.stroke();
   paint.fillStyle = core;
-  circle(paint, x, y, radius * coreShare);
+  circle(paint, x, y, radius * 0.58 * k);
   paint.fill();
 }
 
-/** The press itself: a ring that closes on the domain just before it lights. */
-export function drawPress(paint: CanvasRenderingContext2D, { t, at }: Frame, pressed: Place) {
-  const closing = between(t, PRESSED - 0.4, PRESSED);
-  const point = at[pressed.index];
-  if (!point || closing <= 0 || closing >= 1) return;
-  paint.globalAlpha = 0.75 * Math.sin(Math.PI * closing);
-  paint.strokeStyle = '#fff';
-  paint.lineWidth = 1.6 * point.k;
-  circle(paint, point.x, point.y, mix(46, 27, easeOut(closing)) * point.k);
+interface Ends {
+  readonly from: { readonly x: number; readonly y: number };
+  readonly to: { readonly x: number; readonly y: number };
+}
+
+/** One use, from the part asked about to the part that uses it. `fades` lets go of the line before its end. */
+export function drawUse(paint: CanvasRenderingContext2D, glows: Glows, { from, to }: Ends, reach: number, strength: number, fades: boolean) {
+  if (reach <= 0 || strength <= 0) return;
+  const x = mix(from.x, to.x, reach);
+  const y = mix(from.y, to.y, reach);
+  let ink: string | CanvasGradient = `rgb(${COPPER})`;
+  if (fades) {
+    ink = paint.createLinearGradient(from.x, from.y, to.x, to.y);
+    ink.addColorStop(0.35, `rgba(${COPPER},1)`);
+    ink.addColorStop(1, `rgba(${COPPER},0)`);
+  }
+  paint.strokeStyle = ink;
+  paint.lineCap = 'round';
+  for (const [width, alpha] of [[10, 0.1], [2.4, 0.95]] as const) {
+    paint.globalAlpha = alpha * strength;
+    paint.lineWidth = width;
+    paint.beginPath();
+    paint.moveTo(from.x, from.y);
+    paint.lineTo(x, y);
+    paint.stroke();
+  }
+  if (reach < 1 && !fades) {
+    drawGlow(paint, glows.copper, x, y, 40, strength);
+    paint.globalAlpha = strength;
+    paint.fillStyle = '#fff';
+    circle(paint, x, y, 3);
+    paint.fill();
+  }
+  paint.globalAlpha = 1;
+}
+
+/** Strokes the lilac lines that tie the plates to the part they changed, and the task's plate to its card. */
+export function drawTies(paint: CanvasRenderingContext2D, strength: number, trace: (paint: CanvasRenderingContext2D) => void) {
+  if (strength <= 0) return;
+  paint.globalAlpha = strength;
+  paint.strokeStyle = `rgb(${LILAC})`;
+  paint.lineWidth = 2.2;
+  paint.beginPath();
+  trace(paint);
   paint.stroke();
+  paint.globalAlpha = 1;
 }

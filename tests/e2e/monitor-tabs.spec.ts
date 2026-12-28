@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { LoadRead } from "../../src/shared/lib/work-status/tauri-work-status";
 
 import { elsewhereRowOf, elsewhereRows, workRows } from "./work-screen-fixture";
-import { FOUR_PIDS, REPO_ROOT, bridgeCalls, failOnConsoleNoise, openMonitorFour, openView, setLoad, setSessions } from "./work-status-bridge";
+import { FOUR_PIDS, REPO_ROOT, bridgeCalls, chooseOtherFolder, failOnConsoleNoise, openMonitorFour, openView, setLoad, setSessions } from "./work-status-bridge";
 
 /**
  * Moving about in Work, with the bridge stubbed: the list never leaves; the worktrees and the chart open beside
@@ -31,7 +31,7 @@ test.describe("Moving about in Work", () => {
 
   test("keeps the list beside the worktrees and the chart, and walks back through them", async ({ page }) => {
     await openMonitorFour(page);
-    await expect(openRow(page)).toHaveText("New task");
+    await expect(openRow(page)).toContainText("New worktree");
     await openView(page, "worktrees");
     await expect(placeName(page, "Worktrees")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 }), "the page is still Work").toHaveText("Work");
@@ -45,7 +45,7 @@ test.describe("Moving about in Work", () => {
     await page.goBack();
     await expect(placeName(page, "Worktrees")).toBeVisible();
     await page.goBack();
-    await expect(openRow(page)).toHaveText("New task");
+    await expect(openRow(page)).toContainText("New worktree");
     await expect(place(page)).toHaveCount(0);
   });
 
@@ -53,11 +53,10 @@ test.describe("Moving about in Work", () => {
     await openMonitorFour(page);
     const ways: [string, () => Promise<void>, string | RegExp][] = [
       ["a session", () => elsewhereRowOf(page, "Export as CSV").click(), /^Export as CSV/],
-      ["New task", () => page.getByTestId("work-new").click(), "New task"],
-      ["the same press", () => trees(page).click(), "New task"],
-      ["the cross", () => page.getByTestId("work-place-close").click(), "New task"],
-      ["Escape", () => page.keyboard.press("Escape"), "New task"],
-      ["the rail", () => page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-workStatus").click(), "New task"],
+      ["the same press", () => trees(page).click(), /^Export as CSV/],
+      ["the cross", () => page.getByTestId("work-place-close").click(), /^Export as CSV/],
+      ["Escape", () => page.keyboard.press("Escape"), /^Export as CSV/],
+      ["the rail", () => page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-workStatus").click(), /^Export as CSV/],
     ];
     for (const [way, leave, opens] of ways) {
       await openView(page, "worktrees");
@@ -147,30 +146,32 @@ test.describe("Moving about in Work", () => {
       await leaveAndReturn();
       await expect(openRow(page)).toHaveText(/^Export as CSV/);
     }
-    await page.getByTestId("work-new").click();
+    await page.keyboard.press("Escape");
     await leaveAndReturn();
-    await expect(openRow(page)).toHaveText("New task");
+    await expect(openRow(page)).toContainText("New worktree");
   });
 
-  test("holds the list, the words in it and the name over the pane in one place whatever is opened", async ({ page }) => {
+  test("holds the list and the words in it in one place whatever is opened, and the name over each place too", async ({ page }) => {
     await openMonitorFour(page);
     for (const width of [1040, 1512, 2400]) {
       await page.setViewportSize({ width, height: 900 });
       const at = () => page.evaluate(() => {
-        const left = (selector: string) => Math.round(document.querySelector(selector)!.getBoundingClientRect().left * 2) / 2;
         const words = (testId: string) => {
           const range = document.createRange();
           range.selectNodeContents(document.createTreeWalker(document.querySelector(`[data-testid=${testId}]`)!, NodeFilter.SHOW_TEXT).nextNode()!);
           return Math.round(range.getBoundingClientRect().left * 2) / 2;
         };
-        return { list: document.querySelector("[data-testid=work-list]")!.getBoundingClientRect().width, new: words("work-new"), trees: words("work-worktrees"), computer: words("work-computer"), bar: document.querySelector("[data-testid=status-bar]")!.getBoundingClientRect().top, name: left("header h2, [data-page-header] h2, main h2") };
+        return { list: document.querySelector("[data-testid=work-list]")!.getBoundingClientRect().width, new: words("work-new"), trees: words("work-worktrees"), computer: words("work-computer"), bar: document.querySelector("[data-testid=status-bar]")!.getBoundingClientRect().top };
       });
-      await page.getByTestId("work-new").click();
+      const names: number[] = [];
+      await elsewhereRowOf(page, "Export as CSV").click();
       const before = await at();
       for (const view of ["timeline", "worktrees"] as const) {
         await openView(page, view);
         expect(await at(), `${view} at ${width}`).toEqual(before);
+        names.push((await placeName(page, view === "timeline" ? CHART : "Worktrees").boundingBox())!.x);
       }
+      expect(names[1], `the names at ${width}`).toBe(names[0]);
     }
   });
 
@@ -252,7 +253,7 @@ test.describe("Moving about in Work", () => {
       internals.invoke = (command, args) => (command === "pick_source_directory" ? Promise.resolve(other) : invoke(command, args));
     }, `${REPO_ROOT}-two`);
     await page.getByTestId("work-new").click();
-    await page.getByTestId("work-status-choose").click();
+    await chooseOtherFolder(page);
     await expect(page.getByTestId("work-new-task")).toBeVisible();
     expect(query(page)).toBe("?task=new");
     await openView(page, "worktrees");

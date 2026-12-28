@@ -34,8 +34,9 @@ area: product
 > customer's organization (an FDE folder), and every line on it says what it
 > rests on. Every first screen opens on the moment after an agent's run.
 > 'Local-first' is no longer a public label; its facts are said plainly.
-> 'Codebase ontology' names the Code folder; 'ADE' is internal (since 2026-12-27 the README says once
-> that such tools are called so). v14 supersedes
+> 'Codebase ontology' names the Code folder; 'ADE' (agentic development
+> environment) names the category, spelled out once above the Overview's headline and once in the
+> README (since 2026-12-28), never part of the product's name. v14 supersedes
 > the category of v11 and v12; v12's measure of value and v13's direction
 > stand. Words and surfaces: [the brand spec](specs/2026-12-20-brand-the-map-you-and-your-agent-keep.md).
 
@@ -169,7 +170,7 @@ concepts by exact file found 8 of the 27 that one judge wanted looked at and 11 
 ([experiment](experiments/2026-12-24-how-often-review-marks-the-right-concept.md)). So no public
 sentence says that agents work better with the map, that Atlas learns or that it improves itself.
 When a row's last column has happened, a sentence may say what that measurement showed and no more.
-"Magic" stays a word of ours; "ADE" stands once in the README and in search terms, never in a headline. What learns without being looked at can lose what was right,
+"Magic" stays a word of ours; "ADE" is spelled out once above the Overview's headline and once in the README, and stands in search terms; never in a headline and never as "the first". What learns without being looked at can lose what was right,
 which is why every line is added, never rewritten, and is shown, counted and undoable.
 
 The

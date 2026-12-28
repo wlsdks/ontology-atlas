@@ -66,6 +66,12 @@ test.describe("stages fit the smallest window", () => {
     test(`${entry.name} fits 1040x720 with its action in view`, async ({ page }) => {
       await page.setViewportSize(SMALLEST_WINDOW);
       await installDesktopRailRuntime(page, entry.files, undefined, { replaceFixture: true, writable: true, proposeSources: true, goneCodeFolders: [MOVED_FROM] });
+      // The folder holds no agent file of its own, so nothing stands in the place of the stage.
+      await page.addInitScript(() => {
+        const runtime = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, ...rest: unknown[]): Promise<unknown> } }).__TAURI_INTERNALS__;
+        const inner = runtime.invoke.bind(runtime);
+        runtime.invoke = (command, ...rest) => (command === "scan_agent_files" ? Promise.reject("harness-no-opened-project") : inner(command, ...rest));
+      });
       await mountDesktopVault(page, "en");
       await page.goto(`/en/${entry.route}/?guides=off`);
       const stage = page.locator(entry.stage);

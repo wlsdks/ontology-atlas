@@ -4,15 +4,14 @@ import en from '../../../../../../../messages/en/overview.json';
 import ja from '../../../../../../../messages/ja/overview.json';
 import ko from '../../../../../../../messages/ko/overview.json';
 import zh from '../../../../../../../messages/zh/overview.json';
-import { PRESSED, project, shownAt, cameraAt } from './camera';
-import { crowdedOut, type NameBox } from './crowding';
-import { focusLight, litAt, SETTLED } from './lighting';
+import { cardWidth, HALO, layOut, meet, wayOut, type Box } from './layout';
+import { litAt, pressLight, SETTLED } from './lighting';
 import { readShop } from './places';
 import { USES } from './shop';
 
 const shop = readShop();
 const payment = shop.find('payment');
-const lit = focusLight({ domain: payment.index, since: SETTLED, strength: 1 }, shop);
+const lit = pressLight({ domain: payment.index, since: SETTLED, strength: 1 }, shop);
 const idOf = (index: number) => shop.places[index]!.id;
 
 describe('the map of the example shop', () => {
@@ -39,54 +38,51 @@ describe('the map of the example shop', () => {
   });
 
   it('has settled every domain it can light by the time it stops drawing', () => {
-    for (const { index } of shop.domains) {
-      const { users } = focusLight({ domain: index, since: SETTLED, strength: 1 }, shop);
-      expect(users.every(({ reach, lit: share }) => reach === 1 && share === 1)).toBe(true);
-    }
+    for (const { index } of shop.domains) expect(pressLight({ domain: index, since: SETTLED, strength: 1 }, shop).users.every(({ reach }) => reach === 1)).toBe(true);
   });
 
-  it('lights a concept that uses the pressed domain more than its neighbours', () => {
-    expect(litAt(shop.find('refund-review'), [lit])).toEqual({ share: 1, as: 'user' });
-    expect(litAt(shop.find('faq'), [lit])).toMatchObject({ as: 'beside' });
-    expect(litAt(shop.find('login'), [lit])).toEqual({ share: 0, as: null });
+  it('lights the part asked about and those that use it, and no other', () => {
+    expect(litAt(shop.find('refund'), [lit])).toEqual({ share: 1, as: 'own' });
+    expect(litAt(shop.find('support'), [lit])).toEqual({ share: 1, as: 'user' });
+    expect(litAt(shop.find('catalog'), [lit])).toEqual({ share: 0, as: null });
   });
 
   it.each([
-    ['desktop', 1440, 988],
-    ['tablet', 820, 870],
-  ])('keeps the pressed domain and all its users in sight at the end on a %s', (_, width, height) => {
-    const stage = { width, height, textBottom: 205 };
-    const camera = cameraAt(5, stage);
-    for (const index of [payment.index, ...lit.users.map(({ domain }) => domain)]) {
-      const { x, y } = shop.places[index]!;
-      expect(shownAt(project(camera, x, y), stage)).toBe(1);
+    [1728, 1085, 320, { left: 0, top: 0, right: 520, bottom: 280 }],
+    [1440, 960, 320, { left: 0, top: 0, right: 560, bottom: 260 }],
+    [1280, 1240, 260, { left: 0, top: 0, right: 1000, bottom: 215 }],
+    [820, 1240, 260, { left: 0, top: 0, right: 788, bottom: 215 }],
+  ])('keeps the changed part and everything that uses it clear of the words, the card and the edge at %ix%i', (width, height, noteHeight, words: Box) => {
+    const layout = layOut({ width, height, slim: width < 1400 }, words, noteHeight, shop, payment);
+    const { left, topOf } = layout.card;
+    const card: Box = { left, top: topOf(noteHeight), right: left + cardWidth(layout.stage), bottom: topOf(noteHeight) + noteHeight };
+    for (const { index } of [payment, ...lit.users.map(({ domain }) => shop.places[domain]!)]) {
+      const { x, y, k } = layout.rest.get(index)!;
+      // The mark's ring, and two lines of words under it.
+      const own: Box = { left: x - HALO * k, top: y - HALO * k, right: x + HALO * k, bottom: y + 22 * k + 44 };
+      expect(own.left > 0 && own.top > 0 && own.right < width && own.bottom < height, idOf(index)).toBe(true);
+      expect(meet(own, card) || meet(own, words), idOf(index)).toBe(false);
     }
   });
 
-  it('moves down under a headline of two lines', () => {
-    const at = (textBottom: number) => project(cameraAt(PRESSED, { width: 1440, height: 988, textBottom }), payment.x, payment.y)!.y;
-    expect(at(255)).toBeGreaterThan(at(205));
-    expect(at(120)).toBe(at(205));
-  });
-
-  it('has a name for every named place in every language, and no other', () => {
-    const keys = shop.places.flatMap(({ id }) => (id ? `place-${id}` : [])).sort();
+  it('has a name for every domain and every concept a card lists, in every language, and no other', () => {
+    const users = [...shop.usersOf.values()].flat().flatMap(({ by }) => by);
+    const keys = [...new Set([...shop.domains.map(({ index }) => index), ...users])].map((index) => `place-${idOf(index)}`).sort();
     for (const { scenes } of [en, ja, ko, zh]) expect(Object.keys(scenes.map).filter((key) => key.startsWith('place-')).sort()).toEqual(keys);
   });
 });
 
-describe('names without room', () => {
-  const name = (place: number, left: number): NameBox => ({ place, left, right: left + 10, top: 0, bottom: 10 });
+describe('a line to a part outside the picture', () => {
+  const card: Box = { left: 700, top: 200, right: 900, bottom: 500 };
+  const stage = { width: 1000, height: 600 };
 
-  it('gives way to the name before it, and not to one that itself gave way', () => {
-    expect([...crowdedOut([name(1, 0), name(2, 5), name(3, 12)], [], 100)]).toEqual([2]);
+  it('goes in under the card that names it', () => {
+    expect(wayOut({ x: 100, y: 300 }, { x: 800, y: 300 }, card, stage)).toMatchObject({ under: true });
   });
 
-  it('gives way to the side of the stage', () => {
-    expect([...crowdedOut([name(1, -1), name(2, 40), name(3, 91)], [], 100)]).toEqual([1, 3]);
-  });
-
-  it('gives way to a mark, but not to its own', () => {
-    expect([...crowdedOut([name(1, 0), name(2, 40)], [name(1, 5), name(7, 42)], 100)]).toEqual([2]);
+  it('fades out before the edge when the card is not on its way', () => {
+    const { share, under } = wayOut({ x: 100, y: 100 }, { x: 1900, y: 100 }, card, stage);
+    expect(under).toBe(false);
+    expect(share).toBeCloseTo(0.5, 1);
   });
 });

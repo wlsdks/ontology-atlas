@@ -5,7 +5,7 @@ import { derivationToInsight } from '@/features/vault-ontology/model/use-ontolog
 import type { TreeFactsQuestion, TreeFactsReply } from '@/shared/lib/open-vault/tree-facts-protocol';
 import { conceptIndexView } from '@/views/home/lib/index-panel/concept-index-view';
 import { buildTopologyOntologyDrawerModel } from '@/views/home/lib/inspector/topology-ontology-drawer';
-import { buildOntologyMapGraph } from '@/views/home/lib/map-canvas/map-adapter';
+import { buildOntologyMapGraph } from '@/widgets/ontology-map';
 import { projectHoldings } from '@/views/project-detail/model/domain-composition';
 import { conceptDomains } from '@/views/unknowns/model/concept-domains';
 import { buildFullDetailGroups } from '@/widgets/full-detail';

@@ -86,7 +86,7 @@
     "openAutomations": "「自動化」を開く",
     "rowLine": "{area} · {when}に変更 · {file}",
     "rowLinePlain": "{when}に変更 · {file}",
-    "stillTrueLabel": "{concept}をそのまま正しいと記録",
+    "stillTrueLabel": "{concept}：{answer}",
     "settled": "{count}件をそのまま正しいと記録し、コミットしました。",
     "undo": "元に戻す",
     "allSettled": "すべて確認しました。引用するコードより古いドキュメントはありません。",
@@ -134,11 +134,11 @@
     "openInGitLabel": "Gitで{concept}のドキュメントを見る"
   },
   "review": {
+    "backToAsked": "「{concept}」の文書に戻る",
+    "mapShows": "地図：「{concept}」と近くの概念{count, number}件。文書の末尾の関係からも開けます。",
     "asks": "「{concept}」の説明は今のコードでも正しいですか？",
     "asksRaised": "「{concept}」に決めることが残っています",
     "asksEdited": "確認後に変わった「{concept}」の文書は、今の内容で正しいですか？",
-    "previous": "前の質問",
-    "next": "次の質問",
     "yes": "今も正しい",
     "yesWithoutFile": "ファイルがなくても正しい",
     "yesNote": "確認したコミットを文書に1行加えてコミットします。",
@@ -173,7 +173,6 @@
     },
     "heaps": {
       "new": "新規{count}",
-      "label": "質問の種類",
       "decide": "決めること",
       "gone": "ファイルなし",
       "small": "小さな変更",
@@ -181,8 +180,24 @@
       "large": "大きな変更",
       "other": "根拠の行なし"
     },
-    "showWhole": "説明をすべて表示",
-    "notSure": "わからないので次の質問へ"
+    "notSure": "わからないので次の質問へ",
+    "list": {
+      "raised": "決めることが残っています",
+      "edited": "確認後に変わりました",
+      "unread": "ファイルを読めませんでした",
+      "label": "レビューするもの"
+    },
+    "foot": {
+      "code": "コード照合",
+      "codeNone": "コードの記載なし",
+      "codeNoGit": "Gitを読み取れません",
+      "check": "毎晩の点検",
+      "checkNone": "終わった点検なし",
+      "checkReading": "読み込み中…",
+      "checkFailed": "結果を読めません",
+      "checkNewer": "新しいAtlasの結果",
+      "schedule": "予約"
+    }
   },
   "intro": "mainにマージされたコードの変更を日付・リリースごとにまとめ、マップのどの能力に触れたかを示します。",
   "project": "プロジェクト",

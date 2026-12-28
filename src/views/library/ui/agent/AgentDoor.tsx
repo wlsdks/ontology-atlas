@@ -27,6 +27,7 @@ export function AgentDoor({
         data-testid={testId ?? "library-agent-door"}
         className={controlClass({
           shape: "link",
+          size: "lg",
           tone: "accent",
           hoverInk: "strong",
           className: "max-w-full self-start",

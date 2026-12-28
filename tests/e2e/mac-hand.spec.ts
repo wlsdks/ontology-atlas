@@ -647,7 +647,10 @@ test("G then S opens Atlas Hand from another screen, and Back returns there", as
 for (const textSize of ["default", "larger"]) {
   test(`the fullest rail shows every label whole at the smallest window with ${textSize} text`, async ({ page }) => {
     await page.setViewportSize({ width: 1040, height: 720 });
-    await page.addInitScript((size) => localStorage.setItem("atlas.appearance.text-size", size), textSize);
+    await page.addInitScript((size) => {
+      localStorage.setItem("atlas.appearance.text-size", size);
+      localStorage.setItem("atlas.appearance.rail-names", "names");
+    }, textSize);
     await openToday(page, FIXTURE_OVERVIEW);
     const goes = page.getByTestId("app-nav-rail-item-atlasHand");
     await expect(goes).toHaveCount(0);

@@ -20,13 +20,6 @@ export function asksMark(): HTMLElement {
 export const linesAdded = (count: number) => element('span', styles.added, `+${count}`);
 export const linesRemoved = (count: number) => element('span', styles.removed, `−${count}`);
 
-/** A sentence with one of its words in the app's emphasis. The words must stand in the sentence. */
-export function emphasized(sentence: string, words: string): (HTMLElement | string)[] {
-  const at = sentence.indexOf(words);
-  if (at < 0) return [sentence];
-  return [sentence.slice(0, at), element('b', undefined, words), sentence.slice(at + words.length)];
-}
-
 /** A real button: a press on it plays the scene's act of that name. */
 export function actButton(act: string, ...content: (Node | string)[]): HTMLButtonElement {
   const button = element('button', styles.button, ...content);

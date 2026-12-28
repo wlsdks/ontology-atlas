@@ -28,8 +28,8 @@ pub struct PersonsWorktree<'a> {
     pub repository: &'a Path,
     /// Where the new folder goes; an absolute path that nothing is at yet.
     pub folder: &'a Path,
-    /// The branch to check out there, by its plain name. The caller made it: a hook must not run for
-    /// a branch that may turn out to be somebody else's.
+    /// The branch to check out there, by its plain name: one the caller made, or one that was there and
+    /// that the person chose by name, as they would for `git worktree add` in a terminal.
     pub branch: &'a str,
     /// The checkout and the hook together; past it all they started is ended by `end_group`.
     pub timeout: Duration,
@@ -70,7 +70,7 @@ fn arguments(repository: &Path, folder: &Path, branch: &str) -> Vec<OsString> {
     let mut arguments: Vec<OsString> = BASE_HARDENING.iter().map(OsString::from).collect();
     arguments.push("-C".into());
     arguments.push(crate::git_folder::git_folder(repository).as_os_str().into());
-    arguments.extend(["worktree", "add", "-q"].map(OsString::from));
+    arguments.extend(["worktree", "add", "-q", "--"].map(OsString::from));
     arguments.push(crate::git_folder::git_folder(folder).as_os_str().into());
     arguments.push(branch.into());
     arguments

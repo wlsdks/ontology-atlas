@@ -51,7 +51,7 @@ describe('the question a visit opens on', () => {
     cited.counts = COUNTED;
     const { result, rerender } = open({ board: boardOf(ROWS), isListRead: false });
     rerender({ board: boardOf(ROWS.map((each) => (each.name === 'bare' ? { ...each, isNew: true } : each))), isListRead: true });
-    expect(shown(result)).toBe('other 1: bare');
+    expect(shown(result)).toBe('other 3: bare');
   });
 
   it('stays under the person when the list is read again and sorted anew', () => {
@@ -69,7 +69,7 @@ describe('the question a visit opens on', () => {
   it('is the one chosen on the last visit at once, before the rest is read', () => {
     cited.counts = COUNTED;
     const first = open({ board: boardOf(ROWS), isListRead: true });
-    act(() => first.result.current.move(1));
+    act(() => first.result.current.choose(first.result.current.beside(1)!.key));
     expect(shown(first.result)).toBe('small 2: far');
     first.unmount();
     expect(shown(open({ board: boardOf(ROWS), isListRead: false }).result)).toBe('small 2: far');
