@@ -119,8 +119,8 @@ repository can be three names: the chosen folder, Git's root and the open folder
 
 **The second slot helps only a reader with no lock of its own.** Activity and the session list
 read one at a time across the app and answer `null` while one of theirs hangs, whatever its
-repository. The field and the file pulse wait for their lock and look at no budget there, so a second
-ask holds the second slot too. Load had such a lock until S05d gave it a lane.
+repository. The file pulse waits for its lock and looks at no budget there, so a second ask holds
+the second slot too. Load had such a lock until S05d gave it a lane.
 
 **A late part is unknown, and the rest leaves in time.** A reader gives each part a share of its
 budget (`Budget::share`), less than what is left, so its answer is out before the door's deadline.
@@ -132,7 +132,6 @@ every reader of it asks Git once. The whole read is late only when nothing usefu
 |---|---|---|
 | `work_status_read` | the list of worktrees | the base, a head's last commit, its commits beyond the base, the base's own line |
 | `work_status_activity` | any answer at all | the uncommitted files, the subjects, behind, unpushed, the committed files |
-| `work_status_field` and its lights | the names of at least one worktree | the names of any other, which is left out by name |
 | `work_status_file_pulse` | nothing: the counts are in memory | a change Git gave no verdict on, which waits; the longest wait goes first |
 | `work_status_agent_sessions` | nothing: it keeps the rows of its last list | the list, which has ten seconds of its own |
 

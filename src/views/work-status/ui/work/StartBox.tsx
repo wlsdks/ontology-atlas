@@ -196,7 +196,7 @@ export function StartBox({ box, project, nowMs, choice = null, word, presses, un
         </div>
       </div>
       {/* As high with the way to Agents as without it, so the sentence stays on its line. */}
-      <div className={cn('flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 px-4.5', door ? 'pt-1.5' : 'pt-2.5')}>
+      <div className={cn('flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1', door ? 'pt-1.5' : 'pt-2.5')}>
         <p role={says ? 'alert' : undefined} data-testid="work-box-says" className={cn('min-w-0 text-body leading-body', says ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>
           {says ?? (choice?.chosen ? t('keepsIn', { project: choice.chosen.name }) : t('keeps'))}
           {/* What is kept is put right in Settings. */}
@@ -204,19 +204,18 @@ export function StartBox({ box, project, nowMs, choice = null, word, presses, un
         </p>
         {door ? <AgentsLink door={door} /> : null}
       </div>
-      {/* Nothing is asked of a task that cannot start. */}
-      {request === null || door ? null : (
-        // It takes no height, so the box in the middle of the screen stays where it is as this comes.
-        <div className="h-0">
-          <div className="flex items-center gap-1 px-4.5">
+      {/* Its line is kept, so nothing under the box moves as the first letter is typed. Nothing is asked of a task that cannot start. */}
+      <div className="flex min-h-7 items-center gap-1">
+        {request === null || door ? null : (
+          <>
             <Checkbox tone="quiet" data-testid="work-box-report" checked={asksReport} disabled={isStarting} onChange={(event) => reportPreference.write(event.target.checked ? 'ask' : 'leave')} label={t('askReport')} className="min-h-7 text-body leading-body text-[color:var(--color-text-secondary)]" />
             <InfoHint label={t('askReportAdds')} align="left" panelClassName="w-96 max-w-[min(24rem,calc(100vw-2rem))]">
               <p className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('askReportAdds')}</p>
               <p data-testid="work-box-report-request" lang="en" className="select-text pt-1.5 text-body leading-body text-[color:var(--color-text-secondary)]">{request}</p>
             </InfoHint>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

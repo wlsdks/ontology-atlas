@@ -62,9 +62,10 @@ export const withoutSteps = (session: RegisteredSession): RegisteredSession => (
 /** The session called by its branch or folder. */
 export const withoutName = (session: RegisteredSession): RegisteredSession => {
   // An Atlas conversation is called by its program, which every read says again.
-  if (session.agent.name === null || session.agent.tool === 'atlas') return session;
-  const agent = { ...session.agent, name: null };
-  return { ...session, agent, name: nameOf(agent) };
+  if (session.agent.tool === 'atlas') return session;
+  const agent = session.agent.name === null ? session.agent : { ...session.agent, name: null };
+  const name = nameOf(agent);
+  return agent === session.agent && name === session.name ? session : { ...session, agent, name };
 };
 
 /** The registry with no session's name in it; itself when it holds none. */
@@ -103,6 +104,12 @@ export function registryAfterReload(stored: unknown, nowMs: number): SessionRegi
 
 const nameOf = (agent: RunningAgent): string => agent.name ?? agent.branch ?? (agent.folder ? folderName(agent.folder) : agent.key);
 
+/** A program that runs on after the list dropped its session, as in its last second, keeps the name the list gave it. */
+function nameAfter(held: RegisteredSession, agent: RunningAgent): string {
+  const wasNamed = held.name !== nameOf({ ...held.agent, name: null });
+  return agent.name === null && !agent.isListed && agent.tool !== 'atlas' && wasNamed ? held.name : nameOf(agent);
+}
+
 const endOf = (agent: RunningAgent): number | null => (agent.line.kind === 'ended' ? agent.line.endedAtMs : null);
 
 /** Whether `agent` is the session held: the same key, and not a later program that took its pid. */
@@ -135,9 +142,9 @@ function lowestFree(taken: ReadonlySet<number>): number {
 /**
  * The registry after one read. `registry` itself when nothing changed. A session still drawn keeps
  * its number however long ago it ended. One that `left` tells of ended when it was last at work, any
- * other now. O(sessions x agents), both a few dozen at most.
+ * other now. The one `openKey` names is on show, so it stays too. O(sessions x agents), both a few dozen at most.
  */
-export function registerSessions(registry: SessionRegistry, agents: readonly RunningAgent[], nowMs: number, left: ReadonlyMap<string, LastLeft> = NOBODY_LEFT): SessionRegistry {
+export function registerSessions(registry: SessionRegistry, agents: readonly RunningAgent[], nowMs: number, left: ReadonlyMap<string, LastLeft> = NOBODY_LEFT, openKey: string | null = null): SessionRegistry {
   const waiting = new Set(agents);
   const kept: RegisteredSession[] = [];
   for (const held of registry.sessions) {
@@ -145,11 +152,11 @@ export function registerSessions(registry: SessionRegistry, agents: readonly Run
     if (agent) {
       waiting.delete(agent);
       const endedAtMs = endOf(agent);
-      kept.push(agent === held.agent && endedAtMs === held.endedAtMs ? held : { ...held, agent, name: nameOf(agent), endedAtMs });
+      kept.push(agent === held.agent && endedAtMs === held.endedAtMs ? held : { ...held, agent, name: nameAfter(held, agent), endedAtMs });
       continue;
     }
     const endedAtMs = held.endedAtMs ?? lastHereOf(held, left) ?? nowMs;
-    if (nowMs - endedAtMs >= NUMBER_KEPT_MS) continue;
+    if (nowMs - endedAtMs >= NUMBER_KEPT_MS && held.key !== openKey) continue;
     kept.push(endedAtMs === held.endedAtMs ? held : { ...held, agent: withoutWords(held.agent, { kind: 'ended', endedAtMs, files: null, sinceMs: null }), endedAtMs });
   }
   const isDue = registry.reserved !== undefined && (registry.reserved.numbers.length === 0 || nowMs >= registry.reserved.untilMs);

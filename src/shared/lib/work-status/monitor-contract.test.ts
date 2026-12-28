@@ -4,10 +4,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { LoadRead, StepTrailRead } from './tauri-work-status';
-import type { FieldLightsRead, FieldRead } from './tauri-work-status-field';
 
 /** The answers `contract_samples.rs` of each crate compares with its Rust structs. */
-const sample = (crate: 'computer-load' | 'session-reading' | 'worktree-files', name: string): unknown =>
+const sample = (crate: 'computer-load' | 'session-reading', name: string): unknown =>
   JSON.parse(readFileSync(path.join(process.cwd(), 'src-tauri/crates', crate, 'src/contract_samples', `${name}.json`), 'utf8'));
 
 const NOW_MS = 1_766_400_000_000;
@@ -70,63 +69,6 @@ const TRAIL: StepTrailRead = {
   gone: [{ pid: 301, subagent: 2 }],
 };
 
-const FIELD: FieldRead = {
-  status: 'read',
-  generation: 3,
-  files: 11,
-  filesPerDot: 1,
-  folders: [
-    { path: 'src', name: 'src', kind: 'folder', level: 1, x: 0, y: 0, w: 448, h: 480, files: 8, firstDot: 0, dots: 9 },
-    { path: 'src/export', name: 'export', kind: 'folder', level: 2, x: 4, y: 28, w: 220, h: 448, files: 4, firstDot: 0, dots: 4 },
-    { path: 'src/dates', name: 'dates', kind: 'folder', level: 2, x: 228, y: 28, w: 216, h: 336, files: 3, firstDot: 4, dots: 4 },
-    { path: '', name: '', kind: 'loose', level: 2, x: 228, y: 368, w: 216, h: 108, files: 1, firstDot: 8, dots: 1 },
-    { path: '', name: '', kind: 'other', level: 1, x: 452, y: 0, w: 188, h: 480, files: 3, firstDot: 9, dots: 3 },
-  ],
-  leaves: [
-    { firstDot: 0, dots: 4, pitch: 104.5 },
-    { firstDot: 4, dots: 4, pitch: 104.5 },
-    { firstDot: 8, dots: 1, pitch: 104.5 },
-    { firstDot: 9, dots: 3, pitch: 104.5 },
-  ],
-  positions: 'wAPACIAKwAjAA8AWgArAFqARAAdgGAAH/////2AYgBEAFWAaICIABSAiAA8gIgAZ',
-  leftOut: ['chore-lint-rules'],
-};
-
-const LIGHTS: FieldLightsRead = {
-  generation: 3,
-  serial: 7,
-  whole: false,
-  lights: [
-    {
-      dot: 0,
-      path: 'src/export/csv.ts',
-      uncommitted: [
-        { worktreeId: 'feat-export-csv', changedAtMs: NOW_MS - 119_000 },
-        { worktreeId: 'fix-date-format', changedAtMs: NOW_MS - 700_000 },
-      ],
-      isNew: false,
-      isFolder: false,
-    },
-    {
-      dot: 4,
-      path: 'src/dates/format.ts',
-      uncommitted: [{ worktreeId: 'fix-date-format', changedAtMs: NOW_MS - 400_000 }],
-      isNew: false,
-      isFolder: false,
-    },
-    {
-      dot: 11,
-      path: 'notes/',
-      uncommitted: [{ worktreeId: 'feat-export-csv', changedAtMs: null }],
-      isNew: true,
-      isFolder: true,
-    },
-  ],
-  gone: ['src/export/rows.ts'],
-  more: 0,
-  leftOut: ['chore-lint-rules'],
-};
-
 const LOAD: LoadRead = {
   status: 'read',
   sessions: {
@@ -153,9 +95,6 @@ const LOAD: LoadRead = {
 describe('Monitor reads', () => {
   it.each([
     ['session-reading', 'step-trail', TRAIL],
-    ['worktree-files', 'field', FIELD],
-    ['worktree-files', 'field-names', ['src/export/csv.ts']],
-    ['worktree-files', 'field-lights', LIGHTS],
     ['computer-load', 'load-ports', LOAD],
   ] as const)('types every field %s answers in %s', (crate, name, typed) => {
     expect(sample(crate, name)).toStrictEqual(typed);

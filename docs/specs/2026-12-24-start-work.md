@@ -35,8 +35,8 @@ A developer who hands changes to Claude Code, about to give it the next one.
 | Question | Answer | Why |
 |---|---|---|
 | Seat | Own rail tile in Monitor's place, `g w`. The address stays `/work-status`: no new route, no redirect | One list of agents; a new address gives the person nothing, and Git's door to Worktrees keeps working |
-| Monitor's Sessions | Its rows join the task list. Agents started elsewhere fold under `elsewhere` and show today's opened row in the middle. The field of files goes with the tab | The right pane answers its question for one task |
-| Load, ports, clean-up | `computer`, one line at the list's foot with CPU and memory, opens Timeline, Resources and Worktrees (`?view=` as now) | They are about the computer, not a task, and rarely asked |
+| Monitor's Sessions | Its rows join the task list. Agents started elsewhere stand under `elsewhere`, always in sight, and open to what they do now, their last steps and what they changed. The field of files goes with the tab | The right pane answers its question for one task |
+| Load, ports, clean-up | Two rows at the list's foot, Worktrees and `computer` with CPU and memory. Each opens beside the list, which stays, and gives way at a second press (`?view=` as now) | They are about the computer, not a task; the way back is the row pressed before |
 | What Start asks | Only what to do. Agent, branch and starting point are filled in and can be changed, and one line says that the current folder stays as it is (`keeps`) | Nothing else is needed to begin |
 | Name | What the person typed; else Claude Code's own session name while its list gives one; else the branch's words | Claude's names are good but may not be written to a file, so a stopped task shows the branch's words |
 | Colour | Monitor's five hues, then neutral; the mint one becomes `#c83ab5` (dark theme; light is not chosen) | Teal, amber, red and green already mean something |
@@ -501,3 +501,9 @@ box shows the sentence.
 - 2026-12-28: a start with no `claude` in the person's shell makes nothing. It made the folder and the branch, and the
   terminal then said "command not found". The shell is asked before anything is made, and only where this run of Atlas
   does not know the program already.
+- 2026-12-28: the owner used Work in 2.18.0 and found the way about it wrong: a press on the computer's line left the list,
+  and only the grey page name led back. The list now never leaves. Worktrees and this computer are rows at its foot and open
+  beside it; the toolbar with its tabs, figures and waiting pill is gone, since the list says who waits. The folded sessions
+  of other terminals are always in sight, because on the owner's computer they are all there is: no task had been
+  started in Atlas and four or more sessions ran beside it. The box for a new task shows what those sessions left not
+  committed, and choosing another folder moved there from the title bar.

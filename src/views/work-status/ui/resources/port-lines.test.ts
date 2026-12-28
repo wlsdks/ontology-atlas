@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { PortHolder, PortRow } from '@/shared/lib/work-status/tauri-work-status';
 
 import { sessionOf } from '../../model/monitor.fixture';
-import { appPortsOf, isServer, portLinesOf, portsText, serversLeftOn, withKeptLines } from './port-lines';
+import { appPortsOf, isServer, portLinesOf, portsText, withKeptLines } from './port-lines';
 
 const row = (port: number, holder: PortHolder, patch: Partial<PortRow> = {}): PortRow => ({ ports: [port], holder, tool: 'node', name: null, script: null, folder: [], startedAt: null, memoryBytes: null, stopPid: null, ...patch });
 const held = (port: number, pid: number, patch: Partial<PortRow> = {}) => row(port, { kind: 'session', pid }, { stopPid: 1, startedAt: 41, ...patch });
@@ -25,10 +25,6 @@ describe('port lines', () => {
     held(5432, 302, { tool: 'other', name: 'Sample Store' }),
   ];
   const portsOf = (lines: readonly { ports: readonly number[] }[]) => lines.map(line => line.ports[0]);
-
-  it('left on are programs with a script or a folder that no session here holds, never macOS, an app or an agent itself', () => {
-    expect(portsOf(serversLeftOn(portLinesOf(mixed, sessions)))).toEqual([3500, 8000, 9000]);
-  });
 
   it('of servers are what a session or an agent holds, whatever it is, and what is left on', () => {
     expect(portsOf(portLinesOf(mixed, sessions).filter(isServer))).toEqual([5173, 5432, 3500, 3600, 3700, 8000, 9000, 9229]);

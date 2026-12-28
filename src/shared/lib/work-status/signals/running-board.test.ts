@@ -616,3 +616,25 @@ describe('counts and folders', () => {
     expect(stepStartsOf([session(1, 'a', [step('pnpm test', NOW - 9 * S)]), session(2, 'a', [step('ls', NOW - 9 * S, NOW - 8 * S)])])).toEqual({ 1: NOW - 9 * S });
   });
 });
+
+describe('a session that is closed at rest', () => {
+  const home = worktree('main', { agentProcesses: [claude(1)] });
+  const rests = session(1, 'main', [step('ls', NOW - 20 * S, NOW - 19 * S)], { state: 'replied' });
+
+  it('stays finished while its program still ends, and is said to run where the program goes on', () => {
+    const before = boardOf({ worktrees: [home], sessions: [rests] });
+    const [finished] = boardAgents(before.board);
+    expect(finished!.state).toBe('finished');
+    const after = boardOf({ worktrees: [home], sessions: [], nowMs: NOW + 2 * S }, before.memory);
+    expect(boardAgents(after.board)[0]).toMatchObject({ isListed: false, state: 'finished', group: 'finished', line: finished!.line, seenKey: finished!.seenKey });
+    expect(boardAgents(boardOf({ worktrees: [home], sessions: [], nowMs: NOW + 11 * S }, after.memory).board)[0]!.state).toBe('working');
+  });
+
+  it('says nothing of the kind of one that worked when it left the list, or of a later program', () => {
+    const working = boardOf({ worktrees: [home], sessions: [{ ...rests, state: 'working' }] });
+    expect(boardAgents(boardOf({ worktrees: [home], sessions: [] }, working.memory).board)[0]!.state).toBe('working');
+    const { memory } = boardOf({ worktrees: [home], sessions: [rests] });
+    const later = worktree('main', { agentProcesses: [{ ...claude(1), startedAt: NOW / 1000 }] });
+    expect(boardAgents(boardOf({ worktrees: [later], sessions: [] }, memory).board)[0]!.state).toBe('working');
+  });
+});

@@ -7,7 +7,6 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use super::uncommitted;
 use super::{MAIN_ID, is_admin_id, join_git_path, resolve};
 use agents_at_work::worktrees_listed::is_plain_ref_name;
 use git_calls::worktree_places::{common_dir, main_folder, read_admin_file};
@@ -41,14 +40,19 @@ pub(crate) fn activity_stamps(
     base_branch: Option<&str>,
 ) -> Option<BTreeMap<String, String>> {
     let base_branch = named_base(base_branch);
-    stamps_by(root, |admin| activity_stamp(admin, base_branch))
-}
-
-/// As `activity_stamps`, for a reader that no ref concerns.
-pub(crate) fn checkout_stamps(root: &Path) -> Option<BTreeMap<String, String>> {
-    stamps_by(root, |admin| {
-        written(CHECKOUT_FILES.iter().map(|name| admin.join(name)))
-    })
+    let common = common_dir(root)?;
+    let mut stamps = BTreeMap::new();
+    if main_folder(&common).is_some() {
+        stamps.insert(MAIN_ID.to_string(), activity_stamp(&common, base_branch));
+    }
+    let entries = std::fs::read_dir(common.join("worktrees")).ok();
+    for entry in entries.into_iter().flatten().flatten() {
+        let id = entry.file_name().to_string_lossy().into_owned();
+        if is_admin_id(&id) {
+            stamps.insert(id, activity_stamp(&entry.path(), base_branch));
+        }
+    }
+    Some(stamps)
 }
 
 /// As `activity_stamps` for one worktree, moving also when another Git takes or leaves the index
@@ -57,23 +61,6 @@ pub(crate) fn stamp_with_unfinished(root: &Path, id: &str) -> Option<String> {
     let (admin, _) = resolve(root, id)?;
     let unfinished = written(UNFINISHED.iter().map(|name| admin.join(name)));
     Some(activity_stamp(&admin, None) + &unfinished)
-}
-
-fn stamps_by(root: &Path, stamp: impl Fn(&Path) -> String) -> Option<BTreeMap<String, String>> {
-    uncommitted::keep();
-    let common = common_dir(root)?;
-    let mut stamps = BTreeMap::new();
-    if main_folder(&common).is_some() {
-        stamps.insert(MAIN_ID.to_string(), stamp(&common));
-    }
-    let entries = std::fs::read_dir(common.join("worktrees")).ok();
-    for entry in entries.into_iter().flatten().flatten() {
-        let id = entry.file_name().to_string_lossy().into_owned();
-        if is_admin_id(&id) {
-            stamps.insert(id, stamp(&entry.path()));
-        }
-    }
-    Some(stamps)
 }
 
 /// `FETCH_HEAD` is left out: a fetch that brings nothing writes it too, and an editor that fetches

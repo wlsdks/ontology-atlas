@@ -40,6 +40,7 @@ export function glyphOf(task: StartedTask | null, session: ListRow | null, { doi
   if (task && doing !== 'rests') return 'works';
   if (!agent) return 'works';
   const { state, line } = agent;
+  if (line.kind === 'ended') return 'stopped';
   // Continue opened it for nothing yet, so whatever it finished was before.
   if (isReopened && (state === 'finished' || state === 'idle')) return 'idle';
   switch (state) {
