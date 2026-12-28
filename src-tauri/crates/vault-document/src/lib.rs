@@ -36,6 +36,7 @@ mod loaded_vault;
 mod matched_nodes;
 pub mod meaning_wording;
 mod named_files;
+mod open_lines;
 mod query_filter;
 mod read_hints;
 mod reader_threads;
@@ -86,6 +87,7 @@ pub use loaded_document::{DisplayTitle, FileReadError, LoadedDocument, body_read
 pub use loaded_vault::{LoadedVault, NamedReadError};
 pub use matched_nodes::{MatchFilter, MatchedNode, is_in_domain, match_nodes_from_files};
 pub use named_files::{files_told_from, named_files};
+pub use open_lines::{NamedDomain, OpenDomain, OpenLine, OpenLines, open_lines, open_lines_in};
 pub use query_filter::{CreatedBy, FilterError, QueryFilter, created_by_is, kind_is, value_equals};
 pub use read_hints::{GrowthHint, Reference, slug_not_found_hint};
 pub use recorded_unknowns::{

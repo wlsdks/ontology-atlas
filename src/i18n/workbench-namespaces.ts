@@ -100,7 +100,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/git': ['atlasGit', 'codeReader', 'metadata', 'pageList'],
   // The root address chooses between the first run and the map, so it reads both.
   '/$locale/_app/': [...MAP_NAMESPACES, 'gitBriefing'],
-  '/$locale/_app/library': ['conceptSections', 'docsVault', 'libraryImport', 'metadata', 'ontologyRelations', 'openVaultCta', 'saveTextFile', 'vaultWidgets'],
+  '/$locale/_app/library': ['conceptSections', 'docsVault', 'libraryImport', 'metadata', 'ontologyRelations', 'openVaultCta', 'pageList', 'saveTextFile', 'vaultWidgets'],
   '/$locale/_app/deliverables': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/flow': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/measures': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],

@@ -1,0 +1,18 @@
+/*
+ * Composed for its own pane, never the window. The drawing takes 48% of the sheet, which is the pane
+ * and the title bar over it, and leaves when the sheet is under 480 high, so the act stays in view.
+ * A `var()` cannot sit in an `@container` condition, so that height is written without the bar.
+ */
+.pane {
+  container: nothing-here / size;
+}
+
+.art {
+  width: min(31rem, 100cqw - 4rem, (100cqh + var(--app-title-bar-height)) * 0.48);
+}
+
+@container nothing-here (max-height: 435px) {
+  .art {
+    display: none;
+  }
+}

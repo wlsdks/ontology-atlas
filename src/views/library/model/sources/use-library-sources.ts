@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { useVaultIdentityScope, type LocalVaultActions } from "@/entities/vault-session";
 import type { VaultManifest } from "@/entities/docs-vault";
@@ -68,6 +68,9 @@ export function useLibrarySources({
   const vaultScope = useVaultIdentityScope();
   const [findOpen, setFindOpen] = useState(false);
   const [discovery, setDiscovery] = useState<SourceDiscoveryReport | null>(null);
+  /** The folder's last answer: `discovery` goes blank while the dialog waits for the next one, and the page behind it does not. */
+  const [listed, setListed] = useState<{ scope: string; report: SourceDiscoveryReport } | null>(null);
+  const latestRun = useRef(0);
   const [declinedCount, setDeclinedCount] = useState(0);
   const importedSourceNames = useMemo(
     () => new Set((manifest?.sources ?? []).map((source) => source.name)),
@@ -105,20 +108,31 @@ export function useLibrarySources({
   const runDiscovery = useCallback(async () => {
     // Each read of the folder asks again: what it found may have been brought in, or become a concept.
     if (!handle || !manifest) return;
-    const report = (nativeVaultRootPath && await discoverTauriSourceCandidates(nativeVaultRootPath, handle.name)) || NOTHING_FOUND;
+    const run = ++latestRun.current;
+    const report = nativeVaultRootPath
+      // A walk that fails has found nothing: the page goes on without it, and the next read asks again.
+      ? await discoverTauriSourceCandidates(nativeVaultRootPath, handle.name).catch((error: unknown) => {
+        console.warn("[library-sources] the folder's documents were not listed", error);
+        return null;
+      }) ?? NOTHING_FOUND
+      : NOTHING_FOUND;
+    // A later one speaks for the folder as it is now, or for another folder.
+    if (run !== latestRun.current) return;
     const { fresh, declinedCount: hidden } = partitionByDeclined(report.candidates, readDeclinedCandidates(vaultScope));
     setDeclinedCount(hidden);
     setDiscovery({ ...report, candidates: fresh });
+    setListed({ scope: vaultScope, report: { ...report, candidates: fresh } });
   }, [handle, manifest, nativeVaultRootPath, vaultScope]);
 
   const locale = useLocale();
   const found = useMemo(() => {
-    const { inFolder, elsewhere } = splitByRoot(discovery?.candidates ?? [], openRoot);
+    const report = listed?.scope === vaultScope ? listed.report : null;
+    const { inFolder, elsewhere } = splitByRoot(report?.candidates ?? [], openRoot);
     const inFolderSummary: FoundInFolderSummary | null = inFolder.length > 0
-      ? { count: inFolder.length, truncated: discovery?.truncated ?? false, folders: folderCounts(inFolder, handle?.name ?? "", locale) }
+      ? { count: inFolder.length, truncated: report?.truncated ?? false, folders: folderCounts(inFolder, handle?.name ?? "", locale) }
       : null;
-    return { inFolder, elsewhere, inFolderSummary };
-  }, [discovery, handle, locale, openRoot]);
+    return { isKnown: report !== null, inFolder, elsewhere, inFolderSummary };
+  }, [listed, vaultScope, handle, locale, openRoot]);
 
   const handleFindDocuments = useCallback(() => {
     toast.dismiss();
@@ -144,16 +158,16 @@ export function useLibrarySources({
     });
   }, [localVault, noticeUndo, onCopied, runDiscovery, t, toast, vaultScope]);
 
-  const copyAllRequest = useCallback((): CopyRequest | null => {
-    if (!nativeVaultRootPath || found.inFolder.length === 0) return null;
-    const totalBytes = found.inFolder.reduce((sum, candidate) => sum + candidate.size, 0);
+  const copyRequestOf = useCallback((candidates: readonly SourceCandidate[]): CopyRequest | null => {
+    if (!nativeVaultRootPath || candidates.length === 0) return null;
+    const totalBytes = candidates.reduce((sum, candidate) => sum + candidate.size, 0);
     const plan = {
       rootPath: nativeVaultRootPath,
       skipped: [],
-      paths: found.inFolder.map((candidate) => `${candidate.rootPath}/${candidate.relativePath}`),
+      paths: candidates.map((candidate) => `${candidate.rootPath}/${candidate.relativePath}`),
     };
-    return { files: found.inFolder.length, totalBytes, plan, holdsOpenFolder: [] };
-  }, [found.inFolder, nativeVaultRootPath]);
+    return { files: candidates.length, totalBytes, plan, holdsOpenFolder: [] };
+  }, [nativeVaultRootPath]);
 
   const handleAddCandidates = useCallback(
     (chosen: SourceCandidate[], declined: SourceCandidate[]) => {
@@ -178,15 +192,6 @@ export function useLibrarySources({
     },
     [localVault, nativeVaultRootPath, onAdded, setBusy, t, toast, vaultScope],
   );
-
-  /** The suggestion's Hide: the existing declined store, so the find dialog can bring them back. */
-  const handleHideSuggestion = useCallback((shown: SourceCandidate[]) => {
-    rememberDeclinedCandidates(vaultScope, shown);
-    const hidden = new Set(shown);
-    setDiscovery((current) => current && { ...current, candidates: current.candidates.filter((row) => !hidden.has(row)) });
-    setDeclinedCount((count) => count + shown.length);
-    toast.show(t("start.found.hidden"), "info");
-  }, [t, toast, vaultScope]);
 
   const handleForgetDeclined = useCallback(() => {
     forgetDeclinedCandidates(vaultScope);
@@ -215,7 +220,7 @@ export function useLibrarySources({
     vaultScope, findOpen, setFindOpen, discovery, setDiscovery, declinedCount, setDeclinedCount,
     importedSourceNames, sourceImportFeedback, beginSourceImport, handleAddFiles, runDiscovery,
     handleFindDocuments, handleShowFoundDocuments, handleAddCandidates, handleForgetDeclined, revealFile,
-    found, fileManager, startCopy, copyAllRequest, handleHideSuggestion, handleRevealSourcesFolder,
+    found, fileManager, startCopy, copyRequestOf, handleRevealSourcesFolder,
   };
 }
 

@@ -225,8 +225,8 @@ fn bound_roots(vault: &Path) -> Vec<DiscoveryRoot> {
         .collect()
 }
 
-/// Whether the vault already reads `relative` as a concept or as an agent's page of repeated fixes,
-/// which is no document to import, or lists no note there to ask.
+/// Whether the vault already reads `relative` as a concept, an architecture profile or an agent's
+/// page of repeated fixes, which is no document to import, or lists no note there to ask.
 fn is_read_already_or_unlisted(vault: &VaultRoot, relative: &str) -> bool {
     let Some(slug) = relative.strip_suffix(".md") else {
         return true;
@@ -235,6 +235,7 @@ fn is_read_already_or_unlisted(vault: &VaultRoot, relative: &str) -> bool {
         || !matches!(
             LoadedVault::read_named(vault, slug),
             Ok(Some(note)) if note.node_kind().is_none()
+                && note.frontmatter().text("architecture_schema").is_none()
                 && RepeatedFixesPage::of(note.frontmatter()).is_none()
         )
 }
