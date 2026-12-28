@@ -657,6 +657,25 @@
       "stashesAll": "変更はすべてStashesにあります。",
       "again": "もう一度押すと続けます。",
       "show": "スタッシュを見る"
+    },
+    "askBringTitle": "未コミットのファイル{count, number}件を持っていきますか？",
+    "willBring": "切り替えると、未コミットのファイル{count, number}件も持っていきます",
+    "blockedCommitBody": "未コミットのこのファイルが上書きされます。先にコミットしてから、もう一度行ってください。",
+    "mergeAsk": {
+      "looking": "競合するか確認しています",
+      "counting": "コミットとファイルを数えています。",
+      "clean": "競合なしでMergeできます",
+      "clash": "{count, number}件のファイルが競合します",
+      "clashBody": "Mergeするとこのファイルで止まります。Changesで直してコミットすると完了します。",
+      "blocked": "今はMergeできません",
+      "unknown": "競合するか確認できませんでした",
+      "unknownBody": "競合した場合は、何も変えずに止まります。",
+      "brings": "コミット{commits, number}件、ファイル{files, number}件が入ります。",
+      "holds": "コミット{commits, number}件、ファイル{files, number}件",
+      "here": "現在のブランチ",
+      "kept": "未コミットのファイル{count, number}件はそのまま残ります。",
+      "go": "Merge",
+      "goAndFix": "Mergeして競合を直す"
     }
   },
   "refused": {
