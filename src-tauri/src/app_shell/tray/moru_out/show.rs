@@ -163,7 +163,7 @@ const PROGRAMMES: [Programme; 5] = [
             member(Who::Builder, 1.0, 205.0),
             Member {
                 late: Duration::from_secs(5),
-                ..member(Who::Moru, 0.5, 275.0)
+                ..member(Who::Moru, 0.5, 288.0)
             },
         ],
         beats: &[
