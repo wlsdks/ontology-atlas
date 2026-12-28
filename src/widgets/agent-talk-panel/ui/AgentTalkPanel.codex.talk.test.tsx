@@ -100,3 +100,13 @@ it('gives a model the account lacks a card of its own, and not a fault without a
   await inTalk(() => codex.finish({ kind: 'failed', by: 'no-such-model' } as never));
   expect(await screen.findByTestId('talk-error')).toHaveAttribute('data-trouble', 'model');
 });
+
+it('goes on to say why there is no answer once the card is gone', async () => {
+  const codex = newClaude();
+  codex.talk.next.models = { models: [{ id: 'luna', name: 'Luna', efforts: ['low'] }, { id: 'small', name: 'Small', efforts: ['low'] }], answers: null, standsIn: null };
+  await working('Tidy the notes.', CODEX, codex);
+  await inTalk(() => codex.finish({ kind: 'failed', by: 'no-such-model' } as never));
+  fireEvent.click(await screen.findByRole('button', { name: 'Small' }));
+  await waitFor(() => expect(screen.queryByTestId('talk-error')).not.toBeInTheDocument());
+  expect(document.querySelector('[data-notice="turn-without-model"]')).toHaveTextContent('notice.turnWithoutModel');
+});

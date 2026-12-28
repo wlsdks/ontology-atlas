@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
-import { CornerDownRight } from 'lucide-react';
 
-import { controlClass } from '../control-class';
-import { ICON_SIZE } from '../tokens/icon-size';
+import { AskRow } from './ask-row';
 
 /** What a talk nobody has begun says first. */
 export interface FirstWordsContent {
@@ -32,14 +30,7 @@ export function FirstWords({ words: { title, more, asks, questions }, past = nul
           <ul className="-mx-2 flex flex-col">
             {questions.map((question) => (
               <li key={question}>
-                <button
-                  type="button"
-                  onClick={() => onAsk(question)}
-                  className={controlClass({ shape: 'row', size: 'md', tone: 'default', className: 'h-9 w-full gap-2 px-2 text-left text-body leading-body' })}
-                >
-                  <CornerDownRight size={ICON_SIZE.md} aria-hidden className="shrink-0 text-[color:var(--color-text-tertiary)]" />
-                  <span className="min-w-0 truncate">{question}</span>
-                </button>
+                <AskRow words={question} onAsk={() => onAsk(question)} />
               </li>
             ))}
           </ul>

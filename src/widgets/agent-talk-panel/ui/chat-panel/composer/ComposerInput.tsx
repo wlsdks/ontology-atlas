@@ -11,7 +11,6 @@ interface ComposerInputProps {
   mirrorRef: RefObject<HTMLTextAreaElement | null>;
   draft: string;
   setDraft: Dispatch<SetStateAction<string>>;
-  composerFocused: boolean;
   setComposerFocused: (focused: boolean) => void;
   composerSubject: string | null;
   /** What is sent now goes out after the turn that runs. */
@@ -28,7 +27,6 @@ export function ComposerInput({
   mirrorRef,
   draft,
   setDraft,
-  composerFocused,
   setComposerFocused,
   composerSubject,
   queues,
@@ -53,7 +51,6 @@ export function ComposerInput({
       text={draft}
       onWrite={setDraft}
       isDisabled={!canType}
-      isFocused={composerFocused}
       onFocusChange={setComposerFocused}
       takesKey={takesKey}
       onSubmit={submit}

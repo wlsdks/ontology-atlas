@@ -85,6 +85,11 @@ export interface KeptPanel {
   left: LeftRequest | null;
   /** Typed requests the panel takes into its composer once that is on screen. */
   handed: readonly UnsentWords[];
+  /**
+   * The person sent words here that wait for the folder and went to look at another agent of the dock. The words
+   * are this conversation's: it stays out of sight, and sends them once the folder is free.
+   */
+  queued: boolean;
   /** A door's request followed here behind a turn, for a screen that came back without it. */
   carried: OpeningRequest | null;
   /** Set from a throw until the panel reports again, with the request it had then. */
@@ -240,6 +245,7 @@ function holdOf(panel: KeptPanel): FolderHold[] {
  */
 function goesOnAway(panel: KeptPanel): boolean {
   if (panel.seated || panel.readOnly) return false;
+  if (panel.queued) return false;
   if (panel.stands && requestWaits(panel)) return true;
   return panel.busy ? keptAway(panel) : panel.agentUp || panel.isRejoining;
 }
@@ -250,7 +256,7 @@ function goesOnAway(panel: KeptPanel): boolean {
  * ended its agent, which it does at once unless a command the agent started still runs.
  */
 function keptAway(panel: KeptPanel): boolean {
-  return panel.held || panel.withdraw !== null || mayRunAway(panel) || (panel.busy ? panel.waiting : panel.agentUp || panel.isRejoining);
+  return panel.queued || panel.held || panel.withdraw !== null || mayRunAway(panel) || (panel.busy ? panel.waiting : panel.agentUp || panel.isRejoining);
 }
 
 /** Whether the panel still has something to send, which its agent goes on starting for. */
@@ -292,7 +298,7 @@ function readsOnly(panel: KeptPanel): boolean {
 
 /** Whether the panel ends as the conversation `key` starts its session. */
 function isRival(panel: KeptPanel, key: string, props: AgentTalkPanelProps): boolean {
-  return props.sessionEnabled !== false && panel.key !== key && !panel.seated && !panel.stands && !readsOnly(panel) && !holdsFolder(panel) && !goesOnAway(panel)
+  return props.sessionEnabled !== false && panel.key !== key && !panel.seated && !panel.stands && !panel.queued && !readsOnly(panel) && !holdsFolder(panel) && !goesOnAway(panel)
     && (panel.props.vaultRoot === props.vaultRoot || !panel.busy);
 }
 
@@ -408,21 +414,22 @@ function newPanel(key: string, props: AgentTalkPanelProps, seated: boolean): Kep
   node.className = 'contents';
   node.dataset.keptAgentPanel = key;
   return {
-    key, props, node, drafts: createChatDraftStore(dockOf(key, props.runtimeId)), seated, stands: false, busy: false, agentUp: false, isRejoining: false, staysFor: null, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, asks: asksOf(props), picked: null, held: false, isScreenOnShow: () => true, withdraw: null, left: null, handed: [], carried: null,
+    key, props, node, drafts: createChatDraftStore(dockOf(key, props.runtimeId)), seated, stands: false, busy: false, agentUp: false, isRejoining: false, staysFor: null, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, asks: asksOf(props), picked: null, held: false, isScreenOnShow: () => true, withdraw: null, left: null, handed: [], queued: false, carried: null,
     broke: null, round: 0,
   };
 }
 
 /** Whether its agent ends without the ten minutes: its screen was left at rest, or, where it stands, its folder is wanted. */
 export function leftAtRest(panel: KeptPanel): boolean {
-  if (panel.seated || panel.held || panel.busy || panel.withdraw !== null) return false;
+  if (panel.seated || panel.held || panel.queued || panel.busy || panel.withdraw !== null) return false;
   return !panel.stands || (!requestWaits(panel) && isFolderWanted(panel));
 }
 
 const wantsFolderOf = ({ key, props: { vaultRoot } }: KeptPanel) => [...wantedFolders.values()].some((wanted) => wanted.key !== key && wanted.folder === vaultRoot);
 
-/** Whether a screen beside it has words to send in its folder through another conversation. */
-export const isAwaitedOnShow = (panel: KeptPanel): boolean => panel.seated && !panel.busy && wantsFolderOf(panel);
+/** Whether words wait to be sent in its folder through another conversation. */
+export const isAwaitedOnShow = (panel: KeptPanel): boolean => panel.seated && !panel.busy
+  && (wantsFolderOf(panel) || panels.some((other) => other.queued && other.props.vaultRoot === panel.props.vaultRoot));
 
 /** Another conversation on show that is at rest in the folder and left a command running there, or perhaps one. */
 export function restsWithCommand(key: string, vaultRoot: string | null): KeptPanel | null {
@@ -435,11 +442,16 @@ export function restsWithCommand(key: string, vaultRoot: string | null): KeptPan
 const onlyRejoins = (panel: KeptPanel) =>
   panel.isRejoining && !panel.seated && !panel.stands && !panel.busy && !panel.held && panel.withdraw === null && panel.left === null;
 
+/** Whether another conversation still has the folder that the words of `panel` wait for: one on show too, while it answers or left a command running. */
+const keepsQueued = ({ key, props: { vaultRoot } }: KeptPanel): boolean => folderBusyFor(key, vaultRoot) !== null
+  || panels.some((other) => other.key !== key && other.seated && other.props.vaultRoot === vaultRoot && (other.busy || other.staysFor !== null));
+
 /** What the panel draws from: its screen's props as the folder now stands, or those left of them once the screen is away. */
 export function drawnProps(panel: KeptPanel): AgentTalkPanelProps {
   if (panel.seated) return heldProps(panel.key, panel.props);
   const away = awayProps(panel.props);
   if (onlyRejoins(panel)) return { ...away, openingRequest: null };
+  if (panel.queued) return keepsQueued(panel) ? { ...away, sessionEnabled: false } : { ...away, sessionEnabled: true };
   // One that still has something to send would start its agent beside the conversation that holds the folder.
   return panel.stands && requestWaits(panel) ? heldProps(panel.key, away) : away;
 }
@@ -554,7 +566,7 @@ export const keptPanels = {
       const own = { ...found, carried: carried ?? found.carried };
       const back = !found.left ? own
         : { ...own, left: null, ...(found.withdraw ? { withdraw: null, stop: null } : { carried: found.props.openingRequest ?? carried }) };
-      publish(rest.map((panel) => (panel === found ? { ...back, props: propsFor(back, props), asks: asksOf(screenProps), picked: null, seated: true, stands: false, held: false, isScreenOnShow } : panel)));
+      publish(rest.map((panel) => (panel === found ? { ...back, props: propsFor(back, props), asks: asksOf(screenProps), picked: null, seated: true, stands: false, queued: false, held: false, isScreenOnShow } : panel)));
       found.left?.taken();
       return found.node;
     }
@@ -673,7 +685,8 @@ export const keptPanels = {
     const panel = panels.find((candidate) => candidate.key === key);
     if (!panel) return;
     parking?.appendChild(panel.node);
-    patch(key, { seated: false, stands: false, held: panel.held || mayRunAway(panel) });
+    const queued = panel.picked !== null && panel.picked !== panel.props.runtimeId && typedRequests.has(key) && folderBusyFor(key, panel.props.vaultRoot) !== null;
+    patch(key, { seated: false, stands: false, queued, held: queued || panel.held || mayRunAway(panel) });
   },
   /** The screen goes and the seat stays behind the next one: the panel keeps its place, its words and its scroll. */
   standBehind(key: string) {
@@ -718,6 +731,7 @@ export const keptPanels = {
         patch(key, {
           broke: null,
           busy,
+          ...(busy ? { queued: false } : {}),
           ...(before?.seated ? { held: !busy && (before.held || endedLeaving) } : {}),
           readOnly: busy && readOnly,
           outlives: busy && outlives,
@@ -827,6 +841,9 @@ export const keptPanels = {
         if (!returned || !panel) return;
         if (panel.left && !panel.seated) panel.left.unsent();
         else handWords(panel, returned.held);
+        if (!panel.queued) return;
+        patch(key, { queued: false, held: false });
+        dropUnkept(key);
       };
       typedReporters.set(key, reporter);
     }

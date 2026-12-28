@@ -61,7 +61,7 @@ export interface TurnSendSession {
   takeBackRequest?: (userEventId: string) => void;
   /** Puts the line under an earlier answer that ended early, before a new request takes its place as the last. */
   markEndedEarly: (sessionId: string) => void;
-  finishTurn: (outcome: TalkTurnCompletion['outcome'], stopReason: string | null) => void;
+  finishTurn: (outcome: TalkTurnCompletion['outcome'], stopReason: string | null, failure?: string) => void;
   /** False when every write must ask and the agent did not take a mode that asks: then nothing is sent. */
   holdAskingMode: () => true | Promise<boolean>;
   /** While every write must ask: the end of a change of mode the person chose, null when none is on its way. */
@@ -321,10 +321,11 @@ export async function sendTurn(
       setStatusTracked(error.message ? 'error' : 'ready');
       return false;
     }
-    finishTurn('failed', null);
+    const failure = error instanceof Error ? error.message : String(error);
+    finishTurn('failed', null, failure);
     setApprovedOntologyWriteTracked(null);
     setLastTurnUpdateAt(null);
-    failTurn(error instanceof Error ? error.message : String(error));
+    failTurn(failure);
     setStatusTracked('error');
   }
   return true;

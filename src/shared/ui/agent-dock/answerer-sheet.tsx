@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useId, type ComponentProps, type KeyboardEvent } from 'react';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 
 import { cn } from '@/shared/lib/cn';
 import { firstPress } from '@/shared/lib/first-press';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
+import { useScrollEdgeFade } from '@/shared/lib/use-scroll-edge-fade';
 
 import { controlClass } from '../control-class';
 import { SegmentedControl } from '../fields/segmented-control';
@@ -56,7 +57,7 @@ interface AnswererPickerProps<Pick> {
   /** Leaves the sheet open where it answers `true`, so that the thinking length can follow. */
   onPick: (pick: Pick) => boolean;
   effort: AnswererEffort | null;
-  /** Where what the one that answers reads goes. */
+  /** Where what the one that answers reads goes, for whoever hears the picker: the panel shows it over the box. */
   note: string;
   onOpen?: () => void;
 }
@@ -74,6 +75,24 @@ function moveBetweenOptions(event: KeyboardEvent<HTMLElement>): void {
   options[to]?.focus();
 }
 
+/** Fades at its foot while more rows stand below; at its head each agent's name stays in place. */
+function OptionList({ children, ...list }: Omit<ComponentProps<'div'>, 'role' | 'className' | 'style'>) {
+  const { scrollRef, contentRef, measure, mask } = useScrollEdgeFade({ isTopHeld: true });
+  return (
+    <div
+      {...list}
+      ref={scrollRef}
+      role="listbox"
+      onScroll={measure}
+      onKeyDown={moveBetweenOptions}
+      style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
+      className="atlas-scroll-quiet min-h-0 scroll-pt-8 overflow-y-auto overscroll-contain"
+    >
+      <div ref={contentRef}>{children}</div>
+    </div>
+  );
+}
+
 /**
  * Who answers, chosen beside Send: every agent with its models in one list, and how long the chosen model
  * thinks under it. The sheet stands over the message box, whose card it is placed by. A pick moves nothing in it.
@@ -81,17 +100,15 @@ function moveBetweenOptions(event: KeyboardEvent<HTMLElement>): void {
 export function AnswererPicker<Pick>({ testId, label, shown, groups, value, onPick, effort, note, onOpen }: AnswererPickerProps<Pick>) {
   const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
   const id = useId();
-  const listRef = useRef<HTMLDivElement | null>(null);
   const rows = groups.flatMap((group) => group.rows);
   /** The one Tab comes to: the chosen one, or the first where nothing listed answers. */
   const reachable = rows.some(({ key }) => key === value) ? value : rows[0]?.key;
   useEffect(() => {
     if (!open) return;
-    const list = listRef.current;
-    const chosen = list?.querySelector<HTMLElement>(`${OPTION}[tabindex="0"]`);
+    const chosen = ref.current?.querySelector<HTMLElement>(`${OPTION}[tabindex="0"]`);
     chosen?.focus({ preventScroll: true });
     chosen?.scrollIntoView?.({ block: 'nearest' });
-  }, [open]);
+  }, [open, ref]);
   const turn = (toOpen: boolean) => {
     if (toOpen) onOpen?.();
     setOpen(toOpen);
@@ -131,14 +148,7 @@ export function AnswererPicker<Pick>({ testId, label, shown, groups, value, onPi
         <Surface open={open} origin="bottom right" motion="overlay" className="pointer-events-auto" data-testid={`${testId}-sheet`}>
           {/* A press on the sheet's ground is no press on the card, which would write in its box. */}
           <div className={cn(menuSurface('raised'), 'flex max-h-[min(440px,calc(100dvh-15rem))] flex-col')} onMouseDown={(event) => event.stopPropagation()}>
-            <div
-              ref={listRef}
-              id={`${id}-list`}
-              role="listbox"
-              aria-label={label}
-              onKeyDown={moveBetweenOptions}
-              className="atlas-scroll-quiet min-h-0 scroll-pt-8 overflow-y-auto overscroll-contain"
-            >
+            <OptionList id={`${id}-list`} aria-label={label}>
               {groups.map((group, index) => (
                 <div key={group.key} role="group" aria-labelledby={`${id}-${group.key}`} data-answerer-group={group.key}>
                   {index === 0 ? null : <div aria-hidden className={menuRule('app')} />}
@@ -178,7 +188,7 @@ export function AnswererPicker<Pick>({ testId, label, shown, groups, value, onPi
                   })}
                 </div>
               ))}
-            </div>
+            </OptionList>
             <div aria-hidden className={menuRule('app')} />
             {effort ? (
               <div className="flex shrink-0 flex-col gap-1.5 px-2.5 py-1.5">
@@ -194,11 +204,10 @@ export function AnswererPicker<Pick>({ testId, label, shown, groups, value, onPi
                   disabled={effort.isHeld}
                   fill
                   testId={`${testId}-effort`}
-                  className="[&>button]:px-1 @max-[420px]/composer:[&>button]:text-label"
+                  className="[&>button]:whitespace-nowrap [&>button]:px-1 @max-[420px]/composer:[&>button]:px-0 @max-[420px]/composer:[&>button]:text-label"
                 />}
               </div>
             ) : null}
-            <p className="shrink-0 break-keep px-2.5 py-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">{note}</p>
           </div>
         </Surface>
       </div>

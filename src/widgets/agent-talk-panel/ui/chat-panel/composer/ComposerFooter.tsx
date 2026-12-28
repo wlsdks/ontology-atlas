@@ -49,7 +49,8 @@ export function ChoicesRow({ t, choices, busy, onChooseMode }: {
   return (
     <div
       data-testid="talk-choices"
-      className="flex min-w-0 items-center gap-0.5"
+      // Its words stand on the edge of the text above, over the padding and border of its own.
+      className="flex min-w-0 items-center gap-0.5 first:-ml-[7px]"
     >
       <Select
         ariaLabel={t('mode')}
@@ -60,7 +61,7 @@ export function ChoicesRow({ t, choices, busy, onChooseMode }: {
         options={modeOptions}
         data-testid="talk-mode"
         quiet
-        className={cn(PICKER_MIN_WIDTH_CLASS, PICKER_MAX_WIDTH_CLASS, 'shrink', yieldsWhileBusy)}
+        className={cn(PICKER_MIN_WIDTH_CLASS, PICKER_MAX_WIDTH_CLASS, 'shrink [&>button>span]:text-[color:var(--color-text-tertiary)]', yieldsWhileBusy)}
       />
     </div>
   );
@@ -135,6 +136,8 @@ interface ComposerFooterProps {
   onStopConnecting: () => void;
   sendDisabled: boolean;
   onSend: () => void;
+  /** What the keys do, which Send tells whoever points at it. */
+  sendKeys: string;
 }
 
 export function ComposerFooter({
@@ -155,6 +158,7 @@ export function ComposerFooter({
   onStopConnecting,
   sendDisabled,
   onSend,
+  sendKeys,
 }: ComposerFooterProps) {
   return (
     <div
@@ -163,7 +167,7 @@ export function ComposerFooter({
     >
       <span
         data-testid="talk-pickers"
-        className="-m-0.5 flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden p-0.5"
+        className="-my-0.5 -mr-0.5 -ml-2.5 flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden py-0.5 pr-0.5 pl-2.5"
       >
         {says !== null ? (
           <span data-testid="talk-says" aria-live="polite" className="min-w-0 truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{says}</span>
@@ -213,7 +217,7 @@ export function ComposerFooter({
 
         <ComposerSend
           label={t('send')}
-          hint={folderHeld ? t('sendWhenFree') : displayStatus === 'starting' ? t('sendWhenReady') : displayStatus === 'stopped' ? t('sendWhenStopped') : t('send')}
+          hint={folderHeld ? t('sendWhenFree') : displayStatus === 'starting' ? t('sendWhenReady') : displayStatus === 'stopped' ? t('sendWhenStopped') : sendKeys}
           testId="talk-send"
           isDisabled={sendDisabled}
           onSend={onSend}

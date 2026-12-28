@@ -25,6 +25,7 @@ import { hasVaultMcpServer } from '../runtime-wiring/vault-mcp-server';
 import type { TalkSessionChoices } from '../session-choices/talk-session-choices';
 import { modeKeepsGate } from '../session-choices/mode-safety';
 import { pickAhead, talkPickedAhead, usePickedAhead } from '../session-choices/picked-ahead';
+import { readTalkTrouble } from '../trouble/talk-trouble';
 import { rememberedEffort, rememberedModel, rememberEffort, rememberModel } from '../session-choices/remembered-choices';
 import { withoutErrorEcho } from '../trouble/error-echo';
 import { isSameTrouble } from '../trouble/talk-trouble';
@@ -281,7 +282,7 @@ export function useTalkSession({
     return { here: read, all };
   }, [fixId, latest, program, updateEvents, vaultRoot, wire]);
 
-  const finishTurn = useCallback((outcome: TalkTurnCompletion['outcome'], stopReason: string | null) => {
+  const finishTurn = useCallback((outcome: TalkTurnCompletion['outcome'], stopReason: string | null, failure: string | null = null) => {
     const active = activeTurnRef.current;
     if (!active) return;
     activeTurnRef.current = null;
@@ -290,7 +291,7 @@ export function useTalkSession({
     const isCutShort = active.cancelRequested || stopReason === 'session_closed';
     // One stopped in the terminal: nothing here told the person so.
     const isStoppedThere = !isCutShort && stopReason === 'cancelled';
-    const endedEarly = stopReason === 'not_sent' || stopReason === 'not_started' || stopReason === 'not_told' ? null : isCutShort || isStoppedThere ? 'stopped' : outcome === 'failed' ? 'failed' : null;
+    const endedEarly = stopReason === 'not_sent' || stopReason === 'not_started' || stopReason === 'not_told' ? null : isCutShort || isStoppedThere ? 'stopped' : outcome === 'failed' ? (failure !== null && readTalkTrouble(failure).kind === 'model' ? 'no-model' : 'failed') : null;
     if (endedEarly) earlyEnds.note(active.start.sessionId, eventsRef.current, active.start.userEventId, endedEarly);
     if (isStoppedThere) markEndedEarly(active.start.sessionId);
     if (outcome === 'completed') setRetriedError(null);
@@ -624,7 +625,7 @@ export function useTalkSession({
     const cutOff = stands === 'ended' ? turns.at(-1)?.id : undefined;
     for (const { id, ended } of turns) {
       const asked = lines.find((line) => line.turn === id && line.body.kind === 'person');
-      const how = ended?.kind === 'stopped' || ended?.kind === 'failed' ? ended.kind : id === cutOff && ended?.kind === 'not-told' ? 'cut-off' : null;
+      const how = ended?.kind === 'failed' ? (ended.by === 'no-such-model' ? 'no-model' : 'failed') : ended?.kind === 'stopped' ? 'stopped' : id === cutOff && ended?.kind === 'not-told' ? 'cut-off' : null;
       if (asked && how) earlyEnds.note(session, eventsRef.current, asked.id, how);
     }
     markEndedEarly(session);
@@ -700,7 +701,7 @@ export function useTalkSession({
         if (became.kind === 'over' && became.stopReason === 'end_turn') endOwnTurn(turnSession);
         else {
           const error = became.kind === 'over' ? null : became.error;
-          finishTurn(error === null ? 'cancelled' : 'failed', became.kind === 'over' ? became.stopReason : null);
+          finishTurn(error === null ? 'cancelled' : 'failed', became.kind === 'over' ? became.stopReason : null, error);
           noteTurnUpdate(null);
           if (error !== null) failTurn(error);
           setStatusTracked(error === null ? 'ready' : 'error');

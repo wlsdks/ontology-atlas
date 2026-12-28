@@ -32,7 +32,7 @@ import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
 import { ChatCommandStrip } from '@/shared/ui/agent-dock/chat-command-strip';
 import { CHAT_TOOL_TARGET_CLASS, ChatToolRow } from '@/shared/ui/agent-dock/chat-tool-row';
 import { CHAT_MARKDOWN, WORK_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
-import { TRANSCRIPT_NOTICE_CLASS, TRANSCRIPT_STOP_CLASS } from './notice-class';
+import { TRANSCRIPT_NOTICE_CLASS, TRANSCRIPT_REASON_CLASS, TRANSCRIPT_STOP_CLASS } from './notice-class';
 import { elapsedLabel } from '../chat-panel/turn/elapsed-label';
 import { useProgramOfPanel } from '../chat-panel/talk/program-context';
 
@@ -264,7 +264,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
           repeat={times}
           outcome={ended}
           outcomeTestId="talk-tool-outcome"
-          isRunning={running}
+          isRunning={phase === 'running'}
           isBroken={broke}
           isQuiet={done || phase === 'running'}
         />
@@ -273,10 +273,11 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     return (
       <ChatToolRow
         {...marks}
-        running={running}
+        running={phase === 'running'}
         working={phase === 'running' && !still}
         broke={broke}
         stopped={wasStopped}
+        isQuiet={outcome.kind === 'status' && outcome.status === 'done'}
         outcomeTestId="talk-tool-outcome"
         label={words}
         repeat={times}
@@ -333,7 +334,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     <p
       data-talk-entry="notice"
       data-notice={event.text}
-      className={STOPS.has(event.text) ? TRANSCRIPT_STOP_CLASS : TRANSCRIPT_NOTICE_CLASS}
+      className={STOPS.has(event.text) ? TRANSCRIPT_STOP_CLASS : event.text === 'step-failed' ? TRANSCRIPT_REASON_CLASS : TRANSCRIPT_NOTICE_CLASS}
     >
       {event.text === 'mode-moved'
         ? t('notice.modeMoved', {
@@ -361,6 +362,10 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? t('stoppedBeforeAnswer')
               : event.text === 'turn-failed'
                 ? t('notice.turnFailed')
+              : event.text === 'turn-failed-before-answer'
+                ? t('notice.turnFailedBeforeAnswer')
+              : event.text === 'turn-without-model'
+                ? t('notice.turnWithoutModel')
               : event.text === 'turn-cut-off'
                 ? t('notice.turnCutOff')
               : event.text === 'talk-not-kept'

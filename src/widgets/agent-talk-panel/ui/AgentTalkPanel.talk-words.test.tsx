@@ -164,8 +164,6 @@ describe('under a head', () => {
     expect(screen.getAllByTestId('talk-runtime')).toHaveLength(1);
     expect(menu).toHaveAccessibleDescription(PROMISE);
     expect(screen.getByTestId('talk-sentence')).toHaveTextContent(PROMISE);
-    fireEvent.click(menu);
-    expect(within(screen.getByTestId('talk-runtime-sheet')).getByText(PROMISE)).toBeInTheDocument();
   });
 
   it('only names the program of a fix, which cannot be changed', async () => {
@@ -412,7 +410,31 @@ describe('words given to one agent while another is picked', () => {
     await inTalk(() => claude.talk.waits('Second'));
     view.rerender(app('codex-acp'));
     await inTalk(() => claude.talk.finish());
-    await act(async () => { await new Promise((done) => setTimeout(done, 150)); });
+    await inTalk(() => claude.talk.begin('Second'));
     expect(claude.talk.did.ended).toEqual([]);
+  });
+
+  it('stay with the agent they were sent to while the person looks at the first one, and go out once that has answered', async () => {
+    const claude = newClaude();
+    const view = render(app('claude-acp'));
+    await stands('ready');
+    await say(claude, 'First');
+    act(() => keptPanels.toolPicker('project:/vault:claude-acp')('codex-acp'));
+    view.rerender(app('codex-acp'));
+    const codex = shown('codex-acp');
+    await waitFor(() => expect(codex.queryByTestId('talk-folder-busy')).not.toBeNull());
+    fireEvent.change(codex.getByRole('textbox'), { target: { value: 'For Codex' } });
+    fireEvent.click(codex.getByTestId('talk-send'));
+    act(() => keptPanels.toolPicker('project:/vault:codex-acp')('claude-acp'));
+    view.rerender(app('claude-acp'));
+    await waitFor(() => expect(shown('claude-acp').getByRole('textbox')).toHaveValue(''));
+    expect(claude.asked).toEqual(['First']);
+    await inTalk(() => claude.finish());
+    await waitFor(() => expect(claude.asked).toEqual(['First', 'For Codex']));
+    expect(claude.talk.did.opened.at(-1)).toMatchObject({ program: 'codex' });
+    expect(shown('claude-acp').getByRole('textbox')).toHaveValue('');
+    view.rerender(app('codex-acp'));
+    await inTalk(() => claude.finish());
+    expect(await codex.findByText('For Codex')).toBeInTheDocument();
   });
 });

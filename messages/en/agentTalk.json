@@ -444,6 +444,8 @@
   },
   "notice": {
     "turnFailed": "The answer failed before it finished. What you see is everything that arrived.",
+    "turnFailedBeforeAnswer": "There was no answer: the turn failed before it began.",
+    "turnWithoutModel": "This account does not have that model, so there was no answer.",
     "turnCutOff": "The answer was cut off before it finished. What you see is everything that arrived.",
     "modeMoved": "The agent moved this conversation {known, select, yes {from {from} to {mode}} other {into {mode}}}, a mode that accepts file edits without asking you first.",
     "autoRefused": "Denied without asking · {detail}. It is outside what this conversation may do.",

@@ -53,7 +53,6 @@ import { isAllowOnceDisabled } from './chat-panel/permission/allow-once-gate';
 import { PresentationSurface } from './chat-panel/PresentationSurface';
 import { TranscriptOffers } from './chat-panel/transcript-pane/TranscriptOffers';
 import { ChatTranscriptPane, chatTranscriptMask } from '@/shared/ui/agent-dock/chat-transcript-pane';
-import { ComposerHint } from '@/shared/ui/agent-dock/chat-composer';
 import { CHAT_COMPOSER_CARD_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
 import { focusMessageField } from '@/shared/ui/agent-dock/focus-message-field';
 import { WordsAside } from '@/shared/ui/agent-dock/words-aside';
@@ -1262,9 +1261,6 @@ export function AgentTalkPanelBody({
             onGoOn={macHand.onGoOn}
           />
         ) : macHand.isOffInTheWay ? <MacHandOff onTurnedOn={requestComposerFocus} /> : null}
-        {composerFocused && draft.length === 0 && macHand.work === null && !macHand.isOffInTheWay ? (
-          <ComposerHint testId="talk-hint">{busy && !queues ? t('composerWaits') : sendKey === 'enter' ? t('composerHint') : t('composerHintCommand', { key: commandKey() })}</ComposerHint>
-        ) : null}
         {composerFocused && busy && (!queues || doReturnedWordsWait) && draft.trim().length > 0 ? (
           <p role="status" data-testid="talk-send-waits" className="text-caption text-[color:var(--color-text-tertiary)]">{t('composerWaits')}</p>
         ) : null}
@@ -1285,7 +1281,6 @@ export function AgentTalkPanelBody({
           mirrorRef={mirrorRef}
           draft={draft}
           setDraft={setDraft}
-          composerFocused={composerFocused}
           setComposerFocused={(isFocused) => {
             setComposerFocused(isFocused);
             if (isFocused) folderTalk?.enter();
@@ -1335,6 +1330,7 @@ export function AgentTalkPanelBody({
           }}
           sendDisabled={(!canSend && !connecting && !(busy && queues && pending === null)) || (busy && !queues) || doReturnedWordsWait || goingRequest !== null || draft.trim().length === 0}
           onSend={submit}
+          sendKeys={sendKey === 'enter' ? t('composerHint') : t('composerHintCommand', { key: commandKey() })}
         />
 
         {isUnderHead ? null : history}

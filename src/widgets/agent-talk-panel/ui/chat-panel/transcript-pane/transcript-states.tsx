@@ -174,7 +174,6 @@ export function EmptyState({ t, seatedRequestWaiting, suggestions, canSend, next
           t={t}
           heading={t('suggest.heading')}
           testId="talk-suggestions"
-          centered
           items={suggestions}
           canSend={canSend}
           onSelect={onChoose}

@@ -2,9 +2,10 @@ import { isWorkRow, nextEventId, type TalkEvent } from '../conversation/talk-eve
 
 /**
  * Why an answer is not whole: the person or the app stopped its turn, the turn failed, the agent
- * ended it over a refusal, as Codex does with every one, or the agent was gone before its end was told.
+ * ended it over a refusal, as Codex does with every one, the account lacks the model, or the agent was gone before
+ * its end was told.
  */
-export type EndedEarly = 'stopped' | 'failed' | 'refused' | 'cut-off';
+export type EndedEarly = 'stopped' | 'failed' | 'no-model' | 'refused' | 'cut-off';
 
 /** A request by its words and which of its repeats it is: a conversation told again gives its rows new ids. */
 interface EndedRequest {
@@ -17,7 +18,7 @@ interface EndedRequest {
 
 const endedIn = new Map<string, EndedRequest[]>();
 
-const MARKS: ReadonlySet<string> = new Set(['turn-stopped', 'turn-stopped-before-answer', 'turn-failed', 'turn-ended-on-refusal', 'turn-cut-off']);
+const MARKS: ReadonlySet<string> = new Set(['turn-stopped', 'turn-stopped-before-answer', 'turn-failed', 'turn-failed-before-answer', 'turn-without-model', 'turn-ended-on-refusal', 'turn-cut-off']);
 
 const isMark = (event: TalkEvent | undefined) => event?.kind === 'notice' && MARKS.has(event.text);
 
@@ -47,9 +48,17 @@ export function howLastTurnEnded(sessionId: string | null, events: readonly Talk
 
 export const lastTurnEndedEarly = (sessionId: string | null, events: readonly TalkEvent[]): boolean => howLastTurnEnded(sessionId, events) !== null;
 
+/** What the line under each says: where the agent had done something, and where nothing had come. */
+const MARK_OF: Record<EndedEarly, readonly [begun: string, notBegun: string]> = {
+  stopped: ['turn-stopped', 'turn-stopped-before-answer'],
+  failed: ['turn-failed', 'turn-failed-before-answer'],
+  'no-model': ['turn-without-model', 'turn-without-model'],
+  refused: ['turn-ended-on-refusal', 'turn-ended-on-refusal'],
+  'cut-off': ['turn-cut-off', 'turn-cut-off'],
+};
+
 function markOf(how: EndedEarly, answered: boolean): TalkEvent {
-  const text = how === 'failed' ? 'turn-failed' : how === 'refused' ? 'turn-ended-on-refusal' : how === 'cut-off' ? 'turn-cut-off' : answered ? 'turn-stopped' : 'turn-stopped-before-answer';
-  return { kind: 'notice', id: nextEventId(), text };
+  return { kind: 'notice', id: nextEventId(), text: MARK_OF[how][answered ? 0 : 1] };
 }
 
 /** `events` with a line under each answer that ended early; one already marked is left as it is. */

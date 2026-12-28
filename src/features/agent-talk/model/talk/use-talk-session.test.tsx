@@ -318,7 +318,7 @@ it('says that a program ended in the middle of an answer, though the turn is tol
   expect(notices(now().events)).toEqual([]);
   await act(async () => now().retry());
   expect(now().status).toBe('ready');
-  expect(notices(now().events)).toEqual(['turn-failed']);
+  expect(notices(now().events)).toEqual(['turn-failed-before-answer']);
 });
 
 describe('a turn that follows is begun as its own', () => {

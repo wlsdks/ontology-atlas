@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { canonicalToolTitle, commandRowWords, isVaultTool, labelWithoutRepeatedPath, toolLabel, withKindFallback, type ToolLabel } from './tool-label';
+import { canonicalToolTitle, commandRowWords, isVaultTool, labelWithoutRepeatedPath, toolLabel, withActInWords, withKindFallback, type ToolLabel } from './tool-label';
 import en from '../../../../../messages/en.json';
 import ko from '../../../../../messages/ko.json';
 
@@ -234,4 +234,9 @@ describe('commandRowWords: a command is printed once', () => {
     expect(commandRowWords(raw('rg --files src'), null)).toBeNull();
     expect(commandRowWords(raw('  '), 'rg --files src')).toBeNull();
   });
+});
+
+it("reads Claude Code's own search tools as a search, in the app's language", () => {
+  expect(withActInWords({ kind: 'raw', text: 'Grep' }, 'search')).toEqual({ kind: 'kind', text: 'search' });
+  expect(withActInWords({ kind: 'raw', text: 'grep -rn TODO src' }, 'execute')).toEqual({ kind: 'raw', text: 'grep -rn TODO src' });
 });

@@ -47,7 +47,7 @@ test('while one agent works, a model of another is one press away, and each star
   agents.now.ends();
   await expect(onShow('talk-folder-busy')).toBeHidden();
   await expect(panel).toHaveAttribute('data-talk-status', 'thinking');
-  expect(opened()).toEqual([{ program: 'claude-code', model: 'opus', effort: 'max' }, { program: 'codex', model: 'gpt-6-mini', effort: null }]);
+  await expect.poll(opened).toEqual([{ program: 'claude-code', model: 'opus', effort: 'max' }, { program: 'codex', model: 'gpt-6-mini', effort: null }]);
 
   await who.click();
   await page.getByRole('option', { name: 'Opus' }).click();

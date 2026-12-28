@@ -444,6 +444,8 @@
   },
   "notice": {
     "turnFailed": "답이 끝나기 전에 실패했어요. 여기까지가 받은 전부예요.",
+    "turnFailedBeforeAnswer": "답이 시작되기 전에 실패해서 받은 내용이 없어요.",
+    "turnWithoutModel": "이 계정에 없는 모델이라 답하지 못했어요.",
     "turnCutOff": "답이 끝나기 전에 끊겼어요. 여기까지가 받은 전부예요.",
     "modeMoved": "에이전트가 이 대화를 {known, select, yes {{from} 방식에서 } other {}}{mode} 방식으로 옮겼어요. 이 방식은 파일 수정을 먼저 묻지 않고 받아들여요.",
     "autoRefused": "묻지 않고 거절했어요 · {detail}. 이 대화에 허용된 범위 밖이라서요.",
