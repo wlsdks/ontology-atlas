@@ -1,7 +1,8 @@
 import { act, fireEvent, render } from "@testing-library/react";
 import { createTranslator } from "use-intl";
 
-import { OntologyMap, refreshIndexDependentTokens, requestOntologyMapFrame, type DialLabels, type NeuralLabels } from "@/widgets/ontology-map";
+import { PANEL_MOVE_MS } from "@/shared/config/agent/agent-panel";
+import { OntologyMap, refreshIndexDependentTokens, requestOntologyMapFrame, tellMapRoomMoves, type DialLabels, type NeuralLabels } from "@/widgets/ontology-map";
 
 import messages from "../../../messages/en.json";
 import chromeRecord from "../../fixtures/map-vault/flat-map-chrome.json";
@@ -12,6 +13,7 @@ import type { HeldMapCamera } from "../../../src/widgets/ontology-map/ui/camera/
 import type { CameraSample } from "./camera-motion-judge";
 import { FROZEN_GRAPH } from "./frozen-graph";
 import { countingContext } from "./silent-canvas";
+import { FRAME_MS } from "./simulated-clock";
 import { takeSimulatedStage } from "./simulated-stage";
 import { Chrome, standInForPage, type Box, type ChromeBoxes, type Lanes } from "./stand-in-page";
 import { sampleOf, type Sample } from "./star-motion-judge";
@@ -65,8 +67,10 @@ const FLAT_SELECTION_KEEPS_INDEX_FROM_PX = 1280;
 const INDEX_LANE_PX = 330;
 const INDEX_LANE_LEAST_HEIGHT_PX = 60;
 
-/** The agent dock's glide, in frames, easing out. */
-const DOCK_GLIDE_FRAMES = 18;
+/** How far from the edge of Neural's grip a press meant for one side of it lands, px. */
+const GRIP_EDGE_PX = 4;
+/** The agent dock's movement over the map, in frames. */
+const DOCK_MOVE_FRAMES = Math.ceil(PANEL_MOVE_MS / FRAME_MS);
 
 /** The map remembers the poses of the folder it last drew (`flat-graph/scene.ts`), so each opening is its own folder, as each page load is a fresh one. */
 let opened = 0;
@@ -214,22 +218,18 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
     const { x, y, scale } = probe().camera()!;
     return { t: clock.now(), zoom: scale, x, y };
   };
-  /** The map's box takes a new width, as a frame of the dock's glide gives it; the map hears of it after that frame. */
-  const resizeCanvas = (width: number) => {
-    canvasBox = { ...canvasBox, width };
-    boxesChanged();
-  };
-  /** Opens or closes the agent dock, the map's width gliding to its new room, and draws until the map rests; `during` runs in each glide frame with the share of the width handed over. */
+  /**
+   * Opens or closes the agent dock over the map, whose canvas keeps its size, and draws until the map
+   * rests: the page holds the new room first, then says so (`follow-panel.ts`). `during` runs in each
+   * frame of the movement with the share of it done.
+   */
   const moveDock = (open: boolean, during?: (share: number) => void) => {
-    const from = canvasBox.width;
     // The page refits the overview as the dock's close brings its index back, but never under a selection.
     set({ dock: open, fits: state.fits + (!open && state.selected === null ? 1 : 0) });
-    const to = around(state).canvas.width;
-    for (let i = 1; i <= DOCK_GLIDE_FRAMES; i += 1) {
-      const share = 1 - (1 - i / DOCK_GLIDE_FRAMES) ** 3;
+    act(() => tellMapRoomMoves({ durationMs: reducedMotion ? 0 : PANEL_MOVE_MS }));
+    for (let i = 1; i <= DOCK_MOVE_FRAMES; i += 1) {
       drawFrame();
-      resizeCanvas(from + (to - from) * share);
-      during?.(share);
+      during?.(i / DOCK_MOVE_FRAMES);
     }
     settle();
   };
@@ -330,7 +330,9 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
       for (let y = 24; y < canvasBox.height - 24; y += 12) {
         for (let x = 24; x < canvasBox.width - 24; x += 12) {
           const reach = Math.hypot((x - grip.x) / grip.halfWidth, (y - grip.y) / grip.halfHeight);
-          if (reach < 1 === (zone === "grab")) ground.push({ x, y, reach });
+          // A press on the edge itself is either's, as the dome is drawn a hair larger or smaller.
+          const offEdge = Math.abs(reach - 1) * Math.min(grip.halfWidth, grip.halfHeight) >= GRIP_EDGE_PX;
+          if (offEdge && reach < 1 === (zone === "grab")) ground.push({ x, y, reach });
         }
       }
       // Asked from the middle outwards and no further than the answer: each question tests every concept.
@@ -374,8 +376,10 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
       settle();
     },
     canvasWidth: () => canvasBox.width,
-    /** What covers the map now, as boxes of the canvas: each panel out to the canvas edge it stands at, the key, the camera line and the toolbar's controls. */
-    covers: () => around(state).boxes.flatMap(({ roles, box, controls, testId }) => {
+    /** The width of the map no dock stands over. */
+    openWidth: () => canvasBox.width - Math.max(0, ...around(state).boxes.flatMap(({ roles, box }) => ("data-talk-room" in roles ? [canvasBox.x + canvasBox.width - box.x] : []))),
+    /** What covers the map now, as boxes of the canvas: each panel out to the canvas edge it stands at, the key, the camera line and the toolbar's controls. Moru says he covers nothing. */
+    covers: () => around(state).boxes.filter(({ roles }) => roles["data-topology-camera-obstacle"] !== "none").flatMap(({ roles, box, controls, testId }) => {
       const panel = "data-topology-camera-obstacle" in roles;
       return (controls.length > 0 ? controls : [box]).map((b) => {
         const minX = b.x - canvasBox.x;
