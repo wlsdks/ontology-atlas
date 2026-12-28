@@ -462,13 +462,20 @@ describe('i18n message catalog', () => {
     );
   });
 
-  /* A property, not a sentence: the first screen names the coding agent, and which part of what it shows the agent wrote. */
-  it('names the agent on the gateway first screen, and which agents, in both languages', async () => {
-    for (const [locale, agent] of [['en', /\bagent\b/], ['ko', /에이전트/]]) {
-      const messages = await readJson(path.join(MESSAGES_DIR, `${locale}.json`));
-      const { lead } = messages.overview.sections.start;
-      assert.match(lead, /Claude Code/, `${locale}: the first screen must name the coding agent`);
-      assert.match(lead, agent, `${locale}: the first screen must say who writes what was left out`);
+  /*
+   * A property, not a sentence: Atlas is introduced as the place for work handed to any AI agent, so the
+   * sentence that says what it is names no maker's product; which agents work today stands beside it.
+   */
+  it('introduces Atlas for AI agents on both pages, and says beside it which ones work today', async () => {
+    for (const [locale, agent] of [['en', /AI agents/], ['ko', /AI 에이전트/], ['ja', /AIエージェント/], ['zh', /AI 智能体/]]) {
+      const { overview, download } = await readJson(path.join(MESSAGES_DIR, `${locale}.json`));
+      for (const lead of [overview.sections.start.lead, download.files.lead]) {
+        assert.match(lead, agent, `${locale}: the first sentence must say Atlas is for AI agents`);
+        assert.doesNotMatch(lead, /Claude|Codex/, `${locale}: the first sentence must not make Atlas one product's companion`);
+      }
+      for (const today of [overview.sections.start.caption, ...Object.values(download.files.needs)]) {
+        assert.match(today, /Claude Code[\s\S]*Codex/, `${locale}: the line beside it must name the agents that work today`);
+      }
     }
   });
 });
