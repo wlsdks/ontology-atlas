@@ -6,7 +6,7 @@ import { nameOfProgram, type TalkProgramId } from '@/shared/lib/agent-chat/talk/
 import type { TalkView, WhyNotEntered } from '@/shared/contract/task-asks';
 import { spelledOutInProse } from '@/shared/lib/agent-chat/spelled-out';
 import { cn } from '@/shared/lib/cn';
-import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
+import { ChatRequest, isShortRequest } from '@/shared/ui/agent-dock/chat-message';
 
 import type { TalkBoxState } from '../model/talk-boxes';
 import { OpenTerminal } from './OpenTerminal';
@@ -36,7 +36,7 @@ export const isTurnOpen = ({ stands }: Pick<TalkView, 'stands'>): boolean => sta
 /** Marks a message that the agent takes up once its turn is over. */
 export function QueuedMark() {
   const t = useTranslations('talkBox');
-  return <p data-testid="talk-queued" className="self-end text-label leading-label text-[color:var(--color-text-tertiary)]">{t('next')}</p>;
+  return <p data-testid="talk-queued" className="px-3 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('next')}</p>;
 }
 
 /** Nothing of it was typed, or what was typed went with the program. */
@@ -44,7 +44,7 @@ const LEAVES_NO_TEXT: ReadonlySet<WhyNotEntered> = new Set(['gone', 'nothing-hol
 
 function Trouble({ onOpenTerminal, children }: { onOpenTerminal: () => void; children: ReactNode }) {
   return (
-    <div role="status" data-testid="talk-under-way-trouble" className="flex max-w-[85%] items-center gap-2 self-end text-body leading-body text-[color:var(--color-text-secondary)]">
+    <div role="status" data-testid="talk-under-way-trouble" className="flex items-center gap-2 px-3 text-body leading-body text-[color:var(--color-text-secondary)]">
       <p className="min-w-0 break-keep">{children}</p>
       <OpenTerminal onPress={onOpenTerminal} />
     </div>
@@ -70,9 +70,9 @@ export function MessagesUnderWay({ box, view, rowOf = null, waiting = NONE, prog
   return shown.map(({ id, text, is }) => (
     <div key={id} data-testid="talk-under-way" data-is={is.kind} className="flex flex-col gap-3">
       {id === rowOf ? null : (
-        <ChatUserBubble className={cn(is.kind !== 'not-told' && 'opacity-60')}>
+        <ChatRequest isTitle={isShortRequest(text)} className={cn(is.kind !== 'not-told' && 'opacity-60')}>
           <span className="line-clamp-12 wrap-anywhere">{spelledOutInProse(withoutPictureLines(text))}</span>
-        </ChatUserBubble>
+        </ChatRequest>
       )}
       {is.kind === 'going' && isQueued ? <QueuedMark /> : null}
       {is.kind === 'not-told' ? <Trouble onOpenTerminal={box.openTerminal}>{t('notConfirmed')}</Trouble> : null}

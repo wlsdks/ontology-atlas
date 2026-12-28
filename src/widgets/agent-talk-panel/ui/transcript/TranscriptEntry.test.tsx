@@ -34,14 +34,14 @@ describe('a request of a run in the conversation', () => {
   it('shows Organization\'s one line for its request and keeps the sent text byte for byte', () => {
     const sent = 'Read the new sources in this organization folder.\n\n```data\nsources/2026-11-25-standup.md\n```\n';
     renderRequest(sent, 'ko', '새 자료 1개 읽기');
-    expect(userLine()).toHaveTextContent(/^새 자료 1개 읽기$/);
+    expect(userLine().querySelector('p')).toHaveTextContent(/^새 자료 1개 읽기$/);
     fireEvent.click(screen.getByText('보낸 내용 보기'));
     expect(within(screen.getByTestId('talk-request-dialog')).getByText((_content, element) => element?.tagName === 'P' && element.textContent === `Ontology Atlas: \`새 자료 1개 읽기\`\n\n${sent}`)).toBeInTheDocument();
   });
 
   it('opens a brief the person started in the same dialog, under its readable first sentence', () => {
     renderRequest('Look at this relation.\nScope: capabilities/a');
-    expect(userLine()).toHaveTextContent(/^Look at this relation\.$/);
+    expect(userLine().querySelector('p')).toHaveTextContent(/^Look at this relation\.$/);
     fireEvent.click(screen.getByTestId('talk-request-full'));
     expect(screen.getByTestId('talk-request-dialog')).toHaveTextContent('Scope: capabilities/a');
   });

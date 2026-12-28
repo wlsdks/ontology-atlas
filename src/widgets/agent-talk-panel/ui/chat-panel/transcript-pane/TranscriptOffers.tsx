@@ -87,7 +87,7 @@ export function TranscriptOffers({
         open={showPostTurnSuggestions}
         origin="top center"
         data-testid="talk-post-turn-suggestions"
-        className="mt-4"
+        className="mt-auto pt-4"
       >
         <SuggestionRows
           t={t}
@@ -98,6 +98,7 @@ export function TranscriptOffers({
           onSelect={onChooseSuggestion}
           onDone={onDoneWithSuggestions}
           onEscape={onEscapeSuggestions}
+          isUnderAnswer
         />
       </Surface>
     </>

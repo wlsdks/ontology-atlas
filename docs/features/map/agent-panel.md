@@ -72,10 +72,14 @@ restarts; leaving for another screen, or the code reader taking the room, writes
   names its program beside Send without a choice. The sentence on where what is sent goes stands over the box until
   the first message, and is the last line of the sheet of who answers from then on, also where only one can answer. The Library, project,
   Unknowns and organization docks wear the same head, named by what they are about.
-- No line parts a conversation: turns, the next steps and the tool rows are told apart by space. A stop is one quiet
-  line, live and kept alike; a failure keeps its box.
-- A command is one strip (`chat-command-strip.tsx`) with its own text, whether it runs, failed or never finished, and
-  how long it took from one second on. What it printed is in the terminal.
+- The head says how the talk stands and for how long, in the place of the name: working, waiting for a yes or an
+  answer, answered, stopped.
+- [A request and its work](../../DESIGN-SYSTEM.md#a-request-and-its-work) are one body. A press on a command shows
+  the whole command and what it printed; one on a changed file shows the lines that changed, with the new words
+  marked. The latest change of a running turn stands open by itself until the answer begins. A step's lines come
+  from the program's own record, so one the record no longer holds says so.
+- What the agent asks stands right under the work it came from. A warning dot stands before it only where the
+  request can reach outside the project. A stop is one quiet line, live and kept alike; a failure keeps its box.
 - A trouble the person can mend (a sign-in, a limit, a model the account lacks, a chat open elsewhere) is a quiet card
   with a warning mark; only one they cannot is red. For a model the account lacks the card offers those it has, without
   the one refused. A pick there, or beside Send, gives the words back in the box for Enter to send.

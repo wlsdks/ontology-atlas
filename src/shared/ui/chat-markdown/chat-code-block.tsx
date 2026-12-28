@@ -1,7 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { Children, isValidElement, useEffect, useState, type ReactNode } from 'react';
 
 import { Chip } from '@/shared/ui';
-import { cn } from '@/shared/lib/cn';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 
 import { useHorizontalOverflowEdges } from './use-horizontal-overflow-edges';
@@ -13,6 +12,12 @@ export interface ChatCodeLabels {
   copied: string;
 }
 
+/** The language its fence names, or nothing. */
+function languageOf(children: ReactNode): string | undefined {
+  const code = Children.toArray(children).find((child) => isValidElement<{ className?: string }>(child));
+  return isValidElement<{ className?: string }>(code) ? /language-(\S+)/.exec(code.props.className ?? '')?.[1] : undefined;
+}
+
 export function ChatCodeBlock({ labels, children, ...rest }: { labels: ChatCodeLabels; node?: unknown; children?: ReactNode }) {
   const [copied, setCopied] = useState(false);
   const edges = useHorizontalOverflowEdges<HTMLPreElement>();
@@ -22,23 +27,24 @@ export function ChatCodeBlock({ labels, children, ...rest }: { labels: ChatCodeL
     return () => timer();
   }, [copied]);
   return (
-    <div className="group/code relative my-2">
+    <div data-chat-code="" className="my-3 overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)]">
+      <div className="flex h-8 items-center justify-between pl-3 pr-1">
+        <span className="font-mono text-code leading-code text-[color:var(--color-text-tertiary)]">{languageOf(children)}</span>
+        <Chip
+          data-testid="talk-code-copy"
+          size="sm"
+          tone="muted"
+          hoverInk="strong"
+          onClick={() => {
+            void copyText(edges.ref.current?.textContent ?? '').then((ok) => setCopied(ok));
+          }}
+        >
+          {copied ? labels.copied : labels.copy}
+        </Chip>
+      </div>
       <pre data-testid="talk-code-block" {...rest} {...edges} className="atlas-scroll-quiet w-full">
         {children}
       </pre>
-      <span className={cn("absolute right-1.5 top-1.5 rounded-chip bg-[color:var(--color-elevated)] transition-opacity motion-reduce:transition-none", !copied && "opacity-0 focus-within:opacity-100 group-hover/code:opacity-100 pointer-coarse:opacity-100")}>
-      <Chip
-        data-testid="talk-code-copy"
-        size="sm"
-        tone="muted"
-        hoverInk="strong"
-        onClick={() => {
-          void copyText(edges.ref.current?.textContent ?? '').then((ok) => setCopied(ok));
-        }}
-      >
-        {copied ? labels.copied : labels.copy}
-      </Chip>
-      </span>
     </div>
   );
 }

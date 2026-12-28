@@ -65,7 +65,7 @@ export function PermissionDecisions({
   return (
     <div
       data-testid="talk-permission-decisions"
-      className={cn('grid shrink-0 gap-2', (taskBound || offer) && 'border-t border-[color:var(--color-divider)] pt-3')}
+      className={cn('grid shrink-0 gap-2', taskBound && 'border-t border-[color:var(--color-divider)] pt-3')}
     >
       {taskBound && meaningAuthority !== 'unknown' ? (
         <p data-testid="task-review-authority-meaning" className="flex items-center justify-between gap-2 text-label leading-label">
@@ -110,11 +110,10 @@ export function PermissionDecisions({
           onAnimationEnd={(event) => {
             if (settled && event.target === event.currentTarget) showReceipt();
           }}
-          className={cn('col-start-1 row-start-1 grid grid-cols-2 gap-2', settled && 'map-overlay-out')}
+          className={cn('col-start-1 row-start-1 flex flex-wrap justify-end gap-2', settled && 'map-overlay-out')}
         >
           <Button
             variant="outline"
-            className="w-full"
             data-testid="talk-permission-reject"
             onClick={firstPress(() => answerWith('reject', () => resolve(rejectOnce?.optionId ?? null)))}
           >
@@ -122,7 +121,6 @@ export function PermissionDecisions({
           </Button>
           <Button
             variant="primary"
-            className="w-full"
             data-testid="talk-permission-allow"
             aria-describedby={taskBound ? `${legendId}-allow` : undefined}
             disabled={allowDisabled}

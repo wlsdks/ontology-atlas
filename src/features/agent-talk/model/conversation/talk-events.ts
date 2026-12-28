@@ -1,5 +1,7 @@
 import type { OrganizationProblem } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
+import type { LineCount } from '@/shared/contract/task-asks';
+
 import type { ToolLocation } from '../tool-calls/tool-locations';
 import type { ToolOutputEvidence } from '../tool-calls/tool-output';
 
@@ -34,6 +36,8 @@ export type TalkEvent =
       outputEvidence?: ToolOutputEvidence;
       /** How long a command ran, once it is over. */
       tookMs?: number;
+      /** The lines a change of a file added and removed, where the program tells them. */
+      changed?: LineCount;
       /** Told again by a loaded conversation: a line of its history, never something to act on. */
       replayed?: true;
     }

@@ -15,7 +15,7 @@ export function SentRequest({ text }: { text: string }) {
         type="button"
         data-testid="talk-request-full"
         onClick={() => setOpen(true)}
-        className={controlClass({ shape: 'link', size: 'md', tone: 'muted', hoverInk: 'secondary', className: 'mt-1 self-end' })}
+        className={controlClass({ shape: 'link', size: 'md', tone: 'default', hoverInk: 'strong', className: 'mt-1 font-normal' })}
       >
         {t('sentRequest')}
       </button>

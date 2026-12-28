@@ -468,7 +468,7 @@ describe('permission card: speaks differently inside my project and somewhere en
     render(card('read', '/Users/dana/my-product/src/orders.ts', [], VAULT));
     expect(screen.getByText(koMessages.agentTalk.permission.insideProjectTitle)).toBeInTheDocument();
     // Saying it is fine inside the warning colour would teach nobody to trust that colour.
-    expect(screen.getByTestId('talk-permission-card').className).not.toContain('amber');
+    expect(screen.queryByTestId('talk-permission-outside')).toBeNull();
   });
 
   it('a write inside the open folder itself says so — not "code in your project" (live turn, 2026-09-06)', () => {
@@ -476,7 +476,7 @@ describe('permission card: speaks differently inside my project and somewhere en
     expect(screen.getByText(koMessages.agentTalk.permission.insideFolderTitle)).toBeInTheDocument();
     expect(screen.queryByText(koMessages.agentTalk.permission.insideProjectTitle)).toBeNull();
 
-    expect(screen.getByTestId('talk-permission-card').className).not.toContain('amber');
+    expect(screen.queryByTestId('talk-permission-outside')).toBeNull();
   });
 
   /** The card of a request as the agent sends it. */
@@ -508,7 +508,7 @@ describe('permission card: speaks differently inside my project and somewhere en
     expect(screen.getByText(koMessages.agentTalk.permission.statedInsideFolderTitle)).toBeInTheDocument();
     expect(screen.queryByText(koMessages.agentTalk.permission.insideFolderTitle)).toBeNull();
     expect(screen.getByTestId('talk-permission-stated-title')).toHaveTextContent('Edit files');
-    expect(screen.getAllByTestId('talk-permission-path').map((node) => node.textContent)).toEqual([`${VAULT}/wiki/a.md`, `${VAULT}/wiki/b.md`]);
+    expect(screen.getAllByTestId('talk-permission-path').map((node) => node.textContent)).toEqual(['wiki/a.md', 'wiki/b.md']);
   });
 
   it('keeps the warning when one stated file is outside the folder and the project', () => {
@@ -522,20 +522,20 @@ describe('permission card: speaks differently inside my project and somewhere en
     expect(screen.getByText(/^허용하면 이 폴더 밖의 파일이 바뀔 수도 있어요/)).toBeInTheDocument();
     expect(screen.queryByText(KO.title)).toBeNull();
     expect(screen.getByText('Edit files')).toBeInTheDocument();
-    expect(screen.getByTestId('talk-permission-card').className).toContain('amber');
+    expect(screen.getByTestId('talk-permission-outside')).toBeInTheDocument();
   });
 
   it('somewhere truly different keeps the old warning, the side that needs attention', () => {
     render(card('read', '/Users/dana/.ssh/id_rsa', [], VAULT));
     expect(screen.getByText(koMessages.agentTalk.permission.title)).toBeInTheDocument();
-    expect(screen.getByTestId('talk-permission-card').className).toContain('amber');
+    expect(screen.getByTestId('talk-permission-outside')).toBeInTheDocument();
   });
 
   it('a command with no path says it runs a command, not that it reaches outside the folder', () => {
     render(card('execute', null, [], VAULT));
     expect(screen.getByText(KO.commandTitle)).toBeInTheDocument();
     expect(screen.queryByText(KO.title)).toBeNull();
-    expect(screen.getByTestId('talk-permission-card').className).toContain('amber');
+    expect(screen.getByTestId('talk-permission-outside')).toBeInTheDocument();
   });
 
   it.each([
@@ -597,7 +597,7 @@ describe('permission card: speaks differently inside my project and somewhere en
     render(asked({ toolCall: { kind: 'other', title: 'Skill', rawInput: { skill: 'tidy' } } }));
     expect(screen.getByText(KO.toolTitle)).toBeInTheDocument();
     expect(screen.queryByText(KO.title)).toBeNull();
-    expect(screen.getByTestId('talk-permission-card').className).toContain('amber');
+    expect(screen.getByTestId('talk-permission-outside')).toBeInTheDocument();
   });
 
   it('a command that names a path outside the folder keeps the old warning', () => {
@@ -800,11 +800,9 @@ describe('a one-field patch: the decision first, the evidence after', () => {
     const defer = screen.getByTestId('task-review-defer');
     for (const main of [reject, allow]) {
       expect(main.className).toContain('h-10');
-      expect(main.className).toContain('w-full');
     }
     for (const rare of [correct, defer]) {
       expect(rare.className).toContain('h-8');
-      expect(rare.className).not.toContain('w-full');
     }
     for (const button of [reject, allow, correct, defer]) {
       expect(button.className, 'a borderless text-only answer does not read as a button').not.toContain('bg-transparent');

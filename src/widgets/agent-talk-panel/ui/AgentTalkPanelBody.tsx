@@ -58,6 +58,7 @@ import { CHAT_COMPOSER_CARD_CLASS } from '@/shared/ui/agent-dock/chat-composer-c
 import { focusMessageField } from '@/shared/ui/agent-dock/focus-message-field';
 import { WordsAside } from '@/shared/ui/agent-dock/words-aside';
 import { AgentConnectionIdentity } from '@/shared/ui/agent-dock/agent-connection-identity';
+import { StepReader } from './chat-panel/talk/step-reader';
 import { TranscriptRows } from './chat-panel/transcript-pane/TranscriptRows';
 import { turnTailOf } from './chat-panel/turn/turn-tail';
 import { TurnTail } from './transcript/TurnTail';
@@ -91,7 +92,7 @@ import { StartFailedLine } from './chat-panel/folder-talk/StartFailedLine';
 import { useKeptTalk } from './chat-panel/folder-talk/use-kept-talk';
 import { useSeenStarting } from './chat-panel/folder-talk/use-seen-starting';
 import { cn } from '@/shared/lib/cn';
-import { TalkSentence } from '@/shared/ui/agent-dock/talk-head';
+import { HeadWords, TalkSentence } from '@/shared/ui/agent-dock/talk-head';
 import { FirstWords } from '@/shared/ui/agent-dock/first-words';
 import { usePresentation } from './chat-panel/use-presentation';
 import { useRelationPreview } from './chat-panel/permission/use-relation-preview';
@@ -212,6 +213,7 @@ export function AgentTalkPanelBody({
   onTurnToolActivityChange,
   onSessionTold,
   headSlot,
+  headWordsSlot,
   folderTalk = null,
   onTerminalToolObservation,
   onMapIntent,
@@ -310,6 +312,7 @@ export function AgentTalkPanelBody({
     stopTurn: stopSessionTurn,
     stop,
     leftRunning,
+    readStep,
     commandRuns,
     commands,
     switchSession,
@@ -985,6 +988,7 @@ export function AgentTalkPanelBody({
     isWatched: !canSend || watchedTurnId === lastUserEventId,
     took: turnTookLabel,
   });
+  const stands = busy ? (pending === null && !awaitingAnswer ? 'works' : isQuestion ? 'asks' : 'waits') : tail.kind === 'took' ? 'came' : tail.kind === 'stopped' ? 'stopped' : null;
   const tailMounted = tail.kind === 'unanswered' || (lastUserEventId !== null && watchedTurnId === lastUserEventId) || thoughts.lastTurn.length > 0;
   const awaitingToolId = status === 'thinking' ? pending?.request.toolCallId ?? null : null;
   const isStageClear = !connecting && !connectStopped && !folderBusy;
@@ -1080,6 +1084,13 @@ export function AgentTalkPanelBody({
       aria-label={t('ariaLabel', { runtime: runtimeLabel })}
     >
       {headSlot && footSays === null ? createPortal(chatActions(), headSlot) : null}
+      {stands === null || !headWordsSlot ? null : (
+        <HeadWords
+          slot={headWordsSlot}
+          words={t(`stands.${stands}`)}
+          time={busy ? turnElapsedLabel : tail.kind === 'took' ? t('stands.took', { elapsed: tail.elapsed }) : null}
+        />
+      )}
       {isUnderHead ? history : null}
       <Surface open={openingScopeMismatch} role="status" className="text-caption text-[color:var(--color-text-secondary)]">
         {t('openingScopeChanged')}
@@ -1092,7 +1103,8 @@ export function AgentTalkPanelBody({
         note={handNote ?? t('connection.note', { program: runtimeLabel })}
       />}
 
-      <div className="relative flex min-h-0 flex-1 flex-col">
+      {/* What is asked stands right under the work it came from. */}
+      <div className={cn('relative flex min-h-0 flex-col', pending !== null && shownTerminal === null ? 'shrink' : 'flex-1')}>
       <ChatTranscriptPane
         listTestId="talk-transcript"
         jumpTestId="talk-jump-latest"
@@ -1158,6 +1170,7 @@ export function AgentTalkPanelBody({
             onEscape={() => inputRef.current?.focus()}
           />
         ) : null}
+        <StepReader value={talk.terminal === null ? null : readStep}>
         <TranscriptRows
           items={transcriptItems}
           busy={busy}
@@ -1188,7 +1201,8 @@ export function AgentTalkPanelBody({
             );
           }}
         />
-        {tailMounted ? (
+        </StepReader>
+        {tailMounted && pending === null ? (
           <TurnTail state={tail.kind} live={tail.kind === 'live' ? tail.heading ?? t('work.thinking') : null}>
             {tail.kind === 'stopped' ? (
               <p data-testid="talk-turn-stopped" role="status" className={cn(TRANSCRIPT_STOP_CLASS, 'mr-1.5 min-w-0')}>
@@ -1198,7 +1212,7 @@ export function AgentTalkPanelBody({
             {tail.kind === 'unanswered' ? (
               <p data-testid="talk-turn-unanswered" className="mr-1.5 min-w-0 break-keep text-label leading-label text-[color:var(--color-text-tertiary)]">{t('unanswered')}</p>
             ) : null}
-            {tail.kind === 'took' ? (
+            {tail.kind === 'took' && !isUnderHead ? (
               <span data-testid="talk-turn-took" className="mr-1.5 shrink-0 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">
                 {t('work.took', { elapsed: tail.elapsed })}
               </span>
@@ -1298,7 +1312,7 @@ export function AgentTalkPanelBody({
 
       {meaningTransitions.terminalSaveFailed ? <p role="status" className="px-3 text-caption text-[color:var(--color-text-secondary)]">{t('permission.taskReview.terminalSaveFailed')}</p> : null}
 
-      <div className="flex max-h-2/5 shrink-0 flex-col empty:hidden">
+      <div className="mt-auto flex max-h-2/5 shrink-0 flex-col empty:-mb-3">
         <ChangedThisConversation rootPath={vaultRoot} conversationId={sessionId} turnRunning={busy} />
       </div>
 
@@ -1383,7 +1397,7 @@ export function AgentTalkPanelBody({
           busy={busy}
           connecting={isStarting && !folderBusy?.work}
           // The strip says what runs and for how long; a second clock would run beside it.
-          footerStatus={folderBusy?.work || macHand.work ? null : footerStatus}
+          footerStatus={folderBusy?.work || macHand.work || (isUnderHead && busy) ? null : footerStatus}
           displayStatus={displayStatus}
           turnElapsedLabel={turnElapsedLabel}
           folderHeld={folderBusy !== null}

@@ -76,7 +76,7 @@
     "toolTitle": "它想使用一个工具",
     "toolBody": "在你允许之前不会发生任何事。工具可能触及此文件夹之外的内容，请在下方阅读传给它的内容。",
     "commandTitle": "它想运行一条命令",
-    "commandBody": "在你允许之前不会运行。命令可能触及此文件夹之外的内容，请在下方阅读它。",
+    "commandBody": "它可能触及此文件夹之外的内容。在你允许之前不会运行。",
     "commandGoesOn": "命令在下方还有内容。请滚动到底，读完全部内容。",
     "changeGoesOn": "修改内容在下方继续。请滚动到底部读完。",
     "requestGoesOn": "请求内容在下方继续。请滚动到底部读完。",
@@ -716,5 +716,16 @@
     "foot": "按 Enter 或 Tab 写入名称，按 Esc 关闭列表。",
     "footInFolder": "按 Enter 或 Tab 写入所选名称。只要这个文件夹就按空格。"
   },
-  "awaitedBy": "发给 {agent} 的请求正在等待这次回答"
+  "awaitedBy": "发给 {agent} 的请求正在等待这次回答",
+  "stepLinesLeft": "还有 {count, number} 行。",
+  "stepNotKept": "此步骤的内容已不再保留。",
+  "stepSaidNothing": "没有输出。",
+  "stands": {
+    "works": "正在工作",
+    "waits": "等待你的确认",
+    "asks": "等待你的回答",
+    "came": "已回答",
+    "stopped": "已停止",
+    "took": "用时 {elapsed}"
+  }
 }

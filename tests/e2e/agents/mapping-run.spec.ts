@@ -31,7 +31,7 @@ const row = (page: Page) => page.getByTestId('mapping-run-row');
 const RUN_NAME = en.workCard.mapping.startTitle;
 
 /** The requests the open conversation shows: one line each; the instruction the agent receives only once asked for. */
-const requestLines = (page: Page) => page.getByTestId('agent-talk-panel').locator('[data-talk-entry="user"]');
+const requestLines = (page: Page) => page.getByTestId('agent-talk-panel').locator('[data-talk-entry="user"] p:first-child');
 async function expectOneRequestLine(page: Page, part: number) {
   await expect(requestLines(page)).toHaveText([`${RUN_NAME} · request ${part}`]);
   await expect(page.getByTestId('agent-talk-panel')).not.toContainText('Map the next part now');

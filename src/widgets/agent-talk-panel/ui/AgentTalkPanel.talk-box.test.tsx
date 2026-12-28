@@ -186,7 +186,7 @@ describe('a request a screen hands over', () => {
     const { claude } = await openPanel({ openingRequest: { text: 'Build a first map of /repo.\n\nRead the code and docs first.', shown: 'Map the code in repo', nonce: 12 } });
     await waitFor(() => expect(claude.asked).toHaveLength(1));
     expect(claude.asked[0]).toContain('Read the code and docs first.');
-    expect(await screen.findByText('Map the code in repo', { selector: '[data-talk-entry="user"]' })).toHaveAttribute('data-user-request', 'app-written');
+    expect((await screen.findByText('Map the code in repo', { selector: '[data-talk-entry="user"] p' })).closest('[data-talk-entry]')).toHaveAttribute('data-user-request', 'app-written');
     expect(userRows().join()).not.toContain('Read the code and docs first');
   });
 
@@ -381,7 +381,7 @@ describe('the last line of the thread', () => {
     await say(claude, 'Second question');
     await inTalk(() => talk.ask('a', { kind: 'write', file: '/somewhere/else.md', text: 'x', others: [] }));
     await screen.findByTestId('talk-permission-card');
-    expect(tail()).toHaveAttribute('data-tail', 'blank');
+    expect(screen.queryByTestId('talk-turn-tail'), 'the card stands right under the work').toBeNull();
     fireEvent.click(screen.getByTestId('talk-permission-reject'));
     await waitFor(() => expect(tail()).toHaveAttribute('data-tail', 'live'));
     fireEvent.click(screen.getByTestId('talk-stop'));

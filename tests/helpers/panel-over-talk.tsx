@@ -80,7 +80,7 @@ export const panel = () => screen.getByTestId('agent-talk-panel');
 export const box = () => screen.getByRole('textbox', { name: 'composerLabel' }) as HTMLTextAreaElement;
 export const stands = (status: string) => waitFor(() => expect(panel()).toHaveAttribute('data-talk-status', status));
 export const transcript = () => screen.getByTestId('talk-transcript').textContent;
-export const userRows = () => [...document.querySelectorAll('[data-talk-entry="user"]')].map((row) => row.textContent);
+export const userRows = () => [...document.querySelectorAll('[data-talk-entry="user"]')].map((row) => (row.querySelector('p') ?? row).textContent);
 
 export function write(text: string) {
   fireEvent.change(box(), { target: { value: text } });

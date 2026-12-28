@@ -130,7 +130,7 @@ it('leaves the step into the folder of the task out of a line, and nothing out o
   const [own, other] = screen.getAllByTestId('talk-steps');
   fireEvent.click(own!);
   expect((await screen.findByTestId('talk-given')).textContent).toBe(command);
-  expect([own!.textContent, own!.title]).toEqual(['pnpm test', `Ran 1 command: ${command}`]);
+  expect([own!.textContent, own!.title]).toEqual(['Ranpnpm test', `Ran 1 command: ${command}`]);
   const step = screen.getByTestId('talk-step').querySelector('[title]')!;
   expect([step.textContent, step.getAttribute('title')]).toEqual(['pnpm test', command]);
   expect(other!.textContent).toContain('cd /w/other && ls');

@@ -10,7 +10,7 @@ import { SENT_LOG_RELATIVE_PATH } from '@/shared/lib/llm-connection/sent-log';
 import { WorkingText } from '@/shared/ui/agent-dock/working-text';
 import { cn } from '@/shared/lib/cn';
 import { Chip, controlClass, OntologyMapKindGlyph } from '@/shared/ui';
-import { CHAT_TURN_START_CLASS, ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
+import { CHAT_TURN_START_CLASS, ChatRequest, isShortRequest } from '@/shared/ui/agent-dock/chat-message';
 import {
   CHAT_ERROR_ACTIONS_CLASS,
   CHAT_ERROR_RAW_CLASS,
@@ -202,7 +202,7 @@ function TranscriptEvent({
       const { focusedSlug, focusedTitle } = event.screenContext;
       return (
         <div data-testid="agent-user-turn" className="flex flex-col items-end gap-1">
-          <ChatUserBubble>{event.text}</ChatUserBubble>
+          <ChatRequest isTitle={isShortRequest(event.text)}>{event.text}</ChatRequest>
           {/* What the agent saw, shown only where it differs from the header's subject. */}
           {echoesSubject ? (
             <p data-testid="agent-screen-context-echo" className="text-label leading-label text-[color:var(--color-text-quaternary)]">

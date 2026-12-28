@@ -21,7 +21,7 @@ test('a page is one row that opens it, and finished reads are one line', async (
   await turn.file('w-architecture', 'Write', 'wiki/architecture.md');
   await turn.file('w-refunds', 'Edit', 'wiki/refunds.md', 'in_progress');
   const fold = page.getByTestId('talk-reads-fold');
-  await expect(fold).toHaveText(/Read 4 sources · sources\/minutes\.md and 3 more\s*done/);
+  await expect(fold).toHaveText(/Read 4 sources\s*sources\/minutes\.md and 3 more\s*done/);
   // The failed read explains the answer, so it stays a row; the running page is named and no press yet.
   await expect(page.locator('[data-file-step="read-source"]')).toHaveCount(1);
   await expect(page.locator('[data-file-step="change-page"][data-tool-status="in_progress"]')).toContainText('wiki/refunds.md');
@@ -117,7 +117,7 @@ test.describe('reads folding under a reader', () => {
     await page.getByTestId('talk-transcript').hover();
     await page.mouse.wheel(0, -60);
     await waitFrames(page, 20);
-    const travel = await travelOf(page, 'Read a source · sources/lost-20.md', () => turn.file('w', 'Write', 'wiki/a.md', 'in_progress'));
+    const travel = await travelOf(page, 'Read a sourcesources/lost-20.md', () => turn.file('w', 'Write', 'wiki/a.md', 'in_progress'));
     await expect(page.locator('[data-reads-folded="true"]')).toHaveCount(1);
     expect(travel).toBeLessThanOrEqual(1);
   });

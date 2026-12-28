@@ -11,7 +11,7 @@ import { cn } from '@/shared/lib/cn';
 import { isExternalHttpUrl } from '@/shared/lib/desktop-shell/tauri-external-link';
 import { useClockTime } from '@/shared/lib/locale-text/use-clock-time';
 import { Button } from '@/shared/ui';
-import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
+import { CHAT_ANSWER_CLASS, ChatRequest, isShortRequest } from '@/shared/ui/agent-dock/chat-message';
 import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
 import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 import { chatMarkdownFrames } from '@/shared/ui/chat-markdown/chat-markdown-frames';
@@ -39,7 +39,7 @@ export function useTalkMarkdown(): Components {
 }
 
 /** A message to the agent, wherever it was written; a long one shows its first lines and opens. */
-const Said = memo(function Said({ text, added }: { text: string; added: string | null }) {
+const Said = memo(function Said({ text, added, isJoined }: { text: string; added: string | null; isJoined: boolean }) {
   const t = useTranslations('workStatus.conversation');
   const [isWhole, setIsWhole] = useState(false);
   const [isCut, setIsCut] = useState(false);
@@ -52,14 +52,11 @@ const Said = memo(function Said({ text, added }: { text: string; added: string |
     return () => observer.disconnect();
   }, [isWhole, text]);
   return (
-    <>
-    <MessagePictures text={text} className="max-w-[85%] justify-end self-end" />
-    <ChatUserBubble data-testid="talk-person">
+    <ChatRequest data-testid="talk-person" isTitle={isShortRequest(withoutPictureLines(text))} isJoined={isJoined} pictures={<MessagePictures text={text} />}>
       <span ref={words} className={cn('block wrap-anywhere', !isWhole && 'line-clamp-12')}>{spelledOutInProse(withoutPictureLines(text))}</span>
       {isCut && !isWhole ? <Button size="xs" variant="outline" data-testid="talk-all-words" className="mt-2" onClick={() => setIsWhole(true)}>{t('allWords')}</Button> : null}
       {added === null ? null : <Added text={added} />}
-    </ChatUserBubble>
-    </>
+    </ChatRequest>
   );
 });
 
@@ -80,14 +77,16 @@ function Added({ text }: { text: string }) {
 
 function Picks({ picks }: { picks: Extract<TalkRow, { kind: 'picks' }>['picks'] }) {
   return (
-    <ChatUserBubble data-testid="talk-picks" className="grid gap-2">
+    <ChatRequest data-testid="talk-picks" isTitle={false}>
+      <span className="grid gap-2">
       {picks.map(({ question, answer }) => (
         <span key={question} className="block">
           <span className="block text-body leading-body text-[color:var(--color-text-secondary)]">{spelledOut(question)}</span>
           <span className="block">{spelledOut(answer)}</span>
         </span>
       ))}
-    </ChatUserBubble>
+      </span>
+    </ChatRequest>
   );
 }
 
@@ -151,11 +150,11 @@ function Gap({ from, to }: { from: string | null; to: string | null }) {
 export const TalkGroupRows = memo(function TalkGroupRows({ of, group, isQueued, markdown, onPress }: { of: TalkOf; group: TalkGroup; /** Its message waits for the agent. */ isQueued: boolean; markdown: Components; onPress: () => void }) {
   return (
     <div data-talk-group={group.id} className="flex flex-col gap-3">
-      {group.rows.map((row) => {
+      {group.rows.map((row, at) => {
         switch (row.kind) {
-          case 'person': return <Fragment key={row.id}><Said text={row.text} added={row.added} />{isQueued && row.id === group.id ? <QueuedMark /> : null}</Fragment>;
-          case 'words': return <div key={row.id} data-testid="talk-words" className={cn(CHAT_MARKDOWN, 'text-pretty')}><ChatMarkdown text={spelledOutInProse(row.text)} components={markdown} /></div>;
-          case 'steps': return <StepRows key={row.id} of={of} kinds={row.kinds} onPress={onPress} />;
+          case 'person': return <Fragment key={row.id}><Said text={row.text} added={row.added} isJoined={!isQueued && group.rows[at + 1]?.kind === 'steps'} />{isQueued && row.id === group.id ? <QueuedMark /> : null}</Fragment>;
+          case 'words': return <div key={row.id} data-testid="talk-words" className={cn(CHAT_MARKDOWN, CHAT_ANSWER_CLASS, 'text-pretty')}><ChatMarkdown text={spelledOutInProse(row.text)} components={markdown} /></div>;
+          case 'steps': return <StepRows key={row.id} isJoined={group.rows[at - 1]?.kind === 'person'} of={of} kinds={row.kinds} onPress={onPress} />;
           case 'picks': return <Picks key={row.id} picks={row.picks} />;
           case 'plan': return <PlanRecord key={row.id} became={row.became} about={row.about} plan={row.plan} isBackInTerminal={row.isBackInTerminal} onPress={onPress} />;
           case 'record': return <Record key={row.id} {...row} />;
