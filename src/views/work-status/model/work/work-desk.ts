@@ -50,6 +50,10 @@ export interface StartBox {
   startsFrom: ChosenStart | null;
   /** Where this task's folder alone goes, and that folder where it was picked; `null` takes what the project keeps. */
   place: { to: ChosenPlace; folder: string | null } | null;
+  /** The full name of the branch that is there to go on with; `null` makes a new one. */
+  goesOnWith: string | null;
+  /** No agent: the text names the branch and is given to nobody. */
+  opensTerminalOnly: boolean;
   areOptionsOpen: boolean;
   /** What Start would do with `text` and `branch`; the last answer while a newer one is asked for. */
   preview: StartPreview | null;
@@ -152,9 +156,12 @@ export const programStateOf = ({ isRunning }: TaskTerminal): ProgramState => (is
 export const agentTerminalOf = ({ terminals }: StartedTask): TaskTerminal | null =>
   terminals.findLast(runsAgent) ?? terminals.findLast(({ kind }) => kind === 'claude') ?? null;
 
+/** What an answer about the box was asked for: once one of them is another, it says nothing of the box. */
+const ASKED_PARTS = ['id', 'text', 'branch', 'startsFrom', 'place', 'project', 'goesOnWith', 'opensTerminalOnly'] as const;
+
 /** The box of a new task, or of a failed one with the sentence it was started with. */
 export function boxOf(boxes: DeskState['boxes'], key: string, task?: StartedTask): StartBox {
-  return boxes[key] ?? { id: key, text: task?.unsent ?? '', project: null, branch: null, startsFrom: null, place: null, areOptionsOpen: false, preview: null, branchElsewhere: null, isStarting: false, refusal: null };
+  return boxes[key] ?? { id: key, text: task?.unsent ?? '', project: null, branch: null, startsFrom: null, place: null, goesOnWith: null, opensTerminalOnly: false, areOptionsOpen: false, preview: null, branchElsewhere: null, isStarting: false, refusal: null };
 }
 
 /** Whether something of the task would end with it, so that End has something to do: also the question whose account opens. */
@@ -390,14 +397,23 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   }
 
   /** What was refused goes back to the box over the words written since; a row that holds its sentence keeps it. */
-  function takeBack({ id, text, project }: StartBox, refusal: Refusal | null) {
+  function takeBack({ id, text, project, goesOnWith, opensTerminalOnly }: StartBox, refusal: Refusal | null) {
     emptyBox(id);
     if (taskOf(id)) return;
     const written = boxOf(state.boxes, NEW_TASK).text;
-    editBox(NEW_TASK, { id, project, text: written.trim() === '' ? text : `${text}\n\n${written}`, refusal });
+    editBox(NEW_TASK, { id, project, goesOnWith, opensTerminalOnly, text: written.trim() === '' ? text : `${text}\n\n${written}`, refusal });
   }
 
-  const requestOf = ({ text, branch, startsFrom, place }: StartBox, repositoryPath: string): StartRequest => ({ repositoryPath, message: text, branch, asksReport: asksReport(), startsFrom: startsFrom ?? undefined, place: place?.to });
+  const requestOf = ({ text, branch, startsFrom, place, goesOnWith, opensTerminalOnly }: StartBox, repositoryPath: string): StartRequest => ({
+    repositoryPath,
+    message: text,
+    branch: goesOnWith === null ? branch : null,
+    asksReport: asksReport() && !opensTerminalOnly,
+    startsFrom: startsFrom ?? undefined,
+    place: place?.to,
+    goesOnWith: goesOnWith ?? undefined,
+    opensTerminalOnly: opensTerminalOnly || undefined,
+  });
 
   /** The repository each box was last asked about: an answer about another one is not for what the box says now. */
   const askedAbout = new Map<string, string>();
@@ -409,7 +425,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     const preview = await link.preview(request);
     const elsewhere = preview.is === 'refused' && preview.why.is === 'placeUnusable' ? await link.preview({ ...request, place: { kind: 'beside' } }) : null;
     const box = boxOf(state.boxes, key, taskOf(key));
-    if (askedAbout.get(key) === repositoryPath && box.id === asked.id && box.text === asked.text && box.branch === asked.branch && box.startsFrom === asked.startsFrom && box.place === asked.place && box.project === asked.project) editBox(key, { preview, branchElsewhere: elsewhere?.is === 'would' ? elsewhere.branch : null });
+    if (askedAbout.get(key) === repositoryPath && box.id === asked.id && ASKED_PARTS.every((part) => box[part] === asked[part])) editBox(key, { preview, branchElsewhere: elsewhere?.is === 'would' ? elsewhere.branch : null });
     return preview;
   }
 
@@ -443,7 +459,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       if (preview.problem) return stay(null);
       const request = requestOf(box, repositoryPath);
       // Only a sentence that stands in the box is sent.
-      const answering = link.start(box.id, { ...request, branch: preview.branch, asksReport: request.asksReport && preview.reportRequest !== null }, SIZE_BEFORE_SHOWN);
+      const answering = link.start(box.id, { ...request, branch: box.goesOnWith === null ? preview.branch : null, asksReport: request.asksReport && preview.reportRequest !== null }, SIZE_BEFORE_SHOWN);
       let isAnswered = false;
       const settle = () => void (isAnswered = true);
       answering.then(settle, settle);
@@ -581,8 +597,9 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     /** How the list last stood, for coming back before Monitor has read who waits. */
     lastLook: () => lastLook,
     keepLook(look: ListLook) {
-      // A name was typed for the branch of one project, where another may need or have a different one.
-      if (lastLook && lastLook.root !== look.root && boxOf(state.boxes, NEW_TASK).branch !== null) editBox(NEW_TASK, { branch: null });
+      const { branch, goesOnWith } = boxOf(state.boxes, NEW_TASK);
+      // A branch was named or chosen for one project, where another may need or have a different one.
+      if (lastLook && lastLook.root !== look.root && [branch, goesOnWith].some((name) => name !== null)) editBox(NEW_TASK, { branch: null, goesOnWith: null });
       lastLook = look;
     },
   };

@@ -125,7 +125,7 @@ async function fakeNewTasks(page: Page, world: NewTaskWorld): Promise<void> {
     const isBaseGone = !start && own.startingPoint !== undefined && isGone('starting-point');
     const name = start ? (start.kind === 'automatic' ? 'origin/main' : nameOf(start.reference)) : isBaseGone ? 'origin/main' : (own.startingPoint ?? 'origin/main');
     return {
-      is: 'would', branch, folder: `${folder}/${branch.replaceAll('/', '-')}`, leftOut: 'ignoredFiles', settingsFile: file, unreadable,
+      is: 'would', branch, folder: `${folder}/${branch.replaceAll('/', '-')}`, makes: 'branchAndWorktree', uncommitted: null, leftOut: 'ignoredFiles', settingsFile: file, unreadable,
       baseGone: isBaseGone ? { branch: own.startingPoint, base: 'origin/main' } : null,
       problem: /\s|\.\.|~/.test(branch) ? { is: 'nameInvalid' } : null,
       reportRequest: words === '' ? null : 'When the work is over, end your last message with these four headings.',

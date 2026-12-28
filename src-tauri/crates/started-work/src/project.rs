@@ -38,6 +38,8 @@ pub(crate) struct Project {
     /// Tags, and the branches of remotes with the remote's name before them. A branch of the same
     /// name can be made, and Git then calls it ambiguous.
     namesakes: Vec<String>,
+    /// The full names of the branches a task can start at or go on with.
+    references: Vec<String>,
     /// The folder of every worktree Git knows, also of one that is gone from the disk.
     folders: Vec<ListedFolder>,
 }
@@ -191,12 +193,54 @@ impl Project {
             base_gone,
             branches,
             namesakes,
+            references,
             folders,
         })
     }
 
     pub(crate) fn folder_of(&self, branch: &str) -> PathBuf {
         self.place.join(folder_name(branch))
+    }
+
+    pub(crate) fn has_reference(&self, reference: &str) -> bool {
+        self.references.iter().any(|one| one == reference)
+    }
+
+    pub(crate) fn worktree_of(&self, branch: &str) -> Option<&ListedFolder> {
+        let mut folders = self.folders.iter();
+        folders.find(|one| one.branch.as_deref() == Some(branch))
+    }
+
+    /// The checkout the person asked in, or the main one, which Git lists first.
+    pub(crate) fn is_own_checkout(&self, folder: &Path) -> bool {
+        let main = self.folders.first().filter(|main| !main.is_bare);
+        is_same_folder(folder, &self.top)
+            || main.is_some_and(|main| is_same_folder(folder, &main.path))
+    }
+
+    /// The folder of `branch`, or the first of `name-2`, `name-3` where nothing stands or is about to.
+    pub(crate) fn free_folder(
+        &self,
+        branch: &str,
+        reserved: &Reserved,
+        of_tasks: &[&Path],
+    ) -> PathBuf {
+        let mut number = 1;
+        loop {
+            let folder = self.folder_of(&numbered(branch, number));
+            let is_of_a_task = of_tasks.iter().any(|one| is_same_name(one, &folder));
+            if !is_of_a_task && !self.is_folder_taken(&folder, reserved) {
+                return folder;
+            }
+            number += 1;
+        }
+    }
+
+    fn is_folder_taken(&self, folder: &Path, reserved: &Reserved) -> bool {
+        let mut listed = self.folders.iter();
+        reserved.folders.iter().any(|one| is_same_name(one, folder))
+            || listed.any(|listed| is_same_name(&listed.path, folder))
+            || is_something_at(folder)
     }
 
     /// Whether new folders can still be made in a place the person picked.
@@ -207,16 +251,11 @@ impl Project {
     /// Whether a branch or a folder has this name, or one that Git or the disk takes for it.
     pub(crate) fn is_taken(&self, branch: &str, reserved: &Reserved) -> bool {
         let folder = self.folder_of(branch);
-        let same_folder = |other: &Path| {
-            folded_name(&other.to_string_lossy()) == folded_name(&folder.to_string_lossy())
-        };
         let same_name = |other: &String| folded_name(other) == folded_name(branch);
         self.branches.iter().any(|one| collide(one, branch))
             || self.namesakes.iter().any(same_name)
             || reserved.branches.iter().any(|one| collide(one, branch))
-            || reserved.folders.iter().any(|one| same_folder(one))
-            || self.folders.iter().any(|listed| same_folder(&listed.path))
-            || is_something_at(&folder)
+            || self.is_folder_taken(&folder, reserved)
     }
 
     /// `name` behind `prefix`, or the first of `name-2`, `name-3` there that is free. Below another
@@ -240,6 +279,11 @@ impl Project {
             number += 1;
         }
     }
+}
+
+/// Whether a disk that looks past letter case takes the two for one.
+fn is_same_name(one: &Path, other: &Path) -> bool {
+    folded_name(&one.to_string_lossy()) == folded_name(&other.to_string_lossy())
 }
 
 /// Atlas's own place for the worktrees of the project of `main`.
@@ -398,7 +442,7 @@ pub(crate) fn starting_point(
 }
 
 /// `None` where no commit is at `reference`.
-fn point_at(git: &Git, shared: &Path, reference: &str) -> Option<StartingPoint> {
+pub(crate) fn point_at(git: &Git, shared: &Path, reference: &str) -> Option<StartingPoint> {
     let said = git.line(&[
         "log",
         "-1",

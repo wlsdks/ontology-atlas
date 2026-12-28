@@ -43,6 +43,12 @@ export type StartedWorkRefusal =
   | { is: 'nameTaken'; free: string }
   /** Git takes no branch of this name. */
   | { is: 'nameInvalid' }
+  /** The branch to go on with is not in the repository. */
+  | { is: 'branchGone' }
+  /** It is checked out in `folder`, the project's main checkout or the open folder itself. */
+  | { is: 'branchOpenHere'; folder: string }
+  /** `task` on the list works in the worktree of this branch. */
+  | { is: 'branchHasTask'; task: string }
   | { is: 'tooLong'; most: number; count: number }
   /** Another box is starting the same words in the same repository. */
   | { is: 'alreadyStarting' }
@@ -76,6 +82,12 @@ export type StartedWorkRefusal =
   | { is: 'ended' }
   | { is: 'quitting' };
 
+/**
+ * What Start makes first. `followingBranchAndWorktree`: a branch here that follows the one of the remote.
+ * `nothing`: the branch has a worktree no task works in, and the task goes on there.
+ */
+export type Makes = 'branchAndWorktree' | 'followingBranchAndWorktree' | 'worktree' | 'nothing';
+
 /** `problem` is why Start would refuse this text or this name; the rest is shown all the same. */
 export type StartPreview =
   | {
@@ -83,7 +95,11 @@ export type StartPreview =
       /** The branch Start makes when it is given back as `branch`; what the person typed where that has a problem. */
       branch: string;
       folder: string;
+      /** Where a new branch begins, or the newest commit of one that is there. */
       from: StartingPoint;
+      makes: Makes;
+      /** Changed or new files in the worktree the task would go on in. Null where one is made, or Git took too long. */
+      uncommitted: number | null;
       /** The chosen starting point is not in the repository, so the task starts from `from`. */
       baseGone: BaseGone | null;
       /** While it is not `read`, nothing that was kept for new tasks counts. */
@@ -224,6 +240,8 @@ export interface StartedTask {
    * folder opens it. Without `hasBegun` it may be empty; that is known only of this run of Atlas.
    */
   otherConversation: { session: string; hasBegun: boolean } | null;
+  /** The person asked for a terminal alone, and no agent was opened since. */
+  isWithoutAgent: boolean;
   /** Whether Continue would start an agent now. */
   canContinue: boolean;
   /** Whether Continue would send the first message: only while it is known that it never was. */
@@ -289,6 +307,10 @@ export interface StartRequest {
   /** What the person picked for this task alone. Left out, what the project keeps counts. */
   startsFrom?: ChosenStart;
   place?: ChosenPlace;
+  /** The full name of a branch that is there, `refs/heads/fix` or `refs/remotes/origin/fix`, to go on with; `branch` then says nothing. */
+  goesOnWith?: string;
+  /** The person's shell opens and no agent: `message` names the branch and is given to nobody. */
+  opensTerminalOnly?: boolean;
 }
 
 /** A folder the person picked. `id` stands for it in `ChosenPlace`, for this project and until Atlas is closed. */

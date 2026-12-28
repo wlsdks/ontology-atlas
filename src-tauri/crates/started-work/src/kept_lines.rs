@@ -72,6 +72,9 @@ pub(crate) struct KeptLine {
     /// The first message asked for a report at the end.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) report_asked: bool,
+    /// The person asked for a terminal alone, and no agent was opened since.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) without_agent: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) last_turn: Option<AsKept<KeptTurn>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -97,6 +100,7 @@ impl KeptLine {
             started_at: 0,
             has_begun: false,
             report_asked: false,
+            without_agent: false,
             last_turn: None,
             what_came: None,
             later: Map::new(),

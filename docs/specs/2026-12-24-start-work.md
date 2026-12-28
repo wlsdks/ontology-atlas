@@ -299,7 +299,7 @@ on what the work was, to go on after a restart. The lead writes them with the sl
 ## Out of scope
 
 Each needs its own yes: removing a folder or branch on a press; writing a pasted picture to disk; keeping Claude's session
-name or the whole first message; notifications. An existing branch or folder waits. Merging is Finish.
+name or the whole first message; notifications. Merging is Finish.
 
 ## Acceptance criteria
 
@@ -503,3 +503,7 @@ box shows the sentence.
   of other terminals are always in sight, because on the owner's computer they are all there is: no task had been
   started in Atlas and four or more sessions ran beside it. The box for a new task shows what those sessions left not
   committed, and choosing another folder moved there from the title bar.
+- 2026-12-28: the owner asked for a worktree in one easy step, called a worktree and not a new task. A start may now go on with a
+  branch that is there, here or on origin alone, and in the worktree it already has where no task works; and it may open a
+  terminal alone, with no agent. A branch open in the project's own checkout or in the open folder is refused, and one a task has
+  leads to that task. A new branch is still the default, and a pull request, an issue or several at once still wait.

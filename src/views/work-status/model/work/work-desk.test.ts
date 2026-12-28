@@ -72,6 +72,30 @@ describe('the desk', () => {
     expect(opened.get('t2')!.focus).toHaveBeenCalledOnce();
   });
 
+  it('goes on with a branch that is there, whatever name was typed for a new one', async () => {
+    const { desk, link } = deskOver([]);
+    desk.editBox(NEW_TASK, { text: 'go on', branch: 'mine', goesOnWith: 'refs/remotes/origin/login' });
+    await desk.startBox(NEW_TASK, '/shop');
+    const [, request] = vi.mocked(link.start).mock.calls[0]!;
+    expect(request).toMatchObject({ message: 'go on', branch: null, goesOnWith: 'refs/remotes/origin/login', asksReport: true });
+    expect(boxOf(desk.read().boxes, NEW_TASK).goesOnWith).toBeNull();
+  });
+
+  it('asks a terminal alone for no report, and words that come back stay with no agent', async () => {
+    let refuse = (_: Awaited<ReturnType<StartedWorkLink['start']>>) => {};
+    const { desk, link } = deskOver([], { start: vi.fn(() => new Promise((answer) => { refuse = answer; })) });
+    desk.openTask(NEW_TASK);
+    desk.editBox(NEW_TASK, { text: 'look at login', opensTerminalOnly: true });
+    const starting = desk.startBox(NEW_TASK, '/shop');
+    await vi.waitFor(() => expect(link.start).toHaveBeenCalled());
+    expect(vi.mocked(link.start).mock.calls[0]![1]).toMatchObject({ opensTerminalOnly: true, asksReport: false });
+    desk.openTask(NEW_TASK);
+    expect(boxOf(desk.read().boxes, NEW_TASK).opensTerminalOnly).toBe(false);
+    refuse({ is: 'refused', why: { is: 'busy' } });
+    await starting;
+    expect(boxOf(desk.read().boxes, NEW_TASK)).toMatchObject({ text: 'look at login', opensTerminalOnly: true });
+  });
+
   it('does not take the focus for a terminal whose task was left meanwhile', async () => {
     const { desk, opened } = deskOver([startedTask]);
     await desk.refresh();
