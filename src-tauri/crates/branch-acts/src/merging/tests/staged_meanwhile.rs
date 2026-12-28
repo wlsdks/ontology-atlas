@@ -202,6 +202,26 @@ fn what_is_saved_during_a_hook_is_named_and_not_told_as_unchanged() {
     }
 }
 
+/// The other side deletes `built.txt` and ignores it, and a build in the hook makes it again.
+#[test]
+fn a_file_the_merge_took_away_and_a_hook_made_again_stays_and_the_merge_is_left_open() {
+    for is_ignored in [true, false] {
+        for is_by_person in [true, false] {
+            let repo = Planted::new("merge-made-again", &[("built.txt", "old\n")]);
+            repo.git(&["switch", "-q", "-c", FEATURE]);
+            repo.git(&["rm", "-q", "built.txt"]);
+            let rule = if is_ignored { "built.txt\n" } else { "x\n" };
+            repo.commit(&[(".gitignore", rule), ("c.md", "c\n")]);
+            repo.git(&["switch", "-q", "main"]);
+            repo.commit(&[("e.md", "e\n")]);
+            let went = ended_in_a_hook(&repo, "printf 'late\\n' > built.txt", is_by_person);
+            assert_eq!(repo.text("built.txt"), LATE, "{went:?}");
+            let is_stopped = matches!(went, Became::Done(BranchMerged::Stopped { .. }));
+            assert!(is_stopped && is_open(&repo), "{went:?}");
+        }
+    }
+}
+
 /// Another program stages files all the while, also as Atlas compares the index and takes the merge back.
 #[test]
 fn nothing_that_is_staged_all_through_a_merge_is_deleted() {

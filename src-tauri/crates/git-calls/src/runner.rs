@@ -576,6 +576,24 @@ pub fn run_git_write_on_index(
     run_own(cwd, kind, args, terms)
 }
 
+/// A change of `index_file` and of the files in `cwd`, whose Git has `held` open as its input: a lock on
+/// that file lasts until both Atlas and that Git ended.
+pub(crate) fn run_git_write_held(
+    turn: &Turn,
+    cwd: &Path,
+    args: &[&str],
+    index_file: &Path,
+    held: &std::fs::File,
+) -> Result<GitOutput, String> {
+    let kind = LocalRun::Write(turn);
+    let terms = RunTerms {
+        held: Some(held),
+        index_file: Some(index_file),
+        ..kind.terms()
+    };
+    run_own(cwd, kind, args, terms)
+}
+
 /// How a run the person may stop ended.
 #[derive(Debug)]
 pub enum StoppableRun {
@@ -616,6 +634,7 @@ struct RunTerms<'a> {
     purpose: Purpose,
     network: bool,
     stdin: Option<&'a [u8]>,
+    held: Option<&'a std::fs::File>,
     index_file: Option<&'a Path>,
     /// For a question asked again and again.
     indexes: Option<&'a PageIndexes>,
@@ -632,6 +651,7 @@ impl RunTerms<'_> {
             purpose,
             network: false,
             stdin: None,
+            held: None,
             index_file: None,
             indexes: None,
             variables: &[],
@@ -836,6 +856,7 @@ struct GroupRun {
     purpose: Purpose,
     network: bool,
     stdin: Option<Vec<u8>>,
+    held: Option<std::io::Result<std::fs::File>>,
     index_file: Option<PathBuf>,
     indexes: PageIndexes,
     max_output: usize,
@@ -863,6 +884,7 @@ impl GroupRun {
             purpose: terms.purpose,
             network: terms.network,
             stdin: terms.stdin.map(<[u8]>::to_vec),
+            held: terms.held.map(std::fs::File::try_clone),
             index_file: terms.index_file.map(Path::to_path_buf),
             indexes: terms.indexes.cloned().unwrap_or_default(),
             max_output: terms.max_output,
@@ -883,6 +905,7 @@ impl GroupRun {
         invocation.timeout = self.deadline;
         invocation.stop = Some(&given_up);
         invocation.stdin = self.stdin.as_deref();
+        invocation.held = self.held.transpose().map_err(GitRunError::Spawn)?;
         invocation.index_file = self.index_file.as_deref();
         invocation.kept = self.indexes.kept();
         invocation.end_group = Some(&end_group);

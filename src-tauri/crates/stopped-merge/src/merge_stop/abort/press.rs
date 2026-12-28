@@ -18,7 +18,7 @@ use crate::merge_stop::stopped::{Merged, Stopped, edited};
 use crate::merge_stop::way_back::{IndexBefore, SetAside, clear_folders, not_kept};
 use crate::merge_stop::words;
 use crate::repo::unfinished;
-use crate::runner::{GitRun, check_run, run_git_write, run_git_write_on_index};
+use crate::runner::{GitRun, check_run, run_git_write};
 use atlas_contract::coded_error::coded;
 use git_calls::index_lock::IndexLock;
 use git_review::discard::clear;
@@ -148,7 +148,7 @@ impl Press<'_> {
             return Ok(Ended::Changed);
         }
         self.brought = Some(Brought::look(self));
-        let run = run_git_write_on_index(self.turn, self.repo_root, &ABORT, lock.file(), b"", &[]);
+        let run = lock.change(self.turn, self.repo_root, &ABORT);
         // Asked of the repository: Git may end with an error, or not end, over what it does after the
         // abort.
         if unfinished(self.repo_root)? == Some(OperationInProgress::Merge) {

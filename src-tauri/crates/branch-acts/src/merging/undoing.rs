@@ -190,7 +190,7 @@ impl ToUndo {
         require_unfiltered(&top, &["HEAD", &self.before], &[])?;
         let arriving = Arriving::between(&top, "HEAD", &self.before, ArrivesBy::Switch)?;
         require_fetched(&top, &arriving)?;
-        require_clear(&top, &arriving, &[])?;
+        require_clear(&top, &arriving)?;
         Ok(Undoable { top, here })
     }
 

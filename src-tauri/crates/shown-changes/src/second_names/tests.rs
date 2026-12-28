@@ -74,6 +74,48 @@ fn the_newer_text_wins_however_it_was_written() {
     }
 }
 
+/// Between the look that told Git's file and the step that takes it away.
+#[test]
+fn what_is_saved_as_a_file_is_given_back_is_told_and_stays() {
+    for by_rename in [false, true] {
+        let scratch = with_a_hidden_edit("second-gap");
+        let held = held(&scratch);
+        let place = scratch.work.join(NAME);
+        replace(&place, "one");
+        let folder = held.folder.as_ref().unwrap();
+        let mut back = GivesBack {
+            top: &scratch.work,
+            folder,
+            committed: Committed::read(&scratch.work, &folder.names),
+            next: folder.names.len(),
+            made: Vec::new(),
+            saved: Vec::new(),
+        };
+        assert!(back.is_git_s(NAME.as_bytes()));
+        if by_rename {
+            fs::write(scratch.work.join("new"), "saved").unwrap();
+            fs::rename(scratch.work.join("new"), &place).unwrap();
+        } else {
+            fs::write(&place, "saved").unwrap();
+        }
+        assert!(back.give_back(NAME.as_bytes(), &folder.second(0)));
+        let [saved] = back.saved.as_slice() else {
+            panic!("{:?}", back.saved);
+        };
+        assert_eq!((saved.name.as_str(), saved.is_note), (NAME, false));
+        assert_eq!(fs::read_to_string(&saved.held_by).unwrap(), "saved");
+        assert_eq!(text(&scratch), "mine");
+        // The next press names it as well, until somebody takes it away.
+        fs::remove_file(folder.second(0)).unwrap();
+        let saved = saved.clone();
+        drop(held);
+        for _ in 0..2 {
+            let kept = left_before(&scratch.work, |_| NotedEdits::Found, |_| false).unwrap();
+            assert_eq!(kept, std::slice::from_ref(&saved));
+        }
+    }
+}
+
 /// Git knows nothing of such a file, so the one that is there is never Git's.
 #[test]
 fn a_new_file_in_the_place_of_an_ignored_one_stays() {

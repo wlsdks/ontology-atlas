@@ -99,7 +99,7 @@ pub const PASSES_ON: [&str; 91] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 72] = [
+pub const NO_APP_FILE: [(&str, &str); 73] = [
     (
         "hook_relay::windows::connect",
         "the pipe of a run, which it only opens; no file lies there",
@@ -241,10 +241,6 @@ pub const NO_APP_FILE: [(&str, &str); 72] = [
         "the lock beside a file aside, with the worktree's place, in its Git folder until the act ends",
     ),
     (
-        "stopped_merge::merge_stop::way_back::IndexBefore::write",
-        "Git's own index as it was before the press, when Git refused to abort",
-    ),
-    (
         "git_review::remote::Fetched::note_again",
         "Git's own note of the last fetch, after a pull from the repository itself wrote over it",
     ),
@@ -273,16 +269,32 @@ pub const NO_APP_FILE: [(&str, &str); 72] = [
         "the names of the person's files that have a second one in Git's folder while Git merges",
     ),
     (
-        "git_calls::index_lock::IndexLock::becomes_index",
+        "git_calls::index_lock::IndexLock::take",
+        "Git's own lock of that index, a link that goes with the step",
+    ),
+    (
+        "git_calls::index_lock::IndexLock::write",
+        "a copy of that index in the folder of the lock",
+    ),
+    (
+        "git_calls::index_lock::folder_beside",
+        "who has that folder, beside Git's index",
+    ),
+    (
+        "git_calls::index_lock::put_in_place",
         "Git's index of the person's repository, whole in one move",
     ),
     (
-        "git_calls::index_lock::IndexLock::take",
-        "Git's own lock of that index, which takes its place or is removed",
+        "git_calls::index_lock::end_one",
+        "that lock again, where somebody took it from a step that was cut off",
     ),
     (
-        "git_calls::index_lock::IndexLock::with_copy",
-        "a copy of that index in the lock",
+        "shown_changes::second_names::GivesBack::give_back",
+        "the person's file, back at its place after a merge Git gave up",
+    ),
+    (
+        "shown_changes::second_names::GivesBack::out_of_the_way",
+        "what stood there meanwhile, which goes into Git's folder",
     ),
     (
         "branch_acts::merging::taking_back::note_open",
@@ -293,16 +305,8 @@ pub const NO_APP_FILE: [(&str, &str); 72] = [
         "beside those names, the commit that holds the edits Git can see, or what a merge was to bring",
     ),
     (
-        "shown_changes::second_names::SecondNames::taking",
-        "that second name, to which the file itself moves for as long as Git runs",
-    ),
-    (
         "shown_changes::second_names::SecondNames::of",
         "that second name, a link to the same file",
-    ),
-    (
-        "shown_changes::second_names::give_back",
-        "the person's file, back at its place after a merge Git gave up",
     ),
     (
         "shown_changes::unseen_edits::IndexCopy::of",
@@ -385,7 +389,22 @@ pub const NO_APP_FILE: [(&str, &str); 72] = [
 ];
 
 /// A writer, a file name it spells, and what it does with that file in place of writing it.
-pub const NAMED_ONLY: [(&str, &str, &str); 10] = [
+pub const NAMED_ONLY: [(&str, &str, &str); 13] = [
+    (
+        "git_calls::index_lock::folder_beside",
+        "owner",
+        "makes it in its folder beside Git's index, in no place of the app's own",
+    ),
+    (
+        "git_calls::index_lock::IndexLock::take",
+        "before",
+        "writes it into its folder beside Git's index, in no place of the app's own",
+    ),
+    (
+        "git_calls::index_lock::IndexLock::take",
+        "lock",
+        "writes it into its folder beside Git's index, in no place of the app's own",
+    ),
     (
         "branch_acts::stashes::set_aside::Alone::enter",
         "atlas-set-aside.lock",

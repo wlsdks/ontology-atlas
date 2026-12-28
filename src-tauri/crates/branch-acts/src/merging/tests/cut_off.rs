@@ -343,6 +343,52 @@ fn a_newer_text_in_the_place_of_one_that_git_took_stays_and_both_are_told() {
     assert_eq!(fs::read_to_string(&file.held_by).unwrap(), HIDDEN);
 }
 
+/// An agent saves the file right after Atlas read which one is Git's, and before it takes that away.
+#[test]
+fn a_save_as_the_text_goes_back_is_in_no_moment_nowhere() {
+    for save in [
+        "printf 'saved\\n' > d.md",
+        "printf 'saved\\n' > t; mv t d.md",
+    ] {
+        let repo = that_git_gives_up();
+        close(&repo, 0o555);
+        let (own, path) = (
+            repo.work.with_file_name("own"),
+            std::env::var("PATH").unwrap(),
+        );
+        fs::create_dir_all(&own).unwrap();
+        // `ls-files -z` alone is the last question of that look.
+        let body = format!(
+            "PATH='{path}'; export PATH; cd '{work}' || exit; at='{own}'\n\
+             case \" $* \" in *' --no-overwrite-ignore '*) : > \"$at/merged\";;\n\
+             *' ls-files -z '*) if [ -e \"$at/merged\" ] && [ ! -e \"$at/saved\" ]; then\n\
+             git \"$@\"; said=$?; : > \"$at/saved\"; {save}; exit $said; fi;; esac\n\
+             exec git \"$@\"",
+            work = repo.work.display(),
+            own = own.display()
+        );
+        test_git_settings::write_stand_in(&own.join("git"), &body);
+        let went = {
+            let _own =
+                git_calls::test_git::stand_in::install(&own, std::time::Duration::from_mins(1));
+            merge(&repo, AtConflict::Refuse)
+        };
+        close(&repo, 0o755);
+        assert!(own.join("saved").exists(), "{went:?}");
+        let Became::Done(BranchMerged::GivenUp { kept, .. }) = &went else {
+            panic!("{went:?}");
+        };
+        let mut texts = vec![repo.text("d.md")];
+        texts.extend(
+            kept.iter()
+                .map(|it| fs::read_to_string(&it.held_by).unwrap()),
+        );
+        texts.sort();
+        assert_eq!(texts, [HIDDEN, "saved\n"], "{went:?}");
+        assert_eq!(kept[0].name, "d.md");
+    }
+}
+
 #[test]
 fn an_edit_that_did_not_come_back_is_on_the_list_of_stashes() {
     let repo = that_git_gives_up();

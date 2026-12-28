@@ -4,6 +4,7 @@ use std::path::Path;
 
 use act_door::Turn;
 use git_calls::changed::{Changed, changed_and_said};
+use git_calls::repo::unfinished;
 use git_calls::runner::run_git;
 use shown_changes::held_files::shown_path;
 
@@ -45,6 +46,8 @@ pub(crate) fn is_made(turn: &Turn, top: &Path, args: &[&str]) -> Option<bool> {
 /// The lock of another Git that writes the index or what is checked out here, if there is one. Atlas
 /// never deletes it.
 pub(crate) fn require_unlocked(top: &Path) -> Result<(), Halted> {
+    // Which ends a step of Atlas's own that was cut off: its lock is nobody's.
+    unfinished(top)?;
     for lock in ["index.lock", "HEAD.lock"] {
         let place = run_git(top, &["rev-parse", "--git-path", lock])?;
         let lock = top.join(place.stdout.trim_end_matches(['\r', '\n']));

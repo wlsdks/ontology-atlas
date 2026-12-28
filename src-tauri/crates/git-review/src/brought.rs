@@ -91,7 +91,8 @@ impl Brought {
     }
 }
 
-/// The files with the very text of one of the noted `trees`, and another than the last commit has.
+/// The files that stand as one of the noted `trees` has them, or are gone as there, and are otherwise in
+/// the last commit.
 pub fn left_of(top: &Path, trees: &[String]) -> Result<BTreeSet<String>, String> {
     let mut left = BTreeSet::new();
     for tree in trees {
@@ -99,7 +100,7 @@ pub fn left_of(top: &Path, trees: &[String]) -> Result<BTreeSet<String>, String>
         // One Git cleared away can be compared with no more.
         if run_git(top, &["rev-parse", "--verify", "-q", &object])?.success {
             let brought = Brought::of(top, "HEAD", &object)?;
-            left.extend(brought.left(top, |name| fs::symlink_metadata(top.join(name)).is_ok())?);
+            left.extend(brought.left(top, |_| true)?);
         }
     }
     Ok(left)
