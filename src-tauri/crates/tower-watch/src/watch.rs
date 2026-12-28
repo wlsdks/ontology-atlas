@@ -34,7 +34,7 @@ pub trait Surroundings: Send + Sync + 'static {
     /// Asks for the list of each of them, unless the person has that off.
     fn lists(&self) -> Result<Vec<ToldHome>, NotAsked>;
     /// Where a folder really lies, behind every link, or nothing for one that is not there.
-    fn held_by(&self, folder: &Path) -> Option<PathBuf>;
+    fn lies_at(&self, folder: &Path) -> Option<PathBuf>;
     /// The folders the person chose: first those the window can open, an outer one before those in it,
     /// then those chosen for code alone.
     fn chosen(&self) -> Vec<PathBuf>;
@@ -260,7 +260,7 @@ impl Watched {
         let watch =
             Watch::on(
                 &settings,
-                &|folder| places.held_by(folder),
+                &|folder| places.lies_at(folder),
                 move |signal| match signal {
                     Signal::Changed { process, .. } => heard.session(process, around.now()),
                     Signal::FolderReplaced { .. } => {
@@ -282,7 +282,7 @@ impl Watched {
             && !self.is_outdated.load(Ordering::Relaxed)
             && !self
                 .watch
-                .could_watch_more(&|folder| around.held_by(folder))
+                .could_watch_more(&|folder| around.lies_at(folder))
     }
 }
 
