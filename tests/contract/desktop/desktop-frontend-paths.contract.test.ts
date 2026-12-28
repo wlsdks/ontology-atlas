@@ -105,7 +105,7 @@ describe("what the app folder leaves out has no way in from the app", () => {
       /^src\/app\/document\/SiteDocument\.tsx$/,
     ];
     const naming = appSource.filter((file) => pattern.test(readFileSync(join(ROOT, file), "utf8")));
-    expect(naming).toContain("src/views/download/model/work-pieces.ts");
+    expect(naming).toContain("src/shared/lib/public-pages/page-metadata.ts");
     expect(naming.filter((file) => !allowed.some((rule) => rule.test(file)))).toEqual([]);
   });
 });

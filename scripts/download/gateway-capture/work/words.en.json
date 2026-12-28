@@ -14,7 +14,6 @@
     "refundAsked": "Put the order number in the refund mail, not our id.",
     "refundBegins": "The mail takes the id from the order record. I'll swap it and send one to the test mailbox.",
     "refundWhy": "Send one refund mail to the test mailbox",
-    "refundRefused": "I won't send the mail then. I'll check the change with the tests instead.",
     "searchAsked": "Let people search the order list by phone number too.",
     "searchBegins": "The list only searches by order number. I'll add the phone number and match the total it shows to the one at payment.",
     "stockAsked": "Tell the person in charge when stock drops below 5.",
@@ -25,12 +24,5 @@
   "review": {
     "title": "Free shipping",
     "says": "Orders of $50 or more ship free."
-  },
-  "teach": {
-    "job": "Write a quote for each print request. 200 business cards are $15.",
-    "name": "Quotes",
-    "about": "Regular customers",
-    "question": "How much do regular customers get off?",
-    "letter": "Hello,\n\n200 business cards come to $15. They are ready two working days after you approve the draft.\n\nThank you."
   }
 }
