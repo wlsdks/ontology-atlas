@@ -13,7 +13,7 @@ import { QuestionFiles } from "./QuestionFiles";
 import { QuestionWindow } from "./QuestionWindow";
 import { QUESTION_ACTS, useFirstPress } from "./use-first-press";
 
-const BLOCKED = { ignored: "blockedBody", "not-kept": "blockedNotKeptBody", uncommitted: "blockedCommitBody" } as const;
+const BLOCKED = { ignored: "blockedBody", "not-kept": "blockedNotKeptBody" } as const;
 
 interface Answers {
   onGo: (way: ChangesGo) => void;
@@ -47,15 +47,14 @@ function Asked({ titleId, asked, onGo, onCancel, onAgain, onSee }: { titleId: st
   useFirstPress(box, asked);
   const about = offers.kind === "both" ? null : offers.files;
   const hasFiles = about === null && total > 0;
-  const asksWay = hasFiles && WAYS.length > 1;
-  const goes: ChangesGo = offers.kind === "only-stash" ? "stash" : asksWay ? way : "bring";
+  const goes: ChangesGo = offers.kind === "only-stash" ? "stash" : hasFiles ? way : "bring";
   const count = about?.length ?? total;
 
   const wordsOf = (): { title: string; body: string | null } => {
     switch (offers.kind) {
       case "both":
         return hasFiles
-          ? { title: t(asksWay ? "askTitle" : "askBringTitle", { count: total }), body: asksWay ? null : t("bring.note") }
+          ? { title: t("askTitle", { count: total }), body: null }
           : { title: t("askOpenTitle", { branch }), body: null };
       case "only-stash":
         return { title: t("inWayTitle", { count }), body: t("inWayBody", { count }) };
@@ -82,7 +81,7 @@ function Asked({ titleId, asked, onGo, onCancel, onAgain, onSee }: { titleId: st
       {hasOpenAgent ? <p data-testid="git-switch-agent" className={QUESTION.sentence}>{t("askOpenAgent", { branch })}</p> : null}
       {wasSaved && named.length > 0 ? <p className="mt-3 text-body text-[color:var(--color-text-tertiary)]">{t("savedList")}</p> : null}
       {named.length > 0 ? <QuestionFiles labelledBy={titleId} files={named} unlisted={count - named.length} onSee={canOpen ? onSee : undefined} /> : null}
-      {asksWay ? (
+      {hasFiles ? (
         <div {...groupProps} aria-labelledby={titleId} className="mt-3 flex flex-col gap-1">
           {WAYS.map((each, at) => (
             <button key={each} type="button" data-way={each} {...itemProps(at)} className={radioRowClass(way === each, "items-start px-3.5 py-3")}>

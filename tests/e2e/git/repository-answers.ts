@@ -197,6 +197,7 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
   };
   await fakeOperations(page, {
     repository_refs: () => ({ kind: "read", refs }),
+    set_aside_found: () => ({ back: [], beside: [], kept: [], stashes: [] }),
     commits_past_default: () => later({ kind: "read", past: answers.past ?? null }),
     fork_of_ref: ({ hash }) => later({ kind: "read", fork: answers.forks?.[hash] ?? null }),
     merged_commits: ({ merge, skip }) => {

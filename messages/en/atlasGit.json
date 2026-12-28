@@ -556,7 +556,7 @@
       "note": "Same content, still uncommitted."
     },
     "inWayTitle": "{count, plural, one {# file is} other {# files are}} in the way, so they can't come along",
-    "inWayBody": "{count, plural, one {It differs} other {They differ}} in that branch too. Stash your files to switch safely.",
+    "inWayBody": "{count, plural, one {It differs} other {They differ}} in that branch too. Stash your files to switch.",
     "blockedTitle": "This switch can't be done now",
     "blockedBody": "The other branch would overwrite {count, plural, one {this file} other {these files}}, which Git ignores. Move or rename {count, plural, one {it} other {them}}, then try again.",
     "cancel": "Cancel",
@@ -575,8 +575,8 @@
     "popped": "{count, plural, =0 {Your files are back.} one {# file is back.} other {# files are back.}}",
     "stashAgain": "Stash again",
     "kept": {
-      "staging-not-restored": "All content is back, but not what was staged. The stash stays in Stashes.",
-      "not-dropped": "All is back. The stash could not be taken off the list and is still in Stashes."
+      "staging-not-restored": "All files are back, but not what was staged. The stash stays in Stashes.",
+      "not-dropped": "All files are back. The stash could not be taken off the list and is still in Stashes."
     },
     "dropAsk": "{count, plural, =0 {Delete this stash?} one {Delete this stash of # file?} other {Delete this stash of # files?}}",
     "dropAskNote": "You can put it back until you close Atlas.",
@@ -612,7 +612,7 @@
     "nowOn": "The branch is now <b>{branch}</b>.",
     "unclearEnd": "Atlas could not confirm that the switch is complete.",
     "unclearStash": "Atlas could not confirm that every file left the folder.",
-    "alsoInFolder": "Saved meanwhile, so also still in the folder: {files}",
+    "alsoInFolder": "Still in the folder: {files}",
     "because": {
       "locked": "Another Git was writing: {files}",
       "in-way": "These files would have been overwritten: {files}",
@@ -629,9 +629,18 @@
     "leftNewBranch": "New branch from that commit…",
     "newBranchAsks": "New branch…",
     "leftFacts": "<b>{commit}</b>, the commit you left",
-    "askBringTitle": "Bring your {count, plural, one {# uncommitted file} other {# uncommitted files}}?",
-    "willBring": "Your {count, plural, one {# uncommitted file comes} other {# uncommitted files come}} along",
-    "blockedCommitBody": "This would overwrite {count, plural, one {this uncommitted file} other {these uncommitted files}}. Commit {count, plural, one {it} other {them}} first, then try again."
+    "backPopped": "{count, plural, =0 {Back.} one {Back. Your # file is back too.} other {Back. Your # files are back too.}}",
+    "rewritten": "The rules for line ends or filters changed, so these files may have other bytes than before: {files}",
+    "found": {
+      "title": "Found a stash that was cut off",
+      "back": "Back in place: {files}",
+      "beside": "Something else has their place, so they stand beside it as: {files}",
+      "kept": "Not put back yet, kept here: {files}",
+      "stashesToo": "The changes are in Stashes too.",
+      "stashesAll": "All the changes are in Stashes.",
+      "again": "Press again to go on.",
+      "show": "Show the stash"
+    }
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other { and # more}}",
@@ -671,8 +680,7 @@
     "beingWritten": "Nothing changed. Another program, such as an editor, saved {files} meanwhile. Look again, then press once more.",
     "marked": "Nothing was stashed. Git was told to ignore changes in {files}. Take that mark off in a terminal first.",
     "unmovable": "Nothing changed. The permissions of the folder keep {files} from being moved. Change them, then try again.",
-    "leftBeside": "Files of an earlier stash that was cut off are back, beside newer ones: {files}. Press again to go on.",
-    "inWayCommit": "Nothing changed. These files here would be overwritten: {files}. Commit or move them first."
+    "busy": "Another Stash or Switch is at work in this repository. Nothing was changed. Try again once it ends."
   },
   "finder": {
     "find": "Find a branch",

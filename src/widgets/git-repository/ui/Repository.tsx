@@ -16,7 +16,7 @@ import { ChangesView } from "./ChangesView";
 import { CommitsView } from "./CommitsView";
 import type { BranchActs } from "../model/use-branch-acts";
 import { CommitsHead } from "./acts/CommitsHead";
-import { PoppedWords } from "./acts/PoppedWords";
+import { PoppedNotes, PoppedWords } from "./acts/PoppedWords";
 import { StashHead } from "./acts/StashHead";
 import { PlaceHead } from "./PlaceHead";
 import { StashView } from "./StashView";
@@ -105,6 +105,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
         onOpenCommit={onOpenInHistory}
         onPull={onPull}
         said={branchActs.said?.kind === "popped" ? <PoppedWords said={branchActs.said} acts={branchActs} /> : null}
+        saidUnder={branchActs.said?.kind === "popped" ? <PoppedNotes said={branchActs.said} /> : null}
         toSee={branchActs.toSee}
         onSeen={() => branchActs.see(null)}
         listSeat={listSeat}

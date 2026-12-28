@@ -146,13 +146,6 @@ to stand in the row.
 
 ## Branches and stashes
 
-No press makes a stash for now (`CAN_SET_ASIDE`,
-`src/widgets/git-repository/model/set-aside.ts`): making one can lose text when the
-app is killed during the press or runs twice. Until that is repaired, Stash and
-*Stash again* are not there, and a switch brings the uncommitted files or names
-those to commit first. Pop, Delete and *Put back* work. What follows describes the
-screen with stashes made again.
-
 - **The list under the branch's name** holds a field, the checked-out branch, the
   others with those used last first, and under *Branches used in other folders*
   those another worktree has open. Typing narrows it; Enter switches to the marked
@@ -176,7 +169,18 @@ screen with stashes made again.
 - **Stash** puts every uncommitted file aside, new ones included and ignored ones
   not, under the branch's name. **Pop** brings them back. **Delete** asks first; a
   deleted stash stays in its section, in a quieter ink, and can be put back until
-  Atlas closes.
+  Atlas closes. A Pop names the files that may have other bytes than before, where
+  the rules for line ends or filters changed, and says why a stash is still on the
+  list. It never says that all is as it was: nobody can prove that.
+- **A stash that was cut off**, by a crash for example. Atlas looks once for each
+  repository after a start, when this page first has it open
+  (`src/widgets/git-repository/model/found-aside.ts`), and each of these acts looks
+  for itself. What it finds goes back, and a notice under the title bar names the
+  files in their places, those beside another file, those still kept in
+  `.atlas-set-aside/` and the stash that holds the changes. It stays until it is
+  closed. An act that found something did nothing else; the same press goes on.
+- **Another Atlas at work** in the repository, or a lock file that cannot be used, is
+  said on the line under the bar, and nothing has changed.
 - **What it came to** stands in the head of what the act opened, with the way back:
   *Go back* returns to the branch before and to its files, *Stash again* undoes a Pop.
   A Pop is told in the row over the files. The answer stands until Git does

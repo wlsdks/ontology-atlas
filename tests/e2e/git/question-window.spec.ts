@@ -47,7 +47,7 @@ test("forty files leave the question inside the smallest window, and the keyboar
   expect(box.y).toBeGreaterThanOrEqual(16);
   expect(box.y + box.height).toBeLessThanOrEqual(720 - 16);
   await expect(question.getByTestId("git-switch-go")).toBeInViewport({ ratio: 1 });
-  await expect(question.getByRole("button", { name: "Cancel" }), "the list takes no keyboard before it is asked for").toBeFocused();
+  await expect(question.getByRole("radio", { checked: true }), "the list takes no keyboard before it is asked for").toBeFocused();
   const list = question.getByTestId("git-question-files");
   await expect(list.getByRole("listitem").last()).not.toBeInViewport();
   await page.keyboard.press("Shift+Tab");

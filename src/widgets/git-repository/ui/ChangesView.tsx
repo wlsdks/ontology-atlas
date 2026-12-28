@@ -61,7 +61,7 @@ const NO_HEARER = () => {};
 /** What a question on the page is not about. */
 const STEPS_BACK = "opacity-(--opacity-stepped-back)";
 /** Every uncommitted file with its lines, and the next commit. */
-export function ChangesView({ vaultPath, documentNames, status, changes: { read, refresh, listRef }, name, acts, readAgain, document: askedDocument, onDocumentRead, onOpenCommit, onPull, said: saidOfStash, toSee, onSeen, listSeat }: {
+export function ChangesView({ vaultPath, documentNames, status, changes: { read, refresh, listRef }, name, acts, readAgain, document: askedDocument, onDocumentRead, onOpenCommit, onPull, said: saidOfStash, saidUnder, toSee, onSeen, listSeat }: {
   vaultPath: string;
   /** What the reader calls the folder's documents, by path below the folder. */
   documentNames: ReadonlyMap<string, string>;
@@ -73,6 +73,8 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
   acts: number;
   /** What bringing a stash back came to, over the files. */
   said: ReactNode;
+  /** What else is to be known of it, under that row. */
+  saidUnder: ReactNode;
   /** Reads everything after an act of this page. */
   readAgain: () => Promise<void>;
   /** The slug of a document of the open folder to open among the changed files, once they are read. */
@@ -459,6 +461,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
             <FilesHeading
               className={away}
               said={saidOfStash}
+              saidUnder={saidUnder}
               total={isNarrowed(narrowing) ? kept.length : shown.total}
               lines={linesInView}
               ticked={tickedInView}
