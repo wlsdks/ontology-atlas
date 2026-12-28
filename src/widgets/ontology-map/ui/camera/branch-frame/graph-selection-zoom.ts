@@ -1,9 +1,9 @@
 import type { Box, DialLabels, DialModel } from "../../../dial/dial-shapes";
 import type { GraphAttention } from "../../../flat-graph/attention";
-import { elementDotRadiusPx, graphDiscRadiusPx, drawnGrowth } from "../../../flat-graph/marks";
-import { admitNamesAt, selectedDiscRadius } from "../../../flat-graph/names";
-import { type NameAdmission } from "../../../flat-graph/names/placed-name";
-import { stepScale, zoomStep } from "../../../flat-graph/names/zoom-step";
+import { conceptRadiusPx, drawnGrowth } from "../../../flat-graph/marks";
+import { admitNamesAt, selectedDiscRadius, startNamesFrom } from "../../../flat-graph/names";
+import type { NameAdmission, NameInput } from "../../../flat-graph/names/placed-name";
+import { stepScale, zoomFloorOf, zoomStep } from "../../../flat-graph/names/zoom-step";
 import type { FlatGraphLayout, FlatGraphPaintTokens } from "../../../flat-graph/flat-graph-shapes";
 import type { FramedMark, SelectionZoomIn } from "../../../model/camera/flat-selection-camera";
 
@@ -33,16 +33,6 @@ export interface GraphSelectionZoomInput {
   maxScale: number;
 }
 
-function isElement(model: DialModel, id: string): boolean {
-  return !model.domainById.has(id) && !model.capabilityById.has(id) && model.domainOf.has(id);
-}
-
-function radiusOf(model: DialModel, paint: FlatGraphPaintTokens, id: string, growth: number): number {
-  if (model.domainById.has(id)) return graphDiscRadiusPx("domain", 0, paint, growth);
-  const cap = model.capabilityById.get(id);
-  return graphDiscRadiusPx(cap || !model.domainOf.has(id) ? "capability" : "element", cap?.elementIds.length ?? 0, paint, growth);
-}
-
 function overlaps(a: Box, b: Box): boolean {
   return a.minX < b.maxX - EDGE_PX && b.minX < a.maxX - EDGE_PX && a.minY < b.maxY - EDGE_PX && b.minY < a.maxY - EDGE_PX;
 }
@@ -59,6 +49,12 @@ interface ZoomReading {
   namesApart(scale: number, of: string | null): boolean;
   ringClear(scale: number): boolean;
   namedCount(scale: number): number;
+  landAt(scale: number): void;
+}
+
+/** A selection's zoom, told where the camera takes it, so the frame starts its names on the sides weighed there. */
+export interface NamedSelectionZoom extends SelectionZoomIn {
+  landAt(scale: number): void;
 }
 
 /** One name admission per zoom step asked, as the frame would admit it there. */
@@ -66,37 +62,40 @@ function zoomReading(input: GraphSelectionZoomInput): ZoomReading {
   const { model, layout, paint, attention, near, domainId } = input;
   const focus = attention.focusId!;
   const at = (id: string) => layout.positions.get(id) ?? layout.itemAt.get(id);
+  const radiusAt = (id: string, scale: number, growth: number) => conceptRadiusPx(model, layout, paint, id, scale, growth, input.medianElementPitch);
   const ringClear = (scale: number) => {
     if (domainId === null || domainId === focus) return true;
     const a = at(focus);
     const b = at(domainId);
     if (!a || !b) return true;
     const growth = drawnGrowth(model, layout, paint, scale / input.entryScale, scale);
-    const ring = selectedDiscRadius(radiusOf(model, paint, focus, growth), paint, growth) + paint.selectedRingGapPx;
-    return Math.hypot(a.x - b.x, a.y - b.y) * scale - ring - radiusOf(model, paint, domainId, growth) >= paint.selectedDiscGapPx;
+    const ring = selectedDiscRadius(radiusAt(focus, scale, growth), paint, growth) + paint.selectedRingGapPx;
+    return Math.hypot(a.x - b.x, a.y - b.y) * scale - ring - radiusAt(domainId, scale, growth) >= paint.selectedDiscGapPx;
   };
   const admissions = new Map<number, NameAdmission>();
-  const admissionAt = (scale: number) => {
-    const step = zoomStep(scale, paint.zoomStepsPerOctave);
-    let admission = admissions.get(step);
-    if (admission) return admission;
-    const stepAt = stepScale(step, paint.zoomStepsPerOctave);
+  const namesAt = (scale: number): NameInput => {
+    const stepAt = stepScale(zoomStep(scale, paint.zoomStepsPerOctave), paint.zoomStepsPerOctave);
     const stepGrowth = drawnGrowth(model, layout, paint, stepAt / input.entryScale, stepAt);
-    const discRadius = (id: string) => (isElement(model, id) ? elementDotRadiusPx(paint, stepGrowth, input.medianElementPitch, stepAt) : radiusOf(model, paint, id, stepGrowth));
-    admission = admitNamesAt({
+    return {
       model, layout, tokens: paint, labels: input.labels, measureText: input.measureText, fontFamily: input.fontFamily, scale, growth: stepGrowth,
       elementLabel: input.elementLabel, staleByDomain: input.staleByDomain, lit: attention.lit, focusId: focus, selected: true,
       named: attention.named, reach: attention.reach, lines: attention.lines, attentionKey: attention.key,
       // A selected capability's elements open round it as the frame draws it, and its names keep off every other element dot.
       openStarId: model.capabilityById.has(focus) ? focus : null,
-      discRadius, elementSpacingPx: input.medianElementPitch * scale, hubCaption: input.hubCaption,
-    });
-    admissions.set(step, admission);
+      discRadius: (id) => radiusAt(id, stepAt, stepGrowth), elementSpacingPx: input.medianElementPitch * scale, hubCaption: input.hubCaption,
+      zoomFloorScale: zoomFloorOf(input.entryScale),
+    };
+  };
+  const admissionAt = (scale: number): NameAdmission => {
+    const step = zoomStep(scale, paint.zoomStepsPerOctave);
+    let admission = admissions.get(step);
+    if (!admission) admissions.set(step, (admission = admitNamesAt(namesAt(scale))));
     return admission;
   };
+  const landAt = (scale: number) => startNamesFrom(namesAt(scale), admissionAt(scale));
   const discAt = (id: string, scale: number) => {
     const growth = drawnGrowth(model, layout, paint, scale / input.entryScale, scale);
-    const own = radiusOf(model, paint, id, growth);
+    const own = radiusAt(id, scale, growth);
     return id === focus && !model.domainById.has(id) ? selectedDiscRadius(own, paint, growth) : own;
   };
   const marksAt = (scale: number): FramedMark[] => {
@@ -152,7 +151,7 @@ function zoomReading(input: GraphSelectionZoomInput): ZoomReading {
     for (const id of near) if (ids.has(id)) count += 1;
     return count;
   };
-  return { marksAt, namesApart, ringClear, namedCount };
+  return { marksAt, namesApart, ringClear, namedCount, landAt };
 }
 
 /**
@@ -161,11 +160,11 @@ function zoomReading(input: GraphSelectionZoomInput): ZoomReading {
  * many of `near` are named. It reads clear once the first two hold. And what `framed` covers
  * there, each name on the side it takes.
  */
-export function graphSelectionZoom(input: GraphSelectionZoomInput): SelectionZoomIn {
+export function graphSelectionZoom(input: GraphSelectionZoomInput): NamedSelectionZoom {
   const reading = zoomReading(input);
   const scoreAt = (scale: number) => [reading.namesApart(scale, null) ? 1 : 0, reading.ringClear(scale) ? 1 : 0, reading.namedCount(scale)];
   const readsAt = (scale: number) => reading.namesApart(scale, null) && reading.ringClear(scale);
-  return { maxScale: input.maxScale, readsAt, scoreAt, marksAt: reading.marksAt };
+  return { maxScale: input.maxScale, readsAt, scoreAt, marksAt: reading.marksAt, landAt: reading.landAt };
 }
 
 /**
@@ -211,10 +210,10 @@ export function domainSelectionZoom(input: DomainSelectionZoomInput): SelectionZ
  * nothing else earns zoom: an element's picture is its lines, so the frame zooms in no further
  * than that separation needs and only while every far end in `framed` still fits.
  */
-export function elementSelectionZoom(input: GraphSelectionZoomInput): SelectionZoomIn {
+export function elementSelectionZoom(input: GraphSelectionZoomInput): NamedSelectionZoom {
   const reading = zoomReading(input);
   const focus = input.attention.focusId!;
   const readsAt = (scale: number) => reading.namesApart(scale, focus);
   const scoreAt = (scale: number) => [readsAt(scale) ? 1 : 0];
-  return { maxScale: input.maxScale, readsAt, scoreAt, marksAt: reading.marksAt };
+  return { maxScale: input.maxScale, readsAt, scoreAt, marksAt: reading.marksAt, landAt: reading.landAt };
 }

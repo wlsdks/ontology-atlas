@@ -364,7 +364,8 @@ A lit line whose far end is gone from the free map, its centre under the panel
 or past the edge, ends at an exit tag: that concept's name and an arrow, on the
 edge the line leaves by. At rest each far end is named once, by its own disc
 and name or by its tag in full, and the two change over in the map's own fade
-time. The names on the free map come first, the selection's above all. A tag
+time. The names on the free map come first, the selection's above all, and the
+title of the domain that holds the selection counts among them. A tag
 slides along its edge to stand clear of them and of the other tags, and its
 line lands on it wherever it stands. A tag is drawn wherever its edge has a
 clear place for it, and only there: without one the concept's disc stays, and
@@ -410,7 +411,10 @@ search or a link), the camera frames the selection, its domain disc and every li
 concept inside that domain, with every side their names may take (the selection's own on the side it
 takes when every side cannot fit), inside the
 free map (clear of the explorer, the detail panel, the tool row and the key)
-and `--map-graph-frame-margin-px` from each of those edges. When the whole lit
+and `--map-graph-frame-margin-px` from each of those edges. It weighs the names
+by the frame's own admission, with the same disc sizes and the same zoom floor,
+and each name starts on the side it has where it lands; one whose side is taken
+at the zoom of the press starts, and stays, on another. When the whole lit
 reach fits at the current zoom it frames the whole reach; far ends in other
 domains otherwise may stay off screen. When the domain's lit set does not fit
 it zooms out only as far as it needs and never below the opening fit. When the

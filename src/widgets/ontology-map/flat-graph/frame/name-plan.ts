@@ -355,21 +355,30 @@ export function memberBlockShows(list: readonly PlacedName[], from: number, to: 
   return blockShows(list, from, to, chrome, null) && blockInsideFree(list, from, to);
 }
 
+/**
+ * Whether an edge tag gives way to `id`'s name, and not the name to the tag: a name the lit picture
+ * asks for, or the title of the domain that holds the selection, while its concept is on the free map. O(1).
+ */
+export function keepsOffTags(id: string): boolean {
+  const { named, focusId, selected } = F.attention;
+  return (named.has(id) || (selected && focusId !== null && F.model.domainOf.get(focusId) === id)) && !endGone(id);
+}
+
 const keepDisc = ({ x, y }: Point, r: number) => addLitBox(x - r, x + r, y - r, y + r);
 
 /**
  * Hands the edge tags what they keep clear of: the selection's name block where it draws this frame
- * and where it is still leaving a side, every other lit name that shows with its disc, and the
- * selection's disc in its ring. An end gone from the free map is left out: its name gives way to the
+ * and where it is still leaving a side, every other lit name that shows with its disc, its domain's
+ * title, which says whose it is, and the selection's disc in its ring. An end gone from the free map is left out: its name gives way to the
  * tags. O(names admitted).
  */
 export function noteLitNames(list: readonly PlacedName[], chrome: readonly Box[], selectedId: string | null): void {
-  const { focusId, named } = F.attention;
+  const { focusId } = F.attention;
   if (focusId === null) return;
   for (let from = 0; from < list.length;) {
     const { id } = list[from]!;
     const end = nameBlockEnd(list, from);
-    const at = named.has(id) && !endGone(id) ? screenAt(id) : undefined;
+    const at = keepsOffTags(id) ? screenAt(id) : undefined;
     if (at && id !== focusId) keepDisc(at, discRadius(id));
     if (at && blockShows(list, from, end, chrome, selectedId)) {
       for (let i = from; i < end; i += 1) {

@@ -8,6 +8,17 @@ export function stepScale(step: number, stepsPerOctave: number): number {
   return 2 ** (step / stepsPerOctave);
 }
 
+const FLOOR_STEPS_PER_OCTAVE = 4096;
+
+/**
+ * The lowest zoom names are held for, `NameInput.zoomFloorScale`: the overview's entry scale `scale`,
+ * rounded down to 1/4096 octave, since a frame reads it back from its zoom with noise and names are
+ * cached per floor. The frame and the camera that frames a selection ask names with the same one.
+ */
+export function zoomFloorOf(scale: number): number {
+  return 2 ** (Math.floor(Math.log2(scale) * FLOOR_STEPS_PER_OCTAVE) / FLOOR_STEPS_PER_OCTAVE);
+}
+
 export const CELL_PX = 96;
 
 /** Uniform grid over world-space boxes: insert and overlap queries cost O(cells touched). */

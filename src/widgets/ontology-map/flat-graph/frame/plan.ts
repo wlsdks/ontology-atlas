@@ -8,12 +8,12 @@ import { labelFontFamily } from "../../render/labels";
 import { FONT_WEIGHT } from "@/shared/ui/tokens/font-weight";
 import { FLAT_LINE_BITS, type GraphAttention } from "../attention";
 import type { HubBlock } from "../line-bow";
-import { graphDiscRadiusPx, restArcs, smoothstep, drawnGrowth } from "../marks";
+import { graphDiscRadiusPx, restArcs, smoothstep, drawnGrowth, orphansOf } from "../marks";
 import { MOTION_SHARE, type GraphMotion } from "../motion";
 import { admittedNames, boxUnderAny, nameBlockEnd, selectedDiscRadius } from "../names";
 import { type PlacedName } from "../names/placed-name";
 import { hubBlocksOf } from "../names/titles";
-import { stepScale, zoomStep } from "../names/zoom-step";
+import { stepScale, zoomFloorOf, zoomStep } from "../names/zoom-step";
 import { openedElements } from "../open";
 import { openRadiusPx } from "../open-star";
 import type { FlatGraphLayout, FlatGraphPaintTokens, FlatGraphTokens } from "../flat-graph-shapes";
@@ -21,9 +21,9 @@ import { clearAgentPlan, hideAgentRings, planAgentMarks, readAgentOuts, tintAgen
 import { clearArrivalPlan, planArrivals, restingFlowShare, tintArrivedNames } from "../arrival/arrival-plan";
 import { planFanPushes } from "./fan-push";
 import { LineBows } from "./line-bows";
-import { alternateHeld, handOverNames, planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks, standsOnFallback } from "./name-plan";
+import { alternateHeld, handOverNames, planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks, standsOnFallback, keepsOffTags } from "./name-plan";
 import { grownMarks, collectGrownMarks, collectLeavingNames, sideClearOfNames, stepsFromName } from "./name-room";
-import { arrangeExitTags, endGone, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
+import { arrangeExitTags, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
 import { hueOf, loadGlowShare, loadMarkInk, inkOf, screenOf, screenAt, onScreen, pickable, radiusNow, discRadius, grownIds, openedRadius, dotRadius, planOpenStars, lensHidden, ownerStepBack, radiusOf, radiusAt, unsteppedScreen, easedPx } from "./place";
 import { disc, light, addGlow, discAt, planCluster, planMembership, markExpandedItems, focusLinks, restLine, titleState } from "./plan-marks";
 import { DRAWN_INK, ELEMENT_PICK_PX, type Disc, type Name, type Ring, type LabelBox, FrameList, names, hubNames, dotRows, nameRows, labelBoxPool, pickPool, POOLS, setBox, type StampedPoint, alphaCache, frameChords, shownElements, cacheFor, L, framePlan, PLAN_LISTS, type DrawnMarks, F as frameState, scratch } from "./state";
@@ -34,7 +34,6 @@ const F = frameState;
 const LIGHT_SINK_GAIN = 1.4;
 /** How much of its reach a cluster's light gives up as it gathers on a selected concept of its own. */
 const SELECTION_LIGHT_SHRINK = 0.45;
-const FLOOR_STEPS_PER_OCTAVE = 4096;
 
 /** One width memo per model, so a closed folder's names leave with its model. */
 const measureByModel = new WeakMap<DialModel, MeasureText>();
@@ -141,7 +140,6 @@ function nameMark(name: PlacedName, x: number, y: number, ink: number, color: st
 
 const screenCache = new WeakMap<FlatGraphLayout, Map<string, StampedPoint>>();
 
-const orphanCache = new WeakMap<FlatGraphLayout, ReadonlySet<string>>();
 const radiusCaches = new WeakMap<FlatGraphLayout, { growth: number; scale: number; radii: Map<string, number> }>();
 const flowKeyCache = new WeakMap<DialModel, Map<string, Map<string, string>>>();
 
@@ -163,12 +161,6 @@ function radiusCacheFor(layout: FlatGraphLayout, growth: number, scale: number):
   const radii = new Map<string, number>();
   radiusCaches.set(layout, { growth, scale, radii });
   return radii;
-}
-
-function orphansOf(layout: FlatGraphLayout): ReadonlySet<string> {
-  let set = orphanCache.get(layout);
-  if (!set) orphanCache.set(layout, (set = new Set(layout.orphanIds)));
-  return set;
 }
 
 /** The flow a domain pair belongs to, either way round; built once per model. */
@@ -359,9 +351,8 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   drawnFlowKeys.restart();
   const fontFamily = labelFontFamily();
   // The Flat camera's zoom-out floor is its overview entry, where the zoom ratio is 1; a camera below
-  // it (the floor rose past it) only climbs, so names need hold no lower than where it stands. Read
-  // back from the zoom it carries noise, so it is rounded down to 1/4096 octave: names cached per floor keep it.
-  const zoomFloorScale = input.zoomRatio > 0 ? 2 ** (Math.floor(Math.log2(input.scale / Math.max(1, input.zoomRatio)) * FLOOR_STEPS_PER_OCTAVE) / FLOOR_STEPS_PER_OCTAVE) : 0;
+  // it (the floor rose past it) only climbs, so names need hold no lower than where it stands.
+  const zoomFloorScale = input.zoomRatio > 0 ? zoomFloorOf(input.scale / Math.max(1, input.zoomRatio)) : 0;
   const projects = hubBlocksNow(model, input.labels, measureText, fontFamily, zoomFloorScale);
   F.hubs = projects.blocks;
   F.bows = projects.bows;
@@ -462,7 +453,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   for (let nIndex = 0; nIndex < admission.names.length;) {
     const end = nameBlockEnd(admission.names, nIndex);
     const id = admission.names[nIndex]!.id;
-    const under = attention.named.has(id) && !endGone(id) ? chrome : input.lensTails?.has(id) === true ? edgeTagged : tagged;
+    const under = keepsOffTags(id) ? chrome : input.lensTails?.has(id) === true ? edgeTagged : tagged;
     const show = memberOfStar(id) ? memberBlockShows(admission.names, nIndex, end, under)
       : blockShows(admission.names, nIndex, end, under, contextMode ? null : selectedId) && !(end === nIndex + 1 && standsOnFallback(admission.names[nIndex]!, admission.fallbacks.get(id), tagged));
     for (let i = nIndex; i < end; i += 1) {

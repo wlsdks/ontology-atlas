@@ -131,9 +131,34 @@ function admitOutwards(input: NameInput, sizesAt: NonNullable<NameInput["sizesAt
   return above!;
 }
 
-/** One admission at the input's zoom, outside the per-step cache: a camera weighing a zoom it has not shown yet. */
+/**
+ * One admission at the input's zoom, outside the per-step cache: a camera weighing a zoom it has not
+ * shown yet. A name that already stands on the map keeps its side there, as it does while the camera zooms.
+ */
 export function admitNamesAt(input: NameInput): NameAdmission {
-  return admit(withSelectedRadius(input), zoomStep(input.scale, input.tokens.zoomStepsPerOctave), null, null);
+  const shown = caches.get(input.layout)?.shown.get(attentionOf(input)) ?? null;
+  return admit(withSelectedRadius(input), zoomStep(input.scale, input.tokens.zoomStepsPerOctave), null, null, shown);
+}
+
+/**
+ * Has the names of what the input lights start on the sides `landing` gives them, unless they stand
+ * on the map already. The camera frames a selection by its names where it lands; placed anew where it
+ * leaves and kept on the way, they would land on other sides, one of them under a panel.
+ */
+export function startNamesFrom(input: NameInput, landing: NameAdmission): void {
+  const shown = caches.get(input.layout)?.shown;
+  const attention = attentionOf(input);
+  if (shown && !shown.has(attention)) keepShown(shown, attention, landing);
+}
+
+/** What the input lights and opens, by which its admissions are kept. */
+const attentionOf = (input: NameInput) => `${input.attentionKey}|${input.openStarId ?? ""}|${(input.asked ?? NOTHING_ASKED).join("\n")}`;
+
+/** Notes where an attention's names stand now, the last `SHOWN_KEPT` attentions held. O(1). */
+function keepShown(shown: NameCache["shown"], attention: string, made: NameAdmission): void {
+  shown.delete(attention);
+  shown.set(attention, made);
+  if (shown.size > SHOWN_KEPT) shown.delete(shown.keys().next().value!);
 }
 
 /** Whether no concept both hold stands on another side in one than in the other. O(sides). */
@@ -199,16 +224,14 @@ export function admittedNames(input: NameInput): NameAdmission {
   const held = elementNames ? cache.withElements : cache.withoutElements;
   const asked = input.asked ?? NOTHING_ASKED;
   if (input.lit !== null || (input.openStarId ?? null) !== null || asked.length > 0) {
-    const attention = `${input.attentionKey}|${input.openStarId ?? ""}|${asked.join("\n")}`;
+    const attention = attentionOf(input);
     // Under attention a step names what the attention asks, each name on the side it stands on now
     // while it can stay, so a camera zooming across steps, or past the zoom element names begin at,
     // moves no name to another side for a better one.
     // The titles of several projects stay as they stand at rest, but for what the attention needs.
     const shown = cache.shown.get(attention) ?? null;
     const made = admittedUnder(held.focus, attention, step, shown, () => admit(withSelectedRadius(input), step, null, null, shown, shown ?? held.rest.get(step) ?? null));
-    cache.shown.delete(attention);
-    cache.shown.set(attention, made);
-    if (cache.shown.size > SHOWN_KEPT) cache.shown.delete(cache.shown.keys().next().value!);
+    keepShown(cache.shown, attention, made);
     return made;
   }
   const atRest = namesAtRest(input, step, floor, held.rest);
