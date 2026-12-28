@@ -11,7 +11,7 @@ export function PoppedWords({ said, acts }: { said: Extract<BranchSaid, { kind: 
     <>
       <p role="status" data-testid="git-popped" className="min-w-0 flex-1 truncate text-body text-[color:var(--color-text-primary)]">{t("popped", { count: said.files })}</p>
       {/* One that is still on the list would be there twice. */}
-      {said.kept ? null : <AnswerPress waiting={acts.waits !== null} busy={acts.running === "stash"} onClick={() => void acts.stash(said.message)}>{t("stashAgain")}</AnswerPress>}
+      {said.kept ? null : <AnswerPress className="h-7 min-h-0" waiting={acts.waits !== null} busy={acts.running === "stash"} onClick={() => void acts.stash(said.message)}>{t("stashAgain")}</AnswerPress>}
     </>
   );
 }
