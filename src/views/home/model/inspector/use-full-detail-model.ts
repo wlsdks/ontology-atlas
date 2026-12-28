@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useLocale } from "use-intl";
 import {
   deriveCodeLocations,
+  heldCount,
   resolveNodeAgentTarget,
   type KnowledgeGraphEdge,
   type KnowledgeGraphNode,
@@ -12,6 +13,7 @@ import { buildFullDetailGroups, type FullDetailGroups } from "@/widgets/full-det
 import type { DomainUsage } from "@/widgets/ontology-map";
 import type { OpenVaultIdentity } from "@/shared/lib/open-vault/open-vault-protocol";
 import { outwardReachInOpenVault } from "@/shared/lib/open-vault/tauri-open-vault-graph";
+import type { ConceptIndexView } from "../../lib/index-panel/concept-index-view";
 import type { TopologyNodeFocusModel } from "../../lib/inspector/topology-node-focus";
 import { useCodeEntry } from "./use-concept-code-reader";
 import type { NodeDatasheetDerivation } from "./use-node-datasheet-model";
@@ -21,6 +23,8 @@ export interface UseFullDetailModelArgs {
   nodeFocus: TopologyNodeFocusModel | null;
   selectedOntologyNode: KnowledgeGraphNode | null;
   insight: { nodes: readonly KnowledgeGraphNode[]; edges: readonly KnowledgeGraphEdge[] } | null;
+  /** The concept list, whose counts the rows print; null until it is answered. */
+  conceptIndex: ConceptIndexView | null;
   changedSlugs: ReadonlySet<string>;
   nodeBody: { slug: string; raw: string; body: string } | null;
   nodeEditTarget: { vaultSlug: string; mtime?: number } | null;
@@ -40,6 +44,7 @@ export function useFullDetailModel({
   nodeFocus,
   selectedOntologyNode,
   insight,
+  conceptIndex,
   changedSlugs,
   nodeBody,
   nodeEditTarget,
@@ -64,8 +69,9 @@ export function useFullDetailModel({
   );
   const directGroups = useMemo(() => {
     if (activeNodeId === null || !insight) return null;
-    return buildFullDetailGroups(activeNodeId, insight.nodes, insight.edges, changedSlugs);
-  }, [activeNodeId, insight, changedSlugs]);
+    const heldCounts = new Map(conceptIndex?.rows.map((entry) => [entry.node.id, heldCount(entry, conceptIndex.census) ?? 0]));
+    return buildFullDetailGroups(activeNodeId, insight.nodes, insight.edges, { changedIds: changedSlugs, heldCounts });
+  }, [activeNodeId, insight, conceptIndex, changedSlugs]);
   const domainUsage = datasheet?.nodeId === activeNodeId ? datasheet.domainUsage : null;
   const groups = useMemo(
     () => (directGroups ? { ...directGroups, domainLevel: toDomainLevel(domainUsage) } : null),

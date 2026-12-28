@@ -65,6 +65,7 @@ export {
   filterTreeByNodeIds,
   filterTreeByMatches,
   countMatchedTreeNodes,
+  heldCount,
 } from "./lib/ontology-tree";
 export type {
   OntologyTreeNode,

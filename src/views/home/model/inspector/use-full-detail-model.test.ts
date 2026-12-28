@@ -70,13 +70,14 @@ const insight = { nodes, edges };
 const changedSlugs: ReadonlySet<string> = new Set<string>();
 const onSaveExplanation = () => undefined;
 
-function render(open: boolean) {
+function render(open: boolean, conceptIndex: UseFullDetailModelArgs["conceptIndex"] = null) {
   return renderHook(() =>
     useFullDetailModel({
       open,
       nodeFocus,
       selectedOntologyNode: selected,
       insight,
+      conceptIndex,
       changedSlugs,
       nodeBody: null,
       nodeEditTarget: null,
@@ -94,6 +95,18 @@ describe("useFullDetailModel: a closed surface does not traverse the graph", () 
     groupsSpy.mockClear();
     reachAsked.mockClear();
     codeLocationsSpy.mockClear();
+  });
+
+  it("hands Details the counts the concept list prints", () => {
+    const ledger = { node: node("element:ledger", { kind: "element" }), depth: 2, children: [] };
+    const refund = { node: node("capability:refund"), depth: 1, children: [ledger] };
+    const pay = { node: node("domain:pay", { kind: "domain" }), depth: 0, children: [refund] };
+    render(true, {
+      rows: [pay, refund, ledger], roots: [pay], conceptCount: 3, relationCount: 2, domainCount: 1,
+      census: new Map([["domain:pay", { domainCount: 0, capabilityCount: 1, elementCount: 1, total: 2 }]]),
+    });
+    const [, , , options] = groupsSpy.mock.calls.at(-1) as unknown as Parameters<typeof import("@/widgets/full-detail").buildFullDetailGroups>;
+    expect(Object.fromEntries(options!.heldCounts!)).toEqual({ "domain:pay": 2, "capability:refund": 1, "element:ledger": 0 });
   });
 
   it("open=false gives a null model and zero graph traversals", () => {
@@ -125,7 +138,7 @@ describe("useFullDetailModel: a closed surface does not traverse the graph", () 
 
   it("updates reader state without rebuilding unchanged graph facts", () => {
     const initial: UseFullDetailModelArgs = {
-      open: true, nodeFocus, selectedOntologyNode: selected, insight, changedSlugs,
+      open: true, nodeFocus, selectedOntologyNode: selected, insight, conceptIndex: null, changedSlugs,
       nodeBody: null, nodeEditTarget: null, vaultScope: "local:shop", documentLost: false, documentGone: false, bodyWritable: false, onSaveExplanation,
       datasheet: null,
     };
@@ -174,6 +187,7 @@ describe("useFullDetailModel: a domain's partners", () => {
     renderHook(() =>
       useFullDetailModel({
         open: true, nodeFocus, selectedOntologyNode: domain, insight: { nodes: [domain], edges: [] },
+        conceptIndex: null,
         changedSlugs, nodeBody: null, nodeEditTarget: null, vaultScope: "local:shop", documentLost: false, documentGone: false, bodyWritable: false, onSaveExplanation,
         datasheet: { nodeId: datasheetNodeId, domainUsage } as unknown as UseFullDetailModelArgs["datasheet"],
       }),
@@ -195,6 +209,7 @@ describe("useFullDetailModel: a domain's partners", () => {
     const insight = { nodes: [domain], edges: [] };
     const args = (datasheet: object): UseFullDetailModelArgs => ({
       open: true, nodeFocus, selectedOntologyNode: domain, insight,
+      conceptIndex: null,
       changedSlugs, nodeBody: null, nodeEditTarget: null, vaultScope: "local:shop", documentLost: false, documentGone: false, bodyWritable: false, onSaveExplanation,
       datasheet: datasheet as UseFullDetailModelArgs["datasheet"],
     });

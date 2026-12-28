@@ -15,7 +15,8 @@ export interface FullDetailConnectionRow {
   id: string;
   title: string;
   kind: string;
-  childCount: number;
+  /** What it holds through any number of steps, as the concept list counts it. */
+  heldCount: number;
   fresh: boolean;
 }
 
@@ -42,37 +43,22 @@ export interface FullDetailGroups {
 /** A relation that names no dependency, as the map and its panel read it. */
 const namesNoDependency = (row: DatasheetConnection) => (row.relationTypes ?? [row.relationType]).every((type) => type === "is_a");
 
-/**
- * O(E) counts of authored containment edges, including unresolved children and duplicate edges.
- */
-function containmentChildCounts(
-  edges: readonly ConnectionSourceEdge[],
-): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const edge of edges) {
-    const parentId = edge.type === "contains" ? edge.from : edge.type === "belongs_to" ? edge.to : null;
-    if (parentId !== null) counts.set(parentId, (counts.get(parentId) ?? 0) + 1);
-  }
-  return counts;
-}
-
 export function buildFullDetailGroups(
   nodeId: string,
   nodes: readonly ConnectionSourceNode[],
   edges: readonly ConnectionSourceEdge[],
-  changedIds?: ReadonlySet<string>,
+  { changedIds, heldCounts }: { changedIds?: ReadonlySet<string>; heldCounts?: ReadonlyMap<string, number> } = {},
 ): FullDetailGroups {
   // The role split and per-bucket dedup live in the shared `groupConnectionsByRole`, so the compact
-  // popover shows the same numbers; this adds `childCount` and `fresh` per row.
+  // popover shows the same numbers; this adds `heldCount` and `fresh` per row.
   const connections = buildConnections(nodeId, nodes, edges);
   const grouped = groupConnectionsByRole(connections);
-  const childCounts = containmentChildCounts(edges);
 
   const toRow = (connection: DatasheetConnection): FullDetailConnectionRow => ({
     id: connection.id,
     title: connection.title,
     kind: connection.kind,
-    childCount: childCounts.get(connection.id) ?? 0,
+    heldCount: heldCounts?.get(connection.id) ?? 0,
     fresh: changedIds?.has(connection.id) ?? false,
   });
 

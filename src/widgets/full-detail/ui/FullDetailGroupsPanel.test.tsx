@@ -21,7 +21,7 @@ const labels = {
 
 const view = (count: number): FullDetailGroupView => ({
   total: count,
-  rows: Array.from({ length: count }, (_, index) => ({ id: `element:e${index}`, title: `E${index}`, kind: "element", childCount: 0, fresh: false })),
+  rows: Array.from({ length: count }, (_, index) => ({ id: `element:e${index}`, title: `E${index}`, kind: "element", heldCount: 0, fresh: false })),
 });
 const none = view(0);
 
