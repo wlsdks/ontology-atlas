@@ -32,4 +32,4 @@ it.each([32, -32, 0])("comes to rest with any concept chosen and once it is let 
     ...(rests(() => map.deselect()) ? [] : [`${id} let go`]),
   ]);
   expect(restless).toEqual([]);
-}, 60_000);
+});
