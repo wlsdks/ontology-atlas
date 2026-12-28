@@ -461,7 +461,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
               <aside
                 ref={setContextHost}
                 data-testid="atlas-git-context"
-                className="flex min-h-0 w-(--git-context-w) shrink-0 flex-col overflow-y-auto empty:hidden border-l border-[color:var(--color-divider)] pt-1 pb-3"
+                className="flex min-h-0 w-(--git-context-w) shrink-0 flex-col overflow-y-auto empty:hidden pt-1 pb-3"
               >
                 {selection.kind === "pending" && shownDocument ? (
                   <>

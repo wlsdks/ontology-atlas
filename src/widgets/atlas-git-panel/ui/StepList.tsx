@@ -180,24 +180,23 @@ export interface PendingRow {
 /** One row of the timeline: the open one takes the ground of the page beside it and touches it. */
 function rowClass(isOpen: boolean): string {
   return cn(
-    "group relative grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-start rounded-card py-1.5 pl-3 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]",
+    "relative grid grid-cols-[minmax(0,1fr)_auto] items-start rounded-card py-1.5 pl-3 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]",
     pageRowClass(isOpen),
     isOpen ? "w-full" : "pr-2.5 transition-colors hover:bg-[color:var(--color-overlay-1)]",
   );
 }
 const ROW_NAME =
-  "col-start-1 row-start-1 flex min-w-0 items-baseline gap-[7px] text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]";
-const ROW_QUIET = "text-label text-[color:var(--color-text-tertiary)]";
-const ROW_WHY = cn("col-start-1 row-start-2 truncate leading-label", ROW_QUIET);
-const ROW_END = cn("col-start-2 row-start-1 pl-2.5 leading-body-lg whitespace-nowrap tabular-nums", ROW_QUIET);
-const HEADING = "text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]";
+  "col-start-1 row-start-1 flex h-5 min-w-0 items-center gap-[7px] text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]";
+const ROW_QUIET = "h-5 text-body text-[color:var(--color-text-tertiary)]";
+const ROW_WHY = cn("col-start-1 row-start-2 truncate", ROW_QUIET);
+const ROW_END = cn("col-start-2 row-start-1 pl-2.5 whitespace-nowrap tabular-nums", ROW_QUIET);
+const HEADING = "text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]";
 
-const SECTION_SHAPE: Readonly<Record<TimelineSection, StateShape>> = {
+const SECTION_SHAPE: Readonly<Record<Exclude<TimelineSection, "commits">, StateShape>> = {
   remote: "diamond",
   pending: "hollow",
   unpushed: "half",
   shared: "check",
-  commits: "dot",
 };
 
 /**
@@ -271,7 +270,7 @@ export function StepList({
   };
   const staleLabel = t("track.reader.stale");
 
-  const sectionHead = (section: TimelineSection) => {
+  const sectionHead = (section: TimelineSection, isFirst: boolean) => {
     const label =
       section === "remote"
         ? t("track.remoteOnlyState")
@@ -287,12 +286,17 @@ export function StepList({
         key={`section-${section}`}
         data-testid="atlas-git-section"
         data-section={section}
-        className="flex min-w-0 items-center gap-2 pt-4 pr-5 pb-1.5 pl-3 first:pt-2"
+        className={cn(
+          "flex min-w-0 items-center gap-2",
+          isFirst ? "h-10 items-end pr-5 pb-1.5 pl-3" : "mt-5 mr-5 ml-3 h-11 border-t border-[color:var(--color-border-soft)]",
+        )}
       >
         <h3 className={cn("truncate", HEADING)}>{label}</h3>
-        <span aria-hidden className="flex shrink-0 items-center">
-          <StateMark shape={SECTION_SHAPE[section]} />
-        </span>
+        {section === "commits" ? null : (
+          <span aria-hidden className="flex h-5 shrink-0 items-center">
+            <StateMark shape={SECTION_SHAPE[section]} />
+          </span>
+        )}
       </li>
     );
   };
@@ -313,14 +317,14 @@ export function StepList({
     <ul data-testid="atlas-git-steps" className="flex flex-col" ref={listRef} onKeyDown={roving.onKeyDown}>
       {items.map((item, itemIndex) => {
         if (item.type === "section") {
-          return sectionHead(item.section);
+          return sectionHead(item.section, itemIndex === 0);
         }
         if (item.type === "day") {
           return (
             <li
               key={`day-${item.bucket.key}`}
               aria-hidden
-              className="flex gap-2 pt-3 pr-5 pb-1.5 pl-3 text-body leading-body text-[color:var(--color-text-tertiary)]"
+              className="flex h-10 items-end gap-2 pr-5 pb-1.5 pl-3 text-body text-[color:var(--color-text-tertiary)]"
             >
               {item.bucket.relation === "today" || item.bucket.relation === "yesterday" ? (
                 <>
@@ -392,9 +396,9 @@ export function StepList({
                   <span className={cn("truncate", !row.kind && "font-mono text-body")}>{row.label}</span>
                 </span>
                 <span className={ROW_WHY}>
-                  {t(documentStatusKey(row.status, row.kind !== null))} · <span className="font-mono">{row.path}</span>
+                  {t(documentStatusKey(row.status, row.kind !== null))} · <span className="font-mono text-label">{row.path}</span>
                 </span>
-                <span className="col-start-2 row-start-1 pl-2.5 leading-body-lg">
+                <span className="col-start-2 row-start-1 flex h-5 items-center pl-2.5">
                   <LineDelta delta={row.delta} />
                 </span>
               </button>
