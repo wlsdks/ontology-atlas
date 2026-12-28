@@ -432,6 +432,7 @@ fn register_operations<R: tauri::Runtime>(
 ) {
     work_status::register(catalogue, &work_status::Owners::of(app));
     document_recheck::operations::register(catalogue, &document_recheck::reads::Reads::of(app));
+    agent_harness::operations::register(catalogue, &agent_harness::reads::Reads);
     git_history::operations::register(catalogue, &git_history::reads::Reads);
     git_review::operations::register(catalogue, &git_review::reads::Reads);
     vault::operations::register(

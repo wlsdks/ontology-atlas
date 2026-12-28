@@ -81,6 +81,7 @@ dependencies = [
 name = "agent-harness"
 version = "0.1.0"
 dependencies = [
+ "act-door",
  "actor-kit",
  "agent-file-scan",
  "answer-format",
@@ -90,11 +91,13 @@ dependencies = [
  "git-calls",
  "granted-vault",
  "hardened-git",
+ "icu_normalizer",
  "libc",
  "log",
  "machine-calls",
  "model-calls",
  "project-source",
+ "repository-survey",
  "rfc3339-time",
  "rfd",
  "rustix",
@@ -105,6 +108,8 @@ dependencies = [
  "tauri",
  "test-folder",
  "test-git-settings",
+ "time",
+ "ts-rs",
  "uuid",
  "vault-index",
  "whole-characters",
