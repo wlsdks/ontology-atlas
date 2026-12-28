@@ -8,7 +8,7 @@ import { cameraBetween, project, type Point } from './camera';
 import { makeNote, makePlates, makeUsesCard } from './cards';
 import { makeGlows } from './colors';
 import { makeLabels, namesWithRoom } from './labels';
-import { ARRIVES_AT, cardWidth, cutAt, holds, grown, layOut, LEAVES_AT, wayOut, type Box, type Layout } from './layout';
+import { ARRIVES_AT, cardWidth, cutAt, holds, grown, layOut, LEAVES_AT, SLIM_QUERY, wayOut, type Box, type Layout } from './layout';
 import { litAt, pressLight, toldLight, type Focus, type FocusLight } from './lighting';
 import styles from './map.module.css';
 import { drawGrid, drawLight, drawMarks, drawTies, drawUse, type Frame } from './marks';
@@ -102,22 +102,23 @@ export const mount: MountScene = (stage, { text, textBottom, textRight }) => {
   function planned(): Plan {
     const { width, height } = box;
     const words: Box = { ...NO_WORDS, right: textRight?.() ?? 0, bottom: textBottom() };
-    const now = [width, height, words.right, words.bottom].join();
+    const slim = window.matchMedia?.(SLIM_QUERY).matches ?? false;
+    const now = [width, height, slim, words.right, words.bottom].join();
     if (plan && plannedFor === now) return plan;
     plannedFor = now;
     const all = [[changed.index, note.root] as const, ...cards];
     for (const [, one] of all) {
-      one.style.width = `${cardWidth(box)}px`;
+      one.style.width = `${cardWidth({ width, height, slim })}px`;
       one.style.minHeight = '';
     }
-    root.classList.toggle(styles.slim!, width < 1100);
+    root.classList.toggle(styles.slim!, slim);
     let tallest = note.root.offsetHeight;
-    if (width < 1100) {
+    if (slim) {
       // Under the map they all take the same room, so the map above them never has to move.
       tallest = Math.max(...all.map(([, one]) => one.offsetHeight));
       for (const [, one] of all) one.style.minHeight = `${tallest}px`;
     }
-    const layout = layOut(box, words, tallest, shop, changed);
+    const layout = layOut({ width, height, slim }, words, tallest, shop, changed);
     measure(layout);
     const cardBoxes = new Map(
       all.map(([domain, one]) => {
@@ -138,7 +139,7 @@ export const mount: MountScene = (stage, { text, textBottom, textRight }) => {
     box = budget.fit(canvas, root, box, sharp);
     const { width, height, dpr } = box;
     const { layout, words, cut, named, cardBoxes, plate } = planned();
-    const { slim, from, to } = layout;
+    const { from, to, stage: { slim } } = layout;
     const rise = easeInOut(between(t, ...RISES));
     const camera = cameraBetween(from, to, rise);
     const lights: readonly FocusLight[] = focused.length ? focused.map((focus) => pressLight(focus, shop)) : [toldLight(changed.index, t, shop)];

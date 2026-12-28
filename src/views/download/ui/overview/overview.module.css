@@ -164,7 +164,7 @@
   }
 }
 
-@media (width < 68.75rem) {
+@media (width < 87.5rem) {
   .map .head {
     top: 64px;
     right: 32px;

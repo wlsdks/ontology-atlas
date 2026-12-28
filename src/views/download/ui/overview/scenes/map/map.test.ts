@@ -50,9 +50,10 @@ describe('the map of the example shop', () => {
   it.each([
     [1728, 1085, 320, { left: 0, top: 0, right: 520, bottom: 280 }],
     [1440, 960, 320, { left: 0, top: 0, right: 560, bottom: 260 }],
+    [1280, 1240, 260, { left: 0, top: 0, right: 1000, bottom: 215 }],
     [820, 1240, 260, { left: 0, top: 0, right: 788, bottom: 215 }],
   ])('keeps the changed part and everything that uses it clear of the words, the card and the edge at %ix%i', (width, height, noteHeight, words: Box) => {
-    const layout = layOut({ width, height }, words, noteHeight, shop, payment);
+    const layout = layOut({ width, height, slim: width < 1400 }, words, noteHeight, shop, payment);
     const { left, topOf } = layout.card;
     const card: Box = { left, top: topOf(noteHeight), right: left + cardWidth(layout.stage), bottom: topOf(noteHeight) + noteHeight };
     for (const { index } of [payment, ...lit.users.map(({ domain }) => shop.places[domain]!)]) {

@@ -129,9 +129,9 @@ export const mount: MountScene = (stage, { text }) => {
 
     const still = done > 0 ? files.filter((_, at) => !taken.has(at) && shares[at]! > 0.5).length : ticked;
     say(commit, text('commit', { count: still }));
-    const answers = rests() && done === 0 && ticked > 0;
-    if (answers) commit.dataset.act = 'commit';
-    else delete commit.dataset.act;
+    // Pressed, it keeps its act: the page reads it after this to move the focus on.
+    if (rests() && ticked > 0) commit.dataset.act = 'commit';
+    else if (done === 0) delete commit.dataset.act;
     commit.disabled = done > 0 || ticked === 0;
     say(subject, text(committed ? 'subjectNeeded' : 'subject'));
     subject.classList.toggle(styles.empty!, committed);

@@ -54,7 +54,8 @@
 .map {
   position: relative;
   width: 100%;
-  height: max(960px, 100svh);
+  /* A window taller than it is wide gives no more room beside the part in the middle. */
+  height: max(960px, min(100svh, 66vw));
 }
 
 /* The Git screen is laid out for each width instead of drawn smaller: its lines are there to be read. */
@@ -63,11 +64,13 @@
   height: 700px;
 }
 
-@media (width < 68.75rem) {
+@media (width < 87.5rem) {
   .map {
     height: 1240px;
   }
+}
 
+@media (width < 68.75rem) {
   .git {
     height: 1010px;
   }

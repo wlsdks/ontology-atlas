@@ -10,6 +10,8 @@ export interface Point {
 
 /** What `project` needs of a camera: where it looks, how far away it is and how it is turned. */
 export interface Camera {
+  /** The pixels a map unit takes at the place it looks at. */
+  readonly scale: number;
   readonly lens: number;
   readonly x: number;
   readonly y: number;
@@ -41,6 +43,7 @@ export interface Shot {
 const FAR = 1500;
 
 export const cameraOf = ({ x, y, centreX, centreY, scale, turn, flat, depth }: Shot): Camera => ({
+  scale,
   lens: FAR * scale,
   far: FAR,
   x,

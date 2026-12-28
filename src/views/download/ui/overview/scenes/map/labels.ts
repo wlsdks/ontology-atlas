@@ -51,8 +51,8 @@ export function makeLabels(shop: ShopMap, changed: Place, text: SceneText) {
     nameOf,
     listOf,
     /** Reads every label's size once for a stage; the ones beside their mark give way to the card and to the next part. */
-    measure({ stage, rest, slim }: Layout) {
-      const edge = slim ? stage.width - 24 : stage.width - margin(stage.width) - cardWidth(stage) - 24;
+    measure({ stage, rest }: Layout) {
+      const edge = stage.slim ? stage.width - 24 : stage.width - margin(stage.width) - cardWidth(stage) - 24;
       for (const one of made) if (!beside.has(one.place.id)) one.size = sizeOf(one.root);
       for (const one of made) {
         if (!beside.has(one.place.id)) continue;

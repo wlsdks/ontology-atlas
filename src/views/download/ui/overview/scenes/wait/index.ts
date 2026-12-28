@@ -24,7 +24,7 @@ type Answer = keyof typeof ANSWERS;
  */
 export const mount: MountScene = (stage, { text }) => {
   const before = rows.says(text('before'));
-  const command = rows.ran(MAIL_COMMAND);
+  const command = rows.ran(MAIL_COMMAND.join(' '));
   // Said aloud when an answer changes it.
   const said = element('p', styles.said);
   said.setAttribute('role', 'status');
@@ -51,7 +51,7 @@ export const mount: MountScene = (stage, { text }) => {
     'div',
     styles.question,
     element('p', styles.title, text('asks')),
-    element('p', styles.command, MAIL_COMMAND),
+    element('p', styles.command, MAIL_COMMAND.join(' ')),
     element('p', styles.note, text('purpose')),
     element('div', styles.answers, buttons.allow, buttons.deny, element('span', styles.instead, text('instead'))),
   );

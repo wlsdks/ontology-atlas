@@ -20,8 +20,13 @@ export const grown = ({ left, top, right, bottom }: Box, by: number): Box => ({ 
 export const meet = (a: Box, b: Box): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 export const holds = ({ left, top, right, bottom }: Box, { x, y }: { x: number; y: number }): boolean => x > left && x < right && y > top && y < bottom;
 
-/** Below this width the words stand over the map, and the card under it. */
-const SLIM = 1100;
+/** A stage and whether its words stand over the map and its card under it, for want of room beside it. */
+export interface Stage extends Size {
+  readonly slim: boolean;
+}
+
+/** The same question the stylesheets ask, so a scroll bar's width cannot part the two. */
+export const SLIM_QUERY = '(width < 87.5rem)';
 /** The section's own line stands in this much of the stage's foot. */
 const FOOT = 62;
 
@@ -36,8 +41,7 @@ const LOW = { turn: 0.66, flat: 0.417, depth: 0.652 } as const;
 const ABOVE = { turn: 0, flat: 1, depth: 0.2385 } as const;
 
 export interface Layout {
-  readonly stage: Size;
-  readonly slim: boolean;
+  readonly stage: Stage;
   /** Low beside the part two tasks changed, as the page's first screen leaves it, and then above the map. */
   readonly from: Shot;
   readonly to: Shot;
@@ -47,13 +51,12 @@ export interface Layout {
 }
 
 /** `noteHeight` is the task's own card at the width `cardWidth` gives it. */
-export function layOut(stage: Size, words: Box, noteHeight: number, shop: ShopMap, changed: Place): Layout {
-  const { width, height } = stage;
-  const slim = width < SLIM;
+export function layOut(stage: Stage, words: Box, noteHeight: number, shop: ShopMap, changed: Place): Layout {
+  const { width, height, slim } = stage;
   const cardWide = cardWidth(stage);
   const card = {
     width: cardWide,
-    left: width - (slim ? 24 : margin(width)) - cardWide,
+    left: slim ? (width - cardWide) / 2 : width - margin(width) - cardWide,
     // Beside the map a card stands at the middle; under it, on the section's own line.
     topOf: (own: number) => (slim ? height - FOOT - own : (height - own) / 2),
   };
@@ -71,25 +74,25 @@ export function layOut(stage: Size, words: Box, noteHeight: number, shop: ShopMa
     centreY: slim ? mapMiddle : height * 0.545,
   };
   const camera = cameraOf(to);
-  return { stage, slim, from, to, card, rest: new Map(shop.domains.map((domain) => [domain.index, project(camera, domain.x, domain.y)!])) };
+  return { stage, from, to, card, rest: new Map(shop.domains.map((domain) => [domain.index, project(camera, domain.x, domain.y)!])) };
 }
 
 /** The section's side margin, as its words and its line have it. */
 export const margin = (width: number): number => clamp(width * 0.024, 24, 52);
-export const cardWidth = ({ width }: Size): number => (width < SLIM ? width - 48 : clamp(width * 0.25, 340, 440));
+export const cardWidth = ({ width, slim }: Stage): number => (slim ? Math.min(1000, width - 48) : clamp(width * 0.25, 340, 440));
 
 /** How far around a domain its concepts stand, in units of the map. */
 const REACH = 95;
 const REACH_SLIM = 60;
 
 /** The domains that the card, the words or the stage's edge would cut: they fade out as the view rises. */
-export function cutAt({ rest, stage, slim, card }: Layout, cards: Size, words: Box, stays: ReadonlySet<number>): ReadonlySet<number> {
+export function cutAt({ rest, stage, card }: Layout, cards: Size, words: Box, stays: ReadonlySet<number>): ReadonlySet<number> {
   const top = card.topOf(cards.height);
   const behind: Box = { left: card.left, top, right: card.left + card.width, bottom: top + cards.height };
   const out = new Set<number>();
   for (const [domain, { x, y, k }] of rest) {
     if (stays.has(domain)) continue;
-    const reach = (slim ? REACH_SLIM : REACH) * k;
+    const reach = (stage.slim ? REACH_SLIM : REACH) * k;
     const past = x < reach || x > stage.width - reach || y < reach * 0.7 || y > stage.height - reach - 40;
     const own: Box = { left: x - HALO * k, top: y - HALO * k, right: x + HALO * k, bottom: y + HALO * k + 28 };
     if (past || meet(grown(behind, reach), { left: x, top: y, right: x, bottom: y }) || meet(grown(words, 20), own)) out.add(domain);
