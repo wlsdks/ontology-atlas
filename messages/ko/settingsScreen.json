@@ -37,5 +37,5 @@
   "opensWithMacKeywords": "로그인, 시작, 자동 실행, 부팅, 메뉴 막대",
   "planUseLabel": "메뉴 막대에 사용 한도 보기",
   "planUseCaption": "메뉴 막대의 창을 열면 Claude Code와 Codex가 한도를 얼마나 썼는지 보여 줘요. 그때 Codex가 OpenAI에 물어봐요.",
-  "planUseKeywords": "사용 한도, 사용량, 요금제, 클로드, 코덱스, 메뉴 막대"
+  "planUseKeywords": "사용 한도, 사용량, 요금제, Claude, 클로드, Codex, 코덱스, 메뉴 막대"
 }
