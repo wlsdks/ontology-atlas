@@ -401,6 +401,10 @@ fn a_command_runs_as_where_it_is_typed_and_its_menu_is_left_to_the_person() {
         let message = OwnMessage::new(Uuid::new_v4(), text).unwrap();
         talk.desk.terminals.send(&talk.id, &message)
     };
+    // Claude Code offers another mode for good here, which Escape declines.
+    assert_eq!(send("/model"), Err(NotTyped::MenuStands));
+    talk.desk.terminals.write(&talk.id, "\x1b").unwrap();
+    thread::sleep(Duration::from_secs(1));
     assert_eq!(send("/model"), Ok(Sent::CommandEntered));
     talk.screen.wait_for("Select model");
     assert_eq!(send("HELLO"), Err(NotTyped::MenuStands));
