@@ -37,7 +37,7 @@ impl OfWhat {
             terminal: terminal.to_owned(),
             work: WorkFolder::of(folder),
             atlas_server: run.atlas_server.clone(),
-            first_message: (!run.waits_to_be_heard()).then(|| run.message.clone()),
+            first_message: (!run.is_typed_later()).then(|| run.message.clone()),
             first_written_by: run.written_by,
             begins: Some(match run.start {
                 RuledStart::Anew(_) => Begins::Anew,

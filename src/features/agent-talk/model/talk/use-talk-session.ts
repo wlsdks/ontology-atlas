@@ -782,10 +782,8 @@ export function useTalkSession({
         throw new NotSent();
       }
       // The person may enter it later or never, and what comes of it is heard of as if they typed it there.
-      if (became.kind === 'typed-only') {
-        setIsTypedOnly(true);
-        return { stopReason: 'command' };
-      }
+      setIsTypedOnly(became.kind === 'typed-only');
+      if (became.kind === 'typed-only') return { stopReason: 'command' };
       if (became.kind === 'needs-new-start') {
         await endForNewStart();
         if (generationRef.current !== generation) return { stopReason: 'cancelled' };

@@ -442,7 +442,7 @@ fn a_command_typed_in_the_terminal_locks_nothing_once_its_menu_is_closed() {
 }
 
 #[test]
-fn a_command_is_entered_though_its_list_stands_below_and_nothing_waits_for_it_to_be_said_back() {
+fn a_command_is_entered_and_nothing_waits_for_it_to_be_said_back() {
     let scene = Scene::resting();
     assert_eq!(scene.send("/model"), Ok(Sent::CommandEntered));
     scene.until_state(Some(SentState::CommandEntered));

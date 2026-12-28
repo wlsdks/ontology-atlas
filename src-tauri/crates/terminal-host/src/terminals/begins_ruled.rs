@@ -18,21 +18,43 @@ const LATER_LOOK_GAP: Duration = Duration::from_secs(1);
 const LOOKS_OFTEN_FOR: Duration = Duration::from_secs(30);
 /// How long after its first report an agent is looked for that its shell was not yet seen to put in front.
 const LOOKS_FOR_THE_AGENT: Duration = Duration::from_secs(5);
+/// The input line of a program that tells nothing by then stands for so long before a message goes into it.
+const LINE_STANDS_FOR: Duration = Duration::from_millis(500);
 /// Something may stand in the way of the message for a moment, as a notice that is drawn.
 const TRIES_FOR: Duration = Duration::from_mins(1);
 
-pub(super) fn watch(terminal: &Arc<Terminal>, first: Option<OwnMessage>) -> std::io::Result<()> {
+/// The first message of a run, where more is to be done or told of it than that it stands in the call.
+pub(super) enum First {
+    TypedLater(OwnMessage),
+    /// The program runs it as it begins.
+    CommandOfTheCall(OwnMessage),
+}
+
+/// What of a run its beginning waits for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WaitsFor {
+    AReport,
+    /// Its program tells nothing before it works on a message.
+    TheLine,
+}
+
+pub(super) fn watch(terminal: &Arc<Terminal>, first: Option<First>) -> std::io::Result<()> {
+    let mut waits_for = WaitsFor::AReport;
     if let (Some(first), Some(hooks)) = (&first, terminal.hooks()) {
-        hooks.is_sent_later(first);
+        let (First::TypedLater(message) | First::CommandOfTheCall(message)) = first;
+        hooks.is_sent_later(message);
+        if !hooks.is_heard_before_a_message() {
+            waits_for = WaitsFor::TheLine;
+        }
     }
     // Held weakly, so a terminal that is forgotten goes.
     let terminal = Arc::downgrade(terminal);
     let watches = move || {
         let mut is_found = false;
-        let is_heard = until_heard(&terminal, &mut is_found);
-        begins(&terminal, is_heard, first);
+        let has_begun = until_begun(&terminal, waits_for, &mut is_found);
+        begins(&terminal, has_begun, first);
         // The message did not wait for it.
-        if is_heard && !is_found {
+        if has_begun && !is_found {
             looks_for_the_agent(&terminal);
         }
     };
@@ -42,18 +64,26 @@ pub(super) fn watch(terminal: &Arc<Terminal>, first: Option<OwnMessage>) -> std:
         .map(drop)
 }
 
-fn begins(terminal: &Weak<Terminal>, is_heard: bool, first: Option<OwnMessage>) {
+fn begins(terminal: &Weak<Terminal>, has_begun: bool, first: Option<First>) {
     let Some(terminal) = terminal.upgrade() else {
         return;
     };
     let Some(hooks) = terminal.hooks() else {
         return;
     };
-    if !is_heard && !hooks.has_ended() {
+    if !has_begun && !hooks.has_ended() {
         hooks.tells_nothing();
     }
+    let first = match first {
+        Some(First::CommandOfTheCall(first)) if !hooks.has_ended() => {
+            hooks.ran_with_its_call(&first);
+            None
+        }
+        Some(First::TypedLater(first)) => Some(first),
+        _ => None,
+    };
     if let Some(first) = first {
-        if is_heard {
+        if has_begun {
             send(&terminal, hooks, &first);
         } else if hooks.has_ended() {
             hooks.is_not_sent(&first, WhyNotEntered::Gone);
@@ -64,7 +94,7 @@ fn begins(terminal: &Weak<Terminal>, is_heard: bool, first: Option<OwnMessage>) 
 }
 
 /// No as well once it ended, or its input line stands and nothing was heard.
-fn until_heard(terminal: &Weak<Terminal>, is_found: &mut bool) -> bool {
+fn until_begun(terminal: &Weak<Terminal>, waits_for: WaitsFor, is_found: &mut bool) -> bool {
     let since = Instant::now();
     let mut line_since = None;
     let mut asked = None;
@@ -97,6 +127,9 @@ fn until_heard(terminal: &Weak<Terminal>, is_found: &mut bool) -> bool {
             }
             if matches!(look, Look::EmptyLine | Look::Words(_)) {
                 let line_since: Instant = *line_since.get_or_insert_with(Instant::now);
+                if waits_for == WaitsFor::TheLine && line_since.elapsed() >= LINE_STANDS_FOR {
+                    return true;
+                }
                 if line_since.elapsed() >= hooks.is_heard_within() {
                     return false;
                 }

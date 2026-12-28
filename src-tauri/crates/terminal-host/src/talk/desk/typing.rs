@@ -89,6 +89,12 @@ pub(crate) struct Hand<'a> {
 }
 
 impl Hand<'_> {
+    /// Whether the agent tells nothing before it works on a message, so its silence is no sign of a thing.
+    fn may_be_silent(&self) -> bool {
+        self.program
+            .is_some_and(|program| !program.is_heard_before_a_message())
+    }
+
     fn size(&self) -> Size {
         *self.size.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -175,7 +181,7 @@ impl Door {
             .is_some_and(|at| at.elapsed() < STOPS_WITHIN);
         if self.end.is_some() || !is_there(&hand.carried.flow()) || typing.stands == Stands::Gone {
             Some(NotTyped::Gone)
-        } else if typing.stands == Stands::NotHeard {
+        } else if typing.stands == Stands::NotHeard && !hand.may_be_silent() {
             Some(NotTyped::NotHeard)
         } else if self.may_be_asked() {
             Some(NotTyped::Asks)
@@ -317,10 +323,15 @@ impl HookDoor {
         Sent::NotEntered(why)
     }
 
-    /// The person sees it from now on, and it is typed once the agent can take it.
+    /// The person sees it from now on, and it goes in once the agent can take it.
     pub(crate) fn is_sent_later(&self, message: &OwnMessage) {
         let text = message.text.clone();
         self.tell(&mut locked(&self.door), message, Sending::Types { text });
+    }
+
+    /// It stood in the call of the program, which ran it as that began.
+    pub(crate) fn ran_with_its_call(&self, message: &OwnMessage) {
+        self.tell(&mut locked(&self.door), message, Sending::CommandEntered);
     }
 
     /// Nothing of it was typed.
@@ -339,6 +350,10 @@ impl HookDoor {
 
     pub(crate) fn is_heard_within(&self) -> Duration {
         self.program.is_heard_within()
+    }
+
+    pub(crate) fn is_heard_before_a_message(&self) -> bool {
+        self.program.is_heard_before_a_message()
     }
 
     /// Whether a report of the agent was told by now.
@@ -443,9 +458,7 @@ impl HookDoor {
         }
     }
 
-    /// `listed`: how many rows below the line looked like a list before the message was typed. Return behind a
-    /// message would choose of a list that came since. Behind a command it runs what that list has for it, as
-    /// where the person types it.
+    /// `listed`: how many rows below the line looked like a list before the message was typed.
     fn enter(
         &self,
         message: &OwnMessage,
@@ -464,8 +477,7 @@ impl HookDoor {
             let may_be_asked = door.may_be_asked();
             let entered = hand.type_where(drawn, Typed::Key(RETURN), |drawn| {
                 let stands = matches!(drawn.look(), Look::Words(words) if reads_as(self.program, &words, &message.as_drawn()))
-                    && (message.is_a_command()
-                        || drawn.listed().is_some_and(|now| now <= listed));
+                    && drawn.listed().is_some_and(|now| now <= listed);
                 if !stands {
                     stands_since = None;
                     return Err(NotTyped::LineNotFound);

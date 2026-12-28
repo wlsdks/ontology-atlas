@@ -55,6 +55,7 @@ sub draws_a_line {
   my $enter = sub { my $text = $line; $line = "";
     $text =~ s/\[Pasted Content \d+ chars\]/held("pasted")/e; $text =~ s/\r/\n/g; $text =~ s/\s+$//;
     $did->("entered " . substr($text, 0, 60)); push @said, "$sign " . substr($text, 0, 40);
+    return if $text =~ m{^/};
     my $is_new = !$turn; $turn = "l" . $turns++ if $is_new;
     $hook->("UserPromptSubmit", prompt => Encode::decode("UTF-8", $text), turn_id => $turn);
     if ($text !~ /WORKS/ && $is_new) { $hook->("Stop", last_assistant_message => "", turn_id => $turn); $turn = "" } };
