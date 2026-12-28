@@ -506,6 +506,7 @@ fn register_operations<R: tauri::Runtime>(
         app.state::<started_work::StartedWork>().inner(),
     );
     branch_acts::register(catalogue, &branch_acts::BranchActs);
+    compositions::tickets::operations::register(catalogue, &compositions::tickets::reads::Reads);
 }
 
 #[cfg(target_os = "macos")]
