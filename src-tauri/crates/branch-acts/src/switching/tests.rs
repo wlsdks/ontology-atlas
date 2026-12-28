@@ -5,10 +5,10 @@ use std::fs;
 use act_door::Became;
 
 use super::*;
-use crate::planted::{
+use crate::refusal::{NotStashable, UnfinishedAct};
+use crate::test_repository::{
     Ended, Planted, git_in, go_way, names, run_in, stashed_on_the_way, switched, write_in,
 };
-use crate::refusal::{NotStashable, UnfinishedAct};
 
 mod names_of_others;
 #[cfg(unix)]

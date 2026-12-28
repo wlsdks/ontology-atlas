@@ -71,7 +71,9 @@ impl Here {
 /// The top of the repository around the folder a page named, under its grant as it is now.
 pub(crate) fn top_of(vault: &AskedVault) -> Result<PathBuf, BranchActFailure> {
     let vault = vault.granted().map_err(BranchActFailure::Vault)?;
-    find_repo_root_or_refusal(&vault)?.ok_or(BranchActFailure::NoRepository)
+    find_repo_root_or_refusal(&vault)
+        .map_err(|error| BranchActFailure::of(&error))?
+        .ok_or(BranchActFailure::NoRepository)
 }
 
 /// Refuses in the middle of a merge or another act, and beside files left in conflict.

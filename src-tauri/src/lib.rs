@@ -15,6 +15,7 @@
 
 use ::agent_setup::{connectors, detection, install, isolation, runtime};
 #[cfg(test)]
+use ::branch_acts;
 use ::confined_files::verbatim;
 use ::mac_hand;
 use agent_harness::{agent_files, harness_improve, harness_scopes};

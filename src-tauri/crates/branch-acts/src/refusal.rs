@@ -154,7 +154,7 @@ impl From<BranchActFailure> for Halted {
 
 impl From<String> for Halted {
     fn from(error: String) -> Self {
-        Self::Failed(BranchActFailure::from(error))
+        Self::Failed(BranchActFailure::of(&error))
     }
 }
 

@@ -13,16 +13,11 @@ mod branch_names;
 mod git_answers;
 mod here;
 mod operations;
-#[cfg(test)]
-#[expect(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "it makes and reads a repository with the plain Git"
-)]
-mod planted;
 mod refusal;
 mod stashes;
 mod switching;
+#[cfg(test)]
+mod test_repository;
 
 pub use operations::register;
 
