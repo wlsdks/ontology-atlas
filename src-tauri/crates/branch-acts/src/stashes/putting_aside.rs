@@ -60,7 +60,7 @@ impl From<String> for Box<PutAside> {
 /// this, nothing is begun: a page waits two minutes for the whole press.
 const LONGEST_PROOF: Duration = Duration::from_mins(1);
 
-/// How often a stash is made again that is on the list already.
+/// How often a stash is made again that is on the list already, or stored again that is gone from it.
 const MAKES: usize = 5;
 
 /// Tells the act log of the stash before it is on any list, and answers whether the line is there.
@@ -147,19 +147,28 @@ fn clear(turn: &Turn, top: &Path, here: &Here, made: &Made, mut aside: SetAside)
         Ok(()) if !between_steps(top) => BranchActFailure::GitStopped.into(),
         Ok(()) => match unstaged(turn, top, made) {
             Changed::Done => {
+                // The files go now, and the stash is all there is of them then.
+                if !is_kept_on_list(turn, top, made) {
+                    aside.put_back();
+                    return PutAside::Unclear(stash);
+                }
                 let elsewhere = match aside.delete() {
                     Ok(elsewhere) => elsewhere,
                     Err(aside) => {
                         // What was staged is staged no more, so the stash stays.
                         let unproved = aside.put_back();
                         let why = BranchActFailure::GitStopped.into();
-                        return kept(top, stash, &unproved, why);
+                        return kept(turn, top, made, &unproved, why);
                     }
                 };
                 between_steps(top);
                 // The committed files are new to Git, and each look would read them.
                 let _ = run_git_write(turn, top, &["update-index", "-q", "--refresh"]);
-                return match left_with(top, &elsewhere) {
+                let left = left_with(top, &elsewhere);
+                if !is_kept_on_list(turn, top, made) {
+                    return PutAside::Unclear(stash);
+                }
+                return match left {
                     Ok(left) if left.is_empty() => PutAside::Done(stash),
                     Ok(left) => {
                         let files = left.clone();
@@ -178,7 +187,13 @@ fn clear(turn: &Turn, top: &Path, here: &Here, made: &Made, mut aside: SetAside)
                 if unproved.is_empty() {
                     return PutAside::Unclear(stash);
                 }
-                return kept(top, stash, &unproved, BranchActFailure::GitStopped.into());
+                return kept(
+                    turn,
+                    top,
+                    made,
+                    &unproved,
+                    BranchActFailure::GitStopped.into(),
+                );
             }
         },
         Err(None) => BranchActFailure::Changed.into(),
@@ -194,17 +209,34 @@ fn clear(turn: &Turn, top: &Path, here: &Here, made: &Made, mut aside: SetAside)
     let unproved = aside.put_back();
     // Another program may have written the index too.
     let is_as_before = || unproved.is_empty() && staged_now(top).as_ref() == Ok(&made.staged);
-    if is_as_before() && drop_exactly(turn, top, &stash) == TakenOff::Dropped {
+    let is_off = |how| matches!(how, TakenOff::Dropped | TakenOff::Absent);
+    if is_as_before() && is_off(drop_exactly(turn, top, &stash)) {
         return PutAside::Halted(why);
     }
-    kept(top, stash, &unproved, why)
+    kept(turn, top, made, &unproved, why)
 }
 
-fn kept(top: &Path, stash: String, unproved: &[Vec<u8>], why: Halted) -> PutAside {
+fn kept(turn: &Turn, top: &Path, made: &Made, unproved: &[Vec<u8>], why: Halted) -> PutAside {
+    let stash = made.hash.clone();
     match left_with(top, unproved) {
-        Ok(left) => PutAside::Kept { stash, left, why },
-        Err(_) => PutAside::Unclear(stash),
+        Ok(left) if is_kept_on_list(turn, top, made) => PutAside::Kept { stash, left, why },
+        _ => PutAside::Unclear(stash),
     }
+}
+
+/// Whether the list has the stash of this press. Another program may have dropped it, or all of them, and
+/// then it is stored again: nobody was told of it yet.
+fn is_kept_on_list(turn: &Turn, top: &Path, made: &Made) -> bool {
+    for _ in 0..MAKES {
+        match listed(top) {
+            Ok(list) if list.contains(&made.hash) => return true,
+            Ok(_) => {
+                let _ = is_stored_as(turn, top, &made.hash, &made.message);
+            }
+            Err(_) => return false,
+        }
+    }
+    false
 }
 
 /// What is uncommitted in the folder, and `more`, which Git may pass over or not be able to look at.

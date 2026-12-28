@@ -152,7 +152,9 @@ pub(crate) fn require_possible(top: &Path, here: &Here) -> Result<(), Halted> {
 /// list. Not so when it answers `false`: the stash is kept.
 pub(crate) fn is_put_back(turn: &Turn, top: &Path, stash: &str) -> bool {
     let args = ["stash", "apply", "--index", "--quiet", stash];
-    is_made(turn, top, &args) == Some(true) && drop_exactly(turn, top, stash) == TakenOff::Dropped
+    let is_off = || drop_exactly(turn, top, stash);
+    is_made(turn, top, &args) == Some(true)
+        && matches!(is_off(), TakenOff::Dropped | TakenOff::Absent)
 }
 
 /// How taking one stash off the list ended.
