@@ -1,7 +1,8 @@
 import { mix } from '../../../../lib/scene/easing';
 import type { SceneText } from '../../../../lib/scene/scene';
-import { element } from '../element';
-import { added, lineIcon, removed, say } from './drawing';
+import { element, say } from '../element';
+import { lineIcon } from '../line-icon';
+import { added, removed } from './drawing';
 import { EDITS, linesAfter, PHONE_COMMAND, STOCK_COMMAND, TEST_COMMAND } from './example';
 import { doingAt, type Moment } from './timeline';
 import styles from './window.module.css';

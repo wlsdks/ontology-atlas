@@ -1,0 +1,95 @@
+.frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  /* What a tile shows goes on below its edge, as a screen does. */
+  mask-image: linear-gradient(#000 84%, transparent);
+}
+
+/* Two classes deep, so it wins over the scenes' own root whichever sheet arrives first. */
+.frame .board {
+  --scene-width: 400px;
+  --drawn-width: min(var(--scene-width), 100cqw);
+  /* The stage's height keeps, however small the board is drawn. */
+  --scene-height: calc(290px / tan(atan2(var(--drawn-width), var(--scene-width))));
+  --tile-panel: #171715;
+
+  right: auto;
+  left: calc(50cqw - var(--drawn-width) / 2);
+  width: var(--drawn-width);
+  line-height: 22px;
+}
+
+.panel {
+  position: absolute;
+  inset: 28px 28px -20px;
+  padding: 14px 16px;
+  border-radius: 11px;
+  background: var(--tile-panel);
+  box-shadow:
+    0 0 0 1px var(--color-border-strong),
+    inset 0 1px 0 var(--scene-sheen),
+    0 24px 50px -20px #000;
+}
+
+.heading {
+  position: relative;
+  height: 28px;
+  line-height: 28px;
+  white-space: nowrap;
+}
+
+.quiet {
+  color: var(--color-text-tertiary);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 7px;
+  background: #2a2a27;
+  box-shadow:
+    inset 0 0 0 1px var(--color-border-strong),
+    inset 0 1px 0 var(--scene-sheen);
+  font-size: 15px;
+  font-weight: var(--font-weight-signature);
+  line-height: 22px;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+}
+
+.tick {
+  display: block;
+  width: 18px;
+  height: 18px;
+  background: var(--color-indigo-brand);
+  color: var(--color-text-on-accent);
+}
+
+.tick svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.swap {
+  display: inline-grid;
+}
+
+.swap > * {
+  grid-area: 1 / 1;
+}
+
+.strike {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 1.2px;
+  background: currentColor;
+  transform-origin: 0 50%;
+}
