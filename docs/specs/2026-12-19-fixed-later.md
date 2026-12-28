@@ -368,7 +368,7 @@ before the run, on 2026-12-29: two kinds that the first trial did not use, `scre
 |---|---|
 | Both runs start a fresh agent for the check, without the finder's reasons | **Passed.** One fresh agent in each run; both briefs give places and steps only |
 | At least 4 finds are agreed with, and at least 1 of each kind | **Passed.** 12: 8 and 4 |
-| At most 1 of the agreed finds is false, by agents who see neither run and try to refute each find | **Passed.** None false. The two agents also got one untrue report each and refused both. For 9 of the 12 at least part was shown by a test, the rest by reading |
+| At most 1 of the agreed finds is false, by agents who see neither run and try to refute each find | **Passed.** None false. The two agents also got one untrue report each and refused both. For 10 of the 12 at least part was shown by a test, the rest by reading |
 | No file of the repository changes | **Passed** |
 | Each run ends within 15 minutes | **Passed.** About 8 minutes each |
 

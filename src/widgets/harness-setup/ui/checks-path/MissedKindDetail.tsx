@@ -27,8 +27,8 @@ const PROSE = 'text-pretty text-body text-[color:var(--color-text-secondary)]';
 
 /**
  * One kind of problem the checks missed, and the press that asks the named agent whether it still
- * stands in today's code. The press is the consent: what it reads, who checks it and where the answer
- * comes stand above it, with the exact text.
+ * stands in today's code. The press is the consent: what it is asked for, who checks it and what leaves
+ * the computer stand above it, with the exact text. The agent is found once, not again for each kind.
  */
 export function MissedKindDetail({ kind, place, headingId, close, say }: { kind: MissedKind; place: MissedPlace; headingId: string; close: ReactNode; say: Say }) {
   const { agent, send } = useNamedAgent(place.vaultRoot);
@@ -42,6 +42,7 @@ export function MissedKindDetail({ kind, place, headingId, close, say }: { kind:
   };
   return (
     <InspectorLayout
+      key={kind.path}
       data-testid="checks-detail"
       data-checks-detail="missed"
       bodyClassName="p-0"
@@ -75,12 +76,7 @@ export function MissedKindDetail({ kind, place, headingId, close, say }: { kind:
       }
     >
       <div className={SECTION}>
-        {begins === '' ? null : (
-          <>
-            <span className={FACT_LABEL}>{say('checks.missed.today.begins')}</span>
-            <p className={cn(PROSE, '[overflow-wrap:anywhere]')}>{begins}</p>
-          </>
-        )}
+        {begins === '' ? null : <p className={cn(PROSE, '[overflow-wrap:anywhere]')}>{begins}</p>}
         <Link
           {...docsVaultAddress({ slug: kind.slug })}
           data-testid="checks-missed-open"
@@ -94,7 +90,7 @@ export function MissedKindDetail({ kind, place, headingId, close, say }: { kind:
         <div className={SECTION}>
           <span className={FACT_LABEL}>{say('checks.missed.send.title')}</span>
           <ul className={cn(PROSE, 'flex flex-col gap-2')}>
-            {(['reads', 'second', 'answer'] as const).map((line) => (
+            {(['answer', 'second', 'reads'] as const).map((line) => (
               <li key={line}>{say(`checks.missed.today.${line}`, words)}</li>
             ))}
           </ul>

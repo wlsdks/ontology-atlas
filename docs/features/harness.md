@@ -245,9 +245,9 @@ turn. Nothing is sent before it, and a named agent that is gone at the press cha
 of sending the request to another. With no agent ready, a link to Agents stands in the button's place.
 Atlas reads no commit and writes no page.
 
-Once there are pages, their kinds stand there instead, in the overview's order, each with the number of
-fixes its page names, which Atlas has not checked; the path names their count on After merge, and Look
-again folds the request above under the list. The chosen kind's detail shows how its document begins and one press, **Look for this
+Once there are pages, their kinds stand there instead, in the overview's order, five until Show all, each with the
+number of fixes its page names; the screen says that Atlas has checked neither. The path names their count on After merge, and Find more
+the checks missed folds the request above under the list. The chosen kind's detail shows how its document begins and one press, **Look for this
 in today's code** (`harness.checks.missed.today.*`). It sends the named agent a request to search today's
 code for the same fault, to have a fresh agent that has not seen the search check each place, to answer in
 the conversation and to change no file. An agent that cannot start another is told to say that nothing

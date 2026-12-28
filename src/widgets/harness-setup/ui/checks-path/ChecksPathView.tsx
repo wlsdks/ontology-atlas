@@ -195,7 +195,7 @@ export function ChecksPathView({
         </div>
       )
     ) : kind && missedPlace ? (
-      <MissedKindDetail key={kind.path} kind={kind} place={missedPlace} headingId={DETAIL_HEADING_ID} close={close} say={say} />
+      <MissedKindDetail kind={kind} place={missedPlace} headingId={DETAIL_HEADING_ID} close={close} say={say} />
     ) : row ? (
       <ChecksDetail
         key={row.id}
@@ -268,7 +268,7 @@ export function ChecksPathView({
           {prelude}
           {header}
           {notices}
-          <ChecksPathBand stages={path.stages} missedCount={kinds.length} selected={selected} onSelect={selectStage} say={say} />
+          <ChecksPathBand stages={path.stages} missedCount={nothing ? 0 : kinds.length} selected={selected} onSelect={selectStage} say={say} />
           {list}
         </HarnessListPane>
         {docked && !nothing ? (
@@ -283,7 +283,8 @@ export function ChecksPathView({
       </HarnessPanes>
       {docked || nothing ? null : (
         <Dialog
-          open={detailOpen}
+          // A chosen page that has gone must not leave another's press under the pointer.
+          open={detailOpen && (chosenRow === null || chosenRow === focusId)}
           onClose={() => setDetailOpen(false)}
           size="md"
           labelledBy={selected === 'edit' ? EDIT_DETAIL_HEADING_ID : DETAIL_HEADING_ID}

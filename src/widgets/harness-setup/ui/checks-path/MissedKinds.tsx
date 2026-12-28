@@ -4,15 +4,16 @@ import { useNow } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { Button, RowButton, RowDisclosure } from '@/shared/ui';
 
-import { foundBy, type MissedKind } from '../../model/checks-path/repeated-fixes-kinds';
+import { foundBy, isOrdered, type MissedKind } from '../../model/checks-path/repeated-fixes-kinds';
 import { lastLook } from '../../model/checks-path/repeated-fixes-look';
 import { CELL_GAP, KIND_GRID, SUBGRID } from './checks-columns';
 import { FindMissed, type MissedPlace } from './MissedPress';
-import { GROUP_ROWS_SHOWN } from './stage-rows';
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
 
 const MINUTE_MS = 60_000;
+/** Fewer than a stage's own groups: what the stage runs stands below, and must not leave the window. */
+const KINDS_SHOWN = 5;
 const NOTE = 'text-pretty text-body text-[color:var(--color-text-tertiary)]';
 
 /** The key a kind's row is chosen by, beside the stage's own rows. */
@@ -46,13 +47,18 @@ export function MissedKinds({
   const againId = useId();
   const date = lastLook(place.docs, today);
   const agent = foundBy(place.docs);
-  const foldable = kinds.length > GROUP_ROWS_SHOWN;
-  const pastFold = foldable && kinds.slice(GROUP_ROWS_SHOWN).some((kind) => kindKey(kind) === focusId);
+  const foldable = kinds.length > KINDS_SHOWN;
+  const pastFold = foldable && kinds.slice(KINDS_SHOWN).some((kind) => kindKey(kind) === focusId);
   const all = !foldable || open || pastFold;
   const source =
-    date === null ? say('checks.missed.unfinished')
+    date === null || !isOrdered(place.docs) ? say('checks.missed.today.noOverview')
     : agent === null ? say('checks.missed.countedUnnamed', { date })
     : say('checks.missed.counted', { agent, date });
+  const toggle = () => {
+    setOpen(!all);
+    // A chosen kind past the fold would hold the list open.
+    if (all && pastFold) onSelect(kindKey(kinds[0]!));
+  };
   return (
     <section aria-labelledby={headingId} data-testid="checks-missed" className="flex min-w-0 flex-col border-b border-[color:var(--color-border-strong)] pt-3 pb-5">
       <div className="px-2.5">
@@ -63,11 +69,11 @@ export function MissedKinds({
       </div>
       <div className={cn(KIND_GRID, 'pt-1')}>
         <div aria-hidden data-checks-columns className={cn(SUBGRID, 'h-8 items-end px-2.5 pb-1.5 text-label text-[color:var(--color-text-tertiary)]')}>
-          <span>{say('checks.missed.column.order')}</span>
+          <span>{say('checks.missed.column.kind')}</span>
           <span>{say('checks.missed.column.times')}</span>
         </div>
         <ul id={listId} aria-labelledby={headingId} className={SUBGRID}>
-          {(all ? kinds : kinds.slice(0, GROUP_ROWS_SHOWN)).map((kind) => {
+          {(all ? kinds : kinds.slice(0, KINDS_SHOWN)).map((kind) => {
             const key = kindKey(kind);
             const selected = docked && key === focusId;
             return (
@@ -99,12 +105,12 @@ export function MissedKinds({
       </div>
       <div className="flex flex-wrap items-center gap-1 px-1 pt-1.5">
         {foldable ? (
-          <Button variant="ghost" size="sm" data-testid="checks-missed-toggle" aria-expanded={all} aria-controls={listId} onClick={() => setOpen(!all)}>
+          <Button variant="ghost" size="sm" data-testid="checks-missed-toggle" aria-expanded={all} aria-controls={listId} onClick={toggle}>
             {all ? say('checks.showFewer') : say('checks.showAll', { count: kinds.length })}
           </Button>
         ) : null}
         <Button variant="ghost" size="sm" data-testid="checks-missed-again" aria-expanded={again} aria-controls={againId} onClick={() => setAgain(!again)}>
-          {say('checks.missed.again')}
+          {say('checks.missed.today.more')}
         </Button>
       </div>
       <RowDisclosure open={again} id={againId} className="px-2.5 pt-3">

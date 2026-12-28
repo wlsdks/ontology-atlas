@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { VaultDoc } from '@/entities/docs-vault';
 
-import { foundBy, missedKinds, wholeSentences } from './repeated-fixes-kinds';
+import { foundBy, isOrdered, missedKinds, wholeSentences } from './repeated-fixes-kinds';
 
 const hash = (digit: string) => digit.repeat(40);
 const doc = (name: string, frontmatter: Record<string, unknown>) =>
@@ -31,7 +31,18 @@ describe('missedKinds', () => {
     const docs = [kind('a', [hash('1')])];
     expect(missedKinds(docs)).toHaveLength(1);
     expect(foundBy(docs)).toBeNull();
+    expect(isOrdered(docs)).toBe(false);
     expect(foundBy([overview([])])).toBe('Codex');
+    expect(isOrdered([overview(['a'])])).toBe(true);
+  });
+});
+
+describe('foundBy', () => {
+  it('lets no name reorder or outgrow the sentence it joins', () => {
+    const named = (found_by: unknown) => foundBy([doc('overview', { repeated_fixes_schema: 'repeated-fixes-overview/v1', found_by })]);
+    expect(named('Co\u202edex\n')).toBe('Codex');
+    expect(named('x'.repeat(61))).toBeNull();
+    expect(named(7)).toBeNull();
   });
 });
 
