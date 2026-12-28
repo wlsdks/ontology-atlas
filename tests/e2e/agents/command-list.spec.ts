@@ -30,6 +30,7 @@ test('a slash lists the commands, and the keyboard finds and runs one without le
 
   await page.keyboard.type('mer');
   await expect(sheet.getByRole('option')).toHaveCount(1);
+  await expect(sheet, 'no row is marked, and the line says what Enter does').toContainText('Enter writes /merge.');
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(box).toHaveValue('/mer');

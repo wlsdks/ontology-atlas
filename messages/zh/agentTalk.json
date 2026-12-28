@@ -683,8 +683,9 @@
     "wholeWords": "Codex 每写完一条消息才会传来。正在写的内容可以在终端中查看。"
   },
   "commandList": {
-    "label": "命令",
+    "label": "{agent} 命令",
     "foot": "按 Enter 直接运行，按 Tab 只填入名称。菜单或结果显示在终端里。",
+    "footWrites": "按 Enter 补全为 {command}，再按一次运行。",
     "what": {
       "clear": "清空当前对话并重新开始",
       "compact": "总结对话以腾出空间",

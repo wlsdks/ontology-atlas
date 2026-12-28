@@ -683,8 +683,9 @@
     "wholeWords": "Codex는 메시지를 다 쓴 뒤에 보내 줘요. 쓰는 중인 글은 터미널에서 볼 수 있어요."
   },
   "commandList": {
-    "label": "명령",
+    "label": "{agent} 명령",
     "foot": "Enter로 바로 실행하고, Tab으로 이름만 넣어요. 메뉴나 결과는 터미널에 보여요.",
+    "footWrites": "Enter로 {command}까지 써요. 한 번 더 누르면 실행해요.",
     "what": {
       "clear": "지금 대화를 비우고 새로 시작",
       "compact": "대화를 요약해 자리 만들기",

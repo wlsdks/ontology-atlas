@@ -10,6 +10,7 @@ import type { ChatT } from '../chat-panel-props';
 interface CommandListOf {
   t: ChatT;
   program: TalkProgramId;
+  agent: string;
   runtimeId: string;
   folder: string | null;
   fixId: string | null;
@@ -22,6 +23,8 @@ interface CommandListOf {
 
 export interface CommandList {
   sheet: CommandSheetProps;
+  /** Does what Enter does while the list is open; `false` where what is typed goes out as it stands. */
+  enter: () => boolean;
   takesKey: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean;
   /** What the message box says of the list to whoever hears it. */
   box: { 'aria-autocomplete': 'list'; 'aria-controls'?: string; 'aria-activedescendant'?: string };
@@ -30,7 +33,7 @@ export interface CommandList {
 const GUIDE_OF: Readonly<Record<TalkProgramId, string>> = { 'claude-code': 'CLAUDE.md', codex: 'AGENTS.md' };
 
 /** The list of commands while one is typed: which rows it has, which one Enter runs, and what each key does. */
-export function useCommandList({ t, program, runtimeId, folder, fixId, draft, canShow, setDraft, run }: CommandListOf): CommandList {
+export function useCommandList({ t, program, agent, runtimeId, folder, fixId, draft, canShow, setDraft, run }: CommandListOf): CommandList {
   const id = useId();
   const typed = slashQuery(draft);
   const own = useOwnCommands(runtimeId, folder, fixId, typed !== null);
@@ -53,6 +56,14 @@ export function useCommandList({ t, program, runtimeId, folder, fixId, draft, ca
   const open = canShow && !isClosed && fitting.length > 0;
   const isStillThere = moved !== null && moved.typed === typed && shown.some(({ name }) => name === moved.name);
   const active = typed === null ? null : isStillThere ? moved.name : firstToRun(program, shown, typed);
+
+  const whole = active === null && typed !== null ? toWriteWhole(program, shown, typed) : null;
+  const enter = (): boolean => {
+    if (!open || (active ?? whole) === null) return false;
+    if (active !== null) run(`/${active}`);
+    else setDraft(`/${whole}`);
+    return true;
+  };
 
   const takesKey = (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
     if (!open || typed === null || isImeComposing(event)) return false;
@@ -79,19 +90,20 @@ export function useCommandList({ t, program, runtimeId, folder, fixId, draft, ca
       setDraft(`/${begun} `);
       return takes();
     }
-    if (key !== 'Enter') return false;
-    if (active === null) {
-      const whole = toWriteWhole(program, shown, typed);
-      if (whole === null) return false;
-      setDraft(`/${whole}`);
-      return takes();
-    }
-    if (!event.repeat) run(`/${active}`);
+    if (key !== 'Enter' || (active ?? whole) === null) return false;
+    if (!event.repeat) enter();
     return takes();
   };
 
   return {
-    sheet: { id, open, label: t('commandList.label'), foot: t('commandList.foot'), commands: shown, active, onRun: (name) => run(`/${name}`) },
+    sheet: {
+      id, open, commands: shown, active,
+      label: t('commandList.label', { agent }),
+      foot: whole === null ? t('commandList.foot') : t('commandList.footWrites', { command: `/${whole}` }),
+      ruledBefore: typed === '' ? all.slice(EVERYDAY_COMMANDS[program].length).find(({ name }) => !(EVERYDAY_COMMANDS[program] as readonly string[]).includes(name))?.name ?? null : null,
+      onRun: (name) => run(`/${name}`),
+    },
+    enter,
     takesKey,
     box: { 'aria-autocomplete': 'list', ...(open ? { 'aria-controls': id } : {}), ...(open && active !== null ? { 'aria-activedescendant': commandRowId(id, active) } : {}) },
   };

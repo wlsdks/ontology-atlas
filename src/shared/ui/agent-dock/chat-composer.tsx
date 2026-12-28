@@ -106,6 +106,8 @@ export function ComposerSend({ label, hint, testId, isDisabled, onSend }: { labe
         data-testid={testId}
         disabled={isDisabled}
         // Words set aside for the request just sent stand in the box by the second press.
+        // The keyboard stays in the message box, and what is open over it for that.
+        onMouseDown={(event) => event.preventDefault()}
         onClick={firstPress(onSend)}
         className={CHAT_SEND_BUTTON_CLASS}
       >

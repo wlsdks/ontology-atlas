@@ -105,3 +105,17 @@ it('writes the rest of one of their own that is begun, and runs it for the next 
   key('Enter');
   await waitFor(() => expect(claude.asked).toEqual(['/merge']));
 });
+
+it('does for Send what it does for Enter', async () => {
+  const claude = newClaude();
+  claude.talk.next.commands = [{ name: 'merge', what: 'Land a branch.' }];
+  await typing('/mer', claude);
+  await waitFor(() => expect(rows()).toEqual(['/merge']));
+  expect(screen.getByTestId('talk-commands')).toHaveTextContent('commandList.footWrites:{"command":"/merge"}');
+  const send = screen.getByTestId('talk-send');
+  expect(fireEvent.mouseDown(send), 'the keyboard stays in the box').toBe(false);
+  fireEvent.click(send);
+  expect(box().value).toBe('/merge');
+  fireEvent.click(send);
+  await waitFor(() => expect(claude.asked).toEqual(['/merge']));
+});

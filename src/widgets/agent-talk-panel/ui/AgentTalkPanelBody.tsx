@@ -607,7 +607,7 @@ export function AgentTalkPanelBody({
   const canType = status !== 'exited';
   const submit = useCallback(() => submitText(draft), [draft, submitText]);
   const commandList = useCommandList({
-    t, program: talk.program, runtimeId, folder: vaultRoot, fixId, draft, setDraft, run: submitText,
+    t, program: talk.program, agent: runtimeLabel, runtimeId, folder: vaultRoot, fixId, draft, setDraft, run: submitText,
     canShow: composerFocused && canType && shownTerminal === null && pending === null,
   });
 
@@ -1344,7 +1344,7 @@ export function AgentTalkPanelBody({
             requestComposerFocus();
           }}
           sendDisabled={(!canSend && !connecting && !(busy && queues && pending === null)) || (busy && !queues) || doReturnedWordsWait || goingRequest !== null || saysNothing(draft)}
-          onSend={submit}
+          onSend={() => { if (!commandList.enter()) submit(); }}
           sendKeys={sendKey === 'enter' ? t('composerHint') : t('composerHintCommand', { key: commandKey() })}
         />
 
