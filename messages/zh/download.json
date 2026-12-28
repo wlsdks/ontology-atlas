@@ -67,21 +67,21 @@
   "files": {
     "title": "下载 Ontology Atlas",
     "headline": "把活交给智能体，先看它漏了什么。",
-    "lead": "Atlas 是为交给 AI 智能体的工作而做的桌面应用。任务结束时，智能体会写下它漏了什么。",
+    "lead": "Atlas 是为交给 AI 智能体的工作而做的桌面应用。它会请智能体报告漏了什么。",
     "terms": "免费开源（MIT），无需 Atlas 账户。交任务需要 Git 仓库和已登录的 Claude Code。",
     "release": "{tag}，{date}",
     "changesLink": "更新内容",
     "mac": {
       "get": "下载 Apple Silicon Mac 版",
-      "note": "M1 或更新，{min} 或更高版本。已通过 Apple 公证。"
+      "note": "M1 或更新，{min} 或更高版本。已通过 Apple 公证。会加入登录项，可以关闭。"
     },
     "windows": {
       "get": "下载 Windows x64 测试版",
       "name": "Windows x64 测试版",
-      "note": "{min} 或更高版本。这是未签名的测试版：SmartScreen 可能会警告，公司电脑可能会拦截。交任务和对话还没有用真正的 Claude Code 或 Codex 试过。"
+      "note": "{min} 或更高版本。未签名的测试版：SmartScreen 可能警告，公司电脑或智能应用控制可能拦截。任务和对话还没用真正的 Claude Code 或 Codex 试过。"
     },
     "linux": {
-      "note": "glibc 2.35 或更高版本（Ubuntu 22.04、Debian 12、Fedora）。AppImage 还需要 libfuse2。",
+      "note": "glibc 2.35 或更高版本（Ubuntu 22.04、Debian 12、Fedora）。AppImage 还需要 libfuse2（Ubuntu 24.04 上为 libfuse2t64）。",
       "pick": "请选择适合你的发行版的文件。",
       "otherDistros": "其他发行版"
     },
@@ -90,8 +90,8 @@
     "missing": "这个版本没有 {platform} 文件",
     "missingEarlier": "以前的文件在 <releases>“GitHub 发布页”</releases>。",
     "shot": {
-      "alt": "Atlas 的工作界面。右侧是 Claude Code 对已完成任务的报告：它漏了订单历史页面，也没有检查真实的支付页面和今天之前付款的订单。",
-      "caption": "用一家网店的代码做的示例（界面为英文）。报告由智能体撰写，Atlas 不检查它是否正确。"
+      "alt": "Atlas 工作界面的示例。右侧是 Claude Code 对已完成任务的报告：它漏了订单历史页面，也没有检查真实的支付页面和今天之前付款的订单。",
+      "caption": "这是我们写的示例（界面为英文）。实际使用时由智能体撰写报告，Atlas 不检查它是否正确。"
     },
     "next": {
       "title": "下载之后",
@@ -101,28 +101,28 @@
       },
       "windows": {
         "title": "Windows：运行安装程序",
-        "text": "如果被 SmartScreen 拦截，请依次点“更多信息”“仍要运行”。"
+        "text": "如果被 SmartScreen 拦截，请在下方“核对下载的文件”中比对 SHA-256。一致时，再依次点“更多信息”“仍要运行”。"
       },
       "linux": {
         "title": "Linux：安装或直接运行",
-        "text": ".deb 和 .rpm 需要安装；AppImage 赋予执行权限后即可打开，它需要 libfuse2（Ubuntu 24.04 上为 libfuse2t64）。"
+        "text": ".deb 和 .rpm 需要安装；AppImage 赋予执行权限后即可打开。"
       },
       "folder": {
         "title": "打开你的仓库",
-        "text": "点“浏览”，选择一个 Git 仓库。如果询问是否创建地图，可以按原样打开。",
+        "text": "点“浏览”，选择一个 Git 仓库。如果询问是否创建 atlas 文件夹，请点“按原样打开”。",
         "alt": "Atlas 第一个界面的“打开”部分，有浏览按钮和示例地图链接。"
       },
       "task": {
         "title": "在“工作”中写下任务，点“开始”",
-        "text": "Atlas 会新建分支和文件夹，在那里启动 Claude Code，并请它报告漏了什么、没检查什么。",
+        "text": "Atlas 会在新的分支和文件夹里启动 Claude Code，并请它报告漏了什么。如果 Claude Code 询问是否信任该文件夹，请选 Yes。",
         "alt": "填写新任务的输入框，有一行任务、新分支的名称和开始按钮。"
       }
     },
     "differs": {
       "title": "不同电脑上的区别",
-      "mac": "全部功能都能用。有新版本时，应用会提示你，并在应用内完成安装。智能体或终端第一次运行时，Atlas 会加入登录项，可以在“设置 › 通用”中关闭。",
-      "windows": "没有菜单栏，“工作”里也没有图表和资源。它不会自动更新，新版本请从本页下载。SignPath Foundation 已提供免费代码签名，但证书尚未签发，因此安装程序仍未签名。详见 <policy>《代码签名政策》</policy>。",
-      "linux": "没有菜单栏，“工作”里也没有图表和资源。有新版本时，应用会提示你：AppImage 会替换自身的文件，.deb 和 .rpm 会显示一条安装命令。AppImage 不会添加菜单项。",
+      "mac": "全部功能都能用。有新版本时，应用会提示你，并在应用内完成安装。智能体或终端第一次运行时，Atlas 会加入登录项，可以在“设置 › 通用”中关闭。",
+      "windows": "关闭窗口就会退出 Atlas，“工作”和 Harness 的一部分功能只在 Mac 上有。有新版本时应用不会提示，请到本页查看。SignPath Foundation 已提供免费代码签名，但证书尚未签发，因此安装程序仍未签名。详见 <policy>《代码签名政策》</policy>。",
+      "linux": "关闭窗口就会退出 Atlas，“工作”和 Harness 的一部分功能只在 Mac 上有。有新版本时，应用会提示你：AppImage 会替换自身的文件，.deb 和 .rpm 会显示一条安装命令。AppImage 不会添加菜单项。",
       "noneTitle": "没有应用的设备",
       "none": "Intel Mac、Arm Linux、手机和平板。在 Intel Mac 上可以 <guide>“从源代码运行 MCP 服务器”</guide>。"
     },
@@ -131,13 +131,13 @@
     "copyFailed": "无法复制。请选中命令后手动复制。",
     "check": {
       "title": "核对下载的文件",
-      "summary": "SHA-256 和构建记录。安装并不需要。",
+      "summary": "可以确认文件到达时是否被改动，以及由什么构建。",
       "recordLabel": "构建记录",
       "recordYes": "有",
       "recordNone": "无",
       "recordUnknown": "未知",
       "checksumStep": "在 {shell} 中运行，会输出“下载”文件夹中该文件的哈希。",
-      "hashStep": "如果该哈希与这个 <nowrap>SHA-256</nowrap> 相同，说明文件到达时没有被改动。",
+      "hashStep": "如果该哈希与这个 <nowrap>SHA-256</nowrap> 相同，说明文件到达时没有被改动。如果不同，请删除文件，不要打开。",
       "shell": {
         "mac": "终端",
         "linux": "终端"

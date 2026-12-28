@@ -556,7 +556,7 @@ if (
   hostedDownloadSurfaceScript.includes("assertIncludesOneOf(overviewText, overviewPath") &&
   hostedDownloadSurfaceScript.includes("koDownloadCopy.primaryCtaPublished") &&
   hostedDownloadSurfaceScript.includes("koDownloadCopy.githubCta") &&
-  // The Download tab is the files page: its title and the stable Releases link.
+  // The Download tab is the files page: its headline and the stable Releases link.
   hostedDownloadSurfaceScript.includes("assertIncludes(downloadText, downloadPath, [koDownloadCopy.files?.headline") &&
   hostedDownloadSurfaceScript.includes("assertIncludes(download.body, downloadPath, [releasesUrl])") &&
   hostedDownloadSurfaceScript.includes('["https://github.com/wlsdks/ontology-atlas/releases/latest"]') &&

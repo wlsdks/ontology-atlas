@@ -56,6 +56,9 @@ export function FileButtons({ release, thisComputer }: { release: ReleaseFiles; 
   );
 }
 
+/** What to know before the press, which each of the system's buttons is described by. */
+const noteId = (platform: SitePlatform) => `download-note-${platform}`;
+
 /** One system's files with their note, or the fact that this release has none for it. */
 function FileCell({
   platform,
@@ -85,7 +88,7 @@ function FileCell({
           {t('missing', { platform: PLATFORM_NAME[platform] })}
         </p>
       )}
-      <p className={cn(NOTE_CLASS, 'mt-2')}>{children ? note : t.rich('missingEarlier', SENTENCE_LINKS)}</p>
+      <p id={noteId(platform)} className={cn(NOTE_CLASS, 'mt-2')}>{children ? note : t.rich('missingEarlier', SENTENCE_LINKS)}</p>
     </li>
   );
 }
@@ -94,12 +97,15 @@ function FileButton({ file, filled, children }: { file: ReleaseFile; filled: boo
   return (
     <a
       href={file.downloadUrl}
+      aria-describedby={noteId(file.platform)}
       data-testid={`download-file-${file.format}`}
-      className={cn(buttonVariants({ variant: filled ? 'primary' : 'outline', size: 'lg' }), 'w-full justify-start px-4', !filled && OUTLINE_CLASS)}
+      className={cn(buttonVariants({ variant: filled ? 'primary' : 'outline', size: 'lg' }), 'h-auto min-h-11 w-full justify-start whitespace-normal px-4 py-2 text-left', !filled && OUTLINE_CLASS)}
     >
       <Download size={ICON_SIZE.lg} aria-hidden className="shrink-0" />
-      <span className="min-w-0">{children}</span>
-      <FileSize file={file} filled={filled} className="ml-auto pl-1 text-body" />
+      <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
+        <span className="min-w-0">{children}</span>
+        <FileSize file={file} filled={filled} className="whitespace-nowrap text-body" />
+      </span>
     </a>
   );
 }
@@ -126,17 +132,18 @@ function LinuxFiles({ files, filled }: { files: readonly ReleaseFile[]; filled: 
             <li key={file.fileName} className="group/file min-w-0 flex-1 not-first:-ml-px">
               <a
                 href={file.downloadUrl}
+                aria-describedby={noteId(file.platform)}
                 data-testid={`download-file-${file.format}`}
                 className={cn(
                   buttonVariants({ variant: filled ? 'primary' : 'outline', size: 'lg' }),
-                  'relative w-full flex-col items-start gap-0 rounded-none px-3 leading-body hover:z-1 focus-visible:z-1',
+                  'relative h-full min-h-11 w-full flex-col items-start gap-0 whitespace-normal rounded-none px-2.5 text-left leading-body [overflow-wrap:anywhere] hover:z-1 focus-visible:z-1',
                   'group-first/file:rounded-l-chip group-last/file:rounded-r-chip',
                   filled ? 'border-l-[color:var(--color-keycap-edge-on-accent)] group-first/file:border-l-transparent' : OUTLINE_CLASS,
                 )}
               >
-                <span className="flex w-full items-baseline justify-between gap-2">
+                <span className="flex w-full flex-wrap items-baseline justify-between gap-x-1">
                   {name}
-                  <FileSize file={file} filled={filled} className="text-label" />
+                  <FileSize file={file} filled={filled} className="whitespace-nowrap text-label" />
                 </span>
                 <span className={cn('text-label leading-label font-normal', !filled && 'text-[color:var(--color-text-tertiary)]')}>{distros ?? t('linux.otherDistros')}</span>
               </a>

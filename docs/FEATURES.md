@@ -274,7 +274,7 @@ WebView, so this table lists what the app does, not a parity backlog.
 
 **Windows**: an unsigned x64 beta carries the same local folder and MCP
 surface as the desktop app. `/download` states the SmartScreen unknown-publisher
-and managed-PC risk before the executable CTA. When that warning or an
+and managed-PC risk directly under the executable CTA. When that warning or an
 organization policy is a blocker there is no browser fallback: the MCP server
 can run from a source checkout.
 

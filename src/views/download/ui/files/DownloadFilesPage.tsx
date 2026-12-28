@@ -12,7 +12,7 @@ import { FileCheckSection } from './FileCheckSection';
 import { NextSteps } from './NextSteps';
 import { Shot } from './Shot';
 import { NOTE_CLASS } from './text-class';
-import { INLINE_LINK_CLASS } from './way-in-links';
+import { INLINE_LINK_CLASS, SENTENCE_LINKS } from './way-in-links';
 
 /** The release record's title and its entry's anchor on `/changelog`, when the build found the record. */
 export interface ReleaseNote {
@@ -30,9 +30,9 @@ const LEAD_CLASS = 'break-keep text-title leading-title [text-wrap:pretty]';
  */
 export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { releaseNote: ReleaseNote | null; release?: ReleaseFiles }) {
   const t = useTranslations('download.files');
-  const tDownload = useTranslations('download');
   const visitor = useVisitorDesktopPlatform();
   const thisComputer = visitorCardPlatform(visitor);
+  const noFile = visitor === 'handheld' ? 'handheld' : visitor === 'linux-arm' ? 'linuxArm' : null;
   /** Whose first step is told: the visitor's system, or the Mac's when this release has no file for them. */
   const stepsFor = thisComputer && filesFor(release, thisComputer).length > 0 ? thisComputer : 'mac';
 
@@ -48,19 +48,20 @@ export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { re
               </h1>
               <div className="mt-2 text-[color:var(--color-text-secondary)]">
                 <p className={LEAD_CLASS}>{t('lead')}</p>
-                <p className={LEAD_CLASS}>{t('terms')}</p>
+                {/* In the place of the terms, so the buttons stay where they are once the visitor's device is known. */}
+                {noFile ? (
+                  <p data-testid="download-no-file" className={cn(LEAD_CLASS, 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]')}>
+                    {t(noFile)}
+                  </p>
+                ) : (
+                  <p className={LEAD_CLASS}>{t('terms')}</p>
+                )}
               </div>
               <ReleaseLine release={release} releaseNote={releaseNote} />
             </header>
 
-            {visitor === 'handheld' || visitor === 'linux-arm' ? (
-              <p data-testid="download-no-file" className={cn(LEAD_CLASS, 'mt-6 font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]')}>
-                {t(visitor === 'handheld' ? 'handheld' : 'linuxArm')}
-              </p>
-            ) : null}
-
-            <div className={cn('mb-6', visitor === 'handheld' || visitor === 'linux-arm' ? 'mt-3' : 'mt-6')}>
-              {release.published ? <FileButtons release={release} thisComputer={thisComputer} /> : <p className={NOTE_CLASS}>{tDownload('factUnpublished')}</p>}
+            <div className="my-6">
+              {release.published ? <FileButtons release={release} thisComputer={thisComputer} /> : <p className={NOTE_CLASS}>{t.rich('missingEarlier', SENTENCE_LINKS)}</p>}
             </div>
 
             {/* The window's foot is the next band's top edge, so it reads as one window standing behind it. */}

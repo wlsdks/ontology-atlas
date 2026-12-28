@@ -25,7 +25,7 @@ Verifies the deployed website's Overview and Download tabs and the updater feed:
 - /ko/ exists as HTML and carries the product identity
 - /ko/overview/ carries one string from each landing section, the trust line,
   the no-backend fact and one of the two release-state CTAs
-- /ko/download/ is the files page: its title, its lead and the stable GitHub
+- /ko/download/ is the files page: its headline, its lead and the stable GitHub
   Releases link
 - /en/ and /en/overview/ canonicalize to /en/overview/, and /en/download/ to
   itself, each with the hreflang set the live /sitemap.xml declares for it

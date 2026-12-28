@@ -17,6 +17,9 @@ const OPEN_PART = { width: 453, height: 227, aboveBrowse: 126 };
 /** The box a task is typed in, down to the line that asks for the report; below it stands the request in full. */
 const TASK_BOX: Clip = { x: 343, y: 269, width: 697, height: 230 };
 
+/** The app's own words, so a crop that loses one fails the run. */
+const appWords = (locale: CaptureLocale, part: string) => JSON.parse(readFileSync(path.join(import.meta.dirname, `../../../../messages/${locale}/${part}.json`), "utf8"));
+
 interface Shot { baseUrl: string; locale: CaptureLocale; words: CaptureWords["shop"] }
 
 export interface DownloadShots {
@@ -62,10 +65,11 @@ async function shootStart(browser: Browser, { baseUrl, locale }: Shot): Promise<
   await page.goto(`/${locale}/?guides=off`);
   await page.getByTestId("first-run-open").waitFor();
   await settle(page);
-  const { choose } = JSON.parse(readFileSync(path.join(import.meta.dirname, `../../../../messages/${locale}/vaultSwitch.json`), "utf8"));
+  const { choose } = appWords(locale, "vaultSwitch");
+  const { example } = appWords(locale, "firstRun");
   const browse = (await page.getByTestId("first-run-open").boundingBox())!;
   const { width, height, aboveBrowse } = OPEN_PART;
-  const picture = await shoot(page, `download-start.${locale}`, { x: 0, y: browse.y - aboveBrowse, width, height }, [choose.openAction]);
+  const picture = await shoot(page, `download-start.${locale}`, { x: 0, y: browse.y - aboveBrowse, width, height }, [choose.openAction, example.row]);
   await page.context().close();
   return picture;
 }
@@ -83,7 +87,8 @@ async function shootTask(browser: Browser, shot: Shot): Promise<Buffer> {
   await page.getByTestId("work-new").click();
   await page.getByTestId("work-new-task").getByTestId("work-box-text").fill(words.shipAsked);
   await settle(page);
-  const picture = await shoot(page, `download-task.${locale}`, TASK_BOX, ["Claude Code"]);
+  const { startWork } = appWords(locale, "workStatus");
+  const picture = await shoot(page, `download-task.${locale}`, TASK_BOX, ["Claude Code", startWork.start, startWork.askReport]);
   await page.context().close();
   return picture;
 }

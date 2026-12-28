@@ -40,18 +40,19 @@ reduced motion, shows the new page at once.
   Linux, whatever the guess. Only the fill and the filled label follow the
   visitor's computer; the static page fills the Mac's. A user agent names no
   distribution, so on Linux the `.deb`, `.rpm` and AppImage are filled together.
-  A phone, tablet or Arm Linux gets one sentence above the buttons and none
-  filled. A system this release has no file for keeps its place with *No
+  A phone, tablet (an iPad too) or Arm Linux gets one sentence above the buttons
+  and none filled. A system this release has no file for keeps its place with *No
   {platform} file in this version* and a link to the GitHub releases.
 - **What stands under a button** is only what a person must know before the press:
-  the system it needs, that Apple notarized the Mac app, that the Windows beta is
-  unsigned and may be stopped, that its tasks and chats are not yet tried with
+  the system it needs, that Apple notarized the Mac app and that it adds a login
+  item, that the Windows beta is unsigned and may be stopped, that its tasks and chats are not yet tried with
   the real Claude Code or Codex, and that the AppImage needs libfuse2.
 - **The three steps** end at a started task: install, open a Git repository with
   **Browse** (not the Code card, which makes a map), and press Start in Work. The
   first is the visitor's system's and names it. *What differs on each computer*
   says how every other system's file is installed, what works there, how a newer
-  version arrives, and that the Mac app adds a login item.
+  version arrives, and where to turn the login item off. The Windows step sends a
+  person whom SmartScreen stops to the file check before *Run anyway*.
 - **The pictures** are the built app, from
   `node scripts/download/capture-gateway-screens.mjs --only=download`: the
   finished task at the smallest window with the app's own Large text, the first

@@ -102,6 +102,9 @@ test.describe("the download page", () => {
 
   test("fills the visitor's own files alone, and keeps each label clear of its size", async ({ browser }) => {
     for (const [userAgent, own] of [[ON_A_MAC, ["dmg"]], [ON_WINDOWS, ["exe"]], [ON_LINUX_X64, ["deb", "rpm", "appimage"]]] as const) {
+      const release = { dmg: MACOS_RELEASE, exe: WINDOWS_RELEASE }[own[0] as string] ?? LINUX_RELEASE;
+      // A release may lack a system's files; the page then says so and has none to fill.
+      if (!release.published || release.tag !== MACOS_RELEASE.tag) continue;
       const context = await browser.newContext({ userAgent, viewport: { width: 1280, height: 900 } });
       const page = await context.newPage();
       for (const locale of ["en", "ko", "ja", "zh"]) {
@@ -120,8 +123,9 @@ test.describe("the download page", () => {
           );
         // The served page fills the Mac's file; the visitor's own is filled once scripts run.
         await expect.poll(filled, { message: locale }).toEqual(own.map((format) => `download-file-${format}`));
-        for (const width of [768, 1280, 1366]) {
+        for (const [width, textSize] of [[768, "100%"], [1280, "100%"], [1366, "100%"], [768, "200%"], [1280, "200%"]] as const) {
           await page.setViewportSize({ width, height: 900 });
+          await page.evaluate((size) => { document.documentElement.style.fontSize = size; }, textSize);
           const gaps = await page.locator('a[data-testid="download-file-dmg"], a[data-testid="download-file-exe"]').evaluateAll((buttons) =>
             buttons.map((button) => {
               const edges = (text: Node) => {
@@ -129,11 +133,17 @@ test.describe("the download page", () => {
                 range.selectNodeContents(text);
                 return range.getBoundingClientRect();
               };
-              const [label, size] = button.querySelectorAll("span");
-              return Math.round(edges(size!).left - edges(label!).right);
+              const [, label, size] = button.querySelectorAll("span");
+              const [words, figure] = [edges(label!), edges(size!)];
+              // In large text the size drops to a line of its own.
+              return figure.top >= words.bottom - 1 ? 12 : Math.round(figure.left - words.right);
             }),
           );
-          expect.soft(Math.min(...gaps), `${locale} at ${width}: ${gaps.join(", ")}`).toBeGreaterThanOrEqual(12);
+          expect.soft(Math.min(...gaps), `${locale} at ${width}, text ${textSize}: ${gaps.join(", ")}`).toBeGreaterThanOrEqual(12);
+          const spilling = await page.locator('a[data-testid^="download-file-"]').evaluateAll((buttons) =>
+            buttons.filter((button) => button.scrollWidth > button.clientWidth || button.scrollHeight > button.clientHeight).map((button) => button.getAttribute("data-testid")),
+          );
+          expect.soft(spilling, `${locale} at ${width}, text ${textSize}`).toEqual([]);
         }
       }
       await context.close();

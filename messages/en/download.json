@@ -67,21 +67,21 @@
   "files": {
     "title": "Download Ontology Atlas",
     "headline": "Hand your agent a task. Then read what it left out.",
-    "lead": "Atlas is a desktop app for work you hand to AI agents. When one finishes, it reports what it left out.",
+    "lead": "Atlas is a desktop app for work you hand to AI agents. It asks each one to report what it left out.",
     "terms": "Free and open source (MIT), no Atlas account. Tasks need a Git repository and Claude Code, signed in.",
     "release": "{tag}, {date}",
     "changesLink": "What changed",
     "mac": {
       "get": "Download for Apple Silicon Mac",
-      "note": "M1 or later, {min} or later. Notarized by Apple."
+      "note": "M1 or later, {min} or later. Notarized by Apple. Adds itself to your login items; you can turn that off."
     },
     "windows": {
       "get": "Download Windows x64 beta",
       "name": "Windows x64 beta",
-      "note": "{min} or later. Unsigned beta: SmartScreen may warn, and a work PC may block it. Tasks and chats are not yet tried with the real Claude Code or Codex."
+      "note": "{min} or later. Unsigned beta: SmartScreen may warn, and a work PC or Smart App Control may block it. Tasks and chats are not yet tried with the real Claude Code or Codex."
     },
     "linux": {
-      "note": "glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora). The AppImage also needs libfuse2.",
+      "note": "glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora). The AppImage also needs libfuse2 (libfuse2t64 on Ubuntu 24.04).",
       "pick": "Pick the file for your distribution.",
       "otherDistros": "Other distros"
     },
@@ -90,8 +90,8 @@
     "missing": "No {platform} file in this version",
     "missingEarlier": "Earlier files are in <releases>GitHub Releases</releases>.",
     "shot": {
-      "alt": "The Work screen in Atlas. On the right, Claude Code reports on a finished task: it left out the order history page and did not check the real payment page or orders paid before today.",
-      "caption": "An online store sample. The agent writes the report; Atlas does not check it."
+      "alt": "An example of the Work screen in Atlas. On the right, Claude Code reports on a finished task: it left out the order history page and did not check the real payment page or orders paid before today.",
+      "caption": "An example we wrote. In your tasks the agent writes the report, and Atlas does not check it."
     },
     "next": {
       "title": "After the download",
@@ -101,28 +101,28 @@
       },
       "windows": {
         "title": "On Windows, run the installer",
-        "text": "If SmartScreen stops the installer, choose More info, then Run anyway."
+        "text": "If SmartScreen stops the installer, compare its SHA-256 under Check your download, below. If it matches, choose More info, then Run anyway."
       },
       "linux": {
         "title": "On Linux, install or run the file",
-        "text": "Install the .deb or .rpm, or make the AppImage executable and open it. It needs libfuse2 (libfuse2t64 on Ubuntu 24.04)."
+        "text": "Install the .deb or .rpm, or make the AppImage executable and open it."
       },
       "folder": {
         "title": "Open your repository",
-        "text": "Press Browse and choose a Git repository. If Atlas asks about a map, you can open it as it is.",
+        "text": "Press Browse and choose a Git repository. If Atlas offers to create an atlas folder, choose “Open … as it is”.",
         "alt": "The Open part of the first screen of Atlas, with a Browse button and a link to an example map."
       },
       "task": {
         "title": "In Work, write a task and press Start",
-        "text": "Atlas makes a new branch and folder and starts Claude Code there. It also asks for a report of what was left out and not checked.",
+        "text": "Atlas starts Claude Code in a new branch and folder, and asks it to report what it left out. If Claude Code asks whether you trust the folder, choose Yes.",
         "alt": "The box for a new task, with one line of work, the name of the new branch and a Start button."
       }
     },
     "differs": {
       "title": "What differs on each computer",
-      "mac": "Every feature runs here. The app offers a new version and installs it. Atlas adds itself to your login items the first time an agent or a terminal works in it; turn that off in Settings › General.",
-      "windows": "No menu bar, and no Timeline or Resources in Work. It does not update itself, so get the next version from this page. SignPath Foundation has set up free code signing, but the certificate is not issued yet, so the installer is unsigned. <policy>Code signing policy</policy>",
-      "linux": "No menu bar, and no Timeline or Resources in Work. The app offers a new version: the AppImage replaces its own file, and for a .deb or .rpm you get the one command to run. The AppImage adds no menu entry.",
+      "mac": "Every feature runs here. The app offers a new version and installs it. Atlas adds itself to your login items the first time an agent or a terminal works in it; turn that off in Settings › General.",
+      "windows": "Closing the window quits Atlas, and parts of Work and Harness are on the Mac only. The app does not say when a new version is out, so look for it on this page. SignPath Foundation has set up free code signing; until its certificate is issued, the installer is unsigned. <policy>Code signing policy</policy>",
+      "linux": "Closing the window quits Atlas, and parts of Work and Harness are on the Mac only. The app offers a new version: the AppImage replaces its own file, and for a .deb or .rpm you get the one command to run. The AppImage adds no menu entry.",
       "noneTitle": "No app for",
       "none": "Intel Mac, Arm Linux, phones and tablets. An Intel Mac can <guide>run the MCP server from the source code</guide>."
     },
@@ -131,13 +131,13 @@
     "copyFailed": "Could not copy. Select the command and copy it by hand.",
     "check": {
       "title": "Check your download",
-      "summary": "SHA-256 and build record. Not needed to install.",
+      "summary": "Shows whether the file reached you unchanged, and what built it.",
       "recordLabel": "Build record",
       "recordYes": "Recorded",
       "recordNone": "None",
       "recordUnknown": "Unknown",
       "checksumStep": "Run this in {shell} to print the hash of the file in your Downloads folder.",
-      "hashStep": "If that hash matches this <nowrap>SHA-256</nowrap>, the file reached you unchanged.",
+      "hashStep": "If that hash matches this <nowrap>SHA-256</nowrap>, the file reached you unchanged. If it does not match, delete the file and do not open it.",
       "shell": {
         "mac": "Terminal",
         "linux": "a terminal"
