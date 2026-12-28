@@ -9,6 +9,8 @@ declare module '@/shared/lib/atlas-client/call' {
     panel_talks: { kind: 'fetch'; input: TalksOf; output: PanelTalksOutput; code: never };
     /** Which commands the agent of a panel started that still run and would end with its terminal. */
     talk_left_running: { kind: 'fetch'; input: TalkLeftRunningInput; output: LeftRunning; code: never };
+    /** Which models the program of a conversation offers the account it is signed in with. */
+    talk_models: { kind: 'fetch'; input: TalkModelsInput; output: TalkModelsOffered; code: 'talk-models-no-folder' | 'talk-models-not-told' };
     /** Where the conversation of a task without an agent is told, read from its program's own file. */
     task_earlier_talk: { kind: 'fetch'; input: TaskEarlierTalkInput; output: TaskEarlierTalkOutput; code: never };
     /** What came of each started task when its agent last came to rest, in the agent's own words. */
@@ -273,6 +275,11 @@ isKept: boolean, };
 export type Millis = number;
 
 /**
+ * The name a program takes one of its models by.
+ */
+export type ModelId = string;
+
+/**
  * A moment, told as RFC 3339 in UTC to the millisecond, `2026-12-24T07:13:54.567Z`; its field ends
  * in `At`.
  */
@@ -403,6 +410,11 @@ export type SettledAs = "read" | "put-away";
 export type Since = "nothing" | "went-on";
 
 /**
+ * The model that answers in the place of one the account does not have.
+ */
+export type StandInModel = { wanted: ModelId, id: ModelId, name: string, };
+
+/**
  * One thing an agent did, short enough for its line.
  */
 export type Step = {
@@ -492,6 +504,28 @@ turn: ItemKey | null, saidAt: Moment | null, body: LineBody, };
 
 export type TalkMode = "the-persons" | "asks" | "accepts-edits" | "plans" | "auto";
 
+export type TalkModel = { id: ModelId, name: string, };
+
+export type TalkModelsInput = { program: TalkProgram,
+/**
+ * The settings that name a model may be of the folder.
+ */
+folder: AskedVault, };
+
+export type TalkModelsOffered = {
+/**
+ * Those a person picks from, in the program's own order.
+ */
+models: Array<TalkModel>,
+/**
+ * The one that answers where nobody picks any. `None` where the program did not say.
+ */
+answers: TalkModel | null,
+/**
+ * Where that is not the one the person's settings name, as the account does not have it.
+ */
+standsIn: StandInModel | null, };
+
 /**
  * What a panel chooses, in words of its own: it names no program, no flag and no setting of one.
  */
@@ -552,7 +586,11 @@ atlasServer: string | null,
 /**
  * How a fix runs its commands here. `None` for any other conversation.
  */
-fixCommands: FixCommands | null, hand: HandOfTalk, };
+fixCommands: FixCommands | null, hand: HandOfTalk,
+/**
+ * Where another model answers than the one that was picked, or that the person's settings name.
+ */
+standsIn: StandInModel | null, };
 
 export type TalkPanel = { "kind": "of-the-folder", } | { "kind": "of-a-job", job: string, };
 

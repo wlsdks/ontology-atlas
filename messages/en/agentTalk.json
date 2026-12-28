@@ -385,6 +385,10 @@
       "hint": "Sign in again in the terminal: type /login there.",
       "hintCodex": "Sign in again in a terminal with codex login, then press \"Try again\" below."
     },
+    "model": {
+      "title": "This account does not have this model",
+      "hint": "Choose another model beside the agent's name, then press \"Try again\". What an account has depends on its plan."
+    },
     "unknown": {
       "title": "Something went wrong",
       "hint": "Press \"Try again\" below. If it keeps happening, what is under \"Details\" is what to report."
@@ -622,7 +626,8 @@
       "notSeen": "Atlas could not read this call, so {program} asked instead: {target}. If it changed a file, undo may not cover that.",
       "stepFailed": "Reason: {reason}",
       "unseenEnded": "Atlas ended a chat that still ran in this folder while no screen showed it: {target}. What it had done stays.",
-      "beganAgain": "{program} started again, because what it may do has changed and it takes that only from its start. The conversation goes on."
+      "beganAgain": "{program} started again, because what it may do has changed and it takes that only from its start. The conversation goes on.",
+      "modelStandsIn": "{program} has no {wanted} for this account, so this conversation runs on {model}."
     },
     "notBegun": {
       "no-program": "{program} was not found on this computer. Install it, then try again.",

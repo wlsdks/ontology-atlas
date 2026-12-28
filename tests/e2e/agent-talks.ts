@@ -390,7 +390,7 @@ export class AgentTalks {
           const why = this.options.refuses?.(opening);
           if (why !== undefined) return notDone(why);
           this.calls.push({ method: "opened", params: opening });
-          return [{ kind: "done", did: { terminal: this.opens(opening).terminal, atlasServer: null, fixCommands: opening.run.kind === "on-a-fix" ? this.options.fixCommands ?? "each-asks" : null, hand: this.options.hand ?? { kind: opening.mayHaveHand ? "given" : "none" } } }];
+          return [{ kind: "done", did: { terminal: this.opens(opening).terminal, atlasServer: null, fixCommands: opening.run.kind === "on-a-fix" ? this.options.fixCommands ?? "each-asks" : null, hand: this.options.hand ?? { kind: opening.mayHaveHand ? "given" : "none" }, standsIn: null } }];
         },
       },
       talk_send: {
@@ -421,6 +421,7 @@ export class AgentTalks {
           return this.talks.some((talk) => talk.answered(answer.ask, answer.answer) === "done") ? [{ kind: "done", did: null }] : notDone("task-ask-not-waiting");
         },
       },
+      talk_models: () => ({ refused: refused("talk-models-not-told") as never }),
       panel_talks: (of) => ({ talks: this.list(of), unreadable: 0 }),
       panel_talk: async ({ id }) => {
         await this.options.reads?.();

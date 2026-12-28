@@ -29,4 +29,6 @@ export interface SessionTalk {
   shows: string | null;
   /** The person was told that the conversation runs in another terminal too, and wants it here as well. */
   goOnHereToo: () => void;
+  /** Has the choices name the models of the account, where the program says which. */
+  readModels: () => void;
 }

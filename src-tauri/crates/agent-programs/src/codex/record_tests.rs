@@ -417,3 +417,23 @@ fn only_a_file_where_codex_keeps_that_conversation_is_its_record() {
         assert!(of(&format!("{day}/{name}")).is_none(), "{name}");
     }
 }
+
+#[test]
+fn the_model_that_answered_last_is_known_with_whose_it_is() {
+    let settings = |model: &str, maker: &str| json!({ "type": "thread_settings_applied", "thread_settings": { "model": model, "model_provider_id": maker } });
+    let last = |kept: &Kept| {
+        let lines = kept.0.iter().map(|line| format!("{line}\n"));
+        let last = Codex.model_last(lines.collect::<String>().as_bytes())?;
+        Some((last.model, last.is_of_another_maker))
+    };
+    let kept = Kept::new();
+    assert_eq!(last(&kept), None);
+    let kept = kept
+        .event(&settings("astra", "openai"))
+        .person("t1", "look")
+        .event(&settings("luna", "openai"))
+        .person("t2", "again");
+    assert_eq!(last(&kept), Some(("luna".to_owned(), false)));
+    let kept = kept.event(&settings("own", "ollama"));
+    assert_eq!(last(&kept), Some(("own".to_owned(), true)));
+}

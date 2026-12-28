@@ -483,6 +483,24 @@
     ],
     "why": "No screen settles an end yet. The end stays as it was. The screen that settles it needs a sentence of its own."
   },
+  "talk-models-no-folder": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src/features/agent-talk/model/talk/page-talk-wire.ts"
+      }
+    ],
+    "why": "The list of who answers names the program alone, as before it was asked, and a message says itself that the folder is not open."
+  },
+  "talk-models-not-told": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src/features/agent-talk/model/talk/page-talk-wire.ts"
+      }
+    ],
+    "why": "The list of who answers names the program alone, and the program runs with the model of the person's own settings."
+  },
   "talk-hold-no-talk": {
     "reader": "background",
     "read": [

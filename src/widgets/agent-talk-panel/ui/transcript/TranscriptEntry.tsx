@@ -348,6 +348,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? t('notice.turnCutOff')
               : event.text === 'talk-not-kept'
                 ? t('talk.notice.notKept', { program: programName })
+              : event.text === 'model-stands-in'
+                ? t('talk.notice.modelStandsIn', { program: programName, wanted: event.detail ?? '', model: event.model ?? '' })
               : event.text === 'talk-began-again'
                 ? t('talk.notice.beganAgain', { program: programName })
               : event.text === 'turn-ended-on-refusal'
