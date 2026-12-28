@@ -150,6 +150,10 @@ fn each_kind_is_listed_with_where_it_stands() {
     let follows = |name, ahead, behind| json!({ "kind": "held", "name": name, "apart": { "ahead": ahead, "behind": behind } });
     let fields = ["name", "hash", "isCurrent", "openIn", "upstream"];
     assert_eq!(
+        each(&refs["branches"], &["subject"]),
+        ["take the part in", "on the side", "first", "first"].map(|subject| json!([subject]))
+    );
+    assert_eq!(
         each(&refs["branches"], &fields),
         [
             json!(["main", head, true, null, follows("team/web/main", 1, 0)]),
@@ -165,8 +169,11 @@ fn each_kind_is_listed_with_where_it_stands() {
     );
     assert_eq!(remotes[0]["branches"], json!([]));
     assert_eq!(
-        each(&remotes[1]["branches"], &["name", "hash"]),
-        [json!(["main", first]), json!(["old", first])]
+        each(&remotes[1]["branches"], &["name", "hash", "subject"]),
+        [
+            json!(["main", first, "first"]),
+            json!(["old", first, "first"])
+        ]
     );
     assert_eq!(
         each(&refs["tags"], &["name", "hash"]),

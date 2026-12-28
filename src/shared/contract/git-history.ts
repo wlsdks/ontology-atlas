@@ -172,7 +172,11 @@ branch: string | null,
  */
 hash: string | null, isThis: boolean, isMissing: boolean, };
 
-export type LocalBranch = { name: string, hash: string, committedAt: Moment | null, upstream: Upstream | null, isCurrent: boolean,
+export type LocalBranch = { name: string, hash: string,
+/**
+ * The first line of its newest commit's message.
+ */
+subject: string, committedAt: Moment | null, upstream: Upstream | null, isCurrent: boolean,
 /**
  * The folder of another worktree that has it checked out.
  */
@@ -250,7 +254,7 @@ export type RemoteBranch = {
 /**
  * Without the remote's.
  */
-name: string, hash: string, committedAt: Moment | null, };
+name: string, hash: string, subject: string, committedAt: Moment | null, };
 
 export type RemoteBranches = { name: string,
 /**

@@ -60,6 +60,8 @@ pub(crate) enum HeadPlace {
 pub(crate) struct LocalBranch {
     name: String,
     hash: String,
+    /// The first line of its newest commit's message.
+    subject: String,
     committed_at: Option<Moment>,
     upstream: Option<Upstream>,
     is_current: bool,
@@ -111,6 +113,7 @@ pub(crate) struct RemoteBranch {
     /// Without the remote's.
     name: String,
     hash: String,
+    subject: String,
     committed_at: Option<Moment>,
 }
 
