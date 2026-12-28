@@ -21,11 +21,11 @@
     "sharesWith": "{tickets}と同じファイル",
     "gone": "ブランチがなくなりました",
     "notKnown": "状態がわかりません",
-    "unreadable": "読めないチケット",
+    "offMap": "マップにない場所{count}",
     "notInForm": "チケットの形式ではありません",
     "newer": "新しいAtlasが書いたチケット"
   },
-  "older": "さらに古いチケット{count}件はこの一覧にありません",
+  "older": "以前のチケット{count}枚は検索で見られます",
   "stale": "今はチケットを読み込めませんでした。前に読んだものを表示しています。",
   "for": "{time}経過",
   "ago": "{time}前",
@@ -43,6 +43,13 @@
   "whose": {
     "their-words": "自分の言葉",
     "my-summary": "エージェントの要約"
+  },
+  "from": {
+    "left": "{ticket}に残っていたこと",
+    "leftBySeveral": "チケット{count}枚に残っていたこと",
+    "wrote": "{ticket}にはこう書いてあります",
+    "wroteBySeveral": "チケット{count}枚にはこう書いてあります",
+    "gone": "この行はもう読めません"
   },
   "seeChanges": "変更内容を見る",
   "openInWork": "作業で開く",

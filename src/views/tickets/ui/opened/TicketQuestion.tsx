@@ -53,9 +53,9 @@ export function TicketQuestion({ row, question, words }: { row: TicketRow; quest
       ) : (
         <ul className="mt-4.5 grid gap-3 @min-[52rem]/ticket:grid-cols-2">
           {question.options.map(({ label, description }) => (
-            <li key={label} className="flex min-w-0 items-center justify-between gap-4.5 rounded-card bg-[color:var(--color-overlay-2)] py-3.5 pl-4.5 pr-3.5">
-              <span className="min-w-0 break-words text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{description}</span>
-              <Button variant="fill" size="sm" title={label} className="h-9 max-w-3/5 flex-none text-body-lg" busy={sending === label} busyLabel={t('sending')} disabled={sending !== null && sending !== label} onClick={() => void send(label)}><span className="truncate">{label}</span></Button>
+            <li key={label} className="flex min-w-0 flex-wrap items-center justify-between gap-x-4.5 gap-y-3 rounded-card bg-[color:var(--color-overlay-2)] py-3.5 pl-4.5 pr-3.5">
+              {description ? <span className="min-w-0 flex-1 basis-44 break-words text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{description}</span> : null}
+              <Button variant="fill" size="sm" className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-left text-body-lg leading-body-lg" busy={sending === label} busyLabel={t('sending')} disabled={sending !== null && sending !== label} onClick={() => void send(label)}><span className="min-w-0 [overflow-wrap:anywhere]">{label}</span></Button>
             </li>
           ))}
         </ul>

@@ -21,11 +21,11 @@
     "sharesWith": "Same files as {tickets}",
     "gone": "The branch is gone",
     "notKnown": "Its state is not known",
-    "unreadable": "Unreadable ticket",
+    "offMap": "{count} not on the map",
     "notInForm": "Not in ticket form",
     "newer": "Written by a newer Atlas"
   },
-  "older": "{count, plural, one {# older ticket is not in this list} other {# older tickets are not in this list}}",
+  "older": "{count, plural, one {# older ticket} other {# older tickets}}: use search",
   "stale": "The tickets could not be read just now. These are from before.",
   "for": "for {time}",
   "ago": "{time} ago",
@@ -43,6 +43,13 @@
   "whose": {
     "their-words": "What I said",
     "my-summary": "The agent’s summary"
+  },
+  "from": {
+    "left": "Left over from {ticket}",
+    "leftBySeveral": "Left over from {count} tickets",
+    "wrote": "What {ticket} wrote",
+    "wroteBySeveral": "What {count} tickets wrote",
+    "gone": "This line cannot be read any more"
   },
   "seeChanges": "View changes",
   "openInWork": "Open in Work",

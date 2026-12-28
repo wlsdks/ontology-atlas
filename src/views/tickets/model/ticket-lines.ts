@@ -34,11 +34,23 @@ const isOutside = (of: ChangedIn): of is Extract<ChangedIn, { kind: 'outside' }>
 /** O(places). */
 export function ticketLines({ mayChange, widened, mustNot, doneWhen, changes }: OpenedTicket): TicketLines {
   const places = changes.kind === 'read' ? changes.places : null;
-  const filesOf = new Map(places?.flatMap(({ of, files }) => (isOutside(of) ? [] : [[placeKey(of.place), files] as const])));
-  const setPlace = (place: TicketPlace): SetPlace => ({ place, files: places && (filesOf.get(placeKey(place)) ?? []) });
+  const inScope = new Map(places?.flatMap(({ of, files }) => (isOutside(of) ? [] : [[placeKey(of.place), { place: of.place, files }] as const])));
+  const stood = new Set<string>();
+  // A place named twice stands once, where it was named first, so that no file is drawn twice.
+  const setPlaces = (set: readonly TicketPlace[]): SetPlace[] =>
+    set.flatMap((place) => {
+      const key = placeKey(place);
+      if (stood.has(key)) return [];
+      stood.add(key);
+      return [{ place, files: places && (inScope.get(key)?.files ?? []) }];
+    });
+  const atStart = setPlaces(mayChange);
+  const later = widened.map((added) => ({ ...added, places: setPlaces(added.places) })).filter((added) => added.places.length > 0);
+  // Every changed file has a line, also under a place that is told among the changes alone.
+  const toldAlone = [...inScope].flatMap(([key, each]) => (stood.has(key) ? [] : [each]));
   return {
-    places: mayChange.map(setPlace),
-    widened: widened.map((added) => ({ ...added, places: added.places.map(setPlace) })),
+    places: [...atStart, ...toldAlone],
+    widened: later,
     outside: places?.flatMap(({ of, files }) => (isOutside(of) ? [{ place: of.place, files }] : [])) ?? [],
     mustNot,
     conditions: doneWhen.map((condition) => ({ text: condition.text, how: condition.how, result: resultOf(condition) })),

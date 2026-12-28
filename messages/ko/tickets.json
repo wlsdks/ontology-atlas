@@ -21,11 +21,11 @@
     "sharesWith": "{tickets} 티켓과 같은 파일",
     "gone": "브랜치가 없어졌어요",
     "notKnown": "상태를 알 수 없어요",
-    "unreadable": "읽을 수 없는 티켓",
+    "offMap": "지도에 없는 곳 {count}",
     "notInForm": "파일이 티켓 모양이 아니에요",
     "newer": "더 새로운 Atlas가 쓴 티켓"
   },
-  "older": "더 오래된 티켓 {count}개는 이 목록에 없어요",
+  "older": "예전 티켓 {count}장은 찾기로 볼 수 있어요",
   "stale": "방금 티켓을 읽지 못해서 전에 읽은 것을 보여 줘요.",
   "for": "{time}째",
   "ago": "{time} 전",
@@ -43,6 +43,13 @@
   "whose": {
     "their-words": "내가 한 말",
     "my-summary": "에이전트가 요약한 말"
+  },
+  "from": {
+    "left": "{ticket}에서 남은 일",
+    "leftBySeveral": "티켓 {count}장에서 남은 일",
+    "wrote": "{ticket}에서 이렇게 적었어요",
+    "wroteBySeveral": "티켓 {count}장에서 이렇게 적었어요",
+    "gone": "이제 읽을 수 없는 줄이에요"
   },
   "seeChanges": "변경 내용 보기",
   "openInWork": "작업에서 열기",

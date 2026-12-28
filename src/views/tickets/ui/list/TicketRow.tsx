@@ -55,7 +55,7 @@ export function TicketRow({ read, isOpened, question, words, onOpen }: TicketRow
   const t = useTranslations('tickets');
   const number = numberOfRead(read);
   if (read.kind !== 'ticket') {
-    return <StubRow number={number} title={t(read.kind === 'newer' ? 'row.newer' : 'row.unreadable')} why={read.kind === 'damaged' ? t('row.notInForm') : null} isOpened={isOpened} onOpen={onOpen} />;
+    return <StubRow number={number} title={t(read.kind === 'newer' ? 'row.newer' : 'row.notInForm')} isOpened={isOpened} onOpen={onOpen} />;
   }
   const { row } = read;
   if (row.state === 'merged') return <MergedRow row={row} isOpened={isOpened} onOpen={onOpen} />;
@@ -71,7 +71,9 @@ function OpenRow({ row, isOpened, question, words, onOpen }: { row: Row } & Omit
   const waits = row.state === 'waits-for-you';
   const works = !waits && (row.state === 'working' || row.agentNow === 'works');
   const time = waits ? row.waitingSinceAt && words.goingOnFor(row.waitingSinceAt) : works ? words.goingOnFor(row.beganAt) : words.ago(row.lastWordAt);
-  const stands = [...row.places.map(words.place), ...(row.sharesWith.length > 0 ? [t('row.sharesWith', { tickets: row.sharesWith.join(', ') })] : [])].join(', ');
+  const known = row.places.filter(words.isOnMap);
+  const offMap = row.places.length - known.length;
+  const stands = [...known.map(words.place), ...(offMap > 0 ? [t('row.offMap', { count: offMap })] : []), ...(row.sharesWith.length > 0 ? [t('row.sharesWith', { tickets: row.sharesWith.join(', ') })] : [])].join(', ');
   const agent = AGENT_CLIENTS.find(({ id }) => id === row.agent);
   return (
     <WholeRow
@@ -119,13 +121,15 @@ const FLAT = 'items-center rounded-card transition-colors hover:bg-[color:var(--
 /** A row without paper: it lies on the list's ground, and the open one on the page's. */
 const flatClass = (isOpened: boolean) => (isOpened ? cn(pageRowClass(true, 'pr-5.5'), 'w-[calc(100%-0.5rem)] pr-5.75 text-[color:var(--color-text-primary)]') : cn(FLAT, 'w-[calc(100%-1.125rem)] pr-3.25'));
 
-/** `why`: what is wrong with a ticket whose state cannot be told. */
+/** `why`: what is wrong with a ticket whose state cannot be told. The title has the room first: a reason that does not fit beside it falls off the line. */
 function StubRow({ number, title, why = null, isOpened, onOpen }: { number: string; title: string; why?: string | null; isOpened: boolean; onOpen: (number: string) => void }) {
   return (
-    <Pressed number={number} title={title} isOpened={isOpened} onOpen={onOpen} className={cn('h-9 items-center grid-cols-[var(--ticket-slip-stub-w)_minmax(0,1fr)_auto]', flatClass(isOpened))}>
+    <Pressed number={number} title={title} isOpened={isOpened} onOpen={onOpen} className={cn('h-9 items-center grid-cols-[var(--ticket-slip-stub-w)_minmax(0,1fr)]', flatClass(isOpened))}>
       <RowNumber className="ticket-slip-stub flex h-7 items-center text-[color:var(--color-text-secondary)]">{number}</RowNumber>
-      <span data-row-title className={cn(TITLE, 'pl-3.5 pr-2.5', isOpened ? 'font-[var(--font-weight-emphasis)]' : 'text-[color:var(--color-text-secondary)]')}>{title}</span>
-      <span className={cn('whitespace-nowrap', TERTIARY)}>{why}</span>
+      <span className="flex h-(--leading-body-lg) flex-wrap justify-between gap-x-2.5 overflow-hidden pl-3.5">
+        <span data-row-title className={cn(TITLE, 'max-w-full', isOpened ? 'font-[var(--font-weight-emphasis)]' : 'text-[color:var(--color-text-secondary)]')}>{title}</span>
+        {why ? <span className={cn('whitespace-nowrap leading-body-lg', TERTIARY)}>{why}</span> : null}
+      </span>
     </Pressed>
   );
 }

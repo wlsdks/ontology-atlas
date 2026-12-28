@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { OpenedTicket, TicketFile, TicketPlace } from '@/shared/contract/tickets';
+import type { OpenedTicket, TicketFile } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
 import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
 import { blockScale } from '@/shared/ui/paper-ticket/block-scale';
@@ -69,8 +69,17 @@ export function TicketHalves({ ticket, isTearing, words }: { ticket: OpenedTicke
     const lead = isLoose ? <span className={cn('mr-3 flex-none text-body-lg', isLoud ? cn('font-[var(--font-weight-emphasis)]', LOUD) : 'text-[color:var(--color-text-secondary)]')}>{name}</span> : null;
     return <ChangedFiles name={name} files={files} scale={scale} isLoud={isLoud} lead={lead} />;
   };
-  const isOffTheMap = (place: TicketPlace) => !isCompared && !words.isOnMap(place);
-  const setLines = (set: readonly SetPlace[], key: string): TicketLine[] => set.map(({ place, files }) => ({ key: `${key} ${placeKey(place)}`, promise: <div className={LINE}>{words.place(place)}</div>, result: isOffTheMap(place) ? <div className={cn(LINE, TERTIARY)}>{t('notOnMap')}</div> : changed(words.place(place), files) }));
+  const setLines = (set: readonly SetPlace[], key: string): TicketLine[] =>
+    set.map(({ place, files }) => {
+      const notOnMap = words.isOnMap(place) ? null : t('notOnMap');
+      // Files that did change there are drawn whatever the map has.
+      const saysInResult = notOnMap !== null && !files?.length;
+      return {
+        key: `${key} ${placeKey(place)}`,
+        promise: <div className={LINE}>{words.place(place)}{notOnMap && !saysInResult ? <span className={cn('block text-body leading-body', TERTIARY)}>{notOnMap}</span> : null}</div>,
+        result: saysInResult ? <div className={cn(LINE, TERTIARY)}>{notOnMap}</div> : changed(words.place(place), files),
+      };
+    });
 
   const summary =
     changes.kind !== 'read' ? t('changedNotKnown')

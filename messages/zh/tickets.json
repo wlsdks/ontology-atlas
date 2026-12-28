@@ -21,11 +21,11 @@
     "sharesWith": "与 {tickets} 改动相同文件",
     "gone": "分支已经不在了",
     "notKnown": "状态未知",
-    "unreadable": "无法读取的工单",
+    "offMap": "地图上没有的地方 {count}",
     "notInForm": "文件不是工单的格式",
     "newer": "由更新的 Atlas 写入的工单"
   },
-  "older": "还有 {count} 个更早的工单不在这个列表里",
+  "older": "还有 {count} 张更早的工单，可以搜索查看",
   "stale": "刚才没能读取工单，显示的是之前读到的内容。",
   "for": "已 {time}",
   "ago": "{time} 前",
@@ -43,6 +43,13 @@
   "whose": {
     "their-words": "我说的话",
     "my-summary": "智能体的概括"
+  },
+  "from": {
+    "left": "{ticket} 留下的事",
+    "leftBySeveral": "{count} 张工单留下的事",
+    "wrote": "{ticket} 是这样写的",
+    "wroteBySeveral": "{count} 张工单是这样写的",
+    "gone": "这一行已经读不到了"
   },
   "seeChanges": "查看改动",
   "openInWork": "在工作中打开",
