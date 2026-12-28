@@ -46,6 +46,7 @@ use super::rows::{OfTask, Session, Shown};
 use super::words::Language;
 use crate::app_shell::asks_of_tasks::{Answer, Became, Words};
 use crate::app_shell::paint::wants_no_motion;
+use crate::app_shell::plan_use::{self, Plan};
 use crate::app_shell::system_calls::macos::panel::{
     Key, KeyPanel, LooksAway, PartView, Scrolled, Timer, Touch, announce,
 };
@@ -79,6 +80,7 @@ pub(super) enum Ask {
     },
     ReadAgain,
     Resources,
+    Agents,
     Window,
     SessionStatus,
     Stay,
@@ -101,6 +103,8 @@ pub(super) struct Host {
     /// What this Mac spends as far as it is known, and the reading that goes on until the panel closes.
     /// `None` where the person switched it off.
     pub(super) measures: Option<(ThisMac, Watching)>,
+    /// The same of the agents' plans.
+    pub(super) plans: Option<(Vec<Plan>, plan_use::Watching)>,
 }
 
 thread_local! {
@@ -128,6 +132,14 @@ pub(super) fn follows(shown: Shown) {
 pub(super) fn measures(mac: Option<ThisMac>) {
     with_open(|panel| {
         panel.figures = mac.map(|mac| Figures::after(mac, panel.figures.as_ref()));
+        panel.is_laid_out_anew();
+    });
+}
+
+/// What the agents have used of their plans by now, or none any more.
+pub(super) fn plans_are(plans: Option<Vec<Plan>>) {
+    with_open(|panel| {
+        panel.plans = plans.unwrap_or_default();
         panel.is_laid_out_anew();
     });
 }
@@ -322,6 +334,7 @@ struct Panel {
     cards: Cards,
     cleared: Option<Cleared>,
     figures: Option<Figures>,
+    plans: Vec<Plan>,
     guard: Guard,
     /// While an answer is under way, or a button takes no press yet.
     looks: Option<Timer>,
@@ -349,11 +362,14 @@ impl Panel {
         let cleared = (host.cleared)();
         let figures = host.measures.as_ref();
         let figures = figures.map(|(mac, _)| Figures::after(mac.clone(), None));
+        let plans = host.plans.as_ref();
+        let plans = plans.map_or_default(|(plans, _)| plans.clone());
         let knows = Knows {
             shown: &shown,
             cards: &cards,
             cleared,
             figures: figures.as_ref(),
+            plans: &plans,
         };
         let layout = lay_out(knows, language, &OPENS_WITH, room);
         let size = NSSize::new(WIDTH, layout.height);
@@ -407,6 +423,7 @@ impl Panel {
             cards,
             cleared,
             figures,
+            plans,
             guard: Guard::default(),
             looks: None,
             _scrolled: scrolled,
@@ -547,6 +564,7 @@ impl Panel {
             cards: &self.cards,
             cleared: self.cleared,
             figures: self.figures.as_ref(),
+            plans: &self.plans,
         };
         let next = lay_out(knows, self.language, &self.open_groups, self.room);
         let from = std::mem::replace(&mut self.layout, next);
@@ -902,6 +920,7 @@ impl Panel {
                 }
             }
             Press::Resources => Ask::Resources,
+            Press::Agents => Ask::Agents,
             Press::Window => Ask::Window,
             Press::SessionStatus => Ask::SessionStatus,
             Press::Stay => Ask::Stay,
@@ -978,6 +997,7 @@ struct Knows<'a> {
     cards: &'a Cards,
     cleared: Option<Cleared>,
     figures: Option<&'a Figures>,
+    plans: &'a [Plan],
 }
 
 fn lay_out(
@@ -986,6 +1006,7 @@ fn lay_out(
         cards,
         cleared,
         figures,
+        plans,
     }: Knows<'_>,
     language: Language,
     unfolded: &[Group],
@@ -998,10 +1019,12 @@ fn lay_out(
             language,
             now: clock.now,
             clock: &|at| clock.write(at),
+            ahead: &|at| clock.write_ahead(at),
             width: &drawing::width,
             unfolded,
             cards,
             cleared,
+            plans,
             figures,
             room,
         },

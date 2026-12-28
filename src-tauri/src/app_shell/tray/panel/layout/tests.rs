@@ -77,10 +77,12 @@ pub(super) fn setting<'a>(cards: &'a Cards, unfolded: &'a [Group], room: f64) ->
         language: Language::English,
         now: ago(0).expect("a moment"),
         clock: &|_| "15:12".into(),
+        ahead: &|_| "15:20".into(),
         width: &wide,
         unfolded,
         cards,
         cleared: None,
+        plans: &[],
         figures: None,
         room,
     }

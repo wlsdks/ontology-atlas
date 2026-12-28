@@ -1,6 +1,6 @@
 import { MODEL_DOWNLOAD_HOSTS } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 
-type OutboundTrigger = 'automatic' | 'press' | 'agent-use';
+type OutboundTrigger = 'automatic' | 'press' | 'agent-use' | 'menu-bar';
 
 type OutboundCarries = 'no-folder-content' | 'what-you-send' | 'agent-sends' | 'provider-owned';
 
@@ -101,6 +101,14 @@ export const OUTBOUND_PATHS: readonly OutboundPath[] = [
     trigger: 'agent-use',
     hosts: ['your-coding-tool-provider'],
     carries: 'provider-owned',
+    recordedIn: null,
+  },
+  {
+    // Codex asks its maker; Atlas gets a percentage back and sends nothing itself.
+    id: 'plan-use',
+    trigger: 'menu-bar',
+    hosts: ['your-coding-tool-provider'],
+    carries: 'no-folder-content',
     recordedIn: null,
   },
 ];

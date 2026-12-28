@@ -1,14 +1,11 @@
-//! Which models Codex offers the account it is signed in with. Its own server is asked (`codex app-server`), as
-//! its source reads at `rust-v0.180.0`: a line of JSON for each question and each answer, in no fixed order.
+//! Which models Codex offers the account it is signed in with. Its own server is asked.
 
 use std::path::Path;
 
 use serde_json::{Value, json};
 
-/// What it is started with to be asked.
-pub const ASKED_BY: &str = "app-server";
+use super::told_lines::{ToldLines, greeted};
 
-const GREETING: u64 = 1;
 const MODELS: u64 = 2;
 const SETTINGS: u64 = 3;
 const ACCOUNT: u64 = 4;
@@ -16,8 +13,6 @@ const ACCOUNT: u64 = 4;
 pub(super) const OWN_MAKER: &str = "openai";
 /// The kind of account whose models are told by its plan.
 const ON_A_PLAN: &str = "chatgpt";
-/// More than any answer to these is long.
-const LONGEST_ANSWER: usize = 4 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OfferedModel {
@@ -52,52 +47,38 @@ impl OfferedModels {
 
 /// What is written to it, for a conversation in `folder`.
 pub fn questions(folder: &Path) -> Vec<u8> {
-    let client = json!({ "name": "ontology-atlas", "version": env!("CARGO_PKG_VERSION") });
-    let lines = [
-        json!({ "id": GREETING, "method": "initialize", "params": { "clientInfo": client } }),
-        json!({ "method": "initialized" }),
+    greeted(&[
         json!({ "id": MODELS, "method": "model/list", "params": { "includeHidden": true } }),
         json!({ "id": SETTINGS, "method": "config/read", "params": { "includeLayers": false, "cwd": folder } }),
         json!({ "id": ACCOUNT, "method": "account/read", "params": {} }),
-    ];
-    let lines = lines.iter().map(|line| format!("{line}\n"));
-    lines.collect::<String>().into_bytes()
+    ])
 }
 
 /// What it printed so far.
 #[derive(Default)]
 pub struct Answers {
-    line: Vec<u8>,
+    lines: ToldLines,
     models: Option<Value>,
     settings: Option<Value>,
     /// The kind of the account alone: who it is stays unread.
     account: Option<Value>,
-    read: usize,
 }
 
 impl Answers {
     /// Whether more is waited for.
     pub fn take(&mut self, printed: &[u8]) -> bool {
-        self.read += printed.len();
-        for part in printed.split_inclusive(|byte| *byte == b'\n') {
-            self.line.extend_from_slice(part);
-            if part.ends_with(b"\n") {
-                let line = std::mem::take(&mut self.line);
-                self.take_line(&line);
-            }
-        }
+        let mut lines = std::mem::take(&mut self.lines);
+        let may_go_on = lines.take(printed, |number, answer| self.hears(number, answer));
+        self.lines = lines;
         let is_told = self.models.is_some() && self.settings.is_some() && self.account.is_some();
-        !is_told && self.read < LONGEST_ANSWER
+        !is_told && may_go_on
     }
 
-    fn take_line(&mut self, line: &[u8]) {
-        let Ok(mut answer) = serde_json::from_slice::<Value>(line) else {
-            return;
-        };
-        let place = match answer.get("id").and_then(Value::as_u64) {
-            Some(MODELS) => &mut self.models,
-            Some(SETTINGS) => &mut self.settings,
-            Some(ACCOUNT) => {
+    fn hears(&mut self, number: u64, mut answer: Value) {
+        let place = match number {
+            MODELS => &mut self.models,
+            SETTINGS => &mut self.settings,
+            ACCOUNT => {
                 let kind = answer.pointer_mut("/result/account/type");
                 self.account = Some(kind.map_or(Value::Null, Value::take));
                 return;

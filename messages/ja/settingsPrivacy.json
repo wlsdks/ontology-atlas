@@ -17,7 +17,8 @@
   "trigger": {
     "automatic": "自動",
     "press": "押したとき",
-    "agent-use": "エージェントが使うとき"
+    "agent-use": "エージェントが使うとき",
+    "menu-bar": "Macのメニューバーを開いたとき"
   },
   "destinations": {
     "your-runner-address": "入力したローカルモデルサーバのアドレス",
@@ -38,7 +39,8 @@
     "coding-tools": "コーディングエージェント",
     "coding-tools-with-hand": "コーディングエージェントが読んだ内容（許可したMacアプリの文字も含む）",
     "git-pr-descriptions": "GitHub PRの説明の取得",
-    "vector-model": "意味検索モデルのダウンロード"
+    "vector-model": "意味検索モデルのダウンロード",
+    "plan-use": "Codexの使用量の確認"
   },
   "updateOn": "自動確認オン",
   "updateOff": "自動確認オフ",

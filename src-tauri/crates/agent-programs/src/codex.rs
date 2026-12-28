@@ -8,15 +8,18 @@ mod handed;
 mod kept;
 pub mod offered;
 mod patch;
+pub mod plan_use;
 mod record;
 mod report;
 mod script;
 mod step;
+mod told_lines;
 mod toml_words;
 mod unended;
 
 pub use calls::CallsOfCodex;
 pub use handed::{address_may_be_seen, command_may_be_seen};
+pub use told_lines::ASKED_BY;
 
 use std::path::Path;
 use std::time::Duration;

@@ -15,6 +15,7 @@ import {
   writeCanvasBackground,
   writeFrameMeter,
 } from "./canvas-appearance-preferences";
+import { planUsePreference } from "./plan-use-preference";
 import {
   useFilePulseEnabled,
   useLoadReadEnabled,
@@ -192,6 +193,16 @@ const storedPreferences: StoredPreference[] = [
     savedValue: false,
     read: readHook(useLoadReadEnabled),
     write: () => writeLoadRead(false),
+    writtenRaw: "off",
+  },
+  {
+    name: "plan use in the menu bar",
+    key: "atlas.menuBar.planUse",
+    defaultValue: true,
+    savedRaw: "off",
+    savedValue: false,
+    read: readHook(planUsePreference.use),
+    write: () => planUsePreference.write(false),
     writtenRaw: "off",
   },
   {

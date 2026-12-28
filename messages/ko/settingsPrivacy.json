@@ -17,7 +17,8 @@
   "trigger": {
     "automatic": "자동",
     "press": "누를 때",
-    "agent-use": "에이전트가 쓸 때"
+    "agent-use": "에이전트가 쓸 때",
+    "menu-bar": "Mac 메뉴 막대를 열 때"
   },
   "destinations": {
     "your-runner-address": "입력한 로컬 모델 서버 주소",
@@ -38,7 +39,8 @@
     "coding-tools": "코딩 에이전트",
     "coding-tools-with-hand": "코딩 에이전트가 읽은 글(허락한 Mac 앱의 글도 포함)",
     "git-pr-descriptions": "GitHub PR 설명 조회",
-    "vector-model": "의미 검색 모델 다운로드"
+    "vector-model": "의미 검색 모델 다운로드",
+    "plan-use": "Codex 사용 한도 확인"
   },
   "updateOn": "자동 확인 켬",
   "updateOff": "자동 확인 끔",

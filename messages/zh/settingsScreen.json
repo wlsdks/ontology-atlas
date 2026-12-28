@@ -34,5 +34,8 @@
   "opensWithMacCaption": "不显示窗口，在菜单栏中打开，在有会话等你决定时告诉你，并运行安排好的事。",
   "opensWithMacTurnedOff": "已在系统设置中关闭。按「开」即可前往该设置。",
   "opensWithMacRefused": "macOS 未能更改。请查看 系统设置 › 通用 › 登录项。",
-  "opensWithMacKeywords": "登录 启动 自动 菜单栏　login startup launch menu bar"
+  "opensWithMacKeywords": "登录 启动 自动 菜单栏　login startup launch menu bar",
+  "planUseLabel": "在菜单栏显示用量",
+  "planUseCaption": "打开菜单栏面板时，显示 Claude Code 和 Codex 的套餐用了多少。这时 Codex 会向 OpenAI 查询。",
+  "planUseKeywords": "用量 限额 套餐 Claude Codex 菜单栏"
 }
