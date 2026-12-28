@@ -227,7 +227,8 @@ Needs input), and the waiting count stays on its tile.
   asks.
 - While For you is closed, the rail's count leaves Claude Code sessions outside
   Atlas out, since their list is read only for a visible page (`37ad7ca2`); the
-  tile's hint says so. While it is open, the rail and the page's head count the
+  tile's hint says so, on screen where the rail shows names and spoken where
+  it draws icons alone. While it is open, the rail and the page's head count the
   same rows.
 - Sessions open Work without pointing at the row: Work takes no
   address for one yet. See the conversation opens Review's Unverified tab at the question's line
