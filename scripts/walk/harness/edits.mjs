@@ -111,6 +111,12 @@ export const HARNESS_EDITS = [
   edit("src-tauri/src/app_shell/tray.rs", "mod panel;\n", "pub(crate) mod panel;\n"),
   edit("src-tauri/src/app_shell/tray/panel.rs", "mod words;\n", "pub(crate) mod walk_panel;\nmod words;\n"),
   edit("src-tauri/src/app_shell/tray/panel.rs", "    window.makeKeyAndOrderFront(None);\n", "    drop(window);\n"),
+  // Moru comes out as he does for a person, only on no screen; `walk_moru.rs` calls him and takes his picture.
+  edit("src-tauri/src/app_shell/tray.rs", "mod moru_out;\n", "pub(crate) mod moru_out;\n"),
+  edit("src-tauri/src/app_shell/tray/moru_out.rs", "mod card;\n", "mod card;\npub(crate) mod walk_moru;\n"),
+  edit("src-tauri/src/app_shell/tray/moru_out.rs", "    let (Some(mtm), Some(_)) = (MainThreadMarker::new(), app.tray_by_id(NATIVE_TRAY_ID)) else {\n", "    let Some(mtm) = MainThreadMarker::new() else {\n"),
+  edit("src-tauri/src/app_shell/tray/moru_out.rs", "    window.orderFrontRegardless();\n", "    window.displayIfNeeded();\n"),
+  edit("src-tauri/src/app_shell/tray/moru_out.rs", "out.is_some_and(|out| out.window.isOnActiveSpace())", "out.is_some()"),
   // A walk keeps what its page said, in a home of its own, and a start at login has to find it.
   edit("src-tauri/src/app_shell/closed_window.rs", "    std::env::var_os(crate::WEBVIEW_VERIFY_ENV).is_some()\n", "    false\n"),
   // The person's own presses elsewhere are none of the walk's.
@@ -229,7 +235,11 @@ export const HARNESS_EDITS = [
 ];
 
 /** The drivers the edits call, copied into the build's own source. */
-const DRIVERS = { "hidden_walk.rs": "src-tauri/src/hidden_walk.rs", "walk_panel.rs": "src-tauri/src/app_shell/tray/panel/walk_panel.rs" };
+const DRIVERS = {
+  "hidden_walk.rs": "src-tauri/src/hidden_walk.rs",
+  "walk_moru.rs": "src-tauri/src/app_shell/tray/moru_out/walk_moru.rs",
+  "walk_panel.rs": "src-tauri/src/app_shell/tray/panel/walk_panel.rs",
+};
 
 /** What opens a panel or another program on the person's screen, sends them a notice, or fills their Trash; each place needs an edit above. */
 const REACHES_THE_SCREEN = /\.(?:pick_files?|pick_folders?|save_file)\(\)|\.trashItemAtURL\w*|Command::new\("(?:\/usr\/bin\/)?open"\)|\.body\([\w.]*\)[^}]{0,120}?\.show\(\)|\.request_user_attention\(/g;

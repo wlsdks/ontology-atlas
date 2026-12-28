@@ -8,6 +8,7 @@ const KEYS = {
   failed: 'atlas.feature.agentAttention.failed',
   systemNotification: 'atlas.feature.agentAttention.systemNotification',
   dock: 'atlas.feature.agentAttention.dock',
+  moru: 'atlas.feature.agentAttention.moru',
 };
 const values = (of: typeof attention) => Object.fromEntries(Object.entries(of).map(([setting, onOff]) => [setting, onOff.read()]));
 const all = (value: boolean) => Object.fromEntries(Object.keys(KEYS).map((setting) => [setting, value]));

@@ -119,6 +119,9 @@ export function AttentionSettings() {
         captionTone={systemKey === 'systemUnavailable' ? 'warning' : 'neutral'}
         onOff={attention.systemNotification}
       />
+      {platform === 'macos' ? (
+        <OnOffSettingsRow settingId="agentAttention.moru" label={tAttention('moruLabel')} caption={tAttention('moruCaption')} onOff={attention.moru} />
+      ) : null}
       <OnOffSettingsRow settingId="agentAttention.dock" label={dockLabel} caption={tAttention('dockCaption', { platform })} onOff={attention.dock} />
       <SettingsRow
         settingId="agentAttention.test"

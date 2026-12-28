@@ -249,10 +249,10 @@ export const STEPS = {
     const looks = path.join(drive.control, "menu-bar");
     return existsSync(looks) ? readFileSync(looks, "utf8") : "nothing yet";
   },
-  /** The panel under the item: `open` (again: closes), `key:down`, `press:<words>`, `look:light`, `say:en`, `trouble` or `shot:<name>`, then what stands there. */
+  /** The panel under the item: `open` (again: closes), `key:down`, `press:<words>`, `look:light`, `say:en`, `trouble` or `shot:<name>`, then what stands there. `moru:wait`, `long`, `answer`, `fail`, `done`, `open`, `later`, `point` or `shot:<name>` drives Moru on the screen. */
   panel: async (drive, act) => {
-    const isShot = act.startsWith("shot:");
-    await drive.send("panel", { chars: isShot ? `shot:${path.join(drive.shots, `${act.slice(5)}.png`)}` : act });
+    const [, shoots, name] = /^((?:moru:)?shot:)(.*)$/.exec(act) ?? [];
+    await drive.send("panel", { chars: shoots ? `${shoots}${path.join(drive.shots, `${name}.png`)}` : act });
     return readFileSync(path.join(drive.control, "panel"), "utf8");
   },
   /** Counts the page's calls, the Git programs and the CPU of a quiet while. */

@@ -21,6 +21,9 @@ use super::{Host, Key, OPEN, Touch, closes, hears, is_open, measures, opens, tou
 /// Mac low on memory and disk and too hot until the next reading. What stands there then is written to `into`.
 pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
     let (what, with) = act.split_once(':').unwrap_or((act, ""));
+    if what == "moru" {
+        return super::super::moru_out::walk_moru::walks(app, with, into);
+    }
     match what {
         "open" if is_open() => closes(),
         "open" => stands(app),

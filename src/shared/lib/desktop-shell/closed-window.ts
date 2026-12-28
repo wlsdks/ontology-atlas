@@ -15,9 +15,20 @@ export interface ForClosedWindow {
   readonly tellsOfWaits: boolean;
   /** They want a notice of a session that ends work this long; `null` for none. */
   readonly tellsOfWorkOverMinutes: number | null;
+  readonly comesOut: MoruComesOut;
 }
 
-const NOTHING: ForClosedWindow = { schedules: null, isInstalling: false, isHeld: false, installedUpdate: null, tellsOfWaits: false, tellsOfWorkOverMinutes: null };
+/** For what Moru comes out on the screen of a Mac. */
+export interface MoruComesOut {
+  readonly forWaits: boolean;
+  readonly forFailures: boolean;
+  /** For the end of work that took this long; `null` for none. */
+  readonly afterWorkMinutes: number | null;
+}
+
+export const STAYS_IN: MoruComesOut = { forWaits: false, forFailures: false, afterWorkMinutes: null };
+
+const NOTHING: ForClosedWindow = { schedules: null, isInstalling: false, isHeld: false, installedUpdate: null, tellsOfWaits: false, tellsOfWorkOverMinutes: null, comesOut: STAYS_IN };
 let known = NOTHING;
 const listeners = new Set<() => void>();
 

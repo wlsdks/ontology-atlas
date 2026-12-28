@@ -42,6 +42,16 @@ impl Language {
         }
     }
 
+    /// What stands after a name, by itself.
+    pub(super) fn sentence(self, what: &str) -> String {
+        let mut letters = what.chars();
+        let first = letters.next().filter(|_| self == Self::English);
+        first.map_or_else(
+            || what.to_owned(),
+            |first| format!("{}{}", first.to_uppercase(), letters.as_str()),
+        )
+    }
+
     /// The name of the app and the state of its item, as it is read aloud.
     pub(super) fn spoken(self, state: &str) -> String {
         match self {
@@ -67,6 +77,17 @@ pub(super) enum Phrase<'a> {
     ManyWait {
         count: usize,
     },
+    /// On Moru's card, from the sixth minute on.
+    StillWaitsForLeave,
+    StillWaitsForAnswer,
+    /// Beside the one the card names.
+    MoreWait {
+        count: usize,
+    },
+    StoppedByAnError,
+    Open,
+    Later,
+    Close,
     /// Of a session that worked for so long.
     FinishedAfter {
         minutes: u64,
@@ -161,6 +182,33 @@ impl Phrase<'_> {
                 format!("確認待ちのセッション{count}件"),
                 format!("{count} 个会话在等你"),
             ],
+            Self::StillWaitsForLeave => same([
+                "waiting for approval for over 5 minutes",
+                "5분 넘게 승인을 기다려요",
+                "5分以上承認を待っています",
+                "等你批准已超过 5 分钟",
+            ]),
+            Self::StillWaitsForAnswer => same([
+                "waiting for an answer for over 5 minutes",
+                "5분 넘게 답을 기다려요",
+                "5分以上回答を待っています",
+                "等你回答已超过 5 分钟",
+            ]),
+            Self::MoreWait { count } => [
+                format!("{count} more"),
+                format!("{count}개 더"),
+                format!("ほか{count}件"),
+                format!("另有 {count} 个"),
+            ],
+            Self::StoppedByAnError => same([
+                "Stopped by an error",
+                "오류가 나서 멈췄어요",
+                "エラーで止まりました",
+                "因出错而停止",
+            ]),
+            Self::Open => same(["Open", "열어 보기", "開く", "打开"]),
+            Self::Later => same(["Later", "나중에", "あとで", "稍后"]),
+            Self::Close => same(["Close", "닫기", "閉じる", "关闭"]),
             Self::FinishedAfter { minutes } => {
                 let (hours, minutes) = (minutes / 60, minutes % 60);
                 match (hours, minutes) {

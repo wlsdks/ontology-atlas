@@ -57,6 +57,8 @@
     "systemLabel": "在通知中心显示",
     "systemCaption": "横幅只显示智能体和文件夹的名称，不显示写入的内容；是否显示横幅以及提示音遵循系统设置。",
     "systemUnavailable": "此版本的 Atlas 无法发送系统通知；图标仍可提醒你。",
+    "moruLabel": "屏幕上的 Moru",
+    "moruCaption": "会话在等你、失败或完成长时间工作时，Moru 会从菜单栏跳出来告诉你。全屏时不会出现。",
     "dockLabel": "{platform, select, windows {任务栏闪烁} other {程序坞弹跳}}",
     "dockSearchLabel": "程序坞弹跳或任务栏闪烁",
     "dockCaption": "{platform, select, windows {任务栏中的 Atlas 按钮会闪烁；智能体在等你时，会一直闪烁到你回来。} other {程序坞中的 Atlas 图标会弹跳；智能体在等你时，会一直弹跳到你回来。}}",

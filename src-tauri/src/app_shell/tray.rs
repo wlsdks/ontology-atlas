@@ -4,6 +4,7 @@
 mod answering;
 mod by_itself;
 mod clock;
+mod moru_out;
 mod one_line;
 mod panel;
 mod rows;
@@ -15,7 +16,7 @@ use std::rc::Rc;
 
 use objc2::rc::Retained;
 use objc2_app_kit::NSAccessibility as _;
-use objc2_foundation::{MainThreadMarker, NSLocale, NSString};
+use objc2_foundation::{MainThreadMarker, NSLocale, NSRect, NSString};
 use tauri::tray::{MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Runtime};
 use tower_watch::Standing;
@@ -103,6 +104,17 @@ pub(super) fn notice(standing: &Standing, project: &str) -> Option<Notice> {
     rows::notice(standing, project, language, &|at| clock.write(at))
 }
 
+/// Has Moru come out with it. `false` where he does not, or the person would not see him: a notice is to say
+/// it then. On the main thread.
+pub(super) fn moru_tells(app: &AppHandle, ended: &Ended) -> bool {
+    moru_out::tells(app, &ended.agent, ended.took)
+}
+
+/// He stands on the screen for whoever waits.
+pub(super) fn moru_calls() -> bool {
+    moru_out::calls_now()
+}
+
 pub(super) fn notice_of_end(standing: &Standing, ended: &Ended) -> Option<Notice> {
     rows::notice_of_end(standing, ended, language())
 }
@@ -147,6 +159,15 @@ fn is_lit(tray: &TrayIcon, is_lit: bool) {
     }
 }
 
+/// Of the item, on the screen as AppKit measures.
+fn place_of(tray: &TrayIcon) -> Option<NSRect> {
+    let place = tray.with_inner_tray_icon(|tray| {
+        let button = tray.ns_status_item()?.button(MainThreadMarker::new()?)?;
+        Some(button.window()?.frame())
+    });
+    place.ok().flatten()
+}
+
 /// Opens the panel under the item, or closes the one that stands there.
 pub(crate) fn toggles(app: &AppHandle) {
     if panel::is_open() {
@@ -156,11 +177,7 @@ pub(crate) fn toggles(app: &AppHandle) {
     let (Some(mtm), Some(tray)) = (MainThreadMarker::new(), app.tray_by_id(NATIVE_TRAY_ID)) else {
         return;
     };
-    let place = tray.with_inner_tray_icon(|tray| {
-        let button = tray.ns_status_item()?.button(MainThreadMarker::new()?)?;
-        Some(button.window()?.frame())
-    });
-    let Ok(Some(item)) = place else {
+    let Some(item) = place_of(&tray) else {
         log::warn!("menu bar: the item stands nowhere, so its panel has no place");
         return;
     };
@@ -281,6 +298,7 @@ pub(super) fn show(app: &AppHandle, now: &Appearance) {
     if before.is_none_or(|before| before.shown != now.shown) {
         panel::follows(now.shown.clone());
     }
+    moru_out::follows(app, &now.shown);
 }
 
 fn draw(app: &AppHandle, now: &Appearance, before: Option<&Appearance>) -> tauri::Result<()> {

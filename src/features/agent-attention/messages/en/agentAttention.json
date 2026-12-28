@@ -57,6 +57,8 @@
     "systemLabel": "Show in the notification center",
     "systemCaption": "A banner names the agent and the folder, never what it wrote; whether it shows, and its sound, follow your system's settings.",
     "systemUnavailable": "This copy of Atlas cannot send system notifications; the icon can still ask for a look.",
+    "moruLabel": "Moru on the screen",
+    "moruCaption": "When a session waits for you, fails or ends long work, Moru jumps out of the menu bar and tells you. Not over an app in full screen.",
     "dockLabel": "{platform, select, windows {Taskbar flash} other {Dock bounce}}",
     "dockSearchLabel": "Dock bounce or taskbar flash",
     "dockCaption": "{platform, select, windows {The Atlas button in the taskbar flashes; for a waiting agent it keeps flashing until you return.} other {The Atlas icon bounces in the Dock; for a waiting agent it keeps bouncing until you return.}}",

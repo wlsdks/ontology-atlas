@@ -3,6 +3,8 @@
 
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "macos")]
+use std::time::Duration;
 
 use confined_files::{StoredError, StoredRecord, read_stored, replace_stored};
 use serde::{Deserialize, Serialize};
@@ -16,9 +18,27 @@ pub(super) struct LastSaid {
     pub(super) tells_of_waits: bool,
     #[serde(default)]
     pub(super) tells_of_work_over_minutes: Option<NonZeroU32>,
+    #[serde(default)]
+    pub(super) comes_out: ComesOut,
     /// In milliseconds since 1970.
     #[serde(default)]
     pub(super) next_at: Option<u64>,
+}
+
+/// For what Moru comes out on the screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ComesOut {
+    pub(crate) for_waits: bool,
+    pub(crate) for_failures: bool,
+    pub(crate) after_work_minutes: Option<NonZeroU32>,
+}
+
+impl ComesOut {
+    #[cfg(target_os = "macos")]
+    pub(crate) fn after_work(self) -> Option<Duration> {
+        Some(Duration::from_mins(self.after_work_minutes?.get().into()))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -68,6 +88,10 @@ mod tests {
                 ends_with_window: !tells_of_waits,
                 tells_of_waits,
                 tells_of_work_over_minutes: NonZeroU32::new(u32::from(tells_of_waits) * 5),
+                comes_out: ComesOut {
+                    for_waits: tells_of_waits,
+                    ..ComesOut::default()
+                },
                 next_at: tells_of_waits.then_some(1_798_200_000_000),
             };
             keep(app_data.path(), said).unwrap();
@@ -83,6 +107,7 @@ mod tests {
         let said = kept(app_data.path()).unwrap();
         assert!(said.tells_of_waits);
         assert_eq!(said.tells_of_work_over_minutes, None);
+        assert_eq!(said.comes_out, ComesOut::default(), "nobody asked for him");
     }
 
     #[test]
