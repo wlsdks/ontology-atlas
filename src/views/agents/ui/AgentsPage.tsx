@@ -114,7 +114,8 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
           placeholder={t('board.shelf.search')}
           data-testid="agents-shelf-search"
           onChange={(event) => setQuery(event.target.value)}
-          className="w-60 @max-[40rem]/page:w-28"
+          // Holds "GitHub Copilot", and grows with no text size: the tabs beside it need that room.
+          className="w-60 @max-[40rem]/page:w-[128px]"
         />
       ) : null}
       <Button

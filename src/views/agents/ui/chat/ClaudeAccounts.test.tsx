@@ -191,6 +191,8 @@ it('says in the row why an account in use stays', async () => {
   await fromMenu(workAccount, 'agents-account-take-off');
   expect(within(row(workAccount)).getByRole('alert')).toHaveTextContent('2 tasks are running');
   expect(row(workAccount)).toHaveTextContent('sam@work.example');
+  await fromMenu(workAccount, 'agents-account-check');
+  expect(within(row(workAccount)).queryByRole('alert'), 'the next press takes the answer to the last one').not.toBeInTheDocument();
 });
 
 it('offers to add only where a new list may be made', async () => {

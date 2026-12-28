@@ -178,6 +178,7 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
   const [checking, setChecking] = useState<AgentAccounts['checking']>(new Set());
   const askAgain = useCallback(async (key: string) => {
     if (checking.has(key)) return;
+    setRefusal(null);
     setChecking((last) => new Set(last).add(key));
     await Promise.all([askOne(key, { pressed: true }), new Promise<void>((resolve) => { holdFor(resolve, CHECKING_MS); })]);
     setChecking((last) => new Set([...last].filter((one) => one !== key)));
