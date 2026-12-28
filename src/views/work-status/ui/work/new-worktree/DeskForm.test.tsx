@@ -298,6 +298,18 @@ it('makes nothing on a branch that is gone, and takes the one here for its names
   await waitFor(() => expect(workDesk.read().boxes[NEW_TASK]!.goesOnWith).toBe('refs/heads/feat/list'));
 });
 
+it('keeps the chosen branch where the branches could not be read', async () => {
+  git.refs = null;
+  workDesk.editBox(NEW_TASK, { goesOnWith: 'refs/heads/feat/list' });
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <DeskForm repository="/code/shop" projects={null} waiting={new Set()} onTask={vi.fn()} onOutside={vi.fn()} onClose={vi.fn()} presses={1} nowMs={0} />
+    </IntlProvider>,
+  );
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+  expect(workDesk.read().boxes[NEW_TASK]!.goesOnWith).toBe('refs/heads/feat/list');
+});
+
 it('asks for the tasks as it opens, so a worktree taken since is not offered as free', async () => {
   link.tasks = [startedTask];
   await draw();

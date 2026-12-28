@@ -222,6 +222,8 @@ fn a_start_that_fails_leaves_a_branch_that_was_there_and_takes_back_its_own() {
     fs::write(desk.at("shop-worktrees"), "in the way").unwrap();
     let described = ["config", "branch.search.description", "kept by the person"];
     git(&desk.at("shop"), &described);
+    let sets_rebase = ["config", "branch.autoSetupRebase", "always"];
+    git(&desk.at("shop"), &sets_rebase);
     let before = desk.all_there_is();
     let config = git(&desk.at("shop"), &["config", "--local", "--list"]);
     for reference in ["refs/heads/login", "refs/remotes/origin/search"] {

@@ -232,8 +232,13 @@ fn take_back(turn: &Turn, git: &Git, destination: &Destination) {
     if destination.makes == Makes::FollowingBranchAndWorktree
         && taken.is_some_and(|taken| taken.success())
     {
+        let by_default = git.line(&["config", "--get", "branch.autoSetupRebase"]);
+        let sets_rebase = by_default.is_some_and(|when| when == "always" || when == "remote");
         // The person may have kept other settings for a branch of this name.
-        for own in ["remote", "merge"] {
+        for own in ["remote", "merge"]
+            .into_iter()
+            .chain(sets_rebase.then_some("rebase"))
+        {
             let setting = format!("branch.{branch}.{own}");
             git.change(turn, &["config", "--local", "--unset-all", &setting]);
         }

@@ -96,7 +96,8 @@ export function useWorktreeForm({ boxKey, task, repository, projects, unusable, 
 
   const isMaking = making !== null || box.isStarting;
   // A branch chosen before may be gone by now, or be here as well since: a start would go on with what no tile shows.
-  const isGone = goesOnWith !== null && branches.choices !== null && chosen === null && !isMaking;
+  // An empty list is one that could not be read, which says nothing of it.
+  const isGone = goesOnWith !== null && (branches.choices ?? []).length > 0 && chosen === null && !isMaking;
   const namesake = isGone ? find(goesOnWith.replace(/^refs\/remotes\/[^/]+\//, 'refs/heads/')) : null;
   useEffect(() => {
     if (isGone) desk.editBox(boxKey, { goesOnWith: namesake?.reference ?? null, preview: null });

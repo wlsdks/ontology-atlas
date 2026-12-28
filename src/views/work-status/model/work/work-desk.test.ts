@@ -344,6 +344,10 @@ describe('starting from the box', () => {
     const [first, again] = vi.mocked(link.start).mock.calls;
     expect(again).toEqual(first);
     await desk.takeOff('box-1');
+    await desk.putBack('box-1');
+    expect(desk.read().boxes['box-1']).toMatchObject({ text: 'look', opensTerminalOnly: true });
+    await desk.takeOff('box-1');
+    await desk.forget('box-1');
     expect(desk.read().boxes['box-1']).toBeUndefined();
   });
 
