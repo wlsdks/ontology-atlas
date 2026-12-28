@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError};
 
-use agent_talk::program::LastModel;
+use agent_talk::program::{LastModel, OwnCommand};
 use agent_talk::{Earlier, Heard, KeptSession, Said, SaidAt, SessionName};
 use started_work::kept_words;
 use terminal_host::{EarlierTalk, FileState};
@@ -98,6 +98,14 @@ impl OfTheApp {
         let session = talk.session()?;
         self.earlier(talk.program, &session, &talk.folder, "")?
             .model_last()
+    }
+
+    pub(crate) fn own_commands(&self, line: &KeptTalk, folder: &Path) -> Vec<OwnCommand> {
+        let session = line.session();
+        let earlier = session
+            .as_ref()
+            .and_then(|session| self.earlier(line.program, session, folder, ""));
+        earlier.map_or_default(|earlier| earlier.own_commands())
     }
 
     pub(crate) fn state_of_file(&self, talk: &PanelTalk) -> Option<FileState> {

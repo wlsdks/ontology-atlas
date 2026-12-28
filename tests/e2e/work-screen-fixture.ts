@@ -41,15 +41,13 @@ export const taskOf = (nowMs: number, sample: SampleSession, patch: Partial<Star
 /** A task an earlier run of Atlas started: no terminal is left, and Continue goes on. */
 export const stoppedTaskOf = (nowMs: number, sample: SampleSession): StartedTask => taskOf(nowMs, sample, { terminals: [], canContinue: true });
 
-export const workRows = (page: Page) => page.getByTestId("work-row");
+/** The tasks, and the agents of other terminals that wait for the person, which stand among them. */
+export const workRows = (page: Page) => page.locator('[data-testid="work-row"]:not([data-testid="work-elsewhere"] *)');
 export const workRowOf = (page: Page, name: string) => workRows(page).filter({ hasText: name });
-/** An agent the person started in a terminal of their own, in the folded list at the foot. */
-export const elsewhereRowOf = (page: Page, name: string) => page.getByTestId("work-elsewhere-list").getByRole("button").filter({ hasText: name });
+/** The agents the person started in terminals of their own, under the tasks. */
+export const elsewhereRows = (page: Page) => page.getByTestId("work-elsewhere").getByTestId("work-row");
+export const elsewhereRowOf = (page: Page, name: string) => elsewhereRows(page).getByRole("button").filter({ hasText: name });
 
-/** Unfolds the agents started elsewhere and opens the one called `name` beside the list. */
-export async function openElsewhere(page: Page, name: string) {
-  const fold = page.getByTestId("work-elsewhere");
-  if ((await fold.getAttribute("aria-expanded")) !== "true") await fold.click();
-  await elsewhereRowOf(page, name).click();
-}
+/** Opens the agent called `name`, of another terminal, beside the list. */
+export const openElsewhere = (page: Page, name: string) => elsewhereRowOf(page, name).click();
 

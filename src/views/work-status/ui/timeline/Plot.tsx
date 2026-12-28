@@ -222,7 +222,7 @@ export function Plot({ box, size, window, load, sessions, single, steps, usesRea
       {shown && load && crossX !== null ? (
         <>
           <i aria-hidden className="pointer-events-none absolute w-px" style={{ left: crossX, top: frame.top - 34, height: frame.usesFoot - frame.top + 34, background: 'repeating-linear-gradient(to bottom, var(--color-text-tertiary) 0 3px, transparent 3px 6px)' }} />
-          <i aria-hidden className="pointer-events-none absolute size-2.5 rounded-full border-2 border-[color:var(--color-panel)]" style={{ left: crossX - 4.5, top: y(shown.value) - 5, background: colour }} />
+          <i aria-hidden className="pointer-events-none absolute size-2.5 rounded-full border-2 border-[color:var(--color-canvas)]" style={{ left: crossX - 4.5, top: y(shown.value) - 5, background: colour }} />
           <MomentCard moment={shown} x={crossX} frame={frame} unit={load.unit} sessions={sessions} single={single} toolUses={usesRead ? usesAt(uses.bins, shown.atMs) : null} />
           <span aria-hidden data-testid="timeline-crosshair-time" className="pointer-events-none absolute flex h-5.5 w-14.5 items-center justify-center rounded-chip bg-[color:var(--color-elevated)] text-label tabular-nums text-[color:var(--color-text-primary)]" style={{ left: Math.max(frame.left, Math.min(crossX - 29, frame.right - 58)), top: frame.usesFoot + 6 }}>
             <span className="absolute inset-0 rounded-chip bg-[color:var(--color-overlay-3)]" />

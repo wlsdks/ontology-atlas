@@ -11,6 +11,13 @@
     "large": "大",
     "larger": "特大"
   },
+  "railNamesLabel": "左のメニュー",
+  "railNamesCaption": "アイコンだけのときは、ポインタを合わせるかキーボードで移ると、横に名前が出ます。",
+  "railNames": {
+    "icons": "アイコンだけ",
+    "names": "アイコンと名前"
+  },
+  "railNamesKeywords": "サイドバー ナビゲーション タブ名 ラベル 幅　sidebar rail navigation labels width",
   "motionLabel": "動き",
   "motionReduced": "システムに従う・控えめ",
   "motionFull": "システムに従う・控えめにしない",

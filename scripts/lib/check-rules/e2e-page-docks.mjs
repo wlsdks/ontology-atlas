@@ -2,7 +2,8 @@
 
 const SPECS = [
   'agents/moru-on-the-map', 'agents/moru-on-the-title-line', 'agents/conversation-door', 'agents/talk-beside-a-page',
-  'agents/permission-card-in-view', 'agents/permission-decision-paint', 'agents/chat-wiki-rows', 'library/compile/writing-list',
+  'agents/permission-card-in-view', 'agents/permission-decision-paint', 'agents/chat-wiki-rows',
+  'agents/agent-turn-survives-navigation', 'library/compile/writing-list',
 ];
 
 export const rules = [

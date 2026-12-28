@@ -299,6 +299,8 @@ export async function installLibraryWorkHarness(
     /** Whether a command is left running, or its own words. */
     /** What Codex tells of the models of its account. */
     models?: TalkModelsOffered;
+    /** The person's own commands, as Claude Code wrote them down. */
+    commands?: { name: string; what: string }[];
     leftRunning?: boolean | (() => string | boolean);
     /** Whether a Stop reaches the agent. */
     hearsStop?: () => boolean;
@@ -512,6 +514,7 @@ export async function installLibraryWorkHarness(
   const agents = await installAgentTalks(page, {
     refuses: options.refuses,
     models: options.models,
+    commands: options.commands,
     hearsStop: options.hearsStop,
     undo: options.undo,
     leftRunning: () => {

@@ -1,23 +1,25 @@
 import { expect, test, type Page } from '@playwright/test';
-import { main, openView, openWorkStatus } from '../work-status-bridge';
+import { installGitBridge, openGit } from '../git/git-bridge';
 
 /**
  * A page header's meta stands on the bar's row while everything fits there at its natural width;
  * past that width it moves to a line directly under the bar. Nothing is hidden and nothing shrinks:
  * the toolbar's actions stay inside the window and the meta's words stay whole. The meta of
- * the views beside Work is their Choose repository button; a planted fact beside it carries the long case.
+ * Git is its branch; a planted button beside it carries the long case.
  */
 
 const LONG_FACT = 'ontology-atlas-workshop-control-tower-integration-repository, read from its own folder a moment ago';
 const meta = (page: Page) => page.locator('[data-page-header-meta]');
 
-/** Opens Work's Worktrees and stands `fact` beside its own meta, as a page with a longer one would. */
+/** Opens Git and stands `fact` beside its own meta, as a page with a longer one would. */
 async function openWithMeta(page: Page, fact: string, width: number) {
-  await openWorkStatus(page, [main], {}, { width, height: 800, locale: 'ko' });
-  await openView(page, 'worktrees');
-  await expect(page.getByTestId('monitor-vitals')).toBeVisible({ timeout: 60_000 });
+  await page.setViewportSize({ width, height: 800 });
+  await installGitBridge(page);
+  await openGit(page);
+  await expect(page.getByTestId('git-branch')).toBeVisible({ timeout: 60_000 });
   await meta(page).evaluate((element, text) => {
-    const planted = document.createElement('span');
+    const planted = document.createElement('button');
+    planted.dataset.testid = 'planted-fact';
     planted.style.whiteSpace = 'nowrap';
     planted.textContent = text;
     element.append(planted);
@@ -71,7 +73,7 @@ test('a meta that moves between the row and the line under it keeps the keyboard
   await openWithMeta(page, LONG_FACT, 1512);
   await expect.poll(async () => (await headerFacts(page)).inBar, { message: 'at 1512 the long meta stands on the row' }).toBe(true);
 
-  const button = meta(page).getByTestId('work-status-choose');
+  const button = meta(page).getByTestId('planted-fact');
   await button.focus();
   // Every frame of the move as it is painted: an observer made after the bar's sees each layout once
   // the bar has answered it, and the row never overflows, since the move renders before paint.

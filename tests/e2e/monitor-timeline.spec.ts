@@ -132,7 +132,7 @@ test.describe("Work's timeline", () => {
   });
 
   test("shows a session's own steps, failures and commands beside its chart", async ({ page }) => {
-    await openTimeline(page);
+    await openTimeline(page, { width: 1512 });
     await watch(page).nth(1).click();
     await expect(page.getByTestId("timeline-steps").getByRole("listitem").first()).toContainText("pnpm messages:build");
     await expect(page.getByTestId("timeline-failure")).toHaveCount(3);
@@ -159,7 +159,7 @@ test.describe("Work's timeline", () => {
 
   test("keeps the record through a visit to Work and a hide shorter than its span", async ({ page }) => {
     await openTimeline(page, { recordedS: 200 });
-    await page.getByTestId("monitor-tab-worktrees").click();
+    await openView(page, "worktrees");
     await page.clock.runFor(10_000);
     await openView(page, "timeline");
     await expect(high(page)).toBeVisible();

@@ -7,7 +7,7 @@ export type TimelineSize = 's' | 'm' | 'w';
 export const LIST_WIDTH: Record<TimelineSize, number> = { s: 236, m: 288, w: 360 };
 export const STEPS_WIDTH: Record<TimelineSize, number> = { s: 0, m: 320, w: 460 };
 
-const LEFT = 24;
+const LEFT = 20;
 const RIGHT_AXIS = 60;
 const TOP = 104;
 /** With the load switched off only the heading stands over the lanes. */
