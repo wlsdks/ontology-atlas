@@ -54,6 +54,8 @@ function DeleteBody({
   const failureSentence = useFailureSentence();
   const [deleting, setDeleting] = useState(false);
   const [failure, setFailure] = useState<FailureCopy | null>(null);
+  /** The document is no longer the one asked about: the person closes this and looks before asking again. */
+  const [changed, setChanged] = useState(false);
   const named = target.referrers.slice(0, REFERRERS_NAMED_MAX);
   const unnamed = target.referrers.length - named.length;
 
@@ -64,6 +66,7 @@ function DeleteBody({
     try {
       await onConfirm();
     } catch (error) {
+      setChanged(error instanceof VaultConflictError);
       setFailure(
         error instanceof VaultConflictError
           ? { sentence: t("errorConflict"), detail: error.message }
@@ -120,7 +123,7 @@ function DeleteBody({
         <Button
           variant="danger"
           data-confirm-step
-          disabled={deleting}
+          disabled={deleting || changed}
           onClick={() => void confirm()}
           data-testid="docs-delete-confirm"
         >

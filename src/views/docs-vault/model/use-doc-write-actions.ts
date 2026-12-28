@@ -50,6 +50,8 @@ import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 export interface DeleteDocTarget {
   slug: string;
   title: string;
+  /** The version the question is about: one written while it stands open is not deleted with it. */
+  mtime: number | undefined;
   referrers: ReadonlyArray<{ slug: string; title: string }>;
 }
 
@@ -267,13 +269,13 @@ export function useDocWriteActions({
     setDeleteTarget({
       slug: doc.slug,
       title: resolveLocaleDisplayName(doc.frontmatter, locale, doc.title),
+      mtime: doc.mtime,
       referrers: referrersOf(doc.slug),
     });
   }, [canEditCurrent, selectedSlug, manifest, locale, referrersOf, toast]);
   const confirmDelete = useCallback(async () => {
     if (!deleteTarget) return;
-    const slug = deleteTarget.slug;
-    const expectedMtime = manifest.docs.find((d) => d.slug === slug)?.mtime;
+    const { slug, mtime: expectedMtime } = deleteTarget;
     if (slug === selectedSlug) takeSelected('delete');
     try {
       await writeTouching([slug], () =>
@@ -292,7 +294,7 @@ export function useDocWriteActions({
     setDeleteTarget(null);
     writeAddress({ slug: null });
     replaceInLists(slug, null);
-  }, [deleteTarget, manifest, localVault, selectedSlug, takeSelected, writeAddress, replaceInLists, writeTouching, runManualWrite, tMap]);
+  }, [deleteTarget, localVault, selectedSlug, takeSelected, writeAddress, replaceInLists, writeTouching, runManualWrite, tMap]);
 
   const [renameTarget, setRenameTarget] = useState<RenameDocTarget | null>(null);
   const handleRenameCurrent = useCallback(() => {

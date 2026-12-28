@@ -168,7 +168,9 @@ export function DangerRow({
   onDelete: () => void;
 }) {
   const t = useTranslations("settings.projectForm");
-  const [asking, setAsking] = useState(false);
+  // Held from the question on: it deletes the version shown then, not one written while the question stood open.
+  const [deleteAsked, setDeleteAsked] = useState<(() => void) | null>(null);
+  const close = () => setDeleteAsked(null);
   return (
     <div
       data-testid="project-danger-row"
@@ -186,15 +188,15 @@ export function DangerRow({
         data-testid="project-delete"
         type="button"
         variant="outline"
-        onClick={() => setAsking(true)}
+        onClick={() => setDeleteAsked(() => onDelete)}
         disabled={deleting || submitting}
         className="ml-auto shrink-0 border-[color:var(--color-border-soft)] text-[color:var(--color-danger-text)] hover:border-[color:var(--color-danger-a50)]"
       >
         {deleting ? t("actions.deleting") : t("actions.delete")}
       </Button>
       <Dialog
-        open={asking}
-        onClose={() => setAsking(false)}
+        open={deleteAsked !== null}
+        onClose={close}
         role="alertdialog"
         labelledBy="project-delete-title"
         testId="project-delete-dialog"
@@ -210,7 +212,7 @@ export function DangerRow({
           {t("actions.deleteConfirmBody")}
         </p>
         <div className="mt-4 flex justify-end gap-2">
-          <Button type="button" variant="ghost" data-testid="project-delete-cancel" onClick={() => setAsking(false)}>
+          <Button type="button" variant="ghost" data-testid="project-delete-cancel" onClick={close}>
             {t("actions.cancel")}
           </Button>
           <Button
@@ -219,8 +221,8 @@ export function DangerRow({
             data-confirm-step
             data-testid="project-delete-confirm"
             onClick={() => {
-              setAsking(false);
-              onDelete();
+              close();
+              deleteAsked?.();
             }}
           >
             {t("actions.delete")}
