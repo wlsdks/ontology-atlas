@@ -161,7 +161,9 @@ passes, and the project's title, faint while a concept is chosen, goes while it
 would stand there. So the sides a zoom shows follow from the zoom before it. A
 zoom step may have one answer on the way in and another on the way out, and
 keeps both, at most two, so zooming back and forth places nothing anew from the
-fourth time on. A step with no side for a lit name passes on the one it had.
+fourth time on.
+A step with no side for a lit name passes on the one it had, and once nothing is
+lit no name holds a side, so the same choice is framed the same way again.
 Placement is checked against each lit line's drawn curve over the whole zoom
 step, so the result holds at any zoom inside the step, and costs O(lit names ×
 lit lines).

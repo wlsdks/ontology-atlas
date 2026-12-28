@@ -10,7 +10,7 @@ import { FLAT_LINE_BITS, type GraphAttention } from "../attention";
 import type { HubBlock } from "../line-bow";
 import { graphDiscRadiusPx, restArcs, smoothstep, drawnGrowth, orphansOf } from "../marks";
 import { MOTION_SHARE, type GraphMotion } from "../motion";
-import { admittedNames, boxUnderAny, nameBlockEnd, selectedDiscRadius } from "../names";
+import { admittedNames, boxUnderAny, forgetStandingNames, nameBlockEnd, selectedDiscRadius } from "../names";
 import { type PlacedName } from "../names/placed-name";
 import { hubBlocksOf } from "../names/titles";
 import { stepScale, zoomFloorOf, zoomStep } from "../names/zoom-step";
@@ -505,7 +505,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
       }
       nIndex = end;
     }
-  }
+  } else if (!contextMode && attention.lit === null && !F.starNow) forgetStandingNames(layout);
   // A name the frame before drew that is no longer admitted keeps its place while its ink runs out.
   const drewBefore = F.names.namesBefore;
   for (let i = 0; i < drewBefore.length; i += 1) {

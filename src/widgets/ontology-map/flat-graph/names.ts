@@ -81,6 +81,14 @@ export function forgetAdmittedNames(layout: FlatGraphLayout): void {
   caches.delete(layout);
 }
 
+/**
+ * Lets go of the sides lit names stood on, once none is drawn any more: the next choice is framed and
+ * named as if it were the first, so the same press takes the same camera again. O(1).
+ */
+export function forgetStandingNames(layout: FlatGraphLayout): void {
+  caches.get(layout)?.shown.clear();
+}
+
 function nearest(map: ReadonlyMap<number, NameAdmission>, step: number, below: boolean): NameAdmission | null {
   let best: NameAdmission | null = null;
   for (const [s, a] of map) {

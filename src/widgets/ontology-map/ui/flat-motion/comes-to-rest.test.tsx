@@ -56,3 +56,21 @@ it("comes to rest with one concept chosen straight after another, none let go be
   expect(pairs).toBeGreaterThan(80);
   expect(restless).toEqual([]);
 });
+
+it("takes the same camera for a concept chosen, let go and chosen again", async () => {
+  map = await openSimulatedMap({ room: "1410x840" });
+  const camera = (id: string) => {
+    map.press(id);
+    map.settle();
+    const { x, y, scale } = map.probe().camera()!;
+    map.deselect();
+    map.settle();
+    return [x, y, scale].map((n) => n.toFixed(3)).join(" ");
+  };
+  const ids = map.dial().clusters.flatMap((c) => c.capabilityIds);
+  expect(ids.length).toBeGreaterThan(30);
+  expect(ids.flatMap((id) => {
+    const [first, again] = [camera(id), camera(id)];
+    return first === again ? [] : [`${id}: ${first}, then ${again}`];
+  })).toEqual([]);
+});
