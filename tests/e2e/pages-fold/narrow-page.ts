@@ -6,7 +6,7 @@ import { waitFrames } from "../settle";
 
 /** The page of the smallest window with the agent's panel beside it, and of a 1280 window with it. */
 export const NARROWEST_PAGE = 540;
-const RAIL = 64;
+const RAIL = 52;
 const ROOMS = "the rooms of a narrow page";
 
 /**
