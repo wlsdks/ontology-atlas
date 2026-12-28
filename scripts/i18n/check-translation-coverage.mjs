@@ -83,6 +83,8 @@ export const ACCEPTED = {
       'atlasGit.remotePush': 'a Git command name, shown as developers type it',
       'atlasGit.track.pullLabel': 'a Git command name, shown as developers type it',
       'harness.checks.path.event.push': 'a Git command name, shown as developers type it',
+      'statusBar.cpu': 'an abbreviation the same in every language',
+      'workStatus.resources.cpu': 'an abbreviation the same in every language',
       'harness.checks.path.stage.push.name': 'a Git command name, shown as developers type it',
       'connectors.source.claude': 'a lowercase connector identifier shown as written',
       'connectors.source.codex': 'a lowercase connector identifier shown as written',
