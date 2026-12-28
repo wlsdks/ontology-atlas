@@ -3,7 +3,7 @@
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
-    /** How many commits each local branch holds that the default branch does not, along first parents. */
+    /** How many commits each local branch holds that the default branch does not. */
     commits_past_default: { kind: 'fetch'; input: CommitsPastDefaultInput; output: CommitsPastDefaultRead; code: never };
     /** Where a ref left the default branch, and how far the two are apart since. */
     fork_of_ref: { kind: 'fetch'; input: ForkOfRefInput; output: ForkOfRefRead; code: never };
@@ -222,9 +222,9 @@ export type PastDefault = { defaultBranch: string,
  */
 against: string,
 /**
- * By the name of each local branch that `repository_refs` lists, but the default one: its commits
- * along first parents that the default branch does not hold, merges included. `null` where Git took
- * too long to count, and for one branch where a shallow clone ends before the default branch.
+ * By the name of each local branch that `repository_refs` lists, but the default one: every commit
+ * it holds that the default branch does not, as `git rev-list --count` tells it. `null` where that
+ * took too long, and for one branch where a shallow clone ends before the default branch.
  */
 commits: { [key in string]: Count | null } | null, };
 
@@ -238,12 +238,14 @@ export type RefFork = { defaultBranch: string,
  */
 against: string,
 /**
- * The first commit along first parents that the default branch holds. `null` where it holds all of
- * them or the two share none; `commits` is `null` too where that is not known.
+ * The first commit along first parents that the default branch holds, where a list of the ref's
+ * history leaves its own commits. `null` where it holds all of them, where the two share none and
+ * where that is not known.
  */
 hash: string | null,
 /**
- * The commits before it, merges included.
+ * Every commit that the ref holds and the default branch does not, those its merges brought too:
+ * not the rows before `hash`.
  */
 commits: Count | null,
 /**

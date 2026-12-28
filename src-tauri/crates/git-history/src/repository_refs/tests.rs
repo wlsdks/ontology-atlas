@@ -360,13 +360,13 @@ fn a_branch_says_where_it_left_the_default_branch_and_what_it_holds_since() {
     assert_eq!(past["past"]["defaultBranch"], "main");
     assert_eq!(
         past["past"]["commits"],
-        json!({ "alone": 1, "held": 0, "landing": 0, "part": 2, "side": 3 })
+        json!({ "alone": 1, "held": 0, "landing": 0, "part": 2, "side": 5 })
     );
     assert_eq!(past["past"]["against"], "origin/main");
     assert_eq!(
         apart(&planted.work, &side),
-        [json!(left_at), json!(3), json!(0), json!(2)],
-        "what it merged of main is not its own"
+        [json!(left_at), json!(5), json!(0), json!(2)],
+        "two came with `part`, and what it merged of main is not its own"
     );
     let vault = planted.work.to_string_lossy().into_owned();
     let rows = git_repository_history(vault, Some(side.clone()), 0, None).unwrap();
@@ -374,12 +374,21 @@ fn a_branch_says_where_it_left_the_default_branch_and_what_it_holds_since() {
     let rows = rows["commits"].as_array().unwrap().iter();
     let rows: Vec<&str> = rows.map(|row| row["hash"].as_str().unwrap()).collect();
     let cut = rows.iter().position(|hash| *hash == left_at);
-    assert_eq!(cut, Some(3), "the rows over the cut are as many as both say");
+    assert_eq!(
+        cut,
+        Some(3),
+        "the rows over the cut are as many as both say"
+    );
     for own in &rows[..3] {
         let held = format!("origin/main..{own}");
         let outside = planted.git(&["rev-list", "--max-count=1", &held]);
-        assert_eq!(&outside, own, "the mark of the default branch reaches no row over the cut");
+        assert_eq!(
+            &outside, own,
+            "the mark of the default branch reaches no row over the cut"
+        );
     }
+    let args = ["rev-list", "--count", "origin/main..side"];
+    assert_eq!(planted.git(&args), "5");
     let two_ahead = planted.git(&["rev-parse", "part"]);
     assert_eq!(
         apart(&planted.work, &two_ahead),
