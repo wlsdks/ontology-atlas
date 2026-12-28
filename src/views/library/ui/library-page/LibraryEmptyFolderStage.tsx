@@ -255,7 +255,7 @@ function DropEdge() {
     <div
       aria-hidden
       data-testid="library-drop-edge"
-      className="pointer-events-none absolute inset-x-0 bottom-0 top-[calc(-1*var(--app-title-bar-height))] z-20 rounded-page border-2 border-[color:var(--color-indigo-focus)]"
+      className="pointer-events-none absolute inset-x-0 bottom-0 top-[calc(-1*var(--app-title-bar-height))] z-20 rounded-page border-2 border-[color:var(--color-indigo-focus-ring)]"
     />
   );
 }
