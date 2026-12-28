@@ -34,11 +34,11 @@ repository's settings cannot send it to another folder.
 ## The title bar
 
 It is the same over every place: the folder, the branch, what stands between this
-computer and the remote, and Fetch, Pull and Push.
+computer and the remote, then New branch and Stash, then Fetch, Pull and Push.
 
-- **Where the branch is.** Its remote branch is in the hint, with how to
-  switch: an agent or `git switch` does it, Atlas does not. With no branch
-  checked out, a short commit hash and "No branch" stand there.
+- **The branch.** Its remote branch is in the hint, and a press on it opens the
+  list of branches ([below](#branches-and-stashes)). With no branch checked out, a
+  short commit hash and "No branch" stand there.
 - **What to do next.** Pull and Push hold the number of commits they would bring
   or send, in the first ink where there is something to do. The numbers are from
   the last fetch, so the remote may have moved since; how long ago it was goes on
@@ -142,6 +142,39 @@ branch is open. A stash opens its files, new ones included, with when and on whi
 branch it was made. A submodule opens nothing: its path and the commit it is set
 to stand in the row.
 
+## Branches and stashes
+
+- **The list under the branch's name** holds a field, the checked-out branch, the
+  others with those used last first, and under *Branches used in other folders*
+  those another worktree has open. Typing narrows it; Enter switches to the marked
+  one, or opens to read one that is open elsewhere, and Escape returns to the name.
+- **Switch** stands in the head over a branch's commits. With nothing uncommitted
+  it goes at once. Otherwise it asks once, naming five files and counting the rest:
+  *Bring them* leaves them as they are, uncommitted, and *Stash* puts them aside
+  first. A remote's branch is made in this folder under its own name.
+- **A file in the way.** Where the other branch would write over uncommitted files
+  they are named and only Stash is offered. Where no stash would keep them as they
+  are, because Git ignores them for example, nothing is offered and nothing changes.
+- **New branch** starts from the checked-out commit and takes the uncommitted files
+  along; over a tag it starts from the tag's commit. Why a name cannot be had stands
+  beside the field.
+- **Stash** puts every uncommitted file aside, new ones included and ignored ones
+  not, under the branch's name. **Pop** brings them back. **Delete** asks first; a
+  deleted stash stays in its section, in a quieter ink, and can be put back until
+  Atlas closes.
+- **What it came to** stands in the head of what the act opened, with the way back:
+  *Go back* returns to the branch before and to its files, *Stash again* undoes a Pop.
+  Whenever a stash was made, it is opened by name with Pop, also when the switch
+  after it did not happen.
+- **An agent in this folder.** While a Claude Code session works or waits for an
+  answer in the open folder's own worktree, Switch, New branch, Stash and Pop change
+  nothing and say why. One that is open and idle is named in the question. A session
+  in another worktree holds nothing back; its branch's head leads to it in Work.
+- A `post-checkout` hook is not run, and the head says so.
+- Each refusal says in its own words what stands against the act and names the files,
+  the branch or the folder; nothing has changed then. The acts and their refusals are
+  in `src-tauri/crates/branch-acts/`.
+
 ## Changes
 
 The list holds the commit form and the uncommitted files. The page reads every
@@ -155,8 +188,8 @@ screen and back finds the same line being read, also in an open past commit.
 On a page under 840px (the agent panel beside it) the lines and the commit
 row stay, and the title bar's **Files** or **Commits** button brings the list
 in their place; a press on a row brings the lines back. The branch is cut in
-its middle, never away. Where Fetch, Pull and Push do not fit beside it, one
-**Remote** button holds the three and keeps the two counts, commits to pull and
+its middle, never away. Where the presses of the title bar do not fit beside it, one
+**Remote** button holds them all and keeps the two counts, commits to pull and
 unpushed commits; its menu says what each press does or waits for, and an answer
 stands on the line under the title bar. Every place folds the same way.
 

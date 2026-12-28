@@ -1,0 +1,147 @@
+import type { Page } from "@playwright/test";
+
+import type { Acts } from "../../../src/shared/lib/atlas-client/call";
+import type { BranchRefusal, BranchSwitched, Here } from "../../../src/shared/contract/branch-acts";
+import type { ListedRefs, Stash } from "../../../src/shared/contract/git-history";
+import { fakeOperations } from "../fake-operations";
+import { installGitBridge, type GitAnswers } from "./git-bridge";
+import { answerRepository, changesWith, commitLike, nowAnswers, recordedChanges, type RepositoryAnswers } from "./repository-answers";
+
+type BranchAct = "branch_switch" | "branch_create" | "stash_make" | "stash_return" | "stash_drop" | "stash_restore";
+type Rows = Parameters<typeof changesWith>[0];
+
+/** The act a person pressed, with what the page asked Rust for. */
+export type Pressed = { [Name in BranchAct]: { act: Name; input: Acts[Name]["input"] } }[BranchAct];
+
+export interface ActingRepository {
+  /** Only what was pressed: a look that was refused is no press. */
+  pressed: Pressed[];
+  /** Refuses the next look at an act. */
+  refuse: (act: BranchAct, why: BranchRefusal) => void;
+  /** Ends the next switch in another way than *switched*. */
+  endSwitch: (as: (stash: string | null) => BranchSwitched) => void;
+  /** The sessions Rust sees from now on. */
+  agents: (sessions: { state: string; worktreeId: string }[]) => Promise<void>;
+  /** The uncommitted files from now on. */
+  rows: (rows: Rows) => Promise<void>;
+}
+
+/** A repository whose branches, stashes and uncommitted files move with the six branch acts, in place of Rust and Git. */
+export async function actingRepository(page: Page, { refs, rows = [], git = {}, ...answers }: Partial<RepositoryAnswers> & { refs: ListedRefs; rows?: Rows; git?: GitAnswers }): Promise<ActingRepository> {
+  const headHash = refs.head.hash;
+  let now = { rows, head: headHash };
+  const put = new Map<string, Rows>();
+  const dropped = new Map<string, Stash>();
+  const refusals = new Map<BranchAct, BranchRefusal>();
+  let ending: ((stash: string | null) => BranchSwitched) | null = null;
+  const pressed: Pressed[] = [];
+  let made = 0;
+
+  const changes = () => ({ ...(now.rows.length === 0 ? recordedChanges("nothing changed") : changesWith(now.rows)), head: now.head });
+  const statusOf = (here: Here) => ({ branch: here.branch ?? here.head?.slice(0, 7), detached: here.branch === null, headHash: here.head, headShortHash: here.head?.slice(0, 7) ?? null });
+  const here = (): Here => ({ branch: refs.head.kind === "detached" ? null : refs.head.name, head: now.head });
+
+  await installGitBridge(page, { ...git, status: { ...git.status, ...statusOf(here()), changedCount: 0 } });
+  await answerRepository(page, { ...answers, refs, changes: [changes()] });
+  await page.addInitScript(() => {
+    const held = window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: unknown): Promise<unknown> }; __statusNow: object; __agentsNow: object; __stashesNow: Record<string, unknown> };
+    held.__statusNow = {};
+    held.__stashesNow = {};
+    held.__agentsNow = { readSerial: 1, openWorktreeId: "main", sessions: [] };
+    const below = held.__TAURI_INTERNALS__.invoke.bind(held.__TAURI_INTERNALS__);
+    held.__TAURI_INTERNALS__.invoke = async (command, args) => {
+      if (command === "git_agents_here") return held.__agentsNow;
+      const stash = command === "git_repository_commit" ? held.__stashesNow[(args as { commit: string }).commit] : undefined;
+      if (stash) return stash;
+      const answer = await below(command, args);
+      return command === "git_status" ? { ...(answer as object), ...held.__statusNow } : answer;
+    };
+  });
+  const moved = async () => {
+    await nowAnswers(page, changes());
+    const files = Object.fromEntries([...put].map(([hash, held]) => [hash, commitLike(hash, { paths: held.map(({ path, added, removed }) => ({ path, oldPath: null, change: "modified", added, removed, secret: false })) } as never)]));
+    await page.evaluate(({ status, files }) => {
+      const held = window as unknown as { __statusNow: object; __stashesNow: object };
+      Object.assign(held.__statusNow, status);
+      held.__stashesNow = files;
+    }, { status: statusOf(here()), files });
+  };
+  const keep = (message: string | null): string => {
+    const hash = `57a5${(made += 1)}`.padEnd(40, "0");
+    refs.stashes.unshift({ hash, message: message ?? "WIP", isNamed: message !== null, branch: here().branch, madeAt: new Date().toISOString() });
+    put.set(hash, now.rows);
+    now = { ...now, rows: [] };
+    return hash;
+  };
+  const goTo = (name: string, hash: string) => {
+    if (!refs.branches.some((branch) => branch.name === name)) refs.branches.push({ ...refs.branches[0]!, name, hash, upstream: null, openIn: null, openInWorktreeId: null, isCurrent: false });
+    for (const branch of refs.branches) branch.isCurrent = branch.name === name;
+    refs.head = { kind: "branch", name, hash };
+    now = { ...now, head: hash };
+  };
+  const switched = async (branch: string, hash: string, way: "bring" | "stash"): Promise<BranchSwitched> => {
+    const stash = way === "stash" && now.rows.length > 0 ? keep(here().branch) : null;
+    const other = ending?.(stash) ?? null;
+    ending = null;
+    if (other === null || other.kind === "switched") goTo(branch, hash);
+    await moved();
+    return other ?? { kind: "switched", branch, stash, isHookLeftOut: false, notWritten: [] };
+  };
+  const fake = <Name extends BranchAct>(act: Name, press: (input: Acts[Name]["input"]) => Promise<Acts[Name]["did"]>) => {
+    let asked: Acts[Name]["input"];
+    return {
+      offer: (input: Acts[Name]["input"]) => {
+        asked = input;
+        const why = refusals.get(act);
+        refusals.delete(act);
+        return { shown: why ? { kind: "refused" as const, why } : { kind: "ready" as const } };
+      },
+      press: async () => {
+        pressed.push({ act, input: asked } as Pressed);
+        return [{ kind: "done" as const, target: "", did: await press(asked) }];
+      },
+    };
+  };
+  const hashOf = (name: string) => refs.branches.find((branch) => branch.name === name)?.hash;
+  await fakeOperations(page, {
+    branch_switch: fake("branch_switch", ({ to, changes: way }) =>
+      switched(to.branch, hashOf(to.branch) ?? refs.remotes.flatMap((remote) => remote.branches).find((branch) => branch.name === to.branch)!.hash, way)),
+    branch_create: fake("branch_create", ({ name, start }) => (start.kind === "here" ? switched(name, now.head!, "bring") : switched(name, start.commit, start.changes))),
+    stash_make: fake("stash_make", async ({ message }) => {
+      const stash = keep(message ?? null);
+      await moved();
+      return { kind: "made", stash };
+    }),
+    stash_return: fake("stash_return", async ({ stash }) => {
+      now = { ...now, rows: put.get(stash) ?? [] };
+      refs.stashes = refs.stashes.filter((each) => each.hash !== stash);
+      await moved();
+      return { kind: "returned", kept: null };
+    }),
+    stash_drop: fake("stash_drop", async ({ stash }) => {
+      dropped.set(stash, refs.stashes.find((each) => each.hash === stash)!);
+      refs.stashes = refs.stashes.filter((each) => each.hash !== stash);
+      return { kind: "dropped", stash };
+    }),
+    stash_restore: fake("stash_restore", async ({ stash }) => {
+      refs.stashes.unshift(dropped.get(stash)!);
+      return { kind: "restored", stash };
+    }),
+  } as never);
+  return {
+    pressed,
+    refuse: (act, why) => void refusals.set(act, why),
+    endSwitch: (as) => {
+      ending = as;
+    },
+    agents: (sessions) =>
+      page.evaluate((all) => {
+        const held = window as unknown as { __agentsNow: { readSerial: number; sessions: unknown } };
+        held.__agentsNow = { ...held.__agentsNow, readSerial: held.__agentsNow.readSerial + 1, sessions: all };
+      }, sessions),
+    rows: async (next) => {
+      now = { ...now, rows: next };
+      await moved();
+    },
+  };
+}

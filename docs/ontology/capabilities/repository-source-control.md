@@ -19,13 +19,14 @@ A commit takes each file as it was shown or none: a file that changed since then
 - Changed files and their lines.
 - The commit history of the current branch, and of any other branch, remote's branch, tag or worktree, and the files of a stash, read without changing anything on disk.
 - Fetch, Pull and Push for that branch.
+- Making a branch and switching to one, with the uncommitted files brought along or put in a stash first; making, bringing back, deleting and restoring a stash (`src/widgets/git-repository/model/use-branch-acts.ts`).
 - Discarding one file's change, with a way to put it back.
 - Finishing or aborting a merge that stopped on a conflict; it is not finished while a file still holds conflict marks (`src-tauri/crates/stopped-merge/src/merge_stop/finish.rs:L25-L34`).
 
 ## Excludes
 - Reading the changes by concept: `capabilities/vault-git-history`.
 - Commits by an agent, which uses its own Git command.
-- Rebasing, and creating or switching branches.
+- Rebasing, and deleting, renaming or merging branches.
 
 ## Uncertainty
 - Read from `src/views/git/`, `src/widgets/git-repository/` and the `src-tauri/crates/git-review/src/` modules for changes, commit, discard, push and pull. Of a stopped merge only the check before finishing was read here.

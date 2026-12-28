@@ -16,6 +16,7 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import type { AgentState } from "../../lib/agents-on-branches";
 import { HISTORY, placeId, type GitPlace } from "../../lib/git-place";
+import type { DroppedStash } from "../../model/branch-acts";
 import { foldsOver, namesIn, NAMES_AT_A_LOOK, rowOver, sideItems, sideRows, type SideRow } from "../../lib/side-rows";
 import { useListWindow } from "../use-list-window";
 import { SideLine } from "./SideLine";
@@ -24,7 +25,7 @@ import type { SideFold } from "./use-side-fold";
 const NO_FOLDS: ReadonlyMap<string, boolean> = new Map();
 
 /** Everything the repository names. One press opens it in the list beside, and changes nothing on disk. */
-export function GitSidebar({ ref, vaultPath, refs, past, agents, changes, reading, place, fold, onOpen }: {
+export function GitSidebar({ ref, vaultPath, refs, past, agents, dropped, changes, reading, place, fold, onOpen }: {
   ref: Ref<HTMLElement>;
   vaultPath: string;
   /** `null` until they are read. */
@@ -33,6 +34,8 @@ export function GitSidebar({ ref, vaultPath, refs, past, agents, changes, readin
   past: PastDefault | null | undefined;
   /** The agents seen on each branch, by its name. */
   agents: ReadonlyMap<string, AgentState>;
+  /** Deleted stashes that can still be put back. */
+  dropped: readonly DroppedStash[];
   /** Uncommitted files; `null` before they are counted. */
   changes: number | null;
   /** What the open folder's documents are called here; `null` without any. */
@@ -53,7 +56,7 @@ export function GitSidebar({ ref, vaultPath, refs, past, agents, changes, readin
     if (closed.length > 0) setFolds(new Map([...folds, ...closed.map((key) => [key, true] as const)]));
   }
 
-  const rows = useMemo(() => sideRows({ refs, folds, typed, changes, hasOntology: reading !== null }), [refs, folds, typed, changes, reading]);
+  const rows = useMemo(() => sideRows({ refs, folds, typed, changes, hasOntology: reading !== null, dropped: dropped.map(({ stash }) => stash) }), [refs, folds, typed, changes, reading, dropped]);
   const { items, itemOfRow } = useMemo(() => {
     const lines = sideItems(rows);
     const places: number[] = [];

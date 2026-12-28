@@ -49,6 +49,9 @@ export function SyncBar({
   connecting,
   connectRef,
   onConnect,
+  newBranch,
+  newBranchRef,
+  stash,
 }: {
   reading: Reading;
   /** `null` when it is not known or no fetch is on record. */
@@ -65,6 +68,11 @@ export function SyncBar({
   /** The press that opens the form, which takes the focus back when it closes. */
   connectRef: Ref<HTMLButtonElement>;
   onConnect: () => void;
+  /** `form` stands under the press while it is asked for a name. */
+  newBranch: { isOpen: boolean; onPress: () => void; form: ReactNode };
+  newBranchRef: Ref<HTMLDivElement>;
+  /** `waits` says why there is nothing to do now. */
+  stash: { waits: string | null; onPress: () => void };
 }) {
   const t = useTranslations("atlasGit");
   const words =
@@ -100,8 +108,8 @@ export function SyncBar({
   const toPush = presses?.push.count ?? 0;
   const inMenu = (kind: RemoteAction, label: string, notes: readonly ReactNode[]): SyncMenuItem[] => {
     if (!presses) return [];
-    const { waits } = presses[kind];
-    return [{ kind, label, press: presses[kind], notes: [...notes, waits !== null && waits !== "running" && whyItWaits(waits)].filter(Boolean) }];
+    const { waits, calls } = presses[kind];
+    return [{ kind, label, press: { calls, isWaiting: waits !== null }, onPress: () => onPress(kind, waits), notes: [...notes, waits !== null && waits !== "running" && whyItWaits(waits)].filter(Boolean) }];
   };
   return (
     <div data-testid="git-bar" className="flex min-w-0 items-center gap-4 text-[color:var(--color-text-secondary)]">
@@ -130,26 +138,32 @@ export function SyncBar({
           </li>
         ) : null}
       </ul>
+      <div ref={newBranchRef} className="relative flex shrink-0 items-center gap-2">
+        <ChromeGroup aria-label={t("act.branchAndStash")} data-testid="git-branch-acts" className={cn(ACTIONS_FOLDED.gone, "bg-[color:var(--color-overlay-1)] shadow-none")}>
+          <ChromeSegment data-testid="git-new-branch" tone="secondary" active={newBranch.isOpen} aria-expanded={newBranch.isOpen} onClick={newBranch.onPress} className={ROOMY}>{t("act.newBranch")}</ChromeSegment>
+          <ChromeSegment data-testid="git-stash-press" tone="secondary" waiting={stash.waits !== null} title={stash.waits ?? undefined} onClick={stash.onPress}>{t("act.stash")}</ChromeSegment>
+        </ChromeGroup>
+        {newBranch.form}
+        <SyncMenu
+          className={ACTIONS_FOLDED.only}
+          toPull={toPull}
+          toPush={toPush}
+          words={words}
+          items={[
+            { kind: "newBranch", label: t("act.newBranch"), press: { calls: false, isWaiting: false }, notes: [], onPress: newBranch.onPress },
+            { kind: "stash", label: t("act.stash"), press: { calls: false, isWaiting: stash.waits !== null }, notes: stash.waits === null ? [] : [stash.waits], onPress: stash.onPress },
+            ...inMenu("fetch", t("remoteFetch"), [lastFetchMs !== null ? <LastFetch key="last-fetch" atMs={lastFetchMs} /> : neverFetched && t("bar.noFetch")]),
+            ...inMenu("pull", t("track.pullLabel"), [toPull > 0 && t("bar.toPull", { count: toPull })]),
+            ...inMenu("push", t("remotePush"), [toPush > 0 && t("bar.toPush", { count: toPush }), pushHint]),
+          ]}
+        />
+      </div>
       {presses ? (
-        <>
           <ChromeGroup aria-label={t("track.remoteBare")} data-testid="git-sync" className={cn(ACTIONS_FOLDED.gone, "bg-[color:var(--color-overlay-1)] shadow-none")}>
             {press("fetch", t("remoteFetch"), undefined, fetched && <span aria-hidden data-fact="last-fetch" className={cn(ROOMY, "text-label text-[color:var(--color-text-tertiary)] tabular-nums")}>{fetched.age}</span>)}
             {press("pull", t("track.pullLabel"))}
             {press("push", t("remotePush"), pushHint)}
           </ChromeGroup>
-          <SyncMenu
-            className={ACTIONS_FOLDED.only}
-            toPull={toPull}
-            toPush={toPush}
-            words={words}
-            onPress={onPress}
-            items={[
-              ...inMenu("fetch", t("remoteFetch"), [lastFetchMs !== null ? <LastFetch key="last-fetch" atMs={lastFetchMs} /> : neverFetched && t("bar.noFetch")]),
-              ...inMenu("pull", t("track.pullLabel"), [toPull > 0 && t("bar.toPull", { count: toPull })]),
-              ...inMenu("push", t("remotePush"), [toPush > 0 && t("bar.toPush", { count: toPush }), pushHint]),
-            ]}
-          />
-        </>
       ) : (
         <Button ref={connectRef} variant="outline" size="sm" data-testid="git-connect" aria-expanded={connecting} aria-controls="git-connect-remote" onClick={onConnect}>
           {t("remoteToggle")}

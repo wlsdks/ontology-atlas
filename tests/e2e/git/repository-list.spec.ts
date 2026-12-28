@@ -381,7 +381,7 @@ test("a large merge says on its page what it was, commit by commit", async ({ pa
 });
 
 test("the files of a large commit stand in their folders beside the lines, and each is a press or a name away", async ({ page }) => {
-  await page.setViewportSize({ width: 1728, height: 900 });
+  await page.setViewportSize({ width: 2400, height: 900 });
   const past = commits(1);
   const paths = Array.from({ length: 60 }, (_, i) => ({ path: `src/part-${Math.floor(i / 10)}/file-${String(i).padStart(2, "0")}.ts`, oldPath: null, change: "modified" as const, added: 2, removed: 1, secret: false }));
   await openRepository(page, { changes: [recordedChanges("nothing changed")], commits: past, opened: [commitLike(past[0]!.hash, { ...past[0]!, paths })] });

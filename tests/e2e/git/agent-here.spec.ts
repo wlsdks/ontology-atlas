@@ -304,7 +304,7 @@ test("a session that comes and goes moves nothing but the end of the branch name
   await expect(page.locator('.atlas-tooltip > [data-testid="git-branch-hint"]')).toContainText(LONG_BRANCH);
   await page.mouse.move(700, 600);
   // Spoken as one name: the two drawn pieces alone would put a space inside it.
-  expect(await page.locator("[data-page-header-meta]").ariaSnapshot()).toContain(`text: ${LONG_BRANCH}\n`);
+  expect(await page.locator("[data-page-header-meta]").ariaSnapshot()).toContain(`button "${LONG_BRANCH}"`);
   await answerWith(page, { ...recorded("ended")!, readSerial: 99 });
   await page.clock.runFor(2_500);
   await expect(line(page)).toHaveCount(0);

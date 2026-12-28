@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useFormatter, useTranslations } from "use-intl";
 
@@ -60,7 +60,7 @@ const NO_HEARER = () => {};
 /** What a question on the page is not about. */
 const STEPS_BACK = "opacity-(--opacity-stepped-back)";
 /** Every uncommitted file with its lines, and the next commit. */
-export function ChangesView({ vaultPath, documentNames, status, changes: { read, refresh, listRef }, name, acts, readAgain, document: askedDocument, onDocumentRead, onOpenCommit, onPull, listSeat }: {
+export function ChangesView({ vaultPath, documentNames, status, changes: { read, refresh, listRef }, name, acts, readAgain, document: askedDocument, onDocumentRead, onOpenCommit, onPull, said: saidOfStash, listSeat }: {
   vaultPath: string;
   /** What the reader calls the folder's documents, by path below the folder. */
   documentNames: ReadonlyMap<string, string>;
@@ -70,6 +70,8 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
   name: CommitName;
   /** What a person did since they arrived. */
   acts: number;
+  /** What bringing a stash back came to, over the files. */
+  said: ReactNode;
   /** Reads everything after an act of this page. */
   readAgain: () => Promise<void>;
   /** The slug of a document of the open folder to open among the changed files, once they are read. */
@@ -394,6 +396,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
           (discards.isAsking || conflicts.isAsking) && STEPS_BACK,
         )}
       >
+        {saidOfStash}
         {operation !== null ? (
           <div ref={placeRef} className={cn("shrink-0 pt-3.5", LIST_END, !list.isShown && "@max-fold/page:border-b @max-fold/page:border-[color:var(--color-divider)] @max-fold/page:px-(--git-edge) @max-fold/page:pb-3")}>
             {merge.place}

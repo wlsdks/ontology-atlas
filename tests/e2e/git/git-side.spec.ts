@@ -182,7 +182,7 @@ test("the names stand before their numbers, and none moves when they arrive", as
   await expect(page.getByTestId("git-place-head")).toHaveCount(0);
   expect(await places()).toEqual(before);
   // Only what follows another branch says how far behind it is, right after its name.
-  await expect(current.locator("[data-side-behind]")).toHaveText("99+↓");
+  await expect(current.locator("[data-side-behind]")).toHaveText("1204↓");
   await expect(sideRow(page, "branch:main").locator("[data-side-count]")).toHaveText("");
   await expect(sideRow(page, "branches")).toContainText("not in main");
   await expect(sideRow(page, "branch:feat/part-1").locator("[data-side-count]")).toContainText("4");

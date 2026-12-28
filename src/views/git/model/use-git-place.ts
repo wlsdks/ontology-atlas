@@ -22,12 +22,14 @@ const namedIn = ({ at, tab, document, commit }: GitSearch): string | null => at 
  * folder was left on, else the uncommitted files, or the history where there is none. That first choice is
  * written into the address and not remembered: until the person goes anywhere, the next arrival chooses again.
  */
-export function useGitPlace(search: GitSearch, vaultPath: string | null, { changedFiles, refs, hasOntology }: {
+export function useGitPlace(search: GitSearch, vaultPath: string | null, { changedFiles, refs, hasOntology, standsAnyway }: {
   /** Uncommitted files; `null` before they are counted. */
   changedFiles: number | null;
   /** What the repository names, as read since the person arrived; `null` before that. */
   refs: ListedRefs | null;
   hasOntology: boolean;
+  /** Places that stand though `refs` does not name them: what an act just made, and a deleted stash that can come back. */
+  standsAnyway: (id: string) => boolean;
 }): {
   place: GitPlace;
   /** Opens another one: a step Back returns from. */
@@ -48,7 +50,7 @@ export function useGitPlace(search: GitSearch, vaultPath: string | null, { chang
   const isThere = (id: string): boolean => {
     const place = placeOfId(id);
     if (place === null || (place.kind === "ontology" && !hasOntology)) return false;
-    return refs === null || !gitSearch({ at: id }).at || lookedAt(refs, place) !== null;
+    return refs === null || standsAnyway(id) || !gitSearch({ at: id }).at || lookedAt(refs, place) !== null;
   };
   const named = namedIn(current);
   const kept = left !== null && isThere(left) ? left : null;

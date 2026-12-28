@@ -18,11 +18,6 @@ import { BESIDE, COUNT_SEAT, INK, LINE, LINE_OPEN, LINE_REST, LINE_STILL, MARK_S
 /** A longer name is cut in its middle and keeps this much of its end. */
 const WHOLE_UP_TO = 26;
 const KEPT_END = 10;
-/** Past this a number says only that there are many. */
-const MOST = 99;
-
-const capped = (count: number) => (count > MOST ? `${MOST}+` : `${count}`);
-
 /** An agent's state on a branch: colour never says alone that it waits. */
 function AgentMark({ state }: { state: AgentState }) {
   const t = useTranslations("atlasGit.agent.row");
@@ -100,23 +95,24 @@ export function SideLine({ row, index, top, height, isOpen, reading, past, agent
   const endOf = (): ReactNode => {
     switch (row.kind) {
       case "place":
-        return row.count === null ? null : capped(row.count);
+        return row.count === null ? null : row.count;
       case "folder":
-        return row.isOpen || row.branches !== null ? null : capped(row.count);
+        return row.isOpen || row.branches !== null ? null : row.count;
       case "section":
-        if (row.section !== "branches") return row.isOpen ? null : capped(row.count);
+        if (row.section !== "branches") return row.isOpen ? null : row.count;
         return row.isOpen && past?.commits ? t("side.notInDefault", { branch: past.defaultBranch }) : null;
       case "submodule":
         return <span className="font-mono">{row.hash.slice(0, 7)}</span>;
       case "head":
         return null;
       case "name":
-        return notInDefault === null ? null : <><span aria-hidden>{capped(notInDefault)}</span><span className="sr-only">{t("place.notHeld", { count: notInDefault, branch: past?.defaultBranch ?? "" })}</span></>;
+        if (row.isDropped) return t("side.dropped");
+        return notInDefault === null ? null : <><span aria-hidden>{notInDefault}</span><span className="sr-only">{t("place.notHeld", { count: notInDefault, branch: past?.defaultBranch ?? "" })}</span></>;
     }
   };
   const end = endOf();
 
-  const ink = isOpen || isCurrent ? INK.strong : row.kind === "folder" || row.kind === "submodule" ? INK.quiet : INK.plain;
+  const ink = isOpen || isCurrent ? INK.strong : row.kind === "folder" || row.kind === "submodule" || (row.kind === "name" && row.isDropped) ? INK.quiet : INK.plain;
   const content = (
     <>
       <span aria-hidden className={cn("flex shrink-0 justify-end", MARK_SEAT[level], isCurrent || isOpen ? INK.strong : INK.quiet)}>{markOf()}</span>
@@ -125,7 +121,7 @@ export function SideLine({ row, index, top, height, isOpen, reading, past, agent
         {row.kind === "section" ? <Chevron aria-hidden size={ICON_SIZE.sm} className={cn("ml-1.5 shrink-0", INK.quiet)} /> : null}
         {row.kind === "head" ? <span className={cn(BESIDE, "pl-2", INK.quiet)}>{t("bar.noBranch")}</span> : null}
         {behind > 0 ? (
-          <span className={cn(BESIDE, "pl-2", INK.quiet)}><span aria-hidden data-side-behind="">{capped(behind)}↓</span><span className="sr-only">{t("bar.toPull", { count: behind })}</span></span>
+          <span className={cn(BESIDE, "pl-2", INK.quiet)}><span aria-hidden data-side-behind="">{behind}↓</span><span className="sr-only">{t("bar.toPull", { count: behind })}</span></span>
         ) : null}
       </span>
       {agent === null ? null : <AgentMark state={agent} />}

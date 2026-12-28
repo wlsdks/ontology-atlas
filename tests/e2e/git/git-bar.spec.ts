@@ -120,16 +120,9 @@ for (const [width, height] of WIDTHS) {
 /** The hint as it is drawn; its panel holds the same words once more for a screen reader. */
 const branchHint = (page: Page) => page.locator('.atlas-tooltip > [data-testid="git-branch-hint"]');
 
-const SWITCH_WORDS = {
-  en: ["ask your agent or run git switch", ".env can be overwritten."],
-  ko: ["에이전트에게 시키거나 터미널에서 git switch", "덮어쓸 수 있어요."],
-  ja: ["エージェントに頼むか、ターミナルでgit switch", "上書きされることがあります。"],
-  zh: ["请让智能体来做，或在终端中运行 git switch", "可能会被覆盖。"],
-} as const;
-
 for (const [width, height] of WIDTHS.slice(0, 2))
-  for (const [locale, words] of Object.entries(SWITCH_WORDS))
-    test(`the branch says where it goes and how to switch, clear of the presses (${width}, ${locale})`, async ({ page }) => {
+  for (const locale of ["en", "ko", "ja", "zh"])
+    test(`the branch says where it goes, clear of the presses (${width}, ${locale})`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await installGitBridge(page, { status: { branch: LONG_BRANCH, upstream: `origin/${LONG_BRANCH}`, ahead: 2 } });
       await mountDesktopVault(page, locale);
@@ -139,7 +132,7 @@ for (const [width, height] of WIDTHS.slice(0, 2))
       await page.getByTestId("git-branch").hover();
       const hint = branchHint(page);
       await expect(hint).toBeVisible();
-      await expect(hint.locator("p")).toHaveText([`${LONG_BRANCH} → origin/${LONG_BRANCH}`, new RegExp(words.map((part) => part.replaceAll(".", "\\.")).join(".*"))]);
+      await expect(hint).toHaveText([`${LONG_BRANCH} → origin/${LONG_BRANCH}`]);
       const box = await hint.evaluate(async (text) => {
         const panel = text.closest<HTMLElement>(".atlas-tooltip")!;
         await Promise.all(panel.getAnimations().map((each) => each.finished));
@@ -179,7 +172,7 @@ test("on no branch the hint keeps to the commit, whose own notice says how to ge
   await installGitBridge(page, { status: { branch: "HEAD", detached: true, upstream: null, ahead: null, behind: null, headShortHash: "f3e793f" } });
   await openGit(page);
   await page.getByTestId("git-branch").hover();
-  await expect(branchHint(page).locator("p")).toHaveText(["f3e793f"]);
+  await expect(branchHint(page)).toHaveText(["f3e793f"]);
 });
 
 test("the bar says that Push skips the pre-push hook, and the press says it whole to the keyboard", async ({ page }) => {

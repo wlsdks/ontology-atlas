@@ -7,13 +7,15 @@ import { cn } from "@/shared/lib/cn";
 import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
 import type { GitSearch } from "@/shared/lib/navigation/screen-searches";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
+import { useDismissibleMenu } from "@/shared/lib/overlays/use-dismissible-menu";
 import { useGitLook } from "@/shared/lib/open-vault/git-look";
 import { PageHeaderBar, WaitStage } from "@/shared/ui";
 import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { usePageFolds } from "@/shared/lib/navigation/use-page-folds";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { describeRemoteState, useFollowVaultChanges, type RemoteAction } from "@/widgets/atlas-git-panel";
-import { agentsOnBranches, CHANGES, GitSidebar, pushHeldBy, refreshChangedFileCount, Repository, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useSideFold, type RepositoryHandle } from "@/widgets/git-repository";
+import { pressedSession } from "@/shared/lib/navigation/session-arrival";
+import { agentsOnBranches, CHANGES, GitSidebar, pushHeldBy, refreshChangedFileCount, Repository, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useSideFold, placeId, SwitchQuestion, branchActs as actsOf, placeOfSaid, type GitPlace, type RepositoryHandle } from "@/widgets/git-repository";
 
 import { readSyncBar, type WaitReason } from "../model/sync-bar";
 import { useConnectRemote } from "../model/use-connect-remote";
@@ -27,6 +29,7 @@ import { BranchLine } from "./bar/BranchLine";
 import { ConnectRemote } from "./bar/ConnectRemote";
 import { SyncAnswer } from "./bar/SyncAnswer";
 import { SideOpener } from "./bar/SideOpener";
+import { NewBranchForm, type NewBranch } from "./bar/NewBranchForm";
 import { SyncBar } from "./bar/SyncBar";
 import { OntologyPlace } from "./OntologyPlace";
 import { GitDataFolder, NotInitialized, NotInstalled, Unreadable } from "./setup/SetupStage";
@@ -54,7 +57,10 @@ export function GitPage({ search }: { search: GitSearch }) {
   const { here, everywhere } = useAgentsHere(vaultPath);
   const agents = useMemo(() => agentsOnBranches(refs, everywhere), [refs, everywhere]);
   const changedFiles = useKnownChangedFileCount(vaultPath);
-  const { place, goTo, document: askedDocument, dropDocument, commit, nameCommit, openInHistory } = useGitPlace(search, vaultPath, { changedFiles, refs: freshRefs, hasOntology: reading !== null });
+  const [heldActs] = actsOf.use(vaultPath ?? "");
+  const standsAnyway = (id: string) =>
+    heldActs.dropped.some(({ stash }) => id === placeId({ kind: "stash", hash: stash.hash })) || (heldActs.said !== null && id === placeId(placeOfSaid(heldActs.said)));
+  const { place, goTo, document: askedDocument, dropDocument, commit, nameCommit, openInHistory } = useGitPlace(search, vaultPath, { changedFiles, refs: freshRefs, hasOntology: reading !== null, standsAnyway });
 
   const status = state?.status ?? null;
   const remoteState = describeRemoteState(status);
@@ -119,6 +125,22 @@ export function GitPage({ search }: { search: GitSearch }) {
     isOnScreen,
     failureLookup,
   });
+  const branchActs = useBranchActs({
+    vaultPath,
+    status,
+    here,
+    isBusy: running !== null,
+    refresh: () => refreshAll(true),
+    isOnScreen,
+    onOpen: goTo,
+    onRefused: (text) => tell({ tone: "failed", place: "line", text }, landed.current),
+    onBegin: forget,
+    failureLookup,
+  });
+  const openPlace = (next: GitPlace) => {
+    branchActs.forget();
+    goTo(next);
+  };
   const onActedInDocuments = useCallback(() => {
     forget();
     return refreshAll();
@@ -127,6 +149,16 @@ export function GitPage({ search }: { search: GitSearch }) {
     forget();
     count();
   };
+  const form = useDismissibleMenu();
+  const [newBranch, setNewBranch] = useState<NewBranch>({ name: "", start: null });
+  const askNewBranch = (asked: NewBranch) => {
+    setNewBranch(asked);
+    form.setOpen(true);
+  };
+  const openWork = (worktree: string) => {
+    if (vaultPath) pressedSession.write({ worktree, repository: vaultPath, folders: [vaultPath], others: [] });
+  };
+  const stashWaits = branchActs.waits ? t(`act.waits.${branchActs.waits}`) : status?.headHash ? (changedFiles === 0 ? t("refused.nothingToStash") : null) : t("refused.noCommit");
   /** A press was made since the person arrived, so its answer may take the focus the press leaves behind. */
   const [pressed, setPressed] = useState(false);
   const connectPress = useRef<HTMLButtonElement>(null);
@@ -137,7 +169,7 @@ export function GitPage({ search }: { search: GitSearch }) {
     onConnected: (text, now) => tell({ tone: "said", place: "line", text }, now),
   });
   const init = useGitInit({ vaultPath, refresh: refreshAll, failureLookup });
-  useFollowVaultChanges({ vaultPath, refresh: refreshAll, followBusy: running !== null || remote.running || init.initRunning });
+  useFollowVaultChanges({ vaultPath, refresh: refreshAll, followBusy: running !== null || branchActs.running !== null || remote.running || init.initRunning });
 
   const stage: GitStage = !hydrated
     ? "loading"
@@ -222,7 +254,7 @@ export function GitPage({ search }: { search: GitSearch }) {
           ) : null
         }
         hasFoldedActions
-        meta={stage === "ready" && status && vaultPath ? <BranchLine status={status} sessions={here} /> : null}
+        meta={stage === "ready" && status && vaultPath ? <BranchLine status={status} sessions={here} refs={refs} onSwitch={(branch) => void branchActs.want({ kind: "switch", to: { kind: "local", branch } })} onRead={(name) => openPlace({ kind: "branch", name })} onNew={(name) => askNewBranch({ name, start: null })} /> : null}
         actions={
           bar ? (
             <SyncBar
@@ -240,6 +272,28 @@ export function GitPage({ search }: { search: GitSearch }) {
                 setPressed(true);
                 remote.setOpen(!remote.open);
               }}
+              newBranchRef={form.ref}
+              newBranch={{
+                isOpen: form.open,
+                onPress: () => (form.open ? form.setOpen(false) : askNewBranch({ name: "", start: null })),
+                form: form.open && status ? (
+                  <NewBranchForm
+                    asked={newBranch}
+                    from={newBranch.start?.name ?? (status.detached ? (status.headShortHash ?? "") : (status.branch ?? ""))}
+                    files={changedFiles ?? 0}
+                    isBusy={branchActs.running !== null}
+                    waits={branchActs.waits ? t(`act.waits.${branchActs.waits}`) : null}
+                    onCancel={() => form.setOpen(false)}
+                    onCreate={async (name) => {
+                      const { start } = newBranch;
+                      const taken = start === null ? await branchActs.create(name, changedFiles ?? 0) : (await branchActs.want({ kind: "create", name, commit: start.commit }), null);
+                      if (taken === null) form.setOpen(false);
+                      return taken;
+                    }}
+                  />
+                ) : null,
+              }}
+              stash={{ waits: stashWaits, onPress: () => (stashWaits === null ? void branchActs.stash() : tell({ tone: "said", place: "bar", text: stashWaits })) }}
             />
           ) : null
         }
@@ -261,7 +315,7 @@ export function GitPage({ search }: { search: GitSearch }) {
       ) : null}
       {stage === "ready" && vaultPath && status ? (
         <div className="relative flex min-h-0 flex-1">
-          {side.isShown ? <GitSidebar ref={sideRef} key={vaultPath} vaultPath={vaultPath} refs={refs} past={past} agents={agents} changes={changedFiles} reading={reading} place={place} fold={side} onOpen={goTo} /> : null}
+          {side.isShown ? <GitSidebar ref={sideRef} key={vaultPath} vaultPath={vaultPath} refs={refs} past={past} agents={agents} dropped={branchActs.dropped} changes={changedFiles} reading={reading} place={place} fold={side} onOpen={openPlace} /> : null}
           {side.isOver ? <div aria-hidden data-testid="git-side-outside" onPointerDown={side.close} className="absolute inset-0 z-9" /> : null}
           <div inert={side.isOver} className={cn("flex min-h-0 min-w-0 flex-1 flex-col", side.isOver && "opacity-(--opacity-stepped-back)")}>
             {place.kind === "ontology" ? (
@@ -292,6 +346,9 @@ export function GitPage({ search }: { search: GitSearch }) {
                 readBar={readState}
                 onActed={onActedInFiles}
                 onPull={() => press("pull", bar?.presses?.pull.waits ?? null)}
+                branchActs={branchActs}
+                onNewBranch={(start) => askNewBranch({ name: "", start })}
+                onOpenWork={openWork}
                 listSeat={listSeat}
               />
             )}
@@ -331,6 +388,7 @@ export function GitPage({ search }: { search: GitSearch }) {
           )}
         </div>
       )}
+      <SwitchQuestion asked={branchActs.asked} onGo={(way) => void branchActs.go(way)} onCancel={branchActs.cancel} />
     </main>
   );
 }

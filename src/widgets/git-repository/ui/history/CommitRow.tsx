@@ -10,7 +10,7 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import { besideTitle, type BesideTitle } from "../../lib/beside-title";
 import { canOpen, type LandedRow } from "../../lib/landed-rows";
-import { readSubject } from "../../lib/read-subject";
+import { mergedAlone, readSubject } from "../../lib/read-subject";
 import { ListLine } from "../ListLine";
 import { Found, Subject } from "./Subject";
 
@@ -64,6 +64,10 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
   const t = useTranslations("atlasGit");
   const id = useId();
   const beside = besideTitle(commit, { upstream, otherAuthor, found });
+  const { title } = readSubject(commit);
+  const short = commit.merge ? mergedAlone(title) : title;
+  // What a search found stays in sight.
+  const isFoundShort = found === null || short.toLowerCase().includes(found.toLowerCase());
   const brought = t("history.brought", { count: commit.brought ?? 0 });
   return (
     <ListLine top={top} height={height} data-testid="git-commit-row" data-commit={commit.hash} data-own={isOwn || undefined} className="-left-4 right-0">
@@ -99,7 +103,7 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
           </button>
         ) : null}
         <span className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-3.5 whitespace-nowrap">
-          <Subject id={`${id}-title`} text={readSubject(commit).title} found={found} room={room} className={isOwn && commit.merge && !isOpen ? TERTIARY : inkOf(isOpen)} />
+          <Subject id={`${id}-title`} text={isFoundShort ? short : title} whole={title} found={found} room={room} className={isOwn && commit.merge && !isOpen ? TERTIARY : inkOf(isOpen)} />
           {beside === null ? null : <Beside id={`${id}-beside`} beside={beside} found={found} label={beside.text === upstream ? t("history.upstreamHere", { upstream }) : undefined} />}
         </span>
       </div>

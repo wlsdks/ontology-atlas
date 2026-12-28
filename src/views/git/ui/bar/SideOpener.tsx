@@ -28,7 +28,9 @@ export function SideOpener({ ref, fold, place, refs, reading }: {
       case "ontology":
         return t(`tabs.${reading ?? "ontology"}`);
       case "stash":
-        return looked?.kind === "stash" ? looked.stash.message : t("side.stashes");
+        // The words a person gave it.
+        if (looked?.kind === "stash") return looked.stash.message;
+        return t("side.stashes");
       case "worktree":
         return looked?.kind === "commits" ? looked.name : t("side.worktrees");
       default:

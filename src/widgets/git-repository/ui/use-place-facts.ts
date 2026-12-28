@@ -14,11 +14,12 @@ export function heldIn(refs: ListedRefs, looked: LookedAt | null): string | null
   return refs.worktrees.find((worktree) => worktree.path === path)?.folderName ?? folderNameOf(path);
 }
 
-/** What the head over the list says of a branch, a tag or a worktree under its name: how far it is from the default branch, and where it is open. */
+/** What the head over the list says of a branch, a tag or a worktree under its name: how far it is from the default branch, and where it is open. `undefined` while it is read. */
 export function useCommitsFacts() {
   const t = useTranslations("atlasGit.place");
-  const factsOf = (looked: LookedAt | null, fork: RefFork | null): string | null => {
-    if (looked?.kind !== "commits") return null;
+  const factsOf = (looked: LookedAt | null, fork: RefFork | null | undefined): string | null | undefined => {
+    if (looked === null || fork === undefined) return undefined;
+    if (looked.kind !== "commits") return null;
     // Of a worktree its folder is the name, and the branch in it the first thing to say.
     if (looked.worktree !== null) return looked.name;
     if (fork === null || fork.commits === null || looked.branch?.name === fork.defaultBranch) return null;
@@ -30,7 +31,7 @@ export function useCommitsFacts() {
     const folder = refs === null ? null : heldIn(refs, looked);
     return folder === null ? null : t("openIn", { folder });
   };
-  const agentOf = (agent: AgentState | null): string | null => (agent === "working" ? t("agentWorks") : agent === "waiting" ? t("agentWaits") : null);
+  const agentOf = (state: AgentState | undefined) => (state === undefined || state === "open" ? null : { state, words: t(state === "working" ? "agentWorks" : "agentWaits") });
   return { factsOf, noteOf, agentOf };
 }
 

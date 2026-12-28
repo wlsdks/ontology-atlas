@@ -1,4 +1,4 @@
-import type { ListedRefs, LocalBranch } from "@/shared/contract/git-history";
+import type { ListedRefs, LocalBranch, Stash } from "@/shared/contract/git-history";
 
 import { CHANGES, HISTORY, ONTOLOGY, placeId, type GitPlace } from "./git-place";
 import type { ListItem } from "./list-items";
@@ -15,8 +15,8 @@ export type SideRow =
   | { kind: "folder"; key: string; name: string; count: number; isOpen: boolean; branches: readonly LocalBranch[] | null }
   /** The commit that is checked out alone, on no branch. */
   | { kind: "head"; key: string; hash: string }
-  /** `title` is the whole name, or the folder of a worktree. */
-  | { kind: "name"; key: string; place: GitPlace; level: SideLevel; name: string; title: string; branch: LocalBranch | null }
+  /** `title` is the whole name, or the folder of a worktree. `isDropped`: a deleted stash that can still be put back. */
+  | { kind: "name"; key: string; place: GitPlace; level: SideLevel; name: string; title: string; branch: LocalBranch | null; isDropped?: true }
   /** Nothing opens: the commit it is set to stands beside it. */
   | { kind: "submodule"; key: string; path: string; hash: string }
   | { kind: "note"; key: string; says: "noStashes" | "noMatch" }
@@ -65,13 +65,14 @@ export const namesIn = (refs: ListedRefs): number => refs.branches.length + refs
  * Every line of the sidebar in order. `folds` is what a person folded or unfolded, by section and by
  * `section/folder`; while `typed` holds words everything that matches stands unfolded.
  */
-export function sideRows({ refs, folds, typed, changes, hasOntology }: {
+export function sideRows({ refs, folds, typed, changes, hasOntology, dropped = [] }: {
   refs: ListedRefs | null;
   folds: ReadonlyMap<string, boolean>;
   typed: string;
   /** Uncommitted files; `null` before they are counted. */
   changes: number | null;
   hasOntology: boolean;
+  dropped?: readonly Stash[];
 }): SideRow[] {
   const rows: SideRow[] = [
     { kind: "place", key: "changes", place: CHANGES, count: changes === 0 ? null : changes },
@@ -143,9 +144,11 @@ export function sideRows({ refs, folds, typed, changes, hasOntology }: {
   section("tags", { count: refs.tags.length, left: refs.leftOut.tags, matched: tags.length }, () => tags.map((tag) => nameRow({ kind: "tag", name: tag.name }, 1, tag.name)));
 
   const stashes = refs.stashes.filter((stash) => matches(stash.message));
-  section("stashes", { count: refs.stashes.length, left: refs.leftOut.stashes, matched: stashes.length }, () =>
-    stashes.length === 0 ? [{ kind: "note", key: "no stashes", says: "noStashes" }] : stashes.map((stash) => nameRow({ kind: "stash", hash: stash.hash }, 1, stash.message)),
-  );
+  const gone = dropped.filter((stash) => matches(stash.message) && !refs.stashes.some(({ hash }) => hash === stash.hash));
+  section("stashes", { count: refs.stashes.length, left: refs.leftOut.stashes, matched: stashes.length + gone.length }, () => [
+    ...(stashes.length === 0 ? [{ kind: "note", key: "no stashes", says: "noStashes" } as const] : stashes.map((stash) => nameRow({ kind: "stash", hash: stash.hash }, 1, stash.message))),
+    ...gone.map((stash): SideRow => ({ kind: "name", key: placeId({ kind: "stash", hash: stash.hash }), place: { kind: "stash", hash: stash.hash }, level: 1, name: stash.message, title: stash.message, branch: null, isDropped: true })),
+  ]);
 
   // The folder that is open is one of them, and alone it says nothing.
   const worktrees = refs.worktrees.filter((worktree) => matches(worktree.folderName) || (isLooking && matches(worktree.branch ?? "")));
