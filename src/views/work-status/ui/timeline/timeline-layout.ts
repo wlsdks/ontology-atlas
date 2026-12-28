@@ -4,12 +4,11 @@ import type { SessionStep } from './timeline-work';
 /** Where everything on the plot stands, in px from the plot pane's corner. */
 
 export type TimelineSize = 's' | 'm' | 'w';
-export const LIST_WIDTH: Record<TimelineSize, number> = { s: 236, m: 288, w: 360 };
 export const STEPS_WIDTH: Record<TimelineSize, number> = { s: 0, m: 320, w: 460 };
 
 const LEFT = 20;
 const RIGHT_AXIS = 60;
-const TOP = 104;
+const TOP = 88;
 /** With the load switched off only the heading stands over the lanes. */
 const TOP_WITHOUT_LOAD = 56;
 export const LANE = 24;
@@ -17,7 +16,8 @@ export const LANE = 24;
 const ABOVE_LANES = 12;
 const ABOVE_USES = 42;
 const TIME_AXIS = 40;
-const SPARE = 18;
+/** The tool uses tell less than the load over them, and take no more than this. */
+const USES_AT_MOST = 132;
 
 export interface PlotFrame {
   left: number;
@@ -34,9 +34,9 @@ export interface PlotFrame {
 export function frameOf(paneWidth: number, paneHeight: number, lanes: number, load: 'computer' | 'session' | 'off'): PlotFrame {
   const lanesHeight = Math.max(1, lanes) * LANE;
   const width = Math.max(120, paneWidth - LEFT - RIGHT_AXIS);
-  const both = paneHeight - TOP - ABOVE_LANES - lanesHeight - ABOVE_USES - TIME_AXIS - SPARE;
+  const both = paneHeight - TOP - ABOVE_LANES - lanesHeight - ABOVE_USES - TIME_AXIS;
   const top = load === 'off' ? TOP_WITHOUT_LOAD : TOP;
-  const foot = load === 'off' ? top : top + Math.max(80, Math.round(both * (load === 'session' ? 0.5 : 0.65)));
+  const foot = load === 'off' ? top : top + Math.max(80, Math.round(both - Math.min(USES_AT_MOST, both * (load === 'session' ? 0.4 : 0.3))));
   const lanesTop = foot + ABOVE_LANES;
   const usesTop = lanesTop + lanesHeight + ABOVE_USES;
   return { left: LEFT, width, right: LEFT + width, top, foot, lanesTop, usesTop, usesFoot: Math.max(usesTop + 24, paneHeight - TIME_AXIS) };
@@ -61,12 +61,16 @@ export interface PlacedBand {
   /** The bar. */
   from: number;
   to: number;
-  /** The words beside it: to its right when they fit there, else to its left. */
-  words: { left: number; width: number; side: 'left' | 'right' };
+  /** The words beside it: to its right when they fit there, else to its left, else on the bar itself. */
+  words: { left: number; width: number; side: 'left' | 'right' | 'over' };
 }
 
 const BAR_AT_LEAST = 3;
 const WORDS_GAP = 6;
+/** With less than this beside it a command would be cut to nothing. */
+const WORDS_AT_LEAST = 96;
+/** What is seen of a bar before the words on it. */
+const BAR_BEFORE_WORDS = 12;
 const APART = 6;
 
 /** Each command's bar and words, in the first lane where neither meets another's. O(bands^2). */
@@ -77,9 +81,11 @@ export function placeBands(bands: readonly { band: SessionStep; wordsWidth: numb
     const from = Math.max(frame.left, x(band.step.startedAtMs));
     const to = Math.max(from + BAR_AT_LEAST, Math.min(frame.right, x(band.step.endedAtMs ?? window.toMs)));
     const right = to + WORDS_GAP + wordsWidth <= frame.right;
-    // With no room on either side the words begin at the plot's edge and end at the bar.
-    const width = right ? wordsWidth : Math.min(wordsWidth, Math.max(0, from - WORDS_GAP - frame.left));
-    const words = { left: right ? to + WORDS_GAP : from - WORDS_GAP - width, width, side: right ? ('right' as const) : ('left' as const) };
+    const before = Math.max(0, from - WORDS_GAP - frame.left);
+    const isOver = !right && before < Math.min(wordsWidth, WORDS_AT_LEAST);
+    // Where they do not fit whole, the words to the left begin at the plot's edge and end at the bar.
+    const width = Math.min(wordsWidth, right ? wordsWidth : isOver ? Math.max(0, to - from - 2 * BAR_BEFORE_WORDS) : before);
+    const words: PlacedBand['words'] = isOver ? { left: from + BAR_BEFORE_WORDS, width, side: 'over' } : right ? { left: to + WORDS_GAP, width, side: 'right' } : { left: from - WORDS_GAP - width, width, side: 'left' };
     const taken: [number, number] = [Math.min(from, words.left), Math.max(to, words.left + width)];
     let lane = lanes.findIndex(held => held.every(([left, end]) => taken[1] + APART < left || taken[0] - APART > end));
     if (lane === -1) lane = lanes.push([]) - 1;

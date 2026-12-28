@@ -40,7 +40,7 @@ export function useGitRestore({
   const [restoreSaid, setRestoreSaid] = useArrivalMemory<RestoreSaid | null>(vaultPath && `${vaultPath}:git-restore-said`, null);
   const saidNow = useLatestRef(restoreSaid);
 
-  // On arrival the text may have come back from the Repository tab.
+  // On arrival the text may have come back among the changes.
   useEffect(() => {
     const said = saidNow.current;
     const number = putBackOf(said);

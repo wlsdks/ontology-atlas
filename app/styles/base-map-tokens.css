@@ -407,8 +407,10 @@ only read in `computeOverviewFitScale`/`computeOverviewCameraTarget` (fit when n
      * Inside a zoomed subtree `100dvh` scales by the zoom factor, so divide by it to clamp to the
      * visible viewport height.
      */
-    /* Equal to the inset so padding matches on all four sides. */
-    --map-panel-bottom-reserve: var(--topology-node-popover-inset);
+    /* Equal to the inset so padding matches on all four sides, over the bar at the window's foot. */
+    --map-panel-bottom-reserve: calc(
+      var(--topology-node-popover-inset) + var(--app-status-bar-height, 0px) / var(--topology-ui-scale-factor)
+    );
     --map-panel-max-height: calc(
       100dvh / var(--topology-ui-scale-factor) - var(--topology-node-popover-top) -
         var(--map-panel-bottom-reserve)

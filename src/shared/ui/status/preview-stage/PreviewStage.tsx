@@ -42,7 +42,7 @@ export function PreviewStage({ specimen, copy, folder, reserveFolderLine, title,
   }, [reduced, timeline]);
 
   return <section {...rest} data-testid="preview-stage" data-specimen={specimen} data-reduced-motion={reduced} data-resting={resting}
-    className="mx-auto my-auto flex w-full max-w-[var(--measure-stage-column)] flex-col items-center py-6 text-center">
+    className="mx-auto my-auto flex w-full max-w-[var(--measure-stage-column)] flex-col items-center py-6 text-center [@media(max-height:767px)]:pt-3 [@media(max-height:767px)]:pb-1">
     <figure role="img" aria-label={t('plateLabel')} data-preview-run={shown.kind} style={SPRING_STYLE}
       className="motion-preview-stage relative m-0 w-full rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-[var(--card-pad)] pt-12 pb-[var(--card-pad)] text-left">
       <span className="absolute top-3 left-[var(--card-pad)] inline-flex h-5 items-center gap-1.5 rounded-micro border border-[color:var(--color-border-strong)] px-1.5 text-label leading-label text-[color:var(--color-text-secondary)]">

@@ -10,24 +10,24 @@ import { menuRow, menuRowNote, menuSurface } from "@/shared/ui/surfaces/menu-sur
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { RemoteAction } from "@/widgets/atlas-git-panel";
 
-import type { Press, WaitReason } from "../../model/sync-bar";
+import type { Press } from "../../model/sync-bar";
 
 export interface SyncMenuItem {
-  kind: RemoteAction;
+  kind: RemoteAction | "newBranch" | "stash";
   label: string;
-  press: Press;
+  press: Pick<Press, "calls"> & { isWaiting: boolean };
   /** What the title bar has no room to say of it, each on a line of its own. */
   notes: readonly ReactNode[];
+  onPress: () => void;
 }
 
 /** Fetch, Pull and Push behind one press, for a title bar too narrow for the three: it shows the two counts, or its name while nothing waits. */
-export function SyncMenu({ items, toPull, toPush, words, onPress, className }: {
+export function SyncMenu({ items, toPull, toPush, words, className }: {
   items: readonly SyncMenuItem[];
   toPull: number;
   toPush: number;
   /** The words of the act that runs, in place of the name. */
   words: string | null;
-  onPress: (kind: RemoteAction, waits: WaitReason | null) => void;
   className: string;
 }) {
   const t = useTranslations("atlasGit");
@@ -70,23 +70,23 @@ export function SyncMenu({ items, toPull, toPush, words, onPress, className }: {
       </ChromeGroup>
       {open ? (
         <div ref={menu} role="menu" aria-label={t("track.remoteBare")} className={cn(menuSurface("app"), "absolute top-full right-0 z-10 mt-1.5 w-72")}>
-          {items.map(({ kind, label, press, notes }, index) => (
+          {items.map(({ kind, label, press, notes, onPress }, index) => (
             <button
               key={kind}
               type="button"
               role="menuitem"
               autoFocus={index === 0}
-              aria-disabled={press.waits !== null}
+              aria-disabled={press.isWaiting}
               data-testid={`git-menu-${kind}`}
               onClick={() => {
                 opener.current?.focus({ preventScroll: true });
                 setOpen(false);
-                onPress(kind, press.waits);
+                onPress();
               }}
               className={menuRow("app")}
             >
               <span className="flex min-w-0 flex-col">
-                <span className={cn(press.waits !== null && "text-[color:var(--color-text-tertiary)]")}>{label}</span>
+                <span className={cn(press.isWaiting && "text-[color:var(--color-text-tertiary)]")}>{label}</span>
                 {notes.map((note, line) => (
                   <span key={line} className={cn(menuRowNote("app"), "whitespace-normal")}>{note}</span>
                 ))}

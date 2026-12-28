@@ -73,7 +73,7 @@ export function WorktreeLineRow({ line, activity, baseBranch, selected, onSelect
   };
   const standing = [
     activity?.behind && baseBranch ? t('trees.behind', { count: activity.behind, base: baseBranch }) : null,
-    worktree.lastCommitAt === null ? null : t('trees.lastCommit', { age: t('age.ago', { age: commitAge(nowMs - worktree.lastCommitAt * 1000) }) }),
+    worktree.lastCommitAt === null ? null : t('trees.committed', { age: t('age.ago', { age: commitAge(nowMs - worktree.lastCommitAt * 1000) }) }),
   ].filter(Boolean).join(', ');
   const readAtMs = activity?.readAtMs;
 
@@ -84,8 +84,7 @@ export function WorktreeLineRow({ line, activity, baseBranch, selected, onSelect
       data-left={left.kind}
       data-marked={marked || undefined}
       className={cn(
-        'grid min-h-16 grid-cols-[300px_minmax(--spacing(35),1fr)_auto] items-center rounded-panel px-4 text-body leading-body @min-[1136px]:grid-cols-[472px_minmax(--spacing(35),1fr)_auto] @min-[1737px]:grid-cols-[612px_minmax(--spacing(35),1fr)_auto]',
-        left.kind === 'files' && 'bg-[color:var(--color-elevated)]',
+        'grid min-h-12 grid-cols-[minmax(0,1fr)_9rem_10rem] items-center px-4 py-2 text-body leading-body first:rounded-t-panel last:rounded-b-panel @min-[840px]:grid-cols-[minmax(0,1fr)_20rem_12rem]',
         marked && 'ring-1 ring-inset ring-[color:var(--color-border-strong)]',
       )}
     >
@@ -103,17 +102,17 @@ export function WorktreeLineRow({ line, activity, baseBranch, selected, onSelect
         {left.kind === 'files'
           ? (
             <div className="flex items-center gap-4">
-              <span className="w-35 flex-none whitespace-nowrap tabular-nums">
+              <span className="w-32 flex-none whitespace-nowrap tabular-nums">
                 {t.rich('trees.uncommitted', { count: left.count, figure: chunks => <span className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{chunks}</span> })}
               </span>
-              <div className="hidden min-w-0 flex-1 @min-[976px]:block">
+              <div className="hidden min-w-0 flex-1 @min-[840px]:block">
                 <FileSquares count={left.count} glowing={justChanged(activity?.files ?? [], nowMs)} />
               </div>
             </div>
           )
           : <span className="block truncate">{leftWords[left.kind]()}</span>}
       </div>
-      <div className="min-w-35 text-balance pl-6 text-right text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">
+      <div className="text-balance pl-6 text-right text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">
         {standing}
         {left.kind === 'files' && readAtMs !== undefined && nowMs - readAtMs > OLD_READ_MS ? <span className="block">{t('trees.read', { age: t('age.ago', { age: ageOf(readAtMs) }) })}</span> : null}
       </div>

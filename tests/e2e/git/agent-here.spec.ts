@@ -4,8 +4,10 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import { mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { branchLike, refsWith } from "../../helpers/repository-refs";
 import { FIT_LOCALES } from "../locales";
-import { installGitBridge, ORDER_EDITED, type GitAnswers } from "./git-bridge";
+import { installGitBridge, ORDER_EDITED, sideRow, type GitAnswers } from "./git-bridge";
+import { answerRepository, recordedChanges } from "./repository-answers";
 
 /**
  * The line beside the branch that says a Claude Code session is in this folder: what it says for each
@@ -15,6 +17,7 @@ import { installGitBridge, ORDER_EDITED, type GitAnswers } from "./git-bridge";
 
 interface Answer {
   readSerial: number;
+  openWorktreeId?: string;
   sessions?: { state: string; worktreeId: string }[];
 }
 
@@ -121,6 +124,35 @@ test("each answer is said in its own words, and none seen, an ended session or a
   }
 });
 
+test("a session in another folder marks that folder's branch, and never says that it is here", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 945 });
+  await installAgents(page, { readSerial: 1, openWorktreeId: "main", sessions: [{ state: "open", worktreeId: "held" }, { state: "waiting", worktreeId: "held" }, { state: "working", worktreeId: "held" }, { state: "working", worktreeId: "not listed" }] });
+  const hash = "a".repeat(40);
+  await answerRepository(page, {
+    changes: [recordedChanges("nothing changed")],
+    refs: refsWith({
+      head: { kind: "branch", name: "fix/walk-seams", hash },
+      branches: [branchLike("fix/walk-seams", hash, { isCurrent: true }), branchLike("main", hash), branchLike("docs/held", hash, { openIn: "/work/held", openInWorktreeId: "held" }), branchLike("docs/unknown", hash, { openIn: "/work/unknown" })],
+      worktrees: [{ id: "main", path: "/work/here", folderName: "here", branch: "fix/walk-seams", hash, isThis: true, isMissing: false }, { id: "held", path: "/work/held", folderName: "held", branch: "docs/held", hash, isThis: false, isMissing: false }],
+    }),
+  });
+  await openGit(page);
+  const agents = page.locator("[data-side-agent]");
+  // Folded, the folder says what waits in it; of several sessions on a branch the most pressing one is said.
+  await expect(sideRow(page, "branches/docs")).toContainText("Waits");
+  await expect(agents).toHaveCount(1);
+  await expect(line(page)).toHaveCount(0);
+  await sideRow(page, "branches/docs").click();
+  await expect(sideRow(page, "branch:docs/held")).toContainText("Waits");
+  await expect(agents).toHaveCount(1);
+  await sideRow(page, "branch:docs/held").click();
+  await expect(page.getByTestId("git-place-agent")).toHaveText("An agent waits for your answer");
+  await answerWith(page, { readSerial: 2, openWorktreeId: "main", sessions: [{ state: "working", worktreeId: "main" }] });
+  await expect(line(page)).toHaveText("Claude Code is working here");
+  await expect(sideRow(page, "branch:fix/walk-seams")).toContainText("Working");
+  await expect(agents).toHaveCount(1);
+});
+
 test("a press opens Work, and the keyboard hears what Atlas cannot see", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await installAgents(page, recorded("waiting"));
@@ -165,10 +197,8 @@ test("with the read switched off nothing is asked, and no other session switch i
   await page.clock.runFor(60_000);
   expect(await asks(page)).toEqual([]);
   await expect(line(page)).toHaveCount(0);
-  // The branch's line also has the open worktree watched and the shell tells the load reading: no reads of sessions.
-  const told = (await switches(page)).filter(
-    ({ command }) => command !== "work_status_set_file_pulse" && command !== "work_status_set_load",
-  );
+  // The branch's line also has the open worktree watched, and the shell reads the computer's load: neither reads sessions.
+  const told = (await switches(page)).filter(({ command }) => command !== "work_status_set_file_pulse" && command !== "work_status_set_load");
   // The development server runs an effect twice, so the one switch may be told twice.
   expect(told).toContainEqual({ command: "work_status_set_agent_sessions_read", on: false });
   expect(new Set(told.map((each) => JSON.stringify(each))).size).toBe(1);
@@ -195,14 +225,12 @@ test("the dot stands at the middle of the words' capitals", async ({ page }) => 
 
 for (const state of ["waiting", "several"]) {
   for (const locale of FIT_LOCALES) {
-    // Japanese names three presses in more letters: there the longest line stands under the bar.
-    const place = locale === "ja" && state === "several" ? "below" : "row";
     test(`a short branch and the line stand whole at 1040 (${locale}, ${state})`, async ({ page }) => {
       await page.setViewportSize({ width: 1040, height: 720 });
       await installAgents(page, recorded(state), { prePushHook: true });
       await openGit(page, locale);
       await expect(line(page)).toBeVisible();
-      await expect(page.locator("[data-page-header-meta]")).toHaveAttribute("data-page-header-meta-place", place);
+      await expect(page.locator("[data-page-header-meta]")).toHaveAttribute("data-page-header-meta-place", "row");
     });
   }
 }
@@ -217,7 +245,7 @@ for (const width of [1040, 1100, 1440, 2400]) {
       const read = await page.evaluate(() => {
         const shown = (el: Element) => el.getClientRects().length > 0;
         const parts = [
-          ...document.querySelectorAll('[data-page-title], [data-testid="git-branch"], [data-testid="git-agent-here"], [data-testid="git-bar-facts"] > li, [data-testid="git-sync"], [data-testid="git-tabs"] [role="tab"]'),
+          ...document.querySelectorAll('[data-page-title], [data-testid="git-branch"], [data-testid="git-agent-here"], [data-testid="git-bar-facts"] > li, [data-testid="git-sync"]'),
         ].filter(shown);
         const boxes = parts.map((el) => el.getBoundingClientRect());
         const covered = boxes.flatMap((one, at) =>
@@ -234,15 +262,15 @@ for (const width of [1040, 1100, 1440, 2400]) {
           cut: [agent, ...document.querySelectorAll('[data-testid="git-bar-facts"] > li')].filter(shown).filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent),
           past: boxes.filter((box) => box.right > innerWidth).length,
           afterBranch: agent.getBoundingClientRect().left - branch.getBoundingClientRect().right,
-          facts: [...document.querySelectorAll('[data-testid="git-bar-facts"] > li')].filter(shown).map((el) => (el as HTMLElement).dataset.fact),
+          facts: [...document.querySelectorAll('[data-testid="git-bar"] [data-fact]')].filter(shown).map((el) => (el as HTMLElement).dataset.fact),
         };
       });
       expect(read.covered, "one part of the bar covers another").toEqual([]);
       expect(read.cut, "words are cut off").toEqual([]);
       expect(read.past, "parts past the window's edge").toBe(0);
       expect(read.afterBranch).toBeCloseTo(16, 0);
-      // Under 1100 the last fetch gives way first, then the pre-push line; the number never does.
-      expect(read.facts).toEqual(width < 1100 ? ["to-push"] : ["to-push", "last-fetch", "skips-hook"]);
+      // Under 1100 the last fetch gives way first, then the pre-push line; the number stands in its press.
+      expect(read.facts).toEqual(width < 1100 ? [] : ["skips-hook", "last-fetch"]);
     });
   }
 }
@@ -254,18 +282,21 @@ test("a session that comes and goes moves nothing but the end of the branch name
   await openGit(page);
   const places = () =>
     page.evaluate(() =>
-      ['[data-testid="git-sync"]', '[data-fact="to-push"]', '[data-testid="git-tab-repository"]'].map((part) => {
+      ['[data-testid="git-sync"]', '[data-testid="git-push"]', '[data-testid="git-side-open"]'].map((part) => {
         const box = document.querySelector(part)!.getBoundingClientRect();
         return [box.left, box.top];
       }),
     );
-  const tabs = async () => (await places())[2];
+  const opener = async () => (await places())[2];
   const before = await places();
   await answerWith(page, recorded("waiting"));
   await page.clock.runFor(2_500);
   await expect(line(page)).toBeVisible();
-  expect(await tabs()).toEqual(before[2]);
-  expect((await places())[0]).toEqual(before[0]);
+  expect(await opener()).toEqual(before[2]);
+  // Within half a pixel: the words beside it end on parts of one.
+  const [left, top] = (await places())[0]!;
+  expect(Math.abs(left! - before[0]![0]!)).toBeLessThan(0.5);
+  expect(top).toBe(before[0]![1]);
   const branch = page.getByTestId("git-branch");
   expect(await branch.evaluate((name) => [...name.querySelectorAll(".truncate")].some((part) => part.scrollWidth > part.clientWidth)), "the name is cut").toBe(true);
   await branch.hover();
@@ -273,7 +304,7 @@ test("a session that comes and goes moves nothing but the end of the branch name
   await expect(page.locator('.atlas-tooltip > [data-testid="git-branch-hint"]')).toContainText(LONG_BRANCH);
   await page.mouse.move(700, 600);
   // Spoken as one name: the two drawn pieces alone would put a space inside it.
-  expect(await page.locator("[data-page-header-meta]").ariaSnapshot()).toContain(`text: ${LONG_BRANCH}\n`);
+  expect(await page.locator("[data-page-header-meta]").ariaSnapshot()).toContain(`button "${LONG_BRANCH}"`);
   await answerWith(page, { ...recorded("ended")!, readSerial: 99 });
   await page.clock.runFor(2_500);
   await expect(line(page)).toHaveCount(0);

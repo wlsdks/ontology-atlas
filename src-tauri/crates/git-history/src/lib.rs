@@ -27,6 +27,7 @@ pub mod operations;
 pub mod reads;
 mod releases;
 mod repository_history;
+mod repository_refs;
 mod setup;
 mod status;
 #[cfg(test)]

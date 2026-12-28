@@ -3,6 +3,7 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { invokeOf } from '../../../../tests/helpers/fake-operations';
+import { computerPanel } from '@/shared/lib/work-status/computer-panel';
 import { ToastProvider } from '@/shared/ui';
 import ko from '../../../../messages/ko.json';
 
@@ -10,8 +11,6 @@ import { useDiskNews } from './use-disk-news';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => tauri);
-const router = vi.hoisted(() => ({ navigate: vi.fn(), latestLocation: { search: {} as { view?: string } } }));
-vi.mock('@tanstack/react-router', async (actual) => ({ ...(await actual<object>()), useNavigate: () => router.navigate, useRouter: () => router }));
 
 let gainedBytes = 0;
 let freeBytes: number | null = null;
@@ -25,7 +24,7 @@ beforeEach(() => {
   gainedBytes = 0;
   freeBytes = null;
   isOn = true;
-  router.latestLocation.search = {};
+  computerPanel.close();
   vi.spyOn(document, 'hasFocus').mockImplementation(() => isLooking);
   isLooking = true;
   tauri.isTauri.mockReturnValue(true);
@@ -103,7 +102,7 @@ it('says in the app too that the disk runs out, once the person looks', async ()
   await act(() => vi.advanceTimersByTimeAsync(11_000));
   expect(short()).toEqual(['디스크 61 GB 남음: 더 비울 빌드 캐시가 없어요']);
   fireEvent.click(screen.getByRole('button', { name: '보기' }));
-  expect(router.navigate).toHaveBeenCalledWith(expect.objectContaining({ search: { view: 'resources' } }));
+  expect(computerPanel.isOpen(), 'over whatever screen is open').toBe(true);
   await minutes(5);
   expect(short(), 'once').toEqual([]);
 });
@@ -124,7 +123,7 @@ it('says in the app that it cleared by itself, once the person looks, and leads 
   await act(() => vi.advanceTimersByTimeAsync(11_000));
   expect(said()).toEqual(['빌드 캐시를 자동으로 비워 4 GB 확보했어요']);
   fireEvent.click(screen.getByRole('button', { name: '보기' }));
-  expect(router.navigate).toHaveBeenCalledWith(expect.objectContaining({ search: { view: 'resources' } }));
+  expect(computerPanel.isOpen(), 'over whatever screen is open').toBe(true);
 });
 
 it('sums up what a busy day clears, and says nothing beside the line that says it', async () => {
@@ -138,10 +137,10 @@ it('sums up what a busy day clears, and says nothing beside the line that says i
   await minutes(4);
   expect(said().filter(message => !message?.includes('2 GB'))).toEqual([]);
   await minutes(3);
-  router.latestLocation.search = { view: 'resources' };
+  computerPanel.open();
   gainedBytes = 30 * GB;
   await minutes(12);
-  router.latestLocation.search = {};
+  computerPanel.close();
   await minutes(12);
   expect(said().some(message => message?.includes('30') || message?.includes('21'))).toBe(false);
 });

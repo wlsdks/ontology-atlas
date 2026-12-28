@@ -112,6 +112,7 @@ members = [
   "crates/turn-door",
   "crates/mac-hand",
   "crates/atlas-hand",
+  "crates/branch-acts",
 ]
 
 [workspace.package]
@@ -368,6 +369,8 @@ stopped-merge = { path = "crates/stopped-merge" }
 # The documents gathered into a vault and its connected code folder: `lib.rs` names its two modules.
 source-library = { path = "crates/source-library" }
 work-screen = { path = "crates/work-screen" }
+# The files a person can name in a message to an agent; the root alone names it, and `work-screen` links it already.
+worktree-files = { path = "crates/worktree-files" }
 # The undo of an agent's turn and the records kept beside a vault: `lib.rs` names its three modules.
 vault-archives = { path = "crates/vault-archives" }
 # The settings, files and memory notes that instruct agents: `lib.rs` names its three modules.
@@ -458,6 +461,7 @@ icu_properties = { version = "=2.4.0", default-features = false, features = ["co
 # Who waits, and the watch that keeps it true, for the menu bar.
 control-tower = { path = "crates/control-tower" }
 tower-watch = { path = "crates/tower-watch" }
+branch-acts = { path = "crates/branch-acts" }
 # Holds the menu-bar item's one line until the main thread closes it; objc2-core-foundation links it already.
 dispatch2 = { version = "0.3", default-features = false, features = ["std", "objc2"] }
 # The keys that turn an agent's use of the Mac off from any app (`src/app_shell/hand_control/keys.rs`).

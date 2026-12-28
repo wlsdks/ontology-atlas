@@ -42,12 +42,15 @@ ctor::declarative::ctor! {
             // SAFETY: this runs before `main`, so no other thread reads the environment.
             unsafe { std::env::remove_var(name) };
         }
+        // A test that needs settings of a person's own starts itself again with this one set.
+        let settings = std::env::var_os("ATLAS_TEST_GIT_SETTINGS");
+        let settings = settings.unwrap_or_else(|| TEST_SETTINGS.into());
         for (name, value) in [
-            ("GIT_CONFIG_GLOBAL", TEST_SETTINGS),
-            ("GIT_CONFIG_NOSYSTEM", "1"),
-            ("XDG_CONFIG_HOME", NO_FOLDER),
+            ("GIT_CONFIG_GLOBAL", settings),
+            ("GIT_CONFIG_NOSYSTEM", "1".into()),
+            ("XDG_CONFIG_HOME", NO_FOLDER.into()),
             // No samples of hooks in a new repository or a clone: they are half of its files.
-            ("GIT_TEMPLATE_DIR", ""),
+            ("GIT_TEMPLATE_DIR", "".into()),
         ] {
             // SAFETY: as above.
             unsafe { std::env::set_var(name, value) };

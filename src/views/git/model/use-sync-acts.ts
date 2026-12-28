@@ -17,7 +17,7 @@ const FILES_NAMED = 5;
 const WORDS_AFTER_MS = 200;
 const WORDS_STAY_MS = 400;
 
-/** What the last press came to: short words stand in the bar, longer ones on a line under the tabs. */
+/** What the last press came to: short words stand in the bar, longer ones on a line under it. */
 export interface SyncMessage {
   tone: "said" | "failed";
   place: "bar" | "line";

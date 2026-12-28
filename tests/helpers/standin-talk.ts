@@ -1,5 +1,5 @@
 import type { AnswerBecame, SendBecame, TalkOpened, TalkOpening, TalkReader, TalkWire } from '@/features/agent-talk/model/talk/talk-contract';
-import type { EarlierLines, Ended, GivenAnswer, KeptDetail, LeftRunning, LineBody, ListedTalk, OpenAsk, TalkChange, TalkHeld, TalkLine, TalkCommand, TalkModelsOffered, TalkView, TurnLimit, TurnUndo, Wanted, Written, WrittenBy } from '@/shared/contract/task-asks';
+import type { AnsweringAccount, EarlierLines, Ended, GivenAnswer, KeptDetail, LeftRunning, LineBody, ListedTalk, OpenAsk, TalkChange, TalkHeld, TalkLine, TalkCommand, TalkModelsOffered, TalkView, TurnLimit, TurnUndo, Wanted, Written, WrittenBy } from '@/shared/contract/task-asks';
 import { askOf, lineOf, momentAt, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 const listedAs = (id: string, words: string): ListedTalk =>
@@ -24,6 +24,10 @@ export function standinTalk() {
     models: 'not-told' as TalkModelsOffered | 'not-told',
     /** The person's own, as Claude Code wrote them down. */
     commands: [] as TalkCommand[],
+    /** What Rust finds for what is typed behind an `@`. */
+    files: (_typed: string): string[] | Promise<string[]> => [],
+    /** Who answers in the conversation, or in one that would begin now. */
+    account: (_opened: string | null): AnsweringAccount | null => null,
     /** Holds back what a conversation of before says until it is let go. */
     show: null as Promise<void> | null,
     /** What the next terminal begins with. */
@@ -41,7 +45,7 @@ export function standinTalk() {
       next.open = null;
       const opened = await answer;
       if (opened.kind === 'opened' && opening.conversation.kind === 'new') {
-        kept.set(opening.id, { ...listedAs(opening.id, opening.message), program: opening.program, terminal: opened.terminal, panel: opening.panel, keepsAsking: opening.keepsAsking, shows: next.begins });
+        kept.set(opening.id, { ...listedAs(opening.id, opening.message ?? ''), program: opening.program, terminal: opened.terminal, panel: opening.panel, keepsAsking: opening.keepsAsking, shows: next.begins });
       }
       return opened;
     },
@@ -74,7 +78,8 @@ export function standinTalk() {
     },
     models: async () => next.models,
     commands: async () => next.commands,
-    account: async () => null,
+    files: async (_of, typed) => next.files(typed),
+    account: async (_of, opened) => next.account(opened),
     leftRunning: async () => next.leftRunning,
     step: async (_terminal, step) => next.step.get(step) ?? 'unread',
     end: async (terminal) => {
@@ -82,7 +87,8 @@ export function standinTalk() {
       did.order.push('end');
       for (const [id, talk] of kept) if (talk.terminal === terminal) kept.set(id, { ...talk, shows: { ...talk.shows, stands: 'ended' } });
     },
-    list: async () => ({ talks: [...kept.values()].map(({ shows, ...talk }) => ({ ...talk, runs: talk.terminal !== null && shows.stands !== 'ended' })), isWhole: next.isListWhole }),
+    // One in which nobody said a word is on no list.
+    list: async () => ({ talks: [...kept.values()].filter(({ words }) => words !== '').map(({ shows, ...talk }) => ({ ...talk, runs: talk.terminal !== null && shows.stands !== 'ended' })), isWhole: next.isListWhole }),
     show: async (_of, _panel, id) => {
       did.shown.push(id);
       await next.show;

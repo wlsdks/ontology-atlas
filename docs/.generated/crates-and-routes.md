@@ -80,6 +80,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `agent-setup` | area | hosted-sessions | Having an agent program ready: finding and installing it, taking away what Atlas kept for it, and the servers in its settings |
 | `agents-at-work` | area | hosted-sessions | Which agents work in which folder, and what every part of the Work screen asks first: the repository a person granted, its worktrees as Git lists them, and this computer |
 | `automations` | area | standing-work | What runs on the open folder by a schedule: its automation files, the ready-made ones, and the nightly check of its map |
+| `branch-acts` | area | repository | A branch made or gone to, and uncommitted changes put in a stash and brought back, with nothing a person wrote lost |
 | `build-output-clearing` | area | hosted-sessions | What Cargo builds left in the worktrees of a repository: how much of it could go, the press that clears it, and the rule that clears it by itself |
 | `computer-load` | area | hosted-sessions | What this computer spends on each agent session, the ports its programs listen on, and the stop of a dev server |
 | `connected-code` | area | connected-source | Checked reads inside the one code folder connected to a vault: its harness files, its experiment records and a window of one code file |

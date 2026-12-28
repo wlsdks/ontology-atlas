@@ -107,6 +107,16 @@ export function createTalkLink(wire: TalkWire, { onHeard }: Heard) {
     });
   };
 
+  const untilOver = (became: (view: TalkView) => Became): Promise<OverTurn> => new Promise((resolve) => {
+    if (isLost && view === null) return resolve({ kind: 'failed', error: TALK_LOST });
+    waiting = { became, resolve };
+    settle();
+  });
+  const resume = () => {
+    isHeld = false;
+    tell();
+  };
+
   return {
     terminal: () => terminal,
     view: () => view,
@@ -149,20 +159,17 @@ export function createTalkLink(wire: TalkWire, { onHeard }: Heard) {
       return true;
     },
     /** Answers once the turn of which `became` tells is over. */
-    untilOver(became: (view: TalkView) => Became): Promise<OverTurn> {
-      return new Promise((resolve) => {
-        if (isLost && view === null) return resolve({ kind: 'failed', error: TALK_LOST });
-        waiting = { became, resolve };
-        settle();
-      });
+    untilOver,
+    /** Answers once a message can go to the agent, or none ever will. */
+    async untilHeard(): Promise<void> {
+      const isWaitedFor = ({ hears, stands, notBegun }: TalkView) => hears === 'not-yet' && stands !== 'ended' && notBegun === null;
+      await untilOver((now) => (isWaitedFor(now) ? { kind: 'goes-on' } : { kind: 'over', stopReason: 'end_turn' }));
+      resume();
     },
     /** Tells nothing more until `resume`, and then the whole present again where that was told last. */
     hold,
     /** What followed the turn that is over may be told now. */
-    resume() {
-      isHeld = false;
-      tell();
-    },
+    resume,
     /** The terminal is over, or is another's to end; what waited for it hears that it was cut off. */
     forget,
     async end(): Promise<void> {

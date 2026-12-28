@@ -47,6 +47,10 @@ impl StartedWork {
         self.accounts.has_several()
     }
 
+    pub fn name_of_the_terminals_account(&self) -> Option<String> {
+        self.accounts.name_of_the_terminals()
+    }
+
     /// The account that a conversation is kept on, as the list has it now.
     pub fn account_now(&self, kept: &Account) -> Account {
         let account = self.accounts.as_it_is_now(kept);

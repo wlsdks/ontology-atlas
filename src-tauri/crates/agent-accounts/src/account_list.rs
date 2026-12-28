@@ -80,6 +80,9 @@ pub(crate) struct AccountList {
     /// The address of the terminal's own account, as [`Account::address`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) terminal_address: Option<String>,
+    /// What the person calls the terminal's own account.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) terminal_name: Option<String>,
     #[serde(default)]
     pub(crate) projects: Vec<ProjectChoice>,
     /// Fields of a later build, written back as they were found.
@@ -94,6 +97,7 @@ impl Default for AccountList {
             accounts: Vec::new(),
             new_tasks: AccountId::Terminal,
             terminal_address: None,
+            terminal_name: None,
             projects: Vec::new(),
             later: Map::new(),
         }

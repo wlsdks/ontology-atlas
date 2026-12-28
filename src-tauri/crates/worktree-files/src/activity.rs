@@ -26,7 +26,10 @@ use git_calls::runner::LocalReadFailure;
 use crate::file_pulse::now_ms;
 use agents_at_work::git_read::{git_read, repeated_local_git_read, unless_late};
 use git_calls::kept_indexes::PageIndexes;
-use git_calls::worktree_places::{common_dir, main_folder, points_back, read_admin_file};
+use git_calls::worktree_places::{
+    MAIN_CHECKOUT_ID as MAIN_ID, common_dir, is_linked_id, main_folder, points_back,
+    read_admin_file,
+};
 use stamps::{activity_stamp, base_stamp, commit_stamp, common_dir_of, named_base};
 use uncommitted::{Change, UncommittedFile};
 
@@ -58,7 +61,6 @@ const COMMIT_FACTS_KEPT: usize = 256;
 /// less when the files took long.
 const FILES_SHARE: Duration = Duration::from_secs(10);
 const COMMITS_SHARE: Duration = Duration::from_secs(10);
-const MAIN_ID: &str = "main";
 const FIELD: char = '\u{1f}';
 
 /// One read at a time across the app, however many pages ask.
@@ -323,7 +325,7 @@ fn resolve(root: &Path, id: &str) -> Option<(PathBuf, PathBuf)> {
         let folder = main_folder(&common)?;
         return Some((common, folder));
     }
-    if !is_admin_id(id) {
+    if !is_linked_id(id) {
         return None;
     }
     let admin = common.join("worktrees").join(id);
@@ -334,11 +336,6 @@ fn resolve(root: &Path, id: &str) -> Option<(PathBuf, PathBuf)> {
     let folder = Path::new(gitdir.trim()).parent()?.to_path_buf();
     let is_folder = std::fs::symlink_metadata(&folder).ok()?.is_dir();
     (is_folder && points_back(&folder, &common, id)).then_some((admin, folder))
-}
-
-/// Git names a worktree's record after its folder: one plain path component.
-fn is_admin_id(id: &str) -> bool {
-    !id.is_empty() && id != "." && id != ".." && !id.contains(['/', '\\'])
 }
 
 /// The commit facts at the worktree's commit stamp, from memory while it holds. Git is asked only

@@ -11,7 +11,8 @@ export interface TalkOpening {
   conversation: TalkConversation;
   /** On whose list it stands. */
   panel: TalkPanel;
-  message: string;
+  /** `null` starts the program at its input line, with nothing sent. */
+  message: string | null;
   instructions: string;
   /** As every panel lists them for its agent: Atlas's own by its name, and the connectors. */
   servers: readonly unknown[];
@@ -80,6 +81,8 @@ export interface TalkWire {
   models: (program: TalkProgram, folder: string) => Promise<TalkModelsOffered | 'not-told'>;
   /** The person's own commands of Claude Code, none where no conversation of the folder tells them yet. */
   commands: (of: TalksOf) => Promise<TalkCommand[]>;
+  /** The files and folders whose names fit `typed`, the best first; a folder ends with `/`. None where they could not be read in time. */
+  files: (of: TalksOf, typed: string) => Promise<string[]>;
   /** Which account of Claude Code answers in the conversation `opened`, or in one that begins now. `null` where there is one alone, or nobody can say. */
   account: (of: TalksOf, opened: string | null) => Promise<AnsweringAccount | null>;
   /** Those of the folder's panels, also of before Atlas was closed. It starts nothing. */

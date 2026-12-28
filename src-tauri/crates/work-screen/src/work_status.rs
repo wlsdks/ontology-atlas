@@ -34,8 +34,8 @@ pub use session_reading::agent_sessions::{
     config_homes, every_home, list_choice_in, may_ask, when_switched,
 };
 
-/// Which Claude Code sessions stand in the worktree of the open folder, for Git's bar: each one's
-/// state and that worktree's id, nothing else. The read, its pace and its switch are
+/// Which Claude Code sessions stand in the worktrees of the open repository, for Git: each one's state
+/// and its worktree's id, and the id of the open folder's own worktree, nothing else. The read, its pace and its switch are
 /// `work_status_agent_sessions`'s; `None` while one runs, until the person's choice to read is here,
 /// while the running programs are not known and outside a repository the open folder's grant reaches.
 #[tauri::command(async)]

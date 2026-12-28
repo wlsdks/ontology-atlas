@@ -341,6 +341,7 @@
     "usedIn": "{project}에서 써요",
     "usedInMany": "프로젝트 {count}개에서 써요",
     "computer": "터미널 계정",
+    "terminal": "터미널",
     "menu": "{name} 메뉴",
     "missing": "내 셸에서 {command} 명령을 찾지 못했어요.",
     "checking": "확인하는 중…",
@@ -394,6 +395,7 @@
       "afterAnswer": "작업에서 이 계정으로 일을 시작하면 사용량이 보여요",
       "none": "지난 답에 사용량이 없었어요. 작업에서 다음 답을 받으면 다시 확인해요",
       "codex": "Codex 사용량은 아직 볼 수 없어요",
+      "codexInMenuBar": "사용량은 메뉴 막대에서 볼 수 있어요",
       "resetsIn": {
         "days": "{days}일{hours, plural, =0 {} other { #시간}} 뒤 초기화",
         "hours": "{hours}시간{minutes, plural, =0 {} other { #분}} 뒤 초기화",

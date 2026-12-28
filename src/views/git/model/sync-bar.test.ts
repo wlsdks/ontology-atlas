@@ -19,27 +19,25 @@ const NO_UPSTREAM = { upstream: null, ahead: null, behind: null };
 
 function bar(status: Partial<SyncBarInput["status"]> = {}, rest: Partial<SyncBarInput> = {}) {
   const full = { ...TRACKING, ...status };
-  const read = readSyncBar({ status: full, remoteState: describeRemoteState(full), changedFiles: 3, lastFetchMs: 1, running: null, ...rest });
+  const read = readSyncBar({ status: full, remoteState: describeRemoteState(full), lastFetchMs: 1, running: null, ...rest });
   const words = read.presses && (["fetch", "pull", "push"] as const).map((kind) => read.presses![kind].waits ?? (read.presses![kind].calls ? "calls" : "acts"));
-  return { facts: read.facts.map((fact) => ("count" in fact ? `${fact.kind} ${fact.count}` : fact.kind)), presses: words };
+  const { pull, push } = read.presses ?? {};
+  return { facts: read.facts.map((fact) => fact.kind), presses: words, ...(pull?.count ? { toPull: pull.count } : {}), ...(push?.count ? { toPush: push.count } : {}) };
 }
 
 describe("readSyncBar", () => {
-  it("at rest says nothing, or that all is committed, and Pull asks the remote whatever the last count was", () => {
+  it("at rest says nothing, and Pull asks the remote whatever the last count was", () => {
     expect(bar()).toEqual({ facts: [], presses: ["acts", "acts", "nothing-to-push"] });
-    expect(bar({}, { changedFiles: 0 }).facts).toEqual(["clean"]);
-    // Not counted yet is not "nothing to commit".
-    expect(bar({}, { changedFiles: null }).facts).toEqual([]);
   });
 
-  it("names each count and calls the press that answers it", () => {
-    expect(bar({ ahead: 99 })).toEqual({ facts: ["to-push 99"], presses: ["acts", "acts", "calls"] });
-    expect(bar({ behind: 2 })).toEqual({ facts: ["to-pull 2"], presses: ["acts", "calls", "pull-first"] });
-    expect(bar({ ahead: 104, behind: 1221 })).toEqual({ facts: ["to-pull 1221", "to-push 104"], presses: ["acts", "calls", "pull-first"] });
+  it("gives each press its own count and calls the one that has something to do", () => {
+    expect(bar({ ahead: 99 })).toEqual({ facts: [], presses: ["acts", "acts", "calls"], toPush: 99 });
+    expect(bar({ behind: 2 })).toEqual({ facts: [], presses: ["acts", "calls", "pull-first"], toPull: 2 });
+    expect(bar({ ahead: 104, behind: 1221 })).toEqual({ facts: [], presses: ["acts", "calls", "pull-first"], toPull: 1221, toPush: 104 });
   });
 
   it("calls Pull when the remote refused a commit for others that no fetch has brought yet", () => {
-    expect(bar({ ahead: 1 }, { remoteAhead: true })).toEqual({ facts: ["to-push 1"], presses: ["acts", "calls", "pull-first"] });
+    expect(bar({ ahead: 1 }, { remoteAhead: true })).toEqual({ facts: [], presses: ["acts", "calls", "pull-first"], toPush: 1 });
     expect(bar({ ahead: 1 }, { remoteAhead: true, running: "pull" }).presses).toEqual(["running", "running", "running"]);
   });
 
@@ -77,7 +75,7 @@ describe("readSyncBar", () => {
   });
 
   it("a merge holds Pull and Push for its own reason, every other stopped act for the shared one", () => {
-    expect(bar({ operation: "merge", ahead: 1 })).toEqual({ facts: ["stopped", "to-push 1"], presses: ["acts", "merging", "merging"] });
+    expect(bar({ operation: "merge", ahead: 1 })).toEqual({ facts: ["stopped"], presses: ["acts", "merging", "merging"], toPush: 1 });
     for (const operation of ["rebase", "patches", "cherry-pick", "revert", "bisect"] as const) {
       expect(bar({ operation, ahead: 1 }).presses).toEqual(["acts", "stopped", "stopped"]);
     }

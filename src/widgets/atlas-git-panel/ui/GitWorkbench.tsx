@@ -1,4 +1,4 @@
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useLocale } from "use-intl";
 import { cn } from "@/shared/lib/cn";
@@ -24,8 +24,7 @@ import { buildTimeline, type CommitSplit } from "../model/timeline-model";
 import type { RestoreSaid, UnheldQuestion } from "../model/restore-said";
 import type { RestoreDocument } from "../model/use-git-restore";
 import type { WorkbenchSelection } from "../model/use-workbench-selection";
-import { PAGE_GROUND } from "@/shared/ui/page-ground";
-import { GIT_EDGE, GIT_LIST_COLUMN } from "@/shared/ui/tokens/git-frame";
+import { GIT_EDGE, GIT_LIST_COLUMN, GIT_PAGE_GROUND } from "@/shared/ui/tokens/git-frame";
 import { PageListButton } from "@/shared/ui/layout/page-list-button";
 import { describeSnapshotSubject } from "@/shared/lib/git/atlas-git-record";
 import type { UncommittedLines } from "./commit-detail/RestoreDock";
@@ -123,6 +122,8 @@ export interface GitWorkbenchProps {
   focusedConceptId: string | null;
   setFocusedConceptId: (id: string) => void;
   /** In the title bar: where the press that brings the timeline stands on a narrow page. */
+  /** Over the list of steps. */
+  head: ReactNode;
   listSeat: HTMLElement | null;
 }
 
@@ -316,14 +317,15 @@ export function GitWorkbench(props: GitWorkbenchProps) {
       ) : null}
       <div
         ref={columnsRef}
-        className={cn("flex min-h-0 flex-1 @max-fold/page:flex-col @max-fold/page:pt-(--page-toolbar-height)", GIT_EDGE)}
+        className={cn("flex min-h-0 flex-1 @max-fold/page:flex-col", GIT_PAGE_GROUND, GIT_EDGE)}
       >
         <div
           ref={timelineRef}
           id={timelineId}
           onClickCapture={list.onClickCapture}
-          className={cn(GIT_LIST_COLUMN, "min-h-0 @fold/page:pt-(--page-toolbar-height) @max-fold/page:flex-1", !list.isShown && FOLDED_AWAY)}
+          className={cn(GIT_LIST_COLUMN, "min-h-0 @max-fold/page:flex-1", props.head === null ? "pt-(--page-toolbar-height) @max-fold/page:pt-2" : "pt-0", !list.isShown && FOLDED_AWAY)}
         >
+          {props.head}
           <MergedWorktreesDoor t={t} vaultPath={vaultPath} />
           <StepListScroller
             scrollKey={`${vaultPath}:git:steps`}
@@ -356,8 +358,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         {/* What the last act came to stands over the list too, where only one of the two has room. */}
         <div
           className={cn(
-            "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-tl-card @max-fold/page:rounded-none @max-fold/page:px-5",
-            PAGE_GROUND,
+            "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden @max-fold/page:px-5",
             list.isShown && "@max-fold/page:order-first @max-fold/page:flex-none",
           )}
         >

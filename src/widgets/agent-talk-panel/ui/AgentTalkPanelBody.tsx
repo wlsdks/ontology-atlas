@@ -18,6 +18,7 @@ import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { MOTION } from '@/shared/motion';
+import { useChatOnChosenAccount } from '../model/chat-on-chosen-account';
 import { turnRunsAway } from '../model/kept-panels';
 import type { UnsentWords } from '../model/stray-words';
 import { useCommandLeft } from '../model/use-command-left';
@@ -76,8 +77,10 @@ import { usePermissionReview } from './chat-panel/permission/use-permission-revi
 import { panelNameOf } from '../model/panel-name';
 import { usePanelTalk } from '../model/use-panel-talk';
 import { CommandSheet } from '@/shared/ui/agent-dock/command-sheet';
+import { FileSheet } from '@/shared/ui/agent-dock/file-sheet';
 import { useBoxKeys } from './chat-panel/composer/use-box-keys';
 import { useCommandList } from './chat-panel/composer/use-command-list';
+import { useFileList } from './chat-panel/composer/use-file-list';
 import { CommandsNotice, NeedsTerminalNotice, TalkNotice, ToolsLeftOutNotice, WholeWordsNotice } from './chat-panel/talk/TalkNotice';
 import { TalkTerminal } from './chat-panel/talk/TalkTerminal';
 import { useShownTerminal } from './chat-panel/talk/use-shown-terminal';
@@ -388,7 +391,7 @@ export function AgentTalkPanelBody({
 
   const trouble = error ? readTalkTrouble(error) : null;
   const canChooseAnotherTool = runtimes.length > 1 && Boolean(onRuntimeChange);
-  const failed = useMemo(() => (error ? failedRequest(events, error) : null), [error, events]);
+  const failed = useMemo(() => (error && !talk.isTerminalRefused ? failedRequest(events, error) : null), [error, events, talk.isTerminalRefused]);
 
   const { box, arrivals, setBox, setDraft, seat, takeBack: takeWordsBack } = useMessageBox({
     draftStore, prefillRequest, split: splitAppRequest, shownAt: isBoxElsewhere ? null : '',
@@ -409,7 +412,7 @@ export function AgentTalkPanelBody({
     };
   });
   const giveWordsBack = useCallback((words: string) => setBox((now) => giveBack(now, words, null)), [setBox]);
-  const { shownTerminal, isTurnedTo, showTerminal, hideTerminal } = useShownTerminal(talk);
+  const { shownTerminal, isTurnedTo, isTerminalComing, showTerminal, hideTerminal } = useShownTerminal(talk);
   const underWay = useTalkUnderWay({ talk, sessionId, onWordsBack: giveWordsBack, onOpenTerminal: showTerminal });
 
   const { historyOpen, setHistoryOpen, historyListRef, historyEdge, measureHistoryEdges } =
@@ -636,10 +639,11 @@ export function AgentTalkPanelBody({
 
   const canType = status !== 'exited';
   const submit = useCallback(() => submitText(draft), [draft, submitText]);
+  const canList = composerFocused && canType && pending === null;
   const commandList = useCommandList({
-    t, program: talk.program, agent: runtimeLabel, runtimeId, folder: vaultRoot, fixId, draft, setDraft, run: submitText,
-    canShow: composerFocused && canType && shownTerminal === null && pending === null,
+    t, program: talk.program, agent: runtimeLabel, runtimeId, folder: vaultRoot, fixId, draft, setDraft, run: submitText, canShow: canList,
   });
+  const fileList = useFileList({ t, program: talk.program, folder: vaultRoot, fixId, draft, setDraft, inputRef, canShow: canList });
 
   const busy = status === 'thinking';
   const lacksModel = trouble?.kind === 'model';
@@ -659,10 +663,11 @@ export function AgentTalkPanelBody({
   const writesUnseen = talk.program === 'codex' && busy && pending === null && talk.terminal !== null && shownTerminal === null;
   useTellsOfSignIn({ runtimeId, isRefused: trouble?.kind === 'auth', busy, isAnswered: error === null && events.at(-1)?.kind === 'agent' });
   const isUnderHead = headSlot !== undefined;
+  const canStartTerminal = !busy && folderBusy === null && (displayStatus === 'ready' || displayStatus === 'error' || displayStatus === 'exited');
   const chatActions = (className?: string) => (
     <ChatActions
       t={t}
-      terminal={{ isShown: shownTerminal !== null, onTurn: talk.terminal === null ? null : shownTerminal === null ? showTerminal : leaveTerminal }}
+      terminal={{ isShown: shownTerminal !== null, isComing: isTerminalComing, onTurn: shownTerminal !== null ? leaveTerminal : talk.terminal !== null || canStartTerminal ? showTerminal : null }}
       hasHistory={sessions.length > 0 || sessionsUnreadable}
       historyOpen={historyOpen}
       onToggleHistory={() => setHistoryOpen((open) => !open)}
@@ -925,6 +930,10 @@ export function AgentTalkPanelBody({
       requestComposerFocus();
     });
   };
+  useChatOnChosenAccount({
+    folder: vaultRoot, isItsPanel: resumeLatest && fixId === null && !putAway && talk.program === 'claude-code',
+    opened: talk.shows, isBlank: status === 'ready' && !isRejoining && events.length === 0, newChat,
+  });
   const isQuestion = pending ? pending.request.onlyPerson === 'plan' || pending.request.onlyPerson === 'choice' : talk.needs === 'asks' || asksAtFirst;
   const footerStatus = isQuestion ? 'asked' : awaitingAnswer ? 'awaiting' : displayStatus;
 
@@ -1350,9 +1359,11 @@ export function AgentTalkPanelBody({
           submit={submit}
           strayKey={strayKey}
           commands={commandList}
+          files={fileList}
           takesBoxKey={takesBoxKey}
         />
         <CommandSheet {...commandList.sheet} />
+        <FileSheet {...fileList.sheet} />
 
         {shownTerminal === null && !commandList.sheet.open && slashQuery(draft) !== null && !saysNothing(draft) ? <CommandsNotice t={t} isKnown={commandList.isKnown} onOpenTerminal={talk.terminal === null ? null : showTerminal} /> : null}
         {awayNeeds ? <NeedsTerminalNotice t={t} needs={awayNeeds} onOpenTerminal={underWay.openTerminal} /> : null}

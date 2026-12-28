@@ -49,7 +49,7 @@ export const LEADING_RAMP_STEPS = [
  * Same failure as the leading ramp; `control-class.ts` compounds a size radius over a shape's
  * base radius. Keep in sync with `--radius-*` in `app/styles/tokens.css` (`cn.test.ts`).
  */
-export const RADIUS_RAMP_STEPS = ['micro', 'chip', 'card', 'panel', 'sheet'] as const;
+export const RADIUS_RAMP_STEPS = ['micro', 'chip', 'card', 'panel', 'page', 'sheet'] as const;
 
 const twMerge = extendTailwindMerge({
   extend: {

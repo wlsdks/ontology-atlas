@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-setup,agent-undo,agents-at-work,atlas-hand,automations,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-calls,git-history,git-review,granted-vault,gray-area,hand-rules,hardened-git,mac-hand,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,started-work,stopped-merge,task-changes,turn-door,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-setup,agent-undo,agents-at-work,atlas-hand,automations,branch-acts,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-calls,git-history,git-review,granted-vault,gray-area,hand-rules,hardened-git,mac-hand,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,started-work,stopped-merge,task-changes,turn-door,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
   - "src/shared/config/mcp/mcp-server-launch.ts"
@@ -272,14 +272,14 @@ its landing 1a; until a command stands, nothing here runs:
 | Run | through `runner.rs`: `commit --only` over paths on standard input; `add -N` of a ticked new file and its undo; `reset` of the ticked paths, of the commit's other paths that were not staged before it, and of the person's paths before a merge's abort; `merge-tree` to tell those apart; `restore` of one file; `commit` and `merge --abort` of a stopped merge, the abort after `update-index --refresh`; `add` or `rm` of one conflicted file whose side was chosen; `config` of `user.name` and `user.email`. Outside Git: `open -t` of one listed file, and the system's Trash |
 | When | one press each, after the page showed the files, lines or values; never on mount, focus, a timer or from an agent |
 | Write | the ticked files' commit; one discarded file; one conflicted file's chosen side, on disk and in the index; an edit an abort set aside, put back; the index as it was before a merge press Git refused, whole and under Git's own lock, the one index Atlas writes itself (`stopped-merge/src/merge_stop/way_back.rs`); a new file moved to the Trash; a changed text too large to hold, copied there, never one with a secret name; the repository's own config, a plain file inside its common Git folder |
+| Branches, stashes | `branch-acts`: `branch`, `update-ref -d` of one the same press made and could not go to, with its own `config`; `switch --no-overwrite-ignore`; `symbolic-ref` where no file moves; `stash apply`, `drop`, `store`, never `push`: Atlas makes the stash on index copies in the temporary folder, proves its bytes, sets the files aside in `.atlas-set-aside` at the worktree's top, and deletes them once all are the same. What a crash left there goes back at the next look. What would be written over or lost is named first, and a refusal changes nothing; the act log holds branches and hashes, never a stash's name |
 | Ask | a comparison with the files on disk reads a copy of Git's index, in a private folder of the system's temporary folder until that run ends (a day where Atlas was killed); no question writes the index itself (`crates/hardened-git/src/index_copy.rs`). On a Mac the questions the Work and Git screens repeat read one copy a working tree, kept in the app's private cache folder until Atlas next starts, also after it was killed, or any folder leaves the list; a removed working tree's until the next of these questions, if that is sooner (`kept_index.rs`) |
 | Keep | discarded text in memory only, 8 MB at most, until Atlas closes |
 | Never | a file whose filter Atlas replaced; a path Git did not list; a plain `open`, or one of a link; `--no-verify`, `--force`, `reset --hard`, `clean`; the person's own Git settings; a withheld file's text; a lock deleted; a program a repository names, but on a commit its hooks and signing program |
-| Gate | the spec's criteria 1 to 5 |
-| Record | `208cc002`; the name and email: `8b5cfddc` |
+| Gate | the spec's criteria 1 to 6 |
+| Record | `208cc002`; the name and email: `8b5cfddc`; branches and stashes: `7e2f7689` |
 
-Signing in with a chosen key, a switch, a stash, or a Git command not named
-here needs a record.
+Signing in with a chosen key, or a Git command not named here, needs a record.
 
 ## Mac apps: the apps of this Mac and the picked ones
 

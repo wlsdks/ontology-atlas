@@ -202,7 +202,9 @@ test('a press on the message box while the panel comes in keeps the panel, and t
   });
   await expect(page.getByTestId('moru-flight').locator('[data-moru-flight-cell]').first()).toBeAttached();
   const text = panel(page).getByRole('textbox');
-  await text.click({ force: true });
+  // It slides in from the window's edge, and a hand presses the part of it that shows.
+  await expect(text).toBeInViewport({ ratio: 0.2 });
+  await text.click({ force: true, position: { x: 8, y: 8 } });
   await page.keyboard.type('안녕');
   await expect(text).toHaveValue('안녕');
   await expect(page.locator('[data-dock-frame="open"]')).toHaveCount(1);

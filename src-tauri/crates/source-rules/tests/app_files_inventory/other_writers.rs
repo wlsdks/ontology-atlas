@@ -99,7 +99,7 @@ pub const PASSES_ON: [&str; 91] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 53] = [
+pub const NO_APP_FILE: [(&str, &str); 61] = [
     (
         "hook_relay::windows::connect",
         "the pipe of a run, which it only opens; no file lies there",
@@ -151,6 +151,38 @@ pub const NO_APP_FILE: [(&str, &str); 53] = [
     (
         "ontology_atlas::app_shell::save_text_file::write_text",
         "the file the person chose in the save panel",
+    ),
+    (
+        "branch_acts::stashes::making::copied_index",
+        "a copy of Git's index in a folder of the system's temporary one, gone with the press",
+    ),
+    (
+        "branch_acts::stashes::set_aside::SetAside::take",
+        "the person's file, moved aside for a stash, and the committed one in its place",
+    ),
+    (
+        "branch_acts::stashes::set_aside::SetAside::write",
+        "the list of the files one press sets aside, in the worktree until the press ends",
+    ),
+    (
+        "branch_acts::stashes::set_aside::copied",
+        "a committed file of the repository, on its way to its place",
+    ),
+    (
+        "branch_acts::stashes::set_aside::copied_link",
+        "that file, where it is a link",
+    ),
+    (
+        "branch_acts::stashes::set_aside::put_back",
+        "the person's file, back at its place",
+    ),
+    (
+        "branch_acts::stashes::set_aside::recover",
+        "that list, opened after a crash for the lock that goes with it",
+    ),
+    (
+        "branch_acts::stashes::set_aside::stood_beside",
+        "the person's file, beside its place where something else has it",
     ),
     (
         "git_review::discard::act::last_commit_over_trashed",

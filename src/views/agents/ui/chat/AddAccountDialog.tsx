@@ -5,7 +5,6 @@ import { useAccountSearch, useAccountWords, type AccountState } from '@/features
 import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
 import { TextPress } from '@/shared/ui/controls/text-press';
 
-import { useKeptRowFocus } from '../../lib/use-kept-row-focus';
 import { AgentDialog } from './AgentDialogs';
 import { CommandLine } from './CommandLine';
 
@@ -14,7 +13,8 @@ export function AddAccountDialog({ open, accounts, nowMs, onAdded, onClose }: {
   open: boolean;
   accounts: readonly AccountState[];
   nowMs: number;
-  onAdded: () => void;
+  /** The account that is on the list now; the dialog is to close, as its name is typed there. */
+  onAdded: (id: string) => void;
   onClose: () => void;
 }) {
   const t = useTranslations('agents.accounts.add');
@@ -22,22 +22,18 @@ export function AddAccountDialog({ open, accounts, nowMs, onAdded, onClose }: {
   const search = useAccountSearch({
     open,
     listed: accounts.map((account) => account.folder),
-    onAdded: (added) => {
-      onAdded();
-      if (!search.looking && search.found.every((account) => account.id === added)) onClose();
-    },
+    onAdded,
   });
   const { found, looking, adding, refusal } = search;
-  const keptFocus = useKeptRowFocus<HTMLDivElement>('data-found');
   return (
     <AgentDialog open={open} title={t('title', { agent: 'Claude' })} testId="agents-add" onClose={onClose}>
-      <div {...keptFocus}>
+      <div>
         <div className="mt-4 min-w-0 break-keep text-body leading-body text-[color:var(--color-text-secondary)]">
           <p role="status">{found.length > 0 ? `${t('here')} ${t('hereWhat')}` : t(looking ? 'looking' : 'none')}</p>
           {found.length > 0 ? (
             <ul className="mt-1">
               {found.map((account) => (
-                <li key={account.id} data-found={account.id} data-testid="agents-found-account" className="flex min-h-14 min-w-0 items-center gap-6 py-2">
+                <li key={account.id} data-testid="agents-found-account" className="flex min-h-14 min-w-0 items-center gap-6 py-2">
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{account.address ?? displayFolderPath(account.folder)}</p>
                     {account.address === null ? null : <Folder>{account.folder}</Folder>}

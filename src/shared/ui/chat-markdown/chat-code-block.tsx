@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { Chip } from '@/shared/ui';
+import { cn } from '@/shared/lib/cn';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 
 import { useHorizontalOverflowEdges } from './use-horizontal-overflow-edges';
@@ -21,22 +22,23 @@ export function ChatCodeBlock({ labels, children, ...rest }: { labels: ChatCodeL
     return () => timer();
   }, [copied]);
   return (
-    <div className="my-2 grid gap-1 justify-items-start">
+    <div className="group/code relative my-2">
       <pre data-testid="talk-code-block" {...rest} {...edges} className="atlas-scroll-quiet w-full">
         {children}
       </pre>
+      <span className={cn("absolute right-1.5 top-1.5 rounded-chip bg-[color:var(--color-elevated)] transition-opacity motion-reduce:transition-none", !copied && "opacity-0 focus-within:opacity-100 group-hover/code:opacity-100 pointer-coarse:opacity-100")}>
       <Chip
         data-testid="talk-code-copy"
         size="sm"
         tone="muted"
         hoverInk="strong"
         onClick={() => {
-
           void copyText(edges.ref.current?.textContent ?? '').then((ok) => setCopied(ok));
         }}
       >
         {copied ? labels.copied : labels.copy}
       </Chip>
+      </span>
     </div>
   );
 }
