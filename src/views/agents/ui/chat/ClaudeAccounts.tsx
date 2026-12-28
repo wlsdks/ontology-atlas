@@ -48,7 +48,7 @@ export function useAccountFacts(accounts: AgentAccounts) {
     switch (signIn.is) {
       case 'signedOut':
         return account.isComputer
-          ? { needs: t('signedOut'), text: <CommandLine inRow command="claude" />, press: <p data-testid="agents-sign-in-hint" className="text-body leading-body text-balance @wide/page:pt-[calc(var(--leading-body)+var(--spacing)*0.5)] break-keep text-[color:var(--color-text-secondary)]">{tChat('signInThenBack')}</p> }
+          ? { needs: t('signedOut'), text: <CommandLine inRow command="claude" />, press: <p data-testid="agents-sign-in-hint" className="text-body leading-body text-balance @wide/page:pt-[calc(var(--leading-body)+0.125rem)] break-keep text-[color:var(--color-text-secondary)]">{tChat('signInThenBack')}</p> }
           : {
               needs: t('signedOut'),
               text: t.rich('signInEnded', { command: () => <Code>/login</Code> }),
