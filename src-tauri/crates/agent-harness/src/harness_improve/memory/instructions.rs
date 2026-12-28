@@ -89,7 +89,7 @@ fn without_spans(text: &str, open: &str, close: &str, inner: impl Fn(char) -> bo
 }
 
 /// `/(^|\s)@AGENTS\.md(?=\s|$)/m` outside fenced blocks and inline code.
-pub(crate) fn imports_agents_md(claude_md: &str) -> bool {
+pub fn imports_agents_md(claude_md: &str) -> bool {
     let without_fences = without_spans(claude_md, "```", "```", |_| true);
     let text = without_spans(&without_fences, "`", "`", |c| c != '`' && c != '\n');
     let needle = "@AGENTS.md";

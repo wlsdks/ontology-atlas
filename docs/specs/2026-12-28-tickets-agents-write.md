@@ -163,7 +163,7 @@ Text from another agent's ticket is quoted as data, never as an instruction.
 |---|---|---|
 | Started in Atlas | Atlas makes the ticket at **Start**, with the person's sentence as `asked`, and tells the agent to fill in the scope. So there is always one | Always made; the scope is asked |
 | The same, if scopes stay empty (slice 4) | The run's own hook refuses the first file edit until the ticket has a scope, and tells the agent why. Today that hook answers nothing for a task. Codex: only where the person trusted Atlas's hooks | Held to it, for its file tools. A shell command can still write; Git shows that afterwards |
-| Started elsewhere, connected to Atlas | One rule in the project's `AGENTS.md`, added by the person's press, which shows the text first | Asked, not forced |
+| Started elsewhere, connected to Atlas | One rule in the project's `AGENTS.md`, and in its `CLAUDE.md` where that does not import the first, added by the person's press, which shows the text and names the files first | Asked, not forced |
 | Started elsewhere, not connected | Nothing before. Git shows a branch with commits and no ticket | One line: "3 pieces of work have no ticket", with **Ask its agent to write one** |
 
 **Refusing is the last slice, and only if it is needed.** It would reach none of the owner's work today, since Atlas holds no
@@ -270,7 +270,7 @@ ticket unasked; merging or pushing from here; tickets in organization folders.
 |---|---|
 | 1 | The store and the two tools: any connected agent can start, note and close a ticket |
 | 2 | The screen, on that store: list, opened ticket, a person's own ticket, leftovers |
-| 3 | A task started in Atlas has its ticket from the press; the rule for `AGENTS.md` is added by a press |
+| 3 | A task started in Atlas has its ticket from the press; the rule for `AGENTS.md` and `CLAUDE.md` is added by a press |
 | 4 | Only if scopes stay empty: an agent started in Atlas is held to a scope before its first file edit |
 
 Slices 1 and 2 land together, so that no screen stands empty and no record stands unseen.
@@ -359,3 +359,6 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
   Codex named a sentence as its place and closed twice; Claude opened a person's ticket by hand, since none could be read before it was
   taken; both wrote English labels for a Korean request. So: a sentence is refused, a line stands once, `take` alone reads, and the
   words are in the person's language.
+- 2026-12-28: after a first use with real tickets. The time in a row is the last work of its agent (a line, a commit, its session), for a
+  person's press had made an old ticket look new. The rule also goes into a `CLAUDE.md` that does not import `AGENTS.md`: where a
+  project has that file, Claude Code reads `AGENTS.md` only through an import.

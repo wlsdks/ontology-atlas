@@ -1,14 +1,14 @@
 //! One repository's tickets as they are known now. Fetches read what is held and ask Git a few questions;
 //! what takes longer, and all that is written down of what Git said, is one look in the background.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use crate::agent_sessions::for_tickets::AgentStands;
+use crate::agent_sessions::for_tickets::{AgentSeen, AgentStands};
 use atlas_contract::Moment;
 use hardened_git::ending_by;
 use task_changes::Kept;
@@ -38,6 +38,7 @@ pub(super) const ENDED_LISTED: i64 = 3 * DAY_MS;
 
 type Between = (String, String);
 type Says = Arc<HashMap<TicketNumber, GitSays>>;
+type CommittedAt = Arc<HashMap<String, Option<Moment>>>;
 
 #[derive(Default)]
 pub(super) struct Repository {
@@ -45,6 +46,8 @@ pub(super) struct Repository {
     git: Mutex<Option<Arc<GitRead>>>,
     /// While the files of the tickets and of Git stand so.
     says: Mutex<Option<(u64, Says)>>,
+    /// Of the newest commit of each ticket; `None` for one Git has cleared away.
+    committed_at: Mutex<CommittedAt>,
     /// What each work changed, by its two commits.
     committed: Mutex<HashMap<Between, Arc<Vec<Changed>>>>,
     seen: Mutex<Seen>,
@@ -73,9 +76,19 @@ struct Seen {
     looked: HashMap<TicketNumber, Looked>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Here {
+    branch: Option<String>,
+    start: Option<String>,
+    /// The ticket's own branch stands in a worktree, this one or another.
+    has_its_own: bool,
+}
+
 /// What was asked of one ticket already, so that it is asked once.
 #[derive(Default, Clone)]
 struct Looked {
+    /// What stood in the ticket's folder when it was asked whether the work moved to another branch there.
+    here: Option<Here>,
     tip: Option<String>,
     main_tips: Vec<String>,
     commit: Option<String>,
@@ -98,12 +111,15 @@ pub(super) struct Present {
     pub(super) of_files: u64,
     pub(super) is_still_reading: bool,
     says: Says,
+    committed_at: CommittedAt,
 }
 
 /// Where one ticket stands.
 pub(super) struct Stands {
     pub(super) state: TicketState,
     pub(super) at_work: AtWork,
+    /// When its agent last committed or was at work, as far as that was seen.
+    seen_work: Option<Moment>,
 }
 
 impl Stands {
@@ -114,8 +130,16 @@ impl Stands {
                 now: AgentNow::NotKnown,
                 waiting_since: None,
                 task: None,
+                worked_at: None,
             },
+            seen_work: None,
         }
+    }
+
+    /// When the agent of `ticket` last did something: wrote in it, committed, or was at work.
+    pub(super) fn last_work(&self, ticket: &Ticket) -> Moment {
+        let word = ticket.last_word();
+        self.seen_work.map_or(word, |at| at.max(word))
     }
 }
 
@@ -178,8 +202,13 @@ impl Present {
             at_work.now = AgentNow::NotKnown;
         }
         let state = work_tickets::state(ticket, says, at_work.now.into());
+        let commit = ticket.commit.as_ref();
+        let committed_at = commit.and_then(|commit| *self.committed_at.get(commit)?);
+        // What an agent does there after its report is no work on this ticket.
+        let worked_at = at_work.worked_at.filter(|_| ticket.closed.is_none());
         Stands {
             state: state.into(),
+            seen_work: committed_at.max(worked_at),
             at_work,
         }
     }
@@ -260,9 +289,13 @@ impl Repository {
             of_files,
             is_still_reading,
             says: Says::default(),
+            committed_at: CommittedAt::default(),
         };
         if let Some(git) = &present.git {
-            present.says = self.says_of(&git.now, &present.tickets(), of_files);
+            let tickets = present.tickets();
+            let says = self.says_of(&git.now, &tickets, of_files);
+            let committed_at = self.committed_at_of(store.top(), &tickets);
+            (present.says, present.committed_at) = (says, committed_at);
         }
         Ok(present)
     }
@@ -280,6 +313,26 @@ impl Repository {
         // Git that gave no answer in time is asked again.
         *held = is_whole.then(|| (of_files, Arc::clone(&says)));
         says
+    }
+
+    /// When the newest commit of each of `tickets` was made. Git is asked of all at once, and once of each.
+    fn committed_at_of(&self, top: &Path, tickets: &[&Ticket]) -> CommittedAt {
+        let commits = tickets.iter().filter_map(|ticket| ticket.commit.as_deref());
+        let commits: HashSet<&str> = commits.collect();
+        let mut held = locked(&self.committed_at);
+        let new = commits.iter().copied().filter(|it| !held.contains_key(*it));
+        let new: Vec<&str> = new.collect();
+        if !new.is_empty()
+            && let Some(read) = git_reads::all_committed_at(top, &new)
+        {
+            let known = held.iter().filter(|(it, _)| commits.contains(it.as_str()));
+            let known = known.map(|(it, at)| (it.clone(), *at));
+            let new = new
+                .iter()
+                .map(|it| ((*it).to_string(), read.get(*it).copied()));
+            *held = Arc::new(known.chain(new).collect());
+        }
+        Arc::clone(&held)
     }
 
     /// What Git said while its files stood as they do. Held for the read, so that two questions make one.
@@ -391,9 +444,9 @@ impl Looking {
         if let Some(tasks) = tasks {
             now.tasks = tasks;
         }
-        if sessions.is_some() {
+        if let Some(sessions) = sessions {
             seen.sessions_at = Some(Instant::now());
-            now.sessions = sessions.map(in_one_order);
+            now.follow(in_one_order(sessions), Moment::at_epoch_ms(now_ms()));
         } else if seen
             .sessions_at
             .is_none_or(|at| at.elapsed() >= SESSIONS_HOLD)
@@ -419,8 +472,12 @@ impl Looking {
         tickets.sort_by_key(|ticket| looked.contains_key(&ticket.number));
         let mut between: Vec<Between> = Vec::new();
         for ticket in tickets {
-            // The next look follows the branch it went to.
-            if Instant::now() < until
+            // The next look follows the branch it went to. A folder that stands as it did has the same
+            // answer, which takes several runs of Git where the ticket's own branch stands in none.
+            let here = stands_in_its_folder(&git.now, ticket);
+            let before = looked.get(&ticket.number).and_then(|it| it.here.as_ref());
+            if before != Some(&here)
+                && Instant::now() < until
                 && let Some(place) = store.moved_to(&git.now, ticket)
             {
                 write(store, ticket, Addition::Place(place));
@@ -428,8 +485,10 @@ impl Looking {
                 continue;
             }
             let mut known = ticket.clone();
-            // On a branch main has already, the main branch too, the work may go on.
-            let may_go_on = ticket.landed.is_none() || present.own_worktree_of(ticket).is_some();
+            // On a branch main has already, the main branch too, the work goes on until its agent closes it:
+            // what is made there later is no work of this ticket.
+            let may_go_on = ticket.landed.is_none()
+                || (ticket.closed.is_none() && present.own_worktree_of(ticket).is_some());
             if may_go_on && Instant::now() < until {
                 let before = looked.remove(&ticket.number).unwrap_or_default();
                 let (facts, now) = work_of(store, present, &git.now, ticket, before, now_ms);
@@ -442,7 +501,8 @@ impl Looking {
                     known.landed = facts.landed.clone().or(known.landed);
                     write(store, ticket, Addition::Git(facts));
                 }
-                looked.insert(ticket.number, now);
+                let here = Some(here);
+                looked.insert(ticket.number, Looked { here, ..now });
             }
             let landed_at = known.landed.as_ref().and_then(|landed| landed.at);
             let ended_long_ago = landed_at.is_some_and(|at| at.epoch_ms() < now_ms - ENDED_LISTED);
@@ -466,6 +526,19 @@ impl Looking {
     }
 }
 
+/// The branch that is checked out in the folder of `ticket`, and where it stands.
+fn stands_in_its_folder(now: &GitNow, ticket: &Ticket) -> Here {
+    let place = ticket.folder.as_deref().and_then(|folder| {
+        let mut worktrees = now.worktrees().iter();
+        worktrees.find(|place| confined_files::is_same_folder(&place.folder, folder))
+    });
+    Here {
+        branch: place.and_then(|place| place.branch.clone()),
+        start: place.and_then(|place| place.start.clone()),
+        has_its_own: worktree_of(now, ticket).is_some(),
+    }
+}
+
 fn write(store: &TicketStore, ticket: &Ticket, seen: Addition) {
     if let Err(error) = store.add(ticket.number, &[seen]) {
         log::warn!("what Git said of a ticket was not written: {error}");
@@ -473,17 +546,17 @@ fn write(store: &TicketStore, ticket: &Ticket, seen: Addition) {
 }
 
 /// The list of sessions has no order of its own, and another one is no change.
-fn in_one_order(
-    mut sessions: Vec<(std::path::PathBuf, AgentStands)>,
-) -> Vec<(std::path::PathBuf, AgentStands)> {
+fn in_one_order(mut sessions: Vec<AgentSeen>) -> Vec<AgentSeen> {
+    let how = |stands: AgentStands| match stands {
+        AgentStands::WaitsForThePerson => 0,
+        AgentStands::Works => 1,
+        AgentStands::Rests => 2,
+        AgentStands::NotTold => 3,
+    };
     sessions.sort_by(|one, other| {
-        let how = |stands: AgentStands| match stands {
-            AgentStands::WaitsForThePerson => 0,
-            AgentStands::Works => 1,
-            AgentStands::Rests => 2,
-            AgentStands::NotTold => 3,
-        };
-        (&one.0, how(one.1)).cmp(&(&other.0, how(other.1)))
+        let order = |it: &AgentSeen| (how(it.stands), it.worked_at);
+        let by_place = one.worktree.cmp(&other.worktree);
+        by_place.then_with(|| order(one).cmp(&order(other)))
     });
     sessions
 }
@@ -544,6 +617,7 @@ fn work_of(
         }
     }
     let looked = Looked {
+        here: None,
         tip,
         main_tips: now.main_tips().to_vec(),
         commit: Some(commit),

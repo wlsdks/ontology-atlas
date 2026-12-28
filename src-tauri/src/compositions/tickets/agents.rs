@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::agent_sessions::for_tickets::AgentStands;
+use crate::agent_sessions::for_tickets::{AgentSeen, AgentStands};
 use atlas_contract::Moment;
 use confined_files::is_same_folder;
 use task_changes::TaskId;
@@ -43,7 +43,9 @@ impl TalkNow {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct AgentsSeen {
     /// `None` where this computer does not tell.
-    pub(super) sessions: Option<Vec<(PathBuf, AgentStands)>>,
+    pub(super) sessions: Option<Vec<AgentSeen>>,
+    /// When an agent was last at work in each worktree, also one that is gone since.
+    worked: Vec<(PathBuf, Moment)>,
     /// Each task on the list whose worktree is there.
     pub(super) tasks: Vec<(TaskId, PathBuf)>,
 }
@@ -53,9 +55,29 @@ pub(super) struct AtWork {
     pub(super) now: AgentNow,
     pub(super) waiting_since: Option<Moment>,
     pub(super) task: Option<TaskId>,
+    /// When an agent was last at work there, as far as that was seen.
+    pub(super) worked_at: Option<Moment>,
 }
 
 impl AgentsSeen {
+    /// What was read at `now`. The times are told to the minute, so that an agent at work is not another
+    /// answer at every look.
+    pub(super) fn follow(&mut self, mut sessions: Vec<AgentSeen>, now: Option<Moment>) {
+        for one in &mut sessions {
+            let works_now = now.filter(|_| one.stands == AgentStands::Works);
+            one.worked_at = one.worked_at.max(works_now).and_then(to_the_minute);
+            let Some(at) = one.worked_at else {
+                continue;
+            };
+            let mut worked = self.worked.iter_mut();
+            match worked.find(|(folder, _)| *folder == one.worktree) {
+                Some((_, last)) => *last = at.max(*last),
+                None => self.worked.push((one.worktree.clone(), at)),
+            }
+        }
+        self.sessions = Some(sessions);
+    }
+
     pub(super) fn task_in(&self, folder: &Path) -> Option<&TaskId> {
         let mut tasks = self.tasks.iter();
         tasks
@@ -70,15 +92,16 @@ impl AgentsSeen {
                 now: AgentNow::NobodySeen,
                 waiting_since: None,
                 task: None,
+                worked_at: None,
             };
         };
         let task = self.task_in(folder);
         let talks = talks.iter().filter(|talk| Some(&talk.task) == task);
         let asked = talks.clone().filter_map(|talk| talk.asked_at_ms).min();
         let sessions = self.sessions.iter().flatten();
-        let here = sessions.filter(|(at, _)| is_same_folder(at, folder));
+        let here = sessions.filter(|one| is_same_folder(&one.worktree, folder));
         let seen: Vec<AgentStands> = here
-            .map(|(_, stands)| *stands)
+            .map(|one| one.stands)
             .chain(talks.map(|talk| talk.stands))
             .collect();
         let now = if seen.contains(&AgentStands::WaitsForThePerson) {
@@ -90,8 +113,11 @@ impl AgentsSeen {
         } else {
             AgentNow::NobodySeen
         };
+        let mut worked = self.worked.iter();
+        let worked = worked.find(|(at, _)| is_same_folder(at, folder));
         AtWork {
             now,
+            worked_at: worked.map(|(_, at)| *at),
             waiting_since: asked
                 .filter(|_| now == AgentNow::WaitsForYou)
                 .and_then(Moment::at_epoch_ms),
@@ -100,15 +126,24 @@ impl AgentsSeen {
     }
 }
 
+fn to_the_minute(at: Moment) -> Option<Moment> {
+    Moment::at_epoch_ms(at.epoch_ms() - at.epoch_ms().rem_euclid(60_000))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn seen(sessions: Option<&[(&str, AgentStands)]>) -> AgentsSeen {
-        let place = |(folder, stands): &(&str, AgentStands)| (PathBuf::from(folder), *stands);
+        let place = |(folder, stands): &(&str, AgentStands)| AgentSeen {
+            worktree: PathBuf::from(folder),
+            stands: *stands,
+            worked_at: None,
+        };
         AgentsSeen {
             sessions: sessions.map(|all| all.iter().map(place).collect()),
             tasks: vec![(TaskId("one".into()), "/wt/pay".into())],
+            ..AgentsSeen::default()
         }
     }
 
@@ -163,5 +198,36 @@ mod tests {
         assert_eq!(at.now, AgentNow::WaitsForYou);
         assert_eq!(at.waiting_since.map(Moment::epoch_ms), Some(4_000));
         assert_eq!(at.task, Some(TaskId("one".into())));
+    }
+
+    #[test]
+    fn the_last_work_seen_in_a_worktree_stays_known_once_its_agent_is_gone() {
+        let at = |minute: Option<i64>| Moment::at_epoch_ms(minute? * 60_000 + 30_000);
+        let used = |stands, minute| AgentSeen {
+            worktree: "/wt/pay".into(),
+            stands,
+            worked_at: at(minute),
+        };
+        let mut seen = AgentsSeen::default();
+        let worked_at = |seen: &AgentsSeen| {
+            let at = seen.at_work(Some(Path::new("/wt/pay")), &[]).worked_at;
+            at.map(|at| at.epoch_ms() / 60_000)
+        };
+        assert_eq!(worked_at(&seen), None);
+        for (stands, used_at, read_at, last) in [
+            (AgentStands::Rests, None, 3, None),
+            (AgentStands::Rests, Some(4), 5, Some(4)),
+            (AgentStands::Works, None, 9, Some(9)),
+            (AgentStands::NotTold, Some(4), 10, Some(9)),
+        ] {
+            seen.follow(vec![used(stands, used_at)], at(Some(read_at)));
+            assert_eq!(worked_at(&seen), last);
+        }
+        seen.follow(Vec::new(), at(Some(11)));
+        assert_eq!(worked_at(&seen), Some(9));
+        assert_eq!(
+            seen.at_work(Some(Path::new("/wt/card")), &[]).worked_at,
+            None
+        );
     }
 }

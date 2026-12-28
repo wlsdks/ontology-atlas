@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
-use crate::agent_sessions::for_tickets::AgentStands;
+use crate::agent_sessions::for_tickets::AgentSeen;
 use atlas_contract::{Budget, Late};
 use folder_answers::evidence::Belonging;
 use hardened_git::ending_by;
@@ -26,10 +26,7 @@ pub(crate) type FindBelongings =
 /// Work for the background.
 pub(crate) type Later = Box<dyn FnOnce() + Send>;
 
-/// Each worktree an agent stands in.
-pub(crate) type Sessions = Vec<(PathBuf, AgentStands)>;
-
-type FindSessions = dyn Fn(&Path) -> Option<Sessions> + Send + Sync;
+type FindSessions = dyn Fn(&Path) -> Option<Vec<AgentSeen>> + Send + Sync;
 type FindTasks = dyn Fn(&Path) -> Vec<(TaskId, PathBuf)> + Send + Sync;
 
 /// What the tickets ask of the rest of the app.

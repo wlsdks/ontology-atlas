@@ -1658,6 +1658,18 @@ describe('a change without an ending', () => {
     for (const button of [result.discard, result.removeWorktree, result.deleteRest]) expect(act.fix_worktree_delete.look).toContain(button);
   });
 
+  it.each([
+    ['ticket_write', '/code/shop'],
+    ['ticket_settle', '/code/shop'],
+    ['ticket_remove', 'T-12'],
+    ['tickets_rule_add', '/code/shop'],
+  ])('says in its own words what became of a cut-off %s', (act, on) => {
+    renderView(cutOff({ ...removal, act, on }));
+    const own = words.act[act as 'ticket_write'];
+    expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent(own.title.replace('{on}', on));
+    expect(within(stage()).getByText(own.look)).toBeInTheDocument();
+  });
+
   it('does not say that nothing waits while its log could not be read', () => {
     renderView({ ...calm, cutOff: { status: 'failed' } });
     expect(screen.getByText(words.notRead)).toBeInTheDocument();

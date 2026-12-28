@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use agents_at_work::agent_processes::{self, AgentProcess};
 use agents_at_work::running::Running;
 use agents_at_work::worktrees_listed::deepest_worktree;
-use atlas_contract::{Budget, Fetch};
+use atlas_contract::{Budget, Fetch, Moment};
 use git_calls::worktree_places::{resolve_as_far_as_it_exists as normalize, worktree_folders};
 use machine_facts::AgentTool;
 
@@ -26,9 +26,18 @@ pub enum AgentStands {
     NotTold,
 }
 
-/// Each worktree an agent stands in, once for each agent. `None` unless the person has the read of the
+/// One agent in a worktree.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AgentSeen {
+    pub worktree: PathBuf,
+    pub stands: AgentStands,
+    /// When it last used a tool, to 20 seconds. Told of Claude Code alone, and for an hour.
+    pub worked_at: Option<Moment>,
+}
+
+/// The agents in the worktrees. `None` unless the person has the read of the
 /// list switched on and it went well, and while another read runs. The caller's thread waits.
-pub fn agents_in_worktrees(running: &Running, top: &Path) -> Option<Vec<(PathBuf, AgentStands)>> {
+pub fn agents_in_worktrees(running: &Running, top: &Path) -> Option<Vec<AgentSeen>> {
     // First of all: no process is listed either for a read the person has not switched on.
     if !super::list_is_on() {
         return None;
@@ -50,7 +59,7 @@ fn told(
     read: SessionsRead,
     processes: &[AgentProcess],
     worktrees: &[(PathBuf, String)],
-) -> Option<Vec<(PathBuf, AgentStands)>> {
+) -> Option<Vec<AgentSeen>> {
     if !matches!(read.status, ReadStatus::Read | ReadStatus::NoSession) {
         return None;
     }
@@ -58,7 +67,12 @@ fn told(
     let sessions = rows.into_iter().filter(|row| !row.is_folder_gone);
     let sessions = sessions.filter_map(|row| {
         let (folder, _) = worktrees.iter().find(|(_, id)| *id == row.worktree_id)?;
-        Some((folder.clone(), stands(row.state)))
+        let last_use = row.files.tool_uses.last();
+        Some(AgentSeen {
+            worktree: folder.clone(),
+            stands: stands(row.state),
+            worked_at: last_use.and_then(|step| Moment::at_epoch_ms(step.at_ms)),
+        })
     });
     let others = processes
         .iter()
@@ -66,7 +80,11 @@ fn told(
     let others = others.filter_map(|one| {
         let folder = normalize(&one.folder.to_string_lossy());
         let worktree = deepest_worktree(&folder, worktrees)?;
-        Some((worktree.to_path_buf(), AgentStands::NotTold))
+        Some(AgentSeen {
+            worktree: worktree.to_path_buf(),
+            stands: AgentStands::NotTold,
+            worked_at: None,
+        })
     });
     Some(sessions.chain(others).collect())
 }
@@ -85,7 +103,7 @@ const fn stands(state: Option<SessionState>) -> AgentStands {
 #[cfg(test)]
 mod tests {
     use super::super::SessionRow;
-    use super::super::session_facts::SessionFacts;
+    use super::super::session_facts::{SessionFacts, ToolUseStep};
     use super::*;
 
     fn row(worktree: &str, state: Option<SessionState>, is_folder_gone: bool) -> SessionRow {
@@ -125,8 +143,11 @@ mod tests {
             (PathBuf::from("/code/shop"), "main".to_string()),
             (PathBuf::from("/code/shop/wt/pay"), "pay".to_string()),
         ];
+        let mut works = row("main", Some(SessionState::Working), false);
+        let used = |at_ms| ToolUseStep { at_ms, count: 1 };
+        works.files.tool_uses = vec![used(20_000), used(60_000)];
         let rows = vec![
-            row("main", Some(SessionState::Working), false),
+            works,
             row("pay", Some(SessionState::WaitingAnswer), false),
             row("pay", Some(SessionState::Working), true),
             row("main", None, false),
@@ -135,15 +156,18 @@ mod tests {
         let told = told(read(ReadStatus::Read, rows), &others, &worktrees).unwrap();
         let told: Vec<_> = told
             .iter()
-            .map(|(at, how)| (at.to_str().unwrap(), *how))
+            .map(|one| {
+                let worked_at = one.worked_at.map(Moment::epoch_ms);
+                (one.worktree.to_str().unwrap(), one.stands, worked_at)
+            })
             .collect();
         assert_eq!(
             told,
             [
-                ("/code/shop", AgentStands::Works),
-                ("/code/shop/wt/pay", AgentStands::WaitsForThePerson),
-                ("/code/shop", AgentStands::NotTold),
-                ("/code/shop/wt/pay", AgentStands::NotTold),
+                ("/code/shop", AgentStands::Works, Some(60_000)),
+                ("/code/shop/wt/pay", AgentStands::WaitsForThePerson, None),
+                ("/code/shop", AgentStands::NotTold, None),
+                ("/code/shop/wt/pay", AgentStands::NotTold, None),
             ]
         );
     }

@@ -98,6 +98,22 @@
       "projects_folder_change": {
         "title": "Atlas 在记录您打开了哪些项目之前就关闭了",
         "look": "再次打开该文件夹，即可看到当前打开了哪些项目。"
+      },
+      "ticket_write": {
+        "title": "Atlas 在记录工单是否写好之前就关闭了",
+        "look": "请在工单页面查找。如果没有，请重新写一张。"
+      },
+      "ticket_settle": {
+        "title": "Atlas 在记录您如何处理留下的事之前就关闭了",
+        "look": "工单页面会显示还留下哪些事。如果和您想要的不同，请在那里重新决定。"
+      },
+      "ticket_remove": {
+        "title": "Atlas 在记录 {on} 是已删除还是已恢复之前就关闭了",
+        "look": "工单页面会显示它现在是否还在。已经不在的工单无法再恢复，但它的分支和改动都还在。"
+      },
+      "tickets_rule_add": {
+        "title": "Atlas 在记录是否加入工单规则之前就关闭了",
+        "look": "请查看项目中 AGENTS.md 和 CLAUDE.md 的末尾。加入了规则的文件里有名为“Tickets”的部分。"
       }
     },
     "about": "对象",

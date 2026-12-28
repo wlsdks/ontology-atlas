@@ -21,8 +21,9 @@ use work_tickets::{
 use super::agents::TalkNow;
 use super::held::Read;
 use super::operations::register;
-use super::reads::{Needs, Reads, Sessions};
+use super::reads::{Needs, Reads};
 use super::repository::locked;
+use crate::agent_sessions::for_tickets::AgentSeen;
 use crate::open_vault::FilesAndCode;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
@@ -33,7 +34,7 @@ const MAP: [(&str, &str); 2] = [("capabilities/pay", "src/pay/"), ("domains/mone
 #[derive(Default)]
 pub(super) struct Played {
     /// `None` on a computer that does not tell.
-    pub(super) sessions: Option<Sessions>,
+    pub(super) sessions: Option<Vec<AgentSeen>>,
     pub(super) tasks: Vec<(TaskId, PathBuf)>,
     pub(super) talks: Vec<TalkNow>,
     /// How many more files each concept of the map cites, none of them there.
@@ -322,7 +323,7 @@ pub(crate) mod crash {
         let file = shop.store().file_of(number);
         let line = json!({ "ticket": "T-1", "line": "L1" });
         let seen = || {
-            let rule = super::super::rule::RuleFile::of(&shop.at("shop"));
+            let rule = super::super::rule::RuleFiles::of(&shop.at("shop"));
             rule.unwrap_or_else(|name| panic!("{name}")).seen()
         };
         let (mut input, flips) = match act {

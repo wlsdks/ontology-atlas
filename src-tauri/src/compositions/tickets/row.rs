@@ -85,7 +85,8 @@ pub(crate) struct TicketRow {
     pub(super) written_at: Moment,
     /// When its work began; `null` until it is taken or started.
     pub(super) began_at: Option<Moment>,
-    /// When an agent or a person last wrote in it.
+    /// When its agent last did something for it: wrote in it, committed, or was at work. What a person does
+    /// with the ticket does not move it.
     pub(super) last_word_at: Moment,
     /// Since when its agent waits for the person; `null` also where only the waiting itself is known.
     pub(super) waiting_since_at: Option<Moment>,

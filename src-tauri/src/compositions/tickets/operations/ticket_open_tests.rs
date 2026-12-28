@@ -150,6 +150,20 @@ fn work_in_the_one_folder_of_a_project_has_its_files_and_counts() {
 }
 
 #[test]
+fn what_is_made_on_main_after_a_ticket_was_closed_is_none_of_its_work() {
+    let shop = Shop::new();
+    let number = shop.begin("shop", &["src/"]);
+    shop.commit("shop", "src/a.ts", "a\n");
+    shop.look();
+    shop.close(number, &[]);
+    shop.commit("shop", "src/later.ts", "b\n");
+    shop.look();
+    let ticket = opened(&shop, number);
+    assert_eq!(ticket["row"]["state"], "merged");
+    assert_eq!(groups(&ticket), [group("scope src/", &["src/a.ts"])]);
+}
+
+#[test]
 fn the_next_ticket_of_a_branch_has_none_of_the_files_before_it() {
     let shop = Shop::new();
     shop.git("shop", &["switch", "-qc", "pay"]);

@@ -143,7 +143,7 @@ fn listed(asked: &Asked, present: &Present, talks: &[TalkNow]) -> Listed {
             changed: asked.repository.committed_of(ticket),
         });
         let is_in = read.ticket().zip(of_row.as_ref());
-        if is_in.is_none_or(|(ticket, of)| is_listed(ticket, of.stands.state, now_ms)) {
+        if is_in.is_none_or(|(ticket, of)| is_listed(ticket, &of.stands, now_ms)) {
             rows.push((*number, read.clone(), of_row));
         }
     }

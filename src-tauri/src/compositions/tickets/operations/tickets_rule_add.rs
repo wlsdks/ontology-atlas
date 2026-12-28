@@ -7,7 +7,7 @@ use atlas_contract::{
 
 use crate::compositions::tickets::reads::Reads;
 use crate::compositions::tickets::row::{LONGEST_PATH, TicketsUnread};
-use crate::compositions::tickets::rule::{NotAdded, RuleFile};
+use crate::compositions::tickets::rule::{NotAdded, RuleFiles};
 
 /// The person's press on the text they were shown. It only ever adds, and only what Atlas holds itself.
 pub(crate) struct TicketsRuleAdd;
@@ -26,7 +26,7 @@ pub(crate) struct TicketsRuleAddInput {
 pub(crate) enum TicketsRuleAddFailure {
     NotGranted,
     NoRepository,
-    /// The file is another than the person was shown.
+    /// A file is another than the person was shown.
     FileChanged,
     AlreadyThere,
     FileUnread,
@@ -57,7 +57,7 @@ impl FailureCode for TicketsRuleAddFailure {
 
 impl Operation for TicketsRuleAdd {
     const NAME: &'static str = "tickets_rule_add";
-    const SUMMARY: &'static str = "Adds the rule that asks agents to write tickets at the end of the repository's instruction file.";
+    const SUMMARY: &'static str = "Adds the rule that asks agents to write tickets at the end of each instruction file of the repository that agents read.";
 }
 
 impl Act for TicketsRuleAdd {
@@ -71,49 +71,49 @@ pub(crate) struct AddTo {
     top: PathBuf,
 }
 
-/// The file as it stood, by [`RuleFile::seen`].
+/// The files as they stood, by [`RuleFiles::seen`].
 #[derive(PartialEq)]
-pub(crate) struct FileSeen(String);
+pub(crate) struct FilesSeen(String);
 
-fn file_to_add_to(top: &Path) -> Result<RuleFile, TicketsRuleAddFailure> {
-    let file = RuleFile::of(top).map_err(|_| TicketsRuleAddFailure::FileUnread)?;
-    if file.has_it() {
+fn files_to_add_to(top: &Path) -> Result<RuleFiles, TicketsRuleAddFailure> {
+    let files = RuleFiles::of(top).map_err(|_| TicketsRuleAddFailure::FileUnread)?;
+    if files.to_write().is_empty() {
         return Err(TicketsRuleAddFailure::AlreadyThere);
     }
-    Ok(file)
+    Ok(files)
 }
 
 impl Performs<TicketsRuleAdd> for Reads {
     type Target = AddTo;
-    type Seen = FileSeen;
+    type Seen = FilesSeen;
 
     fn offer(&self, input: TicketsRuleAddInput, _: &Budget) -> OfferOf<TicketsRuleAdd, Self> {
         let asked = self.asked(input.repository_path.as_str());
         let asked = asked.map_err(|why| Halt::Refused(TicketsRuleAddFailure::of_unread(why)))?;
         let top = asked.store.top().to_path_buf();
-        let seen = file_to_add_to(&top).map_err(Halt::Refused)?.seen();
+        let seen = files_to_add_to(&top).map_err(Halt::Refused)?.seen();
         if seen != input.seen.as_str() {
             return Err(Halt::Refused(TicketsRuleAddFailure::FileChanged));
         }
         Ok(Offered {
             shown: (),
-            targets: vec![(AddTo { top }, FileSeen(seen))],
+            targets: vec![(AddTo { top }, FilesSeen(seen))],
         })
     }
 
-    fn look(&self, target: &AddTo) -> Result<FileSeen, TicketsRuleAddFailure> {
-        Ok(FileSeen(file_to_add_to(&target.top)?.seen()))
+    fn look(&self, target: &AddTo) -> Result<FilesSeen, TicketsRuleAddFailure> {
+        Ok(FilesSeen(files_to_add_to(&target.top)?.seen()))
     }
 
-    fn recorded(target: &AddTo, _: &FileSeen) -> Record {
+    fn recorded(target: &AddTo, _: &FilesSeen) -> Record {
         Record::default()
             .in_repository(&target.top)
             .place("folder", &target.top)
     }
 
-    fn perform(&self, cleared: Cleared<'_, AddTo, FileSeen>) -> Became<(), TicketsRuleAddFailure> {
-        let added = file_to_add_to(&cleared.target().top).and_then(|file| {
-            file.add_it().map_err(|why| match why {
+    fn perform(&self, cleared: Cleared<'_, AddTo, FilesSeen>) -> Became<(), TicketsRuleAddFailure> {
+        let added = files_to_add_to(&cleared.target().top).and_then(|files| {
+            files.add_it().map_err(|why| match why {
                 NotAdded::Changed => TicketsRuleAddFailure::FileChanged,
                 NotAdded::NotSaved => TicketsRuleAddFailure::NotSaved,
             })
