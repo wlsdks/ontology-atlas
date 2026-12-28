@@ -74,6 +74,7 @@ export function standinTalk() {
     },
     models: async () => next.models,
     commands: async () => next.commands,
+    account: async () => null,
     leftRunning: async () => next.leftRunning,
     step: async (_terminal, step) => next.step.get(step) ?? 'unread',
     end: async (terminal) => {

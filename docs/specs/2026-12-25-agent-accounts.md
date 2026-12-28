@@ -202,7 +202,7 @@ computer, is not clear to us. No person has read OpenAI's terms on several accou
 
 ## Out of scope
 
-Accounts for chats, while the risk above is open. Changing accounts at a usage limit, or suggesting it. Anthropic's usage
+Changing accounts at a usage limit, or suggesting it. Anthropic's usage
 address, costs and token history. Figures of a `claude` the person starts by hand. Moving a task to another account. Telling
 two Console sign-ins apart. A permission mode, start arguments and a trial message.
 
@@ -301,3 +301,7 @@ used: that deleting Atlas's copy leaves the terminal signed in, and that a real 
 - 2026-12-25: the tester let `claude auth status` hang once; every later start waited for that question, and the tool was not asked
   again before a restart. A press now goes past it after its minute. On coming back to the window an answer older than ten seconds is
   not taken any more: it showed the person of before for up to a minute.
+- 2026-12-28: chats open with the chosen account too. They were left out because they ran on another program; since then a chat is
+  the person's own Claude Code in a terminal of Atlas, as a task is. A new one takes the account of a new task of its project, keeps
+  it for good, and refuses where that account cannot be used. The question whether a chat may use a plan was one of the Agent SDK,
+  which no chat runs on now. Taking an account off the list still counts the tasks that run on it, and not the chats.

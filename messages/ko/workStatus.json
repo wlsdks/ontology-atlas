@@ -294,6 +294,7 @@
     "changeFile": "{file} 파일을 바꾸려고 해요"
   },
   "terminal": {
+    "atlas": "Atlas",
     "terminal": "터미널",
     "iterm": "iTerm",
     "ghostty": "Ghostty",
@@ -467,13 +468,14 @@
     "notChecked": "계정을 확인하지 못해서 시작하지 않았어요.",
     "otherAccount": "{listed, select, none {이 계정} other {{listed}}} 대신 {now, select, none {다른 계정} other {{now}}}에 로그인되어 있어서 시작하지 않았어요.",
     "keyUsed": "Claude Code가 이 로그인보다 {name, select, none {다른 키} apiKeyHelper {설정의 apiKeyHelper} other {{name}}}를 먼저 써서 시작하지 않았어요.",
-    "noProgram": "claude 프로그램을 찾지 못해서 시작하지 않았어요.",
+    "noProgram": "Claude Code를 찾지 못해서 시작하지 않았어요.",
     "tooOld": "Claude Code가 2.1.317보다 오래되어 계정을 확인할 수 없어서 시작하지 않았어요. 업데이트한 뒤 다시 시도해 주세요.",
     "scriptDecides": "claude가 다른 폴더를 여는 스크립트라서 시작하지 않았어요.",
     "removed": "이 대화가 Claude Code에 더는 없어요. 이어가면 새 대화를 시작해요.",
     "tryAgain": "다시 시도",
     "goneKept": "이 일의 폴더와 브랜치는 그대로 있어요.",
     "manage": "계정 관리",
+    "setUp": "에이전트 준비하기",
     "usageFiveHour": "5시간 {percent, number}%",
     "usageWeekly": "주간 {percent, number}%",
     "folderGone": "계정의 폴더가 없어서 시작하지 않았어요.",
@@ -554,6 +556,7 @@
     "local": "이 컴퓨터의 {base}",
     "folder": "폴더",
     "keeps": "새 폴더에서 일해요. 지금 폴더의 파일은 그대로 있어요.",
+    "agentMissing": "터미널에서 Claude Code를 찾지 못했어요.",
     "keepsIn": "{project}의 새 폴더에서 일해요. 지금 폴더의 파일은 그대로 있어요.",
     "workingCopy": "작업 폴더 {name}",
     "missing": "빠지는 것",
@@ -828,7 +831,8 @@
         "not-heard": "Atlas가 꺼져 끝을 듣지 못함"
       }
     },
-    "askReport": "끝나면 빼놓은 일과 확인 안 한 것을 보고해 달라고 덧붙이기",
+    "askReport": "빼놓은 일과 확인 안 한 것도 보고받기",
+    "askReportAdds": "메시지 끝에 덧붙이는 말",
     "keep": {
       "prefix": "<project>{name}</project>에 <prefix>{text}</prefix> 계속 쓰기",
       "notKept": "{project}에 저장하지 못했어요. 이번 일은 여기 적힌 대로 시작해요.",

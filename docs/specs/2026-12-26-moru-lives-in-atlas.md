@@ -195,5 +195,7 @@ Guesses: 60 seconds, 14 days, nine points. Assumed, to prove first in slice 1: a
 
 ## Revisions
 
+- 2026-12-28: the sentence of step 6 stands behind a question mark beside its tick, no longer in full under
+  Work's box. The owner called the full text under the box messy. It is still what the agent gets, word for word.
 - 2026-12-26: first draft, from the owner's messages of that day. The hidden panel became the figure, the walking figure one that stays where it is put, and acts on approval came in.
 - 2026-12-26: joined with a second plan and two researches. The need it answers became what came of a task (that this brings people back is not shown); a task carries numbered points; the daily line about the map, "since you last looked" and notices of other waiting agents fell; every screen moved from slice 5 to 4. Criterion 3 replaces the one about the words in Work's box, which the test of returned text covers; 4 gained the leftovers.

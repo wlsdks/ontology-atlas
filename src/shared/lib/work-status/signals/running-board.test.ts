@@ -45,7 +45,7 @@ const claude = (pid: number, terminal: WorktreeRow['agentProcesses'][number]['te
 /** An agent that stands elsewhere and ran a command here. */
 const visiting = (pid: number) => ({ ...claude(pid), standsHere: false });
 
-const left = (pid: number, patch: Partial<LeftAgent> = {}): LeftAgent => ({ pid, tool: 'claudeCode', startedAt: (NOW - 60 * MIN) / 1000, lastHereMs: NOW - 2 * S, program: 'ended', ...patch });
+const left = (pid: number, patch: Partial<LeftAgent> = {}): LeftAgent => ({ pid, tool: 'claudeCode', startedAt: (NOW - 60 * MIN) / 1000, lastHereMs: NOW - 2 * S, program: 'ended', terminal: null, ...patch });
 
 const line = (words: string, patch: Partial<StepLine> = {}): StepLine => ({ words: words.split(' '), full: words, description: null, scriptLines: null, kind: null, ...patch });
 
@@ -253,6 +253,14 @@ describe('groups', () => {
     expect(only({ worktrees: tree, seen, sessions: [session(1, 'a', [step('git push', NOW - 20 * S, NOW - 10 * S)], { state: 'replied' })] }).group).toBe('finished');
   });
 
+});
+
+it('knows an agent of Atlas\u2019s own terminals while only its session is listed, and once it left', () => {
+  const { board, memory } = boardOf({ worktrees: [worktree('a', { agentProcesses: [claude(1, 'atlas')] })], sessions: [session(1, 'a', [])] });
+  expect(boardAgents(board)).toMatchObject([{ terminal: 'atlas' }]);
+  expect(only({ worktrees: [worktree('a')], sessions: [session(1, 'a', [])] }, memory).terminal).toBe('atlas');
+  const uncommitted = new Map([['a', activity({ uncommitted: 1 })]]);
+  expect(only({ worktrees: [worktree('a', { leftAgents: [left(1, { terminal: 'atlas' })] })], activity: uncommitted }).terminal).toBe('atlas');
 });
 
 describe('an agent that left', () => {

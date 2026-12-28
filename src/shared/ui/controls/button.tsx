@@ -35,6 +35,11 @@ const buttonVariants = cva(
         outline:
           'border-[color:var(--color-overlay-3)] bg-[color:var(--color-overlay-1)] text-[color:var(--color-text-primary)] shadow-[inset_0_1px_0_var(--color-overlay-2)] hover:border-[color:var(--color-border-strong)] hover:bg-[color:var(--color-overlay-2)] active:bg-[color:var(--color-overlay-2)] active:shadow-[inset_0_1px_0_var(--color-overlay-2),var(--shadow-control-press)]',
         /*
+         * A press as a filled plane without an edge, where several stand on a raised surface: `outline`
+         * there looks like the field beside it.
+         */
+        fill: 'border-0 bg-[color:var(--color-overlay-3)] text-[color:var(--color-text-primary)] hover:bg-[color:var(--color-border-strong)]',
+        /*
          * For the confirm step of an irreversible action only, never for the button that asks.
          * Disabled wears `outline`'s plane and ink, because danger ink at `opacity-55` is
          * unreadable and a pending confirm has nothing left to warn about.

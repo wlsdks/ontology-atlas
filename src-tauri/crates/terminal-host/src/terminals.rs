@@ -349,6 +349,7 @@ impl Terminals {
         // The line that tells the figures is one of a shell that Windows has not.
         let line = opening.status_line.as_ref().filter(|_| cfg!(unix));
         let reporter = || reporter.ok_or(std::io::ErrorKind::NotFound);
+        let of_the_list = opening.account.as_ref().map(|one| one.folder.as_path());
         // Without it nothing is known of the plan and the conversation is on the terminal alone.
         Ok(match opening.program {
             Program::Shell => None,
@@ -371,7 +372,7 @@ impl Terminals {
                     };
                     |folder: &Path| self.hook_desk()?.open(folder, reporter()?, of, talk)
                 }),
-                opening.account.as_ref().map(|one| one.folder.as_path()),
+                of_the_list,
                 &account.home,
             )
             .ok(),
@@ -382,7 +383,7 @@ impl Terminals {
                     let talk = opening.talk.take().ok_or(std::io::ErrorKind::NotFound)?;
                     self.hook_desk()?.open(folder, reporter()?, of, talk)
                 };
-                let made = HandedOver::ruled(run, line, hear, &account.home);
+                let made = HandedOver::ruled(run, line, hear, of_the_list, &account.home);
                 Some(made.map_err(Refusal::NotStarted)?)
             }
         })
