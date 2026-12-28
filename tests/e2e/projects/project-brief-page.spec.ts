@@ -95,7 +95,7 @@ test.describe("the Overview reads as a map of the project", () => {
     expect(blocks.length).toBeGreaterThan(1);
     expect(blocks[0].total, "the first column is the largest domain").toBe(Math.max(...blocks.map((block) => block.total)));
     expect(new Set(blocks.map((block) => `${block.top}:${block.height}`)).size, "one row of equal columns").toBe(1);
-    expect(blocks.every((block) => Math.abs(block.width - blocks[0].width) < 1), "columns of one width").toBe(true);
+    expect(blocks.every((block) => Math.abs(block.width - blocks[0].width) <= 1), "columns of one width, but for the pixel a grid cannot share").toBe(true);
     expect(blocks.map((block) => block.tiles)).toEqual(blocks.map((block) => block.total));
     // Every tile carries a fact under its name.
     const facts = await page.getByTestId("project-detail-tile-fact").evaluateAll((nodes) => nodes.map((node) => node.textContent ?? ""));

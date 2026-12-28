@@ -141,12 +141,12 @@ test.describe("rail destinations", () => {
     }
   });
 
-  test("every rail destination's title starts at 84 and at one y at 1920, 1512 and 1040", async ({ page }) => {
-    // 24 full loads, each reopening the remembered folder over the faked bridge's latency.
-    test.setTimeout(180_000);
-    await installDesktopRailRuntime(page);
-    await mountDesktopVault(page, "ko");
-    for (const width of [1920, 1512, 1040]) {
+  // A page of its own for each width: a dev server's many loads in one page end in a failed module fetch.
+  for (const width of [1920, 1512, 1040]) {
+    test(`every rail destination's title starts at 84 and at one y at ${width}`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await installDesktopRailRuntime(page);
+      await mountDesktopVault(page, "ko");
       await page.setViewportSize({ width, height: 900 });
       const measured: { route: string; left: number; top: number }[] = [];
       for (const route of TITLE_ROUTES) {
@@ -160,12 +160,12 @@ test.describe("rail destinations", () => {
         });
         measured.push({ route, ...rect });
       }
-      expect(measured.length, `At ${width}px a route went unmeasured`).toBe(TITLE_ROUTES.length);
+      expect(measured.length, "a route went unmeasured").toBe(TITLE_ROUTES.length);
       const report = measured.map((m) => `${m.route} ${m.left},${m.top}`).join(" / ");
-      expect([...new Set(measured.map((m) => m.left))], `At ${width}px the title x differs: ${report}`).toEqual([84]);
-      expect(new Set(measured.map((m) => m.top)).size, `At ${width}px the title y differs: ${report}`).toBe(1);
-    }
-  });
+      expect([...new Set(measured.map((m) => m.left))], `the title x differs: ${report}`).toEqual([84]);
+      expect(new Set(measured.map((m) => m.top)).size, `the title y differs: ${report}`).toBe(1);
+    });
+  }
 
   for (const locale of ["en", "ko"]) {
     for (const size of TEXT_SIZES) {
