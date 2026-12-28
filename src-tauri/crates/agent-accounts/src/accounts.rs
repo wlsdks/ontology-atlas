@@ -49,6 +49,10 @@ pub struct FoundFolder {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says one thing of the account on its own, and the page reads them by these names"
+)]
 pub struct AccountRow {
     pub id: AccountId,
     /// None for the terminal's own account until the person names it.
