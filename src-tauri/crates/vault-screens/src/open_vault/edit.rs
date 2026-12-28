@@ -25,7 +25,7 @@ use vault_edit::{
     editor_check_patch, editor_describe, editor_edit_frontmatter, editor_given_uid,
     editor_identify, editor_identity_error, editor_kind_change, editor_moved_self, editor_new_node,
     editor_new_slug, editor_plan_redirect, editor_replace_body, editor_slug, in_shape_of,
-    mark_evidence_checked, preview_patch, with_person_answer,
+    mark_evidence_checked, preview_patch,
 };
 
 use self::protocol::{
@@ -753,18 +753,6 @@ pub fn vault_edit_moved_text(
 #[tauri::command(async)]
 pub fn vault_edit_description(text: String, description: String) -> String {
     editor_describe(&text, &description)
-}
-
-/// A text a screen holds with a person's own answer of `date` in it, beneath `question` or, without
-/// one, under its first paragraph; null when the text does not ask `question`.
-#[tauri::command(async)]
-pub fn vault_edit_answer(
-    text: String,
-    question: Option<String>,
-    answer: String,
-    date: String,
-) -> Option<String> {
-    with_person_answer(&text, question.as_deref(), &answer, &date)
 }
 
 /// A text a screen holds with the one line that says its evidence was checked at `commit`; null when

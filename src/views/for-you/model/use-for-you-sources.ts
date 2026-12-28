@@ -9,7 +9,8 @@ import { useBoundCodeFolder } from '@/features/harness-report';
 import { statementKey, useDraftedQuestions } from '@/features/question-answer';
 import { useMapEvidenceStates, useOntologyInsight, useToReviewCounts, type ToReviewCounts } from '@/features/vault-ontology';
 import { useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/preferences/work-status-preferences';
-import { readSettledAnswers, type SettledAnswer } from '@/shared/lib/vault-folder/native-vault/tauri-document-answers';
+import type { SettledAnswer } from '@/shared/contract/vault';
+import { call } from '@/shared/lib/atlas-client/call';
 import { readForYouRows, type ForYouVaultRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { readWorkStatus, type AgentSessionRow, type WorkStatusSnapshot } from '@/shared/lib/work-status/tauri-work-status';
@@ -365,7 +366,7 @@ function useSettledAnswers(rootPath: string | null, folderStamp: unknown): reado
       if (current) setRead({ of, answers });
     };
     // Without them the page still says, truly, that nothing waits.
-    readSettledAnswers(rootPath, locale).then(hold, () => hold(NONE_SETTLED));
+    void call('vault_settled_answers', { vaultPath: rootPath, locale }).then((reply) => hold(reply.kind === 'ok' ? reply.value : NONE_SETTLED));
     return () => {
       current = false;
     };

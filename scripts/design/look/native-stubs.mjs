@@ -100,7 +100,7 @@ function answerForYouRows({ rows: byLocale, settled }) {
     const rows = byLocale[args.locale] ?? byLocale.en;
     if (command === "for_you_rows") return Promise.resolve(rows);
     if (command === "for_you_row_count") return Promise.resolve(byLocale.en.kept.length + byLocale.en.questions.length);
-    if (command === "settled_answers") return Promise.resolve(settled[args.locale] ?? settled.en);
+    if (command === "vault_settled_answers") return Promise.resolve(settled[args.locale] ?? settled.en);
     return inner(command, args);
   };
 }

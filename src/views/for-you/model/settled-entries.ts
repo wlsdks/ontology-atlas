@@ -1,5 +1,5 @@
 import type { HarnessImproveKind, HarnessImproveVerdict } from '@/shared/lib/harness-improve/tauri-harness-improve';
-import type { SettledAnswer } from '@/shared/lib/vault-folder/native-vault/tauri-document-answers';
+import type { SettledAnswer } from '@/shared/contract/vault';
 
 import type { ForYouLedger } from './use-for-you-sources';
 

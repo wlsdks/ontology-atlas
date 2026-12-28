@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import { OPENED_FROM_NEEDS_YOU } from '@/entities/docs-vault';
-import type { SettledAnswer } from '@/shared/lib/vault-folder/native-vault/tauri-document-answers';
+import type { SettledAnswer } from '@/shared/contract/vault';
 import { AskedDocument, useAskedDocument, type DocumentAnswerMarks } from '@/widgets/docs-vault';
 
 import { settledDay } from '../../model/settled-day';

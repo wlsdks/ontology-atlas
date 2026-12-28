@@ -665,7 +665,7 @@ pub(super) fn description(asked: &DescriptionAsked) -> Result<String, String> {
     Ok(editor_describe(&asked.text, &asked.description))
 }
 
-/// What a `vault_edit_answer` line carries.
+/// What a `vault_answered_text` line carries.
 #[derive(Debug, Deserialize)]
 pub(super) struct AnswerAsked {
     text: String,

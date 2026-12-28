@@ -22,21 +22,6 @@ pub async fn document_answers(
     .await?)
 }
 
-/// The newest dated answers of the granted folder at `root_path`, each document named in `locale`;
-/// refused as `document_answers` is.
-#[tauri::command]
-pub async fn settled_answers(
-    root_path: String,
-    locale: String,
-) -> Result<Vec<vault_document::SettledAnswer>, String> {
-    let root = GrantedVault::named(&root_path)?;
-    let vault = root.open().map_err(|error| error.to_string())?;
-    Ok(run_on(Pool::Read, move || {
-        Ok(vault_document::settled_answers(&vault, &locale))
-    })
-    .await?)
-}
-
 #[cfg(test)]
 mod tests {
     use super::document_answers;

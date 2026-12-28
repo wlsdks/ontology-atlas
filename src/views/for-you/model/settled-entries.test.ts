@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import type { SettledAnswer } from '@/shared/lib/vault-folder/native-vault/tauri-document-answers';
+import type { SettledAnswer } from '@/shared/contract/vault';
 import { settledEntries } from './settled-entries';
 
 const answer = (line: number, date: string): SettledAnswer => ({ slug: 'capabilities/refund', line, text: 'Yes.', stamp: `(a person's answer, ${date})`, date, name: 'Refund', domain: null });

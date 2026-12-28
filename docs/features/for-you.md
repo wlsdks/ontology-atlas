@@ -197,7 +197,7 @@ Needs input), and the waiting count stays on its tile.
   (`src-tauri/crates/vault-document/src/for_you.rs`), read again when the
   folder changes on disk. What a row's document says comes with the rows, once per document
   (`row_document.rs`); the count reads none of it.
-- Settled answers: `settled_answers` (`src-tauri/crates/vault-document/src/settled_answers.rs`), asked
+- Settled answers: `vault_settled_answers` (`src-tauri/crates/vault-document/src/settled_answers.rs`), asked
   only while nothing waits.
 - Claude Code sessions: `useAgentSessions`
   (`src/shared/lib/work-status/use-agent-sessions.ts`), asked only while the

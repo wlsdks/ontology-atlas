@@ -630,7 +630,7 @@ test.describe('a question answered where it is read', () => {
     await expect(runCard(page).getByTestId('work-run-title')).toHaveText('1 file written');
     await expect(runCard(page).getByTestId('work-run-detail')).toContainText('organization-folder');
     await runCard(page).getByTestId('work-run-open-conversation').click();
-    await expect(page.getByTestId('agent-talk-panel')).toContainText('saved in this conversation');
+    await expect(page.getByTestId('agent-talk-panel')).toContainText(`Edit a concept · ${LONG.slug}`);
   });
 
   test('See the conversation opens it while it is written, once it is, and after an undo', async ({ page }) => {

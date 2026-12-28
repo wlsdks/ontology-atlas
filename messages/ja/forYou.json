@@ -124,7 +124,7 @@
     "copied": "コピーしました",
     "copyFailed": "コピーできませんでした",
     "lineGoes": "答えを記録するとこの行は消えます",
-    "mark": "答えの後ろに英語の日付が付きます: {stamp}"
+    "mark": "答えの後ろに英語の日付が付きます：{stamp}"
   },
   "turn": {
     "connecting": "{agent}に接続しています",
@@ -143,7 +143,6 @@
     "unchanged": "{agent}は終えられませんでした。ドキュメントは変わっていません。",
     "partly": "作業はまだ終わっていません。ドキュメントの一部が変わりました。",
     "unread": "{agent}は終えましたが、ドキュメントを読めませんでした。ドキュメントを確認してください。",
-    "noUndo": "今回は元に戻せません。",
     "undoDoes": "元に戻すと質問がまた開きます。",
     "undoAlso": "元に戻すと、このドキュメントのほかに{count, plural, =1 {{first}} =2 {{first}、{second}} other {{first}、{second}ほか{more, number}件}}も戻ります。",
     "undoPartly": "一部だけ元に戻しました。",
@@ -215,8 +214,7 @@
   },
   "document": {
     "includes": "扱うこと",
-    "excludes": "扱わないこと",
-    "unverified": "このドキュメントの未検証の行"
+    "excludes": "扱わないこと"
   },
   "fact": {
     "task": "任せた作業",

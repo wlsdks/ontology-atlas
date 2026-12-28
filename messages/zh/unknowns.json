@@ -34,7 +34,6 @@
   "doneMeans": "英文条目意为“没有未解决的问题，已于 {date} {subject, select, run {运行} other {回答}}”。",
   "answerPlaceholder": "写下回答",
   "resultPlaceholder": "写下运行结果",
-  "answerEmpty": "（回答）",
   "answerLabel": "你的回答",
   "resultLabel": "运行结果",
   "answerAction": "把回答记录到文档",

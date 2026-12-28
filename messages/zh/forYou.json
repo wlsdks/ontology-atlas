@@ -143,7 +143,6 @@
     "unchanged": "{agent} 没有完成。文档没有变化。",
     "partly": "还没有全部完成。文档有一部分已改动。",
     "unread": "{agent} 已完成，但无法读取文档。请检查文档。",
-    "noUndo": "这一次无法撤销。",
     "undoDoes": "撤销后，问题会重新打开。",
     "undoAlso": "撤销时，除本文档外还会恢复 {count, plural, =1 {{first}} =2 {{first} 和 {second}} other {{first}、{second} 等另外 {more, number} 个文件}}。",
     "undoPartly": "只撤销了一部分。",
@@ -215,8 +214,7 @@
   },
   "document": {
     "includes": "涵盖",
-    "excludes": "不涵盖",
-    "unverified": "此文档中未验证的行"
+    "excludes": "不涵盖"
   },
   "fact": {
     "task": "交代的工作",
@@ -316,6 +314,6 @@
   "calmWorking": "{running, number} 个 Claude Code 正在工作",
   "seeWork": "查看工作",
   "settled": {
-    "on": "{date}已回答"
+    "on": "{date} 已回答"
   }
 }

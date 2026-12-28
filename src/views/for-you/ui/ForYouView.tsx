@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import type { ChatWaitResponse } from '@/shared/lib/agent-chat/chat-waits';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { harnessImproveWriteError, type HarnessImproveKind, type HarnessImproveProposal, type HarnessImproveWriteError } from '@/shared/lib/harness-improve/tauri-harness-improve';
-import type { SettledAnswer } from '@/shared/lib/vault-folder/native-vault/tauri-document-answers';
+import type { SettledAnswer } from '@/shared/contract/vault';
 import { cn } from '@/shared/lib/cn';
 import { blockingSurfaceOpen } from '@/shared/lib/keyboard/use-destination-shortcuts';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';

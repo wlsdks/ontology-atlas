@@ -108,7 +108,6 @@ const NEVER_WAIT_ON_A_WORKER: { file: string; fn: string; because: string }[] = 
   { file: '../crates/vault-screens/src/open_vault/edit.rs', fn: 'vault_edit_text', because: 'edits the frontmatter of a text the page sent' },
   { file: '../crates/vault-screens/src/open_vault/edit.rs', fn: 'vault_edit_moved_text', because: 'rewrites a text the page sent for its new name' },
   { file: '../crates/vault-screens/src/open_vault/edit.rs', fn: 'vault_edit_description', because: 'edits the description of a text the page sent' },
-  { file: '../crates/vault-screens/src/open_vault/edit.rs', fn: 'vault_edit_answer', because: 'adds an answer to a text the page sent' },
   { file: '../crates/vault-screens/src/open_vault/edit.rs', fn: 'vault_edit_evidence_mark', because: 'marks the evidence of a text the page sent' },
   { file: '../crates/vault-screens/src/open_vault/edit.rs', fn: 'vault_edit_patch_preview', because: 'previews a patch over a text the page sent' },
   { file: '../crates/vault-screens/src/open_vault/edit.rs', fn: 'vault_edit_slug', because: 'derives a slug from a title' },
