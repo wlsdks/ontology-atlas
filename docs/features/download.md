@@ -25,55 +25,49 @@ reduced motion, shows the new page at once.
 - **`/overview`** is the landing that `/download` used to be, rebuilt on
   2026-12-27 around four example tasks (below). A browser at `/{locale}/` is sent here; it is the
   canonical home and the sitemap's only page at priority 1.
-- **`/download`** is one release's files and the means to check them. Every
-  name, size, hash and date comes from the generated release facts
-  (`lib/release/release-files.ts` reads `macos-release.generated.ts`); nothing
-  is typed by hand. It holds, top to bottom: the H1; the release line (the tag,
-  linked to the GitHub release, and the publish day in UTC), with *What changed
-  in {tag}: {title}* linking to that release's changelog entry, the title read
-  from `docs/records/releases/<tag>.md` at build time; the lead and *What Atlas
-  does*; on a phone or tablet the handheld note; three equal cards in a fixed
-  order (macOS, Windows, Linux); the other-computers sentence; and *Check your
-  download*. It carries the `SoftwareApplication` JSON-LD.
-- **The visitor's card** wears a plain 1px `--color-border-strong` outline and
-  the *This computer* label, with no ring, glow or motion. Its Mac or Windows
-  button is the page's one filled control; the Windows card states the unsigned
-  beta's SmartScreen steps above its button. Linux files show as three equal
-  outline buttons (deb, rpm, AppImage), each with its distribution on a second
-  line, because a user agent cannot name the distribution. A platform the
-  release has no file for shows *{tag} has no {platform} file* with the MCP
-  server from source, and no status chip. Arm Linux and phones
-  get no card marked; every card stays on screen in the same order whatever the
-  guess, and the static page marks the Mac card.
-- **What each row states**: what works there first (every feature on the Mac;
-  on Windows tasks, chats, the map, Review and Git; on Linux all but the menu bar
-  and Work's Timeline and Resources), then the requirement line, then only what
-  would surprise a reader before the press: the Mac app's login item, the Windows
-  beta's SmartScreen steps and how far its tasks and chats have been tried. *Install and update* folds the rest: how the file opens, then how a newer
-  version arrives. Every Windows sentence is in `download.files.windows`, so a
-  change of what works there is one edit per language. A platform the release
-  has no file for states none of it. From `md` to `xl` the files sit under these
-  facts; from `xl` they take a third column.
-- **Check your download**: a table of every file with its size, full SHA-256,
-  build record and a Copy for the hash (stacked blocks below `md`, the hash in
-  two 32-character lines); a macOS/Windows/Linux control set to the visitor's
-  system; under it the checksum command for each of that system's files, and the
-  `gh attestation verify` command only for files with a build record. The
+- **`/download`** (remade 2026-12-28) is where many people first meet Atlas, so
+  it says what the app is and hands over the file on one screen. Top to bottom:
+  the headline and two lines of what it is and needs; the release line (the tag,
+  linked to the GitHub release, its day in UTC and *What changed*, which links
+  to that release's changelog entry); every file as a button; one real window of
+  the app, whose lightest part is the agent's report of what it left out; three
+  steps after the download; what differs per system; the file check, folded.
+  Every name, size, hash and date comes from the generated release facts
+  (`lib/release/release-files.ts` reads `macos-release.generated.ts`). Nothing
+  moves. It carries the `SoftwareApplication` JSON-LD. Decision:
+  `docs/records/decisions/2026-12-28-download-opens-on-the-files-and-one-window-*.md`.
+- **Every file is a button, in one order** (`FileButtons.tsx`): Mac, Windows,
+  Linux, whatever the guess. Only the fill and the filled label follow the
+  visitor's computer; the static page fills the Mac's. A user agent names no
+  distribution, so on Linux the `.deb`, `.rpm` and AppImage are filled together.
+  A phone, tablet or Arm Linux gets one sentence above the buttons and none
+  filled. A system this release has no file for keeps its place with *No
+  {platform} file in this version* and a link to the GitHub releases.
+- **What stands under a button** is only what a person must know before the press:
+  the system it needs, that Apple notarized the Mac app, that the Windows beta is
+  unsigned with its two SmartScreen presses, and that its tasks and chats are not
+  yet tried with the real Claude Code. What comes after the install (updates, the
+  Mac app's login item, libfuse2) is in *What differs on each computer*.
+- **The pictures** are the built app, from
+  `node scripts/download/capture-gateway-screens.mjs --only=download`: the
+  finished task at the smallest window with the app's own Large text, the first
+  screen's ways to start, and a task typed in. Japanese and Chinese show the
+  English ones, and say so.
+- **Check your download**: a macOS/Windows/Linux control set to the visitor's
+  system; under it, for each of that system's files, the checksum command, the
+  full SHA-256 and the `gh attestation verify` command, each with a Copy. The
+  last one shows only for files with a build record. The
   release facts generator asks GitHub for each file's record by digest; only
   when GitHub answered "none" for every file does the page say the release
   predates build records, and a record it could not read is shown as unknown,
-  never as none.
-  Copy becomes Copied; a refused clipboard says to copy the command by hand.
-  Commands wrap below `sm` instead of scrolling.
-- **A button per file, always in view**: on 2026-12-14 this page led with the
-  visitor's one file and listed the rest as quiet links for a few hours; the
-  owner put the rows back, because a download page's buttons must be seen to be
-  pressed (`docs/records/decisions/2026-12-14-download-buttons-back-aba7b2b1-3622-4dac-866b-ae10565af47e.md`).
-- **Code signing**: the Windows row, under *Install and update*, names SignPath
-  Foundation and links the code signing policy, which the foundation requires of a project's download
-  page. The policy is the guide chapter `docs/guide/code-signing.md`
-  (`/guide/code-signing`). Until a release ships a signed installer, the row,
-  the chapter and `trust.md` say the file is unsigned; they change together.
+  never as none. With scripts off the fold still opens and every system's panel
+  is stacked. A refused clipboard says to copy the command by hand.
+- **Code signing**: the Windows line of *What differs on each computer* names
+  SignPath Foundation and links the code signing policy, which the foundation
+  requires of a project's download page. The policy is the guide chapter
+  `docs/guide/code-signing.md` (`/guide/code-signing`). Until a release ships a
+  signed installer, the page, the chapter and `trust.md` say the file is
+  unsigned; they change together.
 - **Old links**: the head boot script forwards a removed section's anchor,
   on `/download` or `/overview`, to the section that holds it now before the
   page paints: `#faq` to `#leaves`; `#screens` and `#demo` to `#ship`; `#open`,
@@ -82,7 +76,7 @@ reduced motion, shows the new page at once.
 - **Linux files**: the release facts generator reads the `.deb`, `.rpm` and
   AppImage from the GitHub Release, all three or none, and refuses a release
   that carries only some of them or whose `.sha256` disagrees with GitHub's
-  digest. A release without Linux files keeps the Linux row's missing note;
+  digest. A release without Linux files keeps the Linux place with its missing note;
   the page is also tested against a fixture release that has them
   (`release-files.fixture.ts`).
 

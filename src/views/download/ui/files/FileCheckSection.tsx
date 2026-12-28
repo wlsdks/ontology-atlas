@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import {
   buildRecordCommand,
   checksumCommand,
@@ -15,7 +17,7 @@ import {
 } from '../../lib/release/release-files';
 import { formatAssetSize } from '../../lib/release/release-state';
 import { CopyAction } from './CopyAction';
-import { NotInRelease } from './NotInRelease';
+import { NOTE_CLASS } from './text-class';
 
 const CHECK_TITLE_ID = 'download-check-title';
 const SHELLS: readonly ChecksumShell[] = ['mac', 'windows', 'linux'];
@@ -35,7 +37,7 @@ function hashGroups(hash: string): string[] {
 }
 
 /**
- * "Check your download": one panel per system, each file with the command that prints its SHA-256 and
+ * "Check your download", folded because no install needs it: one panel per system, each file with the command that prints its SHA-256 and
  * the hash to compare. A build-record command is shown only for a file GitHub recorded, since it fails
  * for any other. When GitHub answered "none" for every file, the build-record fact is left out and one
  * sentence says why. With scripts off every panel stands stacked; with them, the control shows one.
@@ -49,19 +51,19 @@ export function FileCheckSection({ release, visitorShell }: { release: ReleaseFi
   const noneRecorded = release.files.every((file) => file.record === 'none');
 
   return (
-    <section aria-labelledby={CHECK_TITLE_ID} data-testid="download-check" className="mt-16 min-w-0">
-      <h2
-        id={CHECK_TITLE_ID}
-        className="text-display leading-display font-[var(--font-weight-strong)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)] [text-wrap:balance]"
-      >
-        {t('title')}
-      </h2>
-      <p className="mt-3 max-w-[var(--measure-prose)] break-keep text-title leading-title text-[color:var(--color-text-secondary)] [text-wrap:pretty]">{t('lead')}</p>
-
+    <details data-testid="download-check" className="group mt-2 min-w-0 rounded-card bg-[color:var(--color-elevated)]">
+      <summary className="flex min-h-11 list-none flex-wrap items-center gap-x-2 gap-y-1 rounded-card px-4 py-3 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] [&::-webkit-details-marker]:hidden">
+        <ChevronRight size={ICON_SIZE.lg} aria-hidden className="shrink-0 text-[color:var(--color-text-tertiary)] group-open:rotate-90" />
+        <h2 id={CHECK_TITLE_ID} className="text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
+          {t('title')}
+        </h2>
+        <span className={cn(NOTE_CLASS, 'ml-2')}>{t('summary')}</span>
+      </summary>
+      <div className="px-4 pb-5">
       {hydrated ? (
         <SegmentedControl
           labelledBy={CHECK_TITLE_ID}
-          className="mt-7"
+          className="mt-2"
           value={shell}
           onChange={setChosenShell}
           options={SHELLS.map((value) => ({ value, label: PLATFORM_NAME[value], testId: `download-shell-${value}` }))}
@@ -83,7 +85,8 @@ export function FileCheckSection({ release, visitorShell }: { release: ReleaseFi
           {t('recordMissing', { tag: release.tag })}
         </p>
       ) : null}
-    </section>
+      </div>
+    </details>
   );
 }
 
@@ -101,6 +104,7 @@ function ShellPanel({
   titled: boolean;
   showRecord: boolean;
 }) {
+  const t = useTranslations('download.files');
   const files = filesFor(release, shell);
   const titleId = `download-check-panel-${shell}-name`;
   return (
@@ -112,12 +116,9 @@ function ShellPanel({
         {PLATFORM_NAME[shell]}
       </h3>
       {files.length === 0 ? (
-        <NotInRelease
-          tag={release.tag}
-          platform={PLATFORM_NAME[shell]}
-          testId={`download-check-panel-${shell}-missing`}
-          className="max-w-[var(--measure-prose)] text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [text-wrap:pretty]"
-        />
+        <p data-testid={`download-check-panel-${shell}-missing`} className={NOTE_CLASS}>
+          {t('missing', { platform: PLATFORM_NAME[shell] })}
+        </p>
       ) : (
         <div className="flex flex-col gap-4">
           {files.map((file) => (

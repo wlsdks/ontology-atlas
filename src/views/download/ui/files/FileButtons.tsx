@@ -1,0 +1,141 @@
+import type { ReactNode } from 'react';
+import { Download } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+import { cn } from '@/shared/lib/cn';
+import { buttonVariants } from '@/shared/ui';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { RELEASE_MIN_MACOS, RELEASE_MIN_WINDOWS } from '../../lib/release/release-facts';
+import { filesFor, PLATFORM_NAME, type ReleaseFile, type ReleaseFiles, type SitePlatform } from '../../lib/release/release-files';
+import { formatAssetSize } from '../../lib/release/release-state';
+import { NOTE_CLASS } from './text-class';
+import { SENTENCE_LINKS } from './way-in-links';
+
+/** Product names, the same in every language. The AppImage is for the distributions with no package here. */
+const LINUX_FILES = {
+  deb: { name: '.deb', distros: 'Ubuntu, Debian' },
+  rpm: { name: '.rpm', distros: 'Fedora' },
+  appimage: { name: 'AppImage', distros: null },
+} as const;
+const MAC_NAME = 'Apple Silicon Mac';
+
+/** The header above shares these columns, so the release line stands over the Linux files. */
+export const FILE_COLUMNS = 'xl:grid-cols-[minmax(0,424fr)_minmax(0,356fr)_minmax(0,564fr)]';
+
+/**
+ * Every file of the release as a button, in one order whatever the visitor's computer; only the fill
+ * and the filled label follow it. What a person must know before the press stands under its button.
+ */
+export function FileButtons({ release, thisComputer }: { release: ReleaseFiles; thisComputer: SitePlatform | null }) {
+  const t = useTranslations('download.files');
+  const linuxFiles = filesFor(release, 'linux');
+  const single = (platform: 'mac' | 'windows', name: string) => {
+    const file = filesFor(release, platform)[0];
+    if (!file) return null;
+    const own = thisComputer === platform;
+    return <FileButton file={file} filled={own}>{own ? t(`${platform}.get`) : name}</FileButton>;
+  };
+
+  return (
+    <ul data-testid="download-files" className={cn('grid min-w-0 gap-4 md:grid-cols-2', FILE_COLUMNS)}>
+      <FileCell platform="mac" thisComputer={thisComputer} note={t('mac.note', { min: RELEASE_MIN_MACOS })}>
+        {single('mac', MAC_NAME)}
+      </FileCell>
+      <FileCell platform="windows" thisComputer={thisComputer} note={t('windows.note', { min: RELEASE_MIN_WINDOWS })}>
+        {single('windows', t('windows.name'))}
+      </FileCell>
+      <FileCell
+        platform="linux"
+        thisComputer={thisComputer}
+        note={thisComputer === 'linux' ? `${t('linux.pick')} ${t('linux.note')}` : t('linux.note')}
+        className="md:col-span-2 xl:col-span-1"
+      >
+        {linuxFiles.length > 0 ? <LinuxFiles files={linuxFiles} filled={thisComputer === 'linux'} /> : null}
+      </FileCell>
+    </ul>
+  );
+}
+
+/** One system's files with their note, or the fact that this release has none for it. */
+function FileCell({
+  platform,
+  thisComputer,
+  note,
+  className,
+  children,
+}: {
+  platform: SitePlatform;
+  thisComputer: SitePlatform | null;
+  note: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const t = useTranslations('download.files');
+  const own = thisComputer === platform;
+  return (
+    <li id={platform} data-testid={`download-cell-${platform}`} data-this-computer={own || undefined} className={cn('min-w-0 scroll-mt-28', className)}>
+      {children ?? (
+        <p
+          data-testid={`download-missing-${platform}`}
+          className={cn(
+            'flex min-h-11 items-center rounded-chip bg-[color:var(--color-overlay-1)] px-4 text-body-lg leading-body-lg',
+            own ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-tertiary)]',
+          )}
+        >
+          {t('missing', { platform: PLATFORM_NAME[platform] })}
+        </p>
+      )}
+      <p className={cn(NOTE_CLASS, 'mt-2')}>{children ? note : t.rich('missingEarlier', SENTENCE_LINKS)}</p>
+    </li>
+  );
+}
+
+function FileButton({ file, filled, children }: { file: ReleaseFile; filled: boolean; children: ReactNode }) {
+  return (
+    <a
+      href={file.downloadUrl}
+      data-testid={`download-file-${file.format}`}
+      className={cn(buttonVariants({ variant: filled ? 'primary' : 'outline', size: 'lg' }), 'w-full justify-start px-4', !filled && 'border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)]')}
+    >
+      <Download size={ICON_SIZE.lg} aria-hidden className="shrink-0" />
+      <span className="min-w-0">{children}</span>
+      <span className={cn('ml-auto shrink-0 text-body leading-body font-normal tabular-nums', !filled && 'text-[color:var(--color-text-tertiary)]')}>
+        {formatAssetSize(file.sizeBytes)}
+      </span>
+    </a>
+  );
+}
+
+/** Three files joined in one box: a user agent names no distribution, so on Linux all three are filled. */
+function LinuxFiles({ files, filled }: { files: readonly ReleaseFile[]; filled: boolean }) {
+  const t = useTranslations('download.files');
+  return (
+    <div className="flex min-w-0 items-center gap-4">
+      <p className="shrink-0 text-body-lg leading-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
+        {PLATFORM_NAME.linux}
+        <span className="block text-label leading-label font-normal text-[color:var(--color-text-tertiary)]">x64</span>
+      </p>
+      <ul className="flex min-w-0 flex-1">
+        {files.map((file) => {
+          const { name, distros } = LINUX_FILES[file.format as keyof typeof LINUX_FILES];
+          return (
+            <li key={file.fileName} className="group/file min-w-0 flex-1 not-first:-ml-px">
+              <a
+                href={file.downloadUrl}
+                data-testid={`download-file-${file.format}`}
+                className={cn(
+                  buttonVariants({ variant: filled ? 'primary' : 'outline', size: 'lg' }),
+                  'relative w-full flex-col items-start gap-0 rounded-none px-3 leading-body hover:z-1 focus-visible:z-1',
+                  'group-first/file:rounded-l-chip group-last/file:rounded-r-chip',
+                  filled ? 'border-l-[color:var(--color-keycap-edge-on-accent)] group-first/file:border-l-transparent' : 'border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)]',
+                )}
+              >
+                {name}
+                <span className={cn('text-label leading-label font-normal', !filled && 'text-[color:var(--color-text-tertiary)]')}>{distros ?? t('linux.otherDistros')}</span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

@@ -16,6 +16,8 @@ vi.mock('@/shared/lib/navigation/use-committed-address', async (importOriginal) 
 const USER_AGENTS = {
   mac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
   linux: 'Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0',
+  linuxArm: 'Mozilla/5.0 (X11; Linux aarch64; rv:127.0) Gecko/20100101 Firefox/127.0',
+  phone: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36',
 } as const;
 
 function renderAs(agent: keyof typeof USER_AGENTS, release = RELEASE_FILES) {
@@ -30,6 +32,27 @@ function renderAs(agent: keyof typeof USER_AGENTS, release = RELEASE_FILES) {
 afterEach(() => vi.restoreAllMocks());
 
 describe('DownloadFilesPage', () => {
+  it.each([
+    ['mac', ['dmg'], /drag the app across/],
+    ['linux', ['deb', 'rpm', 'appimage'], /Install the \.deb or \.rpm/],
+    ['linuxArm', [], /drag the app across/],
+    ['phone', [], /drag the app across/],
+  ] as const)('on %s, fills the files that run there and tells the first step that fits', (agent, filled, step) => {
+    renderAs(agent, releaseFilesOf(LINUX_RELEASE_SOURCES));
+    const own = document.querySelectorAll('[data-this-computer] a[data-testid^="download-file-"]');
+    expect([...own].map((button) => button.getAttribute('data-testid'))).toEqual(filled.map((format) => `download-file-${format}`));
+    expect(screen.queryByTestId('download-no-file') === null).toBe(filled.length > 0);
+    expect(within(screen.getByTestId('download-next')).getByText(step)).toBeInTheDocument();
+  });
+
+  it('says a system has no file in this release, without a dead button, and tells the Mac step instead', () => {
+    const { macos, windows } = LINUX_RELEASE_SOURCES;
+    renderAs('linux', releaseFilesOf({ macos, windows }));
+    expect(screen.getByTestId('download-missing-linux')).toHaveTextContent('No Linux file in this version');
+    expect(screen.queryByTestId('download-file-deb')).toBeNull();
+    expect(within(screen.getByTestId('download-next')).getByText(/drag the app across/)).toBeInTheDocument();
+  });
+
   it('shows every full hash of the release facts in groups of eight, named whole for assistive technology', () => {
     renderAs('mac', releaseFilesOf(LINUX_RELEASE_SOURCES));
     const hashes = screen.getAllByTestId('download-check-hash');

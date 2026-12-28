@@ -66,52 +66,72 @@
   "heroLinuxCta": "Linux x64",
   "files": {
     "title": "Download Ontology Atlas",
-    "release": "{tag} · released {date}",
+    "headline": "Hand your agent a task. Then read what it left out.",
+    "lead": "Ontology Atlas is a desktop app for work you hand to AI agents.",
+    "terms": "Free and open source (MIT), no account. Tasks need Claude Code, installed and signed in.",
+    "release": "{tag}, {date}",
     "changesLink": "What changed",
-    "lead": "A desktop app for work you hand to AI agents. Free and open source (MIT), no account. Install it, open it and choose a folder. Tasks need Claude Code, installed and signed in.",
-    "thisComputer": "This computer",
-    "statusRelease": "Stable",
-    "statusBeta": "Beta",
-    "install": "Install and update",
     "mac": {
-      "works": "Every feature runs here.",
-      "requires": "Apple Silicon (M1 or later) · {min} or later",
-      "loginItem": "Atlas adds itself to your login items the first time an agent or a terminal works in it. Turn that off in Settings › General.",
-      "signed": "Signed with an Apple Developer ID and checked by Apple for malware. Open the .dmg and drag Ontology Atlas into Applications.",
-      "update": "When a newer version is out, the app offers it and installs it for you."
+      "get": "Download for Apple Silicon Mac",
+      "note": "M1 or later, {min} or later. Notarized by Apple."
     },
     "windows": {
-      "works": "Tasks, chats, the map, Review and Git run here.",
-      "requires": "x64 · {min} or later",
-      "terminal": "Tasks and chats are new on Windows. Automated tests have run them with a stand-in for Claude Code; a whole chat with Codex has not been tried there yet. If one fails, please report it on GitHub.",
-      "unsigned": "Unsigned beta: SmartScreen may stop the installer. Choose More info, then Run anyway.",
-      "managed": "A PC your organization manages may not allow that. The beta does not update itself; download the next version from this page.",
-      "signing": "SignPath Foundation has set up free code signing for this project, and a signing run with a test certificate has passed. The release certificate is not issued yet, so this installer is still unsigned. See the <policy>code signing policy</policy>."
+      "get": "Download Windows x64 beta",
+      "name": "Windows x64 beta",
+      "note": "{min} or later. An unsigned beta: if SmartScreen stops it, choose More info, then Run anyway. Tasks and chats are not yet tried with the real Claude Code."
     },
     "linux": {
-      "works": "Tasks, chats, the map, Review and Git run here. The menu bar, and Timeline and Resources in Work, are on the Mac only.",
-      "requires": "x64 · glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora)",
-      "appImage": "The AppImage runs without installing. It needs libfuse2 (libfuse2t64 on Ubuntu 24.04), adds no menu entry, and carries its own WebKitGTK, which is updated only with an Atlas release.",
-      "update": "When a newer version is out, the app offers it. The AppImage replaces its own file; for a .deb or .rpm the app downloads the package and shows the one command that installs it."
+      "note": "glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora).",
+      "pick": "Pick the file for your distribution.",
+      "otherDistros": "Other distros"
     },
-    "filesCtaDmg": "Download .dmg",
-    "filesCtaExe": "Download .exe",
-    "linuxDebCta": "Download .deb",
-    "linuxDebHint": "for Ubuntu, Debian",
-    "linuxRpmCta": "Download .rpm",
-    "linuxRpmHint": "for Fedora",
-    "linuxAppImageCta": "Download AppImage",
-    "linuxAppImageHint": "other distributions",
-    "notInRelease": "{tag} has no {platform} file. Until one ships, <guide>run the MCP server from the source code</guide>; that needs Git, Node.js 24, pnpm and Rust.",
-    "handheld": "Atlas is an app for a computer, so it does not run on this device. The files below are for your computer.",
-    "otherDevicesTitle": "Other devices",
-    "otherDevices": "There is no app for an Intel Mac, a phone or a tablet. An Intel Mac can <guide>run the MCP server from the source code</guide> to connect a coding agent; that needs Git, Node.js 24, pnpm and Rust.",
+    "handheld": "Atlas is an app for a computer, so it does not run on this device. Get the file on your computer.",
+    "linuxArm": "There is no file for Arm Linux yet. The files below run on Apple Silicon Macs and x64 computers only.",
+    "missing": "No {platform} file in this version",
+    "missingEarlier": "Earlier files are in <releases>GitHub Releases</releases>.",
+    "shot": {
+      "alt": "The Work screen in Atlas. On the right, Claude Code reports on a finished task: it left out the order history page and did not check the real payment page or orders paid before today.",
+      "caption": "An online store sample. The agent writes the report; Atlas does not check it."
+    },
+    "next": {
+      "title": "After the download",
+      "mac": {
+        "title": "Move it to Applications",
+        "text": "Open the .dmg and drag the app across."
+      },
+      "windows": {
+        "title": "Run the installer",
+        "text": "A PC your organization manages may not allow it."
+      },
+      "linux": {
+        "title": "Install it, or just run it",
+        "text": "Install the .deb or .rpm. Make the AppImage executable, then open it."
+      },
+      "folder": {
+        "title": "Open your code folder",
+        "text": "Press Code and choose the folder. Or open the example map first.",
+        "alt": "The first screen of Atlas. Under New: Code, FDE and Empty."
+      },
+      "task": {
+        "title": "Write the task and press Start",
+        "text": "Atlas makes a new branch and folder and starts Claude Code there. It also asks for a report of what was left out and not checked.",
+        "alt": "The box for a new task, with one line of work, the name of the new branch and a Start button."
+      }
+    },
+    "differs": {
+      "title": "What differs on each computer",
+      "mac": "The app offers a new version and installs it. Atlas adds itself to your login items the first time an agent or a terminal works in it. Turn that off in Settings › General. The menu bar, and Timeline and Resources in Work, are on the Mac only.",
+      "windows": "It does not update itself, so get the next version from this page. SignPath Foundation has set up free code signing, but the certificate is not issued yet, so the installer is unsigned. <policy>Code signing policy</policy>",
+      "linux": "The app offers a new version. The AppImage replaces its own file; for a .deb or .rpm you get the one command to run. The AppImage needs libfuse2 (libfuse2t64 on Ubuntu 24.04) and adds no menu entry.",
+      "noneTitle": "No app for",
+      "none": "Intel Mac, Arm Linux, phones and tablets. An Intel Mac can <guide>run the MCP server from the source code</guide>."
+    },
     "copy": "Copy",
     "copied": "Copied",
     "copyFailed": "Could not copy. Select the command and copy it by hand.",
     "check": {
       "title": "Check your download",
-      "lead": "Neither check is needed to install. The checksum tells you the file reached you unchanged; the build record tells you GitHub built it from this repository's release workflow.",
+      "summary": "SHA-256 and build record. Not needed to install.",
       "recordLabel": "Build record",
       "recordYes": "Recorded",
       "recordNone": "None",

@@ -66,52 +66,72 @@
   "heroLinuxCta": "Linux x64",
   "files": {
     "title": "Ontology Atlasをダウンロード",
-    "release": "{tag} · {date}公開",
+    "headline": "エージェントに任せて、やり残しから読む。",
+    "lead": "Ontology Atlasは、AIエージェントに任せた仕事のためのデスクトップアプリです。",
+    "terms": "無料のオープンソース（MIT）、アカウント不要。仕事を任せるにはサインイン済みのClaude Codeが必要です。",
+    "release": "{tag}、{date}",
     "changesLink": "変更点",
-    "lead": "AIエージェントに任せた仕事のためのデスクトップアプリです。無料のオープンソース（MIT）で、アカウントは不要です。インストールして開き、フォルダを1つ選べば始められます。仕事を任せるには、サインイン済みのClaude Codeが必要です。",
-    "thisComputer": "このコンピューター",
-    "statusRelease": "正式版",
-    "statusBeta": "ベータ",
-    "install": "インストールとアップデート",
     "mac": {
-      "works": "すべての機能が使えます。",
-      "requires": "Apple Silicon(M1以降) · {min}以降",
-      "loginItem": "エージェントやターミナルが初めて動いたとき、Atlasはログイン項目に登録されます。設定 › 一般でオフにできます。",
-      "signed": "Apple Developer IDで署名され、Appleによるマルウェア検査を通過しています。.dmgを開き、Ontology Atlasを「アプリケーション」フォルダへドラッグしてください。",
-      "update": "新しいバージョンが出るとアプリが知らせ、インストールもアプリ内で完了します。"
+      "get": "Apple Silicon Mac版をダウンロード",
+      "note": "M1以降、{min}以降。Appleの公証を受けています。"
     },
     "windows": {
-      "works": "仕事を任せること、会話、マップ、レビュー、Gitが使えます。",
-      "requires": "x64 · {min}以降",
-      "terminal": "Windowsで仕事を任せることと会話ができるのは今回が初めてです。Claude Codeの代役を使った自動テストだけを行い、Codexとの会話はまだ通しで試していません。うまく動かないときはGitHubで知らせてください。",
-      "unsigned": "署名のないベータ版のため、SmartScreenがインストーラーを止めることがあります。「詳細情報」を押してから「実行」を選んでください。",
-      "managed": "組織が管理するPCでは、この方法が使えないことがあります。ベータ版は自動で更新されないので、新しいバージョンが出たらこのページからダウンロードしてください。",
-      "signing": "SignPath Foundationがこのプロジェクトに無料のコード署名を用意し、テスト用証明書での署名に成功しました。正式な証明書はまだ発行されていないため、このインストーラーは未署名のままです。詳しくは<policy>コード署名ポリシー</policy>をご覧ください。"
+      "get": "Windows x64 ベータをダウンロード",
+      "name": "Windows x64 ベータ",
+      "note": "{min}以降。署名のないベータ版です。SmartScreenに止められたら「詳細情報」「実行」の順に押してください。実際のClaude Codeでの仕事と会話は未確認です。"
     },
     "linux": {
-      "works": "仕事を任せること、会話、マップ、レビュー、Gitが使えます。メニューバーと、作業のチャート・リソースはMacだけにあります。",
-      "requires": "x64 · glibc 2.35以降(Ubuntu 22.04、Debian 12、Fedora)",
-      "appImage": "AppImageはインストールせずに実行できます。libfuse2(Ubuntu 24.04ではlibfuse2t64)が必要で、メニュー項目は追加されません。WebKitGTKを同梱しているため、その部分はAtlasの新しいリリースでのみ更新されます。",
-      "update": "新しいバージョンが出るとアプリが知らせます。AppImageは自分のファイルを置き換え、debとrpmではアプリがパッケージをダウンロードして、インストール用のコマンドを1行表示します。"
+      "note": "glibc 2.35以降（Ubuntu 22.04、Debian 12、Fedora）。",
+      "pick": "お使いのディストリビューションに合うファイルを選んでください。",
+      "otherDistros": "その他"
     },
-    "filesCtaDmg": ".dmgをダウンロード",
-    "filesCtaExe": ".exeをダウンロード",
-    "linuxDebCta": ".debをダウンロード",
-    "linuxDebHint": "Ubuntu、Debian向け",
-    "linuxRpmCta": ".rpmをダウンロード",
-    "linuxRpmHint": "Fedora向け",
-    "linuxAppImageCta": "AppImageをダウンロード",
-    "linuxAppImageHint": "その他のディストリビューション",
-    "notInRelease": "{tag}には{platform}用のファイルがありません。公開されるまでは、<guide>ソースコードからMCPサーバーを動かす</guide>ことができます。それにはGit、Node.js 24、pnpm、Rustが必要です。",
-    "handheld": "Atlasはコンピューターにインストールするアプリのため、この端末では動きません。下のファイルはコンピューターでダウンロードしてください。",
-    "otherDevicesTitle": "その他のデバイス",
-    "otherDevices": "Intel Mac、スマートフォン、タブレット向けのアプリはありません。Intel Macでは<guide>ソースコードからMCPサーバーを動かして</guide>コーディングエージェントを接続できます。それにはGit、Node.js 24、pnpm、Rustが必要です。",
+    "handheld": "Atlasはコンピューターにインストールするアプリのため、この端末では動きません。ファイルはコンピューターでダウンロードしてください。",
+    "linuxArm": "Arm Linux用のファイルはまだありません。下のファイルはApple Silicon Macとx64のコンピューターでのみ動きます。",
+    "missing": "このバージョンに{platform}用のファイルはありません",
+    "missingEarlier": "以前のファイルは<releases>GitHubリリース</releases>にあります。",
+    "shot": {
+      "alt": "Atlasの作業画面。右側に、終わった仕事についてのClaude Codeの報告があります。注文履歴の画面をやり残し、実際の決済画面と今日より前に支払われた注文は確認していないと書いています。",
+      "caption": "オンラインストアの例（画面は英語）。報告を書くのはエージェントで、Atlasは検査しません。"
+    },
+    "next": {
+      "title": "ダウンロードしたら",
+      "mac": {
+        "title": "「アプリケーション」へ移す",
+        "text": ".dmgを開き、アプリをドラッグしてください。"
+      },
+      "windows": {
+        "title": "インストーラーを実行する",
+        "text": "組織が管理するPCでは実行できないことがあります。"
+      },
+      "linux": {
+        "title": "インストールする、またはそのまま実行する",
+        "text": ".debと.rpmはインストールし、AppImageは実行権限を付けて開いてください。"
+      },
+      "folder": {
+        "title": "コードのフォルダを開く",
+        "text": "「コード」を押してフォルダを選びます。先に例のマップを開くこともできます。",
+        "alt": "Atlasの最初の画面。コード、FDE、空のフォルダから選べます。"
+      },
+      "task": {
+        "title": "仕事を書いて「開始」を押す",
+        "text": "Atlasが新しいブランチとフォルダを作り、そこでClaude Codeを始めます。やり残しと未確認のことを報告するようにも頼みます。",
+        "alt": "新しい仕事を書く欄。仕事の1行、新しいブランチの名前、開始ボタンがあります。"
+      }
+    },
+    "differs": {
+      "title": "コンピューターごとの違い",
+      "mac": "新しいバージョンはアプリが知らせ、アプリ内でインストールされます。エージェントやターミナルが初めて動いたとき、Atlasはログイン項目に登録されます。設定 › 一般でオフにできます。メニューバーと、作業のチャート・リソースはMacだけにあります。",
+      "windows": "自動では更新されないので、新しいバージョンはこのページからダウンロードしてください。SignPath Foundationが無料のコード署名を用意しましたが、証明書がまだ発行されていないため未署名です。<policy>コード署名ポリシー</policy>",
+      "linux": "新しいバージョンはアプリが知らせます。AppImageは自分のファイルを置き換え、.debと.rpmではインストール用のコマンドを1行表示します。AppImageにはlibfuse2（Ubuntu 24.04ではlibfuse2t64）が必要で、メニュー項目は追加されません。",
+      "noneTitle": "アプリのないデバイス",
+      "none": "Intel Mac、Arm Linux、スマートフォン、タブレット。Intel Macでは<guide>ソースコードからMCPサーバーを動かす</guide>ことができます。"
+    },
     "copy": "コピー",
     "copied": "コピーしました",
     "copyFailed": "コピーできませんでした。コマンドを選択して手動でコピーしてください。",
     "check": {
       "title": "ダウンロードしたファイルを確認する",
-      "lead": "インストールに必須の手順ではありません。チェックサムではファイルが変更されずに届いたことを、ビルド記録ではGitHubがこのリポジトリのリリースワークフローで作ったファイルであることを確認できます。",
+      "summary": "SHA-256とビルド記録。インストールに必須ではありません。",
       "recordLabel": "ビルド記録",
       "recordYes": "あり",
       "recordNone": "なし",
