@@ -1,6 +1,7 @@
 //! Repositories a test plants, for the tests of every crate that shows or changes one.
 
 pub mod of_a_person;
+pub mod random_folder;
 
 use std::fs;
 use std::path::{Path, PathBuf};

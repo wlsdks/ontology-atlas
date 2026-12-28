@@ -18,7 +18,7 @@ const NOT_WRITTEN: Record<GitSettingsElsewhere["why"], "settingsElsewhere" | "se
 };
 
 /** The name and email of this repository's commits, written to its own settings by the press alone. */
-export function CommitNameFields({ name, onCancel, onSet }: { name: CommitName; onCancel: () => void; onSet: () => void }) {
+export function CommitNameFields({ name, isAsked = true, onCancel, onSet }: { name: CommitName; /** What stands over them does not say why they are missing. */ isAsked?: boolean; onCancel: () => void; onSet: () => void }) {
   const t = useTranslations("atlasGit");
   const lookup = useFailureLookup();
   const { words, said, isMissing } = name;
@@ -55,7 +55,7 @@ export function CommitNameFields({ name, onCancel, onSet }: { name: CommitName; 
       }}
       className="flex flex-col gap-3"
     >
-      {isMissing ? <FormSentence>{t("identity.missing")}</FormSentence> : null}
+      {isMissing && isAsked ? <FormSentence>{t("identity.missing")}</FormSentence> : null}
       {/* Side by side in the commit form, one under the other in a column too narrow for an address. */}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3">
         {field("name")}

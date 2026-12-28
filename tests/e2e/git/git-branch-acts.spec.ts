@@ -356,8 +356,10 @@ test("a question that is left and a refused act keep the way back of the one bef
   await goToPlace(page, "branch:docs/guide");
   await head(page).getByTestId("git-switch").click();
   await page.keyboard.press("Escape");
-  refuse("branch_switch", { kind: "locked", file: ".git/index.lock" });
   await head(page).getByTestId("git-switch").click();
+  await expect(question(page)).toBeVisible();
+  // The answer is looked at anew, whatever was seen before the question.
+  refuse("branch_switch", { kind: "locked", file: ".git/index.lock" });
   await question(page).getByTestId("git-switch-go").click();
   await expect(line(page)).toContainText(".git/index.lock");
   await openOwnBranch(page);
@@ -476,6 +478,25 @@ test("what a stash cut off by a crash left is told once after a start, whatever 
   await leaveAndComeBack(page);
   await expect(found(page)).toHaveCount(0);
   expect(looks).toBe(1);
+});
+
+test("after a Pull that failed, the edits and texts it kept are named until the person closes it", async ({ page }) => {
+  const kept = [{ name: "notes/plan.md", heldBy: "/work/here/.git/atlas-second-names-1-0/0", isNote: false }, { name: "", heldBy: "/work/here/.git/atlas-second-names-1-0/1", isNote: false }];
+  await open(page, { git: { status: { behind: 1 }, pull: { answer: { ok: false, failed: "local-changes", stashes: [at(900)], kept } } } });
+  const notice = page.getByTestId("git-pull-notice");
+  await page.getByTestId("git-pull").click();
+  await expect(notice.getByRole("heading")).toHaveText("The pull did not go through");
+  await expect(notice.getByRole("listitem")).toHaveText(["Your uncommitted changes are in Stashes.", `${kept[0]!.name}${kept[0]!.heldBy}`, `Only this file tells which file it was${kept[1]!.heldBy}`]);
+  await expect(notice.locator('[data-part="reason"]'), "why it failed, in the one notice there is").not.toBeEmpty();
+  await expect(line(page)).toHaveCount(0);
+  await leaveAndComeBack(page);
+  await notice.getByRole("button", { name: "Show the stash" }).click();
+  await expect(head(page)).toContainText("keep the draft");
+  await expect(notice).toBeVisible();
+  await notice.getByRole("button", { name: "Close" }).click();
+  await expect(notice).toHaveCount(0);
+  await leaveAndComeBack(page);
+  await expect(notice).toHaveCount(0);
 });
 
 test("a press held up by what it found says so, and the same press again goes on", async ({ page }) => {

@@ -13,10 +13,14 @@ use super::runner::{
     run_merge_half_of_pull, run_network_git,
 };
 use super::running::{Doing, Part};
+use super::seen_edits::{LeftBefore, SeenEdits, Settled, left_before, listed_stashes};
 use super::turn::{fetch_prune_origin, in_turn_on, with_turn};
 use atlas_contract::coded_error::coded;
 use granted_vault::blocking::run_blocking;
 use granted_vault::{GrantedSource, GrantedVault};
+use shown_changes::second_names::{KeptText, SecondNames};
+
+use in_way::Look;
 
 mod already_there;
 pub(crate) mod in_way;
@@ -24,9 +28,34 @@ mod merge_terms;
 #[cfg(test)]
 mod tests;
 
+/// How a pull ended, and what the person has to know however it did.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitPullResult {
+    #[serde(flatten)]
+    pub ended: PullEnded,
+    /// Texts of the person's that are in no place of theirs but in Git's folder: another program wrote
+    /// there while Git gave a merge up, or Atlas was ended in one.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub kept: Vec<KeptText>,
+    /// Stashes new since this press, with edits of the person's that are not in the folder: a merge that
+    /// failed took them, or they did not fit what came, where a setting has Git set edits aside.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub stashes: Vec<String>,
+    /// Commits that hold such edits, where they could not be put on that list.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub commits: Vec<String>,
+    /// Stashes with the edits of an earlier press that was cut off, found by this one.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub earlier_stashes: Vec<String>,
+    /// Commits that hold such edits, where they could not be put on that list.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub earlier_commits: Vec<String>,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(untagged, rename_all_fields = "camelCase")]
-pub enum GitPullResult {
+pub enum PullEnded {
     /// `ok` is true.
     Pulled {
         ok: bool,
@@ -41,6 +70,9 @@ pub enum GitPullResult {
     /// `ok` is false: nothing was merged, because Git refuses to over these files, which have changes in
     /// no commit. Names from the top of the repository, all of them.
     Changed { ok: bool, changed: Vec<String> },
+    /// `ok` is false: the error it failed with, where there are texts or edits to tell of as well. A
+    /// failure without any is the command's error.
+    Failed { ok: bool, failed: String },
 }
 
 /// Counted from the two commits. The last line git prints is its own English, and after a pull that
@@ -59,9 +91,28 @@ fn files_changed_since(repo_root: &Path, before: Option<String>) -> Option<usize
         .then(|| out.stdout.lines().filter(|line| !line.is_empty()).count())
 }
 
-/// How a pull ended.
+/// How a pull ended, and what of the person's is not at its place then.
+struct Acted {
+    ended: PullEnded,
+    kept: Vec<KeptText>,
+    /// The commit with the edits that are not back, and where it is.
+    edits: Option<(String, Settled)>,
+}
+
+impl From<PullEnded> for Acted {
+    fn from(ended: PullEnded) -> Self {
+        Self {
+            ended,
+            kept: Vec::new(),
+            edits: None,
+        }
+    }
+}
+
+/// How the merge half ended.
 enum Pull {
-    Ran(GitRun),
+    /// Git ran.
+    Ran(Result<GitRun, String>),
     /// Nothing was merged: these files stand where the merge would write.
     InWay(Vec<String>),
     /// Git merged nothing over these files, which the person changed.
@@ -69,9 +120,12 @@ enum Pull {
 }
 
 impl Pull {
-    /// How the merge of `heads` ended.
-    fn of_merge(repo_root: &Path, heads: &[String], run: GitRun) -> Self {
-        if !run.success && refusal(&run) == OVER_CHANGES {
+    /// Of a merge of `heads` that Git ran.
+    fn of(run: Result<GitRun, String>, repo_root: &Path, heads: &[String]) -> Self {
+        if run
+            .as_ref()
+            .is_ok_and(|run| !run.success && refusal(run) == OVER_CHANGES)
+        {
             // Which they are cannot always be told; that they are there is.
             let changed = in_way::changed_files(repo_root, heads).unwrap_or_default();
             if !changed.is_empty() {
@@ -79,6 +133,24 @@ impl Pull {
             }
         }
         Self::Ran(run)
+    }
+
+    fn ended(self, upstream: &str, repo_root: &Path, before: Option<String>) -> PullEnded {
+        let ok = false;
+        match self {
+            Self::InWay(in_way) => PullEnded::InWay { ok, in_way },
+            Self::Changed(changed) => PullEnded::Changed { ok, changed },
+            Self::Ran(Err(failed)) => PullEnded::Failed { ok, failed },
+            Self::Ran(Ok(run)) if !run.success => PullEnded::Failed {
+                ok,
+                failed: refusal(&run),
+            },
+            Self::Ran(Ok(_)) => PullEnded::Pulled {
+                ok: true,
+                upstream: upstream.to_string(),
+                changed_files: files_changed_since(repo_root, before),
+            },
+        }
     }
 }
 
@@ -142,19 +214,31 @@ fn has_commit(repo_root: &Path) -> Result<bool, String> {
 ///
 /// It never rebases: a branch with commits on both sides merges instead of failing on git's "how to
 /// reconcile" default, and Atlas never rewrites history the user already has.
-fn run_merge(turn: &Turn, repo_root: &Path, fetched: &Fetched) -> Result<Pull, String> {
+fn run_merge(turn: &Turn, repo_root: &Path, fetched: &Fetched) -> Result<(Pull, NotBack), String> {
+    let alone = |pull| (pull, NotBack::default());
     let has_commit = has_commit(repo_root)?;
     let is_filtered = replaces_a_filter(repo_root)?;
     // Before the look, whose own refusals would hide why this folder is not merged at all.
     refuse_named_program(repo_root, &PULL)?;
+    if let Some(refused) = refused_beside_a_merge(repo_root)? {
+        return Ok(alone(Pull::Ran(Ok(refused))));
+    }
     if has_commit && !is_filtered {
         let heads = &fetched.commits;
-        let in_way = in_way::files_in_the_way(repo_root, heads)?;
-        if !in_way.is_empty() {
-            return Ok(Pull::InWay(in_way));
-        }
-        let run = fetched.merge(turn, repo_root)?;
-        return Ok(Pull::of_merge(repo_root, heads, run));
+        let (second_names, forwards) = match in_way::look(repo_root, heads)? {
+            Look::Clear {
+                second_names,
+                forwards,
+            } => (second_names, forwards),
+            Look::InWay(in_way) => return Ok(alone(Pull::InWay(in_way))),
+            Look::Changed(changed) => return Ok(alone(Pull::Changed(changed))),
+        };
+        // Git itself begins no such merge where it cannot make this commit.
+        let take_edits = || SeenEdits::hold(turn, repo_root);
+        let held = Held::before_a_merge(second_names, forwards, take_edits)?;
+        let run = fetched.merge(turn, repo_root);
+        let not_back = held.after_a_merge(turn, repo_root, &run);
+        return Ok((Pull::of(run, repo_root, heads), not_back));
     }
     // From this repository's own ref: `hardened-git` knows this form, and looks at the documents it
     // would write in their stored form before it starts. Into a branch without a commit it writes over
@@ -162,18 +246,119 @@ fn run_merge(turn: &Turn, repo_root: &Path, fetched: &Fetched) -> Result<Pull, S
     let args = ["rev-parse", "--symbolic-full-name", "@{upstream}"];
     let followed = run_git(repo_root, &args)?;
     if !followed.success {
-        return Ok(Pull::Ran(followed));
+        return Ok(alone(Pull::Ran(Ok(followed))));
     }
     let followed = followed.stdout.trim().to_string();
+    let mut held = None;
     if has_commit {
-        let in_way = in_way::files_in_the_way(repo_root, std::slice::from_ref(&followed))?;
-        if !in_way.is_empty() {
-            return Ok(Pull::InWay(in_way));
-        }
+        let heads = std::slice::from_ref(&followed);
+        let (second_names, forwards) = match in_way::look(repo_root, heads)? {
+            Look::Clear {
+                second_names,
+                forwards,
+            } => (second_names, forwards),
+            Look::InWay(in_way) => return Ok(alone(Pull::InWay(in_way))),
+            Look::Changed(changed) => return Ok(alone(Pull::Changed(changed))),
+        };
+        // Beside a filter of the repository's own no such commit may be made.
+        let take_edits = || {
+            Ok(SeenEdits::hold(turn, repo_root).unwrap_or_else(|_| {
+                log::warn!("the edits beside a merge could not be held");
+                None
+            }))
+        };
+        held = Some(Held::before_a_merge(second_names, forwards, take_edits)?);
     }
     let run = run_network_git(turn, repo_root, &[PULL[0], PULL[1], ".", &followed]);
     fetched.note_again();
-    Ok(Pull::of_merge(repo_root, &[followed], run?))
+    let not_back = held.map(|held| held.after_a_merge(turn, repo_root, &run));
+    let pull = Pull::of(run, repo_root, &[followed]);
+    Ok((pull, not_back.unwrap_or_default()))
+}
+
+/// What Git says where it begins no merge, because one is open or files are in conflict. Asked before
+/// the look, which would tell of the files that merge changed.
+fn refused_beside_a_merge(repo_root: &Path) -> Result<Option<GitRun>, String> {
+    let unmerged = run_git(repo_root, &["ls-files", "--unmerged"])?;
+    let said = if !unmerged.stdout.is_empty() {
+        "Pulling is not possible because of an unresolved conflict."
+    } else if is_merge_open(repo_root)? {
+        "You have not concluded your merge (MERGE_HEAD exists)."
+    } else {
+        return Ok(None);
+    };
+    Ok(Some(GitRun {
+        success: false,
+        stdout: String::new(),
+        stderr: said.to_string(),
+    }))
+}
+
+/// Asked for the merge alone: another act may be unfinished beside it.
+fn is_merge_open(repo_root: &Path) -> Result<bool, String> {
+    let asks = ["rev-parse", "--verify", "-q", "MERGE_HEAD"];
+    Ok(run_git(repo_root, &asks)?.success)
+}
+
+/// What a merge could take away.
+struct Held<'a> {
+    second_names: SecondNames<'a>,
+    seen_edits: Option<SeenEdits>,
+}
+
+/// What of the person's is not at its place after a merge.
+#[derive(Default)]
+struct NotBack {
+    kept: Vec<KeptText>,
+    edits: Option<(String, Settled)>,
+}
+
+impl<'a> Held<'a> {
+    fn before_a_merge(
+        mut second_names: SecondNames<'a>,
+        forwards: bool,
+        hold: impl FnOnce() -> Result<Option<SeenEdits>, String>,
+    ) -> Result<Self, String> {
+        let is_needed = second_names.sets_aside || !forwards;
+        let seen_edits = if is_needed { hold() } else { Ok(None) };
+        let noted = seen_edits.and_then(|edits| {
+            if let Some(edits) = &edits {
+                second_names.note_edits(edits.commit())?;
+            }
+            Ok(edits)
+        });
+        match noted {
+            Ok(seen_edits) => Ok(Self {
+                second_names,
+                seen_edits,
+            }),
+            Err(error) => {
+                // Git has not run, so each file is at its place.
+                second_names.put_back(false);
+                second_names.close();
+                Err(error)
+            }
+        }
+    }
+
+    /// Puts back what the merge took away, however it ended. Edits that Git could not put back itself are
+    /// on the list of stashes then.
+    fn after_a_merge(self, turn: &Turn, repo_root: &Path, run: &Result<GitRun, String>) -> NotBack {
+        // One that stopped at a conflict put nothing back either. No merge was open before this one.
+        let went_well =
+            run.as_ref().is_ok_and(|run| run.success) || is_merge_open(repo_root).unwrap_or(false);
+        let kept = self.second_names.put_back(went_well);
+        let edits = self.seen_edits.filter(|_| !went_well);
+        let edits = edits.map(|it| (it.commit().to_string(), it.settle(turn, repo_root)));
+        // The note stays for the next press where only it names the commit.
+        if !matches!(edits, Some((_, Settled::InCommit))) {
+            self.second_names.close();
+        }
+        NotBack {
+            kept,
+            edits: edits.filter(|(_, settled)| *settled != Settled::Back),
+        }
+    }
 }
 
 /// What a fetch brought for the branch to merge.
@@ -265,22 +450,24 @@ fn nothing_fetched_to_merge(repo_root: &Path) -> GitRun {
 pub async fn git_pull(vault_path: String) -> Result<GitPullResult, String> {
     run_blocking(move || {
         let vault = GrantedVault::named_or_code(&vault_path)?;
-        let received = with_turn(
-            &Turns::of_the_app(),
-            &vault,
-            Doing::Pull,
-            Part::Remote,
-            receive,
-        )?;
-        with_turn(
-            &Turns::of_the_app(),
-            &vault,
-            Doing::Pull,
-            Part::Work,
-            |turn, vault| merge_received(turn, vault, &received),
-        )
+        pull(&Turns::of_the_app(), &vault)
     })
     .await
+}
+
+pub(super) fn pull(turns: &Turns, vault: &GrantedVault) -> Result<GitPullResult, String> {
+    let received = with_turn(turns, vault, Doing::Pull, Part::Remote, receive);
+    with_turn(
+        turns,
+        vault,
+        Doing::Pull,
+        Part::Work,
+        |turn, vault| match &received {
+            Ok(received) => merge_received(turn, vault, received),
+            // What an earlier press left is told beside this too.
+            Err(failed) => telling(turn, vault, |_| Err(failed.clone())),
+        },
+    )
 }
 
 pub(super) fn merge_received(
@@ -288,26 +475,69 @@ pub(super) fn merge_received(
     vault: &GrantedVault,
     received: &Received,
 ) -> Result<GitPullResult, String> {
-    let repo_root = require_repo_root(vault)?;
-    if get_current_branch(&repo_root)? != received.branch
-        || get_upstream_ref(&repo_root)?.as_ref() != Some(&received.upstream)
-    {
-        return Err(coded("pull-branch-changed", ""));
-    }
-    let before = read_head(&repo_root)?;
-    let out = match run_merge(turn, &repo_root, &received.fetched)? {
-        Pull::Ran(out) => out,
-        Pull::InWay(in_way) => return Ok(GitPullResult::InWay { ok: false, in_way }),
-        Pull::Changed(changed) => return Ok(GitPullResult::Changed { ok: false, changed }),
-    };
-    if !out.success {
-        return Err(refusal(&out));
-    }
-    Ok(GitPullResult::Pulled {
-        ok: true,
-        upstream: received.upstream.clone(),
-        changed_files: files_changed_since(&repo_root, before),
+    telling(turn, vault, |repo_root| {
+        if get_current_branch(repo_root)? != received.branch
+            || get_upstream_ref(repo_root)?.as_ref() != Some(&received.upstream)
+        {
+            return Err(coded("pull-branch-changed", ""));
+        }
+        let before = read_head(repo_root)?;
+        let (pull, not_back) = run_merge(turn, repo_root, &received.fetched)?;
+        Ok(Acted {
+            ended: pull.ended(&received.upstream, repo_root, before),
+            kept: not_back.kept,
+            edits: not_back.edits,
+        })
     })
+}
+
+/// How `act` ended, with what an earlier press left and each stash that is new since.
+fn telling(
+    turn: &Turn,
+    vault: &GrantedVault,
+    act: impl FnOnce(&Path) -> Result<Acted, String>,
+) -> Result<GitPullResult, String> {
+    let repo_root = require_repo_root(vault)?;
+    let before = listed_stashes(&repo_root)?;
+    let LeftBefore {
+        mut kept,
+        stashes: earlier_stashes,
+        commits: earlier_commits,
+    } = left_before(turn, &repo_root)?;
+    let acted =
+        act(&repo_root).unwrap_or_else(|failed| PullEnded::Failed { ok: false, failed }.into());
+    kept.extend(acted.kept);
+    let (mut stashes, mut commits) = (Vec::new(), Vec::new());
+    match acted.edits {
+        Some((commit, Settled::InCommit)) => commits.push(commit),
+        Some((commit, _)) => stashes.push(commit),
+        None => {}
+    }
+    let now = listed_stashes(&repo_root).unwrap_or_else(|error| {
+        log::warn!("the stashes could not be read after a pull: {error}");
+        Vec::new()
+    });
+    for stash in now {
+        if ![&before, &earlier_stashes, &stashes]
+            .iter()
+            .any(|known| known.contains(&stash))
+        {
+            stashes.push(stash);
+        }
+    }
+    let edits = [&stashes, &commits, &earlier_stashes, &earlier_commits];
+    let has_more = !kept.is_empty() || edits.iter().any(|commits| !commits.is_empty());
+    match acted.ended {
+        PullEnded::Failed { failed, .. } if !has_more => Err(failed),
+        ended => Ok(GitPullResult {
+            ended,
+            kept,
+            stashes,
+            commits,
+            earlier_stashes,
+            earlier_commits,
+        }),
+    }
 }
 
 #[derive(Debug, Serialize)]

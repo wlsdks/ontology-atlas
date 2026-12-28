@@ -35,6 +35,7 @@ pub(crate) struct Planted {
 
 pub(crate) fn run_in(folder: &Path, args: &[&str]) -> Output {
     let mut git = Command::new("git");
+    machine_calls::no_console::hide_console(&mut git);
     git.args(args).current_dir(folder).output().unwrap()
 }
 
@@ -196,6 +197,29 @@ impl Planted {
              done\nexec git \"$@\""
         );
         test_git_settings::write_stand_in(&folder.join("git"), &on_the_way);
+        let minute = std::time::Duration::from_mins(1);
+        let _git = git_calls::test_git::stand_in::install(&folder, minute);
+        press()
+    }
+
+    /// What `press` ends with, and each question it asks Git, in the order they were asked.
+    #[cfg(unix)]
+    pub(crate) fn asked<T>(&self, press: impl FnOnce() -> T) -> (T, Vec<String>) {
+        let asked = self.dir.join("asked");
+        fs::write(&asked, "").unwrap();
+        let ended = self.before_each(&format!("echo \"$*\" >> '{}'", asked.display()), press);
+        let asked = fs::read_to_string(asked).unwrap();
+        (ended, asked.lines().map(str::to_string).collect())
+    }
+
+    /// Runs `press` with a `git` that does `body` at each run, and is else the real one.
+    #[cfg(unix)]
+    pub(crate) fn before_each<T>(&self, body: &str, press: impl FnOnce() -> T) -> T {
+        let folder = self.dir.join("listening");
+        fs::create_dir_all(&folder).unwrap();
+        let path = std::env::var("PATH").unwrap();
+        let listens = format!("PATH='{path}'\n{body}\nexec git \"$@\"");
+        test_git_settings::write_stand_in(&folder.join("git"), &listens);
         let minute = std::time::Duration::from_mins(1);
         let _git = git_calls::test_git::stand_in::install(&folder, minute);
         press()

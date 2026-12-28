@@ -20,7 +20,7 @@ use git_history::commands::{git_repository_commit, git_repository_history};
 use git_review::commands::git_document_diff;
 use git_review::held_text::git_held_text;
 use git_review::repository_changes::{
-    FileAsked, changed_file_count, git_file_lines, repository_changes,
+    FileAsked, changed_file_count, file_lines, repository_changes,
 };
 use git_review::test_support::presses::{
     git_discard, git_discard_ask, git_held_texts, git_put_back,
@@ -254,8 +254,14 @@ const READS: [(&str, Read); 19] = [
             .chain([None])
             .flat_map(|commit| files.chunks(20).map(move |files| (commit.clone(), files)))
             .map(|(commit, files)| {
-                let vault = asked.vault.clone();
-                answered(git_file_lines(vault, commit, files.to_vec(), every.clone()))
+                let (vault, files) = (&asked.vault, files.to_vec());
+                answered(file_lines(
+                    vault,
+                    commit,
+                    files,
+                    &every,
+                    &PageIndexes::default(),
+                ))
             })
             .collect()
     }),
@@ -382,6 +388,8 @@ const NOT_READ_HERE: [&str; 49] = [
     "git_commit_stop",
     "git_enclosing_repository",
     "git_fetch",
+    // Whether something came. What the remote says when nothing did is dropped, and its other failures
+    // are Atlas's own words and the system's.
     "git_fetch_code_folder",
     // These three answer the two settings of a commit's author and the files they stand in.
     "git_identity",

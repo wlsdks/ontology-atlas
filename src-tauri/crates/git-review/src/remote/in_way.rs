@@ -15,9 +15,11 @@ use crate::remote::merge_terms::{MergeTerms, not_foreseeable};
 use crate::runner::{NetworkQuestion, ask_with_network, run_git, run_git_with_input};
 use atlas_contract::coded_error::coded;
 use shown_changes::held_files::{HeldFiles, bytes_of, readable};
-use shown_changes::unseen_edits::unseen_edits;
+use shown_changes::second_names::SecondNames;
+use shown_changes::unseen_edits::unseen_texts;
 
 pub mod arriving;
+pub mod merging;
 
 /// What stands on disk where merging `heads` into `HEAD` would write a file, and is ignored or
 /// untracked: each file, or the folder (ending in `/`) in which Git holds nothing. An edit Git was
@@ -25,10 +27,13 @@ pub mod arriving;
 /// ignored file that is what the merge writes ([`already_there`]), and one the sparse patterns keep
 /// off the disk.
 ///
+/// Without one, the files Git would take away only if it gives the merge up have a second name, and get
+/// back what they had by [`SecondNames::put_back`]. A file that can have none is in the way.
+///
 /// Refuses when the merge cannot be told beforehand ([`not_foreseeable`]).
-pub(super) fn files_in_the_way(repo_root: &Path, heads: &[String]) -> Result<Vec<String>, String> {
+pub(super) fn look<'a>(repo_root: &'a Path, heads: &[String]) -> Result<Look<'a>, String> {
     let Some(incoming) = Incoming::of(repo_root, heads)? else {
-        return Ok(Vec::new());
+        return second_names(repo_root, Vec::new(), false, true);
     };
     let Incoming {
         coming,
@@ -60,12 +65,54 @@ pub(super) fn files_in_the_way(repo_root: &Path, heads: &[String]) -> Result<Vec
     let same = already_there(repo_root, &held, &met);
     let met = met.iter().filter(|it| !same.contains(it.name));
     found.extend(met.map(|it| held.on_disk(it.name)));
+    let mut may_go = BTreeSet::new();
     if !forwards || terms.sets_aside {
-        found.extend(taken_by_a_reset(
-            repo_root, &held, &coming, forwards, &terms,
-        )?);
+        let taken = taken_by_a_reset(repo_root, &held, &coming, forwards, &terms)?;
+        found.extend(taken.surely);
+        may_go = taken.perhaps;
+        // Git would find it only after it began, and its way back can cost a text.
+        if found.is_empty() && taken.is_refused {
+            let changed = changed_files(repo_root, heads)?;
+            if !changed.is_empty() {
+                return Ok(Look::Changed(changed));
+            }
+        }
     }
-    Ok(found.iter().map(|name| readable(name)).collect())
+    if found.is_empty() {
+        let may_go = may_go.into_iter().collect();
+        return second_names(repo_root, may_go, terms.sets_aside, forwards);
+    }
+    Ok(Look::InWay(
+        found.iter().map(|name| readable(name)).collect(),
+    ))
+}
+
+/// What a look before a merge found.
+pub(super) enum Look<'a> {
+    /// Git may begin.
+    Clear {
+        second_names: SecondNames<'a>,
+        /// The branch only moves on, or not at all: Git makes no merge of two sides.
+        forwards: bool,
+    },
+    InWay(Vec<String>),
+    /// Git would refuse over these, which the person changed.
+    Changed(Vec<String>),
+}
+
+fn second_names(
+    repo_root: &Path,
+    names: Vec<Vec<u8>>,
+    sets_aside: bool,
+    forwards: bool,
+) -> Result<Look<'_>, String> {
+    Ok(match SecondNames::of(repo_root, names, sets_aside)? {
+        Ok(second_names) => Look::Clear {
+            second_names,
+            forwards,
+        },
+        Err(without) => Look::InWay(without.iter().map(|name| readable(name)).collect()),
+    })
 }
 
 /// The files with changes of the person's own over which Git refuses to merge `heads` into `HEAD`. In
@@ -221,25 +268,14 @@ fn changes_in(out: GitOutput) -> Result<Changes, String> {
 /// so a file the person's own would merge counts as written and in conflict.
 fn merged(repo_root: &Path, head: &str, terms: &MergeTerms) -> Result<Changes, String> {
     terms.known()?;
-    let mut merge = vec!["--write-tree", "--no-messages", "-z"];
-    for option in &terms.options {
-        merge.extend(["-X", option]);
-    }
-    if terms.allows_unrelated {
-        merge.push("--allow-unrelated-histories");
-    }
-    merge.extend(["HEAD", head]);
-    let out = ask_with_network(repo_root, NetworkQuestion::MergeTree, &merge)?;
+    let out = ask_with_network(repo_root, NetworkQuestion::MergeTree, &terms.trial(head))?;
     match out.code {
         // 1 is a merge with conflicts, which has a tree too.
         Some(0 | 1) => {
-            let mut printed = out.stdout.split(|byte| *byte == 0);
-            let tree = readable(printed.next().unwrap_or_default());
+            let (tree, conflicts) = tree_and_conflicts(&out.stdout);
             let mut coming = changes(repo_root, &["HEAD", &tree])?;
-            // `<mode> <id> <stage>`, a tab, and the name.
-            for conflict in printed {
-                let name = conflict.splitn(2, |byte| *byte == b'\t').nth(1);
-                if let Some(change) = name.and_then(|name| coming.get_mut(name)) {
+            for name in conflicts {
+                if let Some(change) = coming.get_mut(name) {
                     change.is_conflict = true;
                 }
             }
@@ -249,6 +285,15 @@ fn merged(repo_root: &Path, head: &str, terms: &MergeTerms) -> Result<Changes, S
         Some(129) => merged_by_name(repo_root, head, terms),
         _ => Err(refusal(out)),
     }
+}
+
+/// What `git merge-tree` printed: the tree, then for each conflict `<mode> <id> <stage>`, a tab, and
+/// the name.
+fn tree_and_conflicts(printed: &[u8]) -> (String, impl Iterator<Item = &[u8]>) {
+    let mut printed = printed.split(|byte| *byte == 0);
+    let tree = readable(printed.next().unwrap_or_default());
+    let name = |row| <[u8]>::splitn(row, 2, |byte| *byte == b'\t').nth(1);
+    (tree, printed.filter_map(name))
 }
 
 /// [`merged`] for a Git that cannot merge into a tree: what differs in `head`, when `head` changed it
@@ -311,40 +356,68 @@ fn refusal(run: GitOutput) -> String {
     classified_error_string(&classify_git_error(&git_error_text(&run.into()), "pull"))
 }
 
-/// What `git` would lose by putting every tracked file back as the last commit has it. It does so
-/// before a merge that sets edits aside, and when it gives a merge of two sides up over edits. The
-/// edits it can see come back after; what stands in a tracked file's place, and an edit it was told
-/// not to show, do not.
+/// What `git` would lose by putting every tracked file back as the last commit has it.
+#[derive(Default)]
+struct Taken {
+    /// Known beforehand.
+    surely: BTreeSet<Vec<u8>>,
+    /// If it gives the merge up for what nobody can tell, such as a folder or a full disk that takes no
+    /// file.
+    perhaps: BTreeSet<Vec<u8>>,
+    /// Git merges nothing over what the person changed or staged.
+    is_refused: bool,
+}
+
+/// Git puts every tracked file back before a merge that sets edits aside, and when it gives a merge of
+/// two sides up. The edits it can see come back after, or are held ([`crate::seen_edits`]); what stands in
+/// a tracked file's place, and an edit it was told not to show, do not.
 fn taken_by_a_reset(
     repo_root: &Path,
     held: &HeldFiles<'_>,
     coming: &Changes,
     forwards: bool,
     terms: &MergeTerms,
-) -> Result<BTreeSet<Vec<u8>>, String> {
-    let mut found = BTreeSet::new();
+) -> Result<Taken, String> {
     let on_disk = changes(repo_root, &["--ignore-submodules=all", "HEAD"])?;
     let is_staged = !changes(repo_root, &["--cached", "HEAD"])?.is_empty();
-    let unseen = unseen_edits(repo_root, ".")?;
+    // One that is gone has no text to lose, and to move it away is what the person was told.
+    let mut unseen: BTreeSet<_> = unseen_texts(repo_root)?.into_iter().collect();
+    let arrives = |name: &Vec<u8>| coming.contains_key(name.strip_suffix(b"/").unwrap_or(name));
     let collides = |(name, change): (&Vec<u8>, &Change)| {
         // A file that is only missing is written again.
         change.kind != Kind::Gone && coming.contains_key(name)
     };
     let sets_aside = terms.sets_aside && (is_staged || !on_disk.is_empty());
-    let gives_up = !forwards
-        && (unseen.iter().any(|name| coming.contains_key(name))
-            || (!terms.sets_aside && (is_staged || on_disk.iter().any(collides))));
-    if sets_aside || gives_up {
+    let is_refused = !forwards && !terms.sets_aside && (is_staged || on_disk.iter().any(collides));
+    let gives_up = is_refused || (!forwards && unseen.iter().any(arrives));
+    let mut in_place = BTreeSet::new();
+    if sets_aside || !forwards {
         for (name, _) in on_disk.iter().filter(|(_, it)| it.kind != Kind::Edited) {
-            if look_at(held, name, false, &mut found)?.is_some() {
-                found.insert(held.on_disk(name));
+            if look_at(held, name, false, &mut in_place)?.is_some() {
+                in_place.insert(held.on_disk(name));
             }
         }
     }
-    if gives_up {
-        found.extend(unseen);
+    let mut taken = Taken {
+        is_refused,
+        ..Taken::default()
+    };
+    if sets_aside || gives_up {
+        taken.surely.append(&mut in_place);
     }
-    Ok(found)
+    if gives_up {
+        for name in std::mem::take(&mut unseen) {
+            let holds_none = name.ends_with(b"/")
+                && !holds_a_file(&held.path(&name)).map_err(|error| unread(&name, &error))?;
+            if !holds_none {
+                taken.surely.insert(name);
+            }
+        }
+    }
+    if !forwards {
+        taken.perhaps = in_place.into_iter().chain(unseen).collect();
+    }
+    Ok(taken)
 }
 
 /// Adds to `found` the file or link that stands for one of the folders of `name`, which the merge

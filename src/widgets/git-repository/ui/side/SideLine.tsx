@@ -10,6 +10,7 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { AgentState } from "../../lib/agents-on-branches";
 import { folderNameOf } from "../../lib/looked-at";
 import { behindOf, type SideRow } from "../../lib/side-rows";
+import { BRANCH_MENU_KEYS } from "../acts/BranchMenu";
 import { ListLine } from "../ListLine";
 import { PLACE_GLYPH, SECTION_GLYPH } from "./place-glyph";
 import { BESIDE, INK, LINE, LINE_CARD, LINE_OPEN, LINE_REST, LINE_STILL, MARK_SEAT, NAME_STEP } from "./side-class";
@@ -104,6 +105,7 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
       {...stop}
       aria-current={isOpen ? "true" : undefined}
       aria-expanded={"isOpen" in row ? row.isOpen : undefined}
+      aria-keyshortcuts={row.kind === "name" && (row.place.kind === "branch" || row.place.kind === "remote") && !row.branch?.isCurrent ? BRANCH_MENU_KEYS : undefined}
       onClick={onPress}
       className={cn(LINE, isOpen ? cn(LINE_OPEN, INK.strong) : cn(ground, ink), className)}
     >

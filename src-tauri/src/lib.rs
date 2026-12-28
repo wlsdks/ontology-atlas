@@ -1993,7 +1993,13 @@ mod quit_tests {
 
         let vault = folder.to_string_lossy().into_owned();
         let one = serde_json::from_value(json!([{ "path": "one.md" }])).unwrap();
-        let shown = git_review::commands::git_file_lines(vault.clone(), None, one, Vec::new());
+        let shown = git_review::repository_changes::file_lines(
+            &vault,
+            None,
+            one,
+            &[],
+            &PageIndexes::default(),
+        );
         let shown = json!(shown.unwrap());
         let stamp = shown[0]["stamp"].as_str().expect("its stamp");
         let chosen = json!([{ "path": "one.md", "oldPath": null, "stamp": stamp }]);

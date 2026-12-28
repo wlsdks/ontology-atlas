@@ -16,8 +16,9 @@ import { usePageFolds } from "@/shared/lib/navigation/use-page-folds";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { describeRemoteState, useFollowVaultChanges, type RemoteAction } from "@/widgets/atlas-git-panel";
 import { pressedSession } from "@/shared/lib/navigation/session-arrival";
-import { agentsOnBranches, CHANGES, GitSidebar, HeadLine, SideOpener, SideOpenerOver, pushHeldBy, refreshChangedFileCount, Repository, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useSideFold, placeId, SwitchQuestion, FoundAsideNotice, standingOfFound, useFoundAside, branchActs as actsOf, placeOfSaid, type RepositoryHandle } from "@/widgets/git-repository";
+import { agentsOnBranches, CHANGES, GitSidebar, HeadLine, SideOpener, SideOpenerOver, pushHeldBy, refreshChangedFileCount, Repository, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useSideFold, placeId, SwitchQuestion, MergeDrag, MergeQuestion, mergeSourceOf, switchToOf, BranchMenu, MergeNoticeCard, placeOfId, useMerge, FoundAsideNotice, standingOfFound, useFoundAside, branchActs as actsOf, placeOfSaid, type RepositoryHandle } from "@/widgets/git-repository";
 
+import { closePullNotice, pullNotices, standingOfPull } from "../model/pull-notice";
 import { readSyncBar, type WaitReason } from "../model/sync-bar";
 import { useConnectRemote } from "../model/use-connect-remote";
 import { useGitInit } from "../model/use-git-init";
@@ -29,6 +30,7 @@ import { standingOf, useSyncActs } from "../model/use-sync-acts";
 import { BranchFinder } from "./bar/BranchFinder";
 import { BranchLine } from "./bar/BranchLine";
 import { ConnectRemote } from "./bar/ConnectRemote";
+import { PullNoticeCard } from "./bar/PullNoticeCard";
 import { SyncAnswer } from "./bar/SyncAnswer";
 import { NewBranchForm, type NewBranch } from "./bar/NewBranchForm";
 import { SyncBar } from "./bar/SyncBar";
@@ -121,6 +123,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   const { running, wordsFor, message, run, tell, forget } = useSyncActs({
     vaultPath,
     state,
+    refs,
     firstSend: remoteState === "never-sent",
     refresh: refreshAfterAct,
     isOnScreen,
@@ -140,6 +143,17 @@ export function GitPage({ search }: { search: GitSearch }) {
   });
   const found = useFoundAside({ vaultPath, top: status?.initialized ? status.repoRoot : null, readAgain: () => refreshAll(true) });
   const standingFound = found === null ? null : standingOfFound(found, refs);
+  const top = (status?.initialized ? status.repoRoot : null) ?? vaultPath ?? "";
+  const mine = { name: (status?.detached ? status.headShortHash : status?.branch) ?? "", isCommit: status?.detached === true };
+  const merge = useMerge({ vaultPath, mine: mine.name, uncommitted: changedFiles ?? 0, acts: branchActs, failureLookup });
+  const branchOfRow = (row: HTMLElement) => {
+    const { side: id, branch } = row.dataset;
+    const at = id === undefined ? null : placeOfId(id);
+    const name = branch ?? (at?.kind === "branch" || at?.kind === "remote" ? at.name : undefined);
+    return refs === null || name === undefined ? null : mergeSourceOf(refs, name);
+  };
+  const [pullNotice] = pullNotices.use(top);
+  const standingPull = standingOfPull(pullNotice, refs);
   /** The way back from an act ends with the next one that moves files or commits here. */
   const { forget: forgetBranchAct } = branchActs;
   const page = useRef<HTMLElement>(null);
@@ -319,7 +333,9 @@ export function GitPage({ search }: { search: GitSearch }) {
       />
       {turnWait ? <SyncAnswer message={{ tone: "said", place: "line", text: t("turnWait", { behind: turnWait.behind }) }} takesFocus={false} /> : null}
       {message && answersOnLine ? <SyncAnswer message={message} takesFocus={pressed} /> : null}
+      {stage === "ready" && standingPull !== null ? <PullNoticeCard notice={standingPull} failureLookup={failureLookup} takesFocus={pressed} onOpenStash={(hash) => goTo({ kind: "stash", hash })} onClose={() => closePullNotice(top)} /> : null}
       {stage === "ready" && standingFound !== null ? <FoundAsideNotice notice={standingFound} onOpenStash={(hash) => goTo({ kind: "stash", hash })} onClose={branchActs.closeFound} /> : null}
+      {stage === "ready" && branchActs.mergeNotice !== null ? <MergeNoticeCard notice={branchActs.mergeNotice} onClose={branchActs.closeMergeNotice} /> : null}
       {bar && !bar.presses && remote.open ? (
         <ConnectRemote
           url={remote.url}
@@ -369,6 +385,7 @@ export function GitPage({ search }: { search: GitSearch }) {
                   onActed={onActedInFiles}
                   onPull={() => press("pull", bar?.presses?.pull.waits ?? null)}
                   branchActs={branchActs}
+                  onMerge={merge.ask}
                   onNewBranch={(start) => askNewBranch({ name: "", start })}
                   onOpenWork={openWork}
                   onSeeChanges={onSeeChanges}
@@ -412,6 +429,20 @@ export function GitPage({ search }: { search: GitSearch }) {
           )}
         </div>
       )}
+      {stage === "ready" && vaultPath ? <MergeDrag page={page} vaultPath={vaultPath} mine={mine} sourceOf={branchOfRow} waits={branchActs.waits} onDrop={merge.ask} /> : null}
+      {stage === "ready" ? (
+        <BranchMenu
+          page={page}
+          sourceOf={branchOfRow}
+          canSwitch={(source) => refs !== null && switchToOf(refs, source) !== null}
+          onMerge={merge.ask}
+          onSwitch={(source) => {
+            const to = refs && switchToOf(refs, source);
+            if (to) void branchActs.want({ kind: "switch", to });
+          }}
+        />
+      ) : null}
+      <MergeQuestion vaultPath={vaultPath ?? ""} asked={merge.asked} onMerge={() => void merge.go()} onStop={merge.stop} onCancel={merge.cancel} onAgain={merge.again} onSee={branchActs.see} />
       <SwitchQuestion asked={branchActs.asked} onGo={(way) => void branchActs.go(way)} onCancel={branchActs.cancel} onAgain={(goal) => void branchActs.want(goal)} onSee={branchActs.see} />
     </main>
   );

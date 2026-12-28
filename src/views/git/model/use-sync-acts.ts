@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent } from "react";
 import { useTranslations } from "use-intl";
 
+import type { ListedRefs } from "@/shared/contract/git-history";
 import { gitErrorMessage, gitFetch, gitPull } from "@/shared/lib/git/tauri-git";
 import { parseNativeError } from "@/shared/lib/desktop-shell/native-error";
 import type { FailureLookup } from "@/shared/lib/failures/failure-code";
@@ -9,6 +10,7 @@ import { afterRest, holdFor } from "@/shared/lib/scheduling/delays";
 import type { RemoteAction } from "@/widgets/atlas-git-panel";
 import { asOwnAct, folderMemory, forgetRefusedPush, pushBranch } from "@/widgets/git-repository";
 
+import { tellOfPull } from "./pull-notice";
 import type { RepositoryState } from "./use-repository-state";
 
 /** A refused pull names this many files and counts the rest. */
@@ -55,6 +57,7 @@ export function standingOf(state: RepositoryState | null): string {
 export function useSyncActs({
   vaultPath,
   state,
+  refs,
   firstSend,
   refresh,
   isOnScreen,
@@ -62,6 +65,8 @@ export function useSyncActs({
 }: {
   vaultPath: string | null;
   state: RepositoryState | null;
+  /** The names on the screen: a stash that a Pull makes is not among them yet. */
+  refs: ListedRefs | null;
   /** `origin` has never seen this branch: Push creates its remote branch and follows it. */
   firstSend: boolean;
   refresh: () => Promise<RepositoryState | null>;
@@ -95,10 +100,15 @@ export function useSyncActs({
         return answer && said(t("remoteDoneFetch"));
       }
       if (kind === "pull") {
+        const top = state.status.repoRoot ?? vaultPath;
+        // One that failed without an answer, offline for example, says nothing of what an earlier one left.
         const answer = await gitPull(vaultPath);
         if (!answer) return null;
+        tellOfPull(top, answer, refs);
         forgetRefusedPush(vaultPath);
         if (answer.ok) return said(answer.changedFiles === null ? t("remoteDonePullUncounted") : t("remoteDonePull", { count: answer.changedFiles }));
+        // The notice says why, beside where the person's work is.
+        if (answer.failed !== undefined) return null;
         const files = answer.changed ?? answer.inWay;
         const named = files.slice(0, FILES_NAMED);
         return failed(t(answer.changed ? "bar.pullChanged" : "bar.pullInWay", { count: files.length, name: named.join(", "), more: files.length - named.length }));
@@ -113,7 +123,7 @@ export function useSyncActs({
       if (!answer.upstreamSet && answer.message) return failed(gitErrorMessage(answer.message, failureLookup));
       return firstSend ? saidAtLength(t("remoteDoneFirstSend", { branch })) : said(t("remoteDonePush"));
     },
-    [vaultPath, state, firstSend, failureLookup, t],
+    [vaultPath, state, refs, firstSend, failureLookup, t],
   );
 
   const run = useCallback(

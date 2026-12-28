@@ -62,7 +62,7 @@ export function CommitForm({
   const bodyRef = useRef<HTMLTextAreaElement | null>(null);
   const intent = useFocusIntent();
   const isRunning = run !== null;
-  const showsRun = run?.isShown === true;
+  const showsRun = run !== null && run.shownSinceMs !== null;
   const waits: Waits | null = isRunning ? "run" : isDetached ? "branch" : ticked === 0 ? "files" : stalePaths.length > 0 ? "stale" : name.isMissing || name.isUnset ? "name" : null;
   const isTitleNeeded = waits === null && title.trim() === "" && (needsTitle || (said?.kind === "answered" && said.answer.state === "noSubject"));
 
@@ -205,7 +205,7 @@ export function CommitForm({
       {/* Under 1100 the three do not fit beside each other, so the words take the row *Add description* leaves. */}
       {showsRun && (description === null || isRow) ? <div className="mt-2 -mb-1 hidden h-7 items-center @max-[1036px]/git:flex">{running}</div> : null}
       <div className={cn("flex items-center", isRow ? "col-start-2 row-start-1 h-10 gap-2 [&&]:col-span-1" : "mt-2.5 h-8 gap-3")}>
-        <Button size="sm" waiting={waits !== null && !(waits === "run" && !showsRun)} data-testid="git-commit" onClick={press} className={cn("shrink-0", isRow && "h-10")}>
+        <Button size="sm" waiting={waits !== null} data-testid="git-commit" onClick={press} className={cn("shrink-0", isRow && "h-10")}>
           {ticked === 0 ? t("confirmButton") : t(isRow && next.pushesToo && canPush ? "files.commitAndPush" : "files.commit", { count: ticked })}
         </Button>
         {showsRun ? (

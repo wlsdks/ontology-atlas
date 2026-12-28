@@ -86,6 +86,7 @@ export const ACCEPTED = {
       'atlasGit.act.newBranchAsks': 'a Git name, in English in every language as developers know it',
       'atlasGit.act.stash': 'a Git name, in English in every language as developers know it',
       'atlasGit.act.switch': 'a Git name, in English in every language as developers know it',
+      'atlasGit.act.mergeAsk.go': 'a Git name, in English in every language as developers know it',
       'atlasGit.act.pop': 'a Git name, in English in every language as developers know it',
       'atlasGit.act.drop': 'a Git name, in English in every language as developers know it',
       'atlasGit.act.dropYes': 'a Git name, in English in every language as developers know it',

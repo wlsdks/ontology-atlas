@@ -23,7 +23,7 @@ pub(crate) enum BranchActFailure {
     /// `atlas-set-aside.lock` in Git's folder cannot be opened or locked: a link stands there, or the
     /// person may not write it.
     LockUnusable,
-    /// The act log could not say which stash holds the changes, so none was put aside.
+    /// The act log could not say which commit holds the changes, so nothing was begun.
     NotRecorded,
 }
 

@@ -316,6 +316,143 @@ describe("the bar over every place", () => {
     expect(told()).toBeEmptyDOMElement();
   });
 
+  describe("after a Pull that could not leave the person's work in place", () => {
+    const words = koMessages.atlasGit.pullNotice;
+    const OLDER = "57a4".padEnd(40, "0");
+    const HASH = "57a5".padEnd(40, "0");
+    const KEPT = [{ name: "메모, (1).md", heldBy: "/repo/.git/atlas-second-names-1-0/0" }, { name: "", heldBy: "/repo/.git/atlas-second-names-1-0/1" }];
+    const listed = (...hashes: string[]) => ({ repository_refs: () => ({ kind: "read" as const, refs: { ...REFS, stashes: hashes.map((hash) => ({ hash, message: "WIP", isNamed: false, branch: "main", madeAt: "2026-12-28T03:00:00.000Z" })) } }) });
+    const pullEnds = (answer: Answer, ...stashes: string[]) => answerWith({ git_status: { ...TRACKING, behind: 1 }, git_pull: answer }, listed(...stashes));
+    const throwing = (error: string) => () => {
+      throw error;
+    };
+    const notice = () => screen.findByTestId("git-pull-notice");
+    const lines = (card: HTMLElement) => within(card).getAllByRole("listitem").map((line) => line.textContent);
+
+    const reason = (card: HTMLElement) => card.querySelector('[data-part="reason"]')?.textContent;
+
+    it("says in one notice that it failed, why, and that the edits are in Stashes, and opens the newest", async () => {
+      pullEnds({ ok: false, failed: "local-changes", stashes: [HASH], earlierStashes: [OLDER] }, HASH, OLDER);
+      await openPage();
+      await press("pull");
+      const card = await notice();
+      expect(within(card).getByRole("heading")).toHaveTextContent(words.failed);
+      expect(reason(card)).toBe(koMessages.failures["local-changes"]);
+      expect(lines(card)).toEqual([words.inStash, words.earlierToo]);
+      expect(screen.queryByTestId("git-answer")).toBeNull();
+      await waitFor(() => expect(told()).toBeEmptyDOMElement());
+      fireEvent.click(within(card).getByRole("button", { name: koMessages.atlasGit.act.found.show }));
+      await waitFor(() => expect(window.location.search).toContain(HASH));
+    });
+
+    it("claims no overlap where only an earlier Pull left edits", async () => {
+      pullEnds({ ok: true, upstream: "origin/main", changedFiles: 1, earlierStashes: [HASH], earlierCommits: [OLDER] }, HASH);
+      await openPage();
+      await press("pull");
+      const card = await notice();
+      expect(within(card).getByRole("heading")).toHaveTextContent(words.aside);
+      expect(lines(card)).toEqual([words.earlierAlone, words.earlierInCommit.replace("{commit}", OLDER.slice(0, 10))]);
+    });
+
+    it("names the one commit that holds the edits and copies its whole hash", async () => {
+      const writeText = vi.fn(async () => {});
+      vi.stubGlobal("navigator", Object.assign(Object.create(navigator) as Navigator, { clipboard: { writeText } }));
+      try {
+        pullEnds({ ok: false, failed: "local-changes", commits: [HASH] });
+        await openPage();
+        await press("pull");
+        const card = await notice();
+        expect(within(card).getByRole("heading")).toHaveTextContent(words.failed);
+        expect(lines(card)).toEqual([words.inCommit.replace("{commit}", HASH.slice(0, 10))]);
+        fireEvent.click(within(card).getByRole("button", { name: words.copy }));
+        await waitFor(() => expect(writeText).toHaveBeenCalledWith(HASH));
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("says it went well and that the edits overlap where a stash of this Pull holds them", async () => {
+      pullEnds({ ok: true, upstream: "origin/main", changedFiles: 1, stashes: [HASH] }, HASH);
+      await openPage();
+      await press("pull");
+      const card = await notice();
+      expect(within(card).getByRole("heading")).toHaveTextContent(words.pulled);
+      expect(lines(card)).toEqual([words.inStashOverlapped]);
+      await waitFor(() => expect(told()).toHaveTextContent("저장소에서 파일 1개가 바뀌었어요"));
+    });
+
+    it("says why it failed first, then each kept text with its place, and nothing on the line", async () => {
+      pullEnds({ ok: false, failed: "local-changes", kept: KEPT });
+      await openPage();
+      await press("pull");
+      const card = await notice();
+      expect(within(card).getByRole("heading")).toHaveTextContent(words.failed);
+      expect(reason(card)).toBe(koMessages.failures["local-changes"]);
+      expect(card).toHaveTextContent(words.kept);
+      expect(screen.queryByTestId("git-answer")).toBeNull();
+      expect(lines(card)).toEqual([KEPT[0]!.name + KEPT[0]!.heldBy, koMessages.atlasGit.act.keptNameless + KEPT[1]!.heldBy]);
+    });
+
+    it("says of a note that nobody can read that it is one, and not that a text is there", async () => {
+      pullEnds({ ok: true, upstream: "origin/main", changedFiles: 1, kept: [{ name: "", heldBy: "/repo/.git/atlas/note", isNote: true }] });
+      await openPage();
+      await press("pull");
+      const card = await notice();
+      expect(within(card).getByRole("heading")).toHaveTextContent(koMessages.atlasGit.act.noteUnread);
+      expect(lines(card)).toEqual(["/repo/.git/atlas/note"]);
+      expect(card).not.toHaveTextContent(words.kept);
+    });
+
+    it("stands after the person left and came back, and goes when they close it", async () => {
+      pullEnds({ ok: false, failed: "local-changes", kept: KEPT });
+      const first = await openPage();
+      await press("pull");
+      await notice();
+      first.unmount();
+      await openPage();
+      fireEvent.click(within(await notice()).getByRole("button", { name: koMessages.atlasGit.act.close }));
+      expect(screen.queryByTestId("git-pull-notice")).toBeNull();
+    });
+
+    it("drops a text the next Pull no longer names, and keeps the commit nobody names again", async () => {
+      const answers = [{ ok: false, failed: "local-changes", commits: [HASH], kept: KEPT }, { ok: true, upstream: "origin/main", changedFiles: 2 }];
+      pullEnds(() => answers.shift());
+      await openPage();
+      await press("pull");
+      expect(lines(await notice())).toHaveLength(3);
+      await waitFor(() => expect(screen.getByTestId("git-pull")).not.toHaveAttribute("aria-disabled", "true"));
+      await press("pull");
+      await waitFor(() => expect(screen.queryByTestId("git-pull-kept")).toBeNull());
+      const card = await notice();
+      expect(within(card).getByRole("heading")).toHaveTextContent(words.aside);
+      expect(lines(card)).toHaveLength(1);
+    });
+
+    it("keeps a text through a Pull that failed without an answer", async () => {
+      const answers: (() => unknown)[] = [() => ({ ok: true, upstream: "origin/main", changedFiles: 2, kept: KEPT }), throwing("network-unreachable")];
+      pullEnds(() => answers.shift()!());
+      await openPage();
+      await press("pull");
+      await notice();
+      await waitFor(() => expect(screen.getByTestId("git-pull")).not.toHaveAttribute("aria-disabled", "true"));
+      await press("pull");
+      await screen.findByTestId("git-answer");
+      expect(lines(await notice())).toHaveLength(2);
+    });
+
+    it("goes once its stash is gone from the list", async () => {
+      let stashes = [HASH];
+      answerWith({ git_status: { ...TRACKING, behind: 1 }, git_pull: { ok: false, failed: "local-changes", stashes: [HASH] } }, { repository_refs: () => listed(...stashes).repository_refs() });
+      await openPage();
+      await press("pull");
+      await notice();
+      await waitFor(() => expect(screen.getByTestId("git-pull")).not.toHaveAttribute("aria-disabled", "true"));
+      stashes = [];
+      await act(async () => void window.dispatchEvent(new Event("focus")));
+      await waitFor(() => expect(screen.queryByTestId("git-pull-notice")).toBeNull());
+    });
+  });
+
   it("names the person's own changed files a Pull was refused over, and leaves Git's words out", async () => {
     answerWith({ git_status: { ...TRACKING, behind: 1 }, git_pull: { ok: false, changed: ["src/app.ts", "메모.md"] } });
     await openPage();
@@ -839,6 +976,16 @@ describe("the places of the sidebar", () => {
     first.unmount();
     const again = await arrive();
     await waitFor(() => expect(addressOf(again.router)).toBe("/ko/git/?tab=history"));
+  });
+
+  it("asks for the plain history of the checked-out commit before the files are read, and once", async () => {
+    let answer = (_: unknown) => {};
+    answerWith({ ...NOTHING, git_repository_changes: () => new Promise((resolve) => (answer = resolve)) }, { branch_tree: () => ({ kind: "unread", why: "unreadable" }) });
+    await arrive("/ko/git/?tab=history");
+    await waitFor(() => expect(called("git_repository_history")).toHaveLength(1));
+    expect(called("fork_of_ref")).toEqual([expect.objectContaining({ hash: "f".repeat(40) })]);
+    await act(async () => answer({ ...CHANGES, head: "f".repeat(40) }));
+    expect(called("git_repository_history")).toHaveLength(1);
   });
 
   it("reads another branch from a press on it, and asks Git to change nothing", async () => {

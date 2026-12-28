@@ -24,8 +24,8 @@ export interface CommitRun {
   /** The files left out at the press. Asked later, the ticks no longer say it: a read drops those of files that went. */
   leftOut: readonly string[];
   sinceMs: number;
-  /** It has taken long enough for the form to say so. */
-  isShown: boolean;
+  /** Since when the form says so: `null` until it has taken long enough. */
+  shownSinceMs: number | null;
   /** What it came to, held until the files are read again: the words never stand beside old rows. */
   outcome: CommitSaid | null;
 }
@@ -66,7 +66,7 @@ function wasMade(said: CommitSaid): boolean {
  * it shows nothing.
  */
 export function pushHeldBy({ run }: NextCommit): "running" | "unnamed" | null {
-  if (!run?.outcome) return run?.isShown ? "running" : null;
+  if (!run?.outcome) return run && run.shownSinceMs !== null ? "running" : null;
   const isWhole = run.outcome.kind === "answered" && run.outcome.answer.state === "committed" && run.outcome.answer.alsoHeld.length === 0;
   return wasMade(run.outcome) && !isWhole ? "unnamed" : null;
 }

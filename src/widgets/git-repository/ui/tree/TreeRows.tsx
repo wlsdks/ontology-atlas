@@ -1,4 +1,4 @@
-import { memo, useId } from "react";
+import { memo, useId, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { useTranslations } from "use-intl";
 
@@ -11,11 +11,14 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import type { BesideTitle } from "../../lib/beside-title";
 import { MERGED, mergedAlone, readSubject } from "../../lib/read-subject";
+import { BRANCH_MENU_KEYS } from "../acts/BranchMenu";
 import { CutName } from "../CutName";
 import { Subject } from "../history/Subject";
 import { ListLine } from "../ListLine";
 
 interface RowPlace {
+  /** Its name in the list, by which it is found when the rows move. */
+  name: string;
   index: number;
   top: number;
   height: number;
@@ -23,7 +26,9 @@ interface RowPlace {
   onFocus: (index: number) => void;
 }
 
-const HOVER = "hover:bg-[color:var(--color-overlay-1)]";
+/** Gone before the rows over it, on their way down, come to where it stands. */
+const LEAVING = "pointer-events-none motion-safe:animate-[overlayFadeOut_calc(var(--motion-fast)/2)_var(--motion-ease)_both]";
+const HOVER = "hover:bg-[color:var(--color-overlay-1)] in-data-menu-open:bg-[color:var(--color-overlay-1)]";
 const TERTIARY = "text-[color:var(--color-text-tertiary)]";
 /** Where every title starts, right of three lines. */
 const TITLE = "pl-[calc(2*var(--git-lane-step)+--spacing(4.5))]";
@@ -43,7 +48,9 @@ export interface TwigWords {
 }
 
 /** One commit of the tree, wherever it stands. A branch's row says the newest commit on it and the branch's name. */
-export const TreeCommitRow = memo(function TreeCommitRow({ kind, commit, index, top, height, tabIndex, room, isOpen, twig, beside, openable, isUnfolded, onOpen, onFocus, onToggle }: RowPlace & {
+export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, commit, index, top, height, tabIndex, room, isOpen, twig, beside, openable, isUnfolded, onOpen, onFocus, onToggle, isLeaving = false }: RowPlace & {
+  /** Its branch was merged, and it fades where it stood. */
+  isLeaving?: boolean;
   kind: "commit" | "twig" | "inner";
   commit: GitPastCommit;
   /** The column's width: a change of it fits the title again. */
@@ -65,7 +72,7 @@ export const TreeCommitRow = memo(function TreeCommitRow({ kind, commit, index, 
   const short = commit.merge ? mergedAlone(title) : title;
   const [name = "", ...others] = twig?.names ?? [];
   return (
-    <ListLine top={top} height={height} data-testid="git-tree-row" data-kind={kind} data-commit={commit.hash} data-branch={twig === null ? undefined : name} className="-left-3.5 right-0">
+    <ListLine top={top} height={height} {...(isLeaving ? { "aria-hidden": true, inert: true } : { "data-line": line, "data-testid": "git-tree-row", "data-kind": kind, "data-commit": commit.hash, "data-branch": twig === null ? undefined : name })} className={cn("-left-3.5 right-0", isLeaving && LEAVING)}>
       <div className={cn("group relative flex min-w-0 flex-1 items-center gap-3.5 text-body", TITLE_IN_ROW, isOpen ? GIT_ROW_OPEN : cn("mr-2.5 rounded-card pr-2.5", HOVER))}>
         <RowButton
           data-row-index={index}
@@ -74,7 +81,7 @@ export const TreeCommitRow = memo(function TreeCommitRow({ kind, commit, index, 
           aria-labelledby={twig === null ? `${id}-title` : `${id}-title ${id}-branch`}
           aria-describedby={cn(openable !== null && `${id}-toggle`, beside !== null && `${id}-beside`) || undefined}
           aria-expanded={openable === null ? undefined : isUnfolded}
-          aria-keyshortcuts={openable === null ? undefined : "ArrowRight ArrowLeft"}
+          aria-keyshortcuts={cn(openable !== null && "ArrowRight ArrowLeft", twig !== null && BRANCH_MENU_KEYS) || undefined}
           onFocus={() => onFocus(index)}
           onClick={() => onOpen(commit.hash)}
           className="absolute inset-0 rounded-[inherit]"
@@ -119,9 +126,9 @@ export const TreeCommitRow = memo(function TreeCommitRow({ kind, commit, index, 
 });
 
 /** Commits or branches that wait for a press. */
-export function TreeMoreRow({ index, top, height, tabIndex, words, onPress, onFocus }: RowPlace & { words: string; onPress: () => void }) {
+export function TreeMoreRow({ name, index, top, height, tabIndex, words, onPress, onFocus }: RowPlace & { words: string; onPress: () => void }) {
   return (
-    <ListLine top={top} height={height} data-testid="git-tree-more" className="-left-3.5 right-0">
+    <ListLine top={top} height={height} data-line={name} data-testid="git-tree-more" className="-left-3.5 right-0">
       <RowButton size="sm" data-row-index={index} tabIndex={tabIndex} onFocus={() => onFocus(index)} onClick={onPress} className={cn("mr-2.5 h-full min-h-0 rounded-card py-0 pr-2.5 text-body", TITLE_IN_ROW, TERTIARY, HOVER)}>
         {/* No role: what a status says is left out of its button's name. */}
         <span aria-live="polite">{words}</span>
@@ -134,17 +141,32 @@ export function TreeMoreRow({ index, top, height, tabIndex, words, onPress, onFo
 export interface HeadingWords {
   name: string;
   beside: string | null;
+  /** What an act on the branch came to, in place of `beside`. */
+  said?: HeadingAnswer | null;
+}
+
+export interface HeadingAnswer {
+  words: string;
+  /** The whole of it, for a listener and on hover. */
+  whole: string;
+  press: ReactNode;
 }
 
 /** The words of a heading: 20 high, 6 over its first row. */
 const HEADING = "items-end gap-2 pb-[6px] text-body";
 const KEPT_END = 12;
 
-export function HeadingLine({ name, beside }: HeadingWords) {
+export function HeadingLine({ name, beside, said = null }: HeadingWords) {
   return (
     <>
       <CutName name={name} keepEnd={KEPT_END} className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]" />
-      {beside === null ? null : <span className={cn("shrink-0", TERTIARY)}>{beside}</span>}
+      {said !== null ? (
+        <span title={said.whole} data-testid="git-tree-said" className="git-fade-in flex shrink-0 grow items-end gap-2 text-[color:var(--color-text-secondary)]">
+          <span aria-hidden>{said.words}</span>
+          <span role="status" className="sr-only">{said.whole}</span>
+          {said.press === null ? null : <span className="-mb-1 ml-auto shrink-0">{said.press}</span>}
+        </span>
+      ) : beside === null ? null : <span className={cn("shrink-0", TERTIARY)}>{beside}</span>}
     </>
   );
 }

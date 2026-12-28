@@ -89,10 +89,32 @@ Before it merges, Atlas looks at what the merge would write. If a file no commit
 holds stands there, such as an ignored `.env`, nothing is merged: the page names
 the first five such files and counts the rest. An ignored file that already
 equals the incoming one stops nothing. Git itself refuses to merge over the
-person's uncommitted changes, and those files are named the same way. The
-fetched commits stay, so the next
-Pull starts from them. A file another program writes between the look and the
+person's uncommitted changes, and those files are named the same way. Where
+both sides have commits, a merge that Git gives up, for example because a
+folder takes no file, puts every tracked file back as committed. An edit Git
+was told not to look at (`--assume-unchanged`), and a file that stands where a
+committed folder was, would go with it. Such a file stops no Pull: it has a
+second name in Git's folder while Git runs, and Atlas puts it back. Where another
+program wrote a newer text there meanwhile, that one stays, and the answer names
+the file that holds the older one. Only where the disk gives it no second name does
+it stop the Pull and is named. Edits Git can see are held in a commit for the
+same time. Where Git could not bring them all back, that commit is on the list of
+stashes and the answer names it, beside the reason Git gave. If Atlas was ended on
+the way, the next Pull or merge does that; a note of that commit it can no longer
+read is named by its own place until somebody removes it. It also names a stash that Git itself
+left there because the edits did not fit what came. A text an earlier Pull kept is named
+however this one ends. The fetched commits stay, so the next Pull starts from them. A file another program writes between the look and the
 merge is not seen.
+
+A notice under the title bar, the one a stash cut short uses, says whether the Pull
+went through, why where it did not, and where the person's uncommitted work is: in
+Stashes, with *Show the stash*, and whether it overlapped with what came; in one commit, with a press that copies its hash; or in a file in Git's
+folder, named with the file it belongs to. It stays through a change of screen. It
+goes when the person closes it, when its stash leaves the list, and for a file in
+Git's folder when a later Pull no longer names it. A commit is named by no later
+Pull, so it stays until closed. Quitting Atlas ends the notice: the next Pull names
+the files again, but not such a commit. The rules are in
+`src/views/git/model/pull-notice.ts`.
 
 Atlas also stops when it cannot foresee the merge (`pull-not-foreseeable`):
 another merge strategy than Git's own, a merge option it does not know, several
@@ -179,6 +201,32 @@ to stand in the row.
   Where only a stash would change them, only bringing them is offered. Files that
   another program saves during the press stop it: they are named, with *See the
   files* and *Switch again*, which asks anew.
+- **Merge** brings a branch, or a remote's, into the checked-out one and into no
+  other. There are three ways to it, and each only asks: drag the branch's row, of the
+  sidebar or of the tree, onto the band of the checked-out branch; press *Merge* in the
+  head over its commits; or open the row's menu by a right click or Shift+F10. A drag
+  begins once the pointer has moved a few pixels with the button held; Escape, a drop
+  elsewhere and leaving the window end it with nothing done. A branch that cannot be
+  merged says why in the band, before the drop.
+  - The window names both branches, the commits and files that come in, and the files
+    that would conflict. *Merge and fix conflicts* stops at those in Changes. Files that a
+    program of the person's Git settings merges are named, since nobody can foresee them.
+    With uncommitted files in the way, a setting Atlas cannot foresee or no name for the
+    commit, there is no Merge press and the reason stands in its place.
+  - While Git works the window has *Stop*, which ends it as a commit is ended.
+  - After it the checked-out branch's heading says *Merged*, with *Undo merge*. The press
+    is left out where another act followed or a remote has the merge, and the heading's
+    hint says why. It is offered until the branch moves on or Atlas closes.
+  - Where Git gives a merge up, or could not write a file, a notice names the files and
+    where their text from before is kept. Edits that are only in a stash open it, with Pop.
+    Files Git left behind stand apart from those that changed meanwhile, which may be
+    somebody's work. *Nothing changed* is said only where a comparison showed it. After an
+    undoing, the notice names each file that did not go back, or says that nobody could
+    look. A merge that landed on another branch, as another program had switched, names it.
+  - What an earlier merge wrote, and a cut-off or an undoing left in the way, is named as
+    its leftover, not as a file to commit. *Check again* also counts the uncommitted files
+    anew. Edits that only a commit holds are first put in Stashes, by a press that says so
+    and merges nothing; the window then looks again and offers the merge.
 - **New branch** starts from the checked-out commit and takes the uncommitted files
   along; over a tag it starts from the tag's commit. Why a name cannot be had stands
   beside the field.

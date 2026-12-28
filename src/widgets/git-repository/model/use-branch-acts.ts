@@ -3,7 +3,7 @@ import { useTranslations } from "use-intl";
 
 import type { Stash } from "@/shared/contract/git-history";
 import type { AgentHere } from "@/shared/lib/git/use-agents-here";
-import { createBranch, dropStash, makeStash, restoreStash, returnStash, switchBranch, type BranchAnswer, type BranchRefusal, type BranchSwitched, type ChangesGo, type Here } from "@/shared/lib/git/repository/branch-acts";
+import { createBranch, dropStash, makeStash, mergeBranch, prepareCreate, prepareSwitch, restoreStash, returnStash, switchBranch, undoMerge, type AtConflict, type BranchAnswer, type BranchRefusal, type BranchSwitched, type ChangesGo, type Here, type MergeLooked, type Prepared } from "@/shared/lib/git/repository/branch-acts";
 import { gitRepositoryCommit } from "@/shared/lib/git/repository/history";
 import { gitRepositoryChanges } from "@/shared/lib/git/repository/changes";
 import { gitErrorMessage, type GitStatusResult } from "@/shared/lib/git/tauri-git";
@@ -11,10 +11,15 @@ import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 
 import { CHANGES, type GitPlace } from "../lib/git-place";
-import { actWaitOf, branchActs, branchOf, offerOver, offerWithoutStash, placeOfSaid, type ActWait, type BranchAct, type BranchSaid, type DroppedStash, type LeftCommit, type SwitchGoal, type SwitchOffer, type SwitchQuestion } from "./branch-acts";
+import { actWaitOf, branchActs, branchOf, offerOver, offerWithoutStash, placeOfSaid, type ActWait, type BranchAct, type BranchSaid, type DroppedStash, type LeftCommit, type MergeNotice, type SwitchGoal, type SwitchOffer, type SwitchQuestion } from "./branch-acts";
 import { asOwnAct } from "./own-acts";
 import { useFoundNotice } from "./found-aside";
-import { useFailureWords, useRefusalWords } from "./use-refusal-words";
+import { useKnownChangedFileCount } from "./use-changed-file-count";
+import { useFailureWords, useRefusalWords, type SaidRefusal } from "./use-refusal-words";
+import type { MergeSource } from "./use-merge";
+
+/** Why a merge did not begin, for the window that asked. */
+export type MergeRefused = { kind: "refused"; why: SaidRefusal } | { kind: "waits"; wait: ActWait } | { kind: "found-aside" };
 
 export interface BranchActs {
   running: BranchAct | null;
@@ -42,6 +47,13 @@ export interface BranchActs {
   pop: (stash: Stash, files: number | null) => Promise<void>;
   drop: (stash: Stash, files: number | null) => Promise<void>;
   putBack: (dropped: DroppedStash) => Promise<void>;
+  /** Merges what the person was shown. Answers why nothing was begun; anything else it came to is told in its place. */
+  merge: (asked: { source: MergeSource; looked: MergeLooked; atConflict: AtConflict }) => Promise<MergeRefused | null>;
+  /** Takes the merge that was said last back. */
+  undoMerge: () => Promise<void>;
+  landing: { before: string; commit: string; how: "forward" | "merge" } | null;
+  mergeNotice: MergeNotice | null;
+  closeMergeNotice: () => void;
   /** Closes what a press or the page found of a stash that was cut off. */
   closeFound: () => void;
   /** Git did something else, so what the last act came to no longer stands. */
@@ -88,7 +100,8 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   const failureWords = useFailureWords(failureLookup);
   const { tellFound, wasPressed, closeFound } = useFoundNotice(status?.repoRoot ?? null);
   const folder = vaultPath ?? "";
-  const [{ running, asked, said, dropped, left, toSee }, change] = branchActs.use(folder);
+  const knownFiles = useKnownChangedFileCount(vaultPath);
+  const [{ running, asked, said, dropped, left, toSee, landing, mergeNotice }, change] = branchActs.use(folder);
   const waits = actWaitOf(here, status, isBusy);
   /** An agent may begin while the question stands. */
   const waitsNow = useLatestRef(waits);
@@ -102,7 +115,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
     onBegin();
     if (wait !== null && (mustWait || wait === "busy")) return onRefused(t(`waits.${wait}`));
     wasPressed();
-    change(keepsQuestion ? { running: kind } : { running: kind, asked: null });
+    change({ running: kind, landing: null, ...(keepsQuestion ? {} : { asked: null }) });
     try {
       await asOwnAct(folder, work);
     } catch (error) {
@@ -123,6 +136,9 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
     if (answer.kind === "unknown") return onRefused(t("unknown"));
     return answer.why.kind === "found-aside" ? tellFound(answer.why.found) : onRefused(wordsOf(answer.why));
   };
+
+  const notice = (part: Partial<MergeNotice> & Pick<MergeNotice, "ended">) =>
+    change({ mergeNotice: { id: (branchActs.of(folder).mergeNotice?.id ?? 0) + 1, elsewhere: null, notWritten: [], left: [], changed: [], kept: [], said: [], ...part } });
 
   // eslint-disable-next-line no-restricted-syntax -- only a number or a title in a sentence, which stands without it too
   const commitOf = (hash: string) => gitRepositoryCommit(folder, hash).catch(() => null);
@@ -153,13 +169,10 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
     }
     return refuse(answer);
   };
-  const goTo = async (goal: SwitchGoal, from: Here, way: ChangesGo, files: SwitchTry["files"], before: SwitchOffer) => {
-    const answer =
-      goal.kind === "switch"
-        ? await switchBranch(folder, { to: goal.to, changes: way, seen: from })
-        : await createBranch(folder, { name: goal.name, start: { kind: "at", commit: goal.commit, changes: way }, seen: from });
-    await landSwitch(answer, { goal, from, way, files, before });
-  };
+  const prepare = (goal: SwitchGoal, from: Here, way: ChangesGo): Prepared<BranchAnswer<BranchSwitched>> =>
+    goal.kind === "switch"
+      ? prepareSwitch(folder, { to: goal.to, changes: way, seen: from })
+      : prepareCreate(folder, { name: goal.name, start: { kind: "at", commit: goal.commit, changes: way }, seen: from });
 
   /** Of one whose files the page has not read yet; 0 when they cannot be. */
   const filesOf = async (stash: Stash, files: number | null) => files ?? (await commitOf(stash.hash))?.paths.length ?? 0;
@@ -181,17 +194,20 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
     ),
     want: (goal) =>
       run("switch", async () => {
+        // With no file to ask about, the way there is looked at beside them.
+        const ahead = knownFiles === 0 && !hasOpenAgent ? prepare(goal, seen, "bring") : null;
         const changes = await gitRepositoryChanges(folder);
         const files = { files: (changes?.rows ?? []).slice(0, FILES_LISTED).map(({ path, added, removed }) => ({ path, added, removed })), total: changes?.total ?? 0 };
         if (files.total > 0 || hasOpenAgent) change({ asked: { goal, seen, ...files, hasOpenAgent, offers: BOTH } });
         else {
           change({ asked: null });
-          await goTo(goal, seen, "bring", files, BOTH);
+          await landSwitch(await (ahead ?? prepare(goal, seen, "bring"))(), { goal, from: seen, way: "bring", files, before: BOTH });
         }
       }, { keepsQuestion: true }),
     go: async (way) => {
       if (asked === null) return;
-      await run("switch", () => goTo(asked.goal, asked.seen, way, { files: asked.files, total: asked.total }, asked.offers));
+      const { goal, seen: from, files, total, offers } = asked;
+      await run("switch", async () => landSwitch(await prepare(goal, from, way)(), { goal, from, way, files: { files, total }, before: offers }));
     },
     cancel: useCallback(() => change({ asked: null }), [change]),
     back: async () => {
@@ -250,6 +266,77 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
         await open({ kind: "stashed", stash: stash.hash, files, ended: { kind: "put-back" } });
         change({ dropped: branchActs.of(folder).dropped.filter((each) => each.stash.hash !== stash.hash) });
       }, { mustWait: false }),
+    landing,
+    mergeNotice,
+    closeMergeNotice: useCallback(() => change({ mergeNotice: null }), [change]),
+    merge: async ({ source, looked, atConflict }) => {
+      const wait = waitsNow.current;
+      if (wait !== null) return { kind: "waits", wait };
+      let refused: MergeRefused | null = null;
+      await run("merge", async () => {
+        const answer = await mergeBranch(folder, { from: source.from, commit: looked.commit, atConflict, seen: looked.here });
+        switch (answer.kind) {
+          case "merged": {
+            const { how, before, commit, elsewhere, notWritten, kept } = answer;
+            change({ landing: { before, commit, how }, mergeNotice: null });
+            // What was counted before the press is of the branch the person saw.
+            await open({ kind: "merged", branch: (elsewhere ?? looked.here).branch ?? "", theirs: source.name, commits: elsewhere === null ? looked.commits : null, before, commit });
+            if (elsewhere !== null || notWritten === null || notWritten.length > 0 || kept.length > 0) notice({ ended: "merged", elsewhere, notWritten, kept });
+            return;
+          }
+          case "stopped": {
+            const { because, elsewhere } = answer;
+            if (elsewhere !== null) notice({ ended: "stopped", elsewhere });
+            if (because.kind !== "conflicts") return open({ kind: "merge-stopped", because: because.kind, said: because.kind === "no-commit" ? because.said : [] });
+            change({ said: null });
+            await refresh();
+            if (isOnScreen()) onOpen(CHANGES);
+            return;
+          }
+          case "taken-back":
+            await refresh();
+            return onRefused(t("merged.takenBack"));
+          case "only-stashed": {
+            const { stash, left: still, kept, said: words } = answer;
+            return open({ kind: "stashed", stash, files: 0, ended: { kind: "not-merged", left: still, kept, said: words } });
+          }
+          case "given-up": {
+            const { left: still, changed, kept, said: words } = answer;
+            await refresh();
+            return notice({ ended: "given-up", left: still, changed, kept, said: words });
+          }
+          case "refused":
+            if (answer.why.kind === "found-aside") {
+              refused = { kind: "found-aside" };
+              if (looked.against?.kind !== "edits-aside") return refuse(answer);
+              // This press was for them, and its window goes on by itself.
+              await refresh();
+              return tellFound(answer.why.found, false);
+            }
+            await refresh();
+            refused = { kind: "refused", why: answer.why };
+            return;
+          default:
+            return refuse(answer);
+        }
+      });
+      return refused;
+    },
+    undoMerge: async () => {
+      if (said?.kind !== "merged") return;
+      const { branch, before, commit } = said;
+      await run("undoMerge", async () => {
+        const answer = await undoMerge(folder, { branch, before, commit });
+        if (answer.kind !== "undone" && answer.kind !== "only-files") return refuse(answer);
+        const { notWritten } = answer;
+        const isWhole = notWritten?.length === 0;
+        if (answer.kind === "undone" && isWhole) return open({ kind: "merge-undone", branch, commit: before });
+        await refresh();
+        change({ said: null });
+        if (isWhole) return onRefused(t("merged.onlyFiles"));
+        return notice({ ended: answer.kind, notWritten });
+      });
+    },
     closeFound,
     forget: useCallback(() => change({ said: null }), [change]),
   };
