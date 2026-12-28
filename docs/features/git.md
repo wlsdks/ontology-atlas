@@ -36,9 +36,10 @@ repository's settings cannot send it to another folder.
 It is the same over every place: the folder, the branch, what stands between this
 computer and the remote, then New branch and Stash, then Fetch, Pull and Push.
 
-- **The branch.** Its remote branch is in the hint, and a press on it opens the
-  list of branches ([below](#branches-and-stashes)). With no branch checked out, a
-  short commit hash and "No branch" stand there.
+- **The branch**, while the sidebar is folded or lies over the list: beside the list
+  the sidebar's band says it, and only one of the two opens the list of branches
+  ([below](#branches-and-stashes)). Its remote branch is in the hint. With no branch
+  checked out, a short commit hash and "No branch" stand there.
 - **What to do next.** Pull and Push hold the number of commits they would bring
   or send, in the first ink where there is something to do. The numbers are from
   the last fetch, so the remote may have moved since; how long ago it was goes on
@@ -102,37 +103,51 @@ itself runs the person's driver once. The rules are in
 
 ## The sidebar
 
-- **Places** come first: Changes with its number of files, History, and Ontology,
+Four parts from top to bottom, each on its own ground: where the person stands, the
+places of the page, the branches by what needs the person, and the names looked for
+less often.
+
+- **The band** names the checked-out branch, which has no row below, and how many of
+  its commits the default branch does not have; for the default branch that is its
+  distance from the remote's. When an agent waits or works on it, that comes first. A
+  press opens the list of branches. On no branch it shows the short commit and says so.
+- **Places**: Changes with its number of files, History, and Ontology,
   called *Documents* in a folder without concepts and left out for one without
   documents. A plain arrival opens Changes when a file is uncommitted, else
   History; the next one opens what was left. The address names every place:
   `?tab=changes`, `history` or `ontology`, and `?at=branch:<name>`, `remote:`,
   `tag:`, `stash:<commit>` or `worktree:<folder>`. `?commit=<hash>` alone opens
   History, and an address that names something gone falls back to a plain arrival.
-- **Sections** fold: Branches, open at first, Remotes, Tags, Stashes, Worktrees
-  and Submodules, each with its number while it is folded. Stashes always stands;
-  the others are left out at none, and Worktrees when this folder is the only one.
-- **Branches.** The checked-out one is first, ticked, under its whole name. Then
-  `main` or `master`, the others without a `/`, and folders by the part before the
-  first `/`, closed until a branch in them is looked at, and last those that share
-  that part with no other. At the right of each stands
-  how many of its commits the default branch does not have (the one `origin/HEAD`
-  names, else `main` or `master`); the names come first and keep their place when
-  the numbers do. `5↓` after a name counts what the branch it follows has over it, as
-  of the last fetch. The hover text of a branch open in another folder names it.
-  On no branch, the commit that is checked out stands ticked over them.
-- **Agents.** A branch says when a Claude Code session Atlas can see works, waits for
-  the person or is open in the folder that has the branch, of several the most
-  pressing, and so does the folded folder over it. A branch that says nothing may
-  still have one: Atlas sees Claude Code alone, on macOS, with the list of sessions
-  switched on.
-- **A field** finds a branch, a tag or a worktree by name, once there are more than
-  eight branches and tags. Enter opens the first one found and Escape clears it.
+  History stays lit while the checked-out branch's own commits are open.
+- **Branches**, each once, with the time of its last commit:
+  1. those with an agent, two lines high: waiting for the person, then working, then
+     open. Five are shown, and *Show 3 more* unfolds the others;
+  2. the default branch, the one `origin/HEAD` names, else `main` or `master`;
+  3. *Not in main yet*, the newest commit first: ten, and the others folded. A branch
+     whose commits Git could not count stands here;
+  4. *All in main*, folded.
+
+  The names of the groups say what is measured against, such as `origin/main`. The
+  counts come after the names: until then, and without a default branch, all stand in
+  one list. The order changes at once, never while the pointer moves over it. A name
+  too long for its row is cut in its middle; its hint says it whole, with the
+  worktree that has the branch open and the commits to pull as of the last fetch.
+- **Agents.** Atlas sees Claude Code alone, on macOS, with the list of sessions
+  switched on, so a branch that says nothing may still have one. Of several sessions
+  on a branch the most pressing one is said.
+- **A field** over the branches finds a branch, a tag, a stash or a worktree by name,
+  once there are more than eight branches and tags. What it finds stands flat, out of
+  every fold, the checked-out branch too. Enter opens the first one and Escape clears
+  the field.
+- **The foot** holds Remotes, Tags, Stashes, Worktrees and Submodules, folded, each
+  with its number. It is always in view: an unfolded one scrolls inside its own room,
+  and the branches give theirs up first. Stashes always stands; the others are left
+  out at none, and Worktrees when this folder is the only one.
 - At most 1,000 branches and tags are read, and 200 of each other kind; a line
   under them says how many more there are.
-- It is one stop of the keyboard: Up and Down move, Right and Left unfold and
-  fold, Enter opens.
-- A press beside the field folds it. In a window under 1360 it starts folded, and a
+- Its rows are one stop of the keyboard: Up and Down move through all parts, Right
+  and Left unfold and fold, Enter opens.
+- A press in the band folds the sidebar. In a window under 1360 it starts folded, and a
   press before the name over the list brings it over the list until something is
   chosen, Escape is pressed or the page beside it is. The search for a commit is
   then an icon in that line and opens over it.
@@ -156,7 +171,8 @@ screen with stashes made again.
 - **The list under the branch's name** holds a field, the checked-out branch, the
   others with those used last first, and under *Branches used in other folders*
   those another worktree has open. Typing narrows it; Enter switches to the marked
-  one, or opens to read one that is open elsewhere, and Escape returns to the name.
+  one, or opens to read the checked-out one or one that is open elsewhere, and Escape
+  returns to the name.
 - **Switch** stands in the head over a branch's commits. With nothing uncommitted
   it goes at once. Otherwise it asks once, over the list of those files:
   *Bring them* leaves them as they are, uncommitted, and *Stash* puts them aside
@@ -181,8 +197,8 @@ screen with stashes made again.
   stash was made, it is opened with Pop, also when the switch after it did not
   happen, with the reason, or when nobody can tell whether it did: then only what
   was read again is said.
-- **A commit left on no branch** by a switch keeps a row under the checked-out
-  branch, with *New branch*, until a branch is made at it or Atlas closes.
+- **A commit left on no branch** by a switch keeps a row over the
+  branches, with *New branch*, until a branch is made at it or Atlas closes.
 - **An agent in this folder.** While a Claude Code session works or waits for an
   answer in the open folder's own worktree, Switch, New branch, Stash and Pop change
   nothing and say why. One that is open and idle is named in the question. A session

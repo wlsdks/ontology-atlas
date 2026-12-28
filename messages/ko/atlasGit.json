@@ -517,10 +517,15 @@
     "noStashes": "Stash한 변경이 여기 보관돼요",
     "noMatch": "맞는 이름이 없어요",
     "more": "외 {count, number}개",
-    "notInDefault": "{branch}에 없는 커밋",
     "dropped": "되돌리기",
     "openIn": "워크트리 {folder}에 열려 있어요",
-    "left": "떠나온 커밋"
+    "left": "떠나온 커밋",
+    "files": "파일 {count, number}개",
+    "lastCommit": "마지막 커밋",
+    "lastCommitAt": "마지막 커밋 {when}",
+    "showMore": "{count, number}개 더 보기",
+    "notInYet": "아직 {branch}에 안 들어간 브랜치",
+    "allIn": "{branch}에 모두 들어간 브랜치"
   },
   "place": {
     "notHeld": "{count, plural, =0 {커밋이 모두 {branch}에 있어요} other {{branch}에 없는 커밋 #개}}",

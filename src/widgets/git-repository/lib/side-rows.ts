@@ -1,22 +1,51 @@
-import type { ListedRefs, LocalBranch, Stash } from "@/shared/contract/git-history";
+import type { ListedRefs, LocalBranch, PastDefault, Stash } from "@/shared/contract/git-history";
 
+import type { AgentState } from "./agents-on-branches";
+import type { BranchesByNeed } from "./branches-by-need";
 import { CHANGES, HISTORY, ONTOLOGY, placeId, type GitPlace } from "./git-place";
 import type { ListItem } from "./list-items";
 
-export type SideSection = "branches" | "remotes" | "tags" | "stashes" | "worktrees" | "submodules";
+/** What the foot of the sidebar holds. */
+export type FootSection = "remotes" | "tags" | "stashes" | "worktrees" | "submodules";
+export type SideSection = "branches" | FootSection;
 
-/** 0 for a place or a section, 1 for what a section holds, 2 for what a folder in it holds. */
+/** 0 for a place or a section, 1 for what a section holds, 2 for what is folded into that. */
 export type SideLevel = 0 | 1 | 2;
+
+/** The rest of a list too long for one look, and the branches the default one holds whole. */
+type FoldedBranches = "moreAgents" | "moreBranches" | "inDefault";
+
+export interface NameRow {
+  kind: "name";
+  key: string;
+  place: GitPlace;
+  level: SideLevel;
+  name: string;
+  /** The whole name, or the folder of a worktree. */
+  title: string;
+  /** What it is one of. */
+  section: SideSection;
+  branch: LocalBranch | null;
+  agent: AgentState | null;
+  /** Commits that the default branch does not hold; `null` where that is not known. */
+  commits: number | null;
+  /** It stands on a ground of its own, two lines high. */
+  isCard?: true;
+  /** So many branches, it and those after it, are not in the default one yet, which is said over it. */
+  leads?: number;
+  /** A deleted stash that can still be put back. */
+  isDropped?: true;
+  /** A commit a switch left on no branch. */
+  isLeft?: true;
+}
 
 export type SideRow =
   | { kind: "place"; key: string; place: GitPlace; count: number | null }
   | { kind: "section"; key: string; section: SideSection; count: number; isOpen: boolean }
-  /** `branches` for a folder of local branches, whose numbers stand beside each of them. */
-  | { kind: "folder"; key: string; name: string; count: number; isOpen: boolean; branches: readonly LocalBranch[] | null }
-  /** The commit that is checked out alone, on no branch. */
-  | { kind: "head"; key: string; hash: string }
-  /** `title` is the whole name, or the folder of a worktree. `isDropped`: a deleted stash that can still be put back. `isLeft`: a commit a switch left on no branch. */
-  | { kind: "name"; key: string; place: GitPlace; level: SideLevel; name: string; title: string; branch: LocalBranch | null; isDropped?: true; isLeft?: true }
+  /** A remote. */
+  | { kind: "folder"; key: string; name: string; count: number; isOpen: boolean }
+  | { kind: "fold"; key: string; holds: FoldedBranches; count: number; isOpen: boolean }
+  | NameRow
   /** Nothing opens: the commit it is set to stands beside it. */
   | { kind: "submodule"; key: string; path: string; hash: string }
   | { kind: "note"; key: string; says: "noStashes" | "noMatch" }
@@ -25,31 +54,20 @@ export type SideRow =
 
 /** More names than this are looked for by typing. */
 export const NAMES_AT_A_LOOK = 8;
-/** The names a repository gives its main branch where nothing else says which it is. */
-const DEFAULT_BRANCHES = ["main", "master"];
+const AGENTS_AT_A_LOOK = 5;
+const BRANCHES_AT_A_LOOK = 10;
 
-/** The part of a branch's name that stands for its folder; `null` for one of none. */
-export function folderOfBranch(name: string): string | null {
-  const slash = name.indexOf("/");
-  return slash > 0 ? name.slice(0, slash) : null;
-}
+const FOLD_KEY: Readonly<Record<FoldedBranches, string>> = { moreAgents: "branches/agents", moreBranches: "branches/more", inDefault: "branches/in-default" };
 
-/** The folders of the local branches: a name's first part that two of them or more share. The checked-out one stands over all. */
-function foldersOf(branches: readonly LocalBranch[]): ReadonlySet<string> {
-  const held = new Map<string, number>();
-  for (const branch of branches) {
-    const folder = branch.isCurrent ? null : folderOfBranch(branch.name);
-    if (folder !== null) held.set(folder, (held.get(folder) ?? 0) + 1);
-  }
-  return new Set([...held].flatMap(([folder, count]) => (count > 1 ? [folder] : [])));
-}
-
-/** The sections and folders a place stands under, which open when it does. */
-export function foldsOver(refs: ListedRefs, place: GitPlace): string[] {
+/** What a place is folded into, which opens when it does. */
+export function foldsOver(refs: ListedRefs, need: BranchesByNeed, place: GitPlace): string[] {
   switch (place.kind) {
     case "branch": {
-      const folder = refs.branches.some((each) => each.name === place.name && each.isCurrent) ? null : folderOfBranch(place.name);
-      return folder === null || !foldersOf(refs.branches).has(folder) ? ["branches"] : ["branches", `branches/${folder}`];
+      const isAt = (branches: readonly LocalBranch[], from = 0) => branches.findIndex((branch) => branch.name === place.name) >= from;
+      if (isAt(need.withAgent.map(({ branch }) => branch), AGENTS_AT_A_LOOK)) return ["branches", FOLD_KEY.moreAgents];
+      if (isAt(need.notInDefault, BRANCHES_AT_A_LOOK)) return ["branches", FOLD_KEY.moreBranches];
+      if (isAt(need.inDefault)) return ["branches", FOLD_KEY.inDefault];
+      return refs.branches.some((branch) => branch.name === place.name && !branch.isCurrent) ? ["branches"] : [];
     }
     case "remote": {
       const remote = refs.remotes.find((each) => each.branches.some((branch) => `${each.name}/${branch.name}` === place.name));
@@ -73,12 +91,11 @@ const sum = (counts: readonly number[]) => counts.reduce((total, count) => total
 /** The names the field looks among. */
 export const namesIn = (refs: ListedRefs): number => refs.branches.length + refs.tags.length + sum(refs.remotes.map((remote) => remote.branches.length));
 
-/**
- * Every line of the sidebar in order. `folds` is what a person folded or unfolded, by section and by
- * `section/folder`; while `typed` holds words everything that matches stands unfolded.
- */
-export function sideRows({ refs, folds, typed, changes, hasOntology, dropped = [], left = [] }: {
+interface SideFacts {
   refs: ListedRefs | null;
+  need: BranchesByNeed | null;
+  past: PastDefault | null | undefined;
+  /** What a person folded or unfolded, by section and by what stands in one. */
   folds: ReadonlyMap<string, boolean>;
   typed: string;
   /** Uncommitted files; `null` before they are counted. */
@@ -87,124 +104,150 @@ export function sideRows({ refs, folds, typed, changes, hasOntology, dropped = [
   dropped?: readonly Stash[];
   /** Commits a switch left behind on no branch. */
   left?: readonly { hash: string; title: string }[];
-}): SideRow[] {
-  const rows: SideRow[] = [
+}
+
+type SideName = Pick<NameRow, "place" | "section" | "name"> & Partial<NameRow>;
+const nameRow = (said: SideName): NameRow => ({ kind: "name", key: placeId(said.place), title: said.name, level: 1, branch: null, agent: null, commits: null, ...said });
+
+/** Every line of the sidebar in order: the places, the branches, the foot. While `typed` holds words, what matches stands flat instead of the branches. */
+export function sideRows({ refs, need, past, folds, typed, changes, hasOntology, dropped = [], left = [] }: SideFacts): SideRow[] {
+  const places: SideRow[] = [
     { kind: "place", key: "changes", place: CHANGES, count: changes === 0 ? null : changes },
     { kind: "place", key: "history", place: HISTORY, count: null },
     ...(hasOntology ? [{ kind: "place", key: "ontology", place: ONTOLOGY, count: null } as const] : []),
   ];
-  if (!refs) return rows;
+  if (!refs || !need) return places;
   const words = typed.trim().toLowerCase();
   const isLooking = words !== "";
-  const matches = (name: string) => !isLooking || name.toLowerCase().includes(words);
-  const isOpen = (key: string, atFirst: boolean) => isLooking || (folds.get(key) ?? atFirst);
-  const places = rows.length;
 
-  const nameRow = (place: GitPlace, level: SideLevel, name: string, title = name, branch: LocalBranch | null = null): SideRow => ({ kind: "name", key: placeId(place), place, level, name, title, branch });
-  /** `count` holds what is past the read too; `matched` is what stands under it now. */
-  const section = (name: SideSection, all: { count: number; left: number; matched: number }, body: () => SideRow[]) => {
-    if (isLooking ? all.matched === 0 : all.count === 0 && name !== "stashes") return;
-    const open = isOpen(name, name === "branches");
-    rows.push({ kind: "section", key: name, section: name, count: isLooking ? all.matched : all.count + all.left, isOpen: open });
-    if (!open) return;
-    rows.push(...body());
-    if (all.left > 0 && !isLooking) rows.push({ kind: "note", key: `${name} more`, says: "more", count: all.left });
+  const branchRow = (branch: LocalBranch, more: Partial<NameRow> = {}) =>
+    nameRow({ place: { kind: "branch", name: branch.name }, section: "branches", name: branch.name, branch, commits: past?.commits?.[branch.name] ?? null, ...more });
+  const remoteRow = (remote: string, branch: string, more: Partial<NameRow> = {}) => nameRow({ place: { kind: "remote", name: `${remote}/${branch}` }, section: "remotes", name: branch, title: `${remote}/${branch}`, ...more });
+  const stashRow = ({ hash, message }: Stash, more: Partial<NameRow> = {}) => nameRow({ place: { kind: "stash", hash }, section: "stashes", name: message, ...more });
+
+  const leftRows = left
+    .filter(({ hash }) => !refs.branches.some((branch) => branch.hash === hash))
+    .map(({ hash, title }) => nameRow({ place: { kind: "left", hash }, section: "branches", name: title || hash.slice(0, 7), title: title || hash, isLeft: true }));
+  const gone = dropped.filter((stash) => !refs.stashes.some(({ hash }) => hash === stash.hash)).map((stash) => stashRow(stash, { isDropped: true }));
+  const tags = refs.tags.map((tag) => nameRow({ place: { kind: "tag", name: tag.name }, section: "tags", name: tag.name }));
+  const stashes = refs.stashes.map((stash) => stashRow(stash));
+  // The folder that is open is one of them, and alone it says nothing.
+  const worktrees = refs.worktrees.length > 1 ? refs.worktrees : [];
+  const worktreeRow = ({ path, folderName }: ListedRefs["worktrees"][number]) => nameRow({ place: { kind: "worktree", path }, section: "worktrees", name: folderName, title: path });
+  const submodules = refs.submodules.map(({ path, hash }): SideRow => ({ kind: "submodule", key: `submodule:${path}`, path, hash }));
+
+  const found = (): SideRow[] => {
+    const matches = (...names: (string | null)[]) => names.some((name) => name?.toLowerCase().includes(words));
+    const current = refs.branches.filter((branch) => branch.isCurrent);
+    const rows = [
+      ...leftRows.filter((row) => matches(row.title)),
+      ...current.filter((branch) => matches(branch.name)).map((branch) => branchRow(branch)),
+      ...need.withAgent.filter(({ branch }) => matches(branch.name)).map(({ branch, agent }) => branchRow(branch, { agent })),
+      ...[...(need.defaultBranch ? [need.defaultBranch] : []), ...need.notInDefault, ...need.inDefault].filter((branch) => matches(branch.name)).map((branch) => branchRow(branch)),
+      ...refs.remotes.flatMap((remote) => remote.branches.filter((branch) => matches(`${remote.name}/${branch.name}`)).map((branch) => remoteRow(remote.name, branch.name, { name: `${remote.name}/${branch.name}` }))),
+      ...tags.filter((row) => matches(row.name)),
+      ...[...stashes, ...gone].filter((row) => matches(row.name)),
+      ...worktrees.filter((worktree) => matches(worktree.folderName, worktree.branch)).map(worktreeRow),
+    ].map((row): SideRow => ({ ...row, level: 0 }));
+    rows.push(...submodules.filter((row) => row.kind === "submodule" && matches(row.path)));
+    return rows.length > 0 ? rows : [{ kind: "note", key: "no match", says: "noMatch" }];
   };
 
-  const branches = refs.branches.filter((branch) => matches(branch.name));
-  const alone = refs.head.kind === "detached" && matches(refs.head.hash) ? refs.head.hash : null;
-  section("branches", { count: refs.branches.length, left: refs.leftOut.branches, matched: branches.length + (alone === null ? 0 : 1) }, () => {
-    const loose: LocalBranch[] = [];
-    /** Alone under its first part: it stands after the folders by its whole name. */
-    const single: LocalBranch[] = [];
-    const folders = new Map<string, LocalBranch[]>();
-    const shared = foldersOf(refs.branches);
-    for (const branch of branches) {
-      const folder = branch.isCurrent ? null : folderOfBranch(branch.name);
-      if (folder === null) loose.push(branch);
-      else if (!shared.has(folder)) single.push(branch);
-      else folders.set(folder, [...(folders.get(folder) ?? []), branch]);
-    }
-    const base = DEFAULT_BRANCHES.find((name) => refs.branches.some((branch) => branch.name === name));
-    const wholeName = (branch: LocalBranch) => nameRow({ kind: "branch", name: branch.name }, 1, branch.name, branch.name, branch);
-    const leftRows = left
-      .filter(({ hash, title }) => matches(title || hash) && !refs.branches.some((branch) => branch.hash === hash))
-      .map(({ hash, title }): SideRow => ({ kind: "name", key: placeId({ kind: "left", hash }), place: { kind: "left", hash }, level: 2, name: title || hash.slice(0, 7), title: title || hash, branch: null, isLeft: true }));
-    const order = (branch: LocalBranch) => (branch.isCurrent ? 0 : branch.name === base ? 1 : 2);
+  const fold = (holds: FoldedBranches, held: readonly NameRow[]): SideRow[] => {
+    if (held.length === 0) return [];
+    const isOpen = folds.get(FOLD_KEY[holds]) ?? false;
+    return [{ kind: "fold", key: FOLD_KEY[holds], holds, count: held.length, isOpen }, ...(isOpen ? held.map((row) => ({ ...row, level: 2 as const })) : [])];
+  };
+  const branches = (): SideRow[] => {
+    const cards = need.withAgent.map(({ branch, agent }) => branchRow(branch, { agent, isCard: true }));
+    const others = need.notInDefault.map((branch, at) => branchRow(branch, at === 0 && need.isParted ? { leads: need.notInDefault.length } : {}));
     return [
-      ...(alone === null ? [] : [{ kind: "head", key: "head", hash: alone } as const]),
-      ...loose.sort((a, b) => order(a) - order(b)).flatMap((branch) => (branch.isCurrent ? [wholeName(branch), ...leftRows] : [wholeName(branch)])),
-      ...[...folders].flatMap(([folder, held]): SideRow[] => {
-        const key = `branches/${folder}`;
-        const open = isOpen(key, false);
-        return [
-          { kind: "folder", key, name: folder, count: held.length, isOpen: open, branches: held },
-          ...(open ? held.map((branch) => nameRow({ kind: "branch", name: branch.name }, 2, branch.name.slice(folder.length + 1), branch.name, branch)) : []),
-        ];
-      }),
-      ...single.map(wholeName),
+      ...leftRows,
+      ...cards.slice(0, AGENTS_AT_A_LOOK),
+      ...fold("moreAgents", cards.slice(AGENTS_AT_A_LOOK)),
+      ...(need.defaultBranch ? [branchRow(need.defaultBranch)] : []),
+      ...others.slice(0, BRANCHES_AT_A_LOOK),
+      ...fold("moreBranches", others.slice(BRANCHES_AT_A_LOOK)),
+      ...fold("inDefault", need.inDefault.map((branch) => branchRow(branch))),
     ];
-  });
+  };
 
-  const remotes = refs.remotes.map((remote) => ({ ...remote, held: remote.branches.filter((branch) => matches(`${remote.name}/${branch.name}`)) }));
-  section(
-    "remotes",
-    { count: sum(remotes.map((remote) => remote.branches.length + remote.leftOut)), left: 0, matched: sum(remotes.map((remote) => remote.held.length)) },
-    () =>
-      remotes.flatMap(({ name: remote, held, leftOut }): SideRow[] => {
+  const rows = [...places];
+  /** `out` counts what is past the read. */
+  const section = (name: SideSection, count: number, out: number, body: () => SideRow[]) => {
+    const isOpen = !(isLooking && name !== "branches") && (folds.get(name) ?? name === "branches");
+    rows.push({ kind: "section", key: name, section: name, count: count + out, isOpen });
+    if (!isOpen) return;
+    rows.push(...body());
+    if (out > 0) rows.push({ kind: "note", key: `${name} more`, says: "more", count: out });
+  };
+  if (isLooking) rows.push(...found());
+  else section("branches", refs.branches.length, refs.leftOut.branches, branches);
+
+  if (refs.remotes.length > 0)
+    section("remotes", sum(refs.remotes.map((remote) => remote.branches.length + remote.leftOut)), 0, () =>
+      refs.remotes.flatMap(({ name: remote, branches: held, leftOut }): SideRow[] => {
         if (held.length === 0) return [];
         const key = `remotes/${remote}`;
-        const open = isOpen(key, refs.remotes.length === 1);
-        const more: SideRow[] = leftOut > 0 && !isLooking ? [{ kind: "note", key: `${key} more`, says: "more", count: leftOut }] : [];
+        const isOpen = folds.get(key) ?? refs.remotes.length === 1;
         return [
-          { kind: "folder", key, name: remote, count: held.length + (isLooking ? 0 : leftOut), isOpen: open, branches: null },
-          ...(open ? [...held.map((branch) => nameRow({ kind: "remote", name: `${remote}/${branch.name}` }, 2, branch.name, `${remote}/${branch.name}`)), ...more] : []),
+          { kind: "folder", key, name: remote, count: held.length + leftOut, isOpen },
+          ...(isOpen ? held.map((branch) => remoteRow(remote, branch.name, { level: 2 })) : []),
+          ...(isOpen && leftOut > 0 ? [{ kind: "note", key: `${key} more`, says: "more", count: leftOut } as const] : []),
         ];
       }),
-  );
-
-  const tags = refs.tags.filter((tag) => matches(tag.name));
-  section("tags", { count: refs.tags.length, left: refs.leftOut.tags, matched: tags.length }, () => tags.map((tag) => nameRow({ kind: "tag", name: tag.name }, 1, tag.name)));
-
-  const stashes = refs.stashes.filter((stash) => matches(stash.message));
-  const gone = dropped.filter((stash) => matches(stash.message) && !refs.stashes.some(({ hash }) => hash === stash.hash));
-  section("stashes", { count: refs.stashes.length, left: refs.leftOut.stashes, matched: stashes.length + gone.length }, () => [
-    ...(stashes.length === 0 ? [{ kind: "note", key: "no stashes", says: "noStashes" } as const] : stashes.map((stash) => nameRow({ kind: "stash", hash: stash.hash }, 1, stash.message))),
-    ...gone.map((stash): SideRow => ({ kind: "name", key: placeId({ kind: "stash", hash: stash.hash }), place: { kind: "stash", hash: stash.hash }, level: 1, name: stash.message, title: stash.message, branch: null, isDropped: true })),
-  ]);
-
-  // The folder that is open is one of them, and alone it says nothing.
-  const worktrees = refs.worktrees.filter((worktree) => matches(worktree.folderName) || (isLooking && matches(worktree.branch ?? "")));
-  section("worktrees", { count: refs.worktrees.length > 1 ? refs.worktrees.length : 0, left: refs.leftOut.worktrees, matched: refs.worktrees.length > 1 ? worktrees.length : 0 }, () =>
-    worktrees.map((worktree) => nameRow({ kind: "worktree", path: worktree.path }, 1, worktree.folderName, worktree.path)),
-  );
-
-  const submodules = refs.submodules.filter((submodule) => matches(submodule.path));
-  section("submodules", { count: refs.submodules.length, left: refs.leftOut.submodules, matched: submodules.length }, () =>
-    submodules.map(({ path, hash }) => ({ kind: "submodule", key: `submodule:${path}`, path, hash })),
-  );
-
-  if (isLooking && rows.length === places) rows.push({ kind: "note", key: "no match", says: "noMatch" });
+    );
+  if (tags.length > 0) section("tags", tags.length, refs.leftOut.tags, () => tags);
+  section("stashes", stashes.length, refs.leftOut.stashes, () => [...(stashes.length === 0 ? [{ kind: "note", key: "no stashes", says: "noStashes" } as const] : stashes), ...gone]);
+  if (worktrees.length > 0) section("worktrees", worktrees.length, refs.leftOut.worktrees, () => worktrees.map(worktreeRow));
+  if (submodules.length > 0) section("submodules", submodules.length, refs.leftOut.submodules, () => submodules);
   return rows;
 }
 
-const SIDE_ROW_HEIGHT = 28;
-const OVER_THE_BRANCHES = 16;
+/** The three lists of the sidebar, each with the rows it holds, by their place among all of them. */
+export interface SideParts {
+  places: number[];
+  branches: number[];
+  foot: { head: number; body: number[] }[];
+}
 
-/** The lines with their heights: the branches stand apart from what is over and under them. */
-export function sideItems(rows: readonly SideRow[]): ListItem[] {
-  const sections = rows.filter((row) => row.kind === "section");
-  const apart = new Set<SideRow>(sections.filter((row, at) => at === 0 || sections[at - 1]?.section === "branches"));
-  return rows.flatMap((row, index): ListItem[] => {
-    const line: ListItem = { kind: "row", key: row.key, height: SIDE_ROW_HEIGHT, index };
-    const isApart = apart.has(row) || (row.kind === "note" && row.says === "noMatch");
-    return isApart ? [{ kind: "gap", key: `over ${row.key}`, height: OVER_THE_BRANCHES }, line] : [line];
+export function sideParts(rows: readonly SideRow[]): SideParts {
+  const parts: SideParts = { places: [], branches: [], foot: [] };
+  for (const [index, row] of rows.entries()) {
+    const open = parts.foot.at(-1);
+    if (row.kind === "place") parts.places.push(index);
+    else if (row.kind === "section" && row.section !== "branches") parts.foot.push({ head: index, body: [] });
+    else if (open) open.body.push(index);
+    else parts.branches.push(index);
+  }
+  return parts;
+}
+
+export const PLACE_HEIGHT = 30;
+export const SIDE_ROW_HEIGHT = 28;
+const TITLE_HEIGHT = 36;
+const CARD_HEIGHT = 48;
+const UNDER_A_CARD = 4;
+const UNDER_THE_CARDS = 6;
+
+const isCard = (row: SideRow | undefined) => row?.kind === "name" && row.isCard === true;
+
+/** The lines of one list with their heights. `sayLeads` words what stands over the branches that are not in the default one. */
+export function sideItems(rows: readonly SideRow[], part: readonly number[], sayLeads: (count: number) => { text: string; beside: string }): ListItem[] {
+  return part.flatMap((index, at): ListItem[] => {
+    const row = rows[index]!;
+    const isTitle = row.kind === "section" || (row.kind === "fold" && row.holds === "inDefault");
+    const line: ListItem = { kind: "row", key: row.key, height: isTitle ? TITLE_HEIGHT : isCard(row) ? CARD_HEIGHT + UNDER_A_CARD : SIDE_ROW_HEIGHT, index };
+    const before: ListItem[] = [];
+    if (at > 0 && isCard(rows[part[at - 1]!]) && !isCard(row) && !(row.kind === "fold" && row.holds === "moreAgents")) before.push({ kind: "gap", key: "under the cards", height: UNDER_THE_CARDS });
+    if (row.kind === "name" && row.leads !== undefined) before.push({ kind: "heading", key: "not in the default branch", height: TITLE_HEIGHT, ...sayLeads(row.leads) });
+    return [...before, line];
   });
 }
 
 /** The row Left goes to from one that does not fold: what it stands under. */
 export function rowOver(rows: readonly SideRow[], index: number): number {
-  const levelOf = (row: SideRow) => (row.kind === "section" || row.kind === "place" ? 0 : row.kind === "folder" || row.kind === "submodule" || row.kind === "head" || row.kind === "note" ? 1 : row.level);
+  const levelOf = (row: SideRow) => (row.kind === "section" || row.kind === "place" ? 0 : row.kind === "name" ? row.level : 1);
   const level = levelOf(rows[index]!);
   for (let above = index - 1; above >= 0; above -= 1) if (levelOf(rows[above]!) < level) return above;
   return index;

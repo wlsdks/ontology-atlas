@@ -26,6 +26,7 @@ import { useGitPlace } from "../model/use-git-place";
 import { useOpenFolder } from "../model/use-open-folder";
 import { usePastDefault, usePushSkipsHook, useRepositoryState } from "../model/use-repository-state";
 import { standingOf, useSyncActs } from "../model/use-sync-acts";
+import { BranchFinder } from "./bar/BranchFinder";
 import { BranchLine } from "./bar/BranchLine";
 import { ConnectRemote } from "./bar/ConnectRemote";
 import { SyncAnswer } from "./bar/SyncAnswer";
@@ -239,6 +240,17 @@ export function GitPage({ search }: { search: GitSearch }) {
   /** Where the open place puts the press that brings its list. */
   const [listSeat, setListSeat] = useState<HTMLElement | null>(null);
   const { side, sideRef, openerRef } = useSideFold(page);
+  /** The list of branches opens from one place: the sidebar's band where that stands beside the list, else the title bar. */
+  const isPickedInSide = side.isShown && !side.isOver;
+  const closing = <Args extends unknown[]>(close: () => void, then: (...args: Args) => void) => (...args: Args) => {
+    close();
+    then(...args);
+  };
+  const branchPresses = {
+    onSwitch: (branch: string) => void branchActs.want({ kind: "switch", to: { kind: "local", branch } }),
+    onRead: (name: string) => goTo({ kind: "branch", name }),
+    onNew: (name: string) => askNewBranch({ name, start: null }),
+  };
   const unreadableStage = (reason: string | null, retry: () => void) => <Unreadable reason={reason} onRetry={retry} />;
 
   return (
@@ -260,7 +272,7 @@ export function GitPage({ search }: { search: GitSearch }) {
           ) : null
         }
         hasFoldedActions
-        meta={stage === "ready" && status && vaultPath ? <BranchLine status={status} sessions={here} refs={refs} onSwitch={(branch) => void branchActs.want({ kind: "switch", to: { kind: "local", branch } })} onRead={(name) => goTo({ kind: "branch", name })} onNew={(name) => askNewBranch({ name, start: null })} /> : null}
+        meta={stage === "ready" && status && vaultPath ? <BranchLine status={status} sessions={here} refs={refs} hasName={!isPickedInSide} {...branchPresses} /> : null}
         actions={
           bar ? (
             <SyncBar
@@ -321,7 +333,7 @@ export function GitPage({ search }: { search: GitSearch }) {
       ) : null}
       {stage === "ready" && vaultPath && status ? (
         <div className="relative flex min-h-0 flex-1">
-          {side.isShown ? <GitSidebar ref={sideRef} key={vaultPath} vaultPath={vaultPath} refs={refs} past={past} agents={agents} dropped={branchActs.dropped} left={branchActs.left} changes={changedFiles} reading={reading} place={place} fold={side} onOpen={goTo} /> : null}
+          {side.isShown ? <GitSidebar ref={sideRef} key={vaultPath} vaultPath={vaultPath} status={status} refs={refs} past={past} agents={agents} dropped={branchActs.dropped} left={branchActs.left} changes={changedFiles} reading={reading} place={place} fold={side} picker={isPickedInSide ? ({ id, close }) => (refs === null ? null : <BranchFinder id={id} refs={refs} onSwitch={closing(close, branchPresses.onSwitch)} onRead={closing(close, branchPresses.onRead)} onNew={closing(close, branchPresses.onNew)} />) : null} onOpen={goTo} /> : null}
           {side.isOver ? <div aria-hidden data-testid="git-side-outside" onPointerDown={side.close} className="absolute inset-0 z-9" /> : null}
           <div inert={side.isOver} className={cn("flex min-h-0 min-w-0 flex-1 flex-col", side.isOver && "opacity-(--opacity-stepped-back)")}>
             <SideOpenerOver value={side.hasOpener ? <SideOpener ref={openerRef} onOpen={side.toggle} /> : null}>

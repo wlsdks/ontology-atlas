@@ -8,7 +8,7 @@ import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { Input } from "@/shared/ui/fields/input";
 import { menuRow, menuSurface } from "@/shared/ui/surfaces/menu-surface";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { CutName, folderNameOf } from "@/widgets/git-repository";
+import { CutName, folderNameOf, newestFirst } from "@/widgets/git-repository";
 
 /** More branches than this of one kind are found by typing. */
 const ROWS_OF_A_KIND = 50;
@@ -17,11 +17,10 @@ const QUIET = "text-[color:var(--color-text-tertiary)]";
 /** Names stand on one edge, behind the seat of the tick. */
 const TICK_SEAT = "flex w-5 shrink-0 justify-center";
 
-const newestFirst = (a: LocalBranch, b: LocalBranch) => (a.committedAt === b.committedAt ? 0 : (a.committedAt ?? "") < (b.committedAt ?? "") ? 1 : -1);
-
 /**
  * The branches under the checked-out one's name: a field, that one, those used last, those other worktrees have
- * open, and *New branch*. Enter switches to the marked one; one that is open elsewhere is opened to read.
+ * open, and *New branch*. Enter switches to the marked one; the checked-out one and one that is open elsewhere are
+ * opened to read.
  */
 export function BranchFinder({ id, refs, onSwitch, onRead, onNew }: {
   id: string;
@@ -35,7 +34,8 @@ export function BranchFinder({ id, refs, onSwitch, onRead, onNew }: {
   const format = useFormatter();
   const optionId = useId();
   const [typed, setTyped] = useState("");
-  const [marked, setMarked] = useState(0);
+  /** `null` for the first that can be switched to. */
+  const [marked, setMarked] = useState<number | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const [now] = useState(() => new Date());
@@ -50,11 +50,12 @@ export function BranchFinder({ id, refs, onSwitch, onRead, onNew }: {
     const [first, second] = parts.map((part) => part.slice(0, ROWS_OF_A_KIND)) as [LocalBranch[], LocalBranch[]];
     return { current: found.find((branch) => branch.isCurrent) ?? null, free: first, held: second, left: others.length - first.length - second.length };
   }, [refs, words]);
-  const options = [...free, ...held];
-  const at = Math.min(marked, options.length - 1);
-  const isNew = words !== "" && current === null && options.length === 0;
+  const own = current === null ? [] : [current];
+  const options = [...own, ...free, ...held];
+  const at = Math.min(marked ?? own.length, options.length - 1);
+  const isNew = words !== "" && options.length === 0;
 
-  const press = (branch: LocalBranch) => (branch.openIn === null ? onSwitch(branch.name) : onRead(branch.name));
+  const press = (branch: LocalBranch) => (branch.openIn === null && !branch.isCurrent ? onSwitch(branch.name) : onRead(branch.name));
   const mark = (next: number) => {
     setMarked(next);
     list.current?.querySelector(`[data-option="${next}"]`)?.scrollIntoView({ block: "nearest" });
@@ -82,10 +83,10 @@ export function BranchFinder({ id, refs, onSwitch, onRead, onNew }: {
       onClick={() => press(branch)}
       className={cn(menuRow("app", { active: index === at }), "h-8 cursor-default gap-1.5 px-1")}
     >
-      <span aria-hidden className={TICK_SEAT} />
+      <span aria-hidden className={TICK_SEAT}>{branch.isCurrent ? <Check size={ICON_SIZE.md} /> : null}</span>
       <CutName name={branch.name} keepEnd={KEPT_END} className="flex-1" />
       <span className={cn("max-w-44 shrink-0 truncate pr-1.5 pl-3 text-label tabular-nums", QUIET)}>
-        {branch.openIn !== null ? folderNameOf(branch.openIn) : branch.committedAt === null ? null : format.relativeTime(new Date(branch.committedAt), { now, style: "narrow" })}
+        {branch.openIn !== null ? folderNameOf(branch.openIn) : branch.committedAt === null || branch.isCurrent ? null : format.relativeTime(new Date(branch.committedAt), { now, style: "narrow" })}
       </span>
     </li>
   );
@@ -106,24 +107,19 @@ export function BranchFinder({ id, refs, onSwitch, onRead, onNew }: {
           value={typed}
           onChange={(event) => {
             setTyped(event.target.value);
-            mark(0);
+            setMarked(null);
+            list.current?.scrollTo({ top: 0 });
           }}
           onKeyDown={onKeyDown}
           className="[&_input]:pl-8"
         />
       </div>
       <ul ref={list} id={`${optionId}-list`} role="listbox" aria-label={t("side.branches")} className="mt-1.5 max-h-[min(520px,60vh)] overflow-y-auto [scrollbar-width:none]">
-        {current ? (
-          <li role="option" aria-selected={false} aria-disabled className="flex h-8 items-center gap-1.5 px-1 text-body text-[color:var(--color-text-primary)]">
-            <span className={TICK_SEAT}><Check aria-hidden size={ICON_SIZE.md} /></span>
-            <CutName name={current.name} keepEnd={KEPT_END} />
-          </li>
-        ) : null}
-        {free.map((branch, index) => row(branch, index))}
+        {[...own, ...free].map((branch, index) => row(branch, index))}
         {held.length > 0 ? <li role="presentation" className={cn("flex h-8 items-end pb-1 pl-7.5 text-body", QUIET)}>{t("finder.elsewhere")}</li> : null}
-        {held.map((branch, index) => row(branch, free.length + index))}
+        {held.map((branch, index) => row(branch, own.length + free.length + index))}
         {left > 0 ? <li role="presentation" className={cn("flex h-8 items-center pl-7.5 text-body", QUIET)}>{t("side.more", { count: left })}</li> : null}
-        {current === null && options.length === 0 ? <li role="presentation" className={cn("flex h-8 items-center pl-7.5 text-body", QUIET)}>{t("side.noMatch")}</li> : null}
+        {options.length === 0 ? <li role="presentation" className={cn("flex h-8 items-center pl-7.5 text-body", QUIET)}>{t("side.noMatch")}</li> : null}
       </ul>
       <button type="button" data-testid="git-finder-new" onClick={() => onNew(isNew ? typed.trim() : "")} className={cn(menuRow("app"), "mt-1.5 h-8 gap-1.5 px-1")}>
         <span aria-hidden className={TICK_SEAT} />

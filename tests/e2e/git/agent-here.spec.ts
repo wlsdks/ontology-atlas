@@ -138,19 +138,41 @@ test("a session in another folder marks that folder's branch, and never says tha
   });
   await openGit(page);
   const agents = page.locator("[data-side-agent]");
-  // Folded, the folder says what waits in it; of several sessions on a branch the most pressing one is said.
-  await expect(sideRow(page, "branches/docs")).toContainText("Waits");
-  await expect(agents).toHaveCount(1);
-  await expect(line(page)).toHaveCount(0);
-  await sideRow(page, "branches/docs").click();
+  // Of several sessions on a branch the most pressing one is said.
   await expect(sideRow(page, "branch:docs/held")).toContainText("Waits");
   await expect(agents).toHaveCount(1);
+  await expect(line(page)).toHaveCount(0);
   await sideRow(page, "branch:docs/held").click();
   await expect(page.getByTestId("git-place-agent")).toHaveText("An agent waits for your answer");
   await answerWith(page, { readSerial: 2, openWorktreeId: "main", sessions: [{ state: "working", worktreeId: "main" }] });
   await expect(line(page)).toHaveText("Claude Code is working here");
-  await expect(sideRow(page, "branch:fix/walk-seams")).toContainText("Working");
+  await expect(page.getByTestId("git-band-facts")).toContainText("Working");
   await expect(agents).toHaveCount(1);
+});
+
+test("the branch that waits for the person stands first, then those being worked on, and each stands once", async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 1085 });
+  const states = ["open", "working", "waiting", "working", "open", "waiting", "open"] as const;
+  await installAgents(page, { readSerial: 1, openWorktreeId: "main", sessions: states.map((state, i) => ({ state, worktreeId: `w${i}` })) });
+  const hash = "a".repeat(40);
+  const at = (hour: number) => new Date(Date.UTC(2026, 11, 20, 20 - hour)).toISOString();
+  await answerRepository(page, {
+    changes: [recordedChanges("nothing changed")],
+    refs: refsWith({
+      head: { kind: "branch", name: "fix/walk-seams", hash },
+      branches: [branchLike("fix/walk-seams", hash, { isCurrent: true }), branchLike("main", hash), ...states.map((_, i) => branchLike(`feat/${i}`, hash, { committedAt: at(i), openIn: `/work/w${i}`, openInWorktreeId: `w${i}` })), branchLike("feat/quiet", hash, { committedAt: at(-1) })],
+    }),
+    past: { defaultBranch: "main", against: "main", commits: { "fix/walk-seams": 1, "feat/quiet": 2, ...Object.fromEntries(states.map((_, i) => [`feat/${i}`, i])) } },
+  });
+  await openGit(page);
+  const rows = page.locator('[data-side-list="branches"] [data-side]');
+  const keys = () => rows.evaluateAll((all) => all.map((row) => row.getAttribute("data-side")));
+  await expect.poll(keys).toEqual(["branches", "branch:feat/2", "branch:feat/5", "branch:feat/1", "branch:feat/3", "branch:feat/0", "branches/agents", "branch:main", "branch:feat/quiet"]);
+  await expect(sideRow(page, "branch:feat/2")).toContainText("Waits2 commits are not in main");
+  await sideRow(page, "branches/agents").click();
+  await expect(sideRow(page, "branch:feat/6")).toContainText("Open");
+  const all = await keys();
+  expect(new Set(all).size, "each once").toBe(all.length);
 });
 
 test("a press opens Work, and the keyboard hears what Atlas cannot see", async ({ page }) => {
@@ -256,19 +278,21 @@ for (const width of [1040, 1100, 1440, 2400]) {
           ),
         );
         const agent = document.querySelector('[data-testid="git-agent-here"]')!;
-        const branch = document.querySelector('[data-testid="git-branch"]')!;
+        const branch = document.querySelector('[data-page-header-bar] [data-testid="git-branch"]');
         return {
           covered,
           cut: [agent, ...document.querySelectorAll('[data-testid="git-bar-facts"] > li')].filter(shown).filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent),
           past: boxes.filter((box) => box.right > innerWidth).length,
-          afterBranch: agent.getBoundingClientRect().left - branch.getBoundingClientRect().right,
+          afterBranch: branch && agent.getBoundingClientRect().left - branch.getBoundingClientRect().right,
           facts: [...document.querySelectorAll('[data-testid="git-bar"] [data-fact]')].filter(shown).map((el) => (el as HTMLElement).dataset.fact),
         };
       });
       expect(read.covered, "one part of the bar covers another").toEqual([]);
       expect(read.cut, "words are cut off").toEqual([]);
       expect(read.past, "parts past the window's edge").toBe(0);
-      expect(read.afterBranch).toBeCloseTo(16, 0);
+      // Beside the sidebar the band says the branch.
+      if (width < 1360) expect(read.afterBranch).toBeCloseTo(16, 0);
+      else expect(read.afterBranch).toBeNull();
       // Under 1100 the last fetch gives way first, then the pre-push line; the number stands in its press.
       expect(read.facts).toEqual(width < 1100 ? [] : ["skips-hook", "last-fetch"]);
     });

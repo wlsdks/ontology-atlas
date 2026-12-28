@@ -824,8 +824,7 @@ describe("the places of the sidebar", () => {
   it("reads another branch from a press on it, and asks Git to change nothing", async () => {
     answerWith(NOTHING, { fork_of_ref: () => ({ kind: "read", fork: forkLike({ commits: 19, changedFiles: 4 }) }) });
     const { router } = await arrive();
-    await waitFor(() => expect(document.querySelector('[data-side="branches/feat"]')).not.toBeNull());
-    fireEvent.click(place("branches/feat"));
+    await waitFor(() => expect(document.querySelector('[data-side="branch:feat/other"]')).not.toBeNull());
     fireEvent.click(place("branch:feat/other"));
     await waitFor(() => expect(addressOf(router)).toBe("/ko/git/?at=branch%3Afeat%2Fother"));
     expect(await screen.findByTestId("git-place-head")).toHaveTextContent("feat/other");

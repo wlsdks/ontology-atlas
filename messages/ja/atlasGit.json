@@ -517,10 +517,15 @@
     "noStashes": "Stashした変更はここに残ります",
     "noMatch": "一致する名前がありません",
     "more": "ほか{count, number}件",
-    "notInDefault": "{branch}にないコミット",
     "dropped": "元に戻す",
     "openIn": "ワークツリー{folder}で開いています",
-    "left": "離れたコミット"
+    "left": "離れたコミット",
+    "files": "ファイル{count, number}件",
+    "lastCommit": "最後のコミット",
+    "lastCommitAt": "最後のコミット {when}",
+    "showMore": "ほか{count, number}件を表示",
+    "notInYet": "まだ{branch}に入っていないブランチ",
+    "allIn": "すべて{branch}に入ったブランチ"
   },
   "place": {
     "notHeld": "{count, plural, =0 {コミットはすべて{branch}にあります} other {{branch}にないコミット#件}}",
