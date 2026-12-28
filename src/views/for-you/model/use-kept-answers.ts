@@ -6,6 +6,7 @@ import { call } from '@/shared/lib/atlas-client/call';
 import { CodedFailure } from '@/shared/lib/failures/failure-code';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
 import { versionOf } from '@/shared/lib/vault-folder/checked-save';
+import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { readDocumentAnswers } from '@/shared/lib/vault-folder/native-vault/tauri-document-answers';
 import { withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
 
@@ -49,12 +50,14 @@ export function landedPassage(before: DocumentAnswers, after: DocumentAnswers, q
  * The document is read again before it is called written, and stays kept until the person marks it decided.
  */
 export function useKeptAnswers(rootPath: string | null): KeptAnswers {
-  const { fileHandles, manifest } = useLocalVaultState('fileHandles', 'manifest');
+  const { fileHandles, manifest, shownHandle } = useLocalVaultState('fileHandles', 'manifest', 'shownHandle');
   const { saveDoc } = useLocalVaultActions();
   const reviews = useReviewMark();
   const [drafts, changeDrafts] = useAnswerDrafts();
   const folder = rootPath ?? '';
   const { landed, busy, refused } = useKeptState(folder);
+  /** False while another folder opens: the path is already the new one's, the documents and files still the old one's. */
+  const isFolderShown = shownHandle != null && getTauriVaultRootPath(shownHandle) === rootPath;
   const isReserved = useCallback((slug: string) => manifest?.docs.find((doc) => doc.slug === slug)?.frontmatter.review_state === 'human_decides', [manifest]);
 
   const keyOf = (row: ForYouKeptRow) => ownDraftKey('kept', rootPath, row.slug, keptQuestionOf(row));
@@ -69,6 +72,7 @@ export function useKeptAnswers(rootPath: string | null): KeptAnswers {
   // A document that waits again with another text holds another decision. While it does not wait its
   // answer stays: Undo of the mark that decided it puts the written text back, and the answer with it.
   useEffect(() => {
+    if (!isFolderShown) return;
     let isOver = false;
     for (const [slug, { after }] of Object.entries(landed)) {
       if (busy.has(slug) || !isReserved(slug)) continue;
@@ -80,10 +84,10 @@ export function useKeptAnswers(rootPath: string | null): KeptAnswers {
       }).catch((error: unknown) => console.error('[kept-answer] read failed', error));
     }
     return () => { isOver = true; };
-  }, [busy, folder, isReserved, landed, manifest, readOf]);
+  }, [busy, folder, isFolderShown, isReserved, landed, manifest, readOf]);
 
   const pressing = async (slug: string, work: () => Promise<KeptRefusal | null>, isUndo = false) => {
-    if (keptAnswers.read(folder).busy.has(slug)) return;
+    if (!isFolderShown || keptAnswers.read(folder).busy.has(slug)) return;
     keptAnswers.change(folder, (now) => ({ busy: new Set(now.busy).add(slug), refused: without(now.refused, slug) }));
     const why = await work().catch((error: unknown): KeptRefusal => {
       console.error('[kept-answer] write failed', error);
@@ -138,7 +142,7 @@ export function useKeptAnswers(rootPath: string | null): KeptAnswers {
       changeDrafts((held) => ({ ...held, [keyOf(row)]: text }));
     },
     landedOf: ({ slug }) => landed[slug] ?? null,
-    busyOf: ({ slug }) => busy.has(slug) || reviews.busy,
+    busyOf: ({ slug }) => !isFolderShown || busy.has(slug) || reviews.busy,
     refusedOf: ({ slug }) => refused[slug] ?? null,
     onWrite: (row) => void pressing(row.slug, () => write(row)),
     onUndo: (row) => void pressing(row.slug, () => undo(row), true),

@@ -24,6 +24,7 @@ const SLUG = 'capabilities/refund';
 const PATH = `${SLUG}.md`;
 const ASKS = 'Who approves a refund?';
 const NOTE = `\uFEFF---\nkind: capability\nreview_state: human_decides\ntitle: "Refund"\n---\n\nPays back.\n\n## Uncertainty\n\n- ${ASKS}\n`;
+const handleOf = (rootPath: string) => ({ rootPath }) as unknown as FileSystemDirectoryHandle;
 const row: ForYouKeptRow = { kind: 'kept', slug: SLUG, note: null, questions: [{ line: 11, statement: ASKS }], name: 'Refund', domain: null, document: null };
 const passage = (text: string) => ({ line: 9, text, marks: [], stamp: "(a person's answer, 2026-12-28)", under: null });
 
@@ -48,7 +49,7 @@ describe('an answer to a document kept for the person', () => {
       await folder.save({ [PATH]: text });
       return withoutByteOrderMark(disk);
     };
-    vault = { ...folder.vault(), saveDoc: saveDoc as never };
+    vault = { ...folder.vault(), shownHandle: handleOf('/v'), saveDoc: saveDoc as never };
   });
 
   const open = (rootPath = '/v') => renderHook((root: string) => useKeptAnswers(root), {
@@ -161,6 +162,22 @@ describe('an answer to a document kept for the person', () => {
       await vi.waitFor(() => expect(hook.result.current.landedOf(row)).toBeNull());
     });
 
+    it('neither judges nor writes while another folder opens over the documents of the one before', async () => {
+      const { hook, written } = await landed();
+      const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 30); }); });
+      vault.shownHandle = handleOf('/worktree');
+      await folder.save({ [PATH]: `${NOTE}\nThe same document in a worktree.\n` });
+      Object.assign(vault, { ...folder.vault() });
+      hook.rerender('/v');
+      await settle();
+      expect(hook.result.current.landedOf(row)?.typed).toBe('The lead.');
+      expect(hook.result.current.busyOf(row)).toBe(true);
+      act(() => hook.result.current.onUndo(row));
+      await settle();
+      expect(disk).toBe(written);
+      expect(hook.result.current.refusedOf(row)).toBeNull();
+    });
+
     it('keeps it while another folder is open', async () => {
       const { hook } = await landed();
       hook.rerender('/other');
@@ -179,7 +196,7 @@ describe('an answer to a document kept for the person', () => {
       const both = await heldVaultThroughRust({ 'a.md': NOTE, 'b.md': NOTE });
       api.invoke.mockImplementation((command: string, args: Record<string, unknown>) => (TEXT_COMMANDS.includes(command) ? askTextCommand(command, args) : both.invoke(command, args)));
       api.read.mockImplementation(async (_root: string, slug: string) => (files[slug] === NOTE ? { questions: row.questions, passages: [] } : { questions: [], passages: [passage(slug)] }));
-      vault = { ...both.vault(), saveDoc: (async (slug: string, text: string) => {
+      vault = { ...both.vault(), shownHandle: handleOf('/v'), saveDoc: (async (slug: string, text: string) => {
         await new Promise<void>((resolve) => { saves[slug] = resolve; });
         files[slug] = text;
         await both.save({ [`${slug}.md`]: text });
