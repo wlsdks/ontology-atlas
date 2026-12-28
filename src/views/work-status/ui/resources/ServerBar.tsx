@@ -60,7 +60,7 @@ export interface SaidOfServer {
   hidesPorts: boolean;
 }
 
-/** A server on one line: its ports, what it is, how long it has run and for whom, and what can be done with it. */
+/** A server on one line: its ports, what it is, what can be done with it, and last how long it has run and for whom, so the times of all rows end in one column. */
 export function ServerBar({ line, said, dim, action, nowMs }: { line: PortLine; said: SaidOfServer | null; dim: boolean; action: ReactNode; nowMs: number }) {
   return (
     <div className="flex min-h-12">
@@ -71,14 +71,10 @@ export function ServerBar({ line, said, dim, action, nowMs }: { line: PortLine; 
             <MorePorts ports={line.ports.slice(SHOWN_PORTS)} />
           </span>
         )}
-        {said ? <div className="min-w-0 flex-1 self-center py-1 pr-3">{said.words}</div> : (
-          <>
-            <What line={line} />
-            <TimeAndHolder line={line} nowMs={nowMs} />
-          </>
-        )}
+        {said ? <div className="min-w-0 flex-1 self-center py-1 pr-3">{said.words}</div> : <What line={line} />}
       </div>
-      {action ? <div className="flex flex-none items-center pl-3">{action}</div> : null}
+      {action ? <div className="flex flex-none items-center pr-3">{action}</div> : null}
+      {said ? null : <div className={cn('flex flex-none', dim && 'opacity-55')}><TimeAndHolder line={line} nowMs={nowMs} /></div>}
     </div>
   );
 }

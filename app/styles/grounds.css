@@ -6,6 +6,8 @@
 @layer base {
   :root {
     --page-sheet-gap: 8px;
+    /* The bar at the foot of the window writes its height here while it stands (`StatusBar`). */
+    --app-status-bar-height: 0px;
     /* The frame's grounds under names a sheet does not move, for what stands on the frame inside one. */
     --frame-canvas: var(--color-canvas);
     --frame-panel: var(--color-panel);

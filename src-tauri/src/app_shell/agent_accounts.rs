@@ -194,7 +194,7 @@ pub(crate) async fn agent_accounts_add(
 
 #[tauri::command]
 pub(crate) async fn agent_accounts_rename(
-    account: Uuid,
+    account: AccountId,
     name: String,
 ) -> Result<Answer<()>, String> {
     run_blocking(move || Ok(Accounts::of_the_app().rename(account, &name).into())).await
@@ -429,7 +429,8 @@ mod tests {
             json!({ "is": "done", "value": {
                 "accounts": [{
                     "id": "computer", "name": null, "folder": null, "address": null,
-                    "shellDecides": false, "folderIsThere": true, "opensNewTasks": true, "usedIn": [],
+                    "shellDecides": false, "isSignedOut": false, "folderIsThere": true,
+                    "opensNewTasks": true, "usedIn": [],
                     "usage": { "is": "afterAnswer" },
                 }],
                 "chosen": { "is": "account", "id": "computer", "isOwn": false },

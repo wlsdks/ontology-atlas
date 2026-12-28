@@ -176,10 +176,15 @@ export const paintPlot = ({ frame, window, load, hues, single, waitSinceMs, band
   g.restore();
 };
 
+const SPARK_LEAST_PX = 4;
+
 /** A line of one session, or of the whole computer, over the last fifteen minutes; broken where nothing was read. */
 export const paintSpark = (record: LoadRecord, window: TimeWindow, scaleTop: number, token: string, width: number, height: number): Paint => (g, ink) => {
   const x = (atMs: number) => 1 + ((width - 2) * (atMs - window.fromMs)) / (window.toMs - window.fromMs);
   const y = (value: number) => height - 1 - ((height - 2) * value) / scaleTop;
+  // Narrower than this a line is a speck: the first minute of a record says nothing at this size.
+  const drawn = record.runs.flat();
+  if (drawn.length < 2 || x(drawn.at(-1)!.atMs) - x(drawn[0]!.atMs) < SPARK_LEAST_PX) return;
   g.strokeStyle = ink(token);
   g.lineWidth = 1.5;
   g.beginPath();

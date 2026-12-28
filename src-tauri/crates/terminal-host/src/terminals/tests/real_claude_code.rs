@@ -47,6 +47,8 @@ struct Model {
     /// What each tool answered, as Claude Code told the model.
     results: Arc<Mutex<Vec<String>>>,
     said: Arc<Mutex<u32>>,
+    /// All that Claude Code told it since its answers.
+    asked: Arc<Mutex<String>>,
 }
 
 impl Model {
@@ -117,6 +119,7 @@ impl Model {
             .map(|part| part["content"].to_string())
             .collect();
         let text = json!(new).to_string();
+        self.asked.lock().unwrap().push_str(&text);
         let has_tools = asked["tools"]
             .as_array()
             .is_some_and(|tools| !tools.is_empty());
@@ -414,4 +417,51 @@ fn a_command_runs_as_where_it_is_typed_and_its_menu_is_left_to_the_person() {
     talk.screen.wait_for("Free space");
     thread::sleep(Duration::from_secs(1));
     assert_eq!(send("HELLO"), Ok(Sent::Entered));
+}
+
+#[test]
+#[ignore = "runs the installed Claude Code"]
+fn a_message_that_ends_in_the_name_of_a_file_is_sent_and_the_file_is_read() {
+    let talk = Talk::begin_in("default", "HELLO", Questions::told);
+    let work = talk.desk.work();
+    fs::create_dir_all(work.join("docs dir")).unwrap();
+    fs::create_dir_all(work.join("src")).unwrap();
+    let (one, other) = ("\u{1112}\u{1161}\u{11ab}.md", "\u{1102}\u{1161}.md");
+    for (name, text) in [
+        ("src/app.ts", "OF-APP"),
+        ("my notes.md", "OF-NOTES"),
+        ("docs dir/inner.md", "OF-INNER"),
+        (one, "OF-ONE"),
+        (other, "OF-OTHER"),
+        ("a b.md", "OF-A-B"),
+        ("c.md", "OF-C"),
+    ] {
+        fs::write(work.join(name), text).unwrap();
+    }
+    talk.screen.wait_for("said");
+    // The list of files is made in the background, and Escape declines what is offered after a first turn.
+    thread::sleep(Duration::from_secs(3));
+    talk.desk.terminals.write(&talk.id, "\x1b").unwrap();
+    thread::sleep(Duration::from_secs(1));
+    // It reads a file once in a conversation, so each message names another.
+    for (message, holds) in [
+        ("see @src/app.ts", "OF-APP"),
+        ("see @\"my notes.md\"", "OF-NOTES"),
+        ("see @src/", "app.ts"),
+        ("see @\"docs dir/\"", "inner.md"),
+        ("see @\u{d55c}.md", "OF-ONE"),
+        (&format!("see @{other}"), "OF-OTHER"),
+        ("see @\"a b.md\" and @c.md please", "OF-C"),
+    ] {
+        talk.model.asked.lock().unwrap().clear();
+        let own = OwnMessage::new(Uuid::new_v4(), message).unwrap();
+        let sent = talk.desk.terminals.send(&talk.id, &own);
+        assert_eq!(sent, Ok(Sent::Entered), "{message}");
+        until(
+            message,
+            || talk.model.asked.lock().unwrap().contains(holds),
+            || talk.model.asked.lock().unwrap().clone(),
+        );
+        thread::sleep(Duration::from_secs(1));
+    }
 }

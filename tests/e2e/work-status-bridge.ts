@@ -643,6 +643,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       if (over && command.startsWith("task_ask_") && asks.length === 0) return undefined;
       if (Object.hasOwn(streams, command)) return answer(answerStream(command as keyof StreamFakes, args as unknown as Parameters<typeof answerStream>[1]));
       if (Object.hasOwn(startedWork, command)) return answer(startedWork[command]!(args));
+      // The menu bar's choice, told on every screen.
+      if (command === "plan_use_set_read") return answer(null);
       if (command === "agent_accounts_list") return answer({ is: "done", value: { accounts, chosen: null } });
       if (!command.startsWith("work_status_") && !Object.hasOwn(operations, command) && !Object.hasOwn(acts, command) && command !== "pick_source_directory") return undefined;
       calls.sent.push(JSON.stringify(args ?? {}));
@@ -745,6 +747,7 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
 /** Opens what the bar at the foot of the window leads to: the worktrees, the panel of this computer, or its chart. */
 export async function openView(page: Page, view: "timeline" | "resources" | "worktrees") {
   if (view === "worktrees") {
+    if ((await page.getByTestId("work-computer").getAttribute("aria-expanded")) === "true") await page.keyboard.press("Escape");
     const trees = page.getByTestId("work-worktrees");
     // Pressed again, the place that is open gives way to the work.
     if ((await trees.getAttribute("aria-current")) !== "page") await trees.click();

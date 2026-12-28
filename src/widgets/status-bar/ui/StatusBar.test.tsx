@@ -1,18 +1,20 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { useAgentAccounts } from '@/features/agent-accounts';
 import type { AccountRow, AccountUsage } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { twoAccounts } from '@/shared/lib/agent-accounts/agent-accounts.fixture';
 import type { ComputerLine, ThisComputer } from '@/shared/lib/work-status/this-computer';
 import type { WorkInTheBar } from '@/shared/lib/work-status/work-in-the-bar';
+import { waitFor } from '@/tests/helpers/wait-for';
 import en from '../../../../messages/en.json';
 
 const told = vi.hoisted(() => ({ computer: 'reading' as unknown, work: null as unknown, isLoadOn: true, accounts: [] as unknown[] }));
 vi.mock('@/shared/lib/work-status/this-computer', () => ({ useThisComputer: () => told.computer }));
 vi.mock('@/shared/lib/work-status/work-in-the-bar', () => ({ useWorkInTheBar: () => told.work }));
 vi.mock('@/shared/lib/preferences/work-status-preferences', async (original) => ({ ...(await original<object>()), useLoadReadEnabled: () => told.isLoadOn }));
-vi.mock('@/shared/lib/agent-accounts/tauri-agent-accounts-link', () => ({ agentAccountsLink: { list: async () => ({ is: 'done', value: { accounts: told.accounts, chosen: null } }) } }));
+vi.mock('@/shared/lib/agent-accounts/tauri-agent-accounts-link', () => ({ agentAccountsLink: { list: async () => ({ is: 'done', value: { accounts: told.accounts, chosen: null } }), whoIsSignedIn: async () => null, rename: async () => ({ is: 'done', value: null }) } }));
 
 import { StatusBar } from './StatusBar';
 
@@ -44,13 +46,13 @@ it('says a figure that is not known in a word, never as a zero', () => {
   expect(screen.getByTestId('work-computer')).not.toHaveTextContent('%');
 });
 
-it('gives the shares and the ports of this computer, and leaves out a share without a rate', () => {
+it('gives the shares and the ports of this computer, and keeps the place of a share without a rate', () => {
   tell({ ...calm, cpuPercent: null });
   draw();
   const item = screen.getByTestId('work-computer');
   expect(item).toHaveTextContent('48%');
   expect(item).toHaveTextContent('10');
-  expect(item).not.toHaveTextContent(en.statusBar.cpu);
+  expect(item).toHaveTextContent(`${en.statusBar.cpu}–`);
 });
 
 it('offers no computer where the system tells nothing of itself', () => {
@@ -101,6 +103,19 @@ it('shows the plan of an account that told its figures, the one of new tasks fir
   expect(usage.getAttribute('aria-label')).not.toMatch(/Left|Gone/);
   fireEvent.click(usage);
   expect(onUsage).toHaveBeenCalledOnce();
+});
+
+it("calls the terminal's account by the name it was given, as soon as it is given", async () => {
+  told.accounts = [{ ...terminal, usage: figures(43) }, { ...work, usage: figures(91.4) }];
+  draw();
+  const usage = await screen.findByTestId('status-bar-usage');
+  expect(usage).toHaveTextContent('Terminal account');
+  told.accounts = [{ ...terminal, name: 'Home', usage: figures(43) }, { ...work, usage: figures(91.4) }];
+  const { result } = renderHook(() => useAgentAccounts());
+  await waitFor(() => expect(result.current?.list.is).toBe('read'));
+  act(() => result.current!.rename('computer', 'Home'));
+  await waitFor(() => expect(usage).toHaveTextContent('Home'));
+  expect(usage).not.toHaveTextContent('Terminal account');
 });
 
 it('has no line for plans where no account told a figure', () => {

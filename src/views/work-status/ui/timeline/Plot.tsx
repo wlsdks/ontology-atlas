@@ -162,7 +162,7 @@ export function Plot({ box, size, window, load, sessions, single, steps, usesRea
         </span>
       ))}
       {nowValue === null ? null : (
-        <span aria-hidden data-testid="timeline-now" className="pointer-events-none absolute flex h-5.5 items-center rounded-chip px-2 text-label font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-panel)]" style={{ left: frame.right + 4, top: y(nowValue) - 11, background: colour }}>{figure(nowValue)}</span>
+        <span aria-hidden data-testid="timeline-now" className="pointer-events-none absolute flex h-5.5 items-center rounded-chip px-1.5 text-label font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-panel)]" style={{ left: frame.right + 2, top: y(nowValue) - 11, background: colour }}>{figure(nowValue)}</span>
       )}
       {waitSinceMs === null ? null : <span className="pointer-events-none absolute whitespace-nowrap text-label text-[color:var(--color-status-warning)]" style={{ right: box.width - frame.right + 8, top: frame.top + 6 }}>{t('timeline.wait')}</span>}
 

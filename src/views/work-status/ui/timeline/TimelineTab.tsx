@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { cn } from '@/shared/lib/cn';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { writeLoadRead } from '@/shared/lib/preferences/work-status-preferences';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';

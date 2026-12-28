@@ -95,8 +95,9 @@ export type AccountUsage =
 
 export interface AccountRow {
   id: AccountId;
-  /** Null for the terminal's own account, as is `folder`. */
+  /** Null for the terminal's own account until the person names it. */
   name: string | null;
+  /** Null for the terminal's own account. */
   folder: string | null;
   /** The address last accepted, to show while the tool is asked. Null while `shellDecides`. */
   address: string | null;
@@ -164,6 +165,7 @@ export interface AgentAccountsLink {
    * beside it, and no other is added; left out where they saw none.
    */
   add(found: AccountId, shown?: string): Promise<AccountTold<AccountId>>;
+  /** An empty name takes the terminal's own account back to having none; for any other it is `nameEmpty`. */
   rename(account: AccountId, name: string): Promise<AccountTold<null>>;
   /** Takes `shown`, the address the person saw, for this account's. `signInChanged` where the tool named another since. */
   accept(account: AccountId, shown: string): Promise<AccountTold<null>>;

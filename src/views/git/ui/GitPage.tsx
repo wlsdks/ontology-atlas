@@ -16,7 +16,7 @@ import { usePageFolds } from "@/shared/lib/navigation/use-page-folds";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { describeRemoteState, useFollowVaultChanges, type RemoteAction } from "@/widgets/atlas-git-panel";
 import { pressedSession } from "@/shared/lib/navigation/session-arrival";
-import { agentsOnBranches, CHANGES, GitSidebar, pushHeldBy, refreshChangedFileCount, Repository, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useSideFold, placeId, SwitchQuestion, branchActs as actsOf, placeOfSaid, type RepositoryHandle } from "@/widgets/git-repository";
+import { agentsOnBranches, CHANGES, GitSidebar, HeadLine, SideOpener, SideOpenerOver, pushHeldBy, refreshChangedFileCount, Repository, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useSideFold, placeId, SwitchQuestion, branchActs as actsOf, placeOfSaid, type RepositoryHandle } from "@/widgets/git-repository";
 
 import { readSyncBar, type WaitReason } from "../model/sync-bar";
 import { useConnectRemote } from "../model/use-connect-remote";
@@ -29,7 +29,6 @@ import { standingOf, useSyncActs } from "../model/use-sync-acts";
 import { BranchLine } from "./bar/BranchLine";
 import { ConnectRemote } from "./bar/ConnectRemote";
 import { SyncAnswer } from "./bar/SyncAnswer";
-import { SideOpener } from "./bar/SideOpener";
 import { NewBranchForm, type NewBranch } from "./bar/NewBranchForm";
 import { SyncBar } from "./bar/SyncBar";
 import { OntologyPlace } from "./OntologyPlace";
@@ -165,6 +164,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   const openWork = (worktree: string) => {
     if (vaultPath) pressedSession.write({ worktree, repository: vaultPath, folders: [vaultPath], others: [] });
   };
+  const { stash: makeStash } = branchActs;
   const stashWaits = branchActs.waits ? t(`act.waits.${branchActs.waits}`) : status?.headHash ? (changedFiles === 0 ? t("refused.nothingToStash") : null) : t("refused.noCommit");
   /** A press was made since the person arrived, so its answer may take the focus the press leaves behind. */
   const [pressed, setPressed] = useState(false);
@@ -256,10 +256,7 @@ export function GitPage({ search }: { search: GitSearch }) {
         titleAs={stage === "ready" ? "h1" : "p"}
         list={
           stage === "ready" ? (
-            <>
-              <SideOpener ref={openerRef} fold={side} place={place} refs={refs} reading={reading} />
-              <span ref={setListSeat} className="contents" />
-            </>
+            <span ref={setListSeat} className="contents" />
           ) : null
         }
         hasFoldedActions
@@ -302,7 +299,7 @@ export function GitPage({ search }: { search: GitSearch }) {
                   />
                 ) : null,
               }}
-              stash={{ waits: stashWaits, onPress: () => (stashWaits === null ? void branchActs.stash() : tell({ tone: "said", place: "bar", text: stashWaits })) }}
+              stash={makeStash === null ? null : { waits: stashWaits, onPress: () => (stashWaits === null ? void makeStash() : tell({ tone: "said", place: "bar", text: stashWaits })) }}
             />
           ) : null
         }
@@ -327,41 +324,44 @@ export function GitPage({ search }: { search: GitSearch }) {
           {side.isShown ? <GitSidebar ref={sideRef} key={vaultPath} vaultPath={vaultPath} refs={refs} past={past} agents={agents} dropped={branchActs.dropped} left={branchActs.left} changes={changedFiles} reading={reading} place={place} fold={side} onOpen={goTo} /> : null}
           {side.isOver ? <div aria-hidden data-testid="git-side-outside" onPointerDown={side.close} className="absolute inset-0 z-9" /> : null}
           <div inert={side.isOver} className={cn("flex min-h-0 min-w-0 flex-1 flex-col", side.isOver && "opacity-(--opacity-stepped-back)")}>
-            {place.kind === "ontology" ? (
-              <OntologyPlace
-                vaultPath={vaultPath}
-                remoteBusy={running}
-                lastFetchMs={lastFetchMs}
-                standing={standingOf(state)}
-                onWritten={() => void onActedInDocuments()}
-                unreadable={unreadableStage}
-                listSeat={listSeat}
-              />
-            ) : (
-              <Repository
-                key={vaultPath}
-                ref={repository}
-                vaultPath={vaultPath}
-                place={place}
-                refs={refs}
-                agents={agents}
-                documentNames={documentNames}
-                status={status}
-                document={askedDocument}
-                onDocumentRead={dropDocument}
-                commit={commit}
-                nameCommit={nameCommit}
-                onOpenInHistory={openInHistory}
-                readBar={readState}
-                onActed={onActedInFiles}
-                onPull={() => press("pull", bar?.presses?.pull.waits ?? null)}
-                branchActs={branchActs}
-                onNewBranch={(start) => askNewBranch({ name: "", start })}
-                onOpenWork={openWork}
-                onSeeChanges={onSeeChanges}
-                listSeat={listSeat}
-              />
-            )}
+            <SideOpenerOver value={side.hasOpener ? <SideOpener ref={openerRef} onOpen={side.toggle} /> : null}>
+              {place.kind === "ontology" ? (
+                <OntologyPlace
+                  head={side.hasOpener ? <HeadLine name={t(`tabs.${reading ?? "ontology"}`)} /> : null}
+                  vaultPath={vaultPath}
+                  remoteBusy={running}
+                  lastFetchMs={lastFetchMs}
+                  standing={standingOf(state)}
+                  onWritten={() => void onActedInDocuments()}
+                  unreadable={unreadableStage}
+                  listSeat={listSeat}
+                />
+              ) : (
+                <Repository
+                  key={vaultPath}
+                  ref={repository}
+                  vaultPath={vaultPath}
+                  place={place}
+                  refs={refs}
+                  agents={agents}
+                  documentNames={documentNames}
+                  status={status}
+                  document={askedDocument}
+                  onDocumentRead={dropDocument}
+                  commit={commit}
+                  nameCommit={nameCommit}
+                  onOpenInHistory={openInHistory}
+                  readBar={readState}
+                  onActed={onActedInFiles}
+                  onPull={() => press("pull", bar?.presses?.pull.waits ?? null)}
+                  branchActs={branchActs}
+                  onNewBranch={(start) => askNewBranch({ name: "", start })}
+                  onOpenWork={openWork}
+                  onSeeChanges={onSeeChanges}
+                  listSeat={listSeat}
+                />
+              )}
+            </SideOpenerOver>
           </div>
         </div>
       ) : (

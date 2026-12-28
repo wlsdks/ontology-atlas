@@ -31,7 +31,8 @@ function useEndWords(): (ended: StashEnd, onBranch: string | null) => ReactNode[
         return [
           t("notSwitched"),
           ...(onBranch === null ? [] : [t.rich("stillOn", { branch: onBranch, b: mono })]),
-          ...(because.kind === "not-known" ? [] : [t(`because.${because.kind}`, { files: files.length === 0 ? "none" : named(files) })]),
+          // Files that were saved meanwhile and still stand in the folder are the reason too, said once.
+          ...(because.kind === "not-known" || (because.kind === "being-written" && ended.left.length > 0) ? [] : [t(`because.${because.kind}`, { files: files.length === 0 ? "none" : named(files) })]),
           ...alsoInFolder(ended.left),
           t("popNote"),
         ];

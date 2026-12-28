@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { BranchRefusal } from "../../../src/shared/contract/branch-acts";
 import type { ListedRefs } from "../../../src/shared/contract/git-history";
 import { branchLike, forkLike, refsWith } from "../../helpers/repository-refs";
+import { CAN_SET_ASIDE } from "../../../src/widgets/git-repository/model/set-aside";
 import { mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { actingRepository, type ActingRepository } from "./acting-repository";
 import { goToPlace, sideRow } from "./git-bridge";
@@ -55,6 +56,9 @@ const branchPress = (page: Page) => page.getByTestId("git-branch-press");
 const finder = (page: Page) => page.getByTestId("git-branch-list");
 const line = (page: Page) => page.getByTestId("git-answer");
 
+/** The presses that make a stash are off until one can be made without a risk; the constant brings these back. */
+const makesAStash = () => test.skip(!CAN_SET_ASIDE, "no press makes a stash now");
+
 test.beforeEach(({ page }) => page.setViewportSize({ width: 1512, height: 945 }));
 test.afterEach(async ({ page }) => {
   expect(await page.locator("body").innerHTML()).not.toContain("atlasGit.");
@@ -80,6 +84,7 @@ test("with nothing uncommitted a switch is two presses from History, and Go back
 });
 
 test("with uncommitted files a switch asks once, naming them all, and brings them or puts them aside", async ({ page }) => {
+  makesAStash();
   const { pressed } = await open(page, { rows: manyRows(7) });
   await goToPlace(page, "branch:main");
   await expect(head(page)).toContainText("First you choose what happens to your 7 uncommitted files");
@@ -109,6 +114,7 @@ test("with uncommitted files a switch asks once, naming them all, and brings the
 });
 
 test("a file in the way is named: a stash is all that is offered, and nothing where no stash keeps it", async ({ page }) => {
+  makesAStash();
   const { pressed, refuse } = await open(page, { rows: manyRows(2) });
   const inWay = (more: Partial<Extract<BranchRefusal, { kind: "in-way" }>>): BranchRefusal => ({ kind: "in-way", changed: [], new: [], ignored: [], ...more });
   const ask = async (why: BranchRefusal) => {
@@ -137,6 +143,7 @@ test("a file in the way is named: a stash is all that is offered, and nothing wh
 });
 
 test("where a stash would not keep a file as it is, bringing it along is all that is offered", async ({ page }) => {
+  makesAStash();
   const { pressed, refuse } = await open(page, { rows: manyRows(2) });
   await goToPlace(page, "branch:main");
   await head(page).getByTestId("git-switch").click();
@@ -150,6 +157,7 @@ test("where a stash would not keep a file as it is, bringing it along is all tha
 });
 
 test("a stash whose switch did not follow is opened by name, with Pop", async ({ page }) => {
+  makesAStash();
   const { endSwitch } = await open(page, { rows: manyRows(2) });
   await goToPlace(page, "branch:main");
   await head(page).getByTestId("git-switch").click();
@@ -167,6 +175,7 @@ test("a stash whose switch did not follow is opened by name, with Pop", async ({
 });
 
 test("an agent at work in this folder holds Switch, Stash and Pop back; one in another folder holds nothing back", async ({ page }) => {
+  makesAStash();
   await page.clock.install();
   const { pressed, agents } = await open(page, { rows: manyRows(1) });
   await agents([{ state: "working", worktreeId: "main" }]);
@@ -205,6 +214,7 @@ test("an agent that is open here is named in the question, also with nothing unc
 });
 
 test("Stash, Pop, Stash again, Delete and Put back each open what they made and say it there", async ({ page }) => {
+  makesAStash();
   const { pressed } = await open(page, { rows: manyRows(3) });
   await page.getByTestId("git-stash-press").click();
   await expect(head(page)).toContainText("3 stashed files");
@@ -263,7 +273,7 @@ test("New branch takes a name, says beside the field why one cannot be had, and 
   await page.keyboard.type("main");
   refuse("branch_create", { kind: "name-taken", branch: "main" });
   await page.keyboard.press("Enter");
-  await expect(form.getByRole("alert")).toContainText("The name is taken by the branch main");
+  await expect(form.getByRole("alert")).toContainText("This branch already exists: main");
   await page.keyboard.type("-next");
   await page.keyboard.press("Enter");
   await expect(form).toHaveCount(0);
@@ -308,4 +318,127 @@ test("a branch another folder has open leads to its agent's work instead of Swit
   await page.clock.runFor(2_500);
   await head(page).getByRole("button", { name: "Go and answer" }).click();
   await expect(page.getByTestId("git-page")).toHaveCount(0);
+});
+
+/** Where each row of the list beside the page stands. */
+const topsOf = (page: Page) => page.locator('#git-side ~ * [data-row-index]').evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().top * 10) / 10));
+
+test("the way back outlives a commit, another branch and Changes, and stands where it stood", async ({ page }) => {
+  makesAStash();
+  await open(page, { rows: manyRows(3) });
+  await goToPlace(page, "branch:main");
+  await head(page).getByTestId("git-switch").click();
+  await question(page).getByRole("radio", { name: /Stash/ }).click();
+  await question(page).getByTestId("git-switch-go").click();
+  const said = "Switched. Your 3 files are in Stashes.";
+  await expect(head(page)).toContainText(said);
+  await expect(head(page)).toContainText("Going back takes them out too.");
+  await expect(sideRow(page, "branch:main"), "the checked-out branch is in sight").toBeInViewport();
+  const stood = await topsOf(page);
+  await sideRow(page, "branches/docs").click();
+  await page.getByTestId("git-column").getByRole("button", { name: /main 1/ }).click();
+  await expect(head(page)).toContainText(said);
+  expect(await topsOf(page), "an opened commit moves no row").toEqual(stood);
+  for (const elsewhere of ["branch:docs/guide", "changes", "history"]) {
+    await goToPlace(page, elsewhere);
+    await goToPlace(page, "branch:main");
+    await expect(head(page)).toContainText(said);
+    expect(await topsOf(page), `back from ${elsewhere}`).toEqual(stood);
+  }
+  await page.getByTestId("app-nav-rail-item-map").click();
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await goToPlace(page, "branch:main");
+  await page.getByTestId("git-answer-press").click();
+  await expect(head(page)).toContainText("Back, with your 3 files as they were.");
+});
+
+test("a question that is left and a refused act keep the way back of the one before", async ({ page }) => {
+  const { refuse, rows } = await open(page);
+  await goToPlace(page, "branch:main");
+  await head(page).getByTestId("git-switch").click();
+  await expect(head(page)).toContainText("Switched.");
+  await rows(manyRows(2));
+  await sideRow(page, "branches/docs").click();
+  await goToPlace(page, "branch:docs/guide");
+  await head(page).getByTestId("git-switch").click();
+  await page.keyboard.press("Escape");
+  refuse("branch_switch", { kind: "locked", file: ".git/index.lock" });
+  await head(page).getByTestId("git-switch").click();
+  await question(page).getByTestId("git-switch-go").click();
+  await expect(line(page)).toContainText(".git/index.lock");
+  await goToPlace(page, "branch:main");
+  await expect(page.getByTestId("git-answer-press")).toHaveText("Go back");
+});
+
+test("files that came back are told in the row over them, and none of them moves for it", async ({ page }) => {
+  makesAStash();
+  await open(page, { rows: manyRows(3) });
+  await goToPlace(page, "changes");
+  const stood = await topsOf(page);
+  await page.getByTestId("git-stash-press").click();
+  await head(page).getByTestId("git-pop").click();
+  await expect(popped(page)).toHaveText("3 files are back.");
+  expect(await topsOf(page)).toEqual(stood);
+  await goToPlace(page, "history");
+  await goToPlace(page, "changes");
+  await expect(popped(page)).toHaveText("3 files are back.");
+});
+
+test("a commit left on no branch keeps a row under the checked-out one until a branch is made at it", async ({ page }) => {
+  const { endSwitch } = await open(page);
+  endSwitch(() => ({ kind: "switched", branch: "main", stash: null, isHookLeftOut: false, leftCommit: at(60), notWritten: [] }));
+  await goToPlace(page, "branch:main");
+  await head(page).getByTestId("git-switch").click();
+  await expect(head(page)).toContainText("The commit you left is kept.");
+  await goToPlace(page, "history");
+  await sideRow(page, `left:${at(60)}`).click();
+  await expect(head(page)).toContainText("the commit you left");
+  await head(page).getByTestId("git-branch-from").click();
+  await page.keyboard.type("fix/kept");
+  await page.keyboard.press("Enter");
+  await expect(branchPress(page)).toContainText("fix/kept");
+  await expect(sideRow(page, `left:${at(60)}`)).toHaveCount(0);
+});
+
+test("files saved during the press stop the switch: they are named, and it is asked anew or the first one is read", async ({ page }) => {
+  makesAStash();
+  const { refuse } = await open(page, { rows: manyRows(3) });
+  const path = manyRows(3)[1]!.path;
+  await goToPlace(page, "branch:main");
+  await head(page).getByTestId("git-switch").click();
+  await question(page).getByRole("radio", { name: /Stash/ }).click();
+  refuse("branch_switch", { kind: "being-written", files: [path] });
+  await question(page).getByTestId("git-switch-go").click();
+  await expect(question(page)).toContainText("All 3 uncommitted files are still here.");
+  await expect(question(page).getByRole("listitem")).toHaveText([path]);
+  await question(page).getByTestId("git-switch-again").click();
+  await expect(question(page)).toContainText("What about your 3 uncommitted files?");
+  await expect(question(page).getByRole("radio", { checked: true })).toBeFocused();
+  refuse("branch_switch", { kind: "being-written", files: [path] });
+  await question(page).getByTestId("git-switch-go").click();
+  await question(page).getByTestId("git-see-files").click();
+  await expect(question(page)).toHaveCount(0);
+  await expect(page.locator(`[data-path="${path}"] [data-row-index]`)).toHaveAttribute("aria-current", "true");
+});
+
+test("with uncommitted files and no stash to make, a switch offers to bring them, and says what to commit where that cannot be", async ({ page }) => {
+  test.skip(CAN_SET_ASIDE, "a stash is offered again");
+  const { pressed, refuse } = await open(page, { rows: manyRows(3) });
+  await expect(page.getByTestId("git-new-branch")).toBeVisible();
+  await expect(page.getByTestId("git-stash-press")).toHaveCount(0);
+  await goToPlace(page, "branch:main");
+  await head(page).getByTestId("git-switch").click();
+  await expect(question(page)).toContainText("Bring your 3 uncommitted files?");
+  await expect(question(page).getByRole("radio")).toHaveCount(0);
+  refuse("branch_switch", { kind: "in-way", changed: ["src/taken.ts"], new: [], ignored: [] });
+  await question(page).getByTestId("git-switch-go").click();
+  await expect(question(page)).toContainText("Commit it first");
+  await expect(question(page).getByRole("listitem")).toHaveText(["src/taken.ts"]);
+  await expect(question(page)).not.toContainText(/stash/i);
+  await expect(question(page).getByRole("button")).toHaveText(["Close"]);
+  await question(page).getByRole("button", { name: "Close" }).click();
+  expect(pressed).toEqual([]);
+  await head(page).getByTestId("git-switch").click();
+  await question(page).getByTestId("git-switch-go").click();
+  await expect(head(page)).toContainText("Switched, with your 3 files.");
 });

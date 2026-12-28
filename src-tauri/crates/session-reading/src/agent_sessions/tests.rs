@@ -1703,6 +1703,39 @@ mod for_git {
         );
     }
 
+    #[test]
+    fn an_agent_in_a_worktree_called_main_is_not_one_of_the_open_folder() {
+        let mut planted = Planted::new("called-main");
+        let (repo, other) = (planted.repo.clone(), planted.base.join("main"));
+        let to = other.to_string_lossy().into_owned();
+        planted.git(&["worktree", "add", "-q", "-b", "topic", &to]);
+        planted.listed(&[(&other, working())]);
+        for (top, own) in [(&repo, "main"), (&other, "main/")] {
+            let answer = planted.answer(top, None);
+            assert_eq!(answer["openWorktreeId"], own);
+            assert_eq!(
+                answer["sessions"],
+                json!([{ "state": "working", "worktreeId": "main/" }])
+            );
+        }
+    }
+
+    #[test]
+    fn a_record_that_is_a_link_brings_no_other_repositorys_session() {
+        let mut planted = Planted::new("linked-record");
+        let repo = planted.repo.clone();
+        let (other, private) = (planted.base.join("other"), planted.base.join("private"));
+        test_git_settings::repository(&other, &[]);
+        let (at, to) = (other.to_string_lossy(), private.to_string_lossy());
+        planted.git(&["-C", &at, "commit", "-q", "--allow-empty", "-m", "first"]);
+        planted.git(&["-C", &at, "worktree", "add", "-q", "--detach", &to]);
+        let record = Path::new("worktrees").join("private");
+        let link = repo.join(".git").join(&record);
+        std::os::unix::fs::symlink(other.join(".git").join(&record), link).expect("a link");
+        planted.listed(&[(&private, working())]);
+        assert_eq!(planted.states(&repo), json!([]));
+    }
+
     /// Its folder lay inside the main worktree, so by its path alone it would count for that one.
     #[test]
     fn an_agent_whose_worktree_was_removed_counts_for_no_other() {

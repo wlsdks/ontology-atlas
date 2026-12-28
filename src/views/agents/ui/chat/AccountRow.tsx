@@ -2,6 +2,7 @@ import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 
 import { LIMIT_WINDOWS, type LimitLevel } from '@/entities/agent-usage';
 import type { LimitWords, ShownUsage, UsageWords, UsedLimit } from '@/features/agent-accounts';
+import { badgeClass } from '@/shared/ui/badge-class';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Input } from '@/shared/ui/fields/input';
@@ -102,8 +103,13 @@ export function CheckingWord({ beside = 'never', children }: { beside?: keyof ty
  */
 const ROW = 'group/account relative items-center not-first:mt-2 last:min-h-0 @max-[54rem]/page:gap-y-1 @max-[54rem]/page:not-first:mt-4 @wide/page:not-first:mt-0';
 
+/** Tells the terminal's own account from the others once the person named it. */
+export function TerminalMark({ children }: { children: string }) {
+  return <span data-testid="agents-account-terminal" className={badgeClass({ className: 'border border-[color:var(--color-divider)] text-[color:var(--color-text-tertiary)]' })}>{children}</span>;
+}
+
 /** One account: who it is, how much of each limit is used, and what can be done with it. */
-export function AccountRow({ id, chosen = false, radio, isDense, name, address = null, checking = null, note = null, figures = null, says = null, menu, refused }: {
+export function AccountRow({ id, chosen = false, radio, isDense, name, address = null, mark = null, checking = null, note = null, figures = null, says = null, menu, refused }: {
   id: string;
   chosen?: boolean;
   /** Opens new tasks on it; `off` where it cannot be chosen now, `still` while its name is typed, `gone` once it left the list, none where there is nothing to choose. */
@@ -113,6 +119,8 @@ export function AccountRow({ id, chosen = false, radio, isDense, name, address =
   name: ReactNode;
   /** Or a word in its place, where nobody knows one. */
   address?: string | null;
+  /** Beside the address: that this is the terminal's own account. */
+  mark?: string | null;
   /** Said while a pressed check of its sign-in runs, in the note's place where one stands. */
   checking?: string | null;
   note?: string | null;
@@ -123,13 +131,17 @@ export function AccountRow({ id, chosen = false, radio, isDense, name, address =
   /** Why the last press on this row changed nothing. */
   refused: string | null;
 }) {
-  const leading = cn('truncate text-body-lg leading-body-lg font-[var(--font-weight-signature)]', chosen || name === null ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]');
+  const leading = cn('truncate text-body-lg leading-body-lg font-[var(--font-weight-signature)]', chosen || radio === undefined ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]');
+  const shownAddress = address === name ? null : address;
   const who = (
     <>
       {name === null ? null : typeof name !== 'string' ? name : <span title={name} className={leading}>{name}</span>}
       {/* An account is named by its address until someone renames it. */}
-      {address === null || address === name ? null : (
-        <span title={address} data-testid="agents-account-address" className={name === null ? leading : 'truncate text-body leading-body text-[color:var(--color-text-tertiary)]'}>{address}</span>
+      {shownAddress === null && mark === null ? null : (
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+          {shownAddress === null ? null : <span title={shownAddress} data-testid="agents-account-address" className={name === null ? leading : 'max-w-full truncate text-body leading-body text-[color:var(--color-text-tertiary)]'}>{shownAddress}</span>}
+          {mark === null ? null : <TerminalMark>{mark}</TerminalMark>}
+        </span>
       )}
       {note ? <span title={note} className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{checking ?? note}</span> : <CheckingWord beside={name === null ? 'narrow' : 'always'}>{checking}</CheckingWord>}
     </>

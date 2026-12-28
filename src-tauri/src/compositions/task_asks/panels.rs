@@ -71,6 +71,14 @@ pub(crate) enum LineStands {
     CouldNotBeWritten,
 }
 
+/// What its program has that another agent could go on with.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Holds {
+    /// No turn of it was heard of.
+    Nothing,
+    WhatWasSaid,
+}
+
 struct Now {
     opened: Vec<(Uuid, TalkOpened)>,
     /// The conversations that went on in this panel before, which was opened under their ids.
@@ -79,6 +87,9 @@ struct Now {
     /// Whether the agent of `terminal` said which conversation it is in. It may leave that one for another.
     is_named: bool,
     awaits_words: bool,
+    holds: Holds,
+    /// Its agent was started with no message, and nobody was heard to give it one since.
+    awaits_message: bool,
     limit_of_talk: TurnLimit,
     limit_of_message: TurnLimit,
     is_written: IsWritten,
@@ -196,6 +207,8 @@ impl PanelTalk {
                 terminal: None,
                 is_named: false,
                 awaits_words: false,
+                holds: Holds::WhatWasSaid,
+                awaits_message: false,
                 limit_of_talk: TurnLimit::Follows,
                 limit_of_message: TurnLimit::Follows,
                 is_written,
@@ -218,12 +231,58 @@ impl PanelTalk {
 
     /// One that comes while a turn runs loosens nothing for it.
     pub(crate) fn takes_message(&self, limit: TurnLimit, is_at_rest: bool) {
-        let before = &mut locked(&self.now).limit_of_message;
-        *before = if is_at_rest {
+        let mut now = locked(&self.now);
+        now.awaits_message = false;
+        now.limit_of_message = if is_at_rest {
             limit
         } else {
-            limit.max(*before)
+            limit.max(now.limit_of_message)
         };
+    }
+
+    /// An agent is about to be started for it, `with` this message.
+    pub(crate) fn opens(&self, with: Option<&str>) {
+        let mut now = locked(&self.now);
+        now.awaits_message = with.is_none();
+        if now.line.session().is_some() {
+            return;
+        }
+        now.line.words = with.map_or_default(kept_words);
+        now.awaits_words = with.is_none();
+        now.holds = Holds::Nothing;
+    }
+
+    /// On the account that a conversation which begins now is on.
+    pub(crate) fn begins_anew(&self, account: Option<Account>) {
+        let line = &mut locked(&self.now).line;
+        line.account = account;
+        line.plans = None;
+    }
+
+    pub(crate) fn is_blank(&self) -> bool {
+        let now = locked(&self.now);
+        now.holds == Holds::Nothing && now.line.session().is_none()
+    }
+
+    pub(crate) fn awaits_message(&self) -> bool {
+        locked(&self.now).awaits_message
+    }
+
+    /// A turn began in the terminal, whoever began it.
+    pub(crate) fn works(&self, terminal: &str) {
+        let mut now = locked(&self.now);
+        if now.terminal.as_deref() == Some(terminal) {
+            now.awaits_message = false;
+            now.holds = Holds::WhatWasSaid;
+        }
+    }
+
+    /// Nothing is heard of the agent in the terminal, so nobody knows what is said there.
+    pub(crate) fn tells_nothing(&self, terminal: &str) {
+        let mut now = locked(&self.now);
+        if now.terminal.as_deref() == Some(terminal) {
+            now.holds = Holds::WhatWasSaid;
+        }
     }
 
     /// What the turn that runs may do at most.
@@ -302,6 +361,7 @@ impl PanelTalk {
                 now.before.push(left.id);
                 now.is_written = IsWritten::No;
                 now.awaits_words = true;
+                now.holds = Holds::Nothing;
                 now.file = None;
             }
             now.is_named = true;

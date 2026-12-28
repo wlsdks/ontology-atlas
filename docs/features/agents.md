@@ -56,7 +56,7 @@ that file and Atlas cannot read it back, so the sheet says both and never says c
 page is left; its line in the list says Installing, or that it stopped, until the next Find agents again (`use-agent-installs.ts`).
 
 **Accounts** are the ones Claude Code uses in a terminal, on macOS and Linux (`src/features/agent-accounts/`). The first is the
-terminal's own. A row says the name, the address, and how much of the five-hour and the weekly limit is used, each as a
+terminal's own, called Terminal account until the person names it; with a name of its own a Terminal mark stands by its address, or under it where the column has no room for both, and an empty name takes it back. The chat's sheet of who answers, the status bar and the menu bar's panel call it by that name too. A row says the name, the address, and how much of the five-hour and the weekly limit is used, each as a
 percentage with a bar and the time left until it starts anew; amber from 85 %. Figures from an earlier read are dimmed and say when
 they were read. The two heads show only while a row has a figure. No figure shows where another account, a key of one account, or nobody is signed in now, nor where the shell decides the
 terminal's account (an exported `CLAUDE_CONFIG_DIR`, an alias, a function or a script); that row then names no address, and the
@@ -65,11 +65,11 @@ and new chats open with; a task or a chat that began keeps its own. What needs a
 another account than before (**Use the new account**), a folder that is gone (**Choose the folder again**). A key that is used
 before every account is said once under Claude's name. Every account is asked again by itself when the person comes back to
 the window, and before figures newer than its last answer show, so nobody's figures stand under another's name. Adding an
-account or taking a changed one records the address the row showed, which is also its name until the person renames it; when it changed since, the row shows the new one first. A pressed check of a sign-in says so in the row for at least 400 ms, moves nothing and keeps the address and the figures; the page's own checks say nothing. A row's menu has that check and, on an account that was added, Rename, Show folder and Take off the list, which
+account or taking a changed one records the address the row showed, which is also an added account's name until the person renames it; when it changed since, the row shows the new one first. A pressed check of a sign-in says so in the row for at least 400 ms, moves nothing and keeps the address and the figures; the page's own checks say nothing. A row's menu has that check and Rename and, on an account that was added, Show folder and Take off the list, which
 the row can undo in place. A page opened again starts with what its last visit showed, kept in memory, and then asks anew.
 
 **Add account** opens a dialog with the accounts already signed in on this computer (`~/.claude-*` and terminal profiles) and
-lets the person choose another folder. An account is used where it is: Atlas neither reads nor copies the sign-in. Under them stands the
+lets the person choose another folder. An account is used where it is: Atlas neither reads nor copies the sign-in. A press on Add closes the dialog and opens the new account's name on the list, its address selected: Enter keeps what is typed, Escape the address. Under them stands the
 command that signs in to one more, `CLAUDE_CONFIG_DIR=~/.claude-work claude` with the first folder name no listed account uses; the dialog looks again when the
 person comes back to the window. Signing in to a new account inside Atlas is not built. Codex has one block, which says whether it is signed in (and, once a chat was refused with that
 sign-in, to sign in again until a chat is answered, since `codex login status` calls an expired one signed in), and how to sign in where nobody
@@ -77,7 +77,7 @@ is, also while its chat lacks Node.js; its usage shows in [the menu bar](menu-ba
 
 **The chat** of an agent has one press, which moves it forward. A chat runs the person's own Claude Code or Codex with the
 settings and sign-in it has in a terminal, so Atlas signs in nothing: a new chat with Claude Code opens with the account chosen above, or the project's own. An
-account that was added opens with its own sign-in alone, so with another sign-in or a key there the block does not call it ready (`ClaudeAgent.tsx` with `chatInTerminalOf`; `CodexAgent.tsx`). Signed in opens the chat beside the page, in the panel the page's talk has, with the keyboard in its message box (`usePageTalk`); an agent the talk does not list yet opens on the map; signed out gives the command to copy,
+account that was added opens with its own sign-in alone, so with another sign-in or a key there the block does not call it ready (`ClaudeAgent.tsx` with `chatInTerminalOf`; `CodexAgent.tsx`). Signed in opens the chat beside the page, in the panel the page's talk has, with the keyboard in its message box (`usePageTalk`); a conversation there that another of Claude's accounts answers makes room for a new one, with the words in the box kept and a question before a running turn ends (`chat-on-chosen-account.ts`); an agent the talk does not list yet opens on the map; signed out gives the command to copy,
 `claude` or `codex login`; a missing program links to its maker's install page. While Claude or Codex is missing, the page looks at the disk as the person
 comes back to the window, at most once in ten seconds, and asks for sign-ins only when a new program stands there (`use-finds-installed.ts`).
 
@@ -156,7 +156,7 @@ detection and no network call, and detection runs only while Agents or MCP is op
 
 Opening a conversation preserves the selected runner across the quick detection and subsequent login scan. A temporarily empty usable-runner list does not replace the requested tool with the first later result. The existing readiness and isolation checks still apply.
 
-A chat at rest has no agent: its terminal opens with the first message. A pressed request is held while the program starts, one at a
+A chat at rest has no agent: its terminal opens with the first message, or with a press on the terminal button, which sends nothing. A pressed request is held while the program starts, one at a
 time, and sent once; **Edit** puts it back in the box. It is never sent to an agent or folder it was not written for: a change of
 agent or folder, Stop or a failed start puts it back in the box unsent. A seated suggestion still needs a press.
 While a turn runs, a line above the composer says what the turn has written

@@ -4954,6 +4954,7 @@ dependencies = [
  "vault-search",
  "work-screen",
  "workarounds",
+ "worktree-files",
  "zip",
 ]
 
@@ -9373,6 +9374,7 @@ dependencies = [
  "tempfile",
  "test-folder",
  "test-git-settings",
+ "tokio",
  "ts-rs",
  "vault-index",
 ]

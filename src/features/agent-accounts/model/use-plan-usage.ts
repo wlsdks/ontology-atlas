@@ -5,6 +5,7 @@ import { agentAccountsLink } from '@/shared/lib/agent-accounts/tauri-agent-accou
 import { onAgentRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 
+import { onAccountsChanged } from './accounts-changed';
 import { usageOf, type ShownUsage } from './account-state';
 
 /** A window starts anew at a minute. */
@@ -12,7 +13,7 @@ const READ_MS = 60_000;
 
 export interface PlanUsage {
   id: string;
-  /** Null for the terminal's own account. */
+  /** Null for the terminal's own account until the person names it. */
   name: string | null;
   usage: Extract<ShownUsage, { is: 'figures' }>;
 }
@@ -34,6 +35,7 @@ export function usePlanUsage(): { accounts: PlanUsage[]; nowMs: number } {
   }, []);
   useEffect(() => void read(), [read, nowMs]);
   useEffect(() => onAgentRuntimesChanged(() => void read()), [read]);
+  useEffect(() => onAccountsChanged(() => void read()), [read]);
   const accounts = rows
     .toSorted((a, b) => Number(b.opensNewTasks) - Number(a.opensNewTasks))
     .flatMap(({ id, name, usage, shellDecides, isSignedOut, folderIsThere }): PlanUsage[] => {

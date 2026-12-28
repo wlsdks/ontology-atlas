@@ -316,18 +316,20 @@ for (const [width, locale] of [[1440, "en"], [1440, "ko"], [1040, "en"], [1040, 
   });
 }
 
-test("the ports take the room the disk's block leaves when it goes", async ({ page }) => {
+test("the panel ends lower when the disk's block goes, and the ports stay where they are", async ({ page }) => {
   await openResources(page, CALM, { buildOutput: DISK.measuring });
   await expect(disk(page)).toBeVisible();
   const before = await places(page);
+  const top = (await tab(page).boundingBox())!.y;
   await setBuildOutput(page, DISK.onAnotherSystem);
   await expect(disk(page)).toHaveCount(0);
-  await expect.poll(async () => (await places(page))[0]!.y).toBeLessThan(before[0]!.y);
-  const after = await places(page);
-  const risen = before[0]!.y - after[0]!.y;
-  expect(after).toEqual(before.map((row) => ({ ...row, y: row.y - risen })));
-  const headingTop = (part: string) => page.getByTestId(part).getByRole("heading").first().evaluate((element) => element.getBoundingClientRect().top);
-  expect(await headingTop("monitor-ports")).toBe(await headingTop("monitor-programs"));
+  await expect.poll(async () => (await tab(page).boundingBox())!.y).toBeGreaterThan(top);
+  expect(await places(page)).toEqual(before);
+  const headingLine = async (part: string) => {
+    const { y, height } = (await page.getByTestId(part).getByRole("heading").first().boundingBox())!;
+    return y + height / 2;
+  };
+  expect(await headingLine("monitor-ports")).toBe(await headingLine("monitor-programs"));
   await stopButton(port(page, 3000)).click();
   await expect(question(page)).toContainText("The session keeps working and may start it again. About 0.4 GB comes back.");
 });
@@ -357,6 +359,7 @@ test("a clear pressed twice is one, goes on while something else is open, and it
 
   // Opened again later, the line stands and nothing is said anew.
   await openView(page, "worktrees");
+  await expect(tab(page)).toHaveCount(0);
   await openView(page, "resources");
   await expect(disk(page)).toHaveAttribute("data-line", "resultShort");
   await expect(disk(page).getByRole("status")).toHaveText("");

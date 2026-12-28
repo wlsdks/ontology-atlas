@@ -653,11 +653,8 @@ impl StartedWork {
     /// new one. That gets the message only where it is known that it was never sent: the person may
     /// have changed the folder Claude Code keeps its conversations in. Nothing starts where another
     /// account would open than the task's. Returns the terminal's id.
-    pub fn continue_task(&self, id: Uuid, size: Size) -> Result<String, Refusal> {
-        self.go_on(id, None, size)
-    }
-
-    /// The same with the person's next `message`, which goes into the conversation the task shows. Where
+    ///
+    /// The person's next `message`, where it is not empty, goes into the conversation the task shows. Where
     /// Claude Code does not find that one it leaves, and the message went nowhere. A first message that is
     /// known to be unsent goes before it.
     pub fn continue_with(&self, id: Uuid, message: &str, size: Size) -> Result<String, Refusal> {
@@ -665,10 +662,6 @@ impl StartedWork {
         // A program is started with no NUL in what it is given, and a person sees none.
         let message = message.replace('\0', "");
         let says = Some(message.as_str()).filter(|message| !message.trim().is_empty());
-        self.go_on(id, says, size)
-    }
-
-    fn go_on(&self, id: Uuid, says: Option<&str>, size: Size) -> Result<String, Refusal> {
         self.forget_sent_messages();
         self.check_folder(id)?;
         self.check_account(id)?;

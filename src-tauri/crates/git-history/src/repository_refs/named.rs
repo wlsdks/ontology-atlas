@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
-use atlas_contract::{Count, Moment};
+use atlas_contract::{Budget, Count, Moment};
 
 use super::{
     Apart, Asked, CommitTag, ListedWorktree, LocalBranch, MOST_NAMED, RemoteBranch, RemoteBranches,
@@ -51,7 +51,7 @@ pub(super) fn read(
             named.tags.extend(row.tag(name));
         } else if let Some(name) = row.full_name.strip_prefix("refs/remotes/") {
             place_in_its_remote(&mut named.remotes, name, &row);
-        } else {
+        } else if row.full_name == "refs/stash" {
             named.has_stash = true;
         }
     }
@@ -168,19 +168,34 @@ impl<'a> Row<'a> {
 /// What the branches follow.
 struct Followed<'a> {
     listed: HashSet<&'a str>,
-    /// By the branch's full name; empty where Git did not count in time.
+    /// By the branch's full name, those that could be counted.
     apart: HashMap<String, Apart>,
 }
 
 impl<'a> Followed<'a> {
     fn read(git: &Asked<'_>, rows: &[Row<'a>], limit: Duration) -> Self {
         let follows = rows.iter().any(|row| !row.upstream.is_empty());
+        let counting = Budget::of(limit);
+        let apart = follows.then(|| counted(git, limit)).flatten();
+        let mut apart = apart.unwrap_or_default();
+        let level = Apart {
+            ahead: Count::of(0),
+            behind: Count::of(0),
+        };
+        if apart.values().any(|apart| *apart != level) && git.is_shallow().unwrap_or(true) {
+            for row in rows.iter().filter(|row| !row.upstream.is_empty()) {
+                let left = counting.left().unwrap_or(Duration::ZERO);
+                let is_apart = apart
+                    .get(row.full_name)
+                    .is_some_and(|apart| *apart != level);
+                if is_apart && git.is_cut_between(row.full_name, row.upstream, left) {
+                    apart.remove(row.full_name);
+                }
+            }
+        }
         Self {
             listed: rows.iter().map(|row| row.full_name).collect(),
-            apart: follows
-                .then(|| counted(git, limit))
-                .flatten()
-                .unwrap_or_default(),
+            apart,
         }
     }
 

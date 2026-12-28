@@ -121,27 +121,6 @@
       return element;
     };
 
-    const drawOg = () => {
-      const width = 1200;
-      const height = 630;
-      const element = canvas(width, height);
-      const context = element.getContext('2d');
-      const gradient = context.createLinearGradient(0, 0, width, height);
-      gradient.addColorStop(0, '#111318');
-      gradient.addColorStop(1, '#060708');
-      context.fillStyle = gradient;
-      context.fillRect(0, 0, width, height);
-      drawMascot(context, 'presentation', { x: 88, y: 91, width: 420, height: 448 });
-      context.textBaseline = 'alphabetic';
-      context.fillStyle = '#F7F5E6';
-      context.font = '650 84px "Pretendard Variable"';
-      context.fillText(data.name, 500, 290);
-      context.fillStyle = data.palette.signal;
-      context.font = '510 34px "Pretendard Variable"';
-      context.fillText(data.tagline, 504, 354);
-      return element;
-    };
-
     const outputs = {};
     for (const [name, detail, size, treatment] of data.iconPlan) {
       outputs[name] = png(drawIcon(detail, size, treatment));
@@ -154,7 +133,6 @@
     }
     outputs['icon-light'] = png(drawIcon('compass', 512, 'squircle', 'light'));
     outputs['icon-dark'] = png(drawIcon('compass', 512, 'squircle', 'dark'));
-    outputs['og-image'] = png(drawOg());
 
     const response = await fetch('/save?token=' + encodeURIComponent(saveToken), {
       method: 'POST',

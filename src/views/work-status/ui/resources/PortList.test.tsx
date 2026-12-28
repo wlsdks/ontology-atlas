@@ -69,7 +69,7 @@ describe('a row', () => {
       outside([9229]),
     ]));
     expect(words()).toEqual([
-      '5173sample-4Node.jsrunning 41 min4Sample session 4Stop server',
+      '5173sample-4Node.jsStop serverrunning 41 min4Sample session 4',
       '3000storefrontNode.jsrunning 1 h 8 minAgent outside this repository',
       '3001Node.jsrunning 12 sAn agent',
       '31103111needs-contextserve-built-folder.mjsrunning 2 hOutside sessions',
@@ -102,7 +102,7 @@ describe('a server on several ports', () => {
     render(list([vite]));
     press(buttons()[0]!);
     const row = screen.getByTestId('monitor-port');
-    expect(row.textContent).toMatch(/^440024678sample-1Node\.jsrunning 41 min1Sample session 1/);
+    expect(row.textContent).toMatch(/^440024678sample-1Node\.jsStop serverrunning 41 min1Sample session 1/);
     expect(row.contains(question())).toBe(true);
   });
 });

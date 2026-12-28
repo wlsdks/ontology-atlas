@@ -23,6 +23,7 @@ const REASONS: [BranchRefusal, string | null][] = [
   [{ kind: "clash", files }, "src/a.ts"],
   [{ kind: "name-taken", branch: "main" }, "main"],
   [{ kind: "name-not-allowed", name: "a..b" }, "a..b"],
+  [{ kind: "name-not-allowed", name: "a b" }, null],
   ...(["merge", "cherry-pick", "revert", "rebase", "patches", "bisect"] as const).map((operation): [BranchRefusal, null] => [{ kind: "unfinished", operation }, null]),
   [{ kind: "unsettled", files }, "src/a.ts"],
   [{ kind: "filtered", files }, "src/a.ts"],
@@ -43,5 +44,11 @@ it.each(Object.entries({ en, ko, ja, zh }))("each reason is said in its own word
   const said = REASONS.map(([why]) => result.current(why));
   expect(new Set(said).size).toBe(REASONS.length);
   for (const [at, [, named]] of REASONS.entries()) if (named !== null) expect(said[at]).toContain(named);
+  // A folder of the asked name, or the asked name a folder of it: the branch in the way is named, and why.
+  for (const [asked, branch] of [["feat/x", "feat/x/y"], ["feat/x/y", "Feat/x"]] as const) {
+    const words = result.current({ kind: "name-taken", branch }, asked);
+    expect(words).toContain(branch);
+    expect(words).not.toBe(result.current({ kind: "name-taken", branch }, branch));
+  }
   expect(result.current({ kind: "clash", files: Array.from({ length: 7 }, (_, i) => `f${i}`) })).toMatch(/f4.*2/);
 });

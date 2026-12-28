@@ -303,7 +303,7 @@ pub struct StartedTask {
     pub other_conversation: Option<OtherConversation>,
     /// The person asked for a terminal alone, and no agent was opened since.
     pub is_without_agent: bool,
-    /// Whether [`continue_task`](crate::StartedWork::continue_task) would start an agent now.
+    /// Whether [`continue_with`](crate::StartedWork::continue_with) would start an agent now.
     pub can_continue: bool,
     /// Whether Continue would send the first message: only while it is known that it never was.
     pub holds_message: bool,

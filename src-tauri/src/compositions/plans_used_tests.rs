@@ -56,6 +56,28 @@ fn only_the_accounts_that_told_their_figures_have_a_line_each() {
 }
 
 #[test]
+fn the_terminal_s_account_has_the_name_the_person_gave_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let accounts = Accounts::default();
+    accounts.keep_in(folder.path());
+    let limit = Limit {
+        percent: 20.0,
+        resets_at: i64::MAX / 2,
+    };
+    let told = Figures {
+        five_hour: Some(limit),
+        weekly: None,
+        read_at: now().epoch_ms(),
+    };
+    accounts.told_usage(AccountId::Terminal, i64::MAX, Some(told));
+    let plans = plans(accounts.clone(), || (), Box::new(|_, _| None));
+    let name = || (plans.known)()[0].account.clone();
+    assert_eq!(name(), None);
+    accounts.rename(AccountId::Terminal, "Home").unwrap();
+    assert_eq!(name().as_deref(), Some("Home"));
+}
+
+#[test]
 fn what_a_running_task_told_last_is_heard_before_the_figures_are_read() {
     let times = Arc::new(Mutex::new(0));
     let counted = Arc::clone(&times);

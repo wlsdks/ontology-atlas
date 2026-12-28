@@ -68,7 +68,7 @@ function Figures({ computer }: { computer: Exclude<ThisComputer, 'none'> }) {
   if (typeof computer === 'string') return <span>{t(computer)}</span>;
   return (
     <>
-      {computer.cpuPercent === null ? null : <Gauge name={t('cpu')} percent={computer.cpuPercent} needsPerson={false} />}
+      <Gauge name={t('cpu')} percent={computer.cpuPercent} needsPerson={false} />
       <Gauge name={t('memory')} percent={computer.memoryPercent} needsPerson={computer.isMemoryShort} />
       {computer.ports === null ? null : (
         <span className="flex items-center gap-1.5"><Plug aria-hidden size={13} />{t('ports')}<span className="min-w-[2ch] tabular-nums text-[color:var(--color-text-secondary)]">{computer.ports}</span></span>

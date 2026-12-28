@@ -237,6 +237,25 @@ fn an_opened_stash_lists_what_was_stashed_and_the_files_git_did_not_track() {
 }
 
 #[test]
+fn an_opened_stash_that_took_a_secret_name_away_counts_no_untracked_file() {
+    let planted = Planted::new("refs-stash-secret");
+    write(&planted, "credentials.json", "planted\n");
+    commit(&planted, "first");
+    let (from, to) = ("credentials.json", "notes.txt");
+    fs::rename(planted.work.join(from), planted.work.join(to)).unwrap();
+    let push = ["stash", "push", "-q", "-u"];
+    by_mina(&planted, &planted.work, &push);
+    let stash = planted.git(&["rev-parse", "stash@{0}"]);
+    assert_eq!(
+        opened(&planted, &json!(stash)),
+        [
+            json!([from, "deleted", null, true]),
+            json!([to, "added", null, true]),
+        ]
+    );
+}
+
+#[test]
 fn a_worktree_and_a_submodule_know_themselves() {
     let planted = with_every_kind("refs-this");
     let beside = refs(&planted.top.join("beside"));
@@ -348,12 +367,13 @@ fn a_branch_says_where_it_left_the_default_branch_and_what_it_holds_since() {
     assert_eq!(past["past"]["defaultBranch"], "main");
     assert_eq!(
         past["past"]["commits"],
-        json!({ "alone": 1, "held": 0, "landing": 0, "main": 0, "part": 2, "side": 3 })
+        json!({ "alone": 1, "held": 0, "landing": 0, "part": 2, "side": 5 })
     );
+    assert_eq!(past["past"]["against"], "origin/main");
     assert_eq!(
         apart(&planted.work, &side),
-        [json!(left_at), json!(3), json!(0), json!(2)],
-        "what it merged of main is not its own"
+        [json!(left_at), json!(5), json!(0), json!(2)],
+        "two came with `part`, and what it merged of main is not its own"
     );
     let vault = planted.work.to_string_lossy().into_owned();
     let rows = git_repository_history(vault, Some(side.clone()), 0, None).unwrap();
@@ -361,12 +381,21 @@ fn a_branch_says_where_it_left_the_default_branch_and_what_it_holds_since() {
     let rows = rows["commits"].as_array().unwrap().iter();
     let rows: Vec<&str> = rows.map(|row| row["hash"].as_str().unwrap()).collect();
     let cut = rows.iter().position(|hash| *hash == left_at);
-    assert_eq!(cut, Some(3), "the rows over the cut are as many as both say");
+    assert_eq!(
+        cut,
+        Some(3),
+        "the rows over the cut are as many as both say"
+    );
     for own in &rows[..3] {
         let held = format!("origin/main..{own}");
         let outside = planted.git(&["rev-list", "--max-count=1", &held]);
-        assert_eq!(&outside, own, "the mark of the default branch reaches no row over the cut");
+        assert_eq!(
+            &outside, own,
+            "the mark of the default branch reaches no row over the cut"
+        );
     }
+    let args = ["rev-list", "--count", "origin/main..side"];
+    assert_eq!(planted.git(&args), "5");
     let two_ahead = planted.git(&["rev-parse", "part"]);
     assert_eq!(
         apart(&planted.work, &two_ahead),
@@ -396,7 +425,7 @@ fn a_branch_says_where_it_left_the_default_branch_and_what_it_holds_since() {
     let Measured::FromDefault(slow) = ref_fork(&vault, &side, &budget, zero).unwrap() else {
         panic!("it has a default branch")
     };
-    let nothing = json!({ "defaultBranch": "main", "hash": null, "commits": null, "behind": null, "changedFiles": null });
+    let nothing = json!({ "defaultBranch": "main", "against": "origin/main", "hash": null, "commits": null, "behind": null, "changedFiles": null });
     assert_eq!(serde_json::to_value(slow).unwrap(), nothing);
 }
 
@@ -447,4 +476,129 @@ fn a_connected_code_folder_tells_its_branches_and_is_no_opened_folder() {
     let names = each(&of_code()["refs"]["branches"], &["name"]);
     assert_eq!(names.len(), 2, "{names:?}");
     assert_eq!(asked(&planted.work), unread);
+}
+
+#[test]
+fn a_worktree_in_a_folder_called_main_is_not_taken_for_the_main_checkout() {
+    let planted = Planted::new("refs-called-main");
+    commit(&planted, "first");
+    let to = planted.top.join("main").to_string_lossy().into_owned();
+    planted.git(&["worktree", "add", "-q", "-b", "topic", &to]);
+    let refs = refs(&planted.work);
+    assert_eq!(
+        each(&refs["worktrees"], &["id", "branch"]),
+        [json!(["main", "main"]), json!(["main/", "topic"])]
+    );
+    assert_eq!(refs["branches"][1]["openInWorktreeId"], "main/");
+}
+
+#[test]
+fn a_partial_clone_says_where_a_branch_left_and_counts_a_moved_file_as_two() {
+    let planted = Planted::new("refs-partial");
+    let text: String = (0..200).map(|line| format!("{line}\n")).collect();
+    write(&planted, "old.txt", &text);
+    let first = commit(&planted, "first");
+    planted.git(&["switch", "-q", "-c", "side"]);
+    fs::remove_file(planted.work.join("old.txt")).unwrap();
+    write(&planted, "new.txt", &format!("{text}more\n"));
+    let side = commit(&planted, "move");
+    planted.git(&["switch", "-q", "main"]);
+    commit(&planted, "later");
+    assert_eq!(
+        apart(&planted.work, &side),
+        [json!(first), json!(1), json!(1), json!(1)]
+    );
+    planted.git(&["config", "uploadpack.allowFilter", "true"]);
+    let from = format!("file://{}", planted.work.display());
+    let clone = |filter: &str, name: &str| {
+        let to = planted.top.join(name);
+        let args = ["clone", "-q", "--no-checkout", filter, &from];
+        planted.git(&[&args[..], &[&to.to_string_lossy()]].concat());
+        to
+    };
+    assert_eq!(
+        apart(&clone("--filter=blob:none", "no-texts"), &side),
+        [json!(first), json!(1), json!(1), json!(2)]
+    );
+    assert_eq!(
+        apart(&clone("--filter=tree:0", "no-lists"), &side),
+        [json!(first), json!(1), json!(1), Value::Null]
+    );
+}
+
+#[test]
+fn a_default_branch_apart_from_the_remotes_says_which_was_measured_against_and_has_no_number() {
+    let planted = Planted::new("refs-main-apart");
+    commit(&planted, "first");
+    planted.git(&["switch", "-q", "-c", "theirs"]);
+    let theirs = commit(&planted, "theirs");
+    planted.git(&["update-ref", "refs/remotes/origin/main", &theirs]);
+    planted.git(&["remote", "add", "origin", "https://x.example/none.git"]);
+    planted.git(&["switch", "-q", "main"]);
+    planted.git(&["branch", "-q", "-u", "origin/main"]);
+    let mine = commit(&planted, "mine");
+    planted.git(&["branch", "side"]);
+    let past = |against: &str, side: u32, theirs: u32| {
+        let commits = json!({ "side": side, "theirs": theirs });
+        json!({ "defaultBranch": "main", "against": against, "commits": commits })
+    };
+    assert_eq!(
+        past_default(&planted.work)["past"],
+        past("origin/main", 1, 0)
+    );
+    assert_eq!(fork(&planted.work, &mine)["fork"]["against"], "origin/main");
+    planted.git(&["update-ref", "refs/remotes/origin/main", "main~1"]);
+    assert_eq!(past_default(&planted.work)["past"], past("main", 0, 1));
+}
+
+#[test]
+fn a_shallow_clone_tells_only_the_numbers_it_holds_every_commit_of() {
+    let planted = Planted::new("refs-shallow");
+    let many = |count: usize, says: &str| {
+        let made = (0..count).map(|_| commit(&planted, says));
+        made.last().unwrap()
+    };
+    many(5, "shared");
+    planted.git(&["switch", "-q", "-c", "far"]);
+    let far = many(8, "far");
+    planted.git(&["switch", "-q", "main"]);
+    let left_at = many(6, "main");
+    planted.git(&["switch", "-q", "-c", "near"]);
+    write(&planted, "near.txt", "near\n");
+    let near = commit(&planted, "near");
+    planted.git(&["switch", "-q", "main"]);
+    let from = format!("file://{}", planted.work.display());
+    let to = planted.top.join("cut");
+    let cut = ["clone", "-q", "--depth", "3", "--no-single-branch", &from];
+    planted.git(&[&cut[..], &[&to.to_string_lossy()]].concat());
+    planted.git_in(&to, &["branch", "-q", "near", "origin/near"]);
+    planted.git_in(&to, &["branch", "-q", "far", "origin/far"]);
+    planted.git_in(&to, &["branch", "-q", "--track", "follows", "far"]);
+    planted.git_in(&to, &["branch", "-q", "-f", "follows", "near"]);
+    planted.git_in(&to, &["branch", "-q", "--track", "one-more", "main"]);
+    planted.git_in(&to, &["branch", "-q", "-f", "one-more", "near"]);
+
+    let commits = json!({ "far": null, "follows": 1, "near": 1, "one-more": 1 });
+    assert_eq!(past_default(&to)["past"]["commits"], commits);
+    let unknown = [Value::Null, Value::Null, Value::Null, Value::Null];
+    assert_eq!(apart(&to, &far), unknown);
+    let known = [json!(left_at), json!(1), json!(0), json!(1)];
+    assert_eq!(apart(&to, &near), known);
+    let refs = refs(&to);
+    let of = |name: &str| {
+        let mut branches = refs["branches"].as_array().unwrap().iter();
+        let branch = branches.find(|branch| branch["name"] == name).unwrap();
+        branch["upstream"]["apart"].clone()
+    };
+    assert_eq!(of("follows"), Value::Null);
+    assert_eq!(of("one-more"), json!({ "ahead": 1, "behind": 0 }));
+    assert_eq!(of("far"), json!({ "ahead": 0, "behind": 0 }));
+}
+
+#[test]
+fn a_ref_below_the_stashs_name_is_no_stash() {
+    let planted = Planted::new("refs-below-stash");
+    commit(&planted, "first");
+    planted.git(&["update-ref", "refs/stash/x", "HEAD"]);
+    assert_eq!(refs(&planted.work)["stashes"], json!([]));
 }

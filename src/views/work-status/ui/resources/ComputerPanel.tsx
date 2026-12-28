@@ -58,19 +58,21 @@ export function ComputerPanel({ monitor, readsLine, onTimeline, onChooseFolder, 
   const isRead = monitor.platform === 'macos';
   return (
     <>
+      {/* Its shadow ends at the bar, so the press that opened it stays as easy to read as before. */}
       <Surface
         ref={panel}
         open={isOpen}
         onExited={onExited}
         as="section"
         origin="calc(100% - 9rem) 100%"
+        // eslint-disable-next-line no-restricted-syntax -- a non-modal panel over the page; Dialog's scrim and focus trap would block the screen it reports beside
         role="dialog"
         aria-label={t('startWork.computer')}
         tabIndex={-1}
         data-testid="monitor-resources"
         data-over-sheet=""
         {...transientSurface('anchored')}
-        className="topology-ui-scale fixed bottom-[calc(var(--app-status-bar-height,0px)+8px)] right-2 z-[var(--z-dialog)] flex max-h-[calc(100dvh-var(--app-status-bar-height,0px)-64px)] w-[min(57.5rem,calc(100vw-1rem))] flex-col rounded-panel border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] text-[color:var(--color-text-primary)] shadow-[var(--shadow-elevation-3)] outline-hidden"
+        className="topology-ui-scale fixed bottom-[calc(var(--app-status-bar-height,0px)+8px)] right-2 z-[var(--z-dialog)] flex max-h-[calc(100dvh-var(--app-status-bar-height,0px)-64px)] w-[min(57.5rem,calc(100vw-1rem))] flex-col rounded-panel border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] text-[color:var(--color-text-primary)] shadow-[var(--shadow-elevation-3)] outline-hidden [clip-path:inset(-104px_-8px_-8px_-104px)]"
       >
         <header className="flex h-12 flex-none items-center gap-3 pl-5 pr-3">
           <h2 className="text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]">{t('startWork.computer')}</h2>
@@ -91,7 +93,7 @@ export function ComputerPanel({ monitor, readsLine, onTimeline, onChooseFolder, 
               <p className="text-[color:var(--color-text-secondary)]">{t('resources.needsFolder')}</p>
               <Button size="sm" className="flex-none" onClick={onChooseFolder}>{connect('pickerTitle')}</Button>
             </div>
-          ) : isRead ? <ThisComputer monitor={monitor} /> : <p data-testid="monitor-platform" className="max-w-prose text-body leading-body text-[color:var(--color-text-secondary)]">{t(`platform.${monitor.platform as 'windows' | 'linux'}`)}</p>}
+          ) : isRead ? <ThisComputer monitor={monitor} isOpen={isOpen} /> : <p data-testid="monitor-platform" className="max-w-prose text-body leading-body text-[color:var(--color-text-secondary)]">{t(`platform.${monitor.platform as 'windows' | 'linux'}`)}</p>}
         </div>
       </Surface>
       {isOpen ? <CleanupSeat /> : null}
@@ -134,13 +136,14 @@ const keepHeight = (read: HTMLElement | null) => {
 };
 
 /** What holds this computer's cores, memory, disk and ports now, a clear of build output, and a stop for a server a session started. */
-function ThisComputer({ monitor }: { monitor: Monitor }) {
+function ThisComputer({ monitor, isOpen }: { monitor: Monitor; isOpen: boolean }) {
   const t = useTranslations('workStatus');
   const { load, root, selected, nowMs, go } = monitor;
   const { namesGone } = load;
   const { latest, withCores, isStale, offersStand } = useLastSamples(monitor);
   const cause = useCause(load, latest);
-  const disk = useDiskRun(root, monitor.visible);
+  // While it leaves it asks no more, so one opened again before it was gone reads the disk anew.
+  const disk = useDiskRun(root, monitor.visible && isOpen);
   useEffect(() => leaveQuestion, []);
 
   if (load.status === 'off') {

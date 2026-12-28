@@ -296,7 +296,7 @@ export function controlClass({ className, ...variants }: ControlClassOptions = {
  * tight 28px step has no vertical room for 14px.
  */
 const fieldBase =
-  'text-[color:var(--color-text-primary)] placeholder:text-[color:var(--color-text-quaternary)] transition-colors';
+  'text-[color:var(--color-text-primary)] placeholder:text-[color:var(--color-text-tertiary)] transition-colors';
 
 const field = cva(`${fieldBase} ${DISABLED}`, {
   variants: {

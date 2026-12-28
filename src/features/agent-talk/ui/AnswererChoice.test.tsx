@@ -67,10 +67,12 @@ describe('who answers', () => {
     expect(asked).toHaveBeenLastCalledWith({ folder: '/vault', fix: null }, 'talk-1');
     expect(group('Codex')).not.toHaveTextContent('Work');
 
-    asked.mockResolvedValue({ kind: 'the-terminals' });
-    fireEvent.click(screen.getByTestId('who'));
-    fireEvent.click(screen.getByTestId('who'));
-    expect(await within(group('Claude Code')).findByText(words.terminalAccount)).toBeInTheDocument();
+    for (const [name, shown] of [[null, words.terminalAccount], ['Home', 'Home']] as const) {
+      asked.mockResolvedValue({ kind: 'the-terminals', name });
+      fireEvent.click(screen.getByTestId('who'));
+      fireEvent.click(screen.getByTestId('who'));
+      expect(await within(group('Claude Code')).findByText(shown)).toBeInTheDocument();
+    }
 
     asked.mockResolvedValue(null);
     fireEvent.click(screen.getByTestId('who'));
