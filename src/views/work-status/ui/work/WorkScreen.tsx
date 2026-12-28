@@ -10,18 +10,23 @@ import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { PageHeaderBar } from '@/shared/ui';
 
 import type { Monitor } from '../../model/monitor-view';
+import type { SessionListLine } from '../../model/session-list-line';
 import { useOpenArrivingTask } from '../../model/use-arriving-session';
 import { agentTerminalOf, NEW_TASK, plainTerminalsOf, programStateOf, shownPlainOf, stageContinues } from '../../model/work/work-desk';
 import { asksSinceDone, rowStandingApart, type RowStanding } from '../../model/talk/row-standing';
 import { useTaskProjects } from '../../model/work/task-projects';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
+import { WorkStatusReads } from '../WorkStatusReads';
 import { useLowDisk } from '../resources/use-low-disk';
 import { listRowsOf, type ListRow } from '../sessions/list-layout';
 import { workDesk } from './desk';
 import { useRowWords } from './came/use-came-words';
 import { WhatCameBlock } from './came/WhatCameBlock';
+import { ComputerSwitch } from './computer/ComputerSwitch';
+import { PlaceStage } from './computer/PlaceStage';
 import { DiskShortLine } from './DiskShortLine';
-import { ElsewhereStage } from './ElsewhereStage';
+import { ElsewhereChanged } from './elsewhere/ElsewhereChanged';
+import { ElsewhereStage } from './elsewhere/ElsewhereStage';
 import { OpenFile } from './file/OpenFile';
 import { useOpenFile } from './file/use-open-file';
 import { keepLastTask, lastTaskOf, readLastTask } from './last-task';
@@ -31,6 +36,9 @@ import { SizeOffer } from './head/SizeOffer';
 import { NAME_CLASS, TaskHead } from './head/TaskHead';
 import { WaitingMark } from './head/WaitingMark';
 import { PanelButton } from './panels/PanelButton';
+import { ChangedElsewhere } from './new-task/ChangedElsewhere';
+import { NewTaskStage } from './new-task/NewTaskStage';
+import { LIST_WIDTH } from './panels/panels';
 import { usePanels } from './panels/use-panels';
 import { ProjectLine } from './ProjectLine';
 import { ResultPane } from './result/ResultPane';
@@ -67,15 +75,18 @@ export interface UnusableFolder {
   unknown: ReactNode;
 }
 
-/** Work: the tasks started here, the chosen one's agent, and what came of it, with a panel on either side that folds. */
-export default function WorkScreen({ monitor, notice, chooseRepository, onChooseFolder, unusable, isWhereArrived }: { monitor: Monitor; notice: ReactNode; chooseRepository: ReactNode; onChooseFolder: () => void; unusable?: UnusableFolder; /** The repository on show is the one to look in for what was pressed in the menu bar. */ isWhereArrived: boolean }) {
+/** Work: the tasks started here, the chosen one's agent, and what came of it, with a panel on either side that folds. The worktrees and this computer open in the task's place, so the list is never left. */
+export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, onChooseFolder, unusable, isWhereArrived }: { monitor: Monitor; notice: ReactNode; /** Worktrees that change the same lines. */ conflicts?: number; /** What is said of the reads of sessions, beside their switches; none where no repository is read. */ readsLine?: SessionListLine; onChooseFolder: () => void; unusable?: UnusableFolder; /** The repository on show is the one to look in for what was pressed in the menu bar. */ isWhereArrived: boolean }) {
   const t = useTranslations('workStatus.startWork');
   const tool = useTranslations('workStatus.tool');
+  const tab = useTranslations('workStatus.tab');
   const placeWords = usePlaceWords();
   const desk = workDesk;
   const state = useSyncExternalStore(desk.subscribe, desk.read, desk.read);
   const nameButton = useRef<HTMLButtonElement>(null);
-  const { nowMs, reading, selected, go } = monitor;
+  const { nowMs, reading, selected, go, address } = monitor;
+  // What is open from the list's foot, in the place of a task.
+  const place = address.tab === 'sessions' ? null : address.tab;
 
   // Monitor's own clock: it stops while the page is hidden and moves at once when it is back.
   useEffect(() => void desk.refresh(), [desk, nowMs]);
@@ -133,9 +144,9 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
     if (!state.isPlaced && isKnown) desk.openTask(opensFirst);
   }, [desk, state.isPlaced, isKnown, selectedKey, selectedTask, opensFirst]);
 
-  const elsewhere = selected && !selectedTask ? (listRowsOf(monitor.board, monitor.sessions).find(({ key }) => key === selected.key) ?? null) : null;
+  const elsewhere = place === null && selected && !selectedTask ? (listRowsOf(monitor.board, monitor.sessions).find(({ key }) => key === selected.key) ?? null) : null;
   const openTask = state.isPlaced ? state.open : isKnown ? opensFirst : null;
-  const shown = elsewhere ? null : (work.rows.find((row) => row.kind === 'task' && row.key === openTask) ?? null);
+  const shown = elsewhere || place ? null : (work.rows.find((row) => row.kind === 'task' && row.key === openTask) ?? null);
   const chosen = elsewhere?.key ?? shown?.key ?? null;
 
   // What ended in the terminal the person is looking at is seen. Asked again on Monitor's clock, for the window that comes back to the front.
@@ -147,7 +158,9 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
   }, [unseenKey, onSeen, nowMs]);
 
   const select = (session: ListRow | null) => {
-    if ((session?.key ?? null) !== (selected?.key ?? null)) go.select(session?.key ?? null);
+    const key = session?.key ?? null;
+    if (place) go.openTab('sessions', { session: key });
+    else if (key !== (selected?.key ?? null)) go.select(key);
   };
   const show = (row: Extract<WorkRow, { kind: 'task' }>) => {
     followed.current = row.session?.key ?? null;
@@ -168,8 +181,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
     if (row?.kind === 'task') show(row);
   });
 
-  const freeGb = useLowDisk(monitor.root, monitor.visible && unusable === undefined);
-  const diskShort = (at: 'foot' | 'bar') => (freeGb === null ? null : <DiskShortLine freeGb={freeGb} at={at} onOpen={() => go.openTab('resources')} />);
+  const freeGb = useLowDisk(monitor.root, monitor.visible && unusable === undefined && place !== 'resources');
 
   const task = shown?.kind === 'task' ? shown.task : null;
   useEffect(() => {
@@ -183,10 +195,18 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
     const row = work.rows.find(({ key }) => key === id);
     return row ? nameOf(row) : null;
   };
-  const { open: stands, press: fold, listRef, resultRef, listButtonRef, resultButtonRef } = usePanels(task !== null);
+  const taskIn = (path: string) => {
+    const row = work.rows.find((each) => each.kind === 'task' && each.task.folder === path);
+    return row ? { id: row.key, name: nameOf(row) } : null;
+  };
+  // Only in a worktree of the repository is it known what it changed.
+  const changesThere = elsewhere !== null && monitor.worktrees.some(({ id }) => id === elsewhere.agent.worktreeId);
+  const { room, open: stands, press: fold, listRef, resultRef, listButtonRef, resultButtonRef } = usePanels(task !== null || (changesThere && 'both'));
+  const [commitsAsked, setCommitsAsked] = useState(0);
+  const hasResultBeside = task !== null || (changesThere && room === 'both');
   const plainInSight = task && stands.result ? shownPlainOf(task, state.shown)?.id : null;
   const ends = task ? plainTerminalsOf(task).filter(({ id }) => id !== plainInSight && !state.seenEnds.has(id)).map(programStateOf) : [];
-  const showsMarks = !stands.result;
+  const showsMarks = task !== null && !stands.result;
   const agentId = task && agentTerminalOf(task)?.id;
   const inSight = [agentId, plainInSight].filter((id) => id != null);
   const changes = task && changesOf(task);
@@ -227,10 +247,11 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
   const canChoosePlace = agentTalk.offer === 'both' || agentTalk.offer === 'waits';
   useTypingShortcuts([{ combo: placeKey(), inFields: true, disabled: !canChoosePlace, onFire: () => agentTalk.choose(isInTalk ? 'terminal' : 'talk') }]);
   const file = useOpenFile({ task, agent, desk, enterAtMs: state.enterAtMs[agentId ?? ''], list: changes, paths, panelRef: resultRef, nameRef: nameButton, isInTalk });
-  // Whoever typed in a terminal, went to another screen and came back types on in it.
+  // Whoever typed in a terminal, went to another screen or to this computer and came back types on in it.
   const hasArrived = useRef(false);
   useEffect(() => {
-    if (!isShown || hasArrived.current) return;
+    if (place) hasArrived.current = false;
+    if (!isShown || place || hasArrived.current) return;
     hasArrived.current = true;
     const typedIn = inSight.find((id) => id === desk.focused());
     if (typedIn) desk.terminal(typedIn).focus();
@@ -285,15 +306,19 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
               if (agent) desk.terminal(agent.id).focus();
             }}
           />
-        ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : null}
+        ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : place || isShown ? <h2 className={cn(NAME_CLASS, 'flex flex-none items-center')}>{place === null ? t('new') : place === 'worktrees' ? tab('worktrees') : t('computer')}</h2> : null}
+        {elsewhere ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{elsewhere.agent.tool === 'atlas' ? tool('atlas') : t('openElsewhere')}</span> : null}
+        {place === 'resources' || place === 'timeline' ? <ComputerSwitch tab={place} onChoose={(next) => go.openTab(next)} /> : null}
         {canChoosePlace || agentTalk.offer === 'first' ? <TalkSwitch place={agentTalk.place} isLocked={!canChoosePlace} onChoose={agentTalk.choose} /> : null}
         {longest && waitsForPerson(longest.session) ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : root)} · ${nameOf(longest)}` : nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}
         <span className="flex-1" />
-        {stands.list ? null : diskShort('bar')}
+        {stands.list || freeGb === null ? null : <DiskShortLine freeGb={freeGb} onOpen={() => go.openTab('resources')} />}
         <SizeOffer agent={agentId && !isInTalk ? desk.terminal(agentId) : null} plain={plainInSight ? desk.terminal(plainInSight) : null} />
+        {/* Beside the worktrees too: on Linux this computer has no row, and nowhere else are the sessions switched on again. */}
+        {place && readsLine ? <WorkStatusReads line={readsLine} choices={monitor.switches} /> : null}
         {/* Over the open result, so that what is said of a terminal stands over the terminal; it gives way before anything is cut. */}
-        {task && stands.result ? <span className="-ml-4 min-w-0 shrink-999 basis-[calc(clamp(23.75rem,28vw,40rem)-34px)]" /> : null}
-        {task ? (
+        {hasResultBeside && stands.result ? <span className="-ml-4 min-w-0 shrink-999 basis-[calc(clamp(23.75rem,28vw,40rem)-34px)]" /> : null}
+        {hasResultBeside ? (
           <PanelButton
             ref={resultButtonRef}
             panel="result"
@@ -317,7 +342,8 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
             monitor={monitor}
             list={work}
             chosen={chosen}
-            isNewShown={isShown && chosen === null}
+            isNewShown={isShown && chosen === null && place === null}
+            place={address.tab}
             continuesThere={task && stageContinues(task) ? task.id : null}
             state={state}
             spellOf={spellOf}
@@ -329,8 +355,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
             projectNameOf={projects?.nameOf}
             isUsable={unusable === undefined}
             notice={<><LostLines lost={state.lost} isKeptOn={state.isLostKeptOn} onClear={() => void desk.clearLost()} />{notice}</>}
-            diskShort={diskShort('foot')}
-            chooseRepository={chooseRepository}
+            freeGb={freeGb}
             onNew={() => {
               setPresses(presses + 1);
               desk.openTask(NEW_TASK);
@@ -343,22 +368,37 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
             }}
             onPutBack={(id) => void desk.putBack(id)}
             onGone={(id) => void desk.forget(id)}
-            onElsewhere={select}
           />
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col">
           {task && projects ? <ProjectLine task={task} project={projects.nameOf(task.repository)} /> : null}
           <div className="flex min-h-0 flex-1">
-            {elsewhere ? (
-              <ElsewhereStage key={elsewhere.key} monitor={monitor} session={elsewhere} />
+            {place ? (
+              <PlaceStage monitor={monitor} place={place} conflicts={conflicts} listWidth={stands.list ? LIST_WIDTH : 0} notice={stands.list ? null : notice} />
+            ) : elsewhere ? (
+              <ElsewhereStage
+                key={elsewhere.key}
+                monitor={monitor}
+                session={elsewhere}
+                changed={changesThere && room !== 'both' ? <ElsewhereChanged monitor={monitor} session={elsewhere} form="under" commitsAsked={commitsAsked} /> : null}
+                onSeeCommits={() => {
+                  if (room === 'both' && !stands.result) fold('result');
+                  setCommitsAsked(commitsAsked + 1);
+                }}
+              />
             ) : task && shown ? (
               <TaskStage key={task.id} task={task} name={nameOf(shown)} desk={desk} state={state} isListed={shown.session?.agent.isListed === true} isUnheard={spellOf(shown).doing === 'unheard'} hasAnswered={state.answeredBack.has(agentId ?? '')} isElsewhere={runsElsewhere(task, shown.session)} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={leave} file={fileView && ((isAskedAbove) => <OpenFile isInTalk={isInTalk} view={isAskedAbove ? { ...fileView, onAnswer: null } : fileView} />)} focusFile={focusFile} agentTalk={agentTalk} filePath={file.openPath} goesOn={agent?.goesOn === true} sessionsReadAtMs={monitor.sessionsReadAtMs} />
             ) : isShown ? (
-              // With no task the box has the typing focus on arrival, as from a press; the first press on New then counts as another.
-              <section aria-label={t('new')} data-testid="work-new-task" className="flex min-w-0 flex-1 flex-col items-center justify-center px-6">
-                <TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} projects={projects} unusable={unusable?.says} word={t('start')} presses={presses > 0 ? presses + 1 : Number(work.rows.length === 0)} desk={desk} state={state} nowMs={nowMs} />
-              </section>
+              <NewTaskStage
+                root={monitor.root}
+                hasSeveralProjects={projects !== null}
+                onChooseFolder={onChooseFolder}
+                // With no task the box has the typing focus on arrival, as from a press; the first press on New then counts as another.
+                box={<TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} projects={projects} unusable={unusable?.says} word={t('start')} presses={presses > 0 ? presses + 1 : Number(work.rows.length === 0)} desk={desk} state={state} nowMs={nowMs} />}
+                changed={unusable ? null : <ChangedElsewhere monitor={monitor} taskIn={taskIn} onOpenTask={desk.openTask} />}
+              />
             ) : null}
+            {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} form="beside" commitsAsked={commitsAsked} /> : null}
             {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} came={came} task={task} name={nameOf(shown!)} desk={desk} state={state} onLeave={leave} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
           </div>
         </div>

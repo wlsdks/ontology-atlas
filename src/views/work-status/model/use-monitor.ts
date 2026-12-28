@@ -30,7 +30,6 @@ import { whyProcessesUnread } from '@/shared/lib/work-status/processes-refused';
 import type { WorkStatusSnapshot, WorktreePulse, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 import { STARTED_TASKS_ALONE, useAgentSessions } from '@/shared/lib/work-status/use-agent-sessions';
 import { useStepsReadEnabled, useStepsReadSwitch } from '@/shared/lib/work-status/use-steps-read';
-import { folderName } from '@/shared/lib/work-status/work-tracks';
 
 import { answersStillOpen } from './answers-still-open';
 import { isHeld } from './held-worktree';
@@ -74,13 +73,6 @@ export function mapOfRepository(vaultRoot: string | null, codeFolder: string | n
   })
     ? 'same'
     : 'other';
-}
-
-/** Whether the open folder lies in the main checkout and in no other worktree: the deepest one that holds it. */
-export function isInMainCheckout(vaultRoot: string | null, worktrees: readonly Pick<WorktreeRow, 'path' | 'mainCheckout'>[]): boolean {
-  if (!vaultRoot) return false;
-  const holding = worktrees.filter(worktree => `${trimSlash(vaultRoot)}/`.startsWith(`${trimSlash(worktree.path)}/`));
-  return holding.sort((a, b) => b.path.length - a.path.length)[0]?.mainCheckout ?? false;
 }
 
 /** The system, told by what it can read: Windows lists no session, Linux has no load source. Never by a switch the person set, or by a list that was not read this once. Before the first read the computer itself tells it. */
@@ -135,20 +127,19 @@ function useSessionRegistry(root: string, agents: readonly RunningAgent[], workt
 }
 
 /** Pushes on a tab change, replaces for everything within a tab. */
-function useMonitorGo(address: MonitorAddress, setFocusPort: (pressed: Monitor['focusPort']) => void): MonitorGo {
+function useMonitorGo(address: MonitorAddress): MonitorGo {
   const navigate = useNavigate({ from: '/$locale/work-status' });
   const replaceSearch = useReplaceSearch<MonitorSearch>();
   return useMemo(() => {
     const replace = (next: MonitorAddress) => replaceSearch(previous => searchWith(previous, next));
     return {
       openTab(tab, to) {
-        setFocusPort(to?.port === undefined ? null : { port: to.port });
         void navigate({ to: '/$locale/work-status/', search: previous => withoutRouteFocus(searchWith(previous, addressOnTab(address, tab, to))), resetScroll: false });
       },
       select: session => replace({ ...address, session }),
       setTimeline: patch => replace({ ...address, ...patch }),
     };
-  }, [address, navigate, replaceSearch, setFocusPort]);
+  }, [address, navigate, replaceSearch]);
 }
 
 /** An unknown session leaves the address once the sessions are read. */
@@ -222,17 +213,14 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   );
   const inTasks = useTaskSessions(sessionList.inTasks, input, list && names);
   const [loadMemory, setLoadMemory] = useState(EMPTY_RUNNING_MEMORY);
-  const [held, setHeld] = useState(false);
-  // The list is what a hand holds: on another tab nothing is held, however the person left it.
-  if (held && address.tab !== 'sessions') setHeld(false);
-  const { board, fresh } = useRunningBoard(input, loadMemory.hands, held && visible, list && names);
-  const agents = useMemo(() => boardAgents(fresh), [fresh]);
+  const board = useRunningBoard(input, loadMemory.hands, list && names);
+  const agents = useMemo(() => boardAgents(board), [board]);
   const processesUnread = whyProcessesUnread(snapshot);
   const sessions = useSessionRegistry(root, agents, worktrees, { read: snapshot !== null, refused: processesUnread !== null }, nowMs, list && names);
   const waits = useMemo(() => waitingSessions(sessions), [sessions]);
 
   // A request drawn in the list is answered there: the work card asking the same steps aside.
-  const shownWaitKeys = useMemo(() => boardAgents(board).flatMap(agent => (agent.ask?.kind === 'atlas' ? [agent.ask.waitKey] : [])), [board]);
+  const shownWaitKeys = useMemo(() => agents.flatMap(agent => (agent.ask?.kind === 'atlas' ? [agent.ask.waitKey] : [])), [agents]);
   useWaitsStage(visible && address.tab === 'sessions' ? shownWaitKeys : NO_WAIT_KEYS);
 
   const pids = useMemo(() => [...new Set(agents.flatMap(agent => (agent.pid === null ? [] : [agent.pid])))].sort((a, b) => a - b), [agents]);
@@ -267,15 +255,12 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
       if (wait?.door && opensHere(wait, vaultRoot) && seatAsker(wait.door, wait.fixId ?? null)) void navigate(wait.door);
     },
     onSeen: runningSeen.mark,
-    hold: setHeld,
   }), [answers, stops, claimFocus, navigate, vaultRoot]);
 
   const map = useMemo(() => mapOfRepository(vaultRoot, codeFolder, worktrees.map(worktree => worktree.path)), [vaultRoot, codeFolder, worktrees]);
-  const gitOpensHere = useMemo(() => isInMainCheckout(vaultRoot, worktrees), [vaultRoot, worktrees]);
   const platform = platformOf(snapshot, navigator.userAgent);
   const reading = (isUsable && snapshot === null) || (sessionList.status === 'pending' && processesUnread === null);
-  const [focusPort, setFocusPort] = useState<Monitor['focusPort']>(null);
-  const go = useMonitorGo(address, setFocusPort);
+  const go = useMonitorGo(address);
   useAddressCorrections(address, { reading: reading || processesUnread !== null, sessions }, go);
   useSelectArriving(arrival.notFound, sessions, address, go.select);
 
@@ -284,10 +269,8 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
     visible,
     reading,
     root: readyRoot ?? root,
-    repository: snapshot?.repository ?? folderName(root),
     baseBranch: snapshot?.baseBranch ?? null,
     map,
-    gitOpensHere,
     platform,
     processesUnread,
     switches: { list, names, steps, pulse: pulseOn, load: loadOn },
@@ -299,7 +282,6 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
     inTasks,
     address,
     selected: sessions.find(session => session.key === address.session) ?? null,
-    focusPort: address.tab === 'resources' ? focusPort : null,
     worktrees,
     activity,
     pulse: pulseRecord,

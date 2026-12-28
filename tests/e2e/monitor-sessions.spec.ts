@@ -4,7 +4,7 @@ import type { LoadAnswer } from "../../src/shared/contract/work-status";
 import { agentsOf } from "./agent-talks";
 import { askWrite, rail, startWritingTurn, VAULT_ROOT } from "./library/library-turn-run-fixture";
 import { FIVE, monitorWorld, sessionOf, waitingSample, withSample, type SampleSession } from "./monitor-sessions-fixture";
-import { elsewhereRowOf, inAtlas, openElsewhere, taskOf, workRowOf, workRows } from "./work-screen-fixture";
+import { elsewhereRowOf, elsewhereRows, inAtlas, openElsewhere, taskOf, workRowOf, workRows } from "./work-screen-fixture";
 import {
   PUSH_COMMAND,
   askCommand,
@@ -37,7 +37,6 @@ const GB = 1024 ** 3;
 
 /** The one agent opened beside Work's list. */
 const stage = (page: Page) => page.getByTestId("work-elsewhere-stage");
-const openedRow = (page: Page) => stage(page).getByTestId("monitor-row");
 const allow = (page: Page) => page.getByTestId("running-ask-allow");
 const deny = (page: Page) => page.getByTestId("running-ask-deny");
 
@@ -126,7 +125,7 @@ test.describe("Work's agents", () => {
     await page.clock.pauseAt(startMs + 30_000);
     await runFor(page, 5_000);
     await openElsewhere(page, "A long session name");
-    const failing = openedRow(page);
+    const failing = stage(page);
     await expect(failing).toHaveAttribute("data-state", "working");
     await expect(failing).toContainText("failed · 55 s ago");
     await runFor(page, 10_000);
@@ -143,8 +142,10 @@ test.describe("Work's agents", () => {
     await openElsewhere(page, "First use");
     const opened = page.getByTestId("monitor-opened");
     const shown = opened.getByTestId("monitor-opened-step");
-    await expect(shown).toHaveCount(8);
-    await expect(shown.first()).toContainText("notes-10.md");
+    // The newest stands over them.
+    await expect(page.getByTestId("work-doing-now")).toContainText("notes-10.md");
+    await expect(shown).toHaveCount(9);
+    await expect(shown.first()).toContainText("notes-9.md");
     await shown.first().hover();
     await page.mouse.wheel(0, 80);
     await expect.poll(() => stage(page).evaluate((pane) => pane.scrollTop)).toBeGreaterThan(0);
@@ -152,9 +153,9 @@ test.describe("Work's agents", () => {
     await setSamples(page, nowMs, withSample(samples, 501, { steps: [...steps, { words: ["cat", "notes-11.md"], startedAgoS: 3, endedAgoS: 2 }, { words: ["cat", "notes-12.md"], startedAgoS: 1, endedAgoS: null }] }));
     const waiting = page.getByTestId("monitor-new-steps");
     await expect(waiting).toHaveText("2 new steps");
-    await expect(shown.first()).toContainText("notes-10.md");
+    await expect(shown.first()).toContainText("notes-9.md");
     await waiting.click();
-    await expect(shown.first()).toContainText("notes-12.md");
+    await expect(shown.first()).toContainText("notes-11.md");
     await expect(waiting).toHaveCount(0);
 
     await page.keyboard.press("Escape");
@@ -180,7 +181,7 @@ test.describe("Work's agents", () => {
     const runTo = async (untilMs: number) => {
       for (; atMs < untilMs; atMs += 1_000) await page.clock.runFor(1_000);
     };
-    const row = openedRow(page);
+    const row = stage(page);
     const hung = () => openElsewhere(page, "Hung agent");
     const build = () => openElsewhere(page, "Long build");
 
@@ -212,7 +213,7 @@ test.describe("Work's agents", () => {
     await expect(row).toContainText("quiet for 10 min");
   });
 
-  test("keeps an ended session's steps in its opened row", async ({ page }) => {
+  test("keeps an ended session's steps where it is open", async ({ page }) => {
     const nowMs = Date.now();
     const [gone, stays] = [FIVE[0]!, FIVE[4]!];
     const worktreeId = gone.branch.replaceAll("/", "-");
@@ -230,22 +231,29 @@ test.describe("Work's agents", () => {
       ? { ...row, agentProcesses: [], leftAgents: row.agentProcesses.map(({ pid, tool, startedAt }) => ({ pid, tool, startedAt, lastHereMs: nowMs - 120_000, program })) }
       : row));
     await setRows(page, leaves("running"));
-    await expect(openedRow(page)).toHaveAttribute("data-state", "quiet", { timeout: 20_000 });
-    await expect(openedRow(page)).toContainText("quiet for 2 min");
+    await expect(stage(page)).toHaveAttribute("data-state", "quiet", { timeout: 20_000 });
+    await expect(stage(page)).toContainText("quiet for 2 min");
     await setRows(page, leaves("ended"));
-    await expect(openedRow(page)).toHaveAttribute("data-state", "endedWithWork", { timeout: 20_000 });
+    await expect(stage(page)).toHaveAttribute("data-state", "endedWithWork", { timeout: 20_000 });
     await expect(opened.getByTestId("monitor-opened-step")).toContainText("cat src/kept.ts");
   });
 
-  test("draws a command whole where it fits, on a page zoomed for a large window", async ({ page }) => {
-    // 7.8 px a character: 55 fit the 442 px of the opened row's line, and would not at 1.1 times the width.
-    const command = "pnpm vitest --run --reporter=dot --bail=1 --shard=12/40";
-    const world = monitorWorld(Date.now(), withSample(FIVE, 501, { steps: [{ words: command.split(" "), startedAgoS: 5, endedAgoS: null }], files: [] }));
+  test("draws a long command on two lines at most, and no step or path wider than its place", async ({ page }) => {
+    const words = ["pnpm", "vitest", "--run", ...Array.from({ length: 30 }, (_, index) => `src/part/number-${index}.test.ts`)];
+    const deep = `src/${"folder/".repeat(20)}rows.ts`;
+    const world = monitorWorld(Date.now(), withSample(FIVE, 501, { steps: [{ words, startedAgoS: 50, endedAgoS: 40 }, { words, startedAgoS: 5, endedAgoS: null }], files: [[deep, 10]] }));
     await openWorkStatus(page, world.rows, world.activity, { sessions: world.sessions, width: 2400, height: 1500 });
     await openElsewhere(page, "First use, step by step");
-    const line = openedRow(page).getByRole("button").first().getByText(command, { exact: true });
-    await expect(line).toBeVisible();
-    expect(await line.evaluate((element) => element.scrollWidth <= element.clientWidth), "the row cuts nothing off").toBe(true);
+    for (const [width, height] of [[2400, 1500], [1512, 900], [1040, 720]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(page.getByTestId("work-doing-now")).toBeVisible();
+      const lines = await page.getByTestId("work-doing-now").getByTestId("monitor-step").evaluate((element) => Math.round(element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight)));
+      expect(lines, `at ${width}`).toBe(2);
+      expect(await stage(page).evaluate((pane) => pane.scrollWidth - pane.clientWidth), `at ${width}`).toBe(0);
+      const file = page.getByTestId("monitor-opened-file").first();
+      expect(await file.evaluate((row) => row.scrollWidth - row.clientWidth), `at ${width}`).toBe(0);
+      await expect(file.getByText("rows.ts", { exact: true })).toBeVisible();
+    }
   });
 
   test("reads nothing while hidden, drops every command after 10 s and then stands still, and carries on when shown", async ({ page }) => {
@@ -300,7 +308,7 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await startWritingTurn(page, isLinux ? { leftRunning: false } : {});
     await rail(page).getByTestId("app-nav-rail-item-workStatus").click();
-    await expect(page.getByTestId("work-elsewhere")).toHaveText(/5$/);
+    await expect(elsewhereRows(page)).toHaveCount(5);
     await expect(page.getByTestId("work-box-text")).toBeVisible();
     await lookOver(page);
     await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 100);
@@ -361,7 +369,7 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
     const picture = await openWithConversation(page, "linux");
     const asked = askCommand(page, PUSH_COMMAND, picture.pushFolder);
     await openAsked(page);
-    const card = openedRow(page);
+    const card = stage(page);
     await expect(card).toHaveAttribute("data-group", "needsYou");
     await expect(card).toContainText("Push 2 commits to origin?");
     await expect(card.getByTestId("running-ask-command")).toHaveText(PUSH_COMMAND);
@@ -373,7 +381,8 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
 
     // Its commits open under it and answer nothing.
     await card.getByTestId("monitor-see-commits").click();
-    await expect(card.getByTestId("monitor-commits")).toContainText("read config homes per session");
+    await expect(page.getByTestId("monitor-commits")).toBeInViewport();
+    await expect(page.getByTestId("monitor-commits")).toContainText("read config homes per session");
     await runFor(page, 1_000);
 
     // Two presses in one moment: only the first sends.
@@ -434,7 +443,7 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
     await runUntilDrawn(page, deny(page));
     await expect(stage(page).getByTestId("running-ask-consequence")).toContainText("3 uncommitted files");
     await stage(page).getByTestId("monitor-see-commits").click();
-    await expect(stage(page)).toContainText("read config homes per session");
+    await expect(page.getByTestId("monitor-commits")).toContainText("read config homes per session");
     await runFor(page, 600);
 
     await page.evaluate(() => document.querySelector<HTMLElement>("[data-testid=talk-permission-allow]")!.click());

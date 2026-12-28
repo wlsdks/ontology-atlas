@@ -44,7 +44,7 @@ export function PeakPlates({ plates, colour, away, faded, onHold, onSession }: P
         return (
           <div key={atMs}>
             <i aria-hidden className="pointer-events-none absolute w-0.5 bg-[color:var(--color-text-secondary)]" style={{ left: x - 0.75, top: top + PLATE_HEIGHT, height: Math.max(0, y - 5 - top - PLATE_HEIGHT), width: 1.5 }} />
-            <i aria-hidden className="pointer-events-none absolute size-2.5 rounded-full border-2 border-[color:var(--color-panel)]" style={{ left: x - 5, top: y - 5, background: colour }} />
+            <i aria-hidden className="pointer-events-none absolute size-2.5 rounded-full border-2 border-[color:var(--color-canvas)]" style={{ left: x - 5, top: y - 5, background: colour }} />
             <div
               data-testid="timeline-peak"
               data-high={peak.high || undefined}

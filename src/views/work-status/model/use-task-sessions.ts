@@ -29,7 +29,7 @@ export function useTaskSessions(rows: readonly AgentSessionRow[], { nowMs, comma
     () => ({ nowMs, commandReads, seen, sessions: rows, worktrees: [...new Set(rows.map(row => row.worktreeId))].map(placeOf), activity: NO_ACTIVITY, pulse: null, waits: [], turns: [] }),
     [nowMs, commandReads, seen, rows],
   );
-  const { board } = useRunningBoard(input, NO_HANDS, false, namesOn);
+  const board = useRunningBoard(input, NO_HANDS, namesOn);
   return useMemo(() => {
     // One that ended has no program any more; the task's own terminal says so.
     const running = boardAgents(board).filter(agent => agent.pid !== null);

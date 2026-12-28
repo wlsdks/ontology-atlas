@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
 
 import { asksSinceDone, type RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
@@ -9,7 +10,7 @@ import { isAnsweredUnseen } from '../../model/work/task-asks';
 import { hasEnded } from '../../model/work/work-desk';
 import { useAskQuestion } from '../ask/ask-words';
 import type { ListRow } from '../sessions/list-layout';
-import { useRoundAge } from '../sessions/use-age';
+import { useAge, useRoundAge } from '../sessions/use-age';
 import { pageAsks } from './answer/page-asks';
 import { useRowWords } from './came/use-came-words';
 import type { RowCame } from './came/what-came';
@@ -18,7 +19,7 @@ import { Lines } from './Lines';
 import { askedCommandOf, glyphOf } from './row-line';
 import { StateGlyph } from './StateGlyph';
 import { TaskState, type TaskSpell } from './TaskState';
-import { FOCUS_CLASS } from './work-classes';
+import { FOCUS_CLASS, rowClass, rowPressClass } from './work-classes';
 import { runsElsewhere, waitsForPerson, type WorkRow } from './work-rows';
 
 export interface WorkRowItemProps {
@@ -51,7 +52,7 @@ export interface WorkRowItemProps {
   onContinue: () => void;
 }
 
-/** A task of the list, or an agent started elsewhere that waits: its state as a shape, its name, and one line of what it does or asks. */
+/** A task of the list, or an agent started elsewhere: its state as a shape, its name, and one line of what it does or asks. */
 export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository, isStopping, stayedListed, endedAtMs, spell, stands: heard, came, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue }: WorkRowItemProps) {
   const t = useTranslations('workStatus.startWork');
   const { session } = row;
@@ -85,7 +86,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
       data-state={session?.agent.state}
       data-waits={waits || undefined}
       data-unread={isUnread || undefined}
-      className={cn('relative overflow-hidden transition-colors', chosen ? 'bg-[color:var(--color-overlay-3)]' : waits ? 'bg-[color:var(--color-amber-source-a06)] hover:bg-[color:var(--color-overlay-2)]' : 'hover:bg-[color:var(--color-overlay-2)]')}
+      className={cn('relative overflow-hidden', rowClass(chosen, waits))}
     >
       <button
         type="button"
@@ -93,11 +94,11 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
         aria-current={chosen || undefined}
         title={repository ? `${name}, ${repository}` : name}
         onClick={onChoose}
-        className={cn('grid min-h-12 w-full grid-cols-[0.875rem_minmax(0,1fr)_auto] content-start items-center gap-x-2.25 px-4 py-1.25 text-left', FOCUS_CLASS)}
+        className={cn('grid min-h-12 grid-cols-[0.875rem_minmax(0,1fr)_auto] content-start items-center gap-x-2.25 py-1.25', rowPressClass(chosen))}
       >
         <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} isQuiet={came?.isUnread === false} /> : null}</span>
         <span className={cn('truncate text-body-lg leading-body-lg', (chosen || waits || isUnread) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
-        <span className="max-w-22 truncate text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : came?.ageOfMs != null ? <RowAge sinceMs={came.ageOfMs} nowMs={nowMs} /> : repository}</span>
+        <span className="max-w-22 truncate text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : came?.ageOfMs != null ? <RowAge sinceMs={came.ageOfMs} nowMs={nowMs} /> : row.kind === 'session' ? <StepAge session={row.session} nowMs={nowMs} /> : repository}</span>
         <span className={cn('col-start-2 -col-end-1 min-w-0', canGoOn && 'pr-14')}>
           {isAskedInFull && waits ? <Asked session={session!} /> : (
             <span className="flex items-center gap-2">
@@ -108,7 +109,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
         </span>
       </button>
       {canGoOn ? (
-        <button type="button" data-testid="work-row-continue" onClick={onContinue} className={cn('absolute bottom-0.25 right-2 h-6 rounded-chip px-2 text-label leading-label text-[color:var(--color-text-primary)] transition-colors hover:bg-[color:var(--color-overlay-3)]', FOCUS_CLASS)}>{t('continue')}</button>
+        <button type="button" data-testid="work-row-continue" onClick={onContinue} className={cn('absolute bottom-0.25 h-6 rounded-chip px-2 text-label leading-label text-[color:var(--color-text-primary)] transition-colors hover:bg-[color:var(--color-overlay-3)]', chosen ? 'right-2' : 'right-0', FOCUS_CLASS)}>{t('continue')}</button>
       ) : null}
     </li>
   );
@@ -116,6 +117,21 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
 
 function RowAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
   return useRoundAge(sinceMs, nowMs);
+}
+
+/** From here on a step's age says something: under it every row would count seconds. */
+const OLD_STEP_MS = 60_000;
+
+/** Of an agent at work: how long its step runs, or since when it began none. */
+function StepAge({ session: { agent }, nowMs }: { session: ListRow; nowMs: number }) {
+  const step = agent.state === 'working' ? newestStepOf(agent)?.step : null;
+  const sinceMs = step ? (step.endedAtMs ?? step.startedAtMs) : null;
+  return sinceMs === null || nowMs - sinceMs < OLD_STEP_MS ? null : <StepAgeWords sinceMs={sinceMs} isRunning={step!.endedAtMs === null} nowMs={nowMs} />;
+}
+
+function StepAgeWords({ sinceMs, isRunning, nowMs }: { sinceMs: number; isRunning: boolean; nowMs: number }) {
+  const t = useTranslations('workStatus.age');
+  return t(isRunning ? 'for' : 'ago', { age: useAge(sinceMs, nowMs).words });
 }
 
 /** What came of the task, in the place and height of what its agent does. */
