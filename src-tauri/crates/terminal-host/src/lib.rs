@@ -45,6 +45,7 @@ mod opening;
 mod own_folder;
 #[cfg(unix)]
 mod own_shell;
+mod pictures;
 #[cfg(unix)]
 #[expect(
     unsafe_code,
@@ -77,6 +78,7 @@ pub use opening::{
 };
 #[cfg(unix)]
 pub use own_shell::in_own_shell;
+pub use pictures::{KeptPicture, LARGEST_PICTURE};
 pub use ruled_run::{RuledRun, RuledStart, RulesFor, Servers};
 pub use sending::{HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent};
 pub use sign_in::{Answered, By, Question, SignIns};

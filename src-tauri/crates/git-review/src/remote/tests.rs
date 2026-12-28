@@ -241,10 +241,9 @@ fn a_pull_says_how_many_files_it_changed() {
     push_from_another_computer(&scratch, "new.md", "new");
     scratch.commit("mine.md", "mine");
 
-    let changed = || match git_pull(scratch.vault()).expect("the pull merges") {
-        GitPullResult::Pulled { changed_files, .. } => changed_files,
-        GitPullResult::InWay { in_way: files, .. }
-        | GitPullResult::Changed { changed: files, .. } => panic!("in the way: {files:?}"),
+    let changed = || match git_pull(scratch.vault()).expect("the pull merges").ended {
+        PullEnded::Pulled { changed_files, .. } => changed_files,
+        other => panic!("{other:?}"),
     };
     assert_eq!(changed(), Some(1), "the other side's file, not mine");
     assert_eq!(changed(), Some(0), "nothing left to bring");
@@ -643,4 +642,72 @@ fn a_pull_merges_what_it_received_into_the_branch_it_received_it_for() {
     scratch.git(&["gc", "-q", "--prune=now"]);
     merge_received(&a_turn(), &vault, &received).unwrap();
     assert_eq!(scratch.git(&["rev-parse", "main"]), theirs);
+}
+
+#[test]
+fn a_connected_code_folder_receives_from_origin_and_no_other_folder_does() {
+    let scratch = Scratch::new("fetch-code-folder");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    push_from_another_computer(&scratch, "two.md", "two");
+    let before = scratch.git(&["rev-parse", "origin/main"]);
+    let elsewhere = scratch.work.with_file_name("elsewhere");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    let turns = Turns::of_the_app();
+    let fetched = || fetch_code_folder(&turns, &scratch.work.to_string_lossy());
+    let _scope = granted_vault::EnforcedScope::granting(std::slice::from_ref(&elsewhere));
+    assert!(fetched().is_err());
+    assert_eq!(scratch.git(&["rev-parse", "origin/main"]), before);
+    granted_vault::grant_source_root(&scratch.work);
+    assert_eq!(fetched(), Ok(true));
+    assert_ne!(scratch.git(&["rev-parse", "origin/main"]), before);
+}
+
+#[test]
+fn a_code_folder_receives_nothing_for_a_repository_that_is_not_its_own() {
+    let scratch = Scratch::new("fetch-of-another");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    push_from_another_computer(&scratch, "two.md", "two");
+    let before = scratch.git(&["rev-parse", "origin/main"]);
+    let (inside, names_it) = (
+        scratch.work.join("inside"),
+        scratch.work.with_file_name("names-it"),
+    );
+    std::fs::create_dir_all(&inside).unwrap();
+    std::fs::create_dir_all(&names_it).unwrap();
+    let line = format!("gitdir: {}\n", scratch.work.join(".git").display());
+    std::fs::write(names_it.join(".git"), line).unwrap();
+    let _scope = granted_vault::EnforcedScope::granting(&[]);
+    for folder in [inside, names_it] {
+        granted_vault::grant_source_root(&folder);
+        let fetched = fetch_code_folder(&Turns::of_the_app(), &folder.to_string_lossy());
+        assert_eq!(fetched, Ok(false), "{}", folder.display());
+    }
+    assert_eq!(scratch.git(&["rev-parse", "origin/main"]), before);
+}
+
+#[test]
+fn a_fetch_leaves_the_persons_own_branches_and_tags_whatever_the_repository_asks_for() {
+    let scratch = Scratch::new("fetch-into-a-mirror");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    push_from_another_computer(&scratch, "two.md", "two");
+    scratch.git(&["branch", "lonely"]);
+    scratch.git(&["tag", "mine"]);
+    let own = ["for-each-ref", "refs/heads", "refs/tags"];
+    let before = scratch.git(&own);
+    let _scope = granted_vault::EnforcedScope::granting(&[]);
+    granted_vault::grant_source_root(&scratch.work);
+    let fetched = || fetch_code_folder(&Turns::of_the_app(), &scratch.work.to_string_lossy());
+
+    scratch.git(&["config", "fetch.pruneTags", "true"]);
+    assert_eq!(fetched(), Ok(true));
+    assert_eq!(scratch.git(&own), before);
+
+    let mirrors = "+refs/heads/*:refs/heads/*";
+    scratch.git(&["config", "remote.origin.fetch", mirrors]);
+    scratch.git(&["switch", "-q", "--detach"]);
+    assert_eq!(fetched(), Ok(false));
+    assert_eq!(scratch.git(&own), before);
 }

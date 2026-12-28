@@ -86,7 +86,7 @@
     "openAutomations": "打开“自动化”",
     "rowLine": "{area} · {when} 变更 · {file}",
     "rowLinePlain": "{when} 变更 · {file}",
-    "stillTrueLabel": "将 {concept} 标记为依然正确",
+    "stillTrueLabel": "{concept}：{answer}",
     "settled": "已将 {count} 项标记为依然正确并提交。",
     "undo": "撤销",
     "allSettled": "全部确认完毕。没有文档比它引用的代码更旧。",
@@ -134,11 +134,11 @@
     "openInGitLabel": "在 Git 中查看 {concept} 的文档"
   },
   "review": {
+    "backToAsked": "返回“{concept}”的文档",
+    "mapShows": "地图：“{concept}”和附近的 {count, number} 个概念。也可以从文档末尾的关系打开。",
     "asks": "“{concept}”的说明现在还符合代码吗？",
     "asksRaised": "“{concept}”还有待决定的事项",
     "asksEdited": "“{concept}”在检查后有改动，现在的内容对吗？",
-    "previous": "上一个问题",
-    "next": "下一个问题",
     "yes": "仍然正确",
     "yesWithoutFile": "没有文件也正确",
     "yesNote": "在文档中加一行所检查的提交，并提交。",
@@ -173,7 +173,6 @@
     },
     "heaps": {
       "new": "新增 {count}",
-      "label": "问题类型",
       "decide": "待决定",
       "gone": "文件已删除",
       "small": "小改动",
@@ -181,8 +180,24 @@
       "large": "大改动",
       "other": "未引用行"
     },
-    "showWhole": "显示完整说明",
-    "notSure": "不确定，下一个问题"
+    "notSure": "不确定，下一个问题",
+    "list": {
+      "raised": "还有待决定的事项",
+      "edited": "检查后有改动",
+      "unread": "无法读取文件",
+      "label": "待审阅"
+    },
+    "foot": {
+      "code": "代码对照",
+      "codeNone": "未写明代码",
+      "codeNoGit": "无法读取 Git",
+      "check": "每晚检查",
+      "checkNone": "还没有完成的检查",
+      "checkReading": "正在读取…",
+      "checkFailed": "无法读取结果",
+      "checkNewer": "来自较新的 Atlas",
+      "schedule": "安排"
+    }
   },
   "intro": "按日期或版本汇总合并到 main 的代码变更，并显示它们涉及地图上的哪些能力。",
   "project": "项目",

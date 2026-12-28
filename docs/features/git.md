@@ -96,8 +96,11 @@ committed folder was, would go with it. Such a file stops no Pull: it has a
 second name in Git's folder while Git runs, and Atlas puts it back. Where another
 program wrote a newer text there meanwhile, that one stays, and the answer names
 the file that holds the older one. Only where the disk gives it no second name does
-it stop the Pull and is named. The fetched
-commits stay, so the next Pull starts from them. A file another program writes between the look and the
+it stop the Pull and is named. Edits Git can see are held in a commit for the
+same time. Where Git could not bring them all back, that commit is on the list of
+stashes and the answer names it. It also names a stash that Git itself left there
+because the edits did not fit what came. A text an earlier Pull kept is named
+however this one ends. The fetched commits stay, so the next Pull starts from them. A file another program writes between the look and the
 merge is not seen.
 
 Atlas also stops when it cannot foresee the merge (`pull-not-foreseeable`):

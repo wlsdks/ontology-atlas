@@ -96,11 +96,7 @@ fn the_next_press_clears_what_a_killed_one_left_and_names_what_is_nowhere_else()
         drop(held(scratch).folder);
         assert_eq!(left(scratch), 1);
     };
-    let next = |scratch: &Scratch| {
-        let next = SecondNames::of(&scratch.work, Vec::new(), false);
-        let next = next.unwrap().ok().unwrap();
-        next.earlier
-    };
+    let next = |scratch: &Scratch| left_before(&scratch.work).unwrap();
     // The file is as it was, or holds what was written into it since.
     for since in ["mine", "since"] {
         let scratch = with_a_hidden_edit("second-killed");

@@ -9,6 +9,8 @@ import ko from '../../../../../messages/ko.json';
 vi.mock('@/shared/ui/routing/link', () => ({
   Link: ({ to, search, children, ...rest }: { to: string; search?: Record<string, string>; children: ReactNode }) => <a href={`${to}?${new URLSearchParams(search)}`} {...rest}>{children}</a>,
 }));
+vi.mock('@tanstack/react-router', async (actual) => ({ ...(await actual<object>()), useNavigate: () => vi.fn() }));
+vi.mock('../../model/use-read-beside', () => ({ useReadBeside: () => ({ doc: null, open: vi.fn(), leave: vi.fn() }) }));
 import { LocalVaultProvider } from '@/entities/vault-session';
 import { consumeQueuedAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import type { MapCheckRecheck } from '@/features/library-rounds';
@@ -23,8 +25,8 @@ import type { CitedCode, CitedPlace } from '@/shared/contract/document-recheck';
 import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import type { CitedByDocument } from '../../model/review-queue';
 import { useReviewQueue } from '../../model/use-review-queue';
+import { useFoldedList } from '@/shared/lib/navigation/use-folded-list';
 import { RecheckSection } from './RecheckSection';
-import { ReviewHeaps } from './ReviewHeaps';
 
 const git = vi.hoisted(() => ({ read: vi.fn(), look: vi.fn() }));
 const cited = vi.hoisted(() => ({ counts: vi.fn(), lines: vi.fn() }));
@@ -68,7 +70,8 @@ const untoldIn = (source: CodeSource, count: number): RecheckReading['untold'] =
 const onOpenFolder = vi.fn();
 function Reviewed(props: { reading: RecheckReading; board: RecheckBoard; onSeeMerged: () => void }) {
   const queue = useReviewQueue(props.board, !props.reading.reading && !props.board.readingCauses);
-  return <><ReviewHeaps queue={queue} /><RecheckSection {...props} queue={queue} onOpenFolder={onOpenFolder} /></>;
+  const list = useFoldedList(true, '[data-review-row]');
+  return <RecheckSection {...props} queue={queue} list={list} listId="review-questions" onOpenFolder={onOpenFolder} />;
 }
 const view = (reading: Omit<RecheckReading, 'intact' | 'searched' | 'unreached' | 'untold' | 'unread'> & Partial<RecheckReading>, locale: 'en' | 'ko' = 'en', board: RecheckBoard = boardFor(reading.recheck), onSeeMerged = vi.fn()) => (
   <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en} now={NOW} timeZone="UTC">
@@ -81,6 +84,12 @@ const view = (reading: Omit<RecheckReading, 'intact' | 'searched' | 'unreached' 
 const place = (more: Partial<CitedPlace> = {}): CitedPlace => ({ path: 'src/a.ts', start: 1, end: 10, pathNow: 'src/a.ts', changed: 0, added: 0, patch: null, removedBy: null, refused: false, ...more });
 const code = (document: string, places: CitedPlace[], says: string | null = null): CitedCode => ({ document: `${document}.md`, says, comparedAt: '2026-12-10T05:02:00Z', places });
 const asked = () => screen.getByTestId('review-asked').textContent;
+const press = (key: string) => fireEvent.keyDown(screen.getByRole('listbox', { name: 'To review' }), { key });
+/** The marked row, as a screen reader counts it. */
+const chosen = () => {
+  const row = screen.getByRole('option', { selected: true });
+  return `${row.dataset.reviewRow} ${row.getAttribute('aria-posinset')}/${row.getAttribute('aria-setsize')}`;
+};
 const still = () => screen.getByTestId('review-still-right');
 
 beforeEach(() => {
@@ -90,6 +99,8 @@ beforeEach(() => {
   cited.lines.mockReturnValue({ code: null, isRead: true, isUnread: false });
   git.read.mockReturnValue({ lines: null, isRead: true });
 });
+
+const pressOn = (key: string, name: string, more = {}) => ({ commit: 'c'.repeat(40), rows: [{ key, path: `${name}.md` }], names: [name], rewritten: [], diskDiffers: [], listed: [], scope: `row:${key}`, place: { groupKey: 'other', tier: 'first' as const, title: '', meta: '' }, ...more });
 
 describe('Review', () => {
   it('asks what is left to decide first, and leads to its document', () => {
@@ -102,10 +113,33 @@ describe('Review', () => {
     expect(screen.getByRole('link', { name: 'Show Account closure on the map' }).getAttribute('href')).toContain('capability%3Aclosure');
   });
 
+  it('lists what waits, each with why, and goes from the list into the question', () => {
+    render(view({ recheck: sample, availability: 'no-paths', reading: false, mapCheck: { found: { state: 'none' }, scheduleId: null } }));
+    expect(screen.getAllByRole('option').map((row) => row.textContent)).toEqual(['Account closureVault indexSomething left to decide', 'RefundVault indexChanged after it was checked']);
+    expect(screen.queryByTestId('review-heap'), 'one kind needs no title').toBeNull();
+    press('ArrowUp');
+    expect(chosen(), 'the list ends where it ends').toBe('capability:closure 1/2');
+    press('End');
+    expect(chosen()).toBe('capability:refund 2/2');
+    press('Enter');
+    expect(screen.getByTestId('review-asked')).toHaveFocus();
+    const foot = screen.getByTestId('review-foot');
+    expect(within(foot).getByTestId('recheck-unmeasured')).toHaveTextContent(en.changeBriefing.recheck.unmeasured);
+    expect(within(foot).getByRole('link', { name: 'Schedule the nightly check' }).getAttribute('href')).toContain('start=map-check');
+  });
+
+  it('keeps the last Undo beside a question that takes no answer here', () => {
+    const undo = vi.fn();
+    render(view({ recheck: sample, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(sample, { presses: { 'press-1': pressOn('capability:x', 'relations') }, undo })));
+    expect(screen.getByTestId('review-decide')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('recheck-undo'));
+    expect(undo).toHaveBeenCalledWith('press-1');
+  });
+
   it('marks a changed document from here, and says what is written', () => {
     const board = boardFor(sample);
     render(view({ recheck: sample, availability: 'measured', reading: false, mapCheck: null }, 'en', board));
-    fireEvent.click(screen.getByTestId('review-next'));
+    press('ArrowDown');
     expect(asked()).toBe('“Refund” changed after it was checked. Is it right as it is now?');
     expect(screen.getByTestId('review-question')).toHaveTextContent('It does not commit.');
     fireEvent.click(still());
@@ -194,7 +228,7 @@ describe('Review', () => {
     rerender(view({ ...reading, recheck: after }, 'en', boardFor(after, { uncheckOf: () => undo })));
     expect(screen.getByTestId('recheck-section')).toHaveAttribute('data-recheck-total', '2');
     expect(asked(), 'it is answered, so the next one is asked').not.toContain('“Account closure”');
-    fireEvent.click(screen.getByTestId('review-next'));
+    press('ArrowDown');
     expect(asked(), 'it stays listed, last').toContain('“Account closure”');
     const checked = screen.getByTestId('recheck-checked');
     expect(checked).toHaveTextContent('Checked Dec 17. It stays listed until its file is found.');
@@ -323,7 +357,6 @@ describe('Review', () => {
     }));
     return { recheck, page };
   };
-  const pressOn = (key: string, name: string, more = {}) => ({ commit: 'c'.repeat(40), rows: [{ key, path: `${name}.md` }], names: [name], rewritten: [], diskDiffers: [], listed: [], scope: `row:${key}`, place: { groupKey: 'other', tier: 'first' as const, title: '', meta: '' }, ...more });
 
   it('lets a person who cannot tell go on without an answer, and says so only where a question is left', () => {
     const { page } = parts(2);
@@ -348,11 +381,11 @@ describe('Review', () => {
     const { page } = parts(5);
     const undo = vi.fn();
     const { rerender } = render(page([]));
-    fireEvent.click(screen.getByTestId('review-next'));
-    expect([asked(), screen.getByTestId('review-position').textContent]).toEqual([expect.stringContaining('“part 1”'), '2 / 5']);
+    press('ArrowDown');
+    expect([asked(), chosen()]).toEqual([expect.stringContaining('“part 1”'), 'capability:p1 2/5']);
     const after = { presses: { 'press-1': pressOn('capability:p1', 'part 1') }, undo };
     rerender(page([1], after));
-    expect([asked(), screen.getByTestId('review-position').textContent]).toEqual([expect.stringContaining('“part 2”'), '2 / 4']);
+    expect([asked(), chosen()]).toEqual([expect.stringContaining('“part 2”'), 'capability:p2 2/4']);
     expect(screen.getByTestId('recheck-settled')).toHaveTextContent('Marked “part 1” as still right and committed it.');
     fireEvent.click(screen.getByTestId('recheck-undo'));
     expect(undo).toHaveBeenCalledWith('press-1');
@@ -364,8 +397,8 @@ describe('Review', () => {
   it('stands on the same question when the person comes back from its document', () => {
     const { page } = parts(4);
     const first = render(page([]));
-    fireEvent.click(screen.getByTestId('review-previous'));
-    expect(asked(), 'round the end').toContain('“part 3”');
+    press('End');
+    expect(asked()).toContain('“part 3”');
     expect(screen.getByRole('link', { name: 'Open the document of part 3' }).getAttribute('href')).toContain('via=review');
     first.unmount();
     render(page([]));
@@ -437,7 +470,7 @@ describe('Review', () => {
       render(page([], held));
       expect(await screen.findByTestId('git-name-fields')).toBeInTheDocument();
       expect(screen.queryByTestId('recheck-notice')).toBeNull();
-      fireEvent.click(screen.getByTestId('review-next'));
+      press('ArrowDown');
       expect(screen.queryByTestId('git-name-fields')).toBeNull();
     });
   });
@@ -466,11 +499,11 @@ describe('Review', () => {
     const board = boardFor(recheck, {}, new Map([[SHA, FEAT], [TIDY, STYLE]]));
     cited.counts.mockReturnValue(new Map([['capabilities/parser.md', code('capabilities/parser', [place({ changed: 2 })])]]));
     render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board));
-    const heaps = screen.getByTestId('review-heaps');
-    expect(within(heaps).getAllByRole('button').map((heap) => heap.textContent)).toEqual(['Small change1', 'Tidy-up commits only2']);
+    expect(screen.getAllByTestId('review-heap').map((heap) => heap.textContent)).toEqual(['Small change1', 'Tidy-up commits only2']);
+    expect(screen.getAllByRole('option').map((row) => row.textContent), 'a row says its kind to a screen reader').toEqual(['parserSmall changeVault index', 'relationsTidy-up commits onlyVault index', 'schemaTidy-up commits onlyVault index']);
     expect(asked()).toContain('“parser”');
     expect(screen.queryByTestId('recheck-all-still-true')).toBeNull();
-    fireEvent.click(within(heaps).getByRole('button', { name: /^Tidy-up commits only/ }));
+    fireEvent.click(screen.getByRole('option', { name: /^relations/ }));
     fireEvent.click(screen.getByRole('button', { name: 'All 2 that were only tidied are still right' }));
     expect(board.settle).toHaveBeenLastCalledWith('tidy', [expect.objectContaining({ name: 'relations' }), expect.objectContaining({ name: 'schema' })], expect.objectContaining({ tier: 'tidy' }));
   });

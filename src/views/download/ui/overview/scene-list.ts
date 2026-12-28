@@ -5,10 +5,9 @@ export const SCENES = {
   start: () => import('./scenes/start'),
   wait: () => import('./scenes/wait'),
   again: () => import('./scenes/again'),
-  overlap: () => import('./scenes/overlap'),
   map: () => import('./scenes/map'),
+  git: () => import('./scenes/git'),
   review: () => import('./scenes/review'),
-  teach: () => import('./scenes/teach'),
 } satisfies Record<string, () => Promise<{ mount: MountScene }>>;
 
 export type SceneName = keyof typeof SCENES;

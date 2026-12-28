@@ -26,7 +26,7 @@ use self::long_work::LongWork;
 pub(super) use self::who_asks::Asking;
 use self::who_asks::WhoAsks;
 use super::asks_of_tasks::{AsksOfTasks, Request};
-use super::closed_window::{leaves, tells_of_waits, tells_of_work_over};
+use super::closed_window::{comes_out, leaves, tells_of_waits, tells_of_work_over};
 use super::tray::{self, Appearance, Notice};
 
 /// Has the item and its panel drawn anew.
@@ -183,7 +183,7 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
             let standing = standings.borrow_and_update().clone();
             // Counted whether or not one is wanted, so that a switch turned on tells nothing of old.
             let long = long_waits.follow(&standing.answer, Instant::now(), || is_in_front(&app));
-            if !long.is_empty() && tells_of_waits(&app) {
+            if !long.is_empty() && tells_of_waits(&app) && !tray::moru_calls() {
                 for project in &long {
                     if let Some(notice) = tray::notice(&standing, project) {
                         send(&app, notice);
@@ -191,8 +191,18 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
                 }
             }
             let mut ended = long_work.follow(&standing.answer, Instant::now());
+            if is_in_front(&app) {
+                ended.clear();
+            } else if let Some(after) = comes_out(&app).after_work() {
+                let longest = ended.iter().max_by_key(|one| one.took).cloned();
+                if let Some(longest) = longest.filter(|one| one.took >= after)
+                    && moru_told(&app, longest.clone()).await
+                {
+                    ended.retain(|one| *one != longest);
+                }
+            }
             ended.retain(|one| tells_of_work_over(&app).is_some_and(|over| one.took >= over));
-            if !ended.is_empty() && !is_in_front(&app) {
+            if !ended.is_empty() {
                 for one in &ended {
                     if let Some(notice) = tray::notice_of_end(&standing, one) {
                         send(&app, notice);
@@ -248,6 +258,16 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
             }
         }
     });
+}
+
+/// Whether Moru came out with it, where the person sees him.
+async fn moru_told(app: &AppHandle, ended: Ended) -> bool {
+    let (tells, told) = oneshot::channel();
+    let there = app.clone();
+    let asked = app.run_on_main_thread(move || {
+        let _ = tells.send(tray::moru_tells(&there, &ended));
+    });
+    asked.is_ok() && told.await.unwrap_or(false)
 }
 
 /// Hands the system a notice, which it may still not show. The feature that brings the plugin may be gone.

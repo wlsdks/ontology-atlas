@@ -291,6 +291,15 @@ describe("the bar over every place", () => {
     expect(told()).toBeEmptyDOMElement();
   });
 
+  it("says why a Pull failed also where its answer has more to tell", async () => {
+    const kept = [{ name: "메모.md", heldBy: "/repo/.git/atlas-second-names-1-0/0" }];
+    answerWith({ git_status: { ...TRACKING, behind: 1 }, git_pull: { ok: false, failed: "local-changes", kept } });
+    await openPage();
+    await press("pull");
+    expect(await screen.findByTestId("git-answer")).toHaveTextContent(koMessages.failures["local-changes"]);
+    expect(told()).toBeEmptyDOMElement();
+  });
+
   it("names the person's own changed files a Pull was refused over, and leaves Git's words out", async () => {
     answerWith({ git_status: { ...TRACKING, behind: 1 }, git_pull: { ok: false, changed: ["src/app.ts", "메모.md"] } });
     await openPage();

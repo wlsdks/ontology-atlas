@@ -65,3 +65,9 @@ export function useRowLine(areaOf: (row: RecheckRow) => string | null): (row: Re
     }
   };
 }
+
+/** The words a row is asked about with. */
+export function questionOf(row: RecheckRow): 'asks' | 'asksRaised' | 'asksEdited' {
+  if (row.reason === 'raised') return 'asksRaised';
+  return row.reason === 'changed-since-review' ? 'asksEdited' : 'asks';
+}

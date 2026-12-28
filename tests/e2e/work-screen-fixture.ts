@@ -32,6 +32,7 @@ export const taskOf = (nowMs: number, sample: SampleSession, patch: Partial<Star
     otherConversation: null,
     place: null,
     isKept: true,
+    isWithoutAgent: false,
     fromEarlierRun: null,
     unsent: null,
     ...patch,

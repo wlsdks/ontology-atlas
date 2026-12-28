@@ -25,13 +25,14 @@ import {
   capabilityTierRead,
   conceptDegrees,
   containmentParents,
+  mapLabelText,
   predictMapLayoutTarget,
+  useBodyLabelFont,
   type FlatDialState,
 } from "@/widgets/ontology-map";
 import { lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useVaultLoadProgress } from "@/entities/vault-session";
-import { mapLabelText, useBodyLabelFont } from "../../model/map-canvas/use-body-label-font";
 import { useFlatPlacedStore } from "../../model/map-canvas/use-flat-placed-store";
 import { readHexRelief } from "@/shared/lib/preferences/map-view-preferences";
 import { readHexPlacement } from "../../model/map-canvas/hex-board-placement-store";

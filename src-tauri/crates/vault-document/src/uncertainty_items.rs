@@ -13,9 +13,14 @@ use std::collections::HashSet;
 use serde::Serialize;
 
 use crate::answer_stamp::first_answer_stamp;
-use crate::body_findings::{heading_names, is_placeholder_line, kind_placeholders};
+use crate::body_findings::{
+    heading_names, is_placeholder_line, is_schema_furniture, kind_placeholders,
+};
 use crate::meaning_wording::UNCERTAINTY_HEADINGS;
-use crate::section_items::{FoldedLine, SectionItem, after_mark, fold_line, section_items};
+use crate::section_items::{
+    FoldedLine, Section, SectionBlock, SectionItem, after_mark, fold_line, read_section,
+    section_items,
+};
 
 /// What an unknown asks for. An item of the section is never `Raised`: that comes from a
 /// person's reservation in the frontmatter.
@@ -207,6 +212,63 @@ pub(crate) fn open_questions<'a>(
         .collect()
 }
 
+/// What an uncertainty section leaves for whoever has the source to answer.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct OpenProse<'a> {
+    /// The section's heading as written.
+    pub(crate) heading: &'a str,
+    /// Each with the line of the file it starts on.
+    pub(crate) lines: Vec<(usize, String)>,
+}
+
+/// The paragraphs of the uncertainty section and those of its items that ask a question no dated
+/// answer stands beneath, in order; `None` without the section. The other items are settled by
+/// reading or running code. Left out are a placeholder, a coverage line, a comment, a table, and a
+/// line that only leads into what follows it (`:`). O(the body's bytes).
+pub(crate) fn open_prose<'a>(
+    kind: &str,
+    body: &'a str,
+    first_line: usize,
+) -> Option<OpenProse<'a>> {
+    let placeholders = kind_placeholders(kind);
+    let Section { heading, blocks } = read_section(body, first_line, |heading| {
+        heading_names(heading, &UNCERTAINTY_HEADINGS)
+    })?;
+    let mut comment_goes_on = false;
+    let mut lines = Vec::new();
+    for block in blocks {
+        let (line, statement) = match block {
+            SectionBlock::Item(item) => {
+                let Some((unknown, own_lines)) = unknown_of(&item, placeholders) else {
+                    continue;
+                };
+                if unknown.state != UnknownState::Question || own_lines < item.continued.len() {
+                    continue;
+                }
+                (unknown.line, unknown.statement)
+            }
+            SectionBlock::Paragraph(paragraph) => {
+                let text = paragraph.text();
+                let is_comment = comment_goes_on || text.starts_with("<!--");
+                comment_goes_on = is_comment && !text.contains("-->");
+                if is_comment
+                    || text.starts_with('|')
+                    || text.ends_with([':', '\u{ff1a}'])
+                    || first_answer_stamp(&text).is_some()
+                    || is_schema_furniture(&text)
+                    || is_not_mapped_line(&text)
+                    || is_placeholder_line(&text, placeholders)
+                {
+                    continue;
+                }
+                (paragraph.line, text)
+            }
+        };
+        lines.push((line, statement));
+    }
+    Some(OpenProse { heading, lines })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -220,6 +282,51 @@ mod tests {
 
     fn one(line: usize, statement: &str, state: UnknownState) -> (usize, String, UnknownState) {
         (line, statement.to_string(), state)
+    }
+
+    fn prose(body: &str) -> Vec<(usize, String)> {
+        open_prose("capability", body, 1).map_or_default(|open| open.lines)
+    }
+
+    #[test]
+    fn open_prose_is_the_paragraphs_and_the_questions_not_what_code_settles() {
+        let body = "## Open questions\n\nNobody agreed how long\nstock is held.\n\n- The cache was not read.\n- [ ] Run the gate.\n- [x] Who approves?\n- Who pays the courier?\n\n두 번째 문단.\n";
+        let open = open_prose("capability", body, 1).expect("the section");
+        assert_eq!(open.heading, "Open questions");
+        assert_eq!(
+            open.lines,
+            vec![
+                (3, "Nobody agreed how long stock is held.".to_string()),
+                (9, "Who pays the courier?".to_string()),
+                (11, "두 번째 문단.".to_string()),
+            ]
+        );
+        assert_eq!(items(body).len(), 3, "the paragraphs moved Review's rows");
+        assert_eq!(open_prose("capability", "# T\n\nNo section.\n", 1), None);
+    }
+
+    #[test]
+    fn open_prose_leaves_out_what_is_answered_or_is_no_statement() {
+        for left_out in [
+            "How long? Two days. (a person's answer, 2026-12-22)",
+            "- How long?\n  Two days. (a person's answer, 2026-12-22)",
+            "Not mapped yet: `src/a`.",
+            "<!-- a note\n\nof two paragraphs -->",
+            "| a | b |\n| - | - |",
+            "What is left to read:",
+        ] {
+            let body = format!("## Uncertainty\n\n{left_out}\n\nStill open.\n");
+            let found: Vec<String> = prose(&body).into_iter().map(|(_, text)| text).collect();
+            assert_eq!(found, vec!["Still open."], "{left_out}");
+        }
+        for kind in crate::schema::KNOWN_KINDS {
+            let starter = crate::starter_body::starter_body(kind, "T").unwrap_or_default();
+            assert_eq!(
+                open_prose(kind, &starter, 1).map_or_default(|open| open.lines),
+                vec![],
+                "{kind}"
+            );
+        }
     }
 
     #[test]

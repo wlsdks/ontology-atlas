@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { cn } from '@/shared/lib/cn';
+import { Link } from '@/shared/ui/routing/link';
 import { fetchStaged } from '../../lib/scene/fetch-scene';
 import { watchPixelDensity } from '../../lib/scene/pixel-density';
 import type { SceneText } from '../../lib/scene/scene';
@@ -11,7 +12,7 @@ import { PlayControl } from '../opening/PlayControl';
 import styles from './overview.module.css';
 import { fetchTiles } from './scene-list';
 import size from './scenes/shared/stage-size.module.css';
-import { FOOT_CLASS, HEADING_CLASS, PLAY_CLASS } from './text-class';
+import { FOOT_CLASS, HEADING_CLASS, PLAY_CLASS, SENTENCE_LINK_CLASS, useSentenceGap } from './text-class';
 import { TILE_NAMES, type TileName } from './tile-names';
 import { useNear } from './use-near';
 
@@ -22,6 +23,7 @@ export function TilesSection() {
   const t = useTranslations('overview');
   const grid = useRef<HTMLUListElement>(null);
   const { state, failed, press } = useTiles(grid);
+  const gap = useSentenceGap();
   return (
     <section id="every-day" aria-labelledby={TITLE_ID} data-testid="overview-tiles" data-failed={failed || undefined} className={styles.part}>
       <div className={styles.head}>
@@ -31,20 +33,29 @@ export function TilesSection() {
       </div>
       <ul ref={grid} className={styles.grid}>
         {TILE_NAMES.map((name) => (
-          <li key={name} data-testid={`overview-tile-${name}`} className={styles.tile}>
+          <li key={name} id={name === 'teach' ? 'teach' : undefined} data-testid={`overview-tile-${name}`} className={styles.tile}>
             <div data-tile={name} aria-hidden="true" className={cn(styles.picture, size.tile)} />
             <div className="px-7 pb-7">
               <h3 className="flex items-baseline justify-between gap-4 text-title leading-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
                 {t(`tiles.${name}.name`)}
                 <OnlyOn name={name} />
               </h3>
-              <p className="mt-0.5 break-keep text-title leading-title text-[color:var(--color-text-secondary)]">{t(`tiles.${name}.line`)}</p>
+              <p className="mt-0.5 break-keep text-title leading-title text-[color:var(--color-text-secondary)]">{t(`tiles.${name}.line`)}
+                {name === 'teach' ? (
+                  <>
+                    {gap}
+                    <Link to="/$locale/guide/$segment/" params={{ segment: 'organization-folder' }} data-testid="overview-teach-guide" className={SENTENCE_LINK_CLASS}>
+                      {t('tiles.teach.link')}
+                    </Link>
+                  </>
+                ) : null}
+              </p>
             </div>
           </li>
         ))}
       </ul>
       <div className={FOOT_CLASS}>
-        {state ? <PlayControl state={state} onPress={press} again={t('play.all')} testId="overview-play-tiles" className={PLAY_CLASS} /> : null}
+        {state ? <PlayControl state={state} onPress={press} testId="overview-play-tiles" className={PLAY_CLASS} /> : null}
       </div>
     </section>
   );

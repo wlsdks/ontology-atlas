@@ -771,7 +771,6 @@
   "sizeLargest": "{group} 中最大",
   "skillReadOnUse": "使用时读取 · {size}",
   "skillFolderSize": "文件夹 {size}（含脚本）",
-  "fileRaw": "按原样查看文件",
   "copyDiffers": {
     "title": "与 {other} 用的副本有 {count} 行不同。",
     "invisible": "与 {other} 用的副本只有看不见的字符不同。",
@@ -790,5 +789,21 @@
     "package-scripts": "Atlas 只读取这个文件中的 scripts 条目。其余内容不会读取，所以这里不显示。"
   },
   "noProjectBody": "代码文件夹需要连接到项目，而此文件夹中还没有项目。请先创建一个，再回到这里选择代码文件夹。",
-  "noProjectAction": "创建第一个项目"
+  "noProjectAction": "创建第一个项目",
+  "ownFiles": {
+    "title": "智能体在此文件夹中读取的内容",
+    "readEverySession": "每次开始会话时读取",
+    "sendsToAgentsMd": "把 Claude Code 引到 AGENTS.md",
+    "connectsClaude": "将此地图连接到 Claude Code",
+    "connectsCodex": "将此地图连接到 Codex",
+    "repository": "代码仓库",
+    "repositoryBody": "还没有连接代码文件夹。连接后，该仓库的说明、规则、钩子和检查也会出现在此列表中。",
+    "readers": "读取它的智能体",
+    "readsDirectly": "直接读取",
+    "readsThroughClaudeMd": "通过 CLAUDE.md 读取",
+    "readsWithoutClaudeMd": "没有 CLAUDE.md，因此直接读取",
+    "readFirst": "决定是否使用时读取的说明",
+    "answer": "按此说明提问时，这个文件夹给出的回答",
+    "census": "领域 {domains, number} 个、能力 {capabilities, number} 个、组件 {elements, number} 个"
+  }
 }

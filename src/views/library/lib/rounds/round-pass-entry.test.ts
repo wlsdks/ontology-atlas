@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RoundRecord, RoundUndone } from "@/entities/library-round";
 
-import { buildFailedPassEntry, buildFinishedPassEntry, buildWrittenPagesLogLine, changedSourcesOf, type PassEntryStart } from "./round-pass-entry";
+import { buildFailedPassEntry, buildFinishedPassEntry, buildWrittenPagesLogLine, changedSourcesOf, type PassEntryStart, runToTell } from "./round-pass-entry";
 
 const start: PassEntryStart = {
   id: "pass-1",
@@ -120,5 +120,18 @@ describe("buildWrittenPagesLogLine", () => {
 
   it("writes no line when no wiki page was written", () => {
     expect(buildWrittenPagesLogLine(round, finished({ written: ["notes/x.md"] }), [])).toBeNull();
+  });
+});
+
+describe("runToTell", () => {
+  const ended = (change: Partial<ReturnType<typeof finished>>) => runToTell({ ...finished({ written: [] }), outcome: "held", stale: [], written: [], ...change });
+  const told = { id: "pass-1", name: "Nightly" };
+
+  it("names what a run leaves for the person, and nothing of one that found all well or that they stopped", () => {
+    expect(ended({ outcome: "failed" })).toEqual({ ...told, result: "failed", count: 0 });
+    expect(ended({ outcome: "stale", stale: ["wiki/a", "wiki/b"] })).toEqual({ ...told, result: "toCheck", count: 2 });
+    expect(ended({ outcome: "redrafted", stale: ["wiki/a"], written: ["wiki/a.md"] })).toEqual({ ...told, result: "toRead", count: 1 });
+    expect(ended({})).toBeNull();
+    expect(ended({ outcome: "failed", note: "stopped" })).toBeNull();
   });
 });

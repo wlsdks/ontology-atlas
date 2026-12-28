@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 const TOKENS = readFileSync(join(ROOT, 'app/styles/tokens.css'), 'utf8');
+/** The names of the sheet's grounds, each of which stands for one of the tokens. */
+const GROUNDS = readFileSync(join(ROOT, 'app/styles/grounds.css'), 'utf8');
 
 const NOTATIONS = {
   'cssColor/cssVar(el, token, literal)': /\b(?:cssColor|cssVar)\(\s*[^,()]+,\s*(['"])(--[\w-]+)\1\s*,\s*(['"])(#[0-9a-fA-F]{3,8})\3\s*\)/g,
@@ -12,8 +14,10 @@ const NOTATIONS = {
 type Fallback = { file: string; line: number; token: string; literal: string; notation: string };
 
 function declared(token: string): string | null {
-  const match = new RegExp(`(?:^|[\\s{;])${token}:\\s*([^;]+);`, 'm').exec(TOKENS);
-  return match ? match[1].trim().toLowerCase() : null;
+  const named = new RegExp(`(?:^|[\\s{;])${token}:\\s*([^;]+);`, 'm');
+  const value = (named.exec(TOKENS) ?? named.exec(GROUNDS))?.[1].trim().toLowerCase() ?? null;
+  const standsFor = value === null ? null : /^var\((--[\w-]+)\)$/.exec(value);
+  return standsFor ? declared(standsFor[1]) : value;
 }
 
 function fallbacks(file: string, source: string): Fallback[] {

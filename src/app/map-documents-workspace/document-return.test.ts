@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OPENED_FROM_NEEDS_YOU, OPENED_FROM_REVIEW, openedFromProject } from '@/entities/docs-vault';
+import { OPENED_FROM_NEEDS_YOU, OPENED_FROM_REVIEW, OPENED_FROM_WIKI, openedFromProject } from '@/entities/docs-vault';
 import { buildTopologyReturnMarker } from '@/entities/knowledge-graph';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
@@ -11,6 +11,7 @@ describe('documentReturn', () => {
   it('goes back to the screen the document was opened from', () => {
     expect(documentReturn(OPENED_FROM_REVIEW, map({ p: 'capability:pay' }), false)).toEqual({ to: 'review', address: { to: '/$locale/changes/' } });
     expect(documentReturn(OPENED_FROM_NEEDS_YOU, map({ p: 'capability:pay' }), false)).toEqual({ to: 'needsYou', address: { to: '/$locale/for-you/' } });
+    expect(documentReturn(OPENED_FROM_WIKI, map({ p: 'capability:pay' }), false)).toEqual({ to: 'wiki', address: { to: '/$locale/library/' } });
     expect(documentReturn(openedFromProject('shop'), map(), false)).toEqual({ to: 'domains', address: { to: '/$locale/project/fallback/', search: { slug: 'shop' } } });
   });
 

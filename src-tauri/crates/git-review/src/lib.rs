@@ -32,6 +32,7 @@ mod replaced_filter_tests;
 pub mod repository_changes;
 pub mod repository_commit;
 pub mod repository_files;
+pub mod seen_edits;
 mod snapshot;
 #[cfg(any(test, feature = "test-hooks"))]
 pub mod test_support;

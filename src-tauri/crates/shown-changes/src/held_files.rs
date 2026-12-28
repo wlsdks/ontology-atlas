@@ -180,6 +180,12 @@ pub(super) fn path_of(name: &[u8]) -> PathBuf {
     PathBuf::from(String::from_utf8_lossy(name).into_owned())
 }
 
+/// The folders `name` lies in, the outermost first.
+pub fn folders_of(name: &[u8]) -> impl Iterator<Item = &[u8]> {
+    let ends = name.iter().enumerate().filter(|(_, byte)| **byte == b'/');
+    ends.filter_map(|(end, _)| name.get(..end))
+}
+
 /// The name of one entry of a folder, as Git would write it.
 pub fn bytes_of(name: &OsStr) -> Vec<u8> {
     #[cfg(unix)]

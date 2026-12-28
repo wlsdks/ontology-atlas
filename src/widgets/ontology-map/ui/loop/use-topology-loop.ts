@@ -76,7 +76,7 @@ export type UseTopologyLoopResult = TopologyPointerHandlers & {
 
 export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResult {
   const {
-    nodes: givenNodes, edges: givenEdges, focusedSlug, emphasizedNeighborSlug = null, dataSourceKey = null, assembleOnOpen = true, arrivingDocuments = 0, overviewFit = "spine",
+    nodes: givenNodes, edges: givenEdges, focusedSlug, emphasizedNeighborSlug = null, dataSourceKey = null, isAside = false, assembleOnOpen = true, arrivingDocuments = 0, overviewFit = "spine",
     fitViewToken, roomFitToken = 0, indexExpanded = false, lensOpen = false, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0,
     constellationFocusId = null, selectionReframeToken = 0, relayoutToken, revealToken = 0, onSelectEdge, onHoverEdge, onSelect,
     onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange,
@@ -362,6 +362,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     previousPinnedNodeIdRef,
     onVisibleCountChange,
     onGraphStatsChange,
+    isAside,
     dataSourceKey,
     relayoutToken,
     assembleOnOpen,
@@ -500,6 +501,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
   });
   useLensMarks({ lensMarks, lensSelectedId, flatDialRef, lensFitIdsRef, lastActiveMsRef, reducedMotionRef, runSpotlightFitRef, pendingSpotlightFitRef });
   useTopologyCameraNavigation({
+    isAside,
     lensFitIdsRef,
     worldRef,
     viewportRef,
@@ -564,6 +566,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     panelInsetsRef,
     pendingFocusRef,
         lastFocusedSlugRef,
+        isAside,
         focusedSlug,
         egoRevealBatchesRef,
         selectionPulseRef,

@@ -265,8 +265,8 @@ line naming the sources it was built from (the Wiki reader, below); a source ope
 An open page or source is read again when its file's modified time changes; the text on screen stays
 until the new text arrives.
 With no folder open the whole screen is one centred stage naming the two kinds of file and
-offering the picker, and a folder that is open but holds nothing gets the same grammar with
-the two doors instead. **With a folder open and nothing selected in Sources,
+offering the picker, and a folder that is open but holds nothing gets the same drawing over
+the press that adds files. **With a folder open and nothing selected in Sources,
 the right pane is the progress band over the Sources overview** (2026-11-21,
 `docs/specs/2026-11-21-library-sources-redesign.md`; decision `docs/records/decisions/2026-11-21-library-sources-home-replaces-graph-ae902a78-d4ff-4e23-b6f9-9e34382bff9a.md`);
 in Wiki it is the question desk. A folder with wiki pages and no source shows the empty
@@ -407,27 +407,42 @@ both index lists were already saying the same emptiness.
 
 So there are now two shapes and neither is that one.
 
-**An empty folder is one drop-first stage** (2026-11-21, F2 in
-`docs/specs/2026-11-21-library-words-and-first-run.md`). With no sources the screen is one
-640px column anchored at the top, so a block that arrives later moves nothing above it: one
-title, one sentence naming the connected agent (or the folder-only sentence when wiki pages
-exist without sources), the drop area with **Add files**, a line naming the sources folder
-inside the open folder (with **Show in Finder** or **Show in File Explorer** in the app and
-**Find documents**), the line that copying leaves the original files where they are, the
-sentence about what leaves the computer, and **Bring from Notion, Obsidian and more**. Without a
-connected agent the app adds one line and a link to the agents page. No index, canvas, status strip or popup.
+**A folder without a source leads with what it holds** (2026-12-28, narrowing the one drop area of
+`docs/specs/2026-11-21-library-words-and-first-run.md`). `emptyFolderView` picks the first that
+holds, once the folder has answered; asking it again leaves the page as it stands:
 
-**Documents already in the folder lead.** On arrival the stage runs the metadata-only walk
-**Find documents** runs. Files inside the open folder but outside the sources folder sit
-above the drop area: the count, a chip per first-level folder with its count, **Copy all N
-into the sources folder** and **Choose files to copy** (the find dialog, filled). Markdown is
-offered only from the open folder, never a file the ontology knows as a concept (`kind:`),
+1. **Documents already in the folder.** A list with every one ticked, and the chosen one read on the
+   sheet beside it under one request: **Add N**, copied into the sources folder. The row opens a
+   document and Space or its box ticks it; the ticks, the chosen document and both scroll places
+   return with the person while the app runs. A file the reader cannot draw shows its name, format and
+   size, with **Show in Finder**. Files only a connected code folder holds stand under that folder's
+   name, unticked, with name, format and size; their text is not read.
+2. **What the folder's documents say they do not know**, when they hold three lines or more. The lines
+   stand by domain, the domain with the most first and those without a domain last, under the
+   request for a document that answers them. A line opens its document at the section it stands in,
+   and the way back there returns here. A chosen domain begins the column and the others follow it;
+   scrolling past a name moves the choice. `vault_open_lines` reads them: the paragraphs of each
+   uncertainty section and its questions no dated answer stands under. The other list items are
+   settled by reading or running code and stay Review's. Lines are drawn sixty at a time.
+3. **The moving drawing over the one act**, in a folder that holds neither. No other arrangement loads
+   three.js, and without WebGL the drawing and its two names are left out.
+
+In all three a file dropped anywhere on the window is copied in, and while files are over it the edge
+of the sheet and the request's title say so. **How to use**, in the title bar, holds where the
+files live, what leaves the computer, **Show in Finder** (**Show in File Explorer**) and **Find
+documents**. Without a connected agent the request says one can come later, with the way to it. On a
+page too narrow for a list and its text, the list stands behind a button. A wiki that has pages and no
+source keeps one plain request in this place.
+
+The walk behind the first is the metadata-only one **Find documents** runs. Markdown is
+offered only from the open folder, never a file the ontology knows as a concept (`kind:`) or an
+architecture profile (`architecture_schema:`),
 never under `sources/`, `wiki/` or `.ontology-atlas/`, and never a repository guide; Rust and
-the renderer apply the same rules (`source-discovery-rules.contract.test.ts`). Files only a
-connected code folder holds, outside its `test` and `tests` folders and less the plain text, CSV
+the renderer apply the same rules (`source-discovery-rules.contract.test.ts`). A connected code
+folder's files are those outside its `test` and `tests` folders and less the plain text, CSV
 and TSV files under any `src` or `scripts` folder or in a package below its root (a folder with its own
-`Cargo.toml`, `package.json` or other build file) unless they stand under `docs` or `doc`, stay a quiet suggestion below the folder line: up to four sheets,
-**Add N**, and **Hide this suggestion**, which the find dialog can undo.
+`Cargo.toml`, `package.json` or other build file) unless they stand under `docs` or `doc`; where the
+open folder holds none, one line counts them and opens the find dialog.
 
 **Drops copy in the background.** A file or folder dropped anywhere on the window while the
 stage is open is copied into the sources folder, a folder keeping its structure below its own
@@ -544,8 +559,7 @@ Atlas is not in its path and does not log it — stands in tertiary ink under st
 
 **The head is one row, and it has no eyebrow** (owner, 2026-09-12: *"a label like 'in this
 folder' is not even needed"*). `IN THIS FOLDER` named the scope of a column that was already
-showing it, so it is gone from the head — `LibraryStartStage` keeps it, where naming the scope
-is the card's only job.
+showing it, so it is gone from the head.
 
 **The column is never folded by hand.** At `lg` and above it folds itself only when the reader
 would get narrower than 420px (the dock open beside a page in a small window) and returns once

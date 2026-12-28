@@ -1,5 +1,5 @@
-//! Read-only harness files of a vault project's one bound folder, or of the code opened with a map
-//! that has no connection. The page names a vault and never a source path; a scan derives the root once and checks every request and its link target.
+//! Read-only harness files of a vault project's one bound folder, or, for a map that has no
+//! connection, of the code opened with it or of its own folder. The page names a vault and never a source path; a scan derives the root once and checks every request and its link target.
 
 mod experiments;
 pub(crate) mod read;
@@ -102,15 +102,27 @@ const CONNECTIONS_RECORD: &str = ".ontology-atlas/project-sources.json";
 /// `<project>/atlas` stands in it, or the folder itself when it is code opened as it is. A record, even an empty or a damaged one, says which folder may
 /// be read, so beside one this answers nothing.
 pub fn opened_source_root(vault_path: &str) -> Result<PathBuf, String> {
+    unrecorded_root(vault_path, granted_vault::opened_code)
+}
+
+/// The opened folder itself, whose own agent files are read while it has recorded no connection.
+pub fn own_folder_root(vault_path: &str) -> Result<PathBuf, String> {
+    unrecorded_root(vault_path, granted_vault::own_folder)
+}
+
+fn unrecorded_root(
+    vault_path: &str,
+    root_of: impl FnOnce(&Path) -> Option<PathBuf>,
+) -> Result<PathBuf, String> {
     let vault = granted_vault::GrantedVault::named(vault_path)?;
     let is_unrecorded = fs::symlink_metadata(vault.join(CONNECTIONS_RECORD))
         .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound);
-    let project = is_unrecorded
-        .then(|| granted_vault::opened_code(&vault))
+    let root = is_unrecorded
+        .then(|| root_of(&vault))
         .flatten()
         .ok_or("harness-no-opened-project")?;
     if cfg!(unix) {
-        Ok(project)
+        Ok(root)
     } else {
         Err("harness-unsupported-platform".into())
     }

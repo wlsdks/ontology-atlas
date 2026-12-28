@@ -5,7 +5,8 @@ export const LILAC = '154,162,255';
 export const COPPER = '226,160,122';
 export const GROUND = '#0a0a0d';
 
-const fadingOut = (red: number, green: number, blue: number): readonly LightStop[] => [
+/** A light that is brightest in its middle and gone at its edge. */
+export const fadingOut = (red: number, green: number, blue: number): readonly LightStop[] => [
   [0, red, green, blue, 0.5],
   [0.12, red, green, blue, 0.3],
   [0.3, red, green, blue, 0.13],
