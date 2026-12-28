@@ -10,9 +10,7 @@ use folder_answers::evidence::{
     FileMark, FileReason, SourceChoice,
 };
 use folder_answers::listed_folder::of_listed_folder;
-use open_folder::{ConceptRow, DocumentRow, OpenFolder, RelationType};
 use project_source::{BindingsRead, read_source_bindings};
-use vault_validation::CitedPaths;
 use work_tickets::{Scope, TicketStore};
 
 use crate::dispatch::CallContext;
@@ -57,10 +55,14 @@ impl ConceptPlaces {
         let Ok(root) = open_root(context) else {
             return Self::default();
         };
-        let read = of_listed_folder(root, |folder, _| Self {
-            concepts: FileConcepts::of(&EvidenceRows::of(folder), &code.choice),
-            folders: code.folders(context.config(), store, ends, worktree),
-            known: code.known(folder, &slugs),
+        let slugs: Vec<String> = slugs.into_iter().map(str::to_string).collect();
+        let read = of_listed_folder(root, |folder, _| {
+            let rows = EvidenceRows::of(folder);
+            Self {
+                concepts: FileConcepts::of(&rows, &code.choice),
+                folders: code.folders(context.config(), store, ends, worktree),
+                known: code.known(&rows, &slugs),
+            }
         });
         read.ok().flatten().unwrap_or_default()
     }
@@ -197,75 +199,18 @@ impl CodeOfVault {
     }
 
     /// Those of `slugs` that are concepts with a file in this repository.
-    fn known(&self, folder: &OpenFolder, slugs: &BTreeSet<&str>) -> HashMap<String, Known> {
-        let sources = EvidenceRows::of(folder).sources_by_path(&self.choice);
-        let notes: HashMap<&str, &DocumentRow> = folder
-            .notes()
-            .iter()
-            .map(|note| (&*note.slug, &**note))
-            .collect();
-        let cited = CitedPaths::of(notes.iter().map(|(slug, note)| (*slug, &note.frontmatter)));
-        let own: Vec<&ConceptRow> = folder
-            .concepts()
-            .iter()
-            .map(|row| &**row)
-            .filter(|row| row.has_own_document)
-            .collect();
-        let concepts: HashMap<&str, &ConceptRow> = own.iter().map(|row| (&*row.id, *row)).collect();
-        let mut contained: HashMap<&str, Vec<&str>> = HashMap::new();
-        for relation in folder.relations() {
-            if matches!(relation.relation_type, RelationType::Contains) {
-                contained
-                    .entry(&relation.from)
-                    .or_default()
-                    .push(&relation.to);
-            }
-        }
-        let known_of = |slug: &str| {
-            let is_filed = |row: &&&ConceptRow| &*row.source == slug;
-            let is_stated = |row: &&&ConceptRow| {
-                let note = notes.get(&*row.source);
-                let stated = note.and_then(|note| note.frontmatter.text("slug"));
-                stated.is_some_and(|stated| stated.trim() == slug)
+    fn known(&self, rows: &EvidenceRows, slugs: &[String]) -> HashMap<String, Known> {
+        let known = rows.reach_of(&self.choice, slugs).into_iter();
+        let known = known.filter_map(|(slug, reach)| {
+            let place_of = |(source, path): (usize, String)| {
+                let below = self.below.get(source)?;
+                Scope::of(&below.join(path).to_string_lossy())
             };
-            let asked = own
-                .iter()
-                .find(is_filed)
-                .or_else(|| own.iter().find(is_stated))?;
-            let mut waiting = vec![&*asked.id];
-            let mut within: HashSet<String> = HashSet::new();
-            let mut places: Vec<Scope> = Vec::new();
-            while let Some(id) = waiting.pop() {
-                let Some(row) = concepts.get(id) else {
-                    continue;
-                };
-                if !within.insert(row.source.to_string()) {
-                    continue;
-                }
-                waiting.extend(contained.get(id).into_iter().flatten().copied());
-                let Some(note) = notes.get(&*row.source) else {
-                    continue;
-                };
-                let source = sources.get(&*note.path);
-                let Some(below) = source.and_then(|source| self.below.get(*source)) else {
-                    continue;
-                };
-                let own = cited.cited_by(&row.source, &note.frontmatter);
-                let named = note.files_named.iter().map(ToString::to_string);
-                for path in own.into_iter().chain(named) {
-                    let place = Scope::of(&below.join(path).to_string_lossy());
-                    places.extend(place.filter(|place| !places.contains(place)));
-                }
-            }
-            places.truncate(MOST_PLACES);
-            (!places.is_empty()).then_some(Known {
-                notes: within,
-                places,
-            })
-        };
-        let known = slugs
-            .iter()
-            .filter_map(|slug| Some((slug.to_string(), known_of(slug)?)));
+            let places = reach.paths.into_iter().filter_map(place_of);
+            let places: Vec<Scope> = places.take(MOST_PLACES).collect();
+            let notes = reach.notes;
+            (!places.is_empty()).then_some((slug, Known { notes, places }))
+        });
         known.collect()
     }
 }

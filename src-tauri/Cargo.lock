@@ -4079,7 +4079,6 @@ dependencies = [
  "mcp-server",
  "meaning-findings",
  "ontology-graph",
- "open-folder",
  "project-meaning",
  "project-source",
  "proptest",
