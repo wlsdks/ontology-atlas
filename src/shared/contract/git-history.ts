@@ -136,7 +136,8 @@ export type LastWorkInput = { vaultPath: AskedVault, };
 export type LastWorkRead = { "kind": "found", work: FinishedWork, } | { "kind": "no-code", passedOver: Count, } | { "kind": "unread", why: UnreadWork, };
 
 /**
- * How many of each are past the most that are listed.
+ * How many of each are past the most that are listed, with the branches and tags whose object this
+ * computer lacks.
  */
 export type LeftOut = { branches: Count, remotes: Count, tags: Count, stashes: Count, worktrees: Count, submodules: Count, };
 
@@ -268,7 +269,11 @@ export type RemoteBranches = { name: string,
 /**
  * Newest first.
  */
-branches: Array<RemoteBranch>, leftOut: Count, };
+branches: Array<RemoteBranch>,
+/**
+ * Past the most that are listed, and those whose commit this computer lacks.
+ */
+leftOut: Count, };
 
 export type RepositoryRefsInput = { vaultPath: AskedVault, };
 
