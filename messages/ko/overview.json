@@ -16,40 +16,35 @@
         "map": "지도 연결하기",
         "mapWith": "MCP 지원 에이전트"
       },
-      "caption": "예시 쇼핑몰로 그린 그림이에요. 보고는 에이전트가 써요."
+      "caption": "예시 쇼핑몰로 그린 그림이에요."
     },
     "wait": {
-      "head": "기다리는 일이 맨 위로 와요.",
+      "head": "명령을 실행하기 전에 물어봐요.",
       "lead": "실행할 명령을 보고 이번만 허용하거나 거절해요.",
       "tip": "두 버튼 모두 눌러 볼 수 있어요.",
-      "caption": "맨 위로 옮기는 건 Mac에서만 돼요. Linux와 Windows에서는 제자리에서 물어요. 언제 물을지는 내 Claude Code 설정을 따라요."
+      "caption": "기다리는 작업은 Mac에서 목록 맨 위로 와요. 언제 물을지는 내 Claude Code 설정을 따라요."
     },
     "again": {
       "head": "빼놓은 일은 이어서 맡기세요.",
       "lead": "한 줄 적으면 같은 대화에서 계속해요.",
       "caption": "보고는 에이전트가 써요. Atlas는 맞는지 검사하지 않아요."
     },
-    "overlap": {
-      "head": "두 일이 같은 곳을 고치면 알려 줘요.",
-      "lead": "지도에 적힌 부분끼리 묶고, 지도가 없으면 파일로 비교해요."
-    },
     "map": {
-      "head": "결제를 고치기 전에, 어디서 쓰는지 보세요.",
-      "lead": "지도는 내 저장소에 있는 Markdown이에요.",
-      "caption": "Atlas에 들어 있는 예시 쇼핑몰의 지도예요. 자리도 앱이 놓은 그대로예요.",
-      "tip": "주문이나 회원도 가리켜 보세요."
+      "head": "두 작업이 결제를 바꿨어요.\n결제를 쓰는 곳은 세 군데예요.",
+      "lead": "고친 파일이 달라도 같은 부분이면 Atlas가 알려 줘요.\n서로 부딪치는지는 바뀐 줄을 보고 판단하세요.",
+      "caption": "예시 쇼핑몰이에요. 지도는 내 저장소에 있는 Markdown이고, 지도가 없으면 파일로 비교해요.",
+      "tip": "다른 부분도 가리켜 보세요."
+    },
+    "git": {
+      "head": "확인한 파일만 골라 커밋해요.",
+      "lead": "넣지 않을 파일은 체크를 풀어요.\n본 뒤에 파일이 또 바뀌면, 커밋하지 않고 알려 줘요.",
+      "caption": "예시 저장소예요. 작업의 브랜치는 내가 머지해요.",
+      "tip": "Commit 버튼과 체크를 눌러 볼 수 있어요."
     },
     "review": {
-      "when": "머지한 뒤",
       "head": "코드가 바뀌면 설명이 아직 맞는지 물어요.",
       "lead": "근거로 적은 코드의 그때와 지금을 나란히 보여 줘요.",
-      "caption": "근거로 적은 파일이 바뀐 설명만 찾아요. 고른 답은 커밋으로 남고, 원격의 기본 브랜치에는 커밋하지 않아요."
-    },
-    "teach": {
-      "head": "코드가 없는 일도 가르칠 수 있어요.",
-      "lead": "한 번 답하면 규칙으로 남고, AI가 빈칸이 있던 답을 다시 써요.",
-      "caption": "사례는 AI가 지어냈고, 기다리는 시간은 줄였어요.",
-      "link": "가이드에서 가르치는 법 보기"
+      "caption": "근거로 적은 파일이 바뀐 설명만 찾아요."
     },
     "tiles": {
       "head": "매일 쓰는 것도 여기 있어요."
@@ -97,11 +92,9 @@
     },
     "wait": {
       "alt": "환불 메일 일이 명령을 실행하려고 물어요. 이번만 허용하거나 거절할 수 있어요.",
-      "freeSays": "빼놓은 일 1, 확인 안 한 것 2",
       "asks": "명령을 실행하려고 해요",
       "before": "어떻게 보이는지 테스트 메일함으로 한 통 보내 볼게요.",
       "purpose": "“테스트 메일함으로 환불 메일 한 통 보내기”",
-      "startsHere": "이 워크트리에서 시작해요",
       "instead": "대신 어떻게 할까요?",
       "allowPress": "이번만 허용",
       "allowSaid": "이번만 허용했어요",
@@ -109,12 +102,10 @@
       "denyPress": "거절",
       "denySaid": "거절했어요",
       "denyWords": "그럼 메일은 보내지 않을게요. 바꾼 곳은 테스트로 확인할게요.",
-      "stock": "재고가 적으면 알리기",
-      "phone": "전화번호로 주문 찾기",
       "refund": "환불 메일에 주문 번호 넣기",
-      "free": "무료 배송 버그 고치기",
-      "newTask": "새 워크트리",
-      "working": "작업 중"
+      "working": "작업 중",
+      "request": "환불 메일에 주문 번호를 넣어 줘.",
+      "waits": "내 답을 기다려요"
     },
     "again": {
       "alt": "보고에 적힌 빼놓은 일, 주문 내역 화면을 같은 대화에서 다시 맡겨요.",
@@ -124,43 +115,31 @@
       "request": "주문 내역 화면도 고쳐 줘",
       "more": "무료로 배송한 주문에도 아직 배송비 3,000원이 보여요:",
       "leftOut": "빼놓은 일",
-      "ended": "4분 전 끝남",
+      "ended": "끝남",
       "report": "Claude Code의 보고",
       "reply": "Claude Code에 메시지 보내기",
-      "said": "고쳤어요. 테스트 214개도 모두 통과했어요.",
-      "working": "작업 중"
-    },
-    "overlap": {
-      "alt": "두 작업의 바뀐 파일이에요. 하나는 total.mjs, 하나는 payer.mjs를 바꿨고, 둘 다 결제 부분이에요.",
-      "orders": "주문",
-      "folder": "src 폴더",
-      "phone": "전화번호로 주문 찾기",
-      "free": "무료 배송 버그 고치기",
-      "part": "결제",
-      "alsoChanged": "다른 작업도 {part} 부분을 바꿨어요",
-      "filesChanged": "바뀐 파일"
+      "working": "작업 중",
+      "free": "무료 배송 버그 고치기"
     },
     "map": {
-      "label": "예시 쇼핑몰의 지도. 결제를 누르면 결제를 쓰는 주문, 고객지원, 적립·멤버십으로 선이 이어져요.",
+      "label": "예시 쇼핑몰의 지도. 두 작업이 결제 부분을 바꿨어요. 결제는 주문, 고객지원, 적립·멤버십이 써요. 둘째 작업의 목록에는 다른 작업도 결제를 바꿨다고 떠요.",
+      "comma": ",",
+      "unusedSays": "이 지도에는 여기를 쓰는 부분이 없어요.",
+      "phone": "전화번호로 주문 찾기",
+      "free": "무료 배송 버그 고치기",
+      "working": "작업 중",
+      "filesChanged": "바뀐 파일",
+      "alsoChanged": "다른 작업도 {part} 부분을 바꿨어요",
       "usedBy": "사용처 {count}개",
       "uses": "사용처",
       "unused": "사용처 없음",
       "place-account-closure": "회원 탈퇴",
-      "place-address-book": "배송지 주소록",
       "place-campaign-planning": "기획전",
-      "place-carrier-integration": "택배사 연동",
       "place-cart": "장바구니",
       "place-checkout": "주문서 작성",
-      "place-coupon-issue": "쿠폰 발급",
-      "place-coupon-redeem": "쿠폰 사용",
-      "place-customer-messaging": "고객 메시지 발송",
       "place-exchange-request": "교환 접수",
-      "place-expiry-policy": "소멸 정책",
-      "place-faq": "자주 묻는 질문",
       "place-flash-sale": "타임세일",
       "place-inquiry": "1:1 문의",
-      "place-installment": "할부 결제",
-      "place-login": "로그인",
       "place-loyalty-point": "적립금",
       "place-membership-tier": "회원 등급",
       "place-order-address-change": "배송지 변경",
@@ -169,36 +148,15 @@
       "place-order-notification": "주문 상태 알림",
       "place-order-partial-cancel": "부분 취소",
       "place-order-placement": "주문 확정",
-      "place-payment-authorize": "결제 승인",
-      "place-payment-cancel": "결제 취소",
       "place-points-accrual": "적립",
       "place-points-redemption": "적립금 사용",
-      "place-product-category": "카테고리 관리",
       "place-product-detail": "상품 상세",
-      "place-product-option": "상품 옵션",
-      "place-product-pricing": "판매가 관리",
-      "place-product-recommendation": "연관 상품 추천",
-      "place-product-registration": "상품 등록",
       "place-product-review": "상품 리뷰",
-      "place-product-search": "상품 검색",
-      "place-referral": "친구 추천",
-      "place-refund": "환불 처리",
       "place-refund-review": "환불 심사",
       "place-restock-alert": "재입고 알림",
-      "place-return-pickup": "반품 회수",
       "place-return-request": "반품 접수",
-      "place-reward-catalog": "교환 상품",
-      "place-shipment-tracking": "배송 조회",
-      "place-shipping-fee": "배송비 정책",
-      "place-signup": "회원 가입",
       "place-stock-receiving": "입고 처리",
-      "place-stock-reservation": "재고 선점",
-      "place-stock-tracking": "재고 수량 관리",
-      "place-tax-receipt": "현금영수증 발행",
-      "place-tier-evaluation": "등급 산정",
-      "place-wallet-payment": "간편결제",
       "place-warehouse-picking": "출고 지시",
-      "place-wishlist": "찜 목록",
       "place-catalog": "상품",
       "place-customer": "회원",
       "place-fulfillment": "배송",
@@ -207,8 +165,36 @@
       "place-marketing": "마케팅",
       "place-order": "주문",
       "place-payment": "결제",
-      "place-support": "고객지원",
-      "place-storefront": "온라인 쇼핑몰"
+      "place-support": "고객지원"
+    },
+    "git": {
+      "alt": "Git 화면이에요. 바뀐 파일 네 개 중 세 개를 골랐고, 오른쪽에 바뀐 줄이 보여요. 체크와 Commit 버튼을 눌러 볼 수 있어요.",
+      "subject": "먼 지역에 추가 요금 받기",
+      "subjectNeeded": "커밋 제목을 적어 주세요",
+      "commit": "파일 {count}개 Commit",
+      "commitAndPush": "Commit하고 Push",
+      "uncommitted": "커밋 안 한 변경",
+      "leftOut": "제외된 파일 {count}개",
+      "newFile": "새 파일",
+      "history": "커밋 기록",
+      "justNow": "방금",
+      "unpushed": "Push 안 한 커밋 {count}개",
+      "fetch": "Fetch",
+      "pull": "Pull",
+      "push": "Push",
+      "feeWas": "무료 배송 |기준과 먼 지역의 추가 요금을 적용하는| 일.",
+      "feeIs": "무료 배송 |기준을 적용하고, 먼 지역은 무료 배송이어도 추가 요금을 받는| 일.",
+      "feeAgain": "주문 금액이 바뀌면 배송비를 다시 계산하는 일.",
+      "tests": "테스트 실행 방법 적기",
+      "testsWhen": "12월 13일",
+      "cartTest": "장바구니에 담은 상품이 남는지 테스트하기",
+      "cartTestWhen": "12월 12일",
+      "cartKept": "탭을 닫아도 장바구니 남기기",
+      "cartKeptWhen": "12월 11일",
+      "refund": "주문 일부만 환불하기",
+      "refundWhen": "12월 10일",
+      "store": "가게가 하는 일 적기",
+      "storeWhen": "12월 1일"
     },
     "review": {
       "tabReview": "리뷰할 것",
@@ -228,21 +214,6 @@
       "stays": "문서를 고칠 때까지 이 질문은 남아 있어요.",
       "now": "지금 코드",
       "then": "12월 1일의 코드"
-    },
-    "teach": {
-      "madeUp": "지어낸 사례",
-      "rewriting": "다시 쓰는 중",
-      "by": "AI가 쓴 답",
-      "got": "명함 200장 또 부탁드려요.\n지난번처럼 깎아 주시죠?",
-      "gap": "단골 할인",
-      "answer": "10%",
-      "question": "단골 손님은 얼마나 깎아 주나요?",
-      "hint": "새로 온 직원에게 말하듯 적으세요",
-      "keep": "규칙으로 남기기",
-      "rules": "정한 규칙 1",
-      "letterFront": "200장은 15,000원이에요.\n단골이시니 {gap} 깎아 드릴게요.",
-      "letterSecond": "400장은 30,000원이고, 여기서 {gap} 깎아 드려요.",
-      "letterThird": "지난번 그대로 200장이면 15,000원에서 {gap} 깎아 드릴게요."
     }
   },
   "tiles": {
@@ -279,11 +250,17 @@
       "own": "개인",
       "opens": "다음 워크트리는 {account} 계정으로 열려요"
     },
-    "git": {
-      "name": "Git",
-      "line": "고른 파일만 커밋해요.",
-      "message": "먼 지역에 추가 요금 받기",
-      "commit": "파일 {count}개 Commit"
+    "teach": {
+      "name": "가르치기",
+      "line": "코드가 없는 일도 한 번 답하면 규칙으로 남아요.",
+      "link": "가르치는 법 보기",
+      "by": "AI가 쓴 답",
+      "letter": "200장은 15,000원이에요.\n단골이시니 {gap} 깎아 드릴게요.",
+      "gap": "단골 할인",
+      "answer": "10%",
+      "question": "단골 손님은 얼마나 깎아 주나요?",
+      "keep": "규칙으로 남기기",
+      "rule": "정한 규칙"
     },
     "chat": {
       "name": "대화",
@@ -339,9 +316,10 @@
     }
   },
   "end": {
-    "honest": "Atlas에는 코드나 지도를 받는 서버가 없어요. 에이전트가 읽은 내용은 에이전트를 만든 회사로 가요. 자동으로 나가는 건 업데이트 확인뿐이에요. Mac에서는 로그인 항목에도 추가돼요. 둘 다 끌 수 있어요.",
+    "plain": "내 코드는 Atlas로 오지 않아요.\n에이전트가 읽은 내용은 에이전트를 만든 회사로 가요.",
+    "honest": "Atlas가 스스로 밖에 묻는 건 업데이트 확인뿐이에요. Mac에서는 로그인 항목에도 추가돼요. 둘 다 끌 수 있어요.",
     "more": "가이드에서 더 보기",
     "head": "지금 쓰는 저장소에서 시작하세요.",
-    "free": "무료 오픈소스예요."
+    "free": "Atlas는 무료 오픈소스예요."
   }
 }

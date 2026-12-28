@@ -7,7 +7,7 @@
       "eye": "AIエージェントのための開発環境（ADE）",
       "head1": "開発は複数のAIエージェントに任せて、",
       "head2": "やり残しから確認しましょう。",
-      "lead": "コードのマップはエージェントと一緒に使い、やり残しはエージェントが報告し、2つの仕事が同じ部分を変えたらAtlasが知らせます。",
+      "lead": "コードのマップはエージェントと一緒に使い、やり残しはエージェントが報告し、2つの作業が同じ部分を変えたらAtlasが知らせます。",
       "today": {
         "tasks": "作業",
         "tasksWith": "Claude Code",
@@ -16,40 +16,35 @@
         "map": "マップ",
         "mapWith": "MCP対応エージェント"
       },
-      "caption": "架空のショップで描いた図です。報告はエージェントが書きます。"
+      "caption": "架空のショップで描いた図です。"
     },
     "wait": {
-      "head": "返事を待つ仕事が、一番上に来ます。",
+      "head": "コマンドを実行する前に尋ねます。",
       "lead": "実行するコマンドを見て、今回のみ許可するか、拒否します。",
       "tip": "どちらのボタンも、ここで試せます。",
-      "caption": "一番上に移るのはMacだけです。LinuxとWindowsでは、元の位置のまま尋ねます。いつ尋ねるかは、お使いのClaude Codeの設定に従います。"
+      "caption": "返事を待つ作業は、Macでは一覧の一番上に来ます。いつ尋ねるかは、お使いのClaude Codeの設定に従います。"
     },
     "again": {
       "head": "やり残しは、続けて任せられます。",
       "lead": "1行書けば、同じ会話の続きで作業します。",
       "caption": "報告はエージェントが書きます。Atlasは内容を検証しません。"
     },
-    "overlap": {
-      "head": "2つの仕事が同じ部分を\n変えたら知らせます。",
-      "lead": "マップの部分ごとにまとめます。マップがなければファイルで比べます。"
-    },
     "map": {
-      "head": "決済を変える前に、どこで\n使われているか確認できます。",
-      "lead": "マップは、リポジトリの中のMarkdownです。",
-      "caption": "Atlasに入っているサンプルショップのマップです。配置もアプリのままです。",
-      "tip": "注文や会員にもポインタを合わせてみてください。"
+      "head": "2つの作業が決済を変えました。\n決済を使う部分は3つです。",
+      "lead": "変えたファイルが違っても、同じ部分ならAtlasが知らせます。\nぶつかるかどうかは、変わった行を見て判断してください。",
+      "caption": "架空のショップです。マップはリポジトリの中のMarkdownで、マップがなければファイルで比べます。",
+      "tip": "ほかの部分にもポインタを合わせてみてください。"
+    },
+    "git": {
+      "head": "確認したファイルだけをコミットします。",
+      "lead": "入れないファイルはチェックを外します。\n見たあとでファイルがまた変わったら、コミットせずに知らせます。",
+      "caption": "例のリポジトリです。作業のブランチは自分でマージします。",
+      "tip": "チェックとコミットのボタンは、ここで試せます。"
     },
     "review": {
-      "when": "マージのあと",
       "head": "コードが変わると、説明が\nまだ正しいか尋ねます。",
       "lead": "根拠にした行を、当時と今で並べて見せます。",
-      "caption": "根拠のファイルが変わった説明だけを見つけます。選んだ答えはコミットとして残り、リモートのデフォルトブランチにはコミットしません。"
-    },
-    "teach": {
-      "head": "コードのない仕事も教えられます。",
-      "lead": "一度答えるとルールとして残り、AIが空欄のあった答えを書き直します。",
-      "caption": "例はAIが作ったものです。待ち時間は短くしています。",
-      "link": "教え方をガイドで見る"
+      "caption": "根拠のファイルが変わった説明だけを見つけます。"
     },
     "tiles": {
       "head": "毎日使うものも、ここにあります。"
@@ -97,11 +92,9 @@
     },
     "wait": {
       "alt": "返金メールの仕事が、コマンドを実行してよいか尋ねています。今回のみ許可するか、拒否できます。",
-      "freeSays": "やり残し1件、未確認2件",
       "asks": "コマンドを実行しようとしています",
       "before": "どう見えるか、テスト用のメールボックスに1通送ってみます。",
       "purpose": "「テスト用のメールボックスに返金メールを1通送る」",
-      "startsHere": "このワークツリーで始まります",
       "instead": "代わりにどうしますか？",
       "allowPress": "今回のみ許可",
       "allowSaid": "今回のみ許可しました",
@@ -109,12 +102,10 @@
       "denyPress": "拒否",
       "denySaid": "拒否しました",
       "denyWords": "では、メールは送りません。変えたところはテストで確かめます。",
-      "stock": "在庫が減ったら知らせる",
-      "phone": "電話番号で注文を探す",
       "refund": "返金メールに注文番号を入れる",
-      "free": "送料無料のバグを直す",
-      "newTask": "新しいワークツリー",
-      "working": "作業中"
+      "working": "作業中",
+      "request": "返金メールに注文番号を入れて。",
+      "waits": "返事を待っています"
     },
     "again": {
       "alt": "報告に書かれたやり残し、注文履歴の画面を、同じ会話でもう一度任せます。",
@@ -124,43 +115,31 @@
       "request": "注文履歴の画面も直して",
       "more": "送料無料の注文にも、まだ送料300円が出ます：",
       "leftOut": "やり残したこと",
-      "ended": "4分前に終了",
+      "ended": "終了",
       "report": "Claude Codeの報告",
       "reply": "Claude Codeにメッセージ",
-      "said": "直しました。テスト214件もすべて通りました。",
-      "working": "作業中"
-    },
-    "overlap": {
-      "alt": "2つの作業が変更したファイルです。一方はtotal.mjs、もう一方はpayer.mjsを変更し、どちらも決済の部分です。",
-      "orders": "注文",
-      "folder": "srcフォルダ",
-      "phone": "電話番号で注文を探す",
-      "free": "送料無料のバグを直す",
-      "part": "決済",
-      "alsoChanged": "別の作業も{part}を変更しました",
-      "filesChanged": "変更したファイル"
+      "working": "作業中",
+      "free": "送料無料のバグを直す"
     },
     "map": {
-      "label": "ショップのマップの例です。決済を押すと、決済を使う注文、サポート、ポイント・会員へ線がつながります。",
+      "label": "架空のショップのマップです。2つの作業が決済を変えました。決済は注文、サポート、ポイント・会員が使っています。2つ目の作業の一覧に、別の作業も決済を変更したと出ます。",
+      "comma": "、",
+      "unusedSays": "このマップには、ここを使う部分がありません。",
+      "phone": "電話番号で注文を探す",
+      "free": "送料無料のバグを直す",
+      "working": "作業中",
+      "filesChanged": "変更したファイル",
+      "alsoChanged": "別の作業も{part}を変更しました",
       "usedBy": "{count}件が依存",
       "uses": "依存元",
       "unused": "依存元なし",
       "place-account-closure": "退会",
-      "place-address-book": "配送先一覧",
       "place-campaign-planning": "特集",
-      "place-carrier-integration": "配送会社連携",
       "place-cart": "カート",
       "place-checkout": "注文手続き",
-      "place-coupon-issue": "クーポン発行",
-      "place-coupon-redeem": "クーポン利用",
-      "place-customer-messaging": "お知らせ配信",
       "place-exchange-request": "交換受付",
-      "place-expiry-policy": "失効ルール",
-      "place-faq": "よくある質問",
       "place-flash-sale": "タイムセール",
       "place-inquiry": "個別問い合わせ",
-      "place-installment": "分割払い",
-      "place-login": "ログイン",
       "place-loyalty-point": "ポイント",
       "place-membership-tier": "会員ランク",
       "place-order-address-change": "配送先変更",
@@ -169,36 +148,15 @@
       "place-order-notification": "注文状況の通知",
       "place-order-partial-cancel": "一部キャンセル",
       "place-order-placement": "注文確定",
-      "place-payment-authorize": "決済承認",
-      "place-payment-cancel": "決済取消",
       "place-points-accrual": "ポイント付与",
       "place-points-redemption": "ポイント利用",
-      "place-product-category": "カテゴリ管理",
       "place-product-detail": "商品詳細",
-      "place-product-option": "商品オプション",
-      "place-product-pricing": "価格管理",
-      "place-product-recommendation": "関連商品",
-      "place-product-registration": "商品登録",
       "place-product-review": "商品レビュー",
-      "place-product-search": "商品検索",
-      "place-referral": "友だち紹介",
-      "place-refund": "返金処理",
       "place-refund-review": "返金審査",
       "place-restock-alert": "再入荷通知",
-      "place-return-pickup": "返品回収",
       "place-return-request": "返品受付",
-      "place-reward-catalog": "交換商品",
-      "place-shipment-tracking": "配送照会",
-      "place-shipping-fee": "送料ルール",
-      "place-signup": "会員登録",
       "place-stock-receiving": "入荷処理",
-      "place-stock-reservation": "在庫確保",
-      "place-stock-tracking": "在庫数管理",
-      "place-tax-receipt": "領収書発行",
-      "place-tier-evaluation": "ランク判定",
-      "place-wallet-payment": "かんたん決済",
       "place-warehouse-picking": "出荷指示",
-      "place-wishlist": "お気に入り",
       "place-catalog": "商品",
       "place-customer": "会員",
       "place-fulfillment": "配送",
@@ -207,8 +165,36 @@
       "place-marketing": "マーケティング",
       "place-order": "注文",
       "place-payment": "決済",
-      "place-support": "サポート",
-      "place-storefront": "オンラインショップ"
+      "place-support": "サポート"
+    },
+    "git": {
+      "alt": "Gitの画面です。変わったファイル4件のうち3件を選んでいて、横に変わった行が見えます。チェックとコミットのボタンを押せます。",
+      "subject": "遠い地域に追加料金をかける",
+      "subjectNeeded": "コミットの件名を入力してください",
+      "commit": "{count}件をコミット",
+      "commitAndPush": "コミットしてプッシュ",
+      "uncommitted": "未コミットの変更",
+      "leftOut": "対象外 {count}件",
+      "newFile": "新しいファイル",
+      "history": "コミット履歴",
+      "justNow": "たった今",
+      "unpushed": "未プッシュのコミット{count}件",
+      "fetch": "フェッチ",
+      "pull": "プル",
+      "push": "プッシュ",
+      "feeWas": "送料無料の|条件と、遠い地域の追加料金を適用する|こと。",
+      "feeIs": "送料無料の|条件を適用し、遠い地域は送料無料でも追加料金をかける|こと。",
+      "feeAgain": "注文金額が変わったら送料を計算し直すこと。",
+      "tests": "テストの実行方法を書く",
+      "testsWhen": "12月13日",
+      "cartTest": "カートの商品が残るかテストする",
+      "cartTestWhen": "12月12日",
+      "cartKept": "タブを閉じてもカートを残す",
+      "cartKeptWhen": "12月11日",
+      "refund": "注文の一部だけ返金する",
+      "refundWhen": "12月10日",
+      "store": "ショップがすることを書く",
+      "storeWhen": "12月1日"
     },
     "review": {
       "tabReview": "レビューするもの",
@@ -228,21 +214,6 @@
       "stays": "文書を直すまで、この質問は残ります。",
       "now": "今のコード",
       "then": "12月1日のコード"
-    },
-    "teach": {
-      "madeUp": "作った例",
-      "rewriting": "書き直し中",
-      "by": "AIの答え",
-      "got": "名刺をまた200枚ください。\n前回と同じ割引になりますか？",
-      "gap": "常連割引",
-      "answer": "10%",
-      "question": "常連のお客様は何%引きですか？",
-      "hint": "新しい同僚に話すように書いてください",
-      "keep": "ルールとして残す",
-      "rules": "決めたルール1",
-      "letterFront": "200枚で1,500円です。\n常連のお客様は{gap}引きです。",
-      "letterSecond": "400枚で3,000円、そこから{gap}お引きします。",
-      "letterThird": "前回と同じ200枚なら、1,500円から{gap}お引きします。"
     }
   },
   "tiles": {
@@ -279,11 +250,17 @@
       "own": "個人",
       "opens": "次のワークツリーは{account}のアカウントで開きます"
     },
-    "git": {
-      "name": "Git",
-      "line": "選んだファイルだけをコミットします。",
-      "message": "遠い地域に追加料金をかける",
-      "commit": "{count}件をコミット"
+    "teach": {
+      "name": "教える",
+      "line": "コードのない仕事も、一度答えればルールとして残ります。",
+      "link": "教え方を見る",
+      "by": "AIの答え",
+      "letter": "200枚で1,500円です。\n常連のお客様は{gap}引きです。",
+      "gap": "常連割引",
+      "answer": "10%",
+      "question": "常連のお客様は何%引きですか？",
+      "keep": "ルールとして残す",
+      "rule": "決めたルール"
     },
     "chat": {
       "name": "会話",
@@ -339,9 +316,10 @@
     }
   },
   "end": {
-    "honest": "Atlasには、コードやマップを受け取るサーバーがありません。エージェントが読んだ内容は、その提供元に送られます。自動で送るのはアップデートの確認だけです。Macではログイン項目にも追加されます。どちらもオフにできます。",
+    "plain": "コードがAtlasに送られることはありません。\nエージェントが読んだ内容は、その提供元に送られます。",
+    "honest": "Atlasが自動で送るのはアップデートの確認だけです。Macではログイン項目にも追加されます。どちらもオフにできます。",
     "more": "ガイドで詳しく見る",
     "head": "今あるリポジトリで始められます。",
-    "free": "無料のオープンソースです。"
+    "free": "Atlasは無料のオープンソースです。"
   }
 }

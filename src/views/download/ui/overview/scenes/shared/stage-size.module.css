@@ -12,28 +12,18 @@
 }
 
 .wait {
-  --scene-width: 920px;
-  --scene-height: 400px;
+  --scene-width: 800px;
+  --scene-height: 536px;
 }
 
 .again {
-  --scene-width: 920px;
-  --scene-height: 462px;
-}
-
-.overlap {
-  --scene-width: 920px;
-  --scene-height: 488px;
+  --scene-width: 800px;
+  --scene-height: 500px;
 }
 
 .review {
   --scene-width: 1200px;
   --scene-height: 554px;
-}
-
-.teach {
-  --scene-width: 920px;
-  --scene-height: 464px;
 }
 
 @media (width <= 67.5rem) {
@@ -43,11 +33,30 @@
   }
 }
 
-/* The map takes the whole width and lies under its own headline. */
+/* The map takes the whole width and a whole screen, with its headline over it. */
 .map {
   position: relative;
   width: 100%;
-  height: clamp(870px, calc(min(68vw, 88svh) + 70px), 1310px);
+  /* A window taller than it is wide gives no more room beside the part in the middle. */
+  height: max(960px, min(100svh, 66vw));
+}
+
+/* The Git screen is laid out for each width instead of drawn smaller: its lines are there to be read. */
+.git {
+  width: min(1480px, calc(100vw - 48px));
+  height: 700px;
+}
+
+@media (width < 87.5rem) {
+  .map {
+    height: 1240px;
+  }
+}
+
+@media (width < 68.75rem) {
+  .git {
+    height: 1010px;
+  }
 }
 
 /* A tile's picture is not scaled: it is laid out from 290 to 400px wide, and the last one up to 800px. */

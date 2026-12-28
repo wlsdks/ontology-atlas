@@ -1,8 +1,8 @@
 import { mix } from '../../../../lib/scene/easing';
-import { mixColor, sprite, type LightStop, type Rgb } from '../../../opening/scenes/light';
+import { mixColor, sprite, type Rgb } from '../../../opening/scenes/light';
 import { circle, drawGlow } from '../../../opening/scenes/map/glow';
 import { project, type Point } from '../map/camera';
-import { GROUND, makeGlows } from '../map/colors';
+import { fadingOut, GROUND, makeGlows } from '../map/colors';
 import type { ShopMap } from '../map/places';
 import type { Layout, Path } from './layout';
 import type { PartLight } from './timeline';
@@ -16,15 +16,7 @@ const RESTING = 0.62;
 const FLAT = 0.62;
 const LIT_FROM = 0.3;
 
-const fading = ([red, green, blue]: Rgb): readonly LightStop[] => [
-  [0, red, green, blue, 0.55],
-  [0.12, red, green, blue, 0.33],
-  [0.3, red, green, blue, 0.14],
-  [0.6, red, green, blue, 0.04],
-  [1, red, green, blue, 0],
-];
-
-export const makeFloorGlows = () => ({ ...makeGlows(), white: sprite(fading(WHITE)), amber: sprite(fading(HUES.amber)) });
+export const makeFloorGlows = () => ({ ...makeGlows(), white: sprite(fadingOut(...WHITE)), amber: sprite(fadingOut(...HUES.amber)) });
 type FloorGlows = ReturnType<typeof makeFloorGlows>;
 
 export type Lights = Readonly<Record<string, PartLight>>;

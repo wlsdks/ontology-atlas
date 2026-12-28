@@ -60,7 +60,6 @@ const letters = (size: number): Letters => ({ size, row: Math.round(size * 1.65)
 function floorCamera({ x, y, scale, tilt, turn, flat }: { x: number; y: number; scale: number; tilt: number; turn: number; flat: number }): Camera {
   return {
     scale,
-    slim: 0,
     lens: 1500 * scale,
     // The camera looks at Payments, where the two tasks meet.
     x: -352.1,

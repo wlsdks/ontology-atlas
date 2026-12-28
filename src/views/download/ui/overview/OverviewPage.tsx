@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import { Link } from '@/shared/ui/routing/link';
 import { GatewayNav } from '@/widgets/gateway-chrome';
 import { oldestSystem } from '../../lib/release/release-facts';
 import { filesFor, RELEASE_FILES, type ReleaseFiles } from '../../lib/release/release-files';
@@ -10,7 +9,7 @@ import { SiteFooter } from '../SiteFooter';
 import { LastSection } from './LastSection';
 import styles from './overview.module.css';
 import { SceneSection } from './SceneSection';
-import { CLAIM_CLASS, HEADING_CLASS, LEAD_CLASS, SENTENCE_LINK_CLASS, useSentenceGap } from './text-class';
+import { CLAIM_CLASS, HEADING_CLASS, LEAD_CLASS } from './text-class';
 import { TilesSection } from './TilesSection';
 
 /** What an agent can be given today, each beside the agents that take it. */
@@ -18,15 +17,14 @@ const TODAY = ['tasks', 'chat', 'map'] as const;
 
 const titleId = (part: string) => `overview-${part}-title`;
 
-/** A part's headline and its line, and above them when in the work it happens. */
-function Told({ part, head, lead, when }: { part: string; head: ReactNode; lead: string; when?: string }) {
+/** A part's headline and its line. */
+function Told({ part, head, lead }: { part: string; head: ReactNode; lead: string }) {
   return (
     <>
-      {when ? <p className="mb-3 text-title leading-title text-[color:var(--color-text-tertiary)]">{when}</p> : null}
       <h2 id={titleId(part)} className={HEADING_CLASS}>
         {head}
       </h2>
-      <p className={`mt-4 ${LEAD_CLASS}`}>{lead}</p>
+      <p className={`mt-4 whitespace-pre-line ${LEAD_CLASS}`}>{lead}</p>
     </>
   );
 }
@@ -39,7 +37,6 @@ function Told({ part, head, lead, when }: { part: string; head: ReactNode; lead:
  */
 export function OverviewPage({ release = RELEASE_FILES }: { release?: ReleaseFiles }) {
   const t = useTranslations('overview.sections');
-  const gap = useSentenceGap();
   const tFiles = useTranslations('download.files');
   const visitor = useVisitorDesktopPlatform();
   const thisComputer = visitorCardPlatform(visitor);
@@ -82,7 +79,6 @@ export function OverviewPage({ release = RELEASE_FILES }: { release?: ReleaseFil
         />
         <SceneSection id="wait" name="wait" titleId={titleId('wait')} head={<Told part="wait" head={t('wait.head')} lead={t('wait.lead')} />} caption={t('wait.caption')} tip={t('wait.tip')} />
         <SceneSection id="again" name="again" titleId={titleId('again')} head={<Told part="again" head={t('again.head')} lead={t('again.lead')} />} caption={t('again.caption')} />
-        <SceneSection id="overlap" name="overlap" titleId={titleId('overlap')} head={<Told part="overlap" head={t('overlap.head')} lead={t('overlap.lead')} />} />
         <SceneSection
           id="map"
           name="map"
@@ -92,28 +88,13 @@ export function OverviewPage({ release = RELEASE_FILES }: { release?: ReleaseFil
           caption={t('map.caption')}
           tip={t('map.tip')}
         />
+        <SceneSection id="git" name="git" titleId={titleId('git')} head={<Told part="git" head={t('git.head')} lead={t('git.lead')} />} caption={t('git.caption')} tip={t('git.tip')} />
         <SceneSection
           id="review"
           name="review"
           titleId={titleId('review')}
-          head={<Told part="review" head={t('review.head')} lead={t('review.lead')} when={t('review.when')} />}
+          head={<Told part="review" head={t('review.head')} lead={t('review.lead')} />}
           caption={t('review.caption')}
-        />
-        <SceneSection
-          id="teach"
-          name="teach"
-          titleId={titleId('teach')}
-          className={styles.apart}
-          head={<Told part="teach" head={t('teach.head')} lead={t('teach.lead')} />}
-          caption={
-            <>
-              {t('teach.caption')}
-              {gap}
-              <Link to="/$locale/guide/$segment/" params={{ segment: 'organization-folder' }} data-testid="overview-teach-guide" className={SENTENCE_LINK_CLASS}>
-                {t('teach.link')}
-              </Link>
-            </>
-          }
         />
         <TilesSection />
         <LastSection {...download} file={file} />

@@ -1,4 +1,4 @@
-import { between, clamp, easeInOut, mix, smooth } from '../../../../lib/scene/easing';
+import { mix } from '../../../../lib/scene/easing';
 
 /** A point of the map on the stage: `k` is the pixels a map unit takes there, `far` its distance. */
 export interface Point {
@@ -8,18 +8,10 @@ export interface Point {
   readonly far: number;
 }
 
-export interface Stage {
-  readonly width: number;
-  readonly height: number;
-  /** Where the headline over the map ends. */
-  readonly textBottom: number;
-}
-
+/** What `project` needs of a camera: where it looks, how far away it is and how it is turned. */
 export interface Camera {
-  /** The map's own scale on this stage: 1 on a 1440 px wide window. */
+  /** The pixels a map unit takes at the place it looks at. */
   readonly scale: number;
-  /** 0 on a wide stage, 1 on a tablet, where the view closes in on the pressed domain and its users. */
-  readonly slim: number;
   readonly lens: number;
   readonly x: number;
   readonly y: number;
@@ -32,46 +24,42 @@ export interface Camera {
   readonly turnCos: number;
 }
 
-/** The part of the stage under the map, where the section's own line stands. */
-export const FOOT = 70;
-/** Where a one-line headline and its lead end; a longer one pushes the map down by the difference. */
-const USUAL_TEXT_BOTTOM = 205;
-
-/** When the pressed domain lights: everything after it is told in seconds from here. */
-export const PRESSED = 2.3;
-
-export function mapScale({ width, height }: Stage): number {
-  return clamp(Math.min(width / 1440, (height - FOOT) / 900), 0.56, 1.45);
+/** A view of the map as it is chosen: which place stands where on the stage, how large, and from which side. */
+export interface Shot {
+  /** The place of the map that stands at `centreX`, `centreY`. */
+  readonly x: number;
+  readonly y: number;
+  readonly centreX: number;
+  readonly centreY: number;
+  readonly scale: number;
+  readonly turn: number;
+  /** How tall the ground is drawn: 1 seen from straight above. */
+  readonly flat: number;
+  /** How much smaller what lies farther away gets. */
+  readonly depth: number;
 }
 
-export const headlineBottom = ({ textBottom }: Stage): number => Math.max(USUAL_TEXT_BOTTOM, textBottom);
+/** As far as the drawings of the map were made from. */
+const FAR = 1500;
 
-/** Low over the pressed domain, then up until the whole shop lies below, then in again on what is lit. */
-export function cameraAt(t: number, stage: Stage): Camera {
-  const { width, height } = stage;
-  const scale = mapScale(stage);
-  const up = easeInOut(between(t, 0.15, 2));
-  const drift = smooth(between(t, 2.4, 5));
-  const near = easeInOut(between(t, PRESSED, 3.6));
-  const slim = clamp((1300 - width) / 480);
-  const tilt = mix(0.5, 1, up) - 0.25 * near + 0.03 * drift;
-  const turn = mix(-0.3, -0.03, up) + 0.03 * drift;
-  // What the press lights lies to one side of the pressed domain: this brings the four of them to the page's middle.
-  const aside = 310;
-  return {
-    scale,
-    slim,
-    lens: 1500 * scale,
-    x: mix(-250, -6, up) - aside * near,
-    y: mix(20, 8, up) + 6 * near,
-    far: mix(1040, 1640, up) - mix(130, 430, slim) * near - 20 * drift,
-    centreX: width / 2,
-    centreY: (height - FOOT) * (mix(0.62, 0.555, up) + 0.02 * near) + (headlineBottom(stage) - USUAL_TEXT_BOTTOM) / 2,
-    tiltSin: Math.sin(tilt),
-    tiltCos: Math.cos(tilt),
-    turnSin: Math.sin(turn),
-    turnCos: Math.cos(turn),
-  };
+export const cameraOf = ({ x, y, centreX, centreY, scale, turn, flat, depth }: Shot): Camera => ({
+  scale,
+  lens: FAR * scale,
+  far: FAR,
+  x,
+  y,
+  centreX,
+  centreY,
+  tiltSin: flat,
+  tiltCos: depth,
+  turnSin: Math.sin(turn),
+  turnCos: Math.cos(turn),
+});
+
+/** The view on its way from one shot to another. */
+export function cameraBetween(from: Shot, to: Shot, share: number): Camera {
+  const at = (of: keyof Shot) => mix(from[of], to[of], share);
+  return cameraOf({ x: at('x'), y: at('y'), centreX: at('centreX'), centreY: at('centreY'), scale: at('scale'), turn: at('turn'), flat: at('flat'), depth: at('depth') });
 }
 
 /** Where a place of the map stands on the stage, or null for one behind the reader. */
@@ -84,12 +72,4 @@ export function project(camera: Camera, x: number, y: number, height = 0): Point
   if (far < 160) return null;
   const k = camera.lens / far;
   return { x: camera.centreX + across * k, y: camera.centreY - (away * camera.tiltSin + height * camera.tiltCos) * k, k, far };
-}
-
-/** How much of the map shows at a point: it fades out under the headline and at the stage's edges. */
-export function shownAt(point: Point | null, stage: Stage): number {
-  if (!point) return 0;
-  const { x, y } = point;
-  const { width, height } = stage;
-  return clamp((y - headlineBottom(stage) + 135) / 150) * clamp((height - y - 30) / 80) * clamp((x + 10) / 90) * clamp((width - x + 10) / 90);
 }

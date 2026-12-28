@@ -29,7 +29,8 @@ export const OLD_OVERVIEW_SECTIONS: Readonly<Record<string, string>> = {
   loop: 'map',
   steps: 'map',
   refund: 'wait',
-  search: 'overlap',
+  search: 'map',
+  overlap: 'map',
   stock: 'every-day',
 };
 

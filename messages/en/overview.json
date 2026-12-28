@@ -16,43 +16,38 @@
         "map": "Map",
         "mapWith": "any agent that speaks MCP"
       },
-      "caption": "A drawing with an example shop. The agent writes the report."
+      "caption": "A drawing with an example shop."
     },
     "wait": {
-      "head": "A task that needs you moves to the top.",
-      "lead": "Read the command, then allow it once or deny it.",
+      "head": "It asks before it runs a command.",
+      "lead": "Allow it once, or deny it.",
       "tip": "Both buttons work here.",
-      "caption": "Moving to the top is Mac only; on Linux and Windows the task asks from its own place. Your Claude Code settings decide when it asks."
+      "caption": "On a Mac, the waiting task moves to the top. Your Claude Code settings decide when it asks."
     },
     "again": {
       "head": "Send back what it left out.",
       "lead": "One line, and the same conversation goes on.",
       "caption": "The agent writes the report. Atlas does not check it."
     },
-    "overlap": {
-      "head": "It tells you when two tasks change the same part.",
-      "lead": "Grouped by the parts on your map, or by file if you have no map."
-    },
     "map": {
-      "head": "Before you change Payments, see what uses it.",
-      "lead": "The map is Markdown in your repository.",
-      "caption": "The map of an example shop that comes with Atlas, laid out as the app lays it out.",
-      "tip": "Point at Orders or Customers too."
+      "head": "Two tasks changed Payments.\nThree parts use it.",
+      "lead": "Atlas tells you, even when the files differ.\nThe changed lines show whether they clash.",
+      "caption": "An example shop. The map is Markdown in your repository; without a map, Atlas compares files.",
+      "tip": "Point at another part too."
+    },
+    "git": {
+      "head": "Commit only the files you have read.",
+      "lead": "Untick what stays out. If a file changes after you saw it,\nAtlas tells you instead of committing.",
+      "caption": "An example repository. You merge a task’s branch yourself.",
+      "tip": "The ticks and the Commit button work here."
     },
     "review": {
-      "when": "After the merge",
       "head": "When code changes, Atlas asks if its description is still right.",
-      "lead": "The cited lines, then and now, side by side.",
-      "caption": "It finds only descriptions whose cited files changed. Your answer becomes a commit, but never on the remote’s default branch."
-    },
-    "teach": {
-      "head": "Teach the AI work that has no code.",
-      "lead": "Your answer becomes a rule, and the AI rewrites the replies that needed it.",
-      "caption": "The AI made up these cases. The waiting is cut short.",
-      "link": "See how to teach it in the Guide"
+      "lead": "The cited lines, then and now.",
+      "caption": "It finds only descriptions whose cited files changed."
     },
     "tiles": {
-      "head": "What you use every day is here too."
+      "head": "And what you use every day."
     }
   },
   "scenes": {
@@ -97,11 +92,9 @@
     },
     "wait": {
       "alt": "The refund email task asks to run a command. You can allow it once or deny it.",
-      "freeSays": "1 left out, 2 not checked",
       "asks": "It wants to run a command",
       "before": "I’ll send one to the test inbox to see how it looks.",
       "purpose": "“Send one refund email to the test inbox”",
-      "startsHere": "Starts in this worktree",
       "instead": "What should it do instead?",
       "allowPress": "Allow once",
       "allowSaid": "Allowed once",
@@ -109,12 +102,10 @@
       "denyPress": "Deny",
       "denySaid": "Denied",
       "denyWords": "Then I won’t send it. I’ll check the change with the tests.",
-      "stock": "Warn on low stock",
-      "phone": "Find orders by phone",
       "refund": "Add order no. to refund email",
-      "free": "Fix free shipping",
-      "newTask": "New worktree",
-      "working": "Working"
+      "working": "Working",
+      "request": "Put the order number in the refund email.",
+      "waits": "Waiting for you"
     },
     "again": {
       "alt": "What the report says was left out, the order history page, is handed back in the same conversation.",
@@ -124,43 +115,31 @@
       "request": "The order history page too, please",
       "more": "Orders that shipped free still show a $3 fee:",
       "leftOut": "Left out",
-      "ended": "Finished 4 min ago",
+      "ended": "Finished",
       "report": "Claude Code’s report",
       "reply": "Message Claude Code",
-      "said": "Fixed. All 214 tests pass too.",
-      "working": "Working"
-    },
-    "overlap": {
-      "alt": "The changed files of two tasks. One changed total.mjs and the other payer.mjs, and both belong to Payments.",
-      "orders": "Orders",
-      "folder": "src folder",
-      "phone": "Find orders by phone",
-      "free": "Fix free shipping",
-      "part": "Payments",
-      "alsoChanged": "Another task also changed {part}",
-      "filesChanged": "Changed files"
+      "working": "Working",
+      "free": "Fix free shipping"
     },
     "map": {
-      "label": "A map of an example shop. Pressing Payments draws lines to the parts that use it: Orders, Customer Support and Loyalty.",
+      "label": "A map of an example shop. Two tasks changed Payments, which Orders, Customer Support and Loyalty use. The second task’s list says that another task also changed Payments.",
+      "comma": ",",
+      "unusedSays": "No other part of this map uses it.",
+      "phone": "Find orders by phone",
+      "free": "Fix free shipping",
+      "working": "Working",
+      "filesChanged": "Changed files",
+      "alsoChanged": "Another task also changed {part}",
       "usedBy": "Used by {count}",
       "uses": "Used by",
       "unused": "Nothing uses it",
       "place-account-closure": "Account Closure",
-      "place-address-book": "Address Book",
       "place-campaign-planning": "Campaign Planning",
-      "place-carrier-integration": "Carrier Integration",
       "place-cart": "Shopping Cart",
       "place-checkout": "Checkout",
-      "place-coupon-issue": "Coupon Issuing",
-      "place-coupon-redeem": "Coupon Redemption",
-      "place-customer-messaging": "Customer Messaging",
       "place-exchange-request": "Exchange Request",
-      "place-expiry-policy": "Expiry Policy",
-      "place-faq": "FAQ",
       "place-flash-sale": "Flash Sale",
       "place-inquiry": "Customer Inquiry",
-      "place-installment": "Instalment Payment",
-      "place-login": "Login",
       "place-loyalty-point": "Loyalty Points",
       "place-membership-tier": "Membership Tier",
       "place-order-address-change": "Delivery Address Change",
@@ -169,36 +148,15 @@
       "place-order-notification": "Order Status Notification",
       "place-order-partial-cancel": "Partial Cancellation",
       "place-order-placement": "Order Placement",
-      "place-payment-authorize": "Payment Authorization",
-      "place-payment-cancel": "Payment Void",
       "place-points-accrual": "Points Accrual",
       "place-points-redemption": "Points Redemption",
-      "place-product-category": "Category Management",
       "place-product-detail": "Product Detail Page",
-      "place-product-option": "Product Options & SKUs",
-      "place-product-pricing": "Price Management",
-      "place-product-recommendation": "Related Product Recommendation",
-      "place-product-registration": "Product Registration",
       "place-product-review": "Product Reviews",
-      "place-product-search": "Product Search",
-      "place-referral": "Referral Programme",
-      "place-refund": "Refund Processing",
       "place-refund-review": "Refund Review",
       "place-restock-alert": "Restock Alert",
-      "place-return-pickup": "Return Pickup",
       "place-return-request": "Return Request",
-      "place-reward-catalog": "Reward Catalog",
-      "place-shipment-tracking": "Shipment Tracking",
-      "place-shipping-fee": "Shipping Fee Policy",
-      "place-signup": "Sign-up",
       "place-stock-receiving": "Goods Receiving",
-      "place-stock-reservation": "Stock Reservation",
-      "place-stock-tracking": "Stock Level Tracking",
-      "place-tax-receipt": "Tax Receipt Issuing",
-      "place-tier-evaluation": "Tier Evaluation",
-      "place-wallet-payment": "One-Tap Wallet Payment",
       "place-warehouse-picking": "Warehouse Picking",
-      "place-wishlist": "Wishlist",
       "place-catalog": "Product Catalog",
       "place-customer": "Customers",
       "place-fulfillment": "Fulfillment & Delivery",
@@ -207,8 +165,36 @@
       "place-marketing": "Marketing & Promotions",
       "place-order": "Orders",
       "place-payment": "Payments",
-      "place-support": "Customer Support",
-      "place-storefront": "Online Store"
+      "place-support": "Customer Support"
+    },
+    "git": {
+      "alt": "The Git screen. Three of four changed files are ticked, and their changed lines stand beside them. The ticks and the Commit button can be pressed.",
+      "subject": "Add the remote-area surcharge",
+      "subjectNeeded": "Enter a commit subject",
+      "commit": "Commit {count, plural, one {# file} other {# files}}",
+      "commitAndPush": "Commit and push",
+      "uncommitted": "Uncommitted changes",
+      "leftOut": "{count} left out",
+      "newFile": "New file",
+      "history": "Commit history",
+      "justNow": "now",
+      "unpushed": "{count, plural, one {# unpushed commit} other {# unpushed commits}}",
+      "fetch": "Fetch",
+      "pull": "Pull",
+      "push": "Push",
+      "feeWas": "Applying the free-shipping threshold and the surcharge for remote areas.",
+      "feeIs": "Applying the free-shipping threshold|,| and the surcharge for remote areas| even when shipping is free|.",
+      "feeAgain": "Working the fee out again when an order’s amount changes.",
+      "tests": "Say how to run the tests",
+      "testsWhen": "Dec 13",
+      "cartTest": "Test that a cart keeps its items",
+      "cartTestWhen": "Dec 12",
+      "cartKept": "Keep the cart when the tab closes",
+      "cartKeptWhen": "Dec 11",
+      "refund": "Refund part of an order",
+      "refundWhen": "Dec 10",
+      "store": "Describe what the store does",
+      "storeWhen": "Dec 1"
     },
     "review": {
       "tabReview": "To review",
@@ -228,21 +214,6 @@
       "stays": "The question stays until the document is corrected.",
       "now": "Code now",
       "then": "Code on Dec 1"
-    },
-    "teach": {
-      "madeUp": "Made-up case",
-      "rewriting": "Rewriting",
-      "by": "The AI’s answer",
-      "got": "200 more cards, please.\nSame discount as last time?",
-      "gap": "discount",
-      "answer": "10%",
-      "question": "How much do regulars get off?",
-      "hint": "Write it as you would tell a new colleague",
-      "keep": "Keep as a rule",
-      "rules": "Rules 1",
-      "letterFront": "200 cards are $15.\nAs a regular, you get {gap} off.",
-      "letterSecond": "400 cards are $30, and you get {gap} off that.",
-      "letterThird": "The same 200 cards are $15, with {gap} off."
     }
   },
   "tiles": {
@@ -279,11 +250,17 @@
       "own": "Personal",
       "opens": "The next worktree opens with {account}"
     },
-    "git": {
-      "name": "Git",
-      "line": "Commit only the files you pick.",
-      "message": "Charge extra for remote areas",
-      "commit": "Commit {count, plural, one {# file} other {# files}}"
+    "teach": {
+      "name": "Teaching",
+      "line": "Answer once, and it becomes a rule, even without code.",
+      "link": "See how",
+      "by": "The AI’s answer",
+      "letter": "200 cards are $15.\nAs a regular, you get {gap} off.",
+      "gap": "discount",
+      "answer": "10%",
+      "question": "How much do regulars get off?",
+      "keep": "Keep as a rule",
+      "rule": "Rule"
     },
     "chat": {
       "name": "Chat",
@@ -299,7 +276,7 @@
     },
     "wiki": {
       "name": "Wiki",
-      "line": "Press a citation to see the cited line.",
+      "line": "Press a citation, see the line.",
       "title": "Refund policy",
       "rule": "Customers can ask for a refund within 7 days of delivery.",
       "next": "Opened items are decided case by case.",
@@ -339,9 +316,10 @@
     }
   },
   "end": {
-    "honest": "Atlas has no server that receives your code or your map. What the agent reads goes to its provider. The only thing Atlas sends by itself is an update check. On a Mac it also adds itself to your login items. You can turn both off.",
+    "plain": "Your code never comes to Atlas.\nWhat an agent reads goes to that agent’s provider.",
+    "honest": "Atlas sends only an update check by itself. On a Mac it also joins your login items. You can turn both off.",
     "more": "Read more in the Guide",
     "head": "Start in a repository you already have.",
-    "free": "Free and open source."
+    "free": "Atlas is free and open source."
   }
 }

@@ -1,14 +1,12 @@
-.glow {
-  top: -260px;
-  left: -200px;
-  width: 1160px;
-  height: 620px;
-}
-
 .sheet {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  border-radius: var(--radius-panel);
+  background: var(--scene-terminal);
+  box-shadow:
+    0 0 0 1px var(--scene-ring),
+    0 40px 70px -20px #000;
 }
 
 .sheet > * {
@@ -165,8 +163,7 @@
   height: 248px;
   overflow: hidden;
   border-radius: 12px;
-  background: var(--scene-panel);
-  box-shadow: 0 0 0 1px var(--color-divider);
+  box-shadow: 0 0 0 1px var(--scene-ring);
 }
 
 .pane {
@@ -174,7 +171,7 @@
   top: 0;
   bottom: 0;
   width: 50%;
-  background: var(--scene-panel);
+  background: var(--scene-terminal);
 }
 
 .then {
