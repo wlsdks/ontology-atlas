@@ -36,7 +36,7 @@ export function MyConstellationPage() {
   const vaultPath = handle ? getTauriVaultRootPath(handle) : undefined;
   return (
     <main id="main" tabIndex={-1} data-testid="my-constellation-page" className="flex flex-1 flex-col">
-      <PageHeaderBar frame="page" title={t('title')} />
+      <PageHeaderBar title={t('title')} />
       <div className={COLUMN}>
         {vaultPath ? <Year key={vaultPath} vaultPath={vaultPath} /> : mode === 'no-folder' ? <Said title={t('states.noFolder')} door={<OpenVaultCta testId="my-constellation-open-vault" />} /> : <StillYear />}
       </div>
