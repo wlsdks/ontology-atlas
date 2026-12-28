@@ -441,6 +441,14 @@ export function AgentTalkPanelBody({
     dropPending,
   } = usePermissionReview({ pending, inputRef, setDraft, t });
 
+  /* A terminal that goes by itself, once the program goes on, takes the keyboard with it. */
+  const stoodTerminal = useRef(shownTerminal);
+  useEffect(() => {
+    const hasGone = stoodTerminal.current !== null && shownTerminal === null;
+    stoodTerminal.current = shownTerminal;
+    if (hasGone && !putAway && document.activeElement === document.body) moveToComposer();
+  }, [moveToComposer, putAway, shownTerminal]);
+
   /* The map conversation's offer to map the rest of the code is the one next step while it shows. */
   const [codeLeftToMap, setCodeLeftToMap] = useState(false);
   const offeredSuggestions = useMemo(() => nextStepsBesideCodeToMap(suggestions, codeLeftToMap), [codeLeftToMap, suggestions]);
@@ -1307,7 +1315,7 @@ export function AgentTalkPanelBody({
         />
         <CommandSheet {...commandList.sheet} />
 
-        {shownTerminal === null && !commandList.sheet.open && slashQuery(draft) !== null && !saysNothing(draft) ? <CommandsNotice t={t} onOpenTerminal={talk.terminal === null ? null : showTerminal} /> : null}
+        {shownTerminal === null && !commandList.sheet.open && slashQuery(draft) !== null && !saysNothing(draft) ? <CommandsNotice t={t} isKnown={commandList.isKnown} onOpenTerminal={talk.terminal === null ? null : showTerminal} /> : null}
         {awayNeeds ? <NeedsTerminalNotice t={t} needs={awayNeeds} onOpenTerminal={underWay.openTerminal} /> : null}
         {talkNotice ? <TalkNotice notice={talkNotice} onOpenTerminal={underWay.openTerminal} /> : null}
         {writesUnseen && !awayNeeds && !talkNotice ? <WholeWordsNotice t={t} onOpenTerminal={showTerminal} /> : null}

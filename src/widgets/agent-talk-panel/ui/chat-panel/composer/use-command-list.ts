@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type KeyboardEvent } from 'react';
 
-import { commandsFor, EVERYDAY_COMMANDS, firstBegunBy, firstToRun, slashQuery, toWriteWhole, useOwnCommands, type ListedCommand } from '@/features/agent-talk';
+import { beginsAKnownCommand, commandsFor, EVERYDAY_COMMANDS, firstBegunBy, firstToRun, slashQuery, toWriteWhole, useOwnCommands, type ListedCommand } from '@/features/agent-talk';
 import type { TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { commandRowId, type CommandSheetProps } from '@/shared/ui/agent-dock/command-sheet';
@@ -23,6 +23,8 @@ interface CommandListOf {
 
 export interface CommandList {
   sheet: CommandSheetProps;
+  /** Whether what is typed is, or begins, a command that Atlas knows. */
+  isKnown: boolean;
   /** Does what Enter does while the list is open; `false` where what is typed goes out as it stands. */
   enter: () => boolean;
   takesKey: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean;
@@ -85,8 +87,7 @@ export function useCommandList({ t, program, agent, runtimeId, folder, fixId, dr
       return takes();
     }
     if (key === 'Tab') {
-      const begun = active ?? firstBegunBy(shown, typed);
-      if (begun === null) return false;
+      const begun = active ?? firstBegunBy(shown, typed) ?? shown[0]!.name;
       setDraft(`/${begun} `);
       return takes();
     }
@@ -103,6 +104,7 @@ export function useCommandList({ t, program, agent, runtimeId, folder, fixId, dr
       ruledBefore: typed === '' ? all.slice(EVERYDAY_COMMANDS[program].length).find(({ name }) => !(EVERYDAY_COMMANDS[program] as readonly string[]).includes(name))?.name ?? null : null,
       onRun: (name) => run(`/${name}`),
     },
+    isKnown: typed !== null && beginsAKnownCommand(program, all, typed),
     enter,
     takesKey,
     box: { 'aria-autocomplete': 'list', ...(open ? { 'aria-controls': id } : {}), ...(open && active !== null ? { 'aria-activedescendant': commandRowId(id, active) } : {}) },

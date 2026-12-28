@@ -679,6 +679,7 @@
       }
     },
     "commands": "按 Enter 即可运行这个 {program} 命令。菜单或结果会显示在终端中。",
+    "commandUnknown": "列表里没有这个命令。按 Enter 会原样发给 {program}。",
     "toolsLeftOut": "新对话不使用：{tools}。允许之后有改动，在“智能体”中重新允许后才会使用。",
     "wholeWords": "Codex 每写完一条消息才会传来。正在写的内容可以在终端中查看。"
   },

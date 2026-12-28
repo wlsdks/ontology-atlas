@@ -64,7 +64,7 @@ it('closes for Escape, keeps what was typed, and opens for the next command', as
 it('sends a command that it does not list as it was typed', async () => {
   const claude = await typing('/cost');
   expect(isOpen()).toBe(false);
-  expect(screen.getByTestId('talk-commands-in-terminal')).toBeVisible();
+  expect(screen.getByTestId('talk-commands-in-terminal')).toHaveTextContent('talk.commands:');
   key('Enter');
   await waitFor(() => expect(claude.asked).toEqual(['/cost']));
 });
@@ -118,4 +118,33 @@ it('does for Send what it does for Enter', async () => {
   expect(box().value).toBe('/merge');
   fireEvent.click(send);
   await waitFor(() => expect(claude.asked).toEqual(['/merge']));
+});
+
+it('writes the command that a word of their language finds, and runs it for the next Enter', async () => {
+  const claude = newClaude();
+  claude.talk.next.commands = [{ name: 'recap', what: 'Ein Überblick.' }];
+  await typing('/über', claude);
+  await waitFor(() => expect(rows()).toEqual(['/recap']));
+  expect(screen.getByTestId('talk-commands')).toHaveTextContent('commandList.footWrites:{"command":"/recap"}');
+  key('Enter');
+  expect(box().value).toBe('/recap');
+  expect(claude.asked).toEqual([]);
+  key('Enter');
+  await waitFor(() => expect(claude.asked).toEqual(['/recap']));
+});
+
+it('writes for Tab the first that fits, also one that only its line finds', async () => {
+  const claude = newClaude();
+  claude.talk.next.commands = [{ name: 'merge', what: 'Land a branch.' }];
+  await typing('/land', claude);
+  await waitFor(() => expect(rows()).toEqual(['/merge']));
+  key('Tab');
+  expect(box().value).toBe('/merge ');
+});
+
+it('says of a command that it does not know that it goes out as it stands', async () => {
+  const claude = await typing('/zzz');
+  expect(screen.getByTestId('talk-commands-in-terminal')).toHaveTextContent('talk.commandUnknown');
+  key('Enter');
+  await waitFor(() => expect(claude.asked).toEqual(['/zzz']));
 });

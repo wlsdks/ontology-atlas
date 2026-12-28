@@ -679,6 +679,7 @@
       }
     },
     "commands": "Enter를 누르면 {program} 명령을 바로 실행해요. 메뉴나 결과는 터미널에 보여요.",
+    "commandUnknown": "목록에 없는 명령이에요. Enter를 누르면 {program}에 그대로 보내요.",
     "toolsLeftOut": "새 대화에서 쓰지 않는 도구: {tools}. 허용한 뒤에 바뀌었어요. 에이전트 화면에서 다시 허용하면 써요.",
     "wholeWords": "Codex는 메시지를 다 쓴 뒤에 보내 줘요. 쓰는 중인 글은 터미널에서 볼 수 있어요."
   },

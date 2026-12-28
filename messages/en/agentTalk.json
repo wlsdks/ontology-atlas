@@ -679,6 +679,7 @@
       }
     },
     "commands": "Enter runs this {program} command. Its menu or result shows in the terminal.",
+    "commandUnknown": "Not on the list. Enter sends it to {program} as it stands.",
     "toolsLeftOut": "Not used in new conversations: {tools}. Changed since you allowed it; allow it again in Agents.",
     "wholeWords": "Codex sends its words once each message is finished. The terminal shows them as they are written."
   },
