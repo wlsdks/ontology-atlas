@@ -14,6 +14,7 @@ use super::runner::run_git_while;
 
 mod named;
 pub(crate) mod not_in_head;
+pub(crate) mod past_default;
 mod stashes;
 mod submodules;
 #[cfg(test)]
@@ -274,6 +275,14 @@ impl Asked<'_> {
         let mut printed = Vec::new();
         let is_answered = self.stream(args, limit, |part| printed.extend_from_slice(part))?;
         Ok(is_answered.then(|| String::from_utf8_lossy(&printed).into_owned()))
+    }
+
+    /// `None` where Git took longer than `limit`; a refusal is an error.
+    fn in_time(&self, args: &[&str], limit: Duration) -> Result<Option<String>, String> {
+        match self.answer(args, Some(limit)) {
+            Err(error) if error.starts_with("git-read-timeout") => Ok(None),
+            answer => answer?.ok_or_else(|| refused(args)).map(Some),
+        }
     }
 
     fn printed(&self, args: &[&str]) -> Result<String, String> {

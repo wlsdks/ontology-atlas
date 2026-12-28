@@ -45,9 +45,8 @@ pub(crate) fn commits_not_in_head(
         &not_head,
         "--",
     ];
-    let printed = match git.answer(&args, Some(limit)) {
-        Err(error) if error.starts_with("git-read-timeout") => return Ok(NotInHead::Uncounted),
-        answer => answer?.ok_or_else(|| refused(&args))?,
+    let Some(printed) = git.in_time(&args, limit)? else {
+        return Ok(NotInHead::Uncounted);
     };
     let count = printed.trim().parse().map_err(|_| refused(&args))?;
     Ok(NotInHead::Counted(Count::of(count)))

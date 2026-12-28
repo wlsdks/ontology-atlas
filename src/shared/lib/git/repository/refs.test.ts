@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { expect, it, vi } from "vitest";
 
-import { commitsNotInHead, repositoryRefs } from "./refs";
+import { commitsNotInHead, commitsPastDefault, forkOfRef, repositoryRefs } from "./refs";
 
 const app = vi.hoisted(() => ({ answer: null as unknown }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: async () => app.answer }));
@@ -28,4 +28,13 @@ it("tells a count of none from one Git did not finish", async () => {
   }
   app.answer = { kind: "unread", why: "unreadable" };
   await expect(commitsNotInHead("/repo", "a".repeat(40))).rejects.toThrow("unreadable");
+});
+
+it("says null in a repository without a default branch, and throws what was not read", async () => {
+  app.answer = { kind: "read", past: null, fork: null };
+  await expect(commitsPastDefault("/repo")).resolves.toBeNull();
+  await expect(forkOfRef("/repo", "a".repeat(40))).resolves.toBeNull();
+  app.answer = { kind: "unread", why: "unreadable" };
+  await expect(commitsPastDefault("/repo")).rejects.toThrow("unreadable");
+  await expect(forkOfRef("/repo", "a".repeat(40))).rejects.toThrow("unreadable");
 });
