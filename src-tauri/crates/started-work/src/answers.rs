@@ -4,6 +4,7 @@ use agent_accounts::Refusal as AccountRefusal;
 use serde::Serialize;
 use uuid::Uuid;
 
+use crate::destination::Makes;
 use crate::tasks::{SettingName, SettingsFile};
 
 /// Where the new branch begins: the branch Monitor compares with, as this computer last fetched it.
@@ -41,7 +42,12 @@ pub enum Preview {
     Would {
         branch: String,
         folder: PathBuf,
+        /// Where a new branch begins, or the newest commit of one that is there.
         from: Box<StartingPoint>,
+        makes: Makes,
+        /// Changed or new files in the worktree the task would go on in. `None` where one is made, or Git
+        /// took too long.
+        uncommitted: Option<usize>,
         base_gone: Option<BaseGone>,
         /// Whether what the person kept for new tasks could be read. Without it this is Atlas's own way.
         settings_file: SettingsFile,
@@ -101,6 +107,16 @@ pub enum Refusal {
         free: String,
     },
     NameInvalid,
+    /// The branch to go on with is not in the repository.
+    BranchGone,
+    /// It is checked out in `folder`, the project's main checkout or the one the person asked in.
+    BranchOpenHere {
+        folder: PathBuf,
+    },
+    /// `task` on the list works in the worktree of this branch.
+    BranchHasTask {
+        task: Uuid,
+    },
     /// Characters, as a person counts them.
     TooLong {
         most: usize,
@@ -285,6 +301,8 @@ pub struct StartedTask {
     pub terminals: Vec<TaskTerminal>,
     /// The work's conversation that `session` is not, where it has two.
     pub other_conversation: Option<OtherConversation>,
+    /// The person asked for a terminal alone, and no agent was opened since.
+    pub is_without_agent: bool,
     /// Whether [`continue_with`](crate::StartedWork::continue_with) would start an agent now.
     pub can_continue: bool,
     /// Whether Continue would send the first message: only while it is known that it never was.
@@ -518,6 +536,7 @@ mod tests {
                 began_anew: true,
                 is_spare: false,
             }],
+            is_without_agent: true,
             can_continue: false,
             holds_message: true,
             conversation_not_found: false,
@@ -566,6 +585,7 @@ mod tests {
                 "isRunning": true,
                 "agent": { "is": "ended", "status": 1 },
             }],
+            "isWithoutAgent": true,
             "canContinue": false,
             "holdsMessage": true,
             "conversationNotFound": false,
@@ -597,6 +617,8 @@ mod tests {
                 committed_at: 1,
                 fetched_at: None,
             }),
+            makes: Makes::FollowingBranchAndWorktree,
+            uncommitted: Some(2),
             base_gone: None,
             settings_file: SettingsFile::Read,
             unreadable: vec![SettingName::StartingPoint],
@@ -610,6 +632,8 @@ mod tests {
             "branch": "fix",
             "folder": "/f",
             "from": { "name": "main", "isRemote": false, "commit": "c", "committedAt": 1, "fetchedAt": null },
+            "makes": "followingBranchAndWorktree",
+            "uncommitted": 2,
             "baseGone": null,
             "settingsFile": "read",
             "unreadable": ["starting-point"],

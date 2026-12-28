@@ -47,6 +47,12 @@ fn is_allowed(app: &AppHandle) -> bool {
     choice.is_some_and(|choice| choice.0.kept() == Some(true))
 }
 
+/// What the agents told by now, asked of none of them. Nothing once the person switched it off.
+pub(crate) fn known(app: &AppHandle) -> Vec<Plan> {
+    let plans = app.try_state::<Plans>().filter(|_| is_allowed(app));
+    plans.map_or_default(|plans| still_running((plans.known)(), now()))
+}
+
 /// Gives what is known at once. `tells` hears it again as the agents answer, and `None` once the person
 /// switched it off meanwhile. `None` where it is off already.
 pub(crate) fn watches(

@@ -1,0 +1,5 @@
+{
+  "name": "图片 {number}",
+  "remove": "移除图片 {number}",
+  "notKept": "图片未能粘贴。支持不超过 10 MB 的 PNG、JPEG、GIF 和 WebP。"
+}

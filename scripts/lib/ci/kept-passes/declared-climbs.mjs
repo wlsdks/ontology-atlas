@@ -240,6 +240,12 @@ export const DECLARED_CLIMBS = {
     reads: ['src-tauri/src', 'src-tauri/crates'],
     notRead: ['src', 'tests'],
   },
+  'src-tauri/crates/vault-document/tests/recorded_unknowns.rs': {
+    why: 'reads the documents of the two sample vaults',
+    climbs: ['let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")'],
+    reads: ['samples/storefront', 'samples/storefront.ko'],
+    notRead: ['README.md'],
+  },
   'src-tauri/crates/workarounds/src/count/tests.rs': {
     why: 'only its ignored timing counts the repository; the others count one they make',
     root: 'this_repository',

@@ -31,6 +31,8 @@ declare module '@/shared/lib/atlas-client/call' {
     talk_hold: { kind: 'act'; input: TalkHoldInput; shown: null; did: TalkHeld; code: 'talk-hold-no-talk' | 'talk-hold-not-held' };
     /** Opens a conversation of a panel with an agent, in a terminal of its own. */
     talk_open: { kind: 'act'; input: TalkOpenInput; shown: null; did: TalkOpened; code: 'talk-open-account-folder-gone' | 'talk-open-account-is-another' | 'talk-open-account-key-used' | 'talk-open-account-left-folder-gone' | 'talk-open-account-left-is-another' | 'talk-open-account-list-unreadable' | 'talk-open-account-no-program' | 'talk-open-account-not-listed' | 'talk-open-account-not-told' | 'talk-open-account-shell-decides' | 'talk-open-account-too-old' | 'talk-open-cannot-go-on' | 'talk-open-connector-changed' | 'talk-open-connector-name-taken' | 'talk-open-connector-needs-claude-code' | 'talk-open-connector-secret-missing' | 'talk-open-did-not-start' | 'talk-open-fix-gone' | 'talk-open-goes-on-elsewhere' | 'talk-open-needs-claude-code' | 'talk-open-no-atlas-server' | 'talk-open-no-folder' | 'talk-open-no-id' | 'talk-open-no-message' | 'talk-open-no-room' | 'talk-open-no-such-model' | 'talk-open-not-supported-here' | 'talk-open-project-not-told' | 'talk-open-runs-elsewhere' | 'talk-open-too-long' | 'talk-open-unknown-program-file' };
+    /** Keeps a pasted picture in a private temporary folder until Atlas ends, for an agent to read. */
+    talk_picture_keep: { kind: 'act'; input: TalkPictureKeepInput; shown: null; did: TalkPictureKept; code: 'talk-picture-keep-no-picture' | 'talk-picture-keep-not-kept' };
     /** Sends the person's message to the agent of a terminal, as if it was typed there. */
     talk_send: { kind: 'act'; input: TalkSendInput; shown: null; did: TalkSent; code: 'talk-send-agent-asks' | 'talk-send-agent-gone' | 'talk-send-busy' | 'talk-send-empty' | 'talk-send-half-typed' | 'talk-send-just-typed' | 'talk-send-line-not-found' | 'talk-send-menu-stands' | 'talk-send-no-id' | 'talk-send-no-talk' | 'talk-send-not-heard' | 'talk-send-other-limit-in-turn' | 'talk-send-too-long' };
     /** Has the agent of a terminal stop its turn, by one Escape. */
@@ -656,6 +658,18 @@ fixCommands: FixCommands | null, hand: HandOfTalk,
 standsIn: StandInModel | null, };
 
 export type TalkPanel = { "kind": "of-the-folder", } | { "kind": "of-a-job", job: string, };
+
+export type TalkPictureKeepInput = {
+/**
+ * Its bytes in Base64.
+ */
+picture: string, };
+
+export type TalkPictureKept = { file: string,
+/**
+ * No other one has it while Atlas runs.
+ */
+number: number, };
 
 export type TalkProgram = "claude-code" | "codex";
 

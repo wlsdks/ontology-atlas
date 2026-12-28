@@ -330,7 +330,7 @@ export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext
           {agentActs('mt-2.5')}
         </div>
       ) : null}
-      {answering && says ? <div className={cn(STAGE_RULE, 'pt-6')} /> : null}
+      {answering && says ? <div className={cn(STAGE_RULE, 'mt-3 pt-4 @min-[1101px]/for-you:pt-6')} /> : null}
       {says ? <DocumentSections document={says} added={added} /> : null}
     </>
   ) : null;

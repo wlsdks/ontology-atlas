@@ -4,7 +4,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::past_default::{Measured, commits_past_default, ref_fork};
-use crate::operations::{CommitsPastDefault, ForkOfRef, RepositoryRefs};
+use crate::operations::{CodeFolderRefs, CommitsPastDefault, ForkOfRef, RepositoryRefs};
 use crate::reads::Reads;
 use crate::repository_history::git_repository_history;
 use crate::repository_history::opened::git_repository_commit;
@@ -150,6 +150,10 @@ fn each_kind_is_listed_with_where_it_stands() {
     let follows = |name, ahead, behind| json!({ "kind": "held", "name": name, "apart": { "ahead": ahead, "behind": behind } });
     let fields = ["name", "hash", "isCurrent", "openIn", "upstream"];
     assert_eq!(
+        each(&refs["branches"], &["subject"]),
+        ["take the part in", "on the side", "first", "first"].map(|subject| json!([subject]))
+    );
+    assert_eq!(
         each(&refs["branches"], &fields),
         [
             json!(["main", head, true, null, follows("team/web/main", 1, 0)]),
@@ -165,8 +169,11 @@ fn each_kind_is_listed_with_where_it_stands() {
     );
     assert_eq!(remotes[0]["branches"], json!([]));
     assert_eq!(
-        each(&remotes[1]["branches"], &["name", "hash"]),
-        [json!(["main", first]), json!(["old", first])]
+        each(&remotes[1]["branches"], &["name", "hash", "subject"]),
+        [
+            json!(["main", first, "first"]),
+            json!(["old", first, "first"])
+        ]
     );
     assert_eq!(
         each(&refs["tags"], &["name", "hash"]),
@@ -274,6 +281,42 @@ fn an_opened_stash_counts_no_text_that_was_only_staged_under_a_secret_name() {
             json!(["credentials.json", "added", null, true]),
             json!(["notes.txt", "added", null, true]),
         ]
+    );
+}
+
+#[test]
+fn a_ref_whose_commit_is_not_here_hides_no_other() {
+    let planted = with_every_kind("refs-broken");
+    let (whole, counts) = (refs(&planted.work), past_default(&planted.work));
+    let broken = [
+        "refs/heads/broken",
+        "refs/remotes/team/web/broken",
+        "refs/tags/broken",
+    ];
+    for name in broken {
+        let file = planted.work.join(".git").join(name);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, format!("{}\n", "1".repeat(40))).unwrap();
+    }
+    let refs = refs(&planted.work);
+    for kind in ["head", "branches", "tags", "stashes", "worktrees"] {
+        assert_eq!(refs[kind], whole[kind], "{kind}");
+    }
+    let remotes = |refs: &Value| each(&refs["remotes"], &["name", "branches"]);
+    assert_eq!(remotes(&refs), remotes(&whole));
+    let left_out = |refs: &Value| each(&refs["remotes"], &["leftOut"]);
+    assert_eq!(left_out(&whole), [json!([0]), json!([0])]);
+    assert_eq!(left_out(&refs), [json!([0]), json!([1])]);
+    assert_eq!(past_default(&planted.work), counts);
+    assert_eq!(refs["leftOut"]["branches"], 1);
+    assert_eq!(refs["leftOut"]["tags"], 1);
+
+    planted.git(&["symbolic-ref", "HEAD", "refs/heads/broken"]);
+    let refs = self::refs(&planted.work);
+    assert_eq!(refs["head"]["name"], "broken");
+    assert_eq!(
+        refs["branches"].as_array().unwrap().len(),
+        whole["branches"].as_array().unwrap().len()
     );
 }
 
@@ -476,6 +519,43 @@ fn a_folder_in_no_repository_is_told_from_one_that_is_not_open() {
     let unread = |why: &str| json!({ "kind": "unread", "why": why });
     assert_eq!(asked(&open), unread("no-history"));
     assert_eq!(asked(&other), unread("unreadable"));
+}
+
+#[test]
+fn a_connected_code_folder_tells_its_branches_and_is_no_opened_folder() {
+    let planted = Planted::new("refs-of-code");
+    commit(&planted, "first");
+    planted.git(&["branch", "login"]);
+    // Git would read these as options, so no start takes them.
+    planted.git(&["update-ref", "refs/heads/-M", "HEAD"]);
+    planted.git(&["remote", "add", "origin", "nowhere"]);
+    planted.git(&["update-ref", "refs/remotes/origin/-M", "HEAD"]);
+    planted.git(&["update-ref", "refs/remotes/origin/search", "HEAD"]);
+    let opened = planted.top.join("opened");
+    let names_it = planted.top.join("names-it");
+    fs::create_dir_all(&opened).unwrap();
+    fs::create_dir_all(&names_it).unwrap();
+    let line = format!("gitdir: {}\n", planted.work.join(".git").display());
+    fs::write(names_it.join(".git"), line).unwrap();
+    let of = |folder: &Path| {
+        let input = serde_json::from_value(json!({ "repositoryPath": folder })).unwrap();
+        let budget = Budget::of(CodeFolderRefs::DEADLINE);
+        let answer = Fetches::<CodeFolderRefs>::fetch(&Reads, input, &budget);
+        serde_json::to_value(answer.unwrap()).unwrap()
+    };
+    let of_code = || of(&planted.work);
+    let unread = json!({ "kind": "unread", "why": "unreadable" });
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&opened));
+    granted_vault::grant_source_root(&names_it);
+    let no_history = json!({ "kind": "unread", "why": "no-history" });
+    assert_eq!(of(&names_it), no_history);
+    assert_eq!(of_code(), unread);
+    granted_vault::grant_source_root(&planted.work);
+    let names = each(&of_code()["refs"]["branches"], &["name"]);
+    assert_eq!(names.len(), 2, "{names:?}");
+    let there = each(&of_code()["refs"]["remotes"][0]["branches"], &["name"]);
+    assert_eq!(there, [json!(["search"])]);
+    assert_eq!(asked(&planted.work), unread);
 }
 
 #[test]

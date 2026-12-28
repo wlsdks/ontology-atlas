@@ -573,6 +573,13 @@ describe('honest degradation', () => {
     expect(screen.getByTestId('harness-retry')).toBeInTheDocument();
   });
 
+  it('names the opened folder where its own files could not be read', async () => {
+    state.vaultPath = '/Users/probe/shop';
+    state.report = { status: 'failed', sourceRoot: '', projectSlug: '', code: 'harness-read-failed', message: 'read' };
+    await mount();
+    expect(screen.getByTestId('harness-failed-reason').textContent).toMatch(/^\/.+ 안의 일부/);
+  });
+
   it('offers choosing the bound code folder, not a retry, when the app may not read it', async () => {
     state.report = { status: 'failed', sourceRoot: '/Users/probe/storefront', projectSlug: 'shop', code: 'source-root-not-granted', message: '.: source-root-not-granted' };
     await mount();

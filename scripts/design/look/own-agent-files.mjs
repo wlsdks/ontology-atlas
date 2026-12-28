@@ -9,7 +9,7 @@ const FILES = ["AGENTS.md", "CLAUDE.md", ".mcp.json", ".codex/config.toml", ".cl
 const FOLDERS = [".claude/skills", ".claude/rules", ".claude/agents", ".agents/skills"];
 
 /** The files at `directory` the scan may name, by path; a link is left out. */
-export function readOwnAgentFiles(directory) {
+function readOwnAgentFiles(directory) {
   const files = {};
   const walk = (relative) => {
     if (!existsSync(path.join(directory, relative))) return;

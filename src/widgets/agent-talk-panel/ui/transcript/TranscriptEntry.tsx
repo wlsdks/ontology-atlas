@@ -14,6 +14,8 @@ import {
   VAULT_MCP_SERVER_NAME,
   type TalkEvent,
 } from '@/features/agent-talk';
+import { withoutPictureLines } from '@/shared/lib/agent-chat/chat-pictures';
+import { MessagePictures } from '@/shared/ui/agent-dock/message-pictures';
 import { useTypewriterReveal } from '@/shared/lib/agent-chat/use-typewriter-reveal';
 import { Chip, Disclosure } from '@/shared/ui';
 
@@ -124,8 +126,9 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     }
     return (
       <>
+        <MessagePictures text={event.text} className="mt-1 max-w-[85%] justify-end self-end" />
         <ChatUserBubble data-talk-entry="user" data-user-request={parts.detail ? 'app-composed' : 'typed'}>
-          {parts.lead}
+          {withoutPictureLines(parts.lead)}
         </ChatUserBubble>
 
         {parts.detail ? <SentRequest text={event.text} /> : null}

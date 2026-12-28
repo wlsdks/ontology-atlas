@@ -1,0 +1,62 @@
+.letters {
+  margin-top: 4px;
+}
+
+.letter {
+  font-size: 17px;
+  line-height: 28px;
+  white-space: pre-line;
+  color: var(--color-text-primary);
+}
+
+.gap {
+  --gap-wash: rgba(244, 183, 49, 0.13);
+  --gap-edge: rgba(244, 183, 49, 0.55);
+
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: var(--gap-wash);
+  box-shadow: inset 0 0 0 1px var(--gap-edge);
+  color: var(--color-status-warning);
+}
+
+.fill {
+  box-shadow: inset 0 -1.5px 0 var(--color-indigo-brand);
+}
+
+.question {
+  position: relative;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-divider);
+}
+
+.ask,
+.kept {
+  position: absolute;
+  top: 42px;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+}
+
+.field {
+  flex: 1;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+  line-height: 36px;
+  color: var(--color-text-primary);
+}
+
+.kept {
+  justify-content: space-between;
+}
+
+.kept > b {
+  font-size: 20px;
+}

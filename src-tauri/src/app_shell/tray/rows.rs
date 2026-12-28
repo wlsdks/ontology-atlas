@@ -342,7 +342,7 @@ impl Shown {
 
     /// Whether a session that is not listed is known to wait no more. A lost list still names those
     /// that waited in it.
-    const fn is_read(&self) -> bool {
+    pub(super) const fn is_read(&self) -> bool {
         matches!(
             self.statement,
             None | Some(Statement::Calm | Statement::Lost { .. })
@@ -498,7 +498,7 @@ fn names(projects: &[Project]) -> BTreeMap<&str, String> {
 }
 
 /// One line of plain text, cut in its middle and never inside a syllable.
-fn short(name: &str) -> String {
+pub(super) fn short(name: &str) -> String {
     let name = on_one_line(name);
     let signs: Vec<&str> = name.graphemes(true).collect();
     if signs.len() <= NAME_AT_MOST {

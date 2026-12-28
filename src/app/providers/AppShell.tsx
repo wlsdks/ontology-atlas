@@ -61,6 +61,7 @@ import { MapNavigationOverlay } from "./MapNavigationOverlay";
 import { MeaningRunSeat } from "./MeaningRunSeat";
 import { ShellKeyboardSurfaces } from "./ShellKeyboardSurfaces";
 import { StatusBarSeat } from "./StatusBarSeat";
+import { NewWorktreeSeat } from "./NewWorktreeSeat";
 import { ColdStartCover } from "./ColdStartCover";
 import { VaultOpeningStage, vaultOpeningWords, type VaultOpeningWords } from "./VaultOpeningStage";
 import { FolderScreen } from "./FolderScreen";
@@ -177,6 +178,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
         /* Owned by the shell so every screen surfaces an update and a long run. */
         <>
           {railHidden ? null : <StatusBarSeat pathname={pathname} />}
+          {railHidden ? null : <NewWorktreeSeat />}
           <FolderGoneNotice />
           <WaitingDraftNotice />
           <MeaningRunSeat />

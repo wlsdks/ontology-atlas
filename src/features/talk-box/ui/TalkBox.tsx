@@ -110,7 +110,7 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
   };
 
   return (
-    <div data-testid="talk-box" onMouseDown={focusMessageField} className={cn(CHAT_COMPOSER_CARD_CLASS, 'bg-[color:var(--color-frame)]')}>
+    <div data-testid="talk-box" data-toast-wall="bottom" onMouseDown={focusMessageField} className={cn(CHAT_COMPOSER_CARD_CLASS, 'bg-[color:var(--color-frame)]')}>
       <ComposerText
         inputRef={inputRef}
         mirrorRef={mirrorRef}

@@ -162,7 +162,7 @@ export function SyncBar({
       </div>
       {presses ? (
           <div role="group" aria-label={t("track.remoteBare")} data-testid="git-sync" className={cn("inline-flex shrink-0 items-center gap-1", ACTIONS_FOLDED.gone)}>
-            <ChromeDivider className="mr-2 ml-0" />
+            <ChromeDivider className={cn("mr-2 ml-0", stash === null && ROOMY)} />
             {press("fetch", t("remoteFetch"), undefined, fetched && <span aria-hidden data-fact="last-fetch" className={cn(ROOMY, "text-label text-[color:var(--color-text-tertiary)] tabular-nums")}>{fetched.age}</span>)}
             {press("pull", t("track.pullLabel"))}
             {press("push", t("remotePush"), pushHint)}

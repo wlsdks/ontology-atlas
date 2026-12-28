@@ -164,3 +164,12 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn a_picture_names_no_branch() {
+    let file = "[Image 4]: @\"/var/folders/T/atlas-pictures-x/picture-4.png\"";
+    let of = |words: &str| proposed(&format!("{words}\n\n{file}"));
+    assert_eq!(of("fix the [Image 4] login"), "fix-the-login");
+    assert_eq!(of("[Image 4]"), "work-1");
+    assert_eq!(proposed("fix [Image of] it"), "fix-Image-of-it");
+}

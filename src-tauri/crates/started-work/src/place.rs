@@ -223,7 +223,7 @@ fn main_checkout_named_by(folder: &Path) -> Option<PathBuf> {
 }
 
 /// Git goes on listing a folder that was replaced by hand.
-fn is_worktree_of(folder: &Path, shared: &Path) -> bool {
+pub(crate) fn is_worktree_of(folder: &Path, shared: &Path) -> bool {
     repository_named_by(folder).is_some_and(|named| is_same_folder(&named, shared))
 }
 

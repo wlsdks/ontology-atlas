@@ -26,6 +26,7 @@ export const LAYOUT_NAMESPACES = [
   'macHandRecord',
   'macHandTalk',
   'mapEntry',
+  'messagePictures',
   'nav',
   'navRail',
   'ontologyBlocks',
@@ -56,6 +57,9 @@ export const TALK_NAMESPACES = ['agentSetup', 'analysisWorkbench', 'moru', 'save
 
 /** What the panel of this computer reads beyond the layout on a screen that is not Work, brought at its first press (`src/app/providers/StatusBarSeat.tsx`). */
 export const COMPUTER_NAMESPACES = ['codeFolder', 'workStatus'] as const;
+
+/** What the window for a new worktree reads beyond the layout on a screen that is not Work, brought at its first press (`src/app/providers/NewWorktreeSeat.tsx`). */
+export const NEW_WORKTREE_NAMESPACES = ['codeFolder', 'workStatus'] as const;
 
 const MAP_NAMESPACES = [
   'analysisWorkbench',
@@ -91,7 +95,7 @@ const MAP_NAMESPACES = [
 export const SCREEN_NAMESPACES = {
   '/$locale/_app/agents': ['agentConnect', 'agentSetup', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'metadata', 'openVaultCta', 'pageList', 'termHints'],
   '/$locale/_app/all-projects': ['metadata'],
-  '/$locale/_app/architecture': ['codeFolder', 'harness', 'harnessConflicts', 'harnessExperiments', 'harnessImprove', 'harnessSkipAsking', 'metadata', 'pageList', 'previewStage'],
+  '/$locale/_app/architecture': ['codeFolder', 'conceptSections', 'harness', 'harnessConflicts', 'harnessExperiments', 'harnessImprove', 'harnessSkipAsking', 'metadata', 'pageList', 'previewStage', 'vaultWidgets'],
   '/$locale/_app/atlas-hand': ['macHand', 'metadata'],
   '/$locale/_app/automations': ['atlasGit', 'automations', 'changeBriefing', 'codeFolder', 'metadata', 'openVaultCta'],
   '/$locale/_app/changes': ['agentConnect', 'atlasGit', 'branchReview', 'changeBriefing', 'changeDigest', 'codeFolder', 'conceptReach', 'conceptSections', 'docsVault', 'fullDetail', 'gitBriefing', 'metadata', 'openVaultCta', 'pageList', 'prBriefing', 'releases', 'vaultWidgets'],

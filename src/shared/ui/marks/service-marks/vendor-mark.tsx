@@ -24,12 +24,12 @@ export function maskOf(src: string, ink: string): CSSProperties {
   };
 }
 
-const MAKER_MARK_SIZE = { line: 'size-3.25', cell: 'size-5', title: 'size-6', heading: 'size-8', block: 'size-10' } as const;
+const MAKER_MARK_SIZE = { line: 'size-3.25', control: 'size-4', cell: 'size-5', title: 'size-6', heading: 'size-8', block: 'size-10' } as const;
 /** `secondary` is a list's own, `tertiary` one of a list nobody uses yet, `quaternary` an agent that cannot work yet. */
 const MAKER_MARK_INK = { primary: 'var(--color-text-primary)', secondary: 'var(--color-text-secondary)', tertiary: 'var(--color-text-tertiary)', quaternary: 'var(--color-text-quaternary)' } as const;
 
-/** The same mark in the page's own ink and without a plate, beside the product's name: a heading, a `cell` of a list, a `line` of its small text, a sheet's `title`, or the `block` that leads a page. */
-export function MakerMark({ src, size = 'heading', ink = size === 'cell' || size === 'line' ? 'secondary' : 'primary' }: { src: string | null; size?: keyof typeof MAKER_MARK_SIZE; ink?: keyof typeof MAKER_MARK_INK }) {
+/** The same mark in the page's own ink and without a plate, beside the product's name: a heading, a `cell` of a list, a `line` of its small text, a `control`, a sheet's `title`, or the `block` that leads a page. */
+export function MakerMark({ src, size = 'heading', ink = size === 'cell' || size === 'line' || size === 'control' ? 'secondary' : 'primary' }: { src: string | null; size?: keyof typeof MAKER_MARK_SIZE; ink?: keyof typeof MAKER_MARK_INK }) {
   const safe = src && BUNDLED_MARK.test(src) ? src : null;
   return <span aria-hidden data-maker-mark={safe ? 'true' : 'empty'} className={cn('shrink-0', MAKER_MARK_SIZE[size])} style={safe ? maskOf(safe, MAKER_MARK_INK[ink]) : undefined} />;
 }
