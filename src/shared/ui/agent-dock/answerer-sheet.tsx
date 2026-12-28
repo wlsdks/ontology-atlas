@@ -136,12 +136,12 @@ export function AnswererPicker<Pick>({ testId, label, shown, groups, value, onPi
               role="listbox"
               aria-label={label}
               onKeyDown={moveBetweenOptions}
-              className="atlas-scroll-quiet min-h-0 overflow-y-auto overscroll-contain"
+              className="atlas-scroll-quiet min-h-0 scroll-pt-8 overflow-y-auto overscroll-contain"
             >
               {groups.map((group, index) => (
                 <div key={group.key} role="group" aria-labelledby={`${id}-${group.key}`} data-answerer-group={group.key}>
                   {index === 0 ? null : <div aria-hidden className={menuRule('app')} />}
-                  <div className="flex h-8 items-center gap-2.5 px-2.5">
+                  <div className="sticky top-0 z-10 flex h-8 items-center gap-2.5 bg-[color:var(--color-frame)] px-2.5">
                     <MakerMark src={group.icon} size="cell" />
                     <span id={`${id}-${group.key}`} className="shrink-0 text-body font-[var(--font-weight-emphasis)] leading-body text-[color:var(--color-text-primary)]">{group.name}</span>
                     {group.note ? <span id={`${id}-${group.key}-note`} title={group.note} className="min-w-0 truncate text-label leading-label text-[color:var(--color-text-secondary)]">{group.note}</span> : null}

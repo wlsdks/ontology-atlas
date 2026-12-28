@@ -47,8 +47,8 @@ restarts; leaving for another screen, or the code reader taking the room, writes
 - A press anywhere in the message card that is not a button puts the cursor in its field.
 - Its first words say what Moru does here, with at most three questions, each about a count the map shows; a
   count of nothing leaves its question out, and with a concept chosen the questions are about that concept.
-- Before anything starts, a line at the box's foot says that a press on the box starts the one named in the head.
-  Opening or changing the menu there starts nothing, and the line names the choice.
+- Before anything starts, a line at the box's foot says that a press on the box starts the one named beside Send.
+  Opening or changing the choice there starts nothing, and the line names it.
 - With nobody ready to answer, the ways to get somebody come when the person goes into the box.
 - A request another screen hands over for any agent (Review's **Ask an agent**, **Ask an agent for a branch**, a
   harness fix, a map check's link, a first map from code) opens the panel with nobody ready too: it stands whole in
@@ -57,9 +57,9 @@ restarts; leaving for another screen, or the code reader taking the room, writes
 - An agent that did not start is said in one line over the box, with **Sign in** or **Try again**, and the words
   stay in the box unsent. A second failure shows its cause and the check, as any other failure.
 - The head is one row (`TalkHead`, `src/shared/ui/agent-dock/talk-head.tsx`): Moru's name, or the name of a fix or a
-  question, the menu of who answers, the button that hides the panel, and Moru. The title is read out only. A fix
-  names its program without a menu. The sentence on where what is sent goes stands over the box until the first
-  message, and is the last line of that menu from then on, also where only one can answer. The Library, project,
+  question, past conversations, a new one, the button that hides the panel, and Moru. The title is read out only. A fix
+  names its program beside Send without a choice. The sentence on where what is sent goes stands over the box until
+  the first message, and is the last line of the sheet of who answers from then on, also where only one can answer. The Library, project,
   Unknowns and organization docks wear the same head, named by what they are about.
 - No line parts a conversation: turns, the next steps and the tool rows are told apart by space. A stop is one quiet
   line, live and kept alike; a failure keeps its box.
@@ -391,24 +391,35 @@ A dock opens with the tool of the conversation its own folder keeps out of
 sight, the one that asks first, whatever another folder keeps.
 
 #### Choosing who answers (2026-12-15)
-One menu in the panel's head lists everyone who can answer in either
-dock: **Your coding agents** (each ready tool, or the tool's models), then
-**Direct to a model** (each vendor with a stored key, and a local model once its
-address and model are verified), each named with
-its kind beneath. A dock with only one kind keeps a plain list. Choosing swaps
-the dock and what the menu says at once, even while a coding agent is
-ready, and focus moves to the new dock's picker. The choice is remembered on
+Beside Send stands who answers: the agent, its model, and how long it thinks once
+that was chosen. A press opens one sheet over the message box
+(`AnswererPicker`, `src/shared/ui/agent-dock/answerer-sheet.tsx`) with a group for
+every ready coding agent and its models, then **Direct to a model** (each vendor
+with a stored key, and a local model once its address and model are verified).
+
+- **Another agent is one press.** A press on another agent's model shows that agent's
+  conversation with that model chosen; the one before stays as it was, and its
+  heading says so. The model waits for the conversation to be on the screen,
+  whether it begins, goes on or was out of sight (`picked-ahead.ts`).
+- **How long it thinks** stands under the list for the model that is chosen, with only
+  the steps that model has: Claude Code gets `--effort`, Codex
+  `model_reasoning_effort`, each for this conversation alone. Without a choice
+  neither is passed. A step that a newly chosen model lacks is dropped.
+- **While a turn runs** the agent at work keeps its model and says when it can change;
+  another agent can still be picked, and the turn goes on. A direct connection waits.
+- A model of the same agent leaves the sheet open, one of another agent closes it.
+- The sheet's last line says where what is sent goes.
+
+The choice between a coding agent and a direct connection is remembered on
 this computer (`ontology-atlas:dock-answerer`, `src/shared/lib/llm-connection/dock-answerer.ts`);
 a remembered answerer that is no longer set up falls back to the usual rule:
 the ready coding agent, else the first direct connection. Under that rule a
 dock opened before detection found the coding agent moves to it once it is
 found. Requests only a
 coding agent can take, such as an investigation or a chat opened from
-Settings, make it the answerer. The consent sheet stands under that menu, and
-it asks again for every other folder or connection, including one accepted
-before: nothing reaches a provider or folder the sheet did not name. While a
-turn runs the other answerers stay listed with "after this turn" and cannot be
-picked; on the coding-agent dock its own tools and models stay as before.
+Settings, make it the answerer. The consent sheet asks again for every other
+folder or connection, including one accepted before: nothing reaches a provider or
+folder the sheet did not name.
 
 #### Fix sessions (2026-12-20, desktop app only)
 A fix the map's workarounds lens starts ([map](README.md#workarounds)) runs
@@ -483,7 +494,7 @@ holds here.
 - **Ask before every write (Settings → Agents, off by default, kept on this Mac).** Every write then asks, but for a command that the person's or the project's own settings of the program allow. A source-bound investigation asks before each write whatever the setting says. A stricter rule holds at once where the program confirms it; otherwise the program is started again under it, and Atlas says what that ended. What a turn wrote in the folder can be undone; a turn that Atlas could not keep says so once.
 - **The program's own mode.** The mode is the one the person's settings of the program name, or Plan. One line names both modes when the program moves into one that may write without asking while no stricter rule holds. The chat also closes a card whose question the program took back, and says of a write allowed just before a stop that it may have happened.
 - **A lasting allow is the program's.** Commands that the person's or the project's own settings of the program allow still run without a question, which the caption of Ask before every write says.
-- **The tool and model stay chosen (2026-11-16).** The tool picked in a folder, and the model picked for that tool in that folder, are kept in this Mac's app storage. The next conversation in that folder, on any of the four screens, opens on that tool and starts the program with that model. An entry that no longer names a usable tool or an offered model is ignored. A tool another entry asked for by name, or a conversation still running out of sight, keeps its own tool. Unattended Library rounds do not read the kept model. Clearing recent folders under Settings → Privacy · data clears these kept tools and models as well.
+- **The tool and model stay chosen (2026-11-16).** The tool picked in a folder, and the model and the thinking length picked for that tool in that folder, are kept in this Mac's app storage. The next conversation in that folder, on any of the four screens, opens on that tool and starts the program with that model. An entry that no longer names a usable tool or an offered model is ignored. A tool another entry asked for by name, or a conversation still running out of sight, keeps its own tool. Unattended Library rounds do not read the kept model. A conversation that goes on takes neither the kept model nor the kept length. Clearing recent folders under Settings → Privacy · data clears all of these as well.
 - Clicking the **「Agent」** button in the top toolbar opens a tall vertical panel on the right side of the map. When the panel opens, the map and node info areas shift together to adjust their width. The button is not rendered at all if it would do nothing.
 - The outer dock continues to yield space to the map width, but the actual conversation surface stands as a panel with 12px spacing on the top, bottom, and right sides. Its borders, radius, and shadows share existing panel tokens used by INDEX and node details, with agent and API-key conversations sharing the same form. The top and vertical map controls on the left side of the panel are attached 12px from each side of the seam, totaling a 24px gap, moving in sync with the dock's timing and curvature.
 - **No key and no agent.** The dock leads with one way in, the person's own Claude Code, whose press opens Claude's row on the Agents page. **Other ways to answer** folds **Add an API key** and **Use a local model**, both opening Agents › Models, and a sentence that Codex signs in from the terminal, with no press, over the account Codex needs and that what it reads goes to OpenAI (`src/widgets/vault-agent-panel/ui/AgentChooseConnection.tsx`).

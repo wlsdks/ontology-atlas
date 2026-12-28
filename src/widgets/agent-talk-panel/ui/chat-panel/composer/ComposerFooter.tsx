@@ -188,8 +188,8 @@ export function ComposerFooter({
           <span
             data-talk-status-badge={footerStatus}
             className={cn(
-              'min-w-0 items-center gap-1 text-label leading-label',
-              footerStatus === 'ready' ? 'hidden @min-[286px]/composer:flex' : 'flex',
+              // At rest nothing needs saying to somebody who sees the box; it is announced as a turn ends.
+              footerStatus === 'ready' ? 'sr-only' : 'flex min-w-0 items-center gap-1 text-label leading-label',
               busy ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]',
             )}
           >

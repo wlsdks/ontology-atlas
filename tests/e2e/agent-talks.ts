@@ -13,6 +13,7 @@ import type {
   OpenAsk,
   StepState,
   TalkChange,
+  TalkModelsOffered,
   TalkOpenInput,
   TalkSent,
   TalksOf,
@@ -59,6 +60,8 @@ export interface AgentTalksOptions {
   onAsked?: (talk: AgentTalk, text: string) => void;
   /** Whether a Stop reaches it. */
   hearsStop?: () => boolean;
+  /** What Codex tells of the models of its account; it says nothing where this is left out. */
+  models?: TalkModelsOffered;
   leftRunning?: () => LeftRunning;
   /** Conversations of before, the newest first. */
   past?: readonly PastTalk[];
@@ -421,7 +424,7 @@ export class AgentTalks {
           return this.talks.some((talk) => talk.answered(answer.ask, answer.answer) === "done") ? [{ kind: "done", did: null }] : notDone("task-ask-not-waiting");
         },
       },
-      talk_models: () => ({ refused: refused("talk-models-not-told") as never }),
+      talk_models: () => this.options.models ?? { refused: refused("talk-models-not-told") as never },
       panel_talks: (of) => ({ talks: this.list(of), unreadable: 0 }),
       panel_talk: async ({ id }) => {
         await this.options.reads?.();
