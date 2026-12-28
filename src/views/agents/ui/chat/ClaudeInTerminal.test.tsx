@@ -105,7 +105,7 @@ describe('the chat of Claude in a terminal', () => {
     try {
       await show(() => says({ is: 'signedOut' }), 'login-needed');
       const command = within(plate()).getByRole('button', { name: 'Copy command: claude' });
-      const status = () => within(plate()).getByRole('status');
+      const status = () => within(command.parentElement!).getByRole('status');
       expect(status()).toBeEmptyDOMElement();
       fireEvent.click(command);
       await settle();

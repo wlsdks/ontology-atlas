@@ -68,7 +68,7 @@ it('gives each limit its name and reset, and an old one its time', () => {
     asOf: null,
   });
   expect(words.figures({ ...shown, isOld: true })).toMatchObject({ asOf: '14:20 기준' });
-  expect(words.noFigures({ is: 'afterAnswer' })).toBe('아직 받은 사용량이 없어요');
+  expect(words.noFigures({ is: 'afterAnswer' })).toBe('작업에서 이 계정으로 일을 시작하면 사용량이 보여요');
 });
 
 it.each([

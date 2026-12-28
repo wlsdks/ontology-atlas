@@ -60,6 +60,7 @@ export function useCodexAgent({ id, entry, accounts, hidden, onOpenChat }: {
   const menu = accounts && codex ? (
     <RowMenu label={t('accounts.menu', { name: entry.label })} testId="agents-account-menu" items={[{ label: t('accounts.checkSignIn'), testId: 'agents-account-check', onChoose: () => accounts.askAgain('codex') }]} />
   ) : null;
+  const isChecked = accounts?.checking.has('codex') ?? false;
   const canChat = lane.action === 'chat' && !signedOut;
   if (signedOut || isRefused) {
     return {
@@ -70,7 +71,7 @@ export function useCodexAgent({ id, entry, accounts, hidden, onOpenChat }: {
           {...place}
           key={place.key}
           chatReason={lane.reason}
-          state={t(signedOut ? 'accounts.signedOut' : 'accounts.signInAgain')}
+          state={t(isChecked ? 'accounts.checking' : signedOut ? 'accounts.signedOut' : 'accounts.signInAgain')}
           command={command}
           // Only where Atlas asks Codex does it look again by itself.
           says={signedOut ? (codex === null ? t('chat.guideFirst', { agent: entry.label }) : t('chat.signInThenBack')) : t('chat.refusedThenBack')}
@@ -82,7 +83,7 @@ export function useCodexAgent({ id, entry, accounts, hidden, onOpenChat }: {
     };
   }
   const said = codex ? words.signIn(codex.signIn, null, 'codex') : null;
-  const state = said
+  const state = isChecked ? t('accounts.checking') : said
     ? said.text ?? said.note
     : isAsking
       ? <Asking>{t(`board.chat.${lane.reason}`)}</Asking>
@@ -95,7 +96,7 @@ export function useCodexAgent({ id, entry, accounts, hidden, onOpenChat }: {
         {...place}
         key={place.key}
         chat={{ 'data-testid': 'agents-chat-state', 'data-chat-reason': lane.reason }}
-        state={state}
+        state={<span role="status">{state}</span>}
         press={canChat ? <OpenChatPress entry={entry} onOpenChat={onOpenChat} /> : null}
         menu={menu}
         fact={isAsking ? null : t(lane.reason === 'loginUnconfirmed' ? 'chat.next.loginUnconfirmed.body' : 'accounts.usage.codex')}

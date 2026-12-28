@@ -157,17 +157,37 @@ describe('asking', () => {
     stop();
   });
 
-  it('checks one account alone on a press, and says meanwhile that it is asked', async () => {
+  it('checks one account alone on a press, says so for as long as can be read, and keeps what is known of it', async () => {
+    vi.useFakeTimers();
     const view = await show({ codex: true });
     const tool = heldTool();
     link.now = scriptedAgentAccounts(tool);
     await press(() => view.result.current!.askAgain(workAccount));
     expect(tool.asked.map(({ id }) => id)).toEqual([workAccount]);
-    expect(accounts(view)[1]!.signIn).toEqual({ is: 'asking', address: 'sam@work.example', late: false });
+    const isChecked = () => [...view.result.current!.checking];
+    expect(isChecked()).toEqual([workAccount]);
+    expect(accounts(view)[1]!.signIn).toMatchObject({ is: 'signedIn', address: 'sam@work.example' });
     await tool.asked[0]!.answer(signedInAtWork);
-    expect(accounts(view)[1]!.signIn).toMatchObject({ is: 'signedIn' });
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+    expect(isChecked(), 'an answer that comes at once is not seen').toEqual([workAccount]);
+    await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+    expect(isChecked()).toEqual([]);
+    await press(() => { window.dispatchEvent(new Event('focus')); });
+    expect(isChecked(), 'nobody pressed').toEqual([]);
     await press(() => view.result.current!.askAgain('codex'));
     expect(tool.asked.at(-1)!.id).toBe('codex');
+  });
+
+  it('tells the chats when a pressed check finds the person signed in', async () => {
+    const seen = { now: { ...signedInAtWork, signIn: { is: 'signedOut' } } as SignInSeen };
+    link.now = scriptedAgentAccounts({ whoIsSignedIn: vi.fn(async () => seen.now) });
+    const view = await show();
+    const changed = vi.fn();
+    const stop = onAgentRuntimesChanged(changed);
+    seen.now = signedInAtWork;
+    await press(() => view.result.current!.askAgain('computer'));
+    expect(changed).toHaveBeenCalledOnce();
+    stop();
   });
 
   it('says that the list is lost, never that there are no accounts', async () => {

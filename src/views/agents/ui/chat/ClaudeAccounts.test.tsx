@@ -108,6 +108,37 @@ it('sends a signed-out terminal to `claude`, and asks again by itself when the p
   expect(row('computer')).toHaveTextContent('sam@home.example');
 });
 
+it('gives a signed-out terminal beside another account the command in its row, and says it once', async () => {
+  await show({ whoIsSignedIn: who({ computer: says({ is: 'signedOut' }) }) });
+  expect(within(row('computer')).getByTestId('agents-chat-command')).toHaveAccessibleName('Copy command: claude');
+  expect(screen.getAllByTestId('agents-chat-command')).toHaveLength(1);
+  expect(row('computer')).toHaveTextContent(words.signedOut);
+  expect(screen.getByTestId('agents-plate-claude-acp')).not.toHaveTextContent(en.agents.chat.guideFirst.replace('{agent}', 'Claude'));
+});
+
+it.each([
+  ['several accounts', {}],
+  ['one account', { list: listOf(home) }],
+])('says that it checks after the press, with %s, beside the address and the figures', async (_shape, calls) => {
+  await show(calls);
+  const status = () => within(row('computer')).getAllByRole('status').map((one) => one.textContent);
+  expect(status()).not.toContain(words.checking);
+  await fromMenu('computer', 'agents-account-check');
+  expect(status()).toContain(words.checking);
+  expect(row('computer')).toHaveTextContent('sam@home.example');
+  expect(document.activeElement).toBe(within(row('computer')).getByTestId('agents-account-menu'));
+  await waitFor(() => expect(status()).not.toContain(words.checking));
+});
+
+it('says that it checks in the prompt of a signed-out terminal too', async () => {
+  await show({ list: listOf(home), whoIsSignedIn: async () => says({ is: 'signedOut' }) });
+  const plate = screen.getByTestId('agents-plate-claude-acp');
+  await press(within(plate).getByTestId('agents-account-menu'));
+  await press(await screen.findByTestId('agents-account-check'));
+  expect(within(plate).getByText(words.checking)).toHaveAttribute('role', 'status');
+  await waitFor(() => expect(plate).toHaveTextContent(words.signedOut));
+});
+
 it('says one key once for all, and offers no choice between them', async () => {
   const key = says({ is: 'key', name: 'ANTHROPIC_API_KEY' });
   await show({ whoIsSignedIn: who({ computer: key, [workAccount]: key }) });
@@ -229,9 +260,10 @@ it('says to sign in to Codex again once a chat was refused, though Codex calls i
   seen.now = { is: 'signedOut' };
   await press(within(account()).getByTestId('agents-account-menu'));
   await press(await screen.findByTestId('agents-account-check'));
-  expect(account()).toHaveTextContent(en.agents.accounts.signedOut);
+  expect(within(account()).getByText(words.checking)).toHaveAttribute('role', 'status');
+  await waitFor(() => expect(account()).toHaveTextContent(en.agents.accounts.signedOut));
   seen.now = { is: 'signedIn', address: null };
   await press(within(account()).getByTestId('agents-account-menu'));
   await press(await screen.findByTestId('agents-account-check'));
-  expect(account(), 'a new sign-in is not the refused one').toHaveTextContent(en.agents.chat.signedIn);
+  await waitFor(() => expect(account(), 'a new sign-in is not the refused one').toHaveTextContent(en.agents.chat.signedIn));
 });

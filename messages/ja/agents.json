@@ -353,7 +353,6 @@
     "notRead": "アカウントを確認できません",
     "shellDecides": "アカウントはシェルの設定で決まります",
     "key": "API key",
-    "endsSoon": "サインインは{date}に切れます",
     "keyUsed": "このキーが{whose, select, all {すべてのアカウント} computer {ターミナルのアカウント} other {{name}のアカウント}}より先に使われます",
     "before": "以前は{before}",
     "accept": "変わったアカウントで使う",
@@ -362,18 +361,9 @@
     "otherAccount": "別のアカウントのフォルダです：{now}",
     "rename": "名前を変更",
     "showFolder": "Finderで表示",
-    "signIn": "サインイン",
     "takeOff": "リストから外す",
     "takenOff": "リストから外しました。フォルダとサインインはそのままです。",
     "putBack": "元に戻す",
-    "signOut": {
-      "action": "サインアウト…",
-      "ask": "このアカウントからサインアウトしますか？ {name}",
-      "body": "このコンピュータでサインアウトし、リストから外します。このアカウントでの会話はフォルダに残ります。",
-      "confirm": "サインアウト",
-      "cancel": "そのままにする",
-      "failed": "サインアウトできませんでした。アカウントはリストに残っています。もう一度押してください。"
-    },
     "inUse": "このアカウントで実行中の仕事が{count}件あります。終了してから、もう一度押してください。",
     "add": {
       "action": "追加",
@@ -400,8 +390,8 @@
     "usage": {
       "fiveHour": "5時間",
       "weekly": "週間",
-      "afterAnswer": "受け取った使用量はまだありません",
-      "none": "このアカウントの使用量は届きませんでした",
+      "afterAnswer": "「作業」でこのアカウントを使って作業を始めると、使用量が表示されます",
+      "none": "前回の回答に使用量がありませんでした。「作業」で次の回答が届くと、もう一度確認します",
       "codex": "Codexの使用量はまだ表示できません",
       "resetsIn": {
         "days": "{days}日{hours, plural, =0 {} other {#時間}}後にリセット",
@@ -429,7 +419,6 @@
     "chatSentence": {
       "plain": "アプリの中で{agent}とチャットします。"
     },
-    "signInByTerminal": "ターミナルで<command></command>を開いてサインインすると、ここに表示されます",
     "signInEnded": "このアカウントで新しい作業を始め、<command></command>と入力すると、もう一度サインインできます",
     "askAgain": "もう一度確認",
     "checkSignIn": "サインインをもう一度確認",

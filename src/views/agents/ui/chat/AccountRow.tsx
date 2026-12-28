@@ -62,7 +62,7 @@ function Says({ needs, text, press }: RowSays) {
             {needs}
           </p>
         )}
-        <p>{text}</p>
+        <div className={cn(needs !== undefined && 'mt-0.5')}>{text}</div>
       </div>
       {press === undefined ? null : <div className="justify-self-start">{press}</div>}
     </>
@@ -70,7 +70,7 @@ function Says({ needs, text, press }: RowSays) {
 }
 
 /** One account: who it is, how much of each limit is used, and what can be done with it. */
-export function AccountRow({ id, chosen = false, radio, isDense, name, address = null, note = null, figures = null, says = null, menu, refused }: {
+export function AccountRow({ id, chosen = false, radio, isDense, name, address = null, checking = null, note = null, figures = null, says = null, menu, refused }: {
   id: string;
   chosen?: boolean;
   /** Opens new tasks on it; `off` where it cannot be chosen now, `still` while its name is typed, `gone` once it left the list, none where there is nothing to choose. */
@@ -80,6 +80,8 @@ export function AccountRow({ id, chosen = false, radio, isDense, name, address =
   name: ReactNode;
   /** Or a word in its place, where nobody knows one. */
   address?: string | null;
+  /** Said while a pressed check of its sign-in runs, in the note's place. */
+  checking?: string | null;
   note?: string | null;
   figures?: { shown: Extract<ShownUsage, { is: 'figures' }>; words: UsageWords } | null;
   /** Where there are no figures. */
@@ -96,7 +98,7 @@ export function AccountRow({ id, chosen = false, radio, isDense, name, address =
       {address === null || address === name ? null : (
         <span title={address} data-testid="agents-account-address" className={name === null ? leading : 'truncate text-body leading-body text-[color:var(--color-text-tertiary)]'}>{address}</span>
       )}
-      {note ? <span title={note} className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{note}</span> : null}
+      {checking ?? note ? <span title={checking ?? note ?? undefined} className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{checking ?? note}</span> : null}
     </>
   );
   const ring = radio === 'gone' ? null : (
@@ -106,7 +108,9 @@ export function AccountRow({ id, chosen = false, radio, isDense, name, address =
   );
   const withRing = 'relative grid min-w-0 pl-8';
   return (
-    <div data-testid="agents-account" data-account={id} className={cn(COLUMNS, 'items-center not-first:mt-2 @max-[54rem]/page:gap-y-1 @max-[54rem]/page:not-first:mt-4 @wide/page:not-first:mt-0', isDense ? 'min-h-22 @wide/page:min-h-16' : 'min-h-24 @wide/page:min-h-19')}>
+    <div data-testid="agents-account" data-account={id} className={cn(COLUMNS, 'relative items-center not-first:mt-2 @max-[54rem]/page:gap-y-1 @max-[54rem]/page:not-first:mt-4 @wide/page:not-first:mt-0', isDense ? 'min-h-22 @wide/page:min-h-16' : 'min-h-24 @wide/page:min-h-19', !figures && '@max-[54rem]/page:min-h-0')}>
+      {/* Apart from the name, which a radio reads as one label. */}
+      <span role="status" className="sr-only">{checking}</span>
       {radio === undefined ? (
         <div className="grid min-w-0">{who}</div>
       ) : typeof radio === 'string' ? (
@@ -122,7 +126,7 @@ export function AccountRow({ id, chosen = false, radio, isDense, name, address =
           {who}
         </button>
       )}
-      <div className={cn('grid min-w-0 @max-[54rem]/page:col-span-2 @max-[54rem]/page:row-start-2 @wide/page:contents', figures ? 'auto-rows-fr self-stretch' : 'gap-1')}>
+      <div className={cn('grid min-w-0 @max-[54rem]/page:col-span-2 @max-[54rem]/page:row-start-2 @wide/page:contents', figures ? 'auto-rows-fr self-stretch' : 'gap-1', !figures && radio !== undefined && '@max-[54rem]/page:pl-8')}>
         {figures
           ? LIMIT_WINDOWS.map((window) => {
               const at = figures.shown.limits.findIndex((limit) => limit.window === window);
@@ -132,7 +136,7 @@ export function AccountRow({ id, chosen = false, radio, isDense, name, address =
       </div>
       <div className="col-start-3 @max-[54rem]/page:col-start-2 @wide/page:col-start-4">{menu}</div>
       {refused === null ? null : (
-        <p role="alert" data-testid="agents-account-refused" className="col-start-2 pb-4 @max-[54rem]/page:col-span-2 @max-[54rem]/page:col-start-1 text-body leading-body break-keep text-[color:var(--color-status-warning)] @wide/page:col-span-2">{refused}</p>
+        <p role="alert" data-testid="agents-account-refused" className={cn('col-start-2 pb-4 text-body leading-body break-keep text-[color:var(--color-status-warning)] @max-[54rem]/page:col-span-2 @max-[54rem]/page:col-start-1 @wide/page:col-end-4', figures && '@wide/page:absolute @wide/page:bottom-0 @wide/page:pb-0')}>{refused}</p>
       )}
     </div>
   );

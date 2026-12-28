@@ -10,6 +10,7 @@ import { Button } from '@/shared/ui';
 import { useKeptRowFocus } from '../../lib/use-kept-row-focus';
 import { AccountRow, RenameField, type RowSays } from './AccountRow';
 import { COLUMNS } from './agent-parts';
+import { CommandLine } from './CommandLine';
 import { Code } from './detail-parts';
 import { RowMenu } from './RowMenu';
 
@@ -36,6 +37,7 @@ const HEADS = 'h-7 items-center text-body leading-body text-[color:var(--color-t
 /** The accounts Claude Code can open new tasks with, a row each, and with more than one the choice between them. */
 export function ClaudeAccounts({ accounts }: { accounts: AgentAccounts }) {
   const t = useTranslations('agents.accounts');
+  const tChat = useTranslations('agents.chat');
   const words = useAccountWords(accounts.nowMs);
   const headsId = useId();
   const keptFocus = useKeptRowFocus<HTMLDivElement>('data-account');
@@ -69,7 +71,7 @@ export function ClaudeAccounts({ accounts }: { accounts: AgentAccounts }) {
     switch (signIn.is) {
       case 'signedOut':
         return account.isComputer
-          ? { needs: t('signedOut'), text: t.rich('signInByTerminal', { command: () => <Code>claude</Code> }) }
+          ? { needs: t('signedOut'), text: <CommandLine inRow command="claude" />, press: <p className="text-body leading-body text-balance break-keep text-[color:var(--color-text-secondary)]">{tChat('signInThenBack')}</p> }
           : {
               needs: t('signedOut'),
               text: t.rich('signInEnded', { command: () => <Code>/login</Code> }),
@@ -147,6 +149,7 @@ export function ClaudeAccounts({ accounts }: { accounts: AgentAccounts }) {
           ) : many ? name : null
         }
         address={isSaidElsewhere ? account.address : said.text}
+        checking={accounts.checking.has(account.id) && said.text !== t('checking') ? t('checking') : null}
         // Not a second time where it stands in the figures' place.
         note={(says === null && !isSaidElsewhere ? said.note : null) ?? usedIn}
         figures={says === null && usage ? { shown: usage, words: words.figures(usage) } : null}

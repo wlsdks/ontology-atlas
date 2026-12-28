@@ -98,7 +98,7 @@ export function useClaudeAgent({ id, entry, accounts, addPress, hidden, onOpenCh
           {...data}
           hidden={hidden}
           entry={entry}
-          state={t('accounts.signedOut')}
+          state={t(terminals && accounts?.checking.has(terminals.id) ? 'accounts.checking' : 'accounts.signedOut')}
           command="claude"
           // Only where Atlas knows the terminal's account does it look again by itself.
           says={accounts === null ? t('chat.guideFirst', { agent: entry.label }) : t('chat.signInThenBack')}
@@ -113,7 +113,8 @@ export function useClaudeAgent({ id, entry, accounts, addPress, hidden, onOpenCh
     const line = {
       open: null,
       asking: checking,
-      signedOut: t('chat.guideFirst', { agent: entry.label }),
+      // With several accounts the terminal's own row gives the command.
+      signedOut: rows.length > 1 ? null : t('chat.guideFirst', { agent: entry.label }),
       unconfirmed: <>{t('chat.unconfirmed')} {t('chat.next.loginUnconfirmed.body')}</>,
       toInstall: t('chat.next.installGuide.body', { agent: entry.label }),
     }[chat];

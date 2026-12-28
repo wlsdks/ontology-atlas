@@ -353,7 +353,6 @@
     "notRead": "Couldn't check the account",
     "shellDecides": "Your shell settings decide the account",
     "key": "API key",
-    "endsSoon": "Sign-in ends on {date}",
     "keyUsed": "This key is used before {whose, select, all {every account} computer {your terminal's account} other {the {name} account}}",
     "before": "It was {before}",
     "accept": "Use the new account",
@@ -362,18 +361,9 @@
     "otherAccount": "This folder belongs to another account: {now}",
     "rename": "Rename",
     "showFolder": "Show in Finder",
-    "signIn": "Sign in",
     "takeOff": "Take off the list",
     "takenOff": "Off the list. The folder and its sign-in are still there.",
     "putBack": "Put back",
-    "signOut": {
-      "action": "Sign out…",
-      "ask": "Sign out of this account? {name}",
-      "body": "You are signed out on this computer and the account leaves the list. Conversations you had with it stay in its folder.",
-      "confirm": "Sign out",
-      "cancel": "Keep it",
-      "failed": "Could not sign out. The account is still on the list. Try again."
-    },
     "inUse": "{count, plural, one {# task is} other {# tasks are}} running with this account. End {count, plural, one {it} other {them}}, then try again.",
     "add": {
       "action": "Add account",
@@ -400,8 +390,8 @@
     "usage": {
       "fiveHour": "5-hour",
       "weekly": "Weekly",
-      "afterAnswer": "No usage received yet",
-      "none": "No usage came for this account",
+      "afterAnswer": "Start a task with this account in Work to see its usage",
+      "none": "The last answer brought no usage. Atlas looks again at the next answer in Work",
       "codex": "Codex usage can't be shown yet",
       "resetsIn": {
         "days": "resets in {days} d{hours, plural, =0 {} other { # h}}",
@@ -429,7 +419,6 @@
     "chatSentence": {
       "plain": "Chat with {agent} in this app."
     },
-    "signInByTerminal": "Open <command></command> in a terminal and sign in to see the account here",
     "signInEnded": "Start a new task with this account and type <command></command> to sign in again",
     "askAgain": "Check again",
     "checkSignIn": "Check the sign-in again",

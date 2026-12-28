@@ -353,7 +353,6 @@
     "notRead": "无法确认账户",
     "shellDecides": "账户由你的 shell 设置决定",
     "key": "API key",
-    "endsSoon": "登录将于 {date} 到期",
     "keyUsed": "{whose, select, all {此密钥优先于所有账户} computer {此密钥优先于终端账户} other {此密钥优先于 {name} 账户}}",
     "before": "之前是 {before}",
     "accept": "使用更改后的账户",
@@ -362,18 +361,9 @@
     "otherAccount": "这是另一个账户的文件夹：{now}",
     "rename": "重命名",
     "showFolder": "在 Finder 中显示",
-    "signIn": "登录",
     "takeOff": "从列表中移除",
     "takenOff": "已从列表中移除。文件夹和登录保持不变。",
     "putBack": "放回",
-    "signOut": {
-      "action": "退出登录…",
-      "ask": "要退出此账户吗？{name}",
-      "body": "将在这台电脑上退出登录，并从列表中移除。用此账户进行的对话会保留在其文件夹中。",
-      "confirm": "退出登录",
-      "cancel": "保留",
-      "failed": "无法退出登录。账户仍在列表中。请重试。"
-    },
     "inUse": "有 {count} 个任务正在使用此账户运行。请结束后重试。",
     "add": {
       "action": "添加账户",
@@ -400,8 +390,8 @@
     "usage": {
       "fiveHour": "5 小时",
       "weekly": "每周",
-      "afterAnswer": "尚未收到用量",
-      "none": "未收到此账户的用量",
+      "afterAnswer": "在“工作”中用此账户开始任务，即可看到用量",
+      "none": "上次的回答没有附带用量。在“工作”中收到下一次回答时会再次查看",
       "codex": "暂时无法查看 Codex 用量",
       "resetsIn": {
         "days": "{days} 天{hours, plural, =0 {} other { # 小时}}后重置",
@@ -429,7 +419,6 @@
     "chatSentence": {
       "plain": "在应用中与 {agent} 对话。"
     },
-    "signInByTerminal": "在终端中打开 <command></command> 并登录后，会显示在这里",
     "signInEnded": "用此账户开始新任务，然后输入 <command></command>，即可重新登录",
     "askAgain": "重新检查",
     "checkSignIn": "重新检查登录",
