@@ -163,7 +163,7 @@ for (const locale of ["en", "ko"] as const)
 
       await menu.focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByTestId("git-menu-fetch")).toBeFocused();
+      await expect(page.getByTestId("git-menu-newBranch")).toBeFocused();
       await expect(page.getByTestId("git-menu-pull")).toContainText(words.pull);
       await expect(page.getByTestId("git-menu-push")).toContainText(words.push);
       await expect(page.getByTestId("git-menu-push")).toContainText(words.pullFirst);
@@ -174,8 +174,7 @@ for (const locale of ["en", "ko"] as const)
       await expect(menu).toBeFocused();
       expect(await gitActs(page)).toEqual([]);
       await page.keyboard.press("Enter");
-      await page.keyboard.press("ArrowDown");
-      await page.keyboard.press("Enter");
+      await page.getByTestId("git-menu-pull").press("Enter");
       await expect.poll(() => gitActs(page)).toEqual(["git_pull"]);
       await expect(menu).not.toHaveAccessibleName(new RegExp(words.pull));
 
