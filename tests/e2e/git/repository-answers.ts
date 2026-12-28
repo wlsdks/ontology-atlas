@@ -3,7 +3,7 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import type { ListedRefs } from "@/shared/contract/git-history";
+import type { ListedRefs, PastDefault, RefFork } from "@/shared/contract/git-history";
 import type { GitChangedRow, GitFileLines, GitRepositoryChanges } from "@/shared/lib/git/repository/changes";
 import type { GitPastCommit, GitRepositoryCommit } from "@/shared/lib/git/repository/history";
 
@@ -86,8 +86,12 @@ export interface RepositoryAnswers {
   refs?: ListedRefs;
   /** The commits of another branch, tag or worktree, by the commit it stands on. */
   histories?: Record<string, GitPastCommit[]>;
-  /** How many commits of a branch the checked-out one does not hold, by the commit it stands on. */
-  notInHead?: Record<string, number>;
+  /** Commits that the default branch does not hold, by branch; no default branch when absent. */
+  past?: PastDefault;
+  /** Where the commits from one left the default branch, by its hash. */
+  forks?: Record<string, RefFork>;
+  /** How long the two reads above take. */
+  pastMs?: number;
   /** One answer a read, the last one repeated; an error's words make the read fail. */
   changes: (GitRepositoryChanges | string)[];
   /** How long the list takes to read. The count alone is quicker, as in Git. */
@@ -187,9 +191,14 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
       lines: answers.lines ?? [], opened, recordedLines: [...linesByPath.values()], linesOfChange: LINES_OF_CHANGE, plainCommit: commitLike("") },
   );
   const refs = answers.refs ?? refsWith();
+  const later = async <T,>(answer: T): Promise<T> => {
+    if (answers.pastMs) await new Promise((resolve) => setTimeout(resolve, answers.pastMs));
+    return answer;
+  };
   await fakeOperations(page, {
     repository_refs: () => ({ kind: "read", refs }),
-    commits_not_in_head: ({ hash }) => ({ kind: "read", count: answers.notInHead?.[hash] ?? null }),
+    commits_past_default: () => later({ kind: "read", past: answers.past ?? null }),
+    fork_of_ref: ({ hash }) => later({ kind: "read", fork: answers.forks?.[hash] ?? null }),
     merged_commits: ({ merge, skip }) => {
       const brought = answers.merged?.[merge] ?? [];
       return { kind: "read", commits: brought.slice(skip, skip + 200), more: brought.length > skip + 200 };

@@ -1,10 +1,13 @@
 import { useCallback, useImperativeHandle, useState, type Ref } from "react";
+import { useTranslations } from "use-intl";
 
 import type { ListedRefs } from "@/shared/contract/git-history";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 
+import type { AgentState } from "../lib/agents-on-branches";
 import { placeId, type GitPlace } from "../lib/git-place";
 import { lookedAt } from "../lib/looked-at";
+import { useFork } from "../model/use-fork";
 import { useCommitName } from "../model/use-commit-name";
 import type { NameCommit, OpenedCommit } from "../model/use-opened-commit";
 import { useRepositoryChanges, type ReadBeside } from "../model/use-repository-changes";
@@ -25,12 +28,14 @@ const NO_NAMES: ReadonlyMap<string, string> = new Map();
  * The list and the page of what the sidebar has open: the uncommitted files, the commits of a branch, tag
  * or worktree, or a stash. The files are read whichever stands, for the bar tells of no other commit than they do.
  */
-export function Repository({ ref, vaultPath, place, refs, documentNames = NO_NAMES, status, document, onDocumentRead, commit, nameCommit, onOpenInHistory, readBar, onActed, onPull, listSeat }: {
+export function Repository({ ref, vaultPath, place, refs, agents, documentNames = NO_NAMES, status, document, onDocumentRead, commit, nameCommit, onOpenInHistory, readBar, onActed, onPull, listSeat }: {
   ref?: Ref<RepositoryHandle>;
   vaultPath: string;
   place: Exclude<GitPlace, { kind: "ontology" }>;
   /** What the repository names; `null` until it is read. */
   refs: ListedRefs | null;
+  /** The agents seen on each branch, by its name. */
+  agents: ReadonlyMap<string, AgentState>;
   documentNames?: ReadonlyMap<string, string>;
   status: GitStatusResult;
   document?: string;
@@ -48,6 +53,7 @@ export function Repository({ ref, vaultPath, place, refs, documentNames = NO_NAM
   /** In the title bar: where the press that brings the list stands on a narrow page. */
   listSeat: HTMLElement | null;
 }) {
+  const t = useTranslations("atlasGit");
   const changes = useRepositoryChanges(vaultPath, readBar);
   const { refresh, read } = changes;
   const { shown } = read;
@@ -69,9 +75,12 @@ export function Repository({ ref, vaultPath, place, refs, documentNames = NO_NAM
   };
 
   const looked = refs === null ? null : lookedAt(refs, place);
-  const commitsFacts = useCommitsFacts(vaultPath, refs, looked);
+  const { factsOf, noteOf } = useCommitsFacts();
   const stashFacts = useStashFacts();
   const id = placeId(place);
+  const isHere = place.kind === "history";
+  const commits = looked?.kind === "commits" ? looked : null;
+  const fork = useFork(vaultPath, isHere ? (shown?.head ?? null) : (commits?.start ?? null), refs);
   if (place.kind === "changes") {
     return (
       <ChangesView
@@ -97,25 +106,31 @@ export function Repository({ ref, vaultPath, place, refs, documentNames = NO_NAM
         key={id}
         vaultPath={vaultPath}
         hash={place.hash}
-        head={() => <PlaceHead name={stash?.message ?? ""} facts={stash && stashFacts(stash)} />}
+        head={() => <PlaceHead kind="stash" name={stash?.message ?? ""} facts={stash && stashFacts(stash)} />}
         listSeat={listSeat}
       />
     );
   }
-  const isHere = place.kind === "history";
-  const commits = looked?.kind === "commits" ? looked : null;
+  const alone = isHere && refs?.head.kind === "detached" ? refs.head.hash.slice(0, 7) : null;
+  const headOf = () => {
+    if (alone !== null) return <PlaceHead kind="history" name={alone} facts={t("place.alone")} note={t("place.aloneNote")} />;
+    if (isHere) return null;
+    const name = commits?.worktree?.folderName ?? commits?.name ?? ("name" in place ? place.name : "");
+    return <PlaceHead kind={place.kind} name={name} facts={factsOf(commits, fork.read?.fork ?? null)} note={noteOf(refs, commits, (commits?.branch && agents.get(commits.branch.name)) ?? null)} />;
+  };
   return (
     <CommitsView
       key={id}
       vaultPath={vaultPath}
       of={isHere ? { id: null, head: shown === null ? undefined : shown.head } : { id, head: commits === null ? undefined : commits.start }}
+      fork={fork}
       isBranch={isHere ? shown?.branch != null : place.kind !== "worktree" || commits?.branch != null}
       status={status}
       upstream={isHere ? (status.upstream !== null && status.upstreamHash ? { name: status.upstream, hash: status.upstreamHash } : null) : (commits?.upstream ?? null)}
       ownName={name.identity?.name ?? null}
       uncommitted={shown?.total ?? 0}
       acts={acts}
-      head={isHere ? null : <PlaceHead name={commits?.name ?? ("name" in place ? place.name : "")} facts={commitsFacts} />}
+      head={headOf()}
       commit={commit}
       nameCommit={nameCommit}
       listSeat={listSeat}

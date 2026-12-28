@@ -162,7 +162,7 @@ function StashFiles({ ref, files, inView, scrollRef, happened, onOpen, onRead }:
     <ul ref={listRef} aria-label={t("history.fileCount", { count: files.length })} data-testid="git-stash-files" onKeyDown={onKey} onBlur={onBlur} className="relative transition-none" style={{ height }}>
       {drawn.map(({ item, key, top }) => {
         if (item.kind === "heading") return <ListHeading key={key} top={top} height={item.height} text={item.text} className="font-mono" />;
-        if (item.kind === "gap") return null;
+        if (item.kind !== "row") return null;
         const file = files[item.index]!;
         const isInView = file.path === inView;
         const words = happened(file);

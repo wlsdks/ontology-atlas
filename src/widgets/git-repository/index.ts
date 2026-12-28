@@ -2,6 +2,7 @@ export { Repository, type RepositoryHandle } from "./ui/Repository";
 export { GitSidebar } from "./ui/side/GitSidebar";
 export { useSideFold, type SideFold } from "./ui/side/use-side-fold";
 export { CHANGES, HISTORY, ONTOLOGY, placeId, placeOfId, type GitPlace } from "./lib/git-place";
+export { agentsOnBranches, mostPressing, type AgentState } from "./lib/agents-on-branches";
 export { lookedAt } from "./lib/looked-at";
 export { keepOpenedCommit, type NameCommit, type OpenedCommit } from "./model/use-opened-commit";
 export { CommitNameFields } from "./ui/form/CommitNameFields";

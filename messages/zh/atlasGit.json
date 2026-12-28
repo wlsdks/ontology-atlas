@@ -218,7 +218,8 @@
       "unnamed": "请先在 Changes 中查看一并提交的文件。",
       "detached": "切换到分支后即可操作",
       "merging": "请先完成或中止合并。"
-    }
+    },
+    "justNow": "刚刚"
   },
   "merge": {
     "title": "合并未完成",
@@ -302,7 +303,12 @@
     "open": "{agent} 已打开",
     "several": "{count, number} 个智能体会话",
     "severalWaiting": "{count, number} 个智能体会话，{waiting, number} 个在等你回应",
-    "hint": "Atlas 只能看到在此文件夹中启动的 Claude Code 会话。其他智能体也可能正在这里工作。"
+    "hint": "Atlas 只能看到在此文件夹中启动的 Claude Code 会话。其他智能体也可能正在这里工作。",
+    "row": {
+      "waiting": "等你回应",
+      "working": "工作中",
+      "open": "已打开"
+    }
   },
   "files": {
     "title": "未提交的更改",
@@ -379,7 +385,8 @@
     "upstreamHere": "{upstream} 所在的位置",
     "brought": "{count, number} 个提交",
     "fileCount": "{count, number} 个文件",
-    "broughtFailed": "无法读取。按下可重试。"
+    "broughtFailed": "无法读取。按下可重试。",
+    "sharedFromHere": "从这里起都在 {branch} 中"
   },
   "stale": {
     "commits": "无法重新读取提交",
@@ -505,12 +512,18 @@
     "submodules": "Submodules",
     "noStashes": "Stash 的更改保存在这里",
     "noMatch": "没有匹配的名称",
-    "more": "另有 {count, number} 个"
+    "more": "另有 {count, number} 个",
+    "notInDefault": "不在 {branch} 中"
   },
   "place": {
     "notHeld": "{count, number} 个提交不在 {branch} 中",
-    "allHeld": "它的提交都在 {branch} 中",
-    "openIn": "已在 {folder} 文件夹中打开，无法在此 Switch",
-    "stashedAt": "{when}，来自 {branch}"
+    "openIn": "已在文件夹 {folder} 中打开",
+    "stashedAt": "{when}，来自 {branch}",
+    "notHeldFiles": "{count, number} 个提交、{files, number} 个文件不在 {branch} 中",
+    "apart": "{count, number} 个提交与 {branch} 没有关联",
+    "agentWorks": "智能体正在文件夹 {folder} 中工作",
+    "agentWaits": "智能体在文件夹 {folder} 中等你回应",
+    "alone": "当前在一个提交上，不在分支上",
+    "aloneNote": "要保留在这里创建的提交，需要一个分支。"
   }
 }

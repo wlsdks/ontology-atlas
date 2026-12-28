@@ -11,7 +11,10 @@ export type SideLevel = 0 | 1 | 2;
 export type SideRow =
   | { kind: "place"; key: string; place: GitPlace; count: number | null }
   | { kind: "section"; key: string; section: SideSection; count: number; isOpen: boolean }
-  | { kind: "folder"; key: string; name: string; count: number; isOpen: boolean }
+  /** `branches` for a folder of local branches, whose numbers stand beside each of them. */
+  | { kind: "folder"; key: string; name: string; count: number; isOpen: boolean; branches: readonly LocalBranch[] | null }
+  /** The commit that is checked out alone, on no branch. */
+  | { kind: "head"; key: string; hash: string }
   /** `title` is the whole name, or the folder of a worktree. */
   | { kind: "name"; key: string; place: GitPlace; level: SideLevel; name: string; title: string; branch: LocalBranch | null }
   /** Nothing opens: the commit it is set to stands beside it. */
@@ -94,7 +97,8 @@ export function sideRows({ refs, folds, typed, changes, hasOntology }: {
   };
 
   const branches = refs.branches.filter((branch) => matches(branch.name));
-  section("branches", { count: refs.branches.length, left: refs.leftOut.branches, matched: branches.length }, () => {
+  const alone = refs.head.kind === "detached" && matches(refs.head.hash) ? refs.head.hash : null;
+  section("branches", { count: refs.branches.length, left: refs.leftOut.branches, matched: branches.length + (alone === null ? 0 : 1) }, () => {
     const loose: LocalBranch[] = [];
     const folders = new Map<string, LocalBranch[]>();
     for (const branch of branches) {
@@ -105,12 +109,13 @@ export function sideRows({ refs, folds, typed, changes, hasOntology }: {
     const base = DEFAULT_BRANCHES.find((name) => refs.branches.some((branch) => branch.name === name));
     const order = (branch: LocalBranch) => (branch.isCurrent ? 0 : branch.name === base ? 1 : 2);
     return [
+      ...(alone === null ? [] : [{ kind: "head", key: "head", hash: alone } as const]),
       ...loose.sort((a, b) => order(a) - order(b)).map((branch) => nameRow({ kind: "branch", name: branch.name }, 1, branch.name, branch.name, branch)),
       ...[...folders].flatMap(([folder, held]): SideRow[] => {
         const key = `branches/${folder}`;
         const open = isOpen(key, false);
         return [
-          { kind: "folder", key, name: folder, count: held.length, isOpen: open },
+          { kind: "folder", key, name: folder, count: held.length, isOpen: open, branches: held },
           ...(open ? held.map((branch) => nameRow({ kind: "branch", name: branch.name }, 2, branch.name.slice(folder.length + 1), branch.name, branch)) : []),
         ];
       }),
@@ -128,7 +133,7 @@ export function sideRows({ refs, folds, typed, changes, hasOntology }: {
         const open = isOpen(key, refs.remotes.length === 1);
         const more: SideRow[] = leftOut > 0 && !isLooking ? [{ kind: "note", key: `${key} more`, says: "more", count: leftOut }] : [];
         return [
-          { kind: "folder", key, name: remote, count: held.length + (isLooking ? 0 : leftOut), isOpen: open },
+          { kind: "folder", key, name: remote, count: held.length + (isLooking ? 0 : leftOut), isOpen: open, branches: null },
           ...(open ? [...held.map((branch) => nameRow({ kind: "remote", name: `${remote}/${branch.name}` }, 2, branch.name, `${remote}/${branch.name}`)), ...more] : []),
         ];
       }),
@@ -171,14 +176,11 @@ export function sideItems(rows: readonly SideRow[]): ListItem[] {
 
 /** The row Left goes to from one that does not fold: what it stands under. */
 export function rowOver(rows: readonly SideRow[], index: number): number {
-  const levelOf = (row: SideRow) => (row.kind === "section" || row.kind === "place" ? 0 : row.kind === "folder" || row.kind === "submodule" || row.kind === "note" ? 1 : row.level);
+  const levelOf = (row: SideRow) => (row.kind === "section" || row.kind === "place" ? 0 : row.kind === "folder" || row.kind === "submodule" || row.kind === "head" || row.kind === "note" ? 1 : row.level);
   const level = levelOf(rows[index]!);
   for (let above = index - 1; above >= 0; above -= 1) if (levelOf(rows[above]!) < level) return above;
   return index;
 }
 
-/** `1↑ 5↓`; `null` for a branch even with the one it follows, or where Git took too long to count. */
-export function apartOf(branch: LocalBranch | null): { ahead: number; behind: number } | null {
-  const apart = branch?.upstream?.kind === "held" ? branch.upstream.apart : null;
-  return apart && (apart.ahead > 0 || apart.behind > 0) ? apart : null;
-}
+/** Commits of the branch it follows that it lacks, as of the last fetch; 0 also where Git took too long to count. */
+export const behindOf = (branch: LocalBranch | null): number => (branch?.upstream?.kind === "held" ? (branch.upstream.apart?.behind ?? 0) : 0);

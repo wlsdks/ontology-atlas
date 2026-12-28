@@ -12,7 +12,7 @@ import { dayApart } from "../../lib/day-apart";
 import { useMergedCommits } from "../../model/use-merged-commits";
 import type { PastCommits } from "../../model/use-past-commits";
 import type { ListHandle } from "../files/use-file-rows";
-import { DayHeading, StayingHeading } from "../ListLine";
+import { CutLine, DayHeading, StayingHeading } from "../ListLine";
 import { useListWindow } from "../use-list-window";
 import { LandedCommitRow, MergedCommitRow, RestRow } from "./CommitRow";
 
@@ -32,9 +32,11 @@ export interface SearchReturn {
 }
 
 /** The commits of one branch that are read, a heading for each day; over a search's answer the first says how many were found. */
-export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, room, scrollRef, returnTo, onReturned, onOpen, onNearEnd }: {
+export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, opened, room, scrollRef, returnTo, onReturned, onOpen, onNearEnd }: {
   ref?: Ref<Pick<ListHandle, "focus">>;
   vaultPath: string;
+  /** Where these commits left the default branch, by its name; `null` where there is no such place among them. */
+  fork: { hash: string; defaultBranch: string } | null;
   /** Where the remote's branch stood at the last fetch. */
   upstream: { name: string; hash: string } | null;
   past: PastCommits;
@@ -56,6 +58,11 @@ export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, ro
   const commits = useMemo(() => (query === null ? past.commits : eachChangeOnce(past.commits)), [past.commits, query]);
   const { opened: unfolded, merged, failed, toggle, readMore } = useMergedCommits(vaultPath);
   const rows = useMemo(() => landedRows(commits, unfolded, merged), [commits, unfolded, merged]);
+  /** The cut that is drawn. Another one waits until its place is under what is drawn, or comes with a newer commit: no line moves for it. */
+  const newest = past.commits[0]?.hash;
+  const [cut, setCut] = useState({ fork, newest });
+  if (cut.newest !== newest) setCut({ fork, newest });
+  const cutAt = query === null ? (cut.fork?.hash ?? null) : null;
   const { items, itemOfRow } = useMemo(() => {
     const now = new Date();
     const headingOf = (isoTime: string): CommitsHeading => {
@@ -66,11 +73,11 @@ export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, ro
       if (apart === 1) return { text: t("history.yesterday"), beside: date };
       return { text: date, beside: format.dateTime(day, { weekday: "long" }) };
     };
-    const lines = commitItems(rows, headingOf);
+    const lines = commitItems(rows, headingOf, cutAt);
     const places: number[] = [];
     for (const [place, line] of lines.entries()) if (line.kind === "row") places[line.index] = place;
     return { items: lines, itemOfRow: places };
-  }, [rows, format, t]);
+  }, [rows, format, t, cutAt]);
 
   const [focused, setFocused] = useState<number | null>(null);
   const { listRef, height, drawn, first, rendered, showItem } = useListWindow(items, scrollRef, focused === null ? null : (itemOfRow[focused] ?? null), { ceiling: DAY_HEIGHT });
@@ -127,6 +134,10 @@ export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, ro
   }, [returnTo, scrollRef]);
 
   const lastDrawn = drawn.findLast((line) => line.item.kind === "row")?.item;
+  const lastDrawnRow = lastDrawn?.kind === "row" ? lastDrawn.index : -1;
+  const rowOf = (hash: string | undefined) => (hash === undefined ? -1 : rows.findIndex((row) => row.kind === "landed" && row.commit.hash === hash));
+  if (cut.fork?.hash !== fork?.hash && [cut.fork?.hash, fork?.hash].every((hash) => hash === undefined || rowOf(hash) === -1 || rowOf(hash) > lastDrawnRow)) setCut({ fork, newest });
+  const cutRow = cutAt === null ? -1 : rowOf(cutAt);
   const isNearEnd = past.more && lastDrawn?.kind === "row" && lastDrawn.index >= rows.length - ROWS_AHEAD;
   useEffect(() => {
     if (isNearEnd) onNearEnd();
@@ -147,7 +158,8 @@ export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, ro
     }
   };
 
-  const place = placeOfLine(items, rows, first);
+  // Over the first day the cut stands by itself.
+  const place = items[first]?.kind === "cut" && first === 0 ? null : placeOfLine(items, rows, first);
   const foundCount = query === null ? null : t(more ? "history.foundMore" : "history.found", { count: commits.length });
   const headingOfMerge = (merge: GitPastCommit) => {
     const { title, pullRequest } = readSubject(merge);
@@ -171,6 +183,7 @@ export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, ro
         // The first in view is said by the heading that stays, which stands over it.
         if (item.kind === "heading") return item === items[first] ? null : <DayHeading key={key} top={top} height={item.height} text={item.text} beside={item.beside ?? null} />;
         if (item.kind === "gap") return null;
+        if (item.kind === "cut") return <CutLine key={key} top={top} height={item.height} text={t("history.sharedFromHere", { branch: cut.fork?.defaultBranch ?? "" })} />;
         const { index, height } = item;
         const row = rows[index]!;
         const line = { index, top, height, tabIndex: tabIndexOf(index), onFocus };
@@ -188,6 +201,7 @@ export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, ro
             commit={commit}
             otherAuthor={isOwn(commit.author) ? null : commit.author}
             upstream={upstream?.hash === commit.hash && index > 0 ? upstream.name : null}
+            isOwn={index < cutRow}
             isUnfolded={row.isOpen}
             onToggle={toggle}
           />

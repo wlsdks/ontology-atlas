@@ -49,12 +49,14 @@ function Beside({ id, beside, found, label }: { id?: string; beside: BesideTitle
 const inkOf = (isOpen: boolean) => (isOpen ? "text-[color:var(--color-text-primary)]" : SECONDARY);
 
 /** One commit of the branch: what it did, and one thing beside it. A merge opens in place to the commits it brought. */
-export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, top, height, isOpen, tabIndex, room, found, otherAuthor, upstream, isUnfolded, onOpen, onFocus, onToggle }: RowPlace & {
+export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, top, height, isOpen, tabIndex, room, found, otherAuthor, upstream, isOwn, isUnfolded, onOpen, onFocus, onToggle }: RowPlace & {
   commit: GitPastCommit;
   /** Who made it, where that is not the person here. */
   otherAuthor: string | null;
   /** The remote's branch, on the commit it stands on where newer ones are only here. */
   upstream: string | null;
+  /** The default branch does not hold it yet: a merge among these only brought others in, and steps back. */
+  isOwn: boolean;
   /** The commits it brought stand under it. */
   isUnfolded: boolean;
   onToggle: (merge: string, isOpen: boolean) => void;
@@ -64,7 +66,7 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
   const beside = besideTitle(commit, { upstream, otherAuthor, found });
   const brought = t("history.brought", { count: commit.brought ?? 0 });
   return (
-    <ListLine top={top} height={height} data-testid="git-commit-row" data-commit={commit.hash} className="-left-4 right-0">
+    <ListLine top={top} height={height} data-testid="git-commit-row" data-commit={commit.hash} data-own={isOwn || undefined} className="-left-4 right-0">
       <div className={cn("group relative flex w-full min-w-0 items-center gap-3.5 rounded-card pl-4 text-body", pageRowClass(isOpen), !isOpen && cn("pr-2.5", HOVER))}>
         <RowButton
           data-row-index={index}
@@ -97,7 +99,7 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
           </button>
         ) : null}
         <span className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-3.5 whitespace-nowrap">
-          <Subject id={`${id}-title`} text={readSubject(commit).title} found={found} room={room} className={inkOf(isOpen)} />
+          <Subject id={`${id}-title`} text={readSubject(commit).title} found={found} room={room} className={isOwn && commit.merge && !isOpen ? TERTIARY : inkOf(isOpen)} />
           {beside === null ? null : <Beside id={`${id}-beside`} beside={beside} found={found} label={beside.text === upstream ? t("history.upstreamHere", { upstream }) : undefined} />}
         </span>
       </div>

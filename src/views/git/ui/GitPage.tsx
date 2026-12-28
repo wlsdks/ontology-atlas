@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 
 import { useTurnWait } from "@/shared/lib/git/repository/turn-wait";
+import { useAgentsHere } from "@/shared/lib/git/use-agents-here";
 import { cn } from "@/shared/lib/cn";
 import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
 import type { GitSearch } from "@/shared/lib/navigation/screen-searches";
@@ -12,7 +13,7 @@ import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { usePageFolds } from "@/shared/lib/navigation/use-page-folds";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { describeRemoteState, useFollowVaultChanges, type RemoteAction } from "@/widgets/atlas-git-panel";
-import { CHANGES, GitSidebar, pushHeldBy, refreshChangedFileCount, Repository, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useSideFold, type RepositoryHandle } from "@/widgets/git-repository";
+import { agentsOnBranches, CHANGES, GitSidebar, pushHeldBy, refreshChangedFileCount, Repository, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useSideFold, type RepositoryHandle } from "@/widgets/git-repository";
 
 import { readSyncBar, type WaitReason } from "../model/sync-bar";
 import { useConnectRemote } from "../model/use-connect-remote";
@@ -20,7 +21,7 @@ import { useGitInit } from "../model/use-git-init";
 import { useGitProbe } from "../model/use-git-probe";
 import { useGitPlace } from "../model/use-git-place";
 import { useOpenFolder } from "../model/use-open-folder";
-import { usePushSkipsHook, useRepositoryState } from "../model/use-repository-state";
+import { usePastDefault, usePushSkipsHook, useRepositoryState } from "../model/use-repository-state";
 import { standingOf, useSyncActs } from "../model/use-sync-acts";
 import { BranchLine } from "./bar/BranchLine";
 import { ConnectRemote } from "./bar/ConnectRemote";
@@ -49,6 +50,9 @@ export function GitPage({ search }: { search: GitSearch }) {
   const { vaultPath, reading, documentNames, pickAnother } = useOpenFolder();
   const { gitInstalled, probeGit } = useGitProbe(vaultPath);
   const { state, refs, freshRefs, unreadable, readState, landed, isOnScreen } = useRepositoryState(vaultPath, failureLookup);
+  const past = usePastDefault(vaultPath, freshRefs);
+  const sessions = useAgentsHere(vaultPath);
+  const agents = useMemo(() => agentsOnBranches(refs, sessions), [refs, sessions]);
   const changedFiles = useKnownChangedFileCount(vaultPath);
   const { place, goTo, document: askedDocument, dropDocument, commit, nameCommit, openInHistory } = useGitPlace(search, vaultPath, { changedFiles, refs: freshRefs, hasOntology: reading !== null });
 
@@ -218,7 +222,7 @@ export function GitPage({ search }: { search: GitSearch }) {
           ) : null
         }
         hasFoldedActions
-        meta={stage === "ready" && status && vaultPath ? <BranchLine status={status} vaultPath={vaultPath} /> : null}
+        meta={stage === "ready" && status && vaultPath ? <BranchLine status={status} sessions={sessions} /> : null}
         actions={
           bar ? (
             <SyncBar
@@ -257,7 +261,7 @@ export function GitPage({ search }: { search: GitSearch }) {
       ) : null}
       {stage === "ready" && vaultPath && status ? (
         <div className="relative flex min-h-0 flex-1">
-          {side.isShown ? <GitSidebar ref={sideRef} key={vaultPath} vaultPath={vaultPath} refs={refs} changes={changedFiles} reading={reading} place={place} fold={side} onOpen={goTo} /> : null}
+          {side.isShown ? <GitSidebar ref={sideRef} key={vaultPath} vaultPath={vaultPath} refs={refs} past={past} agents={agents} changes={changedFiles} reading={reading} place={place} fold={side} onOpen={goTo} /> : null}
           {side.isOver ? <div aria-hidden data-testid="git-side-outside" onPointerDown={side.close} className="absolute inset-0 z-9" /> : null}
           <div inert={side.isOver} className={cn("flex min-h-0 min-w-0 flex-1 flex-col", side.isOver && "opacity-(--opacity-stepped-back)")}>
             {place.kind === "ontology" ? (
@@ -277,6 +281,7 @@ export function GitPage({ search }: { search: GitSearch }) {
                 vaultPath={vaultPath}
                 place={place}
                 refs={refs}
+                agents={agents}
                 documentNames={documentNames}
                 status={status}
                 document={askedDocument}

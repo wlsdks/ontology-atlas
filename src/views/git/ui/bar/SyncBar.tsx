@@ -9,7 +9,7 @@ import { ChromeGroup, ChromeSegment } from "@/shared/ui/controls/chrome-group";
 import { Tooltip } from "@/shared/ui/hints/tooltip";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { ACTIONS_FOLDED } from "@/shared/ui/layout/page-header-bar";
-import { LastFetch, type RemoteAction } from "@/widgets/atlas-git-panel";
+import { LastFetch, useLastFetch, type RemoteAction } from "@/widgets/atlas-git-panel";
 
 import type { BarFact, SyncBar as Reading, WaitReason } from "../../model/sync-bar";
 import type { SyncMessage } from "../../model/use-sync-acts";
@@ -71,10 +71,11 @@ export function SyncBar({
     wordsFor === "fetch" ? t("remoteBusy") : wordsFor === "pull" ? t("track.pulling") : wordsFor === "push" ? t("track.pushing") : null;
   const told = message?.place === "bar" ? message.text : words;
   const { presses } = reading;
-  const press = (kind: RemoteAction, label: string, hint?: string) => {
+  const fetched = useLastFetch(lastFetchMs);
+  const press = (kind: RemoteAction, label: string, hint?: string, beside?: ReactNode) => {
     if (!presses) return null;
     const { waits, calls, count } = presses[kind];
-    const spoken = count > 0 ? t(kind === "pull" ? "bar.toPull" : "bar.toPush", { count }) : null;
+    const spoken = kind === "fetch" ? (fetched?.whole ?? null) : count > 0 ? t(kind === "pull" ? "bar.toPull" : "bar.toPush", { count }) : null;
     return (
       <ChromeSegment
         data-testid={`git-${kind}`}
@@ -82,7 +83,7 @@ export function SyncBar({
         emphasis={calls}
         waiting={waits !== null}
         title={[spoken, hint].filter(Boolean).join(". ") || undefined}
-        badge={count > 0 ? <span aria-hidden className="tabular-nums">{count}</span> : null}
+        badge={count > 0 ? <span aria-hidden className="tabular-nums">{count}</span> : beside}
         onClick={() => onPress(kind, waits)}
         className={cn("min-w-12 justify-center", calls && "bg-transparent")}
       >
@@ -118,9 +119,7 @@ export function SyncBar({
             <FactWords fact={fact} />
           </li>
         ))}
-        {lastFetchMs !== null ? (
-          <li data-fact="last-fetch" className={cn(FACT, ROOMY, "text-[color:var(--color-text-tertiary)]")}><LastFetch atMs={lastFetchMs} /></li>
-        ) : neverFetched ? (
+        {neverFetched ? (
           <li data-fact="never-fetched" className={cn(FACT, "@max-fold/page:hidden", "text-[color:var(--color-text-tertiary)]")}>{t("bar.noFetch")}</li>
         ) : null}
         {skipsHook ? (
@@ -134,7 +133,7 @@ export function SyncBar({
       {presses ? (
         <>
           <ChromeGroup aria-label={t("track.remoteBare")} data-testid="git-sync" className={cn(ACTIONS_FOLDED.gone, "bg-[color:var(--color-overlay-1)] shadow-none")}>
-            {press("fetch", t("remoteFetch"))}
+            {press("fetch", t("remoteFetch"), undefined, fetched && <span aria-hidden data-fact="last-fetch" className={cn(ROOMY, "text-label text-[color:var(--color-text-tertiary)] tabular-nums")}>{fetched.age}</span>)}
             {press("pull", t("track.pullLabel"))}
             {press("push", t("remotePush"), pushHint)}
           </ChromeGroup>

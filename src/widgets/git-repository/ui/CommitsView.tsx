@@ -12,6 +12,7 @@ import { GIT_LIST_COLUMN } from "@/shared/ui/tokens/git-frame";
 
 import { canTakeBack } from "../model/take-back";
 import { NONE_MEANWHILE, useOpenedCommit, type NameCommit } from "../model/use-opened-commit";
+import type { ForkRead } from "../model/use-fork";
 import { hasLeft, usePastCommits, type CommitsOf } from "../model/use-past-commits";
 import type { ListHandle } from "./files/use-file-rows";
 import { ListNotice } from "./files/ListNotice";
@@ -22,10 +23,15 @@ import { readingPlace } from "./pane/reading-place";
 import { EMPTY_PAGE, LIST_AND_PAGE, LIST_END } from "./section-class";
 import { useWidth } from "./use-width";
 
+/** Git answers where a branch left the default one in a few milliseconds; a slow answer keeps no commit from the screen. */
+const FORK_WAITED_FOR_MS = 300;
+
 /** The commits of what is checked out, or of a branch, tag or worktree beside it, and the one that is open. */
-export function CommitsView({ vaultPath, of, isBranch, status, upstream, ownName, uncommitted, acts, head, commit: named, nameCommit, listSeat }: {
+export function CommitsView({ vaultPath, of, fork, isBranch, status, upstream, ownName, uncommitted, acts, head, commit: named, nameCommit, listSeat }: {
   vaultPath: string;
   of: CommitsOf;
+  /** Where they left the default branch; the list waits a moment for it, so that no line of it moves later. */
+  fork: { read: ForkRead | null; isAnswered: boolean };
   /** A branch holds them. On no branch, as in a bisect, a commit missing here may well stand on the one left behind. */
   isBranch: boolean;
   status: GitStatusResult;
@@ -95,6 +101,10 @@ export function CommitsView({ vaultPath, of, isBranch, status, upstream, ownName
       openCommit(first.hash);
       showContent();
     });
+  const isForkLate = useDelayedVisible(!fork.isAnswered, FORK_WAITED_FOR_MS);
+  const [isListed, setListed] = useState(false);
+  if (!isListed && past.shown !== null && (fork.isAnswered || isForkLate)) setListed(true);
+  const forkAt = fork.read?.fork ?? null;
   const isReading = useDelayedVisible(past.shown === null && !past.failed);
   const count = past.shown ? (past.shown.more ? `${past.shown.commits.length}+` : past.shown.commits.length) : null;
 
@@ -132,10 +142,11 @@ export function CommitsView({ vaultPath, of, isBranch, status, upstream, ownName
             ) : null}
           </div>
           <div data-closes-up="" className="pb-4">
-            {past.shown && past.shown.commits.length > 0 ? (
+            {isListed && past.shown && past.shown.commits.length > 0 ? (
               <CommitList
                 ref={commitListRef}
                 vaultPath={vaultPath}
+                fork={forkAt?.hash ? { hash: forkAt.hash, defaultBranch: forkAt.defaultBranch } : null}
                 upstream={upstream}
                 past={past.shown}
                 ownName={ownName}

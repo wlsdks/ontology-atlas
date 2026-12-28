@@ -218,7 +218,8 @@
       "unnamed": "함께 커밋된 파일을 Changes에서 먼저 확인하세요.",
       "detached": "브랜치를 열면 할 수 있어요",
       "merging": "먼저 머지를 마치거나 중단하세요."
-    }
+    },
+    "justNow": "방금"
   },
   "merge": {
     "title": "끝나지 않은 머지",
@@ -302,7 +303,12 @@
     "open": "{agent} 세션이 열려 있음",
     "several": "에이전트 세션 {count, number}개",
     "severalWaiting": "에이전트 세션 {count, number}개, {waiting, number}개가 내 답을 기다림",
-    "hint": "이 폴더에서 시작한 Claude Code 세션만 보여요. 다른 에이전트도 여기서 작업 중일 수 있어요."
+    "hint": "이 폴더에서 시작한 Claude Code 세션만 보여요. 다른 에이전트도 여기서 작업 중일 수 있어요.",
+    "row": {
+      "waiting": "답 필요",
+      "working": "작업 중",
+      "open": "열림"
+    }
   },
   "files": {
     "title": "커밋 안 한 변경",
@@ -379,7 +385,8 @@
     "upstreamHere": "{upstream}이 있는 자리",
     "brought": "커밋 {count, number}개",
     "fileCount": "파일 {count, number}개",
-    "broughtFailed": "읽지 못했어요. 누르면 다시 읽어요."
+    "broughtFailed": "읽지 못했어요. 누르면 다시 읽어요.",
+    "sharedFromHere": "여기부터 모두 {branch}에 있어요"
   },
   "stale": {
     "commits": "커밋을 다시 읽지 못했어요",
@@ -505,12 +512,18 @@
     "submodules": "Submodules",
     "noStashes": "Stash한 변경이 여기 보관돼요",
     "noMatch": "맞는 이름이 없어요",
-    "more": "외 {count, number}개"
+    "more": "외 {count, number}개",
+    "notInDefault": "{branch}에 없는 커밋"
   },
   "place": {
-    "notHeld": "커밋 {count, number}개가 {branch}에 없어요",
-    "allHeld": "커밋이 모두 {branch}에 있어요",
-    "openIn": "{folder} 폴더에서 열려 있어 Switch할 수 없어요",
-    "stashedAt": "{when}, {branch}에서"
+    "notHeld": "{branch}에 없는 커밋 {count, number}개",
+    "openIn": "{folder} 폴더에 열려 있어요",
+    "stashedAt": "{when}, {branch}에서",
+    "notHeldFiles": "{branch}에 없는 커밋 {count, number}개, 파일 {files, number}개",
+    "apart": "{branch}과(와) 이어지지 않는 커밋 {count, number}개",
+    "agentWorks": "{folder} 폴더에서 에이전트가 작업 중이에요",
+    "agentWaits": "{folder} 폴더에서 에이전트가 답을 기다려요",
+    "alone": "브랜치가 아니라 커밋 하나에 있어요",
+    "aloneNote": "여기서 만든 커밋을 남기려면 브랜치가 필요해요."
   }
 }

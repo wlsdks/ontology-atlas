@@ -29,7 +29,7 @@ const heightOf: typeof measureElement = (file, entry, virtual) =>
     ? (virtual.measurementsCache[virtual.indexFromElement(file)]?.size ?? 0)
     : measureElement(file, entry, virtual);
 /** The narrowest page where the files of a commit stand beside their lines. */
-const FILES_BESIDE_FROM = 960;
+const FILES_BESIDE_FROM = 1160;
 /** JetBrains Mono's advance at `text-body`, and what a line has beside its text. */
 const LETTER_WIDTH = 7.8;
 const BESIDE_TEXT = 76;

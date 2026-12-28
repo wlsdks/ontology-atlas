@@ -58,6 +58,11 @@ describe("sideRows", () => {
   });
 });
 
+it("names the commit that is checked out alone over the branches, with none of them current", () => {
+  const alone = refsWith({ head: { kind: "detached", hash: at(9) }, branches: [branchLike("main", at(2))] });
+  expect(read({ refs: alone }).map(said).slice(3, 6)).toEqual(["v branches 1", "head", "  main"]);
+});
+
 it("opens what stands over the branch looked at, and nothing more over the checked-out one", () => {
   expect(foldsOver(REFS, { kind: "branch", name: "feat/chat" })).toEqual(["branches", "branches/feat"]);
   expect(foldsOver(REFS, { kind: "branch", name: "feat/list" })).toEqual(["branches"]);

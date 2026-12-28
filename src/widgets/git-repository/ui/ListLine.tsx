@@ -59,6 +59,15 @@ export function DayHeading({ top, height, text, beside }: { top: number; height:
   );
 }
 
+/** Parts a branch's own commits from those the default branch holds too. */
+export function CutLine({ top, height, text }: { top: number; height: number; text: string }) {
+  return (
+    <ListLine top={top} height={height} data-testid="git-cut" className={DAY}>
+      <span className="min-w-0 truncate text-[color:var(--color-text-tertiary)]">{text}</span>
+    </ListLine>
+  );
+}
+
 /** Stays over the history while it is scrolled: which day the first line in view is of, or which merge brought it, and how many a search found. */
 export function StayingHeading({ height, text, beside, count }: { height: number; text: string; beside: string | null; count: string | null }) {
   return (

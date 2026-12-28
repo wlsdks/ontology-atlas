@@ -72,7 +72,7 @@ export function FileList({ ref, label, rows, names, ticks, stalePaths, inView, i
         if (item.kind === "heading") {
           return <ListHeading key={key} data-line={key} top={top} height={item.height} text={item.text} className="pl-7 font-mono @max-[1036px]/git:pl-6.5" />;
         }
-        if (item.kind === "gap" || !row) return <ListLine key={key} aria-hidden top={top} height={item.height} />;
+        if (item.kind !== "row" || !row) return <ListLine key={key} aria-hidden top={top} height={item.height} />;
         return (
           <FileRow
             key={key}

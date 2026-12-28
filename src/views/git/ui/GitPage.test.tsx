@@ -9,7 +9,7 @@ import type { Doing } from "@/shared/contract/git";
 import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 import { addressOf, renderScreenInRouter } from "@/tests/helpers/app-router";
 import { invokeOf, type OperationFakes } from "@/tests/helpers/fake-operations";
-import { branchLike, refsWith } from "@/tests/helpers/repository-refs";
+import { branchLike, forkLike, refsWith } from "@/tests/helpers/repository-refs";
 
 import { gitSearch } from "@/shared/lib/navigation/screen-searches";
 import { lookAtGitAgain } from "@/shared/lib/open-vault/git-look";
@@ -70,7 +70,7 @@ function answerWith(answers: Record<string, Answer> = {}, fakes: OperationFakes 
     git_history: [],
     ...answers,
   };
-  native.invoke.mockImplementation(invokeOf({ repository_refs: () => ({ kind: "read", refs: REFS }), ...fakes }, async (command, input) => {
+  native.invoke.mockImplementation(invokeOf({ repository_refs: () => ({ kind: "read", refs: REFS }), commits_past_default: () => ({ kind: "read", past: null }), fork_of_ref: () => ({ kind: "read", fork: null }), ...fakes }, async (command, input) => {
     if (!(command in all)) return null;
     const answer = all[command];
     return typeof answer === "function" ? answer(input as Record<string, unknown>) : answer;
@@ -89,6 +89,9 @@ const READS = [
   "git_repository_history",
   // Every branch, tag, stash and worktree by name, for the sidebar.
   "repository_refs",
+  // How far each branch, and the open one, is from the default branch.
+  "commits_past_default",
+  "fork_of_ref",
   "git_agents_here",
   // Lists the texts that can be put back, and returns a file that an act cut short had left aside.
   "git_held_texts",
@@ -790,17 +793,16 @@ describe("the places of the sidebar", () => {
   });
 
   it("reads another branch from a press on it, and asks Git to change nothing", async () => {
-    answerWith(NOTHING, { commits_not_in_head: () => ({ kind: "read", count: 19 }) });
+    answerWith(NOTHING, { fork_of_ref: () => ({ kind: "read", fork: forkLike({ commits: 19, changedFiles: 4 }) }) });
     const { router } = await arrive();
     await waitFor(() => expect(document.querySelector('[data-side="branches/feat"]')).not.toBeNull());
     fireEvent.click(place("branches/feat"));
     fireEvent.click(place("branch:feat/other"));
     await waitFor(() => expect(addressOf(router)).toBe("/ko/git/?at=branch%3Afeat%2Fother"));
     expect(await screen.findByTestId("git-place-head")).toHaveTextContent("feat/other");
-    await waitFor(() => expect(screen.getByTestId("git-place-facts")).toHaveTextContent("커밋 19개가 main에 없어요"));
+    await waitFor(() => expect(screen.getByTestId("git-place-facts")).toHaveTextContent("main에 없는 커밋 19개, 파일 4개"));
     await waitFor(() => expect(called("git_repository_history")).toContainEqual(expect.objectContaining({ from: "a".repeat(40) })));
-    // How many of its commits are not here is a read of its own, for this press alone.
-    expect(beyondReads().filter((name) => name !== "commits_not_in_head")).toEqual([]);
+    expect(beyondReads()).toEqual([]);
   });
 
   it("falls back where the address names a branch that is gone", async () => {

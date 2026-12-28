@@ -1,33 +1,10 @@
-import { useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 
-import type { ListedRefs, Stash } from "@/shared/contract/git-history";
-import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
-import { commitsNotInHead } from "@/shared/lib/git/repository/refs";
+import type { ListedRefs, RefFork, Stash } from "@/shared/contract/git-history";
 
+import type { AgentState } from "../lib/agents-on-branches";
 import { dayApart } from "../lib/day-apart";
 import type { LookedAt } from "../lib/looked-at";
-
-/** Commits from `start` that what is checked out does not hold; `null` until Git has counted, or where it took too long. */
-function useNotInHead(vaultPath: string, start: string | null, head: string | null): number | null {
-  const asked = `${start} ${head}`;
-  const [counted, setCounted] = useState<{ asked: string; count: number | null } | null>(null);
-  useEffect(() => {
-    if (start === null || head === null || start === head) return undefined;
-    let isOver = false;
-    commitsNotInHead(vaultPath, start).then(
-      (count) => {
-        if (!isOver) setCounted({ asked, count });
-      },
-      (error: unknown) => reportWebviewError("unhandledrejection", error),
-    );
-    return () => {
-      isOver = true;
-    };
-  }, [vaultPath, start, head, asked]);
-  if (start !== null && start === head) return 0;
-  return counted?.asked === asked ? counted.count : null;
-}
 
 /** Another worktree's folder that has the branch checked out, by its own name. */
 export function heldIn(refs: ListedRefs, looked: LookedAt | null): string | null {
@@ -37,18 +14,24 @@ export function heldIn(refs: ListedRefs, looked: LookedAt | null): string | null
   return refs.worktrees.find((worktree) => worktree.path === path)?.folderName ?? path.split(/[\\/]/).pop() ?? path;
 }
 
-/** What the head over the list says of a branch, a tag or a worktree under its name. */
-export function useCommitsFacts(vaultPath: string, refs: ListedRefs | null, looked: LookedAt | null): string | null {
-  const t = useTranslations("atlasGit");
-  const folder = refs === null ? null : heldIn(refs, looked);
-  const isCurrent = looked?.kind === "commits" && looked.branch?.isCurrent === true;
-  const start = looked?.kind === "commits" && folder === null && !isCurrent ? looked.start : null;
-  const here = refs?.head ?? null;
-  const count = useNotInHead(vaultPath, start, here?.hash ?? null);
-  if (folder !== null) return t("place.openIn", { folder });
-  if (start === null || count === null || here === null) return null;
-  const branch = here.kind === "branch" ? here.name : here.hash.slice(0, 7);
-  return count === 0 ? t("place.allHeld", { branch }) : t("place.notHeld", { count, branch });
+/** What the head over the list says of a branch, a tag or a worktree under its name: how far it is from the default branch, and where it is open. */
+export function useCommitsFacts() {
+  const t = useTranslations("atlasGit.place");
+  const factsOf = (looked: LookedAt | null, fork: RefFork | null): string | null => {
+    if (looked?.kind !== "commits") return null;
+    // Of a worktree its folder is the name, and the branch in it the first thing to say.
+    if (looked.worktree !== null) return looked.name;
+    if (fork === null || fork.commits === null || looked.branch?.name === fork.defaultBranch) return null;
+    const { commits: count, changedFiles: files, defaultBranch: branch } = fork;
+    if (count > 0 && fork.hash === null) return t("apart", { count, branch });
+    return count > 0 && files !== null ? t("notHeldFiles", { count, files, branch }) : t("notHeld", { count, branch });
+  };
+  const noteOf = (refs: ListedRefs | null, looked: LookedAt | null, agent: AgentState | null): string | null => {
+    const folder = refs === null ? null : heldIn(refs, looked);
+    if (folder === null) return null;
+    return t(agent === "working" ? "agentWorks" : agent === "waiting" ? "agentWaits" : "openIn", { folder });
+  };
+  return { factsOf, noteOf };
 }
 
 /** When a stash was made, and on which branch. */

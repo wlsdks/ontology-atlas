@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type Ref } 
 import { PanelLeft, Search } from "lucide-react";
 import { useTranslations } from "use-intl";
 
-import type { ListedRefs } from "@/shared/contract/git-history";
+import type { ListedRefs, PastDefault } from "@/shared/contract/git-history";
 import { cn } from "@/shared/lib/cn";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
@@ -14,7 +14,8 @@ import { Input } from "@/shared/ui/fields/input";
 import { GIT_EDGE } from "@/shared/ui/tokens/git-frame";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
-import { placeId, type GitPlace } from "../../lib/git-place";
+import type { AgentState } from "../../lib/agents-on-branches";
+import { HISTORY, placeId, type GitPlace } from "../../lib/git-place";
 import { foldsOver, namesIn, NAMES_AT_A_LOOK, rowOver, sideItems, sideRows, type SideRow } from "../../lib/side-rows";
 import { useListWindow } from "../use-list-window";
 import { SideLine } from "./SideLine";
@@ -23,11 +24,15 @@ import type { SideFold } from "./use-side-fold";
 const NO_FOLDS: ReadonlyMap<string, boolean> = new Map();
 
 /** Everything the repository names. One press opens it in the list beside, and changes nothing on disk. */
-export function GitSidebar({ ref, vaultPath, refs, changes, reading, place, fold, onOpen }: {
+export function GitSidebar({ ref, vaultPath, refs, past, agents, changes, reading, place, fold, onOpen }: {
   ref: Ref<HTMLElement>;
   vaultPath: string;
   /** `null` until they are read. */
   refs: ListedRefs | null;
+  /** Commits that the default branch does not hold, by branch. They come after the names, which never move for them. */
+  past: PastDefault | null | undefined;
+  /** The agents seen on each branch, by its name. */
+  agents: ReadonlyMap<string, AgentState>;
   /** Uncommitted files; `null` before they are counted. */
   changes: number | null;
   /** What the open folder's documents are called here; `null` without any. */
@@ -82,6 +87,9 @@ export function GitSidebar({ ref, vaultPath, refs, changes, reading, place, fold
       if (typed.trim() === "") setFold(row.key, !row.isOpen);
     } else if (row.kind === "place" || row.kind === "name") {
       onOpen(row.place);
+      fold.close();
+    } else if (row.kind === "head") {
+      onOpen(HISTORY);
       fold.close();
     }
   };
@@ -173,7 +181,7 @@ export function GitSidebar({ ref, vaultPath, refs, changes, reading, place, fold
             const row = rows[item.index]!;
             const isOpen = (row.kind === "place" || row.kind === "name") && row.key === openId;
             return (
-              <SideLine key={key} row={row} index={item.index} top={top} height={item.height} isOpen={isOpen} reading={reading} tabIndex={tabIndexOf(item.index)} onFocus={onFocus} onPress={() => press(row)} />
+              <SideLine key={key} row={row} index={item.index} top={top} height={item.height} isOpen={isOpen} reading={reading} past={past} agents={agents} tabIndex={tabIndexOf(item.index)} onFocus={onFocus} onPress={() => press(row)} />
             );
           })}
         </ul>

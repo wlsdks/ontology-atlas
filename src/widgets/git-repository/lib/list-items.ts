@@ -7,6 +7,8 @@ import { keyOfRow, type LandedRow } from "./landed-rows";
 export type ListItem =
   | { kind: "heading"; key: string; height: number; text: string; beside?: string | null }
   | { kind: "gap"; key: string; height: number }
+  /** From here on every commit is in the default branch too. */
+  | { kind: "cut"; key: string; height: number }
   | { kind: "row"; key: string; height: number; index: number };
 
 export const ROW_HEIGHT = 28;
@@ -32,6 +34,8 @@ export function fileItems(groups: readonly RowGroup[], keyOf: (index: number) =>
 const COMMIT_HEIGHT = 32;
 /** A day's name, 20 high, and the room over and under it. */
 export const DAY_HEIGHT = 40;
+/** The line that parts a branch's own commits from the shared ones, with the room over and under it. */
+const CUT_HEIGHT = 40;
 
 /** What stands over the commits of one day. */
 export interface CommitsHeading {
@@ -51,8 +55,8 @@ export function placeOfLine(items: readonly ListItem[], rows: readonly LandedRow
   return heading?.kind === "heading" ? { day: { text: heading.text, beside: heading.beside ?? null } } : null;
 }
 
-/** The history's rows, a heading over the first and wherever `headingOf` answers other words than before, and a gap under what a merge brought. */
-export function commitItems(rows: readonly LandedRow[], headingOf: (isoTime: string) => CommitsHeading): ListItem[] {
+/** The history's rows, a heading over the first and wherever `headingOf` answers other words than before, and a gap under what a merge brought. The cut stands over the commit `cutAt`. */
+export function commitItems(rows: readonly LandedRow[], headingOf: (isoTime: string) => CommitsHeading, cutAt: string | null = null): ListItem[] {
   const items: ListItem[] = [];
   let shown: string | null = null;
   for (const [index, row] of rows.entries()) {
@@ -60,6 +64,7 @@ export function commitItems(rows: readonly LandedRow[], headingOf: (isoTime: str
     const before = rows[index - 1];
     if (row.kind === "landed") {
       if (before && before.kind !== "landed") items.push({ kind: "gap", key: `under ${keyOfRow(before)}`, height: GAP_HEIGHT });
+      if (row.commit.hash === cutAt) items.push({ kind: "cut", key: "cut", height: CUT_HEIGHT });
       const heading = headingOf(row.commit.isoTime);
       const words = `${heading.text}|${heading.beside}`;
       if (words !== shown) {

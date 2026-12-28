@@ -218,7 +218,8 @@
       "unnamed": "一緒にコミットされたファイルを、先にChangesで確認してください。",
       "detached": "ブランチに切り替えるとできます",
       "merging": "先にマージを完了するか中止してください。"
-    }
+    },
+    "justNow": "たった今"
   },
   "merge": {
     "title": "マージが完了していません",
@@ -302,7 +303,12 @@
     "open": "{agent}が開いています",
     "several": "エージェントセッション{count, number}件",
     "severalWaiting": "エージェントセッション{count, number}件、{waiting, number}件が返答待ち",
-    "hint": "Atlasに見えるのは、このフォルダで開始したClaude Codeのセッションだけです。ほかのエージェントも作業中の可能性があります。"
+    "hint": "Atlasに見えるのは、このフォルダで開始したClaude Codeのセッションだけです。ほかのエージェントも作業中の可能性があります。",
+    "row": {
+      "waiting": "返答待ち",
+      "working": "作業中",
+      "open": "開いています"
+    }
   },
   "files": {
     "title": "未コミットの変更",
@@ -379,7 +385,8 @@
     "upstreamHere": "{upstream}の位置",
     "brought": "コミット{count, number}件",
     "fileCount": "ファイル{count, number}件",
-    "broughtFailed": "読み取れませんでした。押すと再試行します。"
+    "broughtFailed": "読み取れませんでした。押すと再試行します。",
+    "sharedFromHere": "ここから先はすべて{branch}にあります"
   },
   "stale": {
     "commits": "コミットを読み直せませんでした",
@@ -505,12 +512,18 @@
     "submodules": "Submodules",
     "noStashes": "Stashした変更はここに残ります",
     "noMatch": "一致する名前がありません",
-    "more": "ほか {count, number} 件"
+    "more": "ほか {count, number} 件",
+    "notInDefault": "{branch}にないコミット"
   },
   "place": {
-    "notHeld": "コミット {count, number} 件が {branch} にありません",
-    "allHeld": "コミットはすべて {branch} にあります",
-    "openIn": "{folder} フォルダーで開いているため、ここではSwitchできません",
-    "stashedAt": "{when}、{branch} から"
+    "notHeld": "{branch}にないコミット{count, number}件",
+    "openIn": "{folder}フォルダで開いています",
+    "stashedAt": "{when}、{branch} から",
+    "notHeldFiles": "{branch}にないコミット{count, number}件、ファイル{files, number}件",
+    "apart": "{branch}とつながらないコミット{count, number}件",
+    "agentWorks": "{folder}フォルダでエージェントが作業中です",
+    "agentWaits": "{folder}フォルダでエージェントが返答を待っています",
+    "alone": "ブランチではなく1つのコミット上にあります",
+    "aloneNote": "ここで作ったコミットを残すにはブランチが必要です。"
   }
 }

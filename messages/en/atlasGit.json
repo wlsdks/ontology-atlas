@@ -218,7 +218,8 @@
       "unnamed": "First check in Changes what else was committed.",
       "detached": "Available once you are on a branch",
       "merging": "Finish or abort the merge first."
-    }
+    },
+    "justNow": "now"
   },
   "merge": {
     "title": "Merge not finished",
@@ -302,7 +303,12 @@
     "open": "{agent} is open here",
     "several": "{count, plural, one {# agent session} other {# agent sessions}} here",
     "severalWaiting": "{count, number} agent sessions, {waiting, number} waiting for you",
-    "hint": "Atlas sees Claude Code sessions started in this folder. Others may be working here too."
+    "hint": "Atlas sees Claude Code sessions started in this folder. Others may be working here too.",
+    "row": {
+      "waiting": "Waiting for you",
+      "working": "Working",
+      "open": "Open"
+    }
   },
   "files": {
     "title": "Uncommitted changes",
@@ -379,7 +385,8 @@
     "upstreamHere": "{upstream} stands here",
     "brought": "{count, plural, one {# commit} other {# commits}}",
     "fileCount": "{count, plural, one {# file} other {# files}}",
-    "broughtFailed": "Could not read them. Press to try again."
+    "broughtFailed": "Could not read them. Press to try again.",
+    "sharedFromHere": "All in {branch} from here"
   },
   "stale": {
     "commits": "Could not read the commits again",
@@ -505,12 +512,18 @@
     "submodules": "Submodules",
     "noStashes": "Stashed changes are kept here",
     "noMatch": "No match",
-    "more": "{count, number} more"
+    "more": "{count, number} more",
+    "notInDefault": "not in {branch}"
   },
   "place": {
-    "notHeld": "{count, plural, one {# commit is} other {# commits are}} not in {branch}",
-    "allHeld": "All its commits are in {branch}",
-    "openIn": "Open in {folder}, so you can't switch to it here",
-    "stashedAt": "{when}, from {branch}"
+    "notHeld": "{count, plural, one {# commit} other {# commits}} not in {branch}",
+    "openIn": "Open in the folder {folder}",
+    "stashedAt": "{when}, from {branch}",
+    "notHeldFiles": "{count, plural, one {# commit} other {# commits}}, {files, plural, one {# file} other {# files}} not in {branch}",
+    "apart": "{count, plural, one {# commit} other {# commits}} with no link to {branch}",
+    "agentWorks": "An agent is working in the folder {folder}",
+    "agentWaits": "An agent is waiting for you in the folder {folder}",
+    "alone": "On one commit, not on a branch",
+    "aloneNote": "Commits made here need a branch to be kept."
   }
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { ListedRefs } from "@/shared/contract/git-history";
-import { repositoryRefs } from "@/shared/lib/git/repository/refs";
+import type { ListedRefs, PastDefault } from "@/shared/contract/git-history";
+import { commitsPastDefault, repositoryRefs } from "@/shared/lib/git/repository/refs";
 import { gitErrorMessage, gitLastFetch, gitPushSkipsHook, gitStatus, type GitStatusResult } from "@/shared/lib/git/tauri-git";
 import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
@@ -75,6 +75,25 @@ function useRefs(vaultPath: string | null) {
     [vaultPath, remember],
   );
   return { refs, freshRefs: fresh?.vaultPath === vaultPath ? fresh.refs : null, readRefs };
+}
+
+/**
+ * Commits that the default branch does not hold, by branch, counted once the names are on the screen.
+ * `undefined` until an answer is known, `null` without a default branch.
+ */
+export function usePastDefault(vaultPath: string | null, freshRefs: ListedRefs | null): PastDefault | null | undefined {
+  const [past, remember] = useArrivalMemory<{ is: PastDefault | null } | null>(vaultPath && `${vaultPath}:git-past-default`, null);
+  useEffect(() => {
+    if (!vaultPath || freshRefs === null) return undefined;
+    let isOver = false;
+    void unlessItFails(commitsPastDefault(vaultPath)).then((is) => {
+      if (!isOver && is !== undefined) remember({ is });
+    });
+    return () => {
+      isOver = true;
+    };
+  }, [vaultPath, freshRefs, remember]);
+  return past === null ? undefined : past.is;
 }
 
 /**
