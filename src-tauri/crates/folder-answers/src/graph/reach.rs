@@ -198,9 +198,13 @@ fn outward(
 ) -> Option<OutwardReach> {
     let places = places_of(concepts);
     let start = *places.get(concept)?;
-    let layers = steps(concepts.len(), &places, relations, Way::Along, |_, _, _| {
-        true
-    })
+    let layers = steps(
+        concepts.len(),
+        &places,
+        relations,
+        Way::Along,
+        |relation, _, _| relation.listed_only.is_none(),
+    )
     .reached(concepts.len(), start, OUTWARD_DEPTH);
     let domains = domains_of(concepts, relations);
     let domain_of = |place: u32| domains.get(place as usize).copied().flatten();

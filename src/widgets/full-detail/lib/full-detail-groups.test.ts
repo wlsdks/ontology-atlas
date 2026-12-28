@@ -76,6 +76,16 @@ describe("buildFullDetailGroups", () => {
     expect(groups.usedBy.rows[0].id).toBe("capability:user");
   });
 
+  it('leaves out what only lists a concept, at both ends, as the list and the map do', () => {
+    const shared = [
+      { from: "capability:child-1", to: "element:grandchild", type: "contains" },
+      { from: "capability:user", to: "element:grandchild", type: "contains", listedOnly: true as const },
+    ];
+    expect(buildFullDetailGroups("capability:child-1", nodes, shared).contains.rows.map((row) => row.id)).toEqual(["element:grandchild"]);
+    expect(buildFullDetailGroups("capability:user", nodes, shared).contains.total).toBe(0);
+    expect(buildFullDetailGroups("element:grandchild", nodes, shared).belongsTo.rows.map((row) => row.id)).toEqual(["capability:child-1"]);
+  });
+
   it('puts outgoing non-containment in dependsOn', () => {
     const groups = buildFullDetailGroups("domain:a", nodes, edges);
     expect(groups.dependsOn.total).toBe(1);

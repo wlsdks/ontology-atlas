@@ -99,11 +99,13 @@ export interface ConnectionSourceEdge {
   to: string;
   type: string;
   label?: string;
+  listedOnly?: true;
 }
 
 /**
  * Outgoing then incoming, deduped by (neighbor id, relationType, direction) so parallel copies of
- * one edge do not duplicate rows or React keys.
+ * one edge do not duplicate rows or React keys. The edges the map counts: none that only lists a
+ * concept.
  */
 export function buildConnections(
   nodeId: string,
@@ -115,6 +117,7 @@ export function buildConnections(
   const incoming: DatasheetConnection[] = [];
   const seen = new Set<string>();
   for (const edge of edges) {
+    if (edge.listedOnly || edge.from === edge.to) continue;
     if (edge.from === nodeId) {
       const other = nodeById.get(edge.to);
       if (!other) continue;

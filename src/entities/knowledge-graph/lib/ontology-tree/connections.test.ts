@@ -23,6 +23,27 @@ describe("buildConnections", () => {
   });
 });
 
+describe("what a concept is connected to", () => {
+  const shared = [
+    ...nodes,
+    { id: "element:cart", title: "Cart", kind: "element" },
+  ];
+  const rolesOf = (id: string, edges: Parameters<typeof buildConnections>[2]) => {
+    const roles = groupConnectionsByRole(buildConnections(id, shared, edges));
+    return Object.fromEntries(Object.entries(roles).map(([role, rows]) => [role, rows.map((row) => row.id)]).filter(([, ids]) => ids.length > 0));
+  };
+
+  it("is not what only lists it, nor what it only lists", () => {
+    const edges = [
+      { from: nodes[0]!.id, to: "element:cart", type: "contains" },
+      { from: nodes[1]!.id, to: "element:cart", type: "contains", listedOnly: true as const },
+    ];
+    expect(rolesOf(nodes[0]!.id, edges)).toEqual({ contains: ["element:cart"] });
+    expect(rolesOf(nodes[1]!.id, edges)).toEqual({});
+    expect(rolesOf("element:cart", edges)).toEqual({ belongsTo: [nodes[0]!.id] });
+  });
+});
+
 describe("groupConnectionsByRole", () => {
   it("keeps a reason when a parallel copy of the relation is the one that wrote it", () => {
     const rows = buildConnections("capability:checkout", nodes, [
