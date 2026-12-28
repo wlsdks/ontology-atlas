@@ -241,20 +241,12 @@
   },
   "start": {
     "title": "手元にある資料を追加してください",
-    "body": "{agent}が資料を読んでWikiを書き、文ごとに出典の資料を残します。",
-    "agentFallback": "コーディングエージェント",
     "bodyWikiOnly": "このフォルダにはWikiページがありますが、資料はまだありません。Wikiページのもとになった文書を追加すると、文ごとにどの資料から来たかを書けます。",
-    "where": "Wikiには「{folder}」フォルダ内のsourcesフォルダにあるファイルだけが表示されます。{fileManagerName}で直接入れることもできます。",
     "copyNote": "sourcesフォルダの外にあるファイルはコピーして追加します。元のファイルは移動も削除もしません。",
     "reveal": "{fileManager, select, finder {Finderで表示} explorer {エクスプローラーで表示} other {ファイルマネージャーで表示}}",
     "fileManagerName": "{fileManager, select, finder {Finder} explorer {エクスプローラー} other {ファイルマネージャー}}",
-    "privacy": "Atlasは資料をどこにも送らず、エージェントに任せた作業だけがそのエージェントのサービスを通ります。",
-    "noAgent": "コーディングエージェントがまだ接続されていません。資料は今追加して、エージェントは後で接続できます。",
     "noAgentLink": "エージェントを接続",
     "drop": {
-      "title": "ファイルやフォルダをドロップするとsourcesフォルダにコピーします",
-      "or": "または",
-      "formats": "どの形式でも変更せずにそのままコピーします。",
       "over": "ドロップするとsourcesフォルダにコピーします",
       "copying": "sourcesフォルダにコピー中 · {done, number}/{total, number}",
       "failed": "{count, number}件をコピーできませんでした：{reason}。もう一度ドロップするか、「ファイルを追加」を押してください。",
@@ -264,10 +256,12 @@
     "found": {
       "title": "「{folders}」にすでにあるファイル{count, number}件",
       "basis": "ファイル名・形式・サイズだけで選びました。ファイルの中身は開いていません。",
-      "more": "{count, number}件すべて表示",
-      "hide": "この提案を隠す",
-      "hidden": "隠しました。「フォルダ内の文書を探す」でもう一度表示できます。"
-    }
+      "more": "{count, number}件すべて表示"
+    },
+    "reads": "エージェントが読んでWikiを書き、文ごとに出典の資料を残します。",
+    "agentLater": "資料は今追加して、エージェントは後で接続できます。",
+    "importFrom": "Notion、Obsidianから取り込む",
+    "dropHere": "このウィンドウにドロップしても追加できます。どの形式でもそのままコピーします。"
   },
   "found": {
     "title": "このフォルダに資料として使える文書が{count, number}件あります",
@@ -276,7 +270,24 @@
     "folderCount": "{folder} {count, number}",
     "copyAll": "{count, plural, =1 {資料としてコピー} other {#件すべて資料としてコピー}}",
     "choose": "選んでコピー",
-    "copying": "コピー中…"
+    "copying": "コピー中…",
+    "pick": {
+      "title": "資料にする文書を選んでください",
+      "body": "このフォルダで見つけた文書です。",
+      "group": "見つけた文書",
+      "leaveAll": "すべて外す",
+      "takeAll": "すべて選ぶ",
+      "ask": "{count, plural, =1 {この文書を資料に追加しますか？} other {この文書#件を資料に追加しますか？}}",
+      "askNone": "選んだ文書がありません",
+      "where": "{folder}/sourcesにコピーし、元のファイルはそのままです。",
+      "otherFiles": "ほかのファイルを追加",
+      "tick": "{name}を選ぶ",
+      "taken": "選択中",
+      "left": "未選択",
+      "format": "形式",
+      "size": "サイズ",
+      "folder": "場所"
+    }
   },
   "drop": {
     "confirmLarge": "{count, plural, other {#件のファイル（{size}）をsourcesフォルダにコピーしますか？}}元のファイルはそのまま残ります。",
