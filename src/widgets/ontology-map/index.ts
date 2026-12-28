@@ -31,6 +31,7 @@ export { ambientSleepFactor, isAmbientAsleep } from './model/ambient/ambient-sle
 export { PLAIN_TIER_REVEAL, RECENT_SPOTLIGHT_REVEAL_MAX } from './model/visibility/tier-visibility';
 export { OntologyMapEdgePanel } from './ui/OntologyMapEdgePanel';
 export { buildOntologyMapGraph, keepOntologyMapGraph, type OntologyMapGraph } from './model/folder-graph/map-adapter';
+export { mapLabelText, useBodyLabelFont } from './ui/use-body-label-font';
 export { useMapModel } from "./model/map-model";
 export { resolveContainsParents } from "./ui/world/assembly/contains-parents";
 export { readDomainUsage, type DomainUsage } from "./model/domain-usage";
