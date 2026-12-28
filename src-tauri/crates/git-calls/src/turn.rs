@@ -38,9 +38,8 @@ pub fn claims_of(vault: &Path, part: Part) -> Vec<Claim> {
     }
 }
 
-/// `git fetch --prune origin` for Cleanup's offer, on the person's press. `false` when Git failed, and
-/// when another run with the remote took too long.
-#[cfg(not(windows))]
+/// `git fetch --prune origin` on the person's press, for Cleanup's offer and for the branches a new
+/// worktree can start on. `false` when Git failed, and when another run with the remote took too long.
 pub fn fetch_prune_origin(turns: &Turns, repo_root: &Path) -> bool {
     let running = Running::start(Doing::Fetch, Part::Remote, repo_root.to_path_buf());
     let Ok(turn) = turns.wait(claims_of(repo_root, Part::Remote)) else {

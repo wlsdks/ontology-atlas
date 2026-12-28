@@ -607,3 +607,22 @@ fn a_pull_merges_what_it_received_into_the_branch_it_received_it_for() {
     merge_received(&a_turn(), &vault, &received).unwrap();
     assert_eq!(scratch.git(&["rev-parse", "main"]), theirs);
 }
+
+#[test]
+fn a_connected_code_folder_receives_from_origin_and_no_other_folder_does() {
+    let scratch = Scratch::new("fetch-code-folder");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    push_from_another_computer(&scratch, "two.md", "two");
+    let before = scratch.git(&["rev-parse", "origin/main"]);
+    let elsewhere = scratch.work.with_file_name("elsewhere");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    let turns = Turns::of_the_app();
+    let fetched = || fetch_code_folder(&turns, &scratch.work.to_string_lossy());
+    let _scope = granted_vault::EnforcedScope::granting(std::slice::from_ref(&elsewhere));
+    assert!(fetched().is_err());
+    assert_eq!(scratch.git(&["rev-parse", "origin/main"]), before);
+    granted_vault::grant_source_root(&scratch.work);
+    assert_eq!(fetched(), Ok(true));
+    assert_ne!(scratch.git(&["rev-parse", "origin/main"]), before);
+}

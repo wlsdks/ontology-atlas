@@ -1,5 +1,6 @@
 import type { ListedRefs, PastDefault, RefFork } from "@/shared/contract/git-history";
 import { call } from "@/shared/lib/atlas-client/call";
+import { nativeInvoke } from "@/shared/lib/desktop-shell/native-invoke";
 
 /**
  * What the repository around the folder names, and where `HEAD` stands in it. `null` outside a
@@ -11,6 +12,21 @@ export async function repositoryRefs(vaultPath: string): Promise<ListedRefs | nu
   if (reply.value.kind === "read") return reply.value.refs;
   if (reply.value.why === "no-history") return null;
   throw new Error(reply.value.why);
+}
+
+/** The same for a folder the person connected as code. `null` where it is in no repository, or could not be read. */
+export async function codeFolderRefs(repositoryPath: string): Promise<ListedRefs | null> {
+  const reply = await call("code_folder_refs", { repositoryPath });
+  return reply.kind === "ok" && reply.value.kind === "read" ? reply.value.refs : null;
+}
+
+/** Fetches from `origin` for such a folder, on a press alone; false where nothing came. */
+export async function fetchCodeFolder(repositoryPath: string): Promise<boolean> {
+  try {
+    return (await nativeInvoke()?.<boolean>("git_fetch_code_folder", { repositoryPath })) === true;
+  } catch {
+    return false;
+  }
 }
 
 /**

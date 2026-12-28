@@ -5,7 +5,7 @@ use serde::Serialize;
 
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
 use super::repo::{
-    divergence_counts, get_current_branch, get_remote_url, get_upstream_ref, read_head,
+    divergence_counts, find_repo_root, get_current_branch, get_remote_url, get_upstream_ref, read_head,
     require_repo_root, valid_hash,
 };
 use super::runner::{
@@ -13,9 +13,9 @@ use super::runner::{
     run_merge_half_of_pull, run_network_git,
 };
 use super::running::{Doing, Part};
-use super::turn::{in_turn_on, with_turn};
+use super::turn::{fetch_prune_origin, in_turn_on, with_turn};
 use atlas_contract::coded_error::coded;
-use granted_vault::GrantedVault;
+use granted_vault::{GrantedSource, GrantedVault};
 use granted_vault::blocking::run_blocking;
 
 mod already_there;
@@ -327,6 +327,19 @@ pub struct GitFetchResult {
 #[tauri::command]
 pub async fn git_fetch(vault_path: String) -> Result<GitFetchResult, String> {
     in_turn_on(Part::Remote, vault_path, Doing::Fetch, fetch).await
+}
+
+/// Receives what `origin` has for the repository of a folder the person connected as code, which is no
+/// opened vault. `false` when nothing came.
+#[tauri::command]
+pub async fn git_fetch_code_folder(repository_path: String) -> Result<bool, String> {
+    run_blocking(move || fetch_code_folder(&Turns::of_the_app(), &repository_path)).await
+}
+
+fn fetch_code_folder(turns: &Turns, repository_path: &str) -> Result<bool, String> {
+    let folder = GrantedSource::named(repository_path)?;
+    let repo_root = find_repo_root(&folder)?;
+    Ok(repo_root.is_some_and(|root| fetch_prune_origin(turns, &root)))
 }
 
 pub(super) fn fetch(turn: &Turn, vault: &GrantedVault) -> Result<GitFetchResult, String> {

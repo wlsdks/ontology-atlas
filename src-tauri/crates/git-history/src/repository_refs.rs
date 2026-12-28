@@ -7,7 +7,6 @@ use std::time::Duration;
 
 use atlas_contract::coded_error::coded;
 use atlas_contract::{Budget, Count, Moment, wire};
-use granted_vault::GrantedVault;
 
 use super::repo::{checked_out_ref, find_repo_root, read_head};
 use super::runner::run_git_while;
