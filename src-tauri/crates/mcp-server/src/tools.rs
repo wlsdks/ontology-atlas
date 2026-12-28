@@ -1,6 +1,6 @@
 //! The tool handlers. A tool joins the server by adding its name to [`call`] (a read tool) or to
 //! [`write_handler`] (a write tool); a tool absent from them is, in the release build, absent from
-//! dispatch. A retired read tool hidden from `tools/list` runs the read that replaced it.
+//! dispatch. The two tools of an agent's own ticket stand apart in [`tickets`]. A retired read tool hidden from `tools/list` runs the read that replaced it.
 //!
 //! [`write_handler`] matches every [`WriteTool`] by name, with no catch-all, so a tool added to that
 //! list does not compile until this file says whether it is ported.
@@ -45,6 +45,7 @@ mod read_vault;
 mod reply_bytes;
 #[cfg(feature = "test-hooks")]
 pub(crate) mod test_hooks;
+pub(crate) mod tickets;
 mod validate_vault;
 mod validate_wiki;
 mod vault_facts;

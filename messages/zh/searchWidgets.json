@@ -107,6 +107,7 @@
         "changes": "复查|更改|合并|历史",
         "git": "提交|分支|推送|拉取",
         "workStatus": "会话|运行中|监视|开发服务器|工作树",
+        "tickets": "任务|范围|遗留|未检查",
         "conflicts": "合并冲突|重叠|工作树",
         "unverified": "未确认|不确定",
         "workarounds": "临时代码|技术债"
@@ -204,6 +205,7 @@
       "tagFilter": "点击标签筛选目录树",
       "goTo_changes": "前往审阅",
       "goTo_workStatus": "前往工作页面",
+      "goTo_tickets": "前往工单",
       "goTo_forYou": "前往等你决定",
       "goTo_atlasHand": "前往 Atlas Hand",
       "goTo_myConstellation": "前往我的星座",

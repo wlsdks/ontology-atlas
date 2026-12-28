@@ -23,13 +23,17 @@ use act_door::{
 use agent_accounts::Accounts;
 use agent_programs::CLAUDE_WITH_A_LINE;
 use atlas_contract::{Act, Budget};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use started_work::{BaseLine, OwnMessage, OwnStatusLine, Settings, Size, StartedWork};
 use terminal_host::{SignIns, Terminals};
 use turn_engine::{Hears, TalkStanding};
 use uuid::Uuid;
 
-use super::operations::{TalkSend, TalkStop, TaskAsk, TaskAskAnswer, TaskEndSettle, TaskEnds};
+use super::operations::{
+    TalkPictureKeep, TalkSend, TalkStop, TaskAsk, TaskAskAnswer, TaskEndSettle, TaskEnds,
+};
 use super::panel_run::OfTheApp;
 use super::reads::Reads;
 use super::talks::{OfTalk, Whose};
@@ -439,6 +443,21 @@ pub(crate) fn talk_send_scene(door: Door) -> Scene {
         catalogue,
         input,
         flips,
+        keeps: Box::new(desk),
+    }
+}
+
+/// A second picture, beside a first whose folder tells where it will lie.
+pub(crate) fn talk_picture_scene(door: Door) -> Scene {
+    const PNG: &[u8] = b"\x89PNG\r\n\x1a\nthe rest";
+    let desk = Desk::with_a_line();
+    let first = desk.reads.work.keep_picture(PNG).unwrap();
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<TalkPictureKeep>(desk.reads.clone());
+    Scene {
+        catalogue,
+        input: json!({ "picture": STANDARD.encode(PNG) }),
+        flips: first.file.with_file_name("picture-2.png"),
         keeps: Box::new(desk),
     }
 }

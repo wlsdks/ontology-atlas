@@ -10,9 +10,9 @@ date: 2026-12-21
 
 **In one minute.**
 
-- Atlas writes in five places, and each holds one kind of thing: the **vault** (the truth), **app
+- Atlas writes in six places, and each holds one kind of thing: the **vault** (the truth), **app
   data** (consent, records, what can be rebuilt), the **cache** (only what can be rebuilt), the
-  **log folder** and a **scratch folder**. Every file has one writer, named in one list.
+  **log folder**, a **scratch folder** and the **Git folder** of a repository (work tickets). Every file has one writer, named in one list.
 - A file is written in one of two ways, and no third. **Replace**: a new file beside the old one,
   flushed, checked, renamed over it. **Append**: one whole line in one write, to a file that only
   grows.
@@ -50,9 +50,9 @@ What a flush costs on this Mac (MEASURED: 200 appends of one 200-byte line, Pyth
 scratchpad): no flush 0.003 ms; `fsync` 0.03 ms at the median; a full flush to the disk
 (`F_FULLFSYNC`) 4.0 ms at the median, 7.1 ms at the 95th percentile, 11.1 ms at most.
 
-## 2. Five places
+## 2. Six places
 
-**R-PERS-1. Atlas writes in five places, and each file has one writer on one list.**
+**R-PERS-1. Atlas writes in six places, and each file has one writer on one list.**
 
 | Place | Holds | May it be deleted? | Who writes |
 |---|---|---|---|
@@ -61,12 +61,13 @@ scratchpad): no flush 0.003 ms; `fsync` 0.03 ms at the median; a full flush to t
 | **The cache** | the derived index, models, generated previews | always | its owner |
 | **The log folder** | the app log, `panic.log`, a keeper's counts | always | the log sink; a keeper |
 | **Scratch** | files that live for one operation | always | the owner on its line of `app-files.toml` |
+| **The repository** (`ontology-atlas/` in the Git folder all its worktrees share) | work tickets | never by Atlas, except by an act the person pressed | `work-tickets` alone, from the app and from the tool server |
 
 - The list is a committed file, `app-files.toml`: path pattern, owner module, kind (record,
   derived, log, scratch; section 2.1), whether it holds the person's consent, format number, size
   cap. The inventory test of invariant I11
   reads it: a file the app process can write that is not on the list fails the test.
-- Nothing is written outside these five except through a section of `surface-exceptions.md`.
+- Nothing is written outside these six except through a section of `surface-exceptions.md`.
 - A secret is never in any of them: it is in the keychain.
 
 ```toml

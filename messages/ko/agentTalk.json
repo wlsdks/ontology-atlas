@@ -296,6 +296,8 @@
     "connectSource": "코드 폴더 연결",
     "disconnectSource": "코드 폴더 연결 끊기",
     "judgeMeaning": "기록된 의미 판정",
+    "startTicket": "작업 티켓 쓰기",
+    "updateTicket": "작업 티켓에 덧붙이기",
     "findTools": "쓸 도구 찾기",
     "askPerson": "나에게 묻기",
     "showPlan": "계획 보여 주기"
