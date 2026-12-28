@@ -109,16 +109,22 @@ describe('the Wiki that work writes', () => {
     expect(screen.queryByRole('heading', { name: 'Why it is this way' })).toBeNull();
   });
 
-  it.each([['no-commit', 'Reasons gather from your first commit'], ['no-repository', 'This folder has no Git history'], ['unreadable', 'Git could not be read']] as const)('says in a sentence why there is nothing: %s', async (why, title) => {
+  it.each([['no-commit', 'Reasons gather from your first commit'], ['not-granted', 'may not read'], ['unreadable', 'Git could not be read']] as const)('says in a sentence why there is nothing: %s', async (why, title) => {
     git(() => ({ kind: 'unread', why }));
     await show();
     expect((await screen.findByTestId('wiki-trouble')).textContent).toContain(title);
   });
 
-  it('opens on the written pages where Git has nothing to tell and there are some', async () => {
-    git(() => ({ kind: 'unread', why: 'no-repository' }));
-    await show('/en/library/', folder([page]));
+  it.each([['no-commit', [page]], ['no-repository', []]] as const)('opens on the pages and sources where Git has nothing to tell: %s', async (why, docs) => {
+    git(() => ({ kind: 'unread', why }));
+    await show('/en/library/', folder([...docs]));
     expect((await screen.findByTestId('documents')).textContent).toBe('wiki');
+  });
+
+  it('says in a sentence that a folder has no Git, where its reasons are asked for', async () => {
+    git(() => ({ kind: 'unread', why: 'no-repository' }));
+    await show('/en/library/?tab=parts');
+    expect((await screen.findByTestId('wiki-trouble')).textContent).toContain('This folder has no Git history');
   });
 
   it('leads to the pages and back, and gives back what was open when the person returns', async () => {

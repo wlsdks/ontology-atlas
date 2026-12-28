@@ -43,9 +43,11 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
     sources: (manifest?.sources ?? NO_FILES).map(({ path, name }) => ({ path, name })),
   }), [manifest]);
   const hasDocuments = documents.pages.length + documents.sources.length > 0;
-  // Where Git has nothing to tell, a folder with pages or sources opens on them.
+  // Without Git there is no reason to read and there are files to add; where Git has nothing to tell, a folder's own pages or sources come first.
+  const hasNoGit = read.recent?.kind === 'unread' && read.recent.why === 'no-repository';
   const saysNothing = read.recent?.kind === 'unread' || read.hasFailed || read.isBare || read.repository.goneProject !== null;
-  const place = root === null ? 'documents' : (asked ?? (last === 'documents' || (saysNothing && hasDocuments) ? 'documents' : 'parts'));
+  const opensOnDocuments = last === 'documents' || hasNoGit || (saysNothing && hasDocuments);
+  const place = root === null ? 'documents' : (asked ?? (opensOnDocuments ? 'documents' : 'parts'));
   const { part, change } = search;
   const replaceSearch = useReplaceSearch<LibrarySearch>();
   const back = asked === null && place === 'parts' && last !== 'documents' ? last : null;
