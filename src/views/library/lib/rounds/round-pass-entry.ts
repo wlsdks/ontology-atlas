@@ -1,6 +1,7 @@
 import type { LibrarySourceRow } from "@/entities/docs-vault";
 import { type ChangedSource, type RoundPassEntry, type RoundRecord, type RoundUndone, type StartedRun, roundPlaceLabels, roundPlaces } from "@/entities/library-round";
 import { pageIdentity, passLedgerFacts } from "@/features/library-rounds";
+import type { LastRun } from "@/shared/lib/desktop-shell/closed-window";
 
 export type PassEntryStart = Pick<
   RoundPassEntry,
@@ -135,4 +136,13 @@ export function buildWrittenPagesLogLine(
     summary: `${sources} → ${pages.join(", ")}`,
     writer: `round:${round.name}`,
   };
+}
+
+/** What Moru has to say of a run that ended, or nothing. */
+export function runToTell({ id, roundName, note, outcome, stale, written }: RoundPassEntry): LastRun | null {
+  if (note === "stopped" || !roundName) return null;
+  const told = (result: LastRun["result"], count: number) => ({ id, name: roundName, result, count });
+  if (outcome === "failed") return told("failed", 0);
+  if (written.length > 0) return told("toRead", written.length);
+  return outcome === "stale" && stale.length > 0 ? told("toCheck", stale.length) : null;
 }

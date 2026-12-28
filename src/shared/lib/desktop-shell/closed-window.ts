@@ -15,9 +15,34 @@ export interface ForClosedWindow {
   readonly tellsOfWaits: boolean;
   /** They want a notice of a session that ends work this long; `null` for none. */
   readonly tellsOfWorkOverMinutes: number | null;
+  readonly comesOut: MoruComesOut;
+  /** The schedule that ran last in this page, where its end has something to say. */
+  readonly lastRun: LastRun | null;
 }
 
-const NOTHING: ForClosedWindow = { schedules: null, isInstalling: false, isHeld: false, installedUpdate: null, tellsOfWaits: false, tellsOfWorkOverMinutes: null };
+export interface LastRun {
+  readonly id: string;
+  readonly name: string;
+  readonly result: 'failed' | 'toCheck' | 'toRead';
+  /** Of what there is to check or to read. */
+  readonly count: number;
+}
+
+/** For what Moru comes out on the screen of a Mac. */
+export interface MoruComesOut {
+  readonly forWaits: boolean;
+  readonly forFailures: boolean;
+  /** For the end of work that took this long; `null` for none. */
+  readonly afterWorkMinutes: number | null;
+  /** For what is no session: this Mac, a merge, a plan, a schedule, an update. */
+  readonly forNews: boolean;
+  /** With others, for a show once all work is over. */
+  readonly forShows: boolean;
+}
+
+export const STAYS_IN: MoruComesOut = { forWaits: false, forFailures: false, afterWorkMinutes: null, forNews: false, forShows: false };
+
+const NOTHING: ForClosedWindow = { schedules: null, isInstalling: false, isHeld: false, installedUpdate: null, tellsOfWaits: false, tellsOfWorkOverMinutes: null, comesOut: STAYS_IN, lastRun: null };
 let known = NOTHING;
 const listeners = new Set<() => void>();
 

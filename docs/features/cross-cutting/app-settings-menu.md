@@ -51,7 +51,8 @@ routes: []
 - **Notifications** ends with what reaches you while Atlas is in the background. Under **Finished** stands
   *Only work longer than* (any length; 1, 5, 15 or 30 minutes), gone while Finished is off. Waits and failures
   are told of whatever their length. On a Mac its line says that a length adds Claude Code in terminals, or, while
-  Session status is off in Work, that it cannot ([the notice](../menu-bar.md)). Sound and quiet hours are left to
+  Session status is off in Work, that it cannot ([the notice](../menu-bar.md)). *Moru on the screen*, on a Mac alone, has
+  [Moru come out](../menu-bar.md#moru-on-the-screen) for the moments that are on. Sound and quiet hours are left to
   the system.
 - **New task** holds what the new tasks of one project start with, chosen at the top and at first the one
   open in Work: starting point (automatic), branch prefix (none) and worktree location (beside the
