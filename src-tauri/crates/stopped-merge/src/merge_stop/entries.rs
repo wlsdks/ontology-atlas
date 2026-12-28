@@ -216,12 +216,16 @@ fn feed(turn: &Turn, repo_root: &Path, lines: &str) -> Result<(), String> {
     when_free(|| printed_by_write(turn, repo_root, &update, lines.as_bytes())).map(|_| ())
 }
 
-/// `step`, again for [`LOCK_WAIT`] while another Git holds the index. Its lock is never deleted.
+/// `step`, again for [`LOCK_WAIT`] from its first refusal while another Git holds the index. Its lock
+/// is never deleted.
 pub(super) fn when_free<T>(step: impl Fn() -> Result<T, String>) -> Result<T, String> {
-    let started = Instant::now();
+    let mut refused = None;
     loop {
         match step() {
-            Err(error) if error.contains("index.lock") && started.elapsed() < LOCK_WAIT => {
+            Err(error)
+                if error.contains("index.lock")
+                    && refused.get_or_insert_with(Instant::now).elapsed() < LOCK_WAIT =>
+            {
                 std::thread::sleep(LOCK_LOOK);
             }
             answer => return answer,
