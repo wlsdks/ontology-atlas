@@ -1,6 +1,6 @@
 import type { SideLevel } from "../../lib/side-rows";
 
-/** Every ground, ink and measure of the sidebar's lines, in this one place. */
+/** Every ground, ink and measure of the sidebar, in this one place. Its names start at `--git-edge`, where the title bar's folder does. */
 
 export const INK = {
   strong: "text-[color:var(--color-text-primary)]",
@@ -9,17 +9,26 @@ export const INK = {
   waiting: "text-[color:var(--color-status-warning)]",
 } as const;
 
-/** The mark before a name. The names of the places, the sections and what they hold start on one edge, the title bar's. */
-export const MARK_SEAT: Readonly<Record<SideLevel, string>> = { 0: "w-7 pr-2.5", 1: "w-7 pr-2.5", 2: "w-9 pr-2.5" };
+/** `--side-inset` is where a line's ground starts: the field's and a card's in the well, further out for the places and the foot. */
+export const SIDE_INSET = "[--side-inset:max(0.375rem,calc(var(--git-edge)-2.375rem))]" as const;
+export const OUTER_INSET = "[--side-inset:0.5rem]" as const;
+export const BAND_GROUND = "bg-[color:var(--color-indigo-accent-a12)]" as const;
+/** It gives up its room before the foot does, down to its least height. */
+export const WELL = "flex-[0_1000_auto] bg-[color:var(--color-overlay-recessed)] pt-3 pb-2.5" as const;
 
-export const LINE = "pl-[calc(var(--git-edge)-1.75rem)] h-7 min-h-0 min-w-0 gap-0 py-0 text-body whitespace-nowrap";
+/** Before a name: a mark of 14 starts 28 before the names, and one of 16 has the same middle. */
+export const MARK_SEAT = "absolute left-[calc(var(--git-edge)-var(--side-inset)-1.8125rem)] flex w-4 items-center justify-center";
+const NAME_EDGE = "pl-[calc(var(--git-edge)-var(--side-inset))]";
+/** What a remote holds stands a step in. */
+export const NAME_STEP: Readonly<Record<SideLevel, string>> = { 0: "", 1: "", 2: "pl-2" };
+
+export const LINE = `relative ml-(--side-inset) h-full min-h-0 w-auto min-w-0 flex-1 gap-0 py-0 text-body whitespace-nowrap ${NAME_EDGE}`;
 /** The open line takes the ground of the list beside it and runs into it. */
 export const LINE_OPEN = "rounded-l-card rounded-r-none bg-[color:var(--git-list-ground)] pr-5 font-[var(--font-weight-emphasis)]";
-/** The two together end every line's words at one edge. */
+/** The two together end every line's words at one edge, 20 from the list. */
 export const LINE_REST = "mr-2.5 rounded-card pr-2.5 hover:bg-[color:var(--color-overlay-1)]";
+export const LINE_CARD = "mr-2.5 rounded-card bg-[color:var(--color-elevated)] pr-2.5 shadow-lit hover:bg-[color:var(--git-list-ground)]";
 export const LINE_STILL = "mr-2.5 rounded-card pr-2.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]";
 
 /** What stands beside a name, at the size of a fact. */
-export const BESIDE = "shrink-0 text-label font-normal tabular-nums";
-/** The column at the right of the branches: the longest number fits, so a name keeps its width while they are counted. */
-export const COUNT_SEAT = "min-w-8 pl-2 text-right";
+export const BESIDE = "shrink-0 pl-2 text-label font-normal tabular-nums";

@@ -22,6 +22,7 @@ export function useCommitsFacts() {
     if (looked.kind !== "commits") return null;
     // Of a worktree its folder is the name, and the branch in it the first thing to say.
     if (looked.worktree !== null) return looked.name;
+    if (looked.heldBy != null && looked.heldBy !== fork?.defaultBranch) return t("inside", { branch: looked.heldBy });
     if (fork === null || fork.commits === null || looked.branch?.name === fork.defaultBranch) return null;
     const { commits: count, against: branch } = fork;
     // A shallow clone can lack any one of these; only together do they say that the two share no commit.

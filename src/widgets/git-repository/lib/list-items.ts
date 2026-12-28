@@ -8,6 +8,10 @@ export type ListItem =
   | { kind: "gap"; key: string; height: number }
   /** From here on every commit is in the default branch too. */
   | { kind: "cut"; key: string; height: number }
+  /** Heads the section `at` of the branch tree. */
+  | { kind: "section"; key: string; height: number; at: number }
+  /** Says that the checked-out branch has no commit of its own. */
+  | { kind: "held"; key: string; height: number }
   | { kind: "row"; key: string; height: number; index: number };
 
 /** A changed file. */
@@ -21,7 +25,7 @@ export const fileItems = (paths: readonly string[]): ListItem[] => paths.map((ke
 const COMMIT_HEIGHT = 32;
 /** A day's name, 20 high, and the room under it; one that is not the first stands apart from the commits over it. */
 export const DAY_HEIGHT = 32;
-const OVER_A_DAY = 8;
+export const OVER_A_DAY = 8;
 /** The line that parts a branch's own commits from the shared ones, with the room over and under it. */
 const CUT_HEIGHT = 40;
 

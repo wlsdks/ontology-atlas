@@ -517,10 +517,15 @@
     "noStashes": "Stashed changes are kept here",
     "noMatch": "No match",
     "more": "{count, number} more",
-    "notInDefault": "Not in {branch}",
     "dropped": "Put back",
     "openIn": "Open in the worktree {folder}",
-    "left": "Commit you left"
+    "left": "Commit you left",
+    "files": "{count, plural, one {# file} other {# files}}",
+    "lastCommit": "Last commit",
+    "lastCommitAt": "Last commit {when}",
+    "showMore": "Show {count, number} more",
+    "notInYet": "Not in {branch} yet",
+    "allIn": "All in {branch}"
   },
   "place": {
     "notHeld": "{count, plural, =0 {All its commits are in {branch}} one {# commit is not in {branch}} other {# commits are not in {branch}}}",
@@ -529,7 +534,8 @@
     "agentWaits": "An agent waits for your answer",
     "alone": "On one commit, not on a branch",
     "aloneNote": "Commits made here need a branch to be kept.",
-    "heldElsewhere": "Can't switch: open in another worktree"
+    "heldElsewhere": "Can't switch: open in another worktree",
+    "inside": "All its commits are in {branch}"
   },
   "act": {
     "branchAndStash": "Branch and stash",
@@ -548,7 +554,6 @@
     "remoteNote": "Switch makes a branch of this name in this folder",
     "tagNote": "A new branch starts from this commit",
     "askTitle": "What about your {count, plural, one {# uncommitted file} other {# uncommitted files}}?",
-    "askBody": "Switching to <b>{branch}</b>.",
     "askOpenTitle": "Switch to {branch}?",
     "askOpenAgent": "An agent is open in this folder. What it writes next will be on {branch}.",
     "moreFiles": "and {count, number} more",
@@ -557,7 +562,7 @@
       "note": "Same content, still uncommitted."
     },
     "inWayTitle": "{count, plural, one {# file is} other {# files are}} in the way, so they can't come along",
-    "inWayBody": "{count, plural, one {It differs} other {They differ}} in that branch too. Stash your files to switch safely.",
+    "inWayBody": "{count, plural, one {It differs} other {They differ}} in that branch too. Stash your files to switch.",
     "blockedTitle": "This switch can't be done now",
     "blockedBody": "The other branch would overwrite {count, plural, one {this file} other {these files}}, which Git ignores. Move or rename {count, plural, one {it} other {them}}, then try again.",
     "cancel": "Cancel",
@@ -576,8 +581,8 @@
     "popped": "{count, plural, =0 {Your files are back.} one {# file is back.} other {# files are back.}}",
     "stashAgain": "Stash again",
     "kept": {
-      "staging-not-restored": "All content is back, but not what was staged. The stash stays in Stashes.",
-      "not-dropped": "All is back. The stash could not be taken off the list and is still in Stashes."
+      "staging-not-restored": "All files are back, but not what was staged. The stash stays in Stashes.",
+      "not-dropped": "All files are back. The stash could not be taken off the list and is still in Stashes."
     },
     "dropAsk": "{count, plural, =0 {Delete this stash?} one {Delete this stash of # file?} other {Delete this stash of # files?}}",
     "dropAskNote": "You can put it back until you close Atlas.",
@@ -613,7 +618,7 @@
     "nowOn": "The branch is now <b>{branch}</b>.",
     "unclearEnd": "Atlas could not confirm that the switch is complete.",
     "unclearStash": "Atlas could not confirm that every file left the folder.",
-    "alsoInFolder": "Saved meanwhile, so also still in the folder: {files}",
+    "alsoInFolder": "Still in the folder: {files}",
     "because": {
       "locked": "Another Git was writing: {files}",
       "in-way": "These files would have been overwritten: {files}",
@@ -630,9 +635,18 @@
     "leftNewBranch": "New branch from that commit…",
     "newBranchAsks": "New branch…",
     "leftFacts": "<b>{commit}</b>, the commit you left",
-    "askBringTitle": "Bring your {count, plural, one {# uncommitted file} other {# uncommitted files}}?",
-    "willBring": "Your {count, plural, one {# uncommitted file comes} other {# uncommitted files come}} along",
-    "blockedCommitBody": "The other branch would overwrite {count, plural, one {this file} other {these files}}. Nothing changed. Commit {count, plural, one {it} other {them}} first, then try again."
+    "backPopped": "{count, plural, =0 {Back.} one {Back. Your # file is back too.} other {Back. Your # files are back too.}}",
+    "rewritten": "The rules for line ends or filters changed, so these files may have other bytes than before: {files}",
+    "found": {
+      "title": "Found a stash that was cut off",
+      "back": "Back in place: {files}",
+      "beside": "Something else has their place, so they stand beside it as: {files}",
+      "kept": "Not put back yet, kept here: {files}",
+      "stashesToo": "The changes are in Stashes too.",
+      "stashesAll": "All the changes are in Stashes.",
+      "again": "Press again to go on.",
+      "show": "Show the stash"
+    }
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other { and # more}}",
@@ -672,12 +686,23 @@
     "beingWritten": "Nothing changed. Another program, such as an editor, saved {files} meanwhile. Look again, then press once more.",
     "marked": "Nothing was stashed. Git was told to ignore changes in {files}. Take that mark off in a terminal first.",
     "unmovable": "Nothing changed. The permissions of the folder keep {files} from being moved. Change them, then try again.",
-    "leftBeside": "Files of an earlier stash that was cut off are back, beside newer ones: {files}. Press again to go on.",
-    "inWayCommit": "Nothing changed. These files here would be overwritten: {files}. Commit or move them first."
+    "busy": "Another Stash or Switch is at work in this repository. Nothing was changed. Try again once it ends."
   },
   "finder": {
     "find": "Find a branch",
     "elsewhere": "Branches used in other folders",
     "new": "New branch…"
+  },
+  "tree": {
+    "current": "Current branch",
+    "currentCommit": "Current commit",
+    "branch": "Branch {name}",
+    "branchHolds": "Branch {name}, {count, plural, one {# commit} other {# commits}}",
+    "commitsHere": "Show its commits",
+    "moreCommits": "Show {count, plural, one {# more commit} other {# more commits}}",
+    "moreUncounted": "Show more commits",
+    "moreBranches": "Show {count, plural, one {# more branch} other {# more branches}}",
+    "nothing": "Branches with a start of their own",
+    "unknown": "Branches whose start was not found"
   }
 }

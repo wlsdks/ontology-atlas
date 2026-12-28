@@ -32,7 +32,9 @@ it("says why a switch did not follow, on which branch the person still is, and o
   expect(head).toContain("7 stashed files");
   expect(head).toContain("All 7 are in this stash.PopThe switch did not happen.You are still on feat/list.The disk was full.Pop puts them back in Changes.");
   expect(presses).toEqual(["Pop"]);
-  expect(headOf({ kind: "not-switched", because: { kind: "not-known" }, left: ["a.ts"] }).head).toContain("Saved meanwhile, so also still in the folder: a.ts");
+  expect(headOf({ kind: "not-switched", because: { kind: "not-known" }, left: ["a.ts"] }).head).toContain("Still in the folder: a.ts");
+  // Who kept the switch from happening is one fact, what still lies there another.
+  expect(headOf({ kind: "not-switched", because: { kind: "being-written", files: ["a.ts"] }, left: ["a.ts", "b.ts"] }).head).toContain("Another program saved these files: a.tsStill in the folder: a.ts, b.ts");
   expect(headOf({ kind: "not-switched", because: { kind: "unwritable", files: [] }, left: [] }).head).toContain("Git could not write to the folder.");
   expect(headOf({ kind: "not-switched", because: { kind: "in-way", files: ["b.ts"] }, left: [] }).head).toContain("These files would have been overwritten: b.ts");
 });

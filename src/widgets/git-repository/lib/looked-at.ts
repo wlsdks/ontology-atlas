@@ -4,7 +4,7 @@ import type { GitPlace } from "./git-place";
 
 /** What the repository says of an opened place: where its commits begin, and what its head names. */
 export type LookedAt =
-  | { kind: "commits"; name: string; start: string | null; branch: LocalBranch | null; worktree: ListedWorktree | null; upstream: { name: string; hash: string } | null }
+  | { kind: "commits"; name: string; start: string | null; branch: LocalBranch | null; worktree: ListedWorktree | null; upstream: { name: string; hash: string } | null; /** The branch that holds every commit of this one. */ heldBy?: string | null }
   | { kind: "stash"; stash: Stash };
 
 /** A worktree's folder by its own name. */

@@ -13,8 +13,8 @@ import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { CHANGES, type GitPlace } from "../lib/git-place";
 import { actWaitOf, branchActs, branchOf, offerOver, offerWithoutStash, placeOfSaid, type ActWait, type BranchAct, type BranchSaid, type DroppedStash, type LeftCommit, type SwitchGoal, type SwitchOffer, type SwitchQuestion } from "./branch-acts";
 import { asOwnAct } from "./own-acts";
-import { CAN_SET_ASIDE } from "./set-aside";
-import { useRefusalWords } from "./use-refusal-words";
+import { useFoundNotice } from "./found-aside";
+import { useFailureWords, useRefusalWords } from "./use-refusal-words";
 
 export interface BranchActs {
   running: BranchAct | null;
@@ -37,12 +37,13 @@ export interface BranchActs {
   back: () => Promise<void>;
   /** Makes a branch from the checked-out commit and goes to it. Answers why its name cannot be taken. */
   create: (name: string, files: number) => Promise<string | null>;
-  /** `null` while no stash can be made, and then nothing offers one. */
-  stash: ((message?: string) => Promise<void>) | null;
+  stash: (message?: string) => Promise<void>;
   /** `files` is `null` where they are not read yet. */
   pop: (stash: Stash, files: number | null) => Promise<void>;
   drop: (stash: Stash, files: number | null) => Promise<void>;
   putBack: (dropped: DroppedStash) => Promise<void>;
+  /** Closes what a press or the page found of a stash that was cut off. */
+  closeFound: () => void;
   /** Git did something else, so what the last act came to no longer stands. */
   forget: () => void;
 }
@@ -84,6 +85,8 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
 }): BranchActs {
   const t = useTranslations("atlasGit.act");
   const wordsOf = useRefusalWords();
+  const failureWords = useFailureWords(failureLookup);
+  const { tellFound, wasPressed, closeFound } = useFoundNotice(status?.repoRoot ?? null);
   const folder = vaultPath ?? "";
   const [{ running, asked, said, dropped, left, toSee }, change] = branchActs.use(folder);
   const waits = actWaitOf(here, status, isBusy);
@@ -98,6 +101,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
     const wait = waitsNow.current;
     onBegin();
     if (wait !== null && (mustWait || wait === "busy")) return onRefused(t(`waits.${wait}`));
+    wasPressed();
     change(keepsQuestion ? { running: kind } : { running: kind, asked: null });
     try {
       await asOwnAct(folder, work);
@@ -115,7 +119,9 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   };
   const refuse = async (answer: { kind: "refused"; why: BranchRefusal } | { kind: "failed"; code: string } | { kind: "unknown" }) => {
     await refresh();
-    onRefused(answer.kind === "refused" ? wordsOf(answer.why) : answer.kind === "failed" ? gitErrorMessage(answer.code, failureLookup) : t("unknown"));
+    if (answer.kind === "failed") return onRefused(failureWords(answer.code));
+    if (answer.kind === "unknown") return onRefused(t("unknown"));
+    return answer.why.kind === "found-aside" ? tellFound(answer.why.found) : onRefused(wordsOf(answer.why));
   };
 
   // eslint-disable-next-line no-restricted-syntax -- only a number or a title in a sentence, which stands without it too
@@ -184,7 +190,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
         }
       }, { keepsQuestion: true }),
     go: async (way) => {
-      if (asked === null || (way === "stash" && !CAN_SET_ASIDE)) return;
+      if (asked === null) return;
       await run("switch", () => goTo(asked.goal, asked.seen, way, { files: asked.files, total: asked.total }, asked.offers));
     },
     cancel: useCallback(() => change({ asked: null }), [change]),
@@ -194,14 +200,14 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
       await run("switch", async () => {
         const answer = await switchBranch(folder, { to: { kind: "local", branch: from }, changes: "bring", seen });
         if (answer.kind !== "switched") return landSwitch(answer, { goal: null, from: seen, way: "bring", files: { files: [], total: files }, before: null });
-        if (stash === null) return open({ kind: "back", branch: from, files });
+        if (stash === null) return open({ kind: "back", branch: from, files, returned: null });
         const returned = await returnStash(folder, stash);
         if (returned.kind !== "returned") {
           await refuse(returned);
           return open({ kind: "stashed", stash, files, ended: { kind: "not-returned" } });
         }
-        await open({ kind: "back", branch: from, files });
-        return returned.kept ? onRefused(t(`kept.${returned.kept}`)) : undefined;
+        const { kept, rewritten } = returned;
+        await open({ kind: "back", branch: from, files, returned: { kept, rewritten } });
       });
     },
     create: async (name, files) => {
@@ -213,19 +219,19 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
       });
       return taken;
     },
-    stash: CAN_SET_ASIDE ? (message) =>
+    stash: (message) =>
       run("stash", async () => {
         const files = await countFiles();
         const answer = await makeStash(folder, message ?? seen.branch);
         if (answer.kind === "made") await open({ kind: "stashed", stash: answer.stash, files, ended: { kind: "made", left: answer.left } });
         else if (answer.kind === "unclear") await open({ kind: "stashed", stash: answer.stash, files, ended: { kind: "unclear", asked: null, here: null } });
         else await refuse(answer);
-      }) : null,
+      }),
     pop: (stash, read) =>
       run("pop", async () => {
         const files = await filesOf(stash, read);
         const answer = await returnStash(folder, stash.hash);
-        if (answer.kind === "returned") await open({ kind: "popped", files, message: stash.message, kept: answer.kept });
+        if (answer.kind === "returned") await open({ kind: "popped", files, message: stash.message, returned: { kept: answer.kept, rewritten: answer.rewritten } });
         else await refuse(answer);
       }),
     // It takes a name off a list and touches no file, so it waits for no agent.
@@ -244,6 +250,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
         await open({ kind: "stashed", stash: stash.hash, files, ended: { kind: "put-back" } });
         change({ dropped: branchActs.of(folder).dropped.filter((each) => each.stash.hash !== stash.hash) });
       }, { mustWait: false }),
+    closeFound,
     forget: useCallback(() => change({ said: null }), [change]),
   };
 }
