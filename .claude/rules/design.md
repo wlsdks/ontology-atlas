@@ -205,9 +205,10 @@ names the ones a change reaches.
   reduced motion stops it; only the download page draws a visible pause for
   its loops (WCAG 2.2.2); the map's canvas ambience sleeps 30 s after the
   last input. The website's pages (`/overview`, `/download`, `/guide`,
-  `/changelog`, the gateway chrome) carry rich motion graphics built from the
-  app's real UI and states, with no abstract glow, gradient light or ambient
-  light; each loop keeps a pause control, a reduced-motion still and smoothness.
+  `/changelog`, the gateway chrome) carry rich motion graphics that show what
+  Atlas does, by its real UI or a picture that says it is an example; light
+  carries the claim, never decoration. Each keeps a stop control, a
+  reduced-motion still and smoothness.
 - A primitive owns an `app/styles/motion-*.css` part or a `src/shared/motion`
   module, a reduced equivalent, and a line in "Motion primitives". It needs no
   decision record.
