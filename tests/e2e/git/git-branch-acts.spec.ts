@@ -479,12 +479,12 @@ test("what a stash cut off by a crash left is told once after a start, whatever 
 });
 
 test("after a Pull that failed, the edits and texts it kept are named until the person closes it", async ({ page }) => {
-  const kept = [{ name: "notes/plan.md", heldBy: "/work/here/.git/atlas-second-names-1-0/0" }, { name: "", heldBy: "/work/here/.git/atlas-second-names-1-0/1" }];
+  const kept = [{ name: "notes/plan.md", heldBy: "/work/here/.git/atlas-second-names-1-0/0", isNote: false }, { name: "", heldBy: "/work/here/.git/atlas-second-names-1-0/1", isNote: false }];
   await open(page, { git: { status: { behind: 1 }, pull: { answer: { ok: false, failed: "local-changes", stashes: [at(900)], kept } } } });
   const notice = page.getByTestId("git-pull-notice");
   await page.getByTestId("git-pull").click();
   await expect(notice.getByRole("heading")).toHaveText("The pull did not go through");
-  await expect(notice.getByRole("listitem")).toHaveText(["Your uncommitted changes are in Stashes.", `${kept[0]!.name}${kept[0]!.heldBy}`, kept[1]!.heldBy]);
+  await expect(notice.getByRole("listitem")).toHaveText(["Your uncommitted changes are in Stashes.", `${kept[0]!.name}${kept[0]!.heldBy}`, `Only this file tells which file it was${kept[1]!.heldBy}`]);
   await expect(notice.locator('[data-part="reason"]'), "why it failed, in the one notice there is").not.toBeEmpty();
   await expect(line(page)).toHaveCount(0);
   await leaveAndComeBack(page);

@@ -306,7 +306,10 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
           case "refused":
             if (answer.why.kind === "found-aside") {
               refused = { kind: "found-aside" };
-              return refuse(answer);
+              if (looked.against?.kind !== "edits-aside") return refuse(answer);
+              // This press was for them, and its window goes on by itself.
+              await refresh();
+              return tellFound(answer.why.found, false);
             }
             await refresh();
             refused = { kind: "refused", why: answer.why };

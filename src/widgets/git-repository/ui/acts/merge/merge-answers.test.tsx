@@ -10,6 +10,8 @@ import { placeId, type GitPlace } from "../../../lib/git-place";
 import { branchActs } from "../../../model/branch-acts";
 import { useBranchActs } from "../../../model/use-branch-acts";
 import { useMerge } from "../../../model/use-merge";
+import { useFoundAside } from "../../../model/found-aside";
+import { FoundAsideNotice } from "../FoundAsideNotice";
 import { StashHead } from "../StashHead";
 import { MergeNoticeCard } from "./MergeNoticeCard";
 import { MergeQuestion } from "./MergeQuestion";
@@ -43,8 +45,10 @@ function Page() {
   const acts = useBranchActs({ vaultPath: folder, status, here: [], isBusy: false, refresh: async () => undefined, isOnScreen: () => true, onOpen: opened, onRefused: refused, onBegin: () => {}, failureLookup: () => undefined });
   const merge = useMerge({ vaultPath: folder, mine: "main", uncommitted: 3, acts, failureLookup: () => undefined });
   const said = useMergeSaid(folder, acts, { ...status, headHash: acts.said?.kind === "merged" ? acts.said.commit : head });
+  const found = useFoundAside({ vaultPath: null, top: folder, readAgain: async () => undefined });
   return (
     <>
+      {found ? <FoundAsideNotice notice={found} onOpenStash={() => {}} onClose={() => {}} /> : null}
       <button type="button" onClick={() => merge.ask({ name: "feat/theirs", from: { kind: "local", branch: "feat/theirs" } })}>ask</button>
       <MergeQuestion vaultPath={folder} asked={merge.asked} onMerge={() => void merge.go()} onStop={merge.stop} onCancel={merge.cancel} onAgain={merge.again} onSee={() => {}} />
       {acts.mergeNotice ? <MergeNoticeCard notice={acts.mergeNotice} onClose={acts.closeMergeNotice} /> : null}
@@ -207,9 +211,10 @@ describe("a merge that was pressed", () => {
   });
 
   it("closes for edits that an earlier merge left, and names their stash", async () => {
-    await mergeTo({ kind: "refused", why: { kind: "found-aside", back: [], beside: [], kept: [], stashes: [STASH], unlinked: [] } });
+    await mergeTo({ kind: "refused", why: { kind: "found-aside", found: { back: [], beside: [], kept: [], stashes: [STASH] } } } satisfies BranchMerged);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(opened).not.toHaveBeenCalled();
+    expect(screen.getByTestId("git-found-aside")).toHaveTextContent("Press again to go on.");
   });
 
   it("claims that the edits are as they were only where no text is kept", async () => {
@@ -299,6 +304,8 @@ describe("before the press", () => {
     expect(rust.mergeBranch).toHaveBeenCalledOnce();
     expect(screen.getByRole("dialog")).toHaveTextContent("This merges without conflicts");
     expect(button("Merge")).toBeEnabled();
+    expect(screen.getByTestId("git-found-aside")).toHaveTextContent("All the changes are in Stashes.");
+    expect(screen.getByTestId("git-found-aside")).not.toHaveTextContent("Press again");
   });
 
   it("leads to the name and email that the commit needs", async () => {
