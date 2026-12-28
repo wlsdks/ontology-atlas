@@ -7,6 +7,7 @@ import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { Button, RowDisclosure } from "@/shared/ui";
 
+import type { BranchSaid } from "../../model/branch-acts";
 import { openConflicts } from "../../model/conflicts";
 import type { AbortAsked, AbortSaid } from "../../model/merge-acts";
 import type { CommitRun, CommitSaid } from "../../model/next-commit";
@@ -24,12 +25,16 @@ import { CopyCommands } from "./CopyCommands";
 import { NotBack } from "./NotBack";
 import { StoppedTitle } from "./StoppedTitle";
 
+export type MergeCame = Pick<Extract<BranchSaid, { kind: "merge-stopped" }>, "because" | "said">;
+
 /** What a terminal does in place of Atlas, where Atlas cannot say what would go. */
 const ABORT_COMMAND = "git merge --abort";
 
 /** A merge that waits for the person, in the form's place: finish it or abort it. */
-export function StoppedMerge({ stopped, takes, branch, name, run, isWaiting, notFinished, abortAsked, abortSaid, isActing, onFinish, onStop, onAskAbort, onAbort, onCancel }: {
+export function StoppedMerge({ stopped, came, takes, branch, name, run, isWaiting, notFinished, abortAsked, abortSaid, isActing, onFinish, onStop, onAskAbort, onAbort, onCancel }: {
   stopped: GitStopped;
+  /** Why the merge that was pressed here has no commit yet. */
+  came: MergeCame | null;
   /** The person's own files that its commit takes along; `null` where they cannot be told apart. */
   takes: readonly string[] | null;
   branch: string | null;
@@ -67,6 +72,12 @@ export function StoppedMerge({ stopped, takes, branch, name, run, isWaiting, not
     <div ref={formRef} data-testid="git-stopped" className="pb-3">
       <StoppedTitle>{t("merge.title")}</StoppedTitle>
       <WhatIsMerged from={stopped.from} branch={branch} />
+      {came !== null && stopped.ready && notFinished === null ? (
+        <div role="status" data-testid="git-merge-came" className="mt-2">
+          <FormSentence ink="primary">{t(came.because === "no-commit" ? "act.merged.noCommit" : "act.merged.byPerson")}</FormSentence>
+          <GitsWords lines={came.said} />
+        </div>
+      ) : null}
       <div aria-live="polite" className="mt-2">
         {!stopped.ready ? (
           <FormSentence ink="primary">{t("merge.remaining", { count: open })}</FormSentence>

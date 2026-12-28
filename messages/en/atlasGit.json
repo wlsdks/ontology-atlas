@@ -695,6 +695,27 @@
         "busy": "Another action is running",
         "other": "This merge can't be done now"
       }
+    },
+    "merged": {
+      "here": "Merged",
+      "whole": "{count, plural, =0 {Merged.} one {Merged. # commit came in.} other {Merged. # commits came in.}}",
+      "undo": "Undo merge",
+      "undone": "Merge undone",
+      "onlyFiles": "The files are as before the merge, but the branch may still have it. You are on a commit, not on a branch.",
+      "takenBack": "Not merged. Everything is as it was.",
+      "notWritten": "Merged, but Git could not write these files: {files}",
+      "onlyStashed": "Not merged. Your changes to files Git already tracks are in Stashes.",
+      "stashedKept": "The text these files had before is kept here:",
+      "givenUp": "Git gave up the merge",
+      "asBefore": "Your uncommitted changes are as they were.",
+      "givenUpLeft": "In the folder since the merge began: {files}",
+      "givenUpKept": "These files could not be put back. Their text from before is kept here:",
+      "noCommit": "Everything is merged, but the commit was not made. Settle what Git says below, then press Finish merge.",
+      "byPerson": "You stopped it. Everything is merged and waits for Finish merge.",
+      "pressName": "Merge {branch} into the current branch",
+      "menuInto": "into the current branch",
+      "menuOf": "Menu of {branch}",
+      "cutOffKept": "Text from a merge or Pull that was cut off earlier is kept here:"
     }
   },
   "refused": {

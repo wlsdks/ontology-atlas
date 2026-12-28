@@ -6,7 +6,7 @@ import en from "../../../../../../messages/en.json";
 import type { MergeAnswer, MergeAsked } from "./merge-asked";
 import { MergeQuestion } from "./MergeQuestion";
 
-const press = { onMerge: vi.fn(), onCancel: vi.fn(), onAgain: vi.fn(), onSee: vi.fn() };
+const press = { onMerge: vi.fn(), onCancel: vi.fn(), onAgain: vi.fn(), onStop: vi.fn(), onSee: vi.fn() };
 const asked = (answer: MergeAnswer): MergeAsked => ({ theirs: "feat/theirs", mine: "feat/mine", isTheirsFromMine: true, brings: { commits: 7, files: 25 }, uncommitted: 3, answer });
 const at = (answer: MergeAnswer) => (
   <IntlProvider locale="en" messages={en}>

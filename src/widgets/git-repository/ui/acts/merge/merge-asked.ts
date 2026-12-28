@@ -7,7 +7,7 @@ export type MergeAnswer =
   /** Merging stops at them. `unlisted`: how many more there are; `undecided`: how many a program of their own settings merges. */
   | { kind: "clash"; files: readonly string[]; unlisted: number; undecided: number }
   /** Something stands against it, which `says` tells; `files` are uncommitted, and the merge would write over them. `needsName`: Git knows none for the commit. */
-  | { kind: "blocked"; files: readonly string[]; says: string; needsName?: boolean }
+  | { kind: "blocked"; files: readonly string[]; says: string; needsName?: boolean; canLookAgain?: boolean }
   /** Nobody could tell what it would do, so it cannot be started here. */
   | { kind: "unknown"; says: string; canLookAgain: boolean };
 
@@ -24,4 +24,6 @@ export interface MergeAsked {
   /** Uncommitted files, which stay as they are. */
   uncommitted: number;
   answer: MergeAnswer;
+  /** The press was made and Git is at work. */
+  isMerging?: boolean;
 }

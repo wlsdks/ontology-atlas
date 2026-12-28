@@ -199,6 +199,24 @@ to stand in the row.
   Where only a stash would change them, only bringing them is offered. Files that
   another program saves during the press stop it: they are named, with *See the
   files* and *Switch again*, which asks anew.
+- **Merge** brings a branch, or a remote's, into the checked-out one and into no
+  other. There are three ways to it, and each only asks: drag the branch's row, of the
+  sidebar or of the tree, onto the band of the checked-out branch; press *Merge* in the
+  head over its commits; or open the row's menu by a right click or Shift+F10. A drag
+  begins once the pointer has moved a few pixels with the button held; Escape, a drop
+  elsewhere and leaving the window end it with nothing done. A branch that cannot be
+  merged says why in the band, before the drop.
+  - The window names both branches, the commits and files that come in, and the files
+    that would conflict. *Merge and fix conflicts* stops at those in Changes. Files that a
+    program of the person's Git settings merges are named, since nobody can foresee them.
+    With uncommitted files in the way, a setting Atlas cannot foresee or no name for the
+    commit, there is no Merge press and the reason stands in its place.
+  - While Git works the window has *Stop*, which ends it as a commit is ended.
+  - After it the checked-out branch's heading says *Merged*, with *Undo merge*. The press
+    is left out where another act followed or a remote has the merge, and the heading's
+    hint says why. It is offered until the branch moves on or Atlas closes.
+  - Where Git gives a merge up, or could not write a file, a notice names the files and
+    where their text from before is kept. Edits that are only in a stash open it, with Pop.
 - **New branch** starts from the checked-out commit and takes the uncommitted files
   along; over a tag it starts from the tag's commit. Why a name cannot be had stands
   beside the field.

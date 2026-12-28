@@ -695,6 +695,27 @@
         "busy": "別の操作を実行中です",
         "other": "今はMergeできません"
       }
+    },
+    "merged": {
+      "here": "Mergeしました",
+      "whole": "{count, plural, =0 {Mergeしました。} other {Mergeしました。コミット#件が入りました。}}",
+      "undo": "Mergeを取り消す",
+      "undone": "Mergeを取り消しました",
+      "onlyFiles": "ファイルはMerge前に戻りましたが、ブランチにはMergeが残っている可能性があります。今はブランチではなく、一つのコミットにいます。",
+      "takenBack": "Mergeしていません。すべて元のままです。",
+      "notWritten": "Mergeしましたが、Gitがこのファイルを書き込めませんでした：{files}",
+      "onlyStashed": "Mergeしていません。Gitがすでに追跡していたファイルの変更はStashesにあります。",
+      "stashedKept": "このファイルの前の内容をここに残しました：",
+      "givenUp": "GitがMergeを中断しました",
+      "asBefore": "未コミットの変更はそのままです。",
+      "givenUpLeft": "Mergeの開始後にフォルダで増えたか変わったファイル：{files}",
+      "givenUpKept": "このファイルは元の場所に戻せませんでした。前の内容はここに残しました：",
+      "noCommit": "内容はすべて統合しましたが、コミットを作成できませんでした。下のGitのメッセージを解決してからマージを完了を押してください。",
+      "byPerson": "停止しました。内容はすべて統合済みで、あとはマージを完了だけです。",
+      "pressName": "Merge：{branch}を現在のブランチに",
+      "menuInto": "現在のブランチに",
+      "menuOf": "{branch}のメニュー",
+      "cutOffKept": "以前に途中で切れたMergeやPullのファイル内容をここに残しました："
     }
   },
   "refused": {

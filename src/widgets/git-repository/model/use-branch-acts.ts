@@ -3,7 +3,7 @@ import { useTranslations } from "use-intl";
 
 import type { Stash } from "@/shared/contract/git-history";
 import type { AgentHere } from "@/shared/lib/git/use-agents-here";
-import { createBranch, dropStash, makeStash, restoreStash, returnStash, switchBranch, type BranchAnswer, type BranchRefusal, type BranchSwitched, type ChangesGo, type Here } from "@/shared/lib/git/repository/branch-acts";
+import { createBranch, dropStash, makeStash, mergeBranch, restoreStash, returnStash, switchBranch, undoMerge, type AtConflict, type BranchAnswer, type BranchRefusal, type BranchSwitched, type ChangesGo, type Here, type MergeLooked } from "@/shared/lib/git/repository/branch-acts";
 import { gitRepositoryCommit } from "@/shared/lib/git/repository/history";
 import { gitRepositoryChanges } from "@/shared/lib/git/repository/changes";
 import { gitErrorMessage, type GitStatusResult } from "@/shared/lib/git/tauri-git";
@@ -11,10 +11,14 @@ import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 
 import { CHANGES, type GitPlace } from "../lib/git-place";
-import { actWaitOf, branchActs, branchOf, offerOver, offerWithoutStash, placeOfSaid, type ActWait, type BranchAct, type BranchSaid, type DroppedStash, type LeftCommit, type SwitchGoal, type SwitchOffer, type SwitchQuestion } from "./branch-acts";
+import { actWaitOf, branchActs, branchOf, offerOver, offerWithoutStash, placeOfSaid, type ActWait, type BranchAct, type BranchSaid, type DroppedStash, type LeftCommit, type MergeNotice, type SwitchGoal, type SwitchOffer, type SwitchQuestion } from "./branch-acts";
 import { asOwnAct } from "./own-acts";
 import { useFoundNotice } from "./found-aside";
-import { useFailureWords, useRefusalWords } from "./use-refusal-words";
+import { useFailureWords, useRefusalWords, type SaidRefusal } from "./use-refusal-words";
+import type { MergeSource } from "./use-merge";
+
+/** Why a merge did not begin, for the window that asked. */
+export type MergeRefused = { kind: "refused"; why: SaidRefusal } | { kind: "waits"; wait: ActWait };
 
 export interface BranchActs {
   running: BranchAct | null;
@@ -42,6 +46,13 @@ export interface BranchActs {
   pop: (stash: Stash, files: number | null) => Promise<void>;
   drop: (stash: Stash, files: number | null) => Promise<void>;
   putBack: (dropped: DroppedStash) => Promise<void>;
+  /** Merges what the person was shown. Answers why nothing was begun; anything else it came to is told in its place. */
+  merge: (asked: { source: MergeSource; looked: MergeLooked; atConflict: AtConflict }) => Promise<MergeRefused | null>;
+  /** Takes the merge that was said last back. */
+  undoMerge: () => Promise<void>;
+  landing: { before: string; commit: string; how: "forward" | "merge" } | null;
+  mergeNotice: MergeNotice | null;
+  closeMergeNotice: () => void;
   /** Closes what a press or the page found of a stash that was cut off. */
   closeFound: () => void;
   /** Git did something else, so what the last act came to no longer stands. */
@@ -88,7 +99,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   const failureWords = useFailureWords(failureLookup);
   const { tellFound, wasPressed, closeFound } = useFoundNotice(status?.repoRoot ?? null);
   const folder = vaultPath ?? "";
-  const [{ running, asked, said, dropped, left, toSee }, change] = branchActs.use(folder);
+  const [{ running, asked, said, dropped, left, toSee, landing, mergeNotice }, change] = branchActs.use(folder);
   const waits = actWaitOf(here, status, isBusy);
   /** An agent may begin while the question stands. */
   const waitsNow = useLatestRef(waits);
@@ -102,7 +113,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
     onBegin();
     if (wait !== null && (mustWait || wait === "busy")) return onRefused(t(`waits.${wait}`));
     wasPressed();
-    change(keepsQuestion ? { running: kind } : { running: kind, asked: null });
+    change({ running: kind, landing: null, ...(keepsQuestion ? {} : { asked: null }) });
     try {
       await asOwnAct(folder, work);
     } catch (error) {
@@ -250,6 +261,68 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
         await open({ kind: "stashed", stash: stash.hash, files, ended: { kind: "put-back" } });
         change({ dropped: branchActs.of(folder).dropped.filter((each) => each.stash.hash !== stash.hash) });
       }, { mustWait: false }),
+    landing,
+    mergeNotice,
+    closeMergeNotice: useCallback(() => change({ mergeNotice: null }), [change]),
+    merge: async ({ source, looked, atConflict }) => {
+      const wait = waitsNow.current;
+      if (wait !== null) return { kind: "waits", wait };
+      let refused: MergeRefused | null = null;
+      await run("merge", async () => {
+        const answer = await mergeBranch(folder, { from: source.from, commit: looked.commit, atConflict, seen: looked.here });
+        const notice = (part: Partial<MergeNotice> & Pick<MergeNotice, "ended">) =>
+          change({ mergeNotice: { id: (branchActs.of(folder).mergeNotice?.id ?? 0) + 1, notWritten: [], left: [], kept: [], said: [], ...part } });
+        switch (answer.kind) {
+          case "merged": {
+            const { how, before, commit, notWritten, kept } = answer;
+            change({ landing: { before, commit, how }, mergeNotice: null });
+            await open({ kind: "merged", branch: looked.here.branch ?? "", theirs: source.name, commits: looked.commits, before, commit });
+            if (notWritten === null || notWritten.length > 0 || kept.length > 0) notice({ ended: "merged", notWritten, kept });
+            return;
+          }
+          case "stopped": {
+            const { because } = answer;
+            if (because.kind !== "conflicts") return open({ kind: "merge-stopped", because: because.kind, said: because.kind === "no-commit" ? because.said : [] });
+            change({ said: null });
+            await refresh();
+            if (isOnScreen()) onOpen(CHANGES);
+            return;
+          }
+          case "taken-back":
+            await refresh();
+            return onRefused(t("merged.takenBack"));
+          case "only-stashed": {
+            const { stash, left: still, kept } = answer;
+            return open({ kind: "stashed", stash, files: 0, ended: { kind: "not-merged", left: still, kept, said: [] } });
+          }
+          case "given-up": {
+            const { left: still, kept } = answer;
+            await refresh();
+            return notice({ ended: "given-up", left: still, kept });
+          }
+          case "refused":
+            if (answer.why.kind === "found-aside") return refuse(answer);
+            await refresh();
+            refused = { kind: "refused", why: answer.why };
+            return;
+          default:
+            return refuse(answer);
+        }
+      });
+      return refused;
+    },
+    undoMerge: async () => {
+      if (said?.kind !== "merged") return;
+      const { branch, before, commit } = said;
+      await run("undoMerge", async () => {
+        const answer = await undoMerge(folder, { branch, before, commit });
+        if (answer.kind === "undone") return open({ kind: "merge-undone", branch, commit: before });
+        if (answer.kind !== "only-files") return refuse(answer);
+        await refresh();
+        change({ said: null });
+        return onRefused(t("merged.onlyFiles"));
+      });
+    },
     closeFound,
     forget: useCallback(() => change({ said: null }), [change]),
   };

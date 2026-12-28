@@ -21,8 +21,9 @@ import { useReturn, type SearchReturn } from "../history/use-return";
 import { STEPS_BACK } from "../ListLine";
 import { useListWindow } from "../use-list-window";
 import { Lanes } from "./Lanes";
-import { HeadingLine, HeldLine, STAYING_HEADING, TreeCommitRow, TreeHeading, TreeMoreRow, type HeadingWords } from "./TreeRows";
+import { HeadingLine, HeldLine, STAYING_HEADING, TreeCommitRow, TreeHeading, TreeMoreRow, type HeadingAnswer, type HeadingWords } from "./TreeRows";
 import { useHeldPlace } from "./use-held-place";
+import { useLandingMotion } from "./use-landing-motion";
 
 /** Fewer rows than this below the last drawn one ask for the next page of the trunk. */
 const ROWS_AHEAD = 40;
@@ -32,7 +33,7 @@ const HASH_LETTERS = 7;
 const hashOf = (row: TreeRow | undefined): string | null => (row === undefined || row.kind === "more" ? null : row.commit.hash);
 
 /** The branches of the repository beside two lines, the checked-out one's on top and the default branch's under it. */
-export function BranchTree({ ref, vaultPath, read, upstream, ownName, opened, room, scrollRef, returnTo, onReturned, onOpen }: {
+export function BranchTree({ ref, vaultPath, read, upstream, ownName, opened, room, scrollRef, returnTo, landing, said, onReturned, onOpen }: {
   ref?: Ref<Pick<ListHandle, "focus">>;
   vaultPath: string;
   read: TreeRead;
@@ -44,6 +45,10 @@ export function BranchTree({ ref, vaultPath, read, upstream, ownName, opened, ro
   room: number;
   scrollRef: RefObject<HTMLElement | null>;
   returnTo: SearchReturn | null;
+  /** The commit a merge just made, or moved to. */
+  landing: { before: string; commit: string; isMerge: boolean } | null;
+  /** What a merge came to, in the heading of the checked-out branch. */
+  said: HeadingAnswer | null;
   onReturned: () => void;
   onOpen: (hash: string) => void;
 }) {
@@ -190,7 +195,7 @@ export function BranchTree({ ref, vaultPath, read, upstream, ownName, opened, ro
     const isOneLine = section.of === "trunk" && facts.isTrunkMine;
     if (section.of === "mine" || (isOneLine && !section.isFurther && firstRow === 0)) {
       const name = section.of === "mine" ? mine?.checkedOut : trunk?.name;
-      return name ? { name, beside: t("current") } : { name: (mine?.hash ?? "").slice(0, HASH_LETTERS), beside: t("currentCommit") };
+      return name ? { name, beside: t("current"), said } : { name: (mine?.hash ?? "").slice(0, HASH_LETTERS), beside: t("currentCommit") };
     }
     const day = section.rows.slice(firstRow).find((row) => row.kind === "commit") ?? section.rows.findLast((row) => row.kind === "commit");
     const isMineBehind = trunk?.name === mine?.checkedOut && !facts.isTrunkMine;
@@ -213,6 +218,12 @@ export function BranchTree({ ref, vaultPath, read, upstream, ownName, opened, ro
     return headingOf(section, row === undefined ? 0 : section.rows.indexOf(row));
   };
   const staying = headingInView();
+
+  const landedAt = landing === null ? -1 : rows.findIndex((row) => row.kind === "commit" && row.commit.hash === landing.commit);
+  const landedKey = rows[landedAt]?.key ?? null;
+  const landed = useMemo(() => (landedKey === null ? null : { key: landedKey, isMerge: landing?.isMerge === true }), [landedKey, landing?.isMerge]);
+  const lines = drawn.map((line) => ({ ...line, height: line.item.height, row: line.item.kind === "row" ? rows[line.item.index] : undefined }));
+  const { leaving, hook, onHookGone } = useLandingMotion(listRef, lines, landed);
 
   const moreWords = (row: Extract<TreeRow, { kind: "more" }>): string => {
     if (row.state === "refused") return says("history.broughtFailed");
@@ -250,7 +261,7 @@ export function BranchTree({ ref, vaultPath, read, upstream, ownName, opened, ro
         if (item.kind !== "row") return null;
         const { index } = item;
         const row = rows[index]!;
-        const line = { index, top, height: item.height, tabIndex: tabIndexOf(index), onFocus };
+        const line = { name: String(key), index, top, height: item.height, tabIndex: tabIndexOf(index), onFocus };
         if (row.kind === "more") return <TreeMoreRow key={key} {...line} words={moreWords(row)} onPress={() => onMore(row)} />;
         const { commit } = row;
         return (
@@ -270,7 +281,15 @@ export function BranchTree({ ref, vaultPath, read, upstream, ownName, opened, ro
           />
         );
       })}
+      {leaving.map(({ key, top, height: high, row }) =>
+        // Only the row of the branch that came in is gone; the others were pushed out of sight.
+        row?.kind !== "twig" ? null : (
+          <TreeCommitRow key={`leaving ${key}`} isLeaving name="" index={-1} top={top} height={high} tabIndex={-1} onFocus={onFocus} kind="twig" commit={row.commit} room={room} isOpen={false} twig={row.twig} beside={null} openable={null} isUnfolded={false} onOpen={onOpen} onToggle={toggle} />
+        ),
+      )}
       <Lanes
+        hook={hook}
+        onHookGone={onHookGone}
         strokes={strokes}
         marks={drawn.flatMap(({ item, key, top }) => {
           const mark = item.kind === "row" ? markOf(rows[item.index]!, facts) : null;

@@ -695,6 +695,27 @@
         "busy": "另一个操作正在进行",
         "other": "现在无法 Merge"
       }
+    },
+    "merged": {
+      "here": "已 Merge",
+      "whole": "{count, plural, =0 {已 Merge。} other {已 Merge。带入了 # 个提交。}}",
+      "undo": "撤销 Merge",
+      "undone": "已撤销 Merge",
+      "onlyFiles": "文件已回到 Merge 之前，但分支上可能仍有这次 Merge。你现在位于一个提交，而不是分支。",
+      "takenBack": "未 Merge。一切保持原样。",
+      "notWritten": "已 Merge，但 Git 无法写入这些文件：{files}",
+      "onlyStashed": "未 Merge。Git 已跟踪文件的更改在 Stashes 中。",
+      "stashedKept": "这些文件之前的内容保存在这里：",
+      "givenUp": "Git 放弃了 Merge",
+      "asBefore": "未提交的更改保持原样。",
+      "givenUpLeft": "Merge 开始后文件夹中新增或更改的文件：{files}",
+      "givenUpKept": "这些文件无法放回原处。之前的内容保存在这里：",
+      "noCommit": "内容已全部合并，但未能创建提交。请先解决下面 Git 所说的问题，然后按“完成合并”。",
+      "byPerson": "已停止。内容已全部合并，只差按“完成合并”。",
+      "pressName": "Merge：{branch} 到当前分支",
+      "menuInto": "到当前分支",
+      "menuOf": "{branch} 的菜单",
+      "cutOffKept": "之前中断的 Merge 或 Pull 的文件内容保存在这里："
     }
   },
   "refused": {

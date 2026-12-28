@@ -188,9 +188,9 @@
     "context": {
       "ego": "이 개념의 이웃"
     },
-    "broughtIn": "머지로 들여옴"
+    "broughtIn": "Merge로 들여옴"
   },
-  "monitorWorktrees": "머지된 워크트리 {count}개가 남아 있어요. 작업 화면에서 정리",
+  "monitorWorktrees": "Merge된 워크트리 {count}개가 남아 있어요. 작업 화면에서 정리",
   "tabs": {
     "ontology": "온톨로지",
     "documents": "문서"
@@ -198,7 +198,7 @@
   "calm": {
     "clean": "커밋할 변경 없음"
   },
-  "turnWait": "기다리는 중: {behind, select, commit {진행 중인 커밋이} pull {Pull이} push {Push가} fetch {Fetch가} file {파일 변경이} merge {머지 취소가} settings {Git 설정 변경이} recheck {확인한 개념의 커밋이} fix {수정 작업용 워크트리 만들기가} other {수정 작업이나 워크트리 정리가}} 끝나면 바로 시작해요.",
+  "turnWait": "기다리는 중: {behind, select, commit {진행 중인 커밋이} pull {Pull이} push {Push가} fetch {Fetch가} file {파일 변경이} merge {Merge 취소가} settings {Git 설정 변경이} recheck {확인한 개념의 커밋이} fix {수정 작업용 워크트리 만들기가} other {수정 작업이나 워크트리 정리가}} 끝나면 바로 시작해요.",
   "bar": {
     "toPull": "Pull할 커밋 {count, number}개",
     "toPush": "Push 안 한 커밋 {count, number}개",
@@ -216,7 +216,7 @@
       "pullFirst": "Push는 Pull한 다음에 돼요.",
       "unnamed": "함께 커밋된 파일을 Changes에서 먼저 확인하세요.",
       "detached": "브랜치를 열면 할 수 있어요",
-      "merging": "먼저 머지를 마치거나 중단하세요."
+      "merging": "먼저 Merge를 마치거나 중단하세요."
     },
     "justNow": "방금"
   },
@@ -232,22 +232,22 @@
     "more": "외 {count, number}개"
   },
   "merge": {
-    "title": "끝나지 않은 머지",
+    "title": "끝나지 않은 Merge",
     "ready": "해결됨",
     "keepFile": "파일 남기기",
     "deleteFile": "파일 지우기",
-    "finish": "머지 마치기",
-    "finishScope": "해결한 파일과 나머지 머지 내용을 커밋해요.",
-    "finishScopeAll": "해결한 파일과 나머지 머지 내용, 그 밖에 스테이징된 변경을 모두 커밋해요.",
+    "finish": "Merge 마치기",
+    "finishScope": "해결한 파일과 나머지 Merge 내용을 커밋해요.",
+    "finishScopeAll": "해결한 파일과 나머지 Merge 내용, 그 밖에 스테이징된 변경을 모두 커밋해요.",
     "finishTakesToo": "직접 또는 다른 프로그램이 스테이징해서 함께 들어가요: {names}",
     "others": "그 밖의 내 변경 {count, number}개",
-    "goesIn": "머지에 들어감",
+    "goesIn": "Merge에 들어감",
     "leftOut": "제외",
-    "abort": "머지 중단",
+    "abort": "Merge 중단",
     "abortBody": "충돌 난 파일 {count, number}개에서 해결하거나 고친 내용은 사라지고, 되찾을 수 없어요.",
     "deletedHere": "이 브랜치에서 지움",
     "deletedThere": "상대 쪽에서 지움",
-    "abortTitle": "머지를 중단할까요?",
+    "abortTitle": "Merge를 중단할까요?",
     "keepOurs": "이 브랜치 파일 쓰기",
     "takeTheirs": "상대 쪽 파일 쓰기",
     "conflicts": "충돌 난 파일 {count, number}개",
@@ -258,32 +258,32 @@
     "usesTheirs": "상대 쪽 파일로 정함",
     "fileKept": "파일 남김",
     "fileDeleted": "파일 지움",
-    "clean": "충돌 없이 머지된 파일 {count, number}개",
-    "abortKept": "충돌 없이 머지된 파일 {count, number}개에서 나중에 고친 내용은 사라져요. Atlas를 닫을 때까지 되찾을 수 있어요.",
+    "clean": "충돌 없이 Merge된 파일 {count, number}개",
+    "abortKept": "충돌 없이 Merge된 파일 {count, number}개에서 나중에 고친 내용은 사라져요. Atlas를 닫을 때까지 되찾을 수 있어요.",
     "abortWaits": "먼저 이 파일들을 따로 복사해 두고, 고친 내용을 실행 취소하거나 파일을 다른 곳으로 옮기세요:",
-    "aborted": "머지를 중단했어요.",
+    "aborted": "Merge를 중단했어요.",
     "putBackEdits": "파일 {count, number}개에서 고친 내용 되찾기",
-    "putBackNote": "파일이 중단하기 직전 모습으로 돌아와요. 머지로 들어온 변경도 들어 있어요.",
-    "abortInTerminal": "Atlas에서 머지를 중단하려면 Git 2.38 이상이 필요해요. 터미널에서 중단하면 충돌 난 파일에서 고친 내용과 스테이징한 변경이 모두 사라져요.",
-    "abortSeveral": "여러 브랜치를 한꺼번에 머지한 것은 Atlas에서 중단할 수 없어요. 터미널에서 중단하면 충돌 난 파일에서 고친 내용과 스테이징한 변경이 모두 사라져요.",
+    "putBackNote": "파일이 중단하기 직전 모습으로 돌아와요. Merge로 들어온 변경도 들어 있어요.",
+    "abortInTerminal": "Atlas에서 Merge를 중단하려면 Git 2.38 이상이 필요해요. 터미널에서 중단하면 충돌 난 파일에서 고친 내용과 스테이징한 변경이 모두 사라져요.",
+    "abortSeveral": "여러 브랜치를 한꺼번에 Merge한 것은 Atlas에서 중단할 수 없어요. 터미널에서 중단하면 충돌 난 파일에서 고친 내용과 스테이징한 변경이 모두 사라져요.",
     "sideReplaced": "바꾸기 전에 고친 내용은 Atlas를 닫을 때까지 되찾을 수 있어요.",
     "sideNotHeld": "이 파일에서 고친 내용이 사라지고, 되찾을 수 없어요.",
     "sideOurs": "이 브랜치",
     "sideTheirs": "상대 쪽",
-    "abortChanged": "중단하지 않았어요. 묻는 사이에 파일이 바뀌었어요. 다시 확인하고 머지 중단을 누르세요.",
-    "abortRefused": "Git이 머지를 중단하지 못했어요. 모두 그대로 있어요.",
+    "abortChanged": "중단하지 않았어요. 묻는 사이에 파일이 바뀌었어요. 다시 확인하고 Merge 중단을 누르세요.",
+    "abortRefused": "Git이 Merge를 중단하지 못했어요. 모두 그대로 있어요.",
     "settleChanged": "아무것도 하지 않았어요. {name} 파일이 화면에 보인 뒤에 바뀌었어요.",
     "notBack": "끝내지 못했어요. 누르기 전과 달라진 파일이 있어요: {names}",
     "sideSize": "{side}, {size}",
-    "merging": "<code>{ours}</code> 브랜치에 머지하는 중: <code>{theirs}</code>",
+    "merging": "<code>{ours}</code> 브랜치에 Merge하는 중: <code>{theirs}</code>",
     "howToResolve": "편집기에서 남길 줄만 두고 <code>{start}</code>, <code>{middle}</code>, <code>{end}</code> 줄을 지운 뒤 저장하세요. 그러면 해결됨으로 바뀌어요.",
     "asksOurs": "이 브랜치 파일을 쓸까요?",
     "asksTheirs": "상대 쪽 파일을 쓸까요?",
     "asksKeep": "파일을 남길까요?",
     "asksDelete": "파일을 지울까요?",
-    "abortWaitsTitle": "아직 머지를 중단할 수 없어요",
+    "abortWaitsTitle": "아직 Merge를 중단할 수 없어요",
     "close": "닫기",
-    "finished": "머지를 마쳤어요.",
+    "finished": "Merge를 마쳤어요.",
     "notReady": "마치지 못했어요. 아직 해결되지 않은 파일: {names}"
   },
   "stopped": {
@@ -432,7 +432,7 @@
     "changedMeanwhile": "커밋하는 동안 바뀐 파일 {count, number}개",
     "chosenFiles": "고른 파일 {count, number}개",
     "copyHash": "전체 해시 복사",
-    "brought": "머지된 커밋 {count}개",
+    "brought": "Merge된 커밋 {count}개",
     "moreBody": "설명 더 보기",
     "lessBody": "설명 접기"
   },
@@ -491,7 +491,7 @@
     "bringBack": "되살리기",
     "stagedApart": "버리지 않았어요. {name} 파일은 스테이징한 내용과 지금 내용이 달라서, 버리면 둘 중 하나가 사라져요. 먼저 터미널에서 커밋하거나 스테이징을 취소하세요.",
     "nameTaken": "버리지 않았어요. {name} 파일이 돌아올 자리에 다른 파일이나 폴더가 있어요. 그것을 옮긴 다음 다시 버리기를 누르세요.",
-    "operation": "버리지 않았어요. 이 저장소에서 머지나 리베이스 같은 작업이 끝나지 않았어요. 먼저 마치거나 중단하세요.",
+    "operation": "버리지 않았어요. 이 저장소에서 Merge나 리베이스 같은 작업이 끝나지 않았어요. 먼저 마치거나 중단하세요.",
     "notHere": "버리지 않았어요. {name} 파일은 Atlas에서 버릴 수 없어요. 터미널에서 하세요.",
     "changedSince": "버리지 않았어요. {name} 파일이 화면에 보인 뒤에 바뀌었어요.",
     "unsupported": "이 컴퓨터에서는 Atlas가 휴지통을 쓸 수 없어요. 파일은 그대로 있으니 폴더에서 지우세요.",
@@ -509,7 +509,7 @@
     "backUnstaged": "{name} 파일의 내용을 되찾았어요. 스테이징은 풀려 있어요.",
     "gone": "이 내용은 이제 보관돼 있지 않아요.",
     "deleteAgain": "다시 지우기",
-    "abortedAt": "{time}에 머지 중단",
+    "abortedAt": "{time}에 Merge 중단",
     "sideAt": "{time}에 충돌 해결"
   },
   "side": {
@@ -695,6 +695,27 @@
         "busy": "다른 작업이 진행 중이에요",
         "other": "지금은 Merge할 수 없어요"
       }
+    },
+    "merged": {
+      "here": "Merge했어요",
+      "whole": "{count, plural, =0 {Merge했어요.} other {Merge했어요. 커밋 #개가 들어왔어요.}}",
+      "undo": "Merge 되돌리기",
+      "undone": "Merge를 되돌렸어요",
+      "onlyFiles": "파일은 Merge 전으로 돌아왔지만, 브랜치에는 Merge가 남아 있을 수 있어요. 지금은 브랜치가 아니라 커밋 하나에 있어요.",
+      "takenBack": "Merge하지 않았어요. 모두 그대로예요.",
+      "notWritten": "Merge했지만 Git이 이 파일을 쓰지 못했어요: {files}",
+      "onlyStashed": "Merge하지 않았어요. Git이 이미 추적하던 파일의 변경은 Stashes에 있어요.",
+      "stashedKept": "이 파일의 전 내용을 여기에 두었어요:",
+      "givenUp": "Git이 Merge를 그만뒀어요",
+      "asBefore": "커밋 안 한 변경은 그대로예요.",
+      "givenUpLeft": "Merge를 시작한 뒤 폴더에 생기거나 바뀐 파일: {files}",
+      "givenUpKept": "이 파일은 제자리에 되돌리지 못했어요. 전 내용은 여기에 두었어요:",
+      "noCommit": "내용은 모두 합쳤지만 커밋을 만들지 못했어요. 아래에서 Git이 말한 것을 해결한 뒤 Merge 마치기를 누르세요.",
+      "byPerson": "멈췄어요. 내용은 모두 합쳤고 Merge 마치기만 남았어요.",
+      "pressName": "Merge: {branch}, 지금 브랜치에",
+      "menuInto": "지금 브랜치에",
+      "menuOf": "{branch} 메뉴",
+      "cutOffKept": "전에 중간에 끊긴 Merge나 Pull의 파일 내용을 여기에 두었어요:"
     }
   },
   "refused": {
@@ -724,7 +745,7 @@
     "nothingToStash": "Stash할 파일이 없어요.",
     "locked": "바꾼 것이 없어요. 다른 Git이 여기에 쓰고 있어요: {file}. 끝나면 다시 하세요.",
     "unfinished": {
-      "merge": "먼저 머지를 마치거나 중단하세요.",
+      "merge": "먼저 Merge를 마치거나 중단하세요.",
       "rebase": "먼저 리베이스를 마치거나 중단하세요.",
       "cherryPick": "먼저 체리픽을 마치거나 중단하세요.",
       "revert": "먼저 리버트를 마치거나 중단하세요.",
@@ -740,7 +761,7 @@
     "alreadyIn": "커밋이 이미 모두 여기 있어요: {branch}",
     "onNoBranch": "지금은 브랜치가 아니라 커밋 하나에 있어요. 먼저 브랜치로 Switch하세요.",
     "conflicts": "바꾼 것이 없어요. 이 파일이 충돌해요: {files}.",
-    "onlyForward": "바꾼 것이 없어요. Git 설정이 머지 커밋을 막고 있고, 두 브랜치에 서로 다른 커밋이 있어요.",
+    "onlyForward": "바꾼 것이 없어요. Git 설정이 Merge 커밋을 막고 있고, 두 브랜치에 서로 다른 커밋이 있어요.",
     "unrelated": "바꾼 것이 없어요. 두 브랜치에 같은 커밋이 하나도 없어서 Atlas는 Merge하지 않아요.",
     "ownMerge": "바꾼 것이 없어요. 이 저장소는 이 파일을 자체 프로그램으로 합치는데, Atlas는 그 프로그램을 실행하지 않아요: {files}. 터미널에서 Merge하세요.",
     "noIdentity": "커밋에 쓸 이름이나 이메일이 없어요. 채운 뒤 Merge하세요.",

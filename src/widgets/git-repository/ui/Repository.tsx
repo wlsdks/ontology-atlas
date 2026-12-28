@@ -18,6 +18,8 @@ import { useRepositoryChanges, type ReadBeside } from "../model/use-repository-c
 import { ChangesView } from "./ChangesView";
 import { CommitsView } from "./CommitsView";
 import type { BranchActs } from "../model/use-branch-acts";
+import type { MergeSource } from "../model/use-merge";
+import { useMergeSaid } from "./acts/merge/use-merge-said";
 import { CommitsHead } from "./acts/CommitsHead";
 import { PoppedNotes, PoppedWords } from "./acts/PoppedWords";
 import { StashHead } from "./acts/StashHead";
@@ -38,7 +40,7 @@ const NO_NAMES: ReadonlyMap<string, string> = new Map();
  * The list and the page of what the sidebar has open: the uncommitted files, the commits of a branch, tag
  * or worktree, or a stash. The files are read whichever stands, for the bar tells of no other commit than they do.
  */
-export function Repository({ ref, vaultPath, place, refs, agents, documentNames = NO_NAMES, status, document, onDocumentRead, commit, nameCommit, onOpenInHistory, readBar, onActed, onPull, branchActs, onNewBranch, onOpenWork, onSeeChanges, listSeat }: {
+export function Repository({ ref, vaultPath, place, refs, agents, documentNames = NO_NAMES, status, document, onDocumentRead, commit, nameCommit, onOpenInHistory, readBar, onActed, onPull, branchActs, onMerge, onNewBranch, onOpenWork, onSeeChanges, listSeat }: {
   ref?: Ref<RepositoryHandle>;
   vaultPath: string;
   place: Exclude<GitPlace, { kind: "ontology" }>;
@@ -61,6 +63,8 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
   onActed: () => void;
   onPull: () => void;
   branchActs: BranchActs;
+  /** Asks before a branch is merged into the checked-out one. */
+  onMerge: (source: MergeSource) => void;
   /** Asks for the name of a new branch, from the checked-out commit at `null`. */
   onNewBranch: (start: { name: string; commit: string } | null) => void;
   /** Leads to the agents of a worktree on the Work screen. */
@@ -100,6 +104,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
   const commits = looked?.kind !== "commits" ? null : place.kind === "branch" ? { ...looked, heldBy: holderOf(tree.read?.tree ?? null, place.name) } : looked;
   const isPlain = tree.isRefused && tree.read === null;
   const fork = useFork(vaultPath, isHere ? (isPlain ? (shown?.head ?? null) : null) : (commits?.start ?? null), refs);
+  const merged = useMergeSaid(vaultPath, branchActs, status);
   if (place.kind === "changes") {
     return (
       <ChangesView
@@ -116,6 +121,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
         onPull={onPull}
         said={branchActs.said?.kind === "popped" ? <PoppedWords said={branchActs.said} acts={branchActs} /> : null}
         saidUnder={branchActs.said?.kind === "popped" ? <PoppedNotes said={branchActs.said} /> : null}
+        mergeCame={branchActs.said?.kind === "merge-stopped" ? branchActs.said : null}
         toSee={branchActs.toSee}
         onSeen={() => branchActs.see(null)}
         listSeat={listSeat}
@@ -134,6 +140,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
       />
     );
   }
+  const landing = branchActs.landing && { before: branchActs.landing.before, commit: branchActs.landing.commit, isMerge: branchActs.landing.how === "merge" };
   const alone = isHere && refs?.head.kind === "detached" ? refs.head.hash.slice(0, 7) : null;
   const named = "name" in place || "path" in place ? place : null;
   const headOf = () => {
@@ -151,7 +158,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
         />
       );
     }
-    if (named === null) return null;
+    if (named === null) return isHere && isPlain && merged !== null ? <PlaceHead kind="history" name={shown?.branch ?? ""} facts={merged.whole} answer={merged.answer} press={merged.press ?? undefined} /> : null;
     return (
       <CommitsHead
         place={named}
@@ -161,6 +168,8 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
         agent={commits?.branch ? agents.get(commits.branch.name) : undefined}
         files={shown?.total ?? 0}
         acts={branchActs}
+        merged={merged}
+        onMerge={onMerge}
         onNewBranch={onNewBranch}
         onOpenWork={onOpenWork}
       />
@@ -179,6 +188,8 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
       ownName={name.identity?.name ?? null}
       uncommitted={shown?.total ?? 0}
       acts={acts}
+      landing={landing}
+      said={merged}
       head={headOf()}
       commit={commit}
       nameCommit={nameCommit}

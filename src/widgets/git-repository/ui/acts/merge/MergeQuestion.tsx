@@ -23,6 +23,8 @@ interface Answers {
   onCancel: () => void;
   /** Looks once more, in the same window. */
   onAgain: () => void;
+  /** Ends the merge under way. */
+  onStop: () => void;
   /** Opens an uncommitted file in Changes. */
   onSee: (path: string) => void;
 }
@@ -42,9 +44,10 @@ export function MergeQuestion({ vaultPath, asked, ...answers }: { vaultPath: str
   );
 }
 
-function Asked({ vaultPath, titleId, asked, onMerge, onCancel, onAgain, onSee }: { vaultPath: string; titleId: string; asked: MergeAsked } & Answers) {
+function Asked({ vaultPath, titleId, asked, onMerge, onCancel, onAgain, onStop, onSee }: { vaultPath: string; titleId: string; asked: MergeAsked } & Answers) {
   const t = useTranslations("atlasGit.act");
-  const { theirs, mine, isTheirsFromMine, brings, uncommitted, answer } = asked;
+  const stops = useTranslations("atlasGit.commit");
+  const { theirs, mine, isTheirsFromMine, brings, uncommitted, answer, isMerging = false } = asked;
   const { kind } = answer;
   const root = useRef<HTMLDivElement>(null);
   useFirstPress(root, theirs);
@@ -91,11 +94,11 @@ function Asked({ vaultPath, titleId, asked, onMerge, onCancel, onAgain, onSee }:
         </div>
       </div>
       <div {...QUESTION_ACTS} className={QUESTION.acts}>
-        <Button size="sm" variant={isShut ? "outline" : "ghost"} onClick={onCancel}>{t(isShut ? "close" : "cancel")}</Button>
-        {kind === "unknown" && answer.canLookAgain ? <Button size="sm" onClick={onAgain}>{t("mergeAsk.again")}</Button> : null}
+        {isMerging ? <Button size="sm" variant="ghost" data-testid="git-merge-stop" onClick={onStop}>{stops("stop")}</Button> : <Button size="sm" variant={isShut ? "outline" : "ghost"} onClick={onCancel}>{t(isShut ? "close" : "cancel")}</Button>}
+        {isShut && answer.canLookAgain ? <Button size="sm" onClick={onAgain}>{t("mergeAsk.again")}</Button> : null}
         {needsName && !isNaming ? <Button size="sm" data-testid="git-merge-name" onClick={() => setNaming(true)}>{t("mergeAsk.fillName")}</Button> : null}
         {isShut ? null : (
-          <Button size="sm" data-testid="git-merge-go" disabled={kind === "looking" || !isStill} onClick={onMerge}>{t(kind === "clash" ? "mergeAsk.goAndFix" : "mergeAsk.go")}</Button>
+          <Button size="sm" data-testid="git-merge-go" disabled={kind === "looking" || !isStill} busy={isMerging} onClick={onMerge}>{t(kind === "clash" ? "mergeAsk.goAndFix" : "mergeAsk.go")}</Button>
         )}
       </div>
     </div>

@@ -48,6 +48,7 @@ import { readingPlace } from "./pane/reading-place";
 import { StoppedFiles } from "./stopped/StoppedFiles";
 import { useConflicts } from "./stopped/use-conflicts";
 import { useStoppedFiles } from "./stopped/use-stopped-files";
+import type { MergeCame } from "./stopped/StoppedMerge";
 import { useStoppedMerge } from "./stopped/use-stopped-merge";
 import { MarkedWords } from "./MarkedWords";
 import { EMPTY_PAGE, LIST_AND_PAGE, LIST_END } from "./section-class";
@@ -61,7 +62,7 @@ const NO_HEARER = () => {};
 /** What a question on the page is not about. */
 const STEPS_BACK = "opacity-(--opacity-stepped-back)";
 /** Every uncommitted file with its lines, and the next commit. */
-export function ChangesView({ vaultPath, documentNames, status, changes: { read, refresh, listRef }, name, acts, readAgain, document: askedDocument, onDocumentRead, onOpenCommit, onPull, said: saidOfStash, saidUnder, toSee, onSeen, listSeat }: {
+export function ChangesView({ vaultPath, documentNames, status, changes: { read, refresh, listRef }, name, acts, readAgain, document: askedDocument, onDocumentRead, onOpenCommit, onPull, said: saidOfStash, saidUnder, mergeCame, toSee, onSeen, listSeat }: {
   vaultPath: string;
   /** What the reader calls the folder's documents, by path below the folder. */
   documentNames: ReadonlyMap<string, string>;
@@ -75,6 +76,8 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
   said: ReactNode;
   /** What else is to be known of it, under that row. */
   saidUnder: ReactNode;
+  /** Why a merge pressed on this page has no commit yet. */
+  mergeCame: MergeCame | null;
   /** Reads everything after an act of this page. */
   readAgain: () => Promise<void>;
   /** The slug of a document of the open folder to open among the changed files, once they are read. */
@@ -328,6 +331,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
   });
   const merge = useStoppedMerge({
     vaultPath,
+    came: mergeCame,
     stopped,
     shown,
     name,
