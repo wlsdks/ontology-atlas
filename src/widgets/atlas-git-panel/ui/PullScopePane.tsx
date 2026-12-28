@@ -46,7 +46,7 @@ export function PullScopePane({
   const toPush = ahead + (pendingCount > 0 ? 1 : 0);
   return (
     <div data-testid="atlas-git-pull-scope" className="git-fade-in flex min-h-0 flex-1 flex-col">
-      <header className="grid flex-none grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5 border-b border-[color:var(--color-divider)] px-4 pt-5 pb-3.5">
+      <header className="grid flex-none grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5 border-b border-[color:var(--color-divider)] px-5 pt-3.5 pb-3.5">
         <h2 className="flex min-w-0 items-center gap-2.5 text-display leading-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
           <StateMark shape="diamond" size={16} />
           <span className="min-w-0 truncate">
@@ -58,7 +58,7 @@ export function PullScopePane({
           {t("track.pull.body", { upstream })}
         </p>
       </header>
-      <div className="flex max-w-[760px] flex-col gap-5 px-4 py-6">
+      <div className="flex max-w-[760px] flex-col gap-5 px-5 py-6">
         <div aria-hidden className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3.5">
           <div className="flex flex-col gap-2 text-label leading-label text-[color:var(--color-text-tertiary)]">
             <span className="font-mono">{upstream}</span>
@@ -81,14 +81,14 @@ export function PullScopePane({
                   <span key={document.path} className="flex min-w-0 items-center gap-2 text-body text-[color:var(--color-text-secondary)]">
                     {document.kind ? <ConceptGlyph kind={document.kind} size={12} /> : <StateMark shape="hollow" />}
                     <span className="min-w-0 flex-1 truncate">{document.label}</span>
-                    <span className="text-caption text-[color:var(--color-text-quaternary)]">{t("track.editedState")}</span>
+                    <span className="text-caption text-[color:var(--color-text-tertiary)]">{t("track.editedState")}</span>
                   </span>
                 ))}
               </div>
               {outsideFolder ? (
                 <div className="flex min-w-0 flex-col gap-1 rounded-[var(--radius-chip)] border border-dotted border-[color:var(--color-indigo-line-a32)] p-3">
                   <span className="text-body text-[color:var(--color-text-tertiary)]">{t("track.pull.outside")}</span>
-                  <span className="text-caption leading-caption text-[color:var(--color-text-quaternary)]">{t("track.pull.outsideNote")}</span>
+                  <span className="text-caption leading-caption text-[color:var(--color-text-tertiary)]">{t("track.pull.outsideNote")}</span>
                 </div>
               ) : null}
             </div>
@@ -98,7 +98,7 @@ export function PullScopePane({
           <h3 className="text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
             {t("track.pull.after")}
           </h3>
-          <p className="flex flex-wrap items-center gap-2.5 text-label text-[color:var(--color-text-quaternary)]">
+          <p className="flex flex-wrap items-center gap-2.5 text-label text-[color:var(--color-text-tertiary)]">
             {pendingCount > 0 ? (
               <>
                 <span className={TAG}>

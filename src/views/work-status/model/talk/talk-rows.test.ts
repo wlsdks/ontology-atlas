@@ -11,6 +11,11 @@ const kindsOf = (...bodies: LineBody[]): readonly StepsOfKind[] => rowsOf(...bod
 const leave = (command: string): Brief => ({ kind: 'leave', step: (ran(command) as Extract<LineBody, { kind: 'step' }>).step });
 const answered = (asked: Brief, answer: AnswerGiven, step: string | null = null): LineBody => ({ kind: 'answer', step, helper: null, asked, answer });
 
+it('names a turn by the words of the person, without the request Atlas put behind them', () => {
+  const [group] = groupsOf([lineOf('p1', { kind: 'person', text: 'Fix it.\n\nThen report.', added: 'Then report.', written: 'here' }), lineOf('w1', saidOf('Done.'))]);
+  expect(group!.opening).toBe('Fix it.');
+});
+
 describe('the steps between two texts', () => {
   it('fold to one row of each kind, changed files first', () => {
     const kinds = kindsOf(readOf('src/a.ts'), ran('ls'), changed('src/b.ts', 4, 1), changed('src/b.ts', 1, 0), changed('src/c.test.ts', 2, 2), did({ tool: 'Grep', does: 'search', command: 'x' }));

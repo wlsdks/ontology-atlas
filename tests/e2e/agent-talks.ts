@@ -151,7 +151,7 @@ export class AgentTalk {
 
   private person(text: string, written: Written, turn: string | null): void {
     this.lines += 1;
-    this.tell({ kind: "added", before: null, line: { ...lineOf(`${this.terminal}-person-${this.lines}`, { kind: "person", text, written }, turn), saidAt: new Date().toISOString() } });
+    this.tell({ kind: "added", before: null, line: { ...lineOf(`${this.terminal}-person-${this.lines}`, { kind: "person", text, added: null, written }, turn), saidAt: new Date().toISOString() } });
   }
 
   add(id: string, body: LineBody): void {

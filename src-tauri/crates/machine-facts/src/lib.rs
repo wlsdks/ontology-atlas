@@ -22,5 +22,5 @@ pub use listing::{
     Birth, Listing, ProcessFacts, listed_processes, self_and_ancestors, with_folders,
 };
 pub use load::{Load, ProcessLoad, Program, Runtime, ScriptName, TellsGitWatcher};
-pub use owner::{HeldLoad, MachineFacts};
+pub use owner::{HeldLoad, LoadReader, MachineFacts};
 pub use process_table::{ProcessTable, SHELLS};

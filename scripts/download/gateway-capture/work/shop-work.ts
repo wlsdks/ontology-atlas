@@ -138,7 +138,7 @@ function talksOf(locale: CaptureLocale, words: CaptureWords["shop"], answer: Ans
   const did = (id: string, tool: string, does: "read" | "change" | "run", about: string, agoS: number, changed: { added: number; removed: number } | null = null) =>
     line(id, stepBody(step(tool, does, about, { changed }), "done", ago(agoS), ago(agoS - 1)), agoS);
   const running = (command: string) => line("live", stepBody(step("Bash", "run", command), "runs", ago(3), null), 3);
-  const asked = (text: string, agoS: number) => line("p1", { kind: "person", text, written: "elsewhere" }, agoS);
+  const asked = (text: string, agoS: number) => line("p1", { kind: "person", text, added: null, written: "elsewhere" }, agoS);
   const said = (id: string, text: string, agoS: number) => line(id, { kind: "words", text, heard: { kind: "whole" } }, agoS);
   const open = (lines: TalkLine[], stands: "asks" | "works", startedAgoS: number, sums = { files: 0, added: 0, removed: 0 }): TalkView => ({
     ...base, lines, stands, lastHeardAt: ago(3),

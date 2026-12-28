@@ -105,7 +105,7 @@ export function standinTalk() {
   };
   const person = (text: string, written: Written, of: string | null) => {
     said += 1;
-    const line = lineOf(`person-${said}`, { kind: 'person', text, written }, of);
+    const line = lineOf(`person-${said}`, { kind: 'person', text, added: null, written }, of);
     tell({ kind: 'added', before: null, line });
     return line;
   };

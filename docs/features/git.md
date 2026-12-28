@@ -273,6 +273,11 @@ listed once. Enter opens the first one found and Down goes on to the list. When
 the search is cleared, the list shows the commit opened from it, or where it
 stood before.
 
+Each commit opened is a step Back returns from, to the one before and then to
+the files or the newest commit; its row comes into view again, and it is read on
+from where it was left. The address names it (`?commit=<hash>`). Coming to the
+screen from the rail gives back the commit that was open last.
+
 An opened commit is a page of its own beside the list: what it did, the facts of
 it, its reason, and its files against its first parent. A merge without words of
 its own shows those of the one commit it brought; one that brought more lists

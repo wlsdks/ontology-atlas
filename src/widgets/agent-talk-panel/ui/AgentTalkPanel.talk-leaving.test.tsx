@@ -583,7 +583,7 @@ describe('a chat of before, where Atlas was quit in the middle of a turn', () =>
       <AgentTalkPanel keepKey={PROJECT} isBehind={isBehind} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest />
     </ToastProvider>
   );
-  const asked = (n: number, text: string) => lineOf(`person-${n}`, { kind: 'person', text, written: 'at-the-start' }, `before-${n}`);
+  const asked = (n: number, text: string) => lineOf(`person-${n}`, { kind: 'person', text, added: null, written: 'at-the-start' }, `before-${n}`);
   const whole = ['Which rules are there?', 'There are two rules.', 'Tidy them.', 'I begin with the first.'];
   const drawn = () => seated().textContent!;
 

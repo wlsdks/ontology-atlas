@@ -40,15 +40,7 @@ const MISSED_AFTER_MS = 10 * 60_000;
 const GB_OF: Record<AmountKept, number> = { gb25: 25, gb50: 50, gb100: 100, gb200: 200, gb300: 300 };
 export const amountGb = (amount: AmountKept): number => GB_OF[amount];
 
-/** Under this share of the disk free, the figure is amber and Clear is the primary button. */
-const LOW_SHARE = 0.1;
 const FULL_GB = 5;
-
-/** Under a tenth of the disk; with a rule that works, only once it can clear no more. */
-export function isLow({ freeBytes, diskBytes, rule }: OfferedDisk): boolean {
-  const isUnderTenth = freeBytes < diskBytes * LOW_SHARE;
-  return rule?.keepsFree ? rule.isRunningOut || (rule.hasFailed && isUnderTenth) : isUnderTenth;
-}
 
 /** Whole GB, cut and not rounded: they are the digits before the point in System Settings (994.61 GB). */
 export function diskFiguresOf(disk: OfferedDisk): DiskFigures {
@@ -58,7 +50,7 @@ export function diskFiguresOf(disk: OfferedDisk): DiskFigures {
     totalGb: Math.floor(diskGigabytes(diskBytes)),
     freeGb: Math.floor(freeGb),
     usedShare: diskBytes > 0 ? Math.min(1, Math.max(0, 1 - freeBytes / diskBytes)) : 0,
-    tone: freeGb < FULL_GB ? 'full' : isLow(disk) ? 'low' : 'plain',
+    tone: freeGb < FULL_GB ? 'full' : disk.isLow ? 'low' : 'plain',
   };
 }
 
@@ -90,11 +82,11 @@ function endedRow(disk: OfferedDisk, { ending, endedAt }: LastBuildOutputClear):
   const step = next?.step ?? 'incremental';
   if (ending.kind === 'nothing-to-clear') return null;
   if (ending.kind === 'failed') {
-    return { line: { key: 'failed' }, note: costOf(step), button: { kind: 'clear', step, isPrimary: isLow(disk) } };
+    return { line: { key: 'failed' }, note: costOf(step), button: { kind: 'clear', step, isPrimary: disk.isLow } };
   }
   const sizeGb = 'gainedBytes' in ending ? gainedGb(ending.gainedBytes) : 0;
   if (sizeGb <= 0 && ending.kind === 'cleared-in-part') {
-    return { line: { key: 'partly' }, note: costOf(step), button: next && { kind: 'clear', step, isPrimary: isLow(disk) } };
+    return { line: { key: 'partly' }, note: costOf(step), button: next && { kind: 'clear', step, isPrimary: disk.isLow } };
   }
   if (sizeGb <= 0) {
     // Step two is never pressed without its cost and its amount in sight.
@@ -137,9 +129,9 @@ export function diskRowOf(disk: OfferedDisk, canCleanUp: boolean, nowMs = Date.n
   if (figure !== null && !figure.hasOutput && !hasGained) return { line: { key: 'none' }, note: null, button: null };
   const ended = lastClear && endedRow(disk, lastClear);
   if (ended) return ended;
-  if (figure === null) return { line: { key: 'measuring' }, note: 'slower', button: { kind: 'clear', step: 'incremental', isPrimary: isLow(disk) } };
+  if (figure === null) return { line: { key: 'measuring' }, note: 'slower', button: { kind: 'clear', step: 'incremental', isPrimary: disk.isLow } };
   const next = nextStep(disk);
-  if (next) return { line: { key: 'line', sizeGb: next.sizeGb }, note: costOf(next.step), button: { kind: 'clear', step: next.step, isPrimary: isLow(disk) } };
+  if (next) return { line: { key: 'line', sizeGb: next.sizeGb }, note: costOf(next.step), button: { kind: 'clear', step: next.step, isPrimary: disk.isLow } };
   return nothingRow(canCleanUp);
 }
 

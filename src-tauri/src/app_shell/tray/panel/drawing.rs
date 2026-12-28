@@ -9,7 +9,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSData, NSPoint, NSRect, NSSize};
 
-use super::layout::{Compass, Ink, Part, RING_AROUND, Shape, Style, Text};
+use super::layout::{Bar, Compass, Ground, Ink, Part, RING_AROUND, Shape, Style, Text};
 use super::moru::{self, Cell, Clip};
 use crate::app_shell::paint::{Colour, black, fill, inset, rect, rounded, stroke, white};
 use crate::app_shell::system_calls::macos::panel::{
@@ -21,6 +21,10 @@ const EDGE: f64 = 0.5;
 const RAISED_CORNER: f64 = 14.0;
 const FLAT_CORNER: f64 = 8.0;
 const BUTTON_CORNER: f64 = 14.0;
+const BAR_CORNER: f64 = 2.0;
+/// Between a row within the sunken ground and its edge.
+const WITHIN_WELL: f64 = 4.0;
+const SEAM: f64 = 1.0;
 const RING: f64 = 2.0;
 const CHEVRON: f64 = 1.6;
 const MARK: f64 = 1.0;
@@ -35,6 +39,12 @@ pub(super) struct Palette {
     second: Colour,
     third: Colour,
     dot: Colour,
+    alarm: Colour,
+    /// In a bar: who is named, all others, what is free, and between two cells.
+    named: Colour,
+    others: Colour,
+    track: Colour,
+    seam: Colour,
     line: Colour,
     edge: Colour,
     /// A button at rest, under the pointer and held.
@@ -51,6 +61,11 @@ const DARK: Palette = Palette {
     second: Colour(0xCB, 0xC9, 0xC2, 1.0),
     third: Colour(0xAE, 0xAC, 0xA5, 1.0),
     dot: Colour(0xF4, 0xB7, 0x31, 1.0),
+    alarm: Colour(0xF4, 0xB7, 0x31, 1.0),
+    named: Colour(0xE4, 0xE2, 0xDB, 1.0),
+    others: Colour(0x84, 0x82, 0x7B, 1.0),
+    track: white(0.1),
+    seam: Colour(0x1F, 0x1F, 0x1E, 1.0),
     line: white(0.12),
     edge: white(0.16),
     button: [white(0.12), white(0.16), white(0.24)],
@@ -66,6 +81,11 @@ const LIGHT: Palette = Palette {
     second: Colour(0x4D, 0x4B, 0x46, 1.0),
     third: Colour(0x56, 0x54, 0x4E, 1.0),
     dot: Colour(0xC2, 0x6A, 0x00, 1.0),
+    alarm: Colour(0x76, 0x3E, 0x00, 1.0),
+    named: Colour(0x1F, 0x1F, 0x1D, 1.0),
+    others: Colour(0x72, 0x6F, 0x67, 1.0),
+    track: black(0.07),
+    seam: Colour(0xE4, 0xE3, 0xDF, 1.0),
     line: black(0.12),
     edge: white(0.7),
     button: [black(0.09), black(0.17), black(0.23)],
@@ -138,11 +158,34 @@ pub(super) fn draw_ground(bounds: NSRect, palette: &Palette) {
     stroke(&rounded(edge, CORNER - EDGE / 2.0), EDGE, palette.edge);
 }
 
-pub(super) fn draw(part: &Part, touched: Touched, palette: &Palette, cell: Option<Cell>) {
-    let bounds = NSRect::new(NSPoint::ZERO, part.frame.size);
+/// `view` is as large as the part stands now, on its way from one size to another.
+pub(super) fn draw(
+    part: &Part,
+    view: NSRect,
+    touched: Touched,
+    palette: &Palette,
+    cell: Option<Cell>,
+) {
+    if part.shape == Shape::Well {
+        fill(view, RAISED_CORNER, palette.sunken);
+        return;
+    }
+    let mut bounds = NSRect::new(NSPoint::ZERO, part.frame.size);
+    let row = bounds;
+    if part.shape == Shape::Sunk {
+        bounds = rect(
+            WITHIN_WELL,
+            0.0,
+            bounds.size.width - 2.0 * WITHIN_WELL,
+            bounds.size.height,
+        );
+    }
     let presses = part.press.is_some();
     let mut palette = *palette;
-    if part.shape == Shape::Flat && presses && (touched.is_over || touched.is_held) {
+    if matches!(part.shape, Shape::Flat | Shape::Sunk)
+        && presses
+        && (touched.is_over || touched.is_held)
+    {
         // Its ground is lighter now, on which the third ink is hard to read.
         palette.third = palette.second;
     }
@@ -169,7 +212,7 @@ pub(super) fn draw(part: &Part, touched: Touched, palette: &Palette, cell: Optio
         Shape::Plain => RAISED_CORNER,
         // Its ring goes around its button.
         Shape::Card | Shape::Bare => BUTTON_CORNER + RING_AROUND,
-        Shape::Flat => {
+        Shape::Flat | Shape::Sunk | Shape::Well => {
             match touched {
                 Touched { is_held: true, .. } if presses => {
                     fill(bounds, FLAT_CORNER, palette.flat[1]);
@@ -191,6 +234,15 @@ pub(super) fn draw(part: &Part, touched: Touched, palette: &Palette, cell: Optio
     for text in &part.texts {
         draw_text(text, palette, 1.0);
     }
+    for (square, ground) in &part.squares {
+        fill(*square, BAR_CORNER, ground_of(*ground, palette));
+    }
+    if let Some(bar) = &part.bar {
+        draw_bar(bar, palette);
+    }
+    if let Some(alarm) = part.alarm {
+        draw_alarm(alarm, palette);
+    }
     for mark in &part.marks {
         draw_mark(*mark, palette);
     }
@@ -203,7 +255,7 @@ pub(super) fn draw(part: &Part, touched: Touched, palette: &Palette, cell: Optio
         draw_button(button, touched, palette);
     }
     if let Some(is_unfolded) = part.unfolds {
-        draw_chevron(bounds, is_unfolded, palette);
+        draw_chevron(row, is_unfolded, palette);
     }
     if touched.is_focused {
         let ring = inset(bounds, RING / 2.0);
@@ -216,9 +268,62 @@ fn draw_text(text: &Text, palette: &Palette, share: f64) {
         Ink::First => palette.first,
         Ink::Second => palette.second,
         Ink::Third => palette.third,
+        Ink::Alarm => palette.alarm,
     };
     let colour = Colour(red, green, blue, share);
     draw_words(&text.words, text.frame, &font(text.style), &colour.shown());
+}
+
+const fn ground_of(ground: Ground, palette: &Palette) -> Colour {
+    match ground {
+        Ground::Named => palette.named,
+        Ground::Others => palette.others,
+    }
+}
+
+fn draw_bar(bar: &Bar, palette: &Palette) {
+    let NSRect { origin, size } = bar.frame;
+    let named = bar.named * size.width;
+    let used = (bar.named + bar.others) * size.width;
+    let share = |from: f64, to: f64| rect(origin.x + from, origin.y, to - from, size.height);
+    NSGraphicsContext::saveGraphicsState_class();
+    rounded(bar.frame, BAR_CORNER).addClip();
+    fill(bar.frame, 0.0, palette.track);
+    fill(share(0.0, named), 0.0, palette.named);
+    fill(share(named, used), 0.0, palette.others);
+    for cell in 1..bar.cells {
+        // On half a point, which is a whole pixel of a Mac's own screen.
+        let at = (f64::from(cell) / f64::from(bar.cells) * size.width * 2.0).round() / 2.0;
+        fill(share(at - SEAM / 2.0, at + SEAM / 2.0), 0.0, palette.seam);
+    }
+    NSGraphicsContext::restoreGraphicsState_class();
+}
+
+/// A filled triangle with an exclamation mark cut into it.
+fn draw_alarm(frame: NSRect, palette: &Palette) {
+    let NSRect { origin, size } = frame;
+    let at = |x: f64, y: f64| {
+        NSPoint::new(
+            size.width.mul_add(x, origin.x),
+            size.height.mul_add(y, origin.y),
+        )
+    };
+    let path = NSBezierPath::new();
+    path.moveToPoint(at(0.5, 0.12));
+    path.lineToPoint(at(0.93, 0.88));
+    path.lineToPoint(at(0.07, 0.88));
+    path.closePath();
+    path.setLineJoinStyle(NSLineJoinStyle::Round);
+    palette.dot.shown().set();
+    path.fill();
+    stroke(&path, 1.5, palette.dot);
+    let mark = at(0.5, 0.36);
+    fill(rect(mark.x - 0.6, mark.y, 1.2, 3.0), 0.6, palette.seam);
+    fill(
+        rect(mark.x - 0.6, mark.y + 3.9, 1.2, 1.2),
+        0.6,
+        palette.seam,
+    );
 }
 
 fn draw_button(button: &Text, touched: Touched, palette: &Palette) {
@@ -439,6 +544,11 @@ mod tests {
                         (palette.third, sunken, 4.5),
                         (palette.second, settled, 4.5),
                         (palette.third, settled, 4.5),
+                        (palette.first, settled, 4.5),
+                        (palette.alarm, settled, 4.5),
+                        (palette.second, seen(palette.flat[0], settled), 4.5),
+                        (palette.alarm, seen(palette.flat[0], settled), 4.5),
+                        (palette.ring, settled, 3.0),
                         (palette.ring, raised, 3.0),
                         (palette.dot, raised, 3.0),
                         (palette.ring, panel, 3.0),

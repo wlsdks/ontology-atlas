@@ -249,7 +249,7 @@ export const STEPS = {
     const looks = path.join(drive.control, "menu-bar");
     return existsSync(looks) ? readFileSync(looks, "utf8") : "nothing yet";
   },
-  /** The panel under the item: `open` (again: closes), `key:down`, `press:<words>` or `shot:<name>`, then what stands there. */
+  /** The panel under the item: `open` (again: closes), `key:down`, `press:<words>`, `look:light`, `say:en`, `trouble` or `shot:<name>`, then what stands there. */
   panel: async (drive, act) => {
     const isShot = act.startsWith("shot:");
     await drive.send("panel", { chars: isShot ? `shot:${path.join(drive.shots, `${act.slice(5)}.png`)}` : act });

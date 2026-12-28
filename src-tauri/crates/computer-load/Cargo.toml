@@ -25,6 +25,7 @@ typescript = ["dep:ts-rs", "agents-at-work/typescript", "atlas-contract/typescri
 act-door = { path = "../act-door" }
 agents-at-work = { path = "../agents-at-work" }
 atlas-contract = { path = "../atlas-contract" }
+confined-files = { path = "../confined-files" }
 git-calls = { path = "../git-calls" }
 machine-calls = { path = "../machine-calls" }
 machine-facts = { path = "../machine-facts" }
