@@ -31,6 +31,7 @@
   "composerLabel": "Message",
   "send": "Send",
   "stop": "Stop",
+  "stopKey": "Stop (Esc)",
   "stoppedBeforeAnswer": "Stopped before the agent answered. Nothing was written.",
   "stoppedMidway": "Stopped. What you see is everything that arrived.",
   "endedOnRefusal": "This agent stops when a request is refused. Tell it what to do instead.",
@@ -246,6 +247,7 @@
   "modeUnverifiedHint": "Not checked yet.",
   "runtimePicker": "Agent to chat with",
   "answerer": {
+    "terminalAccount": "Terminal account",
     "another": "Has its own chat",
     "anotherEnds": "Picking one stops this answer",
     "afterTurn": "Can change once this answer is done",
@@ -429,6 +431,7 @@
       "goOn": "Go on here anyway"
     },
     "talkOpen": {
+      "account": "Account: {account}",
       "title": "{program} did not start",
       "door": "Open Agent setup"
     },
@@ -602,6 +605,7 @@
       "untoldCodex": "This conversation shows only in the terminal, because Codex tells Atlas nothing here. Atlas's hooks may not be trusted in Codex."
     },
     "terminal": {
+      "noneYet": "It opens once a message is sent",
       "trusts": "{program} asks whether you trust this folder. If you do, choose “Yes” and press Enter. “No” is selected at first, so Enter alone closes {program}.",
       "trustsCodex": "Codex asks whether you trust this folder. “Yes” is selected at first, so Enter alone trusts it. If you do not, choose “No”, and Codex closes.",
       "letsHooksRun": "Codex asks whether you trust Atlas's hooks: with them it tells Atlas what to show. Choose “Review hooks” to read them first. “Trust all” also trusts the hooks of this repository. After an update of Atlas, Codex may ask again.",
@@ -679,7 +683,33 @@
       }
     },
     "commands": "Enter runs this {program} command. Its menu or result shows in the terminal.",
+    "commandUnknown": "Not on the list. Enter sends it to {program} as it stands.",
     "toolsLeftOut": "Not used in new conversations: {tools}. Changed since you allowed it; allow it again in Agents.",
     "wholeWords": "Codex sends its words once each message is finished. The terminal shows them as they are written."
-  }
+  },
+  "commandList": {
+    "label": "{agent} commands",
+    "foot": "Enter runs it, Tab only writes its name. Its menu or result shows in the terminal.",
+    "footWrites": "Enter writes {command}. Press it again to run it.",
+    "what": {
+      "clear": "Empty it and start again",
+      "compact": "Sum up to make room",
+      "context": "How full the chat is",
+      "diff": "The changed code",
+      "goal": "Set a goal for long work",
+      "help": "Commands and help",
+      "init": "Write {file}",
+      "mcp": "Connected MCP tools",
+      "memory": "Edit memory files",
+      "new": "Start a new chat",
+      "permissions": "What runs without asking",
+      "plan": "Plan before changing",
+      "review": "Find problems in changes",
+      "rewind": "Back to an earlier point",
+      "skills": "Your skills",
+      "status": "Model, account, settings",
+      "usage": "How much was used"
+    }
+  },
+  "awaitedBy": "A request to {agent} is waiting for this answer"
 }

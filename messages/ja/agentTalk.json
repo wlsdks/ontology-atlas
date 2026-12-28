@@ -31,6 +31,7 @@
   "composerLabel": "メッセージ",
   "send": "送信",
   "stop": "停止",
+  "stopKey": "停止（Esc）",
   "stoppedBeforeAnswer": "エージェントの回答前に停止しました。何も書き込まれていません。",
   "stoppedMidway": "停止しました。表示されているのは、届いた分のすべてです。",
   "endedOnRefusal": "このエージェントは、依頼が拒否されると作業を止めます。代わりにすることを伝えてください。",
@@ -246,6 +247,7 @@
   "modeUnverifiedHint": "まだ確認していません。",
   "runtimePicker": "会話するエージェント",
   "answerer": {
+    "terminalAccount": "ターミナルのアカウント",
     "another": "別の会話になります",
     "anotherEnds": "選ぶと今の回答を止めます",
     "afterTurn": "回答が終わると変更できます",
@@ -429,6 +431,7 @@
       "goOn": "このままここで続ける"
     },
     "talkOpen": {
+      "account": "アカウント：{account}",
       "title": "{program}を始められませんでした",
       "door": "エージェント設定を開く"
     },
@@ -602,6 +605,7 @@
       "untoldCodex": "この会話はターミナルでだけ見られます。CodexからAtlasに何も届きません。CodexでAtlasのフックがまだ信頼されていない可能性があります。"
     },
     "terminal": {
+      "noneYet": "メッセージを送ると開けます",
       "trusts": "{program}がこのフォルダを信頼するか尋ねています。信頼する場合は「Yes」を選んでEnterを押してください。最初は「No」が選ばれているので、Enterだけを押すと{program}が閉じます。",
       "trustsCodex": "Codexがこのフォルダを信頼するか尋ねています。最初は「Yes」が選ばれているので、Enterだけで信頼したことになります。信頼しない場合は「No」を選ぶと、Codexが閉じます。",
       "letsHooksRun": "CodexがAtlasのフックを信頼するか尋ねています。フックがあると、Codexの状況がAtlasに届きます。先に読むには「Review hooks」を選んでください。「Trust all」を選ぶと、このリポジトリのフックも信頼します。Atlasを更新すると、もう一度尋ねられることがあります。",
@@ -679,7 +683,33 @@
       }
     },
     "commands": "Enterで{program}のコマンドを実行します。メニューや結果はターミナルに表示されます。",
+    "commandUnknown": "一覧にないコマンドです。Enterを押すと{program}にそのまま送ります。",
     "toolsLeftOut": "新しい会話では使いません：{tools}。許可したあとに変わりました。エージェント画面でもう一度許可すると使えます。",
     "wholeWords": "Codexの言葉は、メッセージを書き終えるたびに届きます。書いている途中はターミナルで見られます。"
-  }
+  },
+  "commandList": {
+    "label": "{agent}のコマンド",
+    "foot": "Enterですぐに実行し、Tabで名前だけを入れます。メニューや結果はターミナルに表示されます。",
+    "footWrites": "Enterで{command}まで入力します。もう一度押すと実行します。",
+    "what": {
+      "clear": "今の会話を空にして始め直す",
+      "compact": "会話を要約して空きを作る",
+      "context": "会話の埋まり具合を見る",
+      "diff": "変更されたコードを見る",
+      "goal": "長い作業の目標を決める",
+      "help": "使えるコマンドとヘルプを見る",
+      "init": "案内ファイル{file}を作る",
+      "mcp": "接続中のMCPツールを見る",
+      "memory": "記憶ファイルを編集する",
+      "new": "新しい会話を始める",
+      "permissions": "確認なしで行うことを決める",
+      "plan": "変更の前に計画を立てる",
+      "review": "変更されたコードの問題を探す",
+      "rewind": "前の時点に戻す",
+      "skills": "スキルを見る",
+      "status": "モデル、アカウント、設定を見る",
+      "usage": "使用量を見る"
+    }
+  },
+  "awaitedBy": "{agent}への依頼がこの回答を待っています"
 }

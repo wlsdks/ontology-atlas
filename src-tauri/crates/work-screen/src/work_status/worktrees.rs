@@ -110,6 +110,8 @@ pub(crate) struct LeftAgent {
     /// Milliseconds since the epoch: when Atlas last saw it at work here, not when it ended.
     last_here_ms: i64,
     program: Program,
+    /// As [`WorktreeProcess::terminal`].
+    terminal: Option<TerminalProgram>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -122,8 +124,8 @@ pub(crate) struct WorktreeProcess {
     started_at: Option<i64>,
     /// Its own working folder lies here. Otherwise it stands elsewhere and only ran a command here.
     stands_here: bool,
-    /// The terminal program it runs in, from its ancestors' kernel names; none when none is in
-    /// the closed list (tmux, a launchd job, an unknown program).
+    /// The terminal program it runs in, Atlas among them; none when none of its ancestors is in the
+    /// closed list (tmux, a launchd job, an unknown program).
     terminal: Option<TerminalProgram>,
 }
 
@@ -535,6 +537,7 @@ fn attach_left_agents(rows: &mut [WorktreeRow], left: &[Left]) {
             started_at: agent.started_at,
             last_here_ms: *last_here_ms,
             program: *program,
+            terminal: agent.terminal,
         });
     }
 }

@@ -33,6 +33,10 @@ describe('planSubmit', () => {
     expect(planSubmit({ ...ready, mustWait: true })).toEqual({ lead: 'hello', text: 'hello', hold: true, tellsUndone: false });
   });
 
+  it('does nothing for a slash without a name, which the program would take for the first command of its list', () => {
+    expect(planSubmit({ ...ready, draft: ' / ' })).toBeNull();
+  });
+
   it('does nothing for a blank draft or an agent that cannot take it', () => {
     expect(planSubmit({ ...ready, draft: '   ' })).toBeNull();
     expect(planSubmit({ ...ready, status: 'thinking' })).toBeNull();

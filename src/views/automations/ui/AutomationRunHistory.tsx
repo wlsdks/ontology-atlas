@@ -5,6 +5,7 @@ import { checkedNothing, type MapCheckRun, type RoundPassEntry } from '@/entitie
 import { type RoundsRunnerValue, runFileAddress, selectMapCheckOutcome, undoneReasonKey } from '@/features/library-rounds';
 import { Link } from '@/shared/ui/routing/link';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { isOfTheAccount } from '@/shared/lib/agent-chat/talk/account-refusal';
 import { cn } from '@/shared/lib/cn';
 import { isForWantOfName } from '@/shared/lib/git/use-git-hold-sentence';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
@@ -219,7 +220,7 @@ function RunEntry({ entry, named, latest, landOn, ledger, onUndoRecheck, asksNam
         {entry.written.length > 0 ? <FileGroup label={t('writtenLabel')} paths={entry.written} /> : null}
       </dl> : null}
       {lead.noteText && !lead.note ? <p data-run-note={entry.note} className={cn('mt-2 break-words text-body', entry.note === 'no-agent' ? WARNING_INK : 'text-[color:var(--color-text-tertiary)]')}>{lead.noteText}</p> : null}
-      {latest && entry.note === 'no-agent' ? <div className="mt-2">
+      {latest && (entry.note === 'no-agent' || isOfTheAccount(entry.summary)) ? <div className="mt-2">
         <Link {...DESTINATION_ADDRESS.agents} className={controlClass({ shape: 'link', size: 'lg', tone: 'accent' })}>{t('openAgents')}</Link>
       </div> : null}
       {entry.refused.length > 0 ? <p className="mt-2 text-body text-[color:var(--color-text-secondary)]">{t('blockedActions', { count: entry.refused.length })}</p> : null}

@@ -31,6 +31,7 @@
   "composerLabel": "消息",
   "send": "发送",
   "stop": "停止",
+  "stopKey": "停止（Esc）",
   "stoppedBeforeAnswer": "智能体回答前已停止，未写入任何内容。",
   "stoppedMidway": "已停止。你看到的就是已收到的全部内容。",
   "endedOnRefusal": "请求被拒绝后，这个智能体会停止工作。请告诉它改做什么。",
@@ -246,6 +247,7 @@
   "modeUnverifiedHint": "尚未检查。",
   "runtimePicker": "选择对话的智能体",
   "answerer": {
+    "terminalAccount": "终端账户",
     "another": "有自己的对话",
     "anotherEnds": "选择后会停止当前回答",
     "afterTurn": "回答结束后可以更改",
@@ -429,6 +431,7 @@
       "goOn": "仍在这里继续"
     },
     "talkOpen": {
+      "account": "账户：{account}",
       "title": "{program} 没有启动",
       "door": "打开智能体设置"
     },
@@ -602,6 +605,7 @@
       "untoldCodex": "这段对话只能在终端中查看。Codex 没有向 Atlas 传来任何消息，可能是 Codex 尚未信任 Atlas 的钩子。"
     },
     "terminal": {
+      "noneYet": "发送消息后即可打开",
       "trusts": "{program} 正在询问你是否信任此文件夹。如果信任，请选择“Yes”再按 Enter。一开始选中的是“No”，直接按 Enter 会关闭 {program}。",
       "trustsCodex": "Codex 正在询问你是否信任此文件夹。一开始选中的是“Yes”，直接按 Enter 就表示信任。如果不信任，请选择“No”，Codex 会关闭。",
       "letsHooksRun": "Codex 正在询问你是否信任 Atlas 的钩子。有了钩子，Codex 才会把进展告诉 Atlas。想先阅读内容，请选择“Review hooks”。选择“Trust all”也会信任此仓库的钩子。更新 Atlas 后，Codex 可能会再次询问。",
@@ -679,7 +683,33 @@
       }
     },
     "commands": "按 Enter 即可运行这个 {program} 命令。菜单或结果会显示在终端中。",
+    "commandUnknown": "列表里没有这个命令。按 Enter 会原样发给 {program}。",
     "toolsLeftOut": "新对话不使用：{tools}。允许之后有改动，在“智能体”中重新允许后才会使用。",
     "wholeWords": "Codex 每写完一条消息才会传来。正在写的内容可以在终端中查看。"
-  }
+  },
+  "commandList": {
+    "label": "{agent} 命令",
+    "foot": "按 Enter 直接运行，按 Tab 只填入名称。菜单或结果显示在终端里。",
+    "footWrites": "按 Enter 补全为 {command}，再按一次运行。",
+    "what": {
+      "clear": "清空当前对话并重新开始",
+      "compact": "总结对话以腾出空间",
+      "context": "查看对话已占用多少",
+      "diff": "查看更改的代码",
+      "goal": "为耗时较长的任务设定目标",
+      "help": "查看可用命令和帮助",
+      "init": "创建说明文件 {file}",
+      "mcp": "查看已连接的 MCP 工具",
+      "memory": "编辑记忆文件",
+      "new": "开始新对话",
+      "permissions": "决定哪些操作无需询问",
+      "plan": "更改之前先制定计划",
+      "review": "查找更改代码中的问题",
+      "rewind": "恢复到之前的时间点",
+      "skills": "查看技能",
+      "status": "查看模型、账户和设置",
+      "usage": "查看用量"
+    }
+  },
+  "awaitedBy": "发给 {agent} 的请求正在等待这次回答"
 }

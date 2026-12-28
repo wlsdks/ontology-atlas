@@ -34,6 +34,9 @@ export { isPlainStartFailure, openRefusalOf, readTalkTrouble } from "./model/tro
 export { failedRequest } from "./model/trouble/failed-request";
 export type { FailedRequest } from "./model/trouble/failed-request";
 export { slashQuery } from "./model/session-choices/slash-commands";
+export { commandsFor, EVERYDAY_COMMANDS, firstBegunBy, beginsAKnownCommand, firstToRun, toWriteWhole, type ListedCommand } from "./model/session-choices/command-list";
+export { useAnsweringAccount } from "./model/session-choices/use-answering-account";
+export { useOwnCommands } from "./model/session-choices/use-own-commands";
 export { modeCopyKey } from "./model/session-choices/mode-copy";
 export { forgetRememberedChoices, rememberTool, rememberedTool } from "./model/session-choices/remembered-choices";
 export { withoutErrorEcho } from "./model/trouble/error-echo";

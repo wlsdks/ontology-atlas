@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import type { TalkView } from '@/shared/contract/task-asks';
 import { askOf, askedOf, lineOf, saidOf, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
-import { heardInTalk, heldFor, isOfHeldTurn, NO_TURNS, waitingIn, withSent, type TurnBook, type TurnStep } from './whose-turn';
+import { heardInTalk, heldFor, isOfHeldTurn, NO_TURNS, unsentAtTheEnd, waitingIn, withSent, type TurnBook, type TurnStep } from './whose-turn';
 
 const over = (id: string) => turnOf(id, { ended: { kind: 'whole' } });
 const one = lineOf('p1', askedOf('First'), 't1');
@@ -50,4 +50,14 @@ it('knows whose question it is only where the talk says it', () => {
 it('keeps two messages that wait, first first', () => {
   const { book, view } = through(withSent(withSent(NO_TURNS, { id: 'm2', text: 'Second', row: null }), { id: 'm3', text: 'Third', row: null }), [{ turns: [turnOf('t1')], lines: [two(null)] }]);
   expect(waitingIn(book, view)).toEqual([{ id: 'm2', text: 'Second' }, { id: 'm3', text: 'Third' }]);
+});
+
+it('leaves unsent, as the terminal ends, what no turn took up and no row will show', () => {
+  const typed = { id: 'm4', text: 'Typed there', row: null, isInTerminal: 'typed' as const };
+  const entered = { id: 'm5', text: '/compact', row: null, isInTerminal: 'entered' as const };
+  const asked = [sent, { id: 'm2', text: 'Second', row: null }, { id: 'm3', text: 'Third', row: null }, typed, entered].reduce(withSent, NO_TURNS);
+  const { book, view } = through(asked, [{ turns: [turnOf('t1')], lines: [one, two(null)] }]);
+  expect(unsentAtTheEnd(book, view)).toEqual(['Second', 'Third', 'Typed there']);
+  expect(unsentAtTheEnd(book, { ...view, stands: 'ended' }), 'a row shows the line of one that ended by itself').toEqual(['Third', 'Typed there']);
+  expect(unsentAtTheEnd(book, null), 'nothing was heard of it').toEqual(['Third', 'Typed there']);
 });

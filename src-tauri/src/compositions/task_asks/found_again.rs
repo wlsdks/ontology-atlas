@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError};
 
-use agent_talk::program::LastModel;
+use agent_talk::program::{LastModel, OwnCommand};
 use agent_talk::{Earlier, Heard, KeptSession, Said, SaidAt, SessionName};
 use started_work::kept_words;
 use terminal_host::{EarlierTalk, FileState};
@@ -100,6 +100,14 @@ impl OfTheApp {
             .model_last()
     }
 
+    pub(crate) fn own_commands(&self, line: &KeptTalk, folder: &Path) -> Vec<OwnCommand> {
+        let session = line.session();
+        let earlier = session
+            .as_ref()
+            .and_then(|session| self.earlier(line.program, session, folder, ""));
+        earlier.map_or_default(|earlier| earlier.own_commands())
+    }
+
     pub(crate) fn state_of_file(&self, talk: &PanelTalk) -> Option<FileState> {
         let session = talk.session()?;
         self.earlier(talk.program, &session, &talk.folder, "")?
@@ -141,6 +149,7 @@ impl Reads {
             if talk.folder != folder || talk.run != *run {
                 continue;
             }
+            self.follow_account(&talk);
             let terminal = talk.terminal().filter(|of| self.talks.holds(of));
             let line = talk.line();
             let runs = self.runs_here(&talk);
@@ -163,11 +172,14 @@ impl Reads {
                 goes_on: self.goes_on(&talk),
             });
         }
-        for line in lines.read {
+        for mut line in lines.read {
             if !known.insert(line.id) {
                 continue;
             }
-            let goes_on = if self.is_missing(line.program, line.session().as_ref(), folder) {
+            if let Some(kept) = &line.account {
+                line.follows_its_account(self.work.account_now(kept));
+            }
+            let goes_on = if self.is_missing(&line, folder) {
                 GoesOn::Gone
             } else {
                 GoesOn::MayGoOn
@@ -208,27 +220,32 @@ impl Reads {
 
     /// Where an agent runs, it has the conversation whatever its file does.
     pub(crate) fn is_gone(&self, talk: &PanelTalk) -> bool {
-        !self.runs_here(talk)
-            && self.is_missing(talk.program, talk.session().as_ref(), &talk.folder)
+        !self.runs_here(talk) && self.is_missing(&talk.line(), &talk.folder)
     }
 
     pub(crate) fn runs_here(&self, talk: &PanelTalk) -> bool {
         talk.terminal().is_some_and(|of| self.talks.is_heard(&of))
     }
 
-    /// One whose file was never named may still be there.
-    fn is_missing(
-        &self,
-        program: ProgramOfTalk,
-        session: Option<&KeptSession>,
-        folder: &Path,
-    ) -> bool {
-        session
+    /// One whose file was never named may still be there, and so may one whose account has no folder now: the start
+    /// says which.
+    fn is_missing(&self, line: &KeptTalk, folder: &Path) -> bool {
+        let account = line.account.as_ref();
+        if account.is_some_and(|account| !account.folder_is_there()) {
+            return false;
+        }
+        line.session()
             .filter(|session| session.file.is_some())
             .is_some_and(|session| {
-                let earlier = self.app.earlier(program, session, folder, "");
+                let earlier = self.app.earlier(line.program, &session, folder, "");
                 !earlier.is_some_and(|earlier| earlier.is_there())
             })
+    }
+
+    pub(crate) fn follow_account(&self, talk: &PanelTalk) {
+        if let Some(kept) = talk.line().account {
+            talk.follows_its_account(self.work.account_now(&kept));
+        }
     }
 
     /// Whether what is held of it is no more what its file says: nobody here runs it, and it went on elsewhere.
@@ -266,10 +283,14 @@ impl Reads {
         id: Uuid,
     ) -> Option<Arc<PanelTalk>> {
         if let Some(talk) = self.panels.of(id) {
+            self.follow_account(&talk);
             return (talk.folder == folder && talk.run == run).then_some(talk);
         }
         let lines = (self.app.lines)(&run, folder, LinesFor::Reading)?;
-        let line = kept_talks::read(&lines, id)?;
+        let mut line = kept_talks::read(&lines, id)?;
+        if let Some(kept) = &line.account {
+            line.follows_its_account(self.work.account_now(kept));
+        }
         let lines = self.app.lines_of(&run, folder);
         let talk = PanelTalk::kept(folder.to_path_buf(), run, line, lines);
         Some(self.remembers(&Arc::new(talk)))

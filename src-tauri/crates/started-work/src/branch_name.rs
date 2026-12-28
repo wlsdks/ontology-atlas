@@ -189,7 +189,8 @@ fn refused_by_git(name: &str) -> bool {
         || name.split('/').any(part)
 }
 
-/// The start of the message without pictures, secrets, greetings and a leading `/` or `-`, composed.
+/// The start of the message without pictures, secrets, greetings and a leading `-`, composed. The `/`
+/// of a command stays: a person reads it, and no word of a branch holds one.
 fn beginning_of(message: &str) -> String {
     let message = message.trim_start();
     let mut start = message;
@@ -204,7 +205,7 @@ fn beginning_of(message: &str) -> String {
     while let Some(after) = after_greeting(rest) {
         rest = after;
     }
-    rest.trim_start_matches(['/', '-']).to_string()
+    rest.trim_start_matches('-').to_string()
 }
 
 fn without_pictures(text: &str) -> String {

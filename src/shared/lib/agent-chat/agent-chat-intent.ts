@@ -41,8 +41,8 @@ export function requestAgentChat(
 }
 
 /**
- * A window event is lost while `/agents` is mounted, which has no map subscriber, so session
- * storage carries one one-shot request across the route change.
+ * A window event is lost where no talk takes it, as while the map is not on show, so session storage carries one
+ * one-shot request across the route change.
  */
 export function queueAgentChatIntent(
   /*

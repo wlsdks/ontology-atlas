@@ -48,18 +48,19 @@ function useCause({ judgement: { verdict, cause, queueTimes } }: Monitor['load']
 }
 
 /** What holds this computer's cores, memory, disk and ports now, a clear of build output, and a stop for a server a session started. */
-export function ResourcesTab({ monitor }: { monitor: Monitor }) {
+export function ResourcesTab({ monitor, listWidth }: { monitor: Monitor; /** What the list of work takes of the window. */ listWidth: number }) {
   const t = useTranslations('workStatus');
-  const { load, root, selected, focusPort, nowMs, go } = monitor;
+  const { load, root, selected, nowMs, go } = monitor;
   const { namesGone } = load;
-  const small = useViewportBelow(1200);
-  const wide = !useViewportBelow(1801);
+  const small = useViewportBelow(1200 + listWidth);
+  const wide = !useViewportBelow(1801 + listWidth);
+  const isStacked = useViewportBelow(1040 + listWidth);
   const size: ResourceSize = small ? 's' : wide ? 'w' : 'm';
   const { latest, withCores, isStale, offersStand } = useLastSamples(monitor);
   const cause = useCause(load, latest);
   useEffect(() => leaveQuestion, []);
 
-  const pageClass = cn('min-h-0 flex-1 overflow-y-auto pb-2 pr-5 pt-3.5', wide ? 'pl-18' : 'pl-10');
+  const pageClass = 'min-h-0 flex-1 overflow-y-auto px-5 pb-2 pt-5';
   if (load.status === 'off') {
     return (
       <div data-testid="monitor-resources" className={pageClass}>
@@ -84,22 +85,25 @@ export function ResourcesTab({ monitor }: { monitor: Monitor }) {
   const memory = memoryBarOf(latest, sessions);
   const totalGb = Math.round(gigabytes(memoryTotalBytes));
   const reading = t('computer.verdict.first');
+  const over = load.judgement.verdict !== 'over' ? null : load.judgement.cause === 'pressureCritical' || load.judgement.cause === 'pressureHigh' ? 'memory' : 'cpu';
+  const programs = <ProgramList key="programs" sample={latest} sessions={sessions} size={size} isStacked={isStacked} selected={selected} areCoresPending={!withCores && !failed} namesGone={namesGone} dim={dim} onSelect={key => go.select(key === selected?.key ? null : key)} />;
+  const diskAndPorts = (
+    <div key="ports" className={cn('flex flex-none flex-col', small ? 'gap-4' : 'gap-5')} style={{ width: isStacked ? '100%' : RESOURCE_FORM[size].ports }}>
+      <div className="peer flex-none empty:hidden"><DiskBlock monitor={monitor} /></div>
+      <PortList root={root} lines={namesGone || !latest.ports ? null : portLinesOf(latest.ports, sessions)} begunAfterMs={load.begunAfterMs} notRead={namesGone ? reading : t('bar.unread', { what: t('bar.ports') })} size={isStacked ? 'm' : size} selected={selected} offersStand={offersStand} dim={dim} nowMs={nowMs} />
+    </div>
+  );
   return (
     <div data-testid="monitor-resources" className={pageClass}>
-      <ResourceBar id="cpu" heading={t('resources.cpu', { total: coreCount })} bar={cores} size={size} strongEvery={6} selected={selected} dim={dim} reading={reading}
+      <ResourceBar id="cpu" name={t('resources.cpu', { total: coreCount })} used={cores && cores.used.toFixed(1)} total={coreCount} isOver={over === 'cpu'} bar={cores} size={size} strongEvery={6} selected={selected} dim={dim} reading={reading}
         free={cores ? Math.max(0, coreCount - Number(cores.used.toFixed(1))).toFixed(1) : ''}
         note={failed ? <span className="min-w-0 truncate text-[color:var(--color-text-secondary)]">{t('tower.failed')}</span> : cause?.of === 'cpu' ? cause.words : null} />
       <div className="h-2.5" />
-      <ResourceBar id="memory" heading={t('resources.memory', { total: totalGb })} bar={memory} size={size} strongEvery={8} unit={t('resources.gb')} selected={selected} dim={dim} reading={reading}
+      <ResourceBar id="memory" name={t('resources.memory', { total: totalGb })} used={memory && String(Math.round(memory.used))} total={totalGb} isOver={over === 'memory'} bar={memory} size={size} strongEvery={8} unit={t('resources.gb')} selected={selected} dim={dim} reading={reading}
         free={memory ? String(totalGb - Math.round(memory.used)) : ''}
         note={cause?.of === 'memory' ? cause.words : null} />
-      <div className={cn('flex gap-6', small ? 'mt-2' : 'mt-3.5')}>
-        <div className={cn('flex flex-none flex-col', small ? 'gap-4' : 'gap-5')} style={{ width: RESOURCE_FORM[size].ports }}>
-          <div className="peer flex-none empty:hidden"><DiskBlock monitor={monitor} /></div>
-          <PortList root={root} lines={namesGone || !latest.ports ? null : portLinesOf(latest.ports, sessions)} begunAfterMs={load.begunAfterMs} notRead={namesGone ? reading : t('bar.unread', { what: t('bar.ports') })} size={size} selected={selected} focusPort={focusPort} offersStand={offersStand} dim={dim} nowMs={nowMs} />
-        </div>
-        <ProgramList sample={latest} sessions={sessions} size={size} selected={selected} areCoresPending={!withCores && !failed} namesGone={namesGone} dim={dim} onSelect={key => go.select(key === selected?.key ? null : key)} />
-      </div>
+      {/* Keyed, so what stands first changes with the width and neither starts over. */}
+      <div className={cn('flex', isStacked ? 'flex-col gap-3.5' : 'gap-6')}>{isStacked ? [programs, diskAndPorts] : [diskAndPorts, programs]}</div>
     </div>
   );
 }

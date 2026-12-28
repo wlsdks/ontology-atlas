@@ -3,21 +3,21 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
+use agent_accounts::{Account, Refusal as AccountRefusal};
 use agent_programs::codex_models::OfferedModels;
 use agent_talk::program::{Effort, Mode, ModelName};
 use agent_talk::{SessionName, TurnLimit, WrittenBy};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, List, Operation, Text, lists_codes, wire,
 };
-use started_work::kept_words;
+use started_work::{CheckedAccount, kept_words};
 use terminal_host::{Refusal, RuledRun, RuledStart, Size};
 use uuid::Uuid;
 
 use super::LeftRunning;
-use crate::compositions::task_asks::codex_models::Wants;
 use crate::compositions::task_asks::kept_talks::{KeptPanel, KeptTalk};
 use crate::compositions::task_asks::panel_run::{
-    OfOpening, PlaceOfRun, Prepared, check, kind_of, name_of_atlas_server, prepare,
+    OfOpening, Prepared, check, kind_of, name_of_atlas_server, prepare,
 };
 use crate::compositions::task_asks::panels::{PanelTalk, RunKind};
 use crate::compositions::task_asks::program_of_talk::ProgramOfTalk;
@@ -304,6 +304,91 @@ pub(crate) enum TalkOpenFailure {
     /// What stands for the program is a file it cannot be started from.
     UnknownProgramFile,
     DidNotStart,
+    /// Git did not say which project the folder is of, and a project here has an account of its own.
+    ProjectNotTold,
+    /// Nothing is started on another account in the place of the one it is to be on.
+    Account(AccountFailure),
+}
+
+/// Why it does not open on its account of the list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AccountFailure {
+    FolderGone,
+    /// Only a conversation can be on one that left the list, and Agents has no row to mend it in.
+    LeftFolderGone,
+    LeftIsAnother,
+    /// The project is to open on one that left the list.
+    NotListed,
+    ListUnreadable,
+    /// Somebody else is signed in there now.
+    IsAnother,
+    /// The program goes by a key before any sign-in.
+    KeyUsed,
+    /// What opens as the program names the folder of an account itself.
+    ShellDecides,
+    TooOld,
+    NoProgram,
+    /// The program did not say who is signed in, or not in time.
+    NotTold,
+}
+
+impl AccountFailure {
+    fn of(why: &AccountRefusal) -> Self {
+        match why {
+            AccountRefusal::FolderGone => Self::FolderGone,
+            AccountRefusal::NotListed => Self::NotListed,
+            AccountRefusal::ListLost { .. } => Self::ListUnreadable,
+            AccountRefusal::OtherAccount { .. } => Self::IsAnother,
+            AccountRefusal::KeyUsed { .. } => Self::KeyUsed,
+            AccountRefusal::ShellDecides => Self::ShellDecides,
+            AccountRefusal::TooOld => Self::TooOld,
+            AccountRefusal::NoProgram => Self::NoProgram,
+            _ => Self::NotTold,
+        }
+    }
+
+    fn once_it_left_the_list(self) -> Self {
+        match self {
+            Self::FolderGone => Self::LeftFolderGone,
+            Self::IsAnother => Self::LeftIsAnother,
+            why => why,
+        }
+    }
+}
+
+#[lists_codes]
+impl FailureCode for AccountFailure {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::FolderGone => "talk-open-account-folder-gone",
+            Self::LeftFolderGone => "talk-open-account-left-folder-gone",
+            Self::LeftIsAnother => "talk-open-account-left-is-another",
+            Self::NotListed => "talk-open-account-not-listed",
+            Self::ListUnreadable => "talk-open-account-list-unreadable",
+            Self::IsAnother => "talk-open-account-is-another",
+            Self::KeyUsed => "talk-open-account-key-used",
+            Self::ShellDecides => "talk-open-account-shell-decides",
+            Self::TooOld => "talk-open-account-too-old",
+            Self::NoProgram => "talk-open-account-no-program",
+            Self::NotTold => "talk-open-account-not-told",
+        }
+    }
+
+    fn class(&self) -> FailureClass {
+        match self {
+            Self::FolderGone
+            | Self::LeftFolderGone
+            | Self::NotListed
+            | Self::IsAnother
+            | Self::LeftIsAnother => FailureClass::Changed,
+            Self::ListUnreadable
+            | Self::KeyUsed
+            | Self::ShellDecides
+            | Self::TooOld
+            | Self::NoProgram
+            | Self::NotTold => FailureClass::Outside,
+        }
+    }
 }
 
 #[lists_codes]
@@ -329,6 +414,8 @@ impl FailureCode for TalkOpenFailure {
             Self::NotSupportedHere => "talk-open-not-supported-here",
             Self::UnknownProgramFile => "talk-open-unknown-program-file",
             Self::DidNotStart => "talk-open-did-not-start",
+            Self::ProjectNotTold => "talk-open-project-not-told",
+            Self::Account(why) => why.code(),
         }
     }
 
@@ -352,7 +439,9 @@ impl FailureCode for TalkOpenFailure {
             Self::NoAtlasServer
             | Self::NotSupportedHere
             | Self::UnknownProgramFile
+            | Self::ProjectNotTold
             | Self::DidNotStart => FailureClass::Outside,
+            Self::Account(why) => why.class(),
         }
     }
 }
@@ -466,8 +555,9 @@ impl Performs<TalkOpen> for Reads {
     }
 }
 
-/// The settings folder that the agent of the conversation reads: `<account>/projects/<folder>/<session>.jsonl`.
-fn account_of(talk: &PanelTalk) -> Option<PathBuf> {
+/// The settings folder that the agent of a conversation on the terminal's own account reads, by where that is kept:
+/// `<account>/projects/<folder>/<session>.jsonl`.
+fn settings_of(talk: &PanelTalk) -> Option<PathBuf> {
     if talk.program != ProgramOfTalk::ClaudeCode {
         return None;
     }
@@ -475,6 +565,20 @@ fn account_of(talk: &PanelTalk) -> Option<PathBuf> {
     let projects = file.parent()?.parent()?;
     let account = projects.parent().filter(|_| projects.ends_with("projects"));
     account.map(Path::to_path_buf)
+}
+
+/// Codex would refuse every message of a model that cannot think for as long as was asked of another one.
+fn thinks_as_its_model_can(run: &mut RuledRun, offered: &OfferedModels) {
+    let Some(effort) = run.effort.as_ref().map(Effort::as_str) else {
+        return;
+    };
+    let named = run.model.as_ref().map(ModelName::as_str);
+    if named
+        .or(offered.named.as_deref())
+        .is_some_and(|model| !offered.takes(model, effort))
+    {
+        run.effort = None;
+    }
 }
 
 fn session_of(talk: &PanelTalk) -> Result<SessionName, TalkOpenFailure> {
@@ -496,6 +600,7 @@ impl Reads {
         let shown_in = shown_in.as_ref().map(Text::as_str);
         let shown = shown_in.and_then(|terminal| self.panels.shown_in(terminal, opened));
         if let Some(talk) = shown.or_else(|| self.panels.of(opened)) {
+            self.follow_account(&talk);
             return Ok(Some(talk));
         }
         let place = self.app.place(asked)?;
@@ -506,6 +611,47 @@ impl Reads {
     fn can_go_on(&self, talk: &PanelTalk) -> Result<(), TalkOpenFailure> {
         let is_there = talk.session().is_some() && !self.is_gone(talk);
         is_there.then_some(()).ok_or(TalkOpenFailure::CannotGoOn)
+    }
+
+    /// `None` for the terminal's own. Codex has no other.
+    pub(super) fn account_of_a_new_talk(
+        &self,
+        program: ProgramOfTalk,
+        folder: &Path,
+    ) -> Result<Option<Account>, TalkOpenFailure> {
+        if program == ProgramOfTalk::Codex {
+            return Ok(None);
+        }
+        let refused = |why| TalkOpenFailure::Account(AccountFailure::of(&why));
+        let project = (self.app.project_of)(folder);
+        if project.is_none()
+            && self
+                .work
+                .some_project_has_its_own_account()
+                .map_err(refused)?
+        {
+            return Err(TalkOpenFailure::ProjectNotTold);
+        }
+        let project = project.as_deref().unwrap_or(folder);
+        self.work.account_of_a_new_talk(project).map_err(refused)
+    }
+
+    fn is_on_its_account(
+        &self,
+        account: Account,
+        folder: &Path,
+    ) -> Result<CheckedAccount, TalkOpenFailure> {
+        let left = self.work.left_the_list(&account);
+        self.work
+            .check_account_of_a_talk(account, folder)
+            .map_err(|why| {
+                let why = AccountFailure::of(&why);
+                TalkOpenFailure::Account(if left {
+                    why.once_it_left_the_list()
+                } else {
+                    why
+                })
+            })
     }
 
     /// Whether nothing of it is left.
@@ -538,21 +684,22 @@ impl Reads {
         let (Mode::ThePersons, Some(talk)) = (picked, planned) else {
             return picked;
         };
-        account_of(talk).map_or(Mode::Asks, |account| {
-            let ran = self.app.ran_last(talk);
-            (self.app.own_mode)(folder, &account, ran.as_deref())
-        })
+        let account = talk.line().account.map(|account| account.folder.into());
+        account
+            .or_else(|| settings_of(talk))
+            .map_or(Mode::Asks, |account| {
+                let ran = self.app.ran_last(talk);
+                (self.app.own_mode)(folder, &account, ran.as_deref())
+            })
     }
 
     /// Where the account lacks the model that would answer, as every message would fail.
     fn model_that_stands_in(
         &self,
-        program: TalkProgram,
+        offered: &OfferedModels,
         picked: Option<&str>,
         earlier: Option<&PanelTalk>,
-        folder: &Path,
     ) -> Option<StandInModel> {
-        let offered = self.app.models_of(program, folder, Wants::Lately)?;
         let runs_with = |talk: &PanelTalk| {
             let of = OfTalk::new(Whose::Panel, &talk.terminal()?);
             self.talks
@@ -568,37 +715,19 @@ impl Reads {
                 None => offered.named.clone()?,
             },
         };
-        StandInModel::of(&offered, &wanted)
+        StandInModel::of(offered, &wanted)
     }
 
     fn names_a_model_it_has(
         &self,
         run: &mut RuledRun,
-        asked: &TalkOpenInput,
+        offered: &OfferedModels,
         earlier: Option<&PanelTalk>,
-        place: &PlaceOfRun,
     ) -> Option<StandInModel> {
         let picked = run.model.as_ref().map(ModelName::as_str);
-        let model = self.model_that_stands_in(asked.program, picked, earlier, place.folder())?;
+        let model = self.model_that_stands_in(offered, picked, earlier)?;
         run.model = Some(ModelName::read(&model.id.0)?);
         Some(model)
-    }
-
-    /// Codex would refuse every message of a model that cannot think for as long as was asked of another one.
-    fn thinks_as_its_model_can(&self, run: &mut RuledRun, program: TalkProgram, folder: &Path) {
-        let Some(effort) = run.effort.as_ref().map(Effort::as_str) else {
-            return;
-        };
-        let Some(offered) = self.app.models_of(program, folder, Wants::Lately) else {
-            return;
-        };
-        let named = run.model.as_ref().map(ModelName::as_str);
-        if named
-            .or(offered.named.as_deref())
-            .is_some_and(|model| !offered.takes(model, effort))
-        {
-            run.effort = None;
-        }
     }
 
     /// Two agents would write into one conversation, which only the person can want.
@@ -623,6 +752,25 @@ impl Reads {
             .ok_or(TalkOpenFailure::RunsElsewhere)
     }
 
+    fn what_hears(&self, asked: &TalkOpenInput, talk: &Arc<PanelTalk>) -> Arc<OfPanel> {
+        Arc::new(OfPanel {
+            talks: Arc::clone(&self.talks),
+            ends: self.ends_at_rest(&asked.run),
+            talk: Arc::clone(talk),
+            state_of_file: {
+                let app = Arc::clone(&self.app);
+                Arc::new(move |talk| app.state_of_file(talk))
+            },
+            ceiling: self.ceilings.of(&asked.run).map(|most| {
+                let work = self.work.clone();
+                Ceiling {
+                    at: Instant::now() + most,
+                    ends: Arc::new(move |terminal| end_unseen(&work, terminal)),
+                }
+            }),
+        })
+    }
+
     fn open(&self, target: &TalkOpenTarget, folder: &Path) -> Result<TalkOpened, TalkOpenFailure> {
         let TalkOpenTarget { id, asked } = target;
         let pages_gone = self.pages.gone();
@@ -639,7 +787,14 @@ impl Reads {
             .as_ref()
             .map_or_else(name_of_atlas_server, |talk| talk.atlas_server.clone());
         let place = self.app.place(asked)?;
-        let account = earlier.as_deref().and_then(account_of);
+        let account = match &earlier {
+            Some(talk) => talk.line().account,
+            None => self.account_of_a_new_talk(asked.program.kept(), folder)?,
+        };
+        let settings = account
+            .as_ref()
+            .map(|account| account.folder.clone().into())
+            .or_else(|| earlier.as_deref().and_then(settings_of));
         let Prepared { mut run, hand } = {
             let conversation = match &asked.conversation {
                 TalkConversation::GoesOn { opened, .. } => Uuid::parse_str(opened.as_str()),
@@ -649,16 +804,24 @@ impl Reads {
             let of = OfOpening {
                 id: *id,
                 conversation,
-                account: account.as_deref(),
+                account: settings.as_deref(),
             };
             prepare(&self.app, &place, asked, start, &name, of)?
         };
+        let checked = account
+            .clone()
+            .map(|account| self.is_on_its_account(account, folder))
+            .transpose()?;
         if let Some(talk) = &earlier {
             self.bring_up_to_date(talk);
         }
         // Codex may take a second or two to say, and the agent that runs is ended after that.
-        let stands_in = self.names_a_model_it_has(&mut run, asked, earlier.as_deref(), &place);
-        self.thinks_as_its_model_can(&mut run, asked.program, place.folder());
+        let offered = self.app.models_of(asked.program, place.folder());
+        let stands_in = offered.and_then(|offered| {
+            let stands_in = self.names_a_model_it_has(&mut run, &offered, earlier.as_deref());
+            thinks_as_its_model_can(&mut run, &offered);
+            stands_in
+        });
         let before = earlier.as_ref().and_then(|talk| talk.terminal());
         if let (Some(talk), Some(terminal)) = (&earlier, &before) {
             if !self.ends_agent(terminal) {
@@ -671,7 +834,8 @@ impl Reads {
         let talk = earlier.unwrap_or_else(|| {
             let run = kind_of(&asked.run);
             let words = kept_words(asked.message.as_str());
-            let line = KeptTalk::new(*id, words, asked.panel.kept(), name).on(asked.program.kept());
+            let line = KeptTalk::new(*id, words, asked.panel.kept(), name)
+                .on(asked.program.kept(), account);
             let lines = self.app.lines_of(&run, folder);
             Arc::new(PanelTalk::new(folder.to_path_buf(), run, line, lines))
         });
@@ -679,23 +843,10 @@ impl Reads {
         talk.takes_message(asked.limit, true);
         talk.keeps_asking(asked.keeps_asking);
         let atlas_server = run.atlas_server.clone();
-        let hears = Arc::new(OfPanel {
-            talks: Arc::clone(&self.talks),
-            ends: self.ends_at_rest(&asked.run),
-            talk: Arc::clone(&talk),
-            state_of_file: {
-                let app = Arc::clone(&self.app);
-                Arc::new(move |talk| app.state_of_file(talk))
-            },
-            ceiling: self.ceilings.of(&asked.run).map(|most| {
-                let work = self.work.clone();
-                Ceiling {
-                    at: Instant::now() + most,
-                    ends: Arc::new(move |terminal| end_unseen(&work, terminal)),
-                }
-            }),
-        });
-        let opened = self.work.open_for_a_panel(folder, UNSEEN, run, hears);
+        let hears = self.what_hears(asked, &talk);
+        let opened = self
+            .work
+            .open_for_a_panel(folder, checked.as_ref(), UNSEEN, run, hears);
         let terminal = opened.map_err(|why| {
             self.talks.did_not_open(&talk, before.clone());
             TalkOpenFailure::of_refusal(&why)

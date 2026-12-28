@@ -165,8 +165,10 @@ test("with the read switched off nothing is asked, and no other session switch i
   await page.clock.runFor(60_000);
   expect(await asks(page)).toEqual([]);
   await expect(line(page)).toHaveCount(0);
-  // The branch's line also has the open worktree watched, which is no read of sessions.
-  const told = (await switches(page)).filter(({ command }) => command !== "work_status_set_file_pulse");
+  // The branch's line also has the open worktree watched and the shell tells the load reading: no reads of sessions.
+  const told = (await switches(page)).filter(
+    ({ command }) => command !== "work_status_set_file_pulse" && command !== "work_status_set_load",
+  );
   // The development server runs an effect twice, so the one switch may be told twice.
   expect(told).toContainEqual({ command: "work_status_set_agent_sessions_read", on: false });
   expect(new Set(told.map((each) => JSON.stringify(each))).size).toBe(1);

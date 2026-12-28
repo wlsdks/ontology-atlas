@@ -460,9 +460,17 @@ const goesOn = (panel: KeptPanel): boolean => panel.busy || (panel.agentUp && !p
 const keepsQueued = ({ key, props: { vaultRoot } }: KeptPanel): boolean => folderBusyFor(key, vaultRoot) !== null
   || panels.some((other) => other.key !== key && other.seated && other.props.vaultRoot === vaultRoot && goesOn(other));
 
+/** The agent whose words wait out of sight until this conversation lets go of the folder. */
+function agentThatAwaits(panel: KeptPanel): string | null {
+  if (!goesOn(panel)) return null;
+  const { key, props: { vaultRoot } } = panel;
+  const queued = panels.find((other) => other.key !== key && other.queued && other.props.vaultRoot === vaultRoot);
+  return queued ? agentNameOf(queued.props) : null;
+}
+
 /** What the panel draws from: its screen's props as the folder now stands, or those left of them once the screen is away. */
 export function drawnProps(panel: KeptPanel): AgentTalkPanelProps {
-  if (panel.seated) return heldProps(panel.key, panel.props);
+  if (panel.seated) return { ...heldProps(panel.key, panel.props), awaitedBy: agentThatAwaits(panel) };
   const away = awayProps(panel.props);
   if (onlyRejoins(panel)) return { ...away, openingRequest: null };
   if (panel.queued) return keepsQueued(panel) ? { ...away, sessionEnabled: false } : { ...away, sessionEnabled: true, sendsLeftWords: true };
@@ -643,6 +651,22 @@ export const keptPanels = {
   /** What an unkept panel of a dock could not send, for the composer that dock shows next. */
   keepWords(key: string, held: HeldRequest) {
     if (key) strayWords.add(key, held.runtimeId, [{ held, told: true }]);
+  },
+  /**
+   * Words that waited for an agent which Atlas ended: they go to the composer of their panel, or of the next one of its
+   * dock where that panel is gone, and are named while nobody sees that composer.
+   */
+  giveWordsBack(key: string, held: HeldRequest): true {
+    const panel = panels.find((candidate) => candidate.key === key);
+    const told = panel === undefined || !onScreen(panel);
+    if (told) sayNotSent?.(held.text, 'beside');
+    if (panel) {
+      patch(key, { handed: [...panel.handed, { held, told }] });
+      return true;
+    }
+    keptPanels.keepWords(key, held);
+    publish(panels);
+    return true;
   },
   wordsFor: strayWords.read,
   dropWords: strayWords.drop,

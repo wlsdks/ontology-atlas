@@ -34,7 +34,13 @@ fn run() -> RuledRun {
 }
 
 fn line(run: &RuledRun) -> String {
-    let told = ruled_line(Path::new("/bin/zsh"), run, &AgentMarks::new()).unwrap();
+    let told = ruled_line(
+        Path::new("/bin/zsh"),
+        run,
+        OnAccount::TheTerminals,
+        &AgentMarks::new(),
+    )
+    .unwrap();
     let (name, message) = told.variable.unwrap();
     assert_eq!((name, message), (FIRST_MESSAGE, run.message.clone().into()));
     told.line
@@ -117,7 +123,12 @@ fn each_choice_is_one_option_and_only_where_it_was_made() {
 fn a_message_no_program_can_be_started_with_is_refused() {
     for message in ["a\0b".to_owned(), "x".repeat(LONGEST_FIRST_MESSAGE + 1)] {
         let asked = RuledRun { message, ..run() };
-        let told = ruled_line(Path::new("/bin/zsh"), &asked, &AgentMarks::new());
+        let told = ruled_line(
+            Path::new("/bin/zsh"),
+            &asked,
+            OnAccount::TheTerminals,
+            &AgentMarks::new(),
+        );
         assert!(matches!(told, Err(Refusal::MessageNotCarried)));
     }
 }

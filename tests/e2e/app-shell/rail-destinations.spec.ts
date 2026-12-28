@@ -111,7 +111,7 @@ test.describe("rail destinations", () => {
       }
       expect(
         chrome.titled,
-        `${destination.id}: a native tooltip covers the visible label`,
+        `${destination.id}: a native tooltip stands beside the rail's own label`,
       ).toEqual([]);
       expect(chrome.h1FocusVisible, `${destination.id}: title shows a focus ring`).toBe(false);
       expect(chrome.outline, `${destination.id}: title keeps an outline`).toMatch(/none|0px/);
@@ -169,9 +169,10 @@ test.describe("rail destinations", () => {
 
   for (const locale of ["en", "ko"]) {
     for (const size of TEXT_SIZES) {
-      test(`every entry keeps its label in the smallest window, ${locale} at ${size} text`, async ({ page }) => {
+      test(`with names, every entry keeps its label in the smallest window, ${locale} at ${size} text`, async ({ page }) => {
         await page.setViewportSize(SMALLEST_WINDOW);
         await setTextSize(page, size);
+        await page.addInitScript(() => window.localStorage.setItem("atlas.appearance.rail-names", "names"));
         await installDesktopRailRuntime(page);
         await mountDesktopVault(page, locale);
         await page.goto(`/${locale}/agents/`);

@@ -116,6 +116,7 @@ impl HandedOver {
         run: &RuledRun,
         line: Option<&StatusLine>,
         hear: impl FnOnce(&Path) -> io::Result<HookDoor>,
+        account: Option<&Path>,
         home: &Path,
     ) -> io::Result<(Self, (&'static str, OsString))> {
         let folder = OwnFolder::new(FOLDER_PREFIX)?;
@@ -125,10 +126,7 @@ impl HandedOver {
             servers: Some(&run.servers.0),
             instructions: run.instructions.as_deref(),
         };
-        let at = OpensIn {
-            account: None,
-            home,
-        };
+        let at = OpensIn { account, home };
         let made = Self::filled(run.program, folder, own, line, Some(hear), at)?;
         if made.0.hooks.is_none() {
             return Err(io::Error::other("nothing would hear the run"));

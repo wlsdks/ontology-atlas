@@ -170,3 +170,5 @@ The page did not handle a late read. `DotName` (`FieldPane.tsx:279`) had no catc
     list and the fingerprint compare with the last table for ten seconds.
   - The listing switch is looked at before the processes are asked for. Before, a session list that was
     switched off still listed them.
+- 2026-12-28: `work_status_field`, `field_names` and `field_lights` are deleted with their tracked-file lists; no screen
+  asked for them.

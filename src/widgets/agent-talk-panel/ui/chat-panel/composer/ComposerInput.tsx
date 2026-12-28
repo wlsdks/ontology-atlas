@@ -4,6 +4,7 @@ import type { StrayKey } from '@/shared/lib/keyboard/stray-key';
 import { ComposerText } from '@/shared/ui/agent-dock/chat-composer';
 
 import type { ChatT } from '../chat-panel-props';
+import type { CommandList } from './use-command-list';
 
 interface ComposerInputProps {
   t: ChatT;
@@ -19,6 +20,9 @@ interface ComposerInputProps {
   submit: () => void;
   /** Knows an Enter or Escape that was meant for the card that stood before. */
   strayKey: StrayKey;
+  commands: CommandList;
+  /** The keys a program takes at its input line. */
+  takesBoxKey: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean;
 }
 
 export function ComposerInput({
@@ -33,13 +37,15 @@ export function ComposerInput({
   canType,
   submit,
   strayKey,
+  commands,
+  takesBoxKey,
 }: ComposerInputProps) {
   const takesKey = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
     if (strayKey.takes(e)) {
       e.preventDefault();
       return true;
     }
-    return false;
+    return commands.takesKey(e) || takesBoxKey(e);
   };
   return (
     <ComposerText
@@ -54,6 +60,7 @@ export function ComposerInput({
       onFocusChange={setComposerFocused}
       takesKey={takesKey}
       onSubmit={submit}
+      list={commands.box}
     />
   );
 }

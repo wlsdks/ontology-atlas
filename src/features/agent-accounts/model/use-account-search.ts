@@ -15,6 +15,8 @@ export interface FoundAccount extends FoundFolder {
 export interface AccountSearch {
   /** Signed in already and not on the list, in the order they answered from the top. */
   found: FoundAccount[];
+  /** The first `~/.claude-*` name free for an account the person signs in to next. */
+  nextFolder: string;
   /** Some folder has not answered yet; with none found after it, there is no other account. */
   looking: boolean;
   /** The found folder that is being added, or `chosen` for one from the system's picker. */
@@ -30,14 +32,25 @@ const failed = (raw: unknown): { is: 'refused'; why: AccountRefusal } => ({
   why: { is: 'notKept', reason: raw instanceof Error ? raw.message : String(raw) },
 });
 
+/** `folders` are the ones in use, by path. */
+function nextAccountFolder(folders: readonly (string | null)[]): string {
+  const taken = new Set(folders.map((folder) => folder?.split('/').findLast(Boolean)));
+  let name = '.claude-work';
+  for (let next = 2; taken.has(name); next += 1) name = `.claude-work-${next}`;
+  return name;
+}
+
 const isAnotherApps = (folder: string) => !(folder.split('/').findLast(Boolean) ?? '').startsWith('.claude');
 
 /**
  * The accounts that are signed in on this computer and not on the list, looked for while `open`: each folder starts
- * the tool once, so nothing is asked before the person wants to add one.
+ * the tool once, so nothing is asked before the person wants to add one. Looked for again as the person comes back to the
+ * window, for one they signed in to meanwhile; what was found stays.
  */
-export function useAccountSearch({ open, onAdded }: { open: boolean; onAdded: (id: string) => void }): AccountSearch {
+export function useAccountSearch({ open, listed, onAdded }: { open: boolean; /** The folders of the accounts on the list. */ listed: readonly (string | null)[]; onAdded: (id: string) => void }): AccountSearch {
   const [found, setFound] = useState<FoundAccount[]>([]);
+  /** Signed in, also as an account of the list, so nobody signs in there anew. */
+  const [inUse, setInUse] = useState<readonly string[]>([]);
   const [asked, setAsked] = useState<{ left: number } | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<AccountSearch['refusal']>(null);
@@ -53,9 +66,13 @@ export function useAccountSearch({ open, onAdded }: { open: boolean; onAdded: (i
     if (!open) return undefined;
     let left = false;
     let stop: (() => void) | undefined;
+    let turn = 0;
     const look = async () => {
+      const mine = (turn += 1);
+      stop?.();
+      setAsked(null);
       const told = await agentAccountsLink.find().catch(failed);
-      if (left) return;
+      if (left || mine !== turn) return;
       if (told.is === 'refused') {
         setRefusal({ why: told.why, folder: null });
         setAsked({ left: 0 });
@@ -63,22 +80,33 @@ export function useAccountSearch({ open, onAdded }: { open: boolean; onAdded: (i
       }
       const folders = new Map(told.value.map((folder) => [folder.id, folder]));
       setAsked({ left: folders.size });
+      const asked = new Set<string>();
       stop = askInTurn(
         [...folders.keys()],
-        (id) => agentAccountsLink.whoIsSignedIn('claude', id),
+        (id) => {
+          // The person may have signed in since the last look. A late answer is waited for, not asked for anew.
+          const afresh = !asked.has(id);
+          asked.add(id);
+          return agentAccountsLink.whoIsSignedIn('claude', id, { afresh });
+        },
         (id, answer) => {
           if (answer === 'late') return;
           setAsked((last) => ({ left: (last?.left ?? 1) - 1 }));
-          if (answer === 'failed' || answer.is !== 'program' || answer.signIn.is !== 'signedIn' || answer.sameAs !== null) return;
+          if (answer === 'failed' || answer.is !== 'program' || answer.signIn.is !== 'signedIn') return;
           const { folder } = folders.get(id)!;
+          setInUse((last) => [...last, folder]);
+          if (answer.sameAs !== null) return;
           const { address } = answer.signIn;
-          setFound((last) => [...last, { id, folder, address, isAnotherApps: isAnotherApps(folder) }]);
+          setFound((last) => last.some((one) => one.id === id) ? last : [...last, { id, folder, address, isAnotherApps: isAnotherApps(folder) }]);
         },
       );
     };
     void look();
+    const cameBack = () => void look();
+    window.addEventListener('focus', cameBack);
     return () => {
       left = true;
+      window.removeEventListener('focus', cameBack);
       stop?.();
     };
   }, [open]);
@@ -107,6 +135,7 @@ export function useAccountSearch({ open, onAdded }: { open: boolean; onAdded: (i
 
   return {
     found,
+    nextFolder: nextAccountFolder([...listed, ...inUse]),
     looking: open && (asked === null || asked.left > 0),
     adding,
     refusal,

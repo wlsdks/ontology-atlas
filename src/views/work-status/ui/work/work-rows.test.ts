@@ -7,7 +7,7 @@ import type { WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { MonitorSession } from '../../model/monitor-view';
 import { FIXTURE_NOW_MS, monitorOf, sessionOf } from '../../model/monitor.fixture';
-import { agentDoingOf, inHeldOrder, seenDoing, workRowsOf, type WorkRow } from './work-rows';
+import { agentDoingOf, inHeldOrder, seenDoing, sessionKeysOf, workRowsOf, type WorkRow } from './work-rows';
 
 const task = (id: string, sample: number, startedAt: number): StartedTask => ({ ...startedTask, id, startedAt, folder: `/sample/repo/.claude/worktrees/feat-sample-${sample}` });
 const asks = (agoMs: number | null): Partial<RunningAgent> => ({
@@ -19,6 +19,7 @@ const read = (sessions: MonitorSession[]) => {
   const keys = [...new Set(sessions.map(({ agent }) => agent.group))];
   return {
     sessions,
+    selected: null,
     board: { counts: { agents: sessions.length, subagents: 0, worktrees: sessions.length }, groups: keys.map((key) => ({ key, agents: sessions.map(({ agent }) => agent).filter(({ group }) => group === key) })) },
     inTasks: monitorOf().inTasks,
     nowMs: FIXTURE_NOW_MS,
@@ -31,6 +32,21 @@ describe('workRowsOf', () => {
     const { rows, elsewhere } = workRowsOf([task('old', 1, 10), task('new', 2, 30), task('asks', 3, 20)], read([sessionOf(1), sessionOf(2), sessionOf(3, asks(60_000)), sessionOf(4, asks(120_000)), sessionOf(5)]), {});
     expect(rows.map(({ key }) => key)).toEqual(['k4', 'asks', 'new', 'old']);
     expect(elsewhere.map(({ key }) => key)).toEqual(['k5']);
+  });
+
+  it('calls no agent of Atlas\u2019s own chat one of the other terminals, yet shows it while it waits', () => {
+    const { rows, elsewhere } = workRowsOf([], read([sessionOf(1, { terminal: 'atlas' }), sessionOf(2, { terminal: 'ghostty' }), sessionOf(3), sessionOf(4, { ...asks(1000), terminal: 'atlas' })]), {});
+    expect(elsewhere.map(({ key }) => key)).toEqual(['k2', 'k3']);
+    expect(rows.map(({ key }) => key)).toEqual(['k4']);
+  });
+
+  it('shows one question of the chat once, by the row that can answer it', () => {
+    const here = { worktreeId: 'main', folder: '/sample/repo' };
+    const inChat = sessionOf(1, { ...asks(1000), ...here, tool: 'atlas', pid: null, key: 'chat:s' });
+    const itsAgent = sessionOf(2, { ...asks(1000), ...here, terminal: 'atlas' });
+    const another = sessionOf(3, { ...asks(1000), terminal: 'atlas' });
+    const outside = sessionOf(4, { ...asks(1000), ...here });
+    expect(workRowsOf([], read([inChat, itsAgent, another, outside]), {}).rows.map(({ key }) => key)).toEqual(['k1', 'k3', 'k4']);
   });
 
   it('puts a wait of unknown age after those with a time, however long ago its agent last gave a sign', () => {
@@ -68,6 +84,25 @@ describe('workRowsOf', () => {
     expect(rows.map(({ key }) => key)).toEqual(['away', 'here']);
     expect(rows[0]!.session?.agent.ask).not.toBeNull();
     expect(elsewhere).toEqual([]);
+  });
+
+  it('counts as sessions of a task its own and those that ended in its folder, no visitor and nothing of Atlas', () => {
+    const there = { worktreeId: 'feat-sample-1', folder: '/sample/repo/.claude/worktrees/feat-sample-1' };
+    const over = { endedAtMs: FIXTURE_NOW_MS - 5000 };
+    const monitor = read([sessionOf(1), sessionOf(2, there, over), sessionOf(3, { ...there, isVisitor: true }, over), sessionOf(4, { ...there, tool: 'atlas' }, over), sessionOf(5, there), sessionOf(6, {}, over)]);
+    const keysOf = (session: WorkRow['session']) => sessionKeysOf({ kind: 'task', key: 'one', task: task('one', 1, 10), session, here: [] }, monitor);
+    expect(keysOf({ ...monitor.sessions[0]!, group: 'working' })).toEqual(['k1', 'k2']);
+    expect(keysOf(null)).toEqual(['k2']);
+  });
+
+  it('keeps the session on show listed after it ended, and says so, but no other', () => {
+    const ended = sessionOf(2, {}, { endedAtMs: FIXTURE_NOW_MS - 5000 });
+    const monitor = { ...read([sessionOf(1)]), sessions: [sessionOf(1), ended] };
+    expect(workRowsOf([], monitor, {}).elsewhere.map(({ key }) => key)).toEqual(['k1']);
+    expect(workRowsOf([], { ...monitor, selected: ended }, {}).elsewhere).toMatchObject([{ key: 'k1' }, { key: 'k2', agent: { pid: null, line: { kind: 'ended', endedAtMs: FIXTURE_NOW_MS - 5000 } } }]);
+    const { rows, elsewhere } = workRowsOf([task('two', 2, 10)], { ...monitor, selected: ended, worktrees: [{ id: 'feat-sample-2', path: '/sample/repo/.claude/worktrees/feat-sample-2' } as WorktreeRow] }, {});
+    expect(rows).toEqual([expect.objectContaining({ key: 'two', session: null, here: ['k2'] })]);
+    expect(elsewhere.map(({ key }) => key)).toEqual(['k1']);
   });
 
   it('lists a task Monitor has not read yet', () => {

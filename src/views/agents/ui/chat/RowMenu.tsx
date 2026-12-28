@@ -16,7 +16,7 @@ export interface RowMenuItem {
   onChoose: () => void;
 }
 
-/** What is rarely wanted of a row, one press away at the plate's right edge. */
+/** What is rarely wanted of a row, one press away beside it. */
 export function RowMenu({ label, items, testId, disabled = false }: { label: string; items: readonly RowMenuItem[]; testId: string; disabled?: boolean }) {
   const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
   const menu = useRef<HTMLDivElement>(null);
@@ -28,7 +28,7 @@ export function RowMenu({ label, items, testId, disabled = false }: { label: str
     item.focus();
   };
   return (
-    <div ref={ref} className="relative -my-0.5" onKeyDown={onKeyDown}>
+    <div ref={ref} className="relative" onKeyDown={onKeyDown}>
       <button
         ref={opener}
         type="button"
@@ -38,10 +38,9 @@ export function RowMenu({ label, items, testId, disabled = false }: { label: str
         data-testid={testId}
         disabled={disabled}
         onClick={() => setOpen(!open)}
-        // The column keeps its width and its glyph ends on the right edge, with the words above and below it.
-        className={controlClass({ shape: 'icon', size: 'sm', active: open, hoverInk: 'strong', hoverSurface: 'lift', className: 'translate-x-2' })}
+        className={controlClass({ shape: 'icon', size: 'lg', active: open, hoverInk: 'strong', hoverSurface: 'lift' })}
       >
-        <MoreHorizontal size={ICON_SIZE.sm} aria-hidden />
+        <MoreHorizontal size={ICON_SIZE.md} aria-hidden />
       </button>
       {open ? (
         <div ref={menu} role="menu" aria-label={label} className={cn(menuSurface('raised'), 'absolute top-full right-0 z-10 mt-1.5 w-max min-w-44')}>

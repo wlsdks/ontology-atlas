@@ -79,7 +79,27 @@
     },
     "shelf": {
       "search": "이름으로 찾기",
-      "none": "‘{query}’에 맞는 에이전트가 없어요"
+      "none": "“{query}”에 맞는 에이전트가 없어요. 다른 이름으로 찾아보세요.",
+      "alsoCalled": {
+        "claude-acp": "클로드, 클로드 코드",
+        "codex-acp": "Codex, 코덱스",
+        "cursor": "커서",
+        "gemini": "Gemini, 제미나이, 제미니",
+        "github-copilot-cli": "GitHub Copilot, 깃허브 코파일럿, 깃헙 코파일럿",
+        "antigravity-acp": "안티그래비티, 구글 안티그래비티",
+        "grok-build": "그록",
+        "qwen-code": "큐원, 큐웬",
+        "kimi-code": "키미",
+        "kimi": "키미",
+        "goose": "구스",
+        "devin": "데빈",
+        "opencode": "오픈코드",
+        "amp-acp": "앰프",
+        "mistral-vibe": "미스트랄",
+        "minimax-code": "미니맥스",
+        "gitlab-duo": "깃랩 듀오",
+        "cline": "클라인"
+      }
     }
   },
   "models": {
@@ -221,13 +241,14 @@
         "body": "대화를 열어 보면 로그인돼 있는지 바로 알 수 있어요."
       },
       "installGuide": {
-        "body": "{agent} 안내대로 설치한 뒤 에이전트 다시 찾기를 눌러요."
+        "body": "설치하고 돌아오면 자동으로 찾아요"
       },
       "cantDetect": {
         "body": "설치 안내를 확인하거나, 이미 설치돼 있다면 에이전트 다시 찾기를 눌러요."
       }
     },
     "copyCommandName": "명령 복사: {command}",
+    "copyFailed": "복사 못 함",
     "details": "자세히",
     "facts": {
       "license": "라이선스",
@@ -246,14 +267,12 @@
     "here": "이 컴퓨터에 있음",
     "notYet": "아직 없음",
     "needs": "필요한 것",
-    "installsItself": "직접 설치해요",
     "guideFirst": "터미널에서 로그인하면 앱 안에서도 {agent}와 대화할 수 있어요.",
-    "signInByCommand": "터미널에서 <command></command>으로 로그인하면 여기에 보여요",
-    "signInAgainByCommand": "마지막 대화에서 로그인이 거부됐어요. 터미널에서 <command></command>으로 다시 로그인한 뒤 대화를 이어 가세요",
+    "signInThenBack": "터미널에서 로그인하고 돌아오면 자동으로 확인해요",
+    "refusedThenBack": "마지막 대화에서 로그인이 거부됐어요. 다시 로그인한 뒤 대화를 이어 가세요",
     "unconfirmed": "로그인을 확인하지 못했어요.",
-    "othersNote": "이 컴퓨터에서 찾지 못했어요. 설치하면 이 폴더에 연결할 수 있어요.",
+    "pickFirst": "고르면 설치 방법부터 보여 줘요",
     "cell": {
-      "install": "설치",
       "installing": "설치 중…",
       "failed": "설치 못 함"
     },
@@ -323,7 +342,6 @@
     "usedInMany": "프로젝트 {count}개에서 써요",
     "computer": "터미널 계정",
     "menu": "{name} 메뉴",
-    "chatRow": "Atlas 대화",
     "missing": "내 셸에서 {command} 명령을 찾지 못했어요.",
     "checking": "확인하는 중…",
     "noAnswer": "셸이 {seconds}초 안에 답하지 않았어요. 셸 설정 파일이 오래 걸리면 그럴 수 있어요.",
@@ -360,29 +378,27 @@
       "here": "이 컴퓨터에 이미 로그인된 계정이에요.",
       "elsewhereWhat": "다른 앱이 관리하는 폴더예요. 거기서 로그인을 바꾸면 여기서도 바뀌어요.",
       "looking": "이 컴퓨터에 로그인된 계정을 찾는 중…",
-      "none": "다른 계정을 찾지 못했어요. 다른 폴더에 로그인해 두었다면 그 폴더를 골라 주세요.",
+      "none": "이 컴퓨터에서 다른 계정을 찾지 못했어요.",
       "use": "추가",
       "chooseFolder": "다른 폴더 고르기…",
       "notSignedIn": "이 폴더에는 {agent} 로그인이 없어요. 로그인할 때 쓴 폴더를 골라 주세요.",
       "listed": "이미 목록에 있는 계정이에요: {name}",
-      "fresh": "다른 계정으로 로그인",
-      "share": "내 스킬과 지침 같이 쓰기",
-      "shareWhat": "터미널 계정에서 쓰는 스킬과 {file}를 이 계정에서도 봐요. 고치면 양쪽에 보여요.",
-      "apart": "따로 두는 것: 대화, 기억, 설정, 직접 추가한 MCP 서버. 저장소에 있는 설정과 MCP 서버는 그대로 쓸 수 있어요.",
-      "waiting": "방법을 고르고 브라우저에서 마치면 계정이 추가돼요.",
-      "consoleWarn": "Anthropic Console을 고르면 이 컴퓨터의 Claude 구독 로그인이 끝날 수 있어요.",
-      "stop": "그만두기",
-      "same": "이미 목록에 있는 계정으로 로그인됐어요: {name}. 브라우저에서 계정을 바꾼 뒤 다시 로그인해 주세요.",
       "title": "{agent} 계정 추가",
       "useName": "추가: {address}",
-      "hereWhat": "Atlas는 로그인 정보를 읽거나 복사하지 않아요."
+      "hereWhat": "Atlas는 로그인 정보를 읽거나 복사하지 않아요.",
+      "signInElsewhere": "다른 계정으로 로그인하려면 터미널에서 이 명령을 실행하세요. 로그인하고 돌아오면 여기에 보여요."
     },
     "usage": {
       "fiveHour": "5시간",
       "weekly": "주간",
-      "afterAnswer": "아직 받은 사용량이 없어요",
-      "none": "이 계정의 사용량은 받지 못했어요",
-      "codex": "Codex 사용량은 아직 볼 수 없어요"
+      "afterAnswer": "작업에서 이 계정으로 일을 시작하면 사용량이 보여요",
+      "none": "지난 답에 사용량이 없었어요. 작업에서 다음 답을 받으면 다시 확인해요",
+      "codex": "Codex 사용량은 아직 볼 수 없어요",
+      "resetsIn": {
+        "days": "{days}일{hours, plural, =0 {} other { #시간}} 뒤 초기화",
+        "hours": "{hours}시간{minutes, plural, =0 {} other { #분}} 뒤 초기화",
+        "minutes": "{minutes}분 뒤 초기화"
+      }
     },
     "refused": {
       "otherAccount": "다른 계정의 폴더예요.",
@@ -399,13 +415,11 @@
       "account": "계정",
       "fiveHour": "5시간 사용량",
       "weekly": "주간 사용량",
-      "newTasks": "새 일을 여는 계정"
+      "newTasks": "새 일과 대화에 쓸 계정"
     },
     "chatSentence": {
-      "same": "앱 안에서 {agent}와 대화해요. 위의 {agent} 로그인을 그대로 써요.",
       "plain": "앱 안에서 {agent}와 대화해요."
     },
-    "signInByTerminal": "터미널에서 <command></command>를 열어 로그인하면 여기에 보여요",
     "signInEnded": "이 계정으로 새 일을 시작해 <command></command>을 입력하면 다시 로그인할 수 있어요",
     "askAgain": "다시 확인",
     "checkSignIn": "로그인 다시 확인",
