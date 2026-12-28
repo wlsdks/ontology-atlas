@@ -8,6 +8,7 @@ import { Button } from "@/shared/ui";
 import type { AgentState } from "../../lib/agents-on-branches";
 import type { GitPlace } from "../../lib/git-place";
 import type { LookedAt } from "../../lib/looked-at";
+import { WAYS } from "../../model/branch-acts";
 import type { BranchActs } from "../../model/use-branch-acts";
 import { PlaceHead } from "../PlaceHead";
 import { heldIn, useCommitsFacts } from "../use-place-facts";
@@ -94,7 +95,7 @@ export function CommitsHead({ place, looked, refs, fork, agent, files, acts, onN
   if (goal === null) return head({});
   return head({
     kept: 1,
-    note: acts.waits ? t(`waits.${acts.waits}`) : files > 0 ? t("willAsk", { count: files }) : goal.kind === "remote" ? t("remoteNote") : null,
+    note: acts.waits ? t(`waits.${acts.waits}`) : files > 0 ? t(WAYS.length > 1 ? "willAsk" : "willBring", { count: files }) : goal.kind === "remote" ? t("remoteNote") : null,
     press: (
       <Button size="sm" data-testid="git-switch" waiting={acts.waits !== null} busy={acts.running === "switch"} onClick={() => void acts.want({ kind: "switch", to: goal })}>
         {t("switch")}

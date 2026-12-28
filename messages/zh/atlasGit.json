@@ -628,7 +628,10 @@
     "leftKeep": "要长期保留，请放进新分支。",
     "leftNewBranch": "从该提交新建分支…",
     "newBranchAsks": "新建分支…",
-    "leftFacts": "<b>{commit}</b>，你离开的提交"
+    "leftFacts": "<b>{commit}</b>，你离开的提交",
+    "askBringTitle": "要带上 {count, number} 个未提交的文件吗？",
+    "willBring": "切换时会带上 {count, number} 个未提交的文件",
+    "blockedCommitBody": "另一个分支会覆盖这些文件。没有任何更改。请先提交，然后重试。"
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other {，另有 # 个}}",
@@ -666,7 +669,8 @@
     "beingWritten": "没有任何更改。编辑器等其他程序期间保存了这些文件：{files}。请查看后再按一次。",
     "marked": "未贮藏。Git 被设为忽略这些文件的更改：{files}。请先在终端中取消该标记。",
     "unmovable": "没有任何更改。文件夹的权限不允许移动这些文件：{files}。请更改权限后重试。",
-    "leftBeside": "已找回之前中断的贮藏中的文件，并以这些名称放在旁边：{files}。再按一次即可继续。"
+    "leftBeside": "已找回之前中断的贮藏中的文件，并以这些名称放在旁边：{files}。再按一次即可继续。",
+    "inWayCommit": "没有任何更改。这些文件会被覆盖：{files}。请先提交或移走。"
   },
   "finder": {
     "find": "查找分支",

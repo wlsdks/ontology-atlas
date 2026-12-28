@@ -628,7 +628,10 @@
     "leftKeep": "To keep it for long, put it in a new branch.",
     "leftNewBranch": "New branch from that commit…",
     "newBranchAsks": "New branch…",
-    "leftFacts": "<b>{commit}</b>, the commit you left"
+    "leftFacts": "<b>{commit}</b>, the commit you left",
+    "askBringTitle": "Bring your {count, plural, one {# uncommitted file} other {# uncommitted files}}?",
+    "willBring": "Your {count, plural, one {# uncommitted file comes} other {# uncommitted files come}} along",
+    "blockedCommitBody": "The other branch would overwrite {count, plural, one {this file} other {these files}}. Nothing changed. Commit {count, plural, one {it} other {them}} first, then try again."
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other { and # more}}",
@@ -666,7 +669,8 @@
     "beingWritten": "Nothing changed. Another program, such as an editor, saved {files} meanwhile. Look again, then press once more.",
     "marked": "Nothing was stashed. Git was told to ignore changes in {files}. Take that mark off in a terminal first.",
     "unmovable": "Nothing changed. The permissions of the folder keep {files} from being moved. Change them, then try again.",
-    "leftBeside": "Files of an earlier stash that was cut off are back, beside newer ones: {files}. Press again to go on."
+    "leftBeside": "Files of an earlier stash that was cut off are back, beside newer ones: {files}. Press again to go on.",
+    "inWayCommit": "Nothing changed. These files here would be overwritten: {files}. Commit or move them first."
   },
   "finder": {
     "find": "Find a branch",

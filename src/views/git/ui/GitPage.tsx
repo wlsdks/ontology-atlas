@@ -165,6 +165,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   const openWork = (worktree: string) => {
     if (vaultPath) pressedSession.write({ worktree, repository: vaultPath, folders: [vaultPath], others: [] });
   };
+  const { stash: makeStash } = branchActs;
   const stashWaits = branchActs.waits ? t(`act.waits.${branchActs.waits}`) : status?.headHash ? (changedFiles === 0 ? t("refused.nothingToStash") : null) : t("refused.noCommit");
   /** A press was made since the person arrived, so its answer may take the focus the press leaves behind. */
   const [pressed, setPressed] = useState(false);
@@ -302,7 +303,7 @@ export function GitPage({ search }: { search: GitSearch }) {
                   />
                 ) : null,
               }}
-              stash={{ waits: stashWaits, onPress: () => (stashWaits === null ? void branchActs.stash() : tell({ tone: "said", place: "bar", text: stashWaits })) }}
+              stash={makeStash === null ? null : { waits: stashWaits, onPress: () => (stashWaits === null ? void makeStash() : tell({ tone: "said", place: "bar", text: stashWaits })) }}
             />
           ) : null
         }

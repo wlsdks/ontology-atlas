@@ -13,6 +13,7 @@ import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { CHANGES, type GitPlace } from "../lib/git-place";
 import { actWaitOf, branchActs, branchOf, offerOver, offerWithoutStash, placeOfSaid, type ActWait, type BranchAct, type BranchSaid, type DroppedStash, type LeftCommit, type SwitchGoal, type SwitchOffer, type SwitchQuestion } from "./branch-acts";
 import { asOwnAct } from "./own-acts";
+import { CAN_SET_ASIDE } from "./set-aside";
 import { useRefusalWords } from "./use-refusal-words";
 
 export interface BranchActs {
@@ -36,7 +37,8 @@ export interface BranchActs {
   back: () => Promise<void>;
   /** Makes a branch from the checked-out commit and goes to it. Answers why its name cannot be taken. */
   create: (name: string, files: number) => Promise<string | null>;
-  stash: (message?: string) => Promise<void>;
+  /** `null` while no stash can be made, and then nothing offers one. */
+  stash: ((message?: string) => Promise<void>) | null;
   /** `files` is `null` where they are not read yet. */
   pop: (stash: Stash, files: number | null) => Promise<void>;
   drop: (stash: Stash, files: number | null) => Promise<void>;
@@ -182,7 +184,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
         }
       }, { keepsQuestion: true }),
     go: async (way) => {
-      if (asked === null) return;
+      if (asked === null || (way === "stash" && !CAN_SET_ASIDE)) return;
       await run("switch", () => goTo(asked.goal, asked.seen, way, { files: asked.files, total: asked.total }, asked.offers));
     },
     cancel: useCallback(() => change({ asked: null }), [change]),
@@ -211,14 +213,14 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
       });
       return taken;
     },
-    stash: (message) =>
+    stash: CAN_SET_ASIDE ? (message) =>
       run("stash", async () => {
         const files = await countFiles();
         const answer = await makeStash(folder, message ?? seen.branch);
         if (answer.kind === "made") await open({ kind: "stashed", stash: answer.stash, files, ended: { kind: "made", left: answer.left } });
         else if (answer.kind === "unclear") await open({ kind: "stashed", stash: answer.stash, files, ended: { kind: "unclear", asked: null, here: null } });
         else await refuse(answer);
-      }),
+      }) : null,
     pop: (stash, read) =>
       run("pop", async () => {
         const files = await filesOf(stash, read);
