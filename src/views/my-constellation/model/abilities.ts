@@ -36,7 +36,7 @@ const FIGURE_OF: Record<AbilityId, (week: WorkWeek) => WeekFigure> = {
   teaching: ({ project }) => project && project.agentGuides,
   fewWords: ({ sessions }) => (sessions && sessions.typedMessages >= FEWEST_MESSAGES ? sessions.mainToolCalls / sessions.typedMessages : null),
   growing: ({ project }) => project && project.conceptDocuments,
-  longRuns: ofSessions((week) => week.longestSessionTurnMs / HOUR_MS),
+  longRuns: ({ sessions }) => (sessions && sessions.timedSessions > 0 ? sessions.longestSessionTurnMs / HOUR_MS : null),
 };
 
 const FROM_CONVERSATIONS: readonly AbilityId[] = ['splitting', 'fewWords', 'longRuns'];
@@ -55,9 +55,12 @@ export function abilitiesOf({ weeks, days, sessionsFromDate }: WorkYear): Abilit
   const isFullEnough = weeks.map((week) => days.filter(({ date }) => date >= week.firstDate && date <= week.lastDate).length >= BASELINE_DAYS);
   // Improve forgets conversations one by one, so the week its record begins in shrinks while the person rests.
   const isWhole = weeks.map((week, index) => isFullEnough[index]! && week.firstDate >= (sessionsFromDate ?? ''));
+  // Where most conversations tell no time, the longest of the rest is no first record.
+  const isTimed = weeks.map(({ sessions }) => sessions !== null && sessions.timedSessions * 2 > sessions.sessions);
   const told = ABILITY_IDS.flatMap((id) => {
     const figures = weeks.map(FIGURE_OF[id]);
-    const record = (FROM_CONVERSATIONS.includes(id) ? firstAndBest(figures, isWhole) : null) ?? firstAndBest(figures, isFullEnough);
+    const mayBegin = (enough: readonly boolean[]) => (id === 'longRuns' ? enough.map((is, week) => is && isTimed[week]!) : enough);
+    const record = (FROM_CONVERSATIONS.includes(id) ? firstAndBest(figures, mayBegin(isWhole)) : null) ?? firstAndBest(figures, mayBegin(isFullEnough));
     return record ? [{ id, ...record, ratio: record.best / record.first }] : [];
   });
   const rim = Math.max(RIM_RATIO_AT_LEAST, ...told.map(({ ratio }) => ratio));

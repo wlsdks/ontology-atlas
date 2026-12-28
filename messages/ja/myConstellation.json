@@ -4,13 +4,14 @@
   "days": "エージェントと過ごした{count}日",
   "gridLabel": "この1年にエージェントと過ごした日",
   "cell": {
-    "commits": "コミット{count}件",
+    "commits": "コミット{shown}件",
     "sessions": "始めた会話{count}件",
     "nothing": "記録なし"
   },
   "abilities": {
     "heading": "自分の力",
     "times": "最初の{ratio}倍",
+    "sameAsFirst": "最初の記録のまま",
     "notYet": "月曜日から日曜日までの1週間に3日以上の記録がたまると、力が表示されます。",
     "splitting": {
       "name": "分けて任せる",
@@ -49,7 +50,8 @@
     "teaching": "{value}件",
     "fewWords": "{value}回",
     "growing": "{value}件",
-    "longRuns": "{value}時間"
+    "longRuns": "{value}時間",
+    "longRunsMinutes": "{value}分"
   },
   "states": {
     "reading": "この1年を読み込んでいます",

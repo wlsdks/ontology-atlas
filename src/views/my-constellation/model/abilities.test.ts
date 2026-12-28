@@ -7,7 +7,7 @@ import { abilitiesOf, FIRST_DISTANCE } from './abilities';
 const dateAt = (day: number) => new Date(Date.UTC(2026, 0, 5 + day)).toISOString().slice(0, 10);
 
 const QUIET_SESSIONS: SessionWeek = {
-  sessions: 0, days: 0, typedMessages: 0, mainToolCalls: 0, runToolCalls: 0, subagentRuns: 0, teammateRuns: 0, turnMs: 0, longestSessionTurnMs: 0, sessionsJudged: 0, sessionsWithoutHabit: 0,
+  sessions: 0, days: 0, typedMessages: 0, mainToolCalls: 0, runToolCalls: 0, subagentRuns: 0, teammateRuns: 0, turnMs: 0, longestSessionTurnMs: 0, timedSessions: 0, sessionsJudged: 0, sessionsWithoutHabit: 0,
 };
 
 type Told = Partial<Pick<WorkWeek, 'commits' | 'project'>> & { sessions?: Partial<SessionWeek> };
@@ -51,7 +51,13 @@ describe('abilitiesOf', () => {
   });
 
   it('measures one long conversation a week by the days of any record, since it counts on the day it began alone', () => {
-    expect(byId(yearOf([{ sessions: { days: 1, longestSessionTurnMs: 20 * 3_600_000 } }], [5])).longRuns).toMatchObject({ first: 20, best: 20 });
+    expect(byId(yearOf([{ sessions: { sessions: 1, timedSessions: 1, days: 1, longestSessionTurnMs: 20 * 3_600_000 } }], [5])).longRuns).toMatchObject({ first: 20, best: 20 });
+  });
+
+  it('takes no first long run from a week in which most conversations tell no time', () => {
+    const week = (sessions: number, timedSessions: number, hours: number) => ({ sessions: { days: 4, sessions, timedSessions, longestSessionTurnMs: hours * 3_600_000 } });
+    expect(byId(yearOf([week(8, 1, 0.2), week(3, 2, 40), week(25, 6, 60)])).longRuns).toMatchObject({ first: 40, best: 60 });
+    expect(byId(yearOf([week(8, 1, 0.2), week(3, 0, 0)])).longRuns).toBeUndefined();
   });
 
   it.each([[0, 26], [1, 16], [2, 6]])('keeps the first record of conversations while Improve forgets %i days of its oldest week', (forgotten, left) => {

@@ -4,13 +4,14 @@
   "days": "与智能体共度的 {count} 天",
   "gridLabel": "过去一年与智能体共度的日子",
   "cell": {
-    "commits": "{count} 个提交",
+    "commits": "{shown} 个提交",
     "sessions": "新开 {count} 个对话",
     "nothing": "没有记录"
   },
   "abilities": {
     "heading": "我的能力",
     "times": "最初的 {ratio} 倍",
+    "sameAsFirst": "与首次记录相同",
     "notYet": "从周一到周日的一周内有三天以上的记录后，能力就会出现。",
     "splitting": {
       "name": "分头交办",
@@ -49,7 +50,8 @@
     "teaching": "{value} 个",
     "fewWords": "{value} 次",
     "growing": "{value} 个",
-    "longRuns": "{value} 小时"
+    "longRuns": "{value} 小时",
+    "longRunsMinutes": "{value} 分钟"
   },
   "states": {
     "reading": "正在读取过去一年",

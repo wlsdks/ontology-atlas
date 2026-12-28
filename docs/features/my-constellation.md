@@ -30,6 +30,7 @@ nothing, and shows no name, address or commit subject.
   something counted; the best is the greatest week from there on. For the three abilities of conversations it is the first
   such week that begins on or after the day the conversations are known from, since Improve forgets old ones one by one. A corner's place is `.32 + .68 × log2(best / first) / log2(largest ratio, at
   least 8)`. The shape has as many corners as there are abilities to tell; with one or two there are rows alone.
+  A week in which most conversations tell no time, as older agent programs wrote none, is no first record of long runs.
   Teaching and growing the map count what the project holds, whoever wrote it.
 - **What is missing.** An ability without a source is not drawn. A quiet line says why commits or conversations are not
   counted (no Git repository, no Git user, Improve off or never run, a computer other than a Mac), with a door to Improve

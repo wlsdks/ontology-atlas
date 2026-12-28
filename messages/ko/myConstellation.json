@@ -4,13 +4,14 @@
   "days": "에이전트와 함께한 날 {count}일",
   "gridLabel": "지난 한 해 에이전트와 함께한 날",
   "cell": {
-    "commits": "커밋 {count}개",
+    "commits": "커밋 {shown}개",
     "sessions": "시작한 대화 {count}개",
     "nothing": "기록 없음"
   },
   "abilities": {
     "heading": "내 능력",
     "times": "처음의 {ratio}배",
+    "sameAsFirst": "첫 기록 그대로",
     "notYet": "월요일부터 일요일까지 한 주에 사흘 이상 기록이 쌓이면 능력이 나타나요.",
     "splitting": {
       "name": "나눠 맡기기",
@@ -49,7 +50,8 @@
     "teaching": "{value}개",
     "fewWords": "{value}번",
     "growing": "{value}개",
-    "longRuns": "{value}시간"
+    "longRuns": "{value}시간",
+    "longRunsMinutes": "{value}분"
   },
   "states": {
     "reading": "지난 한 해를 읽고 있어요",

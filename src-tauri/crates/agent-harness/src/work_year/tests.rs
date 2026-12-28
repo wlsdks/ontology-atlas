@@ -480,18 +480,25 @@ fn a_shallow_clone_tells_nothing_of_the_weeks_it_left_out() {
 #[test]
 fn a_folder_without_git_still_tells_its_sessions() {
     let folder = test_folder::TestFolder::canonical("work-year-no-git");
-    let sessions = [session("a", 0, 5), session("b", 0, 9), session("c", 7, 1)];
+    let untimed = session("d", 0, 0);
+    let sessions = [
+        session("a", 0, 5),
+        session("b", 0, 9),
+        session("c", 7, 1),
+        untimed,
+    ];
     let year = year_of(&folder, "atlas", &sessions);
     assert_eq!(year["commitGaps"], json!(["no-repository"]));
     assert_eq!(year["sessionsFromDate"], "2026-12-21");
     let weeks = last_weeks(&year, "sessions", 3);
     let of_last = |name: &str| weeks[0][name].clone();
-    assert_eq!(of_last("sessions"), 2);
+    assert_eq!(of_last("sessions"), 3);
+    assert_eq!(of_last("timedSessions"), 2);
     assert_eq!(of_last("days"), 1);
-    assert_eq!(of_last("typedMessages"), 4);
+    assert_eq!(of_last("typedMessages"), 6);
     assert_eq!(of_last("turnMs"), 14);
     assert_eq!(of_last("longestSessionTurnMs"), 9);
-    assert_eq!(of_last("sessionsWithoutHabit"), 2);
+    assert_eq!(of_last("sessionsWithoutHabit"), 3);
     assert_eq!(weeks[1]["sessions"], 1);
     assert_eq!(weeks[2], Value::Null);
 }

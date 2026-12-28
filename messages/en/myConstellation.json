@@ -4,13 +4,14 @@
   "days": "{count, plural, one {# day} other {# days}} with agents",
   "gridLabel": "Days with agents over the past year",
   "cell": {
-    "commits": "{count, plural, one {# commit} other {# commits}}",
+    "commits": "{count, plural, one {{shown} commit} other {{shown} commits}}",
     "sessions": "{count, plural, one {# conversation} other {# conversations}} begun",
     "nothing": "No record"
   },
   "abilities": {
     "heading": "My abilities",
     "times": "{ratio}× the first",
+    "sameAsFirst": "No change from the first",
     "notYet": "Abilities appear once a week, Monday to Sunday, holds three days of record.",
     "splitting": {
       "name": "Splitting work",
@@ -49,7 +50,8 @@
     "teaching": "{value}",
     "fewWords": "{value}",
     "growing": "{value}",
-    "longRuns": "{value} h"
+    "longRuns": "{value} h",
+    "longRunsMinutes": "{value} min"
   },
   "states": {
     "reading": "Reading your past year",

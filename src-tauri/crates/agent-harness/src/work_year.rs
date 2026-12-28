@@ -113,6 +113,9 @@ pub(crate) struct SessionWeek {
     turn_ms: Millis,
     /// The most that the turns of one main session add up to.
     longest_session_turn_ms: Millis,
+    /// Main sessions whose turns say how long they took: older agent programs wrote no time, and
+    /// such a session adds nothing to the two figures above.
+    timed_sessions: Count,
     /// Main sessions that can be judged for Improve's costly habits: one shows, or every figure is
     /// known.
     sessions_judged: Count,

@@ -54,6 +54,7 @@ struct SessionSums {
     teammate_runs: u64,
     turn_ms: u64,
     longest_turn_ms: u64,
+    timed: u64,
     judged: u64,
     without_habit: u64,
 }
@@ -220,6 +221,7 @@ impl SessionSums {
         self.longest_turn_ms = self.longest_turn_ms.max(session.turn_ms);
         if session.has_main {
             self.sessions += 1;
+            self.timed += u64::from(session.turn_ms > 0);
             self.judged += u64::from(session.habits != Habits::NotKnown);
             self.without_habit += u64::from(session.habits == Habits::NoneShown);
         }
@@ -236,6 +238,7 @@ impl SessionSums {
             teammate_runs: Count::of(self.teammate_runs),
             turn_ms: Millis::of(self.turn_ms),
             longest_session_turn_ms: Millis::of(self.longest_turn_ms),
+            timed_sessions: Count::of(self.timed),
             sessions_judged: Count::of(self.judged),
             sessions_without_habit: Count::of(self.without_habit),
         }

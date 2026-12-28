@@ -65,7 +65,7 @@ function useDayWords() {
   const t = useTranslations('myConstellation.cell');
   const format = useFormatter();
   return ({ date, commits, sessions, hasTwin }: GridDay) => {
-    const counted = [commits > 0 ? t('commits', { count: commits }) : null, sessions > 0 ? t('sessions', { count: sessions }) : null].filter((part) => part !== null);
+    const counted = [commits > 0 ? t('commits', { count: commits, shown: format.number(commits) }) : null, sessions > 0 ? t('sessions', { count: sessions }) : null].filter((part) => part !== null);
     return { date: format.dateTime(new Date(`${date}T00:00:00Z`), { year: hasTwin ? 'numeric' : undefined, month: 'long', day: 'numeric', weekday: 'long', timeZone: 'UTC' }), counted: counted.length > 0 ? counted.join(' · ') : t('nothing') };
   };
 }

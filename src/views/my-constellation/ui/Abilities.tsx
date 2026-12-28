@@ -28,8 +28,9 @@ export function Abilities({ abilities }: { abilities: readonly Ability[] }) {
   const [marked, setMarked] = useState<AbilityId | null>(null);
   // Under ten a whole number would hide most of a gain; under one it could read as none.
   const figure = (value: number) => format.number(value, value < 1 ? { maximumSignificantDigits: 1 } : { maximumFractionDigits: value < 10 ? 1 : 0 });
-  const figureOf = (id: AbilityId, value: number) => t(`units.${id}`, { value: figure(value) });
-  const timesOf = ({ ratio }: Ability) => t('abilities.times', { ratio: figure(ratio) });
+  const figureOf = (id: AbilityId, value: number) =>
+    id === 'longRuns' && value < 1 ? t('units.longRunsMinutes', { value: Math.max(1, Math.round(value * 60)) }) : t(`units.${id}`, { value: figure(value) });
+  const timesOf = ({ ratio }: Ability) => (figure(ratio) === figure(1) ? t('abilities.sameAsFirst') : t('abilities.times', { ratio: figure(ratio) }));
   const shared = { abilities, marked, onMark: setMarked, timesOf };
   const hasShape = abilities.length >= FEWEST_CORNERS;
   return (

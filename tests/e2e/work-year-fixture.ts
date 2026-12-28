@@ -53,6 +53,7 @@ function fullYear(): WorkYear {
               teammateRuns: grown,
               turnMs: (20 + grown * 6) * HOUR_MS,
               longestSessionTurnMs: (9 + grown * 0.9) * HOUR_MS,
+              timedSessions: worked.reduce((sum, day) => sum + day.sessions, 0),
               sessionsJudged: 10,
               sessionsWithoutHabit: 6,
             },

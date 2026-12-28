@@ -104,6 +104,11 @@ turnMs: Millis,
  */
 longestSessionTurnMs: Millis,
 /**
+ * Main sessions whose turns say how long they took: older agent programs wrote no time, and
+ * such a session adds nothing to the two figures above.
+ */
+timedSessions: Count,
+/**
  * Main sessions that can be judged for Improve's costly habits: one shows, or every figure is
  * known.
  */
