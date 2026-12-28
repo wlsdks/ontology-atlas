@@ -17,7 +17,7 @@ fn git(folder: &Path, args: &[&str]) -> String {
     String::from_utf8(out.stdout).unwrap().trim().to_string()
 }
 
-/// `act` on a repository whose branch `기능` has one file more, and where one file is new.
+/// `act` on a repository whose other branch has one file more, and where one file is new.
 pub(super) fn branch_scene(act: &str, door: Door) -> Scene {
     let folder = TestFolder::canonical("branch-acts");
     let work = folder.join("내 작업");
