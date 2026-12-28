@@ -9,21 +9,22 @@ export interface PickedOfAgent {
 }
 
 /**
- * What a person picked of another agent than the one they talk with. The conversation of that agent takes it
- * once it is on the screen, whether it begins, goes on or waited out of sight.
+ * What a person picked of another agent than the one they talk with, by folder and agent: the pick of one
+ * waits on while they go back to the first. The conversation of that agent takes it once it is on the screen
+ * or sends the words left in it, whether it begins, goes on or waited out of sight.
  */
-let picked: { folder: string; runtimeId: string; of: PickedOfAgent } | null = null;
+const picked = new Map<string, PickedOfAgent>();
 const listeners = new Set<() => void>();
 
-function put(next: typeof picked): void {
-  picked = next;
-  listeners.forEach((listener) => listener());
-}
+const keyOf = (folder: string, runtimeId: string) => JSON.stringify([folder, runtimeId]);
 
-export const pickAhead = (folder: string, runtimeId: string, of: PickedOfAgent): void => put({ folder, runtimeId, of });
+export const pickAhead = (folder: string, runtimeId: string, of: PickedOfAgent): void => {
+  picked.set(keyOf(folder, runtimeId), of);
+  listeners.forEach((listener) => listener());
+};
 
 const waitsFor = (folder: string | null, runtimeId: string): PickedOfAgent | null =>
-  picked !== null && picked.folder === folder && picked.runtimeId === runtimeId ? picked.of : null;
+  folder === null ? null : picked.get(keyOf(folder, runtimeId)) ?? null;
 
 /** The conversation a start of this agent begins with, before any draw. */
 export const talkPickedAhead = (folder: string, runtimeId: string): string | undefined => waitsFor(folder, runtimeId)?.talk;
@@ -33,8 +34,11 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
-/** What waits for this conversation; `null` for nothing. `take` leaves nothing for another. */
+/** What waits for this conversation; `null` for nothing. `take` leaves nothing for its next one. */
 export function usePickedAhead(folder: string | null, runtimeId: string): { of: PickedOfAgent | null; take: () => void } {
   const of = useSyncExternalStore(subscribe, () => waitsFor(folder, runtimeId), () => null);
-  return { of, take: () => put(null) };
+  const take = () => {
+    if (folder !== null && picked.delete(keyOf(folder, runtimeId))) listeners.forEach((listener) => listener());
+  };
+  return { of, take };
 }

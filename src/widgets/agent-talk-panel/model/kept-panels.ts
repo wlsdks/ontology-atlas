@@ -59,6 +59,8 @@ export interface KeptPanel {
   isRejoining: boolean;
   /** Why that agent stays though its screen was left at rest; null while the session still looks. */
   staysFor: StaysFor | null;
+  /** On show at rest it was looked at, and neither a command nor a message of it goes on. */
+  leftNothing: boolean;
   readOnly: boolean;
   outlives: boolean;
   stop: (() => void) | null;
@@ -122,7 +124,7 @@ let panels: readonly KeptPanel[] = NONE;
 let parking: HTMLElement | null = null;
 const listeners = new Set<() => void>();
 const busyReporters = new Map<string, BusyReporter>();
-const agentReporters = new Map<string, (up: boolean, staysFor?: StaysFor | null, isRejoining?: boolean) => void>();
+const agentReporters = new Map<string, (up: boolean, staysFor?: StaysFor | null, isRejoining?: boolean, leftNothing?: boolean) => void>();
 const sentReporters = new Map<string, (nonce: number) => void>();
 const typedReporters = new Map<string, (held: HeldRequest | null, takeBack?: () => void) => void>();
 const typedSettledReporters = new Map<string, () => void>();
@@ -414,22 +416,31 @@ function newPanel(key: string, props: AgentTalkPanelProps, seated: boolean): Kep
   node.className = 'contents';
   node.dataset.keptAgentPanel = key;
   return {
-    key, props, node, drafts: createChatDraftStore(dockOf(key, props.runtimeId)), seated, stands: false, busy: false, agentUp: false, isRejoining: false, staysFor: null, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, asks: asksOf(props), picked: null, held: false, isScreenOnShow: () => true, withdraw: null, left: null, handed: [], queued: false, carried: null,
+    key, props, node, drafts: createChatDraftStore(dockOf(key, props.runtimeId)), seated, stands: false, busy: false, agentUp: false, isRejoining: false, staysFor: null, leftNothing: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, asks: asksOf(props), picked: null, held: false, isScreenOnShow: () => true, withdraw: null, left: null, handed: [], queued: false, carried: null,
     broke: null, round: 0,
   };
 }
 
-/** Whether its agent ends without the ten minutes: its screen was left at rest, or, where it stands, its folder is wanted. */
+/** Whether words the person left in another conversation wait for the folder of this one. */
+const wordsWaitFor = ({ key, props: { vaultRoot } }: KeptPanel): boolean =>
+  panels.some((other) => other.key !== key && other.queued && other.props.vaultRoot === vaultRoot);
+
+/**
+ * Whether its agent ends without the ten minutes: its screen was left at rest, or, where it stands, its folder is
+ * wanted. An answer nobody read yet keeps it, unless words wait for the folder: the answer itself stays.
+ */
 export function leftAtRest(panel: KeptPanel): boolean {
-  if (panel.seated || panel.held || panel.queued || panel.busy || panel.withdraw !== null) return false;
-  return !panel.stands || (!requestWaits(panel) && isFolderWanted(panel));
+  if (panel.seated || panel.queued || panel.busy || panel.withdraw !== null) return false;
+  const areAwaited = wordsWaitFor(panel);
+  if (panel.held && !areAwaited) return false;
+  return !panel.stands || (areAwaited && !requestWaits(panel)) || (!requestWaits(panel) && isFolderWanted(panel));
 }
 
 const wantsFolderOf = ({ key, props: { vaultRoot } }: KeptPanel) => [...wantedFolders.values()].some((wanted) => wanted.key !== key && wanted.folder === vaultRoot);
 
 /** Whether words wait to be sent in its folder through another conversation. */
 export const isAwaitedOnShow = (panel: KeptPanel): boolean => panel.seated && !panel.busy
-  && (wantsFolderOf(panel) || panels.some((other) => other.queued && other.props.vaultRoot === panel.props.vaultRoot));
+  && (wantsFolderOf(panel) || wordsWaitFor(panel));
 
 /** Another conversation on show that is at rest in the folder and left a command running there, or perhaps one. */
 export function restsWithCommand(key: string, vaultRoot: string | null): KeptPanel | null {
@@ -442,9 +453,12 @@ export function restsWithCommand(key: string, vaultRoot: string | null): KeptPan
 const onlyRejoins = (panel: KeptPanel) =>
   panel.isRejoining && !panel.seated && !panel.stands && !panel.busy && !panel.held && panel.withdraw === null && panel.left === null;
 
-/** Whether another conversation still has the folder that the words of `panel` wait for: one on show too, while it answers or left a command running. */
+/** Whether a conversation on show answers, has another message to take up, or runs a command, as far as anybody looked. */
+const goesOn = (panel: KeptPanel): boolean => panel.busy || (panel.agentUp && !panel.leftNothing);
+
+/** Whether another conversation still has the folder that the words of `panel` wait for. */
 const keepsQueued = ({ key, props: { vaultRoot } }: KeptPanel): boolean => folderBusyFor(key, vaultRoot) !== null
-  || panels.some((other) => other.key !== key && other.seated && other.props.vaultRoot === vaultRoot && (other.busy || other.staysFor !== null));
+  || panels.some((other) => other.key !== key && other.seated && other.props.vaultRoot === vaultRoot && goesOn(other));
 
 /** The agent whose words wait out of sight until this conversation lets go of the folder. */
 function agentThatAwaits({ key, props: { vaultRoot } }: KeptPanel): string | null {
@@ -457,7 +471,7 @@ export function drawnProps(panel: KeptPanel): AgentTalkPanelProps {
   if (panel.seated) return { ...heldProps(panel.key, panel.props), awaitedBy: agentThatAwaits(panel) };
   const away = awayProps(panel.props);
   if (onlyRejoins(panel)) return { ...away, openingRequest: null };
-  if (panel.queued) return keepsQueued(panel) ? { ...away, sessionEnabled: false } : { ...away, sessionEnabled: true };
+  if (panel.queued) return keepsQueued(panel) ? { ...away, sessionEnabled: false } : { ...away, sessionEnabled: true, sendsLeftWords: true };
   // One that still has something to send would start its agent beside the conversation that holds the folder.
   return panel.stands && requestWaits(panel) ? heldProps(panel.key, away) : away;
 }
@@ -737,7 +751,8 @@ export const keptPanels = {
         patch(key, {
           broke: null,
           busy,
-          ...(busy ? { queued: false } : {}),
+          // What the person left to be sent goes on to its end, whatever the dock does with a turn left running.
+          ...(busy && before?.queued ? { queued: false, held: true } : {}),
           ...(before?.seated ? { held: !busy && (before.held || endedLeaving) } : {}),
           readOnly: busy && readOnly,
           outlives: busy && outlives,
@@ -768,8 +783,8 @@ export const keptPanels = {
   agentReporter(key: string) {
     let reporter = agentReporters.get(key);
     if (!reporter) {
-      reporter = (agentUp, staysFor = null, isRejoining = false) => {
-        patch(key, { agentUp, staysFor, isRejoining });
+      reporter = (agentUp, staysFor = null, isRejoining = false, leftNothing = false) => {
+        patch(key, { agentUp, staysFor, isRejoining, leftNothing });
         dropUnkept(key);
       };
       agentReporters.set(key, reporter);
@@ -939,14 +954,14 @@ export const keptPanels = {
     const typed = typedRequests.get(key);
     // On screen the failure stands there. Away, a fix has its row, and a turn that outlives its screen the card of a host that hears its end.
     const hasPlace = panel.seated || panel.props.fixId || (panel.outlives && panel.props.onTurnEnded);
-    const unseen = panel.busy && !hasPlace ? panel.answering : null;
+    const unseen = panel.busy && !hasPlace ? panel.answering : panel.queued && typed ? { named: typed.held.text } : null;
     typedRequests.delete(key);
     if (panel.busy || panel.withdraw) {
       panel.props.onTurnEnded?.({ ended: 'failed', agentText: '', panelGone: true });
     } else if (request && !openingLedger.isSpent(request.nonce)) {
       panel.props.onOpeningRequestUnsent?.(request.nonce, true);
     }
-    patch(key, { broke: { nonce: request?.nonce ?? null }, busy: false, agentUp: false, isRejoining: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, held: false, withdraw: null, left: null,
+    patch(key, { broke: { nonce: request?.nonce ?? null }, busy: false, agentUp: false, isRejoining: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, held: false, queued: false, withdraw: null, left: null,
       handed: typed && !panel.left ? [...panel.handed, { held: typed.held, told: false }] : panel.handed });
     if (panel.left && request) openingLedger.spend(request.nonce);
     prune();

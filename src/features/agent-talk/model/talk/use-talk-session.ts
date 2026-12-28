@@ -110,7 +110,7 @@ const choicesOf = (offered: ModelsOffer, currentModeId: string, { chosen, isFixe
 export function useTalkSession({
   runtimeId, vaultRoot, mcpServers, readMoreServers, approvalSettleMs = 0, onWorkReceipt, onTurnStarted, captureTaskBaseline, undoableTurns = false,
   asksEachWrite = false, turnAsksEachWrite, isOutsidePlace, turnReadOnly, turnOutlivesScreen, onToolSettled, systemPromptAppendix = null, rememberChoices = false, resumeLatest = false, resumeFirst = null, job = null,
-  putAway = false, leftAtRest = false, isFolderWanted = false, onWorkEnded, fixId = null, mayHaveHand = false, isHandWithheld, folderHeld = false,
+  putAway = false, sendsLeftWords = false, leftAtRest = false, isFolderWanted = false, onWorkEnded, fixId = null, mayHaveHand = false, isHandWithheld, folderHeld = false,
 }: UseTalkSessionOptions, wire: TalkWire): ReturnType<UseSession> & { talk: SessionTalk } {
   const locale = useLocale();
   const program = talkProgramOf(runtimeId) ?? 'claude-code';
@@ -1168,7 +1168,7 @@ export function useTalkSession({
     if (rememberChoices && vaultRoot !== null) rememberModel(vaultRoot, runtimeId, chosen ?? NO_MODEL_NAMED);
     await chooseAnswer({ ...modelRef.current, chosen });
   }, [chooseAnswer, offered, rememberChoices, runtimeId, vaultRoot]);
-  const ahead = usePickedAhead(putAway ? null : vaultRoot, runtimeId);
+  const ahead = usePickedAhead(putAway && !sendsLeftWords ? null : vaultRoot, runtimeId);
   const aheadModel = ahead.of?.model;
   /** While a pick still waits for this conversation, as when its folder is held, the next one takes its place. */
   const chooseModel = useCallback(async (id: string) => {
@@ -1192,7 +1192,7 @@ export function useTalkSession({
     await endTerminal();
     restingMode();
   }, [endTerminal, restingMode]);
-  const { stays, look } = useIdleStop({
+  const { stays, leftNothing, look } = useIdleStop({
     isIdle: (putAway || isFolderWanted) && terminal !== null && (status === 'ready' || status === 'error') && pending === null && waiting.length === 0, leftAtRest, onlyLooks: !putAway, whatRuns: leftRunning, wasTold: isToldOfCommands, end: rest,
   });
   const staysFor = useMemo<StaysFor | null>(() => stays && { work: stays, commands, end: () => void (putAway ? stop(true) : rest()), look }, [commands, look, putAway, rest, stays, stop]);
@@ -1257,7 +1257,7 @@ export function useTalkSession({
   )), [aheadModel, choices, offered]);
 
   return {
-    status, sessionId, isUp: terminal !== null, staysFor, lastTurnUpdateAt, events, activeTurnReadOnly, activeTurnOutlivesScreen, turnStopping, error,
+    status, sessionId, isUp: terminal !== null, staysFor, leftNothing, lastTurnUpdateAt, events, activeTurnReadOnly, activeTurnOutlivesScreen, turnStopping, error,
     failedAgain: error !== null && retriedError !== null && isSameTrouble(retriedError, error),
     pending, approvedOntologyWrite, sessions, sessionsUnreadable: !past.isWhole, choices: shownChoices, reportedPlan,
     writesWithoutCard: askBeforeEveryWrite ? false : null,

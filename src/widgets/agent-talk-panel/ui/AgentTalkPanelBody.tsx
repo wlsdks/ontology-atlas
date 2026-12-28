@@ -124,7 +124,7 @@ export interface AgentTalkPanelBodyProps extends AgentTalkPanelProps {
   /** Its agent ended unasked, and a command that agent had started ended with it or, where that is not `known`, may have. */
   onWorkEnded?: (known: boolean) => void;
   /** Hears the agent program start and end, and why it stays once its screen was left at rest. */
-  onAgentUpChange?: (up: boolean, staysFor: StaysFor | null, isRejoining: boolean) => void;
+  onAgentUpChange?: (up: boolean, staysFor: StaysFor | null, isRejoining: boolean, leftNothing: boolean) => void;
   /** The opening request a failed or stopped start left unsent on screen; null once the agent is starting again. */
   onOpeningRequestStuck?: (nonce: number | null) => void;
   /** What the person typed while the agent starts, until it goes out or back to the composer; `takeBack` drops it. */
@@ -165,6 +165,7 @@ export function AgentTalkPanelBody({
   resumeFirst,
   job = null,
   putAway = false,
+  sendsLeftWords = false,
   leftAtRest,
   isFolderWanted,
   onWorkEnded,
@@ -277,6 +278,7 @@ export function AgentTalkPanelBody({
     isUp,
     talk,
     staysFor,
+    leftNothing,
     events,
     activeTurnReadOnly,
     activeTurnOutlivesScreen,
@@ -316,6 +318,7 @@ export function AgentTalkPanelBody({
     resumeFirst: resumeFirst?.sessionId ?? null,
     job,
     putAway,
+    sendsLeftWords,
     leftAtRest,
     isFolderWanted,
     onWorkEnded,
@@ -340,8 +343,8 @@ export function AgentTalkPanelBody({
   const agentUp = isUp && status !== 'starting';
   const isRejoining = talk.isRejoining;
   useEffect(() => {
-    onAgentUpChange?.(agentUp, staysFor, isRejoining);
-  }, [agentUp, isRejoining, onAgentUpChange, staysFor]);
+    onAgentUpChange?.(agentUp, staysFor, isRejoining, leftNothing);
+  }, [agentUp, isRejoining, leftNothing, onAgentUpChange, staysFor]);
 
   const [connectStopped, setConnectStopped] = useState(false);
   // Mirrored so the start effects see it without re-running, which would race New chat's own start.
@@ -561,8 +564,8 @@ export function AgentTalkPanelBody({
   }, [arrivals, requestComposerFocus]);
 
   /* Picked in another agent's chat: the person goes on writing here. */
-  const pickedAhead = usePickedAhead(putAway ? null : vaultRoot, runtimeId);
-  const isJustPicked = pickedAhead.of !== null;
+  const pickedAhead = usePickedAhead(putAway && !sendsLeftWords ? null : vaultRoot, runtimeId);
+  const isJustPicked = !putAway && pickedAhead.of !== null;
   useEffect(() => {
     if (isJustPicked) requestComposerFocus();
   }, [isJustPicked, requestComposerFocus]);

@@ -163,6 +163,8 @@ export interface AgentTalkPanelProps {
   /** Names that matter for as long as the folder has it: its conversation is found again by this after Atlas was closed. */
   job?: string | null;
   putAway?: boolean;
+  /** With `putAway`: words the person sent here before they left wait to go out, with what they picked for them. */
+  sendsLeftWords?: boolean;
   /** Only runtimes with a guard; with one entry there is nothing to choose. */
   runtimes?: ReadonlyArray<{ id: string; label: string }>;
   onRuntimeChange?: (runtimeId: string) => void;
