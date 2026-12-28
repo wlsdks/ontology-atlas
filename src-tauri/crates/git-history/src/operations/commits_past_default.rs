@@ -31,7 +31,7 @@ pub(crate) enum CommitsPastDefaultRead {
 
 impl Operation for CommitsPastDefault {
     const NAME: &'static str = "commits_past_default";
-    const SUMMARY: &'static str = "How many commits each local branch holds that the default branch does not, along first parents.";
+    const SUMMARY: &'static str = "How many commits each local branch holds that the default branch does not.";
 }
 
 impl Fetch for CommitsPastDefault {
