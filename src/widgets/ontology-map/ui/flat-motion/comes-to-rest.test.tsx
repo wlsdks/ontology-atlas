@@ -33,3 +33,26 @@ it.each([32, -32, 0])("comes to rest with any concept chosen and once it is let 
   ]);
   expect(restless).toEqual([]);
 });
+
+/** The disc of the second choice may stand aside for the name of the first, and its lines' edge tags are still in place from the first. */
+it("comes to rest with one concept chosen straight after another, none let go between", async () => {
+  map = await openSimulatedMap({ room: "1410x840" });
+  const home = map.dial().discs.filter((d) => d.id?.startsWith("capability:") === true);
+  const restless: string[] = [];
+  let pairs = 0;
+  for (const a of home) {
+    const apart = (d: (typeof home)[number]) => Math.hypot(d.x - a.x, d.y - a.y);
+    for (const b of home.filter((d) => d !== a).sort((p, q) => apart(p) - apart(q)).slice(0, 3)) {
+      map.press(a.id!);
+      map.settle();
+      if (map.dial().discs.some((d) => d.id === b.id)) {
+        pairs += 1;
+        if (!rests(() => map.press(b.id!))) restless.push(`${a.id} then ${b.id}`);
+      }
+      map.deselect();
+      map.settle();
+    }
+  }
+  expect(pairs).toBeGreaterThan(80);
+  expect(restless).toEqual([]);
+});

@@ -746,7 +746,8 @@ function planNameSteps(model: DialModel): void {
     const at = unsteppedScreen(id);
     let across = 0;
     let down = 0;
-    if (box !== null && selected !== null) {
+    // One chosen while it stood aside for the last choice's name goes home: beside its own name it would never rest.
+    if (box !== null && selected !== null && id !== selected) {
       const nx = Math.min(Math.max(at.x, box.minX), box.maxX);
       const ny = Math.min(Math.max(at.y, box.minY), box.maxY);
       const apart = Math.hypot(at.x - nx, at.y - ny);
