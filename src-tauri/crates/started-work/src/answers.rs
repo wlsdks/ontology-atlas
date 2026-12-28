@@ -285,7 +285,7 @@ pub struct StartedTask {
     pub terminals: Vec<TaskTerminal>,
     /// The work's conversation that `session` is not, where it has two.
     pub other_conversation: Option<OtherConversation>,
-    /// Whether [`continue_task`](crate::StartedWork::continue_task) would start an agent now.
+    /// Whether [`continue_with`](crate::StartedWork::continue_with) would start an agent now.
     pub can_continue: bool,
     /// Whether Continue would send the first message: only while it is known that it never was.
     pub holds_message: bool,

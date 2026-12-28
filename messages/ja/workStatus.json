@@ -379,7 +379,7 @@
     "apps": "アプリとmacOS",
     "disk": "ディスク",
     "usedOf": "<figure>{used}</figure> / {total} {unit}",
-    "left": "残り {left}",
+    "left": "残り{left}",
     "chart": "CPU・メモリのチャート",
     "needsFolder": "コードフォルダを選ぶと、CPU、メモリ、ポートを何が使っているかがここに表示されます。"
   },
