@@ -351,6 +351,25 @@ macOS; elsewhere the page shows the file in its folder.
 
 ## History
 
+Without a search, History draws the repository's branches. The checked-out branch
+stands on top with its own line in the accent, the default branch under it, and one
+curve joins the two where they part. Every other open branch with commits of its
+own is one row over the commit it leaves from: its newest commit, and the branch's name
+at the right. A ring says that opening the row shows more commits, a dot that it
+does not. The chevron, or Right and Left, opens a branch or a merge in place to eight
+commits, with a row for the others. Of more than four branches at one commit three
+stand and a row brings the rest. Branches whose start is on neither line, or was not
+found, stand under a short heading of their own after the default branch's first 30
+commits; its older ones follow as the list is scrolled.
+
+A checked-out branch with nothing of its own says which branch has all its
+commits, and its line leads to the commit it stands on. A branch that lies wholly in another
+says so on its own page. What was opened, the open commit and the place in the list are
+there again after leaving, and an answer that differs moves no row being read.
+
+A search, a branch chosen in the sidebar, and a repository whose tree cannot be
+read show one plain list, which the rest of this section describes.
+
 What landed on the checked-out branch, newest first, 200 commits at a time: its own
 commits and the merges into it, a heading for each day. A row is one
 line: what the commit did, and one thing beside it. That is where the remote's

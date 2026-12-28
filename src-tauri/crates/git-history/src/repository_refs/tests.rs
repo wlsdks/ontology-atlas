@@ -17,7 +17,7 @@ const MINA: [&str; 4] = ["-c", "user.name=Mina", "-c", "user.email=mina@x.exampl
 fn asked(folder: &Path) -> Value {
     let input = serde_json::from_value(json!({ "vaultPath": folder })).unwrap();
     let budget = Budget::of(RepositoryRefs::DEADLINE);
-    let answer = Fetches::<RepositoryRefs>::fetch(&Reads, input, &budget);
+    let answer = Fetches::<RepositoryRefs>::fetch(&Reads::default(), input, &budget);
     serde_json::to_value(answer.unwrap()).unwrap()
 }
 
@@ -278,6 +278,42 @@ fn an_opened_stash_counts_no_text_that_was_only_staged_under_a_secret_name() {
 }
 
 #[test]
+fn a_ref_whose_commit_is_not_here_hides_no_other() {
+    let planted = with_every_kind("refs-broken");
+    let (whole, counts) = (refs(&planted.work), past_default(&planted.work));
+    let broken = [
+        "refs/heads/broken",
+        "refs/remotes/team/web/broken",
+        "refs/tags/broken",
+    ];
+    for name in broken {
+        let file = planted.work.join(".git").join(name);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, format!("{}\n", "1".repeat(40))).unwrap();
+    }
+    let refs = refs(&planted.work);
+    for kind in ["head", "branches", "tags", "stashes", "worktrees"] {
+        assert_eq!(refs[kind], whole[kind], "{kind}");
+    }
+    let remotes = |refs: &Value| each(&refs["remotes"], &["name", "branches"]);
+    assert_eq!(remotes(&refs), remotes(&whole));
+    let left_out = |refs: &Value| each(&refs["remotes"], &["leftOut"]);
+    assert_eq!(left_out(&whole), [json!([0]), json!([0])]);
+    assert_eq!(left_out(&refs), [json!([0]), json!([1])]);
+    assert_eq!(past_default(&planted.work), counts);
+    assert_eq!(refs["leftOut"]["branches"], 1);
+    assert_eq!(refs["leftOut"]["tags"], 1);
+
+    planted.git(&["symbolic-ref", "HEAD", "refs/heads/broken"]);
+    let refs = self::refs(&planted.work);
+    assert_eq!(refs["head"]["name"], "broken");
+    assert_eq!(
+        refs["branches"].as_array().unwrap().len(),
+        whole["branches"].as_array().unwrap().len()
+    );
+}
+
+#[test]
 fn a_worktree_and_a_submodule_know_themselves() {
     let planted = with_every_kind("refs-this");
     let beside = refs(&planted.top.join("beside"));
@@ -333,7 +369,7 @@ fn a_count_that_takes_too_long_holds_no_name_back() {
 fn past_default(folder: &Path) -> Value {
     let input = serde_json::from_value(json!({ "vaultPath": folder })).unwrap();
     let budget = Budget::of(CommitsPastDefault::DEADLINE);
-    let answer = Fetches::<CommitsPastDefault>::fetch(&Reads, input, &budget);
+    let answer = Fetches::<CommitsPastDefault>::fetch(&Reads::default(), input, &budget);
     serde_json::to_value(answer.unwrap()).unwrap()
 }
 
@@ -341,7 +377,7 @@ fn fork(folder: &Path, hash: &str) -> Value {
     let input = json!({ "vaultPath": folder, "hash": hash });
     let input = serde_json::from_value(input).unwrap();
     let budget = Budget::of(ForkOfRef::DEADLINE);
-    let answer = Fetches::<ForkOfRef>::fetch(&Reads, input, &budget);
+    let answer = Fetches::<ForkOfRef>::fetch(&Reads::default(), input, &budget);
     serde_json::to_value(answer.unwrap()).unwrap()
 }
 

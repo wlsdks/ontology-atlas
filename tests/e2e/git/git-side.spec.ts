@@ -238,3 +238,15 @@ test("in a small window the search lies folded in its icon, opens over the name,
   await expect(line).toContainText("Changes");
   await expect(icon).toHaveCount(0);
 });
+
+test("the divider before Fetch goes where New branch goes, and stands alone in no window", async ({ page }) => {
+  const divider = page.getByTestId("git-sync").locator("[data-chrome-divider]");
+  await page.setViewportSize({ width: 1040, height: 720 });
+  await open(page);
+  await expect(page.getByTestId("git-sync").getByRole("button", { name: /^Fetch/ })).toBeVisible();
+  await expect(page.getByTestId("git-new-branch")).toBeHidden();
+  await expect(divider).toBeHidden();
+  await page.setViewportSize({ width: 1512, height: 945 });
+  await expect(page.getByTestId("git-new-branch")).toBeVisible();
+  await expect(divider).toBeVisible();
+});

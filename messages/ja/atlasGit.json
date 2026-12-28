@@ -529,7 +529,8 @@
     "agentWaits": "エージェントが返答を待っています",
     "alone": "ブランチではなく1つのコミット上にあります",
     "aloneNote": "ここで作ったコミットを残すにはブランチが必要です。",
-    "heldElsewhere": "別のワークツリーで開いているため、切り替えられません"
+    "heldElsewhere": "別のワークツリーで開いているため、切り替えられません",
+    "inside": "コミットはすべて{branch}にあります"
   },
   "act": {
     "branchAndStash": "ブランチとスタッシュ",
@@ -679,5 +680,17 @@
     "find": "ブランチを検索",
     "elsewhere": "ほかのフォルダで使用中のブランチ",
     "new": "新しいブランチ…"
+  },
+  "tree": {
+    "current": "現在のブランチ",
+    "currentCommit": "現在のコミット",
+    "branch": "ブランチ{name}",
+    "branchHolds": "ブランチ{name}、コミット{count, number}件",
+    "commitsHere": "コミットを表示",
+    "moreCommits": "コミットをさらに{count, number}件表示",
+    "moreUncounted": "コミットをさらに表示",
+    "moreBranches": "ブランチをさらに{count, number}件表示",
+    "nothing": "独自に始まったブランチ",
+    "unknown": "分岐点が見つからないブランチ"
   }
 }

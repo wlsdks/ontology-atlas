@@ -1,11 +1,9 @@
 import { expect, it } from "vitest";
 
 import { canTakeBack } from "./take-back";
-import type { PastCommits } from "./use-past-commits";
 
-const past = (...hashes: string[]): PastCommits => ({
-  commits: hashes.map((hash) => ({ hash, shortHash: hash, subject: "", author: "", isoTime: "", merge: hash.startsWith("merge"), brought: null, broughtBy: null, pullRequestTitle: null, tags: [] })), from: hashes[0]!, more: false, query: null, head: hashes[0]!,
-});
+const past = (...hashes: string[]) =>
+  hashes.map((hash) => ({ hash, shortHash: hash, subject: "", author: "", isoTime: "", merge: hash.startsWith("merge"), brought: null, broughtBy: null, pullRequestTitle: null, tags: [] }));
 const unpushed = { headHash: "new", aheadHashes: ["new"], hasOrigin: true };
 
 it("holds for the newest commit a person opened, known to be only here", () => {
@@ -32,5 +30,5 @@ it("is not for a commit that is pushed, or that nobody can say is not", () => {
 it("is not for a merge, nor for the first commit, nor before the past is read", () => {
   expect(canTakeBack("merge", { headHash: "merge", hasOrigin: false }, past("merge", "old"))).toBe(false);
   expect(canTakeBack("new", unpushed, past("new"))).toBe(false);
-  expect(canTakeBack("new", unpushed, null)).toBe(false);
+  expect(canTakeBack("new", unpushed, [])).toBe(false);
 });

@@ -529,7 +529,8 @@
     "agentWaits": "智能体在等你回应",
     "alone": "当前在一个提交上，不在分支上",
     "aloneNote": "要保留在这里创建的提交，需要一个分支。",
-    "heldElsewhere": "已在其他工作树中打开，无法切换"
+    "heldElsewhere": "已在其他工作树中打开，无法切换",
+    "inside": "提交都在 {branch} 中"
   },
   "act": {
     "branchAndStash": "分支与贮藏",
@@ -679,5 +680,17 @@
     "find": "查找分支",
     "elsewhere": "其他文件夹使用的分支",
     "new": "新建分支…"
+  },
+  "tree": {
+    "current": "当前分支",
+    "currentCommit": "当前提交",
+    "branch": "分支 {name}",
+    "branchHolds": "分支 {name}，{count, number} 个提交",
+    "commitsHere": "展开提交",
+    "moreCommits": "再显示 {count, number} 个提交",
+    "moreUncounted": "显示更多提交",
+    "moreBranches": "再显示 {count, number} 个分支",
+    "nothing": "独立开始的分支",
+    "unknown": "未找到分叉点的分支"
   }
 }

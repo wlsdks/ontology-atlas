@@ -529,7 +529,8 @@
     "agentWaits": "An agent waits for your answer",
     "alone": "On one commit, not on a branch",
     "aloneNote": "Commits made here need a branch to be kept.",
-    "heldElsewhere": "Can't switch: open in another worktree"
+    "heldElsewhere": "Can't switch: open in another worktree",
+    "inside": "All its commits are in {branch}"
   },
   "act": {
     "branchAndStash": "Branch and stash",
@@ -679,5 +680,17 @@
     "find": "Find a branch",
     "elsewhere": "Branches used in other folders",
     "new": "New branch…"
+  },
+  "tree": {
+    "current": "Current branch",
+    "currentCommit": "Current commit",
+    "branch": "Branch {name}",
+    "branchHolds": "Branch {name}, {count, plural, one {# commit} other {# commits}}",
+    "commitsHere": "Show its commits",
+    "moreCommits": "Show {count, plural, one {# more commit} other {# more commits}}",
+    "moreUncounted": "Show more commits",
+    "moreBranches": "Show {count, plural, one {# more branch} other {# more branches}}",
+    "nothing": "Branches with a start of their own",
+    "unknown": "Branches whose start was not found"
   }
 }

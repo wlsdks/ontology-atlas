@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "use-intl";
 
@@ -10,27 +10,33 @@ import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 import { PageListButton } from "@/shared/ui/layout/page-list-button";
 import { GIT_LIST_COLUMN } from "@/shared/ui/tokens/git-frame";
 
+import { checkedOutCommits, hasLeftTree, newestInTree } from "../lib/tree/checked-out";
+import type { TreeRead } from "../lib/tree/rows";
 import { canTakeBack } from "../model/take-back";
 import { NONE_MEANWHILE, useOpenedCommit, type NameCommit } from "../model/use-opened-commit";
 import type { ForkRead } from "../model/use-fork";
 import { hasLeft, usePastCommits, type CommitsOf } from "../model/use-past-commits";
 import type { ListHandle } from "./files/use-file-rows";
 import { ListNotice } from "./files/ListNotice";
-import { CommitList, type SearchReturn } from "./history/CommitList";
+import { CommitList } from "./history/CommitList";
 import { CommitSearch, FoldedSearch } from "./history/CommitSearch";
+import type { SearchReturn } from "./history/use-return";
 import { HeadLine, useSideOpener } from "./HeadLine";
 import { CommitPane } from "./pane/CommitPane";
 import { readingPlace } from "./pane/reading-place";
 import { EMPTY_PAGE, LIST_AND_PAGE, LIST_END } from "./section-class";
+import { BranchTree } from "./tree/BranchTree";
 import { useWidth } from "./use-width";
 
 /** Git answers where a branch left the default one in a few milliseconds; a slow answer keeps no commit from the screen. */
 const FORK_WAITED_FOR_MS = 300;
 
 /** The commits of what is checked out, or of a branch, tag or worktree beside it, and the one that is open. */
-export function CommitsView({ vaultPath, of, fork, isBranch, status, upstream, ownName, uncommitted, acts, head, commit: named, nameCommit, listSeat }: {
+export function CommitsView({ vaultPath, of, tree, fork, isBranch, status, upstream, ownName, uncommitted, acts, head, commit: named, nameCommit, listSeat }: {
   vaultPath: string;
   of: CommitsOf;
+  /** The branches beside what is checked out, which stand here while nothing is searched for; `null` where the plain list does. */
+  tree: { read: TreeRead | null; isRefused: boolean; again: () => void } | null;
   /** Where they left the default branch; the list waits a moment for it, so that no line of it moves later. */
   fork: { read: ForkRead | null; isAnswered: boolean };
   /** A branch holds them. On no branch, as in a bisect, a commit missing here may well stand on the one left behind. */
@@ -59,9 +65,19 @@ export function CommitsView({ vaultPath, of, fork, isBranch, status, upstream, o
   const [opened, setOpened] = useOpenedCommit(vaultPath, of.id, named, nameCommit, (hash) => {
     if (hash !== null && search.trim() === "") setReturnTo({ hash, merge: null, scrollTop: scrollRef.current?.scrollTop ?? 0, align: "auto" });
   });
-  const past = usePastCommits(vaultPath, of, search, acts, (before, now) => {
+  /** The tree cannot be read, so the plain list stands in. */
+  const isPlain = tree === null || (tree.isRefused && tree.read === null);
+  const past = usePastCommits(vaultPath, of, search, acts, isPlain, (before, now) => {
     if (opened && isBranch && hasLeft(opened.hash, before, now)) setOpened(null, { replace: true });
   });
+  const drawnTree = tree?.read?.tree ?? null;
+  const treeBefore = useRef(drawnTree);
+  const onTreeRead = useEffectEvent(() => {
+    const before = treeBefore.current;
+    treeBefore.current = drawnTree;
+    if (before && drawnTree && opened && isBranch && hasLeftTree(opened.hash, before, drawnTree)) setOpened(null, { replace: true });
+  });
+  useEffect(() => onTreeRead(), [drawnTree]);
   const openCommit = useCallback(
     (hash: string) => {
       readingPlace(vaultPath, hash).forget();
@@ -70,7 +86,9 @@ export function CommitsView({ vaultPath, of, fork, isBranch, status, upstream, o
     [vaultPath, setOpened],
   );
   /** The newest, until the person opens another. */
-  const commitShown = opened?.hash ?? past.newest;
+  const commitShown = opened?.hash ?? (isPlain ? past.newest : drawnTree && newestInTree(drawnTree));
+  /** While a search is typed and not answered, what stood before it stays. */
+  const isTreeShown = !isPlain && (search.trim() === "" || (past.shown?.query ?? null) === null);
 
   const keptScroll = useKeptScroll(`${vaultPath}:git-commits-list${of.id === null ? "" : `:${of.id}`}`, scrollRef);
   const room = useWidth(scrollRef);
@@ -112,16 +130,16 @@ export function CommitsView({ vaultPath, of, fork, isBranch, status, upstream, o
     onSearch,
     onOpenFirst,
     onEnterList: () => {
-      const first = past.shown?.commits[0];
-      if (first) commitListRef.current?.focus(first.hash);
+      const first = isTreeShown ? drawnTree && newestInTree(drawnTree) : past.shown?.commits[0]?.hash;
+      if (first) commitListRef.current?.focus(first);
     },
   };
   const isForkLate = useDelayedVisible(!fork.isAnswered, FORK_WAITED_FOR_MS);
   const [isListed, setListed] = useState(false);
-  if (!isListed && past.shown !== null && (fork.isAnswered || isForkLate)) setListed(true);
+  if (!isListed && !isTreeShown && past.shown !== null && (fork.isAnswered || isForkLate)) setListed(true);
   const forkAt = fork.read?.fork ?? null;
-  const isReading = useDelayedVisible(past.shown === null && !past.failed);
-  const count = past.shown ? (past.shown.more ? `${past.shown.commits.length}+` : past.shown.commits.length) : null;
+  const isReading = useDelayedVisible(isTreeShown ? drawnTree === null : past.shown === null && !past.failed);
+  const count = isTreeShown ? null : past.shown ? (past.shown.more ? `${past.shown.commits.length}+` : past.shown.commits.length) : null;
 
   return (
     <section data-testid="git-repository" data-folder={vaultPath} className={LIST_AND_PAGE}>
@@ -147,15 +165,31 @@ export function CommitsView({ vaultPath, of, fork, isBranch, status, upstream, o
         <div ref={keptScroll} data-testid="git-column" className={cn("relative -ml-3.5 min-h-0 flex-1 overflow-y-auto overscroll-contain pl-3.5 [scrollbar-width:none]", away)}>
           <div className={LIST_END}>
             {isReading ? <ListNotice live>{t("loading")}</ListNotice> : null}
+            {isTreeShown && tree?.isRefused ? <ListNotice live onAgain={tree.again}>{t("stale.commits")}</ListNotice> : null}
             {past.failed ? <ListNotice live onAgain={past.retry}>{t("stale.commits")}</ListNotice> : null}
-            {past.shown && past.shown.commits.length === 0 ? (
+            {!isTreeShown && past.shown && past.shown.commits.length === 0 ? (
               <p role="status" className="pt-3 pr-3 text-body text-[color:var(--color-text-secondary)]">
                 {past.shown.query !== null ? t("history.noMatch", { query: past.shown.query }) : t("history.noCommits", { count: uncommitted })}
               </p>
             ) : null}
           </div>
-          <div data-closes-up="" className="pb-4">
-            {isListed && past.shown && past.shown.commits.length > 0 ? (
+          <div data-closes-up="" className={cn("pb-4", isTreeShown && (isSideFolded ? "pt-2" : "pt-1"))}>
+            {isTreeShown && tree?.read ? (
+              <BranchTree
+                ref={commitListRef}
+                vaultPath={vaultPath}
+                read={tree.read}
+                upstream={upstream}
+                ownName={ownName}
+                opened={commitShown}
+                room={room}
+                scrollRef={scrollRef}
+                returnTo={returnTo}
+                onReturned={() => setReturnTo(null)}
+                onOpen={openCommit}
+              />
+            ) : null}
+            {!isTreeShown && isListed && past.shown && past.shown.commits.length > 0 ? (
               <CommitList
                 ref={commitListRef}
                 vaultPath={vaultPath}
@@ -183,7 +217,7 @@ export function CommitsView({ vaultPath, of, fork, isBranch, status, upstream, o
             vaultPath={vaultPath}
             hash={commitShown}
             changedMeanwhile={opened?.changedMeanwhile ?? NONE_MEANWHILE}
-            takesBack={of.id === null && canTakeBack(opened?.hash ?? null, status, past.plain)}
+            takesBack={of.id === null && canTakeBack(opened?.hash ?? null, status, isPlain ? (past.plain?.commits ?? []) : drawnTree === null ? [] : checkedOutCommits(drawnTree))}
             onOpen={openCommit}
             onEscape={() => {
               showList();

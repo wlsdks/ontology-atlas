@@ -55,7 +55,8 @@ impl Planted {
     {
         input["vaultPath"] = json!(self.vault());
         let input = serde_json::from_value(input).unwrap();
-        let Ok(answer) = Fetches::<Asked>::fetch(&Reads, input, &Budget::of(Asked::DEADLINE))
+        let Ok(answer) =
+            Fetches::<Asked>::fetch(&Reads::default(), input, &Budget::of(Asked::DEADLINE))
         else {
             panic!("{} is not answered", Asked::NAME)
         };

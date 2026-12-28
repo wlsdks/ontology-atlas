@@ -3,6 +3,10 @@
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
+    /** The rows that a twig or the checked-out branch's line opens to, newest first and at most 200 at a time. */
+    branch_line: { kind: 'fetch'; input: BranchLineInput; output: BranchLineRead; code: never };
+    /** The branches of the open folder's repository as twigs beside two lines, the default branch's and the checked-out one's, with the commits those show. */
+    branch_tree: { kind: 'fetch'; input: BranchTreeInput; output: BranchTreeRead; code: never };
     /** How many commits each local branch holds that the default branch does not. */
     commits_past_default: { kind: 'fetch'; input: CommitsPastDefaultInput; output: CommitsPastDefaultRead; code: never };
     /** Where a ref left the default branch, and how far the two are apart since. */
@@ -29,6 +33,75 @@ export type Apart = { ahead: Count, behind: Count, };
  * does not answer would freeze the window.
  */
 export type AskedVault = string;
+
+/**
+ * What a line has below the rows that are shown.
+ */
+export type Below = {
+/**
+ * 0 where nothing is left to open. A merge that brought nothing new has no row, so this is no
+ * number of commits.
+ */
+rows: Count,
+/**
+ * Every commit below, merges too, those without a row and those that a merge there brought. `null`
+ * where the history was not read so far.
+ */
+commits: Count | null, };
+
+export type BranchInside = {
+/**
+ * Every branch at this commit.
+ */
+names: Array<string>, hash: string,
+/**
+ * The branch that holds it, the first to take it in; `null` for a detached head.
+ */
+holder: string | null,
+/**
+ * The commit of that branch that brought it; `null` where its own line goes through it.
+ */
+by: string | null, };
+
+export type BranchLineInput = { vaultPath: AskedVault,
+/**
+ * The newest commit of a twig or of my line, as `branch_tree` told it last.
+ */
+hash: string,
+/**
+ * The rows already shown.
+ */
+skip: number,
+/**
+ * How many more; never more than 200 come.
+ */
+take: number, };
+
+export type BranchLineRead = { "kind": "read", commits: Array<GitPastCommit>, below: Below, } | { "kind": "moved" } | { "kind": "unread", why: UnreadWork, };
+
+export type BranchTreeInput = { vaultPath: AskedVault, };
+
+export type BranchTreeRead = { "kind": "read", tree: DrawnTree, } | { "kind": "unread", why: UnreadWork, };
+
+export type BranchTwig = {
+/**
+ * Every branch at this commit.
+ */
+names: Array<string>, hash: string,
+/**
+ * The newest commit made on it that is no merge; of a branch of merges alone, its newest row.
+ */
+shows: string,
+/**
+ * Every commit that it holds and neither line does, merges too. `null` where the history was not
+ * read so far: the page draws no number then.
+ */
+commits: Count | null,
+/**
+ * How many rows it opens to, the one of `shows` among them, which `branch_line` gives. A merge that
+ * brought nothing new has none, so this is no number of commits.
+ */
+rows: Count, };
 
 export type BroughtBy = { hash: string, subject: string,
 /**
@@ -67,6 +140,36 @@ past: PastDefault | null, } | { "kind": "unread", why: UnreadWork, };
  * How many.
  */
 export type Count = number;
+
+/**
+ * The branches as twigs beside two lines, the trunk and the checked-out branch's.
+ */
+export type DrawnTree = {
+/**
+ * `null` before the first commit of the checked-out branch where no default branch is known.
+ */
+trunk: TreeTrunk | null,
+/**
+ * `null` before the first commit.
+ */
+mine: MyLine | null,
+/**
+ * Those on my line from its newest row down, then those on the trunk, then the rest.
+ */
+places: Array<TreePlace>,
+/**
+ * Every branch without a twig but those that `trunk` and `mine` name.
+ */
+inside: Array<BranchInside>,
+/**
+ * By hash: the listed rows of the trunk and of my line, what each twig shows, and the merges that
+ * brought a branch in.
+ */
+commits: { [key in string]: GitPastCommit },
+/**
+ * The branches whose commit this computer lacks.
+ */
+leftOut: Count, };
 
 export type Fetched = { "kind": "no-remote" } | { "kind": "never-recorded" } | { "kind": "at", at: Moment, };
 
@@ -136,7 +239,8 @@ export type LastWorkInput = { vaultPath: AskedVault, };
 export type LastWorkRead = { "kind": "found", work: FinishedWork, } | { "kind": "no-code", passedOver: Count, } | { "kind": "unread", why: UnreadWork, };
 
 /**
- * How many of each are past the most that are listed.
+ * How many of each are past the most that are listed, with the branches and tags whose object this
+ * computer lacks.
  */
 export type LeftOut = { branches: Count, remotes: Count, tags: Count, stashes: Count, worktrees: Count, submodules: Count, };
 
@@ -216,6 +320,35 @@ export type MergedSinceRead = { "kind": "read", since: MergedSinceLook, } | { "k
  */
 export type Moment = string;
 
+export type MyLine = {
+/**
+ * `null` when no branch is checked out.
+ */
+checkedOut: string | null, hash: string,
+/**
+ * The local branches at that commit.
+ */
+names: Array<string>,
+/**
+ * The rows that stand without a press: five, up to eight where twigs hang lower. Empty where the
+ * trunk holds them all.
+ */
+rows: Array<string>,
+/**
+ * Every commit it holds that the trunk does not, merges too, as `git rev-list --count` tells it.
+ * `null` where the history was not read so far: the page draws no number then.
+ */
+commits: Count | null,
+/**
+ * What stands below `rows`, which `branch_line` gives.
+ */
+below: Below,
+/**
+ * The commit of the trunk where its line ends: the newest it holds, or the one that brought it in.
+ * `null` where the two share none.
+ */
+meets: string | null, };
+
 export type PastDefault = { defaultBranch: string,
 /**
  * What its numbers are measured against: `origin/main`, or `main` for the local one.
@@ -268,7 +401,11 @@ export type RemoteBranches = { name: string,
 /**
  * Newest first.
  */
-branches: Array<RemoteBranch>, leftOut: Count, };
+branches: Array<RemoteBranch>,
+/**
+ * Past the most that are listed, and those whose commit this computer lacks.
+ */
+leftOut: Count, };
 
 export type RepositoryRefsInput = { vaultPath: AskedVault, };
 
@@ -289,6 +426,40 @@ export type Submodule = { path: string,
  * The commit it is set to, whatever is checked out in it.
  */
 hash: string, };
+
+export type TreePlace = { on: TreeRow,
+/**
+ * Newest first: up to four, or three where some are folded.
+ */
+twigs: Array<BranchTwig>, folded: Array<BranchTwig>, };
+
+export type TreeRow = { "kind": "mine", hash: string, } | { "kind": "trunk", hash: string, } | { "kind": "nothing" } | { "kind": "unknown" };
+
+export type TreeTrunk = {
+/**
+ * The default branch, else the checked-out one; `null` when that is a detached head.
+ */
+name: string | null,
+/**
+ * What it is read at: `origin/main`, or `main` for the local one. `null` without a default branch.
+ */
+against: string | null,
+/**
+ * The same as my line's where the trunk itself is checked out.
+ */
+hash: string,
+/**
+ * The local branches at that commit.
+ */
+names: Array<string>,
+/**
+ * Its first 30 commits. `git_repository_history` gives those below, from `hash` on.
+ */
+rows: Array<string>,
+/**
+ * Whether there are more. How many is not told, as that takes the whole history.
+ */
+more: boolean, };
 
 export type UnreadWork = "no-history" | "history-cut" | "code-unreached" | "unreadable";
 

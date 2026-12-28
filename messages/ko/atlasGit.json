@@ -529,7 +529,8 @@
     "agentWaits": "에이전트가 답을 기다려요",
     "alone": "브랜치가 아니라 커밋 하나에 있어요",
     "aloneNote": "여기서 만든 커밋을 남기려면 브랜치가 필요해요.",
-    "heldElsewhere": "다른 워크트리에 열려 있어 Switch할 수 없어요"
+    "heldElsewhere": "다른 워크트리에 열려 있어 Switch할 수 없어요",
+    "inside": "{branch}에 모두 있어요"
   },
   "act": {
     "branchAndStash": "브랜치와 Stash",
@@ -679,5 +680,17 @@
     "find": "브랜치 찾기",
     "elsewhere": "다른 폴더에서 쓰는 브랜치",
     "new": "New branch…"
+  },
+  "tree": {
+    "current": "지금 브랜치",
+    "currentCommit": "지금 커밋",
+    "branch": "브랜치 {name}",
+    "branchHolds": "브랜치 {name}, 커밋 {count, number}개",
+    "commitsHere": "커밋 펼치기",
+    "moreCommits": "커밋 {count, number}개 더 보기",
+    "moreUncounted": "커밋 더 보기",
+    "moreBranches": "브랜치 {count, number}개 더 보기",
+    "nothing": "따로 시작한 브랜치",
+    "unknown": "갈라진 곳을 찾지 못한 브랜치"
   }
 }
