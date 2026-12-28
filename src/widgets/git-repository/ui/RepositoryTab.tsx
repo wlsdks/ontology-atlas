@@ -41,7 +41,8 @@ import { HELD_LINE, HeldFiles } from "./held/HeldFiles";
 import { CommitForm } from "./form/CommitForm";
 import { CommitMade } from "./form/CommitMade";
 import { CommitRefused, isRefusal } from "./form/CommitRefused";
-import { CommitList } from "./history/CommitList";
+import { CommitList, type SearchReturn } from "./history/CommitList";
+import { CommitSearch } from "./history/CommitSearch";
 import { PastCommitsHeading } from "./history/PastCommitsHeading";
 import { CommitPane } from "./pane/CommitPane";
 import { LinesPane, type PaneHandle } from "./pane/LinesPane";
@@ -77,7 +78,7 @@ export interface RepositoryTabHandle {
 }
 
 /** The whole repository: every changed file with its lines, the next commit, and all past ones. */
-export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status, document: askedDocument, onDocumentRead, readBar, onActed, onPull, listSeat }: {
+export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status, document: askedDocument, onDocumentRead, readBar, onActed, onPull, listSeat, hasTabs }: {
   ref?: Ref<RepositoryTabHandle>;
   vaultPath: string;
   /** What the reader calls the folder's documents, by path below the folder. */
@@ -95,6 +96,8 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
   onPull: () => void;
   /** In the title bar: where the press that brings the list stands on a narrow page. */
   listSeat: HTMLElement | null;
+  /** The page's tabs lie over the start of this one's first row. */
+  hasTabs: boolean;
 }) {
   const t = useTranslations("atlasGit");
   const format = useFormatter();
@@ -195,11 +198,6 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
   /** One more than the heading's height, or its rule and the files' own would touch. */
   const commitsTop = () => (commitsRef.current?.offsetTop ?? 0) - FLOOR + 1;
   const bringCommitsUp = () => scrollRef.current?.scrollTo({ top: commitsTop() });
-  const onSearch = (text: string) => {
-    if (search === "" && text !== "" && rows.length > 0) bringCommitsUp();
-    setSearch(text);
-  };
-
   const isClean = shown !== null && shown.total === 0 && operation === null;
   const openCommit = useCallback(
     (hash: string, changedMeanwhile = NONE_MEANWHILE) => {
@@ -395,6 +393,30 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
   const list = useFoldedList(shown !== null && (commitShown !== null || files.length > 0), "[data-row-index]");
   const listId = useId();
   const { showList, showContent } = list;
+  /** Where the history stood when a search began, and the commit then open. */
+  const beforeSearch = useRef({ scrollTop: 0, opened: commitShown });
+  const [returnTo, setReturnTo] = useState<SearchReturn | null>(null);
+  const onSearch = (text: string) => {
+    showList();
+    const [wasOn, isOn] = [search.trim() !== "", text.trim() !== ""];
+    if (!wasOn && isOn) {
+      beforeSearch.current = { scrollTop: scrollRef.current?.scrollTop ?? 0, opened: commitShown };
+      setReturnTo(null);
+      bringCommitsUp();
+    } else if (wasOn && !isOn) {
+      const hash = commitShown === beforeSearch.current.opened ? null : commitShown;
+      const merge = past.shown?.commits.find((commit) => commit.hash === hash)?.broughtBy?.hash ?? null;
+      setReturnTo({ hash, merge, scrollTop: beforeSearch.current.scrollTop });
+    }
+    setSearch(text);
+  };
+  const onOpenFirst = () =>
+    past.whenFound((found) => {
+      const first = found.commits[0];
+      if (!first) return;
+      openCommit(first.hash);
+      showContent();
+    });
   const readRow = useCallback(
     (path: string) => {
       showContent();
@@ -441,27 +463,19 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
     />
   ) : null);
 
-  const heading = (
-    <PastCommitsHeading
-      search={search}
-      onSearch={shown?.head === null ? null : onSearch}
-      press={isClean ? null : { isUp: areCommitsUp, onPress: () => (areCommitsUp ? scrollRef.current?.scrollTo({ top: 0 }) : bringCommitsUp()) }}
-    />
-  );
   const again = () => void refresh(true);
   return (
     <section
       ref={sectionRef}
       data-testid="git-repository"
       data-folder={vaultPath}
-      // The page's box, so the column starts under the bar's folder name at every width.
       onKeyDownCapture={(event) => {
         const cancel = discards.isAsking ? discards.onCancel : conflicts.isAsking ? conflicts.onCancel : merge.onCancel;
         if (event.key !== "Escape" || !cancel) return;
         event.stopPropagation();
         cancel();
       }}
-      className="flex min-h-0 flex-1 @max-fold/page:flex-col @fold/page:@max-[1036px]/git:[--git-code-gutter:var(--git-code-gutter-narrow)] @max-fold/page:[--git-code-gutter:--spacing(17)] [--git-edge:max(2.5rem,calc((100cqw-var(--page-max))/2+2.5rem))]"
+      className="flex min-h-0 flex-1 @max-fold/page:flex-col @fold/page:@max-[1036px]/git:[--git-code-gutter:var(--git-code-gutter-narrow)] @max-fold/page:[--git-code-gutter:--spacing(17)] [--git-edge:max(2.5rem,min(4.5rem,calc((100cqw-var(--page-max))/2+2.5rem)))]"
     >
       {listSeat ? createPortal(
         <PageListButton list={list} controls={listId} name={commitShown !== null || isClean ? "commits" : "files"} count={commitShown !== null || isClean ? pastCount : (shown?.total ?? null)} />,
@@ -473,12 +487,26 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
         className={cn(
           "flex w-[calc(var(--git-edge)+var(--git-list-w))] shrink-0 flex-col pl-(--git-edge) @max-[1036px]/git:w-[calc(var(--git-edge)+var(--git-list-w-narrow))] @min-[1636px]/git:w-[calc(var(--git-edge)+var(--git-list-w-wide))]",
           "@max-fold/page:w-full",
-          list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-(--git-edge)" : "@max-fold/page:pl-0",
+          list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-(--git-edge)" : "@max-fold/page:px-0",
           (discards.isAsking || conflicts.isAsking) && STEPS_BACK,
         )}
       >
+        <div className={cn("flex h-(--page-toolbar-height) shrink-0 items-center justify-end pr-5 @max-fold/page:pr-0", !list.isShown && "@max-fold/page:px-(--git-edge)")}>
+          {shown && shown.head !== null ? (
+            <CommitSearch
+              search={search}
+              onSearch={onSearch}
+              onOpenFirst={onOpenFirst}
+              onEnterList={() => {
+                const first = past.shown?.commits[0];
+                if (first) commitListRef.current?.focus(first.hash);
+              }}
+              className={hasTabs ? "w-46 @max-[1036px]/git:w-40" : "w-full"}
+            />
+          ) : null}
+        </div>
         {operation !== null ? (
-          <div ref={placeRef} className={cn("shrink-0 pt-4 pr-7", PLACE_FOLDED, !list.isShown && "@max-fold/page:border-b @max-fold/page:border-[color:var(--color-divider)] @max-fold/page:px-(--git-edge) @max-fold/page:pb-3")}>
+          <div ref={placeRef} className={cn("shrink-0 pt-2 pr-5", PLACE_FOLDED, !list.isShown && "@max-fold/page:border-b @max-fold/page:border-[color:var(--color-divider)] @max-fold/page:px-(--git-edge) @max-fold/page:pb-3")}>
             {merge.place}
             {listedFiles.length > 0 || (stopped?.clean ?? 0) > 0 || atStop.own.length > 0 ? (
               <div className={cn("flex h-10 shrink-0 items-center border-b border-[color:var(--color-divider)]", away, isAbortAsked && STEPS_BACK)}>
@@ -489,7 +517,7 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
             ) : null}
           </div>
         ) : shown && !isClean ? (
-          <div ref={placeRef} className={cn("shrink-0 pt-4 pr-7", PLACE_FOLDED, !list.isShown && "@max-fold/page:pt-0")}>
+          <div ref={placeRef} className={cn("shrink-0 pt-2 pr-5", PLACE_FOLDED, !list.isShown && "@max-fold/page:pt-0")}>
             <CommitForm
               isOverLines={!list.isShown}
               next={next}
@@ -528,111 +556,114 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
             />
           </div>
         ) : isClean ? (
-          <div ref={placeRef} className={cn("shrink-0 pr-7", PLACE_FOLDED)}>
+          <div ref={placeRef} className={cn("shrink-0 pr-5", PLACE_FOLDED)}>
             {madeWords || (said && isRefusal(said)) ? (
-              <div role={madeWords ? "status" : "alert"} className={cn("pt-4", !list.isShown && "@max-fold/page:border-b @max-fold/page:border-[color:var(--color-divider)] @max-fold/page:px-(--git-edge) @max-fold/page:py-3")}>
+              <div role={madeWords ? "status" : "alert"} className={cn("pt-2", !list.isShown && "@max-fold/page:border-b @max-fold/page:border-[color:var(--color-divider)] @max-fold/page:px-(--git-edge) @max-fold/page:py-3")}>
                 {madeWords ?? (said ? <CommitRefused said={said} branch={shown?.branch ?? null} /> : null)}
               </div>
             ) : null}
-            <div className={cn("empty:hidden", away)}><HeldFiles {...discards.held} room={room} column={null} /></div>
-            <div className={cn("flex items-center gap-2 border-b border-[color:var(--color-divider)]", away, hasHeld ? "mt-5 h-11 border-t border-t-[color:var(--color-border-soft)]" : "mt-3 h-10 pb-1")}>{heading}</div>
+            <div className={cn("empty:hidden", hasHeld && "border-b border-[color:var(--color-border-soft)] pb-2", away)}><HeldFiles {...discards.held} room={room} column={null} /></div>
           </div>
         ) : null}
         <div
           ref={keptScroll}
           data-testid="git-column"
           onScroll={(event) => setCommitsUp(event.currentTarget.scrollTop >= commitsTop() - 1)}
-          className={cn("relative -ml-3 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-7 pl-3 [scrollbar-width:none] @fold/page:@max-[1036px]/git:pr-5 @max-fold/page:-mr-3 @max-fold/page:pr-3", away, isAbortAsked && STEPS_BACK)}
+          className={cn("relative -ml-3 min-h-0 flex-1 overflow-y-auto overscroll-contain pl-3 [scrollbar-width:none]", away, isAbortAsked && STEPS_BACK)}
         >
-          {isReading ? <ListNotice live>{t("loading")}</ListNotice> : null}
-          {notice?.kind === "readFailed" ? (
-            <ListNotice live onAgain={again}>
-              {shown ? t("files.readFailed", { time: time(read.shownAtMs) }) : t("loadError")}
-            </ListNotice>
-          ) : notice?.kind === "gitBusy" ? (
-            <ListNotice live>{t("files.gitBusy")}</ListNotice>
-          ) : notice?.kind === "lockLeft" ? (
-            <ListNotice live>{t("files.lockLeft", { time: time(notice.sinceMs), file: notice.file })}</ListNotice>
-          ) : read.isSlow ? (
-            <ListNotice onAgain={again}>{t("stale.at", { time: time(read.shownAtMs) })}</ListNotice>
-          ) : null}
-          {shown && shown.total > shown.rows.length ? (
-            <ListNotice>{t("files.tooMany", { total: shown.total, shown: shown.rows.length })}</ListNotice>
-          ) : null}
-          {unsettled.some(hasMarks) ? <ListNotice><MarkedWords says="files.conflictNoAct" /></ListNotice> : null}
-          {unsettled.some((row) => !hasMarks(row)) ? <ListNotice>{t("files.conflictNoActTerminal")}</ListNotice> : null}
-          {operation === null && rows.length > 0 && listed.length === 0 && isNarrowed(narrowing) ? (
-            <ListNotice live press={{ label: t("files.showAll"), run: () => onNarrow(NOT_NARROWED) }}>{t("files.noMatch")}</ListNotice>
-          ) : null}
-          {shown && !isClean ? (
-            <>
-              <div ref={listRef}>
-                {operation !== null ? (
-                  stopped ? (
-                    <StoppedFiles
-                      conflictsRef={filesRef}
-                      restRef={restRef}
-                      ownRef={ownRef}
-                      stopped={stopped}
+          <div className={cn("pr-5", PLACE_FOLDED)}>
+            {isReading ? <ListNotice live>{t("loading")}</ListNotice> : null}
+            {notice?.kind === "readFailed" ? (
+              <ListNotice live onAgain={again}>
+                {shown ? t("files.readFailed", { time: time(read.shownAtMs) }) : t("loadError")}
+              </ListNotice>
+            ) : notice?.kind === "gitBusy" ? (
+              <ListNotice live>{t("files.gitBusy")}</ListNotice>
+            ) : notice?.kind === "lockLeft" ? (
+              <ListNotice live>{t("files.lockLeft", { time: time(notice.sinceMs), file: notice.file })}</ListNotice>
+            ) : read.isSlow ? (
+              <ListNotice onAgain={again}>{t("stale.at", { time: time(read.shownAtMs) })}</ListNotice>
+            ) : null}
+            {shown && shown.total > shown.rows.length ? (
+              <ListNotice>{t("files.tooMany", { total: shown.total, shown: shown.rows.length })}</ListNotice>
+            ) : null}
+            {unsettled.some(hasMarks) ? <ListNotice><MarkedWords says="files.conflictNoAct" /></ListNotice> : null}
+            {unsettled.some((row) => !hasMarks(row)) ? <ListNotice>{t("files.conflictNoActTerminal")}</ListNotice> : null}
+            {operation === null && rows.length > 0 && listed.length === 0 && isNarrowed(narrowing) ? (
+              <ListNotice live press={{ label: t("files.showAll"), run: () => onNarrow(NOT_NARROWED) }}>{t("files.noMatch")}</ListNotice>
+            ) : null}
+            {shown && !isClean ? (
+              <>
+                <div ref={listRef}>
+                  {operation !== null ? (
+                    stopped ? (
+                      <StoppedFiles
+                        conflictsRef={filesRef}
+                        restRef={restRef}
+                        ownRef={ownRef}
+                        stopped={stopped}
+                        names={names}
+                        rest={atStop.rest}
+                        isRestOpen={atStop.isRestOpen}
+                        onRestOpen={atStop.setRestOpen}
+                        own={atStop.own}
+                        isOwnOpen={atStop.isOwnOpen}
+                        onOwnOpen={atStop.setOwnOpen}
+                        inView={commitShown === null ? inView : null}
+                        room={room}
+                        floor={hasHeld ? FLOOR + HELD_LINE : FLOOR}
+                        scrollRef={scrollRef}
+                        onOpen={openFile}
+                        onRead={readRow}
+                      />
+                    ) : null
+                  ) : (
+                    <FileList
+                      ref={filesRef}
+                      label={t("files.title")}
+                      rows={listed}
                       names={names}
-                      rest={atStop.rest}
-                      isRestOpen={atStop.isRestOpen}
-                      onRestOpen={atStop.setRestOpen}
-                      own={atStop.own}
-                      isOwnOpen={atStop.isOwnOpen}
-                      onOwnOpen={atStop.setOwnOpen}
+                      ticks={ticks}
+                      stalePaths={stalePaths}
                       inView={commitShown === null ? inView : null}
+                      isActing={run !== null || discards.isActing}
                       room={room}
                       floor={hasHeld ? FLOOR + HELD_LINE : FLOOR}
                       scrollRef={scrollRef}
+                      onTick={onTick}
                       onOpen={openFile}
                       onRead={readRow}
                     />
-                  ) : null
-                ) : (
-                  <FileList
-                    ref={filesRef}
-                    label={t("files.title")}
-                    rows={listed}
-                    names={names}
-                    ticks={ticks}
-                    stalePaths={stalePaths}
-                    inView={commitShown === null ? inView : null}
-                    isActing={run !== null || discards.isActing}
-                    room={room}
-                    floor={hasHeld ? FLOOR + HELD_LINE : FLOOR}
-                    scrollRef={scrollRef}
-                    onTick={onTick}
-                    onOpen={openFile}
-                    onRead={readRow}
-                  />
-                )}
-              </div>
-              <HeldFiles {...discards.held} room={room} column={{ ref: scrollRef, foot: FLOOR }} />
-              <div
-                data-closes-up=""
-                className={cn(
-                  "sticky bottom-0 z-1 flex h-11 items-center gap-2 bg-[color:var(--color-canvas)]",
-                  // One rule stands over both while the held files are one line on it.
-                  (!hasHeld || discards.held.isOpen) && "mt-5 border-t border-[color:var(--color-border-soft)]",
-                )}
-              >
-                {heading}
-              </div>
-            </>
-          ) : null}
-          {past.failed ? <ListNotice live onAgain={past.retry}>{t("stale.commits")}</ListNotice> : null}
-          {past.shown && past.shown.commits.length === 0 ? (
-            <p role="status" className="pt-5 pr-3 text-body text-[color:var(--color-text-secondary)]">
-              {past.shown.query === null
-                ? isClean ? t("history.nothingYet") : t("history.noCommits", { count: ticked })
-                : t("history.noMatch", { query: past.shown.query })}
-            </p>
-          ) : null}
+                  )}
+                </div>
+                <HeldFiles {...discards.held} room={room} column={{ ref: scrollRef, foot: FLOOR }} />
+                <div
+                  data-closes-up=""
+                  className={cn(
+                    "sticky bottom-0 z-1 flex h-11 items-center gap-2 bg-[color:var(--color-canvas)]",
+                    // One rule stands over both while the held files are one line on it.
+                    (!hasHeld || discards.held.isOpen) && "mt-5 border-t border-[color:var(--color-border-soft)]",
+                  )}
+                >
+                  <PastCommitsHeading isUp={areCommitsUp} onPress={() => (areCommitsUp ? scrollRef.current?.scrollTo({ top: 0 }) : bringCommitsUp())} />
+                </div>
+              </>
+            ) : null}
+            {past.failed ? <ListNotice live onAgain={past.retry}>{t("stale.commits")}</ListNotice> : null}
+            {past.shown && past.shown.commits.length === 0 ? (
+              <p role="status" className="pt-5 pr-3 text-body text-[color:var(--color-text-secondary)]">
+                {past.shown.query === null
+                  ? isClean ? t("history.nothingYet") : t("history.noCommits", { count: ticked })
+                  : t("history.noMatch", { query: past.shown.query })}
+              </p>
+            ) : null}
+          </div>
           <div ref={commitsRef} data-closes-up="" className="pb-4">
             {past.shown && past.shown.commits.length > 0 ? (
               <CommitList
                 ref={commitListRef}
+                vaultPath={vaultPath}
+                upstream={status.upstream !== null && status.upstreamHash ? { name: status.upstream, hash: status.upstreamHash } : null}
                 past={past.shown}
                 ownName={name.identity?.name ?? null}
                 opened={commitShown}
@@ -640,6 +671,8 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
                 onMadeShown={forgetMade}
                 room={room}
                 scrollRef={scrollRef}
+                returnTo={returnTo}
+                onReturned={() => setReturnTo(null)}
                 onOpen={openCommit}
                 onNearEnd={past.readMore}
                 onEscape={() => {
@@ -657,6 +690,7 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
             hash={commitShown}
             changedMeanwhile={opened?.changedMeanwhile ?? NONE_MEANWHILE}
             takesBack={canTakeBack(opened?.hash ?? null, status, past.plain)}
+            onOpen={openCommit}
             onEscape={() => {
               showList();
               commitListRef.current?.focus(commitShown);
@@ -684,7 +718,7 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
             }}
           />
         ) : (
-          <div className="min-w-0 flex-1 border-l border-[color:var(--color-border-soft)] @max-fold/page:border-l-0 bg-[color:var(--color-panel)]" />
+          <div className="min-w-0 flex-1 rounded-tl-card bg-[color:var(--color-elevated)] @max-fold/page:rounded-none" />
         )}
       </div>
     </section>

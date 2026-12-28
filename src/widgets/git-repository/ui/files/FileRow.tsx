@@ -6,6 +6,7 @@ import { cn } from "@/shared/lib/cn";
 import type { GitChangedRow } from "@/shared/lib/git/repository/changes";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { Checkbox, RowButton } from "@/shared/ui";
+import { PAGE_GROUND } from "@/shared/ui/page-ground";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import { hasLinesToChoose } from "../../model/pane-file";
@@ -65,9 +66,9 @@ export const FileRow = memo(function FileRow({
       aria-hidden={isLeaving || undefined}
       data-ticked={ticked || undefined}
       className={cn(
-        "-inset-x-3 items-center rounded-chip hover:bg-[color:var(--color-overlay-1)]",
+        "items-center",
+        isInView ? cn(PAGE_GROUND, "-right-5 -left-3 rounded-l-chip") : "-inset-x-3 rounded-chip hover:bg-[color:var(--color-overlay-1)]",
         isLeaving && "pointer-events-none motion-safe:animate-[overlayFadeOut_var(--motion-fast)_var(--motion-ease)_both]",
-        isInView && "bg-[color:var(--color-elevated)] hover:bg-[color:var(--color-elevated)]",
       )}
     >
       {!canTick ? (
@@ -104,7 +105,7 @@ export const FileRow = memo(function FileRow({
           else if (event.key !== " ") return;
           event.preventDefault();
         }}
-        className="h-7 min-w-0 flex-1 gap-4 py-0 pr-3 pl-0"
+        className={cn("h-7 min-w-0 flex-1 gap-4 py-0 pl-0", isInView ? "pr-5" : "pr-3")}
       >
         <FileName path={row.path} folder={folder} documentName={documentName} isNameUnique={isNameUnique} isStrong={ticked || row.change === "conflict"} room={room} reason={words.reason} shortReason={words.shortReason} warns={stale} />
         <span className={cn("flex shrink-0 items-baseline gap-4", words.instead?.whole && "max-w-1/2")}>

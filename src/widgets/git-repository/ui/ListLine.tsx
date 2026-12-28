@@ -37,3 +37,33 @@ export function ListHeading({ top, height, text, live = false, className, ...res
     </ListLine>
   );
 }
+
+/** The words of a day of the history: 20 high, 6 over its first row. */
+const DAY = "items-end gap-2 pb-1.5 text-body";
+
+function DayWords({ text, beside }: { text: string; beside: string | null }) {
+  return (
+    <>
+      <span className="shrink-0 font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{text}</span>
+      {beside === null ? null : <span className="min-w-0 truncate text-[color:var(--color-text-tertiary)]">{beside}</span>}
+    </>
+  );
+}
+
+/** One day of the history. */
+export function DayHeading({ top, height, text, beside }: { top: number; height: number; text: string; beside: string | null }) {
+  return (
+    <ListLine top={top} height={height} className={DAY}>
+      <DayWords text={text} beside={beside} />
+    </ListLine>
+  );
+}
+
+/** Stays over the history while it is scrolled: which day the first line in view is of, or which merge brought it. */
+export function StayingHeading({ height, text, beside, live }: { height: number; text: string; beside: string | null; live: boolean }) {
+  return (
+    <li role={live ? "status" : undefined} data-testid="git-history-place" style={{ height }} className={cn("sticky top-0 z-1 -ml-3 flex bg-[color:var(--color-canvas)] pr-5 pl-3", DAY)}>
+      <DayWords text={text} beside={beside} />
+    </li>
+  );
+}

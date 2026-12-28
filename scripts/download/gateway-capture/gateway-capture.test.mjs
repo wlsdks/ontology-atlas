@@ -203,6 +203,7 @@ describe('the Git picture', () => {
         const opened = await ask('git_repository_commit', { commit: history.commits[0].hash });
         const openedSample = recorded('git_repository_commit', ({ paths }) => paths.length > 0);
         assert.deepEqual([keys(opened), keys(opened.paths[0])], [keys(openedSample), keys(openedSample.paths[0])]);
+        assert.deepEqual(await ask('changed_file_counts', { commits: [opened.hash] }), { kind: 'read', files: { [opened.hash]: opened.paths.length } });
         assert.deepEqual(keys(await ask('git_identity')), keys(recorded('git_identity')));
         assert.deepEqual(keys(await ask('git_incoming')), keys(recorded('git_incoming')));
         for (const key of keys(recorded('git_status'))) assert.ok(key in (await ask('git_status')), key);

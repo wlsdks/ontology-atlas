@@ -58,6 +58,11 @@ export function usePastCommits(vaultPath: string, head: string | null | undefine
   const query = settled === "" ? null : settled;
   const asked = useRef(0);
   const latest = useLatestRef({ plain, onRead });
+  /** Waits for the answer of a search, unless the person types on. */
+  const waiting = useRef<{ query: string; tell: (found: PastCommits) => void } | null>(null);
+  useEffect(() => {
+    waiting.current = null;
+  }, [typed]);
 
   const readDownTo = useCallback(
     (wanted: number, forQuery: string | null, before: PastCommits | null) => {
@@ -72,6 +77,10 @@ export function usePastCommits(vaultPath: string, head: string | null | undefine
             const { plain: known, onRead: tell } = latest.current;
             if (known) tell(known, next);
             setPlain(next);
+          } else if (waiting.current?.query === forQuery) {
+            const { tell } = waiting.current;
+            waiting.current = null;
+            tell(next);
           }
           setFound(forQuery === null ? null : next);
         },
@@ -102,5 +111,13 @@ export function usePastCommits(vaultPath: string, head: string | null | undefine
     if (shown?.more && isCurrent) readDownTo(shown.commits.length + 1, shown.query, shown);
   }, [shown, isCurrent, readDownTo]);
 
-  return { shown, plain, newest: plain?.commits[0]?.hash ?? null, failed, readMore, retry };
+  /** Tells what the search in the field finds, now or once it is answered. */
+  const whenFound = (tell: (found: PastCommits) => void) => {
+    const wanted = typed.trim();
+    if (wanted === "") return;
+    if (shown?.query === wanted) tell(shown);
+    else waiting.current = { query: wanted, tell };
+  };
+
+  return { shown, plain, whenFound, newest: plain?.commits[0]?.hash ?? null, failed, readMore, retry };
 }

@@ -21,7 +21,8 @@
       "repoRoot": "/planted",
       "stagedOutsideVault": [],
       "uncompared": [],
-      "upstream": "origin/main"
+      "upstream": "origin/main",
+      "upstreamHash": "84ecb42d3f5e8654467cd986cca1b5fc8676584b"
     },
     "args": {}
   }

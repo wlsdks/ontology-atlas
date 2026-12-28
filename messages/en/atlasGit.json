@@ -361,7 +361,10 @@
     "documentsOnly": "Documents only",
     "tickOnly": "Select only {count, plural, one {this #} other {these #}}",
     "noMatch": "No file matches",
-    "noLines": "No lines to show for this file"
+    "noLines": "No lines to show for this file",
+    "find": "Find by file name",
+    "previous": "Previous file",
+    "next": "Next file"
   },
   "history": {
     "title": "Commit history",
@@ -373,7 +376,14 @@
     "nothingYet": "No commits in this repository yet. Changed files will appear here.",
     "backToFiles": "Back to uncommitted changes",
     "parentNotFetched": "This copy of the repository does not have what came before this commit, so its changes cannot be shown.",
-    "takeBack": "To take this commit back and keep its changes, ask your agent or run {command} in a terminal. Only before it is pushed."
+    "takeBack": "To take this commit back and keep its changes, ask your agent or run {command} in a terminal. Only before it is pushed.",
+    "find": "Find commits",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "upstreamHere": "{upstream} stands here",
+    "brought": "{count, plural, one {# commit} other {# commits}}",
+    "fileCount": "{count, plural, one {# file} other {# files}}",
+    "broughtFailed": "Could not read them. Press to try again."
   },
   "stale": {
     "commits": "Could not read the commits again",
@@ -405,7 +415,8 @@
     "waiting": "Waiting to commit · {time}",
     "notAllowed": "Not committed. These cannot be committed from here: {name}{more, plural, =0 {} other { and # more}}",
     "changedMeanwhile": "{count, plural, one {# file} other {# files}} changed while committing",
-    "chosenFiles": "{count, plural, one {# file} other {# files}} you chose"
+    "chosenFiles": "{count, plural, one {# file} other {# files}} you chose",
+    "copyHash": "Copy the full hash"
   },
   "messageLabel": "Commit subject",
   "confirmButton": "Commit",

@@ -9,7 +9,7 @@ import { answerProjectSource } from "../../design/look/project-source-program.mj
 import { ANALYSES, analysesAnswer, askServeProgram, isRecordFetch, RECORD_FILES, recordAnswer, TEXT_COMMANDS } from "../../design/look/source-text-program.mjs";
 import { ATLAS_REPOSITORY, MTIME, sha256 } from "./capture-context.mjs";
 import * as files from "./fake-filesystem.mjs";
-import { branchFacts, changedFileCount, fileLines, repositoryChanges, repositoryCommit, repositoryHistory } from "./git-screen-answers.mjs";
+import { branchFacts, changedFileCount, changedFileCounts, fileLines, mergedCommits, repositoryChanges, repositoryCommit, repositoryHistory } from "./git-screen-answers.mjs";
 import {
   commitDiff,
   evidenceTextPairs,
@@ -172,6 +172,10 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         return fileLines(repository, input);
       case "git_repository_history":
         return repositoryHistory(repository, input);
+      case "merged_commits":
+        return { kind: "read", ...mergedCommits(repository, input) };
+      case "changed_file_counts":
+        return { kind: "read", files: changedFileCounts(repository, input.commits) };
       case "git_repository_commit":
         return repositoryCommit(repository, input.commit);
       case "git_incoming":

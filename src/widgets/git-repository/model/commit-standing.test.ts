@@ -5,7 +5,7 @@ import type { PastCommits } from "./use-past-commits";
 
 const made = { hash: "abc", branch: "main" };
 const past = (from: string, ...hashes: string[]): PastCommits => ({
-  commits: hashes.map((hash) => ({ hash, shortHash: hash, subject: "", author: "", isoTime: "", merge: false })), from, more: false, query: null, head: from,
+  commits: hashes.map((hash) => ({ hash, shortHash: hash, subject: "", author: "", isoTime: "", merge: false, brought: null, broughtBy: null, pullRequestTitle: null, tags: [] })), from, more: false, query: null, head: from,
 });
 
 it("stands on its branch as the last commit, as one not pushed yet, and as a past one", () => {
