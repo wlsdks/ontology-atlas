@@ -82,7 +82,7 @@ export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = 
       <div className={cn('mb-4.5 flex h-8 items-center justify-between gap-4', isMaking && '[&>h2]:opacity-55')}>
         <h2 id={titleId} className="flex-none text-display leading-display font-[var(--font-weight-strong)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]">{t('new')}</h2>
         <span className="flex min-w-0 items-center gap-1">
-          {projects && place === null ? null : <ProjectInHead place={place} projects={projects} isLocked={isMaking} onChoose={form.chooseProject} onChooseFolder={onChooseFolder} className={onClose ? undefined : '-mr-3'} />}
+          {projects && place === null ? null : <ProjectInHead place={place} name={form.name} projects={projects} isLocked={isMaking} onChoose={form.chooseProject} onChooseFolder={onChooseFolder} className={onClose ? undefined : '-mr-3'} />}
           {onClose ? <CloseButton label={t('closeWindow')} data-testid="new-worktree-close" className="-mr-2 flex-none" onClick={onClose} /> : null}
         </span>
       </div>

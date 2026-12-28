@@ -17,6 +17,8 @@ interface Read {
 export interface BranchesThere {
   /** `null` until they were read. */
   choices: readonly BranchChoice[] | null;
+  /** What the repository's folder is called: the map may lie in a folder of it, such as `atlas`. */
+  repositoryName: string | null;
   /** The remote a fetch asks, where the repository has it. */
   remote: 'origin' | null;
   readAgain: () => Promise<void>;
@@ -46,6 +48,7 @@ export function useBranchChoices(folder: string | null, tasks: readonly StartedT
   const choices = useMemo(() => (now === null ? null : now.refs === null ? [] : branchChoicesOf(now.refs, { tasks, waiting, worktrees: now.worktrees })), [now, tasks, waiting]);
   return {
     choices,
+    repositoryName: now?.refs?.worktrees.find(({ isThis }) => isThis)?.folderName ?? null,
     remote: now?.refs?.remotes.some(({ name }) => name === 'origin') ? 'origin' : null,
     readAgain,
     async fetch() {

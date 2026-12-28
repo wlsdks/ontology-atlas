@@ -310,6 +310,12 @@ it('keeps the chosen branch where the branches could not be read', async () => {
   expect(workDesk.read().boxes[NEW_TASK]!.goesOnWith).toBe('refs/heads/feat/list');
 });
 
+it('calls the project by its repository where the map lies in a folder of it', async () => {
+  git.refs = { ...git.refs!, worktrees: [{ id: null, path: '/code/shop', folderName: 'shop', branch: 'main', hash: at(1), isThis: true, isMissing: false }] };
+  await draw({ repository: '/code/shop/atlas', onChooseFolder: vi.fn() });
+  expect(screen.getByTestId('work-status-choose')).toHaveTextContent('shop');
+});
+
 it('asks for the tasks as it opens, so a worktree taken since is not offered as free', async () => {
   link.tasks = [startedTask];
   await draw();

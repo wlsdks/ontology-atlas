@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { SquareTerminal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { asksSinceDone, type RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
@@ -103,7 +105,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
         <span className={cn('col-start-2 -col-end-1 min-w-0', offersGoOn && 'pr-14')}>
           {isAskedInFull && waits ? <Asked session={session!} /> : (
             <span className="flex items-center gap-1.5">
-              <AgentMark tool={session?.agent.tool ?? 'claudeCode'} />
+              {task?.isWithoutAgent && !runsElsewhere(task, session) ? <SquareTerminal size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" /> : <AgentMark tool={session?.agent.tool ?? 'claudeCode'} />}
               <span className="min-w-0 flex-1">{cameWords !== null ? <CameState says={cameWords} isRed={came?.says?.is === 'failed' || came?.says?.is === 'failed-at'} isStrong={chosen || isUnread} /> : <TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} />}</span>
               {(glyph === 'done' || glyph === 'idle') && changes?.kind === 'read' && !(isUnread && cameWords !== null) ? <Lines sum={changes.total} /> : null}
             </span>

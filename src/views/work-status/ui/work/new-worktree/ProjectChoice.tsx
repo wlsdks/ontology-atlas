@@ -4,7 +4,6 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { homeShort } from '@/shared/lib/work-status/home-short';
-import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { Select } from '@/shared/ui/fields/select';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -41,13 +40,13 @@ export function PickProject({ projects: { open }, onChoose }: { projects: TaskPr
 }
 
 /** Beside the title: where the worktree is made, and the way to another project or folder. */
-export function ProjectInHead({ place, projects, isLocked, onChoose, onChooseFolder, className }: { place: string | null; projects: TaskProjects | null; isLocked: boolean; onChoose: (path: string) => void; onChooseFolder?: () => void; className?: string }) {
+export function ProjectInHead({ place, name, projects, isLocked, onChoose, onChooseFolder, className }: { place: string | null; name: string; projects: TaskProjects | null; isLocked: boolean; onChoose: (path: string) => void; onChooseFolder?: () => void; className?: string }) {
   const t = useTranslations('workStatus.startWork');
   const ofFolder = useTranslations('codeFolder');
   if (projects ? place === null : place === null && !onChooseFolder) return null;
   const options = projects
     ? projects.open.map(({ path, name }) => ({ value: path, label: name }))
-    : [...(place === null ? [] : [{ value: place, label: folderName(place) }]), ...(onChooseFolder ? [{ value: OTHER, label: ofFolder(place === null ? 'pickerTitle' : 'chooseOther') }] : [])];
+    : [...(place === null ? [] : [{ value: place, label: name }]), ...(onChooseFolder ? [{ value: OTHER, label: ofFolder(place === null ? 'pickerTitle' : 'chooseOther') }] : [])];
   return (
     <Select
       quiet

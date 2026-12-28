@@ -47,6 +47,8 @@ export interface WorktreeForm {
   isWordless: boolean;
   /** Where the worktree is made; `null` until a project is chosen. */
   place: string | null;
+  /** What the project is called. */
+  name: string;
   project: TaskProject | null;
   projects: TaskProjects | null;
   branches: BranchesThere;
@@ -75,17 +77,18 @@ export function useWorktreeForm({ boxKey, task, repository, projects, unusable, 
   const project = projects?.open.find(({ path }) => path === wanted) ?? null;
   const place = projects ? (project?.path ?? null) : repository;
   const cannot = projects ? undefined : unusable;
-  const name = project?.name ?? (place === null ? '' : folderName(place));
 
   const { handle } = useLocalVaultState('handle');
   const openFolder = (handle && getTauriVaultRootPath(handle)) ?? null;
-  // Settings begins with the project a person was starting a task in.
-  useEffect(() => {
-    if (place !== null && cannot === undefined) tellProjectOnWork({ path: place, name, openFolder });
-  }, [place, name, openFolder, cannot]);
-
   const readable = cannot === undefined ? place : null;
   const branches = useBranchChoices(readable, state.tasks ?? NO_TASKS, waiting);
+  const isRead = readable === null || branches.choices !== null;
+  // Empty until it is known, so that no other name stands there first.
+  const name = project?.name ?? branches.repositoryName ?? (isRead && place !== null ? folderName(place) : '');
+  // Settings begins with the project a person was starting a task in.
+  useEffect(() => {
+    if (place !== null && cannot === undefined && name !== '') tellProjectOnWork({ path: place, name, openFolder });
+  }, [place, name, openFolder, cannot]);
   const { goesOnWith, opensTerminalOnly, text, branch, startsFrom } = box;
   // The tile keeps the branch chosen last while a new one is made.
   const [lastChosen, setLastChosen] = useState(goesOnWith);
@@ -128,6 +131,7 @@ export function useWorktreeForm({ boxKey, task, repository, projects, unusable, 
     isEmpty: text.trim() === '',
     isWordless: text.trim() === '' && !opensTerminalOnly,
     place,
+    name,
     project,
     projects,
     branches,
