@@ -6,7 +6,7 @@ import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { spelledOutInProse } from '@/shared/lib/agent-chat/spelled-out';
 import { ChangedThisConversation } from '@/features/agent-undo';
 import { undoneFiles } from '@/shared/lib/agent-undo';
-import { AnswererChoice, failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, pickAhead, readsOnly, isPlainStartFailure, readTalkTrouble, runningAnswerOf, runningResponder, slashQuery, talkProgramOf, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor } from '@/features/agent-talk';
+import { AnswererChoice, NO_MODEL_NAMED, failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, pickAhead, readsOnly, isPlainStartFailure, readTalkTrouble, runningAnswerOf, runningResponder, slashQuery, talkProgramOf, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor } from '@/features/agent-talk';
 import { MacHandOff, MacHandRecord, MacHandSteps, MacHandStrip, usePublishHandTalk } from '@/features/mac-hand';
 import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
@@ -82,12 +82,12 @@ import { TalkTerminal } from './chat-panel/talk/TalkTerminal';
 import { useShownTerminal } from './chat-panel/talk/use-shown-terminal';
 import { useTalkUnderWay } from './chat-panel/talk/use-talk-under-way';
 import { TRANSCRIPT_STOP_CLASS } from './transcript/notice-class';
+import { PastTalks } from './chat-panel/folder-talk/PastTalks';
 import { StartFailedLine } from './chat-panel/folder-talk/StartFailedLine';
 import { useKeptTalk } from './chat-panel/folder-talk/use-kept-talk';
 import { useSeenStarting } from './chat-panel/folder-talk/use-seen-starting';
 import { cn } from '@/shared/lib/cn';
 import { TalkSentence } from '@/shared/ui/agent-dock/talk-head';
-import { Select } from '@/shared/ui/fields/select';
 import { FirstWords } from '@/shared/ui/agent-dock/first-words';
 import { usePresentation } from './chat-panel/use-presentation';
 import { useRelationPreview } from './chat-panel/permission/use-relation-preview';
@@ -592,6 +592,12 @@ export function AgentTalkPanelBody({
   }, [connecting, draft, goingRequest, holdRequest, doReturnedWordsWait, mustWait, pending, queues, seatedRequest, selectedConcept, sendRequest, sessionId, status, setBox, setDraft, t, talk]);
 
   const busy = status === 'thinking';
+  const lacksModel = trouble?.kind === 'model';
+  const { readModels } = talk;
+  useEffect(() => {
+    if (lacksModel) readModels();
+  }, [lacksModel, readModels]);
+  const otherModels = lacksModel ? choices.models.filter(({ id }) => id !== NO_MODEL_NAMED && id !== choices.currentModelId) : [];
   const writesUnseen = talk.program === 'codex' && busy && pending === null && talk.terminal !== null && shownTerminal === null;
   useTellsOfSignIn({ runtimeId, isRefused: trouble?.kind === 'auth', busy, isAnswered: error === null && events.at(-1)?.kind === 'agent' });
   const isUnderHead = headSlot !== undefined;
@@ -745,7 +751,7 @@ export function AgentTalkPanelBody({
   });
   // One run reads as one conversation: its finished requests stand above the one on screen, and History groups them.
   const mappingSessions = useMappingSessions();
-  const requestOpenings = useRequestOpenings(historyOpen);
+  const requestOpenings = useRequestOpenings(historyOpen || events.length === 0);
   const historyRows = useMemo(
     () => groupRunConversations(sessions, mappingSessions.map((entry) => entry.sessionIds), (title) => isRunRequestText(title, requestOpenings)),
     [mappingSessions, requestOpenings, sessions],
@@ -1021,13 +1027,14 @@ export function AgentTalkPanelBody({
           <>
             <FirstWords
               words={folderTalk.words}
+              past={historyRows.length > 0 ? <PastTalks t={t} rows={historyRows} onPick={openPastChat} onPickRun={listRunRequests} /> : null}
               onAsk={(question) => {
                 seat(question);
                 requestComposerFocus();
                 folderTalk.enter();
               }}
             />
-            {mappingOnStage && mappingRow ? <div data-testid="talk-stage-next-step" className="mt-auto pt-2">{mappingRow}</div> : null}
+            {mappingOnStage && mappingRow ? <div data-testid="talk-stage-next-step">{mappingRow}</div> : null}
           </>
         ) : emptyStage ? (
           <EmptyState
@@ -1141,6 +1148,8 @@ export function AgentTalkPanelBody({
           onNewChat={newChat}
           onHereToo={talk.goOnHereToo}
           onOpenTerminal={talk.terminal === null ? null : showTerminal}
+          models={otherModels}
+          onChooseModel={(id) => void chooseModel(id).then(tryAgain)}
           retryDisabled={displayStatus === 'starting'}
           onRetry={() => {
             tryAgain();
@@ -1232,6 +1241,7 @@ export function AgentTalkPanelBody({
             if (isFocused) folderTalk?.enter();
           }}
           composerSubject={composerSubject}
+          queues={busy && queues}
           canType={canType}
           submit={submit}
           strayKey={strayKey}

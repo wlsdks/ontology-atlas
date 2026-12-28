@@ -188,7 +188,7 @@ function panelElement(overrides: Partial<PanelProps> = {}) {
         }}
         onFocusNode={vi.fn()}
         draftStore={draftStore}
-        folderTalk={{ words: { title: '이 폴더를 읽고 답하거나 고쳐요', more: null, questions: [] }, enter: vi.fn(), hasEntered: true, isLooking: false }}
+        folderTalk={{ words: { title: '이 폴더를 읽고 답하거나 고쳐요', more: null, asks: 'Worth asking now', questions: [] }, enter: vi.fn(), hasEntered: true, isLooking: false }}
         {...overrides}
       />
     </IntlProvider>
@@ -239,7 +239,7 @@ describe('VaultAgentPanel', () => {
 
   it('says the first words while nobody answers, and shows who could once the person goes in', () => {
     const enter = vi.fn();
-    const words = { title: '모루가 이 폴더를 읽고 답하거나 고쳐요', more: null, questions: ['이 폴더에 무엇이 들어 있는지 알려 줘'] };
+    const words = { title: '모루가 이 폴더를 읽고 답하거나 고쳐요', more: null, asks: 'Worth asking now', questions: ['이 폴더에 무엇이 들어 있는지 알려 줘'] };
     const panel = (hasEntered: boolean) => panelElement({ provider: null, takesFocusOnOpen: false, folderTalk: { words, enter, hasEntered, isLooking: false } });
     const { rerender } = render(panel(false));
     expect(screen.queryByTestId('agent-choose-connection')).not.toBeInTheDocument();

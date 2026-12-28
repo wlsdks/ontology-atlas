@@ -14,6 +14,8 @@ interface ComposerInputProps {
   composerFocused: boolean;
   setComposerFocused: (focused: boolean) => void;
   composerSubject: string | null;
+  /** What is sent now goes out after the turn that runs. */
+  queues: boolean;
   canType: boolean;
   submit: () => void;
   /** Knows an Enter or Escape that was meant for the card that stood before. */
@@ -29,6 +31,7 @@ export function ComposerInput({
   composerFocused,
   setComposerFocused,
   composerSubject,
+  queues,
   canType,
   submit,
   strayKey,
@@ -46,7 +49,7 @@ export function ComposerInput({
       mirrorRef={mirrorRef}
       mirrorTestId="talk-composer-mirror"
       label={t('composerLabel')}
-      placeholder={composerSubject ? t('composerPlaceholderSubject', { subject: composerSubject }) : t('composerPlaceholder')}
+      placeholder={queues ? t('composerPlaceholderQueues') : composerSubject ? t('composerPlaceholderSubject', { subject: composerSubject }) : t('composerPlaceholder')}
       text={draft}
       onWrite={setDraft}
       isDisabled={!canType}

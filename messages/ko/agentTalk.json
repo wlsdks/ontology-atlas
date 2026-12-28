@@ -22,7 +22,8 @@
     "failed": {
       "start": "{agent}를 시작하지 못했어요",
       "again": "다시 시도"
-    }
+    },
+    "asks": "지금 해 볼 만한 요청"
   },
   "codeCopy": "복사",
   "codeCopied": "복사했어요",
@@ -221,6 +222,7 @@
   },
   "close": "대화 닫기",
   "composerPlaceholder": "물어보거나 일을 시켜요",
+  "composerPlaceholderQueues": "지금 써 두면 답이 끝난 뒤에 보내요",
   "composerPlaceholderSubject": "{subject}에 대해 물어보거나 시켜요",
   "startingSuggestions": "처음 해 볼 만한 요청",
   "composerHint": "Enter로 보내고 ⇧Enter로 줄바꿈",
@@ -399,7 +401,8 @@
     },
     "model": {
       "title": "이 계정에 없는 모델이에요",
-      "hint": "에이전트 이름을 눌러 다른 모델을 고른 뒤 「다시 시도」를 누르세요. 쓸 수 있는 모델은 요금제에 따라 달라요."
+      "hint": "보내기 옆에서 다른 모델을 고른 뒤 「다시 시도」를 누르세요. 쓸 수 있는 모델은 요금제에 따라 달라요.",
+      "pick": "이 계정에 있는 모델을 고르고 다시 보내 주세요. 설정 파일은 바뀌지 않아요."
     },
     "unknown": {
       "title": "문제가 생겼어요",
@@ -509,7 +512,7 @@
     }
   },
   "modeName": {
-    "the-persons": "내 설정대로",
+    "the-persons": "내 권한 설정",
     "default": "물어보고 진행",
     "plan": "계획만 세우기",
     "auto": "자동",

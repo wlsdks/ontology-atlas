@@ -22,7 +22,8 @@
     "failed": {
       "start": "{agent} did not start",
       "again": "Try again"
-    }
+    },
+    "asks": "Worth asking now"
   },
   "codeCopy": "Copy",
   "codeCopied": "Copied",
@@ -221,6 +222,7 @@
   },
   "close": "Close conversation",
   "composerPlaceholder": "Ask, or give it a task",
+  "composerPlaceholderQueues": "Write now and it is sent after this answer",
   "composerPlaceholderSubject": "Ask about {subject}, or give it a task",
   "startingSuggestions": "Good first requests",
   "composerHint": "Enter to send · ⇧Enter for a new line",
@@ -399,7 +401,8 @@
     },
     "model": {
       "title": "This account does not have this model",
-      "hint": "Choose another model beside the agent's name, then press \"Try again\". What an account has depends on its plan."
+      "hint": "Choose another model beside Send, then press \"Try again\". What an account has depends on its plan.",
+      "pick": "Pick a model this account has, then send again. Your settings file stays as it is."
     },
     "unknown": {
       "title": "Something went wrong",
@@ -509,7 +512,7 @@
     }
   },
   "modeName": {
-    "the-persons": "Your settings",
+    "the-persons": "Your permissions",
     "default": "Ask first",
     "plan": "Plan only",
     "auto": "Auto",

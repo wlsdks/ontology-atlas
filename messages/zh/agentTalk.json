@@ -22,7 +22,8 @@
     "failed": {
       "start": "{agent} 未能启动",
       "again": "重试"
-    }
+    },
+    "asks": "现在可以提的请求"
   },
   "codeCopy": "复制",
   "codeCopied": "已复制",
@@ -221,6 +222,7 @@
   },
   "close": "关闭对话",
   "composerPlaceholder": "提问，或交给它一项任务",
+  "composerPlaceholderQueues": "现在写好，回答结束后会发送",
   "composerPlaceholderSubject": "询问 {subject}，或交给它一项任务",
   "startingSuggestions": "不错的首批请求",
   "composerHint": "Enter 发送 · ⇧Enter 换行",
@@ -399,7 +401,8 @@
     },
     "model": {
       "title": "这个账号没有该模型",
-      "hint": "请点击智能体名称选择其他模型，然后点击“再试一次”。可用的模型取决于套餐。"
+      "hint": "请在发送按钮旁选择其他模型，然后点击“再试一次”。可用的模型取决于套餐。",
+      "pick": "请选择此账号拥有的模型，然后重新发送。设置文件不会改变。"
     },
     "unknown": {
       "title": "出了点问题",
@@ -509,7 +512,7 @@
     }
   },
   "modeName": {
-    "the-persons": "按我的设置",
+    "the-persons": "我的权限设置",
     "default": "先询问",
     "plan": "仅规划",
     "auto": "自动",

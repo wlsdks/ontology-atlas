@@ -22,7 +22,8 @@
     "failed": {
       "start": "{agent}を起動できませんでした",
       "again": "もう一度"
-    }
+    },
+    "asks": "今頼めること"
   },
   "codeCopy": "コピー",
   "codeCopied": "コピーしました",
@@ -221,6 +222,7 @@
   },
   "close": "会話を閉じる",
   "composerPlaceholder": "質問するか、タスクを依頼",
+  "composerPlaceholderQueues": "今書いておくと、回答が終わってから送ります",
   "composerPlaceholderSubject": "{subject}について質問するか、タスクを依頼します",
   "startingSuggestions": "最初のおすすめ依頼",
   "composerHint": "Enterで送信 · ⇧Enterで改行",
@@ -399,7 +401,8 @@
     },
     "model": {
       "title": "このアカウントにないモデルです",
-      "hint": "エージェント名を押して別のモデルを選び、「もう一度試す」を押してください。使えるモデルは料金プランによって異なります。"
+      "hint": "送信ボタンの横で別のモデルを選び、「もう一度試す」を押してください。使えるモデルは料金プランによって異なります。",
+      "pick": "このアカウントにあるモデルを選び、もう一度送ってください。設定ファイルは変わりません。"
     },
     "unknown": {
       "title": "問題が発生しました",
@@ -509,7 +512,7 @@
     }
   },
   "modeName": {
-    "the-persons": "自分の設定どおり",
+    "the-persons": "自分の権限設定",
     "default": "先に確認",
     "plan": "計画のみ",
     "auto": "自動",
