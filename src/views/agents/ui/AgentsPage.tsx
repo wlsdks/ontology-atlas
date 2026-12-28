@@ -8,13 +8,12 @@ import { useVaultConnectors } from '@/features/mcp-connectors';
 import { AGENT_CLIENTS } from '@/entities/vault-session';
 import { announceAgentRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { Button, PageHeaderBar, TabBar } from '@/shared/ui';
-import { TextPress } from '@/shared/ui/controls/text-press';
 import { Input } from '@/shared/ui/fields/input';
 import { Link } from '@/shared/ui/routing/link';
 import { withoutRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { useTabKeptOnMenuPress } from '@/shared/ui/routing/use-tab-kept-on-menu-press';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
-import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
+import { queueAgentChatIntent, requestAgentChat } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { controlClass } from '@/shared/ui/control-class';
 import { cn } from '@/shared/lib/cn';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -46,8 +45,10 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
   const t = useTranslations('agents');
   const tBriefing = useTranslations('gitBriefing');
   const navigate = useNavigate({ from: '/$locale' });
-  const openChatOnMap = useCallback(
+  const openChat = useCallback(
     (runtimeId: string) => {
+      // Beside this page where its panel can stand; else on the map.
+      if (requestAgentChat(runtimeId)) return;
       queueAgentChatIntent(runtimeId);
       void navigate(DESTINATION_ADDRESS.map);
     },
@@ -89,7 +90,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
   /* The chat tab is as tall as the window, so its list scrolls in its own column. */
   const fillsWindow = tab === 'agents';
   const strip = (
-    <nav data-testid="agents-tabs" className="flex self-stretch">
+    <nav data-testid="agents-tabs" className="flex min-w-0 self-stretch">
       <TabBar
         placement="toolbar"
         idPrefix="agents"
@@ -100,9 +101,9 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
       />
     </nav>
   );
-  const findAgain =
-    tab === 'agents' ? (
-      <div className="flex items-center gap-5">
+  const actions = tab === 'models' ? null : (
+    <div className="flex items-center gap-5 @max-[40rem]/page:gap-2">
+      {tab === 'agents' ? (
         <Input
           aria-label={t('board.shelf.search')}
           size="md"
@@ -113,26 +114,27 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
           placeholder={t('board.shelf.search')}
           data-testid="agents-shelf-search"
           onChange={(event) => setQuery(event.target.value)}
-          className="w-60 @max-[40rem]/page:w-36"
+          // Holds "GitHub Copilot", and grows with no text size: the tabs beside it need that room.
+          className="w-60 @max-[40rem]/page:w-[128px]"
         />
-        {/* Both words hold one width, so the search box stays where it is. */}
-        <TextPress data-testid="agents-find-again" title={folds ? t(runtimes.checking ? 'board.finding' : 'board.findAgain') : undefined} busy={runtimes.checking} disabled={runtimes.runtimes === null} className="grid justify-items-end" onClick={() => announceAgentRuntimesChanged()}>
-          <RefreshCw aria-hidden size={ICON_SIZE.md} className="hidden @max-[40rem]/page:block" />
-          <span aria-hidden={runtimes.checking} className={cn('@max-[40rem]/page:sr-only col-start-1 row-start-1', runtimes.checking && 'invisible')}>{t('board.findAgain')}</span>
-          <span aria-hidden={!runtimes.checking} className={cn('@max-[40rem]/page:sr-only col-start-1 row-start-1', !runtimes.checking && 'invisible')}>{t('board.finding')}</span>
-        </TextPress>
-      </div>
-    ) : tab !== 'mcp' ? null : (
+      ) : null}
       <Button
         variant="outline"
         size="sm"
         data-testid="agents-find-again"
-        disabled={runtimes.checking || runtimes.runtimes === null}
+        title={folds ? t(runtimes.checking ? 'board.finding' : 'board.findAgain') : undefined}
+        busy={runtimes.checking}
+        disabled={runtimes.runtimes === null}
+        className="grid @max-[40rem]/page:px-2"
         onClick={() => announceAgentRuntimesChanged()}
       >
-        {runtimes.checking ? t('board.finding') : t('board.findAgain')}
+        <RefreshCw aria-hidden size={ICON_SIZE.md} className="hidden @max-[40rem]/page:block" />
+        {/* Both words hold one width, so the search box stays where it is. */}
+        <span aria-hidden={runtimes.checking} className={cn('col-start-1 row-start-1 @max-[40rem]/page:sr-only', runtimes.checking && 'invisible')}>{t('board.findAgain')}</span>
+        <span aria-hidden={!runtimes.checking} className={cn('col-start-1 row-start-1 @max-[40rem]/page:sr-only', !runtimes.checking && 'invisible')}>{t('board.finding')}</span>
       </Button>
-    );
+    </div>
+  );
   const back = current.returnTo === 'changes' ? (
     <Link to="/$locale/changes/" className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong', className: 'mb-4 w-fit' })}>
       {tBriefing('back')}
@@ -163,7 +165,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
           </section>
         </>
       ) : (
-        <AgentTabs listSeat={listSeat} tab={tab} back={back} search={current} runtimes={runtimes} query={query} onOpenChat={openChatOnMap} />
+        <AgentTabs listSeat={listSeat} tab={tab} back={back} search={current} runtimes={runtimes} query={query} onOpenChat={openChat} />
       )}
     </div>
   );
@@ -180,7 +182,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
       className={cn('flex flex-col', fillsWindow ? 'h-full min-h-0' : 'flex-1')}
       data-agents-tab={tab}
     >
-      <PageHeaderBar frame="page" title={t('title')} list={tab === 'mcp' ? <span ref={setListSeat} className="contents" /> : null} tabs={strip} actions={findAgain} />
+      <PageHeaderBar frame="page" title={t('title')} list={tab === 'mcp' ? <span ref={setListSeat} className="contents" /> : null} tabs={strip} actions={actions} />
       {panel}
     </main>
   );

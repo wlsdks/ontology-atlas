@@ -1,4 +1,4 @@
-/** Codex's row, where its program says who is signed in and the list of agents, says another thing. */
+/** Codex, where its program says who is signed in and the list of agents says another thing. */
 import { act, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -38,12 +38,12 @@ async function show(signIn: { is: 'signedOut' } | { is: 'signedIn'; address: nul
   return within(screen.getByTestId('agents-plate-codex-acp'));
 }
 
-describe('the chat of Codex under its account', () => {
+describe('the chat of Codex and its sign-in', () => {
   it('offers no chat to one that is signed out, and leads to the terminal', async () => {
     const plate = await show({ is: 'signedOut' }, 'ready');
-    expect(plate.getByTestId('agents-chat-state')).toHaveTextContent('Sign in in a terminal and you can chat with Codex in the app too.');
+    expect(plate.getByTestId('agents-chat-state')).toHaveTextContent('Sign in from a terminal; Atlas checks when you come back');
     expect(plate.queryByTestId('app-settings-runtime-chat-codex-acp')).toBeNull();
-    expect(plate.getByTestId('agents-account')).toHaveTextContent('codex login');
+    expect(screen.getByTestId('agents-plate-codex-acp')).toHaveTextContent('codex login');
     expect(told, 'the panel looks again for who can answer').toHaveBeenCalledTimes(1);
   });
 

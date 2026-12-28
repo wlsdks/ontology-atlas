@@ -38,12 +38,14 @@ chosen one is, and pressing the rail on this screen keeps the tab on show.
 its two paths: a conversation inside the app (Agents), or MCP from the agent's own
 terminal (MCP).
 
-**Agents** is one page (`src/views/agents/ui/chat/AgentsBoard.tsx`): a block for each agent a chat opens for, Claude and
-Codex first, with its accounts as rows and the Atlas chat below them. Every other agent of `listed-agents.json` is listed too, none folded
-away (`OtherAgents.tsx`): those whose program is on this computer on one plate, the rest as cells under it, then a cell for an
-agent the list does not hold. An agent Atlas also writes MCP config for carries
-that tool's name. Where another screen named an agent, the page scrolls to its block. The bar holds the
-name search, which narrows every agent on the page and reads the maker's line only when no name matches, and **Find agents again**.
+**Agents** is one page (`src/views/agents/ui/chat/AgentsBoard.tsx`): a block for each agent on this computer and the two a chat
+opens for, Claude and Codex, then a plain list of every other agent of `listed-agents.json`, a line each and none folded away
+(`OtherAgents.tsx`), which ends with a line for an agent the list does not hold. An agent with accounts to show or a command to run is
+large (`ClaudeAgent.tsx`, `SignInPrompt.tsx`): one row of its name and its presses, and what it has to show under that. Any other says
+its name, its state and one fact on three lines, with its one press beside them.
+Where nobody is signed in, the command that signs in stands on a terminal's line, and a press anywhere on it copies it. An agent Atlas
+also writes MCP config for carries that tool's name. Where another screen named an agent, the page scrolls to it. The bar holds the
+name search, which narrows every agent on the page, knows the well-known ones by the name the page's language writes (`board.shelf.alsoCalled`), and reads the maker's line only when no name matches, and **Find agents again**.
 
 **Connecting any agent** (`ConnectSheet.tsx`) takes two steps on one sheet. *Install*: Atlas installs the ones it has a pinned
 package for (`INSTALLABLE_CLI`: Gemini CLI, GitHub Copilot, Grok Build, Qwen Code) into the app's own folder, on one press after the
@@ -51,34 +53,35 @@ command is on screen; where the computer has no npm it shows and gets Node.js fi
 whose program nobody recorded says that Atlas cannot tell. A copy in the app's folder is not found by name in a terminal, so the
 sheet gives its path. *Connect this folder*: the entry for the agent's own MCP settings, to copy. Agents differ in the format of
 that file and Atlas cannot read it back, so the sheet says both and never says connected. An install goes on when the sheet or the
-page is left; its cell says Installing, or that it stopped, until the next Find agents again (`use-agent-installs.ts`).
+page is left; its line in the list says Installing, or that it stopped, until the next Find agents again (`use-agent-installs.ts`).
 
 **Accounts** are the ones Claude Code uses in a terminal, on macOS and Linux (`src/features/agent-accounts/`). The first is the
 terminal's own. A row says the name, the address, and how much of the five-hour and the weekly limit is used, each as a
-percentage with a bar and the time it starts anew; brighter from 70 %, amber from 85 %. The two heads show only while a row has a
-figure. No figure shows where another account, a key of one account, or nobody is signed in now, nor where the shell decides the
+percentage with a bar and the time left until it starts anew; amber from 85 %. Figures from an earlier read are dimmed and say when
+they were read. The two heads show only while a row has a figure. No figure shows where another account, a key of one account, or nobody is signed in now, nor where the shell decides the
 terminal's account (an exported `CLAUDE_CONFIG_DIR`, an alias, a function or a script); that row then names no address, and the
-other accounts can still be chosen. Without a figure the row says that none came yet. With two accounts or more, a radio picks the one that new tasks
+other accounts can still be chosen. Figures come only from terminals Atlas opened for a task, so without one the row says to start a task with that account in Work. While the only account has no figure, its address stands under Claude's name and the sentence below it, without heads (`OneAccount.tsx`). A signed-out terminal's row gives the command to copy. With two accounts or more, a radio picks the one new tasks
 and new chats open with; a task or a chat that began keeps its own. What needs a person stands in the figures' place with at most one press: signed out,
 another account than before (**Use the new account**), a folder that is gone (**Choose the folder again**). A key that is used
-before every account is said once above the rows. Every account is asked again by itself when the person comes back to
+before every account is said once under Claude's name. Every account is asked again by itself when the person comes back to
 the window, and before figures newer than its last answer show, so nobody's figures stand under another's name. Adding an
-account or taking a changed one records the address the row showed, which is also its name until the person renames it; when it changed since, the row shows the new one first. A row's menu has the check of its sign-in and, on an account that was added, Rename, Show folder and Take off the list, which
-the row can undo in place.
+account or taking a changed one records the address the row showed, which is also its name until the person renames it; when it changed since, the row shows the new one first. A pressed check of a sign-in says so in the row for at least 400 ms, moves nothing and keeps the address and the figures; the page's own checks say nothing. A row's menu has that check and, on an account that was added, Rename, Show folder and Take off the list, which
+the row can undo in place. A page opened again starts with what its last visit showed, kept in memory, and then asks anew.
 
 **Add account** opens a dialog with the accounts already signed in on this computer (`~/.claude-*` and terminal profiles) and
-lets the person choose another folder. An account is used where it is: Atlas neither reads nor copies the sign-in. Signing in to a
-new account inside Atlas is not built. Codex has one row, which says whether it is signed in (and, once a chat was refused with that
+lets the person choose another folder. An account is used where it is: Atlas neither reads nor copies the sign-in. Under them stands the
+command that signs in to one more, `CLAUDE_CONFIG_DIR=~/.claude-work claude` with the first folder name no listed account uses; the dialog looks again when the
+person comes back to the window. Signing in to a new account inside Atlas is not built. Codex has one block, which says whether it is signed in (and, once a chat was refused with that
 sign-in, to sign in again until a chat is answered, since `codex login status` calls an expired one signed in), and how to sign in where nobody
 is, also while its chat lacks Node.js; its usage is not shown yet.
 
-**The chat's row** gives the one press that moves the chat forward. A chat runs the person's own Claude Code or Codex with the
-settings and sign-in it has in a terminal, so Atlas signs in nothing and the row goes by the account above it that new chats
-open with, which the row says where there are several. An account that was added opens with its own sign-in alone, so with
-another sign-in or a key there the row does not call it ready (`ClaudeInTerminalPlate.tsx` with `chatInTerminalOf`; `GuidePlate.tsx` for Codex). Signed in opens the chat; signed out says to
-sign in in a terminal, for Codex with `codex login` to copy; a missing program links to its maker's install page.
+**The chat** of an agent has one press, which moves it forward. A chat runs the person's own Claude Code or Codex with the
+settings and sign-in it has in a terminal, so Atlas signs in nothing: a new chat with Claude Code opens with the account chosen above, or the project's own. An
+account that was added opens with its own sign-in alone, so with another sign-in or a key there the block does not call it ready (`ClaudeAgent.tsx` with `chatInTerminalOf`; `CodexAgent.tsx`). Signed in opens the chat beside the page, in the panel the page's talk has, with the keyboard in its message box (`usePageTalk`); an agent the talk does not list yet opens on the map; signed out gives the command to copy,
+`claude` or `codex login`; a missing program links to its maker's install page. While Claude or Codex is missing, the page looks at the disk as the person
+comes back to the window, at most once in ten seconds, and asks for sign-ins only when a new program stands there (`use-finds-installed.ts`).
 
-**What an earlier Atlas left** goes from the menu of Claude's row (`src/features/agent-setup/`), which stands only while there is
+**What an earlier Atlas left** goes from Claude's menu (`src/features/agent-setup/`), which stands only while there is
 something: Remove deletes the Claude Code, Node.js and files that Atlas itself installed, and Remove Atlas's sign-in deletes the
 Claude sign-in it kept, which chats no longer use. Each asks once, says why it stopped, and refuses while a chat works, naming
 its folder; an idle one ends first. The person's own `claude` or `codex` is never offered, and Atlas never kept a Codex sign-in.
@@ -169,7 +172,7 @@ A chat shows no usage or limit figures: the program says them in its own termina
 
 **Where MCP lives**: MCP is **attached to the folder**, not the screen, so an agent connected over MCP needs none of the chat launch machinery. It has its own tab: the folder's server, the four config targets with the file each one writes, and the outside servers the in-app chat uses. An agent no chat opens for is connected from its own sheet on Agents (before 2026-12-26 it led to this tab, `docs/records/decisions/2026-12-11-agents-three-tabs-54365be5-4344-4491-b235-69d76c894f36.md`).
 
-**Layout.** Three tabs: Agents (`?tab=agents`), MCP (`?tab=mcp`) and Models (`?tab=models`), under one bar whose frame is `page`, so its title stands where every other page's does. Agents is one page of blocks as wide as `--page-max` that scrolls as a whole; every press ends on one of two right edges (`plate.tsx`). MCP holds the folder's server band, the config targets beside the chosen one's detail, then the outside MCP servers; it wears `PAGE_FRAME`, and Models `PAGE_FRAME_FORM`, the 960px column centred at every width. Past `--page-max` the bar's words and all three bodies move right together.
+**Layout.** Three tabs: Agents (`?tab=agents`), MCP (`?tab=mcp`) and Models (`?tab=models`), under one bar whose frame is `page`, so its title stands where every other page's does. Agents is one page as wide as `--page-max` that scrolls as a whole; the agents in use take the most of it. Claude leads their blocks (`placesOf` in `AgentsBoard.tsx`): across two columns with the others under it, one column below 40rem of page width, and from 90rem at the left of up to three others, as high as they are together; with more it stands across three columns. From 90rem its block has a least height, that of one account with its figures, so the first figures move no other agent. A large block measures its own width (`LargeAgent` in `agent-parts.tsx`), so its gauges and its command fold by the room they have and not by the page's. The list under them fits as many columns of 13rem as the page holds, 15rem and taller lines from 90rem, its names on the blocks' text edge. For somebody new, with Claude signed out, the page fits a MacBook's window (1728×1085) and an external display's (1920×1050) without a scroll. MCP holds the folder's server band, the config targets beside the chosen one's detail, then the outside MCP servers; it wears `PAGE_FRAME`, and Models `PAGE_FRAME_FORM`, the 960px column centred at every width. Past `--page-max` the bar's words and all three bodies move right together.
 
 A chat goes by the person's own settings of the program. **Ask before every write**, and a screen that only reads, hold it tighter than that
 ([agent panel](map/agent-panel.md)).
