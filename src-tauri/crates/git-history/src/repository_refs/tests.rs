@@ -230,6 +230,25 @@ fn an_opened_stash_lists_what_was_stashed_and_the_files_git_did_not_track() {
 }
 
 #[test]
+fn an_opened_stash_that_took_a_secret_name_away_counts_no_untracked_file() {
+    let planted = Planted::new("refs-stash-secret");
+    write(&planted, "credentials.json", "planted\n");
+    commit(&planted, "first");
+    let (from, to) = ("credentials.json", "notes.txt");
+    fs::rename(planted.work.join(from), planted.work.join(to)).unwrap();
+    let push = ["stash", "push", "-q", "-u"];
+    by_mina(&planted, &planted.work, &push);
+    let stash = planted.git(&["rev-parse", "stash@{0}"]);
+    assert_eq!(
+        opened(&planted, &json!(stash)),
+        [
+            json!([from, "deleted", null, true]),
+            json!([to, "added", null, true]),
+        ]
+    );
+}
+
+#[test]
 fn a_worktree_and_a_submodule_know_themselves() {
     let planted = with_every_kind("refs-this");
     let beside = refs(&planted.top.join("beside"));
