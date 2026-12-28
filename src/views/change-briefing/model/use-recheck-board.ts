@@ -19,6 +19,7 @@ import { useRecheckDesk, type BoardNotice, type DeskState, type PressPlace, type
 import { domainTitles } from './use-change-digest';
 import { useStaleNotes } from './use-stale-notes';
 
+const NO_ROWS: readonly RecheckRow[] = [];
 const NO_DOCS: readonly VaultDoc[] = [];
 const NO_SLUGS: ReadonlySet<string> = new Set();
 const NO_CAUSES: ReadonlyMap<string, RecheckCauseInfo> = new Map();
@@ -135,9 +136,10 @@ const unnamedOf = (commits: readonly string[], map: ReadonlyMap<string, RecheckC
  * Recheck's state over the folder's recheck list: the change behind each stale concept, read once
  * per commit; the two tiers; and the presses of Still true made here, kept on the folder's desk so
  * their Undo and the progress survive a visit to a document, made before or after the commit lands.
+ * `corrected`: rows a correction was sent for, listed until the person is done with it.
  * `isMeasured`: Git has answered for this folder, so a row that is not in `recheck` is not stale.
  */
-export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof useReviewMark>, isMeasured: boolean): RecheckBoard {
+export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof useReviewMark>, isMeasured: boolean, corrected: readonly RecheckRow[] = NO_ROWS): RecheckBoard {
   const vault = useLocalVaultState('handle', 'manifest');
   const identity = useVaultSessionIdentityScope();
   const locale = useLocale();
@@ -194,7 +196,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     for (const { place, rows } of Object.values(presses)) counts.set(place.groupKey, (counts.get(place.groupKey) ?? 0) + rows.length);
     return counts;
   }, [presses]);
-  const triage = useMemo(() => triageRecheck(withReturned(recheck, returned), causeMap, locale, { behind: listedParts, hidden, settledIn }), [recheck, returned, causeMap, locale, listedParts, hidden, settledIn]);
+  const triage = useMemo(() => triageRecheck(withReturned(recheck, [...returned, ...corrected]), causeMap, locale, { behind: listedParts, hidden, settledIn }), [recheck, returned, corrected, causeMap, locale, listedParts, hidden, settledIn]);
 
   const steady = useStoodStill(useMemo(() => rowsOf(triage).map(rowKey).join('\0'), [triage]));
   const steadyNow = useLatestRef(steady);

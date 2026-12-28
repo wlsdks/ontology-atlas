@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
@@ -13,6 +13,7 @@ vi.mock('@tanstack/react-router', async (actual) => ({ ...(await actual<object>(
 vi.mock('../../model/use-read-beside', () => ({ useReadBeside: () => ({ doc: null, open: vi.fn(), leave: vi.fn() }) }));
 import { LocalVaultProvider } from '@/entities/vault-session';
 import { consumeQueuedAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
+import { ownDraftKey } from '@/features/question-answer';
 import type { MapCheckRecheck } from '@/features/library-rounds';
 import type { MapEvidenceAvailability } from '@/features/vault-ontology';
 import type { CodeSource } from '@/shared/lib/open-vault/evidence-protocol';
@@ -33,6 +34,15 @@ const cited = vi.hoisted(() => ({ counts: vi.fn(), lines: vi.fn() }));
 vi.mock('../../model/use-cited-code', () => ({ useCitedCounts: () => ({ cited: cited.counts(), isRead: true }), useCitedLines: (row: { docSlug: string } | null) => cited.lines(row) }));
 vi.mock('../../model/use-recheck-lines', () => ({ useRecheckLines: (changes: unknown) => (changes === null ? { lines: null, isRead: true } : git.read(changes)) }));
 vi.mock('@/shared/lib/open-vault/git-look', async (actual) => ({ ...(await actual<object>()), lookAtGitAgain: git.look }));
+const chat = vi.hoisted(() => ({ send: vi.fn(async () => 'sent'), undo: vi.fn(), turns: new Map<string, object>() }));
+vi.mock('@/widgets/agent-talk-panel', async (actual) => ({
+  ...(await actual<object>()),
+  answerTurns: { read: () => chat.turns, subscribe: () => () => undefined, send: chat.send, undo: chat.undo, stop: vi.fn(), cancel: vi.fn(), forget: vi.fn() },
+  useFolderAgents: () => 'free',
+  useLeftCommand: () => null,
+  useShownTurn: () => undefined,
+  useUnverifiedConversation: () => ({ route: 'agent', runtime: { label: 'Claude Code' }, dockProps: { keepKey: 'dock' } }),
+}));
 const identity = vi.hoisted(() => ({ read: vi.fn(), set: vi.fn() }));
 vi.mock('@/shared/lib/git/repository/identity', () => ({ gitIdentity: identity.read, gitIdentitySet: identity.set, gitIdentityUndo: vi.fn() }));
 vi.mock('@/features/vault-ontology', async (actual) => ({ ...(await actual<object>()), useOpenFolderRoot: () => '/vault' }));
@@ -94,6 +104,8 @@ const still = () => screen.getByTestId('review-still-right');
 
 beforeEach(() => {
   clearArrivalMemory();
+  vi.clearAllMocks();
+  chat.turns = new Map();
   const none: CitedByDocument = new Map();
   cited.counts.mockReturnValue(none);
   cited.lines.mockReturnValue({ code: null, isRead: true, isUnread: false });
@@ -504,21 +516,61 @@ describe('Review', () => {
     expect(board.settle).toHaveBeenLastCalledWith('tidy', [expect.objectContaining({ name: 'relations' }), expect.objectContaining({ name: 'schema' })], expect.objectContaining({ tier: 'tidy' }));
   });
 
-  it('drafts the correction with the document and the lines it cites, and writes nothing', () => {
-    const { page } = parts(1);
-    const settle = vi.fn();
-    cited.lines.mockReturnValue({ code: code('capabilities/p0', [place({ pathNow: 'src/moved.ts', changed: 4 }), place({ path: 'src/b.ts', start: 3, end: 5, pathNow: null, changed: 3 })]), isRead: true, isUnread: false });
-    render(page([], { settle }));
-    fireEvent.click(screen.getByRole('button', { name: 'part 0 is no longer right' }));
-    const ask = screen.getByTestId('review-ask-agent');
-    ask.addEventListener('click', (event) => event.preventDefault());
-    fireEvent.click(ask);
-    const { mode, prompt } = consumeQueuedAgentChatIntent()!;
-    expect(mode).toBe('draft');
-    expect(prompt).toContain('Document: capabilities/p0.md');
-    expect(prompt).toContain('- src/a.ts:L1-L10 (now src/moved.ts)\n- src/b.ts:L3-L5 (the file is gone)');
-    expect(screen.getByTestId('review-edit').getAttribute('href')).toContain('via=review');
-    expect(settle).not.toHaveBeenCalled();
+  describe('No longer right', () => {
+    const openFix = (settle = vi.fn()) => {
+      const { page } = parts(1);
+      cited.lines.mockReturnValue({ code: code('capabilities/p0', [place({ pathNow: 'src/moved.ts', changed: 4 }), place({ path: 'src/b.ts', start: 3, end: 5, pathNow: null, changed: 3 })]), isRead: true, isUnread: false });
+      const shown = render(page([], { settle }));
+      return { ...shown, settle, again: () => shown.rerender(page([], { settle })) };
+    };
+    const wrong = () => screen.getByRole('button', { name: 'part 0 is no longer right' });
+
+    it('asks what is right in the card, sends it on the press alone, and writes no review', async () => {
+      const { settle } = openFix();
+      expect(screen.queryByTestId('review-fix')).toBeNull();
+      fireEvent.click(wrong());
+      const field = within(screen.getByTestId('review-fix')).getByRole('textbox');
+      expect(field).toHaveFocus();
+      expect(screen.getByTestId('review-correct')).toBeDisabled();
+      fireEvent.change(field, { target: { value: 'It reserves first.' } });
+      expect(chat.send).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('review-correct'));
+      expect(chat.send).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        slug: 'capabilities/p0', statement: 'part 0', typed: 'It reserves first.', subject: 'correction', from: 'review',
+        cited: ['src/a.ts:L1-L10 (now src/moved.ts)', 'src/b.ts:L3-L5 (the file is gone)'],
+      }));
+      expect(screen.getByTestId('review-edit').getAttribute('href')).toContain('via=review');
+      expect(settle).not.toHaveBeenCalled();
+      await act(async () => {});
+    });
+
+    it('keeps half-typed words over leaving the page, and opens on them', () => {
+      const first = openFix();
+      fireEvent.click(wrong());
+      fireEvent.change(within(screen.getByTestId('review-fix')).getByRole('textbox'), { target: { value: 'It res' } });
+      first.unmount();
+      openFix();
+      expect(within(screen.getByTestId('review-fix')).getByRole('textbox')).toHaveValue('It res');
+      fireEvent.click(wrong());
+      expect(screen.queryByTestId('review-fix')).toBeNull();
+    });
+
+    it('says written only when the document holds the passage, and Undo is one press', () => {
+      const { again } = openFix();
+      const turn = (more: object) => {
+        const key = ownDraftKey('correction', '/vault', 'capabilities/p0');
+        chat.turns = new Map([[key, { key, rootPath: '/vault', slug: 'capabilities/p0', statement: 'part 0', subject: 'correction', typed: 'It reserves first.', agent: 'Claude Code', from: 'review', phase: 'settled', startedAt: 1, endedAt: 2, undoable: true, steps: [], outcome: 'written', passage: null, said: null, undo: 'ready', undoFiles: [], ...more }]]);
+        again();
+        return screen.getByTestId('review-fix-turn');
+      };
+      expect(turn({ phase: 'writing', outcome: null, undo: 'none' })).toHaveAttribute('data-fix-stage', 'writing');
+      expect(screen.queryByTestId('review-fix-undo')).toBeNull();
+      expect(turn({ outcome: 'partly' })).not.toHaveTextContent(en.changeBriefing.review.fix.turn.written);
+      expect(turn({ passage: { line: 9, text: 'It reserves, then charges.', stamp: "(a person's answer, 2026-12-28)", under: null } })).toHaveTextContent(en.changeBriefing.review.fix.turn.written);
+      expect(screen.getByTestId('review-fix-passage')).toHaveTextContent('It reserves, then charges.');
+      fireEvent.click(screen.getByTestId('review-fix-undo'));
+      expect(chat.undo).toHaveBeenCalledOnce();
+    });
   });
 
   describe('the evidence', () => {

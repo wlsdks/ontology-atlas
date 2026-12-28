@@ -462,7 +462,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onNotNow, onKeep
   const [selected, setSelected] = useState<{ key: string; index: number } | null>(initialKey);
   // Rows that arrive above the open one in its group never push it out of the queue, and one that holds
   // typed words is never behind "more": quitting asks about them, so they must be found.
-  const holdsWords = (row: ForYouRow) => row.kind === 'question' && answers.draftOf(row).trim() !== '';
+  const holdsWords = (row: ForYouRow) => (row.kind === 'question' ? answers.draftOf(row) : row.kind === 'kept' ? answers.kept.draftOf(row) : '').trim() !== '';
   const reach = (id: keyof typeof shown) => Math.max(shown[id], groups[id].findLastIndex((row) => forYouRowKey(row) === selected?.key || holdsWords(row)) + 1);
   const [stopped, cutOff, questions, kept, harness] = [reach('stopped'), reach('cutOff'), reach('questions'), reach('kept'), reach('harness')];
   if (stopped > shown.stopped || cutOff > shown.cutOff || questions > shown.questions || kept > shown.kept || harness > shown.harness) setShown({ stopped, cutOff, questions, kept, harness });
@@ -622,6 +622,8 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onNotNow, onKeep
           if (row.document !== null || row.asSent || row.left) focusAnswer();
           else openDocument(row);
         }
+        // A kept document takes its answer here; one that could not be read is opened.
+        else if (row.kind === 'kept' && row.document !== null) focusAnswer();
         else if (row.kind === 'harness' && keep) {
           focusOnSelect.current = true;
           keep(row.proposal);
@@ -763,7 +765,8 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onNotNow, onKeep
                     group={group}
                     selectedKey={selectedKey}
                     nowMs={nowMs}
-                    markOf={(row) => rowMarkOf(answers.turnOf(row), answers.draftOf(row))}
+                    markOf={(row) => (row.kind === 'kept' ? (answers.kept.landedOf(row) ? 'written' : answers.kept.draftOf(row).trim() === '' ? null : 'draft') : rowMarkOf(answers.turnOf(row), answers.draftOf(row)))}
+                    answeredOn={(row) => answers.kept.landedOf(row)?.question ?? null}
                     answered={groups[group.id].filter(isAnsweredRow).length}
                     toCheck={groups[group.id].some((row) => row.kind === 'question' && questionStandingOf(row, answers.turnOf(row)) === 'check')}
                     onSelect={(key) => select(key, keys.indexOf(key))}

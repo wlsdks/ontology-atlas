@@ -1,5 +1,7 @@
-import { answerTurns, type AnswerTurn } from '@/widgets/agent-talk-panel';
 import type { AnswerDrafts } from '@/features/question-answer';
+
+import { answerTurns } from './answer-turn-store';
+import type { AnswerTurn } from './answer-turns';
 
 /**
  * The half-written answer after a turn moved on, or `null` to leave it. An answer its document holds

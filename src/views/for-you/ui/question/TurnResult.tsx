@@ -7,7 +7,7 @@ import { cn } from '@/shared/lib/cn';
 import { DrawnCheck } from '@/shared/motion/status-glyphs/DrawnCheck';
 import { WorkGlyph } from '@/shared/motion/status-glyphs/WorkGlyph';
 import { Button } from '@/shared/ui';
-import type { AnswerTurn, FolderAgents } from '@/widgets/agent-talk-panel';
+import { useUndoStopWords, type AnswerTurn, type FolderAgents } from '@/widgets/agent-talk-panel';
 
 import { addedWords, answerSectionOf, isUnderWay, type AnswerSection, type AnswerStage } from '../../model/answer-turn';
 import type { ForYouQuestionRow } from '../../model/for-you-row';
@@ -83,12 +83,10 @@ function Passage({ passage, row, code, isDated }: { passage: AnswerPassage; row:
   );
 }
 
-const HELD_BACK = { edited: 'refused', unsaved: 'refusedUnsaved', laterWrite: 'refusedLaterWrite', letterCase: 'refusedLetterCase' } as const;
-
 /** Beside Undo: what it waits for, what stopped it, or the files it puts back besides the question's own document. */
 function UndoSays({ id, row, turn, folder }: { id: string; row: ForYouQuestionRow; turn: AnswerTurn; folder: FolderAgents }) {
   const t = useTranslations('forYou');
-  const tUndo = useTranslations('agentUndo');
+  const stopWords = useUndoStopWords();
   const line = 'basis-full break-keep text-body leading-body [overflow-wrap:anywhere]';
   if (folder !== 'free') return <p id={id} data-testid="for-you-undo-waits" className={cn(line, TERTIARY)}>{t(`turn.undoWaits.${folder}`)}</p>;
   if (typeof turn.undo === 'object') {
@@ -96,9 +94,7 @@ function UndoSays({ id, row, turn, folder }: { id: string; row: ForYouQuestionRo
     return (
       <p id={id} role="alert" data-testid="for-you-undo-refused" className={cn(line, 'text-[color:var(--color-status-warning)]')}>
         {undo.some ? `${t('turn.undoPartly')} ` : null}
-        {'refused' in undo && undo.file !== null ? tUndo(HELD_BACK[undo.refused], { paths: undo.file })
-          : 'failed' in undo && undo.failed === 'turn-running' && !undo.some ? tUndo('failed', { reason: tUndo('reason.turnRunning') })
-            : t('turn.undoFailed')}
+        {stopWords(undo) ?? t('turn.undoFailed')}
       </p>
     );
   }

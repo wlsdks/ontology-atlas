@@ -1,3 +1,4 @@
+import type { AnswerSubject } from '../lib/answer-request';
 import type { AnswerPassage, DocumentAnswers } from '@/shared/lib/vault-folder/native-vault/tauri-document-answers';
 
 /**
@@ -13,6 +14,8 @@ export interface AnswerOutcomeInput {
   before: DocumentAnswers;
   after: DocumentAnswers;
   statement: string;
+  /** A correction answers no question, so its passage alone says it was written. */
+  subject?: AnswerSubject;
   ended: 'completed' | 'cancelled' | 'failed';
   /** The turn wrote to the folder. */
   wrote: boolean;
@@ -37,11 +40,18 @@ const withStamp = (passages: readonly AnswerPassage[], stamp: string) => passage
 
 /** The new passage, or `null` where an older one reworded in the same turn cannot be told from it. */
 function theNewOne(arrived: readonly AnswerPassage[], departed: readonly AnswerPassage[]): AnswerPassage | null {
-  return arrived.length === 1 || departed.length === 0 ? arrived[0]! : null;
+  return arrived.length === 1 || departed.length === 0 ? (arrived[0] ?? null) : null;
 }
 
 /** What the document says became of the answer. The agent's own words about it are never asked for. */
-export function answerOutcome({ before, after, statement, ended, wrote }: AnswerOutcomeInput): { outcome: AnswerOutcome; passage: AnswerPassage | null } {
+export function answerOutcome({ before, after, statement, subject, ended, wrote }: AnswerOutcomeInput): { outcome: AnswerOutcome; passage: AnswerPassage | null } {
+  if (subject === 'correction') {
+    const added = unmatched(after.passages, before.passages).filter(saysSomething);
+    const passage = theNewOne(added, unmatched(before.passages, after.passages).filter(saysSomething));
+    const changed = wrote || added.length > 0;
+    if (ended !== 'completed') return changed ? { outcome: 'partly', passage } : { outcome: 'unchanged', passage: null };
+    return passage ? { outcome: 'written', passage } : { outcome: changed ? 'partly' : 'notWritten', passage: null };
+  }
   const timesAsked = ({ questions }: DocumentAnswers) => questions.filter((question) => question.statement === statement).length;
   const stillAsked = timesAsked(after) > 0;
   // With one of two copies gone, an answer beneath the copy that stays cannot be told from one in the other's place.

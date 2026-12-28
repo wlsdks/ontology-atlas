@@ -19,6 +19,7 @@ import type { ComponentProps } from 'react';
 import type { ForYouHarnessActions, ForYouSourceReads } from '../model/use-for-you-sources';
 import { QUESTIONS_FIRST } from './ForYouQueue';
 import { ForYouView } from './ForYouView';
+import type { KeptAnswers } from '../model/use-kept-answers';
 import type { ForYouAnswers } from './question/QuestionStage';
 import { GROUP_PAGE } from './ForYouQueue';
 
@@ -101,7 +102,11 @@ const waiting: ForYouSourceReads = {
 };
 
 /** No answer under way, and an agent free to write one. */
+const keptAnswers = (next: Partial<KeptAnswers> = {}): KeptAnswers => ({
+  draftOf: () => '', onDraft: vi.fn(), landedOf: () => null, busyOf: () => false, refusedOf: () => null, onWrite: vi.fn(), onUndo: vi.fn(), onDecided: vi.fn(), onNextQuestion: vi.fn(), ...next,
+});
 const answersOf = (next: Partial<ForYouAnswers> = {}): ForYouAnswers => ({
+  kept: keptAnswers(),
   agent: 'Claude Code', folder: 'free', turnOf: () => null, draftOf: () => '', onDraft: vi.fn(), onEnterField: vi.fn(), onDiscard: vi.fn(), onRestore: vi.fn(), onMove: vi.fn(), onSend: vi.fn(), onMoveOn: vi.fn(), onDone: vi.fn(), onCancel: vi.fn(), onStop: vi.fn(),
   onUndo: vi.fn(), onOpenDocument: vi.fn(), conversationDoorOf: () => vi.fn(), onConnect: vi.fn(), ...next,
 });
@@ -311,9 +316,33 @@ describe('For you', () => {
     // The first thing to decide is the headline itself, and the rest stand under it.
     expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent('Who owns refunds?');
     expect(within(stage()).getByTestId('for-you-others')).toHaveTextContent('Which currency?');
-    expect(within(stage()).getByTestId('for-you-action')).toHaveTextContent('Decide in the document');
+    expect(within(stage()).getByTestId('for-you-action')).toHaveTextContent(enMessages.forYou.action.document);
     fireEvent.keyDown(document.body, { key: 'Enter' });
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ kind: 'kept', slug: 'capabilities/billing' }));
+  });
+
+  it('takes the answer to a kept document in its card, and offers the mark and Undo once it is in', () => {
+    const row = { kind: 'kept' as const, slug: 'capabilities/billing', note: null, questions: [{ line: 4, statement: 'Who owns refunds?' }], name: 'Billing', domain: 'Shop', document: cacheDocument };
+    const reads = { ...calm, vault: { status: 'ready' as const, rows: [row] } };
+    const kept = keptAnswers({ draftOf: () => 'The lead.' });
+    const { update } = renderView(reads, { answers: answersOf({ kept }) });
+    const field = within(stage()).getByTestId('answer-field');
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(field).toHaveFocus();
+    expect(kept.onWrite).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: 'Enter', metaKey: true, ctrlKey: true });
+    fireEvent.click(within(stage()).getByTestId('for-you-record'));
+    expect(kept.onWrite).toHaveBeenCalledWith(expect.objectContaining({ slug: 'capabilities/billing' }));
+    const landed = (passage: { line: number; text: string; stamp: string; under: null } | null) => keptAnswers({ landedOf: () => ({ before: 'a', after: 'b', typed: 'The lead.', question: 'Who owns refunds?', passage }), onUndo: kept.onUndo, onDecided: kept.onDecided });
+    update(reads, answersOf({ kept: landed({ line: 9, text: 'The lead.', stamp: "(a person's answer, 2026-12-28)", under: null }) }));
+    expect(within(stage()).getByTestId('for-you-landed')).toHaveTextContent(enMessages.forYou.turn.written);
+    fireEvent.click(within(stage()).getByTestId('for-you-undo'));
+    fireEvent.click(within(stage()).getByTestId('for-you-decided'));
+    expect(kept.onUndo).toHaveBeenCalledOnce();
+    expect(kept.onDecided).toHaveBeenCalledOnce();
+    update(reads, answersOf({ kept: landed(null) }));
+    expect(stage(), 'saved, and not called written').toHaveTextContent(enMessages.forYou.kept.unsure);
+    expect(stage()).not.toHaveTextContent(enMessages.forYou.turn.written);
   });
 
   it('names what is to decide in the words of the document, and says when it has none or was not read', () => {
@@ -322,10 +351,7 @@ describe('For you', () => {
     expect(rowTitles()).toEqual(['The law decides how long.']);
     expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent('The law decides how long.');
     expect(within(stage()).getByTestId('for-you-others')).toHaveTextContent('Who owns refunds?');
-    expect(stage(), 'its question stays under Questions to answer').toHaveTextContent('Questions still written in it stay in this list.');
-    expect(stage()).not.toHaveTextContent('It leaves this list.');
     update(kept({}));
-    expect(stage()).toHaveTextContent('It leaves this list.');
     expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent(enMessages.forYou.kept.nothing);
     update(kept({ document: null }));
     expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent(enMessages.forYou.kept.unread);
@@ -917,7 +943,7 @@ describe('Answering a question', () => {
   const other = { ...question, slug: 'capabilities/queue', statement: 'Is the queue ordered?', document: { ...cacheDocument, slug: 'capabilities/queue' } };
   const reads = (...rows: ForYouQuestionRow[]): ForYouSourceReads => ({ ...calm, vault: { status: 'ready', rows } });
   const turnOn = (next: Partial<AnswerTurn>): AnswerTurn => ({
-    key: 'k', rootPath: '/v', slug: asked.slug, statement: asked.statement, keepKey: 'dock', sessionId: 's-1', typed, agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: NOW - 12_000,
+    key: 'k', rootPath: '/v', slug: asked.slug, statement: asked.statement, subject: 'question', keepKey: 'dock', sessionId: 's-1', typed, agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: NOW - 12_000,
     endedAt: null, waitKey: null, undoable: true, steps: [], outcome: null, passage: null, said: null, undo: 'none', undoFiles: [], ...next,
   });
   const withTurn = (next: Partial<AnswerTurn>, more: Partial<ForYouAnswers> = {}) => {
