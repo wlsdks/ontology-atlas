@@ -7,7 +7,7 @@ import en from '../../../../messages/en.json';
 import ja from '../../../../messages/ja.json';
 import ko from '../../../../messages/ko.json';
 import zh from '../../../../messages/zh.json';
-import type { OpenedTicket, TicketRow, TicketsRuleOutput, TicketsUnread } from '@/shared/contract/tickets';
+import type { LeftGroup, LeftInTicket, OpenedTicket, TicketRow, TicketsRuleOutput, TicketsUnread } from '@/shared/contract/tickets';
 import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { ticketsSearch } from '@/shared/lib/navigation/screen-searches';
 import { ToastProvider } from '@/shared/ui/toast/toast';
@@ -31,17 +31,19 @@ const closed = { kind: 'closed', closedAt: '2026-12-28T05:52:00.000Z', left: 0 }
 
 /** Goes on from test to test, so that no answer of an earlier one still stands. */
 let stamp = 0;
+const asked = { settled: [] as string[], opened: [] as string[] };
 
 /** One repository's tickets as Rust keeps them: a removed one is gone from the list until it is put back. */
-function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {} }: { rule?: TicketsRuleOutput; unread?: TicketsUnread | null; opened?: Partial<OpenedTicket> } = {}) {
+function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {}, groups = [], older = [], settles = true, written = Promise.resolve() }: { rule?: TicketsRuleOutput; unread?: TicketsUnread | null; opened?: Partial<OpenedTicket>; groups?: LeftGroup[]; /** Finished ones the list leaves out. */ older?: TicketRow[]; settles?: boolean; /** Until this, a ticket is still being written. */ written?: Promise<void> } = {}) {
   stamp += 1;
   const removed = new Set<string>();
   const listed = () => rows.filter(({ number }) => !removed.has(number));
   invoke.now = invokeOf({
     tickets_stamp: () => ({ stamp: `${stamp}` }),
-    tickets_list: () => (unread ? { kind: 'unread', why: unread } : { kind: 'read', rows: listed().map((row) => ({ kind: 'ticket', row })), keeps: { groups: [] }, withoutTicket: [], older: 0, isStillReading: false, map: 'not-asked', stamp: `${stamp}` }),
+    tickets_list: () => (unread ? { kind: 'unread', why: unread } : { kind: 'read', rows: listed().map((row) => ({ kind: 'ticket', row })), keeps: { groups }, withoutTicket: [], older: older.length, isStillReading: false, map: 'not-asked', stamp: `${stamp}` }),
     ticket_open: ({ number }) => {
-      const row = listed().find((each) => each.number === number);
+      asked.opened.push(number);
+      const row = [...listed(), ...older].find((each) => each.number === number);
       return row ? { kind: 'open', ticket: openedOf({ row, asked: row.title, ...opened }) } : { kind: 'gone' };
     },
     tickets_rule: () => rule,
@@ -53,6 +55,20 @@ function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {} }: { 
         return { shown: null };
       },
       press: () => [{ kind: 'done', did: null }],
+    },
+    ticket_settle: {
+      offer: ({ lines, how }) => {
+        asked.settled.push(`${how} ${lines.map(({ ticket, line }) => `${ticket} ${line}`).join()}`);
+        return { shown: null };
+      },
+      press: () => [{ kind: 'done', did: { notSettled: settles ? [] : [{ ticket: 'T-1', line: 'L1', why: 'not-saved' }] } }],
+    },
+    ticket_write: {
+      offer: () => ({ shown: null }),
+      press: async () => {
+        await written;
+        return [{ kind: 'done', did: { number: 'T-9', notSettled: [] } }];
+      },
     },
   }, () => Promise.resolve(null));
 }
@@ -74,6 +90,8 @@ const openFolder = (path: string, files: FixedVault['agentConfigStatus']): Fixed
 
 beforeEach(() => {
   repository.root = '/shop';
+  asked.settled = [];
+  asked.opened = [];
   clearArrivalMemory();
   // A notice outlives the page that gave it, also from test to test.
   toast.dismiss();
@@ -130,6 +148,90 @@ describe('Undo of a removed ticket', () => {
     await waitFor(() => expect(screen.getByTestId('tickets-list')).toBeTruthy());
     expect(router.state.location.search).toMatchObject({ ticket: 'T-5' });
     expect(openedNumber()).toBe('T-5');
+  });
+});
+
+describe('a left line that became a ticket', () => {
+  const line: LeftInTicket = { line: 'L1', text: 'the empty cart', by: null, settledBy: 'agent', about: 'empty state', heading: 'left-out', alsoLeftBy: 0, settled: { kind: 'by-ticket', settledAt: '2026-12-28T05:30:00.000Z', ticket: 'T-8' } };
+  const settledLine = () => screen.findByTestId('ticket-settled-L1');
+  const became = ko.tickets.became.replace('{ticket}', 'T-8');
+
+  it.each([
+    ['opens the ticket while the list has it', { rows: [rowOf('T-8')], older: [] }, true],
+    ['opens a finished one the list leaves out', { rows: [], older: [rowOf('T-8', { state: 'merged' })] }, true],
+    ['does not offer to open one that is gone', { rows: [], older: [] }, false],
+    ['does not offer to open one that is gone beside older ones', { rows: [], older: [rowOf('T-0', { state: 'merged' })] }, false],
+  ])('%s, and can be undone', async (_, { rows, older }, opens) => {
+    shop([rowOf('T-1'), ...rows], { older, opened: { left: [line] } });
+    await show('/ko/tickets/?ticket=T-1');
+    const drawn = await settledLine();
+    expect(drawn.textContent).toContain(became);
+    if (opens) await within(drawn).findByRole('button', { name: became });
+    await waitFor(() => expect(asked.opened.includes('T-8')).toBe(rows.length === 0 && older.length > 0));
+    fireEvent.click(within(drawn).getByRole('button', { name: ko.tickets.undo }));
+    await waitFor(() => expect(asked.settled).toEqual(['undo T-1 L1']));
+    expect(within(drawn).queryByRole('button', { name: became }) !== null).toBe(opens);
+  });
+
+  it('says that an Undo failed', async () => {
+    shop([rowOf('T-1')], { settles: false, opened: { left: [line] } });
+    await show('/ko/tickets/?ticket=T-1');
+    fireEvent.click(within(await settledLine()).getByRole('button', { name: ko.tickets.undo }));
+    expect((await within(await settledLine()).findByRole('alert')).textContent).toBe(ko.tickets.leftFailed);
+  });
+});
+
+describe('a ticket whose branch is gone', () => {
+  const showGone = async (locale: 'en' | 'ja' | 'ko' | 'zh', branch: string) => {
+    shop([rowOf('T-1', { state: 'gone', branch })], { opened: { commits: { base: null, newest: '0123456789abcdef', newestAt: '2026-12-28T05:30:00.000Z', landed: null } } });
+    await show(`/${locale}/tickets/?ticket=T-1`);
+    return screen.findByTestId('ticket-gone');
+  };
+
+  it('copies a command in which the name of the branch runs nothing', async () => {
+    expect((await showGone('ko', 'x;touch${IFS}pwned')).textContent).toContain("git branch 'x;touch${IFS}pwned' 0123456789ab");
+  });
+
+  it.each([['en', 'Delete ticket'], ['ja', 'チケットを削除'], ['ko', '티켓 지우기'], ['zh', '删除工单']] as const)('says in %s that the press deletes the ticket', async (locale, press) => {
+    expect(within(await showGone(locale, 'feat/a')).getByTestId('ticket-remove').textContent).toBe(press);
+  });
+});
+
+describe('a ticket that is written while the person goes to another repository', () => {
+  const group: LeftGroup = { about: 'empty state', tickets: 3, lines: [{ ticket: 'T-5', line: 'L1', text: 'the empty cart' }] };
+  it.each([
+    ['New ticket', '?view=new', ko.tickets.make],
+    ['Left again', '?view=left-again', ko.tickets.make],
+  ])('from %s opens nothing there', async (_, address, name) => {
+    let finish = () => {};
+    shop([rowOf('T-5')], { groups: [group], written: new Promise((resolve) => { finish = resolve; }) });
+    const { rerender, router } = await show(`/ko/tickets/${address}`);
+    if (address.endsWith('new')) fireEvent.change(await screen.findByTestId('ticket-new-asked'), { target: { value: 'Keep the cart.' } });
+    const before = router.state.location.search;
+    fireEvent.click(await screen.findByRole('button', { name }));
+    repository.root = '/other';
+    rerender();
+    await waitFor(() => expect(screen.getByTestId('tickets-list')).toBeTruthy());
+    await act(async () => { finish(); });
+    expect(router.state.location.search).toEqual(before);
+  });
+
+  it('opens it where the person stayed', async () => {
+    shop([rowOf('T-5')], { groups: [group] });
+    const { router } = await show('/ko/tickets/?view=left-again');
+    fireEvent.click(await screen.findByRole('button', { name: ko.tickets.make }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ ticket: 'T-9' }));
+  });
+
+  it('is not written from more words than a ticket takes, and Left again says so', async () => {
+    shop([rowOf('T-5')], { groups: [group] });
+    await show('/ko/tickets/?view=left-again');
+    const words = await screen.findByRole('textbox', { name: ko.tickets.again.makes });
+    fireEvent.change(words, { target: { value: '가'.repeat(302) } });
+    expect(screen.getByRole('alert').textContent).toBe('300자까지 적을 수 있어요. 2자 넘었어요.');
+    expect(screen.getByRole('button', { name: ko.tickets.make }).hasAttribute('disabled')).toBe(true);
+    fireEvent.change(words, { target: { value: '가'.repeat(300) } });
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 

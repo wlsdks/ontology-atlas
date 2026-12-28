@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { KeepsBeingLeft, LeftGroup } from '@/shared/contract/tickets';
@@ -12,12 +12,13 @@ import { TextPress } from '@/shared/ui/controls/text-press';
 import { LooseStub } from '@/shared/ui/paper-ticket/paper-ticket';
 import { useToast } from '@/shared/ui/toast/toast';
 
+import { charactersOver, MOST_CHARACTERS } from '../../model/asked-length';
 import { OpenedHead } from '../opened/OpenedHead';
 
 const LINES_AT_FIRST = 11;
 
 /** What several tickets left under one label, and the one ticket that would end it. */
-export function LeftAgain({ keeps: { groups }, about, root, onChoose, onOpen }: { keeps: KeepsBeingLeft; about: string | undefined; root: string; onChoose: (about: string) => void; onOpen: (number: string) => void }) {
+export function LeftAgain({ keeps: { groups }, about, root, onChoose, onOpen, onMade }: { keeps: KeepsBeingLeft; about: string | undefined; root: string; onChoose: (about: string) => void; onOpen: (number: string) => void; onMade: (number: string) => void }) {
   const t = useTranslations('tickets.again');
   const chosen = groups.find((group) => group.about === about) ?? groups[0];
   return (
@@ -48,7 +49,7 @@ export function LeftAgain({ keeps: { groups }, about, root, onChoose, onOpen }: 
               );
             })}
           </RowList>
-          <Ends key={chosen.about} group={chosen} root={root} onOpen={onOpen} />
+          <Ends key={chosen.about} group={chosen} root={root} onOpen={onOpen} onMade={onMade} />
         </div>
       ) : (
         <p className="mt-6 text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{t('none')}</p>
@@ -57,7 +58,7 @@ export function LeftAgain({ keeps: { groups }, about, root, onChoose, onOpen }: 
   );
 }
 
-function Ends({ group: { about, lines, tickets }, root, onOpen }: { group: LeftGroup; root: string; onOpen: (number: string) => void }) {
+function Ends({ group: { about, lines, tickets }, root, onOpen, onMade }: { group: LeftGroup; root: string; onOpen: (number: string) => void; onMade: (number: string) => void }) {
   const t = useTranslations('tickets.again');
   const all = useTranslations('tickets');
   const toast = useToast();
@@ -65,6 +66,8 @@ function Ends({ group: { about, lines, tickets }, root, onOpen }: { group: LeftG
   const [asked, setAsked] = useArrivalMemory(`tickets:again:${root}:${about}`, proposed, (value) => value !== proposed && value.trim() !== '');
   const [isWhole, setWhole] = useState(false);
   const [doing, setDoing] = useState<'make' | 'settle' | null>(null);
+  const overId = useId();
+  const over = charactersOver(asked);
   const at = lines.map(({ ticket, line }) => ({ ticket, line }));
   const sayStanding = (standing: number | null) => toast.show(standing === null ? all('leftFailed') : all('leftPartly', { count: standing }), 'error');
   const undo = async () => {
@@ -76,7 +79,7 @@ function Ends({ group: { about, lines, tickets }, root, onOpen }: { group: LeftG
     if (act === 'make') {
       const made = await writeTicket(root, asked.trim(), at);
       if (made?.notSettled.length !== 0) sayStanding(made && made.notSettled.length);
-      if (made) onOpen(made.number);
+      if (made) onMade(made.number);
     } else {
       const standing = await settleLines(root, at, 'not-needed');
       if (standing === 0) toast.show(t('settled', { count: lines.length }), 'info', { label: all('undo'), onClick: () => void undo(), undoes: true });
@@ -88,7 +91,8 @@ function Ends({ group: { about, lines, tickets }, root, onOpen }: { group: LeftG
     <LooseStub testId="tickets-left-again-ends">
       <div className="pb-5.5 pl-6 pr-7 pt-4.5">
         <h3 className="mb-2.5 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]">{t('makes')}</h3>
-        <Textarea aria-label={t('makes')} autoGrow rows={2} maxRows={8} value={asked} onChange={(event) => setAsked(event.target.value)} />
+        <Textarea aria-label={t('makes')} aria-describedby={over > 0 ? overId : undefined} autoGrow rows={2} maxRows={8} value={asked} onChange={(event) => setAsked(event.target.value)} />
+        {over > 0 ? <p id={overId} role="alert" className="mt-2.5 text-body leading-body text-[color:var(--color-danger-text)]">{all('newTicket.over', { most: MOST_CHARACTERS, over })}</p> : null}
         <h4 className="mt-4.5 flex h-7 items-center text-body leading-body text-[color:var(--color-text-tertiary)]">{t('ends')}<span className="ml-1.5 tabular-nums text-[color:var(--color-text-secondary)]">{lines.length}</span></h4>
         <ul>
           {(isWhole ? lines : lines.slice(0, LINES_AT_FIRST)).map(({ ticket, line, text }) => (
@@ -103,7 +107,7 @@ function Ends({ group: { about, lines, tickets }, root, onOpen }: { group: LeftG
         ) : null}
         <div className="mt-3 flex justify-end gap-2">
           <Button variant="ghost" busy={doing === 'settle'} busyLabel={all('removing')} disabled={doing === 'make'} onClick={() => void press('settle')}>{t('noneNeeded')}</Button>
-          <Button busy={doing === 'make'} busyLabel={all('making')} disabled={doing === 'settle' || asked.trim() === ''} onClick={() => void press('make')}>{all('make')}</Button>
+          <Button busy={doing === 'make'} busyLabel={all('making')} disabled={doing === 'settle' || asked.trim() === '' || over > 0} onClick={() => void press('make')}>{all('make')}</Button>
         </div>
       </div>
     </LooseStub>

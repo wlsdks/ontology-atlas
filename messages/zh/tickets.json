@@ -180,7 +180,7 @@
     "why": "这个仓库里没有分支 <branch></branch>，main 里也没有合并它的记录。它可能以别的名字合并了。",
     "whyNoBranch": "这张工单的工作已不在仓库里，main 里也没有合并它的记录。",
     "again": "用同样的话新建工单",
-    "remove": "从列表中删除",
+    "remove": "删除工单",
     "commit": "最后看到的提交是 {time} 的。如果 Git 里还留着，用这条命令可以找回。"
   },
   "unreadable": {
