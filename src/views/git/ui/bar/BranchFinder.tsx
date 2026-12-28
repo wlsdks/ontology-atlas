@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Check, Search } from "lucide-react";
-import { useFormatter, useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
 
 import type { ListedRefs, LocalBranch } from "@/shared/contract/git-history";
 import { cn } from "@/shared/lib/cn";
@@ -22,23 +22,22 @@ const TICK_SEAT = "flex w-5 shrink-0 justify-center";
  * open, and *New branch*. Enter switches to the marked one; the checked-out one and one that is open elsewhere are
  * opened to read.
  */
-export function BranchFinder({ id, refs, onSwitch, onRead, onNew }: {
+export function BranchFinder({ id, refs, ageOf, onSwitch, onRead, onNew }: {
   id: string;
   refs: ListedRefs;
+  ageOf: (isoTime: string) => string;
   onSwitch: (branch: string) => void;
   onRead: (branch: string) => void;
   /** With what was typed where no branch has that name. */
   onNew: (name: string) => void;
 }) {
   const t = useTranslations("atlasGit");
-  const format = useFormatter();
   const optionId = useId();
   const [typed, setTyped] = useState("");
   /** `null` for the first that can be switched to. */
   const [marked, setMarked] = useState<number | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
-  const [now] = useState(() => new Date());
   useEffect(() => field.current?.focus({ preventScroll: true }), []);
 
   const words = typed.trim().toLowerCase();
@@ -86,7 +85,7 @@ export function BranchFinder({ id, refs, onSwitch, onRead, onNew }: {
       <span aria-hidden className={TICK_SEAT}>{branch.isCurrent ? <Check size={ICON_SIZE.md} /> : null}</span>
       <CutName name={branch.name} keepEnd={KEPT_END} className="flex-1" />
       <span className={cn("max-w-44 shrink-0 truncate pr-1.5 pl-3 text-label tabular-nums", QUIET)}>
-        {branch.openIn !== null ? folderNameOf(branch.openIn) : branch.committedAt === null || branch.isCurrent ? null : format.relativeTime(new Date(branch.committedAt), { now, style: "narrow" })}
+        {branch.openIn !== null ? folderNameOf(branch.openIn) : branch.committedAt === null || branch.isCurrent ? null : ageOf(branch.committedAt)}
       </span>
     </li>
   );

@@ -240,7 +240,8 @@ for (const [width, height] of [[1728, 1085], [1040, 720]] as const)
 
 test("the checked-out branch stands in the band and in no row, and the picker opens from one place at every width", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1085 });
-  await open(page, { refs: MANY, past: MANY_PAST });
+  const made = new Date(Date.now() - 20_000).toISOString();
+  await open(page, { refs: { ...MANY, branches: MANY.branches.map((branch) => (branch.name === "feat/open-0" ? { ...branch, committedAt: made } : branch)) }, past: MANY_PAST });
   const press = page.getByTestId("git-branch-press");
   await expect(sideRow(page, "branches/more")).toBeVisible();
   await expect(sideRow(page, "branch:feat/here")).toHaveCount(0);
@@ -248,6 +249,8 @@ test("the checked-out branch stands in the band and in no row, and the picker op
   await expect(band(page).getByTestId("git-branch-press")).toBeVisible();
   await press.click();
   await expect(page.getByTestId("git-branch-list")).toBeVisible();
+  await expect(sideRow(page, "branch:feat/open-0")).toContainText("now");
+  await expect(page.locator('[data-branch="feat/open-0"]'), "in the words of the list").toContainText(/now$/);
   // The ticked one opens its own commits, which History holds.
   await page.getByRole("option", { name: "feat/here" }).click();
   await expect(head(page)).toContainText("feat/here");

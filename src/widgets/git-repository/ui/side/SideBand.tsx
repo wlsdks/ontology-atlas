@@ -14,16 +14,18 @@ import { SideName } from "./SideName";
 import type { SideFold } from "./use-side-fold";
 
 /** Opens the list of branches under the band; `null` where another place of the page does. */
-export type BranchPicker = (menu: { id: string; close: () => void }) => ReactNode;
+export type BranchPicker = (menu: { id: string; close: () => void; ageOf: (isoTime: string) => string }) => ReactNode;
 
 /** Where the person stands: the checked-out branch, or the commit that stands without one. */
-export function SideBand({ name, isCommit, upstream, facts, picker, isReady, isOpen, fold }: {
+export function SideBand({ name, isCommit, upstream, facts, picker, ageOf, isReady, isOpen, fold }: {
   name: string;
   isCommit: boolean;
   /** The branch it follows. */
   upstream: string | null;
   facts: ReactNode;
   picker: BranchPicker | null;
+  /** The sidebar's words for a time, so the picker says the same. */
+  ageOf: (isoTime: string) => string;
   /** The branches are read. */
   isReady: boolean;
   /** The list beside shows this branch. */
@@ -71,7 +73,7 @@ export function SideBand({ name, isCommit, upstream, facts, picker, isReady, isO
       <IconButton label={t("fold")} size="sm" tone="muted" hoverInk="strong" hoverSurface="lift" data-testid="git-side-fold" aria-controls="git-side" aria-expanded onClick={fold.toggle} className="absolute top-2.5 right-3 size-7">
         <PanelLeft aria-hidden size={ICON_SIZE.md} />
       </IconButton>
-      {open && isReady && picker !== null ? <div className="absolute top-full left-(--side-inset)">{picker({ id: listId, close: () => setOpen(false) })}</div> : null}
+      {open && isReady && picker !== null ? <div className="absolute top-full left-(--side-inset)">{picker({ id: listId, close: () => setOpen(false), ageOf })}</div> : null}
     </div>
   );
 }

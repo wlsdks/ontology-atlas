@@ -9,6 +9,7 @@ export { CutName } from "./ui/CutName";
 export { folderNameOf, lookedAt } from "./lib/looked-at";
 export { keepOpenedCommit, type NameCommit, type OpenedCommit } from "./model/use-opened-commit";
 export { CommitNameFields } from "./ui/form/CommitNameFields";
+export { useCommitAge } from "./model/use-commit-age";
 export { useCommitName } from "./model/use-commit-name";
 export { forgetRefusedPush, pushBranch, useIsRemoteAhead } from "./model/push-branch";
 export { pushHeldBy, useNextCommit } from "./model/next-commit";

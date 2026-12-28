@@ -9,7 +9,6 @@ import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { useRovingRows } from "@/shared/lib/list-rows/use-roving-rows";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
-import { useVisibleClock } from "@/shared/lib/render-timing/use-visible-clock";
 import { Input } from "@/shared/ui/fields/input";
 import { TooltipProvider } from "@/shared/ui/hints/tooltip";
 import { GIT_COLUMN_LINE, GIT_EDGE, GIT_PAGE_GROUND } from "@/shared/ui/tokens/git-frame";
@@ -20,6 +19,7 @@ import { branchesByNeed } from "../../lib/branches-by-need";
 import { placeId, type GitPlace } from "../../lib/git-place";
 import { foldsOver, namesIn, NAMES_AT_A_LOOK, PLACE_HEIGHT, rowOver, SIDE_ROW_HEIGHT, sideItems, sideParts, sideRows, type SideRow } from "../../lib/side-rows";
 import type { DroppedStash, LeftCommit } from "../../model/branch-acts";
+import { useCommitAge } from "../../model/use-commit-age";
 import { INK, OUTER_INSET, SIDE_INSET, WELL } from "./side-class";
 import { SideBand, type BranchPicker } from "./SideBand";
 import { BranchFacts, SideHeading, SideLine } from "./SideLine";
@@ -29,7 +29,6 @@ import { useHeldWhileAimed } from "./use-held-while-aimed";
 import type { SideFold } from "./use-side-fold";
 
 const NO_FOLDS: ReadonlyMap<string, boolean> = new Map();
-const MINUTE_MS = 60_000;
 /** The room over and under the foot's lines. */
 const FOOT_ROOM = 18;
 /** The well keeps this much of its lines however much of the foot is unfolded. */
@@ -79,11 +78,7 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
 }) {
   const t = useTranslations("atlasGit");
   const format = useFormatter();
-  const nowMs = useVisibleClock(MINUTE_MS);
-  const ageOf = (isoTime: string) => {
-    const atMs = Date.parse(isoTime);
-    return nowMs - atMs < MINUTE_MS ? t("bar.justNow") : format.relativeTime(atMs, { now: nowMs, style: "narrow" });
-  };
+  const ageOf = useCommitAge();
   const [folds, setFolds] = useArrivalMemory<ReadonlyMap<string, boolean>>(`${vaultPath}:git-folds`, NO_FOLDS);
   const [typed, setTyped] = useState("");
 
@@ -259,6 +254,7 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
             )
           }
           picker={picker}
+          ageOf={ageOf}
           isReady={latestRefs !== null}
           isOpen={isHereOpen}
           fold={fold}

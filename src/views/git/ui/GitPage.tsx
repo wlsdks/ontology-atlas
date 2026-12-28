@@ -333,7 +333,7 @@ export function GitPage({ search }: { search: GitSearch }) {
       ) : null}
       {stage === "ready" && vaultPath && status ? (
         <div className="relative flex min-h-0 flex-1">
-          {side.isShown ? <GitSidebar ref={sideRef} key={vaultPath} vaultPath={vaultPath} status={status} refs={refs} past={past} agents={agents} dropped={branchActs.dropped} left={branchActs.left} changes={changedFiles} reading={reading} place={place} fold={side} picker={isPickedInSide ? ({ id, close }) => (refs === null ? null : <BranchFinder id={id} refs={refs} onSwitch={closing(close, branchPresses.onSwitch)} onRead={closing(close, branchPresses.onRead)} onNew={closing(close, branchPresses.onNew)} />) : null} onOpen={goTo} /> : null}
+          {side.isShown ? <GitSidebar ref={sideRef} key={vaultPath} vaultPath={vaultPath} status={status} refs={refs} past={past} agents={agents} dropped={branchActs.dropped} left={branchActs.left} changes={changedFiles} reading={reading} place={place} fold={side} picker={isPickedInSide ? ({ id, close, ageOf }) => (refs === null ? null : <BranchFinder id={id} refs={refs} ageOf={ageOf} onSwitch={closing(close, branchPresses.onSwitch)} onRead={closing(close, branchPresses.onRead)} onNew={closing(close, branchPresses.onNew)} />) : null} onOpen={goTo} /> : null}
           {side.isOver ? <div aria-hidden data-testid="git-side-outside" onPointerDown={side.close} className="absolute inset-0 z-9" /> : null}
           <div inert={side.isOver} className={cn("flex min-h-0 min-w-0 flex-1 flex-col", side.isOver && "opacity-(--opacity-stepped-back)")}>
             <SideOpenerOver value={side.hasOpener ? <SideOpener ref={openerRef} onOpen={side.toggle} /> : null}>
