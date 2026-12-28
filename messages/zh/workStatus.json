@@ -431,7 +431,7 @@
     "uncommitted": "<figure>{count}</figure> 未提交文件",
     "ahead": "{count} 个提交，未合并",
     "behind": "落后 {base} {count} 个提交",
-    "lastCommit": "最近提交 {age}",
+    "committed": "{age}提交",
     "subagent": "{session}，子智能体",
     "read": "{age} 读取",
     "onlyMain": "目前只有主检出",

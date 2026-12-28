@@ -7,11 +7,12 @@ import type { ServerStop } from '@/shared/lib/work-status/tauri-work-status';
 import { Button, buttonVariants, LiveAnnouncer } from '@/shared/ui';
 
 import type { MonitorSession } from '../../model/monitor-view';
+import { PLACE_CARD_CLASS } from '../work/work-classes';
 import { useFrozen } from '../sessions/use-frozen';
 import { AppCells } from './AppCells';
 import { JOINED_BLOCK_CLASS, PART_FOCUS_CLASS } from './joined-block';
 import { appPortsOf, isServer, portsText, withKeptLines, type PortLine } from './port-lines';
-import { EMPTY_GROUND, memoryText, type ResourceSize } from './resource-form';
+import { memoryText, type ResourceSize } from './resource-form';
 import { runningCommandOf } from './running-command';
 import { ServerBar, type SaidOfServer } from './ServerBar';
 import { SMALL_BUTTON_CLASS } from './small-button';
@@ -46,7 +47,7 @@ const saidOf = ({ outcome: { kind }, words }: Outcome): SaidOfServer => ({
 });
 
 /** The ground of a bar whose session is picked among the programs. */
-const MARKED_GROUND = 'linear-gradient(var(--color-overlay-3), var(--color-overlay-3)), var(--color-elevated)';
+const MARKED_GROUND = 'var(--color-overlay-3)';
 
 /** Which programs listen on ports, a session's first; the one place of Monitor that ends something. */
 export function PortList({ root, lines, begunAfterMs, notRead, size, selected, offersStand, dim, nowMs }: {
@@ -134,7 +135,7 @@ export function PortList({ root, lines, begunAfterMs, notRead, size, selected, o
 
   const stopLabel = t('act.devServer.button');
   return (
-    <section ref={list} data-testid="monitor-ports" aria-label={t('resources.ports')} className="flex-none text-body leading-body peer-empty:pt-3.5">
+    <section ref={list} data-testid="monitor-ports" aria-label={t('resources.ports')} className={cn(PLACE_CARD_CLASS, 'flex-none px-4 pb-4 pt-3.5 text-body leading-body')}>
       <h2 tabIndex={-1} className="mb-2 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]">
         {t('resources.ports')}
         {shown ? <span className="ml-2 text-body font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{portCount}</span> : null}
@@ -153,7 +154,7 @@ export function PortList({ root, lines, begunAfterMs, notRead, size, selected, o
             return (
               <li key={line.key} tabIndex={-1} data-testid="monitor-port" data-port-line={line.key} data-port={line.ports[0]} data-marked={marked || undefined}
                 className={cn(PART_FOCUS_CLASS, 'text-[color:var(--color-text-secondary)]')}
-                style={{ background: marked ? MARKED_GROUND : EMPTY_GROUND }}>
+                style={{ background: marked ? MARKED_GROUND : 'var(--color-overlay-2)' }}>
                 <ServerBar line={line} said={stopping ? { words: t('act.devServer.stopping'), hidesPorts: false } : outcome && saidOf(outcome)} size={size} dim={dim} nowMs={nowMs} action={
                   asked ? <span aria-hidden className={cn(buttonVariants({ size: 'sm', variant: 'ghost' }), SMALL_BUTTON_CLASS, 'invisible')}>{stopLabel}</span>
                   : session && (server || stopping) ? (

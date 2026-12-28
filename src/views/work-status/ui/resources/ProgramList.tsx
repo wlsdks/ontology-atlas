@@ -6,6 +6,7 @@ import type { AgentElsewhere, LoadGroup, LoadRead } from '@/shared/lib/work-stat
 
 import type { MonitorSession } from '../../model/monitor-view';
 import { SessionTile } from '../SessionTile';
+import { PLACE_CARD_CLASS } from '../work/work-classes';
 import { elsewhereRowsOf, outsideRowsOf, programKindsOf, sessionProgramsOf, type Held, type SessionPrograms } from './program-rows';
 import { gigabytes, RESOURCE_FORM, STACKED_PROGRAMS, type ResourceForm, type ResourceSize } from './resource-form';
 import { runningCommandOf } from './running-command';
@@ -54,7 +55,7 @@ function SessionRow({ row: { session, load }, form, height, wide, areCoresPendin
   return (
     <li>
       <button type="button" data-testid="monitor-programs-row" data-session={session.key} data-marked={selected || undefined} aria-pressed={selected} onClick={onSelect}
-        className={cn('-mx-2.5 flex w-[calc(100%+20px)] items-center rounded-card px-2.5 text-left outline-hidden transition-colors hover:bg-[color:var(--color-elevated)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]', selected && 'bg-[color:var(--color-elevated)]')}
+        className={cn('-mx-2.5 flex w-[calc(100%+20px)] items-center rounded-card px-2.5 text-left outline-hidden transition-colors hover:bg-[color:var(--color-overlay-2)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]', selected && 'bg-[color:var(--color-elevated)]')}
         style={{ height }}>
         <span className="flex flex-none items-center gap-2 pr-1.5" style={{ width: form.name }}>
           <SessionTile number={session.number} hue={session.hue} />
@@ -117,7 +118,7 @@ export function ProgramList({ sample, sessions, size, isStacked, selected, areCo
   const nameOf = (name: string, ink: string) => <span className={cn('flex-none truncate pl-6.5 pr-1.5', ink)} style={{ width: form.name }} title={name}>{name}</span>;
   const system = outside.system && !namesGone ? <PlainRow height={form.outsideRow} name={nameOf(t('resources.system'), outside.isSystemLargest ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')} held={outside.system} areCoresPending={areCoresPending} /> : null;
   return (
-    <section data-testid="monitor-programs" aria-label={t('resources.programs')} className={cn('min-w-0 flex-1 pt-3.5 text-body leading-body', dim && 'opacity-55')}>
+    <section data-testid="monitor-programs" aria-label={t('resources.programs')} className={cn(PLACE_CARD_CLASS, 'min-w-0 flex-1 px-4 pb-3 pt-3.5 text-body leading-body', dim && 'opacity-55')}>
       <div className="mb-3 flex h-5.5 items-baseline">
         <h2 className="flex-none text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]" style={{ width: form.name }}>{t('resources.programs')}</h2>
         <span className={cn(FIGURE_CLASS, 'text-label leading-label text-[color:var(--color-text-tertiary)]')}>{t('resources.cores')}</span>

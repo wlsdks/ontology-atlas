@@ -431,7 +431,7 @@
     "uncommitted": "<figure>{count}</figure> not committed",
     "ahead": "{count, plural, one {# commit, not merged} other {# commits, not merged}}",
     "behind": "{count} behind {base}",
-    "lastCommit": "last commit {age}",
+    "committed": "committed {age}",
     "subagent": "{session}, subagent",
     "read": "read {age}",
     "onlyMain": "Only the main checkout is here",

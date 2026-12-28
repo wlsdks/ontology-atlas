@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from
 import { useTranslations } from 'use-intl';
 import { BrushCleaning } from 'lucide-react';
 
+import { cn } from '@/shared/lib/cn';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { worktreeGroupsOf } from '@/shared/lib/work-status/signals/worktree-groups';
 import { isCleanupAvailable } from '@/shared/lib/work-status/tauri-cleanup';
@@ -11,6 +12,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { useCutOffRemoval } from '../../model/cleanup-run';
 import type { Monitor } from '../../model/monitor-view';
+import { PLACE_CARD_CLASS } from '../work/work-classes';
 import { useCleanupPress } from '../use-cleanup-press';
 import { WorktreeLineRow } from './WorktreeLineRow';
 
@@ -31,7 +33,7 @@ export function CleanupButton({ root, baseBranch }: { root: string; baseBranch: 
 
 function GroupHeading({ label, count, children }: { label: string; count: number; children?: ReactNode }) {
   return (
-    <div className="flex h-14 items-end gap-2.5 px-4 pb-2.75">
+    <div className="flex h-14 items-end gap-2.5 px-4 pb-2.5">
       <h2 className="text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{label}</h2>
       <span className="text-body leading-body-lg tabular-nums text-[color:var(--color-text-tertiary)]">{count}</span>
       {children ? <div className="-mb-1 ml-auto flex items-center">{children}</div> : null}
@@ -60,7 +62,9 @@ export function WorktreesTab({ monitor, conflicts }: { monitor: Monitor; conflic
 
   return (
     <div className="@container flex min-h-0 flex-1 flex-col">
-      <div ref={list} data-testid="monitor-worktrees" className="min-h-0 flex-1 overflow-y-auto px-1 pb-[var(--page-bottom-breath)]">
+      <div ref={list} data-testid="monitor-worktrees" className="min-h-0 flex-1 overflow-y-auto px-5 pb-[var(--page-bottom-breath)]">
+        {/* No wider than a row is read across: the branch and what is left of it stand close. */}
+        <div className="mx-auto max-w-[62rem]">
         {worktrees.length === 0 ? <p className="px-4 pt-6 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('computer.verdict.first')}</p> : null}
         {shown.map(({ key, lines }, place) => (
           <section key={key} data-testid={`worktree-group-${key}`} aria-label={t(`trees.${key}`)}>
@@ -72,7 +76,7 @@ export function WorktreesTab({ monitor, conflicts }: { monitor: Monitor; conflic
               ) : null}
               {key === 'merged' && canClean ? <CleanupButton root={root} baseBranch={baseBranch} /> : null}
             </GroupHeading>
-            <ul className="flex flex-col gap-1">
+            <ul className={cn(PLACE_CARD_CLASS, 'divide-y divide-[color:var(--color-divider)] empty:hidden')}>
               {lines.map(line => (
                 <WorktreeLineRow key={line.worktree.id} line={line} activity={activity.get(line.worktree.id)} baseBranch={baseBranch} selected={selected} onSelect={onSelect} nowMs={nowMs} />
               ))}
@@ -80,6 +84,7 @@ export function WorktreesTab({ monitor, conflicts }: { monitor: Monitor; conflic
           </section>
         ))}
         {worktrees.length === 1 && worktrees[0].mainCheckout ? <p data-testid="monitor-only-main" className="px-4 pt-6 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('trees.onlyMain')}</p> : null}
+        </div>
       </div>
     </div>
   );

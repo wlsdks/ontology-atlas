@@ -3,6 +3,7 @@ export type ResourceSize = 's' | 'm' | 'w';
 /** Every length in px. */
 export interface ResourceForm {
   bar: number;
+  /** The card of the ports, with its edges. */
   ports: number;
   /** The plate of a server's bar, with its port numbers. */
   portPlate: number;
@@ -22,9 +23,9 @@ export interface ResourceForm {
 }
 
 export const RESOURCE_FORM: Record<ResourceSize, ResourceForm> = {
-  s: { bar: 44, ports: 392, portPlate: 130, serverBar: 48, appCells: 2, name: 168, sessionRow: 34, denseSessionRow: 34, outsideRow: 28, kinds: 1, outsidePrograms: 3 },
-  m: { bar: 72, ports: 528, portPlate: 176, serverBar: 52, appCells: 3, name: 258, sessionRow: 40, denseSessionRow: 32, outsideRow: 32, kinds: 3, outsidePrograms: 5 },
-  w: { bar: 168, ports: 728, portPlate: 176, serverBar: 52, appCells: 4, name: 340, sessionRow: 60, denseSessionRow: 60, outsideRow: 44, kinds: 3, outsidePrograms: 5 },
+  s: { bar: 44, ports: 424, portPlate: 130, serverBar: 48, appCells: 2, name: 168, sessionRow: 34, denseSessionRow: 34, outsideRow: 28, kinds: 1, outsidePrograms: 3 },
+  m: { bar: 72, ports: 560, portPlate: 176, serverBar: 52, appCells: 3, name: 258, sessionRow: 40, denseSessionRow: 32, outsideRow: 32, kinds: 3, outsidePrograms: 5 },
+  w: { bar: 168, ports: 760, portPlate: 176, serverBar: 52, appCells: 4, name: 340, sessionRow: 60, denseSessionRow: 60, outsideRow: 44, kinds: 3, outsidePrograms: 5 },
 };
 
 /** Programs over the ports, at the page's full width: the rows stay low, and names and kinds have the room they have in `m`. */

@@ -431,7 +431,7 @@
     "uncommitted": "<figure>{count}</figure> 커밋 안 한 파일",
     "ahead": "커밋 {count}개, 머지 전",
     "behind": "{base}보다 {count} 뒤",
-    "lastCommit": "마지막 커밋 {age}",
+    "committed": "{age} 커밋",
     "subagent": "{session}, 서브에이전트",
     "read": "{age} 읽음",
     "onlyMain": "지금은 메인 체크아웃만 있어요",

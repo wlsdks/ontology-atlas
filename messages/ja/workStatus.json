@@ -431,7 +431,7 @@
     "uncommitted": "<figure>{count}</figure>未コミットのファイル",
     "ahead": "コミット{count}件、未マージ",
     "behind": "{base}より{count}件遅れ",
-    "lastCommit": "最後のコミット{age}",
+    "committed": "{age}にコミット",
     "subagent": "{session}、サブエージェント",
     "read": "{age}に読み取り",
     "onlyMain": "いまはメインのチェックアウトだけです",
