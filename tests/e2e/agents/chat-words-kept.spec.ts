@@ -85,6 +85,9 @@ test('a second Enter while the agent starts leaves the request held and the half
   await openChat(page);
   await composer(page).fill(HALF_A_SENTENCE);
   await closeChat(page);
+  // The agent starts as soon as the request is seated, so its start is held before that.
+  const looks = new Promise<void>((resolve) => { lookedThrough = resolve; });
+  await fakeOperations(page, { panel_talks: () => looks.then(() => ({ talks: [], unreadable: 0 })) });
   await askAboutCart(page);
   await expect(composer(page)).toHaveValue(REQUEST);
   const leavesTheHalfSentence = async () => {
@@ -92,8 +95,6 @@ test('a second Enter while the agent starts leaves the request held and the half
     await expect(chat(page).getByTestId('talk-send')).toBeDisabled();
   };
 
-  const looks = new Promise<void>((resolve) => { lookedThrough = resolve; });
-  await fakeOperations(page, { panel_talks: () => looks.then(() => ({ talks: [], unreadable: 0 })) });
   await composer(page).press('Enter');
   await composer(page).press('Enter');
   await expect(chat(page).getByTestId('talk-starting-held')).toContainText(REQUEST);
