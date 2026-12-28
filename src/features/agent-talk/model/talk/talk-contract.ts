@@ -1,6 +1,6 @@
 import type { TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { Acts } from '@/shared/lib/atlas-client/call';
-import type { EarlierLines, FixCommands, GivenAnswer, HandOfTalk, KeptDetail, LeftRunning, ListedTalk, StandInModel, TalkChange, TalkConversation, TalkHeld, TalkModelsOffered, TalkPanel, TalkProgram, TalkRun, TalkSent, TalksOf, TalkView, TurnLimit, WrittenBy } from '@/shared/contract/task-asks';
+import type { EarlierLines, FixCommands, GivenAnswer, HandOfTalk, KeptDetail, LeftRunning, ListedTalk, StandInModel, TalkChange, TalkCommand, TalkConversation, TalkHeld, TalkModelsOffered, TalkPanel, TalkProgram, TalkRun, TalkSent, TalksOf, TalkView, TurnLimit, WrittenBy } from '@/shared/contract/task-asks';
 
 /** What a panel opens a conversation with. */
 export interface TalkOpening {
@@ -78,6 +78,8 @@ export interface TalkWire {
   end: (terminal: string) => Promise<void>;
   /** What the account the program is signed in with has. `not-told`: it did not say, and its own settings name the model. */
   models: (program: TalkProgram, folder: string) => Promise<TalkModelsOffered | 'not-told'>;
+  /** The person's own commands of Claude Code, none where no conversation of the folder tells them yet. */
+  commands: (of: TalksOf) => Promise<TalkCommand[]>;
   /** Those of the folder's panels, also of before Atlas was closed. It starts nothing. */
   list: (of: TalksOf) => Promise<TalksHere>;
   /** Under which `read` tells the conversation, whether or not its agent runs, and what a turn that runs may do. */
