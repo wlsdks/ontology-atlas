@@ -116,7 +116,7 @@ impl OfCodexPlan {
             resets_at: window.resets_at_ms.and_then(Moment::at_epoch_ms),
         });
         let windows: Vec<_> = windows.collect();
-        (!windows.is_empty()).then(|| Plan {
+        (!windows.is_empty()).then_some(Plan {
             agent: "Codex",
             account: None,
             used: Some(Used {
