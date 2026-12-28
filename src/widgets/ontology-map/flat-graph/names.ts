@@ -68,8 +68,8 @@ export const FOCUS_CACHE_MAX = 32;
 /**
  * A step met zooming in and met zooming out follows names that may stand on other sides, so it has an
  * answer for each way: with one kept, the two overwrite each other and every trip is placed again.
- * With two, every concept of the frozen vault, and of a vault of 600, places nothing new from the
- * fourth trip on.
+ * With two, every concept of the frozen vault, and of one of about 600, places nothing new from the
+ * fourth trip on; in one of about 3,000 some steps are still placed again.
  */
 const ANSWERS_PER_STEP = 2;
 /** The attention drawn and the one it follows, which a frame draws fading. */
