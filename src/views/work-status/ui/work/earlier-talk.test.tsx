@@ -42,7 +42,7 @@ const settled = () => act(async () => { await vi.dynamicImportSettled(); });
 async function open(...tasks: StartedTask[]) {
   listed = tasks;
   await workDesk.refresh();
-  render(<IntlProvider locale="en" messages={en} timeZone="UTC"><WorkScreen isWhereArrived monitor={monitorOf({})} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} /></IntlProvider>);
+  render(<IntlProvider locale="en" messages={en} timeZone="UTC"><WorkScreen isWhereArrived monitor={monitorOf({})} notice={null} onChooseFolder={vi.fn()} /></IntlProvider>);
   press(tasks[0]!);
   await screen.findByTestId('work-task');
 }

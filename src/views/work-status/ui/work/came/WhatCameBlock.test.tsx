@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { TaskEnd } from '@/shared/contract/task-asks';
 
 import en from '../../../../../../messages/en.json';
-import { endOf, lineOf, none, notSaid, NOW_MS, reportOf, told } from './came.fixture';
+import { early, endOf, lineOf, none, notSaid, NOW_MS, reportOf, told } from './came.fixture';
 import { WhatCameBlock } from './WhatCameBlock';
 
 const focus = { isInFront: true };
@@ -21,9 +21,9 @@ afterEach(() => {
 });
 
 const [onSettle, press] = [vi.fn(), vi.fn()];
-const drawn = (end: TaskEnd) => (
+const drawn = (end: TaskEnd, isBack = false) => (
   <IntlProvider locale="en" messages={en} timeZone="UTC">
-    <WhatCameBlock end={end} agentName="Claude Code" nowMs={NOW_MS} files={{ listed: ['src/total.mjs'], openPath: null, press }} titleOf={(concept) => `Title of ${concept}`} onSettle={onSettle} />
+    <WhatCameBlock end={end} isBack={isBack} agentName="Claude Code" nowMs={NOW_MS} files={{ listed: ['src/total.mjs'], openPath: null, press }} titleOf={(concept) => `Title of ${concept}`} onSettle={onSettle} />
   </IntlProvider>
 );
 const draw = (end: TaskEnd) => {
@@ -33,6 +33,14 @@ const draw = (end: TaskEnd) => {
 };
 const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 const block = () => screen.getByTestId('work-came');
+
+it('does not say of an agent that runs again that it is gone, only how old its words are', () => {
+  const end = endOf({ how: early('agent-left') });
+  const { rerender } = draw(end);
+  expect(screen.getByTestId('work-came-how')).toHaveTextContent('Closed 12 min ago while working');
+  rerender(drawn(end, true));
+  expect(screen.getByTestId('work-came-how')).toHaveTextContent(/^12 min ago$/);
+});
 
 it('is read once it stood for a second in the window in front, and not before', () => {
   focus.isInFront = false;

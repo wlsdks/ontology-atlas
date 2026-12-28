@@ -36,7 +36,7 @@ export function listLocaleCodes(root: string): string[] {
   return codes;
 }
 
-/** The one inline script of a document: the window's language, the installed app and the text size, before first paint. */
+/** The one inline script of a document: the window's language, the installed app, the text size and the rail with names, before first paint. */
 export function bootScriptFor(codes: readonly string[]): string {
   return buildBootScript({
     htmlLang: Object.fromEntries(codes.map((code) => [code, LOCALE_META[code as LocaleCode].htmlLang])),

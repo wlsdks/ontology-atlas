@@ -9,7 +9,7 @@ use std::time::SystemTime;
 
 /// Administrative files hold one path or one line; anything larger is not Git's.
 const ADMIN_FILE_CAP_BYTES: u64 = 4 * 1024;
-const MAIN_CHECKOUT_ID: &str = "main";
+pub const MAIN_CHECKOUT_ID: &str = "main";
 
 /// The main checkout and each linked worktree Git records that lies under it or names this
 /// repository's record in its own `.git` file, as the worktree read admits them: a stray record

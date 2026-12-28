@@ -241,13 +241,11 @@ test.describe("harness conflicts", () => {
     await expect(tab(page)).toHaveCount(0);
   });
 
-  test("the Worktrees tab is marked from another tab on, and the count there opens Conflicts", async ({ page }) => {
-    await open(page, read({ pairs: [COLLIDING] }), { path: "/en/work-status/?view=timeline" });
-    const worktrees = page.getByTestId("monitor-tab-worktrees");
-    await expect(worktrees).toHaveAccessibleName("Worktrees, 1 conflict", { timeout: 30_000 });
-    await expect(worktrees.locator("[data-tab-warning]")).toBeVisible();
-    await shot(page, "monitor-first-tab");
-    await worktrees.click();
+  test("branches are compared once Work's Worktrees is open, and the count there opens Conflicts", async ({ page }) => {
+    await open(page, read({ pairs: [COLLIDING] }), { path: "/en/work-status/" });
+    await expect(page.getByTestId("work-list")).toBeVisible({ timeout: 30_000 });
+    expect(await reads(page)).toHaveLength(0);
+    await page.getByTestId("work-worktrees").click();
     const link = page.getByTestId("work-status-conflicts");
     await expect(link).toHaveText("1 conflict", { timeout: 30_000 });
     await shot(page, "workshop");
@@ -256,12 +254,11 @@ test.describe("harness conflicts", () => {
     await expect(title(page)).toContainText("1 pair of branches collides");
   });
 
-  test("Monitor's Worktrees tab says nothing when no pair collides", async ({ page }) => {
+  test("Work's Worktrees says nothing when no pair collides", async ({ page }) => {
     await open(page, read(), { path: "/en/work-status/?view=worktrees" });
     await expect(page.getByTestId("monitor-worktrees")).toBeVisible({ timeout: 30_000 });
     await expect.poll(async () => (await reads(page)).length).toBeGreaterThan(0);
     await expect(page.getByTestId("work-status-conflicts")).toHaveCount(0);
-    await expect(page.getByTestId("monitor-tab-worktrees")).toHaveAccessibleName("Worktrees");
   });
 
   /** Each row of the spec's States, and the strings a person must see for it. */

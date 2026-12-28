@@ -1,8 +1,10 @@
 import type { Box, WindowSize } from '../model/body';
 
 const CONTROL = 'a[href], button, input, select, textarea, summary, [role="button"], [role="tab"], [role="link"], [role="slider"], [role="switch"]';
-/** The window's own buttons, which the page only makes room for. */
+/** The window's own buttons, which the page only makes room for: the rail's top cell, and past it where the rail is narrower. */
 const WINDOW_BUTTONS = '[data-testid="app-nav-rail-title-cell"]';
+/** Where macOS's third button ends: 15px in, two steps of 23px and its own 14px (`title_bar.rs`). */
+const WINDOW_BUTTONS_END = 75;
 /** What comes and goes beside him: his place is his again once it has gone. */
 const PASSING = '[data-dock-frame], [data-fixed-surface-role="selected-node-inspector"]';
 
@@ -45,7 +47,7 @@ export function readPageControls(window: WindowSize, isHis: (element: Element) =
     boxes.set([shown.left, shown.top, shown.right, shown.bottom].join(), shown);
   }
   const windowButtons = document.querySelector(WINDOW_BUTTONS)?.getBoundingClientRect();
-  if (windowButtons && windowButtons.width > 0 && windowButtons.height > 0) boxes.set('window', windowButtons);
+  if (windowButtons && windowButtons.width > 0 && windowButtons.height > 0) boxes.set('window', { left: windowButtons.left, top: windowButtons.top, right: Math.max(windowButtons.right, WINDOW_BUTTONS_END), bottom: windowButtons.bottom });
   return [...boxes.values()];
 }
 

@@ -15,7 +15,7 @@ use turn_engine::{LineBody, TalkStanding, TalkView};
 use uuid::Uuid;
 
 use super::kept_talks::{KeptPanel, KeptTalk, folder_of_lines};
-use super::operations::{PanelTalk, PanelTalks};
+use super::operations::{PanelTalk, PanelTalks, TalkCommands};
 use super::panels::{LineStands, LinesFor, PanelTalk as TalkOfPanel, RunKind};
 use super::tests::panel::PanelDesk;
 use super::tests::{act, until};
@@ -54,6 +54,13 @@ impl PanelDesk {
             view.stands == TalkStanding::Answered
         });
         terminal
+    }
+
+    fn commands(&self, of: &Value) -> Value {
+        let of = serde_json::from_value(of.clone()).unwrap();
+        let budget = Budget::of(std::time::Duration::from_secs(5));
+        let told = Fetches::<TalkCommands>::fetch(&self.reads, of, &budget).unwrap();
+        serde_json::to_value(told).unwrap()["commands"].clone()
     }
 
     fn kept_file(&self) -> PathBuf {
@@ -555,4 +562,22 @@ fn a_page_that_opens_again_learns_what_the_turn_may_do() {
         "asks-each-write",
         "at rest the next message sets it"
     );
+}
+
+#[test]
+fn the_persons_own_commands_are_told_from_the_newest_conversation_that_has_them() {
+    let desk = PanelDesk::new();
+    let of = desk.of(None);
+    assert_eq!(desk.commands(&of), json!([]), "nothing was said yet");
+    desk.said(&desk.new_talk());
+    assert_eq!(desk.commands(&of), json!([]), "it tells none");
+    let listing = json!({ "type": "attachment", "attachment": {
+        "type": "skill_listing", "names": ["merge"], "content": "- merge: Land a branch.",
+    } });
+    let file = desk.kept_file();
+    let kept = fs::read_to_string(&file).unwrap();
+    fs::write(&file, format!("{listing}\n{kept}")).unwrap();
+    let merge = json!([{ "name": "merge", "what": "Land a branch." }]);
+    assert_eq!(desk.commands(&of), merge);
+    assert_eq!(desk.commands(&desk.of(Some("another"))), json!([]));
 }

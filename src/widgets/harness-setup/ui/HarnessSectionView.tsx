@@ -332,7 +332,7 @@ export function HarnessSectionView({
     return (
       <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className={SECTION_FILL}>
         {listButton}
-        <HarnessPanes list={list}>
+        <HarnessPanes columns="opened" list={list}>
           <HarnessListPane id={listId} ref={listPane} scrollKey={scrollScope && `${scrollScope}:${tab}`}>
             {prelude}
             {header}
@@ -629,7 +629,7 @@ export function HarnessSectionView({
   return (
     <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className={SECTION_FILL}>
       {listButton}
-      <HarnessPanes list={list}>
+      <HarnessPanes columns="opened" list={list}>
         <HarnessListPane id={listId} ref={listPane} scrollKey={scrollScope && `${scrollScope}:${tab}`}>
           {prelude}
           {header}

@@ -6,7 +6,7 @@ import { sessionOf } from '../../model/monitor.fixture';
 import { rowsByProject } from './rows-by-project';
 import type { WorkRow } from './work-rows';
 
-const task = (key: string, repository: string): WorkRow => ({ kind: 'task', key, task: { ...startedTask, id: key, repository }, session: null });
+const task = (key: string, repository: string): WorkRow => ({ kind: 'task', key, task: { ...startedTask, id: key, repository }, session: null, here: [] });
 const keysOf = (rows: WorkRow[]) => rowsByProject(rows, '/dev/front').map(({ repository, rows: of }) => [repository, of.map(({ key }) => key)]);
 
 it('puts a project where its first row stood, so who waits stays first, and keeps the order in it', () => {

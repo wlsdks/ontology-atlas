@@ -18,6 +18,11 @@ const COLUMNS = {
   single: 'grid-cols-[minmax(0,1fr)]',
   /** The list is the work and the inspector its evidence. */
   inspector: 'grid-cols-[minmax(0,1fr)_var(--harness-inspector-w)]',
+  /**
+   * A file is opened from the list: the list stops at 840px, where a row's name and its size still read as
+   * one line, and the file takes the rest, at least two fifths, with its prose at a readable width.
+   */
+  opened: 'grid-cols-[minmax(0,52.5rem)_minmax(40%,1fr)] [&_[data-inspector-body]_:is(p,dl,ul)]:max-w-[40rem]',
   /** The right pane holds the reading (Conflicts: both sides' lines), so the list takes the narrow track. */
   reading: 'grid-cols-[var(--harness-inspector-w)_minmax(0,1fr)]',
 } as const;
