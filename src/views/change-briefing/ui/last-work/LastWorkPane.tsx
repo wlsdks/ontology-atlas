@@ -33,7 +33,7 @@ export function LastWorkPane({ file, notLookedAt, nameOf, nodes, asked, onReview
       : t(notLookedAt ? 'notLookedAtNote' : 'noConcept');
   const told = file.concepts.slice(0, CONCEPTS_TOLD);
   return <aside aria-label={t('paneLabel', { file: name })} data-testid="last-work-pane"
-    className="sticky top-[calc(var(--app-title-bar-height)+var(--page-toolbar-height)+1rem)] divide-y divide-[color:var(--color-border-soft)] rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)]">
+    className="sticky top-[calc(var(--app-title-bar-height)+var(--page-header-below,0px)+1rem)] divide-y divide-[color:var(--color-border-soft)] rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)]">
     {told.length === 0 ? <div className="p-[var(--card-pad)]">
       <h3 className="font-mono text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{name}</h3>
       <p className="mt-1 font-mono text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">{file.path}</p>

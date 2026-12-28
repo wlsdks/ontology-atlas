@@ -3,8 +3,6 @@ import { useTranslations } from 'use-intl';
 
 import { useLocalVaultState, useMapAddress } from '@/entities/vault-session';
 import { DESTINATION_ICON } from '@/shared/config/destinations';
-import { usePageFolds } from '@/shared/lib/navigation/use-page-folds';
-import { useMediaQuery } from '@/shared/lib/use-media-query';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { isOrganizationFolder, plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
 import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vault-handle';
@@ -12,6 +10,7 @@ import { PageHeaderBar, controlClass } from '@/shared/ui';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { Link } from '@/shared/ui/routing/link';
+import { ACTIONS_AS_ICONS } from '@/shared/ui/layout/page-header-bar';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { DocsVaultPage } from '@/views/docs-vault';
 import { LibraryConstellations } from '@/views/library';
@@ -20,8 +19,6 @@ import { documentReturn } from './document-return';
 import styles from './map-documents-workspace.module.css';
 
 type DocumentsView = 'documents' | 'sets';
-
-const ROOMY = '(min-width: 1024px)';
 
 const RETURN = {
   review: { label: 'backToReview', icon: DESTINATION_ICON.changes },
@@ -50,9 +47,6 @@ export function MapDocumentsWorkspace({ search }: { search: LibrarySearch }) {
     void navigate({ to: '/$locale/docs/', search: { ...search, ontologyView: next }, hash: true, resetScroll: false });
   };
 
-  // The title bar holds both on a page wider than the fold line; under it the views keep a row of their own.
-  const folds = usePageFolds();
-  const roomy = useMediaQuery(ROOMY) && !folds;
   const views = organizationFolder ? undefined : (
     <SegmentedControl<DocumentsView> value={view} onChange={selectView}
       ariaLabel={t('views')} size="lg" testId="map-documents-views"
@@ -69,7 +63,7 @@ export function MapDocumentsWorkspace({ search }: { search: LibrarySearch }) {
       className={controlClass({ shape: 'chip', size: 'lg', hoverSurface: 'lift', hoverInk: 'strong', className: 'flex-none' })}
     >
       <AtlasIcon name={backIcon} size={ICON_SIZE.md} />
-      <span>{t(backLabel)}</span>
+      <span className={ACTIONS_AS_ICONS.words}>{t(backLabel)}</span>
     </Link>
   );
 
@@ -77,11 +71,10 @@ export function MapDocumentsWorkspace({ search }: { search: LibrarySearch }) {
     <div data-testid="map-documents" className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
       <div className="topology-ui-scale shrink-0">
         <PageHeaderBar
-          frame="page"
           title={t('title')}
           titleAs="p"
-          tabs={roomy ? undefined : views}
-          actions={roomy ? <div className="flex items-center gap-4">{views}{wayBack}</div> : wayBack}
+          tabs={views}
+          actions={wayBack}
         />
       </div>
       <div key={view} data-testid="map-documents-panel" className={`flex min-h-0 min-w-0 flex-1 ${styles.panel}`}>

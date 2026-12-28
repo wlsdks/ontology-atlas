@@ -40,10 +40,11 @@ is a defect. Source: `docs/DESIGN-SYSTEM.md`, "Scale fixed contract" and
   Icons are one 20px step (`--app-nav-rail-icon-size`). It has no
   brand mark and no folder tile; its top cell clears the macOS window buttons.
 - One title bar, `--app-title-bar-height` (44px): the window draws no native
-  title, and the page's `PageHeaderBar` reads folder chip (`features/vault-switch`),
-  `/`, page name, live fact, actions. A page with views draws them and its
-  actions in a toolbar row under it, `--page-toolbar-height` (48px). A map
-  without the bar leads its top chrome with the folder chip.
+  title, and the page's `PageHeaderBar` reads page name (at x 84 of the
+  window on every page), folder chip (`features/vault-switch`), live fact,
+  views, actions. A page never says its name again under it. Views that do not
+  fit take a row under the bar, `--page-toolbar-height` (48px). A map without
+  the bar leads its top chrome with the folder chip.
   Rules: `docs/DESIGN-SYSTEM.md`, "Title bar".
 - Do not scale UI at 1920px and wider; only 2400px and wider may use 1.1×.
 - Body type is self-hosted Pretendard Variable.

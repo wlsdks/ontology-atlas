@@ -674,13 +674,13 @@ test.describe("the Library pane", () => {
           const box = door.getBoundingClientRect();
           return Math.abs(box.y + box.height / 2 - (barBox.y + bar.clientHeight / 2));
         })),
-        toolbars: document.querySelectorAll("[data-page-toolbar]").length,
+        rowsUnder: document.querySelectorAll("[data-page-header-below-space]").length,
       };
     });
     expect(headGeometry.inBar, "the doors are in the title bar").toBe(true);
     expect(headGeometry.unlabelled, "every door names itself").toBe(0);
     expect(headGeometry.offCentre, "the doors are centred on the bar").toBeLessThanOrEqual(1);
-    expect(headGeometry.toolbars, "no second bar stands under the title").toBe(0);
+    expect(headGeometry.rowsUnder, "no second bar stands under the title").toBe(0);
     await page.getByTestId("library-guide-open").click();
     await expect(page.getByTestId("library-guide-popover").getByRole("heading", { level: 2 })).toHaveText("How to use");
 

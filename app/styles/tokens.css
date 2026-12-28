@@ -389,9 +389,8 @@
   --app-title-bar-height: 44px;
 
   /*
-   * The row under the title bar on a page with views (`PageHeaderBar`'s `toolbar`): the view tabs at
-   * `body-lg` with the tab's actions on the right. The 44px bar cannot hold both at a size that puts
-   * the page's navigation above its controls, and the bar's height is pinned by the window buttons.
+   * The row under the title bar that a page's views take where the bar has no room for them
+   * (`PageHeaderBar`); the bar's own height is pinned by the window buttons.
    */
   --page-toolbar-height: 48px;
 

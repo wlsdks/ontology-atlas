@@ -35,6 +35,19 @@
     background: var(--color-canvas);
   }
 
+  /* The title bar stands on the frame, so under one the sheet starts at its foot, with its two round corners. */
+  [data-page-sheet] [data-page-header-bar]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    height: var(--radius-page);
+    background:
+      radial-gradient(circle at 100% 100%, transparent calc(var(--radius-page) - 0.5px), var(--frame-canvas) var(--radius-page)) left / var(--radius-page) 100% no-repeat,
+      radial-gradient(circle at 0 100%, transparent calc(var(--radius-page) - 0.5px), var(--frame-canvas) var(--radius-page)) right / var(--radius-page) 100% no-repeat;
+    pointer-events: none;
+  }
+
   /* Over what the page draws, whose own ground would cover a light drawn on the sheet itself. */
   [data-page-sheet]::after {
     content: "";

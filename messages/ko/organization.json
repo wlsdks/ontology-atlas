@@ -478,6 +478,7 @@
   },
   "deliverables": {
     "title": "산출물",
+    "noFolder": "폴더를 열면 산출물이 보여요",
     "report": "현황",
     "write": "새로 쓰기",
     "writeLine": "{kind} 쓰기",

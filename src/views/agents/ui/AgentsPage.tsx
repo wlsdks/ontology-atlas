@@ -18,12 +18,12 @@ import { queueAgentChatIntent, requestAgentChat } from '@/shared/lib/agent-chat/
 import { CLAUDE_RUNTIME } from '@/shared/lib/agent-chat/agent-runtimes';
 import { controlClass } from '@/shared/ui/control-class';
 import { cn } from '@/shared/lib/cn';
+import { ACTIONS_AS_ICONS } from '@/shared/ui/layout/page-header-bar';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { useSwapHeight } from '@/shared/lib/render-timing/use-presence';
 import { PAGE_FRAME, PAGE_FRAME_FORM, PAGE_LEDE } from '@/shared/ui/tokens/page-frame';
 import { agentsSearch } from '@/shared/lib/navigation/screen-searches';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
-import { usePageFolds } from '@/shared/lib/navigation/use-page-folds';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useScreenSearch } from '@/shared/lib/navigation/use-screen-search';
 
@@ -78,7 +78,6 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
     setShownTab(tab);
     capturePanelHeight();
   }
-  const folds = usePageFolds();
   const [listSeat, setListSeat] = useState<HTMLElement | null>(null);
   const runtimes = useAgentRuntimes(tab !== 'models');
   const [query, setQuery] = useArrivalMemory('agents:list-query', '');
@@ -93,7 +92,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
   /* The chat tab is as tall as the window, so its list scrolls in its own column. */
   const fillsWindow = tab === 'agents';
   const strip = (
-    <nav data-testid="agents-tabs" className="flex min-w-0 self-stretch">
+    <nav data-testid="agents-tabs" className="flex min-w-0">
       <TabBar
         placement="toolbar"
         idPrefix="agents"
@@ -105,7 +104,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
     </nav>
   );
   const actions = tab === 'models' ? null : (
-    <div className="flex items-center gap-5 @max-[40rem]/page:gap-2">
+    <div className="flex items-center gap-2">
       {tab === 'agents' ? (
         <Input
           aria-label={t('board.shelf.search')}
@@ -125,16 +124,16 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
         variant="outline"
         size="sm"
         data-testid="agents-find-again"
-        title={folds ? t(runtimes.checking ? 'board.finding' : 'board.findAgain') : undefined}
+        title={t(runtimes.checking ? 'board.finding' : 'board.findAgain')}
         busy={runtimes.checking}
         disabled={runtimes.runtimes === null}
-        className="grid @max-[40rem]/page:px-2"
+        className="grid in-[[data-actions-icons]]:px-2"
         onClick={() => announceAgentRuntimesChanged()}
       >
-        <RefreshCw aria-hidden size={ICON_SIZE.md} className="hidden @max-[40rem]/page:block" />
+        <RefreshCw aria-hidden size={ICON_SIZE.md} className={ACTIONS_AS_ICONS.icon} />
         {/* Both words hold one width, so the search box stays where it is. */}
-        <span aria-hidden={runtimes.checking} className={cn('col-start-1 row-start-1 @max-[40rem]/page:sr-only', runtimes.checking && 'invisible')}>{t('board.findAgain')}</span>
-        <span aria-hidden={!runtimes.checking} className={cn('col-start-1 row-start-1 @max-[40rem]/page:sr-only', !runtimes.checking && 'invisible')}>{t('board.finding')}</span>
+        <span aria-hidden={runtimes.checking} className={cn('col-start-1 row-start-1', ACTIONS_AS_ICONS.words, runtimes.checking && 'invisible')}>{t('board.findAgain')}</span>
+        <span aria-hidden={!runtimes.checking} className={cn('col-start-1 row-start-1', ACTIONS_AS_ICONS.words, !runtimes.checking && 'invisible')}>{t('board.finding')}</span>
       </Button>
     </div>
   );
@@ -185,7 +184,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
       className={cn('flex flex-col', fillsWindow ? 'h-full min-h-0' : 'flex-1')}
       data-agents-tab={tab}
     >
-      <PageHeaderBar frame="page" title={t('title')} list={tab === 'mcp' ? <span ref={setListSeat} className="contents" /> : null} tabs={strip} actions={actions} />
+      <PageHeaderBar title={t('title')} list={tab === 'mcp' ? <span ref={setListSeat} className="contents" /> : null} tabs={strip} actions={actions} />
       {panel}
     </main>
   );

@@ -315,7 +315,6 @@ export function ForYouView({ state: folderState, reads, nowMs, folderName, onOpe
         className="flex min-h-0 min-w-0 flex-1 flex-col text-[color:var(--color-text-primary)]"
       >
         <PageHeaderBar
-          frame="panes"
           title={t('title')}
           list={state === 'ready' && !empty ? <span ref={setListSeat} className="contents" /> : null}
           onMetaAway={setHeadAway}

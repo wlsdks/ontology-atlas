@@ -129,7 +129,7 @@ Empty submission focuses the name and leaves the automatic address folded until 
 Create is a **different screen from edit**, not the same one with fewer values. Creating asks for one thing — make a project — so the screen asks for exactly the four fields that make one, and nothing else is on top of them.
 
 - **Three essential fields, first screen, no scroll** — name · status · short description (2026-12-14: the category, which read as a second status, left the create form; it keeps its default and stays editable in the full editor). The whole screen fits without scrolling (verified at 1512×950, 1024 and 768).
-- **The shared title bar** (2026-12-14) reads the folder chip / Domains / New project, as the rest of Domains does.
+- **The shared title bar** (2026-12-14) reads Domains and the folder, as the rest of Domains does; the page's own heading under it says New project.
 - **The document address (slug) is a caption, not a field.** It is derived from the name; "Set it myself" opens the real input inline (validation errors targeting it open it automatically).
 - **Everything else is folded into "Fill in more"** — nameEn, detail, tags, stack, links, dependencies, dates, owner, icon, progress, hub flag. The user opens it; a validation error inside it opens it too.
 - **Actions come after the form** — Create & continue / Create & return / Cancel. The old top save cluster is gone in create mode (it let you press "create" before seeing a single input); edit mode keeps its sticky bar.

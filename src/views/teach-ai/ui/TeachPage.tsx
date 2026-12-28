@@ -18,6 +18,7 @@ import { useSwapHeight } from '@/shared/lib/render-timing/use-presence';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { Button, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { LastHandWriteLine } from '@/shared/ui/status/last-hand-write-line';
+import { ACTIONS_AS_ICONS } from '@/shared/ui/layout/page-header-bar';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
@@ -50,7 +51,7 @@ export function TeachPage({ work, handed, entry }: { work: string | undefined; h
   return (
     <div className={PAGE}>
       <main id="main" tabIndex={-1} data-testid="teach" data-teach-state="no-folder" className={MAIN}>
-        <PageHeaderBar frame="page" title={t('title')} />
+        <PageHeaderBar title={t('title')} />
         <div className={cn(PAGE_FRAME, PAGE_STAGE_FILL)}>
           <WaitStage title={t('first.question')} className={PAGE_WAIT_LIFT} action={<OpenVaultCta testId="teach-open-vault" />} />
         </div>
@@ -125,7 +126,6 @@ function TeachFolderPage({ rootPath, folderStamp, brought }: { rootPath: string;
     <div className={PAGE}>
       <main id="main" tabIndex={-1} data-testid="teach" data-teach-state={shown} onKeyDown={leave} className={cn(MAIN, 'min-h-0')}>
         <PageHeaderBar
-          frame="page"
           title={t('title')}
           list={shown === 'job' && !atRest ? <span ref={setListSeat} className="contents" /> : null}
           door={acts.removed === null ? undefined : (
@@ -140,7 +140,7 @@ function TeachFolderPage({ rootPath, folderStamp, brought }: { rootPath: string;
               {isNewListed ? null : (
                 <Button size="sm" variant="outline" className="flex-none" onClick={() => folder.addJob()} data-testid="teach-add">
                   <Plus size={ICON_SIZE.md} aria-hidden />
-                  {t('jobs.add')}
+                  <span className={ACTIONS_AS_ICONS.words}>{t('jobs.add')}</span>
                 </Button>
               )}
             </>

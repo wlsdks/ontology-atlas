@@ -71,7 +71,7 @@ export function OrganizationAutomationsPage() {
         data-automations-state={state}
         className="flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]"
       >
-        <PageHeaderBar frame="page" title={tPage('title')} />
+        <PageHeaderBar title={tPage('title')} />
         <div className={cn(PAGE_FRAME, '@container/automations flex flex-col gap-6', state === 'list' || state === 'empty' ? 'pb-16' : PAGE_STAGE_FILL)}>
           <p data-testid="organization-automations-purpose" className="max-w-[var(--measure-stage-column)] break-words text-body leading-body text-[color:var(--color-text-secondary)]">{t('purpose')}</p>
           {files.last ? (

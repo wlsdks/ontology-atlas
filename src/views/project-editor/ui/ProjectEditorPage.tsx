@@ -260,15 +260,8 @@ function EditorContent({
       <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)] pb-10">
       {/* The bar names the place, as on Overview's other screens; the page keeps the one h1. */}
       <PageHeaderBar
-        frame="page"
         title={tSelector("headerTitle")}
         titleAs="p"
-        meta={pageTitle ? (
-          <span data-testid="project-editor-crumb" className="flex items-baseline gap-2 text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
-            <span aria-hidden className="text-body leading-body text-[color:var(--color-text-quaternary)]">/</span>
-            {pageTitle}
-          </span>
-        ) : null}
       />
       <div className={PAGE_FRAME_FORM}>
         <Link
