@@ -1,4 +1,5 @@
-import { useCallback, useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { useRouter } from "@tanstack/react-router";
 
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
@@ -16,7 +17,8 @@ export type NameCommit = (hash: string | null, options: { replace: boolean }) =>
 /**
  * The past commit a person opened, and the address that names it: each one opened is a step Back
  * returns from. A plain arrival, as the rail makes, gives back what this folder had open last.
- * `onStep` hears of what a step back or forward opened.
+ * `onStep` hears of what a step back or forward opened, and again once the router has put the scrollers
+ * back as that step left them.
  */
 export function useOpenedCommit(vaultPath: string, named: string | null, nameCommit: NameCommit, onStep: (hash: string | null) => void) {
   const [opened, keep] = useArrivalMemory<OpenedCommit | null>(`${vaultPath}:git-opened-commit`, null);
@@ -45,6 +47,17 @@ export function useOpenedCommit(vaultPath: string, named: string | null, nameCom
     [keep, goTo],
   );
 
+  const step = useRef<{ hash: string | null } | null>(null);
+  const router = useRouter();
+  useEffect(
+    () =>
+      router.subscribe("onRendered", () => {
+        if (step.current) heard.current(step.current.hash);
+        step.current = null;
+      }),
+    [router, heard],
+  );
+
   const hasArrived = useRef(false);
   useLayoutEffect(() => {
     const isArrival = !hasArrived.current;
@@ -61,7 +74,9 @@ export function useOpenedCommit(vaultPath: string, named: string | null, nameCom
     }
     latest.current = named === null ? null : { hash: named, changedMeanwhile: NONE_MEANWHILE };
     keep(latest.current);
-    if (!isArrival) heard.current(named);
+    if (isArrival) return;
+    step.current = { hash: named };
+    heard.current(named);
   }, [named, goTo, keep, heard]);
 
   return [opened, open] as const;
