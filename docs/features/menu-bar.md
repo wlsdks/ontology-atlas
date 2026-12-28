@@ -259,7 +259,7 @@ waits, for what, and how many more do.
   back within about half a minute. There are five: a family in line, a concert, a tower that comes down, a large one with
   small ones behind it, and the friends' own turn. At most one a day, none while Atlas is in front, with **Reduce
   motion**, or where the screen has no room for them. A session that waits ends it at once. **Moru's shows** turns it off.
-- **Fetch one yourself.** Press Moru in the panel five times within three seconds, while nobody waits.
+- **Fetch one yourself.** Press Moru in the panel five times within three seconds, with a folder open and while nobody waits.
 - **Press a dancer** and it laughs.
 - **Stroke him.** Move the pointer to and fro over Moru where he stands, and he laughs.
 - **At night**, from midnight to five, he nods off in place of a trick.
