@@ -4,7 +4,7 @@ use std::path::Path;
 
 use task_changes::{Extent, Landed, Worktree};
 
-use crate::shop::{Shop, commit, git, names, write};
+use crate::shop::{Shop, commit, git, names, of, write};
 
 /// How a branch comes into main.
 #[derive(Debug, Clone, Copy)]
@@ -273,6 +273,7 @@ fn a_task_that_went_on_in_a_second_branch_did_not_land_by_that() {
     let worktree = Worktree {
         folder: folder.clone(),
         began_at: None,
+        counted_from: None,
     };
     shop.ask("task", Ok(worktree));
     let changes = shop.changes("task");
@@ -281,6 +282,28 @@ fn a_task_that_went_on_in_a_second_branch_did_not_land_by_that() {
 
     lands(&shop, &folder, "second", Lands::ByMergeCommit);
     assert_eq!(shop.changes("task").landed, Landed::Whole);
+}
+
+#[test]
+fn a_work_in_the_folder_of_the_repository_is_counted_from_the_commit_it_names() {
+    let mut shop = Shop::new();
+    let main = shop.main();
+    commits(&main, "before.ts");
+    let start = git(&main, &["rev-parse", "HEAD"]);
+    commits(&main, "mine.ts");
+    write(&main, "next.ts", "next\n");
+    let mut work = Worktree {
+        folder: main,
+        began_at: Some(start.clone()),
+        counted_from: None,
+    };
+    shop.ask("task", Ok(work.clone()));
+    let logs_alone = of(&shop.read(), "task").map(|changes| names(&changes).join(" "));
+    assert_ne!(logs_alone, Ok("mine.ts next.ts".to_string()));
+
+    work.counted_from = Some(start);
+    shop.ask("task", Ok(work));
+    assert_eq!(names(&shop.changes("task")), ["mine.ts", "next.ts"]);
 }
 
 #[test]
@@ -316,7 +339,14 @@ fn a_task_begun_on_work_that_did_not_land_is_counted_from_there() {
     // The log of the branch tells it too.
     let folder = task;
     let began_at = None;
-    shop.ask("task", Ok(Worktree { folder, began_at }));
+    shop.ask(
+        "task",
+        Ok(Worktree {
+            folder,
+            began_at,
+            counted_from: None,
+        }),
+    );
     let changes = shop.changes("task");
     assert_eq!(names(&changes), ["mine.ts"]);
     assert_eq!(changes.total.extent, Extent::Whole);

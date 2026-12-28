@@ -109,6 +109,22 @@
       "projects_folder_change": {
         "title": "Atlas closed before it recorded which projects you opened",
         "look": "Open that folder again to see which are open now."
+      },
+      "ticket_write": {
+        "title": "Atlas closed before it recorded whether your ticket was written",
+        "look": "Look for it in Tickets. If it is not there, write it again."
+      },
+      "ticket_settle": {
+        "title": "Atlas closed before it recorded what you decided about work that was left",
+        "look": "Tickets shows what is still left. Decide again there if it is not as you wanted."
+      },
+      "ticket_remove": {
+        "title": "Atlas closed before it recorded whether {on} was deleted or put back",
+        "look": "Tickets shows whether it is there now. One that is gone can no longer be put back, but its branch and its changes stay."
+      },
+      "tickets_rule_add": {
+        "title": "Atlas closed before it recorded whether the ticket rule was added",
+        "look": "Look at the end of AGENTS.md and CLAUDE.md in the project. A file that got the rule has a part called “Tickets” there."
       }
     },
     "about": "About",
@@ -256,6 +272,7 @@
     "keep": "Keep",
     "improve": "Open in Improve",
     "notNow": "Not now",
+    "tickets": "See it in Tickets",
     "map": "Show on the map"
   },
   "keys": "↵ keep · N not now · J/K move",

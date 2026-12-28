@@ -107,6 +107,7 @@ fn a_branch_whose_beginning_was_forgotten_is_counted_from_main() {
         Ok(Worktree {
             folder: task,
             began_at: None,
+            counted_from: None,
         }),
     );
     assert_eq!(names(&shop.changes("task")), ["mine.ts"]);
@@ -271,6 +272,7 @@ fn a_worktree_in_the_middle_of_something_says_so_and_spoils_no_other() {
         Ok(Worktree {
             folder,
             began_at: None,
+            counted_from: None,
         }),
     );
     shop.ask("gone", Err(NotRead::Gone));

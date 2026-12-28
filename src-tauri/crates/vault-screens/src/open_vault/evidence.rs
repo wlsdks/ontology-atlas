@@ -56,6 +56,7 @@ enum GitEvidence {
 
 /// One folder at one revision: which concepts a file touches, and the code folders files lie in.
 struct HeldFileConcepts {
+    rows: EvidenceRows,
     concepts: FileConcepts,
     folders: Arc<HeldCodeFolders>,
 }
@@ -169,6 +170,7 @@ async fn file_concepts(
         run_blocking(move || {
             Ok(Some(HeldFileConcepts {
                 concepts: FileConcepts::of(&rows, folders.choice()),
+                rows,
                 folders,
             }))
         })

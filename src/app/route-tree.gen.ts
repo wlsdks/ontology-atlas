@@ -34,6 +34,7 @@ import { Route as LocaleAppOrganizationRouteImport } from './routes/$locale/_app
 import { Route as LocaleAppOrganizationMapRouteImport } from './routes/$locale/_app/organization-map';
 import { Route as LocaleAppProjectsRouteImport } from './routes/$locale/_app/projects';
 import { Route as LocaleAppTeachRouteImport } from './routes/$locale/_app/teach';
+import { Route as LocaleAppTicketsRouteImport } from './routes/$locale/_app/tickets';
 import { Route as LocaleAppTodayRouteImport } from './routes/$locale/_app/today';
 import { Route as LocaleAppTopologyRouteImport } from './routes/$locale/_app/topology';
 import { Route as LocaleAppUnknownsRouteImport } from './routes/$locale/_app/unknowns';
@@ -175,6 +176,11 @@ const LocaleAppTeachRoute = LocaleAppTeachRouteImport.update({
   path: '/teach',
   getParentRoute: () => LocaleAppRouteRoute,
 } as any);
+const LocaleAppTicketsRoute = LocaleAppTicketsRouteImport.update({
+  id: '/tickets',
+  path: '/tickets',
+  getParentRoute: () => LocaleAppRouteRoute,
+} as any);
 const LocaleAppTodayRoute = LocaleAppTodayRouteImport.update({
   id: '/today',
   path: '/today',
@@ -276,6 +282,7 @@ export interface FileRoutesByFullPath {
   '/$locale/organization-map': typeof LocaleAppOrganizationMapRoute;
   '/$locale/projects': typeof LocaleAppProjectsRoute;
   '/$locale/teach': typeof LocaleAppTeachRoute;
+  '/$locale/tickets': typeof LocaleAppTicketsRoute;
   '/$locale/today': typeof LocaleAppTodayRoute;
   '/$locale/topology': typeof LocaleAppTopologyRoute;
   '/$locale/unknowns': typeof LocaleAppUnknownsRoute;
@@ -316,6 +323,7 @@ export interface FileRoutesByTo {
   '/$locale/organization-map': typeof LocaleAppOrganizationMapRoute;
   '/$locale/projects': typeof LocaleAppProjectsRoute;
   '/$locale/teach': typeof LocaleAppTeachRoute;
+  '/$locale/tickets': typeof LocaleAppTicketsRoute;
   '/$locale/today': typeof LocaleAppTodayRoute;
   '/$locale/topology': typeof LocaleAppTopologyRoute;
   '/$locale/unknowns': typeof LocaleAppUnknownsRoute;
@@ -358,6 +366,7 @@ export interface FileRoutesById {
   '/$locale/_app/organization-map': typeof LocaleAppOrganizationMapRoute;
   '/$locale/_app/projects': typeof LocaleAppProjectsRoute;
   '/$locale/_app/teach': typeof LocaleAppTeachRoute;
+  '/$locale/_app/tickets': typeof LocaleAppTicketsRoute;
   '/$locale/_app/today': typeof LocaleAppTodayRoute;
   '/$locale/_app/topology': typeof LocaleAppTopologyRoute;
   '/$locale/_app/unknowns': typeof LocaleAppUnknownsRoute;
@@ -400,6 +409,7 @@ export interface FileRouteTypes {
     | '/$locale/organization-map'
     | '/$locale/projects'
     | '/$locale/teach'
+    | '/$locale/tickets'
     | '/$locale/today'
     | '/$locale/topology'
     | '/$locale/unknowns'
@@ -440,6 +450,7 @@ export interface FileRouteTypes {
     | '/$locale/organization-map'
     | '/$locale/projects'
     | '/$locale/teach'
+    | '/$locale/tickets'
     | '/$locale/today'
     | '/$locale/topology'
     | '/$locale/unknowns'
@@ -481,6 +492,7 @@ export interface FileRouteTypes {
     | '/$locale/_app/organization-map'
     | '/$locale/_app/projects'
     | '/$locale/_app/teach'
+    | '/$locale/_app/tickets'
     | '/$locale/_app/today'
     | '/$locale/_app/topology'
     | '/$locale/_app/unknowns'
@@ -681,6 +693,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocaleAppTeachRouteImport;
       parentRoute: typeof LocaleAppRouteRoute;
     };
+    '/$locale/_app/tickets': {
+      id: '/$locale/_app/tickets';
+      path: '/tickets';
+      fullPath: '/$locale/tickets';
+      preLoaderRoute: typeof LocaleAppTicketsRouteImport;
+      parentRoute: typeof LocaleAppRouteRoute;
+    };
     '/$locale/_app/today': {
       id: '/$locale/_app/today';
       path: '/today';
@@ -810,6 +829,7 @@ interface LocaleAppRouteRouteChildren {
   LocaleAppOrganizationMapRoute: typeof LocaleAppOrganizationMapRoute;
   LocaleAppProjectsRoute: typeof LocaleAppProjectsRoute;
   LocaleAppTeachRoute: typeof LocaleAppTeachRoute;
+  LocaleAppTicketsRoute: typeof LocaleAppTicketsRoute;
   LocaleAppTodayRoute: typeof LocaleAppTodayRoute;
   LocaleAppTopologyRoute: typeof LocaleAppTopologyRoute;
   LocaleAppUnknownsRoute: typeof LocaleAppUnknownsRoute;
@@ -844,6 +864,7 @@ const LocaleAppRouteRouteChildren: LocaleAppRouteRouteChildren = {
   LocaleAppOrganizationMapRoute: LocaleAppOrganizationMapRoute,
   LocaleAppProjectsRoute: LocaleAppProjectsRoute,
   LocaleAppTeachRoute: LocaleAppTeachRoute,
+  LocaleAppTicketsRoute: LocaleAppTicketsRoute,
   LocaleAppTodayRoute: LocaleAppTodayRoute,
   LocaleAppTopologyRoute: LocaleAppTopologyRoute,
   LocaleAppUnknownsRoute: LocaleAppUnknownsRoute,

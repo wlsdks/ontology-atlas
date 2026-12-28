@@ -296,6 +296,8 @@
     "connectSource": "Connect a source",
     "disconnectSource": "Disconnect a source",
     "judgeMeaning": "Judge the recorded meaning",
+    "startTicket": "Write a work ticket",
+    "updateTicket": "Add to a work ticket",
     "findTools": "Find a tool",
     "askPerson": "Ask you",
     "showPlan": "Show the plan"

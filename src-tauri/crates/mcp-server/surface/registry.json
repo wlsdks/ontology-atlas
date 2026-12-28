@@ -20,6 +20,10 @@
     "analyze_repo_structure",
     "infer_imports"
   ],
+  "ticketTools": [
+    "start_ticket",
+    "update_ticket"
+  ],
   "retiredTools": [
     {
       "name": "get_concept",

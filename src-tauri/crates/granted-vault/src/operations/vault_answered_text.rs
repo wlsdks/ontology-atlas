@@ -19,7 +19,8 @@ pub(crate) struct VaultAnsweredTextInput {
 
 impl Operation for VaultAnsweredText {
     const NAME: &'static str = "vault_answered_text";
-    const SUMMARY: &'static str = "A document with a person's own answer in it, or null when it does not ask the question.";
+    const SUMMARY: &'static str =
+        "A document with a person's own answer in it, or null when it does not ask the question.";
 }
 
 impl Query for VaultAnsweredText {

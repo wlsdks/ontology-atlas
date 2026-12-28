@@ -1655,12 +1655,28 @@ describe('a change without an ending', () => {
     expect(cutOffAddress({ kind: 'cutOff', cutOff: { ...removal, act, inOpenFolder: true } })).toMatchObject({ search });
   });
 
+  it.each(['ticket_write', 'ticket_settle', 'ticket_remove', 'tickets_rule_add'])('leads a cut-off %s to Tickets', (act) => {
+    expect(cutOffAddress({ kind: 'cutOff', cutOff: { ...removal, act, inCodeFolder: true } })).toMatchObject({ to: '/$locale/tickets/' });
+  });
+
   it.each(['en', 'ko', 'ja', 'zh'])('names the buttons as they read there (%s)', async (locale) => {
     const catalogue = async (name: string) => (await import(`../../../../messages/${locale}/${name}.json`)).default;
     const { act } = (await catalogue('forYou')).cutOff;
     const { result } = (await catalogue('topology')).workarounds;
     expect(act.work_status_cleanup.look).toContain((await catalogue('workStatus')).cleanup.button);
     for (const button of [result.discard, result.removeWorktree, result.deleteRest]) expect(act.fix_worktree_delete.look).toContain(button);
+  });
+
+  it.each([
+    ['ticket_write', '/code/shop'],
+    ['ticket_settle', '/code/shop'],
+    ['ticket_remove', 'T-12'],
+    ['tickets_rule_add', '/code/shop'],
+  ])('says in its own words what became of a cut-off %s', (act, on) => {
+    renderView(cutOff({ ...removal, act, on }));
+    const own = words.act[act as 'ticket_write'];
+    expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent(own.title.replace('{on}', on));
+    expect(within(stage()).getByText(own.look)).toBeInTheDocument();
   });
 
   it('does not say that nothing waits while its log could not be read', () => {

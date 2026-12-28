@@ -41,7 +41,7 @@ async function sentRequest(page: LibraryPage) {
   await prompted(page.bridge);
   const chat = screen.getByTestId('agent-talk-panel');
   await waitFor(() => expect(chat.querySelectorAll('[data-talk-entry="user"]')).toHaveLength(1));
-  return chat.querySelector('[data-talk-entry="user"]')!.textContent;
+  return chat.querySelector('[data-talk-entry="user"] p')!.textContent;
 }
 
 describe('a request the Library writes is one sentence in the conversation', () => {

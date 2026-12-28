@@ -424,8 +424,10 @@ fn holders_after(held: &HeldFileConcepts, read: Option<&GitRead>, paths: &[&Path
 
 fn held_file_concepts(vault: &Path) -> HeldFileConcepts {
     let folders = Arc::new(HeldCodeFolders::of(vault));
+    let rows = rows(vault);
     HeldFileConcepts {
-        concepts: FileConcepts::of(&rows(vault), folders.choice()),
+        concepts: FileConcepts::of(&rows, folders.choice()),
+        rows,
         folders,
     }
 }

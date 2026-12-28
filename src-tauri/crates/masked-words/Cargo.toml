@@ -1,0 +1,31 @@
+[package]
+name = "masked-words"
+version = "0.1.0"
+description = "What a person or an agent wrote, with what may be a secret masked, for the lines Atlas keeps of a work"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "shared"
+stands_on = ["confined-files"]
+
+[lib]
+doctest = false
+
+[features]
+# Ways a secret is written down, for the tests of what keeps masked words. The released program never
+# enables it.
+test-hooks = []
+
+[dependencies]
+# One spelling of a letter written two ways.
+confined-files = { path = "../confined-files" }
+# Which characters are letters, digits and marks; already in the graph.
+icu_properties = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+secret-text = { path = "../secret-text" }
+
+[lints]
+workspace = true

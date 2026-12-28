@@ -1,0 +1,183 @@
+//! What is asked of Git beside [`GitNow`]: what a work changed, what that is counted from, and the branches
+//! main does not have.
+
+use std::collections::HashMap;
+use std::path::Path;
+
+use atlas_contract::{Count, Moment};
+use hardened_git::{GitInvocation, run_git};
+use work_tickets::{Landed, Ticket};
+
+use super::operations::LinesChanged;
+
+/// Names and numbers, of a change of any size.
+const MOST_OUTPUT: usize = 64 * 1024 * 1024;
+
+/// What Git printed where it exited 0.
+fn printed(folder: &Path, args: &[&str]) -> Option<Vec<u8>> {
+    printed_for(folder, args, None)
+}
+
+fn printed_for(folder: &Path, args: &[&str], stdin: Option<&[u8]>) -> Option<Vec<u8>> {
+    let args: Vec<String> = args.iter().map(ToString::to_string).collect();
+    let mut invocation = GitInvocation::new(folder, &args);
+    invocation.max_output = MOST_OUTPUT;
+    invocation.stdin = stdin;
+    let output = run_git(invocation).ok()?;
+    output.success().then_some(output.stdout)
+}
+
+fn line(folder: &Path, args: &[&str]) -> Option<String> {
+    let printed = String::from_utf8(printed(folder, args)?).ok()?;
+    printed.lines().next().map(str::to_string)
+}
+
+fn is_ancestor(folder: &Path, older: &str, newer: &str) -> bool {
+    printed(folder, &["merge-base", "--is-ancestor", older, newer]).is_some()
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Changed {
+    /// From the top of the repository: the name it has, then the one it had where it moved.
+    pub(super) names: Vec<String>,
+    pub(super) lines: Option<LinesChanged>,
+}
+
+impl Changed {
+    pub(super) fn path(&self) -> &str {
+        self.names.first().map_or("", String::as_str)
+    }
+}
+
+/// The files that differ between the two commits. `None` where Git does not have one of them any more.
+pub(super) fn committed(folder: &Path, base: &str, commit: &str) -> Option<Vec<Changed>> {
+    let args = [
+        "diff",
+        "--numstat",
+        "-z",
+        "--no-color",
+        "-M",
+        "-l1000",
+        base,
+        commit,
+        "--",
+    ];
+    let printed = printed(folder, &args)?;
+    let mut fields = printed
+        .split(|byte| *byte == 0)
+        .map(|field| String::from_utf8_lossy(field).into_owned());
+    let mut changed = Vec::new();
+    while let Some(row) = fields.next() {
+        let mut parts = row.splitn(3, '\t');
+        let (Some(added), Some(removed), Some(name)) = (parts.next(), parts.next(), parts.next())
+        else {
+            continue;
+        };
+        let names = if name.is_empty() {
+            let (Some(before), Some(now)) = (fields.next(), fields.next()) else {
+                break;
+            };
+            vec![now, before]
+        } else {
+            vec![name.to_string()]
+        };
+        let count = |text: &str| text.parse().ok().map(Count::of);
+        // A picture has `-` for both.
+        let lines = count(added).zip(count(removed));
+        changed.push(Changed {
+            names,
+            lines: lines.map(|(added, removed)| LinesChanged { added, removed }),
+        });
+    }
+    Some(changed)
+}
+
+/// Where the changes up to `commit` are counted from: the newest commit of main it has, or `start` where the
+/// work began later on its branch.
+pub(super) fn base_of(
+    folder: &Path,
+    start: Option<&str>,
+    commit: &str,
+    main_tips: &[String],
+) -> Option<String> {
+    let mut args = vec!["merge-base", commit];
+    args.extend(main_tips.iter().map(String::as_str));
+    let fork = (!main_tips.is_empty())
+        .then(|| line(folder, &args))
+        .flatten();
+    let start = start.filter(|start| is_ancestor(folder, start, commit));
+    match (fork, start) {
+        (Some(fork), Some(start)) if is_ancestor(folder, &fork, start) => Some(start.to_string()),
+        (Some(fork), _) => Some(fork),
+        (None, start) => start.map(str::to_string),
+    }
+}
+
+/// [`base_of`] once main has the work, for main has all of it then: as main stood before.
+pub(super) fn base_before(folder: &Path, ticket: &Ticket, landed: &Landed) -> Option<String> {
+    let commit = ticket.commit.as_deref()?;
+    let start = ticket.start.as_deref();
+    let before = line(
+        folder,
+        &["rev-parse", "--verify", &format!("{}^1", landed.commit)],
+    );
+    if landed.commit == commit {
+        // It was made on main, or main was moved up to it, so there is no other line to count from.
+        let start = start.filter(|start| is_ancestor(folder, start, commit));
+        return start.map(str::to_string).or(before);
+    }
+    base_of(folder, start, commit, &[before?])
+}
+
+pub(super) fn committed_at(folder: &Path, commit: &str) -> Option<Moment> {
+    moment(&line(folder, &["show", "-s", "--format=%ct", commit])?)
+}
+
+/// [`committed_at`] of many at once, without those Git has cleared away. `None` where it did not answer.
+pub(super) fn all_committed_at(folder: &Path, commits: &[&str]) -> Option<HashMap<String, Moment>> {
+    let args = [
+        "log",
+        "--no-walk=unsorted",
+        "--ignore-missing",
+        "--format=%H %ct",
+        "--stdin",
+    ];
+    let printed = printed_for(folder, &args, Some(commits.join("\n").as_bytes()))?;
+    let rows = String::from_utf8_lossy(&printed).into_owned();
+    let read = rows.lines().filter_map(|row| {
+        let (commit, at) = row.split_once(' ')?;
+        Some((commit.to_string(), moment(at)?))
+    });
+    Some(read.collect())
+}
+
+fn moment(seconds: &str) -> Option<Moment> {
+    let seconds: i64 = seconds.trim().parse().ok()?;
+    Moment::at_epoch_ms(seconds.checked_mul(1000)?)
+}
+
+/// The branches with commits that no tip of main has, each with its newest commit and the time of that.
+pub(super) fn not_in_main(folder: &Path, main_tips: &[String]) -> Vec<(String, String, Moment)> {
+    if main_tips.is_empty() {
+        return Vec::new();
+    }
+    let without: Vec<String> = main_tips
+        .iter()
+        .map(|tip| format!("--no-merged={tip}"))
+        .collect();
+    let mut args = vec!["for-each-ref"];
+    args.extend(without.iter().map(String::as_str));
+    args.extend([
+        "--format=%(objectname) %(committerdate:unix) %(refname)",
+        "refs/heads/",
+    ]);
+    let rows = printed(folder, &args).unwrap_or_default();
+    let rows = String::from_utf8_lossy(&rows).into_owned();
+    let read = rows.lines().filter_map(|row| {
+        let mut fields = row.splitn(3, ' ');
+        let (commit, at) = (fields.next()?, moment(fields.next()?)?);
+        let branch = fields.next()?.strip_prefix("refs/heads/")?;
+        Some((branch.to_string(), commit.to_string(), at))
+    });
+    read.collect()
+}

@@ -80,7 +80,7 @@ mod write_plan;
 
 pub use absorbed_file::{
     ABSORB_BACKUP_SUFFIX, ABSORBED_FILE_MAX_BYTES, AbsorbRepository, AbsorbedFile,
-    AbsorbedFileRefusal, AbsorbedPlace,
+    AbsorbedFileRefusal, AbsorbedPlace, writable_at_top,
 };
 pub use atomic_write::{
     AtomicWrite, ConflictReport, Expectation, VaultConflict, WriteError, WriteErrorClass,

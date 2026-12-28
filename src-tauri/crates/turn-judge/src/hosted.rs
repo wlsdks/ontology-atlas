@@ -31,11 +31,13 @@ pub enum Review {
 }
 
 impl Review {
-    /// A tool of the Atlas server that no line calls a read writes.
+    /// A tool of the Atlas server that no line calls a read or a note writes.
     pub fn of(tool: Option<&str>, atlas_server: Option<&str>) -> Self {
         let tool = tool.zip(atlas_server);
         match tool.and_then(|(tool, server)| atlas_tool(tool, server)) {
-            Some(tool) if !matches!(rule_of(tool), Some(ToolRule::Reads)) => Self::OntologyWrite,
+            Some(tool) if !matches!(rule_of(tool), Some(ToolRule::Reads | ToolRule::OwnNotes)) => {
+                Self::OntologyWrite
+            }
             _ => Self::Permission,
         }
     }

@@ -642,6 +642,7 @@
 
   /* Drop shadow alphas snap to an 8-step canon scale, siblings of a22/a42/a46. */
   --color-shadow-a12: rgba(0, 0, 0, 0.12);
+  --color-shadow-a18: rgba(0, 0, 0, 0.18);
   --color-shadow-a35: rgba(0, 0, 0, 0.35);
 
   /* overlay-recessed (darkening inset surface) alpha extension — existing
