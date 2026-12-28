@@ -79,7 +79,27 @@
     },
     "shelf": {
       "search": "按名称查找",
-      "none": "没有与“{query}”匹配的智能体"
+      "none": "没有与“{query}”匹配的智能体。请换个名称查找。",
+      "alsoCalled": {
+        "claude-acp": "克劳德",
+        "codex-acp": "Codex",
+        "cursor": "Cursor",
+        "gemini": "Gemini",
+        "github-copilot-cli": "GitHub Copilot",
+        "antigravity-acp": "反重力",
+        "grok-build": "Grok",
+        "qwen-code": "千问, 通义千问",
+        "kimi-code": "月之暗面",
+        "kimi": "月之暗面",
+        "goose": "goose",
+        "devin": "Devin",
+        "opencode": "OpenCode",
+        "amp-acp": "Amp",
+        "mistral-vibe": "Mistral",
+        "minimax-code": "MiniMax",
+        "gitlab-duo": "极狐",
+        "cline": "Cline"
+      }
     }
   },
   "models": {

@@ -79,7 +79,27 @@
     },
     "shelf": {
       "search": "이름으로 찾기",
-      "none": "‘{query}’에 맞는 에이전트가 없어요"
+      "none": "“{query}”에 맞는 에이전트가 없어요. 다른 이름으로 찾아보세요.",
+      "alsoCalled": {
+        "claude-acp": "클로드, 클로드 코드",
+        "codex-acp": "코덱스",
+        "cursor": "커서",
+        "gemini": "제미나이, 제미니",
+        "github-copilot-cli": "깃허브 코파일럿, 깃헙 코파일럿",
+        "antigravity-acp": "안티그래비티, 구글 안티그래비티",
+        "grok-build": "그록",
+        "qwen-code": "큐원, 큐웬",
+        "kimi-code": "키미",
+        "kimi": "키미",
+        "goose": "구스",
+        "devin": "데빈",
+        "opencode": "오픈코드",
+        "amp-acp": "앰프",
+        "mistral-vibe": "미스트랄",
+        "minimax-code": "미니맥스",
+        "gitlab-duo": "깃랩 듀오",
+        "cline": "클라인"
+      }
     }
   },
   "models": {

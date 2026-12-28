@@ -79,7 +79,27 @@
     },
     "shelf": {
       "search": "名前で検索",
-      "none": "「{query}」に合うエージェントはありません"
+      "none": "「{query}」に合うエージェントはありません。別の名前で検索してください。",
+      "alsoCalled": {
+        "claude-acp": "クロード, クロードコード",
+        "codex-acp": "コーデックス, コデックス",
+        "cursor": "カーソル",
+        "gemini": "ジェミニ",
+        "github-copilot-cli": "ギットハブ コパイロット",
+        "antigravity-acp": "アンチグラビティ",
+        "grok-build": "グロック",
+        "qwen-code": "クウェン",
+        "kimi-code": "キミ",
+        "kimi": "キミ",
+        "goose": "グース",
+        "devin": "デビン",
+        "opencode": "オープンコード",
+        "amp-acp": "アンプ",
+        "mistral-vibe": "ミストラル",
+        "minimax-code": "ミニマックス",
+        "gitlab-duo": "ギットラブ デュオ",
+        "cline": "クライン"
+      }
     }
   },
   "models": {

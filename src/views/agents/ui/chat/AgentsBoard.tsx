@@ -53,7 +53,7 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
   const codexEntry = chatOf(CODEX);
   const accounts = useAgentAccounts({ codex: codexEntry !== null && codexEntry.runtime.cliPath !== null });
   const [adding, setAdding] = useState(false);
-  const matching = new Set(matchingAgents([...chats, ...here, ...others], query));
+  const matching = new Set(matchingAgents([...chats, ...here, ...others], query, t.raw('board.shelf.alsoCalled') as Record<string, string>));
   const isHidden = (entry: ChatAgentEntry | null) => entry !== null && !matching.has(entry);
 
   const lost = accounts?.list.is === 'lost' ? accounts.list.why : null;

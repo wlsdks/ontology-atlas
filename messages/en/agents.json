@@ -79,7 +79,27 @@
     },
     "shelf": {
       "search": "Find by name",
-      "none": "No agent matches “{query}”"
+      "none": "No agent matches “{query}”. Try another name.",
+      "alsoCalled": {
+        "claude-acp": "Claude",
+        "codex-acp": "Codex",
+        "cursor": "Cursor",
+        "gemini": "Gemini",
+        "github-copilot-cli": "GitHub Copilot",
+        "antigravity-acp": "Antigravity",
+        "grok-build": "Grok",
+        "qwen-code": "Qwen",
+        "kimi-code": "Kimi",
+        "kimi": "Kimi",
+        "goose": "goose",
+        "devin": "Devin",
+        "opencode": "OpenCode",
+        "amp-acp": "Amp",
+        "mistral-vibe": "Mistral",
+        "minimax-code": "MiniMax",
+        "gitlab-duo": "GitLab Duo",
+        "cline": "Cline"
+      }
     }
   },
   "models": {
