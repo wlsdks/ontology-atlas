@@ -234,22 +234,32 @@ test.describe("map keyboard walk", () => {
    * the page, where the moment the camera is under way can be observed rather than timed.
    */
   test("zooming in while the camera still follows a step keeps the node stepped to on the canvas", async ({ page }) => {
+    // From the project every arrow finds a domain, and framing one brings the camera closer. The concept nearest the
+    // centre is another in each window size, and may have no neighbour on a side, or none that moves the camera.
+    await page.goto("/ko/topology/?guides=off&e2e=1&p=project%3Astorefront");
     const canvas = await focusCanvas(page);
-    // The first arrow takes the concept at the centre, which the camera may already frame; the step after it moves the camera.
-    await page.keyboard.press("ArrowRight");
-    await expect.poll(() => selectedId(page), { timeout: 5_000 }).not.toBeNull();
-    await waitForMapStill(page);
-    await canvas.evaluate(async (element) => {
+    await expect.poll(() => selectedId(page)).toBe("project:storefront");
+    await settleSelectedPosition(page);
+    const stepped = await canvas.evaluate(async (element, directions) => {
       const press = (key: string) => element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      const selected = () => window.__atlasMap?.selection().nodeId ?? null;
+      const from = selected();
       const underWay = () => {
         const camera = window.__atlasMap?.camera();
         const heading = window.__atlasMap?.cameraTarget?.();
-        return Boolean(window.__atlasMap?.selection().nodeId && camera && heading && Math.abs(heading.scale - camera.scale) > 0.1);
+        return Boolean(selected() && selected() !== from && camera && heading && Math.abs(heading.scale - camera.scale) > 0.1);
       };
-      press("ArrowRight");
-      while (!underWay()) await new Promise(requestAnimationFrame);
-      for (let step = 0; step < 8; step += 1) press("+");
-    });
+      for (const key of directions) {
+        press(key);
+        // A step sets the camera's course as it takes the selection, so one that has not after this many drawn frames sets none.
+        for (let frame = 0; frame < 120 && !underWay(); frame += 1) await new Promise(requestAnimationFrame);
+        if (!underWay()) continue;
+        for (let step = 0; step < 8; step += 1) press("+");
+        return key;
+      }
+      return null;
+    }, DIRECTIONS);
+    expect(stepped, "no arrow from the project set the camera moving closer, so no zoom key met a running move").not.toBeNull();
     await waitForMapStill(page);
 
     const shown = await page.evaluate(() => {
@@ -270,9 +280,10 @@ test.describe("map keyboard walk", () => {
   test("zooming at rest with the keys leaves the selected node where it is on screen", async ({ page }) => {
     // At this width the list folds, so only the panel takes room and the selection sits beside the middle.
     await page.setViewportSize({ width: 1040, height: 720 });
-    await page.goto("/ko/topology/?guides=off&e2e=1&p=capability%3Acoupon-issue");
+    // The project is the middle of the map, so the panel frames it beside the middle of the canvas at any height.
+    await page.goto("/ko/topology/?guides=off&e2e=1&p=project%3Astorefront");
     await focusCanvas(page);
-    await expect.poll(() => selectedId(page)).toBe("capability:coupon-issue");
+    await expect.poll(() => selectedId(page)).toBe("project:storefront");
     await settleSelectedPosition(page);
     const selected = () =>
       page.evaluate(() => {

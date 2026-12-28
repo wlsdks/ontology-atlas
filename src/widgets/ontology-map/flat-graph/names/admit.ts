@@ -409,7 +409,10 @@ export function admit(
     let chosen = steady ?? chooseSide(tries, offStarDots, litCrossed) ?? (force ? chooseSide(tries, free, litCrossed) : null);
     // A forced name with no side clear across the whole step takes one clear at the step's own scale.
     if (!chosen && force) {
-      const clearNow = (group: readonly PlacedName[]) => within(group) && !group.some((n) => grid.hits(worldBox(at, n.box, scale)))
+      // The camera rests anywhere in the step, so of several projects a name that may not print over another
+      // keeps a pad of air from it at every zoom there; of one project a name the step below showed stays.
+      const apartInStep = (group: readonly PlacedName[]) => !several || mayOverprint || !group.some((n) => words.hits(at, grown(n.box, -tokens.namePadPx)));
+      const clearNow = (group: readonly PlacedName[]) => within(group) && apartInStep(group) && !group.some((n) => grid.hits(worldBox(at, n.box, scale)))
         && (!keepsOffTitles || !group.some((n) => titles.hitsAtCentre(at, grown(n.box, tokens.selectedTitleGapPx)))) && offRing(group) && leaderClear(group) && offDiscs(group);
       chosen = chooseSide(tries, clearNow, litCrossed);
     }
