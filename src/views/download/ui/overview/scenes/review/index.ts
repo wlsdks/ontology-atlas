@@ -2,8 +2,7 @@ import { between, easeInOut, easeOut, mix, pressed, smooth } from '../../../../l
 import type { MountScene } from '../../../../lib/scene/scene';
 import { element, say, show } from '../../../opening/scenes/element';
 import { icons } from '../shared/icons';
-import { actButton, asksMark, code, layOnStage, light } from '../shared/pieces';
-import shared from '../shared/shared.module.css';
+import { actButton, asksMark, code, layOnStage } from '../shared/pieces';
 import { codeThen, codeNow } from './cited-code';
 import styles from './review.module.css';
 
@@ -16,7 +15,6 @@ const COMMIT = 'fix: count the price before the coupon';
  * questioned. The two answers are real buttons.
  */
 export const mount: MountScene = (stage, { text }) => {
-  const glow = light('amber', styles.glow);
   const count = element('span', styles.count, '1');
   const tabs = element('div', styles.tabs, element('b', undefined, text('tabReview'), count), element('span', undefined, text('tabUnverified')), element('span', undefined, text('tabMerged')));
 
@@ -34,8 +32,7 @@ export const mount: MountScene = (stage, { text }) => {
   const no = actButton('no', icons.no(), text('no'));
   const answerLines = [yes, element('p', undefined, text('yesDoes')), no, element('p', undefined, text('noDoes'))];
   const answers = element('div', styles.answers, ...answerLines);
-  const choice = (key: string) => element('b', undefined, text(key));
-  const choices = element('div', styles.choices, choice('byAgent'), choice('byHand'), element('p', undefined, text('stays')));
+  const choices = element('div', styles.choices, element('p', undefined, text('noThen')));
 
   const head = (key: string) => element('p', styles.codeHead, element('b', undefined, text(key)), code('src/total.mjs'));
   const heads = [head('then'), head('now')] as const;
@@ -45,7 +42,7 @@ export const mount: MountScene = (stage, { text }) => {
   const codes = element('div', styles.codes, after.root, before.root, divide);
 
   const quieted = [tabs, ...heads];
-  layOnStage(stage, undefined, [glow], element('div', `${shared.surface} ${styles.sheet}`, tabs, claim, answers, choices, codes));
+  layOnStage(stage, undefined, [], element('div', styles.sheet, tabs, claim, answers, choices, codes));
 
   function play(ms: number) {
     const t = ms / 1000;
@@ -61,7 +58,6 @@ export const mount: MountScene = (stage, { text }) => {
     show(why, told, 5 * (1 - told));
     const asks = easeOut(between(t, 2.15, 2.55));
     show(question, asks, 8 * (1 - asks));
-    glow.style.opacity = asks.toFixed(3);
     count.style.opacity = asks.toFixed(3);
     answers.style.visibility = 'visible';
     answerLines.forEach((line, at) => {
@@ -98,7 +94,6 @@ export const mount: MountScene = (stage, { text }) => {
           show(question, 1 - gone);
           answersLeave(gone);
           count.style.opacity = (1 - gone).toFixed(3);
-          glow.style.opacity = (1 - smooth(between(t, 0.25, 1))).toFixed(3);
           stamp.style.transform = `scaleX(${easeInOut(between(t, 0.4, 0.95)).toFixed(4)})`;
           const said = easeOut(between(t, 0.85, 1.25));
           show(answered, said, 6 * (1 - said));

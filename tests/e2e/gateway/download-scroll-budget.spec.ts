@@ -126,8 +126,8 @@ async function parked(page: Page, viewport: { width: number; height: number }): 
       const target = document.querySelector(`[data-testid="${id}"]`)!;
       return target.getBoundingClientRect().top + host.scrollTop - 80;
     }, testId);
-  // The third scene plays while the reader stays beside it.
-  const taskTop = await topOf("overview-overlap");
+  // The map, the heaviest scene, plays while the reader stays beside it.
+  const taskTop = await topOf("overview-map");
   await wheelTo(page, (top) => top >= taskTop);
   // measurement window: part of the leg
   await page.waitForTimeout(4000);
