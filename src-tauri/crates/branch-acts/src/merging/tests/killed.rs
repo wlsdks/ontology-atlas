@@ -140,6 +140,26 @@ fn a_way_back_killed_at_any_moment_is_whole_at_the_next_look() {
     println!("{kills} kills: {open} merges in the index, {back} taken back, {late} too late");
 }
 
+/// The page looks before each press, and no press relies on it.
+#[test]
+fn the_next_press_ends_a_way_back_that_was_cut_off_too() {
+    let gone = "kill -9 $PPID; while kill -0 $PPID; do sleep 0.01; done 2> /dev/null; exit 1";
+    let repo = that_a_hook_ends();
+    let _ = another_atlas(&repo).env(BODY, gone).status().unwrap();
+    let begun = Instant::now();
+    let why = loop {
+        let why = why_not(&repo, AtConflict::Refuse);
+        let is_locked = matches!(why, BranchRefusal::Locked { .. });
+        // The stand-in for Git may still be ending.
+        if !is_locked || begun.elapsed().as_secs() > 5 {
+            break why;
+        }
+    };
+    let files = names(&["c.md", "gone.md", "새 곳/n.md"]);
+    assert_eq!(why, BranchRefusal::LeftByMerge { files });
+    assert!(!is_locked(&repo));
+}
+
 /// A lock is what stands in the way then, whatever the files look like meanwhile.
 #[test]
 fn a_git_at_work_is_named_before_any_file() {
