@@ -1,4 +1,5 @@
-export { FullDetail } from "./ui/FullDetail";
+/** The screen is asked for when a concept is picked, so the map does not load it before its first picture. */
+export const loadFullDetail = () => import("./ui/FullDetail");
 export type {
   FullDetailNode,
   FullDetailProjectSourceLabels,
