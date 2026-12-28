@@ -19,7 +19,7 @@ export async function narrowPageTo(page: Page, width: number, window: { width: n
   const rail = await page.getByTestId("app-shell-body-slot").evaluate((pane) => pane.getBoundingClientRect().left);
   const rooms = `${PAGE_RIGHT_ROOM_VAR}: ${window.width - rail - width}px !important; ${TITLE_BAR_END_ROOM_VAR}: ${endRoom}px !important;`;
   await page.addStyleTag({ content: `:root { ${rooms} } /* ${ROOMS} */` });
-  await expect.poll(() => page.getByTestId("app-shell-body-slot").evaluate((pane) => pane.clientWidth)).toBe(Math.min(width, window.width - RAIL - SHEET_GAP));
+  await expect.poll(() => page.getByTestId("app-shell-body-slot").evaluate((pane) => pane.clientWidth)).toBe(Math.min(width, window.width - rail - SHEET_GAP));
 }
 
 /** As if the panel was hidden again. */
