@@ -80,3 +80,6 @@ Not in it: a model, a summary, a new file, a new tool for agents, text from pull
   - "Back to parts" stands in the title bar of the pages, not in their list. "Show more" names no day.
   - While Git is read no count is shown: the answer comes whole, in about a second.
   - With a map only capabilities are parts, so a file that belongs to elements alone is in no part.
+  - A folder without Git opens on its pages and sources, where there are files to add.
+  - Moru stands on the first screen and on a part, as on every page without a talk of its own.
+  - A change pressed on the first screen is brought into sight in its part, also when it tells no reason.
