@@ -87,7 +87,6 @@ import { useKeptTalk } from './chat-panel/folder-talk/use-kept-talk';
 import { useSeenStarting } from './chat-panel/folder-talk/use-seen-starting';
 import { cn } from '@/shared/lib/cn';
 import { TalkSentence } from '@/shared/ui/agent-dock/talk-head';
-import { Select } from '@/shared/ui/fields/select';
 import { FirstWords } from '@/shared/ui/agent-dock/first-words';
 import { usePresentation } from './chat-panel/use-presentation';
 import { useRelationPreview } from './chat-panel/permission/use-relation-preview';

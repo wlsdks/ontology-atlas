@@ -254,7 +254,6 @@ export function VaultAgentPanel({
 
   const destinationName =
     connection.kind === 'key' ? t(`provider.${connection.provider}`) : connection.kind === 'local' ? connection.host : '';
-  const seat = connection.kind === 'local' ? connection.model || connection.host : destinationName;
   const lastTurn = agent.turns.at(-1);
   const auditTotal = agent.turns.reduce((sum, turn) => sum + turn.auditCount, 0);
   const sentLog = useSentLog(readableVaultPath, auditTotal);

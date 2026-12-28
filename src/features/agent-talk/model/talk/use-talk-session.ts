@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'use-intl';
 
-import { wordsAbout, type TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
+import { wordsAbout } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { GivenAnswer, HandOfTalk, OpenAsk, TalkChange, TalkLine, TalkPanel, TalkView, TurnLimit, WrittenBy } from '@/shared/contract/task-asks';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import type { AgentWorkReceipt } from '@/shared/lib/meaning-transition/agent-work-receipt';
