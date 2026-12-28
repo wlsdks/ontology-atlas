@@ -12,7 +12,7 @@ const HEAD_CLASS = 'pb-1.5 text-label font-normal text-[color:var(--color-text-t
 export function MinuteTable({ rows, single, usesRead, startedAtMs, commandRoom, label }: { rows: readonly MinuteRow[]; single: MonitorSession | null; usesRead: boolean; startedAtMs: number | null; commandRoom: number; label: string }) {
   const t = useTranslations('workStatus');
   return (
-    <div className="scrollbar-subtle absolute inset-x-6 bottom-0 top-16 overflow-y-auto pb-3">
+    <div className="scrollbar-subtle absolute inset-x-5 bottom-0 top-16 overflow-y-auto pb-3">
       <table aria-label={label} data-testid="timeline-table" className="w-full table-fixed border-collapse text-body leading-body tabular-nums">
         <colgroup><col className="w-16" /><col className="w-16" /><col className="w-18" /><col className="w-23" /><col /></colgroup>
         <thead>

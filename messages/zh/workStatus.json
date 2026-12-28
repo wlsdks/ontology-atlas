@@ -60,14 +60,14 @@
     "turnOn": "打开",
     "files": {
       "label": "文件名",
-      "caption": "为这个仓库的每个文件画一个点。",
-      "status": "工作页面打开期间，Atlas 向 Git 询问它在这个仓库中跟踪的文件名。它不打开任何文件，名称只保存在内存中，不发送任何内容。"
+      "caption": "显示每个工作树中改动的文件名。",
+      "status": "工作页面打开期间，Atlas 使用 Git 在统计改动文件时给出的文件名：每个工作树最多 500 个未提交和 60 个已提交的文件。它不打开任何文件，名称只保存在内存中，不发送任何内容。"
     }
   },
   "names": {
     "status": "显示 {tool} 给每个会话起的名称，方便你找到它所在的终端或窗口。名称可能是 {tool} 根据你的对话写的标题。Atlas 把最后读到的名称保存在内存中，直到你关闭名称显示或会话列表，或退出应用；从不写入文件或日志，不发送到任何地方，也不交给代理。",
     "off": "Atlas 不读取会话名称。它用工具和编号来称呼会话，例如 {example}。",
-    "needsList": "会话名称来自会话列表，而会话列表已关闭。"
+    "needsList": "需要先开启“会话状态”。"
   },
   "pulse": {
     "status": "工作页面打开期间，每当这个仓库的工作树中有文件改动，macOS 都会通知 Atlas，Atlas 会统计改动次数。Git 页面在最前时，只统计已打开文件夹所在的工作树。它不打开文件，也不保留文件名。.git 内的改动和 Git 忽略的文件的改动不计入。统计结果只在内存中保留一小时。",
@@ -90,10 +90,6 @@
   "unreadable": "未能读取 {repo}",
   "unreadableBody": "请重新选择仓库文件夹，让 Atlas 可以在这台 Mac 上读取它。",
   "lateBody": "Git 未能在 30 秒内读完。Atlas 会继续重试。",
-  "noAgentHere": {
-    "title": "这台电脑上还没有编程智能体",
-    "action": "准备智能体"
-  },
   "notRepository": "文件夹 {folder} 不是 Git 仓库",
   "notRepositoryBody": "请选择包含项目 .git 的文件夹。",
   "gitRefused": "Git 无法读取 {repo}",
@@ -101,9 +97,6 @@
   "readAgain": "重新读取",
   "header": {
     "conflicts": "{count} 处冲突"
-  },
-  "panel": {
-    "commitsTitle": "提交"
   },
   "tower": {
     "failed": "Atlas 刚才无法读取这台电脑的负载，将在 5 秒后重试。"
@@ -136,7 +129,6 @@
   "group": {
     "working": "工作中",
     "needsYou": "等你决定",
-    "trouble": "失败或停滞",
     "finished": "已完成，未查看",
     "idle": "空闲"
   },
@@ -287,9 +279,6 @@
     "cancel": "取消",
     "failed": "Atlas 无法读取此仓库的工作树。请再清理一次。"
   },
-  "head": {
-    "subagents": "子智能体 {count}"
-  },
   "ask": {
     "push": "要把 {count} 个提交推送到 {remote} 吗？",
     "files": "它想修改这个文件夹中的 {count} 个文件",
@@ -328,8 +317,6 @@
     "failed": "失败了"
   },
   "tab": {
-    "label": "工作视图",
-    "sessions": "会话",
     "timeline": "图表",
     "resources": "资源",
     "worktrees": "工作树"
@@ -338,37 +325,17 @@
     "cpu": "CPU <figure>{used}</figure> / {total}<unit> 核 </unit>",
     "memory": "内存 <figure>{used}</figure> / {total} GB",
     "ports": "端口",
-    "portCount": "端口 {count}",
-    "more": "+{count}",
     "open": "打开资源",
-    "wait": "{session} · 等你决定 · {age}",
     "off": "{what} 已关闭",
     "unread": "{what} 未读取"
   },
   "list": {
-    "calm": "没有等你决定的会话",
     "newSteps": "{count} 个新步骤"
   },
   "field": {
-    "label": "共 {files} 个文件，智能体工作处未提交 {changed} 个",
-    "oneFile": "一个点是一个文件",
-    "manyFiles": "一个点是 {count} 个文件",
     "knownFrom": "{time} 起的步骤",
     "changed": "未提交",
-    "other": "其他",
-    "moreFiles": "另有 {count} 个",
-    "newFile": "新文件，尚未加入 Git",
-    "reading": "正在列出文件名",
-    "failed": "无法从 Git 列出文件名。文件变化时或一分钟后，Atlas 会再试。",
-    "heading": "会话正在处理的文件",
-    "number": "会话编号",
-    "twice": "两个工作树都有改动",
-    "seeTwice": "查看 {count} 个文件",
-    "twiceShort": "两个工作树的文件 {count} 个",
-    "headingOne": "会话 {number} 正在处理的文件",
-    "leftOut": "有 {count} 个工作树未能完整显示：文件名或未提交的文件太多。",
-    "leftOutShort": "{count} 个工作树只显示了一部分",
-    "changedAgo": "{age} 前改动"
+    "moreFiles": "另有 {count} 个"
   },
   "timeline": {
     "cpu": "CPU",
@@ -458,7 +425,7 @@
     }
   },
   "trees": {
-    "unfinished": "未完成",
+    "unfinished": "有剩余改动",
     "unchanged": "没有改动",
     "merged": "已合并",
     "uncommitted": "<figure>{count}</figure> 未提交文件",
@@ -467,7 +434,10 @@
     "lastCommit": "最近提交 {age}",
     "subagent": "{session}，子智能体",
     "read": "{age} 读取",
-    "onlyMain": "目前只有主检出"
+    "onlyMain": "目前只有主检出",
+    "countUnfinished": "有剩余改动 {count}",
+    "countMerged": "已合并 {count}",
+    "join": "{first}，{second}"
   },
   "platform": {
     "windows": "在 Windows 上，Atlas 只读取工作树，不读取正在运行的程序。",
@@ -478,33 +448,9 @@
     "loadBack": "Atlas 又能读取这台电脑的负载了。"
   },
   "idle": {
-    "title": "现在这个文件夹里没有智能体在工作",
-    "titleOfRead": "现在这个文件夹里没有 Claude Code 或 Codex 在工作",
-    "body": "启动智能体后，它的工作会显示在这里。",
-    "bodyOfRead": "启动其中一个，它的工作会显示在这里。在终端运行的其他智能体，Atlas 不读取。",
-    "noAgentBody": "准备好 Claude Code 或 Codex 后，它的工作会显示在这里。",
-    "offTitle": "没有在读取哪些智能体在工作",
-    "offBody": "打开后，Atlas 会读取这台电脑上 Claude Code 的会话列表。不写入，也不发送任何内容。",
-    "offAction": "打开会话状态",
-    "unreadTitle": "无法读取哪些智能体在工作",
     "unreadBody": "在能读取之前，无法知道哪个会话在等你回复。Atlas 会在大约 1 分钟内重试。",
     "stoppedBody": "读取已停止，无法知道哪个会话在等你回复。请退出 Atlas 再重新打开。",
-    "copy": "复制命令",
-    "copied": "已复制",
-    "copyFailed": "未能复制",
-    "lastCommit": "最近提交 {age}",
-    "days": "{days} 天",
-    "files": "未提交的文件",
-    "inGit": "在 Git 中查看",
-    "changed": "已修改",
-    "removed": "已删除",
-    "added": "新文件",
-    "more": "另外 {count} 个",
-    "elsewhere": "{branch} {count} 个",
-    "servers": "仍在运行的开发服务器",
-    "inResources": "在资源中查看",
-    "nothing": "没有未提交的文件，也没有仍在运行的 Node.js、Python 或 Java 服务器。",
-    "noFiles": "没有未提交的文件。"
+    "days": "{days} 天"
   },
   "taskAccount": {
     "label": "智能体",
@@ -620,7 +566,7 @@
     "agentEnded": "Claude Code 已结束。点“继续”会接着对话。",
     "terminal": "终端",
     "closeTerminal": "关闭此终端",
-    "elsewhere": "其他终端",
+    "elsewhere": "Atlas 之外的终端",
     "computer": "这台电脑",
     "end": "结束，保留文件夹和分支",
     "endAsk": "这里还有正在运行的内容。要结束会话吗？文件夹、分支和已保存的文件会保留。",
@@ -891,7 +837,9 @@
       "undo": "撤销",
       "open": "在设置中查看",
       "otherBranch": "其他分支"
-    }
+    },
+    "openElsewhere": "在 Atlas 之外的终端中打开",
+    "changedByOthers": "其他工作改动的文件"
   },
   "conversation": {
     "view": {

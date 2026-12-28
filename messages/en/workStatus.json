@@ -60,14 +60,14 @@
     "turnOn": "Turn on",
     "files": {
       "label": "File names",
-      "caption": "Draws one dot for each file of this repository.",
-      "status": "While Work is open, Atlas asks Git for the names of the files it tracks in this repository. It opens none of them, keeps the names in memory only and sends nothing."
+      "caption": "Shows which files each worktree changed.",
+      "status": "While Work is open, Atlas keeps the names of changed files from the Git read that counts them: up to 500 not committed and 60 committed in each worktree. It opens none of them, keeps the names in memory only and sends nothing."
     }
   },
   "names": {
     "status": "Work shows the name {tool} gives each session, so you can match it to the terminal or window it runs in. A name can be a title {tool} wrote from your conversation. Atlas keeps the last names it read in memory until you switch names or the session list off, or quit the app; it never writes them to a file or a log, sends them anywhere, or gives them to an agent.",
     "off": "Atlas does not read session names. It calls a session by its tool and number, such as {example}.",
-    "needsList": "Session names come from the session list, which is off."
+    "needsList": "Needs Session status, which is off."
   },
   "pulse": {
     "status": "While Work is open, macOS tells Atlas each time a file changes in one of this repository's worktrees, and Atlas counts the changes. While Git is in front, it does so for the open folder's worktree. It does not open the files and keeps no file name. Changes inside .git and to files Git ignores are not counted. Counts stay in memory for an hour.",
@@ -90,10 +90,6 @@
   "unreadable": "{repo} was not read",
   "unreadableBody": "Choose the repository folder again so Atlas may read it on this Mac.",
   "lateBody": "Git did not finish reading it within 30 seconds. Atlas keeps trying.",
-  "noAgentHere": {
-    "title": "No coding agent on this computer yet",
-    "action": "Set up an agent"
-  },
   "notRepository": "{folder} is not a Git repository",
   "notRepositoryBody": "Choose the folder that holds your project's .git.",
   "gitRefused": "Git could not read {repo}",
@@ -101,9 +97,6 @@
   "readAgain": "Read again",
   "header": {
     "conflicts": "{count, plural, one {# conflict} other {# conflicts}}"
-  },
-  "panel": {
-    "commitsTitle": "Commits"
   },
   "tower": {
     "failed": "Atlas could not read this computer's load just now and tries again in 5 seconds."
@@ -123,7 +116,7 @@
       "unread": "Not read"
     },
     "cause": {
-      "queue": "{times} times more work than cores over the last minute",
+      "queue": "Work for {times} times its cores over the last minute",
       "cores": "{used} of {total} cores in use",
       "pressureHigh": "Memory is running low",
       "pressureCritical": "There is not enough memory",
@@ -136,7 +129,6 @@
   "group": {
     "working": "Working",
     "needsYou": "Needs you",
-    "trouble": "Failed or quiet",
     "finished": "Finished, not looked at",
     "idle": "Idle"
   },
@@ -287,9 +279,6 @@
     "cancel": "Cancel",
     "failed": "Atlas could not read this repository's worktrees. Try cleaning up again."
   },
-  "head": {
-    "subagents": "Subagents {count}"
-  },
   "ask": {
     "push": "Push {count, plural, one {# commit} other {# commits}} to {remote}?",
     "files": "It wants to change {count} files in this folder",
@@ -328,8 +317,6 @@
     "failed": "Failed"
   },
   "tab": {
-    "label": "Views of Work",
-    "sessions": "Sessions",
     "timeline": "Timeline",
     "resources": "Resources",
     "worktrees": "Worktrees"
@@ -338,37 +325,17 @@
     "cpu": "CPU <figure>{used}</figure> / {total} <unit>cores</unit>",
     "memory": "Memory <figure>{used}</figure> / {total} GB",
     "ports": "Ports",
-    "portCount": "Ports {count}",
-    "more": "+{count}",
     "open": "Open Resources",
-    "wait": "{session} · Needs you · {age}",
     "off": "{what} off",
     "unread": "{what} not read"
   },
   "list": {
-    "calm": "No session needs you",
     "newSteps": "{count, plural, one {# new step} other {# new steps}}"
   },
   "field": {
-    "label": "{files} files; {changed} not committed where agents work",
-    "oneFile": "One dot is one file",
-    "manyFiles": "One dot is {count} files",
     "knownFrom": "steps known from {time}",
     "changed": "Not committed",
-    "other": "Other",
-    "moreFiles": "and {count} more",
-    "newFile": "new, not in Git yet",
-    "reading": "Listing file names",
-    "failed": "Git could not list the file names. Atlas tries again when a file changes, or after a minute.",
-    "heading": "Files the sessions work in",
-    "number": "Session number",
-    "twice": "Changed in two worktrees",
-    "seeTwice": "{count, plural, one {See # file} other {See # files}}",
-    "twiceShort": "{count, plural, one {# file in two worktrees} other {# files in two worktrees}}",
-    "headingOne": "Files session {number} works in",
-    "leftOut": "{count, plural, one {# worktree is} other {# worktrees are}} not drawn in full: too many file names or uncommitted files.",
-    "leftOutShort": "{count, plural, one {# worktree} other {# worktrees}} drawn in part",
-    "changedAgo": "changed {age} ago"
+    "moreFiles": "and {count} more"
   },
   "timeline": {
     "cpu": "CPU",
@@ -458,7 +425,7 @@
     }
   },
   "trees": {
-    "unfinished": "Unfinished",
+    "unfinished": "Changes left",
     "unchanged": "No changes",
     "merged": "Merged",
     "uncommitted": "<figure>{count}</figure> not committed",
@@ -467,7 +434,10 @@
     "lastCommit": "last commit {age}",
     "subagent": "{session}, subagent",
     "read": "read {age}",
-    "onlyMain": "Only the main checkout is here"
+    "onlyMain": "Only the main checkout is here",
+    "countUnfinished": "Changes left in {count}",
+    "countMerged": "{count} merged",
+    "join": "{first}, {second}"
   },
   "platform": {
     "windows": "On Windows, Atlas reads worktrees only: it does not read running programs.",
@@ -478,33 +448,9 @@
     "loadBack": "Atlas reads this computer's load again."
   },
   "idle": {
-    "title": "No agent is working in this folder now",
-    "titleOfRead": "No Claude Code or Codex is working in this folder now",
-    "body": "Start an agent and its work shows here.",
-    "bodyOfRead": "Start either one and its work shows here. Atlas does not read other agents run in a terminal.",
-    "noAgentBody": "Set up Claude Code or Codex and its work shows here.",
-    "offTitle": "Atlas is not reading which agents work",
-    "offBody": "When on, Atlas reads Claude Code's session list on this computer. It writes and sends nothing.",
-    "offAction": "Turn on session status",
-    "unreadTitle": "Atlas could not read which agents work",
     "unreadBody": "Until it can, Atlas cannot say which session waits for you. It tries again within about a minute.",
     "stoppedBody": "Atlas no longer reads the agents, so it cannot say which session waits for you. Quit Atlas and open it again.",
-    "copy": "Copy command",
-    "copied": "Copied",
-    "copyFailed": "Not copied",
-    "lastCommit": "Last commit {age}",
-    "days": "{days} days",
-    "files": "Uncommitted files",
-    "inGit": "See in Git",
-    "changed": "Changed",
-    "removed": "Deleted",
-    "added": "New file",
-    "more": "+{count} more",
-    "elsewhere": "{branch} {count, plural, one {# file} other {# files}}",
-    "servers": "Development servers still on",
-    "inResources": "See in Resources",
-    "nothing": "No uncommitted files, and no Node.js, Python or Java server left on.",
-    "noFiles": "No uncommitted files."
+    "days": "{days} days"
   },
   "taskAccount": {
     "label": "Agent",
@@ -620,7 +566,7 @@
     "agentEnded": "Claude Code ended. Continue goes on with the conversation.",
     "terminal": "Terminal",
     "closeTerminal": "Close this terminal",
-    "elsewhere": "Other terminals",
+    "elsewhere": "Terminals outside Atlas",
     "computer": "This computer",
     "end": "End, keep the folder and branch",
     "endAsk": "Something is still running here. End the session? The folder, the branch and saved files stay.",
@@ -891,7 +837,9 @@
       "undo": "Undo",
       "open": "Open in Settings",
       "otherBranch": "Another branch"
-    }
+    },
+    "openElsewhere": "Open in a terminal outside Atlas",
+    "changedByOthers": "Files changed by other work"
   },
   "conversation": {
     "view": {

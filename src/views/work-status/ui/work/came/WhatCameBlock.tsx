@@ -12,12 +12,14 @@ import { listedPathOf, paragraphsOf, piecesOf, piecesOfWords, type SaidPiece } f
 import { SaidText, type NamedFiles } from './SaidText';
 import { useHeadWords, useWentOnWords } from './use-came-words';
 import { useReadInSight } from './use-read-in-sight';
-import { countOf, headOf, laterEndOf, qualifiersOf, sectionsOf, type SectionName } from './what-came';
+import { countOf, headOf, laterEndOf, qualifiersOf, sectionsOf, type CameHead, type SectionName } from './what-came';
 
 const MOST_LINES = 4;
 
 export interface WhatCameBlockProps {
   end: TaskEnd;
+  /** An agent runs in the task again. */
+  isBack?: boolean;
   /** Whose words they are. */
   agentName: string;
   nowMs: number;
@@ -34,7 +36,7 @@ export function WhatCameBlock(props: WhatCameBlockProps) {
   return <OneEnd key={props.end.came.id} {...props} />;
 }
 
-function OneEnd({ end: { came, report: asked }, agentName, nowMs, files, titleOf, onSettle }: WhatCameBlockProps) {
+function OneEnd({ end: { came, report: asked }, isBack = false, agentName, nowMs, files, titleOf, onSettle }: WhatCameBlockProps) {
   const t = useTranslations('workStatus.startWork.came');
   const { id, told } = came;
   const [isOpen, setIsOpen] = useState(came.settled !== 'put-away');
@@ -48,7 +50,8 @@ function OneEnd({ end: { came, report: asked }, agentName, nowMs, files, titleOf
     setIsRead(true);
     if (isOpen && came.settled !== 'put-away') onSettle(id, 'put-away');
   };
-  const head = headOf(came);
+  const ended = headOf(came);
+  const head: CameHead = isBack && ended.is === 'left' ? { is: 'worked-on', atMs: ended.atMs } : ended;
   const headWords = useHeadWords(head, nowMs);
   const wentOnWords = useWentOnWords(laterEndOf(came), nowMs);
   const lines = qualifiersOf(came, asked);

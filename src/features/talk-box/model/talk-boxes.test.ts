@@ -255,3 +255,15 @@ it('keeps a draft for each of its owners, and draws nothing where nothing change
   expect(drawn).not.toHaveBeenCalled();
   expect([at.now().draft, at.boxes.read('other').draft]).toEqual(['Mine', 'Theirs']);
 });
+
+it('says no more that the agent is gone once another one runs, in a new terminal or in the same, and keeps the words', async () => {
+  const gone = () => sentScene({ kind: 'refused', code: 'talk-send-agent-gone' }, { stands: 'ended' });
+  const there = await gone();
+  there.tell({ stands: 'ended', lines: [] });
+  expect(there.now().notice).toMatchObject({ code: 'talk-send-agent-gone' });
+  there.tell({ stands: 'no-turn' });
+  expect(there.now()).toMatchObject({ draft: 'Fix it', notice: null });
+  const anew = await gone();
+  anew.follow('b');
+  expect(anew.now()).toMatchObject({ draft: 'Fix it', notice: null });
+});
