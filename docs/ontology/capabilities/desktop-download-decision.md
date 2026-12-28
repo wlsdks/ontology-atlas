@@ -15,13 +15,14 @@ created_by: "agent:unknown"
 
 Lets a visitor of the website compare the macOS, Windows and Linux files of one release, read what each needs and how far it is trusted, and decide whether to install the desktop app, on one page. The website opens no folder; the app is the only place Atlas works on a person's files.
 
-Each system has one row, in the same order whatever computer the visitor uses (`src/views/download/ui/files/DownloadFilesPage.tsx:L14`). Under its requirement each row says what the system does when the file is opened, then how a newer version arrives, and both come before its button: the Windows row says its beta is unsigned and does not update itself (`src/views/download/ui/files/PlatformRow.tsx:L19-L24`).
+Every file is a button, in the same order whatever computer the visitor uses; only the fill follows the visitor's system (`src/views/download/ui/files/FileButtons.tsx`). Under a button stands what a person must know before the press: the system the file needs, and that the Windows beta is unsigned. How a newer version arrives on each system stands lower on the page (`src/views/download/ui/files/Differences.tsx`).
 
 ## Includes
 
 - The macOS DMG, the Windows x64 installer, and the Linux deb, rpm and AppImage, with sizes and SHA-256 hashes generated from the GitHub release.
 - The command that checks a downloaded file against its hash, per system.
 - The MCP source guide for a device the app does not run on.
+- The steps after the download, up to the first task.
 
 ## Excludes
 

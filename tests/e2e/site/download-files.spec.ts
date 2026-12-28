@@ -1,15 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { LINUX_RELEASE, MACOS_RELEASE, WINDOWS_RELEASE } from "../../../src/views/download/model/macos-release.generated";
-import { ON_A_MAC, ON_LINUX_X64 } from "../browsers-of-each-system";
+import { ON_A_MAC, ON_LINUX_X64, ON_WINDOWS } from "../browsers-of-each-system";
 
 /**
  * `/download` as the website serves it: one release's files, their full hashes and the commands to check
  * them, under the four site tabs. The spec's height falsifier (at most 2000px at 1440×900) and its
- * recovery promise (every row in one order whatever the guess, all of it with scripts off) are measured.
+ * recovery promise (every file a button in one order whatever the guess, all of it with scripts off) are measured.
  */
 
-const ROW_ORDER = ["download-row-mac", "download-row-windows", "download-row-linux", "download-row-other"];
+const CELL_ORDER = ["download-cell-mac", "download-cell-windows", "download-cell-linux"];
 /** The page shows one release, so a system whose newest files are another release's has none here. */
 const RELEASE_HASHES = [MACOS_RELEASE, WINDOWS_RELEASE, LINUX_RELEASE]
   .filter((release) => release.tag === MACOS_RELEASE.tag)
@@ -26,14 +26,19 @@ function pageHeight(page: Page): Promise<number> {
   });
 }
 
-const rowOrder = (page: Page) =>
-  page.locator('[data-testid^="download-row-"]:not([data-testid$="-missing"])').evaluateAll((rows) => rows.map((row) => row.getAttribute("data-testid")));
+const cellOrder = (page: Page) => page.locator('[data-testid^="download-cell-"]').evaluateAll((cells) => cells.map((cell) => cell.getAttribute("data-testid")));
 
-/** Each row's first file button, measured from its row's top; equal offsets mean the buttons line up. */
-const buttonOffsets = (page: Page) =>
-  page.locator('[data-testid^="download-row-"]:has(a[data-testid^="download-file-"])').evaluateAll((rows) =>
-    rows.map((row) => Math.round(row.querySelector('a[data-testid^="download-file-"]')!.getBoundingClientRect().top - row.getBoundingClientRect().top)),
+/** Every file button's top and height: one line of buttons means one pair. */
+const buttonBoxes = (page: Page) =>
+  page.locator('a[data-testid^="download-file-"]').evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const { top, height } = button.getBoundingClientRect();
+      return `${Math.round(top)} ${Math.round(height)}`;
+    }),
   );
+
+/** The file check is folded, because no install needs it. */
+const openFileCheck = (page: Page) => page.getByTestId("download-check").locator("summary").click();
 
 test.describe("the download page", () => {
   test.use({ viewport: { width: 1440, height: 900 }, userAgent: ON_A_MAC });
@@ -41,8 +46,6 @@ test.describe("the download page", () => {
   test("stays within 2000px at 1440×900 and marks the Download tab as the current page", async ({ page }) => {
     await page.goto("/en/download/", { waitUntil: "load" });
     await expect(page.getByTestId("download-check")).toBeVisible();
-    // The prerendered page stacks every system's panel; the shell picker marks the moment one stays.
-    await expect(page.getByTestId("download-shell")).toBeVisible();
     const height = await pageHeight(page);
     console.log(`download page height at 1440x900: ${height}px`);
     expect(height).toBeLessThanOrEqual(2000);
@@ -51,12 +54,14 @@ test.describe("the download page", () => {
     await expect(page.getByTestId("site-tabs-bar").locator('[aria-current="page"]')).toHaveText("Download");
   });
 
-  test("with scripts off, holds every row, the Mac mark and every panel stacked with its full hashes", async ({ browser }) => {
+  test("with scripts off, holds every file, the Mac mark and every panel stacked with its full hashes", async ({ browser }) => {
     const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     await page.goto("/en/download/");
-    expect(await rowOrder(page)).toEqual(ROW_ORDER);
-    await expect(page.locator("[data-this-computer]")).toHaveAttribute("data-testid", "download-row-mac");
+    expect(await cellOrder(page)).toEqual(CELL_ORDER);
+    await expect(page.locator("[data-this-computer]")).toHaveAttribute("data-testid", "download-cell-mac");
+    await expect(page.locator('a[data-testid^="download-file-"]')).toHaveCount(RELEASE_HASHES.length);
+    await openFileCheck(page);
     for (const shell of ["mac", "windows", "linux"]) await expect(page.getByTestId(`download-check-panel-${shell}`)).toBeVisible();
     await expect(page.getByTestId("download-shell")).toHaveCount(0);
     await expect(page.getByTestId("download-check-hash")).toHaveText(RELEASE_HASHES);
@@ -64,13 +69,14 @@ test.describe("the download page", () => {
     await context.close();
   });
 
-  test("keeps every row and file in place when the guess is Linux, and shows the Linux panel alone", async ({ browser }) => {
+  test("keeps every file in place when the guess is Linux, and shows the Linux panel alone", async ({ browser }) => {
     const context = await browser.newContext({ userAgent: ON_LINUX_X64, viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     await page.goto("/en/download/", { waitUntil: "load" });
-    await expect(page.locator("[data-this-computer]")).toHaveAttribute("data-testid", "download-row-linux");
-    expect(await rowOrder(page)).toEqual(ROW_ORDER);
+    await expect(page.locator("[data-this-computer]")).toHaveAttribute("data-testid", "download-cell-linux");
+    expect(await cellOrder(page)).toEqual(CELL_ORDER);
     await expect(page.getByTestId("download-file-dmg")).toBeVisible();
+    await openFileCheck(page);
     await expect(page.getByTestId("download-check-panel-linux")).toBeVisible();
     await expect(page.getByTestId("download-check-panel-mac")).toBeHidden();
     await page.getByTestId("download-shell-mac").click();
@@ -78,12 +84,70 @@ test.describe("the download page", () => {
     await context.close();
   });
 
-  test("lines up every row's first file button at 1440px", async ({ page }) => {
+  test("keeps every file button on one line at one height at 1440px", async ({ page }) => {
     await page.goto("/ko/download/", { waitUntil: "load" });
     await expect(page.getByTestId("download-file-dmg")).toBeVisible();
-    const offsets = await buttonOffsets(page);
-    expect(offsets.length).toBeGreaterThan(1);
-    expect(new Set(offsets).size, `first file button offsets ${offsets.join(", ")}`).toBe(1);
+    const boxes = await buttonBoxes(page);
+    expect(boxes.length).toBeGreaterThan(1);
+    expect(new Set(boxes).size, `file button tops and heights ${boxes.join(", ")}`).toBe(1);
+  });
+
+  test("shows what Atlas is, every file and the whole window without a scroll at 1440×900, in every language", async ({ page }) => {
+    for (const locale of ["en", "ko", "ja", "zh"]) {
+      await page.goto(`/${locale}/download/`, { waitUntil: "load" });
+      const foot = await page.getByTestId("download-report").evaluate((picture) => picture.parentElement!.getBoundingClientRect().bottom);
+      expect.soft(Math.round(foot), locale).toBeLessThanOrEqual(900);
+    }
+  });
+
+  test("fills the visitor's own files alone, and keeps each label clear of its size", async ({ browser }) => {
+    for (const [userAgent, own] of [[ON_A_MAC, ["dmg"]], [ON_WINDOWS, ["exe"]], [ON_LINUX_X64, ["deb", "rpm", "appimage"]]] as const) {
+      const release = { dmg: MACOS_RELEASE, exe: WINDOWS_RELEASE }[own[0] as string] ?? LINUX_RELEASE;
+      // A release may lack a system's files; the page then says so and has none to fill.
+      if (!release.published || release.tag !== MACOS_RELEASE.tag) continue;
+      const context = await browser.newContext({ userAgent, viewport: { width: 1280, height: 900 } });
+      const page = await context.newPage();
+      for (const locale of ["en", "ko", "ja", "zh"]) {
+        await page.goto(`/${locale}/download/`, { waitUntil: "load" });
+        const accent = await page.evaluate(() => {
+          const probe = document.body.appendChild(document.createElement("i"));
+          probe.style.backgroundColor = "var(--color-indigo-brand)";
+          const color = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return color;
+        });
+        const filled = () =>
+          page.locator('a[data-testid^="download-file-"]').evaluateAll(
+            (buttons, color) => buttons.filter((button) => getComputedStyle(button).backgroundColor === color).map((button) => button.getAttribute("data-testid")),
+            accent,
+          );
+        // The served page fills the Mac's file; the visitor's own is filled once scripts run.
+        await expect.poll(filled, { message: locale }).toEqual(own.map((format) => `download-file-${format}`));
+        for (const [width, textSize] of [[768, "100%"], [1280, "100%"], [1366, "100%"], [768, "200%"], [1280, "200%"]] as const) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.evaluate((size) => { document.documentElement.style.fontSize = size; }, textSize);
+          const gaps = await page.locator('a[data-testid="download-file-dmg"], a[data-testid="download-file-exe"]').evaluateAll((buttons) =>
+            buttons.map((button) => {
+              const edges = (text: Node) => {
+                const range = document.createRange();
+                range.selectNodeContents(text);
+                return range.getBoundingClientRect();
+              };
+              const [, label, size] = button.querySelectorAll("span");
+              const [words, figure] = [edges(label!), edges(size!)];
+              // In large text the size drops to a line of its own.
+              return figure.top >= words.bottom - 1 ? 12 : Math.round(figure.left - words.right);
+            }),
+          );
+          expect.soft(Math.min(...gaps), `${locale} at ${width}, text ${textSize}: ${gaps.join(", ")}`).toBeGreaterThanOrEqual(12);
+          const spilling = await page.locator('a[data-testid^="download-file-"]').evaluateAll((buttons) =>
+            buttons.filter((button) => button.scrollWidth > button.clientWidth || button.scrollHeight > button.clientHeight).map((button) => button.getAttribute("data-testid")),
+          );
+          expect.soft(spilling, `${locale} at ${width}, text ${textSize}`).toEqual([]);
+        }
+      }
+      await context.close();
+    }
   });
 
   test("forwards an old landing section link to the overview before the files page paints", async ({ page }) => {
@@ -126,9 +190,8 @@ test.describe("the download page", () => {
     }
   });
 
-  test("names SignPath Foundation and reaches the code signing policy from the Windows row and from the overview footer", async ({ page }) => {
+  test("names SignPath Foundation and reaches the code signing policy from the Windows facts and from the overview footer", async ({ page }) => {
     await page.goto("/en/download/");
-    await page.getByTestId("download-install-windows").getByText("Install and update").click();
     const note = page.getByTestId("download-windows-signing");
     await expect(note).toContainText("SignPath Foundation");
     await note.getByRole("link").click();

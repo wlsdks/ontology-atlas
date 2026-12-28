@@ -91,14 +91,15 @@ const siteEntity = readText("src/shared/config/site/site-entity.ts");
 const webManifest = JSON.parse(readText("public/manifest.webmanifest"));
 const cargoToml = readText("src-tauri/Cargo.toml");
 const rootReadme = readText("README.md");
-/** The Overview's parts and the download rows that own the claims this gate reads. */
+/** The Overview's parts and the files page's parts that own the claims this gate reads. */
 const downloadPage = [
   "src/views/download/ui/DownloadPage.tsx",
   "src/views/download/ui/overview/ReportSection.tsx",
   "src/views/download/ui/ClosingSection.tsx",
   "src/views/download/ui/release/DownloadActions.tsx",
   "src/views/download/ui/release/TrustLine.tsx",
-  "src/views/download/ui/files/PlatformRow.tsx",
+  "src/views/download/ui/files/FileButtons.tsx",
+  "src/views/download/ui/files/Differences.tsx",
 ]
   .map(readText)
   .join("\n");
@@ -555,8 +556,8 @@ if (
   hostedDownloadSurfaceScript.includes("assertIncludesOneOf(overviewText, overviewPath") &&
   hostedDownloadSurfaceScript.includes("koDownloadCopy.primaryCtaPublished") &&
   hostedDownloadSurfaceScript.includes("koDownloadCopy.githubCta") &&
-  // The Download tab is the files page: its title and the stable Releases link.
-  hostedDownloadSurfaceScript.includes("assertIncludes(downloadText, downloadPath, [koDownloadCopy.files?.title") &&
+  // The Download tab is the files page: its headline and the stable Releases link.
+  hostedDownloadSurfaceScript.includes("assertIncludes(downloadText, downloadPath, [koDownloadCopy.files?.headline") &&
   hostedDownloadSurfaceScript.includes("assertIncludes(download.body, downloadPath, [releasesUrl])") &&
   hostedDownloadSurfaceScript.includes('["https://github.com/wlsdks/ontology-atlas/releases/latest"]') &&
   hostedDownloadSurfaceScript.includes("deploy-pages.yml") &&
@@ -830,6 +831,10 @@ if (
   /서명되지 않은/.test(koMessages.download?.trustLineWindows ?? "") &&
   /SmartScreen/.test(enMessages.download?.trustLineWindows ?? "") &&
   /SmartScreen/.test(koMessages.download?.trustLineWindows ?? "") &&
+  /unsigned/i.test(enMessages.download?.files?.windows?.note ?? "") &&
+  /SmartScreen/.test(enMessages.download?.files?.windows?.note ?? "") &&
+  /서명되지 않은/.test(koMessages.download?.files?.windows?.note ?? "") &&
+  /SmartScreen/.test(koMessages.download?.files?.windows?.note ?? "") &&
   /SHA-256/.test(enMessages.download?.files?.check?.hashStep ?? "") &&
   readText("docs/guide/trust.md").includes("shasum -a 256 <file>") &&
   readText("docs/guide/trust.md").includes("Get-FileHash <file> -Algorithm SHA256") &&
