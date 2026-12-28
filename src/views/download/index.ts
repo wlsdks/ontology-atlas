@@ -1,4 +1,4 @@
-export { DownloadPage as OverviewPage } from './ui/DownloadPage';
+export { OverviewPage } from './ui/overview/OverviewPage';
 export { DownloadFilesPage, type ReleaseNote } from './ui/files/DownloadFilesPage';
 export { openingScript } from './lib/scene/openings';
 export { downloadStructuredData } from './lib/release/structured-data';

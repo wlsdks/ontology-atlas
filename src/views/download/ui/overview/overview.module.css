@@ -1,0 +1,162 @@
+/* One axis: headline, line, one window, for every part of /overview. */
+
+.page {
+  --between: clamp(130px, 10.4vw, 200px);
+}
+
+.part {
+  position: relative;
+  padding-top: var(--between);
+  scroll-margin-top: calc(-0.5 * var(--between));
+}
+
+.head {
+  position: relative;
+  z-index: 3;
+  max-width: 50rem;
+  margin: 0 auto 56px;
+  padding: 0 32px;
+  text-align: center;
+}
+
+/*
+ * The first screen holds the claim, the file and the whole window with its control at 900px of height;
+ * a taller screen gives the rest to the room around the words.
+ */
+.first {
+  --spare: clamp(0px, 100svh - 900px, 200px);
+
+  padding-top: calc(74px + 0.3 * var(--spare));
+  overflow: clip;
+}
+
+.first .head {
+  max-width: 66rem;
+  margin-bottom: calc(24px + 0.2 * var(--spare));
+}
+
+/* Its control stands beside what is said of the example, so both are on the first screen. */
+.first > :last-child {
+  flex-flow: row wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0 12px;
+  min-height: 32px;
+  margin-top: 8px;
+}
+
+/* The camera begins nearer than the window, over the page and under its words. */
+.first .stage {
+  z-index: 2;
+}
+
+/* The map takes the whole width, with its headline over it. */
+.map {
+  margin-top: clamp(70px, 6vw, 110px);
+  padding-top: 0;
+  background: linear-gradient(var(--color-canvas), var(--color-map-ground) 130px, var(--color-map-ground) calc(100% - 200px), var(--color-canvas));
+}
+
+.map .head {
+  position: absolute;
+  top: 110px;
+  right: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.map > :last-child {
+  margin-top: -14px;
+}
+
+/* The organization's work is told to another reader, so it stands on a ground of its own. */
+.apart {
+  margin-top: calc(var(--between) * 0.7);
+  padding-top: clamp(84px, 6.3vw, 120px);
+  padding-bottom: 30px;
+  background: linear-gradient(#171715, var(--color-panel) 70%, var(--color-canvas));
+  box-shadow: inset 0 1px 0 var(--color-overlay-3);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(1200px, calc(100vw - 64px));
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #0e0e0d;
+  box-shadow: 0 0 0 1px var(--color-border-strong);
+}
+
+/* Each tile draws the line to the tile after it and to the row below; the frame hides the last ones. */
+.tile {
+  display: flex;
+  flex-direction: column;
+  box-shadow:
+    1px 0 0 var(--color-divider),
+    0 1px 0 var(--color-divider);
+}
+
+/* The picture runs out under its name instead of ending at an edge. */
+.picture {
+  mask-image: linear-gradient(#000 82%, transparent);
+}
+
+.last {
+  padding: var(--between) 32px 0;
+  text-align: center;
+}
+
+@media (width <= 62.5rem) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tile:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A tablet held upright: the window under the words is whole at 1180px of height. */
+@media (width <= 67.5rem) {
+  .first {
+    --spare: clamp(0px, 100svh - 860px, 320px);
+  }
+}
+
+/* Without scripts nothing would ever stand on a stage, so none keeps a place for one. */
+@media (scripting: none) {
+  .stage,
+  .picture {
+    display: none;
+  }
+
+  .part .head {
+    margin-bottom: 0;
+  }
+
+  .map {
+    background: none;
+  }
+
+  .map .head {
+    position: static;
+  }
+
+  .map > :last-child {
+    margin-top: 24px;
+  }
+}
+
+/*
+ * Japanese has no spaces, so a line otherwise breaks inside a word. `auto-phrase` breaks between
+ * phrases where the browser can segment them.
+ */
+.page:lang(ja) :is(h1, h2, p) {
+  word-break: auto-phrase;
+}
+
+.page:lang(zh) {
+  line-break: strict;
+}
