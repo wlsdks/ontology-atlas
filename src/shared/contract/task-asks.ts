@@ -174,7 +174,7 @@ line: string, };
 /**
  * How long ago it was heard says nothing: an agent may think for minutes without a word.
  */
-export type Hears = "not-yet" | "yes" | "nothing" | "unreadable" | "no-more";
+export type Hears = "not-yet" | "at-its-line" | "yes" | "nothing" | "unreadable" | "no-more";
 
 /**
  * An agent that works for the one of the conversation.
@@ -582,7 +582,11 @@ folder: AskedVault, program: TalkProgram, run: TalkRun, conversation: TalkConver
 /**
  * Whose list it stands on from its first opening on.
  */
-panel: TalkPanel, message: string,
+panel: TalkPanel,
+/**
+ * `None` starts the agent at its input line, where the person or a later message goes on.
+ */
+message?: string | null,
 /**
  * What `message` lets the agent do. With a limit it is sent once the agent is heard, or not at all.
  */

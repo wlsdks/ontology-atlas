@@ -388,7 +388,7 @@ export function AgentTalkPanelBody({
 
   const trouble = error ? readTalkTrouble(error) : null;
   const canChooseAnotherTool = runtimes.length > 1 && Boolean(onRuntimeChange);
-  const failed = useMemo(() => (error ? failedRequest(events, error) : null), [error, events]);
+  const failed = useMemo(() => (error && !talk.isTerminalRefused ? failedRequest(events, error) : null), [error, events, talk.isTerminalRefused]);
 
   const { box, arrivals, setBox, setDraft, seat, takeBack: takeWordsBack } = useMessageBox({
     draftStore, prefillRequest, split: splitAppRequest, shownAt: isBoxElsewhere ? null : '',
@@ -409,7 +409,7 @@ export function AgentTalkPanelBody({
     };
   });
   const giveWordsBack = useCallback((words: string) => setBox((now) => giveBack(now, words, null)), [setBox]);
-  const { shownTerminal, isTurnedTo, showTerminal, hideTerminal } = useShownTerminal(talk);
+  const { shownTerminal, isTurnedTo, isTerminalComing, showTerminal, hideTerminal } = useShownTerminal(talk);
   const underWay = useTalkUnderWay({ talk, sessionId, onWordsBack: giveWordsBack, onOpenTerminal: showTerminal });
 
   const { historyOpen, setHistoryOpen, historyListRef, historyEdge, measureHistoryEdges } =
@@ -659,10 +659,11 @@ export function AgentTalkPanelBody({
   const writesUnseen = talk.program === 'codex' && busy && pending === null && talk.terminal !== null && shownTerminal === null;
   useTellsOfSignIn({ runtimeId, isRefused: trouble?.kind === 'auth', busy, isAnswered: error === null && events.at(-1)?.kind === 'agent' });
   const isUnderHead = headSlot !== undefined;
+  const canStartTerminal = !busy && folderBusy === null && (displayStatus === 'ready' || displayStatus === 'error' || displayStatus === 'exited');
   const chatActions = (className?: string) => (
     <ChatActions
       t={t}
-      terminal={{ isShown: shownTerminal !== null, onTurn: talk.terminal === null ? null : shownTerminal === null ? showTerminal : leaveTerminal }}
+      terminal={{ isShown: shownTerminal !== null, isComing: isTerminalComing, onTurn: shownTerminal !== null ? leaveTerminal : talk.terminal !== null || canStartTerminal ? showTerminal : null }}
       hasHistory={sessions.length > 0 || sessionsUnreadable}
       historyOpen={historyOpen}
       onToggleHistory={() => setHistoryOpen((open) => !open)}

@@ -605,7 +605,7 @@
       "untoldCodex": "This conversation shows only in the terminal, because Codex tells Atlas nothing here. Atlas's hooks may not be trusted in Codex."
     },
     "terminal": {
-      "noneYet": "It opens once a message is sent",
+      "coming": "Opening the terminal",
       "trusts": "{program} asks whether you trust this folder. If you do, choose “Yes” and press Enter. “No” is selected at first, so Enter alone closes {program}.",
       "trustsCodex": "Codex asks whether you trust this folder. “Yes” is selected at first, so Enter alone trusts it. If you do not, choose “No”, and Codex closes.",
       "letsHooksRun": "Codex asks whether you trust Atlas's hooks: with them it tells Atlas what to show. Choose “Review hooks” to read them first. “Trust all” also trusts the hooks of this repository. After an update of Atlas, Codex may ask again.",

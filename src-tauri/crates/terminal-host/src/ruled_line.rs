@@ -26,12 +26,12 @@ pub(crate) fn ruled_line(
     on: OnAccount,
     marks: &AgentMarks,
 ) -> Result<AgentLine, Refusal> {
-    let message = run.message.as_str();
+    let message = run.message.as_deref().unwrap_or_default();
     if message.len() > LONGEST_FIRST_MESSAGE || message.contains('\0') {
         return Err(Refusal::MessageNotCarried);
     }
-    let is_typed_later = run.is_typed_later();
-    let first = if is_typed_later { "" } else { r#" -- "$1""# };
+    let of_the_call = run.message_of_the_call();
+    let first = of_the_call.map_or("", |_| r#" -- "$1""#);
     let starts = match &run.start {
         RuledStart::Anew(session) => run.program.begins(&session.to_string()),
         RuledStart::GoesOn(session) => run.program.goes_on(session.as_str()),
@@ -56,7 +56,7 @@ pub(crate) fn ruled_line(
             runs_or_ends(marks),
             afterwards(marks, run.program.name(), Then::TheEnd),
         ),
-        variable: (!is_typed_later).then(|| (FIRST_MESSAGE, message.into())),
+        variable: of_the_call.map(|message| (FIRST_MESSAGE, message.into())),
     })
 }
 

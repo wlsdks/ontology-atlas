@@ -302,10 +302,11 @@ fn limit_of(asked: &TalkOpenInput, limit: TurnLimit) -> TurnLimit {
 
 /// What can be refused before anything is started or asked of the keychain.
 pub(crate) fn check(asked: &TalkOpenInput) -> Result<(), TalkOpenFailure> {
-    let message = asked.message.as_str();
-    if message.trim().is_empty() {
+    let message = asked.message.as_ref().map(Text::as_str);
+    if message.is_some_and(|message| message.trim().is_empty()) {
         return Err(TalkOpenFailure::NoMessage);
     }
+    let message = message.unwrap_or_default();
     if message.len() > LONGEST_FIRST_MESSAGE || message.contains('\0') {
         return Err(TalkOpenFailure::TooLong);
     }
@@ -465,7 +466,7 @@ pub(crate) fn prepare(
     let run = RuledRun {
         program: asked.program.kept().talks(),
         start,
-        message: asked.message.as_str().to_owned(),
+        message: asked.message.as_ref().map(|one| one.as_str().to_owned()),
         instructions: instructions_of(asked, atlas_server.as_deref()),
         rules: all_rules(asked, place, atlas_server.as_deref()),
         servers: Servers(servers),

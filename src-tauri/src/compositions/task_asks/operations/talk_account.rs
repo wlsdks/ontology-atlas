@@ -1,10 +1,12 @@
 use std::convert::Infallible;
+use std::sync::Arc;
 use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Text, wire};
 use uuid::Uuid;
 
 use super::panel_talks::TalksOf;
+use crate::compositions::task_asks::panels::PanelTalk;
 use crate::compositions::task_asks::program_of_talk::ProgramOfTalk;
 use crate::compositions::task_asks::reads::Reads;
 
@@ -69,7 +71,11 @@ impl Reads {
         let opened = input.opened.as_ref();
         let opened = opened.and_then(|id| Uuid::parse_str(id.as_str()).ok());
         let talk = opened.and_then(|id| self.kept_talk(place.folder(), run, id));
-        let account = match talk.filter(|talk| talk.program == ProgramOfTalk::ClaudeCode) {
+        // One that is blank begins on the account of the next one, unless its agent runs.
+        let has_its_own = |talk: &Arc<PanelTalk>| {
+            talk.program == ProgramOfTalk::ClaudeCode && (!talk.is_blank() || self.runs_here(talk))
+        };
+        let account = match talk.filter(has_its_own) {
             Some(talk) => talk.line().account,
             None => self
                 .account_of_a_new_talk(ProgramOfTalk::ClaudeCode, place.folder())

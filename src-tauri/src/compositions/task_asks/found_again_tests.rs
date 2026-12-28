@@ -251,8 +251,11 @@ fn a_talk_that_ends_at_the_first_question_is_as_it_was_before_it_was_opened() {
     assert_eq!(desk.list(&of).len(), 1, "it runs");
     ends(&terminal);
     assert_eq!(desk.list(&of), [json!(null); 0]);
-    let refused = desk.opens(&desk.going_on(&never_begun));
-    assert_eq!(refused, Err("talk-open-cannot-go-on".to_owned()));
+    let terminal = desk.opens(&desk.going_on(&never_begun)).unwrap()["terminal"].clone();
+    waits_first(&terminal);
+    let call = desk.seen(1)["args"].to_string();
+    assert!(!call.contains("--resume"), "it begins anew");
+    ends(&terminal);
 
     desk.knows_the_folder(true);
     let first = desk.new_talk();

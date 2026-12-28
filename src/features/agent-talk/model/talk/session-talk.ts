@@ -7,8 +7,12 @@ import type { NeedsTerminal } from './standing-of-talk';
 /** What a conversation of the person's own program has beside its rows: its terminal, and what stands there. */
 export interface SessionTalk {
   program: TalkProgramId;
-  /** `null` while none runs: the next message opens it. */
+  /** `null` while none runs: the next message opens it, or `openTerminal`. */
   terminal: string | null;
+  /** Starts the program at its input line, on what the next message would start it with, and sends nothing. `false`: none came of it. */
+  openTerminal: () => Promise<boolean>;
+  /** The trouble that stands is of `openTerminal`, and of no message. */
+  isTerminalRefused: boolean;
   /** It looks for its conversation of before, whose agent may still run: no other may start in its folder until it knows. */
   isRejoining: boolean;
   /** Whether its agent has the hand. `null` before this panel opened one for the conversation on screen. */

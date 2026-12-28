@@ -11,7 +11,8 @@ export interface TalkOpening {
   conversation: TalkConversation;
   /** On whose list it stands. */
   panel: TalkPanel;
-  message: string;
+  /** `null` starts the program at its input line, with nothing sent. */
+  message: string | null;
   instructions: string;
   /** As every panel lists them for its agent: Atlas's own by its name, and the connectors. */
   servers: readonly unknown[];

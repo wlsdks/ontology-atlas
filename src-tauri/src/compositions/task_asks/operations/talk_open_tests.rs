@@ -413,23 +413,72 @@ fn after_a_clear_the_conversation_goes_on_as_the_one_that_was_begun_then() {
     desk.reports(0, &clears);
     desk.told(0, "did");
     thread::sleep(Duration::from_millis(150));
-    let next = || desk.going_on_in(&first, &terminal);
-    let refused = desk.opens(&next());
-    assert_eq!(refused, Err("talk-open-cannot-go-on".to_owned()));
-    assert!(
-        desk.runs(&terminal),
-        "what cannot be gone on with is not ended for it"
-    );
+    let mut next = desk.going_on_in(&first, &terminal);
+    next["message"] = Value::Null;
+    let terminal = desk.opens(&next).unwrap()["terminal"].clone();
+    assert_eq!(after(&desk.seen(1), "--resume"), None, "s-2 holds no word");
 
     desk.reports(
-        0,
+        1,
         &[json!({ "hook_event_name": "UserPromptSubmit", "prompt": "anew" })],
     );
     desk.waits("the words", &terminal, |view| {
         persons_words(view) == ["one", "anew"]
     });
-    desk.opens(&next()).unwrap();
-    assert_eq!(after(&desk.seen(1), "--resume"), Some("s-2"));
+    desk.opens(&desk.going_on_in(&first, &terminal)).unwrap();
+    let begun = desk.seen(1);
+    let begun = after(&begun, "--session-id").unwrap();
+    assert_eq!(after(&desk.seen(2), "--resume"), Some(begun));
+}
+
+fn stands_unasked(view: &TalkView) -> bool {
+    view.hears == Hears::Yes && view.stands == TalkStanding::NoTurn
+}
+
+#[test]
+fn a_talk_in_which_nothing_was_said_begins_anew_and_is_on_no_list_until_something_is() {
+    let mut desk = PanelDesk::new();
+    let of = desk.of(None);
+    let mut first = desk.new_talk();
+    first["message"] = Value::Null;
+    let terminal = desk.opens(&first).unwrap()["terminal"].clone();
+    desk.waits("its line", &terminal, stands_unasked);
+    let begun = desk.seen(0);
+    assert!(!args(&begun).contains(&"--"), "{begun}");
+    assert!(desk.list(&of).is_empty());
+
+    let mut planned = desk.going_on_in(&first, &terminal);
+    planned["message"] = Value::Null;
+    planned["mode"] = json!("plans");
+    let terminal = desk.opens(&planned).unwrap()["terminal"].clone();
+    desk.waits("its line", &terminal, stands_unasked);
+    let mut next = desk.going_on_in(&first, &terminal);
+    next["mode"] = json!("the-persons");
+    let terminal = desk.opens(&next).unwrap()["terminal"].clone();
+    desk.waits("an answer", &terminal, is_answered);
+    let runs = [begun, desk.seen(1), desk.seen(2)];
+    let sessions = runs
+        .each_ref()
+        .map(|run| after(run, "--session-id").unwrap());
+    assert!(sessions[0] != sessions[1] && sessions[1] != sessions[2]);
+    assert_eq!(after(&runs[2], "--permission-mode"), None);
+    assert_eq!(args(&runs[2]).last(), Some(&"two"));
+
+    desk.starts_again();
+    let listed = desk.list(&of);
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0]["words"], "two");
+    let shown = desk.shows(&of, &first["id"]).unwrap();
+    let mut again = desk.going_on_in(&first, &shown);
+    again["message"] = Value::Null;
+    let terminal = desk.opens(&again).unwrap()["terminal"].clone();
+    let last = desk.seen(3);
+    assert_eq!(after(&last, "--resume"), Some(sessions[2]));
+    assert!(!args(&last).contains(&"--"));
+    desk.waits("what was said", &terminal, |view| {
+        view.hears == Hears::Yes && persons_words(view) == ["two"]
+    });
+    assert_eq!(desk.list(&of)[0]["words"], "two");
 }
 
 #[test]
