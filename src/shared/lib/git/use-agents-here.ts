@@ -10,7 +10,7 @@ import { setAgentSessionsRead } from '@/shared/lib/work-status/tauri-work-status
 /** How often visible Git asks, as Monitor does; Rust reads the list at most once in 10 s for every screen together. */
 export const AGENTS_ASK_MS = 2000;
 
-/** Rust `AgentHere`: a Claude Code session in the open folder's worktree, and nothing else about it. */
+/** Rust `AgentHere`: a Claude Code session in a worktree of the open repository, and nothing else about it. */
 export interface AgentHere {
   state: 'working' | 'waiting' | 'open';
   worktreeId: string;
@@ -19,6 +19,8 @@ export interface AgentHere {
 /** Rust `AgentsHere`. */
 interface AgentsHere {
   readSerial: number;
+  /** The open folder's own worktree. */
+  openWorktreeId: string | null;
   /** Absent when nothing changed since the serial the ask held. */
   sessions?: AgentHere[];
 }
@@ -28,17 +30,24 @@ async function gitAgentsHere(vaultPath: string, readSerial: number | null): Prom
   return (await nativeInvoke()?.<AgentsHere | null>('git_agents_here', { vaultPath, readSerial })) ?? null;
 }
 
-const NOBODY_SEEN: readonly AgentHere[] = [];
+export interface AgentsSeen {
+  /** In the open folder's own worktree: the only ones a commit, a switch or a stash there has to mind. */
+  here: readonly AgentHere[];
+  /** In every worktree of the repository, those `here` included. */
+  everywhere: readonly AgentHere[];
+}
+
+const NOBODY_SEEN: AgentsSeen = { here: [], everywhere: [] };
 
 /**
- * The Claude Code sessions Atlas can see in the worktree of `vaultPath`, asked while the caller is
+ * The Claude Code sessions Atlas can see in the repository of `vaultPath`, asked while the caller is
  * mounted, the window shows and the session-list switch is on. Empty also when the read is off or
  * failed: it never means that no agent works here. The names switch is Monitor's and Needs you's to
  * tell; this one leaves it alone.
  */
-export function useAgentsHere(vaultPath: string): readonly AgentHere[] {
+export function useAgentsHere(vaultPath: string): AgentsSeen {
   const isOn = useSessionListReadEnabled();
-  const [seen, setSeen] = useState({ vaultPath, sessions: NOBODY_SEEN });
+  const [seen, setSeen] = useState({ vaultPath, agents: NOBODY_SEEN });
 
   useEffect(() => {
     if (!isOn) void setAgentSessionsRead(false);
@@ -62,13 +71,15 @@ export function useAgentsHere(vaultPath: string): readonly AgentHere[] {
           if (isOver) return;
           if (reply.kind === 'ok' && reply.value?.sessions) {
             heldSerial = reply.value.readSerial;
-            setSeen({ vaultPath, sessions: reply.value.sessions });
+            const { openWorktreeId, sessions } = reply.value;
+            const here = sessions.filter((session) => session.worktreeId === openWorktreeId);
+            setSeen({ vaultPath, agents: { here, everywhere: sessions } });
           }
         } catch (error) {
           reportWebviewError('unhandledrejection', error);
           if (isOver) return;
           heldSerial = null;
-          setSeen({ vaultPath, sessions: NOBODY_SEEN });
+          setSeen({ vaultPath, agents: NOBODY_SEEN });
         }
       }
       next = pollAgain(() => void ask(), AGENTS_ASK_MS);
@@ -85,9 +96,9 @@ export function useAgentsHere(vaultPath: string): readonly AgentHere[] {
       next?.();
       document.removeEventListener('visibilitychange', askWhenShown);
       // Switched on again, it starts from nothing.
-      setSeen({ vaultPath, sessions: NOBODY_SEEN });
+      setSeen({ vaultPath, agents: NOBODY_SEEN });
     };
   }, [vaultPath, isOn]);
 
-  return isOn && seen.vaultPath === vaultPath ? seen.sessions : NOBODY_SEEN;
+  return isOn && seen.vaultPath === vaultPath ? seen.agents : NOBODY_SEEN;
 }

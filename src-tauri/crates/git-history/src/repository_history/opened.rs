@@ -34,7 +34,7 @@ pub struct GitOpenedCommit {
     /// A shallow clone left the parent out, so what the commit changed is not known: `paths` is
     /// empty.
     parent_not_fetched: bool,
-    /// Against the first parent.
+    /// Against the first parent; of a stash its untracked files too.
     paths: Vec<GitCommitPath>,
 }
 
@@ -120,11 +120,16 @@ fn open_commit(repo_root: &Path, hash: &str) -> Result<GitOpenedCommit, String> 
     }
     let named = NamedCommit::new(&commit.hash, parents);
     let parent_not_fetched = named.first_parent.is_none() && names_a_parent(repo_root, &named)?;
-    let paths = if parent_not_fetched {
+    let mut paths = if parent_not_fetched {
         Vec::new()
     } else {
         changed_paths(repo_root, &named)?
     };
+    if let Some(untracked) = named.untracked_in_stash(repo_root)? {
+        let mut added = changed_paths(repo_root, &untracked)?;
+        added.retain(|file| paths.iter().all(|listed| listed.path != file.path));
+        paths.append(&mut added);
+    }
     Ok(GitOpenedCommit {
         author_email: email.to_string(),
         body: message.text,

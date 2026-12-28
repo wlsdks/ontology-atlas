@@ -124,6 +124,9 @@ pub(crate) struct SessionRow {
     name: Option<SessionName>,
     #[serde(flatten)]
     files: SessionFacts,
+    /// Its own folder is no longer there, so the worktree it lies in by its path may be another's.
+    #[serde(skip)]
+    is_folder_gone: bool,
 }
 
 impl SessionRow {
@@ -201,6 +204,7 @@ struct AnsweredRow {
     pid: u32,
     worktree_id: String,
     has_word: bool,
+    is_folder_gone: bool,
 }
 
 #[derive(Default)]
@@ -559,6 +563,7 @@ impl Reader {
                 pid: entry.pid,
                 worktree_id: worktree_id.clone(),
                 has_word: self.word_of(entry, now_ms).is_some(),
+                is_folder_gone: is_folder_gone(entry),
             })
             .collect();
         if answered != self.answered {
@@ -916,6 +921,10 @@ pub(crate) fn joined<'a>(
         .collect()
 }
 
+fn is_folder_gone(entry: &ListedSession) -> bool {
+    matches!(entry.folder.try_exists(), Ok(false))
+}
+
 fn still_runs(entry: &ListedSession, sessions: &[SeenSession]) -> bool {
     let mut sessions = sessions.iter();
     let start = sessions.find_map(|(pid, start)| (*pid == entry.pid).then_some(*start)?);
@@ -974,6 +983,7 @@ pub(crate) fn rows(
             pid: entry.pid,
             state: word_of(entry),
             name: entry.name.clone(),
+            is_folder_gone: is_folder_gone(entry),
             files: entry
                 .key
                 .as_ref()
