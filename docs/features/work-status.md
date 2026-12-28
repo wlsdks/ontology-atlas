@@ -53,7 +53,7 @@ terminals on the right, under
   open map is connected to. A session that ended meanwhile leaves Work as it opens by itself.
 - **Fold.** `⌘B` folds the list and `⌥⌘B` the right panel (`Ctrl+Shift+B` and
   `Ctrl+Shift+Alt+B` on Linux), as do their two
-  buttons in the title bar. In a window under 1288 px one of them stands at a
+  buttons in the title bar. In a window under 1320 px one of them stands at a
   time, and with large text neither stands by itself where it would leave the middle too narrow to read. Folded, the title bar still names who waits longest and what ended in a
   terminal. A panel never opens by itself.
 - **Text size.** `⌘+` and `⌘−` (`Ctrl` on Linux) change the terminal that has the keyboard, and `⌘0` puts it back. The title
@@ -67,10 +67,10 @@ terminals on the right, under
   While the hand or the keyboard is in the list no row moves or grows,
   but each says its new state at once.
 - **The conversation.** The middle shows what was said to the agent and what it
-  said, as Markdown. The steps between two texts fold to one row of each kind
-  (files changed, commands, files read, other tools), which names only what was
-  not usual, such as `1 failed`, or `1 failed, then passed` where the same command
-  went through later. A press opens the steps, a command to its whole text and
+  said, as Markdown. The steps between two texts fold to one chip of each kind
+  (files changed, commands, files read, other tools), which names the first files or the
+  command, how many more there are, and what was not usual, such as `1 failed`, or
+  `1 failed, then passed` where the same command went through later. A press opens the steps under the chips, a command to its whole text and
   what it gave back, a changed file to its change, as far as those are kept. A
   line leaves out a `cd` into the task's own folder that a command begins with. At the foot stands what the agent does now: the
   command that runs with its age, **Working**, since when nothing was heard after
@@ -79,7 +79,7 @@ terminals on the right, under
   its card there. **Open the terminal** stands there after a failure or that
   silence. Every task's row says the same state as the foot of its conversation,
   open or not, in the place it had; one never heard says what Claude Code's own
-  list tells. **Conversation | Terminal** after the task's name, or `⌘J`
+  list tells. **Conversation | Terminal** at the right of the title bar, or `⌘J`
   (`Ctrl+Shift+J` on Linux), turns to the agent's terminal and back; it sends and
   ends nothing, and each terminal keeps its choice until it is closed. Earlier
   parts load on the way up. A part Atlas did not hear is said to be missing, and
@@ -136,6 +136,7 @@ terminals on the right, under
   with the rest adds up to the total. A file or place another task also changed says so,
   with that task's name under it.
   Where Git has the task's commits in the main branch, all or some of them, a line says so.
+  **See the changes** opens the file read last, or the first; while one is open the same button closes it.
   Order holds while the agent writes and starts from the largest when the task is
   chosen again. The list's finished rows and the title bar use the same answer.
   Atlas asks when something happened, at most every 5 seconds while files change.
@@ -160,8 +161,8 @@ terminals on the right, under
   folder and the branch stay. Quitting with terminals open asks first.
 - **Come back.** After Atlas was closed the row says **Stopped**. The stage shows
   what was said in the task, to read, at its end; under it stand that the task is
-  not running, **Continue**, which opens Claude Code again in its folder, and the
-  folder and branch. Where nothing was said or its file is gone, the stage says so
+  not running and **Continue**, which opens Claude Code again in its folder. The title bar names the branch,
+  and the folder is in its hint. Where nothing was said or its file is gone, the stage says so
   beside Continue. Continue on the task's row opens the task too, whatever stood
   beside the list. A folder that is not at its place
   may have been moved or deleted, which Git cannot tell apart: the path is shown
@@ -435,7 +436,7 @@ iTerm**, and the folder, with no button.
 
 Every agent the person started outside Atlas is a row under **Terminals outside Atlas**, always in
 sight, by its session number, so no row changes place as they work. The row holds its name (the
-session's, else its branch), its state as a shape, the command it runs now, and for how long, or since when that uses no CPU. Where no list tells what its session
+session's, else its branch), its state as a shape that turns only while it works and stands still once it is quiet, the command it runs now, and for how long, or since when that uses no CPU. Where no list tells what its session
 does, the row says **Running**, as its program is, and never Working; one closed at rest stays as it was
 while its program ends. One that waits
 stands among the tasks instead, and its request says where to answer.
