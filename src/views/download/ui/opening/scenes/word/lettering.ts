@@ -1,3 +1,4 @@
+import { FONT_WEIGHT } from '@/shared/ui/tokens/font-weight';
 import { context, offscreen } from '../light';
 
 export interface Lettering {
@@ -19,7 +20,7 @@ export interface Line {
 }
 
 function setFont(paint: CanvasRenderingContext2D, { family, tracking }: Line, size: number) {
-  paint.font = `700 ${size}px ${family}`;
+  paint.font = `${FONT_WEIGHT.strong} ${size}px ${family}`;
   paint.letterSpacing = `${tracking * size}px`;
 }
 

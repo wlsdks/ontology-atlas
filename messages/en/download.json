@@ -66,30 +66,29 @@
   "heroLinuxCta": "Linux x64",
   "files": {
     "title": "Download Ontology Atlas",
-    "lead": "Write the job. Atlas starts Claude Code on a new branch, then puts what was left out and what was not checked at the top.",
+    "lead": "Atlas is a desktop app. Write a task and it starts Claude Code on a new branch. What the agent says it left out or did not check comes first.",
     "release": "{tag}, {date}",
     "changesLink": "What changed",
     "mac": {
       "get": "Download for Apple Silicon Mac",
-      "note": "M1 or later, {min} or later. Notarized by Apple. Adds itself to your login items; you can turn that off."
+      "note": "M1 or later, {min} or later. Notarized by Apple. Atlas adds itself to your login items; you can turn that off."
     },
     "windows": {
       "get": "Download Windows x64 beta",
       "name": "Windows x64 beta",
-      "note": "{min} or later. Unsigned beta: SmartScreen may warn, and a work PC or Smart App Control may block it. Tasks and chats are not yet tried with the real Claude Code or Codex."
+      "note": "{min} or later. Unsigned beta: SmartScreen may warn you, and a work PC or Smart App Control may block it. Tasks and chats have not been tried there with the real Claude Code or Codex yet."
     },
     "linux": {
       "note": "glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora). The AppImage also needs libfuse2 (libfuse2t64 on Ubuntu 24.04).",
-      "pick": "Pick the file for your distribution.",
       "otherDistros": "Other distros",
       "choose": "Choose a Linux file"
     },
-    "handheld": "Atlas is an app for a computer, so it does not run on this device. Get the file on your computer.",
-    "linuxArm": "There is no file for Arm Linux yet. The files below run on Apple Silicon Macs and x64 computers only.",
+    "handheld": "Atlas is a desktop app, so it does not run on this device. Download it on your computer.",
+    "linuxArm": "There is no Arm Linux build yet. The files below run only on Apple Silicon Macs and x64 computers.",
     "missing": "No {platform} file in this version",
     "missingEarlier": "Earlier files are in <releases>GitHub Releases</releases>.",
     "next": {
-      "title": "After the download",
+      "title": "After you download",
       "mac": {
         "title": "On a Mac, move it to Applications",
         "text": "Open the .dmg and drag the app to Applications."
@@ -112,10 +111,10 @@
       }
     },
     "differs": {
-      "title": "What differs on each computer",
+      "title": "What differs by platform",
       "mac": "Every feature runs here. The app offers a new version and installs it. Atlas adds itself to your login items the first time an agent or a terminal works in it; turn that off in Settings › General.",
       "windows": "Closing the window quits Atlas, and parts of Work and Harness are on the Mac only. The app does not say when a new version is out, so look for it on this page. SignPath Foundation has set up free code signing; until its certificate is issued, the installer is unsigned. <policy>Code signing policy</policy>",
-      "linux": "Closing the window quits Atlas, and parts of Work and Harness are on the Mac only. The app offers a new version: the AppImage replaces its own file, and for a .deb or .rpm you get the one command to run. The AppImage adds no menu entry.",
+      "linux": "Closing the window quits Atlas, and parts of Work and Harness are on the Mac only. The app tells you when a new version is out. The AppImage replaces its own file; for a .deb or .rpm you get one command to run. The AppImage adds no menu entry.",
       "noneTitle": "No app for",
       "none": "Intel Mac, Arm Linux, phones and tablets. An Intel Mac can <guide>run the MCP server from the source code</guide>."
     },
@@ -138,22 +137,22 @@
       "recordStep": "If you have the GitHub CLI, run this as well. It names the workflow run and the commit that built the file, and fails if the file was changed after the build.",
       "recordMissing": "{tag} was published before each file got a build record, so only the checksum applies to it."
     },
-    "otherFiles": "Files for other computers",
-    "free": "Free and open source. Atlas uploads neither your code nor your map.",
+    "otherFiles": "Downloads for other platforms",
+    "free": "Free and open source. Atlas uploads neither your code nor your map. Your agent talks to its own provider.",
     "needs": {
-      "mac": "Needs {min} or later, a Git repository and a signed-in Claude Code.",
-      "windows": "An unsigned beta, so SmartScreen may warn. Handing over tasks has not been tried with a real agent on Windows yet.",
-      "linux": "Needs glibc 2.35 or later, a Git repository and a signed-in Claude Code."
+      "mac": "Needs {min} or later, a Git repository, and Claude Code, signed in.",
+      "windows": "This beta is unsigned, so SmartScreen may warn you. Handing tasks to a real agent has not been tried on Windows yet.",
+      "linux": "Needs glibc 2.35 or later, a Git repository, and Claude Code, signed in."
     },
-    "filesTitle": "Files for every computer",
+    "filesTitle": "Pick the file for your computer",
     "opening": {
       "play": "Play",
       "pause": "Pause",
       "replay": "Play again",
       "another": "Another scene",
       "shown": {
-        "title": "One line to hand it over. What was left out to check first.",
-        "lead": "It works on a new branch in a new folder, so your files stay as they are. When it ends, the report the agent wrote comes first."
+        "title": "Hand it over in one line. Check what was left out first.",
+        "lead": "The agent works on a new branch in a new folder, so your files stay as they are. When it finishes, the report it wrote comes first."
       }
     }
   },
@@ -188,10 +187,10 @@
   },
   "openings": {
     "map": {
-      "title": "Hand it to an AI agent. See what it left out first.",
+      "title": "Hand it to an AI agent. See what it left out.",
       "legend": "An example. Each dot is one file in a shop’s repository.",
       "given": "Job",
-      "task": "Orders over $50 still charge shipping. Fix it.",
+      "task": "Orders over $50 still pay shipping. Fix it.",
       "left": "Left out",
       "leftWhat": "Order history page",
       "leftWhy1": "Orders that shipped free",
@@ -202,9 +201,9 @@
       "alt": "A map of an example shop repository. The agent changed coupon.mjs, total.mjs and total.test.mjs and left out the order history page. It did not check the real payment page or orders paid before today."
     },
     "receipt": {
-      "title": "Get what your AI agent did as a receipt.",
-      "legend": "An example made with a shop’s code.",
-      "task": "Orders over $50 still charge shipping. Fix it.",
+      "title": "Get a receipt for what your AI agent did.",
+      "legend": "An invented example about a small online shop.",
+      "task": "Orders over $50 still pay shipping. Fix it.",
       "agent": "Claude Code",
       "branch": "New branch",
       "start": "Start",
@@ -215,16 +214,16 @@
       "leftWhy1": "Orders that shipped free still",
       "leftWhy2": "show a $3 fee: history.mjs",
       "unsure": "Not checked",
-      "unsureWhat1": "Real payment page: no key here",
+      "unsureWhat1": "Real payment page (no key)",
       "unsureWhat2": "Orders paid before today",
       "changed": "Files changed 3",
       "writtenBy1": "Written by the agent.",
       "writtenBy2": "Atlas does not check it."
     },
     "word": {
-      "title": "It says all done. Atlas shows what was left out.",
+      "title": "Your AI says “All done.” See what it left out.",
       "legend": "An example. The agent writes the report; Atlas does not check it.",
-      "saidWhen": "Claude Code’s answer, 18 minutes after the job",
+      "saidWhen": "Claude Code’s answer after 18 minutes",
       "word": "All done.",
       "left": "Left out",
       "leftWhat": "Order history is not fixed.",
@@ -237,27 +236,27 @@
       "job": "Fix free shipping",
       "jobStock": "Warn on low stock",
       "jobPhone": "Find orders by phone",
-      "task": "Orders over $50 still charge shipping. Fix it.",
+      "task": "Orders over $50 still pay shipping. Fix it.",
       "ran": "Ran 2 commands",
       "said": "Fixed. All 214 tests pass too.",
-      "answered": "Answered at 08:56",
+      "answered": "Finished at 08:56",
       "took": "Took 18 min",
       "writeHint": "Message Claude Code",
       "ended": "Just finished",
       "report": "Claude Code’s report",
       "leftWhy": "The order history page is not fixed. Orders that shipped free still show a $3 fee:",
       "decided": "Decided on its own",
-      "decidedWhat": "Kept the $50 limit and changed only the amount it is compared with",
+      "decidedWhat": "Kept the $50 limit and changed only the total it checks",
       "safe": "Works in a new folder. Your current files stay as they are.",
-      "ask": "Ask for a report of what was left out and not checked",
+      "ask": "Ask it to report what it left out and did not check",
       "map": "Map",
       "harness": "Harness",
       "wiki": "Wiki",
-      "turn": "My turn",
+      "turn": "Needs you",
       "work": "Work",
       "review": "Review",
-      "agents": "Agents",
-      "newJob": "New job",
+      "agents": "Agent setup",
+      "newJob": "New task",
       "read": "Read 3 files",
       "changedFiles": "Changed {count, plural, one {# file} other {# files}}",
       "edited": "Changed",
@@ -273,8 +272,8 @@
       "start": "Start"
     },
     "compass": {
-      "title": "Atlas points at what your AI agent left out.",
-      "legend": "An example. The ring is what the agent changed; the needle points at what it left out.",
+      "title": "Atlas points to what your AI agent left out.",
+      "legend": "An example. The ring is what the agent changed; the needle points to what it left out.",
       "left": "Left out",
       "leftWhat": "Order history page",
       "leftWhy1": "Orders that shipped free",
@@ -282,7 +281,7 @@
       "unsure": "Not checked",
       "unsureWhat1": "Real payment page",
       "unsureWhat2": "Orders paid before today",
-      "alt": "An example shaped like a compass. Past the files the agent changed, coupon.mjs, total.mjs and total.test.mjs, the needle points at what was left out: the order history page. Opposite are two things not checked."
+      "alt": "An example shaped like a compass. Past the files the agent changed, coupon.mjs, total.mjs and total.test.mjs, the needle points to what was left out: the order history page. Opposite are two things not checked: the real payment page, and orders paid before today."
     }
   }
 }

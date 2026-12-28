@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
 import { Button } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { currentOpening, nextOpening, OPENINGS, openingScript, SERVED_OPENING, watchOpening } from '../../lib/scene/openings';
+import { currentOpening, nextOpening, OPENINGS, SERVED_OPENING, watchOpening } from '../../lib/scene/openings';
 import styles from './opening.module.css';
 import { PlayControl } from './PlayControl';
 import { useScene } from './use-scene';
@@ -32,7 +32,6 @@ export function OpeningSection({ children }: { children: ReactNode }) {
       onPointerMove={(event) => event.pointerType !== 'touch' && point(event)}
       onPointerLeave={() => point(null)}
     >
-      <script dangerouslySetInnerHTML={{ __html: openingScript() }} />
       <div ref={stage} data-testid="download-stage" data-scene={opening} className="absolute inset-0 isolate" />
       <div className={cn(styles.words, 'pointer-events-none relative z-1 px-6 text-center')}>
         <div ref={words} className="*:pointer-events-auto">

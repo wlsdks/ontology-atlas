@@ -8,6 +8,7 @@ import type { AppLocale } from '@/i18n/locales';
 import { LocaleRedirect } from '@/shared/ui/routing/locale-redirect';
 import { GatewayEntryFallback } from '@/shared/ui/fallbacks/gateway-entry-fallback';
 import { AppOnlyPage } from '@/views/app-only';
+import { openingScript } from '@/views/download';
 import { absoluteUrl } from '@/shared/config';
 import { SiteDocument, type SiteAssets, type SiteDocumentPage } from '../../../src/app/document/SiteDocument';
 import { APP_ONLY_FACE_CLASS, workbenchFaceClass } from '../../../src/app/providers/app-address-face-class';
@@ -31,6 +32,8 @@ export type { SiteAssets } from '../../../src/app/document/SiteDocument';
 export interface SiteAssetsReader extends SiteAssets {
   forRoutes(routeIds: string[]): SiteAssets;
 }
+
+const DOWNLOAD_ROUTE = '/$locale/_site/download';
 
 /** One written file: its path inside the site folder, with `/` on every platform, and its text. */
 export interface SiteFile {
@@ -77,7 +80,8 @@ const documentPage = (
 ): SiteDocumentPage => ({
   locale,
   assets: context.assets.forRoutes(routeIds),
-  bootScript: context.bootScript,
+  // `/download` chooses its first picture before the first paint, as the boot script chooses the language.
+  bootScript: routeIds.includes(DOWNLOAD_ROUTE) ? `${context.bootScript};${openingScript()}` : context.bootScript,
   inlineScriptHashes,
   ...(entry ? { entry } : {}),
 });

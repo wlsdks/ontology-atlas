@@ -66,7 +66,7 @@
   "heroLinuxCta": "Linux x64",
   "files": {
     "title": "Ontology Atlas 받기",
-    "lead": "Atlas는 할 일을 적으면 Claude Code를 새 브랜치에서 시작하고, 빼놓은 일과 확인 안 한 것을 맨 위에 보여 주는 데스크톱 앱이에요.",
+    "lead": "Atlas는 Claude Code에게 일을 맡기는 데스크톱 앱이에요. 에이전트가 적은 빼놓은 일과 확인 안 한 것을 맨 위에 보여 줘요.",
     "release": "{tag}, {date}",
     "changesLink": "변경 내역",
     "mac": {
@@ -80,7 +80,6 @@
     },
     "linux": {
       "note": "glibc 2.35 이상(Ubuntu 22.04, Debian 12, Fedora). AppImage에는 libfuse2(Ubuntu 24.04에서는 libfuse2t64)도 필요해요.",
-      "pick": "쓰는 배포판에 맞는 파일을 고르세요.",
       "otherDistros": "그 밖의 배포판",
       "choose": "Linux 파일 고르기"
     },
@@ -139,7 +138,7 @@
       "recordMissing": "{tag} 릴리스는 파일마다 빌드 기록을 남기기 전에 게시됐어요. 그래서 체크섬만 확인할 수 있어요."
     },
     "otherFiles": "다른 컴퓨터용 파일",
-    "free": "무료 오픈소스예요. Atlas는 코드도 지도도 올리지 않아요.",
+    "free": "무료 오픈소스예요. Atlas는 코드도 지도도 올리지 않아요. 에이전트는 평소처럼 자기 회사 서버와 통신해요.",
     "needs": {
       "mac": "{min} 이상, Git 저장소와 로그인된 Claude Code가 필요해요.",
       "windows": "서명되지 않은 베타라 SmartScreen 경고가 뜰 수 있어요. 일 맡기기는 Windows에서 실제 에이전트로 아직 시험하지 못했어요.",
@@ -148,7 +147,7 @@
     "filesTitle": "내 컴퓨터에 맞는 파일",
     "opening": {
       "play": "재생",
-      "pause": "멈추기",
+      "pause": "일시 중지",
       "replay": "다시 보기",
       "another": "다른 장면",
       "shown": {
@@ -203,7 +202,7 @@
     },
     "receipt": {
       "title": "AI 에이전트가 한 일을 영수증처럼 받아 보세요.",
-      "legend": "온라인 쇼핑몰 코드로 만든 예시예요.",
+      "legend": "작은 온라인 쇼핑몰로 꾸며 낸 예시예요.",
       "task": "5만 원 넘게 사도 배송비가 붙어. 고쳐 줘.",
       "agent": "Claude Code",
       "branch": "새 브랜치",
@@ -224,7 +223,7 @@
     "word": {
       "title": "AI가 다 했다고 해도, 빼놓은 일을 보여 줘요.",
       "legend": "예시예요. 보고는 에이전트가 쓰고, Atlas는 맞는지 검사하지 않아요.",
-      "saidWhen": "Claude Code의 대답, 일을 맡기고 18분 뒤",
+      "saidWhen": "Claude Code의 대답, 일을 맡기고 18분 뒤",
       "word": "다 했어요.",
       "left": "빼놓은 일",
       "leftWhat": "주문 내역 화면은 안 고쳤어요.",
@@ -273,7 +272,7 @@
       "start": "시작"
     },
     "compass": {
-      "title": "AI 에이전트가 빼놓은 일을 가리켜 줘요.",
+      "title": "AI가 빼놓은 일을 Atlas가 가리켜 줘요.",
       "legend": "예시예요. 고리는 에이전트가 고친 파일, 바늘이 가리키는 곳은 빼놓은 일이에요.",
       "left": "빼놓은 일",
       "leftWhat": "주문 내역 화면",

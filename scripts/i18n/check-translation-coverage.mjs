@@ -86,6 +86,7 @@ export const ACCEPTED = {
       'connectors.source.codex': 'a lowercase connector identifier shown as written',
       'connectors.source.cursor': 'a lowercase connector identifier shown as written',
       'download.heroLinuxCta': 'a system and processor name, the same in every language',
+      'download.openings.receipt.agent': 'a product name',
       'macHand.name': "the hand's own name, as macOS lists it",
       'navRail.atlasHand': "the hand's own name",
       'settingsAgents.handLabel': "the hand's own name, as macOS lists it",
@@ -135,6 +136,7 @@ export const ACCEPTED = {
       'harness.title': 'owner keeps Harness as written',
       'navRail.architecture': 'owner keeps Harness as written',
       'searchWidgets.shortcuts.rows.goTo_architecture': 'owner keeps Harness as written',
+      'download.openings.window.harness': 'the app names the destination Harness in Chinese too',
     },
   },
 };
