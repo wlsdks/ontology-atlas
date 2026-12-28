@@ -208,17 +208,25 @@ fn beginning_of(message: &str) -> String {
     rest.trim_start_matches('-').to_string()
 }
 
+/// Without the marks of pictures, Claude Code's `[Image #1]` and Atlas's `[Image 1]`, and without the
+/// lines that name their files.
 fn without_pictures(text: &str) -> String {
-    const PICTURE: &str = "[Image #";
-    let mut parts = text.split(PICTURE);
-    let mut kept = parts.next().unwrap_or_default().to_string();
-    for part in parts {
-        kept.push(' ');
-        match part.split_once(']') {
-            Some((number, after)) if number.bytes().all(|byte| byte.is_ascii_digit()) => {
-                kept.push_str(after);
+    const PICTURE: &str = "[Image ";
+    let mut kept = String::new();
+    for line in text.split_inclusive('\n') {
+        let mut parts = line.split(PICTURE);
+        kept.push_str(parts.next().unwrap_or_default());
+        for part in parts {
+            let number = part.strip_prefix('#').unwrap_or(part);
+            let behind = number.trim_start_matches(|letter: char| letter.is_ascii_digit());
+            match behind.strip_prefix(']') {
+                Some(file) if file.starts_with(": @\"") => kept.push('\n'),
+                Some(after) if behind.len() < number.len() => {
+                    kept.push(' ');
+                    kept.push_str(after);
+                }
+                _ => kept.extend([PICTURE, part]),
             }
-            _ => kept.push_str(part),
         }
     }
     kept
