@@ -71,7 +71,7 @@ function answerWith(answers: Record<string, Answer> = {}, fakes: OperationFakes 
     git_history: [],
     ...answers,
   };
-  native.invoke.mockImplementation(invokeOf({ repository_refs: () => ({ kind: "read", refs: REFS }), commits_past_default: () => ({ kind: "read", past: null }), fork_of_ref: () => ({ kind: "read", fork: null }), ...fakes }, async (command, input) => {
+  native.invoke.mockImplementation(invokeOf({ repository_refs: () => ({ kind: "read", refs: REFS }), commits_past_default: () => ({ kind: "read", past: null }), fork_of_ref: () => ({ kind: "read", fork: null }), branch_tree: () => ({ kind: "unread", why: "no-history" }), ...fakes }, async (command, input) => {
     if (!(command in all)) return null;
     const answer = all[command];
     return typeof answer === "function" ? answer(input as Record<string, unknown>) : answer;
@@ -93,6 +93,7 @@ const READS = [
   // How far each branch, and the open one, is from the default branch.
   "commits_past_default",
   "fork_of_ref",
+  "branch_tree",
   "git_agents_here",
   // Lists the texts that can be put back, and returns a file that an act cut short had left aside.
   "git_held_texts",
