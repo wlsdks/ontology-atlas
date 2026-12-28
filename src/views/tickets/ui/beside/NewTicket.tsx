@@ -6,11 +6,10 @@ import { writeTicket } from '@/shared/lib/tickets/ticket-acts';
 import { Button, Textarea } from '@/shared/ui';
 import { LoneStub } from '@/shared/ui/paper-ticket/paper-ticket';
 
+import { charactersOver, MOST_CHARACTERS } from '../../model/asked-length';
 import { SetOnStub } from '../opened/SetOnStub';
 import { OpenedHead } from '../opened/OpenedHead';
 import type { TicketWords } from '../use-ticket-words';
-
-const MOST_CHARACTERS = 300;
 
 /** Written in one sentence; the agent that takes it writes the rest. */
 export function NewTicket({ root, draft, onDraft, onMade, onCancel, words }: { root: string; draft: string; onDraft: (draft: string) => void; onMade: (number: string) => void; onCancel: () => void; words: TicketWords }) {
@@ -19,7 +18,7 @@ export function NewTicket({ root, draft, onDraft, onMade, onCancel, words }: { r
   const [isMaking, setMaking] = useState(false);
   const [hasFailed, setFailed] = useState(false);
   const asked = draft.trim();
-  const over = [...asked].length - MOST_CHARACTERS;
+  const over = charactersOver(draft);
   const canMake = asked !== '' && over <= 0;
   const make = async (event?: FormEvent) => {
     event?.preventDefault();

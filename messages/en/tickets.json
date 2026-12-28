@@ -163,11 +163,11 @@
     "failed": "Not copied"
   },
   "remove": {
-    "press": "Remove",
-    "doing": "Removing…",
-    "removed": "{ticket} was removed",
+    "press": "Delete",
+    "doing": "Deleting…",
+    "removed": "{ticket} was deleted",
     "undo": "Put back",
-    "failed": "{ticket} could not be removed",
+    "failed": "{ticket} could not be deleted",
     "notPutBack": "{ticket} could not be put back"
   },
   "notTaken": {
@@ -180,7 +180,7 @@
     "why": "This repository has no branch <branch></branch>, and main has no record of merging it. It may have been merged under another name.",
     "whyNoBranch": "The work of this ticket is no longer in this repository, and main has no record of merging it.",
     "again": "New ticket with the same words",
-    "remove": "Remove from the list",
+    "remove": "Delete ticket",
     "commit": "The last commit seen is from {time}. If Git still has it, this command brings it back."
   },
   "unreadable": {

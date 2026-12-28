@@ -58,7 +58,7 @@ stand apart, and a ticket that is open when that happens tears once.
   Atlas does not know, is answered in Work.
 - **Left** lists what the agent did not do or check, and who can settle it. A
   press makes a ticket of a line or says it is not needed; both show under the
-  list, and the second can be undone. A line that three tickets or more left
+  list and can be undone, also once the ticket that was made is deleted. A line that three tickets or more left
   leads to all of them.
 - **Why it was done this way** has what the agent decided and found. Where it also
   wrote what it did, those lines come first and the part is called **What and why**.
@@ -71,7 +71,7 @@ stand apart, and a ticket that is open when that happens tears once.
 
 A ticket nobody took has the words to say to an agent, with Copy. One whose branch
 is gone says so, and shows the command that brings back its last commit. One that cannot be
-read shows its text as it is and the way to its file. Removing a ticket offers
+read shows its text as it is and the way to its file. Deleting a ticket offers
 Undo, which opens it again.
 
 ## The other pages

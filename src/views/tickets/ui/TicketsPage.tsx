@@ -3,7 +3,7 @@ import { GitBranch } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { heldFolderOf, useLocalVaultState } from '@/entities/vault-session';
-import type { KeepsBeingLeft, RowRead, TicketRow, TicketsListOutput, TicketsUnread } from '@/shared/contract/tickets';
+import type { RowRead, TicketRow, TicketsUnread } from '@/shared/contract/tickets';
 import type { TaskAsk } from '@/shared/contract/task-asks';
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
@@ -25,6 +25,7 @@ import { PAGE_FRAME, PAGE_FRAME_FORM, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/
 import { questionOf } from '../model/task-asks';
 import { firstTicketOf, numberOfRead, ticketGroups } from '../model/ticket-groups';
 import { isShownRepository, useShownRepository } from '../model/shown-repository';
+import type { TicketsRead } from '../model/use-is-there';
 import { useTaskAsks } from '../model/use-task-asks';
 import { useTicketRepository, type TicketRepository } from '../model/use-ticket-repository';
 import { FirstScreen } from './beside/FirstScreen';
@@ -52,7 +53,6 @@ function useMapAsked() {
   return at && { ...at, look };
 }
 type MapAsked = ReturnType<typeof useMapAsked>;
-type Read = Extract<TicketsListOutput, { kind: 'read' }>;
 
 /** Tickets: every piece of work an agent wrote down, and beside the list the one that is opened. */
 export function TicketsPage({ search }: { search: TicketsSearch }) {
@@ -99,7 +99,7 @@ function Unread({ body, why, repository }: { body: string; why: TicketsUnread | 
 
 const rowOf = (read: RowRead | undefined): TicketRow | null => (read?.kind === 'ticket' ? read.row : null);
 
-function Tickets({ root, list, isStale, map, search }: { root: string; list: Read; isStale: boolean; map: MapAsked; search: TicketsSearch }) {
+function Tickets({ root, list, isStale, map, search }: { root: string; list: TicketsRead; isStale: boolean; map: MapAsked; search: TicketsSearch }) {
   const t = useTranslations('tickets');
   const nowMs = useVisibleClock(AGE_TICK_MS);
   const words = useTicketWords(nowMs);
@@ -132,21 +132,21 @@ function Tickets({ root, list, isStale, map, search }: { root: string; list: Rea
   };
 
   useShownRepository(root);
-  /** An Undo outlives this screen: elsewhere the ticket is only what the way back opens, and another repository's tickets stay as they are. */
-  const showAgain = (number: string) => {
-    if (isShownRepository(root)) openAndLand({ ticket: number });
-    else setLast({ ticket: number });
+  /** For what a press comes to: it may outlive this screen. Elsewhere the ticket is only what the way back opens, and another repository's tickets stay as they are. */
+  const landIfShown = (ticket: string | undefined) => {
+    if (isShownRepository(root)) openAndLand({ ticket });
+    else setLast({ ticket });
   };
 
   if (list.rows.length === 0 && list.older === 0 && !view) {
     return <Stage isWide><FirstScreen root={root} withoutTicket={list.withoutTicket.length} onWrite={() => open({ view: 'new' })} onWithoutTicket={() => open({ view: 'without-ticket' })} /></Stage>;
   }
   const page =
-    view === 'new' ? <NewTicket root={root} draft={draft} onDraft={setDraft} onCancel={() => openAndLand({ ticket: kept })} words={words} onMade={(number) => { setDraft(''); openAndLand({ ticket: number }); }} />
+    view === 'new' ? <NewTicket root={root} draft={draft} onDraft={setDraft} onCancel={() => openAndLand({ ticket: kept })} words={words} onMade={(number) => { setDraft(''); landIfShown(number); }} />
     : view === 'without-ticket' ? <WithoutTicketPane root={root} map={map} words={words} />
-    : view === 'left-again' ? <LeftAgain keeps={list.keeps} about={about} root={root} onChoose={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} />
+    : view === 'left-again' ? <LeftAgain keeps={list.keeps} about={about} root={root} onChoose={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onMade={landIfShown} />
     : opened === null ? null
-    : <OpenedPane key={opened} root={root} number={opened} map={map} keeps={list.keeps} asks={asks} words={words} onSeeAll={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onAgain={(asked) => { setDraft(asked); open({ view: 'new' }); }} onRemoved={() => openAndLand({ ticket: firstTicketOf(groups, opened) ?? undefined })} onPutBack={showAgain} />;
+    : <OpenedPane key={opened} root={root} number={opened} map={map} list={list} asks={asks} words={words} onSeeAll={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onAgain={(asked) => { setDraft(asked); open({ view: 'new' }); }} onRemoved={() => landIfShown(firstTicketOf(groups, opened) ?? undefined)} onPutBack={landIfShown} />;
   const row = rowOf(list.rows.find((read) => numberOfRead(read) === opened));
   const [first] = groups;
   const openCount = first?.kind === 'open' ? first.tickets.length : 0;
@@ -217,7 +217,7 @@ interface OpenedPaneProps {
   root: string;
   number: string;
   map: MapAsked;
-  keeps: KeepsBeingLeft;
+  list: TicketsRead;
   asks: readonly TaskAsk[];
   words: TicketWords;
   onSeeAll: (about: string) => void;
@@ -227,7 +227,7 @@ interface OpenedPaneProps {
   onPutBack: (number: string) => void;
 }
 
-function OpenedPane({ root, number, map, keeps, asks, words, onSeeAll, onOpen, onAgain, onRemoved, onPutBack }: OpenedPaneProps) {
+function OpenedPane({ root, number, map, list, asks, words, onSeeAll, onOpen, onAgain, onRemoved, onPutBack }: OpenedPaneProps) {
   const t = useTranslations('tickets.opened');
   const [attempt, setAttempt] = useState(0);
   const { value, hasFailed } = useOpenTicket(root, number, map, attempt);
@@ -242,7 +242,7 @@ function OpenedPane({ root, number, map, keeps, asks, words, onSeeAll, onOpen, o
       {state === 'not-taken' ? <NotTaken {...alone} />
       : state === 'gone' ? <Gone {...alone} onAgain={onAgain} />
       : <OpenedTicket ticket={ticket} question={state === 'waits-for-you' ? questionOf(asks, task) : null} words={words} />}
-      <BelowTicket ticket={ticket} keeps={keeps} root={root} words={words} onSeeAll={onSeeAll} onOpen={onOpen} />
+      <BelowTicket ticket={ticket} list={list} root={root} words={words} onSeeAll={onSeeAll} onOpen={onOpen} />
     </div>
   );
 }
