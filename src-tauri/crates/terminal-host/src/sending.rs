@@ -115,9 +115,19 @@ const fn joins(one: char) -> bool {
     matches!(one, '\u{200c}' | '\u{200d}' | '\u{fe00}'..='\u{fe0f}')
 }
 
-/// Whether `text` is a command of the program's, as it would be where the person types it.
+/// Whether `text` is a command of the program's, as it would be where the person types it. A second slash makes it
+/// the path of a file, but for a skill that is named by its folder, as `/apps/web:deploy`.
 fn is_for_the_program(text: &str) -> bool {
-    text.starts_with('/')
+    let Some(name) = text
+        .strip_prefix('/')
+        .and_then(|rest| rest.split_whitespace().next())
+    else {
+        return text.starts_with('/');
+    };
+    let is_of_a_folder = name.rsplit_once(':').is_some_and(|(folder, skill)| {
+        !folder.contains('.') && skill.starts_with(char::is_alphabetic)
+    });
+    !name.contains('/') || is_of_a_folder
 }
 
 /// Whether the program said the command `sent` back as `said`. It completes the name of one that was cut short.
@@ -211,6 +221,28 @@ mod tests {
 
     fn text(given: &str) -> Result<String, NoMessage> {
         OwnMessage::new(Uuid::nil(), given).map(|message| message.text)
+    }
+
+    #[test]
+    fn a_path_at_its_head_makes_no_command() {
+        for command in [
+            "/model",
+            "/compact now",
+            "/mcp__atlas__read",
+            "/plugin:run a/b",
+            "/apps/web:deploy",
+            "/",
+        ] {
+            assert!(is_for_the_program(command), "{command}");
+        }
+        for words in [
+            "/Users/me/a.ts explain this",
+            "/src/a.ts:12 is wrong",
+            "/Users/me/a.ts:go",
+            "model /",
+        ] {
+            assert!(!is_for_the_program(words), "{words}");
+        }
     }
 
     #[test]

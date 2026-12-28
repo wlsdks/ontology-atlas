@@ -157,6 +157,12 @@ export function useTalkSession({
   const generationRef = useRef(0);
   const disposedRef = useRef(false);
   const changingModeRef = useRef(0);
+  /** The end of the terminal that a choice waits for: a message prompted before it is over would be wiped with it. */
+  const choosingRef = useRef<Promise<void> | null>(null);
+  /** The person chose before a conversation stood, which a chat of before then goes on with. */
+  const hasChosenRef = useRef(false);
+  /** The rows of before stand, and no start has looked at the agents of the folder yet. */
+  const isOnlyShownRef = useRef(false);
   const openAsksRef = useRef(0);
   const askChainRef = useRef<Promise<unknown>>(Promise.resolve());
   const sessionConsentRef = useRef(false);
@@ -442,7 +448,7 @@ export function useTalkSession({
     sessionConsentRef, gateOffRef, turnReadOnlyRef, turnOutlivesScreenRef, currentTurnScopeRef, latestUserRequestRef,
     setActiveTurnReadOnly, setActiveTurnOutlivesScreen, setReportedPlan, setLastTurnUpdateAt: noteTurnUpdate, failTurn, keepDiagnostic: NOTHING, push,
     takeBackRequest: (id) => updateEvents((previous) => previous.filter((event) => event.id !== id)),
-    markEndedEarly, finishTurn, untilAtRest: () => Promise.resolve(), holdAskingMode: holdLimit, untilModeChosen: () => null,
+    markEndedEarly, finishTurn, untilAtRest: () => Promise.resolve(), holdAskingMode: holdLimit, untilModeChosen: () => choosingRef.current,
     isAskingNow: () => true, modeFailure: () => '', investigationHolds: () => limitOfTalk() !== 'follows', onPrompted: NOTHING,
     setStatusTracked, setApprovedOntologyWriteTracked,
   }), [captureTaskBaseline, failTurn, finishTurn, holdLimit, limitOfTalk, markEndedEarly, noteTurnUpdate, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, updateEvents, vaultRoot]);
@@ -948,7 +954,9 @@ export function useTalkSession({
       sessionIdRef.current = id;
       goesOnRef.current = row?.id ?? null;
       investigatesRef.current = row?.keepsAsking ?? false;
-      modelRef.current = row || !rememberChoices ? NO_MODEL : withItsEffort(offered(), { chosen: preferredModel(), isFixed: false, effort: rememberedEffort(vaultRoot, runtimeId) });
+      const keepsChosen = hasChosenRef.current && row?.runs === false;
+      hasChosenRef.current = false;
+      if (!keepsChosen) modelRef.current = row || !rememberChoices ? NO_MODEL : withItsEffort(offered(), { chosen: preferredModel(), isFixed: false, effort: rememberedEffort(vaultRoot, runtimeId) });
       restingMode();
       bookRef.current = NO_TURNS;
       link().takesUp(null);
@@ -965,7 +973,18 @@ export function useTalkSession({
       } else if (first !== null && !wantsLatest) push({ kind: 'notice', id: nextEventId(), text: 'not-reopened' });
       for (const { id: ended, words } of endedUnseen) push({ kind: 'notice', id: `unseen-${ended}`, text: 'talk-unseen-ended', detail: words });
     }
-    if (onlyShows) return;
+    if (onlyShows) {
+      isOnlyShownRef.current = true;
+      return;
+    }
+    if (isOnlyShownRef.current) {
+      isOnlyShownRef.current = false;
+      const { all } = await readPast();
+      if (generationRef.current !== generation || disposedRef.current) return;
+      const ended = await endUnseen(unseenOf(all, sessionIdRef.current, openTalks.isOpen));
+      if (generationRef.current !== generation || disposedRef.current) return;
+      for (const { id, words } of ended) push({ kind: 'notice', id: `unseen-${id}`, text: 'talk-unseen-ended', detail: words });
+    }
     setIsRejoining(false);
     if (statusRef.current === 'idle') setStatusTracked('ready');
   }, [endUnseen, latest, link, offered, preferredModel, push, readPast, rememberChoices, restingMode, runtimeId, setStatusTracked, takeUp, vaultRoot]);
@@ -1117,42 +1136,37 @@ export function useTalkSession({
     return !isLeft;
   }, [handOf, link, wire]);
 
+  const restsToChange = useCallback((shows: () => void): Promise<void> => {
+    changingModeRef.current += 1;
+    const changing = endTerminal().then(shows).finally(() => {
+      changingModeRef.current -= 1;
+      if (choosingRef.current === changing) choosingRef.current = null;
+    });
+    choosingRef.current = changing;
+    return changing;
+  }, [endTerminal]);
   /** Claude Code takes another mode from its start only, so at rest it ends, and goes on in that one at the next message. */
   const chooseMode = useCallback(async (mode: string) => {
     if (!isOpenMode(mode) || activeTurnRef.current || mode === choicesRef.current.currentModeId) return;
-    changingModeRef.current += 1;
-    try {
-      modeRef.current = mode;
-      await endTerminal();
-      setChoices(choicesOf(offered(), mode, modelRef.current));
-    } finally {
-      changingModeRef.current -= 1;
-    }
-  }, [endTerminal, offered, setChoices]);
+    modeRef.current = mode;
+    await restsToChange(() => setChoices(choicesOf(offered(), mode, modelRef.current)));
+  }, [offered, restsToChange, setChoices]);
 
   /**
    * By the call of its next start, which holds for this conversation alone: the program's own `/model` would
    * write the person's settings.
    */
   const chooseAnswer = useCallback(async (next: ModelOfTalk) => {
-    changingModeRef.current += 1;
-    try {
-      modelRef.current = withItsEffort(offered(), next);
-      if (rememberChoices && vaultRoot !== null) {
-        rememberModel(vaultRoot, runtimeId, modelRef.current.chosen ?? NO_MODEL_NAMED);
-        rememberEffort(vaultRoot, runtimeId, modelRef.current.effort);
-      }
-      await endTerminal();
-      restingMode();
-    } finally {
-      changingModeRef.current -= 1;
-    }
-  }, [endTerminal, offered, rememberChoices, restingMode, runtimeId, vaultRoot]);
+    modelRef.current = withItsEffort(offered(), next);
+    hasChosenRef.current = sessionIdRef.current === null;
+    await restsToChange(restingMode);
+  }, [offered, restingMode, restsToChange]);
   const takeModel = useCallback(async (id: string) => {
     const chosen = knownModel(offered(), id);
     if (activeTurnRef.current || id === choicesRef.current.currentModelId || (id !== NO_MODEL_NAMED && chosen === null)) return;
+    if (rememberChoices && vaultRoot !== null) rememberModel(vaultRoot, runtimeId, chosen ?? NO_MODEL_NAMED);
     await chooseAnswer({ ...modelRef.current, chosen });
-  }, [chooseAnswer, offered]);
+  }, [chooseAnswer, offered, rememberChoices, runtimeId, vaultRoot]);
   const ahead = usePickedAhead(putAway ? null : vaultRoot, runtimeId);
   const aheadModel = ahead.of?.model;
   /** While a pick still waits for this conversation, as when its folder is held, the next one takes its place. */
@@ -1162,8 +1176,9 @@ export function useTalkSession({
   }, [ahead.of, aheadModel, runtimeId, takeModel, vaultRoot]);
   const chooseEffort = useCallback(async (effort: string | null) => {
     if (activeTurnRef.current || effort === modelRef.current.effort || (effort !== null && !choicesRef.current.efforts.includes(effort))) return;
+    if (rememberChoices && vaultRoot !== null) rememberEffort(vaultRoot, runtimeId, effort);
     await chooseAnswer({ ...modelRef.current, effort });
-  }, [chooseAnswer]);
+  }, [chooseAnswer, rememberChoices, runtimeId, vaultRoot]);
   useEffect(() => {
     if (ahead.of === null || status !== 'ready') return;
     ahead.take();
@@ -1177,7 +1192,7 @@ export function useTalkSession({
     restingMode();
   }, [endTerminal, restingMode]);
   const { stays, look } = useIdleStop({
-    isIdle: (putAway || isFolderWanted) && terminal !== null && (status === 'ready' || status === 'error') && pending === null, leftAtRest, onlyLooks: !putAway, whatRuns: leftRunning, wasTold: isToldOfCommands, end: rest,
+    isIdle: (putAway || isFolderWanted) && terminal !== null && (status === 'ready' || status === 'error') && pending === null && waiting.length === 0, leftAtRest, onlyLooks: !putAway, whatRuns: leftRunning, wasTold: isToldOfCommands, end: rest,
   });
   const staysFor = useMemo<StaysFor | null>(() => stays && { work: stays, commands, end: () => void (putAway ? stop(true) : rest()), look }, [commands, look, putAway, rest, stays, stop]);
 

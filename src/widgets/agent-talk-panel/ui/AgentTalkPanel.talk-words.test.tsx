@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { box, inTalk, newClaude, openPanel, PANEL, panel, press, resetPanel, say, stands, talkNow, transcript, userRows, waitFor, working, write, type PanelProps } from '@/tests/helpers/panel-over-talk';
 import type { ClaudeInTalk } from '@/tests/helpers/claude-in-talk';
+import { pickAhead } from '@/features/agent-talk';
 import { createChatDraftStore } from '@/shared/lib/agent-chat/chat-drafts';
 import { useIsSignInRefused } from '@/shared/lib/agent-chat/refused-sign-ins';
 import { TalkUnderHead } from '@/shared/ui/agent-dock/talk-head';
@@ -371,5 +372,47 @@ describe('a request pressed on a screen goes out once, whichever tool the person
     view.rerender(app('codex-acp', request));
     await stands('ready');
     expect(claude.asked).toHaveLength(1);
+  });
+});
+
+describe('words given to one agent while another is picked', () => {
+  const app = (tool: string) => (
+    <>
+      <AgentTalkPanelKeeper />
+      <AgentTalkPanel {...PANEL} key={tool} keepKey={`project:/vault:${tool}`} runtimeId={tool} />
+    </>
+  );
+  const shown = (tool: string) => within(document.querySelector<HTMLElement>(`[data-kept-agent-panel="project:/vault:${tool}"]`)!);
+
+  it('go out with the model picked for the next one once the first has ended, and that turn ends too', async () => {
+    const claude = newClaude();
+    const view = render(app('codex-acp'));
+    await stands('ready');
+    await say(claude, 'First');
+    act(() => pickAhead('/vault', 'claude-acp', { model: 'opus' }));
+    view.rerender(app('claude-acp'));
+    const picked = shown('claude-acp');
+    await waitFor(() => expect(picked.queryByTestId('talk-folder-busy')).not.toBeNull());
+    fireEvent.change(picked.getByRole('textbox'), { target: { value: 'For Opus' } });
+    fireEvent.click(picked.getByTestId('talk-send'));
+    await inTalk(() => claude.finish());
+    await waitFor(() => expect(claude.asked).toEqual(['First', 'For Opus']));
+    expect(claude.talk.did.opened.at(-1)).toMatchObject({ program: 'claude-code', model: 'opus' });
+    await inTalk(() => claude.finish());
+    await waitFor(() => expect(picked.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready'));
+  });
+
+  it('are waited for by the first agent, which ends only once none is left', async () => {
+    const claude = newClaude();
+    const view = render(app('claude-acp'));
+    await stands('ready');
+    await say(claude, 'First');
+    press('Second');
+    await waitFor(() => expect(claude.talk.did.sent.map(({ text }) => text)).toEqual(['Second']));
+    await inTalk(() => claude.talk.waits('Second'));
+    view.rerender(app('codex-acp'));
+    await inTalk(() => claude.talk.finish());
+    await act(async () => { await new Promise((done) => setTimeout(done, 150)); });
+    expect(claude.talk.did.ended).toEqual([]);
   });
 });

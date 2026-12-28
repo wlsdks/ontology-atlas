@@ -34,7 +34,7 @@ vi.mock('use-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key:
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 
 import type { UseTalkSessionOptions } from '../held-session';
-import { forgetRememberedChoices } from '../session-choices/remembered-choices';
+import { forgetRememberedChoices, rememberedModel, rememberModel } from '../session-choices/remembered-choices';
 import { AGENT_EXITED } from '../trouble/talk-trouble';
 import { ALLOW_ONCE } from './ask-of-talk';
 import { openTalks } from './past-talks';
@@ -905,6 +905,38 @@ describe('choosing the model', () => {
     await act(async () => { talk.finish(); });
     await act(async () => now().switchSession(null));
     expect(now().choices.currentEffort).toBe('xhigh');
+  });
+
+  it('keeps the model remembered for the folder where only the thinking length is chosen', async () => {
+    rememberModel(ROOT, 'claude-acp', 'opus');
+    const talk = standinTalk();
+    talk.keep('c-6', {});
+    const { now } = await panel({ resumeLatest: true }, talk);
+    await act(async () => now().chooseEffort('high'));
+    expect(rememberedModel(ROOT, 'claude-acp')).toBe('opus');
+  });
+
+  it('goes on with a chat of before by what was chosen before it stood', async () => {
+    const talk = standinTalk();
+    talk.keep('c-6', {});
+    const { result } = renderHook(() => useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, undoableTurns: true, rememberChoices: true, resumeLatest: true } as UseTalkSessionOptions, talk.wire));
+    await act(async () => result.current.chooseModel('sonnet'));
+    await act(async () => result.current.chooseEffort('high'));
+    await act(async () => result.current.start());
+    expect([result.current.sessionId, result.current.choices.currentModelId, result.current.choices.currentEffort]).toEqual(['c-6', 'sonnet', 'high']);
+  });
+
+  it('shows a chat while the folder is held without ending anything, and looks for agents nobody hears once it is free', async () => {
+    const talk = standinTalk();
+    talk.keep('c-6', {});
+    const { result, rerender } = renderHook(({ folderHeld }) => useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, undoableTurns: true, rememberChoices: true, resumeLatest: true, folderHeld } as UseTalkSessionOptions, talk.wire), { initialProps: { folderHeld: true } });
+    await act(async () => { result.current.showKeptTalk?.(); });
+    await waitFor(() => expect(talk.did.shown.length).toBe(1));
+    expect([result.current.status, talk.did.opened, talk.did.ended]).toEqual(['idle', [], []]);
+    talk.keep('c-7', { stands: 'works' }, { terminal: 'terminal-of-nobody' });
+    rerender({ folderHeld: false });
+    await act(async () => result.current.start());
+    expect([result.current.status, talk.did.ended]).toEqual(['ready', ['terminal-of-nobody']]);
   });
 
   it('takes a model picked from the conversation of another agent, also in one of before', async () => {
