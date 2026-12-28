@@ -10,7 +10,7 @@ use confined_files::without_invisible_characters;
 use git_calls::changed::Changed;
 use git_calls::repo::valid_hash;
 use git_calls::runner::run_git;
-use git_review::arriving::{ArrivesBy, Arriving};
+use git_review::arriving::{ArrivesBy, Arriving, changed_on_disk};
 use granted_vault::AskedVault;
 use vault_document::nfc;
 
@@ -478,10 +478,9 @@ fn left_commit(top: &Path, left: &Here) -> Option<String> {
 
 /// Git ends well also where it could not write a file, which then looks like a change of the person's.
 pub(crate) fn not_written(top: &Path, before: Result<Uncommitted, String>) -> Option<Vec<String>> {
-    let (before, now) = (before.ok()?, Uncommitted::read(top).ok()?);
-    let is_brought = |name: &String| before.changed.contains(name);
-    let changed = now.changed.into_iter();
-    Some(changed.filter(|name| !is_brought(name)).collect())
+    let (before, mut changed) = (before.ok()?, changed_on_disk(top).ok()?);
+    changed.retain(|name| !before.changed.contains(name));
+    Some(changed)
 }
 
 /// What stopped Git, as a second look tells it.

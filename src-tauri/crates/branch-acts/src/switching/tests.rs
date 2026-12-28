@@ -13,6 +13,7 @@ use crate::test_repository::{
 mod left_behind;
 mod names_of_others;
 mod no_room;
+mod not_written;
 #[cfg(unix)]
 mod stopped;
 

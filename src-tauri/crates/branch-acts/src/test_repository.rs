@@ -198,6 +198,26 @@ impl Planted {
         press()
     }
 
+    /// What `press` ends with, and each question it asks Git on this thread, in order.
+    #[cfg(unix)]
+    pub(crate) fn asked<T>(&self, press: impl FnOnce() -> T) -> (T, Vec<String>) {
+        let folder = self.dir.join("listening");
+        fs::create_dir_all(&folder).unwrap();
+        let (asked, path) = (folder.join("asked"), std::env::var("PATH").unwrap());
+        fs::write(&asked, "").unwrap();
+        let listens = format!(
+            "PATH='{path}'\necho \"$*\" >> '{}'\nexec git \"$@\"",
+            asked.display()
+        );
+        test_git_settings::write_stand_in(&folder.join("git"), &listens);
+        let minute = std::time::Duration::from_mins(1);
+        let git = git_calls::test_git::stand_in::install(&folder, minute);
+        let ended = press();
+        drop(git);
+        let asked = fs::read_to_string(asked).unwrap();
+        (ended, asked.lines().map(str::to_string).collect())
+    }
+
     pub(crate) fn way(&self, to: Goal, changes: ChangesGo) -> Way {
         Way {
             vault: self.vault(),

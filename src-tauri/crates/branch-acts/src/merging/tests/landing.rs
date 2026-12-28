@@ -98,3 +98,22 @@ fn a_commit_made_as_git_begins_is_not_counted_among_what_came_in() {
     assert_eq!((commit, elsewhere), (&repo.head(), &None));
     assert_eq!(files, &Some(Count::of(2)));
 }
+
+/// As after a switch: only the changed files can be ones that Git did not write.
+#[cfg(unix)]
+#[test]
+fn no_folder_is_read_for_new_files_after_git_merged() {
+    let repo = Planted::new("merge-asked", &[("a.md", "a\n"), ("b.md", "b\n")]);
+    repo.branch_with(FEATURE, &[("b.md", "theirs\n")]);
+    repo.commit(&[("c.md", "c\n")]);
+    repo.write("a.md", "mine\n");
+    repo.write("새 것.md", "new\n");
+    let (went, asked) = repo.asked(|| merge(&repo, AtConflict::Refuse));
+    assert!(matches!(went, Became::Done(BranchMerged::Merged { .. })));
+    let merges = asked.iter().rposition(|it| it.contains(" merge "));
+    let after = &asked[merges.expect("Git merges")..];
+    let is_diff = |it: &String| it.contains(" diff ");
+    assert!(after.iter().any(is_diff), "{after:#?}");
+    let is_listing = |it: &String| it.contains(" --others ");
+    assert!(!after.iter().any(is_listing), "{after:#?}");
+}
