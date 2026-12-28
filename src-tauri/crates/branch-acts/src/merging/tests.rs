@@ -1,9 +1,12 @@
 //! A branch merged and taken back, over real repositories.
 
-#![expect(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "it makes and reads a repository with the plain Git"
+#![cfg_attr(
+    unix,
+    expect(
+        clippy::disallowed_methods,
+        clippy::disallowed_types,
+        reason = "it makes and reads a repository with the plain Git"
+    )
 )]
 
 use std::fs;
@@ -14,7 +17,9 @@ use super::looking::{FilesNamed, MergeBrings, MergeLooked, look};
 use super::undoing::{MergeUndone, ToUndo};
 use super::*;
 use crate::refusal::NotForeseen;
-use crate::test_repository::{Planted, git_in, names, run_in};
+#[cfg(unix)]
+use crate::test_repository::git_in;
+use crate::test_repository::{Planted, names, run_in};
 
 mod as_plain_git;
 #[cfg(unix)]

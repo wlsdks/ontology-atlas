@@ -133,6 +133,7 @@ fn a_pull_is_no_merge_to_take_back() {
 
 /// Measured by hand, on the branches of a repository that is there already:
 /// `ATLAS_REPOSITORY=<folder> cargo test -p branch-acts how_long_a_look -- --ignored --nocapture`.
+#[cfg(unix)]
 #[test]
 #[ignore = "it measures"]
 fn how_long_a_look_takes() {

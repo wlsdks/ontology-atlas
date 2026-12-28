@@ -17,7 +17,7 @@ use std::time::Duration;
 use atlas_contract::coded_error::coded;
 use serde::Serialize;
 
-use super::held_files::{HeldFiles, bytes_of, folders_of, path_of, readable};
+use super::held_files::{HeldFiles, bytes_of, folders_of, path_of, readable, shown_path};
 use super::runner::{file_names, run_git};
 use super::unseen_edits::unseen_edits;
 
@@ -380,7 +380,7 @@ impl Folder {
             if !name.is_some_and(|name| needs_none(name, &second)) || !is_gone() {
                 kept.push(KeptText {
                     name: name.map_or_default(|name| readable(name)),
-                    held_by: second.display().to_string(),
+                    held_by: shown_path(&second),
                     is_note: false,
                 });
             }
@@ -455,7 +455,7 @@ fn clear_earlier(
                 }
                 Some(NotedEdits::Unknown) => kept.push(KeptText {
                     name: String::new(),
-                    held_by: note.display().to_string(),
+                    held_by: shown_path(&note),
                     is_note: true,
                 }),
                 Some(NotedEdits::InCommit) | None => {}

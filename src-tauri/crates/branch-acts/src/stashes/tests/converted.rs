@@ -1,6 +1,7 @@
 //! Git may keep another text of a file than the file has. A stash is made of it only where the person
 //! gets the same bytes back.
 
+#[cfg(unix)]
 use std::process::Command;
 
 use super::*;
@@ -115,6 +116,7 @@ fn a_rule_that_goes_along_vouches_for_no_text() {
     assert_eq!(repo.give_back(&stash), returned());
 }
 
+#[cfg(unix)]
 const WORK: &str = "ATLAS_FILTERED_WORK";
 
 /// A filter the person set up for all repositories runs, and what it takes out is not lost by it.

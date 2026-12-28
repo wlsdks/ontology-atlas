@@ -5,6 +5,7 @@ use std::path::Path;
 use act_door::Turn;
 use git_calls::changed::{Changed, changed_and_said};
 use git_calls::runner::run_git;
+use shown_changes::held_files::shown_path;
 
 use crate::refusal::{BranchRefusal, Halted};
 
@@ -48,7 +49,7 @@ pub(crate) fn require_unlocked(top: &Path) -> Result<(), Halted> {
         let place = run_git(top, &["rev-parse", "--git-path", lock])?;
         let lock = top.join(place.stdout.trim_end_matches(['\r', '\n']));
         if place.success && std::fs::symlink_metadata(&lock).is_ok() {
-            let file = lock.to_string_lossy().into_owned();
+            let file = shown_path(&lock);
             return Err(BranchRefusal::Locked { file }.into());
         }
     }
