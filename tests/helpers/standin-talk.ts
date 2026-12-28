@@ -1,5 +1,5 @@
 import type { AnswerBecame, SendBecame, TalkOpened, TalkOpening, TalkReader, TalkWire } from '@/features/agent-talk/model/talk/talk-contract';
-import type { EarlierLines, Ended, GivenAnswer, KeptDetail, LeftRunning, LineBody, ListedTalk, OpenAsk, TalkChange, TalkHeld, TalkLine, TalkCommand, TalkModelsOffered, TalkView, TurnLimit, TurnUndo, Wanted, Written, WrittenBy } from '@/shared/contract/task-asks';
+import type { AnsweringAccount, EarlierLines, Ended, GivenAnswer, KeptDetail, LeftRunning, LineBody, ListedTalk, OpenAsk, TalkChange, TalkHeld, TalkLine, TalkCommand, TalkModelsOffered, TalkView, TurnLimit, TurnUndo, Wanted, Written, WrittenBy } from '@/shared/contract/task-asks';
 import { askOf, lineOf, momentAt, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 const listedAs = (id: string, words: string): ListedTalk =>
@@ -26,6 +26,8 @@ export function standinTalk() {
     commands: [] as TalkCommand[],
     /** What Rust finds for what is typed behind an `@`. */
     files: (_typed: string): string[] | Promise<string[]> => [],
+    /** Who answers in the conversation, or in one that would begin now. */
+    account: (_opened: string | null): AnsweringAccount | null => null,
     /** Holds back what a conversation of before says until it is let go. */
     show: null as Promise<void> | null,
     /** What the next terminal begins with. */
@@ -77,7 +79,7 @@ export function standinTalk() {
     models: async () => next.models,
     commands: async () => next.commands,
     files: async (_of, typed) => next.files(typed),
-    account: async () => null,
+    account: async (_of, opened) => next.account(opened),
     leftRunning: async () => next.leftRunning,
     step: async (_terminal, step) => next.step.get(step) ?? 'unread',
     end: async (terminal) => {

@@ -18,6 +18,7 @@ import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { MOTION } from '@/shared/motion';
+import { useChatOnChosenAccount } from '../model/chat-on-chosen-account';
 import { turnRunsAway } from '../model/kept-panels';
 import type { UnsentWords } from '../model/stray-words';
 import { useCommandLeft } from '../model/use-command-left';
@@ -929,6 +930,10 @@ export function AgentTalkPanelBody({
       requestComposerFocus();
     });
   };
+  useChatOnChosenAccount({
+    folder: vaultRoot, isItsPanel: resumeLatest && fixId === null && !putAway && talk.program === 'claude-code',
+    opened: talk.shows, isBlank: status === 'ready' && !isRejoining && events.length === 0, newChat,
+  });
   const isQuestion = pending ? pending.request.onlyPerson === 'plan' || pending.request.onlyPerson === 'choice' : talk.needs === 'asks' || asksAtFirst;
   const footerStatus = isQuestion ? 'asked' : awaitingAnswer ? 'awaiting' : displayStatus;
 

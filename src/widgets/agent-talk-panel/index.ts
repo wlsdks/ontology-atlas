@@ -53,6 +53,7 @@ export { useOrganizationRequestPress } from './model/organization-turn/use-organ
 export { groupsOfTurn, readTurnChanges, undoRecordClosed } from './model/answer-turn/turn-undo';
 export { agentChatDoor, keyBranchYieldsToRuntime, type VaultAgentPrefill } from './model/app-talk/agent-chat-door';
 export { useVaultServers } from './model/use-vault-servers';
+export { askForChosenAccount } from './model/chat-on-chosen-account';
 export { talkOpenPreference } from './model/app-talk/talk-open';
 export { TalkContext, useAppTalk, useIsTalkPieceHere, useTalkScreen, useTalkTold, type AppTalk } from './model/app-talk/talk-context';
 export { useTalkRequestsGivenBack } from './model/app-talk/use-talk-requests-given-back';

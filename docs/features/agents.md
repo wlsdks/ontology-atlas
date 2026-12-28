@@ -77,7 +77,7 @@ is, also while its chat lacks Node.js; its usage is not shown yet.
 
 **The chat** of an agent has one press, which moves it forward. A chat runs the person's own Claude Code or Codex with the
 settings and sign-in it has in a terminal, so Atlas signs in nothing: a new chat with Claude Code opens with the account chosen above, or the project's own. An
-account that was added opens with its own sign-in alone, so with another sign-in or a key there the block does not call it ready (`ClaudeAgent.tsx` with `chatInTerminalOf`; `CodexAgent.tsx`). Signed in opens the chat beside the page, in the panel the page's talk has, with the keyboard in its message box (`usePageTalk`); an agent the talk does not list yet opens on the map; signed out gives the command to copy,
+account that was added opens with its own sign-in alone, so with another sign-in or a key there the block does not call it ready (`ClaudeAgent.tsx` with `chatInTerminalOf`; `CodexAgent.tsx`). Signed in opens the chat beside the page, in the panel the page's talk has, with the keyboard in its message box (`usePageTalk`); a conversation there that another of Claude's accounts answers makes room for a new one, with the words in the box kept and a question before a running turn ends (`chat-on-chosen-account.ts`); an agent the talk does not list yet opens on the map; signed out gives the command to copy,
 `claude` or `codex login`; a missing program links to its maker's install page. While Claude or Codex is missing, the page looks at the disk as the person
 comes back to the window, at most once in ten seconds, and asks for sign-ins only when a new program stands there (`use-finds-installed.ts`).
 

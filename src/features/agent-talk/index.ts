@@ -36,6 +36,7 @@ export type { FailedRequest } from "./model/trouble/failed-request";
 export { slashQuery } from "./model/session-choices/slash-commands";
 export { commandsFor, EVERYDAY_COMMANDS, firstBegunBy, beginsAKnownCommand, firstToRun, toWriteWhole, type ListedCommand } from "./model/session-choices/command-list";
 export { useAnsweringAccount } from "./model/session-choices/use-answering-account";
+export { isOnTheChosenAccount } from "./model/session-choices/is-on-the-chosen-account";
 export { fileAt, writeFile, type NamedFile } from "./model/session-choices/named-file";
 export { useFilesThatFit } from "./model/session-choices/use-files-that-fit";
 export { useOwnCommands } from "./model/session-choices/use-own-commands";
