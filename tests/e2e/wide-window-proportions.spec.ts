@@ -23,9 +23,6 @@ const FIXED_GUTTER = ":root { --page-max: 99999px !important; }";
 /** `--measure-prose`, and the pane under which a question folds into one column (`review-folds.spec.ts`). */
 const PROSE_EM = 55 * 0.5957;
 const FOLD_REM = 44;
-/** `--measure-review-column` without its gutters, and the room at its right kept for what stands beside a document. */
-const COLUMN_REM = 45;
-const BESIDE_DOCUMENT = 568;
 
 const CHECKS = path.join(import.meta.dirname, "harness/fixtures/checks-path");
 const CHECKS_SOURCE = { ".githooks/pre-push": readFileSync(path.join(CHECKS, "pre-push"), "utf8"), ".github/workflows/checks.yml": readFileSync(path.join(CHECKS, "checks.yml"), "utf8") };
@@ -108,7 +105,7 @@ function expectReview({ rem, scrolls, measure, list, pane, asked, right, code, d
   expect.soft(scrolls, "the page does not scroll, its two parts do").toBeLessThanOrEqual(0);
   if (pane.width < FOLD_REM * rem) return;
   expect.soft(textLeft, "the document starts under its question").toBeCloseTo(asked.left, 0);
-  expect.soft(column, "the document column").toBeLessThanOrEqual(COLUMN_REM * rem + 81);
+  expect.soft(column, "the document column").toBeLessThanOrEqual(PROSE_EM * rem + 81);
   expect.soft(right.left, "the answers stand right of the question").toBeGreaterThan(asked.right);
   expect.soft(code.top, "the code stands under both").toBeGreaterThan(right.bottom);
 }
@@ -128,7 +125,7 @@ for (const look of LOOKS) {
     const long = await readReview(page);
     expectReview(long);
     await expect(page.getByTestId("review-relations").getByRole("definition"), "the reason stands after the document").toHaveText(WHY);
-    if (look.size === MAC && !look.chat && !look.text) expect(long.sheetEnd - (long.textLeft + COLUMN_REM * long.rem + 16), "room beside the document").toBeGreaterThanOrEqual(BESIDE_DOCUMENT);
+    if (look.size === MAC && !look.chat && !look.text) expect(long.sheetEnd - long.document.right, "the map takes the width the document leaves").toBeGreaterThanOrEqual(700);
     boxes.push(await readCode());
     expect(boxes[1]!.hidden, "long code scrolls in its box").toBeGreaterThan(1);
     expect(long.code.height).toBeGreaterThan(short.code.height);

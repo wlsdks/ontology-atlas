@@ -94,7 +94,7 @@ interface UnverifiedTab {
 
 const NO_STEPS: StepAddress = {};
 
-export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_STEPS, unverified }: { runner: SchedulesRunnerValue | null; addressedTab?: ReviewSearch['view']; addressedStep?: StepAddress; unverified: UnverifiedTab }) {
+export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_STEPS, addressedRead, unverified }: { runner: SchedulesRunnerValue | null; addressedTab?: ReviewSearch['view']; addressedStep?: StepAddress; addressedRead?: ReviewSearch['read']; unverified: UnverifiedTab }) {
   const t = useTranslations('changeBriefing');
   const git = useTranslations('gitBriefing');
   const review = useTranslations('prBriefing');
@@ -174,7 +174,8 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
   useEffect(() => {
     if (addressedTab) setTab(addressedTab);
     else if (steps.key !== null) setTab('merged');
-  }, [addressedTab, setTab, steps.key]);
+    else if (addressedRead) setTab('recheck');
+  }, [addressedRead, addressedTab, setTab, steps.key]);
   /*
    * Unverified draws the tab strip in its own title bar, so a switch into or out of it remounts the
    * strip and drops a keyboard focus to the body. A switch made in the strip keeps focus on the
@@ -184,7 +185,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
     const fromTabs = document.activeElement?.closest('[data-testid="changes-tabs"]') != null;
     setTab(next);
     leaveSteps();
-    if (addressedTab) replaceSearch(({ view: _addressed, ...rest }) => rest);
+    if (addressedTab || addressedRead) replaceSearch(({ view: _addressed, read: _read, ...rest }) => rest);
     if (!fromTabs) return;
     intent.step(() => {
       const chosen = document.getElementById(`changes-tab-${next}`);
@@ -199,7 +200,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
     asksSomething: recheck.recheck.total > 0 || board.settled > 0 || cutHistories(recheck.untold).length > 0,
     isListRead: listRead,
   } : null);
-  const tab = addressedTab ?? (steps.key === null ? chosenTab ?? opening : 'merged');
+  const tab = addressedTab ?? (steps.key !== null ? 'merged' : addressedRead ? 'recheck' : chosenTab ?? opening);
   const showsRecheck = hasTabs && tab === 'recheck';
   const showsUnverified = hasTabs && tab === 'unverified';
   useKeepsOwnTalk(showsUnverified);
@@ -578,7 +579,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
     <WaitStage mark="reading" delayed data-testid="changes-opening" className={PAGE_WAIT_LIFT} title={t('recheck.listReading')} />
   </div>;
   const recheckPanel = isOpening ? openingPanel : <div role="tabpanel" id="changes-tabpanel-recheck" aria-labelledby="changes-tab-recheck" className={isAsking ? 'flex min-h-0 flex-1 flex-col' : cn(PAGE_FRAME, 'flex flex-1 flex-col pt-0 md:pt-0')}>
-    <RecheckSection reading={recheck} board={board} queue={queue} list={questionList} listId={questionListId} onOpenFolder={vault.example ? null : () => void openFolder()} onSeeMerged={() => chooseTab('merged')} />
+    <RecheckSection reading={recheck} board={board} queue={queue} addressedRead={addressedRead} list={questionList} listId={questionListId} onOpenFolder={vault.example ? null : () => void openFolder()} onSeeMerged={() => chooseTab('merged')} />
   </div>;
   /* Merged's panel, named by its tab only when the page has tabs. */
   const mergedPanel = hasTabs ? { role: 'tabpanel', id: 'changes-tabpanel-merged', 'aria-labelledby': 'changes-tab-merged' } : {};

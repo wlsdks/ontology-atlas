@@ -452,11 +452,6 @@
       2 * var(--measure-doc-gutter)
   );
   /*
-   * Review's document column, 720px at the 16px root and its gutters: the question's card and headings take it, a line of
-   * prose keeps `--measure-prose` inside it. At 1728 it leaves 568px of the sheet free at its right.
-   */
-  --measure-review-column: calc(45rem + 2 * var(--measure-doc-gutter));
-  /*
    * Content column of a destination's stage; `PAGE_COLUMN_STAGE` reads this token. Distinct from
    * `--measure-prose`, `--measure-doc-column` and `--git-setup-measure`.
    */

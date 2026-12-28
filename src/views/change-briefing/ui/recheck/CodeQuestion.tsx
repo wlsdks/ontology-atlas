@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import type { CitedCode } from '@/shared/contract/document-recheck';
 import { cn } from '@/shared/lib/cn';
@@ -9,10 +10,10 @@ import { CitedEvidence, WhatChanged } from './CitedEvidence';
 import { FOLDED_QUESTION } from './folded-question';
 import { NewSinceCheck } from './NewSinceCheck';
 import { questionOf } from './recheck-copy';
-import { ReviewedDocument, useReviewedDocument } from './ReviewedDocument';
+import { REVIEW_COLUMN, ReviewedDocument, useReviewedDocument } from './ReviewedDocument';
 
 /** One description, asked about over the code it was written from, then and now; the document follows whole, to be judged beside it. */
-export function CodeQuestion({ queue, board, code, isRead, isUnread }: { queue: ReviewQueue; board: RecheckBoard; code: CitedCode | null; isRead: boolean; isUnread: boolean }) {
+export function CodeQuestion({ queue, board, code, isRead, isUnread, map, onRead }: { queue: ReviewQueue; board: RecheckBoard; code: CitedCode | null; isRead: boolean; isUnread: boolean; map: ReactNode; onRead: (slug: string) => void }) {
   const t = useTranslations('changeBriefing.review');
   const question = queue.question!;
   const { key, row } = question;
@@ -38,7 +39,10 @@ export function CodeQuestion({ queue, board, code, isRead, isUnread }: { queue: 
         </div>
       </div>
       <CitedEvidence key={key} row={row} code={code} isRead={isRead} changes={changes} />
-      {doc ? <div data-testid="review-document" className={cn('-mt-4 -ml-10', FOLDED_QUESTION.document)}><ReviewedDocument key={key} doc={doc} /></div> : null}
+      {doc ? <div className={cn('-mt-4 -mr-8 -ml-10 flex flex-1', FOLDED_QUESTION.document)}>
+        <div data-testid="review-document" className={REVIEW_COLUMN}><ReviewedDocument key={key} doc={doc} onRead={onRead} /></div>
+        {map}
+      </div> : null}
     </div>
   </div>;
 }

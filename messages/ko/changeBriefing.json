@@ -134,6 +134,8 @@
     "openInGitLabel": "Git에서 {concept} 문서 보기"
   },
   "review": {
+    "backToAsked": "‘{concept}’ 문서로 돌아가기",
+    "mapShows": "지도: ‘{concept}’와 가까운 개념 {count, number}개. 문서 끝의 관계에서도 열 수 있어요.",
     "asks": "‘{concept}’ 설명이 지금 코드에도 맞나요?",
     "asksRaised": "‘{concept}’에 정할 것이 남아 있어요",
     "asksEdited": "확인한 뒤에 바뀐 ‘{concept}’ 문서, 지금 내용이 맞나요?",

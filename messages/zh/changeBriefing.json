@@ -134,6 +134,8 @@
     "openInGitLabel": "在 Git 中查看 {concept} 的文档"
   },
   "review": {
+    "backToAsked": "返回“{concept}”的文档",
+    "mapShows": "地图：“{concept}”和附近的 {count, number} 个概念。也可以从文档末尾的关系打开。",
     "asks": "“{concept}”的说明现在还符合代码吗？",
     "asksRaised": "“{concept}”还有待决定的事项",
     "asksEdited": "“{concept}”在检查后有改动，现在的内容对吗？",

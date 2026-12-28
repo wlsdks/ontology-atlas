@@ -112,12 +112,23 @@ the questions that can be told are still asked.
   questions.
 - **An open question and a changed document** stand in the document, which is drawn whole by the same reader as its own
   page (`ui/recheck/DocumentQuestion.tsx`): a question the document leaves open under its first paragraph, and "is it
-  right as it is now?" under the title of one that changed after it was checked. The column is 720px wide
-  (`--measure-review-column`), starts under the concept's name and leaves the rest of the sheet free; a line of prose
-  keeps its 80 characters inside it.
+  right as it is now?" under the title of one that changed after it was checked. The column is the
+  reader's own prose width: text, headings, relations and what the question's card holds share both edges.
 - **Why it is related to others** ends every document (`model/relation-reasons.ts`): each reason in its own
-  `relation_notes`, under the other concept's name, which opens that document, and the kind of relation. A note about a
+  `relation_notes`, under the other concept's name, which is pressed to read that document in place, and the kind of relation. A note about a
   relation the document does not have is left out.
+- **The map beside it** (`ui/recheck/NearMap.tsx`) takes the width the document leaves: the chosen concept with its
+  domain and that domain's capabilities, and what it relates to, either way, with theirs (`model/near-concepts.ts`).
+  Past 60 concepts only what is related is drawn. Rust lays the set out as it does the whole map
+  (`open_vault_layout`). The canvas is hidden from a screen reader, which hears one line about it; the same concepts are
+  opened from the relations at the document's end. There is no map, and the document stands in the middle, where the
+  pane is narrower than the column and 360px, and for a concept outside every domain or with fewer than two beside it.
+- **Another document read in place** (`model/use-read-beside.ts`): a concept pressed on the map, or a relation's name,
+  shows its document in the same column. Its head has the way back to the asked one, the question stays at the
+  column's foot, and the map holds still and marks what is read. It is one step in the address (`?read=<slug>`), so
+  Back, Escape and the drawn way back return to the asked document at the line it was left on, and a visit elsewhere
+  comes back to what was read. Another question closes it. A question about code gives its comparison's place to the
+  document read until then.
 - **A question about code** (`ui/recheck/CodeQuestion.tsx`) stands over the code: the question, one sentence that counts
   how many of the lines the document cites changed, with the commits that did it, three and then the rest, and the two
   answers right of them. Then the cited lines as they were when the document was last checked beside what they are now

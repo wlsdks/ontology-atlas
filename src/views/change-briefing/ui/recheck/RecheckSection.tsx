@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react';
+import { useId, useMemo, useRef } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { HistoryCutNote, type MapEvidenceAvailability } from '@/features/vault-ontology';
 import { useVaultSessionIdentityScope } from '@/entities/vault-session';
@@ -13,6 +13,7 @@ import { MAP_CHECK_REASONS, type RecheckGroup } from '../../model/recheck';
 import { staleParts } from '../../model/recheck-triage';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import { isWholeReading, type RecheckReading } from '../../model/use-recheck';
+import { useReadBeside } from '../../model/use-read-beside';
 import type { ReviewQueue } from '../../model/use-review-queue';
 import { asksNow, isListUnread } from './asks-now';
 import { CheckGroupList } from './CheckGroupList';
@@ -31,10 +32,12 @@ type CheckGroup = RecheckGroup & { reason: 'names-gone' | 'area-behind' };
 const isCheckGroup = (group: RecheckGroup): group is CheckGroup => MAP_CHECK_REASONS.has(group.reason);
 
 /** Review's first tab: what waits, beside the document or the code the chosen one is asked about. */
-export function RecheckSection({ reading, board, queue, list, listId, onOpenFolder, onSeeMerged }: {
+export function RecheckSection({ reading, board, queue, addressedRead, list, listId, onOpenFolder, onSeeMerged }: {
   reading: RecheckReading;
   board: RecheckBoard;
   queue: ReviewQueue;
+  /** The document the address reads in place of the asked one. */
+  addressedRead?: string;
   /** Which of the list and the question a narrow page shows; its button stands in the page's header. */
   list: FoldedList;
   listId: string;
@@ -52,6 +55,10 @@ export function RecheckSection({ reading, board, queue, list, listId, onOpenFold
   const intent = useFocusIntent();
   const { recheck, availability, mapCheck, searched, unreached, untold } = reading;
   const { triage, settled } = board;
+  const beside = useReadBeside(queue.question, addressedRead);
+  const askedKey = queue.question?.key;
+  /** The row of the question on screen returns to its own document. */
+  const listed = useMemo(() => ({ ...queue, choose: (key: string) => (key === askedKey && beside.doc ? beside.leave() : queue.choose(key)) }), [askedKey, beside, queue]);
   const busy = reading.reading || board.readingCauses;
   const unmeasured = unreached.length > 0 ? undefined : UNMEASURED[availability];
   const remaining = triage.total;
@@ -95,7 +102,7 @@ export function RecheckSection({ reading, board, queue, list, listId, onOpenFold
       <div id={listId} onClickCapture={list.onClickCapture} className={cn('flex w-77 flex-none flex-col border-r border-[color:var(--color-divider)] px-2 @max-fold/page:w-auto @max-fold/page:flex-1 @max-fold/page:border-r-0 @max-fold/page:px-7', !list.isShown && FOLDED_AWAY)}>
         <div ref={listScroll} className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto pt-3">
           <div className="space-y-4 px-3 pb-4 empty:hidden">{notices}</div>
-          <ReviewList queue={queue} areaOf={board.areaOf} heightsKey={`${folder}:review-list`} onEnter={enter} />
+          <ReviewList queue={listed} areaOf={board.areaOf} heightsKey={`${folder}:review-list`} onEnter={enter} />
           {mapCheck?.found.state === 'ready' ? <div className="space-y-4 px-3 pt-6 pb-4">
             <div className="space-y-1 text-label text-[color:var(--color-text-tertiary)] empty:hidden"><LeftOut found={mapCheck.found} /></div>
             {groups}
@@ -103,7 +110,7 @@ export function RecheckSection({ reading, board, queue, list, listId, onOpenFold
         </div>
         <ReviewFoot availability={unmeasured === undefined ? null : availability as 'no-paths' | 'unreadable'} mapCheck={mapCheck} onOpenFolder={onOpenFolder} />
       </div>
-      <div ref={pane} className={cn('min-w-0 flex-1', list.isShown && FOLDED_AWAY)}><QuestionPane queue={queue} board={board} /></div>
+      <div ref={pane} className={cn('min-w-0 flex-1', list.isShown && FOLDED_AWAY)}><QuestionPane queue={queue} board={board} beside={beside} /></div>
     </section>;
   }
   const findings = mapCheck ? <MapCheckFindings mapCheck={mapCheck}>{groups}</MapCheckFindings> : null;

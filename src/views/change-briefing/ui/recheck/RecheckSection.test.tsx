@@ -10,6 +10,7 @@ vi.mock('@/shared/ui/routing/link', () => ({
   Link: ({ to, search, children, ...rest }: { to: string; search?: Record<string, string>; children: ReactNode }) => <a href={`${to}?${new URLSearchParams(search)}`} {...rest}>{children}</a>,
 }));
 vi.mock('@tanstack/react-router', async (actual) => ({ ...(await actual<object>()), useNavigate: () => vi.fn() }));
+vi.mock('../../model/use-read-beside', () => ({ useReadBeside: () => ({ doc: null, open: vi.fn(), leave: vi.fn() }) }));
 import { LocalVaultProvider } from '@/entities/vault-session';
 import { consumeQueuedAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import type { MapCheckRecheck } from '@/features/library-rounds';

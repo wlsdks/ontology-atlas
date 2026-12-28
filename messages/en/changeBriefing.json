@@ -134,6 +134,8 @@
     "openInGitLabel": "See the document of {concept} in Git"
   },
   "review": {
+    "backToAsked": "Back to {concept}",
+    "mapShows": "Map: {concept} and {count, number} concepts near it. The relations at the end of the document open them too.",
     "asks": "Is the description of “{concept}” still right for the code today?",
     "asksRaised": "“{concept}” has something left to decide",
     "asksEdited": "“{concept}” changed after it was checked. Is it right as it is now?",
