@@ -10,6 +10,8 @@ import { numberOfRead, readsOf, type TicketGroup } from '../../model/ticket-grou
 import type { TicketWords } from '../use-ticket-words';
 import { TicketRow } from './TicketRow';
 
+export const LIST_SAYS = 'px-5.25 text-body leading-body text-[color:var(--color-text-tertiary)]';
+
 interface TicketListProps {
   groups: readonly TicketGroup[];
   opened: string | null;
@@ -18,11 +20,16 @@ interface TicketListProps {
   onOpen: (number: string) => void;
 }
 
-/** The list as it goes on by itself: what moves in it is seen to move. */
-export function LiveTicketList(props: TicketListProps) {
+/** The list as it goes on by itself: what moves in it is seen to move. `after` is the line under its last row. */
+export function LiveTicketList({ after, ...props }: TicketListProps & { after: string | null }) {
   const list = useRef<HTMLDivElement>(null);
   useRowGlide(list, props.groups.map((group) => `${groupKey(group)}: ${readsOf(group).map(numberOfRead).join(' ')}`).join(', '));
-  return <div ref={list}><TicketList {...props} /></div>;
+  return (
+    <div ref={list}>
+      <TicketList {...props} />
+      {after ? <p data-glide="after" className={cn(LIST_SAYS, 'pt-4')}>{after}</p> : null}
+    </div>
+  );
 }
 
 const groupKey = (group: TicketGroup) => ('day' in group ? `${group.kind} ${group.day}` : group.kind);

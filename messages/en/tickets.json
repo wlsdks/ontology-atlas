@@ -22,7 +22,7 @@
     "gone": "The branch is gone",
     "notKnown": "Its state is not known",
     "unreadable": "Unreadable ticket",
-    "notInForm": "The file is not in ticket form",
+    "notInForm": "Not in ticket form",
     "newer": "Written by a newer Atlas"
   },
   "older": "{count, plural, one {# older ticket is not in this list} other {# older tickets are not in this list}}",
