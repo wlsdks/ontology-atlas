@@ -28,7 +28,10 @@ pub(super) use self::spelled_out::on_one_line;
 pub(super) use self::words::Language;
 use super::closed_window::Kept;
 use super::control_tower::{self, Asking, Ended};
-use super::deep_link::{keep_resources, keep_session, keep_session_setting, keep_task};
+use super::deep_link::{
+    keep_agents, keep_resources, keep_session, keep_session_setting, keep_task,
+};
+use super::plan_use;
 use super::quit::ask_to_quit;
 use super::quit_when_done;
 use super::system_calls::macos::panel::{PressTarget, when_pressed};
@@ -190,6 +193,10 @@ pub(crate) fn toggles(app: &AppHandle) {
         // Only once Atlas ends does the main thread take nothing more.
         let _ = of_the_panel.run_on_main_thread(move || panel::measures(mac));
     });
+    let tells = app.clone();
+    let plans = plan_use::watches(app, move |plans| {
+        let _ = tells.run_on_main_thread(move || panel::plans_are(plans));
+    });
     let (answers, reads, cleared) = (app.clone(), app.clone(), app.clone());
     let host = Host {
         item,
@@ -199,6 +206,7 @@ pub(crate) fn toggles(app: &AppHandle) {
         words: Box::new(move |ask| (control_tower::asks(&reads).words)(&reads, ask)),
         cleared: Box::new(move || to_tell(&cleared)),
         measures,
+        plans,
     };
     panel::opens(mtm, now.shown, language(), host);
 }
@@ -232,6 +240,12 @@ fn answers_to(app: &AppHandle, ask: Ask) {
         Ask::Resources => {
             show_main_window(app);
             if let Err(error) = keep_resources(app) {
+                log::warn!("menu bar: the page was not told, and looks when it next asks: {error}");
+            }
+        }
+        Ask::Agents => {
+            show_main_window(app);
+            if let Err(error) = keep_agents(app) {
                 log::warn!("menu bar: the page was not told, and looks when it next asks: {error}");
             }
         }

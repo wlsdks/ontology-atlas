@@ -8,24 +8,27 @@ mod handed;
 mod kept;
 pub mod offered;
 mod patch;
+pub mod plan_use;
 mod record;
 mod report;
 mod script;
 mod step;
+mod told_lines;
 mod toml_words;
 mod unended;
 
 pub use calls::CallsOfCodex;
 pub use handed::{address_may_be_seen, command_may_be_seen};
+pub use told_lines::ASKED_BY;
 
 use std::path::Path;
 use std::time::Duration;
 
 use agent_talk::program::{
     AgentProgram, Answering, AsksWho, Called, Decision, DrawnRow, FollowsRecord, Handed, HoldsBy,
-    HookLine, HookWay, InputLine, IsJudged, LastModel, Named, OnAccount, Record, Report, RuledCall,
-    RuledWords, SETTINGS_OF_THE_LINE, SignIn, SignInSaid, TalkProgram, Tells, TextOfWord,
-    ToHandOver, ToolCall, ToolGiven, Word,
+    HookLine, HookWay, InputLine, IsJudged, LastModel, Named, OnAccount, OwnCommand, Record,
+    Report, RuledCall, RuledWords, SETTINGS_OF_THE_LINE, SignIn, SignInSaid, TalkProgram, Tells,
+    TextOfWord, ToHandOver, ToolCall, ToolGiven, Word,
 };
 use agent_talk::{FirstQuestion, Heard, SaidAt, SessionName, Step, Wanted};
 use serde_json::{Map, Value, json};
@@ -189,6 +192,10 @@ impl TalkProgram for Codex {
 
     fn began(&self, beginning: &[u8], session: &SessionName) -> Option<(String, SaidAt)> {
         record::began(beginning, session)
+    }
+
+    fn own_commands(&self, _: &[u8]) -> Vec<OwnCommand> {
+        Vec::new()
     }
 
     fn ran_last(&self, _: &[u8]) -> Option<String> {

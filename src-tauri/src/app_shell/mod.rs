@@ -27,6 +27,7 @@ pub(crate) mod opens_with_mac;
 pub(crate) mod own_pages;
 #[cfg(target_os = "macos")]
 mod paint;
+pub(crate) mod plan_use;
 pub(crate) mod projects_folder;
 pub(crate) mod quit;
 #[cfg(target_os = "macos")]

@@ -5,7 +5,8 @@ use std::process::Command;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use agent_programs::codex_models::{ASKED_BY, Answers, OfferedModels, questions};
+use agent_programs::CODEX_ASKED_BY;
+use agent_programs::codex_models::{Answers, OfferedModels, questions};
 use machine_calls::command_output::run_asked;
 
 /// The person's startup files and one look at their account take a second or three. A conversation begins without
@@ -62,7 +63,7 @@ impl CodexModels {
 
     fn asked_of(&self, folder: &Path) -> Option<OfferedModels> {
         // The folder of a project may bring settings and hooks of its own; which settings hold there is asked by name.
-        let codex = (self.codex)(ASKED_BY, &std::env::temp_dir())?;
+        let codex = (self.codex)(CODEX_ASKED_BY, &std::env::temp_dir())?;
         let mut answers = Answers::default();
         let asked = run_asked(codex, ANSWERS_WITHIN, questions(folder), |printed| {
             answers.take(printed)

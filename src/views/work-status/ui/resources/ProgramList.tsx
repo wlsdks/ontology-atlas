@@ -7,7 +7,7 @@ import type { AgentElsewhere, LoadGroup, LoadRead } from '@/shared/lib/work-stat
 import type { MonitorSession } from '../../model/monitor-view';
 import { SessionTile } from '../SessionTile';
 import { elsewhereRowsOf, outsideRowsOf, programKindsOf, sessionProgramsOf, type Held, type SessionPrograms } from './program-rows';
-import { gigabytes, RESOURCE_FORM, type ResourceForm, type ResourceSize } from './resource-form';
+import { gigabytes, RESOURCE_FORM, STACKED_PROGRAMS, type ResourceForm, type ResourceSize } from './resource-form';
 import { runningCommandOf } from './running-command';
 
 const DENSE_OVER = 5;
@@ -61,7 +61,7 @@ function SessionRow({ row: { session, load }, form, height, wide, areCoresPendin
           <span className="min-w-0 truncate text-[color:var(--color-text-primary)]" title={session.name}>{session.name}</span>
         </span>
         <Figures held={load ? { cores: load.cpuCores, gb: gigabytes(load.memoryBytes) } : { cores: null, gb: null }} areCoresPending={areCoresPending} />
-        <span className="ml-9 min-w-0 flex-1 text-[color:var(--color-text-secondary)]">
+        <span className="ml-5.5 min-w-0 flex-1 text-[color:var(--color-text-secondary)]">
           {command ? <code className="block truncate font-mono [font-variant-ligatures:none] text-[color:var(--color-text-primary)]" title={command}>{command}</code> : null}
           <span className={cn('block truncate', command && 'text-label leading-label')} title={[...named, ...(others ? [others] : [])].join(', ')}>
             {named.join(', ')}
@@ -84,7 +84,7 @@ function ElsewhereRow({ agent: { tool, folder, load }, form, areCoresPending }: 
     <li data-testid="monitor-programs-elsewhere" className="flex items-center" style={{ height: form.outsideRow }}>
       <span className="flex-none truncate pl-6.5 pr-1.5 text-[color:var(--color-text-primary)]" style={{ width: form.name }} title={name}>{name}</span>
       <Figures held={{ cores: load.cpuCores, gb: gigabytes(load.memoryBytes) }} areCoresPending={areCoresPending} />
-      <span className="ml-9 min-w-0 flex-1 truncate text-[color:var(--color-text-secondary)]" title={programs}>{programs}</span>
+      <span className="ml-5.5 min-w-0 flex-1 truncate text-[color:var(--color-text-secondary)]" title={programs}>{programs}</span>
     </li>
   );
 }
@@ -94,10 +94,12 @@ function PlainRow({ height, name, held, areCoresPending }: { height: number; nam
 }
 
 /** Who holds what: a row a session, then the largest programs outside sessions and what is left of the computer, the larger of the two first. */
-export function ProgramList({ sample, sessions, size, selected, areCoresPending, namesGone, dim, onSelect }: {
+export function ProgramList({ sample, sessions, size, isStacked, selected, areCoresPending, namesGone, dim, onSelect }: {
   sample: LoadRead;
   sessions: readonly MonitorSession[];
   size: ResourceSize;
+  /** The ports stand below and not beside. */
+  isStacked: boolean;
   selected: MonitorSession | null;
   /** No sample has cores yet: they are a difference between two readings. */
   areCoresPending: boolean;
@@ -107,7 +109,7 @@ export function ProgramList({ sample, sessions, size, selected, areCoresPending,
   onSelect: (key: string) => void;
 }) {
   const t = useTranslations('workStatus');
-  const form = RESOURCE_FORM[size];
+  const form = isStacked ? STACKED_PROGRAMS : RESOURCE_FORM[size];
   const { rows, small } = sessionProgramsOf(sample, sessions);
   const elsewhere = elsewhereRowsOf(sample, form.outsidePrograms);
   const outside = outsideRowsOf(sample, sessions, form.outsidePrograms);
@@ -127,6 +129,7 @@ export function ProgramList({ sample, sessions, size, selected, areCoresPending,
           <li data-testid="monitor-programs-small" className="flex items-center" style={{ height }}>
             <span className="flex flex-none flex-wrap gap-1" style={{ width: form.name }}>{small.map(({ key, number, hue }) => <SessionTile key={key} number={number} hue={hue} />)}</span>
             <span className="w-30 flex-none text-right tabular-nums text-[color:var(--color-text-tertiary)]">{t('resources.under', { value: '0.1' })}</span>
+            <span className="ml-5.5 min-w-0 flex-1 truncate text-[color:var(--color-text-secondary)]">{small.map(({ name }) => name).join(', ')}</span>
           </li>
         ) : null}
       </ul>

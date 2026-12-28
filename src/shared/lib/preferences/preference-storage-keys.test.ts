@@ -15,6 +15,7 @@ import {
   writeCanvasBackground,
   writeFrameMeter,
 } from "./canvas-appearance-preferences";
+import { planUsePreference } from "./plan-use-preference";
 import {
   useFilePulseEnabled,
   useLoadReadEnabled,
@@ -46,6 +47,7 @@ import {
   writeHexRelief,
   writeMapView,
 } from "./map-view-preferences";
+import { useRailNames, writeRailNames } from "./rail-names";
 import {
   terminalCopyOnSelect,
   terminalCursor,
@@ -195,6 +197,16 @@ const storedPreferences: StoredPreference[] = [
     writtenRaw: "off",
   },
   {
+    name: "plan use in the menu bar",
+    key: "atlas.menuBar.planUse",
+    defaultValue: true,
+    savedRaw: "off",
+    savedValue: false,
+    read: readHook(planUsePreference.use),
+    write: () => planUsePreference.write(false),
+    writtenRaw: "off",
+  },
+  {
     name: "compile brain",
     key: "ontology-atlas:compile-brain",
     defaultValue: "agent",
@@ -234,6 +246,16 @@ const storedPreferences: StoredPreference[] = [
     read: readMutedKinds,
     write: () => writeMutedAgentNotificationKinds(new Set(["write", "edit"])),
     writtenRaw: '["edit","write"]',
+  },
+  {
+    name: "names on the left rail",
+    key: "atlas.appearance.rail-names",
+    defaultValue: "icons",
+    savedRaw: "names",
+    savedValue: "names",
+    read: readHook(useRailNames),
+    write: () => writeRailNames("names"),
+    writtenRaw: "names",
   },
   {
     name: "walked path",

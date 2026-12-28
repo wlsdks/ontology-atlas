@@ -382,7 +382,8 @@
       "weekly": "週間",
       "afterAnswer": "受け取った使用量はまだありません",
       "none": "このアカウントの使用量は届きませんでした",
-      "codex": "Codexの使用量はまだ表示できません"
+      "codex": "Codexの使用量はまだ表示できません",
+      "codexInMenuBar": "使用量はメニューバーのパネルに出ます"
     },
     "refused": {
       "otherAccount": "別のアカウントのフォルダーです。",

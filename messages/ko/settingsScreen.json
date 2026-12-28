@@ -11,6 +11,13 @@
     "large": "크게",
     "larger": "더 크게"
   },
+  "railNamesLabel": "왼쪽 메뉴",
+  "railNamesCaption": "아이콘만 두면 가리키거나 키보드로 옮겨 갔을 때 그 이름이 옆에 나와요.",
+  "railNames": {
+    "icons": "아이콘만",
+    "names": "아이콘과 이름"
+  },
+  "railNamesKeywords": "사이드바, 탭 이름, 메뉴 이름, 라벨, 너비, 좁게",
   "motionLabel": "움직임",
   "motionReduced": "시스템 설정 따름 · 줄임",
   "motionFull": "시스템 설정 따름 · 줄이지 않음",
@@ -34,5 +41,8 @@
   "opensWithMacCaption": "창 없이 메뉴 막대에 열려서 내 차례인 세션을 알려 주고, 예약한 일을 실행해요.",
   "opensWithMacTurnedOff": "시스템 설정에서 꺼져 있어요. 켬을 누르면 그 설정이 열려요.",
   "opensWithMacRefused": "macOS가 바꾸지 못했어요. 시스템 설정 › 일반 › 로그인 항목을 확인해 주세요.",
-  "opensWithMacKeywords": "로그인, 시작, 자동 실행, 부팅, 메뉴 막대"
+  "opensWithMacKeywords": "로그인, 시작, 자동 실행, 부팅, 메뉴 막대",
+  "planUseLabel": "메뉴 막대에 사용 한도 보기",
+  "planUseCaption": "메뉴 막대의 창을 열면 Claude Code와 Codex가 한도를 얼마나 썼는지 보여 줘요. 그때 Codex가 OpenAI에 물어봐요.",
+  "planUseKeywords": "사용 한도, 사용량, 요금제, Claude, 클로드, Codex, 코덱스, 메뉴 막대"
 }

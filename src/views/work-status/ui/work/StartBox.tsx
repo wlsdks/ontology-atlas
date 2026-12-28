@@ -196,20 +196,22 @@ export function StartBox({ box, project, nowMs, choice = null, word, presses, un
       <p
         role={says ? 'alert' : undefined}
         data-testid="work-box-says"
-        className={cn('min-h-10 px-4.5 pt-2.5 text-body leading-body', says ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
+        className={cn('min-h-10 pt-2.5 text-body leading-body', says ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
       >
         {says ?? (choice?.chosen ? t('keepsIn', { project: choice.chosen.name }) : t('keeps'))}
         {/* What is kept is put right in Settings. */}
         {ofKept !== null && says === ofKept.says ? <Button variant="ghost" size="xs" data-testid="work-box-settings" className="-my-1 ml-1" onClick={() => requestSettingsOpen({ settingId: ofKept.settingId })}>{t('keep.open')}</Button> : null}
       </p>
-      {unusable === undefined && refusal?.is === 'account' ? <div className="px-4.5 pt-1"><AccountsLink /></div> : null}
-      {request === null ? null : (
-        // It takes no height, so the box in the middle of the screen stays where it is as this comes.
-        <div className="h-0">
-          <Checkbox tone="quiet" data-testid="work-box-report" checked={asksReport} disabled={isStarting} onChange={(event) => reportPreference.write(event.target.checked ? 'ask' : 'leave')} label={t('askReport')} className="min-h-7 px-4.5 text-body leading-body text-[color:var(--color-text-secondary)]" />
-          {asksReport ? <p data-testid="work-box-report-request" lang="en" className="select-text pb-4 pl-10.5 pr-4.5 text-label leading-label text-[color:var(--color-text-tertiary)]">{request}</p> : null}
-        </div>
-      )}
+      {unusable === undefined && refusal?.is === 'account' ? <div className="pt-1"><AccountsLink /></div> : null}
+      {/* Its line is kept, so nothing under the box moves as the first letter is typed. */}
+      <div className="min-h-7">
+        {request === null ? null : (
+          <>
+            <Checkbox tone="quiet" data-testid="work-box-report" checked={asksReport} disabled={isStarting} onChange={(event) => reportPreference.write(event.target.checked ? 'ask' : 'leave')} label={t('askReport')} className="min-h-7 text-body leading-body text-[color:var(--color-text-secondary)]" />
+            {asksReport ? <p data-testid="work-box-report-request" lang="en" className="select-text pb-4 pl-6 text-label leading-label text-[color:var(--color-text-tertiary)]">{request}</p> : null}
+          </>
+        )}
+      </div>
     </div>
   );
 }

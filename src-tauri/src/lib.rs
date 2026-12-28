@@ -890,6 +890,14 @@ pub fn run() {
                     app.manage(work_status::list_choice_in(&store));
                     app.manage(work_status::LoadChoice::inside(&store));
                     app_shell::this_mac::stands_by(app.handle());
+                    let asks = app.handle().clone();
+                    let work = app.state::<started_work::StartedWork>().inner().clone();
+                    let plans = compositions::plans_used::plans(
+                        agent_accounts::Accounts::of_the_app(),
+                        move || work.hear_usage(),
+                        Box::new(move |asked_by, folder| codex_to_ask(&asks, asked_by, folder)),
+                    );
+                    app_shell::plan_use::stands_by(app.handle(), &store, plans);
                 }
                 app.state::<app_shell::projects_folder::ProjectsFolder>()
                     .desk()
@@ -1009,6 +1017,7 @@ pub fn run() {
             app_shell::new_task_place::new_task_place_pick,
             app_shell::new_task_place::new_task_settings_show_file,
             app_shell::opens_with_mac::opens_with_mac_set,
+            app_shell::plan_use::plan_use_set_read,
             app_shell::update_offer::update_required_system_version,
             app_shell::update_install::update_install_target,
             app_shell::update_install::update_download_package,

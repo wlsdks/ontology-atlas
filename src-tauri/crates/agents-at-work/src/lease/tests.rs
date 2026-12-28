@@ -17,8 +17,9 @@ fn a_renewal_counts_the_whole_quiet_time_again() {
 #[test]
 fn the_end_runs_once_a_lease_and_again_after_a_later_renewal() {
     static ENDED: AtomicUsize = AtomicUsize::new(0);
-    static LEASE: Lease = Lease::new(Duration::from_millis(1), || {
+    static LEASE: Lease = Lease::trying(Duration::from_millis(1), || {
         ENDED.fetch_add(1, Ordering::SeqCst);
+        true
     });
     for lease in 1..=2 {
         LEASE.renew();

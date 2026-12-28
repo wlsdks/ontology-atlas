@@ -75,9 +75,6 @@ export const isServer = (line: PortLine): boolean => {
   return runsServer(line) || (line.name === null && SERVER_TOOLS.has(line.tool));
 };
 
-/** The development servers nobody of this page holds. */
-export const serversLeftOn = (lines: readonly PortLine[]): PortLine[] => lines.filter(line => line.session === null && runsServer(line));
-
 /** An app or a system program with every port its processes listen on. */
 export interface AppPorts extends Pick<PortLine, 'key' | 'ports' | 'holder' | 'tool' | 'name' | 'startedAtMs'> {
   /** Of its processes that run in a folder with a name to show. */

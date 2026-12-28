@@ -11,6 +11,13 @@
     "large": "大",
     "larger": "特大"
   },
+  "railNamesLabel": "左のメニュー",
+  "railNamesCaption": "アイコンだけのときは、ポインタを合わせるかキーボードで移ると、横に名前が出ます。",
+  "railNames": {
+    "icons": "アイコンだけ",
+    "names": "アイコンと名前"
+  },
+  "railNamesKeywords": "サイドバー ナビゲーション タブ名 ラベル 幅　sidebar rail navigation labels width",
   "motionLabel": "動き",
   "motionReduced": "システムに従う・控えめ",
   "motionFull": "システムに従う・控えめにしない",
@@ -34,5 +41,8 @@
   "opensWithMacCaption": "ウィンドウなしでメニューバーに開き、確認待ちのセッションをお知らせし、予約した作業を実行します。",
   "opensWithMacTurnedOff": "システム設定でオフになっています。オンを押すと、その設定が開きます。",
   "opensWithMacRefused": "macOSで変更できませんでした。システム設定 › 一般 › ログイン項目を確認してください。",
-  "opensWithMacKeywords": "ログイン 起動 自動 メニューバー　login startup launch menu bar"
+  "opensWithMacKeywords": "ログイン 起動 自動 メニューバー　login startup launch menu bar",
+  "planUseLabel": "メニューバーに使用量を表示",
+  "planUseCaption": "メニューバーのパネルに、Claude CodeとCodexがプランの上限をどれだけ使ったかを表示します。開くとCodexがOpenAIに問い合わせます。",
+  "planUseKeywords": "使用量、上限、プラン、Claude、クロード、Codex、コーデックス、メニューバー"
 }

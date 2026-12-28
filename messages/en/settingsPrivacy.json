@@ -17,7 +17,8 @@
   "trigger": {
     "automatic": "Automatic",
     "press": "When you press",
-    "agent-use": "When an agent uses it"
+    "agent-use": "When an agent uses it",
+    "menu-bar": "When you open the Mac menu bar panel"
   },
   "destinations": {
     "your-runner-address": "Local model server address you entered",
@@ -38,7 +39,8 @@
     "coding-tools": "Coding agents",
     "coding-tools-with-hand": "Coding agents: what they read, including text in the Mac apps you allowed",
     "git-pr-descriptions": "GitHub PR descriptions",
-    "vector-model": "Search-by-meaning model download"
+    "vector-model": "Search-by-meaning model download",
+    "plan-use": "Codex plan use"
   },
   "updateOn": "Automatic check on",
   "updateOff": "Automatic check off",

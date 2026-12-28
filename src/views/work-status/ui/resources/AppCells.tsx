@@ -27,7 +27,7 @@ export function AppCells({ apps, size, dim, underServers, nowMs }: { apps: reado
           const shown = ports.length > PORTS_IN_TWO_COLUMNS ? SHOWN_BESIDE_A_COUNT : ports.length;
           return (
             <li key={key} tabIndex={-1} data-testid="monitor-port" data-port-line={key} data-port={ports[0]}
-              className={cn(PART_FOCUS_CLASS, 'h-18 whitespace-nowrap px-3 py-2 text-[color:var(--color-text-secondary)] ring-1 ring-[color:var(--color-panel)]', ports.length > PORTS_IN_ONE_COLUMN && 'col-span-2')}>
+              className={cn(PART_FOCUS_CLASS, 'h-18 whitespace-nowrap px-3 py-2 text-[color:var(--color-text-secondary)] ring-1 ring-[color:var(--color-canvas)]', ports.length > PORTS_IN_ONE_COLUMN && 'col-span-2')}>
               <div className="flex gap-2 font-mono font-[var(--font-weight-emphasis)] tabular-nums">
                 {ports.slice(0, shown).map(port => <span key={port}>{port}</span>)}
                 <MorePorts ports={ports.slice(shown)} />
