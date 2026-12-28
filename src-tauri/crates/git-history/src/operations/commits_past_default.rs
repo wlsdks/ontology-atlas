@@ -15,7 +15,6 @@ pub(crate) struct CommitsPastDefault;
 #[wire(input)]
 pub(crate) struct CommitsPastDefaultInput {
     pub(crate) vault_path: AskedVault,
-    
 }
 
 #[wire(output)]
@@ -25,7 +24,9 @@ pub(crate) enum CommitsPastDefaultRead {
         /// else `master`.
         past: Option<PastDefault>,
     },
-    Unread { why: UnreadWork },
+    Unread {
+        why: UnreadWork,
+    },
 }
 
 impl Operation for CommitsPastDefault {
@@ -45,15 +46,25 @@ impl Fetch for CommitsPastDefault {
 }
 
 impl Fetches<CommitsPastDefault> for Reads {
-    fn fetch(&self, input: CommitsPastDefaultInput, budget: &Budget) -> Result<CommitsPastDefaultRead, Halt<Infallible>> {
+    fn fetch(
+        &self,
+        input: CommitsPastDefaultInput,
+        budget: &Budget,
+    ) -> Result<CommitsPastDefaultRead, Halt<Infallible>> {
         let read = input.vault_path.granted().map_err(|_| ());
-        let read = read.and_then(|vault| past_default::commits_past_default(&vault, budget, COUNTING_LIMIT).map_err(|_| ()));
+        let read = read.and_then(|vault| {
+            past_default::commits_past_default(&vault, budget, COUNTING_LIMIT).map_err(|_| ())
+        });
         budget.left()?;
         Ok(match read {
             Ok(Measured::FromDefault(past)) => CommitsPastDefaultRead::Read { past: Some(past) },
-Ok(Measured::NoDefaultBranch) => CommitsPastDefaultRead::Read { past: None },
-            Ok(Measured::NoRepository) => CommitsPastDefaultRead::Unread { why: UnreadWork::NoHistory },
-            Err(()) => CommitsPastDefaultRead::Unread { why: UnreadWork::Unreadable },
+            Ok(Measured::NoDefaultBranch) => CommitsPastDefaultRead::Read { past: None },
+            Ok(Measured::NoRepository) => CommitsPastDefaultRead::Unread {
+                why: UnreadWork::NoHistory,
+            },
+            Err(()) => CommitsPastDefaultRead::Unread {
+                why: UnreadWork::Unreadable,
+            },
         })
     }
 }
