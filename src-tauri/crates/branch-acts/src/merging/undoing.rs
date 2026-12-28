@@ -192,9 +192,10 @@ impl ToUndo {
     fn require_unknown_to_remotes(&self, top: &Path) -> Result<(), Halted> {
         let printed = |args: &[&str]| {
             let out = run_git(top, args)?;
-            match out.success {
-                true => Ok(out.stdout),
-                false => Err("git-command-failed: ".to_string() + out.stderr.trim()),
+            if out.success {
+                Ok(out.stdout)
+            } else {
+                Err("git-command-failed: ".to_string() + out.stderr.trim())
             }
         };
         let having = ["for-each-ref", "--format=%(refname)", "--contains"];

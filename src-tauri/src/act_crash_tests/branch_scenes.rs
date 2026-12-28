@@ -47,6 +47,14 @@ pub(super) fn branch_scene(act: &str, door: Door) -> Scene {
             (more, theirs)
         }
         "branch_merge" => {
+            // Of two sides, beside an edit Git was told not to show.
+            let ours = work.join("우리 것.md");
+            std::fs::write(&ours, "ours\n").unwrap();
+            git(&work, &["add", "우리 것.md"]);
+            git(&work, &["commit", "-q", "-m", "ours"]);
+            git(&work, &["update-index", "--assume-unchanged", "우리 것.md"]);
+            std::fs::write(&ours, "hidden\n").unwrap();
+            let seen = json!({ "branch": "main", "head": git(&work, &["rev-parse", "HEAD"]) });
             let from = json!({ "kind": "local", "branch": "기능" });
             let commit = git(&work, &["rev-parse", "기능"]);
             let more =

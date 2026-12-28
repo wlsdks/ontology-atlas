@@ -3,20 +3,24 @@
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
+    /** How many commits and files a branch would bring into the checked-out one, told at once. */
+    merge_count: { kind: 'fetch'; input: MergeCountInput; output: MergeCounts; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'set-aside-lock-unusable' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** The merge that was the last move of the checked-out branch, and whether it can be taken back. */
+    merge_last: { kind: 'fetch'; input: MergeLastInput; output: LastMerge; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'set-aside-lock-unusable' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** What merging a branch into the checked-out one would bring, and where it would stop. */
-    merge_look: { kind: 'fetch'; input: MergeLookInput; output: MergeLooked; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    merge_look: { kind: 'fetch'; input: MergeLookInput; output: MergeLooked; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'set-aside-lock-unusable' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Puts back what a stash press that was cut off had set aside, and tells where it is. */
     set_aside_found: { kind: 'fetch'; input: SetAsideFoundInput; output: FoundAside; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'set-aside-lock-unusable' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   }
   interface Acts {
     /** Makes a branch from here or from another commit, and goes to it. */
     branch_create: { kind: 'act'; input: BranchCreateInput; shown: BranchActOffer; did: BranchSwitched; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'set-aside-lock-unusable' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
-    /** Goes to a local branch, or to one of a remote, made here under the same name. */
-    branch_switch: { kind: 'act'; input: BranchSwitchInput; shown: BranchActOffer; did: BranchSwitched; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Merges a branch into the checked-out one, as `git merge` does under the person's settings. */
-    merge: { kind: 'act'; input: MergeInput; shown: BranchActOffer; did: BranchMerged; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    branch_merge: { kind: 'act'; input: BranchMergeInput; shown: BranchActOffer; did: BranchMerged; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'set-aside-lock-unusable' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** Goes to a local branch, or to one of a remote, made here under the same name. */
+    branch_switch: { kind: 'act'; input: BranchSwitchInput; shown: BranchActOffer; did: BranchSwitched; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'set-aside-lock-unusable' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Takes the checked-out branch back to where the merge that was its last move found it. */
-    merge_undo: { kind: 'act'; input: MergeUndoInput; shown: BranchActOffer; did: MergeUndone; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    merge_undo: { kind: 'act'; input: MergeUndoInput; shown: BranchActOffer; did: MergeUndone; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'set-aside-lock-unusable' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Takes one stash off the list; its commit can be stored again. */
     stash_drop: { kind: 'act'; input: StashDropInput; shown: BranchActOffer; did: StashDropped; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'set-aside-lock-unusable' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Puts changed and new files aside in a stash, ignored ones not. */
@@ -47,6 +51,12 @@ export type BranchActOffer = { "kind": "ready" } | { "kind": "refused", why: Bra
 
 export type BranchCreateInput = { vaultPath: AskedVault, name: string, start: BranchStart, seen: HereAsShown, };
 
+export type BranchMergeInput = { vaultPath: AskedVault, from: MergeFrom,
+/**
+ * Where the person saw that branch.
+ */
+commit: string, seen: HereAsShown, atConflict: AtConflict, };
+
 export type BranchMerged = { "kind": "merged", how: MergeWay,
 /**
  * Where the checked-out branch was, and where it is.
@@ -60,11 +70,16 @@ files: Count | null,
  * Files Git could not write, as in a folder it may not change. `null` where the files could
  * not be looked at.
  */
-notWritten: Array<string> | null, } | { "kind": "stopped", because: MergeStopped, } | { "kind": "taken-back" } | { "kind": "only-stashed", stash: string,
+notWritten: Array<string> | null,
+/**
+ * Texts of the person's that an earlier merge or Pull left in Git's folder when it was cut off.
+ * Each merge of two sides names them until somebody takes them away.
+ */
+kept: Array<TextAside>, } | { "kind": "stopped", because: MergeStopped, } | { "kind": "taken-back" } | { "kind": "only-stashed", stash: string,
 /**
  * What is uncommitted in the folder.
  */
-left: Array<string>, } | { "kind": "refused", why: BranchRefusal, };
+left: Array<string>, } | { "kind": "texts-kept", files: Array<TextAside>, } | { "kind": "refused", why: BranchRefusal, };
 
 /**
  * Files are named from the top of the repository, all of them; one that ends in `/` is a folder.
@@ -195,6 +210,20 @@ branch?: string | null,
  */
 head?: string | null, };
 
+/**
+ * Read from Git's own log of the branch, so it is the same after a restart.
+ */
+export type LastMerge = {
+/**
+ * `null` where the last move of the checked-out branch was no merge.
+ */
+merge: MergeToUndo | null, };
+
+/**
+ * Where the branch was made, by the logs Git keeps on this computer alone. Commits do not tell it.
+ */
+export type LeftFrom = "here" | "elsewhere" | "not-known";
+
 export type MergeBrings = { "kind": "already-in" } | { "kind": "forward", files: Count, } | { "kind": "merge", files: Count,
 /**
  * Where it would stop.
@@ -205,16 +234,31 @@ conflicts: FilesNamed,
  */
 undecided: FilesNamed, } | { "kind": "not-known", because: NotForeseen, };
 
+export type MergeCountInput = { vaultPath: AskedVault, from: MergeFrom, };
+
+export type MergeCounts = { here: Here, commit: string,
+/**
+ * The commits of the branch that the checked-out one lacks, merges among them. `null` where Git took
+ * too long.
+ */
+commits: Count | null,
+/**
+ * The files that branch changed since the two parted. The merge itself may write fewer, where both
+ * made the same change. `null` where Git took too long or the two share no commit.
+ */
+files: Count | null, leftFrom: LeftFrom,
+/**
+ * What stands against any merge of it: there is nothing to merge, or another act is under way.
+ * `null` says nothing of its files.
+ */
+against: BranchRefusal | null, };
+
 /**
  * The branch to merge in. Nothing is fetched for it.
  */
 export type MergeFrom = { "kind": "local", branch: string, } | { "kind": "remote", remote: string, branch: string, };
 
-export type MergeInput = { vaultPath: AskedVault, from: MergeFrom,
-/**
- * Where the person saw that branch.
- */
-commit: string, seen: HereAsShown, atConflict: AtConflict, };
+export type MergeLastInput = { vaultPath: AskedVault, };
 
 export type MergeLookInput = { vaultPath: AskedVault, from: MergeFrom, };
 
@@ -236,6 +280,16 @@ commits: Count | null, brings: MergeBrings,
 against: BranchRefusal | null, };
 
 export type MergeStopped = { "kind": "conflicts", files: Array<string>, } | { "kind": "no-commit", said: Array<string>, } | { "kind": "by-person" };
+
+export type MergeToUndo = {
+/**
+ * As the act that takes it back is asked.
+ */
+branch: string, before: string, commit: string,
+/**
+ * Why there is no way back now. `null`: there is one.
+ */
+against: BranchRefusal | null, };
 
 export type MergeUndoInput = { vaultPath: AskedVault,
 /**
@@ -318,5 +372,18 @@ kept: StashKept | null,
 rewritten: Array<string> | null, } | { "kind": "refused", why: BranchRefusal, };
 
 export type SwitchTo = { "kind": "local", branch: string, } | { "kind": "remote", remote: string, branch: string, };
+
+/**
+ * A text of the person's that is not at its place.
+ */
+export type TextAside = {
+/**
+ * Its file, from the top of the repository.
+ */
+name: string,
+/**
+ * The file that holds it, in full.
+ */
+heldBy: string, };
 
 export type UnfinishedAct = "merge" | "cherry-pick" | "revert" | "rebase" | "patches" | "bisect";

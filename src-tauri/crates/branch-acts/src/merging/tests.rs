@@ -59,9 +59,10 @@ fn clash(label: &str) -> Planted {
 }
 
 fn to_merge(repo: &Planted, from: MergeFrom, at_conflict: AtConflict) -> ToMerge {
-    let name = match from.is_of_a_remote() {
-        true => format!("refs/remotes/{}", from.name()),
-        false => format!("refs/heads/{}", from.name()),
+    let name = if from.is_of_a_remote() {
+        format!("refs/remotes/{}", from.name())
+    } else {
+        format!("refs/heads/{}", from.name())
     };
     ToMerge {
         vault: repo.vault(),

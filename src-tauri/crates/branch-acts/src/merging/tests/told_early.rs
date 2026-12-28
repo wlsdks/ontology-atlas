@@ -95,7 +95,7 @@ fn the_last_merge_is_read_again_from_gits_own_log() {
     let mut told = MergeToUndo {
         branch: "main".into(),
         before: undo.before.clone(),
-        commit: undo.commit.clone(),
+        commit: undo.commit,
         against: None,
     };
     assert_eq!(last(&repo), Some(told));

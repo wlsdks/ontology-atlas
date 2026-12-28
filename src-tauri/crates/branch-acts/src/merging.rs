@@ -2,7 +2,7 @@
 //! hooks and their signing included. What it would write over is looked for first and refused; where it
 //! stops at a conflict it stays as Git left it, for the page of a stopped merge.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use act_door::{Became, Claim, Cleared, OfferOf, Performs, Record, Turn};
 use atlas_contract::{Budget, Count, Halt, wire};
@@ -147,13 +147,13 @@ impl ToMerge {
     }
 
     fn plan(&self) -> Result<Plan, Halted> {
-        self.plan_at(top_of(&self.vault)?)
+        self.plan_at(&top_of(&self.vault)?)
     }
 
-    fn plan_at(&self, top: PathBuf) -> Result<Plan, Halted> {
-        self.require_unmoved(&top)?;
-        let tried = Tried::new(&top, self.shown.clone(), self.commit.clone(), AT_THE_PRESS)?;
-        let plan = tried.plan(&top, &self.from.name())?;
+    fn plan_at(&self, top: &Path) -> Result<Plan, Halted> {
+        self.require_unmoved(top)?;
+        let tried = Tried::new(top, self.shown.clone(), self.commit.clone(), AT_THE_PRESS)?;
+        let plan = tried.plan(top, &self.from.name())?;
         if self.at_conflict == AtConflict::Refuse {
             let files = plan.may_stop_at.clone();
             unless_empty(files, |files| BranchRefusal::Conflicts { files })?;
@@ -187,20 +187,23 @@ impl ToMerge {
         };
         let ready = || -> Result<_, Halted> {
             require_unlocked(top)?;
-            let message = match plan.forwards {
-                true => String::new(),
-                false => self.message(top)?,
+            let message = if plan.forwards {
+                String::new()
+            } else {
+                self.message(top)?
             };
             let before = Uncommitted::read(top)?;
-            let copy = match plan.forwards || before.changed.is_empty() {
-                true => None,
-                false => Some(copied(turn, top)?),
+            let copy = if plan.forwards || before.changed.is_empty() {
+                None
+            } else {
+                Some(copied(turn, top)?)
             };
             self.require_unmoved(top)?;
             // The last step: whatever ends the press before it leaves nothing behind.
-            let second_names = match plan.forwards {
-                true => None,
-                false => Some(second_names(top)?),
+            let second_names = if plan.forwards {
+                None
+            } else {
+                Some(second_names(top)?)
             };
             Ok((message, before, copy, second_names))
         };
@@ -214,9 +217,10 @@ impl ToMerge {
         let args = words(plan, &message);
         let is_stopped = || running.is_stopped();
         let args = as_persons_merge(&args);
-        let run = match between_steps(top) {
-            true => run_git_until_stopped(turn, top, &args, b"", &is_stopped),
-            false => Err("git-command-failed: ended before Git".to_string()),
+        let run = if between_steps(top) {
+            run_git_until_stopped(turn, top, &args, b"", &is_stopped)
+        } else {
+            Err("git-command-failed: ended before Git".to_string())
         };
         between_steps(top);
         let mut kept = Vec::new();
@@ -243,7 +247,7 @@ impl ToMerge {
             return ended;
         }
         // Nothing came of it: a second look tells why.
-        let why = require_unlocked(top).and_then(|()| self.plan_at(top.to_path_buf()).map(drop));
+        let why = require_unlocked(top).and_then(|()| self.plan_at(top).map(drop));
         refused(why.err().unwrap_or_else(|| {
             let failure = match run {
                 Err(error) => BranchActFailure::of(&error),
@@ -256,9 +260,10 @@ impl ToMerge {
     /// The words Git itself would give a merge of this branch. The merge is of the commit that was seen,
     /// whatever its branch is at by now, and Git would name that by its hash.
     fn message(&self, top: &Path) -> Result<String, Halted> {
-        let kind = match self.from.is_of_a_remote() {
-            true => "remote-tracking branch",
-            false => "branch",
+        let kind = if self.from.is_of_a_remote() {
+            "remote-tracking branch"
+        } else {
+            "branch"
         };
         let line = format!("{}\t\t{kind} '{}' of .\n", self.commit, self.from.name());
         let written = run_git_with_input(top, &["fmt-merge-msg"], line.as_bytes())?;
@@ -365,9 +370,10 @@ impl After<'_> {
         }
         let changed = ["diff-tree", "-r", "-z", "--name-only", &before, &commit];
         Became::Done(BranchMerged::Merged {
-            how: match commit == self.plan.commit {
-                true => MergeWay::Forward,
-                false => MergeWay::Merge,
+            how: if commit == self.plan.commit {
+                MergeWay::Forward
+            } else {
+                MergeWay::Merge
             },
             files: file_names(top, &changed)
                 .ok()

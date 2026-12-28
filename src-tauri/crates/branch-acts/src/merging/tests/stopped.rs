@@ -93,7 +93,8 @@ fn a_folder_that_takes_no_file_costs_no_text() {
     let marks = repo.git(&["ls-files", "-v", "d.md"]);
     assert_eq!(marks, "h d.md");
 
-    // With the folder open the same merge goes well beside it.
+    // With the folder open, and without what Git left of the first try, the same merge goes well.
+    fs::remove_file(repo.work.join("c.md")).unwrap();
     let went = merge(&repo, AtConflict::Refuse);
     let is_merged = matches!(went, Became::Done(BranchMerged::Merged { .. }));
     assert!(is_merged, "{went:?}");
