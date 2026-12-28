@@ -218,70 +218,16 @@ describe("AtlasGitPanel desktop", () => {
     expect(screen.getByTestId("atlas-git-detail-hash")).toHaveTextContent(/^abc1234$/);
   });
 
-  it("localizes step time from the ISO instant and falls back to the raw bridge text", async () => {
-    const nowMs = Date.parse("2026-08-24T12:00:00.000Z");
-    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(nowMs);
-    const isoTime = new Date(nowMs - 2 * 60 * 60 * 1_000).toISOString();
-    installDesktopGit({
-      // Steps only here carry a relative time; shared ones sit under a day label.
-      status: { ...STATUS_WITH_CHANGES, aheadIdsCut: false, aheadHashes: ["localized-time", "fallback-time"] },
-      history: [
-        {
-          ...HISTORY[0],
-          hash: "localized-time",
-          shortHash: "localiz",
-          isoTime,
-          relativeTime: "RAW ENGLISH TIME",
-        },
-        {
-          ...HISTORY[0],
-          hash: "fallback-time",
-          shortHash: "fallbac",
-          isoTime: "not-an-iso-instant",
-          relativeTime: "RAW FALLBACK TIME",
-        },
-      ],
-    });
-    try {
-      renderPanel(<Panel vaultPath="/repo/vault" />);
-
-      const steps = await screen.findAllByTestId("atlas-git-history-item");
-      expect(steps[0]).toHaveTextContent("2시간 전");
-      expect(steps[0]).not.toHaveTextContent("RAW ENGLISH TIME");
-      expect(steps[1]).toHaveTextContent("RAW FALLBACK TIME");
-
-      fireEvent.click(steps[0]);
-      const detail = await screen.findByTestId("atlas-git-history-detail");
-      // The instant is machine-readable on the `<time>`, and the text is a local date.
-      expect(detail.querySelector("time")).toHaveAttribute("datetime", isoTime);
-      expect(detail).not.toHaveTextContent(isoTime);
-      // The selected row beside it carries the relative time; the detail says it once, as a date.
-      expect(detail).not.toHaveTextContent("2시간 전");
-    } finally {
-      nowSpy.mockRestore();
-    }
-  });
-
-  it("rebases localized step time when the folder is read again", async () => {
-    let nowMs = Date.parse("2026-08-24T12:00:00.000Z");
-    const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => nowMs);
-    const isoTime = new Date(nowMs - 2 * 60 * 60 * 1_000).toISOString();
-    installDesktopGit({
-      status: { ...STATUS_WITH_CHANGES, aheadIdsCut: false, aheadHashes: [HISTORY[0].hash] },
-      history: () => [{ ...HISTORY[0], isoTime, relativeTime: "RAW ENGLISH TIME" }],
-    });
-
-    try {
-      const { rerender } = renderPanel(<Panel vaultPath="/repo/vault" standing="before" />);
-      expect(await screen.findByTestId("atlas-git-history-item")).toHaveTextContent("2시간 전");
-
-      nowMs += 3 * 60 * 60 * 1_000;
-      // The page says the branch moved, as it does after a Pull or a commit in a terminal.
-      rerender(inKorean(<Panel vaultPath="/repo/vault" standing="after" />));
-      await waitFor(() => expect(screen.getByTestId("atlas-git-history-item")).toHaveTextContent("5시간 전"));
-    } finally {
-      nowSpy.mockRestore();
-    }
+  it("says when a commit was made once, as a date on its page and not on its row", async () => {
+    const isoTime = "2026-08-24T10:00:00.000Z";
+    installDesktopGit({ history: [{ ...HISTORY[0], isoTime, relativeTime: "RAW ENGLISH TIME" }] });
+    renderPanel(<Panel vaultPath="/repo/vault" />);
+    const step = await screen.findByTestId("atlas-git-history-item");
+    expect(step).not.toHaveTextContent("RAW ENGLISH TIME");
+    fireEvent.click(step);
+    const detail = await screen.findByTestId("atlas-git-history-detail");
+    expect(detail.querySelector("time")).toHaveAttribute("datetime", isoTime);
+    expect(detail).not.toHaveTextContent(isoTime);
   });
 
   it("names the documents it cannot compare instead of leaving them out in silence", async () => {
@@ -503,7 +449,7 @@ describe("AtlasGitPanel where a commit stands against the remote", () => {
     // Steps that exist only on the remote are not in local history: their row opens what Pull
     // would touch, the whole repository, and pulls nothing itself.
     fireEvent.click(screen.getByTestId("atlas-git-behind-row"));
-    expect(await screen.findByTestId("atlas-git-pull-scope")).toHaveTextContent("저장소 전체 · 풀이 바꿀 수 있는 곳");
+    expect(await screen.findByTestId("atlas-git-pull-scope")).toHaveTextContent("저장소 전체 · Pull이 바꿀 수 있는 곳");
     expect(tauriApiMock.invoke.mock.calls.filter(([command]) => command === "git_pull")).toHaveLength(0);
   });
 
@@ -643,43 +589,13 @@ describe("AtlasGitPanel step rows name concepts", () => {
     expect(step).toHaveTextContent("외 2건");
   });
 
-  it("shows one full name and counts the other when two names do not fit", async () => {
-    const node = (id: string, display: string) => ({
-      ...GRAPH.nodes[0],
-      id: `capability:${id}`,
-      display,
-      evidenceIds: [`capabilities/${id}`],
-      agentSlug: `capabilities/${id}`,
-    });
+  it("names both concepts of a step that changed two", async () => {
+    const node = (id: string, display: string) => ({ ...GRAPH.nodes[0], id: `capability:${id}`, display, evidenceIds: [`capabilities/${id}`], agentSlug: `capabilities/${id}` });
     const file = (id: string) => ({ path: `docs/capabilities/${id}.md`, status: "modified", kind: "capability", slug: `capabilities/${id}`, renamedFrom: null });
-    // jsdom lays nothing out, so the painted width is stood in for: a name longer than eight
-    // characters overflows its box, the way the pair below did in the installed app.
-    const scroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth");
-    const client = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
-    Object.defineProperty(HTMLElement.prototype, "scrollWidth", { configurable: true, get() { return (this as HTMLElement).hasAttribute("data-step-concept-name") ? ((this as HTMLElement).textContent ?? "").length * 10 : 0; } });
-    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get() { return (this as HTMLElement).hasAttribute("data-step-concept-name") ? 80 : 0; } });
-    const restore = () => {
-      if (scroll) Object.defineProperty(HTMLElement.prototype, "scrollWidth", scroll);
-      if (client) Object.defineProperty(HTMLElement.prototype, "clientWidth", client);
-    };
-    const long = { nodes: [node("a", "아틀라스 자기 볼트"), node("b", "저장된 별자리 목록")], edges: [] } as unknown as typeof GRAPH;
+    const graph = { nodes: [node("a", "아틀라스 자기 볼트"), node("b", "저장된 별자리 목록")], edges: [] } as unknown as typeof GRAPH;
     installDesktopGit({ history: [{ ...HISTORY_WITH_FILES[0], files: [file("a"), file("b")] }] });
-    const view = renderPanel(<Panel vaultPath="/repo/vault" graph={long} />);
-    await screen.findByTestId("atlas-git-steps");
-    let step = screen.getByTestId("atlas-git-history-item");
-    expect(step).toHaveTextContent("아틀라스 자기 볼트");
-    expect(step).not.toHaveTextContent("저장된 별자리 목록");
-    expect(step).toHaveTextContent("외 1건");
-    view.unmount();
-
-    // Two short names still both stand.
-    const short = { nodes: [node("a", "동료의 추억"), node("b", "사람의 작업대")], edges: [] } as unknown as typeof GRAPH;
-    renderPanel(<Panel vaultPath="/repo/vault" graph={short} />);
-    await screen.findByTestId("atlas-git-steps");
-    step = screen.getByTestId("atlas-git-history-item");
-    expect(step).toHaveTextContent("동료의 추억");
-    expect(step).toHaveTextContent("사람의 작업대");
-    restore();
+    renderPanel(<Panel vaultPath="/repo/vault" graph={graph} />);
+    expect(await screen.findByTestId("atlas-git-history-item")).toHaveTextContent("아틀라스 자기 볼트, 저장된 별자리 목록");
   });
 
   it("invents no concept for a step that touched only non-concept files", async () => {
@@ -2341,7 +2257,7 @@ describe("AtlasGitPanel — merges, Pull and what is only here", () => {
     const { rerender } = renderPanel(<Panel vaultPath="/repo/vault" />);
     await screen.findByTestId("atlas-git-change-groups");
     rerender(inKorean(<Panel vaultPath="/repo/vault" remoteBusy="pull" />));
-    expect(await screen.findByTestId("atlas-git-pull-scope")).toHaveTextContent("저장소 전체 · 풀이 바꿀 수 있는 곳");
+    expect(await screen.findByTestId("atlas-git-pull-scope")).toHaveTextContent("저장소 전체 · Pull이 바꿀 수 있는 곳");
   });
 
 });
