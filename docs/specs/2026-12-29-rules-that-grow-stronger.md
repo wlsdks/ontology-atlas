@@ -110,6 +110,8 @@ Settled between a planner and an engineer in three rounds, read on the integrati
 - **Settled words and kinds of fault are two things.** Adding its later uses to a decision's text made it harder to find again (first three:
   59 to 52 % of 207 cases). Adding earlier repairs to a kind made the kind easier to find (first place: 27 to 61 % of 190 repairs; 49, 58 and
   91 % with 1 to 3, 4 to 9 and 10 or more cases; about 2, 4 and 9 % with shuffled labels). One repository, one agent's labels.
+- **Nobody picks what matters when it is written.** Two agents each named 16 lasting decisions of 80; 9 and 8 were, and 10 were asked for
+  ([the post](../experiments/2026-12-28-agents-pick-lasting-decisions.md)).
 - **No new store and no table.** The kind is the page of [Repeated fixes](../contracts/repeated-fixes.md); a new case is one line in a ticket; the
   files are Git's; which kind is nearest is worked out each time.
 - **One join.** A rule crate that reads no file and asks no Git, called by the tool server alone, so that it works with the app closed. The close of a
