@@ -51,8 +51,8 @@ export function FileCheckSection({ release, visitorShell }: { release: ReleaseFi
   const noneRecorded = release.files.every((file) => file.record === 'none');
 
   return (
-    <details data-testid="download-check" className="group mt-2 min-w-0 rounded-card bg-[color:var(--color-elevated)]">
-      <summary className="flex min-h-11 list-none flex-wrap items-center gap-x-2 gap-y-1 rounded-card px-4 py-3 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] [&::-webkit-details-marker]:hidden">
+    <details data-testid="download-check" className="group mt-8 min-w-0 rounded-card bg-[color:var(--color-elevated)]">
+      <summary className="flex min-h-11 list-none flex-wrap items-center gap-x-2 gap-y-1 rounded-card px-4 py-3 hover:bg-[color:var(--color-overlay-2)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] [&::-webkit-details-marker]:hidden">
         <ChevronRight size={ICON_SIZE.lg} aria-hidden className="shrink-0 text-[color:var(--color-text-tertiary)] group-open:rotate-90" />
         <h2 id={CHECK_TITLE_ID} className="text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
           {t('title')}

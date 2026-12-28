@@ -4,8 +4,8 @@ import { gatewayScreenLocale } from './gateway-screens';
 export const DOWNLOAD_SHOTS = {
   /** A finished task in the app's smallest window, the agent's report beside it. */
   'download-report': { width: 3120, height: 2160 },
-  /** The first screen's three ways to start. */
-  'download-start': { width: 906, height: 428 },
+  /** The first screen's Open part. */
+  'download-start': { width: 906, height: 454 },
   /** A first task typed in, before Start. */
   'download-task': { width: 2091, height: 690 },
 } as const;

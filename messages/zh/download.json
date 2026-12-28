@@ -67,8 +67,8 @@
   "files": {
     "title": "下载 Ontology Atlas",
     "headline": "把活交给智能体，先看它漏了什么。",
-    "lead": "Ontology Atlas 是为交给 AI 智能体的工作而做的桌面应用。",
-    "terms": "免费开源（MIT），无需账户。交任务需要已安装并登录的 Claude Code。",
+    "lead": "Atlas 是为交给 AI 智能体的工作而做的桌面应用。任务结束时，智能体会写下它漏了什么。",
+    "terms": "免费开源（MIT），无需 Atlas 账户。交任务需要 Git 仓库和已登录的 Claude Code。",
     "release": "{tag}，{date}",
     "changesLink": "更新内容",
     "mac": {
@@ -78,17 +78,17 @@
     "windows": {
       "get": "下载 Windows x64 测试版",
       "name": "Windows x64 测试版",
-      "note": "{min} 或更高版本。这是未签名的测试版：如果被 SmartScreen 拦截，请依次点“更多信息”“仍要运行”。交任务和对话还没有用真正的 Claude Code 试过。"
+      "note": "{min} 或更高版本。这是未签名的测试版：SmartScreen 可能会警告，公司电脑可能会拦截。交任务和对话还没有用真正的 Claude Code 或 Codex 试过。"
     },
     "linux": {
-      "note": "glibc 2.35 或更高版本（Ubuntu 22.04、Debian 12、Fedora）。",
+      "note": "glibc 2.35 或更高版本（Ubuntu 22.04、Debian 12、Fedora）。AppImage 还需要 libfuse2。",
       "pick": "请选择适合你的发行版的文件。",
       "otherDistros": "其他发行版"
     },
     "handheld": "Atlas 是安装在电脑上的应用，无法在这台设备上运行。请在电脑上下载文件。",
     "linuxArm": "还没有适用于 Arm Linux 的文件。下面的文件只能在 Apple Silicon Mac 和 x64 电脑上运行。",
     "missing": "这个版本没有 {platform} 文件",
-    "missingEarlier": "以前的文件在 <releases>GitHub 发布页</releases>。",
+    "missingEarlier": "以前的文件在 <releases>“GitHub 发布页”</releases>。",
     "shot": {
       "alt": "Atlas 的工作界面。右侧是 Claude Code 对已完成任务的报告：它漏了订单历史页面，也没有检查真实的支付页面和今天之前付款的订单。",
       "caption": "用一家网店的代码做的示例（界面为英文）。报告由智能体撰写，Atlas 不检查它是否正确。"
@@ -96,35 +96,35 @@
     "next": {
       "title": "下载之后",
       "mac": {
-        "title": "拖入“应用程序”文件夹",
-        "text": "打开 .dmg，把应用拖过去。"
+        "title": "Mac：拖入“应用程序”",
+        "text": "打开 .dmg，把应用拖到“应用程序”文件夹。"
       },
       "windows": {
-        "title": "运行安装程序",
-        "text": "由组织管理的电脑可能不允许运行。"
+        "title": "Windows：运行安装程序",
+        "text": "如果被 SmartScreen 拦截，请依次点“更多信息”“仍要运行”。"
       },
       "linux": {
-        "title": "安装，或直接运行",
-        "text": ".deb 和 .rpm 需要安装；AppImage 赋予执行权限后即可打开。"
+        "title": "Linux：安装或直接运行",
+        "text": ".deb 和 .rpm 需要安装；AppImage 赋予执行权限后即可打开，它需要 libfuse2（Ubuntu 24.04 上为 libfuse2t64）。"
       },
       "folder": {
-        "title": "打开代码文件夹",
-        "text": "点“代码”，选择文件夹。也可以先打开示例地图。",
-        "alt": "Atlas 的第一个界面，可以选择代码、FDE 或空文件夹。"
+        "title": "打开你的仓库",
+        "text": "点“浏览”，选择一个 Git 仓库。如果询问是否创建地图，可以按原样打开。",
+        "alt": "Atlas 第一个界面的“打开”部分，有浏览按钮和示例地图链接。"
       },
       "task": {
-        "title": "写下任务，点“开始”",
+        "title": "在“工作”中写下任务，点“开始”",
         "text": "Atlas 会新建分支和文件夹，在那里启动 Claude Code，并请它报告漏了什么、没检查什么。",
         "alt": "填写新任务的输入框，有一行任务、新分支的名称和开始按钮。"
       }
     },
     "differs": {
       "title": "不同电脑上的区别",
-      "mac": "有新版本时，应用会提示你，并在应用内完成安装。智能体或终端第一次运行时，Atlas 会加入登录项，可以在“设置 › 通用”中关闭。菜单栏，以及“工作”里的图表和资源，只在 Mac 上有。",
-      "windows": "它不会自动更新，新版本请从本页下载。SignPath Foundation 已提供免费代码签名，但证书尚未签发，因此安装程序仍未签名。<policy>代码签名政策</policy>",
-      "linux": "有新版本时，应用会提示你。AppImage 会替换自身的文件；.deb 和 .rpm 会显示一条安装命令。AppImage 需要 libfuse2（Ubuntu 24.04 上为 libfuse2t64），不会添加菜单项。",
+      "mac": "全部功能都能用。有新版本时，应用会提示你，并在应用内完成安装。智能体或终端第一次运行时，Atlas 会加入登录项，可以在“设置 › 通用”中关闭。",
+      "windows": "没有菜单栏，“工作”里也没有图表和资源。它不会自动更新，新版本请从本页下载。SignPath Foundation 已提供免费代码签名，但证书尚未签发，因此安装程序仍未签名。详见 <policy>《代码签名政策》</policy>。",
+      "linux": "没有菜单栏，“工作”里也没有图表和资源。有新版本时，应用会提示你：AppImage 会替换自身的文件，.deb 和 .rpm 会显示一条安装命令。AppImage 不会添加菜单项。",
       "noneTitle": "没有应用的设备",
-      "none": "Intel Mac、Arm Linux、手机和平板。在 Intel Mac 上可以<guide>从源代码运行 MCP 服务器</guide>。"
+      "none": "Intel Mac、Arm Linux、手机和平板。在 Intel Mac 上可以 <guide>“从源代码运行 MCP 服务器”</guide>。"
     },
     "copy": "复制",
     "copied": "已复制",

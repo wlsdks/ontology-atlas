@@ -15,6 +15,7 @@ vi.mock('@/shared/lib/navigation/use-committed-address', async (importOriginal) 
 
 const USER_AGENTS = {
   mac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
+  windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
   linux: 'Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0',
   linuxArm: 'Mozilla/5.0 (X11; Linux aarch64; rv:127.0) Gecko/20100101 Firefox/127.0',
   phone: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36',
@@ -33,10 +34,11 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('DownloadFilesPage', () => {
   it.each([
-    ['mac', ['dmg'], /drag the app across/],
-    ['linux', ['deb', 'rpm', 'appimage'], /Install the \.deb or \.rpm/],
-    ['linuxArm', [], /drag the app across/],
-    ['phone', [], /drag the app across/],
+    ['mac', ['dmg'], 'On a Mac, move it to Applications'],
+    ['windows', ['exe'], 'On Windows, run the installer'],
+    ['linux', ['deb', 'rpm', 'appimage'], 'On Linux, install or run the file'],
+    ['linuxArm', [], 'On a Mac, move it to Applications'],
+    ['phone', [], 'On a Mac, move it to Applications'],
   ] as const)('on %s, fills the files that run there and tells the first step that fits', (agent, filled, step) => {
     renderAs(agent, releaseFilesOf(LINUX_RELEASE_SOURCES));
     const own = document.querySelectorAll('[data-this-computer] a[data-testid^="download-file-"]');
@@ -45,12 +47,26 @@ describe('DownloadFilesPage', () => {
     expect(within(screen.getByTestId('download-next')).getByText(step)).toBeInTheDocument();
   });
 
-  it('says a system has no file in this release, without a dead button, and tells the Mac step instead', () => {
+  it('tells how each file is installed once, in the step or beside the system it is for', () => {
+    renderAs('windows', releaseFilesOf(LINUX_RELEASE_SOURCES));
+    for (const how of [/drag the app to Applications/, /choose More info, then Run anyway/, /make the AppImage executable/]) {
+      expect(screen.getAllByText(how)).toHaveLength(1);
+    }
+  });
+
+  it('gives no steps for a file before the release is published', () => {
+    renderAs('mac', { ...RELEASE_FILES, published: false, files: [], publishedAt: null });
+    expect(screen.queryByTestId('download-files')).toBeNull();
+    expect(screen.queryByTestId('download-next')).toBeNull();
+    expect(screen.getAllByText(/not published yet/).length).toBeGreaterThan(0);
+  });
+
+  it('says a system has no file in this release, without a dead button, and names the Mac in the step it tells instead', () => {
     const { macos, windows } = LINUX_RELEASE_SOURCES;
     renderAs('linux', releaseFilesOf({ macos, windows }));
     expect(screen.getByTestId('download-missing-linux')).toHaveTextContent('No Linux file in this version');
     expect(screen.queryByTestId('download-file-deb')).toBeNull();
-    expect(within(screen.getByTestId('download-next')).getByText(/drag the app across/)).toBeInTheDocument();
+    expect(within(screen.getByTestId('download-next')).getByText('On a Mac, move it to Applications')).toBeInTheDocument();
   });
 
   it('shows every full hash of the release facts in groups of eight, named whole for assistive technology', () => {

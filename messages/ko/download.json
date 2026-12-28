@@ -67,8 +67,8 @@
   "files": {
     "title": "Ontology Atlas 받기",
     "headline": "에이전트에게 맡기고, 빼놓은 일부터 보세요.",
-    "lead": "Ontology Atlas는 AI 에이전트에게 맡긴 일을 위한 데스크톱 앱이에요.",
-    "terms": "무료 오픈소스(MIT)이고 계정이 필요 없어요. 일을 맡기려면 로그인된 Claude Code가 필요해요.",
+    "lead": "Atlas는 AI 에이전트에게 맡긴 일을 위한 데스크톱 앱이에요. 일이 끝나면 에이전트가 빼놓은 일을 적어요.",
+    "terms": "무료 오픈소스(MIT)이고 Atlas 계정은 필요 없어요. 일을 맡기려면 Git 저장소와 로그인된 Claude Code가 필요해요.",
     "release": "{tag}, {date}",
     "changesLink": "변경 내역",
     "mac": {
@@ -78,10 +78,10 @@
     "windows": {
       "get": "Windows x64 베타 받기",
       "name": "Windows x64 베타",
-      "note": "{min} 이상. 서명되지 않은 베타라 SmartScreen이 막으면 추가 정보, 실행을 차례로 누르세요. 일 맡기기와 대화는 실제 Claude Code로 아직 시험하지 못했어요."
+      "note": "{min} 이상. 서명되지 않은 베타라 SmartScreen 경고가 뜨거나 회사 PC에서 막힐 수 있어요. 일 맡기기와 대화는 실제 Claude Code나 Codex로 아직 시험하지 못했어요."
     },
     "linux": {
-      "note": "glibc 2.35 이상(Ubuntu 22.04, Debian 12, Fedora).",
+      "note": "glibc 2.35 이상(Ubuntu 22.04, Debian 12, Fedora). AppImage에는 libfuse2도 필요해요.",
       "pick": "쓰는 배포판에 맞는 파일을 고르세요.",
       "otherDistros": "그 밖의 배포판"
     },
@@ -96,33 +96,33 @@
     "next": {
       "title": "받은 다음",
       "mac": {
-        "title": "응용 프로그램 폴더로 옮겨요",
-        "text": ".dmg를 열고 앱을 끌어다 놓으세요."
+        "title": "Mac: 응용 프로그램으로 옮겨요",
+        "text": ".dmg를 열고 앱을 응용 프로그램 폴더로 끌어다 놓으세요."
       },
       "windows": {
-        "title": "설치 파일을 실행해요",
-        "text": "회사에서 관리하는 PC에서는 막혀 있을 수 있어요."
+        "title": "Windows: 설치 파일을 실행해요",
+        "text": "SmartScreen이 막으면 추가 정보, 실행을 차례로 누르세요."
       },
       "linux": {
-        "title": "설치하거나 바로 실행해요",
-        "text": ".deb와 .rpm은 설치하고, AppImage는 실행 권한을 준 뒤 여세요."
+        "title": "Linux: 설치하거나 실행해요",
+        "text": ".deb와 .rpm은 설치하고, AppImage는 실행 권한을 준 뒤 여세요. AppImage에는 libfuse2(Ubuntu 24.04에서는 libfuse2t64)가 필요해요."
       },
       "folder": {
-        "title": "코드 폴더를 열어요",
-        "text": "코드를 누르고 폴더를 고르세요. 예시 지도부터 열어 봐도 돼요.",
-        "alt": "Atlas의 첫 화면. 새로 만들기 아래에 코드, FDE, 빈 폴더가 있어요."
+        "title": "저장소를 열어요",
+        "text": "찾아보기를 누르고 Git 저장소를 고르세요. 지도를 만들지 물으면 그대로 열어도 돼요.",
+        "alt": "Atlas 첫 화면의 열기 부분. 찾아보기 버튼과 예시 지도 링크가 있어요."
       },
       "task": {
-        "title": "할 일을 적고 시작을 눌러요",
+        "title": "작업에서 할 일을 적고 시작을 눌러요",
         "text": "Atlas가 새 브랜치와 폴더를 만들어 Claude Code를 시작해요. 빼놓은 일과 확인 안 한 것을 보고해 달라는 부탁도 같이 전해요.",
         "alt": "새 일을 적는 칸. 할 일 한 줄과 새 브랜치 이름, 시작 버튼이 있어요."
       }
     },
     "differs": {
       "title": "컴퓨터마다 다른 점",
-      "mac": "새 버전은 앱이 알려 주고 앱 안에서 설치돼요. 에이전트나 터미널이 처음 일할 때 Atlas가 로그인 항목에 등록돼요. 설정 › 일반에서 끌 수 있어요. 메뉴 막대와 작업의 차트·리소스는 Mac에만 있어요.",
-      "windows": "스스로 업데이트하지 않으니 새 버전은 이 페이지에서 받으세요. SignPath Foundation이 무료 코드 서명을 마련해 줬지만 인증서가 아직 나오지 않아 서명은 없어요. <policy>코드 서명 정책</policy>",
-      "linux": "새 버전은 앱이 알려 줘요. AppImage는 앱이 파일을 바꾸고, .deb와 .rpm은 설치 명령 한 줄을 보여 줘요. AppImage에는 libfuse2(Ubuntu 24.04에서는 libfuse2t64)가 필요하고, 앱 메뉴에는 등록되지 않아요.",
+      "mac": "모든 기능을 쓸 수 있어요. 새 버전은 앱이 알려 주고 앱 안에서 설치돼요. 에이전트나 터미널이 처음 일할 때 Atlas가 로그인 항목에 등록돼요. 설정 › 일반에서 끌 수 있어요.",
+      "windows": "메뉴 막대와 작업의 차트·리소스는 없어요. 스스로 업데이트하지 않으니 새 버전은 이 페이지에서 받으세요. SignPath Foundation이 무료 코드 서명을 마련해 줬지만 인증서가 아직 나오지 않아 서명은 없어요. <policy>코드 서명 정책</policy>",
+      "linux": "메뉴 막대와 작업의 차트·리소스는 없어요. 새 버전은 앱이 알려 줘요. AppImage는 앱이 파일을 바꾸고, .deb와 .rpm은 설치 명령 한 줄을 보여 줘요. AppImage는 앱 메뉴에 등록되지 않아요.",
       "noneTitle": "앱이 없는 기기",
       "none": "Intel Mac, Arm Linux, 휴대폰, 태블릿. Intel Mac에서는 <guide>소스 코드에서 MCP 서버를 실행</guide>할 수 있어요."
     },

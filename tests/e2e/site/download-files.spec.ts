@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { LINUX_RELEASE, MACOS_RELEASE, WINDOWS_RELEASE } from "../../../src/views/download/model/macos-release.generated";
-import { ON_A_MAC, ON_LINUX_X64 } from "../browsers-of-each-system";
+import { ON_A_MAC, ON_LINUX_X64, ON_WINDOWS } from "../browsers-of-each-system";
 
 /**
  * `/download` as the website serves it: one release's files, their full hashes and the commands to check
@@ -90,6 +90,54 @@ test.describe("the download page", () => {
     const boxes = await buttonBoxes(page);
     expect(boxes.length).toBeGreaterThan(1);
     expect(new Set(boxes).size, `file button tops and heights ${boxes.join(", ")}`).toBe(1);
+  });
+
+  test("shows what Atlas is, every file and the whole window without a scroll at 1440×900, in every language", async ({ page }) => {
+    for (const locale of ["en", "ko", "ja", "zh"]) {
+      await page.goto(`/${locale}/download/`, { waitUntil: "load" });
+      const foot = await page.getByTestId("download-report").evaluate((picture) => picture.parentElement!.getBoundingClientRect().bottom);
+      expect.soft(Math.round(foot), locale).toBeLessThanOrEqual(900);
+    }
+  });
+
+  test("fills the visitor's own files alone, and keeps each label clear of its size", async ({ browser }) => {
+    for (const [userAgent, own] of [[ON_A_MAC, ["dmg"]], [ON_WINDOWS, ["exe"]], [ON_LINUX_X64, ["deb", "rpm", "appimage"]]] as const) {
+      const context = await browser.newContext({ userAgent, viewport: { width: 1280, height: 900 } });
+      const page = await context.newPage();
+      for (const locale of ["en", "ko", "ja", "zh"]) {
+        await page.goto(`/${locale}/download/`, { waitUntil: "load" });
+        const accent = await page.evaluate(() => {
+          const probe = document.body.appendChild(document.createElement("i"));
+          probe.style.backgroundColor = "var(--color-indigo-brand)";
+          const color = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return color;
+        });
+        const filled = () =>
+          page.locator('a[data-testid^="download-file-"]').evaluateAll(
+            (buttons, color) => buttons.filter((button) => getComputedStyle(button).backgroundColor === color).map((button) => button.getAttribute("data-testid")),
+            accent,
+          );
+        // The served page fills the Mac's file; the visitor's own is filled once scripts run.
+        await expect.poll(filled, { message: locale }).toEqual(own.map((format) => `download-file-${format}`));
+        for (const width of [768, 1280, 1366]) {
+          await page.setViewportSize({ width, height: 900 });
+          const gaps = await page.locator('a[data-testid="download-file-dmg"], a[data-testid="download-file-exe"]').evaluateAll((buttons) =>
+            buttons.map((button) => {
+              const edges = (text: Node) => {
+                const range = document.createRange();
+                range.selectNodeContents(text);
+                return range.getBoundingClientRect();
+              };
+              const [label, size] = button.querySelectorAll("span");
+              return Math.round(edges(size!).left - edges(label!).right);
+            }),
+          );
+          expect.soft(Math.min(...gaps), `${locale} at ${width}: ${gaps.join(", ")}`).toBeGreaterThanOrEqual(12);
+        }
+      }
+      await context.close();
+    }
   });
 
   test("forwards an old landing section link to the overview before the files page paints", async ({ page }) => {

@@ -7,7 +7,7 @@ import { filesFor, publishedDayUtc, RELEASE_FILES, type ReleaseFiles } from '../
 import { useVisitorDesktopPlatform, visitorCardPlatform } from '../../lib/release/visitor-platform';
 import { SiteFooter } from '../SiteFooter';
 import { Differences } from './Differences';
-import { FILE_COLUMNS, FileButtons } from './FileButtons';
+import { FileButtons } from './FileButtons';
 import { FileCheckSection } from './FileCheckSection';
 import { NextSteps } from './NextSteps';
 import { Shot } from './Shot';
@@ -42,11 +42,11 @@ export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { re
       <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col">
         <div className={cn(PAGE_GUTTER, 'pt-8')}>
           <div className={cn(PAGE_COLUMN, 'min-w-0')}>
-            <header className={cn('grid min-w-0 xl:gap-x-4', FILE_COLUMNS)}>
-              <h1 className="text-hero-lg leading-hero-lg font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)] [text-wrap:balance] xl:col-span-3 xl:text-hero-xl xl:leading-hero-xl">
+            <header className="min-w-0">
+              <h1 className="text-hero-lg leading-hero-lg font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)] [text-wrap:balance] xl:text-hero-xl xl:leading-hero-xl">
                 {t('headline')}
               </h1>
-              <div className="mt-2 text-[color:var(--color-text-secondary)] xl:col-span-2">
+              <div className="mt-2 text-[color:var(--color-text-secondary)]">
                 <p className={LEAD_CLASS}>{t('lead')}</p>
                 <p className={LEAD_CLASS}>{t('terms')}</p>
               </div>
@@ -73,14 +73,14 @@ export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { re
         <div className={cn(PAGE_GUTTER, 'border-t border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] pt-3 pb-12')}>
           <div className={cn(PAGE_COLUMN, 'min-w-0')}>
             {/* Under the report, which starts at this share of the window. */}
-            <p className={cn(NOTE_CLASS, 'mb-6 xl:ml-[58.98%] xl:pl-4')}>{t('shot.caption')}</p>
-            <NextSteps platform={stepsFor} files={filesFor(release, stepsFor)} />
+            <p className={cn(NOTE_CLASS, 'mb-6 xl:ml-[58.98%] xl:pl-6')}>{t('shot.caption')}</p>
+            {release.published ? <NextSteps platform={stepsFor} files={filesFor(release, stepsFor)} /> : null}
           </div>
         </div>
 
         <div className={cn(PAGE_GUTTER, 'pt-12')}>
           <div className={cn(PAGE_COLUMN, 'min-w-0')}>
-            <Differences />
+            <Differences told={release.published ? stepsFor : null} />
             <FileCheckSection release={release} visitorShell={visitor === 'linux-arm' ? 'linux' : (thisComputer ?? 'mac')} />
           </div>
         </div>
@@ -100,7 +100,7 @@ function ReleaseLine({ release, releaseNote }: { release: ReleaseFiles; releaseN
     ? t('release', { tag: release.tag, date: format.dateTime(day, { dateStyle: 'long', timeZone: 'UTC' }) }).split(release.tag)
     : ['', ` ${tDownload('factUnpublished')}`];
   return (
-    <p data-testid="download-release" className={cn(NOTE_CLASS, 'mt-3 self-end xl:mt-0 xl:pb-0.5')}>
+    <p data-testid="download-release" className={cn(NOTE_CLASS, 'mt-1')}>
       {before}
       <a href={release.releaseUrl} target="_blank" rel="noreferrer noopener" className={INLINE_LINK_CLASS}>
         {release.tag}

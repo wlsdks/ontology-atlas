@@ -18,8 +18,9 @@ const LINUX_FILES = {
 } as const;
 const MAC_NAME = 'Apple Silicon Mac';
 
-/** The header above shares these columns, so the release line stands over the Linux files. */
-export const FILE_COLUMNS = 'xl:grid-cols-[minmax(0,424fr)_minmax(0,356fr)_minmax(0,564fr)]';
+/** A button that is not the visitor's own: raised, and the pointer's wash lies on that ground instead of replacing it. */
+const OUTLINE_CLASS =
+  'border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] hover:bg-[color:var(--color-elevated)] hover:bg-[image:linear-gradient(var(--color-overlay-2),var(--color-overlay-2))]';
 
 /**
  * Every file of the release as a button, in one order whatever the visitor's computer; only the fill
@@ -36,7 +37,7 @@ export function FileButtons({ release, thisComputer }: { release: ReleaseFiles; 
   };
 
   return (
-    <ul data-testid="download-files" className={cn('grid min-w-0 gap-4 md:grid-cols-2', FILE_COLUMNS)}>
+    <ul aria-label={t('title')} data-testid="download-files" className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,424fr)_minmax(0,356fr)_minmax(0,564fr)]">
       <FileCell platform="mac" thisComputer={thisComputer} note={t('mac.note', { min: RELEASE_MIN_MACOS })}>
         {single('mac', MAC_NAME)}
       </FileCell>
@@ -94,14 +95,18 @@ function FileButton({ file, filled, children }: { file: ReleaseFile; filled: boo
     <a
       href={file.downloadUrl}
       data-testid={`download-file-${file.format}`}
-      className={cn(buttonVariants({ variant: filled ? 'primary' : 'outline', size: 'lg' }), 'w-full justify-start px-4', !filled && 'border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)]')}
+      className={cn(buttonVariants({ variant: filled ? 'primary' : 'outline', size: 'lg' }), 'w-full justify-start px-4', !filled && OUTLINE_CLASS)}
     >
       <Download size={ICON_SIZE.lg} aria-hidden className="shrink-0" />
       <span className="min-w-0">{children}</span>
-      <span className={cn('ml-auto shrink-0 text-body leading-body font-normal tabular-nums', !filled && 'text-[color:var(--color-text-tertiary)]')}>
-        {formatAssetSize(file.sizeBytes)}
-      </span>
+      <FileSize file={file} filled={filled} className="ml-auto pl-1 text-body" />
     </a>
+  );
+}
+
+function FileSize({ file, filled, className }: { file: ReleaseFile; filled: boolean; className: string }) {
+  return (
+    <span className={cn('shrink-0 leading-body font-normal tabular-nums', !filled && 'text-[color:var(--color-text-tertiary)]', className)}>{formatAssetSize(file.sizeBytes)}</span>
   );
 }
 
@@ -126,10 +131,13 @@ function LinuxFiles({ files, filled }: { files: readonly ReleaseFile[]; filled: 
                   buttonVariants({ variant: filled ? 'primary' : 'outline', size: 'lg' }),
                   'relative w-full flex-col items-start gap-0 rounded-none px-3 leading-body hover:z-1 focus-visible:z-1',
                   'group-first/file:rounded-l-chip group-last/file:rounded-r-chip',
-                  filled ? 'border-l-[color:var(--color-keycap-edge-on-accent)] group-first/file:border-l-transparent' : 'border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)]',
+                  filled ? 'border-l-[color:var(--color-keycap-edge-on-accent)] group-first/file:border-l-transparent' : OUTLINE_CLASS,
                 )}
               >
-                {name}
+                <span className="flex w-full items-baseline justify-between gap-2">
+                  {name}
+                  <FileSize file={file} filled={filled} className="text-label" />
+                </span>
                 <span className={cn('text-label leading-label font-normal', !filled && 'text-[color:var(--color-text-tertiary)]')}>{distros ?? t('linux.otherDistros')}</span>
               </a>
             </li>

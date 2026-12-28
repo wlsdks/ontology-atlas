@@ -831,6 +831,10 @@ if (
   /서명되지 않은/.test(koMessages.download?.trustLineWindows ?? "") &&
   /SmartScreen/.test(enMessages.download?.trustLineWindows ?? "") &&
   /SmartScreen/.test(koMessages.download?.trustLineWindows ?? "") &&
+  /unsigned/i.test(enMessages.download?.files?.windows?.note ?? "") &&
+  /SmartScreen/.test(enMessages.download?.files?.windows?.note ?? "") &&
+  /서명되지 않은/.test(koMessages.download?.files?.windows?.note ?? "") &&
+  /SmartScreen/.test(koMessages.download?.files?.windows?.note ?? "") &&
   /SHA-256/.test(enMessages.download?.files?.check?.hashStep ?? "") &&
   readText("docs/guide/trust.md").includes("shasum -a 256 <file>") &&
   readText("docs/guide/trust.md").includes("Get-FileHash <file> -Algorithm SHA256") &&

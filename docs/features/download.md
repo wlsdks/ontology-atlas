@@ -45,13 +45,17 @@ reduced motion, shows the new page at once.
   {platform} file in this version* and a link to the GitHub releases.
 - **What stands under a button** is only what a person must know before the press:
   the system it needs, that Apple notarized the Mac app, that the Windows beta is
-  unsigned with its two SmartScreen presses, and that its tasks and chats are not
-  yet tried with the real Claude Code. What comes after the install (updates, the
-  Mac app's login item, libfuse2) is in *What differs on each computer*.
+  unsigned and may be stopped, that its tasks and chats are not yet tried with
+  the real Claude Code or Codex, and that the AppImage needs libfuse2.
+- **The three steps** end at a started task: install, open a Git repository with
+  **Browse** (not the Code card, which makes a map), and press Start in Work. The
+  first is the visitor's system's and names it. *What differs on each computer*
+  says how every other system's file is installed, what works there, how a newer
+  version arrives, and that the Mac app adds a login item.
 - **The pictures** are the built app, from
   `node scripts/download/capture-gateway-screens.mjs --only=download`: the
   finished task at the smallest window with the app's own Large text, the first
-  screen's ways to start, and a task typed in. Japanese and Chinese show the
+  screen's Open part, and a task typed in. Japanese and Chinese show the
   English ones, and say so.
 - **Check your download**: a macOS/Windows/Linux control set to the visitor's
   system; under it, for each of that system's files, the checksum command, the

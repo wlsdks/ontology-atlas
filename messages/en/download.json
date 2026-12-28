@@ -67,8 +67,8 @@
   "files": {
     "title": "Download Ontology Atlas",
     "headline": "Hand your agent a task. Then read what it left out.",
-    "lead": "Ontology Atlas is a desktop app for work you hand to AI agents.",
-    "terms": "Free and open source (MIT), no account. Tasks need Claude Code, installed and signed in.",
+    "lead": "Atlas is a desktop app for work you hand to AI agents. When one finishes, it reports what it left out.",
+    "terms": "Free and open source (MIT), no Atlas account. Tasks need a Git repository and Claude Code, signed in.",
     "release": "{tag}, {date}",
     "changesLink": "What changed",
     "mac": {
@@ -78,10 +78,10 @@
     "windows": {
       "get": "Download Windows x64 beta",
       "name": "Windows x64 beta",
-      "note": "{min} or later. An unsigned beta: if SmartScreen stops it, choose More info, then Run anyway. Tasks and chats are not yet tried with the real Claude Code."
+      "note": "{min} or later. Unsigned beta: SmartScreen may warn, and a work PC may block it. Tasks and chats are not yet tried with the real Claude Code or Codex."
     },
     "linux": {
-      "note": "glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora).",
+      "note": "glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora). The AppImage also needs libfuse2.",
       "pick": "Pick the file for your distribution.",
       "otherDistros": "Other distros"
     },
@@ -96,33 +96,33 @@
     "next": {
       "title": "After the download",
       "mac": {
-        "title": "Move it to Applications",
-        "text": "Open the .dmg and drag the app across."
+        "title": "On a Mac, move it to Applications",
+        "text": "Open the .dmg and drag the app to Applications."
       },
       "windows": {
-        "title": "Run the installer",
-        "text": "A PC your organization manages may not allow it."
+        "title": "On Windows, run the installer",
+        "text": "If SmartScreen stops the installer, choose More info, then Run anyway."
       },
       "linux": {
-        "title": "Install it, or just run it",
-        "text": "Install the .deb or .rpm. Make the AppImage executable, then open it."
+        "title": "On Linux, install or run the file",
+        "text": "Install the .deb or .rpm, or make the AppImage executable and open it. It needs libfuse2 (libfuse2t64 on Ubuntu 24.04)."
       },
       "folder": {
-        "title": "Open your code folder",
-        "text": "Press Code and choose the folder. Or open the example map first.",
-        "alt": "The first screen of Atlas. Under New: Code, FDE and Empty."
+        "title": "Open your repository",
+        "text": "Press Browse and choose a Git repository. If Atlas asks about a map, you can open it as it is.",
+        "alt": "The Open part of the first screen of Atlas, with a Browse button and a link to an example map."
       },
       "task": {
-        "title": "Write the task and press Start",
+        "title": "In Work, write a task and press Start",
         "text": "Atlas makes a new branch and folder and starts Claude Code there. It also asks for a report of what was left out and not checked.",
         "alt": "The box for a new task, with one line of work, the name of the new branch and a Start button."
       }
     },
     "differs": {
       "title": "What differs on each computer",
-      "mac": "The app offers a new version and installs it. Atlas adds itself to your login items the first time an agent or a terminal works in it. Turn that off in Settings › General. The menu bar, and Timeline and Resources in Work, are on the Mac only.",
-      "windows": "It does not update itself, so get the next version from this page. SignPath Foundation has set up free code signing, but the certificate is not issued yet, so the installer is unsigned. <policy>Code signing policy</policy>",
-      "linux": "The app offers a new version. The AppImage replaces its own file; for a .deb or .rpm you get the one command to run. The AppImage needs libfuse2 (libfuse2t64 on Ubuntu 24.04) and adds no menu entry.",
+      "mac": "Every feature runs here. The app offers a new version and installs it. Atlas adds itself to your login items the first time an agent or a terminal works in it; turn that off in Settings › General.",
+      "windows": "No menu bar, and no Timeline or Resources in Work. It does not update itself, so get the next version from this page. SignPath Foundation has set up free code signing, but the certificate is not issued yet, so the installer is unsigned. <policy>Code signing policy</policy>",
+      "linux": "No menu bar, and no Timeline or Resources in Work. The app offers a new version: the AppImage replaces its own file, and for a .deb or .rpm you get the one command to run. The AppImage adds no menu entry.",
       "noneTitle": "No app for",
       "none": "Intel Mac, Arm Linux, phones and tablets. An Intel Mac can <guide>run the MCP server from the source code</guide>."
     },
