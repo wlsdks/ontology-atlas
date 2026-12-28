@@ -5,6 +5,7 @@
       "authorEmail": "mina@x.example",
       "body": "",
       "bodyCut": false,
+      "brought": null,
       "coAuthors": [],
       "hash": "d950338a7e3a29e940ae2a8dbf5a0808ec71019d",
       "isoTime": "2026-12-20T09:15:00+09:00",
@@ -20,8 +21,12 @@
           "secret": false
         }
       ],
+      "pullRequestTitle": null,
       "shortHash": "d950338",
-      "subject": "Merge branch 'side'"
+      "subject": "Merge branch 'side'",
+      "tags": [
+        "v1.0.0"
+      ]
     },
     "args": {
       "commit": "d950338a7e3a29e940ae2a8dbf5a0808ec71019d"
@@ -31,36 +36,9 @@
     "answer": {
       "author": "Jun",
       "authorEmail": "jun@work.example",
-      "body": "",
-      "bodyCut": false,
-      "coAuthors": [],
-      "hash": "b1c3a94e2735e1d8e8528db9084950840e6ea450",
-      "isoTime": "2026-12-20T09:12:00+09:00",
-      "merge": false,
-      "parentNotFetched": false,
-      "paths": [
-        {
-          "added": 1,
-          "change": "added",
-          "oldPath": null,
-          "path": "src/side.txt",
-          "removed": 0,
-          "secret": false
-        }
-      ],
-      "shortHash": "b1c3a94",
-      "subject": "주문 취소 문서를 더한다"
-    },
-    "args": {
-      "commit": "b1c3a94e2735e1d8e8528db9084950840e6ea450"
-    }
-  },
-  {
-    "answer": {
-      "author": "Jun",
-      "authorEmail": "jun@work.example",
       "body": "Two customers bought the last item in one minute.",
       "bodyCut": false,
+      "brought": null,
       "coAuthors": [
         "Claude"
       ],
@@ -110,8 +88,10 @@
           "secret": false
         }
       ],
+      "pullRequestTitle": null,
       "shortHash": "ce3feef",
-      "subject": "Hold the stock before the order number"
+      "subject": "Hold the stock before the order number",
+      "tags": []
     },
     "args": {
       "commit": "ce3feefb71d283e60b6e7784ebbcbf1ee7dac1eb"
@@ -123,6 +103,7 @@
       "authorEmail": "mina@x.example",
       "body": "",
       "bodyCut": false,
+      "brought": null,
       "coAuthors": [],
       "hash": "f22298760a105eaa40180213c336b14a093adfd8",
       "isoTime": "2026-12-20T09:04:00+09:00",
@@ -154,11 +135,44 @@
           "secret": false
         }
       ],
+      "pullRequestTitle": null,
       "shortHash": "f222987",
-      "subject": "Start the shop"
+      "subject": "Start the shop",
+      "tags": []
     },
     "args": {
       "commit": "f22298760a105eaa40180213c336b14a093adfd8"
+    }
+  },
+  {
+    "answer": {
+      "author": "Jun",
+      "authorEmail": "jun@work.example",
+      "body": "",
+      "bodyCut": false,
+      "brought": null,
+      "coAuthors": [],
+      "hash": "b1c3a94e2735e1d8e8528db9084950840e6ea450",
+      "isoTime": "2026-12-20T09:12:00+09:00",
+      "merge": false,
+      "parentNotFetched": false,
+      "paths": [
+        {
+          "added": 1,
+          "change": "added",
+          "oldPath": null,
+          "path": "src/side.txt",
+          "removed": 0,
+          "secret": false
+        }
+      ],
+      "pullRequestTitle": null,
+      "shortHash": "b1c3a94",
+      "subject": "주문 취소 문서를 더한다",
+      "tags": []
+    },
+    "args": {
+      "commit": "b1c3a94e2735e1d8e8528db9084950840e6ea450"
     }
   },
   {
@@ -167,14 +181,19 @@
       "authorEmail": "mina@x.example",
       "body": "",
       "bodyCut": false,
+      "brought": null,
       "coAuthors": [],
       "hash": "d950338a7e3a29e940ae2a8dbf5a0808ec71019d",
       "isoTime": "2026-12-20T09:15:00+09:00",
       "merge": false,
       "parentNotFetched": true,
       "paths": [],
+      "pullRequestTitle": null,
       "shortHash": "d950338",
-      "subject": "Merge branch 'side'"
+      "subject": "Merge branch 'side'",
+      "tags": [
+        "v1.0.0"
+      ]
     },
     "args": {
       "commit": "d950338a7e3a29e940ae2a8dbf5a0808ec71019d"

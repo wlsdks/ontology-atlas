@@ -6,7 +6,10 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::opened::git_repository_commit;
-use super::{GitRepositoryHistory, git_repository_history};
+use super::{
+    GitMergedCommits, GitPastCommit, GitRepositoryHistory, git_merged_commits,
+    git_repository_history,
+};
 use shown_changes::test_support::of_a_person::{self, assert_recorded, call};
 
 const MINA: [&str; 4] = ["-c", "user.name=Mina", "-c", "user.email=mina@x.example"];
@@ -36,6 +39,17 @@ impl Planted {
         let (from, query) = (from.map(str::to_string), query.map(str::to_string));
         let answer = git_repository_history(self.vault(), from, skip, query);
         answer.unwrap().expect("a repository")
+    }
+
+    fn merged(&self, merge: &str, skip: u32) -> GitMergedCommits {
+        let answer = git_merged_commits(self.vault(), merge.to_string(), skip);
+        answer.unwrap().expect("a repository")
+    }
+
+    fn merge_by(&self, person: [&str; 4], branch: &str, message: &str) -> String {
+        let merge = ["merge", "-q", "--no-ff", "-m", message, branch];
+        self.git(&[&person[..], &merge].concat());
+        self.git(&["rev-parse", "HEAD"])
     }
 
     fn found(&self, query: &str) -> Vec<String> {
@@ -85,7 +99,11 @@ impl Planted {
 }
 
 fn subjects(page: &GitRepositoryHistory) -> Vec<String> {
-    let subjects = page.commits.iter().map(|commit| commit.subject.clone());
+    subjects_of(&page.commits)
+}
+
+fn subjects_of(commits: &[GitPastCommit]) -> Vec<String> {
+    let subjects = commits.iter().map(|commit| commit.subject.clone());
     subjects.collect()
 }
 
@@ -278,6 +296,79 @@ fn an_opened_commit_lists_each_file_against_its_first_parent() {
 }
 
 #[test]
+fn the_history_lists_what_came_onto_the_branch_and_a_merge_what_it_brought() {
+    let planted = Planted::new("history-landed");
+    planted.commit_by(MINA, "first");
+    planted.git(&["switch", "-q", "-c", "part"]);
+    planted.commit_by(JUN, "part one");
+    planted.git(&["switch", "-q", "-c", "whole"]);
+    planted.commit_by(JUN, "whole one");
+    planted.git(&["switch", "-q", "part"]);
+    planted.commit_by(JUN, "part two");
+    planted.git(&["switch", "-q", "main"]);
+    planted.commit_by(MINA, "on main");
+    planted.git(&["switch", "-q", "whole"]);
+    planted.merge_by(JUN, "part", "Merge part");
+    planted.merge_by(JUN, "main", "Merge main");
+    planted.git(&["switch", "-q", "main"]);
+    let landed = planted.merge_by(
+        MINA,
+        "whole",
+        "Merge pull request #7 from jun/whole\n\nSell the whole shop\n\nMore words.",
+    );
+    planted.git(&["tag", "v1.0.0"]);
+    planted.git(&["tag", "-a", "-m", "signed off", "ready,set"]);
+    planted.commit_by(MINA, "last");
+
+    let page = planted.page(None, 0, None);
+    assert_eq!(
+        subjects(&page),
+        [
+            "last",
+            "Merge pull request #7 from jun/whole",
+            "on main",
+            "first"
+        ]
+    );
+    let brought: Vec<_> = page.commits.iter().map(|commit| commit.brought).collect();
+    assert_eq!(brought, [None, Some(3), None, None]);
+    let merge = &page.commits[1];
+    assert_eq!(
+        merge.pull_request_title.as_deref(),
+        Some("Sell the whole shop")
+    );
+    let mut tags = merge.tags.clone();
+    tags.sort();
+    assert_eq!(tags, ["ready,set", "v1.0.0"]);
+
+    let mut merged: Vec<String> = subjects_of(&planted.merged(&landed, 0).commits);
+    merged.sort();
+    assert_eq!(merged, ["part one", "part two", "whole one"]);
+    assert_eq!(planted.merged(&landed, 2).commits.len(), 1);
+    assert!(!planted.merged(&landed, 0).more);
+    assert_eq!(planted.found("part one"), ["part one"]);
+}
+
+#[test]
+fn a_merge_at_the_end_of_a_page_still_says_what_it_brought() {
+    let planted = Planted::new("history-landed-at-the-end");
+    planted.commit_by(MINA, "first");
+    planted.git(&["switch", "-q", "-c", "side"]);
+    planted.commit_by(JUN, "side one");
+    planted.commit_by(JUN, "side two");
+    planted.git(&["switch", "-q", "main"]);
+    planted.merge_by(MINA, "side", "Merge side");
+    planted.grow(199);
+    let page = planted.page(None, 0, None);
+    let last = page.commits.last().unwrap();
+    assert_eq!(
+        (last.subject.as_str(), last.brought),
+        ("Merge side", Some(2))
+    );
+    assert!(page.more);
+}
+
+#[test]
 fn a_secret_files_lines_are_not_counted_under_its_old_name_or_its_new_one() {
     let planted = Planted::new("history-secret");
     let secret = "A=1\nB=2\nC=3\nD=4\n";
@@ -386,6 +477,7 @@ fn the_git_screens_stubs_serve_the_history_rust_answers() {
     let planted = Planted::new("history-recorded");
     let mut pages: Vec<Value> = Vec::new();
     let mut opened: Vec<Value> = Vec::new();
+    let mut merged: Vec<Value> = Vec::new();
     let page = |from: Option<&str>, skip: u32, query: Option<&str>| {
         call(
             json!({ "from": from, "skip": skip, "query": query }),
@@ -422,12 +514,19 @@ fn the_git_screens_stubs_serve_the_history_rust_answers() {
     ];
     planted.git(&[&MINA[..], &merge].concat());
 
+    planted.git(&["tag", "v1.0.0"]);
+
     let from = planted.git(&["rev-parse", "HEAD"]);
+    merged.push(call(
+        json!({ "merge": from, "skip": 0 }),
+        planted.steady(planted.merged(&from, 0)),
+    ));
     pages.push(page(None, 0, None));
-    pages.push(page(Some(&from), 4, None));
+    pages.push(page(Some(&from), 3, None));
     pages.push(page(None, 0, Some("customers")));
     pages.push(page(None, 0, Some("nothing like it")));
-    for commit in &planted.page(None, 0, None).commits {
+    let side = planted.merged(&from, 0).commits;
+    for commit in planted.page(None, 0, None).commits.iter().chain(&side) {
         let answer = planted.steady(planted.opened(&commit.hash));
         opened.push(call(json!({ "commit": commit.hash }), answer));
     }
@@ -457,6 +556,7 @@ fn the_git_screens_stubs_serve_the_history_rust_answers() {
     ));
     opened.push(call(json!({ "commit": from }), Value::Null));
     assert_recorded("git_repository_history", &pages);
+    assert_recorded("git_merged_commits", &merged);
     assert_recorded("git_repository_commit", &opened);
 }
 

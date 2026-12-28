@@ -12,7 +12,7 @@ use serde::Serialize;
 use super::super::commits::message::MessageBody;
 use super::super::repo::{find_repo_root, valid_hash};
 use super::super::runner::run_git;
-use super::{COMMIT_FIELDS, COMMIT_FORMAT, GitPastCommit, read_records};
+use super::{COMMIT_FORMAT, GitPastCommit, ReadCommit, read_records};
 use atlas_contract::coded_error::coded;
 use granted_vault::GrantedVault;
 use shown_changes::named_commit::NamedCommit;
@@ -81,7 +81,6 @@ pub fn git_repository_commit(
 }
 
 fn open_commit(repo_root: &Path, hash: &str) -> Result<GitOpenedCommit, String> {
-    let format = format!("--format=tformat:{COMMIT_FORMAT}%b%x00");
     let commit = format!("{hash}^{{commit}}");
     let mut record = Vec::new();
     read_records(
@@ -90,20 +89,23 @@ fn open_commit(repo_root: &Path, hash: &str) -> Result<GitOpenedCommit, String> 
             "log",
             "--no-walk",
             "--encoding=UTF-8",
-            &format,
+            COMMIT_FORMAT,
             "--end-of-options",
             &commit,
             "--",
         ],
-        COMMIT_FIELDS + 1,
         |read| {
             record = read.to_vec();
             true
         },
     )?;
-    let (commit, parents, email) =
-        GitPastCommit::read(&record).ok_or_else(|| coded("git-command-failed", "not a commit"))?;
-    let message = MessageBody::read(record.last().map_or("", String::as_str), &commit.author);
+    let ReadCommit {
+        commit,
+        parents,
+        email,
+        body,
+    } = GitPastCommit::read(&record).ok_or_else(|| coded("git-command-failed", "not a commit"))?;
+    let message = MessageBody::read(body, &commit.author);
     let named = NamedCommit::new(&commit.hash, parents);
     let parent_not_fetched = named.first_parent.is_none() && names_a_parent(repo_root, &named)?;
     let paths = if parent_not_fetched {

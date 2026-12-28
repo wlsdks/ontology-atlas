@@ -1,0 +1,24 @@
+[
+  {
+    "answer": {
+      "commits": [
+        {
+          "author": "Jun",
+          "brought": null,
+          "hash": "b1c3a94e2735e1d8e8528db9084950840e6ea450",
+          "isoTime": "2026-12-20T09:12:00+09:00",
+          "merge": false,
+          "pullRequestTitle": null,
+          "shortHash": "b1c3a94",
+          "subject": "주문 취소 문서를 더한다",
+          "tags": []
+        }
+      ],
+      "more": false
+    },
+    "args": {
+      "merge": "d950338a7e3a29e940ae2a8dbf5a0808ec71019d",
+      "skip": 0
+    }
+  }
+]
