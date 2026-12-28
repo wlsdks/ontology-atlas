@@ -8,7 +8,7 @@ import { keepsRoute } from '@/shared/lib/navigation/nav-destination';
  * conversation of its own (the Library, a project, an organization's) is not one: he stands there for that one
  * (`StandingPageDock`). Teach, whose page is its conversation, and Work, which shows an agent's terminal, have neither.
  */
-const PAGES = ['forYou', 'changes', 'git', 'architecture', 'automations', 'projects', 'agents'] as const satisfies readonly DestinationId[];
+const PAGES = ['forYou', 'changes', 'git', 'architecture', 'automations', 'projects', 'agents', 'atlasHand'] as const satisfies readonly DestinationId[];
 const PAGE_PATHS = [...PAGES.map((page) => screenPathOf(DESTINATION_ADDRESS[page])), screenPathOf({ to: '/$locale/docs/' })];
 
 /** On the line under the title bar, his right edge where the map has it. */

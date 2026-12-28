@@ -7,6 +7,8 @@ declare module '@/shared/lib/atlas-client/call' {
     hand_app_icon: { kind: 'fetch'; input: HandAppIconInput; output: AppIcon; code: never };
     /** The apps of this Mac by name, and which of them an agent can never use. */
     hand_apps: { kind: 'fetch'; input: HandAppsInput; output: AppsFound; code: never };
+    /** Whether this Atlas has Atlas Hand at all, without reading what the person chose. */
+    hand_is_offered: { kind: 'fetch'; input: HandIsOfferedInput; output: boolean; code: never };
   }
   interface Acts {
     /** Answers an agent that wants to use an app of this Mac. */
@@ -198,6 +200,8 @@ export type HandGoOnInput = { conversation: string,
  * The person lets it work while they are in the app themselves.
  */
 whileInFront: boolean, };
+
+export type HandIsOfferedInput = Record<symbol, never>;
 
 /**
  * What macOS lets the helper do in one app.

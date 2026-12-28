@@ -8,6 +8,7 @@ use super::hand_app_icon::HandAppIcon;
 use super::hand_apps::HandApps;
 use super::hand_ask_answer::HandAskAnswer;
 use super::hand_go_on::HandGoOn;
+use super::hand_is_offered::HandIsOffered;
 use super::hand_pick::HandPick;
 use super::hand_stop::HandStop;
 use super::hand_unpick::HandUnpick;
@@ -40,6 +41,11 @@ where
         Err(Halt::Late) => "late",
         Ok(_) => "offered",
     }
+}
+
+#[test]
+fn a_build_without_the_hand_says_so() {
+    assert_eq!(fetched::<HandIsOffered>(json!({})), json!(false));
 }
 
 #[test]

@@ -154,7 +154,7 @@ const DESTINATIONS = {
     // `u` — automation is a management utility, and `a` belongs to Agents.
     key: 'u', icon: 'automations', name: 'automations',
     in: { codebase: 'key', wiki: 'tile', organization: 'tile-with-documents' },
-    rail: { group: 'setup', place: 2, whileBusy: true },
+    rail: { group: 'setup', place: 3, whileBusy: true },
   },
   // Domains opens from Map's View menu.
   projects: {
@@ -171,6 +171,14 @@ const DESTINATIONS = {
     in: { codebase: 'tile', wiki: 'tile', organization: 'tile', none: 'tile' },
     rail: { group: 'setup', place: 1, hint: true, badge: true },
     alsoAt: ['/mcp'],
+  },
+  // Agents' use of this Mac's apps. Only a build with the hand, on a Mac, shows it (`useDestinationsHere`).
+  atlasHand: {
+    address: { to: '/$locale/atlas-hand/' },
+    // `a` belongs to Agents and `h` to Teach the AI; `s` is the next free letter of the name.
+    key: 's', icon: 'hand', name: 'atlasHand',
+    in: { codebase: 'tile', wiki: 'tile', organization: 'tile', none: 'tile' },
+    rail: { group: 'setup', place: 2, hint: true },
   },
   changes: {
     address: { to: '/$locale/changes/' },
@@ -285,9 +293,6 @@ export function railGroupStarts(ids: readonly RailDestinationId[]): ReadonlySet<
  * left). Every door to API keys, such as the settings signpost, opens it.
  */
 export const AGENTS_MODELS_ADDRESS: AppAddress = { to: '/$locale/agents/', search: { tab: 'models' } };
-
-/** The Agents tab of Atlas Hand, which uses this Mac's apps; only where the build has it. */
-export const AGENTS_HAND_ADDRESS: AppAddress = { to: '/$locale/agents/', search: { tab: 'apps' } };
 
 /**
  * The Agents chat-agents tab, named in the address: a plain `/agents/` lands on MCP for a folder

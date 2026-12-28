@@ -2,6 +2,7 @@ import { isTauri } from '@tauri-apps/api/core';
 import { useSyncExternalStore } from 'react';
 
 import { openStream } from '@/shared/lib/atlas-client/open-stream';
+import { pollAgain } from '@/shared/lib/scheduling/delays';
 
 import type {} from '../contract';
 import { foldHandState, type HandState } from './fold-hand-state';
@@ -9,6 +10,7 @@ import { foldHandState, type HandState } from './fold-hand-state';
 let state: HandState | null = null;
 let close: (() => void) | null = null;
 const listeners = new Set<() => void>();
+const OPENS_AGAIN_MS = 5_000;
 
 function become(next: HandState | null) {
   state = next;
@@ -28,7 +30,14 @@ function open() {
     onItem: (item) => {
       if (state) become(foldHandState(state, item));
     },
-    onFailed: () => become(null),
+    onFailed: () => {
+      become(null);
+      close = null;
+      // The screen where a person stops an agent must not stay empty until they leave it.
+      pollAgain(() => {
+        if (close === null && listeners.size > 0) open();
+      }, OPENS_AGAIN_MS);
+    },
   });
 }
 
@@ -48,12 +57,4 @@ function subscribe(tell: () => void) {
 /** What the desk tells of the hand, one stream for the whole page; `null` before it has told anything. */
 export function useHandState(): HandState | null {
   return useSyncExternalStore(subscribe, () => state, () => null);
-}
-
-/** The same as `useIsHandOffered` outside a component, as of now. */
-export const isHandOffered = (): boolean => state?.isOffered === true;
-
-/** Whether this Atlas has the hand at all: a Mac, in a build with it. */
-export function useIsHandOffered(): boolean {
-  return useHandState()?.isOffered === true;
 }

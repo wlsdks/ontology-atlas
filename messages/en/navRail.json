@@ -10,6 +10,7 @@
   "automations": "Automations",
   "projects": "Domains",
   "agents": "Agent setup",
+  "atlasHand": "Atlas Hand",
   "mcp": "MCP",
   "git": "Git",
   "changes": "Review",
@@ -22,6 +23,7 @@
     "changes": "After an agent's work: what to review, unverified lines, and merged changes",
     "library": "Your own files, turned into cited pages",
     "agents": "Coding agents that read and write this folder",
+    "atlasHand": "The apps of this Mac your AI may use",
     "architecture": "What your agent reads, what stops it, and what checks it",
     "git": "Uncommitted files, and commit, push and pull",
     "workStatus": "Hand a task to an agent here, and see which one needs you"

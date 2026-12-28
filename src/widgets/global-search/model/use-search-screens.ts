@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useTranslations } from "use-intl";
 import { useMapAddress } from "@/entities/vault-session";
+import { useDestinationsHere } from "@/features/mac-hand";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
 import {
   DESTINATION_ADDRESS,
@@ -39,8 +40,9 @@ export function useSearchScreens(shape: FolderShape | null, isExample: boolean):
   const t = useTranslations("searchWidgets.globalSearch.screens");
   const projectsDoor = useProjectsDoorAddress();
   const mapAddress = useMapAddress();
+  const ofFolder = useMemo(() => (isExample ? EXAMPLE_DESTINATIONS : shape ? destinationsForVaultShape(shape) : FOLDER_OPTIONAL_DESTINATIONS), [isExample, shape]);
+  const shown = useDestinationsHere(ofFolder);
   return useMemo(() => {
-    const shown = isExample ? EXAMPLE_DESTINATIONS : shape ? destinationsForVaultShape(shape) : FOLDER_OPTIONAL_DESTINATIONS;
     const wordsOf = (words: string) => words.split("|");
     const destinations = [...shown].map((id): SearchScreen => ({
       id,
@@ -59,5 +61,5 @@ export function useSearchScreens(shape: FolderShape | null, isExample: boolean):
       words: wordsOf(t(wordsKey(id))),
     }));
     return [...destinations, ...places];
-  }, [shape, isExample, projectsDoor, mapAddress, tRail, t]);
+  }, [shape, isExample, shown, projectsDoor, mapAddress, tRail, t]);
 }

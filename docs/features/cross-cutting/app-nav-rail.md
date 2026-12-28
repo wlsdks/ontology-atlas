@@ -15,7 +15,9 @@ routes: []
   which its View menu opens) · Harness (`/architecture`) · Wiki (`/library`); after a gap the loop of one piece of work,
   For you (`/for-you`, the rail's one count of what waits; [`for-you.md`](../for-you.md)) ·
   Work (`/work-status`) · Review (`/changes`) · Git (`/git`); after another gap Agents
-  (`/agents`, agent setup only, with the count of finished installs not seen yet) and Automations
+  (`/agents`, agent setup only, with the count of finished installs not seen yet), Atlas Hand
+  (`/atlas-hand`, [`atlas-hand.md`](../atlas-hand.md), on every rail with Agents, on macOS in a build with the hand alone:
+  `useDestinationsHere`) and Automations
   while a run is going or unread. Work and Agents are two tiles
   (decision `5b83163d`, 2026-12-21). Since 2026-12-19
   (`docs/specs/2026-12-19-nav-names-ade.md`) Unknowns has no tile: it is Review's Unverified tab,

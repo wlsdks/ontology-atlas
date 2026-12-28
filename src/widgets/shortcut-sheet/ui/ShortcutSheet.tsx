@@ -7,12 +7,15 @@ import {
   DESTINATION_KEY,
   NAV_LEADER_KEY,
   destinationsForVaultShape,
+  EXAMPLE_DESTINATIONS,
+  FOLDER_OPTIONAL_DESTINATIONS,
   type RailDestinationId,
 } from "@/shared/config/destinations";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { isTauriVaultRuntime } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useLocalVaultState } from "@/entities/vault-session";
+import { useDestinationsHere } from "@/features/mac-hand";
 import { CloseButton } from "@/shared/ui/controls/close-button";
 import {
   EXIT_TRANSITION,
@@ -236,11 +239,16 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector, mapLines }: 
       setOnScreen(sectionsOnScreen());
     }
   }
-  const vault = useLocalVaultState("manifest");
-  const shownDestinations = useMemo(
-    () => destinationsForVaultShape(vault.manifest ? contentsOfFolder(vault.manifest).shape : null),
-    [vault.manifest],
+  const vault = useLocalVaultState("manifest", "example", "partialTotal");
+  const folderDestinations = useMemo(
+    () => {
+      if (vault.example) return EXAMPLE_DESTINATIONS;
+      if (!vault.manifest && !vault.partialTotal) return FOLDER_OPTIONAL_DESTINATIONS;
+      return destinationsForVaultShape(vault.manifest ? contentsOfFolder(vault.manifest).shape : null);
+    },
+    [vault.example, vault.manifest, vault.partialTotal],
   );
+  const shownDestinations = useDestinationsHere(folderDestinations);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 

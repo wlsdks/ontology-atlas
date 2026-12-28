@@ -72,7 +72,7 @@ import { useForYouCount } from "@/views/for-you";
 import { addressSearch, screenPathOf } from "@/shared/lib/navigation/app-address";
 import { pressedHandTalk } from "@/shared/lib/navigation/session-arrival";
 import { sameDoor } from "@/shared/lib/agent-chat/open-where-waiting";
-import { doorOfHandTalk, MacHandAtWork } from "@/features/mac-hand";
+import { doorOfHandTalk, MacHandAtWork, useDestinationsHere } from "@/features/mac-hand";
 import { seatAsker, seatConversation } from "@/features/workarounds-fix";
 import { TalkContext } from "@/widgets/agent-talk-panel";
 
@@ -342,7 +342,8 @@ function AppNavRailSlot() {
   // (`railDestinationsForVaultShape`), so a codebase folder's Automations and Domains have a key and no tile.
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const vaultShape = useSteadyFolderShape(rootPath, vault.manifest ? contentsOfFolder(vault.manifest).shape : null, Boolean(vault.manifest) && !vault.partialTotal);
-  const visibleDestinations = useMemo(() => (vault.example ? EXAMPLE_DESTINATIONS : destinationsForVaultShape(vaultShape)), [vault.example, vaultShape]);
+  const folderDestinations = useMemo(() => (vault.example ? EXAMPLE_DESTINATIONS : destinationsForVaultShape(vaultShape)), [vault.example, vaultShape]);
+  const visibleDestinations = useDestinationsHere(desktopWithoutVault ? FOLDER_OPTIONAL_DESTINATIONS : folderDestinations);
   const automationsBusy = workRuns.some((run) => run.destination === "automations");
   const railDestinations = useMemo(
     () => (vault.example ? EXAMPLE_RAIL_DESTINATIONS : railDestinationsForVaultShape(vaultShape, automationsBusy ? AUTOMATIONS_BUSY : undefined)),
@@ -375,7 +376,7 @@ function AppNavRailSlot() {
       toast.show(tShortcutRows("navBlockedByOverlay"), "info");
     },
     addressOverrides: { map: mapAddress, ...(projectsDoorAddress ? { projects: projectsDoorAddress } : {}) },
-    visible: desktopWithoutVault ? FOLDER_OPTIONAL_DESTINATIONS : visibleDestinations,
+    visible: visibleDestinations,
   });
 
   // The shell fills the utility tier by default so no page can forget it; git is a
@@ -388,7 +389,7 @@ function AppNavRailSlot() {
   );
   const sourceOnlyDestination = FOLDER_OPTIONAL_DESTINATIONS.has(resolveActiveNavDestination(pathname)!) || isAllProjectsRoute(pathname);
   const sourceOnly = desktopWithoutVault && sourceOnlyDestination;
-  const shownDestinations = sourceOnly ? FOLDER_OPTIONAL_RAIL_DESTINATIONS : railDestinations;
+  const shownDestinations = useDestinationsHere(sourceOnly ? FOLDER_OPTIONAL_RAIL_DESTINATIONS : railDestinations);
   const railHidden = hidden || (!hydrated && isLocaleRoot(pathname)) || (desktopWithoutVault && !sourceOnlyDestination);
 
   return (
