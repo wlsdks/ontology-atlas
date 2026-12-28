@@ -26,7 +26,7 @@ const REVIEW: RoundRecord = {
 /** The brief's first words tell the scheduled review's session from the wiki check's. */
 const REVIEW_BRIEF = "unattended Ontology refinement review";
 
-const reviewOf = (page: Page) => agentsOf(page).talks.find(({ opening }) => opening.message.includes(REVIEW_BRIEF));
+const reviewOf = (page: Page) => agentsOf(page).talks.find(({ opening }) => opening.message?.includes(REVIEW_BRIEF));
 
 let reads = 0;
 

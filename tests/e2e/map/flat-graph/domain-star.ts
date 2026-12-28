@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import "../../atlas-map-probe";
 import { atlasSampleFiles, installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { openMapOnApp, READY_AGENT } from "../open-map-on-app";
+import { windowRoundMap } from "../../page-fit";
 import { waitForMapSettled, waitForMapStill } from "../../settle";
 import { elementsByContainer as elementsOfContainers, OPEN_TOKEN_NAMES, type OpenTokens } from "../../../helpers/map-motion/open-star-judge";
 import { busyHubFiles, HUB_DISCS } from "../../../helpers/map-motion/busy-hubs";
@@ -18,9 +19,9 @@ const FLAT_ADDRESS = "/en/topology/?guides=off&e2e=1";
 /** The pages that already hold the Atlas sample folder, so a second open only visits the address. */
 const foldersMounted = new WeakSet<Page>();
 
-/** Opens the Atlas sample map on Flat at `viewport`, with the agent dock open on the right when `dock`. */
+/** Opens the Atlas sample map on Flat, as large as the page of `viewport`, with the agent dock open on the right when `dock`. */
 export async function openDogfoodFlat(page: Page, viewport: { width: number; height: number }, dock: boolean): Promise<void> {
-  await page.setViewportSize(viewport);
+  await page.setViewportSize(windowRoundMap(viewport));
   if (foldersMounted.has(page)) {
     await page.goto(FLAT_ADDRESS, { waitUntil: "domcontentloaded" });
   } else {
@@ -43,9 +44,9 @@ export async function openDogfoodFlat(page: Page, viewport: { width: number; hei
   await waitForMapStill(page);
 }
 
-/** Opens the vault of busy hubs (`busy-hubs.ts`) on Flat at `viewport`, every concept read and placed. */
+/** Opens the vault of busy hubs (`busy-hubs.ts`) on Flat, as large as the page of `viewport`, every concept read and placed. */
 export async function openBusyHubs(page: Page, viewport: { width: number; height: number }, elementNeeds = false): Promise<void> {
-  await page.setViewportSize(viewport);
+  await page.setViewportSize(windowRoundMap(viewport));
   await installDesktopRailRuntime(page, busyHubFiles(elementNeeds), undefined, { replaceFixture: true });
   await openMapOnApp(page, FLAT_ADDRESS, { waitUntil: "domcontentloaded" });
   await page.waitForFunction((discs) => {

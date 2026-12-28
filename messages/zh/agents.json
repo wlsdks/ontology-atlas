@@ -79,7 +79,27 @@
     },
     "shelf": {
       "search": "按名称查找",
-      "none": "没有与“{query}”匹配的智能体"
+      "none": "没有与“{query}”匹配的智能体。请换个名称查找。",
+      "alsoCalled": {
+        "claude-acp": "克劳德",
+        "codex-acp": "Codex",
+        "cursor": "Cursor",
+        "gemini": "Gemini",
+        "github-copilot-cli": "GitHub Copilot",
+        "antigravity-acp": "反重力",
+        "grok-build": "Grok",
+        "qwen-code": "千问、通义千问",
+        "kimi-code": "月之暗面",
+        "kimi": "月之暗面",
+        "goose": "goose",
+        "devin": "Devin",
+        "opencode": "OpenCode",
+        "amp-acp": "Amp",
+        "mistral-vibe": "Mistral",
+        "minimax-code": "MiniMax",
+        "gitlab-duo": "极狐",
+        "cline": "Cline"
+      }
     }
   },
   "models": {
@@ -221,13 +241,14 @@
         "body": "打开对话即可知道是否已登录。"
       },
       "installGuide": {
-        "body": "按照 {agent} 的说明安装后，点击“重新查找智能体”。"
+        "body": "安装后回到这里，会自动找到"
       },
       "cantDetect": {
         "body": "查看安装说明；如果已经安装，点击“重新查找智能体”。"
       }
     },
     "copyCommandName": "复制命令：{command}",
+    "copyFailed": "未能复制",
     "details": "详细信息",
     "facts": {
       "license": "许可证",
@@ -246,14 +267,12 @@
     "here": "在这台电脑上",
     "notYet": "尚未安装",
     "needs": "所需内容",
-    "installsItself": "自行安装",
     "guideFirst": "在终端中登录后，也可以在应用中与 {agent} 对话。",
-    "signInByCommand": "在终端中用 <command></command> 登录后，会显示在这里",
-    "signInAgainByCommand": "上次对话中登录被拒绝。请在终端中用 <command></command> 重新登录，然后继续对话",
+    "signInThenBack": "在终端中登录后回到这里，会自动确认",
+    "refusedThenBack": "上次对话中登录被拒绝。请重新登录，然后继续对话",
     "unconfirmed": "无法确认登录。",
-    "othersNote": "在这台电脑上没有找到。安装后即可连接这个文件夹。",
+    "pickFirst": "选择后会先显示安装方法",
     "cell": {
-      "install": "安装",
       "installing": "正在安装…",
       "failed": "未装成"
     },
@@ -322,8 +341,8 @@
     "usedIn": "用于 {project}",
     "usedInMany": "用于 {count} 个项目",
     "computer": "终端账户",
+    "terminal": "终端",
     "menu": "{name} 的菜单",
-    "chatRow": "Atlas 对话",
     "missing": "你的 shell 找不到 {command} 命令。",
     "checking": "正在检查…",
     "noAnswer": "你的 shell 在 {seconds} 秒内没有响应。shell 配置文件耗时较长时会出现这种情况。",
@@ -360,30 +379,28 @@
       "here": "这台电脑上已登录的账户。",
       "elsewhereWhat": "这个文件夹由其他应用管理。在那里更改登录后，这里也会随之更改。",
       "looking": "正在查找这台电脑上已登录的账户…",
-      "none": "没有找到其他账户。如果您在其他文件夹中登录过，请选择该文件夹。",
+      "none": "没有在这台电脑上找到其他账户。",
       "use": "添加",
       "chooseFolder": "选择其他文件夹…",
       "notSignedIn": "此文件夹中没有 {agent} 的登录。请选择你登录时使用的文件夹。",
       "listed": "此账户已在列表中：{name}",
-      "fresh": "登录其他账户",
-      "share": "共用我的技能和指令",
-      "shareWhat": "此账户也能使用终端账户的技能和 {file}。修改后两边都会更新。",
-      "apart": "分开保存：对话、记忆、设置，以及你自己添加的 MCP 服务器。仓库中的设置和 MCP 服务器照常可用。",
-      "waiting": "选择登录方式并在浏览器中完成后，账户就会添加。",
-      "consoleWarn": "选择 Anthropic Console 可能会结束这台电脑上的 Claude 订阅登录。",
-      "stop": "停止",
-      "same": "浏览器登录的是已在列表中的账户：{name}。请在浏览器中切换账户，然后重新登录。",
       "title": "添加 {agent} 账户",
       "useName": "添加：{address}",
-      "hereWhat": "Atlas 既不读取也不复制登录信息。"
+      "hereWhat": "Atlas 既不读取也不复制登录信息。",
+      "signInElsewhere": "要登录其他账户，请在终端中运行此命令。登录后回到这里，它就会显示。"
     },
     "usage": {
       "fiveHour": "5 小时",
       "weekly": "每周",
-      "afterAnswer": "尚未收到用量",
-      "none": "未收到此账户的用量",
+      "afterAnswer": "在“工作”中用此账户开始任务，即可看到用量",
+      "none": "上次的回答没有附带用量。在“工作”中收到下一次回答时会再次查看",
       "codex": "暂时无法查看 Codex 用量",
-      "codexInMenuBar": "用量显示在菜单栏面板中"
+      "codexInMenuBar": "可在菜单栏查看用量",
+      "resetsIn": {
+        "days": "{days} 天{hours, plural, =0 {} other { # 小时}}后重置",
+        "hours": "{hours} 小时{minutes, plural, =0 {} other { # 分钟}}后重置",
+        "minutes": "{minutes} 分钟后重置"
+      }
     },
     "refused": {
       "otherAccount": "这个文件夹属于另一个账户。",
@@ -400,13 +417,11 @@
       "account": "账户",
       "fiveHour": "5 小时用量",
       "weekly": "每周用量",
-      "newTasks": "打开新任务的账户"
+      "newTasks": "用于新任务和新对话的账户"
     },
     "chatSentence": {
-      "same": "在应用中与 {agent} 对话。直接使用上面的 {agent} 登录。",
       "plain": "在应用中与 {agent} 对话。"
     },
-    "signInByTerminal": "在终端中打开 <command></command> 并登录后，会显示在这里",
     "signInEnded": "用此账户开始新任务，然后输入 <command></command>，即可重新登录",
     "askAgain": "重新检查",
     "checkSignIn": "重新检查登录",

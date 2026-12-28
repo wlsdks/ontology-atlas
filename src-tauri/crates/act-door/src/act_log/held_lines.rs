@@ -33,7 +33,18 @@ impl<'a> HeldLines<'a> {
     pub(super) fn unended(&self) -> Vec<Unended> {
         let ended = self.ended();
         let lines = self.0.iter().filter(|line| line.is_unended(&ended));
-        lines.filter_map(HeldLine::as_unended).collect()
+        let mut unended: Vec<Unended> = lines.filter_map(HeldLine::as_unended).collect();
+        for line in &self.0 {
+            let Some((also, (id, n))) = line.found().zip(line.change()) else {
+                continue;
+            };
+            let of_it = unended.iter_mut().find(|one| one.id == id && one.n == n);
+            if let Some(will) = of_it.and_then(|one| one.will.as_object_mut()) {
+                let also = also.iter().map(|(key, value)| (key.clone(), value.clone()));
+                will.extend(also);
+            }
+        }
+        unended
     }
 
     pub(super) fn receipts(&self) -> HashMap<OfferId, (String, Receipt)> {
@@ -80,7 +91,8 @@ impl<'a> HeldLines<'a> {
         let mut kept = Vec::with_capacity(self.0.len());
         for line in self.0.iter().rev() {
             let fits = takes(&mut left, line.text.len() + 1);
-            if fits || line.is_unended(&ended) || line.is_of_a_newer_atlas() {
+            let is_needed = line.is_unended(&ended) || line.tells_of_an_unended(&ended);
+            if fits || is_needed || line.is_of_a_newer_atlas() {
                 kept.push(line.text);
             }
         }
@@ -115,6 +127,14 @@ impl HeldLine<'_> {
 
     fn is_unended(&self, ended: &HashSet<Change<'_>>) -> bool {
         self.says("will").is_some() && self.change().is_some_and(|change| !ended.contains(&change))
+    }
+
+    fn found(&self) -> Option<&serde_json::Map<String, Value>> {
+        self.says("also")?.as_object()
+    }
+
+    fn tells_of_an_unended(&self, ended: &HashSet<Change<'_>>) -> bool {
+        self.found().is_some() && self.change().is_some_and(|change| !ended.contains(&change))
     }
 
     fn is_of_a_newer_atlas(&self) -> bool {

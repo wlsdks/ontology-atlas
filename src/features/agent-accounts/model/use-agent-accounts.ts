@@ -4,9 +4,12 @@ import type { AccountList, AccountRefusal, AccountRow, AccountTold, AccountUsage
 import { terminalAccount } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { agentAccountsLink } from '@/shared/lib/agent-accounts/tauri-agent-accounts-link';
 import { announceAgentRuntimesChanged, onAgentRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
+import { holdFor } from '@/shared/lib/scheduling/delays';
 import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 
 import { accountsOf, programOf, signInOf, type AccountSignIn, type AccountState, type Answer, type TerminalProgram } from './account-state';
+import { announceAccountsChanged } from './accounts-changed';
 import { askInTurn } from './ask-in-turn';
 
 export type AccountAct = 'choose' | 'accept' | 'rename' | 'takeOff' | 'putBack' | 'repick' | 'showFolder';
@@ -22,6 +25,8 @@ export interface AgentAccounts {
   /** Null when Codex was not asked about. */
   codex: { signIn: AccountSignIn; program: TerminalProgram | null } | null;
   nowMs: number;
+  /** What a person pressed to have asked again, by account or `codex`: what is known of it stays meanwhile. */
+  checking: ReadonlySet<string>;
   /** The act that runs; every other waits for it. */
   busy: { act: AccountAct; id: string } | null;
   /** Why the last act changed nothing. The next one takes it away. */
@@ -39,8 +44,6 @@ export interface AgentAccounts {
   lookAgain: () => void;
   /** Asks about this one alone, past its answer from before: an account's id, or `codex`. */
   askAgain: (id: string) => void;
-  /** Asks past every answer from before: only after the person signed in or out, or pressed to check. */
-  lookAfresh: () => void;
 }
 
 const CODEX = 'codex';
@@ -52,8 +55,20 @@ const SHARED_MS = 60_000;
 /** Whoever signs in elsewhere is away for longer, so only a younger answer will do when they come back. */
 const AWAY_MS = 10_000;
 
+/** Long enough to be read: an answer that comes at once would else look as if the press did nothing. */
+const CHECKING_MS = 400;
+
 type Holds = Readonly<Record<string, number | undefined>>;
 type Vouched = Readonly<Record<string, AccountUsage | undefined>>;
+
+/** What the last visit ended with, so that a page drawn again starts as high as it was left and then looks for itself. */
+interface Kept {
+  told: AccountTold<AccountList> | null;
+  answers: Record<string, Answer | undefined>;
+  holds: Holds;
+  vouched: Vouched;
+}
+const KEPT = 'agent-accounts';
 
 const isNewer = (usage: AccountUsage, holdsAt: number | undefined) => usage.is === 'figures' && holdsAt !== undefined && usage.readAt >= holdsAt;
 
@@ -70,6 +85,9 @@ const signInIn = (answer: Answer | undefined) => (typeof answer === 'object' && 
 
 const isSignedOut = (answer: Answer | undefined) => typeof answer === 'object' && answer.is === 'program' && answer.signIn.is === 'signedOut';
 
+/** The person may have mended it since, so such an answer from before will not do. */
+const saysWhatIsMissing = (answer: Answer | undefined) => isSignedOut(answer) || (typeof answer === 'object' && answer.is === 'noProgram');
+
 /**
  * The accounts new tasks can open with, for a screen a person looks at: the list first, which asks nobody, then each
  * account's tool one after another from the top, and Codex last. Null where Work opens no terminals: a system other
@@ -77,8 +95,9 @@ const isSignedOut = (answer: Answer | undefined) => typeof answer === 'object' &
  */
 export function useAgentAccounts({ claude = true, codex = false }: { claude?: boolean; codex?: boolean } = {}): AgentAccounts | null {
   const [supported, setSupported] = useState(true);
-  const [told, setTold] = useState<AccountTold<AccountList> | null>(null);
-  const [answers, setAnswers] = useState<Record<string, Answer | undefined>>({});
+  const [kept] = useState(() => readArrivalMemory<Kept>(KEPT));
+  const [told, setTold] = useState<Kept['told']>(kept?.told ?? null);
+  const [answers, setAnswers] = useState<Kept['answers']>(kept?.answers ?? {});
   const [round, setRound] = useState(0);
   const [busy, setBusy] = useState<AgentAccounts['busy']>(null);
   const [refusal, setRefusal] = useState<AgentAccounts['refusal']>(null);
@@ -87,9 +106,10 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
   const latest = useRef(answers);
   useEffect(() => { latest.current = answers; }, [answers]);
   /** The time as of which each account's answer surely holds. */
-  const [holds, setHolds] = useState<Holds>({});
+  const [holds, setHolds] = useState<Holds>(kept?.holds ?? {});
   const latestHolds = useRef(holds);
-  const [vouched, setVouched] = useState<Vouched>({});
+  const [vouched, setVouched] = useState<Vouched>(kept?.vouched ?? {});
+  useEffect(() => writeArrivalMemory<Kept>(KEPT, { told, answers, holds, vouched }), [told, answers, holds, vouched]);
   /** When the person last came: whoever they signed in as before that has to show. */
   const cameAt = useRef(0);
   /** The newest reading of the list; an older one that answers later is dropped. */
@@ -112,12 +132,13 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
   /** How often a fresh look was wanted, and which of them each account was last asked for: a round cut short still owes the rest. */
   const wanted = useRef(0);
   const askedFor = useRef<Record<string, number>>({});
-  const lookAfresh = useCallback(() => {
-    wanted.current += 1;
-    lookAgain();
-  }, [lookAgain]);
+  /** The row that found the change was asked past older answers itself. */
+  const isOwnNews = useRef(false);
 
-  useEffect(() => onAgentRuntimesChanged(lookAgain), [lookAgain]);
+  useEffect(() => onAgentRuntimesChanged((signedIn) => {
+    if (signedIn === null && !isOwnNews.current) wanted.current += 1;
+    lookAgain();
+  }), [lookAgain]);
 
   const note = useCallback((key: string, askedAt: number, afresh: boolean) => {
     const holdsAt = Math.max(latestHolds.current[key] ?? 0, afresh ? askedAt : askedAt - SHARED_MS);
@@ -125,32 +146,50 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
     setHolds(latestHolds.current);
   }, []);
 
-  const asking = useRef(new Set<string>());
-  /** Asks about one account by itself. `quiet` keeps what was shown until the answer is there. */
-  const askOne = useCallback(async (key: string, { quiet, afresh = true }: { quiet: boolean; afresh?: boolean }) => {
-    if (asking.current.has(key)) return;
-    asking.current.add(key);
-    if (!quiet) setAnswers((last) => ({ ...last, [key]: undefined }));
+  const asking = useRef(new Map<string, Promise<void>>());
+  /** Asks about one account by itself, and keeps what was shown until the answer is there. */
+  const ask = useCallback(async (key: string, { pressed, afresh }: { pressed: boolean; afresh: boolean }) => {
     const before = latest.current[key];
     const wasSignedOut = isSignedOut(before);
     const askedAt = Date.now();
     let answer: Answer;
     try {
-      answer = (await agentAccountsLink.whoIsSignedIn(key === CODEX ? 'codex' : 'claude', key === CODEX ? undefined : key, { afresh, pressed: !quiet })) ?? 'late';
+      answer = (await agentAccountsLink.whoIsSignedIn(key === CODEX ? 'codex' : 'claude', key === CODEX ? undefined : key, { afresh, pressed })) ?? 'late';
     } catch {
       answer = 'failed';
     }
-    asking.current.delete(key);
-    if (quiet && answer === 'late') return;
+    if (!pressed && answer === 'late') return;
     if (answer !== 'late') note(key, askedAt, afresh);
     // Another name takes the figures of the one before with it, so the list is read before that name shows.
     if (key !== CODEX && signInIn(before) !== signInIn(answer)) await readList();
     setAnswers((last) => ({ ...last, [key]: answer }));
     // Detection reads the same sign-in, so a chat that waited for it can open.
-    if (quiet && wasSignedOut && !isSignedOut(answer)) announceAgentRuntimesChanged();
+    if (wasSignedOut && !isSignedOut(answer)) {
+      isOwnNews.current = true;
+      announceAgentRuntimesChanged();
+      isOwnNews.current = false;
+    }
     // The same question goes on; asked again it is waited for.
     if (answer === 'late') lookAgain();
   }, [lookAgain, note, readList]);
+  const askOne = useCallback(async (key: string, { pressed = false, afresh = true }: { pressed?: boolean; afresh?: boolean } = {}) => {
+    const before = asking.current.get(key);
+    if (before && !pressed) return;
+    // A press is about now, so the question on its way does not answer it.
+    const mine = (before ?? Promise.resolve()).then(() => ask(key, { pressed, afresh }));
+    asking.current.set(key, mine);
+    await mine;
+    if (asking.current.get(key) === mine) asking.current.delete(key);
+  }, [ask]);
+
+  const [checking, setChecking] = useState<AgentAccounts['checking']>(new Set());
+  const askAgain = useCallback(async (key: string) => {
+    if (checking.has(key)) return;
+    setRefusal(null);
+    setChecking((last) => new Set(last).add(key));
+    await Promise.all([askOne(key, { pressed: true }), new Promise<void>((resolve) => { holdFor(resolve, CHECKING_MS); })]);
+    setChecking((last) => new Set([...last].filter((one) => one !== key)));
+  }, [askOne, checking]);
 
   const isAskingAll = useRef(false);
   /** One after another, as the app does, and none once nobody looks. */
@@ -159,13 +198,13 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
     isAskingAll.current = true;
     for (const key of keys) {
       if (document.visibilityState !== 'visible') break;
-      await askOne(key, { quiet: true, afresh: afresh || isSignedOut(latest.current[key]) || Date.now() - (latestHolds.current[key] ?? 0) >= AWAY_MS });
+      await askOne(key, { afresh: afresh || saysWhatIsMissing(latest.current[key]) || Date.now() - (latestHolds.current[key] ?? 0) >= AWAY_MS });
     }
     isAskingAll.current = false;
   }, [askOne]);
 
   /* The person may have signed in as somebody else in a terminal; when they come back every row has looked for itself. A
-     row that says "signed out" sent them there, so it takes no answer from before. */
+     row that says "signed out" or that there is no program sent them there, so it takes no answer from before. */
   useEffect(() => {
     cameAt.current = Date.now();
     const cameBack = () => {
@@ -211,7 +250,7 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
           if (arrived.current.has(key)) return;
           arrived.current.add(key);
           const row = rows.find(({ id }) => id === key);
-          if (!afresh && (isSignedOut(answer) || (row && isNewer(row.usage, latestHolds.current[key])))) void askOne(key, { quiet: true });
+          if (!afresh && (saysWhatIsMissing(answer) || (row && isNewer(row.usage, latestHolds.current[key])))) void askOne(key);
         },
       );
     };
@@ -260,10 +299,12 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
       else done?.();
       // Its row then names the one it is now, for the next press.
       if (answer.is === 'refused' && answer.why.is === 'signInChanged') {
-        await askOne(id, { quiet: true });
+        await askOne(id);
         return;
       }
-      if (act !== 'showFolder') lookAgain();
+      if (act === 'showFolder') return;
+      lookAgain();
+      announceAccountsChanged();
     },
     [lookAgain, askOne],
   );
@@ -281,6 +322,7 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
     program: programOf(answers[terminalAccount]),
     codex: codex ? { signIn: signInOf(answers[CODEX], null), program: programOf(answers[CODEX]) } : null,
     nowMs,
+    checking,
     busy,
     refusal,
     takenOff,
@@ -308,7 +350,6 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
     }),
     showFolder: (id) => void run('showFolder', id, () => agentAccountsLink.showFolder(id)),
     lookAgain,
-    askAgain: (id) => void askOne(id, { quiet: false }),
-    lookAfresh,
+    askAgain: (id) => void askAgain(id),
   };
 }

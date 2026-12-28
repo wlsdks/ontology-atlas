@@ -35,7 +35,7 @@ pub(crate) fn plans(
             hears();
             let listed = accounts.list(None).map(|listed| listed.accounts);
             let mut listed = listed.unwrap_or_default();
-            listed.retain(|row| row.folder_is_there && !accounts.is_signed_out(row.id));
+            listed.retain(|row| row.folder_is_there && !row.is_signed_out);
             let mut plans = of_claude(&listed);
             plans.extend(known.known());
             plans

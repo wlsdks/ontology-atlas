@@ -122,8 +122,9 @@ export function SearchHint({
           aria-label={tControls('commandBarAriaLabel')}
           data-testid="map-command-bar"
           data-chrome-group="identity-find-draw"
-          // Only the folder's name shrinks, once everything beside it has folded.
-          className="pointer-events-auto min-w-0 shrink"
+          // Only the folder's name shrinks, once everything beside it has folded. At the last fold the bare
+          // icons stand closer, for the smallest window at the larger text.
+          className="pointer-events-auto min-w-0 shrink group-data-[toolbar-folded~=bell-word]/map-toolbar:[&_[data-chrome-segment]]:px-2"
         >
           {folderSegment ? (
             // Below `lg` no chrome names the folder, as in a page's title bar.

@@ -90,6 +90,9 @@ pub enum StopState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hears {
     NotYet,
+    /// The agent was started with no message and stands at its input line. Its program tells nothing before it
+    /// works on one.
+    AtItsLine,
     Yes,
     /// The agent runs and tells nothing, as where its hooks are switched off. Nothing here can be undone then,
     /// what the person wrote is not guarded, and a message with a limit is not sent.

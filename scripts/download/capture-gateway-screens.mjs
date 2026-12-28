@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Captures the app screens the READMEs, the Overview and the link-preview cards show, once per locale.
+ * Captures the app screens the READMEs show, once per locale.
  * A script, not a hand-taken screenshot: these screens exist only inside the desktop app and each
  * picture is promised to be a real screen, so the built app runs in a browser with its Rust side answered
- * by Node. Nothing is written but the pictures and, for the Overview, where in them a visitor presses.
+ * by Node. Nothing is written but the pictures.
  * Every path the app sees is a made-up one, so no private path reaches a picture. All are dark, in the
  * page's own language (the Korean set on `/ko/...`), and a text or mark a picture promises and does not
  * show fails the run.
@@ -12,24 +12,18 @@
  *
  *   pnpm build
  *   node scripts/web/serve-built-folder.mjs --port=3198 --dir=src-tauri/target/desktop-frontend --fallback=index.html &
- *   pnpm gateway:capture -- [--only=work,download,store] [--locales=ko,en] [--base-url=http://127.0.0.1:3198] [--out=<scratch folder>]
+ *   pnpm gateway:capture -- [--only=work,git] [--locales=ko,en] [--base-url=http://127.0.0.1:3198] [--out=<scratch folder>]
  *
- * Without `--only` it makes the pictures the website and the READMEs share per language:
+ * Without `--only` it makes the pictures each README language set shows:
  *
- * - `work`: four sample tasks in a small online store (`gateway-capture/work/`), answered by the
- *   stand-ins the browser specs keep. Each piece is cut here, so the page loads only what it shows, into
- *   `public/gateway/`; the places a visitor presses go to `src/views/download/model/work-pieces/`. Also
- *   the README's two whole windows, into `docs/assets/readme/`.
- * - `download`: the same store on `/download`: the finished task in the app's smallest window with its
- *   Large text, the first screen's ways to start and a first task typed, into `public/gateway/`.
- * - `store`: that kind of store as a map with one part selected, `public/gateway/store-map*.<locale>.webp`,
- *   from a real repository in a temporary folder (`gateway-capture/store-screens.mjs`).
- * - `git`: the Git screen on the same repository, a few commits later (`gateway-capture/git-store.mjs`).
+ * - `work`: two whole windows on four sample tasks in a small online store (`gateway-capture/work/`),
+ *   answered by the stand-ins the browser specs keep, into `docs/assets/readme/`.
+ * - `git`: the Git screen on that kind of store, a real repository in a temporary folder (`gateway-capture/git-store.mjs`).
  *
  * `map` (this repository's own `docs/ontology`) and the `fde-*` screens (`map-screen.mjs`) are the
  * README's English pictures, made only when named.
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 import { chromium } from "@playwright/test";
@@ -38,7 +32,6 @@ import { FAKE_ORGANIZATION_ROOT, REPO } from "./gateway-capture/capture-context.
 import { GIT_STORE_DAY, GIT_STORE_LEFT_OUT, makeGitStore } from "./gateway-capture/git-store.mjs";
 import { makeBridge } from "./gateway-capture/native-bridge.mjs";
 import { ORGANIZATION_FIXTURE_DAY, organizationAnswers, organizationFolder } from "./gateway-capture/organization-folder.mjs";
-import { captureStoreMap } from "./gateway-capture/store-screens.mjs";
 import { loadCaptureScenes } from "./gateway-capture/work/load-capture-scenes.mjs";
 import { FDE_SCREENS, MAP_SCREEN } from "./map-screen.mjs";
 import { writeWebp } from "./webp.mjs";
@@ -56,9 +49,8 @@ const args = Object.fromEntries(
 );
 const BASE_URL = args["base-url"] ?? "http://127.0.0.1:3198";
 const OUT_DIR = path.resolve(REPO, args.out ?? "public/gateway");
-/** Where the README's windows and the places of the pieces go: beside the pieces when `--out` names a scratch folder. */
+/** Where the README's windows go: beside the other pictures when `--out` names a scratch folder. */
 const README_DIR = args.out ? OUT_DIR : path.join(REPO, "docs/assets/readme");
-const PIECES_DIR = args.out ? path.join(OUT_DIR, "work-pieces") : path.join(REPO, "src/views/download/model/work-pieces");
 const ONLY = args.only ? new Set(args.only.split(",")) : null;
 const VERBOSE = args.verbose === "true";
 
@@ -184,57 +176,18 @@ async function shootInContext({ locale, folder, shots, bridge, browser, shown })
   await page.context().close();
 }
 
-async function shootStoreMap(browser, locale, unstubbed) {
-  const pictures = await captureStoreMap({
-    locale,
-    open: (repository, options) => openFolder(browser, { locale, bridge: makeBridge(new Map(), unstubbed, { repository }), ...options }),
-    url: (route) => `${BASE_URL}/${locale}${route}`,
-  });
-  for (const [name, png] of Object.entries(pictures)) {
-    const file = path.join(OUT_DIR, `${name}.${locale}.webp`);
-    await writeWebp(browser, png, file);
-    console.log(`captured ${path.relative(REPO, file)}`);
-  }
-}
-
-/** The Overview's four tasks (`work/capture-work.ts`): its pieces, where they are pressed, and the README's two windows. */
+/** The README's two windows on the four sample tasks (`work/readme-windows.ts`). */
 async function shootWork(browser, locale) {
-  const { captureWork } = await loadCaptureScenes();
-  const { pieces, windows } = await captureWork(browser, { baseUrl: BASE_URL, locale });
-  const files = [
-    ...Object.entries(pieces.pictures).map(([name, png]) => [png, path.join(OUT_DIR, `${name}.${locale}.webp`)]),
-    ...Object.entries(windows).map(([name, png]) => [png, path.join(README_DIR, `${name}${locale === "en" ? "" : `.${locale}`}.webp`)]),
-  ];
-  for (const [png, file] of files) {
+  const { shootReadmeWindows } = await loadCaptureScenes();
+  for (const [name, png] of Object.entries(await shootReadmeWindows(browser, { baseUrl: BASE_URL, locale }))) {
+    const file = path.join(README_DIR, `${name}${locale === "en" ? "" : `.${locale}`}.webp`);
     await writeWebp(browser, png, file);
     console.log(`captured ${path.relative(REPO, file)}`);
   }
-  const file = path.join(PIECES_DIR, `${locale}.json`);
-  const { sizes, rows, answers } = pieces;
-  writeFileSync(file, `${JSON.stringify({ sizes, rows, answers }, null, 2)}\n`);
-  console.log(`wrote ${path.relative(REPO, file)}`);
-}
-
-/** The three pictures of `/download` (`work/download-shots.ts`). They are drawn at a third of their pixels or less, so they compress harder. */
-async function shootDownload(browser, locale) {
-  const { captureDownload } = await loadCaptureScenes();
-  const { pictures } = await captureDownload(browser, { baseUrl: BASE_URL, locale });
-  for (const [name, png] of Object.entries(pictures)) {
-    const file = path.join(OUT_DIR, `${name}.${locale}.webp`);
-    await writeWebp(browser, png, file, 0.84);
-    console.log(`captured ${path.relative(REPO, file)}`);
-  }
-}
-
-/** The app's own icon, which the installed file shows, at twice the 80px `/download` draws it. */
-async function writeAppIcon(browser) {
-  const file = path.join(OUT_DIR, "download-app-icon.webp");
-  await writeWebp(browser, readFileSync(path.join(REPO, "src-tauri/icons/icon.png")), file, 0.9, 160);
-  console.log(`captured ${path.relative(REPO, file)}`);
 }
 
 async function main() {
-  for (const folder of [OUT_DIR, README_DIR, PIECES_DIR]) mkdirSync(folder, { recursive: true });
+  for (const folder of [OUT_DIR, README_DIR]) mkdirSync(folder, { recursive: true });
   const unstubbed = new Set();
   const browser = await chromium.launch();
 
@@ -245,8 +198,6 @@ async function main() {
   const wanted = [...SCREENS, MAP_SCREEN, ...FDE_SCREENS].filter((screen) => (ONLY ? ONLY.has(screen.name) : !screen.explicit));
 
   if (!ONLY || ONLY.has("work")) await Promise.all(LOCALES.map((locale) => shootWork(browser, locale)));
-  if (!ONLY || ONLY.has("download")) await Promise.all([writeAppIcon(browser), ...LOCALES.map((locale) => shootDownload(browser, locale))]);
-  if (!ONLY || ONLY.has("store")) await Promise.all(LOCALES.map((locale) => shootStoreMap(browser, locale, unstubbed)));
   for (const locale of LOCALES) {
     for (const folder of new Set(wanted.map((screen) => screen.folder ?? "code"))) {
       const shots = wanted.filter((screen) => (screen.folder ?? "code") === folder && (!screen.locales || screen.locales.includes(locale)));

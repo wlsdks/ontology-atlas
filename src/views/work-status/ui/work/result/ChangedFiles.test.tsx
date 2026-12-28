@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import type { NotRead } from '@/shared/contract/work-changes';
 
@@ -14,7 +14,7 @@ import { usePanelOrder } from './use-panel-order';
 
 const taskName = (task: string) => (task === 'gone' ? null : `Task ${task}`);
 const NOW = Date.parse('2026-12-25T00:00:30.000Z');
-const NO_FILE = { openPath: null, lastPath: null, press: () => undefined };
+const NO_FILE = { openPath: null, lastPath: null, press: () => undefined, close: () => undefined };
 function Panel({ read, nowMs, file }: { read: TaskChangesRead | null; nowMs: number; file: FilePresses }) {
   return <ChangedFiles read={read} arranged={usePanelOrder('task', read)} file={file} taskName={taskName} titleOf={(note) => (note === 'capabilities/cart' ? 'Cart total' : note)} nowMs={nowMs} isOverTerminal />;
 }
@@ -166,7 +166,7 @@ it('opens every file: the rest of a place at a press, and a file out of sight wi
   expect(within(row).getByRole('button')).toHaveAttribute('aria-pressed', 'true');
 });
 
-it('says of a file what became of it, then that it was open last, then that it changed just now', () => {
+it('says of a file what became of it unless it is new, which its mark tells, then that it was open last, then that it changed just now', () => {
   const read = changesIn([{ of: folder('src'), files: [
     counted('src/new.ts', 9, 0, { how: { kind: 'new' }, changedAt: new Date(NOW - 5_000).toISOString() }),
     counted('src/moved.ts', 1, 1, { how: { kind: 'renamed', before: 'src/old.ts' }, changedAt: null }),
@@ -174,9 +174,9 @@ it('says of a file what became of it, then that it was open last, then that it c
   ] }]);
   const { rerender } = render(drawn(read, NOW, { ...NO_FILE, lastPath: 'src/new.ts' }));
   const words = () => screen.getAllByTestId('work-file').map((row) => within(row).queryAllByTestId('work-file-word').map(({ textContent }) => textContent));
-  expect(words()).toEqual([['new file', 'last opened', 'just now'], ['deleted'], ['renamed']]);
+  expect(words()).toEqual([['last opened', 'just now'], ['deleted'], ['renamed']]);
   rerender(drawn(read, NOW, { ...NO_FILE, lastPath: 'src/gone.ts' }));
-  expect(words()).toEqual([['new file', 'just now'], ['deleted', 'last opened'], ['renamed']]);
+  expect(words()).toEqual([['just now'], ['deleted', 'last opened'], ['renamed']]);
 });
 
 it('says which commits are in the main branch, and nothing where Atlas has not seen them there', () => {
@@ -187,4 +187,21 @@ it('says which commits are in the main branch, and nothing where Atlas has not s
   expect(screen.getByTestId('work-landed')).toHaveTextContent('Some of its commits are in the main branch.');
   rerender(drawn(read));
   expect(screen.queryByTestId('work-landed')).toBeNull();
+});
+
+it('opens the file read last with its button, or the first, and closes the open one with the same button', () => {
+  const read = changesIn([{ of: folder('src'), files: [counted('src/a.ts', 1, 0), counted('src/b.ts', 2, 0)] }]);
+  const [press, close] = [vi.fn(), vi.fn()];
+  const button = () => fireEvent.click(screen.getByTestId('work-see-changes'));
+  const { rerender } = render(drawn(read, NOW, { ...NO_FILE, press, close }));
+  button();
+  rerender(drawn(read, NOW, { ...NO_FILE, lastPath: 'src/a.ts', press, close }));
+  button();
+  rerender(drawn(read, NOW, { ...NO_FILE, lastPath: 'src/no-longer-changed.ts', press, close }));
+  button();
+  expect(press.mock.calls).toEqual([['src/b.ts'], ['src/a.ts'], ['src/b.ts']]);
+  rerender(drawn(read, NOW, { ...NO_FILE, openPath: 'src/a.ts', press, close }));
+  expect(screen.getByTestId('work-see-changes')).toHaveTextContent('Close the changes');
+  button();
+  expect([press.mock.calls.length, close.mock.calls.length]).toEqual([3, 1]);
 });

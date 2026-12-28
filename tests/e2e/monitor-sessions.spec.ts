@@ -228,7 +228,7 @@ test.describe("Work's agents", () => {
 
     await setSamples(page, nowMs, [stays]);
     const leaves = (program: "running" | "ended") => world.rows.map((row) => (row.id === worktreeId
-      ? { ...row, agentProcesses: [], leftAgents: row.agentProcesses.map(({ pid, tool, startedAt }) => ({ pid, tool, startedAt, lastHereMs: nowMs - 120_000, program })) }
+      ? { ...row, agentProcesses: [], leftAgents: row.agentProcesses.map(({ pid, tool, startedAt }) => ({ pid, tool, startedAt, lastHereMs: nowMs - 120_000, program, terminal: null })) }
       : row));
     await setRows(page, leaves("running"));
     await expect(stage(page)).toHaveAttribute("data-state", "quiet", { timeout: 20_000 });

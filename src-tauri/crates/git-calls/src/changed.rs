@@ -23,7 +23,20 @@ pub fn changed<Now>(
     args: &[&str],
     now: impl FnOnce() -> Now,
 ) -> Changed<Now> {
-    match run_own_change(turn, cwd, args) {
+    changed_and_said(turn, cwd, args, now).0
+}
+
+/// [`changed`] with what Git wrote of an error, in English and never for a person to read.
+pub fn changed_and_said<Now>(
+    turn: &Turn,
+    cwd: &Path,
+    args: &[&str],
+    now: impl FnOnce() -> Now,
+) -> (Changed<Now>, String) {
+    let run = run_own_change(turn, cwd, args);
+    let said = run.as_ref().map(hardened_git::GitOutput::stderr_text);
+    let said = said.map(|said| said.to_string()).unwrap_or_default();
+    let ended = match run {
         Ok(output) if output.success() => Changed::Done,
         Ok(output) if output.code.is_some() => Changed::NotDone,
         Err(GitRunError::Hardening(_) | GitRunError::Spawn(_)) => Changed::NotDone,
@@ -31,7 +44,8 @@ pub fn changed<Now>(
         Ok(_) | Err(GitRunError::TimedOut | GitRunError::Stopped | GitRunError::OutputTooLarge) => {
             Changed::CannotTell(now())
         }
-    }
+    };
+    (ended, said)
 }
 
 // The stand-in is a shell script.

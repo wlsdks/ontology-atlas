@@ -2,7 +2,7 @@ import { useLayoutEffect, useState, type RefObject } from "react";
 import { TEXT_SIZE_ROOT_PERCENT, useTextSize } from "@/shared/lib/preferences/text-size";
 import { createFrameLoop } from "@/shared/lib/scheduling/frame-loop";
 
-/** The map fills the window below its top edge, down to this breath. */
+/** The map fills the page below its top edge, down to this breath. */
 const BOTTOM_BREATH_PX = 40;
 /** jsdom and a frame not yet measured lay out at this size; a browser measures before the first paint. */
 const UNMEASURED = { width: 960, height: 600 } as const;
@@ -20,18 +20,18 @@ function screenScaleOf(node: HTMLElement, screenWidth: number): number {
   return node.offsetWidth > 0 ? screenWidth / node.offsetWidth : 1;
 }
 
-/** Screen pixels between the window's bottom and the frame's top with its scroller at the top. */
+/** Screen pixels between the foot of what scrolls, or of the window, and the frame's top with its scroller at the top. */
 function screenRoomBelow(node: HTMLElement, frameTop: number): number {
   const scroller = scrollingAncestorOf(node);
   if (!scroller) return window.innerHeight - (frameTop + window.scrollY);
   const scrollerBox = scroller.getBoundingClientRect();
   const scrolledBy = scroller.scrollTop * screenScaleOf(scroller, scrollerBox.width);
-  return window.innerHeight - (frameTop + scrolledBy);
+  return Math.min(window.innerHeight, scrollerBox.bottom || window.innerHeight) - (frameTop + scrolledBy);
 }
 
 /**
  * The composition map's box in the frame's own CSS pixels (a zoomed page draws them larger): the
- * frame's width, and the window's height below the frame's top in the page. Re-measured on resize
+ * frame's width, and the height left below the frame's top in the page. Re-measured on resize
  * at most once per frame, never animated.
  */
 export function useCompositionFrame(frameRef: RefObject<HTMLElement | null>): { width: number; height: number } {

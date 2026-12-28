@@ -1,0 +1,17 @@
+{
+  "label": "状态栏",
+  "usage": "Claude 用量",
+  "worktrees": "工作树",
+  "computer": "这台电脑",
+  "cpu": "CPU",
+  "memory": "内存",
+  "ports": "端口",
+  "reading": "读取中",
+  "unread": "未读取",
+  "off": "读取已关闭",
+  "diskLow": "磁盘剩余 {free} GB",
+  "fiveHour": "5 小时",
+  "weekly": "每周",
+  "terminalAccount": "终端账户",
+  "worktreesTitle": "{says, select, none {{count} 个} other {{count} 个 · {says}}}"
+}

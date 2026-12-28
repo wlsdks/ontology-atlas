@@ -8,13 +8,16 @@ import { keptPanels } from '@/widgets/agent-talk-panel/model/kept-panels';
 
 import { useTalkRuntimes } from './use-talk-runtimes';
 
-const claude = vi.hoisted(() => ({ state: 'ready' as string, chattedBefore: false }));
+const claude = vi.hoisted(() => ({ state: 'ready' as string, hasChat: false }));
 const codex = vi.hoisted(() => ({ state: 'cli-missing' as string }));
+/** Its chat is of `/vault`. */
+vi.mock('@/features/agent-talk/model/talk/page-talk-wire', () => ({
+  pageTalkWire: { list: async ({ folder }: { folder: string }) => ({ talks: claude.hasChat && folder === '/vault' ? [{ program: 'claude-code', goesOn: 'may-go-on' }] : [], isWhole: true }) },
+}));
 vi.mock('@/shared/lib/agent-chat/agent-runtimes', async (original) => ({
   ...await original<typeof import('@/shared/lib/agent-chat/agent-runtimes')>(),
   detectAgentRuntimes: async (options?: { probeLogin?: boolean }): Promise<Partial<AgentRuntimeStatus>[]> => [{
     id: 'claude-acp', label: 'Claude', icon: null, brandInk: null, verified: true,
-    chattedBefore: claude.chattedBefore,
     state: (options?.probeLogin ? claude.state : 'login-unknown') as AgentRuntimeStatus['state'],
   }, {
     id: 'codex-acp', label: 'Codex', icon: null, brandInk: null, verified: true,
@@ -24,8 +27,9 @@ vi.mock('@/shared/lib/agent-chat/agent-runtimes', async (original) => ({
 
 beforeEach(() => {
   claude.state = 'ready';
-  claude.chattedBefore = false;
+  claude.hasChat = false;
   codex.state = 'cli-missing';
+  localStorage.clear();
   act(() => keptPanels.reset());
 });
 
@@ -64,11 +68,33 @@ it('keeps a chat through one silent check, and lets it go when the sign-in is go
   expect(map.current.agentRuntime).toBeNull();
 });
 
-it('opens the chat of a signed-out agent used before, where the card asks for the sign-in', async () => {
+it('opens the chat of a signed-out agent that has one in this folder, and not in one without', async () => {
   claude.state = 'login-needed';
-  claude.chattedBefore = true;
-  const map = await openMap();
-  expect(map.current.agentRuntime?.id).toBe('claude-acp');
+  claude.hasChat = true;
+  const { result, rerender } = renderHook(({ folder }) => useTalkRuntimes({ setTalkPanelOpen: () => undefined, vaultRoot: folder, visits: 1, isOnShow: true }), { initialProps: { folder: '/vault' } });
+  const settle = () => act(async () => undefined);
+  await settle();
+  expect(result.current.agentRuntime?.id).toBe('claude-acp');
+  rerender({ folder: '/other' });
+  await settle();
+  expect(result.current.agentRuntime).toBeNull();
+  rerender({ folder: '/vault' });
+  await settle();
+  expect(result.current.agentRuntime?.id).toBe('claude-acp');
+});
+
+it('opens the chat that a folder keeps with a signed-out agent, though another agent answered in the folder before', async () => {
+  codex.state = 'ready';
+  claude.state = 'login-needed';
+  claude.hasChat = true;
+  localStorage.setItem('ontology-atlas:agent-choices', JSON.stringify({ v: 1, tools: [['/vault', 'claude-acp']] }));
+  const { result, rerender } = renderHook(({ folder }) => useTalkRuntimes({ setTalkPanelOpen: () => undefined, vaultRoot: folder, visits: 1, isOnShow: true }), { initialProps: { folder: '/other' } });
+  await act(async () => undefined);
+  expect(result.current.agentRuntime?.id).toBe('codex-acp');
+  rerender({ folder: '/vault' });
+  expect([result.current.agentRuntime, result.current.agentRuntimesPending]).toEqual([null, true]);
+  await act(async () => undefined);
+  expect([result.current.agentRuntime?.id, result.current.agentRuntimes.length]).toEqual(['claude-acp', 2]);
 });
 
 it('opens the chat its own folder keeps, not the first one another folder keeps', async () => {

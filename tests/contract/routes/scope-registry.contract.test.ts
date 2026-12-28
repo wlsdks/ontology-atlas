@@ -102,6 +102,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "app-update:dismissed-at", kind: "storage", scope: "global", note: "when that version was put off" },
   { key: "app-update:last-check", kind: "storage", scope: "global", note: "time of the last update check" },
   { key: "app-update:auto-check", kind: "storage", scope: "global", file: "src/features/app-update/model/update-state.ts", note: "Automatic update check on this computer: on (default) or off" },
+  { key: "atlas.site.opening", kind: "storage", scope: "global", file: "src/views/download/lib/scene/openings.ts", note: "The picture /download opened on last, so that the next visit shows another" },
   { key: "atlas.appearance.text-size", kind: "storage", scope: "global", file: "src/shared/lib/preferences/text-size.ts", note: "Text size: default, large or larger" },
   { key: "atlas.appearance.rail-names", kind: "storage", scope: "global", file: "src/shared/lib/preferences/rail-names.ts", note: "What the left rail draws: icons alone (default) or icons with names" },
   { key: "atlas.door.example", kind: "storage", scope: "global", file: "src/views/first-run/ui/stage/example-choice.ts", note: "The first-run example map shown last, so the next launch draws another" },
@@ -173,7 +174,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
     scope: "global",
     file: "src/features/agent-talk/model/session-choices/remembered-choices.ts",
     provenBy: "src/features/agent-talk/model/session-choices/remembered-choices.test.ts",
-    note: "The chat tool and model last chosen, keyed inside by absolute folder path; a convenience of this Mac that an unknown tool or model simply ignores",
+    note: "The chat tool and model last chosen, keyed inside by absolute folder path, and those of each conversation, by its id; a convenience of this Mac that an unknown tool or model simply ignores",
   },
   {
     key: "ontology-atlas:machine-approvals-change",

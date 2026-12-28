@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { History, SquarePen } from 'lucide-react';
+import { History, LoaderCircle, SquarePen, SquareTerminal } from 'lucide-react';
 
 import { modeCopyKey } from '@/features/agent-talk';
 import { badgeClass } from '@/shared/ui/badge-class';
@@ -69,6 +69,8 @@ export function ChoicesRow({ t, choices, busy, onChooseMode }: {
 
 interface ChatActionsProps {
   t: ChatT;
+  /** Whether the program's own terminal stands over the conversation or is on its way, and what turns it; no `onTurn` while none may start. */
+  terminal: { isShown: boolean; isComing: boolean; onTurn: (() => void) | null };
   hasHistory: boolean;
   historyOpen: boolean;
   onToggleHistory: () => void;
@@ -79,9 +81,24 @@ interface ChatActionsProps {
 }
 
 /** What acts on the whole conversation: in the head over it, or beside Send where it has none. */
-export function ChatActions({ t, hasHistory, historyOpen, onToggleHistory, isStarting, onNewChat, className }: ChatActionsProps) {
+export function ChatActions({ t, terminal, hasHistory, historyOpen, onToggleHistory, isStarting, onNewChat, className }: ChatActionsProps) {
   return (
     <TooltipProvider delayDuration={200}>
+      <Tooltip content={t(terminal.isComing ? 'talk.terminal.coming' : terminal.isShown ? 'talk.terminal.back' : 'talk.terminal.open')} withProvider={false} side="top">
+        <IconButton
+          className={className}
+          size="lg"
+          label={t('talk.terminal.open')}
+          data-testid="talk-terminal-turn"
+          active={terminal.isShown}
+          aria-pressed={terminal.isShown}
+          aria-busy={terminal.isComing}
+          disabled={terminal.onTurn === null}
+          onClick={terminal.onTurn === null || terminal.isComing ? undefined : firstPress(terminal.onTurn)}
+        >
+          {terminal.isComing ? <LoaderCircle size={ICON_SIZE.md} aria-hidden className="motion-safe:animate-spin" /> : <SquareTerminal size={ICON_SIZE.md} aria-hidden />}
+        </IconButton>
+      </Tooltip>
       {hasHistory ? (
         <Tooltip content={t('history')} withProvider={false} side="top">
           <IconButton
@@ -210,7 +227,7 @@ export function ComposerFooter({
         {answerer}
         <span data-testid="talk-send-group" className="flex shrink-0 items-center gap-1">
         {busy && isStopAbove ? null : busy ? (
-          <ComposerStop label={t('stop')} testId="talk-stop" onStop={onStop} />
+          <ComposerStop label={t('stop')} hint={t('stopKey')} testId="talk-stop" onStop={onStop} />
         ) : connecting ? (
           <ComposerStop label={t('stop')} testId="talk-stop-connecting" onStop={onStopConnecting} />
         ) : null}

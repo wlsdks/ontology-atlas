@@ -5,16 +5,14 @@ import { request } from 'node:http';
 import {
   existsSync,
   mkdtempSync,
-  mkdirSync,
   readFileSync,
   realpathSync,
   rmSync,
-  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { MASCOT_PRESENTATION_MASTER, readCompassMaster, readMascotPresentationMaster } from './build-brand-assets.mjs';
+import { readCompassMaster } from './build-brand-assets.mjs';
 import {
   RASTER_OUTPUT_NAMES,
   createBrandRasterServer,
@@ -24,33 +22,7 @@ import {
 const require = createRequire(import.meta.url);
 const sharp = require('sharp');
 
-describe('large character artwork delivery', () => {
-  it('preserves detailed Moru pixels and clear margins in the Open Graph image', async () => {
-    const master = readMascotPresentationMaster();
-    const source = await sharp(Buffer.from(master.base64, 'base64')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    // The master's empty lower rows run past the card's bottom edge, so the box ends there.
-    const icon = await sharp('public/og-image.png').extract({ left: 70, top: 232, width: 512, height: 630 - 232 }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    const scale = icon.info.width / source.info.width;
-    assert.equal(Number.isInteger(scale), true, 'large art must use whole native pixels');
-    let measured = 0;
-    for (let y = 0; y < source.info.height; y++) {
-      for (let x = 0; x < source.info.width; x++) {
-        const i = (y * source.info.width + x) * 4;
-        const alpha = source.data[i + 3];
-        assert.ok(alpha === 0 || alpha === 255, 'presentation pixels must have clean alpha');
-        if (!alpha) continue;
-        assert.ok(x >= 8 && y >= 8 && x < source.info.width - 8 && y < source.info.height - 8, 'character must clear the platform mask');
-        assert.ok((y + 1) * scale <= icon.info.height, `Open Graph art cut off at ${x},${y}`);
-        for (const [dx, dy] of [[0, 0], [scale - 1, scale - 1]]) {
-          const target = ((y * scale + dy) * icon.info.width + x * scale + dx) * 4;
-          assert.deepEqual(icon.data.subarray(target, target + 4), source.data.subarray(i, i + 4), `Open Graph art lost authored detail at ${x},${y}`);
-        }
-        measured++;
-      }
-    }
-    assert.ok(measured > 0, 'the character audit measured no painted pixels');
-  });
-
+describe('platform icon delivery', () => {
   it('ships the approved compass in the large platform icon', async () => {
     const master = readCompassMaster();
     const source = await sharp(Buffer.from(master.base64, 'base64')).ensureAlpha().raw().toBuffer();
@@ -64,18 +36,6 @@ describe('large character artwork delivery', () => {
     }
     assert.ok(measured > 500_000, 'compass audit measured no substantial icon body');
     assert.ok(difference / measured < 1, 'platform icon no longer matches the approved compass');
-  });
-
-  it('rejects a low-resolution sprite substituted for the presentation master', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'atlas-character-resolution-'));
-    try {
-      const destination = path.join(root, MASCOT_PRESENTATION_MASTER.path);
-      mkdirSync(path.dirname(destination), { recursive: true });
-      writeFileSync(destination, readFileSync('assets/brand/mascot/mascot-full-64.png'));
-      assert.throws(() => readMascotPresentationMaster(root), /must be 128x128, got 64x64/);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
   });
 });
 

@@ -149,7 +149,6 @@ is local, has no persistent state and never supplies work or emotional status.
 | Full Moru | `assets/brand/mascot/mascot-full-64.png` | Native 64px character |
 | Compact | `mascot-compact-32.png` in that directory | Separately simplified 32px face |
 | Micro | `mascot-micro-16.png` | Independently simplified 16px face |
-| Presentation | `mascot-presentation-128.png` | Larger character compositions |
 | Curious portrait | `assets/brand/moru/sprites/128/authored/moru-tilt.png` | Native 128px `tilt` cells on the missing page, the route error, the startup failure, a project the open folder lacks, and a harness, schedule file or Git status that could not be read; a tilted body has no readable face at 32px |
 | Compass | `assets/brand/moru/icons/atlas-compass-1024.png` | Smoothly resampled app identity, 16–1024px |
 | Menu bar states | `assets/brand/menu-bar/*.svg` | The compass drawn for 22 points in five states, black and clear; `node scripts/brand/build-menu-bar-icons.mjs` writes the pictures |
@@ -359,7 +358,7 @@ No mark roams over graph ink; no idle state pretends work is occurring.
 | First run / missing page, route error, startup failure, missing project and an unread harness, schedule or Git status | Playful companion / curious `BrandPortrait` → `public/brand/mascot-curious-row-128.png` |
 | Browser / Apple Touch | `public/icon.png`, `public/favicon.ico`, `public/apple-icon.png` |
 | PWA / platform icons | `public/brand-icon-512.png`, `src-tauri/icons/**` |
-| Open Graph | `public/og/<locale>.png` per locale and `public/og-image.png` (English, the `x-default`), 1200×630, from `pnpm og:build`; the copy comes from each locale's hero headline, the picture from the Overview's map of the example store (`store-map.<locale>.webp`) |
+| Open Graph | `public/og/<locale>.png` per locale and `public/og-image.png` (English, the `x-default`), 1200×630, from `pnpm og:build`: the download page's own first screen, on the opening whose words can be read in a chat, with the product's name in place of its controls |
 | README en/ko/ja/zh | Compass lockup and Moru showcase; expandable motion samples |
 | Menu bar | `src-tauri/icons/menu-bar/*.png` |
 

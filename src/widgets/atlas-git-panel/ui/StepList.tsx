@@ -5,7 +5,7 @@ import type { GitCommitInfo } from "@/shared/lib/git/tauri-git";
 import { controlClass } from "@/shared/ui";
 import { StateMark, type StateShape } from "@/shared/ui/marks/state-mark";
 import { cn } from "@/shared/lib/cn";
-import { pageRowClass } from "@/shared/ui/page-ground";
+import { GIT_ROW_OPEN } from "@/shared/ui/tokens/git-frame";
 import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
 import { humanizeStepSubject, stepFileNames, stripConventionalPrefix } from "../lib/step-title";
 import type { Translator } from "../lib/translator";
@@ -104,7 +104,7 @@ export function StepListScroller({
       data-edge-bottom={edge.bottom ? "true" : undefined}
       onScroll={readEdge}
       style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
-      className={cn("-ml-3 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3 [scrollbar-width:none]", className)}
+      className={cn("-ml-3.5 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3 [scrollbar-width:none]", className)}
     >
       {children}
     </div>
@@ -124,9 +124,8 @@ export interface PendingRow {
 /** One row of the timeline: the open one takes the ground of the page beside it and touches it. */
 function rowClass(isOpen: boolean): string {
   return cn(
-    "relative grid grid-cols-[minmax(0,1fr)_auto] items-start rounded-card py-1.5 pl-3 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]",
-    pageRowClass(isOpen),
-    isOpen ? "w-full" : "pr-2.5 transition-colors hover:bg-[color:var(--color-overlay-1)]",
+    "relative grid grid-cols-[minmax(0,1fr)_auto] items-start py-1.5 pl-3.5 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]",
+    isOpen ? cn(GIT_ROW_OPEN, "w-full") : "w-[calc(100%-0.625rem)] rounded-card pr-2.5 transition-colors hover:bg-[color:var(--color-overlay-1)]",
   );
 }
 const rowName = (isOpen: boolean) =>

@@ -1,100 +1,37 @@
 {
-  "back": "Back to the map",
-  "eyebrow": "Open source · MIT",
   "downloadSectionLabel": "Download",
-  "primaryCtaPublished": "Download for Apple Silicon",
-  "windowsDownloadCta": "Download Windows x64 beta",
-  "trustLine": "Free and open source (MIT), no sign-up. Apple checked the Mac app for malware.",
-  "trustLineWindows": "Free and open source (MIT), no sign-up. Tasks are new on Windows. This beta is unsigned, so SmartScreen may warn.",
-  "trustLineHandheld": "Free and open source (MIT), no sign-up.",
-  "trustLineLinux": "Free and open source (MIT), no sign-up. Checksummed and signed with the update key, not notarized.",
-  "heroWindowsCta": "Windows x64 beta",
-  "githubCta": "View the source on GitHub",
-  "windowsUnsignedShort": "unsigned",
-  "hero": {
-    "category": "A desktop app for work you hand to AI agents",
-    "titleLine1": "“Done,” says your agent.",
-    "titleLine2": "“Here’s what I left out.”",
-    "example": "An example we wrote, about a small online store.",
-    "lead": "Type a task and Atlas starts your own Claude Code in its own branch and folder. When it stops, the report Atlas asked for comes first, then the files it changed.",
-    "saidAlt": "The person asked: Orders over $50 still pay for shipping. Fix it. Claude Code changed 3 files, ran 2 commands, read 3 files, and ended with: Fixed. All 214 tests pass.",
-    "leftOutAlt": "Claude Code’s report, finished 4 minutes ago. Left out: the order history page still shows $3 for shipping on orders that ship free. Not checked: the real payment page, and orders paid before today."
-  },
-  "tasks": {
-    "label": "Four tasks in Atlas",
-    "ship": "Fix free shipping",
-    "refund": "Fix the refund mail",
-    "search": "Search orders by phone",
-    "stock": "Warn when stock runs low"
-  },
-  "answer": {
-    "waits": "One of four tasks is waiting for your answer.",
-    "allowed": "It is running. No agent waits for you.",
-    "denied": "It did not run. No agent waits for you.",
-    "allow": "Allow once",
-    "deny": "Deny",
-    "again": "Ask me again",
-    "tryIt": "Try it: Allow once and Deny work here.",
-    "waitsAlt": "It wants to run a command that sends one refund mail to the test mailbox. Allow once, Deny, or a field for what it should do instead.",
-    "allowedAlt": "The command is running.",
-    "refusedAlt": "Denied. The agent says it won’t send the mail and checks the change with the tests instead.",
-    "deniedAlt": "The tests are running."
-  },
-  "samePart": {
-    "title": "Two changed the same part.",
-    "body": "The map says which files belong to which part. It is Markdown in your repository: your own Claude Code or Codex writes it, you review and commit it. No map yet? Tasks work without one.",
-    "alt": "The changed files of the phone search stand under Orders and Payments. A line says another task also changed Payments: Fix free shipping.",
-    "mapAlt": "The same store’s Atlas map with Payments selected: its feature Refund Processing, and Orders, which uses it."
-  },
-  "quiet": {
-    "title": "The stock warning needs nothing from you.",
-    "body": "It is your own Claude Code with your own settings. On a Mac you can close the window: the menu bar says when an agent waits, and a command can be answered there.",
-    "alt": "The person asked: Tell the person in charge when stock drops below 5. The agent answers: First I’ll look at where the stock count goes down.",
-    "runsAlt": "It is running rg -n stock src."
-  },
-  "teach": {
-    "title": "Teach it the work of a customer’s organization.",
-    "body": "Describe a job in one sentence. The agent tries it on made-up cases and asks you what it does not know. Each answer is kept as a rule in a Markdown file, with who decided it.",
-    "alt": "Teach the AI: the agent asks how much regular customers get off, with a field for the answer and for who decided."
-  },
   "factUnpublished": "not published yet",
   "tabs": {
     "overview": "Overview",
     "download": "Download",
     "label": "Site pages"
   },
-  "heroLinuxCta": "Linux x64",
   "files": {
     "title": "Download Ontology Atlas",
-    "headline": "Hand your agent a task. Then read what it left out.",
-    "lead": "Atlas is a desktop app for work you hand to AI agents. It asks each one to report what it left out.",
-    "terms": "Free and open source (MIT), no Atlas account. Tasks need a Git repository and Claude Code, signed in.",
+    "lead": "Atlas is a desktop app. Write a task and it starts Claude Code in a new worktree.\nWhat the agent says it left out or did not check comes first.",
     "release": "{tag}, {date}",
     "changesLink": "What changed",
     "mac": {
       "get": "Download for Apple Silicon Mac",
-      "note": "M1 or later, {min} or later. Notarized by Apple. Adds itself to your login items; you can turn that off."
+      "note": "M1 or later, {min} or later. Notarized by Apple. Atlas adds itself to your login items; you can turn that off."
     },
     "windows": {
       "get": "Download Windows x64 beta",
       "name": "Windows x64 beta",
-      "note": "{min} or later. Unsigned beta: SmartScreen may warn, and a work PC or Smart App Control may block it. Tasks and chats are not yet tried with the real Claude Code or Codex."
+      "note": "{min} or later. Unsigned beta: SmartScreen may warn you, and a work PC or Smart App Control may block it. Tasks and chats have not been tried there with the real Claude Code or Codex yet."
     },
     "linux": {
       "note": "glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora). The AppImage also needs libfuse2 (libfuse2t64 on Ubuntu 24.04).",
-      "pick": "Pick the file for your distribution.",
-      "otherDistros": "Other distros"
+      "otherDistros": "Other distros",
+      "choose": "Choose a Linux file"
     },
-    "handheld": "Atlas is an app for a computer, so it does not run on this device. Get the file on your computer.",
-    "linuxArm": "There is no file for Arm Linux yet. The files below run on Apple Silicon Macs and x64 computers only.",
+    "handheld": "Atlas is a desktop app, so it does not run on this device. Download it on your computer.",
+    "linuxArm": "There is no Arm Linux build yet. Atlas runs on Apple Silicon Macs and on x64 Windows and Linux.",
+    "unknown": "We could not tell which computer this is. Atlas runs on Apple Silicon Macs and on x64 Windows and Linux.",
     "missing": "No {platform} file in this version",
     "missingEarlier": "Earlier files are in <releases>GitHub Releases</releases>.",
-    "shot": {
-      "alt": "An example of the Work screen in Atlas. On the right, Claude Code reports on a finished task: it left out the order history page and did not check the real payment page or orders paid before today.",
-      "caption": "An example we wrote. In your tasks the agent writes the report, and Atlas does not check it."
-    },
     "next": {
-      "title": "After the download",
+      "title": "After you download",
       "mac": {
         "title": "On a Mac, move it to Applications",
         "text": "Open the .dmg and drag the app to Applications."
@@ -109,20 +46,18 @@
       },
       "folder": {
         "title": "Open your repository",
-        "text": "Press Browse and choose a Git repository. If Atlas offers to create an atlas folder, choose “Open … as it is”.",
-        "alt": "The Open part of the first screen of Atlas, with a Browse button and a link to an example map."
+        "text": "Press Browse and choose a Git repository. If Atlas offers to create an atlas folder, choose “Open … as it is”."
       },
       "task": {
         "title": "In Work, write a task and press Start",
-        "text": "Atlas starts Claude Code in a new branch and folder, and asks it to report what it left out. If Claude Code asks whether you trust the folder, choose Yes.",
-        "alt": "The box for a new task, with one line of work, the name of the new branch and a Start button."
+        "text": "Atlas makes a new worktree and branch, starts Claude Code there, and asks it to report what it left out. If Claude Code asks whether you trust the folder, choose Yes."
       }
     },
     "differs": {
-      "title": "What differs on each computer",
+      "title": "What differs by platform",
       "mac": "Every feature runs here. The app offers a new version and installs it. Atlas adds itself to your login items the first time an agent or a terminal works in it; turn that off in Settings › General.",
       "windows": "Closing the window quits Atlas, and parts of Work and Harness are on the Mac only. The app does not say when a new version is out, so look for it on this page. SignPath Foundation has set up free code signing; until its certificate is issued, the installer is unsigned. <policy>Code signing policy</policy>",
-      "linux": "Closing the window quits Atlas, and parts of Work and Harness are on the Mac only. The app offers a new version: the AppImage replaces its own file, and for a .deb or .rpm you get the one command to run. The AppImage adds no menu entry.",
+      "linux": "Closing the window quits Atlas, and parts of Work and Harness are on the Mac only. The app tells you when a new version is out. The AppImage replaces its own file; for a .deb or .rpm you get one command to run. The AppImage adds no menu entry.",
       "noneTitle": "No app for",
       "none": "Intel Mac, Arm Linux, phones and tablets. An Intel Mac can <guide>run the MCP server from the source code</guide>."
     },
@@ -142,37 +77,125 @@
         "mac": "Terminal",
         "linux": "a terminal"
       },
-      "recordStep": "If you have the GitHub CLI, run this as well. It names the workflow run and the commit that built the file, and fails if the file was changed after the build.",
+      "recordStep": "If you have the GitHub CLI, run this as well. It names the repository and the workflow that built the file, and fails if the file was changed after the build.",
       "recordMissing": "{tag} was published before each file got a build record, so only the checksum applies to it."
+    },
+    "otherFiles": "Downloads for other platforms",
+    "free": "Free and open source. Atlas has no server that receives your code or your map. Your agent talks to its own provider.",
+    "needs": {
+      "mac": "Needs {min} or later, a Git repository, and Claude Code, signed in.",
+      "windows": "Needs {min} or later, a Git repository, and Claude Code, signed in. This beta is unsigned, so SmartScreen may warn you. Handing tasks to a real agent has not been tried on Windows yet.",
+      "linux": "Needs glibc 2.35 or later, a Git repository, and Claude Code, signed in."
+    },
+    "filesTitle": "Pick the file for your computer",
+    "opening": {
+      "play": "Play",
+      "pause": "Pause",
+      "replay": "Play again",
+      "another": "Another scene",
+      "shown": {
+        "title": "Hand it over in one line. Check what was left out first.",
+        "lead": "The agent works in a new worktree, so the files in your folder stay as they are. When it finishes, the report it wrote comes first."
+      }
     }
   },
-  "leaves": {
-    "title": "What leaves your computer?",
-    "columns": {
-      "what": "What",
-      "where": "Where it goes"
+  "openings": {
+    "map": {
+      "title": "Hand it to an AI agent. See what it left out.",
+      "legend": "An example. Each dot is one file. The agent writes the report; Atlas does not check it.",
+      "given": "Job",
+      "task": "Orders over $50 still pay shipping. Fix it.",
+      "left": "Left out",
+      "leftWhat": "Order history page",
+      "leftWhy1": "Orders that shipped free",
+      "leftWhy2": "still show a $3 fee.",
+      "unsure": "Not checked",
+      "unsureWhat1": "Real payment page",
+      "unsureWhat2": "Orders paid before today",
+      "alt": "A map of an example shop repository. The agent changed coupon.mjs, total.mjs and total.test.mjs and left out the order history page. It did not check the real payment page or orders paid before today."
     },
-    "rows": {
-      "map": {
-        "what": "Your map",
-        "where": "Atlas does not upload it. It is saved as Markdown files in your repository."
-      },
-      "agent": {
-        "what": "What your agent reads",
-        "where": "It goes to the agent's own provider, as it does whenever you code with it. Atlas has no server that receives your code."
-      },
-      "update": {
-        "what": "Update check",
-        "where": "Atlas asks ontologyatlas.com automatically whether a newer version exists. You can turn this off in Settings."
-      },
-      "pressed": {
-        "what": "Downloads, AI model calls, Git push",
-        "where": "Only when you press them. An agent you start can also push where its own settings allow it."
-      }
+    "receipt": {
+      "title": "Get a receipt for what your AI agent did.",
+      "legend": "An invented example about a small online shop.",
+      "task": "Orders over $50 still pay shipping. Fix it.",
+      "agent": "Claude Code",
+      "branch": "New branch",
+      "start": "Start",
+      "minutes": "{minutes} min",
+      "took": "Took 18 min",
+      "left": "Left out",
+      "leftWhat": "Order history is not fixed.",
+      "leftWhy1": "Orders that shipped free still",
+      "leftWhy2": "show a $3 fee: history.mjs",
+      "unsure": "Not checked",
+      "unsureWhat1": "Real payment page (no key)",
+      "unsureWhat2": "Orders paid before today",
+      "changed": "Files changed 3",
+      "writtenBy1": "Written by the agent.",
+      "writtenBy2": "Atlas does not check it."
     },
-    "more": "<guide>Data, privacy and safety</guide> lists every path and what it sends."
-  },
-  "closing": {
-    "title": "Give it one task."
+    "word": {
+      "title": "Your AI says “All done.” See what it left out.",
+      "legend": "An example. The agent writes the report; Atlas does not check it.",
+      "saidWhen": "Claude Code’s answer after 18 minutes",
+      "word": "All done.",
+      "left": "Left out",
+      "leftWhat": "Order history is not fixed.",
+      "leftWhy": "Orders that shipped free still show a $3 fee."
+    },
+    "window": {
+      "title": "Hand work to an AI agent. Read the report first.",
+      "legend": "An example. The agent writes the report; Atlas does not check it.",
+      "alt": "An example screen of the Atlas app",
+      "job": "Fix free shipping",
+      "jobStock": "Warn on low stock",
+      "jobPhone": "Find orders by phone",
+      "task": "Orders over $50 still pay shipping. Fix it.",
+      "ran": "Ran 2 commands",
+      "said": "Fixed. All 214 tests pass too.",
+      "answered": "Finished at 08:56",
+      "took": "Took 18 min",
+      "writeHint": "Message Claude Code",
+      "ended": "Just finished",
+      "report": "Claude Code’s report",
+      "leftWhy": "The order history page is not fixed. Orders that shipped free still show a $3 fee:",
+      "decided": "Decided",
+      "decidedWhat": "Kept the $50 limit and changed only the total it checks",
+      "safe": "It works in a new worktree. The files in your current folder stay as they are.",
+      "ask": "Have it report what it left out or did not check",
+      "map": "Map",
+      "harness": "Harness",
+      "wiki": "Wiki",
+      "turn": "Needs you",
+      "work": "Work",
+      "review": "Review",
+      "agents": "Agent setup",
+      "newJob": "New worktree",
+      "read": "Read 3 files",
+      "changedFiles": "Changed {count, plural, one {# file} other {# files}}",
+      "edited": "Changed",
+      "fileAndMore": "{file} +{count} more",
+      "minutes": "{minutes} min",
+      "thisTime": "3 files this time",
+      "left": "Left out",
+      "unsure": "Not checked",
+      "unsureWhat1": "Real payment page. No payment key on this computer",
+      "unsureWhat2": "Orders paid before today",
+      "files": "Changed files",
+      "branch": "New branch",
+      "start": "Start"
+    },
+    "compass": {
+      "title": "Atlas points to what your AI agent left out.",
+      "legend": "An example. The needle points to what the agent wrote that it left out; Atlas does not check it.",
+      "left": "Left out",
+      "leftWhat": "Order history page",
+      "leftWhy1": "Orders that shipped free",
+      "leftWhy2": "still show a $3 fee.",
+      "unsure": "Not checked",
+      "unsureWhat1": "Real payment page",
+      "unsureWhat2": "Orders paid before today",
+      "alt": "An example shaped like a compass. Past the files the agent changed, coupon.mjs, total.mjs and total.test.mjs, the needle points to what was left out: the order history page. Opposite are two things not checked: the real payment page, and orders paid before today."
+    }
   }
 }

@@ -22,11 +22,14 @@ use crate::agent_roll::{Agents, Moment, Roll, Seen};
 /// launchd on macOS, init on Linux: what starts a background server, never a person's terminal.
 const SYSTEM_LAUNCHER_PID: u32 = 1;
 
-/// The program an agent runs in, from the kernel names of its ancestors.
+/// The program an agent runs in, from its ancestors: this app by its own number, any other by its
+/// kernel name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[cfg_attr(any(test, feature = "typescript"), derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum TerminalProgram {
+    /// This very app: the agent is one of a chat panel, of a task or of a check of Atlas's own.
+    Atlas,
     Terminal,
     Iterm,
     Ghostty,
@@ -73,7 +76,7 @@ pub struct AgentProcess {
     pub folder: PathBuf,
     /// `folder` is the agent program's own, not only a command's.
     pub stands_here: bool,
-    /// The terminal program it runs in; `None` for tmux, a launchd job or a name outside the list.
+    /// The program it runs in; `None` for tmux, a launchd job or a name outside the list.
     pub terminal: Option<TerminalProgram>,
 }
 
@@ -123,8 +126,8 @@ fn session_agent<'a>(
     found
 }
 
-/// The nearest ancestor of `agent` whose kernel name is in the terminal list, across at most one
-/// `login`. O(chain length).
+/// The nearest ancestor of `agent` that is this app or whose kernel name is in the terminal list,
+/// across at most one `login`. O(chain length).
 fn terminal_of(
     agent: &ProcessFacts,
     by_pid: &HashMap<u32, &ProcessFacts>,
@@ -132,6 +135,9 @@ fn terminal_of(
 ) -> Option<TerminalProgram> {
     let mut top = agent;
     for ancestor in self_and_ancestors(agent, by_pid).skip(1) {
+        if ancestor.pid == std::process::id() {
+            return Some(TerminalProgram::Atlas);
+        }
         if let Some(terminal) = terminal_for_name(&ancestor.name) {
             return Some(terminal);
         }

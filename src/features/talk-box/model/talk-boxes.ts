@@ -1,14 +1,15 @@
 import type { TalkSendInput, TalkSent, TalkView, WhyNotEntered } from '@/shared/contract/task-asks';
 import { together } from '@/shared/lib/agent-chat/message-box';
 
-/** `asking`: Atlas has not answered yet. `taken`: the conversation itself is about to show it. `not-told`: nobody can tell whether it arrived. */
-type OutgoingIs = 'asking' | 'taken' | 'not-told';
+/** `asking`: Atlas has not answered yet. `starts`: an agent was started with it, in `terminal`. `taken`: the conversation itself is about to show it. `not-told`: nobody can tell whether it arrived. */
+type OutgoingIs = 'asking' | 'starts' | 'taken' | 'not-told';
 
 export interface Outgoing {
   id: string;
   text: string;
   is: OutgoingIs;
   sentAtMs: number;
+  terminal?: string;
 }
 
 /** A message that was typed and never entered. It may still stand in the terminal, so it is not back in the box. */
@@ -66,7 +67,7 @@ const isSaid = ({ text, sentAtMs }: { text: string; sentAtMs: number }, lines: H
   lines.some(({ saidAt, body }) => body.kind === 'person' && saidAt !== null && Date.parse(saidAt) >= sentAtMs && squeezed(body.text) === squeezed(text));
 
 /** The state after what the conversation says now. `isFirst`: nothing was heard of it since the box was last shown. */
-function heardOf(state: TalkBoxState, { sending, stands, lines }: Heard, isFirst: boolean, nowMs: number): TalkBoxState {
+function heardOf(state: TalkBoxState, { sending, stands, lines }: Heard, { isFirst, terminal }: { isFirst: boolean; terminal: string }, nowMs: number): TalkBoxState {
   let { draft, outgoing, left, returned, notice } = state;
   const sentAt = outgoing?.id === sending?.id ? outgoing?.sentAtMs : undefined;
   // What was sent long ago is a line of the conversation, or a later message took its place.
@@ -79,7 +80,13 @@ function heardOf(state: TalkBoxState, { sending, stands, lines }: Heard, isFirst
   };
   if (left && !left.isGone && sending?.id !== left.id && (left.isSeen || isFirst)) left = { ...left, isGone: true };
   if (left?.isGone && isSaid(left, lines)) left = null;
-  if (outgoing?.is === 'not-told' && isSaid(outgoing, lines)) outgoing = null;
+  if ((outgoing?.is === 'not-told' || outgoing?.is === 'starts') && isSaid(outgoing, lines)) outgoing = null;
+  // The agent that was started with it left without a word of it. The conversation it was written under ended before.
+  if (outgoing?.is === 'starts' && stands === 'ended' && (isFirst || outgoing.terminal === terminal)) {
+    draft = together(outgoing.text, draft);
+    notice = { is: 'returned', why: 'gone' };
+    outgoing = null;
+  }
   if (sending?.state.kind === 'not-entered' && sending.id !== returned) left = { id: sending.id, text: sending.text, why: sending.state.why, sentAtMs: left?.id === sending.id ? left.sentAtMs : (sentAt ?? nowMs), isSeen: true, isGone: false };
   // Entered by hand, so it was sent after all.
   else if (left && left.id === sending?.id) left = null;
@@ -149,6 +156,17 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBox
       set(key, { outgoing: null, ...(became.kind === 'refused' ? { draft: together(text, now.draft) } : {}), ...afterSending({ id, text, sentAtMs }, became, isLineGone) });
       return became.kind;
     },
+    /** Starts an agent with the words of the box, or with none. They are back in it where `start` opens no terminal. */
+    async start(key: string, start: (text: string) => Promise<string | null>): Promise<void> {
+      const { draft: text, outgoing, left } = read(key);
+      if (outgoing?.is === 'asking') return;
+      const sent = { id: newId(), text, sentAtMs: clock() };
+      const isSilent = text.trim() === '';
+      if (!isSilent) set(key, { draft: '', notice: null, outgoing: { ...sent, is: 'asking' }, left: left?.isGone ? null : left });
+      const terminal = await start(isSilent ? '' : text);
+      if (isSilent || read(key).outgoing?.id !== sent.id) return;
+      set(key, terminal === null ? { outgoing: null, draft: together(text, read(key).draft) } : { outgoing: { ...sent, is: 'starts', terminal } });
+    },
     /** Sends a message of another box, which keeps its own words: one that is refused stays with whoever wrote it. */
     async post(key: string, message: TalkSendInput): Promise<SendBecame> {
       const { id, text } = message;
@@ -187,7 +205,7 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBox
         const now = talk.read().talk;
         if (!now || (before && now.sending === before.sending && now.stands === before.stands && now.lines === before.lines)) return;
         const state = read(key);
-        const next = heardOf(state, now, before === null, clock());
+        const next = heardOf(state, now, { isFirst: before === null, terminal }, clock());
         if (before && now.stands !== before.stands && (isOfTheMoment(next.notice) || (before.stands === 'ended' && next.notice?.is === 'refused'))) next.notice = null;
         before = now;
         if ((Object.keys(next) as (keyof TalkBoxState)[]).some((part) => next[part] !== state[part])) set(key, next);

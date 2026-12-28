@@ -365,6 +365,37 @@ fn a_turn_that_failed_says_by_what_and_shows_no_text_of_it() {
 }
 
 #[test]
+fn a_turn_that_failed_leaves_running_what_was_heard_of() {
+    let fails = |scene: &mut Scene, second| {
+        let failure = json!({ "error": "authentication_failed" });
+        scene.happens(second, &Happens::Hook(hook("StopFailure", &failure)));
+        scene.talk.left_running()
+    };
+    let mut scene = Scene::new();
+    scene.happens(1, &Happens::Hook(prompt("one")));
+    assert_eq!(fails(&mut scene, 2), Some(RunsOn::Nothing));
+    scene.happens(3, &Happens::Hook(prompt("two")));
+    let helper = json!({ "last_assistant_message": "", "background_tasks": [{ "id": "h" }] });
+    scene.happens(4, &Happens::Hook(hook("Stop", &helper)));
+    scene.happens(5, &Happens::Hook(prompt("three")));
+    assert_eq!(
+        fails(&mut scene, 6),
+        Some(RunsOn::MayBe),
+        "a helper of before"
+    );
+    scene.happens(7, &Happens::Hook(prompt("four")));
+    scene.happens(
+        8,
+        &Happens::Hook(tool("PreToolUse", "u9", "Bash", &count())),
+    );
+    assert_eq!(
+        fails(&mut scene, 9),
+        Some(RunsOn::MayBe),
+        "a call that is open"
+    );
+}
+
+#[test]
 fn a_step_of_which_only_the_end_was_heard_has_no_start() {
     let started = |scene: &Scene| match scene.line("u1").body {
         LineBody::Step { started_at, .. } => started_at,
@@ -898,4 +929,32 @@ fn a_turn_counts_from_when_the_person_sent_what_it_answers() {
     assert_eq!(since(&scene, 0), None, "its message was not heard");
     scene.happens(15, &Hook(prompt("Say hi")));
     assert_eq!(since(&scene, 0), at(15).moment(), "it came late");
+}
+
+#[test]
+fn what_claude_code_tells_itself_begins_a_turn_and_is_nobodys_message() {
+    let its_own = "<task-notification>\n<status>completed</status>\n</task-notification>";
+    let mut scene = Scene::new();
+    let mut second = 0;
+    let mut happens = |scene: &mut Scene, report: Value| {
+        second += 1;
+        scene.happens(second, &Hook(report));
+    };
+    happens(&mut scene, prompt("one"));
+    // While the turn runs it changes nothing.
+    happens(&mut scene, prompt(its_own));
+    happens(&mut scene, words("t1", "m1", 0, true, "It goes on."));
+    happens(&mut scene, stop("It goes on."));
+    happens(&mut scene, prompt(its_own));
+    happens(&mut scene, words("t2", "m2", 0, true, "It is over."));
+    happens(&mut scene, stop("It is over."));
+    let read = [
+        "person: one",
+        "agent: It goes on.",
+        "agent: It is over.",
+        "stands: Answered",
+    ];
+    assert_eq!(scene.rows(), read);
+    let lines = &scene.talk.view().lines;
+    assert!(lines[1].turn != lines[2].turn);
 }

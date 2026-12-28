@@ -243,7 +243,7 @@ export function OrganizationChartView({
             data-testid="organization-chart-aside"
             className={cn(
               'atlas-scroll-quiet min-w-0 border-t border-[color:var(--color-divider)] pt-6',
-              '@[60rem]/chart:sticky @[60rem]/chart:top-19 @[60rem]/chart:max-h-[calc(100dvh-6rem)] @[60rem]/chart:self-start @[60rem]/chart:overflow-y-auto @[60rem]/chart:border-t-0 @[60rem]/chart:border-l @[60rem]/chart:pt-0 @[60rem]/chart:pl-6',
+              '@[60rem]/chart:sticky @[60rem]/chart:top-19 @[60rem]/chart:max-h-[calc(100dvh-6rem-var(--app-status-bar-height,0px))] @[60rem]/chart:self-start @[60rem]/chart:overflow-y-auto @[60rem]/chart:border-t-0 @[60rem]/chart:border-l @[60rem]/chart:pt-0 @[60rem]/chart:pl-6',
             )}
           >
             {panel}

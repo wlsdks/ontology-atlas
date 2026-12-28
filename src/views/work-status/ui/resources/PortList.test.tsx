@@ -21,7 +21,7 @@ const line = (port: number, number: number, id: number): PortLine => ({ key: `${
 const LINES = [line(3000, 1, 11), line(5173, 2, 12)];
 const list = (lines = LINES, offersStand = true, begunAfterMs: number | null = null) => (
   <IntlProvider locale="en" messages={en}>
-    <PortList root={ROOT} lines={lines} begunAfterMs={begunAfterMs} notRead="" size="m" selected={null} offersStand={offersStand} dim={false} nowMs={FIXTURE_NOW_MS} />
+    <PortList root={ROOT} lines={lines} begunAfterMs={begunAfterMs} notRead="" selected={null} offersStand={offersStand} dim={false} nowMs={FIXTURE_NOW_MS} />
   </IntlProvider>
 );
 const buttons = () => screen.getAllByTestId('monitor-stop-server');
@@ -69,7 +69,7 @@ describe('a row', () => {
       outside([9229]),
     ]));
     expect(words()).toEqual([
-      '5173sample-4Node.jsrunning 41 min4Sample session 4Stop server',
+      '5173sample-4Node.jsStop serverrunning 41 min4Sample session 4',
       '3000storefrontNode.jsrunning 1 h 8 minAgent outside this repository',
       '3001Node.jsrunning 12 sAn agent',
       '31103111needs-contextserve-built-folder.mjsrunning 2 hOutside sessions',
@@ -80,11 +80,11 @@ describe('a row', () => {
     expect(within(screen.getByRole('list', { name: 'Apps and macOS' })).getAllByTestId('monitor-port')).toHaveLength(2);
   });
 
-  it('names eight ports and counts the rest, all of them in its tooltip and its spoken name', () => {
+  it('names two ports and counts the rest, all of them in its tooltip and its spoken name', () => {
     render(list([outside(Array.from({ length: 11 }, (_, index) => 4000 + index), { script: 'serve.mjs' })]));
     const more = screen.getByTestId('monitor-more-ports');
-    expect(more.title).toBe('4008 4009 4010');
-    expect(more.textContent).toBe('+34008 4009 4010');
+    expect(more.title).toBe('4002 4003 4004 4005 4006 4007 4008 4009 4010');
+    expect(more.textContent).toBe('+94002 4003 4004 4005 4006 4007 4008 4009 4010');
   });
 });
 
@@ -102,7 +102,7 @@ describe('a server on several ports', () => {
     render(list([vite]));
     press(buttons()[0]!);
     const row = screen.getByTestId('monitor-port');
-    expect(row.textContent).toMatch(/^440024678sample-1Node\.jsrunning 41 min1Sample session 1/);
+    expect(row.textContent).toMatch(/^440024678sample-1Node\.jsStop serverrunning 41 min1Sample session 1/);
     expect(row.contains(question())).toBe(true);
   });
 });

@@ -235,7 +235,7 @@ describe('controlClass — the eighth shape and the three axes', () => {
      * A step whose values are identical in both ramps makes the axis a no-op, so this must fail and say
      * to delete the compound for that step.
      */
-    const DIVERGING_STEPS = ['primary', 'secondary', 'tertiary'] as const;
+    const DIVERGING_STEPS = ['primary', 'secondary', 'tertiary', 'quaternary'] as const;
     const pairs: Array<[string, string]> = [];
     for (const step of DIVERGING_STEPS) {
       const app = cssVar(`--color-text-${step}`);
@@ -244,8 +244,8 @@ describe('controlClass — the eighth shape and the three axes', () => {
       expect(panel, `could not read --map-panel-text-${step}`).toBeTruthy();
       pairs.push([app as string, panel as string]);
     }
-    // Idling guard — if all three steps were not read, the assertion below passes on an empty set.
-    expect(pairs.length, 'could not pair any step of the two ramps').toBe(3);
+    // Idling guard — if all four steps were not read, the assertion below passes on an empty set.
+    expect(pairs.length, 'could not pair every step of the two ramps').toBe(4);
     /*
      * ⚠️ This started as "pass if any one differs", and `/gate-probe` caught that
      * it was **not a gate**: reverting one of the remapped steps to the same value
@@ -261,29 +261,6 @@ describe('controlClass — the eighth shape and the three axes', () => {
         `Delete the converged step from the value layer (one tone is enough for it), or delete the axis once every step has converged.\n` +
         same.join('\n'),
     ).toEqual([]);
-  });
-
-  it('quaternary is pinned to the converged state — if it diverges again the panel compound must be revived', () => {
-    /*
-     * Quaternary is pinned as converged in both ramps. It is not an alias `var()`: `prefers-contrast:
-     * more` raises only the global quaternary, which would invert it above tertiary in the panel ladder.
-     */
-    const app = cssVar('--color-text-quaternary');
-    const panel = cssVar('--map-panel-text-quaternary');
-    expect(app, 'could not read --color-text-quaternary').toBeTruthy();
-    expect(panel, 'could not read --map-panel-text-quaternary').toBeTruthy();
-    expect(
-      panel,
-      `quaternary diverged between the two ramps again (global ${app} · panel ${panel}), ` +
-        `so muted ink on the panel lost its basis. Restore the \`scope: 'panel', tone: 'muted'\` compound and update this pin.`,
-    ).toBe(app);
-    // The compound really is absent — `muted` emits one global token regardless of scope.
-    const onPanel = controlClass({ shape: 'chip', size: 'md', tone: 'muted', scope: 'panel' });
-    expect(
-      onPanel.includes('--map-panel-text-quaternary'),
-      'the state is converged but the panel compound came back — it is an idle branch emitting the same value. Delete it.',
-    ).toBe(false);
-    expect(onPanel).toContain('text-[color:var(--color-text-quaternary)]');
   });
 
   it('`scope: panel` changes only the ink — leaking into background or border makes a second colouring system', () => {

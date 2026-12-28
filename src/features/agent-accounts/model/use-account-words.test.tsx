@@ -22,16 +22,16 @@ const { accounts } = accountsOf(twoAccounts.accounts, {}, NOW);
 const [computer, work] = accounts;
 
 it.each<[AccountSignIn, object]>([
-  [{ is: 'asking', address: null, late: false }, { text: 'Checking…', tone: 'known' }],
-  [{ is: 'asking', address: 'a@x', late: false }, { text: 'a@x', tone: 'known', note: null }],
-  [{ is: 'signedIn', address: 'a@x' }, { text: 'a@x', tone: 'sure', note: null }],
-  [{ is: 'signedIn', address: null }, { text: 'Signed in', tone: 'state' }],
-  [{ is: 'switched', address: 'b@x', before: 'a@x' }, { text: 'b@x', tone: 'changed', note: 'It was a@x' }],
+  [{ is: 'asking', address: null, late: false }, { text: 'Checking…' }],
+  [{ is: 'asking', address: 'a@x', late: false }, { text: 'a@x', note: null }],
+  [{ is: 'signedIn', address: 'a@x' }, { text: 'a@x', note: null }],
+  [{ is: 'signedIn', address: null }, { text: 'Signed in' }],
+  [{ is: 'switched', address: 'b@x', before: 'a@x' }, { text: 'b@x', note: 'It was a@x' }],
   [{ is: 'key', name: 'ANTHROPIC_API_KEY' }, { text: 'ANTHROPIC_API_KEY', note: 'This key is used before the Work account' }],
-  [{ is: 'signedOut' }, { text: 'Not signed in', tone: 'state' }],
-  [{ is: 'shellDecides' }, { text: 'Your shell settings decide the account', tone: 'state', note: null }],
-  [{ is: 'folderGone' }, { text: 'The folder is not there', tone: 'changed' }],
-  [{ is: 'tooOld', address: 'a@x' }, { text: 'a@x', tone: 'known', note: 'Update Claude Code to see the account' }],
+  [{ is: 'signedOut' }, { text: 'Not signed in' }],
+  [{ is: 'shellDecides' }, { text: 'Your shell settings decide the account', note: null }],
+  [{ is: 'folderGone' }, { text: 'The folder is not there' }],
+  [{ is: 'tooOld', address: 'a@x' }, { text: 'a@x', note: 'Update Claude Code to see the account' }],
   [{ is: 'notRead', address: null }, { text: null, note: "Couldn't check the account" }],
   [{ is: 'noProgram', address: null }, { text: null, note: 'Your shell does not find the command claude.' }],
 ])('says %j', (state, words) => expect(wordsIn('en').signIn(state, work!, 'claude')).toMatchObject(words));
@@ -42,6 +42,14 @@ it('tells the two waits apart, and names the terminal\'s own account', () => {
   expect(words.signIn({ is: 'noShell', address: null }, computer!, 'claude').note).toContain('60초');
   expect(words.nameOf(computer!)).toBe('터미널 계정');
   expect(words.signIn({ is: 'key', name: 'K' }, null, 'codex').note).toBe('이 키가 터미널 계정보다 먼저 쓰여요');
+});
+
+it('marks the terminal\'s own account once it has a name', () => {
+  const words = wordsIn('ko');
+  const named = { ...computer!, name: '개인' };
+  expect([words.nameOf(named), words.markOf(named)]).toEqual(['개인', '터미널']);
+  expect([words.markOf(computer!), words.markOf(work!)]).toEqual([null, null]);
+  expect(words.signIn({ is: 'key', name: 'K' }, named, 'claude').note).toBe('이 키가 개인 계정보다 먼저 쓰여요');
 });
 
 it('says each refusal in its own words', () => {
@@ -62,11 +70,25 @@ it('gives each limit its name and reset, and an old one its time', () => {
   const shown = work!.usage as Extract<ShownUsage, { is: 'figures' }>;
   expect(words.figures(shown)).toEqual({
     limits: [
-      { name: '5시간', resets: '17:40에 초기화' },
-      { name: '주간', resets: expect.stringMatching(/^[일월화수목금토] 09:00에 초기화$/) },
+      { name: '5시간', resets: '17:40에 초기화', resetsIn: '3시간 뒤 초기화' },
+      { name: '주간', resets: expect.stringMatching(/^[일월화수목금토] 09:00에 초기화$/), resetsIn: '2일 18시간 뒤 초기화' },
     ],
     asOf: null,
   });
   expect(words.figures({ ...shown, isOld: true })).toMatchObject({ asOf: '14:20 기준' });
-  expect(words.noFigures({ is: 'afterAnswer' })).toBe('아직 받은 사용량이 없어요');
+  expect(words.noFigures({ is: 'afterAnswer' })).toBe('작업에서 이 계정으로 일을 시작하면 사용량이 보여요');
+});
+
+it.each([
+  [26 * 3_600_000, '1일 2시간 뒤 초기화', 'resets in 1 d 2 h'],
+  [24 * 3_600_000, '1일 뒤 초기화', 'resets in 1 d'],
+  [126 * 60_000, '2시간 6분 뒤 초기화', 'resets in 2 h 6 min'],
+  [60 * 60_000, '1시간 뒤 초기화', 'resets in 1 h'],
+  [59 * 60_000, '59분 뒤 초기화', 'resets in 59 min'],
+  [58 * 60_000 + 1, '59분 뒤 초기화', 'resets in 59 min'],
+  [20_000, '1분 뒤 초기화', 'resets in 1 min'],
+])('says how long %i ms are until a limit starts anew', (left, inKorean, inEnglish) => {
+  const shown: Extract<ShownUsage, { is: 'figures' }> = { is: 'figures', limits: [{ window: 'weekly', percent: 1, level: 'calm', resetsAt: NOW + left }], readAt: NOW, isOld: false };
+  expect(wordsIn('ko').figures(shown).limits[0]!.resetsIn).toBe(inKorean);
+  expect(wordsIn('en').figures(shown).limits[0]!.resetsIn).toBe(inEnglish);
 });

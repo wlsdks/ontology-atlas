@@ -677,7 +677,7 @@ describe('what a message lets the agent do', () => {
     const { talk, now } = await panel({ turnReadOnly: () => true });
     await act(async () => { void now().send('Only look'); });
     await waitFor(() => expect(now().talk.terminal).toBe('terminal-1'));
-    const { message } = talk.did.opened[0]!;
+    const message = talk.did.opened[0]!.message!;
     await act(async () => talk.tell({ kind: 'sending', message: { id: 'm1', text: message, state: { kind: 'typing' } } }));
     expect(now().talk.turnMessage).toBe('m1');
     expect(users(now().events)).toHaveLength(1);
@@ -690,7 +690,7 @@ describe('what a message lets the agent do', () => {
     let sent!: Promise<boolean>;
     await act(async () => { sent = now().send('Only look'); });
     await waitFor(() => expect(now().talk.terminal).toBe('terminal-1'));
-    const { message } = talk.did.opened[0]!;
+    const message = talk.did.opened[0]!.message!;
     await act(async () => talk.tell({ kind: 'heard', hears: 'nothing', lastHeardAt: null }, { kind: 'sending', message: { id: 'm1', text: message, state: { kind: 'not-entered', why: 'nothing-holds' } } }));
     expect(await act(async () => sent)).toBe(false);
     expect(now().status).toBe('ready');
@@ -841,6 +841,48 @@ it('says a mode that lets writes pass where somebody moved it, and not where eac
   expect(strict.talk.did.stopped).toEqual([]);
 });
 
+describe('a terminal that is opened with nothing sent', () => {
+  const atItsLine = (talk: StandinTalk, hears: TalkView['hears'] = 'yes') => act(async () => talk.tell({ kind: 'heard', hears, lastHeardAt: null }));
+  const opened = (terminal: string): TalkOpened => ({ kind: 'opened', terminal, fixCommands: null, hand: { kind: 'none' }, standsIn: null });
+  /** Its terminal comes once `comes` is called. */
+  async function opening(more: Partial<UseTalkSessionOptions> = {}) {
+    const shown = await panel(more);
+    let comes!: (opened: TalkOpened) => void;
+    shown.talk.next.open = new Promise((resolve) => { comes = resolve; });
+    let press!: Promise<boolean>;
+    await act(async () => { press = shown.now().talk.openTerminal(); });
+    return { ...shown, press, comes: (what: TalkOpened) => act(async () => comes(what)) };
+  }
+
+  it('starts once with what the next message would have, and takes what is typed there as a turn', async () => {
+    const { talk, now, press, comes } = await opening({ asksEachWrite: true });
+    let again!: Promise<boolean>;
+    await act(async () => { again = now().talk.openTerminal(); });
+    await comes(opened('terminal-1'));
+    expect(await Promise.all([press, again])).toEqual([true, true]);
+    expect(talk.did.opened).toHaveLength(1);
+    expect(talk.did.opened[0]).toMatchObject({ message: null, conversation: { kind: 'new' }, limitOfTalk: 'asks-each-write', handFor: null });
+    expect(now()).toMatchObject({ status: 'ready', isUp: true, events: [] });
+    await atItsLine(talk);
+    await act(async () => talk.begin('Typed there', 'elsewhere'));
+    expect(now().status).toBe('thinking');
+    expect(users(now().events)).toHaveLength(1);
+  });
+
+  it('gets the message that was sent meanwhile, once, when it stands at its line', async () => {
+    const { talk, now, comes } = await opening();
+    await act(async () => { void now().send('Hello'); });
+    expect(users(now().events)).toHaveLength(1);
+    await comes(opened('terminal-1'));
+    expect(talk.did.sent).toEqual([]);
+    await atItsLine(talk);
+    await waitFor(() => expect(talk.did.sent.map(({ terminal, text }) => [terminal, text])).toEqual([['terminal-1', 'Hello']]));
+    await act(async () => talk.begin('Hello'));
+    expect(talk.did.opened).toHaveLength(1);
+    expect(users(now().events)).toHaveLength(1);
+  });
+});
+
 it('takes another mode by going on in a new terminal', async () => {
   const { talk, now, sent } = await working();
   await act(async () => { talk.finish(); await sent; });
@@ -949,6 +991,90 @@ describe('choosing the model', () => {
     await act(async () => { void now().send('Go on'); });
     await waitFor(() => expect(talk.did.opened).toHaveLength(1));
     expect(talk.did.opened[0]).toMatchObject({ model: 'opus', conversation: { kind: 'goes-on' } });
+  });
+
+  describe('goes on with what was chosen in the conversation', () => {
+    const shown = (now: () => ReturnType<typeof useTalkSession>) => [now().choices.currentModelId, now().choices.currentEffort];
+    /** One that ran with Sonnet, thinking long, and rests. */
+    const chosenIn = async () => {
+      const talk = standinTalk();
+      const one = await panel({}, talk);
+      await act(async () => one.now().chooseModel('sonnet'));
+      await act(async () => one.now().chooseEffort('high'));
+      let sent!: Promise<boolean>;
+      await act(async () => { sent = one.now().send('Write it down'); });
+      await waitFor(() => expect(talk.did.opened).toHaveLength(1));
+      await act(async () => talk.begin('Write it down', 'at-the-start'));
+      await act(async () => { talk.finish(); await sent; });
+      return { ...one, talk, id: talk.did.opened[0]!.id };
+    };
+    const leftAndBack = async ({ hook, talk }: { hook: { unmount: () => void }; talk: StandinTalk }) => {
+      hook.unmount();
+      await act(async () => {});
+      const back = await panel({ resumeLatest: true }, talk);
+      await waitFor(() => expect(back.now().status).toBe('ready'));
+      return back;
+    };
+
+    it('as its panel is there again, whatever another conversation of the folder was given', async () => {
+      const one = await chosenIn();
+      rememberModel(ROOT, 'claude-acp', 'haiku');
+      const { now } = await leftAndBack(one);
+      expect([now().sessionId, ...shown(now)]).toEqual([one.id, 'sonnet', 'high']);
+      expect(offers(now().choices), 'it keeps the one it ran with').not.toContain('the-persons');
+      await act(async () => { void now().send('Go on'); });
+      await waitFor(() => expect(one.talk.did.opened).toHaveLength(2));
+      expect(one.talk.did.opened[1]).toMatchObject({ model: 'sonnet', effort: 'high', conversation: { kind: 'goes-on' } });
+    });
+
+    it('as it is opened from the past ones', async () => {
+      const { talk, now, id } = await chosenIn();
+      await act(async () => now().switchSession(null));
+      await act(async () => now().chooseModel('haiku'));
+      await act(async () => now().chooseEffort(null));
+      await act(async () => now().switchSession(id));
+      expect([now().sessionId, ...shown(now)]).toEqual([id, 'sonnet', 'high']);
+      expect(talk.did.opened).toHaveLength(1);
+    });
+
+    it('though nothing was sent since', async () => {
+      const one = await chosenIn();
+      await act(async () => one.now().chooseModel('opus'));
+      await act(async () => one.now().chooseEffort(null));
+      const { now } = await leftAndBack(one);
+      expect(shown(now)).toEqual(['opus', null]);
+    });
+
+    it('beside what is chosen before it stands', async () => {
+      const { hook, talk } = await chosenIn();
+      hook.unmount();
+      const { result } = renderHook(() => useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, undoableTurns: true, rememberChoices: true, resumeLatest: true } as UseTalkSessionOptions, talk.wire));
+      await act(async () => result.current.chooseEffort('low'));
+      await act(async () => result.current.start());
+      expect(shown(() => result.current)).toEqual(['sonnet', 'low']);
+    });
+
+    it('but not with a model that gave way to another in its terminal', async () => {
+      const one = await chosenIn();
+      await act(async () => { void one.now().send('Go on'); });
+      for (const model of ['claude-sonnet-5', 'claude-opus-5']) await act(async () => one.talk.tell({ kind: 'runs-with', runsWith: { mode: null, model } }));
+      const { now } = await leftAndBack(one);
+      expect(shown(now)).toEqual(['the-persons', null]);
+      await act(async () => { void now().send('Go on'); });
+      await waitFor(() => expect(one.talk.did.opened).toHaveLength(2));
+      expect(one.talk.did.opened[1]!.model).toBeNull();
+    });
+
+    it('also where it was cleared in its terminal and is another one since', async () => {
+      const { talk, now, id } = await chosenIn();
+      talk.relist(id, { terminal: null });
+      talk.keep('c-8', {}, { terminal: 'terminal-1', words: 'After the clear' });
+      await act(async () => { const sent = now().send('Go on'); talk.begin('Go on'); talk.finish(); await sent; });
+      await waitFor(() => expect(now().talk.shows).toBe('c-8'));
+      await act(async () => now().switchSession(id));
+      await act(async () => now().switchSession('c-8'));
+      expect([now().sessionId, ...shown(now)]).toEqual(['c-8', 'sonnet', 'high']);
+    });
   });
 
   it('is no longer said to be the chosen one once another was picked in the terminal', async () => {

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { readSubject } from "./read-subject";
+import { mergedAlone, readSubject } from "./read-subject";
 
 const read = (subject: string, pullRequestTitle: string | null = null) => {
   const { kind, scope, title, pullRequest } = readSubject({ subject, pullRequestTitle });
@@ -22,4 +22,11 @@ it("leaves a subject in another form whole", () => {
   for (const subject of ["Merge branch 'side'", "note: call the shop", "fix:", "fix(shop):", "(#12)", "주문 취소 문서를 더한다", ""]) {
     expect(read(subject)).toEqual([null, null, subject, null]);
   }
+});
+
+it("says of a merge that Git named only what was merged, and leaves a person's words alone", () => {
+  expect(mergedAlone("Merge remote-tracking branch 'origin/main' into feat/work-list")).toBe("Merge origin/main");
+  expect(mergedAlone("Merge branch 'fix/tabs' into main")).toBe("Merge fix/tabs");
+  expect(mergedAlone("Merge branch 'fix/tabs'")).toBe("Merge fix/tabs");
+  for (const own of ["Merge branch 'fix/tabs' into main, tests left out", "Merge pull request #7 from a/b", "Merge the two lists"]) expect(mergedAlone(own)).toBe(own);
 });

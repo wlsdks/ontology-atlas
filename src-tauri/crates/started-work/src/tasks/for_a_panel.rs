@@ -1,38 +1,101 @@
-//! The agent of a panel, which is of no task. It is in one of the same terminals and on the terminal's own
-//! account, whose plan it uses.
+//! The agent of a panel, which is of no task. It is in one of the same terminals, and on an account as a task
+//! is: a new conversation on the one that a new task of the project opens on, one that goes on on its own.
 
 use std::path::Path;
 use std::sync::Arc;
 use std::time::SystemTime;
 
+use agent_accounts::{Account, Refusal as AccountRefusal};
 use agent_talk::TurnLimit;
 use confined_files::epoch_milliseconds;
 use machine_calls::process_key::ProcessKey;
 use terminal_host::{HearsTalk, HeldFrom, Opening, Program, Refusal, RuledRun, Size};
 
 use super::StartedWork;
-use crate::terminals::At;
+use super::who_is_signed_in::OpensWith;
+use crate::terminals::{At, account_folder};
+
+/// An account of the list that the program said it opens with, or is to be signed in to.
+pub struct CheckedAccount {
+    account: Account,
+    with: OpensWith,
+}
 
 impl StartedWork {
-    /// The new terminal's id.
+    /// The account a new conversation about `repository` opens on. `None` for the terminal's own.
+    pub fn account_of_a_new_talk(
+        &self,
+        repository: &Path,
+    ) -> Result<Option<Account>, AccountRefusal> {
+        let account = self.accounts.of_a_new_task(repository)?;
+        if let Some(account) = &account {
+            self.accounts.is_of_a_task(&account.folder);
+        }
+        Ok(account)
+    }
+
+    pub fn some_project_has_its_own_account(&self) -> Result<bool, AccountRefusal> {
+        self.accounts.some_project_has_its_own()
+    }
+
+    /// Whether a conversation is kept on an account that the person took off the list.
+    pub fn left_the_list(&self, account: &Account) -> bool {
+        self.accounts.left_the_list(account.id)
+    }
+
+    pub fn has_several_accounts(&self) -> bool {
+        self.accounts.has_several()
+    }
+
+    pub fn name_of_the_terminals_account(&self) -> Option<String> {
+        self.accounts.name_of_the_terminals()
+    }
+
+    /// The account that a conversation is kept on, as the list has it now.
+    pub fn account_now(&self, kept: &Account) -> Account {
+        let account = self.accounts.as_it_is_now(kept);
+        self.accounts.is_of_a_task(&account.folder);
+        account
+    }
+
+    /// Asks the program who is signed in, as before each start of a task, which may take seconds.
+    pub fn check_account_of_a_talk(
+        &self,
+        account: Account,
+        folder: &Path,
+    ) -> Result<CheckedAccount, AccountRefusal> {
+        if !account.folder_is_there() {
+            return Err(AccountRefusal::FolderGone);
+        }
+        let checked = self.is_on_its_account(&account, folder.to_path_buf(), || false);
+        let with = checked.unwrap_or(Err(AccountRefusal::NotKnown))?;
+        Ok(CheckedAccount { account, with })
+    }
+
+    /// The new terminal's id. Without an `account` it opens on the terminal's own.
     pub fn open_for_a_panel(
         &self,
         folder: &Path,
+        account: Option<&CheckedAccount>,
         size: Size,
         run: RuledRun,
         talk: Arc<dyn HearsTalk>,
     ) -> Result<String, Refusal> {
         let place = At {
             folder,
-            account: None,
+            account: account.map(|one| &one.account),
         };
         let opened_at = epoch_milliseconds(SystemTime::now());
+        // Whoever signs in there may be someone else, whose figures are not the account's.
+        let is_the_account_s = account.is_none_or(|one| one.with == OpensWith::TheAccount);
+        let status_line = is_the_account_s.then(|| self.status_line(place, opened_at));
+        let of_the_list = account_folder(run.program, place);
         self.host.open(Opening {
             folder: folder.to_path_buf(),
             size,
             program: Program::Ruled(Box::new(run)),
-            account: None,
-            status_line: self.status_line(place, opened_at),
+            account: of_the_list,
+            status_line: status_line.flatten(),
             talk: Some(talk),
         })
     }

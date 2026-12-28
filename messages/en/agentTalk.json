@@ -31,6 +31,7 @@
   "composerLabel": "Message",
   "send": "Send",
   "stop": "Stop",
+  "stopKey": "Stop (Esc)",
   "stoppedBeforeAnswer": "Stopped before the agent answered. Nothing was written.",
   "stoppedMidway": "Stopped. What you see is everything that arrived.",
   "endedOnRefusal": "This agent stops when a request is refused. Tell it what to do instead.",
@@ -246,6 +247,7 @@
   "modeUnverifiedHint": "Not checked yet.",
   "runtimePicker": "Agent to chat with",
   "answerer": {
+    "terminalAccount": "Terminal account",
     "another": "Has its own chat",
     "anotherEnds": "Picking one stops this answer",
     "afterTurn": "Can change once this answer is done",
@@ -429,6 +431,7 @@
       "goOn": "Go on here anyway"
     },
     "talkOpen": {
+      "account": "Account: {account}",
       "title": "{program} did not start",
       "door": "Open Agent setup"
     },
@@ -602,6 +605,7 @@
       "untoldCodex": "This conversation shows only in the terminal, because Codex tells Atlas nothing here. Atlas's hooks may not be trusted in Codex."
     },
     "terminal": {
+      "coming": "Opening the terminal",
       "trusts": "{program} asks whether you trust this folder. If you do, choose “Yes” and press Enter. “No” is selected at first, so Enter alone closes {program}.",
       "trustsCodex": "Codex asks whether you trust this folder. “Yes” is selected at first, so Enter alone trusts it. If you do not, choose “No”, and Codex closes.",
       "letsHooksRun": "Codex asks whether you trust Atlas's hooks: with them it tells Atlas what to show. Choose “Review hooks” to read them first. “Trust all” also trusts the hooks of this repository. After an update of Atlas, Codex may ask again.",
@@ -706,6 +710,11 @@
       "status": "Model, account, settings",
       "usage": "How much was used"
     }
+  },
+  "fileList": {
+    "label": "Files",
+    "foot": "Enter or Tab writes the name. Esc closes the list.",
+    "footInFolder": "Enter or Tab writes the marked name. Space keeps this folder."
   },
   "awaitedBy": "A request to {agent} is waiting for this answer"
 }

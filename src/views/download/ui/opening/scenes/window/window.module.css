@@ -1,0 +1,662 @@
+/* Its own stacking context: the spill of light mixes with the window and never with the page. */
+.root {
+  /* The light of what was left out, from its lit edge to what it throws on the window and past it. */
+  --lit-edge: rgba(255, 200, 96, 0.85);
+  --lit-top-edge: rgba(255, 236, 190, 0.55);
+  --lit-near: rgba(250, 176, 62, 0.42);
+  --lit-far: rgba(236, 150, 40, 0.34);
+  --spill-heart: rgba(224, 146, 52, 0.3);
+  --spill-middle: rgba(190, 112, 34, 0.17);
+  --spill-end: rgba(120, 66, 18, 0.075);
+  --leak-heart: rgba(244, 183, 49, 0.17);
+
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--window-text-bottom) + 22px);
+  bottom: 50px;
+  isolation: isolate;
+  width: min(1120px, calc(100vw - 64px));
+  margin: 0 auto;
+}
+
+.root:lang(ko) {
+  word-break: keep-all;
+}
+
+.root:lang(ja) {
+  line-break: strict;
+  word-break: auto-phrase;
+}
+
+.root:lang(zh) {
+  line-break: strict;
+  word-break: normal;
+}
+
+.leak {
+  position: absolute;
+  top: -190px;
+  right: -300px;
+  width: 900px;
+  height: 640px;
+  background: radial-gradient(closest-side, var(--leak-heart), var(--color-amber-source-a06) 48%, transparent);
+  pointer-events: none;
+}
+
+.window {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--color-canvas);
+  box-shadow:
+    0 0 0 1px var(--color-border-strong),
+    0 40px 90px -20px rgba(0, 0, 0, 0.8);
+  text-align: left;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  letter-spacing: -0.003em;
+  color: var(--color-text-secondary);
+}
+
+.window b {
+  font-weight: var(--font-weight-emphasis);
+  color: var(--color-text-primary);
+}
+
+.code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.added {
+  color: #8fc48a;
+}
+
+.removed {
+  margin-left: 8px;
+  color: #df928b;
+}
+
+/* The title bar */
+
+.bar {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.lights {
+  position: absolute;
+  left: 18px;
+  display: flex;
+  gap: 8px;
+}
+
+.lights > span {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #33322f;
+}
+
+.place {
+  position: absolute;
+  left: 92px;
+  color: var(--color-text-tertiary);
+}
+
+.place b {
+  margin-left: 8px;
+}
+
+.barJob {
+  position: absolute;
+  left: 324px;
+}
+
+/* The rail */
+
+.rail {
+  position: absolute;
+  z-index: 4;
+  top: 44px;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 64px;
+  padding: 8px 0;
+  border-right: 1px solid var(--color-divider);
+  border-radius: 0 0 0 12px;
+  background: var(--color-canvas);
+}
+
+.railEntry {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 60px;
+  padding: 2px 0;
+  font-size: 10.5px;
+  line-height: 14px;
+  color: var(--color-text-tertiary);
+}
+
+.railEntry > span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 25px;
+  border-radius: 7px;
+}
+
+.railEntry svg {
+  width: 18px;
+  height: 18px;
+}
+
+.railEntryOpen {
+  font-weight: var(--font-weight-emphasis);
+  color: var(--color-text-primary);
+}
+
+.railEntryOpen > span {
+  background: var(--color-elevated);
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+}
+
+.railGap {
+  height: 8px;
+}
+
+.screen {
+  position: absolute;
+  inset: 44px 0 0 64px;
+}
+
+/* The list of jobs */
+
+.jobs {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 236px;
+  border-right: 1px solid var(--color-divider);
+  background: var(--color-panel);
+}
+
+.selection {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 44px;
+  background: rgba(255, 255, 255, 0.075);
+  transform-origin: 0 0;
+}
+
+.newJob,
+.job {
+  position: absolute;
+  inset-inline: 0;
+  height: 56px;
+  padding: 9px 14px 0 38px;
+}
+
+.newJob {
+  top: 0;
+  height: 44px;
+  padding-top: 12px;
+}
+
+.newJob > svg,
+.job > svg {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+}
+
+.newJob > svg {
+  top: 14px;
+}
+
+.dot {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-text-tertiary);
+}
+
+.jobName,
+.openJobName {
+  display: block;
+  white-space: nowrap;
+}
+
+.openJobName {
+  color: var(--color-text-primary);
+}
+
+.jobState {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 1px;
+  font-size: 12.5px;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--color-text-tertiary);
+}
+
+/* The conversation */
+
+.conversation {
+  position: absolute;
+  inset: 0 372px 0 236px;
+}
+
+.conversation > div {
+  position: absolute;
+  inset: 0 32px;
+}
+
+.message {
+  position: absolute;
+  top: 18px;
+  right: 0;
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: var(--color-elevated);
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+  white-space: nowrap;
+  color: var(--color-text-primary);
+}
+
+.step {
+  position: absolute;
+  inset-inline: 0;
+  display: grid;
+  grid-template-columns: 124px 1fr auto;
+  height: 24px;
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+.step .added {
+  color: var(--color-text-secondary);
+}
+
+.step .code,
+.edit > span:first-child,
+.edit .added {
+  color: var(--color-text-tertiary);
+}
+
+.edit .code {
+  color: var(--color-text-secondary);
+}
+
+.said {
+  position: absolute;
+  top: 254px;
+  left: 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--color-text-primary);
+}
+
+.footer {
+  position: absolute;
+  inset: auto 0 70px;
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-text-tertiary);
+}
+
+.finished b {
+  margin-right: 8px;
+}
+
+.runningDot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 9px;
+  border-radius: 50%;
+  background: var(--color-text-primary);
+  vertical-align: 1px;
+}
+
+.writeBox {
+  position: absolute;
+  inset: auto 0 14px;
+  height: 44px;
+  padding: 12px 16px 13px;
+  border-radius: 10px;
+  background: var(--color-panel);
+  box-shadow: inset 0 0 0 1px var(--color-divider);
+  color: var(--color-text-quaternary);
+}
+
+.writeBox > span {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-elevated);
+}
+
+.writeBox svg {
+  position: absolute;
+  inset: 7px;
+  width: 14px;
+  height: 14px;
+}
+
+/* The report */
+
+.report {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 372px;
+  border-left: 1px solid var(--color-divider);
+  border-radius: 0 0 12px;
+  background: var(--color-panel);
+}
+
+.report > div {
+  position: absolute;
+  inset: 0 22px;
+}
+
+.reportHeading {
+  position: absolute;
+  inset: 12px 0 auto;
+  white-space: nowrap;
+}
+
+.reportHeading > span {
+  margin-left: 4px;
+}
+
+.section {
+  position: absolute;
+  inset-inline: 0;
+}
+
+.section b {
+  margin-right: 8px;
+}
+
+.section p {
+  position: relative;
+  margin-top: 2px;
+  padding-left: 12px;
+}
+
+.section p::before {
+  position: absolute;
+  left: 0;
+  color: var(--color-text-quaternary);
+  content: '-';
+}
+
+.leftOut {
+  z-index: 3;
+  transform-origin: 0 10%;
+}
+
+.leftOut b {
+  color: var(--color-status-warning);
+}
+
+.leftOut p {
+  color: var(--color-text-primary);
+}
+
+.leftOut > :not(.glow) {
+  position: relative;
+}
+
+.glow {
+  position: absolute;
+  inset: -11px -13px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #46310f, #2e2009);
+  box-shadow:
+    inset 0 0 0 1px var(--lit-edge),
+    inset 0 1px 0 var(--lit-top-edge),
+    0 0 26px var(--lit-near),
+    0 0 90px var(--lit-far),
+    0 18px 30px -10px rgba(0, 0, 0, 0.45);
+}
+
+.spill {
+  position: absolute;
+  z-index: 2;
+  top: -250px;
+  right: -390px;
+  width: 1180px;
+  height: 760px;
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 46%,
+    var(--spill-heart),
+    var(--spill-middle) 24%,
+    var(--spill-end) 52%,
+    transparent 98%
+  );
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.file {
+  position: absolute;
+  inset-inline: 0;
+  display: grid;
+  grid-template-columns: 1fr 34px 34px 74px;
+  align-items: center;
+  height: 24px;
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+.file .removed {
+  margin: 0;
+}
+
+.changeBar {
+  display: flex;
+  gap: 1px;
+  justify-self: end;
+  width: 60px;
+  height: 4px;
+  transform-origin: 0 0;
+}
+
+.addedBlock {
+  background: #8fc48a;
+}
+
+.removedBlock {
+  background: #df928b;
+}
+
+/* The form a job is written in */
+
+.form {
+  position: absolute;
+  inset: 0 0 0 236px;
+}
+
+.formBackdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--color-canvas);
+}
+
+.formBox,
+.notes {
+  --form-width: min(560px, 100% - 48px);
+
+  position: absolute;
+  left: 50%;
+  width: var(--form-width);
+  margin-left: calc(var(--form-width) / -2);
+}
+
+.formBox {
+  top: 76px;
+  height: 112px;
+  border-radius: 12px;
+  background: var(--color-elevated);
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+  transform-origin: 0 0;
+}
+
+.formChoices {
+  position: absolute;
+  bottom: 17px;
+  left: 20px;
+}
+
+.formChoices > span {
+  margin-left: 18px;
+}
+
+.formChoices > span > span {
+  margin-left: 6px;
+  color: var(--color-text-primary);
+}
+
+.start {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  height: 34px;
+  padding: 0 15px;
+  border-radius: 7px;
+  background: var(--color-indigo-brand);
+  line-height: 34px;
+  font-weight: var(--font-weight-emphasis);
+  color: var(--color-text-on-accent);
+}
+
+.startWaiting {
+  filter: brightness(0.62);
+}
+
+.notes {
+  top: 202px;
+  padding-left: 4px;
+  color: var(--color-text-tertiary);
+}
+
+.notes p + p {
+  margin-top: 8px;
+  color: var(--color-text-secondary);
+}
+
+.notes svg {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  border-radius: 4px;
+  background: var(--color-elevated);
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+  vertical-align: -3px;
+}
+
+.sentence {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+}
+
+.caret {
+  display: inline-block;
+  width: 1.5px;
+  height: 16px;
+  margin-left: 2px;
+  background: var(--color-text-primary);
+  vertical-align: -3px;
+}
+
+/* A low window keeps the conversation and gives up what stands around it. */
+
+.short .writeBox {
+  display: none;
+}
+
+.short .footer {
+  bottom: 14px;
+}
+
+.short .said {
+  top: 250px;
+}
+
+.short .railEntry {
+  padding: 3px 0;
+  font-size: 0;
+  line-height: 0;
+}
+
+.short .formBox {
+  top: 52px;
+}
+
+.short .notes {
+  top: 178px;
+}
+
+@media (max-width: 1180px) {
+  .jobs,
+  .barJob {
+    display: none;
+  }
+
+  .conversation,
+  .form {
+    left: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .report {
+    width: 320px;
+  }
+
+  .conversation {
+    right: 320px;
+  }
+
+  .conversation > div {
+    inset: 0 20px;
+  }
+
+  .step {
+    grid-template-columns: 120px 1fr auto;
+  }
+
+  .edit .removed {
+    margin-left: 5px;
+  }
+
+  .finished > span:last-child {
+    display: none;
+  }
+}

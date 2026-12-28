@@ -182,15 +182,12 @@ export function AppNavRail({
         className,
       )}
     >
-      {/*
-       * The rail's share of the title bar: it holds the macOS window buttons and moves the window.
-       * Beside a page's title bar it carries that bar's hairline, so the two read as one bar.
-       */}
+      {/* The rail's share of the title bar: it holds the macOS window buttons and moves the window. */}
       <div
         aria-hidden
         data-tauri-drag-region=""
         data-testid="app-nav-rail-title-cell"
-        className="h-[var(--app-title-bar-height)] w-full shrink-0 border-[color:var(--color-divider)] group-has-[[data-page-header-bar]]/shell:border-b"
+        className="h-[var(--app-title-bar-height)] w-full shrink-0"
       />
       {/*
        * One provider for the whole rail, so one label shows at a time and the next tile's follows at once.
@@ -198,7 +195,7 @@ export function AppNavRail({
        */}
       <TooltipProvider delayDuration={RAIL_HINT_DELAY_MS} disableHoverableContent={!isNamed}>
       {/* Only the destinations pane scrolls; the utility tier never shrinks. */}
-      <div className="flex min-h-0 w-full flex-1 flex-col items-center border-r border-[color:var(--color-border-soft)] pt-2 pb-3">
+      <div className="flex min-h-0 w-full flex-1 flex-col items-center pt-2 pb-3">
       <nav
         aria-label={t("ariaLabel")}
         className="flex w-full min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain"

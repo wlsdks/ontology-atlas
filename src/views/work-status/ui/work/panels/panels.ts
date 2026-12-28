@@ -9,17 +9,18 @@ export interface PanelChoice {
   readonly narrow: Panel | 'none';
 }
 
-const RAIL = 64;
-export const LIST_WIDTH = 248;
+/** Between the page's sheet and the window's right edge, `--page-sheet-gap`. */
+const SHEET_GAP = 8;
+export const LIST_WIDTH = 280;
 const RESULT_LEAST = 380;
 const AGENT_COLUMNS = 80;
 const AGENT_INSETS = 36;
 
-/** The narrowest window in which both panels leave the agent 80 columns of letters `cell` pixels wide. */
-export const bothStandFrom = (cell: number): number => RAIL + LIST_WIDTH + RESULT_LEAST + AGENT_COLUMNS * cell + AGENT_INSETS;
+/** The narrowest window in which both panels leave the agent 80 columns of letters `cell` pixels wide, beside a rail of `rail`. */
+export const bothStandFrom = (cell: number, rail: number): number => rail + SHEET_GAP + LIST_WIDTH + RESULT_LEAST + AGENT_COLUMNS * cell + AGENT_INSETS;
 
 /** In root letters, as each panel is drawn: the list, the result between its least and most, and the least that is read as a middle. */
-const LIST_REM = 15.5;
+const LIST_REM = 17.5;
 const RESULT_REM = [23.75, 40] as const;
 const RESULT_SHARE = 0.28;
 const MIDDLE_REM = 36;
@@ -27,10 +28,10 @@ const MIDDLE_REM = 36;
 /** How many panels stand beside a middle that can still be read. In `none` one stands only as long as the person has it open. */
 export type Room = 'both' | 'one' | 'none';
 
-export function roomIn(width: number, { cell, rem }: { cell: number; rem: number }): Room {
-  const middleBeside = (panels: number) => width - RAIL - panels;
+export function roomIn(width: number, { cell, rem, rail }: { cell: number; rem: number; rail: number }): Room {
+  const middleBeside = (panels: number) => width - rail - SHEET_GAP - panels;
   const result = Math.min(Math.max(RESULT_REM[0] * rem, RESULT_SHARE * width), RESULT_REM[1] * rem);
-  if (width >= bothStandFrom(cell) && middleBeside(LIST_REM * rem + result) >= MIDDLE_REM * rem) return 'both';
+  if (width >= bothStandFrom(cell, rail) && middleBeside(LIST_REM * rem + result) >= MIDDLE_REM * rem) return 'both';
   return middleBeside(LIST_REM * rem) >= MIDDLE_REM * rem ? 'one' : 'none';
 }
 

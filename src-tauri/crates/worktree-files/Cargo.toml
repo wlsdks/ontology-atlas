@@ -20,6 +20,8 @@ doctest = false
 typescript = ["dep:ts-rs", "agents-at-work/typescript", "atlas-contract/typescript"]
 
 [dependencies]
+# The names of a folder's files are read once for everybody who asks.
+actor-kit = { path = "../actor-kit" }
 act-door = { path = "../act-door" }
 agents-at-work = { path = "../agents-at-work" }
 atlas-contract = { path = "../atlas-contract" }
@@ -27,6 +29,8 @@ confined-files = { path = "../confined-files" }
 git-calls = { path = "../git-calls" }
 granted-vault = { path = "../granted-vault" }
 machine-calls = { path = "../machine-calls" }
+# What the reader of those names runs on; the app already links it.
+tokio = { version = "1.53.3", features = ["rt"] }
 notify-debouncer-full = "0.8"
 serde = { version = "1", features = ["derive"] }
 sha2 = { version = "0.11.1", default-features = false }

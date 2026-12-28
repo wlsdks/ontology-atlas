@@ -7,9 +7,9 @@ import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui';
 
 import { shortNamesOf } from '../../../model/work/file-names';
-import { FOCUS_CLASS } from '../work-classes';
-import { listedPathOf, paragraphsOf, piecesOf, piecesOfWords, type SaidPiece } from './said-pieces';
-import { SaidText, type NamedFiles } from './SaidText';
+import { FOCUS_CLASS, RAISED_CLASS } from '../work-classes';
+import { blocksOfWords, listedPathOf, piecesOf, piecesOfWords, type SaidPiece } from './said-pieces';
+import { plain, SaidText, type NamedFiles } from './SaidText';
 import { useHeadWords, useWentOnWords } from './use-came-words';
 import { useReadInSight } from './use-read-in-sight';
 import { countOf, headOf, laterEndOf, qualifiersOf, sectionsOf, type CameHead, type SectionName } from './what-came';
@@ -57,10 +57,10 @@ function OneEnd({ end: { came, report: asked }, isBack = false, agentName, nowMs
   const lines = qualifiersOf(came, asked);
   const hasMore = lines.length > 0 || told.kind !== 'nothing';
   return (
-    <section data-testid="work-came" data-how={head.is} aria-label={headWords} className="flex min-h-10 shrink flex-col border-b border-[color:var(--color-divider)]">
-      <div className="flex h-10 flex-none items-center gap-2 pl-4 pr-2 text-body leading-body">
-        <p className="flex min-w-0 flex-1 gap-2">
-          <span data-testid="work-came-how" className={cn('flex-none', head.is === 'failed' ? 'text-[color:var(--workshop-act-text)]' : 'text-[color:var(--color-text-primary)]')}>{headWords}</span>
+    <section data-testid="work-came" data-how={head.is} aria-label={headWords} className={cn('flex min-h-11 shrink flex-col rounded-panel', RAISED_CLASS)}>
+      <div className="flex h-11 flex-none items-center gap-2 pl-4 pr-2 text-body leading-body">
+        <p className="flex min-w-0 flex-1 items-baseline gap-2">
+          <span data-testid="work-came-how" className={cn('flex-none text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]', head.is === 'failed' ? 'text-[color:var(--workshop-act-text)]' : 'text-[color:var(--color-text-primary)]')}>{headWords}</span>
           {told.kind === 'nothing' ? null : <span className="truncate text-[color:var(--color-text-tertiary)]">{t(told.kind === 'report' ? 'report' : 'words', { agent: agentName })}</span>}
         </p>
         {hasMore ? (
@@ -118,9 +118,13 @@ function withNames(files: SaidProps['files'], pieces: readonly SaidPiece[]): Nam
 }
 
 function Words({ text, files, titleOf }: SaidProps & { text: string }) {
-  const paragraphs = paragraphsOf(text).map((paragraph) => piecesOfWords(paragraph, files.listed));
-  const named = withNames(files, paragraphs.flat());
-  return <div className="grid gap-2 text-[color:var(--color-text-secondary)]">{paragraphs.map((pieces, index) => <p key={index} dir="auto" className="whitespace-pre-line"><SaidText pieces={pieces} files={named} titleOf={titleOf} /></p>)}</div>;
+  const blocks = blocksOfWords(text).map(({ kind, text: said }) => ({ code: kind === 'code' ? said : null, pieces: kind === 'code' ? [] : piecesOfWords(said, files.listed) }));
+  const named = withNames(files, blocks.flatMap(({ pieces }) => pieces));
+  return <div className="grid gap-2 text-[color:var(--color-text-secondary)]">{blocks.map(({ code, pieces }, index) => (
+    code !== null
+      ? <pre key={index} className="whitespace-pre-wrap font-terminal text-code leading-code [font-variant-ligatures:none]">{plain(code)}</pre>
+      : <p key={index} dir="auto" className="whitespace-pre-line"><SaidText pieces={pieces} files={named} titleOf={titleOf} /></p>
+  ))}</div>;
 }
 
 const isQuiet = (name: SectionName) => name === 'decided' || name === 'did';

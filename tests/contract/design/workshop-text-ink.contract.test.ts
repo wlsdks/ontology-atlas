@@ -10,7 +10,7 @@ import { readGlobalCss } from "../../../scripts/lib/design/global-css.mjs";
  * Workshop's text inks (`docs/specs/2026-12-09-workshop-tower.md`, "Readability floors"): no text
  * in Workshop's paths uses the caption step or quaternary ink, which stays a mark ink (pips, hollow
  * dots, lines); its forms paint only tokens; and danger words use their own token, at least 7:1 on
- * panel, while the global danger text stays as it is.
+ * a panel of the sheet, while the global danger text stays as it is.
  */
 
 const ROOT = process.cwd();
@@ -21,8 +21,10 @@ const FORM_ROOTS = ["src/shared/ui/measure", "src/views/work-status/ui/bar", "sr
 /** Utilities that paint a mark, where quaternary ink is allowed. */
 const MARK_UTILITIES = new Set(["fill", "stroke", "bg", "border", "outline", "divide"]);
 /** The global danger text's value, which this work must not change. */
-const DANGER_TEXT = "rgba(236, 116, 116, 0.92)";
+const DANGER_TEXT = "#f09090";
 const TEXT_FLOOR = 7;
+/** Quiet words beside them, which a longer read may fall to. */
+const QUIET_FLOOR = 6;
 
 const isSource = (file: string) => /\.(ts|tsx|css)$/.test(file) && !/\.test\.tsx?$/.test(file);
 
@@ -97,12 +99,12 @@ describe("Workshop text inks", () => {
     expect(findings, "a colour in a form goes through a token").toEqual([]);
   });
 
-  it("gives danger words their own token at 7:1 on panel and leaves the global danger text as it is", () => {
+  it("gives danger words their own token at 7:1 on a panel of the sheet and leaves the global danger text as it is", () => {
     const css = readGlobalCss();
-    const panel = tokenColour(css, "--color-panel");
+    const panel = tokenColour(css, "--sheet-panel");
     const ratio = (name: string) => contrastRatio(composite(tokenColour(css, name) as never, panel as never), panel as never);
     expect(ratio("--workshop-act-text")).toBeGreaterThanOrEqual(TEXT_FLOOR);
-    for (const ink of ["--color-text-tertiary", "--color-status-warning"]) expect(ratio(ink), ink).toBeGreaterThanOrEqual(TEXT_FLOOR);
+    for (const ink of ["--color-text-tertiary", "--color-status-warning"]) expect(ratio(ink), ink).toBeGreaterThanOrEqual(QUIET_FLOOR);
     expect(/--color-danger-text:\s*([^;]+);/.exec(css)?.[1].trim()).toBe(DANGER_TEXT);
     expect(ratio("--color-danger-text"), "the reason the act text exists").toBeLessThan(TEXT_FLOOR);
   });

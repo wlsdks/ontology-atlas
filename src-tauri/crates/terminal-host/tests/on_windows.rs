@@ -240,7 +240,7 @@ fn run(message: &str) -> RuledRun {
     RuledRun {
         program: &ClaudeCode,
         start: RuledStart::Anew(Uuid::nil()),
-        message: message.into(),
+        message: Some(message.into()),
         instructions: Some("Say \"yes\".\nThen stop.".into()),
         rules: Arc::new(|_| {
             let rules = json!({ "ask": ["Bash"] });

@@ -27,7 +27,7 @@ export const MOST_FILES_OF_PART = 5;
 
 export const linesOf = ({ lines }: ChangedFile): LineSum => (lines.kind === 'counted' ? lines : { added: 0, removed: 0 });
 export const sumOf = (sums: readonly LineSum[]): LineSum => sums.reduce<LineSum>((all, { added, removed }) => ({ added: all.added + added, removed: all.removed + removed }), { added: 0, removed: 0 });
-export const sizeOf = ({ added, removed }: LineSum): number => added + removed;
+const sizeOf = ({ added, removed }: LineSum): number => added + removed;
 
 const keyOf = (of: PlaceOf) => (of.kind === 'folder' ? `folder:${of.folder}` : of.kind === 'concept' ? `concept:${of.concept}` : `module:${of.concept}:${of.folder}`);
 

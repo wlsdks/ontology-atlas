@@ -24,6 +24,8 @@ export interface ComposerTextProps {
   placeholder: string;
   text: string;
   onWrite: (text: string) => void;
+  /** Where the caret stands in `text`; `null` while some of it is selected. */
+  onCaret?: (text: string, at: number | null) => void;
   isDisabled?: boolean;
   onFocusChange?: (isFocused: boolean) => void;
   /** A key for something other than the text; `true` when it was taken. No Enter of a composition comes here. */
@@ -34,7 +36,7 @@ export interface ComposerTextProps {
 }
 
 /** The text of a message: the key a person chose sends it, and Enter breaks the line where it does not. */
-export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label, placeholder, text, onWrite, isDisabled = false, onFocusChange, takesKey, onSubmit, list }: ComposerTextProps) {
+export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label, placeholder, text, onWrite, onCaret, isDisabled = false, onFocusChange, takesKey, onSubmit, list }: ComposerTextProps) {
   useCaretAfterText(inputRef);
   const textSize = chatTextSize.use();
   return (
@@ -58,7 +60,11 @@ export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label,
         }}
         onFocus={() => onFocusChange?.(true)}
         onBlur={() => onFocusChange?.(false)}
-        onChange={(event) => onWrite(event.target.value)}
+        onChange={({ target }) => {
+          onWrite(target.value);
+          onCaret?.(target.value, target.selectionStart);
+        }}
+        onSelect={({ currentTarget: { value, selectionStart, selectionEnd } }) => onCaret?.(value, selectionStart === selectionEnd ? selectionStart : null)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && isImeComposing(event)) return;
           if (takesKey?.(event)) return;
@@ -87,9 +93,10 @@ export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label,
   );
 }
 
-export function ComposerStop({ label, testId, isDisabled = false, onStop }: { label: string; testId: string; isDisabled?: boolean; onStop: MouseEventHandler<HTMLButtonElement> }) {
+/** `hint` names the key that stops as well, where the message box takes one. */
+export function ComposerStop({ label, hint, testId, isDisabled = false, onStop }: { label: string; hint?: string; testId: string; isDisabled?: boolean; onStop: MouseEventHandler<HTMLButtonElement> }) {
   return (
-    <Chip size="md" tone="secondary" data-testid={testId} disabled={isDisabled} onClick={onStop}>
+    <Chip size="md" tone="secondary" title={hint} data-testid={testId} disabled={isDisabled} onClick={onStop}>
       <Square size={ICON_SIZE.sm} aria-hidden />
       {label}
     </Chip>

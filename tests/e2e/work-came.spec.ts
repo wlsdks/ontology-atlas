@@ -33,7 +33,7 @@ test("an end shows as the stream says that the agent rests, leaves the files in 
   await expect(block).toBeVisible();
   const [came, files, pane] = await Promise.all([block, page.getByTestId("work-changes"), page.getByTestId("work-result")].map(async (each) => (await each.boundingBox())!));
   // The block has what the files do not need, and every file stands whole below it.
-  expect(files.y).toBeCloseTo(came.y + came.height, 0);
+  expect(files.y - came.y - came.height, "a gap between the two cards").toBeCloseTo(12, 0);
   expect(files.y + files.height).toBeLessThanOrEqual(pane.y + pane.height);
   await expect(page.getByTestId("work-file").last()).toBeInViewport({ ratio: 1 });
   expect(await page.getByTestId("work-came-text").evaluate((text) => text.scrollHeight - text.clientHeight)).toBeGreaterThan(0);

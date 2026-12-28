@@ -1,0 +1,262 @@
+//! Nothing is lost while changes are put aside: not when Atlas ends at any step, and not when another
+//! program writes at any step.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::thread;
+
+use confined_files::fault_points::{Fault, FaultRun};
+use granted_vault::EnforcedScope;
+
+use super::*;
+
+const ASIDE: &str = ".atlas-set-aside";
+const LATER: &str = "written meanwhile\n";
+
+/// What another program does at one moment, and the text it writes over itself.
+type Other = (&'static str, &'static str, fn(&Path));
+
+const OTHERS: [Other; 6] = [
+    ("a new file", "", |work| write_in(work, "나중 것.md", LATER)),
+    ("an edit of a committed file", "edited\n", |work| {
+        write_in(work, "b.md", LATER)
+    }),
+    ("an edit of a new file", "new\n", |work| {
+        write_in(work, "새 폴더/새 것.md", LATER)
+    }),
+    ("an edit of a staged file", "staged and edited\n", |work| {
+        write_in(work, NOTE, LATER)
+    }),
+    ("a whole new text by a rename", "edited\n", |work| {
+        write_in(work, "../apart", LATER);
+        fs::rename(work.join("../apart"), work.join("b.md")).unwrap();
+    }),
+    ("a file where one was deleted", "", |work| {
+        write_in(work, "지울 것.md", LATER)
+    }),
+];
+
+/// The texts that `before` had and nobody can reach now.
+fn lost(before: &BTreeSet<Vec<u8>>, repo: &Planted) -> Vec<String> {
+    let now = repo.texts();
+    let lost = before.difference(&now);
+    lost.map(|text| String::from_utf8_lossy(text).into_owned())
+        .collect()
+}
+
+#[test]
+fn plain_git_reads_shows_and_pops_it() {
+    let repo = with_changes("aside-plain");
+    let before = repo.everything();
+    let stash = repo.stash();
+    assert!(!repo.work.join(ASIDE).exists());
+    let tip = repo.git(&["log", "-1", "--format=%h %s"]);
+    let list = repo.git(&["stash", "list", "--format=%H %gs"]);
+    assert_eq!(list, format!("{stash} WIP on main: {tip}"));
+    let parents = repo.git(&[
+        "log",
+        "-2",
+        "--no-walk",
+        "--format=%s",
+        &format!("{stash}^2"),
+        &format!("{stash}^3"),
+    ]);
+    assert_eq!(
+        parents,
+        format!("index on main: {tip}\nuntracked files on main: {tip}")
+    );
+    let shown = repo.git(&[
+        "-c",
+        "core.quotePath=false",
+        "stash",
+        "show",
+        "--include-untracked",
+        "--name-only",
+    ]);
+    assert_eq!(shown.lines().count(), 5, "{shown}");
+    repo.git(&["stash", "pop", "-q", "--index"]);
+    assert_eq!(repo.everything(), before);
+
+    // And it is the stash Git would have made.
+    let trees = |stash: &str| {
+        ["", "^2", "^3"].map(|part| repo.git(&["rev-parse", &format!("{stash}{part}^{{tree}}")]))
+    };
+    let ours = trees(&stash);
+    repo.git(&["stash", "push", "-q", "--include-untracked"]);
+    assert_eq!(trees("stash@{0}"), ours);
+}
+
+/// `at` counts every file Atlas makes, moves or removes in the folder, and each turn of Git between.
+#[test]
+fn another_program_that_writes_at_any_step_loses_nothing_and_is_named() {
+    // Side by side, each in repositories of its own.
+    thread::scope(|scope| {
+        for other in OTHERS {
+            scope.spawn(move || loses_nothing_beside(other));
+        }
+    });
+}
+
+fn loses_nothing_beside((what, written_over, write): Other) {
+    let mut steps = 0;
+    for at in 0.. {
+        let repo = with_changes("aside-meanwhile");
+        let (all, before) = (repo.everything(), repo.texts());
+        let work = repo.work.clone();
+        let fault = Fault::Meanwhile(Box::new(move || write(&work)));
+        let run = FaultRun::under(&repo.work, at, fault);
+        let went = repo.stash_as(None);
+        let reached = run.reached();
+        drop(run);
+        let say = format!("{what} at {at} {reached:?}: {went:?}");
+        if reached.is_none() {
+            break;
+        }
+        steps += 1;
+        let mut lost = lost(&before, &repo);
+        lost.retain(|text| text != written_over);
+        assert_eq!(lost, Vec::<String>::new(), "{say}");
+        assert!(repo.texts().contains(LATER.as_bytes()), "{say}");
+        assert!(!repo.work.join(ASIDE).exists(), "{say}");
+        match went {
+            Became::Done(StashMade::Refused { why }) => {
+                assert!(matches!(why, BranchRefusal::BeingWritten { .. }), "{say}");
+                assert_eq!(repo.stashes(), Vec::<String>::new(), "{say}");
+                // Every other file is as it was.
+                let now = repo.everything().files;
+                let is_same = |(name, text): &(&PathBuf, &Vec<u8>)| now.get(*name) == Some(text);
+                assert!(
+                    all.files.iter().filter(|it| !is_same(it)).count() <= 1,
+                    "{say}"
+                );
+            }
+            Became::Done(StashMade::Made { left, .. }) => assert!(!left.is_empty(), "{say}"),
+            _ => panic!("{say}"),
+        }
+    }
+    assert!(steps > 20, "{what}: {steps}");
+}
+
+const WORK: &str = "ATLAS_CRASH_WORK";
+const DIES: &str = "ATLAS_TEST_FAULT";
+const DIED: i32 = 9;
+
+fn stash_noted(work: &Path) -> Became<StashMade, BranchActFailure> {
+    let _scope = EnforcedScope::as_the_app(work, &[]);
+    let asked = ToStash {
+        vault: work.into(),
+        message: None,
+    };
+    let Ok(stashable) = asked.read() else {
+        panic!("nothing stands against it");
+    };
+    // As the act log is told.
+    let notes = |stash: &str| fs::write(work.join("../noted"), stash).is_ok();
+    asked.make(&a_turn(), &stashable, &notes)
+}
+
+#[test]
+#[ignore = "another test starts it, and it dies"]
+fn an_atlas_that_dies_while_it_puts_aside() {
+    let work = PathBuf::from(std::env::var(WORK).unwrap());
+    let went = stash_noted(&work);
+    assert!(
+        matches!(went, Became::Done(StashMade::Made { .. })),
+        "{went:?}"
+    );
+}
+
+/// Each text is in the folder or in a stash that was noted, and the next look puts back what was aside.
+#[test]
+fn an_atlas_that_dies_at_any_step_loses_nothing() {
+    let status = |repo: &Planted| repo.git(&["status", "--porcelain", "-uall"]);
+    let mut steps = 0;
+    for at in 0.. {
+        let repo = with_changes("aside-dies");
+        let (before, was) = (repo.texts(), status(&repo));
+        let test = "stashes::tests::putting_aside::an_atlas_that_dies_while_it_puts_aside";
+        let atlas = Command::new(std::env::current_exe().unwrap())
+            .args([test, "--ignored", "--exact", "--nocapture"])
+            .env(WORK, &repo.work)
+            .env(DIES, format!("dies:{at}:{}", repo.work.display()))
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&atlas.stderr).into_owned();
+        if atlas.status.success() {
+            break;
+        }
+        assert_eq!(atlas.status.code(), Some(DIED), "at {at}: {said}");
+        steps += 1;
+        let noted = fs::read_to_string(repo.dir.join("noted")).unwrap_or_default();
+        assert_eq!(
+            lost(&before, &repo),
+            Vec::<String>::new(),
+            "at {at}: {said}"
+        );
+        for stash in repo.stashes() {
+            assert_eq!(stash, noted, "at {at}: {said}");
+        }
+
+        // A later press, by which nothing is aside any more.
+        let _ = repo.one(&noted).listed();
+        let held = fs::read_dir(repo.work.join(ASIDE).join("held"));
+        let is_aside = held.is_ok_and(|mut held| held.next().is_some());
+        assert!(!is_aside, "at {at}: {said}");
+        assert_eq!(
+            lost(&before, &repo),
+            Vec::<String>::new(),
+            "at {at}: {said}"
+        );
+        if repo.stashes().is_empty() {
+            assert_eq!(status(&repo), was, "at {at}: {said}");
+        }
+        // And one that begins again ends well.
+        if repo.git(&["status", "--porcelain"]) != "" {
+            repo.stash();
+            assert!(!repo.work.join(ASIDE).exists(), "at {at}: {said}");
+        }
+    }
+    assert!(steps > 20, "{steps}");
+}
+
+/// Measured by hand, with the numbers in the decision record:
+/// `ATLAS_FILES=3000 cargo test -p branch-acts how_long -- --ignored --nocapture`.
+#[test]
+#[ignore = "it measures"]
+fn how_long_a_stash_takes() {
+    let of = |name: &str| {
+        std::env::var(name)
+            .ok()
+            .and_then(|it| it.parse::<usize>().ok())
+    };
+    let (files, bytes) = (
+        of("ATLAS_FILES").unwrap_or(30),
+        of("ATLAS_BYTES").unwrap_or(2000),
+    );
+    let repo = Planted::new("aside-long", &[("a.md", "a\n")]);
+    let text = |at: usize, by: &str| format!("{by} {at}\n").repeat(bytes / 8 + 1);
+    // Half of them are committed, and half are new.
+    for at in 0..files / 2 {
+        repo.write(&format!("old {}/{at}.md", at % 100), &text(at, "one"));
+    }
+    repo.commit(&[]);
+    repo.git(&["add", "."]);
+    repo.commit(&[]);
+    for at in 0..files {
+        let folder = if at < files / 2 { "old" } else { "new" };
+        repo.write(&format!("{folder} {}/{at}.md", at % 100), &text(at, "two"));
+    }
+    let begun = std::time::Instant::now();
+    let stash = repo.stash();
+    let put_aside = begun.elapsed();
+    assert_eq!(repo.give_back(&stash), returned());
+    eprintln!(
+        "{files} files of {bytes} bytes: {put_aside:?}, back after {:?}",
+        begun.elapsed() - put_aside
+    );
+    repo.git(&["add", "."]);
+    let begun = std::time::Instant::now();
+    repo.git(&["stash", "push", "-q", "-u"]);
+    eprintln!("Git alone, all staged: {:?}", begun.elapsed());
+}

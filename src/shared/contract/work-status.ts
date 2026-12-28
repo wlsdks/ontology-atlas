@@ -31,6 +31,8 @@ declare module '@/shared/lib/atlas-client/call' {
     work_status_read: { kind: 'fetch'; input: WorkStatusReadInput; output: WorkStatusSnapshot; code: never };
     /** The steps of the last 15 minutes that started or changed since the answer the page holds, for every session and subagent. */
     work_status_step_trail: { kind: 'fetch'; input: WorkStatusStepTrailInput; output: StepTrailRead | null; code: never };
+    /** How busy this Mac's cores and memory are, and how many ports are listened on. */
+    work_status_this_computer: { kind: 'fetch'; input: WorkStatusThisComputerInput; output: ComputerInALine; code: never };
   }
   interface Acts {
     /** Deletes Cargo build output that no build and no program uses, folder by folder, the longest unused first. */
@@ -426,6 +428,20 @@ subject: string,
  */
 at: number | null, };
 
+export type ComputerInALine = { "kind": "read",
+/**
+ * The cores kept busy; `null` until a second reading makes a rate.
+ */
+cpuCores: Fraction | null, coreCount: number, memoryUsedBytes: ByteSize, memoryTotalBytes: ByteSize,
+/**
+ * macOS itself says that memory is short.
+ */
+isMemoryShort: boolean,
+/**
+ * How many ports are listened on; `null` when macOS told none of them.
+ */
+ports: number | null, } | { "kind": "off" } | { "kind": "unread", why: Why, };
+
 export type FetchState = "fetched" | "failed" | "no-remote";
 
 export type FilePulseRead = {
@@ -433,6 +449,12 @@ export type FilePulseRead = {
  * By worktree id: every drawn worktree Git lists.
  */
 worktrees: { [key in string]: WorktreePulse }, };
+
+/**
+ * A number that may have a fraction, such as a price or a share. Never `NaN` nor without an end, which
+ * JSON has no word for.
+ */
+export type Fraction = number;
 
 /**
  * One hand: a session's lead (no `subagent`) or a subagent by its number.
@@ -458,7 +480,11 @@ startedAt: number | null,
 /**
  * Milliseconds since the epoch: when Atlas last saw it at work here, not when it ended.
  */
-lastHereMs: number, program: LeftAgentProgram, };
+lastHereMs: number, program: LeftAgentProgram,
+/**
+ * As [`WorktreeProcess::terminal`].
+ */
+terminal: TerminalProgram | null, };
 
 export type LeftAgentProgram = "running" | "ended";
 
@@ -758,9 +784,10 @@ steps?: AgentSteps, };
 export type SubagentsStatus = "read" | "unknown";
 
 /**
- * The program an agent runs in, from the kernel names of its ancestors.
+ * The program an agent runs in, from its ancestors: this app by its own number, any other by its
+ * kernel name.
  */
-export type TerminalProgram = "terminal" | "iterm" | "ghostty" | "vscode" | "cursor" | "warp" | "wezterm" | "kitty" | "alacritty";
+export type TerminalProgram = "atlas" | "terminal" | "iterm" | "ghostty" | "vscode" | "cursor" | "warp" | "wezterm" | "kitty" | "alacritty";
 
 export type ToolUseStep = {
 /**
@@ -784,6 +811,8 @@ seq: number, tool: PlainText, line: TrailLine, startedAtMs: number, endedAtMs: n
  * Why nothing was read of a repository.
  */
 export type Unread = "ungranted" | "ungranted-newer" | "unreadable" | "not-repository" | "git-refused" | "git-missing";
+
+export type Why = "no-source" | "refused" | "late" | "failed" | "stopped";
 
 export type WhyNotOffered = "system" | "volume" | "unread";
 
@@ -870,6 +899,8 @@ export type WorkStatusStepTrailInput = { repositoryPath: AskedRepository,
  */
 since?: number | null, };
 
+export type WorkStatusThisComputerInput = Record<symbol, never>;
+
 export type WorktreeActivity = {
 /**
  * The worktree's stamp as this read began.
@@ -946,8 +977,8 @@ startedAt: number | null,
  */
 standsHere: boolean,
 /**
- * The terminal program it runs in, from its ancestors' kernel names; none when none is in
- * the closed list (tmux, a launchd job, an unknown program).
+ * The terminal program it runs in, Atlas among them; none when none of its ancestors is in the
+ * closed list (tmux, a launchd job, an unknown program).
  */
 terminal: TerminalProgram | null, };
 

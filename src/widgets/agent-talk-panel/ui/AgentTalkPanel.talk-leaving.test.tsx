@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { inTalk, newClaude, resetPanel, talkNow, waitFor } from '@/tests/helpers/panel-over-talk';
 import type { ClaudeInTalk } from '@/tests/helpers/claude-in-talk';
 import { lineOf, ran, saidOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
+import type { SendBecame } from '@/features/agent-talk/model/talk/talk-contract';
 import { TURN_STOP_GRACE_MS } from '@/features/agent-talk/model/talk/use-talk-session';
 import { ToastProvider } from '@/shared/ui';
 
@@ -23,11 +24,11 @@ const PROJECT = 'project:/vault:claude-acp';
 const LIBRARY = 'library:/vault:claude-acp';
 const TEN_MINUTES = 10 * 60_000;
 
-function App({ seat, vaultRoot = '/vault' }: { seat: string | null; vaultRoot?: string }) {
+function App({ seat, vaultRoot = '/vault', chosen = null, kept, goesOn = false }: { seat: string | null; vaultRoot?: string; chosen?: { slug: string; label: string } | null; kept?: boolean; goesOn?: boolean }) {
   return (
     <ToastProvider>
       <AgentTalkPanelKeeper />
-      {seat && <AgentTalkPanel key={seat} keepKey={seat} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={vaultRoot} mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} />}
+      {seat && <AgentTalkPanel key={seat} keepKey={seat} kept={kept} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={vaultRoot} selectedConcept={chosen} mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={goesOn} />}
     </ToastProvider>
   );
 }
@@ -127,6 +128,20 @@ describe('a conversation at rest whose screen is left', () => {
     await settled();
     expect(keys()).toEqual([]);
   });
+});
+
+it('says beside Send, as the person returns, the model that the conversation ran with, and runs with it again', async () => {
+  const { talk, view } = await atRest();
+  fireEvent.click(screen.getByTestId('talk-runtime'));
+  fireEvent.click(await screen.findByRole('option', { name: /Sonnet/ }));
+  view.rerender(<App seat={null} />);
+  await waitFor(() => expect(keys()).toEqual([]));
+  view.rerender(<App seat={PROJECT} goesOn />);
+  await stands('ready');
+  expect(screen.getByTestId('talk-runtime')).toHaveTextContent('Sonnet');
+  send('Go on.');
+  await waitFor(() => expect(talk.did.opened).toHaveLength(2));
+  expect(talk.did.opened[1]).toMatchObject({ model: 'sonnet', conversation: { kind: 'goes-on' } });
 });
 
 it('a conversation of another folder starts beside one at work, which goes on', async () => {
@@ -451,6 +466,110 @@ describe('leaving a conversation for another one', () => {
     await pick('Yesterday');
     expect(question()).toHaveTextContent('running');
     expect(ends()).toBe(0);
+  });
+});
+
+describe('messages that wait in the line of an agent that Atlas ends', () => {
+  const box = () => within(seated()).getByRole('textbox');
+  /** Two messages wait for the turn to end, and the person writes a third one. */
+  async function withALine(opened?: Awaited<ReturnType<typeof atWork>>) {
+    opened ??= await atWork();
+    for (const text of ['Then the tests.', 'And the notes.']) {
+      send(text);
+      await waitFor(() => expect(opened.talk.did.sent.at(-1)?.text).toContain(text));
+      await settled();
+    }
+    fireEvent.change(box(), { target: { value: 'Still writing' } });
+    return opened;
+  }
+  const ALL = 'Then the tests.\n\nAnd the notes.\n\nStill writing';
+
+  it('go back to the box as they were written, above what is written there, as a new chat begins', async () => {
+    const opened = await atWork();
+    opened.view.rerender(<App seat={PROJECT} chosen={{ slug: 'capabilities/refund', label: 'Refund' }} />);
+    const { claude, talk } = await withALine(opened);
+    expect(talk.did.sent.at(-1)!.text).toContain('capabilities/refund');
+    await newChat();
+    fireEvent.click(screen.getByText('leave'));
+    await waitFor(() => expect(ends()).toBe(1));
+    await stands('ready');
+    expect(box()).toHaveValue(ALL);
+    expect(claude.asksToOpen, 'the new chat sends none of them').toBe(1);
+  });
+
+  it('go back once where the terminal ends before it answers whether it took one', async () => {
+    const { talk } = await atWork();
+    const { promise, resolve } = Promise.withResolvers<SendBecame>();
+    talk.next.send = promise;
+    send('Then the tests.');
+    await newChat();
+    fireEvent.click(screen.getByText('leave'));
+    await waitFor(() => expect(box()).toHaveValue('Then the tests.'));
+    await act(async () => resolve({ kind: 'refused', code: 'talk-send-no-agent' }));
+    await stands('ready');
+    expect(box()).toHaveValue('Then the tests.');
+  });
+
+  it('go back too as a past chat opens', async () => {
+    const opened = await atWork();
+    opened.talk.keep('old', {}, { words: 'Yesterday' });
+    await inTalk(() => opened.claude.finish());
+    await stands('ready');
+    send('Run them again.');
+    await stands('thinking');
+    await withALine(opened);
+    fireEvent.click(screen.getByTestId('talk-history'));
+    const items = await screen.findAllByTestId('talk-history-item');
+    fireEvent.click(items.find((item) => item.textContent?.includes('Yesterday'))!);
+    fireEvent.click(await screen.findByText('leave'));
+    await waitFor(() => expect(ends()).toBe(1));
+    await stands('ready');
+    expect(box()).toHaveValue(ALL);
+  });
+
+  it('go back where Stop is not heeded and the terminal ends for it', async () => {
+    const { claude } = await withALine();
+    claude.wire.stop = async () => ({ kind: 'done' });
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByTestId('talk-stop'));
+    await act(() => vi.advanceTimersByTimeAsync(TURN_STOP_GRACE_MS));
+    await settled();
+    expect([ends(), (box() as HTMLTextAreaElement).value]).toEqual([1, ALL]);
+  });
+
+  it('are said not to have gone where the panel is out of sight, and stand in its box as the person returns', async () => {
+    const { claude, view } = await withALine();
+    claude.wire.stop = async () => ({ kind: 'done' });
+    view.rerender(<App seat={LIBRARY} />);
+    await screen.findByTestId('talk-folder-busy');
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByTestId('talk-folder-busy-stop'));
+    await act(() => vi.advanceTimersByTimeAsync(TURN_STOP_GRACE_MS));
+    await settled();
+    // The message is drawn a task later.
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    vi.useRealTimers();
+    expect([ends(), keys()]).toEqual([1, [LIBRARY]]);
+    expect(screen.getByText('Then the tests.')).toBeInTheDocument();
+    view.rerender(<App seat={PROJECT} />);
+    await stands('ready');
+    expect(box()).toHaveValue(ALL);
+  });
+
+  it('stand in the next box of the dock where the chat ends with its screen', async () => {
+    const seat = 'reader:/vault:claude-acp';
+    const { view } = await withALine(await atWork(<App seat={seat} kept={false} />));
+    view.rerender(<App seat={seat} />);
+    await stands('ready');
+    await waitFor(() => expect(box()).toHaveValue('Then the tests.\n\nAnd the notes.'));
+  });
+
+  it('stay out of the box where the program died by itself, whose rows show them', async () => {
+    const { claude } = await withALine();
+    await inTalk(() => claude.dies());
+    await stands('error');
+    expect(seated()).toHaveTextContent('Then the tests.');
+    expect(box()).toHaveValue('Still writing');
   });
 });
 

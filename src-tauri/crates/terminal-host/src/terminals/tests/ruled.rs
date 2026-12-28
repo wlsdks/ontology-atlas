@@ -70,7 +70,7 @@ pub(super) fn run(message: &str) -> RuledRun {
     RuledRun {
         program: &ClaudeCode,
         start: RuledStart::Anew(Uuid::nil()),
-        message: message.into(),
+        message: Some(message.into()),
         instructions: None,
         rules: Arc::new(|folders| {
             let folders = folders.iter().map(|one| one.to_str().unwrap());
@@ -289,6 +289,26 @@ fn a_claude_that_is_installed_as_usual_is_started_past_the_person_s_options() {
     }
 }
 
+/// A startup file and an alias may name another account, and neither has a say in the chosen one.
+#[test]
+fn a_ruled_run_opens_on_the_chosen_account_whatever_a_startup_file_names() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        for startup in [
+            "export CLAUDE_CONFIG_DIR=$HOME/mine",
+            "alias claude='CLAUDE_CONFIG_DIR=~/b claude'",
+        ] {
+            let mut panel = Panel::new(shell);
+            let chosen = panel.home().join("of work");
+            panel.desk.chosen = Some(chosen.clone());
+            panel.starts_with(startup);
+            panel.open(run("a"));
+            let env = &panel.seen()["env"];
+            assert_eq!(env["CLAUDE_CONFIG_DIR"], json!(chosen), "{shell} {startup}");
+            assert!(env.get("ATLAS_ACCOUNT").is_none());
+        }
+    }
+}
+
 #[test]
 fn a_run_that_was_to_go_on_and_said_nothing_says_that_it_did_not() {
     let panel = Panel::new("/bin/zsh");
@@ -487,6 +507,35 @@ fn a_first_message_with_a_limit_is_handed_over_once_the_limit_holds() {
         did()
     );
     assert!(!panel.told("given").contains("only read"));
+}
+
+#[test]
+fn a_run_with_no_message_stands_at_its_line_and_takes_one_sent_before_that_is_drawn() {
+    let panel = with_a_line(false);
+    let waits = CLAUDE_WITH_A_LINE.replace(
+        r#"unless -e "$ENV{HOME}/waits"; draw();"#,
+        r#"; sleep 0.01 until -e "$ENV{HOME}/draws"; draw(); open(my $given, ">", "$ENV{HOME}/given"); print $given "@ARGV"; close $given;"#,
+    );
+    panel.desk.program("claude", &waits);
+    let asked = RuledRun {
+        message: None,
+        ..run("")
+    };
+    let id = panel.open(asked);
+    let is_heard = || panel.heard.talk.lock().unwrap().view().hears == Hears::Yes;
+    until("a word", is_heard, String::new);
+
+    let message = crate::OwnMessage::new(Uuid::new_v4(), "one").unwrap();
+    let sent = thread::scope(|scope| {
+        let sends = scope.spawn(|| panel.desk.terminals.send(&id, &message));
+        fs::write(panel.home().join("draws"), "").unwrap();
+        sends.join().unwrap()
+    });
+    assert_eq!(sent, Ok(crate::Sent::Entered));
+    let did = fs::read_to_string(panel.home().join("did")).unwrap();
+    assert_eq!(did.matches("entered").count(), 1, "{did}");
+    let given = panel.told("given");
+    assert!(!given.split(' ').any(|word| word == "--"), "{given}");
 }
 
 #[test]

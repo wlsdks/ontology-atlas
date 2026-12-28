@@ -1,4 +1,4 @@
-import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -104,6 +104,24 @@ it('says that the account let nothing start, keeps the text, and leads to Agents
   expect(screen.getByTestId('work-box-start')).toBeEnabled();
 });
 
+it('says before a press that Claude Code is missing, with the way to set it up, and can still be pressed', () => {
+  const { onStart, field } = draw({ preview: { ...plannedStart, agentMissing: true } });
+  expect(screen.getByRole('alert')).toHaveTextContent(en.workStatus.startWork.agentMissing);
+  expect(screen.getByTestId('work-set-up-agent')).toHaveAttribute('href', '/agents/?tab=agents');
+  expect(field).toHaveValue('fix login');
+  fireEvent.click(screen.getByTestId('work-box-start'));
+  expect(onStart).toHaveBeenCalledOnce();
+});
+
+it('says after a press that found no Claude Code that nothing was started, with the same way', () => {
+  draw({ preview: { ...plannedStart, agentMissing: true }, refusal: { is: 'account', why: { is: 'noProgram' } } });
+  expect(screen.getByRole('alert')).toHaveTextContent(en.workStatus.taskAccount.noProgram);
+  expect(screen.getByTestId('work-set-up-agent')).toBeVisible();
+  expect(screen.queryByTestId('work-accounts')).toBeNull();
+  // Nothing is asked of a task that cannot start.
+  expect(screen.queryByTestId('work-box-report')).toBeNull();
+});
+
 const projects = ['shop', 'blog'].map((name) => ({ name, path: `/dev/${name}` }));
 
 it('starts nothing before a project is chosen, by button or Enter, and says what is missing', () => {
@@ -130,12 +148,11 @@ it('puts many projects in one list', () => {
   expect(screen.getAllByTestId('work-box-project')).toHaveLength(1);
 });
 
-it('shows the sentence that goes behind the message only while it is ticked, and keeps the choice for the next box', () => {
+it('has the sentence that goes behind the message in a hint of its own, and keeps the choice for the next box', () => {
   draw();
   expect(screen.getByTestId('work-box-report')).toBeChecked();
-  expect(screen.getByTestId('work-box-report-request').textContent).toBe(plannedStart.reportRequest);
+  expect(within(screen.getByRole('tooltip')).getByTestId('work-box-report-request').textContent).toBe(plannedStart.reportRequest);
   fireEvent.click(screen.getByTestId('work-box-report'));
-  expect(screen.queryByTestId('work-box-report-request')).toBeNull();
   cleanup();
   draw();
   expect(screen.getByTestId('work-box-report')).not.toBeChecked();

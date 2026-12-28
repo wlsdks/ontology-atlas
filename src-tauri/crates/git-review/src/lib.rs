@@ -55,6 +55,11 @@ use git_calls::{classify, repo, runner, running, turn};
 /// Whether a file's name is that of a picture, which has no lines to show.
 pub use repository_changes::is_picture;
 
+// What would be written over?
+
+/// What a switch of branches or a returning stash writes, and what stands in its way.
+pub use remote::in_way::arriving;
+
 // How many files wait to be committed?
 
 /// The count on the Git tile's badge, which Monitor's own count of the same folder is held to.

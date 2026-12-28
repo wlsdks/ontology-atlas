@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import "../../atlas-map-probe";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
+import { windowRoundMap } from "../../page-fit";
 import { waitForMapStill } from "../../settle";
 import { askedZoom, fromCanvasMiddle, wheelZoomProblems } from "../../gesture-kit/gesture-checks";
 import { takeMapStage } from "../../gesture-kit/gesture-stage";
@@ -79,6 +80,8 @@ async function domainLines(page: Page, dial: DialProbe): Promise<string[]> {
 }
 
 const ORDERS_LINES = ["neededBy:payments>orders", "neededBy:shipping>orders", "needs:orders>catalog", "needs:orders>inventory", "needs:orders>payments"];
+
+test.use({ viewport: windowRoundMap({ width: 1280, height: 720 }) });
 
 test("pointing at a domain draws one line per partner domain and direction, and lights those domains", async ({ page }) => {
   test.setTimeout(180_000);
