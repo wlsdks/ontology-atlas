@@ -1,0 +1,662 @@
+//! `start_ticket` and `update_ticket` as an agent calls them, in a repository with two worktrees.
+
+#![expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    clippy::indexing_slicing,
+    reason = "these tests start the program, make a repository and read the tickets it leaves"
+)]
+
+mod support;
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use support::{INITIALIZED, Live, call, request};
+
+const WAIT: Duration = Duration::from_secs(20);
+const GOES_ON: &str = "Nothing was written; go on with the work.";
+
+/// A repository `shop` on `main` with the worktrees `menu-bar` and `heat`, each on a branch of its name.
+struct Shop {
+    root: tempfile::TempDir,
+}
+
+impl Shop {
+    fn new() -> Self {
+        let root = tempfile::tempdir().expect("a folder");
+        let shop = Self { root };
+        test_git_settings::repository(&shop.at("shop"), &test_git_settings::TESTER);
+        shop.commit("shop", "a.md");
+        for name in ["menu-bar", "heat"] {
+            let place = shop.at(name);
+            let place = place.to_str().expect("text");
+            shop.git("shop", &["worktree", "add", "-q", "-b", name, place]);
+        }
+        shop
+    }
+
+    fn at(&self, name: &str) -> PathBuf {
+        self.root.path().join(name)
+    }
+
+    fn git(&self, worktree: &str, args: &[&str]) {
+        let status = Command::new("git")
+            .args(args)
+            .current_dir(self.at(worktree))
+            .status();
+        assert!(status.expect("git starts").success(), "git {args:?}");
+    }
+
+    fn write(&self, worktree: &str, file: &str) {
+        let path = self.at(worktree).join(file);
+        std::fs::create_dir_all(path.parent().expect("a folder")).expect("folders");
+        std::fs::write(path, "text\n").expect("the file");
+    }
+
+    fn commit(&self, worktree: &str, file: &str) {
+        self.write(worktree, file);
+        self.git(worktree, &["add", "-A"]);
+        self.git(worktree, &["commit", "-qm", file]);
+    }
+
+    fn tickets(&self) -> PathBuf {
+        self.at("shop/.git/ontology-atlas/tickets")
+    }
+
+    fn ticket(&self, number: u32) -> String {
+        std::fs::read_to_string(self.tickets().join(format!("T-{number}.md"))).expect("a ticket")
+    }
+
+    fn agent_in(&self, worktree: &str) -> Agent {
+        Agent::start(&self.at(worktree), &[])
+    }
+}
+
+/// An agent whose program started the server in the folder it works in, as its vault too.
+struct Agent {
+    live: Live,
+    last: u32,
+}
+
+struct Answer {
+    body: Value,
+    is_error: bool,
+}
+
+impl Agent {
+    fn start(folder: &Path, environment: &[(&str, &str)]) -> Self {
+        Self::start_as("claude-code", folder, environment)
+    }
+
+    fn start_as(name: &str, folder: &Path, environment: &[(&str, &str)]) -> Self {
+        let folder_text = folder.to_str().expect("text");
+        let mut variables = vec![("OATLAS_VAULT", folder_text)];
+        variables.extend_from_slice(environment);
+        let mut live = Live::start_in(folder, &variables);
+        let hello = json!({
+            "protocolVersion": "2025-06-18",
+            "capabilities": { "elicitation": {} },
+            "clientInfo": { "name": name, "version": "1" },
+        });
+        live.send(&request(1, "initialize", &hello.to_string()));
+        live.send(INITIALIZED);
+        live.next_line(WAIT).expect("initialize is answered");
+        Self { live, last: 1 }
+    }
+
+    fn answer(&mut self) -> Value {
+        let line = self.live.next_line(WAIT).expect("an answer");
+        serde_json::from_str(&line).expect("json")
+    }
+
+    fn call(&mut self, tool: &str, arguments: &Value) -> Answer {
+        self.last += 1;
+        self.live
+            .send(&call(self.last, tool, &arguments.to_string()));
+        let message = self.answer();
+        Answer {
+            is_error: message.pointer("/result/isError") == Some(&json!(true)),
+            body: message["result"]["structuredContent"].clone(),
+        }
+    }
+
+    #[track_caller]
+    fn gets(&mut self, tool: &str, arguments: &Value) -> Value {
+        let answer = self.call(tool, arguments);
+        assert!(!answer.is_error, "{tool}: {}", answer.body);
+        answer.body
+    }
+
+    #[track_caller]
+    fn is_refused(&mut self, tool: &str, arguments: &Value, code: &str) -> String {
+        let answer = self.call(tool, arguments);
+        assert!(answer.is_error, "{tool}: {}", answer.body);
+        assert_eq!(answer.body["errorCode"], code, "{}", answer.body);
+        let words = answer.body["error"].as_str().expect("words").to_string();
+        assert!(words.ends_with(GOES_ON), "{words}");
+        words
+    }
+
+    fn tools(&mut self) -> Vec<String> {
+        self.last += 1;
+        self.live.send(&request(self.last, "tools/list", "{}"));
+        let message = self.answer();
+        let tools = message["result"]["tools"].as_array().expect("tools").iter();
+        tools
+            .map(|tool| tool["name"].as_str().expect("a name").to_string())
+            .collect()
+    }
+}
+
+fn heat() -> Value {
+    json!({
+        "asked": "show what this Mac spends",
+        "asked_is": "their_words",
+        "title": "Show Mac heat in the menu bar",
+        "may_change": ["src/menu-bar/"],
+        "must_not_change": ["src/contract.ts"],
+        "must_not": ["no warning sound"],
+        "done_when": ["heat is shown", "right on a Mac with no fan"],
+    })
+}
+
+fn with(mut arguments: Value, name: &str, value: Value) -> Value {
+    arguments[name] = value;
+    arguments
+}
+
+fn close(done_when: &Value) -> Value {
+    json!({ "done_when": done_when, "decided": [], "left_out": [], "not_checked": [] })
+}
+
+#[test]
+fn a_ticket_goes_from_its_start_to_its_close_and_the_next_agent_is_told_of_it() {
+    let shop = Shop::new();
+    let mut first = shop.agent_in("menu-bar");
+    let begun = first.gets("start_ticket", &heat());
+    assert_eq!(begun["ticket"], "T-1");
+    assert_eq!(begun["branch"], "menu-bar");
+    assert_eq!(begun["already_open"], false);
+    assert_eq!(begun["may_change_the_same"], json!([]));
+    assert_eq!(begun["done_when"], heat()["done_when"]);
+
+    // Told before the first commit, to an agent of another worktree with a server of its own.
+    let mut second = shop.agent_in("heat");
+    let place = "src/menu-bar/panel.tsx";
+    let other = with(heat(), "may_change", json!([place, "docs/"]));
+    let told = second.gets("start_ticket", &other);
+    assert_eq!(told["ticket"], "T-2");
+    assert_eq!(
+        told["may_change_the_same"],
+        json!([{ "ticket": "T-1", "branch": "menu-bar", "title": heat()["title"], "same": [place] }])
+    );
+
+    shop.commit("menu-bar", place);
+    shop.commit("menu-bar", "src/contract.ts");
+    shop.write("menu-bar", "src/shared/meter.tsx");
+    let found = first.gets(
+        "update_ticket",
+        &json!({ "ticket": "T-1", "found": ["the sampler answers nothing without a fan"] }),
+    );
+    assert_eq!(found["closed"], false);
+    let sorted = |list: &Value| {
+        let mut names: Vec<String> = serde_json::from_value(list.clone()).expect("names");
+        names.sort();
+        names
+    };
+    assert_eq!(
+        sorted(&found["outside_scope"]),
+        ["src/contract.ts", "src/shared/meter.tsx"]
+    );
+    assert_eq!(found["in_must_not_change"], json!(["src/contract.ts"]));
+
+    let closed = first.gets(
+        "update_ticket",
+        &json!({
+            "ticket": "T-1",
+            "widen": { "may_change": ["src/shared/meter.tsx"], "why": "the panel needs the meter" },
+            "close": {
+                "done_when": [{ "met": "met" }, { "met": "not_checked", "how": "no such Mac here" }],
+                "decided": ["no warning sound"],
+                "left_out": [{ "text": "no room at 320 px", "about": "fan speed", "settled_by": "agent" }],
+                "not_checked": [{ "text": "not tried in the installed app", "about": "installed app" }],
+            },
+        }),
+    );
+    assert_eq!(closed["closed"], true);
+    assert_eq!(closed["added"], json!(["widen", "close"]));
+    assert_eq!(closed["met_without_how"], json!(["heat is shown"]));
+    assert_eq!(closed["outside_scope"], json!(["src/contract.ts"]));
+
+    let text = shop.ticket(1);
+    for line in [
+        "agent: claude-code",
+        "- [x] heat is shown",
+        "- [?] right on a Mac with no fan",
+        "- L1 (fan speed; agent): no room at 320 px",
+        "- L2 (installed app): not tried in the installed app",
+    ] {
+        assert!(
+            text.lines().any(|it| it == line),
+            "{line} is not in\n{text}"
+        );
+    }
+    assert!(text.lines().any(|it| it.starts_with("commit: ")), "{text}");
+    let next = shop.agent_in("shop").gets("start_ticket", &heat());
+    assert_eq!(next["labels_in_use"], json!([]), "one ticket is no habit");
+    let mut report = close(&json!([{ "met": "met" }, { "met": "met" }]));
+    report["left_out"] = json!([{ "text": "not now", "about": "fan speed" }]);
+    second.gets(
+        "update_ticket",
+        &json!({ "ticket": "T-2", "close": report }),
+    );
+    let next = shop.agent_in("shop").gets("start_ticket", &heat());
+    assert_eq!(next["labels_in_use"], json!(["fan speed"]));
+}
+
+#[test]
+fn an_open_ticket_of_the_branch_is_answered_and_nothing_is_written() {
+    let shop = Shop::new();
+    let mut agent = shop.agent_in("heat");
+    agent.gets("start_ticket", &heat());
+    let before = shop.ticket(1);
+    // From another worktree that names this one, too.
+    let named = with(heat(), "folder", json!(shop.at("heat")));
+    for (agent, arguments) in [(&mut agent, heat()), (&mut shop.agent_in("shop"), named)] {
+        let again = agent.gets("start_ticket", &with(arguments, "asked", json!("else")));
+        assert_eq!(
+            (&again["ticket"], &again["already_open"]),
+            (&json!("T-1"), &json!(true))
+        );
+        assert_eq!(again["asked"], "show what this Mac spends");
+        assert_eq!(
+            (&again["written_by"], &again["agent"]),
+            (&json!("agent"), &json!("claude-code"))
+        );
+    }
+    assert_eq!(shop.ticket(1), before);
+    assert!(!shop.tickets().join("T-2.md").exists());
+}
+
+#[test]
+fn every_refusal_names_its_cause_and_lets_the_agent_go_on() {
+    let shop = Shop::new();
+    let mut agent = shop.agent_in("heat");
+    let update = |ticket: &str| json!({ "ticket": ticket, "found": ["a"] });
+    agent.is_refused("update_ticket", &update("T-7"), "no_such_ticket");
+    agent.gets("start_ticket", &heat());
+    let ours = shop.ticket(1);
+
+    let elsewhere = tempfile::tempdir().expect("a folder");
+    test_git_settings::repository(&elsewhere.path().join("other"), &test_git_settings::TESTER);
+    for folder in [
+        elsewhere.path().join("other"),
+        elsewhere.path().to_path_buf(),
+    ] {
+        let named = with(heat(), "folder", json!(folder));
+        agent.is_refused("start_ticket", &named, "not_this_repository");
+    }
+    let mut without_git = Agent::start(elsewhere.path(), &[]);
+    without_git.is_refused("start_ticket", &heat(), "no_repository");
+
+    let newer = ours
+        .replace("ticket/v1", "ticket/v2")
+        .replace("number: 1", "number: 2");
+    std::fs::write(shop.tickets().join("T-2.md"), &newer).expect("planted");
+    std::fs::write(shop.tickets().join("T-3.md"), "a note\n").expect("planted");
+    agent.is_refused("update_ticket", &update("T-2"), "written_by_newer");
+    agent.is_refused("update_ticket", &update("T-3"), "damaged");
+    assert_eq!(
+        (shop.ticket(2), shop.ticket(3)),
+        (newer, "a note\n".to_string())
+    );
+
+    let long = "a".repeat(301);
+    for (tool, arguments, words) in [
+        (
+            "start_ticket",
+            with(heat(), "asked", json!(long)),
+            "asked has 301 characters and may have 300.",
+        ),
+        (
+            "start_ticket",
+            with(heat(), "may_change", json!(["../other"])),
+            "names no place of this repository",
+        ),
+        (
+            "start_ticket",
+            with(heat(), "must_not_change", json!(["src/api/*.ts"])),
+            "names no place of this repository",
+        ),
+        (
+            "start_ticket",
+            with(heat(), "done_when", json!(["a", "b", "c", "d", "e", "f"])),
+            "done_when has 6 entries and may have 5.",
+        ),
+        (
+            "start_ticket",
+            with(heat(), "may_change", json!([])),
+            "may_change must name at least one.",
+        ),
+        (
+            "start_ticket",
+            json!({ "may_change": ["src/"], "done_when": ["a"] }),
+            "asked is missing",
+        ),
+        (
+            "start_ticket",
+            with(heat(), "folder", json!("heat")),
+            "must be an absolute path",
+        ),
+        (
+            "update_ticket",
+            json!({ "ticket": "T-1" }),
+            "Nothing to add",
+        ),
+        (
+            "update_ticket",
+            json!({ "ticket": "1", "found": ["a"] }),
+            "as T-214",
+        ),
+        (
+            "update_ticket",
+            json!({ "ticket": "T-1", "close": close(&json!([{ "met": "met" }])) }),
+            "close.done_when must have 2 entries",
+        ),
+    ] {
+        let said = agent.is_refused(tool, &arguments, "invalid_arguments");
+        assert!(said.contains(words), "{said}");
+    }
+    agent.is_refused(
+        "start_ticket",
+        &with(heat(), "state", json!("done")),
+        "unknown_argument",
+    );
+
+    let held = confined_files::lock_in_turn(&shop.tickets().join(".lock"), WAIT).expect("held");
+    agent.is_refused("update_ticket", &update("T-1"), "busy");
+    drop(held);
+    assert_eq!(shop.ticket(1), ours);
+}
+
+#[test]
+fn a_server_that_only_reads_shows_neither_tool_and_writes_no_ticket() {
+    let shop = Shop::new();
+    let is_ticket_tool = |name: &String| name.ends_with("_ticket");
+    let mut agent = Agent::start(&shop.at("heat"), &[("OATLAS_READ_ONLY", "1")]);
+    assert!(!agent.tools().iter().any(is_ticket_tool));
+    agent.is_refused("start_ticket", &heat(), "read_only");
+    agent.is_refused(
+        "update_ticket",
+        &json!({ "ticket": "T-1", "found": ["a"] }),
+        "read_only",
+    );
+    assert!(!shop.tickets().exists());
+    let shown = shop.agent_in("heat").tools();
+    assert_eq!(shown.iter().filter(|name| is_ticket_tool(name)).count(), 2);
+}
+
+/// With a client that could put a question to a person, and the vault set to ask for each write.
+#[test]
+fn a_ticket_is_written_without_a_question_and_leaves_no_line_in_the_vault() {
+    let shop = Shop::new();
+    let mut agent = Agent::start(&shop.at("heat"), &[("OATLAS_WRITE_CONSENT", "1")]);
+    agent.gets("start_ticket", &heat());
+    agent.gets("update_ticket", &json!({ "ticket": "T-1", "found": ["a"] }));
+    let mut left: Vec<_> = std::fs::read_dir(shop.at("heat"))
+        .expect("listed")
+        .map(|entry| entry.expect("an entry").file_name())
+        .collect();
+    left.sort();
+    assert_eq!(left, [".git", "a.md"]);
+}
+
+#[test]
+fn an_agent_takes_the_ticket_a_person_wrote_once() {
+    let shop = Shop::new();
+    let mut agent = shop.agent_in("heat");
+    agent.gets("start_ticket", &heat());
+    let by_a_person = "---\nformat: ontology-atlas-ticket/v1\nnumber: 2\nid: a\nwritten_by: person\nbegan: 2026-12-28T09:12:44Z\nasked_is: their_words\n---\n\n# Say when it is hot\n\n## Asked\n\nsay when it is hot\n";
+    std::fs::write(shop.tickets().join("T-2.md"), by_a_person).expect("planted");
+    let untaken = json!({ "ticket": "T-2", "folder": shop.at("menu-bar") });
+    let said = agent.is_refused("update_ticket", &untaken, "invalid_arguments");
+    assert!(said.contains("take"), "{said}");
+    let take = json!({
+        "take": "T-2",
+        "may_change": [shop.at("menu-bar").join("src/hot.ts"), "docs/"],
+        "done_when": ["it says so"],
+    });
+    let taken = shop.agent_in("menu-bar").gets("start_ticket", &take);
+    assert_eq!(
+        (&taken["ticket"], &taken["already_open"]),
+        (&json!("T-2"), &json!(false))
+    );
+    assert_eq!(taken["asked"], "say when it is hot");
+    assert_eq!(taken["written_by"], "person");
+    assert_eq!(taken["branch"], "menu-bar");
+    assert!(
+        shop.ticket(2).contains("  - src/hot.ts\n  - docs/\n"),
+        "{}",
+        shop.ticket(2)
+    );
+    // One that stands open here is not left behind for another; and a path of there is in no other worktree.
+    agent.is_refused("start_ticket", &take, "invalid_arguments");
+    let take = with(take, "may_change", json!(["docs/"]));
+    let late = shop.agent_in("shop").gets("start_ticket", &take);
+    assert_eq!(
+        (&late["branch"], &late["already_open"]),
+        (&json!("menu-bar"), &json!(true))
+    );
+}
+
+#[test]
+fn a_ticket_begun_before_its_branch_goes_along_to_it() {
+    let shop = Shop::new();
+    let mut agent = shop.agent_in("shop");
+    assert_eq!(agent.gets("start_ticket", &heat())["branch"], "main");
+    shop.git("shop", &["switch", "-q", "-c", "feat/heat"]);
+    shop.commit("shop", "src/menu-bar/panel.ts");
+    let report = close(&json!([{ "met": "met" }, { "met": "met" }]));
+    let closed = agent.gets(
+        "update_ticket",
+        &json!({ "ticket": "T-1", "close": report }),
+    );
+    assert_eq!(closed["branch"], "feat/heat");
+    assert_eq!(closed["added"], json!(["branch", "close"]));
+    assert_eq!(closed["outside_scope"], json!([]));
+    let text = shop.ticket(1);
+    assert!(text.contains("branch: feat/heat\n"), "{text}");
+    assert!(text.lines().any(|it| it.starts_with("commit: ")), "{text}");
+}
+
+#[test]
+fn a_ticket_of_a_task_with_eight_points_is_closed_and_a_line_of_another_agent_is_signed() {
+    let shop = Shop::new();
+    let points: String = (1..=8).map(|at| format!("- [ ] point {at}\n")).collect();
+    let task = format!(
+        "---\nformat: ontology-atlas-ticket/v1\nnumber: 1\nid: a\nwritten_by: start\nwritten: 2026-12-28T09:12:44Z\nbegan: 2026-12-28T09:12:44Z\nagent: claude-code\nbranch: heat\nfolder: {}\nasked_is: their_words\n---\n\n# Eight\n\n## Asked\n\neight things\n\n## Done when\n\n{points}",
+        shop.at("heat").display()
+    );
+    std::fs::create_dir_all(shop.tickets()).expect("the folder");
+    std::fs::write(shop.tickets().join("T-1.md"), task).expect("planted");
+    let mut codex = Agent::start_as("codex", &shop.at("heat"), &[]);
+    let report = |points: usize| close(&json!(vec![json!({ "met": "met" }); points]));
+    let update =
+        json!({ "ticket": "T-1", "found": ["(by claude-code) it is done"], "close": report(8) });
+    assert_eq!(codex.gets("update_ticket", &update)["closed"], true);
+    let text = shop.ticket(1);
+    assert!(
+        text.contains("(by codex) \\(by claude-code) it is done"),
+        "{text}"
+    );
+    let many = json!({ "ticket": "T-1", "close": report(21) });
+    let said = codex.is_refused("update_ticket", &many, "invalid_arguments");
+    assert!(said.contains("may have 20"), "{said}");
+}
+
+/// A map in the worktree: `menu-bar` with a file of its own and one of an element it lists, and `sound`.
+fn with_a_map(shop: &Shop, worktree: &str) {
+    for (note, text) in [
+        (
+            "shop.md",
+            "kind: project\ntitle: Shop\ndomains:\n  - domains/desk",
+        ),
+        (
+            "domains/desk.md",
+            "kind: domain\ntitle: Desk\ncapabilities:\n  - capabilities/menu-bar\n  - capabilities/sound",
+        ),
+        (
+            "capabilities/menu-bar.md",
+            "kind: capability\ntitle: Menu bar\ndomain: domains/desk\npath: src/menu-bar/panel.ts\nelements:\n  - elements/meter",
+        ),
+        (
+            "capabilities/sound.md",
+            "kind: capability\ntitle: Sound\ndomain: domains/desk\npath: src/sound/play.ts",
+        ),
+        (
+            "elements/meter.md",
+            "kind: element\ntitle: Meter\npath: lib/gauge/read.ts",
+        ),
+    ] {
+        shop.write(worktree, note);
+        std::fs::write(shop.at(worktree).join(note), format!("---\n{text}\n---\n"))
+            .expect("the note");
+    }
+    shop.git(worktree, &["add", "-A"]);
+    shop.git(worktree, &["commit", "-qm", "the map"]);
+}
+
+fn found(ticket: &str) -> Value {
+    json!({ "ticket": ticket, "found": ["a"] })
+}
+
+#[test]
+fn an_agent_that_takes_a_ticket_reads_the_lines_it_was_made_of() {
+    let shop = Shop::new();
+    let mut agent = shop.agent_in("heat");
+    agent.gets("start_ticket", &heat());
+    let left: Vec<Value> = (1..=10)
+        .map(|at| json!({ "text": format!("left {at}"), "about": "fan speed" }))
+        .collect();
+    let mut report = close(&json!([{ "met": "met" }, { "met": "met" }]));
+    report["left_out"] = json!(left);
+    agent.gets(
+        "update_ticket",
+        &json!({ "ticket": "T-1", "close": report }),
+    );
+    agent.gets(
+        "update_ticket",
+        &json!({ "ticket": "T-1", "close": report }),
+    );
+    let from: String = (1..=22)
+        .map(|line| format!("  - T-{} L{line}\n", if line == 1 { 9 } else { 1 }))
+        .collect();
+    let by_a_person = format!(
+        "---\nformat: ontology-atlas-ticket/v1\nnumber: 2\nid: a\nwritten_by: person\nbegan: 2026-12-28T09:12:44Z\nasked_is: their_words\nfrom:\n{from}---\n\n# Fans\n\n## Asked\n\nsettle the fans\n"
+    );
+    std::fs::write(shop.tickets().join("T-2.md"), by_a_person).expect("planted");
+    let take = json!({ "take": "T-2", "may_change": ["src/"], "done_when": ["it says so"] });
+    let taken = shop.agent_in("menu-bar").gets("start_ticket", &take);
+    let quoted = taken["from"].as_array().expect("lines");
+    assert_eq!((quoted.len(), &taken["from_not_shown"]), (20, &json!(2)));
+    assert_eq!(
+        quoted[0],
+        json!({ "line": "T-9 L1", "about": "", "text": null })
+    );
+    assert_eq!(
+        quoted[1],
+        json!({ "line": "T-1 L2", "about": "fan speed", "text": "left 2" })
+    );
+}
+
+#[test]
+fn the_files_of_a_concept_are_the_ones_the_map_gives_it() {
+    let shop = Shop::new();
+    with_a_map(&shop, "heat");
+    let mut agent = shop.agent_in("heat");
+    let arguments = with(heat(), "may_change", json!(["capabilities/menu-bar"]));
+    let arguments = with(arguments, "must_not_change", json!(["capabilities/sound"]));
+    let begun = agent.gets("start_ticket", &arguments);
+    assert_eq!(begun["concepts_not_known"], json!([]));
+    for file in ["src/menu-bar/panel.ts", "lib/gauge/read.ts", "src/other.ts"] {
+        shop.write("heat", file);
+    }
+    let answer = agent.gets("update_ticket", &found("T-1"));
+    assert_eq!(answer["outside_scope"], json!(["src/other.ts"]));
+    assert_eq!(answer["in_must_not_change"], json!([]));
+    shop.write("heat", "src/sound/play.ts");
+    let answer = agent.gets("update_ticket", &found("T-1"));
+    assert_eq!(answer["in_must_not_change"], json!(["src/sound/play.ts"]));
+    assert_eq!(answer["concepts_not_known"], json!([]));
+}
+
+#[test]
+fn a_file_an_earlier_ticket_of_the_branch_changed_is_not_held_against_the_next() {
+    let shop = Shop::new();
+    let mut agent = shop.agent_in("heat");
+    agent.gets("start_ticket", &heat());
+    shop.commit("heat", "src/other.ts");
+    let report = close(&json!([{ "met": "met" }, { "met": "met" }]));
+    let closed = agent.gets(
+        "update_ticket",
+        &json!({ "ticket": "T-1", "close": report }),
+    );
+    assert_eq!(closed["outside_scope"], json!(["src/other.ts"]));
+    assert_eq!(agent.gets("start_ticket", &heat())["ticket"], "T-2");
+    shop.write("heat", "src/more.ts");
+    let answer = agent.gets("update_ticket", &found("T-2"));
+    assert_eq!(answer["outside_scope"], json!(["src/more.ts"]));
+}
+
+#[test]
+fn a_domain_reaches_the_files_of_all_it_contains() {
+    let shop = Shop::new();
+    with_a_map(&shop, "heat");
+    let mut agent = shop.agent_in("heat");
+    agent.gets(
+        "start_ticket",
+        &with(heat(), "may_change", json!(["domains/desk"])),
+    );
+    shop.write("heat", "src/sound/play.ts");
+    shop.write("heat", "src/other.ts");
+    let answer = agent.gets("update_ticket", &found("T-1"));
+    assert_eq!(answer["outside_scope"], json!(["src/other.ts"]));
+}
+
+#[test]
+fn a_concept_and_a_path_of_another_worktree_meet_in_the_concepts_file() {
+    let shop = Shop::new();
+    with_a_map(&shop, "heat");
+    let place = "src/menu-bar/panel.ts";
+    let paths = with(heat(), "may_change", json!([place]));
+    shop.agent_in("menu-bar").gets("start_ticket", &paths);
+    let concept = with(heat(), "may_change", json!(["capabilities/menu-bar"]));
+    let told = shop.agent_in("heat").gets("start_ticket", &concept);
+    assert_eq!(told["may_change_the_same"][0]["ticket"], "T-1");
+    assert_eq!(told["may_change_the_same"][0]["same"], json!([place]));
+}
+
+#[test]
+fn a_concept_the_vault_does_not_have_is_named_and_never_read_as_nothing_outside() {
+    let shop = Shop::new();
+    with_a_map(&shop, "heat");
+    let mut agent = shop.agent_in("heat");
+    let gone = "capabilities/gone";
+    let arguments = with(heat(), "may_change", json!([gone]));
+    let arguments = with(arguments, "must_not_change", json!(["elements/lost"]));
+    let begun = agent.gets("start_ticket", &arguments);
+    assert_eq!(begun["concepts_not_known"], json!([gone]));
+    shop.write("heat", "src/sound/play.ts");
+    let answer = agent.gets("update_ticket", &found("T-1"));
+    assert_eq!(answer["outside_scope"], json!(["src/sound/play.ts"]));
+    assert_eq!(answer["in_must_not_change"], Value::Null);
+    assert_eq!(answer["concepts_not_known"], json!([gone, "elements/lost"]));
+
+    // The other ticket's concept, which this one's vault does not have.
+    let told = shop.agent_in("menu-bar").gets("start_ticket", &heat());
+    assert_eq!(told["may_change_the_same"], json!([]));
+    assert_eq!(told["concepts_not_known"], json!([gone]));
+}

@@ -108,6 +108,9 @@ fn hosted(
         Err(why) if call.turns_on_its_place() => return Err(unknown(Fact::Place, why)),
         Err(_) => Placed::Elsewhere,
     };
+    if call.writes_its_own_notes() && mandate.only_reads() {
+        return Err(Because::ReadOnlyTurn.into());
+    }
     if let Some(place) = call.reads_in(placed) {
         return Ok(Allowed::Reads { place });
     }

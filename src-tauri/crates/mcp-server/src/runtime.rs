@@ -109,6 +109,8 @@ pub struct Config {
     /// calls a repository: without either it is the vault, or the folder in it the server
     /// started in.
     pub repo_root: PathBuf,
+    /// The folder the server was started in, where an agent usually works.
+    pub start_folder: PathBuf,
     /// How each root was found: the variable that named it, `git.rev-parse`, `process.cwd`, or
     /// `none` for a repository nothing pointed at.
     pub vault_resolution: &'static str,
@@ -193,6 +195,7 @@ impl Config {
             no_repository,
             modes,
             repo_root: resolve_path(cwd, &repo_root),
+            start_folder: cwd.to_path_buf(),
             vault_root,
             vault_resolution,
             repo_resolution,
@@ -208,6 +211,7 @@ impl Config {
         Self {
             modes,
             repo_root: vault_root.clone(),
+            start_folder: vault_root.clone(),
             vault_root,
             vault_resolution: "OATLAS_VAULT",
             repo_resolution: "OATLAS_REPO_ROOT",

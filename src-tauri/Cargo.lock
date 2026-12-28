@@ -4070,6 +4070,7 @@ dependencies = [
  "build-depth",
  "confined-files",
  "document-absorption",
+ "folder-answers",
  "hardened-git",
  "hook-relay",
  "indexmap 2.15.0",
@@ -4078,6 +4079,7 @@ dependencies = [
  "mcp-server",
  "meaning-findings",
  "ontology-graph",
+ "open-folder",
  "project-meaning",
  "project-source",
  "proptest",
@@ -4091,6 +4093,7 @@ dependencies = [
  "source-reads",
  "source-scan",
  "strsim",
+ "task-changes",
  "tempfile",
  "test-git-settings",
  "thiserror 2.0.21",
@@ -4100,6 +4103,7 @@ dependencies = [
  "vault-validation",
  "whole-characters",
  "wiki-pages",
+ "work-tickets",
 ]
 
 [[package]]

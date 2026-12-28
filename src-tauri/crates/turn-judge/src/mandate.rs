@@ -118,6 +118,10 @@ impl Mandate {
         }
     }
 
+    pub(crate) fn only_reads(&self) -> bool {
+        matches!(self.0.work, Work::ReadOnly)
+    }
+
     /// Whether anything may change without the person, wherever it lies.
     pub(crate) const fn may_change(&self) -> Result<(), Because> {
         match (self.0.work, self.0.asking) {
