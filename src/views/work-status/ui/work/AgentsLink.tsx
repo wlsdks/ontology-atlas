@@ -17,5 +17,5 @@ export function AgentsLink({ door }: { door: AgentsDoor }) {
   const t = useTranslations('workStatus');
   const className = buttonVariants({ size: 'xs', variant: 'outline', className: 'flex-none' });
   if (door === 'accounts') return <Link to="/$locale/agents/" data-testid="work-accounts" className={className}>{t('taskAccount.manage')}</Link>;
-  return <Link {...AGENTS_CHAT_ADDRESS} onClick={() => selectOnAgentsPage(CLAUDE)} data-testid="work-set-up-agent" className={className}>{t('noAgentHere.action')}</Link>;
+  return <Link {...AGENTS_CHAT_ADDRESS} onClick={() => selectOnAgentsPage(CLAUDE)} data-testid="work-set-up-agent" className={className}>{t('taskAccount.setUp')}</Link>;
 }

@@ -7,7 +7,7 @@ import type { WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { MonitorSession } from '../../model/monitor-view';
 import { FIXTURE_NOW_MS, monitorOf, sessionOf } from '../../model/monitor.fixture';
-import { agentDoingOf, inHeldOrder, seenDoing, workRowsOf, type WorkRow } from './work-rows';
+import { agentDoingOf, inHeldOrder, seenDoing, sessionKeysOf, workRowsOf, type WorkRow } from './work-rows';
 
 const task = (id: string, sample: number, startedAt: number): StartedTask => ({ ...startedTask, id, startedAt, folder: `/sample/repo/.claude/worktrees/feat-sample-${sample}` });
 const asks = (agoMs: number | null): Partial<RunningAgent> => ({
@@ -19,6 +19,7 @@ const read = (sessions: MonitorSession[]) => {
   const keys = [...new Set(sessions.map(({ agent }) => agent.group))];
   return {
     sessions,
+    selected: null,
     board: { counts: { agents: sessions.length, subagents: 0, worktrees: sessions.length }, groups: keys.map((key) => ({ key, agents: sessions.map(({ agent }) => agent).filter(({ group }) => group === key) })) },
     inTasks: monitorOf().inTasks,
     nowMs: FIXTURE_NOW_MS,
@@ -83,6 +84,25 @@ describe('workRowsOf', () => {
     expect(rows.map(({ key }) => key)).toEqual(['away', 'here']);
     expect(rows[0]!.session?.agent.ask).not.toBeNull();
     expect(elsewhere).toEqual([]);
+  });
+
+  it('counts as sessions of a task its own and those that ended in its folder, no visitor and nothing of Atlas', () => {
+    const there = { worktreeId: 'feat-sample-1', folder: '/sample/repo/.claude/worktrees/feat-sample-1' };
+    const over = { endedAtMs: FIXTURE_NOW_MS - 5000 };
+    const monitor = read([sessionOf(1), sessionOf(2, there, over), sessionOf(3, { ...there, isVisitor: true }, over), sessionOf(4, { ...there, tool: 'atlas' }, over), sessionOf(5, there), sessionOf(6, {}, over)]);
+    const keysOf = (session: WorkRow['session']) => sessionKeysOf({ kind: 'task', key: 'one', task: task('one', 1, 10), session, here: [] }, monitor);
+    expect(keysOf({ ...monitor.sessions[0]!, group: 'working' })).toEqual(['k1', 'k2']);
+    expect(keysOf(null)).toEqual(['k2']);
+  });
+
+  it('keeps the session on show listed after it ended, and says so, but no other', () => {
+    const ended = sessionOf(2, {}, { endedAtMs: FIXTURE_NOW_MS - 5000 });
+    const monitor = { ...read([sessionOf(1)]), sessions: [sessionOf(1), ended] };
+    expect(workRowsOf([], monitor, {}).elsewhere.map(({ key }) => key)).toEqual(['k1']);
+    expect(workRowsOf([], { ...monitor, selected: ended }, {}).elsewhere).toMatchObject([{ key: 'k1' }, { key: 'k2', agent: { pid: null, line: { kind: 'ended', endedAtMs: FIXTURE_NOW_MS - 5000 } } }]);
+    const { rows, elsewhere } = workRowsOf([task('two', 2, 10)], { ...monitor, selected: ended, worktrees: [{ id: 'feat-sample-2', path: '/sample/repo/.claude/worktrees/feat-sample-2' } as WorktreeRow] }, {});
+    expect(rows).toEqual([expect.objectContaining({ key: 'two', session: null, here: ['k2'] })]);
+    expect(elsewhere.map(({ key }) => key)).toEqual(['k1']);
   });
 
   it('lists a task Monitor has not read yet', () => {

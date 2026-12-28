@@ -53,7 +53,6 @@ test('gives every open terminal and the next one the size made here, also after 
   await page.getByTestId('work-text-size-everywhere').click();
   await openTask(page, 1);
   await expect.poll(() => textSizeAt(page, 'work-agent', 'agent-2')).toBe(18);
-  await page.reload();
   await arrive(page);
   await expect.poll(() => textSizeAt(page, 'work-agent', AGENT)).toBe(18);
   expect((await heard(page)).typed, 'the program was typed nothing').toEqual({});

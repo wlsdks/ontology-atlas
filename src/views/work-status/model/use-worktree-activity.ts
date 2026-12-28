@@ -18,10 +18,10 @@ const MINUTE_MS = 60_000;
  */
 export const ACTIVITY_BEAT_MS = MINUTE_MS / READS_A_MINUTE;
 /**
- * Rust drops the uncommitted lists 10 s after the last ask, and only a read fills them. An ask that
- * starts within this long of the last one still found them held.
+ * No watcher tells of edits made while the screen was hidden. After a pause this long every worktree
+ * counts as not read, so a quiet one does not keep the figures of before.
  */
-const LISTS_SURELY_HELD_MS = 9_000;
+const UNWATCHED_MS = 9_000;
 
 /** The beat for one worktree when this many are running: 10 s alone, 2 minutes for twelve. */
 export function beatFor(runningCount: number): number {
@@ -104,7 +104,7 @@ export function nextToRead(
  * it stats the worktrees every one to four seconds (slower while none is due) and reads, one at a
  * time, the one `nextToRead` names. A worktree nobody works in costs nothing after its first read,
  * and a watched one that an agent works in is read when it changed and once a minute;
- * a hidden screen asks nothing, and after a pause that outlived Rust's lists each is read again.
+ * a hidden screen asks nothing, and after a pause past `UNWATCHED_MS` each is read again.
  */
 export function useWorktreeActivity(
   root: string | null,
@@ -137,7 +137,7 @@ export function useWorktreeActivity(
     const visits = new Map<string, Visit>();
     const trust = createWatchTrust(root);
     let readsAtMs: number[] = [];
-    let listsHeldAtMs: number | null = null;
+    let lastAskAtMs: number | null = null;
     const visible = () => document.visibilityState === 'visible';
 
     const tick = async () => {
@@ -150,8 +150,8 @@ export function useWorktreeActivity(
       let didRead = false;
       try {
         const askedAtMs = Date.now();
-        if (listsHeldAtMs !== null && askedAtMs - listsHeldAtMs >= LISTS_SURELY_HELD_MS) visits.clear();
-        listsHeldAtMs = askedAtMs;
+        if (lastAskAtMs !== null && askedAtMs - lastAskAtMs >= UNWATCHED_MS) visits.clear();
+        lastAskAtMs = askedAtMs;
         const stampsRead = await readActivityStamps(root, wanted.current.baseBranch);
         // eslint-disable-next-line no-restricted-syntax -- unread, every worktree is read on its beat instead of when its stamp moves
         const stamps = stampsRead.kind === 'ok' ? stampsRead.value : null;
@@ -187,7 +187,7 @@ export function useWorktreeActivity(
             visits.set(key, { atMs: isMissingPart ? endedAtMs : nowMs, stamp: read === 'late' ? stamps?.[key] ?? null : read.stamp, again: isMissingPart ? againMs : null });
             if (!isMissingPart) trust.found(key, { files: JSON.stringify([read.files, read.removedFiles]), atMs: nowMs, stamp: read.stamp }, told.get(key)?.watchedSinceMs ?? null);
             // A late read was an ask too: Rust renews its lists as it ends.
-            listsHeldAtMs = endedAtMs;
+            lastAskAtMs = endedAtMs;
           }
           setState(current => {
             const held = current.root === root ? current : { activity: EMPTY, stamps };

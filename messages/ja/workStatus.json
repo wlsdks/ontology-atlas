@@ -60,14 +60,14 @@
     "turnOn": "オンにする",
     "files": {
       "label": "ファイル名",
-      "caption": "このリポジトリのファイルごとに点を1つ描きます。",
-      "status": "作業画面を開いている間、AtlasはこのリポジトリでGitが追跡しているファイルの名前をGitに尋ねます。ファイルは開かず、名前はメモリにだけ置き、何も送りません。"
+      "caption": "ワークツリーごとに、変わったファイルの名前を表示します。",
+      "status": "作業画面を開いている間、Atlasは変わったファイルを数えるときにGitが答えた名前を使います。ワークツリーごとに、未コミットは500件、コミット済みは60件までです。ファイルは開かず、名前はメモリにだけ置き、何も送りません。"
     }
   },
   "names": {
     "status": "{tool}が各セッションに付けた名前を表示するので、そのセッションが動いているターミナルやウィンドウを見つけられます。名前は{tool}が会話から付けたタイトルのこともあります。Atlasは最後に読んだ名前を、名前表示かセッション一覧をオフにするかアプリを終了するまでメモリに置き、ファイルやログに書いたり、どこかに送ったり、エージェントに渡したりしません。",
     "off": "Atlasはセッション名を読み取りません。{example}のように、ツールと番号でセッションを呼びます。",
-    "needsList": "セッション名はセッション一覧から読みますが、セッション一覧がオフです。"
+    "needsList": "「セッションの状態」がオフのため表示できません。"
   },
   "pulse": {
     "status": "作業画面を開いている間、このリポジトリのワークツリーでファイルが変わるたびにmacOSがAtlasに知らせ、Atlasは変更の回数を数えます。Git画面が前面にある間は、開いているフォルダのワークツリーだけを数えます。ファイルは開かず、ファイル名も残しません。.gitの中の変更と、Gitが無視するファイルの変更は数えません。数えた回数は1時間だけメモリに残ります。",
@@ -90,10 +90,6 @@
   "unreadable": "{repo}を読めませんでした",
   "unreadableBody": "このMacでAtlasが読めるように、リポジトリフォルダをもう一度選んでください。",
   "lateBody": "Gitが30秒以内に読み終えられませんでした。Atlasが引き続き読み込みます。",
-  "noAgentHere": {
-    "title": "このコンピュータにはまだコーディングエージェントがありません",
-    "action": "エージェントを準備"
-  },
   "notRepository": "{folder}フォルダはGitリポジトリではありません",
   "notRepositoryBody": "リポジトリの最上位フォルダを選んでください。",
   "gitRefused": "Gitが{repo}を読めませんでした",
@@ -101,9 +97,6 @@
   "readAgain": "もう一度読み込む",
   "header": {
     "conflicts": "コンフリクト{count}件"
-  },
-  "panel": {
-    "commitsTitle": "コミット"
   },
   "tower": {
     "failed": "いまこのコンピュータの負荷を読み取れませんでした。5秒後にもう一度読みます。"
@@ -123,7 +116,7 @@
       "unread": "読み取れず"
     },
     "cause": {
-      "queue": "直近1分の平均で、コアより仕事が{times}倍多い状態でした",
+      "queue": "直近1分の平均で、仕事量はコアの{times}倍でした",
       "cores": "{total}コア中{used}コアを使用しています",
       "pressureHigh": "メモリが不足気味です",
       "pressureCritical": "メモリが不足しています",
@@ -136,7 +129,6 @@
   "group": {
     "working": "作業中",
     "needsYou": "確認待ち",
-    "trouble": "失敗または停止",
     "finished": "完了、未確認",
     "idle": "待機中"
   },
@@ -287,9 +279,6 @@
     "cancel": "キャンセル",
     "failed": "このリポジトリのワークツリーを読めませんでした。もう一度整理してください。"
   },
-  "head": {
-    "subagents": "サブエージェント{count}"
-  },
   "ask": {
     "push": "コミット{count}個を{remote}にプッシュしますか？",
     "files": "このフォルダーの{count}件のファイルを変更しようとしています",
@@ -329,8 +318,6 @@
     "failed": "失敗しました"
   },
   "tab": {
-    "label": "作業の表示",
-    "sessions": "セッション",
     "timeline": "チャート",
     "resources": "リソース",
     "worktrees": "ワークツリー"
@@ -339,37 +326,17 @@
     "cpu": "CPU <figure>{used}</figure> / {total}<unit>コア</unit>",
     "memory": "メモリ<figure>{used}</figure> / {total} GB",
     "ports": "ポート",
-    "portCount": "ポート{count}",
-    "more": "+{count}",
     "open": "リソースを開く",
-    "wait": "{session} · 確認待ち · {age}",
     "off": "{what}オフ",
     "unread": "{what}未取得"
   },
   "list": {
-    "calm": "確認待ちのセッションはありません",
     "newSteps": "新しいステップ{count}件"
   },
   "field": {
-    "label": "ファイル{files}件、エージェントが作業中の場所で未コミットのファイル{changed}件",
-    "oneFile": "点1つがファイル1つ",
-    "manyFiles": "点1つがファイル{count}件",
     "knownFrom": "{time}からのステップ",
     "changed": "未コミット",
-    "other": "その他",
-    "moreFiles": "ほか{count}件",
-    "newFile": "新規、まだGitにありません",
-    "reading": "ファイル名を読み取り中",
-    "failed": "Gitからファイル名を読み取れませんでした。ファイルが変わるか1分たつと、もう一度読みます。",
-    "heading": "セッションが作業しているファイル",
-    "number": "セッション番号",
-    "twice": "2つのワークツリーで変更",
-    "seeTwice": "ファイル{count}件を見る",
-    "twiceShort": "2つのワークツリーのファイル{count}件",
-    "headingOne": "セッション{number}が作業しているファイル",
-    "leftOut": "ワークツリー{count}件は、ファイル名か未コミットのファイルが多すぎて、すべては描けていません。",
-    "leftOutShort": "ワークツリー{count}件は一部だけ表示",
-    "changedAgo": "{age}前に変更"
+    "moreFiles": "ほか{count}件"
   },
   "timeline": {
     "cpu": "CPU",
@@ -459,7 +426,7 @@
     }
   },
   "trees": {
-    "unfinished": "未完了",
+    "unfinished": "変更あり",
     "unchanged": "変更なし",
     "merged": "マージ済み",
     "uncommitted": "<figure>{count}</figure>未コミットのファイル",
@@ -468,7 +435,10 @@
     "lastCommit": "最後のコミット{age}",
     "subagent": "{session}、サブエージェント",
     "read": "{age}に読み取り",
-    "onlyMain": "いまはメインのチェックアウトだけです"
+    "onlyMain": "いまはメインのチェックアウトだけです",
+    "countUnfinished": "変更あり{count}件",
+    "countMerged": "マージ済み{count}件",
+    "join": "{first}、{second}"
   },
   "platform": {
     "windows": "Windowsではワークツリーだけを読み取ります。実行中のプログラムは読み取りません。",
@@ -479,33 +449,9 @@
     "loadBack": "このコンピュータの負荷を再び読み取っています。"
   },
   "idle": {
-    "title": "今このフォルダで作業中のエージェントはいません",
-    "titleOfRead": "今このフォルダで作業中のClaude CodeやCodexはありません",
-    "body": "エージェントを始めると、その作業がここに表示されます。",
-    "bodyOfRead": "どちらかを始めると、その作業がここに表示されます。ターミナルで動かしたほかのエージェントは読み取りません。",
-    "noAgentBody": "Claude CodeかCodexを準備すると、その作業がここに表示されます。",
-    "offTitle": "どのエージェントが作業中かを読み取っていません",
-    "offBody": "オンにすると、AtlasがこのコンピュータのClaude Codeのセッション一覧を読み取ります。書き込みも送信もしません。",
-    "offAction": "セッション状態をオンにする",
-    "unreadTitle": "どのエージェントが作業中かを読み取れませんでした",
     "unreadBody": "読めるようになるまで、どのセッションが返答を待っているかは分かりません。1分ほどのうちにもう一度試します。",
     "stoppedBody": "読み取りが止まったため、どのセッションが返答を待っているかは分かりません。Atlasを終了して、もう一度開いてください。",
-    "copy": "コマンドをコピー",
-    "copied": "コピーしました",
-    "copyFailed": "コピーできませんでした",
-    "lastCommit": "最後のコミット{age}",
-    "days": "{days}日",
-    "files": "未コミットのファイル",
-    "inGit": "Gitで見る",
-    "changed": "変更",
-    "removed": "削除",
-    "added": "新規",
-    "more": "ほか{count}件",
-    "elsewhere": "{branch} {count}件",
-    "servers": "起動したままの開発サーバー",
-    "inResources": "リソースで見る",
-    "nothing": "未コミットのファイルも、起動したままのNode.js・Python・Javaサーバーもありません。",
-    "noFiles": "未コミットのファイルはありません。"
+    "days": "{days}日"
   },
   "taskAccount": {
     "label": "エージェント",
@@ -522,13 +468,14 @@
     "notChecked": "アカウントを確認できなかったため、開始しませんでした。",
     "otherAccount": "{listed, select, none {このアカウント} other {{listed}}}ではなく{now, select, none {別のアカウント} other {{now}}}でサインインしているため、開始しませんでした。",
     "keyUsed": "Claude Codeがこのサインインより先に{name, select, none {別のキー} apiKeyHelper {設定のapiKeyHelper} other {{name}}}を使うため、開始しませんでした。",
-    "noProgram": "プログラムclaudeが見つからなかったため、開始しませんでした。",
+    "noProgram": "Claude Codeが見つからなかったため、開始しませんでした。",
     "tooOld": "Claude Codeが2.1.317より古く、アカウントを確認できないため、開始しませんでした。更新してからもう一度試してください。",
     "scriptDecides": "claudeが別のフォルダを開くスクリプトのため、開始しませんでした。",
     "removed": "この会話はClaude Codeにもうありません。続けると新しい会話を始めます。",
     "tryAgain": "もう一度試す",
     "goneKept": "この仕事のフォルダとブランチはそのままです。",
     "manage": "アカウントを管理",
+    "setUp": "エージェントを準備",
     "usageFiveHour": "5時間{percent, number}%",
     "usageWeekly": "週間{percent, number}%",
     "folderGone": "アカウントのフォルダがないため、開始しませんでした。",
@@ -609,7 +556,7 @@
     "local": "このコンピュータの{base}",
     "folder": "フォルダ",
     "keeps": "新しいフォルダで作業します。今のフォルダのファイルはそのままです。",
-    "agentMissing": "ターミナルでClaude Codeが見つかりませんでした。先に準備してから、ここで開始してください。",
+    "agentMissing": "ターミナルでClaude Codeが見つかりませんでした。",
     "keepsIn": "{project}の新しいフォルダで作業します。今のフォルダのファイルはそのままです。",
     "workingCopy": "作業フォルダ{name}",
     "missing": "含まないもの",
@@ -622,7 +569,7 @@
     "agentEnded": "Claude Codeが終わりました。「続ける」を押すと会話を続けます。",
     "terminal": "ターミナル",
     "closeTerminal": "このターミナルを閉じる",
-    "elsewhere": "ほかのターミナル",
+    "elsewhere": "Atlas外のターミナル",
     "computer": "このコンピュータ",
     "end": "フォルダとブランチを残して終了",
     "endAsk": "まだ実行中のものがあります。セッションを終了しますか？フォルダ、ブランチ、保存したファイルは残ります。",
@@ -884,7 +831,8 @@
         "not-heard": "Atlasが閉じ、終わりを確認できず"
       }
     },
-    "askReport": "終わったら、やり残したことと確認していないことを報告するよう書き添える",
+    "askReport": "やり残しと未確認のことも報告してもらう",
+    "askReportAdds": "メッセージの最後に書き添える言葉",
     "keep": {
       "prefix": "<project>{name}</project>で<prefix>{text}</prefix>を使い続ける",
       "notKept": "{project}に保存できませんでした。この仕事はここに書かれたとおりに始まります。",
@@ -893,7 +841,9 @@
       "undo": "元に戻す",
       "open": "設定で見る",
       "otherBranch": "別のブランチ"
-    }
+    },
+    "openElsewhere": "Atlas外のターミナルで開いています",
+    "changedByOthers": "ほかの作業で変わったファイル"
   },
   "conversation": {
     "view": {

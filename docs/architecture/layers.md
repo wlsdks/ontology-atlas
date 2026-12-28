@@ -345,7 +345,7 @@ built. The names are working names, settled as each leaves. A dash: not measured
 | `work-screen` (left) | `work_status`, `harness_conflicts`; since S41 the reading of the worktrees, the branches that collide and the one `register` | 1,905 | the six below, `git-calls`, `connected-code`, `granted-vault` | 17 %, whole |
 | `agents-at-work` (from `work-screen`) | the agents and their processes, the repository a caller names and its worktrees as Git lists them | 1,609 | `git-calls`, `granted-vault` | — |
 | `session-reading` (from `work-screen`) | `agent_sessions`, `step_trail`, `command_line` | 6,387 | `agents-at-work`, `git-calls` | — |
-| `worktree-files` (from `work-screen`) | `activity`, `field`, `tracked_files`, `file_pulse` | 4,359 | `agents-at-work`, `git-calls`, `granted-vault` | — |
+| `worktree-files` (from `work-screen`) | `activity`, `file_pulse` | 2,016 | `agents-at-work`, `git-calls`, `granted-vault` | — |
 | `build-output-clearing` (from `work-screen`) | `build_output` | 2,553 | `agents-at-work`, `git-calls` | — |
 | `worktree-cleanup` (from `work-screen`) | `cleanup` | 2,204 | `agents-at-work`, `git-calls`, `connected-code`, `granted-vault` | — |
 | `computer-load` (from `work-screen`) | `load`, `process_signal`, `dev_server_stop` | 2,307 | `agents-at-work`, `git-calls` | — |

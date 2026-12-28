@@ -82,7 +82,7 @@ const looksAgain = () => act(async () => announceAgentRuntimesChanged());
 /** The panel of those who are chosen stays drawn while it is closed. */
 const standsOpen = () => ({
   chat: screen.queryByTestId('agent-talk-panel') !== null,
-  waysToChoose: screen.getByTestId('vault-agent-panel').dataset.agentPanelState === 'open' && screen.queryByTestId('agent-choose-connection') !== null,
+  waysToChoose: screen.queryByTestId('vault-agent-panel')?.dataset.agentPanelState === 'open' && screen.queryByTestId('agent-choose-connection') !== null,
 });
 
 beforeEach(() => {
@@ -113,7 +113,8 @@ function claudeThinksItOver() {
   return () => act(async () => resolve());
 }
 const comesBackToAtlas = () => act(async () => void window.dispatchEvent(new Event('focus')));
-const isKeyPanelOpen = () => screen.getByTestId('vault-agent-panel').dataset.agentPanelState === 'open';
+/** It is loaded only when it is wanted, so until then it is as good as closed. */
+const isKeyPanelOpen = () => screen.queryByTestId('vault-agent-panel')?.dataset.agentPanelState === 'open';
 
 it('lets nobody stand in the chat once the agent, found at the start of the app, says it is signed out, on this screen and the next', async () => {
   shell.state = 'login-needed';

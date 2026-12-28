@@ -5,8 +5,8 @@ import { PITCH, SQUARE, squareLayout } from './file-squares';
 /** Room around the squares for the glow, which the canvas would cut. */
 const GLOW = 10;
 
-/** One square a file not committed, newest first, in the colour of the one session at work there. */
-export function FileSquares({ count, glowing, colour }: { count: number; glowing: number; colour: string }) {
+/** One square a file not committed, newest first. */
+export function FileSquares({ count, glowing }: { count: number; glowing: number }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(0);
@@ -44,11 +44,11 @@ export function FileSquares({ count, glowing, colour }: { count: number; glowing
       // One shadow alone is too faint on the row's ground.
       if (glows) context.fill();
     }
-  }, [width, height, shown, perLine, glowing, colour]);
+  }, [width, height, shown, perLine, glowing]);
 
   return (
     <div ref={box} className="relative min-w-0" style={{ height }}>
-      <canvas ref={canvas} aria-hidden data-testid="worktree-files" data-shown={shown} data-glowing={Math.min(glowing, shown)} className="pointer-events-none absolute" style={{ color: colour, left: -GLOW, top: -GLOW, width: width + 2 * GLOW, height: height + 2 * GLOW }} />
+      <canvas ref={canvas} aria-hidden data-testid="worktree-files" data-shown={shown} data-glowing={Math.min(glowing, shown)} className="pointer-events-none absolute text-[color:var(--work-unheld)]" style={{ left: -GLOW, top: -GLOW, width: width + 2 * GLOW, height: height + 2 * GLOW }} />
     </div>
   );
 }

@@ -269,7 +269,7 @@
   "talk-open-account-key-used": "Not started. Claude Code uses a key before this account's sign-in, so another account would pay.",
   "talk-open-account-shell-decides": "Not started. Your claude is a script that opens another account.",
   "talk-open-account-too-old": "Not started. Claude Code is older than 2.1.317, so the account could not be checked. Update it, then try again.",
-  "talk-open-account-no-program": "Not started. The program claude was not found.",
+  "talk-open-account-no-program": "Not started. Claude Code was not found.",
   "talk-open-account-not-told": "Not started. Claude Code did not say who is signed in with this account. Try again.",
   "talk-open-account-left-folder-gone": "Not started. This chat's account left the list, and its folder is not there. Start a new chat. To use that account, add it again in Agents.",
   "talk-open-account-left-is-another": "Not started. This chat's account left the list, and another account is signed in there now. Start a new chat. To use that account, add it again in Agents.",

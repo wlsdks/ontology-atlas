@@ -31,7 +31,7 @@ export function CleanupButton({ root, baseBranch }: { root: string; baseBranch: 
 
 function GroupHeading({ label, count, children }: { label: string; count: number; children?: ReactNode }) {
   return (
-    <div className="flex h-15 items-end gap-2.5 px-4 pb-3">
+    <div className="flex h-14 items-end gap-2.5 px-4 pb-2.75">
       <h2 className="text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{label}</h2>
       <span className="text-body leading-body-lg tabular-nums text-[color:var(--color-text-tertiary)]">{count}</span>
       {children ? <div className="-mb-1 ml-auto flex items-center">{children}</div> : null}
@@ -59,26 +59,28 @@ export function WorktreesTab({ monitor, conflicts }: { monitor: Monitor; conflic
   const onSelect = (key: string) => go.select(key === selectedKey ? null : key);
 
   return (
-    <div ref={list} data-testid="monitor-worktrees" className="min-h-0 flex-1 overflow-y-auto pb-[var(--page-bottom-breath)] pl-8 pr-3 min-[1800.02px]:pl-14.5">
-      {worktrees.length === 0 ? <p className="px-4 pt-6 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('computer.verdict.first')}</p> : null}
-      {shown.map(({ key, lines }, place) => (
-        <section key={key} data-testid={`worktree-group-${key}`} aria-label={t(`trees.${key}`)}>
-          <GroupHeading label={t(`trees.${key}`)} count={lines.length}>
-            {place === 0 && conflicts > 0 ? (
-              <Link {...DESTINATION_ADDRESS.architecture} search={CONFLICTS_SEARCH} data-testid="work-status-conflicts" className="rounded-chip text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-status-warning)] underline-offset-4 outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]">
-                {t('header.conflicts', { count: conflicts })}
-              </Link>
-            ) : null}
-            {key === 'merged' && canClean ? <CleanupButton root={root} baseBranch={baseBranch} /> : null}
-          </GroupHeading>
-          <ul className="flex flex-col gap-1">
-            {lines.map(line => (
-              <WorktreeLineRow key={line.worktree.id} line={line} activity={activity.get(line.worktree.id)} baseBranch={baseBranch} selected={selected} onSelect={onSelect} nowMs={nowMs} />
-            ))}
-          </ul>
-        </section>
-      ))}
-      {worktrees.length === 1 && worktrees[0].mainCheckout ? <p data-testid="monitor-only-main" className="px-4 pt-6 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('trees.onlyMain')}</p> : null}
+    <div className="@container flex min-h-0 flex-1 flex-col">
+      <div ref={list} data-testid="monitor-worktrees" className="min-h-0 flex-1 overflow-y-auto px-1 pb-[var(--page-bottom-breath)]">
+        {worktrees.length === 0 ? <p className="px-4 pt-6 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('computer.verdict.first')}</p> : null}
+        {shown.map(({ key, lines }, place) => (
+          <section key={key} data-testid={`worktree-group-${key}`} aria-label={t(`trees.${key}`)}>
+            <GroupHeading label={t(`trees.${key}`)} count={lines.length}>
+              {place === 0 && conflicts > 0 ? (
+                <Link {...DESTINATION_ADDRESS.architecture} search={CONFLICTS_SEARCH} data-testid="work-status-conflicts" className="rounded-chip text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-status-warning)] underline-offset-4 outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]">
+                  {t('header.conflicts', { count: conflicts })}
+                </Link>
+              ) : null}
+              {key === 'merged' && canClean ? <CleanupButton root={root} baseBranch={baseBranch} /> : null}
+            </GroupHeading>
+            <ul className="flex flex-col gap-1">
+              {lines.map(line => (
+                <WorktreeLineRow key={line.worktree.id} line={line} activity={activity.get(line.worktree.id)} baseBranch={baseBranch} selected={selected} onSelect={onSelect} nowMs={nowMs} />
+              ))}
+            </ul>
+          </section>
+        ))}
+        {worktrees.length === 1 && worktrees[0].mainCheckout ? <p data-testid="monitor-only-main" className="px-4 pt-6 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('trees.onlyMain')}</p> : null}
+      </div>
     </div>
   );
 }

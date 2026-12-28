@@ -19,14 +19,14 @@ function runtime(id: string, state: AgentRuntimeStatus['state'], extra: Partial<
 const ids = (entries: readonly { id: string }[]) => entries.map((entry) => entry.id);
 
 describe('chat agent list', () => {
-  it('puts the ones on this computer first, and leads each part with the MCP targets, then the featured, then by name', () => {
+  it('leads each part with the MCP targets, then the featured, then by name', () => {
     const list = chatAgentListOf(
       [
         runtime('zeta', 'ready'),
         runtime('gemini', 'cli-missing'),
-        runtime('codex-acp', 'cli-missing'),
+        runtime('codex-acp', 'ready'),
         runtime('alpha', 'cli-missing'),
-        runtime('claude-acp', 'login-needed'),
+        runtime('claude-acp', 'cli-missing'),
         runtime('cursor', 'cli-unknown'),
       ],
       AGENT_CLIENTS,

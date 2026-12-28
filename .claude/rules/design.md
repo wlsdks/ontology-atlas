@@ -35,7 +35,9 @@ is a defect. Source: `docs/DESIGN-SYSTEM.md`, "Scale fixed contract" and
 
 - Chrome pills and tiles are 36px (`--chrome-tile-size`); chrome labels use
   `text-body` (13px).
-- Rail icons are one 20px step (`--app-nav-rail-icon-size`). The rail has no
+- The rail is 52px of icons, or 64px with names by a Settings choice
+  (`data-rail-names`); a tile without its name shows it in `RailTileLabel`.
+  Icons are one 20px step (`--app-nav-rail-icon-size`). It has no
   brand mark and no folder tile; its top cell clears the macOS window buttons.
 - One title bar, `--app-title-bar-height` (44px): the window draws no native
   title, and the page's `PageHeaderBar` reads folder chip (`features/vault-switch`),
