@@ -164,7 +164,9 @@ fn talk_calls(
     run_folder: Option<&Path>,
 ) -> Result<VecDeque<Call>, Refusal> {
     let message = match talk {
-        TalkStart::First { message, .. } | TalkStart::Continue { message, .. } => message.as_str(),
+        TalkStart::First { message, .. }
+        | TalkStart::Continue { message, .. }
+        | TalkStart::GoOnWith { message, .. } => message.as_str(),
         TalkStart::ContinueOrSpare { .. } => "",
     };
     is_carried(message)?;
@@ -197,6 +199,7 @@ fn talk_calls(
                 Some((Refused::Ever, Becomes::BegunAnew)),
             ),
         ],
+        TalkStart::GoOnWith { session, .. } => vec![call(&goes_on(session), message, None)],
         TalkStart::ContinueOrSpare { session, spare } => vec![
             call(&goes_on(session), "", None),
             call(

@@ -8,7 +8,7 @@ import { IconButton, TabBar } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { TerminalPane, type OpenTerminal } from '@/features/terminal';
 
-import { plainTerminalsOf, programStateOf, shownPlainOf, type DeskState, type ProgramState, type WorkDesk } from '../../../model/work/work-desk';
+import { plainTerminalsOf, programStateOf, runsAgent, shownPlainOf, type DeskState, type ProgramState, type WorkDesk } from '../../../model/work/work-desk';
 import { HeadQuestion } from '../head/HeadQuestion';
 import { StateGlyph } from '../StateGlyph';
 import { RAISED_CLASS } from '../work-classes';
@@ -78,7 +78,9 @@ export function PlainTerminals({ task, name, desk, state, onLeave }: PlainTermin
                 desk.showTerminal(task.id, id);
               }}
               items={terminals.map((terminal) => {
-                const program = terminal.id === shown?.id || state.seenEnds.has(terminal.id) ? 'unknown' : programStateOf(terminal);
+                // Claude Code left it, whatever the shell in it does now: beside the agent that runs only their numbers would differ.
+                const isLeft = terminal.kind === 'claude' && !runsAgent(terminal);
+                const program = isLeft ? 'finished' : terminal.id === shown?.id || state.seenEnds.has(terminal.id) ? 'unknown' : programStateOf(terminal);
                 const said = saidOf(program);
                 return {
                   key: terminal.id,

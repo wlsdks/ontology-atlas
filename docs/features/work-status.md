@@ -160,9 +160,11 @@ terminals on the right, under
   End. End stops the task's programs and asks while one runs; the
   folder and the branch stay. Quitting with terminals open asks first.
 - **Come back.** After Atlas was closed the row says **Stopped**. The stage shows
-  what was said in the task, to read, at its end; under it stand that the task is
-  not running and **Continue**, which opens Claude Code again in its folder. The title bar names the branch,
-  and the folder is in its hint. Where nothing was said or its file is gone, the stage says so
+  what was said in the task, to read, at its end; the message box under it says that the task is
+  not running. What is written there and sent, by Enter or **Continue**, opens Claude Code again in its folder with
+  those words as the next message of that conversation; without words it only opens. No new conversation ever gets
+  them: where Claude Code does not go on with this one the words come back to the box, or stand under the terminal to
+  copy. The title bar names the branch, and the folder is in its hint. Where nothing was said or its file is gone, the stage says so
   beside Continue. Continue on the task's row opens the task too, whatever stood
   beside the list. A folder that is not at its place
   may have been moved or deleted, which Git cannot tell apart: the path is shown
@@ -263,7 +265,8 @@ start over for another repository.
 
 Work reads the code folder connected to the open folder's project, the one
 the map, Harness and Review read (`useBoundCodeFolder`); with none connected it
-reads the repository the open folder lives in. When the connected folder is not
+reads the repository the open folder lives in. With no folder open it reads the
+one the last work was started in, so a restart asks for no folder again. When the connected folder is not
 on the disk any more, that repository is offered instead of read
 ([the rule](map/node-datasheet.md)). **Choose another folder**, beside the
 repository's name in the pane of a new task, grants a read of

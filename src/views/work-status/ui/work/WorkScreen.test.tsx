@@ -348,7 +348,7 @@ it('numbers Claude Code only beside another of its own', async () => {
   fireEvent.click(rowOf('first'));
   await waitFor(() => expect(inFront()).toBe('first, Claude Code 2'));
   fireEvent.click(screen.getByTestId('work-panel-result'));
-  expect(beside(), 'what it left stands beside it').toEqual(['Claude Code']);
+  expect(beside(), 'what it left stands beside it and says that it ended, in sight too').toEqual([`Claude Code${words.programFinished}`]);
   listed = [{ ...first, terminals: [live] }];
   await workDesk.refresh();
   await waitFor(() => expect(inFront()).toBe('first, Claude Code'));

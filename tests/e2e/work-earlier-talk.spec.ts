@@ -38,7 +38,7 @@ for (const width of [1385, 1040]) {
     await expect(scroller).toContainText(SAID.en.second);
     await expect.poll(() => scroller.evaluate((box) => Math.round(box.scrollHeight - box.clientHeight - box.scrollTop))).toBeLessThanOrEqual(1);
     expect(await scroller.evaluate((box) => box.scrollHeight / box.clientHeight)).toBeGreaterThan(2);
-    const [words, row] = [(await scroller.boundingBox())!, (await page.getByTestId("work-resting-row").boundingBox())!];
+    const [words, row] = [(await scroller.boundingBox())!, (await page.getByTestId("talk-box").boundingBox())!];
     expect(row.y).toBeGreaterThanOrEqual(words.y + words.height - 1);
     await expect(page.getByTestId("work-continue")).toBeInViewport({ ratio: 1 });
     await expect(page.getByTestId("work-branch")).toBeInViewport({ ratio: 1 });

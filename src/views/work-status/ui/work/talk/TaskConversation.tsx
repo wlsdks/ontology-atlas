@@ -6,6 +6,7 @@ import { createStrayKey } from '@/shared/lib/keyboard/stray-key';
 
 import { shownInTalk, TaskAnswer, type TaskAnswerView } from '../answer/TaskAnswer';
 import { COLUMN_CLASS } from './talk-classes';
+import type { TaskRests } from './task-rests';
 import { TalkSeat } from './TalkSeat';
 import { TalkWords, type TalkWordsProps } from './TalkWords';
 import { TaskFolder } from './use-shown-command';
@@ -16,15 +17,16 @@ export interface TaskConversationProps extends Omit<TalkWordsProps, 'goesOut' | 
   focusFile: () => boolean;
   onOpenTerminal: () => void;
   onSentToTerminal: () => void;
+  rests: TaskRests | null;
 }
 
 /** What was said to one agent and what it said and did, over its terminal, with what it does now at the foot. */
-export default function TaskConversation({ of, folder, talk: store, name, isShown, answer, titleRef, file, focusFile, onOpenTerminal, onSentToTerminal, nowMs }: TaskConversationProps) {
+export default function TaskConversation({ of, folder, talk: store, name, isShown, answer, titleRef, file, focusFile, onOpenTerminal, onSentToTerminal, rests, nowMs }: TaskConversationProps) {
   const { talk } = useSyncExternalStore(store.subscribe, store.read);
   const isHere = talk !== null;
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const box = useTalkBox({ boxKey: of.task, terminal: of.terminal, talk: store, onOpenTerminal, onSentToTerminal });
+  const box = useTalkBox({ boxKey: of.task, terminal: of.terminal, talk: store, onOpenTerminal, onSentToTerminal, onStart: rests?.onStart });
   useEffect(() => {
     if (!isShown) talkBoxes.looked(of.task);
   }, [isShown, of]);
@@ -50,7 +52,7 @@ export default function TaskConversation({ of, folder, talk: store, name, isShow
       <div className={cn(COLUMN_CLASS, 'flex min-h-0 flex-none shrink flex-col gap-2 pb-4 pt-2')}>
         {isShown ? <TaskAnswer view={answer} terminal={null} focusBelow={focusAfterCard} titleRef={titleRef} focusFile={focusFile} /> : null}
         {talk && (card === null || card === 'late') ? <TaskFolder value={folder}><TalkSeat talk={talk} nowMs={nowMs} isMessageUnderWay={underWayOf(box.state, talk.sending).length > 0} onOpenTerminal={onOpenTerminal} /></TaskFolder> : null}
-        {talk ? <TalkBox box={box} view={talk} isAsked={isAsked} inputRef={boxRef} panelRef={panelRef} strayKey={strayKey} /> : null}
+        {talk ? <TalkBox box={box} view={talk} isAsked={isAsked} rests={rests} inputRef={boxRef} panelRef={panelRef} strayKey={strayKey} /> : null}
       </div>
     </div>
   );

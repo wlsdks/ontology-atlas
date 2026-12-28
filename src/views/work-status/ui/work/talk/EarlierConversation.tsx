@@ -1,14 +1,54 @@
-import type { ReactNode } from 'react';
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+
+import { MessagesUnderWay, TalkBox, useTalkBox } from '@/features/talk-box';
+import { cn } from '@/shared/lib/cn';
+import { createStrayKey } from '@/shared/lib/keyboard/stray-key';
 
 import { IsPastTalk } from './past-talk';
+import { COLUMN_CLASS } from './talk-classes';
 import { TalkWords, type TalkWordsProps } from './TalkWords';
+import type { TaskRests } from './task-rests';
 
-/** What was said in a task that no agent runs, to read, and under it `children` in the place of the message box. */
-export default function EarlierConversation({ children, ...words }: Pick<TalkWordsProps, 'of' | 'folder' | 'talk' | 'name' | 'nowMs'> & { children: ReactNode }) {
+interface EarlierConversationProps extends Pick<TalkWordsProps, 'of' | 'folder' | 'talk' | 'name' | 'nowMs'> {
+  /** `null`: the work cannot go on from here, and `children` say why in the place of the message box. */
+  rests: TaskRests | null;
+  children: ReactNode;
+}
+
+const GROUND_CLASS = 'flex min-h-0 flex-1 flex-col bg-[color:var(--color-elevated)]';
+
+/** What was said in a task that no agent runs, and under it the box that goes on with it. */
+export default function EarlierConversation({ rests, children, ...words }: EarlierConversationProps) {
+  if (rests) return <GoingOn rests={rests} {...words} />;
   return (
-    <div data-testid="work-earlier-talk" className="flex min-h-0 flex-1 flex-col bg-[color:var(--color-elevated)]">
+    <div data-testid="work-earlier-talk" className={GROUND_CLASS}>
       <IsPastTalk value><TalkWords {...words} isShown /></IsPastTalk>
       {children}
     </div>
   );
 }
+
+function GoingOn({ rests, ...words }: Omit<EarlierConversationProps, 'rests' | 'children'> & { rests: TaskRests }) {
+  const { of, talk: store } = words;
+  const { talk } = useSyncExternalStore(store.subscribe, store.read);
+  const [boxRef, panelRef] = [useRef<HTMLTextAreaElement>(null), useRef<HTMLDivElement>(null)];
+  const [strayKey] = useState(createStrayKey);
+  const box = useTalkBox({ boxKey: of.task, terminal: of.terminal, talk: store, onOpenTerminal: NOTHING, onSentToTerminal: NOTHING, onStart: rests.onStart });
+  return (
+    <div ref={panelRef} data-testid="work-earlier-talk" className={GROUND_CLASS}>
+      <IsPastTalk value>
+        <TalkWords {...words} isShown goesOut={box.state.outgoing?.id}>
+          {talk ? <MessagesUnderWay box={box} view={talk} /> : null}
+        </TalkWords>
+      </IsPastTalk>
+      {talk ? (
+        <div className={cn(COLUMN_CLASS, 'flex-none pb-4 pt-2')}>
+          <TalkBox box={box} view={talk} isAsked={false} inputRef={boxRef} panelRef={panelRef} rests={rests} strayKey={strayKey} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** No terminal is open there. */
+const NOTHING = () => {};

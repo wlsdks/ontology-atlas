@@ -22,6 +22,7 @@ import { PLAIN_ADDRESS, searchWith } from '../model/monitor-address';
 import { useArrivingSession } from '../model/use-arriving-session';
 import { sessionListLine } from '../model/session-list-line';
 import { useKeptSession } from '../model/use-kept-session';
+import { useLastRepository } from '../model/use-last-repository';
 import { useMonitor, type MonitorRead } from '../model/use-monitor';
 import { useWorkStatus } from '../model/use-work-status';
 import { forgetPorts } from './resources/stop-run';
@@ -47,9 +48,11 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
   const [chosen, setChosen] = useArrivalMemory<string | null>(`work-status:repository:${vaultRoot ?? ''}`, null);
   const [readAttempt, setReadAttempt] = useState(0);
   // A folder picked here, then the project's connected code folder, then the open folder's own
-  // repository; that one is offered, never read, in place of a connected folder that is gone.
+  // repository; that one is offered, never read, in place of a connected folder that is gone. With no folder
+  // open at all, Work stands where the last work was started, so no restart asks for that folder again.
   const bound = useBoundCodeFolder(native, readAttempt);
-  const settled = chosen !== null || bound.settled;
+  const last = useLastRepository(native && chosen === null && vault.restoreAttempted && vaultRoot === null && bound.settled && bound.root === null && bound.goneProject === null);
+  const settled = chosen !== null || (bound.settled && last !== undefined);
   // A session pressed in the menu bar names its repository, which may not be the one connected here.
   const arriving = useArrivingSession();
   const { root: boundRoot, goneProject, settled: isBoundKnown } = bound;
@@ -57,7 +60,7 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
   useEffect(() => {
     if (arriving !== null && isBoundKnown) setChosen(isReadUnasked ? null : arriving.repository);
   }, [arriving, isBoundKnown, isReadUnasked, setChosen]);
-  const root = native && settled ? chosen ?? bound.root ?? (bound.goneProject === null ? vaultRoot : null) : null;
+  const root = native && settled ? chosen ?? bound.root ?? (bound.goneProject === null ? vaultRoot ?? last ?? null : null) : null;
   const { snapshot, failure, readAtMs } = useWorkStatus(root, readAttempt);
   // The preview mounts once its words are known: never before the folder restore has answered, and a read
   // in flight keeps the preview that was already showing (a pick, or a re-grant), so its plate never plays twice.
