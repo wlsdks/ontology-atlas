@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use confined_files::{VaultRoot, utf16_order};
 use serde::Serialize;
 
-use crate::for_you::{name_in, stated};
+use crate::for_you::{concept_name_in, stated};
 use crate::recorded_unknowns::{DocumentUnknowns, WIKI_FOLDER, read_concept, walk_concepts};
 use crate::uncertainty_items::open_prose;
 
@@ -94,8 +94,8 @@ fn last_part(slug: &str) -> &str {
 
 fn concept_lines(slug: &str, bytes: Vec<u8>, locale: &str) -> DocumentUnknowns<ConceptLines> {
     read_concept(bytes, |concept| {
-        let name =
-            name_in(concept.frontmatter, locale).unwrap_or_else(|| last_part(slug).to_string());
+        let name = concept_name_in(concept.frontmatter, locale)
+            .unwrap_or_else(|| last_part(slug).to_string());
         let open = open_prose(concept.kind, concept.body, concept.first_line);
         let lines = open.map_or_default(|open| {
             open.lines

@@ -8,7 +8,7 @@ import { Button, RowButton } from '@/shared/ui';
 import { AgeFigure } from '@/shared/ui/measure';
 
 import { askedAndWhy } from '../model/asked-and-why';
-import { conceptNameOf, forYouRowKey, forYouWaitingSince, sharedAge, waitAge, waitWeight, type ForYouGroups, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type WaitWeight } from '../model/for-you-row';
+import { conceptNameOf, forYouRowKey, forYouWaitingSince, sharedAge, waitAge, waitWeight, type ForYouGroups, type ForYouQuestionRow, type ForYouRow } from '../model/for-you-row';
 import { cutOffWords } from './cut-off-text';
 import { kindTitle, subLineOf } from './harness-text';
 import { QUESTION_GROUP, type RowMark } from '../model/answer-turn';
@@ -25,25 +25,19 @@ export const GROUP_PAGE = 40;
  */
 export const QUESTIONS_FIRST = 3;
 
-/** The title's weight and ink by the row's age: a stopped agent and a week-old row lead; the open row takes primary ink. */
-const TITLE_INK: Record<WaitWeight | 'none', string> = {
-  stopped: 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]',
-  week: 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]',
-  days: 'font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]',
-  fresh: 'font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]',
-  none: 'font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]',
-};
+/** A row of the list: its mark, what it says, and at the right its age or its day. */
+export const QUEUE_ROW = 'grid w-full grid-cols-[1rem_minmax(0,1fr)_auto] items-start gap-x-2.5 rounded-card px-3 py-2.5 text-left';
 
-const AGE_INK: Record<WaitWeight, string> = {
-  // The amber of a stopped agent is `AgeFigure`'s own `watch` tone.
-  stopped: 'font-[var(--font-weight-strong)]',
-  week: 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]',
-  days: 'font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]',
-  fresh: 'text-[color:var(--color-text-tertiary)]',
-};
-
-/** A document row's second line: its concept, then the domain. */
-const conceptLineOf = (row: ForYouKeptRow | ForYouQuestionRow): string => [conceptNameOf(row), row.domain].filter(Boolean).join(' · ');
+/** A group's name with how many it holds. */
+export function GroupHeading({ id, count, tail, children }: { id: string; count: number | null; tail?: ReactNode; children: ReactNode }) {
+  return (
+    <h2 id={id} className="flex h-8 items-center gap-2 px-3 text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
+      <span className="min-w-0 truncate">{children}</span>
+      {count === null ? null : <span className="flex-none rounded-full bg-[color:var(--color-overlay-3)] px-2 text-label leading-body font-normal tabular-nums text-[color:var(--color-text-secondary)]">{count}</span>}
+      {tail}
+    </h2>
+  );
+}
 
 /** The row's one line, as the person reads what waits. */
 export function useRowTitle(): (row: ForYouRow) => string {
@@ -82,7 +76,7 @@ function useRowSub(): (row: ForYouRow) => { text: string; mono: boolean } | null
         return row.branch ? { text: row.branch, mono: true } : null;
       case 'kept':
       case 'question':
-        return { text: conceptLineOf(row), mono: false };
+        return { text: conceptNameOf(row), mono: false };
       case 'cutOff':
         // Its own sentence names it already.
         return row.cutOff.on && !cutOffWords(t, row.cutOff).isOwn ? { text: row.cutOff.on, mono: true } : null;
@@ -133,22 +127,18 @@ export function QueueGroupSection({
   const asked = waiting - answered;
   const allAnswered = waiting > 0 && asked === 0;
   const shared = group.id === 'harness' ? sharedAge(group.rows, (since) => waitAge(Math.max(0, nowMs - since), locale)) : null;
-  const tail = group.id === 'stopped' ? t('groupAgeStopped') : shared !== null ? t('groupAgeAll', { age: shared }) : null;
+  const tail = shared !== null ? t('groupAgeAll', { age: shared }) : null;
   if (waiting === 0 && present.length === 0) return <Folding closed />;
   return (
     <Folding closed={waiting === 0}>
-      <section aria-labelledby={`for-you-group-${group.id}`} data-testid={`for-you-group-${group.id}`} className="flex min-w-0 flex-col pb-7">
-        <h2 id={`for-you-group-${group.id}`} className="flex flex-wrap items-baseline justify-between gap-x-2 pr-8 pb-1.5 pl-3 text-label leading-label font-[var(--font-weight-signature)] text-[color:var(--color-text-tertiary)]">
-          <span>
-            {t(allAnswered ? QUESTION_GROUP[toCheck ? 'check' : 'answered'] : label[group.id])}
-            {allAnswered ? null : <span className="ml-2 font-normal tabular-nums">{asked || present.length}</span>}
-          </span>
-          {tail ? (
-            <span data-testid="for-you-group-age" className="font-normal">
-              {tail}
-            </span>
-          ) : null}
-        </h2>
+      <section aria-labelledby={`for-you-group-${group.id}`} data-testid={`for-you-group-${group.id}`} className="flex min-w-0 flex-col pb-5">
+        <GroupHeading
+          id={`for-you-group-${group.id}`}
+          count={allAnswered ? null : asked || present.length}
+          tail={tail ? <span data-testid="for-you-group-age" className="ml-auto flex-none font-normal text-[color:var(--color-text-tertiary)]">{tail}</span> : null}
+        >
+          {t(allAnswered ? QUESTION_GROUP[toCheck ? 'check' : 'answered'] : label[group.id])}
+        </GroupHeading>
         <ul className="flex min-w-0 flex-col">
           {present.map(({ key, row, phase }) => (
             <PresentRowItem key={key} phase={phase}>
@@ -227,7 +217,7 @@ function QueueRow({ row, rowKey, selected, nowMs, ageOnGroup, mark, onSelect }: 
       minutes={waited / 60_000}
       label={waitAge(waited, locale)}
       tone={weight === 'stopped' ? 'watch' : 'quiet'}
-      className={cn('text-body-lg leading-body-lg', AGE_INK[weight])}
+      className="text-body leading-body-lg"
     />
   );
   return (
@@ -241,26 +231,23 @@ function QueueRow({ row, rowKey, selected, nowMs, ageOnGroup, mark, onSelect }: 
       hoverSurface="lift"
       onClick={onSelect}
       onFocus={onSelect}
-      // The open row is the sheet's own surface running left into the queue, so it has no right edge.
-      className={cn('grid items-start gap-x-3 rounded-l-card rounded-r-none @max-fold/page:rounded-r-card py-2.5 pr-8 pl-3', isDocument ? 'grid-cols-[1.25rem_minmax(0,1fr)]' : 'grid-cols-[1.25rem_minmax(0,1fr)_auto]', selected && 'bg-[color:var(--color-elevated)]')}
+      className={cn(QUEUE_ROW, 'mb-0.5', selected && 'bg-[color:var(--color-raised)]')}
     >
-      <span className="mt-px grid size-5 place-items-center"><RowGlyph kind={row.kind} /></span>
+      <span className="mt-[3px] grid size-4 place-items-center"><RowGlyph kind={row.kind} /></span>
       <span className="flex min-w-0 flex-col">
-        <span data-row-title title={isDocument ? title : undefined} className={cn(isDocument && 'line-clamp-3', 'break-keep [overflow-wrap:anywhere] text-body-lg leading-body-lg', TITLE_INK[weight ?? 'none'], selected && 'text-[color:var(--color-text-primary)]')}>{title}</span>
+        <span data-row-title title={isDocument ? title : undefined} className={cn(isDocument && 'line-clamp-2', 'break-keep [overflow-wrap:anywhere] text-body-lg leading-body-lg font-[var(--font-weight-signature)]', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{title}</span>
         {sub ? (
-          <span className={cn('mt-1 flex items-start gap-2 text-label leading-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]', sub.mono ? 'font-mono' : 'tabular-nums')}>
-            <span className="min-w-0">{sub.text}</span>
+          <span className={cn('mt-0.5 flex items-center gap-2 leading-body text-[color:var(--color-text-tertiary)]', sub.mono ? 'font-mono text-label' : 'text-body tabular-nums')}>
+            <span title={sub.text} className="min-w-0 truncate">{sub.text}</span>
             {mark ? <AnswerMark mark={mark} /> : null}
           </span>
         ) : null}
       </span>
       {age && !ageOnGroup ? (
-        <span data-testid="for-you-age" className="text-right text-label leading-label whitespace-pre text-[color:var(--color-text-tertiary)]">
+        <span data-testid="for-you-age" className="text-right text-body leading-body-lg whitespace-pre text-[color:var(--color-text-tertiary)]">
           {row.kind === 'session' ? <AroundAge sentence={t('ageAtLeast', { age: AGE_SLOT })}>{age}</AroundAge> : age}
         </span>
-      ) : isDocument ? null : (
-        <span />
-      )}
+      ) : null}
     </RowButton>
   );
 }

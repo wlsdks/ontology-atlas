@@ -28,7 +28,6 @@
   "groupCheck": "確認する質問",
   "groupHarness": "Claude Codeのメモリの提案",
   "groupAgeAll": "すべて{age}前に初めて提案",
-  "groupAgeStopped": "停止から",
   "ago": "{age}前",
   "stoppedFor": "停止から{age}",
   "stoppedForAtLeast": "停止から{age}以上",
@@ -108,11 +107,8 @@
     "notDismissed": "記録できなかったため、この項目を残しました。",
     "notRead": "Atlasは自分の変更の記録を読み取れませんでした。終わりが分からない変更が、ここに出ていない可能性があります。"
   },
-  "questionLine": "{line}行目",
   "answer": {
-    "does": "{agent}がドキュメントに書き込みます。元に戻せます。答えとエージェントが読んだファイルは、エージェントの提供元に送られます。",
-    "language": "ドキュメントの言語で書かれます。",
-    "body": "本文",
+    "does": "{agent}がドキュメントに書き込み、{line, plural, =0 {} other {{line, number}行目の}}質問を消します。元に戻せます。答えとエージェントが読んだファイルは、エージェントの提供元に送られます。",
     "yours": "あなたの答え",
     "again": "もう一度答えるにはここに書いてください",
     "discard": "答えを破棄",
@@ -127,14 +123,14 @@
     "copy": "答えをコピー",
     "copied": "コピーしました",
     "copyFailed": "コピーできませんでした",
-    "preview": "ドキュメントに書かれる内容"
+    "lineGoes": "答えを記録するとこの行は消えます",
+    "mark": "答えの後ろに英語の日付が付きます：{stamp}"
   },
   "turn": {
     "connecting": "{agent}に接続しています",
     "cancel": "キャンセル",
     "writing": "{agent}がドキュメントに書き込んでいます",
     "stop": "停止",
-    "meanwhile": "その間に他の項目を見てもかまいません。",
     "asking": "{agent}が許可を待っています",
     "seeRequest": "リクエストを見る",
     "written": "ドキュメントに記録しました",
@@ -147,7 +143,6 @@
     "unchanged": "{agent}は終えられませんでした。ドキュメントは変わっていません。",
     "partly": "作業はまだ終わっていません。ドキュメントの一部が変わりました。",
     "unread": "{agent}は終えましたが、ドキュメントを読めませんでした。ドキュメントを確認してください。",
-    "noUndo": "今回は元に戻せません。",
     "undoDoes": "元に戻すと質問がまた開きます。",
     "undoAlso": "元に戻すと、このドキュメントのほかに{count, plural, =1 {{first}} =2 {{first}、{second}} other {{first}、{second}ほか{more, number}件}}も戻ります。",
     "undoPartly": "一部だけ元に戻しました。",
@@ -219,9 +214,7 @@
   },
   "document": {
     "includes": "扱うこと",
-    "excludes": "扱わないこと",
-    "unverified": "このドキュメントの未検証の行",
-    "code": "コード"
+    "excludes": "扱わないこと"
   },
   "fact": {
     "task": "任せた作業",
@@ -261,24 +254,14 @@
   "undo": "元に戻す",
   "harnessFailed": "ハーネスの提案を変更できませんでした。ハーネスでもう一度試してください。",
   "calm": "いま、確認するものはありません",
-  "calmBody": "エージェントが自分で決めずに残したものができると、ここにすぐ表示されます。",
+  "calmBody": "エージェントが止まるか、ドキュメントが尋ねると、ここに表示されます。",
   "toReview": {
     "title": "レビューするものが{count, number}件あります",
     "untold": "コードと比較できなかった概念が{count, number}件あります",
     "body": "ここで答えを待っている質問はありません。コードが変わったあとも説明が合っているか見る概念は、レビューにあります。",
     "open": "レビューを開く"
   },
-  "calmFacts": {
-    "title": "いま見ているもの",
-    "working": "Claude Code <b>{running}件</b>が作業中で、止まっているものはありません",
-    "questions": "このフォルダーのドキュメント{read}件に、未解決の質問は<b>{open}件</b>です",
-    "checked": "メモリの提案を探す点検を最後に行ったのは<b>{when}</b>です",
-    "todayAt": "今日{time}"
-  },
-  "recent": "最近決めたメモ",
-  "recentKept": "{date}適用 · その後のセッション{sessions}件",
-  "recentNotNow": "{date}今はやめておく",
-  "recentNever": "{date}表示をやめる",
+  "recent": "最近決めたこと",
   "verdict": {
     "helped": "効果がありました",
     "same": "変化はありませんでした",
@@ -325,5 +308,12 @@
     "vault": "未検証"
   },
   "organizationRedirect": "組織フォルダーでは、確認するものは「今日」にあるため、「今日」を開きました。",
-  "groupKept": "決めること"
+  "groupKept": "決めること",
+  "asks": "このドキュメントが尋ねています",
+  "asked": "このドキュメントが尋ねていた質問です",
+  "calmWorking": "Claude Code {running, number}件が作業中",
+  "seeWork": "作業画面を見る",
+  "settled": {
+    "on": "{date}に答えました"
+  }
 }

@@ -9,13 +9,13 @@ export type ValidationQuestion = { "type": "counts" } | { "type": "document", sl
 /**
  * An address no document has as its slug.
  */
-address?: string | null, } | { "type": "gaps" } | { "type": "reviews" } | { "type": "review", slug: string, } | { "type": "reviewDigest", slug: string, } | { "type": "notMapped", slugs: Array<string>, } | { "type": "noteDetails", slugs: Array<string>, };
+address?: string | null, } | { "type": "gaps" } | { "type": "reviews" } | { "type": "review", slug: string, } | { "type": "reviewDigest", slug: string, } | { "type": "notMapped", slugs: Array<string>, } | { "type": "noteDetails", slugs: Array<string>, } | { "type": "beside", slug: string, text: string, locale: string, };
 
 export type ValidationAnswer = { "type": "counts" } & ProblemCounts | { "type": "document" } & DocumentProblems | { "type": "lists" } & DocumentLists | { "type": "gaps" } & MeaningGaps | { "type": "reviews", rows: Array<ReviewQueueRow>,
 /**
  * The slugs of the documents whose approval still describes what they say.
  */
-current: Array<string>, } | { "type": "review", standing: ReviewStanding, } | { "type": "reviewDigest", digest: string, } | { "type": "notMapped", notes: Array<NotMappedNote>, } | { "type": "noteDetails", notes: Array<NoteDetails | null>, };
+current: Array<string>, } | { "type": "review", standing: ReviewStanding, } | { "type": "reviewDigest", digest: string, } | { "type": "notMapped", notes: Array<NotMappedNote>, } | { "type": "noteDetails", notes: Array<NoteDetails | null>, } | { "type": "beside", notes: Array<BesideNote>, };
 
 export type ProblemCounts = { errors: number, warnings: number,
 /**
@@ -171,6 +171,25 @@ depth: number, text: string,
  * The same id the viewer gives the heading (`src/shared/lib/vault-document/heading-anchor.ts`).
  */
 slug: string, };
+
+/**
+ * One document beside the question.
+ */
+export type BesideNote = { slug: string,
+/**
+ * What the map calls it in the reader's language.
+ */
+name: string, kind: string, tie: BesideTie,
+/**
+ * The name of its own domain, for a concept the question names.
+ */
+domain: string | null,
+/**
+ * What it is, or why the two are tied; empty when neither is written.
+ */
+text: string, };
+
+export type BesideTie = "named" | "domain" | "dependsOn" | "dependedOn";
 
 export type CodeEntry = {
 /**

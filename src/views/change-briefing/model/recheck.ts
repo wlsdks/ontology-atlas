@@ -5,10 +5,11 @@ import type { ReviewQueueRow } from '@/shared/lib/open-vault/validation-protocol
 import { nameOrder } from '@/shared/lib/locale-text/text-order';
 
 /**
- * A person's open decision first, then drift a person confirmed, then code drift, then approvals that
- * could not be read, then the two groups only the nightly map check finds.
+ * Drift a person confirmed first, then code drift, then approvals that could not be read, then the
+ * two groups only the nightly map check finds. A decision kept for a person is Needs you's to ask
+ * (`isKept`), never a reason to review.
  */
-export const RECHECK_REASONS = ['raised', 'changed-since-review', 'stale', 'unverifiable', 'names-gone', 'area-behind'] as const;
+export const RECHECK_REASONS = ['changed-since-review', 'stale', 'unverifiable', 'names-gone', 'area-behind'] as const;
 export type RecheckReason = (typeof RECHECK_REASONS)[number];
 
 /** The reasons only the last finished map check lists. */
@@ -23,7 +24,8 @@ export interface RecheckRow {
   name: string;
   /** The concept's definition, as its document gives it. */
   summary?: string;
-  note?: string;
+  /** The document waits for a person's own decision too (`review_state: human_decides`), so no agent may write in it. */
+  isKept?: boolean;
   reviewedBy?: string;
   /** The cited file whose change made the concept stale: the one that moved last. */
   path?: string;
@@ -58,7 +60,7 @@ export interface RecheckGroup {
 export interface Recheck {
   /** Non-empty groups in `RECHECK_REASONS` order. */
   groups: RecheckGroup[];
-  /** Distinct concepts (or documents without one) across every group: a concept raised and stale counts once. */
+  /** Distinct concepts (or documents without one) across every group: a concept listed for two reasons counts once. */
   total: number;
 }
 
@@ -84,7 +86,12 @@ export function buildRecheck(input: RecheckInput): Recheck {
   }
   const check = input.mapCheck?.state === 'ready' ? input.mapCheck : null;
   const byReason = new Map<RecheckReason, RecheckRow[]>(RECHECK_REASONS.map((reason) => [reason, []]));
+  const kept = new Set<string>();
   for (const review of input.reviewRows) {
+    if (review.reason === 'raised') {
+      kept.add(review.slug);
+      continue;
+    }
     const node = nodeBySlug.get(review.slug);
     byReason.get(review.reason)!.push({
       reason: review.reason,
@@ -92,7 +99,6 @@ export function buildRecheck(input: RecheckInput): Recheck {
       docSlug: review.slug,
       name: node ? nameOf(node) : review.title,
       ...(node?.summary ? { summary: node.summary } : {}),
-      ...(review.note ? { note: review.note } : {}),
       ...(review.reviewedBy ? { reviewedBy: review.reviewedBy } : {}),
     });
   }
@@ -108,6 +114,7 @@ export function buildRecheck(input: RecheckInput): Recheck {
       ...(node.summary ? { summary: node.summary } : {}),
       path: stale.path,
       ...(stale.citedAs ? { citedAs: stale.citedAs } : {}),
+      ...(docSlug !== null && kept.has(docSlug) ? { isKept: true } : {}),
       pathGone: stale.gone,
       source: stale.source?.connected ? stale.source.root : null,
       commit: stale.commit ?? null,

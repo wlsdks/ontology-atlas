@@ -20,20 +20,20 @@ describe('the folder recheck list', () => {
       { slug: 'capabilities/account-closure', title: 'Account closure', reason: 'raised', note: 'How long do records stay?' },
     ];
     const recheck = buildRecheck({ locale: 'en', nodes, reviewRows, stalePaths: new Map([['capability:checkout', { path: 'src/checkout.ts', gone: false }]]) });
-    expect(recheck.groups.map((group) => group.reason)).toEqual(['raised', 'changed-since-review', 'stale']);
-    expect(recheck.groups[0].rows[0]).toMatchObject({ nodeId: 'capability:closure', docSlug: 'capabilities/account-closure', note: 'How long do records stay?' });
-    expect(recheck.groups[1].rows[0]).toMatchObject({ name: '환불 처리', reviewedBy: 'dana' });
-    expect(recheck.groups[2].rows[0]).toMatchObject({ nodeId: 'capability:checkout', path: 'src/checkout.ts', pathGone: false });
-    expect(recheck.total).toBe(3);
+    expect(recheck.groups.map((group) => group.reason)).toEqual(['changed-since-review', 'stale']);
+    expect(recheck.groups[0].rows[0]).toMatchObject({ name: '환불 처리', reviewedBy: 'dana' });
+    expect(recheck.groups[1].rows[0]).toMatchObject({ nodeId: 'capability:checkout', path: 'src/checkout.ts', pathGone: false });
+    expect(recheck.total, 'a decision kept for a person is asked in Needs you').toBe(2);
   });
 
-  it('counts a concept raised and stale once, and keeps a reviewed document that draws no concept', () => {
+  it('says that a stale concept also waits for a decision, and keeps a reviewed document that draws no concept', () => {
     const reviewRows: ReviewQueueRow[] = [
       { slug: 'capabilities/checkout', title: 'Checkout', reason: 'raised' },
       { slug: 'notes/loose', title: 'Loose note', reason: 'unverifiable' },
     ];
     const recheck = buildRecheck({ locale: 'en', nodes, reviewRows, stalePaths: new Map([['capability:checkout', { path: 'src/checkout.ts', gone: true }]]) });
     expect(recheck.total).toBe(2);
+    expect(recheck.groups[0].rows[0]).toMatchObject({ reason: 'stale', isKept: true });
     const loose = recheck.groups.find((group) => group.reason === 'unverifiable')!.rows[0];
     expect(loose).toMatchObject({ nodeId: null, docSlug: 'notes/loose', name: 'Loose note' });
   });
@@ -61,8 +61,8 @@ describe('the folder recheck list', () => {
       stalePaths: new Map([['capability:checkout', { path: 'src/checkout.ts', gone: false }]]),
       mapCheck: found({ namesGone: [gone('capabilities/checkout'), gone('capabilities/refund')], areaBehind: [{ conceptId: 'capabilities/account-closure', daysBehind: 19, isNew: false }] }),
     });
-    expect(recheck.groups.map((group) => [group.reason, group.rows.length])).toEqual([['raised', 1], ['stale', 1], ['names-gone', 2], ['area-behind', 1]]);
-    expect(recheck.groups[2].rows.map((row) => row.name)).toEqual(['Checkout', '환불 처리']);
+    expect(recheck.groups.map((group) => [group.reason, group.rows.length])).toEqual([['stale', 1], ['names-gone', 2], ['area-behind', 1]]);
+    expect(recheck.groups[1].rows.map((row) => row.name)).toEqual(['Checkout', '환불 처리']);
     expect(recheck.total).toBe(3);
   });
 

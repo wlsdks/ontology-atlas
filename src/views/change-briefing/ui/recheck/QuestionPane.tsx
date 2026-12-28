@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { ChevronLeft, FileText } from 'lucide-react';
-import { OPENED_FROM_REVIEW, docsVaultAddress, type VaultDoc } from '@/entities/docs-vault';
-import { topologyFocusAddress } from '@/entities/project';
+import { ChevronLeft } from 'lucide-react';
+import { OPENED_FROM_REVIEW, type VaultDoc } from '@/entities/docs-vault';
 import { useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { resolveNodeDocument } from '@/entities/knowledge-graph';
 import { useOntologyInsight } from '@/features/vault-ontology';
@@ -11,10 +10,9 @@ import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-displa
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { controlClass } from '@/shared/ui/control-class';
-import { textPressClass } from '@/shared/ui/controls/text-press';
-import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { nearConcepts } from '../../model/near-concepts';
+import { AskedHead } from '@/widgets/docs-vault';
+import { NearMap, nearConcepts, useRoomForMap } from '@/widgets/ontology-map';
 import type { RecheckRow } from '../../model/recheck';
 import { useCitedLines } from '../../model/use-cited-code';
 import type { RecheckBoard } from '../../model/use-recheck-board';
@@ -22,7 +20,6 @@ import type { ReadBeside } from '../../model/use-read-beside';
 import type { ReviewQueue } from '../../model/use-review-queue';
 import { CodeQuestion } from './CodeQuestion';
 import { DocumentQuestion } from './DocumentQuestion';
-import { NearMap, useRoomForMap } from './NearMap';
 
 /** Whether the question is answered from the code beside its description; any other is answered from the document's own text. */
 const isAboutCode = (row: RecheckRow) => row.reason === 'stale' || row.alsoMoved !== undefined;
@@ -64,7 +61,7 @@ export function QuestionPane({ queue, board, beside }: { queue: ReviewQueue; boa
     onBlurCapture={({ relatedTarget }) => { if (relatedTarget !== null) wasInPane.current = pane.current?.contains(relatedTarget) ?? false; }}
     className="@container/pane flex h-full min-w-0 flex-col"
   >
-    {beside.doc ? <ReadHead doc={beside.doc} nodeId={readNode} asked={row.name} onBack={beside.leave} /> : <PaneHead name={row.name} docSlug={row.docSlug} nodeId={row.nodeId} />}
+    {beside.doc ? <ReadHead doc={beside.doc} nodeId={readNode} asked={row.name} onBack={beside.leave} /> : <AskedHead via={OPENED_FROM_REVIEW} name={row.name} docSlug={row.docSlug} nodeId={row.nodeId} />}
     <div ref={scroller} data-testid="review-pane-scroll" data-pane-scroll className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto [container-type:size] @max-[44rem]/pane:has-[[data-testid=review-code]]:scroll-pb-26">
       {isAboutCode(row) && !beside.doc ? <CodeQuestion {...shared} /> : <DocumentQuestion key={key} {...shared} readDoc={beside.doc} />}
     </div>
@@ -73,23 +70,10 @@ export function QuestionPane({ queue, board, beside }: { queue: ReviewQueue; boa
 
 /** The document read in place of the asked one, after the way back to that one. */
 function ReadHead({ doc, nodeId, asked, onBack }: { doc: VaultDoc; nodeId: string | null; asked: string; onBack: () => void }): ReactNode {
-  const t = useTranslations('changeBriefing.review');
+  const t = useTranslations('askedDocument');
   const locale = useLocale();
-  return <PaneHead name={resolveLocaleDisplayName(doc.frontmatter, locale, doc.title)} docSlug={doc.slug} nodeId={nodeId}
+  return <AskedHead via={OPENED_FROM_REVIEW} name={resolveLocaleDisplayName(doc.frontmatter, locale, doc.title)} docSlug={doc.slug} nodeId={nodeId}
     lead={<button type="button" data-read-back data-testid="review-read-back" aria-label={t('backToAsked', { concept: asked })} onClick={onBack} className={controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong', className: 'mr-4 max-w-[40%] min-w-0 flex-none gap-2' })}>
       <ChevronLeft size={ICON_SIZE.md} aria-hidden className="flex-none" /><span className="truncate">{asked}</span>
     </button>} />;
-}
-
-function PaneHead({ name, docSlug, nodeId, lead }: { name: string; docSlug: string | null; nodeId: string | null; lead?: ReactNode }): ReactNode {
-  const reach = useTranslations('changeDigest.reach');
-  return <header className="flex h-13 flex-none items-center gap-3 border-b border-[color:var(--color-divider)] pr-8 pl-14 @max-[44rem]/pane:px-6">
-    {lead ?? <FileText size={ICON_SIZE.lg} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" />}
-    <h2 title={name} className="min-w-0 truncate text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{name}</h2>
-    {docSlug !== null ? <span title={`${docSlug}.md`} className="min-w-0 flex-1 truncate font-mono text-label text-[color:var(--color-text-tertiary)]">{docSlug}.md</span> : <span className="flex-1" />}
-    <span className="flex flex-none items-center gap-5">
-      {docSlug !== null ? <Link {...docsVaultAddress({ slug: docSlug, via: OPENED_FROM_REVIEW })} aria-label={reach('openDocumentLabel', { concept: name })} className={textPressClass()}>{reach('openDocument')}</Link> : null}
-      {nodeId !== null ? <Link {...topologyFocusAddress(nodeId)} aria-label={reach('showOnMapLabel', { concept: name })} className={textPressClass()}>{reach('showOnMap')}</Link> : null}
-    </span>
-  </header>;
 }

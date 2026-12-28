@@ -23,6 +23,7 @@ import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-
 import { readerTree, type WikiSectionWords } from '../lib/viewer/reader-tree';
 import { wikiSectionLabels } from '@/shared/lib/library/wiki-sections';
 import { remarkHeadingAnchors, remarkWithoutTitle } from '../lib/viewer/remark-heading-anchors';
+import { remarkAnswers, type DocumentAnswerMarks } from '../lib/viewer/remark-answers';
 import { remarkInset, type InsetPlace } from '../lib/viewer/remark-inset';
 import { isRetainedAnswerPath } from '@/features/library';
 import { topologyProjectAddress } from '@/entities/project';
@@ -76,6 +77,8 @@ interface Props {
   isPlainText?: boolean;
   /** A block of the page itself that stands in the text, and over the notice when the text cannot be read. */
   inset?: { place: InsetPlace; block: ReactNode };
+  /** The question the page asks about, and the answers it tells apart in the text. Keep it stable: a new one draws the text again. */
+  answers?: DocumentAnswerMarks | null;
 }
 
 export function DocsVaultViewer({
@@ -99,6 +102,7 @@ export function DocsVaultViewer({
   markSourceLines = false,
   isPlainText = false,
   inset,
+  answers = null,
 }: Props) {
   const t = useTranslations('vaultWidgets.viewer');
   const libraryT = useTranslations('library');
@@ -239,10 +243,11 @@ export function DocsVaultViewer({
       ...(isPlainText ? [] : [() => remarkSectionHeadings(sectionHeading)]),
       // The anchors are counted before the title goes, so the other headings keep theirs.
       ...(titleDrawnAbove ? [[remarkWithoutTitle, isLibraryReader ? doc.title : undefined] as [typeof remarkWithoutTitle, string | undefined]] : []),
+      ...(answers ? [() => remarkAnswers(answers)] : []),
       ...(insetPlace ? [() => remarkInset(insetPlace)] : []),
       () => sourceCitations({ ownSource, keepsWithWord: !highlightQuery, t: libraryT }),
     ],
-    [doc.title, highlightQuery, insetPlace, isLibraryReader, isPlainText, libraryT, ownSource, sectionHeading, sectionWords, titleDrawnAbove],
+    [answers, doc.title, highlightQuery, insetPlace, isLibraryReader, isPlainText, libraryT, ownSource, sectionHeading, sectionWords, titleDrawnAbove],
   );
   const rendered = useMemo(
     () => (raw === null ? null : (

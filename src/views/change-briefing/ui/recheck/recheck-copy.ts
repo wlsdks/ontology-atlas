@@ -40,15 +40,13 @@ export function useRecheckTabLabel(reading: Pick<RecheckReading, 'unread' | 'ava
   return reading.unread || (total === 0 && !isWholeReading(reading)) ? t('recheckUncounted') : t('recheck', { count: total });
 }
 
-/** A row's one plain line: where it sits on the map, when its code changed and which file, or the note a person left. */
+/** A row's one plain line: where it sits on the map, when its code changed and which file. */
 export function useRowLine(areaOf: (row: RecheckRow) => string | null): (row: RecheckRow) => string {
   const t = useTranslations('changeBriefing.recheck');
   const locale = useLocale();
   const when = useWhen();
   return (row) => {
     switch (row.reason) {
-      case 'raised':
-        return row.note ?? '';
       case 'changed-since-review':
         return row.reviewedBy ? t('changedBy', { name: row.reviewedBy }) : t('changedPlain');
       case 'unverifiable':
@@ -67,7 +65,6 @@ export function useRowLine(areaOf: (row: RecheckRow) => string | null): (row: Re
 }
 
 /** The words a row is asked about with. */
-export function questionOf(row: RecheckRow): 'asks' | 'asksRaised' | 'asksEdited' {
-  if (row.reason === 'raised') return 'asksRaised';
+export function questionOf(row: RecheckRow): 'asks' | 'asksEdited' {
   return row.reason === 'changed-since-review' ? 'asksEdited' : 'asks';
 }

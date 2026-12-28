@@ -1,8 +1,10 @@
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 import { docColumnPxAtRoot } from '@/shared/ui/tokens/reading-measure';
-import { OntologyMap, buildOntologyMapGraph, mapLabelText, useBodyLabelFont } from '@/widgets/ontology-map';
-import type { NearConcepts } from '../../model/near-concepts';
+import { buildOntologyMapGraph } from '../../model/folder-graph/map-adapter';
+import { OntologyMap } from '../OntologyMap';
+import { mapLabelText, useBodyLabelFont } from '../use-body-label-font';
+import type { NearConcepts } from './near-concepts';
 
 /** The narrowest column in which a map still names what it shows, in px, beside the document's. */
 const LEAST_PX = 360;
@@ -43,7 +45,7 @@ function useHeightAbove(seat: RefObject<HTMLElement | null>): number {
 
 /** The concept in question where it stands on the map, drawn by the map itself; a press reads what was pressed. */
 export function NearMap({ near, asked, read, onRead }: { near: NearConcepts; asked: string; read: string; onRead: (id: string) => void }) {
-  const t = useTranslations('changeBriefing.review');
+  const t = useTranslations('askedDocument');
   const { nodes, edges } = useMemo(() => buildOntologyMapGraph(near.nodes, near.edges), [near]);
   const nameOf = (id: string) => nodes.find((node) => node.id === id)?.label ?? '';
   const marked = useMemo(() => new Map(nodes.map(({ id }) => [id, id === asked ? 'stale' as const : 'current' as const])), [asked, nodes]);

@@ -50,6 +50,7 @@ pub mod schema;
 mod search_needle;
 mod search_text;
 mod section_items;
+mod settled_answers;
 mod slug_list;
 mod slug_resolution;
 pub mod starter_body;
@@ -74,12 +75,13 @@ pub use confined_files::background_worker_count;
 pub use document::{Document, RawShape};
 pub use document_answers::{
     AnswerPassage, AskedQuestion, DocumentAnswers, document_answers, document_answers_in,
+    question_lines,
 };
 pub use document_cache::{CacheCounts, DocumentCache};
 pub use evidence_search::{EvidenceHit, EvidenceQuery, MatchedIn, search_evidence};
 pub use for_you::{
     ANSWERED_DOCUMENTS_MAX, ConceptLabel, ForYouRows, KeptQuestion, KeptRow, QuestionRow,
-    for_you_row_count, for_you_rows, for_you_rows_in,
+    concept_name_in, for_you_row_count, for_you_rows, for_you_rows_in,
 };
 pub use kind_census::{KindCensus, KindCounts, kind_census};
 pub use lead_paragraph::{LeadParagraph, lead_paragraph};
@@ -102,6 +104,9 @@ pub use relative_path::path_from_folder;
 pub use review::{Review, describe_review};
 pub use row_document::{RowDocument, UnverifiedLine};
 pub use search_text::title_terms;
+pub use settled_answers::{
+    SETTLED_ANSWERS_MAX, SettledAnswer, settled_answers, settled_answers_in,
+};
 pub use slug_list::SlugList;
 pub use slug_resolution::{
     AmbiguousName, find_graph_references, resolve_uid, suggest_similar_slugs,

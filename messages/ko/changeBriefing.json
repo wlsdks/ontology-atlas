@@ -124,9 +124,6 @@
     "unmeasuredNoGit": "여기서는 Git을 읽지 못해서, 문서를 쓴 뒤 무엇이 바뀌었는지 알 수 없어요. 코드의 Git 저장소 안에 있는 폴더를 여세요.",
     "openMap": "지도 열기",
     "progress": "{done, number}개 확인함",
-    "decide": "문서에서 정하기",
-    "decideLabel": "{concept}: 문서에서 정하기",
-    "decideNote": "질문은 정했다고 표시할 때까지 문서에 남아 있어요.",
     "checkNote": "문서에 확인한 시각을 적어요. 커밋은 하지 않아요.",
     "uncommitted": "커밋하지 않은 수정이 있는 문서예요. 먼저 커밋하면 ‘지금도 맞아요’라고 답할 수 있어요.",
     "unmarkable": "이 문서의 머리글에는 확인한 커밋을 한 줄로 더할 수 없어서 그대로 두었어요. 열어서 확인해 주세요.",
@@ -134,10 +131,7 @@
     "openInGitLabel": "Git에서 {concept} 문서 보기"
   },
   "review": {
-    "backToAsked": "‘{concept}’ 문서로 돌아가기",
-    "mapShows": "지도: ‘{concept}’와 가까운 개념 {count, number}개. 문서 끝의 관계에서도 열 수 있어요.",
     "asks": "‘{concept}’ 설명이 지금 코드에도 맞나요?",
-    "asksRaised": "‘{concept}’에 정할 것이 남아 있어요",
     "asksEdited": "확인한 뒤에 바뀐 ‘{concept}’ 문서, 지금 내용이 맞나요?",
     "yes": "지금도 맞아요",
     "yesWithoutFile": "파일이 없어도 맞아요",
@@ -173,7 +167,7 @@
     },
     "heaps": {
       "new": "새로 {count}",
-      "decide": "정할 것",
+      "decide": "다시 볼 문서",
       "gone": "파일 없어짐",
       "small": "조금 바뀜",
       "tidy": "정리 커밋만",
@@ -182,7 +176,6 @@
     },
     "notSure": "모르겠어요, 다음 질문",
     "list": {
-      "raised": "정할 것이 남아 있어요",
       "edited": "확인한 뒤에 바뀌었어요",
       "unread": "파일을 읽지 못했어요",
       "label": "리뷰할 것"

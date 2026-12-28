@@ -50,7 +50,7 @@ function ConceptPart({ id, node, onReview }: { id: string; node: KnowledgeGraphN
 /** What the concept says and where it stands; `onReview` leads to the question about it, where one is waiting. */
 function ConceptOnMap({ node, onReview }: { node: KnowledgeGraphNode; onReview: (() => void) | null }) {
   const recheck = useTranslations('changeBriefing.recheck');
-  const reach = useTranslations('changeDigest.reach');
+  const reach = useTranslations('askedDocument');
   const locale = useLocale();
   const t = useTranslations('changeBriefing.lastWork');
   const { manifest } = useLocalVaultState('manifest');

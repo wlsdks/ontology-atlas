@@ -98,9 +98,9 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/architecture': ['codeFolder', 'conceptSections', 'harness', 'harnessConflicts', 'harnessExperiments', 'harnessImprove', 'harnessSkipAsking', 'metadata', 'pageList', 'previewStage', 'vaultWidgets'],
   '/$locale/_app/atlas-hand': ['macHand', 'metadata'],
   '/$locale/_app/automations': ['atlasGit', 'automations', 'changeBriefing', 'codeFolder', 'metadata', 'openVaultCta'],
-  '/$locale/_app/changes': ['agentConnect', 'atlasGit', 'branchReview', 'changeBriefing', 'changeDigest', 'codeFolder', 'conceptReach', 'conceptSections', 'docsVault', 'fullDetail', 'gitBriefing', 'metadata', 'openVaultCta', 'pageList', 'prBriefing', 'releases', 'vaultWidgets'],
+  '/$locale/_app/changes': ['agentConnect', 'askedDocument', 'atlasGit', 'branchReview', 'changeBriefing', 'changeDigest', 'codeFolder', 'conceptReach', 'conceptSections', 'docsVault', 'fullDetail', 'gitBriefing', 'metadata', 'openVaultCta', 'pageList', 'prBriefing', 'releases', 'vaultWidgets'],
   '/$locale/_app/docs': ['agentFiles', 'conceptSections', 'constellations', 'copyFilePath', 'docsVault', 'editProvenance', 'metadata', 'ontologyRelations', 'saveTextFile', 'skillParity', 'vaultWidgets'],
-  '/$locale/_app/for-you': ['forYou', 'harnessImprove', 'metadata', 'openVaultCta', 'pageList'],
+  '/$locale/_app/for-you': ['askedDocument', 'conceptReach', 'conceptSections', 'docsVault', 'forYou', 'harnessImprove', 'metadata', 'openVaultCta', 'pageList', 'vaultWidgets'],
   '/$locale/_app/git': ['atlasGit', 'codeReader', 'metadata', 'pageList'],
   // The root address chooses between the first run and the map, so it reads both.
   '/$locale/_app/': [...MAP_NAMESPACES, 'gitBriefing'],

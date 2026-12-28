@@ -7,6 +7,7 @@ import { CalloutBlock } from './CalloutBlock';
 import type { MatchHighlighter } from './create-match-highlighter';
 import { HeadingAnchor } from './HeadingAnchor';
 import { InsetSeat } from './InsetSeat';
+import { SettledAnswer } from './SettledAnswer';
 import { renderMarkdownLink, type MarkdownLinkContext } from './render-markdown-link';
 import { RemoteImage } from './RemoteImage';
 import { VaultImage } from './VaultImage';
@@ -93,6 +94,7 @@ export function createMarkdownComponents({
 
   const components: Components = {
     aside: InsetSeat,
+    figure: SettledAnswer,
     a(props) {
       return renderMarkdownLink(link, props);
     },

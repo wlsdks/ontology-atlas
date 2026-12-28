@@ -109,6 +109,8 @@ async function leave(page: Page) {
 const rowOf = (page: Page, asked: AnswerTrial) => page.locator('[data-testid="for-you-row"][data-row-kind="question"]').filter({ hasText: asked.question });
 const stageOf = (page: Page) => page.locator('[data-stage-phase]:not([data-stage-phase="leave"])');
 const field = (page: Page) => stageOf(page).getByTestId('answer-field');
+/** The written answer where it stands in the document's own text. */
+const answerInText = (page: Page) => stageOf(page).getByTestId('settled-answer');
 const turnLine = (page: Page) => stageOf(page).getByTestId('for-you-turn');
 const runCard = (page: Page) => page.locator('[data-testid="work-run-card"][data-state="open"]');
 /** The folder's conversation, in the panel beside the page. */
@@ -151,7 +153,8 @@ async function askOnMap(page: Page, { harness }: Opened, text: string) {
   await page.getByTestId(MAP_CHAT_DOOR).click();
   const chat = page.getByTestId('agent-talk-panel').filter({ visible: true });
   await expect(chat).toHaveAttribute('data-talk-status', 'ready');
-  await chat.getByTestId('talk-new').click();
+  // A chat nothing was sent in has no head, and is a new one already.
+  if ((await chat.getByTestId('talk-new').count()) > 0) await chat.getByTestId('talk-new').click();
   await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   await chat.getByRole('textbox').fill(text);
   await page.getByTestId('talk-send').click();
@@ -198,7 +201,7 @@ test.describe('a question answered where it is read', () => {
     await finish(page, opened, LONG);
     await expect(turnLine(page)).toHaveText('Written under “Covers”');
     await expect(stageOf(page).getByTestId('for-you-passage')).toContainText(LONG.written);
-    await expect(stageOf(page).getByTestId('for-you-own')).toHaveText(LONG.typed);
+    await expect(stageOf(page).getByTestId('for-you-typed')).toHaveText(LONG.typed);
     await expect(badge(page)).toHaveText('1');
     await stageOf(page).getByTestId('for-you-next').click();
     await expect(rowOf(page, SHORT)).toBeFocused();
@@ -310,56 +313,42 @@ test.describe('a question answered where it is read', () => {
     });
   }
 
-  for (const { form, trial } of [{ form: 'a long one', trial: LONG }, { form: 'a short one', trial: SHORT }]) {
-    test(`holds the document still, ${form}, while an answer is typed`, async ({ page }) => {
-      const opened = await openNeedsYou(page, [trial]);
-      const plan = stageOf(page).getByTestId('for-you-planned');
-      const heightOf = async (part: typeof plan) => (await part.boundingBox())!.height;
-      const top = async () => (await stageOf(page).getByTestId('for-you-definition').boundingBox())!.y;
-      await waitForAnimationsDone(page.locator('body'));
-      const [start, oneLine] = [await top(), await heightOf(plan)];
-      for (let typed = 10; typed <= trial.typed.length; typed += 10) {
-        await field(page).fill(trial.typed.slice(0, typed));
-        expect(await top(), `after ${typed} characters`).toBe(start);
-      }
-      expect(await heightOf(plan), 'the planned line never wrapped, so this proved nothing').toBeGreaterThan(oneLine);
-      // The rest is one form for every document, so the long one shows it for both.
-      if (trial === SHORT) return;
-      // Far more than the band holds: each half scrolls inside it, and the line being typed is in view.
-      await field(page).fill(`${trial.typed} `.repeat(5));
-      await field(page).press(END_OF_TEXT);
-      await field(page).pressSequentially('And one last line.');
-      expect(await top()).toBe(start);
-      const typing = await field(page).evaluate((box: HTMLTextAreaElement) => {
-        const style = getComputedStyle(box);
-        const end = box.scrollHeight - parseFloat(style.paddingBottom);
-        const shown = box.scrollTop + box.clientHeight;
-        return { cut: end - shown, line: parseFloat(style.lineHeight), scrolled: box.scrollTop };
-      });
-      expect(typing.scrolled).toBeGreaterThan(0);
-      expect(typing.cut, 'the caret stands below the field').toBeLessThan(typing.line / 4);
-      const agentPane = stageOf(page).getByTestId('for-you-agent').locator('[data-pane-scroll]');
-      expect(await agentPane.evaluate((pane) => pane.scrollHeight > pane.clientHeight)).toBe(true);
-      await send(page, opened, trial);
-      await waitForAnimationsDone(page.locator('body'));
-      expect(await top()).toBe(start);
-      await finish(page, opened, trial);
-      await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
-      await waitForAnimationsDone(page.locator('body'));
-      expect(await top()).toBe(start);
+  test('strikes the line it answers out once words are typed, and holds what is above the field still', async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG]);
+    const sheet = stageOf(page).getByTestId('for-you-sheet');
+    const opening = sheet.getByText('Keeps how a customer');
+    const struck = sheet.locator('[data-asked-line]');
+    await expect(opening).toBeVisible();
+    await waitForAnimationsDone(page.locator('body'));
+    await expect(struck, 'the card asks it, so the text does not ask again').toHaveCount(0);
+    await expect(sheet.getByText(LONG.question)).toHaveCount(1);
+    const top = async () => (await opening.boundingBox())!.y;
+    // The document is drawn once more when the folder's own read lands.
+    await expect.poll(async () => (await opening.boundingBox()) !== null).toBe(true);
+    const start = await top();
+    await field(page).click();
+    await page.keyboard.type('No');
+    await expect(struck).toHaveText(LONG.question);
+    await expect(sheet.locator('[data-asked-note]')).toHaveText('Recording the answer removes this line');
+    await page.keyboard.type(', none.');
+    await expect(field(page), 'the text is drawn again under the cursor').toHaveValue('No, none.');
+    await field(page).fill(`${LONG.typed} `.repeat(8));
+    await field(page).press(END_OF_TEXT);
+    await field(page).pressSequentially('And one last line.');
+    expect(await top()).toBe(start);
+    const typing = await field(page).evaluate((box: HTMLTextAreaElement) => {
+      const style = getComputedStyle(box);
+      const end = box.scrollHeight - parseFloat(style.paddingBottom);
+      return { cut: end - (box.scrollTop + box.clientHeight), line: parseFloat(style.lineHeight), scrolled: box.scrollTop };
     });
-  }
-
-  test('shows a planned answer of two lines with both its notes, unscrolled', async ({ page }) => {
-    await openNeedsYou(page, [LONG], {}, 'ko');
-    await field(page).fill('셸 명령에는 따로 판정기를 두지 않고, 폴더를 읽을 때 한 번에 걸러내면 충분해요. 다른 길은 없어요.');
-    const pane = stageOf(page).getByTestId('for-you-agent').locator('[data-pane-scroll]');
-    const { lines, over } = await pane.evaluate((box) => ({
-      lines: new Set([...box.querySelector('ins')!.getClientRects()].map((rect) => Math.round(rect.top))).size,
-      over: box.scrollHeight - box.clientHeight,
-    }));
-    expect(lines).toBe(2);
-    expect(over).toBe(0);
+    expect(typing.scrolled).toBeGreaterThan(0);
+    expect(typing.cut, 'the caret stands below the field').toBeLessThan(typing.line / 4);
+    await send(page, opened, LONG);
+    await finish(page, opened, LONG);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await expect(struck).toHaveCount(0);
+    await waitForAnimationsDone(page.locator('body'));
+    expect(await top()).toBe(start);
   });
 
   test('says which list a line went into, whose heading is what makes it a no', async ({ page }) => {
@@ -367,28 +356,29 @@ test.describe('a question answered where it is read', () => {
     await send(page, opened, INTO_THE_EXCLUDES_LIST);
     await finish(page, opened, INTO_THE_EXCLUDES_LIST);
     await expect(turnLine(page)).toHaveText('문서의 ‘다루지 않는 것’에 기록했어요');
-    await expect(stageOf(page).getByTestId('for-you-document-excludes').getByRole('heading')).toContainText('다루지 않는 것');
+    await expect(answerInText(page)).toContainText(INTO_THE_EXCLUDES_LIST.written);
   });
 
   test('marks an answer among what the document covers, addresses it there, and never scrolls by itself', async ({ page }) => {
     const opened = await openNeedsYou(page, [INTO_THE_COVERS_LIST]);
     await send(page, opened, INTO_THE_COVERS_LIST);
     await finish(page, opened, INTO_THE_COVERS_LIST);
-    await expect(stageOf(page).getByTestId('for-you-document-includes').getByTestId('for-you-added')).toHaveText(INTO_THE_COVERS_LIST.written);
-    await expect(stageOf(page).getByTestId('for-you-added')).toHaveCount(1);
+    await expect(answerInText(page)).toHaveCount(1);
+    await expect(answerInText(page)).toContainText(INTO_THE_COVERS_LIST.written);
+    await expect(answerInText(page), 'a day in the reader’s words, not the English mark').not.toContainText("a person's answer");
     expect(await stageOf(page).locator('[data-pane-scroll]').evaluateAll((panes) => panes.every((pane) => pane.scrollTop === 0))).toBe(true);
     await stageOf(page).getByTestId('for-you-open-document').click();
     await expect(page).toHaveURL(/\/docs\/\?slug=.*organization-folder.*#includes$/);
   });
 
-  test('lets the passage speak alone when it stands where this page shows nothing', async ({ page }) => {
+  test('marks an answer written as a paragraph of its own', async ({ page }) => {
     const opened = await openNeedsYou(page, [A_SECOND_PARAGRAPH]);
     await send(page, opened, A_SECOND_PARAGRAPH);
     await finish(page, opened, A_SECOND_PARAGRAPH);
     await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
     await expect(stageOf(page).getByTestId('for-you-passage')).toContainText(A_SECOND_PARAGRAPH.written);
-    await expect(stageOf(page).getByTestId('for-you-definition')).toBeVisible();
-    await expect(stageOf(page).getByTestId('for-you-added')).toHaveCount(0);
+    await expect(answerInText(page)).toHaveCount(1);
+    await expect(answerInText(page)).toContainText(A_SECOND_PARAGRAPH.written);
   });
 
   test("quotes the opening of a long reply without its marks, and keeps Undo and the document in view", async ({ page }) => {
@@ -398,7 +388,7 @@ test.describe('a question answered where it is read', () => {
     const said = stageOf(page).getByTestId('for-you-said');
     await expect(said).toContainText('어긋나는 점:');
     await expect(said).not.toContainText('**');
-    for (const id of ['for-you-undo', 'for-you-see-conversation', 'for-you-definition']) await expect(stageOf(page).getByTestId(id)).toBeInViewport();
+    for (const id of ['for-you-undo', 'for-you-see-conversation', 'asked-head']) await expect(stageOf(page).getByTestId(id)).toBeInViewport();
     await expect(rowOf(page, UNDER_ITS_QUESTION).getByTestId('for-you-mark')).toHaveText('Still open');
   });
 
@@ -593,7 +583,7 @@ test.describe('a question answered where it is read', () => {
     await expect(page.getByTestId('for-you')).toHaveCount(0);
     await page.getByTestId('app-nav-rail-item-forYou').click();
     await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'lost');
-    await expect(stageOf(page).getByTestId('for-you-own')).toHaveText(LONG.typed);
+    await expect(stageOf(page).getByTestId('for-you-typed')).toHaveText(LONG.typed);
     // Put back, the question takes the words again.
     await stageOf(page).getByTestId('for-you-undo').click();
     await expect(field(page)).toHaveValue(LONG.typed);
@@ -676,7 +666,7 @@ test.describe('a question answered where it is read', () => {
     await page.getByTestId('app-nav-rail-item-forYou').click();
     await stageOf(page).getByTestId('for-you-see-conversation').click();
     const dock = page.getByTestId('unknowns-agent-dock').getByTestId('agent-talk-panel');
-    await expect(dock).toContainText(`Edit a concept · ${LONG.slug}`);
+    await expect(dock).toContainText('saved in this conversation');
     await expect(dock).not.toContainText('What is a launch?');
   });
 
@@ -696,7 +686,7 @@ test.describe('a question answered where it is read', () => {
     await expect(link).toBeVisible();
     expect((await opened.harness.snapshot(page)).calls.filter((call) => call.method === 'stopped')).toEqual([]);
     await link.click();
-    await expect(page.getByTestId('unknowns-agent-dock').getByTestId('agent-talk-panel')).toContainText(`Edit a concept · ${LONG.slug}`);
+    await expect(page.getByTestId('unknowns-agent-dock').getByTestId('agent-talk-panel')).toContainText('saved in this conversation');
   });
 
   test("See the conversation opens the answers' own, and none of the talk in the panel", async ({ page }) => {
@@ -719,7 +709,7 @@ test.describe('a question answered where it is read', () => {
     await rowOf(page, LONG).click();
     await stageOf(page).getByTestId('for-you-see-conversation').click();
     const dock = page.getByTestId('unknowns-agent-dock').getByTestId('agent-talk-panel');
-    await expect(dock).toContainText(`Edit a concept · ${LONG.slug}`);
+    await expect(dock).toContainText('saved in this conversation');
     await expect(dock).not.toContainText('What is a launch?');
   });
 
@@ -746,7 +736,7 @@ test.describe('a question answered where it is read', () => {
     await send(page, opened, LONG);
     await opened.harness.read(page);
     await opened.harness.wait(page);
-    await expect(turnLine(page)).toHaveText('Codex needs your permission');
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'asking');
     await stageOf(page).getByTestId('for-you-see-request').click();
     await expect(page.locator('[data-testid="for-you-row"][data-row-kind="ask"]')).toHaveAttribute('aria-current', 'true');
     // Shown here, so no card asks it a second time; beside another item the card asks it.

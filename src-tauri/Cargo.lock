@@ -2966,6 +2966,7 @@ dependencies = [
  "ts-rs",
  "turn-judge",
  "vault-document",
+ "vault-edit",
  "vault-index",
  "vault-records",
  "windows-sys 0.101.0",

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { CircleHelp, FilePen, FileX } from 'lucide-react';
+import { FilePen, FileX } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { listboxOptionId } from '@/shared/lib/list-rows/listbox-option-id';
@@ -16,8 +16,8 @@ const optionId = (key: string) => listboxOptionId('review', key);
 
 /** Why a document waits that no heap's name says. */
 export function ReasonMark({ reason, className }: { reason: RecheckRow['reason']; className?: string }) {
-  const Mark = reason === 'raised' ? CircleHelp : reason === 'changed-since-review' ? FilePen : FileX;
-  return <Mark size={ICON_SIZE.md} aria-hidden className={cn('flex-none', reason === 'raised' ? 'text-[color:var(--color-status-warning)]' : 'text-[color:var(--color-text-tertiary)]', className)} />;
+  const Mark = reason === 'changed-since-review' ? FilePen : FileX;
+  return <Mark size={ICON_SIZE.md} aria-hidden className={cn('flex-none text-[color:var(--color-text-tertiary)]', className)} />;
 }
 
 /**
@@ -97,7 +97,7 @@ function Row({ question: { key, row }, heap, area, place, total, isChosen, onCho
   const recheck = useTranslations('changeBriefing.recheck');
   const locale = useLocale();
   const isDecision = heap.name === 'decide';
-  const reason = isDecision ? t(row.reason === 'raised' ? 'list.raised' : row.reason === 'changed-since-review' ? 'list.edited' : 'list.unread')
+  const reason = isDecision ? t(row.reason === 'changed-since-review' ? 'list.edited' : 'list.unread')
     : row.checkedOn !== undefined ? recheck('checkedOn', { date: checkedDay(locale, row.checkedOn) }) : row.isNew ? recheck('newSinceCheck') : null;
   return <div
     id={optionId(key)}
