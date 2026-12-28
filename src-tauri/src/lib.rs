@@ -35,7 +35,7 @@ use git_calls::{
     base_line::base_line,
     code_sources::can_be_committed,
     kept_indexes::{PageIndexes, clear_kept_indexes, sweep_kept_indexes},
-    repo::find_repo_root,
+    repo::{find_repo_root, project_around},
     runner::{end_runs, environment_before_hardening},
 };
 use git_history::ToolReplies;
@@ -203,6 +203,10 @@ fn what_panels_ask_of<R: tauri::Runtime>(
                 })
             }
         }),
+        project_of: Box::new(|folder| {
+            let code = connected_code_folder(folder).unwrap_or_else(|| folder.to_path_buf());
+            project_around(&code).ok()
+        }),
         atlas_server: Box::new({
             let app = app.clone();
             move || agent_setup::program_for_agents(&app)
@@ -238,7 +242,9 @@ fn what_panels_ask_of<R: tauri::Runtime>(
                 let app_data = app.path().app_data_dir().ok();
                 let of_the_adapter =
                     app_data.and_then(|store| isolation::home_of_adapter_chats(&store));
-                let homes: Vec<_> = own.into_iter().chain(of_the_adapter).collect();
+                let accounts = agent_accounts::Accounts::of_the_app().folders();
+                let homes = own.into_iter().chain(of_the_adapter).chain(accounts);
+                let homes: Vec<_> = homes.collect();
                 session_reading::agent_sessions::keeps_conversation(&homes, file, folder)
             }
         }),
@@ -276,11 +282,15 @@ fn what_panels_ask_of<R: tauri::Runtime>(
             connectors::same_name::file_naming(name, folder, &own)
         }),
         codex_models: Box::new({
+            use compositions::task_asks::codex_models::models_of;
+
             let app = app.clone();
-            let models = compositions::task_asks::codex_models::CodexModels::by(Box::new(
-                move |asked_by, folder| codex_to_ask(&app, asked_by, folder),
-            ));
-            move |folder, wants| models.of(folder, wants)
+            move |folder| models_of(|asked_by, at| codex_to_ask(&app, asked_by, at), folder)
+        }),
+        files_named: Box::new({
+            let on = tauri::async_runtime::handle();
+            let files = worktree_files::named_files::NamedFiles::read_on(on.inner());
+            move |folder, typed, budget| files.that_fit(folder, typed, budget)
         }),
     }
 }
@@ -893,6 +903,14 @@ pub fn run() {
                     app.manage(work_status::list_choice_in(&store));
                     app.manage(work_status::LoadChoice::inside(&store));
                     app_shell::this_mac::stands_by(app.handle());
+                    let asks = app.handle().clone();
+                    let work = app.state::<started_work::StartedWork>().inner().clone();
+                    let plans = compositions::plans_used::plans(
+                        agent_accounts::Accounts::of_the_app(),
+                        move || work.hear_usage(),
+                        Box::new(move |asked_by, folder| codex_to_ask(&asks, asked_by, folder)),
+                    );
+                    app_shell::plan_use::stands_by(app.handle(), &store, plans);
                 }
                 app.state::<app_shell::projects_folder::ProjectsFolder>()
                     .desk()
@@ -1012,6 +1030,7 @@ pub fn run() {
             app_shell::new_task_place::new_task_place_pick,
             app_shell::new_task_place::new_task_settings_show_file,
             app_shell::opens_with_mac::opens_with_mac_set,
+            app_shell::plan_use::plan_use_set_read,
             app_shell::update_offer::update_required_system_version,
             app_shell::update_install::update_install_target,
             app_shell::update_install::update_download_package,

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 
@@ -9,6 +9,7 @@ import type { AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-
 import type { LostLine, StartedTask, TaskAccount } from '@/shared/lib/started-work/started-work-link';
 import { arrivingSession } from '@/shared/lib/navigation/session-arrival';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
+import { useWorkInTheBar } from '@/shared/lib/work-status/work-in-the-bar';
 import type { WorktreeActivity, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 
 import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
@@ -295,7 +296,7 @@ const screenOf = (monitor: Monitor = monitorOf({}), unusable?: Parameters<typeof
 const words = en.workStatus.startWork;
 
 it('keeps the tasks and the one in front beside a folder that cannot be used', async () => {
-  const unusable = { says: 'plain is not a Git repository', withoutTasks: <p>whole stage</p>, unknown: null };
+  const unusable = { says: 'plain is not a Git repository', withoutTasks: <p>whole stage</p>, unknown: null, isGranted: true };
   listed = [first];
   await workDesk.refresh();
   const { unmount } = render(screenOf(monitorOf({ sessions: [] }), unusable));
@@ -348,7 +349,7 @@ it('numbers Claude Code only beside another of its own', async () => {
   fireEvent.click(rowOf('first'));
   await waitFor(() => expect(inFront()).toBe('first, Claude Code 2'));
   fireEvent.click(screen.getByTestId('work-panel-result'));
-  expect(beside(), 'what it left stands beside it').toEqual(['Claude Code']);
+  expect(beside(), 'what it left stands beside it and says that it ended, in sight too').toEqual([`Claude Code${words.programFinished}`]);
   listed = [{ ...first, terminals: [live] }];
   await workDesk.refresh();
   await waitFor(() => expect(inFront()).toBe('first, Claude Code'));
@@ -619,21 +620,19 @@ it('names who waits above a folded list, and opens it with one press', async () 
   expect(screen.queryByTestId('work-waiting')).toBeNull();
 });
 
-it('says that the disk runs short at the foot of the list, and above it once that is folded', async () => {
+it('tells the bar at the foot of the window how many worktrees there are and that the disk runs short, for as long as Work stands', async () => {
   disk.read = buildOutputAnswers().ruleRunsOut;
-  const openTab = vi.fn();
-  const monitor = monitorOf();
-  render(
+  const Bar = () => <output data-testid="bar">{JSON.stringify(useWorkInTheBar())}</output>;
+  const tree = (isOnWork: boolean) => (
     <IntlProvider locale="en" messages={en}>
-      <WorkScreen isWhereArrived monitor={{ ...monitor, go: { ...monitor.go, openTab } }} notice={null} onChooseFolder={vi.fn()} />
-    </IntlProvider>,
+      <Bar />
+      {isOnWork ? <WorkScreen isWhereArrived monitor={monitorOf()} notice={null} onChooseFolder={vi.fn()} /> : null}
+    </IntlProvider>
   );
-  const said = await screen.findByTestId('work-disk');
-  expect(said).toHaveTextContent(/^Disk \d+ GB left$/);
-  expect(screen.getByTestId('work-list')).toContainElement(said);
-  fireEvent.click(screen.getByTestId('work-panel-list'));
-  fireEvent.click(screen.getByTestId('work-disk'));
-  expect(openTab).toHaveBeenCalledExactlyOnceWith('resources');
+  const { rerender } = render(tree(true));
+  await waitFor(() => expect(screen.getByTestId('bar')).toHaveTextContent(/"trees":\{"count":\d+.*"freeGb":\d+/));
+  rerender(tree(false));
+  expect(screen.getByTestId('bar')).toHaveTextContent('null');
 });
 
 const live = { ...ended, id: 't-live', agent: { is: 'running' } } as const;
@@ -721,8 +720,17 @@ it.each<[AccountRefusal, string]>([
   expect(stage).toHaveTextContent('nothing was started');
   expect(stage).toHaveTextContent(told.textKept);
   expect(screen.getByTestId('work-continue')).toHaveTextContent(told.tryAgain);
-  expect(screen.getByTestId('work-accounts')).toHaveAttribute('href', '/agents/');
+  const [door, address] = why.is === 'noProgram' ? ['work-set-up-agent', '/agents/?tab=agents'] : ['work-accounts', '/agents/'];
+  expect(screen.getByTestId(door)).toHaveAttribute('href', address);
   expect(screen.getAllByTestId('work-task-state')[0]).toHaveTextContent(words.notStarted);
+});
+
+it('leads to Agents where the terminal of a task found no Claude Code any more', async () => {
+  await drawAnew({ fromEarlierRun: null, canContinue: true, terminals: [{ ...startedTask.terminals[0]!, id: 't-gone', agent: { is: 'notFound' } }] });
+  const strip = screen.getByTestId('work-agent-missing');
+  expect(strip).toHaveTextContent(words.fail.agent);
+  expect(within(strip).getByTestId('work-continue')).toHaveTextContent(words.again);
+  expect(within(strip).getByTestId('work-set-up-agent')).toHaveAttribute('href', '/agents/?tab=agents');
 });
 
 it('says of a refused Continue, under its last terminal, only why: no text of the person waits', async () => {

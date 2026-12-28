@@ -51,7 +51,13 @@ fn close(work: &Path, text: &str) {
 
 fn open_all(work: &Path) {
     for file in files_below(work) {
-        if fs::metadata(&file).unwrap().permissions().mode() & 0o777 == 0 {
+        if fs::metadata(&file)
+            .unwrap()
+            .permissions()
+            .mode()
+            .trailing_zeros()
+            >= 9
+        {
             set_mode(&file, 0o644);
         }
     }
@@ -76,7 +82,7 @@ fn nothing_is_lost(
             return;
         }
         Became::Done(StashMade::Made { stash, left }) => {
-            assert_eq!(&repo.stashes(), &[stash.clone()], "{say}");
+            assert_eq!(&repo.stashes(), std::slice::from_ref(stash), "{say}");
             left
         }
         _ => panic!("{say}"),
@@ -196,9 +202,10 @@ fn a_look_gives_a_closed_file_its_place_or_one_beside_it() {
         close(&repo.work, "mine\n");
         let found = found(&repo);
         open_all(&repo.work);
-        let (told, place) = match is_taken {
-            false => (&found.back, "b.md"),
-            true => (&found.beside, "b.md.atlas-kept"),
+        let (told, place) = if is_taken {
+            (&found.beside, "b.md.atlas-kept")
+        } else {
+            (&found.back, "b.md")
         };
         assert_eq!(told, &names(&[place]), "{found:?}");
         assert_eq!(repo.text(place), "mine\n");

@@ -51,6 +51,8 @@ pub enum Preview {
         /// The sentence Start puts behind the message, where the person leaves it there. None where the
         /// message is empty or a command of the agent, which takes what follows for its own.
         report_request: Option<&'static str>,
+        /// The person's shell found no such program when it was asked last. A press asks anew.
+        agent_missing: bool,
         /// What stands in the way with this text and this name.
         problem: Option<Refusal>,
     },
@@ -283,7 +285,7 @@ pub struct StartedTask {
     pub terminals: Vec<TaskTerminal>,
     /// The work's conversation that `session` is not, where it has two.
     pub other_conversation: Option<OtherConversation>,
-    /// Whether [`continue_task`](crate::StartedWork::continue_task) would start an agent now.
+    /// Whether [`continue_with`](crate::StartedWork::continue_with) would start an agent now.
     pub can_continue: bool,
     /// Whether Continue would send the first message: only while it is known that it never was.
     pub holds_message: bool,
@@ -600,6 +602,7 @@ mod tests {
             unreadable: vec![SettingName::StartingPoint],
             left_out: LeftOut::IgnoredFiles,
             report_request: Some("tell"),
+            agent_missing: false,
             problem: Some(Refusal::TooLong { most: 1, count: 2 }),
         };
         let told = json!({
@@ -612,6 +615,7 @@ mod tests {
             "unreadable": ["starting-point"],
             "leftOut": "ignoredFiles",
             "reportRequest": "tell",
+            "agentMissing": false,
             "problem": { "is": "tooLong", "most": 1, "count": 2 },
         });
         assert_eq!(serde_json::to_value(preview).unwrap(), told);

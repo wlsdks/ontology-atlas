@@ -620,7 +620,7 @@ function DocsVaultContent({
         {pendingSimilarDoc ? (
           <div
             key="pending-similar-doc"
-            className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex justify-center px-4"
+            className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--app-status-bar-height,0px)+1.5rem)] z-30 flex justify-center px-4"
           >
             <div className="pointer-events-auto w-full max-w-[var(--dialog-w-sm)]">
               <SimilarNodeWarning

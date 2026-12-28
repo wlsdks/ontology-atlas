@@ -48,8 +48,6 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
         changesOf={() => changes}
         nameOf={(row) => row.key}
         notice={null}
-        freeGb={null}
-        place="sessions"
         onNew={vi.fn()}
         onChoose={vi.fn()}
         onContinue={vi.fn()}

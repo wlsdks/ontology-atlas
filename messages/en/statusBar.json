@@ -1,0 +1,17 @@
+{
+  "label": "Status bar",
+  "usage": "Claude usage",
+  "worktrees": "Worktrees",
+  "computer": "This computer",
+  "cpu": "CPU",
+  "memory": "Memory",
+  "ports": "Ports",
+  "reading": "Reading",
+  "unread": "Not read",
+  "off": "Reading is off",
+  "diskLow": "{free} GB left on disk",
+  "fiveHour": "5-hour",
+  "weekly": "Weekly",
+  "terminalAccount": "Terminal account",
+  "worktreesTitle": "{says, select, none {{count}} other {{count} · {says}}}"
+}

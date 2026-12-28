@@ -98,7 +98,7 @@ async function openPage(page: Page, viewport: { width: number; height: number })
   await page.setViewportSize(viewport);
   await seedFirstRunSeen(page);
   await page.goto("/en/overview/?guides=off", { waitUntil: "load" });
-  await expect(page.getByTestId("gateway-hero")).toBeVisible();
+  await expect(page.getByTestId("overview-start")).toBeVisible();
   await waitForPageSettled(page);
   await page.mouse.move(viewport.width / 2, viewport.height / 2);
 }
@@ -126,8 +126,8 @@ async function parked(page: Page, viewport: { width: number; height: number }): 
       const target = document.querySelector(`[data-testid="${id}"]`)!;
       return target.getBoundingClientRect().top + host.scrollTop - 80;
     }, testId);
-  // Beside the second task the list has changed its picture and stays with the reader.
-  const taskTop = await topOf("gateway-same-part");
+  // The third scene plays while the reader stays beside it.
+  const taskTop = await topOf("overview-overlap");
   await wheelTo(page, (top) => top >= taskTop);
   // measurement window: part of the leg
   await page.waitForTimeout(4000);

@@ -6,7 +6,6 @@ import type {
   ChangesGo,
   FoundAside,
   Here,
-  NotSwitched,
   StashDropped,
   StashMade,
   StashRestored,
@@ -17,7 +16,7 @@ import { offer, press } from "@/shared/lib/atlas-client/act";
 import { call, type Acts } from "@/shared/lib/atlas-client/call";
 import { withinAppWriteWindow } from "@/shared/lib/edit-provenance/app-write-windows";
 
-export type { BranchRefusal, BranchStart, BranchSwitched, ChangesGo, FoundAside, Here, NotSwitched, StashDropped, StashMade, StashRestored, StashReturned, SwitchTo };
+export type { BranchRefusal, BranchStart, BranchSwitched, ChangesGo, FoundAside, Here, StashDropped, StashMade, StashRestored, StashReturned, SwitchTo };
 
 /**
  * What became of one press. `refused` and `failed` changed nothing: the first names the files or the branch,

@@ -6,6 +6,7 @@ import { cn } from "@/shared/lib/cn";
 import type { GitConflict } from "@/shared/lib/git/repository/merge";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { RowButton } from "@/shared/ui";
+import { GIT_ROW_OPEN } from "@/shared/ui/tokens/git-frame";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import { nameOf } from "../../lib/file-names";
@@ -64,11 +65,11 @@ export function ConflictList({ ref, files, inView, room, floor, scrollRef, onOpe
             data-path={file.path}
             data-settled={file.settled ?? undefined}
             className={cn(
-              "-inset-x-3 items-center rounded-chip hover:bg-[color:var(--color-overlay-1)]",
-              isInView && "bg-[color:var(--color-elevated)] hover:bg-[color:var(--color-elevated)]",
+              "items-center",
+              isInView ? cn(GIT_ROW_OPEN, "-right-5 -left-3.5 pr-0") : "-right-2.5 -left-3.5 rounded-card hover:bg-[color:var(--color-overlay-1)]",
             )}
           >
-            <span aria-hidden className="flex w-10 shrink-0 pl-3 @max-[1036px]/git:w-9.5">
+            <span aria-hidden className="flex w-10 shrink-0 pl-3.5">
               <span className={cn("flex w-4 justify-center", isSettled ? "text-[color:var(--color-status-success)]" : "text-[color:var(--color-status-warning)]")}>
                 <Mark size={ICON_SIZE.md} />
               </span>

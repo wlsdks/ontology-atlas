@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { hasTalk } from "@/features/agent-talk";
+import { withChatsHere } from "./chats-here";
 import { useRememberedTool } from "./use-remembered-tool";
 import { useVaultServers } from "./use-vault-servers";
 import { onAgentRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
@@ -89,17 +90,19 @@ export function useVaultAgentRuntime(
 
   useEffect(() => {
     let cancelled = false;
-    const apply = (list: Awaited<ReturnType<typeof detectAgentRuntimes>>) => {
+    let here: ReadonlySet<string> = new Set();
+    const apply = async (list: Awaited<ReturnType<typeof detectAgentRuntimes>>) => {
+      const usable = selectVaultAgentRuntimes(await withChatsHere(list ?? [], vaultRoot, here));
       if (cancelled) return;
-      const usable = selectVaultAgentRuntimes(list);
+      here = new Set(usable.map(({ id }) => id));
       setRuntimes(usable);
       setRuntimeId((current) =>
         scannedRuntimeId(usable, current, readAgentDefaults().conversation.runtime),
       );
     };
     void detectAgentRuntimes()
-      .then((fast) => {
-        apply(fast && beforeAsked(fast));
+      .then(async (fast) => {
+        await apply(fast && beforeAsked(fast));
         return detectAgentRuntimes({ probeLogin: true });
       })
       .then(apply)
@@ -117,7 +120,7 @@ export function useVaultAgentRuntime(
       cancelled = true;
       stopListening();
     };
-  }, []);
+  }, [vaultRoot]);
 
   const chooseRuntime = useRememberedTool({ vaultRoot, runtimes, runtimeId, setRuntimeId });
   const runtime = runtimes.find((candidate) => candidate.id === runtimeId) ?? null;

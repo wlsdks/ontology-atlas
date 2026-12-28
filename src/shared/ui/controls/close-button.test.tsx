@@ -7,11 +7,13 @@ import { describe, expect, it } from 'vitest';
 import { CloseButton, OVERLAY_CLOSE_BOX, OVERLAY_CLOSE_ICON_SIZE } from './close-button';
 import { ICON_SIZE } from '../tokens/icon-size';
 
-/** Closes that are no overlay's: a tab in its strip, and two panels that stand in the page. */
+/** Closes that are no overlay's: a tab in its strip, two panels and a place that stand in the page, and a search field. */
 const NOT_AN_OVERLAY = [
   'src/views/docs-vault/ui/header/DocsVaultTabStrip.tsx',
   'src/views/project-detail/ui/now/CapabilityInspector.tsx',
   'src/views/project-detail/ui/now/FoldInspector.tsx',
+  'src/views/work-status/ui/work/computer/PlaceName.tsx',
+  'src/widgets/git-repository/ui/history/CommitSearch.tsx',
 ];
 
 const read = (relative: string) => readFileSync(join(process.cwd(), relative), 'utf8');

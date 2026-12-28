@@ -555,7 +555,7 @@ export function DeliverablesPage() {
                       )}
                       {pressedLine ? (
                         // Beside the document only where the slot has room; narrower, it stands under the pressed line.
-                        <div data-testid="deliverable-evidence-side" className="hidden min-w-0 @[64rem]/deliverables:sticky @[64rem]/deliverables:top-19 @[64rem]/deliverables:block @[64rem]/deliverables:max-h-[calc(100dvh-6rem)] @[64rem]/deliverables:self-start @[64rem]/deliverables:overflow-y-auto @[64rem]/deliverables:border-l @[64rem]/deliverables:border-[color:var(--color-divider)] @[64rem]/deliverables:pl-6">
+                        <div data-testid="deliverable-evidence-side" className="hidden min-w-0 @[64rem]/deliverables:sticky @[64rem]/deliverables:top-19 @[64rem]/deliverables:block @[64rem]/deliverables:max-h-[calc(100dvh-6rem-var(--app-status-bar-height,0px))] @[64rem]/deliverables:self-start @[64rem]/deliverables:overflow-y-auto @[64rem]/deliverables:border-l @[64rem]/deliverables:border-[color:var(--color-divider)] @[64rem]/deliverables:pl-6">
                           {lineEvidence(pressedLine)}
                         </div>
                       ) : null}

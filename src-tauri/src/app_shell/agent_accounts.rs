@@ -64,6 +64,7 @@ fn ask_in(sign_ins: &SignIns, folder: Option<String>) -> Option<Answered> {
 /// None when the person's shell and the tool took longer than [`PATIENCE`]. The tool is still asked,
 /// and the next call waits for the same answer. With `afresh` no answer of before is given: the person
 /// may have signed in or out since. `pressed`: they asked for it themselves, so it also goes past a question that hangs.
+/// Without an `account` it is the one that new tasks and new chats open on.
 #[tauri::command]
 pub(crate) async fn agent_sign_in(
     sign_ins: State<'_, SignIns>,
@@ -74,7 +75,7 @@ pub(crate) async fn agent_sign_in(
 ) -> Result<Option<SignInTold>, String> {
     let sign_ins = sign_ins.inner().clone();
     waiting(move || {
-        let account = account.unwrap_or_default();
+        let account = account.unwrap_or_else(|| Accounts::of_the_app().opens_new_tasks());
         let ask = |account: Option<String>| {
             let question = Question {
                 tool: tool.program(),
@@ -193,7 +194,7 @@ pub(crate) async fn agent_accounts_add(
 
 #[tauri::command]
 pub(crate) async fn agent_accounts_rename(
-    account: Uuid,
+    account: AccountId,
     name: String,
 ) -> Result<Answer<()>, String> {
     run_blocking(move || Ok(Accounts::of_the_app().rename(account, &name).into())).await
@@ -428,7 +429,8 @@ mod tests {
             json!({ "is": "done", "value": {
                 "accounts": [{
                     "id": "computer", "name": null, "folder": null, "address": null,
-                    "shellDecides": false, "folderIsThere": true, "opensNewTasks": true, "usedIn": [],
+                    "shellDecides": false, "isSignedOut": false, "folderIsThere": true,
+                    "opensNewTasks": true, "usedIn": [],
                     "usage": { "is": "afterAnswer" },
                 }],
                 "chosen": { "is": "account", "id": "computer", "isOwn": false },

@@ -438,11 +438,8 @@ impl OneStash {
         kept: &Kept,
     ) -> Became<StashRestored, BranchActFailure> {
         let stash = self.hash.clone();
-        let is_listed = match kept.is_listed {
-            true => Some(true),
-            false => is_stored(turn, &kept.top, &self.hash),
-        };
-        match is_listed {
+        let is_listed = kept.is_listed.then_some(true);
+        match is_listed.or_else(|| is_stored(turn, &kept.top, &self.hash)) {
             Some(true) => Became::Done(StashRestored::Restored { stash }),
             Some(false) => Became::NotDone(BranchActFailure::GitStopped),
             None => Became::Unknown,

@@ -7,8 +7,12 @@ declare module '@/shared/lib/atlas-client/call' {
     panel_talk: { kind: 'fetch'; input: PanelTalkInput; output: PanelTalkOutput; code: 'panel-talk-not-kept' };
     /** The conversations of a folder's panels, also those of before Atlas was closed. */
     panel_talks: { kind: 'fetch'; input: TalksOf; output: PanelTalksOutput; code: never };
+    /** Which account of Claude Code answers in a conversation, where the person has several. */
+    talk_account: { kind: 'fetch'; input: TalkAccountInput; output: TalkAccountTold; code: never };
     /** The person's own commands of Claude Code, as it wrote them down in the newest conversation of the folder that tells them. */
     talk_commands: { kind: 'fetch'; input: TalksOf; output: TalkCommandsOutput; code: never };
+    /** The files and folders of a conversation's folder whose names fit what is typed, without those Git ignores or that keep secrets. */
+    talk_files: { kind: 'fetch'; input: TalkFilesInput; output: TalkFilesOutput; code: never };
     /** Which commands the agent of a panel started that still run and would end with its terminal. */
     talk_left_running: { kind: 'fetch'; input: TalkLeftRunningInput; output: LeftRunning; code: never };
     /** Which models the program of a conversation offers the account it is signed in with. */
@@ -26,7 +30,7 @@ declare module '@/shared/lib/atlas-client/call' {
     /** Holds a panel's conversation to a limit from now on, as a setting that was switched does. */
     talk_hold: { kind: 'act'; input: TalkHoldInput; shown: null; did: TalkHeld; code: 'talk-hold-no-talk' | 'talk-hold-not-held' };
     /** Opens a conversation of a panel with an agent, in a terminal of its own. */
-    talk_open: { kind: 'act'; input: TalkOpenInput; shown: null; did: TalkOpened; code: 'talk-open-cannot-go-on' | 'talk-open-connector-changed' | 'talk-open-connector-name-taken' | 'talk-open-connector-needs-claude-code' | 'talk-open-connector-secret-missing' | 'talk-open-did-not-start' | 'talk-open-fix-gone' | 'talk-open-goes-on-elsewhere' | 'talk-open-needs-claude-code' | 'talk-open-no-atlas-server' | 'talk-open-no-folder' | 'talk-open-no-id' | 'talk-open-no-message' | 'talk-open-no-room' | 'talk-open-no-such-model' | 'talk-open-not-supported-here' | 'talk-open-runs-elsewhere' | 'talk-open-too-long' | 'talk-open-unknown-program-file' };
+    talk_open: { kind: 'act'; input: TalkOpenInput; shown: null; did: TalkOpened; code: 'talk-open-account-folder-gone' | 'talk-open-account-is-another' | 'talk-open-account-key-used' | 'talk-open-account-left-folder-gone' | 'talk-open-account-left-is-another' | 'talk-open-account-list-unreadable' | 'talk-open-account-no-program' | 'talk-open-account-not-listed' | 'talk-open-account-not-told' | 'talk-open-account-shell-decides' | 'talk-open-account-too-old' | 'talk-open-cannot-go-on' | 'talk-open-connector-changed' | 'talk-open-connector-name-taken' | 'talk-open-connector-needs-claude-code' | 'talk-open-connector-secret-missing' | 'talk-open-did-not-start' | 'talk-open-fix-gone' | 'talk-open-goes-on-elsewhere' | 'talk-open-needs-claude-code' | 'talk-open-no-atlas-server' | 'talk-open-no-folder' | 'talk-open-no-id' | 'talk-open-no-message' | 'talk-open-no-room' | 'talk-open-no-such-model' | 'talk-open-not-supported-here' | 'talk-open-project-not-told' | 'talk-open-runs-elsewhere' | 'talk-open-too-long' | 'talk-open-unknown-program-file' };
     /** Sends the person's message to the agent of a terminal, as if it was typed there. */
     talk_send: { kind: 'act'; input: TalkSendInput; shown: null; did: TalkSent; code: 'talk-send-agent-asks' | 'talk-send-agent-gone' | 'talk-send-busy' | 'talk-send-empty' | 'talk-send-half-typed' | 'talk-send-just-typed' | 'talk-send-line-not-found' | 'talk-send-menu-stands' | 'talk-send-no-id' | 'talk-send-no-talk' | 'talk-send-not-heard' | 'talk-send-other-limit-in-turn' | 'talk-send-too-long' };
     /** Has the agent of a terminal stop its turn, by one Escape. */
@@ -65,6 +69,11 @@ export type AgentTold = { "kind": "report", report: Report, } | { "kind": "words
 export type AnswerGiven = { "kind": "allowed" } | { "kind": "allowed-as-offered", offer: Offer, } | { "kind": "refused", reason: string, } | { "kind": "chose", picked: Array<Array<string>>, } | { "kind": "elsewhere" } | { "kind": "unknown" };
 
 export type Answerable = "here" | "elsewhere";
+
+/**
+ * The account of Claude Code that answers.
+ */
+export type AnsweringAccount = { "kind": "the-terminals", name: string | null, } | { "kind": "of-the-list", name: string, };
 
 export type AskedOption = { label: string, description: string, };
 
@@ -167,7 +176,7 @@ line: string, };
 /**
  * How long ago it was heard says nothing: an agent may think for minutes without a word.
  */
-export type Hears = "not-yet" | "yes" | "nothing" | "unreadable" | "no-more";
+export type Hears = "not-yet" | "at-its-line" | "yes" | "nothing" | "unreadable" | "no-more";
 
 /**
  * An agent that works for the one of the conversation.
@@ -459,6 +468,18 @@ export type StillRuns = "nothing" | "maybe";
 
 export type StopState = "asked" | "not-told";
 
+export type TalkAccountInput = { of: TalksOf,
+/**
+ * The conversation that is asked about, by its id. `None` for one that would begin now.
+ */
+opened?: string | null, };
+
+export type TalkAccountTold = {
+/**
+ * `None` where the person has one account alone, or it cannot be told: the start then says why.
+ */
+account: AnsweringAccount | null, };
+
 export type TalkChange = { "kind": "added", before: ItemKey | null, line: TalkLine, } | { "kind": "grew", id: ItemKey, text: string, } | { "kind": "became", line: TalkLine, } | { "kind": "step-became", id: ItemKey, state: StepState, startedAt: Moment | null, endedAt: Moment | null, returned: Returned, } | { "kind": "step-judged", id: ItemKey, heldBack: WhyHeldBack | null, notes: Array<WriteNote>, } | { "kind": "let-go", many: Count, } | { "kind": "turned", turn: TalkTurn, } | { "kind": "asked", ask: OpenAsk, } | { "kind": "ask-over", id: ItemKey, } | { "kind": "stands", stands: TalkStanding, } | { "kind": "heard", hears: Hears, lastHeardAt: Moment | null, } | { "kind": "asks-first", asks: FirstQuestion | null, } | { "kind": "has-unheard-past" } | { "kind": "runs-with", runsWith: RunsWith, } | { "kind": "not-begun", why: WhyNotBegun, } | { "kind": "sending", message: SentMessage | null, } | { "kind": "sending-became", state: SentState, } | { "kind": "stopping", stopping: StopState | null, };
 
 export type TalkCommand = {
@@ -487,6 +508,18 @@ shownIn?: string | null,
  * The person was told that it runs in another terminal now, and wants it here as well.
  */
 alsoElsewhere: boolean, };
+
+export type TalkFilesInput = { of: TalksOf,
+/**
+ * What stands behind the `@`. Empty for what is right in the folder.
+ */
+typed: string, };
+
+export type TalkFilesOutput = {
+/**
+ * From the folder the conversation runs in, the best first. A folder ends with `/`.
+ */
+names: Array<string>, };
 
 export type TalkGoesOn = "may-go-on" | "gone" | "only-read";
 
@@ -563,7 +596,11 @@ folder: AskedVault, program: TalkProgram, run: TalkRun, conversation: TalkConver
 /**
  * Whose list it stands on from its first opening on.
  */
-panel: TalkPanel, message: string,
+panel: TalkPanel,
+/**
+ * `None` starts the agent at its input line, where the person or a later message goes on.
+ */
+message?: string | null,
 /**
  * What `message` lets the agent do. With a limit it is sent once the agent is heard, or not at all.
  */

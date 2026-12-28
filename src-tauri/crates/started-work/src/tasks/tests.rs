@@ -13,9 +13,11 @@ use std::process::Command;
 use std::thread;
 
 use act_door::Claim;
+use agent_accounts::Refusal as AccountRefusal;
 #[cfg(target_os = "macos")]
 use confined_files::is_same_folder;
 use tempfile::TempDir;
+use terminal_host::Question;
 
 use super::*;
 use crate::answers::{Agent, Left, SetUpEnd, StartingPoint};
@@ -45,7 +47,8 @@ auth)
   exit 0 ;;
 --resume)
   echo "resume $2" >> calls
-  [ -e "$kept/began-$2" ] && [ ! -e "refused-$2" ] || exit 1 ;;
+  [ -e "$kept/began-$2" ] && [ ! -e "refused-$2" ] || exit 1
+  if [ "$3" = -- ]; then printf '%s' "$4" > "next-$2"; fi ;;
 --session-id)
   echo "begin $2" >> calls
   [ ! -e refuse ] && [ ! -e "$kept/began-$2" ] || exit 1
@@ -250,6 +253,17 @@ impl Desk {
                 ..self.ask("work")
             },
         )
+    }
+
+    /// The page asks about the terminal's own account, as it does before anyone presses Start.
+    fn asks_for_claude(&self) {
+        let question = Question {
+            tool: SETTINGS.program,
+            account: None,
+            folder: None,
+        };
+        self.work.sign_ins.ask(&question, PATIENCE).unwrap();
+        let _ = fs::remove_file(self.at("home/said/asked"));
     }
 
     fn row(&self, id: Uuid) -> StartedTask {
@@ -844,9 +858,96 @@ fn a_repository_atlas_cannot_begin_in_is_refused_before_anything_is_made() {
 }
 
 #[test]
-fn a_missing_claude_code_leaves_the_folder_and_continue_starts_it_later() {
+fn where_the_shell_has_no_claude_code_a_start_makes_nothing_until_it_is_there() {
     let desk = Desk::new();
     fs::remove_file(desk.at("home/bin/claude")).unwrap();
+    let before = desk.all_there_is();
+    let ask = desk.ask("fix login");
+    let start = || desk.work.start(&Turns::of_the_app(), &ask);
+    let why = Refusal::Account {
+        why: AccountRefusal::NoProgram,
+    };
+    assert_eq!(start(), StartAnswer::Refused { why });
+    assert_eq!(desk.all_there_is(), before);
+    assert_eq!(desk.work.list().unwrap(), []);
+    assert_eq!(desk.kept(), Vec::<PathBuf>::new());
+
+    // The same box, a moment after it was installed.
+    desk.write_program("home/bin/claude", STAND_IN);
+    let StartAnswer::Started { task } = start() else {
+        panic!("it is there now")
+    };
+    desk.wait_for_begin(task.id);
+    assert_eq!(desk.message_of(task.id).unwrap(), "fix login");
+}
+
+#[test]
+fn a_start_goes_on_where_only_the_shell_knows_claude_code_or_it_says_nothing_in_time() {
+    let mut desk = Desk::new();
+    fs::rename(desk.at("home/bin/claude"), desk.at("home/mine")).unwrap();
+    let startup = |lines: &str| {
+        let text = format!("PATH=$HOME/bin:/usr/bin:/bin\n{lines}\n");
+        fs::write(desk.at("home/.zshrc"), text).unwrap();
+    };
+    startup("alias claude=$HOME/mine");
+    let task = desk.started("by its alias");
+    desk.wait_for_begin(task.id);
+
+    fs::rename(desk.at("home/mine"), desk.at("home/bin/claude")).unwrap();
+    startup("until [ -e $HOME/go ]; do /bin/sleep 0.01; done");
+    desk.work.sign_ins = sign_ins(&desk.at("home"));
+    desk.work.longest_look = Duration::from_millis(200);
+    let task = desk.started("in a slow shell");
+    fs::write(desk.at("home/go"), "").unwrap();
+    desk.wait_for_begin(task.id);
+}
+
+#[test]
+fn a_start_asks_nobody_where_the_program_was_found_before_and_is_still_there() {
+    let desk = Desk::new();
+    desk.asks_for_claude();
+    desk.started("one");
+    assert_eq!(desk.said("asked"), None);
+
+    fs::remove_file(desk.at("home/bin/claude")).unwrap();
+    let why = Refusal::Account {
+        why: AccountRefusal::NoProgram,
+    };
+    assert_eq!(desk.start("two"), StartAnswer::Refused { why });
+}
+
+#[test]
+fn the_box_says_that_claude_code_is_missing_once_the_shell_said_so() {
+    let desk = Desk::new();
+    let is_missing = || {
+        let own = ForThisTask::default();
+        let shop = desk.at("shop");
+        match desk
+            .work
+            .preview(&shop, "work", None, &own, ReportAsked::No)
+        {
+            Preview::Would {
+                agent_missing,
+                problem: None,
+                ..
+            } => agent_missing,
+            other => panic!("{other:?}"),
+        }
+    };
+    fs::remove_file(desk.at("home/bin/claude")).unwrap();
+    assert!(!is_missing(), "nobody asked yet");
+    desk.asks_for_claude();
+    assert!(is_missing());
+
+    desk.write_program("home/bin/claude", STAND_IN);
+    desk.started("it was set up meanwhile");
+    assert!(!is_missing());
+}
+
+#[test]
+fn a_claude_code_that_went_after_the_press_leaves_the_folder_and_continue_starts_it_later() {
+    let desk = Desk::new();
+    desk.hook(&format!("rm '{}'", desk.at("home/bin/claude").display()));
     let task = desk.started("no agent here");
     desk.wait_for_agent(task.id, Agent::NotFound);
     assert!(task.folder.join("note.md").is_file());
@@ -854,7 +955,7 @@ fn a_missing_claude_code_leaves_the_folder_and_continue_starts_it_later() {
     assert!(row.can_continue && row.holds_message);
 
     desk.write_program("home/bin/claude", STAND_IN);
-    desk.work.continue_task(task.id, SIZE).unwrap();
+    desk.work.continue_with(task.id, "", SIZE).unwrap();
     desk.wait_for_begin(task.id);
     assert_eq!(desk.message_of(task.id).unwrap(), "no agent here");
 }
@@ -871,7 +972,7 @@ fn after_a_refusal_continue_offers_the_message_and_starts_no_second_agent() {
     assert_eq!(row.unsent.as_deref(), Some("the message"));
 
     fs::remove_file(desk.at("home/said/refuse")).unwrap();
-    let go_on = |desk: &Desk| desk.work.continue_task(task.id, SIZE);
+    let go_on = |desk: &Desk| desk.work.continue_with(task.id, "", SIZE);
     go_on(&desk).unwrap();
     assert_eq!(go_on(&desk), Err(Refusal::AgentRuns));
     desk.wait_for_begin(task.id);
@@ -1090,7 +1191,7 @@ fn a_task_has_more_terminals_and_ends_with_its_folder_and_branch_kept() {
         ],
     );
     let gone = Err(Refusal::FolderGone);
-    assert_eq!(desk.work.continue_task(task.id, SIZE), gone);
+    assert_eq!(desk.work.continue_with(task.id, "", SIZE), gone);
     assert_eq!(desk.work.open_terminal(task.id, SIZE), gone);
     desk.work.take_off(task.id).unwrap();
     assert_eq!(
@@ -1130,7 +1231,7 @@ fn a_full_house_refuses_a_start_and_one_that_fills_meanwhile_keeps_the_folder() 
     assert_eq!(git(&desk.at("shop"), &["for-each-ref"]), before.0);
 
     desk.work.host.end(&others[0]).unwrap();
-    desk.work.continue_task(task.id, SIZE).unwrap();
+    desk.work.continue_with(task.id, "", SIZE).unwrap();
     desk.wait_for_begin(task.id);
     assert_eq!(desk.message_of(task.id).unwrap(), "late");
 }
@@ -1276,7 +1377,7 @@ fn an_end_during_the_set_up_keeps_the_folder_and_opens_no_agent_until_continue()
     assert!(task.folder.join("note.md").is_file());
     assert_eq!((desk.running(), desk.calls().len()), (0, 0));
 
-    desk.work.continue_task(task.id, SIZE).unwrap();
+    desk.work.continue_with(task.id, "", SIZE).unwrap();
     desk.wait_for_begin(task.id);
     assert_eq!(
         desk.message_of(task.id).as_deref(),
@@ -1309,14 +1410,14 @@ fn an_agent_on_its_way_is_ended_by_end_and_not_forgotten_by_take_off() {
         desk.work.end(&Turns::of_the_app(), task.id),
         Ok(EndAnswer::Stopping)
     );
-    let opened = desk.work.open_agent(task.id, SIZE);
+    let opened = desk.work.open_agent(task.id, None, SIZE);
     assert_eq!(opened, Err(UnopenedAgent::Ended));
     assert_eq!((desk.running(), desk.calls().len()), (0, 1));
 
     // Whenever End comes, no agent outlives both answers.
     for _ in 0..12 {
         let (work, id) = (desk.work.clone(), task.id);
-        let going_on = thread::spawn(move || work.continue_task(id, SIZE));
+        let going_on = thread::spawn(move || work.continue_with(id, "", SIZE));
         until(
             || desk.work.held().find(id).unwrap().is_opening || going_on.is_finished(),
             || "it goes on".into(),
@@ -1559,7 +1660,7 @@ fn a_conversation_out_of_reach_gets_a_spare_beside_it_and_is_found_again() {
     let go_on = |desk: &Desk| {
         desk.work.end(&Turns::of_the_app(), task.id).unwrap();
         fs::remove_file(desk.at("home/said/calls")).unwrap();
-        desk.work.continue_task(task.id, SIZE).unwrap();
+        desk.work.continue_with(task.id, "", SIZE).unwrap();
     };
 
     go_on(&desk);
@@ -1623,9 +1724,9 @@ fn a_person_who_takes_their_time_over_a_broken_settings_file_gets_the_old_conver
     let broken = desk.at(&format!("home/said/refused-{}", task.session));
     fs::write(&broken, "").unwrap();
     desk.work.end(&Turns::of_the_app(), task.id).unwrap();
-    desk.work.continue_task(task.id, SIZE).unwrap();
+    desk.work.continue_with(task.id, "", SIZE).unwrap();
     desk.wait_for_agent(task.id, Agent::Ended { status: 1 });
-    desk.work.continue_task(task.id, SIZE).unwrap();
+    desk.work.continue_with(task.id, "", SIZE).unwrap();
     until(
         || desk.row(task.id).session != task.session,
         || "the spare opens".into(),
@@ -1635,7 +1736,7 @@ fn a_person_who_takes_their_time_over_a_broken_settings_file_gets_the_old_conver
 
     fs::remove_file(&broken).unwrap();
     fs::remove_file(desk.at("home/said/calls")).unwrap();
-    desk.work.continue_task(task.id, SIZE).unwrap();
+    desk.work.continue_with(task.id, "", SIZE).unwrap();
     until(|| !desk.calls().is_empty(), || "it goes on".into());
     let row = desk.row(task.id);
     assert_eq!(row.session, task.session);
@@ -1655,7 +1756,7 @@ fn a_no_at_every_trust_question_changes_neither_the_first_id_nor_the_offered_wor
     let mut spares = BTreeSet::new();
     for round in 0..4 {
         fs::remove_file(desk.at("home/said/calls")).unwrap();
-        desk.work.continue_task(task.id, SIZE).unwrap();
+        desk.work.continue_with(task.id, "", SIZE).unwrap();
         desk.wait_for_agent(task.id, Agent::Ended { status: 1 });
         let calls = desk.said("calls").unwrap();
         let first = calls.lines().next().unwrap();
@@ -1678,7 +1779,7 @@ fn a_conversation_known_to_have_begun_gets_no_spare() {
     fs::write(desk.at(&format!("home/said/refused-{}", task.session)), "").unwrap();
     for _ in 0..2 {
         desk.work.end(&Turns::of_the_app(), task.id).unwrap();
-        desk.work.continue_task(task.id, SIZE).unwrap();
+        desk.work.continue_with(task.id, "", SIZE).unwrap();
         desk.wait_for_agent(task.id, Agent::Ended { status: 1 });
         assert_eq!(desk.row(task.id).session, task.session);
     }
@@ -1699,7 +1800,7 @@ fn a_conversation_that_ended_with_one_is_gone_on_with_and_told_nothing_again() {
         assert!(!desk.row(task.id).holds_message);
         desk.work.end(&Turns::of_the_app(), task.id).unwrap();
         fs::remove_file(desk.at("home/said/calls")).unwrap();
-        desk.work.continue_task(task.id, SIZE).unwrap();
+        desk.work.continue_with(task.id, "", SIZE).unwrap();
         until(|| !desk.calls().is_empty(), || "it goes on".into());
         assert_eq!(desk.row(task.id).session, task.session);
         assert_eq!(desk.message_of(task.id), None);
@@ -1713,7 +1814,7 @@ fn a_message_that_may_have_been_sent_is_never_sent_again() {
     let task = desk.started("drop the table");
     desk.wait_for_begin(task.id);
     desk.work.end(&Turns::of_the_app(), task.id).unwrap();
-    desk.work.continue_task(task.id, SIZE).unwrap();
+    desk.work.continue_with(task.id, "", SIZE).unwrap();
     until(|| desk.calls().len() == 2, || "it goes on".into());
     assert!(!desk.row(task.id).conversation_not_found);
     desk.work.end(&Turns::of_the_app(), task.id).unwrap();
@@ -1725,7 +1826,7 @@ fn a_message_that_may_have_been_sent_is_never_sent_again() {
     fs::write(desk.at("home/.zshrc"), elsewhere).unwrap();
     let begun_elsewhere = desk.at(&format!("home/other/began-{}", task.session));
     for unsent in [Some("drop the table"), None] {
-        desk.work.continue_task(task.id, SIZE).unwrap();
+        desk.work.continue_with(task.id, "", SIZE).unwrap();
         until(|| begun_elsewhere.exists(), || "it begins anew".into());
         let row = desk.row(task.id);
         assert!(row.conversation_not_found && !row.holds_message);

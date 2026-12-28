@@ -5,6 +5,7 @@ import { ComposerText } from '@/shared/ui/agent-dock/chat-composer';
 
 import type { ChatT } from '../chat-panel-props';
 import type { CommandList } from './use-command-list';
+import type { FileList } from './use-file-list';
 
 interface ComposerInputProps {
   t: ChatT;
@@ -21,6 +22,9 @@ interface ComposerInputProps {
   /** Knows an Enter or Escape that was meant for the card that stood before. */
   strayKey: StrayKey;
   commands: CommandList;
+  files: FileList;
+  /** The keys a program takes at its input line. */
+  takesBoxKey: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean;
 }
 
 export function ComposerInput({
@@ -36,13 +40,15 @@ export function ComposerInput({
   submit,
   strayKey,
   commands,
+  files,
+  takesBoxKey,
 }: ComposerInputProps) {
   const takesKey = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
     if (strayKey.takes(e)) {
       e.preventDefault();
       return true;
     }
-    return commands.takesKey(e);
+    return commands.takesKey(e) || files.takesKey(e) || takesBoxKey(e);
   };
   return (
     <ComposerText
@@ -53,11 +59,12 @@ export function ComposerInput({
       placeholder={queues ? t('composerPlaceholderQueues') : composerSubject ? t('composerPlaceholderSubject', { subject: composerSubject }) : t('composerPlaceholder')}
       text={draft}
       onWrite={setDraft}
+      onCaret={files.onCaret}
       isDisabled={!canType}
       onFocusChange={setComposerFocused}
       takesKey={takesKey}
       onSubmit={submit}
-      list={commands.box}
+      list={files.sheet.open ? files.box : commands.box}
     />
   );
 }

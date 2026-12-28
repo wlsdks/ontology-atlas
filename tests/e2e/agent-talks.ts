@@ -349,7 +349,7 @@ export class AgentTalks {
     const at = new Date().toISOString();
     const before = this.listed.get(id);
     this.listed.delete(id);
-    this.listed.set(id, { id, program: opening.program, terminal, runs: true, words: before?.words ?? opening.message, panel: opening.panel, keepsAsking: opening.keepsAsking, startedAt: before?.startedAt ?? at, lastAt: at, goesOn: "may-go-on", plans: null, isKept: true });
+    this.listed.set(id, { id, program: opening.program, terminal, runs: true, words: before?.words ?? opening.message ?? "", panel: opening.panel, keepsAsking: opening.keepsAsking, startedAt: before?.startedAt ?? at, lastAt: at, goesOn: "may-go-on", plans: null, isKept: true });
     return talk;
   }
 
@@ -363,9 +363,11 @@ export class AgentTalks {
       talk.view = { ...before.view, stands: "no-turn", asks: [] };
       for (const [step, given] of before.given) talk.given.set(step, given);
     }
+    const { message } = opening;
+    if (message === null) talk.view = { ...talk.view, hears: "yes" };
+    if (!message) return talk;
     // The program has yet to start in the terminal.
-    const begins = () => { if (talk.view.stands !== "ended") talk.takes(opening.message, "at-the-start"); };
-    if (opening.message === "") return talk;
+    const begins = () => { if (talk.view.stands !== "ended") talk.takes(message, "at-the-start"); };
     if (this.options.starts) void this.options.starts().then(begins);
     else setTimeout(begins);
     return talk;
@@ -428,6 +430,7 @@ export class AgentTalks {
       },
       talk_models: () => this.options.models ?? { refused: refused("talk-models-not-told") as never },
       talk_commands: () => ({ commands: this.options.commands ?? [] }),
+      talk_account: () => ({ account: null }),
       panel_talks: (of) => ({ talks: this.list(of), unreadable: 0 }),
       panel_talk: async ({ id }) => {
         await this.options.reads?.();

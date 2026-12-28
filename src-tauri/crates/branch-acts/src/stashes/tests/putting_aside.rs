@@ -20,20 +20,20 @@ type Other = (&'static str, &'static str, fn(&Path));
 const OTHERS: [Other; 6] = [
     ("a new file", "", |work| write_in(work, "나중 것.md", LATER)),
     ("an edit of a committed file", "edited\n", |work| {
-        write_in(work, "b.md", LATER)
+        write_in(work, "b.md", LATER);
     }),
     ("an edit of a new file", "new\n", |work| {
-        write_in(work, "새 폴더/새 것.md", LATER)
+        write_in(work, "새 폴더/새 것.md", LATER);
     }),
     ("an edit of a staged file", "staged and edited\n", |work| {
-        write_in(work, NOTE, LATER)
+        write_in(work, NOTE, LATER);
     }),
     ("a whole new text by a rename", "edited\n", |work| {
         write_in(work, "../apart", LATER);
         fs::rename(work.join("../apart"), work.join("b.md")).unwrap();
     }),
     ("a file where one was deleted", "", |work| {
-        write_in(work, "지울 것.md", LATER)
+        write_in(work, "지울 것.md", LATER);
     }),
 ];
 
@@ -299,7 +299,7 @@ fn an_atlas_that_dies_at_any_step_loses_nothing() {
             assert_eq!(status(&repo), was, "at {at}: {said}");
         }
         // And one that begins again ends well.
-        if repo.git(&["status", "--porcelain"]) != "" {
+        if !repo.git(&["status", "--porcelain"]).is_empty() {
             repo.stash();
             assert!(!repo.work.join(ASIDE).exists(), "at {at}: {said}");
         }
@@ -308,12 +308,12 @@ fn an_atlas_that_dies_at_any_step_loses_nothing() {
 }
 
 /// This test program again, as another Atlas that makes one press or one look and may die at `dies`.
-fn another_atlas(repo: &Planted, does: &str, dies: Option<usize>) -> Command {
+fn another_atlas(repo: &Planted, does: &str, ends_at: Option<usize>) -> Command {
     let test = "stashes::tests::putting_aside::another_atlas_at_work";
     let mut atlas = Command::new(std::env::current_exe().unwrap());
     atlas.args([test, "--ignored", "--exact", "--nocapture"]);
     atlas.env(WORK, &repo.work).env(DOES, does);
-    if let Some(at) = dies {
+    if let Some(at) = ends_at {
         atlas.env(DIES, format!("dies:{at}:{}", repo.work.display()));
     }
     atlas.stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -348,12 +348,12 @@ fn a_look_that_dies_at_any_step_loses_nothing_that_was_written_since() {
     for press in (0..).step_by(2) {
         for look in 0.. {
             let repo = with_changes("aside-dies-twice");
-            let pressed = another_atlas(&repo, "press", Some(press)).output().unwrap();
-            if was_late(&pressed) {
-                assert!(press < 200, "it is late each time: {pressed:?}");
+            let cut_off = another_atlas(&repo, "press", Some(press)).output().unwrap();
+            if was_late(&cut_off) {
+                assert!(press < 200, "it is late each time: {cut_off:?}");
                 break;
             }
-            if !died(&pressed) {
+            if !died(&cut_off) {
                 assert!(presses > 2 && looks > 10, "{presses}, {looks}");
                 return;
             }
@@ -451,10 +451,11 @@ fn how_long_a_stash_takes() {
     let begun = std::time::Instant::now();
     let stash = repo.stash();
     let put_aside = begun.elapsed();
+    let begun = std::time::Instant::now();
     assert_eq!(repo.give_back(&stash), returned());
     eprintln!(
         "{files} files of {bytes} bytes: {put_aside:?}, back after {:?}",
-        begun.elapsed() - put_aside
+        begun.elapsed()
     );
     repo.git(&["add", "."]);
     let begun = std::time::Instant::now();

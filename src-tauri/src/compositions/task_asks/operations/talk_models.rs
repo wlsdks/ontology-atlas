@@ -6,7 +6,6 @@ use atlas_contract::{
 };
 
 use super::talk_open::{ModelId, StandInModel, TalkProgram};
-use crate::compositions::task_asks::codex_models::Wants;
 use crate::compositions::task_asks::reads::Reads;
 use crate::vault::AskedVault;
 
@@ -88,9 +87,7 @@ impl Fetches<TalkModels> for Reads {
     ) -> Result<TalkModelsOffered, Halt<TalkModelsFailure>> {
         let folder = input.folder.granted();
         let folder = folder.map_err(|_| Halt::Refused(TalkModelsFailure::NoFolder))?;
-        let offered = self
-            .app
-            .models_of(input.program, &folder.into_path(), Wants::AsItIsNow);
+        let offered = self.app.models_of(input.program, &folder.into_path());
         let offered = offered.ok_or(Halt::Refused(TalkModelsFailure::NotTold))?;
         Ok(TalkModelsOffered::of(&offered))
     }

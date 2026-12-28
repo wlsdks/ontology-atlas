@@ -275,7 +275,7 @@ fn an_account_s_folder_is_the_same_after_all_that_is_done_with_it() {
     let project = desk.at("work");
     accounts.told(work, &signed_in("new@x")).unwrap();
     accounts.accept(work, "new@x").unwrap();
-    accounts.rename(id, "Work").unwrap();
+    accounts.rename(AccountId::Own(id), "Work").unwrap();
     accounts.open_new_tasks_on(work).unwrap();
     accounts.use_in_project(work, &project).unwrap();
     accounts.to_open(work).unwrap();
@@ -306,6 +306,49 @@ fn the_list_is_for_the_person_alone_and_holds_what_was_allowed_and_no_more() {
 }
 
 #[test]
+fn the_terminal_s_account_keeps_the_name_it_was_given_until_that_is_emptied() {
+    let mut desk = Desk::new();
+    let terminal = AccountId::Terminal;
+    let file = desk.at("data/accounts.json");
+    let kept = || serde_json::from_slice::<serde_json::Value>(&fs::read(&file).unwrap()).unwrap();
+    let name = |desk: &Desk| desk.accounts.list(None).unwrap().accounts[0].name.clone();
+    desk.add("work", "sam@x");
+    let before_any_name = kept();
+    assert_eq!(before_any_name.get("terminalName"), None);
+    desk.restart();
+    assert_eq!(name(&desk), None, "a list from before names were kept");
+
+    desk.accounts.rename(terminal, "  My\n home ").unwrap();
+    desk.restart();
+    assert_eq!(name(&desk).as_deref(), Some("My home"));
+    desk.accounts
+        .told(terminal, &signed_in("sam@home"))
+        .unwrap();
+    assert_eq!(name(&desk).as_deref(), Some("My home"));
+
+    desk.accounts.rename(terminal, &"a".repeat(200)).unwrap();
+    assert_eq!(name(&desk).unwrap().len(), 80);
+
+    desk.accounts.rename(terminal, " ").unwrap();
+    desk.restart();
+    assert_eq!(name(&desk), None);
+    assert_eq!(kept().get("terminalName"), None);
+}
+
+#[test]
+fn the_terminal_s_account_is_named_before_any_other_is_added_and_an_added_one_never_loses_its_name()
+{
+    let desk = Desk::new();
+    let accounts = &desk.accounts;
+    accounts.rename(AccountId::Terminal, "Home").unwrap();
+    let id = AccountId::Own(desk.add("work", "sam@x"));
+    assert_eq!(accounts.rename(id, " "), Err(Refusal::NameEmpty));
+    let listed = accounts.list(None).unwrap().accounts;
+    let names: Vec<_> = listed.iter().map(|row| row.name.as_deref()).collect();
+    assert_eq!(names, [Some("Home"), Some("sam@x")]);
+}
+
+#[test]
 fn a_newer_list_is_kept_as_it_is() {
     let mut desk = Desk::new();
     let id = desk.add("work", "sam@x");
@@ -318,7 +361,7 @@ fn a_newer_list_is_kept_as_it_is() {
     let lost = Refusal::ListLost { why };
     assert_eq!(desk.accounts.list(None), Err(lost.clone()));
     assert_eq!(desk.accounts.to_open(AccountId::Own(id)), Err(lost.clone()));
-    assert_eq!(desk.accounts.rename(id, "x"), Err(lost));
+    assert_eq!(desk.accounts.rename(AccountId::Own(id), "x"), Err(lost));
     assert_eq!(fs::read_to_string(&file).unwrap(), newer);
 }
 
@@ -483,6 +526,21 @@ fn figures_wait_for_another_atlas_and_a_new_sign_in_never_shows_the_ones_before(
 }
 
 #[test]
+fn an_account_nobody_named_is_called_by_the_address_it_has_now() {
+    let desk = Desk::new();
+    let (unnamed, named) = (desk.add("one", "sam@x"), desk.add("two", "ann@x"));
+    desk.accounts.rename(AccountId::Own(named), "Work").unwrap();
+    for (id, now) in [(unnamed, "kim@x"), (named, "eve@x")] {
+        let id = AccountId::Own(id);
+        desk.accounts.told(id, &signed_in(now)).unwrap();
+        desk.accounts.accept(id, now).unwrap();
+    }
+    let rows = desk.accounts.list(None).unwrap().accounts.into_iter();
+    let called: Vec<_> = rows.skip(1).map(|row| row.name).collect();
+    assert_eq!(called, [Some("kim@x".into()), Some("Work".into())]);
+}
+
+#[test]
 fn a_new_address_is_never_kept_beside_the_figures_of_the_one_before() {
     let mut desk = Desk::new();
     let work = AccountId::Own(desk.add("work", "sam@work"));
@@ -589,7 +647,7 @@ fn of_two_changes_at_once_both_are_kept() {
                 });
                 scope.spawn(|| {
                     gate.wait();
-                    other.rename(id, &name).unwrap();
+                    other.rename(AccountId::Own(id), &name).unwrap();
                 });
             });
             let listed = desk.accounts.list(Some(&project)).unwrap();
@@ -620,7 +678,7 @@ fn what_a_later_atlas_wrote_of_an_account_or_a_project_is_written_back() {
     later["accounts"][0]["colour"] = "red".into();
     later["projects"][0]["until"] = 7.into();
     fs::write(&file, later.to_string()).unwrap();
-    accounts.rename(id, "Work").unwrap();
+    accounts.rename(AccountId::Own(id), "Work").unwrap();
     accounts.take_off(id).unwrap();
     accounts.put_back(id).unwrap();
     accounts
@@ -647,4 +705,23 @@ fn a_newer_usage_file_is_kept_as_it_is() {
     desk.accounts
         .told_usage(AccountId::Terminal, AFTER, Some(told));
     assert_eq!(desk.usage(AccountId::Terminal), Usage::Figures(told));
+}
+
+#[test]
+fn an_account_is_signed_out_until_it_answers_or_says_who_is_there() {
+    let desk = Desk::new();
+    let accounts = &desk.accounts;
+    let id = AccountId::Terminal;
+    assert!(!accounts.is_signed_out(id));
+    accounts.told(id, &SignedIn::Nobody).unwrap();
+    accounts.told(id, &SignedIn::Unknown).unwrap();
+    // A terminal that still runs tells again what it heard before.
+    accounts.told_usage(id, now(), Some(figures(20.0, now() - HOUR)));
+    assert!(accounts.is_signed_out(id));
+    accounts.told_usage(id, now(), Some(figures(20.0, now() + 1)));
+    assert!(!accounts.is_signed_out(id));
+
+    accounts.told(id, &SignedIn::Nobody).unwrap();
+    accounts.told(id, &signed_in("old@x")).unwrap();
+    assert!(!accounts.is_signed_out(id));
 }

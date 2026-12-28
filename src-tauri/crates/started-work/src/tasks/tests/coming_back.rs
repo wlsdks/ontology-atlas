@@ -93,7 +93,7 @@ fn after_a_restart_continue_goes_on_with_the_conversation_and_sends_nothing() {
 
     fs::remove_file(desk.at(&format!("home/said/message-{}", row.session))).unwrap();
     fs::remove_file(desk.at("home/said/calls")).unwrap();
-    desk.work.continue_task(row.id, SIZE).unwrap();
+    desk.work.continue_with(row.id, "", SIZE).unwrap();
     until(|| !desk.calls().is_empty(), || "it goes on".into());
     assert_eq!(
         desk.said("calls").unwrap(),
@@ -101,23 +101,67 @@ fn after_a_restart_continue_goes_on_with_the_conversation_and_sends_nothing() {
     );
     assert_eq!(desk.message_of(row.id), None);
     assert_eq!(
-        desk.work.continue_task(row.id, SIZE),
+        desk.work.continue_with(row.id, "", SIZE),
         Err(Refusal::AgentRuns)
     );
+}
+
+#[test]
+fn a_message_to_go_on_with_goes_into_the_conversation_and_never_into_a_new_one() {
+    let mut desk = Desk::new();
+    let row = stopped(&mut desk, "fix login");
+    let next = || desk.said(&format!("next-{}", row.session));
+    let out_of_reach = desk.at(&format!("home/said/refused-{}", row.session));
+    fs::write(&out_of_reach, "").unwrap();
+    fs::remove_file(desk.at("home/said/calls")).unwrap();
+    desk.work
+        .continue_with(row.id, "and the tests", SIZE)
+        .unwrap();
+    desk.wait_for_agent(row.id, Agent::Ended { status: 1 });
+    let refused = format!("resume {}\n", row.session);
+    assert_eq!(desk.said("calls").unwrap(), refused, "nothing begins anew");
+    assert_eq!(next(), None);
+
+    fs::remove_file(&out_of_reach).unwrap();
+    let message = "and\0 the tests; $(id)";
+    desk.work.continue_with(row.id, message, SIZE).unwrap();
+    until(|| next().is_some(), || "it goes on".into());
+    assert_eq!(next().unwrap(), "and the tests; $(id)");
+    assert_eq!(desk.row(row.id).session, row.session);
+}
+
+#[test]
+fn no_words_to_go_on_with_are_as_continue_alone_and_too_many_open_nothing() {
+    let mut desk = Desk::new();
+    let row = stopped(&mut desk, "fix login");
+    let long = "x".repeat(LONGEST_MESSAGE + 1);
+    let refused = desk.work.continue_with(row.id, &long, SIZE);
+    assert!(
+        matches!(refused, Err(Refusal::TooLong { .. })),
+        "{refused:?}"
+    );
+    fs::remove_file(desk.at("home/said/calls")).unwrap();
+    desk.work.continue_with(row.id, " \n", SIZE).unwrap();
+    until(|| !desk.calls().is_empty(), || "it goes on".into());
+    assert_eq!(
+        desk.said("calls").unwrap(),
+        format!("resume {}\n", row.session)
+    );
+    assert_eq!(desk.said(&format!("next-{}", row.session)), None);
 }
 
 /// The message was never sent, and nobody can offer it any more.
 #[test]
 fn a_work_whose_agent_never_began_comes_back_without_its_message() {
     let mut desk = Desk::new();
-    fs::remove_file(desk.at("home/bin/claude")).unwrap();
+    desk.hook(&format!("rm '{}'", desk.at("home/bin/claude").display()));
     let task = desk.started("no agent here");
     desk.wait_for_agent(task.id, Agent::NotFound);
     desk.restart();
     desk.write_program("home/bin/claude", STAND_IN);
     let row = only(&desk);
     assert!(!row.holds_message && row.unsent.is_none());
-    desk.work.continue_task(row.id, SIZE).unwrap();
+    desk.work.continue_with(row.id, "", SIZE).unwrap();
     desk.wait_for_begin(row.id);
     assert_eq!(desk.message_of(row.id), None);
 }
@@ -131,9 +175,9 @@ fn both_conversations_come_back_and_the_first_is_still_tried_first() {
     fs::write(&out_of_reach, "").unwrap();
     desk.restart();
     let id = only(&desk).id;
-    desk.work.continue_task(id, SIZE).unwrap();
+    desk.work.continue_with(id, "", SIZE).unwrap();
     desk.wait_for_agent(id, Agent::Ended { status: 1 });
-    desk.work.continue_task(id, SIZE).unwrap();
+    desk.work.continue_with(id, "", SIZE).unwrap();
     until(
         || desk.row(id).session != task.session,
         || "the spare".into(),
@@ -146,7 +190,7 @@ fn both_conversations_come_back_and_the_first_is_still_tried_first() {
     fs::remove_file(&out_of_reach).unwrap();
     desk.work.settings.have_begun = |_, asked| asked.to_vec();
     desk.restart();
-    desk.work.continue_task(only(&desk).id, SIZE).unwrap();
+    desk.work.continue_with(only(&desk).id, "", SIZE).unwrap();
     let row = only(&desk);
     let other = row.other_conversation.unwrap();
     assert_eq!(row.session, task.session);
@@ -190,7 +234,7 @@ fn a_start_cut_short_by_a_crash_is_listed_by_the_next_run() {
     assert_eq!(row.branch, "fix-login");
     assert!(!row.can_continue);
     let why = Refusal::FolderUnfinished;
-    assert_eq!(desk.work.continue_task(row.id, SIZE), Err(why));
+    assert_eq!(desk.work.continue_with(row.id, "", SIZE), Err(why));
     fs::write(desk.at("go"), "").unwrap();
     drop(start.join().unwrap());
     crashed.host.end_all();
@@ -206,7 +250,7 @@ fn a_removed_folder_is_said_to_be_gone_with_what_is_left_of_it() {
     assert_eq!(place(&desk), gone(true));
     assert!(!only(&desk).can_continue);
     for refused in [
-        desk.work.continue_task(row.id, SIZE),
+        desk.work.continue_with(row.id, "", SIZE),
         desk.work.open_terminal(row.id, SIZE),
     ] {
         assert_eq!(refused, Err(Refusal::FolderGone));
@@ -216,7 +260,7 @@ fn a_removed_folder_is_said_to_be_gone_with_what_is_left_of_it() {
     git(&shop, &["worktree", "prune"]);
     git(&shop, &["branch", "-qD", &row.branch]);
     assert_eq!(
-        desk.work.continue_task(row.id, SIZE),
+        desk.work.continue_with(row.id, "", SIZE),
         Err(Refusal::FolderGone)
     );
     let row = only(&desk);
@@ -252,7 +296,7 @@ fn a_moved_folder_is_found_in_gits_own_list_and_a_branch_taken_up_in_the_project
     assert_eq!(place(&desk), Place::Moved { to: to.clone() });
     assert!(only(&desk).is_kept);
     assert_eq!(
-        desk.work.continue_task(row.id, SIZE),
+        desk.work.continue_with(row.id, "", SIZE),
         Err(Refusal::FolderMoved { to: to.clone() })
     );
 
@@ -275,7 +319,7 @@ fn another_checkout_or_a_plain_folder_in_its_place_is_never_worked_in() {
         put_there();
         assert_eq!(place(&desk), Place::NotItsCheckout);
         for refused in [
-            desk.work.continue_task(row.id, SIZE),
+            desk.work.continue_with(row.id, "", SIZE),
             desk.work.open_terminal(row.id, SIZE),
         ] {
             assert_eq!(refused, Err(Refusal::FolderReplaced));
@@ -292,7 +336,7 @@ fn a_removed_branch_stops_no_work_whose_folder_stands() {
     let reference = format!("refs/heads/{}", row.branch);
     git(&desk.at("shop"), &["update-ref", "-d", &reference]);
     assert_eq!(place(&desk), Place::There);
-    desk.work.continue_task(row.id, SIZE).unwrap();
+    desk.work.continue_with(row.id, "", SIZE).unwrap();
 }
 
 #[test]
@@ -302,7 +346,7 @@ fn a_repository_that_is_not_there_costs_no_line_and_comes_back() {
     fs::rename(desk.at("shop"), desk.at("moved")).unwrap();
     assert_eq!(place(&desk), Place::RepositoryNotFound);
     assert_eq!(
-        desk.work.continue_task(row.id, SIZE),
+        desk.work.continue_with(row.id, "", SIZE),
         Err(Refusal::NoRepository)
     );
     desk.restart();
@@ -334,7 +378,7 @@ fn a_work_outlives_the_worktree_it_was_started_from() {
     );
     desk.restart();
     assert_eq!(place(&desk), Place::There);
-    desk.work.continue_task(only(&desk).id, SIZE).unwrap();
+    desk.work.continue_with(only(&desk).id, "", SIZE).unwrap();
 }
 
 #[test]
@@ -435,7 +479,7 @@ fn a_line_that_cannot_be_written_stops_no_start_and_is_said() {
     desk.wait_for_begin(task.id);
     fs::remove_file(desk.at("home/kept")).unwrap();
     desk.work.end(&Turns::of_the_app(), task.id).unwrap();
-    desk.work.continue_task(task.id, SIZE).unwrap();
+    desk.work.continue_with(task.id, "", SIZE).unwrap();
     assert!(desk.row(task.id).is_kept, "the next press keeps it");
     desk.restart();
     assert_eq!(only(&desk).session, task.session);
@@ -465,7 +509,7 @@ fn a_line_outlives_a_list_that_git_could_not_read_whole() {
             allow(0o000);
             desk.restart();
             assert_eq!(place(&desk), Place::Unknown);
-            let refused = desk.work.continue_task(row.id, SIZE);
+            let refused = desk.work.continue_with(row.id, "", SIZE);
             assert_eq!(refused, Err(Refusal::FolderUnknown));
             assert!(only(&desk).is_kept);
             allow(0o755);
@@ -789,7 +833,7 @@ fn a_start_cut_off_before_its_agent_says_so_until_one_is_opened() {
     assert_eq!(row.from_earlier_run, Some(EarlierRun::NoAgentOpened));
     assert!(row.can_continue && desk.calls().is_empty());
 
-    desk.work.continue_task(row.id, SIZE).unwrap();
+    desk.work.continue_with(row.id, "", SIZE).unwrap();
     desk.wait_for_begin(row.id);
     assert_eq!(desk.calls(), ["begin"], "nothing was there to resume");
     let row = only(&desk);
@@ -825,7 +869,7 @@ fn the_main_checkout_is_never_a_works_folder() {
     fs::write(file, line.to_string()).unwrap();
     desk.restart();
     assert_eq!(place(&desk), Place::NotItsCheckout);
-    let refused = desk.work.continue_task(row.id, SIZE);
+    let refused = desk.work.continue_with(row.id, "", SIZE);
     assert_eq!(refused, Err(Refusal::FolderReplaced));
 }
 

@@ -32,6 +32,12 @@ describe('detectVisitorDesktopPlatform', () => {
     expect(detectVisitorDesktopPlatform('Mozilla/5.0 (X11; Linux aarch64; rv:127.0) Gecko/20100101 Firefox/127.0')).toBe('linux-arm');
   });
 
+  it('offers no file of another system to a computer it does not know', () => {
+    for (const ua of ['Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36', 'Mozilla/5.0 (X11; FreeBSD amd64; rv:127.0) Gecko/20100101 Firefox/127.0']) {
+      expect(detectVisitorDesktopPlatform(ua)).toBe('unknown');
+    }
+  });
+
   it('recognises a phone and an Android tablet as handheld', () => {
     for (const ua of [
       'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',

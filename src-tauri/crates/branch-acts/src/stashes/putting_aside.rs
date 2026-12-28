@@ -38,21 +38,21 @@ pub(crate) enum PutAside {
     Unclear(String),
 }
 
-impl From<Halted> for PutAside {
+impl From<Halted> for Box<PutAside> {
     fn from(why: Halted) -> Self {
-        Self::Halted(why)
+        Self::new(PutAside::Halted(why))
     }
 }
 
-impl From<BranchActFailure> for PutAside {
+impl From<BranchActFailure> for Box<PutAside> {
     fn from(why: BranchActFailure) -> Self {
-        Self::Halted(why.into())
+        Self::new(PutAside::Halted(why.into()))
     }
 }
 
-impl From<String> for PutAside {
+impl From<String> for Box<PutAside> {
     fn from(error: String) -> Self {
-        Self::Halted(error.into())
+        Self::new(PutAside::Halted(error.into()))
     }
 }
 
@@ -77,7 +77,7 @@ pub(crate) fn put_aside(
     let top = alone.top();
     match prepared(turn, alone, here, message, notes) {
         Ok((made, aside)) => clear(turn, top, here, &made, aside),
-        Err(why) => why,
+        Err(why) => *why,
     }
 }
 
@@ -88,10 +88,10 @@ fn prepared(
     here: &Here,
     message: Option<&str>,
     notes: Notes<'_>,
-) -> Result<(Made, SetAside), PutAside> {
+) -> Result<(Made, SetAside), Box<PutAside>> {
     let top = alone.top();
     if !Uncommitted::read(top)?.is_any() {
-        return Err(PutAside::Nothing);
+        return Err(PutAside::Nothing.into());
     }
     require_unlocked(top)?;
     let begun = Instant::now();
@@ -114,7 +114,7 @@ fn prepared(
             Some(true) => return Ok((made, aside)),
             Some(false) => BranchActFailure::GitStopped.into(),
             // It may be on the list, and nothing else has changed.
-            None => PutAside::Unclear(made.hash.clone()),
+            None => PutAside::Unclear(made.hash.clone()).into(),
         }
     };
     aside.put_back();

@@ -17,7 +17,7 @@ use super::{
 #[cfg(unix)]
 use super::{RepositoryRead, known_heads::WORKERS};
 use crate::work_status::fingerprint::admin_fingerprint;
-use agents_at_work::agent_processes::{AgentProcess, credit_to_agents, table_of};
+use agents_at_work::agent_processes::{AgentProcess, TerminalProgram, credit_to_agents, table_of};
 use agents_at_work::agent_roll::{Agents, Left, Program};
 use agents_at_work::lock::{
     LockState, LockTool, ProcessStart, judge_lock, parse_lock_reason, process_start,
@@ -117,6 +117,23 @@ fn row<'a>(rows: &'a [WorktreeRow], branch: &str) -> &'a WorktreeRow {
     rows.iter()
         .find(|row| row.branch.as_deref() == Some(branch))
         .unwrap_or_else(|| panic!("no row for {branch}"))
+}
+
+#[test]
+fn a_worktree_in_a_folder_called_main_has_a_row_of_its_own() {
+    let repo = Repo::new("called-main");
+    let to = repo.main.join("worktrees").join("main");
+    let target = git_arg(&to);
+    repo.git(
+        &repo.main,
+        &["worktree", "add", "-q", "-b", "topic", &target],
+    );
+    repo.lock(&to, "kept");
+    let rows = repo.rows();
+    assert_eq!(rows[0].id, "main");
+    let topic = row(&rows, "topic");
+    assert_eq!(topic.id, "main/");
+    assert!(topic.lock.as_ref().unwrap().locked_at.is_some());
 }
 
 fn ctime_utc(epoch: i64) -> String {
@@ -710,7 +727,9 @@ fn a_running_program_named_codex_is_found_in_its_worktree() {
         codex_row
             .agent_processes
             .iter()
-            .any(|p| p.tool == super::AgentTool::Codex && p.started_at.is_some()),
+            .any(|p| p.tool == super::AgentTool::Codex
+                && p.started_at.is_some()
+                && p.terminal == Some(TerminalProgram::Atlas)),
         "{:?}",
         codex_row.agent_processes
     );
@@ -727,7 +746,7 @@ fn an_agent_that_left_is_told_once_in_each_worktree_it_worked_in() {
             started_at: Some(1),
             folder,
             stands_here: true,
-            terminal: None,
+            terminal: Some(TerminalProgram::Atlas),
         },
         last_here_ms,
         program: Program::Ended,
@@ -745,7 +764,7 @@ fn an_agent_that_left_is_told_once_in_each_worktree_it_worked_in() {
     let one = |last_here_ms| {
         serde_json::json!([{
             "pid": 7, "tool": "claudeCode", "startedAt": 1, "lastHereMs": last_here_ms,
-            "program": "ended",
+            "program": "ended", "terminal": "atlas",
         }])
     };
     assert_eq!(told(row(&read.rows, "feat/left")), one(30));
@@ -999,6 +1018,18 @@ mod terminal {
         let above_login = terminal(terminal_chain(), &[(51, 50)]);
         assert_eq!(above_login, Some(TerminalProgram::Terminal));
         assert_eq!(terminal(terminal_chain(), &[]), None);
+    }
+
+    #[test]
+    fn an_agent_below_this_app_is_in_atlas_whatever_started_atlas() {
+        let atlas = std::process::id();
+        let facts = vec![
+            fact(10, 1, "Code", None),
+            fact(atlas, 10, "ontology-atlas", None),
+            fact(12, atlas, "zsh", None),
+            fact(13, 12, "2.1.330", Some(AgentTool::ClaudeCode)),
+        ];
+        assert_eq!(terminal(facts, &[]), Some(TerminalProgram::Atlas));
     }
 
     #[test]

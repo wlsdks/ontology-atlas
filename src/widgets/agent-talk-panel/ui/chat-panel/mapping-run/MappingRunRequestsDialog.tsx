@@ -3,13 +3,19 @@ import { useTranslations } from 'use-intl';
 
 import { CloseButton, Dialog, DialogBody, RowButton } from '@/shared/ui';
 
+import { useTimeOfTalk } from '../folder-talk/use-time-of-talk';
+
 /** One request of a run in its list: what it says, and the conversation it opens. */
 export interface RunRequestItem {
   key: string;
   label: string;
-  /** When it ran, or what it did; null when nothing more is known. */
-  detail: string | null;
+  /** When it ran; null when that is not known. */
+  at: string | null;
   sessionId: string;
+}
+
+function RequestTime({ at }: { at: string }) {
+  return <span className="truncate text-label leading-label tabular-nums text-[color:var(--color-text-quaternary)]">{useTimeOfTalk()(at)}</span>;
 }
 
 /** Every request of one run, centred over the screen; each opens its own conversation. */
@@ -44,9 +50,7 @@ export function MappingRunRequestsDialog({ items, canOpen, onOpen, onClose }: {
               >
                 <span className="grid min-w-0 flex-1 gap-0.5 text-left">
                   <span className="truncate text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{item.label}</span>
-                  {item.detail ? (
-                    <span className="truncate text-label leading-label tabular-nums text-[color:var(--color-text-quaternary)]">{item.detail}</span>
-                  ) : null}
+                  {item.at ? <RequestTime at={item.at} /> : null}
                 </span>
               </RowButton>
             </li>

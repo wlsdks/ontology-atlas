@@ -7,19 +7,8 @@
 import {
   MACOS_RELEASE,
   WINDOWS_RELEASE,
-  type MacosReleaseAsset,
   type WindowsReleaseAsset,
 } from '../../model/macos-release.generated';
-
-export type DesktopArch = MacosReleaseAsset['arch'];
-
-export function isMacosReleasePublished(): boolean {
-  return MACOS_RELEASE.published && MACOS_RELEASE.assets.length > 0;
-}
-
-export function macosAssetFor(arch: DesktopArch): MacosReleaseAsset | null {
-  return MACOS_RELEASE.assets.find((asset) => asset.arch === arch) ?? null;
-}
 
 function isWindowsReleasePublished(): boolean {
   return WINDOWS_RELEASE.published && WINDOWS_RELEASE.assets.length === 1;
@@ -36,4 +25,3 @@ export function formatAssetSize(sizeBytes: number): string {
 }
 
 export { MACOS_RELEASE };
-export type { MacosReleaseAsset, WindowsReleaseAsset };

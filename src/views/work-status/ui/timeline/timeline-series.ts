@@ -13,7 +13,8 @@ export type Unit = MonitorAddress['unit'];
 const MINUTE_MS = 60_000;
 /** macOS counts memory in binary gigabytes, so a 64 GB Mac reads 64. */
 const BYTES_PER_GB = 1024 ** 3;
-const SAMPLE_MS = 5000;
+/** A record shorter than this keeps to the right of the chart, so that its first points do not stretch across all of it. */
+const SHOWN_AT_LEAST_MS = MINUTE_MS;
 /** Samples come every 5 s; further apart than this, one or more were not read. */
 const NEXT_SAMPLE_WITHIN_MS = 12_000;
 
@@ -47,7 +48,7 @@ export function windowOf(history: LoadHistory, nowMs: number, span: MonitorAddre
   const recordedMs = firstMs === null ? (history.startedAtMs === null ? 0 : Infinity) : toMs - firstMs;
   const minutes = span ?? (recordedMs >= 5 * MINUTE_MS ? 15 : 5);
   const growing = span === null && firstMs !== null && recordedMs < minutes * MINUTE_MS;
-  return { fromMs: toMs - (growing ? Math.max(SAMPLE_MS, recordedMs) : minutes * MINUTE_MS), toMs, minutes, growing };
+  return { fromMs: toMs - (growing ? Math.max(SHOWN_AT_LEAST_MS, recordedMs) : minutes * MINUTE_MS), toMs, minutes, growing };
 }
 
 export interface Moment {

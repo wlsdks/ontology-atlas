@@ -63,6 +63,14 @@ describe.each(LANGUAGES)('a failed run the ledger kept, read in %s', (locale, me
     await expectFolded(container, sentence(messages), raw, messages.agentTalk.trouble.details);
   });
 
+  it('leads to Agents from a run whose account kept it from starting, in both histories', async () => {
+    const { run, passes } = await readLine({ ...FAILED, kind: 'consistency', summary: 'talk-open-account-folder-gone' });
+    const { rerender } = render(<IntlProvider locale={locale} messages={messages}><AutomationRunHistory entries={[run]} named /></IntlProvider>);
+    expect(screen.getByRole('link', { name: messages.automations.openAgents })).toBeVisible();
+    rerender(<IntlProvider locale={locale} messages={messages}><RoundsLedger entries={passes} locale={locale} /></IntlProvider>);
+    expect(screen.getByRole('link', { name: messages.library.rounds.ledger.openAgents })).toBeVisible();
+  });
+
   it('folds it in the documents history too', async () => {
     const raw = 'sources/a.pdf: Operation not permitted (os error 1)';
     const { passes } = await readLine({ ...FAILED, kind: 'consistency', summary: raw });

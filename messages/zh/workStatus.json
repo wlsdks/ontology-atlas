@@ -74,7 +74,7 @@
     "off": "Atlas 不监视文件改动。工作树的改动会在 Atlas 下次读取 Git 时显示。"
   },
   "load": {
-    "status": "工作页面或菜单栏面板打开期间，Atlas 每 5 秒读取一次每个智能体、它启动的命令，以及这台 Mac 上你的其他程序使用了多少内存和 CPU、监听了哪些端口，还有这台 Mac 的内存、CPU 和 GPU 有多忙。对于监听端口的程序，它还会读取其运行所在的文件夹，并显示文件夹名称。如果那是 Node.js 或 Python 程序，macOS 会把它的整个命令行和环境变量一并交出；Atlas 只保留脚本的文件名，并立即清除其余内容。菜单栏面板还会读取磁盘剩余空间、温度和风扇转速。Atlas 不会打开程序的任何文件。读取的内容既不保存，也不发送。停止服务器时，Atlas 会在这台 Mac 的日志中添加一行：时间、端口、服务器类型和结果。",
+    "status": "工作页面、这台电脑的面板或菜单栏面板打开期间，Atlas 每 5 秒读取一次每个智能体、它启动的命令，以及这台 Mac 上你的其他程序使用了多少内存和 CPU、监听了哪些端口，还有这台 Mac 的内存、CPU 和 GPU 有多忙。对于监听端口的程序，它还会读取其运行所在的文件夹，并显示文件夹名称。如果那是 Node.js 或 Python 程序，macOS 会把它的整个命令行和环境变量一并交出；Atlas 只保留脚本的文件名，并立即清除其余内容。菜单栏面板还会读取磁盘剩余空间、温度和风扇转速。为了窗口底部状态栏中的数字，在其他页面上，只要窗口可见，Atlas 也会每 15 秒读取一次内存、CPU 和已打开端口的数量。Atlas 不会打开程序的任何文件。读取的内容既不保存，也不发送。停止服务器时，Atlas 会在这台 Mac 的日志中添加一行：时间、端口、服务器类型和结果。",
     "off": "Atlas 不读取内存、CPU、GPU 和端口。",
     "tool": {
       "agent": "代理程序",
@@ -294,6 +294,7 @@
     "changeFile": "想要更改 {file}"
   },
   "terminal": {
+    "atlas": "Atlas",
     "terminal": "终端",
     "iterm": "iTerm",
     "ghostty": "Ghostty",
@@ -317,15 +318,9 @@
     "failed": "失败了"
   },
   "tab": {
-    "timeline": "图表",
-    "resources": "资源",
     "worktrees": "工作树"
   },
   "bar": {
-    "cpu": "CPU <figure>{used}</figure> / {total}<unit> 核 </unit>",
-    "memory": "内存 <figure>{used}</figure> / {total} GB",
-    "ports": "端口",
-    "open": "打开资源",
     "off": "{what} 已关闭",
     "unread": "{what} 未读取"
   },
@@ -349,6 +344,7 @@
     "uses": "{count} 次",
     "wait": "等你决定",
     "recordedFrom": "从 {time} 开始记录",
+    "grows": "每 5 秒添加一个点。",
     "first": "约 5 秒后显示第一个数值。",
     "running": "运行中",
     "peak": "最高 {value}",
@@ -360,9 +356,8 @@
     "command": "当时在运行"
   },
   "resources": {
-    "cpu": "CPU {total} 核",
-    "memory": "内存 {total} GB",
-    "free": "剩余",
+    "cpu": "CPU",
+    "memory": "内存",
     "ports": "端口",
     "programs": "程序",
     "cores": "核",
@@ -372,22 +367,23 @@
     "system": "macOS 和其他一切",
     "noPorts": "没有可显示的端口",
     "rest": "其余 {count} 个",
-    "small": "{count} 个占用很小的程序",
     "elsewhere": "在其他文件夹中工作的智能体",
     "unnamedFolder": "无法显示名称的文件夹",
     "outsidePrograms": "会话之外的程序",
     "under": "不到 {value}",
     "outsideAgent": "此仓库之外的智能体",
-    "outsideAgentShort": "此仓库之外",
     "macos": "macOS",
     "openFor": "已运行 {age}",
-    "openForShort": "{age}",
     "openDays": "超过 {days} 天",
     "morePorts": "另外 {count} 个",
-    "apps": "应用和 macOS"
+    "apps": "应用和 macOS",
+    "disk": "磁盘",
+    "usedOf": "<figure>{used}</figure> / {total} {unit}",
+    "left": "剩余 {left}",
+    "chart": "CPU 和内存图表",
+    "needsFolder": "选择代码文件夹后，就能在这里看到什么在占用 CPU、内存和端口。"
   },
   "disk": {
-    "heading": "磁盘 {total} GB",
     "line": "可清除的构建缓存约 {size} GB",
     "measuring": "正在测量构建缓存",
     "clear": "清除",
@@ -431,7 +427,7 @@
     "uncommitted": "<figure>{count}</figure> 未提交文件",
     "ahead": "{count} 个提交，未合并",
     "behind": "落后 {base} {count} 个提交",
-    "lastCommit": "最近提交 {age}",
+    "committed": "{age} 提交",
     "subagent": "{session}，子智能体",
     "read": "{age} 读取",
     "onlyMain": "目前只有主检出",
@@ -467,13 +463,14 @@
     "notChecked": "无法检查账户，因此没有开始。",
     "otherAccount": "当前登录的是{now, select, none {其他账户} other { {now}}}，而不是{listed, select, none {此账户} other { {listed}}}，因此没有开始。",
     "keyUsed": "Claude Code 会先使用{name, select, none {其他密钥} apiKeyHelper {设置中的 apiKeyHelper} other { {name}}}，而不是此登录，因此没有开始。",
-    "noProgram": "找不到程序 claude，因此没有开始。",
+    "noProgram": "没有找到 Claude Code，因此没有开始。",
     "tooOld": "Claude Code 低于 2.1.317，无法检查账户，因此没有开始。请更新后重试。",
     "scriptDecides": "你的 claude 是会打开其他文件夹的脚本，因此没有开始。",
     "removed": "Claude Code 中已没有此对话。继续会开始新的对话。",
     "tryAgain": "重试",
     "goneKept": "此任务的文件夹和分支仍然保留。",
     "manage": "管理账户",
+    "setUp": "准备智能体",
     "usageFiveHour": "5 小时 {percent, number}%",
     "usageWeekly": "每周 {percent, number}%",
     "folderGone": "账户的文件夹不存在，因此没有开始。",
@@ -544,6 +541,7 @@
     "new": "新任务",
     "ask": "要做什么？",
     "start": "开始",
+    "say": "写下要做的事",
     "startIn": "在 <project>{name}</project> 中开始",
     "whichProject": "在哪个项目中进行？",
     "pickProject": "请选择项目",
@@ -554,6 +552,7 @@
     "local": "这台电脑上的 {base}",
     "folder": "文件夹",
     "keeps": "在新文件夹中工作。当前文件夹中的文件保持不变。",
+    "agentMissing": "在终端里没有找到 Claude Code。",
     "keepsIn": "将在 {project} 的新文件夹中工作，当前文件夹的文件保持不变。",
     "workingCopy": "工作文件夹 {name}",
     "missing": "不包含",
@@ -585,6 +584,8 @@
       "more": "还有 {count} 个",
       "moreDeleted": "还有 {count} 个，其中 {deleted} 个已删除",
       "noText": "从名称看，此文件可能含有机密信息，因此 Atlas 不读取其内容。",
+      "hide": "关闭更改",
+      "see": "查看更改",
       "now": "刚刚",
       "deleted": "已删除",
       "none": "还没有文件更改",
@@ -728,10 +729,6 @@
     "readThere": "{count} 个字符，请在终端中阅读",
     "readInChat": "{count} 个字符，请在对话中阅读",
     "answerThere": "请在终端中回答",
-    "vitals": {
-      "unread": "CPU、内存未读取",
-      "off": "CPU、内存已关闭"
-    },
     "result": "已更改的文件和终端",
     "stopped": "已停止",
     "file": {
@@ -828,7 +825,8 @@
         "not-heard": "Atlas 已关闭，没有听到结束"
       }
     },
-    "askReport": "附加一句，请它在结束时报告没有做和没有检查的事",
+    "askReport": "让它也报告遗漏和未检查的事",
+    "askReportAdds": "附加在消息末尾的话",
     "keep": {
       "prefix": "在 <project>{name}</project> 中继续使用 <prefix>{text}</prefix>",
       "notKept": "未能为 {project} 保存。这次任务仍按这里显示的内容开始。",
@@ -839,7 +837,8 @@
       "otherBranch": "其他分支"
     },
     "openElsewhere": "在 Atlas 之外的终端中打开",
-    "changedByOthers": "其他工作改动的文件"
+    "changedByOthers": "其他工作改动的文件",
+    "closePlace": "关闭并返回任务"
   },
   "conversation": {
     "view": {

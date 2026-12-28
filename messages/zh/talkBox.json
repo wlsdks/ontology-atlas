@@ -1,5 +1,6 @@
 {
   "label": "给 Claude Code 发消息",
+  "goOn": "写下接下来要做的事",
   "hint": "Enter 发送 · ⇧Enter 换行",
   "hintCommand": "{key}Enter 发送 · Enter 换行",
   "send": "发送",

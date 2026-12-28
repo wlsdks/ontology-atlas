@@ -14,8 +14,8 @@ fn mark(text: &str) -> String {
 /// name and its text.
 pub(super) fn plant_press(repo: &Planted, stash: &str, held: &[(&str, &str)]) {
     let here = repo.here();
-    let (branch, head) = (here.branch.unwrap(), here.head.unwrap());
-    let mut list = format!("2\0{branch}\0{head}\0{stash}\0");
+    let (branch, commit) = (here.branch.unwrap(), here.head.unwrap());
+    let mut list = format!("2\0{branch}\0{commit}\0{stash}\0");
     let made = repo.work.join(ASIDE).join("1");
     for kind in ["held", "next"] {
         fs::create_dir_all(made.join(kind)).unwrap();

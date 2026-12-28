@@ -33,10 +33,10 @@ pub use branch_name::kept_words;
 pub use git::{BaseLine, FindBase};
 pub use report::{AgentTold, Named, Report, ReportLine, Section, Whole};
 pub use tasks::{
-    Ask, BranchToStartFrom, ChosenPlace, ChosenStart, EndedTask, ForThisTask, KeptBranch,
-    KeptFolder, KeptPlace, KeptStart, NewTaskChoices, NewTaskSetting, NotSettled, OwnStatusLine,
-    PlaceStands, SettingChange, SettingName, SettingNotKept, SettingUndo, Settings, SettingsFile,
-    Standing, StartedWork, Talks, TaskEnd, TaskFolder, TaskFolders, signed_in,
+    Ask, BranchToStartFrom, CheckedAccount, ChosenPlace, ChosenStart, EndedTask, ForThisTask,
+    KeptBranch, KeptFolder, KeptPlace, KeptStart, NewTaskChoices, NewTaskSetting, NotSettled,
+    OwnStatusLine, PlaceStands, SettingChange, SettingName, SettingNotKept, SettingUndo, Settings,
+    SettingsFile, Standing, StartedWork, Talks, TaskEnd, TaskFolder, TaskFolders, signed_in,
 };
 pub use terminal_host::{
     Arrived, HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent, Size,

@@ -1,5 +1,5 @@
-import { memo, useState, type ReactNode } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { memo, useId, useState, type ReactNode } from 'react';
+import { ChevronRight, FilePen, FileSearch, SquareTerminal, Wrench, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { spelledOut } from '@/features/agent-talk';
@@ -7,6 +7,7 @@ import { cn } from '@/shared/lib/cn';
 
 import { aboutStep, actOf, cameTo, type StepLine, type StepsOfKind } from '../../../model/talk/talk-rows';
 import { ADDED_CLASS, REMOVED_CLASS, useLineFigures } from '../Lines';
+import { FOCUS_CLASS } from '../work-classes';
 import { StepOutput } from './StepOutput';
 import { CODE_CLASS, PRESSED_CLASS, STEP_CLASS } from './talk-classes';
 import type { TalkOf } from './use-agent-talk';
@@ -66,31 +67,49 @@ function StepRow({ of, line, isAlone, onPress }: { of: TalkOf; line: StepLine; i
   );
 }
 
-/** Every step of one kind between two texts, in one row that opens. */
-function KindRow({ of, kind, onPress }: { of: TalkOf; kind: StepsOfKind; onPress: () => void }) {
+const MARK: Record<StepsOfKind['act'], LucideIcon> = { changed: FilePen, ran: SquareTerminal, read: FileSearch, used: Wrench };
+
+/** Every step of one kind between two texts, by the names it was about; pressed, its steps stand under the row. */
+function KindChip({ kind: { act, count, names, more, failed, passedSince, lines }, isOpen, controls, onPress }: { kind: StepsOfKind; isOpen: boolean; controls: string; onPress: () => void }) {
   const t = useTranslations('workStatus.conversation');
-  const [isOpen, setIsOpen] = useState(false);
   const shownOf = useShownCommand();
-  const { act, count, names, more, failed, passedSince, lines, steps } = kind;
   const words = t(COUNTED[act], { count });
   const { shown, whole } = shownOf(names.join(', '));
   const outcome = failed > 0 ? t(passedSince ? 'failedThenPassed' : 'failedCount', { count: failed }) : '';
   const left = more > 0 ? t('andMore', { count: more }) : '';
+  const Mark = MARK[act];
   return (
-    <div data-testid="talk-steps" data-act={act}>
-      <OpenedBy isOpen={isOpen} label={[words, [shown, left].filter(Boolean).join(' '), outcome].filter(Boolean).join(', ')} className="min-h-7 py-1" onPress={() => { onPress(); setIsOpen(!isOpen); }}>
-        <span className="text-[color:var(--color-text-secondary)] group-hover/row:text-[color:var(--color-text-primary)]">{words}</span>
-        <span className="flex min-w-0 items-baseline gap-x-1.5 text-[color:var(--color-text-tertiary)]">
-          <span title={whole} className={cn(CODE_CLASS, 'truncate')}>{shown}</span>
-          {left ? <span className="flex-none tabular-nums">{left}</span> : null}
-        </span>
-        <span className="flex gap-2 tabular-nums text-[color:var(--color-text-tertiary)]">{outcome}{lines ? <Figures lines={lines} /> : null}</span>
-      </OpenedBy>
-      {isOpen ? steps.map((line) => <StepRow key={line.id} of={of} line={line} isAlone={steps.length === 1} onPress={onPress} />) : null}
-    </div>
+    <button
+      type="button"
+      data-testid="talk-steps"
+      data-act={act}
+      aria-expanded={isOpen}
+      aria-controls={controls}
+      aria-label={[words, [shown, left].filter(Boolean).join(' '), outcome].filter(Boolean).join(', ')}
+      title={whole ? `${words}: ${whole}` : words}
+      onClick={onPress}
+      className={cn('group/row flex h-7.5 min-w-0 max-w-full items-center gap-2 rounded-card px-2.5 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)] transition-colors hover:text-[color:var(--color-text-secondary)]', isOpen ? 'bg-[color:var(--color-overlay-3)] text-[color:var(--color-text-secondary)]' : 'bg-[color:var(--color-overlay-2)] hover:bg-[color:var(--color-overlay-3)]', FOCUS_CLASS)}
+    >
+      <Mark aria-hidden size={13} className="flex-none" />
+      <span className={cn(CODE_CLASS, 'min-w-0 truncate')}>{shown || words}</span>
+      {left ? <span className="flex-none">{left}</span> : null}
+      {lines ? <Figures lines={lines} /> : null}
+      {outcome ? <span className={cn('flex-none', !passedSince && 'text-[color:var(--workshop-act-text)]')}>{outcome}</span> : null}
+      <ChevronRight aria-hidden size={12} className={cn('flex-none transition-transform duration-[var(--motion-fast)] motion-reduce:transition-none', isOpen && 'rotate-90')} />
+    </button>
   );
 }
 
 export const StepRows = memo(function StepRows({ of, kinds, onPress }: { of: TalkOf; kinds: readonly StepsOfKind[]; onPress: () => void }) {
-  return <div>{kinds.map((kind) => <KindRow key={kind.act} of={of} kind={kind} onPress={onPress} />)}</div>;
+  const [open, setOpen] = useState<StepsOfKind['act'] | null>(null);
+  const listId = useId();
+  const shown = kinds.find(({ act }) => act === open);
+  return (
+    <div>
+      <div className="flex flex-wrap gap-1.5">
+        {kinds.map((kind) => <KindChip key={kind.act} kind={kind} isOpen={kind.act === open} controls={listId} onPress={() => { onPress(); setOpen(kind.act === open ? null : kind.act); }} />)}
+      </div>
+      <div id={listId} className={cn(shown && 'pl-5 pt-1.5')}>{shown?.steps.map((line) => <StepRow key={line.id} of={of} line={line} isAlone={shown.steps.length === 1} onPress={onPress} />)}</div>
+    </div>
+  );
 });

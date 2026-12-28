@@ -49,6 +49,8 @@ const MOST_ENDED: usize = MOST_TERMINALS;
 /// How long an end waits for the programs it signalled.
 const END_LIMIT: Duration = Duration::from_secs(2);
 const LOOK_GAP: Duration = Duration::from_millis(20);
+/// The input line of an agent that did nothing yet is waited for so long.
+const LINE_COMES_WITHIN: Duration = Duration::from_secs(5);
 
 /// How long a program must be there to be more than a helper of the prompt.
 const PROMPT_LIMIT: Duration = Duration::from_millis(300);
@@ -349,6 +351,7 @@ impl Terminals {
         // The line that tells the figures is one of a shell that Windows has not.
         let line = opening.status_line.as_ref().filter(|_| cfg!(unix));
         let reporter = || reporter.ok_or(std::io::ErrorKind::NotFound);
+        let of_the_list = opening.account.as_ref().map(|one| one.folder.as_path());
         // Without it nothing is known of the plan and the conversation is on the terminal alone.
         Ok(match opening.program {
             Program::Shell => None,
@@ -371,7 +374,7 @@ impl Terminals {
                     };
                     |folder: &Path| self.hook_desk()?.open(folder, reporter()?, of, talk)
                 }),
-                opening.account.as_ref().map(|one| one.folder.as_path()),
+                of_the_list,
                 &account.home,
             )
             .ok(),
@@ -382,7 +385,7 @@ impl Terminals {
                     let talk = opening.talk.take().ok_or(std::io::ErrorKind::NotFound)?;
                     self.hook_desk()?.open(folder, reporter()?, of, talk)
                 };
-                let made = HandedOver::ruled(run, line, hear, &account.home);
+                let made = HandedOver::ruled(run, line, hear, of_the_list, &account.home);
                 Some(made.map_err(Refusal::NotStarted)?)
             }
         })
@@ -425,11 +428,21 @@ impl Terminals {
     }
 
     /// Types `message` into the input line of the terminal's agent and enters it once it is seen to
-    /// stand there. Waits up to two seconds for that, so not for a thread that draws.
+    /// stand there. Waits up to two seconds for that, and longer for an agent that has just started, so not for
+    /// a thread that draws.
     pub fn send(&self, id: &str, message: &OwnMessage) -> Result<Sent, NotTyped> {
         let terminal = self.find(id).map_err(|_| NotTyped::Gone)?;
         let hooks = terminal.hooks().ok_or(NotTyped::NotHeard)?;
-        terminal.send(hooks, message)
+        let until = Instant::now() + LINE_COMES_WITHIN;
+        loop {
+            let sent = terminal.send(hooks, message);
+            // One that was started with no message may be heard before it draws its line.
+            let is_beginning = matches!(sent, Err(NotTyped::LineNotFound)) && !hooks.has_worked();
+            if !is_beginning || Instant::now() >= until {
+                return sent;
+            }
+            thread::sleep(LOOK_GAP);
+        }
     }
 
     /// Holds the terminal's agent to `limit`, for all it does from here on. `None` where nothing does.
@@ -675,16 +688,17 @@ impl Terminals {
 }
 
 fn first_message(run: &RuledRun) -> Result<Option<First>, Refusal> {
-    let told_as = if run.is_typed_later() {
-        First::TypedLater
-    } else if run.begins_on_a_command() {
-        First::CommandOfTheCall
-    } else {
-        return Ok(None);
-    };
     let message = run.first_message();
-    let message = message.map_err(|_| Refusal::MessageNotCarried)?;
-    Ok(Some(told_as(message)))
+    let Some(message) = message.map_err(|_| Refusal::MessageNotCarried)? else {
+        return Ok(Some(First::Nothing));
+    };
+    Ok(if run.is_typed_later() {
+        Some(First::TypedLater(message))
+    } else if run.begins_on_a_command() {
+        Some(First::CommandOfTheCall(message))
+    } else {
+        None
+    })
 }
 
 impl Held {

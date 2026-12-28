@@ -1,15 +1,25 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { seedFirstRunSeen } from "../first-run-seed";
 import { waitFrames } from "../settle";
-import { installFrameProbe, readFrameProbe, scrollHostTo } from "./download-frame-probe";
+
+const SCENES = ["start", "wait", "again", "overlap", "map", "review", "teach"];
+
+function scrollHostTo(page: Page, top: number | "bottom"): Promise<void> {
+  return page.evaluate((target) => {
+    const host =
+      [...document.querySelectorAll<HTMLElement>("*")].find(
+        (el) => el.scrollHeight - el.clientHeight > 2 && ["auto", "scroll"].includes(getComputedStyle(el).overflowY),
+      ) ?? document.scrollingElement!;
+    host.scrollTop = target === "bottom" ? host.scrollHeight : target;
+  }, top);
+}
 
 /** Reduced motion is fully still; with scripting off every section's text is visible. */
-test.describe("download — still", () => {
-  test("under reduced motion nothing animates and no frame loop starts", async ({ page }) => {
+test.describe("overview — still", () => {
+  test("under reduced motion nothing animates and every scene stands on its last picture", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await seedFirstRunSeen(page);
-    await installFrameProbe(page);
     /* Sampling getAnimations() misses a transition that starts and ends between samples, such as a layout that changes on hydration. */
     await page.addInitScript(() => {
       const runs: string[] = [];
@@ -25,7 +35,7 @@ test.describe("download — still", () => {
       );
     });
     await page.goto("/en/overview/?guides=off", { waitUntil: "load" });
-    await expect(page.getByTestId("gateway-hero")).toBeVisible();
+    await expect(page.getByTestId("overview-start").locator("h1")).toBeVisible();
 
     const animationsSeen: string[] = [];
     const height = await page.evaluate(() => document.querySelector("main")!.scrollHeight);
@@ -48,44 +58,26 @@ test.describe("download — still", () => {
     const transitionRuns = await page.evaluate(() => (window as unknown as { __transitionRuns: string[] }).__transitionRuns);
     expect([...new Set(transitionRuns)], "a property other than colour transitioned under reduced motion").toEqual([]);
 
-    const probe = await readFrameProbe(page);
-    expect(probe.hero, "the hero draws on a canvas, which it no longer has").toBe(0);
+    const drawn = () => page.evaluate((names) => names.map((name) => document.querySelector(`[data-testid="overview-stage-${name}"]`)!.innerHTML), SCENES);
+    await expect.poll(async () => (await drawn()).every(Boolean), { message: "a scene never came" }).toBe(true);
+    const first = await drawn();
+    await waitFrames(page, 20);
+    expect(await drawn(), "a scene moved by itself").toEqual(first);
+    // The first scene ends with the overlap it is there to show.
+    await expect(page.getByTestId("overview-stage-start").getByText("Another task also changed")).toBeVisible();
   });
 
   test.describe("with scripting off", () => {
     test.use({ javaScriptEnabled: false });
 
-    test("the headline and every section's text are visible", async ({ page }) => {
+    test("every section's words are visible and no empty stage keeps a place", async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto("/en/overview/", { waitUntil: "load" });
-      const h1 = page.locator("h1");
-      await expect(h1).toBeVisible();
-      const hidden = await h1.evaluate(
-        (el) => [...el.querySelectorAll("*")].filter((n) => getComputedStyle(n).visibility === "hidden").length,
-      );
-      expect(hidden, "part of the headline is hidden without a script").toBe(0);
-      await expect(page.getByTestId("gateway-left-out")).toBeVisible();
-      await expect(page.getByTestId("gateway-left-out")).toHaveAttribute("alt", /\S/);
-      const main = page.locator("main");
-      expect(await main.locator("canvas, video").count(), "a canvas or film on the page").toBe(0);
-      expect(await main.locator('img[src^="/brand/mascot-"], [data-testid="gateway-build-section"], [data-testid="gateway-doors"]').count()).toBe(0);
-      expect(await page.locator('script[type="application/ld+json"]').evaluateAll((nodes) => nodes.filter((node) => /FAQPage/.test(node.textContent ?? "")).length)).toBe(0);
-      for (const id of ["gateway-hero-trust", "gateway-hero-bar", "gateway-tasks", "gateway-waiting", "gateway-same-part", "gateway-quiet", "gateway-teach", "gateway-leaves", "gateway-closing"]) {
-        const section = page.getByTestId(id);
-        await section.scrollIntoViewIfNeeded();
-        await expect(section).toBeVisible();
-        await expect
-          .poll(
-            () =>
-              section.evaluate((el) => {
-                let o = 1;
-                for (let n: Element | null = el; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity);
-                return o;
-              }),
-            { message: `${id} is drawn transparent without scripting` },
-          )
-          .toBe(1);
-      }
+      const headings = page.locator("main h1, main h2");
+      expect(await headings.count()).toBe(SCENES.length + 2);
+      for (const heading of await headings.all()) await expect(heading).toBeVisible();
+      for (const id of ["overview-hero-others", "overview-leaves", "overview-closing-others", "overview-needs"]) await expect(page.getByTestId(id)).toBeVisible();
+      for (const name of SCENES) await expect(page.getByTestId(`overview-stage-${name}`)).toBeHidden();
     });
   });
 });

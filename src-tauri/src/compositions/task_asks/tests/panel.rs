@@ -31,6 +31,11 @@ use crate::workarounds::fix_folders::{NoFolderOfFix, PlaceOfFix};
 const STAND_IN: &str = r#"#!/usr/bin/env node
 use strict; use Cwd; use JSON::PP; use IPC::Open2; use Time::HiRes qw(sleep);
 my $home = $ENV{HOME};
+if ("@ARGV" eq "--version") { print "2.1.358 (Claude Code)\n"; exit }
+if ("@ARGV" eq "auth status") {
+  open(my $in, "<", "$ENV{CLAUDE_CONFIG_DIR}/who"); my $who = <$in>;
+  print encode_json({ loggedIn => JSON::PP::true, email => $who, configDirectory => $ENV{CLAUDE_CONFIG_DIR} }); exit;
+}
 my $n = 0; $n++ until mkdir "$home/run-$n";
 my $own = "$home/run-$n";
 sub held { my ($file) = @_; open(my $in, "<", $file) or return; local $/; <$in> }
@@ -52,8 +57,10 @@ my $session = $after{"--resume"} // $after{"--session-id"};
 my $hooks = decode_json(held($settings))->{hooks};
 my $answers = 0;
 my $place = getcwd(); $place =~ s/[^A-Za-z0-9]/-/g;
-my $kept = "$home/.claude";
+my $kept = $ENV{CLAUDE_CONFIG_DIR} // "$home/.claude";
 for my $part ("", "/projects", "/$place") { $kept .= $part; mkdir $kept }
+# It keeps no conversation in which nothing was said.
+exit 1 if $after{"--resume"} && !-e "$kept/$session.jsonl";
 sub keep {
   my ($kind, $text) = @_;
   my $file = "$kept/$session.jsonl";
@@ -76,8 +83,11 @@ sub hook {
   note("answer-" . $answers++, $said) if length $said;
 }
 hook(hook_event_name => "SessionStart", source => $after{"--resume"} ? "resume" : "startup");
-hook(hook_event_name => "UserPromptSubmit", prompt => $ARGV[-1]);
-hook(hook_event_name => "Stop", last_assistant_message => "answer $n", background_tasks => []) unless -e "$home/works-on";
+# It tells nothing of a command of its own, nor where it was given nothing. What a limit holds is typed later.
+if (exists $after{"--"} ? $ARGV[-1] !~ m{^/} : -e "$folder/limit") {
+  hook(hook_event_name => "UserPromptSubmit", prompt => $ARGV[-1]);
+  hook(hook_event_name => "Stop", last_assistant_message => "answer $n", background_tasks => []) unless -e "$home/works-on";
+}
 # A call as Claude Code sends it to a server, here through the socket that the server would join it to.
 sub calls {
   my ($server, $params) = @_;
@@ -100,12 +110,15 @@ until (-e "$own/leaves") {
 "#;
 
 const LEFT_RUNNING: &str = "left-running";
+/// While this file stands Git names no project.
+pub(in crate::compositions::task_asks) const GIT_IS_SILENT: &str = "git-is-silent";
 const CODEX_MODELS: &str = "codex-models";
 pub(in crate::compositions::task_asks) const TOKEN: &str = "tok_secret_1";
 
 pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
     OfTheApp {
         fix: Box::new(|_, _| Err(NoFolderOfFix::Gone)),
+        project_of: Box::new(|folder| Some(folder.to_path_buf())),
         atlas_server: Box::new(|| None),
         token: Box::new(|_| None),
         lines: Arc::new(|_, _, _| None),
@@ -117,7 +130,8 @@ pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
         runs_under: Box::new(|_| LeftRunning::Nothing {}),
         hand: Arc::new(|| None),
         file_naming: Box::new(|_, _, _| None),
-        codex_models: Box::new(|_, _| None),
+        codex_models: Box::new(|_| None),
+        files_named: Box::new(|_, _, _| Ok(Vec::new())),
     }
 }
 
@@ -125,6 +139,7 @@ pub(in crate::compositions::task_asks) struct PanelDesk {
     root: TestFolder,
     pub(in crate::compositions::task_asks) host: Terminals,
     pub(in crate::compositions::task_asks) reads: Reads,
+    pub(in crate::compositions::task_asks) accounts: Accounts,
 }
 
 impl Drop for PanelDesk {
@@ -154,23 +169,37 @@ impl PanelDesk {
         // The first test names it for all of them, so it stands in the folder of none.
         let undo = format!("atlas-panel-undo-{}", std::process::id());
         crate::vault::initialize_undo_store(std::env::temp_dir().join(undo));
-        let (host, reads) = Self::atlas_begins(&root, idle);
-        Self { root, host, reads }
+        let accounts = Accounts::default();
+        accounts.keep_in(&root.join("accounts"));
+        let (host, reads) = Self::atlas_begins(&root, &accounts, idle);
+        Self {
+            root,
+            host,
+            reads,
+            accounts,
+        }
     }
 
     /// Atlas is closed, with every terminal it holds, and started.
     pub(in crate::compositions::task_asks) fn starts_again(&mut self) {
         self.host.end_all();
-        (self.host, self.reads) = Self::atlas_begins(&self.root, Duration::from_mins(10));
+        self.accounts = Accounts::default();
+        self.accounts.keep_in(&self.root.join("accounts"));
+        (self.host, self.reads) =
+            Self::atlas_begins(&self.root, &self.accounts, Duration::from_mins(10));
     }
 
-    fn atlas_begins(root: &Path, idle: Duration) -> (Terminals, Reads) {
+    fn atlas_begins(root: &Path, accounts: &Accounts, idle: Duration) -> (Terminals, Reads) {
         let home = root.join("home");
         let shell = Path::new("/bin/zsh");
         let host = Terminals::for_account("tester", &home, shell);
         let sign_ins = SignIns::for_account("tester", &home, shell);
-        let work = StartedWork::new(SETTINGS, host.clone(), Accounts::default(), sign_ins);
+        let work = StartedWork::new(SETTINGS, host.clone(), accounts.clone(), sign_ins);
         let app = OfTheApp {
+            project_of: Box::new({
+                let silent = root.join(GIT_IS_SILENT);
+                move |folder| (!silent.exists()).then(|| folder.to_path_buf())
+            }),
             atlas_server: Box::new(|| Some("/Atlas/mcp".into())),
             fix: Box::new(|fix, folder| {
                 let stands = fix == "f1" && Path::new(folder).ends_with("vault");
@@ -236,16 +265,24 @@ impl PanelDesk {
             // A test writes down what the account of Codex has.
             codex_models: Box::new({
                 let told = root.join(CODEX_MODELS);
-                move |_, _| {
+                move |_| {
                     let mut answers = Answers::default();
                     answers.take(&fs::read(&told).ok()?);
                     answers.offered()
                 }
             }),
+            files_named: Box::new(|folder, typed, _| {
+                Ok(vec![folder.join(typed).to_string_lossy().into_owned()])
+            }),
         };
         let mut reads = Reads::of(work, app);
         reads.talks = Arc::new(HeldTalks::ending_idle_after(idle));
         (host, reads)
+    }
+
+    /// The folder of an account.
+    pub(in crate::compositions::task_asks) fn at(&self, name: &str) -> PathBuf {
+        self.root.join(name)
     }
 
     pub(in crate::compositions::task_asks) fn vault(&self) -> PathBuf {

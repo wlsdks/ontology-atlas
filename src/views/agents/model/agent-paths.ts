@@ -232,15 +232,18 @@ export const FEATURED_RUNTIME_IDS: readonly string[] = [
   'kimi-code',
 ];
 
+/** A Mac may hand Korean over as separate letters (NFD), which look the same and match nothing. */
+const searchable = (text: string) => text.normalize('NFC').replace(/\s+/g, '').toLowerCase();
+
 /**
- * The agents whose name or id holds what was typed, whatever its case. Only when none does is the maker's
- * line read, so that a maker's name finds its agent; read always, "co" would find every "coding agent".
+ * The agents whose name or id holds what was typed, whatever its case, its spaces and how its letters are put
+ * together; `alsoCalled` has more names by id, as the page's language writes them. Only when none does is the maker's line read, so that a maker's name finds its agent; read always, "co" would find every "coding agent".
  */
-export function matchingAgents<Agent extends { label: string; runtime: Pick<AgentRuntimeStatus, 'id' | 'label' | 'description'> }>(agents: readonly Agent[], query: string): Agent[] {
-  const needle = query.trim().toLowerCase();
-  const holding = (textOf: (agent: Agent) => string) => agents.filter((agent) => textOf(agent).toLowerCase().includes(needle));
-  const named = holding(({ label, runtime }) => `${label} ${runtime.label} ${runtime.id}`);
-  return named.length > 0 ? named : holding(({ runtime }) => runtime.description);
+export function matchingAgents<Agent extends { label: string; runtime: Pick<AgentRuntimeStatus, 'id' | 'label' | 'description'> }>(agents: readonly Agent[], query: string, alsoCalled: Readonly<Record<string, string>>): Agent[] {
+  const needle = searchable(query);
+  const holding = (textsOf: (agent: Agent) => string[]) => agents.filter((agent) => textsOf(agent).some((text) => searchable(text).includes(needle)));
+  const named = holding(({ label, runtime }) => [label, runtime.label, runtime.id, ...(alsoCalled[runtime.id]?.split(/[,、]/) ?? [])]);
+  return named.length > 0 ? named : holding(({ runtime }) => [runtime.description]);
 }
 
 /**

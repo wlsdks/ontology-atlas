@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import type { AccountRow } from "../../src/shared/lib/agent-accounts/agent-accounts-link";
 import type {
   AgentSessionRow, AgentSessionState, AgentSessionsReadStatus, AgentSteps, AgentStep, Amount, BuildOutputRead, BuildOutputStep, CommandLineRead, FilePulseRead, LoadAnswer, LoadGroup, LoadRead, StepKind, SnapshotStatus, StepTrailRead, SubagentRun, TerminalProgram,
   WorktreeActivity, WorktreeLock, WorktreeProcess, WorktreeRow,
@@ -181,15 +182,18 @@ export interface OpenOptions {
   over?: boolean;
   width?: number;
   height?: number;
-  /** The tab the page opens on; Work by default. */
+  /** What stands open from the start, the panel of this computer among them; Work alone by default. */
   view?: "timeline" | "resources" | "worktrees";
   /** macOS by default. Linux has the same Work and tabs, and says of Timeline and Resources that it reads neither. Figures come from `load` on both. */
   system?: "macos" | "linux";
+  /** The Claude accounts of Atlas's list, whose use of their plans the bar shows; none by default. */
+  accounts?: AccountRow[];
   /** The page's locale; English by default. */
   locale?: "en" | "ko" | "ja" | "zh";
 }
 
 interface InitArgs {
+  accounts: AccountRow[];
   readStatus: SnapshotStatus;
   initial: Row[];
   reads: Activity;
@@ -230,6 +234,7 @@ const noChanges = (tasks: readonly StartedTask[]): StartedWorkChangesOutput => (
  */
 export async function installWorkStatusBridge(page: Page, rows: Row[], activity: Activity = {}, options: OpenOptions = {}) {
   const args: InitArgs = {
+    accounts: options.accounts ?? [],
     readStatus: options.readStatus ?? "ready",
     initial: rows,
     reads: activity,
@@ -256,7 +261,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionsRead, tasks, changes, ends, files, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionsRead, tasks, changes, ends, files, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown; unregisterCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: sessionsRead, pulse, load, buildOutput };
@@ -558,6 +563,13 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         if (read && "sessions" in read) read.sessions = Object.fromEntries(Object.entries(read.sessions).filter(([pid]) => sent.has(pid)));
         return read;
       },
+      work_status_this_computer: () => {
+        const { load } = state;
+        if (system === "linux") return { kind: "unread", why: "no-source" };
+        if (!load || !("sessions" in load) || load.mac === null) return { kind: "unread", why: "failed" };
+        const { cpuCores, coreCount, memoryUsedBytes, memoryTotalBytes, pressure } = load.mac;
+        return { kind: "read", cpuCores, coreCount, memoryUsedBytes, memoryTotalBytes, isMemoryShort: pressure !== "normal", ports: load.ports && new Set(load.ports.flatMap(({ ports }) => ports)).size };
+      },
       work_status_step_trail: (args) => (calls.stepsOn === false || monitor.trail === null ? null : sinceSerial(monitor.trail, args.since, { hands: [], gone: [] })),
       work_status_activity_stamps: () => Object.fromEntries(Object.keys(state.activity).map((id) => [id, `s${state.activityVersion}`])),
       work_status_activity: ({ worktreeId }) => {
@@ -579,6 +591,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       started_work_preview: ({ branch, message }) => ({
         is: "would", branch: branch ?? "new-task", folder: `${root}-worktrees/new-task`, leftOut: "nothing", problem: null, baseGone: null, settingsFile: "read", unreadable: [],
         reportRequest: /^\s*(\/|$)/.test(String(message)) ? null : reportRequest,
+        agentMissing: false,
         from: { name: "origin/main", isRemote: true, commit: "a".repeat(40), committedAt: Date.now() - 3_600_000, fetchedAt: Date.now() - 60_000 },
       }),
       terminal_attach: ({ id, output: channel }) => {
@@ -605,6 +618,9 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       if (over && command.startsWith("task_ask_") && asks.length === 0) return undefined;
       if (Object.hasOwn(streams, command)) return answer(answerStream(command as keyof StreamFakes, args as unknown as Parameters<typeof answerStream>[1]));
       if (Object.hasOwn(startedWork, command)) return answer(startedWork[command]!(args));
+      // The menu bar's choice, told on every screen.
+      if (command === "plan_use_set_read") return answer(null);
+      if (command === "agent_accounts_list") return answer({ is: "done", value: { accounts, chosen: null } });
       if (!command.startsWith("work_status_") && !Object.hasOwn(operations, command) && !Object.hasOwn(acts, command) && command !== "pick_source_directory") return undefined;
       calls.sent.push(JSON.stringify(args ?? {}));
       if (Object.hasOwn(acts, command)) return answer(answerAct(command as keyof ActFakes, args as Parameters<typeof answerAct>[1]));
@@ -693,28 +709,30 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
   await seedFirstRunSeen(page);
   await installWorkStatusBridge(page, rows, activity, options);
   await page.setViewportSize({ width: options.width ?? 1920, height: options.height ?? 1080 });
-  // Beside a task the folder is picked in the pane of a new one, which would then stay open; a view of the computer has only the folder to ask for.
-  const throughView = !options.view && (options.tasks?.length ?? 0) > 0;
-  await page.goto(`/${options.locale ?? "en"}/work-status/${options.view || throughView ? `?view=${options.view ?? "resources"}` : ""}`);
-  await page.getByTestId("work-status-choose").click();
-  // Tasks stand in a list before a folder is chosen too; only a folder's own Work has its worktrees.
-  if (!options.view && (options.readStatus ?? "ready") === "ready" && options.agentProcessesRead?.kind !== "unknown") await page.getByTestId("work-worktrees").waitFor();
-  if (throughView && (options.readStatus ?? "ready") === "ready") await page.getByTestId("work-computer").click();
+  await page.goto(`/${options.locale ?? "en"}/work-status/${options.view && options.view !== "resources" ? `?view=${options.view}` : ""}`);
+  // Where a work was started before, Work stands in its repository by itself.
+  if ((options.tasks?.length ?? 0) === 0) await page.getByTestId("work-status-choose").click();
+  // Tasks stand in a list before a folder is chosen too; only a folder's own Work tells the bar how many worktrees it has.
+  if ((!options.view || options.view === "resources") && (options.readStatus ?? "ready") === "ready" && options.agentProcessesRead?.kind !== "unknown") await expect(page.getByTestId("work-worktrees")).toHaveAttribute("title", /\d/);
+  if (options.view === "resources") await openView(page, "resources");
   // The list holds its rows still while the pointer is in it, and the button just pressed stood where it now draws.
   await page.mouse.move(0, 0);
 }
 
-/** Goes to a place at the list's foot: the worktrees, or a view of this computer. */
+/** Opens what the bar at the foot of the window leads to: the worktrees, the panel of this computer, or its chart. */
 export async function openView(page: Page, view: "timeline" | "resources" | "worktrees") {
-  const tab = page.getByTestId(`monitor-tab-${view}`);
-  const row = page.getByTestId(view === "worktrees" ? "work-worktrees" : "work-computer");
-  // Pressed again, a row that is open gives way to the work.
-  if ((await row.getAttribute("aria-current")) !== "true") await row.click();
-  await expect(row).toHaveAttribute("aria-current", "true");
-  if (view === "worktrees") return;
-  await tab.click();
-  // The tab bar moves the focus to the selected tab as it draws it, so what follows waits for that.
-  await expect(tab).toHaveAttribute("aria-selected", "true");
+  if (view === "worktrees") {
+    if ((await page.getByTestId("work-computer").getAttribute("aria-expanded")) === "true") await page.keyboard.press("Escape");
+    const trees = page.getByTestId("work-worktrees");
+    // Pressed again, the place that is open gives way to the work.
+    if ((await trees.getAttribute("aria-current")) !== "page") await trees.click();
+    await expect(trees).toHaveAttribute("aria-current", "page");
+    return;
+  }
+  const computer = page.getByTestId("work-computer");
+  if ((await computer.getAttribute("aria-expanded")) !== "true") await computer.click();
+  await expect(page.getByTestId("monitor-resources")).toBeVisible();
+  if (view === "timeline") await page.getByTestId("monitor-timeline").click();
 }
 
 export const setRows = (page: Page, next: Row[]) =>

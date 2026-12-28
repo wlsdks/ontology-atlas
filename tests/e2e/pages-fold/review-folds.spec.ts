@@ -41,7 +41,7 @@ for (const [width, window] of [[NARROWEST_PAGE, { width: 1040, height: 720 }], [
       expect(await pastThePage(page)).toEqual([]);
 
       const bar = (await page.getByTestId("review-answers").boundingBox())!;
-      expect(Math.round(bar.y + bar.height), "the answers stand on the page's foot").toBe(window.height);
+      expect(Math.round(bar.y + bar.height), "the answers stand on the page's foot").toBe(await page.getByTestId("app-shell-body-slot").evaluate((slot) => Math.round(slot.getBoundingClientRect().bottom)));
       const tops = await page.evaluate(() => ["review-asked", "review-says", "review-code", "review-evidence"].map((id) => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top));
       expect(tops, "claim, code, commits").toEqual([...tops].sort((one, other) => one - other));
 

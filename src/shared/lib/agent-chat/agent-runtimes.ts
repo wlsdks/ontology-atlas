@@ -37,15 +37,15 @@ export interface AgentRuntimeStatus {
   cliPath: string | null;
   /** The app can install it into its own folder after showing the pinned command. */
   installable: boolean;
-  /** Past chats with it are here, so a missing sign-in is asked for in the chat and not in the setup. */
-  chattedBefore?: boolean;
+  /** Told by the page of one that is signed out: a chat with it is in the open folder (`chats-here.ts`). */
+  hasChatHere?: boolean;
   /** The program is Atlas's own copy, in the app's folder, which no terminal finds by name. */
   cliInApp?: boolean;
 }
 
-/** A chat opens on it: signed in, or a chat used before that asks for its sign-in itself. Pure; O(1). */
-export function opensAsChat(runtime: Pick<AgentRuntimeStatus, 'state' | 'chattedBefore'>): boolean {
-  return runtime.state === 'ready' || (runtime.state === 'login-needed' && runtime.chattedBefore === true);
+/** A chat opens on it: signed in, or signed out with a chat here, which a missing sign-in never takes away. Pure; O(1). */
+export function opensAsChat(runtime: Pick<AgentRuntimeStatus, 'state' | 'hasChatHere'>): boolean {
+  return runtime.state === 'ready' || (runtime.state === 'login-needed' && runtime.hasChatHere === true);
 }
 
 /** The signed-in agents first, so a chat that needs a sign-in is never the one opened unasked. O(n log n). */
@@ -60,10 +60,11 @@ export function signedInFirst<T extends Pick<AgentRuntimeStatus, 'state'>>(runti
  */
 export function beforeAsked<T extends Pick<AgentRuntimeStatus, 'id' | 'state' | 'cliPath'>>(runtimes: readonly T[]): T[] {
   return runtimes.map((runtime) =>
-    runtime.id === CLAUDE && runtime.state === 'login-unknown' && runtime.cliPath ? { ...runtime, state: 'ready' } : runtime);
+    runtime.id === CLAUDE_RUNTIME && runtime.state === 'login-unknown' && runtime.cliPath ? { ...runtime, state: 'ready' } : runtime);
 }
 
-const CLAUDE = AGENT_PROGRAMS.find(({ command }) => command === 'claude')!.id;
+/** The agent whose accounts stand on Agents, and which every task runs. */
+export const CLAUDE_RUNTIME = AGENT_PROGRAMS.find(({ command }) => command === 'claude')!.id;
 
 /** One `claude auth status` launch measured 88 MB; answers are reused this long. */
 const LOGIN_CHECK_REUSE_MS = 60_000;

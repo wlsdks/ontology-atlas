@@ -54,6 +54,8 @@ export interface UseTalkSessionOptions {
   isFolderWanted?: boolean;
   /** The agent ended without the person being asked: a command it had started ended with it or, where that is not `known`, may have. */
   onWorkEnded?: (known: boolean) => void;
+  /** Atlas ended the agent while these waited for their turn, so nobody sends them any more. */
+  onWaitingUnsent?: (texts: readonly string[]) => void;
   /** An unattended caller leaves it off: none of its writes applies without a card, and it keeps the program's own model. */
   rememberChoices?: boolean;
   /**

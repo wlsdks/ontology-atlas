@@ -396,24 +396,8 @@ pub(crate) fn go(turn: &Turn, way: &Way, ways: &Ways, notes: Notes<'_>) -> Went 
         None => Became::Unknown,
     };
     let before = Uncommitted::read(top);
-    let now = || Here::read(top).ok();
     let is_there = |now: Option<Here>| now.is_some_and(|now| now.branch.as_deref() == Some(branch));
-    let (went, said) = if *to == here.head {
-        // The same files, so none moves: only the name of what is checked out changes.
-        let says = format!("checkout: moving from {} to {branch}", here.revision());
-        let branch = format!("refs/heads/{branch}");
-        let args = ["symbolic-ref", "-m", &says, "HEAD", &branch];
-        change_and_said(turn, top, &args, now)
-    } else {
-        let args = [
-            "switch",
-            "--quiet",
-            "--no-guess",
-            "--no-overwrite-ignore",
-            branch,
-        ];
-        change_and_said(turn, top, &args, now)
-    };
+    let (went, said) = check_out(turn, ways, branch);
     match went {
         Changed::Done => {}
         // It moves the files first and the branch last.
@@ -453,11 +437,33 @@ pub(crate) fn go(turn: &Turn, way: &Way, ways: &Ways, notes: Notes<'_>) -> Went 
         stash,
         is_hook_left_out: has_checkout_hook(top),
         left_commit: left_commit(top, here),
-        not_written: match *to == here.head {
-            true => Some(Vec::new()),
-            false => not_written(top, before),
+        not_written: if *to == here.head {
+            Some(Vec::new())
+        } else {
+            not_written(top, before)
         },
     })
+}
+
+/// Has Git go to the branch, with what it says of an error and where the folder stands if nobody can tell.
+fn check_out(turn: &Turn, ways: &Ways, branch: &str) -> (Changed<Option<Here>>, String) {
+    let Ways { top, here, to } = ways;
+    let now = || Here::read(top).ok();
+    if *to == here.head {
+        // The same files, so none moves: only the name of what is checked out changes.
+        let says = format!("checkout: moving from {} to {branch}", here.revision());
+        let branch = format!("refs/heads/{branch}");
+        let args = ["symbolic-ref", "-m", &says, "HEAD", &branch];
+        return change_and_said(turn, top, &args, now);
+    }
+    let args = [
+        "switch",
+        "--quiet",
+        "--no-guess",
+        "--no-overwrite-ignore",
+        branch,
+    ];
+    change_and_said(turn, top, &args, now)
 }
 
 /// The commit left behind that no ref but a stash's has. Where nobody can tell, it is told of.

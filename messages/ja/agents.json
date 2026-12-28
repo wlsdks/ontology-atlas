@@ -79,7 +79,27 @@
     },
     "shelf": {
       "search": "名前で検索",
-      "none": "「{query}」に合うエージェントはありません"
+      "none": "「{query}」に合うエージェントはありません。別の名前で検索してください。",
+      "alsoCalled": {
+        "claude-acp": "クロード、クロードコード",
+        "codex-acp": "Codex、コーデックス、コデックス",
+        "cursor": "カーソル",
+        "gemini": "Gemini、ジェミニ",
+        "github-copilot-cli": "GitHub Copilot、ギットハブ コパイロット",
+        "antigravity-acp": "アンチグラビティ",
+        "grok-build": "グロック",
+        "qwen-code": "クウェン",
+        "kimi-code": "キミ",
+        "kimi": "キミ",
+        "goose": "グース",
+        "devin": "デビン",
+        "opencode": "オープンコード",
+        "amp-acp": "アンプ",
+        "mistral-vibe": "ミストラル",
+        "minimax-code": "ミニマックス",
+        "gitlab-duo": "ギットラブ デュオ",
+        "cline": "クライン"
+      }
     }
   },
   "models": {
@@ -221,13 +241,14 @@
         "body": "会話を開けばサインイン済みかすぐわかります。"
       },
       "installGuide": {
-        "body": "{agent}の案内どおりにインストールしてから「エージェントを再検出」を押します。"
+        "body": "インストールして戻ると、自動で見つけます"
       },
       "cantDetect": {
         "body": "インストール案内を確認するか、インストール済みなら「エージェントを再検出」を押します。"
       }
     },
     "copyCommandName": "コマンドをコピー：{command}",
+    "copyFailed": "コピーできません",
     "details": "詳細",
     "facts": {
       "license": "ライセンス",
@@ -246,14 +267,12 @@
     "here": "このコンピュータにあります",
     "notYet": "まだありません",
     "needs": "必要なもの",
-    "installsItself": "自分でインストールします",
     "guideFirst": "ターミナルでサインインすると、アプリの中でも{agent}とチャットできます。",
-    "signInByCommand": "ターミナルで<command></command>を使ってサインインすると、ここに表示されます",
-    "signInAgainByCommand": "前回のチャットでサインインが拒否されました。ターミナルで<command></command>を使ってもう一度サインインし、チャットを続けてください",
+    "signInThenBack": "ターミナルでサインインして戻ると、自動で確認します",
+    "refusedThenBack": "前回のチャットでサインインが拒否されました。もう一度サインインして、チャットを続けてください",
     "unconfirmed": "サインインを確認できませんでした。",
-    "othersNote": "このコンピュータに見つかりません。インストールすると、このフォルダに接続できます。",
+    "pickFirst": "選ぶと、まずインストール方法を表示します",
     "cell": {
-      "install": "インストール",
       "installing": "インストール中…",
       "failed": "未完了"
     },
@@ -322,8 +341,8 @@
     "usedIn": "{project}で使用",
     "usedInMany": "{count}件のプロジェクトで使用",
     "computer": "ターミナルのアカウント",
+    "terminal": "ターミナル",
     "menu": "{name}のメニュー",
-    "chatRow": "Atlasチャット",
     "missing": "シェルで{command}コマンドが見つかりませんでした。",
     "checking": "確認中…",
     "noAnswer": "シェルが{seconds}秒以内に応答しませんでした。シェルの設定ファイルに時間がかかると起こります。",
@@ -360,29 +379,28 @@
       "here": "このコンピュータですでにサインインしているアカウントです。",
       "elsewhereWhat": "ほかのアプリが管理しているフォルダです。そちらでサインインを変えると、ここでも変わります。",
       "looking": "このコンピュータでサインインしているアカウントを探しています…",
-      "none": "ほかのアカウントは見つかりませんでした。別のフォルダでサインインしている場合は、そのフォルダを選んでください。",
+      "none": "このコンピュータでほかのアカウントは見つかりませんでした。",
       "use": "追加",
       "chooseFolder": "別のフォルダを選ぶ…",
       "notSignedIn": "このフォルダに{agent}のサインインはありません。サインインに使ったフォルダを選んでください。",
       "listed": "すでにリストにあるアカウントです：{name}",
-      "fresh": "別のアカウントでサインイン",
-      "share": "自分のスキルと指示を共有する",
-      "shareWhat": "ターミナルのアカウントで使うスキルと{file}を、このアカウントでも使います。編集すると両方に反映されます。",
-      "apart": "別々のもの：会話、メモリ、設定、自分で追加したMCPサーバー。リポジトリにある設定とMCPサーバーは、いつもどおり使えます。",
-      "waiting": "方法を選んでブラウザで終えると、アカウントが追加されます。",
-      "consoleWarn": "Anthropic Consoleを選ぶと、このコンピュータのClaudeサブスクリプションのサインインが切れることがあります。",
-      "stop": "中止",
-      "same": "すでにリストにあるアカウントでサインインされました：{name}。ブラウザでアカウントを切り替えてから、もう一度サインインしてください。",
       "title": "{agent}アカウントを追加",
       "useName": "{address}を追加",
-      "hereWhat": "Atlasはサインイン情報を読み取ることもコピーすることもありません。"
+      "hereWhat": "Atlasはサインイン情報を読み取ることもコピーすることもありません。",
+      "signInElsewhere": "別のアカウントでサインインするには、ターミナルでこのコマンドを実行してください。サインインして戻ると、ここに表示されます。"
     },
     "usage": {
       "fiveHour": "5時間",
       "weekly": "週間",
-      "afterAnswer": "受け取った使用量はまだありません",
-      "none": "このアカウントの使用量は届きませんでした",
-      "codex": "Codexの使用量はまだ表示できません"
+      "afterAnswer": "「作業」でこのアカウントを使って作業を始めると、使用量が表示されます",
+      "none": "前回の回答に使用量がありませんでした。「作業」で次の回答が届くと、もう一度確認します",
+      "codex": "Codexの使用量はまだ表示できません",
+      "codexInMenuBar": "使用量はメニューバーで確認できます",
+      "resetsIn": {
+        "days": "{days}日{hours, plural, =0 {} other {#時間}}後にリセット",
+        "hours": "{hours}時間{minutes, plural, =0 {} other {#分}}後にリセット",
+        "minutes": "{minutes}分後にリセット"
+      }
     },
     "refused": {
       "otherAccount": "別のアカウントのフォルダーです。",
@@ -399,13 +417,11 @@
       "account": "アカウント",
       "fiveHour": "5時間の使用量",
       "weekly": "週間の使用量",
-      "newTasks": "新しい作業を開くアカウント"
+      "newTasks": "新しい作業とチャットに使うアカウント"
     },
     "chatSentence": {
-      "same": "アプリの中で{agent}とチャットします。上の{agent}のサインインをそのまま使います。",
       "plain": "アプリの中で{agent}とチャットします。"
     },
-    "signInByTerminal": "ターミナルで<command></command>を開いてサインインすると、ここに表示されます",
     "signInEnded": "このアカウントで新しい作業を始め、<command></command>と入力すると、もう一度サインインできます",
     "askAgain": "もう一度確認",
     "checkSignIn": "サインインをもう一度確認",

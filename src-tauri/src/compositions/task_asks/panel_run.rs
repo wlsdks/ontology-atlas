@@ -11,7 +11,7 @@ use crate::claude_run::{
 };
 use agent_programs::codex_models::OfferedModels;
 use agent_talk::{SessionName, TurnLimit};
-use atlas_contract::Text;
+use atlas_contract::{Budget, Late, Text};
 use confined_files::verbatim;
 use machine_calls::process_key::ProcessKey;
 use serde_json::{Map, Value, json};
@@ -32,7 +32,6 @@ use crate::{
     command_may_be_seen,
 };
 
-use super::codex_models::Wants;
 use super::operations::{
     AtlasServerFor, HandOfTalk, HandedConnector, LeftRunning, RoundChanges, TalkMode,
     TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
@@ -56,13 +55,18 @@ type RunsElsewhere = dyn Fn(&SessionName) -> bool + Send + Sync;
 type FindOwnMode = dyn Fn(&Path, &Path, Option<&str>) -> Mode + Send + Sync;
 type LooksUnder = dyn Fn(ProcessKey) -> LeftRunning + Send + Sync;
 type FindServer = dyn Fn(&str, &Path, Option<&Path>) -> Option<PathBuf> + Send + Sync;
-type FindModels = dyn Fn(&Path, Wants) -> Option<OfferedModels> + Send + Sync;
+type FindModels = dyn Fn(&Path) -> Option<OfferedModels> + Send + Sync;
+type FindFiles = dyn Fn(&Path, &str, &Budget) -> Result<Vec<String>, Late> + Send + Sync;
+type FindProject = dyn Fn(&Path) -> Option<PathBuf> + Send + Sync;
 type FindFix = dyn Fn(&str, &str) -> Result<PlaceOfFix, NoFolderOfFix> + Send + Sync;
 
 /// What only the app knows.
 pub(crate) struct OfTheApp {
     /// Where a fix runs, by its id and one of its folders.
     pub(crate) fix: Box<FindFix>,
+    /// The repository that work about a folder is work of, as Work names it. The folder where there is none, `None` where Git
+    /// did not say.
+    pub(crate) project_of: Box<FindProject>,
     /// The program of Atlas's own server.
     pub(crate) atlas_server: Box<dyn Fn() -> Option<PathBuf> + Send + Sync>,
     /// The token of a connector, by its reference.
@@ -87,6 +91,8 @@ pub(crate) struct OfTheApp {
     pub(crate) file_naming: Box<FindServer>,
     /// What Codex says of its models, for a conversation in a folder. It waits for the answer.
     pub(crate) codex_models: Box<FindModels>,
+    /// The files and folders below a folder whose names fit what is typed, the best first. It waits for them.
+    pub(crate) files_named: Box<FindFiles>,
 }
 
 pub(crate) fn kind_of(run: &TalkRun) -> RunKind {
@@ -120,15 +126,10 @@ impl PlaceOfRun {
 
 impl OfTheApp {
     /// `None` where the program tells of none. Claude Code takes the names of kinds of models instead.
-    pub(crate) fn models_of(
-        &self,
-        program: TalkProgram,
-        folder: &Path,
-        wants: Wants,
-    ) -> Option<OfferedModels> {
+    pub(crate) fn models_of(&self, program: TalkProgram, folder: &Path) -> Option<OfferedModels> {
         match program {
             TalkProgram::ClaudeCode => None,
-            TalkProgram::Codex => (self.codex_models)(folder, wants),
+            TalkProgram::Codex => (self.codex_models)(folder),
         }
     }
 
@@ -304,10 +305,11 @@ fn limit_of(asked: &TalkOpenInput, limit: TurnLimit) -> TurnLimit {
 
 /// What can be refused before anything is started or asked of the keychain.
 pub(crate) fn check(asked: &TalkOpenInput) -> Result<(), TalkOpenFailure> {
-    let message = asked.message.as_str();
-    if message.trim().is_empty() {
+    let message = asked.message.as_ref().map(Text::as_str);
+    if message.is_some_and(|message| message.trim().is_empty()) {
         return Err(TalkOpenFailure::NoMessage);
     }
+    let message = message.unwrap_or_default();
     if message.len() > LONGEST_FIRST_MESSAGE || message.contains('\0') {
         return Err(TalkOpenFailure::TooLong);
     }
@@ -467,7 +469,7 @@ pub(crate) fn prepare(
     let run = RuledRun {
         program: asked.program.kept().talks(),
         start,
-        message: asked.message.as_str().to_owned(),
+        message: asked.message.as_ref().map(|one| one.as_str().to_owned()),
         instructions: instructions_of(asked, atlas_server.as_deref()),
         rules: all_rules(asked, place, atlas_server.as_deref()),
         servers: Servers(servers),

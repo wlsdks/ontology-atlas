@@ -164,7 +164,9 @@ fn talk_calls(
     run_folder: Option<&Path>,
 ) -> Result<VecDeque<Call>, Refusal> {
     let message = match talk {
-        TalkStart::First { message, .. } | TalkStart::Continue { message, .. } => message.as_str(),
+        TalkStart::First { message, .. }
+        | TalkStart::Continue { message, .. }
+        | TalkStart::GoOnWith { message, .. } => message.as_str(),
         TalkStart::ContinueOrSpare { .. } => "",
     };
     is_carried(message)?;
@@ -197,6 +199,7 @@ fn talk_calls(
                 Some((Refused::Ever, Becomes::BegunAnew)),
             ),
         ],
+        TalkStart::GoOnWith { session, .. } => vec![call(&goes_on(session), message, None)],
         TalkStart::ContinueOrSpare { session, spare } => vec![
             call(&goes_on(session), "", None),
             call(
@@ -221,7 +224,7 @@ fn ruled_call(
     folder: &Path,
     environment: &mut Environment,
 ) -> Result<Option<Call>, Refusal> {
-    is_carried(&run.message)?;
+    is_carried(run.message.as_deref().unwrap_or_default())?;
     let begins = match &run.start {
         RuledStart::Anew(session) => run.program.begins(&session.to_string()),
         RuledStart::GoesOn(session) => run.program.goes_on(session.as_str()),
@@ -237,8 +240,8 @@ fn ruled_call(
     };
     let arguments = call.arguments(folder, &reads);
     let mut arguments = arguments.map_err(Refusal::NotStarted)?;
-    if !run.is_typed_later() {
-        arguments.extend(message_behind_a_mark(&run.message));
+    if let Some(message) = run.message_of_the_call() {
+        arguments.extend(message_behind_a_mark(message));
     }
     let line = starts.with(&arguments)?;
     Ok(Some(Call { line, after: None }))

@@ -1,0 +1,17 @@
+{
+  "label": "ステータスバー",
+  "usage": "Claudeの使用量",
+  "worktrees": "ワークツリー",
+  "computer": "このコンピュータ",
+  "cpu": "CPU",
+  "memory": "メモリ",
+  "ports": "ポート",
+  "reading": "読み取り中",
+  "unread": "読み取れず",
+  "off": "読み取りはオフ",
+  "diskLow": "ディスクの残り{free} GB",
+  "fiveHour": "5時間",
+  "weekly": "週間",
+  "terminalAccount": "ターミナルのアカウント",
+  "worktreesTitle": "{says, select, none {{count}件} other {{count}件・{says}}}"
+}

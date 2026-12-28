@@ -143,7 +143,7 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   );
   assert.match(
     result.stdout,
-    /✓ hosted website verifier sources expected copy from the message catalog, requires the overview's trust line plus both release-state CTAs, and the download tab's files title and Releases link/,
+    /✓ hosted website verifier sources expected copy from the message catalog, requires what the overview says leaves the computer and its way to every file, and the download tab's lead and Releases link/,
   );
   // Hosting is GitHub Pages only: the hosted website verifier above and the Pages workflow check
   // below cover the deployment contract.
@@ -493,7 +493,7 @@ test("desktop readiness verdicts survive deleting comments and comments that nam
     ),
     strip(".github/workflows/release-macos.yml", "# uses: pnpm/action-setup@v4\n# GITHUB_REF_NAME\n"),
     ["scripts/download/check-macos-download-release.mjs", (source) => `${source}// aarch64|x64|universal\n`],
-    ["src/views/download/ui/DownloadPage.tsx", (source) => `${source}// /docs/?intent=local\n`],
+    ["src/views/download/ui/overview/OverviewPage.tsx", (source) => `${source}// /docs/?intent=local\n`],
     ["src/shared/lib/vault-folder/native-vault/tauri-vault-runtime.ts", (source) => `${source}// __TAURI_INTERNALS__\n`],
   ]));
 
