@@ -2,11 +2,11 @@ import type { Box, Point } from "../../dial/dial-shapes";
 import { inkUnder } from "../attention";
 import { ARRIVAL_STEP_MS, FLAT_MOTION, inkToward } from "../motion";
 import { nameBlockDraws, nameBlockEnd } from "../names";
-import { type PlacedName } from "../names/placed-name";
+import { sideOf, type PlacedName } from "../names/placed-name";
 import { FLAT_TIER_TIMING, tierNameAlpha } from "../../morph/tier-assembly";
 import { addLitBox, addOwnName } from "./exit-tag-place";
 import { endGone, exitedShare } from "./exit-tags";
-import { grownMarks, nameClear, onGrownDot, onLitLine, CAPTION_ROWS } from "./name-room";
+import { grownMarks, nameClear, onGrownDot, onLitLine, onMark, CAPTION_ROWS } from "./name-room";
 import { loadInk, ownerStepBack, screenAt, discRadius, dotRadius } from "./place";
 
 import { DRAWN_INK, names, L, type DrawnName, MARK_STEP_MAX_MS, NAME_REST_PX, ROOM_GONE_PX, F as frameState, scratch } from "./state";
@@ -72,11 +72,6 @@ function drawnNameOf(n: PlacedName, wasFocus: boolean): DrawnName {
   const row: DrawnName = { name: n, wasFocus, alpha: 0, dx: n.dx, dy: n.dy, at: F.now, frame: -1, admitted: -1, offScreen: -1, stepped: -1, glided: -1, glidedAt: F.now, leaving: -1, plated: -1, handed: -1, shown: 0, shownOf: 0, shownAt: 0 };
   rows.push(row);
   return row;
-}
-
-/** Which side of its mark a name stands on: right, left, above or below; two names on different sides never overlap. */
-export function sideOf(n: PlacedName): number {
-  return n.align === "left" ? 0 : n.align === "right" ? 1 : n.dy < 0 ? 2 : 3;
 }
 
 /**
@@ -170,13 +165,14 @@ function inOpenDomainStar(id: string): boolean {
 
 /**
  * Whether a name admission left unplated takes its plate over the dots as drawn now: admission judges a
- * step's dots at their opened size, so a plated name keeps it until every dot stands its pad clear and
- * an open star's member takes it wherever one crosses it. O(the marks near it).
+ * step's dots at their opened size, so a plated name keeps it until every dot stands its pad clear, and
+ * an open star's member and the domain a selection lights take it wherever one crosses them. O(the marks near it).
  */
 function platedOverDots(row: DrawnName, x: number, y: number): boolean {
   const n = row.name;
   if (drewPlated(row)) return onGrownDot(n, x, y, ROOM_GONE_PX + F.P.namePadPx);
-  return n.role === "capability" && inOpenDomainStar(n.id) && onGrownDot(n, x, y);
+  const holdsOverDots = n.role === "domain" ? F.attention.selected && F.attention.lit?.has(n.id) === true : n.role === "capability" && inOpenDomainStar(n.id);
+  return holdsOverDots && onGrownDot(n, x, y);
 }
 
 /** Plans a name's mark at the ink it draws this frame; `fading` names one no longer admitted, its ink running out. */
@@ -206,8 +202,8 @@ export function placeName(row: DrawnName, alphas: ReadonlyMap<string, number>, s
     const fromY = at.y + row.dy - n.dy;
     if (!held && !backed) backed = platedOverDots(row, fromX, fromY);
     room = nameClear(n, at, fromX, fromY, held, beginsToRise(row), backed) ? 1 : 0;
-    // The selection's name stays put while its star's dots move out past it, so it draws on its plate while one crosses it.
-    if (held && !backed) backed = onGrownDot(n, fromX, fromY);
+    // The selection's name stays put while its star's dots and the discs beside it move out past it, so it draws on its plate while one crosses it.
+    if (held && !backed) backed = n.id === F.selectedId ? onMark(n, fromX, fromY) : onGrownDot(n, fromX, fromY);
     target *= room;
   }
   if (target <= DRAWN_INK) target = 0;
@@ -359,21 +355,30 @@ export function memberBlockShows(list: readonly PlacedName[], from: number, to: 
   return blockShows(list, from, to, chrome, null) && blockInsideFree(list, from, to);
 }
 
+/**
+ * Whether an edge tag gives way to `id`'s name, and not the name to the tag: a name the lit picture
+ * asks for, or the title of the domain that holds the selection, while its concept is on the free map. O(1).
+ */
+export function keepsOffTags(id: string): boolean {
+  const { named, focusId, selected } = F.attention;
+  return (named.has(id) || (selected && focusId !== null && F.model.domainOf.get(focusId) === id)) && !endGone(id);
+}
+
 const keepDisc = ({ x, y }: Point, r: number) => addLitBox(x - r, x + r, y - r, y + r);
 
 /**
  * Hands the edge tags what they keep clear of: the selection's name block where it draws this frame
- * and where it is still leaving a side, every other lit name that shows with its disc, and the
- * selection's disc in its ring. An end gone from the free map is left out: its name gives way to the
+ * and where it is still leaving a side, every other lit name that shows with its disc, its domain's
+ * title, which says whose it is, and the selection's disc in its ring. An end gone from the free map is left out: its name gives way to the
  * tags. O(names admitted).
  */
 export function noteLitNames(list: readonly PlacedName[], chrome: readonly Box[], selectedId: string | null): void {
-  const { focusId, named } = F.attention;
+  const { focusId } = F.attention;
   if (focusId === null) return;
   for (let from = 0; from < list.length;) {
     const { id } = list[from]!;
     const end = nameBlockEnd(list, from);
-    const at = named.has(id) && !endGone(id) ? screenAt(id) : undefined;
+    const at = keepsOffTags(id) ? screenAt(id) : undefined;
     if (at && id !== focusId) keepDisc(at, discRadius(id));
     if (at && blockShows(list, from, end, chrome, selectedId)) {
       for (let i = from; i < end; i += 1) {
@@ -432,10 +437,10 @@ function namedNow(id: string): boolean {
  * dot (or on its plate) and name drawn before it. Admission holds names apart across a whole zoom
  * step; at rest the frame knows the one scale, so a rim member keeps a name its step ruled out. It
  * runs after every admitted name, so it never takes a place one of them holds. Each member the frame
- * before drew first keeps the side it was going to, where that side still fits; then every row a
- * member drew and no longer draws fades where the names after it see it; then the members whose side
- * no longer fits, and after them the members the frame before left unnamed, take the first side that
- * fits. So no member takes a place another still holds, a member that changes side cross-fades
+ * before drew first keeps the place it was going to, or another on that side, where one still fits;
+ * then every row a member drew and no longer draws fades where the names after it see it; then the
+ * members whose side no longer fits, and after them the members the frame before left unnamed, take
+ * the first side that fits. So no member takes a place another still holds, a member that changes side cross-fades
  * between its own two rows, and two members that want one place hand it over, one fading out before
  * the other fades in, rather than cross-fading over each other while the camera moves.
  * O(unnamed members × fallbacks × (discs + grown dots + names drawn)).
@@ -459,8 +464,11 @@ export function planNameFallbacks(fallbacks: ReadonlyMap<string, readonly Placed
     }
     const sides = fallbacks.get(id)!;
     const drew = sideOf(row.name);
-    let kept = false;
-    for (let k = 0; k < sides.length && !kept; k += 1) if (sideOf(sides[k]!) === drew) kept = planFallback(sides, k, at, alphas, chrome);
+    // The place it holds comes before another on that side: a name gliding to the other crosses what
+    // stands between, loses its ink there and comes back where it was, frame after frame.
+    const stands = placeHeld(sides, row.name);
+    let kept = stands >= 0 && planFallback(sides, stands, at, alphas, chrome);
+    for (let k = 0; k < sides.length && !kept; k += 1) if (k !== stands && sideOf(sides[k]!) === drew) kept = planFallback(sides, k, at, alphas, chrome);
     fallbackStates[i] = kept ? FALLBACK_DONE : FALLBACK_MOVING;
   }
   for (let i = 0; i < ids.length; i += 1) fadeLeftRows(ids[i]!, alphas);
@@ -473,6 +481,41 @@ export function planNameFallbacks(fallbacks: ReadonlyMap<string, readonly Placed
       for (let k = 0; k < sides.length; k += 1) if (planFallback(sides, k, at, alphas, chrome)) break;
     }
   }
+}
+
+/** Which of `places` a name drawn as `was` holds: the nearest on its side of the mark, whose radius may have grown since; -1 for none. O(places). */
+function placeHeld(places: readonly PlacedName[], was: PlacedName): number {
+  let held = -1;
+  let least = Infinity;
+  for (let k = 0; k < places.length; k += 1) {
+    const p = places[k]!;
+    const apart = Math.abs(p.dx - was.dx) + Math.abs(p.dy - was.dy);
+    if (sideOf(p) === sideOf(was) && apart < least) [held, least] = [k, apart];
+  }
+  return held;
+}
+
+/**
+ * Which of a member's alternates its name holds since the frame before, tried before the best of them;
+ * -1 for none, or for one on a backing: a star opening may have put it over a line it can now leave.
+ * O(alternates + rows of the member).
+ */
+export function alternateHeld(id: string, alternates: readonly PlacedName[]): number {
+  const row = rowDrawnLastFrame(id);
+  const held = row === null ? -1 : placeHeld(alternates, row.name);
+  return held < 0 || alternates[held]!.backed === true ? -1 : held;
+}
+
+/**
+ * Whether a lit picture names `own`'s concept on a fallback place that still shows, which it keeps
+ * though its own side has come out from under the chrome. At rest every name goes back to its own
+ * side, so none holds the ground another needs. O(fallbacks + rows of the concept).
+ */
+export function standsOnFallback(own: PlacedName, fallbacks: readonly PlacedName[] | undefined, chrome: readonly Box[]): boolean {
+  const row = fallbacks === undefined || F.attention.lit === null ? null : rowDrawnLastFrame(own.id);
+  if (row === null || row.admitted !== F.frame - 1 || sideOf(row.name) === sideOf(own)) return false;
+  const held = placeHeld(fallbacks!, row.name);
+  return held >= 0 && memberBlockShows(fallbacks!, held, held + 1, chrome);
 }
 
 /** Where a member stands in the fallback pass: named, or about to take a side because its own no longer fits, or because it had none. */
@@ -491,7 +534,8 @@ function drewLastFrame(row: DrawnName): boolean {
 
 /**
  * The row a member's capability name was drawn in on the frame before, null when none was: the one
- * that frame admitted, the side the member was going to, before one it was leaving. O(rows of the member).
+ * that frame admitted with room, the side the member was going to, before one it was leaving, which
+ * its own side is too while another name crowds it. O(rows of the member).
  */
 function rowDrawnLastFrame(id: string): DrawnName | null {
   const rows = F.names.names.get(id);
@@ -500,8 +544,8 @@ function rowDrawnLastFrame(id: string): DrawnName | null {
   for (let i = 0; i < rows.length; i += 1) {
     const row = rows[i]!;
     if (!drewLastFrame(row)) continue;
-    if (row.admitted === F.frame - 1) return row;
-    drawn ??= row;
+    if (row.admitted === F.frame - 1 && row.leaving !== F.frame - 1) return row;
+    if (drawn === null || (row.admitted === F.frame - 1 && drawn.admitted !== F.frame - 1)) drawn = row;
   }
   return drawn;
 }

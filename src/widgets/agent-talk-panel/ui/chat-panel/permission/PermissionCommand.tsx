@@ -31,7 +31,7 @@ export function PermissionCommand({ command, request }: { command: readonly Show
     <>
       <p
         data-testid="talk-permission-command"
-        className="whitespace-pre-wrap wrap-anywhere font-mono text-label leading-label text-[color:var(--color-text-primary)]"
+        className="whitespace-pre-wrap wrap-anywhere font-mono text-body leading-body text-[color:var(--color-text-primary)]"
       >
         <Shown parts={command} />
       </p>

@@ -27,13 +27,13 @@ export function OntologyResetSettings() {
   const runSaid = run && t(run.act === 'clear' ? 'clearingCount' : 'undoingCount', { done: run.done, total: run.total });
   const titleId = useId();
   const [open, setOpen] = useState(false);
-  const [askedCount, setAskedCount] = useState(0);
+  const [asked, setAsked] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
   const [undoing, setUndoing] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
   const ask = () => {
-    setAskedCount(reset.conceptCount);
+    setAsked(reset.conceptPaths);
     setFailure(null);
     setOpen(true);
   };
@@ -74,7 +74,7 @@ export function OntologyResetSettings() {
     setBusy(true);
     setFailure(null);
     try {
-      const cleared = await reset.clear();
+      const cleared = await reset.clear(asked);
       setOpen(false);
       toast.show(t('done', { count: cleared.moved.length }), 'success', {
         label: t('undo'),
@@ -89,7 +89,7 @@ export function OntologyResetSettings() {
 
   return (
     <>
-      {reset.ready && (reset.conceptCount > 0 || undoable || run) ? (
+      {reset.ready && (reset.conceptPaths.length > 0 || undoable || run) ? (
         <SettingsRow
           testId="app-settings-reset"
           settingId="folder-reset"
@@ -116,7 +116,7 @@ export function OntologyResetSettings() {
                   {t('undo')}
                 </Chip>
               ) : null}
-              {reset.conceptCount > 0 ? (
+              {reset.conceptPaths.length > 0 ? (
                 <Chip
                   data-testid="app-settings-reset-open"
                   size="lg"
@@ -143,7 +143,7 @@ export function OntologyResetSettings() {
           id={titleId}
           className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
         >
-          {t('dialogTitle', { count: askedCount })}
+          {t('dialogTitle', { count: asked.length })}
         </h2>
         <p className="mt-2 text-label leading-prose text-[color:var(--color-text-secondary)]">
           {t('dialogBody')}

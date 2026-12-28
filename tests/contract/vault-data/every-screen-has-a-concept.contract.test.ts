@@ -22,9 +22,11 @@ const CONCEPT_OF: Record<Screen, string> = {
   projects: 'capabilities/ontology-map',
   agents: 'capabilities/agent-connector-setup',
   atlasHand: 'capabilities/mac-app-use',
+  myConstellation: 'capabilities/growth-with-agents',
   changes: 'capabilities/change-review',
   git: 'capabilities/repository-source-control',
   workStatus: 'capabilities/agent-session-monitor',
+  tickets: 'capabilities/work-tickets',
 };
 
 const documentOf = (slug: string) => join(process.cwd(), 'docs/ontology', `${slug}.md`);

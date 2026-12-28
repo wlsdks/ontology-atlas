@@ -57,7 +57,7 @@ use snapshot::PreparedSnapshot;
 
 pub use evidence::concept_code_folder;
 /// Where files stand on the map of the folder a window holds.
-pub use evidence::places::{HeldMap, places_of_files};
+pub use evidence::places::{FilesAndCode, HeldMap, belongings_of_files, places_of_files};
 /// Whether a panic's message holds words of a vault, which the log never does.
 pub use layout::withholds_message;
 /// The answer about a picked folder, whose TypeScript the app writes with those of another area.

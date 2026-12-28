@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
+import { PROGRAM_SIZE_COMMAND } from '../ci/classify-change.mjs';
 import {
+  RELEASE_SIZE_CONFIG,
   cargoProgramPath,
   pinnedToolchain,
   programRunsOnHost,
@@ -83,4 +85,14 @@ test('a program is spawn-checked on its own target and on the static musl build 
   assert.equal(programRunsOnHost('x86_64-unknown-linux-musl', 'aarch64-unknown-linux-gnu'), false);
   assert.equal(programRunsOnHost('x86_64-apple-darwin', 'aarch64-apple-darwin'), false);
   assert.equal(programRunsOnHost('x86_64-unknown-linux-musl', null), false);
+});
+
+test('every shipping build of the program is given the crates built for size, and each is a crate of ours', () => {
+  const read = (file) => readFileSync(path.join(root, file), 'utf8');
+  const named = [...read(RELEASE_SIZE_CONFIG).matchAll(/^\[profile\.release\.package\.([a-z-]+)\]$/gm)].map((match) => match[1]);
+  assert.ok(named.length > 0);
+  assert.deepEqual(named.filter((name) => !existsSync(path.join(root, 'src-tauri/crates', name, 'Cargo.toml'))), []);
+  assert.ok(PROGRAM_SIZE_COMMAND.includes(`--config ${RELEASE_SIZE_CONFIG}`));
+  assert.ok(read('mcp/Dockerfile').includes(`--config ${RELEASE_SIZE_CONFIG}`));
+  assert.match(read('scripts/packaging/build-mcp-binary.mjs'), /'--release', '--config', path\.join\(root, RELEASE_SIZE_CONFIG\)/);
 });

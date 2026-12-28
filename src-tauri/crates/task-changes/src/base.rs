@@ -17,11 +17,10 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use crate::answer::Landed;
-use crate::git::{Git, NoAnswer, text};
+use hardened_git::{HeadMove, head_moves};
 
-/// The most rows of a log that are looked through.
-const MOST_MOVES: usize = 1000;
+use crate::answer::Landed;
+use crate::git::{Git, NoAnswer};
 
 /// All that the answer hangs on: the same key has the same bases.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -101,14 +100,14 @@ impl BaseKey {
             None => Vec::new(),
         };
         let created = of_the_branch.last();
-        let created = created.filter(|(_, why)| why.starts_with("branch: Created"));
+        let created = created.filter(|made| made.why.starts_with("branch: Created"));
         // The log of a second branch begins at what the task made in its first, and that is no start.
         let is_made_here = |commit: &String| {
             let mut rows = here.iter().chain(&of_the_branch);
-            rows.any(|(made, why)| made == commit && is_made(why))
+            rows.any(|row| row.commit == *commit && row.is_made())
         };
         let mut start = None;
-        for known in [self.began_at.as_ref(), created.map(|(commit, _)| commit)] {
+        for known in [self.began_at.as_ref(), created.map(|made| &made.commit)] {
             if let Some(commit) = known.filter(|commit| start.is_none() && !is_made_here(commit))
                 && is_there(git, folder, commit)?
             {
@@ -116,12 +115,12 @@ impl BaseKey {
             }
         }
         // Git makes a worktree with a row that gives no reason.
-        let first = here.last().filter(|(_, why)| why.is_empty());
-        let is_whole = first.is_some_and(|(commit, _)| start.as_ref() == Some(commit));
+        let first = here.last().filter(|row| row.why.is_empty());
+        let is_whole = first.is_some_and(|row| start.as_ref() == Some(&row.commit));
         let rows = here.into_iter().chain(of_the_branch);
-        let here = rows.filter(|(_, why)| is_made(why));
+        let here = rows.filter(HeadMove::is_made);
         Ok(Made {
-            here: here.map(|(commit, _)| commit).collect(),
+            here: here.map(|row| row.commit).collect(),
             start,
             is_whole,
         })
@@ -237,44 +236,11 @@ impl Made {
     }
 }
 
-/// Whether a row of a log tells of a commit made there, and not of one that was moved to.
-fn is_made(why: &str) -> bool {
-    const ALWAYS: [&str; 4] = ["commit", "cherry-pick", "revert", "am"];
-    /// The steps of a rebase, also of one that a pull runs, that write a commit.
-    const STEPS: [&str; 7] = [
-        "(pick)",
-        "(reword)",
-        "(edit)",
-        "(squash)",
-        "(fixup)",
-        "(continue)",
-        "(merge)",
-    ];
-    let (act, _) = why.split_once(": ").unwrap_or((why, ""));
-    let mut words = act.split(' ');
-    words.next().is_some_and(|word| ALWAYS.contains(&word))
-        || words.next_back().is_some_and(|step| STEPS.contains(&step))
-        || why.contains(": Merge made by ")
-}
-
-/// The commits stood at and why, the newest first; none where Git keeps no log or cannot read it.
-fn log_of(git: &Git, folder: &Path, name: &str) -> Result<Vec<(String, String)>, NoAnswer> {
-    let asked = [
-        "log",
-        "-g",
-        &format!("--max-count={MOST_MOVES}"),
-        "--format=%H %gs",
-        name,
-        "--",
-    ];
-    let (Some(0), printed) = git.ended(folder, &asked, None)? else {
-        return Ok(Vec::new());
-    };
-    let rows = text(&printed);
-    let rows = rows.lines().filter_map(|row| row.split_once(' '));
-    Ok(rows
-        .map(|(commit, why)| (commit.to_string(), why.to_string()))
-        .collect())
+fn log_of(git: &Git, folder: &Path, name: &str) -> Result<Vec<HeadMove>, NoAnswer> {
+    head_moves(name, |asked| {
+        let (code, printed) = git.ended(folder, asked, None)?;
+        Ok((code == Some(0)).then_some(printed))
+    })
 }
 
 /// What `newest` have in their history and `without` do not.

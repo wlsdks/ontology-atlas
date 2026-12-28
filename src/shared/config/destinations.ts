@@ -54,10 +54,10 @@ interface Destination extends Door {
 
 /**
  * The rail's groups in order, a gap between two: an organization folder's own screens and what an agent
- * works from, then the loop of one piece of work in time order (what waits on you, an agent works, you
- * review, you commit), then what is set up once.
+ * works from, then the loop of one piece of work in time order (what waits on you, an agent works, what
+ * its ticket says, you review, you commit), then what is set up once, then what is the person's own.
  */
-const RAIL_GROUPS = ['read', 'loop', 'setup'] as const;
+const RAIL_GROUPS = ['read', 'loop', 'setup', 'me'] as const;
 type RailGroup = (typeof RAIL_GROUPS)[number];
 
 /** In the order the shortcut sheet and the palette list them; the rail orders by `rail`. */
@@ -180,18 +180,26 @@ const DESTINATIONS = {
     in: { codebase: 'tile', wiki: 'tile', organization: 'tile', none: 'tile' },
     rail: { group: 'setup', place: 2, hint: true },
   },
+  // One person's own days and abilities with agents, counted from the repository around a codebase folder.
+  myConstellation: {
+    address: { to: '/$locale/my-constellation/' },
+    // `m` belongs to Map and `c` to MCP; `i` is the person speaking of themselves.
+    key: 'i', icon: 'constellation', name: 'myConstellation',
+    in: { codebase: 'tile' },
+    rail: { group: 'me', place: 1, hint: true },
+  },
   changes: {
     address: { to: '/$locale/changes/' },
     key: 'b', icon: 'merged', name: 'changes',
     in: { codebase: 'tile', example: 'tile', none: 'tile' },
-    rail: { group: 'loop', place: 3, hint: true },
+    rail: { group: 'loop', place: 4, hint: true },
     alsoAt: ['/unknowns'],
   },
   git: {
     address: { to: '/$locale/git/' },
     key: 'g', icon: 'git', name: 'git',
     in: { codebase: 'tile', wiki: 'tile', organization: 'tile' },
-    rail: { group: 'loop', place: 4, hint: true, badge: true },
+    rail: { group: 'loop', place: 5, hint: true, badge: true },
   },
   // Which agent session works in which worktree; it reads a repository, not the open folder.
   workStatus: {
@@ -200,6 +208,14 @@ const DESTINATIONS = {
     key: 'w', icon: 'workshop', name: 'workStatus',
     in: { codebase: 'tile', none: 'tile' },
     rail: { group: 'loop', place: 2, hint: true },
+  },
+  // What each piece of an agent's work set out to do, and what came of it.
+  tickets: {
+    address: { to: '/$locale/tickets/' },
+    // `t` belongs to Today and `c` to MCP; `k` keeps the word's hard sound.
+    key: 'k', icon: 'ticket', name: 'tickets',
+    in: { codebase: 'tile' },
+    rail: { group: 'loop', place: 3, hint: true },
   },
 } as const satisfies Record<string, Destination>;
 
@@ -275,7 +291,8 @@ export const RAIL_ORDER: readonly RailDestinationId[] = RAIL_GROUPS.flatMap((gro
 
 /**
  * The indexes of `ids` where a gap opens: where the group changes after a first tile. A tool group
- * of one tile joins the next one instead, so a lone tool never stands between two gaps.
+ * of one tile joins the next one instead, so a lone tool never stands between two gaps; the person's own
+ * tile joins none.
  */
 export function railGroupStarts(ids: readonly RailDestinationId[]): ReadonlySet<number> {
   const groupOf = (index: number) => DECLARED[ids[index]!].rail?.group ?? 'read';
@@ -283,7 +300,7 @@ export function railGroupStarts(ids: readonly RailDestinationId[]): ReadonlySet<
   const starts = new Set(runs.slice(1));
   runs.forEach((start, run) => {
     const next = runs[run + 1];
-    if (next !== undefined && next - start === 1 && groupOf(start) !== 'read') starts.delete(next);
+    if (next !== undefined && next - start === 1 && groupOf(start) !== 'read' && groupOf(next) !== 'me') starts.delete(next);
   });
   return starts;
 }

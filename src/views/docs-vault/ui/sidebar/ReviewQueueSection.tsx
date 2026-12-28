@@ -8,7 +8,7 @@ import { controlClass } from "@/shared/ui/control-class";
 import { Link } from "@/shared/ui/routing/link";
 
 export interface ReviewQueueSectionProps {
-  /** What Review lists in the whole folder: raised questions and code that moved, a concept once. */
+  /** What Review lists in the whole folder, a concept once. */
   toReview: ToReviewCounts | null;
   t: ReturnType<typeof useTranslations<"vaultWidgets.parts.sidebar">>;
 }

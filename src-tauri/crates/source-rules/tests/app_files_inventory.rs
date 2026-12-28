@@ -289,6 +289,7 @@ fn file_name_in(text: &str) -> Option<&str> {
 fn shown(line: &Line) -> String {
     match line.place {
         Place::Vault => format!(".ontology-atlas/{}", line.path),
+        Place::Repository => format!("<git common folder>/ontology-atlas/{}", line.path),
         _ => line.path.clone(),
     }
 }

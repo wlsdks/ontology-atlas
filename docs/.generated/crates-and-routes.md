@@ -22,6 +22,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `hook-relay` | foundation | hosted-sessions | Carries what one hook of an agent reports to the running app, and prints what the app answers |
 | `iso-time` | foundation | shared | A moment as JavaScript writes and reads it: toISOString and Date.parse |
 | `machine-calls` | foundation | machine | The only code that lists, signals or measures the processes of this computer, where its programs are found, what room its disks have, and where the person's home folder is |
+| `masked-words` | foundation | shared | What a person or an agent wrote, with what may be a secret masked, for the lines Atlas keeps of a work |
 | `rfc3339-time` | foundation | shared | A moment as RFC 3339 text, read and printed byte for byte as the app's stored records hold it |
 | `secret-text` | foundation | shared | Which names, words and addresses hold a secret, and a text with them masked |
 | `session-signals` | foundation | hosted-sessions | When to ask Claude Code for its session list: as soon as a session's state changes, and hardly ever while none does |
@@ -36,6 +37,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `vault-index` | foundation | vault | Rebuildable full-text index of a vault's Markdown files, kept in the OS cache directory |
 | `whole-characters` | foundation | shared | JSON a JavaScript program wrote, with half of a UTF-16 pair read as U+FFFD |
 | `wire-shape` | foundation | shared | The attributes that spell a type for the wire, refuse a shape the page could misread, and list the codes of a failure |
+| `work-tickets` | foundation | hosted-sessions | The tickets agents write about their work, one Markdown file each in the Git folder all worktrees share, and what Git says of them |
 | `agent-file-scan` | rule | harness | Which of a repository's agent files Atlas may read, the part of each it keeps, and what one pass over them finds |
 | `agent-programs` | rule | agent-setup | What each agent program does its own way: one file a program and one list |
 | `analysis-archive-format` | rule | connected-source | The analysis records of a vault: where they are kept, what a record file is called and the one reader of their format |
@@ -135,6 +137,7 @@ From `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-route-tree.
 | `/library` | `_app` | yes | `src/app/routes/$locale/_app/library.tsx` |
 | `/mcp` | `_app` | yes | `src/app/routes/$locale/_app/mcp.tsx` |
 | `/measures` | `_app` | yes | `src/app/routes/$locale/_app/measures.tsx` |
+| `/my-constellation` | `_app` | yes | `src/app/routes/$locale/_app/my-constellation.tsx` |
 | `/ontology` | `_app` | yes | `src/app/routes/$locale/_app/ontology/index.tsx` |
 | `/ontology/edit` | `_app` | yes | `src/app/routes/$locale/_app/ontology/edit.tsx` |
 | `/ontology/insights` | `_app` | yes | `src/app/routes/$locale/_app/ontology/insights.tsx` |
@@ -146,6 +149,7 @@ From `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-route-tree.
 | `/project/new` | `_app` | yes | `src/app/routes/$locale/_app/project/new.tsx` |
 | `/projects` | `_app` | yes | `src/app/routes/$locale/_app/projects.tsx` |
 | `/teach` | `_app` | yes | `src/app/routes/$locale/_app/teach.tsx` |
+| `/tickets` | `_app` | yes | `src/app/routes/$locale/_app/tickets.tsx` |
 | `/today` | `_app` | yes | `src/app/routes/$locale/_app/today.tsx` |
 | `/topology` | `_app` | yes | `src/app/routes/$locale/_app/topology.tsx` |
 | `/unknowns` | `_app` | yes | `src/app/routes/$locale/_app/unknowns.tsx` |

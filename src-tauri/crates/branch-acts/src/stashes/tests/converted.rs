@@ -6,7 +6,7 @@ use std::process::Command;
 
 use super::*;
 use crate::switching::{ChangesGo, Goal};
-use crate::test_repository::stashed_on_the_way;
+use crate::test_support::stashed_on_the_way;
 
 const FEATURE: &str = "기능/결제";
 const TEXT: &str = "새 글 a.txt";
@@ -32,6 +32,9 @@ fn line_ends_that_would_not_come_back_are_refused_with_the_files() {
         "ends-auto",
         &[(".gitattributes", "* text=auto\n"), (TEXT, "a\n")],
     );
+    // Git for Windows writes CRLF for them of itself.
+    repo.git(&["config", "core.autocrlf", "false"]);
+    repo.git(&["config", "core.eol", "lf"]);
     repo.branch_with(FEATURE, &[("b.md", "b\n")]);
     repo.write(TEXT, "a\r\nmine\r\n");
     repo.write("새 것.txt", "one\r\n");

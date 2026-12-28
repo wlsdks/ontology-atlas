@@ -20,6 +20,8 @@ export async function narrowPageTo(page: Page, width: number, window: { width: n
   const rooms = `${PAGE_RIGHT_ROOM_VAR}: ${window.width - rail - width}px !important; ${TITLE_BAR_END_ROOM_VAR}: ${endRoom}px !important;`;
   await page.addStyleTag({ content: `:root { ${rooms} } /* ${ROOMS} */` });
   await expect.poll(() => page.getByTestId("app-shell-body-slot").evaluate((pane) => pane.clientWidth)).toBe(Math.min(width, window.width - rail - SHEET_GAP));
+  // The title bar folds a frame after the page narrows, and its views' row then moves the page down.
+  await waitFrames(page, 3);
 }
 
 /** As if the panel was hidden again. */

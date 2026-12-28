@@ -593,6 +593,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       // The right-pinned inspector stands in by the panel's width (`app/globals.css`), so the
       // two never cover each other.
       data-agent-panel-open={agentDockOpen ? 'true' : 'false'}
+      // `overflow-clip`, not `hidden`: the talk's ground waits past the right edge, and what brings a control
+      // into view would scroll the whole map sideways to it.
       // Both docks are sized by drag to one remembered width, which the reservation reads through
       // `--agent-panel-width`; the two branches never open at once.
       style={
@@ -600,7 +602,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           ? ({ '--agent-panel-width': talkRoom, '--agent-dock-reach': talkRoom } as CSSProperties)
           : undefined
       }
-      className="relative flex h-full w-full overflow-hidden bg-[color:var(--color-canvas)]"
+      className="relative flex h-full w-full overflow-clip bg-[color:var(--color-canvas)]"
     >
       {/* The map's column carries the map's own ground from the page's first frame: the map view
          mounts a task later, and the page's warm canvas showing until then cut to the map's cool

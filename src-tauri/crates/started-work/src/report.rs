@@ -11,8 +11,8 @@ use agent_talk::report_request::{BEFORE_REQUEST, REPORT_REQUEST};
 use atlas_contract::wire;
 
 use crate::branch_name::in_one_line;
-use crate::masked_words::masked;
 use crate::what_came::ReportAsked;
+use masked_words::masked;
 
 /// What Start adds to this message, if anything: nothing to an empty one, which begins no turn.
 pub(crate) fn request_behind(message: &str) -> Option<&'static str> {

@@ -3,6 +3,8 @@ import { flushSync } from 'react-dom';
 
 /** On the list and on the content of a page of both: which of the two a page narrower than the fold line leaves out. */
 export const FOLDED_AWAY = '@max-fold/page:hidden';
+/** The same for a page whose content needs the whole width of a small window. */
+export const FOLDED_AWAY_WIDE = '@max-wide/page:hidden';
 
 export interface FoldedList {
   /** On a narrow page the list stands where the content would. */

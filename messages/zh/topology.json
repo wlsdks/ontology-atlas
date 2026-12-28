@@ -220,7 +220,7 @@
     "activityGroupAriaLabel": "智能体活动"
   },
   "recheckLine": {
-    "due": "待审阅 {total} · 确认后有改动 {changed} · 待决定 {raised}",
+    "due": "待审阅 {total} · 确认后有改动 {changed}",
     "opensReview": "点击打开审阅",
     "unmeasured": "还没有与代码对照 · 连接代码文件夹",
     "dueShort": "待审阅 {total}",

@@ -52,7 +52,6 @@ export function AllProjectsPage() {
   return (
     <div data-testid="all-projects" className="flex h-full min-h-full flex-1 flex-col bg-[color:var(--color-map-ground)]">
       <PageHeaderBar
-        frame="panes"
         isOverFolders
         title={t('title')}
         actions={isEmpty ? undefined : <Button variant="ghost" size="sm" onClick={() => void choose()} data-testid="all-projects-choose">{t('choose')}</Button>}

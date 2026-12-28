@@ -182,7 +182,6 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
         className="flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]"
       >
         <PageHeaderBar
-          frame="page"
           title={t('measures.title')}
           actions={place === 'header' ? findAction : null}
           door={dockShown ? <OrganizationConversationDoor screen="measures" agent={find.agent} onClose={find.dock.onClose} /> : null}
@@ -207,8 +206,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
             <FeatureStage
               data-testid="measures-no-folder"
               art={() => <MeasuresArtwork />}
-              title={t('measures.title')}
-              body={t('measures.purpose')}
+              title={t('measures.purpose')}
               action={<OpenVaultCta testId="measures-open-vault" />}
             />
           ) : state === 'no-goal' ? (

@@ -250,11 +250,13 @@ test("a refused Put back is read whole over the foot, wherever its row stood", a
   await heldLine(page).getByRole("button").click();
   const press = held(page).getByRole("button", { name: "Put back .env" });
   await expect(press).toBeInViewport();
-  // The row at the very floor.
-  await column.evaluate((element) => {
+  // The row at the very floor, which there is room for once the list has unfolded.
+  await expect.poll(() => column.evaluate((element) => {
     const row = element.querySelector('[aria-label="Put back .env"]')!.closest("li")!;
-    element.scrollBy(0, row.getBoundingClientRect().bottom - element.getBoundingClientRect().bottom);
-  });
+    const away = () => row.getBoundingClientRect().bottom - element.getBoundingClientRect().bottom;
+    element.scrollBy(0, away());
+    return Math.abs(Math.round(away()));
+  })).toBe(0);
   await press.click();
   const words = held(page).getByRole("alert").locator("p");
   await expect(words).toContainText("Move that file somewhere else");

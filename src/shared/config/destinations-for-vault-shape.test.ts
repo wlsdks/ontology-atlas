@@ -66,15 +66,15 @@ function drawn(ids: ReadonlySet<DestinationId>): string {
 }
 
 describe('railDestinationsForVaultShape', () => {
-  it('draws Map, Harness, Wiki, then Needs you, the board, Review, Git, then Agents and Atlas Hand, for both, a map alone, an empty folder, no folder, and a codebase folder with organization documents', () => {
+  it('draws Map, Harness, Wiki, then Needs you, the board, Tickets, Review, Git, then Agents and Atlas Hand, then My constellation, for both, a map alone, an empty folder, no folder, and a codebase folder with organization documents', () => {
     for (const parts of [shape({ map: true, wiki: true }), shape({ map: true }), shape({}), shape({ map: true, organization: true }), null, undefined]) {
-      expect(drawn(railDestinationsForVaultShape(parts))).toBe('map architecture library | forYou workStatus changes git | agents atlasHand');
+      expect(drawn(railDestinationsForVaultShape(parts))).toBe('map architecture library | forYou workStatus tickets changes git | agents atlasHand | myConstellation');
     }
   });
 
-  it('draws the Automations tile on the codebase rail while a scheduled run is going or unread, last', () => {
+  it('draws the Automations tile on the codebase rail while a scheduled run is going or unread, last of what is set up', () => {
     const busy = railDestinationsForVaultShape(shape({ map: true }), new Set<DestinationId>(['automations']));
-    expect(drawn(busy)).toBe('map architecture library | forYou workStatus changes git | agents atlasHand automations');
+    expect(drawn(busy)).toBe('map architecture library | forYou workStatus tickets changes git | agents atlasHand automations | myConstellation');
   });
 
   it('keeps the wiki rail, and an organization rail with a typed document, as the folder earns them, Automations included', () => {
@@ -96,6 +96,11 @@ describe('railDestinationsForVaultShape', () => {
   it('draws the Automations tile of an organization folder with no typed document while a run is going or unread', () => {
     const busy = railDestinationsForVaultShape(shape({ organization: true }), new Set<DestinationId>(['automations']));
     expect(drawn(busy)).toBe('teach organization | git agents atlasHand automations');
+  });
+
+  it('keeps the gap before My constellation where Agents stands alone, as without Atlas Hand', () => {
+    const withoutHand = new Set([...railDestinationsForVaultShape(shape({ map: true }))].filter((id) => id !== 'atlasHand'));
+    expect(drawn(withoutHand)).toBe('map architecture library | forYou workStatus tickets changes git | agents | myConstellation');
   });
 
   it('leaves Automations to its key: the destinations keep it while the rail drops it', () => {

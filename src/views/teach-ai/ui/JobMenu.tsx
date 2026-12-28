@@ -31,7 +31,7 @@ type Step = { kind: 'menu' } | { kind: 'rename' } | { kind: 'remove'; seen: Prom
 function placeUnder(strip: HTMLElement, box: HTMLElement): number {
   const name = strip.querySelector('[role=tab][aria-selected=true] > span')?.getBoundingClientRect();
   const from = strip.getBoundingClientRect().left;
-  const row = strip.closest<HTMLElement>('[data-page-toolbar]');
+  const row = strip.closest<HTMLElement>('[data-page-header-row]');
   const end = row ? row.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(row).paddingRight) : Number.POSITIVE_INFINITY;
   return Math.max(0, Math.min(name?.left ?? from, end - box.offsetWidth) - from);
 }

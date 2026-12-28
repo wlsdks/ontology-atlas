@@ -85,9 +85,11 @@ fn a_return_names_a_staged_new_file_that_leaves_it_no_room() {
                 }
                 repo.write(mine, "a day of work\n");
                 repo.git(&["add", "."]);
+                let first = theirs.split('/').next().unwrap();
+                let has_room = fs::symlink_metadata(repo.work.join(first)).is_err();
                 take_on(&repo, mine, later);
                 // A new file of the stash goes to the disk alone, where nothing stands then.
-                if later == "gone from disk" && !was_committed {
+                if (has_room || later == "gone from disk") && !was_committed {
                     let staged = repo.git(&["ls-files", "-s"]);
                     repo.give_back(&stash);
                     assert_eq!(repo.git(&["ls-files", "-s"]), staged);

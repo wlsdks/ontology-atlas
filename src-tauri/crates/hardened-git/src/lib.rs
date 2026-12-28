@@ -18,6 +18,7 @@ mod direct_read;
 mod environment;
 mod filter_values;
 mod git_folder;
+mod head_moves;
 mod history_state;
 mod index_copy;
 mod kept_index;
@@ -52,6 +53,7 @@ pub use config_overrides::{
 };
 pub use config_overrides::{own_commit_goes_unsigned, repository_network_program};
 pub use environment::{environment_with_search_path, git_env};
+pub use head_moves::{HeadMove, head_moves};
 pub use history_state::HistoryState;
 pub use kept_index::KeptIndexes;
 pub use last_moment::{ending_by, last_moment};

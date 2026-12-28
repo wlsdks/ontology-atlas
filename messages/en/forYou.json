@@ -28,7 +28,6 @@
   "groupCheck": "Questions to check",
   "groupHarness": "Claude Code memory proposals",
   "groupAgeAll": "All first proposed {age} ago",
-  "groupAgeStopped": "Stopped",
   "ago": "{age} ago",
   "stoppedFor": "Stopped {age}",
   "stoppedForAtLeast": "Stopped over {age}",
@@ -98,6 +97,22 @@
       "projects_folder_change": {
         "title": "Atlas closed before it recorded which projects you opened",
         "look": "Open that folder again to see which are open now."
+      },
+      "ticket_write": {
+        "title": "Atlas closed before it recorded whether your ticket was written",
+        "look": "Look for it in Tickets. If it is not there, write it again."
+      },
+      "ticket_settle": {
+        "title": "Atlas closed before it recorded what you decided about work that was left",
+        "look": "Tickets shows what is still left. Decide again there if it is not as you wanted."
+      },
+      "ticket_remove": {
+        "title": "Atlas closed before it recorded whether {on} was deleted or put back",
+        "look": "Tickets shows whether it is there now. One that is gone can no longer be put back, but its branch and its changes stay."
+      },
+      "tickets_rule_add": {
+        "title": "Atlas closed before it recorded whether the ticket rule was added",
+        "look": "Look at the end of AGENTS.md and CLAUDE.md in the project. A file that got the rule has a part called “Tickets” there."
       }
     },
     "about": "About",
@@ -108,11 +123,8 @@
     "notDismissed": "Atlas could not write this down, so the row stays.",
     "notRead": "Atlas could not read its own record of changes, so one without an ending may be missing here."
   },
-  "questionLine": "Line {line}",
   "answer": {
-    "does": "{agent} writes it into the document. You can undo it. Your answer and the files the agent reads go to its provider.",
-    "language": "It is written in the document's language.",
-    "body": "Body",
+    "does": "{agent} writes it into the document and removes the question{line, plural, =0 {} other { on line {line, number}}}. You can undo it. Your answer and the files the agent reads go to its provider.",
     "yours": "Your answer",
     "again": "Write here to answer again",
     "discard": "Discard answer",
@@ -127,14 +139,14 @@
     "copy": "Copy answer",
     "copied": "Copied",
     "copyFailed": "Could not copy",
-    "preview": "What goes into the document"
+    "lineGoes": "Recording the answer removes this line",
+    "mark": "The answer is dated with {stamp}"
   },
   "turn": {
     "connecting": "Connecting to {agent}",
     "cancel": "Cancel",
     "writing": "{agent} is writing it into the document",
     "stop": "Stop",
-    "meanwhile": "You can look at other items meanwhile.",
     "asking": "{agent} needs your permission",
     "seeRequest": "See the request",
     "written": "Written into the document",
@@ -147,7 +159,6 @@
     "unchanged": "{agent} did not finish. The document did not change.",
     "partly": "This is not finished. The document was partly changed.",
     "unread": "{agent} finished, but Atlas could not read the document. Check the document.",
-    "noUndo": "This one cannot be undone.",
     "undoDoes": "Undo opens the question again.",
     "undoAlso": "Undo also puts back {count, plural, =1 {{first}} =2 {{first} and {second}} other {{first}, {second} and {more, number} more}}.",
     "undoPartly": "Only part was put back.",
@@ -219,9 +230,7 @@
   },
   "document": {
     "includes": "Covers",
-    "excludes": "Leaves out",
-    "unverified": "Unverified lines here",
-    "code": "Code"
+    "excludes": "Leaves out"
   },
   "fact": {
     "task": "The task",
@@ -251,6 +260,7 @@
     "keep": "Keep",
     "improve": "Open in Improve",
     "notNow": "Not now",
+    "tickets": "See it in Tickets",
     "map": "Show on the map",
     "decide": "Decide in the document"
   },
@@ -261,24 +271,14 @@
   "undo": "Undo",
   "harnessFailed": "The Harness proposal could not be changed. Try again in Harness.",
   "calm": "Nothing needs you now",
-  "calmBody": "When an agent leaves something for you to decide, it appears here.",
+  "calmBody": "What a stopped agent or a document asks appears here.",
   "toReview": {
     "title": "{count, plural, one {# thing is} other {# things are}} waiting in Review",
     "untold": "{count, plural, one {# concept} other {# concepts}} could not be compared with the code",
     "body": "No agent's question waits here. Review lists the concepts whose description may no longer fit the code.",
     "open": "Open Review"
   },
-  "calmFacts": {
-    "title": "What Atlas is watching",
-    "working": "<b>{running}</b> Claude Code {running, plural, one {session is} other {sessions are}} working, and none is stopped",
-    "questions": "This folder's {read} documents hold <b>{open, plural, one {# open question} other {# open questions}}</b>",
-    "checked": "The last check for memory proposals was <b>{when}</b>",
-    "todayAt": "today at {time}"
-  },
-  "recent": "Recently decided notes",
-  "recentKept": "Kept {date} · {sessions} sessions since",
-  "recentNotNow": "Not now on {date}",
-  "recentNever": "Stopped showing on {date}",
+  "recent": "Settled lately",
   "verdict": {
     "helped": "It helped",
     "same": "No change",
@@ -325,5 +325,12 @@
     "vault": "Unverified"
   },
   "organizationRedirect": "In an organization folder, what needs you is on Today, so this opened Today.",
-  "groupKept": "To decide"
+  "groupKept": "To decide",
+  "asks": "This document asks",
+  "asked": "This document asked this",
+  "calmWorking": "{running, plural, one {# Claude Code session is} other {# Claude Code sessions are}} working",
+  "seeWork": "See Work",
+  "settled": {
+    "on": "Answered {date}"
+  }
 }

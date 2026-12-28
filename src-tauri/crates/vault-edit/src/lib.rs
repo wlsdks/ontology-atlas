@@ -25,6 +25,7 @@
 //! | Where does a description edited in the concept panel go? | `editor_description.rs` |
 //! | How is a concept marked as checked against its code? | `evidence_mark.rs` |
 //! | What would an agent's patch of one note leave? | `patch_preview.rs` |
+//! | Where does a person's own answer go? | `person_answer.rs` |
 //! | A file read for editing | `source_document.rs` |
 //! | How is the work of a change counted? | `work.rs` |
 
@@ -42,6 +43,7 @@ mod key_patch;
 mod new_node;
 mod node_fields;
 mod patch_preview;
+mod person_answer;
 mod relation_keys;
 mod relative_links;
 mod reservation;
@@ -81,6 +83,7 @@ pub use node_fields::{
     FieldPatch, NodeFields, key_changes, normalized_references, patched, stored_setting,
 };
 pub use patch_preview::{PreviewRefusal, preview_patch};
+pub use person_answer::with_person_answer;
 pub use relation_keys::{
     NameResolver, RelationEdit, WRITE_RELATION_TYPES, edit_relation, exists, notes_about,
     relation_key, typed_containment,

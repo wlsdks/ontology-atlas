@@ -58,7 +58,7 @@ export function AgentToolRows({
 function RowTarget({ row, onHoverSlug }: { row: ToolRowView; onHoverSlug?: (slug: string | null) => void }) {
   const t = useTranslations('vaultAgentPanel');
   if (row.titles.length === 0) {
-    return row.fallback ? <span data-testid="agent-tool-target" className={CHAT_TOOL_TARGET_CLASS}>{` · ${row.fallback}`}</span> : null;
+    return row.fallback ? <span data-testid="agent-tool-target" className={CHAT_TOOL_TARGET_CLASS}>{row.fallback}</span> : null;
   }
   const named = row.titles.map((title, index) => (
     <span
@@ -75,13 +75,12 @@ function RowTarget({ row, onHoverSlug }: { row: ToolRowView; onHoverSlug?: (slug
   if (row.moreCount > 0) {
     return (
       <span className={CHAT_TOOL_TARGET_CLASS}>
-        {` · ${t('toolRow.more', { names: row.titles.join(', '), count: row.moreCount })}`}
+        {t('toolRow.more', { names: row.titles.join(', '), count: row.moreCount })}
       </span>
     );
   }
   return (
     <span className={CHAT_TOOL_TARGET_CLASS}>
-      {' · '}
       {named.flatMap((name, index) => (index === 0 ? [name] : [', ', name]))}
     </span>
   );

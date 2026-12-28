@@ -18,8 +18,8 @@ use super::undoing::{MergeUndone, ToUndo};
 use super::*;
 use crate::refusal::NotForeseen;
 #[cfg(unix)]
-use crate::test_repository::git_in;
-use crate::test_repository::{Planted, names, run_in};
+use crate::test_support::git_in;
+use crate::test_support::{Planted, names, run_in};
 
 mod as_plain_git;
 #[cfg(unix)]
@@ -138,7 +138,7 @@ fn undone(undo: &ToUndo) -> Became<MergeUndone, BranchActFailure> {
 }
 
 /// What a merge left: its trees, its parents and its message, and every file.
-fn result(repo: &Planted) -> (String, crate::test_repository::Everything) {
+fn result(repo: &Planted) -> (String, crate::test_support::Everything) {
     let mut all = repo.everything();
     // The hash of the merge commit holds its second.
     all.git.remove(2);

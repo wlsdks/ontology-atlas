@@ -31,6 +31,11 @@ export interface PlacedName {
   tail?: { dx: number; width: number; font: string };
 }
 
+/** Which side of its mark a name stands on: right, left, above or below; two names on different sides never overlap. */
+export function sideOf(n: PlacedName): number {
+  return n.align === "left" ? 0 : n.align === "right" ? 1 : n.dy < 0 ? 2 : 3;
+}
+
 export interface NameAdmission {
   step: number;
   names: readonly PlacedName[];

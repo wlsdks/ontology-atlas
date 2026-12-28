@@ -228,8 +228,19 @@ fn run_once_before_any_wait() {
 
 impl Live {
     pub fn start(environment: &[(&str, &str)]) -> Self {
+        Self::of(command(environment))
+    }
+
+    /// The server started in `folder`, as an agent starts it where it works.
+    pub fn start_in(folder: &Path, environment: &[(&str, &str)]) -> Self {
+        let mut command = command(environment);
+        command.current_dir(folder);
+        Self::of(command)
+    }
+
+    fn of(mut command: Command) -> Self {
         run_once_before_any_wait();
-        let mut child = command(environment).spawn().expect("spawn the server");
+        let mut child = command.spawn().expect("spawn the server");
         let stdin = child.stdin.take();
         let stdout = child.stdout.take().expect("stdout");
         let (sender, answers) = mpsc::channel();

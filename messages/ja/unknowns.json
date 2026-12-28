@@ -34,7 +34,6 @@
   "doneMeans": "英語の項目は「残っている質問なし、{date}に{subject, select, run {実行} other {回答}}」という意味です。",
   "answerPlaceholder": "答えを書いてください",
   "resultPlaceholder": "実行して分かったことを書いてください",
-  "answerEmpty": "（答え）",
   "answerLabel": "あなたの答え",
   "resultLabel": "実行して分かったこと",
   "answerAction": "答えを文書に記録",

@@ -48,6 +48,11 @@ describe("the Hex board in relief, with reduced motion", () => {
     board = await openSimulatedHexBoard({ graph: FROZEN_GRAPH, relief: true, reducedMotion: true });
     if (regions) board.pressButton("hex-board-regions-only");
     board.settle();
+    // The board fits a small window with tiles too small to name.
+    for (let press = 0; press < 4 && !regions && board.drawn().band !== "names"; press += 1) {
+      board.key("+");
+      board.settle();
+    }
     expect(board.drawn().band).toBe(regions ? "regions" : "names");
     expect(await misses(seed)).toEqual([]);
   });

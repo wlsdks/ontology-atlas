@@ -206,25 +206,35 @@ describe('creating a document next to a concept of a near title', () => {
 });
 
 describe('a write that takes the open document off the folder', () => {
-  const docOf = (slug: string) => ({ slug, path: `${slug}.md`, title: 'Legacy', frontmatter: {}, mtime: 1000 });
+  const docOf = (slug: string, mtime = 1000) => ({ slug, path: `${slug}.md`, title: 'Legacy', frontmatter: {}, mtime });
 
-  /** The document page's address verdict beside its write actions, over a folder whose documents `setSlugs` replaces. */
+  /** The document page's address verdict beside its write actions, over a folder whose documents `setSlugs` and `setMtime` replace. */
   function renderPage() {
     return renderHook(() => {
       const [slugs, setSlugs] = useState<string[]>([SLUG]);
       const [query, setQuery] = useState<string | null>(SLUG);
-      const docs = slugs.map(docOf);
+      const [mtime, setMtime] = useState(1000);
+      const docs = slugs.map((slug) => docOf(slug, mtime));
       const docsBySlug = new Map(docs.map((doc) => [doc.slug, doc]));
       const address = { writeAddress: ({ slug }: { slug: string | null }) => setQuery(slug), generalDocsAddress: '/docs/' } as never;
-      const vault = { manifest: { docs, backlinkSources: {} }, docsBySlug, normalizedQuerySlug: query, selectedSlug: SLUG, selectedDoc: docOf(SLUG), takeSelected: vi.fn() } as never;
+      const vault = { manifest: { docs, backlinkSources: {} }, docsBySlug, normalizedQuerySlug: query, selectedSlug: SLUG, selectedDoc: docOf(SLUG, mtime), takeSelected: vi.fn() } as never;
       const src = { recentKey: 'local', vaultScopeSettled: true, rememberRecent: vi.fn(), replaceInLists: vi.fn() } as never;
       const { missingQuerySlug, appTouchedSlugsRef } = useQuerySlugVerdict({ address, vault, src });
       const actions = useDocWriteActions({
         address, vault, src, appTouchedSlugsRef, access: { canEditCurrent: true, setWriteOnOpen: () => undefined } as never, setAdvancedOpen: vi.fn(), closePopovers: vi.fn(),
       });
-      return { actions, missingQuerySlug, query, setSlugs };
+      return { actions, missingQuerySlug, query, setSlugs, setMtime };
     });
   }
+
+  it('deletes the document the question was about, not one an agent wrote while it stood open', async () => {
+    const { result } = renderPage();
+    localVault.deleteDoc.mockReset().mockResolvedValue(undefined);
+    act(() => result.current.actions.handleDeleteCurrent());
+    act(() => result.current.setMtime(2000));
+    await act(() => result.current.actions.confirmDelete());
+    expect(localVault.deleteDoc).toHaveBeenCalledWith(SLUG, { expectedMtime: 1000 });
+  });
 
   it.each([
     { name: 'a rename', after: ['capabilities/renamed', 'domains/kept'], query: 'capabilities/renamed' },

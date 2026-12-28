@@ -38,6 +38,7 @@ const FOR_TESTS: Record<string, string> = {
   'map-model: domain_order_after': 'the recorded models hold the order a map already showed',
   'map-model: write_carried': 'the page writes a request in TypeScript; Rust tests write theirs with it',
   'map-model: write_held': 'the page writes a request in TypeScript; Rust tests write theirs with it',
+  'masked-words: NAMELESS': 'made-up secrets that no name announces, which each crate that writes a person\'s words holds its own files to',
   'mcp-server: judged_pages': 'the test-hooks build answers how many wiki pages a call judged',
   'mcp-server: vault_names_made': 'the test-hooks build answers how often a call listed the vault',
   'model-calls: model_of_measured_store': 'the built-in model over a prepared store, for the measurement of the search by meaning in the app',

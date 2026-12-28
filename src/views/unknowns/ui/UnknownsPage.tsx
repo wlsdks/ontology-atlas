@@ -476,7 +476,6 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
         )}
       >
         <PageHeaderBar
-          frame="page"
           title={frame.title}
           tabs={frame.tabs}
           meta={hasRows ? (

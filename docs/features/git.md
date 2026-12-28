@@ -33,8 +33,8 @@ repository's settings cannot send it to another folder.
 
 ## The title bar
 
-It is the same over every place: the folder, the branch, what stands between this
-computer and the remote, then New branch and Stash, then Fetch, Pull and Push.
+It is the same over every place: Git, the folder, the branch, what stands between
+this computer and the remote, then New branch and Stash, then Fetch, Pull and Push.
 
 - **The branch**, while the sidebar is folded or lies over the list: beside the list
   the sidebar's band says it, and only one of the two opens the list of branches

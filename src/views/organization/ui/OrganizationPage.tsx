@@ -49,6 +49,7 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { Button, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
+import { ACTIONS_AS_ICONS } from '@/shared/ui/layout/page-header-bar';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, OrganizationConversationDoor, organizationDocumentWritten, organizationKeepKey, isOutsideOrganization, type OrganizationTurnWrite, stopConversationTurn, toolPathInFolder, turnToolEvents, useChatWidth, useLendsItsDock, useOrganizationAgent, useOrganizationRequestPress } from '@/widgets/agent-talk-panel';
@@ -111,9 +112,7 @@ import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 const NO_DOCUMENTS: ReadonlyMap<string, OverviewDocument> = new Map();
 const NOTHING_DIFFERS: ReadonlySet<string> = new Set();
 /** Below this width of the page the header's second acts keep their marks only, so the view switch keeps its line. */
-const HEADER_LABEL = '@max-[72rem]/organization-page:sr-only';
 /** Below this one, as beside the open conversation, the first act keeps its mark only too. */
-const HEADER_FIRST_LABEL = '@max-[52rem]/organization-page:sr-only';
 /** The list view fills the page between the toolbar and the window's foot; only its middle scrolls. */
 const BODY_FRAME = 'mx-auto flex min-h-0 w-full max-w-[var(--page-max)] flex-1 flex-col px-5 pt-5 pb-6 md:px-10';
 const NOTHING_WAITING: readonly string[] = [];
@@ -790,7 +789,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       className="gap-2"
     >
       <FilePlus2 size={ICON_SIZE.sm} aria-hidden />
-      <span className={size === 'sm' ? HEADER_FIRST_LABEL : undefined}>{t('addSources')}</span>
+      <span className={size === 'sm' ? ACTIONS_AS_ICONS.words : undefined}>{t('addSources')}</span>
     </Button>
   );
   const unreadNote = (className: string) => (overview ? <UnreadFilesNote problems={overview.problems} className={className} /> : null);
@@ -872,7 +871,6 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
         )}
       >
         <PageHeaderBar
-          frame="page"
           title={t('title')}
           door={dockReady ? <OrganizationConversationDoor screen="organization" agent={agent} onClose={closeDock} /> : null}
           tabsTestId="organization-view-switch-slot"
@@ -894,10 +892,10 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               {addButton('organization-add-sources')}
               {bodyShown ? null : (
                 <>
-                  <AddByHandLink rootPath={rootPath} kind="unit" size="sm" testId="organization-add-by-hand" labelClassName={HEADER_LABEL} />
+                  <AddByHandLink rootPath={rootPath} kind="unit" size="sm" testId="organization-add-by-hand" labelClassName={ACTIONS_AS_ICONS.words} />
                   <Button variant="outline" size="sm" data-testid="organization-copy-ask" title={t('copyAsk')} disabled={!canCopyAsk} onClick={() => void copyAsk()}>
                     <Copy size={ICON_SIZE.sm} aria-hidden />
-                    <span className={HEADER_LABEL}>{t('copyAsk')}</span>
+                    <span className={ACTIONS_AS_ICONS.words}>{t('copyAsk')}</span>
                   </Button>
                   {/* Who reads is missing, so the press that would read becomes the way to connect it. */}
                   {sourcesWaiting && !reading ? (agentMissing ? <ConnectAgent /> : readButton('organization-read-sources')) : null}

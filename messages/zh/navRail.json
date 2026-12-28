@@ -10,10 +10,12 @@
   "projects": "领域",
   "agents": "智能体设置",
   "atlasHand": "Atlas Hand",
+  "myConstellation": "我的星座",
   "mcp": "MCP",
   "git": "Git",
   "changes": "审阅",
   "workStatus": "工作",
+  "tickets": "工单",
   "folderLanding": "{folder} 没有你刚才看的页面，所以打开了“{page}”。",
   "hints": {
     "teach": "用一句话说出工作，再教会 AI",
@@ -22,9 +24,11 @@
     "library": "用你自己的资料整理成、带出处的页面",
     "agents": "读写这个文件夹的编程代理",
     "atlasHand": "让 AI 代为使用这台 Mac 上的应用",
+    "myConstellation": "与智能体共度的日子和自己的能力，只有自己能看到",
     "architecture": "智能体读什么、被什么拦下，以及由什么检查",
     "git": "未提交的文件，以及提交、推送和拉取",
     "workStatus": "把任务交给智能体，并查看哪一个在等我",
+    "tickets": "每个智能体打算做什么，又留下了什么",
     "forYou": "等你允许、回答或决定的事"
   },
   "usage": {

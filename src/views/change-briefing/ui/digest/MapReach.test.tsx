@@ -40,8 +40,8 @@ it('gives each touched concept its plain change titles and the two next steps', 
   expect(within(card).getByText('Order')).toBeVisible();
   expect(within(card).getByRole('button', { name: 'reach.change round the tax' })).toBeVisible();
   expect(within(card).queryByText(/fix\(checkout\)/)).toBeNull();
-  expect(within(card).getByRole('link', { name: 'reach.showOnMapLabel Checkout' }).getAttribute('href')).toContain('/$locale/topology/');
-  expect(within(card).getByRole('link', { name: 'reach.openDocumentLabel Checkout' }).getAttribute('href')).toBe('/$locale/docs/?slug=capabilities%2Fcheckout&via=review');
+  expect(within(card).getByRole('link', { name: 'showOnMapLabel Checkout' }).getAttribute('href')).toContain('/$locale/topology/');
+  expect(within(card).getByRole('link', { name: 'openDocumentLabel Checkout' }).getAttribute('href')).toBe('/$locale/docs/?slug=capabilities%2Fcheckout&via=review');
 });
 
 it('opens a listed change in the full list and sends the outside card to every change', () => {
@@ -57,9 +57,9 @@ it('opens a listed change in the full list and sends the outside card to every c
 it('draws five concepts, then shows the rest on request', () => {
   const many = { concepts: Array.from({ length: 7 }, (_, index) => ({ id: `c${index}`, changes: digest.reach.concepts[0].changes })), documents: [], notLookedAt: [], offMap: [] };
   draw({ reach: many, conceptTitle: id => id, conceptDomain: () => null });
-  expect(screen.getAllByRole('link', { name: /^reach.showOnMapLabel/ })).toHaveLength(5);
+  expect(screen.getAllByRole('link', { name: /^showOnMapLabel/ })).toHaveLength(5);
   fireEvent.click(screen.getByRole('button', { name: 'reach.showMore 2' }));
-  expect(screen.getAllByRole('link', { name: /^reach.showOnMapLabel/ })).toHaveLength(7);
+  expect(screen.getAllByRole('link', { name: /^showOnMapLabel/ })).toHaveLength(7);
 });
 
 it('names a known kind of work in plain words and keeps the written type as a tag; an unknown type stays as written', () => {

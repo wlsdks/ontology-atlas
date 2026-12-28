@@ -220,7 +220,7 @@
     "activityGroupAriaLabel": "Agent activity"
   },
   "recheckLine": {
-    "due": "{total, number} to review · {changed, number} changed after review · {raised, number} to decide",
+    "due": "{total, number} to review · {changed, number} changed after review",
     "opensReview": "Opens Review",
     "unmeasured": "Code not compared yet · Connect code folder",
     "dueShort": "{total, number} to review",

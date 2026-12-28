@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import { Eye, GitCompareArrows, ShieldAlert } from 'lucide-react';
+import { Eye, GitCompareArrows } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { permissionLocality } from '@/features/agent-talk';
@@ -18,9 +18,10 @@ export function PermissionHeader({
   titleRef,
   titleText,
   bodyText,
+  isBodyQuiet,
+  locality,
   taskBound,
   ontologyWrite,
-  locality,
   changeSet,
   activeReviewItem,
   activeItemIndex,
@@ -31,9 +32,12 @@ export function PermissionHeader({
   titleRef: Ref<HTMLParagraphElement>;
   titleText: string;
   bodyText: string;
+  /** Read out and not shown. */
+  isBodyQuiet: boolean;
+  /** The warning dot stands only where the request can reach outside the project. */
+  locality: ReturnType<typeof permissionLocality>;
   taskBound: boolean;
   ontologyWrite: boolean;
-  locality: ReturnType<typeof permissionLocality>;
   changeSet: OntologyChangeSet | null;
   activeReviewItem: ReviewItem | null;
   activeItemIndex?: number;
@@ -46,10 +50,10 @@ export function PermissionHeader({
   const relationName = useRelationVocabulary();
   const titleIcon = ontologyWrite ? (
     <GitCompareArrows size={ICON_SIZE.md} aria-hidden className="text-[color:var(--color-indigo-accent)]" />
-  ) : locality !== 'elsewhere' ? (
-    taskBound ? <Eye size={ICON_SIZE.md} aria-hidden className="text-[color:var(--color-text-tertiary)]" /> : null
-  ) : (
-    <ShieldAlert size={ICON_SIZE.md} aria-hidden className="text-[color:var(--color-status-warning)]" />
+  ) : taskBound ? (
+    <Eye size={ICON_SIZE.md} aria-hidden className="text-[color:var(--color-text-tertiary)]" />
+  ) : locality !== 'elsewhere' ? null : (
+    <span aria-hidden data-testid="talk-permission-outside" className="size-2 rounded-full bg-[color:var(--color-status-warning)]" />
   );
   return (
     <header className="grid shrink-0 gap-2">
@@ -102,7 +106,7 @@ export function PermissionHeader({
       ) : null}
       <p
         id="talk-permission-body"
-        className={taskBound && !executionBlocked
+        className={isBodyQuiet || (taskBound && !executionBlocked)
           ? 'sr-only'
           : 'wrap-anywhere text-label leading-label text-[color:var(--color-text-secondary)]'}
       >

@@ -6,6 +6,7 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { docsVaultAddress } from "@/entities/docs-vault";
 import { topologyMeaningEditorNodeAddress } from "@/entities/knowledge-graph";
+import { VaultConflictError } from "@/entities/vault-session";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import type { ProjectSourceView } from "@/shared/lib/project-source/project-source-protocol";
 import { OntologyMapDetailPanel } from "./OntologyMapDetailPanel";
@@ -1222,6 +1223,18 @@ describe("OntologyMapDetailPanel — changing the concept in place", () => {
     fireEvent.click(screen.getByTestId("map-detail-panel-delete-confirm-button"));
     await waitFor(() => expect(onDelete).toHaveBeenCalledTimes(1));
     expect(edit.deleteConfirm).toBe("Delete");
+  });
+
+  it("deletes the document it asked about, and closes when that one has changed", async () => {
+    const asked = vi.fn().mockRejectedValue(new VaultConflictError("capabilities/views", 1000, 2000));
+    const written = vi.fn();
+    const { rerender } = renderPanel(undefined, { deleteConcept: { referrers: [], left: [], onDelete: asked } });
+    openEditMenuItem("map-detail-panel-action-delete");
+    rerender(panelElement(undefined, { deleteConcept: { referrers: [], left: [], onDelete: written } }));
+    fireEvent.click(screen.getByTestId("map-detail-panel-delete-confirm-button"));
+    await waitFor(() => expect(screen.queryByTestId("map-detail-panel-delete-confirm")).toBeNull());
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(written).not.toHaveBeenCalled();
   });
 
   it("names what stays without its parent, instead of saying nothing points here", () => {

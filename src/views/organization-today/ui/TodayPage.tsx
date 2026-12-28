@@ -154,7 +154,6 @@ export function TodayPage() {
         className="flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]"
       >
         <PageHeaderBar
-          frame="page"
           title={t('today.title')}
           meta={today ? (
             <p data-testid="today-date" className="whitespace-nowrap text-body leading-body text-[color:var(--color-text-tertiary)]">
@@ -185,8 +184,7 @@ export function TodayPage() {
             <FeatureStage
               data-testid="today-no-folder"
               art={() => <TodayArtwork />}
-              title={t('today.title')}
-              body={t('today.purpose')}
+              title={t('today.purpose')}
               action={<OpenVaultCta testId="today-open-vault" />}
             />
           ) : state === 'nothing-read' ? (

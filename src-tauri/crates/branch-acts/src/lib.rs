@@ -18,7 +18,7 @@ mod refusal;
 mod stashes;
 mod switching;
 #[cfg(test)]
-mod test_repository;
+mod test_support;
 
 pub use operations::register;
 

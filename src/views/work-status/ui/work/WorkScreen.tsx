@@ -421,7 +421,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
 
   return (
     <main id="main" onFocus={onFocus} onBlur={onBlur} onKeyDownCapture={file.stopHeldKey} data-work-status-surface data-work-screen aria-busy={!isKnown} style={{ '--work-pane': plainInSight ? 'clamp(23.75rem,28vw,40rem)' : 'clamp(20rem,22vw,23.75rem)' } as CSSProperties} className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
-      <PageHeaderBar frame="panes" title={t('screen')} columns={{ from: LIST_BUTTON_X - 8, content: columns }} />
+      <PageHeaderBar title={t('screen')} columns={{ from: LIST_BUTTON_X - 8, content: columns }} />
       <div className="flex min-h-0 flex-1">
         {stands.list ? (
           <WorkList

@@ -6,4 +6,5 @@ pub(crate) mod opens_with_mac;
 pub(crate) mod plans_used;
 pub(crate) mod projects_folder;
 pub(crate) mod task_asks;
+pub(crate) mod tickets;
 pub(crate) mod work_changes;

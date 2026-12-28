@@ -66,6 +66,13 @@
       ],
       "equalExcept": []
     },
+    "tickets": {
+      "tools": [
+        "start_ticket",
+        "update_ticket"
+      ],
+      "equalExcept": []
+    },
     "library": {
       "tools": [
         "get_constellation",

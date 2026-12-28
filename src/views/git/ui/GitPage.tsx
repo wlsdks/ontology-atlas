@@ -279,7 +279,6 @@ export function GitPage({ search }: { search: GitSearch }) {
       className="@container/git flex h-full flex-col overflow-hidden bg-[color:var(--color-canvas)]"
     >
       <PageHeaderBar
-        frame="panes"
         title={t("title")}
         titleAs={stage === "ready" ? "h1" : "p"}
         list={

@@ -1,0 +1,240 @@
+use std::cmp::Reverse;
+use std::collections::{BTreeSet, HashMap};
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime};
+
+use crate::agent_sessions::for_tickets::AgentSeen;
+use atlas_contract::{Budget, Late};
+use folder_answers::evidence::Belonging;
+use hardened_git::ending_by;
+use task_changes::TaskId;
+use work_tickets::{NotWritten, Scope, TicketStore};
+
+use super::agents::TalkNow;
+use super::repository::{Present, Repository, locked};
+use super::row::TicketsUnread;
+use crate::compositions::work_changes::operations::{AskedMap, MapRead};
+use crate::open_vault::FilesAndCode;
+
+/// What each file belongs to on that map, by the absolute paths it has and had, and where the
+/// code of the named concepts lies; `None` when the folder is not held at that revision any more.
+pub(crate) type FindBelongings =
+    dyn Fn(&AskedMap, &[Vec<String>], &[String]) -> Option<FilesAndCode> + Send + Sync;
+
+/// Work for the background.
+pub(crate) type Later = Box<dyn FnOnce() + Send>;
+
+type FindSessions = dyn Fn(&Path) -> Option<Vec<AgentSeen>> + Send + Sync;
+type FindTasks = dyn Fn(&Path) -> Vec<(TaskId, PathBuf)> + Send + Sync;
+
+/// What the tickets ask of the rest of the app.
+pub(crate) struct Needs {
+    pub(crate) is_granted: fn(&Path) -> bool,
+    pub(crate) belongings: Box<FindBelongings>,
+    /// The agents in the worktrees of the repository. `None` where this computer does not tell. It may take
+    /// seconds, so only the background asks.
+    pub(crate) sessions: Box<FindSessions>,
+    /// The started tasks of the repository whose worktrees are there. It runs Git.
+    pub(crate) tasks: Box<FindTasks>,
+    /// How the agent of each started task stands, from memory.
+    pub(crate) talks: Box<dyn Fn() -> Vec<TalkNow> + Send + Sync>,
+    pub(crate) holds_secret: &'static (dyn Fn(&str) -> bool + Sync),
+    pub(crate) environment: fn() -> Vec<(OsString, OsString)>,
+    pub(crate) later: Box<dyn Fn(Later) + Send + Sync>,
+}
+
+/// How long a folder is taken to be in the repository it was in; asking Git costs a process.
+const STORE_HOLDS: Duration = Duration::from_secs(30);
+/// How long Git may read of a deadline; the map's answer comes after it.
+const GIT_READS: Duration = Duration::from_secs(15);
+
+/// What this domain's operations read.
+#[derive(Clone)]
+pub(crate) struct Reads {
+    pub(super) needs: Arc<Needs>,
+    /// By the folder that was asked about.
+    stores: Arc<Mutex<HashMap<PathBuf, (Instant, TicketStore)>>>,
+    /// By the Git folder all worktrees share.
+    repositories: Arc<Mutex<HashMap<PathBuf, Arc<Repository>>>>,
+}
+
+/// The repository a call is about, asked from one of its worktrees.
+pub(super) struct Asked {
+    pub(super) store: TicketStore,
+    pub(super) repository: Arc<Repository>,
+}
+
+pub(super) fn now_ms() -> i64 {
+    confined_files::epoch_milliseconds(SystemTime::now())
+}
+
+impl Reads {
+    pub(crate) fn of(needs: Needs) -> Self {
+        Self {
+            needs: Arc::new(needs),
+            stores: Arc::default(),
+            repositories: Arc::default(),
+        }
+    }
+
+    pub(super) fn asked(&self, folder: &str) -> Result<Asked, TicketsUnread> {
+        let folder = Path::new(folder);
+        if !(self.needs.is_granted)(folder) {
+            return Err(TicketsUnread::NotGranted);
+        }
+        let held = locked(&self.stores).get(folder).cloned();
+        let held = held.filter(|(at, _)| at.elapsed() < STORE_HOLDS);
+        let store = if let Some((_, store)) = held {
+            store
+        } else {
+            let store = TicketStore::of(folder).map_err(|error| match error {
+                NotWritten::NoRepository => TicketsUnread::NoRepository,
+                _ => TicketsUnread::Unreadable,
+            })?;
+            let mut stores = locked(&self.stores);
+            stores.retain(|_, (at, _)| at.elapsed() < STORE_HOLDS);
+            stores.insert(folder.to_path_buf(), (Instant::now(), store.clone()));
+            store
+        };
+        // A folder inside a repository says nothing of the rest of it.
+        if !(self.needs.is_granted)(store.top()) {
+            return Err(TicketsUnread::NotGranted);
+        }
+        let repository = {
+            let mut repositories = locked(&self.repositories);
+            let one = repositories.entry(store.shared().to_path_buf());
+            Arc::clone(one.or_default())
+        };
+        Ok(Asked { store, repository })
+    }
+
+    /// Has the background look where something moved; it answers at once.
+    pub(super) fn look_later(&self, asked: &Asked, of_files: u64) {
+        if !asked.repository.is_due(of_files) {
+            return;
+        }
+        let Some(looking) = asked.repository.begins_to_look() else {
+            return;
+        };
+        let (store, needs) = (asked.store.clone(), Arc::clone(&self.needs));
+        (self.needs.later)(Box::new(move || looking.look(&store, &needs)));
+    }
+
+    /// The tickets and Git now, and what is asked for within the time Git may take.
+    pub(super) fn with_present<T>(
+        &self,
+        folder: &str,
+        budget: &Budget,
+        ask: impl FnOnce(&Asked, &Present, &[TalkNow]) -> T,
+    ) -> Result<Result<T, TicketsUnread>, Late> {
+        let until = Instant::now() + budget.share(GIT_READS).left()?;
+        Ok(ending_by(Some(until), || {
+            let asked = self.asked(folder)?;
+            let talks = (self.needs.talks)();
+            let present = asked.repository.present(&asked.store, &talks);
+            let present = present.map_err(|error| {
+                log::warn!("the tickets were not listed: {error}");
+                TicketsUnread::Unreadable
+            })?;
+            self.look_later(&asked, present.of_files);
+            Ok(ask(&asked, &present, &talks))
+        }))
+    }
+
+    /// Where `files` stand on the map, and where the code of the concepts of `scopes` lies.
+    pub(super) fn on_the_map<'a>(
+        &self,
+        map: Option<&AskedMap>,
+        tops: &Tops,
+        files: &[&[String]],
+        scopes: impl Iterator<Item = &'a Scope>,
+    ) -> OnTheMap {
+        let Some(map) = map else {
+            return OnTheMap::default();
+        };
+        let whole = |name: &String| format!("{}/{name}", tops.own.display());
+        let files: Vec<Vec<String>> = files
+            .iter()
+            .map(|names| names.iter().map(whole).collect())
+            .collect();
+        let concepts = scopes.filter(|scope| matches!(scope, Scope::Concept(_)));
+        let concepts: BTreeSet<String> = concepts.map(|scope| scope.text().to_string()).collect();
+        let concepts: Vec<String> = concepts.into_iter().collect();
+        let Some(told) = (self.needs.belongings)(map, &files, &concepts) else {
+            return OnTheMap {
+                read: MapRead::Unread,
+                ..OnTheMap::default()
+            };
+        };
+        let mut code_of = HashMap::new();
+        let mut missing = Vec::new();
+        for concept in concepts {
+            let paths = told.code_of.get(&concept);
+            let paths = paths.into_iter().flatten();
+            let places: Vec<Scope> = paths.filter_map(|path| tops.place_of(path)).collect();
+            if places.is_empty() {
+                missing.push(concept);
+            } else {
+                code_of.insert(concept, places);
+            }
+        }
+        OnTheMap {
+            files: told.files,
+            code_of,
+            missing,
+            read: MapRead::Read,
+        }
+    }
+}
+
+/// What the map says, or nothing.
+pub(super) struct OnTheMap {
+    /// In the order of the files that were asked for; none where the map did not tell.
+    pub(super) files: Vec<Belonging>,
+    code_of: HashMap<String, Vec<Scope>>,
+    /// The concepts that are not on the map, or have no code in this repository.
+    pub(super) missing: Vec<String>,
+    pub(super) read: MapRead,
+}
+
+impl Default for OnTheMap {
+    fn default() -> Self {
+        Self {
+            files: Vec::new(),
+            code_of: HashMap::new(),
+            missing: Vec::new(),
+            read: MapRead::NotAsked,
+        }
+    }
+}
+
+impl OnTheMap {
+    pub(super) fn paths_of(&self, concept: &str) -> Vec<Scope> {
+        self.code_of.get(concept).cloned().unwrap_or_default()
+    }
+}
+
+/// The worktrees of one repository.
+pub(super) struct Tops {
+    /// The one that was asked from.
+    own: PathBuf,
+    all: Vec<PathBuf>,
+}
+
+impl Tops {
+    pub(super) fn of(own: &Path, worktrees: impl Iterator<Item = PathBuf>) -> Self {
+        let own = own.to_path_buf();
+        let mut all: Vec<PathBuf> = std::iter::once(own.clone()).chain(worktrees).collect();
+        // One may lie inside another.
+        all.sort_by_key(|top| Reverse(top.as_os_str().len()));
+        Self { own, all }
+    }
+
+    fn place_of(&self, whole: &Path) -> Option<Scope> {
+        let mut tops = self.all.iter();
+        let below = tops.find_map(|top| whole.strip_prefix(top).ok())?;
+        Scope::of(&below.to_string_lossy())
+    }
+}

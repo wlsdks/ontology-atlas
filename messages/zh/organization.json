@@ -478,6 +478,7 @@
   },
   "deliverables": {
     "title": "交付物",
+    "noFolder": "打开一个文件夹，查看其中的交付物",
     "report": "现状",
     "write": "新写一份",
     "writeLine": "撰写 {kind}",

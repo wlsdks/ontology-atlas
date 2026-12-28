@@ -1,0 +1,102 @@
+{
+  "title": "我的星座",
+  "lede": "与智能体共度的日子和自己的能力，只有自己能看到。",
+  "days": "与智能体共度的 {count} 天",
+  "gridLabel": "过去一年与智能体共度的日子",
+  "cell": {
+    "commits": "{shown} 个提交",
+    "sessions": "新开 {count} 个对话",
+    "nothing": "没有记录"
+  },
+  "abilities": {
+    "heading": "我的能力",
+    "times": "最初的 {ratio} 倍",
+    "sameAsFirst": "与首次记录相同",
+    "notYet": "从周一到周日的一周内有三天以上的记录后，能力就会出现。",
+    "shapeSays": "虚线是首次记录。越往外，表示比首次记录增长得越多。",
+    "splitting": {
+      "name": "分头交办",
+      "counted": "一周交办的子智能体"
+    },
+    "reaching": {
+      "name": "广泛交办",
+      "counted": "一周提交过的代码文件夹"
+    },
+    "teaching": {
+      "name": "教导",
+      "counted": "整个项目的技能、智能体和规则"
+    },
+    "fewWords": {
+      "name": "一句话交办",
+      "counted": "每句话的工具调用次数"
+    },
+    "growing": {
+      "name": "扩展地图",
+      "counted": "整个项目地图上的概念"
+    },
+    "longRuns": {
+      "name": "长时间交办",
+      "counted": "一个对话的时长"
+    }
+  },
+  "columns": {
+    "ability": "能力",
+    "counted": "统计内容",
+    "first": "最初记录",
+    "best": "最高"
+  },
+  "units": {
+    "splitting": "{value} 个",
+    "reaching": "{value} 个",
+    "teaching": "{value} 个",
+    "fewWords": "{value} 次",
+    "growing": "{value} 个",
+    "longRuns": "{value} 小时",
+    "longRunsMinutes": "{value} 分钟"
+  },
+  "states": {
+    "reading": "正在读取过去一年",
+    "readingBody": "可能需要几秒钟。",
+    "noRecord": "还没有与智能体共度的记录",
+    "noneCounted": "还没有可以统计的日子",
+    "openWork": "打开工作",
+    "noFolder": "打开文件夹后，可以看到与智能体共度的日子",
+    "failed": "无法读取过去一年",
+    "tryAgain": "重试",
+    "openImprove": "打开改进",
+    "notRefreshed": "无法读取最新记录，因此显示 {date} 读取的记录。",
+    "failure": {
+      "starting": "Atlas 仍在启动。",
+      "vault-missing": "文件夹已不在原来的位置。",
+      "vault-root-not-granted": "Atlas 没有读取此文件夹的权限。",
+      "vault-unreadable": "无法打开文件夹。",
+      "deadline-passed": "读取用时过长。",
+      "other": "Atlas 内部出了问题。"
+    }
+  },
+  "counted": {
+    "what": "统计写有 Claude、Codex、Cursor、Copilot 或 Gemini 名字的提交，以及与 Claude Code 的对话。",
+    "commitsAlone": "统计写有 Claude、Codex、Cursor、Copilot 或 Gemini 名字的提交。",
+    "conversationsAlone": "统计与 Claude Code 的对话。",
+    "conversations": "对话只在开始当天统计一次，范围为 {from} 至 {checked}。"
+  },
+  "missing": {
+    "commits": {
+      "no-repository": "此文件夹不在 Git 仓库中，因此未统计提交。",
+      "no-person": "Git 中没有设置姓名和邮箱，因此无法分辨哪些是你的提交。请在终端中用 git config user.name 和 git config user.email 设置。",
+      "history-cut": "仓库只有最近的历史，因此未统计较早的提交。",
+      "code-unreached": "无法访问已连接的代码文件夹，因此未统计其中的记录。",
+      "too-slow": "读取 Git 历史用时过长，因此未统计提交。",
+      "unreadable": "无法读取 Git 历史，因此未统计提交。"
+    },
+    "sessions": {
+      "unsupported": "只有在 Mac 上才能统计对话。",
+      "checks-off": "Harness 的改进已关闭，因此不统计新的对话。",
+      "never-on": "Harness 的改进已关闭，因此未统计对话。",
+      "never-checked": "Harness 的改进还没有检查过，因此未统计对话。连接了一个代码文件夹后才会检查。",
+      "newer-atlas": "对话记录由更新的 Atlas 写入，此处无法读取。",
+      "code-unreached": "无法访问已连接的代码文件夹，因此未统计其中的对话。",
+      "unreadable": "无法读取对话记录，因此未统计对话。"
+    }
+  }
+}

@@ -61,7 +61,7 @@ export interface RecheckTriage {
 }
 
 /** The order a concept listed for several reasons is placed by: its strongest one. */
-const PLACING_ORDER: readonly RecheckReason[] = ['raised', 'changed-since-review', 'unverifiable', 'stale'];
+const PLACING_ORDER: readonly RecheckReason[] = ['changed-since-review', 'unverifiable', 'stale'];
 
 export const rowKey = (row: Pick<RecheckRow, 'nodeId' | 'docSlug'>) => row.nodeId ?? `doc:${row.docSlug}`;
 
@@ -245,9 +245,9 @@ export function canMarkStillTrue(row: RecheckRow): boolean {
 
 /**
  * Whether a person's review of the document answers the row: a file no mark can bring back, or a
- * document that changed since. Moved code is answered by Still true, and an open question only in the
- * document, where the answer is written.
+ * document that changed since. Moved code is answered by Still true; no review is written over a
+ * decision a person still owes (`isKept`).
  */
 export function canMarkChecked(row: RecheckRow): boolean {
-  return row.docSlug !== null && row.reason !== 'raised' && (row.reason !== 'stale' || row.pathGone === true);
+  return row.docSlug !== null && row.isKept !== true && (row.reason !== 'stale' || row.pathGone === true);
 }

@@ -16,11 +16,12 @@ mod git;
 mod kept_lines;
 mod last_lines;
 mod making;
-mod masked_words;
 mod place;
 mod project;
 mod project_settings;
 mod report;
+#[cfg(test)]
+mod secrets_tests;
 mod tasks;
 mod terminals;
 mod what_came;

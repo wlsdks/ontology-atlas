@@ -2,7 +2,7 @@
 //! disk writes in another way.
 
 use super::*;
-use crate::test_repository::returned;
+use crate::test_support::returned;
 
 #[cfg(unix)]
 #[test]

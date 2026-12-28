@@ -2150,6 +2150,62 @@ add('writes', 'write-then-compile-reports-activity-side-files', { vault: 'storef
 ]);
 
 // ---------------------------------------------------------------------------------------------
+// tickets: what an agent writes about its work, in the Git folder of the repository
+// ---------------------------------------------------------------------------------------------
+
+const TICKET = {
+  asked: '\uacb0\uc81c \ud1b5\ud654\ub97c \uace0\ub974\uac8c \ud574 \uc8fc\uc138\uc694',
+  asked_is: 'their_words',
+  title: 'Choose the currency of a charge',
+  may_change: ['capabilities/charge-card', 'src/order/'],
+  must_not_change: ['src/core/ledger.rs'],
+  must_not: ['Do not change what a refund answers.'],
+  done_when: ['A charge names its currency.', 'The tests pass.'],
+};
+const CLOSED = {
+  done_when: [{ met: 'met', how: 'Read src/payment/charge.ts.' }, { met: 'not_checked' }],
+  did: ['Passed the currency on.'],
+  decided: ['KRW stays the default.'],
+  left_out: [{ text: 'Refunds in another currency.', about: 'capabilities/charge-card' }],
+  not_checked: [{ text: 'The tests were not run.', about: 'tests', settled_by: 'person' }],
+};
+add('tickets', 'ticket-from-start-to-close', { vault: 'miniature-repo' }, [
+  call('start_ticket', TICKET),
+  call('start_ticket', { ...TICKET, title: 'The same branch asks again' }),
+  call('start_ticket', { take: 'T-1' }),
+  call('update_ticket', { ticket: 'T-1', found: ['The amount is not checked.'], widen: { may_change: ['ontology/notes.md'], why: 'The note names the currency.' } }),
+  call('update_ticket', { ticket: 'T-1', close: CLOSED }),
+  call('update_ticket', { ticket: 'T-1', found: ['A line after the close.'] }),
+  call('start_ticket', { ...TICKET, asked_is: 'my_summary', title: 'A second piece of work' }),
+  call('start_ticket', { take: 'T-1' }),
+]);
+add('tickets', 'tickets-that-are-refused', { vault: 'miniature-repo' }, [
+  call('start_ticket', {}),
+  call('start_ticket', { asked: 'Only a wish' }),
+  call('start_ticket', { ...TICKET, may_change: ['the page and what stands around it'] }),
+  call('start_ticket', { ...TICKET, done_when: ['1', '2', '3', '4', '5', '6'] }),
+  call('start_ticket', { ...TICKET, asked: 'x'.repeat(301) }),
+  call('start_ticket', { ...TICKET, folder: 'src' }),
+  call('start_ticket', { take: 'T-9' }),
+  call('start_ticket', { take: 'nine' }),
+  call('update_ticket', {}),
+  call('update_ticket', { ticket: 'T-1', found: ['No such ticket.'] }),
+  call('start_ticket', TICKET),
+  call('update_ticket', { ticket: 'T-1' }),
+  call('update_ticket', { ticket: 'T-1', close: { ...CLOSED, done_when: [{ met: 'met' }] } }),
+  call('update_ticket', { ticket: 'T-1', close: { ...CLOSED, left: [] } }),
+]);
+add('tickets', 'tickets-where-none-can-be-written', { vault: 'storefront' }, [
+  call('start_ticket', TICKET),
+  call('update_ticket', { ticket: 'T-1', found: ['No repository.'] }),
+]);
+add('tickets', 'tickets-of-a-read-only-server', { vault: 'miniature-repo', env: { OATLAS_READ_ONLY: '1' } }, [
+  call('start_ticket', TICKET),
+  call('start_ticket', { take: 'T-1' }),
+  call('update_ticket', { ticket: 'T-1', found: ['Read only.'] }),
+]);
+
+// ---------------------------------------------------------------------------------------------
 // library: constellations, wiki, absorb, project source
 // ---------------------------------------------------------------------------------------------
 

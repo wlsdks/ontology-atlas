@@ -532,8 +532,10 @@ fn a_run_with_no_message_stands_at_its_line_and_takes_one_sent_before_that_is_dr
         sends.join().unwrap()
     });
     assert_eq!(sent, Ok(crate::Sent::Entered));
-    let did = fs::read_to_string(panel.home().join("did")).unwrap();
-    assert_eq!(did.matches("entered").count(), 1, "{did}");
+    // Its Return is typed then, and the agent has yet to read it.
+    let did = || fs::read_to_string(panel.home().join("did")).unwrap();
+    until("the message", || did().contains("entered one"), did);
+    assert_eq!(did().matches("entered").count(), 1, "{}", did());
     let given = panel.told("given");
     assert!(!given.split(' ').any(|word| word == "--"), "{given}");
 }

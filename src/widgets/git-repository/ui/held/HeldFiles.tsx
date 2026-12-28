@@ -80,8 +80,13 @@ export function HeldFiles({ vaultPath, acts, isOpen, onOpen, said, room, presses
   const afterPress = useEffectEvent(() => {
     if (!wasPressed.current) return undefined;
     wasPressed.current = false;
-    // Over a short past there is room to scroll that far only once the list has unfolded.
-    return bringUp() ? undefined : holdFor(() => void bringUp(), MOTION.base.duration * 1_000);
+    if (bringUp()) return undefined;
+    // Over a short past there is room to scroll that far only once the list has unfolded. Whoever scrolled on
+    // meanwhile, or was shown a sentence, keeps their place.
+    const reached = column?.ref.current?.scrollTop;
+    return holdFor(() => {
+      if (column?.ref.current?.scrollTop === reached) bringUp();
+    }, MOTION.base.duration * 1_000);
   });
   useLayoutEffect(() => afterPress(), [isOpen]);
   const onPress = () => {

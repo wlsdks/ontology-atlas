@@ -1,0 +1,144 @@
+import type { TaskAsk, TaskAsksItem } from "../../../src/shared/contract/task-asks";
+import type { AskedLine, NotSettledLine, OpenedTicket, RowRead, Settled, TicketOpenOutput, TicketPlace, TicketRow, TicketsListOutput, TicketsRuleOutput, WorkWithoutTicketOutput } from "../../../src/shared/contract/tickets";
+import type { PageFakes } from "../fake-operations";
+
+/** What a repository's tickets answer: plain data, so that it can also be read from a file. */
+export interface PlantedTickets {
+  list: TicketsListOutput;
+  opened: Record<string, TicketOpenOutput>;
+  without: WorkWithoutTicketOutput;
+  rule: TicketsRuleOutput;
+  asks: TaskAsk[];
+}
+
+/**
+ * Leaves nothing counted that the app could not count over `files`, a folder's Markdown by path: what lies outside
+ * of a scope that names no place, or one the map does not have, and what changed in such a place.
+ */
+export function countedOver(planted: PlantedTickets, files: Readonly<Record<string, string>>): PlantedTickets {
+  const isKnown = (place: TicketPlace) => place.kind === "path" || `${place.concept}.md` in files;
+  const isCounted = ({ places }: TicketRow) => places.length > 0 && places.every(isKnown);
+  if (planted.list.kind === "read") for (const read of planted.list.rows) if (read.kind === "ticket" && !isCounted(read.row)) read.row.outside = null;
+  for (const read of Object.values(planted.opened)) {
+    if (read.kind !== "open") continue;
+    const { row, changes, mustNot } = read.ticket;
+    if (!isCounted(row)) {
+      row.outside = null;
+      if (changes.kind === "read") changes.outside = null;
+    }
+    for (const each of mustNot) if (each.kind === "place" && !isKnown(each.place)) each.changed = null;
+  }
+  return planted;
+}
+
+const numberOf = (read: RowRead) => (read.kind === "ticket" ? read.row.number : read.number);
+
+/**
+ * The tickets operations, answered from `planted` and kept as the app keeps them: a ticket that is written
+ * stands in the next list, a line that is settled leaves the open ones, and an answered question goes.
+ */
+export function ticketFakes(planted: PlantedTickets): { fakes: PageFakes; planted: PlantedTickets; changed: () => void } {
+  let changes = 0;
+  const removed: RowRead[] = [];
+  const changed = () => {
+    changes += 1;
+  };
+  let tellAsks: ((item: TaskAsksItem) => void) | null = null;
+  const openOf = (number: string): OpenedTicket | null => {
+    const read = planted.opened[number];
+    return read?.kind === "open" ? read.ticket : null;
+  };
+  const settle = (lines: AskedLine[], settled: Settled | null): NotSettledLine[] => {
+    changed();
+    return lines.flatMap(({ ticket, line }): NotSettledLine[] => {
+      const left = openOf(ticket)?.left.find((each) => each.line === line);
+      if (!left) return [];
+      left.settled = settled;
+      return [];
+    });
+  };
+  const now = () => new Date().toISOString();
+  let pressed: () => unknown = () => null;
+  const offer = <Input>(run: (input: Input) => unknown) => (input: Input) => {
+    pressed = () => run(input);
+    return { shown: null };
+  };
+  // Each press answers what its own offer prepared; the types of the ends are those of the acts.
+  const press = () => [{ kind: "done", did: pressed() }] as never;
+
+  const fakes: PageFakes = {
+    tickets_list: () => ({ ...planted.list, ...(planted.list.kind === "read" ? { stamp: `stamp ${changes}` } : {}) }),
+    tickets_stamp: () => ({ stamp: planted.list.kind === "read" ? `stamp ${changes}` : null }),
+    ticket_open: ({ number }) => planted.opened[number] ?? { kind: "gone" },
+    tickets_search: ({ text }) => {
+      if (planted.list.kind !== "read") return planted.list;
+      const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+      const rows = planted.list.rows.filter((read) => words.every((word) => JSON.stringify(read).toLowerCase().includes(word)));
+      return { kind: "read", rows, hasMore: false, isStillReading: false };
+    },
+    work_without_ticket: () => planted.without,
+    ticket_file_show: () => null,
+    tickets_rule: () => planted.rule,
+    tickets_rule_add: {
+      offer: offer(() => {
+        if (planted.rule.kind === "read") planted.rule = { ...planted.rule, files: [], havingIt: [...planted.rule.havingIt, ...planted.rule.files] };
+        changed();
+        return null;
+      }),
+      press,
+    },
+    ticket_write: {
+      offer: offer(({ asked, from }) => {
+        if (planted.list.kind !== "read") return { number: "T-1", notSettled: [] };
+        const newest = Math.max(0, ...planted.list.rows.map((read) => Number(numberOf(read).slice(2))));
+        const number = `T-${newest + 1}`;
+        const at = now();
+        const row: OpenedTicket["row"] = {
+          number, title: asked.split("\n", 1)[0]!, state: "not-taken", agentNow: "not-known", report: { kind: "not-given" }, agent: null, task: null, branch: null,
+          writtenAt: at, beganAt: null, lastWordAt: at, waitingSinceAt: null, landedAt: null, places: [], outside: null, sharesWith: [],
+        };
+        planted.list.rows.unshift({ kind: "ticket", row });
+        planted.opened[number] = {
+          kind: "open",
+          ticket: {
+            row, writtenBy: "person", asked, askedIs: "their-words", folder: null, mayChange: [], widened: [], mustNot: [], doneWhen: [], found: [], did: [], decided: [], left: [],
+            from: from.map((of) => ({ ...of, text: openOf(of.ticket)?.left.find(({ line }) => line === of.line)?.text ?? null })),
+            commits: { base: null, newest: null, newestAt: null, landed: null }, changes: { kind: "not-taken" }, map: "read", markdown: asked, path: `/tickets/${number}.md`,
+          },
+        };
+        return { number, notSettled: settle(from, { kind: "by-ticket", settledAt: at, ticket: number }) };
+      }),
+      press,
+    },
+    ticket_settle: {
+      offer: offer(({ lines, how }) => ({ notSettled: settle(lines, how === "undo" ? null : { kind: "not-needed", settledAt: now() }) })),
+      press,
+    },
+    ticket_remove: {
+      offer: offer(({ number, how }) => {
+        if (planted.list.kind !== "read") return null;
+        const { rows } = planted.list;
+        if (how === "remove") removed.push(...rows.splice(rows.findIndex((read) => numberOf(read) === number), 1));
+        else rows.push(...removed.splice(removed.findIndex((read) => numberOf(read) === number), 1));
+        changed();
+        return null;
+      }),
+      press,
+    },
+    task_asks: {
+      open: (_, tell) => {
+        tellAsks = tell.item;
+        tell.snapshot({ asks: planted.asks, standings: [] });
+      },
+    },
+    task_ask_answer: {
+      offer: offer(({ ask }) => {
+        planted.asks = planted.asks.filter(({ id }) => id !== ask);
+        tellAsks?.({ kind: "went", id: ask });
+        return null;
+      }),
+      press,
+    },
+  };
+  return { fakes, planted, changed };
+}

@@ -53,7 +53,7 @@ test('a request pressed on a page is in view in the conversation it reopens, and
 
   await page.getByTestId('organization-read-sources').click();
   const request = transcript(page).locator('[data-talk-entry="user"]').last();
-  await expect(request).toHaveText('Read 2 new sources');
+  await expect(request.locator('p').first()).toHaveText('Read 2 new sources');
   expect(
     await page.evaluate(() => (window as unknown as { __topBeforeTheRequest?: number }).__topBeforeTheRequest),
     'the earlier answer stood on screen, scrolled to its end, when the request landed',

@@ -13,7 +13,7 @@ export const unverifiedLineAddress = (slug: string, line: number | null): AppAdd
 interface CutOffScreen {
   address: AppAddress;
   /** The button that opens it, under `action`. */
-  button: 'map' | 'workshop';
+  button: 'map' | 'workshop' | 'tickets';
   /** Which folder of the project it shows. */
   shows: 'inOpenFolder' | 'inCodeFolder';
   /** Its line names no single thing it was to change, and its sentences do without. */
@@ -23,6 +23,7 @@ interface CutOffScreen {
 const MONITOR = { button: 'workshop', shows: 'inCodeFolder' } as const;
 const RESOURCES: CutOffScreen = { ...MONITOR, address: withSearch(DESTINATION_ADDRESS.workStatus, { view: 'resources' }) };
 const WORKTREES: CutOffScreen = { ...MONITOR, address: withSearch(DESTINATION_ADDRESS.workStatus, { view: 'worktrees' }) };
+const TICKETS: CutOffScreen = { address: DESTINATION_ADDRESS.tickets, button: 'tickets', shows: 'inCodeFolder' };
 const CUT_OFF_SCREENS: Partial<Record<keyof Acts, CutOffScreen>> = {
   work_status_cleanup: WORKTREES,
   work_status_cleanup_put_back: WORKTREES,
@@ -31,6 +32,10 @@ const CUT_OFF_SCREENS: Partial<Record<keyof Acts, CutOffScreen>> = {
   build_output_rule_set: { ...RESOURCES, isUnnamed: true },
   task_ask_answer: { ...MONITOR, address: DESTINATION_ADDRESS.workStatus, isUnnamed: true },
   fix_worktree_delete: { address: withSearch(DESTINATION_ADDRESS.map, { lens: 'workarounds' }), button: 'map', shows: 'inOpenFolder' },
+  ticket_write: TICKETS,
+  ticket_settle: TICKETS,
+  ticket_remove: TICKETS,
+  tickets_rule_add: TICKETS,
 };
 
 /** The screen of a change without an ending, and whether it was made in what that screen shows of the open project. */

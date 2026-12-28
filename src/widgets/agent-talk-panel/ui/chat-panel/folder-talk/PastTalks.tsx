@@ -1,5 +1,6 @@
 import { titleWithoutRequest } from '@/shared/lib/agent-request/request-line';
 import { REST_LABEL_CLASS } from '@/shared/ui/agent-dock/first-words';
+import { ASK_ROWS_CLASS } from '@/shared/ui/agent-dock/ask-row';
 import { controlClass } from '@/shared/ui/control-class';
 
 import type { HistoryRow } from '../../../model/mapping-run-history';
@@ -22,7 +23,7 @@ export function PastTalks({ t, rows, marks, onPick, onPickRun }: {
   return (
     <div data-testid="talk-rest-past" className="flex flex-col">
       <p className={REST_LABEL_CLASS}>{t('history')}</p>
-      <ul className="-mx-2 flex flex-col">
+      <ul className={ASK_ROWS_CLASS}>
         {rows.slice(0, SHOWN).map((row) => {
           const isRun = row.kind === 'run';
           const time = timeOf(isRun ? row.updatedAt : row.session.updatedAt);
@@ -31,7 +32,7 @@ export function PastTalks({ t, rows, marks, onPick, onPickRun }: {
               <button
                 type="button"
                 onClick={() => (isRun ? onPickRun(row) : onPick(row.session.sessionId))}
-                className={controlClass({ shape: 'row', size: 'md', tone: 'strong', className: 'h-9 w-full gap-3 px-2 text-left text-body leading-body' })}
+                className={controlClass({ shape: 'row', size: 'md', tone: 'strong', className: 'h-10 w-full gap-3 rounded-none px-3 text-left text-body leading-body' })}
               >
                 <ChatAgentMark marks={marks} program={(isRun ? row.sessions[0] : row.session)?.program} />
                 <span className="min-w-0 flex-1 truncate">

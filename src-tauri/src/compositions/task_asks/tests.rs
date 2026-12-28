@@ -23,13 +23,17 @@ use act_door::{
 use agent_accounts::Accounts;
 use agent_programs::CLAUDE_WITH_A_LINE;
 use atlas_contract::{Act, Budget};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use started_work::{BaseLine, OwnMessage, OwnStatusLine, Settings, Size, StartedWork};
 use terminal_host::{SignIns, Terminals};
 use turn_engine::{Hears, TalkStanding};
 use uuid::Uuid;
 
-use super::operations::{TalkSend, TalkStop, TaskAsk, TaskAskAnswer, TaskEndSettle, TaskEnds};
+use super::operations::{
+    TalkPictureKeep, TalkSend, TalkStop, TaskAsk, TaskAskAnswer, TaskEndSettle, TaskEnds,
+};
 use super::panel_run::OfTheApp;
 use super::reads::Reads;
 use super::talks::{OfTalk, Whose};
@@ -64,9 +68,11 @@ my $hooks = decode_json(join "", <$file>)->{hooks};
 open(my $requests, "<", "$ENV{HOME}/requests") or die;
 my @asked;
 for my $request (<$requests>) {
-  my $hook = $hooks->{decode_json($request)->{hook_event_name}}[0]{hooks}[0];
+  my $name = decode_json($request)->{hook_event_name};
+  my $hook = $hooks->{$name}[0]{hooks}[0];
   my $pid = open2(my $out, my $in, $hook->{command}, @{$hook->{args}});
   print $in $request; close $in;
+  waitpid($pid, 0) if $name ne "PermissionRequest"; # What it tells comes in the order it is told.
   push @asked, $out;
 }
 my $n = 0;
@@ -439,6 +445,21 @@ pub(crate) fn talk_send_scene(door: Door) -> Scene {
         catalogue,
         input,
         flips,
+        keeps: Box::new(desk),
+    }
+}
+
+/// A second picture, beside a first whose folder tells where it will lie.
+pub(crate) fn talk_picture_scene(door: Door) -> Scene {
+    const PNG: &[u8] = b"\x89PNG\r\n\x1a\nthe rest";
+    let desk = Desk::with_a_line();
+    let first = desk.reads.work.keep_picture(PNG).unwrap();
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<TalkPictureKeep>(desk.reads.clone());
+    Scene {
+        catalogue,
+        input: json!({ "picture": STANDARD.encode(PNG) }),
+        flips: first.file.with_file_name("picture-2.png"),
         keeps: Box::new(desk),
     }
 }

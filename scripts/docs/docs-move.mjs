@@ -57,7 +57,7 @@ function isFile(absolute) {
 }
 
 function listFiles(root) {
-  const out = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { cwd: root, encoding: 'utf8' });
+  const out = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   return out.split('\n').filter(Boolean).filter((file) => existsSync(path.join(root, file)));
 }
 

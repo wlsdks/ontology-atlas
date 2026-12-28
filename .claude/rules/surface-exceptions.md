@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-setup,agent-undo,agents-at-work,atlas-hand,automations,branch-acts,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-calls,git-history,git-review,granted-vault,gray-area,hand-rules,hardened-git,mac-hand,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,started-work,stopped-merge,task-changes,turn-door,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-setup,agent-undo,agents-at-work,atlas-hand,automations,branch-acts,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-calls,git-history,git-review,granted-vault,gray-area,hand-rules,hardened-git,mac-hand,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,started-work,stopped-merge,task-changes,turn-door,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,work-tickets,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
   - "src/shared/config/mcp/mcp-server-launch.ts"
@@ -20,8 +20,8 @@ outside the vault, in decision order: what it may read, run, send or write, its
 gate and its record (`surfaces.md` owns the bridge roster). Another exception
 needs a decision record and a section here.
 
-Seven of Workshop's (the third, fifth, sixth, ninth, thirteenth, fourteenth
-and twentieth) live in `surface-exceptions-workshop.md`, in the same order and
+Eight of Workshop's (the third, fifth, sixth, ninth, thirteenth, fourteenth,
+twentieth and thirtieth) live in `surface-exceptions-workshop.md`, in the same order and
 numbering; a folder a Workshop slice creates adds its path to that file in the
 same commit. The fifteenth, a terminal profile's Claude login, is gone
 (`cbd5ffbb`): no code reads a Claude sign-in.
@@ -93,7 +93,7 @@ the eighth are specified, not built
 | 8 | later, not in the spec's slices: typed text read, sent to the person's agent after Send, a rule line appended to an existing instruction file (the 2026-11-27 text at commit `d55ec2e7bd`) |
 | 16: when | in the app, once a repository is connected and its one-line notice has rendered once (a flag per repository), unless switched off; no press; at most once per the person's interval (1, 3, 6, 9, 12 or 24 hours; 6 by default), on a new idle session or memory change, at normal memory pressure and load, or any load once due for 24 hours; background priority |
 | 16: read | Claude Code session files by the tenth's folder and file rules: its fields, turn and hook durations, hook and tool names, tool call ids, times and `run_in_background`, result lengths, typed or not, a per-check keyed Bash command hash and whether the command only waits or checks status, neither stored; to find worktrees outside the repository's encoding, without running Git: the granted folder's `.git`, its `gitdir:` record's `commondir` (with no `commondir`, the folder its `gitdir:` names is the common folder, unless that is another checkout's `.git`), the common folder's `worktrees/*/gitdir` (256 at most) and each listed worktree's `.git` file, then the project folders of the main checkout and of worktrees whose records point back both ways, a session counted only when its first `cwd` lies in one |
-| 16: store | app data per repository, mode 0700: numbers per session file, per-check load numbers and per-Keep rows, for the retention chosen in Settings (30 days, 120, a year, or off); findings as file name, line number and line SHA-256; dismissals; Delete in Settings; deleted when the repository leaves the app's list |
+| 16: store | app data per repository, mode 0700: numbers per session file, per-check load numbers and per-Keep rows, for the retention chosen in Settings (30 days, 120, a year, or off); findings as file name, line number and line SHA-256; dismissals; Delete in Settings; deleted when the repository leaves the app's list; My constellation reads the numbers and gives its page counts per day and week alone (`a40bdba8`) |
 | Never | note, message, command, tool or error text, a session-file path or a full session id in a store, log, error or payload; a folder from project settings; a new instruction file; a write without Keep; a send |
 | Gate | the spec's criteria 2, 5, 6 and 7 |
 | Records | `d73dd377` (7), `aa764ca0` (7: new note), `a5248290`, `4090ce40` and `0dd7655c` (16); `4919ff56` (8) |

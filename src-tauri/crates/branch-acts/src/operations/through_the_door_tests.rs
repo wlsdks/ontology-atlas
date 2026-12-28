@@ -10,7 +10,7 @@ use test_acts::Acts;
 use tokio::runtime::Builder;
 
 use crate::BranchActs;
-use crate::test_repository::Planted;
+use crate::test_support::Planted;
 
 static MINT: LazyLock<PageMint> =
     LazyLock::new(|| PageMint::take().expect("only this module asks for it"));

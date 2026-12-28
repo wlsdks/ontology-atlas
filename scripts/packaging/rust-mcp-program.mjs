@@ -9,6 +9,8 @@ import path from 'node:path';
 import { MCP_BINARY_NAME, MCP_BINARY_OUTPUT_DIR } from '../lib/packaging/mcp-binary.mjs';
 
 export const CARGO_PACKAGE = 'mcp-server';
+/** Which of its crates a shipping build makes for size, from the repository root. */
+export const RELEASE_SIZE_CONFIG = 'src-tauri/crates/mcp-server/release-size.toml';
 /** The Cargo binary is named apart from the sidecar: Tauri's build copies the sidecar to `target/<profile>/ontology-atlas-mcp`. */
 const CARGO_BINARY = 'ontology-atlas-mcp-rust';
 

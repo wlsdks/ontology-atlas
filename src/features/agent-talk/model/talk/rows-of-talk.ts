@@ -72,7 +72,8 @@ export function rowOf({ id, body }: TalkLine, read: RowsRead): TalkEvent | null 
     case 'words': return body.text === '' ? null : { kind: 'agent', id, text: body.text };
     case 'step': {
       if (isPlanStep(body.step)) return null;
-      const row = stepRowOf(id, body.step, body.state, read);
+      const told = stepRowOf(id, body.step, body.state, read);
+      const row = body.step.changed === null ? told : { ...told, changed: body.step.changed };
       const { startedAt, endedAt } = body;
       return body.step.command === null || startedAt === null || endedAt === null ? row : { ...row, tookMs: Date.parse(endedAt) - Date.parse(startedAt) };
     }

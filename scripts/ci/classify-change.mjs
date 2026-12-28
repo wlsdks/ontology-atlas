@@ -39,7 +39,7 @@ import {
  * fat-LTO build is a machine's work for a fault seldom made, so only an exhaustive run asks it, and a
  * release needs one on its commit (`check-release-full-checks.mjs`).
  */
-export const PROGRAM_SIZE_COMMAND = 'cargo build --release --locked -p mcp-server --manifest-path src-tauri/Cargo.toml && pnpm mcp:program-size:check';
+export const PROGRAM_SIZE_COMMAND = 'cargo build --release --locked -p mcp-server --manifest-path src-tauri/Cargo.toml --config src-tauri/crates/mcp-server/release-size.toml && pnpm mcp:program-size:check';
 
 /** Gates that read the Rust workspace with `cargo metadata`, beside each other (`CONCURRENT_COMMANDS`). */
 const CARGO_METADATA_GATES = ['pnpm licenses:check', 'pnpm notice:check'];

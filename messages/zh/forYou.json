@@ -28,7 +28,6 @@
   "groupCheck": "需要确认的问题",
   "groupHarness": "Claude Code 记忆提议",
   "groupAgeAll": "都是 {age} 前首次提议",
-  "groupAgeStopped": "已停",
   "ago": "{age} 前",
   "stoppedFor": "已停 {age}",
   "stoppedForAtLeast": "已停超过 {age}",
@@ -98,6 +97,22 @@
       "projects_folder_change": {
         "title": "Atlas 在记录您打开了哪些项目之前就关闭了",
         "look": "再次打开该文件夹，即可看到当前打开了哪些项目。"
+      },
+      "ticket_write": {
+        "title": "Atlas 在记录工单是否写好之前就关闭了",
+        "look": "请在工单页面查找。如果没有，请重新写一张。"
+      },
+      "ticket_settle": {
+        "title": "Atlas 在记录您如何处理留下的事之前就关闭了",
+        "look": "工单页面会显示还留下哪些事。如果和您想要的不同，请在那里重新决定。"
+      },
+      "ticket_remove": {
+        "title": "Atlas 在记录 {on} 是已删除还是已恢复之前就关闭了",
+        "look": "工单页面会显示它现在是否还在。已经不在的工单无法再恢复，但它的分支和改动都还在。"
+      },
+      "tickets_rule_add": {
+        "title": "Atlas 在记录是否加入工单规则之前就关闭了",
+        "look": "请查看项目中 AGENTS.md 和 CLAUDE.md 的末尾。加入了规则的文件里有名为“Tickets”的部分。"
       }
     },
     "about": "对象",
@@ -108,11 +123,8 @@
     "notDismissed": "Atlas 未能记录，因此保留了这一项。",
     "notRead": "Atlas 未能读取自己的更改记录，因此这里可能缺少结果不明的更改。"
   },
-  "questionLine": "第 {line} 行",
   "answer": {
-    "does": "{agent} 会把它写进文档。可以撤销。你的回答和智能体读取的文件会发送给其提供方。",
-    "language": "会用文档所用的语言写入。",
-    "body": "正文",
+    "does": "{agent} 会把它写进文档，并删除{line, plural, =0 {} other {第 {line, number} 行的}}问题。可以撤销。你的回答和智能体读取的文件会发送给其提供方。",
     "yours": "你的回答",
     "again": "要再次回答，请写在这里",
     "discard": "丢弃回答",
@@ -127,14 +139,14 @@
     "copy": "复制回答",
     "copied": "已复制",
     "copyFailed": "无法复制",
-    "preview": "将写入文档的内容"
+    "lineGoes": "记录回答后会删除这一行",
+    "mark": "回答后会附上英文日期：{stamp}"
   },
   "turn": {
     "connecting": "正在连接 {agent}",
     "cancel": "取消",
     "writing": "{agent} 正在写入文档",
     "stop": "停止",
-    "meanwhile": "写入期间可以查看其他项目。",
     "asking": "{agent} 在等待你的许可",
     "seeRequest": "查看请求",
     "written": "已写入文档",
@@ -147,7 +159,6 @@
     "unchanged": "{agent} 没有完成。文档没有变化。",
     "partly": "还没有全部完成。文档有一部分已改动。",
     "unread": "{agent} 已完成，但无法读取文档。请检查文档。",
-    "noUndo": "这一次无法撤销。",
     "undoDoes": "撤销后，问题会重新打开。",
     "undoAlso": "撤销时，除本文档外还会恢复 {count, plural, =1 {{first}} =2 {{first} 和 {second}} other {{first}、{second} 等另外 {more, number} 个文件}}。",
     "undoPartly": "只撤销了一部分。",
@@ -219,9 +230,7 @@
   },
   "document": {
     "includes": "涵盖",
-    "excludes": "不涵盖",
-    "unverified": "此文档中未验证的行",
-    "code": "代码"
+    "excludes": "不涵盖"
   },
   "fact": {
     "task": "交代的工作",
@@ -251,6 +260,7 @@
     "keep": "保留",
     "improve": "在改进中打开",
     "notNow": "暂不",
+    "tickets": "在工单中查看",
     "map": "在地图上查看",
     "decide": "在文档中决定"
   },
@@ -261,24 +271,14 @@
   "undo": "撤销",
   "harnessFailed": "无法更改 Harness 提议。请在 Harness 中重试。",
   "calm": "现在没有等你决定的事",
-  "calmBody": "智能体留下需要你决定的事时，会立刻出现在这里。",
+  "calmBody": "智能体停下或文档提问时，会出现在这里。",
   "toReview": {
     "title": "审阅中有 {count, number} 项待看",
     "untold": "有 {count, number} 个概念无法与代码比较",
     "body": "这里没有等你回答的问题。代码变更后需要核对说明的概念都在审阅里。",
     "open": "打开审阅"
   },
-  "calmFacts": {
-    "title": "正在关注的内容",
-    "working": "<b>{running}</b> 个 Claude Code 会话在工作，没有停下的",
-    "questions": "这个文件夹的 {read} 篇文档中有 <b>{open}</b> 个未决问题",
-    "checked": "上次查找记忆提议是在 <b>{when}</b>",
-    "todayAt": "今天 {time}"
-  },
-  "recent": "最近决定的备注",
-  "recentKept": "{date} 应用 · 之后 {sessions} 个会话",
-  "recentNotNow": "{date} 暂不",
-  "recentNever": "{date} 不再显示",
+  "recent": "最近决定的事",
   "verdict": {
     "helped": "有效果",
     "same": "没有变化",
@@ -325,5 +325,12 @@
     "vault": "未验证"
   },
   "organizationRedirect": "在组织文件夹中，等你决定的事在“今天”里，所以打开了“今天”。",
-  "groupKept": "待决定"
+  "groupKept": "待决定",
+  "asks": "这份文档在问",
+  "asked": "这是这份文档问过的问题",
+  "calmWorking": "{running, number} 个 Claude Code 正在工作",
+  "seeWork": "查看工作",
+  "settled": {
+    "on": "{date} 已回答"
+  }
 }

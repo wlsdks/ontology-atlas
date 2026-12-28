@@ -14,7 +14,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { useProjectNews } from '../model/use-project-news';
 
-/** The way from a project to all that are open with it, before its name; nothing for one that is open alone. */
+/** The way from a project to all that are open with it, before its switcher; nothing for one that is open alone. */
 export function AllProjectsCrumb({ place }: { place: FolderCrumbPlace }) {
   const t = useTranslations('projects.all');
   const navigate = useNavigate({ from: '/$locale' });
@@ -30,14 +30,13 @@ export function AllProjectsCrumb({ place }: { place: FolderCrumbPlace }) {
   if (place === 'segment') return <ChromeSegment {...press} icon={<LayoutGrid />}>{title}</ChromeSegment>;
   if (place === 'map') return <ChromeChip {...press} icon={<LayoutGrid />} className={CHROME_CHIP_COMPACT_BELOW_XL}>{title}</ChromeChip>;
   return (
-    <span className="flex items-baseline gap-2 self-center pl-2">
+    <span className="flex items-baseline self-center">
       <button {...press} title={t('title')} className={TITLE_BAR_CRUMB}>
         {/* Over the narrow columns of Work the picture stands for the words, so that the project keeps its name. */}
         <LayoutGrid data-crumb-picture aria-hidden size={ICON_SIZE.md} className="hidden align-middle" />
         <span data-crumb-words>{t('title')}</span>
         {news}
       </button>
-      <span aria-hidden className="text-body leading-body text-[color:var(--color-text-quaternary)]">/</span>
     </span>
   );
 }

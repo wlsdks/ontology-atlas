@@ -51,6 +51,7 @@ const TIMES_ITSELF = /\b(\w+)\s*=\s*Date\.now\(\)[\s\S]*\bDate\.now\(\)\s*-\s*\1
  * reading a clock samples time.
  */
 export const PACING_HELPERS = [
+  'tests/e2e/agent-talks.ts',
   'tests/e2e/desktop-rail-arrival-harness.ts',
   'tests/e2e/gesture-kit/frame-recorder.ts',
   'tests/e2e/gesture-kit/gesture-stage.ts',

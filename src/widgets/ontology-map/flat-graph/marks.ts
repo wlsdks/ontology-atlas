@@ -1,3 +1,4 @@
+import { isProject } from "../dial/dial-model";
 import { mixOver } from "../dial/ink";
 import type { DialModel, Point } from "../dial/dial-shapes";
 import { byId } from "./id-order";
@@ -127,6 +128,29 @@ export function crowdShare(layout: FlatGraphLayout, roomKey: string, tokens: Fla
 export function capabilityDiscRadiusPx(layout: FlatGraphLayout, roomKey: string, elementCount: number, tokens: FlatGraphPaintTokens, scale: number, growth: number): number {
   const full = graphDiscRadiusPx("capability", elementCount, tokens, growth);
   return Math.max(Math.min(full, CROWD_DOT_MIN_PX), full * crowdShare(layout, roomKey, tokens, scale, growth));
+}
+
+const orphanCache = new WeakMap<FlatGraphLayout, ReadonlySet<string>>();
+
+/** The concepts no domain holds, as a set. */
+export function orphansOf(layout: FlatGraphLayout): ReadonlySet<string> {
+  let set = orphanCache.get(layout);
+  if (!set) orphanCache.set(layout, (set = new Set(layout.orphanIds)));
+  return set;
+}
+
+/**
+ * A concept's resting radius at `scale` and `growth`, whatever its kind. The frame draws and names by
+ * it, and the camera that frames a selection weighs the same names by it: with another size for one
+ * disc the two put a name on different sides, and the frame's may stand under a panel. O(1).
+ */
+export function conceptRadiusPx(model: DialModel, layout: FlatGraphLayout, tokens: FlatGraphPaintTokens, id: string, scale: number, growth: number, elementPitch: number): number {
+  if (isProject(model, id)) return graphDiscRadiusPx("project", 0, tokens, growth);
+  if (model.domainById.has(id)) return graphDiscRadiusPx("domain", 0, tokens, growth);
+  const capability = model.capabilityById.get(id);
+  if (capability) return capabilityDiscRadiusPx(layout, model.domainOf.get(id)!, capability.elementIds.length, tokens, scale, growth);
+  if (orphansOf(layout).has(id)) return capabilityDiscRadiusPx(layout, ORPHAN_ROOM, 0, tokens, scale, growth);
+  return elementDotRadiusPx(tokens, growth, elementPitch, scale);
 }
 
 export function smoothstep(from: number, to: number, value: number): number {

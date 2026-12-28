@@ -3,7 +3,7 @@ import { useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 
 import { isPressableSuggestion, type ChatSuggestion } from '@/features/agent-talk';
 import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui';
-import { AskRow } from '@/shared/ui/agent-dock/ask-row';
+import { ASK_ROWS_CLASS, AskRow } from '@/shared/ui/agent-dock/ask-row';
 import { REST_LABEL_CLASS } from '@/shared/ui/agent-dock/first-words';
 
 import type { ChatT } from '../chat-panel-props';
@@ -19,6 +19,8 @@ interface SuggestionRowsProps {
   onSelect: (suggestion: ChatSuggestion) => void;
   onDone: () => void;
   onEscape: () => void;
+  /** Under an answer, which they stay quieter than. */
+  isUnderAnswer?: boolean;
 }
 
 /**
@@ -34,6 +36,7 @@ export function SuggestionRows({
   onSelect,
   onDone,
   onEscape,
+  isUnderAnswer = false,
 }: SuggestionRowsProps) {
   const headingId = useId();
   const choices = items.filter(isPressableSuggestion);
@@ -77,15 +80,15 @@ export function SuggestionRows({
 
   return (
     <div data-testid={testId}>
-      <p id={headingId} className={REST_LABEL_CLASS}>{heading}</p>
+      <p id={headingId} className={isUnderAnswer ? 'sr-only' : REST_LABEL_CLASS}>{heading}</p>
       <div
         role="group"
         aria-labelledby={headingId}
         data-testid="talk-next-steps"
-        className="flex flex-col"
+        className={isUnderAnswer ? 'flex flex-wrap items-center gap-2' : 'flex flex-col gap-1'}
         onKeyDown={onKeyDown}
       >
-        <div className="-mx-2 flex flex-col">
+        <div className={isUnderAnswer ? 'contents' : ASK_ROWS_CLASS}>
           {choices.map((suggestion, index) => {
             const label = t(`suggest.${suggestion.kind}.label`, suggestion.params);
             const because = t(`suggest.${suggestion.kind}.because`, suggestion.params);
@@ -101,6 +104,7 @@ export function SuggestionRows({
                 onFocus={() => setActiveIndex(index)}
                 onAsk={() => onSelect(suggestion)}
                 words={label}
+                isAlone={isUnderAnswer}
                 more={because}
               />
             );
@@ -115,7 +119,7 @@ export function SuggestionRows({
           data-testid="talk-next-steps-done"
           className={cn(
             controlClass({ shape: 'link', size: 'md', tone: 'default', hoverInk: 'strong' }),
-            'motion-stagger-fade self-start',
+            'motion-stagger-fade px-2', isUnderAnswer ? 'h-8' : 'self-start',
           )}
           style={{ '--motion-stagger-index': choices.length * 2 } as CSSProperties}
           onFocus={() => setActiveIndex(choices.length)}

@@ -91,14 +91,17 @@ export function useOntologyReset() {
     };
   };
 
-  const clear = async (): Promise<ClearedConcepts> => {
+  /** Clears the documents the person was asked about: one written since stays, and one that has left needs no clearing. */
+  const clear = async (asked: readonly string[]): Promise<ClearedConcepts> => {
     const root = await writableRoot(handle);
+    const there = new Set(paths);
+    const going = asked.filter((path) => there.has(path));
     const stopped = unfinishedClears.get(root);
     // A document written again since then would replace its own copy, so that clear gets a folder of its own.
-    const goesOn = stopped && !(await keepsCopyOf(root, stopped.stamp, paths)) ? stopped : null;
+    const goesOn = stopped && !(await keepsCopyOf(root, stopped.stamp, going)) ? stopped : null;
     // The folder's new reading belongs to the run: its count stands until the map shows what it did.
-    return asResetRun(root, 'clear', paths.length, async (step) => {
-      const outcome: MoveOutcome = await moveConceptDocuments(root, paths, goesOn?.stamp ?? resetStamp(new Date()), watch(step));
+    return asResetRun(root, 'clear', going.length, async (step) => {
+      const outcome: MoveOutcome = await moveConceptDocuments(root, going, goesOn?.stamp ?? resetStamp(new Date()), watch(step));
       const cleared = { stamp: outcome.stamp, moved: [...(goesOn?.moved ?? []), ...outcome.moved] };
       if (outcome.failure) unfinishedClears.set(root, cleared);
       else unfinishedClears.delete(root);
@@ -127,5 +130,5 @@ export function useOntologyReset() {
     return putBack(cleared).finally(() => running.delete(cleared.stamp));
   };
 
-  return { conceptCount: paths.length, ready: loaded, undoable, run, clear, undo };
+  return { conceptPaths: paths, ready: loaded, undoable, run, clear, undo };
 }

@@ -42,7 +42,7 @@ macro_rules! crosses {
 }
 crosses! {
     WireOutput: bool, u8, u16, u32, i32, String;
-    WireInput: bool, u8, u16, u32;
+    WireInput: bool, u8, u16, u32, i32;
     Definite: bool, u8, u16, u32, i32, String;
 }
 

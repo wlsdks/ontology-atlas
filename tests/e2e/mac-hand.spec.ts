@@ -371,7 +371,7 @@ test.describe("the question before an app is used", () => {
       const card = page.getByRole("group", { name: "미리 알림을 쓰게 할까요?" });
       // The Library asks before each write unless the person chose otherwise there.
       await expect(card).toContainText("그래서 누를 때마다 먼저 물어봐요.");
-      await expect(page.getByTestId("talk-status-words")).toContainText("승인 대기 중");
+      await expect(page.getByTestId("talk-head-words")).toHaveText("확인을 기다려요");
       await card.getByRole("button", { name: label, exact: true }).click();
       await expect(card).toHaveCount(0);
       expect(desk.heard).toEqual([`answer ${answer}`]);

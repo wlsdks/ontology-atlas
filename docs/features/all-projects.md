@@ -12,7 +12,7 @@ The projects a person chose in one folder, side by side, each as its own small m
 (`docs/specs/2026-12-25-several-projects-at-once.md`).
 
 - **Getting there**: opening two or more projects in the choosing window lands here, and "All projects" stands before
-  the name of a project that is open with others, in every title bar and on the Map. A project open alone has
+  the name of a project that is open with others, after the page's name in every title bar, and on the Map. A project open alone has
   neither. There is no tile; Map's tile stays lit.
 - **A small map** shows the project in the middle, its domains round it, each as large as what it holds, some of
   their capabilities, and the lines between domains. It carries no names. A project without a map is a ring, and so

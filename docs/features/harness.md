@@ -116,7 +116,7 @@ read. The shell-wide
 
 What Harness is (`harness.explainer`) is said once, over Context; no other tab repeats it.
 
-**The toolbar row** under the title bar holds the tabs (underlined, 14.5px labels) and, on the three section tabs, the tool chip, Where settings
+**The title bar** holds the tabs, on a row under it where they do not fit, and, on the three section tabs, the tool chip, Where settings
 live and Read files again; on Improve it holds Auto check (an interval or Off) and Check now,
 which hides before the first check and while one runs; after the first check Improve's status is
 the title bar's live fact. A tab count is something to act on and zero
@@ -130,7 +130,7 @@ under every filter because they run whichever agent worked, and their groups say
 
 **Each tab is two panes** (`HarnessPanes`): the list on the page gutter and
 an inspector docked to the window's right edge, both the
-window's full height under the toolbar and each scrolling on its own. On Context and Guardrails, where a
+window's full height under the title bar and each scrolling on its own. On Context and Guardrails, where a
 file is opened from the list, the list stops at 52.5rem and the inspector takes the rest, at least two fifths, its
 prose at most 40rem wide; on the other tabs the inspector is `--harness-inspector-w` (360 to 560px). The list stands where it was
 left when the person comes back to Harness. The inspector's head (what is
@@ -243,7 +243,15 @@ it writes and that it is told not to change code, the agent named; Show the requ
 itself. A press opens the map's conversation with that agent and sends the request as the person's
 turn. Nothing is sent before it, and a named agent that is gone at the press changes the button instead
 of sending the request to another. With no agent ready, a link to Agents stands in the button's place.
-Atlas reads no commit and writes no page; no screen lists the pages yet.
+Atlas reads no commit and writes no page.
+
+Once there are pages, their kinds stand there instead, in the overview's order, five until Show all, each with the
+number of fixes its page names; the screen says that Atlas has checked neither. The path names their count on After merge, and Find more
+the checks missed folds the request above under the list. The chosen kind's detail shows how its document begins and one press, **Look for this
+in today's code** (`harness.checks.missed.today.*`). It sends the named agent a request to search today's
+code for the same fault, to have a fresh agent that has not seen the search check each place, to answer in
+the conversation and to change no file. An agent that cannot start another is told to say that nothing
+was checked. Atlas checks none of this itself and keeps no result.
 
 **Push times** (`docs/specs/2026-12-15-checks-push-lane-times.md`, `harness.checks.push.*`) sits
 after the `pre-push` row, on the command rows' columns: one heading row (Push times, the last push's

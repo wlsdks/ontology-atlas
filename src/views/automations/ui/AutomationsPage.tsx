@@ -15,6 +15,7 @@ import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
 import { MOTION } from "@/shared/motion";
 import { SPRING, springEasing, springSettleMs } from "@/shared/motion/spring";
+import { ACTIONS_AS_ICONS } from '@/shared/ui/layout/page-header-bar';
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { closeKeepingUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { RoundsLedger } from "@/widgets/round-ledger";
@@ -201,7 +202,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   return (
     <main id="main" tabIndex={-1} data-testid="automations" data-automations-state={state} data-automations-lane={lane}
       className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
-      <PageHeaderBar frame="page" title={t("title")}
+      <PageHeaderBar title={t("title")}
         tabs={<TabBar placement="toolbar" ariaLabel={t("tabsAria")} activeKey={lane} onSelect={(key) => closeKeepingUnsavedText(() => selectLane(key as AutomationLane))}
           idPrefix="automations" testId="automations-tabs"
           items={[
@@ -210,7 +211,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
           ]} />}
         actions={ready && !building && !empty ? <Button ref={newButtonRef} size="sm" variant="outline" onClick={add} disabled={lanePending}
           data-testid="automations-new">
-          <Plus size={ICON_SIZE.sm} aria-hidden />{t("builder.new")}
+          <Plus size={ICON_SIZE.sm} aria-hidden /><span className={ACTIONS_AS_ICONS.words}>{t("builder.new")}</span>
         </Button> : null} />
       <div className={cn(PAGE_FRAME_FORM, "relative", (broken || loading) && !building ? PAGE_STAGE_FILL
         : cn("flex flex-1 flex-col pb-[var(--page-bottom-breath)]", staged && !building ? "pt-[clamp(2.5rem,9vh,6rem)] md:pt-[clamp(2.5rem,9vh,6rem)]" : "md:pt-10"))}>

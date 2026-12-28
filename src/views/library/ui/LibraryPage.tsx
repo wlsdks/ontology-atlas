@@ -501,7 +501,8 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
       ) : null;
 
   // Only an answered folder is counted: until then a replaced answer cannot be told from a page.
-  const wikiCount = countHost && model.asked ? createPortal(format.number(model.wikiPages.length), countHost) : null;
+  // Beside the page's name a bare zero says nothing, and the page itself says that no page is written.
+  const wikiCount = countHost && model.asked && model.wikiPages.length > 0 ? createPortal(format.number(model.wikiPages.length), countHost) : null;
 
   const noteReader = {
     docs, vaultSlugs: reader.vaultSlugs, getDocContent: reader.getDocContent, resolveImage: reader.resolveImage, openDocument: openConcept,

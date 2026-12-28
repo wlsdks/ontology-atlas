@@ -104,7 +104,7 @@ test("the conversation opens again from Moru on each of the four screens, at its
       await expect(dockFrame(page), `${screen}, before the ${press} press`).not.toHaveAttribute("data-dock-state", "open");
       await door(page).click();
       await expect(chat(page).getByText("Line 30 of what the sources say."), `${screen}, ${press} press`).toBeInViewport();
-      await expect(chat(page).locator('[data-user-request="app-written"]'), "a request Atlas wrote is one short line, told again or not").toHaveText("Read 1 new source");
+      await expect(chat(page).locator('[data-user-request="app-written"] p').first(), "a request Atlas wrote is one short line, told again or not").toHaveText("Read 1 new source");
       await hide(page);
       await expect(dockFrame(page)).toHaveAttribute("data-dock-state", "put-away");
     }

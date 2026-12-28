@@ -62,7 +62,6 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
     <div data-testid="library-workspace" className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
       <div className="topology-ui-scale shrink-0">
         <PageHeaderBar
-          frame="page"
           title={t('workspace.title')}
           titleAs="p"
           meta={vault.manifest ? (
