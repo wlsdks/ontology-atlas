@@ -246,7 +246,7 @@ fn is_concept(document: &Document) -> bool {
 }
 
 /// The trimmed text under `key`, when it holds some.
-fn stated<'a>(frontmatter: &'a Frontmatter, key: &str) -> Option<&'a str> {
+pub(crate) fn stated<'a>(frontmatter: &'a Frontmatter, key: &str) -> Option<&'a str> {
     frontmatter
         .text(key)
         .map(trim)
@@ -255,7 +255,7 @@ fn stated<'a>(frontmatter: &'a Frontmatter, key: &str) -> Option<&'a str> {
 
 /// What the map calls a concept in `locale`: never a name whose bytes were read in the wrong
 /// encoding (UTF-8 read as Latin-1 leaves C1 controls, a decoder leaves U+FFFD).
-fn name_in(frontmatter: &Frontmatter, locale: &str) -> Option<String> {
+pub(crate) fn name_in(frontmatter: &Frontmatter, locale: &str) -> Option<String> {
     let is_broken = |character| matches!(character, '\u{80}'..='\u{9f}' | '\u{fffd}');
     let localized = (locale.len() == 2 && locale.bytes().all(|byte| byte.is_ascii_lowercase()))
         .then(|| stated(frontmatter, &format!("display_{locale}")))
