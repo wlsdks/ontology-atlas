@@ -9,8 +9,11 @@ import { pushBranch } from "./push-branch";
 import { forgetRead } from "./read-files";
 import { readRepository } from "./read-repository";
 
-/** A run that ends sooner shows no words of its own; words once shown stay long enough to read. */
-const WORDS_AFTER_MS = 200;
+/**
+ * A run that ends sooner shows no words of its own; words once shown stay long enough to read. A plain
+ * commit ends after some 250 ms, so its words wait longer: they would come as it ends and hold the answer.
+ */
+const WORDS_AFTER_MS: Record<CommitRun["of"], number> = { commit: 300, merge: 200, push: 200 };
 const WORDS_STAY_MS = 400;
 
 /** Where a push of this branch goes, as the page showed it. */
@@ -36,7 +39,7 @@ export async function wordsHaveStood(run: CommitRun | null): Promise<void> {
 async function runPress(vaultPath: string, start: Pick<CommitRun, "step" | "of" | "runsHooks" | "leftOut">, press: () => Promise<CommitSaid | null>): Promise<void> {
   if (nextCommitOf(vaultPath).run) return;
   changeNextCommit(vaultPath, { run: { ...start, sinceMs: Date.now(), shownSinceMs: null, outcome: null } });
-  const cancelWords = afterRest(() => changeRun(vaultPath, { shownSinceMs: Date.now() }), WORDS_AFTER_MS);
+  const cancelWords = afterRest(() => changeRun(vaultPath, { shownSinceMs: Date.now() }), WORDS_AFTER_MS[start.of]);
   const outcome = await press().catch((error: unknown): CommitSaid => {
     reportWebviewError("unhandledrejection", error);
     return { kind: "failed", error };

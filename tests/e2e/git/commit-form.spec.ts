@@ -231,24 +231,33 @@ test("the committed files leave the list from under the pointer, before the page
   await expect(tickOf(page, "src/c.ts")).not.toBeChecked();
 });
 
-test("the files go in the frame that says they are committed, never beside the words of the run or without a word", async ({ page }) => {
-  const after = changesWith([rows[1]!], { branch: "main", head: HASH });
-  await openForm(page, { commits: [{ ms: 260, answer: commitAnswer("committed", { hash: HASH, files: 2 }), then: after }] });
-  await tickOf(page, "src/b.ts").click();
-  await title(page).fill("fix(shop): count refunds");
-  const seen = await page.evaluate(async () => {
-    const has = (id: string) => document.querySelector(`[data-testid="${id}"]`) !== null;
-    const frames: string[] = [];
-    document.querySelector<HTMLElement>('[data-testid="git-commit"]')!.click();
-    do {
-      await new Promise(requestAnimationFrame);
-      const now = `${document.querySelectorAll('[data-testid="git-file-row"]').length} files${has("git-commit-running") ? ", running" : ""}${has("git-commit-made") ? ", made" : ""}`;
-      if (frames.at(-1) !== now) frames.push(now);
-    } while (!has("git-commit-made") && frames.length < 20);
-    return frames;
+for (const [kind, ms, frames] of [
+  ["a plain commit, which shows no words of its own", 100, ["3 files, taken", "1 files, taken, made"]],
+  ["a commit that takes longer", 450, ["3 files, taken", "3 files, taken, running", "1 files, taken, made"]],
+] as const) {
+  test(`the press looks taken from the first frame, and the files go in the frame that says so: ${kind}`, async ({ page }) => {
+    const after = changesWith([rows[1]!], { branch: "main", head: HASH });
+    await openForm(page, { commits: [{ ms, answer: commitAnswer("committed", { hash: HASH, files: 2 }), then: after }] });
+    await tickOf(page, "src/b.ts").click();
+    await title(page).fill("fix(shop): count refunds");
+    const seen = await page.evaluate(async () => {
+      const has = (id: string) => document.querySelector(`[data-testid="${id}"]`) !== null;
+      const press = document.querySelector<HTMLElement>('[data-testid="git-commit"]')!;
+      const changes: string[] = [];
+      press.click();
+      press.click();
+      do {
+        await new Promise(requestAnimationFrame);
+        const isTaken = press.ariaDisabled === "true";
+        const now = `${document.querySelectorAll('[data-testid="git-file-row"]').length} files${isTaken ? ", taken" : ""}${has("git-commit-running") ? ", running" : ""}${has("git-commit-made") ? ", made" : ""}`;
+        if (changes.at(-1) !== now) changes.push(now);
+      } while (!has("git-commit-made") && changes.length < 20);
+      return changes;
+    });
+    expect(seen).toEqual(frames);
+    expect(await sent(page)).toHaveLength(1);
   });
-  expect(seen).toEqual(["3 files", "3 files, running", "1 files, made"]);
-});
+}
 
 test("a list that went from under the pointer still shows what changes next", async ({ page }) => {
   await openForm(page, { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }), then: recordedChanges("nothing changed") }] });

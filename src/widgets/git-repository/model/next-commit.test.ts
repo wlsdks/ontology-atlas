@@ -130,7 +130,7 @@ it("holds a push back while hooks run, and until a commit that holds more has sa
   git.commit.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
   const pressed = press();
   expect(held()).toBeNull();
-  await vi.advanceTimersByTimeAsync(200);
+  await vi.advanceTimersByTimeAsync(300);
   expect(held()).toBe("running");
   answer(made({ alsoHeld: [{ path: "hook.ts", oldPath: null }] }));
   await vi.advanceTimersByTimeAsync(400);
@@ -193,8 +193,9 @@ it("runs one press at a time, and says so only once it takes a while", async () 
   const running = press();
   await press();
   expect(git.commit).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(299);
   expect(nextCommitOf(REPO).run?.shownSinceMs).toBeNull();
-  await vi.advanceTimersByTimeAsync(200);
+  await vi.advanceTimersByTimeAsync(1);
   expect(nextCommitOf(REPO).run?.shownSinceMs).not.toBeNull();
   answer(made());
   await running;
