@@ -6,7 +6,7 @@ import { sideOf, type PlacedName } from "../names/placed-name";
 import { FLAT_TIER_TIMING, tierNameAlpha } from "../../morph/tier-assembly";
 import { addLitBox, addOwnName } from "./exit-tag-place";
 import { endGone, exitedShare } from "./exit-tags";
-import { grownMarks, nameClear, onGrownDot, onLitLine, CAPTION_ROWS } from "./name-room";
+import { grownMarks, nameClear, onGrownDot, onLitLine, onMark, CAPTION_ROWS } from "./name-room";
 import { loadInk, ownerStepBack, screenAt, discRadius, dotRadius } from "./place";
 
 import { DRAWN_INK, names, L, type DrawnName, MARK_STEP_MAX_MS, NAME_REST_PX, ROOM_GONE_PX, F as frameState, scratch } from "./state";
@@ -202,8 +202,8 @@ export function placeName(row: DrawnName, alphas: ReadonlyMap<string, number>, s
     const fromY = at.y + row.dy - n.dy;
     if (!held && !backed) backed = platedOverDots(row, fromX, fromY);
     room = nameClear(n, at, fromX, fromY, held, beginsToRise(row), backed) ? 1 : 0;
-    // The selection's name stays put while its star's dots move out past it, so it draws on its plate while one crosses it.
-    if (held && !backed) backed = onGrownDot(n, fromX, fromY);
+    // The selection's name stays put while its star's dots and the discs beside it move out past it, so it draws on its plate while one crosses it.
+    if (held && !backed) backed = n.id === F.selectedId ? onMark(n, fromX, fromY) : onGrownDot(n, fromX, fromY);
     target *= room;
   }
   if (target <= DRAWN_INK) target = 0;
@@ -525,7 +525,8 @@ function drewLastFrame(row: DrawnName): boolean {
 
 /**
  * The row a member's capability name was drawn in on the frame before, null when none was: the one
- * that frame admitted, the side the member was going to, before one it was leaving. O(rows of the member).
+ * that frame admitted with room, the side the member was going to, before one it was leaving, which
+ * its own side is too while another name crowds it. O(rows of the member).
  */
 function rowDrawnLastFrame(id: string): DrawnName | null {
   const rows = F.names.names.get(id);
@@ -534,8 +535,8 @@ function rowDrawnLastFrame(id: string): DrawnName | null {
   for (let i = 0; i < rows.length; i += 1) {
     const row = rows[i]!;
     if (!drewLastFrame(row)) continue;
-    if (row.admitted === F.frame - 1) return row;
-    drawn ??= row;
+    if (row.admitted === F.frame - 1 && row.leaving !== F.frame - 1) return row;
+    if (drawn === null || (row.admitted === F.frame - 1 && drawn.admitted !== F.frame - 1)) drawn = row;
   }
   return drawn;
 }

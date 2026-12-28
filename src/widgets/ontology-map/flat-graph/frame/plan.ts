@@ -22,7 +22,7 @@ import { clearArrivalPlan, planArrivals, restingFlowShare, tintArrivedNames } fr
 import { planFanPushes } from "./fan-push";
 import { LineBows } from "./line-bows";
 import { alternateHeld, handOverNames, planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks, standsOnFallback } from "./name-plan";
-import { grownMarks, collectGrownMarks, collectLeavingNames, sideClearOfNames } from "./name-room";
+import { grownMarks, collectGrownMarks, collectLeavingNames, sideClearOfNames, stepsFromName } from "./name-room";
 import { arrangeExitTags, endGone, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
 import { hueOf, loadGlowShare, loadMarkInk, inkOf, screenOf, screenAt, onScreen, pickable, radiusNow, discRadius, grownIds, openedRadius, dotRadius, planOpenStars, lensHidden, ownerStepBack, radiusOf, radiusAt, unsteppedScreen, easedPx } from "./place";
 import { disc, light, addGlow, discAt, planCluster, planMembership, markExpandedItems, focusLinks, restLine, titleState } from "./plan-marks";
@@ -719,28 +719,29 @@ const NAME_LEAD_AIR_PX = 48;
 /** How far past its own box a disc's resting place is looked at for the name block, px. */
 const NAME_REACH_PX = 48;
 
-const nameStepKeys = new Map<string, string>();
+const nameStepKeys = new Map<string, { across: string; down: string }>();
 const nameStepKey = (id: string) => {
   let key = nameStepKeys.get(id);
-  if (key === undefined) nameStepKeys.set(id, (key = `${id}\u0000name-step`));
+  if (key === undefined) nameStepKeys.set(id, (key = { across: `${id}\u0000name-step-across`, down: `${id}\u0000name-step-down` }));
   return key;
 };
 
 /**
  * Where a capability's disc stands within `NAME_AIR_PX` of the selection's name block as the last
  * frame drew it, the disc steps aside by the shortfall, away from the block's nearest point, so the
- * name never reads as that disc's. Each step eases on the marks' clock and back after. The block is
- * read from the frame before, so the name and the disc never chase each other in one frame.
- * O(capabilities) cheap tests, exact ones near the block.
+ * name never reads as that disc's. One whose centre a zoom carries under the block leaves by the
+ * nearest edge that takes it no nearer the selection's own mark, the way the zoom moves it too. Each
+ * step eases on the marks' clock, across and down apart, so a disc that changes its way glides past
+ * the name, and back after. The block is read from the frame before, so the name and the disc never
+ * chase each other in one frame. O(capabilities) cheap tests, exact ones near the block.
  */
 function planNameSteps(model: DialModel): void {
   const box = F.selectedNameBox;
   F.selectedNameBox = null;
   const selected = F.selectedId;
   if (box !== null && selected !== null) {
-    const owner = model.capabilityOf.get(selected);
     for (const id of model.capabilityById.keys()) {
-      if (id === selected || id === owner || F.nameStepped.has(id)) continue;
+      if (id === selected || F.nameStepped.has(id) || !stepsFromName(id)) continue;
       const home = F.layout.positions.get(id);
       if (!home) continue;
       const x = home.x * F.scale + F.originX;
@@ -749,35 +750,38 @@ function planNameSteps(model: DialModel): void {
       F.nameStepped.add(id);
     }
   }
+  const mark = selected === null || F.nameStepped.size === 0 ? null : unsteppedScreen(selected);
   for (const id of F.nameStepped) {
     const at = unsteppedScreen(id);
-    let target = 0;
+    let across = 0;
+    let down = 0;
     if (box !== null && selected !== null) {
       const nx = Math.min(Math.max(at.x, box.minX), box.maxX);
       const ny = Math.min(Math.max(at.y, box.minY), box.maxY);
       const apart = Math.hypot(at.x - nx, at.y - ny);
       if (apart > 1e-6) {
-        stepWays.set(nameStepKey(id), { ux: (at.x - nx) / apart, uy: (at.y - ny) / apart });
         // A name reads from its left edge, so a disc on one of its rows just before it reads as its mark.
         const onRow = at.y >= box.minY && at.y <= box.maxY;
         const leads = onRow && at.x < box.minX;
-        target = Math.max(0, radiusNow(id) + (leads ? NAME_LEAD_AIR_PX : NAME_AIR_PX) - apart);
+        const short = Math.max(0, radiusNow(id) + (leads ? NAME_LEAD_AIR_PX : NAME_AIR_PX) - apart);
+        across = ((at.x - nx) / apart) * short;
+        down = ((at.y - ny) / apart) * short;
       } else {
-        // A centre inside the block leaves by its nearest edge.
-        const edges = [at.x - box.minX, box.maxX - at.x, at.y - box.minY, box.maxY - at.y];
-        const nearest = edges.indexOf(Math.min(...edges));
-        stepWays.set(nameStepKey(id), { ux: nearest === 0 ? -1 : nearest === 1 ? 1 : 0, uy: nearest === 2 ? -1 : nearest === 3 ? 1 : 0 });
-        target = radiusNow(id) + NAME_AIR_PX + edges[nearest]!;
+        const right = at.x >= mark!.x;
+        const below = at.y >= mark!.y;
+        const toSide = right ? box.maxX - at.x : at.x - box.minX;
+        const toRow = below ? box.maxY - at.y : at.y - box.minY;
+        const past = radiusNow(id) + NAME_AIR_PX;
+        if (toSide < toRow) across = (toSide + past) * (right ? 1 : -1);
+        else down = (toRow + past) * (below ? 1 : -1);
       }
     }
-    const px = easedPx(nameStepKey(id), target);
-    const way = stepWays.get(nameStepKey(id));
-    if (px <= STEP_REST_PX && target === 0) {
-      F.nameStepped.delete(id);
-      stepWays.delete(nameStepKey(id));
-      continue;
-    }
-    if (px > STEP_REST_PX && way !== undefined) F.steps.set(id, { px, ux: way.ux, uy: way.uy });
+    const key = nameStepKey(id);
+    const x = easedPx(key.across, across);
+    const y = easedPx(key.down, down);
+    const px = Math.hypot(x, y);
+    if (px > STEP_REST_PX) F.steps.set(id, { px, ux: x / px, uy: y / px });
+    else if (across === 0 && down === 0) F.nameStepped.delete(id);
   }
 }
 

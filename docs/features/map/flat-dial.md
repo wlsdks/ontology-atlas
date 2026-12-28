@@ -154,12 +154,17 @@ side it stands on while the camera zooms, also past the zoom element names
 begin at, until another name, a title, a leader, a disc's own place, a panel
 or the edge of the map takes it: over a lit line or an element's dot it draws
 on its backing instead of moving, since a name that changes side is all but
-gone for a moment. Another capability's disc steps aside for the chosen
-concept's name, so it takes that name's place only once its centre comes under
-it. So the sides a zoom shows follow from the zoom before it, and settle after
-one zoom in and back. Placement is checked against each lit line's drawn curve
-over the whole zoom step, so the result holds at any zoom inside the step, and
-costs O(lit names × lit lines).
+gone for a moment. The chosen concept's own name gives its place to less still:
+another capability's disc glides aside from it, out by the nearest edge that
+brings it no nearer the chosen mark, with the name on its backing while the disc
+passes, and the project's title, faint while a concept is chosen, goes while it
+would stand there. So the sides a zoom shows follow from the zoom before it. A
+zoom step may have one answer on the way in and another on the way out, and
+keeps both, at most two, so zooming back and forth places nothing anew from the
+fourth time on. A step with no side for a lit name passes on the one it had.
+Placement is checked against each lit line's drawn curve over the whole zoom
+step, so the result holds at any zoom inside the step, and costs O(lit names ×
+lit lines).
 
 Decision `9cc79e76-48db-4606-9376-c050cb690221` and the branch records it
 built on are overturned by decision `38e33f2e-dd02-4874-bd5f-2b1b5891072e`. Scoped

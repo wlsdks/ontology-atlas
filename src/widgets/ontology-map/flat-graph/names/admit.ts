@@ -174,14 +174,14 @@ export function admit(
    * Whether the glyphs of a group's names at `at` keep clear of every disc not their own at both ends
    * and the centre of the step: `discAirPx` at the step's scales never below zero, read only from the
    * discs filed under the glyphs' swept box, each at the size it draws at there. O(discs near the
-   * group × scales). A disc that `stepsAside` takes the place only with its centre under the glyphs.
+   * group × scales). A disc that `stepsAside` takes no place.
    */
   const offDiscsInStep = (at: Point, group: readonly PlacedName[], air = 0, stepsAside: ((id: string) => boolean) | null = null) => !group.some((n) => {
     const glyphs = grown(n.box, -tokens.namePadPx);
-    return stepDiscs.some(span(at, glyphs), (d) => d.id !== n.id && stepScales.some((s, i) => {
+    return stepDiscs.some(span(at, glyphs), (d) => d.id !== n.id && !stepsAside?.(d.id) && stepScales.some((s, i) => {
       const b = worldBox(at, glyphs, s);
       const apart = Math.hypot(Math.max(b.minX - d.at.x, 0, d.at.x - b.maxX), Math.max(b.minY - d.at.y, 0, d.at.y - b.maxY)) * s;
-      return stepsAside?.(d.id) ? apart === 0 : apart < d.r * growthIn[i]! + air;
+      return apart < d.r * growthIn[i]! + air;
     }));
   });
   /** Whether the frame draws `id`'s disc aside from the selection's name (`planNameSteps`), so the name may stay beside it. */
@@ -222,11 +222,28 @@ export function admit(
     titleSide.set(domainId, free ? "above" : "none");
     if (free) holdRow(above);
   };
+  /**
+   * Which of `all` a concept's name stands on now, -1 for none. An element's sides are others once the
+   * fan has taken or left it, so there its name is known by its place: O(names), for the fan's own only.
+   */
+  const heldTry = (id: string, all: readonly PlacedName[][]): number => {
+    if (beside === null) return -1;
+    if (beside.anchors.has(id) === (fan?.offsets.has(id) === true)) return beside.sides.get(id) ?? -1;
+    const was = beside.names.find((n) => n.id === id && n.role === "element");
+    return was === undefined ? -1 : all.findIndex(([n]) => sideOf(n!) === sideOf(was));
+  };
+  const pending = candidates(input, degreeOf(model), scale, fan);
+  const selectionTries = (selectedId === null ? undefined : pending.find((cand) => cand.id === selectedId))?.tries() ?? [];
+  /** The rows of the selection's name on the side it stands on now, none before it has one. */
+  const selectionRows = (selectionTries.length > 0 ? selectionTries[heldTry(selectedId!, selectionTries)] : undefined) ?? [];
+  const onSelectionsName = (block: readonly PlacedName[]) => block.some((n) => selectionRows.some((own) =>
+    stepScales.some((s) => overlap(worldBox(layout.positions.get(n.id)!, n.box, s), worldBox(anchor(own.id), own.box, s)))));
   const focusedDomain = layout.clusters.find((c) => c.domainId === input.focusId)?.domainId;
   if (!several && focusedDomain !== undefined) standDomain(focusedDomain);
   // Of several projects the titles go down together, once the lit lines are known (`standTitlesApart`).
   const projectNames = (several ? [] : projects).map((project) => projectBlock(input, project)).filter((block) => {
-    if (block.length === 0 || onRow(block[0]!)) return false;
+    // The project's title draws faint while a concept is selected, so it goes rather than take the place of the selection's name.
+    if (block.length === 0 || onRow(block[0]!) || onSelectionsName(block)) return false;
     holdRow(block[0]!);
     return true;
   });
@@ -332,7 +349,6 @@ export function admit(
     words.add(layout.positions.get(caption.id)!, caption.box);
     names.push(caption);
   }
-  const pending = candidates(input, degreeOf(model), scale, fan);
   // The overview fit pads the extent by the domain name size; a name past that pad would leave the
   // free map. Checked at the smallest scale this step stands for, so the whole step stays inside.
   const reach = tokens.domainNamePx / lowest;
@@ -366,16 +382,6 @@ export function admit(
     const s = leaderSegment(n, Math.abs(n.dx) - tokens.nameGapPx, tokens.namePadPx);
     return glyphs.some((b) => segmentCrossesBox(at.x + s.x0 / scale, at.y + s.y0 / scale, at.x + s.x1 / scale, at.y + s.y1 / scale, b));
   });
-  /**
-   * Which of `all` a concept's name stands on now, -1 for none. An element's sides are others once the
-   * fan has taken or left it, so there its name is known by its place: O(names), for the fan's own only.
-   */
-  const heldTry = (id: string, all: readonly PlacedName[][]): number => {
-    if (beside === null) return -1;
-    if (beside.anchors.has(id) === (fan?.offsets.has(id) === true)) return beside.sides.get(id) ?? -1;
-    const was = beside.names.find((n) => n.id === id && n.role === "element");
-    return was === undefined ? -1 : all.findIndex(([n]) => sideOf(n!) === sideOf(was));
-  };
   /**
    * Places `cand`'s name on one of `which` of its sides, in their order: a resting capability's row
    * sides, the sides past them that slide it half a row, or all. A side `keepsOff` accepts is not free.
@@ -787,6 +793,12 @@ export function admit(
     const rest = all.flatMap((group, i) => (i !== chosen && group.length === 1 && (farEnd || group[0]!.leader !== true) ? [group[0]!] : []));
     if (farEnd) for (const group of farTries(cand)) rest.push(...group);
     if (rest.length > 0) fallbacks.set(cand.id, rest);
+  }
+  // A lit capability this step has no side for may still draw, on a place the frame finds it: the side it
+  // had goes on to the next step, which would else set it down anew somewhere else.
+  if (input.lit !== null && held !== null) for (const cand of pending) {
+    const side = cand.element || ids.has(cand.id) ? undefined : held.get(cand.id);
+    if (side !== undefined) sides.set(cand.id, side);
   }
   const anchors = new Map<string, Point>();
   if (fan) for (const id of fan.offsets.keys()) anchors.set(id, anchor(id));
