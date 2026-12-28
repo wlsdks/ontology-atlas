@@ -65,18 +65,18 @@ export function OverviewPage({ release = RELEASE_FILES }: { release?: ReleaseFil
                   {tFiles('needs.windows', { min: oldestSystem('windows') })}
                 </p>
               ) : null}
-              <dl data-testid="overview-today" className={styles.today}>
-                {TODAY.map((what) => (
-                  <div key={what}>
-                    <dt>{t(`start.today.${what}`)}</dt>
-                    <dd>{t(`start.today.${what}With`)}</dd>
-                  </div>
-                ))}
-              </dl>
             </>
           }
-          caption={t('start.caption')}
-        />
+        >
+          <dl data-testid="overview-today" className={styles.today}>
+            {TODAY.map((what) => (
+              <div key={what}>
+                <dt>{t(`start.today.${what}`)}</dt>
+                <dd>{t(`start.today.${what}With`)}</dd>
+              </div>
+            ))}
+          </dl>
+        </SceneSection>
         <SceneSection id="wait" name="wait" titleId={titleId('wait')} head={<Told part="wait" head={t('wait.head')} lead={t('wait.lead')} />} caption={t('wait.caption')} tip={t('wait.tip')} />
         <SceneSection id="again" name="again" titleId={titleId('again')} head={<Told part="again" head={t('again.head')} lead={t('again.lead')} />} caption={t('again.caption')} />
         <SceneSection

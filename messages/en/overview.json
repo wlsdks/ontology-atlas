@@ -4,7 +4,7 @@
       "eye": "An agentic development environment (ADE)",
       "head1": "Hand the coding to several AI agents.",
       "head2": "Start your review with what they left out.",
-      "lead": "You and your agents share one map of the code, agents report what they left out, and Atlas tells you when two tasks change the same part.",
+      "lead": "Agents report what they left out, and Atlas tells you when two tasks change the same part of your code map.",
       "today": {
         "tasks": "Tasks",
         "tasksWith": "Claude Code",
@@ -12,8 +12,7 @@
         "chatWith": "Claude Code, Codex",
         "map": "Map",
         "mapWith": "any agent that speaks MCP"
-      },
-      "caption": "A drawing: the app opens one task at a time."
+      }
     },
     "wait": {
       "head": "It asks before it runs a command.",
@@ -49,43 +48,19 @@
   },
   "scenes": {
     "start": {
-      "alt": "The terminals of four tasks stand around a map of the code. One has finished and reports one thing it left out, one waits for an answer before it runs a command, and two are working. The map says two tasks changed Payments.",
+      "alt": "Four tasks as a pile of cards. The one in front has finished, and its agent reports one thing it left out. One waits for an answer, and two are working.",
       "stock": "Warn on low stock",
       "phone": "Find orders by phone",
       "refund": "Add order no. to refund email",
       "free": "Fix free shipping",
-      "askedStock": "Tell us when stock runs low.",
-      "askedPhone": "Let people find an order by phone number.",
-      "askedRefund": "Put the order number in the refund email.",
       "askedFree": "Orders over $50 still pay shipping. Fix it.",
-      "stockFinds": "Stock goes down in one place only.",
-      "stockPlans": "I’ll check it warns once.",
-      "phoneFinds": "Today it searches by order number only.",
-      "phonePlans": "I’ll try the payer’s number.",
-      "refundFinds": "The email has no order number.",
-      "refundPlans": "I’ll send one to the test inbox first.",
-      "freeFinds": "It compares the discounted price.",
-      "mailTitle": "Your refund is done",
-      "freeFrom": "50",
       "working": "Working",
       "waits": "Waiting for you",
-      "done": "Finished",
-      "asks": "It wants to run a command",
-      "allow": "Allow once",
-      "deny": "Deny",
       "report": "The agent’s report",
       "leftOut": "1 left out",
       "leftOutWhat": "The order history page is not fixed.",
       "unchecked": "2 not checked",
-      "uncheckedWhat": "The real payment page, orders paid before today",
-      "both": "Two tasks changed Payments",
-      "map": "Code map",
-      "mapOf": "The part each task changed",
-      "place-order": "Orders",
-      "place-inventory": "Inventory",
-      "place-support": "Customer Support",
-      "place-fulfillment": "Fulfillment & Delivery",
-      "place-payment": "Payments"
+      "uncheckedWhat": "The real payment page, orders paid before today"
     },
     "wait": {
       "alt": "The refund email task asks to run a command. You can allow it once or deny it.",
