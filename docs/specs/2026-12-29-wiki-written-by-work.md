@@ -1,0 +1,73 @@
+---
+title: "The wiki that work writes: why the code is as it is"
+doc_type: spec
+status: active
+area: library
+date: 2026-12-29
+decisions: []
+---
+
+# The wiki that work writes
+
+**One sentence.** Open the Wiki and read, for each part of the code, why it is as it is and what went wrong there before, in words that agents
+already wrote while they worked. Nobody types a page, presses to make one, or keeps it up to date.
+
+## What the owner asked for
+
+Said on 2026-12-28 and 2026-12-29, translated: a plain wiki will not be used and nobody will type into it; it should pile up while people work
+with agents; only the essentials; stronger as it piles up, never garbage; good at once in an empty project and in one with tens of thousands of
+documents; joined with Tickets and Git by itself; very comfortable. The first attempt left the Wiki and became a press in Harness. This one is the Wiki.
+
+## The person and the moment
+
+A developer whose agents wrote most of a module opens it a month later, to change it or to answer "why is it like this?". Today they scroll the
+history of each file, or ask an agent, which guesses from the code. The words exist: each commit says why. Nothing gathers them by part, and most
+of them speak of code that is long gone.
+
+## The idea
+
+A reason is shown **only while lines it wrote still stand in the code**. Git knows which commit each line of today's code came from. So:
+
+- a page fills itself when work is committed, in any program, with Atlas open or not;
+- when code is replaced, its old reason leaves the page by itself, and the new one takes its place. The page cannot rot and does not grow without end;
+- the reason that made most of what stands comes first, so the essentials are the top of the page;
+- nothing is stored. The page is worked out from Git and the tickets each time, so there is no second truth, and nothing to migrate or repair.
+
+Measured before anything was built (`git blame -w` over the files each concept names, on 2026-12-29, one computer):
+
+| Repository | Areas | Standing lines whose commit says why, median | Reasons in words per area, median | Commits that made half, median | Time per area, median (slowest) |
+|---|---|---|---|---|---|
+| this one, agents commit | 43 concepts | 99 % | 27 | 3 | 0.45 s (1.4) |
+| memos (MIT), people commit | 16 folders | 19 % | 8 | 4 | 0.84 s (1.0) |
+| hono (MIT), people commit | 16 folders | 14 % | 4 | 3 | 0.42 s (0.8) |
+
+"Says why" is a message body of eight words or more, which a script can count and which is not proof of a good reason. Where people wrote only
+subjects the page is thin, and says so.
+
+## The first version
+
+- **One page for each part.** A part is a concept with code; without a map, a folder of code.
+- **Why it is this way**: the reasons still standing, the one that made most of it first: the first sentences of what the commit says, its day, how
+  much of today's code it made, and the way to its change in Git. The rest of the words open in place.
+- **What went wrong here**: the same, for repairs (`fix`), the newest first.
+- **From tickets**: what agents decided, found and left there, where tickets exist.
+- **The Wiki's first screen** opens on these pages: what recent work taught, and every part by its place. The pages people or agents wrote stay as they are.
+
+Not in it: a model, a summary, a new file, a new tool for agents, text from pull requests on GitHub.
+
+## The bar, set before building
+
+| | Must be true | How it is checked |
+|---|---|---|
+| B1 | No chore: opening the Wiki on a repository with history shows pages after 0 presses and 0 typed words | Walk the app on this repository and on memos |
+| B2 | Only what stands: replace the lines of a reason and it leaves the page; commit a new one and it appears without a press | A test on a real Git repository, and by hand in the app |
+| B3 | True: each reason names a commit that `git blame` gives for the file, and its words are the commit's own | A test compares with Git; no word on the page is made up |
+| B4 | The essentials first: a page shows at most 5 reasons and 3 repairs before a press for more | The screen |
+| B5 | Quick: a page within 1 s at the median and 3 s at worst over this repository's concepts, the window never frozen | Timed in Rust and in the app |
+| B6 | Empty and thin say so: no commit yet, no Git, only subjects: one plain sentence each, never an empty page or a false claim | Three folders in the app |
+| B7 | A person who has not seen it says within 10 seconds what the screen is for | A fresh agent is shown the picture and nothing else; a stand-in for a person, and said so |
+| B8 | It comes off cleanly: one crate, one operation file, one folder of the page | The list of files |
+
+## Revisions
+
+- 2026-12-29: first draft, after the measurement and before any code.
