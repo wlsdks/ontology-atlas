@@ -61,6 +61,8 @@
     "moruCaption": "세션이 나를 기다리거나 실패하거나 긴 작업을 끝내면 모루가 메뉴 막대에서 뛰어나와 알려 줘요. 전체 화면에서는 나오지 않아요.",
     "moruNewsLabel": "모루가 전하는 다른 소식",
     "moruNewsCaption": "메모리·디스크·사용 한도가 부족하거나 Mac이 뜨거울 때, merge가 충돌로 멈췄을 때, 자동화나 업데이트가 끝났을 때도 나와요.",
+    "moruShowsLabel": "모루 공연",
+    "moruShowsCaption": "오래 걸린 작업이 끝나고 일하거나 기다리는 에이전트가 없을 때, 하루에 한 번까지 모루가 친구들과 잠깐 춤을 춰요.",
     "dockLabel": "{platform, select, windows {작업 표시줄 깜박임} other {독 아이콘 튀기기}}",
     "dockSearchLabel": "독 아이콘 튀기기 또는 작업 표시줄 깜박임",
     "dockCaption": "{platform, select, windows {작업 표시줄의 Atlas 버튼이 깜박여요. 에이전트가 기다리면 돌아올 때까지 깜박여요.} other {독의 Atlas 아이콘이 튀어 올라요. 에이전트가 기다리면 돌아올 때까지 계속 튀어요.}}",

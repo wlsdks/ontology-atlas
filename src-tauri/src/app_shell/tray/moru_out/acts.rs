@@ -13,13 +13,15 @@ const TIMES: &str = include_str!("clip-times.json");
 /// A cell of a sheet, in points. He stands on its floor and in its middle.
 pub(super) const CELL: f64 = 128.0;
 const FALLS_MS: u64 = 620;
-const RISES_MS: u64 = 500;
+const RISES_MS: u64 = 560;
 const POINTS_A_SECOND: f64 = 210.0;
 /// In the study he looked slow with the times he has inside Atlas.
 const RUNS_FASTER: f64 = 1.5;
 /// Of the way down or up, that in which he grows out of the item or shrinks into it.
 const AT_THE_DOOR: f64 = 0.25;
 const SMALLEST: f64 = 0.3;
+/// How much higher than on a straight way he is in the middle of a leap.
+const LEAP: f64 = 34.0;
 
 macro_rules! clips {
     ($($clip:ident $name:literal $wide:literal),* $(,)?) => {
@@ -87,6 +89,7 @@ clips! {
     SirenRun "siren-run" 64.0,
     HandFan "hand-fan" 64.0,
     IceCube "ice-cube" 64.0,
+    NodOff "nod-off" 64.0,
     HopOut "hop-out" 64.0,
     Galumph "galumph-left" 73.0,
 }
@@ -102,6 +105,7 @@ const TRICKS: [(Clip, u8, u8); 8] = [
     (Clip::Serenade, 1, 22),
     (Clip::Giggle, 1, 22),
 ];
+const DOZES: (Clip, u8, u8) = (Clip::NodOff, 1, 22);
 /// Small things he does while he stands and waits on.
 const FIDGETS: [(Clip, u8, u8); 4] = [
     (Clip::Plead, 13, 18),
@@ -169,7 +173,7 @@ impl Scene {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Way {
+pub(super) enum Way {
     /// At the place where he stays, and where he is told from.
     Stays,
     /// Below the item, where he came down.
@@ -179,15 +183,19 @@ enum Way {
     /// From where he stays to the one side and the other, and back there.
     Patrols,
     Rises,
+    /// On something, this far to the right of where he stays and over the floor.
+    Perches((f64, f64)),
+    /// From one such place to another, the floor among them.
+    Leaps((f64, f64), (f64, f64)),
 }
 
 #[derive(Debug, Clone, Copy)]
-struct Act {
-    clip: Clip,
+pub(super) struct Act {
+    pub(super) clip: Clip,
     first: u8,
     last: u8,
     way: Way,
-    lasts: Duration,
+    pub(super) lasts: Duration,
     faster: f64,
 }
 
@@ -227,7 +235,7 @@ impl Times {
         all.get(first.into()..=last.into()).unwrap_or(&[])
     }
 
-    fn act(&self, clip: Clip, cells: (u8, u8), way: Way) -> Act {
+    pub(super) fn act(&self, clip: Clip, cells: (u8, u8), way: Way) -> Act {
         let (first, last) = cells;
         let lasts = self.of(clip, first, last).iter().sum();
         Act {
@@ -240,7 +248,7 @@ impl Times {
         }
     }
 
-    fn cell(&self, act: &Act, since: Duration) -> u8 {
+    pub(super) fn cell(&self, act: &Act, since: Duration) -> u8 {
         let times = self.of(act.clip, act.first, act.last);
         let whole: u64 = times.iter().sum();
         if whole == 0 {
@@ -263,12 +271,12 @@ impl Times {
 
 /// A list of acts one after another, and the cell he holds once they are over.
 pub(super) struct Story {
-    acts: Vec<Act>,
-    holds: Option<(Clip, u8)>,
+    pub(super) acts: Vec<Act>,
+    pub(super) holds: Option<(Clip, u8)>,
 }
 
 /// Down from the item and over to where he stays.
-fn comes(times: &Times, places: &Places) -> Vec<Act> {
+pub(super) fn comes(times: &Times, places: &Places) -> Vec<Act> {
     let falls = Act {
         lasts: Duration::from_millis(FALLS_MS),
         ..times.act(Clip::PickedUp, (6, 11), Way::Falls)
@@ -288,18 +296,22 @@ fn comes(times: &Times, places: &Places) -> Vec<Act> {
 }
 
 impl Story {
-    /// `is_out`: he stands there already, for something else. `turn`: how often he came before.
+    /// `is_out`: he stands there already, for something else. `turn`: how often he came before, and `None`
+    /// at night, when he is too sleepy for a trick.
     pub(super) fn of(
         feeling: Feeling,
         times: &Times,
         places: &Places,
         is_out: bool,
-        turn: usize,
+        turn: Option<usize>,
     ) -> Self {
         let mut acts = if is_out { vec![] } else { comes(times, places) };
         let stays = |clip, first, last| times.act(clip, (first, last), Way::Stays);
-        let trick = |turn: usize| {
-            let (clip, first, last) = TRICKS[turn % TRICKS.len()];
+        let trick = |turn: Option<usize>| {
+            let (clip, first, last) = turn
+                .and_then(|turn| TRICKS.get(turn % TRICKS.len()))
+                .copied()
+                .unwrap_or(DOZES);
             stays(clip, first, last)
         };
         let holds = match feeling {
@@ -361,14 +373,20 @@ impl Story {
         };
         // Every other time he shows again what it is.
         let shows = !is_cross && turn % 2 == 1;
-        let (clip, first, last) = if shows {
-            (scene.clip, scene.again, scene.last)
-        } else {
-            from[(turn / 2) % from.len()]
-        };
+        let fidget = from.get((turn / 2) % from.len()).filter(|_| !shows);
+        let again = (scene.clip, scene.again, scene.last);
+        let (clip, first, last) = *fidget.unwrap_or(&again);
         Self {
             acts: vec![times.act(clip, (first, last), Way::Stays)],
             holds: Some(holds),
+        }
+    }
+
+    /// He is stroked: he laughs, and then holds what he held.
+    pub(super) fn is_stroked(&self, times: &Times) -> Self {
+        Self {
+            acts: vec![times.act(Clip::Giggle, (1, 22), Way::Stays)],
+            holds: self.holds,
         }
     }
 
@@ -452,6 +470,11 @@ fn shot(act: &Act, cell: u8, places: &Places, since: Duration) -> Shot {
             let there = (share * PATROL_TURNS * std::f64::consts::TAU).sin();
             (PATROLS.mul_add(there, stays), floor, 1.0)
         }
+        Way::Perches((right, over)) => (stays + right, floor - over, 1.0),
+        Way::Leaps(from, to) => {
+            let over = between(from.1, to.1, share) + LEAP * 4.0 * share * (1.0 - share);
+            (stays + between(from.0, to.0, share), floor - over, 1.0)
+        }
         Way::Rises => (
             between(stays, door.0, sets_off(share)),
             between(door.1, floor, (1.0 - share).powi(2)),
@@ -534,12 +557,12 @@ pub(super) mod tests {
         news.into_iter()
     }
 
-    fn each_time() -> impl Iterator<Item = (Feeling, usize)> {
+    fn each_time() -> impl Iterator<Item = (Feeling, Option<usize>)> {
         let shows = each_news().map(|news| Feeling::Shows(Scene::of(&news)));
-        FEELINGS
-            .into_iter()
-            .chain(shows)
-            .flat_map(|feeling| (0..TRICKS.len()).map(move |turn| (feeling, turn)))
+        FEELINGS.into_iter().chain(shows).flat_map(|feeling| {
+            let turns = (0..TRICKS.len()).map(Some).chain([None]);
+            turns.map(move |turn| (feeling, turn))
+        })
     }
 
     const fn places() -> Places {

@@ -5,7 +5,7 @@ const invoke = vi.fn<(command: string, args?: Record<string, unknown>) => Promis
 vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({ nativeInvoke: () => invoke }));
 
 const said = () => invoke.mock.calls.map(([, args]) => args);
-const NOTHING = { schedules: null, isAtWork: false, kept: { terminals: 0, chats: 0, words: false }, installedUpdate: null, endsWithWindow: false, tellsOfWaits: false, tellsOfWorkOverMinutes: null, comesOut: { forWaits: false, forFailures: false, afterWorkMinutes: null, forNews: false }, lastRun: null };
+const NOTHING = { schedules: null, isAtWork: false, kept: { terminals: 0, chats: 0, words: false }, installedUpdate: null, endsWithWindow: false, tellsOfWaits: false, tellsOfWorkOverMinutes: null, comesOut: { forWaits: false, forFailures: false, afterWorkMinutes: null, forNews: false, forShows: false }, lastRun: null };
 
 async function page() {
   const { followWhatRustKnows, tellQuitAsks } = await import('./tauri-quit');

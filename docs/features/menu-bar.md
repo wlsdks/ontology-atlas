@@ -252,6 +252,19 @@ waits, for what, and how many more do.
   plan counts as it was last told. With his news off, none of it is read.
 - **A busy CPU alone is no fault.** While a session works, ten full minutes say nothing.
 
+### Shows and small surprises
+
+- **A show.** Once long work is done, Moru has told of it and no session works or waits, he comes again with others: a
+  large Moru, small ones, and friends with horns, ears or a hard hat. They fall out of the item one by one, dance and go
+  back within about half a minute. There are five: a family in line, a concert, a tower that comes down, a large one with
+  small ones behind it, and the friends' own turn. At most one a day, none while Atlas is in front, with **Reduce
+  motion**, or where the screen has no room for them. A session that waits ends it at once. **Moru's shows** turns it off.
+- **Fetch one yourself.** Press Moru in the panel five times within three seconds, while nobody waits.
+- **Press a dancer** and it laughs.
+- **Stroke him.** Move the pointer to and fro over Moru where he stands, and he laughs.
+- **At night**, from midnight to five, he nods off in place of a trick.
+- **On 24 and 25 December** he wears a Santa hat in a show, on 31 December and 1 January a party hat.
+
 ## When you log in to the Mac
 
 Atlas opens in the menu bar with no window, so a session that waits shows before you open anything.

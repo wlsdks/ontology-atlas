@@ -26,6 +26,7 @@ pub(super) struct LastSaid {
 }
 
 /// For what Moru comes out on the screen.
+#[expect(clippy::struct_excessive_bools, reason = "each is a switch of its own")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ComesOut {
@@ -35,6 +36,9 @@ pub(crate) struct ComesOut {
     /// For what is no session: this Mac, a merge, a plan, a schedule.
     #[serde(default)]
     pub(crate) for_news: bool,
+    /// With others and for nothing: a show once all work is over.
+    #[serde(default)]
+    pub(crate) for_shows: bool,
 }
 
 impl ComesOut {

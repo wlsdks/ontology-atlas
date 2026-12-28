@@ -13,10 +13,11 @@ const BETWEEN_TWO: Duration = Duration::from_mins(10);
 /// What comes back sooner is the same shortage.
 const IS_GONE_AFTER: Duration = Duration::from_mins(60);
 const IS_NEWS_FOR: Duration = Duration::from_mins(30);
-const CLEARED_AGAIN_AFTER: Duration = Duration::from_mins(6 * 60);
+const CLEARED_AGAIN_AFTER: Duration = Duration::from_hours(6);
 const MOST_OF_A_PLAN: u32 = 95;
 
 /// What one look found.
+#[expect(clippy::struct_excessive_bools, reason = "each is read by itself")]
 #[derive(Debug, Clone, Default)]
 pub(super) struct Readings {
     pub(super) moment: Option<Moment>,

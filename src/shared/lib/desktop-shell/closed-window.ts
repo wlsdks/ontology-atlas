@@ -36,9 +36,11 @@ export interface MoruComesOut {
   readonly afterWorkMinutes: number | null;
   /** For what is no session: this Mac, a merge, a plan, a schedule, an update. */
   readonly forNews: boolean;
+  /** With others, for a show once all work is over. */
+  readonly forShows: boolean;
 }
 
-export const STAYS_IN: MoruComesOut = { forWaits: false, forFailures: false, afterWorkMinutes: null, forNews: false };
+export const STAYS_IN: MoruComesOut = { forWaits: false, forFailures: false, afterWorkMinutes: null, forNews: false, forShows: false };
 
 const NOTHING: ForClosedWindow = { schedules: null, isInstalling: false, isHeld: false, installedUpdate: null, tellsOfWaits: false, tellsOfWorkOverMinutes: null, comesOut: STAYS_IN, lastRun: null };
 let known = NOTHING;

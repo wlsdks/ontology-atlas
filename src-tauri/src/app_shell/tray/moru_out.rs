@@ -4,31 +4,33 @@
 //! on the main thread.
 
 mod acts;
+mod body;
 mod calls;
 mod card;
+mod show;
 
 use std::cell::RefCell;
-use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
-use objc2::rc::Retained;
-use objc2_app_kit::{NSApplication, NSGraphicsContext, NSImage, NSImageInterpolation, NSScreen};
-use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize};
+use objc2_app_kit::{NSApplication, NSScreen};
+use objc2_foundation::{MainThreadMarker, NSPoint, NSRect};
 use tauri::AppHandle;
 
-use self::acts::{CELL, Clip, Feeling, Places, Scene, Shot, Story, Times};
+use self::acts::{Feeling, Places, Scene, Shot, Story, Times};
+use self::body::{Body, Who};
 use self::calls::{Call, Calls, Matter, Why};
 use self::card::{Card, Says};
+use self::show::Show;
+use super::clock;
 use super::panel::Ask;
 use super::rows::Shown;
 use super::{NATIVE_TRAY_ID, answers_to, language, place_of};
 use crate::app_shell::closed_window::comes_out;
-use crate::app_shell::dark_panel::{floating_window, image, in_each_space};
 use crate::app_shell::occasions::News;
-use crate::app_shell::paint::{black, fill, rect, wants_no_motion};
+use crate::app_shell::paint::wants_no_motion;
 use crate::app_shell::system_calls::macos::panel::{
-    Arrangement, KeyPanel, PartView, ReadAs, Timer, Touch, announce, draw_part,
+    Arrangement, KeyPanel, ReadAs, Timer, Touch, announce,
 };
 
 const FRAME_S: f64 = 1.0 / 60.0;
@@ -38,8 +40,6 @@ const FIDGET_FRAME_S: f64 = 1.0 / 20.0;
 const FIDGETS_EVERY: Duration = Duration::from_secs(9);
 const FIDGETS_LATER: Duration = Duration::from_secs(45);
 const LIVELY: Duration = Duration::from_secs(120);
-/// The floor of a cell below its top. The rest is empty.
-const FEET: f64 = 100.0;
 /// His head stands this high over the floor, and the tip of the card over that.
 const CARD_OVER: f64 = 93.0;
 const FLOOR_OVER_DOCK: f64 = 6.0;
@@ -51,6 +51,11 @@ const DOOR_FROM_THE_RIGHT: f64 = 200.0;
 /// Then he only sits there, and says it again to whoever points at him.
 const CARD_STANDS: Duration = Duration::from_secs(20);
 const CARD_AGAIN: Duration = Duration::from_secs(8);
+/// So often within so long a pointer goes over him that it strokes him.
+const STROKES: usize = 4;
+const STROKED_WITHIN: Duration = Duration::from_secs(3);
+/// The hours in which he yawns.
+const NIGHT_ENDS: u32 = 5;
 /// What asks nothing goes by itself.
 const NEWS_STANDS: Duration = Duration::from_secs(14);
 
@@ -69,6 +74,9 @@ struct Moru {
     out: Option<Out>,
     /// How often he came, so that he does another trick each time.
     turn: usize,
+    show: Option<Show>,
+    /// The last day with one.
+    show_day: Option<(u32, u32)>,
     /// Until there is something else to do.
     next: Option<Timer>,
 }
@@ -85,9 +93,9 @@ struct Out {
     fidgets: usize,
     places: Places,
     screen: NSRect,
-    window: Retained<KeyPanel>,
-    view: Retained<PartView>,
-    drawn: Rc<RefCell<Drawn>>,
+    body: Body,
+    /// When a pointer went over him of late.
+    strokes: Vec<Instant>,
     card: Option<Card>,
     /// Hidden by a press on it, which has to end before it goes.
     hidden: Option<Card>,
@@ -98,12 +106,6 @@ struct Out {
     is_leaving: bool,
     frames: Option<Timer>,
     _arrangement: Arrangement,
-}
-
-#[derive(Default)]
-struct Drawn {
-    shot: Option<Shot>,
-    sheet: Option<(Clip, Retained<NSImage>)>,
 }
 
 /// Takes what is known of the sessions now.
@@ -122,6 +124,8 @@ pub(super) fn follows(app: &AppHandle, shown: &Shown) {
             out: None,
             // So that he does not begin with the same trick each time Atlas starts.
             turn: usize::try_from(seconds_now()).unwrap_or_default(),
+            show: None,
+            show_day: None,
             next: None,
         });
         moru.shown = shown.clone();
@@ -130,7 +134,7 @@ pub(super) fn follows(app: &AppHandle, shown: &Shown) {
             && comes_out(app).for_failures
             && moru.may_come()
         {
-            moru.comes(Matter::Of(failed), Feeling::Cries);
+            moru.comes(Matter::Of(Box::new(failed)), Feeling::Cries);
         }
         moru.looks();
     });
@@ -154,7 +158,7 @@ pub(super) fn tells(app: &AppHandle, agent: &str, took: Duration) -> bool {
             },
             others: 0,
         };
-        moru.comes(Matter::Of(call), Feeling::IsProud);
+        moru.comes(Matter::Of(Box::new(call)), Feeling::IsProud);
         moru.is_seen()
     })
     .unwrap_or(false)
@@ -194,6 +198,28 @@ fn with_moru<Answer>(does: impl FnOnce(&mut Moru) -> Answer) -> Option<Answer> {
 
 fn frame_passes() {
     with_moru(Moru::moves);
+}
+
+fn show_goes_on() {
+    with_moru(Moru::show_goes_on);
+}
+
+/// The person pressed one of those in the show.
+fn is_tickled(which: usize) {
+    with_moru(|moru| {
+        if let Some(show) = &mut moru.show {
+            show.is_tickled(which);
+        }
+    });
+}
+
+/// A show at once, asked for by whoever pokes him in the panel.
+pub(super) fn shows_now() {
+    with_moru(|moru| {
+        if moru.out.is_none() {
+            moru.begins_a_show();
+        }
+    });
 }
 
 fn time_passed() {
@@ -261,6 +287,7 @@ fn is_pointed_at() {
     with_moru(|moru| {
         if let Some(out) = &mut moru.out {
             out.says_again();
+            out.may_be_stroked(&moru.times);
         }
         moru.looks();
     });
@@ -277,17 +304,21 @@ impl Moru {
 
     fn is_seen(&self) -> bool {
         let out = self.out.as_ref();
-        out.is_some_and(|out| out.window.isOnActiveSpace())
+        out.is_some_and(|out| out.body.window.isOnActiveSpace())
     }
 
     fn comes(&mut self, matter: Matter, feeling: Feeling) {
         self.turn += 1;
+        if let Some(show) = &mut self.show {
+            show.ends();
+        }
+        let is_night = clock::day_and_hour().is_some_and(|(_, hour)| hour < NIGHT_ENDS);
         self.out = Out::new(
             self.mtm,
             &self.app,
             &self.times,
             matter,
-            (feeling, self.turn),
+            (feeling, (!is_night).then_some(self.turn)),
         );
         self.moves();
     }
@@ -311,11 +342,15 @@ impl Moru {
         let now = Instant::now();
         let is_in_front = self.is_atlas_in_front();
         let wants = comes_out(&self.app);
+        if let Some(show) = self.show.as_mut().filter(|_| is_in_front) {
+            show.ends();
+        }
         let mut again = vec![];
         if let Some(out) = self.out.as_mut().filter(|out| out.leaves.is_none()) {
-            let waits = out.matter.waits();
-            let is_for_a_wait = waits.is_some();
-            let still = waits.and_then(|call| self.calls.still(&self.shown, &call.session.agent));
+            let of_a_wait = out.matter.waits();
+            let is_for_a_wait = of_a_wait.is_some();
+            let still =
+                of_a_wait.and_then(|call| self.calls.still(&self.shown, &call.session.agent));
             let leaves = if is_in_front || (is_for_a_wait && !wants.for_waits) {
                 Some(false)
             } else if is_for_a_wait && still.is_none() {
@@ -348,7 +383,7 @@ impl Moru {
                     Why::Failed => Feeling::Cries,
                     Why::Ended { .. } => Feeling::IsProud,
                 };
-                self.comes(Matter::Of(call), feeling);
+                self.comes(Matter::Of(Box::new(call)), feeling);
             }
             again.extend(self.calls.due_at());
         }
@@ -367,11 +402,60 @@ impl Moru {
             return;
         };
         if out.moves(&self.times) {
+            let was_long_work =
+                matches!(&out.matter, Matter::Of(call) if matches!(call.why, Why::Ended { .. }));
             self.out = None;
             // Somebody else may wait by now.
             self.looks();
+            if was_long_work && self.out.is_none() && self.is_time_for_a_show() {
+                self.begins_a_show();
+            }
         } else if out.frames.is_none() {
             self.looks();
+        }
+    }
+}
+
+impl Moru {
+    /// Long work is done and nobody works or waits any more: the first time on a day the others come too.
+    fn is_time_for_a_show(&self) -> bool {
+        let Shown { waits, works, .. } = &self.shown;
+        let today = clock::day_and_hour().map(|(day, _)| day);
+        comes_out(&self.app).for_shows
+            && waits.is_empty()
+            && works.is_empty()
+            && !self.is_atlas_in_front()
+            && today.is_some()
+            && today != self.show_day
+    }
+
+    fn begins_a_show(&mut self) {
+        if self.show.is_some() || wants_no_motion() {
+            return;
+        }
+        let Some((screen, places)) = places(self.mtm, &self.app) else {
+            return;
+        };
+        let day = clock::day_and_hour().map(|(day, _)| day);
+        self.turn += 1;
+        let himself = day.map_or(Who::Moru, show::dressed_on);
+        self.show = Show::begins(
+            self.mtm,
+            &self.times,
+            (screen, places),
+            (self.turn, himself),
+        );
+        if self.show.is_some() {
+            self.show_day = day;
+        }
+    }
+
+    /// One frame of it.
+    fn show_goes_on(&mut self) {
+        if let Some(show) = &mut self.show
+            && show.goes_on(&self.times)
+        {
+            self.show = None;
         }
     }
 }
@@ -382,34 +466,15 @@ impl Out {
         app: &AppHandle,
         times: &Times,
         matter: Matter,
-        (feeling, turn): (Feeling, usize),
+        (feeling, turn): (Feeling, Option<usize>),
     ) -> Option<Self> {
         let (screen, places) = places(mtm, app)?;
-        let window = floating_window(mtm);
-        window.setCollectionBehavior(in_each_space(false));
-        // His own shadow would be made anew for each cell.
-        window.setHasShadow(false);
-        let drawn = Rc::new(RefCell::new(Drawn::default()));
-        let seen = Rc::clone(&drawn);
-        let whole = rect(0.0, 0.0, CELL, CELL);
-        let view = PartView::new(
-            mtm,
-            whole,
-            move |_| draw(&seen.borrow()),
-            |touch| match touch {
-                Touch::Pressed => is_opened(),
-                Touch::Over { is_inside: true } => is_pointed_at(),
-                Touch::Over { .. } | Touch::Began | Touch::Held { .. } => {}
-            },
-        );
-        view.is_read(
-            ReadAs::Button,
-            &Says::of(&matter, false, language()).spoken(),
-            None,
-        );
-        window.setFrame_display(whole, false);
-        window.setContentView(Some(&view));
-        window.setAlphaValue(1.0);
+        let spoken = Says::of(&matter, false, language()).spoken();
+        let body = Body::new(mtm, (Who::Moru, 1.0), &spoken, |touch| match touch {
+            Touch::Pressed => is_opened(),
+            Touch::Over { is_inside: true } => is_pointed_at(),
+            Touch::Over { .. } | Touch::Began | Touch::Held { .. } => {}
+        });
         let story = in_motion(Story::of(feeling, times, &places, false, turn));
         let mut out = Self {
             mtm,
@@ -422,9 +487,8 @@ impl Out {
             fidgets: 0,
             places,
             screen,
-            window,
-            view,
-            drawn,
+            body,
+            strokes: vec![],
             card: None,
             hidden: None,
             card_until: None,
@@ -434,7 +498,7 @@ impl Out {
             _arrangement: Arrangement::watch(mtm, the_screen_changed, the_look_was_set),
         };
         out.moves(times);
-        shows(&out.window);
+        shows(&out.body.window);
         Some(out)
     }
 
@@ -453,10 +517,10 @@ impl Out {
             since = Duration::ZERO;
         }
         let Some(shot) = self.story.at(times, &self.places, since) else {
-            self.window.orderOut(None);
+            self.body.window.orderOut(None);
             return true;
         };
-        self.stands_at(shot);
+        self.body.stands_at(shot, self.screen);
         if self.leaves.is_none() && has_arrived && self.card_until.is_none() {
             let waits = self.matter.waits().is_some();
             let stands = if waits { CARD_STANDS } else { NEWS_STANDS };
@@ -492,29 +556,20 @@ impl Out {
         self.frames = Some(Timer::every(self.mtm, FIDGET_FRAME_S, frame_passes));
     }
 
-    fn stands_at(&self, shot: Shot) {
-        let mut drawn = self.drawn.borrow_mut();
-        let looks_another = drawn.shot.is_none_or(|was| {
-            (was.clip, was.cell, was.stands) != (shot.clip, shot.cell, shot.stands)
-                || was.size.to_bits() != shot.size.to_bits()
-        });
-        drawn.shot = Some(shot);
-        if drawn
-            .sheet
-            .as_ref()
-            .is_none_or(|(clip, _)| *clip != shot.clip)
-        {
-            drawn.sheet = sheet_of(shot.clip).map(|sheet| (shot.clip, sheet));
+    /// A pointer that goes to and fro over him, and not only past him.
+    fn may_be_stroked(&mut self, times: &Times) {
+        let now = Instant::now();
+        self.strokes.retain(|at| now - *at < STROKED_WITHIN);
+        self.strokes.push(now);
+        let stands_still = self.story.is_over(self.began.elapsed()) && self.leaves.is_none();
+        if self.strokes.len() < STROKES || !stands_still || wants_no_motion() {
+            return;
         }
-        drop(drawn);
-        let NSRect { origin, size } = self.screen;
-        let left = origin.x + shot.x - CELL / 2.0;
-        let foot = origin.y + size.height - shot.y - (CELL - FEET);
-        self.window
-            .setFrameOrigin(NSPoint::new(left.round(), foot.round()));
-        if looks_another {
-            self.view.setNeedsDisplay(true);
-        }
+        self.strokes.clear();
+        self.story = self.story.is_stroked(times);
+        self.began = now;
+        self.fidget_at = None;
+        self.frames = Some(Timer::every(self.mtm, FIDGET_FRAME_S, frame_passes));
     }
 
     fn says_what(&self) -> Says {
@@ -526,7 +581,7 @@ impl Out {
         let over_his_head = origin.y + size.height - self.places.floor + CARD_OVER;
         let tip = NSPoint::new(origin.x + self.places.stays, over_his_head);
         let says = self.says_what();
-        self.view.is_read(ReadAs::Button, &says.spoken(), None);
+        self.body.view.is_read(ReadAs::Button, &says.spoken(), None);
         self.card = Some(Card::new(self.mtm, &says, tip, is_opened, is_sent_away));
     }
 
@@ -553,13 +608,13 @@ impl Out {
         let Some(call) = still else {
             return;
         };
-        let matter = Matter::Of(call);
+        let matter = Matter::Of(Box::new(call));
         let is_another = matter != self.matter;
         let gets_long = is_long && !self.is_long;
         self.matter = matter;
         self.is_long = is_long;
         if gets_long {
-            self.story = in_motion(Story::of(Feeling::Sulks, times, &self.places, true, 0));
+            self.story = in_motion(Story::of(Feeling::Sulks, times, &self.places, true, None));
             (self.came, self.began) = (Instant::now(), Instant::now());
             (self.fidget_at, self.fidgets) = (None, 0);
             self.frames = Some(Timer::every(self.mtm, FRAME_S, frame_passes));
@@ -567,7 +622,8 @@ impl Out {
         if self.card_until.is_some() && (is_another || gets_long) {
             self.card = None;
             self.says_again();
-            self.view
+            self.body
+                .view
                 .is_read(ReadAs::Button, &self.says_what().spoken(), None);
         }
     }
@@ -581,13 +637,13 @@ impl Out {
             return;
         }
         (self.screen, self.places) = (screen, places);
-        let shot = self.drawn.borrow().shot;
-        if let Some(shot) = shot {
-            self.stands_at(Shot {
+        if let Some(shot) = self.body.shot() {
+            let there = Shot {
                 x: places.stays,
                 y: places.floor,
                 ..shot
-            });
+            };
+            self.body.stands_at(there, screen);
         }
         if self.card.is_some() {
             self.says();
@@ -641,40 +697,10 @@ fn places_on(whole: NSRect, free: NSRect, item: Option<NSRect>) -> Places {
     }
 }
 
-fn sheet_of(clip: Clip) -> Option<Retained<NSImage>> {
-    let sheet = image(clip.sheet())?;
-    let NSSize { width, height } = sheet.size();
-    sheet.setSize(NSSize::new(width * CELL / height, CELL));
-    Some(sheet)
-}
-
-fn draw(drawn: &Drawn) {
-    let (Some(shot), Some((_, sheet))) = (drawn.shot, &drawn.sheet) else {
-        return;
-    };
-    let Some(context) = NSGraphicsContext::currentContext() else {
-        return;
-    };
-    if shot.stands {
-        fill(
-            rect(CELL / 2.0 - 32.0, FEET - 4.0, 64.0, 8.0),
-            4.0,
-            black(0.18),
-        );
-    }
-    let left = shot.clip.middle().mul_add(-shot.size, CELL / 2.0);
-    let top = FEET.mul_add(-shot.size, FEET);
-    let cell = rect(left, top, CELL * shot.size, CELL * shot.size);
-    let from = NSRect::new(
-        NSPoint::new(f64::from(shot.cell) * CELL, 0.0),
-        NSSize::new(CELL, CELL),
-    );
-    context.setImageInterpolation(NSImageInterpolation::None);
-    draw_part(sheet, cell, from);
-}
-
 #[cfg(test)]
 mod tests {
+    use objc2_foundation::NSSize;
+
     use super::*;
 
     fn at(left: f64, bottom: f64, wide: f64, high: f64) -> NSRect {

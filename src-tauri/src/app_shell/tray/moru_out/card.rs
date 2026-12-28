@@ -256,11 +256,11 @@ mod tests {
             [0, 12].map(|others| {
                 let mut session = session("1", State::Idle);
                 session.worktree = Some("a-worktree-with-a-long-name-of-its-own".into());
-                Matter::Of(Call {
+                Matter::Of(Box::new(Call {
                     session,
                     why,
                     others,
-                })
+                }))
             })
         });
         let matters: Vec<Matter> = of_sessions.chain(each_news().map(Matter::Is)).collect();

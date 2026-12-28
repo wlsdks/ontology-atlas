@@ -35,7 +35,7 @@ pub(super) struct Call {
 /// What he is out for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Matter {
-    Of(Call),
+    Of(Box<Call>),
     Is(News),
 }
 

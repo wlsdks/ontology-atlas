@@ -61,6 +61,8 @@
     "moruCaption": "会话在等你、失败或完成长时间工作时，Moru 会从菜单栏跳出来告诉你。全屏时不会出现。",
     "moruNewsLabel": "Moru 带来的其他消息",
     "moruNewsCaption": "内存、磁盘或用量不足，Mac 过热，合并因冲突停止，以及自动化或更新结束时，它也会出来。",
+    "moruShowsLabel": "Moru 的演出",
+    "moruShowsCaption": "长时间的工作完成，且没有智能体在工作或等待时，Moru 会和朋友们跳一小会儿舞，每天最多一次。",
     "dockLabel": "{platform, select, windows {任务栏闪烁} other {程序坞弹跳}}",
     "dockSearchLabel": "程序坞弹跳或任务栏闪烁",
     "dockCaption": "{platform, select, windows {任务栏中的 Atlas 按钮会闪烁；智能体在等你时，会一直闪烁到你回来。} other {程序坞中的 Atlas 图标会弹跳；智能体在等你时，会一直弹跳到你回来。}}",

@@ -258,6 +258,7 @@ fn answers_to(app: &AppHandle, ask: Ask) {
                 log::warn!("menu bar: the page was not told, and looks when it next asks: {error}");
             }
         }
+        Ask::Show => moru_out::shows_now(),
         Ask::Automations => {
             show_main_window(app);
             if let Err(error) = keep_automations(app) {

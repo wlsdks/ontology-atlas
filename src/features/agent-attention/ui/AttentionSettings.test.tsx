@@ -43,7 +43,7 @@ describe('AttentionSettings', () => {
   it('starts with every moment and delivery on, and says the system decides whether a banner shows', async () => {
     desktop({ platform: 'macos', notifications: 'available' });
     renderSettings();
-    for (const id of ['agentAttention.waiting', 'agentAttention.finished', 'agentAttention.failed', 'agentAttention.system', 'agentAttention.moru', 'agentAttention.moruNews', 'agentAttention.dock']) {
+    for (const id of ['agentAttention.waiting', 'agentAttention.finished', 'agentAttention.failed', 'agentAttention.system', 'agentAttention.moru', 'agentAttention.moruNews', 'agentAttention.moruShows', 'agentAttention.dock']) {
       expect(within(row(id)).getByRole('radio', { name: 'On' })).toHaveAttribute('aria-checked', 'true');
     }
     expect(await within(row('agentAttention.system')).findByText(/whether it shows, and its sound, follow your system's settings/)).toBeInTheDocument();

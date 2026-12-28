@@ -54,6 +54,14 @@ pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
             let came = brings(news(with));
             crate::hidden_walk::note(&format!("moru came with {with}: {came}"));
         }
+        "show" => {
+            follows(app, &shown(State::Idle));
+            with_moru(|moru| {
+                moru.turn = with.parse::<usize>().unwrap() + 4;
+                moru.begins_a_show();
+            });
+        }
+        "tickle" => is_tickled(with.parse().unwrap()),
         "open" => is_opened(),
         "later" => is_sent_away(),
         "point" => is_pointed_at(),
@@ -105,10 +113,10 @@ fn told() -> String {
             return format!("in, looks again: {}\n", moru.next.is_some());
         };
         let mut lines = String::new();
-        let _ = writeln!(lines, "{:?}", out.drawn.borrow().shot);
+        let _ = writeln!(lines, "{:?}", out.body.shot());
         let _ = writeln!(lines, "{:?} long: {}", out.matter, out.is_long);
         let _ = writeln!(lines, "says: {:?}, card: {}", out.says_what(), out.card.is_some());
-        let _ = writeln!(lines, "at {:?}", out.window.frame());
+        let _ = writeln!(lines, "at {:?}", out.body.window.frame());
         let _ = writeln!(lines, "moves: {}, looks again: {}", out.frames.is_some(), moru.next.is_some());
         lines
     })
@@ -120,7 +128,7 @@ fn shoots(file: &str) {
         let Some(out) = &moru.out else {
             return;
         };
-        picture(&out.window, file);
+        picture(&out.body.window, file);
         if let Some(card) = &out.card {
             picture(&card.window, &file.replace(".png", "-card.png"));
         }

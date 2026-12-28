@@ -22,7 +22,7 @@ const SCREEN_CLIPS = [
   'picked-up', 'galumph-left', 'call-out', 'knock', 'plead', 'angry', 'sulk', 'tearful', 'proud', 'thanks', 'hop-out',
   'look-at-me', 'giggle', 'twirl', 'ball-bounce', 'serenade', 'fish-magic', 'big-sneeze', 'hide-peek',
   'ask-leave', 'puzzled', 'weighed-down', 'overheated', 'racing', 'boxed-in', 'clash', 'low-battery', 'recharged',
-  'gear-stuck', 'map-inspect', 'letter', 'parcel', 'sweep', 'startled', 'siren-run', 'hand-fan', 'ice-cube',
+  'gear-stuck', 'map-inspect', 'letter', 'parcel', 'sweep', 'startled', 'siren-run', 'hand-fan', 'ice-cube', 'nod-off',
 ];
 const FIGURE_FACES = ['portrait', 'working', 'waiting', 'done', 'failed'];
 

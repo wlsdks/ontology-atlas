@@ -7,7 +7,8 @@
  *
  *   pnpm brand:cast    writes git-ignored output/moru-cast/rows/mascot-<row>-row-128-<character>.png
  *
- * No screen plays a cast row, so none ships; a screen that plays one takes its file into `public/brand/`.
+ * No screen plays one of those rows, so none ships; a screen that plays one takes its file into `public/brand/`.
+ * It also writes the friends' sheets for a show on the Mac's screen, which ship: `assets/brand/moru/cast/`.
  */
 import { createRequire } from 'node:module';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -197,4 +198,27 @@ export async function buildCast() {
   console.log(`[moru] cast: ${Object.keys(CAST).length} characters × ${Object.keys(CAST_ROWS).length} rows, ${bytes} bytes`);
 }
 
-if (import.meta.main) await buildCast();
+/** What the friends do in a show on the Mac's screen (`src-tauri/src/app_shell/tray/moru_out/`), which takes the sheets from here. */
+export const SHOW_CLIPS = ['picked-up', 'galumph-left', 'look-at-me', 'twirl', 'giggle', 'serenade', 'startled', 'thanks', 'hop-out'];
+const SHOW_FOLDER = 'assets/brand/moru/cast';
+
+export async function buildShow() {
+  const rest = crownOf(exportedPose((await workGridPoses(CAST_ROWS.waiting))[0], SIZE, 'rest'));
+  await mkdir(SHOW_FOLDER, { recursive: true });
+  const sizes = await Promise.all(SHOW_CLIPS.map(async clip => {
+    const work = await workGridPoses(clip), plain = work.map((frame, i) => exportedPose(frame, SIZE, `${clip} frame ${i + 1}`));
+    return Promise.all(Object.keys(CAST).map(async character => {
+      const { data, width } = stripOf(castPoses(work, plain, rest, character));
+      const png = await sharp(data, { raw: { width, height: SIZE, channels: 4 } }).png({ compressionLevel: 9, palette: true, quality: 100, dither: 0 }).toBuffer();
+      const { data: back } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      for (let at = 0; at < data.length; at += 4) {
+        if (data[at + 3] !== back[at + 3] || (data[at + 3] && data.readUIntBE(at, 3) !== back.readUIntBE(at, 3))) throw new Error(`${character} ${clip} lost a colour in its palette`);
+      }
+      await writeFile(`${SHOW_FOLDER}/${character}-${clip}.png`, png);
+      return png.length;
+    }));
+  }));
+  console.log(`[moru] show: ${Object.keys(CAST).length} characters × ${SHOW_CLIPS.length} clips, ${sizes.flat().reduce((all, one) => all + one, 0)} bytes`);
+}
+
+if (import.meta.main) { await buildCast(); await buildShow(); }

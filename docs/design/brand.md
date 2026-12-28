@@ -95,8 +95,10 @@ Stretch him by a tenth at most, or the head turns into an egg.
 | Dragon | `#B1DDC5` / `#E4F8E4` | none yet |
 | Rabbit | `#E8CEC2` / `#FEF0E6` | two upright ears with pink insides |
 | Builder | `#D1CCC0` / `#F7EDD9` | a hard hat |
+| Santa, Party | the grey Moru's | a hat in the indigo of his flippers, on feast days |
 
-No surface draws the cast, so none of its rows ships; `pnpm brand:cast` draws them into
+A show on the Mac's screen draws the cast: its sheets are in `assets/brand/moru/cast/`, written by `pnpm brand:cast`
+in a palette of their own colours. No page draws it, so none of its other rows ships; the same command draws those into
 git-ignored `output/moru-cast/rows/`. A palette swaps only the body fill and
 the belly tone, and a head piece drawn in them; the outline, the eyes, the indigo
 flippers and tail and the shading stay, so the cast reads as one family. Each
