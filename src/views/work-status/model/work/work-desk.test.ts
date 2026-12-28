@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { plannedStart, scriptedStartedWork, startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask, StartedWorkLink, StartPreview, StartRequest, TaskTerminal, Told } from '@/shared/lib/started-work/started-work-link';
 
-import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, programStateOf, shownPlainOf, canGoOn, type AgentDoing } from './work-desk';
+import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, programStateOf, shownPlainOf, canGoOn, plainTerminalsOf, stageTerminalOf, type AgentDoing } from './work-desk';
 
 const claude = startedTask.terminals[0]!;
 const shell: TaskTerminal = { id: 's1', kind: 'shell', isRunning: true, agent: null };
@@ -514,6 +514,18 @@ it('leaves Continue to the stage where the agent ended, whatever plain terminal 
   expect(canGoOn(ended)).toBe(true);
   expect(canGoOn({ ...ended, terminals: [] })).toBe(true);
   expect(canGoOn({ ...ended, canContinue: false })).toBe(false);
+});
+
+it('stands the first terminal large where the person asked for a terminal alone, and goes on with no agent there', () => {
+  const second: TaskTerminal = { ...shell, id: 's2' };
+  const alone = { ...startedTask, isWithoutAgent: true, canContinue: true, terminals: [shell, second] };
+  expect(stageTerminalOf(alone)).toBe(shell);
+  expect(plainTerminalsOf(alone)).toEqual([second]);
+  expect(canGoOn(alone)).toBe(false);
+  expect(stageTerminalOf({ ...alone, isWithoutAgent: false })).toBeNull();
+  expect(stageTerminalOf({ ...alone, terminals: [] })).toBeNull();
+  // An agent opened there since has the place.
+  expect(stageTerminalOf({ ...alone, terminals: [shell, claude] })).toBe(claude);
 });
 
 it('claims of a plain terminal only what is known: that it ended, never that a program runs in it', () => {

@@ -18,8 +18,8 @@ export function startPressOf(chosen: BranchChoice | null, opensTerminalOnly: boo
   return { does: 'create' };
 }
 
-/** What the text is for where no agent reads it; `null` where one does. */
-export function textWithoutAgent(chosen: BranchChoice | null, opensTerminalOnly: boolean): 'names' | 'unused' | null {
+/** What the text becomes where no agent reads it; `null` where one does. In the list it is the title in any case. */
+export function textWithoutAgent(isBranchFromText: boolean, opensTerminalOnly: boolean): 'names' | 'titles' | null {
   if (!opensTerminalOnly) return null;
-  return chosen === null ? 'names' : 'unused';
+  return isBranchFromText ? 'names' : 'titles';
 }

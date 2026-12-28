@@ -33,7 +33,7 @@ export function DeskForm({ task, repository, projects, unusable, waiting, onChoo
   const failed = task ?? state.tasks?.find(({ id, phase }) => id === failedId && phase.is === 'failed');
   const boxKey = failed?.id ?? NEW_TASK;
   const [making, setMaking] = useState<{ box: StartBox; sinceMs: number } | null>(null);
-  const form = useWorktreeForm({ boxKey, task: failed, repository: failed?.repository ?? repository, projects: failed ? null : projects, unusable: failed ? undefined : unusable, waiting, making: making?.box, desk: workDesk, state });
+  const form = useWorktreeForm({ boxKey, task: failed, repository: failed?.repository ?? repository, projects: failed ? null : projects, unusable: failed ? undefined : unusable, waiting, making: making?.box, uncommittedOf, desk: workDesk, state });
   const start = useStartWorktree(onTask);
   const isStanding = useRef(false);
   useEffect(() => {

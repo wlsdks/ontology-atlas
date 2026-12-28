@@ -1,4 +1,4 @@
-import { useId, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useId, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -103,6 +103,7 @@ function NewBranch({ form, isChosen, onEnter, nowMs }: { form: WorktreeForm; isC
   const t = useTranslations('workStatus.startWork');
   const errorId = useId();
   const { box, isMaking, hasNoCommit, isNameAtFault, refusal, place, edit } = form;
+  const field = useRef<HTMLInputElement>(null);
   const [isEmptied, setIsEmptied] = useState(false);
   const name = box.branch ?? box.newBranch?.branch ?? '';
   const from = box.newBranch?.from ?? null;
@@ -118,6 +119,7 @@ function NewBranch({ form, isChosen, onEnter, nowMs }: { form: WorktreeForm; isC
     <>
       <div className={cn(FIELD, isNameAtFault && 'border-[color:var(--color-danger-text)] focus-within:border-[color:var(--color-danger-text)]')}>
         <Input
+          ref={field}
           aria-label={t('branch')}
           aria-invalid={isNameAtFault || undefined}
           aria-describedby={isNameAtFault ? errorId : undefined}
@@ -146,7 +148,11 @@ function NewBranch({ form, isChosen, onEnter, nowMs }: { form: WorktreeForm; isC
         {isNameAtFault ? (
           <>
             <span id={errorId} role="alert" className="truncate text-[color:var(--color-danger-text)]">{t(refusal?.is === 'nameTaken' ? 'name.taken' : 'name.invalid')}</span>
-            {refusal?.is === 'nameTaken' ? <FreeName typed={name} free={refusal.free} onTake={() => edit({ branch: refusal.free })} /> : null}
+            {refusal?.is === 'nameTaken' ? <FreeName typed={name} free={refusal.free} onTake={() => {
+              edit({ branch: refusal.free });
+              // The button goes with the fault.
+              field.current?.focus({ preventScroll: true });
+            }} /> : null}
           </>
         ) : from && place !== null ? (
           <>
@@ -185,7 +191,7 @@ function Base({ project, from, startsFrom, isLocked, onChoose }: { project: stri
     <Select
       quiet
       size="sm"
-      className="pointer-events-auto relative z-10 -ml-2.5 min-w-0 max-w-full font-mono [&_button]:pl-2.5"
+      className="pointer-events-auto relative z-10 -ml-2.75 min-w-0 max-w-full font-mono [&_button]:pl-2.5"
       ariaLabel={`${t('from')}: ${from.name}`}
       says={from.name}
       data-testid="work-box-other-branch"
@@ -204,7 +210,7 @@ function Base({ project, from, startsFrom, isLocked, onChoose }: { project: stri
 
 function BranchThere({ form, list, opener, isChosen, nowMs }: { form: WorktreeForm; list: BranchList; opener: RefObject<HTMLButtonElement | null>; isChosen: boolean; nowMs: number }) {
   const t = useTranslations('workStatus.startWork');
-  const { there, chosen, branches, would, isMaking } = form;
+  const { there, uncommitted, branches, isMaking } = form;
   const all = branches.choices?.length ?? 0;
   if (list.isOpen) {
     const found = list.rows.filter(({ is }) => is === 'branch').length;
@@ -239,7 +245,7 @@ function BranchThere({ form, list, opener, isChosen, nowMs }: { form: WorktreeFo
     );
   }
   if (there === null) return <div className={AT_REST}>{branches.choices === null ? null : t('branches.empty')}</div>;
-  const second = <div className={SECOND}><SecondLine choice={there} uncommitted={chosen !== null && would?.makes === 'nothing' ? would.uncommitted : null} nowMs={nowMs} /></div>;
+  const second = <div className={SECOND}><SecondLine choice={there} uncommitted={uncommitted} nowMs={nowMs} /></div>;
   if (!isChosen) return <><div className={AT_REST}><BranchName name={there.name} /></div>{second}</>;
   return (
     <>

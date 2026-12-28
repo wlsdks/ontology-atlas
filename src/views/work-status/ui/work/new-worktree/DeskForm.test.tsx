@@ -161,8 +161,32 @@ it('says that a terminal alone reads no request', async () => {
   write(field, 'fix login');
   act(() => workDesk.editBox(NEW_TASK, { opensTerminalOnly: true }));
   expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(words.terminalNames);
+  write(screen.getByTestId('work-box-branch-field'), 'fix/own-name');
+  expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(words.terminalTitles);
   write(field, '');
   expect(screen.getByTestId('new-worktree-note')).toBeEmptyDOMElement();
+});
+
+it('makes a worktree with a terminal alone at Enter with nothing written', async () => {
+  const { field } = await draw();
+  expect(screen.getByTestId('new-worktree-note'), 'an agent without a request is told before the press').toHaveTextContent(words.opensEmpty);
+  act(() => workDesk.editBox(NEW_TASK, { opensTerminalOnly: true }));
+  await waitFor(() => expect(button()).toBeEnabled());
+  fireEvent.keyDown(field, { key: 'Enter' });
+  await waitFor(() => expect(start).toHaveBeenCalledOnce());
+});
+
+it('waits for the count of changes in a worktree before it lets anyone start among them', async () => {
+  link.calls = { start, preview: vi.fn(() => new Promise<never>(() => undefined)) };
+  const chosen = { goesOnWith: 'refs/heads/fix/login', preview: null };
+  await draw();
+  act(() => workDesk.editBox(NEW_TASK, chosen));
+  expect(button()).toBeDisabled();
+  cleanup();
+  await draw({ uncommittedOf: () => 4 });
+  act(() => workDesk.editBox(NEW_TASK, chosen));
+  expect(button()).toBeEnabled();
+  expect(screen.getByText('4 uncommitted changes')).toBeInTheDocument();
 });
 
 it('says of a name that is taken so under the name, and takes the free one at a press', async () => {

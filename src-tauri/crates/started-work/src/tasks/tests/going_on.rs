@@ -225,7 +225,7 @@ fn a_terminal_alone_starts_no_agent_and_an_agent_can_come_later() {
     assert_eq!(row.place, Some(Place::There));
     assert!(desk.calls().is_empty());
 
-    desk.work.continue_task(row.id, SIZE).unwrap();
+    desk.work.continue_with(row.id, "", SIZE).unwrap();
     desk.wait_for_begin(row.id);
     assert_eq!(desk.calls(), ["begin"]);
     assert_eq!(desk.message_of(row.id), None);

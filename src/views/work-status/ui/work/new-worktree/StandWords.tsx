@@ -34,7 +34,8 @@ export function useStandWords(): (choice: BranchChoice, uncommitted: number | nu
   };
 }
 
-function Said({ dot, children }: { dot: 'runs' | 'waits' | null; children: ReactNode }) {
+/** Words with the dot of an agent that works or waits. */
+export function Said({ dot, children }: { dot: 'runs' | 'waits' | null; children: ReactNode }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       {dot === null ? null : <span aria-hidden className={cn('size-1.5 flex-none rounded-full', dot === 'waits' ? 'bg-[color:var(--color-status-warning)]' : 'bg-[color:var(--color-indigo-accent)]')} />}

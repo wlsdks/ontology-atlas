@@ -18,8 +18,8 @@ describe('what the button does', () => {
   });
 
   it('says what becomes of the text only where no agent reads it', () => {
-    expect(textWithoutAgent(null, false)).toBeNull();
-    expect(textWithoutAgent(null, true)).toBe('names');
-    expect(textWithoutAgent(on({ is: 'free' }), true)).toBe('unused');
+    expect(textWithoutAgent(true, false)).toBeNull();
+    expect(textWithoutAgent(true, true)).toBe('names');
+    expect(textWithoutAgent(false, true)).toBe('titles');
   });
 });

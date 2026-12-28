@@ -65,7 +65,8 @@ test.describe("A new worktree", () => {
     await page.getByTestId("new-worktree-agent").getByRole("button").or(page.locator("button[data-testid=new-worktree-agent]")).first().click();
     const terminalOnly = page.getByRole("option", { name: "Terminal only" });
     await terminalOnly.click();
-    await expect(page.getByTestId("new-worktree-note")).toHaveText("Your text only names the branch");
+    await expect(page.getByTestId("new-worktree-note")).toHaveText("Your text only names the branch and its row");
+    await expect(page.getByTestId("work-box-text"), "the keys go on after the choice").toBeFocused();
     await page.getByTestId("new-worktree-close").click();
     await expect(dialog(page)).toBeHidden();
     await page.keyboard.press(NEW_WORKTREE);

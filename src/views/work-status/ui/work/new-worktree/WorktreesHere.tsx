@@ -9,6 +9,7 @@ import type { WorktreeHere } from '../../../model/work/worktrees-here';
 import { FolderPath } from '../../ask/FolderPath';
 import { FOCUS_CLASS } from '../work-classes';
 import { BranchName } from './BranchName';
+import { Said } from './StandWords';
 import { useWhen } from './use-when';
 
 const MOST = 5;
@@ -20,7 +21,7 @@ export function WorktreesHere({ worktrees, onChoose, onAll, nowMs }: { worktrees
   const titleId = useId();
   if (worktrees.length === 0) return null;
   return (
-    <section aria-labelledby={titleId} data-testid="new-worktree-here" className="mt-13">
+    <section aria-labelledby={titleId} data-testid="new-worktree-here" className="-mx-3 mt-13">
       <h3 id={titleId} className="flex items-baseline gap-2 px-3 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
         {t('there')}
         <span className="text-body leading-body font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{worktrees.length}</span>
@@ -33,7 +34,7 @@ export function WorktreesHere({ worktrees, onChoose, onAll, nowMs }: { worktrees
   );
 }
 
-function Here({ worktree: { folder, branch, uncommitted, committedAtMs }, onPress, nowMs }: { worktree: WorktreeHere; onPress: () => void; nowMs: number }) {
+function Here({ worktree: { folder, branch, hasAgent, uncommitted, committedAtMs }, onPress, nowMs }: { worktree: WorktreeHere; onPress: () => void; nowMs: number }) {
   const t = useTranslations('workStatus.startWork.branchIs');
   const when = useWhen(nowMs);
   return (
@@ -43,7 +44,7 @@ function Here({ worktree: { folder, branch, uncommitted, committedAtMs }, onPres
         <BranchName name={branch} className="text-body leading-body text-[color:var(--color-text-primary)]" />
         <FolderPath path={folder} className="text-label leading-label text-[color:var(--color-text-tertiary)]" />
       </span>
-      <span className={cn('flex-none text-label leading-label', uncommitted ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>{uncommitted === null ? null : uncommitted === 0 ? t('clean') : t('uncommitted', { count: uncommitted })}</span>
+      <span className={cn('flex-none text-label leading-label', hasAgent || uncommitted ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>{hasAgent ? <Said dot="runs">{t('running')}</Said> : uncommitted === null ? null : uncommitted === 0 ? t('clean') : t('uncommitted', { count: uncommitted })}</span>
       <span className="w-14 flex-none text-right text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{committedAtMs === null ? null : when(committedAtMs)}</span>
     </button>
   );

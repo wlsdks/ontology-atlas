@@ -43,9 +43,9 @@ export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = 
   const request = useRef<HTMLTextAreaElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const [hasPastedPicture, setHasPastedPicture] = useState(false);
-  /** Who takes the focus the list had, once it is gone. */
+  /** Who takes the focus once the list, or the menu of agents, is gone. */
   const focusNext = useRef<'request' | 'opener' | null>(null);
-  const { box, edit, isMaking, isEmpty, place, projects, branches } = form;
+  const { box, edit, isMaking, place, projects, branches } = form;
 
   // The rows come in the foot's place, and the window grows or shrinks around them.
   const [isListOpen, setIsListOpen] = useState(false);
@@ -63,7 +63,7 @@ export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = 
     if (isListOpen || focusNext.current === null) return;
     (focusNext.current === 'request' ? request : opener).current?.focus({ preventScroll: true });
     focusNext.current = null;
-  }, [isListOpen]);
+  }, [isListOpen, box.opensTerminalOnly]);
 
   useEffect(() => {
     const element = request.current;
@@ -75,8 +75,7 @@ export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = 
   const obstacle = useObstacle(form, { task, hasPastedPicture, onChooseFolder });
   const from = box.newBranch?.from ?? null;
   const onEnter = () => {
-    // An empty request is started with the button alone: Return there is a slip more often than a wish.
-    if (!isEmpty && form.canPress && !isMaking) onPress();
+    if (!form.isWordless && form.canPress && !isMaking) onPress();
   };
   return (
     <div ref={hostRef} data-testid="work-box" aria-busy={isMaking || undefined} className="p-7">
@@ -118,7 +117,7 @@ export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = 
               </div>
             )}
           </RowDisclosure>
-          <FormFoot form={form} isAgain={task?.phase.is === 'failed'} makingSinceMs={makingSinceMs} onPress={onPress} />
+          <FormFoot form={form} isAgain={task?.phase.is === 'failed'} makingSinceMs={makingSinceMs} onAgentChosen={() => void (focusNext.current = 'request')} onPress={onPress} />
           {below}
         </>
       )}

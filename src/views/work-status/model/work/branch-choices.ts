@@ -50,7 +50,10 @@ function standOf({ isCurrent, openIn, openInWorktreeId }: LocalBranch, refs: Lis
   return worktree?.agentProcesses.some(({ standsHere }) => standsHere) ? { is: 'outside', folder: openIn, worktree: worktree.id } : { is: 'worktree', folder: openIn };
 }
 
-/** Every branch a worktree can be made of, the newest commit first. One that is here and on a remote is told once, as the one here. */
+/** A new worktree can be made of the first, the next has one to start in, then those somebody works on, and last those no press can use. */
+const RANK: Record<BranchStand['is'], number> = { free: 0, worktree: 1, task: 2, outside: 2, current: 3, inMain: 3, missing: 3 };
+
+/** Every branch, by what a press can do with it, and the newest commit first among equals. One that is here and on a remote is told once, as the one here. */
 export function branchChoicesOf(refs: ListedRefs, beside: BranchesBeside): BranchChoice[] {
   const here = refs.branches.map((branch): BranchChoice => {
     const { name, subject, committedAt, upstream } = branch;
@@ -66,14 +69,14 @@ export function branchChoicesOf(refs: ListedRefs, beside: BranchesBeside): Branc
         .filter(({ name }) => !named.has(name))
         .map(({ name, subject, committedAt }): BranchChoice => ({ reference: `refs/remotes/${remote}/${name}`, name, remote, subject, committedAtMs: timeOf(committedAt), apart: null, stand: { is: 'free' } })),
     );
-  return [...here, ...onRemotes].sort((one, other) => (other.committedAtMs ?? 0) - (one.committedAtMs ?? 0));
+  return [...here, ...onRemotes].sort((one, other) => RANK[one.stand.is] - RANK[other.stand.is] || (other.committedAtMs ?? 0) - (one.committedAtMs ?? 0));
 }
 
 export const canBeChosen = ({ stand }: BranchChoice): boolean => stand.is !== 'current' && stand.is !== 'inMain' && stand.is !== 'missing';
 
-/** The one that stands in the tile before the person chose: the newest that is here and that nobody works on. */
+/** The one that stands in the tile before the person chose: the newest that is here and has no worktree yet. */
 export const branchOffered = (choices: readonly BranchChoice[]): BranchChoice | null =>
-  choices.find(({ remote, stand }) => remote === null && (stand.is === 'free' || stand.is === 'worktree')) ?? choices.find(canBeChosen) ?? null;
+  choices.find(({ remote, stand }) => remote === null && stand.is === 'free') ?? choices.find(canBeChosen) ?? null;
 
 export const branchesNamed = (choices: readonly BranchChoice[], typed: string): BranchChoice[] => {
   const wanted = typed.trim().toLowerCase();

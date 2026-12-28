@@ -35,14 +35,14 @@ describe('the branches a worktree can start on', () => {
     const branches = [local('login', 9, inTree('/shop-login')), local('pay', 8, inTree('/shop-pay')), local('mail', 7, inTree('/shop-mail')), local('ran', 6, inTree('/shop-ran'))];
     const beside = { tasks: [task], waiting: new Set<string>(), worktrees: [treeWith('/shop-login', true), treeWith('/shop-pay', true), treeWith('/shop-ran', false)] };
     expect(branchChoicesOf(refsOf(branches), beside).map(({ stand }) => stand)).toEqual([
-      { is: 'task', task: 'a', agent: 'runs' },
-      { is: 'outside', folder: '/shop-pay', worktree: 'shop-pay' },
       { is: 'worktree', folder: '/shop-mail' },
       { is: 'worktree', folder: '/shop-ran' },
+      { is: 'task', task: 'a', agent: 'runs' },
+      { is: 'outside', folder: '/shop-pay', worktree: 'shop-pay' },
     ]);
-    const [waits] = branchChoicesOf(refsOf(branches), { ...beside, waiting: new Set(['a']) });
+    const [, , waits] = branchChoicesOf(refsOf(branches), { ...beside, waiting: new Set(['a']) });
     expect(waits!.stand).toMatchObject({ agent: 'waits' });
-    const [rests] = branchChoicesOf(refsOf(branches), { ...beside, tasks: [{ ...task, terminals: [] }] });
+    const [, , rests] = branchChoicesOf(refsOf(branches), { ...beside, tasks: [{ ...task, terminals: [] }] });
     expect(rests!.stand).toMatchObject({ agent: 'rests' });
   });
 
@@ -52,8 +52,13 @@ describe('the branches a worktree can start on', () => {
     expect(choices.filter(canBeChosen).map(({ name }) => name)).toEqual(['login']);
   });
 
-  it('offers first the newest branch here that nobody works on', () => {
-    const choices = branchChoicesOf(refsOf([local('login', 9, inTree('/shop-login')), local('pay', 5)], [{ name: 'origin', branches: [remote('new', 8)], leftOut: 0 }]), { ...alone, worktrees: [treeWith('/shop-login', true)] });
+  it('lists first what a new worktree can be made of, here or on the remote, and last what no press can use', () => {
+    const choices = branchChoicesOf(refsOf([local('here', 9, { isCurrent: true }), local('login', 8, inTree('/shop-login')), local('mail', 7, inTree('/shop-mail')), local('pay', 5)], [{ name: 'origin', branches: [remote('new', 6)], leftOut: 0 }]), { ...alone, worktrees: [treeWith('/shop-login', true)] });
+    expect(choices.map(({ name }) => name)).toEqual(['new', 'pay', 'mail', 'login', 'here']);
+  });
+
+  it('offers first the newest branch here that has no worktree', () => {
+    const choices = branchChoicesOf(refsOf([local('login', 9, inTree('/shop-login')), local('mail', 7, inTree('/shop-mail')), local('pay', 5)], [{ name: 'origin', branches: [remote('new', 8)], leftOut: 0 }]), { ...alone, worktrees: [treeWith('/shop-login', true)] });
     expect(branchOffered(choices)?.name).toBe('pay');
     expect(branchOffered([])).toBeNull();
   });

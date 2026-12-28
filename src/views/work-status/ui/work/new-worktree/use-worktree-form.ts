@@ -33,6 +33,8 @@ export interface WorktreeFormParts {
   waiting: ReadonlySet<string>;
   /** What was pressed, while it is being made: the desk's own box is empty by then. */
   making?: StartBox | null;
+  /** The changed files in a worktree, by its folder, as far as the screen around knows them. */
+  uncommittedOf?: (folder: string) => number | null;
   desk: WorkDesk<OpenTerminal>;
   state: DeskState;
 }
@@ -41,6 +43,8 @@ export interface WorktreeForm {
   box: StartBox;
   isMaking: boolean;
   isEmpty: boolean;
+  /** An agent would get no request. Such a start waits for the button: Return is a slip there more often than a wish. */
+  isWordless: boolean;
   /** Where the worktree is made; `null` until a project is chosen. */
   place: string | null;
   project: TaskProject | null;
@@ -51,6 +55,8 @@ export interface WorktreeForm {
   /** The branch to go on with; `null` for a new one. */
   chosen: BranchChoice | null;
   goesOn: boolean;
+  /** What is not committed in the worktree of `there`; `null` while nobody knows it. */
+  uncommitted: number | null;
   would: PlannedStart | null;
   refusal: Refusal | null;
   isNameAtFault: boolean;
@@ -63,7 +69,7 @@ export interface WorktreeForm {
 }
 
 /** The window's one box as the desk keeps it, with what a start of it would do. */
-export function useWorktreeForm({ boxKey, task, repository, projects, unusable, waiting, making = null, desk, state }: WorktreeFormParts): WorktreeForm {
+export function useWorktreeForm({ boxKey, task, repository, projects, unusable, waiting, making = null, uncommittedOf, desk, state }: WorktreeFormParts): WorktreeForm {
   const box = making ?? boxOf(state.boxes, boxKey, task);
   const wanted = box.project ?? projects?.meant ?? null;
   const project = projects?.open.find(({ path }) => path === wanted) ?? null;
@@ -100,6 +106,10 @@ export function useWorktreeForm({ boxKey, task, repository, projects, unusable, 
 
   const { preview } = box;
   const would = cannot === undefined && place !== null && preview?.is === 'would' ? preview : null;
+  const told = chosen !== null && would?.makes === 'nothing' ? would.uncommitted : null;
+  const uncommitted = told ?? (there?.stand.is === 'worktree' ? (uncommittedOf?.(there.stand.folder) ?? null) : null);
+  // Nobody starts among changes they were not told of.
+  const isCounting = chosen?.stand.is === 'worktree' && would === null && uncommitted === null;
   const press = startPressOf(chosen, opensTerminalOnly);
   // A start is refused where somebody works already, and that is where the button leads.
   const leadsThere = press.does === 'openTask' || press.does === 'showOutside';
@@ -109,6 +119,7 @@ export function useWorktreeForm({ boxKey, task, repository, projects, unusable, 
     box,
     isMaking,
     isEmpty: text.trim() === '',
+    isWordless: text.trim() === '' && !opensTerminalOnly,
     place,
     project,
     projects,
@@ -116,13 +127,14 @@ export function useWorktreeForm({ boxKey, task, repository, projects, unusable, 
     there,
     chosen,
     goesOn: goesOnWith !== null,
+    uncommitted,
     would,
     refusal,
     isNameAtFault: goesOnWith === null && (refusal?.is === 'nameTaken' || refusal?.is === 'nameInvalid'),
     hasNoCommit: refusal?.is === 'noCommit',
     unusable: cannot,
     press,
-    canPress: cannot === undefined && place !== null && (leadsThere || (standing === null && chosen?.stand.is !== 'missing')),
+    canPress: cannot === undefined && place !== null && (leadsThere || (standing === null && !isCounting && chosen?.stand.is !== 'missing')),
     edit: (patch) => desk.editBox(boxKey, { ...patch, refusal: null }),
     chooseProject: (path) => {
       setLastChosen(null);

@@ -5,8 +5,8 @@ use serde::Serialize;
 
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
 use super::repo::{
-    divergence_counts, find_repo_root, get_current_branch, get_remote_url, get_upstream_ref, read_head,
-    require_repo_root, valid_hash,
+    divergence_counts, find_repo_root, get_current_branch, get_remote_url, get_upstream_ref,
+    read_head, require_repo_root, valid_hash,
 };
 use super::runner::{
     GitRun, refuse_named_program, replaces_a_filter, run_git, run_git_with_input, run_git_write,
@@ -15,8 +15,8 @@ use super::runner::{
 use super::running::{Doing, Part};
 use super::turn::{fetch_prune_origin, in_turn_on, with_turn};
 use atlas_contract::coded_error::coded;
-use granted_vault::{GrantedSource, GrantedVault};
 use granted_vault::blocking::run_blocking;
+use granted_vault::{GrantedSource, GrantedVault};
 
 mod already_there;
 pub(crate) mod in_way;

@@ -13,6 +13,9 @@ import { useWhen } from './use-when';
 const HEIGHT = 199;
 const LEAST_HEIGHT = 116;
 const BELOW = 24;
+const EDGE = 1;
+const ABOVE_ROWS = 8;
+const ROW = 44;
 
 export interface BranchRowsProps {
   list: BranchList;
@@ -36,10 +39,16 @@ export function BranchRows({ list, base, remote, fetchedAtMs, uncommittedOf, now
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
   }, []);
-  const activeId = list.active < 0 ? null : list.rowId(list.active);
+  const inSight = height - EDGE;
+  // The first row in sight is always a whole one, also at the end of the list.
+  const below = ABOVE_ROWS + list.rows.length * ROW > inSight ? inSight % ROW : 0;
   useEffect(() => {
-    if (activeId !== null) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' });
-  }, [activeId]);
+    const { current } = box;
+    if (current === null || list.active < 0) return;
+    const top = ABOVE_ROWS + list.active * ROW;
+    if (top < current.scrollTop) current.scrollTop = list.active === 0 ? 0 : top;
+    else if (top + ROW > current.scrollTop + inSight) current.scrollTop = ABOVE_ROWS + Math.ceil(list.active + 1 - inSight / ROW) * ROW;
+  }, [list.active, inSight]);
   return (
     <ul
       ref={box}
@@ -47,7 +56,7 @@ export function BranchRows({ list, base, remote, fetchedAtMs, uncommittedOf, now
       role="listbox"
       aria-label={t('branches.find')}
       data-testid="new-worktree-branches"
-      style={{ height }}
+      style={{ height, paddingBottom: below }}
       // A press on a row keeps the caret where the name is typed.
       onMouseDown={(event) => event.preventDefault()}
       className="motion-swap-in -mx-7 -mb-7 mt-3 overflow-y-auto overscroll-contain rounded-b-panel border-t border-[color:var(--color-divider)] px-4 pt-2 motion-reduce:[animation:none]"
@@ -78,7 +87,7 @@ function Row({ id, row, isActive, onPoint, onPress, children }: { id: string; ro
       data-testid="new-worktree-branch-row"
       onMouseMove={canPress && !isActive ? onPoint : undefined}
       onClick={canPress ? onPress : undefined}
-      className={cn('flex h-11 scroll-my-2 items-center gap-3 rounded-chip px-3 [contain-intrinsic-size:auto_44px] [content-visibility:auto]', isActive && 'bg-[color:var(--color-overlay-3)]', canPress ? 'cursor-pointer' : 'cursor-default opacity-55')}
+      className={cn('flex h-11 items-center gap-3 rounded-chip px-3 [contain-intrinsic-size:auto_44px] [content-visibility:auto]', isActive && 'bg-[color:var(--color-overlay-3)]', canPress ? 'cursor-pointer' : 'cursor-default opacity-55')}
     >
       {children}
     </li>
@@ -112,6 +121,6 @@ function BranchWords({ choice, found, uncommitted, nowMs }: { choice: BranchChoi
 function FetchWords({ fetching, remote, fetchedAtMs, nowMs }: { fetching: BranchList['fetching']; remote: string; fetchedAtMs: number | null; nowMs: number }) {
   const t = useTranslations('workStatus.startWork');
   const when = useWhen(nowMs);
-  const second = fetching === 'runs' ? t('branches.fetching') : fetching === 'failed' ? <span role="alert" className="text-[color:var(--color-danger-text)]">{t('branches.fetchFailed')}</span> : fetchedAtMs === null ? t('neverFetched') : t('branches.lastFetch', { when: when(fetchedAtMs) });
+  const second = fetching === 'runs' ? t('branches.fetching') : fetching === 'failed' ? <span role="alert" className="text-[color:var(--color-danger-text)]">{t('branches.fetchFailed')}</span> : fetchedAtMs === null ? t('neverFetched') : t('fetchedAgo', { when: when(fetchedAtMs) });
   return <TwoLines first={t('branches.fetch', { remote })} second={second} />;
 }

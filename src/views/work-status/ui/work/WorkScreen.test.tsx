@@ -97,7 +97,7 @@ function elsewhereIn(pid: number, agent: Partial<RunningAgent> = {}, patch: Part
   const session = sessionOf(pid, agent);
   const id = session.agent.worktreeId!;
   const activity = { uncommitted: 0, files: [], commits: [{ hash: '0a1b2c3d4e', subject: 'fix: pay' }], onBase: false } as unknown as WorktreeActivity;
-  return monitorOf({ sessions: [session], selected: session, activity: new Map([[id, activity]]), worktrees: [{ id, path: `/sample/${pid}`, branch: 'fix/pay', lastCommitAt: null } as WorktreeRow], board: { groups: [{ key: agent.ask ? 'needsYou' : 'working', agents: [session.agent] }], counts: { agents: 1, subagents: 0, worktrees: 1 } }, ...patch });
+  return monitorOf({ sessions: [session], selected: session, activity: new Map([[id, activity]]), worktrees: [{ id, path: `/sample/${pid}`, branch: 'fix/pay', lastCommitAt: null, agentProcesses: [] as WorktreeRow['agentProcesses'] } as WorktreeRow], board: { groups: [{ key: agent.ask ? 'needsYou' : 'working', agents: [session.agent] }], counts: { agents: 1, subagents: 0, worktrees: 1 } }, ...patch });
 }
 
 it.each(['finished', 'endedWithWork'] as const)('marks what ended in another terminal as seen while it is open (%s)', async (state) => {
