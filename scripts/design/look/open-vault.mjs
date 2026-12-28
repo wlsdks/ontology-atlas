@@ -13,6 +13,8 @@ const SKIPPED_DIRECTORIES = new Set(["node_modules"]);
 export const VAULT_DIR_ENV = "UI_LOOK_VAULT_DIR";
 /** The `--do` steps as JSON, run on every route once its screen is ready. */
 export const STEPS_ENV = "UI_LOOK_STEPS";
+/** Which year My constellation is told (`tests/e2e/work-year-fixture.ts`). */
+export const WORK_YEAR_ENV = "UI_LOOK_WORK_YEAR";
 
 /** Every Markdown file under `dir`, keyed by its vault-relative path; dotfiles and dot-directories are skipped. */
 export function readVaultFiles(directory) {
