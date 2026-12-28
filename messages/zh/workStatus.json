@@ -305,6 +305,7 @@
     "changeFile": "想要更改 {file}"
   },
   "terminal": {
+    "atlas": "Atlas",
     "terminal": "终端",
     "iterm": "iTerm",
     "ghostty": "Ghostty",

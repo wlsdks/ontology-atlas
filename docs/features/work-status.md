@@ -199,8 +199,10 @@ folder ([what the line holds](../../.claude/rules/surface-exceptions-workshop.md
 That file also holds what came of the task when its agent last came to rest: how it
 ended, and its report, or else what it said last.
 [How a task's end is read](../specs/2026-12-24-start-work.md#what-came-of-a-task) says by what rule.
-Sessions started elsewhere are folded at the list's foot, to look at, and one that
-waits stands among the tasks and says where to answer. A Claude Code that stands
+Sessions started elsewhere are folded at the list's foot as **Other terminals**, to look at,
+and one that waits stands among the tasks and says where to answer. The chat panel's agent is
+none of them: it is in the list only while it asks, once, and by the chat's own row where that
+one can answer. A Claude Code that stands
 in a task's folder is that task's; one that stands elsewhere and only ran a
 command there changes neither the task's row nor its Continue. The line at the
 list's foot opens Resources, with Timeline and Worktrees beside it.
@@ -355,7 +357,8 @@ stalls or panics holds no place against the worktree reads that follow:
   Gemini CLI runs as `node` and is not named. The load read below adds memory,
   CPU time and program name for the processes under an agent, on macOS only.
 - An agent of a panel or of a task runs in one of Atlas's own terminals, so it
-  is found as any agent program is. The built-in agent has no program: its turn,
+  is found as any agent program is, and Atlas knows it for its own by the app's own
+  process above it. The built-in agent has no program: its turn,
   and any request that waits, stands as **Agent in Atlas** on the worktree of
   its folder.
 

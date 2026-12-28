@@ -305,6 +305,7 @@
     "changeFile": "Wants to change {file}"
   },
   "terminal": {
+    "atlas": "Atlas",
     "terminal": "Terminal",
     "iterm": "iTerm",
     "ghostty": "Ghostty",
