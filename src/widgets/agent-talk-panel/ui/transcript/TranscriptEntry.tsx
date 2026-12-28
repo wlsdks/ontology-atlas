@@ -274,7 +274,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     );
     const changes = step?.act !== 'read' && done && event.changed ? <ChangedCount {...event.changed} /> : null;
     const opens = command ? { target: command.target, whole: readToolCommandArgument(event.rawInput) ?? command.target, kind: 'query' as const }
-      : canRead && step?.object === 'file' && step.act !== 'read' && path ? { target: path.slice(path.lastIndexOf('/') + 1), whole: path, kind: 'path' as const }
+      : canRead && step?.object === 'file' && step.act !== 'read' && path ? { target: path, whole: path, kind: 'path' as const }
         : null;
     if (opens) {
       const took = command && done && repeat === 1 && event.tookMs !== undefined && event.tookMs >= 1000 ? elapsedLabel(t, event.tookMs) : null;

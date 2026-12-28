@@ -9,7 +9,7 @@ export const CHAT_MARKDOWN = [
   '[&_code]:rounded-micro [&_code]:bg-[color:var(--color-overlay-2)]',
   '[&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-code [&_code]:text-[color:var(--color-text-primary)] [&_code]:[font-variant-ligatures:none]',
   '[&_pre]:overflow-x-auto [&_pre]:px-3 [&_pre]:pb-3 [&_pre]:pt-0.5 [&_pre]:font-mono [&_pre]:text-code',
-  '[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-[color:var(--color-text-secondary)]',
+  '[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-[color:var(--color-text-primary)]',
   '[&_strong]:font-[var(--font-weight-emphasis)] [&_strong]:text-[color:var(--color-text-primary)]',
   '[&_h1]:mt-3 [&_h1]:mb-1.5 [&_h1]:text-body-lg [&_h1]:font-[var(--font-weight-strong)] [&_h1]:text-[color:var(--color-text-primary)]',
   '[&_h2]:mt-5 [&_h2]:mb-1.5 [&_h2]:text-body-lg [&_h2]:font-[var(--font-weight-strong)] [&_h2]:text-[color:var(--color-text-primary)]',

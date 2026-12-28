@@ -56,7 +56,7 @@ test.describe("organization read-the-sources turn", () => {
     expect(atlasServers(harness)).toEqual(["nobody"]);
     // The conversation shows the request as one line; what was sent opens whole in a dialog.
     const dock = page.getByTestId("organization-agent-dock");
-    await expect(dock.locator('[data-talk-entry="user"]')).toHaveText("Read 2 new sources");
+    await expect(dock.locator('[data-talk-entry="user"] p:first-child')).toHaveText("Read 2 new sources");
     await dock.getByTestId("talk-request-full").click();
     await expect(page.getByTestId("talk-request-dialog")).toContainText(request.trim().split("\n")[0]);
     await expect(page.getByTestId("talk-request-dialog")).toContainText("sources/2026-11-26-review.md");

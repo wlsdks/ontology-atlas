@@ -56,7 +56,7 @@ export const useHeadWordsSlot = () => useContext(HeadWordsContext);
 export function HeadWords({ slot, words, time }: { slot: HTMLElement; words: string; time: string | null }) {
   return createPortal(
     <>
-      <span data-testid="talk-head-words" className="min-w-0 truncate text-body-lg font-[var(--font-weight-emphasis)] leading-body-lg text-[color:var(--color-text-primary)]">{words}</span>
+      <span role="status" data-testid="talk-head-words" className="min-w-0 truncate text-body-lg font-[var(--font-weight-emphasis)] leading-body-lg text-[color:var(--color-text-primary)]">{words}</span>
       {time === null ? null : <span className="ml-1.5 shrink-0 text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{time}</span>}
     </>,
     slot,

@@ -16,7 +16,7 @@ export function PermissionOffer({ offer, onTake }: { offer: NonNullable<PendingP
         data-testid="talk-permission-offer"
         data-offer={offer.kind}
         onClick={firstPress(onTake)}
-        className={controlClass({ shape: 'card', size: 'sm', tone: 'muted', hoverBorder: 'strong', hoverInk: 'secondary', className: 'shrink-0' })}
+        className={controlClass({ shape: 'card', size: 'sm', tone: 'secondary', hoverBorder: 'strong', hoverInk: 'strong', className: 'shrink-0' })}
       >
         {t(offer.kind === 'folders' && names.length > 1 ? 'foldersMany' : offer.kind)}
       </button>

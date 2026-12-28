@@ -59,7 +59,7 @@ test('asks for the sentence at one press, and the conversation shows both reques
 
   await press(page, '대화 열기');
   const dock = page.getByTestId('analysis-workbench');
-  const short = dock.locator('[data-talk-entry="user"]');
+  const short = dock.locator('[data-talk-entry="user"] p:first-child');
   const lines = [/^‘.+’ 문서가 지금 코드와 맞는지 확인해 주세요\.$/, /^‘.+’ 검사에서 본 문서 중 고칠 문장을 제안해 주세요\. 파일은 고치지 마세요\.$/];
   await expect(short).toHaveText(lines);
   await expect(page.getByRole('textbox', { name: '메시지', exact: true })).toHaveText('');
