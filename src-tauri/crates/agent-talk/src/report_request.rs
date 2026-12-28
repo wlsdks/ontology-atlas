@@ -17,7 +17,8 @@ pub const BEFORE_REQUEST: &str = "\n\n";
 #[must_use]
 pub fn request_in(message: &str) -> Option<&str> {
     let (own, last) = message.trim_end().rsplit_once(BEFORE_REQUEST)?;
-    (!own.trim().is_empty() && last.starts_with(FIRST_WORDS) && !last.contains('\n')).then_some(last)
+    (!own.trim().is_empty() && last.starts_with(FIRST_WORDS) && !last.contains('\n'))
+        .then_some(last)
 }
 
 #[cfg(test)]
@@ -29,7 +30,10 @@ mod tests {
         let sent = format!("fix login\n\nand logout{BEFORE_REQUEST}{REPORT_REQUEST}");
         assert_eq!(request_in(&sent), Some(REPORT_REQUEST));
         let older = format!("fix login\n\n{FIRST_WORDS}: `Did:`.");
-        assert_eq!(request_in(&older), Some(older.strip_prefix("fix login\n\n").unwrap()));
+        assert_eq!(
+            request_in(&older),
+            Some(older.strip_prefix("fix login\n\n").unwrap())
+        );
     }
 
     #[test]

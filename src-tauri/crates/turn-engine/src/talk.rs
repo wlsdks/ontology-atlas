@@ -283,13 +283,11 @@ impl Talk {
         let place = self.rows.find(&of);
         let line = place.and_then(|place| self.rows.line(place));
         let body = match line.map(|line| (&line.body, &line.turn)) {
-            None | Some((LineBody::Gap { .. }, _)) => {
-                text.map(|text| LineBody::Person {
-                    added: request_in(&text).map(str::to_owned),
-                    text,
-                    written,
-                })
-            }
+            None | Some((LineBody::Gap { .. }, _)) => text.map(|text| LineBody::Person {
+                added: request_in(&text).map(str::to_owned),
+                text,
+                written,
+            }),
             Some((before @ LineBody::Person { .. }, None)) => {
                 turn.is_some().then(|| before.clone())
             }

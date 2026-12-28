@@ -1,5 +1,6 @@
 //! What came of a task as its line keeps it, over a restart and beside another build of Atlas.
 
+use agent_talk::report_request::REPORT_REQUEST;
 use agent_talk::{
     Ended, FailedBy, Heard, ItemKey, KeptSession, LastWords, RunsOn, Said, SaidAt, SessionName,
 };
@@ -7,7 +8,7 @@ use serde_json::{Value, json};
 use terminal_host::HearsTalk;
 
 use super::*;
-use crate::report::{AgentTold, REPORT_REQUEST, Section, Whole};
+use crate::report::{AgentTold, Section, Whole};
 use crate::tasks::ends::OfTask;
 use crate::what_came::{HowItEnded, Settled, Since, StillRuns, WhyStopped};
 
