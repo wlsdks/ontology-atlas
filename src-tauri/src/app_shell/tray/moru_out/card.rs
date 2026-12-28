@@ -107,11 +107,16 @@ impl Card {
         window.invalidateShadow();
         Self { window }
     }
+
+    /// Off the screen. It may still be handling the press that sent it off.
+    pub(super) fn hides(&self) {
+        self.window.orderOut(None);
+    }
 }
 
 impl Drop for Card {
     fn drop(&mut self) {
-        self.window.orderOut(None);
+        self.hides();
     }
 }
 

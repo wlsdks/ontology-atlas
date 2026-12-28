@@ -77,6 +77,8 @@ struct Out {
     view: Retained<PartView>,
     drawn: Rc<RefCell<Drawn>>,
     card: Option<Card>,
+    /// Hidden by a press on it, which has to end before it goes.
+    hidden: Option<Card>,
     /// When the card has stood long enough. `None` before he said it.
     card_until: Option<Instant>,
     /// On his way back, and whether with thanks. It begins once he stands.
@@ -236,7 +238,10 @@ impl Moru {
             && out.leaves.is_none()
         {
             out.leaves = Some(says_thanks);
-            out.card = None;
+            if let Some(card) = out.card.take() {
+                card.hides();
+                out.hidden = Some(card);
+            }
             out.frames = Some(Timer::every(self.mtm, FRAME_S, frame_passes));
         }
         CALLS_NOW.store(false, Ordering::Relaxed);
@@ -352,6 +357,7 @@ impl Out {
             view,
             drawn,
             card: None,
+            hidden: None,
             card_until: None,
             leaves: None,
             is_leaving: false,
@@ -365,6 +371,7 @@ impl Out {
 
     /// `true` once he is gone.
     fn moves(&mut self, times: &Times) -> bool {
+        self.hidden = None;
         let mut since = self.began.elapsed();
         let has_arrived = self.is_leaving || since >= self.story.arrives_after();
         if let Some(says_thanks) = self.leaves
