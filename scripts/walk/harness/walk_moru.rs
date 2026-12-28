@@ -14,7 +14,8 @@ use super::super::rows::{Session, Shown, State, Wish};
 use super::{MORU, Moru, News, brings, follows, is_opened, is_pointed_at, is_sent_away, tells, with_moru};
 
 /// `wait` has a session wait for half a minute already, `long` for six, `answer` has it work again, `fail` and
-/// `done` end it, `news:<what>` has him bring something else, `question` waits for an answer, `open`, `later` and `point` press and point, and `shot:<file>` takes his picture and, with
+/// `done` end it, `news:<what>` has him bring something else, `question` waits for an answer,
+/// `show:<0 to 4>` begins that show and `tickle:<which>` presses a dancer, `open`, `later` and `point` press and point, and `shot:<file>` takes his picture and, with
 /// `-card` to its name, that of what he says. What stands there then is written to `into`.
 pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
     let (what, with) = act.split_once(':').unwrap_or((act, ""));
@@ -109,6 +110,11 @@ fn one(state: State) -> Session {
 
 fn told() -> String {
     with_moru(|moru| {
+        if let Some(show) = &moru.show {
+            let seen = show.dancers.iter().filter(|one| one.is_out && !one.is_gone);
+            let lines = seen.map(|one| format!("{:?} at {:?}\n", one.body.shot(), one.body.window.frame()));
+            return lines.collect();
+        }
         let Some(out) = &moru.out else {
             return format!("in, looks again: {}\n", moru.next.is_some());
         };
@@ -123,8 +129,16 @@ fn told() -> String {
     .unwrap_or_else(|| "never came\n".into())
 }
 
+/// Of a show one picture for each who is out, `-0` and on to its name.
 fn shoots(file: &str) {
     with_moru(|moru| {
+        if let Some(show) = &moru.show {
+            let seen = show.dancers.iter().filter(|one| one.is_out && !one.is_gone);
+            for (at, one) in seen.enumerate() {
+                picture(&one.body.window, &file.replace(".png", &format!("-{at}.png")));
+            }
+            return;
+        }
         let Some(out) = &moru.out else {
             return;
         };
