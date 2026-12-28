@@ -52,8 +52,8 @@ import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { TalkFrame } from "../talk/TalkFrame";
 import { PageTalk } from "../talk/page-talk/PageTalk";
 import { FeatureSeats } from "./FeatureSeats";
-import { SessionListChoice } from "./SessionListChoice";
 import { FolderGoneNotice } from "./FolderGoneNotice";
+import { MenuBarChoices } from "./MenuBarChoices";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { WaitingDraftNotice } from "./WaitingDraftNotice";
 import { ShellFrame, useShellSetup } from "./ShellFrame";
@@ -177,7 +177,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
           <MeaningRunSeat />
           <WorkRunSeat />
           <FeatureSeats />
-          <SessionListChoice />
+          <MenuBarChoices />
           <AppUpdateSurface />
         </>
       }

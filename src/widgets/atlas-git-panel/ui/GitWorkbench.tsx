@@ -243,9 +243,8 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         kind: document.kind,
         status: document.entry.status,
         delta: deltaByPath.get(document.entry.path) ?? null,
-        stale: codeStateOf(document) === "stale",
       })),
-    [allDocuments, deltaByPath, codeStateOf],
+    [allDocuments, deltaByPath],
   );
 
   const items = useMemo(
@@ -340,7 +339,6 @@ export function GitWorkbench(props: GitWorkbenchProps) {
               moreBusy={props.historyMoreBusy}
               onMore={props.onMoreHistory}
               concepts={concepts}
-              codeStates={codeStates}
               pendingRows={pendingRows}
               shownPendingPath={shownPath}
               onSelectPending={(path) => {

@@ -12,10 +12,10 @@ pub(crate) use {
     changed_file_counts::ChangedFileCounts, merged_commits::MergedCommits,
     repository_refs::RepositoryRefs,
 };
+pub(crate) use merged_commits::MergedCommits;
 
 act_door::operations! {
     pub register for Reads;
-    fetch changed_file_counts::ChangedFileCounts;
     fetch last_work::LastWork;
     fetch merged_commits::MergedCommits;
     fetch merged_since::MergedSince;

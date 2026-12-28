@@ -651,7 +651,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         return answer(null);
       }
       if (command === "work_status_set_load") {
-        calls.loadOn = Boolean(args.on);
+        if (args.of === "work") calls.loadOn = Boolean(args.on);
         return answer(null);
       }
       return Promise.reject(new Error(`unstubbed native command: ${command}`));

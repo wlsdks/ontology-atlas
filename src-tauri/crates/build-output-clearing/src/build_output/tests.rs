@@ -1061,6 +1061,50 @@ fn it_says_when_nothing_is_left_and_the_disk_still_runs_out() {
 }
 
 #[test]
+fn little_is_left_under_a_tenth_and_with_a_rule_once_it_can_do_no_more() {
+    let desk = desk();
+    built(&desk.main().join("target/debug"), Duration::ZERO);
+    let is_low = || {
+        let told = desk.read(false)["isLow"].as_bool().expect("a yes or a no");
+        let room = desk.build_output.room_around(&desk.other());
+        assert_eq!(room.expect("a disk").is_low, told, "one rule for both");
+        told
+    };
+    with_free(&desk, 100);
+    assert!(!is_low());
+    with_free(&desk, 99);
+    assert!(is_low());
+    desk.set_rule(&json!("gb100")).unwrap();
+    assert!(!is_low(), "the rule was not tried yet");
+    desk.check();
+    assert!(!is_low(), "over half of its amount is free");
+    with_free(&desk, 40);
+    desk.set_rule(&json!("gb200")).unwrap();
+    desk.check();
+    assert!(is_low());
+    with_free(&desk, 300);
+    desk.check();
+    with_free(&desk, 99);
+    assert!(!is_low());
+    for watched in desk.build_output.now().watched.values_mut() {
+        watched.checked_at = atlas_contract::Moment::at_epoch_ms(0).unwrap();
+    }
+    assert!(is_low(), "nobody checks the rule any more");
+    desk.set_rule(&json!("gb100")).unwrap();
+    with_free(&desk, 4);
+    assert!(is_low(), "all but full, whatever the rule does");
+    let elsewhere = desk.main().join("mounted");
+    fs::create_dir(&elsewhere).unwrap();
+    with_free(&desk, 300);
+    *desk.computer.other_volume.lock().unwrap() = Some(elsewhere.clone());
+    let room = desk.build_output.room_around(&elsewhere).expect("a disk");
+    assert!(
+        !room.is_low,
+        "a rule on another disk says nothing of this one"
+    );
+}
+
+#[test]
 fn switching_the_rule_off_ends_its_clear_before_the_next_folder_goes() {
     let desk = desk();
     let newer = built(&desk.main().join("target/debug"), 3 * HOUR);

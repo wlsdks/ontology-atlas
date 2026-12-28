@@ -239,6 +239,10 @@ hasOutput: boolean, readAt: Moment, };
  */
 export type BuildOutputRead = { "kind": "not-offered", why: WhyNotOffered, } | { "kind": "offered", diskBytes: ByteSize, freeBytes: ByteSize,
 /**
+ * Little is left, and no rule can help.
+ */
+isLow: boolean,
+/**
  * The last one read, with its time; `null` before the first and from the end of a clear until
  * the next is read.
  */

@@ -140,8 +140,8 @@ describe("the bar over both tabs", () => {
   it("says the branch, what is not pushed and when it was last fetched", async () => {
     answerWith({ git_status: { ...TRACKING, branch: "fix/walk-seams", ahead: 99 } });
     await openPage();
-    expect(await facts()).toContain("푸시 안 한 커밋 99개");
-    expect(await facts()).toContain("마지막 페치 12분 전");
+    expect(await facts()).toContain("Push 안 한 커밋 99개");
+    expect(await facts()).toContain("마지막 Fetch 12분 전");
     expect(screen.getByTestId("git-branch")).toHaveTextContent("fix/walk-seams");
   });
 
@@ -151,13 +151,13 @@ describe("the bar over both tabs", () => {
     try {
       answerWith({ git_status: { ...TRACKING, behind: 1 }, git_incoming: { lastCheck: start - 4_000 } });
       await openPage("/ko/git/?tab=ontology");
-      expect(await facts()).toContain("마지막 페치 방금");
+      expect(await facts()).toContain("마지막 Fetch 방금");
       fireEvent.click(await screen.findByTestId("atlas-git-behind-row"));
-      expect(await screen.findByTestId("atlas-git-pull-scope")).toHaveTextContent("마지막 페치 방금");
+      expect(await screen.findByTestId("atlas-git-pull-scope")).toHaveTextContent("마지막 Fetch 방금");
       answerWith({ git_status: () => new Promise(() => undefined), git_incoming: () => new Promise(() => undefined) });
       act(() => vi.advanceTimersByTime(3 * 60_000));
-      expect(await facts()).toContain("마지막 페치 3분 전");
-      expect(screen.getByTestId("atlas-git-pull-scope")).toHaveTextContent("마지막 페치 3분 전");
+      expect(await facts()).toContain("마지막 Fetch 3분 전");
+      expect(screen.getByTestId("atlas-git-pull-scope")).toHaveTextContent("마지막 Fetch 3분 전");
     } finally {
       vi.useRealTimers();
     }
@@ -172,7 +172,7 @@ describe("the bar over both tabs", () => {
 
     answerWith({ ...hooks, git_status: { ...TRACKING, ahead: 1, behind: 1 } });
     await openPage();
-    await waitFor(async () => expect(await facts()).toContain("풀할 커밋 1개"));
+    await waitFor(async () => expect(await facts()).toContain("Pull할 커밋 1개"));
     expect(await facts()).not.toContain("pre-push");
   });
 
@@ -253,7 +253,7 @@ describe("the bar over both tabs", () => {
     await openPage();
     await press("pull");
     const answer = await screen.findByTestId("git-answer");
-    expect(answer).toHaveTextContent("풀하지 않았어요");
+    expect(answer).toHaveTextContent("Pull하지 않았어요");
     expect(answer).toHaveTextContent("a.md, b/, 메모 1.md, d, e 외 2개");
     expect(told()).toBeEmptyDOMElement();
   });
@@ -263,7 +263,7 @@ describe("the bar over both tabs", () => {
     await openPage();
     await press("pull");
     const answer = await screen.findByTestId("git-answer");
-    expect(answer).toHaveTextContent("풀하지 않았어요. 풀을 막고 있는 내 변경부터 커밋하세요: src/app.ts, 메모.md");
+    expect(answer).toHaveTextContent("Pull하지 않았어요. Pull을 막고 있는 내 변경부터 커밋하세요: src/app.ts, 메모.md");
     expect(told()).toBeEmptyDOMElement();
   });
 
@@ -289,7 +289,7 @@ describe("the bar over both tabs", () => {
     await press("push");
     expect(await screen.findByTestId("git-answer")).toHaveTextContent("원격 저장소에 닿지 못했어요");
     expect(screen.getByTestId("git-answer")).toHaveTextContent("could not read from remote repository");
-    expect(await facts()).toContain("푸시 안 한 커밋 2개");
+    expect(await facts()).toContain("Push 안 한 커밋 2개");
     expect(told()).toBeEmptyDOMElement();
   });
 
@@ -326,7 +326,7 @@ describe("a branch and its remote", () => {
     expect(screen.queryByTestId("git-connect")).toBeNull();
     await press("push");
     expect(called("git_push_only")[0]).toMatchObject({ expectedBranch: "feature-x", expectedUpstream: null, setUpstream: true });
-    expect(await screen.findByTestId("git-answer")).toHaveTextContent("feature-x 브랜치를 origin에 푸시했어요");
+    expect(await screen.findByTestId("git-answer")).toHaveTextContent("feature-x 브랜치를 origin에 Push했어요");
     expect(called("git_set_remote")).toHaveLength(0);
   });
 
@@ -334,7 +334,7 @@ describe("a branch and its remote", () => {
     answerWith({ git_status: NEVER_SENT, git_push_only: { pushed: true, upstreamSet: false, message: "push-tracking-not-set", guidance: null } });
     await openPage();
     await press("push");
-    expect(await screen.findByTestId("git-answer")).toHaveTextContent("푸시했지만");
+    expect(await screen.findByTestId("git-answer")).toHaveTextContent("Push했지만");
   });
 
   it("refuses a push from a branch that changed meanwhile, and shows the new one", async () => {
@@ -348,7 +348,7 @@ describe("a branch and its remote", () => {
     });
     await openPage();
     await press("push");
-    expect(await screen.findByTestId("git-answer")).toHaveTextContent("푸시하지 않았어요");
+    expect(await screen.findByTestId("git-answer")).toHaveTextContent("Push하지 않았어요");
     expect(screen.getByTestId("git-branch")).toHaveTextContent("other");
   });
 
@@ -360,7 +360,7 @@ describe("a branch and its remote", () => {
     });
     await openPage();
     await press("push");
-    expect(await screen.findByTestId("git-answer")).toHaveTextContent("먼저 풀한 뒤 다시 푸시해 주세요");
+    expect(await screen.findByTestId("git-answer")).toHaveTextContent("먼저 Pull한 뒤 다시 Push해 주세요");
     expect(screen.getByTestId("git-push")).toHaveAttribute("aria-disabled", "true");
 
     const shows = async (next: Record<string, unknown>, asksForPull: boolean) => {
@@ -431,7 +431,7 @@ describe("a branch and its remote", () => {
     await openPage();
     await press("push");
     expect(await screen.findByTestId("atlas-git-retry")).toBeInTheDocument();
-    expect(await screen.findByTestId("git-answer")).toHaveTextContent("푸시했지만");
+    expect(await screen.findByTestId("git-answer")).toHaveTextContent("Push했지만");
   });
 
   it("on no branch names the commit and waits with a way out", async () => {
@@ -471,7 +471,7 @@ describe("a branch and its remote", () => {
     expect(screen.getByTestId("git-connect-submit")).toBeDisabled();
     fireEvent.change(address, { target: { value: "git@github.com:me/repo.git" } });
     fireEvent.click(screen.getByTestId("git-connect-submit"));
-    expect(await screen.findByTestId("git-answer")).toHaveTextContent("원격 저장소를 연결했어요. 아직 보낸 것은 없어요. 푸시를 누르면 커밋을 보내요.");
+    expect(await screen.findByTestId("git-answer")).toHaveTextContent("원격 저장소를 연결했어요. 아직 보낸 것은 없어요. Push를 누르면 커밋을 보내요.");
     expect(called("git_set_remote")).toEqual([{ vaultPath: "/repo/vault", url: "git@github.com:me/repo.git" }]);
     expect(called("git_push_only")).toHaveLength(0);
     // The branch's first push waits in the same place.
@@ -822,7 +822,7 @@ describe("before a folder can be recorded", () => {
     // What is made and how to undo it, before the press.
     expect(setup).toHaveTextContent("이 폴더는 아직 Git 저장소가 아니에요");
     expect(setup).toHaveTextContent("커밋할 때마다 무엇을 언제 누가 바꿨는지 기록으로 남아요.");
-    expect(setup).toHaveTextContent("이 폴더 안에 .git 폴더 하나가 생겨요. 파일은 그대로 있고, 커밋은 푸시하기 전까지 이 컴퓨터에만 있어요.");
+    expect(setup).toHaveTextContent("이 폴더 안에 .git 폴더 하나가 생겨요. 파일은 그대로 있고, 커밋은 Push하기 전까지 이 컴퓨터에만 있어요.");
     expect(setup).toHaveTextContent("나중에 되돌리려면 .git 폴더를 지우세요. 파일은 남지만 그 안의 커밋은 사라져요.");
     const steps = [...screen.getByTestId("atlas-git-ladder").querySelectorAll("li")];
     expect(steps.map((step) => step.getAttribute("data-step-state"))).toEqual(["done", "done", "current"]);
