@@ -4,6 +4,7 @@
     --app-nav-rail-width: calc(64px * var(--topology-ui-scale-factor));
     --app-nav-rail-tile-width: calc(38px * var(--topology-ui-scale-factor));
     --app-nav-rail-tile-height: calc(32px * var(--topology-ui-scale-factor));
+    --app-nav-rail-entry-height: calc(32px * var(--topology-ui-scale-factor) + var(--leading-caption) + 12px);
   }
 
   /*
@@ -22,12 +23,12 @@
     :root {
       --stage-art-zoom: 0.75;
       --stage-title-gap: 1.5rem;
-      --app-nav-rail-entry-gap: 0px;
-      --app-nav-rail-entry-height: calc(28px * var(--topology-ui-scale-factor) + var(--leading-caption) + 12px);
     }
 
     /* The fullest rail, eleven entries, keeps its last label at the smallest window, an app at work on it too. */
     html[data-rail-names="names"] {
+      --app-nav-rail-entry-gap: 0px;
+      --app-nav-rail-entry-height: calc(28px * var(--topology-ui-scale-factor) + var(--leading-caption) + 12px);
       --app-nav-rail-tile-height: calc(28px * var(--topology-ui-scale-factor));
       --app-nav-rail-label-gap: 2px;
     }

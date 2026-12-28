@@ -73,7 +73,7 @@ for (const viewport of WINDOWS) {
       });
       expect(drawn).toMatchObject({ isOnRail: true, words: 0 });
       expect(drawn.coveredInk, "the count covers the icon").toBeLessThan(0.5);
-      expect(drawn.narrowest, "an entry is easier to miss than with names").toBeGreaterThanOrEqual(viewport.height > 767 ? 58 : 54);
+      expect(drawn.narrowest, "an entry is easy to miss").toBe(44);
     });
 
     test("pointing at a tile shows its name alone, the next follows at once, and nothing moves", async ({ page }) => {
@@ -82,7 +82,7 @@ for (const viewport of WINDOWS) {
       await waitForPageSettled(page);
       const still = await boxes(page);
       await tile(page, "map").hover();
-      await expect(label(page, "map")).toHaveText(/^MapGM/);
+      await expect(label(page, "map")).toHaveText(/^MapGM$/);
       expect(await boxes(page)).toEqual(still);
       await tile(page, "architecture").hover();
       // Opened with no wait of its own.
@@ -97,6 +97,7 @@ for (const viewport of WINDOWS) {
         const { left, top, right, bottom } = panel.getBoundingClientRect();
         return left < 52 || top < 0 || right > innerWidth || bottom > innerHeight;
       });
+      expect(await page.locator(ANY_LABEL).evaluate((panel) => panel.getBoundingClientRect().height), "the label takes more than one line").toBeLessThan(40);
       expect(outside, "the last tile's label leaves the window or covers the rail").toBe(false);
       await page.mouse.move(viewport.width / 2, viewport.height / 2);
       await expect(page.locator(ANY_LABEL)).toHaveCount(0);
@@ -193,5 +194,26 @@ for (const [kind, { open, tiles }] of Object.entries(RAILS)) {
       return [...entries.map((entry) => entry.textContent), ...(settings.bottom > innerHeight ? ["Settings"] : [])];
     });
     expect(outOfReach).toEqual([]);
+  });
+}
+
+for (const size of ["default", "larger"] as const) {
+  test(`entries never overlap and a 99+ count stays clear of the entry above, ${size} text`, async ({ page }) => {
+    await page.setViewportSize(SMALLEST_WINDOW);
+    await setTextSize(page, size);
+    await installGitBridge(page, { changedFiles: 1043 });
+    await mountDesktopVault(page);
+    await expect(page.getByTestId("app-nav-rail-badge-git")).toHaveText("99+");
+    const clear = await page.getByTestId("app-nav-rail").evaluate((rail) => {
+      const entries = [...rail.querySelectorAll('[data-testid^="app-nav-rail-item-"]')];
+      const box = (element: Element) => element.getBoundingClientRect();
+      const git = entries.findIndex((entry) => entry.getAttribute("data-testid")!.endsWith("-git"));
+      return {
+        overlaps: entries.slice(1).filter((entry, index) => box(entry).top < box(entries[index]!).bottom).length,
+        air: box(rail.querySelector('[data-testid="app-nav-rail-badge-git"]')!).top - box(entries[git - 1]!).bottom,
+      };
+    });
+    expect(clear.overlaps).toBe(0);
+    expect(clear.air, "the count reaches the entry above").toBeGreaterThanOrEqual(0);
   });
 }

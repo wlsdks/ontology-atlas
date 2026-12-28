@@ -66,8 +66,8 @@
     --app-nav-rail-label-gap: 4px;
     --app-nav-rail-tile-width: calc(36px * var(--topology-ui-scale-factor));
     --app-nav-rail-tile-height: calc(36px * var(--topology-ui-scale-factor));
-    /* What a press on one entry can hit, the same with names and without; a short window takes some back. */
-    --app-nav-rail-entry-height: calc(32px * var(--topology-ui-scale-factor) + var(--leading-caption) + 12px);
+    /* What a press on one entry can hit. With the gap, one more pixel than a count needs above its icon. */
+    --app-nav-rail-entry-height: calc(44px * var(--topology-ui-scale-factor));
     /* The readout's corner stands on the chrome inset like the utility rail above it,
        so its right edge stays on the rail's column at every width. It used to step to
        32px at ≥1920 for a 1.15 chrome zoom that was since retired, while the rail stepped

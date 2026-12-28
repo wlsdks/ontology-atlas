@@ -13,11 +13,12 @@ routes: []
   64px, live and after a restart (`atlas.appearance.rail-names`, `src/shared/lib/preferences/rail-names.ts`). The boot script
   plants a rail with names on `<html>` before first paint (`data-rail-names`), and `--app-nav-rail-*` follow it, so the
   frame that waits for a folder, the map's overlay and the rail itself never differ in width. Arithmetic that runs before
-  layout reads `useRailWidth()`. An entry's press height is the same in both (`--app-nav-rail-entry-height`).
+  layout reads `useRailWidth()`. An entry's press height (`--app-nav-rail-entry-height`)
+  is 44px with icons alone and 58px with names, 54px in a window under 768px.
 - With icons alone, pointing at a tile for 200 ms, or moving to it with the keyboard, shows one label beside it
-  (`RailTileLabel`): the name, its `G` keys, then the one-line meaning. The next tile's label follows at once; leaving the
-  tile, Escape or a press puts it away, and presses go through it to the page. Settings has the same label, its name and key alone. A screen reader hears the
-  tile's name as before and the meaning as its description.
+  (`RailTileLabel`): one line, the name and the keys that open it. The next tile's label follows at once; leaving the tile,
+  Escape or a press puts it away, and presses go through it to the page. Settings has the same label. A screen reader hears
+  the tile's name as before, and what the place is for as its description.
 - A count stands on the top edge of its icon, over no stroke of it, up to `99+`.
 - Destinations of a codebase folder's rail, in `RAIL_ORDER` (`src/shared/config/destinations.ts`)
   with the hrefs of `src/widgets/app-nav-rail/ui/AppNavRail.tsx`: first what an agent works from,
@@ -33,8 +34,8 @@ routes: []
   (`docs/specs/2026-12-19-nav-names-ade.md`) Unknowns has no tile: it is Review's Unverified tab,
   and `/unknowns` and `g q` open it; a running Unverified check rings the Review tile. `rail` in `DESTINATIONS` names the group and `railGroupStarts` places the gaps:
   a tool group of one tile joins the next, so no tile stands alone between two gaps. Each of these
-  tiles has a one-line meaning (`navRail.hints.<id>`), shown to its right on hover and keyboard focus, after the name where the
-  rail draws none; leaving or Escape puts it away. With proposals waiting in Harness › Improve, the Harness tile counts
+  tiles has a one-line meaning (`navRail.hints.<id>`), shown to its right on hover and keyboard focus where the
+  rail draws names, and only spoken where it does not; leaving or Escape puts it away. With proposals waiting in Harness › Improve, the Harness tile counts
   them and names the count "N proposals waiting in Improve". MCP is a tab of Agents; `/mcp` redirects
   there and has no tile. Automations (`/automations`, `g u`) has no tile on this rail while no run
   is going or unread: it opens by address, its `G` key, Settings › Folder › Automations and a
