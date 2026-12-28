@@ -2,8 +2,8 @@ import { createFrameLoop } from '@/shared/lib/scheduling/frame-loop';
 import type { Scene } from './scene';
 import type { PlayState } from './scene-player';
 
-/** So many small pictures may move at once: more, and the eye has nowhere to rest. */
-const AT_ONCE = 2;
+/** So many small pictures may move at once, one row of them: more, and the eye has nowhere to rest. */
+const AT_ONCE = 3;
 /** The share of a tile that must be on the screen before it plays. */
 const SEEN = 0.7;
 const LONGEST_STEP_MS = 34;
@@ -16,7 +16,7 @@ export interface TilePlayer {
 }
 
 /**
- * Plays small scenes one after another as they come on the screen, two at a time, each once. One that
+ * Plays small scenes one after another as they come on the screen, three at a time, each once. One that
  * leaves the screen gives its turn away and goes on when it is seen again.
  */
 export function playTiles(tiles: readonly { scene: Scene; view: Element }[], { still, onState }: { still: boolean; onState(state: PlayState): void }): TilePlayer {

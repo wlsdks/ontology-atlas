@@ -42,13 +42,13 @@ function mostAtOnce(drawn: { tile: number; ms: number }[], total: number): numbe
 }
 
 describe('the small scenes of the website', () => {
-  it('play in the page’s order once they are seen, two at a time, and rest', () => {
+  it('play in the page’s order once they are seen, three at a time, and rest', () => {
     const { drawn, states, see } = start(5);
     vi.advanceTimersByTime(500);
     expect(drawn.every(({ ms }) => ms === 0)).toBe(true);
     see(true, 4, 3, 2, 1, 0);
     vi.advanceTimersByTime(5000);
-    expect(mostAtOnce(drawn, 200)).toBe(2);
+    expect(mostAtOnce(drawn, 200)).toBe(3);
     expect(drawn.filter(({ ms }) => ms === 200).map(({ tile }) => tile)).toEqual([0, 1, 2, 3, 4]);
     expect(states).toEqual(['ready', 'playing', 'resting']);
   });
@@ -81,7 +81,7 @@ describe('the small scenes of the website', () => {
     drawn.length = 0;
     player.press();
     vi.advanceTimersByTime(2000);
-    expect(mostAtOnce(drawn, 200)).toBe(2);
+    expect(mostAtOnce(drawn, 200)).toBe(3);
     expect([at(0), at(2), states.at(-1)]).toEqual([200, 200, 'resting']);
   });
 

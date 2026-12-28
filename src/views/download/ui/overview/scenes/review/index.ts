@@ -7,7 +7,7 @@ import shared from '../shared/shared.module.css';
 import { codeThen, codeNow } from './cited-code';
 import styles from './review.module.css';
 
-const TOTAL_MS = 3700;
+const TOTAL_MS = 3250;
 /** What the commit that changed the line says, in the shop's own language of commits. */
 const COMMIT = 'fix: count the price before the coupon';
 
@@ -45,27 +45,27 @@ export const mount: MountScene = (stage, { text }) => {
 
   function play(ms: number) {
     const t = ms / 1000;
-    after.root.style.transform = `translateX(${(-100 * (1 - easeInOut(between(t, 0.55, 1.35)))).toFixed(3)}%)`;
-    after.root.style.opacity = t < 0.5 ? '0' : '1';
-    divide.style.opacity = between(t, 0.9, 1.3).toFixed(3);
+    after.root.style.transform = `translateX(${(-100 * (1 - easeInOut(between(t, 0.2, 0.9)))).toFixed(3)}%)`;
+    after.root.style.opacity = t < 0.15 ? '0' : '1';
+    divide.style.opacity = between(t, 0.5, 0.85).toFixed(3);
     after.change(t);
-    const marked = easeOut(between(t, 1.75, 2.15));
+    const marked = easeOut(between(t, 1.3, 1.7));
     before.mark(marked);
     after.mark(marked);
 
-    const told = easeOut(between(t, 2, 2.35));
+    const told = easeOut(between(t, 1.55, 1.9));
     show(why, told, 5 * (1 - told));
-    const asks = easeOut(between(t, 2.6, 3));
+    const asks = easeOut(between(t, 2.15, 2.55));
     show(question, asks, 8 * (1 - asks));
     glow.style.opacity = asks.toFixed(3);
     count.style.opacity = asks.toFixed(3);
     answers.style.visibility = 'visible';
     answerLines.forEach((line, at) => {
-      const shown = easeOut(between(t, 2.8 + at * 0.1, 3.15 + at * 0.1));
+      const shown = easeOut(between(t, 2.35 + at * 0.1, 2.7 + at * 0.1));
       show(line, shown, 6 * (1 - shown));
     });
     // The rest steps back while the word changes, and returns with the question.
-    const rest = mix(1, 0.55, smooth(between(t, 1.4, 1.75))) + 0.45 * smooth(between(t, 2.9, 3.6));
+    const rest = mix(1, 0.55, smooth(between(t, 0.95, 1.3))) + 0.45 * smooth(between(t, 2.45, 3.15));
     for (const part of quieted) part.style.opacity = rest.toFixed(3);
     show(answered, 0);
     show(choices, 0);

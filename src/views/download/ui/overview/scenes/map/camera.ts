@@ -56,7 +56,8 @@ export function cameraAt(t: number, stage: Stage): Camera {
   const slim = clamp((1300 - width) / 480);
   const tilt = mix(0.5, 1, up) - 0.25 * near + 0.03 * drift;
   const turn = mix(-0.3, -0.03, up) + 0.03 * drift;
-  const aside = slim > 0 ? mix(100, 215, slim) : mix(100, 168, clamp((width - 1440) / 300));
+  // What the press lights lies to one side of the pressed domain: this brings the four of them to the page's middle.
+  const aside = 310;
   return {
     scale,
     slim,
@@ -90,5 +91,5 @@ export function shownAt(point: Point | null, stage: Stage): number {
   if (!point) return 0;
   const { x, y } = point;
   const { width, height } = stage;
-  return clamp((y - headlineBottom(stage) + 135) / 150) * clamp((height - y - 60) / 80) * clamp((x + 10) / 90) * clamp((width - x + 10) / 90);
+  return clamp((y - headlineBottom(stage) + 135) / 150) * clamp((height - y - 30) / 80) * clamp((x + 10) / 90) * clamp((width - x + 10) / 90);
 }

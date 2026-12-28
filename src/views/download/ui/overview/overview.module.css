@@ -44,7 +44,7 @@
 @media (width >= 48rem) {
   .first {
     margin-top: calc(-4rem - 1px);
-    padding-top: calc(74px + 0.3 * var(--spare));
+    padding-top: calc(90px + 0.3 * var(--spare));
   }
 }
 

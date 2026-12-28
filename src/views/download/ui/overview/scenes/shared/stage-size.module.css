@@ -41,6 +41,13 @@
   --scene-height: 464px;
 }
 
+/* A tall window has the room, and the box that fills the first picture then stands clear of the words under it. */
+@media (width > 67.5rem) and (height >= 960px) {
+  .start {
+    --scene-height: 540px;
+  }
+}
+
 @media (width <= 67.5rem) {
   .start {
     --scene-width: 940px;
@@ -57,7 +64,7 @@
 .map {
   position: relative;
   width: 100%;
-  height: clamp(870px, calc(min(68vw, 102svh) + 70px), 1310px);
+  height: clamp(870px, calc(min(68vw, 88svh) + 70px), 1310px);
 }
 
 /* A tile's picture is not scaled: it is laid out from 290 to 400px wide, and the last one up to 800px. */

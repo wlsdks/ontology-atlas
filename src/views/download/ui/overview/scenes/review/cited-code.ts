@@ -52,10 +52,10 @@ export function codeNow(head: HTMLElement) {
   return {
     ...pane,
     change(t: number) {
-      const share = between(t, 1.7, 1.95);
+      const share = between(t, 1.25, 1.5);
       old.style.opacity = (1 - share).toFixed(3);
       fresh.style.opacity = share.toFixed(3);
-      const short = (OLD_WORD.length - NEW_WORD.length) * (1 - easeInOut(between(t, 1.62, 1.9)));
+      const short = (OLD_WORD.length - NEW_WORD.length) * (1 - easeInOut(between(t, 1.17, 1.45)));
       rest.style.transform = short ? `translateX(${short.toFixed(3)}ch)` : 'none';
     },
   };

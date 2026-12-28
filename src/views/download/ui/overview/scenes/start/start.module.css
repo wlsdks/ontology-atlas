@@ -424,6 +424,11 @@
 }
 
 @media (width <= 67.5rem) {
+  .veil {
+    height: 220px;
+    background: linear-gradient(var(--color-canvas) 66%, transparent);
+  }
+
   .root {
     --list-width: 278px;
     --pane-width: 388px;

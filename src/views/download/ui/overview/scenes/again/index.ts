@@ -28,12 +28,13 @@ export const mount: MountScene = (stage, { text }) => {
 
   const taken = element('span', undefined, words);
   const went = element('span', styles.went, text('went'));
+  const more = element('p', styles.more, text('more'), ' ', code(FILE_LEFT_OUT));
   const leftOut = element(
     'div',
     styles.leftOut,
     element('h4', undefined, element('b', undefined, text('leftOut')), '1'),
     element('p', styles.line, taken, line),
-    element('p', styles.more, text('more'), ' ', code(FILE_LEFT_OUT)),
+    more,
   );
   const report = element(
     'div',
@@ -75,6 +76,8 @@ export const mount: MountScene = (stage, { text }) => {
       const flight = easeInOut(between(t, LIFTED, IN_REPLY));
       const inReply = flight >= 1;
       taken.style.opacity = (lifted ? mix(0.22, 1, smooth(between(t, 1.5, 2.1))) : 1).toFixed(3);
+      // The words pass over the line under them on their way down.
+      more.style.opacity = (mix(1, 0.15, between(t, 0.45, 0.58)) + 0.85 * between(t, 0.95, 1.2)).toFixed(3);
       show(traveller, lifted && !inReply ? 1 : 0);
       carry(traveller, at.line, { x: at.slot.x, y: at.slot.y + REPLY_LOWER }, flight, { size: REPLY_SIZE, lift: 18 });
 
@@ -90,8 +93,8 @@ export const mount: MountScene = (stage, { text }) => {
       show(sent, smooth(between(t, 2.6, 2.85)));
       sentWords.style.opacity = read ? '1' : '0';
 
-      // Handed back, it no longer waits for the person, and its light goes out.
-      const lit = (mix(0.6, 1, smooth(between(t, 0, 0.5))) * (1 - smooth(between(t, 2.8, 3.5)))).toFixed(3);
+      // Handed back, it no longer waits for the person, so its light sinks; the report still lists it, so it stays lit.
+      const lit = (mix(0.6, 1, smooth(between(t, 0, 0.5))) * (1 - 0.55 * smooth(between(t, 2.8, 3.5)))).toFixed(3);
       leftOut.style.setProperty('--lit', lit);
       amber.style.opacity = lit;
       said.style.opacity = (mix(1, 0.5, smooth(between(t, 0.2, 0.55))) + 0.5 * smooth(between(t, 2.9, 3.4))).toFixed(3);

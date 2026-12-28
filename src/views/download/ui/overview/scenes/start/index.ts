@@ -94,6 +94,8 @@ export const mount: MountScene = (stage, { text }) => {
       foot.style.opacity = (1 - smooth(between(back, 0.94, 1))).toFixed(3);
       bar.root.style.opacity = smooth(between(back, 0.45, 0.9)).toFixed(3);
 
+      list.root.style.opacity = smooth(between(back, 0.05, 0.3)).toFixed(3);
+
       // Typed, sent, and on its way to its own row while the window is still coming into view.
       const sent = t >= SENT;
       const flight = easeInOut(between(t, SENT, THERE));

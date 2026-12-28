@@ -32,14 +32,14 @@ export const menubar = tile(
       lasts: 2.3,
       content: [bar, drop],
       draw(t) {
-        const asked = between(t, 0.35, 0.5);
+        const asked = between(t, 0.1, 0.25);
         calm.style.opacity = String(1 - asked);
         needsYou.style.opacity = String(asked);
-        needsYou.style.transform = `scale(${(1 + 0.16 * Math.sin(Math.PI * between(t, 0.35, 0.7))).toFixed(3)})`;
-        held.style.opacity = between(t, 1, 1.12).toFixed(3);
-        const opened = easeOut(between(t, 1.15, 1.5));
+        needsYou.style.transform = `scale(${(1 + 0.16 * Math.sin(Math.PI * between(t, 0.1, 0.45))).toFixed(3)})`;
+        held.style.opacity = between(t, 0.3, 0.42).toFixed(3);
+        const opened = easeOut(between(t, 0.4, 0.75));
         show(drop, opened, -10 * (1 - opened));
-        sheet.style.transform = `translateX(${(-100 * Math.min(LOOKS_UP - 1, Math.floor(LOOKS_UP * between(t, 1.4, 2.2)))) / 24}%)`;
+        sheet.style.transform = `translateX(${(-100 * Math.min(LOOKS_UP - 1, Math.floor(LOOKS_UP * between(t, 0.65, 1.45)))) / 24}%)`;
       },
     };
   },

@@ -11,7 +11,7 @@
   width: 100%;
   height: 100%;
   /* The ground runs out under the section's own line. */
-  mask-image: linear-gradient(#000 calc(100% - 130px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 90px), transparent);
 }
 
 .domain {

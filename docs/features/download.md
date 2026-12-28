@@ -128,7 +128,7 @@ out, which one waits and where two of them overlap.*
 - **Two scenes answer**: *Allow once* and *Deny* in the waiting task are real
   buttons that play what the app does next; the map lights up what uses the part
   under the pointer.
-- **The nine small scenes** begin when seen, at most two at once, in the page's
+- **The nine small scenes** begin when seen, at most three at once, in the page's
   order (`lib/scene/tile-play.ts`), with one control for all.
 - **Languages**: every word is in `messages/<locale>/overview.json`, the scenes'
   too, so Japanese and Chinese have their own scenes. File names, commands and

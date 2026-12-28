@@ -79,6 +79,11 @@ export const mount: MountScene = (stage, { text }) => {
       first.style.transform = `translateX(${(-apart).toFixed(2)}px)`;
       second.style.transform = `translateX(${apart.toFixed(2)}px)`;
 
+      // The two corners that meet are square only where they meet.
+      const corner = `${Math.min(14, apart).toFixed(1)}px`;
+      first.style.borderTopRightRadius = corner;
+      second.style.borderBottomLeftRadius = corner;
+
       const files = t < WROTE ? [LIST] : [LIST, TOTAL_AGAIN];
       const total = (of: 'added' | 'removed') => files.reduce((sum, one) => sum + one[of], 0);
       say(count, String(files.length));

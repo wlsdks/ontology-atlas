@@ -70,7 +70,7 @@ export const mount: MountScene = (stage, { text }) => {
         const to = at.fills[index]!;
         // The first answer comes from the person's hand; each next one is passed on by the letter before.
         const from = index ? { ...at.fills[index - 1]!, size: letters[index - 1]!.size } : { x: at.typed.x, y: at.typed.y, size: TYPED_SIZE };
-        const landed = flights[index]!.draw(t - leaves, from, { ...to, size: letter.size });
+        const landed = flights[index]!.draw(t - leaves, from, { ...to, size: letter.size }, index ? 0.5 : 0);
         letter.draw(t - leaves, landed, to.slack);
       });
       behind.forEach((letter, index) => letter.wait(t, t - LEAVES[index + 1]!, at.fills[index + 1]!.slack));
