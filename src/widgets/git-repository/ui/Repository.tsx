@@ -82,28 +82,30 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
   const [acts, setActs] = useState(0);
   /** After an act, wherever it was pressed, the name and the commits are read too. */
   const readAll = useCallback(
-    async (isAfterAct: boolean) => {
-      await Promise.all([refresh(isAfterAct), isAfterAct ? readName() : null]);
+    async (isAfterAct: boolean, notBefore?: Promise<void>) => {
+      await Promise.all([refresh(isAfterAct, notBefore), isAfterAct ? readName() : null]);
       if (isAfterAct) setActs((before) => before + 1);
     },
     [refresh, readName],
   );
   useImperativeHandle(ref, () => ({ readAll }), [readAll]);
-  const readAgain = () => {
+  const readAgain = (notBefore?: Promise<void>) => {
     onActed();
-    return readAll(true);
+    return readAll(true, notBefore);
   };
 
   const left = place.kind === "left" ? (branchActs.left.find(({ hash }) => hash === place.hash) ?? { hash: place.hash, title: "" }) : null;
   const looked = left !== null ? commitAlone(left.title, left.hash) : refs === null ? null : lookedAt(refs, place);
   const id = placeId(place);
   const isHere = place.kind === "history";
+  /** The checked-out commit: until the files are read, as the repository names it. */
+  const headNow = shown === null ? refs?.head.hash : shown.head;
   const tree = useBranchTree(vaultPath, { isAsked: isHere || place.kind === "branch", refs, acts });
   const isTreeSettled = tree.read !== null || tree.isRefused;
   const isTreeLate = useDelayedVisible(place.kind === "branch" && !isTreeSettled, TREE_WAITED_FOR_MS);
   const commits = looked?.kind !== "commits" ? null : place.kind === "branch" ? { ...looked, heldBy: holderOf(tree.read?.tree ?? null, place.name) } : looked;
   const isPlain = tree.isRefused && tree.read === null;
-  const fork = useFork(vaultPath, isHere ? (isPlain ? (shown?.head ?? null) : null) : (commits?.start ?? null), refs);
+  const fork = useFork(vaultPath, isHere ? (isPlain ? (headNow ?? null) : null) : (commits?.start ?? null), refs);
   const merged = useMergeSaid(vaultPath, branchActs, status);
   if (place.kind === "changes") {
     return (
@@ -179,7 +181,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
     <CommitsView
       key={id}
       vaultPath={vaultPath}
-      of={isHere ? { id: null, head: shown === null ? undefined : shown.head } : { id, head: commits === null ? undefined : commits.start }}
+      of={isHere ? { id: null, head: headNow } : { id, head: commits === null ? undefined : commits.start }}
       tree={isHere ? tree : null}
       fork={fork}
       isBranch={isHere ? shown?.branch != null : place.kind !== "worktree" || commits?.branch != null}

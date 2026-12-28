@@ -3,7 +3,7 @@ import { useTranslations } from "use-intl";
 
 import type { Stash } from "@/shared/contract/git-history";
 import type { AgentHere } from "@/shared/lib/git/use-agents-here";
-import { createBranch, dropStash, makeStash, mergeBranch, restoreStash, returnStash, switchBranch, undoMerge, type AtConflict, type BranchAnswer, type BranchRefusal, type BranchSwitched, type ChangesGo, type Here, type MergeLooked } from "@/shared/lib/git/repository/branch-acts";
+import { createBranch, dropStash, makeStash, mergeBranch, prepareCreate, prepareSwitch, restoreStash, returnStash, switchBranch, undoMerge, type AtConflict, type BranchAnswer, type BranchRefusal, type BranchSwitched, type ChangesGo, type Here, type MergeLooked, type Prepared } from "@/shared/lib/git/repository/branch-acts";
 import { gitRepositoryCommit } from "@/shared/lib/git/repository/history";
 import { gitRepositoryChanges } from "@/shared/lib/git/repository/changes";
 import { gitErrorMessage, type GitStatusResult } from "@/shared/lib/git/tauri-git";
@@ -14,6 +14,7 @@ import { CHANGES, type GitPlace } from "../lib/git-place";
 import { actWaitOf, branchActs, branchOf, offerOver, offerWithoutStash, placeOfSaid, type ActWait, type BranchAct, type BranchSaid, type DroppedStash, type LeftCommit, type MergeNotice, type SwitchGoal, type SwitchOffer, type SwitchQuestion } from "./branch-acts";
 import { asOwnAct } from "./own-acts";
 import { useFoundNotice } from "./found-aside";
+import { useKnownChangedFileCount } from "./use-changed-file-count";
 import { useFailureWords, useRefusalWords, type SaidRefusal } from "./use-refusal-words";
 import type { MergeSource } from "./use-merge";
 
@@ -99,6 +100,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   const failureWords = useFailureWords(failureLookup);
   const { tellFound, wasPressed, closeFound } = useFoundNotice(status?.repoRoot ?? null);
   const folder = vaultPath ?? "";
+  const knownFiles = useKnownChangedFileCount(vaultPath);
   const [{ running, asked, said, dropped, left, toSee, landing, mergeNotice }, change] = branchActs.use(folder);
   const waits = actWaitOf(here, status, isBusy);
   /** An agent may begin while the question stands. */
@@ -167,13 +169,10 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
     }
     return refuse(answer);
   };
-  const goTo = async (goal: SwitchGoal, from: Here, way: ChangesGo, files: SwitchTry["files"], before: SwitchOffer) => {
-    const answer =
-      goal.kind === "switch"
-        ? await switchBranch(folder, { to: goal.to, changes: way, seen: from })
-        : await createBranch(folder, { name: goal.name, start: { kind: "at", commit: goal.commit, changes: way }, seen: from });
-    await landSwitch(answer, { goal, from, way, files, before });
-  };
+  const prepare = (goal: SwitchGoal, from: Here, way: ChangesGo): Prepared<BranchAnswer<BranchSwitched>> =>
+    goal.kind === "switch"
+      ? prepareSwitch(folder, { to: goal.to, changes: way, seen: from })
+      : prepareCreate(folder, { name: goal.name, start: { kind: "at", commit: goal.commit, changes: way }, seen: from });
 
   /** Of one whose files the page has not read yet; 0 when they cannot be. */
   const filesOf = async (stash: Stash, files: number | null) => files ?? (await commitOf(stash.hash))?.paths.length ?? 0;
@@ -195,17 +194,20 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
     ),
     want: (goal) =>
       run("switch", async () => {
+        // With no file to ask about, the way there is looked at beside them.
+        const ahead = knownFiles === 0 && !hasOpenAgent ? prepare(goal, seen, "bring") : null;
         const changes = await gitRepositoryChanges(folder);
         const files = { files: (changes?.rows ?? []).slice(0, FILES_LISTED).map(({ path, added, removed }) => ({ path, added, removed })), total: changes?.total ?? 0 };
         if (files.total > 0 || hasOpenAgent) change({ asked: { goal, seen, ...files, hasOpenAgent, offers: BOTH } });
         else {
           change({ asked: null });
-          await goTo(goal, seen, "bring", files, BOTH);
+          await landSwitch(await (ahead ?? prepare(goal, seen, "bring"))(), { goal, from: seen, way: "bring", files, before: BOTH });
         }
       }, { keepsQuestion: true }),
     go: async (way) => {
       if (asked === null) return;
-      await run("switch", () => goTo(asked.goal, asked.seen, way, { files: asked.files, total: asked.total }, asked.offers));
+      const { goal, seen: from, files, total, offers } = asked;
+      await run("switch", async () => landSwitch(await prepare(goal, from, way)(), { goal, from, way, files: { files, total }, before: offers }));
     },
     cancel: useCallback(() => change({ asked: null }), [change]),
     back: async () => {

@@ -98,6 +98,27 @@ it("settles an act whose read another act overtook only with the read that follo
   expect(answers).toHaveLength(0);
 });
 
+it("reads at once after an act and shows files and bar only when its words have stood, one read more where another act overtook it", async () => {
+  read.mockResolvedValue(merging);
+  const land = vi.fn();
+  const { result } = renderHook(() => useRepositoryChanges("/repo", async () => ({ land })));
+  await act(async () => {});
+  read.mockClear().mockResolvedValue(over);
+  let haveStood = () => {};
+  const words = new Promise<void>((resolve) => (haveStood = resolve));
+  const settled = vi.fn();
+  await act(async () => void result.current.refresh(true, words).then(settled));
+  expect(read).toHaveBeenCalledOnce();
+  expect(result.current.read.shown).toBe(merging);
+  expect(land).not.toHaveBeenCalled();
+  await act(async () => void result.current.refresh(true));
+  await act(async () => haveStood());
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(result.current.read.shown).toBe(over);
+  expect(land).toHaveBeenCalledOnce();
+  expect(settled).toHaveBeenCalledOnce();
+});
+
 it("lands nothing that waited for the pointer once the list is gone, and the next read has it", async () => {
   read.mockResolvedValue(merging);
   const land = vi.fn();

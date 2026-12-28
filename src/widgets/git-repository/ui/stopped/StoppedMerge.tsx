@@ -65,7 +65,7 @@ export function StoppedMerge({ stopped, came, takes, branch, name, run, isWaitin
   const needsName = name.isMissing || name.isUnset;
   const areFieldsOpen = name.isMissing || name.isChanging;
   const focusIn = (testId: string) => intent.focus(() => formRef.current?.querySelector<HTMLElement>(`[data-testid="${testId}"]`));
-  const showsRun = run?.isShown === true;
+  const showsRun = run !== null && run.shownSinceMs !== null;
   const inTerminal = stopped.abort === "gitTooOld" ? "merge.abortInTerminal" : stopped.abort === "severalHeads" ? "merge.abortSeveral" : null;
   const stillStaged = notFinished?.kind === "answered" && "stillStaged" in notFinished.answer ? notFinished.answer.stillStaged : [];
   return (

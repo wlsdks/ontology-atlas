@@ -62,7 +62,7 @@ export function CommitForm({
   const bodyRef = useRef<HTMLTextAreaElement | null>(null);
   const intent = useFocusIntent();
   const isRunning = run !== null;
-  const showsRun = run?.isShown === true;
+  const showsRun = run !== null && run.shownSinceMs !== null;
   const waits: Waits | null = isRunning ? "run" : isDetached ? "branch" : ticked === 0 ? "files" : stalePaths.length > 0 ? "stale" : name.isMissing || name.isUnset ? "name" : null;
   const isTitleNeeded = waits === null && title.trim() === "" && (needsTitle || (said?.kind === "answered" && said.answer.state === "noSubject"));
 

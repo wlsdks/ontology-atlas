@@ -48,6 +48,8 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
   const hasActed = useRef(true);
   /** An act ended since the read under way began, so another follows before that settles. */
   const isOvertaken = useRef(false);
+  /** What a read has to wait for before it is shown: the words of the act it follows are still to be read. */
+  const showsAfter = useRef<Promise<void> | null>(null);
   const barRead = useLatestRef(readBar);
   const cancelNext = useRef<CancelDelay | null>(null);
   const isPulseOn = useFilePulseEnabled();
@@ -91,6 +93,9 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
         return { land: landBar };
       };
       const [files, bar] = await Promise.all([readRepository(vaultPath).catch(failed), withBar ? readBeside() : null]);
+      // One that an act has overtaken is read again now, and the wait is that read's.
+      if (isOvertaken.current) return true;
+      await showsAfter.current;
       if (isOvertaken.current) return true;
       if (files === null || files === "failed") {
         hasActed.current = isAfterAct;
@@ -131,11 +136,13 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
 
   /**
    * Reads the files and the bar as they are from now on, and settles once that is on the screen, so what
-   * an act came to is never said beside older rows. After an act it lands under the pointer too.
+   * an act came to is never said beside older rows. After an act it lands under the pointer too, and
+   * `notBefore` that has settled.
    */
   const refresh = useCallback(
-    (isAfterAct = false): Promise<void> => {
+    (isAfterAct = false, notBefore?: Promise<void>): Promise<void> => {
       if (isAfterAct) hasActed.current = true;
+      if (notBefore) showsAfter.current = notBefore;
       if (isAfterAct && running.current) {
         isOvertaken.current = true;
         return running.current;

@@ -978,6 +978,16 @@ describe("the places of the sidebar", () => {
     await waitFor(() => expect(addressOf(again.router)).toBe("/ko/git/?tab=history"));
   });
 
+  it("asks for the plain history of the checked-out commit before the files are read, and once", async () => {
+    let answer = (_: unknown) => {};
+    answerWith({ ...NOTHING, git_repository_changes: () => new Promise((resolve) => (answer = resolve)) }, { branch_tree: () => ({ kind: "unread", why: "unreadable" }) });
+    await arrive("/ko/git/?tab=history");
+    await waitFor(() => expect(called("git_repository_history")).toHaveLength(1));
+    expect(called("fork_of_ref")).toEqual([expect.objectContaining({ hash: "f".repeat(40) })]);
+    await act(async () => answer({ ...CHANGES, head: "f".repeat(40) }));
+    expect(called("git_repository_history")).toHaveLength(1);
+  });
+
   it("reads another branch from a press on it, and asks Git to change nothing", async () => {
     answerWith(NOTHING, { fork_of_ref: () => ({ kind: "read", fork: forkLike({ commits: 19, changedFiles: 4 }) }) });
     const { router } = await arrive();

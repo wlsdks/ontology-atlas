@@ -356,8 +356,10 @@ test("a question that is left and a refused act keep the way back of the one bef
   await goToPlace(page, "branch:docs/guide");
   await head(page).getByTestId("git-switch").click();
   await page.keyboard.press("Escape");
-  refuse("branch_switch", { kind: "locked", file: ".git/index.lock" });
   await head(page).getByTestId("git-switch").click();
+  await expect(question(page)).toBeVisible();
+  // The answer is looked at anew, whatever was seen before the question.
+  refuse("branch_switch", { kind: "locked", file: ".git/index.lock" });
   await question(page).getByTestId("git-switch-go").click();
   await expect(line(page)).toContainText(".git/index.lock");
   await openOwnBranch(page);

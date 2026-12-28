@@ -21,7 +21,7 @@ import { rowOfDocument } from "../lib/document-row";
 import { isNarrowed, narrow, NOT_NARROWED, type Narrowing } from "../lib/narrowing";
 import { begin, isLate, isTicked, keepListed, leftOutOf, setTick, tickOnly, toggleAll, type Ticks } from "../model/ticks";
 import { commitStanding } from "../model/commit-standing";
-import { commit, pushCommitted, stopCommit, type PushWay } from "../model/commit-press";
+import { commit, pushCommitted, stopCommit, wordsHaveStood, type PushWay } from "../model/commit-press";
 import { isStale } from "../model/file-lines";
 import { fileActs } from "../model/file-acts";
 import { endAsked, mergeActs } from "../model/merge-acts";
@@ -78,8 +78,8 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
   saidUnder: ReactNode;
   /** Why a merge pressed on this page has no commit yet. */
   mergeCame: MergeCame | null;
-  /** Reads everything after an act of this page. */
-  readAgain: () => Promise<void>;
+  /** Reads everything after an act of this page, and shows it `notBefore` that has settled. */
+  readAgain: (notBefore?: Promise<void>) => Promise<void>;
   /** The slug of a document of the open folder to open among the changed files, once they are read. */
   document?: string;
   onDocumentRead: () => void;
@@ -268,7 +268,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
   /** Lands what a press came to only after the files and the bar are read again, whoever pressed it and when. */
   const landWhenRead = useEffectEvent(async (isOver: () => boolean) => {
     const hadFocus = placeRef.current?.contains(document.activeElement) ?? false;
-    await readAgain();
+    await readAgain(wordsHaveStood(run));
     if (isOver()) return;
     const landed = landRun(nextCommitOf(vaultPath));
     changeNextCommit(vaultPath, landed);

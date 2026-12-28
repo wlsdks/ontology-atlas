@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BranchActOffer, BranchSwitched } from "@/shared/contract/branch-acts";
 import { wroteInApp } from "@/shared/lib/edit-provenance/app-write-windows";
 import { invokeOf, type ActFake } from "@/tests/helpers/fake-operations";
-import { countForMerge, createBranch, dropStash, findSetAside, lastMerge, lookAtMerge, makeStash, mergeBranch, restoreStash, returnStash, switchBranch, undoMerge } from "./branch-acts";
+import { countForMerge, createBranch, dropStash, findSetAside, lastMerge, lookAtMerge, makeStash, mergeBranch, prepareSwitch, restoreStash, returnStash, switchBranch, undoMerge } from "./branch-acts";
 
 const rust = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
@@ -56,6 +56,20 @@ describe("one press of an act on branches", () => {
     const moving = rustOffers([READY], () => [{ kind: "not-done", failure: refusedWith("target-changed") }]);
     await expect(go()).resolves.toEqual({ kind: "failed", code: "target-changed" });
     expect(moving.pressed).toHaveBeenCalledTimes(2);
+  });
+
+  it("looks ahead once for a press that may never come, and again only where something moved", async () => {
+    const { offered, pressed } = rustOffers([READY], () => [{ kind: "done", did: WENT }]);
+    const press = prepareSwitch("/repo", { to: from, changes: "bring", seen });
+    expect(offered).toHaveBeenCalledOnce();
+    await Promise.resolve();
+    expect(pressed).not.toHaveBeenCalled();
+    await expect(press()).resolves.toEqual(WENT);
+    expect(offered).toHaveBeenCalledOnce();
+
+    const moved = rustOffers([READY, MOVED], () => [{ kind: "not-done", failure: refusedWith("target-changed") }]);
+    await expect(prepareSwitch("/repo", { to: from, changes: "bring", seen })()).resolves.toEqual(MOVED);
+    expect(moved.offered).toHaveBeenCalledTimes(2);
   });
 
   it("tells a failure from an ending nobody knows, and tries neither again", async () => {
