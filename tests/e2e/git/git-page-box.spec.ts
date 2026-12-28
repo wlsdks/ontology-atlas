@@ -41,7 +41,7 @@ for (const [width, context] of WIDTHS) {
         const list = document.querySelector(`[data-testid="${rowId}"]`)!;
         const listRight = list.closest("div[id]:not([role=tabpanel])")!.getBoundingClientRect().right;
         const bar = document.querySelector("[data-page-header-bar]")!.getBoundingClientRect();
-        const reader = document.elementFromPoint(innerWidth - 2, bar.bottom + 4)!;
+        const reader = document.elementFromPoint(document.querySelector("[data-page-sheet]")!.getBoundingClientRect().right - 2, bar.bottom + 4)!;
         return {
           folderX: textStart(document.querySelector("[data-page-header-crumbs]")!),
           textX: textStart(list),
@@ -51,7 +51,7 @@ for (const [width, context] of WIDTHS) {
       }, row);
     const ontology = await frame("atlas-git-history-item");
     expect(Math.abs(ontology.textX - ontology.folderX), "the list's text starts under the folder's name").toBeLessThanOrEqual(2);
-    expect(ontology.hasPageUnderBar, "the page begins under the title bar and reaches the window's edge").toBe(true);
+    expect(ontology.hasPageUnderBar, "the page begins under the title bar and reaches the sheet's edge").toBe(true);
     const open = page.getByTestId("atlas-git-change-row").and(page.locator("[aria-current=true]"));
     const openBox = (await open.boundingBox())!;
     expect(Math.abs(openBox.x + openBox.width - ontology.listRight), "the open row touches its page").toBeLessThanOrEqual(1);

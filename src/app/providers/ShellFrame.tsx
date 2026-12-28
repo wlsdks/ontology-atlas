@@ -13,7 +13,7 @@ import { installStandInFocusHandoff } from "@/shared/ui/routing/stand-in-focus-h
 installStandInFocusHandoff();
 
 /**
- * The frame owns viewport height: an `h-dvh overflow-hidden` column where only the body slot
+ * The frame owns viewport height: an `h-dvh overflow-clip` column where only the body slot
  * scrolls. A page root fills the slot with `h-full` / `min-h-full`; `h-screen` or `min-h-screen`
  * pushes whatever the shell puts below the body off screen.
  */
@@ -52,7 +52,8 @@ export function ShellFrame({
           `sr-only`; otherwise they position against the viewport and extend the document scroll
           range (gate: document-scroll-lock.spec.ts). */}
       {/* `group/shell`: the rail's title cell draws its hairline only beside a page's title bar. */}
-      <div className="group/shell relative flex h-dvh w-full flex-col overflow-hidden">
+      {/* `overflow-clip`, not `hidden`: a focus in the talk while it still slides in would scroll the whole window sideways. */}
+      <div className="group/shell relative flex h-dvh w-full flex-col overflow-clip">
         <div className="flex min-h-0 flex-1">
           {rail}
           {/* The body slot is a scroll container and must not shrink its child: a page root's
@@ -88,6 +89,8 @@ export function ShellFrame({
               {children}
             </div>
           </div>
+          {/* The frame right of the sheet: its top moves the window as the title bar beside it does, and a toast centres left of it. */}
+          {isSheet ? <div data-toast-wall="right" data-tauri-drag-region="" className="absolute right-0 top-0 h-[var(--app-title-bar-height)] w-[var(--page-sheet-gap)]" /> : null}
           {beside}
           {overlay}
         </div>

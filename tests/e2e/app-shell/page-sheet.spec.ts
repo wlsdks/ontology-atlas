@@ -1,7 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { agentTurnFolder, openAgentTurnMap } from '../agents/agent-turn-on-map';
-import { waitForAnimationsDone } from '../settle';
+import { installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
+import { MAP_CHAT_DOOR } from '../map-chat-door';
+import { openMapOnApp } from '../map/open-map-on-app';
+import { waitForAnimationsDone, waitForMapStill } from '../settle';
 
 /** The page is one rounded sheet on the window's frame, and the conversation stands beside it. */
 
@@ -68,3 +71,24 @@ for (const { width, height } of WINDOWS) {
     await expect.poll(async () => (await ground.boundingBox())!.x, { message: 'the map takes the room back' }).toBeGreaterThanOrEqual(width - GAP);
   });
 }
+
+test('the window stays where it is while the talk first slides in beside the map', async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 1085 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await installDesktopRailRuntime(page);
+  await openMapOnApp(page, '/en/topology/?guides=off&e2e=1');
+  await waitForMapStill(page);
+  await page.evaluate(() => {
+    const seen = new Set<number>();
+    Object.assign(window, { __railLefts: seen });
+    const read = () => {
+      seen.add(document.querySelector('[data-testid="app-nav-rail"]')!.getBoundingClientRect().left);
+      requestAnimationFrame(read);
+    };
+    read();
+  });
+  await page.getByTestId(MAP_CHAT_DOOR).click();
+  await expect(page.getByRole('complementary', { name: 'Chat' })).toBeVisible();
+  await waitForAnimationsDone(page.locator('body'));
+  expect(await page.evaluate(() => [...(window as unknown as { __railLefts: Set<number> }).__railLefts]), 'where the rail stood on any frame').toEqual([0]);
+});

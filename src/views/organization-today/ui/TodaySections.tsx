@@ -69,7 +69,8 @@ export function NewSection({ today, words }: { today: OrganizationToday; words: 
                       data-row
                       data-testid="today-new-row"
                       data-step={answer.step}
-                      aria-label={`${group.document.title}, ${words.says(answer.says)}: ${words.answer(answer.says, answer.answer)}, ${words.t(`steps.${answer.step}`)}`}
+                      // The words on the row as they stand, after the document they are about.
+                      aria-label={`${group.document.title}, ${words.says(answer.says)} ${words.answer(answer.says, answer.answer)} ${words.t(`steps.${answer.step}`)} ${words.day(answer.arrived)}`}
                       className={cn(ROW, 'h-9 grid-cols-[minmax(0,1fr)_minmax(0,6rem)_minmax(0,4rem)] pl-5')}
                     >
                       <span className={cn(TWO_LINES, 'text-body leading-body')}>
