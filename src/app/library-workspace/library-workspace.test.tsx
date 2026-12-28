@@ -101,7 +101,7 @@ describe('the Wiki that work writes', () => {
     git(() => TWO);
     const { router } = await show('/en/library/?part=src%2Fpay');
     await screen.findByTestId('wiki-part');
-    await act(() => router.navigate({ to: '.', search: {} }));
+    await act(() => router.navigate({ to: './', search: () => ({}) }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ part: 'src/pay' }));
     await act(async () => { fireEvent.click(screen.getByTestId('wiki-row-pages')); });
     await screen.findByTestId('documents');

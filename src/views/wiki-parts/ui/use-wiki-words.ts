@@ -18,7 +18,7 @@ export function useWikiWords(nowMs: number) {
   const day = (at: Date) => format.dateTime(at, { month: 'short', day: 'numeric', ...(at.getFullYear() === thisYear ? null : { year: 'numeric' }) });
   return {
     day: (moment: string | null) => (moment === null ? t('part.undated') : day(new Date(moment))),
-    dayHead: ({ start, ago }: { start: Date; ago: number }) => (ago === 0 ? t('first.today') : ago === 1 ? t('first.yesterday') : day(start)),
+    dayHead: ({ at, ago }: { at: Date; ago: number }) => (ago === 0 ? t('first.today') : ago === 1 ? t('first.yesterday') : day(at)),
     mostIn: ([file]: readonly WikiFile[]) => (file ? shortPath(file.path) : null),
   };
 }

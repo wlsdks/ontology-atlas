@@ -25,7 +25,7 @@ export function RecentPage({ recent, parts, nowMs, words }: { recent: readonly R
       <p className="mt-1.5 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{t('lede')}</p>
       {days.length === 0 ? <p data-testid="wiki-recent-quiet" className="mt-7 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-tertiary)]">{t('quiet')}</p> : null}
       {days.map((day, at) => (
-        <Day key={day.start.getTime()} day={day} isNewest={at === 0} parts={parts} mostLines={mostLines} words={words} />
+        <Day key={day.ago} day={day} isNewest={at === 0} parts={parts} mostLines={mostLines} words={words} />
       ))}
     </article>
   );
