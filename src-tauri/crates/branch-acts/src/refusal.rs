@@ -61,6 +61,24 @@ pub(crate) enum BranchRefusal {
         files: Vec<String>,
         because: NotStashable,
     },
+    /// Git keeps another text of these than they have, as a filter, `ident` or a rule for line ends
+    /// makes it, and would not write theirs back.
+    Converted {
+        files: Vec<String>,
+    },
+    /// Another program wrote these while they were put aside. All of it is back in the folder.
+    BeingWritten {
+        files: Vec<String>,
+    },
+    /// The disk lets nobody move these.
+    Unmovable {
+        files: Vec<String>,
+    },
+    /// A press that was cut off had set these aside, and something else has their places by now: they
+    /// lie in the folder under these names. The next press goes on.
+    LeftBeside {
+        files: Vec<String>,
+    },
     /// The stash holds staged text and these files are staged here: Git would take the staging of one
     /// of the two away.
     StagedHere {

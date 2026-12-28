@@ -4,17 +4,17 @@
 declare module '@/shared/lib/atlas-client/call' {
   interface Acts {
     /** Makes a branch from here or from another commit, and goes to it. */
-    branch_create: { kind: 'act'; input: BranchCreateInput; shown: BranchActOffer; did: BranchSwitched; code: 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    branch_create: { kind: 'act'; input: BranchCreateInput; shown: BranchActOffer; did: BranchSwitched; code: 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Goes to a local branch, or to one of a remote, made here under the same name. */
-    branch_switch: { kind: 'act'; input: BranchSwitchInput; shown: BranchActOffer; did: BranchSwitched; code: 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    branch_switch: { kind: 'act'; input: BranchSwitchInput; shown: BranchActOffer; did: BranchSwitched; code: 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Takes one stash off the list; its commit can be stored again. */
-    stash_drop: { kind: 'act'; input: StashDropInput; shown: BranchActOffer; did: StashDropped; code: 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    stash_drop: { kind: 'act'; input: StashDropInput; shown: BranchActOffer; did: StashDropped; code: 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Puts changed and new files aside in a stash, ignored ones not. */
-    stash_make: { kind: 'act'; input: StashMakeInput; shown: BranchActOffer; did: StashMade; code: 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    stash_make: { kind: 'act'; input: StashMakeInput; shown: BranchActOffer; did: StashMade; code: 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Puts a stash that was taken off the list on it again. */
-    stash_restore: { kind: 'act'; input: StashRestoreInput; shown: BranchActOffer; did: StashRestored; code: 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    stash_restore: { kind: 'act'; input: StashRestoreInput; shown: BranchActOffer; did: StashRestored; code: 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Brings the files of one stash back, and takes it off the list once all of it is there. */
-    stash_return: { kind: 'act'; input: StashReturnInput; shown: BranchActOffer; did: StashReturned; code: 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    stash_return: { kind: 'act'; input: StashReturnInput; shown: BranchActOffer; did: StashReturned; code: 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   }
 }
 
@@ -52,7 +52,7 @@ new: Array<string>,
  * Files Git ignores, or of a repository of their own: no stash holds them, and Git may write
  * over them unasked.
  */
-ignored: Array<string>, } | { "kind": "clash", files: Array<string>, } | { "kind": "name-taken", branch: string, } | { "kind": "name-not-allowed", name: string, } | { "kind": "unfinished", operation: UnfinishedAct, } | { "kind": "unsettled", files: Array<string>, } | { "kind": "filtered", files: Array<string>, } | { "kind": "not-stashable", files: Array<string>, because: NotStashable, } | { "kind": "staged-here", files: Array<string>, } | { "kind": "not-fetched", files: Array<string>, } | { "kind": "branch-gone", branch: string, } | { "kind": "commit-gone", commit: string, } | { "kind": "stash-gone", stash: string, } | { "kind": "no-commit" } | { "kind": "nothing-to-stash" } | { "kind": "locked", file: string, };
+ignored: Array<string>, } | { "kind": "clash", files: Array<string>, } | { "kind": "name-taken", branch: string, } | { "kind": "name-not-allowed", name: string, } | { "kind": "unfinished", operation: UnfinishedAct, } | { "kind": "unsettled", files: Array<string>, } | { "kind": "filtered", files: Array<string>, } | { "kind": "not-stashable", files: Array<string>, because: NotStashable, } | { "kind": "converted", files: Array<string>, } | { "kind": "being-written", files: Array<string>, } | { "kind": "unmovable", files: Array<string>, } | { "kind": "left-beside", files: Array<string>, } | { "kind": "staged-here", files: Array<string>, } | { "kind": "not-fetched", files: Array<string>, } | { "kind": "branch-gone", branch: string, } | { "kind": "commit-gone", commit: string, } | { "kind": "stash-gone", stash: string, } | { "kind": "no-commit" } | { "kind": "nothing-to-stash" } | { "kind": "locked", file: string, };
 
 export type BranchStart = { "kind": "here", } | { "kind": "at",
 /**
@@ -75,7 +75,11 @@ isHookLeftOut: boolean,
  * Files Git could not write, as in a folder it may not change: they still have the text of
  * the branch before.
  */
-notWritten: Array<string>, } | { "kind": "only-stashed", stash: string, } | { "kind": "refused", why: BranchRefusal, };
+notWritten: Array<string>, } | { "kind": "only-stashed", stash: string,
+/**
+ * What is uncommitted in the folder all the same: another program wrote it meanwhile.
+ */
+left: Array<string>, } | { "kind": "unclear", stash: string, } | { "kind": "refused", why: BranchRefusal, };
 
 /**
  * What becomes of uncommitted changes on the way to another commit.
@@ -124,7 +128,11 @@ export type StashMade = { "kind": "made",
 /**
  * Its commit.
  */
-stash: string, } | { "kind": "refused", why: BranchRefusal, };
+stash: string,
+/**
+ * What is uncommitted in the folder all the same: another program wrote it meanwhile.
+ */
+left: Array<string>, } | { "kind": "unclear", stash: string, } | { "kind": "refused", why: BranchRefusal, };
 
 export type StashMakeInput = { vaultPath: AskedVault,
 /**

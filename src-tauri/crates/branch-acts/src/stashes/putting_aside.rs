@@ -1,0 +1,170 @@
+//! Changes put aside: the stash is made and proved, named in the act log and on Git's list, and only
+//! then does the folder let go of what it holds.
+
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use act_door::Turn;
+use confined_files::fault_points::{Operation, perform};
+use git_calls::changed::Changed;
+use git_calls::runner::{run_git_write, run_git_write_with_input};
+use shown_changes::held_files::readable;
+
+use super::making::{Made, make, staged_now};
+use super::set_aside::{SetAside, Trouble};
+use super::{TakenOff, drop_exactly, is_stored_as};
+use crate::act_failure::BranchActFailure;
+use crate::git_answers::require_unlocked;
+use crate::here::{Here, Uncommitted};
+use crate::refusal::{BranchRefusal, Halted};
+
+/// How putting changes aside ended.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum PutAside {
+    /// All of it is in the stash, and the folder is as the last commit has it.
+    Done(String),
+    /// There was nothing to put aside.
+    Nothing,
+    /// Nothing is changed.
+    Halted(Halted),
+    /// The stash is on the list, and `left` is what is uncommitted in the folder all the same.
+    Kept { stash: String, left: Vec<String> },
+    /// The stash is made, and how the folder is now cannot be told.
+    Unclear(String),
+}
+
+/// Clearing the folder takes less than half as long as proving the stash did. Where that took longer than
+/// this, nothing is begun: a page waits two minutes for the whole press.
+const LONGEST_PROOF: Duration = Duration::from_mins(1);
+
+/// Tells the act log of the stash before it is on any list, and answers whether the line is there.
+pub(crate) type Notes<'a> = &'a dyn Fn(&str) -> bool;
+
+/// Puts the changed and new files of `here` aside.
+pub(crate) fn put_aside(
+    turn: &Turn,
+    top: &Path,
+    here: &Here,
+    message: Option<&str>,
+    notes: Notes<'_>,
+) -> PutAside {
+    match prepared(turn, top, here, message, notes) {
+        Ok(None) => PutAside::Nothing,
+        Ok(Some((made, aside))) => clear(turn, top, here, &made, aside),
+        Err(halted) => PutAside::Halted(halted),
+    }
+}
+
+/// The stash on the list, and the folder ready to be cleared.
+fn prepared(
+    turn: &Turn,
+    top: &Path,
+    here: &Here,
+    message: Option<&str>,
+    notes: Notes<'_>,
+) -> Result<Option<(Made, SetAside)>, Halted> {
+    if !Uncommitted::read(top)?.is_any() {
+        return Ok(None);
+    }
+    require_unlocked(top)?;
+    let begun = Instant::now();
+    let mut made = make(turn, top, here, message)?;
+    if begun.elapsed() > LONGEST_PROOF {
+        return Err(BranchActFailure::Late.into());
+    }
+    let places = std::mem::take(&mut made.places);
+    let aside = SetAside::begin(top, places).map_err(|error| {
+        log::warn!("no folder for set-aside files: {}", error.kind());
+        BranchActFailure::GitStopped
+    })?;
+    let why = if !notes(&made.hash) {
+        BranchActFailure::NotRecorded
+    } else if between_steps(top) && is_stored_as(turn, top, &made.hash, &made.message) {
+        return Ok(Some((made, aside)));
+    } else {
+        BranchActFailure::GitStopped
+    };
+    aside.put_back();
+    Err(why.into())
+}
+
+fn clear(turn: &Turn, top: &Path, here: &Here, made: &Made, mut aside: SetAside) -> PutAside {
+    let stash = made.hash.clone();
+    let is_here = Here::read(top).as_ref() == Ok(here);
+    let cleared = if is_here {
+        aside.take_all().map_err(Some)
+    } else {
+        Err(None)
+    };
+    let why = match cleared {
+        Ok(()) if !between_steps(top) => BranchActFailure::GitStopped.into(),
+        Ok(()) => match unstaged(turn, top, made) {
+            Changed::Done => {
+                aside.delete();
+                between_steps(top);
+                // The committed files are new to Git, and each look would read them.
+                let _ = run_git_write(turn, top, &["update-index", "-q", "--refresh"]);
+                return match left(top) {
+                    Ok(left) if left.is_empty() => PutAside::Done(stash),
+                    Ok(left) => PutAside::Kept { stash, left },
+                    Err(_) => PutAside::Unclear(stash),
+                };
+            }
+            Changed::NotDone => match require_unlocked(top) {
+                Err(why) => why,
+                Ok(()) => BranchActFailure::Changed.into(),
+            },
+            Changed::CannotTell(()) => {
+                aside.put_back();
+                return PutAside::Unclear(stash);
+            }
+        },
+        Err(None) => BranchActFailure::Changed.into(),
+        Err(Some(Trouble::Written(name))) => {
+            let files = vec![readable(&name)];
+            BranchRefusal::BeingWritten { files }.into()
+        }
+        Err(Some(Trouble::Unmovable(name))) => {
+            let files = vec![readable(&name)];
+            BranchRefusal::Unmovable { files }.into()
+        }
+    };
+    if aside.put_back() && drop_exactly(turn, top, &stash) == TakenOff::Dropped {
+        return PutAside::Halted(why);
+    }
+    match left(top) {
+        Ok(left) => PutAside::Kept { stash, left },
+        Err(_) => PutAside::Unclear(stash),
+    }
+}
+
+/// A point at which a test ends the press or lets another program write: Git runs next.
+fn between_steps(top: &Path) -> bool {
+    perform(Operation::Answer, top, || Ok(())).is_ok()
+}
+
+/// Gives what was staged back what the last commit has, if it still is what the stash took.
+fn unstaged(turn: &Turn, top: &Path, made: &Made) -> Changed<()> {
+    if staged_now(top).as_ref() != Ok(&made.staged) {
+        return Changed::NotDone;
+    }
+    if made.unstaged.is_empty() {
+        return Changed::Done;
+    }
+    let args = ["update-index", "--replace", "-z", "--index-info"];
+    let run = run_git_write_with_input(turn, top, &args, &made.unstaged);
+    if run.is_ok_and(|run| run.success()) {
+        return Changed::Done;
+    }
+    // It writes the index at once or not at all.
+    match staged_now(top) {
+        Ok(now) if now == made.staged => Changed::NotDone,
+        Ok(now) if now.is_empty() => Changed::Done,
+        _ => Changed::CannotTell(()),
+    }
+}
+
+/// What is uncommitted in the folder, each file once.
+pub(crate) fn left(top: &Path) -> Result<Vec<String>, String> {
+    Ok(Uncommitted::read(top)?.into_names())
+}

@@ -1,5 +1,6 @@
 //! What is checked out, and what of it is in no commit.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use atlas_contract::{Text, wire};
@@ -13,6 +14,7 @@ use shown_changes::unseen_edits::unseen_edits;
 
 use crate::act_failure::BranchActFailure;
 use crate::refusal::{BranchRefusal, Halted, NotStashable, unless_empty};
+use crate::stashes::set_aside::recover;
 
 /// The letters of a commit's name, where Git names by SHA-256.
 pub(crate) const LONGEST_HASH: usize = 64;
@@ -68,12 +70,18 @@ impl Here {
     }
 }
 
-/// The top of the repository around the folder a page named, under its grant as it is now.
-pub(crate) fn top_of(vault: &AskedVault) -> Result<PathBuf, BranchActFailure> {
+/// The top of the repository around the folder a page named, under its grant as it is now. What a press
+/// that was cut off had set aside is back in the folder then: nothing here may be told of it before.
+pub(crate) fn top_of(vault: &AskedVault) -> Result<PathBuf, Halted> {
     let vault = vault.granted().map_err(BranchActFailure::Vault)?;
-    find_repo_root_or_refusal(&vault)
-        .map_err(|error| BranchActFailure::of(&error))?
-        .ok_or(BranchActFailure::NoRepository)
+    let top = find_repo_root_or_refusal(&vault)?.ok_or(BranchActFailure::NoRepository)?;
+    let beside = recover(&top).map_err(|error| {
+        log::warn!("set-aside files were not put back: {}", error.kind());
+        BranchActFailure::GitStopped
+    })?;
+    let files = beside.iter().map(|name| readable(name)).collect();
+    unless_empty(files, |files| BranchRefusal::LeftBeside { files })?;
+    Ok(top)
 }
 
 /// Refuses in the middle of a merge or another act, and beside files left in conflict.
@@ -132,6 +140,12 @@ impl Uncommitted {
             staged: staged(top)?,
             changed: changed_on_disk(top)?,
         })
+    }
+
+    /// Each file once.
+    pub(crate) fn into_names(self) -> Vec<String> {
+        let names = self.new.into_iter().chain(self.staged).chain(self.changed);
+        names.collect::<BTreeSet<_>>().into_iter().collect()
     }
 
     pub(crate) fn is_any(&self) -> bool {

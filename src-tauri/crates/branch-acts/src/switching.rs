@@ -24,7 +24,8 @@ use crate::operations::{
     BranchCreate, BranchCreateInput, BranchStart, BranchSwitch, BranchSwitchInput, SwitchTo,
 };
 use crate::refusal::{BranchActOffer, BranchRefusal, Halted, Seen, seen};
-use crate::stashes::{self, Pushed};
+use crate::stashes;
+use crate::stashes::putting_aside::{Notes, PutAside, left, put_aside};
 
 mod elsewhere;
 #[cfg(test)]
@@ -52,8 +53,14 @@ pub(crate) enum BranchSwitched {
         /// the branch before.
         not_written: Vec<String>,
     },
-    /// The branch is as it was, and the changes could not be put back: they are in `stash`.
-    OnlyStashed { stash: String },
+    /// The branch was not left, and the changes are in `stash`.
+    OnlyStashed {
+        stash: String,
+        /// What is uncommitted in the folder all the same: another program wrote it meanwhile.
+        left: Vec<String>,
+    },
+    /// The changes are in `stash`, and what else is changed cannot be told.
+    Unclear { stash: String },
     /// Nothing is changed.
     Refused { why: BranchRefusal },
 }
@@ -240,7 +247,7 @@ fn remote_ref(remote: &str, branch: &str) -> String {
 type Went = Became<BranchSwitched, BranchActFailure>;
 
 /// Goes the way, once it was looked at.
-pub(crate) fn go(turn: &Turn, way: &Way, ways: &Ways) -> Went {
+pub(crate) fn go(turn: &Turn, way: &Way, ways: &Ways, notes: Notes<'_>) -> Went {
     let Ways { top, here, to } = ways;
     let branch = way.to.branch();
     let new = match to.as_deref().and_then(|to| way.making(to)) {
@@ -269,12 +276,25 @@ pub(crate) fn go(turn: &Turn, way: &Way, ways: &Ways) -> Went {
     }
     let stash = match way.changes {
         ChangesGo::Bring => None,
-        ChangesGo::Stash => match stashes::push(turn, top, here, None) {
-            Pushed::Made(stash) => Some(stash),
-            Pushed::Nothing => None,
-            Pushed::NotMade => return unmade(why_not(way, top)),
-            Pushed::Unknown => return Became::Unknown,
+        ChangesGo::Stash => match put_aside(turn, top, here, None, notes) {
+            PutAside::Done(stash) => Some(stash),
+            PutAside::Nothing => None,
+            PutAside::Halted(Halted::Refused(why)) => {
+                return unmade(Became::Done(BranchSwitched::Refused { why }));
+            }
+            PutAside::Halted(Halted::Failed(failure)) => return unmade(Became::NotDone(failure)),
+            PutAside::Kept { stash, left } => {
+                let _ = unmade(Became::Unknown);
+                return Became::Done(BranchSwitched::OnlyStashed { stash, left });
+            }
+            PutAside::Unclear(stash) => {
+                return Became::Done(BranchSwitched::Unclear { stash });
+            }
         },
+    };
+    let cannot_tell = |stash: Option<String>| match stash {
+        Some(stash) => Became::Done(BranchSwitched::Unclear { stash }),
+        None => Became::Unknown,
     };
     let before = Uncommitted::read(top);
     let now = || Here::read(top).ok();
@@ -299,23 +319,30 @@ pub(crate) fn go(turn: &Turn, way: &Way, ways: &Ways) -> Went {
         Changed::Done => {}
         // It moves the files first and the branch last.
         Changed::CannotTell(now) if is_there(now.clone()) => {}
-        Changed::CannotTell(_) => return Became::Unknown,
+        Changed::CannotTell(_) => return cannot_tell(stash),
         Changed::NotDone => {
             // A folder it may not write in stops it half way.
             let is_untouched = before.is_ok() && before == Uncommitted::read(top);
             // Before the stash returns, or its files would be what stands in the way.
             let why = why_not(way, top);
-            return match stash {
-                None if is_untouched => unmade(why),
-                None => Became::Unknown,
-                Some(stash) if is_untouched && stashes::is_put_back(turn, top, &stash) => {
+            let Some(stash) = stash else {
+                return if is_untouched {
                     unmade(why)
-                }
-                Some(stash) => {
-                    let _ = unmade(Became::Unknown);
-                    Became::Done(BranchSwitched::OnlyStashed { stash })
-                }
+                } else {
+                    Became::Unknown
+                };
             };
+            if !is_untouched {
+                return cannot_tell(Some(stash));
+            }
+            if stashes::is_put_back(turn, top, &stash) {
+                return unmade(why);
+            }
+            let _ = unmade(Became::Unknown);
+            return Became::Done(match left(top) {
+                Ok(left) => BranchSwitched::OnlyStashed { stash, left },
+                Err(_) => BranchSwitched::Unclear { stash },
+            });
         }
     }
     Became::Done(BranchSwitched::Switched {
@@ -406,6 +433,7 @@ fn word(did: &BranchSwitched) -> &'static str {
         BranchSwitched::Switched { stash: None, .. } => "done",
         BranchSwitched::Switched { .. } => "done-and-stashed",
         BranchSwitched::OnlyStashed { .. } => "only-stashed",
+        BranchSwitched::Unclear { .. } => "unclear-and-stashed",
         BranchSwitched::Refused { .. } => "refused",
     }
 }
@@ -415,7 +443,8 @@ fn recorded_after(did: &BranchSwitched) -> Record {
         BranchSwitched::Switched {
             stash: Some(stash), ..
         }
-        | BranchSwitched::OnlyStashed { stash } => Record::default().name("stash", stash),
+        | BranchSwitched::OnlyStashed { stash, .. }
+        | BranchSwitched::Unclear { stash } => Record::default().name("stash", stash),
         _ => Record::default(),
     }
 }
@@ -449,7 +478,10 @@ macro_rules! goes {
 
             fn perform(&self, cleared: Cleared<'_, Way, Seen<Ways>>) -> Went {
                 match cleared.seen() {
-                    Ok(ways) => go(cleared.turn(), cleared.target(), ways),
+                    Ok(ways) => {
+                        let notes = |stash: &str| stashes::is_noted(&cleared, stash);
+                        go(cleared.turn(), cleared.target(), ways, &notes)
+                    }
                     Err(why) => Became::Done(BranchSwitched::Refused { why: why.clone() }),
                 }
             }
