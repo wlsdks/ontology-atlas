@@ -798,10 +798,11 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         />
       </div>
       {mapFeatures.panel}
-      {/* The room the app's talk takes over this end of the map. */}
-      <div aria-hidden data-talk-room="" className="relative shrink-0" style={{ width: talkDockFrameOpen || topologyAgentOrchestration.keyChatOpen ? talkRoom : 0 }}>
+      {/* The room the app's talk takes over this end of the map, there before the code that draws the
+          talk has come. The map measures it as a panel, which it could not were it `aria-hidden`. */}
+      <div data-talk-room="" className="relative shrink-0" style={{ width: talkDockFrameOpen || topologyAgentOrchestration.keyChatOpen ? talkRoom : 0 }}>
         {/* The frame the talk stands on, which the map's sheet ends before; it slides with the panel. */}
-        <div data-talk-ground="" className="beside-sheet absolute inset-y-0 left-0 z-20 w-[var(--talk-ground-width)]" style={{ '--talk-ground-width': talkRoom } as CSSProperties} />
+        <div aria-hidden data-talk-ground="" className="beside-sheet absolute inset-y-0 left-0 z-20 w-[var(--talk-ground-width)]" style={{ '--talk-ground-width': talkRoom } as CSSProperties} />
       </div>
     </main>
   );

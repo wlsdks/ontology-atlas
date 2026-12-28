@@ -20,12 +20,12 @@ function launchSurface(): string {
   return match[1]!.toLowerCase();
 }
 
-describe('the window is the frame's ground until the screen stands', () => {
+describe('the window is the ground of the frame until the screen stands', () => {
   const config = JSON.parse(read('src-tauri/tauri.conf.json')) as {
     app: { macOSPrivateApi?: boolean; windows: { label?: string; backgroundColor?: string }[] };
   };
 
-  it('gives every window the frame's ground', () => {
+  it('gives every window the ground of the frame', () => {
     expect(config.app.windows.length).toBeGreaterThan(0);
     for (const window of config.app.windows) {
       expect(window.backgroundColor?.toLowerCase(), `window ${window.label ?? '(main)'}`).toBe(launchSurface());
