@@ -273,7 +273,7 @@ test("New branch takes a name, says beside the field why one cannot be had, and 
   await page.keyboard.type("main");
   refuse("branch_create", { kind: "name-taken", branch: "main" });
   await page.keyboard.press("Enter");
-  await expect(form.getByRole("alert")).toContainText("The name is taken by the branch main");
+  await expect(form.getByRole("alert")).toContainText("This branch already exists: main");
   await page.keyboard.type("-next");
   await page.keyboard.press("Enter");
   await expect(form).toHaveCount(0);

@@ -13,11 +13,14 @@ const FILES_NAMED = 5;
 const OPERATION = { merge: "merge", "cherry-pick": "cherryPick", revert: "revert", rebase: "rebase", patches: "patches", bisect: "bisect" } as const;
 const NOT_STASHABLE = { "hidden-edit": "hiddenEdit", "only-announced": "onlyAnnounced", "in-place-of-committed": "inPlaceOfCommitted" } as const;
 
-/** Why an act on branches or stashes changed nothing, each reason in words of its own, with the files or the branch it is about. */
-export function useRefusalWords(): (why: BranchRefusal) => string {
+/** One branch's name would be a folder in the other's, which Git cannot keep. */
+const isFolderOf = (one: string, other: string) => other.toLowerCase().startsWith(`${one.toLowerCase()}/`);
+
+/** Why an act on branches or stashes changed nothing, each reason in words of its own, with the files or the branch it is about. `asked`: the name a new branch was to have. */
+export function useRefusalWords(): (why: BranchRefusal, asked?: string) => string {
   const t = useTranslations("atlasGit.refused");
   return useCallback(
-    (why) => {
+    (why, asked = "") => {
       const named = (files: readonly string[]) => t("files", { name: files.slice(0, FILES_NAMED).join(", "), more: Math.max(0, files.length - FILES_NAMED) });
       switch (why.kind) {
         case "moved":
@@ -31,9 +34,9 @@ export function useRefusalWords(): (why: BranchRefusal) => string {
         case "clash":
           return t("clash", { files: named(why.files) });
         case "name-taken":
-          return t("nameTaken", { branch: why.branch });
+          return t(isFolderOf(asked, why.branch) || isFolderOf(why.branch, asked) ? "nameInWay" : "nameTaken", { branch: why.branch });
         case "name-not-allowed":
-          return t("nameNotAllowed", { name: why.name });
+          return /\s/.test(why.name) ? t("nameHasSpace") : t("nameNotAllowed", { name: why.name });
         case "unfinished":
           return t(`unfinished.${OPERATION[why.operation]}`);
         case "unsettled":
