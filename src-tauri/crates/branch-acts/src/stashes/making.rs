@@ -15,7 +15,7 @@ use confined_files::sha256_hex;
 use git_calls::runner::{
     file_names, run_git, run_git_on_index, run_git_write, run_git_write_on_index,
 };
-use shown_changes::held_files::{HeldFiles, readable};
+use shown_changes::held_files::{HeldFiles, alike, readable};
 
 use super::file_bytes::{FileBytes, Stands};
 use super::set_aside::{Place, private_folder};
@@ -158,6 +158,7 @@ pub(super) fn make(
         id,
         index: "new",
     }));
+    require_one_name_each(top, &held)?;
     let is_converting_otherwise = held.iter().any(|it| it.name.ends_with(ATTRIBUTES));
     let proved = git.proved(&held, is_converting_otherwise)?;
 
@@ -210,6 +211,26 @@ fn as_committed(staged: Vec<Differs>, on_disk: Vec<Differs>) -> Vec<u8> {
         [facts.as_bytes(), name, b"\0"].concat()
     };
     gone.iter().chain(&back).flat_map(line).collect()
+}
+
+/// Refuses for a file that Git holds under one name and lists as new under another, as a Mac does for a
+/// name committed with its syllables apart: it would be taken twice.
+fn require_one_name_each(top: &Path, held: &[Held]) -> Result<(), Halted> {
+    let mut alikes: BTreeMap<Vec<u8>, Vec<&[u8]>> = BTreeMap::new();
+    for it in held {
+        alikes.entry(alike(&it.name)).or_default().push(&it.name);
+    }
+    let files = HeldFiles::of(top);
+    let is_one_file = |names: &&Vec<&[u8]>| {
+        let first = names.first();
+        first.is_some_and(|name| files.has_another_name(name, names.iter().copied()))
+    };
+    let twins = alikes.values().filter(is_one_file);
+    let twins = twins.filter_map(|names| Some(readable(names.first()?)));
+    unless_empty(twins.collect(), |files| BranchRefusal::NotStashable {
+        files,
+        because: NotStashable::InPlaceOfCommitted,
+    })
 }
 
 struct Held {

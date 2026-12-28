@@ -2,12 +2,13 @@
 //! is asked of this computer alone: neither act has a remote to reach.
 
 use super::{
-    BTreeSet, Changes, HeldFiles, Kind, Path, RAW, REPOSITORY, changes_in, keep_what_is_laid_out,
-    look_above, look_at, not_held_in, readable, refusal, run_git_with_input, stands_at,
+    BTreeSet, Changes, HeldFiles, Kind, Path, RAW, REPOSITORY, changes_in, keep_laid_out_or,
+    look_above, look_at, not_held_in, readable, refusal, run_git, run_git_with_input, stands_at,
     unseen_edits,
 };
 use crate::runner::{LocalRun, run_local};
 use shown_changes::held_files::alike;
+use shown_changes::unseen_edits::marked_names;
 
 /// What stands where a file would be written.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -35,7 +36,11 @@ pub struct Arriving {
 impl Arriving {
     pub fn between(repo_root: &Path, from: &str, to: &str, by: ArrivesBy) -> Result<Self, String> {
         let mut files = local_changes(repo_root, &[from, to])?;
-        keep_what_is_laid_out(repo_root, &mut files)?;
+        let held = HeldFiles::of(repo_root);
+        // Git takes a file outside the sparse patterns for one it laid out where it stands all the same.
+        // One that cannot be looked at may stand there.
+        let stands = |name: &[u8]| !matches!(stands_at(&held, name), Ok(None));
+        keep_laid_out_or(repo_root, &mut files, stands)?;
         Ok(Self { files, by })
     }
 
@@ -55,6 +60,7 @@ impl Arriving {
         let mut found: BTreeSet<Vec<u8>> = staged.keys().cloned().collect();
         found.extend(edited.map(|(name, _)| name.clone()));
         found.extend(unseen_edits(repo_root, ".")?);
+        found.extend(self.left_out_and_there(repo_root)?);
         // Only a file that is staged away has nothing to lose to a neighbour.
         let is_kept = |name: &Vec<u8>| staged.get(name).is_none_or(|it| it.kind != Kind::Gone);
         let coming: BTreeSet<Vec<u8>> = self.files.keys().map(|name| alike(name)).collect();
@@ -66,6 +72,44 @@ impl Arriving {
             }
         });
         Ok(named(&found))
+    }
+
+    /// The files with an edit Git was told not to show that would be written over: no stash has it.
+    pub fn over_hidden_edits(&self, repo_root: &Path) -> Result<Vec<String>, String> {
+        let mut found: BTreeSet<_> = unseen_edits(repo_root, ".")?.into_iter().collect();
+        found.extend(self.left_out_and_there(repo_root)?);
+        found.retain(|name| self.files.contains_key(name));
+        Ok(named(&found))
+    }
+
+    /// The files Git was told to leave out of the checkout (`--skip-worktree`) that stand on disk with
+    /// another text than the index has: Git shows no change of them.
+    fn left_out_and_there(&self, repo_root: &Path) -> Result<Vec<Vec<u8>>, String> {
+        let held = HeldFiles::of(repo_root);
+        let mut found = Vec::new();
+        for name in self.marked(repo_root, |mark| mark.eq_ignore_ascii_case(&b'S'))? {
+            let is_file = stands_at(&held, &name)?.is_some_and(|stands| !stands.is_dir());
+            if is_file && !has_text_of_index(repo_root, &name)? {
+                found.push(name);
+            }
+        }
+        Ok(found)
+    }
+
+    /// The files Git was told to pass over (`--assume-unchanged`, `--skip-worktree`).
+    pub fn passed_over(&self, repo_root: &Path) -> Result<Vec<String>, String> {
+        let marked = self.marked(repo_root, is_passed_over)?;
+        Ok(marked.iter().map(|name| readable(name)).collect())
+    }
+
+    fn marked(
+        &self,
+        repo_root: &Path,
+        is_meant: impl Fn(u8) -> bool,
+    ) -> Result<Vec<Vec<u8>>, String> {
+        let mut found = marked(repo_root, is_meant)?;
+        found.retain(|name| self.files.contains_key(name));
+        Ok(found)
     }
 
     /// What Git does not hold and would be written over, ignored or not.
@@ -108,6 +152,39 @@ impl Arriving {
             .filter(|(_, answer)| answer.ends_with(b" missing"));
         Ok(missing.map(|((name, _), _)| readable(name)).collect())
     }
+}
+
+/// The files of the index that Git was told to pass over.
+pub fn passed_over(repo_root: &Path) -> Result<BTreeSet<String>, String> {
+    let marked = marked(repo_root, is_passed_over)?;
+    Ok(marked.iter().map(|name| readable(name)).collect())
+}
+
+/// `ls-files -v` writes a small letter for `--assume-unchanged` and an `S` for `--skip-worktree`.
+fn is_passed_over(mark: u8) -> bool {
+    mark.is_ascii_lowercase() || mark == b'S'
+}
+
+fn marked(repo_root: &Path, is_meant: impl Fn(u8) -> bool) -> Result<Vec<Vec<u8>>, String> {
+    let names = marked_names(repo_root, ".")?;
+    let parted = names
+        .iter()
+        .filter_map(|line| line.split_first_chunk::<2>());
+    let meant = parted.filter(|([mark, _], _)| is_meant(*mark));
+    Ok(meant.map(|(_, name)| name.to_vec()).collect())
+}
+
+/// Whether the file on disk is what the index has of it.
+fn has_text_of_index(repo_root: &Path, name: &[u8]) -> Result<bool, String> {
+    let name = readable(name);
+    let id = |args: &[&str]| {
+        let out = run_git(repo_root, args)?;
+        let id = out.stdout.split_whitespace().next().map(String::from);
+        Ok::<_, String>(id.filter(|_| out.success))
+    };
+    let on_disk = id(&["hash-object", "--", &name])?;
+    let staged = id(&["ls-files", "--format=%(objectname)", "--", &name])?;
+    Ok(on_disk.is_some() && on_disk == staged)
 }
 
 /// Whether `name` is one of `coming`, a folder of one, or below one: Git takes a staged file away for

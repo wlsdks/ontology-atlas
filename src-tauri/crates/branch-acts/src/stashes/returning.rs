@@ -87,6 +87,8 @@ impl OneStash {
         };
         require_fetched(&top, &arriving)?;
         require_room(&top, &stash, &arriving)?;
+        let marked = arriving.passed_over(&top)?;
+        unless_empty(marked, |files| BranchRefusal::Marked { files })?;
         Ok(Returnable {
             top,
             here,
@@ -184,12 +186,11 @@ fn merged(top: &Path, stash: &Stash, head: &str) -> Result<Merged, String> {
         return Ok(Merged::Tree(tree.to_string()));
     }
     // Where a file meets a folder, Git calls the file `<name>~<commit>`.
-    let named = parts.map(|name| match name.rsplit_once('~') {
-        Some((name, commit)) if [head, stash.hash.as_str()].contains(&commit) => name,
-        _ => name,
-    });
-    let named = named.map(String::from);
-    let mut files: Vec<String> = named.collect();
+    let own_name = |name: &str| match name.rsplit_once('~') {
+        Some((name, commit)) if [head, &stash.hash].contains(&commit) => name.to_string(),
+        _ => name.to_string(),
+    };
+    let mut files: Vec<String> = parts.map(own_name).collect();
     files.dedup();
     Ok(Merged::Clash(files))
 }

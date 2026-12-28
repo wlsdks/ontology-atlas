@@ -27,8 +27,13 @@ pub(crate) enum PutAside {
     Nothing,
     /// Nothing is changed.
     Halted(Halted),
-    /// The stash is on the list, and `left` is what is uncommitted in the folder all the same.
-    Kept { stash: String, left: Vec<String> },
+    /// The stash is on the list, and `left` is what is uncommitted in the folder all the same, for
+    /// `why`.
+    Kept {
+        stash: String,
+        left: Vec<String>,
+        why: Halted,
+    },
     /// The stash is made, and how the folder is now cannot be told.
     Unclear(String),
 }
@@ -106,7 +111,11 @@ fn clear(turn: &Turn, top: &Path, here: &Here, made: &Made, mut aside: SetAside)
                 let _ = run_git_write(turn, top, &["update-index", "-q", "--refresh"]);
                 return match left(top) {
                     Ok(left) if left.is_empty() => PutAside::Done(stash),
-                    Ok(left) => PutAside::Kept { stash, left },
+                    Ok(left) => {
+                        let files = left.clone();
+                        let why = BranchRefusal::BeingWritten { files }.into();
+                        PutAside::Kept { stash, left, why }
+                    }
                     Err(_) => PutAside::Unclear(stash),
                 };
             }
@@ -133,7 +142,7 @@ fn clear(turn: &Turn, top: &Path, here: &Here, made: &Made, mut aside: SetAside)
         return PutAside::Halted(why);
     }
     match left(top) {
-        Ok(left) => PutAside::Kept { stash, left },
+        Ok(left) => PutAside::Kept { stash, left, why },
         Err(_) => PutAside::Unclear(stash),
     }
 }

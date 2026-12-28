@@ -276,7 +276,7 @@ impl ToStash {
                 stash,
                 left: Vec::new(),
             }),
-            PutAside::Kept { stash, left } => Became::Done(StashMade::Made { stash, left }),
+            PutAside::Kept { stash, left, .. } => Became::Done(StashMade::Made { stash, left }),
             PutAside::Unclear(stash) => Became::Done(StashMade::Unclear { stash }),
             PutAside::Nothing => refused(BranchRefusal::NothingToStash),
             PutAside::Halted(Halted::Refused(why)) => refused(why),

@@ -336,7 +336,8 @@ pub(crate) fn switched(branch: &str) -> Ended<BranchSwitched> {
         branch: branch.into(),
         stash: None,
         is_hook_left_out: false,
-        not_written: Vec::new(),
+        left_commit: None,
+        not_written: Some(Vec::new()),
     })
 }
 

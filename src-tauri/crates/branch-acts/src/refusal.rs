@@ -70,6 +70,10 @@ pub(crate) enum BranchRefusal {
     BeingWritten {
         files: Vec<String>,
     },
+    /// Git was told to pass over these (`--assume-unchanged`, `--skip-worktree`), and would forget it.
+    Marked {
+        files: Vec<String>,
+    },
     /// The disk lets nobody move these.
     Unmovable {
         files: Vec<String>,
@@ -110,7 +114,8 @@ pub(crate) enum BranchRefusal {
 #[wire(output)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NotStashable {
-    /// Git was told to show no change of them (`--assume-unchanged`), and would take the edit away.
+    /// Git was told to show no change of them (`--assume-unchanged`, `--skip-worktree`), so no stash
+    /// has the edit.
     HiddenEdit,
     /// Git was told of the file and not of its text (`git add -N`).
     OnlyAnnounced,

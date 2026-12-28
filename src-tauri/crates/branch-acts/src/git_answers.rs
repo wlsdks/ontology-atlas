@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use act_door::Turn;
-use git_calls::changed::{Changed, changed};
+use git_calls::changed::{Changed, changed_and_said};
 use git_calls::runner::run_git;
 
 use crate::refusal::{BranchRefusal, Halted};
@@ -19,7 +19,17 @@ pub(crate) fn change<Now>(
     args: &[&str],
     now: impl FnOnce() -> Now,
 ) -> Changed<Now> {
-    changed(turn, top, &[&LEAVES_SUBMODULES[..], args].concat(), now)
+    change_and_said(turn, top, args, now).0
+}
+
+/// [`change`] with what Git wrote of an error.
+pub(crate) fn change_and_said<Now>(
+    turn: &Turn,
+    top: &Path,
+    args: &[&str],
+    now: impl FnOnce() -> Now,
+) -> (Changed<Now>, String) {
+    changed_and_said(turn, top, &[&LEAVES_SUBMODULES[..], args].concat(), now)
 }
 
 /// Whether that change was made; `None` where nobody can tell.
@@ -31,13 +41,16 @@ pub(crate) fn is_made(turn: &Turn, top: &Path, args: &[&str]) -> Option<bool> {
     }
 }
 
-/// The lock of another Git that writes the index here, if there is one. Atlas never deletes it.
+/// The lock of another Git that writes the index or what is checked out here, if there is one. Atlas
+/// never deletes it.
 pub(crate) fn require_unlocked(top: &Path) -> Result<(), Halted> {
-    let place = run_git(top, &["rev-parse", "--git-path", "index.lock"])?;
-    let lock = top.join(place.stdout.trim_end_matches(['\r', '\n']));
-    if place.success && std::fs::symlink_metadata(&lock).is_ok() {
-        let file = lock.to_string_lossy().into_owned();
-        return Err(BranchRefusal::Locked { file }.into());
+    for lock in ["index.lock", "HEAD.lock"] {
+        let place = run_git(top, &["rev-parse", "--git-path", lock])?;
+        let lock = top.join(place.stdout.trim_end_matches(['\r', '\n']));
+        if place.success && std::fs::symlink_metadata(&lock).is_ok() {
+            let file = lock.to_string_lossy().into_owned();
+            return Err(BranchRefusal::Locked { file }.into());
+        }
     }
     Ok(())
 }

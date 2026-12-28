@@ -52,7 +52,7 @@ new: Array<string>,
  * Files Git ignores, or of a repository of their own: no stash holds them, and Git may write
  * over them unasked.
  */
-ignored: Array<string>, } | { "kind": "clash", files: Array<string>, } | { "kind": "name-taken", branch: string, } | { "kind": "name-not-allowed", name: string, } | { "kind": "unfinished", operation: UnfinishedAct, } | { "kind": "unsettled", files: Array<string>, } | { "kind": "filtered", files: Array<string>, } | { "kind": "not-stashable", files: Array<string>, because: NotStashable, } | { "kind": "converted", files: Array<string>, } | { "kind": "being-written", files: Array<string>, } | { "kind": "unmovable", files: Array<string>, } | { "kind": "left-beside", files: Array<string>, } | { "kind": "staged-here", files: Array<string>, } | { "kind": "not-fetched", files: Array<string>, } | { "kind": "branch-gone", branch: string, } | { "kind": "commit-gone", commit: string, } | { "kind": "stash-gone", stash: string, } | { "kind": "no-commit" } | { "kind": "nothing-to-stash" } | { "kind": "locked", file: string, };
+ignored: Array<string>, } | { "kind": "clash", files: Array<string>, } | { "kind": "name-taken", branch: string, } | { "kind": "name-not-allowed", name: string, } | { "kind": "unfinished", operation: UnfinishedAct, } | { "kind": "unsettled", files: Array<string>, } | { "kind": "filtered", files: Array<string>, } | { "kind": "not-stashable", files: Array<string>, because: NotStashable, } | { "kind": "converted", files: Array<string>, } | { "kind": "being-written", files: Array<string>, } | { "kind": "marked", files: Array<string>, } | { "kind": "unmovable", files: Array<string>, } | { "kind": "left-beside", files: Array<string>, } | { "kind": "staged-here", files: Array<string>, } | { "kind": "not-fetched", files: Array<string>, } | { "kind": "branch-gone", branch: string, } | { "kind": "commit-gone", commit: string, } | { "kind": "stash-gone", stash: string, } | { "kind": "no-commit" } | { "kind": "nothing-to-stash" } | { "kind": "locked", file: string, };
 
 export type BranchStart = { "kind": "here", } | { "kind": "at",
 /**
@@ -72,14 +72,23 @@ stash: string | null,
  */
 isHookLeftOut: boolean,
 /**
- * Files Git could not write, as in a folder it may not change: they still have the text of
- * the branch before.
+ * The commit that was checked out alone, where no branch, remote or tag has it: Git clears it
+ * away one day, with the work in it, unless a branch is made at it.
  */
-notWritten: Array<string>, } | { "kind": "only-stashed", stash: string,
+leftCommit: string | null,
+/**
+ * Files Git could not write, as in a folder it may not change: they still have the text of
+ * the branch before. `null` where the files could not be looked at after the switch.
+ */
+notWritten: Array<string> | null, } | { "kind": "only-stashed", stash: string,
 /**
  * What is uncommitted in the folder all the same: another program wrote it meanwhile.
  */
-left: Array<string>, } | { "kind": "unclear", stash: string, } | { "kind": "refused", why: BranchRefusal, };
+left: Array<string>, because: NotSwitched, } | { "kind": "unclear", stash: string,
+/**
+ * What is checked out after it; `null` where that cannot be read either.
+ */
+here: Here | null, } | { "kind": "refused", why: BranchRefusal, };
 
 /**
  * What becomes of uncommitted changes on the way to another commit.
@@ -113,6 +122,11 @@ branch?: string | null,
 head?: string | null, };
 
 export type NotStashable = "hidden-edit" | "only-announced" | "in-place-of-committed";
+
+/**
+ * What kept a switch from happening once the stash was made.
+ */
+export type NotSwitched = { "kind": "locked", file: string, } | { "kind": "in-way", files: Array<string>, } | { "kind": "being-written", files: Array<string>, } | { "kind": "unwritable", files: Array<string>, } | { "kind": "disk-full" } | { "kind": "moved" } | { "kind": "not-known" };
 
 export type StashDropInput = { vaultPath: AskedVault,
 /**
