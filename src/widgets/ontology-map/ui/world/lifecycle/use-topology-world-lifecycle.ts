@@ -65,6 +65,7 @@ import { holdFor, type CancelDelay } from "@/shared/lib/scheduling/delays";
 import { whenIdle } from "@/shared/lib/scheduling/when-idle";
 import type { HeldCameraSeam } from "../../camera/held-camera";
 import { leftViewStands } from "../../camera/left-view";
+import { measureTalkReach } from "../../../interaction/free-area";
 
 interface Dependencies {
   worldRef: RefObject<TopologyWorld | null>;
@@ -127,6 +128,7 @@ interface Dependencies {
   /** The reopened camera every automatic fit lands on until the person moves the map. */
   heldCamera: HeldCameraSeam;
   selectionCameraRef: RefObject<SelectionCamera | null>;
+  talkReachRef: RefObject<number>;
   cameraGestureRevisionRef: RefObject<number>;
   focusLeashPxRef: RefObject<{ x: number; y: number } | null>;
   canvasRef: RefObject<HTMLCanvasElement | null>;
@@ -268,6 +270,7 @@ export function useTopologyWorldLifecycle({
   onArrangeFailureChange,
   heldCamera,
   selectionCameraRef,
+  talkReachRef,
   cameraGestureRevisionRef,
   focusLeashPxRef,
   canvasRef,
@@ -337,6 +340,8 @@ export function useTopologyWorldLifecycle({
     const world = worldRef.current;
     const { width, height } = viewportRef.current;
     if (!world || width <= 0 || height <= 0) return;
+    const talk = canvasRef.current ? measureTalkReach(canvasRef.current) : 0;
+    talkReachRef.current = talk;
     // An active dome has fitted the camera itself and keeps the structure where it stands across a
     // rebuilt world; a flat fit here would land the 3D entry on the flat overview.
     if (domeRuntimeRef.current?.active) {
@@ -345,7 +350,7 @@ export function useTopologyWorldLifecycle({
     }
     // A map the person comes back to opens on the camera they left, and one reopened on its stored camera.
     const left = heldCamera.left();
-    const back = left !== null && leftViewStands(left, { width, height, concepts: world.nodes.length }) ? left : null;
+    const back = left !== null && leftViewStands(left, { width, height, talk, concepts: world.nodes.length }) ? left : null;
     if (back === null) heldCamera.forgetLeft();
     const fitBounds = overviewBoundsFor(overviewFitRef.current, world, tokens, expandedParentsRef.current, clusteredIdsRef.current);
     const measured = overviewFitTokens(cameraTokens(tokens));
@@ -367,7 +372,7 @@ export function useTopologyWorldLifecycle({
       focusLeashPxRef.current = back.leash;
       selectionCameraRef.current = back.selection && { ...back.selection.memory, gesture: back.selection.untouched ? cameraGestureRevisionRef.current : -1 };
     }
-    const sameRoom = back !== null && back.fitted.width === width && back.fitted.height === height;
+    const sameRoom = back !== null && back.fitted.width === width && back.fitted.height === height && back.fitted.talk === talk;
     overviewScaleRef.current = sameRoom ? back.overviewScale : computeOverviewFitScale(
       fitBounds,
       width,
@@ -380,7 +385,7 @@ export function useTopologyWorldLifecycle({
     if (pendingSpotlightFitRef.current && runSpotlightFitRef.current?.()) {
       pendingSpotlightFitRef.current = false;
     }
-  }, [cameraAngularFreqRef, cameraGestureRevisionRef, cameraRef, canvasRef, cameraTargetRef, cameraTokens, clusteredIdsRef, expandedParentsRef, domeRuntimeRef, focusLeashPxRef, hasInitializedRef, heldCamera, heldThatShows, selectionCameraRef, overviewFitRef, overviewScaleRef, pendingSpotlightFitRef, runSpotlightFitRef, userDrivenCameraRef, viewportRef, worldRef]);
+  }, [cameraAngularFreqRef, cameraGestureRevisionRef, cameraRef, canvasRef, cameraTargetRef, cameraTokens, clusteredIdsRef, expandedParentsRef, domeRuntimeRef, focusLeashPxRef, hasInitializedRef, heldCamera, heldThatShows, selectionCameraRef, overviewFitRef, overviewScaleRef, pendingSpotlightFitRef, runSpotlightFitRef, talkReachRef, userDrivenCameraRef, viewportRef, worldRef]);
 
   /** The camera target that fits `world`'s overview in the free map, and the scale that anchors zoom there. */
   const overviewFitOf = useCallback((world: TopologyWorld, tokens: OntologyMapTokens, width: number, height: number) => {

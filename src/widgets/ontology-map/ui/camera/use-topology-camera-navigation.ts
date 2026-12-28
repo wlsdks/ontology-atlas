@@ -23,7 +23,7 @@ import { spotlightRevealsHidden } from "../../model/visibility/tier-visibility";
 import { landTierAssembly } from "../../morph/tier-assembly";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { readFlatGraphTokens } from "../../flat-graph/tokens";
-import { measureBottomFitObstacle } from "../../interaction/free-area";
+import { measureBottomFitObstacle, measureTalkReach } from "../../interaction/free-area";
 import { onMapRoomMoves } from "../../interaction/room-moves";
 import { computeLensFitTarget, computeOverviewCameraTarget, computeOverviewFitScale, pathCameraTarget, type LensFitBand } from "./target/fit-targets";
 import { computeFocusCameraTarget } from "./target/focus-fit";
@@ -82,6 +82,7 @@ interface Dependencies {
   domeFocusPendingRef: RefObject<{ slug: string | null; } | null>;
   reframeViewportRef: RefObject<((motion: ViewportReframeMotion) => boolean) | null>;
   selectionCameraRef: RefObject<SelectionCamera | null>;
+  talkReachRef: RefObject<number>;
   cameraGestureRevisionRef: RefObject<number>;
 }
 
@@ -138,6 +139,7 @@ export function useTopologyCameraNavigation({
   domeFocusPendingRef,
   reframeViewportRef,
   selectionCameraRef,
+  talkReachRef,
   cameraGestureRevisionRef,
 }: Dependencies) {
 
@@ -432,11 +434,17 @@ export function useTopologyCameraNavigation({
   /*
    * A panel over the map: what is looked at is framed in the room left, in the panel's own time. A view
    * the person set themselves keeps its scale and slides by half of what the panel takes, so what stood
-   * in the middle of the free map still does.
+   * in the middle of the free map still does. A panel that stood open as the map came is told too, once
+   * its code has come; the first fit left its room, so the camera, reopened or moved since, stays.
    */
-  useEffect(() => onMapRoomMoves(({ durationMs, takesFromRight }) => {
+  useEffect(() => onMapRoomMoves(({ durationMs }) => {
+    if (!canvasRef.current || !hasInitializedRef.current) return;
+    const reach = measureTalkReach(canvasRef.current);
+    const takesFromRight = reach - talkReachRef.current;
+    if (takesFromRight === 0) return;
+    talkReachRef.current = reach;
     if (!reframeViewport("settled")) {
-      if (!userDrivenCameraRef.current || !hasInitializedRef.current) return;
+      if (!userDrivenCameraRef.current) return;
       const { tx, ty, tscale } = cameraTargetRef.current;
       const slid = { tx: tx + takesFromRight / 2 / tscale, ty, tscale };
       cameraTargetRef.current = slid;
@@ -445,6 +453,6 @@ export function useTopologyCameraNavigation({
     }
     const tween = cameraTweenRef.current;
     if (tween !== null && tween.ease !== "spring") cameraTweenRef.current = { ...tween, durationMs, ease: "panel" };
-  }), [beginCameraTween, cameraTargetRef, cameraTweenRef, hasInitializedRef, lastActiveMsRef, reframeViewport, userDrivenCameraRef]);
+  }), [beginCameraTween, cameraTargetRef, cameraTweenRef, canvasRef, hasInitializedRef, lastActiveMsRef, reframeViewport, talkReachRef, userDrivenCameraRef]);
 
 }

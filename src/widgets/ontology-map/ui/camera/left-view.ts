@@ -15,8 +15,8 @@ import type { LeftDome } from "../../model/dome-view/left-dome";
 export interface LeftCanvasView {
   view: "flat" | "neural";
   slug: string | null;
-  /** What the picture was fitted to: a camera no hand moved fits only the same room and the same folder. */
-  fitted: { width: number; height: number; concepts: number };
+  /** What the picture was fitted to: a camera no hand moved fits only the same room and the same folder. `talk` is how far the talk reached over it (`measureTalkReach`), which leaves the canvas its size. */
+  fitted: { width: number; height: number; talk: number; concepts: number };
   camera: CameraTarget;
   /** The overview's scale the zoom was held to. A chosen concept folds the index in a narrow window, so one measured on the way back is larger and would push the camera in. */
   overviewScale: number;
@@ -67,6 +67,6 @@ export function leftBoardViewOf(dataSourceKey: string): LeftBoardView | null {
 
 /** Whether `left` still shows what it showed, now that `now` is what a fit would answer to. */
 export function leftViewStands(left: LeftCanvasView, now: LeftCanvasView["fitted"]): boolean {
-  const { width, height, concepts } = left.fitted;
-  return left.userDriven || (width === now.width && height === now.height && concepts === now.concepts);
+  const { width, height, talk, concepts } = left.fitted;
+  return left.userDriven || (width === now.width && height === now.height && talk === now.talk && concepts === now.concepts);
 }
