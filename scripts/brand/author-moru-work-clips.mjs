@@ -10,6 +10,7 @@
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { moruWorkGrid } from './build-moru-sprites.mjs';
+import { FRONT_ARMS, FRONT_BODY, FRONT_CLIPS, FRONT_EYES, FRONT_MARKS, FRONT_MOUTHS } from './moru-front.mjs';
 import { WORK_CLIPS } from './moru-work-clips.mjs';
 
 const require = createRequire(import.meta.url);
@@ -19,7 +20,7 @@ const SHEETS = 'source/motion-v10';
 const COLUMNS = 4;
 
 const PALETTE = ['171923', '17192d', '50569c', '6d73d2', '555451', '777572', '99968f', 'aaa9a5', 'b8b4aa', 'd6d3c9', 'fff1d7', '9399e5'];
-const [INK, MUTED, INDIGO, GRAY, STONE, IVORY] = [1, 3, 4, 6, 10, 11];
+const [INK, MUTED, INDIGO, GRAY, STONE, IVORY, LIGHT] = [1, 3, 4, 6, 10, 11, 12];
 const RGB = PALETTE.map(hex => [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16)));
 const isSkin = colour => colour === STONE || colour === IVORY;
 const isInk = colour => colour === 1 || colour === 2;
@@ -133,6 +134,22 @@ function pixelMap(rows, key, unit, ring = 0) {
   return ring ? outlined(fill, w, h, ring) : { data: fill, w, h, pad: 0 };
 }
 
+/** Which fill a body pixel would show wherever the face is slid to: every pixel knows its nearest body fill. O(pixels). */
+function nearestFill(bare, inBody, size) {
+  const ivory = new Int8Array(bare.length).fill(-1);
+  let edge = [];
+  for (let p = 0; p < bare.length; p++) if (inBody[p]) { ivory[p] = bare[p] === IVORY ? 1 : 0; edge.push(p); }
+  while (edge.length) {
+    const next = [];
+    for (const p of edge) {
+      const x = p % size;
+      for (const n of [x > 0 ? p - 1 : -1, x + 1 < size ? p + 1 : -1, p - size, p + size]) if (n >= 0 && n < bare.length && ivory[n] < 0) { ivory[n] = ivory[p]; next.push(n); }
+    }
+    edge = next;
+  }
+  return ivory;
+}
+
 /**
  * Cuts the neutral pose into a bare torso (body and tail, no face, no flippers), the facial marks
  * and the two front flippers. Where a flipper hid the belly, the belly is continued to its floor.
@@ -209,18 +226,7 @@ function cutNeutral(neutral, size) {
   const ring = grown(inBody, size, DRAWN);
   for (let p = 0; p < N.length; p++) if (hidden[p] && !inBody[p] && ring[p]) bare[p] = INK;
 
-  // Which fill a body pixel would show wherever the face is slid to: every pixel knows its nearest body fill.
-  const ivory = new Int8Array(N.length).fill(-1);
-  let edge = [];
-  for (let p = 0; p < N.length; p++) if (inBody[p]) { ivory[p] = bare[p] === IVORY ? 1 : 0; edge.push(p); }
-  while (edge.length) {
-    const next = [];
-    for (const p of edge) {
-      const x = p % size;
-      for (const n of [x > 0 ? p - 1 : -1, x + 1 < size ? p + 1 : -1, p - size, p + size]) if (n >= 0 && n < N.length && ivory[n] < 0) { ivory[n] = ivory[p]; next.push(n); }
-    }
-    edge = next;
-  }
+  const ivory = nearestFill(bare, inBody, size);
   const bodyBox = boxOf(body, size), eye = spriteOf(eyes[0].piece, () => INK, size);
   const crown = body.filter(p => Math.floor(p / size) === bodyBox.y0).map(p => p % size);
   return {
@@ -231,6 +237,30 @@ function cutNeutral(neutral, size) {
     flippers, crownX: snap((Math.min(...crown) + Math.max(...crown) + 1) / 2), tailEdge: bodyBox.x0 + 2 * DRAWN, tailReach: bodyBox.x0 + 2 * DRAWN - boxOf(indigo[0].piece, size).x0,
   };
 }
+
+/** Moru facing the viewer, from his pixel map: the same parts as the neutral pose is cut into, with no tail in sight. */
+function frontRig(size, sides) {
+  const { rows, foot, floor, centre, eyesApart, eyesY, noseY, whiskersApart, whiskersY, feetApart } = FRONT_BODY;
+  const skin = pixelMap(rows, { s: STONE, v: IVORY }, DRAWN), left0 = centre - skin.w / 2, top0 = floor - DRAWN - skin.h;
+  const bare = new Uint8Array(size * size), inBody = new Uint8Array(size * size);
+  stamp(bare, size, skin, left0, top0);
+  for (let p = 0; p < bare.length; p++) inBody[p] = bare[p] ? 1 : 0;
+  const ivory = nearestFill(bare, inBody, size), ring = grown(inBody, size, DRAWN);
+  for (let p = 0; p < bare.length; p++) if (ring[p] && !inBody[p]) bare[p] = INK;
+  const flipper = (map, x) => {
+    const paw = pixelMap(map, { i: INDIGO, m: MUTED }, DRAWN, DRAWN), w = paw.w - 2 * DRAWN, h = paw.h - 2 * DRAWN, box = { x0: x - w / 2, y0: floor - h, w, h };
+    return { box, rest: { ...paw, x0: box.x0 - DRAWN, y0: box.y0 - DRAWN }, loose: paw };
+  };
+  return {
+    size, bare, inBody, ivory, floor, centre, crownX: centre, tailEdge: -size, tailReach: 1,
+    bodyBox: { x0: left0, y0: top0, x1: left0 + skin.w - 1, y1: floor - DRAWN - 1, w: skin.w, h: skin.h }, eye: sides.eye,
+    eyes: [{ x: centre - eyesApart, y: eyesY }, { x: centre + eyesApart, y: eyesY }], nose: { ...sides.nose, x: centre, y: noseY },
+    whiskers: [-1, 1].flatMap(side => whiskersY.map(y => ({ ...sides.whiskers[0], x: centre + side * whiskersApart, y }))),
+    flippers: [flipper(foot.left, centre - feetApart), flipper(foot.right, centre + feetApart)],
+  };
+}
+
+const mirroredSprite = sprite => ({ ...sprite, data: sprite.data.map((_, p) => sprite.data[p - 2 * (p % sprite.w) + sprite.w - 1]) });
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const EASE = {
@@ -271,6 +301,7 @@ function stamp(canvas, size, sprite, left, top, only) {
 
 /** Draws one pose. `pose` is `REST` with changes; `shapes` picks the eye and flipper drawings; `props` draw behind and in front. */
 function drawPose(rig, pose, shapes, props, art) {
+  if (shapes.facing) rig = rig.front;
   const { size, bare, inBody, ivory } = rig, canvas = new Uint8Array(size * size);
   const height = rig.floor - rig.bodyBox.y0, lift = snap(pose.lift), slide = snap(pose.slide);
   for (const prop of props) if (prop.behind) prop.draw(canvas, size);
@@ -335,10 +366,15 @@ function drawPose(rig, pose, shapes, props, art) {
   };
   // A mark is drawn only on the body, a drawn pixel clear of its edge, so a slid face never pokes through the outline.
   const clear = (x, y) => [[0, 0], [-DRAWN, 0], [DRAWN, 0], [0, -DRAWN], [0, DRAWN]].every(([dx, dy]) => body[(y + dy) * size + x + dx]);
-  const markAt = (sprite, x, y) => stamp(canvas, size, sprite, snap(x - sprite.w / 2), snap(y - sprite.h / 2), clear);
-  const eye = shapes.eyes ? art.eyes[shapes.eyes] : rig.eye;
+  const lit = [];
+  const markAt = (sprite, x, y) => {
+    const left = snap(x - sprite.w / 2), top = snap(y - sprite.h / 2);
+    stamp(canvas, size, sprite, left, top, clear);
+    if (sprite.lights) lit.push({ lights: sprite.lights, x: left, y: top });
+  };
+  const eye = shapes.eyes ? (shapes.facing && art.frontEyes[shapes.eyes]) || art.eyes[shapes.eyes] : rig.eye;
   if (!eye) throw new Error(`no eye drawing is called "${shapes.eyes}"`);
-  for (const at of rig.eyes) { const [x, y] = place(at.x, at.y + pose.gazeY + (eye.drop ?? 0), pose.gazeX); markAt(eye, x, y); }
+  rig.eyes.forEach((at, i) => { const [x, y] = place(at.x, at.y + pose.gazeY + (eye.drop ?? 0), pose.gazeX); markAt(i ? eye.mirror ?? eye : eye, x, y); });
   const [noseX, noseY] = place(rig.nose.x, rig.nose.y + pose.gazeY / 2, pose.gazeX / 2);
   markAt(rig.nose, noseX, noseY);
   if (shapes.mouth) {
@@ -358,6 +394,8 @@ function drawPose(rig, pose, shapes, props, art) {
   for (const prop of props) if (!prop.behind && !prop.underPaws) prop.draw(canvas, size);
   absorbCrumbs(canvas, size, rig.tailEdge + Math.min(0, slide));
   seal(canvas, size);
+  // Last, as a light in an eye is smaller than what counts as a crumb.
+  for (const { lights, x, y } of lit) stamp(canvas, size, lights, x, y, (xx, yy) => canvas[yy * size + xx] === INK);
   return shapes.mirror ? mirrored(canvas, size) : canvas;
 }
 
@@ -470,7 +508,13 @@ function sheet(frames, size, rows) {
 export async function drawWorkClips() {
   const grid = await moruWorkGrid(), size = grid.size, rig = cutNeutral(grid.clean(grid.neutral), size);
   const art = WORK_CLIPS.art({ pixelMap, stamp, snap, rig: { floor: rig.floor, ground: rig.floor + DRAWN, centre: rig.centre, crown: rig.bodyBox.y0, crownX: rig.crownX }, INK, MUTED, INDIGO, GRAY, STONE, IVORY });
-  return Promise.all(WORK_CLIPS.clips.map(async clip => {
+  rig.front = frontRig(size, rig);
+  const inked = { '#': INK, '.': IVORY };
+  art.frontEyes = Object.fromEntries(Object.entries(FRONT_EYES).map(([name, eye]) => { const sprite = { ...pixelMap(eye.rows, { '#': INK, '.': INK }, 1), drop: eye.drop }, lights = pixelMap(eye.rows, { '#': 0, '.': IVORY }, 1); return [name, { ...sprite, lights, mirror: { ...mirroredSprite(sprite), lights } }]; }));
+  Object.assign(art.mouths, Object.fromEntries(Object.entries(FRONT_MOUTHS).map(([name, rows]) => [name, pixelMap(rows, inked, 1)])));
+  Object.assign(art.flippers, Object.fromEntries(Object.entries(FRONT_ARMS).map(([name, rows]) => [name, pixelMap(rows, { i: INDIGO, m: MUTED }, DRAWN, DRAWN)])));
+  art.marks = Object.fromEntries(Object.entries(FRONT_MARKS).map(([name, { rows, unit, light, ring }]) => [name, pixelMap(rows, { '#': light ? LIGHT : INDIGO, i: INDIGO, m: MUTED }, unit, ring)]));
+  return Promise.all([...WORK_CLIPS.clips, ...FRONT_CLIPS].map(async clip => {
     if (clip.durationsMs.length !== clip.frames) throw new Error(`${clip.id} times ${clip.durationsMs.length} of its ${clip.frames} poses`);
     const poses = posesOf(rig, clip, art);
     poses.forEach((pose, i) => { if (touchesEdge(pose, size)) throw new Error(`${clip.id} pose ${i + 2} reaches the cell edge`); });
