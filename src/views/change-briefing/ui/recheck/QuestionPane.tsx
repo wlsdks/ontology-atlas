@@ -54,7 +54,7 @@ export function QuestionPane({ queue, board }: { queue: ReviewQueue; board: Rech
 
 function PaneHead({ row }: { row: RecheckRow }): ReactNode {
   const reach = useTranslations('changeDigest.reach');
-  return <header className="flex h-13 flex-none items-center gap-3 border-b border-[color:var(--color-divider)] px-8 @max-[44rem]/pane:px-6">
+  return <header className="flex h-13 flex-none items-center gap-3 border-b border-[color:var(--color-divider)] pr-8 pl-14 @max-[44rem]/pane:px-6">
     <FileText size={ICON_SIZE.lg} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" />
     <h2 title={row.name} className="min-w-0 truncate text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{row.name}</h2>
     {row.docSlug !== null ? <span title={`${row.docSlug}.md`} className="min-w-0 flex-1 truncate font-mono text-label text-[color:var(--color-text-tertiary)]">{row.docSlug}.md</span> : <span className="flex-1" />}

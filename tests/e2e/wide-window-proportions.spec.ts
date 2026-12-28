@@ -23,6 +23,9 @@ const FIXED_GUTTER = ":root { --page-max: 99999px !important; }";
 /** `--measure-prose`, and the pane under which a question folds into one column (`review-folds.spec.ts`). */
 const PROSE_EM = 55 * 0.5957;
 const FOLD_REM = 44;
+/** `--measure-review-column` without its gutters, and the room at its right kept for what stands beside a document. */
+const COLUMN_REM = 45;
+const BESIDE_DOCUMENT = 568;
 
 const CHECKS = path.join(import.meta.dirname, "harness/fixtures/checks-path");
 const CHECKS_SOURCE = { ".githooks/pre-push": readFileSync(path.join(CHECKS, "pre-push"), "utf8"), ".github/workflows/checks.yml": readFileSync(path.join(CHECKS, "checks.yml"), "utf8") };
@@ -50,14 +53,15 @@ const SAYS: Record<string, string> = {
   pay: "Reads the open folder's part of the repository's Git history by concept and document, and restores one document to an earlier version, so a change to recorded meaning stays inspectable as an ordinary diff. A restore is refused when the older version has another uid or slug, because other documents link to it.",
   bill: "Charges a card.",
 };
-const concept = (n: number, title: string, says: string) => ["---", "kind: capability", `uid: 00000000-0000-4000-8000-00000000000${n}`, `title: ${title}`, "domain: domains/billing", `path: ${PAY.path}`, "---", "", `# ${title}`, "", `${says} (\`${PAY.path}:L1-L3\`)`, ""].join("\n");
+const WHY = "A card is charged only for an invoice that was issued, so paying has to know which charge is still open and how much of it is left to take.";
+const concept = (n: number, title: string, says: string, related: string[] = []) => ["---", "kind: capability", `uid: 00000000-0000-4000-8000-00000000000${n}`, `title: ${title}`, "domain: domains/billing", `path: ${PAY.path}`, ...related, "---", "", `# ${title}`, "", `${says} (\`${PAY.path}:L1-L3\`)`, ""].join("\n");
 
 /** Two questions: a paragraph over more code than a window holds, and a sentence over four lines. */
 async function openReview(page: Page, look: Look): Promise<Set<string>> {
   const read = new Set<string>();
   const locale = look.locale ?? "ko";
   await prepare(page, look);
-  await installMapCheckBridge(page, { docs: { "capabilities/pay.md": concept(1, "Pay an invoice", SAYS.pay!), "capabilities/bill.md": concept(2, "Bill a customer", SAYS.bill!) } });
+  await installMapCheckBridge(page, { docs: { "capabilities/pay.md": concept(1, "Pay an invoice", SAYS.pay!, ["dependencies: [capabilities/bill]", `relation_notes: { capabilities/bill: "${WHY}" }`]), "capabilities/bill.md": concept(2, "Bill a customer", SAYS.bill!) } });
   const long = lines(90).replaceAll("\n   ", "\n-  ").replace(/^ /, "-");
   await fakeOperations(page, {
     cited_code: async ({ documents, withLines }) => documents.map(({ document }) => {
@@ -88,12 +92,14 @@ async function readReview(page: Page) {
       rem: parseFloat(getComputedStyle(document.documentElement).fontSize), scrolls: main.scrollHeight - main.clientHeight,
       measure: says.getBoundingClientRect().width / parseFloat(getComputedStyle(says).fontSize),
       list: box("review-list"), pane: box("review-pane-scroll"), asked: box("review-asked"), right: box("review-still-right"), code: box("review-code"), document: box("review-document"),
+      column: at("review-document").querySelector("article")!.getBoundingClientRect().width, sheetEnd: main.getBoundingClientRect().right,
+      textLeft: says.getBoundingClientRect().left,
     };
   });
 }
 
 /** The list, then the question over its code, and the document under both. */
-function expectReview({ rem, scrolls, measure, list, pane, asked, right, code, document }: Awaited<ReturnType<typeof readReview>>) {
+function expectReview({ rem, scrolls, measure, list, pane, asked, right, code, document, column, textLeft }: Awaited<ReturnType<typeof readReview>>) {
   expect.soft(measure, "one line of the document").toBeLessThanOrEqual(PROSE_EM + 0.1);
   expect.soft(list.right, "the list stands left of the question").toBeLessThan(pane.left);
   expect.soft(list.width).toBeLessThanOrEqual(19 * rem + 1);
@@ -101,6 +107,8 @@ function expectReview({ rem, scrolls, measure, list, pane, asked, right, code, d
   expect.soft(document.top, "the document follows the code").toBeGreaterThanOrEqual(code.bottom);
   expect.soft(scrolls, "the page does not scroll, its two parts do").toBeLessThanOrEqual(0);
   if (pane.width < FOLD_REM * rem) return;
+  expect.soft(textLeft, "the document starts under its question").toBeCloseTo(asked.left, 0);
+  expect.soft(column, "the document column").toBeLessThanOrEqual(COLUMN_REM * rem + 81);
   expect.soft(right.left, "the answers stand right of the question").toBeGreaterThan(asked.right);
   expect.soft(code.top, "the code stands under both").toBeGreaterThan(right.bottom);
 }
@@ -119,6 +127,8 @@ for (const look of LOOKS) {
     await expect(page.getByTestId("review-code").locator('[data-side="removed"]').first()).toBeVisible();
     const long = await readReview(page);
     expectReview(long);
+    await expect(page.getByTestId("review-relations").getByRole("definition"), "the reason stands after the document").toHaveText(WHY);
+    if (look.size === MAC && !look.chat && !look.text) expect(long.sheetEnd - (long.textLeft + COLUMN_REM * long.rem + 16), "room beside the document").toBeGreaterThanOrEqual(BESIDE_DOCUMENT);
     boxes.push(await readCode());
     expect(boxes[1]!.hidden, "long code scrolls in its box").toBeGreaterThan(1);
     expect(long.code.height).toBeGreaterThan(short.code.height);

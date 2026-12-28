@@ -25,8 +25,6 @@ import { ReviewList } from './ReviewList';
 /** Why no comparison was made, for the states that have a next step; `app-only` has no Git. */
 const UNMEASURED: Partial<Record<MapEvidenceAvailability, 'unmeasured' | 'unmeasuredNoGit'>> = { 'no-paths': 'unmeasured', unreadable: 'unmeasuredNoGit' };
 const OPEN_MAP = controlClass({ shape: 'chip', size: 'md', hoverSurface: 'lift', hoverInk: 'strong', className: 'flex-none border-[color:var(--color-border-soft)]' });
-/** The rows' own padding reaches back to the page's left edge, so their marks stand under its title. */
-const LIST_GUTTER = 'pl-[max(1.75rem,calc((100%_-_var(--page-max))/2_+_1.75rem))]';
 const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 
 type CheckGroup = RecheckGroup & { reason: 'names-gone' | 'area-behind' };
@@ -94,7 +92,7 @@ export function RecheckSection({ reading, board, queue, list, listId, onOpenFold
     };
     return <section aria-labelledby={headingId} aria-busy={busy} data-testid="recheck-section" data-recheck-total={busy ? undefined : remaining} className="flex min-h-0 flex-1">
       <h2 id={headingId} className="sr-only">{t('title')}</h2>
-      <div id={listId} onClickCapture={list.onClickCapture} className={cn('box-content flex w-76 flex-none flex-col border-r border-[color:var(--color-divider)] pr-3 @max-fold/page:w-auto @max-fold/page:flex-1 @max-fold/page:border-r-0', LIST_GUTTER, !list.isShown && FOLDED_AWAY)}>
+      <div id={listId} onClickCapture={list.onClickCapture} className={cn('flex w-77 flex-none flex-col border-r border-[color:var(--color-divider)] px-2 @max-fold/page:w-auto @max-fold/page:flex-1 @max-fold/page:border-r-0 @max-fold/page:px-7', !list.isShown && FOLDED_AWAY)}>
         <div ref={listScroll} className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto pt-3">
           <div className="space-y-4 px-3 pb-4 empty:hidden">{notices}</div>
           <ReviewList queue={queue} areaOf={board.areaOf} heightsKey={`${folder}:review-list`} onEnter={enter} />

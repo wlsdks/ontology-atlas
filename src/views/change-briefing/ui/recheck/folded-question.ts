@@ -10,7 +10,7 @@ export const FOLDED_QUESTION = {
   wrapper: '@max-[44rem]/code:contents',
   code: '@max-[44rem]/code:order-1 @max-[44rem]/code:mb-5',
   changed: '@max-[44rem]/code:order-2 @max-[44rem]/code:mt-0 @max-[44rem]/code:mb-5 @max-[44rem]/code:grid-cols-1 @max-[44rem]/code:gap-y-3',
-  document: '@max-[44rem]/code:order-2 @max-[44rem]/code:-mx-6',
+  document: '@max-[44rem]/code:order-2 @max-[44rem]/code:-mr-6',
   /** Out to the pane's edges over its own 24 px gutter. Its presses stand in the room the pane keeps clear for it, so reaching one never scrolls. */
   answers:
     '@max-[44rem]/code:[&_:is(a,button,input)]:-scroll-mb-26 @max-[44rem]/code:sticky @max-[44rem]/code:bottom-0 @max-[44rem]/code:z-10 @max-[44rem]/code:order-3 @max-[44rem]/code:-mx-6 @max-[44rem]/code:mt-auto @max-[44rem]/code:grid @max-[44rem]/code:auto-cols-fr @max-[44rem]/code:grid-flow-col @max-[44rem]/code:gap-3 @max-[44rem]/code:space-y-0 @max-[44rem]/code:border-t @max-[44rem]/code:border-[color:var(--color-divider)] @max-[44rem]/code:bg-[color:var(--color-canvas)] @max-[44rem]/code:px-6 @max-[44rem]/code:pt-3 @max-[44rem]/code:pb-3.5',

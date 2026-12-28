@@ -1,13 +1,16 @@
 import { useCallback, useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import type { CitedCode } from '@/shared/contract/document-recheck';
+import { cn } from '@/shared/lib/cn';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import type { ReviewQueue } from '../../model/use-review-queue';
 import { AnswerColumn } from './AnswerColumn';
 import { questionOf, useRowLine } from './recheck-copy';
-import { ReviewedDocument, useReviewedDocument } from './ReviewedDocument';
+import { REVIEW_COLUMN, ReviewedDocument, useReviewedDocument } from './ReviewedDocument';
 import { ReasonMark } from './ReviewList';
 
+/** The reader's gutter reaches back so its text starts under the pane's name. */
+const BESIDE_HEAD = 'ml-4 @max-[44rem]/pane:-ml-4';
 const HEADING = 'mt-2 text-question font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] outline-hidden [overflow-wrap:anywhere] [word-break:keep-all]';
 
 /** The whole document, with the question standing in it: under its first paragraph for one left open, under its title for a text that changed. */
@@ -17,8 +20,8 @@ export function DocumentQuestion({ queue, board, code }: { queue: ReviewQueue; b
   const [isRead, setRead] = useState(false);
   const onBodyPainted = useCallback(() => setRead(true), []);
   const card = <AskedInText queue={queue} board={board} code={code} isReading={doc !== null && !isRead} />;
-  if (doc === null) return <div className="mx-auto max-w-[var(--measure-doc-column)] px-[var(--measure-doc-gutter)] py-8">{card}</div>;
-  return <ReviewedDocument doc={doc} onBodyPainted={onBodyPainted} inset={{ place: row.reason === 'raised' ? 'lead' : 'title', block: card }} />;
+  if (doc === null) return <div className={cn(REVIEW_COLUMN, BESIDE_HEAD, 'px-[var(--measure-doc-gutter)] py-8')}>{card}</div>;
+  return <ReviewedDocument className={BESIDE_HEAD} doc={doc} onBodyPainted={onBodyPainted} inset={{ place: row.reason === 'raised' ? 'lead' : 'title', block: card }} />;
 }
 
 function AskedInText({ queue, board, code, isReading }: { queue: ReviewQueue; board: RecheckBoard; code: CitedCode | null; isReading: boolean }) {

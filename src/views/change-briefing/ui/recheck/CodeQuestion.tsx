@@ -25,7 +25,7 @@ export function CodeQuestion({ queue, board, code, isRead, isUnread }: { queue: 
   /** What a document the folder no longer holds said. */
   const says = doc === null ? (code?.says ?? row.summary) : null;
   return <div data-testid="review-asks" aria-busy={isReading} className="@container/code flex min-h-full flex-col">
-    <div className={cn('flex min-w-0 flex-1 flex-col gap-5 px-8 pt-6 @max-[44rem]/code:px-6', FOLDED_QUESTION.column)}>
+    <div className={cn('flex min-w-0 flex-1 flex-col gap-5 pt-6 pr-8 pl-14 @max-[44rem]/code:px-6', FOLDED_QUESTION.column)}>
       <div className={cn('grid grid-cols-[minmax(0,1fr)_17rem] gap-x-10 @min-[64rem]/code:grid-cols-[minmax(0,1fr)_28rem] @min-[64rem]/code:gap-x-12', FOLDED_QUESTION.wrapper)}>
         <div className={cn('min-w-0', FOLDED_QUESTION.wrapper)}>
           <h3 data-asked tabIndex={-1} data-testid="review-asked" className="text-question font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] outline-hidden [overflow-wrap:anywhere] [word-break:keep-all] @max-[44rem]/code:mb-5">{t(questionOf(row), { concept: row.name })}</h3>
@@ -38,7 +38,7 @@ export function CodeQuestion({ queue, board, code, isRead, isUnread }: { queue: 
         </div>
       </div>
       <CitedEvidence key={key} row={row} code={code} isRead={isRead} changes={changes} />
-      {doc ? <div data-testid="review-document" className={cn('-mt-4', FOLDED_QUESTION.document)}><ReviewedDocument key={key} doc={doc} /></div> : null}
+      {doc ? <div data-testid="review-document" className={cn('-mt-4 -ml-10', FOLDED_QUESTION.document)}><ReviewedDocument key={key} doc={doc} /></div> : null}
     </div>
   </div>;
 }
