@@ -395,7 +395,7 @@ test("gives words back that never left the page, and none that may have arrived"
   await expect(box(page)).toHaveValue("");
 });
 
-for (const { kind, text } of [{ kind: "command-entered", text: "/model" }, { kind: "typed-only", text: "!ls" }]) {
+for (const { kind, text } of [{ kind: "command-entered", text: "/model" }, { kind: "typed-only", text: "!ls" }] as const) {
   test(`shows the terminal for ${text}, which is ${kind}`, async ({ page }) => {
     await openTalk(page, { talk: answeredTalk("en") });
     await talkEnds(page, { send: { kind: "done", did: { kind } } });
