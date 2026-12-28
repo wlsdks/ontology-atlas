@@ -131,7 +131,14 @@ impl Scene {
     }
 
     fn send(&self, text: &str) -> Result<Sent, NotTyped> {
-        self.desk.terminals.send(&self.id, &Self::message(text))
+        let before = self.keys().len();
+        let sent = self.desk.terminals.send(&self.id, &Self::message(text));
+        // The Return is typed then, and the agent has yet to read it.
+        if matches!(sent, Ok(Sent::Entered | Sent::CommandEntered)) {
+            let is_read = || self.keys().len() > before;
+            until("its Return", is_read, || self.screen.text());
+        }
+        sent
     }
 
     fn refuses_a_question(&self) {

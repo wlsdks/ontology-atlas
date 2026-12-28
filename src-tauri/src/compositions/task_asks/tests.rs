@@ -68,9 +68,11 @@ my $hooks = decode_json(join "", <$file>)->{hooks};
 open(my $requests, "<", "$ENV{HOME}/requests") or die;
 my @asked;
 for my $request (<$requests>) {
-  my $hook = $hooks->{decode_json($request)->{hook_event_name}}[0]{hooks}[0];
+  my $name = decode_json($request)->{hook_event_name};
+  my $hook = $hooks->{$name}[0]{hooks}[0];
   my $pid = open2(my $out, my $in, $hook->{command}, @{$hook->{args}});
   print $in $request; close $in;
+  waitpid($pid, 0) if $name ne "PermissionRequest"; # What it tells comes in the order it is told.
   push @asked, $out;
 }
 my $n = 0;
