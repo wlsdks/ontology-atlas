@@ -60,7 +60,7 @@ const NO_HEARER = () => {};
 /** What a question on the page is not about. */
 const STEPS_BACK = "opacity-(--opacity-stepped-back)";
 /** Every uncommitted file with its lines, and the next commit. */
-export function ChangesView({ vaultPath, documentNames, status, changes: { read, refresh, listRef }, name, acts, readAgain, document: askedDocument, onDocumentRead, onOpenCommit, onPull, said: saidOfStash, listSeat }: {
+export function ChangesView({ vaultPath, documentNames, status, changes: { read, refresh, listRef }, name, acts, readAgain, document: askedDocument, onDocumentRead, onOpenCommit, onPull, said: saidOfStash, toSee, onSeen, listSeat }: {
   vaultPath: string;
   /** What the reader calls the folder's documents, by path below the folder. */
   documentNames: ReadonlyMap<string, string>;
@@ -81,6 +81,9 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
   onOpenCommit: (opened: OpenedCommit) => void;
   /** The bar's own Pull. */
   onPull: () => void;
+  /** A file to open once the files are read. */
+  toSee: string | null;
+  onSeen: () => void;
   /** In the title bar: where the press that brings the list stands on a narrow page. */
   listSeat: HTMLElement | null;
 }) {
@@ -212,6 +215,21 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
     // eslint-disable-next-line react-hooks/set-state-in-effect -- an address asks once, then gives up its document
     if (askedDocument && (askedPath !== null || isAnswered)) openAsked(askedPath);
   }, [askedDocument, askedPath, isAnswered]);
+  const seePath = useEffectEvent((path: string) => {
+    if (rows.some((row) => row.path === path)) {
+      if (!listed.some((row) => row.path === path)) {
+        setNarrowing(NOT_NARROWED);
+        setLeftOutOnly(null);
+      }
+      readFile(path);
+    }
+    onSeen();
+  });
+  const isShown = shown !== null;
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a press asks once, then the file is only one of them
+    if (toSee !== null && isShown) seePath(toSee);
+  }, [toSee, isShown]);
   const wordsOfRow = useRowWords();
   const toast = useToast();
   const revealFailure = useRevealFailure();
@@ -397,7 +415,6 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
           (discards.isAsking || conflicts.isAsking) && STEPS_BACK,
         )}
       >
-        {saidOfStash}
         {operation !== null ? (
           <div ref={placeRef} className={cn("shrink-0 pt-3.5", LIST_END, !list.isShown && "@max-fold/page:border-b @max-fold/page:border-[color:var(--color-divider)] @max-fold/page:px-(--git-edge) @max-fold/page:pb-3")}>
             {merge.place}
@@ -438,6 +455,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
             />
             <FilesHeading
               className={away}
+              said={saidOfStash}
               total={isNarrowed(narrowing) ? kept.length : shown.total}
               lines={linesInView}
               ticked={tickedInView}

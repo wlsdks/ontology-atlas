@@ -46,7 +46,7 @@ export function CommitsHead({ place, looked, refs, fork, agent, files, acts, onN
   const says = useTranslations("atlasGit.place");
   const { factsOf, agentOf } = useCommitsFacts();
   const name = looked?.worktree?.folderName ?? looked?.name ?? ("name" in place ? place.name : "");
-  const head = (more: { kept?: 1 | 3; facts?: ReactNode; isAnswer?: boolean; agent?: ReturnType<typeof agentOf>; note?: ReactNode; press?: ReactNode }) => (
+  const head = (more: { kept?: 1 | 3; facts?: ReactNode; answer?: object; agent?: ReturnType<typeof agentOf>; note?: ReactNode; press?: ReactNode }) => (
     <PlaceHead kind={place.kind} name={name} facts={factsOf(looked, fork)} {...more} />
   );
   if (looked === null || refs === null) return head({});
@@ -54,17 +54,22 @@ export function CommitsHead({ place, looked, refs, fork, agent, files, acts, onN
   const isCurrent = looked.branch?.isCurrent === true;
   const { said } = acts;
   if (isCurrent && place.kind === "branch" && said !== null && "branch" in said && said.branch === place.name) {
-    if (said.kind === "back") return head({ isAnswer: true, facts: t("back", { count: said.files }) });
-    const { leftCommit } = said;
-    const facts = said.stash !== null ? t("switchedStashed", { count: said.files }) : t("switched", { count: said.files });
-    const note = [said.from === null ? null : t.rich("from", { branch: said.from, b: (words) => <span key="from" className="font-mono text-label">{words}</span> }), said.leftCommit === null ? null : t.rich("leftCommit", { commit: said.leftCommit.slice(0, 7), b: (words) => <span key="left" className="font-mono text-label">{words}</span> }), said.isHookLeftOut ? t("hookLeftOut") : null].filter(Boolean);
+    if (said.kind === "back") return head({ answer: said, facts: t("back", { count: said.files }) });
+    const { leftCommit, from } = said;
+    const lines: ReactNode[] = [
+      ...(from === null ? [] : [t.rich("from", { branch: from, b: (words) => <span className="font-mono text-label">{words}</span> })]),
+      ...(said.stash !== null && from !== null ? [t("backBrings")] : []),
+      ...(leftCommit === null ? [] : [t("leftKept"), t("leftKeep")]),
+      ...(said.isUnseen ? [t("unseen")] : []),
+      ...(said.isHookLeftOut ? [t("hookLeftOut")] : []),
+    ];
     return head({
-      isAnswer: true,
-      facts,
-      note: note.length === 0 ? null : note.map((words, at) => <span key={at}>{at > 0 ? " " : null}{words}</span>),
+      answer: said,
+      facts: said.stash !== null ? t("switchedStashed", { count: said.files }) : t("switched", { count: said.files }),
+      note: lines.length === 0 ? null : lines.map((words, at) => <p key={at}>{words}</p>),
       press: leftCommit !== null ? (
-        <AnswerPress onClick={() => onNewBranch({ name: leftCommit.slice(0, 7), commit: leftCommit })}>{t("newBranch")}</AnswerPress>
-      ) : said.from === null ? undefined : <AnswerPress busy={acts.running === "switch"} onClick={() => void acts.back()}>{t("goBack")}</AnswerPress>,
+        <AnswerPress onClick={() => onNewBranch({ name: leftCommit.hash.slice(0, 7), commit: leftCommit.hash })}>{t("newBranchAsks")}</AnswerPress>
+      ) : from === null ? undefined : <AnswerPress busy={acts.running === "switch"} onClick={() => void acts.back()}>{t("goBack")}</AnswerPress>,
     });
   }
 
@@ -83,7 +88,7 @@ export function CommitsHead({ place, looked, refs, fork, agent, files, acts, onN
   }
   const { start } = looked;
   if (place.kind === "tag" && start !== null) {
-    return head({ note: t("tagNote"), press: <Button size="sm" data-testid="git-branch-from" onClick={() => onNewBranch({ name: looked.name, commit: start })}>{t("newBranch")}</Button> });
+    return head({ note: t("tagNote"), press: <Button size="sm" data-testid="git-branch-from" onClick={() => onNewBranch({ name: looked.name, commit: start })}>{t("newBranchAsks")}</Button> });
   }
   const goal = isCurrent ? null : goalOf(refs, place);
   if (goal === null) return head({});

@@ -15,8 +15,8 @@ export type SideRow =
   | { kind: "folder"; key: string; name: string; count: number; isOpen: boolean; branches: readonly LocalBranch[] | null }
   /** The commit that is checked out alone, on no branch. */
   | { kind: "head"; key: string; hash: string }
-  /** `title` is the whole name, or the folder of a worktree. `isDropped`: a deleted stash that can still be put back. */
-  | { kind: "name"; key: string; place: GitPlace; level: SideLevel; name: string; title: string; branch: LocalBranch | null; isDropped?: true }
+  /** `title` is the whole name, or the folder of a worktree. `isDropped`: a deleted stash that can still be put back. `isLeft`: a commit a switch left on no branch. */
+  | { kind: "name"; key: string; place: GitPlace; level: SideLevel; name: string; title: string; branch: LocalBranch | null; isDropped?: true; isLeft?: true }
   /** Nothing opens: the commit it is set to stands beside it. */
   | { kind: "submodule"; key: string; path: string; hash: string }
   | { kind: "note"; key: string; says: "noStashes" | "noMatch" }
@@ -59,6 +59,8 @@ export function foldsOver(refs: ListedRefs, place: GitPlace): string[] {
       return ["tags"];
     case "stash":
       return ["stashes"];
+    case "left":
+      return ["branches"];
     case "worktree":
       return ["worktrees"];
     default:
@@ -75,7 +77,7 @@ export const namesIn = (refs: ListedRefs): number => refs.branches.length + refs
  * Every line of the sidebar in order. `folds` is what a person folded or unfolded, by section and by
  * `section/folder`; while `typed` holds words everything that matches stands unfolded.
  */
-export function sideRows({ refs, folds, typed, changes, hasOntology, dropped = [] }: {
+export function sideRows({ refs, folds, typed, changes, hasOntology, dropped = [], left = [] }: {
   refs: ListedRefs | null;
   folds: ReadonlyMap<string, boolean>;
   typed: string;
@@ -83,6 +85,8 @@ export function sideRows({ refs, folds, typed, changes, hasOntology, dropped = [
   changes: number | null;
   hasOntology: boolean;
   dropped?: readonly Stash[];
+  /** Commits a switch left behind on no branch. */
+  left?: readonly { hash: string; title: string }[];
 }): SideRow[] {
   const rows: SideRow[] = [
     { kind: "place", key: "changes", place: CHANGES, count: changes === 0 ? null : changes },
@@ -123,10 +127,13 @@ export function sideRows({ refs, folds, typed, changes, hasOntology, dropped = [
     }
     const base = DEFAULT_BRANCHES.find((name) => refs.branches.some((branch) => branch.name === name));
     const wholeName = (branch: LocalBranch) => nameRow({ kind: "branch", name: branch.name }, 1, branch.name, branch.name, branch);
+    const leftRows = left
+      .filter(({ hash, title }) => matches(title || hash) && !refs.branches.some((branch) => branch.hash === hash))
+      .map(({ hash, title }): SideRow => ({ kind: "name", key: placeId({ kind: "left", hash }), place: { kind: "left", hash }, level: 2, name: title || hash.slice(0, 7), title: title || hash, branch: null, isLeft: true }));
     const order = (branch: LocalBranch) => (branch.isCurrent ? 0 : branch.name === base ? 1 : 2);
     return [
       ...(alone === null ? [] : [{ kind: "head", key: "head", hash: alone } as const]),
-      ...loose.sort((a, b) => order(a) - order(b)).map(wholeName),
+      ...loose.sort((a, b) => order(a) - order(b)).flatMap((branch) => (branch.isCurrent ? [wholeName(branch), ...leftRows] : [wholeName(branch)])),
       ...[...folders].flatMap(([folder, held]): SideRow[] => {
         const key = `branches/${folder}`;
         const open = isOpen(key, false);

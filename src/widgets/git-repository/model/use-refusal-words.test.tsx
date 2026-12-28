@@ -27,6 +27,7 @@ const REASONS: [BranchRefusal, string | null][] = [
   [{ kind: "unsettled", files }, "src/a.ts"],
   [{ kind: "filtered", files }, "src/a.ts"],
   ...(["hidden-edit", "only-announced", "in-place-of-committed"] as const).map((because): [BranchRefusal, string] => [{ kind: "not-stashable", files, because }, "src/a.ts"]),
+  ...(["converted", "being-written", "marked", "unmovable", "left-beside"] as const).map((kind): [BranchRefusal, string] => [{ kind, files }, "src/a.ts"]),
   [{ kind: "staged-here", files }, "src/a.ts"],
   [{ kind: "not-fetched", files }, "src/a.ts"],
   [{ kind: "branch-gone", branch: "main" }, "main"],

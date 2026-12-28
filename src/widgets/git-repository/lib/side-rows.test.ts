@@ -75,7 +75,18 @@ it("finds where the commits of each place begin, and none for a name that is gon
   expect(lookedAt(REFS, { kind: "branch", name: "gone" })).toBeNull();
 });
 
-it.each(["changes", "branch:feat/a:b", "worktree:/a b/c", `stash:${at(9)}`])("names %s in the address and reads it back", (id) => {
+it.each(["changes", "branch:feat/a:b", "worktree:/a b/c", `stash:${at(9)}`, `left:${at(9)}`])("names %s in the address and reads it back", (id) => {
   expect(placeId(placeOfId(id)!)).toBe(id);
 });
 it.each(["", "branch:", "elsewhere", "folder:/x"])("reads %j as no place", (id) => expect(placeOfId(id)).toBeNull());
+
+it("keeps a commit that was left behind under the checked-out branch, until a branch stands at it", () => {
+  const under = (left: { hash: string; title: string }[]) => {
+    const rows = read({ left });
+    const now = rows.findIndex((row) => row.kind === "name" && row.branch?.isCurrent === true);
+    return rows[now + 1];
+  };
+  expect(under([{ hash: at(70), title: "try a wider list" }])).toMatchObject({ key: `left:${at(70)}`, name: "try a wider list", isLeft: true });
+  const held = REFS.branches.find((branch) => !branch.isCurrent)!.hash;
+  expect(under([{ hash: held, title: "try a wider list" }])).not.toHaveProperty("isLeft");
+});

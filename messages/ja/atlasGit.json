@@ -517,12 +517,12 @@
     "noMatch": "一致する名前がありません",
     "more": "ほか{count, number}件",
     "notInDefault": "{branch}にないコミット",
-    "dropped": "削除済み",
-    "openIn": "ワークツリー{folder}で開いています"
+    "dropped": "元に戻す",
+    "openIn": "ワークツリー{folder}で開いています",
+    "left": "離れたコミット"
   },
   "place": {
     "notHeld": "{count, plural, =0 {コミットはすべて{branch}にあります} other {{branch}にないコミット#件}}",
-    "stashedAt": "{when}、{branch}から",
     "apart": "{branch}とつながらないコミット{count, number}件",
     "agentWorks": "エージェントが作業中です",
     "agentWaits": "エージェントが返答を待っています",
@@ -546,7 +546,7 @@
     "willAsk": "切り替える前に、ファイル{count, number}件をどうするか選びます",
     "remoteNote": "切り替えると、このフォルダに同じ名前のブランチができます",
     "tagNote": "新しいブランチはこのコミットから始まります",
-    "askTitle": "未コミットのファイル{count, number}件を持っていきますか？",
+    "askTitle": "未コミットのファイル{count, number}件をどうしますか？",
     "askBody": "<b>{branch}</b>に切り替えます。",
     "askOpenTitle": "{branch}に切り替えますか？",
     "askOpenAgent": "このフォルダでエージェントが開いています。これから書く内容は{branch}に残ります。",
@@ -568,12 +568,11 @@
     "switched": "{count, plural, =0 {切り替えました。} other {切り替えました。ファイル#件も持ってきました。}}",
     "switchedStashed": "切り替えました。ファイル{count, number}件はStashesにあります。",
     "back": "{count, plural, =0 {戻りました。} other {戻りました。ファイル#件も元のままです。}}",
-    "from": "前のブランチは<b>{branch}</b>",
+    "from": "前のブランチは<b>{branch}</b>です。",
     "hookLeftOut": "リポジトリのpost-checkoutは実行していません。",
     "goBack": "元に戻る",
-    "popNote": "戻すとChangesに現れます。",
-    "popped": "{count, plural, =0 {ファイルが戻りました} other {ファイル#件が戻りました}}",
-    "poppedNote": "未コミットのまま、前と同じです。",
+    "popNote": "戻すとChangesに入ります。",
+    "popped": "{count, plural, =0 {ファイルが戻りました。} other {ファイル#件が戻りました。}}",
     "stashAgain": "もう一度スタッシュ",
     "kept": {
       "staging-not-restored": "内容はすべて戻りましたが、ステージの状態は戻っていません。スタッシュはStashesに残っています。",
@@ -583,7 +582,6 @@
     "dropAskNote": "Atlasを閉じるまで元に戻せます。",
     "dropYes": "削除",
     "dropped": "スタッシュを削除しました。",
-    "droppedNote": "Atlasを閉じるまで、{count, plural, =0 {} other {ファイル#件を}}元に戻せます。",
     "putBack": "元に戻す",
     "answerAgent": "返答しに行く",
     "seeWork": "作業で見る",
@@ -591,20 +589,46 @@
     "unknown": "終わったかどうか分かりません。画面は今のリポジトリの状態です。",
     "stashWay": {
       "title": "スタッシュ",
-      "note": "Stashesに入れておきます。戻すと元に戻ります。"
+      "note": "Stashesに入れておきます。戻すと元に戻ります。",
+      "noteBack": "Stashesに入れておきます。元に戻ると、ファイルも取り出します。"
     },
-    "notKeptTitle": "ファイル{count, number}件はスタッシュできません",
-    "notKeptBody": "スタッシュすると内容がそのまま残りません。代わりに持っていってください。",
+    "notKeptTitle": "今回はファイルを持っていく必要があります",
+    "notKeptBody": "スタッシュすると下の{count, number}件の内容が変わることがあります。持っていけば{total, number}件すべてそのままです。",
     "blockedNotKeptBody": "切り替え先のファイルがこのファイルを上書きし、スタッシュしても内容がそのまま残りません。先にコミットしてから、もう一度行ってください。",
-    "changedMeanwhile": "スタッシュ中に変わったファイル：{name}{more, plural, =0 {} other {ほか#件}}。戻す前に確認してください。",
-    "leftCommit": "コミット<b>{commit}</b>は今どのブランチにもありません。",
-    "stashEnd": {
-      "made": "ファイル{count, number}件をここに入れました。",
-      "put-back": "元に戻しました。ファイル{count, number}件があります。",
-      "not-switched": "切り替えできませんでした。ファイルはここにあります。",
-      "unclear": "切り替わったかどうか分かりません。ファイルはここにあります。",
-      "not-returned": "戻りましたが、ファイルはまだこのスタッシュにあります。"
-    }
+    "bringAndSwitch": "持っていって切り替え",
+    "switchAgain": "もう一度切り替え…",
+    "seeFiles": "ファイルを見る",
+    "savedTitle": "切り替えていません",
+    "savedKept": "未コミットのファイル{count, number}件はすべて残っています。",
+    "savedBody": "エディタなど別のプログラムがファイルを保存したため、中止しました。",
+    "savedList": "その間に保存されたファイル",
+    "backBrings": "元に戻ると、ファイルも取り出します。",
+    "unseen": "フォルダのファイルまですべて変わったかは確認できませんでした。",
+    "stashedFiles": "スタッシュしたファイル{count, number}件",
+    "stashFrom": "<b>{branch}</b>から",
+    "allHere": "{count, number}件すべてこのスタッシュにあります。",
+    "notSwitched": "切り替えできませんでした。",
+    "stillOn": "ブランチは<b>{branch}</b>のままです。",
+    "nowOn": "ブランチは<b>{branch}</b>に変わりました。",
+    "unclearEnd": "切り替えが最後まで終わったかは確認できませんでした。",
+    "unclearStash": "フォルダからファイルがすべてなくなったかは確認できませんでした。",
+    "alsoInFolder": "その間に保存され、フォルダにも残っているファイル：{files}",
+    "because": {
+      "locked": "別のGitが書き込み中でした：{files}",
+      "in-way": "次のファイルが上書きされるため中止しました：{files}",
+      "being-written": "別のプログラムが次のファイルを保存しました：{files}",
+      "unwritable": "Gitがフォルダに書き込めませんでした{files, select, none {。} other {：{files}}}",
+      "disk-full": "ディスクに空きがありませんでした。",
+      "moved": "その間にブランチかコミットが別の場所で変わりました。"
+    },
+    "notReturned": "戻りましたが、ファイルはまだこのスタッシュにあります。",
+    "putBackDone": "元に戻しました。",
+    "seeChanges": "Changesを見る",
+    "leftKept": "離れたコミットは残っています。",
+    "leftKeep": "長く残すには、新しいブランチに入れてください。",
+    "leftNewBranch": "そのコミットから新しいブランチ…",
+    "newBranchAsks": "新しいブランチ…",
+    "leftFacts": "<b>{commit}</b>、離れたコミット"
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other {ほか#件}}",
@@ -637,7 +661,12 @@
       "revert": "先にリバートを完了するか中止してください。",
       "patches": "先にパッチの適用を完了するか中止してください。",
       "bisect": "先に二分探索（bisect）を終えてください。"
-    }
+    },
+    "converted": "スタッシュしていません。Gitは次のファイルを変換し、同じ内容には戻せません：{files}。先にコミットしてください。",
+    "beingWritten": "何も変わっていません。エディタなど別のプログラムがその間に次のファイルを保存しました：{files}。確認してからもう一度押してください。",
+    "marked": "スタッシュしていません。次のファイルにはGitが変更を無視する印が付いています：{files}。先にターミナルで印を外してください。",
+    "unmovable": "何も変わっていません。フォルダの権限のため、次のファイルを動かせません：{files}。権限を変えてからもう一度行ってください。",
+    "leftBeside": "以前に途中で切れたスタッシュのファイルを取り戻し、次の名前で隣に置きました：{files}。もう一度押すと続けます。"
   },
   "finder": {
     "find": "ブランチを検索",

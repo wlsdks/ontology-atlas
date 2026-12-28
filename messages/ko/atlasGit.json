@@ -517,12 +517,12 @@
     "noMatch": "맞는 이름이 없어요",
     "more": "외 {count, number}개",
     "notInDefault": "{branch}에 없는 커밋",
-    "dropped": "지움",
-    "openIn": "워크트리 {folder}에 열려 있어요"
+    "dropped": "되돌리기",
+    "openIn": "워크트리 {folder}에 열려 있어요",
+    "left": "떠나온 커밋"
   },
   "place": {
     "notHeld": "{count, plural, =0 {커밋이 모두 {branch}에 있어요} other {{branch}에 없는 커밋 #개}}",
-    "stashedAt": "{when}, {branch}에서",
     "apart": "커밋 {count, number}개, {branch}에서 갈라진 브랜치가 아니에요",
     "agentWorks": "에이전트가 작업 중이에요",
     "agentWaits": "에이전트가 답을 기다려요",
@@ -546,7 +546,7 @@
     "willAsk": "Switch하면 파일 {count, number}개를 어떻게 할지 먼저 골라요",
     "remoteNote": "Switch하면 이 폴더에 같은 이름의 브랜치가 생겨요",
     "tagNote": "새 브랜치가 이 커밋에서 시작해요",
-    "askTitle": "커밋 안 한 파일 {count, number}개를 가져갈까요?",
+    "askTitle": "커밋 안 한 파일 {count, number}개를 어떻게 할까요?",
     "askBody": "<b>{branch}</b> 브랜치로 옮겨요.",
     "askOpenTitle": "{branch} 브랜치로 Switch할까요?",
     "askOpenAgent": "이 폴더에 에이전트가 열려 있어요. 앞으로 쓰는 내용은 {branch} 브랜치에 남아요.",
@@ -568,12 +568,11 @@
     "switched": "{count, plural, =0 {Switch했어요.} other {Switch했어요. 파일 #개도 가져왔어요.}}",
     "switchedStashed": "Switch했어요. 파일 {count, number}개는 Stashes에 있어요.",
     "back": "{count, plural, =0 {돌아왔어요.} other {돌아왔어요. 파일 #개도 그대로예요.}}",
-    "from": "이전 브랜치는 <b>{branch}</b>",
+    "from": "이전 브랜치는 <b>{branch}</b>예요.",
     "hookLeftOut": "저장소의 post-checkout은 실행하지 않았어요.",
     "goBack": "돌아가기",
-    "popNote": "Pop하면 Changes로 돌아와요.",
-    "popped": "{count, plural, =0 {파일이 돌아왔어요} other {파일 #개가 돌아왔어요}}",
-    "poppedNote": "커밋 안 한 채로 전과 같아요.",
+    "popNote": "Pop하면 Changes로 돌아가요.",
+    "popped": "{count, plural, =0 {파일이 돌아왔어요.} other {파일 #개가 돌아왔어요.}}",
     "stashAgain": "다시 Stash",
     "kept": {
       "staging-not-restored": "내용은 모두 돌아왔지만 스테이징은 돌아오지 않았어요. Stash는 Stashes에 남아 있어요.",
@@ -583,7 +582,6 @@
     "dropAskNote": "Atlas를 닫기 전까지 되돌릴 수 있어요.",
     "dropYes": "지우기",
     "dropped": "Stash를 지웠어요.",
-    "droppedNote": "Atlas를 닫기 전까지 {count, plural, =0 {} other {파일 #개를 }}되돌릴 수 있어요.",
     "putBack": "되돌리기",
     "answerAgent": "답하러 가기",
     "seeWork": "작업에서 보기",
@@ -591,20 +589,46 @@
     "unknown": "끝났는지 알 수 없어요. 화면은 지금 저장소의 상태예요.",
     "stashWay": {
       "title": "Stash",
-      "note": "Stashes에 넣어 둬요. Pop하면 돌아와요."
+      "note": "Stashes에 넣어 둬요. Pop하면 돌아와요.",
+      "noteBack": "Stashes에 넣어 둬요. 돌아가면 파일도 꺼내요."
     },
-    "notKeptTitle": "파일 {count, number}개는 Stash할 수 없어요",
-    "notKeptBody": "이 파일은 Stash하면 내용이 똑같이 남지 않아요. 대신 가져가세요.",
+    "notKeptTitle": "이번에는 파일을 가져가야 해요",
+    "notKeptBody": "Stash하면 아래 {count, number}개의 내용이 달라질 수 있어요. 가져가면 {total, number}개 모두 그대로예요.",
     "blockedNotKeptBody": "다른 브랜치의 파일이 이 파일을 덮어쓰고, Stash해도 내용이 똑같이 남지 않아요. 먼저 커밋한 뒤 다시 해 주세요.",
-    "changedMeanwhile": "Stash하는 동안 바뀐 파일: {name}{more, plural, =0 {} other { 외 #개}}. Pop하기 전에 확인하세요.",
-    "leftCommit": "커밋 <b>{commit}</b>: 이제 어느 브랜치에도 없어요.",
-    "stashEnd": {
-      "made": "파일 {count, number}개를 여기 넣었어요.",
-      "put-back": "되돌렸어요. 파일 {count, number}개가 다시 있어요.",
-      "not-switched": "Switch하지 못했어요. 파일은 여기 있어요.",
-      "unclear": "Switch했는지 알 수 없어요. 파일은 여기 있어요.",
-      "not-returned": "돌아왔지만 파일은 아직 이 Stash에 있어요."
-    }
+    "bringAndSwitch": "가져가고 Switch",
+    "switchAgain": "다시 Switch…",
+    "seeFiles": "파일 보기",
+    "savedTitle": "Switch하지 않았어요",
+    "savedKept": "커밋 안 한 파일 {count, number}개는 모두 남아 있어요.",
+    "savedBody": "편집기 같은 다른 프로그램이 파일을 저장해서 멈췄어요.",
+    "savedList": "그 사이 저장된 파일",
+    "backBrings": "돌아가면 파일도 꺼내요.",
+    "unseen": "폴더의 파일까지 다 바뀌었는지는 확인하지 못했어요.",
+    "stashedFiles": "Stash한 파일 {count, number}개",
+    "stashFrom": "<b>{branch}</b>에서",
+    "allHere": "{count, number}개 모두 이 Stash에 있어요.",
+    "notSwitched": "Switch하지 못했어요.",
+    "stillOn": "브랜치는 그대로 <b>{branch}</b>예요.",
+    "nowOn": "브랜치는 <b>{branch}</b>로 바뀌었어요.",
+    "unclearEnd": "Switch가 끝까지 됐는지는 확인하지 못했어요.",
+    "unclearStash": "폴더에서 파일이 다 빠졌는지는 확인하지 못했어요.",
+    "alsoInFolder": "그 사이 저장돼 폴더에도 남은 파일: {files}",
+    "because": {
+      "locked": "다른 Git이 쓰고 있었어요: {files}",
+      "in-way": "이 파일을 덮어쓰게 돼서 멈췄어요: {files}",
+      "being-written": "다른 프로그램이 이 파일을 저장했어요: {files}",
+      "unwritable": "Git이 폴더에 쓸 수 없었어요{files, select, none {.} other {: {files}}}",
+      "disk-full": "디스크에 남은 공간이 없었어요.",
+      "moved": "그 사이 브랜치나 커밋이 다른 곳에서 바뀌었어요."
+    },
+    "notReturned": "돌아왔지만 파일은 아직 이 Stash에 있어요.",
+    "putBackDone": "되돌렸어요.",
+    "seeChanges": "Changes 보기",
+    "leftKept": "떠나온 커밋은 남아 있어요.",
+    "leftKeep": "오래 두려면 새 브랜치에 담아 주세요.",
+    "leftNewBranch": "떠나온 커밋으로 New branch…",
+    "newBranchAsks": "New branch…",
+    "leftFacts": "<b>{commit}</b>, 떠나온 커밋"
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other { 외 #개}}",
@@ -637,7 +661,12 @@
       "revert": "먼저 리버트를 마치거나 중단하세요.",
       "patches": "먼저 패치 적용을 마치거나 중단하세요.",
       "bisect": "먼저 bisect를 끝내세요."
-    }
+    },
+    "converted": "Stash하지 않았어요. Git이 이 파일의 내용을 바꿔 저장하고 똑같이 되돌리지 못해요: {files}. 먼저 커밋하세요.",
+    "beingWritten": "바꾼 것이 없어요. 편집기 같은 다른 프로그램이 그 사이 이 파일을 저장했어요: {files}. 다시 보고 한 번 더 누르세요.",
+    "marked": "Stash하지 않았어요. Git이 변경을 무시하도록 표시된 파일이에요: {files}. 먼저 터미널에서 표시를 푸세요.",
+    "unmovable": "바꾼 것이 없어요. 이 폴더의 권한 때문에 이 파일을 옮길 수 없어요: {files}. 폴더의 권한을 바꾼 뒤 다시 하세요.",
+    "leftBeside": "전에 중간에 끊긴 Stash의 파일을 되찾았어요. 이 이름으로 옆에 두었어요: {files}. 다시 누르면 이어서 해요."
   },
   "finder": {
     "find": "브랜치 찾기",

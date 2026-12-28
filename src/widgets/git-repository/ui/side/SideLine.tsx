@@ -110,12 +110,13 @@ export function SideLine({ isLeaving = false, row, index, top, height, isOpen, r
         return null;
       case "name":
         if (row.isDropped) return t("side.dropped");
+        if (row.isLeft) return t("side.left");
         return notInDefault === null ? null : <><span aria-hidden>{notInDefault}</span><span className="sr-only">{t("place.notHeld", { count: notInDefault, branch: past?.defaultBranch ?? "" })}</span></>;
     }
   };
   const end = endOf();
 
-  const ink = isOpen || isCurrent ? INK.strong : row.kind === "folder" || row.kind === "submodule" || (row.kind === "name" && row.isDropped) ? INK.quiet : INK.plain;
+  const ink = isOpen || isCurrent ? INK.strong : row.kind === "folder" || row.kind === "submodule" || (row.kind === "name" && (row.isDropped || row.isLeft)) ? INK.quiet : INK.plain;
   const content = (
     <>
       <span aria-hidden className={cn("flex shrink-0 justify-end", MARK_SEAT[level], isCurrent || isOpen ? INK.strong : INK.quiet)}>{markOf()}</span>

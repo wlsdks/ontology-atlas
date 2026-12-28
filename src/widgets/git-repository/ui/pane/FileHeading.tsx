@@ -30,7 +30,7 @@ export function FileHeading({ file, words, tick, onRenew, press, place = null, c
   onRenew: ((path: string) => void) | null;
   /** At the right edge, after the line counts. */
   press?: ReactNode;
-  /** Which of the files it is and the way to its neighbours, shown while it is pinned at the top; its room stands always, so nothing moves for it. */
+  /** Before the counts: which of the files it is and the way to its neighbours, shown while it is pinned at the top; its room stands always, so nothing moves for it. */
   place?: { at: number; of: number; isPinned: boolean; onStep: (by: 1 | -1) => void } | null;
   /** Said or asked of the file: it stays under the heading wherever the reading is. */
   children?: ReactNode;
@@ -75,8 +75,6 @@ export function FileHeading({ file, words, tick, onRenew, press, place = null, c
             </span>
           ) : null}
         </h3>
-        {isRefused || words.instead !== null ? null : <LineCounts added={file.added} removed={file.removed} className="text-label" />}
-        {press}
         {place ? (
           <span className={cn("flex shrink-0 items-center gap-1", !place.isPinned && "invisible")}>
             <span data-testid="git-file-step" className="mr-1.5 text-label text-[color:var(--color-text-tertiary)] tabular-nums">{format.number(place.at)} / {format.number(place.of)}</span>
@@ -96,6 +94,8 @@ export function FileHeading({ file, words, tick, onRenew, press, place = null, c
             ))}
           </span>
         ) : null}
+        {isRefused || words.instead !== null ? null : <LineCounts added={file.added} removed={file.removed} className="text-label" />}
+        {press}
       </div>
       {onRenew ? (
         <PaneSentence warns press={{ label: t("files.again"), run: () => onRenew(file.path) }}>

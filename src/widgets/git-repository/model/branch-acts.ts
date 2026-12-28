@@ -1,7 +1,7 @@
 import type { Stash } from "@/shared/contract/git-history";
-import type { StashKept } from "@/shared/contract/branch-acts";
+import type { NotSwitched, StashKept } from "@/shared/contract/branch-acts";
 import type { AgentHere } from "@/shared/lib/git/use-agents-here";
-import type { BranchRefusal, Here, SwitchTo } from "@/shared/lib/git/repository/branch-acts";
+import type { BranchRefusal, ChangesGo, Here, SwitchTo } from "@/shared/lib/git/repository/branch-acts";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 
 import type { GitPlace } from "../lib/git-place";
@@ -18,6 +18,15 @@ export interface AskedFile {
   removed: number | null;
 }
 
+/**
+ * Whether a switch may put the uncommitted files into a stash on its way. With `false` it offers to bring them
+ * and nothing else; Stash in the title bar and Pop stay.
+ */
+const CAN_STASH_ON_SWITCH = true;
+
+/** What may become of the files, the first one chosen at first. */
+export const WAYS: readonly ChangesGo[] = CAN_STASH_ON_SWITCH ? ["bring", "stash"] : ["bring"];
+
 /** Asked once before a switch: what becomes of the uncommitted files, or whether to go while an agent is open here. */
 export interface SwitchQuestion {
   goal: SwitchGoal;
@@ -31,7 +40,7 @@ export interface SwitchQuestion {
   offers: SwitchOffer;
 }
 
-/** `both` until something stands against a way; `files` are the ones it is about. */
+/** `both` ways until something stands against one; `files` are the ones it is about. */
 export type SwitchOffer =
   | { kind: "both" }
   /** The other branch would write over them. */
@@ -39,18 +48,38 @@ export type SwitchOffer =
   /** A stash would not keep them as they are. */
   | { kind: "only-bring"; files: readonly string[] }
   /** In the way, and no stash holds them: `isIgnored` by Git, or not kept as they are. */
-  | { kind: "nothing"; files: readonly string[]; isIgnored: boolean };
+  | { kind: "nothing"; files: readonly string[]; isIgnored: boolean }
+  /** Nothing was switched: another program saved them during the press. */
+  | { kind: "saved-meanwhile"; files: readonly string[] };
 
 /** What the last act came to, said in the head of the place it opened. */
 export type BranchSaid =
-  /** `leftCommit` is on no branch now. `from` is where *Go back* leads; `null` from no branch. `files` came along, `stash` holds them otherwise. */
-  | { kind: "switched"; branch: string; from: string | null; files: number; stash: string | null; isHookLeftOut: boolean; leftCommit: string | null }
+  /**
+   * `leftCommit` is on no branch now. `from` is where *Go back* leads; `null` from no branch. `files` came along,
+   * `stash` holds them otherwise. `isUnseen`: nobody could look whether the folder's files are the branch's.
+   */
+  | { kind: "switched"; branch: string; from: string | null; files: number; stash: string | null; isHookLeftOut: boolean; isUnseen: boolean; leftCommit: LeftCommit | null }
   | { kind: "back"; branch: string; files: number }
   | { kind: "stashed"; stash: string; files: number; ended: StashEnd }
   | { kind: "popped"; files: number; message: string; kept: StashKept | null };
 
-/** What the act around a stash came to: the stash was all of it, or a switch that did not follow or may not have. */
-export type StashEnd = { kind: "made" } | { kind: "put-back" } | { kind: "not-switched"; changed: readonly string[] } | { kind: "unclear" } | { kind: "not-returned" };
+/** The commit that was checked out alone and that no branch, remote or tag holds. */
+export interface LeftCommit {
+  hash: string;
+  title: string;
+}
+
+/**
+ * What the act around a stash came to: the stash was all of it, or a switch that did not follow or may not have.
+ * `left` are uncommitted in the folder all the same, saved meanwhile by another program.
+ */
+export type StashEnd =
+  | { kind: "made"; left: readonly string[] }
+  | { kind: "put-back" }
+  | { kind: "not-switched"; because: NotSwitched; left: readonly string[] }
+  /** `asked` is the branch of the switch, `null` where only a stash was made; `here` is what is checked out, where it could be read. */
+  | { kind: "unclear"; asked: string | null; here: Here | null }
+  | { kind: "not-returned" };
 
 export const placeOfSaid = (said: BranchSaid): GitPlace =>
   said.kind === "stashed" ? { kind: "stash", hash: said.stash } : said.kind === "popped" ? { kind: "changes" } : { kind: "branch", name: said.branch };
@@ -67,12 +96,17 @@ interface BranchActsState {
   /** It ends in Rust whatever screen the person is on by then. */
   running: BranchAct | null;
   asked: SwitchQuestion | null;
+  /** Stands until the next act of Git, however often the person goes elsewhere and comes back. */
   said: BranchSaid | null;
   dropped: readonly DroppedStash[];
+  /** Left behind by a switch, until a branch is made at them. */
+  left: readonly LeftCommit[];
+  /** A changed file to open in Changes, once. */
+  toSee: string | null;
 }
 
 /** For as long as the app runs, so a deleted stash can be put back until Atlas closes. */
-export const branchActs = folderMemory<BranchActsState>("git-branch-acts", { running: null, asked: null, said: null, dropped: [] });
+export const branchActs = folderMemory<BranchActsState>("git-branch-acts", { running: null, asked: null, said: null, dropped: [], left: [], toSee: null });
 
 /** Why Switch, Stash and Pop change nothing now. */
 export type ActWait = "agentWorks" | "agentWaits" | "stopped" | "busy";
@@ -92,7 +126,7 @@ export function actWaitOf(here: readonly AgentHere[], status: GitStatusResult | 
 export function offerOver({ changed, new: added, ignored }: Extract<BranchRefusal, { kind: "in-way" }>, before: SwitchOffer): SwitchOffer {
   if (ignored.length > 0) return { kind: "nothing", files: ignored, isIgnored: true };
   const files = [...changed, ...added];
-  return before.kind === "only-bring" ? { kind: "nothing", files, isIgnored: false } : { kind: "only-stash", files };
+  return before.kind === "only-bring" || !CAN_STASH_ON_SWITCH ? { kind: "nothing", files, isIgnored: false } : { kind: "only-stash", files };
 }
 
 /** What is left once a stash would not keep `files` as they are: bringing them, unless that was refused before. */

@@ -31,6 +31,8 @@ export function SideOpener({ ref, fold, place, refs, reading }: {
         // The words a person gave it.
         if (looked?.kind === "stash") return looked.stash.message;
         return t("side.stashes");
+      case "left":
+        return t("side.left");
       case "worktree":
         return looked?.kind === "commits" ? looked.name : t("side.worktrees");
       default:

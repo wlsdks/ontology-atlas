@@ -30,11 +30,11 @@ export function useCommitsFacts() {
   return { factsOf, agentOf };
 }
 
-/** When a stash was made, and on which branch. */
-export function useStashFacts(): (stash: Stash) => string | null {
+/** When a stash was made. */
+export function useStashTime(): (stash: Stash) => string | null {
   const t = useTranslations("atlasGit");
   const format = useFormatter();
-  return ({ madeAt, branch }) => {
+  return ({ madeAt }) => {
     if (madeAt === null) return null;
     const at = new Date(madeAt);
     const now = new Date();
@@ -42,7 +42,6 @@ export function useStashFacts(): (stash: Stash) => string | null {
     const time = format.dateTime(at, { hour: "numeric", minute: "2-digit" });
     const day =
       apart === 0 ? t("history.today") : apart === 1 ? t("history.yesterday") : format.dateTime(at, { month: "long", day: "numeric", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
-    const when = `${day} ${time}`;
-    return branch === null ? when : t("place.stashedAt", { when, branch });
+    return `${day} ${time}`;
   };
 }

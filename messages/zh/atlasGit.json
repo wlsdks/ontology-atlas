@@ -517,12 +517,12 @@
     "noMatch": "没有匹配的名称",
     "more": "另有 {count, number} 个",
     "notInDefault": "不在 {branch} 中",
-    "dropped": "已删除",
-    "openIn": "已在工作树 {folder} 中打开"
+    "dropped": "放回",
+    "openIn": "已在工作树 {folder} 中打开",
+    "left": "离开的提交"
   },
   "place": {
     "notHeld": "{count, plural, =0 {提交都在 {branch} 中} other {# 个提交不在 {branch} 中}}",
-    "stashedAt": "{when}，来自 {branch}",
     "apart": "{count, number} 个提交与 {branch} 没有关联",
     "agentWorks": "智能体正在工作",
     "agentWaits": "智能体在等你回应",
@@ -546,7 +546,7 @@
     "willAsk": "切换前，先选择如何处理 {count, number} 个文件",
     "remoteNote": "切换会在这个文件夹中创建同名分支",
     "tagNote": "新分支从这个提交开始",
-    "askTitle": "要带上 {count, number} 个未提交的文件吗？",
+    "askTitle": "要如何处理 {count, number} 个未提交的文件？",
     "askBody": "将切换到 <b>{branch}</b>。",
     "askOpenTitle": "切换到 {branch}？",
     "askOpenAgent": "这个文件夹中打开着一个智能体。它接下来写的内容会留在 {branch}。",
@@ -568,12 +568,11 @@
     "switched": "{count, plural, =0 {已切换。} other {已切换，并带上了 # 个文件。}}",
     "switchedStashed": "已切换。{count, number} 个文件在 Stashes 中。",
     "back": "{count, plural, =0 {已返回。} other {已返回，# 个文件保持原样。}}",
-    "from": "之前的分支是 <b>{branch}</b>",
+    "from": "之前的分支是 <b>{branch}</b>。",
     "hookLeftOut": "没有运行仓库的 post-checkout。",
     "goBack": "返回",
     "popNote": "恢复后会回到 Changes。",
-    "popped": "{count, plural, =0 {文件已恢复} other {# 个文件已恢复}}",
-    "poppedNote": "仍未提交，与之前相同。",
+    "popped": "{count, plural, =0 {文件已恢复。} other {# 个文件已恢复。}}",
     "stashAgain": "再次贮藏",
     "kept": {
       "staging-not-restored": "内容已全部恢复，但暂存状态没有恢复。贮藏仍在 Stashes 中。",
@@ -583,7 +582,6 @@
     "dropAskNote": "关闭 Atlas 之前都可以放回。",
     "dropYes": "删除",
     "dropped": "贮藏已删除。",
-    "droppedNote": "关闭 Atlas 之前，可以放回{count, plural, =0 {} other { # 个文件}}。",
     "putBack": "放回",
     "answerAgent": "去回应",
     "seeWork": "在工作中查看",
@@ -591,20 +589,46 @@
     "unknown": "无法确定是否已完成。页面显示的是仓库现在的状态。",
     "stashWay": {
       "title": "贮藏",
-      "note": "保存在 Stashes 中，恢复即可取回。"
+      "note": "保存在 Stashes 中，恢复即可取回。",
+      "noteBack": "保存在 Stashes 中，返回时也会取出文件。"
     },
-    "notKeptTitle": "{count, number} 个文件无法贮藏",
-    "notKeptBody": "贮藏无法原样保留这些文件。请改为带上它们。",
+    "notKeptTitle": "这次需要带上文件",
+    "notKeptBody": "贮藏可能会改变下面 {count, number} 个文件的内容。带上则 {total, number} 个文件都保持原样。",
     "blockedNotKeptBody": "另一个分支会覆盖这些文件，而贮藏也无法原样保留它们。请先提交，然后重试。",
-    "changedMeanwhile": "贮藏期间有变化的文件：{name}{more, plural, =0 {} other {，另有 # 个}}。恢复前请查看。",
-    "leftCommit": "提交 <b>{commit}</b> 现在不在任何分支上。",
-    "stashEnd": {
-      "made": "{count, number} 个文件已放到这里。",
-      "put-back": "已放回，{count, number} 个文件都在。",
-      "not-switched": "没有切换成功。文件保存在这里。",
-      "unclear": "无法确定是否已切换。文件保存在这里。",
-      "not-returned": "已返回，但文件仍在这个贮藏中。"
-    }
+    "bringAndSwitch": "带上并切换",
+    "switchAgain": "再次切换…",
+    "seeFiles": "查看文件",
+    "savedTitle": "没有切换",
+    "savedKept": "{count, number} 个未提交的文件都还在。",
+    "savedBody": "编辑器等其他程序保存了文件，因此停了下来。",
+    "savedList": "期间保存的文件",
+    "backBrings": "返回时也会取出文件。",
+    "unseen": "无法确认文件夹中的文件是否也都已切换。",
+    "stashedFiles": "{count, number} 个贮藏的文件",
+    "stashFrom": "来自 <b>{branch}</b>",
+    "allHere": "{count, number} 个文件都在这个贮藏中。",
+    "notSwitched": "没有切换成功。",
+    "stillOn": "分支仍是 <b>{branch}</b>。",
+    "nowOn": "分支已变为 <b>{branch}</b>。",
+    "unclearEnd": "无法确认切换是否完整结束。",
+    "unclearStash": "无法确认文件是否都已移出文件夹。",
+    "alsoInFolder": "期间保存过，因此文件夹中也还有：{files}",
+    "because": {
+      "locked": "另一个 Git 正在写入：{files}",
+      "in-way": "这些文件会被覆盖：{files}",
+      "being-written": "其他程序保存了这些文件：{files}",
+      "unwritable": "Git 无法写入文件夹{files, select, none {。} other {：{files}}}",
+      "disk-full": "磁盘已满。",
+      "moved": "期间分支或提交在别处发生了变化。"
+    },
+    "notReturned": "已返回，但文件仍在这个贮藏中。",
+    "putBackDone": "已放回。",
+    "seeChanges": "查看 Changes",
+    "leftKept": "你离开的提交还在。",
+    "leftKeep": "要长期保留，请放进新分支。",
+    "leftNewBranch": "从该提交新建分支…",
+    "newBranchAsks": "新建分支…",
+    "leftFacts": "<b>{commit}</b>，你离开的提交"
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other {，另有 # 个}}",
@@ -637,7 +661,12 @@
       "revert": "请先完成或中止还原（revert）。",
       "patches": "请先完成或中止应用补丁。",
       "bisect": "请先结束二分查找（bisect）。"
-    }
+    },
+    "converted": "未贮藏。Git 会转换这些文件，无法还原成相同内容：{files}。请先提交。",
+    "beingWritten": "没有任何更改。编辑器等其他程序期间保存了这些文件：{files}。请查看后再按一次。",
+    "marked": "未贮藏。Git 被设为忽略这些文件的更改：{files}。请先在终端中取消该标记。",
+    "unmovable": "没有任何更改。文件夹的权限不允许移动这些文件：{files}。请更改权限后重试。",
+    "leftBeside": "已找回之前中断的贮藏中的文件，并以这些名称放在旁边：{files}。再按一次即可继续。"
   },
   "finder": {
     "find": "查找分支",

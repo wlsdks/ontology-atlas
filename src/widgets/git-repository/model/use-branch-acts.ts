@@ -10,8 +10,8 @@ import { gitErrorMessage, type GitStatusResult } from "@/shared/lib/git/tauri-gi
 import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 
-import type { GitPlace } from "../lib/git-place";
-import { actWaitOf, branchActs, offerOver, offerWithoutStash, placeOfSaid, type ActWait, type BranchAct, type BranchSaid, type DroppedStash, type SwitchGoal, type SwitchOffer, type SwitchQuestion } from "./branch-acts";
+import { CHANGES, type GitPlace } from "../lib/git-place";
+import { actWaitOf, branchActs, branchOf, offerOver, offerWithoutStash, placeOfSaid, type ActWait, type BranchAct, type BranchSaid, type DroppedStash, type LeftCommit, type SwitchGoal, type SwitchOffer, type SwitchQuestion } from "./branch-acts";
 import { asOwnAct } from "./own-acts";
 import { useRefusalWords } from "./use-refusal-words";
 
@@ -22,6 +22,11 @@ export interface BranchActs {
   asked: SwitchQuestion | null;
   said: BranchSaid | null;
   dropped: readonly DroppedStash[];
+  /** Commits a switch left behind on no branch. */
+  left: readonly LeftCommit[];
+  /** A changed file that Changes opens, once; `null` takes it back. */
+  toSee: string | null;
+  see: (path: string | null) => void;
   /** Goes there, or asks first what becomes of the uncommitted files. */
   want: (goal: SwitchGoal) => Promise<void>;
   /** The answer to that question. */
@@ -36,11 +41,14 @@ export interface BranchActs {
   pop: (stash: Stash, files: number | null) => Promise<void>;
   drop: (stash: Stash, files: number | null) => Promise<void>;
   putBack: (dropped: DroppedStash) => Promise<void>;
-  /** The person went elsewhere: what the last act came to is read. */
+  /** Git did something else, so what the last act came to no longer stands. */
   forget: () => void;
 }
 
-const FILES_KEPT = 5;
+/** A question lists this many files at most and counts the rest. */
+const FILES_LISTED = 200;
+/** A sentence names this many. */
+const FILES_NAMED = 5;
 const BOTH: SwitchOffer = { kind: "both" };
 
 interface SwitchTry {
@@ -75,19 +83,20 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   const t = useTranslations("atlasGit.act");
   const wordsOf = useRefusalWords();
   const folder = vaultPath ?? "";
-  const [{ running, asked, said, dropped }, change] = branchActs.use(folder);
+  const [{ running, asked, said, dropped, left, toSee }, change] = branchActs.use(folder);
   const waits = actWaitOf(here, status, isBusy);
   /** An agent may begin while the question stands. */
   const waitsNow = useLatestRef(waits);
   const hasOpenAgent = here.some((session) => session.state === "open");
   const seen: Here = { branch: status?.detached ? null : (status?.branch ?? null), head: status?.headHash ?? null };
 
-  const run = async (kind: BranchAct, work: () => Promise<void>, mustWait = true) => {
+  /** What the last act said stands until this one is done: one that is refused or asks first changed nothing. */
+  const run = async (kind: BranchAct, work: () => Promise<void>, { mustWait = true, keepsQuestion = false } = {}) => {
     if (!vaultPath || branchActs.of(folder).running) return;
     const wait = waitsNow.current;
     onBegin();
     if (wait !== null && (mustWait || wait === "busy")) return onRefused(t(`waits.${wait}`));
-    change({ running: kind, asked: null, said: null });
+    change(keepsQuestion ? { running: kind } : { running: kind, asked: null });
     try {
       await asOwnAct(folder, work);
     } catch (error) {
@@ -107,18 +116,32 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
     onRefused(answer.kind === "refused" ? wordsOf(answer.why) : answer.kind === "failed" ? gitErrorMessage(answer.code, failureLookup) : t("unknown"));
   };
 
+  // eslint-disable-next-line no-restricted-syntax -- only a number or a title in a sentence, which stands without it too
+  const commitOf = (hash: string) => gitRepositoryCommit(folder, hash).catch(() => null);
+  const countFiles = async () => (await gitRepositoryChanges(folder))?.total ?? 0;
+
   /** `before` is what the question offered as the person answered it; `null` where none can be asked. */
   const landSwitch = async (answer: BranchAnswer<BranchSwitched>, { goal, from, way, files, before }: SwitchTry): Promise<void> => {
     if (answer.kind === "switched") {
-      await open({ kind: "switched", branch: answer.branch, from: from.branch, files: files.total, stash: answer.stash, isHookLeftOut: answer.isHookLeftOut, leftCommit: null });
-      if (answer.notWritten.length > 0) onRefused(t("notWritten", { name: answer.notWritten.slice(0, FILES_KEPT).join(", "), more: Math.max(0, answer.notWritten.length - FILES_KEPT) }));
+      const leftCommit = answer.leftCommit === null ? null : { hash: answer.leftCommit, title: (await commitOf(answer.leftCommit))?.subject ?? "" };
+      const madeAt = goal?.kind === "create" ? goal.commit : null;
+      const others = branchActs.of(folder).left.filter(({ hash }) => hash !== leftCommit?.hash && hash !== madeAt);
+      change({ left: leftCommit === null ? others : [leftCommit, ...others] });
+      const { notWritten } = answer;
+      await open({ kind: "switched", branch: answer.branch, from: from.branch, files: files.total, stash: answer.stash, isHookLeftOut: answer.isHookLeftOut, isUnseen: notWritten === null, leftCommit });
+      if (notWritten !== null && notWritten.length > 0) onRefused(t("notWritten", { name: notWritten.slice(0, FILES_NAMED).join(", "), more: Math.max(0, notWritten.length - FILES_NAMED) }));
       return;
     }
-    if (answer.kind === "only-stashed") return open({ kind: "stashed", stash: answer.stash, files: files.total, ended: { kind: "not-switched", changed: [] } });
-    const ask = (offers: SwitchOffer) => goal !== null && change({ asked: { goal, seen: from, ...files, hasOpenAgent: false, offers } });
+    if (answer.kind === "only-stashed") return open({ kind: "stashed", stash: answer.stash, files: files.total, ended: { kind: "not-switched", because: answer.because, left: answer.left } });
+    if (answer.kind === "unclear") return open({ kind: "stashed", stash: answer.stash, files: files.total, ended: { kind: "unclear", asked: goal === null ? null : branchOf(goal), here: answer.here } });
+    const ask = (offers: SwitchOffer, total = files.total) => goal !== null && change({ asked: { goal, seen: from, files: files.files, total, hasOpenAgent: false, offers } });
     if (answer.kind === "refused" && before !== null) {
       if (answer.why.kind === "in-way") return void ask(offerOver(answer.why, before));
-      if (way === "stash" && answer.why.kind === "not-stashable") return void ask(offerWithoutStash(before, answer.why.files));
+      if (way === "stash" && (answer.why.kind === "not-stashable" || answer.why.kind === "converted" || answer.why.kind === "marked")) return void ask(offerWithoutStash(before, answer.why.files));
+      if (answer.why.kind === "being-written") {
+        await refresh();
+        return void ask({ kind: "saved-meanwhile", files: answer.why.files }, await countFiles());
+      }
     }
     return refuse(answer);
   };
@@ -131,9 +154,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   };
 
   /** Of one whose files the page has not read yet; 0 when they cannot be. */
-  // eslint-disable-next-line no-restricted-syntax -- only a number in a sentence, which stands without it too
-  const filesOf = async (stash: Stash, files: number | null) => files ?? (await gitRepositoryCommit(folder, stash.hash).catch(() => null))?.paths.length ?? 0;
-  const countFiles = async () => (await gitRepositoryChanges(folder))?.total ?? 0;
+  const filesOf = async (stash: Stash, files: number | null) => files ?? (await commitOf(stash.hash))?.paths.length ?? 0;
 
   return {
     running,
@@ -141,13 +162,25 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
     asked,
     said,
     dropped,
+    left,
+    toSee,
+    see: useCallback(
+      (path: string | null) => {
+        change({ toSee: path, asked: null });
+        if (path !== null) onOpen(CHANGES);
+      },
+      [change, onOpen],
+    ),
     want: (goal) =>
       run("switch", async () => {
         const changes = await gitRepositoryChanges(folder);
-        const files = { files: (changes?.rows ?? []).slice(0, FILES_KEPT).map(({ path, added, removed }) => ({ path, added, removed })), total: changes?.total ?? 0 };
+        const files = { files: (changes?.rows ?? []).slice(0, FILES_LISTED).map(({ path, added, removed }) => ({ path, added, removed })), total: changes?.total ?? 0 };
         if (files.total > 0 || hasOpenAgent) change({ asked: { goal, seen, ...files, hasOpenAgent, offers: BOTH } });
-        else await goTo(goal, seen, "bring", files, BOTH);
-      }),
+        else {
+          change({ asked: null });
+          await goTo(goal, seen, "bring", files, BOTH);
+        }
+      }, { keepsQuestion: true }),
     go: async (way) => {
       if (asked === null) return;
       await run("switch", () => goTo(asked.goal, asked.seen, way, { files: asked.files, total: asked.total }, asked.offers));
@@ -182,7 +215,8 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
       run("stash", async () => {
         const files = await countFiles();
         const answer = await makeStash(folder, message ?? seen.branch);
-        if (answer.kind === "made") await open({ kind: "stashed", stash: answer.stash, files, ended: { kind: "made" } });
+        if (answer.kind === "made") await open({ kind: "stashed", stash: answer.stash, files, ended: { kind: "made", left: answer.left } });
+        else if (answer.kind === "unclear") await open({ kind: "stashed", stash: answer.stash, files, ended: { kind: "unclear", asked: null, here: null } });
         else await refuse(answer);
       }),
     pop: (stash, read) =>
@@ -198,16 +232,16 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
         const files = await filesOf(stash, read);
         const answer = await dropStash(folder, stash.hash);
         if (answer.kind !== "dropped") return refuse(answer);
-        change({ dropped: [{ stash, files }, ...branchActs.of(folder).dropped] });
+        change({ dropped: [{ stash, files }, ...branchActs.of(folder).dropped], said: null });
         await refresh();
-      }, false),
+      }, { mustWait: false }),
     putBack: ({ stash, files }) =>
       run("putBack", async () => {
         const answer = await restoreStash(folder, stash.hash);
         if (answer.kind !== "restored") return refuse(answer);
         await open({ kind: "stashed", stash: stash.hash, files, ended: { kind: "put-back" } });
         change({ dropped: branchActs.of(folder).dropped.filter((each) => each.stash.hash !== stash.hash) });
-      }, false),
+      }, { mustWait: false }),
     forget: useCallback(() => change({ said: null }), [change]),
   };
 }

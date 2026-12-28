@@ -85,6 +85,7 @@ export const VOCABULARY = {
         'metadata.siteName': "the product's name",
         'projectPages.detail.documentTitleSuffix': "the product's name",
         'atlasGit.act.newBranch': "a Git term kept as developers say it",
+        'atlasGit.act.newBranchAsks': "a Git term kept as developers say it",
         'atlasGit.finder.new': "a Git term kept as developers say it",
         'footer.license': "the licence's own name",
         'download.heroLinuxCta': 'a system and processor name',

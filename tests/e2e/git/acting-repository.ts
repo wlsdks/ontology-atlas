@@ -85,7 +85,7 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
     ending = null;
     if (other === null || other.kind === "switched") goTo(branch, hash);
     await moved();
-    return other ?? { kind: "switched", branch, stash, isHookLeftOut: false, notWritten: [] };
+    return other ?? { kind: "switched", branch, stash, isHookLeftOut: false, leftCommit: null, notWritten: [] };
   };
   const fake = <Name extends BranchAct>(act: Name, press: (input: Acts[Name]["input"]) => Promise<Acts[Name]["did"]>) => {
     let asked: Acts[Name]["input"];
@@ -110,7 +110,7 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
     stash_make: fake("stash_make", async ({ message }) => {
       const stash = keep(message ?? null);
       await moved();
-      return { kind: "made", stash };
+      return { kind: "made", stash, left: [] };
     }),
     stash_return: fake("stash_return", async ({ stash }) => {
       now = { ...now, rows: put.get(stash) ?? [] };

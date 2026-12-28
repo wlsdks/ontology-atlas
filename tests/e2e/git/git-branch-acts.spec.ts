@@ -49,6 +49,7 @@ async function open(page: Page, more: Partial<Parameters<typeof actingRepository
 }
 
 const head = (page: Page) => page.getByTestId("git-place-head");
+const popped = (page: Page) => page.getByTestId("git-popped");
 const question = (page: Page) => page.getByTestId("git-switch-question");
 const branchPress = (page: Page) => page.getByTestId("git-branch-press");
 const finder = (page: Page) => page.getByTestId("git-branch-list");
@@ -72,20 +73,19 @@ test("with nothing uncommitted a switch is two presses from History, and Go back
   await back.click();
   await expect(head(page)).toContainText("Back.");
   await expect(branchPress(page)).toContainText("fix/one");
-  // The words are read once the person goes elsewhere.
+  // They stand until Git does something else, wherever the person goes meanwhile.
   await goToPlace(page, "branch:main");
   await goToPlace(page, "branch:fix/one");
-  await expect(head(page)).not.toContainText("Back.");
+  await expect(head(page)).toContainText("Back.");
 });
 
-test("with uncommitted files a switch asks once, naming five of them, and brings them or puts them aside", async ({ page }) => {
+test("with uncommitted files a switch asks once, naming them all, and brings them or puts them aside", async ({ page }) => {
   const { pressed } = await open(page, { rows: manyRows(7) });
   await goToPlace(page, "branch:main");
   await expect(head(page)).toContainText("First you choose what happens to your 7 uncommitted files");
   await head(page).getByTestId("git-switch").click();
-  await expect(question(page)).toContainText("Bring your 7 uncommitted files?");
-  await expect(question(page).getByRole("listitem")).toHaveCount(6);
-  await expect(question(page).getByRole("listitem").last()).toHaveText("and 2 more");
+  await expect(question(page)).toContainText("What about your 7 uncommitted files?");
+  await expect(question(page).getByRole("listitem")).toHaveCount(7);
   await page.keyboard.press("Escape");
   await expect(question(page)).toHaveCount(0);
   expect(pressed, "Escape changes nothing").toEqual([]);
@@ -143,8 +143,8 @@ test("where a stash would not keep a file as it is, bringing it along is all tha
   await question(page).getByRole("radio", { name: /Stash/ }).click();
   refuse("branch_switch", { kind: "not-stashable", files: ["src/odd.ts"], because: "hidden-edit" });
   await question(page).getByTestId("git-switch-go").click();
-  await expect(question(page)).toContainText("can't go into a stash");
-  await question(page).getByRole("button", { name: "Switch", exact: true }).click();
+  await expect(question(page)).toContainText("This time the files have to come along");
+  await question(page).getByRole("button", { name: "Bring them and switch" }).click();
   await expect(head(page)).toContainText("Switched, with your 2 files.");
   expect(pressed).toHaveLength(1);
 });
@@ -154,13 +154,16 @@ test("a stash whose switch did not follow is opened by name, with Pop", async ({
   await goToPlace(page, "branch:main");
   await head(page).getByTestId("git-switch").click();
   await question(page).getByRole("radio", { name: /Stash/ }).click();
-  endSwitch((stash) => ({ kind: "only-stashed", stash: stash! }));
+  endSwitch((stash) => ({ kind: "only-stashed", stash: stash!, left: [], because: { kind: "locked", file: ".git/index.lock" } }));
   await question(page).getByTestId("git-switch-go").click();
-  await expect(head(page)).toContainText("fix/one");
-  await expect(head(page)).toContainText("The switch did not happen. Your files are kept here.");
+  await expect(head(page)).toContainText("2 stashed files");
+  await expect(head(page)).toContainText("All 2 are in this stash.");
+  await expect(head(page)).toContainText("The switch did not happen.");
+  await expect(head(page)).toContainText("You are still on fix/one.");
+  await expect(head(page)).toContainText("Another Git was writing: .git/index.lock");
   await expect(branchPress(page)).toContainText("fix/one");
   await head(page).getByTestId("git-pop").click();
-  await expect(head(page)).toContainText("2 files are back");
+  await expect(popped(page)).toHaveText("2 files are back.");
 });
 
 test("an agent at work in this folder holds Switch, Stash and Pop back; one in another folder holds nothing back", async ({ page }) => {
@@ -204,13 +207,13 @@ test("an agent that is open here is named in the question, also with nothing unc
 test("Stash, Pop, Stash again, Delete and Put back each open what they made and say it there", async ({ page }) => {
   const { pressed } = await open(page, { rows: manyRows(3) });
   await page.getByTestId("git-stash-press").click();
-  await expect(head(page)).toContainText("3 files are kept here.");
+  await expect(head(page)).toContainText("3 stashed files");
   await expect(head(page).getByTestId("git-pop")).toBeEnabled();
   await expect(sideRow(page, "changes")).not.toContainText("3");
   await head(page).getByTestId("git-pop").click();
-  await expect(head(page)).toContainText("3 files are back");
+  await expect(popped(page)).toHaveText("3 files are back.");
   await page.getByTestId("git-answer-press").click();
-  await expect(head(page)).toContainText("3 files are kept here.");
+  await expect(head(page)).toContainText("3 stashed files");
 
   await head(page).getByTestId("git-drop").click();
   await expect(head(page)).toContainText("You can put it back until you close Atlas.");
@@ -222,9 +225,9 @@ test("Stash, Pop, Stash again, Delete and Put back each open what they made and 
   await expect(head(page)).toContainText("Stash deleted.");
   // Elsewhere and back: it can still be put back.
   await goToPlace(page, "history");
-  await page.locator('[data-side^="stash:"]').filter({ hasText: "Deleted" }).getByRole("button").click();
+  await page.locator('[data-side^="stash:"]').filter({ hasText: "Put back" }).getByRole("button").click();
   await head(page).getByRole("button", { name: "Put back" }).click();
-  await expect(head(page)).toContainText("Put back, with all");
+  await expect(head(page)).toContainText("Put back.");
   expect(pressed.map(({ act }) => act)).toEqual(["stash_make", "stash_return", "stash_make", "stash_drop", "stash_restore"]);
 });
 

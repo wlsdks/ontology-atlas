@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
@@ -11,7 +12,7 @@ import { LineCounts } from "./LineCounts";
  * Over the list: every tick at once, the view of only what does not go in and, for a list longer than a
  * look, its narrowing, with one press that chooses exactly the files left in view.
  */
-export function FilesHeading({ total, lines, ticked, leftOut, isLeftOutOnly, onToggleAll, onLeftOutOnly, only, narrowing, onNarrow, className }: {
+export function FilesHeading({ total, lines, ticked, leftOut, isLeftOutOnly, onToggleAll, onLeftOutOnly, only, narrowing, onNarrow, said = null, className }: {
   className?: string | null;
   /** All files in view, whichever go in, and their lines. */
   total: number;
@@ -27,6 +28,8 @@ export function FilesHeading({ total, lines, ticked, leftOut, isLeftOutOnly, onT
   /** `null` where all files are seen at one look. */
   narrowing: (Narrowing & { hasOthers: boolean }) | null;
   onNarrow: (narrowing: Narrowing) => void;
+  /** What an act on these files came to, in place of their number and lines, so no row moves for it. */
+  said?: ReactNode;
 }) {
   const t = useTranslations("atlasGit");
   const link = controlClass({ shape: "link", size: "lg", tone: "secondary", underline: "rest", hoverInk: "strong", className: "ml-2 block min-w-0 truncate" });
@@ -43,24 +46,28 @@ export function FilesHeading({ total, lines, ticked, leftOut, isLeftOutOnly, onT
           indeterminate={ticked > 0 && leftOut > 0}
           onChange={onToggleAll}
         />
-        <h2 className="shrink-0 text-body font-[var(--font-weight-emphasis)] whitespace-nowrap text-[color:var(--color-text-primary)]">{t("history.fileCount", { count: total })}</h2>
-        {isInPart && !isLeftOutOnly ? (
-          only ? (
-            <button type="button" data-testid="git-tick-only" onClick={only.onPress} className={link}>
-              {t("files.tickOnly", { count: only.count })}
-            </button>
-          ) : null
-        ) : (ticked > 0 && leftOut > 0) || isLeftOutOnly ? (
-          <button
-            type="button"
-            data-testid="git-left-out-only"
-            onClick={() => onLeftOutOnly(!isLeftOutOnly)}
-            className={link}
-          >
-            {isLeftOutOnly ? t("files.showAll") : t("files.showLeftOut", { count: leftOut })}
-          </button>
-        ) : null}
-        <LineCounts added={lines.added} removed={lines.removed} className="ml-auto pl-2 text-label" />
+        {said ?? (
+          <>
+            <h2 className="shrink-0 text-body font-[var(--font-weight-emphasis)] whitespace-nowrap text-[color:var(--color-text-primary)]">{t("history.fileCount", { count: total })}</h2>
+            {isInPart && !isLeftOutOnly ? (
+              only ? (
+                <button type="button" data-testid="git-tick-only" onClick={only.onPress} className={link}>
+                  {t("files.tickOnly", { count: only.count })}
+                </button>
+              ) : null
+            ) : (ticked > 0 && leftOut > 0) || isLeftOutOnly ? (
+              <button
+                type="button"
+                data-testid="git-left-out-only"
+                onClick={() => onLeftOutOnly(!isLeftOutOnly)}
+                className={link}
+              >
+                {isLeftOutOnly ? t("files.showAll") : t("files.showLeftOut", { count: leftOut })}
+              </button>
+            ) : null}
+            <LineCounts added={lines.added} removed={lines.removed} className="ml-auto pl-2 text-label" />
+          </>
+        )}
       </div>
       {narrowing ? (
         <div className="flex items-center gap-2 pt-1 pb-2">

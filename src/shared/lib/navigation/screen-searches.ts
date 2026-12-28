@@ -281,7 +281,7 @@ export const monitorSearch = screenSearch(monitorFields);
 const commitHash = (text: string) => (/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(text) ? text : undefined);
 
 /** What of the repository Git has open, by its kind and name: `branch:feat/x`, `stash:<hash>`. */
-const gitAt = (text: string) => (/^(branch|remote|tag|stash|worktree):./.test(text) ? text : undefined);
+const gitAt = (text: string) => (/^(branch|remote|tag|stash|left|worktree):./.test(text) ? text : undefined);
 
 const gitFields = {
   tab: oneOf(["changes", "history", "ontology"]),
@@ -291,7 +291,7 @@ const gitFields = {
 };
 
 /**
- * Git's query. `tab` is a place of its sidebar and `at` a branch, tag, stash or worktree there, which goes
+ * Git's query. `tab` is a place of its sidebar and `at` a branch, tag, stash, left commit or worktree there, which goes
  * before `tab`; with neither, the page decides. `ontology` is the reading of the folder's documents, whatever
  * its name on screen. `document` is the slug of a document of the open folder to open among the changed files
  * on arrival; Changes reads it once and drops it, and one with nothing to commit opens the files as they are.

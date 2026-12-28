@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
+import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
+import { MOTION } from "@/shared/motion/tokens";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import type { AgentState } from "../lib/agents-on-branches";
@@ -25,16 +27,35 @@ const LOOK = {
 
 const KEPT = { 0: "mt-1 empty:hidden", 1: "mt-1 min-h-5", 3: "mt-1 min-h-15" } as const;
 
+/** Answers that came in before: on coming back they are simply there. */
+const seen = new WeakSet<object>();
+
+/** The words of an answer fade in the one time it is news. */
+function useFadeOnce(answer: object | null) {
+  const facts = useRef<HTMLParagraphElement>(null);
+  const notes = useRef<HTMLDivElement>(null);
+  const isReduced = usePrefersReducedMotion();
+  useLayoutEffect(() => {
+    if (answer === null || seen.has(answer)) return;
+    seen.add(answer);
+    if (isReduced) return;
+    for (const words of [facts.current, notes.current]) words?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: MOTION.base.duration * 1_000 });
+  }, [answer, isReduced]);
+  return [facts, notes] as const;
+}
+
 /** Over the list: what the sidebar's open entry is, what is known of it, and at its right what can be done with it. */
-export function PlaceHead({ kind, name, beside = null, facts, isAnswer = false, agent, note = null, kept = 0, press, className }: {
+export function PlaceHead({ kind, name, beside = null, under = null, facts, answer = null, agent, note = null, kept = 0, press, className }: {
   kind: GitPlace["kind"];
   name: string;
   /** How far it is from the branch it follows. */
   beside?: ReactNode;
+  /** A line of its own under the name. */
+  under?: ReactNode;
   /** `null` where there is nothing to say; `undefined` while it is read, and then the line is kept. */
   facts: ReactNode;
-  /** The facts are what an act just came to, told aloud too. */
-  isAnswer?: boolean;
+  /** Set where the facts are what an act came to, told aloud too: the answer itself, so it fades in once. */
+  answer?: object | null;
   /** What an agent in its own folder does, where another folder has it open. */
   agent?: { state: AgentState; words: ReactNode } | null;
   /** What a press would do or why there is none. */
@@ -45,6 +66,8 @@ export function PlaceHead({ kind, name, beside = null, facts, isAnswer = false, 
   className?: string;
 }) {
   const Glyph = PLACE_GLYPH[kind];
+  const isAnswer = answer !== null;
+  const [factsRef, notesRef] = useFadeOnce(answer);
   return (
     <header data-testid="git-place-head" className={cn(LOOK.frame, className)}>
       <h2 className="flex h-6 items-center gap-2">
@@ -52,12 +75,13 @@ export function PlaceHead({ kind, name, beside = null, facts, isAnswer = false, 
         <CutName name={name} keepEnd={KEPT_END} className={LOOK.name} />
         {beside}
       </h2>
+      {under === null ? null : <p className={cn("min-h-5 truncate", LOOK.facts)}>{under}</p>}
       {/* As high as its press, whether it has one or not yet. */}
-      <div className="mt-0.5 flex min-h-8 items-center gap-3">
-        <p data-testid="git-place-facts" role={isAnswer ? "status" : undefined} className={cn("min-w-0 flex-1", isAnswer ? LOOK.answer : LOOK.facts)}>{facts}</p>
-        {press ? <div className="shrink-0">{press}</div> : null}
+      <div className={cn("mt-0.5 flex min-h-8 items-center gap-x-3", under !== null && "@max-[1048px]/git:flex-wrap")}>
+        <p ref={factsRef} data-testid="git-place-facts" role={isAnswer ? "status" : undefined} className={cn("min-w-0 flex-1", under !== null && "@max-[1048px]/git:flex-auto", isAnswer ? LOOK.answer : LOOK.facts)}>{facts}</p>
+        {press ? <div className="ml-auto shrink-0">{press}</div> : null}
       </div>
-      <div className={KEPT[kept]}>
+      <div ref={notesRef} className={KEPT[kept]}>
         {agent ? <p data-testid="git-place-agent" className={agent.state === "waiting" ? LOOK.waiting : LOOK.facts}>{agent.words}</p> : null}
         {note === null ? null : <div data-testid="git-place-note" className={LOOK.note}>{note}</div>}
       </div>

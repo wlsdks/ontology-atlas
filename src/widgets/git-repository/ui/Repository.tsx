@@ -7,7 +7,7 @@ import { Button } from "@/shared/ui";
 
 import type { AgentState } from "../lib/agents-on-branches";
 import { placeId, type GitPlace } from "../lib/git-place";
-import { lookedAt } from "../lib/looked-at";
+import { commitAlone, lookedAt } from "../lib/looked-at";
 import { useFork } from "../model/use-fork";
 import { useCommitName } from "../model/use-commit-name";
 import type { NameCommit, OpenedCommit } from "../model/use-opened-commit";
@@ -16,7 +16,7 @@ import { ChangesView } from "./ChangesView";
 import { CommitsView } from "./CommitsView";
 import type { BranchActs } from "../model/use-branch-acts";
 import { CommitsHead } from "./acts/CommitsHead";
-import { PoppedHead } from "./acts/PoppedHead";
+import { PoppedWords } from "./acts/PoppedWords";
 import { StashHead } from "./acts/StashHead";
 import { PlaceHead } from "./PlaceHead";
 import { StashView } from "./StashView";
@@ -32,7 +32,7 @@ const NO_NAMES: ReadonlyMap<string, string> = new Map();
  * The list and the page of what the sidebar has open: the uncommitted files, the commits of a branch, tag
  * or worktree, or a stash. The files are read whichever stands, for the bar tells of no other commit than they do.
  */
-export function Repository({ ref, vaultPath, place, refs, agents, documentNames = NO_NAMES, status, document, onDocumentRead, commit, nameCommit, onOpenInHistory, readBar, onActed, onPull, branchActs, onNewBranch, onOpenWork, listSeat }: {
+export function Repository({ ref, vaultPath, place, refs, agents, documentNames = NO_NAMES, status, document, onDocumentRead, commit, nameCommit, onOpenInHistory, readBar, onActed, onPull, branchActs, onNewBranch, onOpenWork, onSeeChanges, listSeat }: {
   ref?: Ref<RepositoryHandle>;
   vaultPath: string;
   place: Exclude<GitPlace, { kind: "ontology" }>;
@@ -59,6 +59,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
   onNewBranch: (start: { name: string; commit: string } | null) => void;
   /** Leads to the agents of a worktree on the Work screen. */
   onOpenWork: (worktreeId: string) => void;
+  onSeeChanges: () => void;
   /** In the title bar: where the press that brings the list stands on a narrow page. */
   listSeat: HTMLElement | null;
 }) {
@@ -83,7 +84,8 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
     return readAll(true);
   };
 
-  const looked = refs === null ? null : lookedAt(refs, place);
+  const left = place.kind === "left" ? (branchActs.left.find(({ hash }) => hash === place.hash) ?? { hash: place.hash, title: "" }) : null;
+  const looked = left !== null ? commitAlone(left.title, left.hash) : refs === null ? null : lookedAt(refs, place);
   const id = placeId(place);
   const isHere = place.kind === "history";
   const commits = looked?.kind === "commits" ? looked : null;
@@ -102,7 +104,9 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
         onDocumentRead={onDocumentRead}
         onOpenCommit={onOpenInHistory}
         onPull={onPull}
-        said={branchActs.said?.kind === "popped" ? <PoppedHead said={branchActs.said} acts={branchActs} /> : null}
+        said={branchActs.said?.kind === "popped" ? <PoppedWords said={branchActs.said} acts={branchActs} /> : null}
+        toSee={branchActs.toSee}
+        onSeen={() => branchActs.see(null)}
         listSeat={listSeat}
       />
     );
@@ -114,7 +118,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
         key={id}
         vaultPath={vaultPath}
         hash={place.hash}
-        head={(files) => <StashHead key={id} stash={stash} files={files?.length ?? null} acts={branchActs} />}
+        head={(files) => <StashHead key={id} stash={stash} files={files?.length ?? null} onBranch={refs?.head.kind === "branch" ? refs.head.name : null} acts={branchActs} onSeeChanges={onSeeChanges} />}
         listSeat={listSeat}
       />
     );
@@ -123,7 +127,18 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
   const named = "name" in place || "path" in place ? place : null;
   const headOf = () => {
     if (alone !== null) {
-      return <PlaceHead kind="history" name={alone} facts={t("place.alone")} note={t("place.aloneNote")} press={<Button size="sm" data-testid="git-branch-from" onClick={() => onNewBranch(null)}>{t("act.newBranch")}</Button>} />;
+      return <PlaceHead kind="history" name={alone} facts={t("place.alone")} note={t("place.aloneNote")} press={<Button size="sm" data-testid="git-branch-from" onClick={() => onNewBranch(null)}>{t("act.newBranchAsks")}</Button>} />;
+    }
+    if (left !== null) {
+      return (
+        <PlaceHead
+          kind="left"
+          name={left.title || left.hash.slice(0, 7)}
+          facts={t.rich("act.leftFacts", { commit: left.hash.slice(0, 10), b: (words) => <span className="font-mono text-label">{words}</span> })}
+          note={t("act.leftKeep")}
+          press={<Button size="sm" data-testid="git-branch-from" onClick={() => onNewBranch({ name: left.hash.slice(0, 7), commit: left.hash })}>{t("act.newBranchAsks")}</Button>}
+        />
+      );
     }
     if (named === null) return null;
     return (

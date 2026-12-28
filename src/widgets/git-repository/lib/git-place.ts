@@ -3,6 +3,8 @@ export type GitPlace =
   | { kind: "changes" | "history" | "ontology" }
   | { kind: "branch" | "remote" | "tag"; name: string }
   | { kind: "stash"; hash: string }
+  /** A commit on no branch, left behind by a switch. */
+  | { kind: "left"; hash: string }
   /** By its folder, in full. */
   | { kind: "worktree"; path: string };
 
@@ -18,7 +20,8 @@ export function placeId(place: GitPlace): string {
     case "tag":
       return `${place.kind}:${place.name}`;
     case "stash":
-      return `stash:${place.hash}`;
+    case "left":
+      return `${place.kind}:${place.hash}`;
     case "worktree":
       return `worktree:${place.path}`;
     default:
@@ -31,6 +34,6 @@ export function placeOfId(id: string): GitPlace | null {
   const [, kind, name] = /^(\w+):(.+)$/s.exec(id) ?? [];
   if (!name) return null;
   if (kind === "branch" || kind === "remote" || kind === "tag") return { kind, name };
-  if (kind === "stash") return { kind, hash: name };
+  if (kind === "stash" || kind === "left") return { kind, hash: name };
   return kind === "worktree" ? { kind, path: name } : null;
 }

@@ -517,12 +517,12 @@
     "noMatch": "No match",
     "more": "{count, number} more",
     "notInDefault": "Not in {branch}",
-    "dropped": "Deleted",
-    "openIn": "Open in the worktree {folder}"
+    "dropped": "Put back",
+    "openIn": "Open in the worktree {folder}",
+    "left": "Commit you left"
   },
   "place": {
     "notHeld": "{count, plural, =0 {All its commits are in {branch}} one {# commit is not in {branch}} other {# commits are not in {branch}}}",
-    "stashedAt": "{when}, from {branch}",
     "apart": "{count, plural, one {# commit} other {# commits}} with no link to {branch}",
     "agentWorks": "An agent is working",
     "agentWaits": "An agent waits for your answer",
@@ -546,7 +546,7 @@
     "willAsk": "First you choose what happens to your {count, plural, one {# uncommitted file} other {# uncommitted files}}",
     "remoteNote": "Switch makes a branch of this name in this folder",
     "tagNote": "A new branch starts from this commit",
-    "askTitle": "Bring your {count, plural, one {# uncommitted file} other {# uncommitted files}}?",
+    "askTitle": "What about your {count, plural, one {# uncommitted file} other {# uncommitted files}}?",
     "askBody": "Switching to <b>{branch}</b>.",
     "askOpenTitle": "Switch to {branch}?",
     "askOpenAgent": "An agent is open in this folder. What it writes next will be on {branch}.",
@@ -571,9 +571,8 @@
     "from": "You were on <b>{branch}</b>.",
     "hookLeftOut": "The repository's post-checkout did not run.",
     "goBack": "Go back",
-    "popNote": "Pop brings them back to Changes.",
-    "popped": "{count, plural, =0 {Your files are back} one {# file is back} other {# files are back}}",
-    "poppedNote": "Uncommitted, as before.",
+    "popNote": "Pop puts them back in Changes.",
+    "popped": "{count, plural, =0 {Your files are back.} one {# file is back.} other {# files are back.}}",
     "stashAgain": "Stash again",
     "kept": {
       "staging-not-restored": "All content is back, but not what was staged. The stash stays in Stashes.",
@@ -583,7 +582,6 @@
     "dropAskNote": "You can put it back until you close Atlas.",
     "dropYes": "Delete",
     "dropped": "Stash deleted.",
-    "droppedNote": "{count, plural, =0 {It} one {Its # file} other {Its # files}} can be put back until you close Atlas.",
     "putBack": "Put back",
     "answerAgent": "Go and answer",
     "seeWork": "See it in Work",
@@ -591,20 +589,46 @@
     "unknown": "Nobody can tell whether it was done. The page shows the repository as it is now.",
     "stashWay": {
       "title": "Stash",
-      "note": "Kept in Stashes. Pop brings them back."
+      "note": "Kept in Stashes. Pop brings them back.",
+      "noteBack": "Kept in Stashes. Going back takes them out too."
     },
-    "notKeptTitle": "{count, plural, one {# file} other {# files}} can't go into a stash",
-    "notKeptBody": "A stash would not keep {count, plural, one {it} other {them}} exactly. Bring your files along instead.",
+    "notKeptTitle": "This time the files have to come along",
+    "notKeptBody": "A stash could change what is in the {count, plural, one {file} other {# files}} below. Brought along, {total, plural, one {your file stays as it is} other {all # stay as they are}}.",
     "blockedNotKeptBody": "The other branch would overwrite {count, plural, one {this file, and a stash would not keep it} other {these files, and a stash would not keep them}} exactly. Commit first, then try again.",
-    "changedMeanwhile": "Changed while the stash was made: {name}{more, plural, =0 {} other { and # more}}. Look at it before you pop.",
-    "leftCommit": "Commit <b>{commit}</b> is on no branch now.",
-    "stashEnd": {
-      "made": "{count, plural, one {# file is} other {# files are}} kept here.",
-      "put-back": "Put back, with {count, plural, one {its # file} other {all # files}}.",
-      "not-switched": "The switch did not happen. Your files are kept here.",
-      "unclear": "It is unclear whether the switch happened. Your files are kept here.",
-      "not-returned": "You are back, but your files are still in this stash."
-    }
+    "bringAndSwitch": "Bring them and switch",
+    "switchAgain": "Switch again…",
+    "seeFiles": "See the files",
+    "savedTitle": "Nothing was switched",
+    "savedKept": "{count, plural, one {Your uncommitted file is} other {All # uncommitted files are}} still here.",
+    "savedBody": "Atlas stopped because another program, such as an editor, saved some files.",
+    "savedList": "Saved in the meantime",
+    "backBrings": "Going back takes them out too.",
+    "unseen": "Atlas could not confirm that every file in the folder changed too.",
+    "stashedFiles": "{count, plural, one {# stashed file} other {# stashed files}}",
+    "stashFrom": "from <b>{branch}</b>",
+    "allHere": "{count, plural, one {The file is} other {All # are}} in this stash.",
+    "notSwitched": "The switch did not happen.",
+    "stillOn": "You are still on <b>{branch}</b>.",
+    "nowOn": "The branch is now <b>{branch}</b>.",
+    "unclearEnd": "Atlas could not confirm that the switch is complete.",
+    "unclearStash": "Atlas could not confirm that every file left the folder.",
+    "alsoInFolder": "Saved meanwhile, so also still in the folder: {files}",
+    "because": {
+      "locked": "Another Git was writing: {files}",
+      "in-way": "These files would have been overwritten: {files}",
+      "being-written": "Another program saved these files: {files}",
+      "unwritable": "Git could not write to the folder{files, select, none {.} other {: {files}}}",
+      "disk-full": "The disk was full.",
+      "moved": "A branch or a commit moved meanwhile."
+    },
+    "notReturned": "You are back, but your files are still in this stash.",
+    "putBackDone": "Put back.",
+    "seeChanges": "See Changes",
+    "leftKept": "The commit you left is kept.",
+    "leftKeep": "To keep it for long, put it in a new branch.",
+    "leftNewBranch": "New branch from that commit…",
+    "newBranchAsks": "New branch…",
+    "leftFacts": "<b>{commit}</b>, the commit you left"
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other { and # more}}",
@@ -637,7 +661,12 @@
       "revert": "Finish or abort the revert first.",
       "patches": "Finish or abort applying the patches first.",
       "bisect": "End the bisect first."
-    }
+    },
+    "converted": "Nothing was stashed. Git converts {files} and could not give the same text back. Commit them first.",
+    "beingWritten": "Nothing changed. Another program, such as an editor, saved {files} meanwhile. Look again, then press once more.",
+    "marked": "Nothing was stashed. Git was told to ignore changes in {files}. Take that mark off in a terminal first.",
+    "unmovable": "Nothing changed. The permissions of the folder keep {files} from being moved. Change them, then try again.",
+    "leftBeside": "Files of an earlier stash that was cut off are back, beside newer ones: {files}. Press again to go on."
   },
   "finder": {
     "find": "Find a branch",

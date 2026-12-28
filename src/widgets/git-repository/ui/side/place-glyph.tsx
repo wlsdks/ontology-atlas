@@ -22,4 +22,5 @@ export const PLACE_GLYPH: Readonly<Record<GitPlace["kind"], LucideIcon>> = {
   tag: SECTION_GLYPH.tags,
   stash: SECTION_GLYPH.stashes,
   worktree: SECTION_GLYPH.worktrees,
+  left: GitCommitVertical,
 };

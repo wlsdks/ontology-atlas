@@ -27,10 +27,12 @@ function upstreamOf(refs: ListedRefs, branch: LocalBranch): { name: string; hash
   return hash === undefined ? null : { name, hash };
 }
 
+/** Commits that no name holds, from `start` on. */
+export const commitAlone = (name: string, start: string | null, worktree: ListedWorktree | null = null): LookedAt => ({ kind: "commits", name, start, branch: null, worktree, upstream: null });
+
 /** `null` when the repository no longer names it, or does so past the names that are read. */
 export function lookedAt(refs: ListedRefs, place: GitPlace): LookedAt | null {
   const ofBranch = (branch: LocalBranch, worktree: ListedWorktree | null): LookedAt => ({ kind: "commits", name: branch.name, start: branch.hash, branch, worktree, upstream: upstreamOf(refs, branch) });
-  const ofCommit = (name: string, start: string | null, worktree: ListedWorktree | null = null): LookedAt => ({ kind: "commits", name, start, branch: null, worktree, upstream: null });
   switch (place.kind) {
     case "branch": {
       const branch = refs.branches.find((each) => each.name === place.name);
@@ -38,17 +40,17 @@ export function lookedAt(refs: ListedRefs, place: GitPlace): LookedAt | null {
     }
     case "remote": {
       const branch = remoteBranch(refs, place.name);
-      return branch ? ofCommit(place.name, branch.hash) : null;
+      return branch ? commitAlone(place.name, branch.hash) : null;
     }
     case "tag": {
       const tag = refs.tags.find((each) => each.name === place.name);
-      return tag ? ofCommit(tag.name, tag.hash) : null;
+      return tag ? commitAlone(tag.name, tag.hash) : null;
     }
     case "worktree": {
       const worktree = refs.worktrees.find((each) => each.path === place.path);
       if (!worktree) return null;
       const branch = refs.branches.find((each) => each.name === worktree.branch);
-      return branch ? ofBranch(branch, worktree) : ofCommit(worktree.branch ?? worktree.hash?.slice(0, 7) ?? worktree.folderName, worktree.hash, worktree);
+      return branch ? ofBranch(branch, worktree) : commitAlone(worktree.branch ?? worktree.hash?.slice(0, 7) ?? worktree.folderName, worktree.hash, worktree);
     }
     case "stash": {
       const stash = refs.stashes.find((each) => each.hash === place.hash);

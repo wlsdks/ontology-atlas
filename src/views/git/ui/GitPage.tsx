@@ -4,6 +4,7 @@ import { useTranslations } from "use-intl";
 import { useTurnWait } from "@/shared/lib/git/repository/turn-wait";
 import { useAgentsHere } from "@/shared/lib/git/use-agents-here";
 import { cn } from "@/shared/lib/cn";
+import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
 import type { GitSearch } from "@/shared/lib/navigation/screen-searches";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
@@ -15,7 +16,7 @@ import { usePageFolds } from "@/shared/lib/navigation/use-page-folds";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { describeRemoteState, useFollowVaultChanges, type RemoteAction } from "@/widgets/atlas-git-panel";
 import { pressedSession } from "@/shared/lib/navigation/session-arrival";
-import { agentsOnBranches, CHANGES, GitSidebar, pushHeldBy, refreshChangedFileCount, Repository, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useSideFold, placeId, SwitchQuestion, branchActs as actsOf, placeOfSaid, type GitPlace, type RepositoryHandle } from "@/widgets/git-repository";
+import { agentsOnBranches, CHANGES, GitSidebar, pushHeldBy, refreshChangedFileCount, Repository, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useSideFold, placeId, SwitchQuestion, branchActs as actsOf, placeOfSaid, type RepositoryHandle } from "@/widgets/git-repository";
 
 import { readSyncBar, type WaitReason } from "../model/sync-bar";
 import { useConnectRemote } from "../model/use-connect-remote";
@@ -59,7 +60,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   const changedFiles = useKnownChangedFileCount(vaultPath);
   const [heldActs] = actsOf.use(vaultPath ?? "");
   const standsAnyway = (id: string) =>
-    heldActs.dropped.some(({ stash }) => id === placeId({ kind: "stash", hash: stash.hash })) || (heldActs.said !== null && id === placeId(placeOfSaid(heldActs.said)));
+    heldActs.dropped.some(({ stash }) => id === placeId({ kind: "stash", hash: stash.hash })) || (heldActs.said !== null && id === placeId(placeOfSaid(heldActs.said))) || heldActs.left.some(({ hash }) => id === placeId({ kind: "left", hash }));
   const { place, goTo, document: askedDocument, dropDocument, commit, nameCommit, openInHistory } = useGitPlace(search, vaultPath, { changedFiles, refs: freshRefs, hasOntology: reading !== null, standsAnyway });
 
   const status = state?.status ?? null;
@@ -137,16 +138,22 @@ export function GitPage({ search }: { search: GitSearch }) {
     onBegin: forget,
     failureLookup,
   });
-  const openPlace = (next: GitPlace) => {
-    branchActs.forget();
-    goTo(next);
+  /** The way back from an act ends with the next one that moves files or commits here. */
+  const { forget: forgetBranchAct } = branchActs;
+  const page = useRef<HTMLElement>(null);
+  const intent = useFocusIntent();
+  const onSeeChanges = () => {
+    goTo(CHANGES);
+    intent.focus(() => page.current?.querySelector<HTMLElement>('[data-side="changes"] [data-row-index]'));
   };
   const onActedInDocuments = useCallback(() => {
     forget();
+    forgetBranchAct();
     return refreshAll();
-  }, [forget, refreshAll]);
+  }, [forget, forgetBranchAct, refreshAll]);
   const onActedInFiles = () => {
     forget();
+    forgetBranchAct();
     count();
   };
   const form = useDismissibleMenu();
@@ -220,7 +227,10 @@ export function GitPage({ search }: { search: GitSearch }) {
   };
   const press = (kind: RemoteAction, waits: WaitReason | null) => {
     setPressed(true);
-    if (waits === null) void run(kind);
+    if (waits === null) {
+      if (kind === "pull") forgetBranchAct();
+      void run(kind);
+    }
     else tell({ tone: "said", place: "bar", text: whyItWaits(waits) });
   };
 
@@ -228,7 +238,6 @@ export function GitPage({ search }: { search: GitSearch }) {
   const answersOnLine = usePageFolds() || message?.place === "line" || stage === "error";
   /** Where the open place puts the press that brings its list. */
   const [listSeat, setListSeat] = useState<HTMLElement | null>(null);
-  const page = useRef<HTMLElement>(null);
   const { side, sideRef, openerRef } = useSideFold(page);
   const unreadableStage = (reason: string | null, retry: () => void) => <Unreadable reason={reason} onRetry={retry} />;
 
@@ -254,7 +263,7 @@ export function GitPage({ search }: { search: GitSearch }) {
           ) : null
         }
         hasFoldedActions
-        meta={stage === "ready" && status && vaultPath ? <BranchLine status={status} sessions={here} refs={refs} onSwitch={(branch) => void branchActs.want({ kind: "switch", to: { kind: "local", branch } })} onRead={(name) => openPlace({ kind: "branch", name })} onNew={(name) => askNewBranch({ name, start: null })} /> : null}
+        meta={stage === "ready" && status && vaultPath ? <BranchLine status={status} sessions={here} refs={refs} onSwitch={(branch) => void branchActs.want({ kind: "switch", to: { kind: "local", branch } })} onRead={(name) => goTo({ kind: "branch", name })} onNew={(name) => askNewBranch({ name, start: null })} /> : null}
         actions={
           bar ? (
             <SyncBar
@@ -315,7 +324,7 @@ export function GitPage({ search }: { search: GitSearch }) {
       ) : null}
       {stage === "ready" && vaultPath && status ? (
         <div className="relative flex min-h-0 flex-1">
-          {side.isShown ? <GitSidebar ref={sideRef} key={vaultPath} vaultPath={vaultPath} refs={refs} past={past} agents={agents} dropped={branchActs.dropped} changes={changedFiles} reading={reading} place={place} fold={side} onOpen={openPlace} /> : null}
+          {side.isShown ? <GitSidebar ref={sideRef} key={vaultPath} vaultPath={vaultPath} refs={refs} past={past} agents={agents} dropped={branchActs.dropped} left={branchActs.left} changes={changedFiles} reading={reading} place={place} fold={side} onOpen={goTo} /> : null}
           {side.isOver ? <div aria-hidden data-testid="git-side-outside" onPointerDown={side.close} className="absolute inset-0 z-9" /> : null}
           <div inert={side.isOver} className={cn("flex min-h-0 min-w-0 flex-1 flex-col", side.isOver && "opacity-(--opacity-stepped-back)")}>
             {place.kind === "ontology" ? (
@@ -349,6 +358,7 @@ export function GitPage({ search }: { search: GitSearch }) {
                 branchActs={branchActs}
                 onNewBranch={(start) => askNewBranch({ name: "", start })}
                 onOpenWork={openWork}
+                onSeeChanges={onSeeChanges}
                 listSeat={listSeat}
               />
             )}
@@ -388,7 +398,7 @@ export function GitPage({ search }: { search: GitSearch }) {
           )}
         </div>
       )}
-      <SwitchQuestion asked={branchActs.asked} onGo={(way) => void branchActs.go(way)} onCancel={branchActs.cancel} />
+      <SwitchQuestion asked={branchActs.asked} onGo={(way) => void branchActs.go(way)} onCancel={branchActs.cancel} onAgain={(goal) => void branchActs.want(goal)} onSee={branchActs.see} />
     </main>
   );
 }

@@ -41,6 +41,16 @@ export function useRefusalWords(): (why: BranchRefusal) => string {
           return t("filtered", { files: named(why.files) });
         case "not-stashable":
           return t(NOT_STASHABLE[why.because], { files: named(why.files) });
+        case "converted":
+          return t("converted", { files: named(why.files) });
+        case "being-written":
+          return t("beingWritten", { files: named(why.files) });
+        case "marked":
+          return t("marked", { files: named(why.files) });
+        case "unmovable":
+          return t("unmovable", { files: named(why.files) });
+        case "left-beside":
+          return t("leftBeside", { files: named(why.files) });
         case "staged-here":
           return t("stagedHere", { files: named(why.files) });
         case "not-fetched":
