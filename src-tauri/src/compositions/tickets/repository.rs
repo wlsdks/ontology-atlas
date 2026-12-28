@@ -8,9 +8,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use crate::agent_sessions::for_tickets::AgentStands;
 use atlas_contract::Moment;
 use hardened_git::ending_by;
-use session_reading::agent_sessions::for_tickets::AgentStands;
 use task_changes::Kept;
 use work_tickets::{
     Addition, GitFacts, GitNow, GitSays, NEWEST, Removed, Ticket, TicketNumber, TicketStore,

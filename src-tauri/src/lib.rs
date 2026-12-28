@@ -49,6 +49,7 @@ use machine_calls::home;
 #[cfg(test)]
 use model_calls::http::USER_AGENT;
 use model_calls::meaning;
+use session_reading::agent_sessions;
 use shown_changes::withheld::{PrivateName, TextOfTask};
 use source_library::{library, project_source};
 use std::io::Write;
@@ -532,7 +533,7 @@ fn what_tickets_ask_of<R: tauri::Runtime>(
             let app = app.clone();
             move |top| {
                 let running = work_status::running::Running::of(&app);
-                session_reading::agent_sessions::for_tickets::agents_in_worktrees(&running, top)
+                agent_sessions::for_tickets::agents_in_worktrees(&running, top)
             }
         }),
         tasks: Box::new({

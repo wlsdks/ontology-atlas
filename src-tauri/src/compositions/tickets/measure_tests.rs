@@ -9,7 +9,7 @@ use work_tickets::TicketNumber;
 
 use super::operations::TicketsList;
 use super::operations::TicketsSearch;
-use super::operations::TicketsStampAsked;
+use super::operations::TicketsStamp;
 use super::shop_tests::{Shop, git};
 use crate::test_folder::TestFolder;
 
@@ -107,7 +107,7 @@ fn how_long_the_list_takes() {
         println!("  of that the list: {:?}", began.elapsed());
     });
     say("stamp", || {
-        shop.told::<TicketsStampAsked>(json!({}));
+        shop.told::<TicketsStamp>(json!({}));
     });
     say("search", || {
         shop.told::<TicketsSearch>(json!({ "text": "dark mode", "skip": 0 }));

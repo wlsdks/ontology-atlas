@@ -49,8 +49,8 @@ impl Gives<TicketFileShow> for Reads {
             };
             let file = asked.store.file_of(number);
             let shown = match input.how {
-                ShowFile::AsText => granted_vault::open_as_text(&file),
-                ShowFile::InFolder => granted_vault::select_in_file_manager(&file),
+                ShowFile::AsText => crate::vault::open_as_text(&file),
+                ShowFile::InFolder => crate::vault::select_in_file_manager(&file),
             };
             if let Err(error) = shown {
                 log::warn!("the file of a ticket was not shown: {error}");
