@@ -562,14 +562,47 @@ fn edits_that_only_a_note_names_are_told_by_the_next_pull() {
         let answer = pair.pull().unwrap();
         assert_eq!(answer["ok"], true, "{answer}");
         if is_back {
-            assert_eq!(answer.get("stashes"), None, "{answer}");
+            assert_eq!(answer.get("earlierStashes"), None, "{answer}");
         } else {
-            assert_eq!(answer["stashes"], json!([held]), "{answer}");
+            assert_eq!(answer["earlierStashes"], json!([held]), "{answer}");
         }
+        assert_eq!(answer.get("stashes"), None, "{answer}");
         assert!(is_reachable(&pair, "a.md") && is_reachable(&pair, "z.md"));
         assert!(!has_second_names(&pair));
-        assert_eq!(pair.pull().unwrap().get("stashes"), None);
+        let next = pair.pull().unwrap();
+        assert_eq!(
+            (next.get("stashes"), next.get("earlierStashes")),
+            (None, None)
+        );
     }
+}
+
+/// What this press leaves on the list is told apart from what an earlier one did.
+#[test]
+fn edits_that_do_not_fit_what_came_are_not_mixed_with_earlier_ones() {
+    let pair = Pair::new("two-stashes", &[("a.md", "a\n"), ("b.md", "b\n")]);
+    pair.arrives(|other| write(other, "a.md", "theirs\n"));
+    let options = ["config", "branch.main.mergeOptions", "--autostash"];
+    pair.scratch.git(&options);
+    write(pair.here(), "b.md", "older\n");
+    let earlier = pair.scratch.git(&["stash", "create"]);
+    let folder = pair.here().join(".git/atlas-second-names-1-0");
+    fs::create_dir(&folder).unwrap();
+    fs::write(folder.join("names"), "").unwrap();
+    fs::write(folder.join("edits"), &earlier).unwrap();
+    pair.scratch.git(&["checkout", "-q", "--", "."]);
+    write(pair.here(), "a.md", "mine\n");
+    let answer = pair.pull().unwrap();
+    assert_eq!(answer["ok"], true, "{answer}");
+    assert_eq!(answer["earlierStashes"], json!([earlier]), "{answer}");
+    let stash = answer["stashes"][0].as_str().unwrap();
+    assert_eq!(answer["stashes"].as_array().unwrap().len(), 1, "{answer}");
+    assert_eq!(
+        pair.scratch.git(&["show", &format!("{stash}:a.md")]),
+        "mine"
+    );
+    let listed = pair.scratch.git(&["stash", "list", "--format=%H"]);
+    assert_eq!(listed, format!("{stash}\n{earlier}"));
 }
 
 #[test]

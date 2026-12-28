@@ -44,13 +44,19 @@ fn plain(pair: &Pair, args: &[&str]) -> Output {
     git.args(args).current_dir(pair.here()).output().unwrap()
 }
 
-/// Whether `text` is in a file, in a stash or in a file that `answer` names.
+/// Whether `text` is in a file, in a stash or in a file that `answer` names. While a merge is open at a
+/// conflict it may also be where Git set it aside, from where it returns as that merge ends.
 fn is_there(pair: &Pair, text: &str, answer: &Value) -> bool {
     let mut texts = Vec::new();
     texts_below(pair.here(), &mut texts);
     let kept = answer["kept"].as_array().into_iter().flatten();
     texts.extend(kept.map(|it| fs::read_to_string(it["heldBy"].as_str().unwrap()).unwrap()));
-    for stash in pair.scratch.git(&["stash", "list", "--format=%H"]).lines() {
+    let mut stashes = pair.scratch.git(&["stash", "list", "--format=%H"]);
+    let git_dir = pair.here().join(".git");
+    if git_dir.join("MERGE_HEAD").exists() && git_dir.join("MERGE_AUTOSTASH").exists() {
+        stashes.push_str("\nMERGE_AUTOSTASH");
+    }
+    for stash in stashes.lines().filter(|it| !it.is_empty()) {
         for name in pair
             .scratch
             .git(&["ls-tree", "-r", "-z", "--name-only", stash])
@@ -64,7 +70,7 @@ fn is_there(pair: &Pair, text: &str, answer: &Value) -> bool {
 }
 
 /// Atlas stops where Git goes on only for a file that no commit holds. By hand, over many:
-/// `ATLAS_FOLDERS=1000 cargo test -p git-review as_the_plain_git`.
+/// `ATLAS_FOLDERS=1000 cargo test -p git-review as_plain_git`.
 #[test]
 fn a_pull_goes_well_where_the_plain_git_has_one_go_well() {
     let mut answers = BTreeMap::new();

@@ -30,7 +30,7 @@ fn with_hidden(repo: Planted) -> Planted {
     repo
 }
 
-/// Git gives this merge up while `문서` is closed.
+/// Git gives this merge up while the folder it writes into is closed.
 fn that_git_gives_up() -> Planted {
     let repo = Planted::new("merge-cut-given-up", &[("문서/a.md", "a\n")]);
     repo.branch_with(FEATURE, &[("문서/그쪽 것.md", "theirs\n"), ("c.md", "c\n")]);
