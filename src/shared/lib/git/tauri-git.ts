@@ -230,9 +230,10 @@ export type GitPullResult = (
   /**
    * Texts of the person's that are not at their place `name` but in `heldBy`, a file in Git's folder,
    * whichever way this pull ended. Every pull names them until somebody takes them away. `name` is empty
-   * where the list of names was lost.
+   * where the list of names was lost, and where `isNote`: then `heldBy` holds no text, but Atlas's note
+   * of where an earlier press left edits, which nobody can follow.
    */
-  kept?: { name: string; heldBy: string }[];
+  kept?: { name: string; heldBy: string; isNote: boolean }[];
   /**
    * Stashes new since this press, with edits of the person's that are not in the folder: a merge that
    * failed took them, or they did not fit what came, also where `ok` is true.

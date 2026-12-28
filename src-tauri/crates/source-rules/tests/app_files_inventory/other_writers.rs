@@ -99,7 +99,7 @@ pub const PASSES_ON: [&str; 91] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 69] = [
+pub const NO_APP_FILE: [(&str, &str); 74] = [
     (
         "hook_relay::windows::connect",
         "the pipe of a run, which it only opens; no file lies there",
@@ -281,8 +281,28 @@ pub const NO_APP_FILE: [(&str, &str); 69] = [
         "the names of the person's files that have a second one in Git's folder while Git merges",
     ),
     (
-        "shown_changes::second_names::SecondNames::note_edits",
-        "beside those names, the commit that holds the edits Git can see",
+        "git_calls::index_lock::IndexLock::becomes_index",
+        "Git's index of the person's repository, whole in one move",
+    ),
+    (
+        "git_calls::index_lock::IndexLock::take",
+        "Git's own lock of that index, which takes its place or is removed",
+    ),
+    (
+        "git_calls::index_lock::IndexLock::with_copy",
+        "a copy of that index in the lock",
+    ),
+    (
+        "branch_acts::merging::taking_back::note_open",
+        "Git's own three notes of an open merge, for one that is in the index already",
+    ),
+    (
+        "shown_changes::second_names::Folder::note",
+        "beside those names, the commit that holds the edits Git can see, or what a merge was to bring",
+    ),
+    (
+        "shown_changes::second_names::SecondNames::taking",
+        "that second name, to which the file itself moves for as long as Git runs",
     ),
     (
         "shown_changes::second_names::SecondNames::of",

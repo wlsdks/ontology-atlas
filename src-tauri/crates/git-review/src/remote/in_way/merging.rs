@@ -20,6 +20,8 @@ pub enum Merging {
 }
 
 pub struct TwoSides {
+    /// The merged tree, with Git's marks in the files of `conflicts`.
+    pub tree: String,
     pub arriving: Arriving,
     /// In order of name.
     pub conflicts: Vec<String>,
@@ -101,6 +103,7 @@ pub fn merging(repo_root: &Path, commit: &str) -> Result<Merging, String> {
         arriving: Arriving::of(repo_root, coming, ArrivesBy::Merge)?,
         undecided: by_program.persons,
         merged_by_repository: by_program.repositorys,
+        tree,
     }))
 }
 

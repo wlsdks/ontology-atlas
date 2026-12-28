@@ -34,6 +34,17 @@ pub(crate) enum BranchRefusal {
         /// over them unasked.
         ignored: Vec<String>,
     },
+    /// A merge that was cut off or given up left these: they have the very text it was to bring, are in no
+    /// commit, and are nobody's work. They go before it is merged again. Files of the person's in the way are told first.
+    LeftByMerge {
+        files: Vec<String>,
+    },
+    /// Only a look tells it: a Pull or a merge that was cut off left edits that are not in the folder and
+    /// in these commits alone. The press itself then changes nothing but that they go on the list of
+    /// stashes, and answers `found-aside`.
+    EditsAside {
+        commits: Vec<String>,
+    },
     /// Committed text here and what the stash holds do not go together.
     Clash {
         files: Vec<String>,

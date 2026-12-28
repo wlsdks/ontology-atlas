@@ -190,14 +190,25 @@ fn a_text_of_a_merge_cut_off_as_git_gave_it_up_is_named_by_the_next_one() {
         assert_eq!(repo.git(&["show", &format!("{noted}:e.md")]), "mine");
         let stood = repo.text("d.md");
         assert_eq!(stood == HIDDEN, at == 0);
-        // Git can leave a new file of the other side in place.
-        let _ = fs::remove_file(repo.work.join("c.md"));
         if at > 0 {
+            // A look tells it too, and changes nothing.
+            let aside = BranchRefusal::EditsAside {
+                commits: names(&[&noted]),
+            };
+            assert_eq!(looked(repo, &local(FEATURE)).against, Some(aside));
             // First of the edits that only the note names.
             let refused = merge(repo, AtConflict::Refuse);
             let why = found(&[&noted]);
             assert_eq!(refused, Became::Done(BranchMerged::Refused { why }));
             assert_eq!(repo.stashes(), names(&[&noted]));
+        }
+        // Git can leave a new file of the other side in place.
+        if repo.work.join("c.md").exists() {
+            let left = BranchRefusal::LeftByMerge {
+                files: names(&["c.md"]),
+            };
+            assert_eq!(why_not(repo, AtConflict::Refuse), left);
+            fs::remove_file(repo.work.join("c.md")).unwrap();
         }
         let went = merge(repo, AtConflict::Refuse);
         let Became::Done(BranchMerged::Merged { kept, .. }) = &went else {

@@ -6,6 +6,7 @@ use super::{
     look_above, look_at, not_held_in, readable, refusal, run_git, run_git_with_input, stands_at,
     unseen_edits,
 };
+use super::{LINK, Met, already_there};
 use crate::runner::{LocalRun, run_local};
 use shown_changes::held_files::alike;
 use shown_changes::unseen_edits::marked_names;
@@ -134,6 +135,30 @@ impl Arriving {
             }
         }
         Ok(named(&found))
+    }
+
+    /// Of what [stands](Self::standing) there, the ignored files that are what the act writes.
+    pub fn there_already(&self, repo_root: &Path) -> Result<Vec<String>, String> {
+        let held = HeldFiles::of(repo_root);
+        let mut met = Vec::new();
+        for (name, change) in &self.files {
+            if change.kind == Kind::Gone {
+                continue;
+            }
+            let is_repository = change.mode == REPOSITORY;
+            let stands = look_at(&held, name, is_repository, &mut BTreeSet::new())?;
+            met.extend(stands.map(|stands| Met {
+                name,
+                is_link: stands.is_symlink(),
+                id: &change.id,
+                writes_a_link: change.mode == LINK,
+            }));
+        }
+        let same = already_there(repo_root, &held, &met);
+        Ok(same
+            .iter()
+            .map(|name| readable(&held.on_disk(name)))
+            .collect())
     }
 
     /// How many files it writes or takes away.

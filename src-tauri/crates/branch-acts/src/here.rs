@@ -147,25 +147,28 @@ impl Uncommitted {
 
     /// Each file once.
     pub(crate) fn into_names(self) -> Vec<String> {
-        let names = self.new.into_iter().chain(self.staged).chain(self.changed);
-        names.collect::<BTreeSet<_>>().into_iter().collect()
+        self.names().into_iter().collect()
     }
 
-    pub(crate) fn has_staged(&self) -> bool {
-        !self.staged.is_empty()
+    pub(crate) fn names(&self) -> BTreeSet<String> {
+        let all = [&self.new, &self.staged, &self.changed];
+        all.into_iter().flatten().cloned().collect()
     }
 
-    /// What was committed or not there `before`, each file once.
-    pub(crate) fn not_in(&self, before: &Self) -> Vec<String> {
-        let had: BTreeSet<_> = [&before.new, &before.staged, &before.changed]
-            .into_iter()
-            .flatten()
-            .collect();
-        let now: BTreeSet<_> = [&self.new, &self.staged, &self.changed]
-            .into_iter()
-            .flatten()
-            .collect();
-        now.difference(&had).map(|name| (*name).clone()).collect()
+    /// The files that are new, staged or changed in one of the two and not in the other.
+    pub(crate) fn not_alike(&self, other: &Self) -> BTreeSet<String> {
+        let pairs = [
+            (&self.new, &other.new),
+            (&self.staged, &other.staged),
+            (&self.changed, &other.changed),
+        ];
+        let mut found = BTreeSet::new();
+        for (one, other) in pairs {
+            let (one, other): (BTreeSet<_>, BTreeSet<_>) =
+                (one.iter().collect(), other.iter().collect());
+            found.extend(one.symmetric_difference(&other).map(|name| (*name).clone()));
+        }
+        found
     }
 
     pub(crate) fn is_any(&self) -> bool {
