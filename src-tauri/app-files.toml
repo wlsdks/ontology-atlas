@@ -1,7 +1,8 @@
 # Every file Atlas's own code writes in its own places, one `[[file]]` a file, in the order of the
-# five places of `docs/architecture/detail/persistence.md` 2. A new file starts here.
+# places of `docs/architecture/detail/persistence.md` 2. A new file starts here.
 #
-#   place         app-data, vault (its `.ontology-atlas/`), cache, log or scratch
+#   place         app-data, vault (its `.ontology-atlas/`), cache, log, scratch or repository (the
+#                 `ontology-atlas/` of the Git folder that all worktrees of a repository share)
 #   base          the folder `path` starts in, where it is not the place's own: `app_config_dir` or
 #                 `app_local_data_dir`, which are the app data folder on macOS
 #   path          under the place; `<…>` stands for a name made when it runs
@@ -982,4 +983,29 @@ place = "scratch"
 path = "atlas-receipts-<name>/in-use-soon"
 owner = "vault_archives::turn_keeper::receipts"
 written_by = ["marked_in_use"]
+kind = "scratch"
+
+[[file]]
+place = "repository"
+path = "tickets/T-<number>.md"
+owner = "work_tickets::store"
+written_by = ["TicketStore::write_new", "Turn::change"]
+kind = "record"
+format = "ontology-atlas-ticket/v1"
+cap = "64 KiB a ticket, 100 findings"
+newer_case = "a_newer_ticket_is_kept_as_it_is"
+
+# The highest number ever given, so that none is given again after its ticket was removed.
+[[file]]
+place = "repository"
+path = "tickets/.last"
+owner = "work_tickets::store"
+written_by = ["Turn::next_number"]
+kind = "scratch"
+
+[[file]]
+place = "repository"
+path = "tickets/.lock"
+owner = "work_tickets::store"
+written_by = ["TicketStore::turn"]
 kind = "scratch"
