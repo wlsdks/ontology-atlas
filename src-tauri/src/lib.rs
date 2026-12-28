@@ -493,6 +493,7 @@ fn register_operations<R: tauri::Runtime>(
         catalogue,
         app.state::<started_work::StartedWork>().inner(),
     );
+    branch_acts::register(catalogue, &branch_acts::BranchActs);
 }
 
 #[cfg(target_os = "macos")]

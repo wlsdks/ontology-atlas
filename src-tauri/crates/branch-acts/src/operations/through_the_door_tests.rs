@@ -1,0 +1,65 @@
+//! The acts as the page asks for them.
+
+use std::fs;
+use std::sync::LazyLock;
+
+use act_door::{CatalogueBuilder, Door, PageMint, Turns};
+use serde_json::{Value, json};
+use test_acts::Acts;
+use tokio::runtime::Builder;
+
+use crate::BranchActs;
+use crate::planted::Planted;
+
+static MINT: LazyLock<PageMint> =
+    LazyLock::new(|| PageMint::take().expect("only this module asks for it"));
+
+fn atlas(repo: &Planted) -> Acts {
+    let door = Door::with_log_in(repo.dir.join("atlas"), Turns::shared_with_nobody());
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    super::register(&mut catalogue, &BranchActs);
+    Acts::of(catalogue, Builder::new_multi_thread(), || MINT.caller())
+}
+
+#[test]
+fn a_change_since_the_offer_stops_the_press_and_the_next_offer_names_it() {
+    let repo = Planted::new("door-changed", &[("a 가.md", "a\n")]);
+    repo.branch_with("기능", &[("a 가.md", "theirs\n")]);
+    let atlas = atlas(&repo);
+    let here = repo.here();
+    let asked = json!({
+        "vaultPath": repo.work,
+        "to": { "kind": "local", "branch": "기능" },
+        "changes": "bring",
+        "seen": { "branch": here.branch, "head": here.head },
+    });
+    let offer = atlas.offer("branch_switch", &asked).unwrap();
+    assert_eq!(offer["shown"], json!({ "kind": "ready" }));
+
+    repo.write("a 가.md", "mine\n");
+    let before = repo.everything();
+    let ended = atlas.pressed(&offer).unwrap();
+    assert_eq!(ended[0]["failure"]["code"], "target-changed", "{ended}");
+    assert_eq!(repo.everything(), before);
+
+    let offer = atlas.offer("branch_switch", &asked).unwrap();
+    let why = json!({ "kind": "in-way", "changed": ["a 가.md"], "new": [], "ignored": [] });
+    assert_eq!(offer["shown"], json!({ "kind": "refused", "why": why }));
+    assert_eq!(atlas.pressed(&offer), Ok(json!([])));
+    assert_eq!(repo.everything(), before);
+}
+
+/// What was typed can be private, and the log is kept.
+#[test]
+fn the_log_holds_the_hash_of_a_stash_and_not_its_name() {
+    let repo = Planted::new("door-log", &[("a 가.md", "a\n")]);
+    repo.write("a 가.md", "mine\n");
+    let atlas = atlas(&repo);
+    let asked = json!({ "vaultPath": repo.work, "message": "비밀 이름" });
+    let offer = atlas.offer("stash_make", &asked).unwrap();
+    let ended: Value = atlas.pressed(&offer).unwrap();
+    let stash = ended[0]["did"]["stash"].as_str().unwrap();
+    assert_eq!(repo.stashes(), [stash]);
+    let log = fs::read_to_string(repo.dir.join("atlas/acts.log")).unwrap();
+    assert!(log.contains(stash) && !log.contains("비밀"), "{log}");
+}
