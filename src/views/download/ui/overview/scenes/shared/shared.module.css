@@ -6,6 +6,9 @@
   --scene-panel: var(--color-elevated);
   --scene-pane: #1f1f1d;
   --scene-raised: #262623;
+  /* A terminal, and the line around it. */
+  --scene-terminal: #0f0f0e;
+  --scene-ring: rgba(255, 255, 255, 0.13);
   /* The light of what was left out or asks, and of what overlaps. */
   --amber-heart: rgba(244, 183, 49, 0.26);
   --amber-middle: rgba(244, 183, 49, 0.09);

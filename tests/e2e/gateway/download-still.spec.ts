@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { seedFirstRunSeen } from "../first-run-seed";
 import { waitFrames } from "../settle";
 
-const SCENES = ["start", "wait", "again", "overlap", "map", "review", "teach"];
+const SCENES = ["start", "wait", "again", "map", "git", "review"];
 
 function scrollHostTo(page: Page, top: number | "bottom"): Promise<void> {
   return page.evaluate((target) => {

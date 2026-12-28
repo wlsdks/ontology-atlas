@@ -10,37 +10,33 @@
       "caption": "这是虚构的示例网店。目前任务由 Claude Code 执行，对话可用 Claude Code 或 Codex。支持 MCP 的智能体都能连接地图。"
     },
     "wait": {
-      "head": "等你回答的任务会排到最上面。",
+      "head": "运行命令之前，它会先问你。",
       "lead": "看清要运行的命令，再选择仅允许一次或拒绝。",
       "tip": "这里的两个按钮都可以点。",
-      "caption": "只有在 Mac 上会排到最上面；在 Linux 和 Windows 上，任务在原位询问。什么时候询问，取决于你自己的 Claude Code 设置。"
+      "caption": "在 Mac 上，等你回答的任务会排到列表最上面；在 Linux 和 Windows 上，任务在原位询问。什么时候询问，取决于你自己的 Claude Code 设置。"
     },
     "again": {
       "head": "没做的事，接着交给它。",
       "lead": "写一句话，就在同一个对话里继续。",
       "caption": "报告由智能体写，Atlas 不检查对错。"
     },
-    "overlap": {
-      "head": "两个任务改了同一部分，它会告诉你。",
-      "lead": "按地图上的部分归类；没有地图时按文件比对。"
-    },
     "map": {
-      "head": "修改支付之前，先看哪里在用它。",
-      "lead": "地图是你仓库里的 Markdown。",
-      "caption": "这是 Atlas 自带的示例网店地图，位置也和应用里排布的一样。",
-      "tip": "也可以指向订单或会员看看。"
+      "head": "两个任务都改了支付。\n有三个部分在用它。",
+      "lead": "改的文件不同，只要属于同一部分，Atlas 就会告诉你。\n是否冲突，请看更改的行再判断。",
+      "caption": "这是示例网店。地图是你仓库里的 Markdown；没有地图时按文件比对。",
+      "tip": "也可以指向其他部分看看。"
+    },
+    "git": {
+      "head": "只提交你看过的文件。",
+      "lead": "逐个文件查看更改的行，不想放进去的就取消勾选。\n如果文件在你看过之后又变了，Atlas 会告诉你，而不会提交。",
+      "caption": "这是示例仓库。任务的分支由你自己合并。",
+      "tip": "这里的勾选框和提交按钮都可以点。"
     },
     "review": {
       "when": "合并之后",
       "head": "代码变了，Atlas 会问说明还对不对。",
       "lead": "引用的代码行，当时和现在并排对照。",
-      "caption": "只找引用的文件有更改的说明。你选的答案会成为一次提交，但不会提交到远程的默认分支。"
-    },
-    "teach": {
-      "head": "没有代码的工作，也能教给它。",
-      "lead": "回答一次就成为规则，AI 会重写之前留空的回答。",
-      "caption": "事例由 AI 虚构，等待时间已缩短。",
-      "link": "在指南中查看怎样教它"
+      "caption": "只找引用的文件有更改的说明。"
     },
     "tiles": {
       "head": "每天要用的也都在这里。"
@@ -82,11 +78,9 @@
     },
     "wait": {
       "alt": "退款邮件任务想运行一条命令，正在等你回答。可以仅允许一次，也可以拒绝。",
-      "freeSays": "1 件没有做，2 件没有检查",
       "asks": "它想运行一条命令",
       "before": "我先往测试邮箱发一封，看看效果。",
       "purpose": "“向测试邮箱发送一封退款邮件”",
-      "startsHere": "在此工作树中开始",
       "instead": "应该改为怎么做？",
       "allowPress": "仅允许一次",
       "allowSaid": "已允许一次",
@@ -94,12 +88,10 @@
       "denyPress": "拒绝",
       "denySaid": "已拒绝",
       "denyWords": "那就不发邮件了。改动的地方我用测试来检查。",
-      "stock": "库存不足时提醒",
-      "phone": "按手机号查订单",
       "refund": "退款邮件加上订单号",
-      "free": "修复免运费问题",
-      "newTask": "新工作树",
-      "working": "工作中"
+      "working": "工作中",
+      "request": "在退款邮件里加上订单号。",
+      "waits": "在等你回答"
     },
     "again": {
       "alt": "把报告里没有做的事，也就是订单记录页面，在同一个对话里再交给它。",
@@ -109,43 +101,31 @@
       "request": "订单记录页面也改一下",
       "more": "已免运费的订单仍显示 12 元运费：",
       "leftOut": "没有做的事",
-      "ended": "4 分钟前结束",
+      "ended": "已结束",
       "report": "Claude Code 的报告",
       "reply": "给 Claude Code 发消息",
-      "said": "已修复。214 个测试也全部通过。",
-      "working": "工作中"
-    },
-    "overlap": {
-      "alt": "两个任务更改的文件。一个更改了 total.mjs，另一个更改了 payer.mjs，都属于支付部分。",
-      "orders": "订单",
-      "folder": "src 文件夹",
-      "phone": "按手机号查订单",
-      "free": "修复免运费问题",
-      "part": "支付",
-      "alsoChanged": "另一个任务也更改了 {part}",
-      "filesChanged": "已更改的文件"
+      "working": "工作中",
+      "free": "修复免运费问题"
     },
     "map": {
-      "label": "示例网店的地图。按下“支付”，线会连到使用支付的订单、客服、积分与会员。",
+      "label": "示例网店的地图。两个任务都改了支付，订单、客服、积分与会员都在用支付。第二个任务的列表里写着：另一个任务也更改了支付。",
+      "comma": "、",
+      "unusedSays": "这张地图上没有别的部分在用它。",
+      "phone": "按手机号查订单",
+      "free": "修复免运费问题",
+      "working": "工作中",
+      "filesChanged": "已更改的文件",
+      "alsoChanged": "另一个任务也更改了 {part}",
       "usedBy": "被 {count} 个依赖",
       "uses": "被依赖",
       "unused": "没有被依赖",
       "place-account-closure": "注销账户",
-      "place-address-book": "收货地址",
       "place-campaign-planning": "专题活动",
-      "place-carrier-integration": "快递对接",
       "place-cart": "购物车",
       "place-checkout": "填写订单",
-      "place-coupon-issue": "发放优惠券",
-      "place-coupon-redeem": "使用优惠券",
-      "place-customer-messaging": "客户消息",
       "place-exchange-request": "换货申请",
-      "place-expiry-policy": "过期规则",
-      "place-faq": "常见问题",
       "place-flash-sale": "限时特价",
       "place-inquiry": "在线咨询",
-      "place-installment": "分期付款",
-      "place-login": "登录",
       "place-loyalty-point": "积分",
       "place-membership-tier": "会员等级",
       "place-order-address-change": "修改地址",
@@ -154,36 +134,15 @@
       "place-order-notification": "订单通知",
       "place-order-partial-cancel": "部分取消",
       "place-order-placement": "确认订单",
-      "place-payment-authorize": "支付授权",
-      "place-payment-cancel": "撤销支付",
       "place-points-accrual": "获得积分",
       "place-points-redemption": "使用积分",
-      "place-product-category": "分类管理",
       "place-product-detail": "商品详情",
-      "place-product-option": "商品规格",
-      "place-product-pricing": "价格管理",
-      "place-product-recommendation": "相关商品",
-      "place-product-registration": "商品上架",
       "place-product-review": "商品评价",
-      "place-product-search": "商品搜索",
-      "place-referral": "推荐好友",
-      "place-refund": "退款处理",
       "place-refund-review": "退款审核",
       "place-restock-alert": "到货提醒",
-      "place-return-pickup": "退货取件",
       "place-return-request": "退货申请",
-      "place-reward-catalog": "兑换商品",
-      "place-shipment-tracking": "物流查询",
-      "place-shipping-fee": "运费规则",
-      "place-signup": "注册",
       "place-stock-receiving": "入库处理",
-      "place-stock-reservation": "锁定库存",
-      "place-stock-tracking": "库存管理",
-      "place-tax-receipt": "开具发票",
-      "place-tier-evaluation": "等级评定",
-      "place-wallet-payment": "快捷支付",
       "place-warehouse-picking": "出库指令",
-      "place-wishlist": "收藏夹",
       "place-catalog": "商品",
       "place-customer": "会员",
       "place-fulfillment": "配送",
@@ -192,8 +151,36 @@
       "place-marketing": "营销",
       "place-order": "订单",
       "place-payment": "支付",
-      "place-support": "客服",
-      "place-storefront": "网上商店"
+      "place-support": "客服"
+    },
+    "git": {
+      "alt": "Git 界面。四个更改的文件中勾选了三个，旁边是更改的行。勾选框和提交按钮都可以点。",
+      "subject": "偏远地区加收运费",
+      "subjectNeeded": "请填写提交标题",
+      "commit": "提交 {count} 个文件",
+      "commitAndPush": "提交并推送",
+      "uncommitted": "未提交的更改",
+      "leftOut": "未包含 {count} 个文件",
+      "newFile": "新文件",
+      "history": "提交历史",
+      "justNow": "刚刚",
+      "unpushed": "{count} 个未推送的提交",
+      "fetch": "获取",
+      "pull": "拉取",
+      "push": "推送",
+      "feeWas": "应用免运费|条件和偏远地区附加费|。",
+      "feeIs": "应用免运费|条件，偏远地区即使免运费也加收附加费|。",
+      "feeAgain": "订单金额变化后重新计算运费。",
+      "tests": "写明怎样运行测试",
+      "testsWhen": "12 月 13 日",
+      "cartTest": "测试购物车是否保留商品",
+      "cartTestWhen": "12 月 12 日",
+      "cartKept": "关闭标签页后保留购物车",
+      "cartKeptWhen": "12 月 11 日",
+      "refund": "只退订单的一部分",
+      "refundWhen": "12 月 10 日",
+      "store": "写明商店做什么",
+      "storeWhen": "12 月 1 日"
     },
     "review": {
       "tabReview": "待审阅",
@@ -213,21 +200,6 @@
       "stays": "文档改好之前，这个问题会一直保留。",
       "now": "现在的代码",
       "then": "12 月 1 日的代码"
-    },
-    "teach": {
-      "madeUp": "编的事例",
-      "rewriting": "正在重写",
-      "by": "AI 写的回答",
-      "got": "再订 200 张名片。\n还能像上次那样优惠吗？",
-      "gap": "老客优惠",
-      "answer": "10%",
-      "question": "老客户优惠多少？",
-      "hint": "像告诉新同事那样写",
-      "keep": "保留为规则",
-      "rules": "已定规则 1",
-      "letterFront": "200 张是 60 元。\n您是老客户，减 {gap}。",
-      "letterSecond": "400 张是 120 元，在此基础上减 {gap}。",
-      "letterThird": "和上次一样 200 张，60 元再减 {gap}。"
     }
   },
   "tiles": {
@@ -264,11 +236,17 @@
       "own": "个人",
       "opens": "下一个工作树的账户：{account}"
     },
-    "git": {
-      "name": "Git",
-      "line": "只提交你选的文件。",
-      "message": "偏远地区加收运费",
-      "commit": "提交 {count} 个文件"
+    "teach": {
+      "name": "教它",
+      "line": "没有代码的工作，回答一次就成为规则。",
+      "link": "查看怎样教",
+      "by": "AI 写的回答",
+      "letter": "200 张是 60 元。\n您是老客户，减 {gap}。",
+      "gap": "老客优惠",
+      "answer": "10%",
+      "question": "老客户优惠多少？",
+      "keep": "保留为规则",
+      "rule": "已定规则"
     },
     "chat": {
       "name": "对话",
@@ -324,9 +302,10 @@
     }
   },
   "end": {
-    "honest": "Atlas 没有接收你的代码或地图的服务器。智能体读取的内容会发送给它的服务商。自动向外发送的只有更新检查。在 Mac 上，Atlas 还会加入登录项。两者都可以关闭。",
+    "plain": "你的代码不会发送给 Atlas。\n智能体读取的内容会发送给它的服务商。",
+    "honest": "Atlas 自动向外发送的只有更新检查。在 Mac 上，它还会加入登录项。两者都可以关闭。",
     "more": "在指南中了解更多",
     "head": "从你现有的仓库开始。",
-    "free": "免费开源。"
+    "free": "Atlas 免费且开源。"
   }
 }

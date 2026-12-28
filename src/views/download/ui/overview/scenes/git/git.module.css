@@ -1,0 +1,380 @@
+.root {
+  --code-size: clamp(14px, 0.926vw, 16.5px);
+  --code-line: 27px;
+  --added-line: #14251c;
+  --added-word: #24573a;
+  --gone-line: #2a1716;
+  --gone-word: #7c2f2d;
+
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+  background: var(--scene-terminal);
+  box-shadow:
+    0 0 0 1px var(--scene-ring),
+    0 40px 90px -20px #000;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 50px;
+  padding: 0 20px;
+  background: var(--scene-panel);
+  white-space: nowrap;
+}
+
+.root .head > b {
+  font-size: 16px;
+}
+
+.head > :nth-child(2) {
+  font-size: 14px;
+  color: var(--color-text-tertiary);
+}
+
+.head > :nth-child(3) {
+  margin-left: auto;
+  font-size: 14.5px;
+}
+
+.remote {
+  display: flex;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+  font-size: 14.5px;
+}
+
+.remote > span {
+  padding: 6px 13px;
+  line-height: 20px;
+}
+
+.remote > :last-child {
+  border-radius: 6px;
+  background: #2b2b29;
+  color: var(--color-text-primary);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: clamp(360px, 33vw, 500px) minmax(0, 1fr);
+  height: calc(100% - 50px);
+}
+
+.left {
+  overflow: hidden;
+  padding: 20px;
+  border-right: 1px solid var(--color-divider);
+}
+
+.subject {
+  overflow: hidden;
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  font-size: 16px;
+  line-height: 48px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+}
+
+.empty {
+  color: var(--color-text-tertiary);
+}
+
+.press {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 12px 0 20px;
+  white-space: nowrap;
+}
+
+.commit {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 8px;
+  background: var(--color-indigo-brand);
+  font-size: 16px;
+  font-weight: var(--font-weight-emphasis);
+  color: var(--color-text-on-accent);
+  cursor: pointer;
+}
+
+.commit:hover {
+  background: #d5d3cc;
+}
+
+.commit:disabled {
+  background: #2b2b29;
+  color: var(--color-text-tertiary);
+  cursor: default;
+}
+
+.alsoPush {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14.5px;
+}
+
+.box {
+  position: relative;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.34);
+}
+
+.box > i {
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  background: var(--color-indigo-brand);
+  color: var(--color-text-on-accent);
+}
+
+.box svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-divider);
+  font-size: 14.5px;
+}
+
+.heading > span {
+  font-size: 13px;
+  color: var(--color-text-tertiary);
+}
+
+.later {
+  margin-top: 22px;
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% + 24px);
+  height: 44px;
+  margin: 0 -12px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 22px;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.file:hover {
+  background: var(--color-overlay-1);
+}
+
+.file.reading {
+  background: #252523;
+}
+
+.file:focus-visible,
+.commit:focus-visible {
+  outline: 2px solid var(--color-indigo-accent);
+  outline-offset: 2px;
+}
+
+.file:focus-visible {
+  outline-offset: -2px;
+}
+
+.off {
+  color: var(--color-text-tertiary);
+}
+
+.beside {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  color: var(--color-text-tertiary);
+}
+
+.counts {
+  flex: none;
+  margin-left: auto;
+}
+
+.past {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 44px;
+  padding-left: 30px;
+  font-size: 14.5px;
+  white-space: nowrap;
+}
+
+.past > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.past > :last-child {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--color-text-tertiary);
+}
+
+.past::before {
+  content: '';
+  position: absolute;
+  top: 18px;
+  left: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-text-tertiary);
+}
+
+.past::after {
+  content: '';
+  position: absolute;
+  top: 26px;
+  left: 8.25px;
+  width: 1.5px;
+  height: 36px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.past:last-child::after {
+  display: none;
+}
+
+.fresh {
+  font-weight: var(--font-weight-emphasis);
+  color: var(--color-text-primary);
+}
+
+.fresh::before {
+  background: var(--color-indigo-brand);
+  box-shadow: 0 0 0 4px var(--color-overlay-3);
+}
+
+/* The lines go on below the window, as a screen does. */
+.right {
+  overflow: hidden;
+  mask-image: linear-gradient(#000 calc(100% - 56px), transparent);
+}
+
+.scrolled {
+  position: relative;
+}
+
+.lines {
+  padding: 18px 0 20px;
+}
+
+.fileHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px 12px;
+  font-size: 16px;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+}
+
+.fileHead > :nth-child(2) {
+  font-weight: var(--font-weight-emphasis);
+}
+
+.fileHead > .counts {
+  font-size: 14px;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 62px 22px minmax(0, 1fr);
+  min-height: var(--code-line);
+  padding-right: 20px;
+  font-family: var(--font-mono);
+  font-size: var(--code-size);
+  font-variant-ligatures: none;
+  line-height: var(--code-line);
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.line > :first-child {
+  padding-right: 16px;
+  text-align: right;
+  color: var(--color-text-tertiary);
+}
+
+.added {
+  background: var(--added-line);
+  color: var(--color-text-primary);
+}
+
+.gone {
+  background: var(--gone-line);
+}
+
+.added > :nth-child(2) {
+  color: #90be8a;
+}
+
+.gone > :nth-child(2) {
+  color: #e29a93;
+}
+
+.line mark {
+  border-radius: 3px;
+  background: var(--added-word);
+  color: #fff;
+}
+
+.gone mark {
+  background: var(--gone-word);
+}
+
+@media (width < 100rem) {
+  .root {
+    --code-line: 24px;
+  }
+}
+
+/* One column: the choice, and the lines under it. */
+@media (width < 68.75rem) {
+  .root {
+    --code-size: 13px;
+    --code-line: 22px;
+  }
+
+  .columns {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  .left {
+    border-right: 0;
+    border-bottom: 1px solid var(--color-divider);
+  }
+
+  /* The newest three are enough to see where a commit goes. */
+  .remote,
+  .past:nth-child(n + 5),
+  .past:nth-child(4)::after {
+    display: none;
+  }
+}
