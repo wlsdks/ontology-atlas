@@ -23,6 +23,7 @@ interface Options {
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
   nodeFocus: import("@/views/home/lib/inspector/topology-node-focus").TopologyNodeFocusModel | null;
   datasheetModel: NodeDatasheetDerivation["datasheetModel"];
+  conceptIndex: import("@/views/home/lib/index-panel/concept-index-view").ConceptIndexView | null;
   mapModel: DialModel | null;
   analysisMode: import("@/views/home/model/route-state/url-state").TopologyAnalysisMode;
   selectedSlug: string | null;
@@ -54,7 +55,7 @@ interface Options {
   >;
 }
 export function useTopologyInspectorState({
-  setExpandAllActive, setRouteState, nodeFocus, datasheetModel, mapModel, analysisMode, selectedSlug,
+  setExpandAllActive, setRouteState, nodeFocus, datasheetModel, conceptIndex, mapModel, analysisMode, selectedSlug,
   topologyCanvasFocus, topologyVaultReadModel, topologyAuthoring, homeWorkbenchController,
   topologyIndexPresentation
 }: Options) {
@@ -153,6 +154,7 @@ export function useTopologyInspectorState({
     nodeFocus,
     selectedOntologyNode,
     insight: ontologyInsight,
+    conceptIndex,
     changedSlugs,
     nodeBody,
     nodeEditTarget,

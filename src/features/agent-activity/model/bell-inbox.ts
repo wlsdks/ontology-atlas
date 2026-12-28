@@ -12,6 +12,7 @@ import {
   type AgentWorkSession,
 } from '@/shared/lib/agent-activity/agent-work-session';
 import type { VaultShapeNode } from '@/shared/lib/agent-activity/vault-shape-events';
+import { calendarDaysBetween } from '@/shared/lib/locale-text/calendar-days';
 import { compareText } from '@/shared/lib/locale-text/text-order';
 import type { AgentWorkProjection } from './agent-work-projection';
 
@@ -130,10 +131,8 @@ function dayKey(at: number): string {
 }
 
 function dayLabel(at: number, nowMs: number): BellHistoryGroup['label'] {
-  const key = dayKey(at);
-  if (key === dayKey(nowMs)) return 'today';
-  if (key === dayKey(nowMs - 86_400_000)) return 'yesterday';
-  return 'date';
+  const days = calendarDaysBetween(at, nowMs);
+  return days === 0 ? 'today' : days === 1 ? 'yesterday' : 'date';
 }
 
 /** The leading token of the agent id: a decision receipt carries the agent runtime (`claude-acp`) while a write row carries the MCP client (`claude-code`), so comparing whole ids or product names would reject the true attribution. */

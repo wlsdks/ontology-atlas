@@ -64,7 +64,7 @@ for another screen and coming back draws them again, and a report filed meanwhil
 not offered twice. Nothing of it is written to disk. The field keeps the same place before a question,
 with results, after Show more and under a report. Before a question it lists **the six wiki pages written last**,
 each with its name, day, own summary and sources, then **three sources no page was written from**
-with their number, size and *Show all*. Saved questions are behind the Questions door. A search without a match says no passage has
+with their number, size and *Show all*: an empty file is none of them, as in How to use (`awaitsFirstPage`). Saved questions are behind the Questions door. A search without a match says no passage has
 these words, what to try, and lists every page and source by name, 200 at a time.
 Without a connected agent no report press is drawn: **Connect an agent** stands in its place, under the
 results or the no-match sentence, beside what the agent would do.

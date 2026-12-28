@@ -102,6 +102,11 @@ export const FOLDER_SHAPES: Readonly<Record<string, Readonly<Record<string, stri
     'capabilities/alone.md': note('capability', 'Alone'),
     'capabilities/charge.md': note('capability', 'Charge', { domain: 'domains/pay', dependencies: ['domains/order'], relates: ['domains/pay'] }),
   },
+  'documents are about concepts': {
+    ...SHOP,
+    'docs/refunds.md': note('document', 'How refunds work', { describes: ['capabilities/refund', 'domains/pay'], dependencies: ['capabilities/charge'] }),
+    'capabilities/cart.md': note('capability', 'Cart', { domain: 'domains/order', relates: ['docs/refunds'] }),
+  },
   'no project is written': WITHOUT_PROJECT,
   'two projects share a domain': {
     ...SHOP,

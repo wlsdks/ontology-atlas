@@ -20,6 +20,7 @@ import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { useWholeCommands } from '@/shared/lib/work-status/use-whole-commands';
 
 import { withAnsweredRows, withGoneQuestions, type ConceptLabels, type DraftedQuestion, type InHand } from './answered-rows';
+import { useSayListedSessions } from './listed-sessions';
 import { useFolderAnswers, type FolderAnswers } from './sent-answers';
 import { withCommandReads } from './with-command-reads';
 import type { ForYouAskRow, ForYouKeptRow, ForYouQuestionRow, ForYouSessionRow } from './for-you-row';
@@ -254,11 +255,6 @@ export function sessionRowsOf(rows: readonly AgentSessionRow[], worktrees: WorkS
   return out;
 }
 
-/**
- * Claude Code sessions waiting in the folder's repository, asked only while this page is mounted
- * and the session-list switch is on (`surface-exceptions-workshop.md`, fifth exception). The
- * worktree list is read once per visit, for each row's worktree name.
- */
 /** The worktree name of each session working now, one per worktree, in the list's order. */
 export function workingWorktreesOf(rows: readonly AgentSessionRow[], worktrees: WorkStatusSnapshot['worktrees']): string[] {
   const names = rows.flatMap((row) => {
@@ -269,7 +265,23 @@ export function workingWorktreesOf(rows: readonly AgentSessionRow[], worktrees: 
   return [...new Set(names)];
 }
 
-export function useSessionRows(rootPath: string | null): { read: SourceRead<ForYouSessionRow>; working: readonly string[] | null } {
+interface SessionsRead {
+  read: SourceRead<ForYouSessionRow>;
+  working: readonly string[] | null;
+}
+
+/**
+ * Claude Code sessions waiting in the folder's repository, asked only while this page is mounted
+ * and the session-list switch is on (`surface-exceptions-workshop.md`, fifth exception). The
+ * worktree list is read once per visit, for each row's worktree name.
+ */
+export function useSessionRows(rootPath: string | null): SessionsRead {
+  const sessions = useSessionsRead(rootPath);
+  useSayListedSessions(sessions.read.status === 'ready' ? sessions.read.rows.length : 0);
+  return sessions;
+}
+
+function useSessionsRead(rootPath: string | null): SessionsRead {
   const listOn = useSessionListReadEnabled();
   const namesOn = useSessionNamesEnabled();
   const [snapshot, setSnapshot] = useState<{ rootPath: string; snapshot: WorkStatusSnapshot | null; isUnread: boolean } | null>(null);

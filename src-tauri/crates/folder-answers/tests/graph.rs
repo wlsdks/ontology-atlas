@@ -120,6 +120,25 @@ fn a_change_takes_no_way_through_a_note_the_map_does_not_draw() {
 }
 
 #[test]
+fn outward_leaves_out_a_concept_that_is_only_listed_and_held_elsewhere() {
+    let folder = held(&[
+        (
+            "capabilities/buy",
+            "---\nkind: capability\nelements: [cart]\n---\n",
+        ),
+        (
+            "capabilities/sell",
+            "---\nkind: capability\nelements: [cart]\n---\n",
+        ),
+        ("elements/cart", "---\nkind: element\n---\n"),
+    ]);
+    let within_a_step = |concept: &str| outward(&folder, concept, "en").by_depth[0].concepts;
+    let mut reached = ["capability:buy", "capability:sell"].map(within_a_step);
+    reached.sort_unstable();
+    assert_eq!(reached, [0, 1]);
+}
+
+#[test]
 fn outward_counts_by_domain_within_each_depth_and_names_it_in_the_language() {
     let folder = held(&[
         (

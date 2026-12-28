@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import {
+  awaitsFirstPage,
   isListedWikiPage,
   type LibrarySourceRow,
   type LibraryWikiPage,
@@ -29,7 +30,7 @@ export interface LibraryUiModel {
   pagesBySlug: ReadonlyMap<string, LibraryPage>;
   /** Sources the write button acts on. */
   needsCompileCount: number;
-  /** Sources no page cites, less the blank ones. */
+  /** Sources that wait for their first page (`awaitsFirstPage`). */
   notCompiledCount: number;
   staleCount: number;
   /** Sources every citing page read only part of, with the bytes still matching. */
@@ -202,12 +203,13 @@ export function useLibraryModel({
   return useMemo(() => {
     const progress = answered?.progress ?? unanswered!.progress;
     const { byState } = progress;
+    const sources = answered?.sources ?? unanswered!.sources;
     return {
-      sources: answered?.sources ?? unanswered!.sources,
+      sources,
       wikiPages: shownPages,
       pagesBySlug,
       needsCompileCount: answered?.needsCompile ?? 0,
-      notCompiledCount: byState["not-compiled"] - progress.blank,
+      notCompiledCount: sources.filter(awaitsFirstPage).length,
       staleCount: byState.stale,
       partialCount: byState.partial,
       progress,

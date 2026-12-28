@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isMapConcept } from '@/entities/knowledge-graph';
+import { buildConnections, groupConnectionsByRole, isMapConcept, type OntologyTreeNode } from '@/entities/knowledge-graph';
 import { derivationToInsight } from '@/features/vault-ontology/model/use-ontology-insight';
 import type { TreeFactsQuestion, TreeFactsReply } from '@/shared/lib/open-vault/tree-facts-protocol';
 import { conceptIndexView } from '@/views/home/lib/index-panel/concept-index-view';
@@ -69,11 +69,22 @@ async function askEverySurface(folder: FolderThroughRust, same: (question: strin
   const board = layOutHexBoard(graph.nodes, graph.edges).layout;
   const unknowns = conceptDomains(folder.mirror.ontology);
   const concepts = nodes.filter(isMapConcept);
-  const drawn = new Set(concepts.map((concept) => concept.id));
   const label = new Map(graph.nodes.map((node) => [node.id, node.label]));
+  const listed = holdersInList(index.rows);
 
   same('how many concepts', 'folder', { map: graph.nodes.length, index: index.conceptCount });
   same('how many relations', 'folder', { map: graph.edges.length, index: index.relationCount });
+
+  for (const { id } of concepts) {
+    if (!listed.has(id)) continue;
+    const detail = buildFullDetailGroups(id, nodes, edges);
+    const panel = groupConnectionsByRole(buildConnections(id, nodes, edges));
+    same('what holds it', id, {
+      list: listed.get(id),
+      panel: panel.belongsTo.map((row) => row.id),
+      detail: detail.belongsTo.rows.map((row) => row.id),
+    });
+  }
 
   for (const { id, kind, evidenceIds, hasOwnDocument } of concepts) {
     if (kind === 'project') continue;
@@ -136,8 +147,15 @@ async function askEverySurface(folder: FolderThroughRust, same: (question: strin
 
   function fullDetailEnds(id: string): string[] {
     const { dependsOn, usedBy, related } = buildFullDetailGroups(id, nodes, edges);
-    return [...dependsOn.rows, ...usedBy.rows, ...related.rows].map((row) => row.id).filter((far) => drawn.has(far) && far !== id);
+    return [...dependsOn.rows, ...usedBy.rows, ...related.rows].map((row) => row.id);
   }
+}
+
+/** What stands directly over each row of the concept list, as a list of none or one. */
+function holdersInList(rows: readonly OntologyTreeNode[]): Map<string, string[]> {
+  const holders = new Map<string, string[]>(rows.map((row) => [row.node.id, []]));
+  for (const row of rows) for (const child of row.children) holders.get(child.node.id)!.push(row.node.id);
+  return holders;
 }
 
 /**

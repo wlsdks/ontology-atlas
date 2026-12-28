@@ -289,8 +289,9 @@ pub struct DatedNotes {
 #[serde(rename_all = "camelCase")]
 pub struct RecentConcept {
     pub concept: u32,
-    /// Whole days; 0 is today.
-    pub ago_days: u32,
+    /// When its note changed, in milliseconds since 1970. The reader's calendar says which day that is.
+    #[cfg_attr(feature = "typescript", ts(type = "number"))]
+    pub changed_at_ms: i64,
 }
 
 /// What Git and the working tree say of the paths a folder names.

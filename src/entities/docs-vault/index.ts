@@ -36,6 +36,7 @@ export {
 } from './lib/editor-draft';
 export { bodyDraftOf, storedDraftOf, type BodyDraft } from './lib/body-draft';
 export { VAULT_SOURCES_DIR } from '@/shared/lib/vault-folder/vault-sources-dir';
+export { awaitsFirstPage } from './model/library-rows';
 export type { LibraryOriginalLink, LibrarySourceRow, LibraryWikiPage, LibraryWriteUpLink } from './model/library-rows';
 export { countWikiPages, isListedWikiPage, isWikiPage } from './lib/library/wiki-page-facts';
 export { formatSourceBytes } from './lib/library/source-list-summary';

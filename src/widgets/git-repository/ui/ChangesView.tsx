@@ -9,6 +9,7 @@ import { gitOpenInEditor, type GitChangedRow } from "@/shared/lib/git/repository
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
+import { calendarDaysBetween } from "@/shared/lib/locale-text/calendar-days";
 import { FOLDED_AWAY, useFoldedList } from "@/shared/lib/navigation/use-folded-list";
 import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
 import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
@@ -54,7 +55,6 @@ import { EMPTY_PAGE, LIST_AND_PAGE, LIST_END } from "./section-class";
 import { useDiscards } from "./use-discards";
 import { useWidth } from "./use-width";
 
-const DAY_MS = 86_400_000;
 /** More files than stand in view under the form in the shortest window: the list can then be narrowed. */
 const SEEN_AT_A_LOOK = 8;
 const NO_HEARER = () => {};
@@ -251,7 +251,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
     format.dateTime(new Date(atMs), {
       hour: "numeric",
       minute: "2-digit",
-      ...(read.shownAtMs - atMs > DAY_MS ? { month: "long", day: "numeric" } : {}),
+      ...(calendarDaysBetween(atMs, read.shownAtMs) > 0 ? { month: "long", day: "numeric" } : {}),
     });
   /** Conflicts that no merge or other act explains, still to be settled: by their marks, or without any. */
   const unsettled = shown?.operation === null ? rows.filter((row) => row.noTick === "conflict") : [];
