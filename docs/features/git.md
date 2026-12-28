@@ -104,6 +104,16 @@ because the edits did not fit what came. A text an earlier Pull kept is named
 however this one ends. The fetched commits stay, so the next Pull starts from them. A file another program writes between the look and the
 merge is not seen.
 
+A notice under the title bar, the one a stash cut short uses, says whether the Pull
+went through and where the person's uncommitted work is: in Stashes, with *Show the
+stash*; in one commit, with a press that copies its hash; or in a file in Git's
+folder, named with the file it belongs to. It stays through a change of screen. It
+goes when the person closes it, when its stash leaves the list, and for a file in
+Git's folder when a later Pull no longer names it. A commit is named by no later
+Pull, so it stays until closed. Quitting Atlas ends the notice: the next Pull names
+the files again, but not such a commit. The rules are in
+`src/views/git/model/pull-notice.ts`.
+
 Atlas also stops when it cannot foresee the merge (`pull-not-foreseeable`):
 another merge strategy than Git's own, a merge option it does not know, several
 branches at once, or a rename or `-X` option with a Git older than 2.38. The

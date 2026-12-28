@@ -18,6 +18,7 @@ import { describeRemoteState, useFollowVaultChanges, type RemoteAction } from "@
 import { pressedSession } from "@/shared/lib/navigation/session-arrival";
 import { agentsOnBranches, CHANGES, GitSidebar, HeadLine, SideOpener, SideOpenerOver, pushHeldBy, refreshChangedFileCount, Repository, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useSideFold, placeId, SwitchQuestion, FoundAsideNotice, standingOfFound, useFoundAside, branchActs as actsOf, placeOfSaid, type RepositoryHandle } from "@/widgets/git-repository";
 
+import { closePullNotice, pullNotices, standingOfPull } from "../model/pull-notice";
 import { readSyncBar, type WaitReason } from "../model/sync-bar";
 import { useConnectRemote } from "../model/use-connect-remote";
 import { useGitInit } from "../model/use-git-init";
@@ -29,6 +30,7 @@ import { standingOf, useSyncActs } from "../model/use-sync-acts";
 import { BranchFinder } from "./bar/BranchFinder";
 import { BranchLine } from "./bar/BranchLine";
 import { ConnectRemote } from "./bar/ConnectRemote";
+import { PullNoticeCard } from "./bar/PullNoticeCard";
 import { SyncAnswer } from "./bar/SyncAnswer";
 import { NewBranchForm, type NewBranch } from "./bar/NewBranchForm";
 import { SyncBar } from "./bar/SyncBar";
@@ -121,6 +123,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   const { running, wordsFor, message, run, tell, forget } = useSyncActs({
     vaultPath,
     state,
+    refs,
     firstSend: remoteState === "never-sent",
     refresh: refreshAfterAct,
     isOnScreen,
@@ -140,6 +143,9 @@ export function GitPage({ search }: { search: GitSearch }) {
   });
   const found = useFoundAside({ vaultPath, top: status?.initialized ? status.repoRoot : null, readAgain: () => refreshAll(true) });
   const standingFound = found === null ? null : standingOfFound(found, refs);
+  const top = (status?.initialized ? status.repoRoot : null) ?? vaultPath ?? "";
+  const [pullNotice] = pullNotices.use(top);
+  const standingPull = standingOfPull(pullNotice, refs);
   /** The way back from an act ends with the next one that moves files or commits here. */
   const { forget: forgetBranchAct } = branchActs;
   const page = useRef<HTMLElement>(null);
@@ -320,6 +326,7 @@ export function GitPage({ search }: { search: GitSearch }) {
       />
       {turnWait ? <SyncAnswer message={{ tone: "said", place: "line", text: t("turnWait", { behind: turnWait.behind }) }} takesFocus={false} /> : null}
       {message && answersOnLine ? <SyncAnswer message={message} takesFocus={pressed} /> : null}
+      {stage === "ready" && standingPull !== null ? <PullNoticeCard notice={standingPull} takesFocus={pressed} onOpenStash={(hash) => goTo({ kind: "stash", hash })} onClose={() => closePullNotice(top)} /> : null}
       {stage === "ready" && standingFound !== null ? <FoundAsideNotice notice={standingFound} onOpenStash={(hash) => goTo({ kind: "stash", hash })} onClose={branchActs.closeFound} /> : null}
       {bar && !bar.presses && remote.open ? (
         <ConnectRemote

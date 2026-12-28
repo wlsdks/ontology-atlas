@@ -316,13 +316,130 @@ describe("the bar over every place", () => {
     expect(told()).toBeEmptyDOMElement();
   });
 
-  it("says why a Pull failed also where its answer has more to tell", async () => {
-    const kept = [{ name: "메모.md", heldBy: "/repo/.git/atlas-second-names-1-0/0" }];
-    answerWith({ git_status: { ...TRACKING, behind: 1 }, git_pull: { ok: false, failed: "local-changes", kept } });
-    await openPage();
-    await press("pull");
-    expect(await screen.findByTestId("git-answer")).toHaveTextContent(koMessages.failures["local-changes"]);
-    expect(told()).toBeEmptyDOMElement();
+  describe("after a Pull that could not leave the person's work in place", () => {
+    const words = koMessages.atlasGit.pullNotice;
+    const HASH = "57a5".padEnd(40, "0");
+    const KEPT = [{ name: "메모, (1).md", heldBy: "/repo/.git/atlas-second-names-1-0/0" }, { name: "", heldBy: "/repo/.git/atlas-second-names-1-0/1" }];
+    const listed = (...hashes: string[]) => ({ repository_refs: () => ({ kind: "read" as const, refs: { ...REFS, stashes: hashes.map((hash) => ({ hash, message: "WIP", isNamed: false, branch: "main", madeAt: "2026-12-28T03:00:00.000Z" })) } }) });
+    const pullEnds = (answer: Answer, ...stashes: string[]) => answerWith({ git_status: { ...TRACKING, behind: 1 }, git_pull: answer }, listed(...stashes));
+    const throwing = (error: string) => () => {
+      throw error;
+    };
+    const notice = () => screen.findByTestId("git-pull-notice");
+    const lines = (card: HTMLElement) => within(card).getAllByRole("listitem").map((line) => line.textContent);
+
+    it.each([
+      ["a refusal alone", throwing(`pull-edits-in-stash: ${HASH}`)],
+      ["an answer", { ok: false, failed: `pull-edits-in-stash: ${HASH}` }],
+    ])("says it failed and that the edits are in Stashes, told by %s", async (_, answer) => {
+      pullEnds(answer, HASH);
+      await openPage();
+      await press("pull");
+      const card = await notice();
+      expect(within(card).getByRole("heading")).toHaveTextContent(words.failed);
+      expect(lines(card)).toEqual([words.inStash]);
+      expect(screen.queryByTestId("git-answer")).toBeNull();
+      await waitFor(() => expect(told()).toBeEmptyDOMElement());
+      fireEvent.click(within(card).getByRole("button", { name: koMessages.atlasGit.act.found.show }));
+      await waitFor(() => expect(window.location.search).toContain(HASH));
+    });
+
+    it("names the one commit that holds the edits and copies its whole hash", async () => {
+      const writeText = vi.fn(async () => {});
+      vi.stubGlobal("navigator", Object.assign(Object.create(navigator) as Navigator, { clipboard: { writeText } }));
+      try {
+        pullEnds(throwing(`pull-edits-in-commit: ${HASH}`));
+        await openPage();
+        await press("pull");
+        const card = await notice();
+        expect(within(card).getByRole("heading")).toHaveTextContent(words.failed);
+        expect(lines(card)).toEqual([words.inCommit.replace("{commit}", HASH.slice(0, 10))]);
+        fireEvent.click(within(card).getByRole("button", { name: words.copy }));
+        await waitFor(() => expect(writeText).toHaveBeenCalledWith(HASH));
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("says it went well and that the edits overlap where Git left a new stash", async () => {
+      pullEnds({ ok: true, upstream: "origin/main", changedFiles: 1, stash: HASH }, HASH);
+      await openPage();
+      await press("pull");
+      const card = await notice();
+      expect(within(card).getByRole("heading")).toHaveTextContent(words.overlapped);
+      expect(lines(card)).toEqual([words.inStashOverlapped]);
+      await waitFor(() => expect(told()).toHaveTextContent("저장소에서 파일 1개가 바뀌었어요"));
+    });
+
+    it("says why it failed on its line, and each kept text with its place in the notice", async () => {
+      pullEnds({ ok: false, failed: "local-changes", kept: KEPT });
+      await openPage();
+      await press("pull");
+      expect(await screen.findByTestId("git-answer")).toHaveTextContent(koMessages.failures["local-changes"]);
+      const card = await notice();
+      expect(within(card).getByRole("heading")).toHaveTextContent(words.kept);
+      expect(lines(card)).toEqual([KEPT[0]!.name + KEPT[0]!.heldBy, KEPT[1]!.heldBy]);
+    });
+
+    it("says it failed where a text of its own is all it has to tell", async () => {
+      pullEnds({ ok: false, failed: "pull-text-kept", kept: KEPT });
+      await openPage();
+      await press("pull");
+      const card = await notice();
+      expect(within(card).getByRole("heading")).toHaveTextContent(words.failed);
+      expect(card).toHaveTextContent(words.kept);
+      expect(lines(card)).toHaveLength(2);
+      expect(screen.queryByTestId("git-answer")).toBeNull();
+    });
+
+    it("stands after the person left and came back, and goes when they close it", async () => {
+      pullEnds({ ok: false, failed: "pull-text-kept", kept: KEPT });
+      const first = await openPage();
+      await press("pull");
+      await notice();
+      first.unmount();
+      await openPage();
+      fireEvent.click(within(await notice()).getByRole("button", { name: koMessages.atlasGit.act.close }));
+      expect(screen.queryByTestId("git-pull-notice")).toBeNull();
+    });
+
+    it("drops a text the next Pull no longer names, and keeps the commit nobody names again", async () => {
+      const answers = [{ ok: false, failed: `pull-edits-in-commit: ${HASH}`, kept: KEPT }, { ok: true, upstream: "origin/main", changedFiles: 2 }];
+      pullEnds(() => answers.shift());
+      await openPage();
+      await press("pull");
+      expect(lines(await notice())).toHaveLength(3);
+      await waitFor(() => expect(screen.getByTestId("git-pull")).not.toHaveAttribute("aria-disabled", "true"));
+      await press("pull");
+      await waitFor(() => expect(screen.queryByTestId("git-pull-kept")).toBeNull());
+      const card = await notice();
+      expect(within(card).getByRole("heading")).toHaveTextContent(words.aside);
+      expect(lines(card)).toHaveLength(1);
+    });
+
+    it("keeps a text through a Pull that failed without an answer", async () => {
+      const answers: (() => unknown)[] = [() => ({ ok: true, upstream: "origin/main", changedFiles: 2, kept: KEPT }), throwing("network-unreachable")];
+      pullEnds(() => answers.shift()!());
+      await openPage();
+      await press("pull");
+      await notice();
+      await waitFor(() => expect(screen.getByTestId("git-pull")).not.toHaveAttribute("aria-disabled", "true"));
+      await press("pull");
+      await screen.findByTestId("git-answer");
+      expect(lines(await notice())).toHaveLength(2);
+    });
+
+    it("goes once its stash is gone from the list", async () => {
+      let stashes = [HASH];
+      answerWith({ git_status: { ...TRACKING, behind: 1 }, git_pull: throwing(`pull-edits-in-stash: ${HASH}`) }, { repository_refs: () => listed(...stashes).repository_refs() });
+      await openPage();
+      await press("pull");
+      await notice();
+      await waitFor(() => expect(screen.getByTestId("git-pull")).not.toHaveAttribute("aria-disabled", "true"));
+      stashes = [];
+      await act(async () => void window.dispatchEvent(new Event("focus")));
+      await waitFor(() => expect(screen.queryByTestId("git-pull-notice")).toBeNull());
+    });
   });
 
   it("names the person's own changed files a Pull was refused over, and leaves Git's words out", async () => {

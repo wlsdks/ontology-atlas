@@ -628,5 +628,35 @@
       }
     ],
     "why": "No screen starts over yet. The disk did not take it, and the damaged file stays where it is."
+  },
+  "pull-edits-in-commit": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/git/ui/bar/PullNoticeCard.tsx",
+        "sentence": "atlasGit.pullNotice.inCommit"
+      }
+    ],
+    "why": "The notice after a Pull says it did not go through and names the one commit that holds the edits, with a press that copies its hash; a line in the bar would repeat it and go away."
+  },
+  "pull-edits-in-stash": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/git/ui/bar/PullNoticeCard.tsx",
+        "sentence": "atlasGit.pullNotice.inStash"
+      }
+    ],
+    "why": "The notice after a Pull says it did not go through and that the edits are in Stashes, with a press that opens the stash."
+  },
+  "pull-text-kept": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/git/ui/bar/PullNoticeCard.tsx",
+        "sentence": "atlasGit.pullNotice.kept"
+      }
+    ],
+    "why": "The notice after a Pull says it did not go through and lists each text with the file that holds it, from `kept` of the same answer."
   }
 }

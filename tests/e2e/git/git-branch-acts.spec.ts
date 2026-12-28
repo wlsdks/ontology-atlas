@@ -478,6 +478,25 @@ test("what a stash cut off by a crash left is told once after a start, whatever 
   expect(looks).toBe(1);
 });
 
+test("after a Pull that failed, the edits and texts it kept are named until the person closes it", async ({ page }) => {
+  const kept = [{ name: "notes/plan.md", heldBy: "/work/here/.git/atlas-second-names-1-0/0" }, { name: "", heldBy: "/work/here/.git/atlas-second-names-1-0/1" }];
+  await open(page, { git: { status: { behind: 1 }, pull: { answer: { ok: false, failed: `pull-edits-in-stash: ${at(900)}`, kept } } } });
+  const notice = page.getByTestId("git-pull-notice");
+  await page.getByTestId("git-pull").click();
+  await expect(notice.getByRole("heading")).toHaveText("The pull did not go through");
+  await expect(notice.getByRole("listitem")).toHaveText(["Your uncommitted changes are in Stashes.", `${kept[0]!.name}${kept[0]!.heldBy}`, kept[1]!.heldBy]);
+  // The notice tells all of it, so no line repeats the error.
+  await expect(line(page)).toHaveCount(0);
+  await leaveAndComeBack(page);
+  await notice.getByRole("button", { name: "Show the stash" }).click();
+  await expect(head(page)).toContainText("keep the draft");
+  await expect(notice).toBeVisible();
+  await notice.getByRole("button", { name: "Close" }).click();
+  await expect(notice).toHaveCount(0);
+  await leaveAndComeBack(page);
+  await expect(notice).toHaveCount(0);
+});
+
 test("a press held up by what it found says so, and the same press again goes on", async ({ page }) => {
   const { refuse, pressed } = await open(page, { rows: manyRows(3) });
   refuse("stash_make", { kind: "found-aside", found: { back: [], beside: [], kept: [], stashes: [at(900)] } });

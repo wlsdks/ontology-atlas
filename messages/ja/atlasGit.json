@@ -220,6 +220,17 @@
     },
     "justNow": "たった今"
   },
+  "pullNotice": {
+    "failed": "プルできませんでした",
+    "overlapped": "プルしました",
+    "aside": "コミットしていない変更を別に保管しました",
+    "inStash": "コミットしていない変更はStashesにあります。",
+    "inStashOverlapped": "コミットしていない変更が新しい内容と重なりました。元の変更はStashesにあります。",
+    "inCommit": "コミットしていない変更はこのコミットにだけあります：{commit}",
+    "copy": "コミットハッシュをコピー",
+    "kept": "元の場所に戻せなかった内容はここにあります",
+    "more": "他{count, number}件"
+  },
   "merge": {
     "title": "マージが完了していません",
     "ready": "解決済み",

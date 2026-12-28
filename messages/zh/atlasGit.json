@@ -220,6 +220,17 @@
     },
     "justNow": "刚刚"
   },
+  "pullNotice": {
+    "failed": "未能拉取",
+    "overlapped": "已拉取",
+    "aside": "未提交的更改已另外保存",
+    "inStash": "未提交的更改在 Stashes 中。",
+    "inStashOverlapped": "未提交的更改与新内容重叠。原来的更改在 Stashes 中。",
+    "inCommit": "未提交的更改只在此提交中：{commit}",
+    "copy": "复制提交哈希",
+    "kept": "未能放回原位的内容在这里",
+    "more": "另有 {count, number} 个"
+  },
   "merge": {
     "title": "合并未完成",
     "ready": "已解决",
