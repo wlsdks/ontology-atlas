@@ -148,7 +148,7 @@ export function CommitsView({ vaultPath, of, fork, isBranch, status, upstream, o
               <CommitList
                 ref={commitListRef}
                 vaultPath={vaultPath}
-                fork={forkAt?.hash ? { hash: forkAt.hash, defaultBranch: forkAt.defaultBranch } : null}
+                fork={forkAt?.hash ? { hash: forkAt.hash, against: forkAt.against } : null}
                 upstream={upstream}
                 past={past.shown}
                 ownName={ownName}

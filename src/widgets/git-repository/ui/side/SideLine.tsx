@@ -92,7 +92,7 @@ export function SideLine({ isLeaving = false, row, index, top, height, isOpen, r
 
   const behind = behindOf(branch);
   const agent = branch !== null ? (agents.get(branch.name) ?? null) : row.kind === "folder" && !row.isOpen && row.branches !== null ? mostPressing(row.branches.flatMap((each) => agents.get(each.name) ?? [])) : null;
-  const notInDefault = branch === null || past === undefined || past === null || branch.name === past.defaultBranch ? null : (past.commits?.[branch.name] ?? null);
+  const notInDefault = branch === null || past === undefined || past === null ? null : (past.commits?.[branch.name] ?? null);
 
   /** The right column: one number for one kind of line. */
   const endOf = (): ReactNode => {
@@ -103,7 +103,7 @@ export function SideLine({ isLeaving = false, row, index, top, height, isOpen, r
         return row.isOpen || row.branches !== null ? null : row.count;
       case "section":
         if (row.section !== "branches") return row.isOpen ? null : row.count;
-        return row.isOpen && past?.commits ? t("side.notInDefault", { branch: past.defaultBranch }) : null;
+        return row.isOpen && past?.commits ? t("side.notInDefault", { branch: past.against }) : null;
       case "submodule":
         return <span className="font-mono">{row.hash.slice(0, 7)}</span>;
       case "head":
@@ -111,7 +111,7 @@ export function SideLine({ isLeaving = false, row, index, top, height, isOpen, r
       case "name":
         if (row.isDropped) return t("side.dropped");
         if (row.isLeft) return t("side.left");
-        return notInDefault === null ? null : <><span aria-hidden>{notInDefault}</span><span className="sr-only">{t("place.notHeld", { count: notInDefault, branch: past?.defaultBranch ?? "" })}</span></>;
+        return notInDefault === null ? null : <><span aria-hidden>{notInDefault}</span><span className="sr-only">{t("place.notHeld", { count: notInDefault, branch: past?.against ?? "" })}</span></>;
     }
   };
   const end = endOf();

@@ -10,6 +10,25 @@ use std::time::SystemTime;
 /// Administrative files hold one path or one line; anything larger is not Git's.
 const ADMIN_FILE_CAP_BYTES: u64 = 4 * 1024;
 pub const MAIN_CHECKOUT_ID: &str = "main";
+/// Of a linked worktree whose record is a folder named as the main checkout's id. No folder's name
+/// holds a `/`, and joined to the folder of the records it still leads to its own.
+const LINKED_MAIN_ID: &str = "main/";
+
+/// The id of the linked worktree whose record is the folder `record` of `<common>/worktrees`: that
+/// name, but where it would be the main checkout's.
+pub fn linked_id(record: String) -> String {
+    if record == MAIN_CHECKOUT_ID {
+        LINKED_MAIN_ID.to_string()
+    } else {
+        record
+    }
+}
+
+/// Whether [`linked_id`] could have given `id`, so that it names one folder and leads out of none.
+pub fn is_linked_id(id: &str) -> bool {
+    id == LINKED_MAIN_ID
+        || !matches!(id, "" | "." | ".." | MAIN_CHECKOUT_ID) && !id.contains(['/', '\\'])
+}
 
 /// The main checkout and each linked worktree Git records that lies under it or names this
 /// repository's record in its own `.git` file, as the worktree read admits them: a stray record
@@ -93,8 +112,10 @@ pub fn admin_ids_by_worktree(common_dir: &Path) -> HashMap<PathBuf, String> {
     };
     entries
         .flatten()
+        // Git makes a folder; a link could lead to another repository's record.
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
         .filter_map(|entry| {
-            let id = entry.file_name().to_string_lossy().into_owned();
+            let id = linked_id(entry.file_name().to_string_lossy().into_owned());
             let gitdir = read_admin_file(&entry.path().join("gitdir"))?;
             let worktree = Path::new(gitdir.trim())
                 .parent()?

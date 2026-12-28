@@ -23,8 +23,10 @@ export function useCommitsFacts() {
     // Of a worktree its folder is the name, and the branch in it the first thing to say.
     if (looked.worktree !== null) return looked.name;
     if (fork === null || fork.commits === null || looked.branch?.name === fork.defaultBranch) return null;
-    const { commits: count, defaultBranch: branch } = fork;
-    return t(count > 0 && fork.hash === null ? "apart" : "notHeld", { count, branch });
+    const { commits: count, against: branch } = fork;
+    // A shallow clone can lack any one of these; only together do they say that the two share no commit.
+    const sharesNone = count > 0 && fork.hash === null && fork.changedFiles === null && fork.behind !== null;
+    return t(sharesNone ? "apart" : "notHeld", { count, branch });
   };
   const agentOf = (state: AgentState | undefined) => (state === undefined || state === "open" ? null : { state, words: t(state === "working" ? "agentWorks" : "agentWaits") });
   return { factsOf, agentOf };

@@ -69,7 +69,7 @@ pub(crate) struct LocalBranch {
     open_in_worktree_id: Option<WorktreeId>,
 }
 
-/// The name of the folder Git keeps for a linked worktree, or `main`.
+/// `main` for the main checkout, else one of a linked worktree.
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct WorktreeId(String);
@@ -80,7 +80,7 @@ pub(crate) struct WorktreeId(String);
 pub(crate) enum Upstream {
     Held {
         name: String,
-        /// `null` where Git took too long to count.
+        /// `null` where Git took too long to count, and where a shallow clone lacks some of them.
         apart: Option<Apart>,
     },
     Gone {
@@ -295,6 +295,21 @@ impl Asked<'_> {
 
     fn printed(&self, args: &[&str]) -> Result<String, String> {
         self.answer(args, None)?.ok_or_else(|| refused(args))
+    }
+
+    fn is_shallow(&self) -> Result<bool, String> {
+        let printed = self.printed(&["rev-parse", "--is-shallow-repository"])?;
+        Ok(printed.trim() == "true")
+    }
+
+    /// In a shallow clone, whether the commits that only one of `one` and `other` has reach the place
+    /// where the history was cut, so that a count of them says too little or too much. A first commit
+    /// looks the same there. `true` too where Git could not tell in time.
+    fn is_cut_between(&self, one: &str, other: &str, limit: Duration) -> bool {
+        let apart = format!("{one}...{other}");
+        let first = ["rev-list", "--max-parents=0", "--max-count=1"];
+        let args = [&first[..], &["--end-of-options", &apart, "--"]].concat();
+        !matches!(self.in_time(&args, limit), Ok(Some(found)) if found.is_empty())
     }
 }
 
