@@ -1491,8 +1491,8 @@ in a test browser that installs the faked app runtime). The bundled
                            the query; an address with no slug returns to /projects. The per-slug
                            pages /project/[slug] and /project/[slug]/edit existed only for
                            bundled samples and are removed
-/overview                  the website's home and canonical page: what Atlas does, the
-                           visitor's download button, the recorded take, FAQ. Website only
+/overview                  the website's home and canonical page: what Atlas does
+                           in moving scenes, the visitor's download button. Website only
 /download                  one release's files: a card per platform, every file's full SHA-256
                            and build record, and the commands to check a file on each system,
                            all from the generated release facts. Old /download#faq-style

@@ -68,7 +68,7 @@ export function SiteFooter() {
               <p>{tFooter('stack')}</p>
             </div>
             {/* Nominative use; marks follow the stricter rule in docs/features/agents.md. */}
-            <p className="min-w-0 max-w-[var(--measure-prose)] break-keep">{tFooter('trademarks')}</p>
+            <p className="min-w-0 max-w-[var(--measure-prose)] break-keep [text-wrap:pretty]">{tFooter('trademarks')}</p>
           </div>
         </footer>
       </div>

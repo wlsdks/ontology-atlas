@@ -1,0 +1,79 @@
+/*
+ * The app's list of tasks. A scene sets its place and width, and how tall the rows are: `--row-height`,
+ * `--row-top` and `--new-height`, and where little room is left `--row-left` and `--row-right`. It moves each row to its place itself.
+ */
+.list {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  border-right: 1px solid var(--color-divider);
+  background: var(--scene-panel);
+}
+
+.row {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--row-height);
+  padding: var(--row-top) var(--row-right, 14px) 0 var(--row-left, 46px);
+  white-space: nowrap;
+}
+
+.row > svg,
+.row > i {
+  position: absolute;
+}
+
+.row > svg {
+  top: calc(var(--row-top) + 3px);
+  left: calc(var(--row-left, 46px) - 30px);
+  width: 18px;
+  height: 18px;
+}
+
+.row .dot {
+  top: calc(var(--row-top) + 7px);
+  left: calc(var(--row-left, 46px) - 26px);
+}
+
+.new {
+  height: var(--new-height);
+  padding-top: calc(var(--new-height) / 2 - 12px);
+}
+
+.new > svg {
+  top: calc(var(--new-height) / 2 - 9px);
+}
+
+.name,
+.doing {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.name {
+  line-height: 23px;
+  color: var(--color-text-secondary);
+}
+
+.doing {
+  line-height: 21px;
+  color: var(--color-text-tertiary);
+}
+
+/* A row that steps to another place passes in front of the ones it leaves. */
+.moving {
+  z-index: 2;
+  background: var(--scene-panel);
+  box-shadow:
+    0 14px 30px -8px #000,
+    0 -8px 24px -10px #000;
+}
+
+.selected {
+  inset: 0;
+  background: var(--color-divider);
+}

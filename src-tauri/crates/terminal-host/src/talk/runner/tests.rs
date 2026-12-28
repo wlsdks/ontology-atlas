@@ -956,5 +956,5 @@ fn what_claude_code_tells_itself_begins_a_turn_and_is_nobodys_message() {
     ];
     assert_eq!(scene.rows(), read);
     let lines = &scene.talk.view().lines;
-    assert!(lines[1].turn != lines[2].turn);
+    assert_ne!(lines[1].turn, lines[2].turn);
 }

@@ -1,0 +1,70 @@
+.free {
+  position: absolute;
+  right: 0;
+}
+
+.bar {
+  position: relative;
+  height: 16px;
+  margin-top: 5px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--color-overlay-3);
+}
+
+.used,
+.cache {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.used {
+  background: #6b685f;
+}
+
+.cache {
+  background: #cfccc2;
+  transform-origin: 0 50%;
+}
+
+.caches {
+  position: relative;
+  height: 32px;
+  margin-top: 9px;
+  line-height: 32px;
+  white-space: nowrap;
+}
+
+.clear {
+  position: absolute;
+  top: 1px;
+  right: 0;
+}
+
+.ports {
+  margin-top: 9px;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-divider);
+}
+
+.port {
+  display: flex;
+  height: 31px;
+  line-height: 31px;
+  white-space: nowrap;
+}
+
+.port > :first-child {
+  width: 54px;
+  color: var(--color-text-primary);
+}
+
+.port > :nth-child(2) {
+  flex: 1;
+}
+
+.port > :nth-child(2) span {
+  margin-left: 8px;
+}

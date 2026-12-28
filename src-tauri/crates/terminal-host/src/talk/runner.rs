@@ -707,7 +707,7 @@ impl Runner {
         } else {
             match self.left_running() {
                 RunsOn::Nothing => self.said_to_run_on,
-                found => found,
+                RunsOn::MayBe => RunsOn::MayBe,
             }
         };
         let is_known = self.turn_at(at).is_some_and(|turn| match &turn.over {

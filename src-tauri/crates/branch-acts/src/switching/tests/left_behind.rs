@@ -74,7 +74,7 @@ fn a_commit_no_branch_has_is_told_as_it_is_left() {
     assert_eq!(repo.text("w.md"), "work on no branch\n");
 }
 
-/// `한.md`, as a Mac's Finder may write it.
+/// A Korean name in separate letters, as a Mac's Finder may write it.
 #[cfg(target_os = "macos")]
 #[test]
 fn a_name_the_disk_holds_apart_is_new_and_not_ignored() {

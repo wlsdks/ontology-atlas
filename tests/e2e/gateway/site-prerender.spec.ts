@@ -79,7 +79,7 @@ test.describe("the prerendered website", () => {
             .join(" ")
             .split(/\s+/)
             .filter((token) => /[\p{L}\p{N}]/u.test(token)).length;
-        const hero = document.querySelector('[data-testid="gateway-hero"]')!;
+        const hero = document.querySelector('[data-testid="overview-start"]')!;
         return {
           page: words([document.querySelector("main")!]),
           heroProse: words([...hero.querySelectorAll("h1, p")]),
