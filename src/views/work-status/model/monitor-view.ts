@@ -36,6 +36,8 @@ export interface MonitorSession {
 export interface MonitorAddress {
   tab: MonitorTab;
   session: string | null;
+  /** The open task, or `new`; only beside no place, and `null` until Work has said it. */
+  task: string | null;
   unit: 'cpu' | 'memory';
   span: 5 | 15 | null;
   at: number | null;
@@ -48,6 +50,8 @@ export interface MonitorGo {
   openComputer(): void;
   /** Replaces the entry. */
   select(session: string | null): void;
+  /** Says which task is open, for Back and Forward to find; replaces the entry. */
+  nameTask(task: string): void;
   /** Replaces the entry; what `patch` leaves out stays. */
   setTimeline(patch: Partial<Omit<MonitorAddress, 'tab'>>): void;
 }

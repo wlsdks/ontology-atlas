@@ -46,8 +46,8 @@ export interface WorkListProps {
   /** What a project is called, where several are open: each then stands over its own rows. */
   projectNameOf?: ((repository: string) => string) | null;
   changesOf: (task: StartedTask) => TaskChangesRead | null;
-  /** Whether the chosen folder can be read; the computer's figures come with its reads, and so does the tab they open. */
-  isUsable?: boolean;
+  /** What opens from the foot: no worktrees where the chosen folder is no repository, and nothing where Atlas may not open it. */
+  places?: 'all' | 'computer' | 'none';
   /** What the screen says of its own reads, at the list's foot. */
   notice: ReactNode;
   /** What is left on a disk that runs short. */
@@ -64,7 +64,7 @@ export interface WorkListProps {
 const sessionRow = (session: ListRow): WorkRow => ({ kind: 'session', key: session.key, session });
 
 /** The tasks, who waits first; the agents started elsewhere; and at the foot what is no task: the worktrees and this computer. */
-export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, place, continuesThere, state, spellOf, repositoryOf, nameOf, projectNameOf = null, changesOf, isUsable = true, notice, freeGb, onNew, onChoose, onContinue, onPutBack, onGone, ref }: WorkListProps) {
+export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, place, continuesThere, state, spellOf, repositoryOf, nameOf, projectNameOf = null, changesOf, places = 'all', notice, freeGb, onNew, onChoose, onContinue, onPutBack, onGone, ref }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs } = monitor;
   const elsewhereId = useId();
@@ -142,7 +142,7 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
         ) : null}
       </div>
       {notice}
-      {isUsable ? <Places monitor={monitor} place={place} freeGb={freeGb} /> : null}
+      {places === 'none' ? null : <Places monitor={monitor} place={place} freeGb={freeGb} hasTrees={places === 'all'} />}
     </nav>
   );
 }

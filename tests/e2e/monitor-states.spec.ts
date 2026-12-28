@@ -5,7 +5,7 @@ import { seedFirstRunSeen } from "./first-run-seed";
 import { CALM, LOADED, TWELVE_LOADED, openResources } from "./monitor-resources-fixture";
 import { FIVE, TWELVE, monitorWorld, sessionOf, waitingSample, withSample, type SampleSession } from "./monitor-sessions-fixture";
 import { failedLoad, loadAt, openTimeline, passTime } from "./monitor-timeline-fixture";
-import { elsewhereRowOf, elsewhereRows, openElsewhere, workRows } from "./work-screen-fixture";
+import { elsewhereRowOf, elsewhereRows, inAtlas, openElsewhere, stoppedTaskOf, workRows } from "./work-screen-fixture";
 import { REPO_ROOT, bridgeCalls, failOnConsoleNoise, installWorkStatusBridge, main, monitorFour, openView, openWorkStatus, setHidden, setLoad, setSessions, setTrail, type OpenOptions } from "./work-status-bridge";
 
 /**
@@ -68,6 +68,21 @@ test.describe("Monitor's states", () => {
       if (action) await expect(page.getByTestId(action)).toBeVisible();
     });
   }
+
+  test("a folder that is no repository still tells of this computer beside the tasks", async ({ page }) => {
+    const nowMs = Date.now();
+    const works = inAtlas(FIVE[0]!);
+    const world = monitorWorld(nowMs, [works]);
+    await openWorkStatus(page, world.rows, world.activity, { readStatus: "not-repository", sessions: world.sessions, load: monitorFour(nowMs).load, tasks: [stoppedTaskOf(nowMs, works)] });
+    await expect(page.getByTestId("work-worktrees")).toHaveCount(0);
+    await expect(page.getByTestId("work-computer")).toContainText(/CPU \d+%/);
+    await openView(page, "resources");
+    await expect(page.getByTestId("monitor-resources")).toContainText("Memory");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("work-place")).toHaveCount(0);
+    await openView(page, "timeline");
+    await expect(page.getByRole("tabpanel")).toHaveAttribute("id", "monitor-tabpanel-timeline");
+  });
 
   test("reading: this computer says so without a figure", async ({ page }) => {
     await openFour(page);

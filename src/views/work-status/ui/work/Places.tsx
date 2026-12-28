@@ -13,7 +13,7 @@ import { shareOf } from './computer-line';
 import { rowClass, rowPressClass } from './work-classes';
 
 /** What is no task but opens beside the list like one: the repository's worktrees, and this computer. */
-export function Places({ monitor, place, freeGb }: { monitor: Monitor; place: MonitorTab; freeGb: number | null }) {
+export function Places({ monitor, place, freeGb, hasTrees }: { monitor: Monitor; place: MonitorTab; freeGb: number | null; /** A repository is read, so it has worktrees to tell of. */ hasTrees: boolean }) {
   const t = useTranslations('workStatus');
   const { go } = monitor;
   // Pressed while it is open, a place gives way to the work that was there before.
@@ -22,7 +22,7 @@ export function Places({ monitor, place, freeGb }: { monitor: Monitor; place: Mo
   const isOnComputer = place === 'resources' || place === 'timeline';
   return (
     <div className="flex-none border-t border-[color:var(--color-divider)] py-2">
-      <PlaceRow icon={GitBranch} testId="work-worktrees" name={t('tab.worktrees')} isOpen={isOnTrees} onPress={isOnTrees ? close : () => go.openTab('worktrees')}><TreesWords monitor={monitor} /></PlaceRow>
+      {hasTrees ? <PlaceRow icon={GitBranch} testId="work-worktrees" name={t('tab.worktrees')} isOpen={isOnTrees} onPress={isOnTrees ? close : () => go.openTab('worktrees')}><TreesWords monitor={monitor} /></PlaceRow> : null}
       {/* Linux tells neither load nor ports, so there is nothing to open. A disk that runs short is freed in Resources. */}
       {monitor.platform === 'linux' ? null : (
         <PlaceRow icon={ComputerMark} testId="work-computer" name={t('startWork.computer')} isOpen={isOnComputer} onPress={isOnComputer ? close : freeGb === null ? go.openComputer : () => go.openTab('resources')}><ComputerWords monitor={monitor} freeGb={freeGb} /></PlaceRow>

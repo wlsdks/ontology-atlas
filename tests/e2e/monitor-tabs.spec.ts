@@ -191,7 +191,7 @@ test.describe("Moving about in Work", () => {
     await expect(workRows(page).first()).toContainText("Date format");
     await workRows(page).first().getByRole("button").first().click();
     await expect(page.getByTestId("work-elsewhere-stage").getByTestId("running-ask-command")).toHaveText("git push -u origin fix/date-format");
-    expect(query(page)).toMatch(/^\?session=k\d+$/);
+    expect(query(page)).toMatch(/^\?session=k\d+&task=new$/);
     await page.goBack();
     await expect(openRow(page)).toContainText("Worktrees");
     await page.mouse.move(700, 800);
@@ -221,7 +221,7 @@ test.describe("Moving about in Work", () => {
     await page.getByTestId("work-new").click();
     await page.getByTestId("work-status-choose").click();
     await expect(page.getByTestId("work-new-task")).toBeVisible();
-    expect(query(page)).toBe("");
+    expect(query(page)).toBe("?task=new");
     await openView(page, "worktrees");
     await sessionButton(page, "chore-lint-rules").click();
     expect(query(page), "a key is never given twice").not.toBe(kept);

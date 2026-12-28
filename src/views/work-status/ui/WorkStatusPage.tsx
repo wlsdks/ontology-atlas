@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { FolderGit2, RefreshCw } from 'lucide-react';
 
@@ -108,8 +108,8 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
   );
 
   /** A folder that cannot be read takes the place of a new task alone: the tasks started before stay in reach. */
-  const beside = (page: ReactNode, says: string) =>
-    search.view === undefined ? <StartedTasks isWhereArrived={isWhereArrived} root={root ?? ''} vaultRoot={vaultRoot} search={search} onChooseFolder={() => void chooseRepository()} unusable={{ says, withoutTasks: page, unknown: stagePage(null) }} /> : page;
+  const beside = (page: ReactNode, says: string, isGranted = true) =>
+    search.view === undefined || (isGranted && search.view !== 'worktrees') ? <StartedTasks isWhereArrived={isWhereArrived} isGranted={isGranted} root={root ?? ''} vaultRoot={vaultRoot} search={search} onChooseFolder={() => void chooseRepository()} unusable={{ says, withoutTasks: page, unknown: stagePage(null) }} /> : page;
 
   // The exported page and the first client frame hold the header alone; the bridge answers after hydration.
   if (!native || !rootKnown) return stagePage(null);
@@ -120,6 +120,7 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
     return beside(
       stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} ungrantedRoot={root && isUngranted(status) ? snapshot?.root || root : undefined} newerGrants={status === 'ungranted-newer'} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />),
       root ? t('startWork.cannot.ungranted', { folder: folderName(snapshot?.root || root) }) : t('startWork.cannot.none'),
+      false,
     );
   }
   const folder = folderName(snapshot?.root || root);
@@ -162,10 +163,13 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
   );
 }
 
-/** The tasks Atlas started, where no repository can be read. Nothing else is read, and none of the folder's name is said of them. */
-function StartedTasks({ unusable, isWhereArrived, onChooseFolder, ...read }: Pick<MonitorRead, 'root' | 'vaultRoot' | 'search'> & { unusable: UnusableFolder; isWhereArrived: boolean; onChooseFolder: () => void }) {
-  const monitor = useMonitor({ ...read, snapshot: null, codeFolder: null, isUsable: false });
-  return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={null} onChooseFolder={onChooseFolder} unusable={unusable} isWhereArrived={isWhereArrived} /></Suspense>;
+/** The tasks Atlas started, where no repository can be read, and beside them this computer where the folder itself is granted. None of the folder's name is said of them. */
+function StartedTasks({ unusable, isWhereArrived, isGranted, onChooseFolder, ...read }: Pick<MonitorRead, 'root' | 'vaultRoot' | 'search'> & { unusable: UnusableFolder; isWhereArrived: boolean; isGranted: boolean; onChooseFolder: () => void }) {
+  // Nothing is sampled for a list that does not stand.
+  const [isListed, setIsListed] = useState(false);
+  const computer = useMemo(() => (isGranted ? { onListed: setIsListed } : undefined), [isGranted]);
+  const monitor = useMonitor({ ...read, snapshot: null, codeFolder: null, isUsable: false, computerRoot: isGranted && isListed ? read.root : null });
+  return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={null} onChooseFolder={onChooseFolder} unusable={{ ...unusable, computer }} isWhereArrived={isWhereArrived} /></Suspense>;
 }
 
 /** How old the board is, said while later reads of it are late or come without the processes. */

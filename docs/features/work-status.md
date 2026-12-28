@@ -243,9 +243,9 @@ overloaded, by the rule under Load.
 
 In Worktrees, Resources and Timeline one session can be marked: its worktrees, its programs and ports,
 its own chart. The mark stays from one of them to the next.
-A press on it again lets it go; Escape goes back to the work, where that session is then open. Opening a row adds a step to Back;
-marking a session, a unit or a span does not. The address holds the view, a
-key such as `k3` that the page counts itself, and on Timeline (`?view=timeline`) the unit, span and
+A press on it again lets it go; Escape goes back to the work, where that session is then open. Opening a place or leaving it adds a step to Back,
+and Back and Forward find the task that was open at each step. Marking a session, a unit or a span does not. The address holds the view, a
+key such as `k3` that the page counts itself, beside no place the open task (`task`), and on Timeline (`?view=timeline`) the unit, span and
 moment: never a process id, a name or an id of Claude Code's. A key from before a
 restart opens the view plain. The menu always opens the work, with the task or the
 session that was open, also when it is pressed on Work itself. This computer opens as it was left: Resources
@@ -434,7 +434,8 @@ iTerm**, and the folder, with no button.
 Every agent the person started outside Atlas is a row under **Terminals outside Atlas**, always in
 sight, by its session number, so no row changes place as they work. The row holds its name (the
 session's, else its branch), its state as a shape, the command it runs now, and for how long, or since when that uses no CPU. Where no list tells what its session
-does, the row says **Running**, as its program is, and never Working. One that waits
+does, the row says **Running**, as its program is, and never Working; one closed at rest stays as it was
+while its program ends. One that waits
 stands among the tasks instead, and its request says where to answer.
 
 A press opens it beside the list: its state and branch, what it does **now** in full (a long command on two
@@ -802,7 +803,7 @@ took 1.6 s on this Mac. Spec:
 
 | State | What shows |
 |---|---|
-| No repository, or the open folder is in none and no code folder is connected | the preview stage with the Connect code folder offer; no list |
+| No repository, or the open folder is in none and no code folder is connected | the preview stage with the Connect code folder offer; no list. Where tasks were started before, their list, with This computer at its foot once the folder itself may be read |
 | Not a repository | the shared failure stage (`ReadFailedStage`): `workStatus.notRepository` naming the folder, `workStatus.notRepositoryBody`, and Choose another folder; only for a folder a person picked or connected |
 | Git refuses the repository (damaged, or owned by another user) | the shared failure stage: `workStatus.gitRefused` naming the repository, `workStatus.gitRefusedBody`, which names `git status`, and Read again |
 | A first read that Git did not finish in 30 seconds | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.lateBody`, and Read again; Atlas asks again a minute after each late read |

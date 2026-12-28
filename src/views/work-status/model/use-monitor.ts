@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 
 import { hostPlatformFrom } from '@/shared/lib/desktop-shell/host-platform';
 import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
@@ -134,6 +134,7 @@ const PLAIN_COMPUTER: KeptComputer = { tab: 'resources', unit: 'cpu', span: null
 /** Pushes on a tab change, replaces for everything within a tab. */
 function useMonitorGo(root: string, address: MonitorAddress): MonitorGo {
   const navigate = useNavigate({ from: '/$locale/work-status' });
+  const router = useRouter();
   const replaceSearch = useReplaceSearch<MonitorSearch>();
   // Kept at the press, not once the address says it: a quick Escape comes before that.
   const [computer, keepComputer] = useArrivalMemory<KeptComputer>(`work-status:computer:${root}`, PLAIN_COMPUTER);
@@ -149,13 +150,18 @@ function useMonitorGo(root: string, address: MonitorAddress): MonitorGo {
       openTab,
       openComputer: () => openTab(computer.tab),
       select: session => replace({ ...address, session }),
+      nameTask(task) {
+        // Made by a render, which may be one press behind: over the entry a place has just taken it would undo that press.
+        const latest = router.latestLocation.search as MonitorSearch;
+        if (latest.view === undefined) void replaceSearch(() => ({ ...latest, task }));
+      },
       setTimeline(patch) {
         const next = { ...address, ...patch };
         keepComputer({ tab: 'timeline', unit: next.unit, span: next.span });
         replace(next);
       },
     };
-  }, [address, computer, keepComputer, navigate, replaceSearch]);
+  }, [address, computer, keepComputer, navigate, replaceSearch, router]);
 }
 
 /** An unknown session leaves the address once the sessions are read. */
@@ -180,10 +186,12 @@ export interface MonitorRead {
   heldSinceMs?: number | null;
   /** `root` can be read; otherwise only the tasks Atlas started are, and nothing is said of any repository. */
   isUsable?: boolean;
+  /** The folder on whose grant this computer is read, where `root` is no repository to read. */
+  computerRoot?: string | null;
 }
 
 /** Every read, held answer and move of Monitor for one repository: what its four tabs draw from. */
-export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, heldSinceMs = null, isUsable = true }: MonitorRead): Monitor {
+export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, heldSinceMs = null, isUsable = true, computerRoot = null }: MonitorRead): Monitor {
   const navigate = useNavigate({ from: '/$locale' });
   const address = useMemo(() => addressOf(search), [search]);
   const visible = usePageVisible();
@@ -245,7 +253,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const stablePids = useMemo(() => pids, [pidsKey]);
   const stepStarts = useMemo(() => stepStartsOf(sessionList.rows), [sessionList.rows]);
   const onSample = useCallback((sample: LoadSampleEvent) => setLoadMemory(memory => rememberLoad(memory, sample)), []);
-  const load = useWorktreeLoad(readyRoot, loadOn, stablePids, stepStarts, onSample);
+  const load = useWorktreeLoad(isUsable ? readyRoot : computerRoot, loadOn, stablePids, stepStarts, onSample);
 
   const [answers, setAnswers] = useState<ReadonlyMap<string, AskAnswer>>(() => new Map());
   // A press is kept while its request is open or its row still shows what came of it; then it leaves.

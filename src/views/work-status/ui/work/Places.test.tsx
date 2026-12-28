@@ -10,8 +10,8 @@ import type { Monitor, MonitorTab } from '../../model/monitor-view';
 import { monitorOf } from '../../model/monitor.fixture';
 import { Places } from './Places';
 
-const draw = (locale: 'en' | 'ko', patch: Partial<Monitor>, place: MonitorTab = 'sessions', freeGb: number | null = null) => render(
-  <IntlProvider locale={locale} messages={locale === 'en' ? en : ko} timeZone="UTC"><Places monitor={monitorOf(patch)} place={place} freeGb={freeGb} /></IntlProvider>,
+const draw = (locale: 'en' | 'ko', patch: Partial<Monitor>, place: MonitorTab = 'sessions', freeGb: number | null = null, hasTrees = true) => render(
+  <IntlProvider locale={locale} messages={locale === 'en' ? en : ko} timeZone="UTC"><Places monitor={monitorOf(patch)} place={place} freeGb={freeGb} hasTrees={hasTrees} /></IntlProvider>,
 );
 
 afterEach(cleanup);
@@ -28,6 +28,12 @@ it('leaves this computer out on Linux, which tells nothing of it, and keeps the 
   draw('en', { platform: 'linux' });
   expect(screen.queryByTestId('work-computer')).toBeNull();
   expect(screen.getByTestId('work-worktrees')).toBeInTheDocument();
+});
+
+it('tells of this computer alone where no repository is read', () => {
+  draw('en', {}, 'sessions', null, false);
+  expect(screen.getByTestId('work-computer')).toBeInTheDocument();
+  expect(screen.queryByTestId('work-worktrees')).toBeNull();
 });
 
 it.each([
@@ -50,7 +56,7 @@ it('tells what the worktrees hold only once each has been read, and leaves out a
   const said = () => screen.getByTestId('work-worktrees').textContent;
   const worktrees = [tree('a', 'ahead'), tree('b', 'merged')];
   const { rerender } = draw('en', { worktrees, activity: new Map([['a', read(2)]]) });
-  const show = (activity: Monitor['activity']) => rerender(<IntlProvider locale="en" messages={en} timeZone="UTC"><Places monitor={monitorOf({ worktrees, activity })} place="sessions" freeGb={null} /></IntlProvider>);
+  const show = (activity: Monitor['activity']) => rerender(<IntlProvider locale="en" messages={en} timeZone="UTC"><Places monitor={monitorOf({ worktrees, activity })} place="sessions" freeGb={null} hasTrees /></IntlProvider>);
   expect(said()).toBe('WorktreesReading');
   show(new Map([['a', read(2)], ['b', read(0)]]));
   expect(said()).toBe('WorktreesChanges left in 1, 1 merged');

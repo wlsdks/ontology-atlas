@@ -13,7 +13,7 @@ import { PageHeaderBar } from '@/shared/ui';
 import type { Monitor, MonitorSession } from '../../model/monitor-view';
 import type { SessionListLine } from '../../model/session-list-line';
 import { useOpenArrivingTask } from '../../model/use-arriving-session';
-import { agentTerminalOf, NEW_TASK, plainTerminalsOf, programStateOf, shownPlainOf, stageContinues } from '../../model/work/work-desk';
+import { agentTerminalOf, NEW_TASK, plainTerminalsOf, programStateOf, runsAgent, shownPlainOf, stageContinues } from '../../model/work/work-desk';
 import { asksSinceDone, rowStandingApart, type RowStanding } from '../../model/talk/row-standing';
 import { useTaskProjects } from '../../model/work/task-projects';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
@@ -52,6 +52,8 @@ import { TaskBox } from './TaskBox';
 import { TaskStage } from './TaskStage';
 import { isFolderAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { cameInRow } from './row-line';
+import { headOf } from './came/what-came';
+import { useTaskAddress } from '../../model/work/use-task-address';
 import { useTaskChanges } from './use-task-changes';
 import { useTaskEnds } from './use-task-ends';
 import { WorkList } from './WorkList';
@@ -85,6 +87,8 @@ export interface UnusableFolder {
   /** The whole screen while no task is listed, and before the tasks are known. */
   withoutTasks: ReactNode;
   unknown: ReactNode;
+  /** This computer is read all the same, and is told whether a list stands to show it in. */
+  computer?: { onListed: (isListed: boolean) => void };
 }
 
 /** Work: the tasks started here, the chosen one's agent, and what came of it, with a panel on either side that folds. The worktrees and this computer open in the task's place, so the list is never left. */
@@ -103,6 +107,9 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   // Monitor's own clock: it stops while the page is hidden and moves at once when it is back.
   useEffect(() => void desk.refresh(), [desk, nowMs]);
   useEffect(() => void desk.readLost(), [desk]);
+  const onListed = unusable?.computer?.onListed;
+  const hasTasks = (state.tasks?.length ?? 0) > 0;
+  useEffect(() => onListed?.(hasTasks), [onListed, hasTasks]);
 
   const read = workRowsOf(state.tasks ?? [], monitor, state.endedAtMs);
   // Until Monitor has read who waits, the list stands as it was left, so no row moves as a hand reaches for it.
@@ -135,7 +142,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
 
   // Beside the list a task's agent has the task's name, as in it, and keeps it once it ended.
   const taskNames = JSON.stringify(work.rows.flatMap((row) => (row.kind === 'task' ? sessionKeysOf(row, monitor).map((key) => [key, nameOf(row)]) : [])));
-  const named = useMemo(() => withTaskNames(monitor, taskNames), [monitor, taskNames]);
+  const renamed = useMemo(() => withTaskNames(monitor, taskNames), [monitor, taskNames]);
 
   // What opens first is settled once, when both the tasks and who waits are known; from then on only a press opens.
   const isKnown = state.tasks !== null && !reading;
@@ -146,7 +153,10 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const newest = work.rows.find((row) => row.kind === 'task')?.key ?? NEW_TASK;
   // The first drawing shows it already: a row drawn for another one would slide away under the hand.
   const [lastTask] = useState(readLastTask);
-  const opensFirst = selectedTask ?? longestWait ?? state.open ?? lastTaskOf(lastTask, state.tasks ?? [])?.id ?? newest;
+  const isOpenable = (id: string) => id === NEW_TASK || work.rows.some((row) => row.kind === 'task' && row.key === id);
+  // An entry that Back brought from another screen names its task.
+  const named = !state.isPlaced && address.task !== null && isOpenable(address.task) ? address.task : null;
+  const opensFirst = selectedTask ?? named ?? longestWait ?? state.open ?? lastTaskOf(lastTask, state.tasks ?? [])?.id ?? newest;
   // Of New task; `null` until something was chosen, so a first arrival is told from a pane that emptied by itself.
   const [presses, setPresses] = useState<number | null>(null);
   // A choice made on another screen is followed once: a session Monitor later finds in another folder moves no view.
@@ -160,6 +170,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     }
     if (!state.isPlaced && isKnown) desk.openTask(opensFirst);
   }, [desk, state.isPlaced, isKnown, selectedKey, selectedTask, opensFirst]);
+
+  useTaskAddress({ address, open: state.isPlaced ? state.open : null, isListed: isOpenable, openTask: desk.openTask, nameTask: go.nameTask });
 
   // The agent of the open task that just ended is still the task's, not another terminal's.
   const isOpenTasks = work.rows.some((row) => row.kind === 'task' && row.key === state.open && row.session === null && selected !== null && row.here.includes(selected.key));
@@ -316,7 +328,10 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const takesOffBelow = task !== null && lost !== null && offersTakeOff(placeWords(task, lost));
 
   const end = task && cameOfTasks.get(task.id);
-  const came = end ? <WhatCameBlock end={end} agentName={tool('claudeCode')} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void settle(end.task, id, as)} /> : null;
+  // An agent that left and runs again is not away: what it said stands with its age, and an end with no words is over.
+  const isBack = task !== null && task.terminals.some(runsAgent);
+  const hasCame = end && !(isBack && end.came.told.kind === 'nothing' && headOf(end.came).is === 'left');
+  const came = hasCame ? <WhatCameBlock end={end} isBack={isBack} agentName={tool('claudeCode')} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void settle(end.task, id, as)} /> : null;
 
   if (unusable && !projects && !state.tasks?.length) return state.tasks === null ? unusable.unknown : unusable.withoutTasks;
   const columns = (
@@ -389,7 +404,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             changesOf={changesOf}
             nameOf={nameOf}
             projectNameOf={projects?.nameOf}
-            isUsable={unusable === undefined}
+            places={unusable === undefined ? 'all' : unusable.computer ? 'computer' : 'none'}
             notice={<><LostLines lost={state.lost} isKeptOn={state.isLostKeptOn} onClear={() => void desk.clearLost()} />{notice}</>}
             freeGb={freeGb}
             onNew={() => {
@@ -411,11 +426,11 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
           {task && projects ? <ProjectLine task={task} project={projects.nameOf(task.repository)} /> : null}
           <div className="flex min-h-0 flex-1">
             {place ? (
-              <PlaceStage monitor={named} place={place} conflicts={conflicts} listWidth={stands.list ? LIST_WIDTH : 0} notice={stands.list ? null : notice} />
+              <PlaceStage monitor={renamed} place={place} conflicts={conflicts} listWidth={stands.list ? LIST_WIDTH : 0} notice={stands.list ? null : notice} />
             ) : elsewhere ? (
               <ElsewhereStage
                 key={elsewhere.key}
-                monitor={named}
+                monitor={renamed}
                 session={elsewhere}
                 changed={changesThere && room !== 'both' ? <ElsewhereChanged monitor={monitor} session={elsewhere} form="over" commitsAsked={commitsAsked} /> : null}
                 onSeeCommits={() => {
