@@ -78,7 +78,7 @@ it("lists the person's own after the everyday ones, and a press runs one", async
   await waitFor(() => expect(claude.asked).toEqual(['/merge']));
 });
 
-it('sends what is typed where it only begins one of their own, which Tab writes whole', async () => {
+it('sends a whole command that only begins one of their own, which Tab writes whole', async () => {
   const claude = newClaude();
   claude.talk.next.commands = [{ name: 'new-post', what: 'Write a post.' }];
   await typing('/new', claude);
@@ -89,4 +89,17 @@ it('sends what is typed where it only begins one of their own, which Tab writes 
   write('/new');
   key('Enter');
   await waitFor(() => expect(claude.asked).toEqual(['/new']));
+});
+
+it('writes the rest of one of their own that is begun, and runs it for the next Enter', async () => {
+  const claude = newClaude();
+  claude.talk.next.commands = [{ name: 'merge', what: 'Land a branch.' }];
+  await typing('/mer', claude);
+  await waitFor(() => expect(rows()).toEqual(['/merge']));
+  key('Enter');
+  expect(box().value).toBe('/merge');
+  expect(active()).toEqual(['/merge']);
+  expect(claude.asked).toEqual([]);
+  key('Enter');
+  await waitFor(() => expect(claude.asked).toEqual(['/merge']));
 });

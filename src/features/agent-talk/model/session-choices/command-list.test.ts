@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { commandsFor, EVERYDAY_COMMANDS, firstBegunBy, firstToRun } from './command-list';
+import { commandsFor, EVERYDAY_COMMANDS, firstToRun, toWriteWhole } from './command-list';
 
 const listed = [
   { name: 'context', what: 'See how full it is' },
@@ -44,7 +44,15 @@ describe('what Enter runs before the person moves', () => {
   it('is never one of their own that is only begun, as what is typed may be a command by itself', () => {
     expect(first('review')).toBeNull();
     expect(first('review-pr')).toBe('review-pr');
-    expect(firstBegunBy(commandsFor(listed, 'rev'), 'rev')).toBe('review-pr');
+  });
+
+  it('writes the rest of such a name, unless what is typed is another command', () => {
+    const whole = (typed: string) => toWriteWhole('claude-code', commandsFor(listed, typed), typed);
+    expect(whole('rev')).toBe('review-pr');
+    expect(whole('review')).toBeNull();
+    expect(whole('review-pr')).toBeNull();
+    expect(whole('comp')).toBeNull();
+    expect(whole('deploy')).toBeNull();
   });
 
   it('holds for every everyday command: none of them begins another', () => {

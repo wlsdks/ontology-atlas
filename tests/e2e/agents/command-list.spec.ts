@@ -38,6 +38,9 @@ test('a slash lists the commands, and the keyboard finds and runs one without le
   await box.fill('');
   await page.keyboard.type('/mer');
   await page.keyboard.press('Enter');
+  await expect(box, 'one of their own is written whole before it runs').toHaveValue('/merge');
+  await expect(active).toContainText('/merge');
+  await page.keyboard.press('Enter');
   await expect(box).toHaveValue('');
   await expect(sheet).toBeHidden();
   await expect.poll(() => agents.calls.flatMap((call) => (call.method === 'opened' ? [call.params.message] : []))).toEqual(['/merge']);

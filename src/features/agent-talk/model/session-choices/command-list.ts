@@ -14,6 +14,15 @@ export const EVERYDAY_COMMANDS: Readonly<Record<TalkProgramId, readonly Everyday
   codex: ['status', 'usage', 'diff', 'compact', 'new', 'review', 'plan', 'goal', 'permissions', 'mcp', 'skills', 'init'],
 };
 
+/**
+ * Other whole names of Claude Code's, from the same page: typed whole, one goes out though a skill of the person's
+ * begins so too. A name that is missing here costs an Escape. Codex tells no commands of the person's.
+ */
+const OTHER_COMMANDS: Readonly<Record<TalkProgramId, ReadonlySet<string>>> = {
+  'claude-code': new Set(['add-dir', 'agents', 'app', 'artifacts', 'autocompact', 'background', 'batch', 'bg', 'branch', 'btw', 'bug', 'cd', 'changelog', 'checkpoint', 'checkup', 'chrome', 'color', 'config', 'continue', 'copy', 'cost', 'dataviz', 'debug', 'design', 'desktop', 'doctor', 'effort', 'exit', 'export', 'fast', 'feedback', 'focus', 'fork', 'goal', 'hooks', 'ide', 'import', 'insights', 'keybindings', 'login', 'logout', 'loop', 'mobile', 'model', 'new', 'notifications', 'passes', 'plan', 'plugin', 'plugins', 'powerup', 'proactive', 'project', 'quit', 'rc', 'recap', 'release-notes', 'rename', 'reset', 'restart', 'resume', 'review', 'routines', 'run', 'sandbox', 'schedule', 'settings', 'share', 'ship', 'simplify', 'skills', 'stats', 'statusline', 'steward', 'stop', 'tasks', 'team-onboarding', 'teleport', 'theme', 'tui', 'undo', 'update', 'upgrade', 'verify', 'vim', 'voice', 'workflows']),
+  codex: new Set(),
+};
+
 export interface ListedCommand {
   name: string;
   what: string;
@@ -46,13 +55,15 @@ export function commandsFor(commands: readonly ListedCommand[], typed: string): 
 export const firstBegunBy = (shown: readonly ListedCommand[], typed: string): string | null =>
   shown.find(({ name }) => name.toLowerCase().startsWith(typed.toLowerCase()))?.name ?? null;
 
-/**
- * The one Enter runs before the person moves to another: an everyday one that is begun, or one typed whole.
- * What only begins one of their own goes out as typed, since it may be a command that this list does not know.
- */
+/** The one Enter runs before the person moves to another: an everyday one that is begun, or one typed whole. */
 export function firstToRun(program: TalkProgramId, shown: readonly ListedCommand[], typed: string): string | null {
   const first = shown[0]?.name;
   if (first === undefined || first !== firstBegunBy(shown, typed)) return null;
   const isEveryday = (EVERYDAY_COMMANDS[program] as readonly string[]).includes(first);
   return isEveryday || first.toLowerCase() === typed.toLowerCase() ? first : null;
+}
+
+/** One of the person's own that is only begun: Enter writes the rest of its name, and the next Enter runs it. */
+export function toWriteWhole(program: TalkProgramId, shown: readonly ListedCommand[], typed: string): string | null {
+  return firstToRun(program, shown, typed) !== null || OTHER_COMMANDS[program].has(typed.toLowerCase()) ? null : firstBegunBy(shown, typed);
 }
