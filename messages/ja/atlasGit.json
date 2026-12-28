@@ -385,7 +385,8 @@
     "brought": "コミット{count, number}件",
     "fileCount": "ファイル{count, number}件",
     "broughtFailed": "読み取れませんでした。押すと再試行します。",
-    "sharedFromHere": "ここから先はすべて{branch}にあります"
+    "sharedFromHere": "ここから先はすべて{branch}にあります",
+    "findInBranch": "このブランチで検索"
   },
   "stale": {
     "commits": "コミットを読み直せませんでした",
@@ -418,7 +419,10 @@
     "notAllowed": "コミットしていません。ここではコミットできないファイル：{name}{more, plural, =0 {} other {ほか#件}}",
     "changedMeanwhile": "コミット中に変更されたファイル{count, number}件",
     "chosenFiles": "選んだファイル{count, number}件",
-    "copyHash": "ハッシュ全体をコピー"
+    "copyHash": "ハッシュ全体をコピー",
+    "brought": "マージされたコミット{count}件",
+    "moreBody": "説明をもっと見る",
+    "lessBody": "説明を閉じる"
   },
   "messageLabel": "コミットの件名",
   "confirmButton": "コミット",
@@ -513,18 +517,18 @@
     "noMatch": "一致する名前がありません",
     "more": "ほか{count, number}件",
     "notInDefault": "{branch}にないコミット",
-    "dropped": "削除済み"
+    "dropped": "削除済み",
+    "openIn": "ワークツリー{folder}で開いています"
   },
   "place": {
-    "notHeld": "{branch}にないコミット{count, number}件",
-    "openIn": "ワークツリー{folder}で開いているため、ここでは切り替えられません",
+    "notHeld": "{count, plural, =0 {コミットはすべて{branch}にあります} other {{branch}にないコミット#件}}",
     "stashedAt": "{when}、{branch}から",
-    "notHeldFiles": "{branch}にないコミット{count, number}件、ファイル{files, number}件",
     "apart": "{branch}とつながらないコミット{count, number}件",
     "agentWorks": "エージェントが作業中です",
     "agentWaits": "エージェントが返答を待っています",
     "alone": "ブランチではなく1つのコミット上にあります",
-    "aloneNote": "ここで作ったコミットを残すにはブランチが必要です。"
+    "aloneNote": "ここで作ったコミットを残すにはブランチが必要です。",
+    "heldElsewhere": "別のワークツリーで開いているため、切り替えられません"
   },
   "act": {
     "branchAndStash": "ブランチとスタッシュ",

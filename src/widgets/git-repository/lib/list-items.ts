@@ -1,6 +1,5 @@
 import type { GitPastCommit } from "@/shared/lib/git/repository/history";
 
-import type { RowGroup } from "./folder-groups";
 import { keyOfRow, type LandedRow } from "./landed-rows";
 
 /** One line of a column whose heights are all known before it is drawn. */
@@ -11,29 +10,18 @@ export type ListItem =
   | { kind: "cut"; key: string; height: number }
   | { kind: "row"; key: string; height: number; index: number };
 
-export const ROW_HEIGHT = 28;
-/** A heading's 24 and the 10 above it. */
-export const HEADING_HEIGHT = 34;
+/** A changed file. */
+export const ROW_HEIGHT = 32;
 const GAP_HEIGHT = 10;
 
-/** The file rows and their folder headings, in one list. `keyOf` names a row across reads. */
-export function fileItems(groups: readonly RowGroup[], keyOf: (index: number) => string): ListItem[] {
-  const items: ListItem[] = [];
-  for (const group of groups) {
-    const key = `above ${keyOf(group.start)}`;
-    if (group.heading !== null) items.push({ kind: "heading", key, height: HEADING_HEIGHT, text: group.heading });
-    else items.push({ kind: "gap", key, height: GAP_HEIGHT });
-    for (let index = group.start; index < group.end; index += 1) {
-      items.push({ kind: "row", key: keyOf(index), height: ROW_HEIGHT, index });
-    }
-  }
-  return items;
-}
+/** The file rows, in one list. */
+export const fileItems = (paths: readonly string[]): ListItem[] => paths.map((key, index) => ({ kind: "row", key, height: ROW_HEIGHT, index }));
 
 /** A commit, whether made on the branch or brought by a merge. */
 const COMMIT_HEIGHT = 32;
-/** A day's name, 20 high, and the room over and under it. */
-export const DAY_HEIGHT = 40;
+/** A day's name, 20 high, and the room under it; one that is not the first stands apart from the commits over it. */
+export const DAY_HEIGHT = 32;
+const OVER_A_DAY = 8;
 /** The line that parts a branch's own commits from the shared ones, with the room over and under it. */
 const CUT_HEIGHT = 40;
 
@@ -45,7 +33,8 @@ export interface CommitsHeading {
 
 /** The day that the line at `place` is of, or the merge whose commits it is among. */
 export function placeOfLine(items: readonly ListItem[], rows: readonly LandedRow[], place: number): { day: CommitsHeading } | { merge: GitPastCommit } | null {
-  const line = items[items[place]?.kind === "gap" ? place + 1 : place];
+  // The room over a day still belongs to the day before.
+  const line = items[items[place]?.kind === "gap" && items[place + 1]?.kind === "row" ? place + 1 : place];
   const row = line?.kind === "row" ? rows[line.index] : undefined;
   if (row && row.kind !== "landed") {
     const merge = rows.find((each) => each.kind === "landed" && each.commit.hash === row.merge);
@@ -68,6 +57,7 @@ export function commitItems(rows: readonly LandedRow[], headingOf: (isoTime: str
       const heading = headingOf(row.commit.isoTime);
       const words = `${heading.text}|${heading.beside}`;
       if (words !== shown) {
+        if (shown !== null) items.push({ kind: "gap", key: `over ${key}`, height: OVER_A_DAY });
         items.push({ kind: "heading", key: `above ${key}`, height: DAY_HEIGHT, ...heading });
         shown = words;
       }

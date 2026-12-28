@@ -32,7 +32,8 @@ const heightOf: typeof measureElement = (file, entry, virtual) =>
 const FILES_BESIDE_FROM = 1160;
 /** JetBrains Mono's advance at `text-body`, and what a line has beside its text. */
 const LETTER_WIDTH = 7.8;
-const BESIDE_TEXT = 76;
+/** The inset, the gutter and the room at the end of a line. */
+const BESIDE_TEXT = 80;
 
 export interface PaneHandle {
   /** Brings the file to the pane's top, at once: a roll through thousands of lines explains nothing. */
@@ -87,6 +88,8 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
   const [columns, setColumns] = useState(80);
   const [paneHeight, setPaneHeight] = useState(0);
   const [isBeside, setBeside] = useState<boolean | null>(null);
+  /** What stands over the files is still at the pane's top, and no file is. */
+  const [isInWords, setInWords] = useState(top !== undefined);
   useLayoutEffect(() => {
     const pane = paneRef.current;
     const list = listRef.current;
@@ -229,6 +232,7 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
   useEffect(() => {
     const pane = paneRef.current;
     const keep = () => {
+      if (pane && listRef.current) setInWords(pane.scrollTop < listRef.current.offsetTop);
       fitChooser();
       keepPlace();
     };
@@ -276,12 +280,12 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
         if (event.key === "Escape") onEscape();
         else readsOn();
       }}
-      className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain rounded-tl-card bg-[color:var(--color-elevated)] [overflow-anchor:none] @max-fold/page:rounded-none focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset"
+      className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset"
     >
       {top ? <div>{top}{isBeside === false ? chooser?.(false) : null}</div> : null}
       <div className="flex items-start">
         {chooser && isBeside ? <div ref={besideRef} className="sticky top-0 w-(--git-files-w) shrink-0">{chooser(true)}</div> : null}
-        <div ref={listRef} className={cn("relative min-w-0 flex-1 rounded-tl-card bg-[color:var(--color-panel)] transition-none @max-fold/page:rounded-none", top && !chooser && isBeside && "ml-5")} style={{ height: virtual.getTotalSize() + under }}>
+        <div ref={listRef} className="relative min-w-0 flex-1 transition-none" style={{ height: virtual.getTotalSize() + under }}>
           {drawn.map((item) => {
             const file = files[item.index]!;
             const stale = isStale(file, state);
@@ -294,13 +298,13 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
                 data-index={item.index}
                 data-pane-file={file.path}
                 aria-label={file.path}
-                className={cn("absolute inset-x-0 transition-none", acts?.asked && acts.asked !== file.path && "opacity-(--opacity-stepped-back)", file.row ? "[--name-edge:--spacing(11)] @max-fold/page:[--name-edge:--spacing(17)]" : "[--name-edge:--spacing(4)] @max-fold/page:[--name-edge:var(--git-edge)]")}
+                className={cn("absolute inset-x-0 transition-none", acts?.asked && acts.asked !== file.path && "opacity-(--opacity-stepped-back)", file.row ? "[--name-edge:--spacing(12)] @max-fold/page:[--name-edge:calc(var(--git-edge)+1.75rem)]" : "[--name-edge:--spacing(5)] @max-fold/page:[--name-edge:var(--git-edge)]")}
                 // Not a transform: a sticky heading takes its place from the layout and would stand elsewhere.
                 // Until its lines land a file keeps the room it was given, so those below it stay put.
                 style={{ top: item.start - above, paddingBottom: file.isGone || file.conflict || showsLines(file, state) ? FILE_GAP : 0, minHeight: isWaiting ? item.size : undefined }}
               >
                 {titleOver?.(file.path) ? (
-                  <h2 className="px-4 @max-fold/page:pl-(--git-edge) pt-5 pb-1 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{titleOver(file.path)}</h2>
+                  <h2 className="px-5 @max-fold/page:pl-(--git-edge) pt-5 pb-1 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{titleOver(file.path)}</h2>
                 ) : null}
                 {file.isGone ? (
                   acts?.instead(file)
@@ -312,8 +316,7 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
                       tick={tick}
                       onRenew={stale && !acts?.saysStale(file) ? lines.renew : null}
                       press={acts?.press(file)}
-                      place={chooser && files.length > 1 ? { at: item.index + 1, of: files.length, onStep: (by) => stepFile(item.index, by) } : null}
-                      isRounded={item.index === 0}
+                      place={files.length > 1 ? { at: item.index + 1, of: files.length, isPinned: !isInWords && item.index === atTop?.index, onStep: (by) => stepFile(item.index, by) } : null}
                     >
                       {acts?.under(file)}
                     </FileHeading>

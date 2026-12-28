@@ -43,9 +43,10 @@ export function CommitsHead({ place, looked, refs, fork, agent, files, acts, onN
   onOpenWork: (worktreeId: string) => void;
 }) {
   const t = useTranslations("atlasGit.act");
-  const { factsOf, noteOf, agentOf } = useCommitsFacts();
+  const says = useTranslations("atlasGit.place");
+  const { factsOf, agentOf } = useCommitsFacts();
   const name = looked?.worktree?.folderName ?? looked?.name ?? ("name" in place ? place.name : "");
-  const head = (more: { facts?: ReactNode; isAnswer?: boolean; agent?: ReturnType<typeof agentOf>; note?: ReactNode; press?: ReactNode }) => (
+  const head = (more: { kept?: 1 | 3; facts?: ReactNode; isAnswer?: boolean; agent?: ReturnType<typeof agentOf>; note?: ReactNode; press?: ReactNode }) => (
     <PlaceHead kind={place.kind} name={name} facts={factsOf(looked, fork)} {...more} />
   );
   if (looked === null || refs === null) return head({});
@@ -67,11 +68,13 @@ export function CommitsHead({ place, looked, refs, fork, agent, files, acts, onN
     });
   }
 
-  if (heldIn(refs, looked) !== null) {
+  const folder = heldIn(refs, looked);
+  if (folder !== null) {
     const worktreeId = looked.worktree?.id ?? looked.branch?.openInWorktreeId ?? null;
     return head({
       agent: agentOf(agent),
-      note: noteOf(refs, looked),
+      note: <>{says("heldElsewhere")}<span className="block truncate font-mono text-label" title={folder}>{folder}</span></>,
+      kept: 3,
       press:
         agent === undefined || worktreeId === null ? undefined : (
           <Button size="sm" variant={agent === "waiting" ? "primary" : "outline"} data-testid="git-open-work" onClick={() => onOpenWork(worktreeId)}>{t(agent === "waiting" ? "answerAgent" : "seeWork")}</Button>
@@ -85,6 +88,7 @@ export function CommitsHead({ place, looked, refs, fork, agent, files, acts, onN
   const goal = isCurrent ? null : goalOf(refs, place);
   if (goal === null) return head({});
   return head({
+    kept: 1,
     note: acts.waits ? t(`waits.${acts.waits}`) : files > 0 ? t("willAsk", { count: files }) : goal.kind === "remote" ? t("remoteNote") : null,
     press: (
       <Button size="sm" data-testid="git-switch" waiting={acts.waits !== null} busy={acts.running === "switch"} onClick={() => void acts.want({ kind: "switch", to: goal })}>

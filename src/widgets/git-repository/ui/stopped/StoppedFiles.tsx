@@ -56,7 +56,7 @@ export function StoppedFiles({ conflictsRef, restRef, ownRef, stopped, names, re
       {stopped.clean > 0 ? (
         <Group says={saysRest} testId="git-merged-clean" isOpen={isRestOpen} onOpen={onRestOpen}>
           {rest.length > 0 ? list(saysRest) : null}
-          {more > 0 ? <p className="flex h-7 items-center pl-7 text-body text-[color:var(--color-text-tertiary)] @max-[1036px]/git:pl-6.5">{t("moreSlugs", { count: more })}</p> : null}
+          {more > 0 ? <p className="flex h-8 items-center pl-6.5 text-body text-[color:var(--color-text-tertiary)]">{t("moreSlugs", { count: more })}</p> : null}
         </Group>
       ) : null}
       {own.length > 0 ? (
@@ -80,7 +80,7 @@ function Group({ says, testId, isOpen, onOpen, children }: { says: string; testI
         aria-controls={id}
         data-testid={testId}
         onClick={() => onOpen(!isOpen)}
-        className="mt-2 flex h-7 w-full items-center gap-3 rounded-chip text-left text-body text-[color:var(--color-text-secondary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] @max-[1036px]/git:gap-2.5"
+        className="mt-2 flex h-7 w-full items-center gap-2.5 rounded-chip text-left text-body text-[color:var(--color-text-secondary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
       >
         <span aria-hidden className="flex w-4 shrink-0 justify-center">
           <Chevron size={ICON_SIZE.sm} />

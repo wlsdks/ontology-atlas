@@ -9,11 +9,9 @@ import { FOLDED_AWAY, useFoldedList } from "@/shared/lib/navigation/use-folded-l
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { RowButton } from "@/shared/ui";
 import { PageListButton } from "@/shared/ui/layout/page-list-button";
-import { PAGE_GROUND } from "@/shared/ui/page-ground";
-import { GIT_LIST_COLUMN } from "@/shared/ui/tokens/git-frame";
+import { GIT_LIST_COLUMN, GIT_ROW_OPEN } from "@/shared/ui/tokens/git-frame";
 
-import { nameOf } from "../lib/file-names";
-import { folderBesideName, groupByFolder } from "../lib/folder-groups";
+import { foldersBeside, nameOf } from "../lib/file-names";
 import { fileItems } from "../lib/list-items";
 import { fileOfCommit, type PaneFile } from "../model/pane-file";
 import { useFileLines } from "../model/use-file-lines";
@@ -22,7 +20,7 @@ import { LineCounts } from "./files/LineCounts";
 import { ListNotice } from "./files/ListNotice";
 import { useFileRows, type ListHandle } from "./files/use-file-rows";
 import { NO_WORDS, type RowWords } from "./files/use-row-words";
-import { ListHeading, ListLine } from "./ListLine";
+import { ListLine } from "./ListLine";
 import { LinesPane, type PaneHandle } from "./pane/LinesPane";
 import { EMPTY_PAGE, LIST_AND_PAGE, LIST_END } from "./section-class";
 import { useWidth } from "./use-width";
@@ -88,7 +86,7 @@ export function StashView({ vaultPath, hash, head, listSeat }: {
         className={cn(GIT_LIST_COLUMN, list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-(--git-edge)" : FOLDED_AWAY)}
       >
         {head(stash ? files : null)}
-        <div ref={scrollRef} className="relative -ml-4 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4 pl-4 [scrollbar-width:none]">
+        <div ref={scrollRef} className="relative -ml-3.5 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4 pl-3.5 [scrollbar-width:none]">
           <div className={LIST_END}>
             {hasFailed ? <ListNotice live onAgain={() => setTries(tries + 1)}>{t("stale.commits")}</ListNotice> : null}
             <StashFiles
@@ -147,27 +145,25 @@ function StashFiles({ ref, files, inView, scrollRef, happened, onOpen, onRead }:
   onRead: (path: string) => void;
 }) {
   const t = useTranslations("atlasGit");
-  const { items, headings, times } = useMemo(() => {
-    const groups = groupByFolder(files.map(({ path, change }) => ({ path, change, document: null })));
-    const over: (string | null)[] = [];
-    for (const { heading, start, end } of groups) for (let index = start; index < end; index += 1) over[index] = heading;
-    const named = new Map<string, number>();
-    for (const { path } of files) named.set(nameOf(path), (named.get(nameOf(path)) ?? 0) + 1);
-    return { items: fileItems(groups, (index) => files[index]!.path), headings: over, times: named };
-  }, [files]);
   const paths = useMemo(() => files.map((file) => file.path), [files]);
+  const items = useMemo(() => fileItems(paths), [paths]);
+  const folders = useMemo(() => foldersBeside(paths), [paths]);
+  const times = useMemo(() => {
+    const named = new Map<string, number>();
+    for (const path of paths) named.set(nameOf(path), (named.get(nameOf(path)) ?? 0) + 1);
+    return named;
+  }, [paths]);
   const room = useWidth(scrollRef);
   const { listRef, height, drawn, onKey, onFocus, onBlur, tabIndexOf, open, read } = useFileRows({ ref, paths, items, scrollRef, floor: 0, onOpen, onRead });
   return (
     <ul ref={listRef} aria-label={t("history.fileCount", { count: files.length })} data-testid="git-stash-files" onKeyDown={onKey} onBlur={onBlur} className="relative transition-none" style={{ height }}>
       {drawn.map(({ item, key, top }) => {
-        if (item.kind === "heading") return <ListHeading key={key} top={top} height={item.height} text={item.text} className="font-mono" />;
         if (item.kind !== "row") return null;
         const file = files[item.index]!;
         const isInView = file.path === inView;
         const words = happened(file);
         return (
-          <ListLine key={key} top={top} height={item.height} data-path={file.path} className={cn("items-center", isInView ? cn(PAGE_GROUND, "-right-5 -left-3 rounded-l-chip") : "-inset-x-3 rounded-chip hover:bg-[color:var(--color-overlay-1)]")}>
+          <ListLine key={key} top={top} height={item.height} data-path={file.path} className={cn("items-center", isInView ? cn(GIT_ROW_OPEN, "-right-5 -left-3.5 pr-0") : "-right-2.5 -left-3.5 rounded-card hover:bg-[color:var(--color-overlay-1)]")}>
             <RowButton
               size="sm"
               data-row-index={item.index}
@@ -180,9 +176,9 @@ function StashFiles({ ref, files, inView, scrollRef, happened, onOpen, onRead }:
                 event.preventDefault();
                 read(item.index);
               }}
-              className={cn("h-7 min-w-0 flex-1 gap-4 py-0 pl-3", isInView ? "pr-5" : "pr-3")}
+              className={cn("h-8 min-h-0 min-w-0 flex-1 gap-4 py-0 pl-3.5", isInView ? "pr-5" : "pr-2.5")}
             >
-              <FileName path={file.path} folder={folderBesideName(file.path, headings[item.index] ?? null)} documentName={null} isNameUnique={times.get(nameOf(file.path)) === 1} isStrong room={room} reason={null} shortReason={null} />
+              <FileName path={file.path} folder={folders.get(file.path) ?? ""} documentName={null} isNameUnique={times.get(nameOf(file.path)) === 1} isStrong room={room} reason={null} shortReason={null} />
               <span className="flex shrink-0 items-baseline gap-4">
                 {words === null ? null : <span className="text-label text-[color:var(--color-text-tertiary)]">{words}</span>}
                 <LineCounts added={file.added} removed={file.removed} className="text-label" />

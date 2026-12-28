@@ -51,6 +51,7 @@ export function CommitsView({ vaultPath, of, fork, isBranch, status, upstream, o
   listSeat: HTMLElement | null;
 }) {
   const t = useTranslations("atlasGit");
+  const isOfBranch = of.id !== null && isBranch;
   const [search, setSearch] = useState("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [returnTo, setReturnTo] = useState<SearchReturn | null>(null);
@@ -117,10 +118,11 @@ export function CommitsView({ vaultPath, of, fork, isBranch, status, upstream, o
         className={cn(GIT_LIST_COLUMN, list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-(--git-edge)" : "@max-fold/page:px-0")}
       >
         {head === null ? null : <div className={cn("shrink-0", away)}>{head}</div>}
-        <div className={cn("-ml-3 flex h-(--page-toolbar-height) shrink-0 items-center", LIST_END, "@max-fold/page:ml-0", !list.isShown && "@max-fold/page:px-(--git-edge)")}>
+        <div className={cn("flex shrink-0", head === null ? "h-(--page-toolbar-height) items-center" : "h-10 items-start", LIST_END, !list.isShown && "@max-fold/page:px-(--git-edge)")}>
           {of.head === null ? null : (
             <CommitSearch
               search={search}
+              hint={t(isOfBranch ? "history.findInBranch" : "history.find")}
               onSearch={onSearch}
               onOpenFirst={onOpenFirst}
               onEnterList={() => {
@@ -131,7 +133,7 @@ export function CommitsView({ vaultPath, of, fork, isBranch, status, upstream, o
             />
           )}
         </div>
-        <div ref={keptScroll} data-testid="git-column" className={cn("relative -ml-4 min-h-0 flex-1 overflow-y-auto overscroll-contain pl-4 [scrollbar-width:none]", away)}>
+        <div ref={keptScroll} data-testid="git-column" className={cn("relative -ml-3.5 min-h-0 flex-1 overflow-y-auto overscroll-contain pl-3.5 [scrollbar-width:none]", away)}>
           <div className={LIST_END}>
             {isReading ? <ListNotice live>{t("loading")}</ListNotice> : null}
             {past.failed ? <ListNotice live onAgain={past.retry}>{t("stale.commits")}</ListNotice> : null}

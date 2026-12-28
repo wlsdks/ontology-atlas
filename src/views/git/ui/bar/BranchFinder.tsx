@@ -12,7 +12,6 @@ import { CutName, folderNameOf } from "@/widgets/git-repository";
 
 /** More branches than this of one kind are found by typing. */
 const ROWS_OF_A_KIND = 50;
-const WHOLE_UP_TO = 36;
 const KEPT_END = 12;
 const QUIET = "text-[color:var(--color-text-tertiary)]";
 /** Names stand on one edge, behind the seat of the tick. */
@@ -84,7 +83,7 @@ export function BranchFinder({ id, refs, onSwitch, onRead, onNew }: {
       className={cn(menuRow("app", { active: index === at }), "h-8 cursor-default gap-1.5 px-1")}
     >
       <span aria-hidden className={TICK_SEAT} />
-      <CutName name={branch.name} wholeUpTo={WHOLE_UP_TO} keepEnd={KEPT_END} className="flex-1" />
+      <CutName name={branch.name} keepEnd={KEPT_END} className="flex-1" />
       <span className={cn("max-w-44 shrink-0 truncate pr-1.5 pl-3 text-label tabular-nums", QUIET)}>
         {branch.openIn !== null ? folderNameOf(branch.openIn) : branch.committedAt === null ? null : format.relativeTime(new Date(branch.committedAt), { now, style: "narrow" })}
       </span>
@@ -117,7 +116,7 @@ export function BranchFinder({ id, refs, onSwitch, onRead, onNew }: {
         {current ? (
           <li role="option" aria-selected={false} aria-disabled className="flex h-8 items-center gap-1.5 px-1 text-body text-[color:var(--color-text-primary)]">
             <span className={TICK_SEAT}><Check aria-hidden size={ICON_SIZE.md} /></span>
-            <CutName name={current.name} wholeUpTo={WHOLE_UP_TO} keepEnd={KEPT_END} />
+            <CutName name={current.name} keepEnd={KEPT_END} />
           </li>
         ) : null}
         {free.map((branch, index) => row(branch, index))}

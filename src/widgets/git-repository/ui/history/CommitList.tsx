@@ -15,6 +15,7 @@ import type { ListHandle } from "../files/use-file-rows";
 import { CutLine, DayHeading, StayingHeading } from "../ListLine";
 import { useListWindow } from "../use-list-window";
 import { LandedCommitRow, MergedCommitRow, RestRow } from "./CommitRow";
+import { Lane, laneOf } from "./Lane";
 
 /** Fewer commits than this below the last drawn one ask for the next page. */
 const ROWS_AHEAD = 40;
@@ -138,6 +139,9 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
   const rowOf = (hash: string | undefined) => (hash === undefined ? -1 : rows.findIndex((row) => row.kind === "landed" && row.commit.hash === hash));
   if (cut.fork?.hash !== fork?.hash && [cut.fork?.hash, fork?.hash].every((hash) => hash === undefined || rowOf(hash) === -1 || rowOf(hash) > lastDrawnRow)) setCut({ fork, newest });
   const cutRow = cutAt === null ? -1 : rowOf(cutAt);
+  /** Until the place where the branch left the default one is read, all that is read is its own. */
+  const ownRows = cutAt === null ? 0 : cutRow === -1 ? (past.more ? rows.length : 0) : cutRow;
+  const lane = useMemo(() => laneOf(items, ownRows), [items, ownRows]);
   const isNearEnd = past.more && lastDrawn?.kind === "row" && lastDrawn.index >= rows.length - ROWS_AHEAD;
   useEffect(() => {
     if (isNearEnd) onNearEnd();
@@ -201,12 +205,21 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
             commit={commit}
             otherAuthor={isOwn(commit.author) ? null : commit.author}
             upstream={upstream?.hash === commit.hash && index > 0 ? upstream.name : null}
-            isOwn={index < cutRow}
+            isOwn={index < ownRows}
             isUnfolded={row.isOpen}
             onToggle={toggle}
           />
         );
       })}
+      {lane === null ? null : (
+        <Lane
+          lane={lane}
+          dots={drawn.flatMap(({ item, key, top }) => {
+            const row = item.kind === "row" && item.index < ownRows ? rows[item.index] : undefined;
+            return row?.kind === "landed" && !row.commit.merge ? [{ key, middle: top + item.height / 2, isOpen: row.commit.hash === opened }] : [];
+          })}
+        />
+      )}
     </ul>
   );
 }

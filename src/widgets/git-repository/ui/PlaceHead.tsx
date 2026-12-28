@@ -8,23 +8,25 @@ import type { GitPlace } from "../lib/git-place";
 import { CutName } from "./CutName";
 import { PLACE_GLYPH } from "./side/place-glyph";
 
-/** A longer name is cut in its middle, for a list of 376 with a press beside holds about this much. */
-const WHOLE_UP_TO = 30;
+/** How much of its end a name cut in the middle keeps. */
 const KEPT_END = 12;
 
 /** Every ground, ink and measure of the head, in this one place. */
 const LOOK = {
-  frame: "flex shrink-0 items-start gap-3 pt-3.5 pr-5 pb-2",
-  name: "text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]",
-  mark: "text-[color:var(--color-text-tertiary)]",
+  /** The name's letters start 20 under the title bar. */
+  frame: "shrink-0 pt-3.5 pr-5 pb-3",
+  name: "text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]",
+  mark: "text-[color:var(--color-text-secondary)]",
   facts: "text-body text-[color:var(--color-text-secondary)]",
   answer: "text-body text-[color:var(--color-text-primary)]",
   waiting: "text-body text-[color:var(--color-status-warning)]",
   note: "text-body text-pretty text-[color:var(--color-text-tertiary)]",
 } as const;
 
+const KEPT = { 0: "mt-1 empty:hidden", 1: "mt-1 min-h-5", 3: "mt-1 min-h-15" } as const;
+
 /** Over the list: what the sidebar's open entry is, what is known of it, and at its right what can be done with it. */
-export function PlaceHead({ kind, name, beside = null, facts, isAnswer = false, agent, note = null, press, className }: {
+export function PlaceHead({ kind, name, beside = null, facts, isAnswer = false, agent, note = null, kept = 0, press, className }: {
   kind: GitPlace["kind"];
   name: string;
   /** How far it is from the branch it follows. */
@@ -37,23 +39,28 @@ export function PlaceHead({ kind, name, beside = null, facts, isAnswer = false, 
   agent?: { state: AgentState; words: ReactNode } | null;
   /** What a press would do or why there is none. */
   note?: ReactNode;
+  /** So many lines stand under the facts at least, so what comes late into them moves no row. */
+  kept?: 0 | 1 | 3;
   press?: ReactNode;
   className?: string;
 }) {
   const Glyph = PLACE_GLYPH[kind];
   return (
     <header data-testid="git-place-head" className={cn(LOOK.frame, className)}>
-      <div className="min-w-0 flex-1">
-        <h2 className="flex h-5 items-center gap-2">
-          <Glyph aria-hidden size={ICON_SIZE.md} className={cn("shrink-0", LOOK.mark)} />
-          <CutName name={name} wholeUpTo={WHOLE_UP_TO} keepEnd={KEPT_END} className={LOOK.name} />
-          {beside}
-        </h2>
-        {facts === null ? null : <p data-testid="git-place-facts" role={isAnswer ? "status" : undefined} className={cn("mt-1 min-h-5", isAnswer ? LOOK.answer : LOOK.facts)}>{facts}</p>}
-        {agent ? <p data-testid="git-place-agent" className={agent.state === "waiting" ? LOOK.waiting : LOOK.facts}>{agent.words}</p> : null}
-        {note === null ? null : <p data-testid="git-place-note" className={LOOK.note}>{note}</p>}
+      <h2 className="flex h-6 items-center gap-2">
+        <Glyph aria-hidden size={ICON_SIZE.md} className={cn("shrink-0", LOOK.mark)} />
+        <CutName name={name} keepEnd={KEPT_END} className={LOOK.name} />
+        {beside}
+      </h2>
+      {/* As high as its press, whether it has one or not yet. */}
+      <div className="mt-0.5 flex min-h-8 items-center gap-3">
+        <p data-testid="git-place-facts" role={isAnswer ? "status" : undefined} className={cn("min-w-0 flex-1", isAnswer ? LOOK.answer : LOOK.facts)}>{facts}</p>
+        {press ? <div className="shrink-0">{press}</div> : null}
       </div>
-      {press ? <div className="shrink-0 pt-1">{press}</div> : null}
+      <div className={KEPT[kept]}>
+        {agent ? <p data-testid="git-place-agent" className={agent.state === "waiting" ? LOOK.waiting : LOOK.facts}>{agent.words}</p> : null}
+        {note === null ? null : <div data-testid="git-place-note" className={LOOK.note}>{note}</div>}
+      </div>
     </header>
   );
 }

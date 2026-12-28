@@ -385,7 +385,8 @@
     "brought": "커밋 {count, number}개",
     "fileCount": "파일 {count, number}개",
     "broughtFailed": "읽지 못했어요. 누르면 다시 읽어요.",
-    "sharedFromHere": "여기부터 모두 {branch}에 있어요"
+    "sharedFromHere": "여기부터 모두 {branch}에 있어요",
+    "findInBranch": "이 브랜치에서 찾기"
   },
   "stale": {
     "commits": "커밋을 다시 읽지 못했어요",
@@ -418,7 +419,10 @@
     "notAllowed": "커밋하지 않았어요. 여기서 커밋할 수 없는 파일: {name}{more, plural, =0 {} other { 외 #개}}",
     "changedMeanwhile": "커밋하는 동안 바뀐 파일 {count, number}개",
     "chosenFiles": "고른 파일 {count, number}개",
-    "copyHash": "전체 해시 복사"
+    "copyHash": "전체 해시 복사",
+    "brought": "머지된 커밋 {count}개",
+    "moreBody": "설명 더 보기",
+    "lessBody": "설명 접기"
   },
   "messageLabel": "커밋 제목",
   "confirmButton": "커밋",
@@ -513,18 +517,18 @@
     "noMatch": "맞는 이름이 없어요",
     "more": "외 {count, number}개",
     "notInDefault": "{branch}에 없는 커밋",
-    "dropped": "지움"
+    "dropped": "지움",
+    "openIn": "워크트리 {folder}에 열려 있어요"
   },
   "place": {
-    "notHeld": "{branch}에 없는 커밋 {count, number}개",
-    "openIn": "Worktree {folder}에 열려 있어서 여기서 Switch할 수 없어요",
+    "notHeld": "{count, plural, =0 {커밋이 모두 {branch}에 있어요} other {{branch}에 없는 커밋 #개}}",
     "stashedAt": "{when}, {branch}에서",
-    "notHeldFiles": "{branch}에 없는 커밋 {count, number}개, 파일 {files, number}개",
     "apart": "커밋 {count, number}개, {branch}에서 갈라진 브랜치가 아니에요",
     "agentWorks": "에이전트가 작업 중이에요",
     "agentWaits": "에이전트가 답을 기다려요",
     "alone": "브랜치가 아니라 커밋 하나에 있어요",
-    "aloneNote": "여기서 만든 커밋을 남기려면 브랜치가 필요해요."
+    "aloneNote": "여기서 만든 커밋을 남기려면 브랜치가 필요해요.",
+    "heldElsewhere": "다른 워크트리에 열려 있어 Switch할 수 없어요"
   },
   "act": {
     "branchAndStash": "브랜치와 Stash",
@@ -607,7 +611,7 @@
     "moved": "바꾼 것이 없어요. 이 폴더는 이제 {branch}에 있어요. 다시 보고 한 번 더 누르세요.",
     "movedAlone": "바꾼 것이 없어요. 이 폴더는 이제 브랜치가 아니라 다른 커밋에 있어요. 다시 보고 한 번 더 누르세요.",
     "alreadyHere": "이 폴더는 이미 {branch}에 있어요.",
-    "openElsewhere": "{branch}: Worktree {folder}에 열려 있어서 여기서 Switch할 수 없어요.",
+    "openElsewhere": "{branch}: 워크트리 {folder}에 열려 있어서 여기서 Switch할 수 없어요.",
     "inWay": "바꾼 것이 없어요. 이 파일을 덮어쓰게 돼요: {files}. 먼저 커밋하거나 Stash하거나 옮기세요.",
     "inWayIgnored": "바꾼 것이 없어요. Git이 무시하는 파일을 덮어쓰게 돼요: {files}. 먼저 옮기거나 이름을 바꾸세요.",
     "clash": "바꾼 것이 없어요. Stash와 이 브랜치의 커밋이 이 파일에서 서로 달라요: {files}. Stash를 만든 브랜치로 Switch한 다음 Pop하세요.",

@@ -5,12 +5,12 @@ import { useTranslations } from "use-intl";
 import type { GitPastCommit } from "@/shared/lib/git/repository/history";
 import { cn } from "@/shared/lib/cn";
 import { controlClass, RowButton } from "@/shared/ui";
-import { pageRowClass } from "@/shared/ui/page-ground";
+import { GIT_ROW_OPEN } from "@/shared/ui/tokens/git-frame";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import { besideTitle, type BesideTitle } from "../../lib/beside-title";
 import { canOpen, type LandedRow } from "../../lib/landed-rows";
-import { mergedAlone, readSubject } from "../../lib/read-subject";
+import { MERGED, mergedAlone, readSubject } from "../../lib/read-subject";
 import { ListLine } from "../ListLine";
 import { Found, Subject } from "./Subject";
 
@@ -55,7 +55,7 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
   otherAuthor: string | null;
   /** The remote's branch, on the commit it stands on where newer ones are only here. */
   upstream: string | null;
-  /** The default branch does not hold it yet: a merge among these only brought others in, and steps back. */
+  /** The default branch does not hold it yet. */
   isOwn: boolean;
   /** The commits it brought stand under it. */
   isUnfolded: boolean;
@@ -70,8 +70,8 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
   const isFoundShort = found === null || short.toLowerCase().includes(found.toLowerCase());
   const brought = t("history.brought", { count: commit.brought ?? 0 });
   return (
-    <ListLine top={top} height={height} data-testid="git-commit-row" data-commit={commit.hash} data-own={isOwn || undefined} className="-left-4 right-0">
-      <div className={cn("group relative flex w-full min-w-0 items-center gap-3.5 rounded-card pl-4 text-body", pageRowClass(isOpen), !isOpen && cn("pr-2.5", HOVER))}>
+    <ListLine top={top} height={height} data-testid="git-commit-row" data-commit={commit.hash} data-own={isOwn || undefined} className="-left-3.5 right-0">
+      <div className={cn("group relative flex min-w-0 flex-1 items-center gap-3.5 pl-7.75 text-body", isOpen ? GIT_ROW_OPEN : cn("mr-2.5 rounded-card pr-2.5", HOVER))}>
         <RowButton
           data-row-index={index}
           tabIndex={tabIndex}
@@ -96,14 +96,14 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
               shape: "link",
               tone: "muted",
               hoverInk: "strong",
-              className: cn("absolute inset-y-0 left-0 z-1 w-6 justify-start pl-px", !isOpen && !isUnfolded && "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"),
+              className: cn("absolute inset-y-0 left-3.5 z-1 w-4.25 justify-end pr-0.75", !isOpen && !isUnfolded && "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"),
             })}
           >
             <ChevronRight aria-hidden size={ICON_SIZE.sm} className={cn("transition-transform", isUnfolded && "rotate-90")} />
           </button>
         ) : null}
         <span className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-3.5 whitespace-nowrap">
-          <Subject id={`${id}-title`} text={isFoundShort ? short : title} whole={title} found={found} room={room} className={isOwn && commit.merge && !isOpen ? TERTIARY : inkOf(isOpen)} />
+          <Subject id={`${id}-title`} text={isFoundShort ? short : title} quiet={isFoundShort && short !== title ? MERGED : ""} whole={title} found={found} room={room} className={inkOf(isOpen)} />
           {beside === null ? null : <Beside id={`${id}-beside`} beside={beside} found={found} label={beside.text === upstream ? t("history.upstreamHere", { upstream }) : undefined} />}
         </span>
       </div>
@@ -112,7 +112,7 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
 });
 
 /** What stands under an opened merge, on one ground of its own. */
-const INSET = "mr-2.5 min-w-0 flex-1 bg-[color:var(--color-overlay-1)]";
+const INSET = "mr-2.5 ml-2 min-w-0 flex-1 bg-[color:var(--color-overlay-1)]";
 
 /** One commit that a merge brought. */
 export const MergedCommitRow = memo(function MergedCommitRow({ row, index, top, height, isOpen, tabIndex, room, found, onOpen, onFocus }: RowPlace & { row: LandedRow & { kind: "merged" } }) {
@@ -128,7 +128,7 @@ export const MergedCommitRow = memo(function MergedCommitRow({ row, index, top, 
           aria-current={isOpen ? "true" : undefined}
           onFocus={() => onFocus(index)}
           onClick={() => onOpen(commit.hash)}
-          className={cn("h-8 min-w-0 gap-3.5 py-0 pl-3.5 text-body", isOpen ? cn(pageRowClass(true), "rounded-l-chip") : cn("rounded-chip pr-2.5", HOVER))}
+          className={cn("h-8 min-w-0 gap-3.5 py-0 pl-3.5 text-body", isOpen ? cn(GIT_ROW_OPEN, "rounded-l-chip") : cn("rounded-chip pr-2.5", HOVER))}
         >
           <Subject text={title} found={found} room={room} className={inkOf(isOpen)} />
           {scope === null ? null : <Beside beside={{ text: scope, isMark: false }} found={found} />}

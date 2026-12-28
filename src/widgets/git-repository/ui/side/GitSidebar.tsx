@@ -11,7 +11,7 @@ import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
 import { IconButton } from "@/shared/ui";
 import { Input } from "@/shared/ui/fields/input";
-import { GIT_EDGE } from "@/shared/ui/tokens/git-frame";
+import { GIT_COLUMN_LINE, GIT_EDGE, GIT_PAGE_GROUND } from "@/shared/ui/tokens/git-frame";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import type { AgentState } from "../../lib/agents-on-branches";
@@ -20,6 +20,7 @@ import type { DroppedStash } from "../../model/branch-acts";
 import { foldsOver, namesIn, NAMES_AT_A_LOOK, rowOver, sideItems, sideRows, type SideRow } from "../../lib/side-rows";
 import { useListWindow } from "../use-list-window";
 import { SideLine } from "./SideLine";
+import { useFoldMotion } from "./use-fold-motion";
 import type { SideFold } from "./use-side-fold";
 
 const NO_FOLDS: ReadonlyMap<string, boolean> = new Map();
@@ -66,8 +67,12 @@ export function GitSidebar({ ref, vaultPath, refs, past, agents, dropped, change
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const keptScroll = useKeptScroll(`${vaultPath}:git-side`, scrollRef);
+  /** How often a person folded or unfolded something. */
+  const [folded, setPressed] = useState(0);
   const [focused, setFocused] = useState<number | null>(null);
   const { listRef, height, drawn, rendered, showItem } = useListWindow(items, scrollRef, focused === null ? null : (itemOfRow[focused] ?? null));
+  const lines = drawn.flatMap(({ item, key, top }) => (item.kind === "row" ? [{ key, top, height: item.height, index: item.index, row: rows[item.index]! }] : []));
+  const leaving = useFoldMotion(listRef, lines, folded);
   const showRow = useCallback((index: number) => showItem(itemOfRow[index] ?? 0), [showItem, itemOfRow]);
   const { onKeyDown, onRowFocus, tabIndexOf } = useRovingRows({ count: rows.length, listRef, scrollToRow: showRow, rendered });
   const onFocus = useCallback(
@@ -87,7 +92,9 @@ export function GitSidebar({ ref, vaultPath, refs, past, agents, dropped, change
   const press = (row: SideRow) => {
     if (row.kind === "section" || row.kind === "folder") {
       // While the field holds words everything found stands open.
-      if (typed.trim() === "") setFold(row.key, !row.isOpen);
+      if (typed.trim() !== "") return;
+      setFold(row.key, !row.isOpen);
+      setPressed((times) => times + 1);
     } else if (row.kind === "place" || row.kind === "name") {
       onOpen(row.place);
       fold.close();
@@ -139,17 +146,18 @@ export function GitSidebar({ ref, vaultPath, refs, past, agents, dropped, change
       }}
       className={cn(
         GIT_EDGE,
-        "flex w-(--git-side) shrink-0 flex-col bg-[color:var(--color-canvas)]",
-        fold.isOver && "absolute inset-y-0 left-0 z-10 border-r border-[color:var(--color-border-soft)] shadow-elevation-1",
+        GIT_PAGE_GROUND,
+        "flex w-(--git-side) shrink-0 flex-col",
+        fold.isOver ? "absolute inset-y-0 left-0 z-10 border-r border-[color:var(--color-border-strong)] shadow-elevation-1" : GIT_COLUMN_LINE,
       )}
     >
-      <div className="relative flex h-(--page-toolbar-height) shrink-0 items-center gap-1 pr-2.5 pl-[calc(var(--git-edge)-1.25rem)]">
+      <div className="relative flex h-(--page-toolbar-height) shrink-0 items-center gap-1.5 pr-3 pl-[calc(var(--git-edge)-2rem)]">
         {hasField ? (
           <>
-            <Search aria-hidden size={ICON_SIZE.md} className="pointer-events-none absolute left-[calc(var(--git-edge)-0.625rem)] z-1 text-[color:var(--color-text-tertiary)]" />
+            <Search aria-hidden size={ICON_SIZE.md} className="pointer-events-none absolute left-[calc(var(--git-edge)-1.375rem)] z-1 text-[color:var(--color-text-tertiary)]" />
             <Input
               type="search"
-              size="sm"
+              size="md"
               aria-label={t("side.find")}
               placeholder={t("side.find")}
               data-testid="git-side-find"
@@ -179,14 +187,15 @@ export function GitSidebar({ ref, vaultPath, refs, past, agents, dropped, change
           className="relative transition-none"
           style={{ height }}
         >
-          {drawn.map(({ item, key, top }) => {
-            if (item.kind !== "row") return null;
-            const row = rows[item.index]!;
+          {lines.map(({ key, top, height, index, row }) => {
             const isOpen = (row.kind === "place" || row.kind === "name") && row.key === openId;
             return (
-              <SideLine key={key} row={row} index={item.index} top={top} height={item.height} isOpen={isOpen} reading={reading} past={past} agents={agents} tabIndex={tabIndexOf(item.index)} onFocus={onFocus} onPress={() => press(row)} />
+              <SideLine key={key} row={row} index={index} top={top} height={height} isOpen={isOpen} reading={reading} past={past} agents={agents} tabIndex={tabIndexOf(index)} onFocus={onFocus} onPress={() => press(row)} />
             );
           })}
+          {leaving.map(({ key, top, height, row }) => (
+            <SideLine key={`leaving ${key}`} isLeaving row={row} index={-1} top={top} height={height} isOpen={false} reading={reading} past={past} agents={agents} tabIndex={-1} onFocus={onFocus} onPress={() => {}} />
+          ))}
         </ul>
       </div>
     </aside>

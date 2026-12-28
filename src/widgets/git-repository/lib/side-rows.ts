@@ -34,12 +34,22 @@ export function folderOfBranch(name: string): string | null {
   return slash > 0 ? name.slice(0, slash) : null;
 }
 
+/** The folders of the local branches: a name's first part that two of them or more share. The checked-out one stands over all. */
+function foldersOf(branches: readonly LocalBranch[]): ReadonlySet<string> {
+  const held = new Map<string, number>();
+  for (const branch of branches) {
+    const folder = branch.isCurrent ? null : folderOfBranch(branch.name);
+    if (folder !== null) held.set(folder, (held.get(folder) ?? 0) + 1);
+  }
+  return new Set([...held].flatMap(([folder, count]) => (count > 1 ? [folder] : [])));
+}
+
 /** The sections and folders a place stands under, which open when it does. */
 export function foldsOver(refs: ListedRefs, place: GitPlace): string[] {
   switch (place.kind) {
     case "branch": {
       const folder = refs.branches.some((each) => each.name === place.name && each.isCurrent) ? null : folderOfBranch(place.name);
-      return folder === null ? ["branches"] : ["branches", `branches/${folder}`];
+      return folder === null || !foldersOf(refs.branches).has(folder) ? ["branches"] : ["branches", `branches/${folder}`];
     }
     case "remote": {
       const remote = refs.remotes.find((each) => each.branches.some((branch) => `${each.name}/${branch.name}` === place.name));
@@ -101,17 +111,22 @@ export function sideRows({ refs, folds, typed, changes, hasOntology, dropped = [
   const alone = refs.head.kind === "detached" && matches(refs.head.hash) ? refs.head.hash : null;
   section("branches", { count: refs.branches.length, left: refs.leftOut.branches, matched: branches.length + (alone === null ? 0 : 1) }, () => {
     const loose: LocalBranch[] = [];
+    /** Alone under its first part: it stands after the folders by its whole name. */
+    const single: LocalBranch[] = [];
     const folders = new Map<string, LocalBranch[]>();
+    const shared = foldersOf(refs.branches);
     for (const branch of branches) {
       const folder = branch.isCurrent ? null : folderOfBranch(branch.name);
       if (folder === null) loose.push(branch);
+      else if (!shared.has(folder)) single.push(branch);
       else folders.set(folder, [...(folders.get(folder) ?? []), branch]);
     }
     const base = DEFAULT_BRANCHES.find((name) => refs.branches.some((branch) => branch.name === name));
+    const wholeName = (branch: LocalBranch) => nameRow({ kind: "branch", name: branch.name }, 1, branch.name, branch.name, branch);
     const order = (branch: LocalBranch) => (branch.isCurrent ? 0 : branch.name === base ? 1 : 2);
     return [
       ...(alone === null ? [] : [{ kind: "head", key: "head", hash: alone } as const]),
-      ...loose.sort((a, b) => order(a) - order(b)).map((branch) => nameRow({ kind: "branch", name: branch.name }, 1, branch.name, branch.name, branch)),
+      ...loose.sort((a, b) => order(a) - order(b)).map(wholeName),
       ...[...folders].flatMap(([folder, held]): SideRow[] => {
         const key = `branches/${folder}`;
         const open = isOpen(key, false);
@@ -120,6 +135,7 @@ export function sideRows({ refs, folds, typed, changes, hasOntology, dropped = [
           ...(open ? held.map((branch) => nameRow({ kind: "branch", name: branch.name }, 2, branch.name.slice(folder.length + 1), branch.name, branch)) : []),
         ];
       }),
+      ...single.map(wholeName),
     ];
   });
 
@@ -166,14 +182,16 @@ export function sideRows({ refs, folds, typed, changes, hasOntology, dropped = [
 }
 
 const SIDE_ROW_HEIGHT = 28;
-const OVER_A_SECTION = 12;
+const OVER_THE_BRANCHES = 16;
 
-/** The lines with their heights: a section stands apart from what is over it. */
+/** The lines with their heights: the branches stand apart from what is over and under them. */
 export function sideItems(rows: readonly SideRow[]): ListItem[] {
+  const sections = rows.filter((row) => row.kind === "section");
+  const apart = new Set<SideRow>(sections.filter((row, at) => at === 0 || sections[at - 1]?.section === "branches"));
   return rows.flatMap((row, index): ListItem[] => {
     const line: ListItem = { kind: "row", key: row.key, height: SIDE_ROW_HEIGHT, index };
-    const isApart = row.kind === "section" || (row.kind === "note" && row.says === "noMatch");
-    return isApart ? [{ kind: "gap", key: `over ${row.key}`, height: OVER_A_SECTION }, line] : [line];
+    const isApart = apart.has(row) || (row.kind === "note" && row.says === "noMatch");
+    return isApart ? [{ kind: "gap", key: `over ${row.key}`, height: OVER_THE_BRANCHES }, line] : [line];
   });
 }
 

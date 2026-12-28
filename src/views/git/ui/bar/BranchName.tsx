@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, GitBranch } from "lucide-react";
 import { useTranslations } from "use-intl";
 
 import { usePageFolds } from "@/shared/lib/navigation/use-page-folds";
@@ -60,8 +60,8 @@ function roomIn(row: HTMLElement, name: HTMLElement, folds: boolean): number | n
   return row.clientWidth - from - widthBeside(name) - gap - actions.scrollWidth - cut - edge;
 }
 
-/** What stands in the press beside the name's letters: its insets, the gap and the chevron. */
-const PRESS_PX = 34;
+/** What stands in the press beside the name's letters: its insets, the glyph, the chevron and their gaps. */
+const PRESS_PX = 54;
 
 /** Of `room`, what the kept end and whole characters of the start fill: a cut inside one would leave a gap. */
 function wholeCharacters(name: HTMLElement, room: number): number {
@@ -137,8 +137,9 @@ export function BranchName({ status, refs, onSwitch, onRead, onNew }: {
       onClick={() => refs !== null && setOpen(!open)}
       className={controlClass({ shape: "row", active: open, className: "h-8 min-h-0 w-auto min-w-0 max-w-full gap-1.5 px-2 py-0" })}
     >
+      <GitBranch aria-hidden size={ICON_SIZE.sm} className="shrink-0 text-[color:var(--color-text-tertiary)]" />
       {end ? <span className="sr-only">{name}</span> : null}
-      <span aria-hidden={end ? true : undefined} className="flex min-w-0 font-mono text-label leading-label text-[color:var(--color-text-primary)]">
+      <span aria-hidden={end ? true : undefined} className={cn("flex min-w-0 text-[color:var(--color-text-primary)]", detached ? "font-mono text-label leading-label" : "text-body leading-body")}>
         <span data-gives-way="" className="min-w-0 truncate">{start}</span>
         {end ? <span data-name-end="" className="flex-none whitespace-pre">{end}</span> : null}
       </span>

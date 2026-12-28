@@ -23,16 +23,11 @@ export function useCommitsFacts() {
     // Of a worktree its folder is the name, and the branch in it the first thing to say.
     if (looked.worktree !== null) return looked.name;
     if (fork === null || fork.commits === null || looked.branch?.name === fork.defaultBranch) return null;
-    const { commits: count, changedFiles: files, defaultBranch: branch } = fork;
-    if (count > 0 && fork.hash === null) return t("apart", { count, branch });
-    return count > 0 && files !== null ? t("notHeldFiles", { count, files, branch }) : t("notHeld", { count, branch });
-  };
-  const noteOf = (refs: ListedRefs | null, looked: LookedAt | null): string | null => {
-    const folder = refs === null ? null : heldIn(refs, looked);
-    return folder === null ? null : t("openIn", { folder });
+    const { commits: count, defaultBranch: branch } = fork;
+    return t(count > 0 && fork.hash === null ? "apart" : "notHeld", { count, branch });
   };
   const agentOf = (state: AgentState | undefined) => (state === undefined || state === "open" ? null : { state, words: t(state === "working" ? "agentWorks" : "agentWaits") });
-  return { factsOf, noteOf, agentOf };
+  return { factsOf, agentOf };
 }
 
 /** When a stash was made, and on which branch. */

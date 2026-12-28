@@ -9,7 +9,7 @@ import { foldsOver, rowOver, sideRows, type SideRow } from "./side-rows";
 const at = (n: number) => String(n).padStart(40, "0");
 const REFS = refsWith({
   head: { kind: "branch", name: "feat/list", hash: at(1) },
-  branches: [branchLike("fix/map", at(3)), branchLike("feat/list", at(1), { isCurrent: true }), branchLike("notes", at(4)), branchLike("feat/chat", at(5)), branchLike("main", at(2))],
+  branches: [branchLike("fix/map", at(3)), branchLike("feat/list", at(1), { isCurrent: true }), branchLike("notes", at(4)), branchLike("feat/chat", at(5)), branchLike("feat/plan", at(9)), branchLike("main", at(2))],
   remotes: [{ name: "team/origin", branches: [{ name: "feat/chat", hash: at(6), committedAt: null }], leftOut: 0 }],
   tags: [{ name: "v1", hash: at(7), madeAt: null }],
   worktrees: [
@@ -27,10 +27,10 @@ const said = (row: SideRow): string => {
 const read = (more: Partial<Parameters<typeof sideRows>[0]> = {}) => sideRows({ refs: REFS, folds: new Map(), typed: "", changes: 0, hasOntology: true, ...more });
 
 describe("sideRows", () => {
-  it("stands the checked-out branch first under its whole name, then the default one, the others, and closed folders", () => {
+  it("stands the checked-out branch first under its whole name, then the default one, the others, closed folders, and a name that shares its folder with none", () => {
     expect(read().map(said)).toEqual([
       "changes", "history", "ontology",
-      "v branches 5", "  feat/list", "  main", "  notes", "> branches/fix 1", "> branches/feat 1",
+      "v branches 6", "  feat/list", "  main", "  notes", "> branches/feat 2", "  fix/map",
       "> remotes 1", "> tags 1", "> stashes 0", "> worktrees 2",
     ]);
   });

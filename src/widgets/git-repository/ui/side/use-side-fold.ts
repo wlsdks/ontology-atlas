@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
+import { focusWithoutTooltip } from "@/shared/ui/hints/tooltip";
 
 /** The page's width, beside the rail, from which all three columns stand: that of a 1360 window. */
 const COLUMNS_FROM = 1296;
@@ -47,7 +48,12 @@ export function useSideFold(pageRef: RefObject<HTMLElement | null>): { side: Sid
       if (isNarrow) setLaidOver(next);
       else setFolded(!next);
       // The press that was used is gone, or under the sidebar.
-      intent.focus(() => (next ? sideRef.current?.querySelector<HTMLElement>('[data-row-index][tabindex="0"]') : openerRef.current), { preventScroll: true });
+      intent.step(() => {
+        const to = next ? sideRef.current?.querySelector<HTMLElement>('[data-row-index][tabindex="0"]') : openerRef.current;
+        // The opener's hint would lie over the name of what was just chosen.
+        focusWithoutTooltip(to, { preventScroll: true });
+        return to != null && document.activeElement === to;
+      });
     },
     [isNarrow, setFolded, intent],
   );

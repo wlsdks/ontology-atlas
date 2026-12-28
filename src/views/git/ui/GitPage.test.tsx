@@ -51,7 +51,7 @@ const TRACKING = {
 const NEVER_SENT = { ...TRACKING, branch: "feature-x", upstream: null, ahead: null, behind: null };
 const NO_REMOTE = { ...NEVER_SENT, hasOrigin: false };
 /** What Rust answers of the names of a repository: `main`, checked out, and one branch more. */
-const REFS = refsWith({ branches: [branchLike("main", "f".repeat(40), { isCurrent: true }), branchLike("feat/other", "a".repeat(40))] });
+const REFS = refsWith({ branches: [branchLike("main", "f".repeat(40), { isCurrent: true }), branchLike("feat/other", "a".repeat(40)), branchLike("feat/plan", "b".repeat(40))] });
 /** Rust's own answer for a repository with nothing uncommitted. */
 const CHANGES = recordedChanges.find((each) => each.state === "nothing changed")!.answer!;
 const OUTSIDE = { initialized: false, repoRoot: null, branch: null, upstream: null, changedCount: 0, stagedOutsideVault: [], ahead: null, behind: null };
@@ -800,7 +800,7 @@ describe("the places of the sidebar", () => {
     fireEvent.click(place("branch:feat/other"));
     await waitFor(() => expect(addressOf(router)).toBe("/ko/git/?at=branch%3Afeat%2Fother"));
     expect(await screen.findByTestId("git-place-head")).toHaveTextContent("feat/other");
-    await waitFor(() => expect(screen.getByTestId("git-place-facts")).toHaveTextContent("main에 없는 커밋 19개, 파일 4개"));
+    await waitFor(() => expect(screen.getByTestId("git-place-facts")).toHaveTextContent("main에 없는 커밋 19개"));
     await waitFor(() => expect(called("git_repository_history")).toContainEqual(expect.objectContaining({ from: "a".repeat(40) })));
     expect(beyondReads()).toEqual([]);
   });

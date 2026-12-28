@@ -24,8 +24,7 @@ import { buildTimeline, type CommitSplit } from "../model/timeline-model";
 import type { RestoreSaid, UnheldQuestion } from "../model/restore-said";
 import type { RestoreDocument } from "../model/use-git-restore";
 import type { WorkbenchSelection } from "../model/use-workbench-selection";
-import { PAGE_GROUND } from "@/shared/ui/page-ground";
-import { GIT_EDGE, GIT_LIST_COLUMN } from "@/shared/ui/tokens/git-frame";
+import { GIT_EDGE, GIT_LIST_COLUMN, GIT_PAGE_GROUND } from "@/shared/ui/tokens/git-frame";
 import { PageListButton } from "@/shared/ui/layout/page-list-button";
 import { describeSnapshotSubject } from "@/shared/lib/git/atlas-git-record";
 import type { UncommittedLines } from "./commit-detail/RestoreDock";
@@ -316,7 +315,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
       ) : null}
       <div
         ref={columnsRef}
-        className={cn("flex min-h-0 flex-1 rounded-tl-card bg-[color:var(--color-panel)] @max-fold/page:flex-col @max-fold/page:rounded-none", GIT_EDGE)}
+        className={cn("flex min-h-0 flex-1 @max-fold/page:flex-col", GIT_PAGE_GROUND, GIT_EDGE)}
       >
         <div
           ref={timelineRef}
@@ -356,8 +355,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         {/* What the last act came to stands over the list too, where only one of the two has room. */}
         <div
           className={cn(
-            "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-tl-card @max-fold/page:rounded-none @max-fold/page:px-5",
-            PAGE_GROUND,
+            "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden @max-fold/page:px-5",
             list.isShown && "@max-fold/page:order-first @max-fold/page:flex-none",
           )}
         >

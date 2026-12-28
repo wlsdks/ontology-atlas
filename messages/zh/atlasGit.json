@@ -385,7 +385,8 @@
     "brought": "{count, number} 个提交",
     "fileCount": "{count, number} 个文件",
     "broughtFailed": "无法读取。按下可重试。",
-    "sharedFromHere": "从这里起都在 {branch} 中"
+    "sharedFromHere": "从这里起都在 {branch} 中",
+    "findInBranch": "在此分支中查找"
   },
   "stale": {
     "commits": "无法重新读取提交",
@@ -418,7 +419,10 @@
     "notAllowed": "未提交。无法在此提交的文件：{name}{more, plural, =0 {} other {，另有 # 个}}",
     "changedMeanwhile": "提交期间更改的 {count, number} 个文件",
     "chosenFiles": "所选的 {count, number} 个文件",
-    "copyHash": "复制完整哈希"
+    "copyHash": "复制完整哈希",
+    "brought": "{count} 个合并进来的提交",
+    "moreBody": "查看更多说明",
+    "lessBody": "收起说明"
   },
   "messageLabel": "提交标题",
   "confirmButton": "提交",
@@ -513,18 +517,18 @@
     "noMatch": "没有匹配的名称",
     "more": "另有 {count, number} 个",
     "notInDefault": "不在 {branch} 中",
-    "dropped": "已删除"
+    "dropped": "已删除",
+    "openIn": "已在工作树 {folder} 中打开"
   },
   "place": {
-    "notHeld": "{count, number} 个提交不在 {branch} 中",
-    "openIn": "已在工作树 {folder} 中打开，无法在这里切换",
+    "notHeld": "{count, plural, =0 {提交都在 {branch} 中} other {# 个提交不在 {branch} 中}}",
     "stashedAt": "{when}，来自 {branch}",
-    "notHeldFiles": "{count, number} 个提交、{files, number} 个文件不在 {branch} 中",
     "apart": "{count, number} 个提交与 {branch} 没有关联",
     "agentWorks": "智能体正在工作",
     "agentWaits": "智能体在等你回应",
     "alone": "当前在一个提交上，不在分支上",
-    "aloneNote": "要保留在这里创建的提交，需要一个分支。"
+    "aloneNote": "要保留在这里创建的提交，需要一个分支。",
+    "heldElsewhere": "已在其他工作树中打开，无法切换"
   },
   "act": {
     "branchAndStash": "分支与贮藏",

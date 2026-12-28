@@ -129,6 +129,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
     () => (leftOutOnly ? kept.filter((row) => leftOutOnly.has(row.path) || !isTicked(ticks, row)) : kept),
     [kept, leftOutOnly, ticks],
   );
+  const linesInView = kept.reduce((sum, row) => ({ added: sum.added + (row.added ?? 0), removed: sum.removed + (row.removed ?? 0) }), { added: 0, removed: 0 });
   const tickedInView = kept.reduce((count, row) => count + (isTicked(ticks, row) ? 1 : 0), 0);
   const canNarrow = rows.length > SEEN_AT_A_LOOK || isNarrowed(narrowing);
   const onNarrow = (next: Narrowing) => {
@@ -409,7 +410,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
             ) : null}
           </div>
         ) : shown && !isClean ? (
-          <div ref={placeRef} className={cn("shrink-0 pt-3.5", LIST_END, !list.isShown && "@max-fold/page:pt-0")}>
+          <div ref={placeRef} className={cn("shrink-0 pt-2.5", LIST_END, !list.isShown && "@max-fold/page:pt-0")}>
             <CommitForm
               isOverLines={!list.isShown}
               next={next}
@@ -437,6 +438,8 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
             />
             <FilesHeading
               className={away}
+              total={isNarrowed(narrowing) ? kept.length : shown.total}
+              lines={linesInView}
               ticked={tickedInView}
               leftOut={kept.length - tickedInView}
               isLeftOutOnly={leftOutOnly !== null}
@@ -460,7 +463,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
         <div
           ref={keptScroll}
           data-testid="git-column"
-          className={cn("relative -ml-4 min-h-0 flex-1 overflow-y-auto overscroll-contain pl-4 [scrollbar-width:none]", away, isAbortAsked && STEPS_BACK)}
+          className={cn("relative -ml-3.5 min-h-0 flex-1 overflow-y-auto overscroll-contain pl-3.5 [scrollbar-width:none]", away, isAbortAsked && STEPS_BACK)}
         >
           <div className={LIST_END}>
             {isReading ? <ListNotice live>{t("loading")}</ListNotice> : null}

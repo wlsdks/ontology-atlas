@@ -4,6 +4,7 @@ import { useFormatter, useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
 import { Checkbox, IconButton } from "@/shared/ui";
+import { GIT_PAGE_GROUND } from "@/shared/ui/tokens/git-frame";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { MiddleCutName } from "@/shared/ui/middle-cut-name/middle-cut-name";
 
@@ -20,7 +21,7 @@ const BESIDE = "shrink-0 text-label text-[color:var(--color-text-secondary)]";
  * Over a file's lines: its tick, name and whole folder, what its row says of it, and at the right edge how
  * many lines changed and its one press. Stays while they are read.
  */
-export function FileHeading({ file, words, tick, onRenew, press, place = null, isRounded = false, children }: {
+export function FileHeading({ file, words, tick, onRenew, press, place = null, children }: {
   file: PaneFile;
   words: RowWords;
   /** `null` for a file that has no tick. */
@@ -29,10 +30,8 @@ export function FileHeading({ file, words, tick, onRenew, press, place = null, i
   onRenew: ((path: string) => void) | null;
   /** At the right edge, after the line counts. */
   press?: ReactNode;
-  /** Which of the commit's files it is, and the way to its neighbours. */
-  place?: { at: number; of: number; onStep: (by: 1 | -1) => void } | null;
-  /** The first of the page: its corner is the page's. */
-  isRounded?: boolean;
+  /** Which of the files it is and the way to its neighbours, shown while it is pinned at the top; its room stands always, so nothing moves for it. */
+  place?: { at: number; of: number; isPinned: boolean; onStep: (by: 1 | -1) => void } | null;
   /** Said or asked of the file: it stays under the heading wherever the reading is. */
   children?: ReactNode;
 }) {
@@ -42,8 +41,8 @@ export function FileHeading({ file, words, tick, onRenew, press, place = null, i
   const isRefused = file.row !== null && file.row.noTick !== null;
   const saysItBelow = isRefused || file.isSecret;
   return (
-    <div className={cn("sticky top-0 z-1 bg-[color:var(--color-panel)]", isRounded && "rounded-tl-card @max-fold/page:rounded-none")}>
-      <div className="flex h-11 items-center gap-3 rounded-[inherit] bg-[color:var(--color-overlay-2)] pr-5 pl-4 @max-fold/page:px-(--git-edge)">
+    <div className={cn("sticky top-0 z-1", GIT_PAGE_GROUND)}>
+      <div className="flex h-11 items-center gap-3 px-5 @max-fold/page:px-(--git-edge)">
         {tick ? (
           <Checkbox
             tone="quiet"
@@ -79,8 +78,8 @@ export function FileHeading({ file, words, tick, onRenew, press, place = null, i
         {isRefused || words.instead !== null ? null : <LineCounts added={file.added} removed={file.removed} className="text-label" />}
         {press}
         {place ? (
-          <span className="flex shrink-0 items-center gap-1">
-            <span className="mr-1.5 text-label text-[color:var(--color-text-tertiary)] tabular-nums">{format.number(place.at)} / {format.number(place.of)}</span>
+          <span className={cn("flex shrink-0 items-center gap-1", !place.isPinned && "invisible")}>
+            <span data-testid="git-file-step" className="mr-1.5 text-label text-[color:var(--color-text-tertiary)] tabular-nums">{format.number(place.at)} / {format.number(place.of)}</span>
             {([[-1, "previous", ChevronUp], [1, "next", ChevronDown]] as const).map(([by, name, Chevron]) => (
               <IconButton
                 key={name}

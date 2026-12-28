@@ -7,8 +7,10 @@ import { Input } from "@/shared/ui/fields/input";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 /** Looks for a commit by its message, author or hash, in the row over the list. */
-export function CommitSearch({ search, onSearch, onOpenFirst, onEnterList, className }: {
+export function CommitSearch({ search, hint, onSearch, onOpenFirst, onEnterList, className }: {
   search: string;
+  /** Which commits it looks among. */
+  hint: string;
   onSearch: (text: string) => void;
   /** Enter: the first commit found is opened, and the typing goes on. */
   onOpenFirst: () => void;
@@ -22,10 +24,10 @@ export function CommitSearch({ search, onSearch, onOpenFirst, onEnterList, class
       <Search aria-hidden size={ICON_SIZE.md} className="pointer-events-none absolute top-1/2 left-2.5 z-1 -translate-y-1/2 text-[color:var(--color-text-tertiary)]" />
       <Input
         type="search"
-        size="sm"
+        size="md"
         title={t("history.search")}
-        aria-label={t("history.find")}
-        placeholder={t("history.find")}
+        aria-label={hint}
+        placeholder={hint}
         data-testid="git-commit-search"
         value={search}
         onChange={(event) => onSearch(event.target.value)}

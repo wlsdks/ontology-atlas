@@ -5,7 +5,7 @@ import { useTranslations } from "use-intl";
 import { cn } from "@/shared/lib/cn";
 import type { GitOperation } from "@/shared/lib/git/tauri-git";
 import { Button } from "@/shared/ui";
-import { ChromeGroup, ChromeSegment } from "@/shared/ui/controls/chrome-group";
+import { ChromeDivider, ChromeSegment } from "@/shared/ui/controls/chrome-group";
 import { Tooltip } from "@/shared/ui/hints/tooltip";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { ACTIONS_FOLDED } from "@/shared/ui/layout/page-header-bar";
@@ -15,6 +15,8 @@ import type { BarFact, SyncBar as Reading, WaitReason } from "../../model/sync-b
 import type { SyncMessage } from "../../model/use-sync-acts";
 import { SyncMenu, type SyncMenuItem } from "./SyncMenu";
 
+/** Only what is due wears a box, so the bar says at a look what there is to do. */
+const DUE = "border border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-2)] hover:bg-[color:var(--color-overlay-3)]";
 const FACT = "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-body leading-body";
 /** What gives way first when the window is narrower than 1100: the page beside the rail is then under 1036. */
 const ROOMY = "hidden @min-[1036px]/git:inline-flex";
@@ -93,7 +95,7 @@ export function SyncBar({
         title={[spoken, hint].filter(Boolean).join(". ") || undefined}
         badge={count > 0 ? <span aria-hidden className="tabular-nums">{count}</span> : beside}
         onClick={() => onPress(kind, waits)}
-        className={cn("min-w-12 justify-center", calls && "bg-transparent")}
+        className={cn("min-w-12 justify-center", calls && DUE)}
       >
         {label}
         {spoken ? <span className="sr-only">, {spoken}</span> : null}
@@ -112,7 +114,7 @@ export function SyncBar({
     return [{ kind, label, press: { calls, isWaiting: waits !== null }, onPress: () => onPress(kind, waits), notes: [...notes, waits !== null && waits !== "running" && whyItWaits(waits)].filter(Boolean) }];
   };
   return (
-    <div data-testid="git-bar" className="flex min-w-0 items-center gap-4 text-[color:var(--color-text-secondary)]">
+    <div data-testid="git-bar" className="flex min-w-0 items-center gap-2 text-[color:var(--color-text-secondary)]">
       <p role="status" data-testid="git-bar-told" data-gives-way="" title={told ?? undefined} className={cn("min-w-0 truncate text-body leading-body text-[color:var(--color-text-primary)]", !told && "sr-only", ACTIONS_FOLDED.gone)}>
         {told}
       </p>
@@ -139,10 +141,10 @@ export function SyncBar({
         ) : null}
       </ul>
       <div ref={newBranchRef} className="relative flex shrink-0 items-center gap-2">
-        <ChromeGroup aria-label={t("act.branchAndStash")} data-testid="git-branch-acts" className={cn(ACTIONS_FOLDED.gone, "bg-[color:var(--color-overlay-1)] shadow-none")}>
+        <div role="group" aria-label={t("act.branchAndStash")} data-testid="git-branch-acts" className={cn("inline-flex shrink-0 items-center gap-1", ACTIONS_FOLDED.gone)}>
           <ChromeSegment data-testid="git-new-branch" tone="secondary" active={newBranch.isOpen} aria-expanded={newBranch.isOpen} onClick={newBranch.onPress} className={ROOMY}>{t("act.newBranch")}</ChromeSegment>
           <ChromeSegment data-testid="git-stash-press" tone="secondary" waiting={stash.waits !== null} title={stash.waits ?? undefined} onClick={stash.onPress}>{t("act.stash")}</ChromeSegment>
-        </ChromeGroup>
+        </div>
         {newBranch.form}
         <SyncMenu
           className={ACTIONS_FOLDED.only}
@@ -159,11 +161,12 @@ export function SyncBar({
         />
       </div>
       {presses ? (
-          <ChromeGroup aria-label={t("track.remoteBare")} data-testid="git-sync" className={cn(ACTIONS_FOLDED.gone, "bg-[color:var(--color-overlay-1)] shadow-none")}>
+          <div role="group" aria-label={t("track.remoteBare")} data-testid="git-sync" className={cn("inline-flex shrink-0 items-center gap-1", ACTIONS_FOLDED.gone)}>
+            <ChromeDivider className="mr-2 ml-0" />
             {press("fetch", t("remoteFetch"), undefined, fetched && <span aria-hidden data-fact="last-fetch" className={cn(ROOMY, "text-label text-[color:var(--color-text-tertiary)] tabular-nums")}>{fetched.age}</span>)}
             {press("pull", t("track.pullLabel"))}
             {press("push", t("remotePush"), pushHint)}
-          </ChromeGroup>
+          </div>
       ) : (
         <Button ref={connectRef} variant="outline" size="sm" data-testid="git-connect" aria-expanded={connecting} aria-controls="git-connect-remote" onClick={onConnect}>
           {t("remoteToggle")}

@@ -114,7 +114,8 @@ itself runs the person's driver once. The rules are in
   the others are left out at none, and Worktrees when this folder is the only one.
 - **Branches.** The checked-out one is first, ticked, under its whole name. Then
   `main` or `master`, the others without a `/`, and folders by the part before the
-  first `/`, closed until a branch in them is looked at. At the right of each stands
+  first `/`, closed until a branch in them is looked at, and last those that share
+  that part with no other. At the right of each stands
   how many of its commits the default branch does not have (the one `origin/HEAD`
   names, else `main` or `master`); the names come first and keep their place when
   the numbers do. `5↓` after a name counts what the branch it follows has over it, as
@@ -137,8 +138,8 @@ itself runs the person's driver once. The rules are in
 
 **A press on a name reads and changes nothing on disk.** A branch, a remote's
 branch, a tag or a worktree opens its commits under a head that names it and says
-how many commits and files the default branch does not have, and in which folder the
-branch is open. A stash opens its files, new ones included, with when and on which
+how many of its commits the default branch does not have, whether an agent waits or
+works there, and in which folder the branch is open. A stash opens its files, new ones included, with when and on which
 branch it was made. A submodule opens nothing: its path and the commit it is set
 to stand in the row.
 
@@ -181,7 +182,8 @@ The list holds the commit form and the uncommitted files. The page reads every
 changed file in one scroll, in the order of
 the list: what was changed first, then what is new, so an agent's new files do
 not bury an edit. In both, conflicts, the open folder's documents, then the
-other files by folder. The list and the reading follow each other. Up and Down
+other files by folder. A row says the last part of its folder beside its name, and
+one row over them ticks them all, with their number and their lines. The list and the reading follow each other. Up and Down
 move through the list, Enter goes to a file's lines, Escape comes back. Another
 screen and back finds the same line being read, also in an open past commit.
 
@@ -344,8 +346,8 @@ open, and opens in place to them, by a press or with Right and Left. A merge Git
 names after its branch is called by its pull request's title.
 
 Where the branch left the default one, a line in the list says that everything from
-there on is in that branch too. Above it stand the branch's own commits, its merges in a
-quieter ink. A search, a branch that never left and one that shares nothing have no such
+there on is in that branch too. Above it stand the branch's own commits, beside
+a thin line that ends there, with a dot for each one that is no merge. A search, a branch that never left and one that shares nothing have no such
 line. When Git takes long to find the place, the line waits until it moves no row in view.
 
 While the list is scrolled, one line at its top keeps saying which day the first
@@ -368,9 +370,11 @@ The commits of another branch, a tag or a worktree are read the same way.
 An opened commit is a page of its own beside the list: what it did, the facts of
 it, its reason, and its files against its first parent. A merge without words of
 its own shows those of the one commit it brought; one that brought more says
-how many and lists them, five at first, each a press away. The short hash copies the whole one. From two files on, the files
+how many and lists them on a press, each a press away. A long reason shows its
+beginning, and the rest on a press. The short hash copies the whole one. From two files on, the files
 stand in their folders beside the lines, or on a page under 1160 behind one row over them, with their counts and a field that finds
-one by name; each file's heading steps to the one before or after. Where the page
+one by name; the heading pinned at the top says which file of how many it is and steps
+to the one before or after, in Changes and in a stash too. Where the page
 is too narrow for both they are one line that opens over the lines. Code is inked
 by its syntax, more quietly than the change itself.
 
