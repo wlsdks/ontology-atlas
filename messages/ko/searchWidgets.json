@@ -104,7 +104,7 @@
         "projects": "영역",
         "agents": "연결|Claude|Codex|MCP|API key|API 키|모델",
         "changes": "다시 볼 곳|변경|머지|이력|검토",
-        "git": "커밋|브랜치|푸시|풀",
+        "git": "커밋|브랜치|푸시|풀|페치|commit|branch|push|pull|fetch",
         "workStatus": "세션|실행 중|모니터|개발 서버|워크트리",
         "conflicts": "충돌 예측|머지|겹침|워크트리",
         "unverified": "확인 안 됨|불확실",

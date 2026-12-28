@@ -80,6 +80,8 @@ export const VOCABULARY = {
     },
     ko: {
       intentional: {
+        'harness.checks.path.stage.pullRequest.name': 'the name Git hosts give it',
+        'harness.checks.path.event.pull_request': 'the name Git hosts give it',
         'metadata.siteName': "the product's name",
         'projectPages.detail.documentTitleSuffix': "the product's name",
         'footer.license': "the licence's own name",
@@ -231,7 +233,7 @@ export const VOCABULARY = {
     shortTile: { ko: 'navRail.agents', ja: 'navRail.agents' },
   },
   // Technical words stay as developers say them (decision 187bca02 and "Display words follow
-  // developer usage"): frontmatter, and in Korean the loanwords for commit, push, pull, merge and review. The words Atlas coined
+  // developer usage"): frontmatter, and in Korean the loanwords for commit, merge and review. Git's commands Fetch, Push, Pull and Stash keep their own names. The words Atlas coined
   // in their place, and status labels that blur review into checking, may not come back. An agent
   // reads a prompt in the model's own words, so prompt keys are exempt.
   developerWords: {
@@ -244,8 +246,9 @@ export const VOCABULARY = {
       banned: [/정보칸/, /시작 시드/, /병합/],
       // A whole short label reading "needs checking", with or without one noun before it; a sentence that uses the words passes.
       statusLabel: /^(?:\S+ )?(?:검토|점검|확인) 필요$/,
-      // Latin git verbs outside a code span read as a button name, not Korean.
-      gitVerb: /(?:Commit|Push|Pull)(?![a-z])/,
+      gitCommandInHangul: /페치|푸시|스태시|풀 리퀘스트|(?<![가-힣])풀(?=$|[을이은]|하[다면는고지기]|할|한)/,
+      // What a person may type into the search.
+      searchedWords: /\.words\./,
     },
     en: { banned: [/info block/i] },
     agentFacing: /(?:prompt|Prompt|Request|\.request)$/,
