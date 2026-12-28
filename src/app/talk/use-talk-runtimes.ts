@@ -2,9 +2,11 @@ import { hasTalk } from "@/features/agent-talk";
 import type { TalkRequest, TalkRuntime, TalkRuntimes } from "@/widgets/agent-talk-panel";
 import { beforeAsked, detectAgentRuntimes, opensAsChat, signedInFirst, type AgentRuntimeStatus } from "@/shared/lib/agent-chat/agent-runtimes";
 import { announceAgentRuntimesChanged, onAgentRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
-import { useChatWidth, useRememberedTool } from "@/widgets/agent-talk-panel";
+import { useChatWidth, useRememberedTool, withChatsHere } from "@/widgets/agent-talk-panel";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { useCallback, useEffect, useRef, useState } from "react";
+
+const isAnyoneOut = (list: readonly AgentRuntimeStatus[] | null) => list?.some(({ state }) => state === "login-needed") ?? false;
 
 export function useTalkRuntimes({ setTalkPanelOpen, vaultRoot, visits, isOnShow }: {
   setTalkPanelOpen: (open: boolean) => void;
@@ -16,7 +18,9 @@ export function useTalkRuntimes({ setTalkPanelOpen, vaultRoot, visits, isOnShow 
   const [agentRuntimes, setAgentRuntimes] = useState<TalkRuntime[]>([]);
   const knownRuntimesRef = useLatestRef(agentRuntimes);
   const [agentRuntimesPending, setAgentRuntimesPending] = useState(true);
-  const wasAsked = useRef(false);
+  /** What each agent said of its sign-in when it was last asked; `null` before the first answer. */
+  const lastTold = useRef<ReadonlyMap<string, AgentRuntimeStatus["state"]> | null>(null);
+  const [isAnyoneSignedOut, setIsAnyoneSignedOut] = useState(false);
   const [agentRuntimeId, setAgentRuntimeId] = useState<string | null>(null);
   const [talkPresentationVisible, setTalkPresentationVisibleState] = useState(false);
   // Opening the presentation reports it visible and emits its first scene in one call; the map
@@ -82,27 +86,36 @@ export function useTalkRuntimes({ setTalkPanelOpen, vaultRoot, visits, isOnShow 
           : (usable[0]?.id ?? null);
       });
     };
-    void detectAgentRuntimes().then((fast) => {
+    /** Before the first answer an agent is only taken to be here, so no chat of it stands yet. */
+    const chatsHere = (list: AgentRuntimeStatus[]) => withChatsHere(list, vaultRoot, lastTold.current === null ? new Set() : answering);
+    const lookInFull = async (signedIn: string | null, force = false) => {
+      const full = await detectAgentRuntimes({ probeLogin: true, force });
+      const isOneOut = isAnyoneOut(full);
+      apply(isOneOut ? await chatsHere(full!) : full, signedIn);
+      if (cancelled) return;
+      lastTold.current = new Map(full?.map(({ id, state }) => [id, state]));
+      setIsAnyoneSignedOut(isOneOut);
+    };
+    void detectAgentRuntimes().then(async (fast) => {
       // This pass asks no sign-in, so its `login-unknown` says nothing yet. An agent is taken to answer only
       // until it was asked: found signed out, it does not show its chat on every next screen and lose it again.
-      const found = wasAsked.current ? fast ?? [] : beforeAsked(fast ?? []);
-      apply(found.filter((runtime) => runtime.state !== "login-unknown" || answering.has(runtime.id)), null);
-      return detectAgentRuntimes({ probeLogin: true }).then((full) => {
-        apply(full, null);
-        if (!cancelled) wasAsked.current = true;
-      });
+      const told = lastTold.current;
+      const found = told ? (fast ?? []).map((runtime) => (runtime.state === "login-unknown" ? { ...runtime, state: told.get(runtime.id) ?? runtime.state } : runtime)) : beforeAsked(fast ?? []);
+      const here = isAnyoneOut(found) ? await chatsHere(found) : found;
+      apply(here.filter((runtime) => runtime.state !== "login-unknown" || answering.has(runtime.id)), null);
+      return lookInFull(null);
     }).finally(() => {
       if (!cancelled) setAgentRuntimesPending(false);
     });
     // A setup that ended ready asks again, so the dock waiting with no agent opens the chat.
     const stopListening = onAgentRuntimesChanged((signedIn) => {
-      void detectAgentRuntimes({ probeLogin: true, force: true }).then((full) => apply(full, signedIn));
+      void lookInFull(signedIn, true);
     });
     return () => {
       cancelled = true;
       stopListening();
     };
-  }, [visits, knownRuntimesRef]);
+  }, [visits, vaultRoot, knownRuntimesRef]);
 
   // Nothing tells Atlas of a sign-in made in a terminal, so coming back from there is when it looks, and only
   // while nobody answers: each look opens a shell. The pages' own docks hear of who was found.
@@ -128,10 +141,17 @@ export function useTalkRuntimes({ setTalkPanelOpen, vaultRoot, visits, isOnShow 
 
   const [seatedFolder, setSeatedFolder] = useState(vaultRoot);
   let runtimeIdHere = agentRuntimeId;
+  let runtimesHere = agentRuntimes;
   if (seatedFolder !== vaultRoot) {
     setSeatedFolder(vaultRoot);
+    // Whether a signed-out agent answers is each folder's own: nobody else takes the seat before that is known.
+    if (isAnyoneSignedOut) {
+      runtimesHere = [];
+      setAgentRuntimes(runtimesHere);
+      setAgentRuntimesPending(true);
+    }
     if (seatedFolder !== null) {
-      runtimeIdHere = agentRuntimes[0]?.id ?? null;
+      runtimeIdHere = runtimesHere[0]?.id ?? null;
       setAgentRuntimeId(runtimeIdHere);
       setAgentOpeningRequest(null);
       setChatMounted(false);
@@ -140,7 +160,7 @@ export function useTalkRuntimes({ setTalkPanelOpen, vaultRoot, visits, isOnShow 
 
   const chooseAgentRuntime = useRememberedTool({
     vaultRoot,
-    runtimes: agentRuntimes,
+    runtimes: runtimesHere,
     runtimeId: runtimeIdHere,
     setRuntimeId: setAgentRuntimeId,
     held: typeof pendingAgentChatRuntimeId === "string",

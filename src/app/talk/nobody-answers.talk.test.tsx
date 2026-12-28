@@ -1,14 +1,16 @@
 /** The open panel when the agent's sign-in goes and comes back: whoever looks, somebody or a way to choose somebody stands in it. */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useLayoutEffect, useSyncExternalStore } from 'react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { newClaude, resetPanel, waitFor } from '@/tests/helpers/panel-over-talk';
+import { inTalk, newClaude, resetPanel, say, talkNow, transcript, waitFor, write } from '@/tests/helpers/panel-over-talk';
 import { FixedLocalVault } from '@/tests/helpers/fixed-local-vault';
+import type { TalkOpened } from '@/features/agent-talk/model/talk/talk-contract';
 import type { AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
+import { keptPanels } from '@/widgets/agent-talk-panel/model/kept-panels';
 
 /** What the person's own `claude` says of its sign-in, once it has answered. */
-const shell = vi.hoisted(() => ({ state: 'ready' as string, answered: Promise.resolve(), looks: 0 }));
+const shell = vi.hoisted(() => ({ state: 'ready' as string, codex: 'cli-missing' as string, answered: Promise.resolve(), looks: 0 }));
 vi.mock('@/shared/lib/agent-chat/agent-runtimes', async (original) => ({
   ...await original<typeof import('@/shared/lib/agent-chat/agent-runtimes')>(),
   // The first look asks nobody for a sign-in, as in the app: it only finds the program.
@@ -17,16 +19,21 @@ vi.mock('@/shared/lib/agent-chat/agent-runtimes', async (original) => ({
       shell.looks += 1;
       await shell.answered;
     }
-    return [{
-      id: 'claude-acp', label: 'Claude Code', icon: null, brandInk: null, verified: true, cliPath: '/usr/local/bin/claude',
-      state: (options?.probeLogin ? shell.state : 'login-unknown') as AgentRuntimeStatus['state'],
-    }];
+    const found = { icon: null, brandInk: null, verified: true };
+    return [
+      { ...found, id: 'claude-acp', label: 'Claude Code', cliPath: '/usr/local/bin/claude', state: (options?.probeLogin ? shell.state : 'login-unknown') as AgentRuntimeStatus['state'] },
+      { ...found, id: 'codex-acp', label: 'Codex', cliPath: null, state: shell.codex as AgentRuntimeStatus['state'] },
+    ];
   },
 }));
 vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
   const isScreenOnShow = () => true;
   return { useIsScreenOnShow: () => isScreenOnShow };
 });
+// The file that tells other programs of a turn.
+vi.mock('@/views/home/lib/agent/agent-heartbeat', async (original) => ({
+  ...await original<typeof import('@/views/home/lib/agent/agent-heartbeat')>(), createVaultAgentHeartbeatStore: () => ({ write: async () => {}, clear: async () => {} }),
+}));
 vi.mock('@tanstack/react-router', async (original) => ({ ...await original<typeof import('@tanstack/react-router')>(), useNavigate: () => () => {} }));
 
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
@@ -50,7 +57,7 @@ function Seat() {
   return view && view.offer.folder === folder ? <TalkSeat key={folder} {...view} isOnShow host={null} visit={1} /> : null;
 }
 const vault = {
-  agentActivityStatus: { kind: 'none' } as never, status: 'loaded', handle: { name: 'vault', rootPath: '/vault' } as unknown as FileSystemDirectoryHandle, example: false, fileHandles: new Map(),
+  agentActivityStatus: { kind: 'none' } as never, status: 'loaded', handle: { name: 'vault', rootPath: '/vault' } as unknown as FileSystemDirectoryHandle, refresh: async () => {}, example: false, fileHandles: new Map(),
   manifest: { docs: [], tree: [], backlinks: {}, backlinkSources: {} } as never,
 } as const;
 const App = ({ page }: { page: string }) => (
@@ -80,8 +87,7 @@ const standsOpen = () => ({
 
 beforeEach(() => {
   localStorage.clear();
-  shell.state = 'ready';
-  shell.answered = Promise.resolve();
+  Object.assign(shell, { state: 'ready', codex: 'cli-missing', answered: Promise.resolve() });
   newClaude();
 });
 afterEach(resetPanel);
@@ -137,4 +143,73 @@ it('brings the chat back as the person returns from the terminal where they sign
   const looks = shell.looks;
   await comesBackToAtlas();
   expect(shell.looks).toBe(looks);
+});
+
+describe('a chat in this folder outlives a missing sign-in', () => {
+  const chatStands = () => {
+    expect([screen.getByTestId('agent-talk-panel').getAttribute('data-runtime-id') ?? 'claude-acp', isKeyPanelOpen()]).toEqual(['claude-acp', false]);
+    expect(transcript()).toContain('Write it down.');
+  };
+  const chatted = async () => {
+    const view = await openChat();
+    const claude = talkNow.claude!;
+    await say(claude, 'Write it down.');
+    return { view, claude };
+  };
+  const isRefusedNow = (claude: ReturnType<typeof newClaude>) => {
+    claude.talk.next.open = { kind: 'refused', why: 'talk-open-did-not-start' };
+  };
+
+  it.each(['cli-missing', 'ready'])('on this screen and the next, with its draft, while Codex is %s, and its next message says that it did not start and is given back', async (codex) => {
+    shell.codex = codex;
+    const { view, claude } = await chatted();
+    await inTalk(() => claude.finish());
+    write('And the rest?');
+    shell.state = 'login-needed';
+    await looksAgain();
+    await settle();
+    chatStands();
+    view.rerender(<App page="review" />);
+    await settle();
+    await settle();
+    chatStands();
+    expect(boxIn('agent-talk-panel')).toHaveValue('And the rest?');
+
+    isRefusedNow(claude);
+    await inTalk(() => claude.dies());
+    fireEvent.click(screen.getByTestId('talk-send'));
+    await waitFor(() => expect(screen.getByTestId('talk-error')).toBeInTheDocument());
+    chatStands();
+    expect(boxIn('agent-talk-panel')).toHaveValue('And the rest?');
+  });
+
+  it('while its first message is still on its way', async () => {
+    await openChat();
+    const claude = talkNow.claude!;
+    const { promise, resolve } = Promise.withResolvers<TalkOpened>();
+    claude.talk.next.open = promise;
+    write('Write it down.');
+    fireEvent.click(screen.getByTestId('talk-send'));
+    await waitFor(() => expect(claude.talk.did.opened).toHaveLength(1));
+    shell.state = 'login-needed';
+    await looksAgain();
+    await settle();
+    chatStands();
+    await act(async () => resolve({ kind: 'refused', why: 'talk-open-did-not-start' }));
+    expect(boxIn('agent-talk-panel')).toHaveValue('Write it down.');
+  });
+
+  it('also where the app starts while it is signed out', async () => {
+    const { view, claude } = await chatted();
+    await inTalk(() => claude.finish());
+    view.unmount();
+    keptPanels.reset();
+    shell.state = 'login-needed';
+    shell.codex = 'ready';
+    render(<App page="library" />);
+    await settle();
+    await waitFor(() => expect(isKeyPanelOpen()).toBe(false));
+    act(() => boxIn('agent-talk-panel').focus());
+    await waitFor(chatStands);
+  });
 });

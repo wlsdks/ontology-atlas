@@ -56,8 +56,10 @@ restarts; leaving for another screen, or the code reader taking the room, writes
   Opening the choice there starts nothing. Picking another agent goes on to its box, and its program still
   starts at the first message only.
 - With nobody ready to answer, the ways to get somebody come when the person goes into the box. They take the
-  open chat's place, with what is written in the box, as soon as Atlas finds its agent signed out or gone. The
-  chat comes back by itself after a sign-in in the terminal: Atlas asks again when its window is come back to and
+  open chat's place, with what is written in the box, as soon as Atlas finds its agent gone, or signed out with no
+  chat in this folder. A missing sign-in never takes a chat away that stands open or is kept in the folder
+  (`chats-here.ts`), nor its draft, though another agent could answer: the start of its next message finds whether it
+  can go on, and gives the words back where it cannot. Without one the chat comes back by itself after a sign-in in the terminal: Atlas asks again when its window is come back to and
   on the next screen, and only while nobody answers, since each look opens a shell.
 - A request another screen hands over for any agent (Review's **Ask an agent**, **Ask an agent for a branch**, a
   harness fix, a map check's link, a first map from code) opens the panel with nobody ready too: it stands whole in
