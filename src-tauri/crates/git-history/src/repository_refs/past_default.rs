@@ -183,7 +183,7 @@ fn default_branch(git: &Asked<'_>) -> Option<BaseLine> {
 }
 
 /// As a person reads the ref.
-fn read_name(full_name: &str) -> String {
+pub(crate) fn read_name(full_name: &str) -> String {
     let short = full_name
         .strip_prefix("refs/remotes/")
         .or_else(|| full_name.strip_prefix("refs/heads/"));

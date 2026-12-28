@@ -3,10 +3,10 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output, Stdio};
 use std::thread;
 
-use confined_files::fault_points::{Fault, FaultRun};
+use confined_files::fault_points::{Fault, FaultRun, Operation};
 use granted_vault::EnforcedScope;
 
 use super::*;
@@ -57,7 +57,7 @@ fn plain_git_reads_shows_and_pops_it() {
     let parents = repo.git(&[
         "log",
         "-2",
-        "--no-walk",
+        "--no-walk=unsorted",
         "--format=%s",
         &format!("{stash}^2"),
         &format!("{stash}^3"),
@@ -85,6 +85,85 @@ fn plain_git_reads_shows_and_pops_it() {
     let ours = trees(&stash);
     repo.git(&["stash", "push", "-q", "--include-untracked"]);
     assert_eq!(trees("stash@{0}"), ours);
+}
+
+/// Whatever is dropped, each text is in its place or in a stash of the list that the answer names.
+#[test]
+fn a_program_that_drops_the_stash_meanwhile_costs_no_text() {
+    let drops: [&[&str]; 2] = [&["stash", "drop", "-q"], &["stash", "clear"]];
+    thread::scope(|scope| {
+        for drops in drops {
+            scope.spawn(move || {
+                for at in 0.. {
+                    let repo = with_changes("aside-dropped");
+                    let (before, work) = (repo.texts(), repo.work.clone());
+                    let other = Fault::Meanwhile(Box::new(move || {
+                        // There may be none yet.
+                        run_in(&work, drops);
+                    }));
+                    let run = FaultRun::under(&repo.work, at, other);
+                    let went = repo.stash_as(None);
+                    let reached = run.reached();
+                    drop(run);
+                    if reached.is_none() {
+                        assert!(at > 20, "{at}");
+                        break;
+                    }
+                    let say = format!("{drops:?} at {at} {reached:?}: {went:?}");
+                    assert_eq!(lost(&before, &repo), Vec::<String>::new(), "{say}");
+                    let Became::Done(StashMade::Made { stash, left }) = went else {
+                        panic!("{say}");
+                    };
+                    assert_eq!((repo.stashes(), left), (vec![stash], Vec::new()), "{say}");
+                }
+            });
+        }
+    });
+}
+
+/// The stash is the only place of a text then, wherever the press was.
+#[test]
+fn a_program_that_clears_the_folder_meanwhile_costs_no_text() {
+    let clears: [&[&str]; 3] = [
+        &["clean", "-q", "-f", "-d", "-x"],
+        &["reset", "-q", "--hard"],
+        &["clean", "-q", "-f", "-d"],
+    ];
+    thread::scope(|scope| {
+        for clear in clears {
+            scope.spawn(move || {
+                let mut is_on_list = false;
+                for at in 0.. {
+                    let repo = with_changes("aside-cleared");
+                    // Git takes an ignored file away by itself.
+                    fs::remove_file(repo.work.join(".env")).unwrap();
+                    let (before, work) = (repo.texts(), repo.work.clone());
+                    let other = Fault::Meanwhile(Box::new(move || {
+                        git_in(&work, clear);
+                    }));
+                    let run = FaultRun::under(&repo.work, at, other);
+                    let went = repo.stash_as(None);
+                    let reached = run.reached();
+                    drop(run);
+                    if reached.is_none() {
+                        assert!(at > 20, "{at}");
+                        break;
+                    }
+                    let say = format!("{clear:?} at {at} {reached:?}: {went:?}");
+                    // Git runs for the first time to put the stash on its list.
+                    is_on_list |= matches!(reached, Some((Operation::Answer, _)));
+                    if !is_on_list && matches!(went, Became::NotDone(_)) {
+                        // The press ended before that, and took nothing away itself.
+                        continue;
+                    }
+                    assert_eq!(lost(&before, &repo), Vec::<String>::new(), "{say}");
+                    if let Became::Done(StashMade::Made { stash, .. }) = went {
+                        assert_eq!(repo.stashes(), [stash], "{say}");
+                    }
+                }
+            });
+        }
+    });
 }
 
 /// `at` counts every file Atlas makes, moves or removes in the folder, and each turn of Git between.
@@ -161,17 +240,28 @@ fn stash_noted(work: &Path) -> Became<StashMade, BranchActFailure> {
 fn an_atlas_that_dies_while_it_puts_aside() {
     let work = PathBuf::from(std::env::var(WORK).unwrap());
     let went = stash_noted(&work);
+    if matches!(went, Became::NotDone(_)) {
+        println!("{NOT_DONE} {went:?}");
+    }
     assert!(
         matches!(went, Became::Done(StashMade::Made { .. })),
         "{went:?}"
     );
 }
 
+const NOT_DONE: &str = "the press answered that nothing was done:";
+
+/// Whether the press ended before it began. On a busy machine each run of Git may pass its limit, and
+/// what the press answers then is checked instead ([`super::git_ended`]).
+fn was_late(atlas: &Output) -> bool {
+    atlas.status.code() != Some(DIED) && String::from_utf8_lossy(&atlas.stdout).contains(NOT_DONE)
+}
+
 /// Each text is in the folder or in a stash that was noted, and the next look puts back what was aside.
 #[test]
 fn an_atlas_that_dies_at_any_step_loses_nothing() {
     let status = |repo: &Planted| repo.git(&["status", "--porcelain", "-uall"]);
-    let mut steps = 0;
+    let (mut steps, mut stayed) = (0, 0);
     for at in 0.. {
         let repo = with_changes("aside-dies");
         let (before, was) = (repo.texts(), status(&repo));
@@ -186,6 +276,13 @@ fn an_atlas_that_dies_at_any_step_loses_nothing() {
         if atlas.status.success() {
             break;
         }
+        if was_late(&atlas) {
+            // Nothing was begun, so this step was not reached.
+            assert_eq!(status(&repo), was, "at {at}: {said}");
+            assert_eq!(repo.stashes(), Vec::<String>::new(), "at {at}: {said}");
+            assert!(at < 200, "it is late each time: {said}");
+            continue;
+        }
         assert_eq!(atlas.status.code(), Some(DIED), "at {at}: {said}");
         steps += 1;
         let noted = fs::read_to_string(repo.dir.join("noted")).unwrap_or_default();
@@ -198,11 +295,35 @@ fn an_atlas_that_dies_at_any_step_loses_nothing() {
             assert_eq!(stash, noted, "at {at}: {said}");
         }
 
-        // A later press, by which nothing is aside any more.
-        let _ = repo.one(&noted).listed();
-        let held = fs::read_dir(repo.work.join(ASIDE).join("held"));
-        let is_aside = held.is_ok_and(|mut held| held.next().is_some());
-        assert!(!is_aside, "at {at}: {said}");
+        // A later look, by which nothing is aside any more.
+        let is_clean = |repo: &Planted| status(repo).is_empty();
+        let was_cleared = is_clean(&repo);
+        let made = repo.work.join(ASIDE).join("1");
+        let is_begun = ["list", "cleared", "held", "next", "over"]
+            .iter()
+            .any(|name| made.join(name).exists());
+        let is_listed = !repo.stashes().is_empty();
+        let told = repo.one(&noted).listed();
+        if is_begun && is_listed {
+            let Err(Halted::Refused(BranchRefusal::FoundAside { found })) = &told else {
+                panic!("at {at}: {said}, {told:?}");
+            };
+            assert_eq!(found.stashes, [noted.as_str()], "at {at}: {said}");
+            // Where the folder is not clear, its files are named as back.
+            assert_eq!(found.back.is_empty(), is_clean(&repo), "at {at}: {found:?}");
+            assert!(repo.one(&noted).listed().is_ok(), "at {at}: {said}");
+        }
+        assert_eq!(
+            repo.one(&noted).top(),
+            Ok(repo.work.clone()),
+            "at {at}: {said}"
+        );
+        if was_cleared {
+            // Every file is in the stash, and none moves again.
+            assert!(is_clean(&repo), "at {at}: {said}, {told:?}");
+            stayed += 1;
+            assert_eq!(repo.stashes(), [noted.as_str()], "at {at}: {said}");
+        }
         assert_eq!(
             lost(&before, &repo),
             Vec::<String>::new(),
@@ -217,7 +338,121 @@ fn an_atlas_that_dies_at_any_step_loses_nothing() {
             assert!(!repo.work.join(ASIDE).exists(), "at {at}: {said}");
         }
     }
-    assert!(steps > 20, "{steps}");
+    assert!(steps > 20 && stayed > 3, "{steps}, {stayed}");
+}
+
+/// This test program again, as another Atlas that makes one press or one look and may die at `dies`.
+fn another_atlas(repo: &Planted, does: &str, ends_at: Option<usize>) -> Command {
+    let test = "stashes::tests::putting_aside::another_atlas_at_work";
+    let mut atlas = Command::new(std::env::current_exe().unwrap());
+    atlas.args([test, "--ignored", "--exact", "--nocapture"]);
+    atlas.env(WORK, &repo.work).env(DOES, does);
+    if let Some(at) = ends_at {
+        atlas.env(DIES, format!("dies:{at}:{}", repo.work.display()));
+    }
+    atlas.stdout(Stdio::piped()).stderr(Stdio::piped());
+    atlas
+}
+
+const DOES: &str = "ATLAS_CRASH_DOES";
+
+#[test]
+#[ignore = "another test starts it"]
+fn another_atlas_at_work() {
+    let work = PathBuf::from(std::env::var(WORK).unwrap());
+    let does = std::env::var(DOES).unwrap();
+    if does == "look" {
+        let _scope = EnforcedScope::as_the_app(&work, &[]);
+        let _ = OneStash::of(work.as_path().into(), "").top();
+        return;
+    }
+    match stash_noted(&work) {
+        Became::Done(StashMade::Made { stash, .. }) => println!("made {stash}"),
+        other @ Became::NotDone(_) => println!("{NOT_DONE} {other:?}"),
+        other => println!("{other:?}"),
+    }
+}
+
+/// The press is cut off, the person writes on, and the look that puts things back is cut off too.
+#[test]
+fn a_look_that_dies_at_any_step_loses_nothing_that_was_written_since() {
+    const SINCE: [&str; 2] = ["b.md", "새 폴더/새 것.md"];
+    let died = |atlas: &Output| atlas.status.code() == Some(DIED);
+    let (mut presses, mut looks) = (0, 0);
+    for press in (0..).step_by(2) {
+        for look in 0.. {
+            let repo = with_changes("aside-dies-twice");
+            let cut_off = another_atlas(&repo, "press", Some(press)).output().unwrap();
+            if was_late(&cut_off) {
+                assert!(press < 200, "it is late each time: {cut_off:?}");
+                break;
+            }
+            if !died(&cut_off) {
+                assert!(presses > 2 && looks > 10, "{presses}, {looks}");
+                return;
+            }
+            let held = repo.work.join(ASIDE).join("1/held/0");
+            if !held.exists() {
+                break;
+            }
+            presses += usize::from(look == 0);
+            for name in SINCE {
+                repo.write(name, &format!("hours of work on {name}\n"));
+            }
+            let texts = repo.texts();
+            let looked = another_atlas(&repo, "look", Some(look)).output().unwrap();
+            if !died(&looked) {
+                break;
+            }
+            looks += 1;
+            let _ = repo.one("").top();
+            let mut lost = lost(&texts, &repo);
+            // Not what is Atlas's own: the list, the rule, and copies of what is committed.
+            let own = ["*\n", "one\n", "b\n", "x\n"];
+            lost.retain(|text| !text.contains('\0') && !own.contains(&text.as_str()));
+            assert_eq!(lost, Vec::<String>::new(), "{press}, {look}");
+        }
+    }
+}
+
+/// Two programs, each with a door of its own, press at one moment, and a third one looks.
+#[test]
+fn two_atlas_programs_make_one_stash_and_neither_takes_it_off() {
+    let mut rounds = 0;
+    for _ in 0..8 {
+        let repo = with_changes("aside-two");
+        let before = repo.texts();
+        let begun = ["press", "press", "look"]
+            .map(|does| another_atlas(&repo, does, None).spawn().unwrap());
+        let said = begun.map(|atlas| {
+            let out = atlas.wait_with_output().unwrap();
+            assert!(out.status.success(), "{out:?}");
+            String::from_utf8(out.stdout).unwrap()
+        });
+        let made = |said: &String| Some(said.split_once("made ")?.1.lines().next()?.to_string());
+        let made: Vec<String> = said.iter().filter_map(made).collect();
+        assert_eq!(repo.stashes(), made, "{said:?}");
+        if said.iter().filter(|it| it.contains(NOT_DONE)).count() == 2 {
+            // On a busy machine both may be late.
+            assert_eq!(lost(&before, &repo), Vec::<String>::new(), "{said:?}");
+            continue;
+        }
+        rounds += 1;
+        assert_eq!(made.len(), 1, "{said:?}");
+        assert_eq!(repo.git(&["status", "--porcelain"]), "", "{said:?}");
+        assert_eq!(lost(&before, &repo), Vec::<String>::new(), "{said:?}");
+    }
+    assert!(rounds > 0, "both were late each time");
+}
+
+/// Git makes one commit of the same changes in the same second.
+#[test]
+fn a_stash_that_was_on_the_list_before_the_press_is_not_the_one_it_makes() {
+    let repo = with_changes("aside-same");
+    let first = repo.stash();
+    repo.git(&["stash", "apply", "-q", "--index", &first]);
+    let second = repo.stash();
+    assert_eq!(repo.stashes(), [second, first]);
 }
 
 /// Measured by hand, with the numbers in the decision record:

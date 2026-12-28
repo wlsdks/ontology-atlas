@@ -1,3 +1,10 @@
-/// Who answers this crate's operations. It keeps nothing: each reads the repository again.
-#[derive(Clone)]
-pub struct Reads;
+use std::sync::Arc;
+
+use crate::branch_tree::shown::KeptTrees;
+
+/// Who answers this crate's operations. Each reads the repository again but for the tree of branches,
+/// whose last answers it keeps.
+#[derive(Clone, Default)]
+pub struct Reads {
+    pub(crate) trees: Arc<KeptTrees>,
+}

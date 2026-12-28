@@ -14,7 +14,7 @@ use name_match::{NameQuery, normalize_for_match};
 use serde::Serialize;
 
 use super::repo::{find_repo_root, read_head, valid_hash};
-use super::runner::run_git_while;
+use super::runner::{run_git_while, run_git_with_input};
 use atlas_contract::coded_error::coded;
 use atlas_contract::{Count, wire};
 use granted_vault::GrantedVault;
@@ -43,9 +43,9 @@ pub struct GitRepositoryHistory {
 }
 
 #[wire(output)]
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct GitPastCommit {
-    hash: String,
+    pub(crate) hash: String,
     short_hash: String,
     subject: String,
     author: String,
@@ -53,7 +53,7 @@ pub struct GitPastCommit {
     merge: bool,
     /// How many commits, merges aside, a merge brought onto the branch. `None` for any other commit,
     /// and where that is not asked.
-    brought: Option<Count>,
+    pub(crate) brought: Option<Count>,
     /// The merge that brought it, for a commit a search found that was not made on the branch itself.
     brought_by: Option<BroughtBy>,
     /// The title of the pull request, where GitHub's own subject only names its number and branch.
@@ -62,7 +62,7 @@ pub struct GitPastCommit {
 }
 
 #[wire(output)]
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BroughtBy {
     hash: String,
     subject: String,
@@ -324,6 +324,31 @@ fn cut_to_a_page(mut commits: Vec<GitPastCommit>) -> (Vec<GitPastCommit>, bool) 
     (commits, more)
 }
 
+/// These commits by their names, in no order. Their names go in by `git`'s own input, which no command
+/// line's length limits. One that is not here is an error.
+pub(crate) fn commits_named(repo_root: &Path, hashes: &str) -> Result<Vec<GitPastCommit>, String> {
+    if hashes.is_empty() {
+        return Ok(Vec::new());
+    }
+    let args = [
+        "log",
+        "--no-walk=unsorted",
+        "--encoding=UTF-8",
+        COMMIT_FORMAT,
+        "--stdin",
+    ];
+    let printed = run_git_with_input(repo_root, &args, hashes.as_bytes())?;
+    if !printed.success() {
+        return Err(coded("git-command-failed", "git log"));
+    }
+    let mut commits = Vec::new();
+    Records::default().take(&printed.stdout, &mut |record| {
+        commits.extend(GitPastCommit::read(record).map(|read| read.commit));
+        true
+    });
+    Ok(commits)
+}
+
 /// Gives each commit of [`COMMIT_FORMAT`] to `read` as Git prints it, until `read` wants no more: then
 /// Git is ended.
 fn read_records(
@@ -332,37 +357,50 @@ fn read_records(
     limit: Option<Duration>,
     mut read: impl FnMut(&[String]) -> bool,
 ) -> Result<(), String> {
-    let mut record: Vec<String> = Vec::with_capacity(COMMIT_FIELDS);
-    let mut field = Vec::new();
+    let mut records = Records::default();
     let is_read = run_git_while(repo_root, args, limit, |printed| {
+        records.take(printed, &mut read)
+    })?;
+    if is_read {
+        Ok(())
+    } else {
+        Err(coded("git-command-failed", "git log"))
+    }
+}
+
+/// What Git printed of [`COMMIT_FORMAT`] so far, of the commit that is not whole yet.
+#[derive(Default)]
+struct Records {
+    record: Vec<String>,
+    field: Vec<u8>,
+}
+
+impl Records {
+    /// Whether `read` wants more.
+    fn take(&mut self, printed: &[u8], read: &mut impl FnMut(&[String]) -> bool) -> bool {
         for part in printed.split_inclusive(|byte| *byte == 0) {
-            field.extend_from_slice(part);
+            self.field.extend_from_slice(part);
             // The rest of the field comes with the next part, and after the last record a line feed.
-            if field.pop_if(|last| *last == 0).is_none() {
+            if self.field.pop_if(|last| *last == 0).is_none() {
                 break;
             }
-            let text = String::from_utf8_lossy(&field);
+            let text = String::from_utf8_lossy(&self.field);
             // A line feed parts a record from the one before.
-            let text = if record.is_empty() {
+            let text = if self.record.is_empty() {
                 text.trim_start_matches('\n')
             } else {
                 &text
             };
-            record.push(text.to_string());
-            field.clear();
-            if record.len() == COMMIT_FIELDS {
-                let wants_more = read(&record);
-                record.clear();
+            self.record.push(text.to_string());
+            self.field.clear();
+            if self.record.len() == COMMIT_FIELDS {
+                let wants_more = read(&self.record);
+                self.record.clear();
                 if !wants_more {
                     return false;
                 }
             }
         }
         true
-    })?;
-    if is_read {
-        Ok(())
-    } else {
-        Err(coded("git-command-failed", "git log"))
     }
 }

@@ -11,6 +11,7 @@ import { controlClass } from "@/shared/ui";
 import { Tooltip } from "@/shared/ui/hints/tooltip";
 import { ACTIONS_FOLDED } from "@/shared/ui/layout/page-header-bar";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
+import { useCommitAge } from "@/widgets/git-repository";
 
 import { BranchFinder } from "./BranchFinder";
 
@@ -107,6 +108,7 @@ export function BranchName({ status, refs, onSwitch, onRead, onNew }: {
   onNew: (name: string) => void;
 }) {
   const t = useTranslations("atlasGit");
+  const ageOf = useCommitAge();
   const ref = useRef<HTMLSpanElement>(null);
   const listId = useId();
   const { open, setOpen, ref: around } = useDismissibleMenu({ closeOnFocusAway: true });
@@ -168,7 +170,7 @@ export function BranchName({ status, refs, onSwitch, onRead, onNew }: {
         >
           {label}
         </Tooltip>
-        {open && refs !== null ? <BranchFinder id={listId} refs={refs} onSwitch={goOn(onSwitch)} onRead={goOn(onRead)} onNew={goOn(onNew)} /> : null}
+        {open && refs !== null ? <BranchFinder id={listId} refs={refs} ageOf={ageOf} onSwitch={goOn(onSwitch)} onRead={goOn(onRead)} onNew={goOn(onNew)} /> : null}
       </span>
     </span>
   );

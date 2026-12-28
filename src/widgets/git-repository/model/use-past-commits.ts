@@ -55,10 +55,10 @@ export interface CommitsOf {
  * The commits of one branch, or those of it a search finds, 200 at a time. The plain history is remembered for a
  * return to the screen. When `HEAD` moves it is read again down to where the person had come, so the
  * rows they look at stay in the list. Until an answer lands the one before stays drawn. `acts` counts
- * what a person did since they arrived: each reads the commits again too. `onRead` hears of the plain
- * history read before and now.
+ * what a person did since they arrived: each reads the commits again too. Without `readsPlain` only a search
+ * is asked for. `onRead` hears of the plain history read before and now.
  */
-export function usePastCommits(vaultPath: string, { id, head }: CommitsOf, typed: string, acts: number, onRead: (before: PastCommits, now: PastCommits) => void) {
+export function usePastCommits(vaultPath: string, { id, head }: CommitsOf, typed: string, acts: number, readsPlain: boolean, onRead: (before: PastCommits, now: PastCommits) => void) {
   const [plain, setPlain] = useArrivalMemory<PastCommits | null>(`${vaultPath}:git-commits${id === null ? "" : `:${id}`}`, null);
   const [found, setFound] = useState<PastCommits | null>(null);
   const [failed, setFailed] = useState(false);
@@ -102,18 +102,26 @@ export function usePastCommits(vaultPath: string, { id, head }: CommitsOf, typed
     [vaultPath, id, head, setPlain, latest],
   );
 
+  /** No search, and somebody else shows the history: a search that ended leaves nothing behind. */
+  const isIdle = query === null && !readsPlain;
+  if (isIdle && found !== null) setFound(null);
+  if (isIdle && failed) setFailed(false);
   const shown = found ?? plain;
   const isCurrent = shown !== null && shown.query === query && shown.head === (head ?? null);
   const loaded = plain?.commits.length ?? 0;
   const retry = () => readDownTo(query === null ? Math.max(1, loaded) : 1, query, null);
   const readAfter = useRef(acts);
   const readIfOld = useEffectEvent(() => {
+    if (isIdle) {
+      asked.current += 1;
+      return;
+    }
     // Which commit the branch stands on comes with the changed files; until then nothing is asked twice.
     if (head === undefined || (isCurrent && readAfter.current === acts)) return;
     readAfter.current = acts;
     retry();
   });
-  useEffect(() => readIfOld(), [vaultPath, id, head, query, acts]);
+  useEffect(() => readIfOld(), [vaultPath, id, head, query, acts, isIdle]);
 
   const readMore = useCallback(() => {
     if (shown?.more && isCurrent) readDownTo(shown.commits.length + 1, shown.query, shown);

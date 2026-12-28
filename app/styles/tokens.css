@@ -522,6 +522,12 @@
   --git-list-w-wide: 440px;
   --git-files-w: 300px;
   /*
+   * The branch tree's lines: from one to the next, and how far down one turns into the other. `lib/tree/lanes.ts` of
+   * the Git widget draws with the same numbers, as a path takes no CSS value.
+   */
+  --git-lane-step: 14px;
+  --git-lane-turn: 24px;
+  /*
    * Changed lines. They start `inset` inside the page; the gutter holds a line's number and its sign. The
    * measure keeps a commit's own words readable where the lines beside them run to the window's edge.
    */

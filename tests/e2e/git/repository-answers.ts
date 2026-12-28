@@ -3,7 +3,7 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import type { ListedRefs, PastDefault, RefFork } from "@/shared/contract/git-history";
+import type { DrawnTree, ListedRefs, PastDefault, RefFork } from "@/shared/contract/git-history";
 import type { GitChangedRow, GitFileLines, GitRepositoryChanges } from "@/shared/lib/git/repository/changes";
 import type { GitPastCommit, GitRepositoryCommit } from "@/shared/lib/git/repository/history";
 
@@ -90,6 +90,10 @@ export interface RepositoryAnswers {
   past?: PastDefault;
   /** Where the commits from one left the default branch, by its hash. */
   forks?: Record<string, RefFork>;
+  /** The branch tree, asked each time; without one it cannot be read, and the plain list stands in. */
+  tree?: () => DrawnTree;
+  /** What each of its lines holds, by its newest commit: all the rows of a twig, or those below the shown ones of the checked-out branch. */
+  treeLines?: Record<string, GitPastCommit[]>;
   /** How long the two reads above take. */
   pastMs?: number;
   /** One answer a read, the last one repeated; an error's words make the read fail. */
@@ -112,7 +116,7 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
   const history = answers.commits ?? (recorded("git_repository_history")[1]!.answer as { commits: GitPastCommit[] }).commits;
   const opened = answers.opened ?? [];
   await page.addInitScript(
-    ({ changes, readMs, commits, histories, merged, ownName, lines, opened, recordedLines, linesOfChange, plainCommit }) => {
+    ({ changes, readMs, commits, histories, merged, ofTree, ownName, lines, opened, recordedLines, linesOfChange, plainCommit }) => {
       const held = window as unknown as {
         __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
         __repository: { changes: unknown[]; commits: typeof commits; lines: typeof lines; calls: { command: string; args: unknown }[] };
@@ -175,7 +179,7 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
           }
           case "git_repository_commit": {
             const own = opened.find((each) => each.hash === args.commit);
-            const past = [...repository.commits, ...Object.values(merged).flat(), ...Object.values(histories).flat()].find((each) => each.hash === args.commit);
+            const past = [...repository.commits, ...Object.values(merged).flat(), ...Object.values(histories).flat(), ...ofTree].find((each) => each.hash === args.commit);
             return own ?? (past ? { ...plainCommit, ...past } : null);
           }
           case "git_open_in_editor":
@@ -187,7 +191,7 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
         }
       };
     },
-    { changes: answers.changes, readMs: answers.readMs ?? 0, commits: history, histories: answers.histories ?? {}, merged: answers.merged ?? {}, ownName: answers.ownName ?? history[0]?.author ?? null,
+    { changes: answers.changes, readMs: answers.readMs ?? 0, commits: history, histories: answers.histories ?? {}, merged: answers.merged ?? {}, ofTree: [...Object.values(answers.tree?.().commits ?? {}), ...Object.values(answers.treeLines ?? {}).flat()], ownName: answers.ownName ?? history[0]?.author ?? null,
       lines: answers.lines ?? [], opened, recordedLines: [...linesByPath.values()], linesOfChange: LINES_OF_CHANGE, plainCommit: commitLike("") },
   );
   const refs = answers.refs ?? refsWith();
@@ -197,8 +201,19 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
   };
   await fakeOperations(page, {
     repository_refs: () => ({ kind: "read", refs }),
+    set_aside_found: () => ({ back: [], beside: [], kept: [], stashes: [] }),
     commits_past_default: () => later({ kind: "read", past: answers.past ?? null }),
     fork_of_ref: ({ hash }) => later({ kind: "read", fork: answers.forks?.[hash] ?? null }),
+    branch_tree: () => (answers.tree ? { kind: "read", tree: answers.tree() } : { kind: "unread", why: "unreadable" }),
+    branch_line: ({ hash, skip, take }) => {
+      const tree = answers.tree?.();
+      const line = answers.treeLines?.[hash];
+      const isMine = tree?.mine?.hash === hash;
+      if (!tree || !line || !(isMine || tree.places.some(({ twigs, folded }) => [...twigs, ...folded].some((twig) => twig.hash === hash)))) return { kind: "moved" };
+      const from = skip - (isMine ? tree.mine!.rows.length : 0);
+      const left = Math.max(0, line.length - from - take);
+      return { kind: "read", commits: line.slice(from, from + take), below: { rows: left, commits: left } };
+    },
     merged_commits: ({ merge, skip }) => {
       const brought = answers.merged?.[merge] ?? [];
       return { kind: "read", commits: brought.slice(skip, skip + 200), more: brought.length > skip + 200 };

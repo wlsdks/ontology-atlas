@@ -352,7 +352,10 @@ pub(crate) fn stashed_on_the_way(went: Ended<BranchSwitched>) -> String {
 }
 
 pub(crate) fn returned() -> Ended<StashReturned> {
-    Became::Done(StashReturned::Returned { kept: None })
+    Became::Done(StashReturned::Returned {
+        kept: None,
+        rewritten: Some(Vec::new()),
+    })
 }
 
 pub(crate) fn names(names: &[&str]) -> Vec<String> {
