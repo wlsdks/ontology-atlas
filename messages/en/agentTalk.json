@@ -591,6 +591,7 @@
       "asks": "{program} has a question. Answer it in the terminal below. It waits until you do.",
       "unread": "This conversation shows only in the terminal.",
       "noMore": "Nothing more is heard from this terminal, so the conversation goes on only here.",
+      "command": "What the command shows is here. Go back once you are done.",
       "opened": "The same {program} in its terminal.",
       "back": "Back to the conversation",
       "label": "Terminal of {program}",
@@ -658,10 +659,7 @@
         "for-the-person-everywhere": "For you, in every folder"
       }
     },
-    "commands": {
-      "open": "{program} shows its list of commands only in its terminal.",
-      "later": "{program} shows its list of commands only in its terminal, which opens with your next message."
-    },
+    "commands": "Enter runs this {program} command. Its menu or result shows in the terminal.",
     "toolsLeftOut": "Not used in new conversations: {tools}. Changed since you allowed it; allow it again in Agents.",
     "wholeWords": "Codex sends its words once each message is finished. The terminal shows them as they are written."
   }

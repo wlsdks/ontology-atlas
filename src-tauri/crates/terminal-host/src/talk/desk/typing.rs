@@ -396,7 +396,7 @@ impl HookDoor {
             };
             let mut door = door?;
             door.typing.given.add(message.id);
-            if message.is_a_command() {
+            if message.is_for_the_shell() {
                 door.typing.last_key = Some(Instant::now());
                 return Ok(Sent::TypedOnly);
             }
@@ -410,6 +410,7 @@ impl HookDoor {
         drop(sending);
         let mut door = locked(&self.door);
         Ok(match sent {
+            Ok(()) if message.is_a_command() => Sent::CommandEntered,
             Ok(()) => Sent::Entered,
             Err(why) => {
                 door.news.line_watch = Some(watch);
@@ -442,7 +443,9 @@ impl HookDoor {
         }
     }
 
-    /// `listed`: how many rows below the line looked like a list before the message was typed.
+    /// `listed`: how many rows below the line looked like a list before the message was typed. Return behind a
+    /// message would choose of a list that came since. Behind a command it runs what that list has for it, as
+    /// where the person types it.
     fn enter(
         &self,
         message: &OwnMessage,
@@ -461,7 +464,8 @@ impl HookDoor {
             let may_be_asked = door.may_be_asked();
             let entered = hand.type_where(drawn, Typed::Key(RETURN), |drawn| {
                 let stands = matches!(drawn.look(), Look::Words(words) if reads_as(self.program, &words, &message.as_drawn()))
-                    && drawn.listed().is_some_and(|now| now <= listed);
+                    && (message.is_a_command()
+                        || drawn.listed().is_some_and(|now| now <= listed));
                 if !stands {
                     stands_since = None;
                     return Err(NotTyped::LineNotFound);
@@ -474,7 +478,12 @@ impl HookDoor {
             });
             if entered.is_ok() {
                 door.touch();
-                self.tell(&mut door, message, Sending::Entered);
+                let became = if message.is_a_command() {
+                    Sending::CommandEntered
+                } else {
+                    Sending::Entered
+                };
+                self.tell(&mut door, message, became);
                 return Ok(());
             }
             if Instant::now() >= until {

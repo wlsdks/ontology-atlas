@@ -51,6 +51,7 @@ impl Talk {
                 self.waited.said_back = Some(now + SAID_BACK_WITHIN);
                 self.sent_is(SentState::Entered);
             }
+            Sending::CommandEntered => self.sent_is(SentState::CommandEntered),
             Sending::SaidBack { .. } => self.sent_is(SentState::Sent),
             Sending::NotEntered { why } => self.sent_is(SentState::NotEntered { why }),
             Sending::LineIsClear => self.rows.show(TalkChange::Sending { message: None }),

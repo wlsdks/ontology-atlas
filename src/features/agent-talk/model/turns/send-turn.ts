@@ -297,7 +297,7 @@ export async function sendTurn(
     // An answered prompt is not the end: where a command ended meanwhile, the agent goes straight on.
     await untilAtRest();
     if (generationRef.current !== generation || activeTurnRef.current?.start !== start) return true;
-    const outcome = result.stopReason === 'cancelled' ? 'cancelled'
+    const outcome = result.stopReason === 'cancelled' || result.stopReason === 'command' ? 'cancelled'
       : result.stopReason && result.stopReason !== 'end_turn' ? 'failed' : 'completed';
     finishTurn(outcome, result.stopReason ?? null);
     if (!disposedRef.current) {

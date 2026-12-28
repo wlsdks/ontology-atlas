@@ -62,7 +62,12 @@ impl OwnMessage {
 
     /// Whether the agent would run it and not hand it to its model: a command, or a line for the shell.
     pub(crate) fn is_a_command(&self) -> bool {
-        self.text.starts_with(['/', '!'])
+        self.text.starts_with('/') || self.is_for_the_shell()
+    }
+
+    /// The agent asks nothing before it runs one, so the person enters it where they see it stand.
+    pub(crate) fn is_for_the_shell(&self) -> bool {
+        self.text.starts_with('!')
     }
 
     pub(crate) fn typed(&self) -> String {
@@ -122,7 +127,9 @@ pub(crate) fn squeezed(text: &str) -> String {
 pub enum Sent {
     /// The agent says it back in a moment.
     Entered,
-    /// A command: it stands in the input line, and the person enters it there.
+    /// A command. What came of it stands in the terminal, and the agent need not say it back.
+    CommandEntered,
+    /// A line for the shell: it stands in the input line, and the person enters it there.
     TypedOnly,
     /// It was given before.
     Known,

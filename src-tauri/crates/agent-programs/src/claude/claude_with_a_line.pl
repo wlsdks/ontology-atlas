@@ -40,6 +40,7 @@ sub draw {
   }
   print "─" x 80, "\r\n❯\x{a0}$drawn$cursor\r\n", "─" x 80, "\r\n  \e[2m? for shortcuts\e[22m\r\n";
   print "  + src/app.js\r\n  + src/lib.js\r\n" if length $line && offered();
+  print "  /model  Switch model\r\n  /mode  Another\r\n" if $line =~ m{^/};
 }
 sub enter {
   my $text = $line; $line = "";

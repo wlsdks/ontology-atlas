@@ -47,10 +47,7 @@ import { needsTerminalOf, openFailure } from './standing-of-talk';
 import { createTalkLink, type TalkLink } from './talk-link';
 import { CANNOT_GO_ON, type TalkOpened, type TalkOpening, type TalksHere, type TalkWire } from './talk-contract';
 import { followUndo, type UndoFollowed } from './undo-of-talk';
-import {
-  heardInTalk, heldBecame, heldFor, inNoTerminal, isOfHeldTurn, NO_TURNS, openingNotEntered, released, rowOfSaid, waitingIn, withoutSent, withSent,
-  type Said, type Sent, type TurnBook,
-} from './whose-turn';
+import { commandEntered, heardInTalk, heldBecame, heldFor, inNoTerminal, isOfHeldTurn, NO_TURNS, openingNotEntered, released, rowOfSaid, type Said, type Sent, type TurnBook, waitingIn, withoutSent, withSent } from './whose-turn';
 
 /** After this long without a word, Claude Code most likely asks its first question, which only its terminal shows. */
 export const LONG_UNHEARD_MS = 6_000;
@@ -777,7 +774,11 @@ export function useTalkSession({
         areWordsBackRef.current = became.kind === 'refused';
         throw new NotSent();
       }
-      if (became.kind === 'typed-only') setIsTypedOnly(true);
+      // The person may enter it later or never, and what comes of it is heard of as if they typed it there.
+      if (became.kind === 'typed-only') {
+        setIsTypedOnly(true);
+        return { stopReason: 'command' };
+      }
       if (became.kind === 'needs-new-start') {
         await endForNewStart();
         if (generationRef.current !== generation) return { stopReason: 'cancelled' };
@@ -820,7 +821,7 @@ export function useTalkSession({
     });
     const became = await Promise.race([
       takenBack,
-      link().untilOver((view) => (isOpening ? openingNotEntered(bookRef.current, view, isLimited) : null) ?? heldBecame(bookRef.current, view)),
+      link().untilOver((view) => commandEntered(bookRef.current, view, isOpening) ?? (isOpening ? openingNotEntered(bookRef.current, view, isLimited) : null) ?? heldBecame(bookRef.current, view)),
     ]).finally(() => { takeBackUnheardRef.current = null; });
     if (became === 'taken-back') {
       await endTerminal();
@@ -1094,9 +1095,9 @@ export function useTalkSession({
     const became = await wire.send({ terminal: at, id, text, says: text, limit: 'follows', handFor: handOf('person') });
     const isLeft = became.kind === 'refused' || became.kind === 'needs-new-start';
     if (isLeft || became.kind === 'not-entered') bookRef.current = withoutSent(bookRef.current, id);
-    if (became.kind === 'typed-only') {
-      bookRef.current = { ...bookRef.current, unheard: bookRef.current.unheard.map((one) => (one.id === id ? { ...one, isLeftToEnter: true } : one)) };
-      setIsTypedOnly(true);
+    if (became.kind === 'typed-only' || became.kind === 'command-entered') {
+      bookRef.current = { ...bookRef.current, unheard: bookRef.current.unheard.map((one) => (one.id === id ? { ...one, isInTerminal: true } : one)) };
+      setIsTypedOnly(became.kind === 'typed-only');
     }
     showWaiting();
     return !isLeft;
@@ -1192,6 +1193,7 @@ export function useTalkSession({
   const talk = useMemo<SessionTalk>(() => ({
     program, terminal, isRejoining, beginsBlank, hand: handGiven !== null && handGiven.session === sessionId ? handGiven.hand : null,
     needs: terminal === null ? null : talkView === null ? (isLongUnheard ? 'unheard' : null) : needsTerminalOf(talkView, isLongUnheard) ?? (isTypedOnly && talkView.stands !== 'ended' ? 'typed' : null),
+    command: talkView?.sending?.state.kind === 'command-entered' ? talkView.sending.id : null,
     view: talkView, turnMessage, waiting, heard, queue,
     shows: clearedInto ?? sessionId, goOnHereToo: () => void (isWantedHereTooRef.current = true), readModels: () => void readModels(),
   }), [beginsBlank, clearedInto, handGiven, heard, isLongUnheard, isRejoining, isTypedOnly, program, queue, readModels, sessionId, talkView, terminal, turnMessage, waiting]);

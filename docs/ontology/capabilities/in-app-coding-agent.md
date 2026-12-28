@@ -18,6 +18,7 @@ Runs the person's own Claude Code or Codex in a terminal of the app, with their 
 ## Includes
 - Opening, driving and stopping a talk, and going on with an earlier one of the same folder.
 - Offering the models that the Codex account has, and starting Codex with the one it takes by itself where the account lacks the one its settings name (`src-tauri/crates/agent-programs/src/codex/offered.rs`).
+- Running a command of the program that the person sends, with its terminal brought forward to show the menu or the result (`src-tauri/crates/terminal-host/src/talk/desk/typing.rs`).
 - A working turn that says how many concepts and relations it has written so far while it builds a first map or reports a plan, and nothing of it otherwise (`src/widgets/agent-talk-panel/ui/chat-panel/composer/composer-notices.tsx`); after a build it offers reading a named batch of capabilities from the code as the next step.
 - The vault handed in automatically as a server, and the classification that decides which requests are writes.
 - Capturing what the talk did so it can be reviewed afterwards.

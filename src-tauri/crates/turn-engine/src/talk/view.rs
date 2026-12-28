@@ -64,6 +64,9 @@ pub enum SentState {
     Typing,
     /// Return was pressed behind it, and the agent has not said it back yet.
     Entered,
+    /// It is a command, and Return was pressed behind it. The agent's terminal shows what came of it, and
+    /// nothing need be told here.
+    CommandEntered,
     /// The agent said it back: a line of the conversation has it.
     Sent,
     /// It may stand in the agent's input line still. The message goes from the view once it does not.

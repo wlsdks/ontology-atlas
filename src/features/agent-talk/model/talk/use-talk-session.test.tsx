@@ -153,6 +153,37 @@ describe('a conversation over the talk', () => {
     expect(users(now().events)).toHaveLength(1);
   });
 
+  it.each(['command-entered', 'typed-only'] as const)('rests after a command that was %s, and draws the turn that comes of it under the row that stands', async (kind) => {
+    const { talk, now, sent } = await working();
+    await act(async () => { talk.finish(); await sent; });
+    talk.next.send = { kind };
+    let next!: Promise<boolean>;
+    await act(async () => { next = now().send('/init'); });
+    const { id } = talk.did.sent[0]!;
+    if (kind === 'command-entered') await act(async () => talk.tell({ kind: 'sending', message: { id, text: '/init', state: { kind } } }));
+    await act(async () => { expect(await next).toBe(true); });
+    expect(now()).toMatchObject({ status: 'ready', error: null });
+    expect(now().talk).toMatchObject(kind === 'command-entered' ? { command: id, needs: null } : { command: null, needs: 'typed' });
+    expect(users(now().events)).toHaveLength(2);
+    await act(async () => { if (kind === 'command-entered') talk.tell({ kind: 'sending-became', state: { kind: 'sent' } }); talk.begin('/init'); });
+    expect(now().status).toBe('thinking');
+    expect(now().talk).toMatchObject({ command: null, needs: null });
+    expect(users(now().events)).toHaveLength(2);
+    await act(async () => talk.finish());
+    await waitFor(() => expect(now().status).toBe('ready'));
+  });
+
+  it('rests as well after a command that opened its terminal', async () => {
+    const { talk, now } = await ended();
+    let next!: Promise<boolean>;
+    await act(async () => { next = now().send('/usage'); });
+    await waitFor(() => expect(now().talk.terminal).toBe('terminal-2'));
+    await act(async () => talk.tell({ kind: 'heard', hears: 'yes', lastHeardAt: null }, { kind: 'sending', message: { id: 'of-the-terminal', text: '/usage', state: { kind: 'command-entered' } } }));
+    await act(async () => { expect(await next).toBe(true); });
+    expect(now()).toMatchObject({ status: 'ready', error: null });
+    expect(now().talk.command).toBe('of-the-terminal');
+  });
+
   it('takes up a message that waited as a turn of its own, under the rules asked for it', async () => {
     const turnReadOnly = vi.fn(({ text }: { text: string }) => text === 'Second');
     const { talk, now, sent } = await working({ turnReadOnly });

@@ -442,14 +442,34 @@ fn a_command_typed_in_the_terminal_locks_nothing_once_its_menu_is_closed() {
 }
 
 #[test]
-fn a_command_is_typed_and_left_for_the_person_to_enter() {
-    for command in ["/model", "!rm a"] {
-        let scene = Scene::resting();
-        assert_eq!(scene.send(command), Ok(Sent::TypedOnly));
-        thread::sleep(Duration::from_millis(600));
-        assert_eq!(scene.keys(), [""; 0]);
-        assert_eq!(scene.send("hello"), Err(NotTyped::HalfTyped));
-    }
+fn a_command_is_entered_though_its_list_stands_below_and_nothing_waits_for_it_to_be_said_back() {
+    let scene = Scene::resting();
+    assert_eq!(scene.send("/model"), Ok(Sent::CommandEntered));
+    scene.until_state(Some(SentState::CommandEntered));
+    // Its menu is the person's, and no message chooses in it.
+    assert_eq!(scene.keys(), ["opened a menu"]);
+    assert_eq!(scene.send("hello"), Err(NotTyped::MenuStands));
+    scene.types("\x1b");
+    assert_eq!(scene.send("hello"), Ok(Sent::Entered));
+    scene.until_state(Some(SentState::Sent));
+}
+
+#[test]
+fn a_command_of_which_only_the_end_stands_there_is_not_entered() {
+    let scene = Scene::resting();
+    scene.does("cuts a paste");
+    let why = WhyNotEntered::NotThere;
+    assert_eq!(scene.send("/model"), Ok(Sent::NotEntered(why)));
+    assert_eq!(scene.keys(), [""; 0]);
+}
+
+#[test]
+fn a_line_for_the_shell_is_typed_and_left_for_the_person_to_enter() {
+    let scene = Scene::resting();
+    assert_eq!(scene.send("!rm a"), Ok(Sent::TypedOnly));
+    thread::sleep(Duration::from_millis(600));
+    assert_eq!(scene.keys(), [""; 0]);
+    assert_eq!(scene.send("hello"), Err(NotTyped::HalfTyped));
 }
 
 #[test]

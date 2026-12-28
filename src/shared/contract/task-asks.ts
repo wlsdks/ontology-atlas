@@ -394,7 +394,7 @@ id: ItemKey,
  */
 text: string, state: SentState, };
 
-export type SentState = { "kind": "typing" } | { "kind": "entered" } | { "kind": "sent" } | { "kind": "not-entered", why: WhyNotEntered, } | { "kind": "not-told" };
+export type SentState = { "kind": "typing" } | { "kind": "entered" } | { "kind": "command-entered" } | { "kind": "sent" } | { "kind": "not-entered", why: WhyNotEntered, } | { "kind": "not-told" };
 
 /**
  * What the person did with it. It never goes back.
@@ -623,7 +623,7 @@ handFor?: WrittenBy | null, };
 /**
  * What became of the message in the terminal. The conversation goes on telling it.
  */
-export type TalkSent = { "kind": "entered" } | { "kind": "typed-only" } | { "kind": "known" } | { "kind": "needs-new-start" } | { "kind": "not-entered", why: WhyNotEntered, };
+export type TalkSent = { "kind": "entered" } | { "kind": "command-entered" } | { "kind": "typed-only" } | { "kind": "known" } | { "kind": "needs-new-start" } | { "kind": "not-entered", why: WhyNotEntered, };
 
 export type TalkStanding = "no-turn" | "works" | "asks" | "asks-elsewhere" | "answered" | "stopped" | "failed" | "unknown" | "ended";
 
