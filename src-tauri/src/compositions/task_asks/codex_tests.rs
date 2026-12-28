@@ -103,6 +103,33 @@ fn a_model_the_account_lacks_is_never_what_a_talk_begins_or_goes_on_with() {
 }
 
 #[test]
+fn how_long_a_model_thinks_is_named_where_it_can_and_left_out_where_it_cannot() {
+    let (desk, asked) = PanelDesk::of_codex("look");
+    desk.codex_settings_name("luna");
+    for (effort, is_called) in [
+        ("high", Some("--config=model_reasoning_effort=\"high\"")),
+        ("xhigh", None),
+    ] {
+        let mut another = asked.clone();
+        another["id"] = json!(Uuid::new_v4());
+        another["model"] = json!("small");
+        another["effort"] = json!(effort);
+        let opened = desk.opens(&another).unwrap();
+        desk.waits("its answer", &opened["terminal"], |view| {
+            view.stands == TalkStanding::Answered
+        });
+        let called = desk.codex_was_called_with().unwrap();
+        let named = called
+            .iter()
+            .find(|word| word.contains("model_reasoning_effort"));
+        assert_eq!(named.map(String::as_str), is_called);
+    }
+    let mut no_word = asked;
+    no_word["effort"] = json!("high\" x");
+    desk.opens(&no_word).unwrap_err();
+}
+
+#[test]
 fn what_codex_cannot_be_held_to_starts_nothing_and_is_named() {
     let (desk, asked) = PanelDesk::of_codex("look");
     let with = |field: &str, is: Value| {

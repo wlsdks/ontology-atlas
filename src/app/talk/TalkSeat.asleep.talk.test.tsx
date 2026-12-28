@@ -1,5 +1,5 @@
 /** The talk over a terminal that stands open as the app opens: a kept conversation is there at once, and no terminal opens before the person's first message. */
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -95,15 +95,13 @@ it('lets the person choose who answers before anything starts, and says who will
   await openApp();
   const says = () => screen.getByTestId('talk-says');
   expect(says()).toHaveTextContent('Claude Code');
-  fireEvent.click(screen.getByRole('combobox', { name: 'runtimePicker' }));
+  fireEvent.click(screen.getByTestId('talk-runtime'));
   expect(says(), 'looking at the choices is no press on the box').toHaveTextContent('folderTalk.foot.asleep');
-  fireEvent.click(screen.getByRole('option', { name: 'Codex' }));
-  await waitFor(() => expect(says()).toHaveTextContent('Codex'));
-  await act(async () => {});
-  expect(says()).toHaveTextContent('folderTalk.foot.asleep');
-  nothing();
-  act(() => box().focus());
+  fireEvent.click(within(screen.getByRole('group', { name: 'Codex' })).getAllByRole('option')[0]!);
+  await waitFor(() => expect(box(), 'the one picked is there to be written to').toHaveFocus());
   await waitFor(() => expect(status()).toBe('ready'));
+  expect(screen.getByTestId('talk-runtime')).toHaveTextContent('Codex');
+  expect(claude.asksToOpen).toBe(0);
 });
 
 it('wakes at a pressed question, which waits in the box to be sent', async () => {

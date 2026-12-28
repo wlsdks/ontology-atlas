@@ -253,15 +253,16 @@ export function measureEdgeFitObstacle(canvas: Element, side: "left" | "right"):
 }
 
 /**
- * How far in from the canvas's right edge the talk panel reaches, or 0. It stays when a concept's
- * panel folds, so a fit made without that panel still leaves its room.
+ * How far in from the canvas's right edge the talk reaches, or 0. It stays when a concept's panel
+ * folds, so a fit made without that panel still leaves its room. Read from the room the page holds
+ * for the talk: the panel is drawn by code that comes after the map's first fit.
  */
 export function measureTalkReach(canvas: Element): number {
   const c = canvas.getBoundingClientRect();
   let reach = 0;
-  for (const panel of canvas.ownerDocument.querySelectorAll('[data-dock-frame="open"]')) {
-    const box = panel.getBoundingClientRect();
-    if (!isShownObstacle(canvas, panel, box) || box.left >= c.right || box.right <= c.left) continue;
+  for (const room of canvas.ownerDocument.querySelectorAll('[data-talk-room]')) {
+    const box = room.getBoundingClientRect();
+    if (!isShownObstacle(canvas, room, box) || box.left >= c.right || box.right <= c.left) continue;
     reach = Math.max(reach, c.right - box.left);
   }
   return Math.round(reach);

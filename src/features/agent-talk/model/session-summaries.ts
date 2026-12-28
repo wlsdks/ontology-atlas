@@ -1,5 +1,9 @@
+import type { TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
+
 export interface TalkSessionSummary {
   sessionId: string;
+  /** The agent it was with. */
+  program?: TalkProgramId;
   cwd: string;
   title: string | null;
   updatedAt: string | null;

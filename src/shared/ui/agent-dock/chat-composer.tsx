@@ -1,5 +1,5 @@
 import { ArrowUp, Square } from 'lucide-react';
-import type { KeyboardEvent, MouseEventHandler, ReactNode, RefObject } from 'react';
+import type { KeyboardEvent, MouseEventHandler, RefObject } from 'react';
 
 import { COMPOSER_MIN_ROWS } from '@/shared/lib/agent-chat/composer-growth';
 import { firstPress } from '@/shared/lib/first-press';
@@ -8,27 +8,11 @@ import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { sendsMessage } from '@/shared/lib/keyboard/sends-message';
 import { chatTextSize } from '@/shared/lib/preferences/text-size';
 
-import { badgeClass } from '../badge-class';
 import { Chip } from '../controls/controls';
 import { Textarea } from '../fields/input';
 import { Tooltip } from '../hints/tooltip';
 import { ICON_SIZE } from '../tokens/icon-size';
 import { CHAT_SEND_BUTTON_CLASS } from './chat-composer-card';
-
-/** What the keys do, at the box's upper right for as long as nothing is written in it. */
-export function ComposerHint({ testId, children }: { testId: string; children: ReactNode }) {
-  return (
-    <span
-      data-testid={testId}
-      className={badgeClass({
-        shape: 'micro',
-        className: 'pointer-events-none absolute right-3 top-3 bg-[color:var(--color-overlay-2)] text-[color:var(--color-text-quaternary)]',
-      })}
-    >
-      {children}
-    </span>
-  );
-}
 
 export interface ComposerTextProps {
   inputRef: RefObject<HTMLTextAreaElement | null>;
@@ -41,15 +25,14 @@ export interface ComposerTextProps {
   text: string;
   onWrite: (text: string) => void;
   isDisabled?: boolean;
-  isFocused: boolean;
-  onFocusChange: (isFocused: boolean) => void;
+  onFocusChange?: (isFocused: boolean) => void;
   /** A key for something other than the text; `true` when it was taken. No Enter of a composition comes here. */
   takesKey?: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean;
   onSubmit: () => void;
 }
 
 /** The text of a message: the key a person chose sends it, and Enter breaks the line where it does not. */
-export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label, placeholder, text, onWrite, isDisabled = false, isFocused, onFocusChange, takesKey, onSubmit }: ComposerTextProps) {
+export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label, placeholder, text, onWrite, isDisabled = false, onFocusChange, takesKey, onSubmit }: ComposerTextProps) {
   useCaretAfterText(inputRef);
   const textSize = chatTextSize.use();
   return (
@@ -58,7 +41,7 @@ export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label,
         ref={inputRef}
         aria-label={label}
         data-testid={testId}
-        placeholder={isFocused && text.length === 0 ? '' : placeholder}
+        placeholder={placeholder}
         frame="bare"
         className="w-full"
         rows={COMPOSER_MIN_ROWS}
@@ -70,8 +53,8 @@ export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label,
           transitionDuration: 'var(--motion-base)',
           transitionTimingFunction: 'var(--motion-ease)',
         }}
-        onFocus={() => onFocusChange(true)}
-        onBlur={() => onFocusChange(false)}
+        onFocus={() => onFocusChange?.(true)}
+        onBlur={() => onFocusChange?.(false)}
         onChange={(event) => onWrite(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && isImeComposing(event)) return;

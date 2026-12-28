@@ -27,6 +27,7 @@ interface Dependencies {
   domeRuntimeRef: RefObject<DomeRuntime | null>;
   hasInitializedRef: RefObject<boolean>;
   realmDataRef: RefObject<RealmRuntimeData | null>;
+  talkReachRef: RefObject<number>;
 }
 
 /**
@@ -51,7 +52,7 @@ export function useKeptLeftView(dependencies: Dependencies): void {
       keepLeftView(d.dataSourceKey, {
         view: d.view3dRef.current ? "neural" : "flat",
         slug: d.focusedSlugRef.current,
-        fitted: { ...d.viewportRef.current, concepts: d.worldRef.current.nodes.length },
+        fitted: { ...d.viewportRef.current, talk: d.talkReachRef.current, concepts: d.worldRef.current.nodes.length },
         camera,
         overviewScale: d.overviewScaleRef.current,
         userDriven: d.userDrivenCameraRef.current,

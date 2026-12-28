@@ -47,8 +47,14 @@ restarts; leaving for another screen, or the code reader taking the room, writes
 - A press anywhere in the message card that is not a button puts the cursor in its field.
 - Its first words say what Moru does here, with at most three questions, each about a count the map shows; a
   count of nothing leaves its question out, and with a concept chosen the questions are about that concept.
-- Before anything starts, a line at the box's foot says that a press on the box starts the one named in the head.
-  Opening or changing the menu there starts nothing, and the line names the choice.
+  They stand at the foot, over the box they fill.
+- Where the folder has chats of before and none is open, the five latest stand in place of those words
+  (`PastTalks.tsx`), one line each with when it was last used; the rest are under past conversations in the head.
+  Both lists hold the chats of every agent that can be picked here, with its mark where there is more than one. A
+  press on another agent's chat goes to that agent with that chat, and its answer under way goes on as at any pick.
+- Before anything starts, a line at the box's foot says that a press on the box starts the one named beside Send.
+  Opening the choice there starts nothing. Picking another agent goes on to its box, and its program still
+  starts at the first message only.
 - With nobody ready to answer, the ways to get somebody come when the person goes into the box.
 - A request another screen hands over for any agent (Review's **Ask an agent**, **Ask an agent for a branch**, a
   harness fix, a map check's link, a first map from code) opens the panel with nobody ready too: it stands whole in
@@ -57,12 +63,19 @@ restarts; leaving for another screen, or the code reader taking the room, writes
 - An agent that did not start is said in one line over the box, with **Sign in** or **Try again**, and the words
   stay in the box unsent. A second failure shows its cause and the check, as any other failure.
 - The head is one row (`TalkHead`, `src/shared/ui/agent-dock/talk-head.tsx`): Moru's name, or the name of a fix or a
-  question, the menu of who answers, the button that hides the panel, and Moru. The title is read out only. A fix
-  names its program without a menu. The sentence on where what is sent goes stands over the box until the first
-  message, and is the last line of that menu from then on, also where only one can answer. The Library, project,
+  question, past conversations, a new one, the button that hides the panel, and Moru. The title is read out only. A fix
+  names its program beside Send without a choice. The sentence on where what is sent goes stands over the box until
+  the first message, and is the last line of the sheet of who answers from then on, also where only one can answer. The Library, project,
   Unknowns and organization docks wear the same head, named by what they are about.
 - No line parts a conversation: turns, the next steps and the tool rows are told apart by space. A stop is one quiet
   line, live and kept alike; a failure keeps its box.
+- A command is one strip (`chat-command-strip.tsx`) with its own text, whether it runs, failed or never finished, and
+  how long it took from one second on. What it printed is in the terminal.
+- A trouble the person can mend (a sign-in, a limit, a model the account lacks, a chat open elsewhere) is a quiet card
+  with a warning mark; only one they cannot is red. For a model the account lacks the card offers those it has, without
+  the one refused. A pick there, or beside Send, gives the words back in the box for Enter to send.
+- While an answer runs the box says that words written now go out after it. The state is in words only while a turn
+  runs, in a narrow panel as its time alone; at rest and beside a trouble's card it is read out and not shown.
 
 #### Moru stands for the hidden panel (2026-12-26, desktop app only)
 
@@ -312,9 +325,9 @@ order (the coding agent, Add an API key, Use a local model) and no box.
 
 #### A turn the app ends is named (2026-12-23, desktop app only)
 On every screen with a coding agent, a turn can end before its answer without
-the person pressing Stop: another agent is picked or seated in the dock, or the
-conversation closes with its screen. A pressed request goes once to the agent
-the person picked while it ran. Anything else, typed questions included, is
+the person pressing Stop: another agent is picked or seated in a dock whose turns
+end with their screen, or the conversation closes with its screen. There a pressed
+request goes once to the agent the person picked while it ran. Anything else, typed questions included, is
 named in a message that says which of the two ended it. A turn that only reads,
 that holds the folder, or that goes on out of sight is not ended by a
 conversation of another screen. While the Library is on screen, a refresh of
@@ -391,24 +404,41 @@ A dock opens with the tool of the conversation its own folder keeps out of
 sight, the one that asks first, whatever another folder keeps.
 
 #### Choosing who answers (2026-12-15)
-One menu in the panel's head lists everyone who can answer in either
-dock: **Your coding agents** (each ready tool, or the tool's models), then
-**Direct to a model** (each vendor with a stored key, and a local model once its
-address and model are verified), each named with
-its kind beneath. A dock with only one kind keeps a plain list. Choosing swaps
-the dock and what the menu says at once, even while a coding agent is
-ready, and focus moves to the new dock's picker. The choice is remembered on
+Beside Send stands who answers: the agent, its model, and how long it thinks once
+that was chosen. A press opens one sheet over the message box
+(`AnswererPicker`, `src/shared/ui/agent-dock/answerer-sheet.tsx`) with a group for
+every ready coding agent and its models, then **Direct to a model** (each vendor
+with a stored key, and a local model once its address and model are verified).
+
+- **Another agent is one press.** A press on another agent's model shows that agent's
+  conversation with that model chosen, and the message box takes the next words.
+  The agent's heading says that it has its own chat. The model waits for the conversation to be on the screen,
+  whether it begins, goes on or was out of sight (`picked-ahead.ts`).
+- **How long it thinks** stands under the list for the model that is chosen, with only
+  the steps that model has: Claude Code gets `--effort`, Codex
+  `model_reasoning_effort`, each for this conversation alone. Without a choice
+  neither is passed. A step that a newly chosen model lacks is dropped.
+- **While a turn runs** the agent at work keeps its model and says when it can change;
+  another agent can still be picked, and the turn goes on out of sight. What is sent to
+  the one picked waits for it, because a folder has one agent: a card names the agent
+  that works and has its **Stop**. The chat of before stands above that
+  card, and nothing is started or ended to draw it. Where a turn ends with its screen, as a question of the
+  Library or about other code does, the headings say that a pick stops the answer.
+  A direct connection waits.
+- An agent that has not told its models yet says so in place of the thinking steps.
+- A model of the same agent leaves the sheet open, one of another agent closes it.
+- The sheet's last line says where what is sent goes.
+
+The choice between a coding agent and a direct connection is remembered on
 this computer (`ontology-atlas:dock-answerer`, `src/shared/lib/llm-connection/dock-answerer.ts`);
 a remembered answerer that is no longer set up falls back to the usual rule:
 the ready coding agent, else the first direct connection. Under that rule a
 dock opened before detection found the coding agent moves to it once it is
 found. Requests only a
 coding agent can take, such as an investigation or a chat opened from
-Settings, make it the answerer. The consent sheet stands under that menu, and
-it asks again for every other folder or connection, including one accepted
-before: nothing reaches a provider or folder the sheet did not name. While a
-turn runs the other answerers stay listed with "after this turn" and cannot be
-picked; on the coding-agent dock its own tools and models stay as before.
+Settings, make it the answerer. The consent sheet asks again for every other
+folder or connection, including one accepted before: nothing reaches a provider or
+folder the sheet did not name.
 
 #### Fix sessions (2026-12-20, desktop app only)
 A fix the map's workarounds lens starts ([map](README.md#workarounds)) runs
@@ -477,12 +507,13 @@ holds here.
   benefits remain unmeasured. [Contract and limits](../../contracts/task-meaning-review.md).
 - **Which agents chat here** — A chat opens for Claude Code and Codex, each the person's own program in a terminal of Atlas, with its own settings and sign-in. What asks first is what the person's settings of that program say; **Ask before every write** makes each write ask, and a screen that only reads lets none through, for both. Codex cannot be held to the rules of one screen, so a Library request, a check, a round and a fix ask for Claude Code in words and send nothing. A question the program asks can be answered here or in its terminal, and the first answer counts. An answer ends with the call it answers: Atlas offers one yes and one no, and a lasting allow is made in the program. This remains execution permission, not a semantic acceptance or code-verification receipt.
 - **Which model answers.** Claude Code is offered by the names it documents (`models-of-talk.ts`). What Codex has depends on the account, so opening the list of who answers asks the person's own `codex app-server` (`talk_models`, `src-tauri/crates/agent-programs/src/codex/offered.rs`), run by their shell as in a terminal of Atlas's, so with the same account and settings; a panel that is only looked at asks nothing. It is greeted with the name `ontology-atlas`, which Codex may pass on to its maker with the question. Before each start of Codex Rust asks the same, unless it did in the last five minutes, and where an account on a ChatGPT plan lacks the model that was picked, answered last in the conversation, or stands in the person's settings, the one Codex takes by itself is named for this conversation alone. One line says which gave way to which, and no settings file is written. Codex that says nothing within eight seconds, is used with an API key or another address, or runs on another maker's models, starts as its settings say, since its list then does not tell what would answer. A refused model that still comes back has a card of its own (`trouble.model`).
+- **Commands (2026-12-28).** A message that begins with `/` is entered in the terminal of the conversation, also where it is the first one, and that comes forward with the menu or the result; **Back to the conversation** or a turn that the command began brings the panel back. It ends no turn as failed where it began none. One that begins with `!` is typed there and waits for the person's own Enter, since the program runs it in the shell without a question. Work's box does the same (`src-tauri/crates/terminal-host/src/talk/desk/typing.rs`).
 - **A request that says too little says so (2026-12-24).** A tool approval Atlas cannot match to a described call is refused without a card, and the conversation says so in one line per request of the person: Atlas could not tell what it would change, so ask the agent to check what is there and try again. The line does not say that nothing changed, since an earlier approval of the same call may have written. A card prints the whole command the request carries under the agent's own title, cut at two lines, unless that title is already the command. An argument list is quoted, a hidden or blank-drawing character is spelled out, two or more blank lines and a run of 24 or more spaces are replaced by their count, every argument beside `command`, `description` and `timeout` stands under it as `key: value`, and while more lies below the visible part the card says so in words. A change that names files only in a list or a diff shows those paths; one with no arguments, no listed file and no diff says the agent did not say which files. What is asked, allowed and refused is unchanged.
 - **What asks and what does not (2026-12-27).** A read, a search, a command and a file write ask or not as the person's own settings of Claude Code or Codex say; Atlas answers no card for the person. Atlas's own map tools are judged in Rust (`src-tauri/crates/turn-judge`): those that read or add to the map run without a question, `patch_concept`, `connect_project_source`, `finalize_project_meaning` and the readers of a folder do so only where what they are given stays in the opened folders and keeps the text of a concept, and every other one asks, a deletion and a merge always. An Atlas tool that another server offers under the same name is refused. A message that only reads writes nothing, and a screen's own rule may refuse or ask, never allow.
 - **Ask before every write (Settings → Agents, off by default, kept on this Mac).** Every write then asks, but for a command that the person's or the project's own settings of the program allow. A source-bound investigation asks before each write whatever the setting says. A stricter rule holds at once where the program confirms it; otherwise the program is started again under it, and Atlas says what that ended. What a turn wrote in the folder can be undone; a turn that Atlas could not keep says so once.
 - **The program's own mode.** The mode is the one the person's settings of the program name, or Plan. One line names both modes when the program moves into one that may write without asking while no stricter rule holds. The chat also closes a card whose question the program took back, and says of a write allowed just before a stop that it may have happened.
 - **A lasting allow is the program's.** Commands that the person's or the project's own settings of the program allow still run without a question, which the caption of Ask before every write says.
-- **The tool and model stay chosen (2026-11-16).** The tool picked in a folder, and the model picked for that tool in that folder, are kept in this Mac's app storage. The next conversation in that folder, on any of the four screens, opens on that tool and starts the program with that model. An entry that no longer names a usable tool or an offered model is ignored. A tool another entry asked for by name, or a conversation still running out of sight, keeps its own tool. Unattended Library rounds do not read the kept model. Clearing recent folders under Settings → Privacy · data clears these kept tools and models as well.
+- **The tool and model stay chosen (2026-11-16).** The tool picked in a folder, and the model and the thinking length picked for that tool in that folder, are kept in this Mac's app storage. The next conversation in that folder, on any of the four screens, opens on that tool and starts the program with that model. An entry that no longer names a usable tool or an offered model is ignored. A tool another entry asked for by name, or a conversation still running out of sight, keeps its own tool. Unattended Library rounds do not read the kept model. A conversation that goes on takes neither the kept model nor the kept length. Clearing recent folders under Settings → Privacy · data clears all of these as well.
 - Clicking the **「Agent」** button in the top toolbar opens a tall vertical panel on the right side of the map. When the panel opens, the map and node info areas shift together to adjust their width. The button is not rendered at all if it would do nothing.
 - The outer dock continues to yield space to the map width, but the actual conversation surface stands as a panel with 12px spacing on the top, bottom, and right sides. Its borders, radius, and shadows share existing panel tokens used by INDEX and node details, with agent and API-key conversations sharing the same form. The top and vertical map controls on the left side of the panel are attached 12px from each side of the seam, totaling a 24px gap, moving in sync with the dock's timing and curvature.
 - **No key and no agent.** The dock leads with one way in, the person's own Claude Code, whose press opens Claude's row on the Agents page. **Other ways to answer** folds **Add an API key** and **Use a local model**, both opening Agents › Models, and a sentence that Codex signs in from the terminal, with no press, over the account Codex needs and that what it reads goes to OpenAI (`src/widgets/vault-agent-panel/ui/AgentChooseConnection.tsx`).
@@ -502,7 +533,7 @@ holds here.
 - **A stopped turn says so (2026-12-23).** After Stop, one quiet line under the turn says it: that nothing was written when nothing had come back, otherwise that what stands there is all that arrived, so a cut answer never reads as a whole one. The call the stop cut off reads **Stopped**, not **Failed**, though the agent reports it as failed. The line stays under that answer after the next message and when the conversation is opened again, and an answer that failed keeps one too, until the app is quit.
 - **A connection that does not finish starting can be stopped (2026-09-26).** While the tool starts, **Stop** stands beside Send, as it does during a turn. It ends the attempt through the same path closing the dock takes (a process the attempt launched is stopped even if it answers later), keeps the draft in the composer, and the well says the tool was not started and nothing was sent, with **Connect again**. A stopped conversation does not reconnect on its own: the Library's dock, which is put away rather than closed, reopens on the stopped state; Connect again, New chat, or a door that brings a new request starts it.
 - **A conversation that ends takes its programs with it (2026-12-23).** When the tool's own program ends without being asked, as in a crash, Atlas ends what it started, such as the agent and its MCP servers, before the conversation says that it ended. On macOS they are asked first and get up to two seconds. So nothing goes on working in the folder with no screen showing it. Stop, closing the conversation and quitting end the same programs. A program the agent set apart from itself, such as a background shell, is the agent's own to end.
-- **Next steps are measured and a press sends (2026-11-18).** The coding-agent conversation offers at most three measured fixes plus the whole-map check, each a number the app counted from this folder's map and above zero, in a fixed order: **Build the first map** (nothing beyond the starter concepts; **Connect the code folder first** stands in its place while the project has no code folder), **Work out what N concepts depend on** (capabilities with neither `depends_on` nor an element), **Connect N concepts that stand alone** (concepts outside the main group), **Rename N concepts that read like code** (a title that is a path, a file name, or a word in camelCase, snake_case or with a joined Service, Manager, Controller, Handler or Util suffix), **Update N concepts whose code changed** (a cited file changed after the document, only where the desktop app read Git), and last, the read-only **Check the whole map**. A built map with none of these facts shows only "Nothing left to check right now.", or "Nothing counted to fix right now." where changed code could not be measured; coverage and areas no concept touches are not counted yet. Each choice is a raised button with the kind's glyph, the label and one line saying the measured fact. Hover and keyboard focus give it an accent edge, a soft accent ring and a spotlight that follows the pointer, and the card lifts a pixel inside a hit box that stays put; the group is one tab stop with arrow keys between choices, and the rows rise in one after another once the answer settles (in place under reduced motion). Pressing one sends its request at once as the person's turn, naming the counts it was measured from and at most twelve slugs, each only when it has the plain `kind-folder/lower-case-words` shape and inside a list the request calls data, never instructions (any other slug is counted, not named); a write request asks the agent to do the work and report what changed, and the folder's approval setting still decides which writes show a card. With a concept picked, the two rows about it (what it does, what a change to it reaches) send too, naming only its slug; when that slug does not have the plain shape the row fills the message box instead, for the person to read first. Escape from a choice returns to the message box. Nothing is pressed or focused for the person. The steps appear in the empty conversation and after a turn the person started, typed or pressed, that ended with an answer, while the session is ready, no permission card or error is present and the composer is empty; never after Stop, an error or a request the app composed. **Done for now** hides them until the person's next typed turn. Under the empty conversation one line says that what the agent reads goes to that tool's provider. Creating the steps makes no model call.
+- **Next steps are measured and a press sends (2026-11-18).** The coding-agent conversation offers at most three measured fixes plus the whole-map check, each a number the app counted from this folder's map and above zero, in a fixed order: **Build the first map** (nothing beyond the starter concepts; **Connect the code folder first** stands in its place while the project has no code folder), **Work out what N concepts depend on** (capabilities with neither `depends_on` nor an element), **Connect N concepts that stand alone** (concepts outside the main group), **Rename N concepts that read like code** (a title that is a path, a file name, or a word in camelCase, snake_case or with a joined Service, Manager, Controller, Handler or Util suffix), **Update N concepts whose code changed** (a cited file changed after the document, only where the desktop app read Git), and last, the read-only **Check the whole map**. A built map with none of these facts shows only "Nothing left to check right now.", or "Nothing counted to fix right now." where changed code could not be measured; coverage and areas no concept touches are not counted yet. Each choice is one quiet line, the same row as a question of the panel at rest, so that it never outweighs the answer above it; the measured fact is read on hover and by a screen reader. The group is one tab stop with arrow keys between choices. Pressing one sends its request at once as the person's turn, naming the counts it was measured from and at most twelve slugs, each only when it has the plain `kind-folder/lower-case-words` shape and inside a list the request calls data, never instructions (any other slug is counted, not named); a write request asks the agent to do the work and report what changed, and the folder's approval setting still decides which writes show a card. With a concept picked, the two rows about it (what it does, what a change to it reaches) send too, naming only its slug; when that slug does not have the plain shape the row fills the message box instead, for the person to read first. Escape from a choice returns to the message box. Nothing is pressed or focused for the person. The steps appear in the empty conversation and after a turn the person started, typed or pressed, that ended with an answer, while the session is ready, no permission card or error is present and the composer is empty; never after Stop, an error or a request the app composed. **Done for now** hides them until the person's next typed turn. Under the empty conversation one line says that what the agent reads goes to that tool's provider. Creating the steps makes no model call.
 - Those recommendations remain continuous while the same vault is re-read after a save: the last current health and source handle stay usable until the replacement manifest arrives, but never while switching folders. A completed `connect_project_source` or `disconnect_project_source` receipt invalidates the project-source sidecar summary even though no ontology Markdown changed, so a finished source action is replaced by the next applicable prompt instead of being recommended again.
 - While the agent panel is open, the left INDEX temporarily collapses without changing its saved default state, yielding map width. Closing the conversation restores the original INDEX preference; opening the collapsed INDEX tab directly closes the agent panel so both auxiliary panels do not compress the map simultaneously.
 - Thought fragments and tool calls generated from a single user message are collected into a single line of the default-collapsed **「Process · N steps」**. During execution, only the indigo dot and step count update, while the agent's response is read in a separate body. Expanding it when needed reveals both the original order and target nodes, with thought Markdown rendered as actual bold, code, and lists.
