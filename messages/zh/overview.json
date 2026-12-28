@@ -4,7 +4,7 @@
       "eye": "面向 AI 智能体的开发环境（ADE）",
       "head1": "把开发交给多个 AI 智能体，",
       "head2": "先看它们没做什么。",
-      "lead": "代码地图由你和智能体共用，没做的事由智能体汇报，两个任务改了同一部分，Atlas 会提醒你。",
+      "lead": "没做的事由智能体汇报，两个任务改了代码地图的同一部分，Atlas 会提醒你。",
       "today": {
         "tasks": "交任务",
         "tasksWith": "Claude Code",
@@ -12,8 +12,7 @@
         "chatWith": "Claude Code、Codex",
         "map": "连接地图",
         "mapWith": "支持 MCP 的智能体"
-      },
-      "caption": "这是示意图。应用里一次打开一个任务。"
+      }
     },
     "wait": {
       "head": "运行命令之前，它会先问你。",
@@ -49,43 +48,19 @@
   },
   "scenes": {
     "start": {
-      "alt": "四个任务的终端围着代码地图。一个已完成，报告了 1 件没有做的事；一个想运行命令，正在等你回答；另外两个在工作中。地图上写着两个任务都改了支付部分。",
+      "alt": "四个任务像卡片一样叠在一起。最前面的已完成，报告了 1 件没有做的事；一个在等你回答；另外两个在工作中。",
       "stock": "库存不足时提醒",
       "phone": "按手机号查订单",
       "refund": "退款邮件加上订单号",
       "free": "修复免运费问题",
-      "askedStock": "库存不足时提醒我。",
-      "askedPhone": "按手机号也要能查到订单。",
-      "askedRefund": "在退款邮件里加上订单号。",
       "askedFree": "满 200 元还收运费，修一下。",
-      "stockFinds": "库存只在一个地方减少。",
-      "stockPlans": "我再确认不会提醒两次。",
-      "phoneFinds": "现在只能按订单号查。",
-      "phonePlans": "付款人的手机号也一起查。",
-      "refundFinds": "邮件里没有订单号。",
-      "refundPlans": "我先往测试邮箱发一封。",
-      "freeFinds": "它比较的是折后金额，不是折前金额。",
-      "mailTitle": "退款已完成",
-      "freeFrom": "200",
       "working": "工作中",
       "waits": "等你回答",
-      "done": "已完成",
-      "asks": "它想运行一条命令",
-      "allow": "仅允许一次",
-      "deny": "拒绝",
       "report": "智能体的报告",
       "leftOut": "1 件没有做",
       "leftOutWhat": "订单记录页面没有改。",
       "unchecked": "2 件没有检查",
-      "uncheckedWhat": "真实支付页面、今天之前付款的订单",
-      "both": "两个任务都改了支付部分",
-      "map": "代码地图",
-      "mapOf": "每个任务改动的部分",
-      "place-order": "订单",
-      "place-inventory": "库存",
-      "place-support": "客服",
-      "place-fulfillment": "配送",
-      "place-payment": "支付"
+      "uncheckedWhat": "真实支付页面、今天之前付款的订单"
     },
     "wait": {
       "alt": "退款邮件任务想运行一条命令，正在等你回答。可以仅允许一次，也可以拒绝。",
