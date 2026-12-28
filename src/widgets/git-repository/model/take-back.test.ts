@@ -4,7 +4,7 @@ import { canTakeBack } from "./take-back";
 import type { PastCommits } from "./use-past-commits";
 
 const past = (...hashes: string[]): PastCommits => ({
-  commits: hashes.map((hash) => ({ hash, shortHash: hash, subject: "", author: "", isoTime: "", merge: hash.startsWith("merge") })), from: hashes[0]!, more: false, query: null, head: hashes[0]!,
+  commits: hashes.map((hash) => ({ hash, shortHash: hash, subject: "", author: "", isoTime: "", merge: hash.startsWith("merge"), brought: null, broughtBy: null, pullRequestTitle: null, tags: [] })), from: hashes[0]!, more: false, query: null, head: hashes[0]!,
 });
 const unpushed = { headHash: "new", aheadHashes: ["new"], hasOrigin: true };
 

@@ -15,7 +15,7 @@
     "category": "为交给 AI 智能体的工作而做的桌面应用",
     "titleLine1": "“做完了。”智能体说。",
     "titleLine2": "“没做的事在这里。”",
-    "example": "示例：一家小型网店的代码。",
+    "example": "我们以一家小型网店写的示例。",
     "lead": "写下要做的事，Atlas 就会在单独的分支和文件夹里启动你自己的 Claude Code。它停下后，先看 Atlas 请它写的报告，再看改动的文件。",
     "saidAlt": "有人交代：满 50 美元的订单还在收运费，修一下。Claude Code 改了 3 个文件，运行了 2 条命令，读了 3 个文件，最后说：修好了，214 个测试全部通过。",
     "leftOutAlt": "Claude Code 的报告，4 分钟前结束。没有做的事：订单历史页面，免运费的订单仍显示 3 美元运费。没有检查的事：真实的支付页面，以及今天之前付款的订单。"
@@ -28,7 +28,7 @@
     "stock": "库存不足时提醒"
   },
   "answer": {
-    "waits": "四个任务里，有\u2060一\u2060个在等你回答。",
+    "waits": "四个任务里，有⁠一⁠个在等你回答。",
     "allowed": "正在运行。没有智能体在等你了。",
     "denied": "没有运行。没有智能体在等你了。",
     "allow": "仅允许一次",
@@ -53,7 +53,7 @@
     "runsAlt": "正在运行 rg -n stock src。"
   },
   "teach": {
-    "title": "也可以教它客\u2060户组织的工作。",
+    "title": "也可以教它客⁠户组织的工作。",
     "body": "用一句话描述一项工作。智能体先用虚构的案例试做，再问你它不知道的事。每个回答都会作为规则写进 Markdown 文件，并注明是谁决定的。",
     "alt": "教 AI 做事的页面：智能体问给老顾客打多少折，有填写答案和决定人的输入框。"
   },
@@ -66,58 +66,78 @@
   "heroLinuxCta": "Linux x64",
   "files": {
     "title": "下载 Ontology Atlas",
-    "release": "{tag} · 发布于 {date}",
+    "headline": "把活交给智能体，先看它漏了什么。",
+    "lead": "Atlas 是为交给 AI 智能体的工作而做的桌面应用。它会请智能体报告漏了什么。",
+    "terms": "免费开源（MIT），无需 Atlas 账户。交任务需要 Git 仓库和已登录的 Claude Code。",
+    "release": "{tag}，{date}",
     "changesLink": "更新内容",
-    "lead": "为交给 AI 智能体的工作而做的桌面应用。免费开源（MIT），无需账户。安装并打开，选择一个文件夹即可开始。交任务需要已安装并登录的 Claude Code。",
-    "thisComputer": "这台电脑",
-    "statusRelease": "正式版",
-    "statusBeta": "测试版",
-    "install": "安装与更新",
     "mac": {
-      "works": "全部功能都能用。",
-      "requires": "Apple Silicon(M1 或更新) · {min} 或更高版本",
-      "loginItem": "智能体或终端第一次运行时，Atlas 会加入登录项。可以在“设置 › 通用”中关闭。",
-      "signed": "已使用 Apple Developer ID 签名，并通过 Apple 的恶意软件检查。打开 .dmg，把 Ontology Atlas 拖入“应用程序”文件夹。",
-      "update": "有新版本时，应用会提示你，并在应用内完成安装。"
+      "get": "下载 Apple Silicon Mac 版",
+      "note": "M1 或更新，{min} 或更高版本。已通过 Apple 公证。会加入登录项，可以关闭。"
     },
     "windows": {
-      "works": "可以交任务、对话，也能用地图、审阅和 Git。",
-      "requires": "x64 · {min} 或更高版本",
-      "terminal": "在 Windows 上交任务和对话是首次提供：目前只用代替 Claude Code 的程序做过自动测试，还没有完整试过与 Codex 的对话。如果有问题，请在 GitHub 上告诉我们。",
-      "unsigned": "这是未签名的测试版，SmartScreen 可能会拦截安装程序。请点“更多信息”，再选“仍要运行”。",
-      "managed": "由组织管理的电脑可能不允许这样做。测试版不会自动更新，有新版本时请从本页下载。",
-      "signing": "SignPath Foundation 已为本项目设置免费代码签名，使用测试证书的签名已经通过。正式证书尚未签发，因此这个安装程序仍未签名。详见 <policy>《代码签名政策》</policy>。"
+      "get": "下载 Windows x64 测试版",
+      "name": "Windows x64 测试版",
+      "note": "{min} 或更高版本。未签名的测试版：SmartScreen 可能警告，公司电脑或智能应用控制可能拦截。任务和对话还没用真正的 Claude Code 或 Codex 试过。"
     },
     "linux": {
-      "works": "可以交任务、对话，也能用地图、审阅和 Git。菜单栏，以及“工作”里的图表和资源，只在 Mac 上有。",
-      "requires": "x64 · glibc 2.35 或更高版本(Ubuntu 22.04、Debian 12、Fedora)",
-      "appImage": "AppImage 无需安装即可运行。它需要 libfuse2(Ubuntu 24.04 上为 libfuse2t64)，不会添加菜单项，并自带 WebKitGTK，这一部分只随 Atlas 的新版本更新。",
-      "update": "有新版本时，应用会提示你。AppImage 会替换自身的文件；.deb 和 .rpm 则由应用下载安装包，并显示一条安装命令。"
+      "note": "glibc 2.35 或更高版本（Ubuntu 22.04、Debian 12、Fedora）。AppImage 还需要 libfuse2（Ubuntu 24.04 上为 libfuse2t64）。",
+      "pick": "请选择适合你的发行版的文件。",
+      "otherDistros": "其他发行版"
     },
-    "filesCtaDmg": "下载 .dmg",
-    "filesCtaExe": "下载 .exe",
-    "linuxDebCta": "下载 .deb",
-    "linuxDebHint": "适用于 Ubuntu、Debian",
-    "linuxRpmCta": "下载 .rpm",
-    "linuxRpmHint": "适用于 Fedora",
-    "linuxAppImageCta": "下载 AppImage",
-    "linuxAppImageHint": "其他发行版",
-    "notInRelease": "{tag} 没有 {platform} 文件。在它发布之前，你可以 <guide>“从源代码运行 MCP 服务器”</guide>，这需要 Git、Node.js 24、pnpm 和 Rust。",
-    "handheld": "Atlas 是安装在电脑上的应用，无法在这台设备上运行。下方的文件请在电脑上下载。",
-    "otherDevicesTitle": "其他设备",
-    "otherDevices": "没有适用于 Intel Mac、手机和平板的应用。在 Intel Mac 上，可以按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码智能体，这需要 Git、Node.js 24、pnpm 和 Rust。",
+    "handheld": "Atlas 是安装在电脑上的应用，无法在这台设备上运行。请在电脑上下载文件。",
+    "linuxArm": "还没有适用于 Arm Linux 的文件。下面的文件只能在 Apple Silicon Mac 和 x64 电脑上运行。",
+    "missing": "这个版本没有 {platform} 文件",
+    "missingEarlier": "以前的文件在 <releases>“GitHub 发布页”</releases>。",
+    "shot": {
+      "alt": "Atlas 工作界面的示例。右侧是 Claude Code 对已完成任务的报告：它漏了订单历史页面，也没有检查真实的支付页面和今天之前付款的订单。",
+      "caption": "这是我们写的示例（界面为英文）。实际使用时由智能体撰写报告，Atlas 不检查它是否正确。"
+    },
+    "next": {
+      "title": "下载之后",
+      "mac": {
+        "title": "Mac：拖入“应用程序”",
+        "text": "打开 .dmg，把应用拖到“应用程序”文件夹。"
+      },
+      "windows": {
+        "title": "Windows：运行安装程序",
+        "text": "如果被 SmartScreen 拦截，请在下方“核对下载的文件”中比对 SHA-256。一致时，再依次点“更多信息”“仍要运行”。"
+      },
+      "linux": {
+        "title": "Linux：安装或直接运行",
+        "text": ".deb 和 .rpm 需要安装；AppImage 赋予执行权限后即可打开。"
+      },
+      "folder": {
+        "title": "打开你的仓库",
+        "text": "点“浏览”，选择一个 Git 仓库。如果询问是否创建 atlas 文件夹，请点“按原样打开”。",
+        "alt": "Atlas 第一个界面的“打开”部分，有浏览按钮和示例地图链接。"
+      },
+      "task": {
+        "title": "在“工作”中写下任务，点“开始”",
+        "text": "Atlas 会在新的分支和文件夹里启动 Claude Code，并请它报告漏了什么。如果 Claude Code 询问是否信任该文件夹，请选 Yes。",
+        "alt": "填写新任务的输入框，有一行任务、新分支的名称和开始按钮。"
+      }
+    },
+    "differs": {
+      "title": "不同电脑上的区别",
+      "mac": "全部功能都能用。有新版本时，应用会提示你，并在应用内完成安装。智能体或终端第一次运行时，Atlas 会加入登录项，可以在“设置 › 通用”中关闭。",
+      "windows": "关闭窗口就会退出 Atlas，“工作”和 Harness 的一部分功能只在 Mac 上有。有新版本时应用不会提示，请到本页查看。SignPath Foundation 已提供免费代码签名，但证书尚未签发，因此安装程序仍未签名。详见 <policy>《代码签名政策》</policy>。",
+      "linux": "关闭窗口就会退出 Atlas，“工作”和 Harness 的一部分功能只在 Mac 上有。有新版本时，应用会提示你：AppImage 会替换自身的文件，.deb 和 .rpm 会显示一条安装命令。AppImage 不会添加菜单项。",
+      "noneTitle": "没有应用的设备",
+      "none": "Intel Mac、Arm Linux、手机和平板。在 Intel Mac 上可以 <guide>“从源代码运行 MCP 服务器”</guide>。"
+    },
     "copy": "复制",
     "copied": "已复制",
     "copyFailed": "无法复制。请选中命令后手动复制。",
     "check": {
       "title": "核对下载的文件",
-      "lead": "安装并不需要这两项核对。校验和可以确认文件到达时没有被改动；构建记录可以确认文件是 GitHub 用本仓库的发布工作流构建的。",
+      "summary": "可以确认文件到达时是否被改动，以及由什么构建。",
       "recordLabel": "构建记录",
       "recordYes": "有",
       "recordNone": "无",
       "recordUnknown": "未知",
       "checksumStep": "在 {shell} 中运行，会输出“下载”文件夹中该文件的哈希。",
-      "hashStep": "如果该哈希与这个 <nowrap>SHA-256</nowrap> 相同，说明文件到达时没有被改动。",
+      "hashStep": "如果该哈希与这个 <nowrap>SHA-256</nowrap> 相同，说明文件到达时没有被改动。如果不同，请删除文件，不要打开。",
       "shell": {
         "mac": "终端",
         "linux": "终端"
@@ -127,7 +147,7 @@
     }
   },
   "leaves": {
-    "title": "哪些数据会离\u2060开你的电脑？",
+    "title": "哪些数据会离⁠开你的电脑？",
     "columns": {
       "what": "内容",
       "where": "去向"

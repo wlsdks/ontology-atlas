@@ -114,7 +114,6 @@
   "GitNoTick",
   "GitNotBack",
   "GitOperation",
-  "GitPastCommit",
   "GitProbeResult",
   "GitPullResult",
   "GitPushOnlyOutcome",

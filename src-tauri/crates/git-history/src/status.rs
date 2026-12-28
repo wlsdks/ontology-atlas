@@ -9,7 +9,8 @@ use serde::Serialize;
 
 use super::repo::{
     CheckedOutBranch, checked_out_ref, find_repo_root, get_current_branch, get_head_short_hash,
-    get_remote_url, get_upstream_ref, holds_git_data, read_head, unfinished, vault_pathspec,
+    get_remote_url, get_upstream_hash, get_upstream_ref, holds_git_data, read_head, unfinished,
+    vault_pathspec,
 };
 use super::runner::run_git;
 use granted_vault::GrantedVault;
@@ -45,6 +46,9 @@ pub struct GitStatusResult {
     pub ahead: Option<usize>,
     /// `None` without an upstream.
     pub behind: Option<usize>,
+    /// The commit the upstream stood on at the last fetch.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    upstream_hash: Option<String>,
     /// The commits `ahead` counts (`@{u}..HEAD`), newest first, so the page can tell each listed
     /// commit by its identity. Repository-wide; at most `AHEAD_IDS_READ`, while `ahead` stays
     /// exact. Absent without an upstream or when git could not list them.
@@ -94,6 +98,7 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
                 staged_outside_vault: Vec::new(),
                 ahead: None,
                 behind: None,
+                upstream_hash: None,
                 ahead_hashes: None,
                 ahead_ids_cut: None,
                 ahead_without_merges: None,
@@ -131,6 +136,10 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
             None => (get_upstream_ref(&repo_root)?, None, None),
         };
         let only_here = read_only_here(&repo_root, &pathspec, ahead);
+        let upstream_hash = match ahead {
+            Some(_) => get_upstream_hash(&repo_root)?,
+            None => None,
+        };
 
         Ok(GitStatusResult {
             initialized: true,
@@ -143,6 +152,7 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
             staged_outside_vault: staged_outside,
             ahead,
             behind,
+            upstream_hash,
             ahead_hashes: only_here.hashes,
             ahead_ids_cut: only_here.cut,
             ahead_without_merges: only_here.without_merges,

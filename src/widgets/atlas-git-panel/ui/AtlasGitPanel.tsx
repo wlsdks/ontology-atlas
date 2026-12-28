@@ -22,7 +22,7 @@ import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 
 /** The tab wears the title bar's own gutter, so the columns and the bar share one left and one right x. */
-const GIT_BODY_GUTTER_X = PAGE_HEADER_FRAMES.page;
+const GIT_BODY_GUTTER_X = PAGE_HEADER_FRAMES.panes;
 
 /**
  * The documents of the open folder in Git: what is not committed, every commit, and the reader of the

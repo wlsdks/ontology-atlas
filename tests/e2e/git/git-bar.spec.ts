@@ -54,7 +54,8 @@ const places = (page: Page) =>
       facts: [...one("git-bar-facts").children].flatMap((fact) => edges(fact)),
       presses: [...one("git-sync").children].flatMap((press) => edges(press)),
       tabs: edges(one("git-tab-repository"), ["left", "top", "bottom"]),
-      tabsRow: edges(document.querySelector("[data-page-toolbar]")!),
+      // Over the repository it ends with the tabs: the page beside its list begins under the title bar.
+      tabsRow: edges(document.querySelector("[data-page-toolbar]")!, ["left", "top", "bottom"]),
       rail: [...document.querySelectorAll('[data-testid^="app-nav-rail-item-"]')].flatMap((tile) => edges(tile)),
     };
   });
