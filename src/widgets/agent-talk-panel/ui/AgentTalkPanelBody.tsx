@@ -70,12 +70,14 @@ import { formatDate } from '@/shared/lib/locale-text/format-date';
 import type { AgentTalkPanelProps, TalkTurnRequest, HeldRequest } from './chat-panel/chat-panel-props';
 import { useHistoryMenu } from './chat-panel/composer/use-composer-menus';
 import { useComposerSizing } from '@/shared/lib/agent-chat/use-composer-sizing';
-import { filesInLine, planSubmit } from './chat-panel/composer/outgoing-request';
+import { filesInLine, planSubmit, saysNothing } from './chat-panel/composer/outgoing-request';
 import { useHeldRequest } from './chat-panel/composer/use-held-request';
 import { useOpeningRequest } from './chat-panel/composer/use-opening-request';
 import { usePermissionReview } from './chat-panel/permission/use-permission-review';
 import { panelNameOf } from '../model/panel-name';
 import { usePanelTalk } from '../model/use-panel-talk';
+import { CommandSheet } from '@/shared/ui/agent-dock/command-sheet';
+import { useCommandList } from './chat-panel/composer/use-command-list';
 import { CommandsNotice, NeedsTerminalNotice, TalkNotice, ToolsLeftOutNotice, WholeWordsNotice } from './chat-panel/talk/TalkNotice';
 import { TalkTerminal } from './chat-panel/talk/TalkTerminal';
 import { useShownTerminal } from './chat-panel/talk/use-shown-terminal';
@@ -218,6 +220,7 @@ export function AgentTalkPanelBody({
   isOutsidePlace,
   parksTurns,
   folderBusy = null,
+  awaitedBy = null,
   onTurnWorkChange,
   turnSilenceLimitMs,
   captureTaskBaseline,
@@ -438,6 +441,14 @@ export function AgentTalkPanelBody({
     dropPending,
   } = usePermissionReview({ pending, inputRef, setDraft, t });
 
+  /* A terminal that goes by itself, once the program goes on, takes the keyboard with it. */
+  const stoodTerminal = useRef(shownTerminal);
+  useEffect(() => {
+    const hasGone = stoodTerminal.current !== null && shownTerminal === null;
+    stoodTerminal.current = shownTerminal;
+    if (hasGone && !putAway && document.activeElement === document.body) moveToComposer();
+  }, [moveToComposer, putAway, shownTerminal]);
+
   /* The map conversation's offer to map the rest of the code is the one next step while it shows. */
   const [codeLeftToMap, setCodeLeftToMap] = useState(false);
   const offeredSuggestions = useMemo(() => nextStepsBesideCodeToMap(suggestions, codeLeftToMap), [codeLeftToMap, suggestions]);
@@ -578,11 +589,11 @@ export function AgentTalkPanelBody({
   const lastNotice = isEnterRefused ? ANSWER_FIRST : underWay.state.notice;
   // The line that offers the terminal says it already.
   const talkNotice = awayNeeds !== null && isAnswerFirst(lastNotice) ? null : lastNotice;
-  const submit = useCallback(() => {
-    if (pending !== null && draft.trim() !== '') return setIsEnterRefused(true);
+  const submitText = useCallback((words: string) => {
+    if (pending !== null && words.trim() !== '') return setIsEnterRefused(true);
     if (doReturnedWordsWait || goingRequest || (status === 'thinking' && (!queues || pending !== null))) return;
     const files = sessionId === null ? [] : undoneFiles.in(sessionId);
-    const plan = planSubmit({ draft, status: status === 'thinking' ? 'ready' : status, connecting, mustWait, request: seatedRequest, selected: selectedConcept, undone: files.length > 0 ? t('filesUndone', filesInLine(files)) : null });
+    const plan = planSubmit({ draft: words, status: status === 'thinking' ? 'ready' : status, connecting, mustWait, request: seatedRequest, selected: selectedConcept, undone: files.length > 0 ? t('filesUndone', filesInLine(files)) : null });
     if (!plan) return;
     const undone = plan.tellsUndone && sessionId !== null ? { conversationId: sessionId, files } : null;
     setDraft('');
@@ -599,7 +610,14 @@ export function AgentTalkPanelBody({
       return;
     }
     sendRequest({ text: plan.text, lead: plan.lead, request: seatedRequest, undone });
-  }, [connecting, draft, goingRequest, holdRequest, doReturnedWordsWait, mustWait, pending, queues, seatedRequest, selectedConcept, sendRequest, sessionId, status, setBox, setDraft, t, talk]);
+  }, [connecting, goingRequest, holdRequest, doReturnedWordsWait, mustWait, pending, queues, seatedRequest, selectedConcept, sendRequest, sessionId, status, setBox, setDraft, t, talk]);
+
+  const canType = status !== 'exited';
+  const submit = useCallback(() => submitText(draft), [draft, submitText]);
+  const commandList = useCommandList({
+    t, program: talk.program, agent: runtimeLabel, runtimeId, folder: vaultRoot, fixId, draft, setDraft, run: submitText,
+    canShow: composerFocused && canType && shownTerminal === null && pending === null,
+  });
 
   const busy = status === 'thinking';
   const lacksModel = trouble?.kind === 'model';
@@ -698,7 +716,6 @@ export function AgentTalkPanelBody({
     clockPhase, turnId: lastUserEventId, finished: status === 'ready' && error === null, t,
   });
 
-  const canType = status !== 'exited';
   const canSend = status === 'ready';
 
   const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, waitsForPerson: waitsForPerson || waitsInTerminal || macHand.isHeld, status, limitMs: turnSilenceLimitMs });
@@ -1244,6 +1261,7 @@ export function AgentTalkPanelBody({
           {beforeComposer}
         </div>
       ) : null}
+      {awaitedBy === null ? null : <p role="status" data-testid="talk-awaited" className="shrink-0 pb-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('awaitedBy', { agent: awaitedBy })}</p>}
       {isUnderHead && events.length === 0 ? <TalkSentence sentence={whereItGoes} /> : null}
       <div
         data-testid="talk-composer"
@@ -1293,9 +1311,11 @@ export function AgentTalkPanelBody({
           canType={canType}
           submit={submit}
           strayKey={strayKey}
+          commands={commandList}
         />
+        <CommandSheet {...commandList.sheet} />
 
-        {shownTerminal === null && slashQuery(draft) !== null ? <CommandsNotice t={t} onOpenTerminal={talk.terminal === null ? null : showTerminal} /> : null}
+        {shownTerminal === null && !commandList.sheet.open && slashQuery(draft) !== null && !saysNothing(draft) ? <CommandsNotice t={t} isKnown={commandList.isKnown} onOpenTerminal={talk.terminal === null ? null : showTerminal} /> : null}
         {awayNeeds ? <NeedsTerminalNotice t={t} needs={awayNeeds} onOpenTerminal={underWay.openTerminal} /> : null}
         {talkNotice ? <TalkNotice notice={talkNotice} onOpenTerminal={underWay.openTerminal} /> : null}
         {writesUnseen && !awayNeeds && !talkNotice ? <WholeWordsNotice t={t} onOpenTerminal={showTerminal} /> : null}
@@ -1331,8 +1351,8 @@ export function AgentTalkPanelBody({
             void stop();
             requestComposerFocus();
           }}
-          sendDisabled={(!canSend && !connecting && !(busy && queues && pending === null)) || (busy && !queues) || doReturnedWordsWait || goingRequest !== null || draft.trim().length === 0}
-          onSend={submit}
+          sendDisabled={(!canSend && !connecting && !(busy && queues && pending === null)) || (busy && !queues) || doReturnedWordsWait || goingRequest !== null || saysNothing(draft)}
+          onSend={() => { if (!commandList.enter()) submit(); }}
           sendKeys={sendKey === 'enter' ? t('composerHint') : t('composerHintCommand', { key: commandKey() })}
         />
 

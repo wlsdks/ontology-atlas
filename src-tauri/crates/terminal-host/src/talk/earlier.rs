@@ -6,7 +6,7 @@ use std::io::{self, Read as _, Seek as _, SeekFrom};
 use std::path::Path;
 use std::time::SystemTime;
 
-use agent_talk::program::{LastModel, Record, TalkProgram};
+use agent_talk::program::{LastModel, OwnCommand, Record, TalkProgram};
 use agent_talk::{Heard, SaidAt, SessionName};
 use confined_files::ProbeFolder;
 
@@ -16,6 +16,8 @@ use crate::work_folder::WorkFolder;
 const READ_AT_MOST: u64 = 32 * 1024 * 1024;
 const BEGINS_WITHIN: u64 = 256 * 1024;
 const ENDS_WITHIN: u64 = 256 * 1024;
+/// The commands stand behind the first message and all that was read for it: 474 KiB in, in one of 2026-12-28.
+const TELLS_COMMANDS_WITHIN: u64 = 1024 * 1024;
 /// Which conversation it was, and where.
 pub struct EarlierTalk<'a> {
     pub program: &'static dyn TalkProgram,
@@ -67,12 +69,20 @@ impl EarlierTalk<'_> {
 
     /// What the person said first, and when. `None` where its beginning says neither.
     pub fn began(&self) -> Option<(String, SaidAt)> {
+        self.program
+            .began(&self.beginning(BEGINS_WITHIN)?, self.session)
+    }
+
+    /// The person's own commands, as its beginning tells them.
+    pub fn own_commands(&self) -> Vec<OwnCommand> {
+        let beginning = self.beginning(TELLS_COMMANDS_WITHIN);
+        beginning.map_or_default(|bytes| self.program.own_commands(&bytes))
+    }
+
+    fn beginning(&self, within: u64) -> Option<Vec<u8>> {
         let mut bytes = Vec::new();
-        self.open()?
-            .take(BEGINS_WITHIN)
-            .read_to_end(&mut bytes)
-            .ok()?;
-        self.program.began(&bytes, self.session)
+        let beginning = self.open()?.take(within).read_to_end(&mut bytes);
+        beginning.ok().map(|_| bytes)
     }
 
     /// The version of its program that wrote last. `None` where its end does not say.

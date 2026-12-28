@@ -679,7 +679,33 @@
       }
     },
     "commands": "按 Enter 即可运行这个 {program} 命令。菜单或结果会显示在终端中。",
+    "commandUnknown": "列表里没有这个命令。按 Enter 会原样发给 {program}。",
     "toolsLeftOut": "新对话不使用：{tools}。允许之后有改动，在“智能体”中重新允许后才会使用。",
     "wholeWords": "Codex 每写完一条消息才会传来。正在写的内容可以在终端中查看。"
-  }
+  },
+  "commandList": {
+    "label": "{agent} 命令",
+    "foot": "按 Enter 直接运行，按 Tab 只填入名称。菜单或结果显示在终端里。",
+    "footWrites": "按 Enter 补全为 {command}，再按一次运行。",
+    "what": {
+      "clear": "清空当前对话并重新开始",
+      "compact": "总结对话以腾出空间",
+      "context": "查看对话已占用多少",
+      "diff": "查看更改的代码",
+      "goal": "为耗时较长的任务设定目标",
+      "help": "查看可用命令和帮助",
+      "init": "创建说明文件 {file}",
+      "mcp": "查看已连接的 MCP 工具",
+      "memory": "编辑记忆文件",
+      "new": "开始新对话",
+      "permissions": "决定哪些操作无需询问",
+      "plan": "更改之前先制定计划",
+      "review": "查找更改代码中的问题",
+      "rewind": "恢复到之前的时间点",
+      "skills": "查看技能",
+      "status": "查看模型、账户和设置",
+      "usage": "查看用量"
+    }
+  },
+  "awaitedBy": "发给 {agent} 的请求正在等待这次回答"
 }
