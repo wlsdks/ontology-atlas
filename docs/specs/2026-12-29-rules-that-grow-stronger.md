@@ -1,7 +1,7 @@
 ---
 title: "Rules that grow stronger: the bar this work is held to"
 doc_type: spec
-status: draft
+status: historical
 area: product
 date: 2026-12-29
 decisions: []
@@ -9,8 +9,10 @@ decisions: []
 
 # Rules that grow stronger: the bar this work is held to
 
-This page was written before the structure was settled. The structure, its trial and its first version are each held against it.
-The structure itself is added here once it passes the design gate.
+**The trial failed on 2026-12-29, so nothing of this is built.** A written record of a kind of fault did not help an agent name the files where
+that fault comes up next: 8 of 18 kinds with it, 11 without
+([the post](../experiments/2026-12-29-a-record-of-the-fault-did-not-help.md)). The bar below was committed before the first answer. What was
+designed, and what would reopen it, stands at the end.
 
 ## What the owner asked for
 
@@ -97,9 +99,42 @@ Every line can fail. A number marked *chosen* is the lead's choice and not a mea
 
 | Gate | Date | Result |
 |---|---|---|
-| Design | not yet | |
-| Trial | not yet | |
-| First version | not yet | |
+| Design | 2026-12-29 | Passed on paper with two lines open: S3, since a kind begun in a ticket would stay on one computer at first, and P6, since later lookups at 10,000 kinds were estimated at the mark itself and never measured in Rust |
+| Trial | 2026-12-29 | **Failed.** With the record 8 kinds of 18, without it 11, the best script 6. Asked for: at least 9, and 3 more than either |
+| First version | not begun | The trial gate says that nothing is built |
+
+## What was designed, and is not built
+
+Settled between a planner and an engineer in three rounds, read on the integration branch at `78e9dee4dc`.
+
+- **Settled words and kinds of fault are two things.** Adding its later uses to a decision's text made it harder to find again (first three:
+  59 to 52 % of 207 cases). Adding earlier repairs to a kind made the kind easier to find (first place: 27 to 61 % of 190 repairs; 49, 58 and
+  91 % with 1 to 3, 4 to 9 and 10 or more cases; about 2, 4 and 9 % with shuffled labels). One repository, one agent's labels.
+- **No new store and no table.** The kind is the page of [Repeated fixes](../contracts/repeated-fixes.md); a new case is one line in a ticket; the
+  files are Git's; which kind is nearest is worked out each time.
+- **One join.** A rule crate that reads no file and asks no Git, called by the tool server alone, so that it works with the app closed. The close of a
+  ticket is written before anything is looked up.
+
+```mermaid
+flowchart LR
+  A[Agent closes a repair] --> M[Tool server]
+  P[Repeated-fixes pages] --> F[One join: nearest kinds]
+  T[Lines in tickets] --> F
+  G[Git: files of each case] --> F
+  M --> F
+  F -->|at most ten lines| A
+  A -->|this kind, or none| T
+```
+
+**What the trial leaves standing.** Finding the right kind does get better with cases. What was not shown is that its written record then makes
+an agent find more. Both runs were handed the link between two repairs, so whether finding that link is itself of use was not tested.
+
+**What would reopen it.**
+
+- A trial in which one agent is given an earlier repair of the same kind, found by the join above, and the other only its own repair, with a mark
+  fixed before the first answer.
+- The search that passed its own trial, [Look for this in today's code](2026-12-19-fixed-later.md), is built and people use it. It costs one press for
+  each kind, so it fails P1 here and is the owner's choice.
 
 ## Revisions
 
@@ -111,3 +146,4 @@ Every line can fail. A number marked *chosen* is the lead's choice and not a mea
 - 2026-12-29: still before any trial. The engineer found a stronger script, 6 of 18 kinds, so the mark rises from 8 to 9, and both runs now
   see the same diffs. P3 is read against shuffled kinds. The owner asked to go on to the merge if the bar is met and not to work long; the
   lead takes that as leave for the trial within the 40 dollars named before.
+- 2026-12-29: the trial ran and failed. Scores and the design are recorded, the status is historical, and no line of the bar was changed after it.
