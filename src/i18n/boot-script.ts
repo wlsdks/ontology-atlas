@@ -19,14 +19,18 @@ export interface BootScriptOptions {
  */
 export const OLD_OVERVIEW_SECTIONS: Readonly<Record<string, string>> = {
   faq: 'leaves',
-  screens: 'ship',
-  demo: 'ship',
-  open: 'search',
-  build: 'search',
-  start: 'search',
-  loop: 'search',
-  steps: 'search',
+  screens: '',
+  demo: '',
+  ship: '',
   source: '',
+  open: 'map',
+  build: 'map',
+  start: 'map',
+  loop: 'map',
+  steps: 'map',
+  refund: 'wait',
+  search: 'overlap',
+  stock: 'every-day',
 };
 
 export function buildBootScript({ htmlLang, defaultLocale, storageKey }: BootScriptOptions): string {

@@ -2,25 +2,29 @@ export const rules = [
   {
     order: 5207,
     command: 'pnpm exec playwright test tests/e2e/gateway/download-scroll-budget.spec.ts',
-    reason: "the download page's scroll frame budget changed",
+    reason: "the overview's scroll frame budget changed",
     matches: [
-      /^src\/views\/download\/ui\/DownloadPage\.tsx$/,
-      /^src\/views\/download\/ui\/overview\/[A-Za-z]+\.tsx$/,
-      /^src\/views\/download\/ui\/[A-Za-z]+Section\.tsx$/,
-      /^app\/styles\/gateway\.css$/,
-      /^src\/views\/download\/ui\/release\/[A-Za-z]+\.tsx$/,
+      /^src\/views\/download\/ui\/overview\/(?:[\w-]+\/)*(?![^/]*\.test\.)[\w.-]+\.(?:tsx?|css)$/,
+      /^src\/views\/download\/lib\/scene\/(?![^/]*\.test\.)[\w-]+\.ts$/,
     ],
   },
   {
     order: 5208,
     command: 'pnpm exec playwright test tests/e2e/gateway/download-still.spec.ts',
-    reason: "the download page's reduced-motion and no-script stillness changed",
+    reason: "the overview's reduced-motion and no-script stillness changed",
     matches: [
-      /^src\/views\/download\/ui\/DownloadPage\.tsx$/,
-      /^src\/views\/download\/ui\/overview\/[A-Za-z]+\.tsx$/,
-      /^src\/views\/download\/ui\/[A-Za-z]+Section\.tsx$/,
-      /^app\/styles\/gateway\.css$/,
-      /^src\/views\/download\/ui\/release\/[A-Za-z]+\.tsx$/,
+      /^src\/views\/download\/ui\/overview\/(?:[\w-]+\/)*(?![^/]*\.test\.)[\w.-]+\.(?:tsx?|css)$/,
+      /^src\/views\/download\/lib\/scene\/(?![^/]*\.test\.)[\w-]+\.ts$/,
+    ],
+  },
+  {
+    order: 5210,
+    command: 'pnpm exec playwright test tests/e2e/gateway/overview-scenes.spec.ts',
+    reason: "the overview's scenes, their buttons or their turns changed",
+    matches: [
+      /^src\/views\/download\/ui\/overview\/(?:[\w-]+\/)*(?![^/]*\.test\.)[\w.-]+\.(?:tsx?|css)$/,
+      /^src\/views\/download\/lib\/scene\/(?![^/]*\.test\.)[\w-]+\.ts$/,
+      /^src\/i18n\/boot-script\.ts$/,
     ],
   },
   {
@@ -30,8 +34,8 @@ export const rules = [
     matches: [
       /^src\/views\/download\/ui\/(?:[\w-]+\/)*(?![^/]*\.test\.)[\w-]+\.tsx$/,
       /^src\/app\/providers\/GatewayShell\.tsx$/,
-      /^messages\/[a-z]{2}\/(?:download|gatewayNav|footer)\.json$/,
-      /^app\/styles\/(?:gateway|site|lang-cjk|base-responsive|base-foundation|tokens)\.css$/,
+      /^messages\/[a-z]{2}\/(?:download|overview|gatewayNav|footer)\.json$/,
+      /^app\/styles\/(?:site|lang-cjk|base-responsive|base-foundation|tokens)\.css$/,
     ],
   },
   {

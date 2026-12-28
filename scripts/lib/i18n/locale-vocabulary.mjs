@@ -85,7 +85,6 @@ export const VOCABULARY = {
         'metadata.siteName': "the product's name",
         'projectPages.detail.documentTitleSuffix': "the product's name",
         'footer.license': "the licence's own name",
-        'download.heroLinuxCta': 'a system and processor name',
         'footer.stack': "technology names",
         'docsVault.agentSetup.connectionClaudeCursor': "product names",
         'agentConnect.claudeCode': "a product name and a file name",

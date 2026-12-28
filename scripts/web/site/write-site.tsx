@@ -117,7 +117,7 @@ async function writeAppAddress(page: Extract<SitePage, { kind: 'app-address' | '
     >
       {atEntry ? (
         <div data-face="workbench" className={workbenchFaceClass(true)}>
-          <IntlProvider locale={page.locale} messages={{ download: messages.download }} timeZone="UTC">
+          <IntlProvider locale={page.locale} messages={{ download: messages.download, overview: messages.overview }} timeZone="UTC">
             <GatewayEntryFallback locale={page.locale} />
           </IntlProvider>
         </div>

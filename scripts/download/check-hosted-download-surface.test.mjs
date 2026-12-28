@@ -77,20 +77,20 @@ const alignedLanding = `<!doctype html>
   <p>Ontology Atlas</p>
 </main>`;
 
-// The checker reads expected copy from `messages/ko/download.json`; a fixture that hand-copies the
+// The checker reads expected copy from `messages/ko/`; a fixture that hand-copies the
 // same strings reintroduces drift, so build the fixture from the same catalog.
-const koDownloadCopy = JSON.parse(
-  readFileSync(path.join(REPO_ROOT, "messages", "ko", "download.json"), "utf8"),
-);
+const readCopy = (page) => JSON.parse(readFileSync(path.join(REPO_ROOT, "messages", "ko", `${page}.json`), "utf8"));
+const koDownloadCopy = readCopy("download");
+const koOverviewCopy = readCopy("overview");
+const { start, ...parts } = koOverviewCopy.sections;
 
 const alignedOverview = `<!doctype html>
 <main>
-  <p>${koDownloadCopy.hero.lead}</p>
-${["samePart", "quiet", "teach", "closing"].map((part) => `  <h2>${koDownloadCopy[part].title}</h2>`).join("\n")}
-  <a href="https://github.com/wlsdks/ontology-atlas">${koDownloadCopy.githubCta}</a>
-  <p>${koDownloadCopy.trustLine}</p>
-  <h2>${koDownloadCopy.leaves.title}</h2>
-  <table><tr><th>${koDownloadCopy.leaves.rows.map.what}</th><td>${koDownloadCopy.leaves.rows.map.where}</td></tr><tr><td>${koDownloadCopy.leaves.rows.agent.where}</td></tr></table>
+  <h1><span>${start.head1}</span> <span>${start.head2}</span></h1>
+${Object.values(parts).map(({ head }) => `  <h2>${head}</h2>`).join("\n")}
+  <a href="/ko/download/#files">${koDownloadCopy.files.otherFiles}</a>
+  <p>${koOverviewCopy.end.honest}</p>
+  <h2>${koOverviewCopy.end.head}</h2>
 </main>`;
 
 const alignedFiles = `<!doctype html>
@@ -122,17 +122,6 @@ test("hosted download surface check passes for the overview and files pages", as
   assert.equal(result.overviewUrl, `${baseUrl}/ko/overview/`);
   assert.equal(result.downloadUrl, `${baseUrl}/ko/download/`);
   assert.equal(result.updaterUrl, `${baseUrl}/update/latest.json`);
-});
-
-test("hosted download surface check accepts the published release branch", async () => {
-  await evaluateWith({
-    "/ko/overview/": {
-      body: alignedOverview.replace(
-        `<a href="https://github.com/wlsdks/ontology-atlas">${koDownloadCopy.githubCta}</a>`,
-        `<a href="https://github.com/wlsdks/ontology-atlas/releases/download/v1/ontology-atlas_1_aarch64.dmg">${koDownloadCopy.primaryCtaPublished}</a>`,
-      ),
-    },
-  });
 });
 
 test("hosted download surface check rejects a root page that lost the product identity", async () => {
@@ -180,18 +169,11 @@ test("hosted download surface check rejects a files page without the files headl
   );
 });
 
-// The overview must offer something to decide in any release state: a file if downloadable,
-// otherwise the source. A page with neither sends the visitor away empty-handed.
-test("hosted download surface check rejects an overview page with no release-state CTA", async () => {
-  await assert.rejects(
-    evaluateWith({
-      "/ko/overview/": {
-        // Delete the copy read from the messages: deleting a literal removes nothing once the copy changes.
-        body: alignedOverview.replace(`<a href="https://github.com/wlsdks/ontology-atlas">${koDownloadCopy.githubCta}</a>`, '<a href="https://github.com/wlsdks/ontology-atlas"></a>'),
-      },
-    }),
-    /\/ko\/overview\/ is missing every release-state CTA text/,
-  );
+test("hosted download surface check rejects an overview page that lost a section or the way to the files", async () => {
+  for (const gone of [koOverviewCopy.sections.overlap.head, koOverviewCopy.end.honest, koDownloadCopy.files.otherFiles]) {
+    const body = alignedOverview.replace(gone, "");
+    await assert.rejects(evaluateWith({ "/ko/overview/": { body } }), /\/ko\/overview\/ is missing expected text/, gone);
+  }
 });
 
 /**
@@ -200,14 +182,10 @@ test("hosted download surface check rejects an overview page with no release-sta
  * haystack match. If this passes without rejecting, the detector is disarmed.
  */
 test("hosted download surface check rejects a renamed-away copy key instead of silently passing", async () => {
-  const overview = { "/ko/overview/": { body: alignedOverview.replace(`<p>${koDownloadCopy.trustLine}</p>`, "<p>undefined</p>") } };
+  const overview = { "/ko/overview/": { body: alignedOverview.replace(koOverviewCopy.end.honest, "undefined") } };
   await assert.rejects(
-    evaluateWith(overview, { koDownloadCopy: { ...koDownloadCopy, trustLine: undefined } }),
+    evaluateWith(overview, { koOverviewCopy: { ...koOverviewCopy, end: { ...koOverviewCopy.end, honest: undefined } } }),
     /\/ko\/overview\/ check is misconfigured: 1 expected string/,
-  );
-  await assert.rejects(
-    evaluateWith({}, { koDownloadCopy: { ...koDownloadCopy, githubCta: undefined } }),
-    /\/ko\/overview\/ check is misconfigured: a release-state CTA/,
   );
 });
 
@@ -216,7 +194,7 @@ test("hosted download surface check rejects unstable latest-release URLs", async
     evaluateWith({
       "/ko/overview/": {
         body: alignedOverview.replace(
-          'href="https://github.com/wlsdks/ontology-atlas"',
+          'href="/ko/download/#files"',
           'href="https://github.com/wlsdks/ontology-atlas/releases/latest"',
         ),
       },

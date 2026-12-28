@@ -664,7 +664,6 @@
      `DesktopVaultWelcome` was bypassing the ramp with `md:text-[34px]` + eslint-disable. The moment a second consumer appears is when to promote the value to a name. */
   --text-hero-lg: 2.125rem; /* gateway headline */
   /* The Overview's first-screen claim beside a 1040px window of the app: at 34px it read as an app title at 1440. */
-  --text-hero-xl: 2.625rem; /* gateway landing claim */
   /* The website's own two, which grow with the window: its claim over a moving picture and each part's heading. */
   --text-site-claim: clamp(2.125rem, 3.3vw, 3.25rem);
   --text-site-heading: clamp(1.875rem, 2.8vw, 2.625rem);
@@ -711,8 +710,6 @@
   --leading-hero: 2.125rem; /* Pair: text-hero 30px — hero headline */
   /* Pair: text-hero-lg 34px — gateway headline. Continues the trend of tightening ratios as you go up the ramp (28/23=1.217 → 34/30=1.133 → 38/34=1.118). 2px grid. */
   --leading-hero-lg: 2.375rem;
-  /* Pair: text-hero-xl 42px — landing claim; 50/42 = 1.19 leaves room for Hangul and kana. */
-  --leading-hero-xl: 3.125rem;
   /* Pairs of the two website sizes: ratios, because the sizes are fluid. */
   --leading-site-claim: 1.16;
   --leading-site-heading: 1.22;
@@ -740,7 +737,6 @@
      Without combination, only the top two units of the ramp become exceptions without pairs, and "no exceptions" is the value of the spec. */
   --text-hero--line-height: var(--leading-hero);
   --text-hero-lg--line-height: var(--leading-hero-lg);
-  --text-hero-xl--line-height: var(--leading-hero-xl);
   --text-site-claim--line-height: var(--leading-site-claim);
   --text-site-heading--line-height: var(--leading-site-heading);
 

@@ -87,7 +87,6 @@ export const ACCEPTED = {
       'connectors.source.claude': 'a lowercase connector identifier shown as written',
       'connectors.source.codex': 'a lowercase connector identifier shown as written',
       'connectors.source.cursor': 'a lowercase connector identifier shown as written',
-      'download.heroLinuxCta': 'a system and processor name, the same in every language',
       'download.openings.receipt.agent': 'a product name',
       'macHand.name': "the hand's own name, as macOS lists it",
       'navRail.atlasHand': "the hand's own name",
