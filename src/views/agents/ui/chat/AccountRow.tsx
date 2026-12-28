@@ -44,18 +44,21 @@ function Gauge({ limit, words, asOf }: { limit: UsedLimit; words: LimitWords; as
   );
 }
 
-/** What stands in the place of the figures, and the press that answers it on the weekly limit's edge. */
+/** What stands in the place of the figures, and what answers it, on the weekly limit's edge. */
 export interface RowSays {
   /** The state, where the row waits for the person; what to do then stands under it. */
   needs?: string;
   text: ReactNode;
+  /** Beside the sentence at every width, so that the row is no higher with it than after it. */
   press?: ReactNode;
+  /** What to do with a command, under it where there is no room beside. */
+  hint?: ReactNode;
 }
 
 /** The sentence alone; its press stands where the row has a place for it. */
-export function SaysText({ needs, text, className }: Omit<RowSays, 'press'> & { className?: string }) {
+export function SaysText({ needs, text, className }: Pick<RowSays, 'needs' | 'text'> & { className?: string }) {
   return (
-      <div className={cn('min-w-0 text-body leading-body break-keep', className, needs === undefined ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-secondary)]')}>
+      <div className={cn('min-w-0 text-body leading-body break-keep wrap-anywhere', className, needs === undefined ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-secondary)]')}>
         {needs === undefined ? null : (
           <p className="flex items-center gap-2 font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
             <span aria-hidden className="h-3.5 w-1.5 shrink-0 bg-[color:var(--color-status-warning)]" />
@@ -67,24 +70,37 @@ export function SaysText({ needs, text, className }: Omit<RowSays, 'press'> & { 
   );
 }
 
-function Says({ press, ...said }: RowSays) {
+function Says({ press, hint, ...said }: RowSays) {
   return (
     <>
-      <SaysText {...said} className={press === undefined ? '@wide/page:col-span-2' : undefined} />
-      {press === undefined ? null : <div className="justify-self-start">{press}</div>}
+      <SaysText {...said} className={press ? undefined : hint ? '@max-wide/page:col-span-2' : 'col-span-2'} />
+      {press ? <div className="justify-self-start">{press}</div> : null}
+      {hint ? <div className="@max-wide/page:col-span-2">{hint}</div> : null}
     </>
   );
 }
 
 /**
- * Said for as long as a pressed check runs, without a place of its own, so that nothing moves: under the address, and in a
- * row so narrow that its figures stand right below, level with the name. Its box must be `relative`.
+ * Said for as long as a pressed check runs, without a place of its own, so that nothing moves: under the address, or level
+ * with the name (`beside`) where something stands right below. Its box must be `relative`.
  */
-export function CheckingWord({ under = 'left-0', isInRow = false, children }: { /** Where the address starts. */ under?: 'left-0' | 'left-8'; isInRow?: boolean; children: string | null }) {
+const BESIDE = {
+  always: 'top-1 right-0 bg-[color:var(--color-elevated)] pl-2',
+  narrow: 'top-full left-0 @max-[54rem]/page:top-1 @max-[54rem]/page:right-0 @max-[54rem]/page:left-auto @max-[54rem]/page:bg-[color:var(--color-elevated)] @max-[54rem]/page:pl-2',
+  never: 'top-full left-0',
+};
+export function CheckingWord({ beside = 'never', children }: { beside?: keyof typeof BESIDE; children: string | null }) {
   return children === null ? null : (
-    <span aria-hidden data-testid="agents-account-checking" className={cn('absolute top-full text-label leading-label whitespace-nowrap text-[color:var(--color-text-tertiary)]', under, isInRow && '@max-[54rem]/page:top-1 @max-[54rem]/page:right-0 @max-[54rem]/page:left-auto @max-[54rem]/page:bg-[color:var(--color-elevated)] @max-[54rem]/page:pl-2')}>{children}</span>
+    <span aria-hidden data-testid="agents-account-checking" className={cn('absolute text-label leading-label whitespace-nowrap text-[color:var(--color-text-tertiary)]', BESIDE[beside])}>{children}</span>
   );
 }
+
+/**
+ * The last row ends with what it says, on the block's own foot: a height of its own would leave each state another foot.
+ * Two gauges below each other keep 12 px of air under the lower bar, which that foot takes in, and a single address
+ * leaves room for the word that hangs under it.
+ */
+const ROW = 'group/account relative items-center not-first:mt-2 last:min-h-0 @max-[54rem]/page:gap-y-1 @max-[54rem]/page:not-first:mt-4 @wide/page:not-first:mt-0';
 
 /** One account: who it is, how much of each limit is used, and what can be done with it. */
 export function AccountRow({ id, chosen = false, radio, isDense, name, address = null, checking = null, note = null, figures = null, says = null, menu, refused }: {
@@ -115,7 +131,7 @@ export function AccountRow({ id, chosen = false, radio, isDense, name, address =
       {address === null || address === name ? null : (
         <span title={address} data-testid="agents-account-address" className={name === null ? leading : 'truncate text-body leading-body text-[color:var(--color-text-tertiary)]'}>{address}</span>
       )}
-      {note ? <span title={note} className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{checking ?? note}</span> : <CheckingWord isInRow under={radio === undefined ? 'left-0' : 'left-8'}>{checking}</CheckingWord>}
+      {note ? <span title={note} className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{checking ?? note}</span> : <CheckingWord beside={name === null ? 'narrow' : 'always'}>{checking}</CheckingWord>}
     </>
   );
   const ring = radio === 'gone' ? null : (
@@ -125,7 +141,7 @@ export function AccountRow({ id, chosen = false, radio, isDense, name, address =
   );
   const withRing = 'relative grid min-w-0 pl-8';
   return (
-    <div data-testid="agents-account" data-account={id} className={cn(COLUMNS, 'relative items-center not-first:mt-2 @max-[54rem]/page:gap-y-1 @max-[54rem]/page:not-first:mt-4 @wide/page:not-first:mt-0', isDense ? 'min-h-16' : 'min-h-19', figures ? (isDense ? '@max-wide/page:min-h-22' : '@max-wide/page:min-h-24') : '@max-[54rem]/page:min-h-0')}>
+    <div data-testid="agents-account" data-account={id} className={cn(COLUMNS, ROW, isDense ? 'min-h-16' : 'min-h-19', figures ? [isDense ? '@max-wide/page:min-h-22' : '@max-wide/page:min-h-24', '@wide/page:last:pt-3', refused === null && '@max-wide/page:last:-mb-3', name === null && '@wide/page:last:pb-1.5'] : [isDense ? 'py-2' : 'py-3', 'last:pb-0 @max-[54rem]/page:min-h-0 @max-[54rem]/page:py-0'])}>
       {/* Apart from the name, which a radio reads as one label. */}
       <span role="status" className="sr-only">{checking}</span>
       {radio === undefined ? (
@@ -143,7 +159,7 @@ export function AccountRow({ id, chosen = false, radio, isDense, name, address =
           {who}
         </button>
       )}
-      <div className={cn('grid min-w-0 @max-[54rem]/page:col-span-2 @max-[54rem]/page:row-start-2 @wide/page:contents', figures ? 'auto-rows-fr self-stretch' : 'gap-1', !figures && radio !== undefined && '@max-[54rem]/page:pl-8')}>
+      <div className={cn('grid min-w-0 @max-[54rem]/page:col-span-2 @max-[54rem]/page:row-start-2 @wide/page:contents', figures ? 'auto-rows-fr self-stretch' : 'grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1', !figures && radio !== undefined && '@max-[54rem]/page:pl-8')}>
         {figures
           ? LIMIT_WINDOWS.map((window) => {
               const at = figures.shown.limits.findIndex((limit) => limit.window === window);
@@ -153,7 +169,7 @@ export function AccountRow({ id, chosen = false, radio, isDense, name, address =
       </div>
       <div className="col-start-3 @max-[54rem]/page:col-start-2 @wide/page:col-start-4">{menu}</div>
       {refused === null ? null : (
-        <p role="alert" data-testid="agents-account-refused" className={cn('col-start-2 pb-4 text-body leading-body break-keep text-[color:var(--color-status-warning)] @max-[54rem]/page:col-span-2 @max-[54rem]/page:col-start-1 @wide/page:col-end-4', figures && '@wide/page:absolute @wide/page:bottom-0 @wide/page:pb-0')}>{refused}</p>
+        <p role="alert" data-testid="agents-account-refused" className={cn('col-start-2 pb-4 group-last/account:pb-0 text-body leading-body break-keep text-[color:var(--color-status-warning)] @max-[54rem]/page:col-span-2 @max-[54rem]/page:col-start-1 @wide/page:col-end-4', figures && '@wide/page:pb-0 @wide/page:group-not-last/account:absolute @wide/page:group-not-last/account:bottom-0')}>{refused}</p>
       )}
     </div>
   );

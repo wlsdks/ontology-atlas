@@ -40,7 +40,7 @@ export function OneAccount({ entry, accounts, account, line, press, removals, is
       line={
         <span className="relative block min-h-5">
           {facts === null ? <Asking>{t('board.chat.checking')}</Asking> : facts.address === null ? null : <span title={facts.address} data-testid="agents-account-address" className="block truncate">{facts.address}</span>}
-          <CheckingWord >{facts?.checking ?? null}</CheckingWord>
+          <CheckingWord>{facts?.checking ?? null}</CheckingWord>
           <span role="status" className="sr-only">{facts?.checking}</span>
         </span>
       }

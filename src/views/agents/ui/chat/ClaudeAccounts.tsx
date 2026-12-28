@@ -48,7 +48,7 @@ export function useAccountFacts(accounts: AgentAccounts) {
     switch (signIn.is) {
       case 'signedOut':
         return account.isComputer
-          ? { needs: t('signedOut'), text: <CommandLine inRow command="claude" />, press: <p data-testid="agents-sign-in-hint" className="text-body leading-body text-balance @wide/page:pt-[calc(var(--leading-body)+0.125rem)] break-keep text-[color:var(--color-text-secondary)]">{tChat('signInThenBack')}</p> }
+          ? { needs: t('signedOut'), text: <CommandLine inRow command="claude" />, hint: <p data-testid="agents-sign-in-hint" className="text-body leading-body text-balance @wide/page:pt-[calc(var(--leading-body)+0.125rem)] break-keep text-[color:var(--color-text-secondary)]">{tChat('signInThenBack')}</p> }
           : {
               needs: t('signedOut'),
               text: t.rich('signInEnded', { command: () => <Code>/login</Code> }),
@@ -197,8 +197,8 @@ export function ClaudeAccounts({ accounts }: { accounts: AgentAccounts }) {
   };
 
   return (
-    // Its head and its last row hold air of their own; no row does where its words stand below one another.
-    <div className="-mt-1 -mb-6 @max-[54rem]/page:mb-0">
+    // The heads hold air of their own.
+    <div className="-mt-1">
       {keyOfAll === null ? null : (
         <p data-testid="agents-key-of-all" className="pb-3 text-body leading-body text-[color:var(--color-text-primary)]">
           {t.rich('keyForAll', { key: () => <span className="font-mono text-label">{keyOfAll}</span> })}

@@ -293,6 +293,104 @@ for (const [width, height, chat] of [[1728, 1085, false], [1920, 1050, false], [
   });
 }
 
+/** Every state a row can stand in: what the list and the program say of its account, and words by which its row is known. */
+const signIn = (is: string, more: Record<string, unknown> = {}, before: string | null = null) => ({ signIn: { is, ...more }, before });
+const ROW_STATES: Record<string, { row?: Record<string, unknown>; told?: ReturnType<typeof signIn>; shows: string; press?: "check" | "takeOff"; isTakenOff?: true }> = {
+  "with figures": { shows: "43%" },
+  "without figures": { row: NO_FIGURES, shows: "Start a task with this account" },
+  "in use, without figures": { row: { ...NO_FIGURES, usedIn: ["/code/shop"] }, shows: "shop" },
+  "a changed sign-in": { told: signIn("signedIn", { address: "new@else.example" }, "sam@old.example"), shows: "sam@old.example" },
+  "signed out": { told: signIn("signedOut"), shows: "Not signed in" },
+  "the terminal's, signed out": { row: { id: "computer", folder: null }, told: signIn("signedOut"), shows: "claude" },
+  "a key": { told: signIn("key", { name: "ANTHROPIC_API_KEY" }), shows: "ANTHROPIC_API_KEY" },
+  "decided by the shell": { row: { shellDecides: true }, told: signIn("shellDecides"), shows: "shell" },
+  "not read": { row: NO_FIGURES, told: signIn("unclear"), shows: "Couldn't c" },
+  "a folder that is gone": { row: { folderIsThere: false }, shows: "The folder is not there" },
+  "checking": { shows: "43%", press: "check" },
+  "checking, without figures": { row: NO_FIGURES, shows: "Start a task with this account", press: "check" },
+  "taken off": { shows: "43%", press: "takeOff", isTakenOff: true },
+  "taken off, without figures": { row: NO_FIGURES, shows: "Start a task with this account", press: "takeOff", isTakenOff: true },
+  "a refusal": { shows: "43%", press: "takeOff" },
+  "a refusal, without figures": { row: NO_FIGURES, shows: "Start a task with this account", press: "takeOff" },
+};
+
+for (const [width, height, chat] of [[1728, 1085, false], [1728, 1085, true], [1920, 1050, false], [1920, 1050, true], [1040, 720, true]] as const) {
+  test(`the block keeps its foot under every row (${width}${chat ? " beside the chat" : ""})`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width, height });
+    await openTheTab(page, "en", [HOME, account("work", "sam@work.example", { name: "Work" })]);
+    await standChat(page, chat);
+    await page.evaluate(() => {
+      const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: { account?: string }): Promise<unknown> } }).__TAURI_INTERNALS__;
+      const below = internals.invoke.bind(internals);
+      const now = window as unknown as { goes?: true; rows: { id: string; address: string | null; told?: { signIn: unknown; before: string | null } }[] };
+      internals.invoke = async (command, args) => {
+        if (command === "agent_accounts_list") return { is: "done", value: { accounts: now.rows, chosen: null } };
+        if (command === "agent_accounts_take_off") {
+          if (!now.goes) return { is: "refused", why: { is: "inUse", count: 2 } };
+          now.rows = now.rows.filter(({ id }) => id !== args?.account);
+          return { is: "done", value: null };
+        }
+        const row = now.rows.find(({ id }) => id === args?.account);
+        if (command !== "agent_sign_in" || !row) return below(command, args);
+        return { is: "program", path: "/bin/x", version: "2.1.358", signIn: { is: "signedIn", address: row.address }, before: null, sameAs: null, ...row.told };
+      };
+    });
+    const tight: string[] = [];
+    for (const [state, { row, told, shows, press, isTakenOff }] of Object.entries(ROW_STATES)) {
+      const one = { ...account("side", "sam@side.example", { name: "Side", ...row }), told };
+      const alone = { ...account("computer", "sam@side.example", row), told };
+      const other = one.id === "computer" ? account("team", "sam@team.example", { name: "Team" }) : HOME;
+      const work = account("work", "sam@work.example", { name: "Work" });
+      for (const [place, rows] of [["last", [other, one]], ["first", [one, { ...work, opensNewTasks: true }]], ["only", [alone]]] as const) {
+        // The terminal's own cannot be taken off and has no folder to lose, and alone it does not say where it is used.
+        if (place === "only" && (press === "takeOff" || row?.folderIsThere === false || row?.usedIn)) continue;
+        const seen = rows.map((each) => ({ ...each, usage: { ...(each.usage as object), readAt: Date.now() - 300_000 } }));
+        await page.evaluate((given) => { Object.assign(window, given); }, { rows: seen, goes: isTakenOff });
+        const again = page.getByTestId("agents-find-again");
+        await again.click();
+        await expect(again).not.toHaveAttribute("aria-busy", "true");
+        const claude = page.locator(CLAUDE);
+        const its = place === "only" ? claude : claude.locator(`[data-account="${one.id}"]`);
+        await expect(claude.locator(place === "only" ? '[data-account]:not([data-account="computer"])' : "[data-account]")).toHaveCount(place === "only" ? 0 : 2);
+        await expect(its, `${state}, ${place}`).toContainText(shows);
+        if (press) {
+          await its.getByTestId("agents-account-menu").click();
+          await page.getByTestId(press === "check" ? "agents-account-check" : "agents-account-take-off").click();
+          if (press === "check") await expect(its.getByTestId("agents-account-checking")).toBeVisible();
+          else await expect(isTakenOff ? its.getByTestId("agents-account-put-back") : its.getByRole("alert")).toBeVisible();
+        }
+        const air = await claude.evaluate((block) => {
+          // What is drawn: words, and what has a ground of its own. A figure stands as low as its bar.
+          const inks: DOMRect[] = [];
+          for (const each of block.querySelectorAll("*")) {
+            if (each.closest('.sr-only, [role="menu"]') || each.getClientRects().length === 0) continue;
+            const { backgroundColor, visibility } = getComputedStyle(each);
+            if (visibility === "visible" && backgroundColor !== "rgba(0, 0, 0, 0)") inks.push(each.getBoundingClientRect());
+            if (each.closest('[data-testid="agents-account-limit"]')) continue;
+            for (const node of each.childNodes) {
+              if (node.nodeType !== Node.TEXT_NODE || !node.textContent!.trim()) continue;
+              const words = document.createRange();
+              words.selectNode(node);
+              inks.push(words.getBoundingClientRect());
+            }
+          }
+          const heads = block.querySelector('[data-testid="agents-column-heads"]')?.getBoundingClientRect();
+          return {
+            under: block.getBoundingClientRect().bottom - Math.max(...inks.map(({ bottom }) => bottom)),
+            over: heads ? Math.min(...inks.filter(({ top }) => top >= heads.bottom).map(({ top }) => top)) - heads.bottom : null,
+          };
+        });
+        if (air.under < 23.5) tight.push(`${state}, ${place}: ${Math.round(air.under)} under it`);
+        if (width !== 1040 && air.over !== null && air.over < 11.5) tight.push(`${state}, ${place}: ${Math.round(air.over)} over it`);
+        if (press === "check") await expect(its.getByTestId("agents-account-checking")).toHaveCount(0);
+        if (isTakenOff) await its.getByTestId("agents-account-put-back").click();
+      }
+    }
+    expect(tight).toEqual([]);
+  });
+}
+
 test("beside the figures' column an ordinary address reads whole, and a row without figures stays low", async ({ page }) => {
   await page.setViewportSize({ width: 1040, height: 720 });
   await openTheTab(page, "ko", [account("computer", "claude@example.com", NO_FIGURES), account("work", "claude-work@example.com", NO_FIGURES), account("team", "sam@team.example")]);
