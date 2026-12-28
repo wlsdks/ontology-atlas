@@ -6,7 +6,6 @@ use std::time::{Duration, Instant};
 
 use act_door::Turn;
 use confined_files::fault_points::{Operation, perform};
-use git_calls::changed::Changed;
 use git_calls::runner::{run_git_write, run_git_write_with_input};
 use shown_changes::held_files::readable;
 
@@ -137,16 +136,24 @@ fn made_anew(turn: &Turn, top: &Path, here: &Here, message: Option<&str>) -> Res
 
 fn clear(turn: &Turn, top: &Path, here: &Here, made: &Made, mut aside: SetAside) -> PutAside {
     let stash = made.hash.clone();
-    let is_here = Here::read(top).as_ref() == Ok(here);
-    let cleared = if is_here {
-        aside.take_all().map_err(Some)
-    } else {
-        Err(None)
+    let cleared = match Here::read(top) {
+        Ok(now) if now == *here => aside.take_all().map_err(|trouble| match trouble {
+            Trouble::Written(name) => {
+                let files = vec![readable(&name)];
+                BranchRefusal::BeingWritten { files }.into()
+            }
+            Trouble::Unmovable(name) => {
+                let files = vec![readable(&name)];
+                BranchRefusal::Unmovable { files }.into()
+            }
+        }),
+        Ok(_) => Err(BranchActFailure::Changed.into()),
+        Err(error) => Err(error.into()),
     };
     let why = match cleared {
         Ok(()) if !between_steps(top) => BranchActFailure::GitStopped.into(),
         Ok(()) => match unstaged(turn, top, made) {
-            Changed::Done => {
+            Unstaged::Done => {
                 // The files go now, and the stash is all there is of them then.
                 if !is_kept_on_list(turn, top, made) {
                     aside.put_back();
@@ -178,11 +185,8 @@ fn clear(turn: &Turn, top: &Path, here: &Here, made: &Made, mut aside: SetAside)
                     Err(_) => PutAside::Unclear(stash),
                 };
             }
-            Changed::NotDone => match require_unlocked(top) {
-                Err(why) => why,
-                Ok(()) => BranchActFailure::Changed.into(),
-            },
-            Changed::CannotTell(()) => {
+            Unstaged::Not(why) => require_unlocked(top).err().unwrap_or_else(|| why.into()),
+            Unstaged::CannotTell => {
                 let unproved = aside.put_back();
                 if unproved.is_empty() {
                     return PutAside::Unclear(stash);
@@ -196,15 +200,7 @@ fn clear(turn: &Turn, top: &Path, here: &Here, made: &Made, mut aside: SetAside)
                 );
             }
         },
-        Err(None) => BranchActFailure::Changed.into(),
-        Err(Some(Trouble::Written(name))) => {
-            let files = vec![readable(&name)];
-            BranchRefusal::BeingWritten { files }.into()
-        }
-        Err(Some(Trouble::Unmovable(name))) => {
-            let files = vec![readable(&name)];
-            BranchRefusal::Unmovable { files }.into()
-        }
+        Err(why) => why,
     };
     let unproved = aside.put_back();
     // Another program may have written the index too.
@@ -258,24 +254,34 @@ fn between_steps(top: &Path) -> bool {
     perform(Operation::Answer, top, || Ok(())).is_ok()
 }
 
+/// What became of the index.
+enum Unstaged {
+    Done,
+    /// It is as it was before.
+    Not(BranchActFailure),
+    CannotTell,
+}
+
 /// Gives what was staged back what the last commit has, if it still is what the stash took.
-fn unstaged(turn: &Turn, top: &Path, made: &Made) -> Changed<()> {
-    if staged_now(top).as_ref() != Ok(&made.staged) {
-        return Changed::NotDone;
+fn unstaged(turn: &Turn, top: &Path, made: &Made) -> Unstaged {
+    match staged_now(top) {
+        Ok(now) if now == made.staged => {}
+        Ok(_) => return Unstaged::Not(BranchActFailure::Changed),
+        Err(error) => return Unstaged::Not(BranchActFailure::of(&error)),
     }
     if made.unstaged.is_empty() {
-        return Changed::Done;
+        return Unstaged::Done;
     }
     let args = ["update-index", "--replace", "-z", "--index-info"];
     let run = run_git_write_with_input(turn, top, &args, &made.unstaged);
     if run.is_ok_and(|run| run.success()) {
-        return Changed::Done;
+        return Unstaged::Done;
     }
     // It writes the index at once or not at all.
     match staged_now(top) {
-        Ok(now) if now == made.staged => Changed::NotDone,
-        Ok(now) if now.is_empty() => Changed::Done,
-        _ => Changed::CannotTell(()),
+        Ok(now) if now == made.staged => Unstaged::Not(BranchActFailure::GitStopped),
+        Ok(now) if now.is_empty() => Unstaged::Done,
+        _ => Unstaged::CannotTell,
     }
 }
 

@@ -60,7 +60,11 @@ fn what_a_stash_answers_is_true_whichever_run_of_git_ends() {
                     let stray = repo.work.join("atlas-set-aside.lock");
                     assert!(!stray.exists(), "{say}");
                     match went {
-                        Became::NotDone(_) => assert_eq!(repo.everything(), before, "{say}"),
+                        Became::NotDone(why) => {
+                            assert_eq!(repo.everything(), before, "{say}");
+                            // Nobody else is at work here.
+                            assert_ne!(why, BranchActFailure::Changed, "{say}");
+                        }
                         Became::Done(StashMade::Made { stash, left }) => {
                             assert_eq!(repo.stashes(), [stash], "{say}");
                             assert_eq!(left, Vec::<String>::new(), "{say}");
