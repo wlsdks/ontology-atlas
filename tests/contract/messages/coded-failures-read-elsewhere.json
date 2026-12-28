@@ -659,6 +659,6 @@
         "sentence": "tickets.first.failed"
       }
     ],
-    "why": "Nothing was added and the file is as it was, whichever of them it is; the page reads the file again and shows what it may do next. A rule that is there already, and a file that changed, are told by their code in use-tickets-rule.ts."
+    "why": "The page says that the rule was not added, whichever of them it is, reads the files again and shows what it may do next. A rule that is there already, and a file that changed, are told by their code in use-tickets-rule.ts."
   }
 }

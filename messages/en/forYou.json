@@ -108,7 +108,7 @@
         "look": "Tickets shows what is still left. Decide again there if it is not as you wanted."
       },
       "ticket_remove": {
-        "title": "Atlas closed before it recorded whether {on} was removed or put back",
+        "title": "Atlas closed before it recorded whether {on} was deleted or put back",
         "look": "Tickets shows whether it is there now. One that is gone can no longer be put back, but its branch and its changes stay."
       },
       "tickets_rule_add": {
