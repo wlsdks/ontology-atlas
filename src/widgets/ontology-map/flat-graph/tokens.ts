@@ -1,3 +1,4 @@
+import { tokenStand, tokenTurn } from "../tokens/token-stand";
 import type { FlatGraphInks, FlatGraphLayoutTokens, FlatGraphPaintTokens, FlatGraphTokens } from "./flat-graph-shapes";
 
 const kebab = (key: string) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
@@ -12,7 +13,7 @@ const PAINT_KEYS: readonly (keyof FlatGraphPaintTokens)[] = [
   "projectDiscPx", "projectCorePx", "projectGlowPx", "domainDiscPx", "domainCorePx", "domainGlowPx", "domainRimPx",
   "capDiscMinPx", "capDiscGainPx", "capDiscMaxPx", "capCoreInsetPx", "capCoreMinPx", "capRimPx", "capGlowPx", "elementDotPx",
   "growthMax", "shrinkMin", "glowAlpha", "coreAlpha", "linkDomainAlpha", "linkListedAlpha", "linkCapAlpha", "linkElementAlpha", "linkCapWidthPx",
-  "linkElementWidthPx", "fanSpokeAlpha", "fanSpokeMaxPx", "lightAlpha", "lightReach", "arcTrimPx", "restBudget", "restLineAlpha", "sinkInk",
+  "linkElementWidthPx", "fanSpokeAlpha", "fanSpokeMaxPx", "lightAlpha", "lightReach", "arcTrimPx", "restBudget", "restLineAlpha", "sinkInk", "nameSinkInk", "ownerTitleInk",
   "dotSpacingFromPx", "dotSpacingFullPx", "elementNameSpacingPx", "zoomStepsPerOctave", "projectNamePx", "projectNameAirPx", "domainNamePx",
   "captionPx", "capNamePx", "elementNamePx", "nameGapPx", "captionGapPx", "nameHaloPx", "domainNameHaloPx", "namePadPx",
   "restHue", "selectedDiscPx", "selectedRingGapPx", "selectedRingPx", "selectedNamePx", "selectedTitleGapPx", "frameMarginPx", "selectedDiscGapPx", "selectZoomMaxRatio", "pickMinPx", "hoverGrowPx", "domainApartMaxPx", "openFill", "capOpenMaxPx", "elementOpenMaxPx", "markPxPerMs", "backingRadiusPx", "backingPadXPx", "backingPadYPx", "backingAlpha", "backingFeatherPx", "nameLeaderAlpha", "lineBow", "lineAlpha", "lineTaperPx",
@@ -60,12 +61,12 @@ export function resolveFlatGraphTokens(get: (cssVar: string) => string): FlatGra
   return { layout, paint, inks };
 }
 
-let cached: { doc: Document; tokens: FlatGraphTokens } | null = null;
+let cached: { doc: Document; turn: number; tokens: FlatGraphTokens } | null = null;
 
 export function readFlatGraphTokens(): FlatGraphTokens {
-  if (cached && cached.doc === document) return cached.tokens;
-  const style = getComputedStyle(document.documentElement);
+  if (cached && cached.doc === document && cached.turn === tokenTurn()) return cached.tokens;
+  const style = getComputedStyle(tokenStand());
   const tokens = resolveFlatGraphTokens((v) => style.getPropertyValue(v));
-  cached = { doc: document, tokens };
+  cached = { doc: document, turn: tokenTurn(), tokens };
   return tokens;
 }
