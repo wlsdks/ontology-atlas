@@ -1,0 +1,224 @@
+.glow {
+  --amber-heart: rgba(244, 183, 49, 0.36);
+  --amber-middle: rgba(244, 183, 49, 0.12);
+
+  top: -140px;
+  left: 50%;
+  width: 1300px;
+  height: 820px;
+  margin-left: -650px;
+}
+
+.letter {
+  position: absolute;
+  left: 50%;
+  border-radius: 14px;
+  background: linear-gradient(#262624, #1c1c1a);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 -18px 50px -20px rgba(0, 0, 0, 0.7),
+    0 50px 100px -40px #000;
+}
+
+/* The letters that wait behind show their one line. */
+.second,
+.third {
+  height: 120px;
+  padding: 18px 36px;
+  font-size: 16.5px;
+  line-height: 28px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.third {
+  top: 0;
+  width: 700px;
+  margin-left: -350px;
+  background: #191918;
+}
+
+.second {
+  top: 64px;
+  width: 790px;
+  margin-left: -395px;
+  background: #1e1e1c;
+}
+
+.front {
+  top: 132px;
+  width: 880px;
+  height: 208px;
+  margin-left: -440px;
+}
+
+.front > * {
+  position: absolute;
+}
+
+.front::after {
+  content: '';
+  position: absolute;
+  top: 34px;
+  bottom: 34px;
+  left: 318px;
+  border-left: 1px solid var(--color-divider);
+}
+
+.madeUp,
+.by,
+.rewriting {
+  top: 34px;
+  color: var(--color-text-tertiary);
+}
+
+.madeUp {
+  left: 44px;
+}
+
+.by {
+  left: 358px;
+}
+
+.rewriting {
+  right: 44px;
+}
+
+.got {
+  top: 70px;
+  left: 44px;
+  width: 254px;
+  font-size: 18px;
+  line-height: 30px;
+  letter-spacing: -0.012em;
+  white-space: pre-line;
+}
+
+.answer {
+  top: 72px;
+  left: 358px;
+  font-size: 31px;
+  font-weight: 540;
+  line-height: 50px;
+  letter-spacing: -0.028em;
+  white-space: pre;
+  color: var(--color-text-primary);
+}
+
+.hole {
+  position: relative;
+  display: inline-block;
+  line-height: 1.36;
+}
+
+.gap {
+  --gap-wash: rgba(244, 183, 49, 0.13);
+  --gap-edge: rgba(244, 183, 49, 0.55);
+
+  display: inline-block;
+  padding: 0 0.42em;
+  border-radius: 0.3em;
+  background: var(--gap-wash);
+  box-shadow: inset 0 0 0 1.5px var(--gap-edge);
+  font-weight: 500;
+  color: var(--color-status-warning);
+}
+
+.hole .fill {
+  --fill-line: rgba(233, 231, 224, 0.8);
+
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-shadow: inset 0 -2px 0 var(--fill-line);
+  font-weight: 680;
+  color: #fff;
+}
+
+.tail {
+  display: inline-block;
+  white-space: pre;
+}
+
+.asked {
+  position: absolute;
+  top: 360px;
+  left: 50%;
+  width: 880px;
+  height: 104px;
+  margin-left: -440px;
+  border-radius: 14px;
+  background: #2a2a27;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 40px 80px -30px #000;
+}
+
+.ask,
+.kept {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 28px 0 44px;
+}
+
+.question {
+  font-size: 18px;
+  font-weight: var(--font-weight-emphasis);
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+}
+
+.field {
+  position: relative;
+  flex: 1;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: 9px;
+  background: var(--color-canvas);
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+  font-size: 18px;
+  line-height: 48px;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+}
+
+.hint {
+  position: absolute;
+  font-size: 15px;
+  color: var(--color-text-tertiary);
+}
+
+.keep {
+  height: 48px;
+}
+
+.kept {
+  padding-right: 44px;
+}
+
+.kept > span {
+  font-size: 16px;
+  color: var(--color-text-tertiary);
+}
+
+.kept .value {
+  margin-left: auto;
+  font-size: 28px;
+  font-weight: 680;
+  letter-spacing: -0.028em;
+  color: #fff;
+}
+
+.flying {
+  font-size: 31px;
+  font-weight: 680;
+  line-height: 1.36;
+  letter-spacing: -0.028em;
+  color: #fff;
+}

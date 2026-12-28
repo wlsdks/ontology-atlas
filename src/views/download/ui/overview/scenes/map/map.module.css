@@ -1,0 +1,32 @@
+.root {
+  position: absolute;
+  inset: 0;
+  /* A domain past the edge keeps its button there, which must not widen the page. */
+  overflow: clip;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* The ground runs out under the section's own line. */
+  mask-image: linear-gradient(#000 calc(100% - 130px), transparent);
+}
+
+.domain {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 92px;
+  height: 92px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.domain:focus-visible {
+  outline: 2px solid var(--color-indigo-focus-ring);
+  outline-offset: -6px;
+}
