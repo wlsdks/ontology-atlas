@@ -3,9 +3,8 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use super::not_in_head::{NotInHead, commits_not_in_head};
 use super::past_default::{Measured, commits_past_default, ref_fork};
-use crate::operations::{CommitsNotInHead, CommitsPastDefault, ForkOfRef, RepositoryRefs};
+use crate::operations::{CommitsPastDefault, ForkOfRef, RepositoryRefs};
 use crate::reads::Reads;
 use crate::repository_history::git_repository_history;
 use crate::repository_history::opened::git_repository_commit;
@@ -283,45 +282,6 @@ fn a_count_that_takes_too_long_holds_no_name_back() {
     assert_eq!(named[2]["upstream"]["kind"], "gone");
 }
 
-fn not_in_head(folder: &Path, hash: &str) -> Value {
-    let input = json!({ "vaultPath": folder, "hash": hash });
-    let input = serde_json::from_value(input).unwrap();
-    let budget = Budget::of(CommitsNotInHead::DEADLINE);
-    let answer = Fetches::<CommitsNotInHead>::fetch(&Reads, input, &budget);
-    serde_json::to_value(answer.unwrap()).unwrap()
-}
-
-#[test]
-fn a_ref_says_how_many_commits_the_checked_out_one_does_not_have() {
-    let planted = Planted::new("refs-not-in-head");
-    let first = commit(&planted, "first");
-    planted.git(&["switch", "-q", "-c", "side"]);
-    commit(&planted, "one");
-    let side = commit(&planted, "two");
-    planted.git(&["switch", "-q", "main"]);
-    commit(&planted, "on main");
-    let read = |count: Option<u32>| json!({ "kind": "read", "count": count });
-    let unread = |why: &str| json!({ "kind": "unread", "why": why });
-    assert_eq!(not_in_head(&planted.work, &side), read(Some(2)));
-    assert_eq!(not_in_head(&planted.work, &first), read(Some(0)));
-    planted.git(&["switch", "-q", "--detach", "side~1"]);
-    assert_eq!(not_in_head(&planted.work, &side), read(Some(1)));
-
-    let tree = planted.git(&["rev-parse", "HEAD^{tree}"]);
-    for no_commit in [&"0".repeat(40), &tree, "--all"] {
-        assert_eq!(not_in_head(&planted.work, no_commit), unread("unreadable"));
-    }
-    assert_eq!(not_in_head(&planted.init("unborn"), &side), read(None));
-    let outside = planted.top.join("outside");
-    fs::create_dir_all(&outside).unwrap();
-    assert_eq!(not_in_head(&outside, &side), unread("no-history"));
-
-    let vault = GrantedVault::named_or_code(&planted.work.to_string_lossy()).unwrap();
-    let budget = Budget::of(CommitsNotInHead::DEADLINE);
-    let too_long = commits_not_in_head(&vault, &side, &budget, std::time::Duration::ZERO);
-    assert_eq!(too_long, Ok(NotInHead::Uncounted));
-}
-
 fn past_default(folder: &Path) -> Value {
     let input = serde_json::from_value(json!({ "vaultPath": folder })).unwrap();
     let budget = Budget::of(CommitsPastDefault::DEADLINE);
@@ -401,8 +361,11 @@ fn a_branch_says_where_it_left_the_default_branch_and_what_it_holds_since() {
         apart(&planted.work, &alone),
         [Value::Null, json!(1), json!(6), Value::Null]
     );
-    let gone = fork(&planted.work, &"0".repeat(40));
-    assert_eq!(gone, json!({ "kind": "unread", "why": "unreadable" }));
+    let tree = planted.git(&["rev-parse", "HEAD^{tree}"]);
+    for no_commit in [&"0".repeat(40), &tree, "--all"] {
+        let unread = json!({ "kind": "unread", "why": "unreadable" });
+        assert_eq!(fork(&planted.work, no_commit), unread, "{no_commit}");
+    }
 
     let vault = GrantedVault::named_or_code(&planted.work.to_string_lossy()).unwrap();
     let budget = Budget::of(ForkOfRef::DEADLINE);

@@ -13,7 +13,6 @@ use super::repo::{checked_out_ref, find_repo_root, read_head};
 use super::runner::run_git_while;
 
 mod named;
-pub(crate) mod not_in_head;
 pub(crate) mod past_default;
 mod stashes;
 mod submodules;

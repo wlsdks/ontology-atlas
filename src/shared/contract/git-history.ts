@@ -3,8 +3,6 @@
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
-    /** How many commits a commit's history holds that the checked-out one does not, merges included. */
-    commits_not_in_head: { kind: 'fetch'; input: CommitsNotInHeadInput; output: CommitsNotInHeadRead; code: never };
     /** How many commits each local branch holds that the default branch does not, along first parents. */
     commits_past_default: { kind: 'fetch'; input: CommitsPastDefaultInput; output: CommitsPastDefaultRead; code: never };
     /** Where a ref left the default branch, and how far the two are apart since. */
@@ -55,14 +53,6 @@ hash: string,
  * When the tag was made, where it says so, else when the commit was.
  */
 madeAt: Moment | null, };
-
-export type CommitsNotInHeadInput = { vaultPath: AskedVault, hash: string, };
-
-export type CommitsNotInHeadRead = { "kind": "read",
-/**
- * `null` where Git took too long to count, and where `HEAD` has no commit yet.
- */
-count: Count | null, } | { "kind": "unread", why: UnreadWork, };
 
 export type CommitsPastDefaultInput = { vaultPath: AskedVault, };
 

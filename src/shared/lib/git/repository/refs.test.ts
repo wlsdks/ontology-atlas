@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { expect, it, vi } from "vitest";
 
-import { commitsNotInHead, commitsPastDefault, forkOfRef, repositoryRefs } from "./refs";
+import { commitsPastDefault, forkOfRef, repositoryRefs } from "./refs";
 
 const app = vi.hoisted(() => ({ answer: null as unknown }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: async () => app.answer }));
@@ -19,15 +19,6 @@ it("tells a folder in no repository from one that could not be read", async () =
   }
   app.answer = { kind: "unread", why: "unreadable" };
   await expect(repositoryRefs("/repo")).rejects.toThrow("unreadable");
-});
-
-it("tells a count of none from one Git did not finish", async () => {
-  for (const count of [0, null]) {
-    app.answer = { kind: "read", count };
-    await expect(commitsNotInHead("/repo", "a".repeat(40))).resolves.toBe(count);
-  }
-  app.answer = { kind: "unread", why: "unreadable" };
-  await expect(commitsNotInHead("/repo", "a".repeat(40))).rejects.toThrow("unreadable");
 });
 
 it("says null in a repository without a default branch, and throws what was not read", async () => {
