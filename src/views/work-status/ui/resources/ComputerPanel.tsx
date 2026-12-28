@@ -58,19 +58,21 @@ export function ComputerPanel({ monitor, readsLine, onTimeline, onChooseFolder, 
   const isRead = monitor.platform === 'macos';
   return (
     <>
+      {/* Its shadow ends at the bar, so the press that opened it stays as easy to read as before. */}
       <Surface
         ref={panel}
         open={isOpen}
         onExited={onExited}
         as="section"
         origin="calc(100% - 9rem) 100%"
+        // eslint-disable-next-line no-restricted-syntax -- a non-modal panel over the page; Dialog's scrim and focus trap would block the screen it reports beside
         role="dialog"
         aria-label={t('startWork.computer')}
         tabIndex={-1}
         data-testid="monitor-resources"
         data-over-sheet=""
         {...transientSurface('anchored')}
-        className="topology-ui-scale fixed bottom-[calc(var(--app-status-bar-height,0px)+8px)] right-2 z-[var(--z-dialog)] flex max-h-[calc(100dvh-var(--app-status-bar-height,0px)-64px)] w-[min(57.5rem,calc(100vw-1rem))] flex-col rounded-panel border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] text-[color:var(--color-text-primary)] shadow-[var(--shadow-elevation-3)] outline-hidden"
+        className="topology-ui-scale fixed bottom-[calc(var(--app-status-bar-height,0px)+8px)] right-2 z-[var(--z-dialog)] flex max-h-[calc(100dvh-var(--app-status-bar-height,0px)-64px)] w-[min(57.5rem,calc(100vw-1rem))] flex-col rounded-panel border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] text-[color:var(--color-text-primary)] shadow-[var(--shadow-elevation-3)] outline-hidden [clip-path:inset(-104px_-8px_-8px_-104px)]"
       >
         <header className="flex h-12 flex-none items-center gap-3 pl-5 pr-3">
           <h2 className="text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]">{t('startWork.computer')}</h2>

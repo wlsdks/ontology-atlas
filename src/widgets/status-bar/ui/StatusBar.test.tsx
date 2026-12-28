@@ -44,13 +44,13 @@ it('says a figure that is not known in a word, never as a zero', () => {
   expect(screen.getByTestId('work-computer')).not.toHaveTextContent('%');
 });
 
-it('gives the shares and the ports of this computer, and leaves out a share without a rate', () => {
+it('gives the shares and the ports of this computer, and keeps the place of a share without a rate', () => {
   tell({ ...calm, cpuPercent: null });
   draw();
   const item = screen.getByTestId('work-computer');
   expect(item).toHaveTextContent('48%');
   expect(item).toHaveTextContent('10');
-  expect(item).not.toHaveTextContent(en.statusBar.cpu);
+  expect(item).toHaveTextContent(`${en.statusBar.cpu}–`);
 });
 
 it('offers no computer where the system tells nothing of itself', () => {

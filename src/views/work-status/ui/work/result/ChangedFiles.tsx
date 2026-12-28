@@ -221,7 +221,7 @@ function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, isO
   useLayoutEffect(() => {
     const [whole, content] = [section.current, list.current];
     if (!whole || !content) return undefined;
-    const sizes = new ResizeObserver(() => whole.style.setProperty('--files-need', `calc(${content.offsetHeight}px + 6.5rem)`));
+    const sizes = new ResizeObserver(() => whole.style.setProperty('--files-need', `calc(${content.offsetHeight}px + 6rem)`));
     sizes.observe(content);
     return () => sizes.disconnect();
   }, []);
@@ -281,7 +281,7 @@ function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, isO
         </div>
       </div>
       {/* One button in one place, so the card keeps its height as a file opens and closes. */}
-      <button type="button" data-testid="work-see-changes" onClick={openPath === null ? () => presses.press(lastRead) : presses.close} className={cn('m-1 mt-2 h-9 flex-none rounded-card text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] transition-colors hover:bg-[color:var(--color-overlay-3)]', RAISED_CLASS, FOCUS_CLASS)}>{t(openPath === null ? 'see' : 'hide')}</button>
+      <button type="button" data-testid="work-see-changes" onClick={openPath === null ? () => presses.press(lastRead) : presses.close} className={cn('mt-2 h-9 flex-none rounded-card text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] transition-colors hover:bg-[color:var(--color-overlay-3)]', RAISED_CLASS, FOCUS_CLASS)}>{t(openPath === null ? 'see' : 'hide')}</button>
     </section>
   );
 }

@@ -9,6 +9,8 @@ import { waitForAnimationsDone, waitForMapStill } from '../settle';
 /** The page is one rounded sheet on the window's frame, and the conversation stands beside it. */
 
 const GAP = 8;
+/** The bar at the foot of the window, which the sheet ends over. */
+const BAR = 32;
 const RADIUS = 14;
 /** The frame's ground and the sheet's, `--color-canvas` and `--color-elevated` of `tokens.css`. */
 const FRAME = 'rgb(29, 28, 27)';
@@ -41,7 +43,7 @@ for (const { width, height } of WINDOWS) {
 
     const rail = (await page.getByTestId('app-nav-rail').boundingBox())!;
     const alone = await sheet(page);
-    expect(alone).toMatchObject({ left: rail.x + rail.width, right: width - GAP, top: 0, bottom: height - GAP, radius: `${RADIUS}px`, ground: SHEET, frame: FRAME, sideways: 0 });
+    expect(alone).toMatchObject({ left: rail.x + rail.width, right: width - GAP, top: 0, bottom: height - BAR - GAP, radius: `${RADIUS}px`, ground: SHEET, frame: FRAME, sideways: 0 });
     for (const [x, y] of [[alone.left + 1, 1], [alone.right - 1, 1], [alone.left + 1, alone.bottom - 1], [alone.right - 1, alone.bottom - 1]] as const) {
       expect(await isOnSheet(page, x, y), `the corner at ${x},${y} is cut`).toBe(false);
     }
@@ -52,14 +54,14 @@ for (const { width, height } of WINDOWS) {
     await waitForAnimationsDone(page.locator('body'));
     const beside = await sheet(page);
     expect((await panel.boundingBox())!.x, 'the panel stands past the sheet').toBeGreaterThan(beside.right);
-    expect(beside).toMatchObject({ bottom: height - GAP, radius: `${RADIUS}px`, sideways: 0 });
+    expect(beside).toMatchObject({ bottom: height - BAR - GAP, radius: `${RADIUS}px`, sideways: 0 });
   });
 
   test(`at ${width}x${height} the map is that sheet, and ends before the talk`, async ({ page }) => {
     await openAgentTurnMap(page, { files: agentTurnFolder(), locale: 'en', width, height, reducedMotion: true });
     await waitForAnimationsDone(page.locator('body'));
     const open = await sheet(page);
-    expect(open).toMatchObject({ right: width - GAP, bottom: height - GAP, radius: `${RADIUS}px`, sideways: 0 });
+    expect(open).toMatchObject({ right: width - GAP, bottom: height - BAR - GAP, radius: `${RADIUS}px`, sideways: 0 });
     const ground = page.locator('[data-talk-ground]');
     const [frame, panel] = [(await ground.boundingBox())!, (await page.getByTestId('agent-talk-panel').boundingBox())!];
     await expect(ground).toHaveCSS('background-color', FRAME);

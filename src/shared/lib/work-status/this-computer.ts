@@ -58,13 +58,16 @@ function say(next: ThisComputer) {
   for (const listener of listeners) listener();
 }
 
+/** The first reading after a pause has no rate: what was known of the cores stands until the next. */
+function sayLine(line: ComputerLine) {
+  say(line.cpuPercent === null && typeof now === 'object' ? { ...line, cpuPercent: now.cpuPercent } : line);
+}
+
 /** A reading of Work's, so that the bar and the screen never say two figures of one computer. */
 export function tellThisComputer({ status, mac, ports }: LoadRead): void {
   if (status !== 'read' || mac === null) return;
   toldAtMs = performance.now();
-  // The first reading after a pause has no rate: what was known of the cores stands until the next.
-  const line = lineOf(mac, mac.pressure !== 'normal', ports && new Set(ports.flatMap(row => row.ports)).size);
-  say(line.cpuPercent === null && typeof now === 'object' ? { ...line, cpuPercent: now.cpuPercent } : line);
+  sayLine(lineOf(mac, mac.pressure !== 'normal', ports && new Set(ports.flatMap(row => row.ports)).size));
 }
 
 /** Reads this computer while `isOn` and the page is seen. */
@@ -73,18 +76,21 @@ export function useThisComputer(isOn: boolean): ThisComputer {
     if (!isOn) return undefined;
     let isOver = false;
     let next: CancelDelay | undefined;
+    let lacksRate = false;
     const isSeen = () => document.visibilityState === 'visible';
     const load = createSwitchedRead(() => setLoadRead(true), ASK_MS);
     const leaves = readsLoad();
     const ask = async () => {
       next = undefined;
       if (isOver || !isSeen()) return;
-      if (performance.now() - toldAtMs >= ASK_MS) {
+      if (performance.now() - toldAtMs < ASK_MS) lacksRate = false;
+      else {
         const reply = await load.ask(async () => (isSeen() && !isOver ? readThisComputer() : 'unwanted'));
         if (isOver || !isSeen()) return;
         if (reply.kind === 'ok') {
           const read = reply.value;
-          if (read?.kind === 'read') say(lineOf(read, read.isMemoryShort, read.ports));
+          lacksRate = read?.kind === 'read' && read.cpuCores === null;
+          if (read?.kind === 'read') sayLine(lineOf(read, read.isMemoryShort, read.ports));
           else if (read?.kind === 'unread' && read.why === 'no-source') return say('none');
           else {
             load.tellAgain();
@@ -95,7 +101,7 @@ export function useThisComputer(isOn: boolean): ThisComputer {
           say('unread');
         }
       }
-      next = pollAgain(() => void ask(), typeof now === 'object' && now.cpuPercent === null ? SECOND_ASK_MS : ASK_MS);
+      next = pollAgain(() => void ask(), lacksRate ? SECOND_ASK_MS : ASK_MS);
     };
     const onSeen = () => {
       if (isSeen()) {

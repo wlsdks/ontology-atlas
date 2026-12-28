@@ -92,8 +92,9 @@ export function PageHeaderBar({
   door?: ReactNode;
   /**
    * What stands over the body's columns, placed by the caller from the page's left edge, so it keeps its place
-   * whatever the page's name is. `from` is where it begins: the folder's name gives way before it, and the
-   * words that open one stand in its icon's name alone.
+   * whatever the page's name is. The folder's icon begins where the names of the list under it do. `from` is
+   * where the columns begin: the folder's name gives way before it, and the words that open one stand in its
+   * icon's name alone.
    */
   columns?: { from: number; content: ReactNode };
   /**
@@ -133,7 +134,7 @@ export function PageHeaderBar({
   return (
     <>
       <TitleBarFrame className={className}>
-        <div ref={rowRef} data-page-header-row style={columns ? { maxWidth: columns.from } : undefined} className={cn('flex h-full items-center gap-5 data-[folder-name-away]:[&_[data-folder-seat]_[data-chip-label]]:hidden data-[folder-name-away]:[&_[data-chip-picture]]:block data-[fact-away]:[&_[data-page-header-meta]]:hidden', PAGE_HEADER_FRAMES[frame], TITLE_ROW_ENDS[frame], columns && 'pr-0 md:pr-0')}>
+        <div ref={rowRef} data-page-header-row style={columns ? { maxWidth: columns.from } : undefined} className={cn('flex h-full items-center gap-5 data-[folder-name-away]:[&_[data-folder-seat]_[data-chip-label]]:hidden data-[folder-name-away]:[&_[data-chip-picture]]:block data-[fact-away]:[&_[data-page-header-meta]]:hidden', PAGE_HEADER_FRAMES[frame], TITLE_ROW_ENDS[frame], columns && 'pl-11 pr-0 md:pl-11 md:pr-0')}>
           <div data-page-header-crumbs className={cn('flex items-baseline gap-2', columns ? 'min-w-0 [&_:has([data-chip-label])]:min-w-0 [&_:has([data-chip-label])]:shrink [&_[data-open-folder-label]]:sr-only [&_[data-crumb-words]]:sr-only [&_[data-crumb-picture]]:inline-block' : 'shrink-0')}>
             {crumb ? (
               <>

@@ -618,6 +618,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       if (over && command.startsWith("task_ask_") && asks.length === 0) return undefined;
       if (Object.hasOwn(streams, command)) return answer(answerStream(command as keyof StreamFakes, args as unknown as Parameters<typeof answerStream>[1]));
       if (Object.hasOwn(startedWork, command)) return answer(startedWork[command]!(args));
+      // The menu bar's choice, told on every screen.
+      if (command === "plan_use_set_read") return answer(null);
       if (command === "agent_accounts_list") return answer({ is: "done", value: { accounts, chosen: null } });
       if (!command.startsWith("work_status_") && !Object.hasOwn(operations, command) && !Object.hasOwn(acts, command) && command !== "pick_source_directory") return undefined;
       calls.sent.push(JSON.stringify(args ?? {}));
