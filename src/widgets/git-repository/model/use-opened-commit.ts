@@ -1,0 +1,68 @@
+import { useCallback, useLayoutEffect, useRef } from "react";
+
+import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
+import { useLatestRef } from "@/shared/lib/use-latest-ref";
+
+/** The commit beside the list. `changedMeanwhile` is said of one opened from *See the lines*. */
+export interface OpenedCommit {
+  hash: string;
+  changedMeanwhile: readonly string[];
+}
+export const NONE_MEANWHILE: readonly string[] = [];
+
+/** Names the commit in the address, or none. Without `replace` it is a step Back returns from. */
+export type NameCommit = (hash: string | null, options: { replace: boolean }) => Promise<unknown>;
+
+/**
+ * The past commit a person opened, and the address that names it: each one opened is a step Back
+ * returns from. A plain arrival, as the rail makes, gives back what this folder had open last.
+ * `onStep` hears of what a step back or forward opened.
+ */
+export function useOpenedCommit(vaultPath: string, named: string | null, nameCommit: NameCommit, onStep: (hash: string | null) => void) {
+  const [opened, keep] = useArrivalMemory<OpenedCommit | null>(`${vaultPath}:git-opened-commit`, null);
+  const latest = useRef(opened);
+  const heard = useLatestRef(onStep);
+  /** The address asked for and not seen yet: an older one on its way is no step back. */
+  const asked = useRef<{ hash: string | null } | null>(null);
+  const goTo = useCallback(
+    (hash: string | null, replace: boolean) => {
+      const mine = { hash };
+      asked.current = mine;
+      void nameCommit(hash, { replace }).finally(() => {
+        if (asked.current === mine) asked.current = null;
+      });
+    },
+    [nameCommit],
+  );
+  const open = useCallback(
+    (next: OpenedCommit | null, { replace = false }: { replace?: boolean } = {}) => {
+      const before = latest.current?.hash ?? null;
+      const hash = next?.hash ?? null;
+      latest.current = next;
+      keep(next);
+      if (hash !== before) goTo(hash, replace);
+    },
+    [keep, goTo],
+  );
+
+  const hasArrived = useRef(false);
+  useLayoutEffect(() => {
+    const isArrival = !hasArrived.current;
+    hasArrived.current = true;
+    if (asked.current) {
+      if (asked.current.hash === named) asked.current = null;
+      return;
+    }
+    const hash = latest.current?.hash ?? null;
+    if (hash === named) return;
+    if (isArrival && named === null) {
+      goTo(hash, true);
+      return;
+    }
+    latest.current = named === null ? null : { hash: named, changedMeanwhile: NONE_MEANWHILE };
+    keep(latest.current);
+    if (!isArrival) heard.current(named);
+  }, [named, goTo, keep, heard]);
+
+  return [opened, open] as const;
+}
