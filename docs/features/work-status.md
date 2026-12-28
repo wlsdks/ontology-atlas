@@ -560,7 +560,8 @@ stopped, and the largest come first. Last come the largest programs outside sess
 with what no name covers as **macOS and everything else**. That row comes first of them
 once it holds more cores or more memory than all the named ones together. At most 20 rows; what
 is past them, and an agent this page does not list whose folder lies in a worktree Git
-lists, counts in that last row. An agent whose worktree was removed under it has a row. Why: the decisions on [where and whose](../records/decisions/2026-12-22-port-rows-say-where-and-whose-05d8f261-26c0-49ca-923d-1d5a82cedc63.md)
+lists, counts in that last row. An agent whose worktree was removed under it has a row. Beside a folder that is no repository,
+every agent of another folder has one. Why: the decisions on [where and whose](../records/decisions/2026-12-22-port-rows-say-where-and-whose-05d8f261-26c0-49ca-923d-1d5a82cedc63.md)
 on [agents in other folders](../records/decisions/2026-12-25-monitor-names-agents-of-other-folders-c7fa3bb3-9136-44a6-b195-3661d60adb1d.md)
 and on [the script's name](../records/decisions/2026-12-22-monitor-names-a-servers-script-f3b4bb8a-7185-4d25-bdf8-9e7413c0339d.md).
 
