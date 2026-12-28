@@ -17,7 +17,8 @@ import { hasLeft, usePastCommits, type CommitsOf } from "../model/use-past-commi
 import type { ListHandle } from "./files/use-file-rows";
 import { ListNotice } from "./files/ListNotice";
 import { CommitList, type SearchReturn } from "./history/CommitList";
-import { CommitSearch } from "./history/CommitSearch";
+import { CommitSearch, FoldedSearch } from "./history/CommitSearch";
+import { HeadLine, useSideOpener } from "./HeadLine";
 import { CommitPane } from "./pane/CommitPane";
 import { readingPlace } from "./pane/reading-place";
 import { EMPTY_PAGE, LIST_AND_PAGE, LIST_END } from "./section-class";
@@ -102,6 +103,19 @@ export function CommitsView({ vaultPath, of, fork, isBranch, status, upstream, o
       openCommit(first.hash);
       showContent();
     });
+  const isSideFolded = useSideOpener() !== null;
+  const [isSearchOpen, setSearchOpen] = useState(false);
+  const isSearching = isSearchOpen || search !== "";
+  const searching = {
+    search,
+    hint: t(isOfBranch ? "history.findInBranch" : "history.find"),
+    onSearch,
+    onOpenFirst,
+    onEnterList: () => {
+      const first = past.shown?.commits[0];
+      if (first) commitListRef.current?.focus(first.hash);
+    },
+  };
   const isForkLate = useDelayedVisible(!fork.isAnswered, FORK_WAITED_FOR_MS);
   const [isListed, setListed] = useState(false);
   if (!isListed && past.shown !== null && (fork.isAnswered || isForkLate)) setListed(true);
@@ -117,22 +131,19 @@ export function CommitsView({ vaultPath, of, fork, isBranch, status, upstream, o
         onClickCapture={list.onClickCapture}
         className={cn(GIT_LIST_COLUMN, list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-(--git-edge)" : "@max-fold/page:px-0")}
       >
-        {head === null ? null : <div className={cn("shrink-0", away)}>{head}</div>}
-        <div className={cn("flex shrink-0", head === null ? "h-(--page-toolbar-height) items-center" : "h-10 items-start", LIST_END, !list.isShown && "@max-fold/page:px-(--git-edge)")}>
-          {of.head === null ? null : (
-            <CommitSearch
-              search={search}
-              hint={t(isOfBranch ? "history.findInBranch" : "history.find")}
-              onSearch={onSearch}
-              onOpenFirst={onOpenFirst}
-              onEnterList={() => {
-                const first = past.shown?.commits[0];
-                if (first) commitListRef.current?.focus(first.hash);
-              }}
-              className="w-full"
-            />
-          )}
-        </div>
+        {isSideFolded ? (
+          <div data-searching={isSearching ? "" : undefined} className={cn("relative shrink-0", away)}>
+            {head ?? <HeadLine name={t("side.history")} />}
+            {of.head === null ? null : <FoldedSearch {...searching} isOpen={isSearching} onOpen={setSearchOpen} />}
+          </div>
+        ) : (
+          <>
+            {head === null ? null : <div className="shrink-0">{head}</div>}
+            <div className={cn("flex shrink-0", head === null ? "h-(--page-toolbar-height) items-center" : "h-10 items-start", LIST_END)}>
+              {of.head === null ? null : <CommitSearch {...searching} className="w-full" />}
+            </div>
+          </>
+        )}
         <div ref={keptScroll} data-testid="git-column" className={cn("relative -ml-3.5 min-h-0 flex-1 overflow-y-auto overscroll-contain pl-3.5 [scrollbar-width:none]", away)}>
           <div className={LIST_END}>
             {isReading ? <ListNotice live>{t("loading")}</ListNotice> : null}

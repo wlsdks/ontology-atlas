@@ -386,7 +386,8 @@
     "fileCount": "{count, plural, one {# file} other {# files}}",
     "broughtFailed": "Could not read them. Press to try again.",
     "sharedFromHere": "Everything below is in {branch}",
-    "findInBranch": "Find in this branch"
+    "findInBranch": "Find in this branch",
+    "closeSearch": "Close search"
   },
   "stale": {
     "commits": "Could not read the commits again",
