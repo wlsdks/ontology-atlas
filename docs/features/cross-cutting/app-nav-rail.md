@@ -29,11 +29,13 @@ routes: []
   (`/agents`, agent setup only, with the count of finished installs not seen yet), Atlas Hand
   (`/atlas-hand`, [`atlas-hand.md`](../atlas-hand.md), on every rail with Agents, on macOS in a build with the hand alone:
   `useDestinationsHere`) and Automations
-  while a run is going or unread. Work and Agents are two tiles
+  while a run is going or unread; after a last gap My constellation
+  (`/my-constellation`, [`my-constellation.md`](../my-constellation.md), codebase folders only). Work and Agents are two tiles
   (decision `5b83163d`, 2026-12-21). Since 2026-12-19
   (`docs/specs/2026-12-19-nav-names-ade.md`) Unknowns has no tile: it is Review's Unverified tab,
   and `/unknowns` and `g q` open it; a running Unverified check rings the Review tile. `rail` in `DESTINATIONS` names the group and `railGroupStarts` places the gaps:
-  a tool group of one tile joins the next, so no tile stands alone between two gaps. Each of these
+  a tool group of one tile joins the next, so no tile stands alone between two gaps, but for My constellation, whose own
+  gap stays after a lone Agents. Each of these
   tiles has a one-line meaning (`navRail.hints.<id>`), shown to its right on hover and keyboard focus where the
   rail draws names, and only spoken where it does not; leaving or Escape puts it away. With proposals waiting in Harness › Improve, the Harness tile counts
   them and names the count "N proposals waiting in Improve". MCP is a tab of Agents; `/mcp` redirects

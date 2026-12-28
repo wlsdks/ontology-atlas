@@ -1,0 +1,102 @@
+{
+  "title": "私の星座",
+  "lede": "エージェントと過ごした日と自分の力。見るのは自分だけです。",
+  "days": "エージェントと過ごした{count}日",
+  "gridLabel": "この1年にエージェントと過ごした日",
+  "cell": {
+    "commits": "コミット{shown}件",
+    "sessions": "始めた会話{count}件",
+    "nothing": "記録なし"
+  },
+  "abilities": {
+    "heading": "自分の力",
+    "times": "最初の{ratio}倍",
+    "sameAsFirst": "最初の記録のまま",
+    "notYet": "月曜日から日曜日までの1週間に3日以上の記録がたまると、力が表示されます。",
+    "shapeSays": "点線は最初の記録です。外側にいくほど、最初の記録より大きく伸びています。",
+    "splitting": {
+      "name": "分けて任せる",
+      "counted": "1週間に任せたサブエージェント"
+    },
+    "reaching": {
+      "name": "広く任せる",
+      "counted": "1週間にコミットしたコードフォルダー"
+    },
+    "teaching": {
+      "name": "教える",
+      "counted": "プロジェクト全体のスキル、エージェント、ルール"
+    },
+    "fewWords": {
+      "name": "ひと言で任せる",
+      "counted": "ひと言あたりのツール使用回数"
+    },
+    "growing": {
+      "name": "マップを育てる",
+      "counted": "プロジェクトのマップ全体の概念"
+    },
+    "longRuns": {
+      "name": "長く任せる",
+      "counted": "1つの会話で任せた時間"
+    }
+  },
+  "columns": {
+    "ability": "力",
+    "counted": "数えるもの",
+    "first": "最初の記録",
+    "best": "最高"
+  },
+  "units": {
+    "splitting": "{value}件",
+    "reaching": "{value}か所",
+    "teaching": "{value}件",
+    "fewWords": "{value}回",
+    "growing": "{value}件",
+    "longRuns": "{value}時間",
+    "longRunsMinutes": "{value}分"
+  },
+  "states": {
+    "reading": "この1年を読み込んでいます",
+    "readingBody": "数秒かかることがあります。",
+    "noRecord": "エージェントと過ごした日の記録はまだありません",
+    "noneCounted": "数えられる日がまだありません",
+    "openWork": "作業を開く",
+    "noFolder": "フォルダーを開くと、エージェントと過ごした日が表示されます",
+    "failed": "この1年を読み込めませんでした",
+    "tryAgain": "もう一度試す",
+    "openImprove": "改善を開く",
+    "notRefreshed": "新しい記録を読み込めなかったため、{date}に読み込んだ記録を表示しています。",
+    "failure": {
+      "starting": "Atlasはまだ起動中です。",
+      "vault-missing": "フォルダーが元の場所にありません。",
+      "vault-root-not-granted": "Atlasにこのフォルダーを読む権限がありません。",
+      "vault-unreadable": "フォルダーを開けませんでした。",
+      "deadline-passed": "読み込みに時間がかかりすぎました。",
+      "other": "Atlasの中で問題が起きました。"
+    }
+  },
+  "counted": {
+    "what": "Claude、Codex、Cursor、Copilot、Geminiの名前が入ったコミットと、Claude Codeとの会話を数えます。",
+    "commitsAlone": "Claude、Codex、Cursor、Copilot、Geminiの名前が入ったコミットを数えます。",
+    "conversationsAlone": "Claude Codeとの会話を数えます。",
+    "conversations": "会話は始めた日に1回だけ数え、{from}から{checked}までが対象です。"
+  },
+  "missing": {
+    "commits": {
+      "no-repository": "このフォルダーはGitリポジトリの中にないため、コミットは数えていません。",
+      "no-person": "Gitに名前とメールアドレスがないため、自分のコミットを見分けられません。ターミナルでgit config user.nameとgit config user.emailを使って設定してください。",
+      "history-cut": "リポジトリに最近の履歴しかないため、古いコミットは数えていません。",
+      "code-unreached": "接続したコードフォルダーに届かないため、その記録は数えていません。",
+      "too-slow": "Gitの履歴を読むのに時間がかかりすぎたため、コミットは数えていません。",
+      "unreadable": "Gitの履歴を読めなかったため、コミットは数えていません。"
+    },
+    "sessions": {
+      "unsupported": "会話を数えられるのはMacだけです。",
+      "checks-off": "ハーネスの改善がオフのため、新しい会話は数えていません。",
+      "never-on": "ハーネスの改善がオフのため、会話は数えていません。",
+      "never-checked": "ハーネスの改善がまだチェックしていないため、会話は数えていません。コードフォルダーが1つ接続されているとチェックします。",
+      "newer-atlas": "より新しいAtlasが書いた会話の記録のため、ここでは読めません。",
+      "code-unreached": "接続したコードフォルダーに届かないため、その会話は数えていません。",
+      "unreadable": "会話の記録を読めなかったため、会話は数えていません。"
+    }
+  }
+}

@@ -11,6 +11,7 @@
   "projects": "Domains",
   "agents": "Agent setup",
   "atlasHand": "Atlas Hand",
+  "myConstellation": "My constellation",
   "mcp": "MCP",
   "git": "Git",
   "changes": "Review",
@@ -24,6 +25,7 @@
     "library": "Your own files, turned into cited pages",
     "agents": "Coding agents that read and write this folder",
     "atlasHand": "The apps of this Mac your AI may use",
+    "myConstellation": "Your days and abilities with agents, seen by you alone",
     "architecture": "What your agent reads, what stops it, and what checks it",
     "git": "Uncommitted files, and commit, push and pull",
     "workStatus": "Hand a task to an agent here, and see which one needs you"

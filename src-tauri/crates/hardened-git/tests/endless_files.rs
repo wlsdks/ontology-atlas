@@ -63,6 +63,21 @@ fn plant_huge(path: &Path) {
 const STATUS: [&str; 3] = ["status", "--porcelain", "--untracked-files=all"];
 
 #[test]
+fn a_mailmap_the_config_names_in_the_repository_is_not_read() {
+    let base = TempDir::new("mailmap-blob");
+    let repo = changed(&base);
+    let address = plain_git(&repo, &["log", "-1", "--format=%ae"]);
+    let line = format!("<other@example.invalid> <{}>\n", address.trim());
+    std::fs::write(repo.join("names"), line).expect("names");
+    plain_git(&repo, &["add", "names"]);
+    plain_git(&repo, &["config", "mailmap.blob", ":names"]);
+    let asked = ["log", "-1", "--format=%aE"];
+    let mapped = plain_git(&repo, &asked);
+    assert_eq!(mapped.trim(), "other@example.invalid", "fixture");
+    assert_eq!(succeeds(&repo, &asked), address);
+}
+
+#[test]
 fn a_huge_file_that_git_would_read_whole_is_refused_wherever_it_lies() {
     let base = TempDir::new("huge");
     let huge = base.join("huge");

@@ -16,15 +16,19 @@ doctest = false
 
 # Every crate from outside the workspace came with the code from the app, at the app's version.
 [dependencies]
+act-door = { path = "../act-door" }
 actor-kit = { path = "../actor-kit" }
 agent-file-scan = { path = "../agent-file-scan" }
 answer-format = { path = "../answer-format" }
+atlas-contract = { path = "../atlas-contract" }
 confined-files = { path = "../confined-files" }
 connected-code = { path = "../connected-code" }
 git-calls = { path = "../git-calls" }
 granted-vault = { path = "../granted-vault" }
 hardened-git = { path = "../hardened-git" }
 machine-calls = { path = "../machine-calls" }
+# Which touched files are code, by the survey's own classes.
+repository-survey = { path = "../repository-survey" }
 rfc3339-time = { path = "../rfc3339-time" }
 started-work = { path = "../started-work" }
 # Half an emoji in a line Claude Code wrote (`harness_improve/analysis/reader.rs`).
@@ -32,9 +36,12 @@ whole-characters = { path = "../whole-characters" }
 # The commands stand beside what they call, and a finished check is told to the page.
 tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
 rfd = "0.18"
+# NFC, so that an author's name written on a Mac equals the one Git is set to.
+icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = { version = "0.11.1", default-features = false }
+time = { version = "0.3.47", default-features = false, features = ["std"] }
 uuid = { version = "1", features = ["serde", "v4"] }
 log = "0.4"
 
@@ -46,6 +53,7 @@ rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 project-source = { path = "../project-source" }
 test-folder = { path = "../test-folder", features = ["one-build"] }
 test-git-settings = { path = "../test-git-settings" }
+ts-rs = "12.0.1"
 # The hooks every area crate asks for, so that their tests share one build of the crates below
 # (`source-rules/tests/one_build_of_the_app.rs`).
 actor-kit = { path = "../actor-kit", features = ["test-hooks"] }

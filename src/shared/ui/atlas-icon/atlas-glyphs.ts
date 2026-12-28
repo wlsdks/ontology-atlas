@@ -91,6 +91,16 @@ export const ATLAS_GLYPHS = {
     strokes: [{ d: "M7.25 7.25l10 3.9-4.35 1.75-1.75 4.35z" }],
     points: [{ cx: 4.25, cy: 4.25, r: 1.5 }],
   },
+  constellation: {
+    metaphor: "four stars joined by the lines between them",
+    strokes: [{ d: "M4 14.5L7.75 5.75L13.75 7.75L16 14.75" }],
+    points: [
+      { cx: 4, cy: 14.5, r: 1.5 },
+      { cx: 7.75, cy: 5.75, r: 1.5 },
+      { cx: 13.75, cy: 7.75, r: 1.5 },
+      { cx: 16, cy: 14.75, r: 1.5 },
+    ],
+  },
   merged: {
     metaphor: "lines that were read, and a tick",
     strokes: [{ d: "M2.75 4.5h11M2.75 9h5.25" }, { d: "M8.25 12.75l3 3 6-7.25" }],

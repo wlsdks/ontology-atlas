@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { APP_FOLDER } from "../lib/web/built-folders.mjs";
-import { STEPS_ENV, VAULT_DIR_ENV } from "./look/open-vault.mjs";
+import { STEPS_ENV, VAULT_DIR_ENV, WORK_YEAR_ENV } from "./look/open-vault.mjs";
 import { parseStep } from "./look/steps.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -17,7 +17,7 @@ const SETUP = path.join(ROOT, "scripts/design/look/open-vault.mjs");
 const RESERVED_PORTS = new Set([3100, 3110]);
 const SERVER_READY_TIMEOUT_MS = 30_000;
 const USAGE =
-  "usage: pnpm ui:look -- --route=<path> [--route=...] [--vault=fixture|sample|<dir>] [--widths=1440] [--height=900] [--url=<base>] [--out=<dir>] [--do=press:<key>|type:<text>|click:<selector>] [--do=...] [--audit]";
+  "usage: pnpm ui:look -- --route=<path> [--route=...] [--vault=fixture|sample|<dir>] [--widths=1440] [--height=900] [--url=<base>] [--out=<dir>] [--do=press:<key>|type:<text>|click:<selector>] [--do=...] [--work-year=full|sparse|gitOnly|tooSlow|empty|noDay|failed|reading] [--audit]";
 
 export function parseLookArgs(argv) {
   const options = { routes: [], vault: "fixture", widths: [1440], height: 900, steps: [], audit: false };
@@ -31,6 +31,7 @@ export function parseLookArgs(argv) {
     else if (key === "height") options.height = parsePositiveList(value, "--height")[0];
     else if (key === "url" && value) options.url = value.replace(/\/$/, "");
     else if (key === "out" && value) options.out = value;
+    else if (key === "work-year" && value) options.workYear = value;
     else if (key === "do") options.steps.push(parseStep(value));
     else if (arg === "--audit") options.audit = true;
     else throw new Error(`unknown argument: ${arg}\n${USAGE}`);
@@ -140,7 +141,7 @@ async function main() {
         `--setup=${SETUP}`,
         `--shots=${out}`,
       ],
-      { ...process.env, [VAULT_DIR_ENV]: vault.kind === "dir" ? vault.dir : "", [STEPS_ENV]: JSON.stringify(options.steps) },
+      { ...process.env, [VAULT_DIR_ENV]: vault.kind === "dir" ? vault.dir : "", [STEPS_ENV]: JSON.stringify(options.steps), ...(options.workYear ? { [WORK_YEAR_ENV]: options.workYear } : {}) },
     );
     const missing = shots.filter((shot) => !existsSync(shot));
     for (const shot of shots) if (!missing.includes(shot)) console.log(shot);

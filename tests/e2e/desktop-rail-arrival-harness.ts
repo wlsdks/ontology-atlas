@@ -31,6 +31,7 @@ import { serveFakeSynthFolder, type FakeSynthFolderWindow } from "./fake-synth-f
 import { serveFakeOpenFolder, type FakeFolderFile, type FakeOpenFolderWindow } from "./fake-open-folder";
 import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-protocol";
 import { pickedFolderOpens } from "./picked-folder-opens";
+import { answerWorkYear } from "./work-year-fixture";
 
 const recordedByRust = (command: string) =>
   JSON.parse(readFileSync(path.join(process.cwd(), "tests/fixtures/git-screen", `${command}.json`), "utf8"));
@@ -1673,7 +1674,7 @@ export async function installDesktopRailRuntime(
       layoutHold: FLAT_LAYOUTS,
     },
   );
-  await fakeOperations(page, { panel_talks: () => ({ talks: [], unreadable: 0 }) });
+  await fakeOperations(page, { panel_talks: () => ({ talks: [], unreadable: 0 }), agent_work_year: answerWorkYear });
   await answerWithoutMacHand(page);
   await pickedFolderOpens(page);
   await serveProjectSource(page, options.goneCodeFolders);
