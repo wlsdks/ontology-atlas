@@ -1,0 +1,88 @@
+# Read by the shipping build of the MCP program alone (`--config`), so the app keeps these crates built
+# for speed. The program may be 20 MiB; which crates, what it costs and why not all of them:
+# `docs/improvements/release/the-server-crate-is-built-for-size.md`. A crate that hashes, scans source
+# or searches text stays out. `strip` is said again for the reason in `src-tauri/Cargo.toml`.
+
+[profile.release.package.analysis-archive-format]
+opt-level = "s"
+strip = true
+
+[profile.release.package.build-depth]
+opt-level = "s"
+strip = true
+
+[profile.release.package.confined-files]
+opt-level = "s"
+strip = true
+
+[profile.release.package.document-absorption]
+opt-level = "s"
+strip = true
+
+[profile.release.package.folder-answers]
+opt-level = "s"
+strip = true
+
+[profile.release.package.hardened-git]
+opt-level = "s"
+strip = true
+
+[profile.release.package.masked-words]
+opt-level = "s"
+strip = true
+
+[profile.release.package.meaning-findings]
+opt-level = "s"
+strip = true
+
+[profile.release.package.ontology-graph]
+opt-level = "s"
+strip = true
+
+[profile.release.package.open-folder]
+opt-level = "s"
+strip = true
+
+[profile.release.package.project-meaning]
+opt-level = "s"
+strip = true
+
+[profile.release.package.project-source]
+opt-level = "s"
+strip = true
+
+[profile.release.package.raw-source-text]
+opt-level = "s"
+strip = true
+
+[profile.release.package.repository-survey]
+opt-level = "s"
+strip = true
+
+[profile.release.package.secret-text]
+opt-level = "s"
+strip = true
+
+[profile.release.package.source-reads]
+opt-level = "s"
+strip = true
+
+[profile.release.package.task-changes]
+opt-level = "s"
+strip = true
+
+[profile.release.package.vault-document]
+opt-level = "s"
+strip = true
+
+[profile.release.package.vault-edit]
+opt-level = "s"
+strip = true
+
+[profile.release.package.vault-validation]
+opt-level = "s"
+strip = true
+
+[profile.release.package.work-tickets]
+opt-level = "s"
+strip = true

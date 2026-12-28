@@ -11,8 +11,11 @@ fn asked(folder: &std::path::Path) -> serde_json::Value {
         "vaultPath": folder, "merge": "a".repeat(40), "skip": 0,
     }))
     .unwrap();
-    let answer =
-        Fetches::<MergedCommits>::fetch(&Reads, input, &Budget::of(Duration::from_secs(30)));
+    let answer = Fetches::<MergedCommits>::fetch(
+        &Reads::default(),
+        input,
+        &Budget::of(Duration::from_secs(30)),
+    );
     serde_json::to_value(answer.unwrap()).unwrap()
 }
 

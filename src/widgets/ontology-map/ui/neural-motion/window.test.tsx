@@ -73,14 +73,16 @@ describe("a narrower window leaves Neural where it stands", () => {
     expect(holdsStill(await resize(NARROWER), MAP_AXES)).toEqual([]);
   });
 
-  it.each([["full", false], ["reduced", true]])("zoomed in, turned and the panel closed, with %s motion, as the agent dock opening does", async (_, reduced) => {
+  it.each([["full", false], ["reduced", true]])("zoomed in, turned and the panel closed, with %s motion, and the agent dock opening slides it by half the room it takes", async (_, reduced) => {
     await open(busyHubMapGraph(), reduced);
     selectRightmost();
     zoomIn();
     await turn(360);
     deselect();
     expect(holdsStill(await resize(NARROWER), MAP_AXES)).toEqual([]);
-    expect(holdsStill(await stage.record(async () => map.moveDock(true)), MAP_AXES), "the dock opened").toEqual([]);
+    const docked = await stage.record(async () => map.moveDock(true));
+    expect(holdsStill(docked, MAP_AXES.filter((axis) => axis !== "x")), "the dock opened").toEqual([]);
+    expect(Math.abs(changeOver(docked, "x")), "half of what the dock takes").toBeCloseTo((map.canvasWidth() - map.openWidth()) / 2, 1);
   });
 
   it("panned to its limit and turned", async () => {

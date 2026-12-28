@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import type { ListedRefs, PastDefault } from "@/shared/contract/git-history";
 import { branchLike, refsWith } from "@/tests/helpers/repository-refs";
 
+import type { AgentState } from "./agents-on-branches";
+import { branchesByNeed } from "./branches-by-need";
 import { placeId, placeOfId } from "./git-place";
 import { lookedAt } from "./looked-at";
-import { foldsOver, rowOver, sideRows, type SideRow } from "./side-rows";
+import { foldsOver, rowOver, sideParts, sideRows, type SideRow } from "./side-rows";
 
 const at = (n: number) => String(n).padStart(40, "0");
 const REFS = refsWith({
@@ -19,30 +22,75 @@ const REFS = refsWith({
 });
 
 const said = (row: SideRow): string => {
-  if (row.kind === "name") return `${"  ".repeat(row.level)}${row.name}`;
+  if (row.kind === "name") return `${row.leads === undefined ? "" : `[${row.leads}] `}${"  ".repeat(row.level)}${row.agent === null ? "" : `${row.agent} `}${row.name}`;
   if (row.kind === "note") return row.says === "more" ? `+${row.count}` : row.says;
-  if (row.kind === "section" || row.kind === "folder") return `${row.isOpen ? "v" : ">"} ${row.key} ${row.count}`;
+  if (row.kind === "section" || row.kind === "folder" || row.kind === "fold") return `${row.isOpen ? "v" : ">"} ${row.key} ${row.count}`;
   return row.key;
 };
-const read = (more: Partial<Parameters<typeof sideRows>[0]> = {}) => sideRows({ refs: REFS, folds: new Map(), typed: "", changes: 0, hasOntology: true, ...more });
+const NOBODY: ReadonlyMap<string, AgentState> = new Map();
+const COUNTED: PastDefault = { defaultBranch: "main", against: "origin/main", commits: { "fix/map": 0, "feat/list": 4, notes: 2, "feat/chat": null, "feat/plan": 7 } };
+const read = ({ refs = REFS, past = COUNTED, agents = NOBODY, ...more }: Partial<Parameters<typeof sideRows>[0] & { refs: ListedRefs; agents: ReadonlyMap<string, AgentState> }> = {}) =>
+  sideRows({ refs, need: branchesByNeed(refs, past, agents), past, folds: new Map(), typed: "", changes: 0, hasOntology: true, ...more });
+/** The rows of the branches alone. */
+const branchesOf = (...asked: Parameters<typeof read>) => {
+  const rows = read(...asked);
+  return sideParts(rows).branches.map((index) => said(rows[index]!)).slice(1);
+};
+const FOOT = ["> remotes 1", "> tags 1", "> stashes 0", "> worktrees 2"];
 
 describe("sideRows", () => {
-  it("stands the checked-out branch first under its whole name, then the default one, the others, closed folders, and a name that shares its folder with none", () => {
-    expect(read().map(said)).toEqual([
-      "changes", "history", "ontology",
-      "v branches 6", "  feat/list", "  main", "  notes", "> branches/feat 2", "  fix/map",
-      "> remotes 1", "> tags 1", "> stashes 0", "> worktrees 2",
-    ]);
+  it("parts the branches that are not in the default one from those it holds, leaves the checked-out one to the band, and folds what is held", () => {
+    expect(read().map(said)).toEqual(["changes", "history", "ontology", "v branches 6", "  main", "[3]   notes", "  feat/chat", "  feat/plan", "> branches/in-default 1", ...FOOT]);
+  });
+
+  it.each([["they are counted", undefined], ["Git took too long", { ...COUNTED, commits: null }]])("says of no branch that it is in the default one before %s", (_, past) => {
+    const rows = sideRows({ refs: REFS, need: branchesByNeed(REFS, past, NOBODY), past, folds: new Map(), typed: "", changes: 0, hasOntology: true });
+    expect(sideParts(rows).branches.map((index) => said(rows[index]!)).slice(1)).toEqual(["  main", "  fix/map", "  notes", "  feat/chat", "  feat/plan"]);
+  });
+
+  it("without a default branch lists them all, the newest first", () => {
+    const named = (name: string, day: number) => branchLike(name, at(day), { committedAt: `2026-12-${day}T00:00:00.000Z` });
+    const refs = refsWith({ head: { kind: "branch", name: "trunk", hash: at(1) }, branches: [branchLike("trunk", at(1), { isCurrent: true }), named("old", 10), named("new", 20), named("main", 15)] });
+    expect(branchesOf({ refs, past: null })).toEqual(["  new", "  main", "  old"]);
+  });
+
+  it("puts a branch with an agent first and once: waiting, working, open, and the newest of each first", () => {
+    const day = (name: string, n: number) => branchLike(name, at(n), { committedAt: `2026-12-${n}T00:00:00.000Z` });
+    const refs = refsWith({ branches: [branchLike("main", at(1), { isCurrent: true }), day("a", 10), day("b", 11), day("c", 12), day("d", 13), day("e", 14), day("f", 15), day("g", 16)] });
+    const agents = new Map<string, AgentState>([["a", "waiting"], ["b", "working"], ["c", "open"], ["d", "working"], ["e", "open"], ["f", "open"]]);
+    const past = { ...COUNTED, commits: { a: 0, g: 1 } };
+    expect(branchesOf({ refs, past, agents })).toEqual(["  waiting a", "  working d", "  working b", "  open f", "  open e", "> branches/agents 1", "[1]   g"]);
+    expect(branchesOf({ refs, past, agents, folds: new Map([["branches/agents", true]]) })[6]).toBe("    open c");
+  });
+
+  it("shows ten branches that are not in the default one and folds the others", () => {
+    const refs = refsWith({ branches: [branchLike("main", at(1), { isCurrent: true }), ...Array.from({ length: 14 }, (_, i) => branchLike(`feat/${i}`, at(10 + i)))] });
+    const past = { ...COUNTED, commits: Object.fromEntries(refs.branches.map(({ name }) => [name, 1])) };
+    expect(branchesOf({ refs, past })).toHaveLength(11);
+    expect(branchesOf({ refs, past }).at(-1)).toBe("> branches/more 4");
+    expect(branchesOf({ refs, past, folds: new Map([["branches/more", true]]) })).toHaveLength(15);
+    expect(foldsOver(refs, branchesByNeed(refs, past, NOBODY), { kind: "branch", name: "feat/12" })).toEqual(["branches", "branches/more"]);
   });
 
   it("says where a stash will go, and leaves out a section of none and a worktree alone", () => {
     const alone = refsWith({ worktrees: REFS.worktrees.slice(0, 1) });
-    expect(read({ refs: alone, folds: new Map([["stashes", true]]), hasOntology: false }).map(said)).toEqual(["changes", "history", "v branches 1", "  main", "v stashes 0", "noStashes"]);
+    expect(read({ refs: alone, folds: new Map([["stashes", true]]), hasOntology: false }).map(said)).toEqual(["changes", "history", "v branches 1", "v stashes 0", "noStashes"]);
   });
 
-  it("while words are typed, opens every section and folder that holds one, and says where nothing does", () => {
-    expect(read({ typed: " CHAT " }).map(said).slice(3)).toEqual(["v branches 1", "v branches/feat 1", "    chat", "v remotes 1", "v remotes/team/origin 1", "    feat/chat", "v worktrees 1", "  chat"]);
-    expect(read({ typed: "nothing like it" }).map(said).slice(3)).toEqual(["noMatch"]);
+  it("calls a stash by the person's words, else by its branch and not by the commit it was made on", () => {
+    const stash = { hash: at(9), message: "raise the price", isNamed: false, branch: "notes", madeAt: null };
+    const refs = refsWith({ stashes: [stash, { ...stash, hash: at(8), message: "half done", isNamed: true }, { ...stash, hash: at(7), branch: null }] });
+    const rows = read({ refs, folds: new Map([["stashes", true]]) }).map(said);
+    expect(rows.slice(rows.indexOf("v stashes 3") + 1)).toEqual(["  notes", "  half done", "  raise the price"]);
+  });
+
+  it("while words are typed, lists what matches flat, out of every fold, and says where nothing does", () => {
+    const folds = new Map([["remotes", true]]);
+    const shown = (typed: string) => read({ typed, folds }).map(said).slice(3);
+    expect(shown(" CHAT ")).toEqual(["feat/chat", "team/origin/feat/chat", "chat", ...FOOT]);
+    expect(shown("fix/map")).toEqual(["fix/map", ...FOOT]);
+    expect(shown("feat/list"), "the checked-out one is found too, and by its worktree").toEqual(["feat/list", "here", ...FOOT]);
+    expect(shown("nothing like it")).toEqual(["noMatch", ...FOOT]);
   });
 
   it("counts and tells of the names that were not read", () => {
@@ -50,23 +98,20 @@ describe("sideRows", () => {
     expect(read({ refs: many, folds: new Map([["tags", true]]) }).map(said)).toEqual(expect.arrayContaining(["v tags 1205", "  v1", "+1204"]));
   });
 
-  it("goes from a name to the folder over it, and from there to its section", () => {
-    const rows = read({ folds: new Map([["branches/feat", true]]) });
-    const chat = rows.findIndex((row) => row.key === "branch:feat/chat");
-    expect(rows[rowOver(rows, chat)]!.key).toBe("branches/feat");
-    expect(rows[rowOver(rows, rowOver(rows, chat))]!.key).toBe("branches");
+  it("goes from a folded branch to its fold, and from there to the section", () => {
+    const rows = read({ folds: new Map([["branches/in-default", true]]) });
+    const map = rows.findIndex((row) => row.key === "branch:fix/map");
+    expect(rows[rowOver(rows, map)]!.key).toBe("branches/in-default");
+    expect(rows[rowOver(rows, rowOver(rows, map))]!.key).toBe("branches");
   });
 });
 
-it("names the commit that is checked out alone over the branches, with none of them current", () => {
-  const alone = refsWith({ head: { kind: "detached", hash: at(9) }, branches: [branchLike("main", at(2))] });
-  expect(read({ refs: alone }).map(said).slice(3, 6)).toEqual(["v branches 1", "head", "  main"]);
-});
-
-it("opens what stands over the branch looked at, and nothing more over the checked-out one", () => {
-  expect(foldsOver(REFS, { kind: "branch", name: "feat/chat" })).toEqual(["branches", "branches/feat"]);
-  expect(foldsOver(REFS, { kind: "branch", name: "feat/list" })).toEqual(["branches"]);
-  expect(foldsOver(REFS, { kind: "remote", name: "team/origin/feat/chat" })).toEqual(["remotes", "remotes/team/origin"]);
+it("opens what the place looked at is folded into, and nothing for the checked-out branch", () => {
+  const need = branchesByNeed(REFS, COUNTED, NOBODY);
+  expect(foldsOver(REFS, need, { kind: "branch", name: "fix/map" })).toEqual(["branches", "branches/in-default"]);
+  expect(foldsOver(REFS, need, { kind: "branch", name: "feat/chat" })).toEqual(["branches"]);
+  expect(foldsOver(REFS, need, { kind: "branch", name: "feat/list" })).toEqual([]);
+  expect(foldsOver(REFS, need, { kind: "remote", name: "team/origin/feat/chat" })).toEqual(["remotes", "remotes/team/origin"]);
 });
 
 it("finds where the commits of each place begin, and none for a name that is gone", () => {
@@ -80,13 +125,8 @@ it.each(["changes", "branch:feat/a:b", "worktree:/a b/c", `stash:${at(9)}`, `lef
 });
 it.each(["", "branch:", "elsewhere", "folder:/x"])("reads %j as no place", (id) => expect(placeOfId(id)).toBeNull());
 
-it("keeps a commit that was left behind under the checked-out branch, until a branch stands at it", () => {
-  const under = (left: { hash: string; title: string }[]) => {
-    const rows = read({ left });
-    const now = rows.findIndex((row) => row.kind === "name" && row.branch?.isCurrent === true);
-    return rows[now + 1];
-  };
-  expect(under([{ hash: at(70), title: "try a wider list" }])).toMatchObject({ key: `left:${at(70)}`, name: "try a wider list", isLeft: true });
+it("keeps a commit that was left behind first among the branches, until a branch stands at it", () => {
+  expect(branchesOf({ left: [{ hash: at(70), title: "try a wider list" }] })[0]).toBe("  try a wider list");
   const held = REFS.branches.find((branch) => !branch.isCurrent)!.hash;
-  expect(under([{ hash: held, title: "try a wider list" }])).not.toHaveProperty("isLeft");
+  expect(branchesOf({ left: [{ hash: held, title: "try a wider list" }] })[0]).toBe("  main");
 });

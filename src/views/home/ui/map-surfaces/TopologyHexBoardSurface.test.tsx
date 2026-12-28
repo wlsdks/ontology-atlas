@@ -16,7 +16,7 @@ vi.mock("@/widgets/ontology-map", () => ({
   },
 }));
 vi.mock("@/features/vault-ontology", async () => ({
-  dueOf: (await import("@/features/vault-ontology/model/to-review-counts")).dueOf,
+  markedOf: (await import("@/features/vault-ontology/model/to-review-counts")).markedOf,
   useMapEvidenceStates: () => ({ availability: "app-only", states: new Map(), movedPaths: new Map() }),
   useRecheckedConcepts: () => new Set(),
   useToReviewCounts: () => tiles.due,
@@ -55,7 +55,7 @@ describe("the Hex key", () => {
 
 describe("the Hex tiles", () => {
   it("mark a concept the toolbar counts as to review though its code was not compared, and nothing else", () => {
-    tiles.due = { kind: "due", total: 1, changed: 0, raised: 1, due: new Set(["refund"]), untold: 0 };
+    tiles.due = { kind: "none", raised: new Set(["refund"]) };
     const { unmount } = render(
       <IntlProvider locale="en" messages={messages}>
         <TopologyHexBoardSurface {...surface} />

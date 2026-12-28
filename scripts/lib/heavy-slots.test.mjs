@@ -46,14 +46,15 @@ describe('what one step may start at once', () => {
   it('hands the share to the step and lowers its priority, except for a step that measures time', { skip: needsLockf.skip || (process.platform === 'win32' && 'no priorities') }, async () => {
     const directory = scratch();
     const seen = path.join(directory, 'seen');
-    const write = `node -e "setTimeout(() => require('fs').writeFileSync('${seen}', process.env.CARGO_BUILD_JOBS + ' ' + require('os').getPriority()), 50)"`;
     const own = getPriority();
+    // The step has begun by the time its priority is set, so it looks until that is another, for a while.
+    const lookFor = (ms) => `node -e "const until = Date.now() + ${ms}; const now = () => require('os').getPriority(); (function look() { if (now() === ${own} && Date.now() < until) return setTimeout(look, 10); require('fs').writeFileSync('${seen}', process.env.CARGO_BUILD_JOBS + ' ' + now()); })()"`;
     try {
       const env = leasing(directory, { ATLAS_HEAVY_SLOTS: '1' });
       const share = shareOfMachine(env).CARGO_BUILD_JOBS;
-      assert.equal(await runHeavy({ command: write, env, out: quiet }), 0);
+      assert.equal(await runHeavy({ command: lookFor(10_000), env, out: quiet }), 0);
       assert.equal(readFileSync(seen, 'utf8'), `${share} ${Math.max(own, 10)}`);
-      assert.equal(await runHeavy({ command: `: playwright; ${write}`, env, out: quiet }), 0);
+      assert.equal(await runHeavy({ command: `: playwright; ${lookFor(200)}`, env, out: quiet }), 0);
       assert.equal(readFileSync(seen, 'utf8'), `${share} ${own}`);
       assert.equal(getPriority(), own);
     } finally { rmSync(directory, { recursive: true, force: true }); }

@@ -11,7 +11,7 @@ import { waitForMapSettled, waitFrames } from "./settle";
 /**
  * The map beside a document in Review: what stands round the concept in question, named and pressable,
  * and a document read in place while the question stays. The folder is `samples/storefront`, whose
- * account closure leaves something to decide.
+ * refund changed after it was checked.
  */
 
 const ROOT = path.join(import.meta.dirname, "../../samples/storefront");
@@ -50,7 +50,7 @@ test("the concept in question stands on the map with its domain and what it rela
   await openReview(page);
   await waitForMapSettled(page);
   const { labels, camera, nodes } = await probed(page, (map) => ({ labels: map.labels(), camera: map.camera(), nodes: map.nodes() }));
-  expect(labels.map((label) => label.nodeId)).toEqual(expect.arrayContaining(["capability:account-closure", "domain:customer", "capability:order-lookup", "domain:order"]));
+  expect(labels.map((label) => label.nodeId)).toEqual(expect.arrayContaining(["capability:refund", "domain:order", "capability:refund-review", "capability:payment-cancel"]));
   expect(nodes.length).toBeGreaterThan(10);
   for (const label of labels) {
     expect(label.minX, label.text).toBeGreaterThanOrEqual(0);
@@ -76,7 +76,7 @@ test("a pressed concept is read in place, the map holds still, and Back and Esca
   await page.mouse.click(checkout.x, checkout.y);
   await expect(page).toHaveURL(/read=capabilities%2Fcheckout/);
   await expect(pane.getByRole("heading", { name: /^Checkout/ })).toBeVisible();
-  await expect(page.getByTestId("review-docked").getByTestId("review-says")).toBeInViewport();
+  await expect(page.getByTestId("review-docked").getByTestId("review-asked")).toBeInViewport();
   await expect.poll(() => probed(page, (map) => map.selection().nodeId)).toBe("capability:checkout");
   await waitForMapSettled(page);
   expect(await probed(page, (map) => map.camera()), "the map does not move").toEqual(before);

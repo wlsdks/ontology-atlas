@@ -129,6 +129,7 @@ fn a_command_that_opens_codex_is_typed_and_a_message_goes_in_behind_it() {
         sent.is_some_and(|sent| sent.state == SentState::CommandEntered)
     };
     scene.until("a command", is_entered);
+    scene.until("its Return", |_| !scene.did().is_empty());
     let args = &scene.panel.seen()["args"];
     assert!(!args.as_array().unwrap().contains(&json!("/status")));
     assert_eq!(scene.did(), ["entered /status"]);

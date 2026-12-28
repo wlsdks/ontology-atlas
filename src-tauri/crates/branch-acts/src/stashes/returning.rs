@@ -10,6 +10,8 @@ use git_calls::runner::{file_names, run_git, run_git_with_input};
 use git_review::arriving::{ArrivesBy, Arriving, staged, standing_at};
 use shown_changes::held_files::readable;
 
+use super::making::{ATTRIBUTES, written_otherwise};
+use super::set_aside::Alone;
 use super::{OneStash, Stash, TakenOff, drop_exactly, listed, why_not};
 use crate::BranchActs;
 use crate::act_failure::BranchActFailure;
@@ -28,6 +30,11 @@ pub(crate) enum StashReturned {
     Returned {
         /// Why the stash is still on the list; `null` once it is off, with all of it staged as it was.
         kept: Option<StashKept>,
+        /// Files that may have other bytes than were put aside, as other line ends: the rules for them
+        /// are others here. `null` where nobody can tell, as with a Git before 2.40. It sees changed
+        /// attributes and no changed settings: with `core.autocrlf` or `core.eol` set in between, a file
+        /// may have other bytes and not be named. An empty list is no proof that all is as it was.
+        rewritten: Option<Vec<String>>,
     },
     Refused {
         why: BranchRefusal,
@@ -52,7 +59,10 @@ pub(crate) struct Returnable {
 
 impl OneStash {
     pub(crate) fn returnable(&self) -> Result<Returnable, Halted> {
-        let top = self.top()?;
+        self.returnable_at(self.top()?)
+    }
+
+    fn returnable_at(&self, top: PathBuf) -> Result<Returnable, Halted> {
         let here = Here::read(&top)?;
         require_nothing_unfinished(&top)?;
         let is_listed = listed(&top)?.contains(&self.hash);
@@ -195,6 +205,71 @@ fn merged(top: &Path, stash: &Stash, head: &str) -> Result<Merged, String> {
     Ok(Merged::Clash(files))
 }
 
+/// What Git goes by as it writes a stored text into a file.
+const RULES: [&str; 6] = [
+    "text",
+    "crlf",
+    "eol",
+    "working-tree-encoding",
+    "ident",
+    "filter",
+];
+
+/// The files of the stash that have other bytes here than where it was made, as Git writes both.
+fn rewritten(turn: &Turn, top: &Path, stash: &Stash) -> Result<Vec<String>, String> {
+    let (base, hash) = (stash.base.as_str(), stash.hash.as_str());
+    let changed = ["diff", "--name-only", "-z", "--no-renames"];
+    let changed = file_names(
+        top,
+        &[&changed[..], &["--diff-filter=d", base, hash, "--"]].concat(),
+    )?;
+    let mut names = changed.clone();
+    if let Some(new) = &stash.new {
+        let all = ["ls-tree", "-r", "--name-only", "-z", "--full-tree", new];
+        let new = file_names(top, &all)?;
+        if new.iter().any(|name| name.ends_with(ATTRIBUTES)) {
+            return Err("the rules came along".into());
+        }
+        names.extend(new);
+    }
+    if names.is_empty() {
+        return Ok(Vec::new());
+    }
+    let asked = [names.join(&0), vec![0]].concat();
+    let rules = |source: &[&str]| {
+        let args = [&["check-attr", "-z", "--stdin"], source, &RULES].concat();
+        let said = run_git_with_input(top, &args, &asked)?;
+        if !said.success() {
+            return Err(said.stderr_text());
+        }
+        // The name, the rule and what it says, for each rule of each name.
+        let fields: Vec<Vec<u8>> = said
+            .stdout
+            .split(|it| *it == 0)
+            .map(<[u8]>::to_vec)
+            .collect();
+        Ok(fields)
+    };
+    let there = rules(&[&format!("--source={hash}")])?;
+    let here = rules(&[])?;
+    let each = 3 * RULES.len();
+    if there.len() != here.len() || there.len() / each != names.len() {
+        return Err("a rule is missing".into());
+    }
+    // Under the same rules both are the same, so Git is asked for the others alone.
+    let pairs = names.iter().zip(there.chunks(each).zip(here.chunks(each)));
+    let (new, changed): (Vec<_>, Vec<_>) = pairs
+        .filter(|(_, (there, here))| there != here)
+        .map(|(name, _)| name.clone())
+        .partition(|name| !changed.contains(name));
+    let written = [(Some(hash), changed), (stash.new.as_deref(), new)];
+    let written = written
+        .iter()
+        .filter_map(|(commit, names)| Some(((*commit)?, names.as_slice())));
+    let differ = written_otherwise(turn, top, hash, &written.collect::<Vec<_>>())?;
+    Ok(differ.iter().map(|name| readable(name)).collect())
+}
+
 /// `None` when Git brought nothing back, or stopped on the way.
 fn bring_back(turn: &Turn, one: &OneStash, returnable: &Returnable) -> Option<StashReturned> {
     let Returnable { top, stash, .. } = returnable;
@@ -203,7 +278,10 @@ fn bring_back(turn: &Turn, one: &OneStash, returnable: &Returnable) -> Option<St
         let args = [&["stash", "apply", "--quiet"], index, &[hash]].concat();
         is_made(turn, top, &args)
     };
-    let returned = |kept| Some(StashReturned::Returned { kept });
+    let returned = |kept| {
+        let rewritten = rewritten(turn, top, stash).ok();
+        Some(StashReturned::Returned { kept, rewritten })
+    };
     if apply(&["--index"])? {
         return returned(match drop_exactly(turn, top, hash) {
             TakenOff::Dropped | TakenOff::Absent => None,
@@ -223,6 +301,10 @@ impl OneStash {
         turn: &Turn,
         returnable: &Returnable,
     ) -> Became<StashReturned, BranchActFailure> {
+        let _alone = match Alone::for_press(&returnable.top) {
+            Ok(alone) => alone,
+            Err(failure) => return Became::NotDone(failure),
+        };
         if let Some(returned) = bring_back(turn, self, returnable) {
             return Became::Done(returned);
         }
@@ -240,7 +322,8 @@ impl OneStash {
 
     /// Whether everything is as the look found it, so that Git has changed nothing.
     fn is_untouched(&self, returnable: &Returnable) -> bool {
-        self.returnable().is_ok_and(|now| now == *returnable)
+        self.returnable_at(returnable.top.clone())
+            .is_ok_and(|now| now == *returnable)
     }
 }
 
@@ -274,7 +357,7 @@ impl Performs<StashReturn> for BranchActs {
 
     fn word(did: &StashReturned) -> &'static str {
         match did {
-            StashReturned::Returned { kept: None } => "done",
+            StashReturned::Returned { kept: None, .. } => "done",
             StashReturned::Returned { .. } => "returned-and-kept",
             StashReturned::Refused { .. } => "refused",
         }

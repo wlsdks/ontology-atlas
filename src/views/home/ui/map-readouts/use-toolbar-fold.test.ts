@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { foldFor, TOOLBAR_FOLDS } from "./use-toolbar-fold";
+import { foldFor, rowNeedPx, TOOLBAR_FOLDS } from "./use-toolbar-fold";
 
 /** Each fold gives back 50 px of a row that needs 1000. */
 const needed = (step: number) => 1000 - step * 50;
@@ -15,6 +15,13 @@ describe("how many pieces the map's toolbar folds", () => {
 
   it("stops at the last fold when nothing is left to give", () => {
     expect(foldFor(0, needed, 10)).toBe(TOOLBAR_FOLDS.length);
+  });
+
+  it("asks for the same room before the first visit and after it", () => {
+    const [seat, chip, gap, lane] = [68, 60.109375, 8, 515.921875];
+    const before = rowNeedPx(lane, gap + seat, 16);
+    expect(before).toBe(608);
+    expect(rowNeedPx(lane + gap + chip, seat - chip, 16)).toBe(before);
   });
 
   it("lets the chosen set's own pieces go first, its check before its name", () => {

@@ -1,12 +1,11 @@
 import type { Stash } from "@/shared/contract/git-history";
-import type { NotSwitched, StashKept } from "@/shared/contract/branch-acts";
+import type { NotSwitched, StashReturned } from "@/shared/contract/branch-acts";
 import type { AgentHere } from "@/shared/lib/git/use-agents-here";
 import type { BranchRefusal, ChangesGo, Here, SwitchTo } from "@/shared/lib/git/repository/branch-acts";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 
 import type { GitPlace } from "../lib/git-place";
 import { folderMemory } from "./folder-memory";
-import { CAN_SET_ASIDE } from "./set-aside";
 
 /** Where a press wants to go: to a branch, or to a new one from another commit than the checked-out one. */
 export type SwitchGoal = { kind: "switch"; to: SwitchTo } | { kind: "create"; name: string; commit: string };
@@ -20,7 +19,7 @@ export interface AskedFile {
 }
 
 /** What may become of the files, the first one chosen at first. */
-export const WAYS: readonly ChangesGo[] = CAN_SET_ASIDE ? ["bring", "stash"] : ["bring"];
+export const WAYS: readonly ChangesGo[] = ["bring", "stash"];
 
 /** Asked once before a switch: what becomes of the uncommitted files, or whether to go while an agent is open here. */
 export interface SwitchQuestion {
@@ -42,8 +41,8 @@ export type SwitchOffer =
   | { kind: "only-stash"; files: readonly string[] }
   /** A stash would not keep them as they are. */
   | { kind: "only-bring"; files: readonly string[] }
-  /** In the way, and nothing takes them along: Git ignores them, a stash would not keep them as they are, or none can be made. */
-  | { kind: "nothing"; files: readonly string[]; because: "ignored" | "not-kept" | "uncommitted" }
+  /** In the way, and nothing takes them along: Git ignores them, or a stash would not keep them as they are. */
+  | { kind: "nothing"; files: readonly string[]; because: "ignored" | "not-kept" }
   /** Nothing was switched: another program saved them during the press. */
   | { kind: "saved-meanwhile"; files: readonly string[] };
 
@@ -54,9 +53,13 @@ export type BranchSaid =
    * `stash` holds them otherwise. `isUnseen`: nobody could look whether the folder's files are the branch's.
    */
   | { kind: "switched"; branch: string; from: string | null; files: number; stash: string | null; isHookLeftOut: boolean; isUnseen: boolean; leftCommit: LeftCommit | null }
-  | { kind: "back"; branch: string; files: number }
+  /** `returned` is what brought the files out of their stash; `null` where they came along. */
+  | { kind: "back"; branch: string; files: number; returned: Returned | null }
   | { kind: "stashed"; stash: string; files: number; ended: StashEnd }
-  | { kind: "popped"; files: number; message: string; kept: StashKept | null };
+  | { kind: "popped"; files: number; message: string; returned: Returned };
+
+/** What a Pop has to say beside its files being back: why the stash is still listed, and which files may have other bytes. */
+export type Returned = Omit<Extract<StashReturned, { kind: "returned" }>, "kind">;
 
 /** The commit that was checked out alone and that no branch, remote or tag holds. */
 export interface LeftCommit {
@@ -66,7 +69,8 @@ export interface LeftCommit {
 
 /**
  * What the act around a stash came to: the stash was all of it, or a switch that did not follow or may not have.
- * `left` are uncommitted in the folder all the same, saved meanwhile by another program.
+ * `left` are uncommitted in the folder all the same: another program saved them meanwhile, or nobody could prove
+ * them back.
  */
 export type StashEnd =
   | { kind: "made"; left: readonly string[] }
@@ -121,7 +125,6 @@ export function actWaitOf(here: readonly AgentHere[], status: GitStatusResult | 
 export function offerOver({ changed, new: added, ignored }: Extract<BranchRefusal, { kind: "in-way" }>, before: SwitchOffer): SwitchOffer {
   if (ignored.length > 0) return { kind: "nothing", files: ignored, because: "ignored" };
   const files = [...changed, ...added];
-  if (!CAN_SET_ASIDE) return { kind: "nothing", files, because: "uncommitted" };
   return before.kind === "only-bring" ? { kind: "nothing", files, because: "not-kept" } : { kind: "only-stash", files };
 }
 

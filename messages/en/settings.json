@@ -222,7 +222,7 @@
   "wikiWriteModeAskCaption": "Every page asks for permission before it is written.",
   "askBeforeEveryWriteLabel": "Ask before every write",
   "askBeforeEveryWriteOffCaption": "Claude Code and Codex ask as your own settings of each say. With Atlas's map tools they add to the map without asking, and never delete or merge concepts without asking. You can undo the Markdown files they change in this folder and most other files they edit there.",
-  "askBeforeEveryWriteOnCaption": "Every agent write waits for your answer, except commands that your own or the project's settings of that agent allow.",
+  "askBeforeEveryWriteOnCaption": "Every agent write waits for your answer, except work tickets and commands that your own or the project's settings of that agent allow.",
   "askBeforeEveryWriteOn": "On",
   "askBeforeEveryWriteOff": "Off"
 }

@@ -21,7 +21,7 @@ import {
 import { MAP_CHAT_DOOR } from "../map-chat-door";
 
 /** Every top-level tab but the Library, where the walk starts. */
-const WALK_TABS = ["map", "architecture", "forYou", "workStatus", "agents", "changes", "git"] as const;
+const WALK_TABS = ["map", "architecture", "forYou", "workStatus", "tickets", "agents", "myConstellation", "changes", "git"] as const;
 
 const card = (page: Page) => page.getByTestId("work-run-card");
 

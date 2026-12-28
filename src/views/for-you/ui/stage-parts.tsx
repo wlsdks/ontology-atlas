@@ -50,10 +50,6 @@ export function PaneScroll({ focusable = false, scrollKey = null, className, chi
   );
 }
 
-/** Two halves of the stage: beside each other where its pane allows, on one edge whatever they hold. */
-export const STAGE_HALVES =
-  '@min-[1101px]/for-you:grid-cols-2 @min-[1101px]/for-you:gap-x-10 @min-[1421px]/for-you:gap-x-14 @min-[2000px]/for-you:grid-cols-[33rem_minmax(0,1fr)]';
-
 /** The line between what is asked and what stands behind it. */
 export const STAGE_RULE = 'mt-6 border-t border-[color:var(--color-divider)] @min-[1101px]/for-you:mt-8';
 

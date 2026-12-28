@@ -40,7 +40,7 @@ interface TranscriptRowsProps {
 }
 
 /** The message that began a turn, where the item is one. */
-const turnIdOf = (item: TranscriptItem) => (item.kind === 'event' && item.event.kind === 'user' ? item.event.id : null);
+const turnIdOf = (item: TranscriptItem | undefined) => (item?.kind === 'event' && item.event.kind === 'user' ? item.event.id : null);
 
 export function TranscriptRows({
   items,
@@ -63,6 +63,16 @@ export function TranscriptRows({
   underTurn,
 }: TranscriptRowsProps) {
   let turnId: string | null = null;
+  const beside = (index: number, by: 1 | -1) => {
+    let at = index + by;
+    while (items[at]?.kind === 'workGroup') at += by;
+    return items[at];
+  };
+  const last = items.findLast(({ kind }) => kind !== 'workGroup');
+  // The turn's latest change stands open while the work goes on, and closes once the answer begins.
+  const openId = busy && last?.kind === 'toolRun'
+    ? last.rows.findLast(({ step, event }) => step?.object === 'file' && step.act !== 'read' && event.status === 'completed')?.id ?? null
+    : null;
   return items.flatMap((item, index) => {
     turnId = turnIdOf(item) ?? turnId;
     const row = framedRow(item, index);
@@ -105,6 +115,7 @@ export function TranscriptRows({
         awaiting={row.event.id === awaitingToolId}
         declined={declinedToolIds.has(row.event.id) || row.event.refused === true}
         stopped={stoppedToolIds.has(row.event.id)}
+        isLatestChange={row.id === openId}
       />
     );
   }
@@ -114,7 +125,7 @@ export function TranscriptRows({
       // Thoughts are drawn elsewhere, so one after the calls is not yet the next step.
       const movedOn = !busy || items.slice(index + 1).some((later) => later.kind !== 'workGroup');
       return (
-        <ChatToolRun data-talk-entry="tool-run" data-tool-run-count={item.count} data-tool-run-rows={item.rows.length}>
+        <ChatToolRun isJoined={turnIdOf(beside(index, -1)) !== null} data-talk-entry="tool-run" data-tool-run-count={item.count} data-tool-run-rows={item.rows.length}>
           {readStretches(item.rows, movedOn, declinedToolIds).map((part) =>
             part.kind === 'reads'
               ? <ReadsFold key={part.id} stretch={part} renderRow={toolRow} keepPlace={keepPlace} />
@@ -137,6 +148,7 @@ export function TranscriptRows({
           onHoverSlug={onHoverSlug}
           markdownComponents={markdownComponents}
           noticeActions={noticeActions}
+          isJoined={beside(index, 1)?.kind === 'toolRun'}
           fold={answerFold && foldedAnswerIds.has(item.event.id) ? answerFold : null}
 
           streaming={busy && index === items.length - 1}

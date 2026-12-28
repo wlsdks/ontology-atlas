@@ -1,0 +1,85 @@
+import type { WorkYear } from '@/shared/contract/agent-harness';
+import type { readWorkYear } from '@/shared/lib/work-year/tauri-work-year';
+
+type YearReply = Awaited<ReturnType<typeof readWorkYear>>;
+export type YearFailure = Extract<YearReply, { kind: 'failed' }>['failure']['code'];
+
+/** What is known of one folder's year. A failed or partial read keeps the fuller year an earlier one told. */
+export interface YearShown {
+  year: WorkYear | null;
+  failure: YearFailure | 'partial' | null;
+  isReading: boolean;
+}
+
+/** One read walks a year of Git history, so a return within this shows the answer it already has. */
+const FRESH_MS = 10 * 60_000;
+/** A page opened again and again would otherwise repeat a read that this computer cannot finish. */
+const PAUSE_MS = 60_000;
+/** A read that broke off, so an earlier one may tell more. */
+const BROKEN_OFF_GAPS = ['too-slow', 'unreadable'] as const;
+
+const NOTHING_YET: YearShown = { year: null, failure: null, isReading: false };
+
+const brokenOffIn = ({ commitGaps, sessionGaps }: WorkYear) => [
+  ...BROKEN_OFF_GAPS.filter((gap) => commitGaps.includes(gap)).map((gap) => `commits.${gap}`),
+  ...(sessionGaps.includes('unreadable') ? ['sessions.unreadable'] : []),
+];
+
+/** Whether `next` broke off at a source `before` had told. */
+function tellsLess(next: WorkYear, before: WorkYear): boolean {
+  const known = brokenOffIn(before);
+  return brokenOffIn(next).some((gap) => !known.includes(gap));
+}
+
+/** The years read since Atlas started, by folder: a page that leaves and returns finds its answer, or the read still going. */
+export function createWorkYearReads(read: (vaultPath: string) => Promise<YearReply>, nowMs: () => number, today: () => string) {
+  const shown = new Map<string, YearShown>();
+  const attempts = new Map<string, { atMs: number; date: string }>();
+  const readers = new Set<() => void>();
+  const show = (vaultPath: string, next: YearShown) => {
+    shown.set(vaultPath, next);
+    for (const reader of readers) reader();
+  };
+  const of = (vaultPath: string) => shown.get(vaultPath) ?? NOTHING_YET;
+
+  /** A clock set back would keep an attempt young for as long as it was moved, so a negative age is none. */
+  const attemptedWithin = (vaultPath: string, ms: number) => {
+    const age = nowMs() - (attempts.get(vaultPath)?.atMs ?? -Infinity);
+    return age >= 0 && age < ms;
+  };
+
+  /** Any gap but a computer that never tells conversations may be gone by the next look. */
+  function isFresh(vaultPath: string): boolean {
+    const { year, failure } = of(vaultPath);
+    if (!year || failure || year.lastDate !== today()) return false;
+    return year.commitGaps.length === 0 && year.sessionGaps.every((gap) => gap === 'unsupported') && attemptedWithin(vaultPath, FRESH_MS);
+  }
+
+  async function readAgain(vaultPath: string): Promise<void> {
+    if (of(vaultPath).isReading) return;
+    show(vaultPath, { ...of(vaultPath), isReading: true });
+    const reply = await read(vaultPath);
+    const { year } = of(vaultPath);
+    attempts.set(vaultPath, { atMs: nowMs(), date: today() });
+    if (reply.kind === 'failed') show(vaultPath, { year, failure: reply.failure.code, isReading: false });
+    else if (year && tellsLess(reply.value, year)) show(vaultPath, { year, failure: 'partial', isReading: false });
+    else show(vaultPath, { year: reply.value, failure: null, isReading: false });
+  }
+
+  return {
+    of,
+    readAgain,
+    async readOnOpening(vaultPath: string): Promise<void> {
+      if (!isFresh(vaultPath) && !attemptedWithin(vaultPath, PAUSE_MS)) await readAgain(vaultPath);
+    },
+    /** For a window that comes forward with the page open, however often: once in ten minutes, and once on a new day. */
+    async readOnReturn(vaultPath: string): Promise<void> {
+      const isNewDay = of(vaultPath).year?.lastDate !== today() && attempts.get(vaultPath)?.date !== today();
+      if (isNewDay || !attemptedWithin(vaultPath, FRESH_MS)) await readAgain(vaultPath);
+    },
+    subscribe(reader: () => void): () => void {
+      readers.add(reader);
+      return () => readers.delete(reader);
+    },
+  };
+}

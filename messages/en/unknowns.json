@@ -34,7 +34,6 @@
   "doneMeans": "The item means “no question left, {subject, select, run {run on} other {answered on}} {date}”.",
   "answerPlaceholder": "Write the answer",
   "resultPlaceholder": "Write what the run showed",
-  "answerEmpty": "(answer)",
   "answerLabel": "Your answer",
   "resultLabel": "What the run showed",
   "answerAction": "Record the answer",

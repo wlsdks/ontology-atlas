@@ -366,8 +366,10 @@ jobs:
   build-windows:
     name: Build unsigned Windows x64 beta
     runs-on: windows-2022
-    # budget: 1550s (v2.10.12 took 1540 s and v2.10.14 took 1541 s, runs 48468330614 and 48650824020)
-    timeout-minutes: 45
+    # 1541 s for v2.10.14, 2397 to 2607 s for v2.18.0; for v2.19.0 a 45-minute limit cut it off three
+    # times, as the app compiled or just after. A rerun repeats all of it.
+    # budget: 3000s
+    timeout-minutes: 100
     outputs:
       sha256sums: ${{ steps.digest.outputs.sha256sums }}
     steps:

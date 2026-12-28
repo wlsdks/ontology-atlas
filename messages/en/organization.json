@@ -478,6 +478,7 @@
   },
   "deliverables": {
     "title": "Deliverables",
+    "noFolder": "Open a folder to see its deliverables",
     "report": "Where things stand",
     "write": "Write a new one",
     "writeLine": "Write: {kind}",

@@ -8,12 +8,12 @@ import { labelFontFamily } from "../../render/labels";
 import { FONT_WEIGHT } from "@/shared/ui/tokens/font-weight";
 import { FLAT_LINE_BITS, type GraphAttention } from "../attention";
 import type { HubBlock } from "../line-bow";
-import { graphDiscRadiusPx, restArcs, smoothstep, drawnGrowth } from "../marks";
+import { graphDiscRadiusPx, restArcs, smoothstep, drawnGrowth, orphansOf } from "../marks";
 import { MOTION_SHARE, type GraphMotion } from "../motion";
-import { admittedNames, boxUnderAny, nameBlockEnd, selectedDiscRadius } from "../names";
+import { admittedNames, boxUnderAny, forgetStandingNames, nameBlockEnd, selectedDiscRadius } from "../names";
 import { type PlacedName } from "../names/placed-name";
 import { hubBlocksOf } from "../names/titles";
-import { stepScale, zoomStep } from "../names/zoom-step";
+import { stepScale, zoomFloorOf, zoomStep } from "../names/zoom-step";
 import { openedElements } from "../open";
 import { openRadiusPx } from "../open-star";
 import type { FlatGraphLayout, FlatGraphPaintTokens, FlatGraphTokens } from "../flat-graph-shapes";
@@ -21,9 +21,9 @@ import { clearAgentPlan, hideAgentRings, planAgentMarks, readAgentOuts, tintAgen
 import { clearArrivalPlan, planArrivals, restingFlowShare, tintArrivedNames } from "../arrival/arrival-plan";
 import { planFanPushes } from "./fan-push";
 import { LineBows } from "./line-bows";
-import { handOverNames, planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks } from "./name-plan";
-import { grownMarks, collectGrownMarks, collectLeavingNames, sideClearOfNames } from "./name-room";
-import { arrangeExitTags, endGone, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
+import { alternateHeld, handOverNames, planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks, standsOnFallback, keepsOffTags } from "./name-plan";
+import { grownMarks, collectGrownMarks, collectLeavingNames, sideClearOfNames, stepsFromName } from "./name-room";
+import { arrangeExitTags, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
 import { hueOf, loadGlowShare, loadMarkInk, inkOf, screenOf, screenAt, onScreen, pickable, radiusNow, discRadius, grownIds, openedRadius, dotRadius, planOpenStars, lensHidden, ownerStepBack, radiusOf, radiusAt, unsteppedScreen, easedPx } from "./place";
 import { disc, light, addGlow, discAt, planCluster, planMembership, markExpandedItems, focusLinks, restLine, titleState } from "./plan-marks";
 import { DRAWN_INK, ELEMENT_PICK_PX, type Disc, type Name, type Ring, type LabelBox, FrameList, names, hubNames, dotRows, nameRows, labelBoxPool, pickPool, POOLS, setBox, type StampedPoint, alphaCache, frameChords, shownElements, cacheFor, L, framePlan, PLAN_LISTS, type DrawnMarks, F as frameState, scratch } from "./state";
@@ -34,7 +34,6 @@ const F = frameState;
 const LIGHT_SINK_GAIN = 1.4;
 /** How much of its reach a cluster's light gives up as it gathers on a selected concept of its own. */
 const SELECTION_LIGHT_SHRINK = 0.45;
-const FLOOR_STEPS_PER_OCTAVE = 4096;
 
 /** One width memo per model, so a closed folder's names leave with its model. */
 const measureByModel = new WeakMap<DialModel, MeasureText>();
@@ -141,7 +140,6 @@ function nameMark(name: PlacedName, x: number, y: number, ink: number, color: st
 
 const screenCache = new WeakMap<FlatGraphLayout, Map<string, StampedPoint>>();
 
-const orphanCache = new WeakMap<FlatGraphLayout, ReadonlySet<string>>();
 const radiusCaches = new WeakMap<FlatGraphLayout, { growth: number; scale: number; radii: Map<string, number> }>();
 const flowKeyCache = new WeakMap<DialModel, Map<string, Map<string, string>>>();
 
@@ -163,12 +161,6 @@ function radiusCacheFor(layout: FlatGraphLayout, growth: number, scale: number):
   const radii = new Map<string, number>();
   radiusCaches.set(layout, { growth, scale, radii });
   return radii;
-}
-
-function orphansOf(layout: FlatGraphLayout): ReadonlySet<string> {
-  let set = orphanCache.get(layout);
-  if (!set) orphanCache.set(layout, (set = new Set(layout.orphanIds)));
-  return set;
 }
 
 /** The flow a domain pair belongs to, either way round; built once per model. */
@@ -359,9 +351,8 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   drawnFlowKeys.restart();
   const fontFamily = labelFontFamily();
   // The Flat camera's zoom-out floor is its overview entry, where the zoom ratio is 1; a camera below
-  // it (the floor rose past it) only climbs, so names need hold no lower than where it stands. Read
-  // back from the zoom it carries noise, so it is rounded down to 1/4096 octave: names cached per floor keep it.
-  const zoomFloorScale = input.zoomRatio > 0 ? 2 ** (Math.floor(Math.log2(input.scale / Math.max(1, input.zoomRatio)) * FLOOR_STEPS_PER_OCTAVE) / FLOOR_STEPS_PER_OCTAVE) : 0;
+  // it (the floor rose past it) only climbs, so names need hold no lower than where it stands.
+  const zoomFloorScale = input.zoomRatio > 0 ? zoomFloorOf(input.scale / Math.max(1, input.zoomRatio)) : 0;
   const projects = hubBlocksNow(model, input.labels, measureText, fontFamily, zoomFloorScale);
   F.hubs = projects.blocks;
   F.bows = projects.bows;
@@ -462,8 +453,9 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   for (let nIndex = 0; nIndex < admission.names.length;) {
     const end = nameBlockEnd(admission.names, nIndex);
     const id = admission.names[nIndex]!.id;
-    const under = attention.named.has(id) && !endGone(id) ? chrome : input.lensTails?.has(id) === true ? edgeTagged : tagged;
-    const show = memberOfStar(id) ? memberBlockShows(admission.names, nIndex, end, under) : blockShows(admission.names, nIndex, end, under, contextMode ? null : selectedId);
+    const under = keepsOffTags(id) ? chrome : input.lensTails?.has(id) === true ? edgeTagged : tagged;
+    const show = memberOfStar(id) ? memberBlockShows(admission.names, nIndex, end, under)
+      : blockShows(admission.names, nIndex, end, under, contextMode ? null : selectedId) && !(end === nIndex + 1 && standsOnFallback(admission.names[nIndex]!, admission.fallbacks.get(id), tagged));
     for (let i = nIndex; i < end; i += 1) {
       planned[i] = admission.names[i]!;
       shows[i] = show;
@@ -477,9 +469,12 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     const end = nameBlockEnd(admission.names, nIndex);
     const id = planned[nIndex]!.id;
     const alternates = shows[nIndex] || end !== nIndex + 1 ? undefined : admission.alternates.get(id);
-    for (let k = 0; alternates !== undefined && k < alternates.length && !shows[nIndex]; k += 1) {
-      if (memberBlockShows(alternates, k, k + 1, tagged) && sideClearOfNames(alternates[k]!, planned, shows)) {
-        planned[nIndex] = alternates[k]!;
+    // The side it stands on comes first, so a name at the rim does not hop between two that both fit.
+    const stands = alternates === undefined ? -1 : alternateHeld(id, alternates);
+    for (let k = stands < 0 ? 0 : -1; alternates !== undefined && k < alternates.length && !shows[nIndex]; k += 1) {
+      const side = k < 0 ? stands : k;
+      if (memberBlockShows(alternates, side, side + 1, tagged) && sideClearOfNames(alternates[side]!, planned, shows)) {
+        planned[nIndex] = alternates[side]!;
         shows[nIndex] = true;
       }
     }
@@ -510,7 +505,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
       }
       nIndex = end;
     }
-  }
+  } else if (!contextMode && attention.lit === null && !F.starNow) forgetStandingNames(layout);
   // A name the frame before drew that is no longer admitted keeps its place while its ink runs out.
   const drewBefore = F.names.namesBefore;
   for (let i = 0; i < drewBefore.length; i += 1) {
@@ -715,28 +710,29 @@ const NAME_LEAD_AIR_PX = 48;
 /** How far past its own box a disc's resting place is looked at for the name block, px. */
 const NAME_REACH_PX = 48;
 
-const nameStepKeys = new Map<string, string>();
+const nameStepKeys = new Map<string, { across: string; down: string }>();
 const nameStepKey = (id: string) => {
   let key = nameStepKeys.get(id);
-  if (key === undefined) nameStepKeys.set(id, (key = `${id}\u0000name-step`));
+  if (key === undefined) nameStepKeys.set(id, (key = { across: `${id}\u0000name-step-across`, down: `${id}\u0000name-step-down` }));
   return key;
 };
 
 /**
  * Where a capability's disc stands within `NAME_AIR_PX` of the selection's name block as the last
  * frame drew it, the disc steps aside by the shortfall, away from the block's nearest point, so the
- * name never reads as that disc's. Each step eases on the marks' clock and back after. The block is
- * read from the frame before, so the name and the disc never chase each other in one frame.
- * O(capabilities) cheap tests, exact ones near the block.
+ * name never reads as that disc's. One whose centre a zoom carries under the block leaves by the
+ * nearest edge that takes it no nearer the selection's own mark, the way the zoom moves it too. Each
+ * step eases on the marks' clock, across and down apart, so a disc that changes its way glides past
+ * the name, and back after. The block is read from the frame before, so the name and the disc never
+ * chase each other in one frame. O(capabilities) cheap tests, exact ones near the block.
  */
 function planNameSteps(model: DialModel): void {
   const box = F.selectedNameBox;
   F.selectedNameBox = null;
   const selected = F.selectedId;
   if (box !== null && selected !== null) {
-    const owner = model.capabilityOf.get(selected);
     for (const id of model.capabilityById.keys()) {
-      if (id === selected || id === owner || F.nameStepped.has(id)) continue;
+      if (id === selected || F.nameStepped.has(id) || !stepsFromName(id)) continue;
       const home = F.layout.positions.get(id);
       if (!home) continue;
       const x = home.x * F.scale + F.originX;
@@ -745,35 +741,39 @@ function planNameSteps(model: DialModel): void {
       F.nameStepped.add(id);
     }
   }
+  const mark = selected === null || F.nameStepped.size === 0 ? null : unsteppedScreen(selected);
   for (const id of F.nameStepped) {
     const at = unsteppedScreen(id);
-    let target = 0;
-    if (box !== null && selected !== null) {
+    let across = 0;
+    let down = 0;
+    // One chosen while it stood aside for the last choice's name goes home: beside its own name it would never rest.
+    if (box !== null && selected !== null && id !== selected) {
       const nx = Math.min(Math.max(at.x, box.minX), box.maxX);
       const ny = Math.min(Math.max(at.y, box.minY), box.maxY);
       const apart = Math.hypot(at.x - nx, at.y - ny);
       if (apart > 1e-6) {
-        stepWays.set(nameStepKey(id), { ux: (at.x - nx) / apart, uy: (at.y - ny) / apart });
         // A name reads from its left edge, so a disc on one of its rows just before it reads as its mark.
         const onRow = at.y >= box.minY && at.y <= box.maxY;
         const leads = onRow && at.x < box.minX;
-        target = Math.max(0, radiusNow(id) + (leads ? NAME_LEAD_AIR_PX : NAME_AIR_PX) - apart);
+        const short = Math.max(0, radiusNow(id) + (leads ? NAME_LEAD_AIR_PX : NAME_AIR_PX) - apart);
+        across = ((at.x - nx) / apart) * short;
+        down = ((at.y - ny) / apart) * short;
       } else {
-        // A centre inside the block leaves by its nearest edge.
-        const edges = [at.x - box.minX, box.maxX - at.x, at.y - box.minY, box.maxY - at.y];
-        const nearest = edges.indexOf(Math.min(...edges));
-        stepWays.set(nameStepKey(id), { ux: nearest === 0 ? -1 : nearest === 1 ? 1 : 0, uy: nearest === 2 ? -1 : nearest === 3 ? 1 : 0 });
-        target = radiusNow(id) + NAME_AIR_PX + edges[nearest]!;
+        const right = at.x >= mark!.x;
+        const below = at.y >= mark!.y;
+        const toSide = right ? box.maxX - at.x : at.x - box.minX;
+        const toRow = below ? box.maxY - at.y : at.y - box.minY;
+        const past = radiusNow(id) + NAME_AIR_PX;
+        if (toSide < toRow) across = (toSide + past) * (right ? 1 : -1);
+        else down = (toRow + past) * (below ? 1 : -1);
       }
     }
-    const px = easedPx(nameStepKey(id), target);
-    const way = stepWays.get(nameStepKey(id));
-    if (px <= STEP_REST_PX && target === 0) {
-      F.nameStepped.delete(id);
-      stepWays.delete(nameStepKey(id));
-      continue;
-    }
-    if (px > STEP_REST_PX && way !== undefined) F.steps.set(id, { px, ux: way.ux, uy: way.uy });
+    const key = nameStepKey(id);
+    const x = easedPx(key.across, across);
+    const y = easedPx(key.down, down);
+    const px = Math.hypot(x, y);
+    if (px > STEP_REST_PX) F.steps.set(id, { px, ux: x / px, uy: y / px });
+    else if (across === 0 && down === 0) F.nameStepped.delete(id);
   }
 }
 

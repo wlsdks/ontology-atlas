@@ -18,6 +18,9 @@ pub struct CodeSources {
     pub choice: SourceChoice,
     /// Whether the first source is a repository, and not the folder itself for want of one.
     is_in_repository: bool,
+    /// Whether a project is connected to the repository around the folder: the first source does not
+    /// say so itself, as it stands for the projects without a folder too.
+    is_around_connected: bool,
     /// The sources of a project connected to two folders: which holds its code is the person's to say.
     in_dispute: Vec<usize>,
 }
@@ -57,12 +60,14 @@ impl CodeSources {
                     sources,
                     choice: SourceChoice::new(HashMap::new(), AROUND + 1),
                     is_in_repository,
+                    is_around_connected: false,
                     in_dispute: Vec::new(),
                 };
             }
         };
         let mut by_project: HashMap<String, usize> = HashMap::new();
         let mut in_dispute = Vec::new();
+        let mut is_around_connected = false;
         for binding in bindings {
             let named = Path::new(&binding.root_path);
             let mut found = repository_at(named).map_or_else(
@@ -75,6 +80,7 @@ impl CodeSources {
             }
             let is_around = found.reached && Path::new(&found.root) == around;
             let same = |held: &CodeSource| held.root == found.root && held.reached == found.reached;
+            is_around_connected |= is_around;
             let at = if is_around {
                 AROUND
             } else if let Some(at) = sources.iter().position(same) {
@@ -92,8 +98,14 @@ impl CodeSources {
             sources,
             choice: SourceChoice::new(by_project, AROUND),
             is_in_repository,
+            is_around_connected,
             in_dispute,
         }
+    }
+
+    /// Whether a project is connected to the repository around the folder.
+    pub fn is_around_connected(&self) -> bool {
+        self.is_around_connected
     }
 
     /// The folder that source `at` is, for a concept whose code it holds.

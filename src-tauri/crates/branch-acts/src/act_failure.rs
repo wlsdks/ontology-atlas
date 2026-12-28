@@ -18,6 +18,11 @@ pub(crate) enum BranchActFailure {
     GitStopped,
     /// What it rests on changed since the look.
     Changed,
+    /// Another press is at work on this repository, perhaps of another Atlas.
+    Busy,
+    /// `atlas-set-aside.lock` in Git's folder cannot be opened or locked: a link stands there, or the
+    /// person may not write it.
+    LockUnusable,
     /// The act log could not say which stash holds the changes, so none was put aside.
     NotRecorded,
 }
@@ -50,6 +55,8 @@ impl FailureCode for BranchActFailure {
             Self::NoGit => "git-not-runnable",
             Self::GitStopped => "git-command-failed",
             Self::Changed => "target-changed",
+            Self::Busy => "act-busy",
+            Self::LockUnusable => "set-aside-lock-unusable",
             Self::NotRecorded => "cannot-record",
         }
     }
@@ -64,8 +71,10 @@ impl FailureCode for BranchActFailure {
             | Self::Late
             | Self::NoGit
             | Self::GitStopped
+            | Self::LockUnusable
             | Self::NotRecorded => FailureClass::Outside,
             Self::Changed => FailureClass::Superseded,
+            Self::Busy => FailureClass::NotNow,
         }
     }
 }

@@ -4,7 +4,7 @@ import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-ar
 import { goToPlace, openOntology } from "./git-bridge";
 
 /**
- * Every place of Git stands in one frame: the sidebar's text starts under the bar's folder name, the page
+ * Every place of Git stands in one frame: the page
  * begins under the title bar and runs to the window's edge, and going from place to place moves
  * neither the list nor the page. The context column is built only where it fits beside the list and the reader.
  */
@@ -28,29 +28,16 @@ for (const [width, context] of WIDTHS) {
 
     const frame = (row: string) =>
       page.evaluate((rowId) => {
-        const textStart = (within: Element) => {
-          const walker = document.createTreeWalker(within, NodeFilter.SHOW_TEXT);
-          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-            if (!node.textContent?.trim()) continue;
-            const range = document.createRange();
-            range.selectNodeContents(node);
-            return range.getBoundingClientRect().left;
-          }
-          return Number.NaN;
-        };
         const list = document.querySelector(`[data-testid="${rowId}"]`)!;
         const listRight = list.closest("div[id]")!.getBoundingClientRect().right;
         const bar = document.querySelector("[data-page-header-bar]")!.getBoundingClientRect();
         const reader = document.elementFromPoint(document.querySelector("[data-page-sheet]")!.getBoundingClientRect().right - 2, bar.bottom + 4)!;
         return {
-          folderX: textStart(document.querySelector("[data-page-header-crumbs]")!),
-          textX: textStart(document.querySelector('[data-side="changes"]')!),
           listRight,
           hasPageUnderBar: reader.closest('[data-testid="atlas-git-workbench"]') !== null,
         };
       }, row);
     const ontology = await frame("atlas-git-history-item");
-    expect(Math.abs(ontology.textX - ontology.folderX), "the sidebar's text starts under the folder's name").toBeLessThanOrEqual(2);
     expect(ontology.hasPageUnderBar, "the page begins under the title bar and reaches the sheet's edge").toBe(true);
     const open = page.getByTestId("atlas-git-change-row").and(page.locator("[aria-current=true]"));
     const openBox = (await open.boundingBox())!;

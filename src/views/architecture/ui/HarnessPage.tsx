@@ -15,6 +15,7 @@ import { Button, CONNECT_STAGE_LINK_CLASS, FeatureStage, PageHeaderBar, RouteLoa
 import type { TabBarItem } from '@/shared/ui/controls/tab-bar';
 import { Link } from '@/shared/ui/routing/link';
 import { BrandPortrait } from '@/shared/ui/marks/moru/brand-portrait';
+import { ACTIONS_AS_ICONS } from '@/shared/ui/layout/page-header-bar';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { cn } from '@/shared/lib/cn';
 
@@ -48,7 +49,6 @@ import {
   type ToolFilter,
 } from '@/widgets/harness-setup';
 import {
-  HEADER_ACTION_LABEL,
   useHarnessScopes,
   WhereSettingsButton,
   WhereSettingsDialog,
@@ -330,7 +330,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const chip =
     door || isOwnFolder || tools.length < 2 || section === null ? null : (
       <span data-testid="harness-tool-chip" className="inline-flex items-center gap-1 text-label text-[color:var(--color-text-tertiary)]">
-        <span aria-hidden className="@max-[40rem]/page:hidden">
+        <span aria-hidden className={ACTIONS_AS_ICONS.words}>
           {t('chip.label')}
         </span>
         <Select
@@ -481,7 +481,6 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   return (
     <div className={cn('flex min-h-0 flex-1 flex-col overflow-hidden', HARNESS_FRAME_CONTAINER)}>
       <PageHeaderBar
-        frame="harness"
         title={t('title')}
         list={!door ? <span ref={setListSeat} className="contents" /> : null}
         onMetaAway={setStatusAway}
@@ -505,7 +504,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
                   onClick={rereadHarness}
                 >
                   <RefreshCw size={ICON_SIZE.sm} aria-hidden />
-                  <span className={HEADER_ACTION_LABEL}>{t('reread')}</span>
+                  <span className={ACTIONS_AS_ICONS.words}>{t('reread')}</span>
                 </Button>
               ) : null}
             </>

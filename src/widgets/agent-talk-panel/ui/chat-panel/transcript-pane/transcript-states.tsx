@@ -4,7 +4,7 @@ import { RotateCcw } from 'lucide-react';
 import { isPressableSuggestion, type ChatSuggestion } from '@/features/agent-talk';
 import { cn } from '@/shared/lib/cn';
 import { Chip } from '@/shared/ui';
-import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
+import { ChatRequest, isShortRequest } from '@/shared/ui/agent-dock/chat-message';
 import { FolderBusyState } from '@/shared/ui/agent-dock/folder-busy-state';
 import { RETRY_CHIP_CLASS } from '@/shared/ui/agent-dock/retry-chip-class';
 import { controlClass } from '@/shared/ui/control-class';
@@ -34,8 +34,8 @@ function RequestsWaiting({ t, openingLead, heldLead, waitsFor, onTakeBack }: Req
   if (openingLead === null && heldLead === null) return null;
   return (
     <div className="flex flex-col gap-3">
-      {openingLead !== null ? <ChatUserBubble data-testid="talk-starting-opening" className={WAITING_INK_CLASS}>{openingLead}</ChatUserBubble> : null}
-      {heldLead !== null ? <ChatUserBubble data-testid="talk-starting-held" className={WAITING_INK_CLASS}>{heldLead}</ChatUserBubble> : null}
+      {openingLead !== null ? <ChatRequest data-testid="talk-starting-opening" isTitle={isShortRequest(openingLead)} className={WAITING_INK_CLASS}>{openingLead}</ChatRequest> : null}
+      {heldLead !== null ? <ChatRequest data-testid="talk-starting-held" isTitle={isShortRequest(heldLead)} className={WAITING_INK_CLASS}>{heldLead}</ChatRequest> : null}
       <TurnTail live={t(waitsFor === 'folder' ? 'sendWhenFree' : 'starting.step.sendWaiting')} state="waiting">
         {heldLead !== null && onTakeBack ? (
           <button

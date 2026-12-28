@@ -8,6 +8,7 @@ import {
   type HarnessImproveCheckInterval,
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { Button, Select, useToast } from '@/shared/ui';
+import { ACTIONS_AS_ICONS } from '@/shared/ui/layout/page-header-bar';
 
 const OFF = 'off';
 
@@ -51,7 +52,7 @@ export function ImproveHeaderActions({ improve }: { improve: HarnessImprove }) {
   return (
     <span className="inline-flex items-center gap-2">
       <span className="inline-flex items-center gap-1 text-label text-[color:var(--color-text-tertiary)]">
-        <span aria-hidden>{t('header.auto')}</span>
+        <span aria-hidden className={ACTIONS_AS_ICONS.words}>{t('header.auto')}</span>
         <Select
           quiet
           size="sm"

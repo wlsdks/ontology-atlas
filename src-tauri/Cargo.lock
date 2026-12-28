@@ -81,6 +81,7 @@ dependencies = [
 name = "agent-harness"
 version = "0.1.0"
 dependencies = [
+ "act-door",
  "actor-kit",
  "agent-file-scan",
  "answer-format",
@@ -90,11 +91,13 @@ dependencies = [
  "git-calls",
  "granted-vault",
  "hardened-git",
+ "icu_normalizer",
  "libc",
  "log",
  "machine-calls",
  "model-calls",
  "project-source",
+ "repository-survey",
  "rfc3339-time",
  "rfd",
  "rustix",
@@ -105,6 +108,8 @@ dependencies = [
  "tauri",
  "test-folder",
  "test-git-settings",
+ "time",
+ "ts-rs",
  "uuid",
  "vault-index",
  "whole-characters",
@@ -793,6 +798,7 @@ dependencies = [
  "test-folder",
  "test-git-settings",
  "tokio",
+ "uuid",
  "vault-document",
  "vault-index",
 ]
@@ -2966,6 +2972,7 @@ dependencies = [
  "ts-rs",
  "turn-judge",
  "vault-document",
+ "vault-edit",
  "vault-index",
  "vault-records",
  "windows-sys 0.101.0",
@@ -4054,6 +4061,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "masked-words"
+version = "0.1.0"
+dependencies = [
+ "confined-files",
+ "icu_properties",
+ "secret-text",
+]
+
+[[package]]
 name = "mcp-server"
 version = "0.1.0"
 dependencies = [
@@ -4062,6 +4078,7 @@ dependencies = [
  "build-depth",
  "confined-files",
  "document-absorption",
+ "folder-answers",
  "hardened-git",
  "hook-relay",
  "indexmap 2.15.0",
@@ -4083,6 +4100,7 @@ dependencies = [
  "source-reads",
  "source-scan",
  "strsim",
+ "task-changes",
  "tempfile",
  "test-git-settings",
  "thiserror 2.0.21",
@@ -4092,6 +4110,7 @@ dependencies = [
  "vault-validation",
  "whole-characters",
  "wiki-pages",
+ "work-tickets",
 ]
 
 [[package]]
@@ -4852,7 +4871,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "ontology-atlas"
-version = "2.18.0"
+version = "2.19.0"
 dependencies = [
  "act-door",
  "actor-kit",
@@ -4894,6 +4913,7 @@ dependencies = [
  "machine-facts",
  "map-layout",
  "map-model",
+ "masked-words",
  "mcp-server",
  "model-calls",
  "notify-debouncer-full",
@@ -4955,6 +4975,7 @@ dependencies = [
  "vault-screens",
  "vault-search",
  "work-screen",
+ "work-tickets",
  "workarounds",
  "worktree-files",
  "zip",
@@ -6681,6 +6702,7 @@ dependencies = [
  "hardened-git",
  "icu_properties",
  "machine-calls",
+ "masked-words",
  "proptest",
  "secret-text",
  "serde",
@@ -9262,6 +9284,24 @@ dependencies = [
  "worktree-cleanup",
  "worktree-conflicts",
  "worktree-files",
+]
+
+[[package]]
+name = "work-tickets"
+version = "0.1.0"
+dependencies = [
+ "atlas-contract",
+ "confined-files",
+ "hardened-git",
+ "iso-time",
+ "masked-words",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "test-git-settings",
+ "thiserror 2.0.21",
+ "uuid",
 ]
 
 [[package]]

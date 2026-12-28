@@ -13,9 +13,10 @@ use std::time::{Duration, Instant};
 use act_door::Follower;
 use act_door::{Attached, Record, StreamOwner};
 use agent_talk::{Answers, Can, Heard, ItemKey, TurnLimit};
+use atlas_contract::Moment;
 use started_work::Talks;
 use terminal_host::FileState;
-use turn_engine::{Answerable, OpenAsk, Talk, TalkChange};
+use turn_engine::{Answerable, Hears, OpenAsk, Talk, TalkChange, TalkStanding};
 use uuid::Uuid;
 
 pub(crate) use of_panels::{Ceiling, Ends, OfPanel};
@@ -148,6 +149,19 @@ impl HeldTalks {
     /// `None` where no such conversation is held.
     pub(crate) fn attach(&self, of: &OfTalk) -> Option<Attached<TaskTalk>> {
         Some(self.held().get(of)?.told.attach())
+    }
+
+    /// How the agent of each task stands that can be heard, and since when its oldest question waits. One that
+    /// tells nothing is left out.
+    pub(crate) fn of_tasks_now(&self) -> Vec<(Uuid, TalkStanding, Option<Moment>)> {
+        let held = self.held();
+        let now = held.iter().filter_map(|(of, one)| {
+            let view = one.talk.view();
+            let task = of.task().filter(|_| view.hears == Hears::Yes)?;
+            let asked_at = view.asks.iter().filter_map(|ask| ask.asked_at).min();
+            Some((task, view.stands, asked_at))
+        });
+        now.collect()
     }
 
     #[cfg(all(test, target_os = "macos"))]

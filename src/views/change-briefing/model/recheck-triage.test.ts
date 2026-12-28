@@ -37,7 +37,7 @@ describe("Recheck's tiers", () => {
       stale('i', null),
       stale('j', sha(9)),
       stale('k', null, { pathGone: true }),
-      { ...stale('a', null), reason: 'raised' as const, note: 'Which domain?' },
+      { ...stale('a', null), reason: 'unverifiable' as const },
     ];
     const triage = triageRecheck(recheckOf(rows), causes, 'en', { behind: tidied(rows) });
     expect(triage.tidy.groups.map((group) => [group.title, group.type, group.rows.map((row) => row.name)])).toEqual([
@@ -141,6 +141,6 @@ describe("Recheck's tiers", () => {
     expect(canMarkStillTrue(stale('a', sha(1)))).toBe(true);
     expect(canMarkStillTrue(stale('a', sha(1), { pathGone: true }))).toBe(false);
     expect(canMarkStillTrue(stale('a', sha(1), { docSlug: null }))).toBe(false);
-    expect(canMarkStillTrue({ ...stale('a', sha(1)), reason: 'raised' })).toBe(false);
+    expect(canMarkStillTrue({ ...stale('a', sha(1)), reason: 'unverifiable' })).toBe(false);
   });
 });

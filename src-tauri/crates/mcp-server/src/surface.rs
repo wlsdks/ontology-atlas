@@ -73,6 +73,8 @@ struct Registry {
     read_tools: HashSet<String>,
     #[serde(rename = "constructionTools")]
     construction_tools: HashSet<String>,
+    #[serde(rename = "ticketTools")]
+    ticket_tools: HashSet<String>,
     #[serde(rename = "retiredTools")]
     retired_tools: Vec<RetiredTool>,
     #[serde(rename = "topLevelNonBlankArguments")]
@@ -92,6 +94,7 @@ pub struct Surface {
     read_tools: HashSet<String>,
     retired: HashMap<String, String>,
     construction: HashSet<String>,
+    ticket_tools: HashSet<String>,
     non_blank: HashMap<String, Vec<String>>,
     pub server_name: String,
     pub server_version: String,
@@ -133,6 +136,7 @@ impl Surface {
                 .map(|tool| (tool.name, tool.replacement))
                 .collect(),
             construction: registry.construction_tools,
+            ticket_tools: registry.ticket_tools,
             non_blank: registry.non_blank,
             server_name: registry.server_name,
             server_version: registry.server_version,
@@ -154,12 +158,19 @@ impl Surface {
             .and_then(|position| self.tools.get(*position))
     }
 
-    /// Every registered tool, retired ones included, that is not a read tool: the tools that write.
+    /// Whether the tool writes the agent's own ticket and no file of the vault.
+    pub fn is_ticket_tool(&self, name: &str) -> bool {
+        self.ticket_tools.contains(name)
+    }
+
+    /// Every registered tool, retired ones included, that writes the vault.
     #[cfg(test)]
     pub fn write_tool_names(&self) -> Vec<&str> {
         self.tools
             .iter()
-            .filter(|tool| !self.read_tools.contains(&tool.name))
+            .filter(|tool| {
+                !self.read_tools.contains(&tool.name) && !self.is_ticket_tool(&tool.name)
+            })
             .map(|tool| tool.name.as_str())
             .collect()
     }
@@ -218,8 +229,8 @@ impl Surface {
         }
     }
 
-    /// The `initialize` instructions: the identity line, the construction card and the guide
-    /// pointer. `tools/list` is the tool inventory.
+    /// The `initialize` instructions: the identity line, the construction card, when to write a
+    /// ticket and the guide pointer. `tools/list` is the tool inventory.
     pub fn instructions(&self) -> &'static str {
         INSTRUCTIONS
     }
@@ -235,11 +246,11 @@ mod tests {
     }
 
     #[test]
-    fn the_full_surface_lists_twenty_four_tools_and_hides_the_retired_ones() {
+    fn the_full_surface_lists_twenty_six_tools_and_hides_the_retired_ones() {
         let listed = surface().tools_for_list(&Modes::FULL);
-        assert_eq!(listed.len(), 24);
+        assert_eq!(listed.len(), 26);
         let read = listed.iter().filter(|tool| tool.read_only).count();
-        assert_eq!((read, listed.len() - read), (13, 11));
+        assert_eq!((read, listed.len() - read), (13, 13));
         for retired in [
             "get_concept",
             "add_concept",
@@ -283,6 +294,16 @@ mod tests {
     }
 
     #[test]
+    fn every_field_of_start_ticket_says_what_goes_into_it() {
+        let tools: serde_json::Value = serde_json::from_str(TOOLS_JSON).unwrap();
+        let mut tools = tools.as_array().unwrap().iter();
+        let tool = tools.find(|tool| tool["name"] == "start_ticket").unwrap();
+        for (field, schema) in tool["inputSchema"]["properties"].as_object().unwrap() {
+            assert!(schema["description"].is_string(), "{field}");
+        }
+    }
+
+    #[test]
     fn read_only_mode_shows_read_tools_only_and_the_construction_profile_fifteen() {
         let read_only = Modes {
             read_only: true,
@@ -292,7 +313,7 @@ mod tests {
             surface()
                 .tools_for_list(&read_only)
                 .iter()
-                .all(|tool| tool.read_only)
+                .all(|tool| tool.read_only && !surface().is_ticket_tool(&tool.name))
         );
         let construction = Modes {
             profile: ToolProfile::Construction,
@@ -316,12 +337,12 @@ mod tests {
         assert!(json.starts_with("{\"tools\":[{\"name\":\"connection_info\""));
         assert!(json.ends_with("}]}"));
         let parsed: serde_json::Value = serde_json::from_str(&json).expect("valid JSON");
-        assert_eq!(parsed["tools"].as_array().map(Vec::len), Some(24));
+        assert_eq!(parsed["tools"].as_array().map(Vec::len), Some(26));
         let advertised: Vec<&str> = TOOLS_JSON
             .lines()
             .filter(|line| line.starts_with('{'))
             .collect();
-        assert_eq!(advertised.len(), 24 + 6);
+        assert_eq!(advertised.len(), 26 + 6);
         assert!(
             json.contains(
                 advertised
@@ -336,7 +357,7 @@ mod tests {
     #[test]
     fn an_unknown_tool_lists_every_registered_name_that_is_not_retired_in_utf16_order() {
         let names = surface().allowed_tool_names();
-        assert_eq!(names.len(), 24);
+        assert_eq!(names.len(), 26);
         assert!(names.windows(2).all(|pair| pair.first() < pair.get(1)));
     }
 

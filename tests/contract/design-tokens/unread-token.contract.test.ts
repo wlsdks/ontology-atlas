@@ -18,6 +18,7 @@ const READ_ELSEWHERE: Record<string, string> = {
   "--default-transition-timing-function": "Tailwind's `transition-*` utilities read it",
   "--y": "sonner's own variable, overridden for reduced motion",
   "--overlay-spring-damping": "motion-token-mirror compares the overlay spring in TypeScript with it",
+  "--git-lane-turn": "lanes.test.ts of the Git widget compares the curve drawn in TypeScript with it",
   "--library-spine-collapse-height": "library-spine.spec.ts reads the width its container query repeats",
 };
 

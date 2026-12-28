@@ -12,7 +12,7 @@ import { LineCounts } from "./LineCounts";
  * Over the list: every tick at once, the view of only what does not go in and, for a list longer than a
  * look, its narrowing, with one press that chooses exactly the files left in view.
  */
-export function FilesHeading({ total, lines, ticked, leftOut, isLeftOutOnly, onToggleAll, onLeftOutOnly, only, narrowing, onNarrow, said = null, className }: {
+export function FilesHeading({ total, lines, ticked, leftOut, isLeftOutOnly, onToggleAll, onLeftOutOnly, only, narrowing, onNarrow, said = null, saidUnder = null, className }: {
   className?: string | null;
   /** All files in view, whichever go in, and their lines. */
   total: number;
@@ -30,6 +30,7 @@ export function FilesHeading({ total, lines, ticked, leftOut, isLeftOutOnly, onT
   onNarrow: (narrowing: Narrowing) => void;
   /** What an act on these files came to, in place of their number and lines, so no row moves for it. */
   said?: ReactNode;
+  saidUnder?: ReactNode;
 }) {
   const t = useTranslations("atlasGit");
   const link = controlClass({ shape: "link", size: "lg", tone: "secondary", underline: "rest", hoverInk: "strong", className: "ml-2 block min-w-0 truncate" });
@@ -69,6 +70,7 @@ export function FilesHeading({ total, lines, ticked, leftOut, isLeftOutOnly, onT
           </>
         )}
       </div>
+      {saidUnder}
       {narrowing ? (
         <div className="flex items-center gap-2 pt-1 pb-2">
           <Input

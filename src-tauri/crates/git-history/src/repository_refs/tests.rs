@@ -17,7 +17,7 @@ const MINA: [&str; 4] = ["-c", "user.name=Mina", "-c", "user.email=mina@x.exampl
 fn asked(folder: &Path) -> Value {
     let input = serde_json::from_value(json!({ "vaultPath": folder })).unwrap();
     let budget = Budget::of(RepositoryRefs::DEADLINE);
-    let answer = Fetches::<RepositoryRefs>::fetch(&Reads, input, &budget);
+    let answer = Fetches::<RepositoryRefs>::fetch(&Reads::default(), input, &budget);
     serde_json::to_value(answer.unwrap()).unwrap()
 }
 
@@ -376,7 +376,7 @@ fn a_count_that_takes_too_long_holds_no_name_back() {
 fn past_default(folder: &Path) -> Value {
     let input = serde_json::from_value(json!({ "vaultPath": folder })).unwrap();
     let budget = Budget::of(CommitsPastDefault::DEADLINE);
-    let answer = Fetches::<CommitsPastDefault>::fetch(&Reads, input, &budget);
+    let answer = Fetches::<CommitsPastDefault>::fetch(&Reads::default(), input, &budget);
     serde_json::to_value(answer.unwrap()).unwrap()
 }
 
@@ -384,7 +384,7 @@ fn fork(folder: &Path, hash: &str) -> Value {
     let input = json!({ "vaultPath": folder, "hash": hash });
     let input = serde_json::from_value(input).unwrap();
     let budget = Budget::of(ForkOfRef::DEADLINE);
-    let answer = Fetches::<ForkOfRef>::fetch(&Reads, input, &budget);
+    let answer = Fetches::<ForkOfRef>::fetch(&Reads::default(), input, &budget);
     serde_json::to_value(answer.unwrap()).unwrap()
 }
 
@@ -540,7 +540,7 @@ fn a_connected_code_folder_tells_its_branches_and_is_no_opened_folder() {
     let of = |folder: &Path| {
         let input = serde_json::from_value(json!({ "repositoryPath": folder })).unwrap();
         let budget = Budget::of(CodeFolderRefs::DEADLINE);
-        let answer = Fetches::<CodeFolderRefs>::fetch(&Reads, input, &budget);
+        let answer = Fetches::<CodeFolderRefs>::fetch(&Reads::default(), input, &budget);
         serde_json::to_value(answer.unwrap()).unwrap()
     };
     let of_code = || of(&planted.work);

@@ -114,7 +114,7 @@ function ProjectDetailShell({
       {/* Below `lg` the main reserves the tab bar; from `lg` the frame carries the breath, as `PAGE_FRAME` does. */}
       <main id="main" tabIndex={-1} inert={dockCoversPage} className={cn("topology-ui-scale flex min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)] pb-0")}>
         {/* The page's one h1 is the project's name below, so the bar's title is a label. */}
-        <PageHeaderBar frame="page" title={t("topBarProjectsLabel")} titleAs="p" actions={projectCount !== undefined && projectCount > 1 ? <ProjectDetailTopBar /> : undefined} door={door} />
+        <PageHeaderBar title={t("topBarProjectsLabel")} titleAs="p" actions={projectCount !== undefined && projectCount > 1 ? <ProjectDetailTopBar /> : undefined} door={door} />
         <motion.div
           // A stage brings its own entrance; rising here too would move it twice.
           initial={fillsHeight ? false : { opacity: 0, y: 10 }}

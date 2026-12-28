@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslations } from 'use-intl';
 
 import { RowDisclosure } from '@/shared/ui';
-import { CHAT_TOOL_TARGET_CLASS, ChatToolFold } from '@/shared/ui/agent-dock/chat-tool-row';
+import { CHAT_STEP_CODE_CLASS, ChatToolFold } from '@/shared/ui/agent-dock/chat-tool-row';
 
 import type { FileStep } from '../file-step';
 import type { TranscriptToolRow } from '../group-events';
@@ -66,26 +66,23 @@ export function ReadsFold({ stretch, renderRow, keepPlace }: {
   const words = FOLD_WORDS[stretch.object];
   const rest = paths.length - 1;
   return (
-    <div ref={boxRef} data-talk-entry="reads" data-reads-folded={folded} className="-my-px flex flex-col">
+    <div ref={boxRef} data-talk-entry="reads" data-reads-folded={folded} className="flex flex-col">
       <RowDisclosure key={atOnce ? 'line-at-once' : 'line'} open={folded} id={`${id}-line`}>
-        <div className="py-px">
           <ChatToolFold
             data-testid="talk-reads-fold"
             open={opened}
             onOpenChange={setOpened}
             label={t(`reads.${words}`, { count: paths.length })}
             target={
-              <span className={CHAT_TOOL_TARGET_CLASS} title={paths.join('\n')}>
-                {' · '}
+              <span className={CHAT_STEP_CODE_CLASS} title={paths.join('\n')}>
                 {rest > 0 ? t('reads.andMore', { path: paths[0] ?? '', count: rest }) : paths[0]}
               </span>
             }
             outcome={t('toolOutcome.done')}
           />
-        </div>
       </RowDisclosure>
       {segmentsOf(stretch).map((segment) => {
-        const rows = segment.rows.map((row) => <div key={row.id} className="py-px">{renderRow(row)}</div>);
+        const rows = segment.rows.map((row) => <div key={row.id}>{renderRow(row)}</div>);
         return segment.folds
           ? <RowDisclosure key={`${segment.id}${atOnce ? '-at-once' : ''}`} open={!folded || opened} id={`${id}-${segment.id}`}>{rows}</RowDisclosure>
           : <div key={segment.id}>{rows}</div>;

@@ -1,0 +1,230 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import type { DrawnTree } from "@/shared/contract/git-history";
+
+import { hashAt, treeCommit, treeWith, twigAt } from "../../helpers/branch-tree";
+import { branchLike, forkLike, refsWith } from "../../helpers/repository-refs";
+import { mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { goToPlace, installGitBridge, sideRow } from "./git-bridge";
+import { answerRepository, comeBackFromTerminal, recordedChanges, type RepositoryAnswers } from "./repository-answers";
+
+/** History without a search: every open branch beside the checked-out one's line and the default branch's. */
+
+const LONG = "feat/say-what-each-of-the-forty-files-of-a-merge-is";
+const HELD = "feat/held-by-another";
+/** The commits of `main` are 601 and on, those of the checked-out branch 10 and on. */
+const main = (n: number) => 600 + n;
+const TREE = {
+  mine: [10, 11, 12], below: 12, meets: main(3), trunk: Array.from({ length: 30 }, (_, i) => main(i + 1)), more: true,
+  places: [
+    [{ kind: "mine", hash: hashAt(10) }, [twigAt("feat/goes-on-from-mine", 90)]],
+    [{ kind: "mine", hash: hashAt(12) }, [twigAt(LONG, 100, 12)]],
+    [{ kind: "trunk", hash: hashAt(main(3)) }, [twigAt("feat/one-commit", 200)]],
+    [{ kind: "trunk", hash: hashAt(main(5)) }, [twigAt("feat/p-1", 300), twigAt("feat/p-2", 301), twigAt("feat/p-3", 302)], Array.from({ length: 4 }, (_, i) => twigAt(`feat/p-${i + 4}`, 303 + i))],
+  ],
+  inside: [{ names: [HELD], hash: hashAt(500), holder: LONG, by: null }],
+} satisfies Parameters<typeof treeWith>[0];
+const run = (from: number, count: number) => Array.from({ length: count }, (_, i) => treeCommit(from + i));
+
+async function open(page: Page, tree: () => DrawnTree = () => treeWith(TREE), more: Partial<RepositoryAnswers> = {}): Promise<void> {
+  await installGitBridge(page, { status: { branch: "fix/one", ahead: 1, behind: 0 } });
+  await answerRepository(page, {
+    changes: [{ ...recordedChanges("nothing changed"), head: hashAt(10) }], commits: run(10, 5), ownName: "Me", tree,
+    refs: refsWith({ head: { kind: "branch", name: "fix/one", hash: hashAt(10) }, branches: [branchLike("fix/one", hashAt(10), { isCurrent: true }), branchLike("main", hashAt(main(1))), branchLike(HELD, hashAt(500))] }),
+    treeLines: { [hashAt(100)]: run(100, 12), [hashAt(10)]: run(13, 12) },
+    histories: { [hashAt(main(1))]: run(main(1), 120), [hashAt(500)]: run(500, 3) },
+    forks: { [hashAt(500)]: forkLike({ commits: 3, hash: hashAt(main(3)) }) },
+    ...more,
+  });
+  await mountDesktopVault(page);
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await page.getByTestId("git-bar").waitFor({ timeout: 60_000 });
+  await goToPlace(page, "history");
+  await expect(list(page)).toBeVisible();
+}
+
+const list = (page: Page) => page.getByTestId("git-tree");
+const column = (page: Page) => page.getByTestId("git-column");
+const twig = (page: Page, name: string) => page.locator(`[data-testid="git-tree-row"][data-branch="${name}"]`);
+const rowOf = (page: Page, n: number) => page.locator(`[data-testid="git-tree-row"][data-commit="${hashAt(n)}"]`);
+const press = (page: Page, n: number) => rowOf(page, n).locator("[data-row-index]");
+const inner = (page: Page) => page.locator('[data-testid="git-tree-row"][data-kind="inner"]');
+const focusedCommit = (page: Page) => page.evaluate(() => Number(document.activeElement?.closest<HTMLElement>("[data-commit]")?.dataset.commit));
+
+test.afterEach(async ({ page }) => {
+  expect(await page.locator("body").innerHTML()).not.toContain("atlasGit.");
+});
+
+test("the newest commit made here is open and is the keyboard's first stop, under a branch that goes on from it", async ({ page }) => {
+  await open(page);
+  const tops = await Promise.all([rowOf(page, 90), rowOf(page, 10)].map(async (row) => (await row.boundingBox())!.y));
+  expect(tops[0]).toBeLessThan(tops[1]!);
+  await expect(press(page, 10)).toHaveAttribute("aria-current", "true");
+  await expect(list(page).locator('[data-row-index][tabindex="0"]')).toHaveCount(1);
+  await expect(press(page, 10)).toHaveAttribute("tabindex", "0");
+});
+
+test("a row says its commit, its branch in full, how many commits it opens and whether it is open", async ({ page }) => {
+  await open(page);
+  const row = list(page).getByRole("button", { name: `change 100 Branch ${LONG}, 12 commits`, exact: true });
+  await expect(row).toHaveAttribute("aria-expanded", "false");
+  await expect(twig(page, LONG).locator("[title][aria-hidden]")).toHaveText("say-what-e…-a-merge-is");
+  await expect(row).toHaveAccessibleDescription("12 commits");
+  await twig(page, LONG).hover();
+  await twig(page, LONG).getByTestId("git-tree-toggle").click();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+  await expect(inner(page)).toHaveCount(7);
+  await expect(list(page).getByRole("button", { name: "change 200 Branch feat/one-commit, 1 commit", exact: true })).not.toHaveAttribute("aria-expanded");
+  await expect(list(page).getByTestId("git-lanes")).toHaveAttribute("aria-hidden", "true");
+});
+
+test("arrows walk the rows, Right and Left open and close, Enter opens the commit", async ({ page }) => {
+  await open(page);
+  await press(page, 10).focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(() => focusedCommit(page)).toBe(100);
+  await page.keyboard.press("ArrowRight");
+  await expect(inner(page)).toHaveCount(7);
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(() => focusedCommit(page)).toBe(101);
+  await page.keyboard.press("Enter");
+  await expect(press(page, 101)).toHaveAttribute("aria-current", "true");
+  await page.keyboard.press("ArrowLeft");
+  await expect(inner(page)).toHaveCount(0);
+  await expect.poll(() => focusedCommit(page)).toBe(100);
+});
+
+test("the row under eight commits brings the others and leaves the keyboard on the first of them", async ({ page }) => {
+  await open(page);
+  await press(page, 100).focus();
+  await page.keyboard.press("ArrowRight");
+  const more = list(page).getByRole("button", { name: "Show 4 more commits", exact: true });
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(inner(page)).toHaveCount(11);
+  await expect.poll(() => focusedCommit(page)).toBe(108);
+});
+
+test("commits of the checked-out line and folded branches come with a press", async ({ page }) => {
+  await open(page);
+  await list(page).getByRole("button", { name: "Show 12 more commits" }).click();
+  await expect(rowOf(page, 24)).toBeVisible();
+  await list(page).getByRole("button", { name: "Show 4 more branches" }).click();
+  await expect(twig(page, "feat/p-7")).toBeVisible();
+});
+
+test("leaving and coming back finds the opened branch, the open commit and the place in the list", async ({ page }) => {
+  await open(page);
+  await press(page, 100).focus();
+  await page.keyboard.press("ArrowRight");
+  await press(page, 102).click();
+  await column(page).evaluate((el) => el.scrollTo(0, 300));
+  const place = await rowOf(page, main(5)).boundingBox();
+  await page.getByTestId("app-nav-rail-item-map").click();
+  await expect(list(page)).toHaveCount(0);
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await expect(list(page)).toBeVisible();
+  await expect.poll(() => column(page).evaluate((el) => el.scrollTop)).toBe(300);
+  expect((await rowOf(page, main(5)).boundingBox())!.y).toBeCloseTo(place!.y, 0);
+  await column(page).evaluate((el) => el.scrollTo(0, 0));
+  await expect(press(page, 102)).toHaveAttribute("aria-current", "true");
+  await expect(inner(page)).toHaveCount(7);
+});
+
+test("a new branch above does not move the row being read", async ({ page }) => {
+  let tree = treeWith(TREE);
+  await open(page, () => tree);
+  await column(page).evaluate((el) => el.scrollTo(0, 500));
+  const before = await rowOf(page, main(8)).boundingBox();
+  tree = treeWith({ ...TREE, places: [[{ kind: "mine", hash: hashAt(11) }, [twigAt("feat/new", 400)]], ...TREE.places] });
+  await comeBackFromTerminal(page);
+  await expect.poll(() => column(page).evaluate((el) => el.scrollTop)).toBe(532);
+  expect((await rowOf(page, main(8)).boundingBox())!.y).toBeCloseTo(before!.y, 0);
+});
+
+test("older commits of the default branch go on below, and scrolling asks for no branch", async ({ page }) => {
+  let asked = 0;
+  await open(page, () => {
+    asked += 1;
+    return treeWith(TREE);
+  });
+  const before = asked;
+  await expect(async () => {
+    await column(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(rowOf(page, main(120))).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await expect(page.getByTestId("git-history-place")).toContainText("main");
+  // A line that is read asks the fake for the tree too.
+  expect(asked).toBe(before);
+});
+
+test("a search keeps the plain list, and clearing it brings the tree back", async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 1085 });
+  await open(page);
+  await page.getByTestId("git-commit-search").fill("change");
+  await expect(page.getByTestId("git-commit-row").first()).toBeVisible();
+  await expect(list(page)).toHaveCount(0);
+  await page.getByTestId("git-commit-search").fill("");
+  await expect(list(page)).toBeVisible();
+});
+
+test("a branch inside another says which one holds it", async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 1085 });
+  await open(page);
+  await sideRow(page, `branch:${HELD}`).click();
+  await expect(page.getByTestId("git-place-facts")).toHaveText(`All its commits are in ${LONG}`);
+  await expect(list(page)).toHaveCount(0);
+});
+
+test("a branch with nothing of its own leads to the commit it stands on", async ({ page }) => {
+  await open(page, () => treeWith({ ...TREE, mine: [], below: 0, head: main(3), meets: main(3), places: [] }));
+  await expect(page.getByTestId("git-tree-held")).toHaveText("All its commits are in main");
+  await expect(press(page, main(3))).toHaveAttribute("aria-current", "true");
+  await expect(list(page).locator('[data-lane-mark="mine"]')).toHaveCount(1);
+});
+
+test("sixty branches draw no more rows than are in view", async ({ page }) => {
+  const trunk = Array.from({ length: 30 }, (_, i) => main(i + 1));
+  await open(page, () => treeWith({ mine: [100], meets: main(1), trunk, places: trunk.slice(0, 20).map((n) => [{ kind: "trunk", hash: hashAt(n) }, [0, 1, 2].map((k) => twigAt(`feat/b-${n}-${k}`, n * 3 + k))]) }));
+  const { drawn, room } = await column(page).evaluate((el) => ({ drawn: el.querySelectorAll('[data-testid="git-tree-row"]').length, room: el.clientHeight }));
+  expect(drawn).toBeLessThan(room / 32 + 45);
+  expect(drawn).toBeLessThan(91);
+});
+
+for (const [name, width, height] of [["wide", 1728, 1085], ["tablet", 1040, 720]] as const) {
+  test(`titles and branch names stay apart and inside the column, ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await expectApart(page);
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    // The page takes the whole width by then, and the list stands behind its button.
+    await page.getByTestId("page-list-button").click();
+    await expectApart(page);
+  });
+}
+
+async function expectApart(page: Page) {
+  const more = page.getByTestId("git-tree-more").first();
+  expect((await more.getByRole("button").boundingBox())!.height).toBeLessThanOrEqual((await more.boundingBox())!.height);
+  await expect.poll(() =>
+    page.locator('[data-testid="git-tree-row"][data-branch]').evaluateAll((rows) => {
+      const end = document.querySelector('[data-testid="git-column"]')!.getBoundingClientRect().right;
+      return rows.length > 3 && rows.every((row) => {
+        const [title, name] = [row.querySelector('[id$="-title"]')!, row.querySelector("[title][aria-hidden]")!].map((el) => el.getBoundingClientRect());
+        return title!.width > 40 && title!.right <= name!.left && name!.right <= end && name!.height <= row.getBoundingClientRect().height;
+      });
+    }),
+  ).toBe(true);
+}
+
+test("the lines stay seen where the system picks the colours", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+  await open(page);
+  const inks = await list(page).locator("[data-lane]").evaluateAll((paths) => paths.map((path) => getComputedStyle(path).stroke));
+  const text = await page.evaluate(() => {
+    const probe = document.body.appendChild(Object.assign(document.createElement("i"), { style: "color:CanvasText" }));
+    return getComputedStyle(probe).color;
+  });
+  expect(new Set(inks)).toEqual(new Set([text]));
+});

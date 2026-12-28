@@ -71,6 +71,9 @@ for (const { width, height } of WINDOWS) {
     await page.getByTestId('analysis-workbench-close').click();
     await waitForAnimationsDone(page.locator('body'));
     await expect.poll(async () => (await ground.boundingBox())!.x, { message: 'the map takes the room back' }).toBeGreaterThanOrEqual(width - GAP);
+    // Bringing a control into view scrolls whatever can scroll, and the ground waits past the edge.
+    await ground.evaluate((element) => element.scrollIntoView({ inline: 'end' }));
+    expect((await ground.boundingBox())!.x, 'the map does not slide sideways to it').toBeGreaterThanOrEqual(width - GAP);
   });
 }
 

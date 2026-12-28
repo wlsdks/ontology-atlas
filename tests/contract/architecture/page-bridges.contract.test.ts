@@ -62,7 +62,7 @@ function namesTypedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet
 
 const FAKES = 'tests/helpers/fake-operations.ts';
 /** What answers an operation in a test, typed by its generated row. */
-const TYPED_FAKES = /\b(?:OperationFakes|ActFakes|StreamFakes|invokeOf|fakeOperations)\b/;
+const TYPED_FAKES = /\b(?:OperationFakes|ActFakes|StreamFakes|PageFakes|invokeOf|fakeOperations)\b/;
 
 /**
  * An operation a test answers where no compiler holds the answer: a command compared with its name,
@@ -156,6 +156,7 @@ describe('what the page writes by hand of its joint with Rust', () => {
     ['the page\'s `call` replaced', "vi.mock('@/shared/lib/atlas-client/call', () => ({ call: async () => null }));", 1],
     ['the page\'s `offer` replaced', "vi.mock('@/shared/lib/atlas-client/act', () => ({ offer: async () => null }));", 1],
     ['a wrapper replaced', "vi.mock('@/shared/lib/work-status/tauri-work-status', () => ({ readLoad: async () => null }));", 1],
+    ['a table of the page\'s fakes', 'const fakes: PageFakes = { shelf_book: () => ({}) };', 0],
     ['a typed fake', 'invoke.mockImplementation(invokeOf({ shelf_book: () => ({}) }));', 0],
     ['a wrapper through `asReplies`', "vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('late-read')).asReplies({ readLoad: async () => null }));", 0],
     ['an ask it looks at', "expect(invoke).toHaveBeenCalledWith('shelf_book', {});", 0],

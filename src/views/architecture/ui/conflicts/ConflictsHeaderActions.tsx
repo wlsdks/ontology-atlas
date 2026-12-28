@@ -3,8 +3,8 @@ import { useTranslations } from 'use-intl';
 
 import type { HarnessConflicts } from '@/entities/harness-conflicts';
 import { Button } from '@/shared/ui';
+import { ACTIONS_AS_ICONS } from '@/shared/ui/layout/page-header-bar';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { HEADER_ACTION_LABEL } from '@/widgets/harness-scopes';
 
 /**
  * Conflicts' action in the page header: compare again. Nothing before the first answer, and nothing
@@ -25,7 +25,7 @@ export function ConflictsHeaderActions({ conflicts }: { conflicts: Pick<HarnessC
       onClick={compareAgain}
     >
       <RefreshCw size={ICON_SIZE.sm} aria-hidden />
-      <span className={HEADER_ACTION_LABEL}>{t('status.again')}</span>
+      <span className={ACTIONS_AS_ICONS.words}>{t('status.again')}</span>
     </Button>
   );
 }

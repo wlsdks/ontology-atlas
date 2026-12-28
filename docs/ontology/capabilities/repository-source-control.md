@@ -18,6 +18,7 @@ A commit takes each file as it was shown or none: a file that changed since then
 ## Includes
 - Changed files and their lines.
 - The commit history of the current branch, and of any other branch, remote's branch, tag or worktree, and the files of a stash, read without changing anything on disk.
+- The open branches as a tree over that history: the current one, the default one, and each other over the commit it leaves from (`src/widgets/git-repository/ui/tree/BranchTree.tsx`).
 - Fetch, Pull and Push for that branch.
 - Making a branch and switching to one, with the uncommitted files brought along or put in a stash first; making, bringing back, deleting and restoring a stash (`src/widgets/git-repository/model/use-branch-acts.ts`).
 - Discarding one file's change, with a way to put it back.

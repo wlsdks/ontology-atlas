@@ -39,7 +39,7 @@ impl BuiltInCall<'_> {
     /// it waits.
     pub fn written_files(&self) -> Option<Vec<String>> {
         match rule_of(self.tool)? {
-            ToolRule::Reads => None,
+            ToolRule::Reads | ToolRule::OwnNotes => None,
             ToolRule::Writes { files, .. } => files(self.arguments),
         }
     }

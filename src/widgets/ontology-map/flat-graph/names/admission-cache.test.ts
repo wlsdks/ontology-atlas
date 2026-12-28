@@ -78,34 +78,86 @@ function namesAt(on: FlatGraphLayout, scale: number, attention: Attention): Name
   });
 }
 
-it.each([
-  ["at rest", () => REST],
-  ["beside an open star", () => openStar("domain:human-workbench")],
-  ["round a selected capability", () => selected(domainStarIds(model, "domain:human-workbench").capabilities[0]!)],
-] as const)("admits %s, at each zoom step, the names that element-name visibility's own zoom history admits, however often the zoom crosses the threshold", (_, attentionOf) => {
-  const attention = attentionOf();
-  const scales = sweep(1, 4, 4);
-  const shows = (scale: number) => PITCH * scale >= TOKENS.paint.elementNameSpacingPx;
-  const crossings = scales.filter((s, i) => i > 0 && shows(s) !== shows(scales[i - 1]!)).length;
-  expect(crossings).toBeGreaterThanOrEqual(7);
-  // The step the threshold falls in is asked at both visibilities.
-  const threshold = zoomStep(2 * FIT, TOKENS.paint.zoomStepsPerOctave);
-  expect(new Set(scales.filter((s) => zoomStep(s, TOKENS.paint.zoomStepsPerOctave) === threshold).map(shows))).toEqual(new Set([false, true]));
+const shows = (scale: number) => PITCH * scale >= TOKENS.paint.elementNameSpacingPx;
+/** Four zooms in and back past the zoom element names begin at. */
+const TRIPS = 4;
+const CROSSING = sweep(1, 4, TRIPS);
 
+it("asks the step element names begin in at both visibilities, over and over", () => {
+  expect(CROSSING.filter((s, i) => i > 0 && shows(s) !== shows(CROSSING[i - 1]!)).length).toBeGreaterThanOrEqual(7);
+  const threshold = zoomStep(2 * FIT, TOKENS.paint.zoomStepsPerOctave);
+  expect(new Set(CROSSING.filter((s) => zoomStep(s, TOKENS.paint.zoomStepsPerOctave) === threshold).map(shows))).toEqual(new Set([false, true]));
+});
+
+it("admits at rest, at each zoom step, the names that element-name visibility's own zoom history admits, however often the zoom crosses the threshold", () => {
   const crossing = { ...layout };
   // Each visibility on a layout of its own sees only its own zooms, so its cache never meets the
   // threshold: what it admits is what the zoom's history at that visibility admits.
   const alone = { false: { ...layout }, true: { ...layout } };
   let namedElements = 0;
-  for (const scale of scales) {
-    const got = namesAt(crossing, scale, attention);
-    const want = namesAt(alone[`${shows(scale)}`], scale, attention);
+  for (const scale of CROSSING) {
+    const got = namesAt(crossing, scale, REST);
+    const want = namesAt(alone[`${shows(scale)}`], scale, REST);
     // A step rounds to -0 just under the unit scale; the cache's map keys treat it as 0.
     expect(got.step + 0).toBe(zoomStep(scale, TOKENS.paint.zoomStepsPerOctave) + 0);
     expect(got).toEqual(want);
     if (got.names.some((n) => n.role === "element")) namedElements += 1;
   }
   expect(namedElements).toBeGreaterThan(0);
+});
+
+describe.each([
+  ["beside an open star", () => openStar("domain:human-workbench")],
+  ["round a selected capability", () => selected(domainStarIds(model, "domain:human-workbench").capabilities[0]!)],
+] as const)("%s", (_, attentionOf) => {
+  it("keeps every name on its side where element names begin or end", () => {
+    const attention = attentionOf();
+    const on = { ...layout };
+    const swung: string[] = [];
+    let before: NameAdmission | null = null;
+    let shared = 0;
+    for (const [i, scale] of CROSSING.entries()) {
+      const now = namesAt(on, scale, attention);
+      if (before !== null && before.step === now.step && shows(scale) !== shows(CROSSING[i - 1]!)) {
+        for (const [id, side] of now.sides) {
+          if (model.capabilityOf.has(id) || !before.sides.has(id)) continue;
+          shared += 1;
+          if (before.sides.get(id) !== side) swung.push(`${id} ${before.sides.get(id)} -> ${side}`);
+        }
+      }
+      before = now;
+    }
+    expect(shared).toBeGreaterThan(10);
+    expect(swung).toEqual([]);
+  });
+});
+
+/** Which of `trips` zooms from the overview to 8 times it and back place a name again, for each concept on a layout of its own. */
+function placedAgain(trips: number, ids: readonly string[], attentionOf: (id: string) => Attention): number[] {
+  const scales = sweep(1, 8, 1);
+  const made = Array.from({ length: trips }, () => 0);
+  for (const id of ids) {
+    const attention = attentionOf(id);
+    const on = { ...layout };
+    const met = new Set<NameAdmission>();
+    for (let trip = 0; trip < trips; trip += 1) {
+      const held = met.size;
+      for (const scale of scales) met.add(namesAt(on, scale, attention));
+      if (met.size > held) made[trip]! += 1;
+    }
+  }
+  return made;
+}
+
+it.each([
+  ["domain's star open", () => model.domains.map((d) => d.id), openStar],
+  ["capability selected", () => [...model.capabilityById.keys()], selected],
+] as const)("settles by the fourth zoom in and back with any %s: each later one is answered from what is held", (_, idsOf, attentionOf) => {
+  const ids = idsOf();
+  expect(ids.length).toBeGreaterThan(3);
+  const made = placedAgain(6, ids, attentionOf);
+  expect(made[0]).toBe(ids.length);
+  expect(made.slice(3)).toEqual([0, 0, 0]);
 });
 
 describe("a path the person asked for", () => {

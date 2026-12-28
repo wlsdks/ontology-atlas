@@ -926,6 +926,13 @@ export function useTalkSession({
     return { stopReason: became.stopReason };
   }, [endForNewStart, endTerminal, eventsRef, followTurnUndo, handOf, limitOfMessage, limitOfTalk, link, openUnlessStopped, restingMode, untilAtItsLine, updateEvents, wire]);
 
+  const readStep = useCallback(async (id: string) => {
+    const at = link().terminal();
+    if (at === null) return null;
+    const read = await wire.step(at, id);
+    return read === 'unread' ? null : read;
+  }, [link, wire]);
+
   /** Ends those that run in the folder and that no panel has open, so that no second agent begins beside one. */
   const endUnseen = useCallback(async (unseen: ReturnType<typeof unseenOf>) => {
     const ended = await Promise.all(unseen.map(async (talk) => {
@@ -1373,7 +1380,7 @@ export function useTalkSession({
     failedAgain: error !== null && retriedError !== null && isSameTrouble(retriedError, error),
     pending, approvedOntologyWrite, sessions, sessionsUnreadable: !past.isWhole, choices: shownChoices, reportedPlan,
     writesWithoutCard: askBeforeEveryWrite ? false : null,
-    chooseModel, chooseEffort, chooseMode, start, readKeptTalk, showKeptTalk, send, sendInvestigation, cancel: stopTurn, stopTurn, stop, leftRunning,
+    chooseModel, chooseEffort, chooseMode, start, readKeptTalk, showKeptTalk, send, sendInvestigation, cancel: stopTurn, stopTurn, stop, leftRunning, readStep,
     commandRuns, commands, switchSession, reopen, retry, restOn, talk,
   };
 }

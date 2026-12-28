@@ -105,20 +105,19 @@ date. A line then says of how many concepts it cannot be told whether their code
 that `git fetch --unshallow` brings the rest. The page never says there that nothing changed, the tab shows no 0, and
 the questions that can be told are still asked.
 
-- **The list** (`ui/recheck/ReviewList.tsx`) holds every question under the heap it is in, each with its area; one that
-  is there to decide says why under its name. The chosen row is marked. It is one stop for the keyboard: Up, Down, Home
+- **The list** (`ui/recheck/ReviewList.tsx`) holds every question under the heap it is in, each with its area. The chosen row is marked. It is one stop for the keyboard: Up, Down, Home
   and End choose, and Enter goes into the question. At its foot stand the two things it cannot hold yet, that no code
   could be compared and when the nightly check last finished, each with its next step; what that check found follows the
   questions.
 - **An open question and a changed document** stand in the document, which is drawn whole by the same reader as its own
-  page (`ui/recheck/DocumentQuestion.tsx`): a question the document leaves open under its first paragraph, and "is it
-  right as it is now?" under the title of one that changed after it was checked. The column is the
+  page (`src/widgets/docs-vault/ui/asked/AskedDocument.tsx`, which Needs you shares): "is it right as it is now?" under the
+  title of one that changed after it was checked. The column is the
   reader's own prose width: text, headings, relations and what the question's card holds share both edges.
-- **Why it is related to others** ends every document (`model/relation-reasons.ts`): each reason in its own
+- **Why it is related to others** ends every document (`src/widgets/docs-vault/model/asked/relation-reasons.ts`): each reason in its own
   `relation_notes`, under the other concept's name, which is pressed to read that document in place, and the kind of relation. A note about a
   relation the document does not have is left out.
-- **The map beside it** (`ui/recheck/NearMap.tsx`) takes the width the document leaves: the chosen concept with its
-  domain and that domain's capabilities, and what it relates to, either way, with theirs (`model/near-concepts.ts`).
+- **The map beside it** (`src/widgets/ontology-map/ui/near/NearMap.tsx`) takes the width the document leaves: the chosen concept with its
+  domain and that domain's capabilities, and what it relates to, either way, with theirs (`near-concepts.ts` beside it).
   Past 60 concepts only what is related is drawn. Rust lays the set out as it does the whole map
   (`open_vault_layout`). The canvas is hidden from a screen reader, which hears one line about it; the same concepts are
   opened from the relations at the document's end. There is no map, and the document stands in the middle, where the
@@ -143,14 +142,15 @@ the questions that can be told are still asked.
   code is one column with the answers at its foot. On a page under 840px the list stands behind the button beside the
   page's title, as on every page of a list and its content.
 
-The heaps, in the order they are asked (`model/review-queue.ts`): **To decide**, **Small change** (at most half of the cited
+The heaps, in the order they are asked (`model/review-queue.ts`): **To read again**, **Small change** (at most half of the cited
 lines changed), **Tidy-up commits only**, **File gone**, **Large change** and **No lines cited**. In a heap the least changed is asked first.
 Answering asks the question that followed, also where the answered one stays listed because its file is gone; an Undo brings its question back. The question on screen stands
 when the person leaves and returns. The first one is chosen only once everything that sorts the questions was read.
 
-A concept is asked about for one of these reasons:
+A concept is asked about for one of the reasons below. A document a person keeps to decide (`review_state:
+human_decides`) is asked in [Needs you](./for-you.md), and is listed and counted here only where one of these
+reasons holds too.
 
-- **To decide**: a document whose `review_state` is `human_decides`, with the agent's note.
 - **Changed after review**: a document someone confirmed whose content changed afterwards.
 - **Code changed after its document**: a capability whose cited source file changed, or is gone,
   after its document's last commit. The code is the concept's own `path:` and the files it lists itself;
@@ -186,13 +186,11 @@ secret, one with no line of its own changed, a binary one and one Git could not 
 1,000 lines says that it is cut.
 
 An answer waits until the lines are read, or could not be. The two answers are **Still right** and **No longer
-right**; an open question has **Decide in the document** alone.
+right**.
 
 - **No longer right** opens two ways to correct the document and writes nothing: a request drafted in the map's
   conversation, naming the document and the lines it cites with where they stand now, for the person to read and
   send; or the document itself. The question stays until the document changes.
-- **Decide in the document** opens the document and writes nothing. No press here removes a question: it stays
-  until the person marks the document as decided there.
 - **Still right where code moved** adds one line to the document and commits it, never on the remote's default
   branch. With that branch checked out, or while Git can make no commit, the press is disabled and a line under it
   says so; an answer that needs no commit shows no such line. Where only a name and email for the commit are
@@ -217,9 +215,8 @@ it was checked, because nothing about the file is settled.
 
 For 0.6 seconds after the questions change no press there counts, so a second quick press never answers the
 question that has just come into the first one's place; the button keeps the keyboard's place meanwhile. The last
-answer stands under the buttons with its Undo, also under an open question, which has no answer to press here. A settled row stays
-away only for the reason and the change it was settled for: a later change of its code, or a decision
-raised on it, lists the part again, and so does a branch without the mark: while a reading still names a
+answer stands under the buttons with its Undo. A settled row stays
+away only for the reason and the change it was settled for: a later change of its code lists the part again, and so does a branch without the mark: while a reading still names a
 settled part, Git is asked whether the mark holds. The presses are kept by the folder's path, so opening it again shows them. A mark names the
 commit the row was listed at (`src-tauri/crates/document-recheck/src/recheck/listed.rs`): when the document or a file the
 part cites changed since, or the branch no longer holds that commit, nothing is marked, the page says so and

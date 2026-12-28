@@ -3,7 +3,8 @@
 use serde_json::json;
 use turn_judge::{
     Allowed, Arguments, Because, BuiltInCall, Call, HostedCall, JudgedAllow, ListedAs, Mandate,
-    Narrowing, Placed, Refusal, TurnId, TurnStart, TurnTools, Verdict, Within, Work, judge,
+    Narrowing, Placed, Refusal, Review, ToolName, TurnId, TurnStart, TurnTools, Verdict, Within,
+    Work, judge,
 };
 
 use crate::support::{
@@ -248,4 +249,40 @@ fn an_unoffered_tool_of_the_app_is_refused() {
         read("agent_sessions_read"),
         Verdict::Refuse(Refusal::NotOffered)
     );
+}
+
+#[test]
+fn a_ticket_goes_in_every_turn_that_may_write_and_not_as_the_words_of_a_command() {
+    let of_a_ticket = arguments(&json!({ "ticket": "T-1", "folder": "/elsewhere/worktree" }));
+    let named = "mcp__atlas-vault__update_ticket";
+    let call = HostedCall {
+        kind: Some("other"),
+        review: Review::of(Some(named), Some("atlas-vault")),
+        ..atlas_write(named, &of_a_ticket)
+    };
+    let settings = [
+        mandate(),
+        narrowed([Narrowing::AskEveryWrite]),
+        mandate_within(Within::Organization),
+        mandate_within(Within::FixWorktree),
+    ];
+    let reads_only = narrowed([Narrowing::ReadOnly]);
+    let went = allowed(&reads_only, Call::Hosted(call), &placed(Placed::Elsewhere));
+    assert_eq!(went, None, "a turn that only reads");
+    for (at, mandate) in settings.iter().enumerate() {
+        for place in [Placed::Elsewhere, Placed::CodeFolder] {
+            let went = allowed(mandate, Call::Hosted(call), &placed(place));
+            assert!(
+                matches!(went, Some(Allowed::Reads { .. })),
+                "{at}: {went:?}"
+            );
+        }
+        let words = HostedCall {
+            kind: Some("execute"),
+            name_is: ToolName::Stated,
+            ..call
+        };
+        let went = allowed(mandate, Call::Hosted(words), &placed(Placed::Elsewhere));
+        assert_eq!(went, None, "{at}");
+    }
 }

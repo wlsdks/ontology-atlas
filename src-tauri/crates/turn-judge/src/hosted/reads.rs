@@ -57,12 +57,24 @@ impl HostedCall<'_> {
         if self.review != Review::Permission {
             return None;
         }
+        if self.writes_its_own_notes() {
+            return Some(ReadIn::OpenFolder);
+        }
         match placed {
             Placed::CodeFolder => self.looks_into_code().then_some(ReadIn::CodeFolder),
             _ => self
                 .looks_into_the_open_folder(placed)
                 .then_some(ReadIn::OpenFolder),
         }
+    }
+
+    /// They hold back nothing a person decides, so they go as a read does, wherever the work is. A turn
+    /// that only reads writes none.
+    pub(crate) fn writes_its_own_notes(&self) -> bool {
+        let tool = self
+            .atlas_tool()
+            .filter(|_| !self.may_be_a_commands_words());
+        tool.is_some_and(|tool| matches!(rule_of(tool), Some(ToolRule::OwnNotes)))
     }
 
     fn looks_into_the_open_folder(&self, placed: Placed) -> bool {

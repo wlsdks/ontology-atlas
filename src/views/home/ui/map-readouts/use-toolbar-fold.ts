@@ -41,6 +41,11 @@ export function foldFor(from: number, needed: (step: number) => number, room: nu
   return step;
 }
 
+/** Whole pixels the row asks for. Rounded once: a rounded part would move the sum when the held place becomes a chip. */
+export function rowNeedPx(lanePx: number, heldPx: number, chatPx: number): number {
+  return Math.ceil(lanePx + heldPx + chatPx);
+}
+
 function applyFold(toolbar: HTMLElement, step: number): void {
   toolbar.dataset.toolbarFold = String(step);
   toolbar.dataset.toolbarFolded = TOOLBAR_FOLDS.slice(0, step).join(" ");
@@ -80,7 +85,7 @@ function fitToolbar(toolbar: HTMLElement, chatReceded: boolean): void {
     const heldPx = step > historyFold ? 0 : history ? Math.max(0, seat - history.getBoundingClientRect().width) : seatGap + seat;
     lane.style.width = "";
     const chatWidth = chat && !chatReceded ? chat.getBoundingClientRect().width + between : 0;
-    return Math.ceil(width) + heldPx + chatWidth;
+    return rowNeedPx(width, heldPx, chatWidth);
   };
   applyFold(toolbar, foldFor(Number(toolbar.dataset.toolbarFold ?? 0), needed, room));
 }

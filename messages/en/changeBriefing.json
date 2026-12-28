@@ -124,9 +124,6 @@
     "unmeasuredNoGit": "Git could not be read here, so Atlas cannot tell what changed after a document was written. Open the folder that sits in the code's Git repository.",
     "openMap": "Open the map",
     "progress": "{done, number} settled",
-    "decide": "Decide in the document",
-    "decideLabel": "Decide {concept} in its document",
-    "decideNote": "The question stays in the document until you mark it as decided.",
     "checkNote": "Writes the time you checked it into the document. It does not commit.",
     "uncommitted": "This document has edits that are not committed. Commit them first, then you can mark it as still right.",
     "unmarkable": "The head of this document takes no line for the commit you checked, so it was left as it is. Open it to check.",
@@ -134,10 +131,7 @@
     "openInGitLabel": "See the document of {concept} in Git"
   },
   "review": {
-    "backToAsked": "Back to {concept}",
-    "mapShows": "Map: {concept} and {count, number} concepts near it. The relations at the end of the document open them too.",
     "asks": "Is the description of “{concept}” still right for the code today?",
-    "asksRaised": "“{concept}” has something left to decide",
     "asksEdited": "“{concept}” changed after it was checked. Is it right as it is now?",
     "yes": "Still right",
     "yesWithoutFile": "Right without the file",
@@ -173,7 +167,7 @@
     },
     "heaps": {
       "new": "{count} new",
-      "decide": "To decide",
+      "decide": "To read again",
       "gone": "File gone",
       "small": "Small change",
       "tidy": "Tidy-up commits only",
@@ -182,7 +176,6 @@
     },
     "notSure": "Not sure, next question",
     "list": {
-      "raised": "Something left to decide",
       "edited": "Changed after it was checked",
       "unread": "File could not be read",
       "label": "To review"

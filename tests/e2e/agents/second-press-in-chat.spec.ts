@@ -10,7 +10,7 @@ async function press(page: Page, at: { x: number; y: number }, clickCount: numbe
   await page.mouse.up({ clickCount });
 }
 
-test('the second press on the changed files’ fold does not send the suggestion that comes under it', async ({ page }) => {
+test('the second press on the changed files’ fold sends no suggestion', async ({ page }) => {
   const turn = await openAgentTurnMap(page, { files: agentTurnFolder(), locale: 'en', width: 1440, height: 900, reducedMotion: true });
   const sent = async () => (await turn.harness.snapshot(page)).calls.filter((call) => call.method === 'asked').length;
   await turn.send('Fix the order steps.');
@@ -29,12 +29,14 @@ test('the second press on the changed files’ fold does not send the suggestion
   await press(page, at, 1);
   await expect(page.getByTestId('agent-undo-reopen')).toBeVisible();
   await waitForAnimationsDone(page.locator('body'));
-  const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.outerHTML.slice(0, 200), at);
-  expect(under, 'a suggestion has come under the pointer').toContain('talk-suggestion');
   await press(page, at, 2);
 
   await expect(page.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready');
   expect(await sent(), 'nothing was sent').toBe(before);
-  await press(page, at, 1);
+  const row = (await page.getByTestId('talk-post-turn-suggestion-rows').getByRole('button').first().boundingBox())!;
+  const on = { x: row.x + row.width / 2, y: row.y + row.height / 2 };
+  await press(page, on, 2);
+  expect(await sent(), 'a second press on a suggestion sends nothing either').toBe(before);
+  await press(page, on, 1);
   await expect.poll(() => sent(), { message: 'a press of its own sends it' }).toBe(before + 1);
 });

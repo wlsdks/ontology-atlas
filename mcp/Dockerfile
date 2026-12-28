@@ -49,6 +49,7 @@ COPY src-tauri/crates ./src-tauri/crates
 COPY src-tauri/src ./src-tauri/src
 COPY src-tauri/build.rs ./src-tauri/
 RUN cargo build --release --locked -p mcp-server --manifest-path src-tauri/Cargo.toml \
+  --config src-tauri/crates/mcp-server/release-size.toml \
  && install -D src-tauri/target/release/ontology-atlas-mcp-rust /out/ontology-atlas-mcp
 
 FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2

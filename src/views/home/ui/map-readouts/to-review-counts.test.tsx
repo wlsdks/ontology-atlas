@@ -78,7 +78,7 @@ describe("what the map calls to review", () => {
     none.unmount();
     draw({ ...compared, states: new Map([["pay", "stale"]]), stalePaths: new Map([["pay", {}]]) as unknown as MapEvidence["stalePaths"], untold });
     expect(screen.getByTestId("topology-recheck-line")).toHaveTextContent("리뷰할 것 1");
-    expect(screen.getByTestId("topology-recheck-line")).toHaveAccessibleName(`리뷰할 것 1 · 확인 후 변경됨 0 · 정할 것 0. ${two}`);
+    expect(screen.getByTestId("topology-recheck-line")).toHaveAccessibleName(`리뷰할 것 1 · 확인 후 변경됨 0. ${two}`);
     expect(screen.getByTestId("topology-neural-legend-stale")).toHaveTextContent(/^리뷰할 것 1$/);
     expect(screen.getByTestId("topology-neural-legend-untold")).toHaveTextContent(two);
   });
@@ -102,17 +102,22 @@ describe("what the map calls to review", () => {
     expect(keysWith(FLAT_LINE_BITS.rest)).not.toContain(messages.mapDial.keyProjectLines);
   });
 
-  it("counts a concept the review queue holds among the marked ones, and says the whole where one of them has no mark", () => {
-    rows.rows = [{ slug: "capabilities/list", reason: "raised" }];
+  it("counts what the review queue holds, says the whole where one of them has no mark, and leaves a person's own decision to Needs you", () => {
+    rows.rows = [{ slug: "capabilities/list", reason: "unverifiable" }];
     const first = draw();
     expect(screen.getByTestId("topology-recheck-line")).toHaveTextContent("리뷰할 것 3");
     expect(screen.getByTestId("topology-neural-legend-stale")).toHaveTextContent(/^리뷰할 것 3$/);
     first.unmount();
-    rows.rows.push({ slug: "notes/open", reason: "raised" });
-    draw();
+    rows.rows.push({ slug: "notes/open", reason: "unverifiable" });
+    const second = draw();
     expect(screen.getByTestId("topology-recheck-line")).toHaveTextContent("리뷰할 것 4");
     expect(screen.getByTestId("topology-neural-legend-stale")).toHaveTextContent(/^리뷰할 것 4개 중 3개$/);
     expect(screen.getByTestId("topology-flat-key")).toHaveTextContent("리뷰할 것그중 1개는 여기 표시 없음");
+    second.unmount();
+    rows.rows = [{ slug: "capabilities/list", reason: "raised" }];
+    draw();
+    expect(screen.getByTestId("topology-recheck-line")).toHaveTextContent("리뷰할 것 2");
+    expect(screen.getByTestId("topology-neural-legend-stale")).toHaveTextContent(/^리뷰할 것 2$/);
   });
 
   it("names the dashed circle only while the map draws one", () => {

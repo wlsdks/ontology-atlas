@@ -1,7 +1,7 @@
 //! All worktrees share one list, and another program may change it between any two steps.
 
 use super::*;
-use crate::test_repository::git_in;
+use crate::test_support::git_in;
 
 const ENDED: &str = "git \"$@\" >/dev/null 2>&1; kill -9 $$";
 

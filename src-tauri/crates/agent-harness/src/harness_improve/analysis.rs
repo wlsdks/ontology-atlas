@@ -7,6 +7,7 @@
 //! Keep.
 
 pub mod overlap;
+pub(crate) mod past_sessions;
 pub mod raise;
 pub mod reader;
 mod records;

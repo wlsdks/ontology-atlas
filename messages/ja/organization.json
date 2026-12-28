@@ -478,6 +478,7 @@
   },
   "deliverables": {
     "title": "成果物",
+    "noFolder": "フォルダーを開くと、成果物が表示されます",
     "report": "現況",
     "write": "新しく書く",
     "writeLine": "{kind}を書く",

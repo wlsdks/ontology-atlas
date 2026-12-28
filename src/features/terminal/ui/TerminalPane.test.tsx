@@ -147,6 +147,31 @@ describe('a keyboard that comes to the terminal by itself', () => {
   });
 });
 
+describe('focus asked for before the terminal is drawn', () => {
+  it('comes once it is drawn', async () => {
+    terminal.focus();
+    render(pane());
+    await waitFor(async () => expect(await field()).toHaveFocus());
+  });
+
+  it('stays with the person who went to write elsewhere until then', async () => {
+    terminal.focus();
+    render(<>{pane()}<textarea aria-label="elsewhere" /></>);
+    const elsewhere = screen.getByLabelText('elsewhere');
+    elsewhere.focus();
+    await field();
+    expect(elsewhere).toHaveFocus();
+  });
+
+  it('stays in a window that opened over the page until then', async () => {
+    terminal.focus();
+    render(<>{pane()}<div role="dialog" aria-modal="true" tabIndex={-1} data-testid="window" /></>);
+    screen.getByTestId('window').focus();
+    await field();
+    expect(screen.getByTestId('window')).toHaveFocus();
+  });
+});
+
 describe('a change of look while a program runs', () => {
   const before = PLAIN;
   const rowHeight = () => parseFloat((document.querySelector('.xterm-rows > div') as HTMLElement).style.height);

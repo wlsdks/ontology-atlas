@@ -54,6 +54,7 @@ impl Shop {
             time: Duration::from_secs(60),
             worktree: Worktree {
                 began_at: Some(git(&main, &["rev-parse", "main"])),
+                counted_from: None,
                 folder: task,
             },
             environment: std::env::vars_os().collect(),

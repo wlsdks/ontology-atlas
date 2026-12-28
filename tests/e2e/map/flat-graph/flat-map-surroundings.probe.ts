@@ -10,11 +10,10 @@ import { openBusyHubs, openDogfoodFlat, pressAt, readDial } from "./domain-star"
 /**
  * Records what the simulated map (`tests/helpers/map-motion/simulated-map.tsx`) cannot compute
  * outside a browser: how wide the app's own font sets a text, and where the chrome stands round the
- * map at the window sizes the motion is judged at. Run it again after the font, the map's type
- * weights or the chrome round the map change:
- *
- *   pnpm build:unless-built
- *   PLAYWRIGHT_STATIC=1 PLAYWRIGHT_SURFACE=app PLAYWRIGHT_PROBES=1 RECORD_MAP_SURROUNDINGS=1 pnpm exec playwright test flat-map-surroundings
+ * map at the window sizes the motion is judged at. The record goes stale when the font, the map's type
+ * weights or anything that takes room from the map changes: the rail's width, the status bar, the
+ * sheet's gap, the toolbar, INDEX, the key or the chat. `map-flat-graph-star-motion.spec.ts` then
+ * fails before it judges a motion and prints `RECORD_SURROUNDINGS`, the command that records it again.
  *
  * Without `RECORD_MAP_SURROUNDINGS` it skips.
  */
@@ -40,7 +39,7 @@ const keepMeasures = (page: Page) => page.addInitScript(() => {
   };
 });
 
-/** Each weight's advances and kerning steps, in thousandths of the text size, and some texts as the page measured them. */
+/** Each weight's advances and kerning steps, in thousandths of the text size, and the texts the page measured. */
 const readWidths = (page: Page) => page.evaluate(({ atPx, leastKern }) => {
   const kept = [...(window as unknown as { __measured: Map<string, Measured> }).__measured.values()].filter((m) => m.text.length > 1 && /Pretendard/i.test(m.font));
   const split = (font: string) => /^(?:(\d+|bold) )?([\d.]+)px (.+)$/.exec(font)!;
@@ -58,7 +57,12 @@ const readWidths = (page: Page) => page.evaluate(({ atPx, leastKern }) => {
     }
     return [weight === "bold" ? "700" : weight, { advance, kern }];
   }));
-  return { byWeight, kept: kept.map((m) => ({ weight: split(m.font)[1] === "bold" ? "700" : split(m.font)[1] ?? "400", px: Number(split(m.font)[2]), text: m.text, width: m.width })) };
+  // Measured again here: the page may have measured an arrow before the font's file for it had come.
+  const widthNow = (m: Measured) => {
+    ctx.font = m.font;
+    return ctx.measureText(m.text).width;
+  };
+  return { byWeight, kept: kept.map((m) => ({ weight: split(m.font)[1] === "bold" ? "700" : split(m.font)[1] ?? "400", px: Number(split(m.font)[2]), text: m.text, width: widthNow(m) })) };
 }, { atPx: MEASURED_AT_PX, leastKern: LEAST_KERN });
 
 /** The chrome the map's camera and names read, in window coordinates, and the lanes the tokens give this window. */
@@ -76,7 +80,7 @@ const readChrome = (page: Page, map = "[data-testid=\"ontology-map-canvas\"]") =
     const style = getComputedStyle(element);
     return style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity) >= 0.05 && !element.closest("[aria-hidden=\"true\"], .sr-only, details:not([open])");
   };
-  const roles = ["data-map-fit-obstacle", "data-map-name-obstacle", "data-topology-camera-obstacle"] as const;
+  const roles = ["data-map-fit-obstacle", "data-map-name-obstacle", "data-topology-camera-obstacle", "data-talk-room"] as const;
   const boxes: { roles: Record<string, string>; box: typeof c; takesPointer: boolean; controls: (typeof c)[]; testId: string | null }[] = [];
   for (const element of document.querySelectorAll("body *")) {
     if (element === canvas || element.contains(canvas) || footer?.contains(element) || !shown(element) || !over(box(element))) continue;
@@ -96,6 +100,7 @@ const readChrome = (page: Page, map = "[data-testid=\"ontology-map-canvas\"]") =
 
 /** The chrome with nothing selected, with `domainId` selected and with one of its members. */
 async function readStates(page: Page, domainId: string): Promise<Record<string, unknown>> {
+  expect(await page.evaluate(() => window.__atlasMap!.selection().nodeId), "nothing is chosen at rest").toBeNull();
   const states: Record<string, unknown> = { rest: await readChrome(page) };
   for (const kind of ["domain", "capability"] as const) {
     const dial = await readDial(page);
@@ -109,27 +114,39 @@ async function readStates(page: Page, domainId: string): Promise<Record<string, 
   return states;
 }
 
-test("records the app's text widths and the chrome round the Flat map", async ({ page }) => {
+/** Writes one case beside the others of `flat-map-chrome.json`, in the order the windows are listed here. */
+function writeChrome(name: string, states: Record<string, unknown>): void {
+  const chrome = { ...JSON.parse(readFileSync(FLAT_CHROME, "utf8")), [name]: states };
+  writeFileSync(FLAT_CHROME, `${JSON.stringify(chrome, null, 1)}\n`);
+}
+
+// Each case opens a page of its own: the app opens a map as it was left, with the concept chosen, the
+// conversation and INDEX as they stood, so a second case on one page would record the first one's.
+for (const { viewport, dock } of [
+  { viewport: { width: 1410, height: 840 }, dock: false },
+  { viewport: { width: 1410, height: 840 }, dock: true },
+  { viewport: { width: 1280, height: 800 }, dock: false },
+  { viewport: { width: 1280, height: 800 }, dock: true },
+]) {
+  const name = `${viewport.width}x${viewport.height} dock ${dock ? "open" : "closed"}`;
+  test(`records the chrome round the Flat map at ${name}`, async ({ page }) => {
+    test.skip(!process.env.RECORD_MAP_SURROUNDINGS, "a recorder, run by hand");
+    test.setTimeout(SETTLE_LIMIT_MS);
+    await openDogfoodFlat(page, viewport, dock);
+    writeChrome(name, await readStates(page, "domain:meaning-layer"));
+  });
+}
+
+test("records how wide the app's font sets a text", async ({ page }) => {
   test.skip(!process.env.RECORD_MAP_SURROUNDINGS, "a recorder, run by hand");
   test.setTimeout(SETTLE_LIMIT_MS);
   await keepMeasures(page);
-  const chrome: Record<string, Record<string, unknown>> = {};
-  let widths: Awaited<ReturnType<typeof readWidths>> | null = null;
-  for (const { viewport, dock } of [
-    { viewport: { width: 1410, height: 840 }, dock: false },
-    { viewport: { width: 1410, height: 840 }, dock: true },
-    { viewport: { width: 1280, height: 800 }, dock: false },
-    { viewport: { width: 1280, height: 800 }, dock: true },
-  ]) {
-    await openDogfoodFlat(page, viewport, dock);
-    chrome[`${viewport.width}x${viewport.height} dock ${dock ? "open" : "closed"}`] = await readStates(page, "domain:meaning-layer");
-    if (!dock) widths = await readWidths(page);
-  }
-  const { byWeight, kept } = widths!;
+  await openDogfoodFlat(page, { width: 1280, height: 800 }, false);
+  await readStates(page, "domain:meaning-layer");
+  const { byWeight, kept } = await readWidths(page);
   // Whole texts as the browser set them, which `text-widths.test.ts` holds the sum of advances to.
   const samples = kept.sort((a, b) => a.text.localeCompare(b.text, "en") || a.px - b.px).map((m) => ({ ...m, width: Math.round(m.width * 1000) / 1000 }));
   writeFileSync(path.join(FIXTURES, "product-text-widths.json"), `${JSON.stringify({ unitsPerSize: MEASURED_AT_PX, byWeight, samples })}\n`);
-  writeFileSync(FLAT_CHROME, `${JSON.stringify(chrome, null, 1)}\n`);
 });
 
 for (const viewport of [{ width: 1512, height: 949 }, { width: 1920, height: 1080 }]) {
@@ -137,9 +154,7 @@ for (const viewport of [{ width: 1512, height: 949 }, { width: 1920, height: 108
     test.skip(!process.env.RECORD_MAP_SURROUNDINGS, "a recorder, run by hand");
     test.setTimeout(SETTLE_LIMIT_MS);
     await openBusyHubs(page, viewport);
-    const states = await readStates(page, "domain:orders");
-    const chrome = { ...JSON.parse(readFileSync(FLAT_CHROME, "utf8")), [`${viewport.width}x${viewport.height} dock closed`]: states };
-    writeFileSync(FLAT_CHROME, `${JSON.stringify(chrome, null, 1)}\n`);
+    writeChrome(`${viewport.width}x${viewport.height} dock closed`, await readStates(page, "domain:orders"));
   });
 }
 

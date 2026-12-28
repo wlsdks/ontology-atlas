@@ -125,7 +125,6 @@ export function FlowPage() {
         className="relative flex min-h-0 min-w-0 flex-1 flex-col text-[color:var(--color-text-primary)]"
       >
         <PageHeaderBar
-          frame="page"
           title={tRail('flow')}
           door={dockShown ? <OrganizationConversationDoor screen="flow" agent={find.agent} onClose={find.dock.onClose} /> : null}
         />
@@ -153,8 +152,7 @@ export function FlowPage() {
             <FeatureStage
               data-testid="flow-no-folder"
               art={() => <FlowArtwork />}
-              title={t('flow.title')}
-              body={t('flow.emptyBody')}
+              title={t('flow.emptyBody')}
               action={<OpenVaultCta testId="flow-open-vault" />}
             />
           </div>

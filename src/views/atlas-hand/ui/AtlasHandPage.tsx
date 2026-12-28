@@ -16,7 +16,7 @@ export function AtlasHandPage() {
   }, [isMissing, navigate]);
   return (
     <main id="main" tabIndex={-1} data-testid="atlas-hand-page" className="flex flex-1 flex-col">
-      <PageHeaderBar frame="page" title={t('name')} />
+      <PageHeaderBar title={t('name')} />
       <MacHandBoard />
     </main>
   );

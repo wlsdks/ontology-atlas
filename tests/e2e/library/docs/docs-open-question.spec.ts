@@ -52,6 +52,7 @@ test("the question stays in view while its answer is written, and the file chang
   await openRefund(page);
   await page.getByTestId("docs-edit").click();
   await expect(page.getByTestId("docs-editor-note")).toHaveText(QUESTION);
+  await expect(page.getByLabel("Markdown editor")).toBeFocused();
   await page.keyboard.type("At most three times. ");
   await page.evaluate((path) => {
     const files = (window as unknown as { __stubFiles: StubFiles }).__stubFiles;

@@ -14,16 +14,22 @@ use git_calls::test_git::a_turn;
 use super::returning::{StashKept, StashReturned};
 use super::*;
 use crate::refusal::NotStashable;
-use crate::test_repository::{Planted, names, returned, run_in, write_in};
+#[cfg(unix)]
+use crate::test_support::git_in;
+use crate::test_support::{Planted, names, returned, run_in, write_in};
 
 #[cfg(unix)]
 mod at_random;
 mod converted;
+#[cfg(unix)]
+mod git_ended;
 mod left_aside;
 #[cfg(unix)]
 mod others_meanwhile;
 #[cfg(unix)]
 mod putting_aside;
+#[cfg(unix)]
+mod unreadable;
 
 const NOTE: &str = "문서/새 노트.md";
 
@@ -246,6 +252,7 @@ fn a_stash_whose_staging_cannot_return_stays_on_the_list() {
 
     let kept = StashReturned::Returned {
         kept: Some(StashKept::StagingNotRestored),
+        rewritten: Some(Vec::new()),
     };
     assert_eq!(repo.give_back(&stash), Became::Done(kept));
     assert_eq!(repo.text(NOTE), lines("committed", "edited"));
@@ -435,7 +442,7 @@ fn a_stash_is_brought_back_into_another_worktree() {
 #[test]
 fn a_person_git_knows_no_name_of_can_do_all_of_it() {
     use crate::switching::{ChangesGo, Goal};
-    use crate::test_repository::{stashed_on_the_way, switched};
+    use crate::test_support::{stashed_on_the_way, switched};
 
     let repo = with_changes("nameless");
     repo.git(&["branch", "other"]);

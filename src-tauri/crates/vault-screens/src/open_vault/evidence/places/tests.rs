@@ -53,4 +53,15 @@ fn a_file_has_its_place_on_the_map_the_window_holds_at_that_revision_alone() {
     );
     let another = HeldMap { revision: 2, ..map };
     assert_eq!(placed(&folders, window, another, &asked), None);
+
+    let concepts = ["capabilities/pay", "capabilities/gone"].map(str::to_string);
+    let told = files_and_code(&folders, window, map, &asked, &concepts).unwrap();
+    let lies_in: Vec<&[String]> = told.files.iter().map(|one| &*one.lies_in).collect();
+    assert_eq!(lies_in, [&concepts[..1], &[]]);
+    let code = confined_files::real_path(&repo).unwrap().join("src/pay.ts");
+    let code_of = HashMap::from([(concepts[0].clone(), vec![code])]);
+    assert_eq!(
+        told.code_of, code_of,
+        "what the map does not have is left out"
+    );
 }

@@ -2,10 +2,7 @@ import { isTauri } from '@tauri-apps/api/core';
 import type { PhysicalPosition } from '@tauri-apps/api/dpi';
 import { listen, TauriEvent } from '@tauri-apps/api/event';
 
-/** A path as one word of the shell's line, whatever is in it. */
-function shellWord(path: string): string {
-  return /^[\w@%+=:,./~\-\p{L}\p{M}\p{N}]+$/u.test(path) ? path : `'${path.replaceAll("'", `'\\''`)}'`;
-}
+import { shellWord } from '@/shared/lib/shell-word';
 
 /** Dropped files as the words a person would have typed, each followed by a space, so another can follow. */
 export function droppedPathsText(paths: readonly string[]): string {

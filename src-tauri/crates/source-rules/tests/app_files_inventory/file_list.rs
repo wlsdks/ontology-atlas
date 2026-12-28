@@ -45,6 +45,7 @@ pub enum Place {
     Cache,
     Log,
     Scratch,
+    Repository,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]

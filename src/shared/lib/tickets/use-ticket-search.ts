@@ -1,0 +1,55 @@
+import { useCallback, useEffect, useState } from 'react';
+
+import type { RowRead } from '@/shared/contract/tickets';
+import { call } from '@/shared/lib/atlas-client/call';
+import { pollAgain } from '@/shared/lib/scheduling/delays';
+import { useDebounced } from '@/shared/lib/scheduling/use-debounced';
+
+const FIND_AFTER_MS = 150;
+/** Old tickets are read in the background; asked again, the search goes on. */
+const GO_ON_AFTER_MS = 1_000;
+
+export interface TicketSearch {
+  /** `null` until the first answer. */
+  rows: readonly RowRead[] | null;
+  hasMore: boolean;
+  isStillReading: boolean;
+  hasFailed: boolean;
+}
+
+type Found = TicketSearch & { of: string };
+
+const NOTHING: TicketSearch = { rows: null, hasMore: false, isStillReading: false, hasFailed: false };
+
+/** The tickets that hold every word of `text`, finished ones too, and the next fifty of them. Nothing is asked for an empty text. */
+export function useTicketSearch(repositoryPath: string, text: string): TicketSearch & { readMore: () => void } {
+  const settled = useDebounced(text.trim(), FIND_AFTER_MS);
+  const [found, setFound] = useState<Found>({ ...NOTHING, of: '' });
+  const ask = useCallback((skip: number) => call('tickets_search', { repositoryPath, text: settled, skip }).then((reply) => (before: Found): Found => {
+    const kept = before.of === settled ? before.rows : null;
+    if (reply.kind === 'failed' || reply.value.kind === 'unread') return { ...NOTHING, rows: kept, hasFailed: true, of: settled };
+    const { rows, hasMore, isStillReading } = reply.value;
+    return { rows: skip > 0 && kept ? [...kept.slice(0, skip), ...rows] : rows, hasMore, isStillReading, hasFailed: false, of: settled };
+  }), [repositoryPath, settled]);
+  useEffect(() => {
+    if (settled === '') return undefined;
+    let isAsked = true;
+    void ask(0).then((next) => isAsked && setFound(next));
+    return () => {
+      isAsked = false;
+    };
+  }, [ask, settled]);
+  const { of, rows, isStillReading } = found;
+  useEffect(() => {
+    if (!isStillReading || of !== settled) return undefined;
+    let isAsked = true;
+    const cancel = pollAgain(() => void ask(0).then((next) => isAsked && setFound(next)), GO_ON_AFTER_MS);
+    return () => {
+      isAsked = false;
+      cancel();
+    };
+  }, [ask, of, settled, isStillReading, rows]);
+  const readMore = () => void ask(rows?.length ?? 0).then((next) => setFound((before) => (before.of === settled ? next(before) : before)));
+  // The answer to the words before stands until the next one comes; an emptied field has none.
+  return { ...(settled === '' ? NOTHING : found), readMore };
+}

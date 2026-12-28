@@ -193,21 +193,29 @@ function fillMarkGrid(): void {
   }
 }
 
-/** Whether mark `k` of the grid comes within `airPx` of the box (`dots` false skips grown dots, `discs` false skips discs), not counting `id`'s own. */
-function gridMarkCrosses(k: number, id: string, minX: number, maxX: number, minY: number, maxY: number, discs: boolean, dots: boolean, airPx: number): boolean {
+/** Which of the frame's marks a test asks about: every disc, those that never step aside from the selection's name, or none. */
+type DiscsAsked = "all" | "standing" | "none";
+
+/** Whether `id`'s disc steps aside from the selection's name (`planNameSteps`): any capability's but the one the selection hangs from. O(1). */
+export function stepsFromName(id: string | null): boolean {
+  return id !== null && F.selectedId !== null && F.model.capabilityById.has(id) && id !== F.model.capabilityOf.get(F.selectedId);
+}
+
+/** Whether mark `k` of the grid comes within `airPx` of the box (`dots` false skips grown dots), not counting `id`'s own. */
+function gridMarkCrosses(k: number, id: string, minX: number, maxX: number, minY: number, maxY: number, discs: DiscsAsked, dots: boolean, airPx: number): boolean {
   const g = markGrid;
   if (g.seen[k] === g.stamp) return false;
   g.seen[k] = g.stamp;
   const m = g.marks[k]!;
-  if (m.id === id || (g.dot[k] === 1 ? !dots : !discs)) return false;
+  if (m.id === id || (g.dot[k] === 1 ? !dots : discs === "none" || (discs === "standing" && stepsFromName(m.id)))) return false;
   return boxAir(minX, maxX, minY, maxY, m) <= airPx;
 }
 
 /**
- * Whether a disc (with `discs`) or a grown dot (with `dots`) not `id`'s own comes within `airPx` of
+ * Whether a disc `discs` asks about or a grown dot (with `dots`) not `id`'s own comes within `airPx` of
  * the box, `ROOM_GONE_PX` being a crossing. O(the marks filed in the cells the box covers, grown by `airPx`).
  */
-function gridCrosses(id: string, minX: number, maxX: number, minY: number, maxY: number, discs: boolean, dots: boolean, airPx = ROOM_GONE_PX): boolean {
+function gridCrosses(id: string, minX: number, maxX: number, minY: number, maxY: number, discs: DiscsAsked, dots: boolean, airPx = ROOM_GONE_PX): boolean {
   const g = markGrid;
   if (g.filledStamp !== F.stamp) fillMarkGrid();
   if (g.stamp >= 0x3fffffff) {
@@ -254,10 +262,14 @@ export function nameClear(n: PlacedName, at: Point, x: number, y: number, held: 
   const gliding = Math.abs(x - at.x) > NAME_REST_PX || Math.abs(y - at.y) > NAME_REST_PX;
   if (held) {
     // Admission may rest the selection's name over a disc on its plate; one still shrinking from a closed star was not there.
-    for (let i = 0; i < grownDiscCount; i += 1) if (grownMarks.items[i]!.id !== n.id && boxAir(minX, maxX, minY, maxY, grownMarks.items[i]!) <= ROOM_GONE_PX) return false;
-    // A name still gliding to its place was not placed over a disc by admission: it gives way to any disc it passes over.
-    if (gliding && gridCrosses(n.id, minX, maxX, minY, maxY, true, false)) return false;
-  } else if (gridCrosses(n.id, minX, maxX, minY, maxY, true, !plated)) {
+    // Once the name stands, a disc that steps aside from it takes its place no more, grown or not.
+    for (let i = 0; i < grownDiscCount; i += 1) {
+      const m = grownMarks.items[i]!;
+      if (m.id !== n.id && (arriving || !stepsFromName(m.id)) && boxAir(minX, maxX, minY, maxY, m) <= ROOM_GONE_PX) return false;
+    }
+    // A name still gliding to its place was not placed over a disc by admission: it gives way to any it passes over that does not step aside from it.
+    if (gliding && gridCrosses(n.id, minX, maxX, minY, maxY, "standing", false)) return false;
+  } else if (gridCrosses(n.id, minX, maxX, minY, maxY, "all", !plated)) {
     // Domains and the project draw from their own lists; a name gives way to them like any disc.
     return false;
   }
@@ -275,7 +287,13 @@ export function nameClear(n: PlacedName, at: Point, x: number, y: number, held: 
 /** Whether a name's glyphs drawn from `x`, `y` come within `airPx` of a grown dot not its own this frame, by default crossing it. O(the marks near it). */
 export function onGrownDot(n: PlacedName, x: number, y: number, airPx = ROOM_GONE_PX): boolean {
   const pad = F.P.namePadPx;
-  return gridCrosses(n.id, x + n.box.minX + pad, x + n.box.maxX - pad, y + n.box.minY + pad, y + n.box.maxY - pad, false, true, airPx);
+  return gridCrosses(n.id, x + n.box.minX + pad, x + n.box.maxX - pad, y + n.box.minY + pad, y + n.box.maxY - pad, "none", true, airPx);
+}
+
+/** Whether a name's glyphs drawn from `x`, `y` cross a disc or a grown dot not its own this frame. O(the marks near it). */
+export function onMark(n: PlacedName, x: number, y: number): boolean {
+  const pad = F.P.namePadPx;
+  return gridCrosses(n.id, x + n.box.minX + pad, x + n.box.maxX - pad, y + n.box.minY + pad, y + n.box.maxY - pad, "all", true);
 }
 
 const nameAt: Box = { minX: 0, maxX: 0, minY: 0, maxY: 0 };

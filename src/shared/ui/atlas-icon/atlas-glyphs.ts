@@ -91,6 +91,16 @@ export const ATLAS_GLYPHS = {
     strokes: [{ d: "M7.25 7.25l10 3.9-4.35 1.75-1.75 4.35z" }],
     points: [{ cx: 4.25, cy: 4.25, r: 1.5 }],
   },
+  constellation: {
+    metaphor: "four stars joined by the lines between them",
+    strokes: [{ d: "M4 14.5L7.75 5.75L13.75 7.75L16 14.75" }],
+    points: [
+      { cx: 4, cy: 14.5, r: 1.5 },
+      { cx: 7.75, cy: 5.75, r: 1.5 },
+      { cx: 13.75, cy: 7.75, r: 1.5 },
+      { cx: 16, cy: 14.75, r: 1.5 },
+    ],
+  },
   merged: {
     metaphor: "lines that were read, and a tick",
     strokes: [{ d: "M2.75 4.5h11M2.75 9h5.25" }, { d: "M8.25 12.75l3 3 6-7.25" }],
@@ -111,6 +121,14 @@ export const ATLAS_GLYPHS = {
       { d: roundedRect(2.75, 3.75, 14.5, 12.5, 2.5) },
       { d: "M11 3.75v12.5M11 10h6.25" },
       { d: "M5.5 8l2 2-2 2" },
+    ],
+    points: [],
+  },
+  ticket: {
+    metaphor: "a ticket with a stub to tear off",
+    strokes: [
+      { d: "M4.75 4.75h10.5a2 2 0 0 1 2 2v1.5a1.75 1.75 0 0 0 0 3.5v1.5a2 2 0 0 1-2 2H4.75a2 2 0 0 1-2-2v-1.5a1.75 1.75 0 0 0 0-3.5v-1.5a2 2 0 0 1 2-2z" },
+      { d: "M8 7v6", dash: "1.25 3.5" },
     ],
     points: [],
   },

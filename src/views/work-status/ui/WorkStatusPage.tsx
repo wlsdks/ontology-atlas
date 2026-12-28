@@ -89,7 +89,7 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
   const stagePage = (stage: ReactNode, meta?: ReactNode) => (
     // Keyed apart from the list's <main>: a reused node would carry the list's height into the stage's first frame.
     <main key="stage" id="main" data-work-status-surface className={MAIN_CLASS}>
-      <PageHeaderBar frame="panes" title={t('title')} meta={meta} />
+      <PageHeaderBar title={t('title')} meta={meta} />
       <section data-testid="agents-working" className="flex min-h-0 flex-1 flex-col">
         {/* Merged so the stage's bottom breath wins over the form frame's: every stage shares the wait's centre. */}
         <div className={cn(PAGE_FRAME_FORM, PAGE_STAGE_FILL)}>{stage}</div>

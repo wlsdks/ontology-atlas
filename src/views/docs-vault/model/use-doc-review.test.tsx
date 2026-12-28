@@ -28,7 +28,7 @@ async function open(files: Record<string, string>) {
   return folder;
 }
 
-it('counts what Review lists in the whole folder: raised questions and code that moved, a concept once', async () => {
+it('counts what Review lists in the whole folder: code that moved, a concept once', async () => {
   const folder = await open({
     'capabilities/checkout.md': concept('Checkout', raised('One capability or two?')),
     'capabilities/refund.md': concept('Refund', ''),

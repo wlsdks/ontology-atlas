@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { AskRow } from './ask-row';
+import { ASK_ROWS_CLASS, AskRow } from './ask-row';
 
 /** What a talk nobody has begun says first. */
 export interface FirstWordsContent {
@@ -27,7 +27,7 @@ export function FirstWords({ words: { title, more, asks, questions }, past = nul
       {questions.length > 0 ? (
         <div className="mt-auto flex flex-col">
           <p className={REST_LABEL_CLASS}>{asks}</p>
-          <ul className="-mx-2 flex flex-col">
+          <ul className={ASK_ROWS_CLASS}>
             {questions.map((question) => (
               <li key={question}>
                 <AskRow words={question} onAsk={() => onAsk(question)} />

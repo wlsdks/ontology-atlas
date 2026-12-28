@@ -6,19 +6,15 @@ import { cn } from '@/shared/lib/cn';
 import { ICON_SIZE } from '../tokens/icon-size';
 import { useSlidingIndicator } from '@/shared/motion/use-sliding-indicator';
 
-/**
- * Section tabs with a 2px bottom indicator. Presentational: `onSelect` is the only integration
- * point, so the caller owns how the active tab is stored.
- */
-/** The raised surface of a segmented strip's current tab; a door whose surface is open wears it too. */
-const SEGMENTED_SELECTED_SURFACE =
+/** The raised surface of the chosen tab in the title bar's well. */
+const WELL_SELECTED_SURFACE =
   "bg-[color:var(--color-elevated)] shadow-[inset_0_0_0_1px_var(--color-border-soft),inset_0_1px_0_var(--color-overlay-3)]";
 
 export interface TabBarItem {
   key: string;
   label: string;
   testId?: string;
-  /** The whole label on hover, for one a person named: the toolbar row cuts a long one. */
+  /** The whole label on hover, for one a person named: the title bar cuts a long one. */
   title?: string;
   count?: string | number;
   /** Names the count's unit through `title` only, so it costs no ink. */
@@ -35,8 +31,6 @@ export interface TabBarItem {
    * fix`); without it the name is `{label}, {count}`.
    */
   ariaLabel?: string;
-  /** Stays at the strip's start while the others scroll under it. Give such tabs first; for the frame's ground. */
-  pinned?: boolean;
   /** Lets the tab be closed, by its cross or by Delete while it has the focus. `label` names the act. */
   close?: { label: string; onClose: () => void };
   /** Drawn before and after the name; `ariaLabel` says what they mean. For the pane placement. */
@@ -50,6 +44,10 @@ export interface TabBarItem {
   menu?: { open: boolean; id: string };
 }
 
+/**
+ * Section tabs. Presentational: `onSelect` is the only integration point, so the caller owns how the
+ * active tab is stored.
+ */
 export function TabBar({
   items,
   activeKey,
@@ -60,7 +58,6 @@ export function TabBar({
   testId,
   placement = 'default',
   orientation = 'horizontal',
-  variant = 'underline',
   size = 'default',
 }: {
   items: readonly TabBarItem[];
@@ -77,9 +74,9 @@ export function TabBar({
   idPrefix?: string;
   testId?: string;
   /**
-   * `toolbar` sets the strip in `PageHeaderBar`'s toolbar row: underline tabs as tall as the
-   * row above its rule, or the strip would clip the underline, with `body-lg` labels, so a page's views are the largest control
-   * on that row, and the indicator runs under the label, not the tab's padding.
+   * `toolbar` is a page's views, in its title bar (`PageHeaderBar`) or the row under it: one recessed
+   * well, `--control-h-md` tall with clear air above and below in the 44px bar, and one sliding raised
+   * thumb under the tab shown.
    * `pane` sets it in a panel's own low head: plain names, a hairline under the one shown, no sliding.
    */
   placement?: 'default' | 'header' | 'toolbar' | 'pane';
@@ -89,28 +86,21 @@ export function TabBar({
    */
   orientation?: 'horizontal' | 'vertical';
   /**
-   * `segmented` seats the tabs in a recessed well under one sliding raised thumb, for a page
-   * header that holds a few sibling views. Horizontal only. The well is `--control-h-md` tall
-   * (thumb, 3px inset, hairline), so it keeps clear air above and below in the 44px title bar.
-   */
-  variant?: 'underline' | 'segmented';
-  /**
    * `reading` sets each label at `text-body-lg` on a 44px touch-height row, for tabs whose labels
    * are sentences someone reads (a page's questions), not short view names. Vertical only.
    */
   size?: 'default' | 'reading';
 }) {
   const vertical = orientation === 'vertical';
-  const segmented = variant === 'segmented' && !vertical;
   const reading = size === 'reading' && vertical;
-  const toolbar = placement === 'toolbar' && !vertical && !segmented;
-  const pane = placement === 'pane' && !vertical && !segmented;
+  const toolbar = placement === 'toolbar' && !vertical;
+  const pane = placement === 'pane' && !vertical;
   const tabRefs = useRef(new Map<string, HTMLButtonElement>());
   const pendingFocusKey = useRef<string | null>(null);
   const stripRef = useRef<HTMLDivElement | null>(null);
   const { containerRef, itemRef, indicatorStyle, placed, animated } = useSlidingIndicator(
     activeKey,
-    vertical ? 'surface-y' : segmented ? 'surface-x' : 'underline-x',
+    vertical ? 'surface-y' : toolbar ? 'surface-x' : 'underline-x',
   );
   const attachStrip = useCallback(
     (element: HTMLDivElement | null) => {
@@ -144,12 +134,10 @@ export function TabBar({
       if (!strip || !tab) return;
       const tabRect = tab.getBoundingClientRect();
       const stripRect = strip.getBoundingClientRect();
-      if (tab.hasAttribute('data-tab-pinned')) return;
-      const covered = [...tabRefs.current.values()].reduce((width, held) => (held.hasAttribute('data-tab-pinned') ? width + held.offsetWidth : width), 0);
       // A chevron at the tab's end stays clear of the fade that stands over the strip's hidden part.
       const order = [...strip.querySelectorAll('[role=tab]')];
       const fade = tab.hasAttribute('aria-haspopup') ? Number.parseFloat(getComputedStyle(strip).getPropertyValue('--tabbar-edge-fade')) || 0 : 0;
-      const left = tabRect.left - stripRect.left + strip.scrollLeft - covered - (tab === order[0] ? 0 : fade);
+      const left = tabRect.left - stripRect.left + strip.scrollLeft - (tab === order[0] ? 0 : fade);
       const right = tabRect.right - stripRect.left + strip.scrollLeft + (tab === order.at(-1) ? 0 : fade);
       let target = strip.scrollLeft;
       if (right > strip.scrollLeft + strip.clientWidth) target = right - strip.clientWidth;
@@ -241,17 +229,13 @@ export function TabBar({
   const fade = 'var(--tabbar-edge-fade)';
   /* An address can show a view that has no tab; the first tab then takes the strip's one tab stop. */
   const tabStopKey = items.some((item) => item.key === activeKey) ? activeKey : items[0]?.key;
-  const hasPinned = items.some((item) => item.pinned);
-  const isPinnedShown = items.some((item) => item.pinned && item.key === activeKey);
-  // What scrolls goes under a pinned tab, so the strip's own start does not fade.
-  const fadesLeft = edgeOverflow.left && !hasPinned;
   const maskImage = vertical
     ? undefined
-    : fadesLeft && edgeOverflow.right
+    : edgeOverflow.left && edgeOverflow.right
       ? `linear-gradient(to right, transparent 0, black ${fade}, black calc(100% - ${fade}), transparent 100%)`
       : edgeOverflow.right
         ? `linear-gradient(to right, black calc(100% - ${fade}), transparent 100%)`
-        : fadesLeft
+        : edgeOverflow.left
           ? `linear-gradient(to right, transparent 0, black ${fade})`
           : undefined;
 
@@ -288,10 +272,8 @@ export function TabBar({
       className={
         vertical
           ? "relative flex flex-col gap-0.5"
-          : segmented
-            ? "relative inline-flex max-w-full gap-0.5 overflow-x-auto rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-[3px]"
-            : toolbar
-            ? "relative isolate -ml-3 flex h-full items-stretch gap-1 self-stretch overflow-x-auto overflow-y-hidden"
+          : toolbar
+            ? "relative isolate inline-flex max-w-full gap-0.5 overflow-x-auto [scrollbar-width:none] rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-[3px]"
             : pane
             ? "relative isolate flex h-full items-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
             : placement === 'header'
@@ -300,16 +282,16 @@ export function TabBar({
       }
       style={maskImage ? { maskImage, WebkitMaskImage: maskImage } : undefined}
     >
-      {placed && !isPinnedShown && !pane ? (
+      {placed && !pane ? (
         <span
           aria-hidden
-          data-selection-indicator={vertical ? 'surface-y' : segmented ? 'surface-x' : 'underline-x'}
+          data-selection-indicator={vertical ? 'surface-y' : toolbar ? 'surface-x' : 'underline-x'}
           data-animated={animated ? 'true' : 'false'}
           className={
             vertical
               ? "motion-indicator rounded-card bg-[color:var(--color-indigo-a14)] shadow-[inset_0_0_0_1px_var(--color-indigo-line-a22)]"
-              : segmented
-                ? `motion-indicator rounded-chip ${SEGMENTED_SELECTED_SURFACE}`
+              : toolbar
+                ? `motion-indicator rounded-chip ${WELL_SELECTED_SURFACE}`
                 : "motion-indicator h-[length:var(--tabbar-underline)] bg-[color:var(--color-indigo-accent)]"
           }
           style={indicatorStyle}
@@ -317,17 +299,15 @@ export function TabBar({
       ) : null}
       {items.map((item, index) => {
         const active = item.key === activeKey;
-        // The sliding line scrolls with the strip, so a tab that does not scroll carries its own.
-        const selfPainted = active && (!placed || item.pinned === true);
+        const selfPainted = active && !placed;
         return (
           <button
             key={item.key}
             data-testid={item.testId}
-            data-tab-pinned={item.pinned || undefined}
             ref={(element) => {
               if (element) tabRefs.current.set(item.key, element);
               else tabRefs.current.delete(item.key);
-              if (!toolbar) itemRef(item.key)(element);
+              itemRef(item.key)(element);
             }}
             type="button"
             // eslint-disable-next-line no-restricted-syntax -- TabBar is the tab primitive and owns the arrow keys
@@ -359,23 +339,17 @@ export function TabBar({
              */
             className={
               toolbar
-                ? `${item.pinned ? `sticky left-0 z-1 ${edgeOverflow.left ? 'shadow-[inset_-1px_0_0_var(--color-divider)]' : ''} bg-[color:var(--color-frame)]` : 'relative bg-transparent'} ${item.menu ? 'pr-4 pl-3' : 'px-3'} ` +
-                  "inline-flex min-h-[calc(var(--page-toolbar-height)-1px)] shrink-0 items-stretch whitespace-nowrap group/tab text-body-lg leading-body-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] " +
-                  (active
-                    ? "font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
-                    : "font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]")
+                ? `relative inline-flex min-h-[calc(var(--control-h-md)-8px)] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip bg-transparent ${item.menu ? 'pr-6 pl-2.75' : 'px-2.75'} group/tab font-[var(--font-weight-emphasis)] transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] ` +
+                  (selfPainted
+                    ? "bg-[color:var(--color-elevated)] text-[color:var(--color-text-primary)]"
+                    : active
+                      ? "text-[color:var(--color-text-primary)]"
+                      : "text-[color:var(--color-text-tertiary)] hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]")
                 : pane
                 ? `relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap bg-transparent pl-2.5 ${item.close ? 'pr-4.5' : 'pr-2.5'} group/tab transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] ` +
                   (active && items.length > 1
                     ? "text-[color:var(--color-text-primary)] shadow-[inset_0_-1px_0_var(--color-text-primary)]"
                     : "text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]")
-                : segmented
-                ? "relative inline-flex min-h-[calc(var(--control-h-md)-8px)] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip bg-transparent px-3.5 font-[var(--font-weight-emphasis)] transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] " +
-                  (selfPainted
-                    ? "bg-[color:var(--color-elevated)] text-[color:var(--color-text-primary)]"
-                    : active
-                      ? "text-[color:var(--color-text-primary)]"
-                      : "text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-secondary)]")
                 : vertical
                 ? "relative inline-flex w-full items-center gap-2 rounded-card text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] " +
                   (reading ? "min-h-[var(--touch-target-min)] px-4 py-2.5 " : "min-h-[var(--control-h-lg)] px-3 ") +
@@ -397,9 +371,8 @@ export function TabBar({
               * Both halves are real boxes with explicit leading, so the sans label and mono
               * count stay aligned whichever script a tab holds.
               */}
-            <TabContent toolbar={toolbar} selfPainted={selfPainted} indicatorRef={toolbar ? itemRef(item.key) : undefined}>
             {item.lead}
-            <span className={toolbar ? 'max-w-50 truncate text-body-lg leading-body-lg' : reading ? 'text-body-lg leading-body-lg' : 'text-body leading-body'}>{item.label}</span>
+            <span className={toolbar ? 'max-w-50 truncate text-body leading-body' : reading ? 'text-body-lg leading-body-lg' : 'text-body leading-body'}>{item.label}</span>
             {item.trail}
             {item.count !== undefined ? ' ' : null}
             {item.count !== undefined ? (
@@ -412,7 +385,7 @@ export function TabBar({
                   "font-mono text-label leading-label font-[var(--font-weight-emphasis)] tracking-[var(--tracking-label)] tabular-nums " +
                   (item.countTone === 'accent'
                     ? "rounded-full bg-[color:var(--color-indigo-a14)] px-1.5 text-[color:var(--color-indigo-text-strong)] shadow-[inset_0_0_0_1px_var(--color-indigo-line-a22)]"
-                    : segmented
+                    : toolbar
                       ? "text-[color:var(--color-text-quaternary)]"
                       : "text-[color:var(--color-text-secondary)]")
                 }
@@ -427,13 +400,12 @@ export function TabBar({
                 className="size-1.5 shrink-0 rounded-full bg-[color:var(--color-status-warning)]"
               />
             ) : null}
-            </TabContent>
             {active && item.menu ? (
               <ChevronDown
                 aria-hidden
                 data-tab-menu
                 size={ICON_SIZE.sm}
-                className={`absolute top-1/2 right-0 -translate-y-1/2 transition-colors ${item.menu.open ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-tertiary)] group-hover/tab:text-[color:var(--color-text-primary)] group-focus-visible/tab:text-[color:var(--color-text-primary)]'}`}
+                className={`absolute top-1/2 right-1.5 -translate-y-1/2 transition-colors ${item.menu.open ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-tertiary)] group-hover/tab:text-[color:var(--color-text-primary)] group-focus-visible/tab:text-[color:var(--color-text-primary)]'}`}
               />
             ) : null}
             {item.close ? (
@@ -454,35 +426,5 @@ export function TabBar({
         );
       })}
     </div>
-  );
-}
-
-/**
- * A tab's label, count and warning dot. In the toolbar row they stand in a box the tab's full height,
- * which the sliding indicator measures, so the underline spans the label and meets the row's rule;
- * before the indicator is placed, the selected tab paints its own underline there.
- */
-function TabContent({
-  toolbar,
-  selfPainted,
-  indicatorRef,
-  children,
-}: {
-  toolbar: boolean;
-  selfPainted: boolean;
-  indicatorRef?: (element: HTMLElement | null) => void;
-  children: ReactNode;
-}) {
-  if (!toolbar) return <>{children}</>;
-  return (
-    <span
-      ref={indicatorRef}
-      className={
-        'inline-flex items-center gap-2 border-y-[length:var(--tabbar-underline)] border-t-transparent ' +
-        (selfPainted ? 'border-b-[color:var(--color-indigo-accent)]' : 'border-b-transparent')
-      }
-    >
-      {children}
-    </span>
   );
 }

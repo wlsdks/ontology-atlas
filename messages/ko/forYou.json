@@ -28,7 +28,6 @@
   "groupCheck": "확인할 질문",
   "groupHarness": "Claude Code 메모리 제안",
   "groupAgeAll": "모두 {age} 전에 처음 제안",
-  "groupAgeStopped": "멈춘 지",
   "ago": "{age} 전",
   "stoppedFor": "멈춘 지 {age}",
   "stoppedForAtLeast": "멈춘 지 {age} 넘음",
@@ -98,6 +97,22 @@
       "projects_folder_change": {
         "title": "어떤 프로젝트를 열었는지 기록하기 전에 Atlas가 닫혔어요",
         "look": "그 폴더를 다시 열면 지금 무엇이 열려 있는지 보여요."
+      },
+      "ticket_write": {
+        "title": "티켓을 썼는지 기록하기 전에 Atlas가 닫혔어요",
+        "look": "티켓 화면에서 찾아보고, 없으면 다시 써 주세요."
+      },
+      "ticket_settle": {
+        "title": "남은 일을 어떻게 하기로 했는지 기록하기 전에 Atlas가 닫혔어요",
+        "look": "아직 남은 일은 티켓 화면에 보여요. 원한 것과 다르면 거기서 다시 정해 주세요."
+      },
+      "ticket_remove": {
+        "title": "{on} 티켓을 지우거나 되돌린 결과를 기록하기 전에 Atlas가 닫혔어요",
+        "look": "지금 있는지는 티켓 화면에 보여요. 없어진 티켓은 이제 되돌릴 수 없지만, 브랜치와 바꾼 내용은 그대로 있어요."
+      },
+      "tickets_rule_add": {
+        "title": "티켓 규칙을 더했는지 기록하기 전에 Atlas가 닫혔어요",
+        "look": "프로젝트의 AGENTS.md와 CLAUDE.md 끝을 확인해 주세요. 규칙이 들어간 파일에는 “Tickets”라는 부분이 있어요."
       }
     },
     "about": "대상",
@@ -108,11 +123,8 @@
     "notDismissed": "기록하지 못해서 이 항목을 그대로 두었어요.",
     "notRead": "Atlas가 자기 변경 기록을 읽지 못했어요. 끝을 알 수 없는 변경이 여기에 빠졌을 수 있어요."
   },
-  "questionLine": "{line}행",
   "answer": {
-    "does": "{agent}가 문서에 적어요. 되돌릴 수 있어요. 답과 에이전트가 읽은 파일은 에이전트 회사로 전송돼요.",
-    "language": "문서에 쓰인 언어로 적혀요.",
-    "body": "본문",
+    "does": "{agent}가 문서에 적고 {line, plural, =0 {} other {{line, number}행의 }}질문을 지워요. 되돌릴 수 있어요. 답과 에이전트가 읽은 파일은 에이전트 회사로 전송돼요.",
     "yours": "내가 쓴 답",
     "again": "다시 답하려면 여기에 적어 주세요",
     "discard": "답 버리기",
@@ -127,14 +139,14 @@
     "copy": "답 복사",
     "copied": "복사했어요",
     "copyFailed": "복사하지 못했어요",
-    "preview": "문서에 이렇게 적혀요"
+    "lineGoes": "답을 기록하면 이 줄이 지워져요",
+    "mark": "답 뒤에 영어로 날짜가 붙어요: {stamp}"
   },
   "turn": {
     "connecting": "{agent}에 연결하는 중",
     "cancel": "취소",
     "writing": "{agent}가 문서에 적는 중",
     "stop": "중지",
-    "meanwhile": "적는 동안 다른 항목을 봐도 돼요.",
     "asking": "{agent}가 허락을 기다려요",
     "seeRequest": "요청 보기",
     "written": "문서에 기록했어요",
@@ -147,7 +159,6 @@
     "unchanged": "{agent}가 끝내지 못했어요. 문서는 그대로예요.",
     "partly": "일이 다 끝나지 않았어요. 문서가 일부 바뀌었어요.",
     "unread": "{agent}가 끝냈지만 문서를 읽지 못했어요. 문서를 확인해 주세요.",
-    "noUndo": "이번에는 되돌릴 수 없어요.",
     "undoDoes": "되돌리면 질문이 다시 열려요.",
     "undoAlso": "이 문서 말고 {count, plural, =1 {{first}} =2 {{first}, {second}} other {{first}, {second} 외 {more, number}개}}도 함께 되돌려요.",
     "undoPartly": "일부만 되돌렸어요.",
@@ -219,9 +230,7 @@
   },
   "document": {
     "includes": "다루는 것",
-    "excludes": "다루지 않는 것",
-    "unverified": "이 문서의 미검증 줄",
-    "code": "코드"
+    "excludes": "다루지 않는 것"
   },
   "fact": {
     "task": "맡긴 일",
@@ -251,6 +260,7 @@
     "keep": "적용",
     "improve": "개선에서 열기",
     "notNow": "지금은 말고",
+    "tickets": "티켓에서 보기",
     "map": "지도에서 보기",
     "decide": "문서에서 정하기"
   },
@@ -261,24 +271,14 @@
   "undo": "되돌리기",
   "harnessFailed": "하네스 제안을 바꾸지 못했어요. 하네스에서 다시 해 주세요.",
   "calm": "지금 내 차례인 건 없어요",
-  "calmBody": "에이전트가 혼자 정하지 않고 남긴 것이 생기면 여기에 바로 나타나요.",
+  "calmBody": "에이전트가 멈추거나 문서가 물으면 여기에 나타나요.",
   "toReview": {
     "title": "리뷰할 것이 {count, number}개 있어요",
     "untold": "코드와 비교하지 못한 개념이 {count, number}개 있어요",
     "body": "여기서 답을 기다리는 질문은 없어요. 코드가 바뀐 뒤에도 설명이 맞는지 볼 개념이 리뷰에 모여 있어요.",
     "open": "리뷰 열기"
   },
-  "calmFacts": {
-    "title": "지금 보고 있는 것",
-    "working": "Claude Code <b>{running}개</b>가 일하는 중이고, 멈춘 것은 없어요",
-    "questions": "이 폴더의 문서 {read}개에 열린 질문은 <b>{open}개</b>예요",
-    "checked": "메모리 제안을 찾는 점검은 <b>{when}</b>에 마지막으로 했어요",
-    "todayAt": "오늘 {time}"
-  },
-  "recent": "최근에 정한 메모",
-  "recentKept": "{date} 적용 · 그 뒤 세션 {sessions}개",
-  "recentNotNow": "{date} 지금은 말고",
-  "recentNever": "{date} 그만 보기",
+  "recent": "최근에 정한 것",
   "verdict": {
     "helped": "효과 있었어요",
     "same": "변화 없었어요",
@@ -325,5 +325,12 @@
     "vault": "미검증"
   },
   "organizationRedirect": "조직 폴더에서는 내 차례가 오늘 화면에 있어서 오늘을 열었어요.",
-  "groupKept": "정할 것"
+  "groupKept": "정할 것",
+  "asks": "이 문서가 묻고 있어요",
+  "asked": "이 문서가 물었던 질문이에요",
+  "calmWorking": "Claude Code {running, number}개가 일하는 중",
+  "seeWork": "작업 화면 보기",
+  "settled": {
+    "on": "{date}에 답했어요"
+  }
 }

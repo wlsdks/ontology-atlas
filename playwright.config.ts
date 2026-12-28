@@ -90,11 +90,11 @@ const appMeasurements = POST_MERGE_SPECS.filter((file) => !inBoth.includes(file)
 const isUntimed = (file: string) => (UNTIMED_SPECS as readonly string[]).includes(file);
 const journeysOnly = runsJourneysOnly(process.env);
 
-/** The journeys start with the talk hidden, as a person who put it away has it; `test.use({ storageState: { cookies: [], origins: [] } })` starts as on a new computer. */
+/** The journeys and the probes start with the talk hidden, as a person who put it away has it; `test.use({ storageState: { cookies: [], origins: [] } })` starts as on a new computer. */
 const talkHidden = { cookies: [], origins: [{ origin: new URL(appOrigin.origin).origin, localStorage: [{ name: 'atlas.talk.open', value: 'off' }] }] };
 
 function projects(): Project[] {
-  if (runsProbes) return [{ name: 'probe', testMatch: '**/*.probe.ts', workers: 1, use: { baseURL: appOrigin.origin } }];
+  if (runsProbes) return [{ name: 'probe', testMatch: '**/*.probe.ts', workers: 1, use: { baseURL: appOrigin.origin, storageState: talkHidden } }];
   const app: Project[] = [
     // The journeys run under reduced motion, as the app honours it everywhere but the camera a person
     // drives, so no spec waits out an animation; a spec that must see motion opts back in with

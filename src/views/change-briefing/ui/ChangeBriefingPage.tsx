@@ -77,9 +77,6 @@ const PERIODS: BriefingPeriod[] = ['day', 'week', 'month', 'year', 'custom'];
 type BriefingSection = 'prs' | 'commits' | 'files' | 'mixed';
 type Grouping = 'date' | 'release';
 
-/** In-page sticky parts stop below the toolbar row that holds the tabs as well as the title bar. */
-const TOOLBAR_BELOW = '[--page-header-below:var(--page-toolbar-height)]';
-
 type ReviewTab = 'recheck' | 'unverified' | 'merged';
 
 /**
@@ -550,7 +547,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
     }
     refresh();
   }
-  const tabs = hasTabs ? <nav data-testid="changes-tabs" className="flex self-stretch">
+  const tabs = hasTabs ? <nav data-testid="changes-tabs" className="flex min-w-0">
     <TabBar placement="toolbar" idPrefix="changes" ariaLabel={t('tabs.label')} activeKey={tab ?? ''} onSelect={key => chooseTab(key === 'merged' || key === 'unverified' ? key : 'recheck')} onReselect={() => { if (tab) chooseTab(tab); }}
       items={[
         { key: 'recheck', label: recheckTab, testId: 'changes-tab-recheck' },
@@ -585,12 +582,12 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
   const mergedPanel = hasTabs ? { role: 'tabpanel', id: 'changes-tabpanel-merged', 'aria-labelledby': 'changes-tab-merged' } : {};
   /* The exported HTML cannot know the folder, so it holds the frame and no stage: the folder-less stage would flash at a restored one. */
   if (!hydrated) return withUnverified(<main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
-    <PageHeaderBar frame="page" title={pageTitle} />
+    <PageHeaderBar title={pageTitle} />
     <div className={STAGE_FRAME} />
   </main>);
   /* The example is held in memory with no repository behind it: To recheck reads its documents, and the digest has no history to read. */
   if (vault.example) return withUnverified(<main ref={mainRef} id="main" data-briefing-surface data-briefing-example className={cn(isAsking ? 'h-full min-h-0 overflow-hidden' : 'min-h-full', 'flex flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]')}>
-    <PageHeaderBar frame="page" title={pageTitle} tabs={tabs} list={listButton} />
+    <PageHeaderBar title={pageTitle} tabs={tabs} list={listButton} />
     {showsRecheck || isOpening ? recheckPanel : <div {...mergedPanel} className={`${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
       <section aria-labelledby="change-digest-title" className="space-y-3">
         <h2 id="change-digest-title" data-testid="change-digest-title" className="text-title font-[var(--font-weight-strong)]">{t('digestTitle')}</h2>
@@ -599,7 +596,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
     </div>}
   </main>);
   if (!root && !resolving) return withUnverified(<main ref={mainRef} id="main" data-briefing-surface className={cn(isAsking ? 'h-full min-h-0 overflow-hidden' : 'min-h-full', 'flex flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]')}>
-    <PageHeaderBar frame="page" title={pageTitle} tabs={tabs} list={listButton} actions={settingsButton} />
+    <PageHeaderBar title={pageTitle} tabs={tabs} list={listButton} actions={settingsButton} />
     {showsRecheck || isOpening ? recheckPanel : <div {...mergedPanel} className={STAGE_FRAME}>
       <BriefingRepositoryStage vaultHandle={vault.handle ?? null} projectSlug={boundSlug || null} docs={docs} onConnected={refresh} untrackedProject={untrackedProject} startGit={startGit} onChoose={() => void chooseRepository()} />
     </div>}
@@ -632,21 +629,18 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
   </section>;
   const digestStatus = byRelease ? null : seekingLatest ? 'loading' : summaryStatus === 'empty' ? null : summaryStatus;
   const repositoryName = (sourceChoice ?? (data?.sourceRoot || (readProject ? null : root)))?.split('/').at(-1);
-  /* The bar already opens with the folder's name: a repository of the same name is not said again, only the way to another. */
+  /* The bar already says the folder's name: a repository of the same name is not said again, only the way to another. */
   const crumbRepository = repositoryName && repositoryName !== vault.handle?.name ? repositoryName : null;
   /* With no repository, or one this Mac has not granted, there is no period to move through: the page is the stage that chooses one,
      with no scroll padding under it, so it shares the wait's centre. */
   const sourceMissing = (status === 'noSource' || isUngranted(status)) && !seekingLatest;
   const ungrantedRoot = isUngranted(status) ? data?.sourceRoot || releases.list?.sourceRoot : undefined;
-  return withUnverified(<main ref={mainScroll} id="main" data-briefing-surface className={cn('flex h-full min-h-0 scroll-pt-[calc(var(--app-title-bar-height)+var(--page-header-below,0px))] flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-body text-[color:var(--color-text-primary)]', isAsking ? 'overflow-hidden' : !sourceMissing && 'pb-8', hasTabs && TOOLBAR_BELOW)}>
+  return withUnverified(<main ref={mainScroll} id="main" data-briefing-surface className={cn('flex h-full min-h-0 scroll-pt-[calc(var(--app-title-bar-height)+var(--page-header-below,0px))] flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-body text-[color:var(--color-text-primary)]', isAsking ? 'overflow-hidden' : !sourceMissing && 'pb-8')}>
     <PageHeaderBar
-      frame="page"
       title={pageTitle}
       tabs={tabs}
       list={listButton}
-      /* The repository continues the bar's breadcrumb, after the same quiet slash the folder's name ends in. */
-      meta={sourceMissing || showsRecheck || isOpening ? undefined : <span className="flex items-baseline gap-2">
-        {crumbRepository && <span aria-hidden className="text-body leading-body text-[color:var(--color-text-quaternary)]">/</span>}
+      meta={sourceMissing || showsRecheck || isOpening ? undefined : <span className="flex items-baseline">
         <Button variant="ghost" size="sm" aria-label={repositoryName ? `${repositoryName}, ${git('changeRepository')}` : undefined} onClick={() => void chooseRepository()}>{crumbRepository ?? git(repositoryName ? 'changeRepository' : 'chooseRepository')}</Button>
       </span>}
       actions={<>

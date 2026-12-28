@@ -124,9 +124,6 @@
     "unmeasuredNoGit": "这里无法读取 Git，所以不知道文档写好之后有什么变化。请打开代码的 Git 仓库中的文件夹。",
     "openMap": "打开地图",
     "progress": "已确认 {done, number} 项",
-    "decide": "在文档中决定",
-    "decideLabel": "在文档中决定 {concept}",
-    "decideNote": "在你标记为已决定之前，问题会一直留在文档里。",
     "checkNote": "把确认时间写进文档，不会提交。",
     "uncommitted": "这份文档有尚未提交的修改。先提交，就可以回答“仍然正确”。",
     "unmarkable": "文档开头无法加入你确认的提交这一行，所以保持原样。请打开确认。",
@@ -134,10 +131,7 @@
     "openInGitLabel": "在 Git 中查看 {concept} 的文档"
   },
   "review": {
-    "backToAsked": "返回“{concept}”的文档",
-    "mapShows": "地图：“{concept}”和附近的 {count, number} 个概念。也可以从文档末尾的关系打开。",
     "asks": "“{concept}”的说明现在还符合代码吗？",
-    "asksRaised": "“{concept}”还有待决定的事项",
     "asksEdited": "“{concept}”在检查后有改动，现在的内容对吗？",
     "yes": "仍然正确",
     "yesWithoutFile": "没有文件也正确",
@@ -173,7 +167,7 @@
     },
     "heaps": {
       "new": "新增 {count}",
-      "decide": "待决定",
+      "decide": "需要重看的文档",
       "gone": "文件已删除",
       "small": "小改动",
       "tidy": "仅整理提交",
@@ -182,7 +176,6 @@
     },
     "notSure": "不确定，下一个问题",
     "list": {
-      "raised": "还有待决定的事项",
       "edited": "检查后有改动",
       "unread": "无法读取文件",
       "label": "待审阅"

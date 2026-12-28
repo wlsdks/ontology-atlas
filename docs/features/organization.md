@@ -666,7 +666,7 @@ out.
 
 ### The list, by work
 
-One body fills the page between the toolbar and the window's foot, and only its
+One body fills the page between the title bar and the window's foot, and only its
 middle scrolls. A strip of chips stands on top, the bands or the records in the
 middle, and, while something waits or runs, a foot.
 

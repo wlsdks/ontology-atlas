@@ -220,7 +220,7 @@
     "activityGroupAriaLabel": "에이전트 활동"
   },
   "recheckLine": {
-    "due": "리뷰할 것 {total} · 확인 후 변경됨 {changed} · 정할 것 {raised}",
+    "due": "리뷰할 것 {total} · 확인 후 변경됨 {changed}",
     "opensReview": "누르면 리뷰가 열려요",
     "unmeasured": "아직 코드와 대조하지 않았어요 · 코드 폴더 연결",
     "dueShort": "리뷰할 것 {total}",

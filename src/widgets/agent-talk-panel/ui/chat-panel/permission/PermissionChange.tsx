@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { spelledOut, type ProposedChange, type ProposedEdit } from '@/features/agent-talk';
+import { MOST_LINES, StepChange } from '@/shared/ui/agent-dock/step-lines';
 import { ChangedLines } from '@/shared/ui/changed-lines/changed-lines';
 import { linesBetween } from '@/shared/ui/changed-lines/lines-between';
 
@@ -36,7 +37,8 @@ function DrawnChange({ change, labels, sameText }: { change: ProposedChange; lab
   if (lines.length === 0) return <p className={NOTE}>{sameText}</p>;
   return (
     <div className="-mx-3 [--git-code-gutter:1.5rem]">
-      <ChangedLines lines={lines} labels={labels} columns={CARD_COLUMNS} />
+      {/* What is asked is shown whole: a long change is drawn part by part as it is read. */}
+      {lines.length > MOST_LINES ? <ChangedLines lines={lines} labels={labels} columns={CARD_COLUMNS} /> : <StepChange before={change.before} after={change.after} labels={labels} />}
     </div>
   );
 }

@@ -61,6 +61,7 @@ export const PROGRAMS = Object.freeze({
   [CARGO_PACKAGE]: {
     placed: (root) => sidecarPath(root, hostProgramTriple()),
     built: builtMcpProgram,
+    cargo: helperBuilds({ mcp: true }).at(-1).args,
     twins: (root) => [goldensProgram(root)],
     files: serverBuildInputs,
     digest: (root) => programDigest(root, {

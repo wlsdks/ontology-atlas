@@ -67,13 +67,6 @@ describe('TabBar', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it('keeps a pinned tab out of the scroll, with a line of its own', () => {
-    const { container } = render(<TabBar items={[{ ...ITEMS[0]!, pinned: true }, ITEMS[1]!]} activeKey="overview" onSelect={() => {}} ariaLabel="탭" placement="toolbar" />);
-    expect(screen.getByRole('tab', { name: /개요/ })).toHaveClass('sticky');
-    expect(screen.getByRole('tab', { name: /관계/ })).not.toHaveClass('sticky');
-    expect(container.querySelector('[data-selection-indicator]')).toBeNull();
-  });
-
   it('renders every tab with its label and engraved count', () => {
     render(<TabBar items={ITEMS} activeKey="overview" onSelect={() => {}} ariaLabel="탭" />);
     expect(screen.getByRole('tab', { name: /개요/ })).toBeInTheDocument();
@@ -98,7 +91,7 @@ describe('TabBar', () => {
   });
 
   it('drops its edge fade once the thumb has finished shrinking into a narrower strip', () => {
-    render(<TabBar items={ITEMS} activeKey="overview" onSelect={() => {}} ariaLabel="탭" variant="segmented" />);
+    render(<TabBar items={ITEMS} activeKey="overview" onSelect={() => {}} ariaLabel="탭" placement="toolbar" />);
     const strip = screen.getByRole('tablist');
     let content = 120;
     Object.defineProperty(strip, 'clientWidth', { configurable: true, get: () => 100 });
@@ -174,18 +167,6 @@ describe('TabBar', () => {
     expect(screen.getByText('개요').className).toContain('text-body ');
   });
 
-  it('a toolbar strip fills the toolbar row with body-lg labels and underlines the label, not the padding', () => {
-    render(<TabBar items={ITEMS} activeKey="relations" onSelect={() => {}} ariaLabel="탭" placement="toolbar" />);
-    const tab = screen.getByRole('tab', { name: /관계/ });
-    expect(tab.className).toContain('min-h-[calc(var(--page-toolbar-height)-1px)]');
-    expect(screen.getByText('개요').className).toContain('text-body-lg');
-    expect(tab.className).toContain('font-[var(--font-weight-strong)]');
-    expect(screen.getByRole('tab', { name: /개요/ }).className).toContain('font-[var(--font-weight-emphasis)]');
-    // The indicator measures the label's box, which stands the tab's full height inside its padding.
-    expect(tab.hasAttribute('data-indicator-item')).toBe(false);
-    expect(tab.querySelector('[data-indicator-item]')).toContainElement(screen.getByText('관계'));
-  });
-
   it('keeps its stretched underline in its own stacking context, which bounds the layer WebKit gives it', () => {
     for (const placement of ['default', 'header', 'toolbar'] as const) {
       const { unmount } = render(
@@ -196,9 +177,9 @@ describe('TabBar', () => {
     }
   });
 
-  it('a segmented strip keeps the tab roles and slides one raised thumb, with no underline', () => {
+  it('views of a page keep the tab roles and slides one raised thumb, with no underline', () => {
     render(
-      <TabBar items={ITEMS} activeKey="relations" onSelect={() => {}} ariaLabel="탭" variant="segmented" />,
+      <TabBar items={ITEMS} activeKey="relations" onSelect={() => {}} ariaLabel="탭" placement="toolbar" />,
     );
     const list = screen.getByRole('tablist');
     expect(list).toHaveAttribute('aria-orientation', 'horizontal');

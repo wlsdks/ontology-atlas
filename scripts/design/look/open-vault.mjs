@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { loadDesktopHarness, openFolderInApp, waitForAppScreen } from "../../lib/desktop-app/open-folder-in-app.mjs";
+import { fakeTickets } from "./tickets-stub.mjs";
 import { gitHistoryStubScripts } from "./git-history-stub.mjs";
 import { nativeStubScripts } from "./native-stubs.mjs";
 import { ownAgentFileScripts } from "./own-agent-files.mjs";
@@ -14,6 +15,8 @@ const SKIPPED_DIRECTORIES = new Set(["node_modules"]);
 export const VAULT_DIR_ENV = "UI_LOOK_VAULT_DIR";
 /** The `--do` steps as JSON, run on every route once its screen is ready. */
 export const STEPS_ENV = "UI_LOOK_STEPS";
+/** Which year My constellation is told (`tests/e2e/work-year-fixture.ts`). */
+export const WORK_YEAR_ENV = "UI_LOOK_WORK_YEAR";
 
 /** Every Markdown file under `dir`, keyed by its vault-relative path; dotfiles and dot-directories are skipped. */
 export function readVaultFiles(directory) {
@@ -44,6 +47,7 @@ export default async function openVault(page, { url, route }) {
   for (const { script, arg } of vaultDir ? gitHistoryStubScripts(vaultDir, files) : []) await page.addInitScript(script, arg);
   for (const { script, arg } of vaultDir ? await ownAgentFileScripts(vaultDir) : []) await page.addInitScript(script, arg);
 
+  await fakeTickets(page, files);
   await page.goto(`${url}${route}`, { waitUntil: "networkidle" });
   // The folder is read again on this load; the screen is ready once that folder is open.
   await waitForAppScreen(page);
