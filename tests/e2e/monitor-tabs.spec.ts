@@ -75,6 +75,28 @@ test.describe("Moving about in Work", () => {
     await expect(tab(page, "resources")).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Escape");
     await expect(openRow(page)).toHaveText(/^Export as CSV/);
+    // So it is after the rail, pressed on the place or on the session itself.
+    for (const leavesFrom of ["the place", "the session"]) {
+      if (leavesFrom === "the place") await computer(page).click();
+      await page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-workStatus").click();
+      await expect(page.getByTestId("work-place"), leavesFrom).toHaveCount(0);
+      await expect(openRow(page), leavesFrom).toHaveText(/^Export as CSV/);
+    }
+  });
+
+  test("opens this computer once for a double click, as it was left, and hands Escape's focus to its row", async ({ page }) => {
+    await openMonitorFour(page);
+    await computer(page).dblclick();
+    await tab(page, "timeline").click();
+    await page.getByTestId("timeline-unit").getByRole("radio").nth(1).click();
+    await expect.poll(() => query(page)).toContain("unit=memory");
+    await page.getByTestId("timeline-as-table").focus();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("work-place")).toHaveCount(0);
+    await expect(computer(page)).toBeFocused();
+    await computer(page).click();
+    await expect(tab(page, "timeline")).toHaveAttribute("aria-selected", "true");
+    await expect.poll(() => query(page)).toContain("unit=memory");
   });
 
   test("opens the session that was open again after another screen, and New task once that was chosen", async ({ page }) => {

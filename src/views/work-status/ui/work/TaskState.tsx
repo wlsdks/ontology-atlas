@@ -9,7 +9,7 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import type { RowStanding } from '../../model/talk/row-standing';
 import { hasEnded } from '../../model/work/work-desk';
 import { useAskQuestion } from '../ask/ask-words';
-import type { ListRow } from '../sessions/list-layout';
+import { isOnlyRunning, type ListRow } from '../sessions/list-layout';
 import { LiveStepLine } from '../sessions/StepLine';
 import { useAge } from '../sessions/use-age';
 import { useTitleOf } from './answer/asked-words';
@@ -43,9 +43,10 @@ function SessionLine({ session, ink, nowMs }: { session: ListRow; ink: string; n
   const t = useTranslations('workStatus');
   const { agent } = session;
   const newest = newestStepOf(agent)?.step ?? null;
+  if (agent.line.kind === 'ended') return <Sentence text={(age) => t('row.subagent.ended', { age })} sinceMs={agent.line.endedAtMs} nowMs={nowMs} />;
   switch (agent.state) {
     case 'working':
-      return newest === null ? t('group.working') : <LiveStepLine step={newest} room={COMMAND_ROOM} ink="secondary" className={cn(ink, '[&_code]:font-terminal [&_code]:text-code')} />;
+      return newest === null ? t(isOnlyRunning(agent) ? 'startWork.runs' : 'group.working') : <LiveStepLine step={newest} room={COMMAND_ROOM} ink="secondary" className={cn(ink, '[&_code]:font-terminal [&_code]:text-code')} />;
     case 'failed':
       return <Red>{agent.lastSignAtMs === null ? t('state.failed') : <Sentence text={(age) => t('row.failed', { age })} sinceMs={newest?.endedAtMs ?? agent.lastSignAtMs} nowMs={nowMs} />}</Red>;
     case 'quiet':
@@ -83,7 +84,7 @@ export function TaskState({ task, session, ask, chosen, isStopping, stayedListed
     if (isStopping) return t('startWork.stopping');
     if (task?.phase.is === 'failed') return <Red>{t('startWork.notStarted')}</Red>;
     if (task?.phase.is === 'making') return <Making startedAt={task.startedAt} />;
-    if (stands) return <Heard stands={stands} asked={ask ? titleOf(ask, true) : waitsForPerson(session) ? question(session.agent.ask!) : null} step={session?.agent.state === 'working' ? <SessionLine session={session} ink={ink} nowMs={nowMs} /> : null} nowMs={nowMs} />;
+    if (stands) return <Heard stands={stands} asked={ask ? titleOf(ask, true) : waitsForPerson(session) ? question(session.agent.ask!) : null} step={session?.agent.state === 'working' && !isOnlyRunning(session.agent) ? <SessionLine session={session} ink={ink} nowMs={nowMs} /> : null} nowMs={nowMs} />;
     // A request that waits here is told at once, up to ten seconds before Claude Code's own list tells of it.
     if (ask) return <span className="text-[color:var(--color-text-primary)]">{titleOf(ask, true)}</span>;
     if (waitsForPerson(session)) return <span className="text-[color:var(--color-text-primary)]">{question(session.agent.ask!)}</span>;

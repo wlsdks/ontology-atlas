@@ -234,7 +234,7 @@ test.describe("Work's agents", () => {
     await expect(stage(page)).toHaveAttribute("data-state", "quiet", { timeout: 20_000 });
     await expect(stage(page)).toContainText("quiet for 2 min");
     await setRows(page, leaves("ended"));
-    await expect(stage(page)).toHaveAttribute("data-state", "endedWithWork", { timeout: 20_000 });
+    await expect(stage(page)).toContainText("ended 2 min ago", { timeout: 20_000 });
     await expect(opened.getByTestId("monitor-opened-step")).toContainText("cat src/kept.ts");
   });
 

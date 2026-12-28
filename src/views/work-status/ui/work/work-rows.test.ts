@@ -19,6 +19,7 @@ const read = (sessions: MonitorSession[]) => {
   const keys = [...new Set(sessions.map(({ agent }) => agent.group))];
   return {
     sessions,
+    selected: null,
     board: { counts: { agents: sessions.length, subagents: 0, worktrees: sessions.length }, groups: keys.map((key) => ({ key, agents: sessions.map(({ agent }) => agent).filter(({ group }) => group === key) })) },
     inTasks: monitorOf().inTasks,
     nowMs: FIXTURE_NOW_MS,
@@ -68,6 +69,16 @@ describe('workRowsOf', () => {
     expect(rows.map(({ key }) => key)).toEqual(['away', 'here']);
     expect(rows[0]!.session?.agent.ask).not.toBeNull();
     expect(elsewhere).toEqual([]);
+  });
+
+  it('keeps the session on show listed after it ended, and says so, but no other', () => {
+    const ended = sessionOf(2, {}, { endedAtMs: FIXTURE_NOW_MS - 5000 });
+    const monitor = { ...read([sessionOf(1)]), sessions: [sessionOf(1), ended] };
+    expect(workRowsOf([], monitor, {}).elsewhere.map(({ key }) => key)).toEqual(['k1']);
+    expect(workRowsOf([], { ...monitor, selected: ended }, {}).elsewhere).toMatchObject([{ key: 'k1' }, { key: 'k2', agent: { pid: null, line: { kind: 'ended', endedAtMs: FIXTURE_NOW_MS - 5000 } } }]);
+    const { rows, elsewhere } = workRowsOf([task('two', 2, 10)], { ...monitor, selected: ended, worktrees: [{ id: 'feat-sample-2', path: '/sample/repo/.claude/worktrees/feat-sample-2' } as WorktreeRow] }, {});
+    expect(rows).toEqual([expect.objectContaining({ key: 'two', session: null, here: ['k2'] })]);
+    expect(elsewhere.map(({ key }) => key)).toEqual(['k1']);
   });
 
   it('lists a task Monitor has not read yet', () => {

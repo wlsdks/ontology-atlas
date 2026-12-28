@@ -21,7 +21,7 @@ const STEP_SIDES_PX = 144;
 export interface ElsewhereStageProps {
   monitor: Monitor;
   session: ListRow;
-  /** What it changed, under its steps, where there is no room beside them. */
+  /** What it changed, before the steps it took, where there is no room beside them. */
   changed: ReactNode;
   /** Goes to its commits, for a request to push them. */
   onSeeCommits: () => void;
@@ -89,13 +89,13 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: Else
             </>
           )}
           <Subagents subagents={agent.allSubagents} nowMs={nowMs} letters={letters} />
+          {changed}
           <LastSteps key={trail.status} row={session} trail={trail} nowMs={nowMs} isScrolled={isScrolled} above={isAsking ? null : stepNowOf(agent, nowMs)} letters={letters} />
           <BackgroundSteps steps={agent.background.map(({ step }) => step)} letters={letters} />
           <p className="flex flex-wrap gap-x-4 pt-6 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{about.map((each) => <span key={each}>{each}</span>)}</p>
           {sharedWith.length > 0 ? <p className="pt-1 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('row.shares', { who: sharedWith.join(', ') })}</p> : null}
         </div>
       </div>
-      {changed}
     </section>
   );
 }

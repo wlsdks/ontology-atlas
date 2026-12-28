@@ -7,6 +7,7 @@ import { runningTurns } from '@/shared/lib/agent-chat/running-turns';
 import { useWaitsStage } from '@/features/work-run';
 import { seatAsker } from '@/features/workarounds-fix';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { withoutRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { readStoredJson, writeStoredText } from '@/shared/lib/preferences/preference-storage/browser-storage';
@@ -114,11 +115,11 @@ function keepSessions(root: string, registry: SessionRegistry) {
  * A list the system `refused` ends no session, since it does not tell which still run: each keeps its number, and only
  * those that `agents` names are given.
  */
-function useSessionRegistry(root: string, agents: readonly RunningAgent[], worktrees: readonly WorktreeRow[], { read, refused }: { read: boolean; refused: boolean }, nowMs: number, namesOn: boolean): readonly MonitorSession[] {
+function useSessionRegistry(root: string, agents: readonly RunningAgent[], worktrees: readonly WorktreeRow[], { read, refused }: { read: boolean; refused: boolean }, nowMs: number, namesOn: boolean, openKey: string | null): readonly MonitorSession[] {
   const [registry, setRegistry] = useState(() => (keptSessions.root === root || keptSessions.root === null ? keptSessions.registry : forgetSessions(keptSessions.registry)));
   const held = namesOn ? registry : withoutSessionNames(registry);
   const unseen = refused ? held.sessions.filter(session => session.endedAtMs === null && !agents.some(agent => agent.key === session.agent.key)).map(session => session.agent) : [];
-  const current = read ? registerSessions(held, [...agents, ...unseen], nowMs, lastLeftOf(worktrees)) : held;
+  const current = read ? registerSessions(held, [...agents, ...unseen], nowMs, lastLeftOf(worktrees), openKey) : held;
   if (current !== registry) setRegistry(current);
   useEffect(() => {
     keepSessions(root, current);
@@ -126,20 +127,35 @@ function useSessionRegistry(root: string, agents: readonly RunningAgent[], workt
   return useMemo(() => (refused ? current.sessions.filter(session => agents.includes(session.agent)) : current.sessions), [refused, current, agents]);
 }
 
+type KeptComputer = Pick<MonitorAddress, 'unit' | 'span'> & { tab: 'resources' | 'timeline' };
+/** How this computer opens until the person chooses another of its two views, or the chart's unit or span. */
+const PLAIN_COMPUTER: KeptComputer = { tab: 'resources', unit: 'cpu', span: null };
+
 /** Pushes on a tab change, replaces for everything within a tab. */
-function useMonitorGo(address: MonitorAddress): MonitorGo {
+function useMonitorGo(root: string, address: MonitorAddress): MonitorGo {
   const navigate = useNavigate({ from: '/$locale/work-status' });
   const replaceSearch = useReplaceSearch<MonitorSearch>();
+  // Kept at the press, not once the address says it: a quick Escape comes before that.
+  const [computer, keepComputer] = useArrivalMemory<KeptComputer>(`work-status:computer:${root}`, PLAIN_COMPUTER);
   return useMemo(() => {
-    const replace = (next: MonitorAddress) => replaceSearch(previous => searchWith(previous, next));
-    return {
-      openTab(tab, to) {
-        void navigate({ to: '/$locale/work-status/', search: previous => withoutRouteFocus(searchWith(previous, addressOnTab(address, tab, to))), resetScroll: false });
-      },
-      select: session => replace({ ...address, session }),
-      setTimeline: patch => replace({ ...address, ...patch }),
+    // A choice made here takes the menu's marker with it, or it would read as another press of the menu.
+    const replace = (next: MonitorAddress) => replaceSearch(previous => withoutRouteFocus(searchWith(previous, next)));
+    const openTab: MonitorGo['openTab'] = (tab, to) => {
+      const { unit, span } = computer;
+      if (tab === 'resources' || tab === 'timeline') keepComputer({ tab, unit, span });
+      void navigate({ to: '/$locale/work-status/', search: previous => withoutRouteFocus(searchWith(previous, addressOnTab(address, tab, tab === 'timeline' ? { unit, span, ...to } : to))), resetScroll: false });
     };
-  }, [address, navigate, replaceSearch]);
+    return {
+      openTab,
+      openComputer: () => openTab(computer.tab),
+      select: session => replace({ ...address, session }),
+      setTimeline(patch) {
+        const next = { ...address, ...patch };
+        keepComputer({ tab: 'timeline', unit: next.unit, span: next.span });
+        replace(next);
+      },
+    };
+  }, [address, computer, keepComputer, navigate, replaceSearch]);
 }
 
 /** An unknown session leaves the address once the sessions are read. */
@@ -216,7 +232,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const board = useRunningBoard(input, loadMemory.hands, list && names);
   const agents = useMemo(() => boardAgents(board), [board]);
   const processesUnread = whyProcessesUnread(snapshot);
-  const sessions = useSessionRegistry(root, agents, worktrees, { read: snapshot !== null, refused: processesUnread !== null }, nowMs, list && names);
+  const sessions = useSessionRegistry(root, agents, worktrees, { read: snapshot !== null, refused: processesUnread !== null }, nowMs, list && names, address.session);
   const waits = useMemo(() => waitingSessions(sessions), [sessions]);
 
   // A request drawn in the list is answered there: the work card asking the same steps aside.
@@ -260,7 +276,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const map = useMemo(() => mapOfRepository(vaultRoot, codeFolder, worktrees.map(worktree => worktree.path)), [vaultRoot, codeFolder, worktrees]);
   const platform = platformOf(snapshot, navigator.userAgent);
   const reading = (isUsable && snapshot === null) || (sessionList.status === 'pending' && processesUnread === null);
-  const go = useMonitorGo(address);
+  const go = useMonitorGo(root, address);
   useAddressCorrections(address, { reading: reading || processesUnread !== null, sessions }, go);
   useSelectArriving(arrival.notFound, sessions, address, go.select);
 

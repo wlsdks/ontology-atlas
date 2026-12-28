@@ -5,11 +5,12 @@ import { cn } from '@/shared/lib/cn';
 import { useOpenFolderManifest } from '@/entities/vault-session';
 import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
+import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { PageHeaderBar } from '@/shared/ui';
 
-import type { Monitor } from '../../model/monitor-view';
+import type { Monitor, MonitorSession } from '../../model/monitor-view';
 import type { SessionListLine } from '../../model/session-list-line';
 import { useOpenArrivingTask } from '../../model/use-arriving-session';
 import { agentTerminalOf, NEW_TASK, plainTerminalsOf, programStateOf, shownPlainOf, stageContinues } from '../../model/work/work-desk';
@@ -67,6 +68,16 @@ const branchWords = (branch: string) => (branch.split('/').at(-1) ?? branch).rep
 const LIST_BUTTON_X = 212;
 const HEAD_X = 259;
 
+/** `names` is a list of session keys, each with its task's name. */
+function withTaskNames(monitor: Monitor, names: string): Monitor {
+  const nameOf = new Map(JSON.parse(names) as [string, string][]);
+  const renamed = <Session extends MonitorSession>(session: Session): Session => {
+    const name = nameOf.get(session.key) ?? session.name;
+    return name === session.name ? session : { ...session, name };
+  };
+  return { ...monitor, sessions: monitor.sessions.map(renamed), selected: monitor.selected && renamed(monitor.selected) };
+}
+
 /** The chosen folder cannot be read, or none is chosen. A task that was started keeps its row and its terminals. */
 export interface UnusableFolder {
   /** Why no new task can start in it. */
@@ -122,6 +133,10 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const repositoryOf = (row: WorkRow) => (row.kind === 'task' && row.task.repository !== root ? folderName(row.task.repository) : null);
   const nameOf = (row: WorkRow) => (row.kind === 'session' ? row.session.name : row.task.name || row.task.title || row.session?.name || branchWords(row.task.branch));
 
+  // Beside the list a task's agent has the task's name, as in it.
+  const taskNames = JSON.stringify(work.rows.flatMap((row) => (row.kind === 'task' && row.session ? [[row.session.key, nameOf(row)]] : [])));
+  const named = useMemo(() => withTaskNames(monitor, taskNames), [monitor, taskNames]);
+
   // What opens first is settled once, when both the tasks and who waits are known; from then on only a press opens.
   const isKnown = state.tasks !== null && !reading;
   const isShown = state.isPlaced || isKnown;
@@ -132,7 +147,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   // The first drawing shows it already: a row drawn for another one would slide away under the hand.
   const [lastTask] = useState(readLastTask);
   const opensFirst = selectedTask ?? longestWait ?? state.open ?? lastTaskOf(lastTask, state.tasks ?? [])?.id ?? newest;
-  const [presses, setPresses] = useState(0);
+  // Of New task; `null` until something was chosen, so a first arrival is told from a pane that emptied by itself.
+  const [presses, setPresses] = useState<number | null>(null);
   // A choice made on another screen is followed once: a session Monitor later finds in another folder moves no view.
   const followed = useRef<string | null>(null);
   const selectedKey = selected?.key ?? null;
@@ -145,14 +161,22 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     if (!state.isPlaced && isKnown) desk.openTask(opensFirst);
   }, [desk, state.isPlaced, isKnown, selectedKey, selectedTask, opensFirst]);
 
-  const elsewhere = place === null && selected && !selectedTask ? (listRowsOf(monitor.board, monitor.sessions).find(({ key }) => key === selected.key) ?? null) : null;
+  // The agent of the open task that just ended is still the task's, not another terminal's.
+  const isOpenTasks = work.rows.some((row) => row.kind === 'task' && row.key === state.open && row.session === null && selected !== null && row.here.includes(selected.key));
+  const elsewhere = place === null && selected && !selectedTask && !isOpenTasks ? ([...work.elsewhere, ...listRowsOf(monitor.board, monitor.sessions)].find(({ key }) => key === selected.key) ?? null) : null;
   const openTask = state.isPlaced ? state.open : isKnown ? opensFirst : null;
   const shown = elsewhere || place ? null : (work.rows.find((row) => row.kind === 'task' && row.key === openTask) ?? null);
   const chosen = elsewhere?.key ?? shown?.key ?? null;
+  const [chosenBefore, setChosenBefore] = useState<string | null>(null);
+  if (chosenBefore !== chosen) {
+    setChosenBefore(chosen);
+    // What was open may go by itself: the box then takes no typing meant for it.
+    if (chosen !== null) setPresses(0);
+  }
 
   // What ended in the conversation the person is looking at is seen, in a task or in another terminal. Asked again on Monitor's clock, for the window that comes back to the front.
   const inView = elsewhere ?? (shown?.kind === 'task' ? shown.session : null);
-  const unseenKey = inView?.agent.state === 'finished' ? inView.agent.seenKey : null;
+  const unseenKey = inView?.agent.state === 'finished' || inView?.agent.state === 'endedWithWork' ? inView.agent.seenKey : null;
   const { onSeen } = monitor.actions;
   useEffect(() => {
     if (unseenKey && document.hasFocus()) onSeen(unseenKey);
@@ -204,6 +228,14 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const changedThere = elsewhere === null ? undefined : monitor.activity.get(elsewhere.agent.worktreeId ?? '');
   const changesThere = changedThere !== undefined && hasChanges(changedThere) && monitor.worktrees.some(({ id }) => id === elsewhere?.agent.worktreeId);
   const { room, open: stands, press: fold, listRef, resultRef, listButtonRef, resultButtonRef } = usePanels(task !== null || (changesThere && 'both'));
+  // The place first, as its own row does: a session open before it, or marked on it, is then in the pane.
+  useScreenEscape(selected !== null || place !== null, () => {
+    if (place) go.openTab('sessions');
+    else go.select(null);
+    // The keyboard stays by what it left; one that typed in a terminal goes back to it.
+    const row = place === null ? `[data-row-button="${CSS.escape(chosen ?? '')}"]` : `[data-place="${place === 'worktrees' ? place : 'computer'}"]`;
+    if (desk.focused() === null) listRef.current?.querySelector<HTMLElement>(row)?.focus({ preventScroll: true });
+  });
   // Asked for on one session: another one opened later is not scrolled to its commits.
   const [commitsAskedOf, setCommitsAskedOf] = useState({ key: '', times: 0 });
   const commitsAsked = commitsAskedOf.key === elsewhere?.key ? commitsAskedOf.times : 0;
@@ -361,7 +393,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             notice={<><LostLines lost={state.lost} isKeptOn={state.isLostKeptOn} onClear={() => void desk.clearLost()} />{notice}</>}
             freeGb={freeGb}
             onNew={() => {
-              setPresses(presses + 1);
+              setPresses((presses ?? 0) + 1);
               desk.openTask(NEW_TASK);
               select(null);
             }}
@@ -378,13 +410,13 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
           {task && projects ? <ProjectLine task={task} project={projects.nameOf(task.repository)} /> : null}
           <div className="flex min-h-0 flex-1">
             {place ? (
-              <PlaceStage monitor={monitor} place={place} conflicts={conflicts} listWidth={stands.list ? LIST_WIDTH : 0} notice={stands.list ? null : notice} />
+              <PlaceStage monitor={named} place={place} conflicts={conflicts} listWidth={stands.list ? LIST_WIDTH : 0} notice={stands.list ? null : notice} />
             ) : elsewhere ? (
               <ElsewhereStage
                 key={elsewhere.key}
-                monitor={monitor}
+                monitor={named}
                 session={elsewhere}
-                changed={changesThere && room !== 'both' ? <ElsewhereChanged monitor={monitor} session={elsewhere} form="under" commitsAsked={commitsAsked} /> : null}
+                changed={changesThere && room !== 'both' ? <ElsewhereChanged monitor={monitor} session={elsewhere} form="over" commitsAsked={commitsAsked} /> : null}
                 onSeeCommits={() => {
                   if (room === 'both' && !stands.result) fold('result');
                   setCommitsAskedOf({ key: elsewhere.key, times: commitsAsked + 1 });
@@ -398,7 +430,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
                 hasSeveralProjects={projects !== null}
                 onChooseFolder={onChooseFolder}
                 // With no task the box has the typing focus on arrival, as from a press; the first press on New then counts as another.
-                box={<TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} projects={projects} unusable={unusable?.says} word={t('start')} presses={presses > 0 ? presses + 1 : Number(work.rows.length === 0)} desk={desk} state={state} nowMs={nowMs} />}
+                box={<TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} projects={projects} unusable={unusable?.says} word={t('start')} presses={presses === null ? Number(work.rows.length === 0) : presses && presses + 1} desk={desk} state={state} nowMs={nowMs} />}
                 changed={unusable ? null : <ChangedElsewhere monitor={monitor} taskIn={taskIn} onOpenTask={desk.openTask} />}
               />
             ) : null}

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { writeLoadRead } from '@/shared/lib/preferences/work-status-preferences';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import { Button, Select } from '@/shared/ui';
@@ -83,7 +84,7 @@ function ChartedSelect({ sessions, charted, onChoose }: { sessions: readonly Mon
 function ChartPane({ monitor, choosesInHeading, size, box, off, codeAdvance }: { monitor: Monitor; /** No watch list stands beside the chart. */ choosesInHeading: boolean; size: TimelineSize; box: Box | null; off: boolean; codeAdvance: number }) {
   const t = useTranslations('workStatus');
   const { address, go, load } = monitor;
-  const [asTable, setAsTable] = useState(false);
+  const [asTable, setAsTable] = useArrivalMemory(`work-status:chart-table:${monitor.root}`, false);
 
   const [pointedMs, setPointedMs] = useState<number | null>(null);
   const [heldMs, setHeldMs] = useState(address.at);

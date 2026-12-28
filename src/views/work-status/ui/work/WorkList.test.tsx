@@ -28,7 +28,7 @@ vi.mock('./answer/page-asks', async () => {
 const outside: RunningAsk = { kind: 'outside', tool: 'claudeCode', waitsFor: 'approval', terminal: null, folder: '/sample/repo', question: 'Go on?', push: null, step: null, sinceMs: 0 };
 const atlas: RunningAsk = { kind: 'atlas', waitKey: 's:1', question: { kind: 'command' }, line: null, command: 'ls', path: null, notCommitted: null, choices: ['allow_once', 'reject_once'], openThere: false, folder: null, sinceMs: 0 };
 const waiting = (number: number, ask: RunningAsk): ListRow => ({ ...sessionOf(number, { group: 'needsYou', state: ask.kind === 'atlas' ? 'asks' : 'waitingApproval', ask } satisfies Partial<RunningAgent>), group: 'needsYou' });
-const taskRow = (session: ListRow | null): WorkRow => ({ kind: 'task', key: startedTask.id, task: startedTask, session });
+const taskRow = (session: ListRow | null): WorkRow => ({ kind: 'task', key: startedTask.id, task: startedTask, session, here: [] });
 
 function drawList(rows: WorkRow[], continuesThere: string | null = null, changes: TaskChangesRead | null = null, spell: Partial<TaskSpell> = {}, open: { chosen: string; stands: RowStanding; readAtMs?: number } | null = null, came: RowCame | null = null) {
   const list = (shown: WorkRow[], elsewhere: ListRow[] = []) => (
@@ -93,7 +93,7 @@ it('asks the question itself where no command is known, or where the last comman
 
 it('says a new state at once under the hand, while no row moves or changes its height', () => {
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(48);
-  const works = (key: string): WorkRow => ({ kind: 'task', key, task: { ...startedTask, id: key }, session: null });
+  const works = (key: string): WorkRow => ({ kind: 'task', key, task: { ...startedTask, id: key }, session: null, here: [] });
   const asking = { ...works('b'), session: asks('ls') };
   const { show } = drawList([works('a'), works('b')]);
   fireEvent.pointerDown(rows()[1]!);
@@ -167,7 +167,7 @@ it('calls an agent that Continue opened and nobody has written to yet idle, neve
 });
 
 it.each([[null, 1], [startedTask.id, 0]])('offers Continue in the row only where the stage does not (%s)', (continuesThere, times) => {
-  drawList([{ kind: 'task', key: startedTask.id, task: { ...startedTask, terminals: [], canContinue: true }, session: null }], continuesThere);
+  drawList([{ kind: 'task', key: startedTask.id, task: { ...startedTask, terminals: [], canContinue: true }, session: null, here: [] }], continuesThere);
   expect(screen.queryAllByTestId('work-row-continue')).toHaveLength(times);
 });
 
@@ -194,7 +194,7 @@ it('says where to answer a request nobody can name', () => {
 
 it.each(['working', 'finished'] as const)('says that the folder of an agent still %s is not in place', (state) => {
   const session = { ...sessionOf(1, { state }), group: 'working' } as ListRow;
-  drawList([{ kind: 'task', key: startedTask.id, task: { ...startedTask, place: { is: 'gone', branchIsThere: true } }, session }]);
+  drawList([{ kind: 'task', key: startedTask.id, task: { ...startedTask, place: { is: 'gone', branchIsThere: true } }, session, here: [] }]);
   expect(screen.getByTestId('work-task-state')).toHaveTextContent(/^Folder not in place$/);
   expect(glyphs()).toEqual(['stopped']);
 });

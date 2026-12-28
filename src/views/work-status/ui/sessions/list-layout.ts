@@ -6,6 +6,9 @@ export interface ListRow extends MonitorSession {
   group: RunningGroupKey;
 }
 
+/** Its program runs, and no list tells what its session does: it is not said to work. */
+export const isOnlyRunning = ({ state, isListed, tool }: RunningAgent): boolean => state === 'working' && !isListed && tool !== 'atlas';
+
 const PLACE: Record<RunningAgent['state'], number> = {
   asks: 0,
   waitingApproval: 0,

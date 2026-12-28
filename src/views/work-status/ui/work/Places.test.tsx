@@ -31,15 +31,15 @@ it('leaves this computer out on Linux, which tells nothing of it, and keeps the 
 });
 
 it.each([
-  ['work-computer', 'sessions', 'resources'],
+  ['work-computer', 'sessions', 'computer'],
   ['work-computer', 'resources', 'sessions'],
   ['work-computer', 'timeline', 'sessions'],
-  ['work-computer', 'worktrees', 'resources'],
+  ['work-computer', 'worktrees', 'computer'],
   ['work-worktrees', 'sessions', 'worktrees'],
   ['work-worktrees', 'worktrees', 'sessions'],
 ] as const)('goes with a press on %s while %s is shown to %s', (row, place, to) => {
   const openTab = vi.fn();
-  draw('en', { go: { ...monitorOf({}).go, openTab } }, place);
+  draw('en', { go: { ...monitorOf({}).go, openTab, openComputer: () => openTab('computer') } }, place);
   fireEvent.click(screen.getByTestId(row));
   expect(openTab).toHaveBeenCalledExactlyOnceWith(to);
 });

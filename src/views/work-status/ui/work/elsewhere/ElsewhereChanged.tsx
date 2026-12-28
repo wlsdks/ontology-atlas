@@ -21,8 +21,8 @@ const ROW_CLASS = 'flex h-6 min-w-0 items-center gap-4 px-4';
 const SAID_CLASS = 'px-4 py-2.5 text-body leading-body text-[color:var(--color-text-secondary)]';
 const PART_CLASS = 'border-t border-[color:var(--color-divider)] pb-2';
 
-/** What a session changed, drawn once there is something (`hasChanges`): its files not committed, the concepts that cite them, and its commits. `beside` its steps it is the panel a task's result has, else a card under them. */
-export function ElsewhereChanged({ ref, monitor, session, form, commitsAsked }: { ref?: RefObject<HTMLElement | null>; monitor: Monitor; session: ListRow; form: 'beside' | 'under'; /** Rises when its commits were asked for from its request. */ commitsAsked: number }) {
+/** What a session changed, drawn once there is something (`hasChanges`): its files not committed, the concepts that cite them, and its commits. `beside` its steps it is the panel a task's result has, else a card over them. */
+export function ElsewhereChanged({ ref, monitor, session, form, commitsAsked }: { ref?: RefObject<HTMLElement | null>; monitor: Monitor; session: ListRow; form: 'beside' | 'over'; /** Rises when its commits were asked for from its request. */ commitsAsked: number }) {
   const t = useTranslations('workStatus');
   const inner = useRef<HTMLDivElement>(null);
   const commitsRef = useRef<HTMLElement>(null);
@@ -37,7 +37,7 @@ export function ElsewhereChanged({ ref, monitor, session, form, commitsAsked }: 
   const commits = read.onBase ? [] : (read.commits ?? []);
   const latest = openedFiles(session.agent, read);
   return (
-    <aside ref={ref} aria-label={t('side.files')} data-testid="work-elsewhere-changed" className={form === 'beside' ? 'min-h-0 w-[clamp(23.75rem,28vw,40rem)] flex-none overflow-y-auto border-l border-[color:var(--color-divider)] bg-[color:var(--color-elevated)]' : 'mx-5 mb-5 rounded-panel bg-[color:var(--color-elevated)] pb-1'}>
+    <aside ref={ref} aria-label={t('side.files')} data-testid="work-elsewhere-changed" className={form === 'beside' ? 'min-h-0 w-[clamp(23.75rem,28vw,40rem)] flex-none overflow-y-auto border-l border-[color:var(--color-divider)] bg-[color:var(--color-elevated)]' : 'mt-6 rounded-panel bg-[color:var(--color-elevated)] pb-1'}>
       <div ref={inner}>
         {count === null ? <p className={SAID_CLASS}>{t('computer.verdict.unread')}</p>
           : count === 0 ? <p className={SAID_CLASS}>{t('startWork.pane.none')}</p>

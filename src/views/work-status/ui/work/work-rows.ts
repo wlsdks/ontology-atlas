@@ -8,8 +8,8 @@ import { listRowsOf, type ListRow } from '../sessions/list-layout';
 const READ_BEFORE_END_MS = 4000;
 
 export type WorkRow =
-  /** `session` is the task's agent as Monitor reads it, once it does. */
-  | { kind: 'task'; key: string; task: StartedTask; session: ListRow | null }
+  /** `session` is the task's agent as Monitor reads it, once it does; `here` every session read in its folder, by key. */
+  | { kind: 'task'; key: string; task: StartedTask; session: ListRow | null; here: readonly string[] }
   /** An agent started elsewhere that waits for the person: it stands among the tasks while it does. */
   | { kind: 'session'; key: string; session: ListRow };
 
@@ -17,6 +17,13 @@ export interface WorkRows {
   rows: WorkRow[];
   /** Agents started elsewhere that wait for nothing. */
   elsewhere: ListRow[];
+}
+
+/** The session on show, once the board tells of it no more: it ended, and says so until the person opens something else. */
+function endedOnShow({ selected }: Pick<Monitor, 'selected'>, listed: readonly ListRow[]): ListRow[] {
+  if (selected === null || selected.endedAtMs === null || listed.some(({ key }) => key === selected.key)) return [];
+  const { agent, endedAtMs } = selected;
+  return [{ ...selected, group: 'idle', agent: { ...agent, pid: null, state: 'idle', group: 'idle', line: { kind: 'ended', endedAtMs, files: null, sinceMs: null }, sharesWith: [], seenKey: null } }];
 }
 
 export const waitsForPerson = (session: ListRow | null): session is ListRow => session !== null && session.group === 'needsYou' && session.agent.ask !== null;
@@ -55,10 +62,11 @@ const waitingSince = ({ session }: WorkRow): number => (waitsForPerson(session) 
  * newest start to the oldest, so a row's place says nothing that changes while its agent works.
  * `endedAtMs` is when each task's agent was seen to end: one that has just ended no longer waits.
  */
-export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, inTasks, worktrees, nowMs }: Pick<Monitor, 'board' | 'sessions' | 'inTasks' | 'worktrees' | 'nowMs'>, endedAtMs: Readonly<Record<string, number>>): WorkRows {
+export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, selected, inTasks, worktrees, nowMs }: Pick<Monitor, 'board' | 'sessions' | 'selected' | 'inTasks' | 'worktrees' | 'nowMs'>, endedAtMs: Readonly<Record<string, number>>): WorkRows {
   const folderOf = new Map(worktrees.map(({ id, path }) => [id, trimSlash(path)]));
   const inFolder = new Map<string, ListRow[]>();
-  const listed = listRowsOf(board, sessions);
+  const onBoard = listRowsOf(board, sessions);
+  const listed = [...onBoard, ...endedOnShow({ selected }, onBoard)];
   for (const row of listed) {
     const folder = row.agent.worktreeId === null ? null : (folderOf.get(row.agent.worktreeId) ?? row.agent.folder);
     if (folder) inFolder.set(trimSlash(folder), [...(inFolder.get(trimSlash(folder)) ?? []), row]);
@@ -72,7 +80,7 @@ export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, inT
     // The board puts who needs the person first and an ended session last. One that stands elsewhere and ran a command here says nothing of the task.
     const hasJustEnded = nowMs < (endedAtMs[task.id] ?? -Infinity) + READ_BEFORE_END_MS;
     const session = hasJustEnded ? null : (here.find((row) => row.endedAtMs === null && !row.agent.isVisitor) ?? null);
-    return { kind: 'task', key: task.id, task, session };
+    return { kind: 'task', key: task.id, task, session, here: here.map(({ key }) => key) };
   });
   const others = listed.filter((row) => !ofTask.has(row));
   rows.push(...others.filter(waitsForPerson).map((session): WorkRow => ({ kind: 'session', key: session.key, session })));

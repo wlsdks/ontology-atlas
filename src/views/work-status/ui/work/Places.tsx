@@ -17,15 +17,15 @@ export function Places({ monitor, place, freeGb }: { monitor: Monitor; place: Mo
   const t = useTranslations('workStatus');
   const { go } = monitor;
   // Pressed while it is open, a place gives way to the work that was there before.
-  const open = (tab: MonitorTab, isOpen: boolean) => go.openTab(isOpen ? 'sessions' : tab);
+  const close = () => go.openTab('sessions');
   const isOnTrees = place === 'worktrees';
   const isOnComputer = place === 'resources' || place === 'timeline';
   return (
     <div className="flex-none border-t border-[color:var(--color-divider)] py-2">
-      <PlaceRow icon={GitBranch} testId="work-worktrees" name={t('tab.worktrees')} isOpen={isOnTrees} onPress={() => open('worktrees', isOnTrees)}><TreesWords monitor={monitor} /></PlaceRow>
-      {/* Linux tells neither load nor ports, so there is nothing to open. */}
+      <PlaceRow icon={GitBranch} testId="work-worktrees" name={t('tab.worktrees')} isOpen={isOnTrees} onPress={isOnTrees ? close : () => go.openTab('worktrees')}><TreesWords monitor={monitor} /></PlaceRow>
+      {/* Linux tells neither load nor ports, so there is nothing to open. A disk that runs short is freed in Resources. */}
       {monitor.platform === 'linux' ? null : (
-        <PlaceRow icon={ComputerMark} testId="work-computer" name={t('startWork.computer')} isOpen={isOnComputer} onPress={() => open('resources', isOnComputer)}><ComputerWords monitor={monitor} freeGb={freeGb} /></PlaceRow>
+        <PlaceRow icon={ComputerMark} testId="work-computer" name={t('startWork.computer')} isOpen={isOnComputer} onPress={isOnComputer ? close : freeGb === null ? go.openComputer : () => go.openTab('resources')}><ComputerWords monitor={monitor} freeGb={freeGb} /></PlaceRow>
       )}
     </div>
   );
@@ -34,7 +34,10 @@ export function Places({ monitor, place, freeGb }: { monitor: Monitor; place: Mo
 function PlaceRow({ icon: Icon, testId, name, isOpen, onPress, children }: { icon: LucideIcon; testId: string; name: string; isOpen: boolean; onPress: () => void; children: ReactNode }) {
   return (
     <div className={rowClass(isOpen)}>
-      <button type="button" data-testid={testId} aria-current={isOpen || undefined} onClick={onPress} className={cn('grid h-12 grid-cols-[0.875rem_minmax(0,1fr)] content-center items-center gap-x-2.25', rowPressClass(isOpen))}>
+      <button type="button" data-testid={testId} data-place={testId === 'work-worktrees' ? 'worktrees' : 'computer'} aria-current={isOpen || undefined} onClick={(event) => {
+        // The second press of a double click would take back what the first one opened.
+        if (event.detail < 2) onPress();
+      }} className={cn('grid h-12 grid-cols-[0.875rem_minmax(0,1fr)] content-center items-center gap-x-2.25', rowPressClass(isOpen))}>
         <Icon size={ICON_SIZE.md} aria-hidden className={isOpen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]'} />
         <span className={cn('truncate text-body-lg leading-body-lg', isOpen ? 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
         <span className={cn('col-start-2 truncate text-label leading-label tabular-nums', isOpen ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>{children}</span>

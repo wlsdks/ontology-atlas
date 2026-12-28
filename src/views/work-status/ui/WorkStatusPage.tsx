@@ -9,7 +9,6 @@ import { cn } from '@/shared/lib/cn';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
-import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isUngranted, isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-status';
@@ -180,12 +179,8 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
 function MonitorScreen({ comparedRoot, readAtMs, isStopped, isWhereArrived, onChooseFolder, ...read }: MonitorRead & { isWhereArrived: boolean; comparedRoot: string | null; readAtMs: number; isStopped: boolean; onChooseFolder: () => void }) {
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
-  const monitor = useMonitor(read);
-  const { address, selected, go, switches, load: { namesGone } } = monitor;
-  const { tab } = address;
-  useKeptSession(monitor.root, address, go.select);
-  // The place first, as its own row does: a session open before it, or marked on it, is then in the pane.
-  useScreenEscape(selected !== null || tab !== 'sessions', () => (tab === 'sessions' ? go.select(null) : go.openTab('sessions')));
+  const monitor = useMonitor({ ...read, search: useKeptSession(read.search, read.root) });
+  const { address: { tab }, switches, load: { namesGone } } = monitor;
   useEffect(() => {
     if (namesGone || !switches.list || !switches.names || !switches.steps) forgetPorts();
   }, [namesGone, switches.list, switches.names, switches.steps]);

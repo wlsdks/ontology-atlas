@@ -67,7 +67,7 @@
   "names": {
     "status": "Work shows the name {tool} gives each session, so you can match it to the terminal or window it runs in. A name can be a title {tool} wrote from your conversation. Atlas keeps the last names it read in memory until you switch names or the session list off, or quit the app; it never writes them to a file or a log, sends them anywhere, or gives them to an agent.",
     "off": "Atlas does not read session names. It calls a session by its tool and number, such as {example}.",
-    "needsList": "Session names come from the session list, which is off."
+    "needsList": "Needs Session status, which is off."
   },
   "pulse": {
     "status": "While Work is open, macOS tells Atlas each time a file changes in one of this repository's worktrees, and Atlas counts the changes. While Git is in front, it does so for the open folder's worktree. It does not open the files and keeps no file name. Changes inside .git and to files Git ignores are not counted. Counts stay in memory for an hour.",

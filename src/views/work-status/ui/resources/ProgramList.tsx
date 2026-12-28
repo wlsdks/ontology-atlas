@@ -129,6 +129,7 @@ export function ProgramList({ sample, sessions, size, isStacked, selected, areCo
           <li data-testid="monitor-programs-small" className="flex items-center" style={{ height }}>
             <span className="flex flex-none flex-wrap gap-1" style={{ width: form.name }}>{small.map(({ key, number, hue }) => <SessionTile key={key} number={number} hue={hue} />)}</span>
             <span className="w-30 flex-none text-right tabular-nums text-[color:var(--color-text-tertiary)]">{t('resources.under', { value: '0.1' })}</span>
+            <span className="ml-5.5 min-w-0 flex-1 truncate text-[color:var(--color-text-secondary)]">{small.map(({ name }) => name).join(', ')}</span>
           </li>
         ) : null}
       </ul>

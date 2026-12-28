@@ -44,6 +44,8 @@ export interface MonitorAddress {
 export interface MonitorGo {
   /** Pushes one history entry. */
   openTab(tab: MonitorTab, to?: { session?: string | null; at?: number | null }): void;
+  /** This computer, on the view it was left on. */
+  openComputer(): void;
   /** Replaces the entry. */
   select(session: string | null): void;
   /** Replaces the entry; what `patch` leaves out stays. */

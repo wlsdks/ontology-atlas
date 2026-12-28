@@ -97,10 +97,10 @@ function elsewhereIn(pid: number, agent: Partial<RunningAgent> = {}, patch: Part
   return monitorOf({ sessions: [session], selected: session, activity: new Map([[id, activity]]), worktrees: [{ id, path: `/sample/${pid}`, branch: 'fix/pay' } as WorktreeRow], board: { groups: [{ key: agent.ask ? 'needsYou' : 'working', agents: [session.agent] }], counts: { agents: 1, subagents: 0, worktrees: 1 } }, ...patch });
 }
 
-it('marks what ended in another terminal as seen while it is open', async () => {
+it.each(['finished', 'endedWithWork'] as const)('marks what ended in another terminal as seen while it is open (%s)', async (state) => {
   vi.spyOn(document, 'hasFocus').mockReturnValue(true);
   await workDesk.refresh();
-  const monitor = elsewhereIn(1, { state: 'finished', seenKey: 'end-1' });
+  const monitor = elsewhereIn(1, { state, seenKey: 'end-1' });
   const onSeen = vi.fn();
   render(
     <IntlProvider locale="en" messages={en}>
@@ -109,6 +109,46 @@ it('marks what ended in another terminal as seen while it is open', async () => 
   );
   await screen.findByTestId('work-elsewhere-stage');
   expect(onSeen).toHaveBeenCalledWith('end-1');
+});
+
+const NOBODY = { groups: [], counts: { agents: 0, subagents: 0, worktrees: 1 } };
+
+it('stays on a session that ends while it is open, and hands the typing focus to no box', async () => {
+  listed = [];
+  onTestFinished(() => void (listed = [first, second]));
+  await workDesk.refresh();
+  const drawn = (monitor: Monitor) => (
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen isWhereArrived monitor={monitor} notice={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>
+  );
+  const open = elsewhereIn(1);
+  const { rerender } = render(drawn(open));
+  await screen.findByTestId('work-elsewhere-stage');
+  const ended = { ...open.selected!, endedAtMs: open.nowMs - 10_000 };
+  rerender(drawn({ ...open, board: NOBODY, sessions: [ended], selected: ended }));
+  expect(screen.getByTestId('work-elsewhere-stage')).toHaveTextContent('ended 10 s ago');
+  expect(rowOf('k1')).toHaveAttribute('aria-current', 'true');
+  expect(rowOf('k1')).toHaveTextContent('ended 10 s ago');
+  // Its address is let go, as after a reload.
+  rerender(drawn({ ...open, board: NOBODY, sessions: [], selected: null }));
+  expect(await screen.findByTestId('work-box-text')).not.toHaveFocus();
+});
+
+it('keeps a task open whose agent has just ended, though the board still tells of the agent', async () => {
+  await workDesk.refresh();
+  const running = choosing(first);
+  const at = (monitor: Monitor) => (
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen isWhereArrived monitor={monitor} notice={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>
+  );
+  const { rerender } = render(at(running));
+  await screen.findByTestId('work-task');
+  const session = { ...running.selected!, endedAtMs: running.nowMs - 1000 };
+  rerender(at({ ...running, sessions: [session], selected: session }));
+  expect(screen.queryByTestId('work-elsewhere-stage')).toBeNull();
+  expect(screen.getByTestId('work-task')).toHaveAttribute('data-task', 'first');
 });
 
 it('goes to the commits of the session they were asked for on, not of the one opened next', async () => {

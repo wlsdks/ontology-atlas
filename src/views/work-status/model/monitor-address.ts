@@ -32,7 +32,7 @@ export function searchWith(previous: MonitorSearch, address: MonitorAddress): Mo
   };
 }
 
-/** Another tab with the same session, or with `to`'s; a moment is named only by who opens Timeline at it. */
-export function addressOnTab(address: MonitorAddress, tab: MonitorTab, to: { session?: string | null; at?: number | null } = {}): MonitorAddress {
-  return { ...PLAIN_ADDRESS, tab, session: to.session === undefined ? address.session : to.session, at: to.at ?? null };
+/** Another tab with the same session, or with `to`'s; a moment is named only by who opens Timeline at it, its unit and span as it was left. */
+export function addressOnTab(address: MonitorAddress, tab: MonitorTab, to: Partial<Omit<MonitorAddress, 'tab'>> = {}): MonitorAddress {
+  return { ...PLAIN_ADDRESS, ...to, tab, session: to.session === undefined ? address.session : to.session };
 }
