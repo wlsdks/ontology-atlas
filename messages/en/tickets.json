@@ -241,7 +241,7 @@
       "left": "skipped or not checked"
     },
     "add": "Add to this project’s rules",
-    "adds": "Adds the text below to the end of <file></file>.",
+    "adds": "Adds the text below to <file></file>.",
     "addsNew": "Makes the file <file></file> with the text below.",
     "both": "<first></first> and <second></second>",
     "have": "<file></file> has it already.",

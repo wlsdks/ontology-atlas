@@ -241,7 +241,7 @@
       "left": "略过的或没能确认的"
     },
     "add": "加入这个项目的规则",
-    "adds": "在 <file></file> 末尾加上下面这段文字。",
+    "adds": "在 <file></file> 中加上下面这段文字。",
     "addsNew": "用下面这段文字新建 <file></file>。",
     "both": "<first></first> 和 <second></second>",
     "have": "<file></file> 里已经有了。",

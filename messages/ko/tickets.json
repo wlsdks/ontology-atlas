@@ -241,7 +241,7 @@
       "left": "빼놓았거나 확인하지 못한 것"
     },
     "add": "이 프로젝트의 규칙에 더하기",
-    "adds": "<file></file> 끝에 아래 글을 더해요.",
+    "adds": "<file></file>에 아래 글을 더해요.",
     "addsNew": "아래 글로 <file></file> 파일을 만들어요.",
     "both": "<first></first>와 <second></second>",
     "have": "<file></file>에는 이미 있어요.",
