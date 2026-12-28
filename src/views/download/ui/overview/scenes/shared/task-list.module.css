@@ -1,6 +1,6 @@
 /*
  * The app's list of tasks. A scene sets its place and width, and how tall the rows are: `--row-height`,
- * `--row-top` and `--new-height`. It moves each row to its place itself.
+ * `--row-top` and `--new-height`, and where little room is left `--row-left` and `--row-right`. It moves each row to its place itself.
  */
 .list {
   position: absolute;
@@ -16,7 +16,7 @@
   right: 0;
   left: 0;
   height: var(--row-height);
-  padding: var(--row-top) 14px 0 46px;
+  padding: var(--row-top) var(--row-right, 14px) 0 var(--row-left, 46px);
   white-space: nowrap;
 }
 
@@ -27,14 +27,14 @@
 
 .row > svg {
   top: calc(var(--row-top) + 3px);
-  left: 16px;
+  left: calc(var(--row-left, 46px) - 30px);
   width: 18px;
   height: 18px;
 }
 
 .row .dot {
   top: calc(var(--row-top) + 7px);
-  left: 20px;
+  left: calc(var(--row-left, 46px) - 26px);
 }
 
 .new {

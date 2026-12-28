@@ -425,12 +425,17 @@
 
 @media (width <= 67.5rem) {
   .root {
-    --list-width: 268px;
-    --pane-width: 392px;
+    --list-width: 278px;
+    --pane-width: 388px;
+  }
+
+  .list {
+    --row-left: 40px;
+    --row-right: 9px;
   }
 
   .box {
-    left: 268px;
+    left: var(--list-width);
   }
 
   .talk {

@@ -37,7 +37,7 @@ test("the waiting question answers a press and a key, and can be asked again", a
 
   const { height } = (await page.getByTestId("overview-wait").boundingBox())!;
   await stage.getByText("Allow once", { exact: true }).click();
-  await expect(stage.getByText("You allowed it once")).toBeVisible();
+  await expect(stage.getByText("Allowed once", { exact: true })).toBeVisible();
   await expect(again).toHaveText("Play again", { timeout: 15_000 });
   expect((await page.getByTestId("overview-wait").boundingBox())!.height, "an answer moved what stands below it").toBe(height);
 
@@ -45,7 +45,7 @@ test("the waiting question answers a press and a key, and can be asked again", a
   await expect(again).toHaveText("Play again", { timeout: 15_000 });
   await stage.locator('[data-act="deny"]').focus();
   await page.keyboard.press("Enter");
-  await expect(stage.getByText("You denied it")).toBeVisible();
+  await expect(stage.getByText("Denied", { exact: true })).toBeVisible();
 });
 
 test("of the nine small scenes at most two move at once, and all of them reach their end", async ({ page }) => {

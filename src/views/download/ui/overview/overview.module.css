@@ -134,6 +134,16 @@
   }
 }
 
+/* The site-wide rule for reduced motion gives everything a transition of a hundredth of a millisecond: a still scene has none. */
+@media (prefers-reduced-motion: reduce) {
+  :is(.stage, .picture),
+  :is(.stage, .picture) *,
+  :is(.stage, .picture) *::before,
+  :is(.stage, .picture) *::after {
+    transition-property: none;
+  }
+}
+
 /* Without scripts nothing would ever stand on a stage, so none keeps a place for one. */
 @media (scripting: none) {
   .stage,
