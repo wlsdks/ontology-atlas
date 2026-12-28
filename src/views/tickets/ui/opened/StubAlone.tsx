@@ -21,15 +21,17 @@ interface AloneProps {
   root: string;
   words: TicketWords;
   onRemoved: () => void;
+  onPutBack: (number: string) => void;
 }
 
 /** Takes the ticket away at a press, and offers to put it back for as long as the notice stands. */
-function useRemoving({ ticket: { row }, root, onRemoved }: AloneProps) {
+function useRemoving({ ticket: { row }, root, onRemoved, onPutBack }: AloneProps) {
   const t = useTranslations('tickets.remove');
   const toast = useToast();
   const [isRemoving, setRemoving] = useState(false);
   const putBack = async () => {
-    if (!(await removeTicket(root, row.number, 'put-back'))) toast.show(t('notPutBack', { ticket: row.number }), 'error');
+    if (await removeTicket(root, row.number, 'put-back')) onPutBack(row.number);
+    else toast.show(t('notPutBack', { ticket: row.number }), 'error');
   };
   const remove = async () => {
     setRemoving(true);

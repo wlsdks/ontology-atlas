@@ -18,8 +18,8 @@ const atMs = (moment: string | null, otherwise: number) => (moment === null ? ot
 
 const lastMergedFirst = (a: TicketRow, b: TicketRow) => atMs(b.landedAt, -Infinity) - atMs(a.landedAt, -Infinity) || newestFirst(a, b);
 
-/** Waits for the person, is worked on, or rests before its merge. One nobody began is worked on only while its agent works. */
-const standing = ({ state, agentNow }: TicketRow): number => (state === 'waits-for-you' ? 0 : state === 'working' || agentNow === 'works' ? 1 : 2);
+/** Waits for the person, is worked on, or rests before its merge. */
+const standing = (row: TicketRow): number => (row.state === 'waits-for-you' ? 0 : isWorkedOn(row) ? 1 : 2);
 
 /** Who has waited longest first, then the newest that is worked on, then the last word of those at rest. */
 function mostPressingFirst(a: TicketRow, b: TicketRow): number {
@@ -77,3 +77,9 @@ export function firstTicketOf(groups: readonly TicketGroup[], besides: string | 
   for (const read of groups.flatMap(readsOf)) if (numberOfRead(read) !== besides) return numberOfRead(read);
   return null;
 }
+
+/** When its agent closed it, of work that main does not have yet; its program may stay open there for days. */
+export const endedUnmergedAt = ({ state, report }: TicketRow): string | null => (report.kind === 'closed' && GROUP_OF[state] === 'open' ? report.closedAt : null);
+
+/** Somebody is at it now. One nobody began is worked on only while its agent works, and one its agent closed is not. */
+export const isWorkedOn = (row: TicketRow): boolean => row.state !== 'waits-for-you' && endedUnmergedAt(row) === null && (row.state === 'working' || row.agentNow === 'works');

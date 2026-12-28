@@ -3,10 +3,12 @@ import { useTranslations } from 'use-intl';
 
 import { useTicketsRule } from '@/shared/lib/tickets/use-tickets-rule';
 import { Button } from '@/shared/ui';
-import { TextPress } from '@/shared/ui/controls/text-press';
+import { textPressClass, TextPress } from '@/shared/ui/controls/text-press';
+import { Link } from '@/shared/ui/routing/link';
 import { PaperTicket } from '@/shared/ui/paper-ticket/paper-ticket';
 import { useToast } from '@/shared/ui/toast/toast';
 
+import { useReadsConnected } from '../../model/use-reads-connected';
 import { OpenedHead } from '../opened/OpenedHead';
 
 const HOLDS = ['asked', 'scope', 'mustNot', 'doneWhen', 'left'] as const;
@@ -80,13 +82,26 @@ function Rule({ root, onWrite }: { root: string; onWrite: () => void }) {
             <Button data-testid="tickets-rule-add" busy={isAdding} busyLabel={t('adding')} onClick={() => void press()}>{t('addTo', { file: rule.file })}</Button>
             {write}
           </div>
+          <NeedsAtlas root={root} />
         </>
       ) : rule ? (
         <>
           <p data-testid="tickets-rule-says" className={`mt-1 text-body-lg leading-body-lg ${SECONDARY}`}>{name === null ? t('ruleUnread') : t.rich(rule.kind === 'read' ? 'already' : 'fileUnread', { file: file(name) })}</p>
           <div className="mt-auto flex gap-2 pt-5"><Button variant="outline" data-testid="tickets-first-write" onClick={onWrite}>{t('write')}</Button></div>
+          <NeedsAtlas root={root} />
         </>
       ) : null}
     </div>
+  );
+}
+
+/** The rule asks for tickets, and only an agent that has Atlas's tools can write one. Silent where such a connection is read. */
+function NeedsAtlas({ root }: { root: string }) {
+  const t = useTranslations('tickets.first');
+  if (useReadsConnected(root) !== false) return null;
+  return (
+    <p data-testid="tickets-needs-atlas" className="mt-3 text-body leading-body text-[color:var(--color-text-tertiary)]">
+      {t('needsAtlas')} <Link to="/$locale/agents/" search={{ tab: 'mcp' }} className={textPressClass({ className: 'ml-1 inline-flex' })}>{t('connect')}</Link>
+    </p>
   );
 }

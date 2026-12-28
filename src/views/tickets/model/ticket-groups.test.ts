@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { RowRead, TicketRow } from '@/shared/contract/tickets';
 
-import { firstTicketOf, numberOfRead, readsOf, ticketGroups, type TicketGroup } from './ticket-groups';
+import { endedUnmergedAt, firstTicketOf, isWorkedOn, numberOfRead, readsOf, ticketGroups, type TicketGroup } from './ticket-groups';
 import { rowOf } from './ticket.fixture';
 
 const NOW_MS = Date.UTC(2026, 11, 28, 15, 32);
@@ -49,4 +49,14 @@ it('opens on the first ticket the list shows, also where Atlas cannot read it', 
   expect(firstTicketOf(ticketGroups(reads(rowOf('T-5', { state: 'not-taken' })), NOW_MS))).toBe('T-5');
   expect(firstTicketOf(ticketGroups([{ kind: 'newer', number: 'T-7' }], NOW_MS))).toBe('T-7');
   expect(firstTicketOf([])).toBeNull();
+});
+
+it('takes a ticket its agent closed for ended work until main has it, though its program is still open there', () => {
+  const closed = { kind: 'closed', closedAt: '2026-12-28T14:52:00.000Z', left: 0 } as const;
+  const ended = rowOf('T-2', { state: 'working', agentNow: 'works', report: closed });
+  expect(endedUnmergedAt(ended)).toBe(closed.closedAt);
+  expect(isWorkedOn(ended)).toBe(false);
+  expect(endedUnmergedAt(rowOf('T-3', { state: 'merged', report: closed }))).toBeNull();
+  expect(isWorkedOn(rowOf('T-4', { state: 'not-begun', agentNow: 'works' }))).toBe(true);
+  expect(drawn(ticketGroups(reads(ended, rowOf('T-1')), NOW_MS))).toEqual(['open: T-1 T-2']);
 });

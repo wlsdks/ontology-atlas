@@ -16,6 +16,7 @@
   "withoutTicket": "Work without a ticket",
   "leftAgain": "Left again and again",
   "row": {
+    "ended": "Done · not merged",
     "outside": "{count, plural, one {# file outside} other {# files outside}}",
     "left": "{count} left",
     "sharesWith": "same files as {tickets}",
@@ -31,6 +32,7 @@
   "ago": "{time} ago",
   "justNow": "just now",
   "unread": {
+    "noPlace": "There is no place for tickets in this folder",
     "title": "The tickets could not be read",
     "not-granted": "Atlas has no access to the code folder yet. Choose it once more to allow it.",
     "no-repository": "Tickets are kept in a Git repository, and this folder is in none.",
@@ -57,6 +59,7 @@
   "soFar": "Done so far",
   "done": "What was done",
   "mergedAt": "merged {time}",
+  "endedAt": "{time} · done, not merged",
   "changed": "{count, plural, one {# file changed} other {# files changed}}",
   "changedOutside": "{count, plural, one {# file changed} other {# files changed}}, <out>{outside} outside the scope</out>",
   "changedNone": "No file changed yet",
@@ -238,10 +241,12 @@
       "left": "skipped or not checked"
     },
     "add": "Add to this project’s rules",
-    "adds": "Adds the text below to the end of <file></file>. Every agent working in this folder reads that file.",
-    "addsNew": "Makes the file <file></file> with the text below. Every agent working in this folder reads that file.",
+    "adds": "Adds the text below to the end of <file></file>.",
+    "addsNew": "Makes the file <file></file> with the text below.",
     "text": "The text that is added",
     "isARequest": "A rule is a request, so branches worked on without a ticket are listed separately.",
+    "needsAtlas": "An agent can write tickets only while it is connected to Atlas.",
+    "connect": "Connect",
     "addTo": "Add to {file}",
     "adding": "Adding…",
     "added": "The rule is in {file}",

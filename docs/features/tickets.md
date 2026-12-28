@@ -23,9 +23,12 @@ What needs the person comes first: **Open tickets**, those whose agent waits
 before those at work and those at rest; then **Not taken yet**, then **State not
 known** (the branch is gone, or the file cannot be read, with the reason at the
 end of its row), then what was merged, by day. An open ticket is a whole slip
-with its number, how long it waits or works, its places or the question, and how
-many changed files lie outside its scope; the others take one line. A row whose
-ticket shares files or places with another open one names it.
+with its number, how long it waits or works, and the question or, in this order,
+how many changed files lie outside its scope, the open tickets that share its
+files or places, and its own places; the others take one line. A ticket its agent
+closed and main does not have begins with **Done · not merged** and does not count
+as worked on, though the agent's program may still be open. The opened ticket says
+the same beside the time.
 
 - **It goes on by itself.** While the page is visible it asks every 1.5 seconds
   whether anything changed and reads again only then. A row that moves is seen to
@@ -69,7 +72,7 @@ stand apart, and a ticket that is open when that happens tears once.
 A ticket nobody took has the words to say to an agent, with Copy. One whose branch
 is gone says so, and shows the command that brings back its last commit. One that cannot be
 read shows its text as it is and the way to its file. Removing a ticket offers
-Undo.
+Undo, which opens it again.
 
 ## The other pages
 
@@ -80,7 +83,12 @@ Undo.
 - **Left again and again**: what three tickets or more left in the last 30 days,
   under one name each, and one ticket that settles all of it.
 - **The first screen**, while there is no ticket: the rule that asks agents for
-  one, word for word, and the press that adds it to `AGENTS.md`.
+  one, word for word, and the press that adds it to `AGENTS.md`. Only an agent that
+  is connected to Atlas can write a ticket, so a line under the press says so and
+  leads to Agents. It is left out where `.mcp.json` or `.codex/config.toml` of the
+  repository connects one; a connection in an agent's own settings cannot be read.
+- **A folder in no Git repository** has no place for tickets, and the page says that
+  instead of a failed read.
 
 In a window where list and ticket do not both fit (a page under 1208 px) the page
 shows one of them, and a button in the title bar brings the list.

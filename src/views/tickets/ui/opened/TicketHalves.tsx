@@ -7,6 +7,7 @@ import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
 import { blockScale } from '@/shared/ui/paper-ticket/block-scale';
 import { PaperTicket, type TicketLine } from '@/shared/ui/paper-ticket/paper-ticket';
 
+import { endedUnmergedAt } from '../../model/ticket-groups';
 import { placeKey, ticketLines, type Condition, type SetPlace } from '../../model/ticket-lines';
 import { ChangedFiles, linesOf } from '../ChangedFiles';
 import { ByAgent, ResultMark } from '../TicketMarks';
@@ -56,6 +57,9 @@ export function TicketHalves({ ticket, isTearing, words }: { ticket: OpenedTicke
   const { row, changes } = ticket;
   const { places, widened, outside, mustNot, conditions, resultsAt } = ticketLines(ticket);
   const isMerged = row.state === 'merged';
+  const endedAt = endedUnmergedAt(row);
+  /** Its agent wrote its last word, merged or not. */
+  const isEnded = isMerged || endedAt !== null;
   const isTaken = row.state !== 'not-taken';
   const scale = blockScale((changes.kind === 'read' ? changes.places : []).map(({ files }) => ({ files: files.length, lines: files.reduce((sum, file) => sum + linesOf(file), 0) })));
 
@@ -84,7 +88,7 @@ export function TicketHalves({ ticket, isTearing, words }: { ticket: OpenedTicke
 
   const summary =
     changes.kind !== 'read' ? t('changedNotKnown')
-    : changes.total === 0 ? t(isMerged ? 'changedNoneAtAll' : 'changedNone')
+    : changes.total === 0 ? t(isEnded ? 'changedNoneAtAll' : 'changedNone')
     : outsideCount === null ? t(hasScope ? 'changedNotCompared' : 'changedNoScope', { count: changes.total })
     : outsideCount === 0 ? t('changed', { count: changes.total })
     : t.rich('changedOutside', { count: changes.total, outside: outsideCount, out: (part) => <span className={LOUD}>{part}</span> });
@@ -96,7 +100,7 @@ export function TicketHalves({ ticket, isTearing, words }: { ticket: OpenedTicke
       key: 'head',
       starts: 'ticket',
       promise: <Head name={t('set')} time={row.beganAt && words.clock(row.beganAt)} />,
-      result: <Head name={t(isMerged ? 'done' : 'soFar')} time={isMerged ? row.landedAt && t('mergedAt', { time: words.clock(row.landedAt) }) : words.clock(row.lastWordAt)}>{summary}</Head>,
+      result: <Head name={t(isEnded ? 'done' : 'soFar')} time={isMerged ? row.landedAt && t('mergedAt', { time: words.clock(row.landedAt) }) : endedAt ? t('endedAt', { time: words.clock(endedAt) }) : words.clock(row.lastWordAt)}>{summary}</Head>,
     },
     ...lastOf(
       [
@@ -131,7 +135,7 @@ export function TicketHalves({ ticket, isTearing, words }: { ticket: OpenedTicke
       : []),
     ...(conditions.length > 0
       ? [
-          { key: 'done-when', starts: 'ruled' as const, promise: <h4 className={LABEL}>{t('doneWhen')}</h4>, result: <p className={LABEL}>{resultsAt ? t('resultsAt', { time: words.clock(resultsAt) }) : t(isMerged ? 'resultsNever' : 'resultsLater')}</p> },
+          { key: 'done-when', starts: 'ruled' as const, promise: <h4 className={LABEL}>{t('doneWhen')}</h4>, result: <p className={LABEL}>{resultsAt ? t('resultsAt', { time: words.clock(resultsAt) }) : t(isEnded ? 'resultsNever' : 'resultsLater')}</p> },
           ...conditions.map((condition) => ({ key: `done-when ${condition.text}`, promise: <div className={LINE}><AuthoredText text={condition.text} codeClassName="font-mono text-body" /></div>, result: <ConditionResult condition={condition} /> })),
         ]
       : []),
