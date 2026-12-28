@@ -1,153 +1,85 @@
-.root {
-  --asking: rgba(244, 183, 49, 0.13);
-  --card-edge: rgba(255, 255, 255, 0.18);
-  --card: #282825;
-}
-
 .amber {
-  top: -250px;
+  top: -160px;
   left: -200px;
-  width: 1180px;
-  height: 760px;
+  width: 1200px;
+  height: 860px;
 }
 
-.window {
+.body {
   position: absolute;
-  inset: 0;
-  overflow: hidden;
+  inset: 58px 0 0;
 }
 
-.list {
-  --row-height: 76px;
-  --row-top: 15px;
-  --new-height: 58px;
-
-  top: 0;
-  width: 320px;
-  font-size: 15.5px;
+.record,
+.outcome {
+  padding: 0 24px;
 }
 
-.asking > span:nth-of-type(1) {
-  font-weight: var(--font-weight-emphasis);
-  color: var(--color-text-primary);
-}
-
-.lit > span:nth-of-type(2) {
-  color: var(--color-text-primary);
-}
-
-/* The one that asks carries its shadow as a layer, so only its opacity moves. */
-.lift,
-.tint {
-  inset: 0;
-}
-
-.lift {
-  background: var(--scene-panel);
-  box-shadow:
-    0 14px 30px -8px #000,
-    0 -8px 24px -10px #000;
-}
-
-.tint {
-  background: var(--asking);
-}
-
-.asking .asks {
-  top: 17px;
-  left: 15px;
-}
-
-.asking {
-  z-index: 2;
-}
-
-.talk {
-  position: absolute;
-  inset: 0 0 0 320px;
-}
-
-.talk > * {
-  position: absolute;
-  right: 40px;
-  left: 60px;
-}
-
-.words {
-  top: 164px;
-  font-size: 24px;
-  font-weight: var(--font-weight-signature);
-  line-height: 36px;
-  letter-spacing: -0.022em;
-  text-wrap: balance;
-  color: var(--color-text-primary);
-}
-
-.working {
-  bottom: 34px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 16px;
-}
-
-.working > :last-child {
-  color: var(--color-text-tertiary);
+.record {
+  padding-top: 14px;
 }
 
 .said {
-  top: 38px;
-  font-size: 16px;
-}
-
-.talk > .card {
-  inset: 28px;
-  border-radius: 14px;
-  background: var(--card);
-  box-shadow:
-    inset 0 0 0 1px var(--card-edge),
-    inset 0 1px 0 var(--scene-sheen),
-    0 24px 60px -18px #000;
-}
-
-.title {
-  top: 52px;
-  font-size: 16px;
-}
-
-.command {
-  top: 88px;
-  transform-origin: 0 0;
-  font-family: var(--font-mono);
-  font-size: 24px;
-  font-variant-ligatures: none;
-  line-height: 40px;
-  letter-spacing: -0.02em;
-  white-space: pre;
+  margin-top: 10px;
+  font-size: 18px;
+  font-weight: var(--font-weight-emphasis);
+  line-height: 30px;
   color: var(--color-text-primary);
 }
 
+.question {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 18px 24px 24px;
+  background: #241c0b;
+}
+
+.title {
+  font-size: 24px;
+  font-weight: var(--font-weight-emphasis);
+  line-height: 32px;
+  letter-spacing: -0.02em;
+  color: #ffd36b;
+}
+
+.command {
+  margin-top: 8px;
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-variant-ligatures: none;
+  line-height: 30px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  color: #fff;
+}
+
 .note {
-  top: 188px;
   font-size: 16px;
   line-height: 26px;
 }
 
-.note span {
-  display: block;
-  color: var(--color-text-tertiary);
-}
-
-.talk > .answers {
-  right: 60px;
-  bottom: 52px;
+.answers {
   display: flex;
   gap: 12px;
+  margin-top: 16px;
 }
 
 .answers button {
   min-width: 116px;
   height: 48px;
+}
+
+/* Two classes, so it wins whichever stylesheet arrives last. */
+.answers .allow {
+  background: var(--color-indigo-brand);
+  box-shadow: none;
+  color: var(--color-text-on-accent);
+}
+
+.answers .allow:hover {
+  background: #d5d3cc;
 }
 
 .instead {
@@ -156,10 +88,11 @@
   height: 48px;
   padding: 0 16px;
   border-radius: var(--radius-card);
-  background: var(--color-canvas);
-  box-shadow: inset 0 0 0 1px var(--color-divider);
+  background: var(--scene-terminal);
+  box-shadow: inset 0 0 0 1px var(--scene-ring);
+  font-size: 16px;
   line-height: 48px;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--color-text-quaternary);
+  color: var(--color-text-tertiary);
 }

@@ -5,13 +5,14 @@ import { codedFailure, failureCodeOf, failureDetailOf } from '@/shared/lib/failu
 import { useGitLook } from '@/shared/lib/open-vault/git-look';
 import type { ProjectSourceBindings } from '@/shared/lib/project-source/project-source-protocol';
 import { createVaultFileProjectSourceStore } from '@/shared/lib/project-source/project-source-store';
-import { scanAgentFiles } from '@/shared/lib/project-source/tauri-agent-file-scan';
+import { scanAgentFiles, scanOwnAgentFiles } from '@/shared/lib/project-source/tauri-agent-file-scan';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
 /**
  * Scans only in the installed app: the browser's File System Access API cannot see dot
- * directories, where the harness lives. The app scans the connected project source, not the
- * ontology folder, and leaves an ontology folder inside the checkout out of its own folders.
+ * directories, where the harness lives. The app scans the connected project source, and leaves an
+ * ontology folder inside the checkout out of its own folders. A map that has recorded no code folder
+ * is read for the agent files of its own folder.
  */
 
 export type HarnessReportState =
@@ -19,13 +20,19 @@ export type HarnessReportState =
   /** `goneProject` had a code folder that is not on the disk any more. */
   | { status: 'no-source'; goneProject: string | null }
   | { status: 'loading'; sourceRoot: string; progress: HarnessScanProgress | null }
-  /** `sourceRoot` and `projectSlug` are `''` for the code opened with a map that has no connection. */
-  | { status: 'ready'; sourceRoot: string; projectSlug: string; report: HarnessReport }
+  /**
+   * `sourceRoot` and `projectSlug` are `''` for a map that has no connection: the code opened with it,
+   * or, where `isOwnFolder`, the opened folder's own files.
+   */
+  | { status: 'ready'; sourceRoot: string; projectSlug: string; isOwnFolder: boolean; report: HarnessReport }
   /** `projectSlug` is whose connection was read, `''` when none was resolved. */
   | { status: 'failed'; sourceRoot: string; projectSlug: string; code: string | null; message: string };
 
-/** The app's answer for a map that stands in no project the person opened and is no code itself. */
-const NO_OPENED_PROJECT = 'harness-no-opened-project';
+/**
+ * The app's answers for a map with no connection that has no folder it may read: no project the
+ * person opened, or a platform it reads none on. The way to connect a code folder stands there.
+ */
+const NOTHING_TO_READ: ReadonlySet<string> = new Set(['harness-no-opened-project', 'harness-unsupported-platform']);
 
 interface HarnessReportSnapshot {
   handle: FileSystemDirectoryHandle;
@@ -72,12 +79,15 @@ export async function resolveSourceBinding(
 }
 
 /** The first of these projects whose recorded code folder is not on the disk any more. */
+function goneProjectOf({ gone }: ProjectSourceBindings, projectSlugs: readonly string[]): string | null {
+  return projectSlugs.find((slug) => gone.some((record) => record.projectSlug === slug)) ?? null;
+}
+
 export async function goneSourceProject(
   handle: FileSystemDirectoryHandle,
   projectSlugs: readonly string[],
 ): Promise<string | null> {
-  const { gone } = await readRecord(createVaultFileProjectSourceStore(handle).read());
-  return projectSlugs.find((slug) => gone.some((record) => record.projectSlug === slug)) ?? null;
+  return goneProjectOf(await readRecord(createVaultFileProjectSourceStore(handle).read()), projectSlugs);
 }
 
 export function useHarnessReport(
@@ -112,23 +122,30 @@ export function useHarnessReport(
         const slugs = slugKey ? slugKey.split('\0') : [];
         const binding = await resolveSourceBinding(handle, slugs);
         // Also refuses a record nobody can read, which is not a folder without one.
-        const goneProject = binding ? null : await goneSourceProject(handle, slugs);
-        if (!binding && slugs.length > 0) {
-          commit({ status: 'no-source', goneProject });
+        const record = binding ? null : await readRecord(createVaultFileProjectSourceStore(handle).read());
+        const isOwnFolder = record?.status === 'missing' && slugs.length > 0;
+        if (record && slugs.length > 0 && !isOwnFolder) {
+          commit({ status: 'no-source', goneProject: goneProjectOf(record, slugs) });
           return;
         }
         if (binding) ({ rootPath: sourceRoot, projectSlug } = binding);
         if (cancelled) return;
         commit({ status: 'loading', sourceRoot, progress: null });
         const vaultRoot = getTauriVaultRootPath(handle) ?? '';
-        const scan = await scanAgentFiles(vaultRoot, binding?.projectSlug ?? null, (progress) => {
+        const onProgress = (progress: HarnessScanProgress) => {
           if (!answered) commit({ status: 'loading', sourceRoot, progress });
-        });
+        };
+        const scan = isOwnFolder ? await scanOwnAgentFiles(vaultRoot, onProgress) : await scanAgentFiles(vaultRoot, binding?.projectSlug ?? null, onProgress);
         answered = true;
-        commit({ status: 'ready', sourceRoot, projectSlug, report: harnessReportOf(scan) }, JSON.stringify([sourceRoot, projectSlug, scan]));
+        const report = harnessReportOf(scan);
+        if (isOwnFolder && report.analysis.records.length === 0) {
+          commit({ status: 'no-source', goneProject: null });
+          return;
+        }
+        commit({ status: 'ready', sourceRoot, projectSlug, isOwnFolder, report }, JSON.stringify([sourceRoot, projectSlug, scan]));
       } catch (error) {
         answered = true;
-        if (failureCodeOf(error) === NO_OPENED_PROJECT) {
+        if (NOTHING_TO_READ.has(failureCodeOf(error) ?? '') && projectSlug === '') {
           commit({ status: 'no-source', goneProject: null });
           return;
         }

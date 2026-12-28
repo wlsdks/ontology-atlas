@@ -18,13 +18,15 @@ interface SceneSectionProps {
   tip?: string;
   className?: string;
   id?: string;
+  /** What stands between the scene and its foot. */
+  children?: ReactNode;
 }
 
 /**
  * One part of the story on the page's middle: its headline, its window, and under that what the
  * visitor should know of the example and the one control that stops or replays it.
  */
-export function SceneSection({ name, titleId, head, caption, tip, className, id }: SceneSectionProps) {
+export function SceneSection({ name, titleId, head, caption, tip, className, id, children }: SceneSectionProps) {
   const words = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const control = useRef<HTMLButtonElement>(null);
@@ -41,6 +43,7 @@ export function SceneSection({ name, titleId, head, caption, tip, className, id 
         {head}
       </div>
       <div ref={stage} data-testid={`overview-stage-${name}`} className={cn(styles.stage, size.stage, size[name])} onClick={followPress} />
+      {children}
       <div className={FOOT_CLASS}>
         {!failed && (caption || (tip && state)) ? (
           <p className="max-w-[44rem] break-keep [text-wrap:balance]">

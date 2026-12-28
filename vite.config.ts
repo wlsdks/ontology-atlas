@@ -31,6 +31,9 @@ const WEBSITE_ONLY_ROUTES = '^(download|overview)\\.tsx$';
 
 const MESSAGE_FILE = /\/messages\/([a-z]{2})\/([A-Za-z]+)\.json$/;
 
+/** One chunk for the icons several screens draw. Alone, each is a file of 200 bytes that every screen's list of files has to name. */
+const SHARED_ICONS = { name: 'icons', test: /node_modules\/.*lucide-react/, minShareCount: 3 };
+
 /** A chunk of one message namespace is named by its locale and namespace, so `download.json` is not mistaken for the download page. */
 function chunkFileName({ facadeModuleId, moduleIds }: { facadeModuleId: string | null; moduleIds: readonly string[] }): string {
   const only = facadeModuleId ?? (moduleIds.length === 1 ? moduleIds[0]! : null);
@@ -76,7 +79,7 @@ export default defineConfig(({ command, mode }) => ({
       ...(mode === 'site'
         ? { input: { index: path.join(root, 'index.html'), 'old-folder-cleanup': path.join(root, 'src/app/old-folder-cleanup.ts') } }
         : {}),
-      output: { chunkFileNames: chunkFileName },
+      output: { chunkFileNames: chunkFileName, codeSplitting: { groups: [SHARED_ICONS] } },
     },
     // Every asset is a file the WebView's `'self'` policy covers; none becomes an inline `data:` address.
     assetsInlineLimit: 0,

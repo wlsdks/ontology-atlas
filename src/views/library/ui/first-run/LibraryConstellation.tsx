@@ -21,6 +21,7 @@ export function LibraryConstellation({
   dim,
   distance,
   className,
+  onUnavailable,
 }: {
   /**
    * The folder to draw. Omit for the anonymous object — the shape of the thing a person
@@ -32,6 +33,8 @@ export function LibraryConstellation({
   /** Camera distance in object radii — larger draws the object smaller. */
   distance?: number;
   className?: string;
+  /** No WebGL, or the drawing did not load: the screen then leaves its place out. Must be stable. */
+  onUnavailable?: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const reducedMotion = usePrefersReducedMotion();
@@ -53,17 +56,20 @@ export function LibraryConstellation({
     let disposed = false;
     loadConstellationScene()
       .then(({ mountLibraryConstellation }) => {
-        if (!disposed) handle = mountLibraryConstellation(canvas, model, { reducedMotion, dim, distance });
+        if (disposed) return;
+        handle = mountLibraryConstellation(canvas, model, { reducedMotion, dim, distance });
+        if (!handle) onUnavailable?.();
       })
       .catch((error: unknown) => {
         console.error("[library-constellation] backdrop failed to draw", error);
+        if (!disposed) onUnavailable?.();
       });
     return () => {
       disposed = true;
       handle?.dispose();
     };
     // `model` is the only input that redraws; the rest remount by design.
-  }, [model, reducedMotion, dim, distance]);
+  }, [model, reducedMotion, dim, distance, onUnavailable]);
 
   return (
     <canvas

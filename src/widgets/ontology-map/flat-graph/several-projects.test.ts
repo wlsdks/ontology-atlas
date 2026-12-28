@@ -394,10 +394,10 @@ describe("a project's name and lines beside its domains", () => {
 });
 
 /** What a folder names at each zoom of the camera, in a window its overview fills. */
-function crowdOf(model: DialModel) {
-  const layout = layOutFlatGraph(model, TOKENS.layout, null, frameOf(model));
+function crowdOf(model: DialModel, areaPx = frameOf(model).areaPx!) {
+  const layout = layOutFlatGraph(model, TOKENS.layout, null, { ...frameOf(model), areaPx });
   const P = TOKENS.paint;
-  const floor = Math.min(1300 / (layout.extent.maxX - layout.extent.minX), 800 / (layout.extent.maxY - layout.extent.minY));
+  const floor = Math.min(areaPx.width / (layout.extent.maxX - layout.extent.minX), areaPx.height / (layout.extent.maxY - layout.extent.minY));
   const kindOf = (id: string) => (model.domainById.has(id) ? "domain" : model.capabilityById.has(id) ? "capability" : "project");
   const radiusAt = (scale: number) => {
     const growth = drawnGrowth(model, layout, P, scale / floor, scale);
@@ -423,11 +423,15 @@ function goneAgain(pass: readonly { ids: ReadonlySet<string> }[]): string[] {
 
 describe("the names of a crowded folder of several projects", () => {
   const thirty = folderOf(Object.fromEntries(Array.from({ length: 30 }, (_, k) => [`pack${k}`, [3, 3, 3]])));
-  const { layout, P, floor, kindOf, radiusAt, namesAt, scales } = crowdOf(thirty);
+  const crowd = crowdOf(thirty);
+  const { layout, P, floor, kindOf, radiusAt, namesAt, scales } = crowd;
 
-  it("keeps every name off every mark but its own and off every other name, at each zoom", () => {
-    // A camera rests anywhere within a step, where its marks are not quite the size the step was admitted at.
-    const within = scales.flatMap((scale) => [scale, scale * 2 ** (0.35 / P.zoomStepsPerOctave), scale * 2 ** (0.7 / P.zoomStepsPerOctave)]);
+  it.each([
+    ["1300x800", crowd],
+    ["1100x700", crowdOf(thirty, { width: 1100, height: 700 })],
+  ])("keeps every name off every mark but its own and off every other name, wherever in a zoom step the camera rests, in a window of %s", (_, { layout, floor, radiusAt, namesAt, scales }) => {
+    // A step's names are drawn from its low end to its high end, where marks and the room between names are not what they are at its centre.
+    const within = scales.flatMap((scale) => [-0.499, -0.25, 0, 0.25, 0.499].map((off) => stepScale(zoomStep(scale, P.zoomStepsPerOctave) + off, P.zoomStepsPerOctave))).filter((scale) => scale >= floor);
     const met = within.flatMap((scale) => {
       const radius = radiusAt(scale);
       const drawn = namesAt(scale).names.map((n) => {

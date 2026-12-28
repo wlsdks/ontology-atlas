@@ -1,5 +1,5 @@
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { buildOntologyMapGraph } from "@/views/home/lib/map-canvas/map-adapter";
+import { buildOntologyMapGraph } from "@/widgets/ontology-map";
 
 import frozenVault from "../../fixtures/map-vault/dogfood-graph.json";
 import { synthesizeVaultGraph } from "../synth-vault";

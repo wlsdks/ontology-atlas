@@ -9,7 +9,7 @@ use tauri::AppHandle;
 #[cfg(target_os = "macos")]
 pub(crate) use self::panel_reading::stands_by;
 #[cfg(target_os = "macos")]
-pub(super) use self::panel_reading::{Watching, watches};
+pub(super) use self::panel_reading::{Watching, known, watches};
 
 /// The page keeps the choice and says it on every screen, as the panel opens with no page open too.
 #[tauri::command(async)]

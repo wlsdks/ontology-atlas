@@ -149,6 +149,7 @@ const reviewFields = {
   line: anyText,
   commit: anyText,
   files: oneOf(["commit", "prs"]),
+  read: anyText,
 };
 
 /**
@@ -157,7 +158,8 @@ const reviewFields = {
  * you question row). The Unverified tab reads `line` once and drops it; a line the folder does not
  * hold is ignored and the arrival rule selects as before. `commit`, a full hash, opens that commit's
  * original on Merged, and `files` the files step over it: those of the commit, or with `prs` those of
- * every commit of the period. Each is a step Back leaves; a commit the period does not hold is dropped.
+ * every commit of the period. Each is a step Back leaves; a commit the period does not hold is dropped. `read` is
+ * the slug of a document read in place of the asked one in To review, a step Back leaves too.
  */
 export type ReviewSearch = ScreenSearch<typeof reviewFields>;
 

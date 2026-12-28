@@ -6,6 +6,7 @@ import { loadDesktopHarness, openFolderInApp, waitForAppScreen } from "../../lib
 import { fakeTickets } from "./tickets-stub.mjs";
 import { gitHistoryStubScripts } from "./git-history-stub.mjs";
 import { nativeStubScripts } from "./native-stubs.mjs";
+import { ownAgentFileScripts } from "./own-agent-files.mjs";
 import { runSteps } from "./steps.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -42,6 +43,7 @@ export default async function openVault(page, { url, route }) {
   await openFolderInApp(page, files, { baseUrl: url, locale: routeLocale(route) });
   for (const { script, arg } of await nativeStubScripts(files)) await page.addInitScript(script, arg);
   for (const { script, arg } of vaultDir ? gitHistoryStubScripts(vaultDir, files) : []) await page.addInitScript(script, arg);
+  for (const { script, arg } of vaultDir ? await ownAgentFileScripts(vaultDir) : []) await page.addInitScript(script, arg);
 
   await fakeTickets(page, files);
   await page.goto(`${url}${route}`, { waitUntil: "networkidle" });

@@ -7,9 +7,10 @@ const mocks = vi.hoisted(() => ({
   gone: vi.fn(async (): Promise<Array<{ projectSlug: string }>> => []),
   recordStatus: 'ok',
   scan: vi.fn(),
+  scanOwn: vi.fn(),
 }));
 
-vi.mock('@/shared/lib/project-source/tauri-agent-file-scan', () => ({ scanAgentFiles: mocks.scan }));
+vi.mock('@/shared/lib/project-source/tauri-agent-file-scan', () => ({ scanAgentFiles: mocks.scan, scanOwnAgentFiles: mocks.scanOwn }));
 
 vi.mock('@/shared/lib/project-source/project-source-store', () => ({
   createVaultFileProjectSourceStore: (handle: FileSystemDirectoryHandle) => ({
@@ -162,6 +163,7 @@ describe('useHarnessReport request identity', () => {
     const { result } = renderHook(() => useHarnessReport(vault, ['shop']));
     await waitFor(() => expect(result.current.status).toBe('no-source'));
     expect(mocks.scan).not.toHaveBeenCalled();
+    expect(mocks.scanOwn, 'an empty record says no folder may be read').not.toHaveBeenCalled();
   });
 
   it('keeps the answer when a progress message lands after it', async () => {
@@ -221,11 +223,33 @@ describe('useHarnessReport request identity', () => {
     expect(mocks.scan).not.toHaveBeenCalled();
   });
 
-  it('counts a folder that never had a record as no source', async () => {
-    mocks.list.mockResolvedValue({ status: 'missing', bindings: [] });
-    const vault = handle('/repo/docs');
-    const { result } = renderHook(() => useHarnessReport(vault, ['one']));
-    await waitFor(() => expect(result.current).toEqual({ status: 'no-source', goneProject: null }));
+  describe('a map with a project that never recorded a code folder', () => {
+    beforeEach(() => {
+      mocks.recordStatus = 'missing';
+      mocks.list.mockResolvedValue({ status: 'missing', bindings: [] });
+      return () => { mocks.recordStatus = 'ok'; };
+    });
+
+    it('reads the agent files of its own folder', async () => {
+      mocks.scanOwn.mockResolvedValue({ ...EMPTY_SCAN, files: [{ path: 'AGENTS.md', text: '# Map', bytes: 5 }] });
+      const vault = handle('/shop/atlas');
+      const { result } = renderHook(() => useHarnessReport(vault, ['shop']));
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      expect(result.current).toMatchObject({ isOwnFolder: true, sourceRoot: '', projectSlug: '' });
+      expect(mocks.scanOwn).toHaveBeenCalledWith('/shop/atlas', expect.any(Function));
+      expect(mocks.scan).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['holds no file an agent reads', async () => EMPTY_SCAN],
+      ['is one the app reads nothing in', () => Promise.reject(codedFailure('harness-no-opened-project'))],
+      ['is on a platform the app cannot read it on', () => Promise.reject(codedFailure('harness-unsupported-platform'))],
+    ])('keeps the way to a code folder where the folder %s', async (_what, answer) => {
+      mocks.scanOwn.mockImplementation(answer);
+      const vault = handle('/shop/atlas');
+      const { result } = renderHook(() => useHarnessReport(vault, ['shop']));
+      await waitFor(() => expect(result.current).toEqual({ status: 'no-source', goneProject: null }));
+    });
   });
 
   it('names the project whose recorded folder is gone, and scans nothing in its place', async () => {

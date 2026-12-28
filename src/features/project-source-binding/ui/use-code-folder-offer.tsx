@@ -21,6 +21,8 @@ export interface CodeFolderOffer {
   action: ReactNode;
   link: ReactNode;
   note: ReactNode;
+  /** The connection failed, or the recorded folder cannot be read: what `note` then says. */
+  trouble: ReactNode | null;
   /** Opens the folder picker, for a stage whose own action is another press. */
   pick: () => void;
 }
@@ -64,7 +66,8 @@ export function ConnectAnotherFolder({ vaultHandle, projectSlug, docs, nodes, ro
  * its own way in. A recorded folder that is gone is no connection: the offer stands, and its note
  * names the folder.
  */
-export function useCodeFolderOffer({ vaultHandle, projectSlugs, docs, nodes, onConnected, runtime }: {
+export function useCodeFolderOffer({ vaultHandle, projectSlugs, docs, nodes, onConnected, runtime, size = 'lg' }: {
+  size?: 'md' | 'lg';
   vaultHandle: FileSystemDirectoryHandle | null;
   /** The projects the folder may be connected to; none leaves the screen its own way in. */
   projectSlugs: readonly string[];
@@ -118,38 +121,40 @@ export function useCodeFolderOffer({ vaultHandle, projectSlugs, docs, nodes, onC
         <p aria-hidden className="text-body leading-body text-[color:var(--color-text-secondary)]">{question}</p>
         <div className="flex flex-wrap justify-center gap-2">
           {projects.map((project) => (
-            <Button key={project} variant="outline" size="lg" className="max-w-full" disabled={busy || !source.proposalSettled} onClick={() => void connectTo(project)}>
+            <Button key={project} variant="outline" size={size} className="max-w-full" disabled={busy || !source.proposalSettled} onClick={() => void connectTo(project)}>
               <span className="min-w-0 truncate">{projectNameOf(project, docs, locale)}</span>
             </Button>
           ))}
         </div>
       </div>
     : found
-      ? <Button variant="primary" size="lg" className="max-w-full" busy={busy} data-testid="code-folder-use" onClick={() => { void source.runNextAction({ rootPath: found }); }}>
+      ? <Button variant="primary" size={size} className="max-w-full" busy={busy} data-testid="code-folder-use" onClick={() => { void source.runNextAction({ rootPath: found }); }}>
           {icon}
           <span className="min-w-0 truncate">{named ? t('connectNamed', { project: named }) : t('useThis')}</span>
         </Button>
-      : <Button variant="primary" size="lg" className={cn(!source.proposalSettled && 'invisible')} busy={busy} disabled={!source.proposalSettled} data-testid="code-folder-pick" onClick={pick}>
+      : <Button variant="primary" size={size} className={cn(!source.proposalSettled && 'invisible')} busy={busy} disabled={!source.proposalSettled} data-testid="code-folder-pick" onClick={pick}>
           {icon}
           {named ? t('chooseNamed', { project: named }) : t('connect')}
         </Button>;
+  const trouble = source.error || chosen.failed
+    ? <span role="alert" data-testid="code-folder-error" data-failure-code={source.error ?? 'measurement_failed'} className="text-[color:var(--color-danger-text)]">{t('failed')}</span>
+    : source.unreadFolder
+      ? <span role="status" data-testid="code-folder-unread" className="min-w-0 [overflow-wrap:anywhere]">
+          {t(source.view.topGap?.id === 'source_gone' ? 'gone' : 'unreadable', { path: source.unreadFolder })}
+        </span>
+      : null;
   return {
     loading: false,
     connections,
     offer: {
       pick,
+      trouble,
       folder: folder ? { name: folderName(folder), path: folder, testId: 'code-folder-found' } : undefined,
       action,
       link: folder
         ? <button type="button" className={CONNECT_STAGE_LINK_CLASS} disabled={busy} data-testid="code-folder-pick" onClick={isAsked ? () => void pickFirst() : pick}>{t('chooseOther')}</button>
         : undefined,
-      note: source.error || chosen.failed
-        ? <span role="alert" data-testid="code-folder-error" data-failure-code={source.error ?? 'measurement_failed'} className="text-[color:var(--color-danger-text)]">{t('failed')}</span>
-        : source.unreadFolder
-          ? <span role="status" data-testid="code-folder-unread" className="min-w-0 [overflow-wrap:anywhere]">
-              {t(source.view.topGap?.id === 'source_gone' ? 'gone' : 'unreadable', { path: source.unreadFolder })}
-            </span>
-          : <CodeFolderNote />,
+      note: trouble ?? <CodeFolderNote />,
     },
   };
 }

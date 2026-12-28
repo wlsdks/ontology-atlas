@@ -34,9 +34,11 @@ Moru is a character, not an ontology kind or a work detector. He stands for the 
 panel while it is hidden (decision `moru-stands-for-the-panel`, 2026-12-26): he shows only states the
 program reported, and the panel's header always names the program that answers. He also stands in the first
 row of the menu bar's panel, as [what that row says](../features/menu-bar.md); the menu bar itself keeps the compass.
+On the Mac's screen, over other programs, he [comes out](../features/menu-bar.md#moru-on-the-screen) for a session that
+waits, failed or ended long work; inside Atlas he still roams over no graph, document or navigation.
 
 The complete project pack is [assets/brand/moru](../../assets/brand/moru/):
-76 authored motions (57 with 24 poses and 19 with 32), 16 explicitly labelled composed sequences and
+111 authored motions (one with 12 poses, 88 with 24 and 22 with 32), 16 explicitly labelled composed sequences and
 20 static poses. Sizes/formats never count as additional designs.
 Open [preview.html](../../assets/brand/moru/preview.html) locally to play, pause,
 scrub frames, inspect 64/128px exports, and download individual assets.
@@ -75,6 +77,14 @@ the other (searching), pinning a note beside another on a dark pin board (writin
 along a small ivory board of two boxes joined by a line (answering). None stamps, checks or
 approves anything, and none shows a person. No surface plays these four either.
 
+Ten gestures are for the Mac's screen: calling with a raised flipper, a dance to be looked at, raps on the glass,
+pleading, anger, sulking, tears, pride, thanks and hopping out. They are posed from the neutral drawing like the other work clips, so body, tail,
+eyes and flippers are the same Moru; brows, mouth, tilt and flippers carry the feeling. He is angry and sulks at a long wait, never
+at an error, over which he has tears.
+
+A drawn pose keeps his head round: the author script evens out the leant or stretched body and draws its outline anew.
+Stretch him by a tenth at most, or the head turns into an egg.
+
 ### Cast
 
 | Character | Body / belly | Head piece |
@@ -85,8 +95,10 @@ approves anything, and none shows a person. No surface plays these four either.
 | Dragon | `#B1DDC5` / `#E4F8E4` | none yet |
 | Rabbit | `#E8CEC2` / `#FEF0E6` | two upright ears with pink insides |
 | Builder | `#D1CCC0` / `#F7EDD9` | a hard hat |
+| Santa, Party | the grey Moru's | a hat in the indigo of his flippers, on feast days |
 
-No surface draws the cast, so none of its rows ships; `pnpm brand:cast` draws them into
+A show on the Mac's screen draws the cast: its sheets are in `assets/brand/moru/cast/`, written by `pnpm brand:cast`
+in a palette of their own colours. No page draws it, so none of its other rows ships; the same command draws those into
 git-ignored `output/moru-cast/rows/`. A palette swaps only the body fill and
 the belly tone, and a head piece drawn in them; the outline, the eyes, the indigo
 flippers and tail and the shading stay, so the cast reads as one family. Each

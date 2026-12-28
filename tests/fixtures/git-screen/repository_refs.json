@@ -11,6 +11,7 @@
             "name": "main",
             "openIn": null,
             "openInWorktreeId": null,
+            "subject": "take the part in",
             "upstream": {
               "apart": {
                 "ahead": 1,
@@ -27,6 +28,7 @@
             "name": "feat/주문",
             "openIn": "/planted/beside",
             "openInWorktreeId": "beside",
+            "subject": "on the side",
             "upstream": null
           },
           {
@@ -36,6 +38,7 @@
             "name": "gone",
             "openIn": null,
             "openInWorktreeId": null,
+            "subject": "first",
             "upstream": {
               "kind": "gone",
               "name": "team/web/gone"
@@ -48,6 +51,7 @@
             "name": "old",
             "openIn": null,
             "openInWorktreeId": null,
+            "subject": "first",
             "upstream": {
               "apart": {
                 "ahead": 0,
@@ -82,12 +86,14 @@
               {
                 "committedAt": "2026-12-20T00:04:00.000Z",
                 "hash": "1666291f6c34e7d0d30bc5b0bea9d35d4e3c53ce",
-                "name": "main"
+                "name": "main",
+                "subject": "first"
               },
               {
                 "committedAt": "2026-12-20T00:04:00.000Z",
                 "hash": "1666291f6c34e7d0d30bc5b0bea9d35d4e3c53ce",
-                "name": "old"
+                "name": "old",
+                "subject": "first"
               }
             ],
             "leftOut": 0,
@@ -173,6 +179,7 @@
             "name": "main",
             "openIn": null,
             "openInWorktreeId": null,
+            "subject": "take the part in",
             "upstream": {
               "apart": {
                 "ahead": 1,
@@ -189,6 +196,7 @@
             "name": "feat/주문",
             "openIn": "/planted/beside",
             "openInWorktreeId": "beside",
+            "subject": "on the side",
             "upstream": null
           },
           {
@@ -198,6 +206,7 @@
             "name": "gone",
             "openIn": null,
             "openInWorktreeId": null,
+            "subject": "first",
             "upstream": {
               "kind": "gone",
               "name": "team/web/gone"
@@ -210,6 +219,7 @@
             "name": "old",
             "openIn": null,
             "openInWorktreeId": null,
+            "subject": "first",
             "upstream": {
               "apart": {
                 "ahead": 0,
@@ -243,12 +253,14 @@
               {
                 "committedAt": "2026-12-20T00:04:00.000Z",
                 "hash": "1666291f6c34e7d0d30bc5b0bea9d35d4e3c53ce",
-                "name": "main"
+                "name": "main",
+                "subject": "first"
               },
               {
                 "committedAt": "2026-12-20T00:04:00.000Z",
                 "hash": "1666291f6c34e7d0d30bc5b0bea9d35d4e3c53ce",
-                "name": "old"
+                "name": "old",
+                "subject": "first"
               }
             ],
             "leftOut": 0,

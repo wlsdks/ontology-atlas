@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
-use act_door::{LineStands, Turns};
+use act_door::{LineStands, Turn, Turns};
 use agent_accounts::{Account, AccountId, Accounts};
 use agent_talk::program::TalkProgram;
 use agent_talk::{Heard, Order};
@@ -18,6 +18,7 @@ use crate::answers::{
     TerminalKind, UnopenedAgent,
 };
 use crate::branch_name::{kept_words, proposed, typed};
+use crate::destination::{Destination, Makes, Occupied, uncommitted_in};
 use crate::git::FindBase;
 use crate::kept_lines::{KeptLine, KeptLines};
 use crate::making::{MOST_TIME, Made, claims, make};
@@ -45,7 +46,7 @@ pub use who_is_signed_in::signed_in;
 
 pub use new_tasks::{
     BranchToStartFrom, ChosenPlace, ChosenStart, ForThisTask, KeptBranch, KeptFolder, KeptPlace,
-    KeptStart, NewTaskChoices, NewTaskSetting, PlaceStands, SettingChange, SettingName,
+    KeptStart, NewTaskChoices, NewTaskSetting, Opens, PlaceStands, SettingChange, SettingName,
     SettingNotKept, SettingUndo, SettingsFile,
 };
 use new_tasks::{Picked, Undone};
@@ -154,6 +155,7 @@ struct Held {
     taken_off: Vec<Uuid>,
     /// The project a person types a sentence for, as it was read a moment ago.
     read: Option<RecentRead>,
+    counted: Option<RecentCount>,
     is_over: bool,
     /// The kept lines were read.
     is_brought_back: bool,
@@ -167,6 +169,13 @@ struct RecentRead {
     asked: PathBuf,
     at: Instant,
     project: Arc<(Project, LeftOut)>,
+}
+
+/// The uncommitted files of a worktree the person looks at.
+struct RecentCount {
+    folder: PathBuf,
+    at: Instant,
+    files: Option<usize>,
 }
 
 #[expect(
@@ -196,6 +205,7 @@ struct Task {
     /// Held until its conversation is known to have begun.
     message: Option<String>,
     report_asked: ReportAsked,
+    opens: Opens,
     last_turn: Option<KeptTurn>,
     came: Option<KeptEnd>,
     branch: String,
@@ -327,26 +337,79 @@ impl StartedWork {
         };
         let (project, left_out) = &*read;
         let reserved = self.held().being_made(&project.shared);
-        let named = chosen_branch(project, &reserved, message, branch);
-        let shown = match (&named, branch) {
-            (Ok(name), _) => name.clone(),
-            (Err(_), Some(typed)) => typed.to_string(),
-            (Err(_), None) => proposed_in(project, &reserved, message),
+        let chosen = self.going_on(project, own).unwrap_or_else(|| {
+            let branch = chosen_branch(project, &reserved, message, branch)?;
+            Ok(Destination::new_branch(project, branch))
+        });
+        // What stands in the way is told beside the name it is about.
+        let shown = match (&chosen, &own.goes_on_with, branch) {
+            (Ok(destination), ..) => destination.clone(),
+            (Err(why), Some(_), _) => return Preview::Refused { why: why.clone() },
+            (Err(_), None, Some(typed)) => Destination::new_branch(project, typed.to_string()),
+            (Err(_), None, None) => {
+                Destination::new_branch(project, proposed_in(project, &reserved, message))
+            }
         };
+        let is_for_an_agent = own.opens == Opens::Agent;
+        let uncommitted = (shown.makes == Makes::Nothing)
+            .then(|| self.uncommitted(&shown.folder))
+            .flatten();
         Preview::Would {
-            folder: project.folder_of(&shown),
-            branch: shown,
-            from: Box::new(project.from.clone()),
-            base_gone: project.base_gone.clone(),
+            folder: shown.folder,
+            branch: shown.branch,
+            from: Box::new(shown.from),
+            base_gone: project
+                .base_gone
+                .clone()
+                .filter(|_| shown.makes == Makes::BranchAndWorktree),
+            makes: shown.makes,
+            uncommitted,
             settings_file: settled.found.into(),
             unreadable: settled.unreadable,
             left_out: *left_out,
-            report_request: request_behind(message),
-            agent_missing: self.is_program_missing(&project.top),
-            problem: checked_message(message, report)
+            report_request: request_behind(message).filter(|_| is_for_an_agent),
+            agent_missing: is_for_an_agent && self.is_program_missing(&project.top),
+            problem: checked_for(own.opens, message, report)
                 .err()
-                .or_else(|| named.err()),
+                .or_else(|| chosen.err()),
         }
+    }
+
+    /// Where a task goes on with a branch that is there. `None` where it gets one of its own.
+    fn going_on(
+        &self,
+        project: &Project,
+        own: &ForThisTask,
+    ) -> Option<Result<Destination, Refusal>> {
+        let reference = own.goes_on_with.as_ref()?.as_str();
+        self.bring_back();
+        let (reserved, occupied) = {
+            let held = self.held();
+            (held.being_made(&project.shared), held.occupied())
+        };
+        Some(Destination::existing_branch(
+            project,
+            reference,
+            &reserved,
+            &occupied,
+            &self.settings,
+        ))
+    }
+
+    fn uncommitted(&self, folder: &Path) -> Option<usize> {
+        if let Some(recent) = &self.held().counted
+            && recent.folder == folder
+            && recent.at.elapsed() < PROJECT_KEPT
+        {
+            return recent.files;
+        }
+        let files = uncommitted_in(folder, &self.settings);
+        self.held().counted = Some(RecentCount {
+            folder: folder.to_path_buf(),
+            at: Instant::now(),
+            files,
+        });
+        files
     }
 
     /// What is kept for the project is read each time, so another choice reads the project anew.
@@ -380,12 +443,12 @@ impl StartedWork {
         Ok((project, settled))
     }
 
-    /// Makes the folder and the branch, runs the repository's own set-up and starts Claude Code
-    /// there with the message, once nobody else in `turns` changes the repository. It takes as long as
+    /// Makes the folder and the branch as far as they are not there, runs the repository's own set-up and
+    /// starts Claude Code there with the message, or the person's shell alone, once nobody else in `turns` changes the repository. It takes as long as
     /// they do; meanwhile the list holds a row.
     pub fn start(&self, turns: &Turns, ask: &Ask) -> StartAnswer {
         let begun = self.begin(ask);
-        let (project, making) = match begun {
+        let (project, destination, making) = match begun {
             Ok(begun) => begun,
             Err(NotBegun::Refused(why)) => return StartAnswer::Refused { why },
             Err(NotBegun::Started) => {
@@ -396,19 +459,14 @@ impl StartedWork {
         // Before the branch is made: a start cut short by a crash is then listed by the next run.
         self.keep(id);
         let is_broken_off = || self.held().is_broken_off(id);
-        let turn = turns.wait_unless(claims(&project, &making.branch), &is_broken_off);
-        let made = match turn {
-            Ok(Some(turn)) => make(
-                turn,
-                &project,
-                &making.branch,
-                self.most_time,
-                &self.settings,
-                &is_broken_off,
-            ),
-            Ok(None) | Err(DoorCode::AppClosing) => Made::nothing(SetUpEnd::Stopped, Vec::new()),
-            Err(DoorCode::Busy) => Made::nothing(SetUpEnd::Busy, Vec::new()),
-            Err(refused) => Made::nothing(SetUpEnd::Failed, vec![refused.code().to_string()]),
+        let made = if destination.makes == Makes::Nothing {
+            Made::Ready {
+                folder: destination.folder,
+                set_up: None,
+            }
+        } else {
+            let turn = turns.wait_unless(claims(&project, &destination), &is_broken_off);
+            self.make(turn, &project, &destination, &is_broken_off)
         };
         let (folder, set_up) = match made {
             Made::Ready { folder, set_up } => (folder, set_up),
@@ -420,7 +478,10 @@ impl StartedWork {
         making.succeed(folder, set_up);
         // With Git's own spelling of the folder.
         self.keep(id);
-        let opened = self.open_first_agent(id, ask.size);
+        let opened = match ask.own.opens {
+            Opens::Agent => self.open_first_agent(id, ask.size),
+            Opens::Shell => self.open_first_shell(id, ask.size),
+        };
         if self.held().is_over {
             return StartAnswer::Refused {
                 why: Refusal::Quitting,
@@ -432,12 +493,49 @@ impl StartedWork {
         })
     }
 
+    fn make(
+        &self,
+        turn: Result<Option<Turn>, DoorCode>,
+        project: &Project,
+        destination: &Destination,
+        is_broken_off: &dyn Fn() -> bool,
+    ) -> Made {
+        match turn {
+            Ok(Some(turn)) => make(
+                turn,
+                project,
+                destination,
+                self.most_time,
+                &self.settings,
+                is_broken_off,
+            ),
+            Ok(None) | Err(DoorCode::AppClosing) => Made::nothing(SetUpEnd::Stopped, Vec::new()),
+            Err(DoorCode::Busy) => Made::nothing(SetUpEnd::Busy, Vec::new()),
+            Err(refused) => Made::nothing(SetUpEnd::Failed, vec![refused.code().to_string()]),
+        }
+    }
+
     /// The repository's own set-up has run since the folder was made, and another may stand there.
     fn open_first_agent(&self, id: Uuid, size: Size) -> Result<String, UnopenedAgent> {
         if !self.held().is_broken_off(id) {
             self.check_folder(id).map_err(UnopenedAgent::Folder)?;
         }
         self.open_agent(id, None, size)
+    }
+
+    /// As [`Self::open_first_agent`], where the person wants none.
+    fn open_first_shell(&self, id: Uuid, size: Size) -> Result<String, UnopenedAgent> {
+        let _opening = Opening { work: self, id };
+        if self.held().is_broken_off(id) {
+            return Err(UnopenedAgent::Ended);
+        }
+        let terminal = self.open_terminal(id, size);
+        let terminal = terminal.map_err(UnopenedAgent::Folder)?;
+        if self.held().is_broken_off(id) {
+            let _ = self.host.end(&terminal);
+            return Err(UnopenedAgent::Ended);
+        }
+        Ok(terminal)
     }
 
     /// The answer about a task, unless the person took it off meanwhile.
@@ -447,10 +545,10 @@ impl StartedWork {
     }
 
     /// Everything that can be refused before anything is made, and the row that reserves the name.
-    fn begin(&self, ask: &Ask) -> Result<(Project, Making<'_>), NotBegun> {
+    fn begin(&self, ask: &Ask) -> Result<(Project, Destination, Making<'_>), NotBegun> {
         let running = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
         self.held().check_box(ask.id)?;
-        checked_message(&ask.message, ask.report)?;
+        checked_for(ask.own.opens, &ask.message, ask.report)?;
         if terminals::is_full(&running) {
             return Err(Refusal::TooManyTerminals {
                 most: terminal_host::MOST_TERMINALS,
@@ -462,7 +560,10 @@ impl StartedWork {
         let project = Project::read(&ask.repository, &self.settings, |shared| {
             self.wanted(shared, &ask.own)
         })?;
-        self.check_program(account.as_ref(), &project.top)?;
+        let going_on = self.going_on(&project, &ask.own).transpose()?;
+        if ask.own.opens == Opens::Agent {
+            self.check_program(account.as_ref(), &project.top)?;
+        }
         // A program is started with no NUL in what it is given, and a person sees none.
         let message = ask.message.replace('\0', "");
         let mut held = self.held();
@@ -480,7 +581,15 @@ impl StartedWork {
             return Err(Refusal::AlreadyStarting.into());
         }
         let reserved = held.being_made(&project.shared);
-        let branch = chosen_branch(&project, &reserved, &message, ask.branch.as_deref())?;
+        let destination = if let Some(destination) = going_on {
+            held.still_free(&reserved, destination)?
+        } else {
+            let branch = chosen_branch(&project, &reserved, &message, ask.branch.as_deref())?;
+            Destination::new_branch(&project, branch)
+        };
+        let is_new = destination.makes == Makes::BranchAndWorktree;
+        let branch = destination.branch.clone();
+        let opens = ask.own.opens;
         let left_before = held.find(ask.id).map_or_else(Vec::new, Task::all_left);
         let work = kept_words(&message);
         let task = Task {
@@ -495,22 +604,24 @@ impl StartedWork {
             title: title_of(&work, &branch),
             work,
             name: held.find(ask.id).and_then(|failed| failed.name.clone()),
-            message: Some(message),
+            message: (opens == Opens::Agent).then_some(message),
             report_asked: match request_behind(&ask.message) {
-                Some(_) => ask.report,
-                None => ReportAsked::No,
+                Some(_) if opens == Opens::Agent => ask.report,
+                _ => ReportAsked::No,
             },
+            opens,
             last_turn: None,
             came: None,
-            folder: project.folder_of(&branch),
-            branch: branch.clone(),
+            folder: destination.folder.clone(),
+            branch,
             account,
             account_is_there: true,
             has_begun: false,
             conversation: InTheAccount::NotSeen,
             account_check: None,
-            commit: Some(project.from.commit.clone()),
-            base_gone: project.base_gone.clone(),
+            // Where one that was there began is asked of its history.
+            commit: is_new.then(|| destination.from.commit.clone()),
+            base_gone: project.base_gone.clone().filter(|_| is_new),
             started_at: epoch_milliseconds(SystemTime::now()),
             phase: Phase::Making,
             looked: None,
@@ -534,9 +645,8 @@ impl StartedWork {
         let making = Making {
             work: self,
             id: ask.id,
-            branch,
         };
-        Ok((project, making))
+        Ok((project, destination, making))
     }
 
     /// Claude Code again, in a new terminal of the task: its conversation where one is found, else a
@@ -863,6 +973,14 @@ fn proposed_in(project: &Project, reserved: &Reserved, message: &str) -> String 
     project.free_name(prefix, &proposed(message), reserved)
 }
 
+/// A shell is given no message, so none is too long for it.
+fn checked_for(opens: Opens, message: &str, report: ReportAsked) -> Result<(), Refusal> {
+    match opens {
+        Opens::Agent => checked_message(message, report),
+        Opens::Shell => Ok(()),
+    }
+}
+
 fn checked_message(message: &str, report: ReportAsked) -> Result<(), Refusal> {
     let added = length_of_request(message, report);
     let count = message.chars().count();
@@ -888,7 +1006,6 @@ fn title_of(work: &str, branch: &str) -> String {
 struct Making<'a> {
     work: &'a StartedWork,
     id: Uuid,
-    branch: String,
 }
 
 impl Making<'_> {
@@ -981,6 +1098,32 @@ impl Held {
         }
     }
 
+    /// Another start may have taken the branch or the folder while Git was asked about them.
+    fn still_free(
+        &self,
+        reserved: &Reserved,
+        destination: Destination,
+    ) -> Result<Destination, Refusal> {
+        let Destination { branch, folder, .. } = &destination;
+        let mut occupied = self.occupied().into_iter();
+        if let Some(taken) = occupied.find(|one| one.folder == *folder) {
+            return Err(Refusal::BranchHasTask { task: taken.task });
+        }
+        if reserved.branches.contains(branch) || reserved.folders.contains(folder) {
+            return Err(Refusal::AlreadyStarting);
+        }
+        Ok(destination)
+    }
+
+    fn occupied(&self) -> Vec<Occupied> {
+        let listed = self.tasks.iter().filter(|task| task.phase == Phase::Ready);
+        let occupied = listed.map(|task| Occupied {
+            task: task.id,
+            folder: task.folder.clone(),
+        });
+        occupied.collect()
+    }
+
     fn being_made(&self, shared: &Path) -> Reserved {
         let tasks = self.tasks.iter();
         let making = tasks.filter(|task| task.phase == Phase::Making);
@@ -1007,6 +1150,10 @@ impl Task {
     /// Its folder is being made or its agent opened.
     fn is_on_its_way(&self) -> bool {
         self.phase == Phase::Making || self.is_opening
+    }
+
+    fn is_without_agent(&self) -> bool {
+        self.opens == Opens::Shell && !self.is_agent_opened
     }
 
     fn conversations(&self) -> impl Iterator<Item = Uuid> {
@@ -1088,6 +1235,7 @@ impl Task {
             left_before: self.left_before.clone(),
             set_up: self.set_up.clone(),
             other_conversation: self.other_conversation(all),
+            is_without_agent: self.is_without_agent(),
             can_continue: self.phase == Phase::Ready
                 && !runs_agent
                 && !is_elsewhere

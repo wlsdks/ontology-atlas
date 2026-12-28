@@ -326,6 +326,7 @@ actor-kit = { path = "crates/actor-kit" }
 command-pool = { path = "crates/command-pool" }
 # What an operation is declared with (`src/organization/operations.rs`).
 atlas-contract = { path = "crates/atlas-contract" }
+base64 = "0.23"
 # Every listing, signal and measure of this computer's processes.
 machine-calls = { path = "crates/machine-calls" }
 # The conversation of a started task, which the page draws (`src/compositions/task_asks`).
@@ -478,11 +479,11 @@ tauri-plugin-global-shortcut = "2.4.1"
 # What a timer or a watch of AppKit calls, for the panel under the menu-bar item; objc2-app-kit links it already.
 block2 = "0.6"
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl", "NSStatusItem", "NSStatusBarButton", "NSAccessibility", "NSAccessibilityConstants", "NSAccessibilityProtocols", "NSPopover", "NSViewController", "NSTextField", "NSPanel", "NSGlassEffectView", "NSVisualEffectView", "NSScrollView", "NSClipView", "NSScroller", "NSTrackingArea", "NSEvent", "NSApplication", "NSWorkspace", "NSScreen", "NSAppearance", "NSColor", "NSFont", "NSFontDescriptor", "NSBezierPath", "NSImage", "NSAttributedString", "NSStringDrawing", "NSGraphics", "objc2-core-foundation", "objc2-quartz-core"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl", "NSStatusItem", "NSStatusBarButton", "NSAccessibility", "NSAccessibilityConstants", "NSAccessibilityProtocols", "NSPopover", "NSViewController", "NSTextField", "NSPanel", "NSGlassEffectView", "NSVisualEffectView", "NSScrollView", "NSClipView", "NSScroller", "NSTrackingArea", "NSEvent", "NSApplication", "NSWorkspace", "NSScreen", "NSAppearance", "NSColor", "NSFont", "NSFontDescriptor", "NSBezierPath", "NSImage", "NSAttributedString", "NSStringDrawing", "NSGraphics", "NSAffineTransform", "objc2-core-foundation", "objc2-quartz-core"] }
 # Where the windows on the screen stand (`CGWindowListCopyWindowInfo`); tao and wry already link both.
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFDictionary", "CFNumber", "CFString"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGWindow"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSAttributedString", "NSData", "NSEnumerator", "NSNotification", "NSOperation", "NSTimer", "NSString", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry", "NSLocale", "NSUserDefaults", "NSValue", "NSDate", "NSDateFormatter", "NSFormatter", "NSRunLoop", "NSError", "NSAppleEventManager", "NSAppleEventDescriptor", "objc2-core-services"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSAttributedString", "NSData", "NSEnumerator", "NSNotification", "NSOperation", "NSTimer", "NSString", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry", "NSLocale", "NSUserDefaults", "NSValue", "NSDate", "NSDateFormatter", "NSFormatter", "NSRunLoop", "NSError", "NSAppleEventManager", "NSAppleEventDescriptor", "NSAffineTransform", "objc2-core-services"] }
 # Opening Atlas as the person logs in (`SMAppService`), which macOS keeps in its own list.
 # Cuts the scrolled rows of the panel at its round corners; rfd links it already.
 objc2-quartz-core = { version = "0.3", default-features = false, features = ["std", "CALayer", "objc2-core-foundation"] }

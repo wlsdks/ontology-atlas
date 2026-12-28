@@ -771,7 +771,6 @@
   "sizeLargest": "{group} 중 가장 커요",
   "skillReadOnUse": "쓸 때 읽어요 · {size}",
   "skillFolderSize": "폴더 {size} (스크립트 포함)",
-  "fileRaw": "파일 그대로 보기",
   "copyDiffers": {
     "title": "{other}용 복사본과 {count}줄이 달라요.",
     "invisible": "{other}용 복사본과 보이지 않는 글자만 달라요.",
@@ -790,5 +789,21 @@
     "package-scripts": "Atlas는 이 파일에서 scripts 항목만 읽어요. 나머지 내용은 읽지 않아서 여기에 없어요."
   },
   "noProjectBody": "코드 폴더는 프로젝트에 연결하는데, 이 폴더에는 아직 프로젝트가 없어요. 하나 만든 뒤 여기로 돌아와 코드 폴더를 고르세요.",
-  "noProjectAction": "첫 프로젝트 만들기"
+  "noProjectAction": "첫 프로젝트 만들기",
+  "ownFiles": {
+    "title": "에이전트가 이 폴더에서 읽는 것",
+    "readEverySession": "세션을 시작할 때마다 읽어요",
+    "sendsToAgentsMd": "Claude Code를 AGENTS.md로 보내요",
+    "connectsClaude": "Claude Code에 이 지도를 연결해요",
+    "connectsCodex": "Codex에 이 지도를 연결해요",
+    "repository": "코드 저장소",
+    "repositoryBody": "아직 연결한 코드 폴더가 없어요. 연결하면 그 저장소의 지침, 규칙, 훅, 검사가 이 목록에 함께 나와요.",
+    "readers": "읽는 에이전트",
+    "readsDirectly": "바로 읽어요",
+    "readsThroughClaudeMd": "CLAUDE.md를 거쳐 읽어요",
+    "readsWithoutClaudeMd": "CLAUDE.md가 없어서 바로 읽어요",
+    "readFirst": "쓸지 정할 때 읽는 설명",
+    "answer": "이 안내대로 물으면 이 폴더가 하는 답",
+    "census": "도메인 {domains, number}개, 기능 {capabilities, number}개, 컴포넌트 {elements, number}개"
+  }
 }

@@ -771,7 +771,6 @@
   "sizeLargest": "{group}の中でいちばん大きい",
   "skillReadOnUse": "使うときに読みます · {size}",
   "skillFolderSize": "フォルダー{size}（スクリプトを含む）",
-  "fileRaw": "ファイルをそのまま見る",
   "copyDiffers": {
     "title": "{other}用のコピーと{count}行違います。",
     "invisible": "{other}用のコピーとは見えない文字だけが違います。",
@@ -790,5 +789,21 @@
     "package-scripts": "Atlasはこのファイルからscripts項目だけを読みます。ほかの内容は読まないので、ここには表示されません。"
   },
   "noProjectBody": "コードフォルダはプロジェクトに接続しますが、このフォルダにはまだプロジェクトがありません。1つ作成してからここに戻り、コードフォルダを選んでください。",
-  "noProjectAction": "最初のプロジェクトを作成"
+  "noProjectAction": "最初のプロジェクトを作成",
+  "ownFiles": {
+    "title": "このフォルダでエージェントが読むもの",
+    "readEverySession": "セッションを始めるたびに読みます",
+    "sendsToAgentsMd": "Claude CodeをAGENTS.mdへ案内します",
+    "connectsClaude": "Claude Codeにこのマップをつなぎます",
+    "connectsCodex": "Codexにこのマップをつなぎます",
+    "repository": "コードリポジトリ",
+    "repositoryBody": "コードフォルダはまだ接続されていません。接続すると、そのリポジトリの指示、ルール、フック、チェックもこの一覧に並びます。",
+    "readers": "読むエージェント",
+    "readsDirectly": "直接読みます",
+    "readsThroughClaudeMd": "CLAUDE.mdを通して読みます",
+    "readsWithoutClaudeMd": "CLAUDE.mdがないので直接読みます",
+    "readFirst": "使うかどうかを決めるときに読む説明",
+    "answer": "この案内どおりに聞くと、このフォルダが返す答え",
+    "census": "ドメイン{domains, number}件、ケイパビリティ{capabilities, number}件、コンポーネント{elements, number}件"
+  }
 }

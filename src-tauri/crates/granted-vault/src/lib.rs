@@ -97,7 +97,9 @@ pub use scope::normalize_relative_path;
 /// The folder the app makes its own vaults in.
 pub use location::just_start_container;
 /// The project whose `atlas` folder the vault is, by its real path or as the page spells it.
-pub use opened_project::{bound_inside_a_hidden_folder, opened_code, opened_project, project_root};
+pub use opened_project::{
+    bound_inside_a_hidden_folder, opened_code, opened_project, own_folder, project_root,
+};
 /// The code folder the vault's own record connects to a project, with its grant asked or not yet.
 pub use project_binding::{BoundSource, resolve_binding, resolve_binding_metadata};
 

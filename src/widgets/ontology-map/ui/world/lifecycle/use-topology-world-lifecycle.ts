@@ -107,6 +107,7 @@ interface Dependencies {
   onVisibleCountChange: ((visible: number) => void) | undefined;
   onGraphStatsChange: ((stats: { nodes: number; relations: number; }) => void) | undefined;
   dataSourceKey: string | null;
+  isAside: boolean;
   /** Counts the person's presses of Arrange again. */
   relayoutToken: number;
   assembleOnOpen: boolean;
@@ -205,6 +206,9 @@ interface DrawnWorld {
   unfitted: boolean;
 }
 
+/** No folder is named this, so nothing remembered answers to it and nothing is remembered under it. */
+const NO_FOLDER = "";
+
 function dialWorldInput(folder: string | null, labels: DialLabels | null, areaOf: GraphArea): DialWorldInput | null {
   try {
     const graph = readFlatGraphTokens();
@@ -253,6 +257,7 @@ export function useTopologyWorldLifecycle({
   onVisibleCountChange,
   onGraphStatsChange,
   dataSourceKey,
+  isAside,
   relayoutToken,
   assembleOnOpen,
   arrivingDocuments,
@@ -540,6 +545,7 @@ export function useTopologyWorldLifecycle({
       "data-stage-pan-click-cancel-px",
       String(tokens.hysteresisPx));
     if (dataSourceKey !== null) claimFlatGraphFolder(dataSourceKey);
+    const placesOf = isAside ? NO_FOLDER : dataSourceKey;
     const placedStore = dataSourceKey === null ? null : flatPlacedStore;
     const placedBefore = placedStore?.placedBefore() ?? false;
     let placed = { state: "settled" as DialPlacementState, held: 0 };
@@ -572,7 +578,7 @@ export function useTopologyWorldLifecycle({
     const applyPlacement = (dial: DialWorld) => {
       setDialPlacement(dial, { ...placed, progress: latest.current.loadProgress });
       if (placed.state === "settled") placedStore?.markPlaced();
-      if (dial.scene.graph && outcome === "settled") settleFlatGraph(dataSourceKey, dial.model, dial.scene.graph, placed.state, labelFontFamily());
+      if (dial.scene.graph && outcome === "settled") settleFlatGraph(placesOf, dial.model, dial.scene.graph, placed.state, labelFontFamily());
     };
     const drawn = drawnRef.current;
     // A read that ends on the graph the provisional map drew, with no ring held back, changes only
@@ -819,13 +825,13 @@ export function useTopologyWorldLifecycle({
         throw error;
       });
     };
-    const dialInput = dialWorldInput(dataSourceKey, dialLabels, graphArea);
+    const dialInput = dialWorldInput(placesOf, dialLabels, graphArea);
     // A part of a folder still being read never pins the next one, so its layout gives way at once.
     if (dialInput && !arriving) {
       dialInput.settling = settling;
       const shown = worldRef.current;
       if (shown?.dial?.scene.graph && !view3dRef.current && realmDataRef.current === null && !isTierAssembling(shown)) dialInput.shownNames = lastDrawnNameBoxes();
-      dialInput.runningLayout = runningLayouts.of({ folder: dataSourceKey, area: dialInput.graphAreaPx ?? null, labels: dialLabels, attempt: arrangeAttempt });
+      dialInput.runningLayout = runningLayouts.of({ folder: placesOf, area: dialInput.graphAreaPx ?? null, labels: dialLabels, attempt: arrangeAttempt });
     }
     const steps = buildTopologyWorldSteps(live.nodes, live.edges, tokens, dialInput, placeDial, recordingSource, live.mapModelSource, live.radialLayoutSource);
     const openBranch = () => {
