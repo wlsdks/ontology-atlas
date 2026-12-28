@@ -3,6 +3,8 @@
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
+    /** How many commits a commit's history holds that the checked-out one does not, merges included. */
+    commits_not_in_head: { kind: 'fetch'; input: CommitsNotInHeadInput; output: CommitsNotInHeadRead; code: never };
     /** The newest finished work that changed code in the repository a map stands for, with each code file it changed. */
     last_work: { kind: 'fetch'; input: LastWorkInput; output: LastWorkRead; code: never };
     /** The commits that a merge brought onto the branch, newest first, 200 at a time and without the merges among them. */
@@ -49,6 +51,14 @@ hash: string,
  * When the tag was made, where it says so, else when the commit was.
  */
 madeAt: Moment | null, };
+
+export type CommitsNotInHeadInput = { vaultPath: AskedVault, hash: string, };
+
+export type CommitsNotInHeadRead = { "kind": "read",
+/**
+ * `null` where Git took too long to count, and where `HEAD` has no commit yet.
+ */
+count: Count | null, } | { "kind": "unread", why: UnreadWork, };
 
 /**
  * How many.

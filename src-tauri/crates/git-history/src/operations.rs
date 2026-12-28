@@ -8,10 +8,14 @@ mod last_work_tests;
 mod merged_since_tests;
 
 #[cfg(test)]
-pub(crate) use {merged_commits::MergedCommits, repository_refs::RepositoryRefs};
+pub(crate) use {
+    commits_not_in_head::CommitsNotInHead, merged_commits::MergedCommits,
+    repository_refs::RepositoryRefs,
+};
 
 act_door::operations! {
     pub register for Reads;
+    fetch commits_not_in_head::CommitsNotInHead;
     fetch last_work::LastWork;
     fetch merged_commits::MergedCommits;
     fetch merged_since::MergedSince;
