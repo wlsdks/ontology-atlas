@@ -86,7 +86,8 @@ leftCommit: string | null,
  */
 notWritten: Array<string> | null, } | { "kind": "only-stashed", stash: string,
 /**
- * What is uncommitted in the folder all the same: another program wrote it meanwhile.
+ * What is uncommitted in the folder all the same, as another program wrote it meanwhile, and a file
+ * that could not be proved to be back, by where it lies now.
  */
 left: Array<string>, because: NotSwitched, } | { "kind": "unclear", stash: string,
 /**
@@ -114,7 +115,8 @@ back: Array<string>,
 beside: Array<string>,
 /**
  * Not put back, since another branch or commit is checked out or the disk refused: all that lie in
- * Atlas's folder under these names, also from an earlier time.
+ * Atlas's folder under these names, also from an earlier time. Where the list of a press cannot be
+ * read, its files have numbers for names.
  */
 kept: Array<string>,
 /**
@@ -174,7 +176,8 @@ export type StashMade = { "kind": "made",
  */
 stash: string,
 /**
- * What is uncommitted in the folder all the same: another program wrote it meanwhile.
+ * What is uncommitted in the folder all the same, as another program wrote it meanwhile, and a file
+ * that could not be proved to be back, by where it lies now.
  */
 left: Array<string>, } | { "kind": "unclear", stash: string, } | { "kind": "refused", why: BranchRefusal, };
 

@@ -57,7 +57,7 @@ fn plain_git_reads_shows_and_pops_it() {
     let parents = repo.git(&[
         "log",
         "-2",
-        "--no-walk",
+        "--no-walk=unsorted",
         "--format=%s",
         &format!("{stash}^2"),
         &format!("{stash}^3"),

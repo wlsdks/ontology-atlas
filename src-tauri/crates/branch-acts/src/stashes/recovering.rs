@@ -25,7 +25,8 @@ pub(crate) struct FoundAside {
     /// Something else had their places: they lie in the folder under these names.
     pub(crate) beside: Vec<String>,
     /// Not put back, since another branch or commit is checked out or the disk refused: all that lie in
-    /// Atlas's folder under these names, also from an earlier time.
+    /// Atlas's folder under these names, also from an earlier time. Where the list of a press cannot be
+    /// read, its files have numbers for names.
     pub(crate) kept: Vec<String>,
     /// Stashes on the list that hold changes of such a press. Where nothing is back or kept, only they
     /// do.
