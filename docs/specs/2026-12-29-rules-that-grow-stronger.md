@@ -25,9 +25,10 @@ Said on 2026-12-28 and 2026-12-29, translated:
 
 ## The job it removes
 
-**Repairing the same kind of fault again, somewhere else.** Since 28 November this repository holds 124 such repairs of 21 kinds, by one
-agent's labels that stop on 19 December (`docs/ontology/repeated-fixes/`). Of 206 repairs since September that another of their kind
-followed, 176 had a test file in the same commit. A crossed decision was found three times. Only this repository was counted.
+**Repairing the same kind of fault again, somewhere else.** From 28 November to 19 December a kind came back 59 times, more than a day
+after its last repair, in 21 kinds (by one agent's labels, `docs/ontology/repeated-fixes/`). Repairs within a day of each other are left
+out, for they may be one sweep by the same hand. General checks help little so far: three built for a kind stopped 5 of 28 past defects,
+and 0 of 9 kept aside ([Fixed later](2026-12-19-fixed-later.md)). A crossed decision was found three times. Only this repository was counted.
 
 If the design does not remove this job, it fails, whatever else it does well.
 
@@ -41,7 +42,7 @@ Every line can fail. A number marked *chosen* is the lead's choice and not a mea
 |---|---|---|
 | P1 | The person gets no new chore: nothing to type, sort, tag or approve | Walk one rule's whole life and count the presses it needs: 0 |
 | P2 | It is quiet | In a replay of 100 past changes, at most 5 would stop the person, and at least half of what the agent is told is right (*chosen*) |
-| P3 | It grows stronger | Replay the repairs by date at a third, two thirds and all of them: the next repair's place is found more often each time, while the rules an agent reads for one change stay at 10 or fewer (*chosen*) |
+| P3 | It grows stronger | Replay the repairs by date at a third, two thirds and all of them: the next repair's file is found more often each time, and more often than by the script that names the files of earlier repairs (22, 28 and 31 %), while the rules an agent reads for one change stay at 10 or fewer (*chosen*) |
 | P4 | It keeps garbage out | A rule begins only from words a person settled or from the second repair of a kind. One repair, a summary or an agent's guess makes none |
 | P5 | It never claims more than it knows | Only a person's proven words bind. No text says that nothing was crossed. A false alarm is kept and narrows the rule |
 | P6 | Empty and large projects take one path | Empty: no setup, no empty page, no question. Large: nothing is imported and no model reads the whole folder. With 10,000 rules the first lookup takes at most 500 ms and later ones 50 ms (*chosen*) |
@@ -52,7 +53,7 @@ Every line can fail. A number marked *chosen* is the lead's choice and not a mea
 |---|---|---|
 | S1 | Each fact has one true home, in a file or in Git | Delete everything derived: the answers are the same |
 | S2 | A pointer survives, or says that it is dead | One row for each kind of pointer against rename, merge, delete and clone |
-| S3 | Another worktree sees a rule before any commit, and a second computer gets it too | Both paths are described step by step. A person's words never leave the computer unseen |
+| S3 | Another worktree sees a rule before any commit. A second computer gets a kind of fault through Git. A person's words stay on this computer in the first version | Both paths are described step by step, with what a pushed branch and a public repository show |
 | S4 | One module answers "which rules stand near this work?" | No feature builds a join of its own. A new feature adds one call, and one origin if it also writes |
 | S5 | There is no fourth home for "why" | The design names what it extends and what it retires among decision records, wiki pages, a concept's decisions and the repeated-fixes pages |
 | S6 | Two processes and several worktrees can write at once | Lock, order, stale read and a crash between two writes are each answered |
@@ -70,9 +71,14 @@ Every line can fail. A number marked *chosen* is the lead's choice and not a mea
 ## The gates, in order
 
 1. **Design.** S1 to S6, W1 to W5, P1, P4 and P5 are judged on paper. An open point is written with both sides, not smoothed over.
-2. **Trial, before any product code.** For each of the 23 kinds, an agent with no knowledge of later repairs stands at the kind's second repair
-   and names at most ten places where the fault still is or will come back. It does so once with the kind's record and once without.
-   - Pass: with the record, a later repair's place is among them in at least 8 kinds, and in at least 3 kinds more than without (*chosen*).
+2. **Trial, before any product code.** For each kind, an agent with no knowledge of later repairs stands at the kind's second repair and names
+   at most ten files where the fault still is or will come back. It does so once with the kind's record and once without.
+   - The record is written for the trial from the first two repairs alone, its title included, by an agent that has seen no later commit.
+     Today's pages were written after nearly all the repairs and would give the answer away.
+   - Only a file counts that neither of the first two repairs touched, in a repair more than a day later. That leaves 21 kinds; in 18 of
+     them such a file already stood there at the second repair.
+   - Pass: with the record at least 8 kinds are hit, at least 3 more than without it, and at least 3 more than by the best script, which
+     names the files repaired most often in the last 30 days and hits 4 (*chosen*; the script's figure is measured).
    - Fail: nothing is built, and the result is published all the same. P2 and P3 are measured in the same replay.
    - The run starts only when the owner has approved its cost.
 3. **First version.** Work starts after pull request #5478 is on `main` and the wiring has been compared with it again. It is one slice that
@@ -97,3 +103,7 @@ Every line can fail. A number marked *chosen* is the lead's choice and not a mea
 ## Revisions
 
 - 2026-12-29: first draft, before the structure was settled and before any trial.
+- 2026-12-29: still before any trial. The engineer showed that a script without a model passed the first mark (10 of 23 kinds by naming the
+  files of the first two repairs), that today's pages would leak the answer, and that the figure on tests said nothing, since 256 of 262
+  comparable changes touch a test. The lead reran all three, and found that 101 of 206 repeats came within a day, so the job is stated with
+  59 comebacks and not 124. S3 no longer asks that a person's words reach a second computer without a press and also never leave unseen.
