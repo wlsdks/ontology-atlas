@@ -133,8 +133,9 @@ itself runs the person's driver once. The rules are in
 - It is one stop of the keyboard: Up and Down move, Right and Left unfold and
   fold, Enter opens.
 - A press beside the field folds it. In a window under 1360 it starts folded, and a
-  press in the title bar brings it over the list until something is chosen, Escape
-  is pressed or the page beside it is.
+  press before the name over the list brings it over the list until something is
+  chosen, Escape is pressed or the page beside it is. The search for a commit is
+  then an icon in that line and opens over it.
 
 **A press on a name reads and changes nothing on disk.** A branch, a remote's
 branch, a tag or a worktree opens its commits under a head that names it and says
@@ -144,6 +145,13 @@ branch it was made. A submodule opens nothing: its path and the commit it is set
 to stand in the row.
 
 ## Branches and stashes
+
+No press makes a stash for now (`CAN_SET_ASIDE`,
+`src/widgets/git-repository/model/set-aside.ts`): making one can lose text when the
+app is killed during the press or runs twice. Until that is repaired, Stash and
+*Stash again* are not there, and a switch brings the uncommitted files or names
+those to commit first. Pop, Delete and *Put back* work. What follows describes the
+screen with stashes made again.
 
 - **The list under the branch's name** holds a field, the checked-out branch, the
   others with those used last first, and under *Branches used in other folders*

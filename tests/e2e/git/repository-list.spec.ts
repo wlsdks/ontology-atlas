@@ -46,7 +46,7 @@ test("5,000 files are listed at once, few of them drawn, and a tick out of sight
   const rows = manyRows(5_000);
   await openRepository(page, { changes: [changesWith(rows, { total: 12_406 })] });
   await expect(fileRow(page, rows[0]!.path)).toBeVisible();
-  await expect(page.getByText("12,406")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "12,406 files" })).toBeVisible();
   await expect(commit(page)).toHaveText("Commit 5,000 files");
 
   await tickOf(page, rows[2]!.path).click();
@@ -373,8 +373,8 @@ test("a large merge says on its page what it was, commit by commit", async ({ pa
   const whole = merge("d", "feat(shop): refund an order", inner);
   await openRepository(page, { changes: [recordedChanges("nothing changed")], commits: [whole], merged: { [whole.hash]: inner }, opened: [commitLike(whole.hash, whole)] });
   const brought = page.getByTestId("git-brought-commits");
-  await expect(brought.getByRole("listitem")).toHaveCount(5);
-  await brought.getByRole("button", { name: "Show 4 more" }).click();
+  await expect(brought.getByRole("listitem"), "folded, so the lines start in sight").toHaveCount(0);
+  await brought.getByRole("button", { expanded: false }).click();
   await expect(brought.getByRole("listitem")).toHaveCount(9);
   await brought.getByRole("listitem").nth(6).getByRole("button").click();
   await expect(page.getByTestId("git-commit-heading")).toContainText("change 3");
@@ -393,6 +393,8 @@ test("the files of a large commit stand in their folders beside the lines, and e
   await expect(files.locator("[aria-current]")).toHaveAttribute("title", "src/part-0/file-00.ts");
 
   const bar = (path: string) => paneFile(page, path);
+  // The way to its neighbours comes once a file's heading is at the top.
+  await name.first().click();
   await bar("src/part-0/file-00.ts").getByRole("button", { name: "Next file" }).click();
   await expect(files.locator("[aria-current]")).toHaveAttribute("title", "src/part-0/file-01.ts");
   await expect(bar("src/part-0/file-01.ts").getByRole("button", { name: "Next file" })).toBeFocused();

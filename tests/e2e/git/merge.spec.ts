@@ -132,7 +132,8 @@ test("a file held back shows no number, text or size, and is settled by its two 
   await openStopped(page, { stopped: stoppedAt("every shape") });
   await openFile(page, SECRET);
   await expect(inPane(page, SECRET)).toContainText("May hold secrets, so Atlas does not read it.");
-  await expect(inPane(page, SECRET)).not.toContainText(/kB|\d/);
+  // Which of the files it is stands in its heading, and is no number of the file.
+  expect((await inPane(page, SECRET).innerText()).replace(/\d+ \/ \d+/, "")).not.toMatch(/kB|\d/);
   await inPane(page, SECRET).getByRole("button", { name: /^Use this branch's file/ }).click();
   await expect(conflictRow(page, SECRET)).toHaveAttribute("data-settled", "ours");
   expect((await repositoryCalls(page, "git_conflict_lines")).map(({ path }) => path)).not.toContain(SECRET);

@@ -139,14 +139,14 @@ test("a session in another folder marks that folder's branch, and never says tha
   await openGit(page);
   const agents = page.locator("[data-side-agent]");
   // Folded, the folder says what waits in it; of several sessions on a branch the most pressing one is said.
-  await expect(sideRow(page, "branches/docs")).toContainText("Waiting for you");
+  await expect(sideRow(page, "branches/docs")).toContainText("Waits");
   await expect(agents).toHaveCount(1);
   await expect(line(page)).toHaveCount(0);
   await sideRow(page, "branches/docs").click();
-  await expect(sideRow(page, "branch:docs/held")).toContainText("Waiting for you");
+  await expect(sideRow(page, "branch:docs/held")).toContainText("Waits");
   await expect(agents).toHaveCount(1);
   await sideRow(page, "branch:docs/held").click();
-  await expect(page.getByTestId("git-place-agent")).toHaveText("An agent is waiting for you");
+  await expect(page.getByTestId("git-place-agent")).toHaveText("An agent waits for your answer");
   await answerWith(page, { readSerial: 2, openWorktreeId: "main", sessions: [{ state: "working", worktreeId: "main" }] });
   await expect(line(page)).toHaveText("Claude Code is working here");
   await expect(sideRow(page, "branch:fix/walk-seams")).toContainText("Working");
