@@ -329,6 +329,20 @@ impl AbsorbedFile {
     }
 }
 
+/// A Markdown file that is still to be made at the top of `repository`, as a path a plan may create. Only
+/// [`crate::PlannedChange::expecting_absent`] keeps it from replacing one that is there.
+pub fn writable_at_top(repository: &Path, name: &str) -> Result<WritablePath, AbsorbedFileRefusal> {
+    if Path::new(name).file_name() != Some(name.as_ref()) {
+        return Err(AbsorbedFileRefusal::PrivateName { name: name.into() });
+    }
+    refuse_final_name(name)?;
+    let top =
+        real_path(repository).map_err(|source| IoFailure::new("realpath", repository, source))?;
+    Ok(WritablePath::from_confined(ConfinedPath::new(
+        top.join(name),
+    )))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -371,6 +385,17 @@ mod tests {
                 .to_string_lossy()
                 .ends_with("notes.md.pre-absorb.bak")
         );
+    }
+
+    #[test]
+    fn a_file_to_be_made_stands_at_the_top_and_has_a_plain_markdown_name() {
+        let repository = folder();
+        let made = writable_at_top(repository.path(), "AGENTS.md").expect("a plain name");
+        let top = real_path(repository.path()).expect("the folder");
+        assert_eq!(made.as_path(), top.join("AGENTS.md"));
+        for name in ["../AGENTS.md", "docs/AGENTS.md", "..", ".env.md", "a.txt"] {
+            assert!(writable_at_top(repository.path(), name).is_err(), "{name}");
+        }
     }
 
     #[test]

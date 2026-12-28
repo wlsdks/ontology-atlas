@@ -296,6 +296,8 @@
     "connectSource": "连接代码文件夹",
     "disconnectSource": "断开代码文件夹",
     "judgeMeaning": "判定已记录的语义",
+    "startTicket": "创建工作工单",
+    "updateTicket": "补充工作工单",
     "findTools": "查找工具",
     "askPerson": "向你提问",
     "showPlan": "显示计划"

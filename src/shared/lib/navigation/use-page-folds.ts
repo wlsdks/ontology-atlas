@@ -1,17 +1,22 @@
 import { useSyncExternalStore } from 'react';
 
-/** `--container-fold` in rem, for what a container query cannot say: what is drawn outside the page, or read by the page. */
+/** The widths a page folds its list at, as `app/styles/tokens.css` names them: `--container-fold`, `--container-wide`. */
+export type FoldLine = 'fold' | 'wide';
+/** The first in rem, the second in px, for what a container query cannot say: what is drawn outside the page, or read by the page. */
 const FOLD_REM = 52.5;
+const WIDE_PX = 1208;
 
 const listeners = new Set<() => void>();
-let folds = false;
+/** The first line the page is narrower than. */
+let under: FoldLine | null = null;
 let stop: (() => void) | null = null;
 
 function read(pane: HTMLElement) {
   const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  const next = pane.clientWidth > 0 && pane.clientWidth < FOLD_REM * rem;
-  if (next === folds) return;
-  folds = next;
+  const width = pane.clientWidth;
+  const next = width === 0 ? null : width < FOLD_REM * rem ? 'fold' : width < WIDE_PX ? 'wide' : null;
+  if (next === under) return;
+  under = next;
   for (const tell of listeners) tell();
 }
 
@@ -31,11 +36,11 @@ function subscribe(tell: () => void) {
     if (listeners.size > 0) return;
     stop?.();
     stop = null;
-    folds = false;
+    under = null;
   };
 }
 
-/** Whether the page is narrower than the fold line, as `@max-fold/page` asks it in CSS. Layout asks CSS; this is for the rest. */
-export function usePageFolds(): boolean {
-  return useSyncExternalStore(subscribe, () => folds, () => false);
+/** Whether the page is narrower than the line, as `@max-fold/page` and `@max-wide/page` ask it in CSS. Layout asks CSS; this is for the rest. */
+export function usePageFolds(line: FoldLine = 'fold'): boolean {
+  return useSyncExternalStore(subscribe, () => under === 'fold' || under === line, () => false);
 }

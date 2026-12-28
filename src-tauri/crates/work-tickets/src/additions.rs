@@ -1,0 +1,64 @@
+//! What is added to a ticket after it was written.
+
+use std::path::PathBuf;
+
+use crate::scope::Scope;
+use crate::ticket::{Landed, LineId, Met, SettledAs, SettledBy};
+
+/// A worktree of the repository as Git lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkPlace {
+    pub folder: PathBuf,
+    pub branch: Option<String>,
+    /// The commit it stands at now; none before the first one.
+    pub start: Option<String>,
+}
+
+/// What Git was seen to say. What is `None` stays as it is written.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GitFacts {
+    pub base: Option<String>,
+    pub commit: Option<String>,
+    pub landed: Option<Landed>,
+}
+
+/// One word for one point of `done_when`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Checked {
+    pub met: Met,
+    pub how: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewLeft {
+    pub text: String,
+    pub about: String,
+    pub settled_by: Option<SettledBy>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Close {
+    /// One for each point, in their order.
+    pub done_when: Vec<Checked>,
+    pub did: Vec<String>,
+    pub decided: Vec<String>,
+    pub left_out: Vec<NewLeft>,
+    pub not_checked: Vec<NewLeft>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Addition {
+    Found(Vec<String>),
+    Widen {
+        may_change: Vec<Scope>,
+        why: String,
+    },
+    /// The work goes on in another worktree.
+    Place(WorkPlace),
+    Git(GitFacts),
+    Close(Close),
+    Settle {
+        line: LineId,
+        how: SettledAs,
+    },
+}

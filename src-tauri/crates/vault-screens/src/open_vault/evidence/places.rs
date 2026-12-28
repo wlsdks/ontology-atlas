@@ -3,10 +3,13 @@
 #[cfg(test)]
 mod tests;
 
-use folder_answers::evidence::Placing;
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use folder_answers::evidence::{Belonging, Placing};
 use tauri::{Manager, Runtime};
 
-use super::{Look, READS, code_facts, file_concepts};
+use super::{GitRead, HeldFileConcepts, Look, READS, code_facts, file_concepts};
 use crate::open_vault::protocol::OpenVaultIdentity;
 use crate::open_vault::session::HeldFolders;
 
@@ -32,12 +35,84 @@ pub fn places_of_files<R: Runtime>(
     placed(&app.state::<HeldFolders>(), window, map, files)
 }
 
+/// Where files stand, and where the code of concepts lies.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FilesAndCode {
+    /// In the order of the files that were asked for.
+    pub files: Vec<Belonging>,
+    /// By the slug of each concept that was asked for and is on the map: the whole paths of its files and
+    /// folders and of those of all it contains, in the code folder and not in its worktrees.
+    pub code_of: HashMap<String, Vec<String>>,
+}
+
+/// [`places_of_files`] with those of `concepts` that have each file, and where the code of each lies.
+pub fn belongings_of_files<R: Runtime>(
+    app: &impl Manager<R>,
+    window: &str,
+    map: HeldMap,
+    files: &[Vec<String>],
+    concepts: &[String],
+) -> Option<FilesAndCode> {
+    files_and_code(&app.state::<HeldFolders>(), window, map, files, concepts)
+}
+
+fn files_and_code(
+    folders: &HeldFolders,
+    window: &str,
+    map: HeldMap,
+    files: &[Vec<String>],
+    concepts: &[String],
+) -> Option<FilesAndCode> {
+    let (held, read) = held_at(folders, window, map)?;
+    let reach = held.rows.reach_of(held.folders.choice(), concepts);
+    let told = held.folders.with_current(
+        |folders| {
+            let code = code_facts(read.as_deref());
+            held.concepts.belongings(folders, code, files, &reach)
+        },
+        |told| !told.iter().any(|one| one.place == Placing::OutsideCode),
+    );
+    let mut roots: HashMap<usize, Option<String>> = HashMap::new();
+    let mut whole = |(source, path): (usize, String)| {
+        let root = roots.entry(source).or_insert_with(|| {
+            let root = held.folders.root_of(source)?;
+            let root = confined_files::real_path(&root).unwrap_or(root);
+            Some(root.to_string_lossy().into_owned())
+        });
+        Some(format!("{}/{path}", root.as_ref()?))
+    };
+    let code_of = reach.into_iter().map(|(slug, reach)| {
+        let paths = reach.paths.into_iter().filter_map(&mut whole);
+        (slug, paths.collect())
+    });
+    Some(FilesAndCode {
+        code_of: code_of.collect(),
+        files: told,
+    })
+}
+
 fn placed(
     folders: &HeldFolders,
     window: &str,
     map: HeldMap,
     files: &[Vec<String>],
 ) -> Option<Vec<Placing>> {
+    let (held, read) = held_at(folders, window, map)?;
+    Some(held.folders.with_current(
+        |folders| {
+            let code = code_facts(read.as_deref());
+            held.concepts.places(folders, code, files)
+        },
+        |told| !told.contains(&Placing::OutsideCode),
+    ))
+}
+
+/// The tables of the folder `window` holds, and what Git said where that is read already.
+fn held_at(
+    folders: &HeldFolders,
+    window: &str,
+    map: HeldMap,
+) -> Option<(Arc<HeldFileConcepts>, Option<Arc<GitRead>>)> {
     let at = OpenVaultIdentity {
         open_id: map.open_id,
         revision: map.revision,
@@ -49,12 +124,5 @@ fn placed(
         revision: map.revision,
         look: map.look,
     };
-    let read = READS.finished(window, look);
-    Some(held.folders.with_current(
-        |folders| {
-            let code = code_facts(read.as_deref());
-            held.concepts.places(folders, code, files)
-        },
-        |placed| !placed.contains(&Placing::OutsideCode),
-    ))
+    Some((held, READS.finished(window, look)))
 }

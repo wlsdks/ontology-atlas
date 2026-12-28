@@ -107,6 +107,7 @@
         "changes": "recheck|changes|merged|history",
         "git": "commit|branch|push|pull",
         "workStatus": "sessions|running|dev server|worktrees",
+        "tickets": "tasks|scope|left out|not checked",
         "conflicts": "merge conflict|worktrees|overlap",
         "unverified": "uncertain|not checked",
         "workarounds": "hacks|temporary code|technical debt"
@@ -204,6 +205,7 @@
       "tagFilter": "Click a tag chip to filter the tree",
       "goTo_changes": "Go to Review",
       "goTo_workStatus": "Go to Work",
+      "goTo_tickets": "Go to Tickets",
       "goTo_forYou": "Go to Needs you",
       "goTo_atlasHand": "Go to Atlas Hand",
       "goTo_myConstellation": "Go to My constellation",

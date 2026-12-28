@@ -86,3 +86,40 @@ fn a_file_of_another_repository_is_outside() {
     let placed = concepts.places(&shop_folders(), &[], &files);
     assert_eq!(placed, [Placing::OutsideCode]);
 }
+
+#[test]
+fn a_file_lies_in_what_cites_it_or_contains_that_and_near_what_only_looks_alike() {
+    let map = [
+        ("domains/money.md", "---\nkind: domain\ntitle: Money\n---\n"),
+        (
+            "capabilities/pay.md",
+            "---\nkind: capability\ntitle: Pay\ndomain: domains/money\npath: src/pay.ts\n---\n",
+        ),
+        (
+            "elements/card.md",
+            "---\nkind: element\ntitle: Card\npath: src/card.ts\n---\n",
+        ),
+    ];
+    let rows = rows(&map);
+    let concepts = FileConcepts::of(&rows, &around());
+    let asked = ["domains/money", "capabilities/pay", "capabilities/gone"];
+    let reach = rows.reach_of(&around(), &asked.map(str::to_string));
+    let file = |name: &str| vec![format!("/work/shop/{name}")];
+    let files = [
+        file("src/pay.ts"),
+        file("src/pay.test.ts"),
+        file("src/other/a.ts"),
+    ];
+    let told = concepts.belongings(&shop_folders(), &[], &files, &reach);
+    let of = |slugs: &[String]| {
+        let mut slugs = slugs.to_vec();
+        slugs.sort();
+        slugs.join(" ")
+    };
+    let told: Vec<[String; 2]> = told
+        .iter()
+        .map(|one| [of(&one.lies_in), of(&one.lies_near)])
+        .collect();
+    let both = "capabilities/pay domains/money";
+    assert_eq!(told, [[both, ""], ["", both], ["", ""]]);
+}

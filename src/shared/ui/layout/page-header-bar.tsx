@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
-import { usePageFolds } from '@/shared/lib/navigation/use-page-folds';
+import { usePageFolds, type FoldLine } from '@/shared/lib/navigation/use-page-folds';
 
 import { useFolderCrumb } from './folder-crumb';
 import { useBarFit } from './use-bar-fit';
@@ -63,6 +63,7 @@ export function PageHeaderBar({
   list,
   onMetaAway,
   hasFoldedActions = false,
+  foldsAt = 'fold',
   isOverFolders = false,
   tabsTestId,
   titleAs: Title = 'h1',
@@ -91,6 +92,8 @@ export function PageHeaderBar({
   onMetaAway?: (isAway: boolean) => void;
   /** On such a page the actions fold into one when they do not fit: the caller draws both forms and hides one by `ACTIONS_FOLDED`. */
   hasFoldedActions?: boolean;
+  /** Where the page leaves its list out. */
+  foldsAt?: FoldLine;
   /** The page shows several folders at once, so the one in front is not named after its title. */
   isOverFolders?: boolean;
   tabsTestId?: string;
@@ -100,7 +103,7 @@ export function PageHeaderBar({
   const folder = useFolderCrumb('bar');
   const crumb = isOverFolders ? null : folder;
   const rowRef = useRef<HTMLDivElement>(null);
-  const keepsRow = usePageFolds() && Boolean(list);
+  const keepsRow = usePageFolds(foldsAt) && Boolean(list);
   const { areTabsBelow, isMetaBelow, metaHeight } = useBarFit(rowRef, {
     isOff: Boolean(columns),
     hasTabs: Boolean(tabs),

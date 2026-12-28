@@ -11,19 +11,20 @@
 3. **The answer lives on the user's disk.** Vault frontmatter is the ontology;
    only the user's files hold it. Atlas keeps beside them only:
    - what it can rebuild or ask again: folder records, grants,
-     preferences, the app's index;
+     preferences, its index;
    - each folder's last place: map, Merged; lost without harm;
    - agent chats or their lines, kept by Remove and Reconnect;
    - the agent undo store: a turn's files, only to restore them, never
-     read as the ontology, pruned to the last conversations and deleted with
+     read as the ontology, pruned to the last chats, deleted with
      an unlisted folder's state;
-   - a started work's worktree and branch, until a person removes them;
-   - a line per started work (repository, worktree, branch, what it was in
-     short, how it ended, a typed name, tool, account, talks, start) until
-     taken off the list, or gone from disk and Git;
+   - a started work's worktree and branch, until a person removes them,
+     a fix's (`atlas/fix-*`) until Discard or Remove;
+   - work tickets in the repository's Git folder;
+   - a line per started work (repository, worktree, branch, its gist, how
+     it ended, a typed name, tool, account, talks, start) until
+     off the list, or gone from disk and Git;
    - a Claude account's name, folder, address, uses, plan use, until
      taken off, and in tasks and chats;
-   - a fix's worktree and `atlas/fix-*` branch until Discard or Remove;
    - the act log: what each press changed;
    - what `surface-exceptions.md` names.
 4. **Single-person first.** One person's folder before any team.

@@ -233,6 +233,10 @@ fn run_checked(
     if let Some(replacement) = surface.retired_and_gone(name) {
         return Err(ToolError::tool_retired(name, replacement));
     }
+    if surface.is_ticket_tool(name) {
+        return run_ticket_tool(context, surface, name, arguments)
+            .map_err(tools::tickets::told_to_go_on);
+    }
     // A write tool is refused in read-only mode even when the caller's cached `tools/list` still
     // shows it, and before its arguments are read; an unknown name reaches the unknown-tool error
     // below.
@@ -272,6 +276,20 @@ fn run_checked(
     record_audit(context, &permit, tool, name, done.record);
     drop(permit);
     Ok(done.output)
+}
+
+/// No [`WriteTool`]: it changes nothing a person is asked about, so no permit, lock or audit line stands
+/// before or behind it.
+fn run_ticket_tool(
+    context: &CallContext<'_>,
+    surface: &Surface,
+    name: &str,
+    arguments: Option<Arguments>,
+) -> Result<ToolOutput, ToolError> {
+    tools::tickets::refuse_in_read_only_mode(context, name)?;
+    let arguments = normalize_tool_arguments(surface, arguments, name)?;
+    tools::tickets::call(context, name, &arguments)
+        .unwrap_or_else(|| Err(unported_or_unknown(surface, name)))
 }
 
 fn record_audit(

@@ -101,7 +101,8 @@ Who approves a write depends on where the agent runs:
   folder's Markdown without asking, and its other writes wait for you.
 
   With **Ask before every write** on in Settings, every write waits, except
-  commands that your own or the project's settings of that agent allow. Undo
+  an agent's work tickets, which change no file of your project, and commands that
+  your own or the project's settings of that agent allow. Undo
   covers Markdown files however they changed. It covers another kind of file when
   the agent wrote it with its file tools, up to 8 MiB a file and 64 MiB a turn. It
   leaves out another kind of file that only a command changed, hidden files, files
