@@ -14,6 +14,7 @@ import { branchLike, forkLike, refsWith } from "@/tests/helpers/repository-refs"
 import { gitSearch } from "@/shared/lib/navigation/screen-searches";
 import { lookAtGitAgain } from "@/shared/lib/open-vault/git-look";
 import { refreshChangedFileCount } from "@/widgets/git-repository";
+import { CAN_SET_ASIDE } from "@/widgets/git-repository/model/set-aside";
 import { GitPage } from "./GitPage";
 
 const native = vi.hoisted(() => ({ available: true, invoke: vi.fn(), watchers: [] as Array<(event: { payload: unknown }) => void> }));
@@ -168,6 +169,13 @@ describe("the bar over every place", () => {
     await waitFor(() => expect(called("git_agents_here")).not.toHaveLength(0));
     await act(async () => {});
     expect(screen.queryByTestId("git-agent-here")).toBeNull();
+  });
+
+  it.skipIf(CAN_SET_ASIDE)("has no Stash in the bar while none can be made", async () => {
+    answerWith({ git_changed_file_count: 9, git_repository_changes: recordedChanges.find((each) => each.state === "every kind")!.answer! });
+    await openPage();
+    expect(await screen.findByTestId("git-new-branch")).toBeInTheDocument();
+    expect(screen.queryByTestId("git-stash-press")).toBeNull();
   });
 
   it("lets the time since the last fetch go on while no read answers", async () => {

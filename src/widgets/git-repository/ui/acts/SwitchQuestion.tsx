@@ -26,6 +26,8 @@ const LOOK = {
   wayNote: "mt-0.5 block text-body font-normal text-[color:var(--color-text-tertiary)]",
 } as const;
 
+const BLOCKED = { ignored: "blockedBody", "not-kept": "blockedNotKeptBody", uncommitted: "blockedCommitBody" } as const;
+
 interface Answers {
   onGo: (way: ChangesGo) => void;
   onCancel: () => void;
@@ -61,22 +63,23 @@ function Asked({ titleId, asked, onGo, onCancel, onAgain, onSee }: { titleId: st
     box.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"], button')?.focus({ preventScroll: true });
   }, []);
   const about = offers.kind === "both" ? null : offers.files;
-  const asksWay = about === null && total > 0;
+  const hasFiles = about === null && total > 0;
+  const asksWay = hasFiles && WAYS.length > 1;
   const goes: ChangesGo = offers.kind === "only-stash" ? "stash" : asksWay ? way : "bring";
   const count = about?.length ?? total;
 
   const wordsOf = (): { title: string; body: ReactNode } => {
     switch (offers.kind) {
       case "both":
-        return asksWay
-          ? { title: t("askTitle", { count: total }), body: t.rich("askBody", { branch, b: (words) => <span className="font-mono">{words}</span> }) }
+        return hasFiles
+          ? { title: t(asksWay ? "askTitle" : "askBringTitle", { count: total }), body: t.rich("askBody", { branch, b: (words) => <span className="font-mono">{words}</span> }) }
           : { title: t("askOpenTitle", { branch }), body: null };
       case "only-stash":
         return { title: t("inWayTitle", { count }), body: t("inWayBody", { count }) };
       case "only-bring":
         return { title: t("notKeptTitle"), body: t("notKeptBody", { count, total }) };
       case "nothing":
-        return { title: t("blockedTitle"), body: t(offers.isIgnored ? "blockedBody" : "blockedNotKeptBody", { count }) };
+        return { title: t("blockedTitle"), body: t(BLOCKED[offers.because], { count }) };
       case "saved-meanwhile":
         return { title: t("savedTitle"), body: t("savedBody") };
     }
@@ -91,6 +94,7 @@ function Asked({ titleId, asked, onGo, onCancel, onAgain, onSee }: { titleId: st
       <h2 id={titleId} className={LOOK.title}>{title}</h2>
       {wasSaved ? <p className={LOOK.safe}>{t("savedKept", { count: total })}</p> : null}
       {body !== null ? <p className={LOOK.body}>{body}</p> : null}
+      {hasFiles && !asksWay ? <p className={LOOK.body}>{t("bring.note")}</p> : null}
       {hasOpenAgent ? <p data-testid="git-switch-agent" className={LOOK.body}>{t("askOpenAgent", { branch })}</p> : null}
       {wasSaved && named.length > 0 ? <p className={LOOK.over}>{t("savedList")}</p> : null}
       {named.length > 0 ? (
