@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useFormatter } from "use-intl";
 import { useRovingRows } from "@/shared/lib/list-rows/use-roving-rows";
 import { describeSnapshotSubject } from "@/shared/lib/git/atlas-git-record";
 import type { GitCommitInfo } from "@/shared/lib/git/tauri-git";
@@ -10,10 +9,8 @@ import { pageRowClass } from "@/shared/ui/page-ground";
 import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
 import { humanizeStepSubject, stepFileNames, stripConventionalPrefix } from "../lib/step-title";
 import type { Translator } from "../lib/translator";
-import type { ConceptCodeState } from "../model/use-concept-code-states";
 import type { TimelineItem, TimelineSection } from "../model/timeline-model";
 import type { WorkbenchSelection } from "../model/use-workbench-selection";
-import { ConceptGlyph } from "./ConceptGlyph";
 import { LineDelta } from "./LineDelta";
 import { documentStatusKey } from "./PendingDocumentPane";
 
@@ -23,67 +20,15 @@ function staggerStyle(index: number): React.CSSProperties {
   return { "--git-row-index": Math.min(index, MAX_STAGGER_INDEX) } as React.CSSProperties;
 }
 
-const STEP_CONCEPT_SLOTS = 2;
-
-/**
- * A step's concept names, as many as fit whole: two only when there are exactly two and both
- * fit on the painted row (measured, since the column follows the window), else one whole name
- * and a count.
- */
-function StepConceptNames({
-  concepts,
-  more,
-  codeStates,
-  staleLabel,
-}: {
-  concepts: readonly { id: string; label: string; kind: string }[];
-  more: (count: number) => string;
-  codeStates: ReadonlyMap<string, ConceptCodeState>;
-  staleLabel: string;
-}) {
-  const ref = useRef<HTMLSpanElement | null>(null);
-  const [collapsed, setCollapsed] = useState(false);
-  const lastWidth = useRef(0);
-  const pair = concepts.length === STEP_CONCEPT_SLOTS;
-  useLayoutEffect(() => {
-    if (!pair || collapsed || !ref.current) return;
-    const cut = [...ref.current.querySelectorAll<HTMLElement>("[data-step-concept-name]")].some(
-      (name) => name.scrollWidth > name.clientWidth + 1,
-    );
-    // A truncation is only knowable after layout; switching before paint keeps the cut pair
-    // from ever showing.
-    if (cut) setCollapsed(true);
-  }, [pair, collapsed, concepts]);
-  useEffect(() => {
-    const node = ref.current;
-    if (!pair || !node || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => {
-      const width = Math.round(entry.contentRect.width);
-      if (lastWidth.current && width > lastWidth.current + 8) setCollapsed(false);
-      lastWidth.current = width;
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [pair]);
-  const slots = concepts.length > STEP_CONCEPT_SLOTS || collapsed ? 1 : STEP_CONCEPT_SLOTS;
+/** The concepts a step changed: both where there are two, else the first and how many more. */
+function StepConceptNames({ concepts, more }: { concepts: readonly { id: string; label: string }[]; more: (count: number) => string }) {
+  const labels = concepts.map((concept) => concept.label);
+  const [first, ...others] = labels;
+  const isPair = labels.length === 2;
   return (
-    <span ref={ref} className="flex min-w-0 flex-1 items-baseline gap-2.5">
-      {concepts.slice(0, slots).map((concept) => (
-        <span key={concept.id} className="inline-flex min-w-0 shrink items-baseline gap-[7px]">
-          <span className="self-center">
-            <ConceptGlyph kind={concept.kind} size={13} stale={codeStates.get(concept.id) === "stale"} staleLabel={staleLabel} />
-          </span>
-          <span className="truncate" title={concept.label} data-step-concept-name="">{concept.label}</span>
-        </span>
-      ))}
-      {concepts.length > slots ? (
-        <span
-          className="shrink-0 text-label font-normal text-[color:var(--color-text-tertiary)]"
-          title={concepts.slice(slots).map((concept) => concept.label).join(", ")}
-        >
-          {more(concepts.length - slots)}
-        </span>
-      ) : null}
+    <span className="flex min-w-0 items-baseline gap-2.5" title={labels.join(", ")}>
+      <span className="truncate">{isPair ? labels.join(", ") : first}</span>
+      {isPair || others.length === 0 ? null : <span className="shrink-0 text-[color:var(--color-text-tertiary)]">{more(others.length)}</span>}
     </span>
   );
 }
@@ -174,7 +119,6 @@ export interface PendingRow {
   kind: string | null;
   status: string;
   delta: { added: number; removed: number } | null;
-  stale: boolean;
 }
 
 /** One row of the timeline: the open one takes the ground of the page beside it and touches it. */
@@ -185,11 +129,10 @@ function rowClass(isOpen: boolean): string {
     isOpen ? "w-full" : "pr-2.5 transition-colors hover:bg-[color:var(--color-overlay-1)]",
   );
 }
-const ROW_NAME =
-  "col-start-1 row-start-1 flex h-5 min-w-0 items-center gap-[7px] text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]";
+const rowName = (isOpen: boolean) =>
+  cn("col-start-1 row-start-1 flex h-5 min-w-0 items-center text-body", isOpen ? "text-[color:var(--color-text-primary)]" : "text-[color:var(--color-text-secondary)]");
 const ROW_QUIET = "h-5 text-body text-[color:var(--color-text-tertiary)]";
 const ROW_WHY = cn("col-start-1 row-start-2 truncate", ROW_QUIET);
-const ROW_END = cn("col-start-2 row-start-1 pl-2.5 whitespace-nowrap tabular-nums", ROW_QUIET);
 const HEADING = "text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]";
 
 const SECTION_SHAPE: Readonly<Record<Exclude<TimelineSection, "commits">, StateShape>> = {
@@ -212,7 +155,6 @@ export function StepList({
   moreBusy,
   onMore,
   concepts,
-  codeStates,
   pendingRows,
   shownPendingPath,
   onSelectPending,
@@ -228,7 +170,6 @@ export function StepList({
   moreBusy: boolean;
   onMore: () => void;
   concepts: ReadonlyMap<string, readonly { id: string; label: string; kind: string }[]>;
-  codeStates: ReadonlyMap<string, ConceptCodeState>;
   pendingRows: readonly PendingRow[];
   shownPendingPath: string | null;
   onSelectPending: (path: string) => void;
@@ -237,7 +178,6 @@ export function StepList({
   upstream: string | null;
   pullBusy: boolean;
 }) {
-  const format = useFormatter();
   /*
    * A jump from a document's history can select a row far below the fold; `nearest` never moves
    * a row already visible, so an ordinary click does not scroll.
@@ -259,17 +199,6 @@ export function StepList({
       onFocus: () => roving.onRowFocus(index),
     };
   };
-  const clockOf = (isoTime: string, fallback: string) => {
-    const at = new Date(isoTime);
-    if (Number.isNaN(at.getTime())) return fallback;
-    try {
-      return format.dateTime(at, { hour: "numeric", minute: "2-digit" });
-    } catch {
-      return fallback;
-    }
-  };
-  const staleLabel = t("track.reader.stale");
-
   const sectionHead = (section: TimelineSection, isFirst: boolean) => {
     const label =
       section === "remote"
@@ -288,10 +217,12 @@ export function StepList({
         data-section={section}
         className={cn(
           "flex min-w-0 items-center gap-2",
-          isFirst ? "h-10 items-end pr-5 pb-1.5 pl-3" : "mt-5 mr-5 ml-3 h-11 border-t border-[color:var(--color-border-soft)]",
+          isFirst ? "h-10 items-end pr-5 pb-1.5 pl-3" : "mr-5 ml-3 border-t border-[color:var(--color-border-soft)]",
+          // The days under them already head the commits: a line is enough.
+          !isFirst && (section === "commits" ? "mt-4 h-1" : "mt-5 h-11"),
         )}
       >
-        <h3 className={cn("truncate", HEADING)}>{label}</h3>
+        <h3 className={section === "commits" ? "sr-only" : cn("truncate", HEADING)}>{label}</h3>
         {section === "commits" ? null : (
           <span aria-hidden className="flex h-5 shrink-0 items-center">
             <StateMark shape={SECTION_SHAPE[section]} />
@@ -301,16 +232,6 @@ export function StepList({
     );
   };
 
-  /* Which commit rows sit under a day label; those show their clock time. O(n). */
-  const underDay = new Set<number>();
-  {
-    let byDay = false;
-    items.forEach((item, index) => {
-      if (item.type === "section") byDay = false;
-      else if (item.type === "day") byDay = true;
-      else if (byDay) underDay.add(index);
-    });
-  }
   const hasCommits = items.some((item) => item.type === "commit-row");
 
   return (
@@ -387,12 +308,7 @@ export function StepList({
                 onClick={() => onSelectPending(row.path)}
                 className={rowClass(selected)}
               >
-                <span className={ROW_NAME}>
-                  {row.kind ? (
-                    <span className="self-center">
-                      <ConceptGlyph kind={row.kind} size={13} stale={row.stale} staleLabel={staleLabel} />
-                    </span>
-                  ) : null}
+                <span className={rowName(selected)}>
                   <span className={cn("truncate", !row.kind && "font-mono text-body")}>{row.label}</span>
                 </span>
                 <span className={ROW_WHY}>
@@ -432,14 +348,12 @@ export function StepList({
               onClick={() => setSelection({ kind: "commit", hash: commit.hash })}
               className={rowClass(expanded)}
             >
-              <span className={ROW_NAME}>
+              <span className={rowName(expanded)}>
                 {stepConcepts.length > 0 ? (
                   // Truncated, never wrapped, so a long name cannot change the row's height.
                   <StepConceptNames
                     concepts={stepConcepts}
                     more={(count) => t("moreSlugs", { count })}
-                    codeStates={codeStates}
-                    staleLabel={staleLabel}
                   />
                 ) : (
                   <span className="truncate" title={commit.subject}>{headline}</span>
@@ -453,9 +367,6 @@ export function StepList({
                     : names && trail
                     ? `${names} · ${trail}`
                     : names || trail || stepFileNames(commit.files, (count) => t("moreSlugs", { count })) || " "}
-              </span>
-              <span className={ROW_END}>
-                {underDay.has(itemIndex) ? clockOf(commit.isoTime, commit.relativeTime) : commit.relativeTime}
               </span>
             </button>
           </li>
